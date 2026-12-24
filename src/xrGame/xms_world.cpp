@@ -65,7 +65,7 @@ State& st()
     return s;
 }
 
-bool same(pcstr a, pcstr b) { return a && b && 0 == _stricmp(a, b); }
+bool same(pcstr a, pcstr b) { return a && b && 0 == xr_stricmp(a, b); }
 
 bool contains(const xr_vector<xr_string>& list, pcstr value)
 {
@@ -273,7 +273,7 @@ void ResolveForNewGame(const CInifile* options)
             if (!options->line_exist("character_creation", key))
                 continue;
             pcstr value = options->r_string("character_creation", key);
-            set.keep[i] = !(value && (0 == xr_strcmp(value, "0") || 0 == _stricmp(value, "false")));
+            set.keep[i] = !(value && (0 == xr_strcmp(value, "0") || 0 == xr_stricmp(value, "false")));
         }
         s.sets.push_back(std::move(set));
         for (const xr_string& level : m.world.area)

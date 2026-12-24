@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "stdafx.h"
+#include "xrCore/Platform/System.h"
 #include "da_season.h"
 
 #include "IGame_Level.h"
@@ -352,7 +353,7 @@ float calendar_day(tm* out = nullptr)
     if (now != cached_second)
     {
         cached_second = now;
-        localtime_s(&cached_tm, &now);
+        cached_tm = Platform::local_time(now);
         const int year = cached_tm.tm_year + 1900;
         const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
         const double seconds = cached_tm.tm_hour * 3600.0 + cached_tm.tm_min * 60.0 + cached_tm.tm_sec;

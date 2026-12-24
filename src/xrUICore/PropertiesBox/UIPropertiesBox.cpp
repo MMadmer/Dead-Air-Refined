@@ -251,6 +251,7 @@ bool CUIPropertiesBox::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     case kQUIT:
         Hide();
         return true;
+    default: break;
     }
     return true;
 }

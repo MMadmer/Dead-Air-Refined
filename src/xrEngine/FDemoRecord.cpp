@@ -527,6 +527,7 @@ void CDemoRecord::IR_OnKeyboardPress(int dik)
     case kPAUSE:
         Device.Pause(!Device.Paused(), true, true, "demo_record");
         break;
+    default: break;
     }
 }
 
@@ -622,6 +623,7 @@ void CDemoRecord::IR_OnKeyboardHold(int dik)
         case kR_LOOKOUT:
             vR_delta.y -= 1.0f;
             break; // Turn Right
+        default: break;
         } // switch (GetBindedAction(dik))
         break;
     }

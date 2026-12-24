@@ -9,11 +9,10 @@
 
 EngineGlobalEnvironment GEnv{};
 
+// (A question of the scripts of a 32-bit game.)
 bool is_enough_address_space_available()
 {
-    SYSTEM_INFO system_info;
-    GetSystemInfo(&system_info);
-    return (*(u32*)&system_info.lpMaximumApplicationAddress) > 0x90000000;
+    return true;
 }
 
 struct EngineAPIExport

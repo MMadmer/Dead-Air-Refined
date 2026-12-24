@@ -4,11 +4,14 @@
 // The videos the system decodes (xrCore/Platform/VideoFile.h, xrEngine/da_media.h): the picture and the sound of
 // data/video/film.mp4, a second long - red over blue for its first half, green for the other, a tone on the left. The
 // Theora films the engine decodes itself (xrEngine/xrTheora_Surface.h): a sound one of any key frames, a damaged one.
+// data/video/film.avi, the same pictures for a texture; data/video/frames.gif, three frames whose colours follow a rule.
 
 #include "xrCore/xrCore.h"
 #include "xrCore/Platform/VideoFile.h"
 
 #include "xrEngine/da_media.h"
+#include "xrEngine/GifFile.h"
+#include "xrEngine/Platform/AviFrames.h"
 #include "xrEngine/xrTheora_Surface.h"
 
 #include "check.h"
@@ -31,9 +34,9 @@ namespace
 constexpr char FILM[] = GRIZZLY_TESTS_FOLDER "/data/video/film.mp4";
 constexpr u32 WIDTH = 128, HEIGHT = 72, FRAMES = 12;
 
-Platform::FileBytes film()
+Platform::FileBytes film(const char* name = FILM)
 {
-    std::ifstream file(FILM, std::ios::binary);
+    std::ifstream file(name, std::ios::binary);
     const auto bytes = std::make_shared<const std::vector<u8>>(
         std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
     return { *bytes, bytes };
@@ -67,6 +70,20 @@ bool red_over_blue(const u32* pixels)
 bool green(const u32* pixels)
 {
     return colour(pixels[0]) == Colour::Green && colour(pixels[WIDTH * HEIGHT - 1]) == Colour::Green;
+}
+
+// The rule of frames.gif: what is seen at a place once that many of its frames lie over each other.
+u32 ruled(const u32 frame, const u32 x, const u32 y)
+{
+    const auto packed = [](const u32 index, const u32 step) {
+        return 0xff000000u | (index * 3 & 255) << 16 | (255 - index) << 8 | (index * step & 255);
+    };
+    if (frame == 0)
+        return packed((x * 7919 + y * 104729 + x * y * 31) >> 3 & 255, 1);
+    if (frame == 2 && x >= 9 && x < 49 && y >= 6 && y < 36 && (x - 9 + y - 6) % 5)
+        if (const u32 index = ((x - 9) * 3 + (y - 6) * 5 + 34) & 255; index != 200)
+            return packed(index, 1);
+    return packed((x * 3 + y * 5 + 17) & 255, 5);
 }
 
 // When the picture turned from red over blue to green and back, until it has begun again: the time goes on five times as
@@ -111,6 +128,56 @@ TEST(film, the_picture_is_read_frame_by_frame)
         CHECK(right);
         CHECK(picture.rewind());
     }
+}
+
+TEST(film, a_texture_goes_to_any_frame)
+{
+    Platform::AviFrames frames;
+    if (!frames.open(film(GRIZZLY_TESTS_FOLDER "/data/video/film.avi")))
+        return tests::skip("this system decodes no Microsoft Video 1");
+    CHECK(frames.width() == WIDTH && frames.height() == HEIGHT, "%ux%u", frames.width(), frames.height());
+    CHECK(frames.count() == FRAMES, "%u", frames.count());
+    CHECK_NEAR(frames.rate(), double(FRAMES), .01);
+    for (const u32 frame : {0u, 1u, 7u, 3u, 11u, 6u, 5u, 0u})
+    {
+        frames.show(frame);
+        // From the bottom up, with blue in the lowest byte.
+        const auto at = [&](const u32 x, const u32 y) {
+            const u32 pixel = frames.pixels()[size_t(HEIGHT - 1 - y) * WIDTH + x];
+            return colour(0xff000000u | (pixel & 0xff) << 16 | (pixel & 0xff00) | (pixel >> 16 & 0xff));
+        };
+        const Colour above = frame < FRAMES / 2 ? Colour::Red : Colour::Green;
+        const Colour below = frame < FRAMES / 2 ? Colour::Blue : Colour::Green;
+        CHECK(at(3, 3) == above && at(WIDTH - 4, 30) == above && at(3, 42) == below && at(WIDTH - 4, HEIGHT - 4) == below,
+            "frame %u", frame);
+    }
+}
+
+TEST(film, the_frames_of_a_gif_lie_over_each_other)
+{
+    const auto file = film(GRIZZLY_TESTS_FOLDER "/data/video/frames.gif");
+    GifFile gif;
+    CHECK(gif.Open(file.data));
+    CHECK(gif.Width() == 61 && gif.Height() == 43 && gif.Frames().size() == 3);
+    CHECK(gif.Frames()[0].delay == 70 && gif.Frames()[1].delay == 30 && gif.Frames()[2].delay == 0);
+    CHECK(gif.Frames()[1].interlaced && !gif.Frames()[2].interlaced && gif.Frames()[2].transparent == 200);
+
+    std::vector<u32> screen(size_t(gif.Width()) * gif.Height());
+    for (u32 frame = 0; frame < 3; ++frame)
+    {
+        gif.Draw(gif.Frames()[frame], screen);
+        u32 wrong = 0;
+        for (u32 y = 0; y < gif.Height(); ++y)
+            for (u32 x = 0; x < gif.Width(); ++x)
+                wrong += screen[size_t(y) * gif.Width() + x] != ruled(frame, x, y);
+        CHECK(!wrong, "%u pixels of frame %u", wrong, frame);
+    }
+
+    // Cut anywhere, it has the frames it has, and drawing them stays inside of the screen.
+    for (size_t size = 0; size < file.data.size(); size += 61)
+        if (GifFile cut; cut.Open(file.data.first(size)))
+            for (const GifFile::Frame& frame : cut.Frames())
+                cut.Draw(frame, screen);
 }
 
 TEST(film, the_sound_is_read_to_its_end)

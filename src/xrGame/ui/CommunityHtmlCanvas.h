@@ -3,32 +3,18 @@
 
 #pragma once
 
-// the file system's _import_ (Common/FSMacros.hpp) is one of litehtml's names
-#pragma push_macro("_import_")
-#undef _import_
-#include <litehtml.h>
-#pragma pop_macro("_import_")
+#include "xrGame/Platform/HtmlPainter.h"
 
-struct ID2D1Factory;
-struct ID2D1RenderTarget;
-struct ID2D1SolidColorBrush;
-struct ID2D1Bitmap;
-struct IDWriteFactory;
-struct IDWriteFontCollection;
-struct IDWriteTextFormat;
-struct IWICImagingFactory;
-struct IWICBitmap;
-
-// litehtml's drawing for the menu's community panel (UICommunityPanel): Direct2D and DirectWrite into a
-// picture in memory, its transparency kept. Lengths are CSS pixels; `scale` screen pixels make one.
+// litehtml's drawing for the menu's community panel (UICommunityPanel): the page into a picture in
+// memory, its transparency kept. Lengths are CSS pixels; `scale` screen pixels make one.
 // Pictures come only as data: URIs - the page is one document - and links open only to https://.
 class CommunityHtmlCanvas final : public litehtml::document_container
 {
 public:
-    CommunityHtmlCanvas();
+    CommunityHtmlCanvas() = default;
     ~CommunityHtmlCanvas() override;
 
-    bool Valid() const { return m_d2d && m_dwrite && m_wic; }
+    bool Valid() const { return m_painter.Valid(); }
     void SetViewport(float width, float height, float scale);
     // A page of a module's screen: its pictures and style sheets may also be files next to it, under this folder
     // (physical, with its trailing delimiter). Nothing above it and nothing on the network.
@@ -91,11 +77,9 @@ public:
     void get_language(litehtml::string& language, litehtml::string& culture) const override;
 
 private:
-    struct Font;
     struct Picture
     {
-        IWICBitmap* source{};
-        ID2D1Bitmap* bitmap{}; // of the render target being drawn
+        HtmlPainter::Picture* source{};
         u32 width{};
         u32 height{};
     };
@@ -105,16 +89,9 @@ private:
     bool measure(const litehtml::position& box);
     template <typename Draw>
     void in_layer(const litehtml::background_layer& layer, Draw&& draw);
-    ID2D1SolidColorBrush* brush(const litehtml::web_color& color);
-    ID2D1Bitmap* bitmap(Picture& picture);
 
-    ID2D1Factory* m_d2d{};
-    IDWriteFactory* m_dwrite{};
-    IDWriteFontCollection* m_fonts{};
-    IWICImagingFactory* m_wic{};
-
-    ID2D1RenderTarget* m_target{};
-    ID2D1SolidColorBrush* m_brush{};
+    HtmlPainter m_painter;
+    bool m_drawing{};
     u32 m_clips{};
 
     bool m_measuring{};

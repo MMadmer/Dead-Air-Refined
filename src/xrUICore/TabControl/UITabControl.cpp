@@ -258,6 +258,7 @@ bool CUITabControl::OnKeyboardAction(int dik, EUIMessages keyboard_action)
             {
             case kUI_TAB_PREV: return SetNextActiveTab(false, true);
             case kUI_TAB_NEXT: return SetNextActiveTab(true,  true);
+            default: break;
             }
         }
         if (GetButtonsAcceleratorsMode())

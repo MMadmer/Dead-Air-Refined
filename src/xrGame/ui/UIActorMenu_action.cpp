@@ -203,6 +203,7 @@ bool CUIActorMenu::OnItemDrop(CUICellItem* itm)
         ToQuickSlot(itm);
         break;
     }
+    default: break;
     };
 
     OnItemDropped(CurrentIItem(), new_owner, old_owner);
@@ -301,6 +302,7 @@ bool CUIActorMenu::OnItemDbClick(CUICellItem* itm)
         ToQuickSlot(itm);
         break;
     }
+    default: break;
     } // switch (t_old)
 
     UpdateItemsPlace();
@@ -491,7 +493,7 @@ bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         return true;
     }
 
-    if (IsBinded(kDROP, dik) || dik > XR_CONTROLLER_BUTTON_INVALID && IsBinded(kUI_ACTION_2, dik, EKeyContext::UI))
+    if (IsBinded(kDROP, dik) || (dik > XR_CONTROLLER_BUTTON_INVALID && IsBinded(kUI_ACTION_2, dik, EKeyContext::UI)))
     {
         if (WINDOW_KEY_PRESSED == keyboard_action && CurrentIItem() && !CurrentIItem()->IsQuestItem() &&
             CurrentIItem()->parent_id() == m_pActorInvOwner->object_id())

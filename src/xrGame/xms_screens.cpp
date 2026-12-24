@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
+#include "xrCore/Platform/System.h"
 #include "xms_screens.h"
 
 int XmsScreens::psSeasonalScreens = 1;
@@ -23,9 +24,7 @@ XmsScreens::Choice s_menu;
 // month * 100 + day of today, by the player's clock
 u16 today()
 {
-    const time_t now = time(nullptr);
-    tm local{};
-    localtime_s(&local, &now);
+    const tm local = Platform::local_time(time(nullptr));
     return u16((local.tm_mon + 1) * 100 + local.tm_mday);
 }
 
@@ -43,7 +42,7 @@ bool in_season(const ScreenDecl& d)
 
 bool listed(const xr_vector<xr_string>& list, pcstr name)
 {
-    return std::any_of(list.begin(), list.end(), [&](const xr_string& v) { return 0 == _stricmp(v.c_str(), name); });
+    return std::any_of(list.begin(), list.end(), [&](const xr_string& v) { return 0 == xr_stricmp(v.c_str(), name); });
 }
 
 bool has_layer(const ScreenDecl& d)

@@ -268,8 +268,6 @@ bool ChimeraAttackState::select_target_for_jump(enum_action const action)
             m_target = scan_point;
             return true;
         }
-
-        ++index;
     }
 
     return select_target_for_attack_jump();

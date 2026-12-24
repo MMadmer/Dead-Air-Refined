@@ -44,9 +44,6 @@ class CStalkerActionKillEnemyLowCover : public CStalkerActionCombatBase
 protected:
     using inherited = CStalkerActionCombatBase;
 
-private:
-    u32 m_last_change_time;
-
 public:
     CStalkerActionKillEnemyLowCover(CAI_Stalker* object, LPCSTR action_name = "");
     void initialize() override;
@@ -62,9 +59,6 @@ class CStalkerActionHoldPositionLowCover : public CStalkerActionCombatBase
 {
 protected:
     using inherited = CStalkerActionCombatBase;
-
-private:
-    u32 m_last_change_time;
 
 public:
     CStalkerActionHoldPositionLowCover(CAI_Stalker* object, LPCSTR action_name = "");

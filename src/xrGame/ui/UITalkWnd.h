@@ -32,7 +32,7 @@ public:
 
     bool StopAnyMove() override { return true; }
     void PadHints(xr_vector<SPadHint>& hints) const override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
 
     void Draw() override;
     void Update() override;

@@ -224,7 +224,7 @@ void Update::begin()
 void Update::end() const
 {
     const u64 ticks = CPU::QPC() - m_start;
-    put(Event::Cost, m_object, u32(_min(ticks * 1000000000ull / CPU::qpc_freq, u64(u32(-1)))), 0, 0, u8(m_work));
+    put(Event::Cost, m_object, u32(std::min<u64>(ticks * 1000000000ull / CPU::qpc_freq, type_max<u32>)), 0, 0, u8(m_work));
 }
 
 u32 hash(const Fvector& value)

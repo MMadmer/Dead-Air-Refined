@@ -266,13 +266,7 @@ void CStepManager::reload_foot_bones()
         load_foot_bones(pSettings->r_section(pSettings->r_string(m_object->cNameSect().c_str(), "foot_bones")));
     }
 
-    // проверка на соответсвие
-    int count = 0;
-    for (u32 i = 0; i < MAX_LEGS_COUNT; i++)
-        if (m_foot_bones[i] != BI_NONE)
-            count++;
-
-    VERIFY(count == m_legs_count);
+    VERIFY(std::ranges::count_if(m_foot_bones, [](const auto bone) { return bone != BI_NONE; }) == m_legs_count);
 }
 
 float CStepManager::get_blend_time() { return (m_blend->timeTotal / m_blend->speed); }

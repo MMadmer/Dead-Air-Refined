@@ -284,8 +284,8 @@ bool FontFaces::Place(const DrawnLetter& drawn)
         return false;
 
     Page& page = m_pages[m_filling];
-    const Irect rect{int(page.shelf_end), int(page.shelf_top), int(page.shelf_end + field.width),
-        int(page.shelf_top + field.height)};
+    const Irect rect{{int(page.shelf_end), int(page.shelf_top)},
+        {int(page.shelf_end + field.width), int(page.shelf_top + field.height)}};
     page.shelf_end += field.width;
     page.shelf_height = std::max(page.shelf_height, field.height);
     page.letters.push_back(drawn.wish);

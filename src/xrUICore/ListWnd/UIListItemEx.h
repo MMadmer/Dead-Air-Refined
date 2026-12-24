@@ -19,7 +19,7 @@ protected:
 public:
     CUIListItemEx();
     ~CUIListItemEx() override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
     virtual void SetSelectionColor(u32 dwColor);
     void Draw() override;
 

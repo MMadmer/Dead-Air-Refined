@@ -43,7 +43,7 @@ public:
                 const std::string_view item = rest.substr(0, rest.find(','));
                 rest.remove_prefix(std::min(item.size() + 1, rest.size()));
                 const size_t begin = item.find_first_not_of(" \t");
-                if (!item.contains('\\') || m_voice.size() + item.size() > MAX_PATH)
+                if (!item.contains('\\') || m_voice.size() + item.size() >= sizeof(string_path))
                     continue;
                 const std::string_view name = item.substr(begin, item.find_last_not_of(" \t") + 1 - begin);
 

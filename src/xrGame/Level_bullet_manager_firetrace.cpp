@@ -70,7 +70,7 @@ Fvector level_normal(int triangle)
 
 // The first look at an object: whether the bullet may strike it at all. Somebody whose sphere the line crosses is noted for
 // FlownPast on the way.
-bool CBulletManager::MayStrike(const collide::ray_defs& rd, IGameObject* object, LPVOID params)
+bool CBulletManager::MayStrike(const collide::ray_defs& rd, IGameObject* object, void* params)
 {
     const SObjectQuery& query = *static_cast<SObjectQuery*>(params);
     const SBullet& bullet = query.bullet;
@@ -103,7 +103,7 @@ bool CBulletManager::MayStrike(const collide::ray_defs& rd, IGameObject* object,
 }
 
 // The parts the line crosses come nearest first; a part the bullet begins in or has struck already is none.
-bool CBulletManager::TakeObject(collide::rq_result& result, LPVOID params)
+bool CBulletManager::TakeObject(collide::rq_result& result, void* params)
 {
     SObjectQuery& query = *static_cast<SObjectQuery*>(params);
     if (result.range <= EPS)

@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include "xrCore/Platform/LocalPipe.h"
+#include "xrCore/Platform/Thread.h"
+
 #include <thread>
 
 // Shows the game in the player's Discord profile. The Discord client on this computer is asked over its local pipe
@@ -11,7 +14,8 @@
 class DiscordPresence
 {
     std::thread m_thread;
-    void* m_stop{}; // event
+    Platform::Signal m_stop;
+    Platform::LocalPipe m_client;
 
 public:
     DiscordPresence() = default;

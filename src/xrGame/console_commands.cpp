@@ -738,7 +738,7 @@ void get_files_list(xr_vector<shared_str>& files, LPCSTR dir, LPCSTR file_ext)
         LPCSTR fn_ext = (*itb).name.c_str();
         VERIFY(xr_strlen(fn_ext) > len_str_ext);
         string_path fn;
-        strncpy_s(fn, sizeof(fn), fn_ext, xr_strlen(fn_ext) - len_str_ext);
+        xr_strncpy(fn, sizeof(fn), fn_ext, xr_strlen(fn_ext) - len_str_ext);
         files.push_back(fn);
     }
 }
@@ -763,7 +763,7 @@ public:
 
         string_path S, S1;
         S[0] = 0;
-        strncpy_s(S, sizeof(S), args, MAX_PATH - 1);
+        xr_strncpy(S, sizeof(S), args, sizeof(S));
 
 #ifdef DEBUG
         CTimer timer;
@@ -817,7 +817,7 @@ public:
     void Execute(LPCSTR args) override
     {
         string_path saved_game;
-        strncpy_s(saved_game, sizeof(saved_game), args, MAX_PATH - 1);
+        xr_strncpy(saved_game, sizeof(saved_game), args, sizeof(saved_game));
 
         if (!ai().get_alife())
         {
@@ -875,7 +875,7 @@ public:
         string_path saved_game = "";
         if (args)
         {
-            strncpy_s(saved_game, sizeof(saved_game), args, MAX_PATH - 1);
+            xr_strncpy(saved_game, sizeof(saved_game), args, sizeof(saved_game));
         }
 
         if (*saved_game)
@@ -3766,7 +3766,6 @@ public:
         if (args && xr_strlen(args))
             scan(args, reach);
 
-        const CEnvironment& env = GamePersistent().Environment();
         const Fvector from = actor->Position();
         auto& space = Level().ObjectSpace;
 

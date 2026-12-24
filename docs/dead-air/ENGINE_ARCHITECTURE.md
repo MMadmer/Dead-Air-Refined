@@ -1055,8 +1055,9 @@ it starts and the names it shares with them, what tells one computer from anothe
 sampling of what they do and the names of that code, the local time, libraries loaded by name, the videos the system
 decodes) and of SDL (windows, input, display modes, the clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
 all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
-`.cpp` of that layer, of the renderer's swapchain, or of a service that has no other form (the pictures of a GIF, the
-installer, and `xrServices/KeyStore.cpp`: the secrets Windows keeps for the user and the key it signs a review with).
+`.cpp` of such a layer. A module that asks the system for something only it needs has a layer of its own, of the same
+form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of an AVI), `xrGame/Platform` (what paints the
+pages of modules), `xrServices/Platform` (the secrets kept for the user and the key a review is signed with).
 `Common.hpp` and `xrCore.h` bring none: a module that still speaks to Windows itself (the engine, the renderer, the
 program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.
 

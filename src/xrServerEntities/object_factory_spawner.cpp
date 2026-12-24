@@ -311,6 +311,7 @@ void CObjectFactory::on_tool_frame()
                 case SpawnCategory::SquadsMutants:
                     print_sim_squad_scripted(section);
                     break;
+                default: break;
                 } // switch (spawn_category)
 
                 ImGui::BeginDisabled();

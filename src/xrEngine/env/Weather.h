@@ -20,6 +20,7 @@ class CLensFlare;
 // The seconds of a day.
 #define DAY_LENGTH 86400.f
 
+extern float g_env_time_pin; // env_time_pin: the second of the day the weather holds, or a negative number
 extern float psVisDistance; // rs_vis_distance: how much farther than its weather says the eye sees
 
 // The weather of a moment: a mix of two keys with the level's modifiers in it.

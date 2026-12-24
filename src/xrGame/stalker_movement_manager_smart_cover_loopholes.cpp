@@ -124,7 +124,7 @@ bool stalker_movement_manager_smart_cover::test_pick(Fvector source, Fvector des
 
     struct test_pick
     {
-        static bool callback(collide::rq_result& result, LPVOID user_data)
+        static bool callback(collide::rq_result& result, void* user_data)
         {
             parameters* const param = (parameters*)user_data;
             if (Perception::transparency(result.O, result.element) < 1.f)

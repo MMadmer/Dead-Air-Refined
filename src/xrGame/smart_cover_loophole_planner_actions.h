@@ -94,8 +94,6 @@ class loophole_fire final : public loophole_action
 private:
     using inherited = loophole_action;
 
-private:
-    float m_previous_time;
     bool m_firing;
 
 public:

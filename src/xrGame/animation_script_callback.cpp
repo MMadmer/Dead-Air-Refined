@@ -7,7 +7,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 
 BlendRef PlayMotionByParts(
-    IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam)
+    IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, void* CallbackParam)
 {
     BlendRef ret;
     CMotionDef* md = sa->LL_GetMotionDef(motion_ID);

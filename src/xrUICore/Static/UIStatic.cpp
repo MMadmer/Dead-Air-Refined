@@ -64,7 +64,7 @@ int MenuBackdrop(pcstr texture)
 {
     constexpr char prefix[] = "ui" DELIMITER "ui_static_mm_back_";
     constexpr size_t length = sizeof(prefix) - 1;
-    if (!_strnicmp(texture, prefix, length))
+    if (!xr_strnicmp(texture, prefix, length))
     {
         pcstr n = texture + length;
         if (!*n)
@@ -74,7 +74,7 @@ int MenuBackdrop(pcstr texture)
                 return 0;
         return atoi(n) <= 1 ? 1 : 2;
     }
-    return !_stricmp(texture, "ui" DELIMITER "ui_background_new") ? 1 : 0;
+    return !xr_stricmp(texture, "ui" DELIMITER "ui_background_new") ? 1 : 0;
 }
 } // namespace
 
@@ -171,7 +171,7 @@ void CUIStatic::DrawTexture()
         }
         else
         {
-            const Frect r = { 0.0f, 0.0f, m_UIStaticItem.GetTextureRect().width(), m_UIStaticItem.GetTextureRect().height() };
+            const Frect r = {{0.f, 0.f}, {m_UIStaticItem.GetTextureRect().width(), m_UIStaticItem.GetTextureRect().height()}};
 
             if (Heading())
             {

@@ -42,7 +42,7 @@
 
 #include "xrCommon/xr_unordered_map.h"
 
-#include <io.h>
+#include "xrCore/Platform/File.h"
 #include <string_view>
 
 namespace XmsGame
@@ -116,21 +116,12 @@ void build_manifest(xr_vector<u8>& out)
             continue;
         string_path dir;
         xr_sprintf(dir, "%sgamedata" DELIMITER "levels" DELIMITER, m.root.c_str());
-        _finddata_t entry;
-        string_path mask;
-        strconcat(mask, dir, "*");
-        const intptr_t handle = _findfirst(mask, &entry);
-        if (handle == -1)
-            continue;
-        do
+        for (const Platform::FolderEntry& entry : Platform::folder_entries(dir))
         {
-            if (!(entry.attrib & _A_SUBDIR) || 0 == xr_strcmp(entry.name, ".") || 0 == xr_strcmp(entry.name, ".."))
-                continue;
             u8 id = 0;
-            if (XMS::LevelId(entry.name, id))
-                levels.emplace_back(xr_string(entry.name), id);
-        } while (_findnext(handle, &entry) == 0);
-        _findclose(handle);
+            if (entry.folder && XMS::LevelId(entry.name.c_str(), id))
+                levels.emplace_back(entry.name.c_str(), id);
+        }
     }
     writer.w_u32(u32(levels.size()));
     for (const auto& [name, id] : levels)
@@ -349,9 +340,9 @@ xr_vector<xr_string> NewGameModifierIds()
             continue;
         // check_hardcore and check_easy_mode name new_game_hardcore_mode and new_game_easy_mode
         xr_string id(line.substr(0, line.find_first_of(" \t=")));
-        if (id.size() > 6 && 0 == _strnicmp(id.c_str(), "check_", 6))
+        if (id.size() > 6 && 0 == xr_strnicmp(id.c_str(), "check_", 6))
             id.erase(0, 6);
-        if (id.size() > 5 && 0 == _stricmp(id.c_str() + id.size() - 5, "_mode"))
+        if (id.size() > 5 && 0 == xr_stricmp(id.c_str() + id.size() - 5, "_mode"))
             id.erase(id.size() - 5);
         if (id.empty())
             continue;
@@ -423,14 +414,14 @@ void SyncModesFromNewGameOptions()
     for (const auto& item : ini.r_section(section).Data)
     {
         pcstr key = item.first.c_str();
-        if (0 != _strnicmp(key, "new_game_", 9))
+        if (0 != xr_strnicmp(key, "new_game_", 9))
             continue;
         pcstr value = item.second.c_str();
-        if (!value || 0 != _stricmp(value, "true"))
+        if (!value || 0 != xr_stricmp(value, "true"))
             continue;
 
         xr_string id = key + 9;
-        if (id.size() <= suffix_len || 0 != _stricmp(id.c_str() + id.size() - suffix_len, suffix))
+        if (id.size() <= suffix_len || 0 != xr_stricmp(id.c_str() + id.size() - suffix_len, suffix))
             continue;
         id.erase(id.size() - suffix_len);
         if (id.empty())
@@ -2451,7 +2442,7 @@ pcstr SectionOwner(pcstr section, pcstr file)
 {
     if (!section || !section[0])
         return nullptr;
-    if (!file || !file[0] || 0 == _stricmp(file, "system.ltx"))
+    if (!file || !file[0] || 0 == xr_stricmp(file, "system.ltx"))
     {
         const XMS::Module* m = XMS::ModuleOfSection(shared_str(section));
         return m ? m->id.c_str() : nullptr;
@@ -3732,7 +3723,7 @@ public:
         if (!m_args.empty())
             text += xr_string(text.empty() ? "" : "; ") + Name() + " " + console_text(m_args);
         text += (text.empty() ? "(module " : " (module ") + m_module + (m_cheat ? ", cheat: -dbg only)" : ")");
-        strncpy_s(I, sizeof(I), text.c_str(), _TRUNCATE);
+        xr_strncpy(I, sizeof(I), text.c_str(), type_max<size_t>);
     }
 
     void fill_tips(vecTips& tips, u32 /*mode*/) override

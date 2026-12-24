@@ -150,7 +150,7 @@ void UICore::PushScissor(const Frect& r_tgt, bool overlapped)
     if (UI().m_currentPointType == IUIRender::pttLIT)
         return;
 
-    Frect r_top = {0.0f, 0.0f, UI_BASE_WIDTH, UI_BASE_HEIGHT};
+    Frect r_top = {{0.0f, 0.0f}, {UI_BASE_WIDTH, UI_BASE_HEIGHT}};
     Frect result = r_tgt;
     if (!m_Scissors.empty() && !overlapped)
     {

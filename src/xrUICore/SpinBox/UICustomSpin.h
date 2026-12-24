@@ -22,7 +22,7 @@ public:
 
     // CUIWindow
     virtual void InitSpin(Fvector2 pos, Fvector2 size);
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
     void Draw() override;
     void Update() override;
     void Enable(bool status) override;

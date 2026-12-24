@@ -401,24 +401,7 @@ void CRenderDevice::ProcessFrame()
         const auto beforeWait = CTimerBase::Clock::now();
         if (waitTarget > beforeWait)
         {
-            static const HANDLE pacingTimer = []
-            {
-                // The high-resolution flag needs Windows 10 1803; the coarse timer is still better
-                // than sleep_until because it does not round the wait up to a tick.
-                if (HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr,
-                    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS))
-                    return timer;
-                return CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
-            }();
-
-            if (pacingTimer)
-            {
-                LARGE_INTEGER due;
-                due.QuadPart = -(std::chrono::duration_cast<std::chrono::nanoseconds>(
-                    waitTarget - beforeWait).count() / 100); // negative = relative, 100 ns units
-                if (SetWaitableTimerEx(pacingTimer, &due, 0, nullptr, nullptr, nullptr, 0))
-                    WaitForSingleObject(pacingTimer, INFINITE);
-            }
+            Platform::sleep_finely(waitTarget - beforeWait);
             const auto late = std::chrono::duration_cast<std::chrono::microseconds>(
                 CTimerBase::Clock::now() - waitTarget);
             spinReserve = std::clamp(std::max(late + std::chrono::microseconds(150),
@@ -428,7 +411,7 @@ void CRenderDevice::ProcessFrame()
         // Busy-wait the remainder: yielding here would hand the core to a worker thread for a
         // whole quantum and overshoot far worse than the reserve being burned.
         while (CTimerBase::Clock::now() < deadline)
-            YieldProcessor();
+            _mm_pause();
         spare_time.waited(
             std::chrono::duration_cast<std::chrono::nanoseconds>(CTimerBase::Clock::now() - frameEnd).count());
     }

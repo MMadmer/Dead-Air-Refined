@@ -488,18 +488,17 @@ CSE_ALifeObjectPhysic::CSE_ALifeObjectPhysic(LPCSTR caSection)
 CSE_ALifeObjectPhysic::~CSE_ALifeObjectPhysic() {}
 void CSE_ALifeObjectPhysic::STATE_Read(NET_Packet& tNetPacket, u16 size)
 {
-    if (m_wVersion >= 14)
-        if (m_wVersion >= 16)
-        {
-            inherited1::STATE_Read(tNetPacket, size);
-            if (m_wVersion < 32)
-                visual_read(tNetPacket, m_wVersion);
-        }
-        else
-        {
-            CSE_ALifeObject::STATE_Read(tNetPacket, size);
+    if (m_wVersion >= 16)
+    {
+        inherited1::STATE_Read(tNetPacket, size);
+        if (m_wVersion < 32)
             visual_read(tNetPacket, m_wVersion);
-        }
+    }
+    else if (m_wVersion >= 14)
+    {
+        CSE_ALifeObject::STATE_Read(tNetPacket, size);
+        visual_read(tNetPacket, m_wVersion);
+    }
 
     if (m_wVersion >= 64)
         inherited2::STATE_Read(tNetPacket, size);

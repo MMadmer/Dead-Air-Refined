@@ -106,7 +106,7 @@ bool SkeletonCollider::Shape::ray(const Fvector& start, const Fvector& dir, floa
         Fvector from, along, met;
         to_box.transform_tiny(from, start);
         to_box.transform_dir(along, dir);
-        Fbox sides = {-box.half.x, -box.half.y, -box.half.z, box.half.x, box.half.y, box.half.z};
+        Fbox sides = {{-box.half.x, -box.half.y, -box.half.z}, {box.half.x, box.half.y, box.half.z}};
         const Fbox::ERP_Result result = sides.Pick2(from, along, met);
         if (result != Fbox::rpOriginOutside && (cull || result != Fbox::rpOriginInside))
             return false;

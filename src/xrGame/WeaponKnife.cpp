@@ -573,7 +573,7 @@ IGameObject* CWeaponKnife::TryPick(Fvector const& start_pos, Fvector const& dir,
         const u16 except_id;
         IGameObject* object{};
     } hit{H_Parent()->ID()};
-    const auto take_first = [](collide::rq_result& result, LPVOID to) -> bool
+    const auto take_first = [](collide::rq_result& result, void* to) -> bool
     {
         FirstHit& first = *static_cast<FirstHit*>(to);
         if (!result.O || result.O->ID() == first.except_id)

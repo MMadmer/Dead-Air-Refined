@@ -87,7 +87,7 @@ public:
 						CUIFactionWarWnd		(UIHint* hint);
 	~CUIFactionWarWnd		() override;
 
-	virtual void		SendMessage				( CUIWindow* pWnd, s16 msg, void* pData );
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
 	void 		Show					( bool status ) override;
 	void		Update					() override;
 

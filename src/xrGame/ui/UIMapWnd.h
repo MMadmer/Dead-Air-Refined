@@ -148,7 +148,7 @@ public:
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
 
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
 
     void SetTargetMap(CUICustomMap* m, bool bZoomIn = false);
     void SetTargetMap(CUICustomMap* m, const Fvector2& pos, bool bZoomIn = false);

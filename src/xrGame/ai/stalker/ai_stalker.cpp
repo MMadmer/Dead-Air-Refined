@@ -534,8 +534,7 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
         movement().restrictions().accessible(ai().game_graph().vertex(tpHuman->m_tNextGraphID)->level_point()))
         movement().set_game_dest_vertex(tpHuman->m_tNextGraphID);
 
-    R_ASSERT2(ai().get_game_graph() && ai().get_level_graph() && ai().get_cross_table() &&
-            (ai().level_graph().level_id() != u32(-1)),
+    R_ASSERT2(ai().get_game_graph() && ai().get_level_graph() && ai().get_cross_table(),
         "There is no AI-Map, level graph, cross table, or graph is not compiled into the game graph!");
 
     setEnabled(TRUE);

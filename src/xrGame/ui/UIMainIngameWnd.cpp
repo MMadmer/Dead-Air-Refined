@@ -670,7 +670,7 @@ void CUIMainIngameWnd::UpdateQuickSlots()
     {
         xr_sprintf(tmp, "quick_use_str_%d", i);
         const shared_str str = StringTable().translate(tmp);
-        strncpy_s(tmp, sizeof(tmp), str.c_str(), 3);
+        xr_strncpy(tmp, sizeof(tmp), str.c_str(), 3);
         if (tmp[2] == ',')
             tmp[2] = '\0';
         slot->SetTextST(state.gamepad ? "" : tmp);
@@ -932,6 +932,7 @@ void CUIMainIngameWnd::UpdateBoosterIndicators(const vitals::Medicines& influenc
             }
             break;
         }
+        default: break;
         }
     }
 }

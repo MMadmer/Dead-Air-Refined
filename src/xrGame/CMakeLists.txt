@@ -2127,6 +2127,7 @@ target_sources(xrGame PRIVATE
     ui/UIInterfaceColorsWnd.h
     ui/CommunityHtmlCanvas.cpp
     ui/CommunityHtmlCanvas.h
+    Platform/HtmlPainter.h
     ui/UIXmsScreenLayers.cpp
     ui/UIXmsScreenLayers.h
     ui/UIBugReportWnd.cpp
@@ -2175,10 +2176,20 @@ target_link_libraries(xrGame
     xrPhysics
     ZLIB::ZLIBSTATIC
     litehtml
-    d2d1
-    dwrite
-    windowscodecs
 )
+
+if (WIN32)
+    set(XRAY_GAME_PLATFORM_SOURCES Platform/Windows/HtmlPainter.cpp)
+    target_link_libraries(xrGame PRIVATE d2d1 dwrite windowscodecs)
+else()
+    set(XRAY_GAME_PLATFORM_SOURCES Platform/Linux/HtmlPainter.cpp)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(PangoCairo REQUIRED IMPORTED_TARGET pangocairo)
+    target_link_libraries(xrGame PRIVATE PkgConfig::PangoCairo)
+endif()
+target_sources(xrGame PRIVATE ${XRAY_GAME_PLATFORM_SOURCES})
+# The words of the systems' headers stay in the file that takes them.
+set_source_files_properties(${XRAY_GAME_PLATFORM_SOURCES} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 target_precompile_headers(xrGame
     PRIVATE

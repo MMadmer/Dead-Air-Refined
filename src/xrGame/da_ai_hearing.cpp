@@ -116,7 +116,7 @@ struct OcclusionParam
     float floor;
 };
 
-bool occlusion_callback(collide::rq_result& result, LPVOID params)
+bool occlusion_callback(collide::rq_result& result, void* params)
 {
     OcclusionParam& param = *static_cast<OcclusionParam*>(params);
     if (result.O)

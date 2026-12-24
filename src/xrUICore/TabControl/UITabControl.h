@@ -37,7 +37,7 @@ public:
 
     void RemoveAll();
 
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
     void Enable(bool status) override;
 
     const shared_str& GetActiveId() const { return m_sPushedId; }

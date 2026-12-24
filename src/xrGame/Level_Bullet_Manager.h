@@ -267,8 +267,8 @@ protected:
     bool FirstContact(SLane& lane, SBullet& bullet, const combat::Chord& chord, SContact& contact) const;
     bool NearestObject(SLane& lane, const SBullet& bullet, const Fvector& start, const Fvector& direction, float range,
         SPassedList* passed, SContact& contact) const;
-    static bool MayStrike(const collide::ray_defs& rd, IGameObject* object, LPVOID params);
-    static bool TakeObject(collide::rq_result& result, LPVOID params);
+    static bool MayStrike(const collide::ray_defs& rd, IGameObject* object, void* params);
+    static bool TakeObject(collide::rq_result& result, void* params);
     static void FlownPast(SLane& lane, SBullet& bullet, const Fvector& start, const Fvector& direction,
         const SPassedList& passed, const SContact* struck);
 

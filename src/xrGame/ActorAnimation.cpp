@@ -40,7 +40,7 @@ constexpr size_t head_turn = std::size(look_turns) - 1;
 } // namespace
 
 BlendRef PlayMotionByParts(
-    IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam);
+    IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, void* CallbackParam);
 
 void CActor::DeclareLookTurns(const LookTurns turns)
 {

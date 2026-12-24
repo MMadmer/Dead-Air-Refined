@@ -924,9 +924,9 @@ void CPHMovementControl::CheckEnvironment(const Fvector& /**V**/)
     eOldEnvironment = eEnvironment;
     switch (m_character->CheckInvironment())
     {
-    case peOnGround: eEnvironment = peOnGround; break;
-    case peInAir: eEnvironment = peInAir; break;
-    case peAtWall: eEnvironment = peAtWall; break;
+    case ::peOnGround: eEnvironment = peOnGround; break;
+    case ::peInAir: eEnvironment = peInAir; break;
+    case ::peAtWall: eEnvironment = peAtWall; break;
     }
 }
 
@@ -1266,7 +1266,7 @@ struct STraceBorderQParams : Noncopyable
     STraceBorderQParams(CPHMovementControl* movement, const Fvector& dir) : m_movement(movement), m_dir(dir) {}
 };
 
-bool CPHMovementControl::BorderTraceCallback(collide::rq_result& result, LPVOID params)
+bool CPHMovementControl::BorderTraceCallback(collide::rq_result& result, void* params)
 {
     STraceBorderQParams& p = *(STraceBorderQParams*)params;
     u16 mtl_idx = GAMEMTL_NONE_IDX;

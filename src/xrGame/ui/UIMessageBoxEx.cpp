@@ -60,6 +60,7 @@ bool CUIMessageBoxEx::NeedCursor() const
     case CUIMessageBox::MESSAGEBOX_RA_LOGIN:
     case CUIMessageBox::MESSAGEBOX_YES_NO_COPY:
         return true;
+    default: break;
     }
 
     return false;

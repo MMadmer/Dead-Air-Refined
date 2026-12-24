@@ -84,7 +84,7 @@ struct Distance
     bool Nearer(const Distance& d) const
     {
         const double a = std::abs(value), b = std::abs(d.value);
-        return a < b || a == b && along < d.along;
+        return a < b || (a == b && along < d.along);
     }
 };
 

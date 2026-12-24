@@ -67,7 +67,7 @@ class CMiniMapSpot final : public CMapSpot
 public:
     void Load(CUIXml& xml, LPCSTR path) override;
     // How much higher than the viewer the object of the location is: it has a picture for another storey.
-    void SetHeight(float height);
+    void SetHeight(float height) override;
     pcstr GetDebugType() override { return "CMiniMapSpot"; }
 };
 

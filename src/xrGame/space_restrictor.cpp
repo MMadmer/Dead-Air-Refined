@@ -45,9 +45,9 @@ bool CSpaceRestrictor::net_Spawn(CSE_Abstract* data)
     if (!result)
         return (FALSE);
 
-	//Alundaio: zone visible for ai if g_ai_die_in_anomaly = 1 unless it's Radioactive Zone or Campfire
-	const CCustomZone* zone = cast_custom_zone();
-	if (g_ai_die_in_anomaly == 0 || !zone || !zone->FeltByCreatures())
+    //Alundaio: zone visible for ai if g_ai_die_in_anomaly = 1 unless it's Radioactive Zone or Campfire
+    const CCustomZone* zone = cast_custom_zone();
+    if (g_ai_die_in_anomaly == 0 || !zone || !zone->FeltByCreatures())
         spatial.type &= ~STYPE_VISIBLEFORAI;
 
     setEnabled(FALSE);

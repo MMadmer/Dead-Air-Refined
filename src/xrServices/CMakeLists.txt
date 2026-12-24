@@ -10,7 +10,6 @@ target_sources(xrServices PRIVATE
     ContentService.cpp
     ContentService.h
     GameClient.h
-    KeyStore.cpp
     KeyStore.h
     ModCatalog.cpp
     ModCatalog.h
@@ -27,6 +26,14 @@ target_sources(xrServices PRIVATE
     UpdaterProgram.cpp
     UpdaterProgram.h
 )
+
+if (WIN32)
+    target_sources(xrServices PRIVATE Platform/Windows/KeyStore.cpp)
+else()
+    find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
+    target_sources(xrServices PRIVATE Platform/Linux/KeyStore.cpp)
+    target_link_libraries(xrServices PUBLIC OpenSSL::Crypto)
+endif()
 
 target_include_directories(xrServices
     PRIVATE

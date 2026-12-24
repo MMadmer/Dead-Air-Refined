@@ -35,7 +35,7 @@ void SBinocVisibleObj::create_default(u32 color)
 {
     using namespace ::detail::weapon::binoculars::vision;
 
-    Frect r = { 0, 0, RECT_SIZE, RECT_SIZE };
+    Frect r = {{0, 0}, {RECT_SIZE, RECT_SIZE}};
     m_lt.InitTexture("ui" DELIMITER "ui_enemy_frame");
     m_lt.SetWndRect(r);
     m_lt.SetAlignment(waCenter);
@@ -102,7 +102,7 @@ void SBinocVisibleObj::Update()
         mx.x = _max(mx.x, p.x);
         mx.y = _max(mx.y, p.y);
     }
-    static Frect screen_rect = {-1.0f, -1.0f, 1.0f, 1.0f};
+    static Frect screen_rect = {{-1.0f, -1.0f}, {1.0f, 1.0f}};
 
     Frect new_rect;
     new_rect.lt = mn;
@@ -160,6 +160,7 @@ void SBinocVisibleObj::Update()
                     case ALife::eRelationTypeEnemy: clr = C_ON_ENEMY; break;
                     case ALife::eRelationTypeNeutral: clr = C_ON_NEUTRAL; break;
                     case ALife::eRelationTypeFriend: clr = C_ON_FRIEND; break;
+                    default: break;
                     }
                 }
             }

@@ -54,6 +54,7 @@ void ide::OnFrame()
         for (const auto& tool : m_tools)
             tool->on_tool_frame();
         break;
+    default: break;
     }
 
     const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_AnyWindow);

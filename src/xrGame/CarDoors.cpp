@@ -273,6 +273,7 @@ void CCar::SDoor::Update()
             RemoveFromUpdate();
         }
     }
+    default: break;
     }
 }
 

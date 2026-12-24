@@ -31,7 +31,7 @@ void CutStringByLength(CGameFont* font, LPCSTR src, pstr dst, u32 dst_size, floa
 {
     float pixel = 1.f;
     UI().ClientToScreenScaledWidth(pixel);
-    strncpy_s(dst, dst_size, src, std::min(font->CutToWidth(length / pixel, src), dst_size - 1));
+    xr_strncpy(dst, dst_size, src, std::min(font->CutToWidth(length / pixel, src), dst_size - 1));
 }
 
 void CUIEditKeyBind::SetText(const char* text)

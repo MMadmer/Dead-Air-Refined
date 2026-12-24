@@ -173,6 +173,7 @@ bool CUICustomEdit::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     case WINDOW_KEY_RELEASED:
         ec().on_key_release(dik);
         return true;
+    default: break;
     }
 
     return false;
@@ -273,19 +274,19 @@ void CUICustomEdit::Draw()
         const size_t str_size = xr_strlen(ec().str_edit());
 
         u32 jx = 1;
-        strncpy_s(m_out_str, sizeof(m_out_str), astr, jx);
+        xr_strncpy(m_out_str, sizeof(m_out_str), astr, jx);
 
         str_length = font->SizeOf_(m_out_str);
         UI().ClientToScreenScaledWidth(str_length);
 
         while ((str_length < ui_width) && (jx < str_size - ix))
         {
-            strncpy_s(m_out_str, sizeof(m_out_str), astr, jx);
+            xr_strncpy(m_out_str, sizeof(m_out_str), astr, jx);
             str_length = font->SizeOf_(m_out_str);
             UI().ClientToScreenScaledWidth(str_length);
             ++jx;
         }
-        strncpy_s(m_out_str, sizeof(m_out_str), astr, jx);
+        xr_strncpy(m_out_str, sizeof(m_out_str), astr, jx);
 
         TextItemControl()->SetText(m_out_str);
 

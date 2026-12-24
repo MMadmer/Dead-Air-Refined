@@ -239,7 +239,7 @@ IC void CAbstractGraph::load(IReader& stream)
     for (IReader* chunk1 = chunk0->open_chunk_iterator(id); chunk1; chunk1 = chunk0->open_chunk_iterator(id, chunk1))
     {
         _data_type data{};
-        _vertex_id_type vertex_id;
+        _vertex_id_type vertex_id{};
 
         IReader* chunk2 = chunk1->open_chunk(0);
         R_ASSERT2(chunk2, "A vertex of a graph has no number");
@@ -262,16 +262,16 @@ IC void CAbstractGraph::load(IReader& stream)
     u32 strays = 0;
     while (!chunk0->eof())
     {
-        _vertex_id_type vertex_id0;
+        _vertex_id_type vertex_id0{};
         load_data(vertex_id0, *chunk0);
 
         const u32 n = u32(chunk0->fits(chunk0->r_u32(), sizeof(_vertex_id_type) + sizeof(_edge_weight_type)));
         for (u32 i = 0; i < n; ++i)
         {
-            _vertex_id_type vertex_id1;
+            _vertex_id_type vertex_id1{};
             load_data(vertex_id1, *chunk0);
 
-            _edge_weight_type edge_weight;
+            _edge_weight_type edge_weight{};
             load_data(edge_weight, *chunk0);
 
             if (this->vertex(vertex_id0) && this->vertex(vertex_id1))

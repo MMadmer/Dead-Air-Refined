@@ -321,6 +321,7 @@ void CCustomRocket::UpdateCL()
         TellFlyingSound();
         UpdateParticles();
         break;
+    default: break;
     }
 
     if (m_eState == eEngine || m_eState == eFlying)

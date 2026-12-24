@@ -557,6 +557,7 @@ bool CGameUI::IR_UIOnKeyboardPress(int dik)
         }
         break;
     }
+    default: break;
     } // switch (GetBindedAction(dik))
 
     return false;

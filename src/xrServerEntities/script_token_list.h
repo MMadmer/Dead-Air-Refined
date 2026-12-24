@@ -42,7 +42,7 @@ protected:
 
 public:
     CScriptTokenList();
-    ~CScriptTokenList();
+    ~CScriptTokenList() noexcept;
     void add(pcstr name, int id);
     void remove(pcstr name);
     void clear();

@@ -6,7 +6,7 @@
 struct pure##name\
 {\
     virtual void On##name() = 0;\
-    static ICF void __fastcall OnPure(pure##name* self) { self->On##name(); }\
+    static ICF void OnPure(pure##name* self) { self->On##name(); }\
 }
 
 DECLARE_MESSAGE(Frame);

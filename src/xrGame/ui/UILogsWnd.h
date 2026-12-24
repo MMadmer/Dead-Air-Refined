@@ -69,7 +69,7 @@ public:
 
     void Show(bool status) override;
     void Update() override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 

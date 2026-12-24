@@ -14,8 +14,7 @@
 //////////////////////////////////////////////////////////////////////
 
 CEffectorBobbing::CEffectorBobbing()
-    : CEffectorCam(eCEBobbing, 10000.f), fYAmplitude(0),
-      fSpeed(0), dwMState(0), m_bZoomMode(false)
+    : CEffectorCam(eCEBobbing, 10000.f), dwMState(0), m_bZoomMode(false)
 {
     fTime = 0;
     fReminderFactor = 0;

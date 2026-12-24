@@ -37,7 +37,7 @@ bool CUIMapFilters::Init(CUIXml& xml)
     if (result && convertPosToOurs)
     {
         // Adjust this window rect first
-        Frect rect{ type_max<float>, type_max<float>, 0, 0 };
+        Frect rect{{type_max<float>, type_max<float>}, {0, 0}};
 
         for (const auto filter : m_filters)
         {
@@ -132,6 +132,7 @@ bool CUIMapFilters::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     case kUI_ACTION_1:
     case kUI_ACTION_2:
         return true; // intercept
+    default: break;
     }
 
     return false;

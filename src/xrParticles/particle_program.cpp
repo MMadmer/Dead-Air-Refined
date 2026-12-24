@@ -145,7 +145,7 @@ bool EffectProgram::load(std::span<const std::byte> list, string256& why)
         }
 
         const ActionKind& kind = action_kinds[type];
-        constexpr size_t times = offsetof(TargetColor, from);
+        constexpr size_t times = sizeof(TargetColor) - 2 * sizeof(float); // it ends with them
         if (type == target_color && m_list.size() - at >= times)
         {
             const auto behind = m_list.begin() + at + times;

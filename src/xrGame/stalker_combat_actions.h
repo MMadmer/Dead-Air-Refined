@@ -78,7 +78,6 @@ protected:
 
 private:
     MonsterSpace::EBodyState m_body_state;
-    MonsterSpace::EMovementType m_movement_type;
     bool m_affect_properties;
     bool m_enable_enemy_change;
 
@@ -182,9 +181,6 @@ public:
 
 class CStalkerActionDetourEnemy : public CStalkerActionCombatBase
 {
-private:
-    const CCoverPoint* m_enemy_cover;
-
 protected:
     using inherited = CStalkerActionCombatBase;
 

@@ -166,7 +166,7 @@ CUIListBoxItem* CUIComboBox::AddItem_(LPCSTR str, int _data)
 {
     R_ASSERT2(m_bInited, "Can't add item to ComboBox before Initialization");
     CUIListBoxItem* itm = m_list_box.AddTextItem(str);
-    itm->SetData((void*)(__int64)_data);
+    itm->SetData((void*)(intptr_t)_data);
     return itm;
 }
 
@@ -208,7 +208,7 @@ void CUIComboBox::SetCurrentOptValue()
     m_list_box.SetSelectedText(cur_val.c_str());
 
     if (CUIListBoxItem* itm = m_list_box.GetSelectedItem())
-        m_itoken_id = (int)(__int64)itm->GetData();
+        m_itoken_id = (int)(intptr_t)itm->GetData();
     else
         m_itoken_id = 1; // first
 }
@@ -248,7 +248,7 @@ void CUIComboBox::SetItemIDX(int idx)
     if (!itm)
         return;
 
-    m_itoken_id = (int)(__int64)itm->GetData();
+    m_itoken_id = (int)(intptr_t)itm->GetData();
     m_text.SetText(m_list_box.GetSelectedText());
     OnChangedOptValue();
 }
@@ -259,7 +259,7 @@ void CUIComboBox::SetItemToken(int tok_id)
 {
     for (int i = 0, count = int(GetSize()); i < count; ++i)
     {
-        if (CUIListBoxItem* itm = m_list_box.GetItemByIDX(i); itm && int(__int64(itm->GetData())) == tok_id)
+        if (CUIListBoxItem* itm = m_list_box.GetItemByIDX(i); itm && int(intptr_t(itm->GetData())) == tok_id)
         {
             SetItemIDX(i);
             return;

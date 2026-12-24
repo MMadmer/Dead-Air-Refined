@@ -320,7 +320,7 @@ void load_config()
         }
     }
 
-    const auto line_by_name = [&c](pcstr name) -> u32 {
+    const auto line_by_name = [](pcstr name) -> u32 {
         if (const u32 bark = bark_by_name(name); bark != no_line)
             return bark;
         if (!pSettings->section_exist("ai_comms_lines"))

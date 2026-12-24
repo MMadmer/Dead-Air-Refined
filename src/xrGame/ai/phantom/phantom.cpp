@@ -129,6 +129,7 @@ void CPhantom::animation_end_callback(CBlend* B)
     case stBirth: phantom->SwitchToState(stFly); break;
     case stContact: phantom->SwitchToState(stIdle); break;
     case stShoot: phantom->SwitchToState(stIdle); break;
+    default: break;
     }
 }
 //---------------------------------------------------------------------
@@ -168,6 +169,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
             break;
         }
         case stIdle: break;
+        default: break;
         }
 
         // before event
@@ -215,6 +217,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
             CParticlesObject::Destroy(m_fly_particles);
             break;
         }
+        default: break;
         }
         m_CurState = new_state;
     }

@@ -214,6 +214,7 @@ void CActor::PressAction(EGameActions action, float depth)
         }
     }
     break;
+    default: break;
     }
 }
 
@@ -272,6 +273,7 @@ void CActor::HoldAction(EGameActions action, float depth)
         case kR_STRAFE: Fly({ 1.f, 0.f, 0.f }); return;
         case kJUMP: Fly({ 0.f, 1.f, 0.f }); return;
         case kCROUCH: Fly({ 0.f, -1.f, 0.f }); return;
+        default: break;
         }
     }
 
@@ -494,7 +496,7 @@ void CActor::ActorCarry()
 BOOL CActor::HUDview() const
 {
     const Seat* const seat = sitting().seat();
-    return IsFocused() && cam_active == eacFirstEye && (!seat || seat->def().shows_hands() && seat->through_own_eyes());
+    return IsFocused() && cam_active == eacFirstEye && (!seat || (seat->def().shows_hands() && seat->through_own_eyes()));
 }
 
 struct WeaponSlotBinding

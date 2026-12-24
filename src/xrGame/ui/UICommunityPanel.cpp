@@ -159,8 +159,8 @@ struct CUICommunityPanel::Impl
             return;
         }
         // whole screen pixels round what is drawn
-        const Irect px{ iFloor(area.x * scale), iFloor(area.y * scale), iCeil(area.right() * scale),
-            iCeil(area.bottom() * scale) };
+        const Irect px{{iFloor(area.x * scale), iFloor(area.y * scale)},
+            {iCeil(area.right() * scale), iCeil(area.bottom() * scale)}};
         const u32 w = u32(px.width()), h = u32(px.height());
         const litehtml::position snapped(px.lt.x / scale, px.lt.y / scale, w / scale, h / scale);
         xr_vector<u8> rgba;

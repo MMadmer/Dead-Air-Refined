@@ -1,8 +1,7 @@
 diff --git a/luabind/detail/constructor.hpp b/luabind/detail/constructor.hpp
-index 1ac47a4..bde7e81 100644
 --- a/luabind/detail/constructor.hpp
 +++ b/luabind/detail/constructor.hpp
-@@ -57,18 +57,19 @@ namespace luabind {
+@@ -57,18 +57,19 @@
  					self->set_instance(new (storage) value_holder_type(self_.interpreter(), T(args...)));
  					if(self->crep()->get_class_type() == class_rep::cpp_class)
  						instance_needs_no_finalizer(self_.interpreter(), self_.index());
@@ -15,15 +14,15 @@ index 1ac47a4..bde7e81 100644
  
 -                luabind::unique_ptr<T> instance(luabind_new<T>(args...));
 -				inject_backref(self_.interpreter(), instance.get(), instance.get());
--
--				void* naked_ptr = instance.get();
--				Pointer ptr(instance.release());
 +					void* naked_ptr = instance.get();
 +					Pointer ptr(instance.release());
  
--				void* storage = self->allocate(sizeof(holder_type));
+-				void* naked_ptr = instance.get();
+-				Pointer ptr(instance.release());
 +					void* storage = self->allocate(sizeof(holder_type));
  
+-				void* storage = self->allocate(sizeof(holder_type));
+-
 -				self->set_instance(new (storage) holder_type(std::move(ptr), registered_class<T>::id, naked_ptr));
 +					self->set_instance(new (storage) holder_type(std::move(ptr), registered_class<T>::id, naked_ptr));
 +				}
@@ -31,7 +30,6 @@ index 1ac47a4..bde7e81 100644
  		};
  
 diff --git a/luabind/detail/conversion_storage.hpp b/luabind/detail/conversion_storage.hpp
-index 9fc4431..bc7fa1b 100644
 --- a/luabind/detail/conversion_storage.hpp
 +++ b/luabind/detail/conversion_storage.hpp
 @@ -6,7 +6,7 @@
@@ -43,7 +41,7 @@ index 9fc4431..bc7fa1b 100644
  
  namespace luabind {
  	namespace detail {
-@@ -32,7 +32,7 @@ namespace luabind {
+@@ -32,7 +32,7 @@
  			// Unfortunately the converters currently doesn't have access to
  			// the actual type being converted when this is instantiated, so
  			// we have to guess a max size.
@@ -53,7 +51,6 @@ index 9fc4431..bc7fa1b 100644
  		};
  
 diff --git a/luabind/detail/object_rep.hpp b/luabind/detail/object_rep.hpp
-index 13d33f6..d428a1d 100644
 --- a/luabind/detail/object_rep.hpp
 +++ b/luabind/detail/object_rep.hpp
 @@ -28,7 +28,7 @@
@@ -65,7 +62,7 @@ index 13d33f6..d428a1d 100644
  #include <cstdlib>
  
  namespace luabind {
-@@ -105,7 +105,7 @@ namespace luabind {
+@@ -105,7 +105,7 @@
  			void operator=(object_rep const&) = delete;
  
  			instance_holder* m_instance;
@@ -73,4 +70,25 @@ index 13d33f6..d428a1d 100644
 +			alignas(std::max_align_t) std::byte m_instance_buffer[inline_capacity];
  			class_rep* m_classrep; // the class information about this object's type
  		};
+ 
+diff --git a/luabind/out_value_policy.hpp b/luabind/out_value_policy.hpp
+--- a/luabind/out_value_policy.hpp
++++ b/luabind/out_value_policy.hpp
+@@ -88,7 +88,7 @@
+ 					get<T>().~T();
+ 				}
+ 
+-				typename std::aligned_storage<Size>::type m_storage;
++				alignas(std::max_align_t) std::byte m_storage[Size];
+ 
+ 			};
+ 
+@@ -114,7 +114,7 @@
+ 					get().~T();
+ 				}
+ 
+-				typename std::aligned_storage<sizeof(T), alignof(T)>::type m_storage;
++				alignas(T) std::byte m_storage[sizeof(T)];
+ 
+ 			};
  

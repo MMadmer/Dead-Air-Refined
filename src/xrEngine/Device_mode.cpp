@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include "xrEngine/Platform/Window.h"
+
 #include "xrCore/xr_token.h"
 #include "xr_input.h"
 #include "Start/EngineServices.h"
@@ -314,25 +316,12 @@ SDL_Window* CRenderDevice::GetApplicationWindow()
     return m_sdlWnd;
 }
 
-namespace
-{
-// A window answers its own thread: from another one each SDL call that changes it sends it a message and waits for the
-// answer, and the window's thread may be waiting for the very thread that failed (a renderer's thread that crashed).
-// From there the window is only asked to go, with no wait.
-bool on_window_thread(void* hwnd)
-{
-    return !hwnd || GetWindowThreadProcessId(static_cast<HWND>(hwnd), nullptr) == GetCurrentThreadId();
-}
-} // namespace
-
 void CRenderDevice::OnErrorDialog(bool beforeDialog)
 {
-    if (!on_window_thread(GetApplicationWindowHandle()))
+    if (!Platform::on_window_thread(m_sdlWnd))
     {
         // Out of the dialog's way, and back once it is answered (an assert ignored, the game goes on).
-        if (beforeDialog)
-            ClipCursor(nullptr);
-        ShowWindowAsync(static_cast<HWND>(GetApplicationWindowHandle()), beforeDialog ? SW_MINIMIZE : SW_RESTORE);
+        Platform::ask_window(m_sdlWnd, beforeDialog ? Platform::WindowChange::minimize : Platform::WindowChange::restore);
         return;
     }
     const bool restore = !beforeDialog;
@@ -350,9 +339,9 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
 void CRenderDevice::OnFatalError()
 {
     xray::start::give_back_system_settings();
-    if (!on_window_thread(GetApplicationWindowHandle()))
+    if (!Platform::on_window_thread(m_sdlWnd))
     {
-        ShowWindowAsync(static_cast<HWND>(GetApplicationWindowHandle()), SW_HIDE);
+        Platform::ask_window(m_sdlWnd, Platform::WindowChange::hide);
         return;
     }
     // make it sure window will hide in any way

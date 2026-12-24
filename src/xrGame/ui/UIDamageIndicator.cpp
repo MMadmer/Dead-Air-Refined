@@ -83,7 +83,7 @@ void CDamageIndicator::Render()
     // a square on the screen round its centre
     const float kx = UI().get_current_kx();
     const float cx = UI_BASE_WIDTH * 0.5f, cy = UI_BASE_HEIGHT * 0.5f;
-    const Frect ring{ cx - RingRadius * kx, cy - RingRadius, cx + RingRadius * kx, cy + RingRadius };
+    const Frect ring{{cx - RingRadius * kx, cy - RingRadius}, {cx + RingRadius * kx, cy + RingRadius}};
 
     const float now = Device.fTimeGlobal;
     for (auto it = m_marks.begin(); it != m_marks.end();)

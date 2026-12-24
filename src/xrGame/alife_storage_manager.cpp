@@ -496,7 +496,7 @@ bool CALifeStorageManager::take_save(
     }
 
     string_path save_name;
-    strncpy_s(save_name, sizeof(save_name), save_name_no_check ? save_name_no_check : "",
+    xr_strncpy(save_name, sizeof(save_name), save_name_no_check ? save_name_no_check : "",
         sizeof(save_name) - 5 - xr_strlen(gameSaveExtension) - xr_strlen(game_saves_path));
 
     xr_strcpy(g_last_saved_game, save_name);
@@ -709,7 +709,7 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
     LPCSTR game_saves_path = FS.get_path("$game_saves$")->m_Path;
 
     string_path save_name;
-    strncpy_s(save_name, sizeof(save_name), save_name_no_check ? save_name_no_check : "",
+    xr_strncpy(save_name, sizeof(save_name), save_name_no_check ? save_name_no_check : "",
         sizeof(save_name) - 5 - xr_strlen(gameSaveExtension) - xr_strlen(game_saves_path));
 
     CTimer timer;

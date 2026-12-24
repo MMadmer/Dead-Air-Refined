@@ -399,6 +399,7 @@ bool CUIMapWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         case kPDA_MAP_SHOW_LEGEND:
             OnBtnLegend_Push(this, nullptr);
             return true;
+        default: break;
         } // switch (dik)
         break;
     }
@@ -431,6 +432,7 @@ bool CUIMapWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         case kPDA_MAP_MOVE_RIGHT:
             pos_delta.x -= m_map_move_step;
             break;
+        default: break;
         }
 
         if (pos_delta.x || pos_delta.y)
@@ -440,6 +442,7 @@ bool CUIMapWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         }
         break;
     }
+    default: break;
     } // switch (keyboard_action)
 
     return inherited::OnKeyboardAction(dik, keyboard_action);
@@ -498,6 +501,7 @@ bool CUIMapWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
         case WINDOW_MOUSE_WHEEL_UP:
             UpdateZoom(false);
             return true;
+        default: break;
         } // switch (mouse_action)
     }
 

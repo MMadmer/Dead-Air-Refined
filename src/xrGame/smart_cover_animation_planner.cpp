@@ -101,7 +101,7 @@ void animation_planner::add_evaluators()
         eWorldPropertyReadyToKill, xr_new<CStalkerPropertyEvaluatorReadyToKillSmartCover>(m_object, "ready to kill", 6));
     add_evaluator(eWorldPropertyLookedOut, xr_new<CStalkerPropertyEvaluatorConst>(false, "looked out"));
     add_evaluator(
-        eWorldPropertyLoopholeActual, xr_new<evaluators::loophole_actual_evaluator>(m_object, "loophole actual", this, 0));
+        eWorldPropertyLoopholeActual, xr_new<evaluators::loophole_actual_evaluator>(m_object, "loophole actual"));
     add_evaluator(eWorldPropertyExitSmartCover, xr_new<CStalkerPropertyEvaluatorConst>(false, "exit smart cover"));
     add_evaluator(eWorldPropertyLoopholeIdle, xr_new<CStalkerPropertyEvaluatorConst>(false, "loophole idle"));
     add_evaluator(eWorldPropertyLoopholeFire, xr_new<CStalkerPropertyEvaluatorConst>(false, "loophole fire"));

@@ -252,6 +252,7 @@ void BasicPostProcessAnimator::ResetParam(pp_params param)
     case pp_cm_influence:
         m_Params[10] = xr_new<CPostProcessValue>(&m_EffectorParams.cm_influence);
         break;
+    default: break;
     }
     VERIFY(m_Params[param]);
 }

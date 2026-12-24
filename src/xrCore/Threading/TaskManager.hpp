@@ -171,7 +171,7 @@ private:
     alignas(64) std::atomic<u32> m_news{}; // what an idle worker sleeps on
     std::atomic<u32> m_sleeping{};         // workers about to sleep on it
     std::atomic<bool> m_stop{};
-    std::byte m_rest_of_line[64 - 2 * sizeof(std::atomic<u32>) - sizeof(std::atomic<bool>)]{};
+    [[maybe_unused]] std::byte m_rest_of_line[64 - 2 * sizeof(std::atomic<u32>) - sizeof(std::atomic<bool>)]{};
 
     const size_t m_count;
     const bool m_cores_differ;

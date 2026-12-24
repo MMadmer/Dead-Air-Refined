@@ -122,6 +122,16 @@ inline int xr_strcat(pstr destination, const size_t size, pcstr source)
     return 0;
 }
 
+// The first `count` letters, or fewer: what does not fit is cut.
+inline void xr_strncpy(pstr destination, const size_t size, pcstr source, const size_t count)
+{
+    if (!size)
+        return;
+    const size_t length = strnlen(source, count < size ? count : size - 1);
+    std::memmove(destination, source, length);
+    destination[length] = 0;
+}
+
 // The number of the letters; -1 for a text that does not fit.
 inline int xr_sprintf(pstr destination, const size_t size, pcstr format_string, ...)
 {

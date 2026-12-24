@@ -54,7 +54,7 @@ void CStateMonsterPanic::setup_substates()
 
 void CStateMonsterPanic::check_force_state()
 {
-    if ((current_substate == eStatePanic_FaceUnprotectedArea))
+    if (current_substate == eStatePanic_FaceUnprotectedArea)
     {
         if (object->EnemyMan.get_enemy_time_last_seen() == Device.dwTimeGlobal)
         {

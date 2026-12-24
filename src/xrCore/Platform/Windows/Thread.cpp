@@ -59,6 +59,24 @@ u32 thread_id() noexcept { return GetCurrentThreadId(); }
 
 bool yield() noexcept { return SwitchToThread() != FALSE; }
 
+void sleep_finely(const std::chrono::nanoseconds time) noexcept
+{
+    struct Timer
+    {
+        const HANDLE handle{CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS)};
+        ~Timer()
+        {
+            if (handle)
+                CloseHandle(handle);
+        }
+    };
+    thread_local const Timer t_timer;
+    LARGE_INTEGER due;
+    due.QuadPart = -(time.count() / 100); // from now, in units of 100 ns
+    if (due.QuadPart < 0 && t_timer.handle && SetWaitableTimerEx(t_timer.handle, &due, 0, nullptr, nullptr, nullptr, 0))
+        WaitForSingleObject(t_timer.handle, INFINITE);
+}
+
 void wait(const std::atomic<u32>& word, u32 value, const u32 milliseconds) noexcept
 {
     static_assert(kForever == INFINITE);

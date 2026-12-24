@@ -355,7 +355,7 @@ void CUIPdaItem::Update()
     // the stock button's placement: above the cursor, flipped to stay on screen
     g_btnHint->SetHintText(this, m_item.hint.c_str());
     const Fvector2 c_pos = GetUICursor().GetCursorPosition();
-    const Frect vis{0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT};
+    const Frect vis{{0.f, 0.f}, {UI_BASE_WIDTH, UI_BASE_HEIGHT}};
     const auto inside = [&](const Frect& r) { return vis.lt.x < r.lt.x && vis.rb.x > r.rb.x && vis.lt.y < r.lt.y && vis.rb.y > r.rb.y; };
     Frect r;
     r.set(0.f, 0.f, g_btnHint->GetWidth(), g_btnHint->GetHeight());

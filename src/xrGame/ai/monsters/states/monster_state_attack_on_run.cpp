@@ -219,7 +219,6 @@ void CStateMonsterAttackOnRun::update_movement_target()
     float const attack_radius = object->get_attack_on_move_attack_radius();
     float const prepare_time = object->get_attack_on_move_prepare_time();
 
-    CEntityAlive const* const enemy = object->EnemyMan.get_enemy();
     Fvector const enemy_pos = object->EnemyMan.known_position();
     Fvector const self_pos = object->Position();
     Fvector const self2enemy = enemy_pos - self_pos;

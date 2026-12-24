@@ -29,7 +29,7 @@ public:
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
     void Draw() override;
     void Update() override;
     void DetachChild(CUIWindow* pChild) override;

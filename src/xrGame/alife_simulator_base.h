@@ -97,7 +97,7 @@ public:
     const CALifeTimeManager& time_manager() const;
     shared_str* server_command_line() const;
     template <typename Registry>
-    Registry& registry() const { return registry().template get<Registry>(); }
+    Registry& registry() const; // alife_registry_container.h
 protected:
     void unload();
     virtual void reload(LPCSTR section);

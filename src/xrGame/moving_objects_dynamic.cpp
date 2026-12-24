@@ -216,12 +216,10 @@ bool moving_objects::exchange_all(moving_object* previous, moving_object* next, 
 bool moving_objects::fill_collisions(moving_object* object, const Fvector& object_position, const float& time_to_check)
 {
     possible_actions action;
-    int i = 0;
     NEAREST_MOVING::const_iterator I = m_nearest_moving.begin();
     NEAREST_MOVING::const_iterator E = m_nearest_moving.end();
     for (; I != E; ++I)
     {
-        ++i;
         bool break_cycle = false;
 
         bool priority = ::priority::predicate(object, *I);

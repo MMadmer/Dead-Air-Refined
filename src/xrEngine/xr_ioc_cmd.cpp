@@ -62,7 +62,6 @@ public:
     CCC_EnvTimePin(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
     void Execute(pcstr args) override
     {
-        extern float g_env_time_pin;
         int h = -1, m = 0, s = 0;
         if (args && *args && scan(args, h, ':', m, ':', s) >= 2 && h >= 0 && h < 24)
             g_env_time_pin = float(h * 3600 + m * 60 + s);

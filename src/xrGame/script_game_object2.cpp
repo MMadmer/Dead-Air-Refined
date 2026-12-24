@@ -165,7 +165,7 @@ void CScriptGameObject::play_cycle(LPCSTR anim) { play_cycle(anim, true); }
 void CScriptGameObject::Hit(CScriptHit* tpLuaHit)
 {
     CScriptHit& tLuaHit = *tpLuaHit;
-    THROW2(tLuaHit.m_tpDraftsman, "Where is hit initiator??!");
+    THROW2(tLuaHit.m_tpDraftsman, "Where is hit initiator?");
     SHit HS;
     HS.whoID = u16(tLuaHit.m_tpDraftsman->ID());
     HS.weaponID = 0;

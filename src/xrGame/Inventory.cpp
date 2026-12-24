@@ -510,7 +510,6 @@ bool CInventory::Action(u16 cmd, u32 flags)
 
     if (ActiveItem() && ActiveItem()->Action(cmd, flags))
         return true;
-    bool b_send_event = false;
     switch (cmd)
     {
     case kWPN_1:
@@ -520,8 +519,6 @@ bool CInventory::Action(u16 cmd, u32 flags)
     case kWPN_5:
     case kWPN_6:
     {
-        b_send_event = true;
-
         u16 slot = u16(cmd - kWPN_1 + 1);
         if (flags & CMD_START)
         {
@@ -531,7 +528,6 @@ bool CInventory::Action(u16 cmd, u32 flags)
     break;
     case kWPN_7:
     {
-        b_send_event = true;
         if (flags & CMD_START)
         {
             if (GetActiveSlot() == BINOCULAR_SLOT && ActiveItem())
@@ -546,11 +542,9 @@ bool CInventory::Action(u16 cmd, u32 flags)
     }
     break;
     case kWPN_8:
-        b_send_event = true;
         break;
     case kARTEFACT:
     {
-        b_send_event = true;
         if (flags & CMD_START)
         {
             if (GetActiveSlot() == ARTEFACT_SLOT && ActiveItem())

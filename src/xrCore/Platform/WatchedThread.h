@@ -4,7 +4,9 @@
 #pragma once
 
 #include "xrCore/xr_types.h"
+#include "xrCore/Platform/Thread.h"
 
+#include <algorithm>
 #include <chrono>
 #include <string>
 #include <utility>
@@ -51,17 +53,18 @@ private:
 class Pace
 {
 public:
-    explicit Pace(u32 microseconds);
-    ~Pace();
-    Pace(const Pace&) = delete;
-    Pace& operator=(const Pace&) = delete;
+    explicit Pace(const u32 microseconds) : m_period(microseconds), m_next(std::chrono::steady_clock::now()) {}
 
-    [[nodiscard]] explicit operator bool() const;
-    void wait();
+    void wait()
+    {
+        // A round that took longer than its time is not made up for.
+        const auto now = std::chrono::steady_clock::now();
+        m_next = std::max(m_next + m_period, now);
+        sleep_finely(m_next - now);
+    }
 
 private:
     std::chrono::microseconds m_period;
     std::chrono::steady_clock::time_point m_next;
-    void* m_handle{};
 };
 } // namespace Platform

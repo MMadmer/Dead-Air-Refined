@@ -3,7 +3,7 @@
 
 #include "Layers/Vulkan/Render/ResourceManager.h"
 
-#include "xrEngine/tntQAVI.h"
+#include "xrEngine/AviFilm.h"
 #include "xrEngine/xrTheora_Surface.h"
 #include "xrEngine/da_media.h"
 
@@ -316,17 +316,16 @@ void CTexture::apply_avi(CBackend& cmd_list, u32 dwStage) const
         gvk::Texture2D* T2D = (gvk::Texture2D*)pSurface;
         gvk::MappedSubresource mapData;
 
-        u8* ptr{};
-        pAVI->GetFrame(&ptr);
+        const u8* ptr = reinterpret_cast<const u8*>(pAVI->Frame());
 
         R_CHK(HW.get_context(CHW::IMM_CTX_ID)->Map(T2D, 0, gvk::MAP_WRITE_DISCARD, 0, &mapData));
-        size_t rowSize = size_t(pAVI->m_dwWidth) * 4;
+        size_t rowSize = size_t(pAVI->Width()) * 4;
         if (mapData.RowPitch == rowSize)
-            memcpy(mapData.pData, ptr, rowSize * pAVI->m_dwHeight);
+            memcpy(mapData.pData, ptr, rowSize * pAVI->Height());
         else
         {
             u8* destRow = static_cast<u8*>(mapData.pData);
-            for (u32 row = 0; row < pAVI->m_dwHeight; ++row)
+            for (u32 row = 0; row < pAVI->Height(); ++row)
             {
                 memcpy(destRow, ptr, rowSize);
                 ptr += rowSize;
@@ -598,8 +597,8 @@ bool CTexture::load_theora(pcstr fn)
 
 bool CTexture::load_avi(pstr fn)
 {
-    pAVI = xr_new<CAviPlayerCustom>();
-    if (!pAVI->Load(fn) || !make_film_surface(fn, pAVI->m_dwWidth, pAVI->m_dwHeight, nullptr))
+    pAVI = xr_new<AviFilm>();
+    if (!pAVI->Load(fn) || !make_film_surface(fn, pAVI->Width(), pAVI->Height(), nullptr))
     {
         Msg("! [media] %s cannot be played", fn);
         xr_delete(pAVI);

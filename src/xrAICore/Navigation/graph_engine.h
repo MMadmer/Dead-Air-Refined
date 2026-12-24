@@ -17,7 +17,6 @@
 #include "xrAICore/Navigation/graph_engine_space.h"
 #include "xrAICore/Navigation/vertex_manager_hash_fixed.h"
 #include "xrAICore/Navigation/data_storage_binary_heap.h"
-#include "xrAICore/Components/problem_solver.h"
 #include "xrAICore/Components/operator_condition.h"
 #include "xrAICore/Components/condition_state.h"
 #include "xrAICore/Components/operator_abstract.h"

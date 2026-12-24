@@ -69,7 +69,7 @@ public:
 
     virtual void Init();
 
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
 
     void Draw() override;
     void Update() override;

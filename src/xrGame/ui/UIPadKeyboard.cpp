@@ -24,7 +24,7 @@ constexpr float Cell = 40.f, Gap = 3.f, Pad = 12.f, Legend = 34.f;
 
 char32_t capital(char32_t c)
 {
-    if (c >= U'a' && c <= U'z' || c >= 0x430 && c <= 0x44F)
+    if ((c >= U'a' && c <= U'z') || (c >= 0x430 && c <= 0x44F))
         return c - 32;
     return c == 0x451 ? 0x401 : c;
 }
@@ -115,7 +115,8 @@ bool CUIPadKeyboard::Press(CUIDialogWnd& window, int key)
 void CUIPadKeyboard::Hold(CUIDialogWnd& window, int key)
 {
     const EGameActions action = GetBindedAction(key, EKeyContext::UI);
-    if (Device.ContinualSeconds() < m_next_repeat || action != kUI_ACTION_1 && action != kUI_ACCEPT && action != kUI_ACTION_2)
+    if (Device.ContinualSeconds() < m_next_repeat ||
+        (action != kUI_ACTION_1 && action != kUI_ACCEPT && action != kUI_ACTION_2))
         return;
     Press(window, key);
     m_next_repeat = Device.ContinualSeconds() + 0.07f;

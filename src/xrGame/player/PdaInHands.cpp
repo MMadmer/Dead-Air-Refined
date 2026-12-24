@@ -116,7 +116,7 @@ void PdaInHands::Ask()
         {
             pcstr line;
             pcstr alias;
-            int noise;
+            u32 noise;
         } sounds[]{
             {"snd_draw", "sndShow", SOUND_TYPE_ITEM_TAKING},
             {"snd_holster", "sndHide", SOUND_TYPE_ITEM_HIDING},

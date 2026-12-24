@@ -457,6 +457,7 @@ bool CUIListWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
     case WINDOW_MOUSE_WHEEL_UP:
         m_ScrollBar->TryScrollDec();
         return true;
+    default: break;
     }
 
     return inherited::OnMouseAction(x, y, mouse_action);

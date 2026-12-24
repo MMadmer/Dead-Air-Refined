@@ -6,7 +6,6 @@ class CStateGroupAttackRun : public CDogState
 {
     using inherited = CDogState;
 
-    TTime m_time_path_rebuild{};
 
     TTime m_next_encircle_tick{};
     TTime m_encircle_time{};

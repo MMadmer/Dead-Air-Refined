@@ -637,6 +637,7 @@ bool CUIDragDropListEx::OnMouseAction(float x, float y, EUIMessages mouse_action
                 m_vScrollBar->TryScrollDec();
             }
             return true;
+        default: break;
         }
     }
     return b;

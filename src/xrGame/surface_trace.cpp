@@ -23,7 +23,7 @@ struct Trace
     u32 passed; // the flag of a material that lets the ray through
 };
 
-bool on_surface(collide::rq_result& result, LPVOID params)
+bool on_surface(collide::rq_result& result, void* params)
 {
     const Trace& trace = *static_cast<Trace*>(params);
     SurfaceHit& hit = *trace.hit;

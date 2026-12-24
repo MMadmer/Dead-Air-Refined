@@ -100,9 +100,9 @@ private:
 
         if constexpr (plain)
         {
-            std::memset(newNodes, 0, sizeof(value_type) * newLimit);
+            std::memset(static_cast<void*>(newNodes), 0, sizeof(value_type) * newLimit);
             if (pool)
-                std::memcpy(newNodes, nodes, allocated_memory());
+                std::memcpy(static_cast<void*>(newNodes), nodes, allocated_memory());
         }
         else
         {

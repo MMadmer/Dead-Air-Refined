@@ -121,7 +121,7 @@ public:
     virtual ~CLensFlare();
 
     void OnFrame(const CEnvDescriptorMixer& currentEnv, float time_factor);
-    void __fastcall Render(bool bSun, bool bFlares, bool bGradient);
+    void Render(bool bSun, bool bFlares, bool bGradient);
     void OnDeviceCreate();
     void OnDeviceDestroy();
 

@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "stdafx.h"
-#include "KeyStore.h"
+#include "xrServices/KeyStore.h"
 
 #include <algorithm>
 

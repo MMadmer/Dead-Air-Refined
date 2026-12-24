@@ -12,7 +12,7 @@ public:
     void SetText(LPCSTR text);
     LPCSTR GetText();
     virtual bool InitMessageBox(LPCSTR xml_template);
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
 
     LPCSTR GetHost();
     LPCSTR GetPassword();

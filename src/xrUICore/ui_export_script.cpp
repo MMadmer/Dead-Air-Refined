@@ -211,7 +211,7 @@ void CUIWindow::script_register(lua_State* luaState)
 
             .def("Init", +[](CUIWindow* self, float x, float y, float width, float height)
             {
-                self->SetWndRect({ x, y, width, height });
+                self->SetWndRect({{x, y}, {width, height}});
             })
             .def("Init", +[](CUIWindow* self, Frect rect)
             {
@@ -229,7 +229,7 @@ void CUIWindow::script_register(lua_State* luaState)
             })
             .def("SetWndRect", +[](CUIWindow* self, float x, float y, float width, float height)
             {
-                self->SetWndRect({ x, y, width, height });
+                self->SetWndRect({{x, y}, {width, height}});
             })
 
             // Position
@@ -394,7 +394,7 @@ void CUIFrameWindow::script_register(lua_State* luaState)
             })
             .def("Init", +[](CUIFrameWindow* self, pcstr texture, float x, float y, float width, float height)
             {
-                self->SetWndRect({ x, y, width, height });
+                self->SetWndRect({{x, y}, {width, height}});
                 self->InitTexture(texture);
             }),
 
@@ -668,11 +668,11 @@ void CUIStatic::script_register(lua_State* luaState)
 
             .def("Init", +[](CUIStatic* self, float x, float y, float width, float height)
             {
-                self->SetWndRect({ x, y, width, height });
+                self->SetWndRect({{x, y}, {width, height}});
             })
             .def("Init", +[](CUIStatic* self, cpcstr texture, float x, float y, float width, float height)
             {
-                self->SetWndRect({ x, y, width, height });
+                self->SetWndRect({{x, y}, {width, height}});
                 self->InitTexture(texture);
             })
 
@@ -744,11 +744,11 @@ void CUIButton::script_register(lua_State* luaState)
         class_<CUIButton, CUIStatic>("CUIButton")
             .def("Init", +[](CUIButton* self, float x, float y, float width, float height)
             {
-                self->SetWndRect({ x, y, width, height });
+                self->SetWndRect({{x, y}, {width, height}});
             })
             .def("Init", +[](CUIButton* self, cpcstr texture, float x, float y, float width, float height)
             {
-                self->SetWndRect({ x, y, width, height });
+                self->SetWndRect({{x, y}, {width, height}});
                 self->InitTexture(texture);
             })
             .def(constructor<>())

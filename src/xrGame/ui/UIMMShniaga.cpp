@@ -218,6 +218,7 @@ void CUIMMShniaga::SetPage(enum_page_id page_id, LPCSTR xml_file, LPCSTR xml_pat
     case epi_main:             lst = &m_buttons;             break;
     case epi_new_game:         lst = &m_buttons_new;         break;
     case epi_new_network_game: lst = &m_buttons_new_network; break;
+    default: break;
     }
     delete_data(*lst);
 
@@ -245,6 +246,7 @@ void CUIMMShniaga::ShowPage(enum_page_id page_id)
         ShowNetworkGame();
         break;
     }
+    default: break;
     }
 }
 
@@ -466,6 +468,7 @@ bool CUIMMShniaga::OnKeyboardAction(int dik, EUIMessages keyboard_action)
             // Prevent double scroll for keyboard
             // Prevent focus system triggering for gamepad
             return true;
+        default: break;
         } // switch (GetBindedAction(dik))
     }
     else if (WINDOW_KEY_HOLD == keyboard_action)
@@ -491,6 +494,7 @@ bool CUIMMShniaga::OnKeyboardAction(int dik, EUIMessages keyboard_action)
             else
                 SelectBtn(0);
             return true;
+        default: break;
         } // switch (GetBindedAction(dik))
     }
 

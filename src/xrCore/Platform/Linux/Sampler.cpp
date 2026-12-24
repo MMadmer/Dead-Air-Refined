@@ -52,17 +52,6 @@ bool WatchedThread::walk(StackSample& sample) const
     }, &sample);
 }
 
-Pace::Pace(const u32 microseconds) : m_period(microseconds), m_next(std::chrono::steady_clock::now()) {}
-Pace::~Pace() = default;
-Pace::operator bool() const { return true; }
-
-void Pace::wait()
-{
-    // A round that took longer than its time is not made up for.
-    m_next = std::max(m_next + m_period, std::chrono::steady_clock::now());
-    std::this_thread::sleep_until(m_next);
-}
-
 CodeNames::CodeNames() = default;
 CodeNames::~CodeNames() = default;
 

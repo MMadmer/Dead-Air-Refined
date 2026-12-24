@@ -359,6 +359,7 @@ void ide::IR_OnKeyboardPress(int key)
         // Second
         SetState(visible_state::hidden);
         return;
+    default: break;
     }
 
     switch (key)

@@ -58,7 +58,7 @@ public:
     void Enable(bool b) override;
     virtual bool InitScrollBar(Fvector2 pos, float length, bool bIsHorizontal, cpcstr profile = "default");
 
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     bool OnMouseDown(int mouse_btn) override;
     virtual bool OnMouseDownEx();

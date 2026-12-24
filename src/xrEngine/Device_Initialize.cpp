@@ -1,5 +1,5 @@
 #include "stdafx.h"
-#include "embedded_resources_management.h"
+#include "xrEngine/Platform/Window.h"
 
 #include "xr_input.h"
 #include "GameFont.h"
@@ -39,16 +39,13 @@ void CRenderDevice::Initialize()
         xr_strcpy(Core.ApplicationTitle, title);
         SetSDLSettings(title);
 
-        // A long step of a level load keeps this thread from the window's messages while the loading
-        // screen's own thread presents frames: Windows would cover them with a frozen "not responding" ghost.
-        DisableProcessWindowsGhosting();
+        Platform::keep_windows_live();
         m_sdlWnd = SDL_CreateWindow(title, 640, 480, flags);
         R_ASSERT3(m_sdlWnd, "Unable to create SDL window", SDL_GetError());
 
         SDL_SetWindowHitTest(m_sdlWnd, WindowHitTest, nullptr);
         SDL_SetWindowMinimumSize(m_sdlWnd, 256, 192);
         xrDebug::SetWindowHandler(this);
-        ExtractAndSetWindowIcon(m_sdlWnd, IDI_ICON_COP);
     }
 
 #ifdef IMGUI_ENABLE_VIEWPORTS
@@ -130,5 +127,5 @@ SDL_HitTestResult WindowHitTest(SDL_Window* /*window*/, const SDL_Point* pArea, 
 
 void* CRenderDevice::GetApplicationWindowHandle() const
 {
-    return SDL_GetPointerProperty(SDL_GetWindowProperties(m_sdlWnd), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+    return Platform::system_window(m_sdlWnd);
 }

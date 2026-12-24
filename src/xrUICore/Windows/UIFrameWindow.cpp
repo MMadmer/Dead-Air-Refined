@@ -10,8 +10,8 @@ void draw_rect(UIQuads& quads, Fvector2 LTp, Fvector2 RBp, Fvector2 LTt, Fvector
 
 CUIFrameWindow::CUIFrameWindow(pcstr window_name)
     : CUIWindow(window_name),
-      m_bTextureVisible(false),
-      m_texture_color(color_argb(255, 255, 255, 255)) {}
+      m_texture_color(color_argb(255, 255, 255, 255)),
+      m_bTextureVisible(false) {}
 
 void CUIFrameWindow::SetWndSize(const Fvector2& sz)
 {

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
+#include "xrCore/Platform/System.h"
 #include "xms_menu_world.h"
 #include "da_snow_bake.h"
 #include "da_snow_deformers.h"
@@ -244,8 +245,7 @@ private:
         m_rules = rules;
         da_climate_hold(m_rules.weather_engine);
         const time_t now = time(nullptr);
-        tm local{};
-        localtime_s(&local, &now);
+        const tm local = Platform::local_time(now);
         m_start_s = m_rules.time >= 0 ? u32(m_rules.time) * 60 : u32(local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec);
         m_start_date = local;
         if (m_rules.date == XMS::ScreenDecl::DateFixed)
@@ -336,7 +336,7 @@ private:
     {
         const XMS::LevelCamera* chosen = nullptr;
         for (const XMS::LevelCamera& c : things.cameras)
-            if (m_camera_name.empty() ? !chosen : 0 == _stricmp(c.name.c_str(), m_camera_name.c_str()))
+            if (m_camera_name.empty() ? !chosen : 0 == xr_stricmp(c.name.c_str(), m_camera_name.c_str()))
                 chosen = &c;
         if (chosen)
         {

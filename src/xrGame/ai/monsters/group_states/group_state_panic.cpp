@@ -53,7 +53,7 @@ void CStateGroupPanic::setup_substates()
 
 void CStateGroupPanic::check_force_state()
 {
-    if ((current_substate == eStatePanic_FaceUnprotectedArea))
+    if (current_substate == eStatePanic_FaceUnprotectedArea)
     {
         if (object->EnemyMan.get_enemy_time_last_seen() == Device.dwTimeGlobal)
         {

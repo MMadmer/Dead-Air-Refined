@@ -310,7 +310,7 @@ public:
     void ApplyHit(const Fvector& dir, const float P, ALife::EHitType hit_type);
     void SetJumpUpVelocity(float velocity);
     void EnableCharacter();
-    static bool BorderTraceCallback(collide::rq_result& result, LPVOID params);
+    static bool BorderTraceCallback(collide::rq_result& result, void* params);
     u16 ContactBone();
     const ICollisionDamageInfo* CollisionDamageInfo() const;
     ICollisionDamageInfo* CollisionDamageInfo();

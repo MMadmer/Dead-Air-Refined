@@ -597,7 +597,7 @@ public:
 
         const auto button = SDL_GetGamepadButtonFromString(what);
         const auto axis = SDL_GetGamepadAxisFromString(what);
-        if (!s_pad || button == SDL_GAMEPAD_BUTTON_INVALID && axis == SDL_GAMEPAD_AXIS_INVALID)
+        if (!s_pad || (button == SDL_GAMEPAD_BUTTON_INVALID && axis == SDL_GAMEPAD_AXIS_INVALID))
             Msg("! dar_pad connect [xbox|playstation|nintendo] | disconnect | <button> 0|1 | <axis> <-1..1>");
         else if (button != SDL_GAMEPAD_BUTTON_INVALID)
             SDL_SetJoystickVirtualButton(s_pad, button, atoi(value) != 0);

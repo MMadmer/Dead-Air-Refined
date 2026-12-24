@@ -164,7 +164,7 @@ public:
                 all &= Picture(letter) != nullptr;
             if (all)
                 return true;
-            Sleep(1);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         return false;
     }
@@ -332,7 +332,7 @@ TEST(text, pages_of_letters_grow_and_then_go_round)
     for (int i = 0; i < 100; ++i)
     {
         letters.faces.Update(letters.frame);
-        Sleep(1);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     u32 lost = 0;
     for (const auto& [letter, picture] : drawn)

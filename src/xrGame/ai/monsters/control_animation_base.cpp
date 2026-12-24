@@ -393,6 +393,7 @@ void CControlAnimationBase::FX_Play(EHitSide side, float amount)
     case eSideBack:  fx = anim_it->fxs.back.c_str();  break;
     case eSideLeft:  fx = anim_it->fxs.left.c_str();  break;
     case eSideRight: fx = anim_it->fxs.right.c_str(); break;
+    default: break;
     }
 
     if (fx && fx[0])

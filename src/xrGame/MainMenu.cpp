@@ -398,6 +398,7 @@ void CMainMenu::IR_OnKeyboardPress(int dik)
         if (g_dar_debug_menu)
             Device.editor().SwitchToNextState();
         return;
+    default: break;
     }
 
     CDialogHolder::IR_UIOnKeyboardPress(dik);

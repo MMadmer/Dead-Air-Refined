@@ -23,7 +23,7 @@ constexpr size_t fewest_parts = 5;
 constexpr size_t marks_per_frame = 8;
 
 // Every face on the way lets through what its material does. What has no material stops the blast.
-bool PassThrough(collide::rq_result& result, LPVOID params)
+bool PassThrough(collide::rq_result& result, void* params)
 {
     u16 material = GAMEMTL_NONE_IDX;
     if (result.O)

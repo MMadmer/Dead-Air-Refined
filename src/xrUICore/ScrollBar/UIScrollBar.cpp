@@ -149,8 +149,8 @@ bool CUIScrollBar::InitScrollBar(Fvector2 pos, float length, bool bIsHorizontal,
 
         m_FrameBackground->SetShader(tempBackground->GetShader());
         m_FrameBackground->SetTextureRect(tempBackground->GetTextureRect(), CUIFrameLineWnd::flBack);
-        m_FrameBackground->SetTextureRect({ 0, 0, 0, 0 }, CUIFrameLineWnd::flFirst);
-        m_FrameBackground->SetTextureRect({ 0, 0, 0, 0 }, CUIFrameLineWnd::flSecond);
+        m_FrameBackground->SetTextureRect({{0, 0}, {0, 0}}, CUIFrameLineWnd::flFirst);
+        m_FrameBackground->SetTextureRect({{0, 0}, {0, 0}}, CUIFrameLineWnd::flSecond);
         m_FrameBackground->SetTextureVisible(true);
     }
 
@@ -158,8 +158,8 @@ bool CUIScrollBar::InitScrollBar(Fvector2 pos, float length, bool bIsHorizontal,
     {
         m_ScrollBox->SetShader(tempScroll->GetShader());
         m_ScrollBox->SetTextureRect(tempScroll->GetTextureRect(), CUIFrameLineWnd::flBack);
-        m_ScrollBox->SetTextureRect({ 0, 0, 0, 0 }, CUIFrameLineWnd::flFirst);
-        m_ScrollBox->SetTextureRect({ 0, 0, 0, 0 }, CUIFrameLineWnd::flSecond);
+        m_ScrollBox->SetTextureRect({{0, 0}, {0, 0}}, CUIFrameLineWnd::flFirst);
+        m_ScrollBox->SetTextureRect({{0, 0}, {0, 0}}, CUIFrameLineWnd::flSecond);
         m_ScrollBox->SetTextureVisible(true);
     }
 
@@ -334,6 +334,7 @@ bool CUIScrollBar::OnMouseAction(float x, float y, EUIMessages mouse_action)
         m_mouse_state = 0;
         break;
     }
+    default: break;
     } // switch (mouse_action)
 
     return inherited::OnMouseAction(x, y, mouse_action);

@@ -15,7 +15,7 @@ CUIDebugFonts::CUIDebugFonts()
       m_background("Background")
 {
     AttachChild(&m_background);
-    InitDebugFonts({ 0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT });
+    InitDebugFonts({{0, 0}, {UI_BASE_WIDTH, UI_BASE_HEIGHT}});
 }
 
 void CUIDebugFonts::InitDebugFonts(Frect&& r)
@@ -38,6 +38,7 @@ bool CUIDebugFonts::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 
     case kSCREENSHOT:
         return false;
+    default: break;
     }
 
     return true;

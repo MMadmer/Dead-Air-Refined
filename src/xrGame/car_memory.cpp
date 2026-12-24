@@ -10,9 +10,8 @@
 #include "car_memory.h"
 #include "Car.h"
 
-car_memory::car_memory(CCar* object) : inherited(object, 100), m_object(object)
+car_memory::car_memory(CCar* object) : inherited(object, 100)
 {
-    VERIFY(m_object);
     m_view_position.set(0, 0, 0);
     m_view_direction.set(0, 0, 1);
     m_view_normal.set(0, 1, 0);

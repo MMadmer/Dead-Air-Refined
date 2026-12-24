@@ -1,5 +1,5 @@
-# LuaJIT, the scripts' virtual machine, on the one platform the engine has: upstream's msvcbuild.bat (nogc64 amalg
-# static) as CMake targets. The engine keeps the 32-bit GC references of LuaJIT without GC64 (docs/dead-air/DEPENDENCIES.md).
+# LuaJIT, the scripts' virtual machine: upstream's msvcbuild.bat (nogc64 amalg static) as CMake targets, and what its
+# Makefile does of the same on Linux. The engine keeps the 32-bit GC references of LuaJIT without GC64 (docs/dead-air/DEPENDENCIES.md).
 set(LUAJIT_DIR "${CMAKE_SOURCE_DIR}/Externals/LuaJIT/src")
 set(LUAJIT_GEN "${CMAKE_CURRENT_BINARY_DIR}")
 
@@ -18,26 +18,40 @@ endfunction()
 luajit_has_change(lj_bcdump.h BCDUMP_P_BITOP luajit-bitop-flag)
 luajit_has_change(luajit_rolling.h luaJIT_gcspare luajit-gc-spare)
 
-set(LUAJIT_DEFINITIONS LUAJIT_DISABLE_GC64 LUAJIT_TARGET=LUAJIT_ARCH_x64 _CRT_SECURE_NO_DEPRECATE)
+set(LUAJIT_DEFINITIONS LUAJIT_DISABLE_GC64 LUAJIT_TARGET=LUAJIT_ARCH_x64)
+if (WIN32)
+    list(APPEND LUAJIT_DEFINITIONS _CRT_SECURE_NO_DEPRECATE)
+    set(LUAJIT_ASSEMBLER_FLAGS -LN -D WIN)
+    set(LUAJIT_VM lj_vm.obj)
+    set(LUAJIT_VM_MODE peobj)
+else()
+    list(APPEND LUAJIT_DEFINITIONS _FILE_OFFSET_BITS=64 _LARGEFILE_SOURCE LUAJIT_UNWIND_EXTERNAL)
+    set(LUAJIT_ASSEMBLER_FLAGS)
+    set(LUAJIT_VM lj_vm.S)
+    set(LUAJIT_VM_MODE elfasm)
+    enable_language(ASM)
+endif()
 
 # The host tools: a small Lua for the generators, and the program that writes the interpreter's object file.
 add_executable(minilua EXCLUDE_FROM_ALL "${LUAJIT_DIR}/host/minilua.c")
 target_compile_definitions(minilua PRIVATE _CRT_SECURE_NO_DEPRECATE)
+if (UNIX)
+    target_link_libraries(minilua PRIVATE m)
+endif()
 
 set(LUAJIT_BUILDVM_ARCH "${LUAJIT_GEN}/buildvm_arch.h")
 set(LUAJIT_DASM "${LUAJIT_DIR}/../dynasm/dynasm.lua")
 add_custom_command(OUTPUT "${LUAJIT_BUILDVM_ARCH}"
-    COMMAND minilua "${LUAJIT_DASM}" -LN -D WIN -D JIT -D FFI -D ENDIAN_LE -D FPU -D P64
+    COMMAND minilua "${LUAJIT_DASM}" ${LUAJIT_ASSEMBLER_FLAGS} -D JIT -D FFI -D ENDIAN_LE -D FPU -D P64
         -o "${LUAJIT_BUILDVM_ARCH}" "${LUAJIT_DIR}/vm_x86.dasc"
     DEPENDS minilua "${LUAJIT_DASM}" "${LUAJIT_DIR}/vm_x86.dasc"
     VERBATIM
 )
 
 # luajit.h carries upstream's rolling release number, the commit time of the checkout. A source tree without git
-# history has it in .relver.
+# history has it in .relver, and one that the git here cannot read (a worktree of another system) is told it.
 find_package(Git QUIET)
-set(LUAJIT_RELVER "")
-if (GIT_FOUND)
+if (NOT LUAJIT_RELVER AND GIT_FOUND)
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" show -s --format=%ct
         WORKING_DIRECTORY "${LUAJIT_DIR}"
@@ -95,7 +109,7 @@ function(luajit_generate output mode)
     )
 endfunction()
 
-luajit_generate(lj_vm.obj peobj)
+luajit_generate(${LUAJIT_VM} ${LUAJIT_VM_MODE})
 luajit_generate(lj_bcdef.h bcdef ${LUAJIT_LIBRARIES})
 luajit_generate(lj_ffdef.h ffdef ${LUAJIT_LIBRARIES})
 luajit_generate(lj_libdef.h libdef ${LUAJIT_LIBRARIES})
@@ -105,7 +119,7 @@ luajit_generate(lj_folddef.h folddef "${LUAJIT_DIR}/lj_opt_fold.c")
 # One amalgamated unit: the compiler inlines across the whole machine.
 set(LUAJIT_SOURCES
     "${LUAJIT_DIR}/ljamalg.c"
-    "${LUAJIT_GEN}/lj_vm.obj"
+    "${LUAJIT_GEN}/${LUAJIT_VM}"
     "${LUAJIT_GEN}/lj_bcdef.h"
     "${LUAJIT_GEN}/lj_ffdef.h"
     "${LUAJIT_GEN}/lj_libdef.h"
@@ -113,7 +127,9 @@ set(LUAJIT_SOURCES
     "${LUAJIT_GEN}/lj_folddef.h"
     "${LUAJIT_GEN}/luajit.h"
 )
-set_source_files_properties("${LUAJIT_GEN}/lj_vm.obj" PROPERTIES EXTERNAL_OBJECT ON GENERATED ON)
+if (WIN32)
+    set_source_files_properties("${LUAJIT_GEN}/${LUAJIT_VM}" PROPERTIES EXTERNAL_OBJECT ON GENERATED ON)
+endif()
 
 add_library(xrLuaJIT STATIC ${LUAJIT_SOURCES})
 
@@ -127,6 +143,12 @@ foreach (_target xrLuaJIT LuaJIT)
     # The generated directory is public: lua.hpp includes luajit.h.
     target_include_directories(${_target} PUBLIC "${LUAJIT_DIR}" "${LUAJIT_GEN}")
     target_compile_definitions(${_target} PRIVATE ${LUAJIT_DEFINITIONS})
-    target_compile_options(${_target} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/O2>)
+    if (MSVC)
+        target_compile_options(${_target} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/O2>)
+    else()
+        # (An error of a script goes through its frames as a C++ exception does.)
+        target_compile_options(${_target} PRIVATE $<$<COMPILE_LANGUAGE:C>:-funwind-tables> -U_FORTIFY_SOURCE)
+        target_link_libraries(${_target} PUBLIC m ${CMAKE_DL_LIBS})
+    endif()
     set_target_properties(${_target} PROPERTIES UNITY_BUILD OFF FOLDER "Externals/LuaJIT")
 endforeach()

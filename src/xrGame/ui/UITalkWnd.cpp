@@ -28,7 +28,7 @@ CUITalkWnd::CUITalkWnd() : CUIDialogWnd(CUITalkWnd::GetDebugType())
 
 void CUITalkWnd::InitTalkWnd()
 {
-    inherited::SetWndRect({ 0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT });
+    inherited::SetWndRect({{0, 0}, {UI_BASE_WIDTH, UI_BASE_HEIGHT}});
 
     UITalkDialogWnd = xr_new<CUITalkDialogWnd>();
     UITalkDialogWnd->SetAutoDelete(true);
@@ -388,6 +388,7 @@ bool CUITalkWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         case kTALK_LOG_SCROLL_DOWN:
             UITalkDialogWnd->TryScrollAnswersList(true);
             return true;
+        default: break;
         }
     }
 
@@ -402,6 +403,7 @@ bool CUITalkWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         case kUI_MOVE_DOWN:
             UITalkDialogWnd->FocusOnNextQuestion(true);
             return true;
+        default: break;
         } // switch (GetBindedAction(dik, EKeyContext::UI))
     }
 
@@ -448,9 +450,7 @@ void CUITalkWnd::PlaySnd(LPCSTR text)
         text_len = tsize;
     }
 
-    strncpy_s(fn, sizeof(fn), path, xr_strlen(path));
-    strncat_s(fn, sizeof(fn), text, text_len);
-    strncat_s(fn, sizeof(fn), ext, xr_strlen(ext));
+    xr_sprintf(fn, "%s%.*s%s", path, int(text_len), text, ext);
 
     StopSnd();
     if (FS.exist("$game_sounds$", fn))

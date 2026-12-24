@@ -3,14 +3,13 @@
 
 #include "stdafx.h"
 #include "da_media.h"
+#include "GifFile.h"
 #include "VideoTexels.h"
 #include "xrTheora_Surface.h"
 #include "xrCore/Platform/VideoFile.h"
 #include "xrCore/Threading/ThreadUtil.h"
 #include "xrSound/Sound.h"
 #include "xrSound/SoundFeed.h"
-
-#include <wincodec.h>
 
 #include <chrono>
 #include <condition_variable>
@@ -22,14 +21,6 @@
 
 namespace
 {
-template <class T>
-void release(T*& p)
-{
-    if (p)
-        p->Release();
-    p = nullptr;
-}
-
 struct Candidate
 {
     pcstr ext;
@@ -217,50 +208,25 @@ DaUIShaderState g_da_ui_shader;
 
 namespace
 {
-u16 read_u16(IWICMetadataQueryReader* query, LPCWSTR name, u16 fallback)
-{
-    PROPVARIANT value;
-    PropVariantInit(&value);
-    u16 result = fallback;
-    if (SUCCEEDED(query->GetMetadataByName(name, &value)))
-    {
-        if (value.vt == VT_UI2)
-            result = value.uiVal;
-        else if (value.vt == VT_UI1)
-            result = value.bVal;
-    }
-    PropVariantClear(&value);
-    return result;
-}
-
-// An animated GIF through WIC: each frame composed over the ones before it the way its disposal says,
-// at its own delay. The composed frames are kept while they fit in a budget, so only the first loop of
-// a small GIF decodes; a large one decodes as it plays.
+// An animated GIF: each frame composed over the ones before it the way its disposal says, at its own delay. The composed
+// frames are kept while they fit in a budget, so only the first loop of a small GIF decodes; a large one decodes as it plays.
 class GifSource final : public CDaMediaSource
 {
-    struct Frame
-    {
-        u32 left, top, width, height;
-        u32 start; // ms from the start of a loop
-        u8 disposal;
-    };
-
     static constexpr size_t cache_budget = 96u << 20;
 
     IReader* m_file{};
-    IWICImagingFactory* m_factory{};
-    IWICStream* m_stream{};
-    IWICBitmapDecoder* m_decoder{};
-    xr_vector<Frame> m_frames;
+    GifFile m_gif;
+    xr_vector<u32> m_starts; // of the frames, ms from the start of a loop
     u32 m_loop{}; // ms
-    xr_vector<u8> m_canvas;
-    xr_vector<u8> m_saved; // the canvas a "restore to previous" frame puts back
-    xr_vector<u8> m_scratch;
-    xr_vector<xr_vector<u8>> m_cache;
+    xr_vector<u32> m_canvas;
+    xr_vector<u32> m_saved; // the canvas a "restore to previous" frame puts back
+    xr_vector<xr_vector<u32>> m_cache;
     bool m_caching{};
     int m_shown{ -1 }; // the frame Pixels shows
     int m_composed{ -1 }; // the frame the canvas holds
     u32 m_start{};
+
+    void show(const xr_vector<u32>& picture) { m_pixels = reinterpret_cast<const u8*>(picture.data()); }
 
     // Composing goes forward from the frame the canvas holds; going back starts it over.
     void compose_to(int target)
@@ -277,145 +243,60 @@ class GifSource final : public CDaMediaSource
 
     void compose(int index)
     {
+        const auto& frames = m_gif.Frames();
         if (index == 0)
-            std::fill(m_canvas.begin(), m_canvas.end(), u8(0));
+            std::ranges::fill(m_canvas, 0u);
         else
         {
             // what the frame before leaves behind
-            const Frame& prev = m_frames[index - 1];
-            if (prev.disposal == 2)
+            const GifFile::Frame& prev = frames[index - 1];
+            if (prev.disposal == GifFile::Disposal::Background)
                 clear_rect(prev);
-            else if (prev.disposal == 3 && m_saved.size() == m_canvas.size())
+            else if (prev.disposal == GifFile::Disposal::Previous && m_saved.size() == m_canvas.size())
                 m_canvas = m_saved;
         }
-
-        const Frame& f = m_frames[index];
-        if (f.disposal == 3)
+        if (frames[index].disposal == GifFile::Disposal::Previous)
             m_saved = m_canvas;
-
-        IWICBitmapFrameDecode* frame = nullptr;
-        IWICFormatConverter* converter = nullptr;
-        if (SUCCEEDED(m_decoder->GetFrame(index, &frame)) && SUCCEEDED(m_factory->CreateFormatConverter(&converter)) &&
-            SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0.0,
-                WICBitmapPaletteTypeCustom)))
-        {
-            UINT w = 0, h = 0;
-            converter->GetSize(&w, &h);
-            m_scratch.resize(size_t(w) * h * 4);
-            if (SUCCEEDED(converter->CopyPixels(nullptr, w * 4, UINT(m_scratch.size()), m_scratch.data())))
-            {
-                // a GIF's pixel is there or not: the transparent ones leave the canvas as it is
-                const u32 rw = std::min(w, m_width > f.left ? m_width - f.left : 0);
-                const u32 rh = std::min(h, m_height > f.top ? m_height - f.top : 0);
-                for (u32 y = 0; y < rh; ++y)
-                {
-                    const u8* src = &m_scratch[size_t(y) * w * 4];
-                    u8* dst = &m_canvas[(size_t(f.top + y) * m_width + f.left) * 4];
-                    for (u32 x = 0; x < rw; ++x, src += 4, dst += 4)
-                        if (src[3])
-                            memcpy(dst, src, 4);
-                }
-            }
-        }
-        release(converter);
-        release(frame);
+        m_gif.Draw(frames[index], m_canvas);
     }
 
-    void clear_rect(const Frame& f)
+    void clear_rect(const GifFile::Frame& f)
     {
         const u32 rw = std::min(f.width, m_width > f.left ? m_width - f.left : 0);
         const u32 rh = std::min(f.height, m_height > f.top ? m_height - f.top : 0);
         for (u32 y = 0; y < rh; ++y)
-            memset(&m_canvas[(size_t(f.top + y) * m_width + f.left) * 4], 0, size_t(rw) * 4);
+            std::fill_n(m_canvas.data() + size_t(f.top + y) * m_width + f.left, rw, 0u);
     }
 
 public:
     ~GifSource() override
     {
-        release(m_decoder);
-        release(m_stream);
-        release(m_factory);
         if (m_file)
             FS.r_close(m_file);
     }
 
     bool Open(pcstr fn)
     {
-        // WIC needs COM; a thread that has none joins the process's multithreaded apartment, whichever
-        // thread loads the texture, without being initialised for good in one model or the other
-        static const bool mta = [] {
-            CO_MTA_USAGE_COOKIE cookie{};
-            return SUCCEEDED(CoIncrementMTAUsage(&cookie));
-        }();
-        UNUSED(mta);
         m_file = FS.r_open(fn);
-        if (!m_file || FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&m_factory))) ||
-            FAILED(m_factory->CreateStream(&m_stream)) ||
-            FAILED(m_stream->InitializeFromMemory(static_cast<BYTE*>(m_file->pointer()), DWORD(m_file->length()))) ||
-            FAILED(m_factory->CreateDecoderFromStream(m_stream, nullptr, WICDecodeMetadataCacheOnLoad, &m_decoder)))
+        if (!m_file || !m_gif.Open({ static_cast<const u8*>(m_file->pointer()), size_t(m_file->length()) }))
             return false;
-
-        UINT count = 0;
-        if (FAILED(m_decoder->GetFrameCount(&count)) || !count)
-            return false;
-
-        IWICMetadataQueryReader* global = nullptr;
-        if (SUCCEEDED(m_decoder->GetMetadataQueryReader(&global)))
+        m_width = m_gif.Width();
+        m_height = m_gif.Height();
+        for (const GifFile::Frame& frame : m_gif.Frames())
         {
-            m_width = read_u16(global, L"/logscrdesc/Width", 0);
-            m_height = read_u16(global, L"/logscrdesc/Height", 0);
-            release(global);
-        }
-
-        m_frames.resize(count);
-        u32 time = 0;
-        for (UINT i = 0; i < count; ++i)
-        {
-            Frame& f = m_frames[i];
-            f = {};
-            f.start = time;
-            IWICBitmapFrameDecode* frame = nullptr;
-            if (FAILED(m_decoder->GetFrame(i, &frame)))
-                return false;
-            UINT w = 0, h = 0;
-            frame->GetSize(&w, &h);
-            if (w > VideoTexels::LARGEST || h > VideoTexels::LARGEST)
-            {
-                release(frame);
-                return false;
-            }
-            f.width = w;
-            f.height = h;
-            u32 delay = 0;
-            IWICMetadataQueryReader* query = nullptr;
-            if (SUCCEEDED(frame->GetMetadataQueryReader(&query)))
-            {
-                f.left = read_u16(query, L"/imgdesc/Left", 0);
-                f.top = read_u16(query, L"/imgdesc/Top", 0);
-                delay = read_u16(query, L"/grctlext/Delay", 0) * 10u;
-                f.disposal = u8(read_u16(query, L"/grctlext/Disposal", 0));
-                release(query);
-            }
-            release(frame);
+            m_starts.push_back(m_loop);
             // as the browsers do: a delay under 20 ms is played at 100 ms
-            time += delay < 20 ? 100 : delay;
-            if (!m_width || !m_height)
-            {
-                m_width = std::max(m_width, f.left + f.width);
-                m_height = std::max(m_height, f.top + f.height);
-            }
+            m_loop += frame.delay < 20 ? 100 : frame.delay;
         }
-        m_loop = std::max(time, 1u);
-        if (!m_width || !m_height || m_width > VideoTexels::LARGEST || m_height > VideoTexels::LARGEST)
-            return false;
 
-        m_canvas.assign(size_t(m_width) * m_height * 4, 0);
-        m_caching = count > 1 && m_canvas.size() * count <= cache_budget;
+        const size_t count = m_starts.size();
+        m_canvas.assign(size_t(m_width) * m_height, 0);
+        m_caching = count > 1 && m_canvas.size() * sizeof(u32) * count <= cache_budget;
         if (m_caching)
             m_cache.resize(count);
         compose_to(0);
         m_shown = 0;
-        m_pixels = m_canvas.data();
+        show(m_canvas);
         return true;
     }
 
@@ -427,23 +308,21 @@ public:
             m_started = true;
             m_start = time;
         }
-        else if (m_frames.size() > 1)
+        else if (m_starts.size() > 1)
         {
-            const u32 t = (time - m_start) % m_loop;
-            // the last frame that has started by t
-            const auto it = std::upper_bound(m_frames.begin(), m_frames.end(), t,
-                [](u32 value, const Frame& f) { return value < f.start; });
-            target = int(it - m_frames.begin()) - 1;
+            // the last frame that has started by now
+            const auto it = std::ranges::upper_bound(m_starts, (time - m_start) % m_loop);
+            target = int(it - m_starts.begin()) - 1;
         }
         if (target == m_shown)
             return false;
 
         if (m_caching && !m_cache[target].empty())
-            m_pixels = m_cache[target].data();
+            show(m_cache[target]);
         else
         {
             compose_to(target);
-            m_pixels = m_canvas.data();
+            show(m_canvas);
         }
         m_shown = target;
         return true;

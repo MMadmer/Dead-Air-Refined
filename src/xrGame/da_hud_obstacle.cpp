@@ -45,7 +45,7 @@ constexpr float probe_middle_weight = 2.f;
 collide::rq_results probe_results;
 
 // Creatures and what they carry are no walls: a body underfoot or a passer-by would shake the weapon.
-bool counts_as_obstacle(const collide::ray_defs&, IGameObject* object, LPVOID)
+bool counts_as_obstacle(const collide::ray_defs&, IGameObject* object, void*)
 {
     if (object->H_Parent() || object->cast_entity_alive() || object->cast_inventory_item())
         return false;
@@ -67,7 +67,7 @@ const SGameMtl* material_of(const collide::rq_result& hit)
 }
 
 // The hits come nearest first; false ends the query at the first solid one.
-bool solid_hit(collide::rq_result& hit, LPVOID nearest)
+bool solid_hit(collide::rq_result& hit, void* nearest)
 {
     const SGameMtl* material = material_of(hit);
     if (material && material->Flags.test(SGameMtl::flPassable | SGameMtl::flActorObstacle))

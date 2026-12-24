@@ -8,7 +8,11 @@
 
 #pragma once
 
-#include "xrAICore/Components/problem_solver.h"
+#include "xrAICore/Navigation/graph_engine_space.h"
+
+template <typename _operator_condition, typename _condition_state, typename _operator, typename _condition_evaluator,
+    typename _operator_id_type, bool _reverse_search, typename _operator_ptr, typename _condition_evaluator_ptr>
+class CProblemSolver;
 
 template <typename T1, typename T2, typename T3, typename T4, typename T5, bool T6, typename T7, typename T8,
     typename _DataStorage, typename _Parameters, typename _dist_type, typename _index_type, typename _iteration_type>

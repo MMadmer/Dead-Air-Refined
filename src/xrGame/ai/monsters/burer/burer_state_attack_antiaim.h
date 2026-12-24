@@ -14,9 +14,5 @@ public:
     bool check_completion() override;
 
 private:
-    TTime m_last_shield_started{};
-    TTime m_next_particle_allowed{};
-    float m_shield_start_anim_length_sec{};
-    bool m_started{};
     bool m_allow_anti_aim{};
 };

@@ -73,13 +73,8 @@ class loophole_actual_evaluator : public CStalkerPropertyEvaluator
 private:
     using inherited = CStalkerPropertyEvaluator;
 
-private:
-    u32 m_loophole_value;
-    animation_planner* m_planner;
-
 public:
-    loophole_actual_evaluator(
-        CAI_Stalker* object, LPCSTR evaluator_name, animation_planner* planner, u32 const& loophole_value);
+    loophole_actual_evaluator(CAI_Stalker* object, LPCSTR evaluator_name);
     _value_type evaluate() override;
 };
 

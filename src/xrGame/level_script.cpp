@@ -60,7 +60,6 @@ void check_object(CScriptGameObject* object)
     }
     catch (...)
     {
-        object = object;
     }
 }
 

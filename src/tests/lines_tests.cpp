@@ -196,7 +196,7 @@ TEST(ui, a_word_stands_in_the_same_place_on_every_screen)
             screen.paper.corners.clear();
             ++Device.dwFrame;
             lines.Draw(100.f, 200.f);
-            Sleep(1);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
         } while (screen.paper.corners.size() < letters * 4 && time.ms() < 20'000.);
         CHECK(screen.paper.corners.size() == letters * 4, "%zu corners at %u lines", screen.paper.corners.size(), screen_lines);
         if (screen.paper.corners.size() != letters * 4)

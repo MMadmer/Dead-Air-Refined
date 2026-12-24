@@ -36,7 +36,7 @@ public:
     void SetImmediateSelection(bool f);
 
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
 
     void SetTextColor(u32 color);
     u32 GetTextColor();

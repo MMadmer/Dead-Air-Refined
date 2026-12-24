@@ -103,7 +103,7 @@ SeatAnswer SeatOccupant::take(Seat& seat, const SeatManner manner)
     if (m_seat == &seat)
         return SeatAnswer::Done;
     if (m_leaves || seat.occupant() || !seat.host().holds_together() || !m_body.can_sit() || carries(seat.object()) ||
-        manner == SeatManner::Asked && seat.def().lock_enter)
+        (manner == SeatManner::Asked && seat.def().lock_enter))
         return SeatAnswer::Refused;
 
     const bool goes_over = m_seat && &m_seat->seats() == &seat.seats();

@@ -98,6 +98,7 @@ void CElevatorState::PhTune(float)
     case clbClimbingDown: UpdateStClimbingDown(); break;
     case clbDepart: UpdateDepart(); break;
     case clbNoLadder: TakeLadder(nullptr); break;
+    default: break;
     }
 }
 
@@ -306,6 +307,7 @@ bool CElevatorState::GetControlDir(Fvector& dir)
             ret = false;
         }
         break;
+    default: break;
     }
     return ret;
 }

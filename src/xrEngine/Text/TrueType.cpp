@@ -87,7 +87,7 @@ bool TrueTypeFont::Open(xr_vector<u8>&& file, pcstr& reason)
             continue;
         const Bytes table = font_rest(characters, font_u32(characters, at + 4));
         const u32 format = font_u16(table, 0);
-        if (format == 12 || format == 4 && m_characters.empty())
+        if (format == 12 || (format == 4 && m_characters.empty()))
         {
             m_wide_characters = format == 12;
             m_characters = font_part(table, 0, format == 12 ? font_u32(table, 4) : font_u16(table, 2));

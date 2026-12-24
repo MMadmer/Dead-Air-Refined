@@ -8,8 +8,6 @@
 class CEffectorBobbing : public CEffectorCam
 {
     float fTime;
-    float fYAmplitude;
-    float fSpeed;
 
     u32 dwMState;
     float fReminderFactor;

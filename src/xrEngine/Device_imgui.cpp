@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include "xrEngine/Platform/Window.h"
+
 #include <imgui_internal.h>
 
 void CRenderDevice::InitializeImGui()
@@ -101,7 +103,7 @@ void CRenderDevice::InitializeImGui()
         viewport->PlatformUserData = vd;
 
         viewport->PlatformHandle = vd->Window;
-        viewport->PlatformHandleRaw = SDL_GetPointerProperty(SDL_GetWindowProperties(vd->Window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+        viewport->PlatformHandleRaw = Platform::system_window(vd->Window);
 
         if (viewport->ParentViewportId)
         {
@@ -124,22 +126,14 @@ void CRenderDevice::InitializeImGui()
     platform_io.Platform_ShowWindow = [](ImGuiViewport* viewport)
     {
         const auto vd = static_cast<ImGuiViewportData*>(viewport->PlatformUserData);
-        const HWND hwnd = static_cast<HWND>(viewport->PlatformHandleRaw);
 
-        // SDL hack: Hide icon from task bar
-        // Note: SDL_WINDOW_UTILITY does it under Windows too, but a window created with it breaks our seamless transition.
         if (viewport->Flags & ImGuiViewportFlags_NoTaskBarIcon)
-        {
-            LONG ex_style = ::GetWindowLong(hwnd, GWL_EXSTYLE);
-            ex_style &= ~WS_EX_APPWINDOW;
-            ex_style |= WS_EX_TOOLWINDOW;
-            ::SetWindowLong(hwnd, GWL_EXSTYLE, ex_style);
-        }
+            Platform::keep_off_taskbar(vd->Window);
 
-        // SDL hack: SDL always activate/focus windows :/
+        // (SDL always gives a window it shows the focus.)
         if (viewport->Flags & ImGuiViewportFlags_NoFocusOnAppearing)
         {
-            ::ShowWindow(hwnd, SW_SHOWNA);
+            Platform::show_unfocused(vd->Window);
             return;
         }
         SDL_ShowWindow(vd->Window);

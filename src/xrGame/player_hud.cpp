@@ -909,7 +909,7 @@ void player_hud::pose()
 
     const attachable_hud_item* item0 = m_attached_items[0];
     const attachable_hud_item* item1 = m_attached_items[1];
-    const bool monolithic = item0 && item0->m_monolithic || item1 && item1->m_monolithic;
+    const bool monolithic = (item0 && item0->m_monolithic) || (item1 && item1->m_monolithic);
     if (!m_hands || monolithic)
         m_hands.stand(m_hand_view[hud_hands::right], m_hand_view[hud_hands::left]);
     else

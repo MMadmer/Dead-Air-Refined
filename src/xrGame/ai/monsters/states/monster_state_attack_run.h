@@ -6,7 +6,6 @@ class CStateMonsterAttackRun : public CState
 {
     using inherited = CState;
 
-    TTime m_time_path_rebuild{};
 
 public:
     using inherited::inherited;

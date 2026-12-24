@@ -127,8 +127,7 @@ bool start_sampling(const u32 hertz, const bool every_thread)
     s_sampling.every_thread = every_thread;
     if (!every_thread && !watch(thread_id()))
         return false;
-    if (!s_sampling.pace.emplace(1000000 / std::clamp(hertz, 1u, every_thread ? kMostHertzOfAll : kMostHertz)))
-        return false;
+    s_sampling.pace.emplace(1000000 / std::clamp(hertz, 1u, every_thread ? kMostHertzOfAll : kMostHertz));
     s_sampling.looker = std::jthread(take_samples);
     return true;
 }

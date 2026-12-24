@@ -56,7 +56,7 @@ public:
     virtual CUIGlobalMapSpot* GlobalMapSpot() { return nullptr; }
     void Draw() override;
     void Update() override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
     virtual bool IsRectVisible(Frect r);
     virtual bool NeedShowPointer(Frect r);
     bool Locked() { return !!m_flags.test(eLocked); }
@@ -122,7 +122,7 @@ public:
     void Show(bool status) override;
     void Update() override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
 
     Frect CalcWndRectOnGlobal();
     CUIMapWnd* MapWnd() { return m_mapWnd; }

@@ -272,7 +272,7 @@ void line_edit_control::set_edit(pcstr str)
 
     size_t str_size = xr_strlen(str);
     clamp<size_t>(str_size, 0, m_buffer_size - 1);
-    strncpy_s(m_edit_str, m_buffer_size, str, str_size);
+    xr_strncpy(m_edit_str, m_buffer_size, str, str_size);
     m_edit_str[str_size] = 0;
 
     m_cur_pos = str_size;
@@ -467,10 +467,10 @@ void line_edit_control::update_bufs()
 
     const size_t edit_size = xr_strlen(m_edit_str);
     const u8 ds = (m_cursor_view && m_insert_mode && m_p2 < edit_size) ? 1 : 0;
-    strncpy_s(m_buf0, m_buffer_size, m_edit_str, m_cur_pos);
-    strncpy_s(m_buf1, m_buffer_size, m_edit_str, m_p1);
-    strncpy_s(m_buf2, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1 + ds);
-    strncpy_s(m_buf3, m_buffer_size, m_edit_str + m_p2 + ds, edit_size - m_p2 - ds);
+    xr_strncpy(m_buf0, m_buffer_size, m_edit_str, m_cur_pos);
+    xr_strncpy(m_buf1, m_buffer_size, m_edit_str, m_p1);
+    xr_strncpy(m_buf2, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1 + ds);
+    xr_strncpy(m_buf3, m_buffer_size, m_edit_str + m_p2 + ds, edit_size - m_p2 - ds);
 
     m_need_update = true;
     m_last_changed_frame = Device.dwFrame;
@@ -495,8 +495,8 @@ void line_edit_control::add_inserted_text()
     const ScratchScope scratch;
     const pstr buf = static_cast<pstr>(scratch.take(m_buffer_size + 1, alignof(char)));
 
-    strncpy_s(buf, m_buffer_size, m_edit_str, m_p1); // part 1
-    strncpy_s(m_undo_buf, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1);
+    xr_strncpy(buf, m_buffer_size, m_edit_str, m_p1); // part 1
+    xr_strncpy(m_undo_buf, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1);
 
     size_t new_size = xr_strlen(m_inserted);
     if (m_buffer_size - 1 < m_p1 + new_size)
@@ -504,17 +504,17 @@ void line_edit_control::add_inserted_text()
         m_inserted[m_buffer_size - 1 - m_p1] = 0;
         new_size = xr_strlen(m_inserted);
     }
-    strncpy_s(buf + m_p1, m_buffer_size - m_p1, m_inserted, _min(new_size, m_buffer_size - m_p1)); // part 2
+    xr_strncpy(buf + m_p1, m_buffer_size - m_p1, m_inserted, _min(new_size, m_buffer_size - m_p1)); // part 2
 
     const u8 ds = (m_insert_mode && m_p2 < old_edit_size) ? 1 : 0;
-    strncpy_s(buf + m_p1 + new_size, m_buffer_size - (m_p1 + new_size), m_edit_str + m_p2 + ds,
+    xr_strncpy(buf + m_p1 + new_size, m_buffer_size - (m_p1 + new_size), m_edit_str + m_p2 + ds,
         _min(old_edit_size - m_p2 - ds, m_buffer_size - m_p1 - new_size)); // part 3
     buf[m_buffer_size] = 0;
 
     const size_t szn = m_p1 + new_size + old_edit_size - m_p2 - ds;
     if (szn < m_buffer_size)
     {
-        strncpy_s(m_edit_str, m_buffer_size, buf, szn); // part 1+2+3
+        xr_strncpy(m_edit_str, m_buffer_size, buf, szn); // part 1+2+3
         m_edit_str[m_buffer_size - 1] = 0;
         m_cur_pos = m_p1 + new_size;
     }
@@ -572,15 +572,15 @@ void line_edit_control::delete_selected(bool back)
         if (back)
         {
             u8 dp = ((m_p1 == m_p2) && m_p1 > 0) ? 1 : 0;
-            strncpy_s(m_undo_buf, m_buffer_size, m_edit_str + m_p1 - dp, m_p2 - m_p1 + dp);
-            strncpy_s(m_edit_str + m_p1 - dp, m_buffer_size - (m_p1 - dp), m_edit_str + m_p2, edit_len - m_p2);
+            xr_strncpy(m_undo_buf, m_buffer_size, m_edit_str + m_p1 - dp, m_p2 - m_p1 + dp);
+            xr_strncpy(m_edit_str + m_p1 - dp, m_buffer_size - (m_p1 - dp), m_edit_str + m_p2, edit_len - m_p2);
             m_cur_pos = m_p1 - dp;
         }
         else
         {
             u8 dn = ((m_p1 == m_p2) && m_p2 < edit_len) ? 1 : 0;
-            strncpy_s(m_undo_buf, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1 + dn);
-            strncpy_s(m_edit_str + m_p1, m_buffer_size - m_p1, m_edit_str + m_p2 + dn, edit_len - m_p2 - dn);
+            xr_strncpy(m_undo_buf, m_buffer_size, m_edit_str + m_p1, m_p2 - m_p1 + dn);
+            xr_strncpy(m_edit_str + m_p1, m_buffer_size - m_p1, m_edit_str + m_p2 + dn, edit_len - m_p2 - dn);
             m_cur_pos = m_p1;
         }
         clamp_cur_pos();

@@ -336,6 +336,7 @@ void CLevel::IR_OnKeyboardPress(int key)
         }
         break;
     }
+    default: break;
     } // switch (_curr)
 
     if (!bReady || !b_ui_exist)
@@ -834,6 +835,7 @@ void CLevel::IR_OnActivate()
             case kWPN_FIRE:
                 IR_OnKeyboardPress(i);
                 break;
+            default: break;
             };
         };
     }

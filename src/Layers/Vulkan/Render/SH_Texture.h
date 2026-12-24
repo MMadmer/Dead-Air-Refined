@@ -3,7 +3,7 @@
 #include "xrAssets/Lane.h"
 #include "xrCore/xr_resource.h"
 
-class CAviPlayerCustom;
+class AviFilm;
 class CTheoraSurface;
 class CDaMediaSource;
 enum class DaMediaKind;
@@ -176,7 +176,7 @@ public: //	Public class members (must be encapsulated further)
     // Binding advances a video and loads a texture not loaded yet: both belong to the immediate context's thread.
     bool bind_anywhere() const { return flags.bLoaded && !pAVI && !pTheora && !pMedia; }
 
-    CAviPlayerCustom* pAVI;
+    AviFilm* pAVI;
     CTheoraSurface* pTheora;
     CDaMediaSource* pMedia{};
     float m_material;

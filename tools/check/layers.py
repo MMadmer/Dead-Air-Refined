@@ -75,7 +75,8 @@ DEVICE_CALLS = VULKAN + "Core/vk_api.h"
 ABOVE_THE_BACKEND = ("renderer scene", "renderer frame")
 
 # The code of one system, and the compiler's words. The headers beside these folders are one for every system.
-SYSTEMS = ("src/xrCore/Platform/Windows/", "src/xrCore/Platform/Linux/")
+MODULES_WITH_A_PLATFORM = ("xrCore", "xrEngine", "xrGame", "xrServices")
+SYSTEMS = tuple(f"src/{module}/Platform/{system}/" for module in MODULES_WITH_A_PLATFORM for system in ("Windows", "Linux"))
 PLATFORM = [folder + "*" for folder in SYSTEMS] + ["src/xrCore/Platform/*.cpp", "src/Common/Compiler.inl"]
 OWN_PROGRAMS = ["src/tests/*", "src/utils/*"]
 
@@ -95,17 +96,17 @@ class Rule:
         return any(sign in text for sign in self.signs)
 
 
-# The shader compiler's interface is COM, the first picture and the films are read by the system's own decoders, and DLSS frame
-# generation asks NVIDIA which card it has.
+# The shader compiler's interface is COM, the films are read by the system's own decoder and the pages of modules drawn by its
+# painter, and DLSS frame generation asks NVIDIA which card it has.
 NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Deferred/da_streamline.cpp")] + [
-    "src/xrEngine/da_media.cpp", "src/xrCore/Platform/Windows/VideoFile.cpp"]
+    "src/xrCore/Platform/Windows/VideoFile.cpp", "src/xrGame/Platform/Windows/HtmlPainter.cpp"]
 
 # Headers of the system, in small letters.
 HEADERS = [
     Rule("windows", "windows.h winsock2.h ws2tcpip.h shellapi.h shlobj.h dbghelp.h psapi.h tlhelp32.h mmsystem.h objbase.h winhttp.h "
          "bcrypt.h wincrypt.h intrin.h io.h direct.h process.h share.h new.h malloc.h",
-         ["src/*"], PLATFORM + OWN_PROGRAMS + ["src/xrNet/WinHttpTransport.cpp", "src/xrNet/CryptoCng.cpp", "src/xrServices/KeyStore.cpp"],
-         "what the system does is asked of src/xrCore/Platform"),
+         ["src/*"], PLATFORM + OWN_PROGRAMS + ["src/xrNet/WinHttpTransport.cpp", "src/xrNet/CryptoCng.cpp"],
+         "what the system does is asked of a platform layer (src/xrCore/Platform first)"),
     Rule("directx", "d3d* dxgi* directx* wincodec* nvapi* amd_ags* dstorage* dxcapi*", ["src/*"], NOT_DIRECTX, "DirectX, COM and NvAPI stand in the files of NOT_DIRECTX alone"),
 ]
 

@@ -16,7 +16,7 @@
 // of its own, whose objects are gone before the guard raises an error or hands over to a library
 // function that may raise one; the guards themselves hold nothing but plain buffers. Those helpers
 // are never inlined: inlined, their objects would be the guard's again.
-#define PROTECT_HELPER __declspec(noinline)
+#define PROTECT_HELPER NO_INLINE
 
 namespace
 {
@@ -39,9 +39,9 @@ PROTECT_HELPER void log_refusal(lua_State* L, pcstr what, pcstr detail, pcstr wh
 {
     string512 subject{};
     if (detail && *detail)
-        _snprintf_s(subject, sizeof(subject), _TRUNCATE, "%s(\"%s\")", what, detail);
+        std::snprintf(subject, sizeof(subject), "%s(\"%s\")", what, detail);
     else
-        strncpy_s(subject, sizeof(subject), what, _TRUNCATE);
+        std::snprintf(subject, sizeof(subject), "%s", what);
     XMS::Protect::Refused(subject, why, ScriptProtect::Location(L).c_str());
 }
 
@@ -49,7 +49,7 @@ PROTECT_HELPER void log_refusal(lua_State* L, pcstr what, pcstr detail, pcstr wh
 PROTECT_HELPER void refusal(lua_State* L, pcstr what, pcstr detail, pcstr why, Message& message)
 {
     log_refusal(L, what, detail, why);
-    _snprintf_s(message, sizeof(message), _TRUNCATE, "%s: refused by protected mode: %s",
+    std::snprintf(message, sizeof(message), "%s: refused by protected mode: %s",
         detail && *detail ? detail : what, why);
 }
 
@@ -246,11 +246,11 @@ PROTECT_HELPER Search search_lua_file(
             list += "\n\tno file '" + candidate + "'";
             continue;
         }
-        strncpy_s(file, sizeof(file), candidate.c_str(), _TRUNCATE);
+        std::snprintf(file, sizeof(file), "%s", candidate.c_str());
         return Search::Found;
     }
     // a long package.path is cut short in the message, never overflows it
-    strncpy_s(tried, sizeof(tried), list.c_str(), _TRUNCATE);
+    std::snprintf(tried, sizeof(tried), "%s", list.c_str());
     return Search::Missing;
 }
 

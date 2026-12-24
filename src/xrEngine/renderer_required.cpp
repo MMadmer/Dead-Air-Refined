@@ -7,54 +7,27 @@
 #include "device.h"
 
 #include "xrCore/Platform/System.h"
-#include "xrCore/Platform/WideText.h"
-
-#include <setupapi.h>
+#include "xrCore/Text/CodePage.h"
+#include "xrEngine/Platform/Window.h"
 
 namespace
 {
-// Every graphics card present, as Windows names it: a laptop's integrated and discrete GPU alike. Only devices on
-// the PCI bus count; the virtual displays of streaming and VR software are display adapters too.
-std::wstring graphics_cards()
+// What the engine says of a failure is in its code page.
+std::u8string utf8(pcstr text)
 {
-    // GUID_DEVCLASS_DISPLAY
-    constexpr GUID display_class{ 0x4d36e968, 0xe325, 0x11ce, { 0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18 } };
-    std::wstring cards;
-    const HDEVINFO devices = SetupDiGetClassDevsW(&display_class, nullptr, nullptr, DIGCF_PRESENT);
-    if (devices == INVALID_HANDLE_VALUE)
-        return cards;
-    SP_DEVINFO_DATA device{};
-    device.cbSize = sizeof(device);
-    for (DWORD i = 0; SetupDiEnumDeviceInfo(devices, i, &device); ++i)
-    {
-        wchar_t instance[256]{};
-        SetupDiGetDeviceInstanceIdW(devices, &device, instance, DWORD(std::size(instance)), nullptr);
-        if (_wcsnicmp(instance, L"PCI\\", 4) != 0)
-            continue;
-        wchar_t name[256]{};
-        if (!SetupDiGetDeviceRegistryPropertyW(devices, &device, SPDRP_DEVICEDESC, nullptr,
-                reinterpret_cast<PBYTE>(name), sizeof(name) - sizeof(wchar_t), nullptr) || !name[0])
-            continue;
-        if (cards.find(name) != std::wstring::npos)
-            continue;
-        if (!cards.empty())
-            cards += L", ";
-        cards += name;
-    }
-    SetupDiDestroyDeviceInfoList(devices);
-    return cards;
+    const xr_string converted = PageToUtf8(text);
+    return {converted.begin(), converted.end()};
 }
 
-[[noreturn]] void show_and_exit(const wchar_t* text)
+[[noreturn]] void show_and_exit(const std::u8string& text)
 {
     FlushLog();
     // The device fails after the game's window is up: the message must not stand over a black window.
     if (Device.m_sdlWnd)
         SDL_HideWindow(Device.m_sdlWnd);
     if (!xrDebug::Unattended())
-        MessageBoxW(nullptr, text, L"Dead Air: Refined", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
-    TerminateProcess(GetCurrentProcess(), 1);
-    std::_Exit(1);
+        Platform::show_note("Dead Air: Refined", reinterpret_cast<pcstr>(text.c_str()));
+    Platform::end_process(1);
 }
 } // namespace
 
@@ -62,34 +35,35 @@ void renderer_vulkan_required(pcstr details)
 {
     Msg("! The renderer cannot start: Vulkan 1.3 is not available (%s)", details);
     const bool ru = Platform::reads_russian();
-    std::wstring card = graphics_cards();
-    const bool several = card.find(L", ") != std::wstring::npos;
+    const std::string cards = Platform::graphics_cards();
+    std::u8string card(cards.begin(), cards.end());
+    const bool several = card.find(u8", ") != std::u8string::npos;
     if (card.empty())
-        card = ru ? L"не определена" : L"unknown";
-    std::wstring text = ru ?
-        std::wstring(L"Для Dead Air: Refined нужна видеокарта с поддержкой Vulkan 1.3.\n\n") +
-        (several ? L"Видеокарты: " : L"Видеокарта: ") + card + L"\nПодробности: " + Platform::WidenAnsi(details) + L"\n\n"
-        L"Обновите драйвер видеокарты с сайта её производителя и запустите игру снова.\n\n"
-        L"Если игра не запускается и с новым драйвером, видеокарта не поддерживает Vulkan 1.3. Подходят NVIDIA "
-        L"GeForce GTX 750 и новее, AMD Radeon RX 400 и новее, Intel HD Graphics 500 (Core 6-го поколения) и новее. "
-        L"Через удалённый рабочий стол и в виртуальной машине Vulkan обычно недоступен." :
-        std::wstring(L"Dead Air: Refined requires a graphics card that supports Vulkan 1.3.\n\n") +
-        (several ? L"Graphics cards: " : L"Graphics card: ") + card + L"\nDetails: " + Platform::WidenAnsi(details) + L"\n\n"
-        L"Update the graphics driver from the card maker's website and start the game again.\n\n"
-        L"If the game does not start with the latest driver either, the card does not support Vulkan 1.3. "
-        L"NVIDIA GeForce GTX 750 and newer, AMD Radeon RX 400 and newer, and Intel HD Graphics 500 (6th generation "
-        L"Core) and newer are supported. Remote desktop sessions and virtual machines usually provide no Vulkan.";
-    show_and_exit(text.c_str());
+        card = ru ? u8"не определена" : u8"unknown";
+    std::u8string text = ru ?
+        std::u8string(u8"Для Dead Air: Refined нужна видеокарта с поддержкой Vulkan 1.3.\n\n") +
+        (several ? u8"Видеокарты: " : u8"Видеокарта: ") + card + u8"\nПодробности: " + utf8(details) + u8"\n\n"
+        u8"Обновите драйвер видеокарты с сайта её производителя и запустите игру снова.\n\n"
+        u8"Если игра не запускается и с новым драйвером, видеокарта не поддерживает Vulkan 1.3. Подходят NVIDIA "
+        u8"GeForce GTX 750 и новее, AMD Radeon RX 400 и новее, Intel HD Graphics 500 (Core 6-го поколения) и новее. "
+        u8"Через удалённый рабочий стол и в виртуальной машине Vulkan обычно недоступен." :
+        std::u8string(u8"Dead Air: Refined requires a graphics card that supports Vulkan 1.3.\n\n") +
+        (several ? u8"Graphics cards: " : u8"Graphics card: ") + card + u8"\nDetails: " + utf8(details) + u8"\n\n"
+        u8"Update the graphics driver from the card maker's website and start the game again.\n\n"
+        u8"If the game does not start with the latest driver either, the card does not support Vulkan 1.3. "
+        u8"NVIDIA GeForce GTX 750 and newer, AMD Radeon RX 400 and newer, and Intel HD Graphics 500 (6th generation "
+        u8"Core) and newer are supported. Remote desktop sessions and virtual machines usually provide no Vulkan.";
+    show_and_exit(text);
 }
 
 void renderer_files_damaged(pcstr details)
 {
     Msg("! The renderer cannot start: %s", details);
     const bool ru = Platform::reads_russian();
-    const std::wstring text = ru ?
-        L"Файлы игры повреждены, рендер не запускается.\n\nПодробности: " + Platform::WidenAnsi(details) +
-        L"\n\nПереустановите игру." :
-        L"The game files are damaged, the renderer cannot start.\n\nDetails: " + Platform::WidenAnsi(details) +
-        L"\n\nReinstall the game.";
-    show_and_exit(text.c_str());
+    const std::u8string text = ru ?
+        u8"Файлы игры повреждены, рендер не запускается.\n\nПодробности: " + utf8(details) +
+        u8"\n\nПереустановите игру." :
+        u8"The game files are damaged, the renderer cannot start.\n\nDetails: " + utf8(details) +
+        u8"\n\nReinstall the game.";
+    show_and_exit(text);
 }

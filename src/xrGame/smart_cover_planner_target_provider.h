@@ -77,10 +77,6 @@ public:
     target_fire_no_lookout(animation_planner* object, LPCSTR name,
         StalkerDecisionSpace::EWorldProperties const& world_property, u32 const& loophole_value);
     void initialize() override;
-
-private:
-    StalkerDecisionSpace::EWorldProperties m_world_property;
-    u32 m_loophole_value;
 };
 
 } // namespace smart_cover

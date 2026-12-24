@@ -91,9 +91,8 @@ _value_type cover_entered_evaluator::evaluate() { return (!!object().movement().
 //////////////////////////////////////////////////////////////////////////
 
 loophole_actual_evaluator::loophole_actual_evaluator(
-    CAI_Stalker* object, LPCSTR evaluator_name, animation_planner* planner, u32 const& loophole_value)
-    : inherited(object ? object->lua_game_object() : nullptr, evaluator_name), m_loophole_value(loophole_value),
-      m_planner(planner)
+    CAI_Stalker* object, LPCSTR evaluator_name)
+    : inherited(object ? object->lua_game_object() : nullptr, evaluator_name)
 {
 }
 

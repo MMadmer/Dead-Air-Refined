@@ -12,6 +12,8 @@
 #include "xrCore/FixedVector.h"
 #include "Common/GUID.hpp"
 
+class CGameGraph;
+
 namespace GameGraph
 {
 using _GRAPH_ID = u16;
@@ -42,7 +44,7 @@ public:
     IC void load(IReader* reader);
     IC void save(IWriter* writer);
 
-    friend class CGameGraph;
+    friend class ::CGameGraph;
 };
 
 // The levels by their id. Scripts walk it, so an element is a real pair.
@@ -114,7 +116,7 @@ public:
     IC const u32& edge_offset() const;
     IC const u8& death_point_count() const;
     IC const u32& death_point_offset() const;
-    friend class CGameGraph;
+    friend class ::CGameGraph;
 };
 class CHeader
 {
@@ -141,7 +143,7 @@ public:
     IC const SLevel* level(LPCSTR level_name, bool) const;
     IC void load(IReader* reader);
     IC void save(IWriter* reader);
-    friend class CGameGraph;
+    friend class ::CGameGraph;
 };
 #pragma pack(pop)
 

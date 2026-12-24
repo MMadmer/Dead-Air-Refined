@@ -94,6 +94,7 @@ public:
             {
             case Fsphere::rpOriginInside: dist = afT[0] < dist ? afT[0] : dist; break;
             case Fsphere::rpOriginOutside: dist = afT[0]; break;
+            default: break;
             }
         }
         return result;

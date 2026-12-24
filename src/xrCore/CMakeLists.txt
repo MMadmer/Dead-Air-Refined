@@ -216,6 +216,7 @@ target_sources_grouped(
     Platform/File.h
     Platform/FileDetails.h
     Platform/Library.h
+    Platform/LocalPipe.h
     Platform/Memory.h
     Platform/Program.h
     Platform/Sampler.cpp
@@ -237,6 +238,7 @@ if (WIN32)
         Platform/Windows/FileDetails.cpp
         Platform/Windows/Headers.h
         Platform/Windows/Library.cpp
+        Platform/Windows/LocalPipe.cpp
         Platform/Windows/Memory.cpp
         Platform/Windows/ProcessMemory.h
         Platform/Windows/Program.cpp
@@ -264,6 +266,7 @@ else()
         Platform/Linux/File.cpp
         Platform/Linux/FileDetails.cpp
         Platform/Linux/Library.cpp
+        Platform/Linux/LocalPipe.cpp
         Platform/Linux/Memory.cpp
         Platform/Linux/Names.cpp
         Platform/Linux/Names.h

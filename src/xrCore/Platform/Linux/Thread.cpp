@@ -11,6 +11,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <climits>
 #include <cstdio>
 #include <cstring>
@@ -85,6 +86,13 @@ u32 thread_id() noexcept
 }
 
 bool yield() noexcept { return sched_yield() == 0; }
+
+void sleep_finely(const std::chrono::nanoseconds time) noexcept
+{
+    timespec left{static_cast<time_t>(time.count() / 1'000'000'000), static_cast<long>(time.count() % 1'000'000'000)};
+    while (time.count() > 0 && clock_nanosleep(CLOCK_MONOTONIC, 0, &left, &left) == EINTR)
+        ;
+}
 
 void wait(const std::atomic<u32>& word, const u32 value, const u32 milliseconds) noexcept
 {

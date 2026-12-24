@@ -307,7 +307,7 @@ struct STranspParam
     {
     }
 };
-IC bool material_callback(collide::rq_result& result, LPVOID params)
+IC bool material_callback(collide::rq_result& result, void* params)
 {
     STranspParam* fp = (STranspParam*)params;
     float vis = 1.f;

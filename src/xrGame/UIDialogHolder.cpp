@@ -650,6 +650,7 @@ bool CDialogHolder::IR_UIOnControllerPress(int dik, const ControllerAxisState& s
         case kUI_MOVE: return true;
         case kUI_CLICK_1: TIR->OnMouseAction(at.x, at.y, WINDOW_LBUTTON_DOWN); return true;
         case kUI_CLICK_2: TIR->OnMouseAction(at.x, at.y, WINDOW_RBUTTON_DOWN); return true;
+        default: break;
         }
     }
 
@@ -679,6 +680,7 @@ bool CDialogHolder::IR_UIOnControllerRelease(int dik, const ControllerAxisState&
         case kUI_MOVE: return true;
         case kUI_CLICK_1: TIR->OnMouseAction(at.x, at.y, WINDOW_LBUTTON_UP); return true;
         case kUI_CLICK_2: TIR->OnMouseAction(at.x, at.y, WINDOW_RBUTTON_UP); return true;
+        default: break;
         }
     }
 
@@ -725,6 +727,7 @@ bool CDialogHolder::IR_UIOnControllerHold(int dik, const ControllerAxisState& st
             PadCursor(*TIR, Fvector2{state.x, state.y}.mul(speed * Device.fTimeDeltaUnscaled / _max(state.magnitude, EPS_L)));
             return true;
         }
+        default: break;
         }
     }
 

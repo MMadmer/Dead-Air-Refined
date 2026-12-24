@@ -56,7 +56,7 @@ void CUITalkDialogWnd::InitTalkDialogWnd()
     m_uiXml->Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, TALK_XML);
 
     if (!CUIXmlInit::InitWindow(*m_uiXml, "main", 0, this, false))
-        SetWndRect({ 0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT });
+        SetWndRect({{0, 0}, {UI_BASE_WIDTH, UI_BASE_HEIGHT}});
 
     std::ignore = UIHelper::CreateStatic(*m_uiXml, "top_background", this, false);
     std::ignore = UIHelper::CreateStatic(*m_uiXml, "bottom_background", this, false);

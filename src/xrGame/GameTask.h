@@ -23,6 +23,8 @@ protected:
     ETaskType m_task_type{eTaskTypeDummy};
 
 public:
+    virtual ~SGameTaskObjective() = default;
+
     TASK_OBJECTIVE_ID m_idx;
     shared_str m_Title;
     shared_str m_Description;

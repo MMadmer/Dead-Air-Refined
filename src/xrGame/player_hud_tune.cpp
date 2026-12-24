@@ -149,8 +149,6 @@ void CHudTuner::on_tool_frame()
                 bool is_16x9 = UI().is_widescreen();
                 shared_str m_sect_name = current_hud_item->m_sect_name;
 
-                ImGuiIO& io = ImGui::GetIO();
-
                 if (ImGui::Button("Copy formatted values to clipboard"))
                 {
                     ImGui::LogToClipboard();

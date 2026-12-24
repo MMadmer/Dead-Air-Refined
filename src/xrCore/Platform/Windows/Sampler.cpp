@@ -128,28 +128,6 @@ bool WatchedThread::walk(StackSample& sample) const
     return true;
 }
 
-// A timer of the system, which counts its period in whole milliseconds.
-Pace::Pace(const u32 microseconds) : m_period(microseconds), m_handle(CreateWaitableTimerW(nullptr, FALSE, nullptr))
-{
-    LARGE_INTEGER first;
-    first.QuadPart = -static_cast<LONGLONG>(microseconds) * 10;
-    if (m_handle && !SetWaitableTimer(m_handle, &first, std::max(microseconds / 1000, 1u), nullptr, nullptr, FALSE))
-    {
-        CloseHandle(m_handle);
-        m_handle = nullptr;
-    }
-}
-
-Pace::~Pace()
-{
-    if (m_handle)
-        CloseHandle(m_handle);
-}
-
-Pace::operator bool() const { return m_handle; }
-
-void Pace::wait() { WaitForSingleObject(m_handle, INFINITE); }
-
 CodeNames::CodeNames()
 {
     symbols_lock().Enter();

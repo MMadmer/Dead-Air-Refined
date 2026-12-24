@@ -363,6 +363,7 @@ void CConsole::IR_OnKeyboardPress(int key)
         Hide();
         return;
     }
+    default: break;
     } // switch (GetBindedAction(key))
 
     Device.editor().IR_OnKeyboardPress(key);

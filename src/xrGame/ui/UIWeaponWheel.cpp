@@ -43,7 +43,7 @@ constexpr float Sector = PI_MUL_2 / 10.f;
 
 bool Weapons(u16 slot)
 {
-    return slot >= KNIFE_SLOT && slot <= BOLT_SLOT || slot == BINOCULAR_SLOT;
+    return (slot >= KNIFE_SLOT && slot <= BOLT_SLOT) || slot == BINOCULAR_SLOT;
 }
 
 u32 Faded(u32 color, float alpha) { return subst_alpha(color, iFloor(color_get_A(color) * alpha + 0.5f)); }

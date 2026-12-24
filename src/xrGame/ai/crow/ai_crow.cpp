@@ -337,6 +337,7 @@ void CAI_Crow::UpdateWorkload(float fdt)
     case eFlyUp:
     case eSit: state_Flying(fdt); break;
     case eDeathFall: state_DeathFall(); break;
+    default: break;
     }
 }
 void CAI_Crow::UpdateCL()
@@ -371,6 +372,7 @@ void CAI_Crow::shedule_Update(u32 DT)
         case eSit: switch2_Sit(); break;
         case eDeathFall: switch2_DeathFall(); break;
         case eDeathDead: switch2_DeathDead(); break;
+        default: break;
         }
         st_current = st_target;
     }

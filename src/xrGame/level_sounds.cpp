@@ -37,8 +37,8 @@ void SStaticSound::Play(u32 flags)
 
 void SStaticSound::Update(u32 game_time, u32 global_time)
 {
-    if (0 == m_ActiveTime.x && 0 == m_ActiveTime.y ||
-        ((int(game_time) >= m_ActiveTime.x) && (int(game_time) < m_ActiveTime.y)))
+    if ((0 == m_ActiveTime.x && 0 == m_ActiveTime.y) ||
+        (int(game_time) >= m_ActiveTime.x && int(game_time) < m_ActiveTime.y))
     {
         if (!m_Source._feedback())
         {

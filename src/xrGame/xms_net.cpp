@@ -241,7 +241,7 @@ int native_request(lua_State* L)
         {
             xr_string reason;
             const auto no = [&](const xr_string& text) {
-                strncpy_s(why, sizeof(why), text.c_str(), _TRUNCATE);
+                xr_strncpy(why, sizeof(why), text.c_str(), type_max<size_t>);
                 return false;
             };
             if (!XMS::NetMark::AnyEnabledModuleUsesNetwork())

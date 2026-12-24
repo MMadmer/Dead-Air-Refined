@@ -17,7 +17,8 @@
 #include "xrAICore/Navigation/game_graph.h"
 #include "Common/LevelStructure.hpp"
 
-#include <io.h>
+#include "xrCore/DiskFiles.h"
+#include "xrCore/Platform/File.h"
 #include <sys/stat.h>
 
 namespace
@@ -268,30 +269,19 @@ bool XmsGame::ComposeGameGraph(IReader& base_chunk, xr_vector<u8>& composed)
             continue;
         string_path levels_dir;
         xr_sprintf(levels_dir, "%sgamedata" DELIMITER "levels" DELIMITER, m.root.c_str());
-        string_path mask;
-        strconcat(mask, levels_dir, "*");
-        _finddata_t entry;
-        const intptr_t handle = _findfirst(mask, &entry);
-        if (handle != -1)
+        for (const Platform::FolderEntry& entry : Platform::folder_entries(levels_dir))
         {
-            do
-            {
-                if (!(entry.attrib & _A_SUBDIR) || 0 == xr_strcmp(entry.name, ".") || 0 == xr_strcmp(entry.name, ".."))
-                    continue;
-                string_path ai_path;
-                xr_sprintf(ai_path, "%s%s" DELIMITER "level.ai", levels_dir, entry.name);
-                struct stat file_info;
-                if (0 != stat(ai_path, &file_info))
-                    continue;
-                Candidate candidate;
-                candidate.name = entry.name;
-                for (char& c : candidate.name)
-                    c = char(tolower(u8(c)));
-                candidate.module_id = m.id;
-                candidate.ai_path = ai_path;
-                candidates.emplace_back(std::move(candidate));
-            } while (_findnext(handle, &entry) == 0);
-            _findclose(handle);
+            string_path ai_path;
+            xr_sprintf(ai_path, "%s%s" DELIMITER "level.ai", levels_dir, entry.name.c_str());
+            if (!entry.folder || !Platform::file_info(DiskName(ai_path)))
+                continue;
+            Candidate candidate;
+            candidate.name = entry.name.c_str();
+            for (char& c : candidate.name)
+                c = char(tolower(u8(c)));
+            candidate.module_id = m.id;
+            candidate.ai_path = ai_path;
+            candidates.emplace_back(std::move(candidate));
         }
 
         // cross-level connections declared by the module
@@ -414,7 +404,7 @@ bool XmsGame::ComposeGameGraph(IReader& base_chunk, xr_vector<u8>& composed)
         }
         // a module that does not apply in this game still serves its files: the graph cannot be made of them
         if (const std::string served = served_ai(candidate.name);
-            !served.empty() && 0 != _stricmp(served.c_str(), candidate.ai_path.c_str()))
+            !served.empty() && 0 != xr_stricmp(served.c_str(), candidate.ai_path.c_str()))
         {
             const XMS::Module* owner = XMS::ModuleOfLayer(XMS::LayerOfPath(served.c_str()));
             if (said.insert(candidate.name + '\n' + candidate.module_id + "\nfiles").second)

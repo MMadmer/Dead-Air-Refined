@@ -65,3 +65,11 @@ public:
     void load(IReader& file_stream) override;
     void save(IWriter& memory_stream) override;
 };
+
+#include "alife_simulator_base.h"
+
+template <typename Registry>
+Registry& CALifeSimulatorBase::registry() const
+{
+    return registry().template get<Registry>();
+}

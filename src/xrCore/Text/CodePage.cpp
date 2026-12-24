@@ -58,7 +58,7 @@ constexpr char nearest(char32_t c)
 {
     if (c >= 0xC0 && c < 0xC0 + kPlainLetters.size())
         return kPlainLetters[c - 0xC0] == '?' ? 0 : kPlainLetters[c - 0xC0];
-    if (c >= 0x2000 && c <= 0x200A || c == 0x202F || c == 0x3000)
+    if ((c >= 0x2000 && c <= 0x200A) || c == 0x202F || c == 0x3000)
         return ' ';
     switch (c)
     {
@@ -89,9 +89,9 @@ constexpr char nearest(char32_t c)
 // Where the cases of a letter stand side by side. 1: the upper one is even, 2: it is odd, 0: they stand elsewhere.
 constexpr int pair_of(const char16_t c)
 {
-    if (c >= 0x100 && c <= 0x137 && c != 0x130 && c != 0x131 || c >= 0x14A && c <= 0x177 || c == 0x490 || c == 0x491)
+    if ((c >= 0x100 && c <= 0x137 && c != 0x130 && c != 0x131) || (c >= 0x14A && c <= 0x177) || c == 0x490 || c == 0x491)
         return 1;
-    return c >= 0x139 && c <= 0x148 || c >= 0x179 && c <= 0x17E ? 2 : 0;
+    return (c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E) ? 2 : 0;
 }
 
 void append_utf8(xr_string& to, char32_t c)
@@ -101,13 +101,13 @@ void append_utf8(xr_string& to, char32_t c)
     else if (c < 0x800)
     {
         to += char(0xC0 | c >> 6);
-        to += char(0x80 | c & 0x3F);
+        to += char(0x80 | (c & 0x3F));
     }
     else
     {
         to += char(0xE0 | c >> 12);
-        to += char(0x80 | c >> 6 & 0x3F);
-        to += char(0x80 | c & 0x3F);
+        to += char(0x80 | (c >> 6 & 0x3F));
+        to += char(0x80 | (c & 0x3F));
     }
 }
 } // namespace
@@ -131,7 +131,7 @@ bool ByteOf(char32_t character, CodePage page, char& byte)
 
 char16_t LowerOf(const char16_t c)
 {
-    if (c >= 'A' && c <= 'Z' || c >= 0xC0 && c <= 0xDE && c != 0xD7 || c >= 0x410 && c <= 0x42F)
+    if ((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7) || (c >= 0x410 && c <= 0x42F))
         return c + 0x20;
     if (c >= 0x400 && c <= 0x40F)
         return c + 0x50;
@@ -143,7 +143,7 @@ char16_t LowerOf(const char16_t c)
 
 char16_t UpperOf(const char16_t c)
 {
-    if (c >= 'a' && c <= 'z' || c >= 0xE0 && c <= 0xFE && c != 0xF7 || c >= 0x430 && c <= 0x44F)
+    if ((c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7) || (c >= 0x430 && c <= 0x44F))
         return c - 0x20;
     if (c >= 0x450 && c <= 0x45F)
         return c - 0x50;
@@ -180,10 +180,10 @@ char32_t NextUtf8(std::string_view text, size_t& at)
     {
         if ((byte(at + i) & 0xC0) != 0x80)
             return NotUtf8;
-        c = c << 6 | byte(at + i) & 0x3F;
+        c = c << 6 | (byte(at + i) & 0x3F);
     }
     // A form longer than the character needs, and halves of the pairs of UTF-16, are no UTF-8.
-    if (!more || more == 2 && (c < 0x800 || c >= 0xD800 && c < 0xE000) || more == 3 && (c < 0x10000 || c > 0x10FFFF))
+    if (!more || (more == 2 && (c < 0x800 || (c >= 0xD800 && c < 0xE000))) || (more == 3 && (c < 0x10000 || c > 0x10FFFF)))
         return NotUtf8;
     at += 1 + more;
     return c;

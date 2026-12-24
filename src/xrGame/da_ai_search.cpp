@@ -128,13 +128,13 @@ void load_config()
 {
     constexpr pcstr section = "ai_search";
     Config cfg;
-    const auto read = [section](pcstr key, float value) {
+    const auto read = [](pcstr key, float value) {
         return READ_IF_EXISTS(pSettings, r_float, section, key, value);
     };
-    const auto read_u32 = [section](pcstr key, u32 value) {
+    const auto read_u32 = [](pcstr key, u32 value) {
         return READ_IF_EXISTS(pSettings, r_u32, section, key, value);
     };
-    const auto read_ms = [section](pcstr key, u32 value) {
+    const auto read_ms = [](pcstr key, u32 value) {
         return to_ms(READ_IF_EXISTS(pSettings, r_float, section, key, float(value) / 1000.f));
     };
 

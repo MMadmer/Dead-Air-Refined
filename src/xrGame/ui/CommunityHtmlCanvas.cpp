@@ -4,41 +4,22 @@
 #include "StdAfx.h"
 #include "CommunityHtmlCanvas.h"
 
-#include "xrCore/Platform/WideText.h"
+#include "xrCore/DiskFiles.h"
+#include "xrCore/Text/CodePage.h"
 
-#include <d2d1.h>
-#include <dwrite.h>
-#include <wincodec.h>
 #include <fstream>
 
 namespace
 {
-template <class T>
-void release(T*& p)
+// CSS gives each corner its own radii, a page is drawn with one pair: the largest of them, which keeps a circle a circle
+float radius_x(const litehtml::border_radiuses& r)
 {
-    if (p)
-        p->Release();
-    p = nullptr;
+    return std::max({ r.top_left_x, r.top_right_x, r.bottom_right_x, r.bottom_left_x });
 }
 
-D2D1_RECT_F rect(const litehtml::position& p) { return D2D1::RectF(p.x, p.y, p.x + p.width, p.y + p.height); }
-
-D2D1_COLOR_F color(const litehtml::web_color& c)
+float radius_y(const litehtml::border_radiuses& r)
 {
-    return D2D1::ColorF(c.red / 255.f, c.green / 255.f, c.blue / 255.f, c.alpha / 255.f);
-}
-
-// CSS gives each corner its own radii, Direct2D one pair: the largest of them, which keeps a circle a circle
-D2D1_ROUNDED_RECT rounded(const litehtml::position& box, const litehtml::border_radiuses& r)
-{
-    const float x = std::max({ r.top_left_x, r.top_right_x, r.bottom_right_x, r.bottom_left_x });
-    const float y = std::max({ r.top_left_y, r.top_right_y, r.bottom_right_y, r.bottom_left_y });
-    return D2D1::RoundedRect(rect(box), std::min(x, box.width * 0.5f), std::min(y, box.height * 0.5f));
-}
-
-bool any_radius(const litehtml::border_radiuses& r)
-{
-    return r.top_left_x > 0 || r.top_right_x > 0 || r.bottom_right_x > 0 || r.bottom_left_x > 0;
+    return std::max({ r.top_left_y, r.top_right_y, r.bottom_right_y, r.bottom_left_y });
 }
 
 // a data: URI's bytes; false for any other address
@@ -80,47 +61,10 @@ bool data_uri(std::string_view uri, xr_vector<u8>& bytes)
 }
 } // namespace
 
-struct CommunityHtmlCanvas::Font
-{
-    IDWriteTextFormat* format{};
-    bool underline{};
-    bool strike{};
-};
-
-CommunityHtmlCanvas::CommunityHtmlCanvas()
-{
-    // WIC wants COM; the process joins its multithreaded apartment whatever the thread's own is.
-    static const bool mta = []
-    {
-        CO_MTA_USAGE_COOKIE cookie{};
-        return SUCCEEDED(CoIncrementMTAUsage(&cookie));
-    }();
-    UNUSED(mta);
-
-    if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &m_d2d)) ||
-        FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(&m_dwrite))) ||
-        FAILED(m_dwrite->GetSystemFontCollection(&m_fonts)) ||
-        FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&m_wic))))
-    {
-        Msg("! [community] Direct2D, DirectWrite or WIC is not available");
-        release(m_wic);
-        release(m_fonts);
-        release(m_dwrite);
-        release(m_d2d);
-    }
-}
-
 CommunityHtmlCanvas::~CommunityHtmlCanvas()
 {
     for (auto& [_, picture] : m_pictures)
-    {
-        release(picture.bitmap);
-        release(picture.source);
-    }
-    release(m_wic);
-    release(m_fonts);
-    release(m_dwrite);
-    release(m_d2d);
+        HtmlPainter::Forget(picture.source);
 }
 
 void CommunityHtmlCanvas::SetViewport(float width, float height, float scale)
@@ -134,7 +78,7 @@ litehtml::position CommunityHtmlCanvas::Measure(const litehtml::document::ptr& d
 {
     m_measuring = true;
     m_measured_any = false;
-    m_measured = {};
+    m_measured = litehtml::position();
     doc->draw(0, 0, 0, nullptr);
     m_measuring = false;
     return m_measured_any ? m_measured : litehtml::position{};
@@ -167,64 +111,28 @@ bool CommunityHtmlCanvas::Rasterize(const litehtml::document::ptr& doc, const li
     if (!Valid() || !width || !height)
         return false;
 
-    IWICBitmap* surface = nullptr;
-    const D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
-        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.f, 96.f);
-    if (FAILED(m_wic->CreateBitmap(width, height, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &surface)) ||
-        FAILED(m_d2d->CreateWicBitmapRenderTarget(surface, props, &m_target)) ||
-        FAILED(m_target->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 0), &m_brush)))
-    {
-        release(m_brush);
-        release(m_target);
-        release(surface);
+    if (!m_painter.Begin(width, height, area.x, area.y, m_scale))
         return false;
-    }
-
-    m_target->BeginDraw();
-    m_target->Clear(D2D1::ColorF(0, 0, 0, 0));
-    // a transparent picture: grey antialiasing, ClearType's colour fringes would show over the menu
-    m_target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-    m_target->SetTransform(D2D1::Matrix3x2F::Translation(-area.x, -area.y) * D2D1::Matrix3x2F::Scale(m_scale, m_scale));
+    m_drawing = true;
     doc->draw(0, 0, 0, nullptr);
     while (m_clips)
         del_clip();
-    const bool drawn = SUCCEEDED(m_target->EndDraw());
-
-    for (auto& [_, picture] : m_pictures)
-        release(picture.bitmap);
-    release(m_brush);
-    release(m_target);
+    m_drawing = false;
+    if (!m_painter.End(rgba))
+        return false;
 
     // premultiplied BGRA to straight RGBA, as the interface's textures blend
-    bool read = false;
-    IWICBitmapLock* lock = nullptr;
-    const WICRect all{ 0, 0, INT(width), INT(height) };
-    if (drawn && SUCCEEDED(surface->Lock(&all, WICBitmapLockRead, &lock)))
+    for (size_t at = 0; at < rgba.size(); at += 4)
     {
-        UINT stride = 0, size = 0;
-        BYTE* data = nullptr;
-        if (SUCCEEDED(lock->GetStride(&stride)) && SUCCEEDED(lock->GetDataPointer(&size, &data)))
-        {
-            rgba.resize(size_t(width) * height * 4);
-            for (u32 y = 0; y < height; ++y)
-            {
-                const BYTE* src = data + size_t(y) * stride;
-                u8* dst = rgba.data() + size_t(y) * width * 4;
-                for (u32 x = 0; x < width; ++x, src += 4, dst += 4)
-                {
-                    const u32 a = src[3];
-                    dst[0] = a ? u8(std::min(255u, (src[2] * 255u + a / 2) / a)) : 0;
-                    dst[1] = a ? u8(std::min(255u, (src[1] * 255u + a / 2) / a)) : 0;
-                    dst[2] = a ? u8(std::min(255u, (src[0] * 255u + a / 2) / a)) : 0;
-                    dst[3] = u8(a);
-                }
-            }
-            read = true;
-        }
-        lock->Release();
+        u8* const pixel = &rgba[at];
+        const u32 a = pixel[3];
+        const auto straight = [a](u32 value) { return a ? u8(std::min(255u, (value * 255u + a / 2) / a)) : u8(0); };
+        const u8 blue = straight(pixel[0]);
+        pixel[0] = straight(pixel[2]);
+        pixel[1] = straight(pixel[1]);
+        pixel[2] = blue;
     }
-    surface->Release();
-    return read;
+    return true;
 }
 
 litehtml::uint_ptr CommunityHtmlCanvas::create_font(const litehtml::font_description& descr, const litehtml::document*,
@@ -233,128 +141,44 @@ litehtml::uint_ptr CommunityHtmlCanvas::create_font(const litehtml::font_descrip
     if (!Valid())
         return 0;
 
-    // the first family of the list the system has
-    std::wstring family = L"Segoe UI";
-    IDWriteFontFamily* found = nullptr;
-    std::string_view families = descr.family;
-    while (!families.empty())
-    {
-        const size_t comma = families.find(',');
-        std::string_view name = families.substr(0, comma);
-        families = comma == std::string_view::npos ? std::string_view{} : families.substr(comma + 1);
-        while (!name.empty() && (name.front() == ' ' || name.front() == '"' || name.front() == '\''))
-            name.remove_prefix(1);
-        while (!name.empty() && (name.back() == ' ' || name.back() == '"' || name.back() == '\''))
-            name.remove_suffix(1);
-        const std::wstring wide = Platform::Widen(name);
-        UINT32 index = 0;
-        BOOL exists = FALSE;
-        if (!wide.empty() && SUCCEEDED(m_fonts->FindFamilyName(wide.c_str(), &index, &exists)) && exists &&
-            SUCCEEDED(m_fonts->GetFontFamily(index, &found)))
-        {
-            family = wide;
-            break;
-        }
-    }
-    if (!found)
-    {
-        UINT32 index = 0;
-        BOOL exists = FALSE;
-        if (SUCCEEDED(m_fonts->FindFamilyName(family.c_str(), &index, &exists)) && exists)
-            m_fonts->GetFontFamily(index, &found);
-    }
-
-    const auto weight = DWRITE_FONT_WEIGHT(std::clamp(descr.weight, 1, 999));
-    const auto style = descr.style == litehtml::font_style_italic ? DWRITE_FONT_STYLE_ITALIC : DWRITE_FONT_STYLE_NORMAL;
-    const float size = std::max(descr.size, 1.f);
-
-    auto* font = xr_new<Font>();
-    font->underline = (descr.decoration_line & litehtml::text_decoration_line_underline) != 0;
-    font->strike = (descr.decoration_line & litehtml::text_decoration_line_line_through) != 0;
-    if (FAILED(m_dwrite->CreateTextFormat(family.c_str(), m_fonts, weight, style, DWRITE_FONT_STRETCH_NORMAL, size,
-            L"ru-ru", &font->format)))
-    {
-        release(found);
-        xr_delete(font);
+    HtmlPainter::Font* const font = m_painter.MakeFont(descr, fm);
+    if (!font)
         return 0;
-    }
-    font->format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-
     if (fm)
     {
+        const float size = std::max(descr.size, 1.f);
         fm->font_size = size;
-        fm->ascent = size * 0.9f;
-        fm->descent = size * 0.25f;
-        fm->x_height = size * 0.5f;
-        IDWriteFont* face = nullptr;
-        if (found && SUCCEEDED(found->GetFirstMatchingFont(weight, DWRITE_FONT_STRETCH_NORMAL, style, &face)))
-        {
-            DWRITE_FONT_METRICS metrics{};
-            face->GetMetrics(&metrics);
-            const float em = size / float(std::max<UINT16>(metrics.designUnitsPerEm, 1));
-            fm->ascent = metrics.ascent * em;
-            fm->descent = metrics.descent * em;
-            fm->x_height = metrics.xHeight * em;
-            // DirectWrite's line carries the gap above the text; litehtml's line starts at the ascent
-            font->format->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, fm->ascent + fm->descent, fm->ascent);
-            face->Release();
-        }
         fm->height = fm->ascent + fm->descent;
-        fm->ch_width = text_width("0", litehtml::uint_ptr(font));
+        fm->ch_width = m_painter.Width(*font, "0");
         fm->draw_spaces = descr.style == litehtml::font_style_italic || descr.decoration_line != litehtml::text_decoration_line_none;
         fm->sub_shift = size / 5;
         fm->super_shift = size / 3;
     }
-    release(found);
     return litehtml::uint_ptr(font);
 }
 
 void CommunityHtmlCanvas::delete_font(litehtml::uint_ptr hFont)
 {
-    auto* font = reinterpret_cast<Font*>(hFont);
-    if (!font)
-        return;
-    release(font->format);
-    xr_delete(font);
+    HtmlPainter::Forget(reinterpret_cast<HtmlPainter::Font*>(hFont));
 }
 
 litehtml::pixel_t CommunityHtmlCanvas::text_width(const char* text, litehtml::uint_ptr hFont)
 {
-    auto* font = reinterpret_cast<Font*>(hFont);
-    if (!font || !text || !*text)
-        return 0;
-    const std::wstring wide = Platform::Widen(text);
-    IDWriteTextLayout* layout = nullptr;
-    if (FAILED(m_dwrite->CreateTextLayout(wide.c_str(), UINT32(wide.size()), font->format, 1e6f, 1e6f, &layout)))
-        return 0;
-    DWRITE_TEXT_METRICS metrics{};
-    layout->GetMetrics(&metrics);
-    layout->Release();
-    return metrics.widthIncludingTrailingWhitespace;
+    const auto* const font = reinterpret_cast<const HtmlPainter::Font*>(hFont);
+    return font && text && *text ? m_painter.Width(*font, text) : 0;
 }
 
 void CommunityHtmlCanvas::draw_text(litehtml::uint_ptr, const char* text, litehtml::uint_ptr hFont,
     litehtml::web_color c, const litehtml::position& pos)
 {
-    auto* font = reinterpret_cast<Font*>(hFont);
-    if (measure(pos) || !m_target || !font || !text || !*text)
-        return;
-    const std::wstring wide = Platform::Widen(text);
-    IDWriteTextLayout* layout = nullptr;
-    if (FAILED(m_dwrite->CreateTextLayout(wide.c_str(), UINT32(wide.size()), font->format, 1e6f, 1e6f, &layout)))
-        return;
-    const DWRITE_TEXT_RANGE all{ 0, UINT32(wide.size()) };
-    if (font->underline)
-        layout->SetUnderline(TRUE, all);
-    if (font->strike)
-        layout->SetStrikethrough(TRUE, all);
-    m_target->DrawTextLayout(D2D1::Point2F(pos.x, pos.y), layout, brush(c));
-    layout->Release();
+    const auto* const font = reinterpret_cast<const HtmlPainter::Font*>(hFont);
+    if (!measure(pos) && m_drawing && font && text && *text)
+        m_painter.Text(*font, text, pos.x, pos.y, c);
 }
 
 void CommunityHtmlCanvas::draw_list_marker(litehtml::uint_ptr, const litehtml::list_marker& marker)
 {
-    if (measure(marker.pos) || !m_target)
+    if (measure(marker.pos) || !m_drawing)
         return;
     const float size = std::min(marker.pos.width, marker.pos.height) * 0.4f;
     const float cx = marker.pos.x + marker.pos.width * 0.5f;
@@ -362,13 +186,13 @@ void CommunityHtmlCanvas::draw_list_marker(litehtml::uint_ptr, const litehtml::l
     switch (marker.marker_type)
     {
     case litehtml::list_style_type_disc:
-        m_target->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), size, size), brush(marker.color));
+        m_painter.Disc(cx, cy, size, marker.color);
         break;
     case litehtml::list_style_type_circle:
-        m_target->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), size, size), brush(marker.color), 1.f);
+        m_painter.Circle(cx, cy, size, marker.color);
         break;
     case litehtml::list_style_type_square:
-        m_target->FillRectangle(D2D1::RectF(cx - size, cy - size, cx + size, cy + size), brush(marker.color));
+        m_painter.Fill(litehtml::position(cx - size, cy - size, size * 2, size * 2), marker.color);
         break;
     default: break;
     }
@@ -379,11 +203,12 @@ bool CommunityHtmlCanvas::read_local(const char* src, xr_vector<u8>& bytes) cons
     if (m_folder.empty() || !src || !src[0])
         return false;
     xr_string rel(src);
-    std::replace(rel.begin(), rel.end(), '/', '\\');
+    std::ranges::replace(rel, '/', _DELIMITER);
+    std::ranges::replace(rel, '\\', _DELIMITER);
     // beside the page and below it, and a scheme or a drive is neither
-    if (rel[0] == '\\' || rel.find("..") != xr_string::npos || rel.find(':') != xr_string::npos)
+    if (rel[0] == _DELIMITER || rel.find("..") != xr_string::npos || rel.find(':') != xr_string::npos)
         return false;
-    std::ifstream file((m_folder + rel).c_str(), std::ios::binary);
+    std::ifstream file(DiskName((m_folder + rel).c_str()), std::ios::binary);
     if (!file)
         return false;
     bytes.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
@@ -417,29 +242,9 @@ void CommunityHtmlCanvas::load_image(const char* src, const char*, bool)
         Msg("! [community] a picture that is not a data: URI is not shown (%.60s)", src);
         return;
     }
-    IWICStream* stream = nullptr;
-    IWICBitmapDecoder* decoder = nullptr;
-    IWICBitmapFrameDecode* frame = nullptr;
-    IWICFormatConverter* converter = nullptr;
-    if (SUCCEEDED(m_wic->CreateStream(&stream)) &&
-        SUCCEEDED(stream->InitializeFromMemory(bytes.data(), DWORD(bytes.size()))) &&
-        SUCCEEDED(m_wic->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder)) &&
-        SUCCEEDED(decoder->GetFrame(0, &frame)) && SUCCEEDED(m_wic->CreateFormatConverter(&converter)) &&
-        SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0.f,
-            WICBitmapPaletteTypeCustom)) &&
-        SUCCEEDED(m_wic->CreateBitmapFromSource(converter, WICBitmapCacheOnLoad, &picture.source)))
-    {
-        UINT w = 0, h = 0;
-        picture.source->GetSize(&w, &h);
-        picture.width = w;
-        picture.height = h;
-    }
-    else
+    picture.source = m_painter.MakePicture(bytes, picture.width, picture.height);
+    if (!picture.source)
         Msg("! [community] a picture of the page does not decode");
-    release(converter);
-    release(frame);
-    release(decoder);
-    release(stream);
 }
 
 void CommunityHtmlCanvas::get_image_size(const char* src, const char*, litehtml::size& sz)
@@ -449,44 +254,26 @@ void CommunityHtmlCanvas::get_image_size(const char* src, const char*, litehtml:
     sz.height = it != m_pictures.end() ? litehtml::pixel_t(it->second.height) : 0;
 }
 
-ID2D1Bitmap* CommunityHtmlCanvas::bitmap(Picture& picture)
-{
-    if (!picture.bitmap && picture.source && m_target)
-        m_target->CreateBitmapFromWicBitmap(picture.source, nullptr, &picture.bitmap);
-    return picture.bitmap;
-}
-
-ID2D1SolidColorBrush* CommunityHtmlCanvas::brush(const litehtml::web_color& c)
-{
-    m_brush->SetColor(color(c));
-    return m_brush;
-}
-
 template <typename Draw>
 void CommunityHtmlCanvas::in_layer(const litehtml::background_layer& layer, Draw&& draw)
 {
-    m_target->PushAxisAlignedClip(rect(layer.clip_box), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-    ID2D1RoundedRectangleGeometry* shape = nullptr;
-    ID2D1Layer* mask = nullptr;
-    if (any_radius(layer.border_radius) &&
-        SUCCEEDED(m_d2d->CreateRoundedRectangleGeometry(rounded(layer.border_box, layer.border_radius), &shape)) &&
-        SUCCEEDED(m_target->CreateLayer(&mask)))
-        m_target->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), shape), mask);
+    m_painter.Clip(layer.clip_box);
+    const float rx = radius_x(layer.border_radius), ry = radius_y(layer.border_radius);
+    if (rx > 0)
+        m_painter.ClipRounded(layer.border_box, rx, ry);
     draw();
-    if (mask)
-        m_target->PopLayer();
-    release(mask);
-    release(shape);
-    m_target->PopAxisAlignedClip();
+    if (rx > 0)
+        m_painter.UnclipRounded();
+    m_painter.Unclip();
 }
 
 void CommunityHtmlCanvas::draw_image(litehtml::uint_ptr, const litehtml::background_layer& layer, const std::string& url,
     const std::string&)
 {
-    if (measure(layer.clip_box) || !m_target)
+    if (measure(layer.clip_box) || !m_drawing)
         return;
     const auto it = m_pictures.find(url.c_str());
-    ID2D1Bitmap* picture = it != m_pictures.end() ? bitmap(it->second) : nullptr;
+    const HtmlPainter::Picture* const picture = it != m_pictures.end() ? it->second.source : nullptr;
     if (!picture)
         return;
 
@@ -505,57 +292,35 @@ void CommunityHtmlCanvas::draw_image(litehtml::uint_ptr, const litehtml::backgro
             y0 -= std::ceil((origin.y - clip.y) / origin.height) * origin.height;
         for (float y = y0; y < (repeat_y ? clip.bottom() : y0 + 1); y += origin.height)
             for (float x = x0; x < (repeat_x ? clip.right() : x0 + 1); x += origin.width)
-                m_target->DrawBitmap(picture, D2D1::RectF(x, y, x + origin.width, y + origin.height), 1.f,
-                    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                m_painter.Draw(*picture, litehtml::position(x, y, origin.width, origin.height));
     });
 }
 
 void CommunityHtmlCanvas::draw_solid_fill(litehtml::uint_ptr, const litehtml::background_layer& layer,
     const litehtml::web_color& c)
 {
-    if (c.alpha == 0 || measure(layer.border_box) || !m_target)
+    if (c.alpha == 0 || measure(layer.border_box) || !m_drawing)
         return;
-    in_layer(layer, [&] { m_target->FillRectangle(rect(layer.border_box), brush(c)); });
+    in_layer(layer, [&] { m_painter.Fill(layer.border_box, c); });
 }
 
 void CommunityHtmlCanvas::draw_linear_gradient(litehtml::uint_ptr, const litehtml::background_layer& layer,
     const litehtml::background_layer::linear_gradient& gradient)
 {
-    if (measure(layer.border_box) || !m_target || gradient.color_points.empty())
+    if (measure(layer.border_box) || !m_drawing || gradient.color_points.empty())
         return;
-    xr_vector<D2D1_GRADIENT_STOP> stops;
-    for (const auto& point : gradient.color_points)
-        stops.push_back({ point.offset, color(point.color) });
-    ID2D1GradientStopCollection* collection = nullptr;
-    ID2D1LinearGradientBrush* paint = nullptr;
-    if (SUCCEEDED(m_target->CreateGradientStopCollection(stops.data(), UINT32(stops.size()), &collection)) &&
-        SUCCEEDED(m_target->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(
-            D2D1::Point2F(gradient.start.x, gradient.start.y), D2D1::Point2F(gradient.end.x, gradient.end.y)), collection, &paint)))
-        in_layer(layer, [&] { m_target->FillRectangle(rect(layer.border_box), paint); });
-    release(paint);
-    release(collection);
+    in_layer(layer, [&] { m_painter.FillLinear(layer.border_box, gradient.start, gradient.end, gradient.color_points); });
 }
 
 void CommunityHtmlCanvas::draw_radial_gradient(litehtml::uint_ptr, const litehtml::background_layer& layer,
     const litehtml::background_layer::radial_gradient& gradient)
 {
-    if (measure(layer.border_box) || !m_target || gradient.color_points.empty())
+    if (measure(layer.border_box) || !m_drawing || gradient.color_points.empty())
         return;
-    xr_vector<D2D1_GRADIENT_STOP> stops;
-    for (const auto& point : gradient.color_points)
-        stops.push_back({ point.offset, color(point.color) });
-    ID2D1GradientStopCollection* collection = nullptr;
-    ID2D1RadialGradientBrush* paint = nullptr;
-    if (SUCCEEDED(m_target->CreateGradientStopCollection(stops.data(), UINT32(stops.size()), &collection)) &&
-        SUCCEEDED(m_target->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties(
-            D2D1::Point2F(gradient.position.x, gradient.position.y), D2D1::Point2F(0, 0), gradient.radius.x,
-            gradient.radius.y), collection, &paint)))
-        in_layer(layer, [&] { m_target->FillRectangle(rect(layer.border_box), paint); });
-    release(paint);
-    release(collection);
+    in_layer(layer, [&] { m_painter.FillRadial(layer.border_box, gradient.position, gradient.radius, gradient.color_points); });
 }
 
-// Direct2D has no conic gradient: its first colour stands for it
+// The painters have no conic gradient: its first colour stands for it
 void CommunityHtmlCanvas::draw_conic_gradient(litehtml::uint_ptr hdc, const litehtml::background_layer& layer,
     const litehtml::background_layer::conic_gradient& gradient)
 {
@@ -566,7 +331,7 @@ void CommunityHtmlCanvas::draw_conic_gradient(litehtml::uint_ptr hdc, const lite
 void CommunityHtmlCanvas::draw_borders(litehtml::uint_ptr, const litehtml::borders& borders,
     const litehtml::position& draw_pos, bool)
 {
-    if (measure(draw_pos) || !m_target)
+    if (measure(draw_pos) || !m_drawing)
         return;
     const auto visible = [](const litehtml::border& b)
     {
@@ -594,48 +359,46 @@ void CommunityHtmlCanvas::draw_borders(litehtml::uint_ptr, const litehtml::borde
         for (float* v : { &r.top_left_x, &r.top_left_y, &r.top_right_x, &r.top_right_y, &r.bottom_right_x,
                  &r.bottom_right_y, &r.bottom_left_x, &r.bottom_left_y })
             *v = std::max(*v - w * 0.5f, 0.f);
-        m_target->DrawRoundedRectangle(rounded(inner, r), brush(borders.top.color), w);
+        m_painter.Outline(inner, radius_x(r), radius_y(r), w, borders.top.color);
         return;
     }
     const litehtml::position& p = draw_pos;
     if (visible(*sides[0]))
-        m_target->FillRectangle(D2D1::RectF(p.x, p.y, p.x + borders.left.width, p.bottom()), brush(borders.left.color));
+        m_painter.Fill(litehtml::position(p.x, p.y, borders.left.width, p.height), borders.left.color);
     if (visible(*sides[1]))
-        m_target->FillRectangle(D2D1::RectF(p.x, p.y, p.right(), p.y + borders.top.width), brush(borders.top.color));
+        m_painter.Fill(litehtml::position(p.x, p.y, p.width, borders.top.width), borders.top.color);
     if (visible(*sides[2]))
-        m_target->FillRectangle(D2D1::RectF(p.right() - borders.right.width, p.y, p.right(), p.bottom()), brush(borders.right.color));
+        m_painter.Fill(litehtml::position(p.right() - borders.right.width, p.y, borders.right.width, p.height), borders.right.color);
     if (visible(*sides[3]))
-        m_target->FillRectangle(D2D1::RectF(p.x, p.bottom() - borders.bottom.width, p.right(), p.bottom()), brush(borders.bottom.color));
+        m_painter.Fill(litehtml::position(p.x, p.bottom() - borders.bottom.width, p.width, borders.bottom.width), borders.bottom.color);
 }
 
 void CommunityHtmlCanvas::transform_text(litehtml::string& text, litehtml::text_transform tt)
 {
     if (text.empty() || tt == litehtml::text_transform_none)
         return;
-    std::wstring wide = Platform::Widen(text);
-    if (tt == litehtml::text_transform_capitalize)
-        CharUpperBuffW(wide.data(), 1);
-    else if (tt == litehtml::text_transform_uppercase)
-        CharUpperBuffW(wide.data(), DWORD(wide.size()));
-    else if (tt == litehtml::text_transform_lowercase)
-        CharLowerBuffW(wide.data(), DWORD(wide.size()));
-    const std::string out = Platform::Narrow(wide);
-    text.assign(out.c_str(), out.size());
+    const litehtml::utf8_to_utf32 letters(text);
+    std::u32string changed(letters);
+    const size_t count = tt == litehtml::text_transform_capitalize ? 1 : changed.size();
+    for (char32_t& letter : std::span(changed).first(count))
+        if (letter <= type_max<char16_t>)
+            letter = tt == litehtml::text_transform_lowercase ? LowerOf(char16_t(letter)) : UpperOf(char16_t(letter));
+    text = litehtml::utf32_to_utf8(changed.c_str());
 }
 
 void CommunityHtmlCanvas::set_clip(const litehtml::position& pos, const litehtml::border_radiuses&)
 {
-    if (m_measuring || !m_target)
+    if (m_measuring || !m_drawing)
         return;
-    m_target->PushAxisAlignedClip(rect(pos), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    m_painter.Clip(pos);
     ++m_clips;
 }
 
 void CommunityHtmlCanvas::del_clip()
 {
-    if (m_measuring || !m_target || !m_clips)
+    if (m_measuring || !m_drawing || !m_clips)
         return;
-    m_target->PopAxisAlignedClip();
+    m_painter.Unclip();
     --m_clips;
 }
 

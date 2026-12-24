@@ -543,6 +543,7 @@ void CUISequencer::IR_OnActivate()
             case kWPN_FIRE:
                 IR_OnKeyboardPress(i);
                 break;
+            default: break;
             };
         };
     }

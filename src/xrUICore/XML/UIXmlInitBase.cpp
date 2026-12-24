@@ -20,8 +20,6 @@
 
 #include "xrEngine/IGame_Level.h"
 
-constexpr pcstr ARIAL_FONT_NAME       = "arial";
-
 constexpr pcstr MEDIUM_FONT_NAME      = "medium";
 constexpr pcstr SMALL_FONT_NAME       = "small";
 
@@ -644,7 +642,6 @@ void CUIXmlInitBase::InitAutoStaticGroup(CUIXml& xml_doc, pcstr path, int index,
     XML_NODE node = curr_root->FirstChild();
     int cnt_static = 0;
     int cnt_frameline = 0;
-    int cnt_text = 0;
     string512 buff;
 
     while (node)
@@ -679,10 +676,6 @@ void CUIXmlInitBase::InitAutoStaticGroup(CUIXml& xml_doc, pcstr path, int index,
             pParentWnd->AttachChild(pUIFrameline);
 
             ++cnt_frameline;
-        }
-        else if (0 == xr_stricmp(node_name, "auto_text"))
-        {
-            ++cnt_text;
         }
         node = node->NextSibling();
     }

@@ -12,7 +12,7 @@ struct xr_custom_deleter
 
     // Of a class derived from it, which it ends by the destructor of its own.
     template <typename Derived>
-    requires(std::is_convertible_v<Derived*, T*> && std::has_virtual_destructor_v<T>)
+    requires(!std::is_same_v<Derived, T>) && std::is_convertible_v<Derived*, T*> && std::has_virtual_destructor_v<T>
     xr_custom_deleter(const xr_custom_deleter<Derived>&) noexcept
     {
     }

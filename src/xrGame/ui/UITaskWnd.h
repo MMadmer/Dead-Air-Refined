@@ -25,7 +25,6 @@ private:
     using inherited = CUIWindow;
 
     CUIStatic* m_center_background{};
-    CUIStatic* m_right_bottom_background{};
 
     CUIMapWnd* m_pMapWnd{};
     CUITaskItem* m_pStoryLineTaskItem{};
@@ -53,7 +52,7 @@ public:
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
     bool Init();
     void Update() override;
     void Draw() override;
@@ -109,7 +108,7 @@ public:
     void Update() override;
     void OnMouseScroll(float iDirection) override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
 
     void Init(CUIXml& uiXml, LPCSTR path);
     void InitTask(CGameTask* task);

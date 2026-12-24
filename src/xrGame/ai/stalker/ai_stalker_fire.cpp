@@ -573,7 +573,7 @@ public:
     }
 };
 
-IC bool ray_query_callback(collide::rq_result& result, LPVOID params)
+IC bool ray_query_callback(collide::rq_result& result, void* params)
 {
     ray_query_param* param = (ray_query_param*)params;
     float power = Perception::transparency(result.O, result.element);

@@ -345,7 +345,7 @@ target_sources_grouped(
     FILES
     defines.cpp
     defines.h
-    embedded_resources_management.h
+    Platform/Window.h
     stdafx.cpp
     stdafx.h
     x_ray.cpp
@@ -440,8 +440,11 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Render\\Execution & 3D\\Shaders\\Textures"
     FILES
-    tntQAVI.cpp
-    tntQAVI.h
+    AviFilm.cpp
+    AviFilm.h
+    GifFile.cpp
+    GifFile.h
+    Platform/AviFrames.h
     VideoTexels.cpp
     VideoTexels.h
     xrTheora_Stream.cpp
@@ -532,10 +535,23 @@ target_link_libraries(xrEngine
     Ogg::Ogg
     Theora::Theora
     SDL3::SDL3
-    vfw32
-    windowscodecs
-    setupapi
 )
+
+if (WIN32)
+    set(XRAY_ENGINE_PLATFORM_SOURCES
+        Platform/Windows/AviFrames.cpp
+        Platform/Windows/Window.cpp
+    )
+    target_link_libraries(xrEngine PRIVATE vfw32 winmm setupapi)
+else()
+    set(XRAY_ENGINE_PLATFORM_SOURCES
+        Platform/Linux/AviFrames.cpp
+        Platform/Linux/Window.cpp
+    )
+endif()
+target_sources(xrEngine PRIVATE ${XRAY_ENGINE_PLATFORM_SOURCES})
+# The words of the systems' headers stay in the file that takes them.
+set_source_files_properties(${XRAY_ENGINE_PLATFORM_SOURCES} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 target_precompile_headers(xrEngine
     PRIVATE

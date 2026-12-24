@@ -99,7 +99,7 @@ bool leave_seat(CScriptGameObject* who, const bool force)
 {
     CEntityAlive* const body = body_of(who);
     const Seat* const seat = body ? body->sitting().seat() : nullptr;
-    if (!seat || seat->def().lock_exit && !force)
+    if (!seat || (seat->def().lock_exit && !force))
         return false;
     return body->sitting().leave(SeatManner::Forced) == SeatAnswer::Done;
 }

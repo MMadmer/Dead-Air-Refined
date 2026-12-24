@@ -184,7 +184,6 @@ void UITaskListWnd::UpdateList()
 
     m_list->Clear();
 
-    u32 count_for_check = 0;
     const vGameTasks& tasks = Level().GameTaskManager().GetGameTasks();
 
     for (const auto& key : tasks)
@@ -198,10 +197,7 @@ void UITaskListWnd::UpdateList()
 
         auto* item = xr_new<UITaskListWndItem>();
         if (item->init_task(task, this))
-        {
             m_list->AddWindow(item, true);
-            ++count_for_check;
-        }
     } // for
     m_list->SetScrollPos(prev_scroll_pos);
 }
@@ -549,6 +545,7 @@ bool UITaskListWndItem::OnMouseAction(float x, float y, EUIMessages mouse_action
         hide_hint();
         break;
     }
+    default: break;
     } // switch
 
     // a step answers for itself: clicking it makes it the current one and points the map
@@ -587,6 +584,7 @@ bool UITaskListWndItem::OnKeyboardAction(int dik, EUIMessages keyboard_action)
             if (m_bt_view)
                 m_bt_view->OnMouseAction(x, y, WINDOW_LBUTTON_DOWN);
             return true;
+        default: break;
         }
     }
 

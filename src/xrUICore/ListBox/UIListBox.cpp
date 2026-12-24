@@ -33,6 +33,7 @@ bool CUIListBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
     case WINDOW_MOUSE_WHEEL_DOWN:
         m_VScrollBar->TryScrollInc();
         return true;
+    default: break;
     };
     return false;
 }

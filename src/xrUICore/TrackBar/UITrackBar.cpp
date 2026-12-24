@@ -82,6 +82,7 @@ bool CUITrackBar::OnMouseAction(float x, float y, EUIMessages mouse_action)
         StepRight();
         return true;
     }
+    default: break;
     } // switch (mouse_action)
 
     return false;
@@ -103,6 +104,7 @@ bool CUITrackBar::OnKeyboardAction(int dik, EUIMessages keyboard_action)
             StepRight();
             UI().GetUICursor().WarpToWindow(m_pSlider);
             return true;
+        default: break;
         }
     }
 

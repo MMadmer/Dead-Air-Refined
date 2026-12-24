@@ -188,7 +188,7 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
         pending.push_back(&m);
     const auto find = [&](const xr_string& name) -> Model* {
         for (Model* m : m_models)
-            if (!name.empty() && 0 == _stricmp(m->decl.name.c_str(), name.c_str()))
+            if (!name.empty() && 0 == xr_stricmp(m->decl.name.c_str(), name.c_str()))
                 return m;
         return nullptr;
     };

@@ -111,7 +111,7 @@ LimbHolds Seat::holds(const bool hands) const
     for (u8 limb = 0; limb < LimbHolds::Limbs; ++limb)
     {
         const bool hand = limb == LimbHolds::LeftHand || limb == LimbHolds::RightHand;
-        if (m_anchor_bones[limb] == BI_NONE || hand && !hands)
+        if (m_anchor_bones[limb] == BI_NONE || (hand && !hands))
             continue;
         const SeatDef::Anchor& anchor = m_def.anchors[limb];
         Fmatrix place;

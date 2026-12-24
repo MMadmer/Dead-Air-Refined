@@ -302,6 +302,7 @@ void CGameFont::Imprint(std::span<const CTextRun::Glyph> glyphs, const Line& lin
     {
     case alCenter: left -= iFloor(line.width * 0.5f); break;
     case alRight: left -= iFloor(line.width); break;
+    default: break;
     }
     left -= 0.5f;
     const float top = float(iFloor(line.y)) - 0.5f, bottom = top + line.height;

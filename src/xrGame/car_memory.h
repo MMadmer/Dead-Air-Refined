@@ -19,7 +19,6 @@ private:
     using inherited = vision_client;
 
 private:
-    CCar* m_object;
     float m_fov_deg;
     float m_aspect;
     float m_far_plane;

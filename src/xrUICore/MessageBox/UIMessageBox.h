@@ -41,7 +41,7 @@ public:
     LPCSTR GetTextEditURL();
 
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
 
     void OnYesOk();
 

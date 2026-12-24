@@ -6,6 +6,7 @@
 #include "xrCore/xr_types.h"
 
 #include <atomic>
+#include <chrono>
 #include <string>
 
 // Threads, what they sleep on and the processors they run on.
@@ -41,6 +42,9 @@ void set_thread_pace(ThreadPace pace);
 
 // Gives the rest of the slice to a thread that is ready to run. False: there was none.
 bool yield() noexcept;
+
+// Ends within a fraction of a millisecond of the time, where every other sleep ends with a tick of the scheduler.
+void sleep_finely(std::chrono::nanoseconds time) noexcept;
 
 // Sleeps while the word holds `value`, until it is woken or the time is out. May return with nothing changed.
 constexpr u32 kForever = ~0u;

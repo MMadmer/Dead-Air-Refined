@@ -67,60 +67,7 @@ float brightness(float t, float lit)
     return 0.95f + 0.05f * std::cos((c - 0.45f) * 1.6f);
 }
 
-// A pixel of the lit emblem: px, py in the emblem's frame, aa a pixel there.
-void shade(float px, float py, float aa, u8 rgb[3])
-{
-    float d = 1e9f;
-    for (const GrizzlyStroke& s : grizzly_strokes)
-    {
-        const float bx = s.x1 - s.x0, by = s.y1 - s.y0;
-        const float ax = px - s.x0, ay = py - s.y0;
-        const float h = std::clamp((ax * bx + ay * by) / std::max(bx * bx + by * by, 1e-8f), 0.f, 1.f);
-        d = std::min(d, std::hypot(ax - bx * h, ay - by * h));
-    }
-    const float core = std::clamp((half_width + aa - d) / (2.f * aa), 0.f, 1.f);
-    const float glow = glow_near_k * std::exp(-d / glow_near) + glow_far_k * std::exp(-d / glow_far);
-    for (int i = 0; i < 3; ++i)
-        rgb[i] = u8(std::clamp(1.f - std::exp(-(core * hot[i] + glow * neon[i]) * exposure), 0.f, 1.f) * 255.f + 0.5f);
-}
-
-// The finished frame on the CPU, every core on its own rows, into the window's surface.
-void draw_cpu(SDL_Window* window)
-{
-    SDL_Surface* surface = SDL_GetWindowSurface(window);
-    if (!surface || SDL_BYTESPERPIXEL(surface->format) != 4)
-        return;
-    if (SDL_MUSTLOCK(surface))
-        SDL_LockSurface(surface);
-    const int w = surface->w, h = surface->h;
-    const float unit = float(h) * 0.5f;
-    const u32 threads = std::clamp(std::thread::hardware_concurrency(), 1u, 16u);
-    std::vector<std::thread> pool;
-    for (u32 k = 0; k < threads; ++k)
-    {
-        pool.emplace_back([=]
-        {
-            for (int y = int(k); y < h; y += int(threads))
-            {
-                auto* row = reinterpret_cast<u32*>(static_cast<u8*>(surface->pixels) + y * surface->pitch);
-                for (int x = 0; x < w; ++x)
-                {
-                    u8 rgb[3];
-                    shade((float(x) + 0.5f - w * 0.5f) / unit, (h * 0.5f - float(y) - 0.5f) / unit, 1.f / unit, rgb);
-                    row[x] = SDL_MapSurfaceRGB(surface, rgb[0], rgb[1], rgb[2]);
-                }
-            }
-        });
-    }
-    for (std::thread& t : pool)
-        t.join();
-    if (SDL_MUSTLOCK(surface))
-        SDL_UnlockSurface(surface);
-    SDL_UpdateWindowSurface(window);
-}
-
-// The animated splash drawn on the CPU into a bitmap the window's device context takes (GDI): no graphics device, so it
-// is the same whichever renderer the game starts next. A stroke grows from its first end over grizzly_stroke_seconds from
+// The animated splash drawn on the CPU into the window's surface: it needs no graphics device. A stroke grows from its first end over grizzly_stroke_seconds from
 // its start, so the distance to the emblem only shrinks as it is traced: every frame brings the distance of the pixels
 // near the strokes still growing up to date, and the tube's light of those pixels with it; the colours of the frame come
 // from that light through a table made for the frame's brightness.
@@ -132,55 +79,30 @@ class SplashCanvas
     static constexpr float scale = 512.f;
     static constexpr u32 levels = 2048;
 
-    HWND m_window;
-    HDC m_target{};
-    HDC m_memory{};
-    HBITMAP m_bitmap{};
-    HGDIOBJ m_previous{};
-    u32* m_pixels{};
+    SDL_Window* m_window;
     int m_width, m_height;
     float m_unit, m_aa;
+    std::vector<u32> m_pixels;
+    SDL_Surface* m_picture; // over them
     std::vector<float> m_distance;
     std::vector<u16> m_light; // three per pixel: red, green, blue
     bool m_done[stroke_count]{};
     u8 m_table[levels]{};
 
 public:
-    SplashCanvas(HWND window, int width, int height)
+    SplashCanvas(SDL_Window* window, int width, int height)
         : m_window(window), m_width(width), m_height(height), m_unit(float(height) * 0.5f), m_aa(1.f / m_unit),
+          m_pixels(size_t(width) * height),
+          m_picture(SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_XRGB8888, m_pixels.data(), width * 4)),
           m_distance(size_t(width) * height, 1e9f), m_light(size_t(width) * height * 3, 0)
     {
-        BITMAPINFO bi{};
-        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-        bi.bmiHeader.biWidth = width;
-        bi.bmiHeader.biHeight = -height;
-        bi.bmiHeader.biPlanes = 1;
-        bi.bmiHeader.biBitCount = 32;
-        bi.bmiHeader.biCompression = BI_RGB;
-        m_target = GetDC(window);
-        m_memory = m_target ? CreateCompatibleDC(m_target) : nullptr;
-        void* bits = nullptr;
-        m_bitmap = m_memory ? CreateDIBSection(m_memory, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
-        if (m_bitmap)
-        {
-            m_previous = SelectObject(m_memory, m_bitmap);
-            m_pixels = static_cast<u32*>(bits);
-        }
     }
 
     ~SplashCanvas()
     {
-        if (m_previous)
-            SelectObject(m_memory, m_previous);
-        if (m_bitmap)
-            DeleteObject(m_bitmap);
-        if (m_memory)
-            DeleteDC(m_memory);
-        if (m_target)
-            ReleaseDC(m_window, m_target);
+        SDL_DestroySurface(m_picture);
+        SDL_DestroyWindowSurface(m_window);
     }
-
-    explicit operator bool() const { return m_pixels != nullptr; }
 
     // The strokes traced up to the second t.
     void trace(float t)
@@ -207,8 +129,11 @@ public:
         const u16* light = m_light.data();
         for (size_t p = 0; p < count; ++p, light += 3)
             m_pixels[p] = 0xFF000000u | u32(m_table[light[0]]) << 16 | u32(m_table[light[1]]) << 8 | u32(m_table[light[2]]);
-        GdiFlush();
-        BitBlt(m_target, 0, 0, m_width, m_height, m_memory, 0, 0, SRCCOPY);
+        if (SDL_Surface* const surface = SDL_GetWindowSurface(m_window))
+        {
+            SDL_BlitSurface(m_picture, nullptr, surface, nullptr);
+            SDL_UpdateWindowSurface(m_window);
+        }
     }
 
     // -splash_capture (QA): the frame into splash_<ms>.bmp in the working folder.
@@ -216,17 +141,7 @@ public:
     {
         char name[64];
         std::snprintf(name, sizeof(name), "splash_%05d.bmp", int(t * 1000.f));
-        FILE* f = Platform::open_file(name, "wb");
-        if (!f)
-            return;
-        const u32 row = u32(m_width) * 4, size = row * u32(m_height);
-        BITMAPFILEHEADER fh{ 0x4D42, DWORD(sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + size), 0, 0,
-            DWORD(sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER)) };
-        BITMAPINFOHEADER ih{ sizeof(BITMAPINFOHEADER), LONG(m_width), -LONG(m_height), 1, 32, BI_RGB, size };
-        std::fwrite(&fh, sizeof(fh), 1, f);
-        std::fwrite(&ih, sizeof(ih), 1, f);
-        std::fwrite(m_pixels, size, 1, f);
-        std::fclose(f);
+        SDL_SaveBMP(m_picture, name);
     }
 
 private:
@@ -265,24 +180,16 @@ private:
     }
 };
 
-// The animated splash; false where the window cannot be drawn into this way (the finished frame is drawn once then).
-bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit)
+void run_splash(SDL_Window* window, const std::atomic_bool& should_exit)
 {
-    const auto hwnd = static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
-    if (!hwnd)
-        return false;
-    RECT rc{};
-    GetClientRect(hwnd, &rc);
-    const int width = int(rc.right - rc.left), height = int(rc.bottom - rc.top);
-    if (width <= 0 || height <= 0)
-        return false;
-    SplashCanvas canvas(hwnd, width, height);
-    if (!canvas)
-        return false;
+    int width = 0, height = 0;
+    if (!SDL_GetWindowSizeInPixels(window, &width, &height) || width <= 0 || height <= 0)
+        return;
+    SplashCanvas canvas(window, width, height);
 
     // A frame per composition of the desktop, as a swap chain presenting with a sync interval of one would.
     const Platform::Library dwm("dwmapi.dll");
-    const auto dwm_flush = dwm.find<long(WINAPI*)()>("DwmFlush");
+    const auto dwm_flush = dwm.find<long (*)()>("DwmFlush");
 
     const float lit = lit_at();
     // (The line as the system keeps it: the engine has not read it yet.)
@@ -304,7 +211,6 @@ bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit)
         if (t > lit + 0.6f)
             std::this_thread::sleep_for(std::chrono::milliseconds(30));
     }
-    return true;
 }
 
 // The window's size for the desktop it opens on: a share of the display's height, 16:10.
@@ -325,14 +231,6 @@ struct
     std::atomic_bool over{};
 } splash;
 
-void run_splash()
-{
-    if (run_gdi(splash.window, splash.over))
-        return;
-    draw_cpu(splash.window);
-    while (!splash.over.load(std::memory_order_acquire))
-        std::this_thread::sleep_for(std::chrono::milliseconds(30));
-}
 } // namespace
 
 void grizzly_splash_show(const bool topmost)
@@ -353,7 +251,7 @@ void grizzly_splash_show(const bool topmost)
     SDL_ShowWindow(splash.window);
 
     splash.over = false;
-    splash.thread = Threading::RunThread("Splash Thread", &run_splash);
+    splash.thread = Threading::RunThread("Splash Thread", [] { run_splash(splash.window, splash.over); });
     SDL_PumpEvents();
 }
 

@@ -103,13 +103,9 @@ xr_string now_utc()
 
 xr_string date_of_unix(u64 seconds)
 {
-    const time_t time = static_cast<time_t>(seconds);
-    tm utc{};
-    if (gmtime_s(&utc, &time) != 0)
-        return {};
-    string32 text{};
-    xr_sprintf(text, "%04d-%02d-%02d", utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday);
-    return text;
+    const std::chrono::sys_seconds time{std::chrono::seconds(seconds)};
+    const std::chrono::year_month_day date(std::chrono::floor<std::chrono::days>(time));
+    return date.ok() ? xr_string(std::format("{:%F}", date)) : xr_string();
 }
 
 // ---- files ---------------------------------------------------------------------------------------
@@ -933,7 +929,7 @@ public:
     {
         switch (m_key.Open(XMS::Catalog::QaMode() ? "DeadAirRefined Review Identity QA" : "DeadAirRefined Review Identity"))
         {
-        case KeyStore::SigningKey::Opened::NoStore: error = "the key storage of Windows is not available"; return false;
+        case KeyStore::SigningKey::Opened::NoStore: error = "the key storage of the system is not available"; return false;
         case KeyStore::SigningKey::Opened::NoKey: error = "the review identity could not be created"; return false;
         case KeyStore::SigningKey::Opened::Yes: break;
         }

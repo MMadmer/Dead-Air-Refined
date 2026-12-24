@@ -30,6 +30,7 @@ public:
             if (Device.b_is_Ready && g_dar_debug_menu)
                 Device.editor().SwitchToNextState();
             return;
+        default: break;
         }
     }
 } dummyController;

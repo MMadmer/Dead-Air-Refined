@@ -504,7 +504,7 @@ public:
         R_ASSERT(size > 1);
     };
 
-    void Execute(pcstr args) override { strncpy_s(value, size, args, size - 1); }
+    void Execute(pcstr args) override { xr_strncpy(value, size, args, size - 1); }
     void GetStatus(TStatus& S) override { xr_strcpy(S, value); }
     void Info(TInfo& I) override { xr_sprintf(I, sizeof(I), "string with up to %d characters", size); }
     void fill_tips(vecTips& tips, u32 mode) override
