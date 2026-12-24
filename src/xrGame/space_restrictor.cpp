@@ -22,8 +22,6 @@
 #endif
 
 //Alundaio
-#include "RadioactiveZone.h"
-#include "ZoneCampfire.h"
 BOOL g_ai_die_in_anomaly = 0;
 //-Alundaio
 
@@ -48,8 +46,8 @@ bool CSpaceRestrictor::net_Spawn(CSE_Abstract* data)
         return (FALSE);
 
 	//Alundaio: zone visible for ai if g_ai_die_in_anomaly = 1 unless it's Radioactive Zone or Campfire
-	CCustomZone* zone = smart_cast<CCustomZone*>(this);
-	if (g_ai_die_in_anomaly == 0 || !zone || smart_cast<CRadioactiveZone*>(zone) || smart_cast<CZoneCampfire*>(zone))
+	const CCustomZone* zone = cast_custom_zone();
+	if (g_ai_die_in_anomaly == 0 || !zone || !zone->FeltByCreatures())
         spatial.type &= ~STYPE_VISIBLEFORAI;
 
     setEnabled(FALSE);
@@ -139,20 +137,8 @@ void CSpaceRestrictor::OnRender()
         UI().Font().pFontMedium->SetColor(0xffff0000);
         UI().Font().pFontMedium->OutSet(x, y -= delta_height);
         UI().Font().pFontMedium->OutNext(Name());
-        CCustomZone* z = smart_cast<CCustomZone*>(this);
-        if (z)
-        {
-            string64 str;
-            switch (z->ZoneState())
-            {
-            case CCustomZone::eZoneStateIdle: xr_strcpy(str, "IDLE"); break;
-            case CCustomZone::eZoneStateAwaking: xr_strcpy(str, "AWAKING"); break;
-            case CCustomZone::eZoneStateBlowout: xr_strcpy(str, "BLOWOUT"); break;
-            case CCustomZone::eZoneStateAccumulate: xr_strcpy(str, "ACCUMULATE"); break;
-            case CCustomZone::eZoneStateDisabled: xr_strcpy(str, "DISABLED"); break;
-            };
-            UI().Font().pFontMedium->OutNext(str);
-        }
+        if (const CCustomZone* zone = cast_custom_zone())
+            UI().Font().pFontMedium->OutNext(name_of(zone->Life().phase()));
     }
 }
 #endif

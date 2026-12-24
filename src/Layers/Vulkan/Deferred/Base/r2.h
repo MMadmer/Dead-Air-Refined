@@ -566,6 +566,7 @@ public:
     // Main
     void OnCameraUpdated() override;
     void OnParticlesUpdated() override { Quads.Write(); }
+    float ParticlesReach() const override;
 
     void Calculate() override;
     void Render() override;

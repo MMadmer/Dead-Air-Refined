@@ -1,188 +1,146 @@
 #include "StdAfx.h"
 #include "ZoneCampfire.h"
-#include "ParticlesObject.h"
+
 #include "GamePersistent.h"
 #include "Level.h"
-#include "xrEngine/env/EnvironmentFrame.h"
-#include "xrEngine/da_snow_field.h"
+#include "ParticlesObject.h"
 
-//  Rain puts campfires out. Off restores the pre-1.4.1 behaviour, where a fire in the open
-//  burned through a thunderstorm.
+#include "xrEngine/env/EnvironmentFrame.h"
+
+//  Whether rain puts campfires out.
 int g_dar_rain_douses_fires = 1;
+
 namespace
 {
 xr_vector<CZoneCampfire*> s_campfires;
+
+//  The least that puts a fire out: below it the sky is merely damp and a fire shrugs it off.
+constexpr float drizzle = 0.20f;
+
+//  What falls on a fire: the rain at full weight, snow at a third (it melts on the embers, but slowly).
+float falling_on_fires()
+{
+    const float liquid = clampr(env::frame().precipitation.liquid, 0.f, 1.f);
+    return env::frame().weather.rain_density * (liquid + 0.3f * (1.f - liquid));
 }
+} // namespace
 
 const xr_vector<CZoneCampfire*>& CZoneCampfire::all() { return s_campfires; }
 
-CZoneCampfire::CZoneCampfire()
+CZoneCampfire::CZoneCampfire() : CCustomZone(anomaly::Force::burst)
 {
-    //.	g_zone = this;
+    m_show.set_fire();
     s_campfires.push_back(this);
 }
 
 CZoneCampfire::~CZoneCampfire()
 {
-    s_campfires.erase(std::remove(s_campfires.begin(), s_campfires.end(), this), s_campfires.end());
-    CParticlesObject::Destroy(m_pDisabledParticles);
-    CParticlesObject::Destroy(m_pEnablingParticles);
-    m_disabled_sound.destroy();
+    std::erase(s_campfires, this);
+    put_kindling_out();
 }
 
-void CZoneCampfire::Load(LPCSTR section)
+void CZoneCampfire::net_Destroy()
 {
-    inherited::Load(section);
-    //  A campfire's light flickers as a real fire's does unless its section says otherwise.
-    m_zone_flags.set(eIdleLightFlicker, pSettings->read_if_exists<bool>(section, "idle_light_flicker", true));
+    put_kindling_out();
+    inherited::net_Destroy();
 }
-void CZoneCampfire::GoEnabledState()
-{
-    inherited::GoEnabledState();
 
-    if (m_pDisabledParticles)
+void CZoneCampfire::load(IReader& input_packet)
+{
+    inherited::load(input_packet);
+    m_lit = IsEnabled();
+    m_fire = m_lit ? 1.f : 0.f;
+}
+
+void CZoneCampfire::ZoneEnable()
+{
+    m_lit = true;
+    m_rain_soak = 0.f;
+    if (!flames() && !m_kindling)
     {
-        m_pDisabledParticles->Stop(FALSE);
-        CParticlesObject::Destroy(m_pDisabledParticles);
+        m_kindling = CParticlesObject::Create(pSettings->r_string(cNameSect(), "enabling_particles"), FALSE);
+        m_kindling->UpdateParent(XFORM(), zero_vel);
+        m_kindling->Play(false);
     }
-
-    m_disabled_sound.stop();
-    m_disabled_sound.destroy();
-
-    LPCSTR str = pSettings->r_string(cNameSect(), "enabling_particles");
-    m_pEnablingParticles = CParticlesObject::Create(str, FALSE);
-    m_pEnablingParticles->UpdateParent(XFORM(), zero_vel);
-    m_pEnablingParticles->Play(false);
+    inherited::ZoneEnable();
 }
 
-void CZoneCampfire::GoDisabledState()
+void CZoneCampfire::ZoneDisable()
 {
-    inherited::GoDisabledState();
-
-    R_ASSERT(!m_pDisabledParticles);
-    LPCSTR str = pSettings->r_string(cNameSect(), "disabled_particles");
-    m_pDisabledParticles = CParticlesObject::Create(str, FALSE);
-    m_pDisabledParticles->UpdateParent(XFORM(), zero_vel);
-    m_pDisabledParticles->Play(false);
-
-    str = pSettings->r_string(cNameSect(), "disabled_sound");
-    m_disabled_sound.create(str, st_Effect, sg_SourceType);
-    m_disabled_sound.play_at_pos(nullptr, Position(), true);
+    m_lit = false;
+    put_kindling_out();
+    inherited::ZoneDisable();
 }
 
-#define OVL_TIME 3000
+//  Nobody lights a fire in the open in the rain. The game's own match path refuses there already (campfire_manager);
+//  this is the same rule for everyone else who lights one, or a stalker's scheme would relight it every half minute
+//  of a downpour.
 void CZoneCampfire::turn_on_script()
 {
-    //  Nobody lights a fire in the open in the rain. Without this a stalker's own "light
-    //  the camp fire" scheme relights it every half minute straight through a downpour,
-    //  against the douse below, and the fire blinks on and off for the whole storm. The
-    //  game's own match path already refuses in the rain (campfire_manager); this is the
-    //  same rule for everyone else who lights one.
-    if (!can_turn_on())
-        return;
-
-    m_turn_time = Device.dwTimeGlobal + OVL_TIME;
-    m_turned_on = true;
-    m_rain_soak = 0.f;
-    GoEnabledState();
+    if (can_turn_on())
+        ZoneEnable();
 }
 
-void CZoneCampfire::turn_off_script()
+void CZoneCampfire::put_kindling_out()
 {
-    m_turn_time = Device.dwTimeGlobal + OVL_TIME;
-    m_turned_on = false;
-    GoDisabledState();
+    if (!m_kindling)
+        return;
+    m_kindling->Stop(FALSE);
+    CParticlesObject::Destroy(m_kindling);
 }
 
-bool CZoneCampfire::is_on() { return m_turned_on; }
 void CZoneCampfire::shedule_Update(u32 dt)
 {
     //  The snow round it: a lit fire thaws it in a minute and a half, a dead one lets it come back over half an hour
     //  (with the snow that falls: the melted hollow itself refills only from snowfall).
-    const float s = float(dt) * 0.001f;
-    m_snow_melt = clampr(snow_melt() + (m_turned_on ? s / 90.f : -s / 1800.f), 0.f, 1.f);
-    if (!IsEnabled() && m_turn_time)
-    {
-        UpdateWorkload(dt);
-    }
+    const float seconds = float(dt) * 0.001f;
+    m_snow_melt = clampr(snow_melt() + (m_lit ? seconds / 90.f : -seconds / 1800.f), 0.f, 1.f);
 
-    if (m_pIdleParticles)
-        m_pIdleParticles->UpdateParent(XFORM(), env::frame().wind.surge);
     inherited::shedule_Update(dt);
 }
 
-void CZoneCampfire::PlayIdleParticles(bool bIdleLight)
+void CZoneCampfire::live(u32 dt)
 {
-    if (m_turn_time == 0 || m_turn_time - Device.dwTimeGlobal < (OVL_TIME - 2000))
-    {
-        inherited::PlayIdleParticles(bIdleLight);
-        if (m_pEnablingParticles)
-        {
-            m_pEnablingParticles->Stop(FALSE);
-            CParticlesObject::Destroy(m_pEnablingParticles);
-        }
-    }
+    constexpr float flares_up = 3.f; // s, and goes out in
+    const float seconds = float(dt) * 0.001f;
+    const float step = seconds / flares_up;
+    m_fire = clampr(m_fire + (m_lit ? step : -step), 0.f, 1.f);
+    if (flames())
+        put_kindling_out();
+    douse(seconds);
+
+    inherited::live(dt);
 }
 
-void CZoneCampfire::StopIdleParticles(bool bIdleLight)
+// Its flames and its light are as in an anomaly at rest for as long as it burns, whatever phase it is in.
+anomaly::Living CZoneCampfire::living() const
 {
-    if (m_turn_time != 0 && m_turn_time - Device.dwTimeGlobal >= (OVL_TIME - 500))
-        return;
-
-    m_idle_sound.stop();
-    if (m_pIdleParticles)
-    {
-        //  A campfire is not switched off, it goes out. The bed stops feeding the flame over
-        //  about a second, whatever is already burning above it burns itself out, and the
-        //  soaked wood steams for ten seconds after that - all of it inside the effect (see
-        //  CDaFireEffect::douse_k / smoulder_k). None of it can happen if the effect is torn
-        //  down under the flame, which is what the base class does: a hard stop and an
-        //  immediate destroy, so the fire vanished between two frames.
-        //
-        //  So it gets a deferred stop and is handed to the auto-remove clock with room for the
-        //  whole sequence, and we let go of it. This is the one place every extinguish passes
-        //  through - rain, a script, a smart terrain - so all of them look the same.
-        m_pIdleParticles->Stop(TRUE);
-        m_pIdleParticles->PSI_SetLifeTime(34.f);
-        m_pIdleParticles->SetAutoRemove(true);
-        m_pIdleParticles = nullptr;
-    }
-
-    if (bIdleLight)
-        StopIdleLight();
+    using namespace anomaly;
+    const Phases now = only(Life().phase());
+    const Phases burning = now | only(Phase::Idle);
+    Living living;
+    living.air = flames() ? burning : Phases(now & only(Phase::Disabled));
+    living.lights = m_fire > 0.f ? burning : Phases{};
+    living.strength = m_fire;
+    return living;
 }
 
 //  Is there anything over this fire: a roof, an awning, a bridge deck. A tree crown is not a roof
 //  here either: the rain falls through it on screen, and a fire under it goes out like any other.
-bool CZoneCampfire::SkyAbove() const
-{
-    return g_pGameLevel && env::frame().UnderSky(Position());
-}
-
-//  What falls on a fire: the rain at full weight, snow at a third (it melts on the embers, but slowly).
-static float DouseDensity()
-{
-    const float liquid = clampr(env::frame().precipitation.liquid, 0.f, 1.f);
-    return env::frame().weather.rain_density * (liquid + 0.3f * (1.f - liquid));
-}
+bool CZoneCampfire::under_sky() const { return g_pGameLevel && env::frame().UnderSky(Position()); }
 
 bool CZoneCampfire::can_turn_on() const
 {
-    if (!g_dar_rain_douses_fires)
-        return true;
-    if (DouseDensity() < 0.20f)
-        return true;
-    return !SkyAbove();
+    return !g_dar_rain_douses_fires || falling_on_fires() < drizzle || !under_sky();
 }
 
-void CZoneCampfire::UpdateRainDouse(u32 dt)
+void CZoneCampfire::douse(float seconds)
 {
-    if (!m_turned_on || !g_dar_rain_douses_fires)
+    if (!m_lit || !g_dar_rain_douses_fires)
         return;
 
-    //  Light drizzle and up. Below this the sky is merely damp and a fire shrugs it off.
-    const float density = DouseDensity();
-    if (density < 0.20f)
+    const float density = falling_on_fires();
+    if (density < drizzle)
     {
         m_rain_soak = 0.f;
         return;
@@ -190,60 +148,11 @@ void CZoneCampfire::UpdateRainDouse(u32 dt)
 
     //  A fire does not die with the first drops: it hisses, steams and fights for a few
     //  seconds while the top of the bed soaks through. Heavier rain wins sooner.
-    m_rain_soak += float(dt) * 0.001f;
+    m_rain_soak += seconds;
     if (m_rain_soak < 9.f - 4.f * density)
         return;
-
-    //  Under a roof it can rain all day.
-    if (!SkyAbove())
-    {
-        m_rain_soak = 0.f;
-        return;
-    }
-
     m_rain_soak = 0.f;
-    turn_off_script();
-}
-
-bool CZoneCampfire::AlwaysTheCrow()
-{
-    if (m_turn_time)
-        return TRUE;
-    else
-        return inherited::AlwaysTheCrow();
-}
-
-void CZoneCampfire::UpdateWorkload(u32 dt)
-{
-    inherited::UpdateWorkload(dt);
-    UpdateRainDouse(dt);
-    if (m_turn_time > Device.dwTimeGlobal)
-    {
-        float k = float(m_turn_time - Device.dwTimeGlobal) / float(OVL_TIME);
-
-        if (m_turned_on)
-        {
-            k = 1.0f - k;
-            PlayIdleParticles(true);
-            StartIdleLight();
-        }
-        else
-        {
-            StopIdleParticles(false);
-        }
-
-        SetIdleLight(k, 0.25f);
-    }
-    else if (m_turn_time)
-    {
-        m_turn_time = 0;
-        if (m_turned_on)
-        {
-            PlayIdleParticles(true);
-        }
-        else
-        {
-            StopIdleParticles(true);
-        }
-    }
+    //  Under a roof it can rain all day.
+    if (under_sky())
+        ZoneDisable();
 }

@@ -1,1505 +1,456 @@
 #include "StdAfx.h"
 #include "CustomZone.h"
-#include "carried_sounds.h"
-#include "Hit.h"
-#include "PHDestroyable.h"
+
 #include "Actor.h"
-#include "ParticlesObject.h"
-#include "xrServer_Objects_ALife_Monsters.h"
-#include "xrEngine/FireLight.h"
-#include "xrEngine/LightAnimLibrary.h"
-#include "Level.h"
-#include "game_cl_base.h"
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/xr_collide_form.h"
 #include "Artefact.h"
-#include "xrAICore/Navigation/ai_object_location.h"
-#include "Include/xrRender/Kinematics.h"
-#include "zone_effector.h"
+#include "Bolt.h"
 #include "BreakableObject.h"
 #include "GamePersistent.h"
+#include "Hit.h"
+#include "Level.h"
+#include "ParticlesObject.h"
+#include "ParticlesPlayer.h"
+#include "PhysicsShellHolder.h"
+#include "entity_alive.h"
+#include "section_defs.h"
+#include "xrServer_Objects_ALife_Monsters.h"
+#include "zone_effector.h"
 
-//////////////////////////////////////////////////////////////////////////
-#define PREFETCHED_ARTEFACTS_NUM 1	//количество предварительно проспавненых артефактов
+#include "Include/xrRender/Kinematics.h"
+#include "xrEngine/xr_collide_form.h"
+#include "xrPhysics/PhysicsShell.h"
 
-#define FASTMODE_DISTANCE (50.f) // distance to camera from sphere, when zone switches to fast update sequence
-//  A flickering light is seen from further off than a zone acts: it changes every frame up to here.
-#define FLICKER_DISTANCE (150.f)
-
-CCustomZone::CCustomZone()
+namespace
 {
-    m_zone_flags.zero();
+const CCF_Shape& shape_of(const CCustomZone& zone) { return *static_cast<const CCF_Shape*>(zone.GetCForm()); }
 
-    m_fMaxPower = 100.f;
-    m_fAttenuation = 1.f;
-    m_fEffectiveRadius = 1.0f;
-    m_zone_flags.set(eZoneIsActive, FALSE);
-    m_eHitTypeBlowout = ALife::eHitTypeWound;
-    m_pIdleParticles = nullptr;
-    m_pLight = nullptr;
-    m_pIdleLAnim = nullptr;
-    m_useExtraLight = false;
-    m_fLightShadow = false;
-    m_fLightVolumetric = false;
-    m_fLightVolumetricQuality = 1.f;
-    m_fLightVolumetricIntensity = 1.f;
-    m_fLightVolumetricDistance = 1.f;
-
-    m_StateTime.resize(eZoneStateMax);
-    for (int i = 0; i < eZoneStateMax; i++)
-        m_StateTime[i] = 0;
-
-    m_dwAffectFrameNum = 0;
-    m_fArtefactSpawnProbability = 0.f;
-    m_fThrowOutPower = 0.f;
-    m_fArtefactSpawnHeight = 0.f;
-    m_fBlowoutWindPowerMax = 0.f;
-    m_fDistanceToCurEntity = flt_max;
-    m_ef_weapon_type = u32(-1);
-    m_owner_id = u32(-1);
-
-    m_actor_effector = nullptr;
-    m_zone_flags.set(eIdleObjectParticlesDontStop, FALSE);
-    m_zone_flags.set(eFastMode, TRUE);
-
-    m_eZoneState = eZoneStateIdle;
+void set_off(const shared_str& particles, const Fmatrix& place, const Fvector& velocity)
+{
+    CParticlesObject* effect = CParticlesObject::Create(particles.c_str(), TRUE);
+    effect->UpdateParent(place, velocity);
+    effect->Play(false);
 }
+
+void load_sound(ref_sound& sound, const shared_str& name)
+{
+    if (name.size())
+        sound.create(name.c_str(), st_Effect, sg_SourceType);
+}
+} // namespace
+
+CCustomZone::CCustomZone(anomaly::Force force) : m_show(*this), m_kernel(make_kernel(force, *this)) {}
 
 CCustomZone::~CCustomZone()
 {
-    m_idle_sound.destroy();
-    m_accum_sound.destroy();
-    m_awaking_sound.destroy();
-    m_blowout_sound.destroy();
-    m_hit_sound.destroy();
     m_entrance_sound.destroy();
-    m_ArtefactBornSound.destroy();
-
-    xr_delete(m_actor_effector);
+    m_strike_sound.destroy();
+    m_birth_sound.destroy();
 }
 
 void CCustomZone::Load(LPCSTR section)
 {
     inherited::Load(section);
 
-    m_iDisableHitTime = pSettings->r_s32(section, "disable_time");
-    m_iDisableHitTimeSmall = pSettings->r_s32(section, "disable_time_small");
-    m_iDisableIdleTime = pSettings->r_s32(section, "disable_idle_time");
-    m_fHitImpulseScale = pSettings->r_float(section, "hit_impulse_scale");
-    m_fEffectiveRadius = pSettings->r_float(section, "effective_radius");
-    m_eHitTypeBlowout = ALife::g_tfString2HitType(pSettings->r_string(section, "hit_type"));
+    m_kind = &def_of<anomaly::Archetype>(section);
+    m_kernel->load(section);
+    spatial.type |= STYPE_COLLIDEABLE | STYPE_SHAPE;
 
-    m_zone_flags.set(eIgnoreNonAlive, pSettings->r_bool(section, "ignore_nonalive"));
-    m_zone_flags.set(eIgnoreSmall, pSettings->r_bool(section, "ignore_small"));
-    m_zone_flags.set(eIgnoreArtefact, pSettings->r_bool(section, "ignore_artefacts"));
-    m_zone_flags.set(eIgnoreAlive, pSettings->read_if_exists<bool>(section, "ignore_alive", false));
-    m_zone_flags.set(eIgnoreBig, pSettings->read_if_exists<bool>(section, "ignore_big", false));
-    m_zone_flags.set(eVisibleByDetector, pSettings->read_if_exists<bool>(section, "visible_by_detector", false));
-
-    //загрузить времена для зоны
-    m_StateTime[eZoneStateIdle] = -1;
-    m_StateTime[eZoneStateAwaking] = pSettings->r_s32(section, "awaking_time");
-    m_StateTime[eZoneStateBlowout] = pSettings->r_s32(section, "blowout_time");
-    m_StateTime[eZoneStateAccumulate] = pSettings->r_s32(section, "accamulate_time");
-
-    //////////////////////////////////////////////////////////////////////////
-    ISpatial* self = smart_cast<ISpatial*>(this);
-    if (self)
-        self->GetSpatialData().type |= (STYPE_COLLIDEABLE | STYPE_SHAPE);
-    //////////////////////////////////////////////////////////////////////////
-
-    LPCSTR sound_str = nullptr;
-
-    if (pSettings->line_exist(section, "idle_sound"))
+    load_sound(m_entrance_sound, m_kind->entrance_sound);
+    load_sound(m_strike_sound, m_kind->strike_sound);
+    if (m_kind->births)
+        load_sound(m_birth_sound, m_kind->births->sound);
+    if (m_kind->screen_effect.size())
     {
-        sound_str = pSettings->r_string(section, "idle_sound");
-        m_idle_sound.create(sound_str, st_Effect, sg_SourceType);
+        m_screen_effect = std::make_unique<CZoneEffector>();
+        m_screen_effect->Load(m_kind->screen_effect.c_str());
     }
-
-    if (pSettings->line_exist(section, "accum_sound"))
-    {
-        sound_str = pSettings->r_string(section, "accum_sound");
-        m_accum_sound.create(sound_str, st_Effect, sg_SourceType);
-    }
-    if (pSettings->line_exist(section, "awake_sound"))
-    {
-        sound_str = pSettings->r_string(section, "awake_sound");
-        m_awaking_sound.create(sound_str, st_Effect, sg_SourceType);
-    }
-
-    if (pSettings->line_exist(section, "blowout_sound"))
-    {
-        sound_str = pSettings->r_string(section, "blowout_sound");
-        m_blowout_sound.create(sound_str, st_Effect, sg_SourceType);
-    }
-
-    if (pSettings->line_exist(section, "hit_sound"))
-    {
-        sound_str = pSettings->r_string(section, "hit_sound");
-        m_hit_sound.create(sound_str, st_Effect, sg_SourceType);
-    }
-
-    if (pSettings->line_exist(section, "entrance_sound"))
-    {
-        sound_str = pSettings->r_string(section, "entrance_sound");
-        m_entrance_sound.create(sound_str, st_Effect, sg_SourceType);
-    }
-
-    if (pSettings->line_exist(section, "idle_particles"))
-        m_sIdleParticles = pSettings->r_string(section, "idle_particles");
-    if (pSettings->line_exist(section, "blowout_particles"))
-        m_sBlowoutParticles = pSettings->r_string(section, "blowout_particles");
-
-    m_bBlowoutOnce = FALSE;
-    if (pSettings->line_exist(section, "blowout_once"))
-        m_bBlowoutOnce = pSettings->r_bool(section, "blowout_once");
-
-    if (pSettings->line_exist(section, "accum_particles"))
-        m_sAccumParticles = pSettings->r_string(section, "accum_particles");
-
-    if (pSettings->line_exist(section, "awake_particles"))
-        m_sAwakingParticles = pSettings->r_string(section, "awake_particles");
-
-    if (pSettings->line_exist(section, "entrance_small_particles"))
-        m_sEntranceParticlesSmall = pSettings->r_string(section, "entrance_small_particles");
-    if (pSettings->line_exist(section, "entrance_big_particles"))
-        m_sEntranceParticlesBig = pSettings->r_string(section, "entrance_big_particles");
-
-    if (pSettings->line_exist(section, "hit_small_particles"))
-        m_sHitParticlesSmall = pSettings->r_string(section, "hit_small_particles");
-    if (pSettings->line_exist(section, "hit_big_particles"))
-        m_sHitParticlesBig = pSettings->r_string(section, "hit_big_particles");
-
-    if (pSettings->line_exist(section, "idle_small_particles"))
-        m_sIdleObjectParticlesBig = pSettings->r_string(section, "idle_big_particles");
-
-    if (pSettings->line_exist(section, "idle_big_particles"))
-        m_sIdleObjectParticlesSmall = pSettings->r_string(section, "idle_small_particles");
-
-    if (pSettings->line_exist(section, "idle_particles_dont_stop"))
-        m_zone_flags.set(eIdleObjectParticlesDontStop, pSettings->r_bool(section, "idle_particles_dont_stop"));
-
-    if (pSettings->line_exist(section, "postprocess"))
-    {
-        m_actor_effector = xr_new<CZoneEffector>();
-        m_actor_effector->Load(pSettings->r_string(section, "postprocess"));
-    };
-
-    if (pSettings->line_exist(section, "bolt_entrance_particles"))
-    {
-        m_sBoltEntranceParticles = pSettings->r_string(section, "bolt_entrance_particles");
-        m_zone_flags.set(eBoltEntranceParticles, (m_sBoltEntranceParticles.size() != 0));
-    }
-
-    if (pSettings->line_exist(section, "blowout_particles_time"))
-    {
-        m_dwBlowoutParticlesTime = pSettings->r_u32(section, "blowout_particles_time");
-        if (s32(m_dwBlowoutParticlesTime) > m_StateTime[eZoneStateBlowout])
-        {
-            m_dwBlowoutParticlesTime = m_StateTime[eZoneStateBlowout];
-            Msg("! ERROR: invalid 'blowout_particles_time' in '%s'", section);
-        }
-    }
-    else
-        m_dwBlowoutParticlesTime = 0;
-
-    if (pSettings->line_exist(section, "blowout_light_time"))
-    {
-        m_dwBlowoutLightTime = pSettings->r_u32(section, "blowout_light_time");
-        if (s32(m_dwBlowoutLightTime) > m_StateTime[eZoneStateBlowout])
-        {
-            m_dwBlowoutLightTime = m_StateTime[eZoneStateBlowout];
-            Msg("! ERROR: invalid 'blowout_light_time' in '%s'", section);
-        }
-    }
-    else
-        m_dwBlowoutLightTime = 0;
-
-    if (pSettings->line_exist(section, "blowout_sound_time"))
-    {
-        m_dwBlowoutSoundTime = pSettings->r_u32(section, "blowout_sound_time");
-        if (s32(m_dwBlowoutSoundTime) > m_StateTime[eZoneStateBlowout])
-        {
-            m_dwBlowoutSoundTime = m_StateTime[eZoneStateBlowout];
-            Msg("! ERROR: invalid 'blowout_sound_time' in '%s'", section);
-        }
-    }
-    else
-        m_dwBlowoutSoundTime = 0;
-
-    if (pSettings->line_exist(section, "blowout_explosion_time"))
-    {
-        m_dwBlowoutExplosionTime = pSettings->r_u32(section, "blowout_explosion_time");
-        if (s32(m_dwBlowoutExplosionTime) > m_StateTime[eZoneStateBlowout])
-        {
-            m_dwBlowoutExplosionTime = m_StateTime[eZoneStateBlowout];
-            Msg("! ERROR: invalid 'blowout_explosion_time' in '%s'", section);
-        }
-    }
-    else
-        m_dwBlowoutExplosionTime = 0;
-
-    m_zone_flags.set(eBlowoutWind, pSettings->r_bool(section, "blowout_wind"));
-    if (m_zone_flags.test(eBlowoutWind))
-    {
-        m_dwBlowoutWindTimeStart = pSettings->r_u32(section, "blowout_wind_time_start");
-        m_dwBlowoutWindTimePeak = pSettings->r_u32(section, "blowout_wind_time_peak");
-        m_dwBlowoutWindTimeEnd = pSettings->r_u32(section, "blowout_wind_time_end");
-        R_ASSERT(m_dwBlowoutWindTimeStart < m_dwBlowoutWindTimePeak);
-        R_ASSERT(m_dwBlowoutWindTimePeak < m_dwBlowoutWindTimeEnd);
-
-        // The wind of a blowout ends with it at the latest.
-        if (m_StateTime[eZoneStateBlowout] > 0)
-            m_dwBlowoutWindTimeEnd = std::min(m_dwBlowoutWindTimeEnd, u32(m_StateTime[eZoneStateBlowout] - 1));
-
-        m_fBlowoutWindPowerMax = pSettings->r_float(section, "blowout_wind_power");
-    }
-
-    //загрузить параметры световой вспышки от взрыва
-    m_zone_flags.set(eBlowoutLight, pSettings->r_bool(section, "blowout_light"));
-    if (m_zone_flags.test(eBlowoutLight))
-    {
-        sscanf(
-            pSettings->r_string(section, "light_color"), "%f,%f,%f", &m_LightColor.r, &m_LightColor.g, &m_LightColor.b);
-        m_fLightRange = pSettings->r_float(section, "light_range");
-        m_fLightTime = pSettings->r_float(section, "light_time");
-        m_fLightTimeLeft = 0;
-
-        m_fLightShadow = pSettings->read_if_exists<bool>(section, "light_shadow", false);
-        m_fLightVolumetric = pSettings->read_if_exists<bool>(section, "light_volumetric", false);
-        m_fLightHeight = pSettings->r_float(section, "light_height");
-    }
-
-    //загрузить параметры idle подсветки
-    m_zone_flags.set(eIdleLight, pSettings->r_bool(section, "idle_light"));
-    if (m_zone_flags.test(eIdleLight))
-    {
-        m_fIdleLightRange = pSettings->r_float(section, "idle_light_range");
-        m_fIdleLightRangeDelta = pSettings->read_if_exists<float>(section, "idle_light_range_delta", 0.25f);
-        LPCSTR light_anim = pSettings->r_string(section, "idle_light_anim");
-        m_pIdleLAnim = LALib.FindItem(light_anim);
-        m_fIdleLightHeight = pSettings->r_float(section, "idle_light_height");
-        m_zone_flags.set(eIdleLightVolumetric, pSettings->read_if_exists<bool>(section, "idle_light_volumetric", false));
-        m_zone_flags.set(eIdleLightShadow, pSettings->read_if_exists<bool>(section, "idle_light_shadow", true));
-        m_zone_flags.set(eIdleLightFlicker, pSettings->read_if_exists<bool>(section, "idle_light_flicker", false));
-        m_fIdleLightFireSize = pSettings->read_if_exists<float>(section, "idle_light_fire_size", 0.6f);
-    }
-    m_fLightVolumetricQuality = pSettings->r_float(section, "light_volumetric_quality");
-    m_fLightVolumetricIntensity = pSettings->r_float(section, "light_volumetric_intensity");
-    m_fLightVolumetricDistance = pSettings->r_float(section, "light_volumetric_distance");
-
-    //загрузить параметры для разбрасывания артефактов
-    m_zone_flags.set(eSpawnBlowoutArtefacts, pSettings->read_if_exists<bool>(section, "spawn_blowout_artefacts", false));
-    if (m_zone_flags.test(eSpawnBlowoutArtefacts))
-    {
-        m_fArtefactSpawnProbability = pSettings->r_float(section, "artefact_spawn_probability");
-        if (pSettings->line_exist(section, "artefact_spawn_particles"))
-            m_sArtefactSpawnParticles = pSettings->r_string(section, "artefact_spawn_particles");
-        else
-            m_sArtefactSpawnParticles = nullptr;
-
-        if (pSettings->line_exist(section, "artefact_born_sound"))
-        {
-            sound_str = pSettings->r_string(section, "artefact_born_sound");
-            m_ArtefactBornSound.create(sound_str, st_Effect, sg_SourceType);
-        }
-
-        m_fThrowOutPower = pSettings->r_float(section, "throw_out_power");
-        m_fArtefactSpawnHeight = pSettings->r_float(section, "artefact_spawn_height");
-
-        cpcstr l_caParameters = pSettings->r_string(section, "artefacts");
-        u32 m_wItemCount = (u32)_GetItemCount(l_caParameters);
-        R_ASSERT2(!(m_wItemCount & 1), "Invalid number of parameters in string 'artefacts' in the 'system.ltx'!");
-        m_wItemCount /= 1;
-
-        m_ArtefactSpawn.clear();
-        string512 l_caBuffer;
-
-        float total_probability = 0.f;
-
-        m_ArtefactSpawn.resize(m_wItemCount);
-        for (u32 i = 0; i < m_wItemCount; ++i)
-        {
-            ARTEFACT_SPAWN& artefact_spawn = m_ArtefactSpawn[i];
-            artefact_spawn.section = _GetItem(l_caParameters, i << 1, l_caBuffer);
-            artefact_spawn.probability = (float)atof(_GetItem(l_caParameters, (i << 1) | 1, l_caBuffer));
-            total_probability += artefact_spawn.probability;
-        }
-
-        R_ASSERT3(!fis_zero(total_probability), "The probability of artefact spawn is zero!", cName().c_str());
-        //нормализировать вероятности
-        for (auto& i : m_ArtefactSpawn)
-        {
-            i.probability = i.probability / total_probability;
-        }
-    }
-
-    bool use = !!READ_IF_EXISTS(pSettings, r_bool, section, "use_secondary_hit", false);
-    m_zone_flags.set(eUseSecondaryHit, use);
-    if (use)
-        m_fSecondaryHitPower = pSettings->r_float(section, "secondary_hit_power");
-
-    m_ef_anomaly_type = pSettings->r_u32(section, "ef_anomaly_type");
-    m_ef_weapon_type = pSettings->r_u32(section, "ef_weapon_type");
-
-    m_zone_flags.set(eAffectPickDOF, pSettings->read_if_exists<bool>(section, "pick_dof_effector", false));
-    m_useExtraLight = pSettings->read_if_exists<bool>(section, "use_extra_light", false);
 }
 
 bool CCustomZone::net_Spawn(CSE_Abstract* DC)
 {
     if (!inherited::net_Spawn(DC))
-        return (FALSE);
+        return false;
 
-    CSE_Abstract* e = (CSE_Abstract*)(DC);
-    CSE_ALifeCustomZone* Z = smart_cast<CSE_ALifeCustomZone*>(e);
-    VERIFY(Z);
+    const CSE_ALifeCustomZone* said = smart_cast<CSE_ALifeCustomZone*>(DC);
+    VERIFY(said);
 
-    m_fMaxPower = pSettings->read_if_exists<float>(cNameSect(), "max_start_power", Z->m_maxPower);
-    m_fAttenuation = pSettings->r_float(cNameSect(), "attenuation");
-    m_owner_id = Z->m_owner_id;
+    m_power = kind().power.value_or(said->m_maxPower);
+    m_owner_id = said->m_owner_id;
     if (m_owner_id < ObjectTable::no_id)
         g_objects.watch(u16(m_owner_id), m_owner, MakeDelegate<&CCustomZone::OwnerGone>(this));
     else
         m_owner.clear();
-    if (m_owner_id != u32(-1))
-        m_ttl = Device.dwTimeGlobal + 40000; // 40 sec
-    else
-        m_ttl = u32(-1);
 
-    m_TimeToDisable = Z->m_disabled_time * 1000;
-    m_TimeToEnable = Z->m_enabled_time * 1000;
-    m_TimeShift = Z->m_start_time_shift * 1000;
-    m_StartTime = Device.dwTimeGlobal;
-    m_zone_flags.set(eUseOnOffTime, (m_TimeToDisable != 0) && (m_TimeToEnable != 0));
-
-    //добавить источники света
-    if (m_zone_flags.test(eIdleLight))
-    {
-        IRender_Light& light = m_idle_light.create(IRender_Light::POINT);
-        light.set_shadow(m_zone_flags.test(eIdleLightShadow));
-
-        if (m_useExtraLight)
-        {
-            m_idle_light.create_ambient(.35f, 3.f).set_shadow(m_zone_flags.test(eIdleLightShadow));
-            m_idle_light.set_bounce(.7f);
-        }
-        if (m_pIdleLAnim)
-            m_idle_light.set_color(m_pIdleLAnim, 1.f);
-        m_idle_light.follow(*this, false);
-
-        if (m_zone_flags.test(eIdleLightVolumetric))
-        {
-            light.set_volumetric(true);
-            light.set_volumetric_quality(m_fLightVolumetricQuality);
-            light.set_volumetric_intensity(m_fLightVolumetricIntensity);
-            light.set_volumetric_distance(m_fLightVolumetricDistance);
-        }
-    }
-    else
-        m_idle_light.destroy();
-
-    if (m_zone_flags.test(eBlowoutLight))
-    {
-        m_pLight = GEnv.Render->light_create();
-        m_pLight->set_shadow(true);
-        m_pLight->set_volumetric_quality(m_fLightVolumetricQuality);
-        m_pLight->set_volumetric_intensity(m_fLightVolumetricIntensity);
-        m_pLight->set_volumetric_distance(m_fLightVolumetricDistance);
-    }
-    else
-        m_pLight = nullptr;
+    m_hours = { said->m_enabled_time * 1000, said->m_disabled_time * 1000, said->m_start_time_shift * 1000,
+        Device.dwTimeGlobal };
+    if (const CInifile* ini = spawn_ini(); ini && ini->line_exist("fast_mode", "always_fast"))
+        m_always_near = ini->r_bool("fast_mode", "always_fast");
 
     setEnabled(TRUE);
 
-    PlayIdleParticles();
-
-    m_iPreviousStateTime = m_iStateTime = 0;
-
-    m_dwLastTimeMoved = Device.dwTimeGlobal;
-    m_vPrevPos.set(Position());
-
-    if (spawn_ini() && spawn_ini()->line_exist("fast_mode", "always_fast"))
-    {
-        m_zone_flags.set(eAlwaysFastmode, spawn_ini()->r_bool("fast_mode", "always_fast"));
-    }
-    return (TRUE);
+    m_lived = Device.dwTimeGlobal;
+    m_kernel->spawned();
+    m_show.begin(kind());
+    refresh_show();
+    return true;
 }
 
 void CCustomZone::net_Destroy()
 {
-    StopIdleParticles();
+    m_kernel->leaving();
+    release_contacts();
+    m_show.end();
+    if (m_screen_effect)
+        m_screen_effect->Stop();
+    m_owner.clear();
 
     inherited::net_Destroy();
-
-    m_pLight.destroy();
-    m_idle_light.destroy();
-
-    CParticlesObject::Destroy(m_pIdleParticles);
-
-    if (m_actor_effector)
-        m_actor_effector->Stop();
-
-    auto i = m_ObjectInfoMap.begin();
-    auto e = m_ObjectInfoMap.end();
-    for (; e != i; ++i)
-        exit_Zone(*i);
-    m_ObjectInfoMap.clear();
 }
 
-void CCustomZone::net_Export(NET_Packet& P) { inherited::net_Export(P); }
-bool CCustomZone::IdleState()
+void CCustomZone::save(NET_Packet& output_packet)
 {
-    UpdateOnOffState();
-
-    return false;
+    inherited::save(output_packet);
+    output_packet.w_u8(u8(m_life.phase()));
 }
 
-bool CCustomZone::AwakingState()
+// Whatever it was doing, one that is not disabled begins anew.
+void CCustomZone::load(IReader& input_packet)
 {
-    if (m_iStateTime >= m_StateTime[eZoneStateAwaking])
-    {
-        SwitchZoneState(eZoneStateBlowout);
-        return true;
-    }
-    return false;
+    inherited::load(input_packet);
+    m_life.enter(Phase(input_packet.r_u8()) == Phase::Disabled ? Phase::Disabled : Phase::Idle, kind().lengths);
 }
 
-bool CCustomZone::BlowoutState()
-{
-    if (m_iStateTime >= m_StateTime[eZoneStateBlowout])
-    {
-        SwitchZoneState(eZoneStateAccumulate);
-        if (m_bBlowoutOnce)
-        {
-            ZoneDisable();
-        }
+//////////////////////////////////////////////////////////////////////////
+// Its life
 
-        return true;
-    }
-    return false;
-}
-bool CCustomZone::AccumulateState()
-{
-    if (m_iStateTime >= m_StateTime[eZoneStateAccumulate])
-    {
-        if (m_zone_flags.test(eZoneIsActive))
-            SwitchZoneState(eZoneStateBlowout);
-        else
-            SwitchZoneState(eZoneStateIdle);
-
-        return true;
-    }
-    return false;
-}
-void CCustomZone::UpdateWorkload(u32 dt)
-{
-    m_iPreviousStateTime = m_iStateTime;
-    m_iStateTime += (int)dt;
-
-    m_workload_dt = dt;
-    m_affect_time_ms += float(dt);
-    const u32 steps = u32(m_affect_time_ms / affect_step_ms);
-    m_affect_time_ms -= float(steps) * affect_step_ms;
-    m_affect_steps = std::min(steps, affect_steps_max);
-    m_affect_share = std::min(float(dt) / affect_step_ms, float(affect_steps_max));
-
-    if (!IsEnabled())
-    {
-        if (m_actor_effector)
-            m_actor_effector->Stop();
-        return;
-    };
-
-    UpdateIdleLight();
-
-    switch (m_eZoneState)
-    {
-    case eZoneStateIdle: IdleState(); break;
-    case eZoneStateAwaking: AwakingState(); break;
-    case eZoneStateBlowout: BlowoutState(); break;
-    case eZoneStateAccumulate: AccumulateState(); break;
-    case eZoneStateDisabled: break;
-    default: NODEFAULT;
-    }
-
-    if (Level().CurrentEntity())
-    {
-        // The reference point used to ride the camera, so a crouch dropped it half a metre
-        // and, beside a zone whose centre sits above the ground (a campfire), out of the
-        // post-process radius: the warm screen effect went off on a crouch and came back on
-        // standing up. The point is the entity's body centre now, the same whatever the stance.
-        Fvector P = Level().CurrentEntity()->Position();
-        P.y += 0.8f;
-        float radius = 1.0f;
-        CalcDistanceTo(P, m_fDistanceToCurEntity, radius);
-
-        if (m_actor_effector)
-        {
-            m_actor_effector->Update(m_fDistanceToCurEntity, radius, m_eHitTypeBlowout);
-        }
-    }
-
-    if (m_pLight && m_pLight->get_active())
-        UpdateBlowoutLight();
-
-    if (m_zone_flags.test(eUseSecondaryHit) && m_eZoneState != eZoneStateIdle && m_eZoneState != eZoneStateDisabled)
-    {
-        UpdateSecondaryHit();
-    }
-}
-
-// called only in "fast-mode"
 void CCustomZone::UpdateCL()
 {
     inherited::UpdateCL();
-    if (m_zone_flags.test(eFastMode))
-        UpdateWorkload(Device.dwTimeDelta);
+    if (m_near)
+        live_on();
 }
 
-// called as usual
 void CCustomZone::shedule_Update(u32 dt)
 {
-    m_zone_flags.set(eZoneIsActive, FALSE);
-
+    m_stirred = false;
     if (IsEnabled())
     {
-        const Fsphere& s = GetCForm()->getSphere();
-        Fvector P;
-        XFORM().transform_tiny(P, s.P);
-
-        // update
-        feel_touch_update(P, s.R);
-
-        //пройтись по всем объектам в зоне
-        //и проверить их состояние
-        for (auto it = m_ObjectInfoMap.begin(); m_ObjectInfoMap.end() != it; ++it)
-        {
-            CGameObject* pObject = (*it).object;
-            if (!pObject)
-                continue;
-            CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(pObject);
-            SZoneObjectInfo& info = (*it);
-
-            info.dw_time_in_zone += dt;
-
-            if ((!info.small_object && m_iDisableHitTime != -1 && (int)info.dw_time_in_zone > m_iDisableHitTime) ||
-                (info.small_object && m_iDisableHitTimeSmall != -1 &&
-                    (int)info.dw_time_in_zone > m_iDisableHitTimeSmall))
-            {
-                if (!pEntityAlive || !pEntityAlive->g_Alive())
-                    info.zone_ignore = true;
-            }
-            if (m_iDisableIdleTime != -1 && (int)info.dw_time_in_zone > m_iDisableIdleTime)
-            {
-                if (!pEntityAlive || !pEntityAlive->g_Alive())
-                    StopObjectIdleParticles(pObject);
-            }
-
-            //если есть хотя бы один не дисабленый объект, то
-            //зона считается активной
-            if (info.zone_ignore == false)
-                m_zone_flags.set(eZoneIsActive, TRUE);
-        }
-
-        if (eZoneStateIdle == m_eZoneState)
-            CheckForAwaking();
-
+        feel_contacts(dt);
+        if (m_life.phase() == Phase::Idle && m_kernel->wakes(m_stirred))
+            change(Phase::Awaking);
         inherited::shedule_Update(dt);
+    }
+    m_kernel->think();
 
-        // check "fast-mode" border
-        float cam_distance = Device.vCameraPosition.distance_to(P) - s.R;
+    const Fsphere& sphere = GetCForm()->getSphere();
+    const float away = Device.vCameraPosition.distance_to(Middle()) - sphere.R;
+    set_near(restless() && (m_always_near || away <= m_show.seen_from()));
+    if (!m_near)
+        live_on();
 
-        const float fast_distance = m_zone_flags.test(eIdleLightFlicker) && m_idle_light.burns() ?
-            FLICKER_DISTANCE :
-            FASTMODE_DISTANCE;
-        if (cam_distance > fast_distance && !m_zone_flags.test(eAlwaysFastmode))
-            o_switch_2_slow();
-        else
-            o_switch_2_fast();
-
-        if (!m_zone_flags.test(eFastMode))
-            UpdateWorkload(dt);
-    };
-
-    UpdateOnOffState();
-
+    follow_hours();
 }
 
-void CCustomZone::CheckForAwaking()
+void CCustomZone::live_on()
 {
-    if (m_zone_flags.test(eZoneIsActive) && eZoneStateIdle == m_eZoneState)
-        SwitchZoneState(eZoneStateAwaking);
+    const u32 now = Device.dwTimeGlobal;
+    live(now - std::exchange(m_lived, now));
 }
 
-void CCustomZone::feel_touch_new(IGameObject* O)
+void CCustomZone::live(u32 dt)
 {
-
-    CGameObject* pGameObject = smart_cast<CGameObject*>(O);
-    CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(pGameObject);
-    CArtefact* pArtefact = smart_cast<CArtefact*>(pGameObject);
-
-    SZoneObjectInfo object_info;
-    object_info.object = pGameObject;
-
-    if (pEntityAlive && pEntityAlive->g_Alive())
-        object_info.nonalive_object = false;
-    else
-        object_info.nonalive_object = true;
-
-    if (pGameObject->Radius() < SMALL_OBJECT_RADIUS)
-        object_info.small_object = true;
-    else
-        object_info.small_object = false;
-
-    if ((object_info.small_object && m_zone_flags.test(eIgnoreSmall)) ||
-        (!object_info.small_object && m_zone_flags.test(eIgnoreBig)) ||
-        (object_info.nonalive_object && m_zone_flags.test(eIgnoreNonAlive)) ||
-        (!object_info.nonalive_object && m_zone_flags.test(eIgnoreAlive)) ||
-        (pArtefact && m_zone_flags.test(eIgnoreArtefact)))
-        object_info.zone_ignore = true;
-    else
-        object_info.zone_ignore = false;
-    enter_Zone(object_info);
-    m_ObjectInfoMap.push_back(object_info);
-
+    const anomaly::Archetype& kind = this->kind();
     if (IsEnabled())
-    {
-        PlayEntranceParticles(pGameObject);
-        PlayObjectIdleParticles(pGameObject);
-    }
-};
+        wander(dt);
 
-void CCustomZone::feel_touch_delete(IGameObject* O)
-{
-    CGameObject* pGameObject = smart_cast<CGameObject*>(O);
-    if (!pGameObject->getDestroy())
-    {
-        StopObjectIdleParticles(pGameObject);
-    }
-
-    auto it = std::find(m_ObjectInfoMap.begin(), m_ObjectInfoMap.end(), pGameObject);
-    if (it != m_ObjectInfoMap.end())
-    {
-        exit_Zone(*it);
-        m_ObjectInfoMap.erase(it);
-    }
-}
-
-bool CCustomZone::feel_touch_contact(IGameObject* O)
-{
-    // Down to CGameObject first: smart_cast is only specialised for pairs whose source
-    // is CGameObject, so casting straight from IGameObject* fell through to a real
-    // dynamic_cast on every test below - once per touched object per frame.
-    CGameObject* object = smart_cast<CGameObject*>(O);
-    if (!object)
-        return FALSE;
-
-    if (smart_cast<CCustomZone*>(object))
-        return FALSE;
-    if (smart_cast<CBreakableObject*>(object))
-        return FALSE;
-    if (nullptr == smart_cast<IKinematics*>(O->Visual()))
-        return FALSE;
-
-    if (O->ID() == ID())
-        return (FALSE);
-
-    if (!object->IsVisibleForZones() || object->IsGhost())
-        return (FALSE);
-
-    if (!((CCF_Shape*)GetCForm())->Contact(O))
-        return (FALSE);
-
-    return (object->feel_touch_on_contact(this));
-}
-
-float CCustomZone::RelativePower(float dist, float nearest_shape_radius)
-{
-    float radius = effective_radius(nearest_shape_radius);
-    float power = (radius < dist) ? 0 : (1.f - m_fAttenuation * (dist / radius) * (dist / radius));
-    return (power < 0.0f) ? 0.0f : power;
-}
-
-float CCustomZone::effective_radius(float nearest_shape_radius)
-{
-    return /*Radius()*/ nearest_shape_radius * m_fEffectiveRadius;
-}
-
-float CCustomZone::Power(float dist, float nearest_shape_radius)
-{
-    return m_fMaxPower * RelativePower(dist, nearest_shape_radius);
-}
-
-void CCustomZone::PlayHere(ref_sound& sound, u32 flags)
-{
-    sound.play_at_pos(nullptr, Position(), flags);
-    if (Wanders())
-        carry_sound(sound, *this);
-}
-
-void CCustomZone::PlayIdleParticles(bool bIdleLight)
-{
-    PlayHere(m_idle_sound, sm_Looped);
-    // A small zone hums whole, a wide field in its middle.
-    m_idle_sound.set_size(std::min(Radius() * .5f, 5.f));
-
-    if (m_sIdleParticles.c_str())
-    {
-        if (!m_pIdleParticles)
-        {
-            m_pIdleParticles = CParticlesObject::Create(m_sIdleParticles.c_str(), FALSE);
-            m_pIdleParticles->UpdateParent(XFORM(), zero_vel);
-
-            m_pIdleParticles->UpdateParent(XFORM(), zero_vel);
-            m_pIdleParticles->Play(false);
-        }
-    }
-    if (bIdleLight)
-        StartIdleLight();
-}
-
-void CCustomZone::StopIdleParticles(bool bIdleLight)
-{
-    m_idle_sound.stop();
-
-    if (m_pIdleParticles)
-    {
-        m_pIdleParticles->Stop(FALSE);
-        CParticlesObject::Destroy(m_pIdleParticles);
-    }
-
-    if (bIdleLight)
-        StopIdleLight();
-}
-
-void CCustomZone::StartIdleLight()
-{
-    if (m_idle_light.burns())
-        return;
-    SetIdleLight(1.f, 0.f);
-    m_idle_light.set(true);
-}
-
-void CCustomZone::StopIdleLight() { m_idle_light.set(false); }
-
-void CCustomZone::UpdateIdleLight()
-{
-    if (m_idle_light.burns())
-        SetIdleLight(1.f, m_fIdleLightRangeDelta);
-}
-
-void CCustomZone::SetIdleLight(float k, float range_delta)
-{
-    if (!m_idle_light.main.render)
-        return;
-
-    Fcolor tint(k, k, k, 1.f);
-    Fvector offset{0.f, m_fIdleLightHeight, 0.f};
-    float range;
-    if (m_zone_flags.test(eIdleLightFlicker))
-    {
-        const FireLightState fire = FireLight(Device.fTimeGlobal, ID(), m_fIdleLightFireSize);
-        FireLightTint(tint, fire);
-        range = m_fIdleLightRange * fire.reach;
-        offset.add(fire.offset);
-    }
-    else
-        range = m_fIdleLightRange + range_delta * ::Random.randF(-1.f, 1.f);
-    m_idle_light.set_range(range * k);
-    m_idle_light.set_tint(tint);
-    m_idle_light.set_offset(offset);
-}
-
-void CCustomZone::PlayBlowoutParticles()
-{
-    if (!m_sBlowoutParticles)
-        return;
-
-    CParticlesObject* pParticles;
-    pParticles = CParticlesObject::Create(m_sBlowoutParticles.c_str(), TRUE);
-    pParticles->UpdateParent(XFORM(), zero_vel);
-    pParticles->Play(false);
-}
-
-void CCustomZone::PlayHitParticles(CGameObject* pObject)
-{
-    m_hit_sound.play_at_pos(nullptr, pObject->Position());
-
-    shared_str particle_str = nullptr;
-
-    if (pObject->Radius() < SMALL_OBJECT_RADIUS)
-    {
-        if (!m_sHitParticlesSmall)
-            return;
-        particle_str = m_sHitParticlesSmall;
-    }
-    else
-    {
-        if (!m_sHitParticlesBig)
-            return;
-        particle_str = m_sHitParticlesBig;
-    }
-
-    if (particle_str.size())
-    {
-        CParticlesPlayer* PP = smart_cast<CParticlesPlayer*>(pObject);
-        if (PP)
-        {
-            u16 play_bone = PP->GetRandomBone();
-            if (play_bone != BI_NONE)
-                PP->StartParticles(particle_str, play_bone, Fvector().set(0, 1, 0), ID());
-        }
-    }
-}
-#include "Bolt.h"
-void CCustomZone::PlayEntranceParticles(CGameObject* pObject)
-{
-    m_entrance_sound.play_at_pos(nullptr, pObject->Position());
-
-    LPCSTR particle_str = nullptr;
-
-    if (pObject->Radius() < SMALL_OBJECT_RADIUS)
-    {
-        if (!m_sEntranceParticlesSmall)
-            return;
-
-        particle_str = m_sEntranceParticlesSmall.c_str();
-    }
-    else
-    {
-        if (!m_sEntranceParticlesBig)
-            return;
-
-        particle_str = m_sEntranceParticlesBig.c_str();
-    }
-
-    Fvector vel;
-    CPhysicsShellHolder* shell_holder = smart_cast<CPhysicsShellHolder*>(pObject);
-    if (shell_holder)
-        shell_holder->PHGetLinearVell(vel);
-    else
-        vel.set(0, 0, 0);
-
-    //выбрать случайную косточку на объекте
-    CParticlesPlayer* PP = smart_cast<CParticlesPlayer*>(pObject);
-    if (PP)
-    {
-        u16 play_bone = PP->GetRandomBone();
-
-        if (play_bone != BI_NONE)
-        {
-            CParticlesObject* pParticles = CParticlesObject::Create(particle_str, TRUE);
-            Fmatrix xform;
-            Fvector dir;
-            if (fis_zero(vel.magnitude()))
-                dir.set(0, 1, 0);
-            else
-            {
-                dir.set(vel);
-                dir.normalize();
-            }
-
-            PP->MakeXFORM(pObject, play_bone, dir, Fvector().set(0, 0, 0), xform);
-            pParticles->UpdateParent(xform, vel);
-            pParticles->Play(false);
-        }
-    }
-    if (m_zone_flags.test(eBoltEntranceParticles) && smart_cast<CBolt*>(pObject))
-        PlayBoltEntranceParticles();
-}
-
-void CCustomZone::PlayBoltEntranceParticles()
-{
-    const Fmatrix& XF = XFORM();
-    Fmatrix PXF;
-    Fvector sP0, sP1, vel;
-
-    for (const Volume::Part& part : static_cast<const CCF_Shape*>(GetCForm())->volume().parts())
-    {
-        if (!part.ball())
-            continue;
-
-        XF.transform_tiny(sP0, part.centre());
-
-        const float R = part.radius();
-        float ki = 10.0f * R;
-        float c = 2.0f * R;
-
-        float quant_h = (PI_MUL_2 / float(ki)) * c;
-        float quant_p = (PI_DIV_2 / float(ki));
-
-        for (float i = 0; i < ki; ++i)
-        {
-            vel.setHP(::Random.randF(quant_h / 2.0f, quant_h) * i, ::Random.randF(quant_p / 2.0f, quant_p) * i);
-
-            vel.mul(R);
-
-            sP1.add(sP0, vel);
-
-            PXF.identity();
-            PXF.k.normalize(vel);
-            Fvector::generate_orthonormal_basis(PXF.k, PXF.j, PXF.i);
-
-            PXF.c = sP1;
-
-            CParticlesObject* pParticles = CParticlesObject::Create(m_sBoltEntranceParticles.c_str(), TRUE);
-            pParticles->UpdateParent(PXF, vel);
-            pParticles->Play(false);
-        }
-    }
-}
-
-void CCustomZone::PlayBulletParticles(Fvector& pos)
-{
-    m_entrance_sound.play_at_pos(nullptr, pos);
-
-    if (!m_sEntranceParticlesSmall)
-        return;
-
-    CParticlesObject* pParticles;
-    pParticles = CParticlesObject::Create(m_sEntranceParticlesSmall.c_str(), TRUE);
-
-    Fmatrix M;
-    M = XFORM();
-    M.c.set(pos);
-
-    pParticles->UpdateParent(M, zero_vel);
-    pParticles->Play(false);
-}
-
-void CCustomZone::PlayObjectIdleParticles(CGameObject* pObject)
-{
-    CParticlesPlayer* PP = smart_cast<CParticlesPlayer*>(pObject);
-    if (!PP)
-        return;
-
-    shared_str particle_str = nullptr;
-
-    //разные партиклы для объектов разного размера
-    if (pObject->Radius() < SMALL_OBJECT_RADIUS)
-    {
-        if (!m_sIdleObjectParticlesSmall)
-            return;
-        particle_str = m_sIdleObjectParticlesSmall;
-    }
-    else
-    {
-        if (!m_sIdleObjectParticlesBig)
-            return;
-        particle_str = m_sIdleObjectParticlesBig;
-    }
-
-    //запустить партиклы на объекте
-    //. new
-    PP->StopParticles(particle_str, BI_NONE, true);
-
-    PP->StartParticles(particle_str, Fvector().set(0, 1, 0), ID());
+    const anomaly::Slice slice = m_life.run(dt, kind.lengths);
+    m_steps.run(slice.till - slice.from);
+    m_show.run(slice, living(), m_steps, dt);
     if (!IsEnabled())
-        PP->StopParticles(particle_str, BI_NONE, true);
+        return;
+
+    if (!Device.dwPrecacheFrame)
+        m_kernel->run(slice, m_steps);
+    if (slice.phase == Phase::Blowout && slice.has(kind.burst))
+        bear_artefact();
+    update_screen_effect();
+
+    if (slice.last)
+        change(next_phase(slice.phase, m_stirred));
+    // One that bursts once has no strength to gather.
+    if (kind.once && slice.phase == Phase::Accumulate)
+        ZoneDisable();
 }
 
-void CCustomZone::StopObjectIdleParticles(CGameObject* pObject)
+anomaly::Living CCustomZone::living() const
 {
-    if (m_zone_flags.test(eIdleObjectParticlesDontStop) && !pObject->cast_actor())
-        return;
+    const anomaly::Phases now = only(m_life.phase());
+    return { now, now };
+}
 
-    CParticlesPlayer* PP = smart_cast<CParticlesPlayer*>(pObject);
-    if (!PP)
-        return;
+void CCustomZone::change(Phase phase)
+{
+    Level().Post({ GE_ZONE_STATE_CHANGE, ID(), GameEvent::ZoneState{ u8(phase) } });
+}
 
-    auto it = std::find(m_ObjectInfoMap.begin(), m_ObjectInfoMap.end(), pObject);
-    if (m_ObjectInfoMap.end() == it)
-        return;
+void CCustomZone::become(Phase phase)
+{
+    const Phase before = m_life.phase();
+    m_life.enter(phase, kind().lengths);
+    m_kernel->changed(before, phase);
 
-    shared_str particle_str = nullptr;
-    //разные партиклы для объектов разного размера
-    if (pObject->Radius() < SMALL_OBJECT_RADIUS)
+    const bool enabled = phase != Phase::Disabled;
+    if (enabled == (before != Phase::Disabled))
+        return;
+    if (!enabled)
     {
-        if (!m_sIdleObjectParticlesSmall)
-            return;
-        particle_str = m_sIdleObjectParticlesSmall;
+        release_contacts();
+        if (m_screen_effect)
+            m_screen_effect->Stop();
     }
+    turned(enabled);
+    set_near(restless());
+    refresh_show();
+}
+
+void CCustomZone::set_near(bool on)
+{
+    if (m_near == on)
+        return;
+    m_near = on;
+    if (on)
+        processing_activate();
     else
-    {
-        if (!m_sIdleObjectParticlesBig)
-            return;
-        particle_str = m_sIdleObjectParticlesBig;
-    }
-
-    PP->StopParticles(particle_str, BI_NONE, true);
+        processing_deactivate();
+    refresh_show();
 }
 
-void CCustomZone::Hit(SHit* pHDS)
-{
-    Fmatrix M;
-    M.identity();
-    M.translate_over(pHDS->p_in_bone_space);
-    M.mulA_43(XFORM());
-    PlayBulletParticles(M.c);
-}
+void CCustomZone::refresh_show() { m_show.run(m_life.here(), living(), m_steps, 0); }
 
-void CCustomZone::StartBlowoutLight()
+void CCustomZone::follow_hours()
 {
-    if (!m_pLight || m_fLightTime <= 0.f)
+    const auto& [on, off, shift, since] = m_hours;
+    if (!on || !off)
         return;
-
-    m_fLightTimeLeft = (float)Device.dwTimeGlobal + m_fLightTime * 1000.0f;
-
-    m_pLight->set_color(m_LightColor.r, m_LightColor.g, m_LightColor.b);
-    m_pLight->set_range(m_fLightRange);
-    m_pLight->set_shadow(m_fLightShadow);
-    m_pLight->set_volumetric(m_fLightVolumetric);
-
-    Fvector pos = Position();
-    pos.y += m_fLightHeight;
-    m_pLight->set_position(pos);
-    m_pLight->set_active(true);
-}
-
-void CCustomZone::StopBlowoutLight()
-{
-    m_fLightTimeLeft = 0.f;
-    m_pLight->set_active(false);
-}
-
-void CCustomZone::UpdateBlowoutLight()
-{
-    if (m_fLightTimeLeft > (float)Device.dwTimeGlobal)
-    {
-        float time_k = m_fLightTimeLeft - (float)Device.dwTimeGlobal;
-
-        //		m_fLightTimeLeft -= Device.fTimeDelta;
-        clamp(time_k, 0.0f, m_fLightTime * 1000.0f);
-
-        float scale = time_k / (m_fLightTime * 1000.0f);
-        scale = powf(scale + EPS_L, 0.15f);
-        float r = m_fLightRange * scale;
-        VERIFY(_valid(r));
-        m_pLight->set_color(m_LightColor.r * scale, m_LightColor.g * scale, m_LightColor.b * scale);
-        m_pLight->set_range(r);
-
-        Fvector pos = Position();
-        pos.y += m_fLightHeight;
-        m_pLight->set_position(pos);
-    }
-    else
-        StopBlowoutLight();
-}
-
-void CCustomZone::AffectObjects()
-{
-    if (m_dwAffectFrameNum == Device.dwFrame)
-        return;
-
-    m_dwAffectFrameNum = Device.dwFrame;
-
-    if (Device.dwPrecacheFrame)
-        return;
-
-    for (auto it = m_ObjectInfoMap.begin(); m_ObjectInfoMap.end() != it; ++it)
-    {
-        if (!(*it).object->getDestroy())
-            Affect(&(*it));
-    }
-}
-
-void CCustomZone::UpdateBlowout()
-{
-    if (m_dwBlowoutParticlesTime >= (u32)m_iPreviousStateTime && m_dwBlowoutParticlesTime < (u32)m_iStateTime)
-        PlayBlowoutParticles();
-
-    if (m_dwBlowoutLightTime >= (u32)m_iPreviousStateTime && m_dwBlowoutLightTime < (u32)m_iStateTime)
-        StartBlowoutLight();
-
-    if (m_dwBlowoutSoundTime >= (u32)m_iPreviousStateTime && m_dwBlowoutSoundTime < (u32)m_iStateTime)
-        PlayHere(m_blowout_sound);
-
-    if (m_zone_flags.test(eBlowoutWind) && m_dwBlowoutWindTimeStart >= (u32)m_iPreviousStateTime &&
-        m_dwBlowoutWindTimeStart < (u32)m_iStateTime)
-    {
-        env::WindSurge surge;
-        surge.pos = Position();
-        surge.radius = 4.f * Radius();
-        surge.strength = m_fBlowoutWindPowerMax;
-        surge.rise = float(m_dwBlowoutWindTimePeak - m_dwBlowoutWindTimeStart) * 0.001f;
-        surge.fall = float(m_dwBlowoutWindTimeEnd - m_dwBlowoutWindTimePeak) * 0.001f;
-        g_pGamePersistent->Environment().wind.Surge(surge);
-    }
-
-    if (m_dwBlowoutExplosionTime >= (u32)m_iPreviousStateTime && m_dwBlowoutExplosionTime < (u32)m_iStateTime)
-    {
-        AffectObjects();
-        BornArtefact();
-
-        // The plants answer a zone that blows air (blowout_wind in its section: the springboard, the gravitational ones):
-        // a ring pushed out from it like a blast's.
-        if (m_zone_flags.test(eBlowoutWind) && Position().distance_to_sqr(Device.vCameraPosition) < _sqr(80.f))
-            g_pGamePersistent->Environment().wind.Impulse(
-                Position(), clampr(Radius() * 3.f, 3.f, 12.f), clampr(m_fBlowoutWindPowerMax * 2.f, 0.4f, 1.15f));
-    }
-}
-
-void CCustomZone::OnMove()
-{
-    if (m_dwLastTimeMoved == 0)
-    {
-        m_dwLastTimeMoved = Device.dwTimeGlobal;
-        m_vPrevPos.set(Position());
-    }
-    else
-    {
-        float time_delta = float(Device.dwTimeGlobal - m_dwLastTimeMoved) / 1000.f;
-        m_dwLastTimeMoved = Device.dwTimeGlobal;
-
-        Fvector vel;
-
-        if (fis_zero(time_delta))
-            vel = zero_vel;
-        else
-        {
-            vel.sub(Position(), m_vPrevPos);
-            vel.div(time_delta);
-        }
-
-        if (m_pIdleParticles)
-            m_pIdleParticles->UpdateParent(XFORM(), vel);
-
-        if (m_pLight && m_pLight->get_active())
-            m_pLight->set_position(Position());
-    }
-}
-
-void CCustomZone::OnEvent(const GameEvent& event)
-{
-    switch (event.type)
-    {
-    case GE_ZONE_STATE_CHANGE: OnStateSwitch(EZoneState(event.as<GameEvent::ZoneState>().state)); break;
-    case GE_OWNERSHIP_TAKE:
-    {
-        const u16 id = event.as<GameEvent::Object>().id;
-        CArtefact* artefact = smart_cast<CArtefact*>(Level().Objects.net_Find(id));
-        VERIFY(artefact);
-        if (!artefact)
-        {
-            if (CGameObject* GO = smart_cast<CGameObject*>(Level().Objects.net_Find(id)))
-            {
-                Msg("! %s failed! zone_name[%s] object_name[%s]", __FUNCTION__,
-                    cName().c_str(), GO->cName().c_str());
-            }
-            break;
-        }
-
-        artefact->H_SetParent(this);
-        artefact->setVisible(false);
-        artefact->setEnabled(false);
-
-        m_SpawnedArtefacts.emplace_back(artefact);
-        break;
-    }
-    case GE_OWNERSHIP_REJECT:
-    {
-        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
-        CArtefact* artefact = smart_cast<CArtefact*>(Level().Objects.net_Find(id));
-        if (artefact)
-        {
-            artefact->H_SetParent(nullptr, just_before_destroy);
-            if (!just_before_destroy)
-                ThrowOutArtefact(artefact);
-        }
-        break;
-    }
-    }
-    inherited::OnEvent(event);
-};
-
-void CCustomZone::OnStateSwitch(EZoneState new_state)
-{
-    if (new_state == eZoneStateDisabled)
-        Disable();
-    else
-        Enable();
-
-    if (new_state == eZoneStateAccumulate)
-        PlayAccumParticles();
-
-    if (new_state == eZoneStateAwaking)
-        PlayAwakingParticles();
-
-    m_eZoneState = new_state;
-    m_iPreviousStateTime = m_iStateTime = 0;
-};
-
-void CCustomZone::SwitchZoneState(EZoneState new_state)
-{
-    // !!! Just single entry for given state !!!
-    Level().Post({ GE_ZONE_STATE_CHANGE, ID(), GameEvent::ZoneState{ u8(new_state) } });
-
-    m_iPreviousStateTime = m_iStateTime = 0;
-}
-
-bool CCustomZone::Enable()
-{
-    if (IsEnabled())
-        return false;
-
-    o_switch_2_fast();
-
-    for (auto it = m_ObjectInfoMap.begin(); m_ObjectInfoMap.end() != it; ++it)
-    {
-        CGameObject* pObject = (*it).object;
-        if (!pObject)
-            continue;
-        PlayEntranceParticles(pObject);
-        PlayObjectIdleParticles(pObject);
-    }
-    PlayIdleParticles();
-    return true;
-};
-
-bool CCustomZone::Disable()
-{
-    if (!IsEnabled())
-        return false;
-    o_switch_2_slow();
-
-    for (auto it = m_ObjectInfoMap.begin(); m_ObjectInfoMap.end() != it; ++it)
-    {
-        CGameObject* pObject = (*it).object;
-        if (!pObject)
-            continue;
-
-        StopObjectIdleParticles(pObject);
-    }
-    StopIdleParticles();
-    if (m_actor_effector)
-        m_actor_effector->Stop();
-
-    return true;
-};
-
-void CCustomZone::ZoneEnable() { SwitchZoneState(eZoneStateIdle); };
-void CCustomZone::ZoneDisable() { SwitchZoneState(eZoneStateDisabled); };
-
-void CCustomZone::BornArtefact()
-{
-    if (!m_zone_flags.test(eSpawnBlowoutArtefacts) || m_SpawnedArtefacts.empty())
-        return;
-
-    if (::Random.randF(0.f, 1.f) > m_fArtefactSpawnProbability)
-        return;
-
-    PrefetchArtefacts();
-    CArtefact* pArtefact = m_SpawnedArtefacts.back();
-    VERIFY(pArtefact);
-    m_SpawnedArtefacts.pop_back();
-
-    if (pArtefact->H_Parent() && pArtefact->H_Parent()->ID() == this->ID()) //. todo: need to remove on actual message parsing
-    {
-        Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ pArtefact->ID() } });
-    }
-}
-
-void CCustomZone::ThrowOutArtefact(CArtefact* pArtefact)
-{
-    pArtefact->XFORM().c.set(Position());
-    pArtefact->XFORM().c.y += m_fArtefactSpawnHeight;
-
-    if (m_sArtefactSpawnParticles.c_str())
-    {
-        CParticlesObject* pParticles = CParticlesObject::Create(m_sArtefactSpawnParticles.c_str(), TRUE);
-        pParticles->UpdateParent(pArtefact->XFORM(), zero_vel);
-        pParticles->Play(false);
-    }
-
-    m_ArtefactBornSound.play_at_pos(nullptr, pArtefact->Position());
-
-    Fvector dir;
-    dir.random_dir();
-    pArtefact->m_pPhysicsShell->applyImpulse(dir, m_fThrowOutPower);
-}
-
-void CCustomZone::PrefetchArtefacts() const
-{
-    if (!m_zone_flags.test(eSpawnBlowoutArtefacts) || m_ArtefactSpawn.empty())
-        return;
-
-    for (size_t i = m_SpawnedArtefacts.size(); i < PREFETCHED_ARTEFACTS_NUM; ++i)
-        SpawnArtefact();
-}
-
-void CCustomZone::SpawnArtefact() const
-{
-    //вычислить согласно распределению вероятностей
-    //какой артефакт из списка ставить
-    const float rnd = ::Random.randF(.0f, 1.f - EPS_L);
-    float prob_threshold = 0.f;
-
-    std::size_t i = 0;
-    for (; i < m_ArtefactSpawn.size(); i++)
-    {
-        prob_threshold += m_ArtefactSpawn[i].probability;
-        if (rnd < prob_threshold)
-            break;
-    }
-    R_ASSERT(i < m_ArtefactSpawn.size());
-
-    Fvector pos;
-    Center(pos);
-    Level().spawn_item(m_ArtefactSpawn[i].section.c_str(), pos,
-        ai_location().level_vertex_id(), ID());
-}
-
-u32 CCustomZone::ef_anomaly_type() const { return (m_ef_anomaly_type); }
-u32 CCustomZone::ef_weapon_type() const
-{
-    VERIFY(m_ef_weapon_type != u32(-1));
-    return (m_ef_weapon_type);
-}
-
-void CCustomZone::CreateHit(u16 id_to, u16 id_from, const Fvector& hit_dir, float hit_power, s16 bone_id,
-    const Fvector& pos_in_bone, float hit_impulse, ALife::EHitType hit_type)
-{
-    if (m_owner_id != u32(-1))
-        id_from = (u16)m_owner_id;
-
-    Fvector hdir = hit_dir;
-    SHit Hit = SHit(hit_power, hdir, this, bone_id, pos_in_bone, hit_impulse, hit_type, 0.0f, false);
-    Hit.whoID = id_from;
-    Hit.weaponID = this->ID();
-    Level().Post(GameEvent::Hit(id_to, Hit));
-}
-
-void CCustomZone::enter_Zone(SZoneObjectInfo& io)
-{
-    if (m_zone_flags.test(eAffectPickDOF) && Level().CurrentEntity())
-    {
-        if (io.object->ID() == Level().CurrentEntity()->ID())
-            GamePersistent().SetPickableEffectorDOF(true);
-    }
-}
-
-void CCustomZone::exit_Zone(SZoneObjectInfo& io)
-{
-    StopObjectIdleParticles(io.object);
-
-    if (m_zone_flags.test(eAffectPickDOF) && Level().CurrentEntity())
-    {
-        if (io.object->ID() == Level().CurrentEntity()->ID())
-            GamePersistent().SetPickableEffectorDOF(false);
-    }
-}
-
-void CCustomZone::PlayAccumParticles()
-{
-    if (m_sAccumParticles.size())
-    {
-        CParticlesObject* pParticles;
-        pParticles = CParticlesObject::Create(m_sAccumParticles.c_str(), TRUE);
-        pParticles->UpdateParent(XFORM(), zero_vel);
-        pParticles->Play(false);
-    }
-
-    if (m_accum_sound._handle())
-        PlayHere(m_accum_sound);
-}
-
-void CCustomZone::PlayAwakingParticles()
-{
-    if (m_sAwakingParticles.size())
-    {
-        CParticlesObject* pParticles;
-        pParticles = CParticlesObject::Create(m_sAwakingParticles.c_str(), TRUE);
-        pParticles->UpdateParent(XFORM(), zero_vel);
-        pParticles->Play(false);
-    }
-
-    if (m_awaking_sound._handle())
-        PlayHere(m_awaking_sound);
-}
-
-void CCustomZone::UpdateOnOffState()
-{
-    if (!m_zone_flags.test(eUseOnOffTime))
-        return;
-
-    bool dest_state;
-    u32 t = (Device.dwTimeGlobal - m_StartTime + m_TimeShift) % (m_TimeToEnable + m_TimeToDisable);
-    if (t < m_TimeToEnable)
-    {
-        dest_state = true;
-    }
-    else if (t >= (m_TimeToEnable + m_TimeToDisable))
-    {
-        dest_state = true;
-    }
-    else
-    {
-        dest_state = false;
-        VERIFY(t < (m_TimeToEnable + m_TimeToDisable));
-    }
-
-    if ((eZoneStateDisabled == m_eZoneState) && dest_state)
-    {
-        GoEnabledState();
-    }
-    else if ((eZoneStateIdle == m_eZoneState) && !dest_state)
-    {
-        GoDisabledState();
-    }
-}
-
-void CCustomZone::GoDisabledState()
-{
-    // switch to disable
-    Level().Post({ GE_ZONE_STATE_CHANGE, ID(), GameEvent::ZoneState{ u8(eZoneStateDisabled) } });
-
-    auto it = m_ObjectInfoMap.begin();
-    auto it_e = m_ObjectInfoMap.end();
-
-    for (; it != it_e; ++it)
-        exit_Zone(*it);
-
-    m_ObjectInfoMap.clear();
-    feel_touch_clear();
-}
-
-void CCustomZone::GoEnabledState()
-{
-    // switch to idle
-    Level().Post({ GE_ZONE_STATE_CHANGE, ID(), GameEvent::ZoneState{ u8(eZoneStateIdle) } });
-}
-
-bool CCustomZone::feel_touch_on_contact(IGameObject* O)
-{
-    if ((spatial.type | STYPE_VISIBLEFORAI) != spatial.type)
-        return false;
-
-    return (inherited::feel_touch_on_contact(O));
+    const bool enabled = (Device.dwTimeGlobal - since + shift) % (on + off) < on;
+    if (enabled && !IsEnabled())
+        ZoneEnable();
+    else if (!enabled && m_life.phase() == Phase::Idle)
+        ZoneDisable();
 }
 
 bool CCustomZone::AlwaysTheCrow()
 {
-    bool b_idle = ZoneState() == eZoneStateIdle || ZoneState() == eZoneStateDisabled;
-    if (!b_idle || (m_zone_flags.test(eAlwaysFastmode) && IsEnabled()))
-        return TRUE;
-    else
-        return inherited::AlwaysTheCrow();
+    const Phase phase = m_life.phase();
+    const bool rests = phase == Phase::Idle || phase == Phase::Disabled;
+    return !rests || (m_always_near && IsEnabled()) || inherited::AlwaysTheCrow();
 }
 
-void CCustomZone::CalcDistanceTo(const Fvector& P, float& dist, float& radius)
+void CCustomZone::update_screen_effect()
 {
-    const CCF_Shape* form = static_cast<const CCF_Shape*>(GetCForm());
-    radius = form->getRadius();
-    if (form->volume().parts().size() == 1)
+    const IGameObject* viewer = Level().CurrentEntity();
+    if (!m_screen_effect || !viewer)
+        return;
+    // The middle of the body and not the camera: a crouch beside a campfire must not take one out of its warmth.
+    const Fvector body = Fvector().add(viewer->Position(), Fvector().set(0.f, 0.8f, 0.f));
+    float distance, radius;
+    CalcDistanceTo(body, distance, radius);
+    m_screen_effect->Update(distance, radius, GetHitType());
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Who is inside
+
+bool CCustomZone::feel_touch_contact(IGameObject* O)
+{
+    // A smart_cast is made for pairs whose source is CGameObject; any other is a dynamic one.
+    CGameObject* object = smart_cast<CGameObject*>(O);
+    if (!object || object == this || !m_kernel->takes(*object))
+        return false;
+    if (object->cast_custom_zone() || smart_cast<CBreakableObject*>(object) || !smart_cast<IKinematics*>(object->Visual()))
+        return false;
+    if (!object->IsVisibleForZones() || object->IsGhost())
+        return false;
+    return shape_of(*this).Contact(object) && object->feel_touch_on_contact(this);
+}
+
+bool CCustomZone::feel_touch_on_contact(IGameObject* O)
+{
+    return (spatial.type & STYPE_VISIBLEFORAI) && inherited::feel_touch_on_contact(O);
+}
+
+void CCustomZone::feel_touch_new(IGameObject* O)
+{
+    CGameObject* object = smart_cast<CGameObject*>(O);
+    Contact contact;
+    contact.object = object;
+    contact.body = smart_cast<CPhysicsShellHolder*>(object);
+    contact.creature = smart_cast<CEntityAlive*>(object);
+    contact.small = object->Radius() < anomaly::Archetype::small_body;
+    contact.dead = !contact.creature || !contact.creature->g_Alive();
+    contact.dosed = Device.dwTimeGlobal;
+
+    const anomaly::Archetype& kind = this->kind();
+    contact.ignored = (contact.small ? kind.ignores_small : kind.ignores_big) ||
+        (contact.dead ? kind.ignores_dead : kind.ignores_alive) ||
+        (kind.ignores_artefacts && smart_cast<CArtefact*>(object));
+
+    enter(m_contacts.emplace_back(contact));
+}
+
+void CCustomZone::feel_touch_delete(IGameObject* O)
+{
+    const auto contact = std::ranges::find_if(m_contacts, [&](const Contact& known) { return known.object == O; });
+    if (contact == m_contacts.end())
+        return;
+    leave(*contact);
+    m_contacts.erase(contact);
+}
+
+void CCustomZone::feel_contacts(u32 dt)
+{
+    Fvector middle = Middle();
+    feel_touch_update(middle, GetCForm()->getSphere().R);
+
+    const anomaly::Archetype& kind = this->kind();
+    for (Contact& contact : m_contacts)
+    {
+        contact.time += dt;
+        if (!contact.creature || !contact.creature->g_Alive())
+        {
+            if (contact.time > (contact.small ? kind.answers_small_for : kind.answers_for))
+                contact.ignored = true;
+            if (contact.time > kind.marks_for)
+                unmark(contact);
+        }
+        m_stirred |= !contact.ignored;
+    }
+}
+
+void CCustomZone::release_contacts()
+{
+    for (Contact& contact : m_contacts)
+        leave(contact);
+    m_contacts.clear();
+    feel_touch_clear();
+}
+
+void CCustomZone::enter(Contact& contact)
+{
+    if (kind().blurs_far && contact.object == Level().CurrentEntity())
+        GamePersistent().SetPickableEffectorDOF(true);
+    m_kernel->entered(contact);
+    show_entrance(contact);
+
+    const shared_str& marks = kind().marks.of(contact.small);
+    if (!marks.size())
+        return;
+    anomaly::unmark(*contact.object, marks);
+    anomaly::mark(*contact.object, marks, ID());
+    contact.marked = true;
+}
+
+void CCustomZone::leave(Contact& contact)
+{
+    m_kernel->left(contact);
+    unmark(contact);
+    if (kind().blurs_far && contact.object == Level().CurrentEntity())
+        GamePersistent().SetPickableEffectorDOF(false);
+}
+
+void CCustomZone::unmark(Contact& contact)
+{
+    if (!contact.marked || (kind().marks_stay && !contact.object->cast_actor()))
+        return;
+    contact.marked = false;
+    anomaly::unmark(*contact.object, kind().marks.of(contact.small));
+}
+
+void CCustomZone::show_entrance(Contact& contact)
+{
+    m_entrance_sound.play_at_pos(nullptr, contact.object->Position());
+
+    const shared_str& particles = kind().entrance.of(contact.small);
+    CParticlesPlayer* player = particles.size() ? smart_cast<CParticlesPlayer*>(contact.object) : nullptr;
+    if (const u16 bone = player ? player->GetRandomBone() : BI_NONE; bone != BI_NONE)
+    {
+        // Along its way.
+        Fvector velocity{};
+        if (contact.body)
+            contact.body->PHGetLinearVell(velocity);
+        Fvector direction{ 0.f, 1.f, 0.f };
+        if (!fis_zero(velocity.magnitude()))
+            direction.normalize(velocity);
+        Fmatrix place;
+        player->MakeXFORM(contact.object, bone, direction, Fvector{}, place);
+        set_off(particles, place, velocity);
+    }
+
+    if (kind().bolt_particles.size() && smart_cast<CBolt*>(contact.object))
+        show_bolt();
+}
+
+// All over the balls of its shape, outward.
+void CCustomZone::show_bolt()
+{
+    for (const Volume::Part& part : shape_of(*this).volume().parts())
+    {
+        if (!part.ball())
+            continue;
+        Fvector middle;
+        XFORM().transform_tiny(middle, part.centre());
+
+        const float radius = part.radius();
+        const float count = 10.f * radius;
+        const float heading = PI_MUL_2 / count * 2.f * radius;
+        const float pitch = PI_DIV_2 / count;
+        for (float i = 0.f; i < count; ++i)
+        {
+            Fvector outward;
+            outward.setHP(::Random.randF(heading / 2.f, heading) * i, ::Random.randF(pitch / 2.f, pitch) * i);
+            outward.mul(radius);
+            Fmatrix place;
+            place.identity();
+            place.k.normalize(outward);
+            Fvector::generate_orthonormal_basis(place.k, place.j, place.i);
+            place.c.add(middle, outward);
+            set_off(kind().bolt_particles, place, outward);
+        }
+    }
+}
+
+void CCustomZone::Hit(SHit* pHDS)
+{
+    Fmatrix place = XFORM();
+    XFORM().transform_tiny(place.c, pHDS->p_in_bone_space);
+    m_entrance_sound.play_at_pos(nullptr, place.c);
+    if (kind().entrance.small.size())
+        set_off(kind().entrance.small, place, zero_vel);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// What it does
+
+Fvector CCustomZone::Middle() const
+{
+    Fvector middle;
+    XFORM().transform_tiny(middle, GetCForm()->getSphere().P);
+    return middle;
+}
+
+void CCustomZone::CalcDistanceTo(const Fvector& P, float& dist, float& radius) const
+{
+    const CCF_Shape& form = shape_of(*this);
+    radius = form.getRadius();
+    if (form.volume().parts().size() == 1)
     {
         dist = P.distance_to(Position());
         return;
     }
 
-    const Fvector point = form->to_volume(P);
+    const Fvector point = form.to_volume(P);
     dist = flt_max;
-    for (const Volume::Part& part : form->volume().parts())
+    for (const Volume::Part& part : form.volume().parts())
     {
         const float away = point.distance_to(part.centre());
         if (away < dist)
@@ -1510,42 +461,100 @@ void CCustomZone::CalcDistanceTo(const Fvector& P, float& dist, float& radius)
     }
 }
 
-// Lain: added Start/Stop idle light calls
-void CCustomZone::o_switch_2_fast()
+void CCustomZone::Strike(Contact& contact, const Fvector& direction, float power)
 {
-    if (m_zone_flags.test(eFastMode))
+    constexpr float felt = 0.01f;
+    if (power <= felt)
         return;
-    m_zone_flags.set(eFastMode, TRUE);
-    StartIdleLight();
-    processing_activate();
+    HitBody(contact, direction, power);
+
+    CGameObject& object = *contact.object;
+    m_strike_sound.play_at_pos(nullptr, object.Position());
+    const shared_str& particles = kind().strike.of(contact.small);
+    CParticlesPlayer* player = particles.size() ? smart_cast<CParticlesPlayer*>(&object) : nullptr;
+    if (const u16 bone = player ? player->GetRandomBone() : BI_NONE; bone != BI_NONE)
+        player->StartParticles(particles, bone, Fvector().set(0, 1, 0), ID());
 }
 
-void CCustomZone::o_switch_2_slow()
+void CCustomZone::HitBody(Contact& contact, const Fvector& direction, float power)
 {
-    if (!m_zone_flags.test(eFastMode))
-        return;
-    m_zone_flags.set(eFastMode, FALSE);
-    if (!light_in_slow_mode())
+    HitBody(*contact.object, direction, power, kind().impulse * power * contact.body->GetMass(), GetHitType());
+}
+
+void CCustomZone::HitBody(
+    CGameObject& object, const Fvector& direction, float power, float impulse, ALife::EHitType type, u16 bone)
+{
+    Fvector toward = direction;
+    SHit hit(power, toward, this, bone, Fvector{}, impulse, type, 0.0f, false);
+    hit.whoID = m_owner_id != u32(-1) ? u16(m_owner_id) : ID();
+    hit.weaponID = ID();
+    Level().Post(GameEvent::Hit(object.ID(), hit));
+}
+
+//////////////////////////////////////////////////////////////////////////
+// The artefacts it holds
+
+void CCustomZone::OnEvent(const GameEvent& event)
+{
+    switch (event.type)
     {
-        StopIdleLight();
+    case GE_ZONE_STATE_CHANGE: become(Phase(event.as<GameEvent::ZoneState>().state)); break;
+    case GE_OWNERSHIP_TAKE:
+    {
+        CGameObject* object = smart_cast<CGameObject*>(Level().Objects.net_Find(event.as<GameEvent::Object>().id));
+        CArtefact* artefact = smart_cast<CArtefact*>(object);
+        if (!artefact)
+        {
+            if (object)
+                Msg("! Anomaly [%s] cannot hold [%s]: only an artefact", cName().c_str(), object->cName().c_str());
+            break;
+        }
+        artefact->H_SetParent(this);
+        artefact->setVisible(false);
+        artefact->setEnabled(false);
+        m_artefacts.push_back(artefact);
+        break;
     }
-    processing_deactivate();
+    case GE_OWNERSHIP_REJECT:
+    {
+        const auto& [id, just_before_destroy, position] = event.as<GameEvent::Release>();
+        CArtefact* artefact = smart_cast<CArtefact*>(Level().Objects.net_Find(id));
+        if (!artefact)
+            break;
+        std::erase(m_artefacts, artefact);
+        artefact->H_SetParent(nullptr, just_before_destroy);
+        if (!just_before_destroy)
+            throw_out(*artefact);
+        break;
+    }
+    }
+    inherited::OnEvent(event);
 }
 
-void CCustomZone::save(NET_Packet& output_packet)
+void CCustomZone::bear_artefact()
 {
-    inherited::save(output_packet);
-    output_packet.w_u8(static_cast<u8>(m_eZoneState));
+    if (!kind().births || m_artefacts.empty() || ::Random.randF(0.f, 1.f) > kind().births->chance)
+        return;
+    CArtefact* artefact = m_artefacts.back();
+    m_artefacts.pop_back();
+    Level().Post({ GE_OWNERSHIP_REJECT, ID(), GameEvent::Release{ artefact->ID() } });
 }
 
-void CCustomZone::load(IReader& input_packet)
+void CCustomZone::throw_out(CArtefact& artefact)
 {
-    inherited::load(input_packet);
+    artefact.XFORM().c.set(Position());
+    const std::optional<anomaly::Births>& births = kind().births;
+    if (!births)
+        return;
 
-    CCustomZone::EZoneState temp = static_cast<CCustomZone::EZoneState>(input_packet.r_u8());
-
-    if (temp == eZoneStateDisabled)
-        m_eZoneState = eZoneStateDisabled;
-    else
-        m_eZoneState = eZoneStateIdle;
+    artefact.XFORM().c.y += births->height;
+    if (births->particles.size())
+        set_off(births->particles, artefact.XFORM(), zero_vel);
+    m_birth_sound.play_at_pos(nullptr, artefact.Position());
+    if (CPhysicsShell* shell = artefact.PPhysicsShell())
+    {
+        Fvector direction;
+        direction.random_dir();
+        shell->applyImpulse(direction, births->push);
+    }
 }

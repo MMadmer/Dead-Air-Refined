@@ -218,8 +218,6 @@ target_sources(xrGame PRIVATE
     alife_trader.cpp
     alife_update_manager.cpp
     alife_update_manager.h
-    AmebaZone.cpp
-    AmebaZone.h
     animation_movement_controller.cpp
     animation_movement_controller.h
     animation_script_callback.cpp
@@ -446,8 +444,6 @@ target_sources(xrGame PRIVATE
     GameTask_script.cpp
     GlobalFeelTouch.cpp
     GlobalFeelTouch.hpp
-    GraviZone.cpp
-    GraviZone.h
     Grenade.cpp
     Grenade.h
     ground_mover.cpp
@@ -457,9 +453,6 @@ target_sources(xrGame PRIVATE
     group_hierarchy_holder.cpp
     group_hierarchy_holder.h
     group_hierarchy_holder_inline.h
-    HairsZone.cpp
-    HairsZone.h
-    HairsZone_script.cpp
     HangingLamp.cpp
     HangingLamp.h
     light_fixture.cpp
@@ -659,17 +652,11 @@ target_sources(xrGame PRIVATE
     memory_space.h
     memory_space_impl.h
     memory_space_script.cpp
-    Mincer.cpp
-    Mincer.h
-    mincer_script.cpp
     min_obb.cpp
     Missile.cpp
     Missile.h
     monster_community.cpp
     monster_community.h
-    MosquitoBald.cpp
-    MosquitoBald.h
-    MosquitoBald_script.cpp
     mounted_turn.h
     movement_manager.cpp
     movement_manager_game.cpp
@@ -693,8 +680,6 @@ target_sources(xrGame PRIVATE
     moving_objects_inline.h
     moving_objects_static.cpp
     mt_config.h
-    NoGravityZone.cpp
-    NoGravityZone.h
     object_actions.cpp
     object_actions.h
     object_actions_inline.h
@@ -802,8 +787,6 @@ target_sources(xrGame PRIVATE
     quadtree.h
     quadtree_inline.h
     queued_async_method.h
-    RadioactiveZone.cpp
-    RadioactiveZone.h
     rat_state_base.cpp
     rat_state_base.h
     rat_state_base_inline.h
@@ -1030,6 +1013,16 @@ target_sources(xrGame PRIVATE
     da_ai_tactics.h
     da_ai_tactics_planner.cpp
     # [ai:core] end sources
+    anomaly/Archetype.cpp
+    anomaly/Archetype.h
+    anomaly/Cycle.h
+    anomaly/Kernels.cpp
+    anomaly/Kernels.h
+    anomaly/Show.cpp
+    anomaly/Show.h
+    anomaly/Zones.cpp
+    anomaly/Zones.h
+    anomaly/Zones_script.cpp
     combat/Ballistics.cpp
     combat/Ballistics.h
     combat/Behind.h
@@ -1303,8 +1296,6 @@ target_sources(xrGame PRIVATE
     Torch.cpp
     Torch.h
     torch_script.cpp
-    TorridZone.cpp
-    TorridZone.h
     Tracer.cpp
     Tracer.h
     trade2.cpp
@@ -1412,8 +1403,6 @@ target_sources(xrGame PRIVATE
     ZoneCampfire.h
     zone_effector.cpp
     zone_effector.h
-    ZoneVisual.cpp
-    ZoneVisual.h
     ai/ai_monsters_anims.h
     ai/ai_monsters_misc.cpp
     ai/ai_monsters_misc.h

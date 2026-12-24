@@ -146,7 +146,7 @@ void HazardSense::FeelZones(CActor& actor, float seconds)
 
         float distance, radius;
         zone->CalcDistanceTo(place, distance, radius);
-        const float power = clampr(zone->Power(distance, radius), 0.f, 1.1f);
+        const float power = clampr(zone->PowerAt(place), 0.f, 1.1f);
         if (known)
             m_power[type] = std::max(m_power[type], power);
 

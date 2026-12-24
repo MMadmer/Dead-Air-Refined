@@ -26,7 +26,6 @@
 #include "stalker_movement_manager_smart_cover.h"
 #include "sound_player.h"
 #include "ai/stalker/ai_stalker_space.h"
-#include "RadioactiveZone.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
@@ -106,7 +105,7 @@ void CStalkerActionGetOutOfAnomaly::execute()
         CCustomZone* zone = smart_cast<CCustomZone*>(*I);
         if (zone && (zone->restrictor_type() != RestrictionSpace::eRestrictorTypeNone))
         {
-            if (smart_cast<CRadioactiveZone*>(zone))
+            if (!zone->HarmsCreatures())
                 continue;
 
             if (std::find(restrictions.begin(), restrictions.end(), zone->ID()) != restrictions.end())

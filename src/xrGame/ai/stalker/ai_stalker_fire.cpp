@@ -41,7 +41,6 @@
 #include "script_hit.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrScriptEngine/script_function.hpp"
-#include "RadioactiveZone.h"
 #include "restricted_object.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "Missile.h"
@@ -713,7 +712,7 @@ bool CAI_Stalker::inside_anomaly()
     for (IGameObject* object : feel_touch)
     {
         CCustomZone* zone = smart_cast<CCustomZone*>(object);
-        if (zone && !smart_cast<CRadioactiveZone*>(zone))
+        if (zone && zone->HarmsCreatures())
             return (true);
     }
 
