@@ -2,7 +2,6 @@
 #pragma hdrstop
 
 #include "Common/math/Damp.h"
-#include "xrEngine/camera/CameraPose.h"
 #include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/xr_input.h"
@@ -30,34 +29,24 @@ void CCameraLook::Update(const Fvector& point, Fvector& /**noise_dangle**/)
 {
     Fmatrix mR;
     mR.setHPB(-yaw, -pitch, -roll);
-
-    vDirection.set(mR.k);
-    vNormal.set(mR.j);
-
-    if (m_Flags.is(flRelativeLink))
-    {
-        parent->XFORM().transform_dir(vDirection);
-        parent->XFORM().transform_dir(vNormal);
-    }
+    TakeTurn(mR);
     UpdateDistance(point);
 }
 
 void CCameraLook::StandOff(const Fvector& point, const Fvector& way)
 {
-    vPosition = point;
+    pose.position = point;
     const float length = way.magnitude();
     if (length < EPS_L)
         return;
-    CameraPose pose;
-    pose.look(vDirection, vNormal);
     const Fmatrix frame = pose.matrix();
     const BoxSweep::Box box{ point, { frame.i, frame.j, frame.k }, { camera_room, camera_room, camera_room } };
     const float room = m_around.look_along(box, way, parent) * length;
     m_away = std::min(room, Damp::follow(m_away, room, Damp::left_of_share(psCamSlideInert, Device.fTimeDelta)));
-    vPosition.mad(way, m_away / length);
+    pose.position.mad(way, m_away / length);
 }
 
-void CCameraLook::UpdateDistance(const Fvector& point) { StandOff(point, vDirection * -(dist + VIEWPORT_NEAR)); }
+void CCameraLook::UpdateDistance(const Fvector& point) { StandOff(point, pose.forward() * -(dist + VIEWPORT_NEAR)); }
 
 void CCameraLook::Move(int cmd, float val, float factor)
 {
@@ -82,7 +71,7 @@ void CCameraLook::OnActivate(CCameraBase* old_cam)
     if (old_cam && (m_Flags.is(flRelativeLink) == old_cam->m_Flags.is(flRelativeLink)))
     {
         yaw = old_cam->yaw;
-        vPosition.set(old_cam->vPosition);
+        pose.position = old_cam->pose.position;
     }
     if (yaw > PI_MUL_2)
         yaw -= PI_MUL_2;
@@ -149,9 +138,7 @@ void CCameraLook2::Update(const Fvector& point, Fvector&)
 
     Fmatrix mR;
     mR.setHPB(-yaw, -pitch, -roll);
-
-    vDirection.set(mR.k);
-    vNormal.set(mR.j);
+    TakeTurn(mR);
 
     Fmatrix a_xform;
     a_xform.setXYZ(0, -yaw, 0);
@@ -167,7 +154,7 @@ void CCameraLook2::UpdateAutoAim()
     _dest_point.y += 0.2f;
 
     Fvector _dest_dir;
-    _dest_dir.sub(_dest_point, vPosition);
+    _dest_dir.sub(_dest_point, pose.position);
 
     Fmatrix _m;
     _m.identity();
@@ -220,9 +207,7 @@ void CCameraFixedLook::Update(const Fvector& point, Fvector& noise_dangle)
 
     Fmatrix rm;
     rm.rotation(m_current_dir);
-    vDirection.set(rm.k);
-    vNormal.set(rm.j);
-
+    TakeTurn(rm);
     UpdateDistance(point);
 }
 

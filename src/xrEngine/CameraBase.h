@@ -5,7 +5,7 @@
 #pragma once
 
 #include "CameraDefs.h"
-#include "device.h"
+#include "camera/CameraPose.h"
 
 // refs
 class IGameObject;
@@ -30,26 +30,15 @@ public:
     u8 tag{};
     bool bClampYaw   : 1 {};
     bool bClampPitch : 1 {};
-    bool bClampRoll  : 1 {};
 
+    // Told in the frame the camera is linked to: the parent's with flRelativeLink, else the world's.
     float yaw{}, pitch{}, roll{};
 
-    Fvector2 lim_yaw{}, lim_pitch{}, lim_roll{};
+    Fvector2 lim_yaw{}, lim_pitch{};
     Fvector rot_speed{};
 
-    Fvector vPosition { 0, 0, 0 };
-    Fvector vDirection{ 0, 0, 1 };
-    Fvector vNormal   { 0, 1, 0 };
-
-    float f_fov   { 90.0f };
-    float f_aspect{ 1.0f };
-
-    Fvector Position() const { return vPosition; }
-    Fvector Direction() const { return vDirection; }
-    Fvector Up() const { return vNormal; }
-    Fvector Right() const { return Fvector().crossproduct(vNormal, vDirection); }
-    float Fov() const { return f_fov; }
-    float Aspect() const { return f_aspect; }
+    // What it sees, made of the angles in Update(); the owner sets the lens.
+    CameraPose pose;
 
 public:
     CCameraBase(IGameObject* p, u8 flags)
@@ -62,27 +51,16 @@ public:
 
     virtual void Load(pcstr section);
 
-    void SetParent(IGameObject* p)
-    {
-        parent = p;
-        VERIFY(p);
-    }
-
     virtual void OnActivate(CCameraBase* old_cam) { ; }
     virtual void OnDeactivate() { ; }
     virtual void Move(int cmd, float val = 0, float factor = 1.0f) {}
     virtual void Update(const Fvector& point, Fvector& noise_angle) {}
     virtual void Get(Fvector& P, Fvector& D, Fvector& N)
     {
-        P.set(vPosition);
-        D.set(vDirection);
-        N.set(vNormal);
-    }
-    virtual void Set(const Fvector& P, const Fvector& D, const Fvector& N)
-    {
-        vPosition.set(P);
-        vDirection.set(D);
-        vNormal.set(N);
+        const Fmatrix view = pose.matrix();
+        P.set(view.c);
+        D.set(view.k);
+        N.set(view.j);
     }
     virtual void Set(float Y, float P, float R)
     {
@@ -93,36 +71,10 @@ public:
 
     virtual float GetWorldYaw() { return 0; }
     virtual float GetWorldPitch() { return 0; }
-    virtual float CheckLimYaw();
-    virtual float CheckLimPitch();
-    virtual float CheckLimRoll();
 
-private: //--#SM+#--
-    float saved_yaw{}, saved_pitch{}, saved_roll{};
-    Fvector vSavedPosition{};
-    Fvector vSavedDirection{};
-    Fvector vSavedNormal{};
-
-public: //--#SM+#--
-    virtual void SaveCamVec()
-    {
-        saved_yaw = yaw;
-        saved_pitch = pitch;
-        saved_roll = roll;
-        vSavedPosition = vPosition;
-        vSavedDirection = vDirection;
-        vSavedNormal = vNormal;
-    }
-    virtual void RestoreCamVec()
-    {
-        yaw = saved_yaw;
-        pitch = saved_pitch;
-        roll = saved_roll;
-        vPosition = vSavedPosition;
-        vDirection = vSavedDirection;
-        vNormal = vSavedNormal;
-    }
-    virtual IGameObject* GetOwner() { return parent; }
+protected:
+    // The view turns this way in the frame the camera is linked to, whose up is the view's vertical.
+    void TakeTurn(const Fmatrix& turn);
 };
 
 inline CCameraBase::~CCameraBase() = default;

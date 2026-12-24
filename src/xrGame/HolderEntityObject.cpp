@@ -120,7 +120,7 @@ void CHolderEntityObject::cam_Update(float dt, float fov)
         OwnerActor()->Orientation().pitch = -Camera()->pitch;
     }
 
-    Camera()->f_fov = fov;
+    Camera()->pose.fov = fov;
     Camera()->Update(P, m_camera_angle);
 }
 

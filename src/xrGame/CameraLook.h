@@ -27,7 +27,7 @@ public:
 
 protected:
     // The camera stands `way` off the point, or as near to that as things around let it: it comes closer at once and goes
-    // back as smoothly as the player has set. By vDirection and vNormal, which are made before.
+    // back as smoothly as the player has set. The view has been turned before.
     void StandOff(const Fvector& point, const Fvector& way);
     void UpdateDistance(const Fvector& point);
 };

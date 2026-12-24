@@ -409,11 +409,7 @@ void CameraRig::run_picture()
 
 void CameraRig::update(const CCameraBase& camera, ViewOf whose)
 {
-    CameraPose pose;
-    pose.position = camera.vPosition;
-    pose.look(camera.vDirection, camera.vNormal);
-    pose.fov = camera.f_fov;
-    pose.aspect = camera.f_aspect;
+    CameraPose pose = camera.pose;
     pose.far_plane = env::frame().weather.far_plane;
     update(pose, &camera, whose, camera.m_Flags.test(CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid));
 }

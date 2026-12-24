@@ -211,15 +211,16 @@ values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it 
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
 `combat/WeaponStats.cpp`.
 
-**What the player sees** is made by one `CameraRig` (`src/xrEngine/camera`), which `CLevel` owns. A camera gives it a
-`CameraPose` - a position, a rotation whose up is free, a lens - once a frame, whoever the player looks through, and the
-rig lays the effects over it in a fixed order: those that move the view, the latest first; a scene that owns the view
-outright; a demo. An effect is added and found at once, may leave from its own update or from a callback, and changes
-the pose by a step in the camera's own frame, never by the world's axes. When a step is lost with its effect, what is left of
-it dies out by an exact spring, so a chain of `.anm` files has no seam and an effect cut short does not jump; another
-camera near by is come to the same way, a far one is a cut. The hands hang on a pose of their own, which only the
-effects with `SetHudAffect` move. Whatever follows a target over time does so by `src/Common/math/Damp.h`, which
-gives one path at any frame rate.
+**What the player sees** is made by one `CameraRig` (`src/xrEngine/camera`), which `CLevel` owns. A camera keeps its yaw
+and pitch in the frame it is linked to - the world's, or that of the thing that carries it - and makes a `CameraPose` of
+them: a position, a rotation whose up is free, the vertical of that frame, a lens. It gives the pose once a frame,
+whoever the player looks through, and the rig lays the effects over it in a fixed order: those that move the view, the
+latest first; a scene that owns the view outright; a demo. An effect is added and found at once, may leave from its own
+update or from a callback, and changes the pose by a step in the camera's own frame, never by the world's axes. When a
+step is lost with its effect, what is left of it dies out by an exact spring, so a chain of `.anm` files has no seam and
+an effect cut short does not jump; another camera near by is come to the same way, a far one is a cut. The hands hang on
+a pose of their own, which only the effects with `SetHudAffect` move. Whatever follows a target over time does so by
+`src/Common/math/Damp.h`, which gives one path at any frame rate.
 
 **Where a camera may stand** is asked of `CameraClearance` (`src/xrGame/player`), never of the physics' world. Once a frame
 it gathers what is around - the level's triangles, the shapes of things' bones, a pillar for each creature on its feet - and

@@ -35,7 +35,7 @@ void CCar::cam_Update(float dt, float fov)
     case ectChase: break;
     case ectFree: break;
     }
-    active_camera->f_fov = fov;
+    active_camera->pose.fov = fov;
     active_camera->Update(P, Da);
 }
 

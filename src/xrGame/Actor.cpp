@@ -950,7 +950,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
     {
         const float k = clampr(m_fall_roll.time / m_fall_roll.duration, 0.f, 1.f);
         const float speed = m_fall_roll.speed_start + (m_fall_roll.speed_end - m_fall_roll.speed_start) * k;
-        Fvector dir = cameras[eacFirstEye]->vDirection;
+        Fvector dir = cameras[eacFirstEye]->pose.forward();
         dir.y = 0.f;
         if (dir.square_magnitude() > EPS_S)
             dir.normalize();
@@ -963,7 +963,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
     {
         if (mstate_real & mcClimb && !cameras[eacFirstEye]->bClampYaw)
             accel.set(0.f, 0.f, 0.f);
-        character_physics_support()->movement()->Calculate(accel, cameras[cam_active]->vDirection, 0, jump, dt, false);
+        character_physics_support()->movement()->Calculate(accel, cameras[cam_active]->pose.forward(), 0, jump, dt, false);
         bool new_border_state = character_physics_support()->movement()->isOutBorder();
         if (m_bOutBorder != new_border_state && Level().CurrentEntity() == this)
         {

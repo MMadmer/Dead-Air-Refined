@@ -233,10 +233,9 @@ float CActor::RoomToLean(const Fmatrix& body, float height, float wanted, float 
 // The eye comes to its place from the middle of the body - up, then aside - and stays where it meets something.
 void CActor::PlaceEye(const Fmatrix& body, float height, float late)
 {
-    CCameraBase& camera = *cam_FirstEye();
-    CameraPose eye = eye_pose(camera.f_fov);
-    eye.position = camera.vPosition;
-    eye.look(camera.vDirection, camera.vNormal);
+    CameraPose& view = cam_FirstEye()->pose;
+    CameraPose eye = view;
+    eye.aspect = Device.fASPECT;
 
     const BoxSweep::Box wanted = eye_box(eye);
     Fvector middle;
@@ -248,7 +247,7 @@ void CActor::PlaceEye(const Fmatrix& body, float height, float late)
     m_around_eye->go(box, wanted.centre - box.centre);
     m_around_eye->keep_off_people(box, eye.forward(), body.j);
     m_around_eye->get_out(box);
-    camera.vPosition.add(box.centre - wanted.centre);
+    view.position.add(box.centre - wanted.centre);
 }
 
 float ik_cam_shift_interpolation = 4.f;
@@ -346,19 +345,20 @@ void CActor::cam_Update(float dt, float fFOV)
 
     CCameraBase* eye = cam_FirstEye();
     eye->Update(point, dangle);
-    eye->f_fov = fFOV;
+    eye->pose.fov = fFOV;
     if (meets_things)
         PlaceEye(xform, CurrentHeight, late);
 
     CCameraBase* C = cam_Active();
     if (C != eye)
     {
-        C->Update(eye->vPosition, dangle);
-        C->f_fov = fFOV;
+        C->Update(eye->pose.position, dangle);
+        C->pose.fov = fFOV;
     }
 
-    fCurAVelocity = vPrevCamDir.sub(eye->vDirection).magnitude() / Device.fTimeDelta;
-    vPrevCamDir = eye->vDirection;
+    const Fvector forward = eye->pose.forward();
+    fCurAVelocity = vPrevCamDir.sub(forward).magnitude() / Device.fTimeDelta;
+    vPrevCamDir = forward;
 
     if (current)
         see_through(*C);
