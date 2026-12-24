@@ -125,7 +125,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
-| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
+| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
 | End | queues are swapped |
 
 So a key reaches the picture of the frame that hears it: the player's turn asks his body for the motion, the steps give
@@ -164,7 +164,8 @@ all others.
 - **Phases.** The first turn comes in the frame after the registration, the second one after a part of the period that
   the number of registration gives: what a load or a squad brings at once does not think at once for ever after.
 - **Threads.** Objects are registered and leave from any thread, in the middle of a turn too. Turns run on the primary
-  thread.
+  thread, the offline life's as well: its update runs the scripts of the game, which reach the news, the map, the
+  sounds and the windows, so there is no line it could work beside.
 
 `dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
 took, since the last call.
@@ -251,7 +252,11 @@ object's class or a part of it. **What has to react to an end** keeps an `Object
 watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
 the object still whole. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
 it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
-keeps references and watches instead overrides neither. Handles are never saved.
+keeps references and watches instead overrides neither. Of the engine's own only the creatures are left there
+(`CEntityAlive` and what is made of it, and a car with a memory), because what they remember of others
+(`CMemoryManager`, the enemies, the corpses, the groups) is made of pointers: whoever makes it of references takes them
+off, and nothing new joins them. The binders stay: `net_Relcase` of a Lua class is a promise to mods. Handles are never
+saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for

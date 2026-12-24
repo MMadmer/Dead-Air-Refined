@@ -242,6 +242,7 @@ target_sources_grouped(
     Platform/File.h
     Platform/Library.h
     Platform/Memory.h
+    Platform/Shortcuts.h
     Platform/System.h
     Platform/Thread.h
 )
@@ -255,6 +256,7 @@ if (WIN32)
         Platform/Windows/Headers.h
         Platform/Windows/Library.cpp
         Platform/Windows/Memory.cpp
+        Platform/Windows/Shortcuts.cpp
         Platform/Windows/StackTrace.cpp
         Platform/Windows/System.cpp
         Platform/Windows/Thread.cpp
@@ -269,6 +271,7 @@ else()
         Platform/Linux/Memory.cpp
         Platform/Linux/Names.cpp
         Platform/Linux/Names.h
+        Platform/Linux/Shortcuts.cpp
         Platform/Linux/StackTrace.cpp
         Platform/Linux/System.cpp
         Platform/Linux/Thread.cpp

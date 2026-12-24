@@ -91,11 +91,6 @@ bool CInventoryBox::net_Spawn(CSE_Abstract* DC)
     return TRUE;
 }
 
-void CInventoryBox::net_Relcase(IGameObject* O)
-{
-    m_inventory.net_Relcase(O);
-    inherited::net_Relcase(O);
-}
 void CInventoryBox::AddAvailableItems(TIItemContainer& items_container) const
 {
     items_container.insert(items_container.end(), Items().begin(), Items().end());

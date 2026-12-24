@@ -576,7 +576,7 @@ public:
     void net_Export(NET_Packet& P) override; // export to server
     bool UsedAI_Locations() override;
     void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return true; }
+    bool hears_farewells() override { return m_memory || inherited::hears_farewells(); }
 
     // Input
     void Control(const ControlIntent& intent) override;

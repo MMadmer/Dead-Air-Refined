@@ -21,6 +21,6 @@ private:
     u32 m_frames{}, m_left{};
 };
 
-// Writes a capture among the logs and says where. False when the file cannot be written.
-bool save(const Capture& capture);
+// Writes a capture among the logs beside the frames and says where in the log. For the primary thread.
+void save(Capture&& capture);
 } // namespace xray::profile

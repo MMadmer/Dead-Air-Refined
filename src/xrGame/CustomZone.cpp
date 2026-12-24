@@ -358,6 +358,10 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     m_fMaxPower = pSettings->read_if_exists<float>(cNameSect(), "max_start_power", Z->m_maxPower);
     m_fAttenuation = pSettings->r_float(cNameSect(), "attenuation");
     m_owner_id = Z->m_owner_id;
+    if (m_owner_id < ObjectTable::no_id)
+        g_objects.watch(u16(m_owner_id), m_owner, MakeDelegate<&CCustomZone::OwnerGone>(this));
+    else
+        m_owner.clear();
     if (m_owner_id != u32(-1))
         m_ttl = Device.dwTimeGlobal + 40000; // 40 sec
     else
@@ -1386,24 +1390,6 @@ void CCustomZone::CreateHit(u16 id_to, u16 id_from, const Fvector& hit_dir, floa
     Hit.whoID = id_from;
     Hit.weaponID = this->ID();
     Level().Post(GameEvent::Hit(id_to, Hit));
-}
-
-void CCustomZone::net_Relcase(IGameObject* O)
-{
-    CGameObject* GO = smart_cast<CGameObject*>(O);
-    auto it = std::find(m_ObjectInfoMap.begin(), m_ObjectInfoMap.end(), GO);
-    if (it != m_ObjectInfoMap.end())
-    {
-        exit_Zone(*it);
-        m_ObjectInfoMap.erase(it);
-    }
-    if (GO->ID() == m_owner_id)
-        m_owner_id = u32(-1);
-
-    if (m_actor_effector && m_actor_effector->m_pActor && m_actor_effector->m_pActor->ID() == GO->ID())
-        m_actor_effector->Stop();
-
-    inherited::net_Relcase(O);
 }
 
 void CCustomZone::enter_Zone(SZoneObjectInfo& io)

@@ -1653,9 +1653,7 @@ float CCar::RefWheelCurTorque()
 }
 void CCar::net_Relcase(IGameObject* O)
 {
-    CExplosive::net_Relcase(O);
     inherited::net_Relcase(O);
-    inventory->net_Relcase(O);
     if (m_memory)
         m_memory->remove_links(O);
 }

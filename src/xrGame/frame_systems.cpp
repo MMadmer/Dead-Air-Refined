@@ -21,7 +21,6 @@
 
 namespace GameFrame
 {
-WorkQueue offline_life{WorkQueue::Order::OneByOne};
 Perception::Sight sight;
 WorkQueue creatures{WorkQueue::Order::ByKey};
 WorkQueue bullets{WorkQueue::Order::OneByOne};
@@ -105,8 +104,7 @@ constexpr System game_systems[]{
     {"bullets", Phase::Beside, [] { bullets.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Bullets | Data::Sounds},
     {"level sounds", Phase::Beside, [] { level_sounds.run(); }, Data::Clock | Data::Objects | Data::Poses | Data::View,
         Data::Sounds},
-    // After the eyes and the paths: what its scripts change in a live creature is for the questions of the next frame.
-    {"offline life", Phase::Beside, [] { offline_life.run(); }, Data::Clock | Data::Objects, Data::Scripts | Data::Offline},
+    // An entity whose class is Lua's reads the state of its object by it.
     {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},
 
     {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},

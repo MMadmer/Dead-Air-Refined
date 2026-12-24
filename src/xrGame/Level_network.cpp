@@ -282,14 +282,10 @@ void CLevel::ClientSave()
 
 void CLevel::net_Update()
 {
-    if (!Server)
+    if (!Server || !m_configured)
         return;
 
-    if (m_configured)
-    {
-        stats.States.Begin();
-        StatesOfFrameToServer();
-        stats.States.End();
-    }
-    Server->Update();
+    stats.States.Begin();
+    StatesOfFrameToServer();
+    stats.States.End();
 }

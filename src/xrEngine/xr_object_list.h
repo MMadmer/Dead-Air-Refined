@@ -48,7 +48,8 @@ private:
     mutable std::shared_mutex objectStateMutex;
     // The objects the next update takes, marked by whatever comes near them, looks at them or draws them.
     IdMarks<no_id> m_crows;
-    // The objects told of every destruction by IGameObject::net_Relcase: the few that hold others by pointers.
+    // The objects told of every destruction by IGameObject::net_Relcase: every creature, for its memory; a car that
+    // remembers what it sees; whatever a script binder is of whose class defines net_Relcase.
     IdMarks<no_id> m_listeners;
     // What the walks over the objects go through: a call may activate, put to sleep or queue an object meanwhile.
     Objects update_snapshot;
