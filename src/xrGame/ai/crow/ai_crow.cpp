@@ -258,8 +258,7 @@ CAI_Crow::ECrowStates CAI_Crow::motion_of_flight() const
 {
     if (m_flight.sits())
         return eSit;
-    constexpr float begins = .12f, ends = .05f;
-    return m_flight.effort() > (st_current == eFlyUp ? ends : begins) ? eFlyUp : eFlyIdle;
+    return m_flight.glides() ? eFlyIdle : eFlyUp;
 }
 
 void CAI_Crow::choose_goal(const float dt)

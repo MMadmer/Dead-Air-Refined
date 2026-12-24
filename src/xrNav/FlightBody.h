@@ -35,6 +35,7 @@ struct FlightModel
     float thrust{}; // m/s2
     float brake{}; // m/s2
     float weight{}; // m/s2: what a climb takes of the thrust and a dive adds to it, straight up and down
+    float upkeep{}; // the share of its thrust that keeps it up on the level; for its effort alone
 
     Rate turn; // of the course to the side
     float lift{}; // m/s2, the most across the course; 0: whatever the turn takes
@@ -122,7 +123,7 @@ public:
     };
     Pose seen() const;
 
-    // The share of its thrust it flies by, 0 to 1: to go faster, to hold its speed as it climbs.
+    // The share of its thrust it flies by, 0 to 1: to keep up, to go faster, to hold its speed as it climbs.
     float effort() const;
 
 private:

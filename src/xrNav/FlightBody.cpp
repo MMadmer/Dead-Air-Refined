@@ -166,6 +166,6 @@ float FlightBody::effort() const
 {
     if (model.thrust <= 0.f)
         return 0.f;
-    return clampr((m_drive + model.weight * _sin(m_now.pitch)) / model.thrust, 0.f, 1.f);
+    return clampr(model.upkeep + (m_drive + model.weight * _sin(m_now.pitch)) / model.thrust, 0.f, 1.f);
 }
 } // namespace Nav

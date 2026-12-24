@@ -24,10 +24,12 @@
 #include "ai/monsters/parts/psy_grip.h"
 #include "ai/monsters/parts/shield.h"
 #include "ai/monsters/parts/stomp.h"
+#include "ai/monsters/parts/swoop.h"
 #include "ai/monsters/parts/telekinesis_part.h"
 #include "ai/monsters/parts/unseen.h"
 #include "ai/monsters/parts/vampirism.h"
 #include "ai/monsters/parts/veil.h"
+#include "ai/monsters/parts/wings.h"
 #include "sound_player.h"
 
 void CreaturePart::add_sound(pcstr line, u32 priority, u32 channels, u32 id) const
@@ -71,10 +73,12 @@ constexpr Kind kinds[] = {
     {"psy_grip", make<PsyGrip>},
     {"shield", make<Shield>},
     {"stomp", make<Stomp>},
+    {"swoop", make<Swoop>},
     {"telekinesis", make<TelekinesisPart>},
     {"unseen", make<Unseen>},
     {"vampirism", make<Vampirism>},
     {"veil", make<Veil>},
+    {"wings", make<Wings>},
 };
 } // namespace
 

@@ -400,6 +400,8 @@ target_sources(xrGame PRIVATE
     doors.h
     doors_manager.cpp
     doors_manager.h
+    drives/fly_drive.cpp
+    drives/fly_drive.h
     drives/ground_drive.cpp
     drives/ground_drive.h
     drives/hover_drive.cpp
@@ -1682,6 +1684,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/shield.h
     ai/monsters/parts/stomp.cpp
     ai/monsters/parts/stomp.h
+    ai/monsters/parts/swoop.cpp
+    ai/monsters/parts/swoop.h
     ai/monsters/parts/telekinesis_part.cpp
     ai/monsters/parts/telekinesis_part.h
     ai/monsters/parts/unseen.cpp
@@ -1690,6 +1694,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/vampirism.h
     ai/monsters/parts/veil.cpp
     ai/monsters/parts/veil.h
+    ai/monsters/parts/wings.cpp
+    ai/monsters/parts/wings.h
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.cpp
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.h
     ai/monsters/poltergeist/poltergeist_state_rest.h

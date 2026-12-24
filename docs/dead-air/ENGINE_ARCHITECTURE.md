@@ -370,8 +370,10 @@ one class for each way of moving, listed in `creature_drive.cpp` and named by th
 body for a frame, puts and turns it, turns its eyes, and says its `BodyFrame` and how fast it goes; `CCustomMonster`
 asks the drive it has now and goes over to another with `move_by()`. `WalkDrive` is a character of the physics on the
 ways of the ground, `HoverDrive` a body over them; both are `GroundDrive`s, which means that the movement manager finds
-the way and keeps it, while the drive alone knows what following it takes. A drive with a space of its own finds its way
-by itself in `move()`.
+the way and keeps it, while the drive alone knows what following it takes. `FlyDrive` is one whose `CFlight` finds the
+way: of the ground it takes the end alone (`CreatureDrive::flight()`, asked by `CGroundRoute`), and a part may lead its
+flyer for a while - `Swoop` an attack, `Wings` a landing, after which the creature goes over to its feet. A drive with
+a space of its own finds its way by itself in `move()`.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 

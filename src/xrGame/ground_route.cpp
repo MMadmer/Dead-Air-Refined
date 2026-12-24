@@ -6,6 +6,7 @@
 
 #include "ai_space.h"
 #include "ai_trace.h"
+#include "creature_drive.h"
 #include "CustomMonster.h"
 #include "detail_path_manager.h"
 #include "frame_systems.h"
@@ -95,10 +96,12 @@ bool CGroundRoute::search()
     return m_found;
 }
 
+bool CGroundRoute::flies() const { return m_movement.object().drive().flight(); }
+
 bool CGroundRoute::find_nodes()
 {
     const auto& [from, to, goes_on, end] = m_question;
-    if (from == m_unreachable_from && to == m_unreachable_to)
+    if (!flies() && from == m_unreachable_from && to == m_unreachable_to)
         return false;
 
     // An end off the level's graph - a creature that stands off it, a goal a script set off it - is a way that is not
@@ -111,6 +114,12 @@ bool CGroundRoute::find_nodes()
             Msg("! Level path: %s asked a path off the level graph (%u -> %u, case %u)",
                 m_movement.object().cName().c_str(), from, to, hit);
         return false;
+    }
+
+    if (flies())
+    {
+        m_nodes = {from, to};
+        return true;
     }
 
     const CRestrictedObject& restrictions = m_movement.restrictions();
@@ -129,7 +138,7 @@ bool CGroundRoute::find_nodes()
 void CGroundRoute::draw(const std::span<const u32> nodes, const u32 begin)
 {
     const CLevelGraph& graph = ai().level_graph();
-    m_line_end = graph.stretch_end(nodes, begin, m_movement.profile().links);
+    m_line_end = flies() ? u32(nodes.size()) - 1 : graph.stretch_end(nodes, begin, m_movement.profile().links);
     const bool to_the_goal = m_line_end + 1 == nodes.size();
 
     const DetailPathManager::SDetailPathWish& wanted = m_movement.detail().wish();
@@ -140,7 +149,10 @@ void CGroundRoute::draw(const std::span<const u32> nodes, const u32 begin)
         m_question.end                  ? *m_question.end :
                                           wanted.m_dest_position;
 
-    m_builder.build(&m_movement.restrictions(), nodes.subspan(begin, m_line_end + 1 - begin));
+    if (flies())
+        m_builder.build_straight(nodes[begin], nodes[m_line_end]);
+    else
+        m_builder.build(&m_movement.restrictions(), nodes.subspan(begin, m_line_end + 1 - begin));
     m_drawn = true;
     AiTrace::put(AiTrace::Event::PathBuilt, m_movement.object().ID(), nodes[m_line_end], u32(line().m_path.size()),
         line().m_failed, 1);

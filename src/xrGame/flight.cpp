@@ -47,6 +47,7 @@ void CFlight::end()
     m_touch.reset();
     m_place = Place::Air;
     m_dodges = 0.f;
+    m_glides = false;
 }
 
 void CFlight::leave_perch()
@@ -145,12 +146,14 @@ void CFlight::turn(const CGameObject& object)
 
     if (Nav::Stoop* const stoop = std::get_if<Nav::Stoop>(&m_task))
     {
-        // Down it goes by sight, and up again by its way as soon as something stands before it.
+        // Down it goes by sight; what stands before it on its way up ends the attack.
         const Fvector between = Fvector().sub(m_prey.position, now.position);
         if (stoop->phase() == Phase::Dive &&
             stands_before(now.position, between, between.magnitude() - m_size.radius))
             stoop->break_off(now);
-        if (stoop->phase() == Phase::PullOut && stands_before(now.position, now.course(), now.speed + m_size.radius))
+        const Phase phase = stoop->phase();
+        if ((phase == Phase::Climb || phase == Phase::Turn || phase == Phase::PullOut) &&
+            stands_before(now.position, now.course(), now.speed + m_size.radius))
         {
             const Fvector wall = Fvector().add(now.position, now.course());
             Fvector away = Nav::place_aside(now.position, now.course(), wall, body.model.fastest);
@@ -176,6 +179,9 @@ void CFlight::move(const float time)
     }
     else if (m_touch)
         touch(time);
+
+    constexpr float begins = .05f, ends = .12f;
+    m_glides = in_air() && effort() < (m_glides ? ends : begins);
 }
 
 Nav::FlightOrder CFlight::towards(const Nav::FlightState& self, const Goal& goal)

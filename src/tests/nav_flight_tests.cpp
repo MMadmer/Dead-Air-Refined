@@ -250,6 +250,10 @@ TEST(nav_flight, effort_tells_a_climb_from_a_glide)
     CHECK(effort_to(60.f) > .4f, "%f", effort_to(60.f));
     CHECK(effort_to(-60.f) < .05f, "%f", effort_to(-60.f));
     CHECK(effort_to(0.f) < .15f, "%f", effort_to(0.f));
+
+    body.model.upkeep = .3f;
+    CHECK_NEAR(effort_to(0.f), .3f, .15f, "%f", effort_to(0.f));
+    CHECK(effort_to(-60.f) < .05f, "%f", effort_to(-60.f));
 }
 
 TEST(nav_flight, a_bird_circles_a_place)

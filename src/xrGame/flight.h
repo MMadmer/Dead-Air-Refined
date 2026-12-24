@@ -74,6 +74,8 @@ public:
     float speed() const { return body.now().speed; }
     float climb() const { return body.now().velocity().y; }
     float effort() const;
+    // Its wings are still: it takes next to no effort.
+    bool glides() const { return m_glides; }
 
 private:
     struct Landing
@@ -106,6 +108,7 @@ private:
     Nav::Stoop::Prey m_prey{};
     Fvector m_aside{};
     float m_dodges{}; // s
+    bool m_glides{};
 
     void take(const Task& task);
     void leave_perch();
