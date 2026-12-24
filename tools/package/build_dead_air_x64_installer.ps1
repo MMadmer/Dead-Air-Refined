@@ -16,7 +16,7 @@ param(
     [string]$ContentManifest,
     # Where the installer, the archives and the payload trees land. A QA build against a
     # synthetic content set points this elsewhere, so it can never overwrite the release
-    # build of the same version.
+    # build of the same version. Such a build is no release: it needs no profile and leaves no record.
     [string]$ArtifactDirectory
 )
 
@@ -279,6 +279,9 @@ if ($manifestDifference) {
 }
 
 Invoke-ReleaseTool programs $updater $launcher
+if (-not $ArtifactDirectory) {
+    Invoke-ReleaseTool profile
+}
 
 # The content manifest is the trust root: it ships inside every payload and everything afterwards
 # measures the installation against it. No default and no fallback - a build that cannot find it
@@ -364,8 +367,10 @@ if (-not $SkipArchive) {
     $assets += Get-Item -LiteralPath $archivePath, $packPath
 }
 # What the release was made from, and the symbols its crash reports are read with. Neither is published.
-Invoke-ReleaseTool symbols @ownPrograms
-Invoke-ReleaseTool record (Join-Path $artifactRoot "$packageName-release.json") @($assets.FullName) --payload $payloadRoot
+if (-not $ArtifactDirectory) {
+    Invoke-ReleaseTool symbols @ownPrograms
+    Invoke-ReleaseTool record (Join-Path $artifactRoot "$packageName-release.json") @($assets.FullName) --payload $payloadRoot
+}
 
 $checksums = $assets |
     Sort-Object Name |

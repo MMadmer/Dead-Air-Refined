@@ -261,7 +261,7 @@ an ordinary rebuild is incremental and a repeated run does no work.
 
 A Release build uses the profile of the game at work when the tree has one (`build\profile\xrEngine.pgd`, made by
 `tools\build\train_profile.ps1` on a machine with the game installed). Without it the program is the same, only laid
-out as the compiler guesses.
+out as the compiler guesses; a release is packaged only with the profile whose hash `tools\build\profile.txt` names.
 
 `python tools/check.py` proves a change: every check of the repository, of which it runs those whose files changed.
 

@@ -5,6 +5,7 @@
     python tools/package/release.py stamp <file> ...          the time of the release on files that go into an installer
     python tools/package/release.py payload <folder>          its update-manifest.txt, and that time on all of its files
     python tools/package/release.py zip <folder> <archive>    the payload as the archive for a manual installation
+    python tools/package/release.py profile                   the profile of the Release program is the committed one
     python tools/package/release.py programs <program> ...    programs that run alone import no library of the compiler
     python tools/package/release.py symbols <program> ...     programs and their .pdb, kept in artifacts/symbols
     python tools/package/release.py record <json> <asset> ... --payload <folder>
@@ -35,7 +36,7 @@ import pe  # noqa: E402
 STORE = ROOT / "artifacts/symbols"
 MANIFEST = "update-manifest.txt"
 # Where what ships comes from.
-SOURCES = ("CMakeLists.txt", "CMakePresets.json", "cmake", "src", "Externals", "sdk", "res", "packaging", "addons", "build/profile")
+SOURCES = ("CMakeLists.txt", "CMakePresets.json", "cmake", "src", "Externals", "sdk", "res", "packaging", "addons", "tools/build")
 
 
 def git(*arguments):
@@ -102,6 +103,18 @@ def archive(options):
     print(f"{options.archive.name}: {options.archive.stat().st_size} bytes")
 
 
+@functools.lru_cache(None)
+def profile():
+    """The hash of the profile the Release program is laid out by, which is the one the commit names."""
+    named = re.search(r"(?m)^sha256 = ([0-9a-f]{64})$", (ROOT / "tools/build/profile.txt").read_text("utf-8"))[1]
+    made = ROOT / "build/profile/xrEngine.pgd"
+    if not made.is_file():
+        raise SystemExit(f"There is no {made}: the program is laid out as the compiler guesses. Run tools/build/train_profile.ps1")
+    if digest(made) != named:
+        raise SystemExit(f"{made} is not the profile tools/build/profile.txt names: commit the one, or bring the other")
+    return named
+
+
 def programs(options):
     for path in options.program:
         program = pe.Program(path)
@@ -162,6 +175,7 @@ def record(options):
         "changed": changed(),
         "submodules": {row.split()[1]: row.split()[0].lstrip("+-U") for row in git("submodule", "status", "--recursive").splitlines()},
         "toolset": toolset(),
+        "profile": profile(),
         "tools": {"python": platform.python_version(), "zlib": zlib.ZLIB_RUNTIME_VERSION},
         "assets": {path.name: {"size": path.stat().st_size, "sha256": digest(path)} for path in sorted(options.asset)},
         "payload": held,
@@ -186,6 +200,7 @@ def main():
     mode.add_argument("folder", type=Path)
     mode.add_argument("archive", type=Path)
     mode.set_defaults(run=archive)
+    modes.add_parser("profile").set_defaults(run=lambda options: profile())
     for name, run in (("programs", programs), ("symbols", symbols)):
         mode = modes.add_parser(name)
         mode.add_argument("program", type=Path, nargs="+")
