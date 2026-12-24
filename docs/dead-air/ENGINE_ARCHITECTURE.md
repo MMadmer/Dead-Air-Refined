@@ -270,6 +270,30 @@ navigation space, senses, a brain and abilities. The navigation spaces - the lev
 flight, a graph of surfaces for crawlers, clearances for vehicles - answer the same queries with the same tickets and
 hand out `MotionTarget`s. **A flyer, a crawler and a driver are combinations of these parts**, described by a section.
 
+**A way** is asked for and answered (`src/xrNav`, a module that knows no game):
+
+- `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by, how many nodes it may
+  see - with the nodes of the way. The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph;
+  another space is another class, and what asks does not change.
+- `Nav::Profile` is what a creature is to the ways: its space and the kinds of links it goes by (`nav_links` of its
+  section; none unless it says so).
+- `Nav::Service` holds the questions (`GameFrame::paths`). A creature has one `Nav::Agent` for each thing it asks for: it
+  asks on the game thread and gets a ticket, `solve` runs on a worker beside the picture - in slices over several frames
+  when it is long -, and `answer` comes on the game thread in the phase End, in the order of asking. So nothing a
+  creature goes by changes while somebody reads it, nobody waits, and a question asked anew or given up is answered to
+  nobody. An agent's `Patience` says how long who found no way is not heard. What must have its way in this very call
+  solves it itself and tells the service how it ended.
+- A path is `Nav::PathPoint`s: a place, its node, the speed's index and the up of a body there. `Nav::advance` goes along
+  it by a distance, `Nav::ahead` looks where a distance leads, `Nav::target_of` makes the `MotionTarget` of a step.
+- `Nav::Mover` takes the body there and answers where it came: `CGroundMover` is the character of the physics. Following
+  a path and moving a body know nothing of each other.
+- `Nav::Crossing` is a body's place on a link by the time since it began. The line of a way ends where a link begins; the
+  body is led over it and asks for the line past it (`CMovementManager::begin_crossing`).
+
+`CGroundRoute` puts these together for what walks: the nodes from the ground's space, the line over them from
+`CDetailPathBuilder`, both on the worker, both taken at once. The goal is read when the way is asked for, the wish when
+the work begins; what a script changes in them after that leaves the answer not actual, and the creature asks again.
+
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a
 turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.

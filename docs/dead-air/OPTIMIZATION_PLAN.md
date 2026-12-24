@@ -123,8 +123,8 @@ oracle, fire and wind probes, foot IK, the character controller.
    footprint of the hot eight.
 6. **Same treatments for `xrCDB_box.cpp` and `xrCDB_frustum.cpp`**, which
    share the shape of the ray collider.
-7. **`Intersect.hpp`.** `TestRayTri`, `TestRayTri2`, `TestSphereTri`,
-   `TestBBoxTri` are used from `ai/perception` (AI sight), `SkeletonX` (hit
+7. **`Intersect.hpp`.** `TestRayTri`, `TestRayTri2`, `TestSphereTri`
+   are used from `ai/perception` (AI sight), `SkeletonX` (hit
    detection), `PHCharacter`/`PHSimpleCharacter` (per-frame character
    collision), `DetailManager`. Remove the repeated recomputation inside them
    and give the `Fvector**` and `Fvector*` overloads one shared body instead of
@@ -191,7 +191,7 @@ oracle, fire and wind probes, foot IK, the character controller.
 2. **`sight_manager.cpp`, `enemy_manager.cpp`, `agent_enemy_manager.cpp`,
    `cover_evaluators.cpp`, `smart_cover_evaluators.cpp`** - the same pattern:
    per-candidate loops that recompute an invariant per iteration. Tier A.
-3. **`detail_path_manager_smooth.cpp`** - curve fitting for every moving NPC.
+3. **`detail_path_builder.cpp`** - curve fitting for every moving NPC.
    Tier A.
 4. **`sound_memory_manager.cpp`, `visual_memory_manager`** - the memory
    containers are linearly scanned on every update. Tier A.
@@ -202,9 +202,7 @@ oracle, fire and wind probes, foot IK, the character controller.
 
 1. **`CControl_Manager` dispatch** - per-tick virtual dispatch over every active
    control element, with the element list rebuilt more often than it changes.
-2. **`control_manager_custom.cpp`, `control_jump.cpp`** and the
-   `monster_state_*_inline.h` templates, instantiated per species so any
-   redundancy is multiplied by the bestiary.
+2. **`control_manager_custom.cpp`, `control_jump.cpp`**.
 
 ## Stage 6 - foot IK
 

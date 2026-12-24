@@ -528,7 +528,8 @@ Fvector CAI_Rat::get_next_target_point()
 
     if (Position().distance_to(ai().level_graph().vertex_position(vertex->data().level_vertex_id())) < 1.5f)
     {
-        monster_squad().get_squad(this)->SetLeader(this);
+        if (CMonsterSquad* squad = monster_squad().get_squad(this))
+            squad->SetLeader(this);
 
         m_current_way_point++;
 

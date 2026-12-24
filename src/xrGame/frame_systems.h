@@ -7,6 +7,7 @@
 
 #include "xrEngine/pure.h"
 #include "xrEngine/Frame/WorkQueue.h"
+#include "xrNav/Service.h"
 
 #include "ai/perception/sight.h"
 
@@ -20,6 +21,9 @@ extern Perception::Sight sight; // the eyes that look this frame
 extern WorkQueue creatures; // hands, voices and paths; the key is the creature
 extern WorkQueue bullets; // their flight, and the waves of the blasts
 extern WorkQueue level_sounds;
+
+// The ways of the creatures: found in their queue, handed out at the end of the frame.
+extern Nav::Service paths;
 
 // Windows with a life of their own: what is dragged, then the scenes of the tutorials.
 enum WindowDepth : int

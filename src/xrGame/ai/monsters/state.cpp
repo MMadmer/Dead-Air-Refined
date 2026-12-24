@@ -1,115 +1,296 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #include "StdAfx.h"
-#include "xrGame/ai/monsters/state.h"
 
-xr_string make_xrstr(EMonsterState state) noexcept
+#include "ai/monsters/state.h"
+#include "ai/monsters/state_monster.h"
+
+#include <algorithm>
+#include <atomic>
+
+namespace
 {
-    switch (state)
+struct StateName
+{
+    EMonsterState state;
+    pcstr name;
+};
+
+// The words a config names a state by: never renamed.
+constexpr StateName names_of_states[] = {
+    {eStateRest, "Rest"},
+    {eStateRest_WalkGraphPoint, "Rest_WalkGraphPoint"},
+    {eStateRest_Idle, "Rest_Idle"},
+    {eStateRest_Fun, "Rest_Fun"},
+    {eStateRest_Sleep, "Rest_Sleep"},
+    {eStateRest_MoveToHomePoint, "Rest_MoveToHomePoint"},
+    {eStateRest_WalkToCover, "Rest_WalkToCover"},
+    {eStateRest_LookOpenPlace, "Rest_LookOpenPlace"},
+    {eStateEat, "Eat"},
+    {eStateEat_CorpseApproachRun, "Eat_CorpseApproachRun"},
+    {eStateEat_CorpseApproachWalk, "Eat_CorpseApproachWalk"},
+    {eStateEat_CheckCorpse, "Eat_CheckCorpse"},
+    {eStateEat_Eat, "Eat_Eat"},
+    {eStateEat_WalkAway, "Eat_WalkAway"},
+    {eStateEat_Rest, "Eat_Rest"},
+    {eStateEat_Drag, "Eat_Drag"},
+    {eStateAttack, "Attack"},
+    {eStateAttack_Run, "Attack_Run"},
+    {eStateAttack_Melee, "Attack_Melee"},
+    {eStateAttack_RunAttack, "Attack_RunAttack"},
+    {eStateAttack_RunAway, "Attack_RunAway"},
+    {eStateAttack_FindEnemy, "Attack_FindEnemy"},
+    {eStateAttack_Steal, "Attack_Steal"},
+    {eStateAttack_AttackHidden, "Attack_AttackHidden"},
+    {eStateAttack_Hide, "Attack_Hide"},
+    {eStateAttack_HideInCover, "Attack_HideInCover"},
+    {eStateAttack_MoveOut, "Attack_MoveOut"},
+    {eStateAttack_CampInCover, "Attack_CampInCover"},
+    {eStateAttack_ControlFire, "Attack_ControlFire"},
+    {eStateAttack_ControlTube, "Attack_ControlTube"},
+    {eStateAttack_HideInCoverLite, "Attack_HideInCoverLite"},
+    {eStateAttackCamp, "AttackCamp"},
+    {eStateAttackCamp_Hide, "AttackCamp_Hide"},
+    {eStateAttackCamp_Camp, "AttackCamp_Camp"},
+    {eStateAttackCamp_StealOut, "AttackCamp_StealOut"},
+    {eStateAttack_Psy, "Attack_Psy"},
+    {eStateAttack_Attack_On_Run, "Attack_OnTheRun"},
+    {eStateAttack_MoveToHomePoint, "Attack_MoveToHomePoint"},
+    {eStateAttack_HomePoint_Hide, "Attack_HomePoint_Hide"},
+    {eStateAttack_HomePoint_Camp, "Attack_HomePoint_Camp"},
+    {eStateAttack_HomePoint_LookOpenPlace, "Attack_HomePoint_LookOpenPlace"},
+    {eStatePanic, "Panic"},
+    {eStatePanic_Run, "Panic_Run"},
+    {eStatePanic_FaceUnprotectedArea, "Panic_FaceUnprotectedArea"},
+    {eStatePanic_MoveToHomePoint, "Panic_MoveToHomePoint"},
+    {eStatePanic_HomePoint_Hide, "Panic_HomePoint_Hide"},
+    {eStatePanic_HomePoint_LookOpenPlace, "Panic_HomePoint_LookOpenPlace"},
+    {eStatePanic_HomePoint_Camp, "Panic_HomePoint_Camp"},
+    {eStateHitted, "Hitted"},
+    {eStateHitted_Hide, "Hitted_Hide"},
+    {eStateHitted_MoveOut, "Hitted_MoveOut"},
+    {eStateHitted_Home, "Hitted_Home"},
+    {eStateHearDangerousSound, "HearDangerousSound"},
+    {eStateHearDangerousSound_Hide, "HearDangerousSound_Hide"},
+    {eStateHearDangerousSound_FaceOpenPlace, "HearDangerousSound_FaceOpenPlace"},
+    {eStateHearDangerousSound_StandScared, "HearDangerousSound_StandScared"},
+    {eStateHearDangerousSound_Home, "HearDangerousSound_Home"},
+    {eStateHearInterestingSound, "HearInterestingSound"},
+    {eStateHearInterestingSound_MoveToDest, "HearInterestingSound_MoveToDest"},
+    {eStateHearInterestingSound_LookAround, "HearInterestingSound_LookAround"},
+    {eStateControlled, "Controlled"},
+    {eStateControlled_Follow, "Controlled_Follow"},
+    {eStateControlled_Attack, "Controlled_Attack"},
+    {eStateControlled_Follow_Wait, "Controlled_Follow_Wait"},
+    {eStateControlled_Follow_WalkToObject, "Controlled_Follow_WalkToObject"},
+    {eStateThreaten, "Threaten"},
+    {eStateFindEnemy, "FindEnemy"},
+    {eStateFindEnemy_Run, "FindEnemy_Run"},
+    {eStateFindEnemy_LookAround, "FindEnemy_LookAround"},
+    {eStateFindEnemy_Angry, "FindEnemy_Angry"},
+    {eStateFindEnemy_WalkAround, "FindEnemy_WalkAround"},
+    {eStateFindEnemy_LookAround_MoveToPoint, "FindEnemy_LookAround_MoveToPoint"},
+    {eStateFindEnemy_LookAround_LookAround, "FindEnemy_LookAround_LookAround"},
+    {eStateFindEnemy_LookAround_TurnToPoint, "FindEnemy_LookAround_TurnToPoint"},
+    {eStateSquad, "Squad"},
+    {eStateSquad_Rest, "Squad_Rest"},
+    {eStateSquad_RestFollow, "Squad_RestFollow"},
+    {eStateSquad_Rest_Idle, "Squad_Rest_Idle"},
+    {eStateSquad_Rest_WalkAroundLeader, "Squad_Rest_WalkAroundLeader"},
+    {eStateSquad_RestFollow_Idle, "Squad_RestFollow_Idle"},
+    {eStateSquad_RestFollow_WalkToPoint, "Squad_RestFollow_WalkToPoint"},
+    {eStateCustom, "Custom"},
+    {eStateBurerScanning, "BurerScanning"},
+    {eStateCustomMoveToRestrictor, "CustomMoveToRestrictor"},
+    {eStateSmartTerrainTask, "SmartTerrainTask"},
+    {eStateSmartTerrainTaskGamePathWalk, "SmartTerrainTaskGamePathWalk"},
+    {eStateSmartTerrainTaskLevelPathWalk, "SmartTerrainTaskLevelPathWalk"},
+    {eStateSmartTerrainTaskWaitCapture, "SmartTerrainTaskWaitCapture"},
+    {eStateCustom_Vampire, "Custom_Vampire"},
+    {eStateVampire_ApproachEnemy, "Vampire_ApproachEnemy"},
+    {eStateVampire_Execute, "Vampire_Execute"},
+    {eStateVampire_RunAway, "Vampire_RunAway"},
+    {eStateVampire_Hide, "Vampire_Hide"},
+    {eStateBurerAttack_Tele, "BurerAttack_Tele"},
+    {eStateBurerAttack_Gravi, "BurerAttack_Gravi"},
+    {eStateBurerAttack_RunAround, "BurerAttack_RunAround"},
+    {eStateBurerAttack_FaceEnemy, "BurerAttack_FaceEnemy"},
+    {eStateBurerAttack_Melee, "BurerAttack_Melee"},
+    {eStateBurerAttack_Shield, "BurerAttack_Shield"},
+    {eStateBurerAttack_AntiAim, "BurerAttack_AntiAim"},
+    {eStatePredator_MoveToCover, "Predator_MoveToCover"},
+    {eStatePredator_LookOpenPlace, "Predator_LookOpenPlace"},
+    {eStatePredator_Camp, "Predator_Camp"},
+    {eStatePredator, "Predator"},
+};
+} // namespace
+
+pcstr state_name(u32 state) noexcept
+{
+    for (const StateName& known : names_of_states)
+        if (known.state == state)
+            return known.name;
+    return "Unknown";
+}
+
+u32 state_by_name(std::string_view name) noexcept
+{
+    for (const StateName& known : names_of_states)
+        if (name == known.name)
+            return known.state;
+    return u32(eStateUnknown);
+}
+
+xr_string make_xrstr(EMonsterState state) noexcept { return state_name(state); }
+
+void CState::reinit()
+{
+    if (CState* current = get_state_current())
+        current->critical_finalize();
+
+    for (const StateChild& child : m_children)
+        child.state->reinit();
+
+    reset();
+}
+
+void CState::load(Skills::Overlay& overlay)
+{
+    for (const StateChild& child : m_children)
+        child.state->load(overlay);
+}
+
+void CState::initialize()
+{
+    time_state_started = Device.dwTimeGlobal;
+
+    // nothing runs below yet: the first update chooses
+    current_substate = u32(-1);
+    prev_substate = u32(-1);
+}
+
+void CState::execute()
+{
+    VERIFY(object->g_Alive());
+    check_force_state();
+
+    if (current_substate == u32(-1))
     {
-    case eGlobalState: return "eGlobalState";
-    case eStateRest: return "Rest";
-    case eStateRest_WalkGraphPoint: return "Rest_WalkGraphPoint";
-    case eStateRest_Idle: return "Rest_Idle";
-    case eStateRest_Fun: return "Rest_Fun";
-    case eStateRest_Sleep: return "Rest_Sleep";
-    case eStateRest_MoveToHomePoint: return "Rest_MoveToHomePoint";
-    case eStateRest_WalkToCover: return "Rest_WalkToCover";
-    case eStateRest_LookOpenPlace: return "Rest_LookOpenPlace";
-    case eStateEat: return "Eat";
-    case eStateEat_CorpseApproachRun: return "Eat_CorpseApproachRun";
-    case eStateEat_CorpseApproachWalk: return "Eat_CorpseApproachWalk";
-    case eStateEat_CheckCorpse: return "Eat_CheckCorpse";
-    case eStateEat_Eat: return "Eat_Eat";
-    case eStateEat_WalkAway: return "Eat_WalkAway";
-    case eStateEat_Rest: return "Eat_Rest";
-    case eStateEat_Drag: return "Eat_Drag";
-    case eStateAttack: return "Attack";
-    case eStateAttack_Run: return "Attack_Run";
-    case eStateAttack_Melee: return "Attack_Melee";
-    case eStateAttack_RunAttack: return "Attack_RunAttack";
-    case eStateAttack_RunAway: return "Attack_RunAway";
-    case eStateAttack_FindEnemy: return "Attack_FindEnemy";
-    case eStateAttack_Steal: return "Attack_Steal";
-    case eStateAttack_AttackHidden: return "Attack_AttackHidden";
-    case eStateAttack_Hide: return "Attack_Hide";
-    case eStateAttack_HideInCover: return "Attack_HideInCover";
-    case eStateAttack_MoveOut: return "Attack_MoveOut";
-    case eStateAttack_CampInCover: return "Attack_CampInCover";
-    case eStateAttack_ControlFire: return "Attack_ControlFire";
-    case eStateAttack_ControlTube: return "Attack_ControlTube";
-    case eStateAttack_HideInCoverLite: return "Attack_HideInCoverLite";
-    case eStateAttackCamp: return "AttackCamp";
-    case eStateAttackCamp_Hide: return "AttackCamp_Hide";
-    case eStateAttackCamp_Camp: return "AttackCamp_Camp";
-    case eStateAttackCamp_StealOut: return "AttackCamp_StealOut";
-    case eStateAttack_Psy: return "Attack_Psy";
-    case eStateAttack_MoveToHomePoint: return "Attack_MoveToHomePoint";
-    case eStateAttack_HomePoint_Hide: return "Attack_HomePoint_Hide";
-    case eStateAttack_HomePoint_Camp: return "Attack_HomePoint_Camp";
-    case eStateAttack_HomePoint_LookOpenPlace: return "Attack_HomePoint_LookOpenPlace";
-    case eStatePanic: return "Panic";
-    case eStatePanic_Run: return "Panic_Run";
-    case eStatePanic_FaceUnprotectedArea: return "Panic_FaceUnprotectedArea";
-    case eStatePanic_MoveToHomePoint: return "Panic_MoveToHomePoint";
-    case eStatePanic_HomePoint_Hide: return "Panic_HomePoint_Hide";
-    case eStatePanic_HomePoint_LookOpenPlace: return "Panic_HomePoint_LookOpenPlace";
-    case eStatePanic_HomePoint_Camp: return "Panic_HomePoint_Camp";
-    case eStateHitted: return "Hitted";
-    case eStateHitted_Hide: return "Hitted_Hide";
-    case eStateHitted_MoveOut: return "Hitted_MoveOut";
-    case eStateHitted_Home: return "Hitted_Home";
-    case eStateHearDangerousSound: return "HearDangerousSound";
-    case eStateHearDangerousSound_Hide: return "HearDangerousSound_Hide";
-    case eStateHearDangerousSound_FaceOpenPlace: return "HearDangerousSound_FaceOpenPlace";
-    case eStateHearDangerousSound_StandScared: return "HearDangerousSound_StandScared";
-    case eStateHearDangerousSound_Home: return "HearDangerousSound_Home";
-    case eStateHearInterestingSound: return "HearInterestingSound";
-    case eStateHearInterestingSound_MoveToDest: return "HearInterestingSound_MoveToDest";
-    case eStateHearInterestingSound_LookAround: return "HearInterestingSound_LookAround";
-    case eStateControlled: return "Controlled";
-    case eStateControlled_Follow: return "Controlled_Follow";
-    case eStateControlled_Attack: return "Controlled_Attack";
-    case eStateControlled_Follow_Wait: return "Controlled_Follow_Wait";
-    case eStateControlled_Follow_WalkToObject: return "Controlled_Follow_WalkToObject";
-    case eStateThreaten: return "Threaten";
-    case eStateFindEnemy: return "FindEnemy";
-    case eStateFindEnemy_Run: return "FindEnemy_Run";
-    case eStateFindEnemy_LookAround: return "FindEnemy_LookAround";
-    case eStateFindEnemy_Angry: return "FindEnemy_Angry";
-    case eStateFindEnemy_WalkAround: return "FindEnemy_WalkAround";
-    case eStateFindEnemy_LookAround_MoveToPoint: return "FindEnemy_LookAround_MoveToPoint";
-    case eStateFindEnemy_LookAround_LookAround: return "FindEnemy_LookAround_LookAround";
-    case eStateFindEnemy_LookAround_TurnToPoint: return "FindEnemy_LookAround_TurnToPoint";
-    case eStateSquad: return "Squad";
-    case eStateSquad_Rest: return "Squad_Rest";
-    case eStateSquad_RestFollow: return "Squad_RestFollow";
-    case eStateSquad_Rest_Idle: return "Squad_Rest_Idle";
-    case eStateSquad_Rest_WalkAroundLeader: return "Squad_Rest_WalkAroundLeader";
-    case eStateSquad_RestFollow_Idle: return "Squad_RestFollow_Idle";
-    case eStateSquad_RestFollow_WalkToPoint: return "Squad_RestFollow_WalkToPoint";
-    case eStateCustom: return "Custom";
-    case eStateBurerScanning: return "BurerScanning";
-    case eStateCustomMoveToRestrictor: return "CustomMoveToRestrictor";
-    case eStateSmartTerrainTask: return "SmartTerrainTask";
-    case eStateSmartTerrainTaskGamePathWalk: return "SmartTerrainTaskGamePathWalk";
-    case eStateSmartTerrainTaskLevelPathWalk: return "SmartTerrainTaskLevelPathWalk";
-    case eStateSmartTerrainTaskWaitCapture: return "SmartTerrainTaskWaitCapture";
-    case eStateCustom_Vampire: return "Custom_Vampire";
-    case eStateVampire_ApproachEnemy: return "Vampire_ApproachEnemy";
-    case eStateVampire_Execute: return "Vampire_Execute";
-    case eStateVampire_RunAway: return "Vampire_RunAway";
-    case eStateVampire_Hide: return "Vampire_Hide";
-    case eStateBurerAttack_Tele: return "BurerAttack_Tele";
-    case eStateBurerAttack_Gravi: return "BurerAttack_Gravi";
-    case eStateBurerAttack_RunAround: return "BurerAttack_RunAround";
-    case eStateBurerAttack_FaceEnemy: return "BurerAttack_FaceEnemy";
-    case eStateBurerAttack_Melee: return "BurerAttack_Melee";
-    case eStateBurerAttack_Shield: return "BurerAttack_Shield";
-    case eStateBurerAttack_AntiAim: return "BurerAttack_AntiAim";
-    case eStatePredator_MoveToCover: return "Predator_MoveToCover";
-    case eStatePredator_LookOpenPlace: return "Predator_LookOpenPlace";
-    case eStatePredator_Camp: return "Predator_Camp";
-    case eStatePredator: return "Predator";
-    case eStateUnknown: return "Unknown";
-    default: return "Undefined State";
+        reselect_state();
+
+#ifdef DEBUG
+        if (current_substate == u32(-1))
+        {
+            debug::text_tree tree;
+            object->add_debug_info(tree);
+            debug::log_text_tree(tree);
+            VERIFY(current_substate != u32(-1));
+        }
+#endif
+    }
+
+    CState* const state = get_state_current();
+    if (!state)
+        return;
+    state->execute();
+
+    prev_substate = current_substate;
+
+    if (state->check_completion())
+    {
+        state->finalize();
+        current_substate = u32(-1);
     }
 }
+
+void CState::finalize() { reset(); }
+
+void CState::critical_finalize()
+{
+    if (CState* current = get_state_current())
+        current->critical_finalize();
+    reset();
+}
+
+void CState::reset()
+{
+    current_substate = u32(-1);
+    prev_substate = u32(-1);
+    time_state_started = 0;
+}
+
+void CState::select_state(u32 new_state_id)
+{
+    if (current_substate == new_state_id)
+        return;
+    AiTrace::put(AiTrace::Event::State, object->ID(), new_state_id, current_substate);
+
+    if (CState* previous = get_state_current())
+        previous->critical_finalize();
+
+    // A state that is not in the tree is refused: nothing runs until the next choice.
+    CState* const state = get_state(new_state_id);
+    current_substate = state ? new_state_id : u32(-1);
+    if (!state)
+        return;
+
+    setup_substates();
+    state->initialize();
+}
+
+CState* CState::find_state(u32 state_id) const
+{
+    const auto found = std::ranges::find(m_children, state_id, &StateChild::id);
+    return found == m_children.end() ? nullptr : found->state;
+}
+
+CState* CState::get_state(u32 state_id) const
+{
+    if (CState* state = find_state(state_id))
+        return state;
+
+    static std::atomic<u32> refused{};
+    const u32 count = ++refused;
+    if (count <= 5 || !(count % 200))
+        Msg("! Monster FSM: [%s] has no state [%s] (%x) here - refused (case %u)", object->cNameSect().c_str(),
+            state_name(state_id), state_id, count);
+    return nullptr;
+}
+
+CState* CState::get_state_current() const
+{
+    return current_substate == u32(-1) ? nullptr : get_state(current_substate);
+}
+
+EMonsterState CState::get_state_type() const
+{
+    const CState* const state = get_state_current();
+    if (!state)
+        return eStateUnknown;
+
+    const EMonsterState below = state->get_state_type();
+    return below == eStateUnknown ? EMonsterState(current_substate) : below;
+}
+
+bool CState::check_control_start_conditions(ControlCom::EControlType type)
+{
+    CState* const state = get_state_current();
+    return !state || state->check_control_start_conditions(type);
+}
+
+#ifdef DEBUG
+void CState::add_debug_info(debug::text_tree& root_s) const
+{
+    if (m_children.empty())
+    {
+        root_s.add_line("Current");
+        return;
+    }
+    for (const StateChild& child : m_children)
+    {
+        debug::text_tree& state_s = root_s.add_line(EMonsterState(child.id));
+        if (current_substate == child.id)
+            child.state->add_debug_info(state_s);
+    }
+}
+#endif

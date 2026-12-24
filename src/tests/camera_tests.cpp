@@ -344,6 +344,14 @@ TEST(camera, a_lost_step_dies_out_and_a_chain_has_no_seam)
         bench.frame();
         CHECK_NEAR(bench.rig.Position().x, 0.1f, 1e-4f);
     }
+
+    // What one does in the frame it ends in is not seen.
+    auto* last = static_cast<Shake*>(bench.rig.GetCamEffector(shake_type));
+    last->move.set(5.f, 0.f, 0.f);
+    last->ends = true;
+    bench.frame();
+    const float left = bench.rig.Position().x;
+    CHECK(left > 0.05f && left < 0.1f + 1e-4f, "%f", left);
 }
 
 TEST(camera, the_hands_go_with_the_effects_that_take_them)

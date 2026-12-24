@@ -213,7 +213,7 @@ bool CAI_Rat::net_Spawn(CSE_Abstract* DC)
     if (!CEatableItem::net_Spawn(DC))
         return (FALSE);
 
-    monster_squad().register_member((u8)g_Team(), (u8)g_Squad(), (u8)g_Group(), this);
+    monster_squad().register_member(this);
 
     // personal characteristics
     movement().m_body.current.yaw = movement().m_body.target.yaw = -tpSE_Rat->o_torso.yaw;
@@ -309,7 +309,30 @@ void CAI_Rat::net_Destroy()
 {
     inherited::net_Destroy();
     CEatableItem::net_Destroy();
-    monster_squad().remove_member((u8)g_Team(), (u8)g_Squad(), (u8)g_Group(), this);
+    monster_squad().remove_member(this);
+}
+
+void CAI_Rat::ChangeTeam(int team, int squad, int group)
+{
+    monster_squad().remove_member(this);
+    inherited::ChangeTeam(team, squad, group);
+    monster_squad().register_member(this);
+}
+
+// One that has no number yet takes the lead, and the leader numbers the pack anew when somebody joined or fell.
+void CAI_Rat::number_pack(const Fvector& place)
+{
+    CMonsterSquad* const squad = monster_squad().get_squad(this);
+    if (!squad)
+        return;
+
+    const bool numbered = squad->number_of(this);
+    if (!numbered)
+        squad->SetLeader(this);
+    if (!squad->SquadActive() || squad->GetLeader() != this || (numbered && m_squad_count == squad->alive_count()))
+        return;
+    squad->number_by_distance(place);
+    m_squad_count = squad->alive_count();
 }
 
 void CAI_Rat::net_Export(NET_Packet& P)
@@ -345,10 +368,6 @@ void CAI_Rat::CreateSkeleton()
 
 void CAI_Rat::shedule_Update(u32 dt)
 {
-    if (!monster_squad().get_squad(this)->GetLeader() || !monster_squad().get_squad(this)->GetLeader()->g_Alive())
-    {
-        monster_squad().get_squad(this)->SetLeader(this);
-    }
     const AiTrace::Update update(ID(), AiTrace::Work::Schedule);
     inherited::shedule_Update(dt);
 }
@@ -357,7 +376,7 @@ void CAI_Rat::UpdateCL()
 {
 ///////////////////////////////////////////////////////////////////////////////////////
 #ifdef _DEBUG
-    if (monster_squad().get_squad(this)->GetLeader() == this)
+    if (const CMonsterSquad* squad = monster_squad().get_squad(this); squad && squad->GetLeader() == this)
     {
         if (m_walk_on_way && m_path)
             draw_way();
@@ -374,17 +393,7 @@ void CAI_Rat::UpdateCL()
         inherited::UpdateCL();
         Exec_Look(Device.fTimeDelta);
 
-        CMonsterSquad* squad = monster_squad().get_squad(this);
-
-        if (squad &&
-            ((squad->GetLeader() != this && !squad->GetLeader()->g_Alive()) || squad->get_index(this) == u8(-1)))
-            squad->SetLeader(this);
-
-        if (squad && squad->SquadActive() && squad->GetLeader() == this && m_squad_count != squad->squad_alife_count())
-        {
-            squad->set_rat_squad_index(squad->GetLeader());
-            m_squad_count = squad->squad_alife_count();
-        }
+        number_pack(Position());
     }
     else
     {

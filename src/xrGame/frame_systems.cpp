@@ -26,6 +26,11 @@ WorkQueue creatures{WorkQueue::Order::ByKey};
 WorkQueue bullets{WorkQueue::Order::OneByOne};
 WorkQueue level_sounds{WorkQueue::Order::OneByOne};
 
+Nav::Service paths{{
+    .start = [](Nav::Agent& agent, const void* creature) { creatures.add<&Nav::Agent::work>(&agent, creature); },
+    .stop = [](Nav::Agent& agent) { creatures.cancel<&Nav::Agent::work>(&agent); },
+}};
+
 CallList<pureFrame> windows;
 
 namespace
@@ -115,6 +120,7 @@ constexpr System game_systems[]{
     // An entity whose class is Lua's reads the state of its object by it.
     {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},
 
+    {"paths", Phase::End, [] { paths.deliver(Device.dwTimeGlobal); }, Data::Clock | Data::Objects, Data::Minds},
     {"scripts' memory", Phase::End, &run_script_memory, Data::Clock, rules | Data::Picture},
     {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},
 };

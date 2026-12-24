@@ -36,8 +36,6 @@ struct SPHContact
         respBoth,
         // The own body alone is pushed, the other one stands like the level.
         respOwn,
-        // The same with a bounded force.
-        respOwnLimited,
     };
 
     SPHContactSide own;
