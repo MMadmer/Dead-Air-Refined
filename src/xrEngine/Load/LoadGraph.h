@@ -120,7 +120,8 @@ private:
     [[nodiscard]] xr_vector<u16> follows(u16 index) const;
     [[nodiscard]] xr_string circle() const;
     [[nodiscard]] bool ready(u16 index) const;
-    void send_beside();
+    [[nodiscard]] xr_vector<u16> take_ready();
+    void send(const xr_vector<u16>& steps);
     void perform(u16 index);
     void await(u16 index);
 };
