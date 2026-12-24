@@ -30,9 +30,30 @@ void fsr_fg_message(uint32_t type, const wchar_t* message)
     Msg("%s [FSR FG] %s", type == FFX_API_MESSAGE_TYPE_ERROR ? "!" : "~", text);
 }
 
+// The colours of the presented frames, stated to the generation on whatever thread presents.
+std::atomic<u32> g_fsr_fg_transfer{ FFX_API_BACKBUFFER_TRANSFER_FUNCTION_SRGB };
+std::atomic<float> g_fsr_fg_peak_nits{};
+
+void fsr_fg_state_output()
+{
+    switch (HW.Output())
+    {
+    case display_output::Kind::HDR10: g_fsr_fg_transfer = FFX_API_BACKBUFFER_TRANSFER_FUNCTION_PQ; break;
+    case display_output::Kind::ScRGB: g_fsr_fg_transfer = FFX_API_BACKBUFFER_TRANSFER_FUNCTION_SCRGB; break;
+    default: g_fsr_fg_transfer = FFX_API_BACKBUFFER_TRANSFER_FUNCTION_SRGB; break;
+    }
+    g_fsr_fg_peak_nits = HW.OutputLevels().peak_nits;
+}
+
 // What the swap chain calls inside Present to generate the frame (the SDK's own recipe).
 ffxReturnCode_t fsr_fg_generate(ffxDispatchDescFrameGeneration* params, void* context)
 {
+    if (const u32 transfer = g_fsr_fg_transfer; transfer != FFX_API_BACKBUFFER_TRANSFER_FUNCTION_SRGB)
+    {
+        params->backbufferTransferFunction = transfer;
+        params->minMaxLuminance[0] = 0.f;
+        params->minMaxLuminance[1] = g_fsr_fg_peak_nits;
+    }
     const ffxFunctions* ffx = da_ffx_vk();
     return ffx ? ffx->Dispatch(static_cast<ffxContext*>(context), &params->header) : FFX_API_RETURN_ERROR;
 }
@@ -75,6 +96,7 @@ class fsr_vk_swapchain_provider final : public gvk::SwapChainProvider
     VkDevice m_device{};
     VkSwapchainKHR m_chain{};
     VkFormat m_format{};
+    VkColorSpaceKHR m_colours{};
     ffxQueryDescSwapchainReplacementFunctionsVK m_fn{};
 
     // Presents FFX has queued finish before a chain goes.
@@ -119,6 +141,9 @@ public:
             return VK_ERROR_INITIALIZATION_FAILED;
         m_device = static_cast<VkDevice>(device.device);
 
+        // FFX composes for the colours its context was made with.
+        if (m_context && (info.imageFormat != m_format || info.imageColorSpace != m_colours))
+            DestroyContext();
         if (m_context)
         {
             // The chain remade in place: the existing one goes in and comes back.
@@ -204,6 +229,7 @@ public:
             Msg("! [FSR FG] the presenter's pacing cannot be tuned (%u): it spins a core", u32(tuned));
         m_chain = out = chain;
         m_format = info.imageFormat;
+        m_colours = info.imageColorSpace;
         return VK_SUCCESS;
     }
 
@@ -363,9 +389,9 @@ public:
         if (hudlessFormat != g_fsr_vk_swapchain.Format())
             backend.header.pNext = &hudless.header;
 
-        // LDR input, standard finite depth (0 = near), motion vectors at render size without the jitter in them:
-        // no HDR, inverted, infinite or jitter-cancellation flags. The render size never exceeds the display, so
-        // an upscaler change needs no new context.
+        // Standard finite depth (0 = near), motion vectors at render size without the jitter in them: no inverted,
+        // infinite or jitter-cancellation flags. The render size never exceeds the display, so an upscaler change
+        // needs no new context.
         const bool debug = !!strstr(Core.Params, "-vkdebug");
         ffxCreateContextDescFrameGeneration desc{};
         desc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_FRAMEGENERATION;
@@ -376,6 +402,7 @@ public:
         version.version = FFX_FRAMEGENERATION_VERSION;
         desc.header.pNext = &version.header;
         desc.flags = FFX_FRAMEGENERATION_ENABLE_ASYNC_WORKLOAD_SUPPORT |
+            (HW.OutputIsHdr() ? FFX_FRAMEGENERATION_ENABLE_HIGH_DYNAMIC_RANGE : 0u) |
             (debug ? FFX_FRAMEGENERATION_ENABLE_DEBUG_CHECKING : 0u);
         desc.displaySize = { displayW, displayH };
         desc.maxRenderSize = { displayW, displayH };
@@ -479,6 +506,7 @@ public:
 
         // Configure first, then prepare: the order FSR 4 requires. The id steps by exactly one per frame; anything
         // else resets the generation.
+        fsr_fg_state_output();
         m_frameID = frame.frameIndex;
         if (!Configure(true, &hudless))
         {

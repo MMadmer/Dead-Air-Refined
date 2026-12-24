@@ -1,10 +1,12 @@
 #ifndef __XR_OBJECT_LIST_H__
 #define __XR_OBJECT_LIST_H__
 
+#include "FrameShare.h"
 #include "IdMarks.h"
 #include "ObjectRef.h"
 
 #include <shared_mutex>
+#include <span>
 
 #ifdef DEBUG
 extern BOOL debug_destroy;
@@ -15,6 +17,9 @@ class IGameObject;
 class CObjectList
 {
 public:
+    // Those about to go, whole still, in the order they were told to.
+    using Farewell = Delegate<void(std::span<IGameObject* const>)>;
+
     struct ObjectUpdateStatistics
     {
     public:
@@ -48,14 +53,13 @@ private:
     mutable std::shared_mutex objectStateMutex;
     // The objects the next update takes, marked by whatever comes near them, looks at them or draws them.
     IdMarks<no_id> m_crows;
-    // The objects told of every destruction by IGameObject::net_Relcase: every creature, for its memory; a car that
-    // remembers what it sees; whatever a script binder is of whose class defines net_Relcase.
-    IdMarks<no_id> m_listeners;
+    Farewell m_farewell;
+    IdMarks<no_id> m_registered;
     // What the walks over the objects go through: a call may activate, put to sleep or queue an object meanwhile.
     Objects update_snapshot;
     xr_vector<u16> m_last; // by id: the destroyed ones go before their turn
     Objects m_destroying;
-    float m_destroy_cost{ 0.0001f }; // seconds: what the last ones took, each
+    FrameShare m_destroy_share{ 0.002f };
     ObjectUpdateStatistics stats;
     u32 statsFrame;
 
@@ -70,6 +74,7 @@ public:
     CObjectList();
     ~CObjectList();
 
+    // Passes by those told to go: a name may belong to the next one already.
     IGameObject* FindObjectByName(shared_str name);
     IGameObject* FindObjectByName(pcstr name);
     IGameObject* FindObjectByCLS_ID(CLASS_ID cls);
@@ -82,7 +87,6 @@ public:
 
 private:
     void SingleUpdate(IGameObject* O);
-    void tell_listeners();
     // What a frame has time for, in the order they were told to go.
     void DestroyDue();
     void DestroyFirst(size_t count);
@@ -101,18 +105,26 @@ public:
 
     ICF IGameObject* net_Find(u16 ID) const { return g_objects.find(ID); }
 
+    // The objects that follow an id, round and round the ids: `count` of them, none twice. Answers the id of the last.
+    template <typename Function>
+    [[nodiscard]] u16 o_follow(u16 last, u32 count, Function&& function) const
+    {
+        return u16(m_registered.follow(last, count, [&](const size_t id)
+        {
+            if (IGameObject* const object = net_Find(u16(id)))
+                function(*object);
+        }));
+    }
+
     // From any thread: the object is updated the next time.
     void o_crow(u16 id)
     {
         if (id != no_id)
             m_crows.mark(id);
     }
-    // What the object answers to IGameObject::hears_farewells has changed: the next destruction asks it again.
-    void o_listen(u16 id)
-    {
-        if (id != no_id)
-            m_listeners.mark(id);
-    }
+    // Called once for all who go together, before anybody who watches one of them (ObjectRef.h) is told. It is for the
+    // scripts, which are promised to hear of every object; nothing of the engine's own needs it.
+    void o_farewell(const Farewell& farewell) { m_farewell = farewell; }
     bool o_remove(Objects& v, IGameObject* O);
     void o_activate(IGameObject* O);
     void o_sleep(IGameObject* O);

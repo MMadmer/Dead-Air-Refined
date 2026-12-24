@@ -529,7 +529,7 @@ void da_snow_deform_entity(CEntityAlive& e)
         return;
     // The eye's own body is not drawn in first person, so nothing else keeps its skeleton current.
     if (const IGameObject* view = Level().CurrentViewEntity(); view && view->ID() == e.ID())
-        K->CalculateBones();
+        K->AskPose();
 
     const float now = Device.fTimeGlobal;
     const float dt = c.time < 0.f ? 0.f : now - c.time;

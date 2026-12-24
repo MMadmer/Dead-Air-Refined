@@ -1,16 +1,15 @@
 #pragma once
 
 #include "Entity.h"
+#include "seats/SeatOccupant.h"
 
 using STR_VECTOR = xr_vector<shared_str>;
 
-class MONSTER_COMMUNITY;
 class CEntityCondition;
 class CWound;
 class CCharacterPhysicsSupport;
 class CMaterialManager;
 class CVisualMemoryManager;
-class CBlend;
 class CEntityAlive : public CEntity
 {
 protected:
@@ -32,7 +31,18 @@ private:
     bool m_is_start_attack;
     // m_PhysicMovementControl
     // CPHMovementControl		*m_PhysicMovementControl;
+    SeatOccupant m_sitting{*this};
+
 public:
+    // The seat of an object he is in. What follows it is told by it alone.
+    [[nodiscard]] SeatOccupant& sitting() { return m_sitting; }
+    [[nodiscard]] const SeatOccupant& sitting() const { return m_sitting; }
+    [[nodiscard]] virtual bool can_sit() const;
+    virtual void sat_down(Seat& seat);
+    virtual void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity);
+    virtual void seat_view_changed(Seat& /*seat*/) {}
+    virtual void seat_pose_changed(Seat& /*seat*/) {}
+
     // General
     CEntityAlive();
     virtual ~CEntityAlive();
@@ -53,7 +63,7 @@ public:
 
     virtual void shedule_Update(u32 dt);
     float shedule_Scale() const override;
-    virtual void create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation);
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation);
     virtual void destroy_anim_mov_ctrl();
 
     virtual void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir);
@@ -143,7 +153,7 @@ public:
     virtual ALife::ERelationType tfGetRelationType(const CEntityAlive* tpEntityAlive) const;
     virtual bool is_relation_enemy(const CEntityAlive* tpEntityAlive) const;
 
-    MONSTER_COMMUNITY* monster_community;
+    int m_monster_community{-1}; // the place of the species among the monsters
 
 private:
     CEntityCondition* m_entity_condition;
@@ -172,8 +182,6 @@ public:
     virtual u32 ef_detector_type() const;
 
     virtual CVisualMemoryManager* visual_memory() const { return (0); }
-    virtual void net_Relcase(IGameObject* O);
-    bool hears_farewells() override { return true; }
 
     virtual Fvector predict_position(const float& time_to_check) const;
     virtual Fvector target_position() const;

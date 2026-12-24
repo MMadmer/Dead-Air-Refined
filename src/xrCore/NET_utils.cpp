@@ -4,18 +4,6 @@
 #include "xrCommon/math_funcs.h"
 #include "xrCore/_compressed_normal.h"
 
-namespace
-{
-[[noreturn]] void packet_overflow(pcstr what, u32 position, u32 requested, u32 size)
-{
-    const auto message =
-        make_string("NET_Packet %s overflow: position=%u, requested=%u, size=%u", what, position, requested, size);
-    Msg("! %s", message.c_str());
-    xrDebug::LogStackTrace("NET_Packet overflow");
-    xrDebug::DoExit(message);
-}
-} // namespace
-
 // writing
 
 void NET_Packet::w_float_q16(float a, float min, float max)
@@ -96,24 +84,43 @@ void NET_Packet::w_seek(u32 pos, const void* p, u32 count)
 }
 
 // reading
+void NET_Packet::overrun(pcstr action, u32 count)
+{
+    if (!m_overrun)
+    {
+        m_overrun = true;
+        Msg("! NET_Packet: %s of %u at %u leaves the packet of %u bytes", action, count, r_pos, B.count);
+        xrDebug::LogStackTraceOnce("NET_Packet overflow");
+    }
+    r_pos = B.count;
+}
+
 void NET_Packet::r_begin(u16& type)
 {
     r_pos = 0;
+    m_overrun = false;
     r_u16(type);
 }
 
 void NET_Packet::r_seek(u32 pos)
 {
     if (pos > B.count)
-        packet_overflow("seek", pos, 0, B.count);
-    r_pos = pos;
+        overrun("a seek", pos);
+    else
+        r_pos = pos;
 }
 
 void NET_Packet::r(void* p, u32 count)
 {
     VERIFY(p && count);
-    if (count > r_elapsed())
-        packet_overflow("read", r_pos, count, B.count);
+    const u32 left = r_elapsed();
+    if (count > left)
+    {
+        std::memcpy(p, B.data + r_pos, left);
+        std::memset(static_cast<u8*>(p) + left, 0, count - left);
+        overrun("a read", count);
+        return;
+    }
     std::memcpy(p, &B.data[r_pos], count);
     r_pos += count;
 }
@@ -121,27 +128,33 @@ void NET_Packet::r(void* p, u32 count)
 void NET_Packet::r_advance(u32 size)
 {
     if (size > r_elapsed())
-        packet_overflow("advance", r_pos, size, B.count);
-    r_pos += size;
+        overrun("an advance", size);
+    else
+        r_pos += size;
 }
 
-pcstr NET_Packet::read_string(u32& length)
+std::string_view NET_Packet::zero_terminated()
 {
     const pcstr string = pcstr(B.data + r_pos);
-    const void* const end = memchr(string, 0, r_elapsed());
-    if (!end)
-        packet_overflow("string", r_pos, r_elapsed() + 1, B.count);
-    length = u32(pcstr(end) - string);
-    r_pos += length + 1;
-    return string;
+    const u32 left = r_elapsed();
+    if (const void* const end = std::memchr(string, 0, left))
+    {
+        const std::string_view text(string, pcstr(end));
+        r_pos += u32(text.size()) + 1;
+        return text;
+    }
+    overrun("a string", left + 1);
+    return {string, left};
 }
 
 void NET_Packet::read_string(pstr dest, u32 size)
 {
-    u32 length;
-    const pcstr string = read_string(length);
-    R_ASSERT2(length < size, "buffer overrun");
-    std::memcpy(dest, string, length + 1);
+    const std::string_view text = zero_terminated();
+    const size_t fits = std::min<size_t>(text.size(), size - 1);
+    if (fits != text.size())
+        Msg("! NET_Packet: a text of %zu bytes is cut to %zu", text.size(), fits);
+    std::memcpy(dest, text.data(), fits);
+    dest[fits] = 0;
 }
 
 // reading - utilities
@@ -275,24 +288,9 @@ void NET_Packet::r_sdir(Fvector& A)
     A.mul(s);
 }
 
-void NET_Packet::r_stringZ(xr_string& dest)
-{
-    u32 length;
-    const pcstr string = read_string(length);
-    dest.assign(string, length);
-}
-
-void NET_Packet::r_stringZ(shared_str& dest)
-{
-    u32 length;
-    dest = read_string(length);
-}
-
-void NET_Packet::skip_stringZ()
-{
-    u32 length;
-    read_string(length);
-}
+void NET_Packet::r_stringZ(xr_string& dest) { dest = zero_terminated(); }
+void NET_Packet::r_stringZ(shared_str& dest) { dest._set(zero_terminated()); }
+void NET_Packet::skip_stringZ() { std::ignore = zero_terminated(); }
 
 void NET_Packet::r_matrix(Fmatrix& M)
 {

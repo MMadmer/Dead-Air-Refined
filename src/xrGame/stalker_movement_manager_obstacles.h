@@ -24,7 +24,6 @@ private:
 public:
     stalker_movement_manager_obstacles(CAI_Stalker* object);
     virtual void move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
-    virtual void remove_links(IGameObject* object);
 
 private:
     using CMovementManager::move_along_path;
@@ -63,7 +62,6 @@ public:
 private:
     bool m_old_way_leads_there; // it is worth going on by
     obstacles_query m_saved_current_iteration;
-    const CGameObject* m_last_query_object;
 
 private:
     CRestrictedObjectObstacle* m_restricted_object;

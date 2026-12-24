@@ -10,7 +10,7 @@
 #include "ai/monsters/rats/ai_rat.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
-#include "xrServerEntities/ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 Perception::Notice CAI_Rat::eye_notices(IGameObject& object)
 {

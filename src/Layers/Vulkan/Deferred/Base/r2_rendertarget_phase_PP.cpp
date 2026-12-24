@@ -4,7 +4,7 @@ namespace xray::render
 {
 void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
 {
-    R_constant* C = RCache.get_c(c_snoise)._get(); // get texture
+    R_constant* C = RCache.get_c("s_noise"); // get texture
     VERIFY2(C, "s_noise texture in noise shader should be set");
     VERIFY(RC_dest_sampler == C->destination);
     VERIFY(RC_dx11texture == C->type);
@@ -105,8 +105,8 @@ void CRenderTarget::phase_pp()
     //	Element 0 for for normal post-process
     //	Element 4 for color map post-process
     bool bCMap = u_need_CM();
-    // While an upscaler runs combine_2 writes the display-size rt_PostDisplay, not rt_Color.
-    const ref_shader& postprocess = da_upscaler_active() ? s_postprocess_display : s_postprocess;
+    // combine_2 writes rt_PostDisplay where there is one, else rt_Color.
+    const ref_shader& postprocess = rt_PostDisplay ? s_postprocess_display : s_postprocess;
     RCache.set_Element(postprocess->E[bCMap ? 4 : 0]);
 
     int gblend = clampr(iFloor((1 - param_gray) * 255.f), 0, 255);
@@ -138,10 +138,8 @@ void CRenderTarget::phase_pp()
     RImplementation.Vertex.Unlock(4, g_postprocess.stride());
 
     // Actual rendering
-    static shared_str s_brightness = "c_brightness";
-    static shared_str s_colormap = "c_colormap";
-    RCache.set_c(s_brightness, p_brightness.x, p_brightness.y, p_brightness.z, 0.f);
-    RCache.set_c(s_colormap, param_color_map_influence, param_color_map_interpolate, 0.f, 0.f);
+    RCache.set_c("c_brightness", p_brightness.x, p_brightness.y, p_brightness.z, 0.f);
+    RCache.set_c("c_colormap", param_color_map_influence, param_color_map_interpolate, 0.f, 0.f);
     RCache.set_Geometry(g_postprocess);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }

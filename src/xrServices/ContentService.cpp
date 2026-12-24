@@ -5,6 +5,7 @@
 #include "ContentService.h"
 
 #include "xrCore/Content/ContentPin.h"
+#include "xrCore/Platform/Program.h"
 #include "xrContentSync/ContentCommit.h"
 #include "xrContentSync/ContentDownload.h"
 #include "xrContentSync/ContentManifest.h"
@@ -15,6 +16,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdarg>
+#include <cwctype>
 #include <filesystem>
 #include <mutex>
 #include <thread>
@@ -682,25 +684,10 @@ bool ContentService::Relaunch()
 {
     // The same command line, so a relaunch after a repair lands the player back where they
     // were - including any -start or level argument they were launched with.
-    std::wstring commandLine(GetCommandLineW());
-    if (commandLine.empty())
-        return false;
-
-    string_path root;
-    xr_strcpy(root, Core.ApplicationPath);
-
-    STARTUPINFOW startup{};
-    startup.cb = sizeof(startup);
-    PROCESS_INFORMATION process{};
-    if (!CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, FALSE, 0, nullptr,
-            std::filesystem::path(root).c_str(), &startup, &process))
-    {
-        Msg("! [content] could not restart the game");
-        return false;
-    }
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
-    return true;
+    if (Platform::start_again(Platform::program_folder()))
+        return true;
+    Msg("! [content] could not restart the game");
+    return false;
 }
 
 ContentService::Snapshot ContentService::GetSnapshot()

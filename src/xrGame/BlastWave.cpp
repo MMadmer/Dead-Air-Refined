@@ -152,7 +152,7 @@ void CBlastWave::Cancel()
 
 void CBlastWave::Measure()
 {
-    xray::frame::WorkQueue::ForEachPart(m_victims.size(), [this](const size_t index) {
+    xray::frame::WorkQueue::ForEachPart("blast: victims", m_victims.size(), [this](const size_t index) {
         Victim& victim = m_victims[index];
         collide::rq_results on_the_way;
         const auto passage = [&](const Fvector& from, const Fvector& direction, const float range)

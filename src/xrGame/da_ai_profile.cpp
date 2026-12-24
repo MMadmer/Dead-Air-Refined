@@ -9,8 +9,7 @@
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
-#include "character_community.h"
-#include "character_rank.h"
+#include "factions.h"
 #include "CustomOutfit.h"
 #include "EntityCondition.h"
 #include "Inventory.h"
@@ -138,7 +137,7 @@ CSE_ALifeDynamicObject* server_object(u16 id)
     return ai().get_alife() ? ai().alife().objects().object(id, true) : nullptr;
 }
 
-shared_str rank_name(int rank) { return CHARACTER_RANK::IndexToId(CHARACTER_RANK::ValueToIndex(rank), nullptr, true); }
+shared_str rank_name(int rank) { return factions().ranks.name(factions().ranks.step(rank)); }
 
 bool starts_with(pcstr text, pcstr prefix) { return !strncmp(text, prefix, xr_strlen(prefix)); }
 
@@ -424,7 +423,7 @@ shared_str character_section(const CAI_Stalker& npc)
 
 const Profile& find_profile(const CAI_Stalker& npc, const NpcState& state)
 {
-    shared_str community = CHARACTER_COMMUNITY::IndexToId(state.community, nullptr, true);
+    shared_str community = factions().communities.name(state.community);
     if (community.size() && pSettings->line_exist("ai_community_alias", community))
     {
         const pcstr alias = pSettings->r_string("ai_community_alias", community.c_str());

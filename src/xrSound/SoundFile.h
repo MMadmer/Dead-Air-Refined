@@ -30,7 +30,8 @@ public:
     [[nodiscard]] std::span<const u8> comment() const;
 
     void seek(u32 frame);
-    // Interleaved. Fewer than `count` only where the file ends or cannot be read on.
+    // Interleaved, and as loud as it was made: a wave may go over the full scale.
+    // Fewer than `count` only where the file ends or cannot be read on.
     u32 read(float* samples, u32 count);
 
 private:

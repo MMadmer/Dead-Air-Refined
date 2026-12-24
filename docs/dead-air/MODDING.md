@@ -1106,6 +1106,7 @@ particle = anomaly\discharge
 | `discharge` | A hit with an impulse over the threshold does not push it: it answers with an effect. Glows where it appeared until somebody takes it. | `impulse_threshold` (10), `particle`, `spawn_particle` (`anomaly\galantine`) |
 | `leaping` | Such a hit, with somebody alive around, charges it: it leaps at one after another until the energy is spent, and nobody picks it up meanwhile. | `impulse_threshold` (10), `radius` (metres, 10), `strike_impulse` (15: the push of a leap and what it costs), `energy_max` (1500), `energy_decrease_speed` (a second, 1.1), `particle` |
 | `fragile` | Breaks to pieces of a hit of more than 0.1 and is gone. | `break_particles`, `break_sound` |
+| `seats` | Can be sat on, by the player and by an NPC. | below, "Seats" |
 
 - The keys stand in the object's own section, under the names they have always had there, and each may be
   left out. Two parts that read one key read the same line.
@@ -1118,6 +1119,84 @@ particle = anomaly\discharge
 
 A game that does this states `object-parts` in its version resources' `EngineAbilities`; an older one
 passes the key by.
+
+### Seats
+
+A seat is no privilege of a car. `object_parts = seats` lets the player and any NPC sit on any object of the
+level - a cart, an aircraft, a creature -; a car, a turret (`WP_STMGN`) and a holder object (`O_HLDR_S`) have the part
+without the key. An object has as many seats as it lists, each with a section of its own; without the list it has one,
+described by the object's own section:
+
+```ini
+[my_truck]:vehicle_kamaz
+seats = my_truck_driver, my_truck_mate, my_truck_gunner
+
+[my_truck_driver]                       ; what is not said is what the class and the model say
+
+[my_truck_mate]
+seat_bone = bone_cabin
+seat_offset = 0.7, 0.4, 0.1
+seat_pose = sit_idle_0, idle_0
+camera_first = car_firsteye_cam
+
+[my_truck_gunner]
+seat_role = gunner
+seat_offset = 0, 1.6, -1.2
+exit_points = 0, 0, -4
+```
+
+| Key | What it says |
+|---|---|
+| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. |
+| `seat_bone`, `seat_offset`, `seat_angle` | Where he sits: a bone of the model (left out: its origin), metres from it, and the heading, the pitch and the bank in degrees. Without any of the three he stays where he stands, as a turret's gunner does. |
+| `seat_shown` | `on`: the one who sits is seen from the outside. |
+| `seat_pose`, `seat_pose_left`, `seat_pose_right` | Motions of his body, a list each: the first one his model has is played, the other two while the controls are turned to that side. |
+| `allow_weapon` | `on`: his hands stay free for what they carry; otherwise it is put away. |
+| `lock_enter`, `lock_exit` | `on`: he does not get in, or out, until a script says so. |
+| `use_action_hint` | A string id: what the player is told when he looks at the object. |
+| `camera_first`, `camera_chase`, `camera_free` | The sections of the views: through his eyes, from behind the object, around it. A view that is not named is not offered; the first one is `actor_firsteye_cam` when nobody names it. |
+| `camera_bone`, `camera_pos`, `camera_angle` | The point the views are made around, in the frame of a bone or of the object, and a turn of the first view in radians. |
+| `exit_points` | Where he gets out: points in the frame of the object, three numbers each, the best first. `exit_pos` is one point, tried before them. |
+
+- **Getting in.** The player uses the object and takes the empty seat he looks at. In a seat, `vehicle_next_seat` (X, LB
+  of a gamepad) moves him to the next empty one and `vehicle_camera` to the next view.
+- **Getting out.** The points the seat names are tried first, then the places beside the object, his own side before the
+  others, then the top of it. A point counts when his body has room there, there is ground within three metres under it
+  and no wall between him and it. With no such point he stays in the seat, and the player is told so. An object that is
+  destroyed, or a creature that dies, lets everybody out wherever that is.
+- **An NPC in a seat** does not think of a walk: he sits, his own weapon put away whatever `allow_weapon` says, looks at
+  an enemy before him and does what the script orders. In a gunner's seat he turns the weapon to his enemy, or to where
+  he saw him last, and fires in bursts while he sees him and nobody he would not shoot at stands in the line. His model
+  needs a motion of `seat_pose`; without one a person stands idle in the seat and a creature keeps the motion it had. Who
+  is wounded, stands in a smart cover or is moved by an animation does not sit down. The seat of an NPC who has left the
+  level is his again when he comes back within four metres of it.
+- Who sits where is kept in the extension save (SAVE_COMPATIBILITY.md, component 3).
+
+Scripts:
+
+| Function of `game_object` | What it does |
+|---|---|
+| `attach_vehicle(object, force)`, `detach_vehicle(force)` | Into the first empty seat, the driver's before the others; out of the seat. Of anybody alive, not of the player alone. |
+| `take_seat(object, index, force)` | Into this seat; the first is 0. True when he sits in it. |
+| `leave_seat(force)` | Out of the seat. True when he is out. |
+| `seat_index()` | The number of the seat he is in, -1 when in none. |
+| `get_attached_vehicle()`, `get_current_holder()` | The object he sits on, and its `holder`. |
+| `seat_count()`, `seat_occupant(index)` | Of the object: how many seats it has, and who is in one (nil: nobody). |
+| `order_seat(order)` | What an NPC does in his seat until he is told otherwise. |
+
+`force` passes the locks; a script never asks for room. The callbacks are `callback.attach_vehicle` and
+`callback.detach_vehicle` of the one who sits. An order is a `seat_order`:
+
+```lua
+local order = seat_order()
+order.throttle = 1                      -- also brake, steer (-1 left, 1 right), lift, pitch, roll
+order:press(seat_order.engine)          -- once: engine, lights, gear_up, gear_down, next_seat
+order:hold(seat_order.fire)             -- until order:let_go(seat_order.fire): fire, handbrake
+npc:order_seat(order)
+```
+
+A game that does this states `seats` in its version resources' `EngineAbilities`; an older one has the seats of
+cars, turrets and holder objects alone, one each, for the player.
 
 ### A module's traders, loot and recipes
 
@@ -1197,6 +1276,7 @@ reads and acts on, the way it reads a character. The description says what a `.t
 |---|---|---|---|
 | Texture | `gamedata\textures\**\<name>.texasset` | `tex = 1` | `<name>.dds` |
 | Sound | `gamedata\sounds\**\<name>.sndasset` | `snd = 1` | `<name>.ogg` |
+| Sound event | `gamedata\sounds\**\<name>.sndevent` | `sndevent = 1` | nothing: it names the sounds it is made of |
 | Model | `gamedata\meshes\**\<name>.meshasset` | `mesh = 1` | `<name>.ogf` |
 
 ```lua
@@ -1218,11 +1298,11 @@ return {
   `textures`, `sounds` or `meshes` without the extension; case and slashes do not matter. Every
   enabled module's descriptions are read once, as the modules are mounted, whatever its mode; a later
   module wins over an earlier one for the same name. The log says, when there is any:
-  `* [assets] <t> texture(s), <s> sound(s), <m> model(s) described by <k> module(s)`.
+  `* [assets] <t> texture(s), <s> sound(s), <e> sound event(s), <m> model(s) described by <k> module(s)`.
 - **A key left out keeps what the game's file says**: a `.thm`, the `.ogg`'s comment, the `.ogf`. A
   texture, a sound or a model without a description - and every old mod's `.thm`, plain `.ogg` and
   plain `.ogf` - behaves exactly as before.
-- **The version rule** holds for every reader of a module's assets - these three, the characters
+- **The version rule** holds for every reader of a module's assets - these four, the characters
   (`npc`), the items (`item`) and the PDA layouts (`pda`); the quests and behaviour graphs have theirs
   (`ASSET_MIGRATE` in `xms_nq_load.script`). A header above the version the game reads is left out
   with one line, `! <module>\<file>: made for a newer game (version N, this game reads up to M)`; an
@@ -1252,12 +1332,110 @@ piece's own texture (`<name>@piece<n>`) is described as its texture is.
 | `min_distance`, `max_distance` | metres | where it starts to fade and where it is gone |
 | `volume` | number, `1` | its base volume |
 | `ai_distance` | metres | how far the AI hears it |
-| `type` | a word or a list of words, ORed | the game's sound type: `weapon_shooting`, `item_picking_up`, `monster_step`, `world_ambient`, `anomaly_idle`, ... - the names of `ai_sounds.h` without `SOUND_TYPE_`, in lower case; the parts (`weapon`, `shooting`, ...) as well; `no_sound` is none |
+| `type` | a word or a list of words, ORed | the game's sound type: `weapon_shooting`, `item_picking_up`, `monster_step`, `world_ambient`, `anomaly_idle`, ... - the names of `src/xrSound/SoundTypes.h` without `SOUND_TYPE_`, in lower case; the parts (`weapon`, `shooting`, ...) as well; `no_sound` is none |
 | `copyrighted` | boolean, `false` | it is not played while the [streamer mode](#streamer-mode) is on |
 | `streamer` | a sound name | what plays in its place then: a sound that exists and is not copyrighted itself; left out, nothing does |
+| `bus` | a bus of the mix: `voices`, `radio`, `interface`, `weapons`, `body`, `inner`, `creatures`, `surfaces`, `ambience`, `score`, `vehicles`, `world` | which volume of the player it follows and what it steps back for (SOUND.md, *The mix*); left out, its name and type tell |
 
-`copyrighted` and `streamer` are keys added within version 1: a description that has them is still
+`copyrighted`, `streamer` and `bus` are keys added within version 1: a description that has them is still
 `snd = 1`, and an older game passes them by.
+
+#### A sound event
+
+**A sound event** (`sndevent`) is the sound of a thing that changes while it sounds: loops laid over one another by
+the thing's numbers - an engine's turns, its load, its speed - and sounds of its moments, a start or a change of gear.
+
+```lua
+return {
+  sndevent = 1,
+  bus = "vehicles",
+  layers = {
+    { sound = [[my_mod\uaz\idle]],
+      fade = { by = "rpm", to = { 1100, 1700 } },
+      pitch = { by = "rpm", { 800, 1 }, { 1700, 1.6 } } },
+    { sound = [[my_mod\uaz\pull]],
+      fade = { { by = "rpm", from = { 1100, 1700 } }, { by = "load", from = { 0.1, 0.6 } } },
+      pitch = { by = "rpm", { 1100, 0.7 }, { 4500, 1.8 } } },
+    { sound = [[my_mod\uaz\coast]],
+      fade = { { by = "rpm", from = { 1100, 1700 } }, { by = "load", to = { 0.1, 0.6 } } },
+      pitch = { by = "rpm", { 1100, 0.7 }, { 4500, 1.8 } } },
+    { sound = [[my_mod\uaz\tyres]], start = "random",
+      gain = { by = "speed", { 0, 0 }, { 5, 0.3 }, { 20, 1 } } },
+  },
+  moments = {
+    { when = "gear", sounds = { [[my_mod\uaz\gear_1]], [[my_mod\uaz\gear_2]], [[my_mod\uaz\gear_3]] },
+      vary = { pitch = 0.04, level = 2 } },
+  },
+}
+```
+
+| Key | Takes | Means |
+|---|---|---|
+| `bus` | a bus of the mix | of all its sounds; left out, each finds its own as any sound does |
+| `min_distance`, `max_distance` | metres | of all its sounds, in place of their own |
+| `ai_distance` | metres | how far the creatures hear its loops, however loud each is; left out, the farthest of them. Its moments are heard as their sounds say |
+| `settles` | seconds, `0.05`; or a table of them by number, `{ rpm = 0.1, load = 0.25 }` | a number goes most of the way (63 %) to a new value in this time; `0` follows at once |
+| `layers` | a list, 8 at most | loops that all play from the start to the stop |
+| `layers[].sound` | a sound's name | it goes round and round |
+| `layers[].start` | `"random"` | begins somewhere inside the loop: two of the same thing side by side do not sound as one |
+| `moments` | a list | sounds played once |
+| `moments[].when` | the moment's name | several entries of one moment sound together |
+| `moments[].sound`, `.sounds` | a name, a list of names | one of them, never the one of the last time |
+| `moments[].vary` | `{ pitch = 0.04, level = 2 }` | each playing differs by up to this share of its speed either way (0.5 at most) and is up to so many decibels quieter (24 at most) |
+
+A layer and a moment both take:
+
+| Key | Takes | Means |
+|---|---|---|
+| `fade` | `{ by = "rpm", from = { a, b }, to = { c, d } }`, or a list of them | comes in while the number goes from `a` to `b`, goes out while it goes from `c` to `d`; `from` or `to` may be left out. Two layers that share a stretch - one's `to`, the other's `from` - are together as loud all the way across |
+| `gain` | a number, a curve, or a list of curves | how loud, `1` as recorded |
+| `pitch` | the same | how fast, `1` as recorded |
+
+A curve is `{ by = "rpm", { 800, 0.9 }, { 4500, 1.8 } }`: straight between its points, beyond them the outermost value.
+Everything a layer says is multiplied together.
+
+**Who plays it.** An event has its name among the sounds. A thing of the game that names a loop plays the event of that
+name when there is one, else the `.ogg`, as before. So a module gives an engine a new sound without changing the thing's
+config, model or script: it ships an event under the name the thing has.
+
+| The thing | Where its loop is named | Numbers | Moments |
+|---|---|---|---|
+| A car | `snd_name` of `[car_sound]` in the model's user data | `rpm` in turns a minute; `load` 0..1, what the engine gives of what it could at these turns; `speed` in m/s; `slip` in m/s, how much faster or slower the driving wheels roll than the car goes; `gear`, 0 is the reverse | `start`, `stop`, `gear`; one the event lacks is the recording the user data names (`engine_start`, `engine_stop`, `transmission_switch`) |
+| A helicopter | `engine_sound` of the spawned object | `speed` and `climb` in m/s, `load` 0..1, the share of its greatest acceleration | - |
+| A rocket, a grenade in flight | `snd_fly_sound` of its section | `speed` in m/s, `load` 1 while its engine burns, else 0 | - |
+| Anything else | a script: `xms.sound_event` (below) | those the event names | those the event names |
+
+**From a script.** `xms.sound_event(name, object [, offset [, bone]])` gives an object of the level an event, or a plain
+sound as a loop; nil when there is neither. It goes with the object, `offset` metres from its place or from the bone,
+and lasts as long as the script holds it: a binder keeps it in itself and stops it in `net_destroy`.
+
+```lua
+function generator:net_spawn(server_object)
+    if not object_binder.net_spawn(self, server_object) then return false end
+    self.sound = xms.sound_event([[my_mod\generator]], self.object)
+    if self.sound then
+        self.sound:set("load", 0)
+        self.sound:moment("start")
+        self.sound:start()
+    end
+    return true
+end
+```
+
+| Method | Does |
+|---|---|
+| `start()` | begins the loops at the numbers told so far; false when the object is not on the level or nothing plays |
+| `stop()` | they go out |
+| `playing()` | whether they play |
+| `set(number, value)` | tells a number; one the event does not follow is passed by |
+| `moment(name)` | plays the moment's sound; how many seconds it lasts, 0 without one |
+| `set_volume(volume)` | of all of it, `1` as described |
+| `set_size(metres)` | the radius of what sounds, from the next start on |
+| `hang(offset, bone)` | moves it on the object, from the next start on; `""` is no bone |
+
+A game that plays events states `sound-events` in its version resources' `EngineAbilities`; in a script,
+`xms.sound_api` is 2 or more. An older game never looks for the files: what the module names there as a thing's loop
+should be an `.ogg` too, or the thing is silent.
 
 **A model** (`mesh`) is applied when the model is loaded the first time; every instance of it
 shares the result.
@@ -1805,8 +1983,8 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   `r2_fxaa`, `r__smaa` and `r__taa`, which a preset file must not set. A saved profile without an
   `r__aa` line takes the one its preset used to give, once. AMD FSR (`r__fsr`) and NVIDIA DLSS
   (`r__dlss`) replace anti-aliasing while either runs and switch each other off; frame generation
-  is `r__framegen`, the low latency mode `r__low_latency` (1.7.0): the player's own choices too,
-  which no preset touches. See `VULKAN_RENDERER.md` section 6 for the whole console contract.
+  is `r__framegen`, the low latency mode `r__low_latency` (1.7.0), the HDR output `r__hdr_output` with its two
+  levels (1.7.0, `OUTPUT_TRANSFORM.md` section 4): the player's own choices too, which no preset touches. See `VULKAN_RENDERER.md` section 6 for the whole console contract.
 - `appdata\qa_autoexec.ltx`, the measurement hook, still executes last of all.
 - Every node of the old basic and advanced pages is still in `ui_mm_opt.xml` and
   `ui_mm_opt_16.xml` (`tab_video`, `video_adv`), next to the new `video_page`. An addon that ships
@@ -1855,7 +2033,9 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
 
 - DXC's preprocessor reads the source with the engine's include rules and macros and compiles it as
   HLSL 2018 with row-major matrices, or as HLSL 2021 when the shader and every file it includes say
-  `#pragma hlsl 2021` in their first line, as the game's own do (mesh and amplification shaders are always 2021); constant buffers keep
+  `#pragma hlsl 2021` in their first line, as the game's own do (mesh and amplification shaders are always 2021). The
+  same line says that a pixel shader drawn into the scene writes linear light; one without it writes a display's colour,
+  as the original's did, and is converted (`OUTPUT_TRANSFORM.md`, section 3). Constant buffers keep
   Direct3D's packing and an explicit `register()` keeps its slot. The warnings FXC never printed
   (implicit conversions, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
 - Extra macros: `GRIZZLY_DXC=1`, `GRIZZLY_VULKAN=1`, `GRIZZLY_SPIRV=1`, `GRIZZLY_SM=66`,
@@ -2319,8 +2499,8 @@ What follows from it:
 
 ## Colour grade and foliage saturation
 
-The final combine applies a restrained, camera-like grade to the tonemapped value
-(`da_grade()` in `shaders/r3/common_functions.h`, constants from `da_grade_params`):
+The output transform (`OUTPUT_TRANSFORM.md`) applies a restrained, camera-like grade to the tonemapped value
+(`da_grade()` in `shaders/r3/da_tone.h`, constants from `da_grade_params`):
 
 ```
 r__grade_sat       0.9    ; saturation of everything
@@ -2333,8 +2513,8 @@ r__lod_sat         1.4    ; impostor saturation, kept in step with the crowns
 
 The grade is part of the look, not a quality tier: `xrRender_sync_preset_derived` re-applies
 these values on every start whatever the preset, and the console commands change them for the
-session only (they are never written to `user.ltx`). A zero `da_grade_params` constant - a
-shader that does not bind it - leaves the frame untouched, so archive shaders keep working.
+session only (they are never written to `user.ltx`). A zero `da_grade_params` constant leaves the
+frame untouched.
 
 Why these numbers. The foliage multiplier 1.6 came from the sibling engine, tuned for the old
 dull textures; the HD set carries its own saturation and 1.6 on top read as plastic greens.
@@ -2781,7 +2961,9 @@ metres wide at the end). A `strength` of 1 lays the grass down and blows at 6 m/
 the script's own that tells its sources apart: a source that is not said for 0.15 s dies down. The game's
 own: every explosion; an anomaly of a section with `blowout_wind`, which draws the air in while it winds up
 (the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
-(`rotor_radius` of its section, 8.6 m by itself, 0 for none).
+(`rotor_radius` of its section, 8.6 m by itself, 0 for none). The same radius is the room a helicopter keeps to walls and
+to others in the air when it goes round what stands between it and the place it was sent to; with 0 it is half the width
+of its model.
 
 There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
 air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
@@ -2951,10 +3133,15 @@ This prevents a missing/fast blend from outliving a short animation without chan
 deliberately slow authored transition. Later dynamic speed changes do not retime a blend
 that is already running.
 
+On every other rig the outgoing cycle does not play on while the next one comes in: the joints
+go on from the pose shown at that moment with the speed they had and come to rest, and that
+pose gives way in the falloff time. The times and the curve are those of this section.
+
 First-person rigs - the hands, the attached weapon and the scene items of the animation
-module - are exempt from `min_time`: their cycles are authored with their own timing (a shot
-cycle snaps in at once, as in the original), and the floor turned every shot into a crossfade
-shorter than itself, with the bolt barely moving. The curve still applies to them.
+module - are exempt from this and from `min_time`: their cycles go on together, authored with
+their own timing (a shot cycle snaps in at once, as in the original), and the floor turned
+every shot into a crossfade shorter than itself, with the bolt barely moving. The curve still
+applies to them.
 
 `animation_blend_min_time` and `animation_blend_curve` are persistent console commands.
 The minimum applies when the next cycle starts or begins fading; the curve changes current
@@ -3045,6 +3232,19 @@ described in [`ANIMATIONS.md`](ANIMATIONS.md). What a mod can plug into:
   scene that lasts as long as a window, not a fixed length - and `game.scene_active()` says
   whether one is standing, which is the only way a fresh session can tell that a held scene
   outlived the script state that put it there.
+- **Climbing over a ledge**: `ledge_search()` makes a search, `search:find(db.actor)` says whether there is a ledge before
+  the actor. What is looked for is set beforehand: `lowest` (1.4) and `highest` (2.53) above the feet, `depth` (1.3) along
+  the view in `steps` (15) rays, `headroom` (1.7) above the top, `by_gaze` (true: no higher than the actor looks), `wide`
+  (true: a thin rim before a step is no ledge). The answer: `top`, `normal`, `wall` (the last free point before the wall),
+  `pass` (the point over the edge the way up goes through), `height` (of the top above the feet); without one `miss` says
+  why: `no point`, `no room` (a ceiling, or a top that holds nobody, such as leaves or water), `path blocked`, `busy` (the
+  actor rolls, sits, flies through walls or is dead). Copy the vectors: the next search writes over them.
+  `db.actor:begin_climb()` takes the body from the physics, `climb_to(pos)` places its feet and has to be called every
+  update, `end_climb(pos)` puts it onto the top and gives it back, `end_climb()` lets go of it where it is, and
+  `is_climbing()` says whether it is being carried. Each of the first three answers false when the actor cannot climb or
+  does not climb any more (he died, took a seat, or was not placed for half a second): the scene then gives back the camera,
+  the hands and the input without a landing. `set_actor_position(pos, true)` in a loop still works as it did, but the body
+  falls and lands between two calls.
 - **Intent hooks**: `_G.da_register_before_item_use(function(npc, item, flags) ... end)` sees
   every use before it happens (`flags.ret_value = false` cancels it); `_G.da_before_inventory`
   and `_G.da_before_wear` are single functions - wrap the existing one if you replace it. The
@@ -3763,7 +3963,7 @@ movement (the path `Calculate`) is unchanged.
 Landing with the jump key held turns a survivable fall into a forward roll that takes part of the
 impact - the Mirror's Edge landing, without animations. The engine decides at touchdown
 (`CActor::g_Physics`): the stock fall damage must be non-zero, and the ROLL's damage
-(`FallRollHealthLost`), through the outfit and the immunities, must be less than the current
+(`LandingRoll::HealthLost`), through the outfit and the immunities, must be less than the current
 health (`CActorCondition::PredictHealthLoss`). The first build tested the stock damage instead, so
 at low health a fall the roll would have survived killed the player anyway. The roll's loss then
 replaces the stock one before the landing's single hit is sent, so there is no stock hit and no
@@ -4274,6 +4474,8 @@ functions, and the first of them that answers ends it. So several steps that end
 list. A function is asked again and again until it answers `true`: keep it a question, and put what must happen once
 into `add_on_complete_func` / `add_on_fail_func`. Nothing is asked while the game is paused.
 
+A save keeps a task with the names of its functions, its steps and its infos are not in it.
+
 `get_task(id, true)` is the task in progress; `get_task(id, false)` answers it as well and, when none is, the one that
 was given last under that id.
 
@@ -4480,8 +4682,8 @@ A gamepad works in the whole game without a word from a module. What a module ma
 
 **Actions.** Every action has a key, an alternative and a button of the gamepad (`bind`, `bind_sec`, `bind_gpad <action>
 <button>`; Options -> Controls lists all three). A button may have another action in another context: `key_bindings_context`
-holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he drives;
-`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE`, `_CAMERA`). Scripts get the plain action's keyboard key
+holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he sits in a seat;
+`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE` of the driver, `_CAMERA`, `_NEXT_SEAT` of everybody). Scripts get the plain action's keyboard key
 in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well. A button is down for
 the action it was pressed for until it is released, whatever the player does meanwhile. In a vehicle the left stick
 steers, and the triggers are the pedals.
@@ -5070,7 +5272,7 @@ on the loading screen, anywhere.
 - **Scripts:** `xms.streamer_mode()` -> boolean; `xms.sound_copyrighted(name)` -> boolean;
   `xms.sound_replacement(name)` -> the replacement's sound name, or nil (also when the replacement is copyrighted
   itself). They exist where the `xms` table does - with at least one module enabled; feature-test with
-  `xms.sound_api`.
+  `xms.sound_api`. `xms.sound_event` (*A sound event*) is there from `xms.sound_api` 2 on.
 - With the mode off a sound costs one flag test more than before; with it on, a sound's name is matched once and
   the answer is kept.
 

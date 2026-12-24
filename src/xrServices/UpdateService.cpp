@@ -5,8 +5,11 @@
 #include "UpdateService.h"
 #include "GameClient.h"
 #include "ModOptOut.h"
+#include "UpdaterProgram.h"
 
+#include "xrCore/Platform/Program.h"
 #include "xrCore/ProductVersion.h"
+#include "xrCore/Text/CodePage.h"
 
 #include "xrContentSync/AssetClient.h"
 #include "xrContentSync/ContentDownload.h"
@@ -23,23 +26,22 @@
 // other setting. Ordinary updates are never gated on it.
 int g_dar_major_update_notice = 1;
 
-#include <shellapi.h>
-
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cctype>
 #include <charconv>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <ranges>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace
@@ -97,39 +99,45 @@ struct Release
     std::vector<ReleaseAsset> assets;
 };
 
+struct Task
+{
+    void (*work)(const std::stop_token&){};
+    UpdateService::State working{};
+    UpdateService::State failed{}; // when nobody expected the end of it
+};
+
 struct ServiceState
 {
     std::atomic<UpdateService::State> state{UpdateService::State::Idle};
     std::atomic<u64> downloadedBytes{};
     std::atomic<u64> totalBytes{};
+    // Set by a download the disk has no room for.
+    std::atomic<u64> spaceRequired{};
+    std::atomic<u64> spaceFree{};
     std::atomic_bool started{};
     std::atomic_bool majorDismissed{};
     // The updater is on its way and the game is quitting: a second click must not try to copy
     // over an updater that is already running and report the update as failed.
     std::atomic_bool applying{};
     std::atomic<UpdateService::Payload> payload{UpdateService::Payload::Full};
-    std::mutex dataMutex;
-    std::string version;
-    std::string message;
-    std::string changesEn;
-    std::string changesRu;
+
+    std::mutex mutex; // of the texts and of what the worker has to do
+    std::shared_ptr<const UpdateService::Texts> texts = std::make_shared<UpdateService::Texts>();
+    std::optional<Task> next;
+    std::stop_source stop; // of the task in progress
+    bool working{};
+
+    // The worker's alone: what a task leaves for the one after it.
+    std::unique_ptr<EngineUpdate> engine; // the release offered
     ReleaseAsset contentManifest;
-    // The release offered. The worker's alone: one thread of this service runs at a time.
-    std::unique_ptr<EngineUpdate> engine;
     std::string fullDigest;
     std::string fullName;
-    // What the content of its version adds to the update itself.
-    u64 contentBytes{};
-    std::string themeEn;
-    std::string themeRu;
-    std::string majorVersion;
-    std::string majorUrl;
-    std::string majorThemeEn;
-    std::string majorThemeRu;
-    std::string majorChangesEn;
-    std::string majorChangesRu;
+    u64 contentBytes{}; // what the content of its version adds to the update itself
+
+    // The archive to apply: written before the state is Ready.
     std::string digest;
     std::filesystem::path archivePath;
+
     std::jthread worker;
 };
 
@@ -185,37 +193,13 @@ std::optional<SemanticVersion> parse_version(std::string_view value)
     return version;
 }
 
-std::wstring utf8_to_wide(std::string_view value)
-{
-    if (value.empty())
-        return {};
-    const int length = MultiByteToWideChar(
-        CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), nullptr, 0);
-    if (length <= 0)
-        return {};
-    std::wstring result(static_cast<size_t>(length), L'\0');
-    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), result.data(), length);
-    return result;
-}
-
-std::filesystem::path game_directory()
-{
-    std::vector<wchar_t> path(32768);
-    const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
-    if (!length || length == path.size())
-        return {};
-    return std::filesystem::path(std::wstring(path.data(), length)).parent_path();
-}
-
 // QA only: a stand-in for the release list on this computer.
 std::string qa_api_url()
 {
     if (!Core.Params || !strstr(Core.Params, "-qa_update"))
         return {};
-    std::array<char, 2048> value{};
-    const DWORD length = GetEnvironmentVariableA("DAR_QA_UPDATE_API", value.data(), static_cast<DWORD>(value.size()));
-    std::string url = length < value.size() ? value.data() : "";
-    return Net::LoopbackAddress(url) ? url : std::string();
+    const pcstr url = std::getenv("DAR_QA_UPDATE_API");
+    return url && Net::LoopbackAddress(url) ? url : std::string();
 }
 
 bool query_releases(const std::stop_token& stop, std::vector<Release>& releases, std::string& error)
@@ -365,23 +349,6 @@ std::string extract_release_changes(std::string_view body, std::string_view lang
     return result;
 }
 
-std::string utf8_to_windows_1251(std::string_view value)
-{
-    const std::wstring wide = utf8_to_wide(value);
-    if (wide.empty())
-        return {};
-
-    const int length = WideCharToMultiByte(1251, WC_NO_BEST_FIT_CHARS, wide.data(), static_cast<int>(wide.size()),
-        nullptr, 0, "?", nullptr);
-    if (length <= 0)
-        return {};
-
-    std::string result(static_cast<size_t>(length), '\0');
-    WideCharToMultiByte(1251, WC_NO_BEST_FIT_CHARS, wide.data(), static_cast<int>(wide.size()),
-        result.data(), length, "?", nullptr);
-    return result;
-}
-
 // The hash of a digest as GitHub writes it, "sha256:<hex>", in the case Net::Hex writes.
 std::string sha256_of(const std::string& digest)
 {
@@ -405,7 +372,7 @@ const ReleaseAsset* find_asset(const Release& release, pcstr suffix)
 // installation held. The full archive is the answer then.
 std::string patch_rejected_version()
 {
-    const std::filesystem::path marker = game_directory() / L".dead-air-x64" / L"patch-rejected.txt";
+    const std::filesystem::path marker = Platform::program_folder() / L".dead-air-x64" / L"patch-rejected.txt";
     std::ifstream input(marker, std::ios::binary);
     if (!input)
         return {};
@@ -489,14 +456,28 @@ const Release* select_major(const std::vector<Release>& releases, const Semantic
 u64 estimate_content(const std::stop_token& stop, const std::filesystem::path& root, const ReleaseAsset& manifestAsset,
     const std::string& version);
 
-void set_state(UpdateService::State state, std::string message = {})
+// Another set of texts in the place of the one there is, which whoever reads it keeps.
+template <typename Change>
+void change_texts(Change&& change)
 {
     ServiceState& instance = service();
-    {
-        std::lock_guard lock(instance.dataMutex);
-        instance.message = std::move(message);
-    }
-    instance.state.store(state, std::memory_order_release);
+    std::lock_guard lock(instance.mutex);
+    auto texts = std::make_shared<UpdateService::Texts>(*instance.texts);
+    change(*texts);
+    instance.texts = std::move(texts);
+}
+
+std::shared_ptr<const UpdateService::Texts> current_texts()
+{
+    ServiceState& instance = service();
+    std::lock_guard lock(instance.mutex);
+    return instance.texts;
+}
+
+void set_state(UpdateService::State state, std::string_view message = {})
+{
+    change_texts([&](UpdateService::Texts& texts) { texts.message = message; });
+    service().state.store(state, std::memory_order_release);
 }
 
 std::filesystem::path update_cache(const std::filesystem::path& root) { return root / L".dead-air-x64" / L"update-cache"; }
@@ -516,7 +497,7 @@ void sweep_update_cache(const std::filesystem::path& root, const std::string& of
         for (const std::filesystem::path& entry : entries)
             std::filesystem::remove_all(entry, error);
     };
-    const std::filesystem::path kept = utf8_to_wide(offered);
+    const std::filesystem::path kept = offered;
     remove_entries(update_cache(root), [&](const std::filesystem::path& path) { return path.filename() == kept; });
     if (!kept.empty())
         remove_entries(update_cache(root) / kept, [](const std::filesystem::path& path)
@@ -548,7 +529,7 @@ void check_worker(const std::stop_token& stop)
     if (!query_releases(stop, releases, error))
     {
         Msg("* Update check skipped: %s", error.c_str());
-        set_state(UpdateService::State::CheckFailed, std::move(error));
+        set_state(UpdateService::State::CheckFailed, error);
         return;
     }
 
@@ -557,7 +538,7 @@ void check_worker(const std::stop_token& stop)
     {
         error = "The installed version is not valid SemVer";
         Msg("! Update check skipped: %s", error.c_str());
-        set_state(UpdateService::State::CheckFailed, std::move(error));
+        set_state(UpdateService::State::CheckFailed, error);
         return;
     }
 
@@ -567,15 +548,16 @@ void check_worker(const std::stop_token& stop)
     // answers are independent.
     if (const Release* major = select_major(releases, *current))
     {
-        std::lock_guard lock(instance.dataMutex);
-        instance.majorVersion = major->tag;
-        instance.majorUrl = major->url;
-        instance.majorThemeEn = extract_release_theme(major->body, "## EN", "## Theme");
-        instance.majorThemeRu = utf8_to_windows_1251(
-            extract_release_theme(major->body, "## RU", "## Тема"));
-        instance.majorChangesEn = extract_release_changes(major->body, "## EN", "## Changes", "## Theme");
-        instance.majorChangesRu = utf8_to_windows_1251(
-            extract_release_changes(major->body, "## RU", "## Изменения", "## Тема"));
+        change_texts([&](UpdateService::Texts& texts)
+        {
+            texts.majorVersion = major->tag;
+            texts.majorUrl = major->url;
+            texts.majorThemeEn = extract_release_theme(major->body, "## EN", "## Theme");
+            texts.majorThemeRu = Utf8ToPage(extract_release_theme(major->body, "## RU", "## Тема"));
+            texts.majorChangesEn = extract_release_changes(major->body, "## EN", "## Changes", "## Theme");
+            texts.majorChangesRu = Utf8ToPage(
+                extract_release_changes(major->body, "## RU", "## Изменения", "## Тема"));
+        });
         Msg("* Major release announced: %s (installed %s)", major->tag.c_str(), DeadAirRefined::Version);
     }
 
@@ -589,78 +571,69 @@ void check_worker(const std::stop_token& stop)
     const auto update = select_update(releases, *current);
     if (!update)
     {
-        if (const std::filesystem::path root = game_directory(); !root.empty())
-            sweep_update_cache(root, {});
+        sweep_update_cache(Platform::program_folder(), {});
         Msg("* Update check completed: version %s is current", DeadAirRefined::Version);
         set_state(UpdateService::State::Current);
         return;
     }
 
     const UpdateChoice& choice = *update;
-    const std::filesystem::path root = game_directory();
+    const std::filesystem::path root = Platform::program_folder();
     auto payload = UpdateService::Payload::Full;
-    u64 payloadBytes = choice.full.size;
-    if (!root.empty())
-    {
-        sweep_update_cache(root, choice.release.tag);
-        instance.engine = std::make_unique<EngineUpdate>(engine_release(choice), root, update_cache(root) / utf8_to_wide(choice.release.tag));
-        EngineUpdate& engine = *instance.engine;
-        payloadBytes = engine.WholeBytes();
+    sweep_update_cache(root, choice.release.tag);
+    instance.engine = std::make_unique<EngineUpdate>(engine_release(choice), root, update_cache(root) / choice.release.tag);
+    EngineUpdate& engine = *instance.engine;
+    u64 payloadBytes = engine.WholeBytes();
 
-        std::string reason;
-        if (patch_rejected_version() == choice.release.tag)
-            Msg("* Update delta not available (a patch to this version was refused), the whole archive will be fetched");
-        else if (!engine.Prepare(stop, reason))
-            Msg("* Update delta not available (%s), the whole archive will be fetched", reason.c_str());
-        else
+    std::string reason;
+    if (patch_rejected_version() == choice.release.tag)
+        Msg("* Update delta not available (a patch to this version was refused), the whole archive will be fetched");
+    else if (!engine.Prepare(stop, reason))
+        Msg("* Update delta not available (%s), the whole archive will be fetched", reason.c_str());
+    else
+    {
+        const u64 bytes = engine.DownloadBytes();
+        Msg("* Update delta: %zu of %zu file(s) differ, %llu of %llu byte(s) to fetch", engine.Differing(),
+            engine.Declared(), static_cast<unsigned long long>(bytes), static_cast<unsigned long long>(choice.full.size));
+        Msg("* Update delta: %s", engine.Describe().c_str());
+        if (bytes < DeltaWorthRatio * static_cast<double>(payloadBytes))
         {
-            const u64 bytes = engine.DownloadBytes();
-            Msg("* Update delta: %zu of %zu file(s) differ, %llu of %llu byte(s) to fetch", engine.Differing(),
-                engine.Declared(), static_cast<unsigned long long>(bytes), static_cast<unsigned long long>(choice.full.size));
-            Msg("* Update delta: %s", engine.Describe().c_str());
-            if (bytes < DeltaWorthRatio * static_cast<double>(payloadBytes))
-            {
-                payload = UpdateService::Payload::Delta;
-                payloadBytes = bytes;
-            }
+            payload = UpdateService::Payload::Delta;
+            payloadBytes = bytes;
         }
     }
 
+    instance.contentManifest = choice.contentManifest;
+    instance.fullDigest = choice.full.digest;
+    instance.fullName = choice.full.name;
+    instance.contentBytes = 0;
+    change_texts([&](UpdateService::Texts& texts)
     {
-        std::lock_guard lock(instance.dataMutex);
-        instance.version = update->release.tag;
-        instance.themeEn = extract_release_theme(update->release.body, "## EN", "## Theme");
-        instance.themeRu = utf8_to_windows_1251(
-            extract_release_theme(update->release.body, "## RU", "## Тема"));
-        instance.changesEn = extract_release_changes(update->release.body, "## EN", "## Changes", "## Theme");
-        instance.changesRu = utf8_to_windows_1251(
-            extract_release_changes(update->release.body, "## RU", "## Изменения", "## Тема"));
-        instance.contentManifest = choice.contentManifest;
-        instance.fullDigest = choice.full.digest;
-        instance.fullName = choice.full.name;
-        instance.contentBytes = 0;
-        instance.message.clear();
-    }
+        const std::string& body = choice.release.body;
+        texts.version = choice.release.tag;
+        texts.themeEn = extract_release_theme(body, "## EN", "## Theme");
+        texts.themeRu = Utf8ToPage(extract_release_theme(body, "## RU", "## Тема"));
+        texts.changesEn = extract_release_changes(body, "## EN", "## Changes", "## Theme");
+        texts.changesRu = Utf8ToPage(extract_release_changes(body, "## RU", "## Изменения", "## Тема"));
+        texts.message.clear();
+    });
     instance.payload.store(payload, std::memory_order_release);
     instance.totalBytes.store(payloadBytes, std::memory_order_release);
     instance.downloadedBytes.store(0, std::memory_order_release);
     Msg("* Update available: %s -> %s, %s, %llu byte(s) of update", DeadAirRefined::Version, choice.release.tag.c_str(),
         payload == UpdateService::Payload::Delta ? "delta of the full archive" : choice.full.name.c_str(),
         static_cast<unsigned long long>(payloadBytes));
-    Msg("* Update changelog: EN %zu bytes, RU %zu bytes",
-        instance.changesEn.size(), instance.changesRu.size());
+    const std::shared_ptr<const UpdateService::Texts> texts = current_texts();
+    Msg("* Update changelog: EN %zu bytes, RU %zu bytes", texts->changesEn.size(), texts->changesRu.size());
     instance.state.store(UpdateService::State::Available, std::memory_order_release);
 
     // The content the new version adds is measured after the offer is up, not before it: on a
     // release that changed a large bundle that reads the revision on disk, which takes seconds.
     // The window shows the size grow when it is known; taking the offer first stops it.
-    const u64 contentBytes = root.empty() ? 0 : estimate_content(stop, root, choice.contentManifest, choice.release.tag);
+    const u64 contentBytes = estimate_content(stop, root, choice.contentManifest, choice.release.tag);
     if (contentBytes && !stop.stop_requested())
     {
-        {
-            std::lock_guard lock(instance.dataMutex);
-            instance.contentBytes = contentBytes;
-        }
+        instance.contentBytes = contentBytes;
         instance.totalBytes.store(payloadBytes + contentBytes, std::memory_order_release);
     }
 }
@@ -711,8 +684,7 @@ u64 estimate_content(const std::stop_token& stop, const std::filesystem::path& r
 
     ContentPaths::Layout paths;
     paths.root = root;
-    const std::filesystem::path manifestPath = root / L".dead-air-x64" / L"update-cache" / utf8_to_wide(version) /
-        L"content-manifest.txt";
+    const std::filesystem::path manifestPath = root / L".dead-air-x64" / L"update-cache" / version / L"content-manifest.txt";
     std::string error;
     if (!download_manifest(stop, manifestAsset, manifestPath, error))
     {
@@ -806,6 +778,15 @@ void prefetch_content(const std::stop_token& stop, const std::filesystem::path& 
         return;
     }
 
+    // The room is the update's first: what the content lacks the game asks for after the restart.
+    const u64 required = ContentResolver::RequiredFreeBytes(plan);
+    if (const u64 free = ContentResolver::FreeBytes(root); free && free < required)
+    {
+        Msg("! Update: the content of %s needs %llu byte(s) of the disk and %llu are free - it will be fetched after the restart",
+            version.c_str(), static_cast<unsigned long long>(required), static_cast<unsigned long long>(free));
+        return;
+    }
+
     // Marked before the first byte lands. Nothing here mutates database\, but the cache now
     // holds bytes for a version that is not installed, and a crash between here and the commit
     // must not read as a healthy installation.
@@ -844,39 +825,37 @@ void prefetch_content(const std::stop_token& stop, const std::filesystem::path& 
 void download_worker(const std::stop_token& stop)
 {
     ServiceState& instance = service();
-    std::string version;
-    std::string digest;
-    std::string name;
-    ReleaseAsset contentManifest;
-    u64 contentBytes{};
-    {
-        std::lock_guard lock(instance.dataMutex);
-        version = instance.version;
-        digest = instance.fullDigest;
-        name = instance.fullName;
-        contentManifest = instance.contentManifest;
-        contentBytes = instance.contentBytes;
-    }
-
-    const std::filesystem::path root = game_directory();
-    if (root.empty() || !instance.engine)
-    {
-        set_state(UpdateService::State::DownloadFailed, "Could not determine the game directory");
-        return;
-    }
+    const std::filesystem::path root = Platform::program_folder();
+    const std::string version(current_texts()->version);
+    const u64 contentBytes = instance.contentBytes;
     EngineUpdate& engine = *instance.engine;
     const auto failed = [](const std::string& reason)
     {
         Msg("! Update download failed: %s", reason.c_str());
         set_state(UpdateService::State::DownloadFailed, reason);
     };
+    // Asked before the first byte: a disk that is full half way costs the player the whole wait.
+    const auto fits = [&](const u64 required)
+    {
+        const u64 free = ContentResolver::FreeBytes(root);
+        if (!free || free >= required)
+            return true;
+        instance.spaceFree.store(free, std::memory_order_relaxed);
+        instance.spaceRequired.store(required, std::memory_order_relaxed);
+        failed("not enough disk space: " + std::to_string(required) + " bytes needed, " + std::to_string(free) + " available");
+        return false;
+    };
 
     // What an interrupted download had fetched is here, so a retry has less to do.
     const bool delta = instance.payload.load(std::memory_order_acquire) == UpdateService::Payload::Delta;
     instance.totalBytes.store((delta ? engine.DownloadBytes() : engine.WholeBytes()) + contentBytes, std::memory_order_release);
 
-    const std::filesystem::path cache = update_cache(root) / utf8_to_wide(version);
-    std::filesystem::path archive = cache / utf8_to_wide(UpdateAssetPrefix + version + DeltaArchiveSuffix);
+    if (delta && !fits(engine.SpaceNeeded()))
+        return;
+
+    const std::filesystem::path cache = update_cache(root) / version;
+    std::filesystem::path archive = cache / (UpdateAssetPrefix + version + DeltaArchiveSuffix);
+    std::string digest = instance.fullDigest;
     std::string reason;
     std::string built;
     const EngineUpdate::Result result = delta ?
@@ -903,7 +882,9 @@ void download_worker(const std::stop_token& stop)
             instance.downloadedBytes.store(0, std::memory_order_release);
             instance.totalBytes.store(engine.WholeBytes() + contentBytes, std::memory_order_release);
         }
-        archive = cache / utf8_to_wide(name);
+        if (!fits(engine.WholeSpaceNeeded()))
+            return;
+        archive = cache / instance.fullName;
         if (!engine.FetchWhole(archive, instance.downloadedBytes, stop, reason))
         {
             failed(reason);
@@ -913,78 +894,60 @@ void download_worker(const std::stop_token& stop)
 
     // The payload is in hand; now the content it will want. Done before the update is offered
     // as ready so the player takes one restart, not a restart and then a download.
-    prefetch_content(stop, root, contentManifest, version,
+    prefetch_content(stop, root, instance.contentManifest, version,
         instance.downloadedBytes.load(std::memory_order_acquire));
 
-    {
-        std::lock_guard lock(instance.dataMutex);
-        instance.archivePath = archive;
-        instance.digest = digest;
-        instance.message.clear();
-    }
+    instance.archivePath = archive;
+    instance.digest = digest;
     // Whatever the estimate said, the bar ends full.
     instance.totalBytes.store(instance.downloadedBytes.load(std::memory_order_acquire), std::memory_order_release);
     Msg("* Update download ready: %s", version.c_str());
-    instance.state.store(UpdateService::State::Ready, std::memory_order_release);
+    set_state(UpdateService::State::Ready);
 }
 
-// What nobody expected is a failed update, not the end of the process.
-void run_worker(std::stop_token stop, void (*work)(const std::stop_token&), UpdateService::State failed)
+// One task after another, until there is none.
+void run_tasks()
 {
-    try
+    ServiceState& instance = service();
+    for (;;)
     {
-        work(stop);
-    }
-    catch (const std::exception& error)
-    {
-        Msg("! Update: %s", error.what());
-        set_state(failed, error.what());
-    }
-}
-
-std::wstring quote_argument(std::wstring_view value)
-{
-    std::wstring result = L"\"";
-    size_t slashes = 0;
-    for (const wchar_t character : value)
-    {
-        if (character == L'\\')
+        Task task;
+        std::stop_token stop;
         {
-            ++slashes;
-            continue;
+            std::lock_guard lock(instance.mutex);
+            instance.working = instance.next.has_value();
+            if (!instance.working)
+                return;
+            task = *instance.next;
+            instance.next.reset();
+            instance.stop = std::stop_source();
+            stop = instance.stop.get_token();
         }
-        if (character == L'\"')
+        instance.state.store(task.working, std::memory_order_release);
+        try
         {
-            result.append(slashes * 2 + 1, L'\\');
-            result.push_back(L'\"');
-            slashes = 0;
-            continue;
+            task.work(stop);
         }
-        result.append(slashes, L'\\');
-        slashes = 0;
-        result.push_back(character);
+        catch (const std::exception& error)
+        {
+            // A failed update, not the end of the process; a task that was stopped says nothing of the next one.
+            Msg("! Update: %s", error.what());
+            if (!stop.stop_requested())
+                set_state(task.failed, error.what());
+        }
     }
-    result.append(slashes * 2, L'\\');
-    result.push_back(L'\"');
-    return result;
 }
 
-bool write_restart_command(const std::filesystem::path& path)
+// The task in progress is stopped, and this one follows it. Nobody waits for that.
+void start_task(const Task& task)
 {
-    const wchar_t* commandLine = GetCommandLineW();
-    if (!commandLine || !*commandLine)
-        return false;
-    const size_t bytes = (wcslen(commandLine) + 1) * sizeof(wchar_t);
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return false;
-    DWORD written = 0;
-    const bool result = bytes <= std::numeric_limits<DWORD>::max() &&
-        WriteFile(file, commandLine, static_cast<DWORD>(bytes), &written, nullptr) &&
-        written == static_cast<DWORD>(bytes);
-    FlushFileBuffers(file);
-    CloseHandle(file);
-    return result;
+    ServiceState& instance = service();
+    std::lock_guard lock(instance.mutex);
+    instance.next = task;
+    instance.stop.request_stop();
+    // (A thread that said it works no longer has left or is leaving.)
+    if (!std::exchange(instance.working, true))
+        instance.worker = std::jthread(run_tasks);
 }
 }
 
@@ -1024,7 +987,7 @@ void UpdateService::StartCheck()
     if (instance.started.exchange(true, std::memory_order_acq_rel))
         return;
     instance.state.store(State::Checking, std::memory_order_release);
-    instance.worker = std::jthread(run_worker, check_worker, UpdateService::State::CheckFailed);
+    start_task({check_worker, State::Checking, State::CheckFailed});
 }
 
 bool UpdateService::StartDownload()
@@ -1033,17 +996,12 @@ bool UpdateService::StartDownload()
     const State current = instance.state.load(std::memory_order_acquire);
     if (current != State::Available && current != State::DownloadFailed)
         return false;
-    // The check thread may still be measuring the content; the download measures it again anyway.
-    instance.worker = {};
-
     instance.downloadedBytes.store(0, std::memory_order_release);
-    {
-        std::lock_guard lock(instance.dataMutex);
-        instance.message.clear();
-    }
-    instance.state.store(State::Downloading, std::memory_order_release);
+    instance.spaceRequired.store(0, std::memory_order_relaxed);
+    set_state(State::Downloading);
     Msg("* Update download started");
-    instance.worker = std::jthread(run_worker, download_worker, UpdateService::State::DownloadFailed);
+    // (The check may still be measuring the content; the download measures it again anyway.)
+    start_task({download_worker, State::Downloading, State::DownloadFailed});
     return true;
 }
 
@@ -1053,59 +1011,22 @@ bool UpdateService::RestartAndApply()
     const State current = instance.state.load(std::memory_order_acquire);
     if ((current != State::Ready && current != State::ApplyFailed) || instance.applying.exchange(true))
         return false;
-    instance.worker = {};
 
-    std::string version;
-    std::string digest;
-    std::filesystem::path archive;
-    {
-        std::lock_guard lock(instance.dataMutex);
-        version = instance.version;
-        digest = instance.digest;
-        archive = instance.archivePath;
-    }
-
-    const std::filesystem::path root = game_directory();
-    const std::filesystem::path installedUpdater = root / L"DeadAirUpdater.exe";
-    const std::filesystem::path cache = archive.parent_path();
-    const std::filesystem::path temporaryUpdater = cache / L"ApplyUpdate.exe";
-    const std::filesystem::path restartCommand = cache / L"restart-command.bin";
-    if (root.empty() || !CopyFileW(installedUpdater.c_str(), temporaryUpdater.c_str(), FALSE) ||
-        !write_restart_command(restartCommand))
-    {
-        Msg("! Update process preparation failed");
-        set_state(State::ApplyFailed, "Could not prepare the update process");
-        instance.applying.store(false);
-        return false;
-    }
-
-    std::wstring commandLine = quote_argument(temporaryUpdater.wstring());
-    commandLine.append(L" --game-dir ").append(quote_argument(root.wstring()));
-    commandLine.append(L" --archive ").append(quote_argument(archive.wstring()));
-    commandLine.append(L" --version ").append(quote_argument(utf8_to_wide(version)));
-    commandLine.append(L" --digest ").append(quote_argument(utf8_to_wide(digest)));
-    commandLine.append(L" --wait-pid ").append(std::to_wstring(GetCurrentProcessId()));
-    commandLine.append(L" --restart-command ").append(quote_argument(restartCommand.wstring()));
-    // Appended, never depended on. The launched 1.4.x commits content itself when it starts, so
-    // this is only the belt to that braces - and an updater from before the content system
-    // simply never reads the token, which is exactly what lets an installed 1.3.5 apply the
+    // --content-commit is appended, never depended on. The launched game commits content itself when
+    // it starts, so this is only the belt to that braces - and an updater from before the content
+    // system simply never reads the token, which is exactly what lets an installed 1.3.5 apply the
     // 1.4.0 payload without knowing content exists.
-    commandLine.append(L" --content-commit");
-
-    STARTUPINFOW startup{};
-    startup.cb = sizeof(startup);
-    PROCESS_INFORMATION process{};
-    if (!CreateProcessW(temporaryUpdater.c_str(), commandLine.data(), nullptr, nullptr, FALSE,
-            CREATE_NO_WINDOW, nullptr, root.c_str(), &startup, &process))
-    {
-        Msg("! Update process launch failed: Windows error %u", GetLastError());
-        set_state(State::ApplyFailed, "Could not start the update process");
-        instance.applying.store(false);
-        return false;
-    }
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
-    return true;
+    const UpdaterProgram::Start started = UpdaterProgram::Launch(Platform::program_folder(), instance.archivePath.parent_path(),
+        {"--archive", instance.archivePath, "--version", std::string(current_texts()->version), "--digest", instance.digest,
+            "--content-commit"});
+    if (started == UpdaterProgram::Start::Done)
+        return true;
+    const pcstr reason = started == UpdaterProgram::Start::Taken ? "another update of this installation is under way" :
+                                                                  "the update process could not be started";
+    Msg("! Update: %s", reason);
+    set_state(State::ApplyFailed, reason);
+    instance.applying.store(false);
+    return false;
 }
 
 void UpdateService::Dismiss()
@@ -1120,14 +1041,9 @@ void UpdateService::DismissMajor() { service().majorDismissed.store(true, std::m
 
 void UpdateService::OpenMajorReleasePage()
 {
-    std::string url;
-    {
-        std::lock_guard lock(service().dataMutex);
-        url = service().majorUrl;
-    }
     // Only ever a GitHub release page, straight from the API response we already trust.
-    if (url.starts_with("https://github.com/"))
-        ShellExecuteW(nullptr, L"open", utf8_to_wide(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    if (const std::shared_ptr<const Texts> texts = current_texts(); texts->majorUrl.starts_with("https://github.com/"))
+        Platform::open_address(texts->majorUrl);
 }
 
 UpdateService::Snapshot UpdateService::GetSnapshot()
@@ -1139,25 +1055,19 @@ UpdateService::Snapshot UpdateService::GetSnapshot()
     snapshot.totalBytes = instance.totalBytes.load(std::memory_order_acquire);
     snapshot.payload = instance.payload.load(std::memory_order_acquire);
     snapshot.majorDismissed = instance.majorDismissed.load(std::memory_order_acquire);
-    {
-        std::lock_guard lock(instance.dataMutex);
-        snapshot.version = instance.version;
-        snapshot.message = instance.message;
-        snapshot.themeEn = instance.themeEn;
-        snapshot.themeRu = instance.themeRu;
-        snapshot.changesEn = instance.changesEn;
-        snapshot.changesRu = instance.changesRu;
-        snapshot.majorVersion = instance.majorVersion;
-        snapshot.majorUrl = instance.majorUrl;
-        snapshot.majorThemeEn = instance.majorThemeEn;
-        snapshot.majorThemeRu = instance.majorThemeRu;
-        snapshot.majorChangesEn = instance.majorChangesEn;
-        snapshot.majorChangesRu = instance.majorChangesRu;
-    }
+    snapshot.spaceRequired = instance.spaceRequired.load(std::memory_order_relaxed);
+    snapshot.spaceFree = instance.spaceFree.load(std::memory_order_relaxed);
+    snapshot.texts = current_texts();
     return snapshot;
 }
 
 void UpdateService::Shutdown()
 {
-    service().worker = {};
+    ServiceState& instance = service();
+    {
+        std::lock_guard lock(instance.mutex);
+        instance.next.reset();
+        instance.stop.request_stop();
+    }
+    instance.worker = {};
 }

@@ -16,15 +16,16 @@ BOOL R_constant_table::parseConstants(const gs::ConstantBuffer& buffer, u32 dest
 {
     for (const gs::Member& member : buffer.members)
     {
-        // The members of a structure follow it; the engine's buffers hold none (a structure is refused below).
-        if (member.parent >= 0)
+        // What no code reads has no place in the table. The members of a structure follow it; the engine's buffers hold
+        // none (a structure is refused below).
+        if (!member.read || member.parent >= 0)
             continue;
 
         // Name
         LPCSTR name = member.name.c_str();
 
         // Type
-        // A bool member reads as uint in SPIR-V (no other uint lives in the engine's buffers), min16float as float.
+        // A bool member reads as uint in SPIR-V, min16float as float.
         u16 type = u16(-1);
         switch (member.type)
         {
@@ -82,8 +83,7 @@ BOOL R_constant_table::parseConstants(const gs::ConstantBuffer& buffer, u32 dest
         ref_constant C = get(name);
         if (!C)
         {
-            C = table.emplace_back(xr_new<R_constant>());
-            C->name = name;
+            C = table.emplace_back(xr_new<R_constant>(name));
             C->destination = destination;
             C->type = type;
             R_constant_load& L = C->get_load(destination);
@@ -159,8 +159,7 @@ BOOL R_constant_table::parseResources(const gs::Reflection& reflection, u32 dest
         ref_constant C = get(name);
         if (!C)
         {
-            C = table.emplace_back(xr_new<R_constant>());
-            C->name = name;
+            C = table.emplace_back(xr_new<R_constant>(name));
             C->destination = RC_dest_sampler;
             C->type = type;
             R_constant_load& L = C->samp;
@@ -194,30 +193,25 @@ IC u32 dest_to_shift_value(u32 destination)
     return 0;
 }
 
-IC u32 dest_to_cbuf_type(u32 destination)
+IC gvk::Stage dest_to_stage(u32 destination)
 {
     switch (destination & 0xFF)
     {
-    case RC_dest_vertex: return CB_BufferVertexShader;
-    case RC_dest_pixel: return CB_BufferPixelShader;
-    case RC_dest_geometry: return CB_BufferGeometryShader;
-    case RC_dest_hull: return CB_BufferHullShader;
-    case RC_dest_domain: return CB_BufferDomainShader;
-    case RC_dest_compute: return CB_BufferComputeShader;
+    case RC_dest_vertex: return gvk::Stage::VS;
+    case RC_dest_pixel: return gvk::Stage::PS;
+    case RC_dest_geometry: return gvk::Stage::GS;
+    case RC_dest_hull: return gvk::Stage::HS;
+    case RC_dest_domain: return gvk::Stage::DS;
+    case RC_dest_compute: return gvk::Stage::CS;
     default: FATAL("invalid enumeration for shader");
     }
-    return 0;
+    return gvk::Stage::VS;
 }
-
 
 BOOL R_constant_table::parse(const gs::Reflection& reflection, u32 destination)
 {
     if (!reflection.cbuffers.empty())
     {
-        for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-        {
-            m_CBTable[id].reserve(reflection.cbuffers.size());
-        }
         // The buffers in binding order; the slot is the register.
         for (const gs::ConstantBuffer& buffer : reflection.cbuffers)
         {
@@ -227,23 +221,17 @@ BOOL R_constant_table::parse(const gs::Reflection& reflection, u32 destination)
                 gs::ResourceKind::StructuredBuffer;
             if (kind != gs::ResourceKind::ConstantBuffer && kind != gs::ResourceKind::TextureBuffer)
                 continue;
-            if (buffer.set != 0 || buffer.reg == gs::kNoRegister)
+            if (buffer.set != 0 || buffer.reg >= ConstantLayout::kSlots) // kNoRegister among them
                 continue;
             const u32 slot = buffer.reg;
             //  Encode buffer index into destination
             u32 updatedDest = destination;
             updatedDest |= slot << dest_to_shift_value(destination);
 
-            //  Encode bind dest (pixel/vertex buffer) and bind point index
-            u32 uiBufferIndex = slot;
-            uiBufferIndex |= dest_to_cbuf_type(destination);
-
             parseConstants(buffer, updatedDest);
-            for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-            {
-                ref_cbuffer tempBuffer = RImplementation.Resources->_CreateConstantBuffer(id, buffer, u32(kind));
-                m_CBTable[id].push_back(cb_table_record(uiBufferIndex, tempBuffer));
-            }
+            cb_table_record& record = m_CBTable.emplace_back();
+            record.at = {dest_to_stage(destination), u8(slot)};
+            record.buffer = RImplementation.Resources->_CreateConstantBuffer(buffer, u32(kind));
         }
     }
 

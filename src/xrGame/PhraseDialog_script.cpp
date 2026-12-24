@@ -1,13 +1,8 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
 #include "pch_script.h"
-
-#include "PhraseDialog.h"
-
-void CDialogScriptHelper::AddPrecondition(LPCSTR str) { m_Preconditions.push_back(str); }
-void CDialogScriptHelper::AddAction(LPCSTR str) { m_ScriptActions.push_back(str); }
-void CDialogScriptHelper::AddHasInfo(LPCSTR str) { m_HasInfo.push_back(str); }
-void CDialogScriptHelper::AddDontHasInfo(LPCSTR str) { m_DontHasInfo.push_back(str); }
-void CDialogScriptHelper::AddGiveInfo(LPCSTR str) { m_GiveInfo.push_back(str); }
-void CDialogScriptHelper::AddDisableInfo(LPCSTR str) { m_DisableInfo.push_back(str); }
+#include "dialog_definitions.h"
 
 void CDialogScriptHelper::script_register(lua_State* luaState)
 {
@@ -16,13 +11,10 @@ void CDialogScriptHelper::script_register(lua_State* luaState)
     module(luaState)
     [
         class_<CPhrase>("CPhrase")
-            .def("GetPhraseScript", &CPhrase::GetScriptHelper),
+            .def("GetPhraseScript", +[](CPhrase* self) { return &self->script; }),
 
-        class_<CPhraseDialog>("CPhraseDialog")
-            .def("AddPhrase", +[](CPhraseDialog* self, pcstr text, pcstr phrase_id, pcstr prev_phrase_id, int goodwil_level)
-        {
-            return self->AddPhrase(text, phrase_id, prev_phrase_id, goodwil_level);
-        }),
+        class_<DialogDefinition>("CPhraseDialog")
+            .def("AddPhrase", &DialogDefinition::AddPhrase),
 
         class_<CDialogScriptHelper>("CPhraseScript")
             .def("AddPrecondition", &CDialogScriptHelper::AddPrecondition)

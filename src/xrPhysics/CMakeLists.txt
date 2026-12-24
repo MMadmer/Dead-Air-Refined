@@ -106,6 +106,7 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\CollideValidator"
     FILES
+    CollideClasses.h
     ICollideValidator.h
     PHCollideValidator.cpp
     PHCollideValidator.h
@@ -372,13 +373,41 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrPhysics
+    NAME "Physics\\Solver"
+    FILES
+    Solver/SolverBody.cpp
+    Solver/SolverBody.h
+    Solver/SolverContacts.cpp
+    Solver/SolverContacts.h
+    Solver/SolverJobs.cpp
+    Solver/SolverJobs.h
+    Solver/SolverJolt.h
+    Solver/SolverLayers.h
+    Solver/SolverLevel.cpp
+    Solver/SolverLevel.h
+    Solver/SolverRecord.h
+    Solver/SolverRest.cpp
+    Solver/SolverRest.h
+    Solver/SolverShape.cpp
+    Solver/SolverShape.h
+    Solver/SolverWorld.cpp
+    Solver/SolverWorld.h
+)
+
+# The headers of Jolt do not meet the macros the sources of ODE bring into a batch.
+set_source_files_properties(
+    Solver/SolverContacts.cpp Solver/SolverJobs.cpp Solver/SolverLevel.cpp Solver/SolverShape.cpp Solver/SolverWorld.cpp
+    PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+
+target_sources_grouped(
+    TARGET xrPhysics
     NAME "Physics\\Damage receiver"
     FILES
     collisiondamagereceiver.cpp
     icollisiondamagereceiver.h
 )
 
-# The solver is this module's own: nobody else sees its headers.
+# The solvers are this module's own: nobody else sees their headers.
 target_include_directories(xrPhysics
     PRIVATE
     "${CMAKE_SOURCE_DIR}/Externals"
@@ -391,6 +420,7 @@ target_include_directories(xrPhysics
 target_link_libraries(xrPhysics
     PRIVATE
     xrODE
+    xrJolt
     xrCore
     xrEngine
     xrMaterialSystem

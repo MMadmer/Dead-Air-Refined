@@ -37,7 +37,7 @@ FVF::LIT* write(FVF::LIT* to, const UIVertex* from, u32 count)
 {
     static_assert(sizeof(FVF::LIT) == sizeof(UIVertex) && offsetof(FVF::LIT, color) == offsetof(UIVertex, color) &&
         offsetof(FVF::LIT, t) == offsetof(UIVertex, u));
-    CopyMemory(to, from, sizeof(UIVertex) * count);
+    memcpy(to, from, sizeof(UIVertex) * count);
     return to + count;
 }
 
@@ -361,8 +361,8 @@ void dxUIRender::Flush()
         RCache.set_Shader(state.shader._get());
         if (run.key.alone)
         {
-            RCache.set_c(ui_rect_name(), state.rect);
-            RCache.set_c(ui_uv_name(), state.uv);
+            RCache.set_c(kUiRect, state.rect);
+            RCache.set_c(kUiUv, state.uv);
         }
         DrawRun(run);
     }

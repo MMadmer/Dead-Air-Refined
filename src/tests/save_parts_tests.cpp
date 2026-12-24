@@ -24,6 +24,7 @@
 
 #include <array>
 #include <bit>
+#include <cstring>
 #include <format>
 #include <span>
 
@@ -110,13 +111,6 @@ void load(Part& part, const CMemoryWriter& written)
     part.load(file);
 }
 
-SRelation relation(int goodwill)
-{
-    SRelation made;
-    made.SetGoodwill(goodwill);
-    return made;
-}
-
 template <typename Registry>
 void add(CALifeRegistryContainer& container, u16 id, typename Registry::_data data)
 {
@@ -131,10 +125,8 @@ CALifeRegistryContainer& registries()
     infos.Add("first_info");
     infos.Add("second_info");
     add<CInfoPortionRegistry>(made, 0, infos);
-    RELATION_DATA relations;
-    relations.personal[7] = relation(-1000);
-    relations.communities[2] = relation(500);
-    add<CRelationRegistry>(made, 0, relations);
+    made.get<Relations>().set_person(0, 7, -1000);
+    made.get<Relations>().set_community(2, 0, 500);
     GAME_NEWS_DATA news;
     news.m_type = GAME_NEWS_DATA::eTalk;
     news.news_caption = "a_caption";
@@ -327,6 +319,53 @@ TEST(save_parts, a_record_its_class_cannot_read)
     std::string other = record_of(object<CSE_ALifeInventoryBox>("box", 8));
     other.replace(other.find("box"), 3, "mag");
     CHECK(!rounds_of(other), "an object with another class's spawn data is left out");
+
+    // The spawn packet's length, its id, the section.
+    std::string nameless = whole;
+    nameless[sizeof(u16)] ^= 0x40;
+    CHECK(!rounds_of(nameless), "a spawn packet of another kind is no object");
+    std::string without_update = whole;
+    const size_t spawn = *reinterpret_cast<const u16*>(whole.data());
+    without_update[sizeof(u16) + spawn + sizeof(u16)] ^= 0x40;
+    read = rounds_of(without_update);
+    CHECK(read && read->a_elapsed == 12, "an object with no update is made from its spawn data");
+    for (u16 size = 0; size < spawn; ++size)
+    {
+        std::string cut_spawn = whole;
+        cut_spawn.erase(sizeof(u16) + size, spawn - size);
+        std::memcpy(cut_spawn.data(), &size, sizeof(size));
+        CHECK(!rounds_of(cut_spawn), "spawn data cut to %u bytes", size);
+    }
+}
+
+// The number of an object is what its place in the world and its children go by.
+TEST(save_parts, objects_of_one_number)
+{
+    start();
+    const std::string rounds = record_of(object<CSE_ALifeItemAmmo>("rounds", 7));
+    const std::string last = record_of(object<CSE_ALifeInventoryBox>("box", 8));
+    const std::string other = record_of(object<CSE_ALifeItemAmmo>("mag", 9));
+    // Behind the name: two bytes, the place and the angles, the time of a respawn.
+    const size_t number = other.find("object_9") + sizeof("object_9") + 2 * sizeof(u8) + 2 * sizeof(Fvector) + sizeof(u16);
+    const auto with_number = [&](const u16 id) {
+        std::string record = other;
+        std::memcpy(record.data() + number, &id, sizeof(id));
+        return record;
+    };
+    const CSE_ALifeItemAmmo* const moved = rounds_of(with_number(10));
+    CHECK(moved && moved->ID == 10);
+
+    CMemoryWriter world;
+    world.open_chunk(OBJECT_CHUNK_DATA);
+    world.w_u32(4);
+    for (const std::string& record : {rounds, with_number(7), with_number(u16(-1)), last})
+        world.w(record.data(), record.size());
+    world.close_chunk();
+    CALifeObjectRegistry& read = *xr_new<CALifeObjectRegistry>("alife");
+    IReader file(world.pointer(), world.size());
+    CHECK(read.load(file) == 2, "the second of a number and the one without are left out");
+    CHECK(read.objects().size() == 2 && read.object(8, true));
+    CHECK(read.object(7, true) && !xr_strcmp(read.object(7, true)->s_name, "rounds"), "the first keeps its number");
 }
 
 TEST(save_parts, the_points_of_a_spawn_file)

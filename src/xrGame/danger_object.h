@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "xrEngine/ObjectRef.h"
 #include "entity_alive.h"
 
 class CDangerObject
@@ -35,8 +36,8 @@ public:
     };
 
 private:
-    const CEntityAlive* m_object;
-    const IGameObject* m_dependent_object;
+    ObjectRef<const CEntityAlive> m_object;
+    ObjectRef<const IGameObject> m_dependent_object;
     Fvector m_position;
     u32 m_time;
     EDangerType m_type;
@@ -52,7 +53,8 @@ public:
     IC EDangerType type() const;
     IC EDangerPerceiveType perceive_type() const;
     IC const IGameObject* dependent_object() const;
-    IC void clear_dependent_object();
+    // Whether whoever it came from is gone; a danger nobody made has lost nobody.
+    bool lost() const { return m_object.lost(); }
     IC bool operator==(const CDangerObject& object) const;
 };
 

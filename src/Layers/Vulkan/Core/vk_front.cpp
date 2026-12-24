@@ -11,32 +11,34 @@ namespace gvk::impl
 {
 namespace
 {
-// Engine array setters: up to Direct3D 11's slot count per call.
+// The views or the samplers of a stage: up to Direct3D 11's slot count per call.
 constexpr UINT kMaxArray = gvk::COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; // 128
 
 template <class T>
-using ArraySetter = void (Context::*)(UINT, UINT, T* const*);
+using ArraySetter = void (Context::*)(gvk::Stage, UINT, UINT, T* const*);
 
 template <class T, ArraySetter<T> M>
 struct SetArray final : StreamCommand
 {
+    gvk::Stage stage = gvk::Stage::VS;
     UINT start = 0, num = 0;
     T* items[1];
     static void Exec(Context& c, StreamCommand* self)
     {
         auto* cmd = static_cast<SetArray*>(self);
-        (c.*M)(cmd->start, cmd->num, cmd->items);
+        (c.*M)(cmd->stage, cmd->start, cmd->num, cmd->items);
     }
 };
 
 template <class T, ArraySetter<T> M>
-void PushArray(CommandStream* stream, UINT start, UINT num, T* const* items)
+void PushArray(CommandStream* stream, gvk::Stage stage, UINT start, UINT num, T* const* items)
 {
     using Cmd = SetArray<T, M>;
     num = (std::min)(num, kMaxArray);
     const size_t bytes = sizeof(Cmd) + size_t(num ? num - 1 : 0) * sizeof(T*);
     auto* cmd = new (stream->Reserve(bytes)) Cmd();
     cmd->run = &Cmd::Exec;
+    cmd->stage = stage;
     cmd->start = start;
     cmd->num = num;
     if (items)
@@ -57,22 +59,6 @@ Query* AsQuery(gvk::Asynchronous* async)
 {
     return static_cast<Query*>(static_cast<gvk::Query*>(async));
 }
-
-// A wide label for the recording thread (debug labels and -vkstats scopes only).
-struct Label
-{
-    wchar_t text[128];
-    explicit Label(const wchar_t* name)
-    {
-        size_t n = 0;
-        if (name)
-        {
-            for (; n + 1 < std::size(text) && name[n]; ++n)
-                text[n] = name[n];
-        }
-        text[n] = 0;
-    }
-};
 } // namespace
 
 // ---- annotation ---------------------------------------------------------------------------------
@@ -81,32 +67,21 @@ class FrontContext::Labels final : public gvk::UserDefinedAnnotation
 {
 public:
     explicit Labels(FrontContext* owner) : m_owner(owner) {}
-    INT BeginEvent(LPCWSTR name) override
+    void BeginEvent(const char* name) override
     {
         if (Wanted())
-            m_owner->m_stream->Run([label = Label(name)](Context& c) { c.PushLabel(label.text); });
-        return m_depth++;
+            m_owner->m_stream->Run([name](Context& c) { c.PushLabel(name); });
     }
-    INT EndEvent() override
+    void EndEvent() override
     {
-        if (!m_depth)
-            return -1;
-        --m_depth;
         if (Wanted())
             m_owner->m_stream->Run([](Context& c) { c.PopLabel(); });
-        return m_depth;
-    }
-    void SetMarker(LPCWSTR name) override
-    {
-        if (m_owner->m_device->labels)
-            m_owner->m_stream->Run([label = Label(name)](Context& c) { c.Marker(label.text); });
     }
 
 private:
-    // Labels name command buffer regions for capture tools and the scopes of -vkstats; nothing else reads them.
-    bool Wanted() const { return m_owner->m_device->labels || m_owner->m_device->stats; }
+    // Labels for capture tools, the scopes of -vkstats and the marks of a hanging card's account; nothing else reads them.
+    bool Wanted() const { return m_owner->m_device->labels || m_owner->m_device->stats || m_owner->m_device->trail.On(); }
     FrontContext* m_owner;
-    INT m_depth = 0;
 };
 
 // ---- lifetime -----------------------------------------------------------------------------------
@@ -114,7 +89,7 @@ private:
 FrontContext::FrontContext(Device* device, Context* target, CommandStream* stream)
     : m_device(device), m_target(target), m_stream(stream)
 {
-    m_upload.Init(&device->uploadPages);
+    m_upload.Init(&device->frameMemory);
     m_annotation = new (std::nothrow) Labels(this);
 }
 
@@ -142,30 +117,51 @@ ULONG FrontContext::Release()
 
 // ---- bindings -----------------------------------------------------------------------------------
 
-#define XRVK_FRONT_ARRAY(Name, Type)                                                                                  \
-    void FrontContext::Name(UINT start, UINT num, Type* const* items)                               \
-    {                                                                                                                \
-        PushArray<Type, &Context::Name>(m_stream, start, num, items);                                                \
-    }
-XRVK_FRONT_ARRAY(VSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(PSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(GSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(HSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(DSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(CSSetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_ARRAY(VSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(PSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(GSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(HSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(DSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(CSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(VSSetSamplers, gvk::SamplerState)
-XRVK_FRONT_ARRAY(PSSetSamplers, gvk::SamplerState)
-XRVK_FRONT_ARRAY(GSSetSamplers, gvk::SamplerState)
-XRVK_FRONT_ARRAY(HSSetSamplers, gvk::SamplerState)
-XRVK_FRONT_ARRAY(DSSetSamplers, gvk::SamplerState)
-XRVK_FRONT_ARRAY(CSSetSamplers, gvk::SamplerState)
-#undef XRVK_FRONT_ARRAY
+void FrontContext::SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views)
+{
+    PushArray<gvk::ShaderResourceView, &Context::SetShaderResources>(m_stream, stage, start, num, views);
+}
+
+void FrontContext::SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers)
+{
+    PushArray<gvk::SamplerState, &Context::SetSamplers>(m_stream, stage, start, num, samplers);
+}
+
+UINT64 FrontContext::Frame()
+{
+    // Not while a mapped texture waits for its Unmap: its memory belongs to the frame it was mapped in.
+    if (m_textureMaps.empty())
+        m_stream->EndFrameIfLong();
+    return m_stream->Frame();
+}
+
+bool FrontContext::WriteConstants(const void* data, UINT bytes, gvk::Constants& constants)
+{
+    return WriteFrameConstants(m_upload, m_stream->Frame(), data, bytes, constants);
+}
+
+void FrontContext::SetConstants(const gvk::ConstantBinding* bindings, UINT count)
+{
+    struct Cmd final : StreamCommand
+    {
+        UINT count = 0;
+        gvk::ConstantBinding bindings[1];
+        static void Exec(Context& c, StreamCommand* self)
+        {
+            auto* cmd = static_cast<Cmd*>(self);
+            c.Context::SetConstants(cmd->bindings, cmd->count);
+        }
+    };
+    if (!count)
+        return;
+    count = (std::min)(count, kMaxCBs * kStageCount);
+    const size_t bytes = sizeof(Cmd) + (count - 1) * sizeof(gvk::ConstantBinding);
+    auto* cmd = new (m_stream->Reserve(bytes)) Cmd();
+    cmd->run = &Cmd::Exec;
+    cmd->count = count;
+    std::memcpy(static_cast<void*>(cmd->bindings), bindings, count * sizeof(gvk::ConstantBinding));
+    m_stream->Commit(cmd, bytes);
+}
 
 // Class instances are not supported by the layer: the shader alone goes over.
 #define XRVK_FRONT_SHADER(Name, Type)                                                                                 \
@@ -421,24 +417,6 @@ void FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk:
             const UINT to = box ? box->right : UINT(d->byteWidth);
             if (to <= from || to > d->byteWidth)
                 return;
-            if (d->renamed)
-            {
-                // A new version with the shadow updated: no GPU copy, no split of the rendering.
-                std::memcpy(d->shadow.data() + from, data, to - from);
-                UploadAlloc alloc{};
-                DynamicHeap* heap = m_target->dynamicHeap;
-                if (!heap || !heap->Allocate(d->byteWidth, alloc, nullptr))
-                {
-                    heap = nullptr;
-                    alloc = AllocateFrame(d->byteWidth, 256);
-                    if (!alloc.cpu)
-                        return;
-                }
-                std::memcpy(alloc.cpu, d->shadow.data(), d->byteWidth);
-                d->csCurrent = {alloc, heap, d->csCurrent.version + 1};
-                m_stream->Run([d, alloc, heap](Context& c) { c.SetVersion(d, alloc, heap); });
-                return;
-            }
             if (d->usage == gvk::USAGE_DYNAMIC)
                 return;
             const VkDeviceSize size = to - from;
@@ -450,10 +428,7 @@ void FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk:
             return;
         }
         ImageUpload u;
-        // A run of uploads without a Present (a level load) recycles frame memory as AllocateFrame does.
-        if (m_textureMaps.empty())
-            m_stream->EndFrameIfLong();
-        if (StageImageUpload(d, dstSub, box, data, rowPitch, depthPitch, m_upload, m_stream->Frame(), u))
+        if (StageImageUpload(d, dstSub, box, data, rowPitch, depthPitch, m_upload, Frame(), u))
             m_stream->Run([d, u](Context& c) { c.UploadImage(d, u); });
     }
     catch (const std::bad_alloc&)
@@ -740,75 +715,6 @@ HRESULT FrontContext::FinishCommandList(BOOL, gvk::CommandList** list)
         return E_INVALIDARG;
     *list = nullptr;
     return gvk::ERR_INVALID_CALL;
-}
-
-// ---- state queries: the recording thread catches up first ----------------------------------------
-
-#define XRVK_FRONT_GET_ARRAY(Name, Type)                                                                              \
-    void FrontContext::Name(UINT start, UINT num, Type** items)                                    \
-    {                                                                                                                \
-        Synced()->Name(start, num, items);                                                                           \
-    }
-XRVK_FRONT_GET_ARRAY(VSGetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_GET_ARRAY(PSGetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(PSGetSamplers, gvk::SamplerState)
-#undef XRVK_FRONT_GET_ARRAY
-
-#define XRVK_FRONT_GET_SHADER(Name, Type)                                                                             \
-    void FrontContext::Name(Type** shader, gvk::ClassInstance** inst, UINT* numInst)              \
-    {                                                                                                                \
-        Synced()->Name(shader, inst, numInst);                                                                       \
-    }
-XRVK_FRONT_GET_SHADER(VSGetShader, gvk::VertexShader)
-XRVK_FRONT_GET_SHADER(PSGetShader, gvk::PixelShader)
-XRVK_FRONT_GET_SHADER(GSGetShader, gvk::GeometryShader)
-XRVK_FRONT_GET_SHADER(HSGetShader, gvk::HullShader)
-XRVK_FRONT_GET_SHADER(DSGetShader, gvk::DomainShader)
-#undef XRVK_FRONT_GET_SHADER
-
-void FrontContext::IAGetInputLayout(gvk::InputLayout** layout)
-{
-    Synced()->IAGetInputLayout(layout);
-}
-
-void FrontContext::IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets)
-{
-    Synced()->IAGetVertexBuffers(start, num, buffers, strides, offsets);
-}
-
-void FrontContext::IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset)
-{
-    Synced()->IAGetIndexBuffer(buffer, format, offset);
-}
-
-void FrontContext::IAGetPrimitiveTopology(gvk::PrimitiveTopology* topology)
-{
-    Synced()->IAGetPrimitiveTopology(topology);
-}
-
-void FrontContext::OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* sampleMask)
-{
-    Synced()->OMGetBlendState(state, factor, sampleMask);
-}
-
-void FrontContext::OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* stencilRef)
-{
-    Synced()->OMGetDepthStencilState(state, stencilRef);
-}
-
-void FrontContext::RSGetState(gvk::RasterizerState** state)
-{
-    Synced()->RSGetState(state);
-}
-
-void FrontContext::RSGetViewports(UINT* num, gvk::Viewport* viewports)
-{
-    Synced()->RSGetViewports(num, viewports);
-}
-
-void FrontContext::RSGetScissorRects(UINT* num, gvk::Rect* rects)
-{
-    Synced()->RSGetScissorRects(num, rects);
 }
 
 // ---- contexts of the native API -----------------------------------------------------------------

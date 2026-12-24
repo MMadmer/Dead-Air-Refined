@@ -55,8 +55,9 @@ public:
     Graph(const Graph&) = delete;
     Graph& operator=(const Graph&) = delete;
 
-    // A new table, empty.
-    void begin(Screen screen);
+    // A new table, empty. A `serial` one has no jobs: whenever the main line has to wait it does the steps beside it itself,
+    // in the order of the table.
+    void begin(Screen screen, bool serial = false);
     void add(Step step);
     // Right after the step called `place`, wherever that one has come to stand by now.
     void add_after(pcstr place, Step step);
@@ -113,6 +114,7 @@ private:
     u32 m_under_way{}; // beside the main line
     u32 m_table{}; // told apart by whoever comes back from a step that dropped the table
     bool m_given_up{};
+    bool m_serial{};
     bool m_active{};
     u64 m_began{};
 
@@ -120,6 +122,7 @@ private:
     [[nodiscard]] xr_vector<u16> follows(u16 index) const;
     [[nodiscard]] xr_string circle() const;
     [[nodiscard]] bool ready(u16 index) const;
+    [[nodiscard]] u16 take_next();
     [[nodiscard]] xr_vector<u16> take_ready();
     void send(const xr_vector<u16>& steps);
     void perform(u16 index);

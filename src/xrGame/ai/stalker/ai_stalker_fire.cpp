@@ -59,7 +59,7 @@
 #include "da_ai_knowledge.h"
 #include "da_ai_tactics.h"
 #include "da_ai_senses.h" // [ai:sense] hook
-#include "ai/perception/sight.h"
+#include "ai/perception/transparency.h"
 
 using namespace StalkerSpace;
 
@@ -321,7 +321,6 @@ void CAI_Stalker::OnItemTake(CInventoryItem* inventory_item)
     CObjectHandler::OnItemTake(inventory_item);
     m_item_actuality = false;
     m_best_item_frame = u32(-1);
-    m_sell_info_actuality = false;
 }
 
 void CAI_Stalker::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy)
@@ -330,7 +329,6 @@ void CAI_Stalker::OnItemDrop(CInventoryItem* inventory_item, bool just_before_de
 
     m_item_actuality = false;
     m_best_item_frame = u32(-1);
-    m_sell_info_actuality = false;
 
     if (!g_Alive())
         return;
@@ -361,14 +359,14 @@ void CAI_Stalker::update_best_item_info_impl()
     static CScriptFunction<CScriptGameObject*> funct("ai_stalker.update_best_weapon");
     if (funct.find())
     {
-        CGameObject* cur_itm = smart_cast<CGameObject*>(m_best_item_to_kill);
+        CGameObject* cur_itm = smart_cast<CGameObject*>(m_best_item_to_kill.get());
         CScriptGameObject* GO = funct(lua_game_object(), cur_itm ? cur_itm->lua_game_object() : nullptr);
         CInventoryItem* bw = GO ? smart_cast<CInventoryItem*>(&GO->object()) : nullptr;
         if (bw)
         {
             m_item_actuality = true;
-            m_best_item_to_kill = bw;
-            m_best_ammo = bw;
+            m_best_item_to_kill = {bw, &bw->object()};
+            m_best_ammo = m_best_item_to_kill;
             m_best_item_value = flt_max;
             return;
         }
@@ -420,7 +418,7 @@ void CAI_Stalker::update_best_item_info_impl()
                 if (!fsimilar(value, m_best_item_value) && (value > m_best_item_value))
                 {
                     m_best_item_value = value;
-                    m_best_item_to_kill = *I;
+                    m_best_item_to_kill = {*I, &(*I)->object()};
                     continue;
                 }
 
@@ -429,7 +427,7 @@ void CAI_Stalker::update_best_item_info_impl()
                     continue;
 
                 m_best_item_value = value;
-                m_best_item_to_kill = *I;
+                m_best_item_to_kill = {*I, &(*I)->object()};
             }
         }
     }
@@ -445,11 +443,9 @@ void CAI_Stalker::update_best_item_info_impl()
     // check if we remember we saw item which can kill
     // or items which can make my item killing
     {
-        xr_vector<const CGameObject*>::const_iterator I = memory().item().objects().begin();
-        xr_vector<const CGameObject*>::const_iterator E = memory().item().objects().end();
-        for (; I != E; ++I)
+        for (const CGameObject* object : memory().item().objects())
         {
-            const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(*I);
+            const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(object);
             if (!inventory_item || !memory().item().useful(&inventory_item->object()))
                 continue;
             CInventoryItem* item = inventory_item->can_kill(&inventory());
@@ -460,9 +456,9 @@ void CAI_Stalker::update_best_item_info_impl()
                 if (value > m_best_item_value)
                 {
                     m_best_item_value = value;
-                    m_best_found_item_to_kill = inventory_item;
+                    m_best_found_item_to_kill = {inventory_item, object};
                     m_best_found_ammo = nullptr;
-                    m_best_ammo = item;
+                    m_best_ammo = {item, &item->object()};
                 }
             }
             else
@@ -476,9 +472,9 @@ void CAI_Stalker::update_best_item_info_impl()
                 if (value > m_best_item_value)
                 {
                     m_best_item_value = value;
-                    m_best_item_to_kill = item;
+                    m_best_item_to_kill = {item, &item->object()};
                     m_best_found_item_to_kill = nullptr;
-                    m_best_found_ammo = inventory_item;
+                    m_best_found_ammo = {inventory_item, object};
                 }
             }
         }
@@ -490,11 +486,9 @@ void CAI_Stalker::update_best_item_info_impl()
 
     // check if we remember we saw item to kill
     // and item which can make this item killing
-    xr_vector<const CGameObject*>::const_iterator I = memory().item().objects().begin();
-    xr_vector<const CGameObject*>::const_iterator E = memory().item().objects().end();
-    for (; I != E; ++I)
+    for (const CGameObject* object : memory().item().objects())
     {
-        const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(*I);
+        const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(object);
         if (!inventory_item || !memory().item().useful(&inventory_item->object()))
             continue;
         const CInventoryItem* item = inventory_item->can_kill(memory().item().objects());
@@ -505,8 +499,8 @@ void CAI_Stalker::update_best_item_info_impl()
             if (value > m_best_item_value)
             {
                 m_best_item_value = value;
-                m_best_found_item_to_kill = inventory_item;
-                m_best_found_ammo = item;
+                m_best_found_item_to_kill = {inventory_item, object};
+                m_best_found_ammo = {item, &item->object()};
             }
         }
     }
@@ -548,7 +542,7 @@ bool CAI_Stalker::ready_to_detour()
     if (!ready_to_kill())
         return (false);
 
-    CWeapon* weapon = smart_cast<CWeapon*>(m_best_item_to_kill);
+    CWeapon* weapon = smart_cast<CWeapon*>(m_best_item_to_kill.get());
     if (!weapon)
         return (false);
 
@@ -843,15 +837,11 @@ void CAI_Stalker::notify_on_wounded_or_killed(IGameObject* object)
 
 void CAI_Stalker::notify_on_wounded_or_killed()
 {
-    ALife::_OBJECT_ID last_hit_object_id = memory().hit().last_hit_object_id();
-    if (last_hit_object_id == ALife::_OBJECT_ID(-1))
-        return;
-
-    IGameObject* object = Level().Objects.net_Find(last_hit_object_id);
+    const IGameObject* object = memory().hit().last_hit_object();
     if (!object)
         return;
 
-    notify_on_wounded_or_killed(object);
+    notify_on_wounded_or_killed(const_cast<IGameObject*>(object));
 }
 
 void CAI_Stalker::wounded(bool value)
@@ -863,7 +853,11 @@ void CAI_Stalker::wounded(bool value)
         return;
 
     if (value)
+    {
         notify_on_wounded_or_killed();
+        // A wounded man lies on the ground.
+        sitting().leave(SeatManner::Forced);
+    }
 
     m_wounded = value;
 

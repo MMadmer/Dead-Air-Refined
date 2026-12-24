@@ -165,6 +165,8 @@ int ai_danger_near(CScriptGameObject* self, const Fvector& position, float radiu
     float best = _sqr(radius);
     for (const CDangerObject& danger : npc->memory().danger().objects())
     {
+        if (danger.lost())
+            continue;
         const float distance = danger.position().distance_to_sqr(position);
         if (danger.time() >= since && distance <= best)
         {

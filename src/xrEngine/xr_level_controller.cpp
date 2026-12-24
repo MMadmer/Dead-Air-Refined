@@ -232,6 +232,7 @@ game_action actions[] =
     { "vehicle_gear_down",      kVEHICLE_GEAR_DOWN, EKeyContext::Vehicle },
     { "vehicle_engine",         kVEHICLE_ENGINE, EKeyContext::Vehicle },
     { "vehicle_camera",         kVEHICLE_CAMERA, EKeyContext::Vehicle },
+    { "vehicle_next_seat",      kVEHICLE_NEXT_SEAT, EKeyContext::Vehicle },
 
     { nullptr,                  kLASTACTION }
 };
@@ -1105,13 +1106,14 @@ class CCC_DefControls : public CCC_UnBindAll
         { kQUICK_USE_3,             { SDL_SCANCODE_F3,      SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_RIGHT } },
         { kQUICK_USE_4,             { SDL_SCANCODE_F4,      SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_DOWN } },
 
-        // While driving:
+        // In a vehicle:
         { kVEHICLE_THROTTLE,        { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_AXIS_TRIGGER_RIGHT } },
         { kVEHICLE_BRAKE,           { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_AXIS_TRIGGER_LEFT } },
         { kVEHICLE_GEAR_UP,         { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_UP } },
         { kVEHICLE_GEAR_DOWN,       { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_DPAD_DOWN } },
         { kVEHICLE_ENGINE,          { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_X } },
         { kVEHICLE_CAMERA,          { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_B } },
+        { kVEHICLE_NEXT_SEAT,       { SDL_SCANCODE_X,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSHOULDER } },
 
         // Contextual actions:
         // UI

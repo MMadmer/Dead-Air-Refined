@@ -4,6 +4,7 @@
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Image/gvk_image.h"
+#include "xrCore/ReadAhead.h"
 
 namespace xray::render
 {
@@ -395,6 +396,43 @@ static u32 tail_mip(const img::DdsImage& dds, u32 top)
     const bool blocks = !img::is_compressed(info.format) ||
         !((side(mip, info.width) | side(mip, info.height)) & 3u) || mip + 1 == info.mip_count;
     return mip != dds.first_mip && blocks ? mip : 0;
+}
+
+// What of the file such a load copies, by its header alone.
+static Platform::Bytes chain_bytes(Platform::Bytes file, u32 skipped, u32 top)
+{
+    img::DdsReadOptions options;
+    options.skip_mips = skipped;
+    img::DdsImage dds;
+    if (!img::describe_texture(file.data(), file.size(), options, dds))
+        return {};
+    const u32 first = top ? tail_mip(dds, top) : 0;
+    u64 begin = file.size(), end = 0;
+    for (const img::Subresource& level : dds.subresources)
+    {
+        if (level.mip < first)
+            continue;
+        begin = std::min<u64>(begin, level.file_offset);
+        end = std::max<u64>(end, level.file_offset + level.file_slice_pitch * level.depth);
+    }
+    end = std::min<u64>(end, file.size());
+    return begin < end ? file.subspan(size_t(begin), size_t(end - begin)) : Platform::Bytes{};
+}
+
+void texture_read_ahead(const shared_str& name, u32 top)
+{
+    ReadAhead::add([name, top](ReadAhead::Batch& batch) {
+        // The header of either container, with the list of a KTX2 file's levels.
+        constexpr size_t HEADER = 4096;
+        string_path fn;
+        if (!texture_resolve_name(name.c_str(), fn, true))
+            return;
+        xr_strlwr(fn);
+        const u32 skipped = u32(std::max(get_texture_load_lod(fn), 0));
+        batch.file(fn, HEADER, [skipped, top](ReadAhead::Batch& more, Platform::Bytes file) {
+            more.part(chain_bytes(file, skipped, top));
+        });
+    });
 }
 
 static void describe_tail(const u8* data, size_t size, const img::DdsReadOptions& options, img::DdsImage& dds, DaTextureTail& tail)

@@ -4,10 +4,11 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Animation"
     FILES
+    Animation/Blends.cpp
+    Animation/Blends.h
     Animation/Bone.cpp
     Animation/Bone.hpp
     Animation/BoneEditor.cpp
-    Animation/BoneSet.h
     Animation/BoneTree.cpp
     Animation/BoneTree.h
     Animation/ClipSet.cpp
@@ -15,6 +16,8 @@ target_sources_grouped(
     Animation/Envelope.cpp
     Animation/Envelope.hpp
     Animation/interp.cpp
+    Animation/CarriedPose.cpp
+    Animation/CarriedPose.h
     Animation/KeyLanes.h
     Animation/Motion.cpp
     Animation/Motion.hpp
@@ -30,6 +33,9 @@ target_sources_grouped(
     Animation/PoseLayers.h
     Animation/PosePhase.cpp
     Animation/PosePhase.h
+    Animation/PoseStamp.h
+    Animation/PostProcess.cpp
+    Animation/PostProcess.hpp
     Animation/SkeletonMotions.cpp
     Animation/SkeletonMotions.hpp
 )
@@ -171,8 +177,10 @@ target_sources_grouped(
     TARGET xrCore
     NAME "FMesh"
     FILES
+    BoneSet.h
     FMesh.cpp
     FMesh.hpp
+    MotionFlags.h
 )
 
 target_sources_grouped(
@@ -197,6 +205,8 @@ target_sources_grouped(
     log.h
     NET_utils.cpp
     net_utils.h
+    ReadAhead.cpp
+    ReadAhead.h
     SettingsFile.cpp
     SettingsFile.h
     xr_ini.cpp
@@ -250,6 +260,7 @@ target_sources_grouped(
     Platform/File.h
     Platform/Library.h
     Platform/Memory.h
+    Platform/Program.h
     Platform/Shortcuts.h
     Platform/System.h
     Platform/Thread.h
@@ -264,6 +275,15 @@ if (WIN32)
         Platform/Windows/Headers.h
         Platform/Windows/Library.cpp
         Platform/Windows/Memory.cpp
+        Platform/Windows/ProcessMemory.h
+        Platform/Windows/Program.cpp
+        Platform/Windows/Report/Block.h
+        Platform/Windows/Report/Dump.cpp
+        Platform/Windows/Report/Manifest.cpp
+        Platform/Windows/Report/Report.h
+        Platform/Windows/Report/Reporter.cpp
+        Platform/Windows/Report/Text.cpp
+        Platform/Windows/Report/Threads.cpp
         Platform/Windows/Shortcuts.cpp
         Platform/Windows/StackTrace.cpp
         Platform/Windows/System.cpp
@@ -279,6 +299,7 @@ else()
         Platform/Linux/Memory.cpp
         Platform/Linux/Names.cpp
         Platform/Linux/Names.h
+        Platform/Linux/Program.cpp
         Platform/Linux/Shortcuts.cpp
         Platform/Linux/StackTrace.cpp
         Platform/Linux/System.cpp
@@ -348,6 +369,7 @@ target_sources_grouped(
     _plane2.h
     _quaternion.h
     _random.h
+    AnyButLast.h
     _rect.h
     _sphere.cpp
     _sphere.h
@@ -412,6 +434,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Memory"
     FILES
+    Memory/Scratch.cpp
+    Memory/Scratch.h
     Memory/xalloc.h
     xrMemory.cpp
     xrMemory.h
@@ -437,8 +461,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "PostProcess"
     FILES
-    PostProcess/PostProcess.cpp
-    PostProcess/PostProcess.hpp
     PostProcess/PPInfo.cpp
     PostProcess/PPInfo.hpp
 )

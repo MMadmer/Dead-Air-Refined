@@ -10,6 +10,7 @@
 
 #include "script_abstract_action.h"
 #include "ai_monster_space.h"
+#include "xrEngine/ObjectRef.h"
 
 class CScriptGameObject;
 
@@ -17,7 +18,7 @@ class CScriptMonsterAction : public CScriptAbstractAction
 {
 public:
     MonsterSpace::EScriptMonsterGlobalAction m_tAction{ MonsterSpace::eGA_None };
-    IGameObject* m_tObject{};
+    ObjectRef<IGameObject> m_tObject;
 
 public:
     IC CScriptMonsterAction() = default;

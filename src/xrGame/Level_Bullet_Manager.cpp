@@ -153,7 +153,7 @@ CBulletManager::SLaunch CBulletManager::Prepare(const SVolley& volley)
     {
         const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(Level().Objects.net_Find(volley.parent_id));
         const CWeapon* weapon = smart_cast<const CWeapon*>(Level().Objects.net_Find(volley.weapon_id));
-        const float skill = stalker ? stalker->SpecificCharacter().hit_probability_factor() : 1.f;
+        const float skill = stalker ? stalker->Character().hit_probability_factor : 1.f;
         bullet.far_chance = skill * (weapon ? weapon->hit_probability() : g_actor->HitProbability());
         bullet.near_chance = weapon ? skill : bullet.far_chance;
     }
@@ -256,7 +256,7 @@ void CBulletManager::UpdateWorkload()
     const size_t lanes = (count + in_lane - 1) / in_lane;
     while (m_lanes.size() < lanes)
         m_lanes.emplace_back();
-    xray::frame::WorkQueue::ForEachPart(lanes, [&](const size_t index) {
+    xray::frame::WorkQueue::ForEachPart("bullets", lanes, [&](const size_t index) {
         SLane& lane = m_lanes[index];
         for (size_t i = index * in_lane, end = std::min(count, i + in_lane); i < end; ++i)
         {
@@ -445,7 +445,8 @@ void CBulletManager::CommitEvents() // @ the start of frame
     {
         const float loudness = show++->loudness;
         if (loudness > 0.f && !m_WhineSounds.empty() && whine.hit_type == ALife::eHitTypeFireWound)
-            PlaySoundAt(m_WhineSounds[::Random.randI(0, m_WhineSounds.size())], whine.parent_id, whine.point, loudness);
+            PlaySoundAt(m_WhineSounds[m_whine_takes.next(u32(m_WhineSounds.size()))], whine.parent_id, whine.point,
+                loudness);
     }
     m_Whines.clear();
 

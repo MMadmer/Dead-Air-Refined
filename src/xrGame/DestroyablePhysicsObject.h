@@ -33,7 +33,7 @@ public:
     void OnChangeVisual() override;
 
 protected:
-    void Destroy();
+    void Destroy(const IGameObject* by);
 
 private:
 };

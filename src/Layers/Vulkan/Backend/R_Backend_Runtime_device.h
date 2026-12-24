@@ -1,7 +1,5 @@
 #pragma once
 
-#include "StateManager/ShaderResourceStateCache.h"
-
 namespace xray::render
 {
 IC void CBackend::set_RT(gvk::RenderTargetView* RT, u32 ID)
@@ -85,6 +83,7 @@ IC void CBackend::ClearRT(gvk::RenderTargetView* rt, const Fcolor& color)
 {
     if (!rt)
         return;
+    draws.flush();
     bool attachment = false;
     for (gvk::PassColor& target : m_pass.color)
     {
@@ -102,6 +101,7 @@ IC void CBackend::ClearRT(gvk::RenderTargetView* rt, const Fcolor& color)
 
 IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth)
 {
+    draws.flush();
     if (zb && zb == m_pass.depth.view)
     {
         m_pass.depth.depthLoad = gvk::LoadOp::Clear;
@@ -114,6 +114,7 @@ IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth)
 
 IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth, u8 stencil)
 {
+    draws.flush();
     if (zb && zb == m_pass.depth.view)
     {
         m_pass.depth.depthLoad = m_pass.depth.stencilLoad = gvk::LoadOp::Clear;
@@ -124,11 +125,6 @@ IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth, u8 stencil)
     else
         HW.get_context(context_id)->ClearView(zb, gvk::CLEAR_DEPTH | gvk::CLEAR_STENCIL, depth, stencil);
 }
-
-// The Vulkan device has no ClearView: the callers clear the rectangles by a draw.
-IC bool CBackend::ClearRTRect(gvk::RenderTargetView*, const Fcolor&, size_t, const Irect*) { return false; }
-
-IC bool CBackend::ClearZBRect(gvk::DepthStencilView*, float, size_t, const Irect*) { return false; }
 
 ICF void CBackend::set_Format(SDeclaration* _decl)
 {
@@ -317,29 +313,40 @@ IC void CBackend::ApplyPrimitieTopology(gvk::PrimitiveTopology Topology)
     }
 }
 
+ICF void CBackend::commit_bindings(gvk::Context& context)
+{
+    resources.flush([&](gvk::Stage stage, u32 first, u32 count, gvk::ShaderResourceView* const* views) {
+        context.SetShaderResources(stage, first, count, views);
+    });
+    samplers.flush([&](gvk::Stage stage, u32 first, u32 count, gvk::SamplerState* const* states) {
+        context.SetSamplers(stage, first, count, states);
+    });
+    constants.flush(context);
+}
+
 IC void CBackend::Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 ThreadGroupCountZ)
 {
+    draws.flush();
     stat.compute.calls++;
     stat.compute.groups_x = ThreadGroupCountX;
     stat.compute.groups_y = ThreadGroupCountY;
     stat.compute.groups_z = ThreadGroupCountZ;
 
-    SRVSManager.Apply(context_id);
     StateManager.Apply();
-    //  State manager may alter constants
-    constants.flush();
-    HW.get_context(context_id)->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
+    gvk::Context* context = HW.get_context(context_id);
+    commit_bindings(*context);
+    context->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
 }
 
 IC void CBackend::ComputeIndirect(gvk::Buffer* args, u32 offset)
 {
+    draws.flush();
     stat.compute.calls++;
 
-    SRVSManager.Apply(context_id);
     StateManager.Apply();
-    //  State manager may alter constants
-    constants.flush();
-    HW.get_context(context_id)->DispatchIndirect(args, offset);
+    gvk::Context* context = HW.get_context(context_id);
+    commit_bindings(*context);
+    context->DispatchIndirect(args, offset);
 }
 
 IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC)
@@ -378,14 +385,13 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV
     // UINT IndexCount,
     // UINT StartIndexLocation,
     // INT BaseVertexLocation
-    SRVSManager.Apply(context_id);
     ApplyRTandZB();
     if (!ApplyVertexLayout())
         return;
     StateManager.Apply();
-    //  State manager may alter constants
-    constants.flush();
-    HW.get_context(context_id)->DrawIndexed(iIndexCount, startI, baseV);
+    gvk::Context* context = HW.get_context(context_id);
+    commit_bindings(*context);
+    context->DrawIndexed(iIndexCount, startI, baseV);
 
     PGO(Msg("PGO:DIP:%dv/%df", countV, PC));
 }
@@ -411,13 +417,13 @@ IC void CBackend::RenderInstanced(
     stat.render.polys += PC * instanceCount;
 
     ApplyPrimitieTopology(topology);
-    SRVSManager.Apply(context_id);
     ApplyRTandZB();
     if (!ApplyVertexLayout())
         return;
     StateManager.Apply();
-    constants.flush();
-    HW.get_context(context_id)->DrawIndexedInstanced(
+    gvk::Context* context = HW.get_context(context_id);
+    commit_bindings(*context);
+    context->DrawIndexedInstanced(
         indexCount, instanceCount, startI, baseV, 0);
 
     PGO(Msg("PGO:DIP:%dv/%df", countV * instanceCount, PC * instanceCount));
@@ -438,14 +444,13 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 startV, u32 PC)
     stat.render.polys += PC;
 
     ApplyPrimitieTopology(Topology);
-    SRVSManager.Apply(context_id);
     ApplyRTandZB();
     if (!ApplyVertexLayout())
         return;
     StateManager.Apply();
-    //  State manager may alter constants
-    constants.flush();
-    HW.get_context(context_id)->Draw(iVertexCount, startV);
+    gvk::Context* context = HW.get_context(context_id);
+    commit_bindings(*context);
+    context->Draw(iVertexCount, startV);
     PGO(Msg("PGO:DIP:%dv/%df", 3 * PC, PC));
 }
 
@@ -491,7 +496,7 @@ IC void CBackend::set_Scissor(const Irect* R)
     }
 }
 
-IC void CBackend::SetViewport(const RenderViewport& viewport) const
+IC void CBackend::SetViewport(const RenderViewport& viewport)
 {
     if (viewport_valid &&
         viewport_cache.TopLeftX == viewport.TopLeftX && viewport_cache.TopLeftY == viewport.TopLeftY &&
@@ -501,7 +506,7 @@ IC void CBackend::SetViewport(const RenderViewport& viewport) const
         return;
     }
 
-    VERIFY(!draws.waiting());
+    draws.flush();
     HW.get_context(context_id)->RSSetViewports(1, &viewport);
     viewport_cache = viewport;
     viewport_valid = true;
@@ -526,12 +531,6 @@ IC void CBackend::set_ZFunc(u32 _func)
     StateManager.SetDepthFunc(_func);
 }
 
-IC void CBackend::set_AlphaRef(u32 _value)
-{
-    //  TODO: Implement rasterizer state update to support alpha ref
-    VERIFY(!"Not implemented.");
-}
-
 IC void CBackend::set_ColorWriteEnable(u32 _rt, u32 _mask)
 {
     draws.flush();
@@ -547,7 +546,6 @@ ICF void CBackend::set_CullMode(u32 _mode)
 {
     draws.flush();
     StateManager.SetCullMode(_mode);
-    cull_mode = _mode;
 }
 
 ICF void CBackend::set_WindingFlip(bool flip)
@@ -562,16 +560,6 @@ ICF void CBackend::set_FillMode(u32 _mode)
 {
     draws.flush();
     StateManager.SetFillMode(_mode);
-}
-
-ICF void CBackend::SetTextureFactor(u32 /*factor*/) const
-{
-    // Not supported
-}
-
-ICF void CBackend::SetAmbient(u32 /*factor*/) const
-{
-    // Not supported
 }
 
 IC bool CBackend::ApplyVertexLayout()
@@ -706,41 +694,15 @@ ICF void CBackend::set_VS(SVS* _vs)
     set_VS(_vs->sh, _vs->cName.c_str());
 }
 
-IC bool CBackend::UpdateConstantBuffers(ref_cbuffer current[MaxCBuffers], u32& currentCount,
-    const R_constant_table::cb_stage_binding& desired, u32& uiMin, u32& uiMax)
-{
-    // Past the union of the two extents both sides are null and the loop was comparing
-    // nothing with nothing - fourteen slots per stage, six stages, on the hottest state
-    // change the backend has.
-    const u32 span = _max(currentCount, desired.count);
-    currentCount = desired.count;
-
-    bool changed = false;
-    for (u32 i = 0; i < span; ++i)
-    {
-        if (desired.buffers[i])
-            constants.queue_for_flush(*desired.buffers[i]);
-
-        if (current[i]._get() == desired.buffers[i])
-            continue;
-
-        if (!changed)
-            uiMin = i;
-        uiMax = i;
-        current[i]._set(desired.buffers[i]);
-        changed = true;
-    }
-
-    return changed;
-}
-
 IC void CBackend::set_Constants(R_constant_table* C)
 {
     // caching
-    if (ctable == C)
+    const u32 id = C ? C->id : 0;
+    if (ctable == C && ctable_id == id)
         return;
     draws.flush();
     ctable = C;
+    ctable_id = id;
     lmaterial_base_constant = C ? C->get_base_constant() : nullptr;
     xforms.unmap();
     hemi.unmap();
@@ -748,110 +710,13 @@ IC void CBackend::set_Constants(R_constant_table* C)
     LOD.unmap();
     draws.unmap();
     StateManager.UnmapConstants();
+    constants.set_table(C, context_id);
     if (!C)
         return;
 
     PGO(Msg("PGO:c-table"));
 
-    //  Setup constant tables
-    {
-        static_assert(MaxCBuffers == R_constant_table::ConstantBufferCount);
-        const R_constant_table::cb_binding_layout& bindings = C->getConstantBufferBindings(context_id);
-
-        gvk::Buffer* tempBuffer[MaxCBuffers];
-
-        u32 uiMin;
-        u32 uiMax;
-
-        if (UpdateConstantBuffers(m_aPixelConstants, m_aPixelConstantsCount, bindings.pixel, uiMin, uiMax))
-        {
-            ++uiMax;
-
-            for (u32 i = uiMin; i < uiMax; ++i)
-            {
-                if (m_aPixelConstants[i])
-                    tempBuffer[i] = m_aPixelConstants[i]->GetBuffer();
-                else
-                    tempBuffer[i] = 0;
-            }
-
-            HW.get_context(context_id)->PSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
-        }
-
-        if (UpdateConstantBuffers(m_aVertexConstants, m_aVertexConstantsCount, bindings.vertex, uiMin, uiMax))
-        {
-            ++uiMax;
-
-            for (u32 i = uiMin; i < uiMax; ++i)
-            {
-                if (m_aVertexConstants[i])
-                    tempBuffer[i] = m_aVertexConstants[i]->GetBuffer();
-                else
-                    tempBuffer[i] = 0;
-            }
-            HW.get_context(context_id)->VSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
-        }
-
-        if (UpdateConstantBuffers(m_aGeometryConstants, m_aGeometryConstantsCount, bindings.geometry, uiMin, uiMax))
-        {
-            ++uiMax;
-
-            for (u32 i = uiMin; i < uiMax; ++i)
-            {
-                if (m_aGeometryConstants[i])
-                    tempBuffer[i] = m_aGeometryConstants[i]->GetBuffer();
-                else
-                    tempBuffer[i] = 0;
-            }
-            HW.get_context(context_id)->GSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
-        }
-
-        if (UpdateConstantBuffers(m_aHullConstants, m_aHullConstantsCount, bindings.hull, uiMin, uiMax))
-        {
-            ++uiMax;
-
-            for (u32 i = uiMin; i < uiMax; ++i)
-            {
-                if (m_aHullConstants[i])
-                    tempBuffer[i] = m_aHullConstants[i]->GetBuffer();
-                else
-                    tempBuffer[i] = 0;
-            }
-            HW.get_context(context_id)->HSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
-        }
-
-        if (UpdateConstantBuffers(m_aDomainConstants, m_aDomainConstantsCount, bindings.domain, uiMin, uiMax))
-        {
-            ++uiMax;
-
-            for (u32 i = uiMin; i < uiMax; ++i)
-            {
-                if (m_aDomainConstants[i])
-                    tempBuffer[i] = m_aDomainConstants[i]->GetBuffer();
-                else
-                    tempBuffer[i] = 0;
-            }
-            HW.get_context(context_id)->DSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
-        }
-
-        if (UpdateConstantBuffers(m_aComputeConstants, m_aComputeConstantsCount, bindings.compute, uiMin, uiMax))
-        {
-            ++uiMax;
-
-            for (u32 i = uiMin; i < uiMax; ++i)
-            {
-                if (m_aComputeConstants[i])
-                    tempBuffer[i] = m_aComputeConstants[i]->GetBuffer();
-                else
-                    tempBuffer[i] = 0;
-            }
-            HW.get_context(context_id)->CSSetConstantBuffers(uiMin, uiMax - uiMin, &tempBuffer[uiMin]);
-        }
-    }
-
     // process constant-loaders
-    // The table knows which of its constants carry one; this used to read the handler
-    // field of every constant in it, through a refcounted handle each, to find out.
     for (R_constant* Cs : C->get_handlers())
         Cs->handler->setup(*this, Cs);
 }
@@ -862,13 +727,13 @@ ICF void CBackend::ApplyRTandZB()
         begin_pass();
 }
 
-IC void CBackend::get_ConstantDirect(const shared_str& n, size_t DataSize, void** pVData, void** pGData, void** pPData)
+IC void CBackend::get_ConstantDirect(ConstantName name, size_t DataSize, void** pVData, void** pGData, void** pPData)
 {
-    ref_constant C = get_c(n);
+    R_constant* C = get_c(name);
 
     draws.flush();
     if (C)
-        constants.access_direct(&*C, DataSize, pVData, pGData, pPData);
+        constants.access_direct(C, DataSize, pVData, pGData, pPData);
     else
     {
         if (pVData)
@@ -880,7 +745,7 @@ IC void CBackend::get_ConstantDirect(const shared_str& n, size_t DataSize, void*
     }
 }
 
-IC void CBackend::gpu_mark_begin(const wchar_t* name)
+IC void CBackend::gpu_mark_begin(pcstr name)
 {
     if (m_annotationContext != context_id)
         rebind_annotation();

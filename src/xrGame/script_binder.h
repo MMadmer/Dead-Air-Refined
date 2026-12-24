@@ -8,10 +8,13 @@
 
 #pragma once
 
+#include <span>
+
 class CSE_Abstract;
 class CScriptBinderObject;
 class NET_Packet;
 class CGameObject;
+class IGameObject;
 
 class CScriptBinder
 {
@@ -21,6 +24,7 @@ protected:
 
     template <typename Call>
     bool Guarded(pcstr what, Call&& call);
+    bool hears_farewells();
 
 public:
     CScriptBinder(CGameObject* owner);
@@ -34,9 +38,9 @@ public:
     virtual void save(NET_Packet& output_packet);
     virtual void load(IReader& input_packet);
     virtual BOOL net_SaveRelevant();
-    virtual void net_Relcase(IGameObject* object);
-    bool hears_farewells();
     void set_object(CScriptBinderObject* object);
+    // Every binder whose class defines net_Relcase is told of each of them, the binders in the order of their ids.
+    static void tell_of_farewells(std::span<IGameObject* const> going);
     IC CScriptBinderObject* object();
 };
 

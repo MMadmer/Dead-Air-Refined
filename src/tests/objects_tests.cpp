@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// Names of an object that outlive it (xrEngine/ObjectRef.h): handles, references, marks and watches, while objects come and go
+// and other threads read.
+
 #include "xrCore/xrCore.h"
 
 #include "xrEngine/Feel_Touch.h"

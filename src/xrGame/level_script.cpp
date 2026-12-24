@@ -42,6 +42,7 @@
 #include "player_hud.h"
 #include "da_script_cam.h"
 #include "da_gamepad_feedback.h"
+#include "player/LedgeSearch.h"
 #include "xrPhysics/console_vars.h"
 #include "xrUICore/ui_defs.h"
 #include "ui/UIMainIngameWnd.h"
@@ -77,6 +78,12 @@ CScriptGameObject* tpfGetActor()
         return (nullptr);
 }
 
+// Scripts find nobody who is told to go: the object may stand on the level for some frames yet, its entity is gone.
+static CScriptGameObject* found_by_scripts(IGameObject* object)
+{
+    return object && !object->getDestroy() ? object->lua_game_object() : nullptr;
+}
+
 CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
 {
     static bool first_time = true;
@@ -84,21 +91,10 @@ CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "Do not use level.object function!");
     first_time = false;
 
-    CGameObject* l_tpGameObject = smart_cast<CGameObject*>(Level().Objects.FindObjectByName(caObjectName));
-    if (l_tpGameObject)
-        return (l_tpGameObject->lua_game_object());
-    else
-        return (nullptr);
+    return found_by_scripts(Level().Objects.FindObjectByName(caObjectName));
 }
 
-CScriptGameObject* get_object_by_id(u16 id)
-{
-    CGameObject* pGameObject = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
-    if (!pGameObject)
-        return nullptr;
-
-    return pGameObject->lua_game_object();
-}
+CScriptGameObject* get_object_by_id(u16 id) { return found_by_scripts(Level().Objects.net_Find(id)); }
 
 LPCSTR get_weather() { return g_pGamePersistent->Environment().weather.Name().c_str(); }
 void set_weather(pcstr const weather_name, const bool forced)
@@ -794,10 +790,13 @@ void g_send(NET_Packet& P, bool bReliable = false, bool bSequential = true, bool
 
 void u_event_gen(NET_Packet& packet, u32 event, u32 destination)
 {
-    CGameObject::u_EventGen(packet, event, destination);
+    packet.w_begin(M_EVENT);
+    packet.w_u32(Level().timeServer());
+    packet.w_u16(u16(event));
+    packet.w_u16(u16(destination));
 }
 
-void u_event_send(NET_Packet& packet) { CGameObject::u_EventSend(packet); }
+void u_event_send(NET_Packet& packet) { Level().Send(packet); }
 
 //can spawn entities like bolts, phantoms, ammo, etc. which normally crash when using alife():create()
 void spawn_section(pcstr sSection, Fvector3 vPosition, u32 LevelVertexID, u16 ParentID, bool bReturnItem = false)
@@ -808,7 +807,7 @@ void spawn_section(pcstr sSection, Fvector3 vPosition, u32 LevelVertexID, u16 Pa
 //ability to get the target game_object at crosshair
 CScriptGameObject* g_get_target_obj()
 {
-    collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+    const collide::rq_result RQ = HUD().GetCurrentRayQuery();
     if (RQ.O)
     {
         CGameObject* game_object = smart_cast<CGameObject*>(RQ.O);
@@ -820,13 +819,13 @@ CScriptGameObject* g_get_target_obj()
 
 float g_get_target_dist()
 {
-    collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+    const collide::rq_result RQ = HUD().GetCurrentRayQuery();
     return RQ.range;
 }
 
 u32 g_get_target_element()
 {
-	collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+	const collide::rq_result RQ = HUD().GetCurrentRayQuery();
 	if (RQ.element)
 		return RQ.element;
 
@@ -854,8 +853,8 @@ void iterate_online_objects(luabind::functor<bool> functor)
 {
     for (u16 i = 0; i < 0xffff; ++i)
     {
-        CGameObject* pGameObject = smart_cast<CGameObject*>(Level().Objects.net_Find(i));
-        if (pGameObject && functor(pGameObject->lua_game_object()))
+        CScriptGameObject* const object = found_by_scripts(Level().Objects.net_Find(i));
+        if (object && functor(object))
             return;
     }
 }
@@ -871,7 +870,7 @@ static void iterate_objects(xr_vector<ISpatial*>& found, const luabind::functor<
             ids.push_back(object->ID());
     // By id: the functor may do anything to the world.
     for (const u16 id : ids)
-        if (IGameObject* object = Level().Objects.net_Find(id); object && functor(object->lua_game_object()))
+        if (CScriptGameObject* object = found_by_scripts(Level().Objects.net_Find(id)); object && functor(object))
             return;
 }
 
@@ -1082,6 +1081,26 @@ void CLevel::script_register(lua_State* luaState)
             .def_readonly("material_flags", &script_rq_result::material_flags)
             .def_readonly("material_shoot_factor", &script_rq_result::material_shoot_factor)
             .def(constructor<>()),
+        class_<LedgeSearch>("ledge_search")
+            .def(constructor<>())
+            .def_readwrite("lowest", &LedgeSearch::lowest)
+            .def_readwrite("highest", &LedgeSearch::highest)
+            .def_readwrite("depth", &LedgeSearch::depth)
+            .def_readwrite("steps", &LedgeSearch::steps)
+            .def_readwrite("headroom", &LedgeSearch::headroom)
+            .def_readwrite("by_gaze", &LedgeSearch::by_gaze)
+            .def_readwrite("wide", &LedgeSearch::wide)
+            .def("find", +[](LedgeSearch* self, CScriptGameObject* who)
+            {
+                CActor* actor = who ? smart_cast<CActor*>(&who->object()) : nullptr;
+                return actor && actor->FindLedge(*self);
+            })
+            .def_readonly("top", &LedgeSearch::top)
+            .def_readonly("normal", &LedgeSearch::normal)
+            .def_readonly("wall", &LedgeSearch::wall)
+            .def_readonly("pass", &LedgeSearch::pass)
+            .def_readonly("height", &LedgeSearch::height)
+            .def_readonly("miss", &LedgeSearch::miss),
         class_<EnumCallbackType<collide::rq_target>>("rq_target")
             .enum_("targets")
             [
@@ -1113,7 +1132,7 @@ void CLevel::script_register(lua_State* luaState)
         {
             if (!g_actor)
                 return 0;
-            return g_actor->GetBodyState();
+            return g_actor->MovingState();
         }),
         def("get_actor_body_state_wishful", +[]() -> u32
         {

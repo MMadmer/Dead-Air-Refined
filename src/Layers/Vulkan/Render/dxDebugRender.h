@@ -21,7 +21,6 @@ public:
     void SetShader(const debug_shader& shader) override;
     void CacheSetXformWorld(const Fmatrix& M) override;
     void CacheSetCullMode(CullMode) override;
-    void SetAmbient(u32 colour) override;
 
     // Shaders
     void SetDebugShader(dbgShaderHandle shdHandle) override;

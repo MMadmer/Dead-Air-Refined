@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The start of the engine's services (xrEngine/Start/EngineServices.h): each after what it needs, ended before it, and the
+// engine's own table can be started.
+
 #include "xrCore/xrCore.h"
 
 #include "xrEngine/Start/EngineServices.h"

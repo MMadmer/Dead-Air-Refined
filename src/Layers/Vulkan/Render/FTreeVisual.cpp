@@ -124,15 +124,6 @@ static void tree_wind_shared_release(TreeWindShared* s)
 
 namespace xray::render
 {
-shared_str m_xform;
-shared_str m_xform_v;
-shared_str c_consts;
-shared_str c_wave;
-shared_str c_wind;
-shared_str c_c_bias;
-shared_str c_c_scale;
-shared_str c_c_sun;
-
 FTreeVisual::FTreeVisual() {}
 FTreeVisual::~FTreeVisual() { tree_wind_shared_release(m_shared); }
 void FTreeVisual::Release() { dxRender_Visual::Release(); }
@@ -203,16 +194,6 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
 
     // Geom
     rm_geom.create(vFormat, *p_rm_Vertices, *p_rm_Indices);
-
-    // Get constants
-    m_xform = "m_xform";
-    m_xform_v = "m_xform_v";
-    c_consts = "consts";
-    c_wave = "wave";
-    c_wind = "wind";
-    c_c_bias = "c_bias";
-    c_c_scale = "c_scale";
-    c_c_sun = "c_sun";
 }
 
 // What the tree shaders take from a frame's wind.
@@ -300,16 +281,12 @@ void FTreeVisual::PrepareWind(const xr_vector<FTreeVisual*>& visuals)
 {
     const auto integrate = [&visuals](const TaskRange<size_t>& range)
     {
-        const Prof::Zone zone("trees: wind");
         for (size_t i = range.begin(); i != range.end(); ++i)
             visuals[i]->UpdateWindState();
     };
     // Workers touch only tree-local state and immutable frame inputs. Join before the
     // draw code reads it; small lists stay inline to avoid scheduling overhead.
-    if (visuals.size() >= 256 && TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
-        xr_parallel_for(TaskRange<size_t>(0, visuals.size(), 64), integrate);
-    else
-        integrate(TaskRange<size_t>(0, visuals.size(), 64));
+    xr_parallel_for("trees: wind", TaskRange<size_t>(0, visuals.size(), visuals.size() >= 256 ? 64 : 256), integrate);
 }
 
 void FTreeVisual::UpdateWindState() const

@@ -2,7 +2,6 @@
 #include "UITalkWnd.h"
 #include "UITalkDialogWnd.h"
 #include "Actor.h"
-#include "trade.h"
 #include "GameUI.h"
 #include "PDA.h"
 #include "xrServerEntities/character_info.h"
@@ -17,12 +16,7 @@
 
 CUITalkWnd::CUITalkWnd() : CUIDialogWnd(CUITalkWnd::GetDebugType())
 {
-    m_pActor = nullptr;
-
-    m_pOurInvOwner = nullptr;
     m_pOthersInvOwner = nullptr;
-
-    m_pOurDialogManager = nullptr;
     m_pOthersDialogManager = nullptr;
 
     ToTopicMode();
@@ -45,15 +39,17 @@ void CUITalkWnd::InitTalkWnd()
 
 void CUITalkWnd::InitTalkDialog()
 {
-    m_pActor = Actor();
-    if (m_pActor && !m_pActor->IsTalking())
+    CActor* actor = Actor();
+    m_pActor = actor;
+    if (actor && !actor->IsTalking())
         return;
 
-    m_pOurInvOwner = smart_cast<CInventoryOwner*>(m_pActor);
-    m_pOthersInvOwner = m_pActor->GetTalkPartner();
+    m_pOurInvOwner = {actor, actor};
+    m_pOthersInvOwner = actor->GetTalkPartner();
 
-    m_pOurDialogManager = smart_cast<CPhraseDialogManager*>(m_pOurInvOwner);
+    m_pOurDialogManager = {actor, actor};
     m_pOthersDialogManager = smart_cast<CPhraseDialogManager*>(m_pOthersInvOwner);
+    m_partner.set(m_pOthersInvOwner->cast_game_object(), MakeDelegate<&CUITalkWnd::PartnerGone>(this));
 
     //имена собеседников
     UITalkDialogWnd->UICharacterInfoLeft.InitCharacter(m_pOurInvOwner->object_id());
@@ -69,7 +65,7 @@ void CUITalkWnd::InitTalkDialog()
     NeedUpdateQuestions();
     Update();
 
-    UITalkDialogWnd->mechanic_mode = m_pOthersInvOwner->SpecificCharacter().upgrade_mechanic();
+    UITalkDialogWnd->mechanic_mode = m_pOthersInvOwner->Character().mechanic;
     UITalkDialogWnd->SetOsoznanieMode(m_pOthersInvOwner->NeedOsoznanieMode());
     UITalkDialogWnd->Show();
     UITalkDialogWnd->UpdateButtonsLayout(b_disable_break, m_pOthersInvOwner->IsTradeEnabled());
@@ -106,7 +102,7 @@ void CUITalkWnd::UpdateQuestions()
         for (u32 i = 0; i < m_pOurDialogManager->AvailableDialogs().size(); ++i)
         {
             const DIALOG_SHARED_PTR& phrase_dialog = m_pOurDialogManager->AvailableDialogs()[i];
-            bool bfinalizer = (phrase_dialog->GetPhrase("0"))->IsFinalizer();
+            bool bfinalizer = phrase_dialog->GetPhrase("0")->ends_talk;
 
             AddQuestion(phrase_dialog->DialogCaption(), phrase_dialog->GetDialogID(), i, bfinalizer);
         }
@@ -119,21 +115,16 @@ void CUITalkWnd::UpdateQuestions()
             //сказать (игрок сам не производит никаких действий)
             if (!m_pCurrentDialog->PhraseList().empty() && m_pCurrentDialog->allIsDummy())
             {
-                CPhrase* phrase = m_pCurrentDialog->PhraseList()[Random.randI(m_pCurrentDialog->PhraseList().size())];
-                SayPhrase(phrase->GetID());
-            };
+                const CPhrase* phrase = m_pCurrentDialog->PhraseList()[Random.randI(m_pCurrentDialog->PhraseList().size())];
+                SayPhrase(phrase->id);
+            }
 
             //выбор доступных фраз из активного диалога
             if (m_pCurrentDialog && !m_pCurrentDialog->allIsDummy())
             {
                 int number = 0;
-                for (PHRASE_VECTOR::const_iterator it = m_pCurrentDialog->PhraseList().begin();
-                     it != m_pCurrentDialog->PhraseList().end(); ++it, ++number)
-                {
-                    CPhrase* phrase = *it;
-                    AddQuestion(m_pCurrentDialog->GetPhraseText(phrase->GetID()), phrase->GetID(), number,
-                        phrase->IsFinalizer());
-                }
+                for (const CPhrase* phrase : m_pCurrentDialog->PhraseList())
+                    AddQuestion(m_pCurrentDialog->GetPhraseText(phrase->id), phrase->id, number++, phrase->ends_talk);
             }
             else
                 UpdateQuestions();
@@ -196,7 +187,7 @@ void CUITalkWnd::Update()
     }
     else
     {
-        CGameObject* pOurGO = smart_cast<CGameObject*>(m_pOurInvOwner);
+        CGameObject* pOurGO = smart_cast<CGameObject*>(m_pOurInvOwner.get());
         CGameObject* pOtherGO = smart_cast<CGameObject*>(m_pOthersInvOwner);
 
         if (!pOurGO || !pOtherGO)
@@ -269,16 +260,12 @@ void CUITalkWnd::AskQuestion()
     //игрок выбрал тему разговора
     if (TopicMode())
     {
-        if ((UITalkDialogWnd->m_ClickedQuestionID == "") ||
-            (!m_pOurDialogManager->HaveAvailableDialog(UITalkDialogWnd->m_ClickedQuestionID)))
-        {
-            string128 s;
-            xr_sprintf(s, "ID = [%s] of selected question is out of range of available dialogs ",
-                UITalkDialogWnd->m_ClickedQuestionID.c_str());
-            VERIFY2(FALSE, s);
-        }
-
         m_pCurrentDialog = m_pOurDialogManager->GetDialogByID(UITalkDialogWnd->m_ClickedQuestionID);
+        if (!m_pCurrentDialog)
+        {
+            NeedUpdateQuestions();
+            return;
+        }
 
         m_pOurDialogManager->InitDialog(m_pOthersDialogManager, m_pCurrentDialog);
         phrase_id = "0";
@@ -297,7 +284,7 @@ void CUITalkWnd::SayPhrase(const shared_str& phrase_id)
     AddAnswer(m_pCurrentDialog->GetPhraseText(phrase_id), m_pOurInvOwner->Name());
     m_pOurDialogManager->SayPhrase(m_pCurrentDialog, phrase_id);
     //если диалог завершился, перейти в режим выбора темы
-    if (m_pCurrentDialog->IsFinished())
+    if (!m_pCurrentDialog || m_pCurrentDialog->IsFinished())
         ToTopicMode();
 }
 
@@ -499,14 +486,9 @@ void CUITalkWnd::AddIconedMessage(pcstr text, pcstr texture_name, Frect texture_
     UITalkDialogWnd->AddIconedAnswer(text, texture_name, texture_rect, templ_name);
 }
 
-// The partner may be released in the middle of the talk (a script, an offline switch).
-void CUITalkWnd::net_Relcase(IGameObject* object)
+void CUITalkWnd::PartnerGone(IGameObject*)
 {
-    if (!m_pOthersInvOwner || smart_cast<CInventoryOwner*>(object) != m_pOthersInvOwner)
-        return;
-
-    if (IsShown())
-        StopTalk();
+    StopTalk();
     m_pOthersInvOwner = nullptr;
     m_pOthersDialogManager = nullptr;
 }

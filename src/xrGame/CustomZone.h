@@ -149,5 +149,5 @@ private:
 
     std::unique_ptr<CZoneEffector> m_screen_effect;
     ref_sound m_entrance_sound, m_strike_sound, m_birth_sound;
-    xr_vector<CArtefact*> m_artefacts; // it holds, to throw out
+    xr_vector<ObjectRef<CArtefact>> m_artefacts; // it holds, to throw out
 };

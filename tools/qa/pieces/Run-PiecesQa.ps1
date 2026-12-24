@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    The level pieces' acceptance run (docs/dead-air/XMS_ARCHITECTURE.md 8.3, TEST_MATRIX.md).
+    The level pieces' acceptance run (docs/dead-air/XMS_ARCHITECTURE.md 8.3).
 
 .DESCRIPTION
     Cuts the visuals inside -Box out of a compiled level of the game into a piece of a test module
@@ -28,9 +28,9 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$GameRoot = 'D:\Games\Dead Air',
+    [string]$GameRoot = (& "$PSScriptRoot\..\..\place.ps1" game),
     [string]$BuildRoot,
-    [string]$SaveName = 'admin - autosave',
+    [string]$SaveName = "$env:USERNAME - autosave",
     [string]$Level = 'l01_escape',
     [string]$Box,
     [string]$Away,

@@ -257,7 +257,7 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
                         nullptr, nullptr);
                     for (u32 part = 0; part < MAX_PARTS; ++part)
                         for (u32 i = 0, n = a->LL_PartBlendsCount(part); i < n; ++i)
-                            if (CBlend* blend = a->LL_PartBlend(part, i))
+                            if (const BlendRef blend = a->LL_PartBlend(part, i))
                             {
                                 blend->speed = d.speed;
                                 plays = true;

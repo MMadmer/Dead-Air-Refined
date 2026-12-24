@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <typeinfo>
 
-struct GCstr;
 namespace luabind
 {
 struct wrap_base;
@@ -18,12 +17,15 @@ struct wrap_base;
 //
 // The answer is read from the virtual machine's tables each time: what a script has changed since in the object, in its
 // class or in a class it hands the call on to is seen at once.
+//
+// There is more than one virtual machine (the game's, the renderer's), and what is known of one belongs to it: an object
+// is asked about in the machine it lives in.
 class ScriptMethod
 {
     pcstr m_name;
     u32 m_arguments;
     bool m_returns;
-    const GCstr* m_key{}; // the name as the virtual machine keeps it
+    u32 m_index; // among all the methods
     ScriptMethod* m_next;
 
 public:

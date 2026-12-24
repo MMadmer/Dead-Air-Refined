@@ -6,16 +6,17 @@
 #pragma once
 #include "pda_space.h"
 #include "attachment_owner.h"
+#include "xrEngine/ObjectRef.h"
 #include "xrScriptEngine/script_space_forward.hpp"
 #include "character_info.h"
 #include "inventory_space.h"
 #include "inventory_holder.h"
 #include "ActorBackpack.h"
+#include "trade_terms.h"
 
 class CSE_Abstract;
 class CInventory;
 class CInventoryItem;
-class CTrade;
 class CPda;
 class CGameObject;
 class CEntityAlive;
@@ -23,10 +24,6 @@ class CCustomZone;
 class CInfoPortionWrapper;
 class KnownInfos;
 class NET_Packet;
-class CCharacterInfo;
-class CSpecificCharacter;
-class CTradeParameters;
-class CPurchaseList;
 class CWeapon;
 class CCustomOutfit;
 
@@ -69,8 +66,6 @@ public:
     virtual bool AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const;
     virtual void OnFollowerCmd(int cmd){}; // redefine for CAI_Stalkker
     bool bDisableBreakDialog;
-    //инициализация объекта торговли
-    CTrade* GetTrade();
 
     //для включения разговора
     virtual bool OfferTalk(CInventoryOwner* talk_partner);
@@ -105,10 +100,9 @@ public:
 protected:
     u32 m_money;
     // торговля
-    CTrade* m_pTrade{};
     bool m_bTrading;
     bool m_bTalking;
-    CInventoryOwner* m_pTalkPartner;
+    ObjectRef<CInventoryOwner> m_pTalkPartner;
 
     bool m_bAllowTalk;
     bool m_bAllowTrade;
@@ -171,8 +165,7 @@ public:
         VERIFY(m_pCharacterInfo);
         return *m_pCharacterInfo;
     }
-    IC const CSpecificCharacter& SpecificCharacter() const { return CharacterInfo().m_SpecificCharacter; };
-    bool InfinitiveMoney() { return CharacterInfo().m_SpecificCharacter.MoneyDef().inf_money; }
+    const CharacterDefinition& Character() const { return CharacterInfo().Character(); }
     //установка группировки на клиентском и серверном объкте
     void SetName(LPCSTR new_name);
     virtual void SetCommunity(CHARACTER_COMMUNITY_INDEX);
@@ -181,10 +174,8 @@ public:
     virtual void SetReputation(CHARACTER_REPUTATION_VALUE);
     virtual void ChangeReputation(CHARACTER_REPUTATION_VALUE);
 
-    virtual void SetIcon(const shared_str& iconName)
-    {
-        CharacterInfo().m_SpecificCharacter.data()->m_icon_name = iconName;
-    }
+    // None for the one of his character.
+    void SetIcon(const shared_str& icon);
 
     void SetMonsterCommunity() const;
 
@@ -227,17 +218,16 @@ public:
     virtual void on_weapon_hide(CWeapon* weapon);
 
 private:
-    CTradeParameters* m_trade_parameters{};
-    CPurchaseList* m_purchase_list{};
+    TradeTerms m_trade_terms;
     bool m_need_osoznanie_mode;
     bool m_deadbody_can_take;
     bool m_deadbody_closed;
 
 public:
-    IC CTradeParameters& trade_parameters() const;
-    virtual LPCSTR trade_section() const;
-    float deficit_factor(const shared_str& section) const;
-    void buy_supplies(CInifile& ini_file, LPCSTR section);
+    TradeTerms& trade_terms() { return m_trade_terms; }
+    const TradeTerms& trade_terms() const { return m_trade_terms; }
+    // Exchanges what is not needed for the things a section of a trade config lists: `section = how many, how likely each`.
+    void buy_supplies(const CInifile& ini, const shared_str& section);
     void sell_useless_items();
     virtual void on_before_sell(CInventoryItem* item) {}
     virtual void on_before_buy(CInventoryItem* item) {}
@@ -252,4 +242,3 @@ public:
     IC bool deadbody_closed_status() const { return m_deadbody_closed; }
 };
 
-#include "inventory_owner_inline.h"

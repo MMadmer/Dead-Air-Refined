@@ -121,7 +121,8 @@ float4 main ( p_aa_AA I, float4 pos2d : SV_POSITION ) : SV_Target
 	float4	s2 	=  s_image.Sample( smp_rtlinear, offset + I.Tex3*w);
 	float4	s3 	=  s_image.Sample( smp_rtlinear, offset + I.Tex4*w);
 
-	float3 	final	=  da_display_scene( ((s0+s1+s2+s3)/4.h).rgb );
+	// Linear light until da_display; the four taps are averaged folded (da_tone.h), or a bright sky takes the edge.
+	float3 	final	=  da_scene_unfold( ( da_scene_fold( s0.rgb ) + da_scene_fold( s1.rgb ) + da_scene_fold( s2.rgb ) + da_scene_fold( s3.rgb ) ) * 0.25f );
 	final = da_mblur_gather( s_image, center, final, I.Tex0 * da_mblur_size.xy );
 	[branch] if (da_menu_blur.x > 0.001f)
 		final = lerp(final, da_menu_blurred(s_image, center), da_menu_blur.x);
@@ -136,8 +137,9 @@ float4 main ( p_aa_AA I, float4 pos2d : SV_POSITION ) : SV_Target
 		// The sun's net on the bed, before the column takes its toll of it - what water.ps
 		// does to the refracted background while the eye is still above the surface.
 		final *= lerp( 1.0f, da_uw_caustics_scene( dc.xyz ), uw );
-		final = da_uw_medium( final, uw_dist, uw, uw_tier );
-		glow = da_uw_medium( glow, uw_dist, uw, uw_tier );
+		const float3 uw_scatter = da_uw_scatter( uw_dist, uw_tier );
+		final = da_uw_medium( final, da_scene_from_display( uw_scatter ), uw_dist, uw );
+		glow = da_uw_medium( glow, uw_scatter, uw_dist, uw );
 	}
 
 	final = da_display( final, glow, center, I.Tex0 );

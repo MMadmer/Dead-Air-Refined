@@ -822,6 +822,9 @@ void CGameObject::validate_ai_locations(bool decrement_reference)
 
 void CGameObject::spatial_register()
 {
+    // One that is to go is in no picture and in no query, however many frames its end is away.
+    if (getDestroy())
+        return;
     Center(spatial.sphere.P);
     spatial.sphere.R = Radius();
     SpatialBase::spatial_register();
@@ -907,30 +910,24 @@ void CGameObject::dbg_DrawSkeleton()
     CCF_Skeleton* Skeleton = smart_cast<CCF_Skeleton*>(CForm);
     if (!Skeleton)
         return;
-    Skeleton->_dbg_refresh();
-
-    const CCF_Skeleton::ElementVec& Elements = Skeleton->_GetElements();
-    for (CCF_Skeleton::ElementVec::const_iterator I = Elements.begin(); I != Elements.end(); ++I)
+    for (const SkeletonCollider::Shape& shape : Skeleton->shapes())
     {
-        if (!I->valid())
+        if (!shape.valid())
             continue;
-        switch (I->type)
+        switch (shape.type)
         {
         case SBoneShape::stBox:
         {
-            Fmatrix M;
-            M.invert(I->b_IM);
-            Fvector h_size = I->b_hsize;
-            Level().debug_renderer().draw_obb(M, h_size, color_rgba(0, 255, 0, 255));
+            Level().debug_renderer().draw_obb(shape.b_frame, shape.b_hsize, color_rgba(0, 255, 0, 255));
         }
         break;
         case SBoneShape::stCylinder:
         {
             Fmatrix M;
-            M.c.set(I->c_cylinder.m_center);
-            M.k.set(I->c_cylinder.m_direction);
+            M.c.set(shape.c_cylinder.m_center);
+            M.k.set(shape.c_cylinder.m_direction);
             Fvector h_size;
-            h_size.set(I->c_cylinder.m_radius, I->c_cylinder.m_radius, I->c_cylinder.m_height * 0.5f);
+            h_size.set(shape.c_cylinder.m_radius, shape.c_cylinder.m_radius, shape.c_cylinder.m_height * 0.5f);
             Fvector::generate_orthonormal_basis(M.k, M.j, M.i);
             Level().debug_renderer().draw_obb(M, h_size, color_rgba(0, 127, 255, 255));
         }
@@ -938,8 +935,8 @@ void CGameObject::dbg_DrawSkeleton()
         case SBoneShape::stSphere:
         {
             Fmatrix l_ball;
-            l_ball.scale(I->s_sphere.R, I->s_sphere.R, I->s_sphere.R);
-            l_ball.translate_add(I->s_sphere.P);
+            l_ball.scale(shape.s_sphere.R, shape.s_sphere.R, shape.s_sphere.R);
+            l_ball.translate_add(shape.s_sphere.P);
             Level().debug_renderer().draw_ellipse(l_ball, color_rgba(0, 255, 0, 255));
         }
         break;
@@ -997,6 +994,7 @@ void CGameObject::setDestroy(bool _destroy)
     Props.bDestroy = _destroy ? 1 : 0;
     if (_destroy)
     {
+        spatial_unregister();
         g_pGameLevel->Objects.register_object_to_destroy(this);
 #ifdef DEBUG
         if (debug_destroy)
@@ -1025,17 +1023,6 @@ GameObjectSavedPosition CGameObject::ps_Element(u32 ID) const
     VERIFY(ID < ps_Size());
     return PositionStack[ID];
 }
-
-void CGameObject::u_EventGen(NET_Packet& P, u32 type, u32 dest)
-{
-    P.w_begin(M_EVENT);
-    P.w_u32(Level().timeServer());
-    P.w_u16(u16(type & 0xffff));
-    P.w_u16(u16(dest & 0xffff));
-}
-
-void CGameObject::u_EventSend(NET_Packet& P) { Level().Send(P); }
-#include "Bolt.h"
 
 bool CGameObject::UsedAI_Locations() { return (m_server_flags.test(CSE_ALifeObject::flUsedAI_Locations)); }
 bool CGameObject::TestServerFlag(u32 Flag) const { return (m_server_flags.test(Flag)); }
@@ -1183,11 +1170,6 @@ u32 CGameObject::ef_detector_type() const
     return (u32(-1));
 }
 
-void CGameObject::net_Relcase(IGameObject* O)
-{
-    scriptBinder.net_Relcase(O);
-}
-
 LPCSTR CGameObject::visual_name(CSE_Abstract* server_entity)
 {
     const CSE_Visual* visual = smart_cast<const CSE_Visual*>(server_entity);
@@ -1233,7 +1215,7 @@ float CGameObject::shedule_Scale() const
 }
 
 bool CGameObject::shedule_Needed() { return (!getDestroy()); }
-void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CGameObject::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     if (animation_movement_controlled())
     {

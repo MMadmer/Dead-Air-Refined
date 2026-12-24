@@ -189,6 +189,8 @@ target_sources_grouped(
     FILES
     cf_dynamic_mesh.cpp
     cf_dynamic_mesh.h
+    SkeletonCollider.cpp
+    SkeletonCollider.h
     xr_collide_form.cpp
     xr_collide_form.h
 )
@@ -319,6 +321,7 @@ target_sources_grouped(
     IGame_ObjectPool.h
     IGame_Persistent.cpp
     IGame_Persistent.h
+    FrameShare.h
     IdMarks.h
     ObjectRef.cpp
     ObjectRef.h

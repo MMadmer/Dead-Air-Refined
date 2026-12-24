@@ -292,7 +292,6 @@ private:
     void OnStartCollidePhase();
 
 private:
-    void NetRelcase(IPhysicsShellHolder* O) override;
 
 protected:
     void get_Box(Fvector& sz, Fvector& c) const override;

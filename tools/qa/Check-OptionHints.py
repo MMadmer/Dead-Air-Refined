@@ -47,6 +47,9 @@ import sys
 import xml.etree.ElementTree as ET
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / 'tools'))
+import places  # noqa: E402
+
 OVERLAY = REPO / 'packaging' / 'dead-air-x64' / 'compatibility' / 'gamedata'
 ENGINE_GAMEDATA = REPO / 'res' / 'gamedata'
 LANGUAGES = ('rus', 'eng')
@@ -69,6 +72,7 @@ VIDEO_TOKENS = {
     'r__xess': (VIDEO_CONSOLE, 'qxess_token'),
     'r__framegen': (VIDEO_CONSOLE, 'qframegen_token'),
     'r__low_latency': (VIDEO_CONSOLE, 'qlow_latency_token'),
+    'r__hdr_output': (VIDEO_CONSOLE, 'qhdr_output_token'),
     'r__rt_quality': (VIDEO_CONSOLE, 'qrt_quality_token'),
 }
 
@@ -313,11 +317,11 @@ def video_list_entries():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--stock', type=pathlib.Path, default=REPO.parent / '_work' / 'da_unpack')
+    parser.add_argument('--stock', type=pathlib.Path, default=places.known('unpacked'))
     args = parser.parse_args()
-    stock = args.stock if args.stock.is_dir() else None
+    stock = args.stock if args.stock and (args.stock / 'configs').is_dir() else None
     if not stock:
-        print(f'note: no stock layers at {args.stock}; the stock Game rows, the key list, the levels and the stock texts are skipped')
+        print(f'note: no stock layers ({args.stock or "tools/places.py unpacked"}); the stock Game rows, the key list, the levels and the stock texts are skipped')
 
     tables = {language: string_table(stock, language) for language in LANGUAGES}
     video, sound, controls = Page('video'), Page('sound'), Page('controls')

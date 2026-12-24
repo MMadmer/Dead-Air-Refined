@@ -13,7 +13,7 @@
 #include "squad_hierarchy_holder.h"
 #include "group_hierarchy_holder.h"
 #include "Include/xrRender/Kinematics.h"
-#include "monster_community.h"
+#include "factions.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_time_manager.h"
@@ -177,14 +177,10 @@ bool CEntity::net_Spawn(CSE_Abstract* DC)
         CSE_ALifeMonsterBase* monster = smart_cast<CSE_ALifeMonsterBase*>(E);
         if (monster)
         {
-            MONSTER_COMMUNITY monster_community;
-            monster_community.set(pSettings->r_string(cNameSect().c_str(), "species"));
-
-            // The sentinel lives in the index: team() returns u8 and could never equal the
-            // old -1 comparison, which made the check always pass. An unknown species now
-            // survives set() with the no-community index and keeps the server-provided team.
-            if (monster_community.index() != NO_MONSTER_COMMUNITY_INDEX)
-                id_Team = monster_community.team();
+            // A species nobody knows keeps the team the server gave.
+            const int community = monster_community(pSettings->r_string(cNameSect().c_str(), "species"));
+            if (community != RelationTable::none)
+                id_Team = u8(factions().monsters.number(community));
         }
     }
 
@@ -234,7 +230,7 @@ void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
 {
     if (this->ID() == Actor()->ID())
     {
-        Actor()->use_HolderEx(nullptr, true);
+        Actor()->sitting().leave(SeatManner::Forced);
         //AVO: allow scripts to process actor condition and prevent actor's death or kill him if desired.
         //IMPORTANT: if you wish to kill actor you need to call db.actor:kill(level:object_by_id(whoID), true) in actor_before_death callback, to ensure all objects are properly destroyed
         // this will bypass below if block and go to normal KillEntity routine.

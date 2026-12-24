@@ -291,7 +291,7 @@ TEST(combat_bench, bullets)
         const double shared_ms = best_ms([&] {
             shared = fired;
             for (int frame = 0; frame < frames; ++frame)
-                TaskScheduler->ForEachIndex(colliders.size(), [&](const size_t index) {
+                TaskScheduler->ForEachIndex("colliders", colliders.size(), [&](const size_t index) {
                     for (size_t i = index * block, end = std::min(count, i + block); i < end; ++i)
                         fly(colliders[index], *level, shared[i], 1.f / 60.f);
                 });
@@ -383,7 +383,7 @@ TEST(combat_bench, blast)
         });
         std::vector<CDB::COLLIDER> colliders(count);
         const double shared_ms = best_ms([&] {
-            TaskScheduler->ForEachIndex(count, [&](const size_t i) { shared[i] = measure(colliders[i], bodies[i]); });
+            TaskScheduler->ForEachIndex("colliders", count, [&](const size_t i) { shared[i] = measure(colliders[i], bodies[i]); });
         });
         CHECK(alone == shared, "%zu victims", count);
         printf("    %2zu victims: %6.0f ns a victim on one thread, %6.0f ns shared\n", count, alone_ms * 1e6 / double(count),

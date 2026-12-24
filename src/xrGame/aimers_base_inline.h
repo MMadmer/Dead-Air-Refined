@@ -15,32 +15,14 @@ inline void aimers::base::fill_bones(u32 const (&bones)[bone_count0], u16 const 
 {
     static_assert(bone_count0 <= bone_count1, "Invalid arrays passed.");
 
-    u32 const channel_id = 1;
-    u32 const channel_mask = 1 << channel_id;
-
+    // Either as the body stands by its motions now, or as the animation will leave it.
+    Fmatrix left_at[BoneSet::capacity];
     if (m_animation_start)
-    {
-        for (u16 i = 0; i < MAX_PARTS; ++i)
-        {
-            u32 const blend_count = m_animated.LL_PartBlendsCount(i);
-            for (u32 j = 0; j < blend_count; ++j)
-            {
-                CBlend* const blend = m_animated.LL_PartBlend(i, j);
-                CBlend* const new_blend = m_animated.LL_PlayCycle(i, blend->motionID, TRUE, nullptr, nullptr, channel_id);
-                VERIFY(new_blend);
-                *new_blend = *blend;
-                new_blend->channel = channel_id;
-            }
-        }
-    }
+        m_animated.UpdateTracks();
     else
     {
-        for (u16 i = 0; i < MAX_PARTS; ++i)
-        {
-            CBlend* const blend = m_animated.LL_PlayCycle(i, m_animation_id, 0, nullptr, nullptr, channel_id);
-            if (blend)
-                blend->timeCurrent = m_animation_start ? 0.f : (blend->timeTotal - (SAMPLE_SPF + EPS));
-        }
+        const float end = float(m_animated.LL_MotionFrames(m_animation_id)) * SAMPLE_SPF - (SAMPLE_SPF + EPS);
+        m_animated.LL_MotionPose(m_animation_id, end, left_at, BI_NONE, m_layers);
     }
 
     {
@@ -49,7 +31,10 @@ inline void aimers::base::fill_bones(u32 const (&bones)[bone_count0], u16 const 
         for (; i != e; ++i)
         {
             VERIFY(*i < bone_count1);
-            m_kinematics.Bone_GetAnimPos(local_bones[*i], bones_ids[*i], channel_mask, true, m_layers);
+            if (m_animation_start)
+                m_kinematics.Bone_GetAnimPos(local_bones[*i], bones_ids[*i], 1 << 0, true, m_layers);
+            else
+                local_bones[*i] = left_at[bones_ids[*i]];
 
             VERIFY(_valid(local_bones[*i]));
             VERIFY(_valid(m_start_transform));
@@ -57,9 +42,6 @@ inline void aimers::base::fill_bones(u32 const (&bones)[bone_count0], u16 const 
             VERIFY(_valid(global_bones[*i]));
         }
     }
-
-    for (u16 i = 0; i < MAX_PARTS; ++i)
-        m_animated.LL_CloseCycle(i, channel_mask);
 }
 
 #endif // #ifndef AIMERS_BASE_INLINE_H_INCLUDED

@@ -1,0 +1,2188 @@
+2140 goods, 30 files
+misc\trade\gulag_job_trade_buy_sell.ltx [buy_sell] 0 refused, ac7626e49e3d1b5a
+misc\trade\gulag_job_trade_buy_sell.ltx [trade_generic_buy] 66 refused, e2c1920420050349
+misc\trade\gulag_job_trade_buy_sell.ltx [trade_generic_sell] 66 refused, 0f4e633758e36e80
+misc\trade\trade_ashot.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_ashot.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_ashot.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_ashot.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_ashot.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_ashot.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_ashot.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_ashot.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_ashot.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_ashot.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_ashot.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_ashot.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_ashot.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_ashot.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_ashot.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_ashot.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_ashot.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_ashot.ltx [supplies_1] 0 refused, 9f37c39cd1edd2b7
+misc\trade\trade_ashot.ltx [supplies_2] 0 refused, c147c0b4ab3b34f3
+misc\trade\trade_ashot.ltx [supplies_3] 0 refused, 1b45a6d801a30819
+misc\trade\trade_ashot.ltx [trade_generic_buy] 359 refused, 42b8611b1aad8537
+misc\trade\trade_ashot.ltx [trade_generic_sell] 291 refused, 1411143b9158b518
+misc\trade\trade_ashot.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_ashot.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_ashot.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_ashot.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_ashot.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_ashot.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_ashot.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_bandit.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_bandit.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_bandit.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_bandit.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_bandit.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_bandit.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_bandit.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_bandit.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_bandit.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_bandit.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_bandit.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_bandit.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_bandit.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_bandit.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_bandit.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_bandit.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_bandit.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_bandit.ltx [supplies_1] 0 refused, 628f32e3e022ac01
+misc\trade\trade_bandit.ltx [supplies_2] 0 refused, 2465184ccf202a41
+misc\trade\trade_bandit.ltx [supplies_3] 0 refused, acbd7607d295beee
+misc\trade\trade_bandit.ltx [trade_generic_buy] 275 refused, 1f3f3ced669d5c0a
+misc\trade\trade_bandit.ltx [trade_generic_sell] 291 refused, 7d67119fd30402fb
+misc\trade\trade_bandit.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_bandit.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_bandit.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_bandit.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_bandit.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_bandit.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_bandit_garbage.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_bandit_garbage.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_bandit_garbage.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_bandit_garbage.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_bandit_garbage.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_bandit_garbage.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_bandit_garbage.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_bandit_garbage.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_bandit_garbage.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_bandit_garbage.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_bandit_garbage.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_bandit_garbage.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_bandit_garbage.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_bandit_garbage.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_bandit_garbage.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_bandit_garbage.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_bandit_garbage.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_bandit_garbage.ltx [supplies_1] 0 refused, bb9f1a9aa764301e
+misc\trade\trade_bandit_garbage.ltx [trade_generic_buy] 841 refused, 1fa452a2dd07abc8
+misc\trade\trade_bandit_garbage.ltx [trade_generic_sell] 930 refused, 7ffec59ed7578c3a
+misc\trade\trade_bandit_garbage.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_bandit_garbage.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_bandit_garbage.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_bandit_garbage.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_bandit_garbage.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_bandit_garbage.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_bandit_garbage.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_barman.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_barman.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_barman.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_barman.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_barman.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_barman.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_barman.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_barman.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_barman.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_barman.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_barman.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_barman.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_barman.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_barman.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_barman.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_barman.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_barman.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_barman.ltx [supplies_1] 0 refused, afae0dccde0c6ea6
+misc\trade\trade_barman.ltx [supplies_2] 0 refused, 175cdea272e94506
+misc\trade\trade_barman.ltx [supplies_3] 0 refused, 78b8760a6be34de2
+misc\trade\trade_barman.ltx [trade_generic_buy] 786 refused, f733acccad12d199
+misc\trade\trade_barman.ltx [trade_generic_sell] 828 refused, d97cf18bb07b8af6
+misc\trade\trade_barman.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_barman.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_barman.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_barman.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_barman.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_barman.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_barman.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_beard.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_beard.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_beard.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_beard.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_beard.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_beard.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_beard.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_beard.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_beard.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_beard.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_beard.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_beard.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_beard.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_beard.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_beard.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_beard.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_beard.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_beard.ltx [supplies_1] 0 refused, a680a3ae41a6bcc6
+misc\trade\trade_beard.ltx [supplies_2] 0 refused, f122275a9b7af082
+misc\trade\trade_beard.ltx [trade_generic_buy] 264 refused, d5f983f879180903
+misc\trade\trade_beard.ltx [trade_generic_sell] 252 refused, 1539f3a4897ce935
+misc\trade\trade_beard.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_beard.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_beard.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_beard.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_beard.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_beard.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_beard.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_companion.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_companion.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_companion.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_companion.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_companion.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_companion.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_companion.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_companion.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_companion.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_companion.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_companion.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_companion.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_companion.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_companion.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_companion.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_companion.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_companion.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_companion.ltx [trade_generic_buy] 345 refused, afffd48f947bf0aa
+misc\trade\trade_companion.ltx [trade_generic_sell] 525 refused, 12335fae97c3e386
+misc\trade\trade_companion.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_companion.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_companion.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_companion.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_companion.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_companion.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_companion.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_csky_barman.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_csky_barman.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_csky_barman.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_csky_barman.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_csky_barman.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_csky_barman.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_csky_barman.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_csky_barman.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_csky_barman.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_csky_barman.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_csky_barman.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_csky_barman.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_csky_barman.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_csky_barman.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_csky_barman.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_csky_barman.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_csky_barman.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_csky_barman.ltx [supplies_1] 0 refused, 2c99fdfc44217c64
+misc\trade\trade_csky_barman.ltx [supplies_2] 0 refused, f18ec850d3ea6012
+misc\trade\trade_csky_barman.ltx [trade_generic_buy] 786 refused, f668a15a9acd9c65
+misc\trade\trade_csky_barman.ltx [trade_generic_sell] 878 refused, 53ce8da3001c80bf
+misc\trade\trade_csky_barman.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_csky_barman.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_csky_barman.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_csky_barman.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_csky_barman.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_csky_barman.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_csky_barman.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_discounts.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_discounts.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_duty.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_duty.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_duty.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_duty.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_duty.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_duty.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_duty.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_duty.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_duty.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_duty.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_duty.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_duty.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_duty.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_duty.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_duty.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_duty.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_duty.ltx [supplies_1] 0 refused, f87cecc4be2f6ee8
+misc\trade\trade_duty.ltx [supplies_2] 0 refused, 3c7dfb646f572b38
+misc\trade\trade_duty.ltx [supplies_3] 0 refused, 6b681a11d79f551a
+misc\trade\trade_duty.ltx [trade_generic_buy] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_duty.ltx [trade_generic_sell] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_duty.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_duty.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_duty.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_duty.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_duty.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_duty.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_duty.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_freedom.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_freedom.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_freedom.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_freedom.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_freedom.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_freedom.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_freedom.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_freedom.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_freedom.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_freedom.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_freedom.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_freedom.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_freedom.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_freedom.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_freedom.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_freedom.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_freedom.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_freedom.ltx [supplies_1] 0 refused, 9f37c39cd1edd2b7
+misc\trade\trade_freedom.ltx [supplies_2] 0 refused, c147c0b4ab3b34f3
+misc\trade\trade_freedom.ltx [supplies_3] 0 refused, 1b45a6d801a30819
+misc\trade\trade_freedom.ltx [trade_generic_buy] 359 refused, 42b8611b1aad8537
+misc\trade\trade_freedom.ltx [trade_generic_sell] 291 refused, 1411143b9158b518
+misc\trade\trade_freedom.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_freedom.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_freedom.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_freedom.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_freedom.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_freedom.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_freedom.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_garbage_bandit_barman.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_garbage_bandit_barman.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_garbage_bandit_barman.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_garbage_bandit_barman.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_garbage_bandit_barman.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_garbage_bandit_barman.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_garbage_bandit_barman.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_garbage_bandit_barman.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_garbage_bandit_barman.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_garbage_bandit_barman.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_garbage_bandit_barman.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_garbage_bandit_barman.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_garbage_bandit_barman.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_garbage_bandit_barman.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_garbage_bandit_barman.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_garbage_bandit_barman.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_garbage_bandit_barman.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_garbage_bandit_barman.ltx [supplies_1] 0 refused, f45c08bc1cd70765
+misc\trade\trade_garbage_bandit_barman.ltx [supplies_2] 0 refused, 1b55e44b059398e9
+misc\trade\trade_garbage_bandit_barman.ltx [supplies_3] 0 refused, a16256f747e7ebcd
+misc\trade\trade_garbage_bandit_barman.ltx [trade_generic_buy] 871 refused, 08f506e511c0befb
+misc\trade\trade_garbage_bandit_barman.ltx [trade_generic_sell] 880 refused, 92974842de592889
+misc\trade\trade_garbage_bandit_barman.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_garbage_bandit_barman.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_garbage_bandit_barman.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_garbage_bandit_barman.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_garbage_bandit_barman.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_garbage_bandit_barman.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_garbage_bandit_barman.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_generic.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_generic.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_generic.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_generic.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_generic.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_generic.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_generic.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_generic.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_generic.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_generic.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_generic.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_generic.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_generic.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_generic.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_generic.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_generic.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_generic.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_generic.ltx [trade_generic_buy] 345 refused, afffd48f947bf0aa
+misc\trade\trade_generic.ltx [trade_generic_sell] 525 refused, 12335fae97c3e386
+misc\trade\trade_generic.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_generic.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_generic.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_generic.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_generic.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_generic.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_generic.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_hawaiian.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_hawaiian.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_hawaiian.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_hawaiian.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_hawaiian.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_hawaiian.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_hawaiian.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_hawaiian.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_hawaiian.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_hawaiian.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_hawaiian.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_hawaiian.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_hawaiian.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_hawaiian.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_hawaiian.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_hawaiian.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_hawaiian.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_hawaiian.ltx [supplies_1] 0 refused, ef1c9c814eaeb4ac
+misc\trade\trade_hawaiian.ltx [supplies_2] 0 refused, aa2ec7bcab56605c
+misc\trade\trade_hawaiian.ltx [trade_generic_buy] 871 refused, 08f506e511c0befb
+misc\trade\trade_hawaiian.ltx [trade_generic_sell] 880 refused, 92974842de592889
+misc\trade\trade_hawaiian.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hawaiian.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_hawaiian.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_hawaiian.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_hawaiian.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_hawaiian.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_hawaiian.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_hermann.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_hermann.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_hermann.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_hermann.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_hermann.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_hermann.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_hermann.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_hermann.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_hermann.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_hermann.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_hermann.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_hermann.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_hermann.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_hermann.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_hermann.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_hermann.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_hermann.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_hermann.ltx [supplies_1] 0 refused, 4669204e82a262b3
+misc\trade\trade_hermann.ltx [supplies_2] 0 refused, f653b72327886f14
+misc\trade\trade_hermann.ltx [supplies_3] 0 refused, f8f6d6673c365fc6
+misc\trade\trade_hermann.ltx [trade_generic_buy] 882 refused, e9940924d2b25cc8
+misc\trade\trade_hermann.ltx [trade_generic_sell] 410 refused, fc1c8dab30a44541
+misc\trade\trade_hermann.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_hermann.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_hermann.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_hermann.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_hermann.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_hermann.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_hermann.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_medic.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_medic.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_medic.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_medic.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_medic.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_medic.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_medic.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_medic.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_medic.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_medic.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_medic.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_medic.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_medic.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_medic.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_medic.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_medic.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_medic.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_medic.ltx [supplies_1] 0 refused, 971b951004edeeb9
+misc\trade\trade_medic.ltx [trade_generic_buy] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_medic.ltx [trade_generic_sell] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_medic.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_medic.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_medic.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_medic.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_medic.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_medic.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_medic_garbage.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_medic_garbage.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_medic_garbage.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_medic_garbage.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_medic_garbage.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_medic_garbage.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_medic_garbage.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_medic_garbage.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_medic_garbage.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_medic_garbage.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_medic_garbage.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_medic_garbage.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_medic_garbage.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_medic_garbage.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_medic_garbage.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_medic_garbage.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_medic_garbage.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_medic_garbage.ltx [supplies_1] 0 refused, 171634c598795eed
+misc\trade\trade_medic_garbage.ltx [trade_generic_buy] 943 refused, 5dd4ee2923250356
+misc\trade\trade_medic_garbage.ltx [trade_generic_sell] 940 refused, 49fe53bab54ce2b2
+misc\trade\trade_medic_garbage.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_medic_garbage.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_medic_garbage.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_medic_garbage.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_medic_garbage.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_medic_garbage.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_medic_garbage.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_mercenary.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_mercenary.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_mercenary.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_mercenary.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_mercenary.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_mercenary.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_mercenary.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_mercenary.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_mercenary.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_mercenary.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_mercenary.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_mercenary.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_mercenary.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_mercenary.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_mercenary.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_mercenary.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_mercenary.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_mercenary.ltx [supplies_1] 0 refused, 3856992dc3dfc4a5
+misc\trade\trade_mercenary.ltx [supplies_2] 0 refused, b07550300008ebb7
+misc\trade\trade_mercenary.ltx [supplies_3] 0 refused, 14654b1a1a060239
+misc\trade\trade_mercenary.ltx [trade_generic_buy] 359 refused, fb4a0cf48ce3e8db
+misc\trade\trade_mercenary.ltx [trade_generic_sell] 410 refused, fc1c8dab30a44541
+misc\trade\trade_mercenary.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_mercenary.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_mercenary.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_mercenary.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_mercenary.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_mercenary.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_mercenary.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_military.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_military.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_military.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_military.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_military.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_military.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_military.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_military.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_military.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_military.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_military.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_military.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_military.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_military.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_military.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_military.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_military.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_military.ltx [supplies_1] 0 refused, fe15c684bba78e91
+misc\trade\trade_military.ltx [supplies_2] 0 refused, 52d6e031367ab9dc
+misc\trade\trade_military.ltx [supplies_3] 0 refused, f9f53ff61ad80b6b
+misc\trade\trade_military.ltx [trade_generic_buy] 956 refused, 6ac2786ca12bafaa
+misc\trade\trade_military.ltx [trade_generic_sell] 382 refused, f49972b8d49e13a2
+misc\trade\trade_military.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_military.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_military.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_military.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_military.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_military.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_military.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_monolith.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_monolith.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_monolith.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_monolith.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_monolith.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_monolith.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_monolith.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_monolith.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_monolith.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_monolith.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_monolith.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_monolith.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_monolith.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_monolith.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_monolith.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_monolith.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_monolith.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_monolith.ltx [supplies_1] 0 refused, 24460dd9607bb893
+misc\trade\trade_monolith.ltx [supplies_2] 0 refused, 297c4cc21e4defac
+misc\trade\trade_monolith.ltx [supplies_3] 0 refused, 020012b4663db879
+misc\trade\trade_monolith.ltx [trade_generic_buy] 359 refused, 8e69cd39baf0306f
+misc\trade\trade_monolith.ltx [trade_generic_sell] 410 refused, fc1c8dab30a44541
+misc\trade\trade_monolith.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_monolith.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_monolith.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_monolith.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_monolith.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_monolith.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_monolith.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_nimble.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_nimble.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_nimble.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_nimble.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_nimble.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_nimble.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_nimble.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_nimble.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_nimble.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_nimble.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_nimble.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_nimble.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_nimble.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_nimble.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_nimble.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_nimble.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_nimble.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_nimble.ltx [supplies_1] 0 refused, 736f9187a7709c41
+misc\trade\trade_nimble.ltx [trade_generic_buy] 718 refused, 676b6a43dd0a88df
+misc\trade\trade_nimble.ltx [trade_generic_sell] 682 refused, 232177f6d6ceaa55
+misc\trade\trade_nimble.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_nimble.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_nimble.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_nimble.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_nimble.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_nimble.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_nimble.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_owl.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_owl.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_owl.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_owl.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_owl.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_owl.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_owl.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_owl.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_owl.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_owl.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_owl.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_owl.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_owl.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_owl.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_owl.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_owl.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_owl.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_owl.ltx [supplies_1] 0 refused, 2ea4f8176ca3c517
+misc\trade\trade_owl.ltx [supplies_2] 0 refused, cc9bb0500253d8c0
+misc\trade\trade_owl.ltx [supplies_3] 0 refused, 6ade1f2bf7d9177a
+misc\trade\trade_owl.ltx [trade_generic_buy] 481 refused, cbb54fd0f3da3ee4
+misc\trade\trade_owl.ltx [trade_generic_sell] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_owl.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_owl.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_owl.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_owl.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_owl.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_owl.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_owl.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_presets.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_presets.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_presets.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_presets.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_presets.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_presets.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_presets.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_presets.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_presets.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_presets.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_presets.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_presets.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_presets.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_presets.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_presets.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_presets.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_presets.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_presets.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_presets.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_presets.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_presets.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_presets.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_presets.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_red_forester.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_red_forester.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_red_forester.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_red_forester.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_red_forester.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_red_forester.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_red_forester.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_red_forester.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_red_forester.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_red_forester.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_red_forester.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_red_forester.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_red_forester.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_red_forester.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_red_forester.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_red_forester.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_red_forester.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_red_forester.ltx [supplies_1] 0 refused, 57ae546527e59dcf
+misc\trade\trade_red_forester.ltx [trade_generic_buy] 668 refused, 034dde25f08b9da5
+misc\trade\trade_red_forester.ltx [trade_generic_sell] 682 refused, 232177f6d6ceaa55
+misc\trade\trade_red_forester.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_red_forester.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_red_forester.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_red_forester.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_red_forester.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_red_forester.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_red_forester.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_sakharov.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_sakharov.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_sakharov.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_sakharov.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_sakharov.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_sakharov.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_sakharov.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_sakharov.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_sakharov.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_sakharov.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_sakharov.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_sakharov.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_sakharov.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_sakharov.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_sakharov.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_sakharov.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_sakharov.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_sakharov.ltx [supplies_1] 0 refused, b04bceeddf7ebb21
+misc\trade\trade_sakharov.ltx [supplies_2] 0 refused, 9099020d04f10d41
+misc\trade\trade_sakharov.ltx [supplies_3] 0 refused, e441541dcf067a6b
+misc\trade\trade_sakharov.ltx [trade_generic_buy] 882 refused, e9940924d2b25cc8
+misc\trade\trade_sakharov.ltx [trade_generic_sell] 410 refused, fc1c8dab30a44541
+misc\trade\trade_sakharov.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sakharov.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_sakharov.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_sakharov.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_sakharov.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_sakharov.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_sakharov.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_sidorovich.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_sidorovich.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_sidorovich.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_sidorovich.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_sidorovich.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_sidorovich.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_sidorovich.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_sidorovich.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_sidorovich.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_sidorovich.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_sidorovich.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_sidorovich.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_sidorovich.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_sidorovich.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_sidorovich.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_sidorovich.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_sidorovich.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_sidorovich.ltx [supplies_1] 0 refused, 09dad26473ae41fa
+misc\trade\trade_sidorovich.ltx [trade_generic_buy] 252 refused, 91085d5c8ab72a0b
+misc\trade\trade_sidorovich.ltx [trade_generic_sell] 319 refused, 125a8652d3da3911
+misc\trade\trade_sidorovich.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_sidorovich.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_sidorovich.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_sidorovich.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_sidorovich.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_sidorovich.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_sidorovich.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_skadovsk.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_skadovsk.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_skadovsk.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_skadovsk.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_skadovsk.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_skadovsk.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_skadovsk.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_skadovsk.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_skadovsk.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_skadovsk.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_skadovsk.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_skadovsk.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_skadovsk.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_skadovsk.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_skadovsk.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_skadovsk.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_skadovsk.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_skadovsk.ltx [supplies_1] 0 refused, 1c418b72f7c23546
+misc\trade\trade_skadovsk.ltx [supplies_2] 0 refused, 5db3a18eb0b9a39c
+misc\trade\trade_skadovsk.ltx [trade_generic_buy] 252 refused, 5dca6d784307802d
+misc\trade\trade_skadovsk.ltx [trade_generic_sell] 252 refused, 1539f3a4897ce935
+misc\trade\trade_skadovsk.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_skadovsk.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_skadovsk.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_skadovsk.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_skadovsk.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_skadovsk.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_skadovsk.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_spore.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_spore.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_spore.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_spore.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_spore.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_spore.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_spore.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_spore.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_spore.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_spore.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_spore.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_spore.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_spore.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_spore.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_spore.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_spore.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_spore.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_spore.ltx [supplies_1] 0 refused, 8e414f21f8c57d73
+misc\trade\trade_spore.ltx [supplies_2] 0 refused, 946b6bf5b2a5ae39
+misc\trade\trade_spore.ltx [supplies_3] 0 refused, fcb24614cc6a5a9e
+misc\trade\trade_spore.ltx [trade_generic_buy] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_spore.ltx [trade_generic_sell] 436 refused, b8bb7ea42fd47623
+misc\trade\trade_spore.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_spore.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_spore.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_spore.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_spore.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_spore.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_spore.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_val_bandit_barman.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_val_bandit_barman.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_val_bandit_barman.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_val_bandit_barman.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_val_bandit_barman.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_val_bandit_barman.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_val_bandit_barman.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_val_bandit_barman.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_val_bandit_barman.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_val_bandit_barman.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_val_bandit_barman.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_val_bandit_barman.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_val_bandit_barman.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_val_bandit_barman.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_val_bandit_barman.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_val_bandit_barman.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_val_bandit_barman.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_val_bandit_barman.ltx [supplies_1] 0 refused, ae988bea3f7d816e
+misc\trade\trade_val_bandit_barman.ltx [supplies_2] 0 refused, c7f1b64b13921005
+misc\trade\trade_val_bandit_barman.ltx [supplies_3] 0 refused, bfc07a673c339a39
+misc\trade\trade_val_bandit_barman.ltx [trade_generic_buy] 871 refused, 08f506e511c0befb
+misc\trade\trade_val_bandit_barman.ltx [trade_generic_sell] 880 refused, 92974842de592889
+misc\trade\trade_val_bandit_barman.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_barman.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_val_bandit_barman.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_val_bandit_barman.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_val_bandit_barman.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_val_bandit_barman.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_val_bandit_barman.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+misc\trade\trade_val_bandit_drug.ltx [ammo] 41 refused, ee3e4567cc3ce824
+misc\trade\trade_val_bandit_drug.ltx [artefacts] 39 refused, 1956b63af5cb7932
+misc\trade\trade_val_bandit_drug.ltx [barman] 880 refused, 92974842de592889
+misc\trade\trade_val_bandit_drug.ltx [devices] 27 refused, 2a6cbc3b8ff77511
+misc\trade\trade_val_bandit_drug.ltx [discount_barman_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_barman_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_barman_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_barman_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_barman_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_barman_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_barman_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_barman_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_barman_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_extra_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_neutral] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_red_forester] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_special_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_special_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_special_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_special_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_special_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_special_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_special_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_special_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_special_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_supplier_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_supplier_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_supplier_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_supplier_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_supplier_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_supplier_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_supplier_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_supplier_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_supplier_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_trasher_1] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_trasher_2] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_trasher_3] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_trasher_4] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_trasher_5] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_trasher_6] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_trasher_7] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_trasher_8] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [discount_trasher_9] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [drugs] 39 refused, b960fcd43ca567d1
+misc\trade\trade_val_bandit_drug.ltx [equipment] 311 refused, 869524c9651b0c1a
+misc\trade\trade_val_bandit_drug.ltx [food] 99 refused, 70f97184c59ca84c
+misc\trade\trade_val_bandit_drug.ltx [medic] 940 refused, 467fff9c0f280b0c
+misc\trade\trade_val_bandit_drug.ltx [merchant] 371 refused, 2642bc5f882f3fbc
+misc\trade\trade_val_bandit_drug.ltx [misc] 43 refused, 1628d917cd838cb6
+misc\trade\trade_val_bandit_drug.ltx [mutant_part_for_barman] 0 refused, 47421ecb93a20511
+misc\trade\trade_val_bandit_drug.ltx [mutants] 46 refused, eaf940d2b01cd143
+misc\trade\trade_val_bandit_drug.ltx [none] 979 refused, de1e8bad08e66876
+misc\trade\trade_val_bandit_drug.ltx [outfit] 29 refused, 9928d44c15ba666c
+misc\trade\trade_val_bandit_drug.ltx [repair] 50 refused, b625549cbc7b0e83
+misc\trade\trade_val_bandit_drug.ltx [scientist] 558 refused, 78460a138bc43ef9
+misc\trade\trade_val_bandit_drug.ltx [supplier] 509 refused, 93d3d6ac033a6df2
+misc\trade\trade_val_bandit_drug.ltx [supplies_1] 0 refused, db9d7cd8df8275cf
+misc\trade\trade_val_bandit_drug.ltx [supplies_2] 0 refused, 883f2cd02f99db60
+misc\trade\trade_val_bandit_drug.ltx [supplies_3] 0 refused, 8065711c340123d6
+misc\trade\trade_val_bandit_drug.ltx [trade_generic_buy] 962 refused, 91c17b204a8e80f8
+misc\trade\trade_val_bandit_drug.ltx [trade_generic_sell] 961 refused, c1814ea67357ec16
+misc\trade\trade_val_bandit_drug.ltx [trader] 0 refused, 0751c18b8bd11da7
+misc\trade\trade_val_bandit_drug.ltx [trash] 73 refused, c31f696b9ec7752a
+misc\trade\trade_val_bandit_drug.ltx [trasher] 252 refused, 1539f3a4897ce935
+misc\trade\trade_val_bandit_drug.ltx [unused] 252 refused, 1539f3a4897ce935
+misc\trade\trade_val_bandit_drug.ltx [weapon] 211 refused, fecc4dd3105b4bb7
+misc\trade\trade_val_bandit_drug.ltx [weapon_addon] 21 refused, cec9edcdbc24a9a5
+misc\trade\trade_val_bandit_drug.ltx [weapon_misc] 9 refused, ef5537b6200dd20c
+
+without a list
+1p29 1/2 1/2 1/2 1/36 1/36 1/36 17/347 17/347 17/347 62/1246 62/1246 62/1246 99/1980 99/1980 99/1980
+af_baloon 2/46 2/46 2/46 31/636 31/636 31/636 307/6146 307/6146 307/6146 1101/22029 1101/22029 1101/22029 1750/35000 1750/35000 1750/35000
+af_blood_af_aam 1/39 1/39 1/39 26/536 26/536 26/536 259/5180 259/5180 259/5180 928/18567 928/18567 928/18567 1475/29500 1475/29500 1475/29500
+af_compass_af_iam 1/7 1/7 1/7 4/98 4/98 4/98 47/948 47/948 47/948 169/3398 169/3398 169/3398 270/5400 270/5400 270/5400
+af_cristall_flower 1/33 1/33 1/33 22/454 22/454 22/454 219/4390 219/4390 219/4390 786/15735 786/15735 786/15735 1250/25000 1250/25000 1250/25000
+af_crystal_thorn_af_aac 1/28 1/28 1/28 19/387 19/387 19/387 187/3740 187/3740 187/3740 670/13406 670/13406 670/13406 1065/21300 1065/21300 1065/21300
+af_drop_af_iam 1/7 1/7 1/7 4/98 4/98 4/98 47/948 47/948 47/948 169/3398 169/3398 169/3398 270/5400 270/5400 270/5400
+af_dummy_dummy 1/33 1/33 1/33 22/454 22/454 22/454 219/4390 219/4390 219/4390 786/15735 786/15735 786/15735 1250/25000 1250/25000 1250/25000
+af_dummy_glassbeads_af_aam 1/39 1/39 1/39 26/536 26/536 26/536 259/5180 259/5180 259/5180 928/18567 928/18567 928/18567 1475/29500 1475/29500 1475/29500
+af_electra_flash_lead_box 1/5 1/5 1/5 4/80 4/80 4/80 38/772 38/772 38/772 138/2769 138/2769 138/2769 220/4400 220/4400 220/4400
+af_electra_sparkler_af_aac 1/28 1/28 1/28 19/387 19/387 19/387 187/3740 187/3740 187/3740 670/13406 670/13406 670/13406 1065/21300 1065/21300 1065/21300
+af_eye_af_iam 1/7 1/7 1/7 4/98 4/98 4/98 47/948 47/948 47/948 169/3398 169/3398 169/3398 270/5400 270/5400 270/5400
+af_fireball 1/23 1/23 1/23 15/318 15/318 15/318 153/3073 153/3073 153/3073 550/11014 550/11014 550/11014 875/17500 875/17500 875/17500
+af_fuzz_kolobok 2/41 2/41 2/41 28/563 28/563 28/563 272/5444 272/5444 272/5444 975/19512 975/19512 975/19512 1550/31000 1550/31000 1550/31000
+af_gold_fish_af_aam 1/39 1/39 1/39 26/536 26/536 26/536 259/5180 259/5180 259/5180 928/18567 928/18567 928/18567 1475/29500 1475/29500 1475/29500
+af_gravi_lead_box 1/5 1/5 1/5 4/80 4/80 4/80 38/772 38/772 38/772 138/2769 138/2769 138/2769 220/4400 220/4400 220/4400
+af_ice_lead_box 1/5 1/5 1/5 4/80 4/80 4/80 38/772 38/772 38/772 138/2769 138/2769 138/2769 220/4400 220/4400 220/4400
+af_medusa_lead_box 1/5 1/5 1/5 4/80 4/80 4/80 38/772 38/772 38/772 138/2769 138/2769 138/2769 220/4400 220/4400 220/4400
+af_mincer_meat_af_aac 1/28 1/28 1/28 19/387 19/387 19/387 187/3740 187/3740 187/3740 670/13406 670/13406 670/13406 1065/21300 1065/21300 1065/21300
+af_night_star_af_iam 1/7 1/7 1/7 4/98 4/98 4/98 47/948 47/948 47/948 169/3398 169/3398 169/3398 270/5400 270/5400 270/5400
+af_pellicle 1/35 1/35 1/35 24/491 24/491 24/491 237/4741 237/4741 237/4741 849/16994 849/16994 849/16994 1350/27000 1350/27000 1350/27000
+af_quest_b14_twisted_af_aac 1/28 1/28 1/28 19/387 19/387 19/387 187/3740 187/3740 187/3740 670/13406 670/13406 670/13406 1065/21300 1065/21300 1065/21300
+af_sea_urchin_af_iam 1/7 1/7 1/7 4/98 4/98 4/98 47/948 47/948 47/948 169/3398 169/3398 169/3398 270/5400 270/5400 270/5400
+af_slug 1/8 1/8 1/8 5/118 5/118 5/118 57/1141 57/1141 57/1141 204/4091 204/4091 204/4091 325/6500 325/6500 325/6500
+af_soul_af_aam 1/39 1/39 1/39 26/536 26/536 26/536 259/5180 259/5180 259/5180 928/18567 928/18567 928/18567 1475/29500 1475/29500 1475/29500
+af_thing_1_af_iam 1/7 1/7 1/7 4/98 4/98 4/98 47/948 47/948 47/948 169/3398 169/3398 169/3398 270/5400 270/5400 270/5400
+af_thing_3 1/7 1/7 1/7 5/109 5/109 5/109 52/1053 52/1053 52/1053 188/3776 188/3776 188/3776 300/6000 300/6000 300/6000
+af_thing_4_af_aam 1/39 1/39 1/39 26/536 26/536 26/536 259/5180 259/5180 259/5180 928/18567 928/18567 928/18567 1475/29500 1475/29500 1475/29500
+af_thing_5_lead_box 1/5 1/5 1/5 4/80 4/80 4/80 38/772 38/772 38/772 138/2769 138/2769 138/2769 220/4400 220/4400 220/4400
+af_vyvert_af_aac 1/28 1/28 1/28 19/387 19/387 19/387 187/3740 187/3740 187/3740 670/13406 670/13406 670/13406 1065/21300 1065/21300 1065/21300
+akvatab_3 1/2 1/2 1/2 1/32 1/32 1/32 15/316 15/316 15/316 56/1132 56/1132 56/1132 90/1800 90/1800 90/1800
+ammo_357_hp_mag_ap 1/4 1/4 1/4 3/67 3/67 3/67 32/649 32/649 32/649 116/2328 116/2328 116/2328 185/3700 185/3700 185/3700
+ammo_7.62x39_ap 1/15 1/15 1/15 10/218 10/218 10/218 105/2107 105/2107 105/2107 377/7553 377/7553 377/7553 600/12000 600/12000 600/12000
+ammo_7.92x33_ap 1/10 1/10 1/10 7/145 7/145 7/145 70/1404 70/1404 70/1404 251/5035 251/5035 251/5035 400/8000 400/8000 400/8000
+ammo_9x39_pab9 1/15 1/15 1/15 10/218 10/218 10/218 105/2107 105/2107 105/2107 377/7553 377/7553 377/7553 600/12000 600/12000 600/12000
+ammo_gauss_cardan 1/13 1/13 1/13 9/181 9/181 9/181 87/1756 87/1756 87/1756 314/6294 314/6294 314/6294 500/10000 500/10000 500/10000
+ammo_og-7b 1/5 1/5 1/5 4/81 4/81 4/81 39/790 39/790 39/790 141/2832 141/2832 141/2832 225/4500 225/4500 225/4500
+animation_hit_wpn_knife2 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1
+antirad 1/1 1/1 1/1 1/21 1/21 1/21 10/210 10/210 10/210 37/755 37/755 37/755 60/1200 60/1200 60/1200
+backpack_heavy 1/3 1/3 1/3 2/41 2/41 2/41 20/403 20/403 20/403 72/1447 72/1447 72/1447 115/2300 115/2300 115/2300
+batteries 1/1 1/1 1/1 1/14 1/14 1/14 7/140 7/140 7/140 25/503 25/503 25/503 40/800 40/800 40/800
+book1 1/1 1/1 1/1 1/1 1/1 1/1 1/10 1/10 1/10 1/37 1/37 1/37 3/60 3/60 3/60
+bottle_metal_3 1/1 1/1 1/1 1/7 1/7 1/7 3/70 3/70 3/70 12/251 12/251 12/251 20/400 20/400 20/400
+caffeine_4 1/1 1/1 1/1 1/7 1/7 1/7 3/70 3/70 3/70 12/251 12/251 12/251 20/400 20/400 20/400
+chili 1/1 1/1 1/1 1/10 1/10 1/10 4/96 4/96 4/96 17/346 17/346 17/346 27/550 27/550 27/550
+cigar2_2 1/1 1/1 1/1 1/3 1/3 1/3 1/35 1/35 1/35 6/125 6/125 6/125 10/200 10/200 10/200
+cigarettes_2 1/1 1/1 1/1 1/7 1/7 1/7 3/70 3/70 3/70 12/251 12/251 12/251 20/400 20/400 20/400
+cigarettes_russian_3 1/1 1/1 1/1 1/5 1/5 1/5 2/52 2/52 2/52 9/188 9/188 9/188 15/300 15/300 15/300
+cleaning_kit_r_2 1/1 1/1 1/1 1/25 1/25 1/25 12/245 12/245 12/245 44/881 44/881 44/881 70/1400 70/1400 70/1400
+compression_bag 1/1 1/1 1/1 1/9 1/9 1/9 4/87 4/87 4/87 15/314 15/314 15/314 25/500 25/500 25/500
+cs_light_outfit 1/29 1/29 1/29 20/400 20/400 20/400 193/3863 193/3863 193/3863 692/13847 692/13847 692/13847 1100/22000 1100/22000 1100/22000
+detector_elite 2/47 2/47 2/47 32/654 32/654 32/654 316/6322 316/6322 316/6322 1132/22659 1132/22659 1132/22659 1800/36000 1800/36000 1800/36000
+device_flash_snag 1/1 1/1 1/1 1/1 1/1 1/1 1/17 1/17 1/17 3/62 3/62 3/62 5/100 5/100 5/100
+device_pda_zat_b5_dealer 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1
+dok_4 1/3 1/3 1/3 2/54 2/54 2/54 26/526 26/526 26/526 94/1888 94/1888 94/1888 150/3000 150/3000 150/3000
+drink_crow 1/1 1/1 1/1 1/16 1/16 1/16 7/158 7/158 7/158 28/566 28/566 28/566 45/900 45/900 45/900
+drug_charcoal_3 1/1 1/1 1/1 1/10 1/10 1/10 5/105 5/105 5/105 18/377 18/377 18/377 30/600 30/600 30/600
+drug_coagulant_5 1/2 1/2 1/2 1/36 1/36 1/36 17/351 17/351 17/351 62/1258 62/1258 62/1258 100/2000 100/2000 100/2000
+drug_radioprotector_2 1/2 1/2 1/2 1/36 1/36 1/36 17/351 17/351 17/351 62/1258 62/1258 62/1258 100/2000 100/2000 100/2000
+energy_drink 1/1 1/1 1/1 1/5 1/5 1/5 2/52 2/52 2/52 9/188 9/188 9/188 15/300 15/300 15/300
+explo_balon_gas_3 1/1 1/1 1/1 1/13 1/13 1/13 6/131 6/131 6/131 23/472 23/472 23/472 37/750 37/750 37/750
+explo_jerrycan_fuel_0 1/1 1/1 1/1 1/5 1/5 1/5 2/52 2/52 2/52 9/188 9/188 9/188 15/300 15/300 15/300
+explo_jerrycan_fuel_8 1/1 1/1 1/1 1/27 1/27 1/27 13/263 13/263 13/263 47/944 47/944 47/944 75/1500 75/1500 75/1500
+explosive_grenade 1/1 1/1 1/1 1/9 1/9 1/9 4/87 4/87 4/87 15/314 15/314 15/314 25/500 25/500 25/500
+flask 1/1 1/1 1/1 1/1 1/1 1/1 1/14 1/14 1/14 2/50 2/50 2/50 4/80 4/80 4/80
+gl_test_shell 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1
+glue_a_2 1/2 1/2 1/2 1/36 1/36 1/36 17/351 17/351 17/351 62/1258 62/1258 62/1258 100/2000 100/2000 100/2000
+grenade_f1 1/2 1/2 1/2 1/34 1/34 1/34 16/333 16/333 16/333 59/1195 59/1195 59/1195 95/1900 95/1900 95/1900
+hand_radio_r 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1
+helm_battle 1/34 1/34 1/34 23/472 23/472 23/472 228/4566 228/4566 228/4566 818/16364 818/16364 818/16364 1300/26000 1300/26000 1300/26000
+helmet_repair_kit 1/9 1/9 1/9 6/136 6/136 6/136 65/1317 65/1317 65/1317 236/4720 236/4720 236/4720 375/7500 375/7500 375/7500
+hide_flesh 1/1 1/1 1/1 1/10 1/10 1/10 5/105 5/105 5/105 18/377 18/377 18/377 30/600 30/600 30/600
+itm_backpack 1/1 1/1 1/1 1/12 1/12 1/12 6/122 6/122 6/122 22/440 22/440 22/440 35/700 35/700 35/700
+itm_repairkit_tier_1 1/9 1/9 1/9 6/134 6/134 6/134 64/1299 64/1299 64/1299 232/4657 232/4657 232/4657 370/7400 370/7400 370/7400
+journal 1/1 1/1 1/1 1/10 1/10 1/10 5/105 5/105 5/105 18/377 18/377 18/377 30/600 30/600 30/600
+jup_a9_way_info 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1
+jup_b1_half_artifact_af_aac 1/28 1/28 1/28 19/387 19/387 19/387 187/3740 187/3740 187/3740 670/13406 670/13406 670/13406 1065/21300 1065/21300 1065/21300
+jup_b200_tech_materials_transistor 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1
+jup_b32_scanner_device 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1
+kerosene_3 1/1 1/1 1/1 1/10 1/10 1/10 5/105 5/105 5/105 18/377 18/377 18/377 30/600 30/600 30/600
+lab_diary_2 1/1 1/1 1/1 1/9 1/9 1/9 4/87 4/87 4/87 15/314 15/314 15/314 25/500 25/500 25/500
+letter_freedom_manual_1_of_2 1/1 1/1 1/1 1/1 1/1 1/1 1/17 1/17 1/17 3/62 3/62 3/62 5/100 5/100 5/100
+letter_military_stalker 1/1 1/1 1/1 1/3 1/3 1/3 1/35 1/35 1/35 6/125 6/125 6/125 10/200 10/200 10/200
+letter_stalker_letter_3 1/1 1/1 1/1 1/3 1/3 1/3 1/35 1/35 1/35 6/125 6/125 6/125 10/200 10/200 10/200
+main_story_5_lab_x8_documents 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1
+meat_bloodsucker 1/1 1/1 1/1 1/20 1/20 1/20 9/193 9/193 9/193 34/692 34/692 34/692 55/1100 55/1100 55/1100
+meat_snork 1/1 1/1 1/1 1/2 1/2 1/2 1/21 1/21 1/21 3/75 3/75 3/75 6/120 6/120 6/120
+mili_maps 1/3 1/3 1/3 2/49 2/49 2/49 23/474 23/474 23/474 84/1699 84/1699 84/1699 135/2700 135/2700 135/2700
+mineral_water 1/1 1/1 1/1 1/4 1/4 1/4 2/43 2/43 2/43 7/157 7/157 7/157 12/250 12/250 12/250
+monolith_outfit 3/78 3/78 3/78 53/1073 53/1073 53/1073 518/10361 518/10361 518/10361 1856/37135 1856/37135 1856/37135 2950/59000 2950/59000 2950/59000
+mutant_part_boar_tusk 1/1 1/1 1/1 1/14 1/14 1/14 7/140 7/140 7/140 25/503 25/503 25/503 40/800 40/800 40/800
+mutant_part_chimera_heart 1/11 1/11 1/11 7/154 7/154 7/154 74/1492 74/1492 74/1492 267/5350 267/5350 267/5350 425/8500 425/8500 425/8500
+mutant_part_dog_liver 1/1 1/1 1/1 1/8 1/8 1/8 3/79 3/79 3/79 14/283 14/283 14/283 22/450 22/450 22/450
+mutant_part_krovosos_heart 1/3 1/3 1/3 2/54 2/54 2/54 26/526 26/526 26/526 94/1888 94/1888 94/1888 150/3000 150/3000 150/3000
+mutant_part_psevdodog_tail 1/2 1/2 1/2 1/32 1/32 1/32 15/316 15/316 15/316 56/1132 56/1132 56/1132 90/1800 90/1800 90/1800
+mutant_part_tushkano_meat 1/1 1/1 1/1 1/1 1/1 1/1 1/5 1/5 1/5 1/20 1/20 1/20 1/33 1/33 1/33
+picture_woman 1/1 1/1 1/1 1/1 1/1 1/1 1/7 1/7 1/7 1/25 1/25 1/25 2/40 2/40 2/40
+pri_a15_wpn_svu 1/23 1/23 1/23 15/318 15/318 15/318 153/3073 153/3073 153/3073 550/11014 550/11014 550/11014 875/17500 875/17500 875/17500
+pri_a25_antenna_grenade 1/1 1/1 1/1 1/9 1/9 1/9 4/87 4/87 4/87 15/314 15/314 15/314 25/500 25/500 25/500
+protein 1/1 1/1 1/1 1/18 1/18 1/18 8/175 8/175 8/175 31/629 31/629 31/629 50/1000 50/1000 50/1000
+ration_ru 1/1 1/1 1/1 1/18 1/18 1/18 8/175 8/175 8/175 31/629 31/629 31/629 50/1000 50/1000 50/1000
+ration_ukr 1/1 1/1 1/1 1/18 1/18 1/18 8/175 8/175 8/175 31/629 31/629 31/629 50/1000 50/1000 50/1000
+repairkit_p 1/3 1/3 1/3 2/45 2/45 2/45 21/439 21/439 21/439 78/1573 78/1573 78/1573 125/2500 125/2500 125/2500
+roubles 1/1 1/1 1/1 1/3 1/3 1/3 1/35 1/35 1/35 6/125 6/125 6/125 10/200 10/200 10/200
+sewing_kit_a_2 1/7 1/7 1/7 5/109 5/109 5/109 52/1053 52/1053 52/1053 188/3776 188/3776 188/3776 300/6000 300/6000 300/6000
+sewing_kit_h 1/11 1/11 1/11 8/163 8/163 8/163 79/1580 79/1580 79/1580 283/5664 283/5664 283/5664 450/9000 450/9000 450/9000
+stalker_outfit 2/55 2/55 2/55 38/764 38/764 38/764 368/7375 368/7375 368/7375 1321/26435 1321/26435 1321/26435 2100/42000 2100/42000 2100/42000
+stimpack_scientic 1/13 1/13 1/13 9/181 9/181 9/181 87/1756 87/1756 87/1756 314/6294 314/6294 314/6294 500/10000 500/10000 500/10000
+synthrope 1/1 1/1 1/1 1/5 1/5 1/5 2/52 2/52 2/52 9/188 9/188 9/188 15/300 15/300 15/300
+tetanus 1/1 1/1 1/1 1/9 1/9 1/9 4/87 4/87 4/87 15/314 15/314 15/314 25/500 25/500 25/500
+tobacco_3 1/1 1/1 1/1 1/21 1/21 1/21 10/210 10/210 10/210 37/755 37/755 37/755 60/1200 60/1200 60/1200
+toolkit_r 1/5 1/5 1/5 3/72 3/72 3/72 35/702 35/702 35/702 125/2517 125/2517 125/2517 200/4000 200/4000 200/4000
+underwear 1/1 1/1 1/1 1/5 1/5 1/5 2/52 2/52 2/52 9/188 9/188 9/188 15/300 15/300 15/300
+up_sect_fiftha_ak74u 1/3 1/3 1/3 2/43 2/43 2/43 21/421 21/421 21/421 75/1510 75/1510 75/1510 120/2400 120/2400 120/2400
+up_sect_fiftha_exo_outfit 1/12 1/12 1/12 8/174 8/174 8/174 84/1682 84/1682 84/1682 301/6029 301/6029 301/6029 479/9580 479/9580 479/9580
+up_sect_fiftha_kiparis 1/2 1/2 1/2 2/40 2/40 2/40 19/386 19/386 19/386 69/1384 69/1384 69/1384 110/2200 110/2200 110/2200
+up_sect_fiftha_pm 1/1 1/1 1/1 1/21 1/21 1/21 10/210 10/210 10/210 37/755 37/755 37/755 60/1200 60/1200 60/1200
+up_sect_fiftha_usp 1/1 1/1 1/1 1/27 1/27 1/27 13/263 13/263 13/263 47/944 47/944 47/944 75/1500 75/1500 75/1500
+up_sect_fifthc_aug 1/6 1/6 1/6 4/88 4/88 4/88 42/858 42/858 42/858 153/3077 153/3077 153/3077 244/4890 244/4890 244/4890
+up_sect_fifthc_galil 1/5 1/5 1/5 3/78 3/78 3/78 37/755 37/755 37/755 135/2706 135/2706 135/2706 215/4300 215/4300 215/4300
+up_sect_fifthc_mp5 1/6 1/6 1/6 4/83 4/83 4/83 40/807 40/807 40/807 144/2895 144/2895 144/2895 230/4600 230/4600 230/4600
+up_sect_fifthc_ump45 1/4 1/4 1/4 3/63 3/63 3/63 30/614 30/614 30/614 110/2202 110/2202 110/2202 175/3500 175/3500 175/3500
+up_sect_firsta_9a91 1/4 1/4 1/4 3/63 3/63 3/63 30/614 30/614 30/614 110/2202 110/2202 110/2202 175/3500 175/3500 175/3500
+up_sect_firsta_ak74u 1/2 1/2 1/2 2/40 2/40 2/40 19/386 19/386 19/386 69/1384 69/1384 69/1384 110/2200 110/2200 110/2200
+up_sect_firsta_cz75 1/1 1/1 1/1 1/27 1/27 1/27 13/263 13/263 13/263 47/944 47/944 47/944 75/1500 75/1500 75/1500
+up_sect_firsta_fnp45 1/2 1/2 1/2 1/34 1/34 1/34 16/333 16/333 16/333 59/1195 59/1195 59/1195 95/1900 95/1900 95/1900
+up_sect_firsta_groza 1/4 1/4 1/4 3/65 3/65 3/65 31/632 31/632 31/632 113/2265 113/2265 113/2265 180/3600 180/3600 180/3600
+up_sect_firsta_hpsa 1/1 1/1 1/1 1/21 1/21 1/21 10/210 10/210 10/210 37/755 37/755 37/755 60/1200 60/1200 60/1200
+up_sect_firsta_m4 1/4 1/4 1/4 3/65 3/65 3/65 31/632 31/632 31/632 113/2265 113/2265 113/2265 180/3600 180/3600 180/3600
+up_sect_firsta_mp412 1/2 1/2 1/2 2/40 2/40 2/40 19/386 19/386 19/386 69/1384 69/1384 69/1384 110/2200 110/2200 110/2200
+up_sect_firsta_saiga12 1/4 1/4 1/4 2/58 2/58 2/58 28/561 28/561 28/561 100/2014 100/2014 100/2014 160/3200 160/3200 160/3200
+up_sect_firsta_sks 1/3 1/3 1/3 2/47 2/47 2/47 22/456 22/456 22/456 81/1636 81/1636 81/1636 130/2600 130/2600 130/2600
+up_sect_firsta_svt40 1/4 1/4 1/4 3/65 3/65 3/65 31/632 31/632 31/632 113/2265 113/2265 113/2265 180/3600 180/3600 180/3600
+up_sect_firsta_vintorez 1/4 1/4 1/4 3/67 3/67 3/67 32/649 32/649 32/649 116/2328 116/2328 116/2328 185/3700 185/3700 185/3700
+up_sect_firstc_ak102 1/3 1/3 1/3 2/45 2/45 2/45 21/439 21/439 21/439 78/1573 78/1573 78/1573 125/2500 125/2500 125/2500
+up_sect_firstc_binoc 1/1 1/1 1/1 1/21 1/21 1/21 10/210 10/210 10/210 37/755 37/755 37/755 60/1200 60/1200 60/1200
+up_sect_firstc_exolight_outfit 1/9 1/9 1/9 6/127 6/127 6/127 61/1229 61/1229 61/1229 220/4405 220/4405 220/4405 350/7000 350/7000 350/7000
+up_sect_firstc_g43 1/2 1/2 1/2 1/29 1/29 1/29 14/280 14/280 14/280 50/1007 50/1007 50/1007 80/1600 80/1600 80/1600
+up_sect_firstc_helm_respirator_heavy 1/3 1/3 1/3 2/54 2/54 2/54 26/526 26/526 26/526 94/1888 94/1888 94/1888 150/3000 150/3000 150/3000
+up_sect_firstc_lr300 1/5 1/5 1/5 3/72 3/72 3/72 35/702 35/702 35/702 125/2517 125/2517 125/2517 200/4000 200/4000 200/4000
+up_sect_firstc_mossberg590 1/3 1/3 1/3 2/41 2/41 2/41 20/403 20/403 20/403 72/1447 72/1447 72/1447 115/2300 115/2300 115/2300
+up_sect_firstc_pb 1/1 1/1 1/1 1/27 1/27 1/27 13/263 13/263 13/263 47/944 47/944 47/944 75/1500 75/1500 75/1500
+up_sect_firstc_sig220 1/2 1/2 1/2 1/34 1/34 1/34 16/333 16/333 16/333 59/1195 59/1195 59/1195 95/1900 95/1900 95/1900
+up_sect_firstc_svoboda_light_outfit 1/1 1/1 1/1 1/27 1/27 1/27 13/263 13/263 13/263 47/944 47/944 47/944 75/1500 75/1500 75/1500
+up_sect_firstc_vz61 1/3 1/3 1/3 2/45 2/45 2/45 21/439 21/439 21/439 78/1573 78/1573 78/1573 125/2500 125/2500 125/2500
+up_sect_firstd_bizon 1/4 1/4 1/4 3/60 3/60 3/60 28/579 28/579 28/579 103/2077 103/2077 103/2077 165/3300 165/3300 165/3300
+up_sect_firstd_fnx45 1/2 1/2 1/2 1/38 1/38 1/38 18/368 18/368 18/368 66/1321 66/1321 66/1321 105/2100 105/2100 105/2100
+up_sect_firstd_helm_respirator_heavy 1/9 1/9 1/9 6/127 6/127 6/127 61/1229 61/1229 61/1229 220/4405 220/4405 220/4405 350/7000 350/7000 350/7000
+up_sect_firstd_m98b 1/6 1/6 1/6 4/87 4/87 4/87 42/842 42/842 42/842 151/3021 151/3021 151/3021 240/4800 240/4800 240/4800
+up_sect_firstd_protecta 1/4 1/4 1/4 3/61 3/61 3/61 29/597 29/597 29/597 107/2140 107/2140 107/2140 170/3400 170/3400 170/3400
+up_sect_firstd_specops_outfit 1/9 1/9 1/9 6/127 6/127 6/127 61/1229 61/1229 61/1229 220/4405 220/4405 220/4405 350/7000 350/7000 350/7000
+up_sect_firstd_vintorez 1/4 1/4 1/4 3/67 3/67 3/67 32/649 32/649 32/649 116/2328 116/2328 116/2328 185/3700 185/3700 185/3700
+up_sect_firste_ak102 1/3 1/3 1/3 2/49 2/49 2/49 23/474 23/474 23/474 84/1699 84/1699 84/1699 135/2700 135/2700 135/2700
+up_sect_firste_bizon 1/4 1/4 1/4 3/61 3/61 3/61 29/597 29/597 29/597 107/2140 107/2140 107/2140 170/3400 170/3400 170/3400
+up_sect_firste_fn57 1/4 1/4 1/4 3/65 3/65 3/65 31/632 31/632 31/632 113/2265 113/2265 113/2265 180/3600 180/3600 180/3600
+up_sect_firste_groza 1/6 1/6 1/6 4/87 4/87 4/87 42/842 42/842 42/842 151/3021 151/3021 151/3021 240/4800 240/4800 240/4800
+up_sect_firste_l96a1 1/8 1/8 1/8 5/112 5/112 5/112 54/1088 54/1088 54/1088 195/3902 195/3902 195/3902 310/6200 310/6200 310/6200
+up_sect_firste_mosin 1/7 1/7 1/7 5/100 5/100 5/100 48/965 48/965 48/965 173/3461 173/3461 173/3461 275/5500 275/5500 275/5500
+up_sect_firste_pb 1/2 1/2 1/2 1/30 1/30 1/30 14/298 14/298 14/298 53/1070 53/1070 53/1070 85/1700 85/1700 85/1700
+up_sect_firste_specops_outfit 1/10 1/10 1/10 7/145 7/145 7/145 70/1404 70/1404 70/1404 251/5035 251/5035 251/5035 400/8000 400/8000 400/8000
+up_sect_firste_toz34 1/1 1/1 1/1 1/23 1/23 1/23 11/228 11/228 11/228 40/818 40/818 40/818 65/1300 65/1300 65/1300
+up_sect_firste_vssk 1/8 1/8 1/8 5/114 5/114 5/114 55/1106 55/1106 55/1106 198/3965 198/3965 198/3965 315/6300 315/6300 315/6300
+up_sect_firstf_fn2000_nimble 1/6 1/6 1/6 4/87 4/87 4/87 42/842 42/842 42/842 151/3021 151/3021 151/3021 240/4800 240/4800 240/4800
+up_sect_firstf_k98 1/11 1/11 1/11 7/150 7/150 7/150 72/1457 72/1457 72/1457 261/5224 261/5224 261/5224 415/8300 415/8300 415/8300
+up_sect_firstf_mosin 1/7 1/7 1/7 5/103 5/103 5/103 50/1001 50/1001 50/1001 179/3587 179/3587 179/3587 285/5700 285/5700 285/5700
+up_sect_firstf_spas12 1/3 1/3 1/3 2/50 2/50 2/50 24/491 24/491 24/491 88/1762 88/1762 88/1762 140/2800 140/2800 140/2800
+up_sect_firstf_toz34 1/3 1/3 1/3 2/50 2/50 2/50 24/491 24/491 24/491 88/1762 88/1762 88/1762 140/2800 140/2800 140/2800
+up_sect_fourta_abakan 1/3 1/3 1/3 2/54 2/54 2/54 26/526 26/526 26/526 94/1888 94/1888 94/1888 150/3000 150/3000 150/3000
+up_sect_fourta_beretta 1/2 1/2 1/2 1/38 1/38 1/38 18/368 18/368 18/368 66/1321 66/1321 66/1321 105/2100 105/2100 105/2100
+up_sect_fourta_fn2000_nimble 1/5 1/5 1/5 3/76 3/76 3/76 36/737 36/737 36/737 132/2643 132/2643 132/2643 210/4200 210/4200 210/4200
+up_sect_fourta_g3sg1 1/2 1/2 1/2 1/38 1/38 1/38 18/368 18/368 18/368 66/1321 66/1321 66/1321 105/2100 105/2100 105/2100
+up_sect_fourta_m4 1/3 1/3 1/3 2/43 2/43 2/43 21/421 21/421 21/421 75/1510 75/1510 75/1510 120/2400 120/2400 120/2400
+up_sect_fourta_pb 1/1 1/1 1/1 1/23 1/23 1/23 11/228 11/228 11/228 40/818 40/818 40/818 65/1300 65/1300 65/1300
+up_sect_fourta_sig550 1/4 1/4 1/4 2/56 2/56 2/56 27/544 27/544 27/544 97/1951 97/1951 97/1951 155/3100 155/3100 155/3100
+up_sect_fourta_val 1/7 1/7 1/7 5/107 5/107 5/107 51/1036 51/1036 51/1036 185/3713 185/3713 185/3713 295/5900 295/5900 295/5900
+up_sect_fourtc_ak102 1/3 1/3 1/3 2/45 2/45 2/45 21/439 21/439 21/439 78/1573 78/1573 78/1573 125/2500 125/2500 125/2500
+up_sect_fourtc_bizon 1/4 1/4 1/4 3/65 3/65 3/65 31/632 31/632 31/632 113/2265 113/2265 113/2265 180/3600 180/3600 180/3600
+up_sect_fourtc_fnx45 1/3 1/3 1/3 2/41 2/41 2/41 20/403 20/403 20/403 72/1447 72/1447 72/1447 115/2300 115/2300 115/2300
+up_sect_fourtc_kiparis 1/2 1/2 1/2 1/34 1/34 1/34 16/333 16/333 16/333 59/1195 59/1195 59/1195 95/1900 95/1900 95/1900
+up_sect_fourtc_military_outfit 1/11 1/11 1/11 8/163 8/163 8/163 79/1580 79/1580 79/1580 283/5664 283/5664 283/5664 450/9000 450/9000 450/9000
+up_sect_fourtc_scar 1/9 1/9 1/9 6/132 6/132 6/132 64/1281 64/1281 64/1281 229/4594 229/4594 229/4594 365/7300 365/7300 365/7300
+up_sect_fourtc_svd_nimble 1/8 1/8 1/8 5/110 5/110 5/110 53/1071 53/1071 53/1071 191/3839 191/3839 191/3839 305/6100 305/6100 305/6100
+up_sect_fourtc_vintorez_1pn93 1/7 1/7 1/7 5/100 5/100 5/100 48/965 48/965 48/965 173/3461 173/3461 173/3461 275/5500 275/5500 275/5500
+up_sect_fourte_9a91 1/5 1/5 1/5 3/78 3/78 3/78 37/755 37/755 37/755 135/2706 135/2706 135/2706 215/4300 215/4300 215/4300
+up_sect_fourte_ak74u 1/3 1/3 1/3 2/52 2/52 2/52 25/509 25/509 25/509 91/1825 91/1825 91/1825 145/2900 145/2900 145/2900
+up_sect_fourte_fnx45 1/3 1/3 1/3 2/41 2/41 2/41 20/403 20/403 20/403 72/1447 72/1447 72/1447 115/2300 115/2300 115/2300
+up_sect_fourte_hpsa 1/2 1/2 1/2 1/30 1/30 1/30 14/298 14/298 14/298 53/1070 53/1070 53/1070 85/1700 85/1700 85/1700
+up_sect_fourte_m98b 1/6 1/6 1/6 4/94 4/94 4/94 45/913 45/913 45/913 163/3272 163/3272 163/3272 260/5200 260/5200 260/5200
+up_sect_fourte_sig550 1/5 1/5 1/5 3/69 3/69 3/69 33/667 33/667 33/667 119/2391 119/2391 119/2391 190/3800 190/3800 190/3800
+up_sect_fourte_val 1/6 1/6 1/6 4/89 4/89 4/89 43/860 43/860 43/860 154/3084 154/3084 154/3084 245/4900 245/4900 245/4900
+up_sect_fourtf_aek971 1/6 1/6 1/6 4/92 4/92 4/92 44/895 44/895 44/895 160/3210 160/3210 160/3210 255/5100 255/5100 255/5100
+up_sect_fourtf_g36 1/6 1/6 1/6 4/89 4/89 4/89 43/860 43/860 43/860 154/3084 154/3084 154/3084 245/4900 245/4900 245/4900
+up_sect_fourtf_m98b 1/6 1/6 1/6 4/85 4/85 4/85 41/825 41/825 41/825 147/2958 147/2958 147/2958 235/4700 235/4700 235/4700
+up_sect_fourtf_sv98 1/6 1/6 1/6 4/85 4/85 4/85 41/825 41/825 41/825 147/2958 147/2958 147/2958 235/4700 235/4700 235/4700
+up_sect_fourtf_vintorez_nimble 1/2 1/2 1/2 1/30 1/30 1/30 14/298 14/298 14/298 53/1070 53/1070 53/1070 85/1700 85/1700 85/1700
+up_sect_secona_ak104 1/2 1/2 1/2 1/32 1/32 1/32 15/316 15/316 15/316 56/1132 56/1132 56/1132 90/1800 90/1800 90/1800
+up_sect_secona_bizon 1/4 1/4 1/4 2/58 2/58 2/58 28/561 28/561 28/561 100/2014 100/2014 100/2014 160/3200 160/3200 160/3200
+up_sect_secona_exolight_outfit 1/13 1/13 1/13 9/181 9/181 9/181 87/1756 87/1756 87/1756 314/6294 314/6294 314/6294 500/10000 500/10000 500/10000
+up_sect_secona_g3sg1 1/5 1/5 1/5 3/74 3/74 3/74 36/720 36/720 36/720 129/2580 129/2580 129/2580 205/4100 205/4100 205/4100
+up_sect_secona_helm_respirator 1/3 1/3 1/3 2/54 2/54 2/54 26/526 26/526 26/526 94/1888 94/1888 94/1888 150/3000 150/3000 150/3000
+up_sect_secona_mosin 1/3 1/3 1/3 2/41 2/41 2/41 20/403 20/403 20/403 72/1447 72/1447 72/1447 115/2300 115/2300 115/2300
+up_sect_secona_p90 1/4 1/4 1/4 3/63 3/63 3/63 30/614 30/614 30/614 110/2202 110/2202 110/2202 175/3500 175/3500 175/3500
+up_sect_secona_spas12 1/5 1/5 1/5 3/70 3/70 3/70 34/684 34/684 34/684 122/2454 122/2454 122/2454 195/3900 195/3900 195/3900
+up_sect_secona_tt33 1/1 1/1 1/1 1/21 1/21 1/21 10/210 10/210 10/210 37/755 37/755 37/755 60/1200 60/1200 60/1200
+up_sect_seconc_ace21 1/3 1/3 1/3 2/45 2/45 2/45 21/439 21/439 21/439 78/1573 78/1573 78/1573 125/2500 125/2500 125/2500
+up_sect_seconc_binoc 1/1 1/1 1/1 1/14 1/14 1/14 6/136 6/136 6/136 24/490 24/490 24/490 39/780 39/780 39/780
+up_sect_seconc_exolight_outfit 1/6 1/6 1/6 4/90 4/90 4/90 43/878 43/878 43/878 157/3147 157/3147 157/3147 250/5000 250/5000 250/5000
+up_sect_seconc_g36 1/6 1/6 1/6 4/94 4/94 4/94 45/913 45/913 45/913 163/3272 163/3272 163/3272 260/5200 260/5200 260/5200
+up_sect_seconc_helm_protective 1/5 1/5 1/5 4/81 4/81 4/81 39/790 39/790 39/790 141/2832 141/2832 141/2832 225/4500 225/4500 225/4500
+up_sect_seconc_l85 1/5 1/5 1/5 3/70 3/70 3/70 34/684 34/684 34/684 122/2454 122/2454 122/2454 195/3900 195/3900 195/3900
+up_sect_seconc_mp133 1/2 1/2 1/2 1/36 1/36 1/36 17/351 17/351 17/351 62/1258 62/1258 62/1258 100/2000 100/2000 100/2000
+up_sect_seconc_saiga12 1/6 1/6 1/6 4/92 4/92 4/92 44/895 44/895 44/895 160/3210 160/3210 160/3210 255/5100 255/5100 255/5100
+up_sect_seconc_sks 1/4 1/4 1/4 2/58 2/58 2/58 28/561 28/561 28/561 100/2014 100/2014 100/2014 160/3200 160/3200 160/3200
+up_sect_seconc_toz34_obrez 1/2 1/2 1/2 1/38 1/38 1/38 18/368 18/368 18/368 66/1321 66/1321 66/1321 105/2100 105/2100 105/2100
+up_sect_seconc_vssk 1/7 1/7 1/7 5/101 5/101 5/101 49/983 49/983 49/983 176/3524 176/3524 176/3524 280/5600 280/5600 280/5600
+up_sect_second_aug 1/5 1/5 1/5 3/76 3/76 3/76 36/734 36/734 36/734 131/2630 131/2630 131/2630 209/4180 209/4180 209/4180
+up_sect_second_fn2000_nimble 1/7 1/7 1/7 5/101 5/101 5/101 49/983 49/983 49/983 176/3524 176/3524 176/3524 280/5600 280/5600 280/5600
+up_sect_second_glock 1/2 1/2 1/2 1/32 1/32 1/32 15/316 15/316 15/316 56/1132 56/1132 56/1132 90/1800 90/1800 90/1800
+up_sect_second_m98b 1/7 1/7 1/7 4/98 4/98 4/98 47/948 47/948 47/948 169/3398 169/3398 169/3398 270/5400 270/5400 270/5400
+up_sect_second_specops_outfit 1/17 1/17 1/17 11/236 11/236 11/236 114/2283 114/2283 114/2283 409/8182 409/8182 409/8182 650/13000 650/13000 650/13000
+up_sect_second_vintorez 1/3 1/3 1/3 2/50 2/50 2/50 24/491 24/491 24/491 88/1762 88/1762 88/1762 140/2800 140/2800 140/2800
+up_sect_secone_ak102 1/3 1/3 1/3 2/52 2/52 2/52 25/509 25/509 25/509 91/1825 91/1825 91/1825 145/2900 145/2900 145/2900
+up_sect_secone_bizon 1/3 1/3 1/3 2/54 2/54 2/54 26/526 26/526 26/526 94/1888 94/1888 94/1888 150/3000 150/3000 150/3000
+up_sect_secone_fn2000_nimble 1/7 1/7 1/7 4/98 4/98 4/98 47/948 47/948 47/948 169/3398 169/3398 169/3398 270/5400 270/5400 270/5400
+up_sect_secone_glock 1/3 1/3 1/3 2/43 2/43 2/43 21/421 21/421 21/421 75/1510 75/1510 75/1510 120/2400 120/2400 120/2400
+up_sect_secone_kiparis 1/3 1/3 1/3 2/45 2/45 2/45 21/439 21/439 21/439 78/1573 78/1573 78/1573 125/2500 125/2500 125/2500
+up_sect_secone_pkm 1/7 1/7 1/7 5/105 5/105 5/105 50/1018 50/1018 50/1018 182/3650 182/3650 182/3650 290/5800 290/5800 290/5800
+up_sect_secone_usp 1/3 1/3 1/3 2/47 2/47 2/47 22/456 22/456 22/456 81/1636 81/1636 81/1636 130/2600 130/2600 130/2600
+up_sect_seconf_ak104 1/2 1/2 1/2 1/38 1/38 1/38 18/368 18/368 18/368 66/1321 66/1321 66/1321 105/2100 105/2100 105/2100
+up_sect_seconf_hpsa 1/2 1/2 1/2 1/30 1/30 1/30 14/298 14/298 14/298 53/1070 53/1070 53/1070 85/1700 85/1700 85/1700
+up_sect_seconf_pkm 1/7 1/7 1/7 5/101 5/101 5/101 49/983 49/983 49/983 176/3524 176/3524 176/3524 280/5600 280/5600 280/5600
+up_sect_seconf_sig552 1/5 1/5 1/5 4/81 4/81 4/81 39/790 39/790 39/790 141/2832 141/2832 141/2832 225/4500 225/4500 225/4500
+up_sect_thirda_ak74 1/4 1/4 1/4 3/65 3/65 3/65 31/632 31/632 31/632 113/2265 113/2265 113/2265 180/3600 180/3600 180/3600
+up_sect_thirda_cz75 1/2 1/2 1/2 1/29 1/29 1/29 14/280 14/280 14/280 50/1007 50/1007 50/1007 80/1600 80/1600 80/1600
+up_sect_thirda_g36 1/9 1/9 1/9 6/125 6/125 6/125 60/1211 60/1211 60/1211 217/4343 217/4343 217/4343 345/6900 345/6900 345/6900
+up_sect_thirda_lr300 1/5 1/5 1/5 3/74 3/74 3/74 36/720 36/720 36/720 129/2580 129/2580 129/2580 205/4100 205/4100 205/4100
+up_sect_thirda_novice_outfit 1/1 1/1 1/1 1/27 1/27 1/27 13/263 13/263 13/263 47/944 47/944 47/944 75/1500 75/1500 75/1500
+up_sect_thirda_scientific_outfit 1/8 1/8 1/8 5/118 5/118 5/118 57/1141 57/1141 57/1141 204/4091 204/4091 204/4091 325/6500 325/6500 325/6500
+up_sect_thirda_stalker_outfit 1/1 1/1 1/1 1/15 1/15 1/15 7/147 7/147 7/147 26/528 26/528 26/528 42/840 42/840 42/840
+up_sect_thirda_val 1/7 1/7 1/7 5/100 5/100 5/100 48/965 48/965 48/965 173/3461 173/3461 173/3461 275/5500 275/5500 275/5500
+up_sect_thirdc_aek971 1/4 1/4 1/4 3/67 3/67 3/67 32/649 32/649 32/649 116/2328 116/2328 116/2328 185/3700 185/3700 185/3700
+up_sect_thirdc_colt1911 1/3 1/3 1/3 2/43 2/43 2/43 21/421 21/421 21/421 75/1510 75/1510 75/1510 120/2400 120/2400 120/2400
+up_sect_thirdc_fnp45 1/2 1/2 1/2 2/40 2/40 2/40 19/386 19/386 19/386 69/1384 69/1384 69/1384 110/2200 110/2200 110/2200
+up_sect_thirdc_groza 1/7 1/7 1/7 4/98 4/98 4/98 47/948 47/948 47/948 169/3398 169/3398 169/3398 270/5400 270/5400 270/5400
+up_sect_thirdc_m98b 1/6 1/6 1/6 4/87 4/87 4/87 42/842 42/842 42/842 151/3021 151/3021 151/3021 240/4800 240/4800 240/4800
+up_sect_thirdc_pb 1/1 1/1 1/1 1/27 1/27 1/27 13/263 13/263 13/263 47/944 47/944 47/944 75/1500 75/1500 75/1500
+up_sect_thirdc_sig550 1/4 1/4 1/4 3/61 3/61 3/61 29/597 29/597 29/597 107/2140 107/2140 107/2140 170/3400 170/3400 170/3400
+up_sect_thirdc_svd 1/6 1/6 1/6 4/87 4/87 4/87 42/842 42/842 42/842 151/3021 151/3021 151/3021 240/4800 240/4800 240/4800
+up_sect_thirdc_usp 1/2 1/2 1/2 1/34 1/34 1/34 16/333 16/333 16/333 59/1195 59/1195 59/1195 95/1900 95/1900 95/1900
+up_sect_thirdd_9a91 1/5 1/5 1/5 3/78 3/78 3/78 37/755 37/755 37/755 135/2706 135/2706 135/2706 215/4300 215/4300 215/4300
+up_sect_thirdd_fn2000 1/7 1/7 1/7 5/105 5/105 5/105 50/1018 50/1018 50/1018 182/3650 182/3650 182/3650 290/5800 290/5800 290/5800
+up_sect_thirdd_m4 1/5 1/5 1/5 4/80 4/80 4/80 38/772 38/772 38/772 138/2769 138/2769 138/2769 220/4400 220/4400 220/4400
+up_sect_thirdd_saiga12 1/3 1/3 1/3 2/47 2/47 2/47 22/456 22/456 22/456 81/1636 81/1636 81/1636 130/2600 130/2600 130/2600
+up_sect_thirdd_stalker_outfit 1/2 1/2 1/2 1/36 1/36 1/36 17/351 17/351 17/351 62/1258 62/1258 62/1258 100/2000 100/2000 100/2000
+up_sect_thirde_abakan 1/5 1/5 1/5 3/69 3/69 3/69 33/667 33/667 33/667 119/2391 119/2391 119/2391 190/3800 190/3800 190/3800
+up_sect_thirde_ak74u 1/2 1/2 1/2 1/34 1/34 1/34 16/333 16/333 16/333 59/1195 59/1195 59/1195 95/1900 95/1900 95/1900
+up_sect_thirde_fnp45 1/3 1/3 1/3 2/49 2/49 2/49 23/474 23/474 23/474 84/1699 84/1699 84/1699 135/2700 135/2700 135/2700
+up_sect_thirde_groza 1/7 1/7 1/7 5/101 5/101 5/101 49/983 49/983 49/983 176/3524 176/3524 176/3524 280/5600 280/5600 280/5600
+up_sect_thirde_m98b 1/6 1/6 1/6 4/89 4/89 4/89 43/860 43/860 43/860 154/3084 154/3084 154/3084 245/4900 245/4900 245/4900
+up_sect_thirde_pb 1/2 1/2 1/2 1/32 1/32 1/32 15/316 15/316 15/316 56/1132 56/1132 56/1132 90/1800 90/1800 90/1800
+up_sect_thirde_sig550_sniper 1/6 1/6 1/6 4/87 4/87 4/87 42/842 42/842 42/842 151/3021 151/3021 151/3021 240/4800 240/4800 240/4800
+up_sect_thirde_ump45 1/4 1/4 1/4 3/60 3/60 3/60 28/579 28/579 28/579 103/2077 103/2077 103/2077 165/3300 165/3300 165/3300
+up_sect_thirdf_aug 1/6 1/6 1/6 4/88 4/88 4/88 42/853 42/853 42/853 152/3058 152/3058 152/3058 243/4860 243/4860 243/4860
+up_sect_thirdf_l85 1/6 1/6 1/6 4/87 4/87 4/87 42/842 42/842 42/842 151/3021 151/3021 151/3021 240/4800 240/4800 240/4800
+up_sect_thirdf_val 1/7 1/7 1/7 5/100 5/100 5/100 48/965 48/965 48/965 173/3461 173/3461 173/3461 275/5500 275/5500 275/5500
+veh_kamaz 6/133 6/133 6/133 90/1819 90/1819 90/1819 878/17561 878/17561 878/17561 3147/62942 3147/62942 3147/62942 5000/100000 5000/100000 5000/100000
+veh_uaz_01 6/133 6/133 6/133 90/1819 90/1819 90/1819 878/17561 878/17561 878/17561 3147/62942 3147/62942 3147/62942 5000/100000 5000/100000 5000/100000
+vodka 1/1 1/1 1/1 1/5 1/5 1/5 2/52 2/52 2/52 9/188 9/188 9/188 15/300 15/300 15/300
+walkie 1/1 1/1 1/1 1/5 1/5 1/5 2/52 2/52 2/52 9/188 9/188 9/188 15/300 15/300 15/300
+wpn_9a91_ps01 2/57 2/57 2/57 39/782 39/782 39/782 377/7551 377/7551 377/7551 1353/27065 1353/27065 1353/27065 2150/43000 2150/43000 2150/43000
+wpn_ace21_ac10632 3/66 3/66 3/66 45/909 45/909 45/909 439/8780 439/8780 439/8780 1573/31471 1573/31471 1573/31471 2500/50000 2500/50000 2500/50000
+wpn_addon_scope_susat 1/3 1/3 1/3 2/46 2/46 2/46 22/449 22/449 22/449 80/1611 80/1611 80/1611 128/2560 128/2560 128/2560
+wpn_ak101 2/51 2/51 2/51 35/709 35/709 35/709 342/6849 342/6849 342/6849 1227/24547 1227/24547 1227/24547 1950/39000 1950/39000 1950/39000
+wpn_ak12 2/59 2/59 2/59 40/818 40/818 40/818 395/7902 395/7902 395/7902 1416/28324 1416/28324 1416/28324 2250/45000 2250/45000 2250/45000
+wpn_ak74_ps01 1/37 1/37 1/37 25/509 25/509 25/509 245/4917 245/4917 245/4917 881/17623 881/17623 881/17623 1400/28000 1400/28000 1400/28000
+wpn_ak74u_1p29 1/26 1/26 1/26 18/363 18/363 18/363 175/3512 175/3512 175/3512 629/12588 629/12588 629/12588 1000/20000 1000/20000 1000/20000
+wpn_akms_ps01 2/41 2/41 2/41 28/563 28/563 28/563 272/5444 272/5444 272/5444 975/19512 975/19512 975/19512 1550/31000 1550/31000 1550/31000
+wpn_bizon_kobra 1/26 1/26 1/26 18/363 18/363 18/363 175/3512 175/3512 175/3512 629/12588 629/12588 629/12588 1000/20000 1000/20000 1000/20000
+wpn_fake_missile1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1
+wpn_fort 1/12 1/12 1/12 8/172 8/172 8/172 83/1668 83/1668 83/1668 298/5979 298/5979 298/5979 475/9500 475/9500 475/9500
+wpn_g3sg1 2/53 2/53 2/53 36/727 36/727 36/727 351/7024 351/7024 351/7024 1258/25176 1258/25176 1258/25176 2000/40000 2000/40000 2000/40000
+wpn_gauss_custom_eot 9/199 9/199 9/199 136/2728 136/2728 136/2728 1317/26342 1317/26342 1317/26342 4720/94413 4720/94413 4720/94413 7500/150000 7500/150000 7500/150000
+wpn_hand_hammer 1/1 1/1 1/1 1/13 1/13 1/13 6/133 6/133 6/133 23/478 23/478 23/478 38/760 38/760 38/760
+wpn_knife3 1/5 1/5 1/5 4/81 4/81 4/81 39/790 39/790 39/790 141/2832 141/2832 141/2832 225/4500 225/4500 225/4500
+wpn_lr300_acog 2/49 2/49 2/49 33/673 33/673 33/673 324/6497 324/6497 324/6497 1164/23288 1164/23288 1164/23288 1850/37000 1850/37000 1850/37000
+wpn_m4_eot 2/50 2/50 2/50 34/691 34/691 34/691 333/6673 333/6673 333/6673 1195/23918 1195/23918 1195/23918 1900/38000 1900/38000 1900/38000
+wpn_mosin 1/14 1/14 1/14 10/200 10/200 10/200 96/1931 96/1931 96/1931 346/6923 346/6923 346/6923 550/11000 550/11000 550/11000
+wpn_mp412 1/17 1/17 1/17 12/245 12/245 12/245 118/2370 118/2370 118/2370 424/8497 424/8497 424/8497 675/13500 675/13500 675/13500
+wpn_mp5_nimble_acog 1/26 1/26 1/26 18/363 18/363 18/363 175/3512 175/3512 175/3512 629/12588 629/12588 629/12588 1000/20000 1000/20000 1000/20000
+wpn_pb 1/9 1/9 1/9 6/127 6/127 6/127 61/1229 61/1229 61/1229 220/4405 220/4405 220/4405 350/7000 350/7000 350/7000
+wpn_pp2000_eot 1/21 1/21 1/21 14/291 14/291 14/291 140/2809 140/2809 140/2809 503/10070 503/10070 503/10070 800/16000 800/16000 800/16000
+wpn_rpk74 2/46 2/46 2/46 31/636 31/636 31/636 307/6146 307/6146 307/6146 1101/22029 1101/22029 1101/22029 1750/35000 1750/35000 1750/35000
+wpn_saiga12s_ps01 3/73 3/73 3/73 50/1000 50/1000 50/1000 482/9658 482/9658 482/9658 1730/34618 1730/34618 1730/34618 2750/55000 2750/55000 2750/55000
+wpn_sig550 2/50 2/50 2/50 34/691 34/691 34/691 333/6673 333/6673 333/6673 1195/23918 1195/23918 1195/23918 1900/38000 1900/38000 1900/38000
+wpn_sig552_acog 2/53 2/53 2/53 36/727 36/727 36/727 351/7024 351/7024 351/7024 1258/25176 1258/25176 1258/25176 2000/40000 2000/40000 2000/40000
+wpn_sil_nato 1/1 1/1 1/1 1/21 1/21 1/21 10/210 10/210 10/210 37/755 37/755 37/755 60/1200 60/1200 60/1200
+wpn_svd 2/59 2/59 2/59 40/818 40/818 40/818 395/7902 395/7902 395/7902 1416/28324 1416/28324 1416/28324 2250/45000 2250/45000 2250/45000
+wpn_svu 3/66 3/66 3/66 45/909 45/909 45/909 439/8780 439/8780 439/8780 1573/31471 1573/31471 1573/31471 2500/50000 2500/50000 2500/50000
+wpn_svu_ps01 3/66 3/66 3/66 45/909 45/909 45/909 439/8780 439/8780 439/8780 1573/31471 1573/31471 1573/31471 2500/50000 2500/50000 2500/50000
+wpn_ump45_ac10632 1/23 1/23 1/23 16/327 16/327 16/327 158/3161 158/3161 158/3161 566/11329 566/11329 566/11329 900/18000 900/18000 900/18000
+wpn_val_1p29 2/54 2/54 2/54 37/745 37/745 37/745 360/7200 360/7200 360/7200 1290/25806 1290/25806 1290/25806 2050/41000 2050/41000 2050/41000
+wpn_vihr_pso1m21 3/62 3/62 3/62 42/854 42/854 42/854 412/8253 412/8253 412/8253 1479/29582 1479/29582 1479/29582 2350/47000 2350/47000 2350/47000
+wpn_vityaz_ac10632 1/23 1/23 1/23 16/327 16/327 16/327 158/3161 158/3161 158/3161 566/11329 566/11329 566/11329 900/18000 900/18000 900/18000
+wpn_vz61 1/11 1/11 1/11 8/163 8/163 8/163 79/1580 79/1580 79/1580 283/5664 283/5664 283/5664 450/9000 450/9000 450/9000
+zat_b12_documents_2 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1 1/1
+zat_b40_notebook 1/1 1/1 1/1 1/1 1/1 1/1 1/17 1/17 1/17 3/62 3/62 3/62 5/100 5/100 5/100

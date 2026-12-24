@@ -2,7 +2,11 @@
 #ifndef __XR_COLLIDE_FORM_H__
 #define __XR_COLLIDE_FORM_H__
 
+#include <atomic>
+
+#include "SkeletonCollider.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrCore/Threading/Lock.hpp"
 #include "xrCore/_obb.h"
 #include "xrCore/_cylinder.h"
 #include "xrCore/_sphere.h"
@@ -10,7 +14,6 @@
 #include "Common/math/Volume.h"
 
 class IKinematics;
-class Lock;
 
 // t-defs
 const u32 clGET_TRIS = (1 << 0);
@@ -118,52 +121,24 @@ public:
     ECollisionFormType Type() const { return m_type; }
 };
 
+// The shapes of the owner's bones. While the poses are only read (xrCore/Animation/PosePhase.h) they are made once, by
+// whoever asks first, and every question after that reads them without a lock.
 class CCF_Skeleton : public ICollisionForm
 {
-public:
-    struct SElement
-    {
-        union
-        {
-            struct
-            {
-                Fmatrix b_IM; // world 2 bone xform
-                Fvector b_hsize;
-            };
-            struct
-            {
-                Fsphere s_sphere;
-            };
-            struct
-            {
-                Fcylinder c_cylinder;
-            };
-        };
-        u16 type{};
-        u16 elem_id{ u16(-1) };
-        // The bone has no volume in this pose (an animation scaled it away): it takes no hits until it has one again.
-        bool collapsed{};
+    SkeletonCollider m_shapes;
+    u32 m_bones_stamp{}; // of the visible bones the shapes are of
 
-        SElement() = default;
-        SElement(u16 id, u16 t) : type(t), elem_id(id) {}
-        bool valid() const { return !collapsed && elem_id != u16(-1) && type; }
-        void center(Fvector& center) const;
-        void normal(const Fvector& point, Fvector& normal) const;
-    };
-    using ElementVec = xr_vector<SElement>;
-
-private:
-    u32 vis_stamp{};
-    ElementVec elements;
-
-    u32 m_built{}; // when the elements were taken from the pose
+    u32 m_built{}; // when the shapes were taken from the pose
     u32 m_bounds_built{}; // when the bounds were
+    std::atomic<u32> m_published{}; // the reading the shapes stand still in
+    Lock m_lock;
 
-    void BuildState();
-    void BuildTopLevel();
+    bool published() const;
+    void BuildState(IKinematics& K);
+    void TakeBounds();
     // Under the form's lock, which it leaves while the pose of the moment is made: its maker may cast rays of its own.
-    void TakePose(IKinematics& K, Lock& lock);
-    const SElement* FindElement(u16 elem_id) const;
+    void TakePose(IKinematics& K);
+    bool ray_nears_bounds(const collide::ray_defs& Q) const;
 
 public:
     CCF_Skeleton(IGameObject* _owner);
@@ -171,14 +146,10 @@ public:
     bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R) override;
     // The outward normal of the bone's shape at a point of its surface.
     bool _ElementNormal(u16 elem_id, const Fvector& point, Fvector& normal);
-    const ElementVec& _GetElements() { return elements; }
     // The sphere around the body as it stands now, in the space of the object. Any thread may ask.
     [[nodiscard]] Fsphere take_sphere();
-    // The shapes of the bones as they stand now. Leaves nothing in `to` when there are none.
-    void take_shapes(ElementVec& to);
-#ifdef DEBUG
-    void _dbg_refresh();
-#endif
+    // The shapes of the bones as they stand now, for the game's thread: they stay for the rest of its phase.
+    const SkeletonCollider::Shapes& shapes();
 };
 
 // The outward normal of the object's shape a ray has met at a point: the way back along the ray where the form has no

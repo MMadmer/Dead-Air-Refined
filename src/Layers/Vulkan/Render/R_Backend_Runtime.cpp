@@ -26,15 +26,14 @@ void CBackend::OnFrameBegin()
     set_RT(RImplementation.Target->get_base_rt());
     set_ZB(RImplementation.Target->get_base_zb());
 
-    ZeroMemory(&stat, sizeof(stat));
+    memset(&stat, 0, sizeof(stat));
     set_Stencil(FALSE);
 }
 
 void CBackend::Invalidate()
 {
     detailRendering = false;
-    constants.discard_pending();
-    texture_slice_epoch = 0;
+    constants.forget();
 
     m_pass = {};
     m_pass.colorCount = 4;
@@ -57,27 +56,12 @@ void CBackend::Invalidate()
     // A pipeline whose stages do not link is refused, so a stage is never left to a stale bind.
     m_stagesUnknown = 0x3f;
     ctable = nullptr;
+    ctable_id = 0;
     lmaterial_base_constant = nullptr;
 
     T = nullptr;
 
-    stencil_enable = u32(-1);
-    stencil_func = u32(-1);
-    stencil_ref = u32(-1);
-    stencil_mask = u32(-1);
-    stencil_writemask = u32(-1);
-    stencil_fail = u32(-1);
-    stencil_pass = u32(-1);
-    stencil_zfail = u32(-1);
-    cull_mode = u32(-1);
-    fill_mode = u32(-1);
-    z_enable = u32(-1);
-    z_func = u32(-1);
-    alpha_ref = u32(-1);
-    colorwrite_mask = u32(-1);
-
-    // Since constant buffers are unmapped (for DirecX 10)
-    // transform setting handlers should be unmapped too.
+    // Where the transforms go is the table's.
     xforms.unmap();
     draws.unmap();
 
@@ -87,45 +71,18 @@ void CBackend::Invalidate()
     m_PrimitiveTopology = gvk::PRIMITIVE_TOPOLOGY_UNDEFINED;
     m_bChangedRTorZB = false;
     m_pInputSignature = nullptr;
-    for (int i = 0; i < MaxCBuffers; ++i)
-    {
-        m_aPixelConstants[i] = nullptr;
-        m_aVertexConstants[i] = nullptr;
-        m_aGeometryConstants[i] = nullptr;
-        m_aHullConstants[i] = nullptr;
-        m_aDomainConstants[i] = nullptr;
-        m_aComputeConstants[i] = nullptr;
-    }
     StateManager.Reset();
-    SRVSManager.ResetDeviceState();
-    SSManager.ResetContext(context_id);
+    resources.forget();
+    samplers.forget();
+    std::memset(textures, 0, sizeof(textures));
+    std::memset(textures_bound, 0, sizeof(textures_bound));
     // Unknown until set again: the next set_SecondStream / set_ShadingRate always reaches the context.
     m_secondStream = nullptr;
     m_secondStride = u32(-1);
     m_shadingRateValid = false;
 
-    for (u32 gs_it = 0; gs_it < CTexture::mtMaxGeometryShaderTextures;)
-        textures_gs[gs_it++] = nullptr;
-    for (u32 hs_it = 0; hs_it < CTexture::mtMaxHullShaderTextures;)
-        textures_hs[hs_it++] = nullptr;
-    for (u32 ds_it = 0; ds_it < CTexture::mtMaxDomainShaderTextures;)
-        textures_ds[ds_it++] = nullptr;
-    for (u32 cs_it = 0; cs_it < CTexture::mtMaxComputeShaderTextures;)
-        textures_cs[cs_it++] = nullptr;
-
-    for (u32 ps_it = 0; ps_it < CTexture::mtMaxPixelShaderTextures;)
-        textures_ps[ps_it++] = nullptr;
-    for (u32 vs_it = 0; vs_it < CTexture::mtMaxVertexShaderTextures;)
-        textures_vs[vs_it++] = nullptr;
-
-    last_texture_ps = -1;
-    last_texture_vs = -1;
-    last_texture_gs = -1;
     viewport_valid = false;
     scissor_valid = false;
-    last_texture_hs = -1;
-    last_texture_ds = -1;
-    last_texture_cs = -1;
 }
 
 void CBackend::execute(gvk::CommandList* list)
@@ -161,13 +118,13 @@ void CBackend::RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount)
     stat.render.calls += maxCount;
 
     ApplyPrimitieTopology(topology);
-    SRVSManager.Apply(context_id);
     ApplyRTandZB();
     if (!ApplyVertexLayout())
         return;
     StateManager.Apply();
-    constants.flush();
-    gvk::DrawIndexedIndirectCount(HW.get_context(context_id), args, offset, maxCount, nullptr, 0);
+    gvk::Context* context = HW.get_context(context_id);
+    commit_bindings(*context);
+    gvk::DrawIndexedIndirectCount(context, args, offset, maxCount, nullptr, 0);
 }
 
 void CBackend::RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertices, u32 triangles)
@@ -178,13 +135,13 @@ void CBackend::RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertice
 
     ApplyPrimitieTopology(
         hs || ds ? gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST : gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    SRVSManager.Apply(context_id);
     ApplyRTandZB();
     if (!ApplyVertexLayout())
         return;
     StateManager.Apply();
-    constants.flush();
-    gvk::DrawIndexedRanges(HW.get_context(context_id), ranges, count);
+    gvk::Context* context = HW.get_context(context_id);
+    commit_bindings(*context);
+    gvk::DrawIndexedRanges(context, ranges, count);
 }
 
 void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)
@@ -204,311 +161,79 @@ void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)
     m_bChangedRTorZB = true;
 }
 
-void CBackend::set_Textures(STextureList* textures_list)
+void CBackend::set_Resource(gvk::Stage stage, u32 slot, gvk::ShaderResourceView* view)
 {
+    VERIFY(slot < resources.kSlots);
+    T = nullptr;
+    textures[u32(stage)][slot] = nullptr;
+    textures_bound[u32(stage)] &= ~(1u << slot);
+    if (resources.holds(stage, slot, view))
+        return;
     draws.flush();
-    if (T == textures_list)
-    {
-        if (!textures_list)
-            return;
-
-        const u32 currentSliceEpoch = CTexture::get_slice_epoch();
-        if (texture_slice_epoch == currentSliceEpoch)
-            return;
-
-        // A reused list can only require work when a pixel resource switched its array slice.
-        for (const auto& [loadId, texture] : *textures_list)
-        {
-            if (loadId >= CTexture::rstVertex)
-                break;
-
-            CTexture* surface = texture._get();
-            if (!surface || surface->last_slice == surface->curr_slice)
-                continue;
-
-            stat.textures++;
-            surface->bind(*this, loadId);
-            surface->last_slice = surface->curr_slice;
-        }
-        texture_slice_epoch = currentSliceEpoch;
-        return;
-    }
-
-    T = textures_list;
-    // If resources weren't set at all we should clear from resource #0.
-    int _last_ps = -1;
-    int _last_vs = -1;
-    int _last_gs = -1;
-    int _last_hs = -1;
-    int _last_ds = -1;
-    int _last_cs = -1;
-    auto it = textures_list->begin();
-    const auto end = textures_list->end();
-
-    for (; it != end; ++it)
-    {
-        std::pair<u32, ref_texture>& loader = *it;
-        u32 load_id = loader.first;
-        CTexture* load_surf = loader.second._get();
-        //if (load_id < 256) {
-        if (load_id < CTexture::rstVertex)
-        {
-            // Set up pixel shader resources
-            VERIFY(load_id < CTexture::mtMaxPixelShaderTextures);
-            // ordinary pixel surface
-            if ((int)load_id > _last_ps)
-                _last_ps = load_id;
-            if (textures_ps[load_id] != load_surf || (load_surf && (load_surf->last_slice != load_surf->curr_slice)))
-            {
-                textures_ps[load_id] = load_surf;
-                stat.textures++;
-
-                if (load_surf)
-                {
-                    PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
-                    load_surf->bind(*this, load_id);
-                    load_surf->last_slice = load_surf->curr_slice;
-                }
-            }
-        }
-        else
-        if (load_id < CTexture::rstGeometry)
-        {
-            // Set up pixel shader resources
-            VERIFY(load_id < CTexture::rstVertex + CTexture::mtMaxVertexShaderTextures);
-
-            // vertex only //d-map or vertex
-            u32 load_id_remapped = load_id - CTexture::rstVertex;
-            if ((int)load_id_remapped > _last_vs)
-                _last_vs = load_id_remapped;
-            if (textures_vs[load_id_remapped] != load_surf)
-            {
-                textures_vs[load_id_remapped] = load_surf;
-                stat.textures++;
-
-                if (load_surf)
-                {
-                    PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
-                    load_surf->bind(*this, load_id);
-                }
-            }
-        }
-        else if (load_id < CTexture::rstHull)
-        {
-            // Set up pixel shader resources
-            VERIFY(load_id < CTexture::rstGeometry + CTexture::mtMaxGeometryShaderTextures);
-
-            // vertex only //d-map or vertex
-            u32 load_id_remapped = load_id - CTexture::rstGeometry;
-            if ((int)load_id_remapped > _last_gs)
-                _last_gs = load_id_remapped;
-            if (textures_gs[load_id_remapped] != load_surf)
-            {
-                textures_gs[load_id_remapped] = load_surf;
-                stat.textures++;
-
-                if (load_surf)
-                {
-                    PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
-                    load_surf->bind(*this, load_id);
-                }
-            }
-        }
-        else if (load_id < CTexture::rstDomain)
-        {
-            //  Set up pixel shader resources
-            VERIFY(load_id < CTexture::rstHull + CTexture::mtMaxHullShaderTextures);
-
-            // vertex only //d-map or vertex
-            u32 load_id_remapped = load_id - CTexture::rstHull;
-            if ((int)load_id_remapped > _last_hs)
-                _last_hs = load_id_remapped;
-            if (textures_hs[load_id_remapped] != load_surf)
-            {
-                textures_hs[load_id_remapped] = load_surf;
-                stat.textures++;
-
-                if (load_surf)
-                {
-                    PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
-                    load_surf->bind(*this, load_id);
-                }
-            }
-        }
-        else if (load_id < CTexture::rstCompute)
-        {
-            // Set up pixel shader resources
-            VERIFY(load_id < CTexture::rstDomain + CTexture::mtMaxDomainShaderTextures);
-
-            // vertex only //d-map or vertex
-            u32 load_id_remapped = load_id - CTexture::rstDomain;
-            if ((int)load_id_remapped > _last_ds)
-                _last_ds = load_id_remapped;
-            if (textures_ds[load_id_remapped] != load_surf)
-            {
-                textures_ds[load_id_remapped] = load_surf;
-                stat.textures++;
-
-                if (load_surf)
-                {
-                    PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
-                    load_surf->bind(*this, load_id);
-                }
-            }
-        }
-        else if (load_id < CTexture::rstInvalid)
-        {
-            // Set up pixel shader resources
-            VERIFY(load_id < CTexture::rstCompute + CTexture::mtMaxComputeShaderTextures);
-
-            // vertex only //d-map or vertex
-            u32 load_id_remapped = load_id - CTexture::rstCompute;
-            if ((int)load_id_remapped > _last_cs)
-                _last_cs = load_id_remapped;
-            if (textures_cs[load_id_remapped] != load_surf)
-            {
-                textures_cs[load_id_remapped] = load_surf;
-                stat.textures++;
-
-                if (load_surf)
-                {
-                    PGO(Msg("PGO:tex%d:%s", load_id, load_surf->cName.c_str()));
-                    load_surf->bind(*this, load_id);
-                }
-            }
-        }
-        else
-        {
-            VERIFY("Invalid enum");
-        }
-    }
-
-    // clear remaining stages (PS)
-    const int newLastPs = _last_ps;
-    for (++_last_ps; _last_ps <= last_texture_ps; ++_last_ps)
-    {
-        if (!textures_ps[_last_ps])
-            continue;
-
-        textures_ps[_last_ps] = nullptr;
-        // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = nullptr;
-        SRVSManager.SetPSResource(_last_ps, pRes);
-    }
-    last_texture_ps = static_cast<s8>(newLastPs);
-
-    // clear remaining stages (VS)
-    const int newLastVs = _last_vs;
-    for (++_last_vs; _last_vs <= last_texture_vs; ++_last_vs)
-    {
-        if (!textures_vs[_last_vs])
-            continue;
-
-        textures_vs[_last_vs] = nullptr;
-        // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = nullptr;
-        SRVSManager.SetVSResource(_last_vs, pRes);
-    }
-    last_texture_vs = static_cast<s8>(newLastVs);
-
-    // clear remaining stages (VS)
-    const int newLastGs = _last_gs;
-    for (++_last_gs; _last_gs <= last_texture_gs; ++_last_gs)
-    {
-        if (!textures_gs[_last_gs])
-            continue;
-
-        textures_gs[_last_gs] = nullptr;
-
-        // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = nullptr;
-        SRVSManager.SetGSResource(_last_gs, pRes);
-    }
-    last_texture_gs = static_cast<s8>(newLastGs);
-
-    const int newLastHs = _last_hs;
-    for (++_last_hs; _last_hs <= last_texture_hs; ++_last_hs)
-    {
-        if (!textures_hs[_last_hs])
-            continue;
-
-        textures_hs[_last_hs] = nullptr;
-
-        // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = nullptr;
-        SRVSManager.SetHSResource(_last_hs, pRes);
-    }
-    last_texture_hs = static_cast<s8>(newLastHs);
-
-    const int newLastDs = _last_ds;
-    for (++_last_ds; _last_ds <= last_texture_ds; ++_last_ds)
-    {
-        if (!textures_ds[_last_ds])
-            continue;
-
-        textures_ds[_last_ds] = nullptr;
-
-        // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = nullptr;
-        SRVSManager.SetDSResource(_last_ds, pRes);
-    }
-    last_texture_ds = static_cast<s8>(newLastDs);
-
-    const int newLastCs = _last_cs;
-    for (++_last_cs; _last_cs <= last_texture_cs; ++_last_cs)
-    {
-        if (!textures_cs[_last_cs])
-            continue;
-
-        textures_cs[_last_cs] = nullptr;
-
-        // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = nullptr;
-        SRVSManager.SetCSResource(_last_cs, pRes);
-    }
-    last_texture_cs = static_cast<s8>(newLastCs);
-
-    texture_slice_epoch = CTexture::get_slice_epoch();
+    resources.set(stage, slot, view);
 }
 
-void CBackend::forget_texture(const CTexture* texture)
+void CBackend::set_Resources(gvk::Stage stage, u32 first, u32 count, gvk::ShaderResourceView* const* views)
 {
-    using Bind = void (CShaderResourceStateCache::*)(u32, gvk::ShaderResourceView*);
-    const auto forget = [&](CTexture** bound, int last, Bind bind) {
-        for (int slot = 0; slot <= last; ++slot)
-        {
-            if (bound[slot] != texture)
-                continue;
-            bound[slot] = nullptr;
-            (SRVSManager.*bind)(slot, nullptr);
-        }
+    for (u32 i = 0; i < count; ++i)
+        set_Resource(stage, first + i, views[i]);
+}
+
+void CBackend::set_Samplers(gvk::Stage stage, const CSamplerStateCache::HArray& handles)
+{
+    VERIFY(handles.size() <= samplers.kSlots);
+    const auto set = [&](u32 slot, gvk::SamplerState* sampler) {
+        if (samplers.holds(stage, slot, sampler))
+            return;
+        draws.flush();
+        samplers.set(stage, slot, sampler);
     };
-    forget(textures_ps, last_texture_ps, &CShaderResourceStateCache::SetPSResource);
-    forget(textures_vs, last_texture_vs, &CShaderResourceStateCache::SetVSResource);
-    forget(textures_gs, last_texture_gs, &CShaderResourceStateCache::SetGSResource);
-    forget(textures_hs, last_texture_hs, &CShaderResourceStateCache::SetHSResource);
-    forget(textures_ds, last_texture_ds, &CShaderResourceStateCache::SetDSResource);
-    forget(textures_cs, last_texture_cs, &CShaderResourceStateCache::SetCSResource);
-    T = nullptr;
+    u32 rest = samplers.bound(stage);
+    for (u32 slot = 0; slot < handles.size(); ++slot)
+    {
+        set(slot, SSManager.state(context_id, handles[slot]));
+        rest &= ~(1u << slot);
+    }
+    for (; rest; rest &= rest - 1)
+        set(u32(std::countr_zero(rest)), nullptr);
 }
 
-void CBackend::clear_CS_resources()
+void CBackend::set_Textures(STextureList* list)
 {
-    if (last_texture_cs < 0)
+    const u32 epoch = CTexture::view_epoch();
+    if (T == list && (!list || texture_view_epoch == epoch))
         return;
 
-    for (int slot = 0; slot <= last_texture_cs; ++slot)
+    u32 named[u32(gvk::Stage::Count)]{};
+    if (list)
     {
-        if (!textures_cs[slot])
-            continue;
+        for (const auto& [id, reference] : *list)
+        {
+            CTexture* texture = reference._get();
+            const auto [stage, slot] = CTexture::slot_of(id);
+            if (!texture || slot >= resources.kSlots)
+                continue;
+            named[u32(stage)] |= 1u << slot;
+            if (textures[u32(stage)][slot] == texture && resources.holds(stage, slot, texture->get_SRView()))
+                continue;
 
-        textures_cs[slot] = nullptr;
-        SRVSManager.SetCSResource(slot, nullptr);
+            PGO(Msg("PGO:tex%d:%s", id, texture->cName.c_str()));
+            // Binding a texture may load it or write a video's frame into it.
+            draws.flush();
+            stat.textures++;
+            texture->bind(*this, id);
+            textures[u32(stage)][slot] = texture;
+            textures_bound[u32(stage)] |= 1u << slot;
+        }
     }
 
-    last_texture_cs = -1;
-    T = nullptr;
-    SRVSManager.Apply(context_id);
+    for (u32 stage = 0; stage < u32(gvk::Stage::Count); ++stage)
+    {
+        for (u32 rest = textures_bound[stage] & ~named[stage]; rest; rest &= rest - 1)
+            set_Resource(gvk::Stage(stage), u32(std::countr_zero(rest)), nullptr);
+    }
+    T = list;
+    texture_view_epoch = epoch;
 }
 
 void CBackend::SetupStates()
@@ -545,8 +270,7 @@ void CBackend::OnDeviceDestroy()
     // Debug Draw
     DestroyDebugDraw();
 
-    //  Destroy state managers
-    StateManager.Reset();
+    StateManager.OnDeviceDestroy();
 
     pAnnotation = nullptr;
 }

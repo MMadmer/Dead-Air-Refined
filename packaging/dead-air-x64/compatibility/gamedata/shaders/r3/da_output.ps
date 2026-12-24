@@ -1,0 +1,20 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The finished picture of an HDR output in the display's own codes: HDR10 (Rec. 2020 primaries, ST 2084) or scRGB, whose
+// 1 is 80 nits (CRenderTarget::phase_output).
+#include "common.h"
+#include "da_output.h"
+
+Texture2D<float2> s_blue_noise;
+
+float4 main(float2 tc : TEXCOORD0, float4 pos : SV_Position) : SV_Target
+{
+	const float3 code = s_image.Load(int3(pos.xy, 0)).rgb;
+	const float3 nits = min(da_display_light(code) * da_output.y, da_output.z);
+	[branch] if (da_output.w > 0.5f)
+		return float4(nits / 80.0f, 1.0f);
+	const float2 noise = s_blue_noise.Load(int3(uint2(pos.xy) & 127u, 0));
+	return float4(da_output_dither(da_pq(da_rec2020(nits)), noise, 1.0f / 1023.0f), 1.0f);
+}

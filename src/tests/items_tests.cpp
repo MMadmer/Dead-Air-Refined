@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The definitions of items (xrGame/item_def.h) and the lists that hold them (item_list.h): each is what its section says, and
+// every list answers as a walk over it would.
+
 #include "xrCore/xrCore.h"
 
 #include "xrGame/item_def.h"

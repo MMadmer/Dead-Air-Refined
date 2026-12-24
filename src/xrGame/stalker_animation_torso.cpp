@@ -164,15 +164,16 @@ MotionID CStalkerAnimationManager::unknown_object_animation(u32 slot, const EBod
     return (aim_animation(slot, animation, 3));
 }
 
-MotionID CStalkerAnimationManager::weapon_animation(u32 slot, const EBodyState& body_state)
+MotionID CStalkerAnimationManager::weapon_animation(CWeapon& weapon, const EBodyState& body_state)
 {
+    const u32 slot = weapon.animation_slot();
     const xr_vector<CAniVector>& animation = m_data_storage->m_part_animations.A[body_state].m_torso.A[slot].A;
 
-    switch (m_weapon->GetState())
+    switch (weapon.GetState())
     {
     case CWeapon::eReload:
     {
-        switch (m_weapon->GetReloadState())
+        switch (weapon.GetReloadState())
         {
         case CWeapon::eSubstateReloadBegin: return (animation[4].A[0]);
         case CWeapon::eSubstateReloadInProcess: return (animation[4].A[1]);
@@ -214,15 +215,14 @@ MotionID CStalkerAnimationManager::weapon_animation(u32 slot, const EBodyState& 
     return (unknown_object_animation(slot, body_state));
 }
 
-MotionID CStalkerAnimationManager::missile_animation(u32 slot, const EBodyState& body_state)
+MotionID CStalkerAnimationManager::missile_animation(CMissile& missile, const EBodyState& body_state)
 {
-    VERIFY(m_missile);
-
+    const u32 slot = missile.animation_slot();
     const xr_vector<CAniVector>& animation = m_data_storage->m_part_animations.A[body_state].m_torso.A[slot].A;
     //	const xr_vector<CAniVector>		&animation =
     // m_data_storage->m_part_animations.A[eBodyStateStand].m_torso.A[slot].A;
 
-    switch (m_missile->GetState())
+    switch (missile.GetState())
     {
     case CMissile::eShowing: {
 #ifdef DEBUG
@@ -341,21 +341,20 @@ MotionID CStalkerAnimationManager::assign_torso_animation()
 {
     EBodyState body_state = this->body_state();
 
-    if (!object().inventory().ActiveItem())
+    CInventoryItem* item = object().inventory().ActiveItem();
+    if (!item)
         return (no_object_animation(body_state));
 
-    fill_object_info();
-
-    if (m_weapon)
+    if (CWeapon* weapon = smart_cast<CWeapon*>(item))
     {
-        if (!strapped())
-            return (weapon_animation(object_slot(), body_state));
+        if (!strapped(*weapon))
+            return (weapon_animation(*weapon, body_state));
 
         return (no_object_animation(body_state));
     }
 
-    if (m_missile)
-        return (missile_animation(object_slot(), body_state));
+    if (CMissile* missile = smart_cast<CMissile*>(item))
+        return (missile_animation(*missile, body_state));
 
-    return (unknown_object_animation(object_slot(), body_state));
+    return (unknown_object_animation(0, body_state));
 }

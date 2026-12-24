@@ -31,7 +31,7 @@ function Test-PathWithin {
 }
 
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$gameRoot = (Resolve-Path (Join-Path $repositoryRoot '..')).Path
+$gameRoot = (Resolve-Path (& "$PSScriptRoot\..\place.ps1" game)).Path
 $engine = Join-Path $gameRoot 'xrEngine.exe'
 $helper = Join-Path $repositoryRoot 'tools\qa\Start-DetachedHiddenDesktopProcess.ps1'
 $qaDataRoot = Join-Path $PSScriptRoot 'serializer-compat'

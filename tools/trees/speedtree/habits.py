@@ -23,7 +23,7 @@ import build_st  # noqa: E402
 import st9_mesh  # noqa: E402
 
 FOOT = 0.3048
-OAK = "C:/Program Files/SpeedTree/SpeedTree Modeler v10.2.0/samples/Games/Broadleaf/Oak_English_Cluster_Leaf.spm"
+OAK = "{speedtree}/samples/Games/Broadleaf/Oak_English_Cluster_Leaf.spm"
 LAYERS = HERE.parents[2] / "tools" / "shrubs" / "textures" / "out" / "tree_layers.json"
 SHRUB_LAYERS = LAYERS.with_name("leaf_layers.json")
 COVERS = LAYERS.parents[1] / "texture_stats.json"

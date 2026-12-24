@@ -14,7 +14,7 @@
 #include "ai_space.h"
 #include "alife_object_registry.h"
 #include "alife_simulator.h"
-#include "character_community.h"
+#include "factions.h"
 #include "cover_manager.h"
 #include "cover_point.h"
 #include "danger_manager.h"
@@ -234,7 +234,7 @@ void read_level(pcstr section, pcstr key, u8& value)
     value = u8(clampr(atoi(text), 0, int(std::size(names)) - 1));
 }
 
-int community_index(pcstr name) { return CHARACTER_COMMUNITY::IdToIndex(shared_str(name), -1, true); }
+int community_index(pcstr name) { return factions().communities.find(name); }
 
 void read(pcstr section, pcstr key, xr_vector<int>& communities)
 {
@@ -436,7 +436,7 @@ int base_community(int index)
         return found->second;
 
     int result = index;
-    const shared_str name = CHARACTER_COMMUNITY::IndexToId(index, nullptr, true);
+    const shared_str name = factions().communities.name(index);
     constexpr pcstr aliases = "ai_community_alias";
     if (name.size() && pSettings->line_exist(aliases, name.c_str()))
     {
@@ -1521,7 +1521,7 @@ void update(CAI_Stalker& npc, float)
     s->allies = 0;
     for (const auto& seen : npc.memory().visual().objects())
     {
-        const auto* ally = smart_cast<const CEntityAlive*>(seen.m_object);
+        const auto* ally = smart_cast<const CEntityAlive*>(seen.m_object.get());
         if (!ally || ally == &npc || !ally->g_Alive() || find_mate(*s, ally->ID()) ||
             !smart_cast<const CInventoryOwner*>(ally) ||
             npc.Position().distance_to(ally->Position()) > g_cfg.ally_radius ||

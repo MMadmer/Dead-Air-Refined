@@ -2,7 +2,6 @@
 #include "da_gamepad_feedback.h"
 #include "Actor.h"
 #include "Torch.h"
-#include "trade.h"
 #include "xrEngine/CameraBase.h"
 
 #ifdef DEBUG
@@ -11,7 +10,8 @@
 
 #include "Hit.h"
 #include "PHDestroyable.h"
-#include "Car.h"
+#include "seats/Seat.h"
+#include "xrPhysics/PhysicsShell.h"
 #include "GameUI.h"
 #include "Inventory.h"
 #include "Level.h"
@@ -58,13 +58,11 @@ CTorch* FindNightVisionDevice(const CActor& actor)
 }
 }
 
-bool g_bAutoClearCrouch = true;
-
 bool CActor::Heeds(EGameActions action)
 {
     return g_Alive() && !IsTalking() && !GamePersistent().GetHudTuner().is_active() &&
         (!m_input_external_handler || m_input_external_handler->authorized(action)) &&
-        (!m_fall_roll.active || FallRollAllowsCommand(action));
+        (!m_movement.Rolls() || FallRollAllowsCommand(action));
 }
 
 void CActor::IR_OnKeyboardPress(int cmd) { PressAction(static_cast<EGameActions>(cmd), 1.f); }
@@ -93,13 +91,13 @@ void CActor::PressAction(EGameActions action, float depth)
     {
         const u16 slot = inventory().GetActiveSlot();
         if (slot == INV_SLOT_3 || slot == INV_SLOT_2)
-            mstate_wishful &= ~mcSprint;
+            m_movement.StopSprint();
     }
 
-    if (m_holder && action != kUSE)
+    if (const Seat* const seat = sitting().seat(); seat && action != kUSE)
     {
         m_command.Press(action, depth);
-        if (m_holder->allowWeapon())
+        if (seat->def().allow_weapon)
             inventory().Action(static_cast<u16>(action), CMD_START);
         return;
     }
@@ -121,20 +119,18 @@ void CActor::PressAction(EGameActions action, float depth)
     case kSPRINT_TOGGLE:
         // Nobody sprints in a crouch: for a gamepad, which has no button to spare, it is the lower crouch. With the
         // sights up the button holds the breath.
-        if ((mstate_wishful & mcCrouch) && !IsZoomAimingMode() && pInput->IsCurrentInputTypeController())
-            m_gamepad_low_crouch = !m_gamepad_low_crouch;
+        if (m_movement.CrouchStays() && !IsZoomAimingMode() && pInput->IsCurrentInputTypeController())
+            m_movement.ToggleLowCrouch();
         else
-            mstate_wishful ^= mcSprint;
+            m_movement.ToggleSprint();
         break;
     case kCROUCH_TOGGLE:
     case kCROUCH:
-    {
-        if (psActorFlags.test(AF_CROUCH_TOGGLE) || action == kCROUCH_TOGGLE)
-            g_bAutoClearCrouch = !g_bAutoClearCrouch;
-        if (!g_bAutoClearCrouch)
-            mstate_wishful ^= mcCrouch;
-    }
-    break;
+        if (action == kCROUCH_TOGGLE || psActorFlags.test(AF_CROUCH_TOGGLE))
+            m_movement.ToggleCrouch();
+        else
+            m_movement.HoldCrouch();
+        break;
 
     case kCAM_1: cam_Set(eacFirstEye); break;
     case kCAM_2: cam_Set(eacLookAt); break;
@@ -223,7 +219,7 @@ void CActor::IR_OnMouseWheel(float x, float y)
 {
     if (fis_zero(y) || GamePersistent().GetHudTuner().is_active())
         return;
-    if (m_fall_roll.active)
+    if (m_movement.Rolls())
         return;
 
     if (inventory().Action((y > 0) ? (u16)kWPN_ZOOM_INC : (u16)kWPN_ZOOM_DEC, CMD_START))
@@ -246,20 +242,11 @@ void CActor::IR_OnKeyboardRelease(int cmd)
     if (cmd == kUSE && !psActorFlags.test(AF_MULTI_ITEM_PICKUP))
         m_bPickupMode = false;
 
-    if (inventory().Action(static_cast<u16>(cmd), CMD_STOP) || m_holder)
+    if (inventory().Action(static_cast<u16>(cmd), CMD_STOP) || sitting())
         return;
 
-    switch (cmd)
-    {
-    case kDROP:
-        if (b_DropActivated)
-            g_PerformDrop();
-        break;
-    case kCROUCH:
-        if (!psActorFlags.test(AF_CROUCH_TOGGLE))
-            g_bAutoClearCrouch = true;
-        break;
-    }
+    if (cmd == kDROP && b_DropActivated)
+        g_PerformDrop();
 }
 
 void CActor::HoldAction(EGameActions action, float depth)
@@ -267,7 +254,7 @@ void CActor::HoldAction(EGameActions action, float depth)
     if (!Heeds(action))
         return;
 
-    if (m_holder)
+    if (sitting())
     {
         m_command.Hold(action, depth);
         return;
@@ -321,7 +308,7 @@ bool CActor::HoldStick(EGameActions action, const ControllerAxisState& stick)
         if (!Heeds(action))
             return true;
         m_walk_push = stick.magnitude;
-        if (!m_holder && psActorFlags.test(AF_NO_CLIP))
+        if (!sitting() && psActorFlags.test(AF_NO_CLIP))
             Fly({ stick.x, 0.f, -stick.y });
         else
             m_command.Walk(stick);
@@ -335,7 +322,7 @@ void CActor::TurnView(float right, float down)
     if (PIItem item = inventory().ActiveItem(); item && item->cast_hud_item())
         item->cast_hud_item()->ResetSubStateTime();
 
-    if (m_holder)
+    if (sitting())
     {
         m_command.Look(right, down);
         return;
@@ -343,9 +330,9 @@ void CActor::TurnView(float right, float down)
 
     // Mid-roll the view keeps its yaw at a quarter of the sensitivity - steering a tumble is
     // hard - and no pitch at all: the turn belongs to the roll effector.
-    if (m_fall_roll.active)
+    if (m_movement.Rolls())
     {
-        right *= m_fall_roll.yaw_sens;
+        right *= m_landing_roll.yaw_sensitivity;
         down = 0.f;
     }
     CCameraBase* camera = cam_Active();
@@ -358,7 +345,7 @@ void CActor::TurnView(float right, float down)
 float CActor::LookZoom()
 {
     // what is in the hands weighs on the view of whoever stands on his feet
-    return m_holder ? m_holder->Camera()->pose.fov / g_fov : cam_Active()->pose.fov / g_fov / GetLookFactor();
+    return sitting() ? sitting().seat()->camera().pose.fov / g_fov : cam_Active()->pose.fov / g_fov / GetLookFactor();
 }
 
 void CActor::IR_OnMouseMove(float dx, float dy)
@@ -381,49 +368,28 @@ void CActor::IR_OnControllerAttitudeChange(Fvector change)
 
 u32 CActor::GetWishfulBodyState() const
 {
-    return mstate_wishful | m_command.BodyWish(mstate_wishful, !psActorFlags.test(AF_CROUCH_TOGGLE));
+    const u32 switched = m_movement.Switched();
+    return switched | m_command.BodyWish(switched, !psActorFlags.test(AF_CROUCH_TOGGLE));
 }
 
 void CActor::ForgetMovement()
 {
     m_command = {};
-    mstate_wishful = 0;
+    m_movement.SwitchOff();
 }
 
 void CActor::EndMovement()
 {
     ForgetMovement();
-    if (mstate_real & mcClimb)
-    {
-        cam_UnsetLadder();
-        SetWeaponHideState(INV_STATE_LADDER, false);
-    }
-    // A crouched body has a lower box, and stands up from the crouch once it is on its feet again.
-    mstate_real &= mcCrouch;
+    AnswerMovement(m_movement.Follow(SenseMovement(0)));
     g_player_hud->OnMovementChanged(static_cast<EMoveCommand>(0));
-}
-
-// Of the speed of the gait the player is in.
-float CActor::GamepadPace() const
-{
-    const float push = m_command.Stick().magnitude;
-    if (push <= EPS || (mstate_real & mcSprint))
-        return 1.f;
-    if (mstate_real & (mcCrouch | mcClimb))
-        return clampr(push * 1.1f, 0.3f, 1.f);
-    if (push < 0.5f)
-        return clampr(push * 2.f, 0.4f, 1.f);
-    if (!isActorAccelerated(mstate_real, IsZoomAimingMode()))
-        return 1.f;
-    const float walk = m_fRunFactor > EPS ? clampr(1.f / m_fRunFactor, 0.3f, 1.f) : 1.f;
-    return std::lerp(walk, 1.f, clampr((push - 0.5f) / 0.45f, 0.f, 1.f));
 }
 
 void CActor::UpdateGamepad(float dt)
 {
     GamepadFeel::Update(*this);
     const float look = std::exchange(m_look_push, 0.f), walk = std::exchange(m_walk_push, 0.f);
-    if (!g_Alive() || m_holder || !pInput->IsCurrentInputTypeController())
+    if (!g_Alive() || sitting() || !pInput->IsCurrentInputTypeController())
     {
         m_aim_assist.Reset();
         return;
@@ -433,31 +399,11 @@ void CActor::UpdateGamepad(float dt)
         TurnView(turn.x, turn.y);
 }
 
-// A seat is taken when the player has none, and left when he has one.
-bool CActor::use_Holder(CHolderCustom* holder)
-{
-    const bool leaves = m_holder;
-    CHolderCustom* seat = leaves ? nullptr : holder;
-    const bool used = smart_cast<CCar*>(leaves ? m_holder : holder) ? use_Vehicle(seat) : use_HolderEx(seat, false);
-
-    if (used && !leaves)
-    {
-        if (CTorch* torch = smart_cast<CTorch*>(CAttachmentOwner::attachedItem(CLSID_DEVICE_TORCH)))
-            torch->Switch(false);
-    }
-
-    if (CHudItem* item = smart_cast<CHudItem*>(inventory().ActiveItem()))
-        item->FinishState();
-
-    return used;
-}
-
 void CActor::ActorUse()
 {
-    if (m_holder)
+    if (const Seat* const seat = sitting().seat())
     {
-        CGameObject* GO = smart_cast<CGameObject*>(m_holder);
-        Level().Post({ GEG_PLAYER_DETACH_HOLDER, ID(), GameEvent::Object{ GO->ID() } });
+        Level().Post({ GEG_PLAYER_DETACH_HOLDER, ID(), GameEvent::Object{ seat->object().ID() } });
         return;
     }
 
@@ -473,7 +419,7 @@ void CActor::ActorUse()
 
     if (Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
     {
-        const collide::rq_result& rayQuery = HUD().GetCurrentRayQuery();
+        const collide::rq_result rayQuery = HUD().GetCurrentRayQuery();
         CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
         bool canCapture = object && object->ActorCanCapture() && object->m_pPhysicsShell &&
             object->m_pPhysicsShell->isActive();
@@ -520,7 +466,7 @@ void CActor::ActorUse()
     {
         if (m_pPersonWeLookingAt)
         {
-            CEntityAlive* pEntityAliveWeLookingAt = smart_cast<CEntityAlive*>(m_pPersonWeLookingAt);
+            CEntityAlive* pEntityAliveWeLookingAt = smart_cast<CEntityAlive*>(m_pPersonWeLookingAt.get());
 
             VERIFY(pEntityAliveWeLookingAt);
 
@@ -548,8 +494,8 @@ void CActor::ActorUse()
         if (!Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
         {
             const collide::rq_result& rayQuery = HUD().GetCurrentRayQuery();
-            CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
-            if (object && smart_cast<CHolderCustom*>(object))
+            const CGameObject* object = smart_cast<CGameObject*>(rayQuery.O);
+            if (object && object->part<Parts::Seats>())
             {
                 Level().Post({ GEG_PLAYER_ATTACH_HOLDER, ID(), GameEvent::Object{ object->ID() } });
                 return;
@@ -584,7 +530,7 @@ void CActor::ActorCarry()
     if (m_pUsableObject && !m_pUsableObject->nonscript_usable())
         return;
 
-    const collide::rq_result& rayQuery = HUD().GetCurrentRayQuery();
+    const collide::rq_result rayQuery = HUD().GetCurrentRayQuery();
     CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
     if (!object || !object->ActorCanCapture() || !object->m_pPhysicsShell || !object->m_pPhysicsShell->isActive())
         return;
@@ -601,8 +547,8 @@ void CActor::ActorCarry()
 
 BOOL CActor::HUDview() const
 {
-    return IsFocused() && (cam_active == eacFirstEye) &&
-        ((!m_holder) || (m_holder && m_holder->allowWeapon() && m_holder->HUDView()));
+    const Seat* const seat = sitting().seat();
+    return IsFocused() && cam_active == eacFirstEye && (!seat || seat->def().allow_weapon && seat->through_own_eyes());
 }
 
 struct WeaponSlotBinding

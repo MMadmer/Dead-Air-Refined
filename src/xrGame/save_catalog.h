@@ -1,0 +1,35 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// What a list of saves says of each: the game's time, the level, the actor's health. It is read from the first part of the
+// world by a loader, once for a file as it is, and made into words on the game thread, whose alone all of this is.
+#pragma once
+
+#include "alife_space.h"
+#include "xrAICore/Navigation/game_graph_space.h"
+
+#include <string>
+#include <string_view>
+
+namespace SaveCatalog
+{
+struct Line
+{
+    bool known{}; // false: the file is no save, or what its world begins with is damaged
+    ALife::_TIME_ID time{}; // the beginning of the game for a save that is not known
+    GameGraph::_LEVEL_ID level{GameGraph::_LEVEL_ID(-1)};
+    std::string level_name;
+    float health{1.f};
+};
+
+// The save as it is on the disk, without an extension. Waits for the loader only when nobody has asked for it before.
+[[nodiscard]] Line line(pcstr save_name);
+// Whether there is such a save and its file begins as one does; the level it is of is not looked for.
+[[nodiscard]] bool is_there(pcstr save_name);
+// Its line may be asked for in a moment.
+void expect(std::string_view save_name);
+// The save was written anew.
+void changed(std::string_view save_name);
+// Has the file system look at the folder again: files of it came or went past it.
+void relist();
+} // namespace SaveCatalog

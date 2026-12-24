@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$PortVersion = "1.7.0",
-    [string]$ConverterPath = "D:\Games\Dead Air\tools\AXRToolset\bin\converter.exe",
+    [string]$ConverterPath = (& "$PSScriptRoot\..\place.ps1" converter),
     [switch]$CompatibilityArchiveOnly,
     [switch]$SkipArchive,
     # A folder with the Update.zip files of the releases before this one and the packs published
@@ -128,25 +128,11 @@ function Initialize-InnoSetupCompiler {
     }
 }
 
-function Get-VisualStudioDeveloperPrompt {
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-    if (-not (Test-Path -LiteralPath $vswhere)) {
-        throw "Visual Studio Installer was not found."
-    }
-
-    $visualStudio = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if (-not $visualStudio) {
-        throw "Visual Studio with the x64 C++ toolchain is required."
-    }
-
-    return Join-Path $visualStudio "Common7\Tools\VsDevCmd.bat"
-}
-
 function Build-NativeHelpers {
     New-Item -ItemType Directory -Path $launcherOutputRoot -Force | Out-Null
-    $developerPrompt = Get-VisualStudioDeveloperPrompt
+    $developerPrompt = & (Join-Path $PSScriptRoot "..\build\developer_prompt.ps1")
     $command =
-        'call "' + $developerPrompt + '" -arch=x64 -host_arch=x64 && ' +
+        $developerPrompt + ' && ' +
         'cl.exe /nologo /O2 /EHsc /std:c++23 /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE ' +
         '/Fo:"' + $launcherObject + '" /Fe:"' + $launcherOutput + '" "' + $launcherSource + '" ' +
         '/link /SUBSYSTEM:WINDOWS shell32.lib user32.lib'

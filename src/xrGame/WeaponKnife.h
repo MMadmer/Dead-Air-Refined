@@ -86,16 +86,13 @@ private:
         Fvector const& f_pos, Fmatrix& parent_xform_dest, Fvector& fendpos_dest, Fsphere& query_sphere);
     IGameObject* TryPick(Fvector const& start_pos, Fvector const& dir, float const dist);
 
-    static bool RayQueryCallback(collide::rq_result& result, LPVOID this_ptr);
     collide::rq_results m_ray_query_results;
-    u16 m_except_id;
-    IGameObject* m_last_picked_obj;
 
     using spartial_base_t = xr_vector<ISpatial*>;
     using victims_list_t = buffer_vector<CEntityAlive*>;
     struct victim_bone_data
     {
-        CCF_Skeleton::SElement const* m_bone_element;
+        SkeletonCollider::Shape const* m_bone_element;
         u16 m_victim_id;
         u16 m_shots_count;
     }; // struct	victim_bone_data

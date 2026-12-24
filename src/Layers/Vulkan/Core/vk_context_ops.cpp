@@ -15,7 +15,6 @@
 #include <algorithm>
 #include <bit>
 #include <cstring>
-#include <cwchar>
 #include <new>
 #include <numeric>
 
@@ -177,79 +176,91 @@ const char kLostFormat[] = "! the device is lost: %s skipped";
 } // namespace
 
 // ================================================================================================
-// Annotations (gvk::UserDefinedAnnotation: the engine's PIX scopes become debug labels)
+// Annotations (gvk::UserDefinedAnnotation: the engine's PIX scopes become debug labels and marks of Device::trail)
 // ================================================================================================
 
 class Context::Labels final : public gvk::UserDefinedAnnotation
 {
 public:
     explicit Labels(Context* owner) : m_owner(owner) {}
-    INT BeginEvent(LPCWSTR name) override
+    void BeginEvent(const char* name) override
     {
-        char text[256];
-        const int n = name ? WideCharToMultiByte(CP_UTF8, 0, name, -1, text, sizeof(text) - 1, nullptr, nullptr) : 0;
-        text[n > 0 ? n : 0] = 0;
-        try
-        {
-            m_owner->openLabels.emplace_back(text);
-        }
-        catch (...)
-        {
-            return -1;
-        }
+        const u32 depth = m_owner->openScopeCount++;
+        if (depth >= kOpenScopes)
+            return;
+        OpenScope& scope = m_owner->openScopes[depth];
+        scope = {name, m_owner->device()->trail.Take(name, depth), false};
         if (m_owner->HasOpenCmd())
-            Begin(m_owner->Cmd(), text);
-        return INT(m_owner->openLabels.size()) - 1;
+            Begin(m_owner->Cmd(), scope);
     }
-    INT EndEvent() override
+    void EndEvent() override
     {
-        if (m_owner->openLabels.empty())
-            return -1;
-        m_owner->openLabels.pop_back();
+        if (!m_owner->openScopeCount)
+            return;
+        const u32 depth = --m_owner->openScopeCount;
+        if (depth >= kOpenScopes)
+            return;
+        const OpenScope scope = m_owner->openScopes[depth];
         if (m_owner->HasOpenCmd() && Enabled())
             g_vk.vkCmdEndDebugUtilsLabelEXT(m_owner->Cmd());
-        return INT(m_owner->openLabels.size());
-    }
-    void SetMarker(LPCWSTR name) override
-    {
-        if (!Enabled() || !m_owner->HasOpenCmd() || !g_vk.vkCmdInsertDebugUtilsLabelEXT)
-            return;
-        char text[256];
-        const int n = name ? WideCharToMultiByte(CP_UTF8, 0, name, -1, text, sizeof(text) - 1, nullptr, nullptr) : 0;
-        text[n > 0 ? n : 0] = 0;
-        VkDebugUtilsLabelEXT label{VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT};
-        label.pLabelName = text;
-        g_vk.vkCmdInsertDebugUtilsLabelEXT(m_owner->Cmd(), &label);
+        if (scope.begun)
+            MarkEnd(scope.number);
     }
 
-    bool Enabled() const { return m_owner->device()->labels && g_vk.vkCmdBeginDebugUtilsLabelEXT; }
-    void Begin(VkCommandBuffer cmd, const char* text)
-    {
-        if (!Enabled())
-            return;
-        VkDebugUtilsLabelEXT label{VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT};
-        label.pLabelName = text;
-        g_vk.vkCmdBeginDebugUtilsLabelEXT(cmd, &label);
-    }
-    // Labels stay balanced inside each command buffer.
+    // Labels stay balanced inside each command buffer; a scope's marks are written once, wherever it begins and ends.
     void Suspend(VkCommandBuffer cmd)
     {
         if (!Enabled())
             return;
-        for (size_t i = 0; i < m_owner->openLabels.size(); ++i)
+        for (u32 i = 0; i < Open(); ++i)
             g_vk.vkCmdEndDebugUtilsLabelEXT(cmd);
     }
     void Resume(VkCommandBuffer cmd)
     {
-        for (const std::string& name : m_owner->openLabels)
-            Begin(cmd, name.c_str());
+        for (u32 i = 0; i < m_endedCount; ++i)
+            Mark(cmd, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, xraccount::ScopeTrail::EndPlace(m_ended[i]), m_ended[i]);
+        m_endedCount = 0;
+        for (u32 i = 0; i < Open(); ++i)
+            Begin(cmd, m_owner->openScopes[i]);
     }
 
 private:
+    bool Enabled() const { return m_owner->device()->labels && g_vk.vkCmdBeginDebugUtilsLabelEXT; }
+    u32 Open() const { return (std::min)(m_owner->openScopeCount, kOpenScopes); }
+    void Begin(VkCommandBuffer cmd, OpenScope& scope)
+    {
+        if (Enabled())
+        {
+            VkDebugUtilsLabelEXT label{VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT};
+            label.pLabelName = scope.name;
+            g_vk.vkCmdBeginDebugUtilsLabelEXT(cmd, &label);
+        }
+        if (scope.number && !scope.begun)
+        {
+            Mark(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, xraccount::ScopeTrail::BeginPlace(scope.number), scope.number);
+            scope.begun = true;
+        }
+    }
+    // A scope that ends between two command buffers is marked in the next one. No scope begins between them, so there are
+    // never more of these than scopes that can be open.
+    void MarkEnd(u32 number)
+    {
+        if (m_owner->HasOpenCmd())
+            Mark(m_owner->Cmd(), VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, xraccount::ScopeTrail::EndPlace(number), number);
+        else
+            m_ended[m_endedCount++] = number;
+    }
+    void Mark(VkCommandBuffer cmd, VkPipelineStageFlags2 stage, size_t place, u32 number)
+    {
+        g_vk.vkCmdWriteBufferMarker2AMD(cmd, stage, m_owner->device()->trailMarks->buffer, place, number);
+    }
+
     Context* m_owner;
+    std::array<u32, kOpenScopes> m_ended{};
+    u32 m_endedCount = 0;
 };
 
-void Context::PushLabel(const wchar_t* name)
+void Context::PushLabel(const char* name)
 {
     if (annotation)
         annotation->BeginEvent(name);
@@ -264,12 +275,6 @@ void Context::PopLabel()
 gvk::UserDefinedAnnotation* Context::Annotation()
 {
     return annotation;
-}
-
-void Context::Marker(const wchar_t* name)
-{
-    if (annotation)
-        annotation->SetMarker(name);
 }
 
 // ================================================================================================
@@ -577,7 +582,7 @@ void StateTracker::Reset()
 Context::Context(Device* device, bool deferred, u32 index) : DeviceChild(device), m_deferred(deferred), m_index(index)
 {
     descriptors.Init(device);
-    upload.Init(&device->uploadPages);
+    upload.Init(&device->frameMemory);
     tracker.Init(this, deferred);
     dynamicHeap = new (std::nothrow) DynamicHeap(device);
     listSerial = device->listSerials.fetch_add(1, std::memory_order_relaxed);
@@ -590,7 +595,7 @@ Context::Context(Device* device, bool deferred, u32 index) : DeviceChild(device)
     try
     {
         imageBarriers.reserve(64);
-        setCache.reserve(1024);
+        writtenSets.Reserve(1024);
     }
     catch (...)
     {
@@ -620,6 +625,8 @@ Context::~Context()
         }
         DropListVersions(renames, retired);
     }
+    if (holdsFrame)
+        m_device->LetFrameGo();
     for (Query* q : endedQueries)
         q->Release();
     endedQueries.clear();
@@ -983,10 +990,14 @@ u64 Context::Submit(VkSemaphore waitAcquire, VkSemaphore signalPresent)
     // recording thread the writer ends such frames itself: it tags its memory with the frames it counts.
     if (dev->stream)
         dev->stream->NoteSubmit();
-    else if (!signalPresent && dev->uploadPages.BytesInUse() > kEmergencyFrameBytes)
+    else if (!signalPresent && dev->frameMemory.BytesInUse() > kEmergencyFrameBytes)
     {
-        Once("~ no Present for a long time: frame memory is recycled at a submission");
-        dev->EndFrame(value);
+        std::lock_guard frameLock(dev->frameLock);
+        if (!dev->frameHolds.load(std::memory_order_acquire))
+        {
+            Once("~ no Present for a long time: frame memory is recycled at a submission");
+            dev->EndFrame(value, true);
+        }
     }
     return value;
 }
@@ -1412,7 +1423,6 @@ void Context::FlushKeptClears()
     Stat(Device::StatOwnClears, keptCount);
     DropKeptClears();
     applied.hazardsDirty = true;
-    applied.computeHazardsDirty = true;
 }
 
 void Context::FlushPassLoads()
@@ -1488,7 +1498,6 @@ void Context::FlushPassLoads()
     if (count)
         Stat(Device::StatOwnClears, count);
     applied.hazardsDirty = true;
-    applied.computeHazardsDirty = true;
 }
 
 // ================================================================================================
@@ -1551,7 +1560,8 @@ void Context::Stat(u32 stat, u64 amount)
     if (!m_device->stats)
         return;
     m_device->Count(Device::Stat(stat), amount);
-    m_device->CountScope(openLabels, Device::Stat(stat), amount);
+    const u32 open = (std::min)(openScopeCount, kOpenScopes);
+    m_device->CountScope(open ? openScopes[open - 1].name : "(none)", Device::Stat(stat), amount);
 }
 
 void Context::FlushBarriers()
@@ -1600,7 +1610,7 @@ void FillMapped(gvk::MappedSubresource* mapped, void* data, u64 rowPitch, u64 de
     mapped->DepthPitch = UINT(depthPitch);
 }
 
-// A new version of a dynamic or renamed buffer from the context's heap (frame memory as a fallback).
+// A new version of a dynamic buffer from the context's heap (frame memory as a fallback).
 bool NewVersion(Context& c, Resource* r, UploadAlloc& out)
 {
     const VkDeviceSize size = r->byteWidth;
@@ -1613,7 +1623,7 @@ bool NewVersion(Context& c, Resource* r, UploadAlloc& out)
     {
         heap = nullptr;
         Once("~ dynamic buffer versions fall back to frame memory (out of persistent memory)");
-        out = c.upload.Allocate(size, 256, c.device()->RecordFrame());
+        out = c.upload.Allocate(size, 256, c.Frame());
         if (!out.cpu)
             return false;
     }
@@ -1662,7 +1672,7 @@ HRESULT MapDynamicTexture(Context& c, Resource* r, UINT sub, gvk::Map type, gvk:
         return E_INVALIDARG;
     const Resource::Footprint& f = r->footprints[sub];
     const VkDeviceSize total = VkDeviceSize(f.depthPitch) * f.depth;
-    const UploadAlloc alloc = c.upload.Allocate(total, 16, c.device()->RecordFrame());
+    const UploadAlloc alloc = c.upload.Allocate(total, 16, c.Frame());
     if (!alloc.cpu)
         return E_OUTOFMEMORY;
     Context::TextureMap* entry = nullptr;
@@ -1808,7 +1818,6 @@ void Context::UploadMappedTexture(Resource* r, u32 subresource, const UploadAllo
     region.imageExtent = {f.width, f.height, f.depth};
     g_vk.vkCmdCopyBufferToImage(m_cmd, alloc.buffer, r->image, TransferLayout(r, true), 1, &region);
     applied.hazardsDirty = true;
-    applied.computeHazardsDirty = true;
 }
 
 // ================================================================================================
@@ -1843,7 +1852,6 @@ bool PrepareTransfer(Context& c)
 void NoteWrite(Context& c)
 {
     c.applied.hazardsDirty = true;
-    c.applied.computeHazardsDirty = true;
 }
 
 void CopyBufferBytes(Context& c, Resource* d, VkDeviceSize dstOffset, Resource* s, VkDeviceSize srcOffset, VkDeviceSize size)
@@ -1852,8 +1860,8 @@ void CopyBufferBytes(Context& c, Resource* d, VkDeviceSize dstOffset, Resource* 
         return;
     if (d->Versioned())
     {
-        // A copy into a dynamic buffer is a GPU write Direct3D 11 forbids; renamed constant buffers take it on the CPU.
-        Once("~ a GPU copy into a dynamic or constant buffer was skipped");
+        // A copy into a dynamic buffer is a GPU write Direct3D 11 forbids.
+        Once("~ a GPU copy into a dynamic buffer was skipped");
         return;
     }
     const BufferBytes src = BytesOf(c, s);
@@ -1969,7 +1977,7 @@ void CopyRegion(Context& c, Resource* d, u32 dstSub, u32 dx, u32 dy, u32 dz, Res
         const FormatInfo& fmt = Format(s->format);
         const u32 texel = fmt.blockBytes ? fmt.blockBytes : 4;
         const VkDeviceSize bytes = VkDeviceSize(extent.width) * extent.height * extent.depth * texel;
-        const UploadAlloc scratch = c.upload.Allocate(bytes, 16, c.device()->RecordFrame());
+        const UploadAlloc scratch = c.upload.Allocate(bytes, 16, c.Frame());
         if (!scratch.buffer)
             return;
         VkBufferImageCopy region{};
@@ -2053,6 +2061,17 @@ void Context::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UIN
     if (dstSub >= SubCountOf(d) || srcSub >= SubCountOf(s))
         return;
     CopyRegion(*this, d, dstSub, x, y, z, s, srcSub, box);
+}
+
+bool WriteFrameConstants(UploadAllocator& upload, u64 frame, const void* data, UINT bytes, gvk::Constants& out)
+{
+    out = {};
+    const UploadAlloc alloc = upload.Allocate(bytes, 256, frame); // the largest offset alignment of a constant buffer
+    if (!alloc.cpu)
+        return false;
+    std::memcpy(alloc.cpu, data, bytes);
+    out = {std::bit_cast<UINT64>(alloc.buffer), UINT(alloc.offset), bytes};
+    return true;
 }
 
 bool StageImageUpload(Resource* d, UINT dstSub, const gvk::Box* box, const void* data, UINT rowPitch, UINT depthPitch,
@@ -2229,16 +2248,6 @@ void Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box*
             const UINT to = box ? box->right : UINT(d->byteWidth);
             if (to <= from || to > d->byteWidth)
                 return;
-            if (d->renamed)
-            {
-                // A new version with the shadow updated: no GPU copy, no split rendering.
-                std::memcpy(d->shadow.data() + from, data, to - from);
-                UploadAlloc alloc{};
-                if (!NewVersion(*this, d, alloc))
-                    return;
-                std::memcpy(alloc.cpu, d->shadow.data(), d->byteWidth);
-                return;
-            }
             if (d->usage == gvk::USAGE_DYNAMIC || !PrepareTransfer(*this))
                 return;
             const VkDeviceSize size = to - from;
@@ -2253,7 +2262,7 @@ void Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box*
                 NoteWrite(*this);
                 return;
             }
-            const UploadAlloc staging = upload.Allocate(size, 16, m_device->RecordFrame());
+            const UploadAlloc staging = upload.Allocate(size, 16, Frame());
             if (!staging.cpu)
                 return;
             std::memcpy(staging.cpu, static_cast<const u8*>(data), size_t(size));
@@ -2261,7 +2270,7 @@ void Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box*
             return;
         }
         ImageUpload u;
-        if (StageImageUpload(d, dstSub, box, data, rowPitch, depthPitch, upload, m_device->RecordFrame(), u))
+        if (StageImageUpload(d, dstSub, box, data, rowPitch, depthPitch, upload, Frame(), u))
             UploadImage(d, u);
     }
     catch (const std::bad_alloc&)
@@ -2291,7 +2300,6 @@ void ClearImage(Context& c, View* v, VkImageAspectFlags aspects, const VkClearVa
         g_vk.vkCmdClearDepthStencilImage(c.Cmd(), r->image, layout, &value.depthStencil, 1, &range);
     c.Stat(Device::StatOwnClears);
     c.applied.hazardsDirty = true;
-    c.applied.computeHazardsDirty = true;
 }
 
 // The open pass still clears an attachment of `r` at its first begin: a clear of another view of it goes after.
@@ -2787,7 +2795,6 @@ void Context::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
             pendingReadback.insert(pendingReadback.end(), cl->pendingReadback.begin(), cl->pendingReadback.end());
             cl->pendingReadback.clear();
             applied.hazardsDirty = true;
-            applied.computeHazardsDirty = true;
         }
     }
     catch (const std::bad_alloc&)
@@ -2828,6 +2835,7 @@ HRESULT Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
         cl->writtenBuffers.swap(writtenBuffers);
         HarvestVersions(cl->renames, cl->retired);
         cl->statistics.swap(listStatistics);
+        cl->holdsFrame = std::exchange(holdsFrame, false);
         cl->recordedBy = this;
         AddRef();
         if (!restoreState)

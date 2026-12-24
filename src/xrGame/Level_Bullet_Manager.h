@@ -10,8 +10,9 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrCommon/xr_deque.h"
 #include "xrCommon/xr_vector.h"
-#include "xrCore/Animation/BoneSet.h"
+#include "xrCore/BoneSet.h"
 #include "xrSound/Sound.h"
+#include "xrCore/AnyButLast.h"
 #include "combat/Ballistics.h"
 #include "combat/Behind.h"
 #include "combat/Volley.h"
@@ -199,6 +200,7 @@ class CBulletManager
 protected:
     xr_vector<ref_sound> m_WhineSounds;
     xr_vector<ref_sound> m_RicochetSounds;
+    AnyButLast m_whine_takes, m_ricochet_takes;
     xr_vector<shared_str> m_ExplodeParticles;
 
     //список пуль находящихся в данный момент на уровне

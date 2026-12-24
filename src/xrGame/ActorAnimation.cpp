@@ -13,7 +13,6 @@
 #endif
 #include "Hit.h"
 #include "PHDestroyable.h"
-#include "Car.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "game_cl_base.h"
@@ -40,7 +39,7 @@ constexpr LookTurn driver_head_turn{"bip01_head", 0.75f, 0.75f, 0.2f};
 constexpr size_t head_turn = std::size(look_turns) - 1;
 } // namespace
 
-CBlend* PlayMotionByParts(
+BlendRef PlayMotionByParts(
     IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam);
 
 void CActor::DeclareLookTurns(const LookTurns turns)
@@ -79,8 +78,8 @@ void CActor::RenewLookTurns()
     Fmatrix turn;
     if (m_look_turns_kind == LookTurns::Head)
     {
-        turn.setHPB(angle_normalize_signed(r_torso.yaw) * driver_head_turn.yaw,
-            angle_normalize_signed(r_torso.pitch) * driver_head_turn.pitch,
+        turn.setHPB(angle_normalize_signed(r_torso.yaw - r_model_yaw) * driver_head_turn.yaw,
+            -angle_normalize_signed(r_torso.pitch) * driver_head_turn.pitch,
             -angle_normalize_signed(r_torso.roll) * driver_head_turn.roll);
         model->SetLayer(m_look_turns[head_turn], turn);
         return;
@@ -94,13 +93,6 @@ void CActor::RenewLookTurns()
         turn.setXYZ(-pitch * look_turns[i].pitch, yaw * look_turns[i].yaw, roll * look_turns[i].roll);
         model->SetLayer(m_look_turns[i], turn);
     }
-}
-
-void CActor::LookFromHolder(const float yaw, const float pitch)
-{
-    r_torso.yaw = yaw;
-    r_torso.pitch = pitch;
-    RenewLookTurns();
 }
 
 void STorsoWpn::Create(IKinematicsAnimated* K, LPCSTR base0, LPCSTR base1)
@@ -234,50 +226,6 @@ void SActorMotions::Create(IKinematicsAnimated* V)
     m_sprint.Create(V);
 }
 
-SActorVehicleAnims::SActorVehicleAnims() {}
-void SActorVehicleAnims::Create(IKinematicsAnimated* V)
-{
-    for (u16 i = 0; TYPES_NUMBER > i; ++i)
-        m_vehicles_type_collections[i].Create(V, i);
-}
-
-SVehicleAnimCollection::SVehicleAnimCollection()
-{
-    for (u16 i = 0; MAX_IDLES > i; ++i)
-        idles[i].invalidate();
-    idles_num = 0;
-    steer_left.invalidate();
-    steer_right.invalidate();
-}
-
-void SVehicleAnimCollection::Create(IKinematicsAnimated* V, u16 num)
-{
-    string128 buf, buff1, buff2;
-    strconcat(sizeof(buff1), buff1, xr_itoa(num, buf, 10), "_");
-    steer_left = V->ID_Cycle(strconcat(sizeof(buf), buf, "steering_idle_", buff1, "ls"));
-    steer_right = V->ID_Cycle(strconcat(sizeof(buf), buf, "steering_idle_", buff1, "rs"));
-
-    for (int i = 0; MAX_IDLES > i; ++i)
-    {
-        idles[i] = V->ID_Cycle_Safe(strconcat(sizeof(buf), buf, "steering_idle_", buff1, xr_itoa(i, buff2, 10)));
-        if (idles[i])
-            idles_num++;
-        else
-            break;
-    }
-}
-
-void CActor::steer_Vehicle(float angle)
-{
-    CCar* car = smart_cast<CCar*>(m_holder);
-    if (!car)
-        return;
-
-    const SVehicleAnimCollection& anims = m_vehicle_anims->m_vehicles_type_collections[car->DriverAnimationType()];
-    const MotionID motion = fis_zero(angle) ? anims.idles[0] : angle > 0.f ? anims.steer_right : anims.steer_left;
-    smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(motion);
-}
-
 void legs_play_callback(CBlend* blend)
 {
     CActor* object = (CActor*)blend->CallbackParam;
@@ -312,14 +260,13 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     {
         if (m_current_legs || m_current_torso)
         {
-            mstate_real = 0;
             m_current_legs.invalidate();
             m_current_torso.invalidate();
-
         }
 
         return;
     }
+    const u32 mstate_old = m_movement.LastBits();
     STorsoWpn::eMovingState moving_idx = STorsoWpn::eIdle;
     SActorState* ST = nullptr;
     SAnimState* AS = nullptr;
@@ -600,7 +547,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     // or two it stays under 0.2 m/s, so without this the legs come back on the stock "just started
     // moving" path and restart from the middle of a stride - which reads as the legs teleporting
     // into the new animation.
-    if ((mstate_real & mcAnyMove) && (mstate_old & mcAnyMove) && m_current_legs_blend && m_current_legs.valid() &&
+    if ((mstate_rl & mcAnyMove) && (mstate_old & mcAnyMove) && m_current_legs_blend && m_current_legs.valid() &&
         m_current_legs_blend->motionID == m_current_legs && !fis_zero(m_current_legs_blend->timeTotal))
     {
         m_legs_cycle_phase =
@@ -612,16 +559,14 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     {
         float pos = 0.f;
         VERIFY(!m_current_legs_blend || !fis_zero(m_current_legs_blend->timeTotal));
-        if ((mstate_real & mcAnyMove) && (mstate_old & mcAnyMove) && m_current_legs_blend)
+        if ((mstate_rl & mcAnyMove) && (mstate_old & mcAnyMove) && m_current_legs_blend)
             pos = fmod(m_current_legs_blend->timeCurrent, m_current_legs_blend->timeTotal) /
                 m_current_legs_blend->timeTotal;
 
         IKinematicsAnimated* ka = smart_cast<IKinematicsAnimated*>(Visual());
         m_current_legs_blend = PlayMotionByParts(ka, M_legs, TRUE, legs_play_callback, this);
-        //		m_current_legs_blend		=
-        // smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(M_legs,TRUE,legs_play_callback,this);
 
-        if ((!(mstate_old & mcAnyMove)) && (mstate_real & mcAnyMove))
+        if ((!(mstate_old & mcAnyMove)) && (mstate_rl & mcAnyMove))
         {
             // Half a cycle is the stock guess for a standing start. A stride that was interrupted
             // moments ago is not a standing start, so it picks up where it left off instead.

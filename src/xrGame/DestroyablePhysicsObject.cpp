@@ -96,13 +96,13 @@ void CDestroyablePhysicsObject::Hit(SHit* pHDS)
     {
         CPHDestroyable::SetFatalHit(HDS);
         if (CPHDestroyable::CanDestroy())
-            Destroy();
+            Destroy(HDS.initiator());
     }
 }
-void CDestroyablePhysicsObject::Destroy()
+void CDestroyablePhysicsObject::Destroy(const IGameObject* by)
 {
     VERIFY(!physics_world()->Processing());
-    const CGameObject* who_object = smart_cast<const CGameObject*>(FatalHit().initiator());
+    const CGameObject* who_object = smart_cast<const CGameObject*>(by);
     if (const auto& listener = callback(GameObject::eDeath))
         listener(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
     CPHDestroyable::Destroy(ID(), "physic_destroyable_object");

@@ -84,7 +84,6 @@ CUIItemInfo::CUIItemInfo() : CUIWindow(CUIItemInfo::GetDebugType())
     UIName = nullptr;
     UIBackground = nullptr;
     m_pInvItem = nullptr;
-    m_inv_item_id = u16(-1);
     m_b_FitToHeight = false;
     m_complex_desc = false;
 }
@@ -197,22 +196,12 @@ bool CUIItemInfo::InitItemInfo(cpcstr xml_name)
     return true;
 }
 
-// Shown for as long as its window is, which is longer than the item it describes is
-// guaranteed to live. A trade window is open while scripts run: a task that ends takes its
-// items back, and the panel went on reading the one it was given - a read through freed
-// memory, at the far end of the child-update walk. The check never dereferences the
-// pointer it is checking: it asks the level for the id and compares what comes back.
 void CUIItemInfo::Update()
 {
-    if (m_pInvItem)
+    if (m_pInvItem.lost())
     {
-        IGameObject* alive = (m_inv_item_id != u16(-1)) ? Level().Objects.net_Find(m_inv_item_id) : nullptr;
-        if (!alive || smart_cast<CInventoryItem*>(alive) != m_pInvItem)
-        {
-            m_pInvItem = nullptr;
-            m_inv_item_id = u16(-1);
-            Enable(false);
-        }
+        m_pInvItem = nullptr;
+        Enable(false);
     }
 
     inherited::Update();
@@ -230,17 +219,15 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
     if (!pCellItem)
     {
         m_pInvItem = nullptr;
-        m_inv_item_id = u16(-1);
         Enable(false);
         return;
     }
 
-    PIItem pInvItem = static_cast<PIItem>(pCellItem->m_pData);
+    PIItem pInvItem = pCellItem->item();
 
-    m_pInvItem = pInvItem;
-    m_inv_item_id = m_pInvItem ? m_pInvItem->object().ID() : u16(-1);
-    Enable(nullptr != m_pInvItem);
-    if (!m_pInvItem)
+    m_pInvItem = {pInvItem, pInvItem ? &pInvItem->object() : nullptr};
+    Enable(pInvItem);
+    if (!pInvItem)
         return;
 
     const bool soc_style = IsChild(UIConditionWnd);
@@ -269,7 +256,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
                 weight = pInvItem->CInventoryItem::Weight();
                 for (u32 j = 0; j < pCellItem->ChildsCount(); ++j)
                 {
-                    PIItem jitem = (PIItem)pCellItem->Child(j)->m_pData;
+                    PIItem jitem = pCellItem->Child(j)->item();
                     weight += jitem->CInventoryItem::Weight();
                 }
             }

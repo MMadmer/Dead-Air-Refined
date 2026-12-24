@@ -35,8 +35,8 @@ float Layer::share() const
 {
     if (weight_by == LayerWeight::Constant)
         return weight;
-    const bool plays = motion && motion->timeTotal > 0.f;
-    const float passed = plays ? clampr(motion->timeCurrent / motion->timeTotal, 0.f, 1.f) : 1.f;
+    const CBlend* const plays = motion.get();
+    const float passed = plays && plays->timeTotal > 0.f ? clampr(plays->timeCurrent / plays->timeTotal, 0.f, 1.f) : 1.f;
     return weight * (weight_by == LayerWeight::RisesWithMotion ? passed : 1.f - passed);
 }
 
@@ -64,7 +64,7 @@ void LayerStack::set(const LayerId id, const Fmatrix& value)
         m_layers[at].value = value;
 }
 
-void LayerStack::weigh(const LayerId id, const LayerWeight by, const CBlend* motion)
+void LayerStack::weigh(const LayerId id, const LayerWeight by, const BlendRef& motion)
 {
     if (const size_t at = find(id); at < m_layers.size())
     {
@@ -90,11 +90,17 @@ void LayerStack::clear()
     m_ids.clear();
 }
 
-void LayerStack::forget(const CBlend& motion)
+void LayerStack::tell(PoseStamp& stamp) const
 {
-    for (Layer& layer : m_layers)
-        if (layer.motion == &motion)
-            layer.motion = nullptr;
+    for (const Layer& layer : m_layers)
+    {
+        stamp.add(layer.bone);
+        stamp.add(u8(layer.kind));
+        stamp.add(layer.share());
+        stamp.add(layer.value);
+        if (layer.kind == LayerKind::MotionTurn)
+            stamp.add(layer.motion);
+    }
 }
 
 void LayerStack::index()

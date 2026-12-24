@@ -52,7 +52,8 @@ public:
     bool DropItem(CGameObject* pObj, bool just_before_destroy, bool dont_create_shell);
     void Clear();
     // An item may go without having been dropped.
-    void net_Relcase(IGameObject* object);
+    // The item goes for good, by its own word.
+    void Forget(PIItem pIItem);
 
     IC u16 FirstSlot() const { return KNIFE_SLOT; }
     IC u16 LastSlot() const { return m_iLastSlot; } // not "end"

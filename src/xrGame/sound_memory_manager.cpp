@@ -101,7 +101,7 @@ IC u32 CSoundMemoryManager::priority(const MemorySpace::CSoundObject& sound) con
 
 void CSoundMemoryManager::enable(const IGameObject* object, bool enable)
 {
-    xr_vector<CSoundObject>::iterator J = std::find(m_sounds->begin(), m_sounds->end(), object_id(object));
+    xr_vector<CSoundObject>::iterator J = std::find(m_sounds->begin(), m_sounds->end(), handle_of(object));
     if (J == m_sounds->end())
         return;
     (*J).m_enabled = enable;
@@ -204,7 +204,7 @@ void CSoundMemoryManager::feel_sound_new(
         // The entry keeps where the NPC thinks the sound came from, not where its source really is.
         if (estimated && heard.store)
         {
-            const auto entry = std::find(m_sounds->begin(), m_sounds->end(), object_id(object));
+            const auto entry = std::find(m_sounds->begin(), m_sounds->end(), handle_of(object));
             if (entry != m_sounds->end())
             {
                 entry->m_object_params.m_position = heard.estimate.pos;
@@ -224,7 +224,7 @@ void CSoundMemoryManager::add(const CSoundObject& sound_object, bool check_for_e
 {
     if (check_for_existance)
     {
-        if (m_sounds->end() != std::find(m_sounds->begin(), m_sounds->end(), object_id(sound_object.m_object)))
+        if (m_sounds->end() != std::find(m_sounds->begin(), m_sounds->end(), sound_object.m_object.handle()))
             return;
     }
 
@@ -261,7 +261,7 @@ void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const F
 
     const CGameObject* self = m_object;
 
-    xr_vector<CSoundObject>::iterator J = std::find(m_sounds->begin(), m_sounds->end(), object_id(object));
+    xr_vector<CSoundObject>::iterator J = std::find(m_sounds->begin(), m_sounds->end(), handle_of(object));
     if (m_sounds->end() == J)
     {
         CSoundObject sound_object;
@@ -285,8 +285,8 @@ void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const F
 void CSoundMemoryManager::update()
 {
     clear_delayed_objects();
+    forget_lost();
 
-    VERIFY(m_sounds);
     const auto it = std::remove_if(m_sounds->begin(), m_sounds->end(), [](const CSoundObject& object)
     {
         if (!object.m_object)
@@ -321,40 +321,10 @@ void CSoundMemoryManager::remove(const MemorySpace::CSoundObject* sound_object)
         m_sounds->erase(I);
 }
 
-struct CSoundObjectPredicate
-{
-    const IGameObject* m_object;
-
-    CSoundObjectPredicate(const IGameObject* object) : m_object(object) {}
-    bool operator()(const MemorySpace::CSoundObject& sound_object) const
-    {
-        if (!m_object)
-            return (!sound_object.m_object);
-
-        if (!sound_object.m_object)
-            return (false);
-
-        return (m_object->ID() == sound_object.m_object->ID());
-    }
-};
-
-void CSoundMemoryManager::remove_links(IGameObject* object)
+void CSoundMemoryManager::forget_lost()
 {
     VERIFY(m_sounds);
-    SOUNDS::iterator I = std::find_if(m_sounds->begin(), m_sounds->end(), CSoundObjectPredicate(object));
-    if (I != m_sounds->end())
-        m_sounds->erase(I);
-
-    if (!m_selected_sound)
-        return;
-
-    if (!m_selected_sound->m_object)
-        return;
-
-    if (m_selected_sound->m_object->ID() != object->ID())
-        return;
-
-    xr_delete(m_selected_sound);
+    erase_lost(*m_sounds, &CSoundObject::m_object);
 }
 
 void CSoundMemoryManager::save(NET_Packet& packet) const

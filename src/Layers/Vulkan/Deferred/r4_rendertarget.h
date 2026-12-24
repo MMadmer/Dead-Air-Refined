@@ -29,9 +29,12 @@ public:
     xr_vector<Fplane> dbg_planes;
 #endif
 
-    // Base targets
+    // Base targets: the finished picture and the interface, in a display's codes. The swap chain's own buffer, but with an
+    // HDR output half floats that go above 1, and the swap chain's buffer is rt_Output (phase_output).
     xr_vector<ref_rt> rt_Base;
     ref_rt rt_Base_Depth;
+    ref_rt rt_Output;
+    ref_rt rt_OutputSdr; // made by the first capture
 
     // MRT-path
     ref_rt rt_Depth; // Z-buffer like - initial depth
@@ -44,11 +47,10 @@ public:
     //
     ref_rt rt_Accumulator; // 64bit		(r,g,b,specular)
     ref_rt rt_ui;        // 32bit		(r,g,b,a)				// 3D PDA: UI rasterized to texture ($user$ui)
-    // The scene between combine_1's tone curve and the display's (da_display.h): rt_Generic_0, rt_Generic, rt_SSR. Ten
-    // bits a channel, because the curve after them is up to 1.8 steep and eight reached two thirds of the display's
-    // codes. A normalised format, because it holds every blended source to 1 as the content's effects expect.
-    static constexpr gvk::LegacyFormat kSceneFormat = gvk::FMT_A2B10G10R10;
-    ref_rt rt_Generic_0; // 32bit		(r,g,b)					// post-process, intermidiate results, etc.
+    // The scene from the sky to the output transform (da_display.h), linear light at the frame's exposure: rt_Generic_0,
+    // rt_Generic, rt_SSR (docs/dead-air/OUTPUT_TRANSFORM.md).
+    static constexpr gvk::LegacyFormat kSceneFormat = gvk::FMT_A16B16G16R16F;
+    ref_rt rt_Generic_0; // 64bit		(r,g,b)					// post-process, intermidiate results, etc.
     ref_rt rt_Generic_1; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     //	Igor: for volumetric lights
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
@@ -78,7 +80,7 @@ public:
     // SMAA working targets (edge mask / blend weights)
     ref_rt rt_smaa_edges;
     ref_rt rt_smaa_blend;
-    // Camera-TAA history: the previous resolved LDR frame, 10-bit. rt_taa_resolve is the
+    // Camera-TAA history: the previous resolved frame, folded under 1 (da_scene_fold), 16-bit. rt_taa_resolve is the
     // second target of the resolve pass (the history cannot be read and written at once)
     // and is copied into rt_taa_history right after it - same format, so CopyResource works.
     ref_rt rt_taa_history;
@@ -99,6 +101,8 @@ public:
     ref_rt rt_Bloom_1;
     ref_rt rt_Bloom_2;
     ref_rt rt_da_meter;
+    // The picture of a save, 128x128 (r4_rendertarget_phase_save_picture.cpp).
+    ref_rt rt_Save_Picture;
     // The bloom pyramid (r4_rendertarget_phase_da_bloom.cpp, blender_da_bloom.h): RGBA16F levels from half the
     // render size down to 1/64, the horizontal blur's targets, the bright pass's history pair.
     ref_rt rt_da_bloom[6];
@@ -212,6 +216,7 @@ private:
     void phase_gtao_temporal(CBackend& cmd_list);
 
     ref_shader s_da_exposure;
+    ref_shader s_da_save_picture;
 
     // Combine
     ref_geom g_combine;
@@ -258,8 +263,9 @@ private:
 
 public:
     ref_shader s_postprocess;
-    ref_shader s_postprocess_display; // phase_pp reading rt_PostDisplay (upscaling)
+    ref_shader s_postprocess_display; // phase_pp reading rt_PostDisplay
     ref_geom g_postprocess;
+    ref_shader s_output; // da_output.s, with an HDR output
     ref_shader s_menu;
     ref_shader s_menu_display; // the menu over the display-size targets (upscaling)
     ref_geom g_menu;
@@ -426,6 +432,9 @@ public:
 
     void da_exposure_create();
     void phase_exposure();
+    void da_save_picture_create();
+    // The finished frame reduced to the picture of a save; the target keeps the texture.
+    gvk::Resource* phase_save_picture();
     void da_bloom_create();
     bool da_bloom_wanted() const; // the pyramid runs this frame (it wants the opaque scene grab)
     void phase_da_bloom(bool opaque_grab);
@@ -451,6 +460,12 @@ public:
     void phase_combine();
     void phase_combine_volumetric();
     void phase_pp();
+    // The picture as the display takes it (r4_rendertarget_phase_output.cpp): into the swap chain's buffer at the frame's
+    // end, into a target of that buffer's size and format, and with 8 bits a channel in sRGB for whatever keeps it.
+    void phase_output();
+    void copy_output(const ref_rt& target);
+    const ref_rt& sdr_picture();
+    void output_pass(const ref_rt& target, u32 element);
     // The upscale slot (r4_rendertarget_phase_upscale.cpp).
     bool upscale_ready() const; // the targets and shaders it needs exist
     void phase_reactive(); // rt_Reactive from the opaque scene grab against the finished scene

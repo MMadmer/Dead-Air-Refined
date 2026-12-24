@@ -97,7 +97,7 @@ void CSightManager::Exec_Look(float time_delta)
     SBoneRotation& body = object().movement().m_body;
     SBoneRotation& head = object().movement().m_head;
 
-    if (object().animation_movement_controlled())
+    if (object().body_carried())
         body.target = body.current;
 
     // normalizing torso angles
@@ -168,7 +168,7 @@ void CSightManager::Exec_Look(float time_delta)
             body.current.yaw, body.target.yaw, head.current.yaw, head.target.yaw);
 #endif // #ifdef DEBUG
 
-    if (object().animation_movement_controlled())
+    if (object().body_carried())
         return;
 
     Fmatrix& m = m_object->XFORM();
@@ -196,6 +196,8 @@ void CSightManager::setup(const CSightAction& sight_action)
 
 void CSightManager::update()
 {
+    forget_lost();
+
     if (!enabled())
         return;
 
@@ -238,12 +240,10 @@ void CSightManager::update()
     inherited::update();
 }
 
-void CSightManager::remove_links(IGameObject* object)
+void CSightManager::forget_lost()
 {
-    setup_actions::iterator I = actions().begin();
-    setup_actions::iterator E = actions().end();
-    for (; I != E; ++I)
-        (*I).second->remove_links(object);
+    for (const setup_pair& action : actions())
+        action.second->forget_lost();
 }
 
 Fvector CSightManager::object_position() const

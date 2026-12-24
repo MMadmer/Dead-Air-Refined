@@ -1,30 +1,24 @@
 #pragma once
 
-#include "holder_custom.h"
 #include "MountedGun.h"
 #include "PhysicsShellHolder.h"
-class CCameraBase;
+#include "parts/object_kind.h"
+#include "seats/Seat.h"
 
 #define DESIRED_DIR 1
 
-class CWeaponStatMgun : public CPhysicsShellHolder, public CHolderCustom, public CMountedGun
+class CWeaponStatMgun : public WithParts<CPhysicsShellHolder, Parts::Seats>, public SeatHost, public CMountedGun
 {
 private:
     using inheritedPH = CPhysicsShellHolder;
-    using inheritedHolder = CHolderCustom;
     using inheritedShooting = CMountedGun;
 
 private:
-    CCameraBase* camera;
     bool m_trigger{}; // held by the gunner
 
-    // casts
-public:
-    CHolderCustom* cast_holder_custom() override { return this; }
     // general
 public:
     CWeaponStatMgun();
-    ~CWeaponStatMgun() override;
 
     void Load(LPCSTR section) override;
 
@@ -39,19 +33,18 @@ public:
     // shooting
 private:
     CTurretMount m_mount;
-    u16 m_camera_bone;
     Fvector m_destEnemyDir;
     float camRelaxSpeed;
     float camMaxAngle;
 
-	bool m_firing_disabled{};
-	bool m_overheat_enabled{};
-	float m_overheat_value{};
-	float m_overheat_time_quant{};
-	float m_overheat_decr_quant{};
-	float m_overheat_threshold{};
-	shared_str m_overheat_particles;
-	CParticlesObject* p_overheat{};
+    bool m_firing_disabled{};
+    bool m_overheat_enabled{};
+    float m_overheat_value{};
+    float m_overheat_time_quant{};
+    float m_overheat_decr_quant{};
+    float m_overheat_threshold{};
+    shared_str m_overheat_particles;
+    CParticlesObject* p_overheat{};
 
 protected:
     void FireStart() override;
@@ -61,25 +54,21 @@ protected:
     void StopOverheatParticles();
     void Shoot(const combat::Line& line) override;
     void AddShotEffector();
-    void RemoveShotEffector();
+    void RemoveShotEffector(CEntityAlive* gunner);
     void SetDesiredDir(float h, float p);
 
+    [[nodiscard]] CEntityAlive* gunner() const { return occupant(SeatRole::Gunner); }
+
 public:
-    // HolderCustom
-    bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) override { return !Owner(); };
-
-    void Control(const ControlIntent& intent) override;
-    CInventory* GetInventory() override { return nullptr; };
-    void cam_Update(float dt, float fov = 90.0f) override;
-
     void renderable_Drawn() override;
 
-    bool attach_Actor(CGameObject* actor) override;
-    void detach_Actor() override;
-    bool allowWeapon() const override { return false; };
-    bool HUDView() const override { return true; };
-    Fvector ExitPosition() override { return Fvector().set(0.0f, 0.0f, 0.0f); };
-    CCameraBase* Camera() override { return camera; };
+    // SeatHost
+    void describe_seat(SeatDef& seat, u16 index) const override;
+    void seat_taken(Seat& seat) override;
+    void seat_left(Seat& seat, CEntityAlive& who) override;
+    void operate(Seat& seat, const ControlIntent& intent) override;
+    void lead_view(Seat& seat, CCameraBase& view) override;
+    bool gun(const Seat& seat, SeatGun& gun) const override;
     void Action(u16 id, u32 flags) override;
     void SetParam(int id, Fvector2 val) override;
 };

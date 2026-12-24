@@ -6,8 +6,6 @@
 
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
-#include "ui/UIActorMenu.h"
-#include "GameUI.h"
 #include "inventory_item.h"
 
 CInventoryBox::CInventoryBox() : m_inventory(*this)

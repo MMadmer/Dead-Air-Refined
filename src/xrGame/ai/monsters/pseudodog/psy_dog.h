@@ -14,9 +14,6 @@ class CPsyDog : public CAI_PseudoDog
     // эффектор у актера при нахождении в поле
     CPsyDogAura* m_aura;
 
-    // enemy transfered from phantom
-    CActor* m_enemy;
-
     // externals
     u8 m_min_phantoms_count;
     u8 m_max_phantoms_count;
@@ -67,7 +64,7 @@ class CPsyDogPhantom : public CAI_PseudoDog
 {
     using inherited = CAI_PseudoDog;
 
-    CPsyDog* m_parent;
+    ObjectRef<CPsyDog> m_parent;
 
     enum
     {

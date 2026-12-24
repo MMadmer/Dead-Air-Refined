@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// Random numbers and the tables of noise: sequences by a seed are those of the released engine, ranges are even, and every thread
+// has a stream of its own.
+
 #include "xrCore/xrCore.h"
 #include "xrCore/Math/Random32.hpp"
 #include "xrEngine/perlin.h"

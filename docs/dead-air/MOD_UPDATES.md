@@ -285,7 +285,7 @@ An optional asset, `<id>-<version>.pack`, named by `update_pack` of the
 descriptor: smaller ways to files of the release for a client that holds other
 versions of them. It is an addition in the terms of 2.4 - a client that does not
 know the key takes whole files out of the packages, and so does one that finds the
-pack missing, damaged or of no use.
+pack missing, refused, of another size, damaged or of no use.
 
 - The format is the game's own update pack ([AUTO_UPDATE.md](AUTO_UPDATE.md), *The
   update pack*): a file packed whole with Zstandard, a patch from an older version
@@ -332,7 +332,9 @@ it can be read. Turning it on or off judges again every module that waited for i
 For an available update the client also fetches the index and tells the player
 how much there is to download: what it takes to get every file the installed
 module does not hold under the same path and size, by the ways of the update pack
-where there is one. It is an estimate - the update itself decides by content.
+where there is one. It is an estimate - the update itself decides by content. It is
+worked out after the check, one module at a time and only while no update,
+installation or check waits; until then the offer quotes the packages whole.
 
 **The same version, published again.** An author may delete a release and
 publish its version a second time with other files. Numbers cannot tell the two
@@ -352,12 +354,13 @@ offered a release of its own version: what differs is the player's, not the auth
 the release would overwrite it. It is "up to date" with a note that it differs, and a higher
 version is offered as usual.
 
-The comparison reads the whole module, so its verdict is kept in
-`modules\.update_state`, one line per module: the SHA-256 of the index it was
-made against and the size and time of the installed `mod.ltx`. While both still
-hold the verdict is reused and neither the index nor the module is read; a
-staged update drops it, and the first check after the swap makes a fresh one.
-Deleting the file costs one comparison.
+The comparison reads the whole module, and the estimate for another version much of
+it, so the answer is kept in `modules\.update_state`, one line per module: the
+SHA-256 of the index it was made against, the size and time of the installed
+`mod.ltx`, whether the content is the same, and the bytes to download. While the
+index and the manifest still hold the answer is reused and neither the index nor the
+module is read; a staged update drops it, and the first check after the swap makes a
+fresh one. Deleting the file costs one comparison.
 
 ### 3.2 Update
 

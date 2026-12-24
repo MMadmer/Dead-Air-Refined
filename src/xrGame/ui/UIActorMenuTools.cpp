@@ -971,11 +971,8 @@ void CUIActorMenu::OnInventoryToolClicked(CUIWindow* w, void* d)
 
 bool CUIActorMenu::CellPassesItemFilter(CUICellItem* itm)
 {
-    const PIItem item = static_cast<PIItem>(itm->m_pData);
-    if (!item)
-        return true;
-    // A cell may outlive its item until the next PruneDeadCells (a sort merging stacks, a filter clicked in the same frame).
-    return CInventoryItem::IsAlive(item) && inventory_tools::classify(*item) == m_item_filter;
+    const PIItem item = itm->item();
+    return item ? inventory_tools::classify(*item) == m_item_filter : !itm->outlived_its_item();
 }
 
 void CUIActorMenu::SetItemFilter(EItemCategory category)
@@ -1024,7 +1021,7 @@ bool CUIActorMenu::SortInventoryPane(EInventoryPane pane)
     switch (pane)
     {
     case EInventoryPane::Actor:
-        owner = smart_cast<CGameObject*>(m_pActorInvOwner);
+        owner = smart_cast<CGameObject*>(m_pActorInvOwner.get());
         break;
     case EInventoryPane::Loot:
         if (m_pPartnerInvOwner)
@@ -1049,7 +1046,7 @@ bool CUIActorMenu::SortInventoryPane(EInventoryPane pane)
         CUICellItem* cell = static_cast<CUICellItem*>(w);
         for (u32 i = 0; i <= cell->ChildsCount(); ++i)
         {
-            const PIItem item = static_cast<PIItem>((i ? cell->Child(i - 1) : cell)->m_pData);
+            const PIItem item = (i ? cell->Child(i - 1) : cell)->item();
             if (item && !item->IsQuestItem())
                 items.push_back(item);
         }

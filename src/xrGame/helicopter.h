@@ -10,6 +10,8 @@
 #include "PHDestroyable.h"
 #include "Explosive.h"
 #include "light_fixture.h"
+#include "flight_route.h"
+#include "xrSound/SoundEvent.h"
 
 class CScriptGameObject;
 class CHelicopterMovManager;
@@ -125,6 +127,7 @@ public:
     void SetSpeedInDestPoint(float);
     float GetAngSpeedPitch(float speed);
     float GetAngSpeedHeading(float speed);
+    float GetTurnRadius(float speed);
 
     float GetSafeAltitude();
     void reinit();
@@ -134,7 +137,6 @@ public:
     bool AlreadyOnPoint();
     void goByRoundPath(Fvector center, float radius, bool clockwise);
     float GetDistanceToDestPosition();
-    void getPathAltitude(Fvector& point, float base_altitude);
     void SetDestPosition(Fvector* pos);
     void goPatrolByPatrolPath(LPCSTR path_name, int start_idx);
     void CreateRoundPoints(Fvector center, float radius, float start_h, float end_h, xr_vector<STmpPt>& round_points);
@@ -227,7 +229,8 @@ protected:
     //////////////////////////////////////////////////
 
     // sound, light, particles...
-    ref_sound m_engineSound;
+    SoundEvent m_engineSound;
+    u32 m_engine_speed{ SoundEvent::NONE }, m_engine_climb{ SoundEvent::NONE }, m_engine_load{ SoundEvent::NONE };
     ref_sound m_brokenSound;
     LightFixture m_searchlight;
     u16 m_smoke_bone;
@@ -262,6 +265,10 @@ protected:
     Fvector m_previous_position{};
     Fvector m_previous_hpb{};
     bool m_stepped{};
+
+    Nav::AirBody m_air_body{};
+    CFlightRoute m_route;
+    CFlightRoute::Place FlightPlace() const;
 
     void UpdateState();
 

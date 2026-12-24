@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "detect_list.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 DetectListBase::~DetectListBase()
 {

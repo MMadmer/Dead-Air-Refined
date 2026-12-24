@@ -3,11 +3,11 @@
 
 #pragma once
 
+#include "xrCore/Animation/Blends.h"
+#include "xrCore/Animation/PoseStamp.h"
 #include "xrCore/xrCore.h"
 
 #include <span>
-
-class CBlend;
 
 // What stands over the motions of a skeleton, declared bone by bone: the place a bone is put, the turn the game gives
 // it. The skeleton applies it whenever it makes a pose, from the root down, so the bones below follow; who declared a
@@ -25,7 +25,7 @@ enum class LayerKind : u8
     BoneTurn, // the bone turns where it stands, about its own axes
 };
 
-// A motion that is not there has ended.
+// A motion that is gone has ended.
 enum class LayerWeight : u8
 {
     Constant,
@@ -40,7 +40,7 @@ struct Layer
     LayerWeight weight_by{LayerWeight::Constant};
     u8 order{};
     float weight{1.f};
-    const CBlend* motion{}; // of the skeleton the layer is declared on: the one that is turned, or that weighs
+    BlendRef motion; // of the skeleton the layer is declared on: the one that is turned, or that weighs
     Fmatrix value{Fidentity};
 
     float share() const;
@@ -55,11 +55,9 @@ public:
     // Zero when the model has no such bone.
     LayerId add(const Layer& layer, u16 bone_count);
     void set(LayerId id, const Fmatrix& value);
-    void weigh(LayerId id, LayerWeight by, const CBlend* motion);
+    void weigh(LayerId id, LayerWeight by, const BlendRef& motion);
     void remove(LayerId& id);
     void clear();
-    // The motion has ended.
-    void forget(const CBlend& motion);
 
     std::span<const Layer> all() const { return m_layers; }
     std::span<const Layer> of(u16 bone) const
@@ -68,6 +66,8 @@ public:
             return {};
         return {m_layers.data() + m_first[bone], size_t(m_first[bone + 1] - m_first[bone])};
     }
+    // What the layers do to a pose of this moment.
+    void tell(PoseStamp& stamp) const;
 
 private:
     size_t find(LayerId id) const;

@@ -3,7 +3,7 @@
 //
 // The pipeline prewarm of xrVulkan. Every graphics pipeline a context builds is journaled by content - the content
 // hashes of its shaders, the Direct3D 11 descriptions of its states and the few values a pipeline still holds - next to the
-// pipeline cache. As a level's shaders come in, background threads build the journaled pipelines whose shaders exist:
+// pipeline cache. As a level's shaders come in, jobs of the background build the journaled pipelines whose shaders exist:
 // with graphics pipeline libraries that compiles the shader parts early and hands the optimized link to the optimizer,
 // so the first draw finds the pipeline made instead of compiling its parts mid-frame. The cache holds the driver's
 // binaries and goes with a driver update; the journal outlives it, and the release ships one (the QA sweep's).
@@ -12,15 +12,15 @@
 // journal of another build of the layer, damaged or foreign, builds nothing. A pipeline the prewarm built enters the
 // journal's ageing only when a context draws with it (PipelineCache::Graphics).
 #include "vk_layer.h"
+#include "xrCore/xrCore.h"
 #include "xrCore/Platform/File.h"
+#include "xrCore/Threading/TaskManager.hpp"
 
 #include <algorithm>
 #include <chrono>
-#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <deque>
-#include <thread>
 #include <unordered_set>
 
 namespace gvk::impl
@@ -33,7 +33,7 @@ constexpr size_t kMaxJournalBytes = 64ull << 20;
 // Pipelines no context drew for this many sessions are left out of the next save.
 constexpr u32 kMaxAge = 48;
 constexpr size_t kHardCap = 32768;
-constexpr u32 kMaxThreads = 6;
+constexpr size_t kMaxAtOnce = 6;
 
 enum : u32
 {
@@ -369,12 +369,11 @@ struct PipelineCache::Journal
     std::unordered_set<u64> queued; // handed to the prewarm this session
     std::mutex saveLock;            // one writer of the file
 
-    std::mutex queueLock; // queue, busy, stop, the pass and its counters' reset
-    std::condition_variable wake;
+    std::mutex queueLock; // queue, jobs, busy, stop, the pass and its counters' reset
     std::deque<u64> queue;
-    std::vector<std::thread> threads;
-    u32 busy = 0;
-    bool stop = false;
+    std::vector<TaskHandle> jobs; // each builds one pipeline and sends the next
+    u32 busy = 0;                 // of them, sent and not at their end
+    std::atomic<bool> stop{false};
     // The pass: from the queue's last empty moment.
     std::chrono::steady_clock::time_point passStart;
     u32 passQueued = 0;
@@ -425,18 +424,15 @@ void PipelineCache::CloseJournal()
     Journal* j = m_journal;
     if (!j)
         return;
+    std::vector<TaskHandle> last;
     {
         std::lock_guard lock(j->queueLock);
         j->stop = true;
         j->queue.clear();
+        last.swap(j->jobs);
     }
-    j->wake.notify_all();
-    for (std::thread& thread : j->threads)
-    {
-        if (thread.joinable())
-            thread.join();
-    }
-    j->threads.clear();
+    for (const TaskHandle job : last)
+        TaskScheduler->Wait(job);
     WithdrawShaders(m_device);
 }
 
@@ -607,60 +603,58 @@ void PipelineCache::Prewarm(const void* shipped, size_t shippedSize)
         }
         j->passQueued += u32(keys.size());
         j->queue.insert(j->queue.end(), keys.begin(), keys.end());
-        if (j->threads.empty())
-        {
-            // Beside the main thread, the texture uploads and the optimizer.
-            const u32 cores = std::thread::hardware_concurrency();
-            const u32 count = std::clamp(cores > 2 ? cores - 2 : 1u, 1u, kMaxThreads);
-            for (u32 i = 0; i < count; ++i)
-                j->threads.emplace_back([this] { PrewarmLoop(); });
-        }
-        j->wake.notify_all();
+        SendPrewarm();
     }
     catch (...)
     {
     }
 }
 
-void PipelineCache::PrewarmLoop()
+// The queue's lock is held. Filler work while the level loads and plays, beside the main thread, the texture uploads and
+// the optimizer.
+void PipelineCache::SendPrewarm()
 {
-    // Below the game's threads: filler work while the level loads and plays.
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-    SetThreadDescription(GetCurrentThread(), L"xrVulkan pipeline prewarm");
-    t_prewarm = true;
     Journal* j = m_journal;
-    for (;;)
+    std::erase_if(j->jobs, [](const TaskHandle job) { return TaskScheduler->IsFinished(job); });
+    const size_t threads = TaskScheduler->GetWorkersCount();
+    const size_t most = std::clamp<size_t>(threads > 2 ? threads - 2 : 1, 1, kMaxAtOnce);
+    for (; !j->stop && !j->queue.empty() && j->busy < most; ++j->busy)
     {
-        u64 key = 0;
-        {
-            std::unique_lock lock(j->queueLock);
-            j->wake.wait(lock, [&] { return j->stop || !j->queue.empty(); });
-            if (j->stop)
-                return;
-            key = j->queue.front();
-            j->queue.pop_front();
-            ++j->busy;
-        }
-        PrewarmOne(key);
-        // The pass's counters are read under the lock that resets them for the next pass. Nothing is saved here: a
-        // pass may end in play, where reading the cache would hold up the contexts' pipelines; the precache's end and
-        // the shutdown save.
-        u32 counts[5]{};
-        double ms = 0;
-        {
-            std::lock_guard lock(j->queueLock);
-            if (--j->busy || !j->queue.empty() || j->stop)
-                continue;
-            counts[0] = j->passQueued;
-            counts[1] = j->built.load();
-            counts[2] = j->ready.load();
-            counts[3] = j->missing.load();
-            counts[4] = j->refused.load();
-            ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - j->passStart).count();
-        }
-        Log("* pipeline prewarm: %u pipelines in %.0f ms (%u built, %u made already, %u without their shaders, %u refused)",
-            counts[0], ms, counts[1], counts[2], counts[3], counts[4]);
+        j->jobs.push_back(TaskScheduler->AddJob(
+            JobPriority::Normal, "pipeline prewarm", [this, key = j->queue.front()] { PrewarmNext(key); }));
+        j->queue.pop_front();
     }
+}
+
+void PipelineCache::PrewarmNext(u64 key)
+{
+    Journal* j = m_journal;
+    if (!j->stop)
+    {
+        t_prewarm = true;
+        PrewarmOne(key);
+        t_prewarm = false;
+    }
+    // The pass's counters are read under the lock that resets them for the next pass. Nothing is saved here: a pass may
+    // end in play, where reading the cache would hold up the contexts' pipelines; the precache's end and the shutdown
+    // save.
+    u32 counts[5]{};
+    double ms = 0;
+    {
+        std::lock_guard lock(j->queueLock);
+        --j->busy;
+        SendPrewarm();
+        if (j->busy || j->stop)
+            return;
+        counts[0] = j->passQueued;
+        counts[1] = j->built.load();
+        counts[2] = j->ready.load();
+        counts[3] = j->missing.load();
+        counts[4] = j->refused.load();
+        ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - j->passStart).count();
+    }
+    Log("* pipeline prewarm: %u pipelines in %.0f ms (%u built, %u made already, %u without their shaders, %u refused)",
+        counts[0], ms, counts[1], counts[2], counts[3], counts[4]);
 }
 
 void PipelineCache::PrewarmOne(u64 key)

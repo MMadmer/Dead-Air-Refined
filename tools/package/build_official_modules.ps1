@@ -8,7 +8,7 @@
 param(
     [Parameter(Mandatory)]
     [string]$Out,
-    [string]$Editor = "D:\Games\XFined-Editor\Bin\x64\Release\Grizzly-Cmd.exe",
+    [string]$Editor = (& "$PSScriptRoot\..\place.ps1" editor),
     [switch]$List
 )
 

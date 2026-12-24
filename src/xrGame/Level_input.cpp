@@ -17,7 +17,7 @@
 
 #include "Actor.h"
 #include "HudItem.h"
-#include "holder_custom.h"
+#include "seats/Seat.h"
 #include "GameUI.h"
 #include "ui/UIDialogWnd.h"
 #include "xrEngine/xr_input.h"
@@ -94,22 +94,25 @@ void let_go(int key)
         entity->IR_OnKeyboardRelease(use.action);
 }
 
-// While the player aims or drives, a key may have an action of its own.
-EKeyContext key_context()
+// While the player aims or sits in a seat, a key may have an action of its own; kNOTBINDED: it has none now.
+EGameActions own_action(const int key)
 {
     const CActor* actor = smart_cast<CActor*>(Level().CurrentEntity());
     if (!actor || !CurrentGameUI() || CurrentGameUI()->TopInputReceiver())
-        return EKeyContext::Undefined;
-    if (const CHolderCustom* seat = actor->Holder())
-        return seat->KeyContext();
-    return actor->IsZoomAimingMode() ? EKeyContext::Aim : EKeyContext::Undefined;
+        return kNOTBINDED;
+    if (const Seat* const seat = actor->sitting().seat())
+    {
+        const EGameActions action = GetBindedAction(key, EKeyContext::Vehicle);
+        if (action != kNOTBINDED && seat->answers(action))
+            return action;
+    }
+    return actor->IsZoomAimingMode() ? GetBindedAction(key, EKeyContext::Aim) : kNOTBINDED;
 }
 
 void press_key(int key)
 {
     let_go(key);
-    const EKeyContext context = key_context();
-    const EGameActions own = context == EKeyContext::Undefined ? kNOTBINDED : GetBindedAction(key, context);
+    const EGameActions own = own_action(key);
     const bool is_own = own != kNOTBINDED;
     s_keys[key] = { is_own ? PlainAction(own) : GetBindedAction(key), true, is_own };
 }

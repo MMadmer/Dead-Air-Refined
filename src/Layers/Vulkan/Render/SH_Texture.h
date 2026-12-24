@@ -15,24 +15,6 @@ struct DaTextureRequest;
 class CTexture : public xr_resource_named
 {
 public:
-    enum	MaxTextures
-    {
-        //	Actually these values are 128
-        mtMaxPixelShaderTextures = 16,
-        mtMaxVertexShaderTextures = 16,
-        mtMaxGeometryShaderTextures = 16,
-        mtMaxHullShaderTextures = 16,
-        mtMaxDomainShaderTextures = 16,
-        mtMaxComputeShaderTextures = 16,
-        mtMaxCombinedShaderTextures =
-        mtMaxPixelShaderTextures
-        + mtMaxVertexShaderTextures
-        + mtMaxGeometryShaderTextures
-        + mtMaxHullShaderTextures
-        + mtMaxDomainShaderTextures
-        + mtMaxComputeShaderTextures
-    };
-
     //	Since up to 128 unique textures are allowed,
     //	distance between enum values should be at least 128
     enum ResourceShaderType //	Don't change this since it's hardware-dependent
@@ -46,6 +28,22 @@ public:
         rstCompute = rstDomain + 256,
         rstInvalid = rstCompute + 256
     };
+
+    // The stage and the register a load id names.
+    struct Slot
+    {
+        gvk::Stage stage;
+        u32 index;
+    };
+    static Slot slot_of(u32 id)
+    {
+        VERIFY(id < rstInvalid);
+        if (id < rstVertex)
+            return {gvk::Stage::PS, id};
+        constexpr gvk::Stage stages[]{
+            gvk::Stage::VS, gvk::Stage::GS, gvk::Stage::HS, gvk::Stage::DS, gvk::Stage::CS};
+        return {stages[(id - rstVertex) / 256], (id - rstVertex) % 256};
+    }
 
 public:
     void apply_load(CBackend& cmd_list, u32 stage);
@@ -96,7 +94,8 @@ public:
     gvk::ShaderResourceView* get_SRView() const { return m_pSRView; }
     // The video memory of its surface.
     u64 VideoBytes() const;
-    static u32 get_slice_epoch();
+    // Another value whenever the surface or the slice of any texture changed: a list bound before that is looked at again.
+    static u32 view_epoch();
 
     ImTextureID GetImTextureID()
     {
@@ -138,7 +137,7 @@ public:
     // A draw this frame needs the chain from the mip of larger side `top` (the scene's gathering, any thread).
     void stream_want(u32 top) const;
     // A level above the bound one, or of the first file on its way, is asked for unless one as large is already.
-    void stream_ask(u32 top) const;
+    void stream_ask(u32 top, Assets::Priority priority = Assets::Priority::Visible) const;
 
 private:
     [[nodiscard]] BOOL desc_valid() const
@@ -187,7 +186,6 @@ public: //	Public class members (must be encapsulated further)
     };
 
     int curr_slice{ -1 };
-    int last_slice{ -1 };
     // The frame a pass last bound it (the memory census's idle textures).
     mutable std::atomic<u32> m_bound_frame{0};
     // Mip streaming: 1 while its chain streams (0 not streamed, or pinned).

@@ -1,36 +1,34 @@
 #pragma once
 
+#include "Layers/Vulkan/Backend/StateUtils.h"
+#include "EditedState.h"
+
 namespace xray::render
 {
+// The fixed states of a context: a pass sets its three objects, the calls below change one thing of them until the next
+// pass, and Apply brings the result to the context right before a draw.
 class CStateManager
 {
 public:
-    explicit CStateManager(CBackend& cmd_list_in);
-    ~CStateManager();
+    explicit CStateManager(CBackend& cmd_list_in) : cmd_list(cmd_list_in) {}
 
-    //	Set all states to default
+    // Nothing is known of what the context has.
     void Reset();
-    //	Sends states to the layer, creates new state objects if necessary
+    // Before the device goes.
+    void OnDeviceDestroy();
     void Apply();
 
-    //	Unmaps all constant bindings.
-    void UnmapConstants();
+    void UnmapConstants() { m_cAlphaRef = nullptr; }
 
-    //	Set appropriate state. The fastest method. Prefer this code.
-    void SetRasterizerState(gvk::RasterizerState* pRState);
-    void SetDepthStencilState(gvk::DepthStencilState* pDSState);
-    void SetBlendState(gvk::BlendState* pBlendState);
-    void SetStencilRef(u32 uiStencilRef);
-    void SetAlphaRef(u32 uiAlphaRef);
+    void SetRasterizerState(gvk::RasterizerState* state);
+    void SetDepthStencilState(gvk::DepthStencilState* state) { m_depth.set(state); }
+    void SetBlendState(gvk::BlendState* state) { m_blend.set(state); }
+    void SetStencilRef(u32 ref);
+    void SetAlphaRef(u32 ref);
 
     void BindAlphaRef(R_constant* C);
 
-    //	The slowest (but finer) method
-    //	Can create state objects in runtime
-    //	These functions accept only DX9 style constants
-    //	Don't use these directly. Only via RCache to allow it
-    //	to route calls to DX9
-    //	TODO: replace u32 with appropriate DX9 enums to avoid confusion
+    // The numbers of the calls below are Direct3D 9's.
     void SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 WriteMask, u32 Fail, u32 Pass, u32 ZFail);
     void SetDepthFunc(u32 Func);
     void SetDepthEnable(u32 Enable);
@@ -39,71 +37,42 @@ public:
     void SetColorWriteEnable(u32 RenderTarget, u32 WriteMask);
     void SetCullMode(u32 Mode);
     void SetFillMode(u32 Mode);
-    void SetMultisample(u32 Enable);
-    void SetSampleMask(u32 Mask);
-
     void EnableScissoring(BOOL bEnable = TRUE);
 
-    //	Functions which override value even if new state was set up.
-    //	Reset value to current state's value if override is disabled.
-    void OverrideScissoring(bool bOverride = true, BOOL bValue = TRUE);
-    //	Hardware depth bias on every rasterizer state while shadow casters draw (off = the states' own).
+    // What holds over every pass until it is taken back; then the state is the pass's own again.
+    void OverrideScissoring(bool bOverride, BOOL bValue = TRUE);
+    // The depth bias shadow casters are drawn with.
     void OverrideDepthBias(bool bOverride, INT bias = 0, float slope = 0.f, float clamp = 0.f);
-    //	Counter-clockwise front faces on every rasterizer state, each state's cull mode kept: the draws of a
-    //	mirrored world matrix (off = the states' own clockwise front).
+    // Counter-clockwise front faces, each state's cull mode kept: the draws of a mirrored world matrix.
     void OverrideFrontCCW(bool bOverride);
     bool FrontCCWOverridden() const { return m_bOverrideFrontCCW; }
 
 private:
-    void ValidateRDesc();
-    void ApplyDepthBias();
-    void ApplyFrontFace();
-    void ValidateDSDesc();
-    void ValidateBDesc();
+    struct Device
+    {
+        template <class Desc>
+        static void defaults(Desc& desc) { StateUtils::ResetDescription(desc); }
+        template <class Desc>
+        static auto make(const Desc& desc) { return StateUtils::MakeState(desc); }
+    };
 
-private:
-    //	All states are supposed to live along all application lifetime
-    gvk::RasterizerState* m_pRState; //	Weak link
-    gvk::DepthStencilState* m_pDepthStencilState; //	Weak link
-    gvk::BlendState* m_pBlendState; //	Weak link
+    void PutDepthBias(INT bias, float slope, float clamp);
 
-    u32 m_uiStencilRef;
-    u32 m_uiAlphaRef;
+    EditedState<gvk::RasterizerState, gvk::RasterizerDesc, Device> m_raster;
+    EditedState<gvk::DepthStencilState, gvk::DepthStencilDesc, Device> m_depth;
+    EditedState<gvk::BlendState, gvk::BlendDesc, Device> m_blend;
 
-    //	If will need more constants create support class instead
-    R_constant* m_cAlphaRef;
+    u32 m_uiStencilRef{};
+    u32 m_uiAlphaRef{};
+    R_constant* m_cAlphaRef{};
 
-    //	Appropriate state should be applied
-    bool m_bRSNeedApply;
-    bool m_bDSSNeedApply;
-    bool m_bBSNeedApply;
-
-    //	Appropriate state is invalid.
-    //	Get a new state from cache by description before apply.
-    bool m_bRSChanged;
-    bool m_bDSSChanged;
-    bool m_bBSChanged;
-
-    //	Appropriate description is invalid.
-    //	Init description before changing.
-    bool m_bRDInvalid;
-    bool m_bDSDInvalid;
-    bool m_bBDInvalid;
-
-    //	Cached state descriptions
-    //	Valid only if *Valid flag is set
-    gvk::RasterizerDesc m_RDesc;
-    gvk::DepthStencilDesc m_DSDesc;
-    gvk::BlendDesc m_BDesc;
-
-    bool m_bOverrideScissoring;
-    BOOL m_bOverrideScissoringValue;
-    bool m_bOverrideDepthBias;
-    INT m_iDepthBias;
-    float m_fSlopeDepthBias;
-    float m_fDepthBiasClamp;
-    bool m_bOverrideFrontCCW;
-    u32 m_uiSampleMask;
+    bool m_bOverrideScissoring{};
+    BOOL m_bOverrideScissoringValue{};
+    bool m_bOverrideDepthBias{};
+    INT m_iDepthBias{};
+    float m_fSlopeDepthBias{};
+    float m_fDepthBiasClamp{};
+    bool m_bOverrideFrontCCW{};
 
     CBackend& cmd_list;
 };

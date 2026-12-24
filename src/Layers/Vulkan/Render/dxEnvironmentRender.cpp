@@ -269,7 +269,7 @@ void dxEnvironmentRender::RenderSky(const env::WeatherFrame& weather, CLensFlare
 
     // Fill index buffer
     u16* pib = RImplementation.Index.Lock(20 * 3, i_offset);
-    CopyMemory(pib, hbox_faces, 20 * 3 * 2);
+    memcpy(pib, hbox_faces, 20 * 3 * 2);
     RImplementation.Index.Unlock(20 * 3);
 
     // Fill vertex buffer
@@ -331,7 +331,7 @@ void dxEnvironmentRender::RenderClouds(const env::WeatherFrame& weather)
 
     // Fill index buffer
     u16* pib = RImplementation.Index.Lock(index_count, i_offset);
-    CopyMemory(pib, faces, index_count * sizeof(u16));
+    memcpy(pib, faces, index_count * sizeof(u16));
     RImplementation.Index.Unlock(index_count);
 
     // Fill vertex buffer

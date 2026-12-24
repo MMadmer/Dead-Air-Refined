@@ -1,10 +1,12 @@
 #pragma once
 #include "firedeps.h"
 
-#include "Include/xrRender/Kinematics.h"
-#include "Include/xrRender/KinematicsAnimated.h"
 #include "actor_defs.h"
+#include "da_hud_hands.h"
+#include "da_hud_lag.h"
 #include "da_hud_obstacle.h"
+
+#include "xrEngine/device.h"
 
 class player_hud;
 class CHudItem;
@@ -25,16 +27,6 @@ inline void hud_unmirror_canvas(Fmatrix& world, const Frect& canvas)
     flip.c.x = canvas.x1 + canvas.x2;
     world.mulB_43(flip);
 }
-
-// Where the bones of a hud model were the last two frames, in model space: what a cycle taking
-// over from another cycle is matched against.
-struct hud_pose_trail
-{
-    xr_vector<Fvector> now, before;
-    float dt{};
-    u32 frame{u32(-1)};
-    void capture(IKinematics& model);
-};
 
 struct motion_descr
 {
@@ -73,8 +65,7 @@ struct hud_item_measures
     {
         e_fire_point = (1 << 0),
         e_fire_point2 = (1 << 1),
-        e_shell_point = (1 << 2),
-        e_16x9_mode_now = (1 << 3)
+        e_shell_point = (1 << 2)
     };
 
     Fvector m_hands_offset[2][3]{}; // pos,rot/ normal,aim,GL
@@ -98,18 +89,23 @@ struct hud_item_measures
     void load_inertion_params(const shared_str& sect_name);
     void update(Fmatrix& attach_offset);
 
+    // How the hands come after a turn of the view, and what looking up and down does to them.
     struct inertion_params
     {
-        float m_pitch_offset_r;
-        float m_pitch_offset_n;
-        float m_pitch_offset_d;
-        float m_pitch_low_limit;
-        float m_origin_offset;
-        float m_origin_offset_aim;
-        float m_tendto_speed;
-        float m_tendto_speed_aim;
+        // Metres a radian of pitch: to the left, up, nearer to the eye.
+        float m_pitch_offset_r{};
+        float m_pitch_offset_n{};
+        float m_pitch_offset_d{ 0.02f };
+        // The least pitch the way up is worked out from.
+        float m_pitch_low_limit{ -PI };
+        // Metres of the origin for a whole length of delay, at the hip and in the sights: the lesser, the wider the hands go.
+        float m_origin_offset{ -0.05f };
+        float m_origin_offset_aim{ -0.03f };
+        // Shares of the delay that are made up in a second.
+        float m_tendto_speed{ 5.f };
+        float m_tendto_speed_aim{ 8.f };
     };
-    inertion_params m_inertion_params; //--#SM+#--
+    inertion_params m_inertion_params;
 };
 
 struct attachable_hud_item
@@ -128,7 +124,7 @@ struct attachable_hud_item
 
     // runtime positioning
     Fmatrix m_attach_offset{};
-    Fmatrix m_item_transform{};
+    Fmatrix m_item_transform{ Fidentity }; // as the hud placed the item last (player_hud::pose)
 
     player_hud_motion_container m_hand_motions;
 
@@ -143,7 +139,9 @@ struct attachable_hud_item
     [[nodiscard]]
     bool cycle_missing(const shared_str& anm_name_b) const;
 
-    void update(bool bForce);
+    void advance();
+    // The place and the bones of the item on the hands as they stand now. Part of player_hud::pose.
+    void pose();
     void update_hud_additional(Fmatrix& trans);
 
     void setup_firedeps(firedeps& fd);
@@ -165,20 +163,22 @@ public:
     Fvector& hands_offset_pos();
     Fvector& hands_offset_rot();
 
-    // props
-    u32 m_upd_firedeps_frame{ u32(-1) };
-    void tune(Ivector values);
     u32 anim_play(const shared_str& anim_name, BOOL bMixIn, const CMotionDef*& md, u8& rnd);
 };
 
-class player_hud
+class player_hud final : public CUIResetNotifier
 {
 public:
     player_hud() = default;
-    ~player_hud();
+    ~player_hud() override;
+    void OnUIReset() override;
     void load(const shared_str& model_name);
     void load_default() { load("actor_hud_05"); };
+    // The view of this frame. Nothing is posed by it.
     void update(const Fmatrix& trans);
+    // Brings the hands and all they hold to where they are now. Once a frame, after everything that moves them; whoever
+    // needs a place earlier asks here, and it is worked out again only when something has changed after that.
+    void pose();
     // The hands and what they hold; owner: whose they are.
     void scene_parts(IRenderable& owner, SceneParts& hands) const;
     void render_item_ui() const;
@@ -190,7 +190,7 @@ public:
     const shared_str& section_name() const { return m_sect_name; }
     // The rig every non-monolithic item's cycles are bound against. Read-only, for the state
     // dump: when the hands hold nothing playable, the first question is which rig is loaded.
-    IKinematicsAnimated* hands_model() const { return m_model; }
+    IKinematicsAnimated* hands_model() const { return m_hands.model(); }
     attachable_hud_item* create_hud_item(const shared_str& sect);
     // The player has got an item with that hud section, or an outfit with those hands: the model is read before it is put
     // to use.
@@ -215,13 +215,7 @@ public:
 
     void calc_transform(u16 attach_slot_idx, const Fmatrix& offset, Fmatrix& result) const;
 
-    // The hands are TWO copies of one model: the right half (m_model, left arm hidden) and the
-    // left half (m_model_2, right arm hidden), each with its own matrix, seat and cycles. That
-    // is what lets a one-hand scene take one hand while the weapon keeps the other, seated where
-    // its own section puts it. pid 0 = both, 1 = left, 2 = right; script_anim bypasses the
-    // ownership lock a running scene holds on a hand.
-    void play_blend(u16 pid, const MotionID& M, BOOL bMixIn, float speed, bool script_anim, float start_time = 0.f);
-    // Seat of a half: 0 = right, 1 = left. Without its own item a half takes the other's seat;
+    // Seat of a hand: 0 = right, 1 = left. Without its own item a hand takes the other's seat;
     // with no item at all, the scene's.
     Fvector attach_pos(u8 part) const;
     Fvector attach_rot(u8 part) const;
@@ -245,22 +239,22 @@ public:
         rot = m_scene_item_rot;
         scale = m_scene_item_scale;
     }
-    void tune(Ivector values);
     u32 motion_length(const MotionID& M, const CMotionDef*& md, float speed, IKinematicsAnimated* itemModel) const;
     u32 motion_length(const shared_str& anim_name, const shared_str& hud_name, const CMotionDef*& md);
     void OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd) const;
 
 private:
     void load_ancors();
-    void update_inertion(Fmatrix& trans) const;
-    void update_additional(Fmatrix& trans) const;
+    void release_hands();
+    [[nodiscard]]
+    Fmatrix hand_place(u8 hand) const;
+    void play_on_hands(u8 hand, const MotionID& motion, bool mix, float speed, float start);
+    void update_inertion(Fmatrix& trans);
+    void read_scene_seat();
     bool inertion_allowed() const;
     void scene_item_release();
-    // The scene item's matrix: the grip bone of the half that plays, plus the section's own
-    // seat. Shared by the frame update and the scene's first frame.
+    // The scene item's matrix: the grip bone of the hand that plays, plus the section's own seat.
     void scene_item_calc_transform();
-    // Everything the frame update does for a scene, done once at the moment it starts.
-    void scene_first_frame();
     // A hands model change: the scene's cycle is laid on the new hands where it left off, or the
     // scene ends when they do not carry it.
     void scene_rebind();
@@ -269,15 +263,13 @@ private:
 private:
     shared_str m_sect_name;
 
-    Fmatrix m_attach_offset{};
-
-    Fmatrix m_transform{ Fidentity };
-    IKinematicsAnimated* m_model{};
-    IKinematicsAnimated* m_model_2{};
-    hud_pose_trail m_trail, m_trail_2;
+    hud_hands m_hands;
+    // The view of the last update, and the same with what the item of each hand adds to it.
+    Fmatrix m_view{ Fidentity };
+    Fmatrix m_hand_view[2]{ Fidentity, Fidentity };
+    // Something has changed since the hands were posed.
+    bool m_pose_due{};
     float m_cycle_start{};
-    Fmatrix m_transform_2{ Fidentity };
-    Fmatrix m_attach_offset_2{};
 
     // Scene state. Motion sets are cached per section: loading walks the config and looks each
     // cycle up in the hands model, and a section is played on every climb or bite.
@@ -287,23 +279,20 @@ private:
     u32 m_scene_id{};
     u32 m_scene_serial{};
     // What the scene plays, kept to lay it again on other hands: section, cycle, the variant the
-    // cycle picked, the partition, the speed and the moment its frame zero would have been.
+    // cycle picked, the hands, the speed and the moment its frame zero would have been.
     shared_str m_scene_sect;
     shared_str m_scene_anim;
     shared_str m_scene_motion;
-    u16 m_scene_part{};
+    u8 m_scene_plays{ hud_hands::none };
     float m_scene_speed{ 1.f };
     u32 m_scene_started{};
     Fvector m_scene_hands_pos{};
     Fvector m_scene_hands_rot{}; // degrees
-    bool m_scene_one_hand{};
-    // The hand the scene owns: 0 right, 1 left, 2 both, u8(-1) none. While owned, the items'
-    // cycles skip it. The seat of the owned hand slides toward the scene seat (k 0..1); the hand
-    // whose seat slides is remembered apart, because ownership ends at once while the seat still
-    // returns for a moment - to the same hand.
-    u8 m_scene_hand{ u8(-1) };
+    // The hand the scene owns. While owned, the items' cycles skip it. The seat of the owned hand
+    // slides toward the scene seat (k 0..1): ownership ends at once while the seat still returns
+    // for a moment - of the hand the scene plays on.
+    u8 m_scene_hand{ hud_hands::none };
     float m_scene_seat_k{};
-    u8 m_scene_hand_seat{ 1 };
     // The scene item (a bottle, a bag): owned here, created on play, deleted on stop. The
     // animated view may be null: a model without motions is held still.
     IRenderVisual* m_scene_item_visual{};
@@ -318,11 +307,10 @@ private:
     bool m_scene_item_root_lock{ true };
     bool m_scene_item_lead_gun{};
     Fmatrix m_scene_item_transform{};
-    // The camera matrix of the last update, before any item's own additions: a scene starts
-    // after that update and needs a base for its first frame.
-    Fmatrix m_last_cam_trans{ Fidentity };
 
-    // Bones are the same in both copies (one model), so one anchor list serves both.
+    hud_lag m_lag;
+    u32 m_updated{}; // the time of the last update
+
     xr_vector<u16> m_ancors;
     attachable_hud_item* m_attached_items[2]{};
     xr_flat_hash_map<shared_str, attachable_hud_item*> m_pool;

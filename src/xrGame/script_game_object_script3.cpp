@@ -25,7 +25,9 @@
 #include "action_planner.h"
 #include "helicopter.h"
 #include "HangingLamp.h"
-#include "holder_custom.h"
+#include "Common/world/ControlIntent.h"
+#include "seats/Seat.h"
+#include "seats/SeatScript.h"
 #include "script_zone.h"
 #include "relation_registry.h"
 #include "GameTask.h"
@@ -112,9 +114,6 @@ luabind::class_<CScriptGameObject>& script_register_game_object2(luabind::class_
                               bool fire_object))(&CScriptGameObject::set_sight))
         .def("set_sight", (void (CScriptGameObject::*)(CScriptGameObject * object_to_look, bool torso_look,
                               bool fire_object, bool no_pitch))(&CScriptGameObject::set_sight))
-        //		.def("set_sight",					(void (CScriptGameObject::*)(const MemorySpace::CMemoryInfo *memory_object,
-        //bool
-        // torso_look))(&CScriptGameObject::set_sight))
 
         // object handler
         .def("set_item", (void (CScriptGameObject::*)(MonsterSpace::EObjectAction))(&CScriptGameObject::set_item))
@@ -433,8 +432,8 @@ luabind::class_<CScriptGameObject>& script_register_game_object2(luabind::class_
         .def("get_hanging_lamp", &CScriptGameObject::get_hanging_lamp)
         .def("get_bone_id", &CScriptGameObject::get_bone_id)
         .def("get_physics_shell", &CScriptGameObject::get_physics_shell)
-        .def("get_holder_class", &CScriptGameObject::get_custom_holder)
-        .def("get_current_holder", &CScriptGameObject::get_current_holder)
+        .def("get_holder_class", &SeatScript::holder_of)
+        .def("get_current_holder", &SeatScript::current_holder)
         // usable object
         .def("set_tip_text", &CScriptGameObject::SetTipText)
         .def("set_tip_text_default", &CScriptGameObject::SetTipTextDefault)
@@ -550,9 +549,17 @@ luabind::class_<CScriptGameObject>& script_register_game_object2(luabind::class_
 
         // Alundaio: Extended exports
         // For Car
-        .def("attach_vehicle", &CScriptGameObject::AttachVehicle)
-        .def("detach_vehicle", &CScriptGameObject::DetachVehicle)
-        .def("get_attached_vehicle", &CScriptGameObject::GetAttachedVehicle)
+        .def("attach_vehicle", &SeatScript::attach_vehicle)
+        .def("detach_vehicle", &SeatScript::detach_vehicle)
+        .def("get_attached_vehicle", &SeatScript::attached_vehicle)
+
+        // Seats
+        .def("take_seat", &SeatScript::take_seat)
+        .def("leave_seat", &SeatScript::leave_seat)
+        .def("order_seat", &SeatScript::order_seat)
+        .def("seat_index", &SeatScript::seat_index)
+        .def("seat_count", &SeatScript::seat_count)
+        .def("seat_occupant", &SeatScript::seat_occupant)
 
         .def("reset_bone_protections", &CScriptGameObject::ResetBoneProtections)
         .def("iterate_feel_touch", &CScriptGameObject::IterateFeelTouch)
@@ -612,7 +619,7 @@ luabind::class_<CScriptGameObject>& script_register_game_object2(luabind::class_
         .def("cast_GameObject", &ObjectCast<CGameObject>)
         .def("cast_Car", &ObjectCast<CCar>)
         .def("cast_Heli", &ObjectCast<CHelicopter>)
-        .def("cast_HolderCustom", &ObjectCast<CHolderCustom>)
+        .def("cast_HolderCustom", &SeatScript::cast_holder)
         .def("cast_EntityAlive", &ObjectCast<CEntityAlive>)
         .def("cast_InventoryItem", &ObjectCast<CInventoryItem>)
         .def("cast_InventoryOwner", &ObjectCast<CInventoryOwner>)

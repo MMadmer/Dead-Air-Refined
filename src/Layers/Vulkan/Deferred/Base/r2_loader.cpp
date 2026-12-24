@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "piece_approach.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "xrCore/FMesh.hpp"
@@ -159,6 +160,7 @@ void CRender::ForgetLevel()
     Models->OnLevelLoad();
     Resources->BeginLevelTextureTracking();
     Resources->DeferredLoad(TRUE);
+    PSLibrary.OnLevelLoad();
 }
 
 void CRender::LoadShaders(IReader& fs)
@@ -943,8 +945,9 @@ namespace
 constexpr u32 piece_format_version = 1;
 constexpr u32 piece_roots_chunk = 32;
 constexpr u16 piece_sector_auto = 0xFFFF;
-// A piece loads nearer than the far plane plus its radius plus the margin and leaves a quarter beyond that,
-// attached for piece_keep_ms at least; the distances are looked at every piece_check_frames.
+// A piece loads when the camera comes, while the piece is read, nearer than the far plane plus its radius plus the margin
+// (PieceApproach), and leaves a quarter beyond that, attached for piece_keep_ms at least; the distances are looked at every
+// piece_check_frames.
 constexpr float piece_margin = 50.f;
 constexpr float piece_leave_factor = 1.25f;
 constexpr u32 piece_keep_ms = 5000;
@@ -1045,6 +1048,7 @@ struct CRender::LevelPieces
         u32 attached_at{};
         u32 buffers{};
         Assets::Ticket asked; // of the loaders
+        u32 asked_at{}; // by the device's continual time
         Load* load{}; // read, to be made
         PieceTables tables;
         xr_vector<overlay_visual> links; // a root and the sector root it hangs on
@@ -1056,6 +1060,7 @@ struct CRender::LevelPieces
     u32 ready_frame{}; // when the first of them was read
     u32 next_check{};
     bool first_frame{true};
+    PieceApproach approach;
 };
 
 namespace
@@ -1123,7 +1128,7 @@ bool piece_parse_geom(PieceGeom& geom, bool fast, CRender::PieceTables& tables, 
     {
         VertexElement dcl[gvk::MAX_DECL_LENGTH + 1]{};
         const size_t avail = std::min<size_t>(decl_bytes, size_t(vb->elapsed()));
-        CopyMemory(dcl, vb->pointer(), avail);
+        memcpy(dcl, vb->pointer(), avail);
         const u32 length = GetDeclLength(dcl);
         if (length == 0 || (length + 1) * sizeof(VertexElement) > avail)
         {
@@ -1605,15 +1610,12 @@ private:
     PieceLoad* m_load;
 };
 
-void piece_ask(CRender::LevelPieces& pieces, u32 index, Assets::Priority priority, float distance = 0.f)
+void piece_ask(CRender::LevelPieces& pieces, u32 index, Assets::Order order)
 {
-    pieces.pieces[index]->asked = Assets::lane().add(std::make_unique<PieceWork>(pieces, index),
-        {.priority = priority, .need = -distance, .owner = &pieces});
-}
-
-bool piece_absent(const PieceState& piece)
-{
-    return !piece.attached && !piece.failed && !piece.load && !Assets::lane().pending(piece.asked);
+    PieceState& piece = *pieces.pieces[index];
+    order.owner = &pieces;
+    piece.asked = Assets::lane().add(std::make_unique<PieceWork>(pieces, index), order);
+    piece.asked_at = Device.dwTimeContinual;
 }
 } // namespace
 
@@ -1648,7 +1650,7 @@ IReader* CRender::PieceTextureRead(pcstr path) const
     if (!xms_read_physical(path, bytes))
         return nullptr;
     u8* data = xr_alloc<u8>(bytes.size());
-    CopyMemory(data, bytes.data(), bytes.size());
+    memcpy(data, bytes.data(), bytes.size());
     return xr_new<PieceFileReader>(data, bytes.size());
 }
 
@@ -1744,7 +1746,7 @@ void CRender::LoadPieces()
     // What is not streamed loads with the level; the rest at the first frame, where the camera stands.
     for (u32 i = 0; i < m_pieces->pieces.size(); ++i)
         if (!m_pieces->pieces[i]->stream || !ps_r__pieces_stream)
-            piece_ask(*m_pieces, i, Assets::Priority::Blocking);
+            piece_ask(*m_pieces, i, {Assets::Priority::Blocking});
     Assets::lane().finish_all_of(m_pieces);
     xr_vector<u32> read = std::exchange(m_pieces->ready, {});
     std::sort(read.begin(), read.end());
@@ -1916,7 +1918,7 @@ void CRender::PiecesFrame()
         if (!ps_r__pieces_stream || !piece.stream)
             return true;
         const float reach = far_plane + piece.radius + piece_margin;
-        const float distance = camera.distance_to(piece.center);
+        const float distance = P.approach.nearest(piece.center);
         if (!piece.attached)
             return distance < reach;
         return distance <= reach * piece_leave_factor || now - piece.attached_at < piece_keep_ms;
@@ -1931,6 +1933,7 @@ void CRender::PiecesFrame()
     {
         P.next_check = Device.dwFrame + piece_check_frames;
         P.first_frame = false;
+        P.approach.look(camera, Device.dwTimeContinual);
         for (u32 i = 0; i < P.pieces.size(); ++i)
         {
             LevelPieces::Piece& piece = *P.pieces[i];
@@ -1940,10 +1943,18 @@ void CRender::PiecesFrame()
                     leaving.push_back(i);
                 Assets::lane().drop(piece.asked);
             }
-            else if (piece_absent(piece))
+            else if (!piece.attached && !piece.failed && !piece.load)
             {
-                piece_ask(P, i, first ? Assets::Priority::Blocking : Assets::Priority::Announced,
-                    camera.distance_to(piece.center) - piece.radius);
+                // A hole in the picture goes before what is still to come into it, by its size there. What is on its way
+                // moves forward with the camera.
+                const float distance = P.approach.nearest(piece.center);
+                Assets::Order order{Assets::Priority::Announced, piece.radius - distance};
+                if (visible(piece))
+                    order = {Assets::Priority::Missing, da_screen_pixels(piece.radius, _sqr(distance))};
+                if (first)
+                    order.priority = Assets::Priority::Blocking;
+                if (!Assets::lane().raise(piece.asked, order))
+                    piece_ask(P, i, order);
             }
         }
         // The first frame of the level takes every piece it can see at once: the level starts whole.
@@ -1960,10 +1971,13 @@ void CRender::PiecesFrame()
         {
             for (const u32 i : P.ready)
             {
-                if (wanted(*P.pieces[i]))
+                LevelPieces::Piece& piece = *P.pieces[i];
+                if (!first)
+                    P.approach.came(piece.asked_at, Device.dwTimeContinual);
+                if (wanted(piece))
                     arriving.push_back(i);
                 else
-                    piece_free_load(P.pieces[i]->load);
+                    piece_free_load(piece.load);
             }
             P.ready.clear();
         }

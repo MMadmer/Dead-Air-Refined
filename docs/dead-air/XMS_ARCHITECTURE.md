@@ -17,7 +17,7 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 | P2 xms Lua core | implemented | `src/xrGame/xms_game.cpp`: `xms_native_*` natives + the embedded bootstrap (`xms.require`, `xms.hook` pre/post/around, `xms.registry`, `xms.save_data/load_data`, `xms.story_id`); loose override via `gamedata\scripts\xms.script` |
 | P3 saves | implemented | the `XMS1` manifest + per-mod chunks `0x584D0000|ns` in `.scov` (`xms_game.cpp`, hooks in `save_extension_gameplay.cpp` and `alife_storage_manager.cpp`), unknown-section skip in `alife_object_registry.cpp::get_object`, dangling-children pruning in `alife_storage_manager.cpp::load`. A module's objects and what the game's objects carry of its data in `.scov` (`0x584F|ns`, `0x5845|ns`, `XMK1`), placeholders and the lineage in `.scop`, absent modules kept (`XmsSaves`, §9 item 7). QA: `tools/qa/saves/Run-ModuleSavesQa.ps1` |
 | P4 spawn composer | implemented | `src/xrGame/xms_spawn_composer.cpp` (`CALifeSpawnRegistry::xms_compose`, invoked before `build_story_spawns`), persistent ns/ranges in `xms_registry.ltx` |
-| Console/report | implemented | `xms_list`, `xms_conflicts`, `xms_why <fragment>` (who supplied a file/section/key/name: the overlay map + the ledger) in `console_commands.cpp`; `$app_data_root$\xms_report.json`. The ledger (`XMS::AddConflict`) holds files, config sections and keys, xml patches, the PDA layout, the Player Start and spawn ops, and the names of the whole game two owners took (kind `name`, each with a `! XMS:` line naming both): ids of the xml lists (`xml_str_id_loader.h`: dialogs, info portions, articles, characters, specific characters), string ids one module defines again over another module's (`StringTable.cpp`, kept beside the cache), mode ids (`xms_core.cpp`, `ModeProvider`), console commands (`xms_game.cpp`), item sections (`xms_items.cpp`), level names (`xms_graph_composer.cpp`), story names and smart terrain names of module objects (`xms_spawn_composer.cpp`). See §13.1 |
+| Console/report | implemented | `xms_list`, `xms_conflicts`, `xms_why <fragment>` (who supplied a file/section/key/name: the overlay map + the ledger) in `console_commands.cpp`; `$app_data_root$\xms_report.json`. The ledger (`XMS::AddConflict`) holds files, config sections and keys, xml patches, the PDA layout, the Player Start and spawn ops, and the names of the whole game two owners took (kind `name`, each with a `! XMS:` line naming both): ids of the xml lists (`definitions.cpp`: dialogs, info portions, articles, characters, specific characters, tasks), string ids one module defines again over another module's (`StringTable.cpp`, kept beside the cache), mode ids (`xms_core.cpp`, `ModeProvider`), console commands (`xms_game.cpp`), item sections (`xms_items.cpp`), level names (`xms_graph_composer.cpp`), story names and smart terrain names of module objects (`xms_spawn_composer.cpp`). See §13.1 |
 | Module console commands | implemented | `[commands]` `name = <script>.<function>` + `[command.<name>]` help/args/cheat, parsed into `Module::commands` (`xms_core.cpp`); `XmsGame::RegisterModuleCommands` (`xms_game.cpp`, called last in `xrGameModule::initialize`) adds a `CCC_ModuleCommand` per command - a name the game or an earlier module has is refused with a log line - which calls the function under `lua_pcall` with a traceback handler as `(args, module, command)`, prints a returned string (UTF-8 converted to cp1251), refuses a `cheat` outside `DEV_DEBUG`, runs it under the Script origin of protected mode and stops self-nesting at 8; `xms.command_args` splits the text. QA: `Run-NqQa.ps1 -Scenario Commands`. Contract: MODDING.md, "Console commands" |
 | Composed pSettings cache | deferred | an optimization, the format does not block it |
 | Game modes | implemented | `Module::mode` gates the module's spawn/graph contribution, `mode=` on individual .xspawn ops; `[provides_mode]` declares a new mode; Lua `xms.set_modes/active_modes/mode_active/known_modes`; console `xms_modes`; active modes persist in the `.scov` manifest and are restored on load BEFORE composition. Config patches are not mode-gated (they are composed before the mode is chosen) — documented. `ModuleApplies` semantics: `mode=<id>, <id>...` — one of them is active, `plain` among them being the plain game (an empty active-mode set); **no `mode=` — the plain game only**; a module with `[provides_mode]` is gated by its own mode and by the ones its `mode=` names; `mode=*` — everywhere. `ModuleRunsIn(m, mode)` asks the same of a game not started yet (the new-game screen's world choices). Ability `mode-lists` |
@@ -30,7 +30,7 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 | P6 AI map | implemented (experimental) | `overlay.aimap` appends NodeCompressed13 nodes to a heap copy of the array; every lookup by a place goes through one index of the grid's cells, which needs no order of the array; the cross-table clamps on OOB nodes. Limitation: packed positions must land on the level's base grid |
 | P6 level pieces | implemented | `<module>\levels\<level>\pieces\<name>\` (section 8.3): a compiled, lightmapped part of the level's picture with its own shader table, buffers and lightmap pages, hung on the level's sectors and streamed by distance; `CRender::LoadPieces` / `PiecesFrame` / `UnloadPieces` (`r2_loader.cpp`), the same in R4, R5 and R6. The ability `level-pieces` (`ProductVersion.h`). QA: `tools/qa/pieces/Run-PiecesQa.ps1` |
 | P6 visuals | implemented | `<module>\levels\<level>\overlay_visuals.ltx` lists world `.ogf` files (editor export); `CRender::LoadOverlayVisuals` (`r2_loader.cpp`) loads them physically (bypassing the VFS — otherwise last-writer-wins would kill every module's contribution but the last), detects the sector by the visual's center and push_backs into the root's `children`; the root's box grows **only** when the overlay actually exceeds it (otherwise the sector's base geometry loses fcvInside); `UnloadOverlayVisuals` detaches and frees on `level_Unload`. Section keys: `file` (required), `mode` (an extra mode gate), `sector` (a forced id). Skeletons/dynamics are rejected. For small things the alternative is a regular spawn (P4) |
-| Asset descriptions | implemented | `gamedata\textures\**\*.texasset`, `gamedata\sounds\**\*.sndasset`, `gamedata\meshes\**\*.meshasset` of every enabled module, plain Lua data read by `src/xrCore/XMS/xms_luadata.*` (the characters' reader too) into the registry of `xms_assets.*` when the modules are mounted (`* [assets] ...`). Applied by `CTextureDescrMngr::ApplyDescriptions` over the `.thm` files, `CSoundRender_Source::LoadWave` over the `.ogg` comment, and the model's first load: surfaces in `dxRender_Visual::Load`, bones and user data in `CKinematics::Load`, the model's own motions in `CKinematicsAnimated::describe_motions`. The version rule of every asset reader (`UpgradeLuaData`; the PDA's `upgrade` in `xms_pda_layout.script`). The ability `asset-descriptions`. Contract: MODDING.md, "A module's models, textures and sounds". QA of the reader: `GrizzlyTests luadata` |
+| Asset descriptions | implemented | `gamedata\textures\**\*.texasset`, `gamedata\sounds\**\*.sndasset`, `gamedata\sounds\**\*.sndevent`, `gamedata\meshes\**\*.meshasset` of every enabled module, plain Lua data read by `src/xrCore/XMS/xms_luadata.*` (the characters' reader too) into the registry of `xms_assets.*` when the modules are mounted (`* [assets] ...`). Applied by `CTextureDescrMngr::ApplyDescriptions` over the `.thm` files, `CSoundRender_Source::LoadWave` over the `.ogg` comment, a sound event by whatever plays one (`src/xrSound/SoundEvent.*`), and the model's first load: surfaces in `dxRender_Visual::Load`, bones and user data in `CKinematics::Load`, the model's own motions in `CKinematicsAnimated::describe_motions`. The version rule of every asset reader (`UpgradeLuaData`; the PDA's `upgrade` in `xms_pda_layout.script`). The ability `asset-descriptions`. Contract: MODDING.md, "A module's models, textures and sounds". QA of the reader: `GrizzlyTests luadata` |
 
 Runtime implementation notes:
 - Modules live in `<game root>\modules\<id>\` — their OWN folder, not `mods\`. `mods\` is the JSGME folder (the same as `MODS`, case-insensitively): JSGME shows every subfolder there as a mod of its own and "activation" copies it over the game — exactly the merge the module exists to avoid, plus the content applies twice. `mods\` keeps being read (what is already installed must not break), but every module found there logs a warning, and a `mod.ltx` in the game root (the trace of an already performed JSGME install) is reported separately.
@@ -640,19 +640,23 @@ visuals and draw what the views list, so they need nothing. The vegetation's cen
 shrubs and trees, the reeds, the trees' bake) is taken before any piece attaches: a piece's bushes and
 trees draw as models.
 
-**Streaming.** A manager looks at the distances every 8 frames: a piece is wanted while the camera is
-nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.25 times that, after
-5 seconds attached at least. The files are read, checked and the device buffers made by the loaders
-(ASSETS.md), the nearest piece first; its textures come over them too, and a visual is drawn once its
-textures are there; the shaders and visuals are made at the safe point, and the pieces that
-were read are made together - when no other is waiting to be read, when eight wait, or after thirty
-frames - because every change of the tree makes the ray tracing scene and the
-lamps' caches again: a far plane that moved is a few such changes, not one a frame. `stream = false` and the
-console's `r__pieces_stream 0` load the pieces with the level (`CRender::level_Load`'s step after the
-vegetation's census, before the clusters) and keep them; the streamed ones the
-camera can reach when the level starts are loaded in its first frame, all at once, so the level never
-starts with a hole. `level_Unload` lets go of what is still asked for and frees every piece before the level's
-own tables. A level without pieces pays one pointer test a frame.
+**Streaming.** A manager looks at the distances every 8 frames: a piece is wanted while the camera
+is nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.25 times that,
+after 5 seconds attached at least. The distance is the least the camera comes to on the way it goes
+while a piece is read (`PieceApproach`: its speed, and the time pieces have lately taken to come),
+so whoever drives is asked for more of what lies ahead than whoever stands. The files are read,
+checked and the device buffers made by the loaders (ASSETS.md): what should be in the picture
+already first, then the nearest by that distance, and a piece that waits moves forward as the camera
+comes; its textures come over them too, and a visual is drawn once its textures are there; the
+shaders and visuals are made at the safe point, and the pieces that were read are made together -
+when no other is waiting to be read, when eight wait, or after thirty frames - because every change
+of the tree makes the ray tracing scene and the lamps' caches again: a far plane that moved is a few
+such changes, not one a frame. `stream = false` and the console's `r__pieces_stream 0` load the
+pieces with the level (`CRender::level_Load`'s step after the vegetation's census, before the
+clusters) and keep them; the streamed ones the camera can reach when the level starts are loaded in
+its first frame, all at once, so the level never starts with a hole. `level_Unload` lets go of what
+is still asked for and frees every piece before the level's own tables. A level without pieces pays
+one pointer test a frame.
 
 The log: `* [pieces] <level>: N piece(s) found, M streamed`; `* [pieces] <module>/<piece>: attached,
 V visual(s), R root(s), B buffer(s), T texture(s), task X ms, safe point Y ms`; `* [pieces]
@@ -953,11 +957,11 @@ same set and mode — and vice versa. It rests on one invariant: **XMS renumbers
 
 ### 11.1 How this is verified
 
-The rig and the method already exist, nothing to invent — XMS simply adds rows to the existing matrix
-(`TEST_MATRIX.md`), which already runs "Original 0.98b pair without `.scov`" and
-"Refined save in original 0.98b".
+The rig and the method already exist, nothing to invent — XMS simply adds checks to the existing list
+(`TEST_MATRIX.md`); "Original 0.98b pair without `.scov`" and "Refined save in original
+0.98b" are on record in `TEST_RECORD.md`.
 
-**The reference runtime:** `D:\Games\OriginDeadAir\Dead Air` — a clean original 0.98b, x86, 2018
+**The reference runtime:** a clean installation of the original 0.98b, x86, 2018
 binaries; the IDA databases `xrGame.dll.i64` / `xrEngine.exe.i64` sit next to it. The verification
 order is the same as always in this project: **IDA on x86 → CoC ↔ DA 1.0 diff → x64 change**.
 
@@ -1032,7 +1036,7 @@ while the game is composed or a list is first read, never per frame.
 
 | Name | Where | Who keeps it |
 |---|---|---|
-| an id of an xml list: dialog, info portion, article, character, specific character | `xml_str_id_loader.h` (`CXML_IdToIndex::InitInternal`) | the file read first (the order of the config's `files` list), as always; a row only when a module's file is one side - a file's owner is the module whose overlay serves it (`XMS::FileOwner`), a file the game makes of a module's characters included |
+| an id of an xml list: dialog, info portion, article, character, specific character, task | `definitions.cpp` (`read_definitions`) | the file read first (the order of the config's `files` list), as always; a row only when a module's file is one side - a file's owner is the module whose overlay serves it (`XMS::FileOwner`), a file the game makes of a module's characters included |
 | a string id | `StringTable.cpp` | the later module in the load order: the fold order of §5.4, unchanged, with a file the game makes of a module's characters or items folded in as that module's. A row only when the earlier owner is another module - a module replacing the game's text is what the fold is for. The rows ride beside the cached table (cache version 5, with modules only; a game without modules keeps version 4), so a start that reads the cache says them too |
 | a mode id (`[provides_mode]`) | `xms_core.cpp` (`ModeProvider`), `xms.known_modes` | the first module in load order: the new-game screen offers the mode once, with its title; a later module bringing the id still runs in that mode (`ModuleApplies`), like a module whose `mode` line names it |
 | a console command | `xms_game.cpp` (`RegisterModuleCommands`) | the game, then the first module in load order; a later one is refused |

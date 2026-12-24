@@ -13,10 +13,9 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import TREE16, WORK, load_rgba, orig_path, save_png  # noqa: E402
+from common import STOCK as DA, TREE16, WORK, load_rgba, orig_path, save_png  # noqa: E402
 
 OUT = os.path.join(WORK, 'seasons_ground_out')
-DA = r"D:/Games/Dead Air/_work/texaudit/stock"
 
 
 def fmt(p):

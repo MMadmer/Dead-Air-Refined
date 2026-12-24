@@ -18,7 +18,6 @@
 #include "script_hit.h"
 #include "Include/xrRender/Kinematics.h"
 #include "PDA.h"
-#include "InfoPortion.h"
 #include "memory_manager.h"
 #include "AI_PhraseDialogManager.h"
 #include "xrMessages.h"
@@ -264,6 +263,7 @@ const xr_vector<CNotYetVisibleObject>& CScriptGameObject::not_yet_visible_object
             LuaMessageType::Error, "CGameObject : cannot access class member not_yet_visible_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin not_yet_visible_objects
     if (const auto* known = DaAi::Know::script_not_yet_visible_objects(*monster))
         return *known;
@@ -388,6 +388,36 @@ void CScriptGameObject::SetActorPosition(Fvector pos, bool skip_collision_correc
 void CScriptGameObject::SetActorPosition(Fvector pos) { SetActorPosition(pos, false, false); }
 void CScriptGameObject::SetActorPosition(Fvector pos, bool skip) { SetActorPosition(pos, skip, false); }
 
+bool CScriptGameObject::BeginClimb()
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor && actor->BeginClimb();
+}
+
+bool CScriptGameObject::ClimbTo(const Fvector& feet)
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor && actor->ClimbTo(feet);
+}
+
+bool CScriptGameObject::EndClimb()
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor && actor->EndClimb();
+}
+
+bool CScriptGameObject::EndClimb(const Fvector& feet)
+{
+    CActor* actor = smart_cast<CActor*>(&object());
+    return actor && actor->EndClimb(feet);
+}
+
+bool CScriptGameObject::IsClimbing() const
+{
+    const CActor* actor = smart_cast<const CActor*>(&object());
+    return actor && actor->IsClimbing();
+}
+
 void CScriptGameObject::SetNpcPosition(Fvector pos)
 {
     CCustomMonster* obj = smart_cast<CCustomMonster*>(&object());
@@ -450,16 +480,6 @@ Fvector CScriptGameObject::GetMovementSpeed() const
         NODEFAULT;
     }
     return actor->GetMovementSpeed();
-}
-
-CHolderCustom* CScriptGameObject::get_current_holder()
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-
-    if (actor)
-        return actor->Holder();
-    else
-        return nullptr;
 }
 
 void CScriptGameObject::set_ignore_monster_threshold(float ignore_monster_threshold)

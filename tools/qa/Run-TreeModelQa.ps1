@@ -2,26 +2,25 @@
 # models at the working tree's overlay, the last shot with the season pinned to autumn; a second run at a baseline
 # overlay when one is given.
 #
-#   tools\qa\Run-TreeModelQa.ps1 -Species que_rob -Baseline 'D:\Games\Dead Air\_work\trees-st9\baseline-overlay'
+#   tools\qa\Run-TreeModelQa.ps1 -Species que_rob -Baseline <a baseline's gamedata>
 #
 # Every run goes through Run-WaterQa.ps1 (scenario tools\qa\water\tree_look.lua); the report is
 # tools\qa\trees\tree_model_report.py. The exit code is the report's budget check over the working tree's runs.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Species,
-    [string]$Out = "D:\Games\Dead Air\_work\trees-qa",
+    [string]$Out = (& "$PSScriptRoot\..\place.ps1" runs 'trees-qa'),
     # A gamedata overlay (shaders and top-level configs) to compare the working tree with.
     [string]$Baseline = "",
-    # Only a rig below a folder named _qa is accepted; the default is Run-WaterQa.ps1's own.
-    [string]$Rig = ""
+    # Only a rig below a folder named _qa is accepted.
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" rig)
 )
 
 $ErrorActionPreference = "Stop"
 $waterQa = Join-Path $PSScriptRoot "Run-WaterQa.ps1"
 $report = Join-Path $PSScriptRoot "trees\tree_model_report.py"
 
-$rigPath = if ($Rig) { $Rig } else { "D:\Games\Dead Air\_qa\lightdiag" }
-$rigFull = [IO.Path]::GetFullPath($rigPath)
+$rigFull = [IO.Path]::GetFullPath($Rig)
 if (@($rigFull -split '[\\/]' | Select-Object -SkipLast 1) -notcontains "_qa") {
     throw "The rig '$rigFull' is not below a folder named _qa."
 }
@@ -47,7 +46,7 @@ function Invoke-TreeRun([string]$Name, [string]$Steps, [string]$Overlay) {
         PreCommands     = $preCommands
         Globals         = "qa_tree_plan = `"$Steps`""
     }
-    if ($Rig) { $run.Rig = $Rig }
+    $run.Rig = $Rig
     if ($Overlay) { $run.Overlay = $Overlay }
     & $waterQa @run
 }

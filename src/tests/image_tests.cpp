@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The grid of lights over the picture (Deferred/da_light_grid_math.h): no cell misses a lamp that lights a point of it.
+
 #include "xrCore/xrCore.h"
 
 #include "Layers/Vulkan/Deferred/da_light_grid_math.h"

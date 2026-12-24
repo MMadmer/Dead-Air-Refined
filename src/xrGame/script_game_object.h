@@ -55,7 +55,6 @@ enum ETaskState : u32;
 
 namespace MemorySpace
 {
-struct CMemoryInfo;
 struct CVisibleObject;
 struct CSoundObject;
 struct CHitObject;
@@ -98,7 +97,6 @@ class CScriptIniFile;
 class CPhysicsShell;
 class CHelicopter;
 class CHangingLamp;
-class CHolderCustom;
 struct ScriptCallbackInfo;
 struct STasks;
 class CCar;
@@ -236,6 +234,12 @@ public:
     void SetActorPosition(Fvector pos, bool skip_collision_correct);
     void SetActorPosition(Fvector pos, bool skip_collision_correct, bool keep_speed);
     u32 GetActorMovementState();
+    // A climb over a ledge (MODDING.md, "First-person animation scenes").
+    bool BeginClimb();
+    bool ClimbTo(const Fvector& feet);
+    bool EndClimb();
+    bool EndClimb(const Fvector& feet);
+    bool IsClimbing() const;
     void SetActorDirection(float dir);
     void SetNpcPosition(Fvector pos);
     void DisableHitMarks(bool disable);
@@ -552,7 +556,6 @@ public:
     void set_sight(CScriptGameObject* object_to_look, bool torso_look);
     void set_sight(CScriptGameObject* object_to_look, bool torso_look, bool fire_object);
     void set_sight(CScriptGameObject* object_to_look, bool torso_look, bool fire_object, bool no_pitch);
-    void set_sight(const MemorySpace::CMemoryInfo* memory_object, bool torso_look);
     CHARACTER_RANK_VALUE GetRank();
     void play_sound(u32 internal_type);
     void play_sound(u32 internal_type, u32 max_start_time);
@@ -668,8 +671,6 @@ public:
     CCar* get_car();
     // LAMP
     CHangingLamp* get_hanging_lamp();
-    CHolderCustom* get_custom_holder();
-    CHolderCustom* get_current_holder(); // actor only
 
     void start_particles(LPCSTR pname, LPCSTR bone);
     void stop_particles(LPCSTR pname, LPCSTR bone);
@@ -929,9 +930,6 @@ public:
     void MissileSetDestroyTime(u32 time);
 
     //Car
-    CScriptGameObject* GetAttachedVehicle();
-    void AttachVehicle(CScriptGameObject* veh, bool bForce = false);
-    void DetachVehicle(bool bForce = false);
 
     //Any class that is derived from CHudItem
     u32 PlayHudMotion(pcstr M, bool mixIn, u32 state);

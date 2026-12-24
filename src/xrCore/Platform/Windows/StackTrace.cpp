@@ -238,43 +238,6 @@ xr_vector<xr_string> BuildStackTrace(const Platform::Fault& fault, u16 maxFrames
     return BuildStackTrace(Platform::state_of(*Platform::exception_of(fault).ContextRecord), maxFramesCount);
 }
 
-xr_vector<AnonymousStackFrame> BuildAnonymousStackTrace(const Platform::ThreadState& thread, u16 maxFramesCount)
-{
-    CONTEXT registers = Platform::context_of(thread);
-    PCONTEXT threadCtx = &registers;
-    ScopeLock lock(&s_dbghelp_lock);
-
-    StackTraceBuilder builder;
-    if (!builder.IsInitialized)
-        return {};
-
-    xr_vector<AnonymousStackFrame> result;
-    result.reserve(maxFramesCount);
-
-    STACKFRAME stackFrame = MakeInitialStackFrame(threadCtx);
-    DWORD64 address = 0;
-    while (builder.GetNextStackFrameAddress(&stackFrame, threadCtx, address) && result.size() < maxFramesCount)
-    {
-        const DWORD64 moduleBase = symGetModuleBase(GetCurrentProcess(), address);
-        if (!moduleBase)
-            continue;
-
-        string_path modulePath{};
-        if (!GetModuleFileNameA(reinterpret_cast<HMODULE>(moduleBase), modulePath, std::size(modulePath)))
-            continue;
-
-        pcstr moduleName = modulePath;
-        if (pcstr slash = strrchr(modulePath, '\\'))
-            moduleName = slash + 1;
-        if (pcstr slash = strrchr(moduleName, '/'))
-            moduleName = slash + 1;
-
-        result.push_back({moduleName, static_cast<uintptr_t>(address - moduleBase)});
-    }
-
-    return result;
-}
-
 size_t StackTraceHash()
 {
     void* frames[62];

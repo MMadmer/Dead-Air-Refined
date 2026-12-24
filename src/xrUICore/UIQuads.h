@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
+#include "Include/xrAPI/xrAPI.h"
 #include "xrUICore/ui_defs.h"
 #include "xrCommon/xr_vector.h"
 

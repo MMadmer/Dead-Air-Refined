@@ -28,7 +28,7 @@ TEMPLATE_SPECIALIZATION
 void CAbstractObjectManager::reinit()
 {
     m_objects.clear();
-    m_selected = 0;
+    m_selected = nullptr;
 }
 
 TEMPLATE_SPECIALIZATION
@@ -37,16 +37,18 @@ TEMPLATE_SPECIALIZATION
 void CAbstractObjectManager::update()
 {
     float result = flt_max;
-    m_selected = 0;
-    typename OBJECTS::const_iterator I = m_objects.begin();
-    typename OBJECTS::const_iterator E = m_objects.end();
-    for (; I != E; ++I)
+    m_selected = nullptr;
+    for (const ObjectRef<T>& candidate : m_objects)
     {
-        float value = do_evaluate(*I);
+        T* object = candidate;
+        if (!object)
+            continue;
+
+        const float value = do_evaluate(object);
         if (result > value)
         {
             result = value;
-            m_selected = *I;
+            m_selected = candidate;
         }
     }
 }

@@ -294,12 +294,10 @@ void Device::Uncounted(Resource& r)
     std::lock_guard lock(censusLock);
     census.erase(&r);
     r.counted = false;
+    if (r.address)
+        gone.Note(r.address, r.memory.size, frame.load(std::memory_order_relaxed), r.creator, r.censusName);
 }
 
-namespace
-{
-// The program and offset of the code that created an unnamed resource ("xrEngine.exe+0x1A2B3C", resolved offline with
-// its symbols).
 std::string CreatorOf(const void* address)
 {
     HMODULE module = nullptr;
@@ -314,7 +312,6 @@ std::string CreatorOf(const void* address)
         static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(address) - reinterpret_cast<uintptr_t>(module)));
     return key;
 }
-} // namespace
 
 UINT64 StreamedEvacuation(gvk::Device* device)
 {
@@ -399,9 +396,9 @@ void LogMemoryCensus(gvk::Device* device)
     u64 blocks = 0, used = 0, own = 0;
     d->memory.Census(blocks, used, own);
     Log("* [vram] budget %.0f MB, the process %.0f MB; resources %.0f MB in %u, allocator blocks %.0f MB (%.0f MB used), "
-        "allocations of their own %.0f MB, upload pages %.0f MB",
+        "allocations of their own %.0f MB, frame memory %.0f MB",
         budget / kMB, usage / kMB, total / kMB, u32(rows.size()), blocks / kMB, used / kMB, own / kMB,
-        d->uploadPages.BytesInUse() / kMB);
+        d->frameMemory.BytesInUse() / kMB);
     Log("* [vram] system memory the card reads: %.0f MB, creation-time pages %.0f MB of it", d->memory.SystemBytes() / kMB,
         (d->init.PageBytes() + d->initGraphics.PageBytes()) / kMB);
     {

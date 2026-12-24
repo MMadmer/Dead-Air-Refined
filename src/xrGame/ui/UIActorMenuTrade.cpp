@@ -12,10 +12,10 @@
 #include "UICellItemFactory.h"
 #include "InventoryOwner.h"
 #include "Inventory.h"
-#include "trade.h"
+#include "trade_session.h"
 #include "Entity.h"
 #include "Actor.h"
-#include "trade_parameters.h"
+#include "trade_terms.h"
 #include "inventory_item_object.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai_space.h"
@@ -56,7 +56,7 @@ void CUIActorMenu::InitTradeMode()
 
     m_PartnerWeightBar->Show(true);
     VERIFY(m_pPartnerInvOwner);
-    const bool barter_mode = m_pPartnerInvOwner->SpecificCharacter().barter_mode();
+    const bool barter_mode = m_pPartnerInvOwner->Character().barter;
     ShowIfExist(m_trade_button, barter_mode);
     ShowIfExist(m_trade_buy_button, !barter_mode);
     ShowIfExist(m_trade_sell_button, !barter_mode);
@@ -68,12 +68,7 @@ void CUIActorMenu::InitTradeMode()
         m_pLists[eSearchLootActorBagList] != m_pLists[eInventoryBagList]);
     InitPartnerInventoryContents();
 
-    m_actor_trade = m_pActorInvOwner->GetTrade();
-    m_partner_trade = m_pPartnerInvOwner->GetTrade();
-    VERIFY(m_actor_trade);
-    VERIFY(m_partner_trade);
-    m_actor_trade->StartTradeEx(m_pPartnerInvOwner);
-    m_partner_trade->StartTradeEx(m_pActorInvOwner);
+    m_trade = std::make_shared<TradeSession>(*m_pPartnerInvOwner, *m_pActorInvOwner);
 
     UpdatePrices();
 }
@@ -85,10 +80,10 @@ bool is_item_in_list(CUIDragDropListEx* pList, PIItem item)
         for (u16 k = 0; k < cell_item->ChildsCount(); k++)
         {
             CUICellItem* inv_cell_item = cell_item->Child(k);
-            if ((PIItem)inv_cell_item->m_pData == item)
+            if (inv_cell_item->item() == item)
                 return true;
         }
-        if ((PIItem)cell_item->m_pData == item)
+        if (cell_item->item() == item)
             return true;
     }
     return false;
@@ -129,14 +124,7 @@ void CUIActorMenu::ColorizeItem(CUICellItem* itm, bool colorize)
 
 void CUIActorMenu::DeInitTradeMode()
 {
-    if (m_actor_trade)
-    {
-        m_actor_trade->StopTrade();
-    }
-    if (m_partner_trade)
-    {
-        m_partner_trade->StopTrade();
-    }
+    m_trade.reset();
     if (m_pPartnerInvOwner)
     {
         m_pPartnerInvOwner->StopTrading();
@@ -183,7 +171,7 @@ void CUIActorMenu::DeInitTradeMode()
 
 bool CUIActorMenu::ToActorTrade(CUICellItem* itm, bool b_use_cursor_pos)
 {
-    PIItem iitem = (PIItem)itm->m_pData;
+    PIItem iitem = itm->item();
     if (!CanMoveToPartner(iitem))
     {
         return false;
@@ -224,7 +212,7 @@ bool CUIActorMenu::ToActorTrade(CUICellItem* itm, bool b_use_cursor_pos)
 
 bool CUIActorMenu::ToPartnerTrade(CUICellItem* itm, bool b_use_cursor_pos)
 {
-    PIItem iitem = (PIItem)itm->m_pData;
+    PIItem iitem = itm->item();
     SInvItemPlace pl;
     pl.type = eItemPlaceRuck;
     if (!m_pPartnerInvOwner->AllowItemToTrade(iitem, pl))
@@ -286,29 +274,52 @@ float CUIActorMenu::CalcItemsWeight(CUIDragDropListEx* pList)
     for (u32 i = 0; i < pList->ItemsCount(); ++i)
     {
         CUICellItem* itm = pList->GetItemIdx(i);
-        PIItem iitem = (PIItem)itm->m_pData;
+        PIItem iitem = itm->item();
         res += iitem->Weight();
         for (u32 j = 0; j < itm->ChildsCount(); ++j)
         {
-            PIItem jitem = (PIItem)itm->Child(j)->m_pData;
+            PIItem jitem = itm->Child(j)->item();
             res += jitem->Weight();
         }
     }
     return res;
 }
 
-u32 CUIActorMenu::CalcItemsPrice(CUIDragDropListEx* pList, CTrade* pTrade, bool bBuying)
+u32 CUIActorMenu::TradePriceOf(CUICellItem& cell, pcstr& refusal)
+{
+    const std::shared_ptr<TradeSession> trade = m_trade;
+    if (!trade)
+        return u32(-1);
+    const auto price = [&](CUICellItem& c) {
+        CInventoryItem& item = *c.item();
+        return trade->price(item, item.m_pInventory && item.m_pInventory->GetOwner() == m_pActorInvOwner);
+    };
+    CInventoryItem& item = *cell.item();
+    refusal = trade->refusal(item);
+    if (refusal)
+        return u32(-1);
+
+    u32 sum = price(cell);
+    if (smart_cast<CWeaponAmmo*>(&item))
+    {
+        for (u32 i = 0; i < cell.ChildsCount(); ++i)
+            sum += price(*cell.Child(i));
+    }
+    return sum;
+}
+
+u32 CUIActorMenu::CalcItemsPrice(CUIDragDropListEx* pList, TradeSession& trade, bool bBuying)
 {
     u32 res = 0;
     for (u32 i = 0; i < pList->ItemsCount(); ++i)
     {
         CUICellItem* itm = pList->GetItemIdx(i);
-        PIItem iitem = (PIItem)itm->m_pData;
-        res += pTrade->GetItemPrice(iitem, bBuying);
+        PIItem iitem = itm->item();
+        res += trade.price(*iitem, bBuying);
         for (u32 j = 0; j < itm->ChildsCount(); ++j)
         {
-            PIItem jitem = (PIItem)itm->Child(j)->m_pData;
-            res += pTrade->GetItemPrice(jitem, bBuying);
+            PIItem jitem = itm->Child(j)->item();
+            res += trade.price(*jitem, bBuying);
         }
     }
 
@@ -317,15 +328,8 @@ u32 CUIActorMenu::CalcItemsPrice(CUIDragDropListEx* pList, CTrade* pTrade, bool 
 
 bool CUIActorMenu::CanMoveToPartner(PIItem pItem)
 {
-    if (!pItem->CanTrade())
-        return false;
-
-    if (!m_pPartnerInvOwner->trade_parameters().enabled(CTradeParameters::action_buy(nullptr), pItem->object().cNameSect()))
-    {
-        return false;
-    }
-
-    if (pItem->GetCondition() < m_pPartnerInvOwner->trade_parameters().buy_item_condition_factor)
+    const TradeTerms& terms = m_pPartnerInvOwner->trade_terms();
+    if (!pItem->CanTrade() || !terms.find(true, pItem->object().cNameSect()) || pItem->GetCondition() < terms.least_condition)
         return false;
 
     float r1 = CalcItemsWeight(m_pLists[eTradeActorList]); // actor
@@ -369,7 +373,7 @@ void CUIActorMenu::UpdatePartnerBag()
     else
     {
         string64 buf;
-        if (m_pPartnerInvOwner->InfinitiveMoney())
+        if (m_pPartnerInvOwner->Character().endless_money)
             xr_sprintf(buf, "--- %s", StringTable().GetCurrency().c_str());
         else
             xr_sprintf(buf, "%d %s", m_pPartnerInvOwner->get_money(), StringTable().GetCurrency().c_str());
@@ -384,9 +388,13 @@ void CUIActorMenu::UpdatePrices()
 {
     UpdateActor();
     UpdatePartnerBag();
+    const std::shared_ptr<TradeSession> trade = m_trade;
+    if (!trade)
+        return;
+    trade->ask_again();
 
-    const u32 actor_price = CalcItemsPrice(m_pLists[eTradeActorList], m_partner_trade, true);
-    const u32 partner_price = CalcItemsPrice(m_pLists[eTradePartnerList], m_partner_trade, false);
+    const u32 actor_price = CalcItemsPrice(m_pLists[eTradeActorList], *trade, true);
+    const u32 partner_price = CalcItemsPrice(m_pLists[eTradePartnerList], *trade, false);
 
     const float actor_weight = CalcItemsWeight(m_pLists[eTradeActorList]);
     const float partner_weight = CalcItemsWeight(m_pLists[eTradePartnerList]);
@@ -397,15 +405,16 @@ void CUIActorMenu::UpdatePrices()
 
 void CUIActorMenu::OnBtnPerformTrade(CUIWindow* w, void* d)
 {
-    if (m_pLists[eTradePartnerList]->ItemsCount() == 0)
+    const std::shared_ptr<TradeSession> trade = m_trade;
+    if (!trade || m_pLists[eTradePartnerList]->ItemsCount() == 0)
         return;
 
-    const u32 actor_price = CalcItemsPrice(m_pLists[eTradeActorList], m_partner_trade, true);
-    const u32 partner_price = CalcItemsPrice(m_pLists[eTradePartnerList], m_partner_trade, false);
+    const u32 actor_price = CalcItemsPrice(m_pLists[eTradeActorList], *trade, true);
+    const u32 partner_price = CalcItemsPrice(m_pLists[eTradePartnerList], *trade, false);
     if (actor_price >= partner_price)
     {
-        TransferItems(m_pLists[eTradeActorList], m_pLists[eTradePartnerBagList], m_partner_trade, true, true);
-        TransferItems(m_pLists[eTradePartnerList], m_pLists[eTradeActorBagList], m_partner_trade, false, true);
+        TransferItems(m_pLists[eTradeActorList], m_pLists[eTradePartnerBagList], *trade, true, true);
+        TransferItems(m_pLists[eTradePartnerList], m_pLists[eTradeActorBagList], *trade, false, true);
     }
     else
         ShowMessage("trade_dont_make", "trade_dont_make", 2.0f);
@@ -416,101 +425,61 @@ void CUIActorMenu::OnBtnPerformTrade(CUIWindow* w, void* d)
 
 void CUIActorMenu::OnBtnPerformTradeBuy(CUIWindow* w, void* d)
 {
-    if (m_pLists[eTradePartnerList]->ItemsCount() == 0)
+    const std::shared_ptr<TradeSession> trade = m_trade;
+    if (!trade || m_pLists[eTradePartnerList]->ItemsCount() == 0)
     {
         return;
     }
 
-    int actor_money = (int)m_pActorInvOwner->get_money();
-    int partner_money = (int)m_pPartnerInvOwner->get_money();
-    int actor_price = 0; //(int)CalcItemsPrice( m_pLists[eTradeActorList],   m_partner_trade, true  );
-    int partner_price = (int)CalcItemsPrice(m_pLists[eTradePartnerList], m_partner_trade, false);
-
-    int delta_price = actor_price - partner_price;
-    actor_money += delta_price;
-    partner_money -= delta_price;
-
-    if ((actor_money >= 0) /*&& ( partner_money >= 0 )*/ && (actor_price >= 0 || partner_price > 0))
+    const u32 price = CalcItemsPrice(m_pLists[eTradePartnerList], *trade, false);
+    if (m_pActorInvOwner->get_money() >= price)
     {
-        m_partner_trade->OnPerformTrade(partner_price, actor_price);
-
-        TransferItems(m_pLists[eTradePartnerList], m_pLists[eTradeActorBagList], m_partner_trade, false);
+        trade->announce(price, 0);
+        TransferItems(m_pLists[eTradePartnerList], m_pLists[eTradeActorBagList], *trade, false);
     }
     else
-    {
-        if (actor_money < 0)
-        {
-            ShowMessage("not_enough_money_actor", "not_enough_money_mine", 2.0f);
-        }
-        else
-        {
-            ShowMessage("trade_dont_make", "trade_dont_make", 2.0f);
-        }
-    }
+        ShowMessage("not_enough_money_actor", "not_enough_money_mine", 2.0f);
     SetCurrentItem(nullptr);
 
     UpdateItemsPlace();
 }
 void CUIActorMenu::OnBtnPerformTradeSell(CUIWindow* w, void* d)
 {
-    if (m_pLists[eTradeActorList]->ItemsCount() == 0)
+    const std::shared_ptr<TradeSession> trade = m_trade;
+    if (!trade || m_pLists[eTradeActorList]->ItemsCount() == 0)
     {
         return;
     }
 
-    int actor_money = (int)m_pActorInvOwner->get_money();
-    int partner_money = (int)m_pPartnerInvOwner->get_money();
-    int actor_price = (int)CalcItemsPrice(m_pLists[eTradeActorList], m_partner_trade, true);
-    int partner_price = 0; //(int)CalcItemsPrice( m_pLists[eTradePartnerList], m_partner_trade, false );
-
-    int delta_price = actor_price - partner_price;
-    actor_money += delta_price;
-    partner_money -= delta_price;
-
-    // An infinite-money trader keeps a flat balance (set_money maxes it, it never grows), so the
-    // partner_money >= 0 test silently rejected selling anything above the trader's nominal stack.
-    // The buy path already escapes this way - mirror it here.
-    const bool partner_can_pay = partner_money >= 0 || m_pPartnerInvOwner->InfinitiveMoney();
-    if ((actor_money >= 0) && partner_can_pay && (actor_price >= 0 || partner_price > 0))
+    // The balance of one whose money has no end is a flat number: it says nothing of what he can pay.
+    const u32 price = CalcItemsPrice(m_pLists[eTradeActorList], *trade, true);
+    if (m_pPartnerInvOwner->get_money() >= price || m_pPartnerInvOwner->Character().endless_money)
     {
-        m_partner_trade->OnPerformTrade(partner_price, actor_price);
-
-        TransferItems(m_pLists[eTradeActorList], m_pLists[eTradePartnerBagList], m_partner_trade, true);
+        trade->announce(0, price);
+        TransferItems(m_pLists[eTradeActorList], m_pLists[eTradePartnerBagList], *trade, true);
     }
     else
-    {
-        /*		if ( actor_money < 0 )
-		{
-			ShowMessage( "not_enough_money_actor", "not_enough_money_mine", 2.0f );
-		}
-		else */ if (partner_money < 0)
-        {
-            ShowMessage("not_enough_money_partner", "not_enough_money_other", 2.0f);
-        }
-        else
-        {
-            ShowMessage("trade_dont_make", "trade_dont_make", 2.0f);
-        }
-    }
+        ShowMessage("not_enough_money_partner", "not_enough_money_other", 2.0f);
+
     SetCurrentItem(nullptr);
 
     UpdateItemsPlace();
 }
 
 void CUIActorMenu::TransferItems(
-    CUIDragDropListEx* pSellList, CUIDragDropListEx* pBuyList, CTrade* pTrade, bool bBuying, bool bFree)
+    CUIDragDropListEx* pSellList, CUIDragDropListEx* pBuyList, TradeSession& trade, bool bBuying, bool bFree)
 {
     while (pSellList->ItemsCount())
     {
         CUICellItem* cell_item = pSellList->RemoveItem(pSellList->GetItemIdx(0), false);
-        PIItem item = (PIItem)cell_item->m_pData;
-        pTrade->TransferItem(item, bBuying, bFree);
+        PIItem item = cell_item->item();
+        trade.transfer(*item, bBuying, bFree);
 
         if (bBuying)
         {
             SInvItemPlace pl;
             pl.type = eItemPlaceRuck;
-            if (pTrade->pThis.inv_owner->CInventoryOwner::AllowItemToTrade(item, pl))
+            if (trade.trader().CInventoryOwner::AllowItemToTrade(item, pl))
             {
                 pBuyList->SetItem(cell_item);
             }
@@ -522,28 +491,27 @@ void CUIActorMenu::TransferItems(
     }
     if (!bFree)
     {
-        pTrade->pThis.inv_owner->set_money(pTrade->pThis.inv_owner->get_money(), true);
-        pTrade->pPartner.inv_owner->set_money(pTrade->pPartner.inv_owner->get_money(), true);
+        trade.close_deal();
     }
 }
 
 //Alundaio: Donate current item while in trade menu
 void CUIActorMenu::DonateCurrentItem(CUICellItem* cell_item)
 {
-    if (!m_partner_trade || !m_pLists[eTradePartnerList])
+    if (!m_trade || !m_pLists[eTradePartnerList])
         return;
 
     CUIDragDropListEx* invlist = GetListByType(iActorBag);
     if (!invlist->IsOwner(cell_item))
         return;
 
-    PIItem item = static_cast<PIItem>(cell_item->m_pData);
+    PIItem item = cell_item->item();
     if (!item)
         return;
 
     CUICellItem* itm = invlist->RemoveItem(cell_item, false);
 
-    m_partner_trade->TransferItem(item, true, true);
+    std::shared_ptr(m_trade)->transfer(*item, true, true);
 
     m_pLists[eTradePartnerList]->SetItem(itm);
 

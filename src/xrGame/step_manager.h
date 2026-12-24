@@ -1,8 +1,9 @@
 #pragma once
 #include "step_manager_defs.h"
 
+#include "xrCore/Animation/Blends.h"
+
 class CEntityAlive;
-class CBlend;
 struct SurfaceContact;
 class CStepManager
 {
@@ -14,7 +15,7 @@ class CStepManager
     CEntityAlive* m_object;
 
     u16 m_foot_bones[MAX_LEGS_COUNT];
-    CBlend* m_blend;
+    BlendRef m_blend;
 
     u32 m_time_anim_started;
 
@@ -32,7 +33,7 @@ public:
     virtual void reload(LPCSTR section);
 
     // call on set animation
-    void on_animation_start(MotionID motion_id, CBlend* blend);
+    void on_animation_start(MotionID motion_id, const BlendRef& blend);
     // call on updateCL
     void update(bool b_hud_view);
 

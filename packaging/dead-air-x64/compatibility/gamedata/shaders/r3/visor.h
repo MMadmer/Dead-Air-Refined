@@ -1,6 +1,8 @@
 #pragma hlsl 2021
 //#include "blur.h"
 #include "ShaderSettingsVisor.h"
+// The reflection is mixed into the finished picture: what it reads of the scene comes through the first curves of the
+// output transform (da_display.h).
 float4 t1(float2 s,float4 V,float e,int f)
 {
 	float4 R=0;
@@ -16,9 +18,14 @@ float4 t1(float2 s,float4 V,float e,int f)
 			R+=s_image.SampleLevel( smp_rtlinear, float3(m,0), 0);
 		}
 		R*=1/y;
+		R.xyz=da_display_toned(R.xyz);
 		R*=1-saturate((x-t-F)*c);
 	}
-	else R=s_image.SampleLevel( smp_rtlinear, float3(s,0), 0);
+	else
+	{
+		R=s_image.SampleLevel( smp_rtlinear, float3(s,0), 0);
+		R.xyz=da_display_toned(R.xyz);
+	}
 	
 	return(V+VIS_CRUNCHINTENSITY*R)/(1.f+VIS_CRUNCHINTENSITY);
 }
@@ -51,6 +58,7 @@ float4 t2(float2 s,float4 V,float e,int f)
 	
 	
 	float4 X=s_image.SampleLevel(smp_rtlinear,float3(D,0),0);
+	X.xyz=da_display_toned(X.xyz);
 	
 	//float C=dot(X.xyz,float3(.3,.59,.11));
 	//X.xyz=lerp(float3(C,C,C),X.xyz,VIS_SATURATION+dot(Ldynamic_color.xyz,float3(1,1,1))/3*VIS_SAT_SUN_COEF);

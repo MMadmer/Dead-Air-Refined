@@ -1,16 +1,12 @@
 #include "pch_script.h"
 #include "GametaskManager.h"
 #include "alife_registry_wrappers.h"
-#include "xrUICore/XML/xrUIXmlParser.h"
 #include "GameTask.h"
 #include "Level.h"
 #include "map_manager.h"
 #include "map_location.h"
 #include "Actor.h"
 #include "GameUI.h"
-#include "ui/UIPdaWnd.h"
-#include "encyclopedia_article.h"
-#include "ui/UIMapWnd.h"
 #include "known_infos.h"
 
 #include <limits>
@@ -24,8 +20,6 @@ bool task_prio_pred(const SGameTaskKey& k1, const SGameTaskKey& k2)
 
 CGameTaskManager::CGameTaskManager()
 {
-    m_gameTaskXml.Load(CONFIG_PATH, "gameplay", "game_tasks.xml", false);
-
     m_gametasks_wrapper = xr_new<CGameTaskWrapper>();
     m_gametasks_wrapper->registry().init(0); // actor's id
     m_flags.zero();
@@ -50,7 +44,6 @@ CGameTaskManager::~CGameTaskManager()
     delete_data(m_gametasks_wrapper);
     for (auto& taskId : g_active_task_id)
         taskId = nullptr;
-    m_gameTaskXml.ClearInternal();
 }
 
 vGameTasks& CGameTaskManager::Tasks()
@@ -112,12 +105,18 @@ CGameTask* CGameTaskManager::GiveGameTaskToActor(const TASK_ID& id,
         return nullptr;
     }
 
-    return GiveGameTaskToActor(xr_new<CGameTask>(id), timeToComplete, bCheckExisting, timer_ttl);
+    const TaskDefinition* definition = task_definitions().find(id);
+    if (!definition)
+    {
+        Msg("! There is no task [%s] in gameplay\\game_tasks.xml", id.size() ? id.c_str() : "");
+        return nullptr;
+    }
+    return GiveGameTaskToActor(xr_new<CGameTask>(*definition), timeToComplete, bCheckExisting, timer_ttl);
 }
 
 CGameTask* CGameTaskManager::GiveGameTaskToActor(CGameTask* t, u32 timeToComplete, bool bCheckExisting, u32 timer_ttl)
 {
-    t->CommitScriptHelperContents();
+    t->FindFunctions();
     // Re-giving a live task is a normal content idiom: the script mutates the task
     // it just fetched and hands it back only to refresh the PDA. Not an assert case.
     if (/* bCheckExisting &&*/ HasGameTask(t->m_ID, true))
@@ -236,8 +235,8 @@ void CGameTaskManager::ListQuestions()
                 continue;
 
             const bool has_limit = i == ROOT_TASK_OBJECTIVE && objective.m_ReceiveTime != objective.m_TimeToComplete;
-            const bool by_infos = !objective.m_failInfos.empty() || !objective.m_completeInfos.empty();
-            const bool by_functions = !objective.m_fail_lua_functions.empty() || !objective.m_complete_lua_functions.empty();
+            const bool by_infos = !objective.m_infos.fail.empty() || !objective.m_infos.complete.empty();
+            const bool by_functions = !objective.m_fail_functions.empty() || !objective.m_complete_functions.empty();
             if (!has_limit && !by_infos && !by_functions)
                 continue;
 
@@ -276,10 +275,11 @@ void CGameTaskManager::AskQuestions()
 {
     if (!m_questions_known)
         ListQuestions();
-    if (m_questions.empty())
+    // the infos are the actor's and the functions ask about him: without him the questions wait
+    const CActor* actor = g_actor;
+    if (m_questions.empty() || !actor)
         return;
 
-    const CActor* actor = Actor();
     const auto infos_revision = [actor] {
         const KnownInfos* infos = actor->GetKnownInfos();
         return infos ? infos->Revision() : 0;
@@ -453,8 +453,7 @@ u32 CGameTaskManager::GetTaskCount(ETaskState state, ETaskType type)
 
 void CGameTaskManager::DumpCounts()
 {
-    if (!m_questions_known)
-        ListQuestions();
+    // the questions as they were last listed: a function that is being asked may be the one who wants to know
     const float seconds = Device.fTimeGlobal - m_counted_from;
     Msg("- tasks: %zu kept, %zu in progress; %zu objectives something may end, asked %.1f times a second", Tasks().size(),
         InProgress().size(), m_questions.size(), seconds > 0.f ? float(m_times_asked) / seconds : 0.f);

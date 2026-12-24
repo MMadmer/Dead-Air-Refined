@@ -188,7 +188,7 @@ DecalLook make_look(const ref_shader& mark)
             look.shader.destroy();
             break;
         }
-        look.first[e] = look.shader->E[e]->passes[0]->constants->get("da_decal_first")._get();
+        look.first[e] = look.shader->E[e]->passes[0]->constants->find("da_decal_first");
     }
     return look;
 }
@@ -386,7 +386,7 @@ void da_decals_draw(CBackend& cmd_list)
     gvk::Context* ctx = HW.get_context(cmd_list.context_id);
     const gvk::Box box{ 0, 0, 0, UINT(decals.instances.size() * sizeof(DecalInstance)), 1, 1 };
     ctx->UpdateSubresource(decals.buf, 0, &box, decals.instances.data(), 0, 0);
-    ctx->VSSetShaderResources(kSlot, 1, &decals.srv);
+    cmd_list.set_Resource(gvk::Stage::VS, kSlot, decals.srv);
     cmd_list.set_xform_world(Fidentity);
     cmd_list.set_xform_view(Device.mView);
     cmd_list.set_xform_project(da_jitter_project(Device.mProject));
@@ -413,8 +413,5 @@ void da_decals_draw(CBackend& cmd_list)
             cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, decals.vb.First(), 0, 8, decals.ib.First(), 12, count);
         }
     }
-
-    gvk::ShaderResourceView* const none = nullptr;
-    ctx->VSSetShaderResources(kSlot, 1, &none);
 }
 } // namespace xray::render

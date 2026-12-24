@@ -1,221 +1,269 @@
-//////////////////////////////////////////////////////////////////////////
-// relation_registry.cpp:	реестр для хранения данных об отношении персонажа к
-//							другим персонажам
-//////////////////////////////////////////////////////////////////////////
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
 #include "relation_registry.h"
-#include "alife_registry_wrappers.h"
 
-#include "character_community.h"
-#include "character_reputation.h"
-#include "character_rank.h"
-
+#include "Actor.h"
+#include "InventoryOwner.h"
+#include "Level.h"
+#include "ai/stalker/ai_stalker.h"
+#include "ai_space.h"
 #include "alife_object_registry.h"
-#include "xrServer_Objects_ALife_Monsters.h"
+#include "alife_registry_container.h"
+#include "alife_simulator.h"
+#include "enemy_manager.h"
+#include "factions.h"
+#include "group_hierarchy_holder.h"
+#include "memory_manager.h"
+#include "relation_rules.h"
+#include "relations.h"
+#include "seniority_hierarchy_holder.h"
+#include "squad_hierarchy_holder.h"
+#include "team_hierarchy_holder.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "xrServer_Objects_ALife_Monsters.h"
 
-//////////////////////////////////////////////////////////////////////////
-
-SRelation::SRelation() { m_iGoodwill = NEUTRAL_GOODWILL; }
-SRelation::~SRelation() {}
-//////////////////////////////////////////////////////////////////////////
-
-void RELATION_DATA::clear()
+namespace
 {
-    personal.clear();
-    communities.clear();
+// Of a level that runs without the simulation.
+std::unique_ptr<Relations> g_level_relations;
+
+Relations& relations()
+{
+    if (ai().get_alife())
+        return ai().alife().registry<Relations>();
+    if (!g_level_relations)
+        g_level_relations = std::make_unique<Relations>();
+    return *g_level_relations;
 }
 
-void RELATION_DATA::load(IReader& stream)
+struct Fight
 {
-    load_data(personal, stream);
-    load_data(communities, stream);
+    u16 attacker, defender;
+    u32 last_hit;
+    u32 attack_counted{}; // when the attack last changed the relations
+};
+
+xr_vector<Fight> g_fights;
+
+Fight* fight_of(u16 attacker)
+{
+    const auto found = std::ranges::find(g_fights, attacker, &Fight::attacker);
+    return found != g_fights.end() ? &*found : nullptr;
 }
 
-void RELATION_DATA::save(IWriter& stream)
+// Those around the one it was done to, his community and the reputation of who did it answer to a deed.
+void judge(CAI_Stalker& to, const CEntityAlive& from, CInventoryOwner& doer, const RelationRules::Deed& deed,
+    ALife::ERelationType relation, bool is_resented, u16 except = u16(-1))
 {
-    save_data(personal, stream);
-    save_data(communities, stream);
-}
-
-//////////////////////////////////////////////////////////////////////////
-
-RELATION_REGISTRY::RELATION_MAP_SPOTS::RELATION_MAP_SPOTS()
-{
-    spot_names[ALife::eRelationTypeFriend] = "friend_location";
-    spot_names[ALife::eRelationTypeNeutral] = "neutral_location";
-    spot_names[ALife::eRelationTypeEnemy] = "enemy_location";
-    spot_names[ALife::eRelationTypeWorstEnemy] = "enemy_location";
-    spot_names[ALife::eRelationTypeLast] = "neutral_location";
-}
-//////////////////////////////////////////////////////////////////////////
-
-CRelationRegistryWrapper* RELATION_REGISTRY::m_relation_registry = nullptr;
-RELATION_REGISTRY::FIGHT_VECTOR* RELATION_REGISTRY::m_fight_registry = nullptr;
-RELATION_REGISTRY::RELATION_MAP_SPOTS* RELATION_REGISTRY::m_spot_names = nullptr;
-
-//////////////////////////////////////////////////////////////////////////
-
-RELATION_REGISTRY::RELATION_REGISTRY() {}
-RELATION_REGISTRY::~RELATION_REGISTRY() {}
-//////////////////////////////////////////////////////////////////////////
-
-extern void load_attack_goodwill();
-
-CRelationRegistryWrapper& RELATION_REGISTRY::relation_registry()
-{
-    if (!m_relation_registry)
+    const RelationRules::Change& change = deed.by_relation[relation];
+    if (change.goodwill && is_resented)
     {
-
-        m_relation_registry = xr_new<CRelationRegistryWrapper>();
-        load_attack_goodwill();
-    }
-
-    return *m_relation_registry;
-}
-
-RELATION_REGISTRY::FIGHT_VECTOR& RELATION_REGISTRY::fight_registry()
-{
-    if (!m_fight_registry)
-        m_fight_registry = xr_new<FIGHT_VECTOR>();
-
-    return *m_fight_registry;
-}
-
-void RELATION_REGISTRY::clear_relation_registry()
-{
-    xr_delete(m_relation_registry);
-    xr_delete(m_fight_registry);
-    xr_delete(m_spot_names);
-}
-
-const shared_str& RELATION_REGISTRY::GetSpotName(ALife::ERelationType& type)
-{
-    if (!m_spot_names)
-        m_spot_names = xr_new<RELATION_MAP_SPOTS>();
-    return m_spot_names->GetSpotName(type);
-}
-
-//////////////////////////////////////////////////////////////////////////
-
-CHARACTER_GOODWILL RELATION_REGISTRY::GetGoodwill(u16 from, u16 to) const
-{
-    const RELATION_DATA* relation_data = relation_registry().registry().objects_ptr(from);
-
-    if (relation_data)
-    {
-        PERSONAL_RELATION_MAP::const_iterator it = relation_data->personal.find(to);
-        if (relation_data->personal.end() != it)
+        const auto& group = Level().seniority_holder().team(to.g_Team()).squad(to.g_Squad()).group(to.g_Group());
+        for (const CEntity* member : group.members())
         {
-            const SRelation& relation = (*it).second;
-            return relation.Goodwill();
+            if (member->ID() != except)
+                RELATION_REGISTRY::ChangeGoodwill(member->ID(), from.ID(), change.goodwill);
         }
+        if (const int goodwill = int(to.Sympathy() * float(deed.community)))
+            RELATION_REGISTRY::ChangeCommunityGoodwill(to.Community(), from.ID(), goodwill);
     }
-    //если отношение еще не задано, то возвращаем нейтральное
-    return NEUTRAL_GOODWILL;
+    if (change.reputation)
+        doer.ChangeReputation(change.reputation);
 }
+
+// Whether the one who is attacked is fighting an enemy of the player: then the player's hit may be a stray one.
+bool is_in_danger(const CAI_Stalker& attacked, const CInventoryOwner& player)
+{
+    const CEntityAlive* enemy = attacked.memory().enemy().selected();
+    const CInventoryOwner* person = enemy && enemy->human_being() ? smart_cast<const CInventoryOwner*>(enemy) : nullptr;
+    return person && RELATION_REGISTRY::GetRelationType(person, &player) == ALife::eRelationTypeEnemy;
+}
+} // namespace
+
+RELATION_REGISTRY::Person::Person(const CInventoryOwner* owner)
+    : Person(owner->object_id(), owner->Community(), owner->CharacterInfo().Rank().index(), owner->CharacterInfo().Reputation().index())
+{
+}
+
+RELATION_REGISTRY::Person::Person(CSE_ALifeTraderAbstract* trader)
+    : Person(trader->object_id(), trader->Community(), factions().ranks.step(trader->Rank()), factions().reputations.step(trader->Reputation()))
+{
+}
+
+CHARACTER_GOODWILL RELATION_REGISTRY::GetAttitude(const Person& from, const Person& to)
+{
+    CHARACTER_GOODWILL attitude = GetGoodwill(from.id, to.id) + factions().reputations.relation(from.reputation, to.reputation) +
+        factions().ranks.relation(from.rank, to.rank);
+    if (from.community != NO_COMMUNITY_INDEX)
+        attitude += GetCommunityGoodwill(from.community, to.id) + GetCommunityRelation(from.community, to.community);
+    return attitude;
+}
+
+ALife::ERelationType RELATION_REGISTRY::GetRelationType(const Person& from, const Person& to)
+{
+    const CHARACTER_GOODWILL attitude = GetAttitude(from, to);
+    if (attitude == NO_GOODWILL)
+        return ALife::eRelationTypeNeutral;
+    if (attitude < relation_rules().neutral_from)
+        return ALife::eRelationTypeEnemy;
+    return attitude < relation_rules().friend_from ? ALife::eRelationTypeNeutral : ALife::eRelationTypeFriend;
+}
+
+void RELATION_REGISTRY::SetRelationType(const Person& from, const Person& to, ALife::ERelationType relation)
+{
+    const auto& goodwill = relation_rules().goodwill;
+    if (relation < goodwill.size())
+        SetGoodwill(from.id, to.id, goodwill[relation]);
+}
+
+CHARACTER_GOODWILL RELATION_REGISTRY::GetGoodwill(u16 from, u16 to) { return relations().person(from, to); }
 
 void RELATION_REGISTRY::SetGoodwill(u16 from, u16 to, CHARACTER_GOODWILL goodwill)
 {
-    RELATION_DATA& relation_data = relation_registry().registry().objects(from);
+    relations().set_person(from, to, relation_rules().person.apply(goodwill));
+}
 
-    static Ivector2 gw_limits = pSettings->r_ivector2(ACTIONS_POINTS_SECT, "personal_goodwill_limits");
-    clamp(goodwill, gw_limits.x, gw_limits.y);
-
-    relation_data.personal[to].SetGoodwill(goodwill);
+void RELATION_REGISTRY::ChangeGoodwill(u16 from, u16 to, CHARACTER_GOODWILL delta)
+{
+    SetGoodwill(from, to, GetGoodwill(from, to) + delta);
 }
 
 void RELATION_REGISTRY::ForceSetGoodwill(u16 from, u16 to, CHARACTER_GOODWILL goodwill)
 {
-    RELATION_DATA& relation_data = relation_registry().registry().objects(from);
-
-    CSE_ALifeTraderAbstract* from_obj = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(from));
-    CSE_ALifeTraderAbstract* to_obj = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(to));
-
-    if (!from_obj || !to_obj)
+    const auto trader = [](u16 id) { return smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(id)); };
+    const CSE_ALifeTraderAbstract* from_trader = trader(from);
+    const CSE_ALifeTraderAbstract* to_trader = trader(to);
+    if (!from_trader || !to_trader)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error,
             "RELATION_REGISTRY::ForceSetGoodwill  : cannot convert obj to CSE_ALifeTraderAbstract!");
         return;
     }
-    CHARACTER_GOODWILL community_to_obj_goodwill = GetCommunityGoodwill(from_obj->Community(), to);
-    CHARACTER_GOODWILL community_to_community_goodwill =
-        GetCommunityRelation(from_obj->Community(), to_obj->Community());
-
-    relation_data.personal[to].SetGoodwill(goodwill - community_to_obj_goodwill - community_to_community_goodwill);
+    relations().set_person(from, to,
+        goodwill - GetCommunityGoodwill(from_trader->Community(), to) - GetCommunityRelation(from_trader->Community(), to_trader->Community()));
 }
 
-void RELATION_REGISTRY::ChangeGoodwill(u16 from, u16 to, CHARACTER_GOODWILL delta_goodwill)
+CHARACTER_GOODWILL RELATION_REGISTRY::GetCommunityGoodwill(CHARACTER_COMMUNITY_INDEX from, u16 to)
 {
-    CHARACTER_GOODWILL new_goodwill = GetGoodwill(from, to) + delta_goodwill;
-    SetGoodwill(from, to, new_goodwill);
+    return relations().community(from, to);
 }
 
-//////////////////////////////////////////////////////////////////////////
-CHARACTER_GOODWILL RELATION_REGISTRY::GetCommunityGoodwill(
-    CHARACTER_COMMUNITY_INDEX from_community, u16 to_character) const
+void RELATION_REGISTRY::SetCommunityGoodwill(CHARACTER_COMMUNITY_INDEX from, u16 to, CHARACTER_GOODWILL goodwill)
 {
-    const RELATION_DATA* relation_data = relation_registry().registry().objects_ptr(to_character);
+    relations().set_community(from, to, relation_rules().community.apply(goodwill));
+}
 
-    if (relation_data)
+void RELATION_REGISTRY::ChangeCommunityGoodwill(CHARACTER_COMMUNITY_INDEX from, u16 to, CHARACTER_GOODWILL delta)
+{
+    SetCommunityGoodwill(from, to, GetCommunityGoodwill(from, to) + delta);
+}
+
+CHARACTER_GOODWILL RELATION_REGISTRY::GetCommunityRelation(CHARACTER_COMMUNITY_INDEX from, CHARACTER_COMMUNITY_INDEX to)
+{
+    return factions().communities.relation(from, to);
+}
+
+void RELATION_REGISTRY::SetCommunityRelation(CHARACTER_COMMUNITY_INDEX from, CHARACTER_COMMUNITY_INDEX to, CHARACTER_GOODWILL goodwill)
+{
+    factions().communities.set_relation(from, to, goodwill);
+}
+
+const shared_str& RELATION_REGISTRY::GetSpotName(ALife::ERelationType relation)
+{
+    static const shared_str friend_spot = "friend_location", neutral = "neutral_location", enemy = "enemy_location";
+    switch (relation)
     {
-        COMMUNITY_RELATION_MAP::const_iterator it = relation_data->communities.find(from_community);
-        if (relation_data->communities.end() != it)
-        {
-            const SRelation& relation = (*it).second;
-            return relation.Goodwill();
-        }
+    case ALife::eRelationTypeFriend: return friend_spot;
+    case ALife::eRelationTypeEnemy:
+    case ALife::eRelationTypeWorstEnemy: return enemy;
+    default: return neutral;
     }
-    //если отношение еще не задано, то возвращаем нейтральное
-    return NEUTRAL_GOODWILL;
 }
 
-void RELATION_REGISTRY::SetCommunityGoodwill(
-    CHARACTER_COMMUNITY_INDEX from_community, u16 to_character, CHARACTER_GOODWILL goodwill)
+const shared_str& RELATION_REGISTRY::GetDeadSpotName()
 {
-    static Ivector2 gw_limits = pSettings->r_ivector2(ACTIONS_POINTS_SECT, "community_goodwill_limits");
-    clamp(goodwill, gw_limits.x, gw_limits.y);
-    RELATION_DATA& relation_data = relation_registry().registry().objects(to_character);
-
-    relation_data.communities[from_community].SetGoodwill(goodwill);
+    static const shared_str dead = "deadbody_location";
+    return dead;
 }
 
-void RELATION_REGISTRY::ChangeCommunityGoodwill(
-    CHARACTER_COMMUNITY_INDEX from_community, u16 to_character, CHARACTER_GOODWILL delta_goodwill)
+void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAction action)
 {
-    CHARACTER_GOODWILL gw = GetCommunityGoodwill(from_community, to_character) + delta_goodwill;
-    SetCommunityGoodwill(from_community, to_character, gw);
+    CInventoryOwner* doer = smart_cast<CInventoryOwner*>(from);
+    if (!doer || from->cast_base_monster())
+        return;
+
+    const RelationRules& rules = relation_rules();
+    const bool is_player = smart_cast<CActor*>(from);
+    const CAI_Stalker* stalker_doer = smart_cast<CAI_Stalker*>(from);
+    CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(to);
+    ALife::ERelationType relation = ALife::eRelationTypeDummy;
+    if (stalker)
+    {
+        stalker->m_actor_relation_flags.set(action, TRUE);
+        relation = GetRelationType(stalker, doer);
+    }
+
+    switch (action)
+    {
+    case ATTACK:
+        if (is_player)
+        {
+            Fight* fight = fight_of(from->ID());
+            if (!fight || Device.dwTimeGlobal - fight->attack_counted < rules.attack_pause)
+                return;
+            fight->attack_counted = Device.dwTimeGlobal;
+
+            // Whoever attacks an attacker helps the one who defends himself.
+            if (const Fight* other = fight_of(to->ID()))
+            {
+                CAI_Stalker* helped = smart_cast<CAI_Stalker*>(Level().Objects.net_Find(other->defender));
+                if (helped)
+                    Action(from, helped, stalker ? FIGHT_HELP_HUMAN : FIGHT_HELP_MONSTER);
+            }
+        }
+        // Stalkers forgive each other: their hits on each other are taken for accidents.
+        if (stalker)
+            judge(*stalker, *from, *doer, is_player && is_in_danger(*stalker, *doer) ? rules.attack_in_danger : rules.attack, relation,
+                !stalker_doer);
+        break;
+
+    case KILL:
+        if (stalker)
+        {
+            const bool is_of_his_own = stalker_doer && stalker_doer->Community() == stalker->Community();
+            judge(*stalker, *from, *doer, rules.kill, relation, !is_of_his_own, stalker->ID());
+            if (const int points = factions().kill_points(stalker->CharacterInfo().Rank().index()))
+                doer->ChangeRank(points);
+        }
+        break;
+
+    case FIGHT_HELP_HUMAN:
+    case FIGHT_HELP_MONSTER:
+        if (stalker && stalker->g_Alive())
+            judge(*stalker, *from, *doer, rules.help, relation, true);
+        break;
+
+    default: break;
+    }
 }
-//////////////////////////////////////////////////////////////////////////
 
-CHARACTER_GOODWILL RELATION_REGISTRY::GetCommunityRelation(
-    CHARACTER_COMMUNITY_INDEX index1, CHARACTER_COMMUNITY_INDEX index2) const
+void RELATION_REGISTRY::FightRegister(u16 attacker, u16 defender)
 {
-    return CHARACTER_COMMUNITY::relation(index1, index2);
+    const u32 now = Device.dwTimeGlobal;
+    std::erase_if(g_fights, [now](const Fight& fight) { return now - fight.last_hit > relation_rules().fight_memory; });
+
+    const auto known = std::ranges::find_if(g_fights,
+        [=](const Fight& fight) { return fight.attacker == attacker && fight.defender == defender; });
+    if (known != g_fights.end())
+        known->last_hit = now;
+    else
+        g_fights.push_back({attacker, defender, now});
 }
 
-CHARACTER_GOODWILL RELATION_REGISTRY::GetRankRelation(CHARACTER_RANK_VALUE rank1, CHARACTER_RANK_VALUE rank2) const
+void RELATION_REGISTRY::ForgetLevel()
 {
-    CHARACTER_RANK rank_from, rank_to;
-    rank_from.set(rank1);
-    rank_to.set(rank2);
-    return CHARACTER_RANK::relation(rank_from.index(), rank_to.index());
-}
-
-CHARACTER_GOODWILL RELATION_REGISTRY::GetReputationRelation(
-    CHARACTER_REPUTATION_VALUE rep1, CHARACTER_REPUTATION_VALUE rep2) const
-{
-    CHARACTER_REPUTATION rep_from, rep_to;
-    rep_from.set(rep1);
-    rep_to.set(rep2);
-    return CHARACTER_REPUTATION::relation(rep_from.index(), rep_to.index());
-}
-
-//////////////////////////////////////////////////////////////////////////
-
-void RELATION_REGISTRY::SetCommunityRelation(
-    CHARACTER_COMMUNITY_INDEX index1, CHARACTER_COMMUNITY_INDEX index2, CHARACTER_GOODWILL goodwill)
-{
-    CHARACTER_COMMUNITY::set_relation(index1, index2, goodwill);
+    g_fights.clear();
+    g_level_relations.reset();
 }

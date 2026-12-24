@@ -27,8 +27,6 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "Inventory.h"
-#include "monster_community.h"
-#include "character_community.h"
 #include "InventoryOwner.h"
 #include "xrServerEntities/character_info.h"
 #include "ai/monsters/controller/controller_psy_hit.h"
@@ -438,7 +436,6 @@ void CController::net_Destroy()
     FreeFromControl();
 }
 
-void CController::net_Relcase(IGameObject* O) { inherited::net_Relcase(O); }
 void CController::FreeFromControl()
 {
     for (u32 i = 0; i < m_controlled_objects.size(); i++)

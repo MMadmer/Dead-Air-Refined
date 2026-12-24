@@ -63,7 +63,7 @@ void CRenderTarget::phase_exposure()
 {
     PIX_EVENT(phase_exposure);
 
-    // The light may not stay bound for output while a compute pass reads it.
+    // The scene's pass ends here: the exposure is compute work.
     for (u32 i = 0; i < 4; ++i)
         RCache.set_RT(nullptr, i);
     RCache.set_ZB(nullptr);
@@ -83,7 +83,6 @@ void CRenderTarget::phase_exposure()
         RCache.Compute(groups, groups, 1);
         gvk::UnorderedAccessView* none[2] = {};
         context->CSSetUnorderedAccessViews(0, 2, none, counts);
-        RCache.clear_CS_resources();
     };
 
     dispatch(da_exposure_e_meter, rt_Bloom_1, rt_da_meter, kBlocks,

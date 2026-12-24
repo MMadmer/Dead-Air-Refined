@@ -16,9 +16,6 @@
 #include "player_hud.h"
 #include "ui/UIPdaWnd.h"
 #include "xrUICore/Static/UIStatic.h"
-#ifdef DEBUG
-#include "PHDebug.h"
-#endif
 
 extern CGameUI* CurrentGameUI() { return HUD().GetGameUI(); }
 
@@ -249,7 +246,7 @@ void CHUDManager::RenderUI()
 }
 
 void CHUDManager::OnEvent(EVENT E, u64 P1, u64 P2) {}
-collide::rq_result& CHUDManager::GetCurrentRayQuery() { return m_pHUDTarget->GetRQ(); }
+collide::rq_result CHUDManager::GetCurrentRayQuery() const { return m_pHUDTarget->GetRQ(); }
 void CHUDManager::SetCrosshairDisp(float dispf, float disps)
 {
     m_pHUDTarget->GetHUDCrosshair().SetDispersion(psHUD_Flags.test(HUD_CROSSHAIR_DYNAMIC) ? dispf : disps);
@@ -315,18 +312,7 @@ void CHUDManager::UpdateGameUI()
         pUIGame->OnFrame();
 }
 
-void CHUDManager::net_Relcase(IGameObject* obj)
-{
-    HitMarker.net_Relcase(obj);
 
-    VERIFY(m_pHUDTarget);
-    m_pHUDTarget->net_Relcase(obj);
-    if (pUIGame)
-        pUIGame->net_Relcase(obj);
-#ifdef DEBUG
-    DBG_PH_NetRelcase(obj);
-#endif
-}
 
 CDialogHolder* CurrentDialogHolder()
 {

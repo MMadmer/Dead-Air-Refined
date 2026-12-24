@@ -171,10 +171,7 @@ bool build(CBackend& cmd, Pyramid& p, pcstr cs)
     const ref_rt& depth = RImplementation.Target->rt_Render_Depth;
     if (!p.tex || !depth || !depth->pSurface || !make_shared())
         return false;
-    // The depth is read where it is, so it leaves the output merger first: an input aliasing a bound output binds as
-    // null. Every caller sets its targets again after its compute work.
-    cmd.set_ZB(nullptr);
-    // (The same surface again is no change: the view stands.)
+    // The depth is read where it is. (The same surface again is no change: the view stands.)
     g.depth->surface_set(depth->pSurface);
     if (!p.shader)
     {
@@ -199,8 +196,6 @@ bool build(CBackend& cmd, Pyramid& p, pcstr cs)
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
     cmd.Compute(gx, gy, 1);
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
-    cmd.clear_CS_resources();
-    cmd.SRVSManager.Apply(cmd.context_id);
     p.frame = Device.dwFrame;
     return true;
 }
@@ -249,7 +244,7 @@ void da_hzb_bind(CBackend& cmd, u32 slot, bool on)
 {
     on = on && g.cull.frame == Device.dwFrame;
     bind_constants(cmd, on, Device.mView, Device.mProject);
-    cmd.SRVSManager.SetCSResource(slot, on ? g.cull.srv : nullptr);
+    cmd.set_Resource(gvk::Stage::CS, slot, on ? g.cull.srv : nullptr);
 }
 
 void da_hzb_keep_previous(CBackend& cmd)
@@ -287,13 +282,7 @@ void da_hzb_bind_previous(CBackend& cmd, u32 slot)
 {
     const bool on = da_hzb_bind_previous_ready();
     bind_constants(cmd, on, g.prev_view, g.prev_project);
-    cmd.SRVSManager.SetCSResource(slot, on ? g.prev_srv : nullptr);
-}
-
-void da_hzb_unbind(CBackend& cmd, u32 slot)
-{
-    cmd.SRVSManager.SetCSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
+    cmd.set_Resource(gvk::Stage::CS, slot, on ? g.prev_srv : nullptr);
 }
 
 void da_hzb_destroy()

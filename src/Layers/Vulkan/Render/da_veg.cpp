@@ -200,7 +200,7 @@ bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, 
     if (init && bytes != desc.ByteWidth)
     {
         padded.assign(desc.ByteWidth, 0);
-        CopyMemory(padded.data(), init, bytes);
+        memcpy(padded.data(), init, bytes);
         data.pSysMem = padded.data();
     }
     if (FAILED(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
@@ -728,9 +728,9 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                     {
                         const u8* rec = data + size_t(P.vbase + v) * stride;
                         Fvector q;
-                        CopyMemory(&q, rec + pos_off, sizeof(q));
+                        memcpy(&q, rec + pos_off, sizeof(q));
                         s16 tc[2];
-                        CopyMemory(tc, rec + tc_off, sizeof(tc));
+                        memcpy(tc, rec + tc_off, sizeof(tc));
                         struct
                         {
                             s32 p[3];
@@ -989,7 +989,7 @@ void frame_record_fill(Population& P, u32 i, u32 slot)
 {
     const Instance& I = P.instances[i];
     u32 rec[kInstRec / 4]{};
-    CopyMemory(rec, I.row, sizeof(I.row));
+    memcpy(rec, I.row, sizeof(I.row));
     const u32 flags = (I.dead ? kInstDead : 0u) | (I.bush ? 0u : kInstTree) | (I.red ? kInstRed : 0u);
     rec[12] = I.species | (flags << 8) | (u32(u8(I.pheno)) << 16) | (u32(I.lead) << 24);
     rec[13] = P.templates[I.tmpl].axis_first;
@@ -1015,7 +1015,7 @@ void frame_record_fill(Population& P, u32 i, u32 slot)
     rec[24] = ~0u;
     // (A tree's wind motors: r3\da_shrub_common.h shrub_inst motors.)
     rec[27] = motor_mask(I, 0) | motor_mask(I, 1);
-    CopyMemory(g.inst_records.data() + size_t(slot) * kInstRec, rec, kInstRec);
+    memcpy(g.inst_records.data() + size_t(slot) * kInstRec, rec, kInstRec);
 }
 } // namespace
 
@@ -1061,7 +1061,7 @@ bool bend_record(const Population& P, u32 r, float d, u32 cap)
     if (g.bend_n + n > cap || g.bend_jobs.size() / 4 + (n + kBendRun - 1) / kBendRun > kMaxBendJobs)
         return false;
     const u32 words[3] = {g.bend_n, n, std::bit_cast<u32>(detail)};
-    CopyMemory(g.inst_records.data() + size_t(r) * kInstRec + 24 * 4, words, sizeof(words));
+    memcpy(g.inst_records.data() + size_t(r) * kInstRec + 24 * 4, words, sizeof(words));
     for (u32 a = 0; a < n; a += kBendRun)
         g.bend_jobs.insert(g.bend_jobs.end(), {r, a, std::min(kBendRun, n - a), 0u});
     g.bend_n += n;
@@ -1117,8 +1117,7 @@ bool walk_fits(const Population& P, bool cascades)
 
 void walk_parallel(Population& P, bool cascades)
 {
-    xr_parallel_for(TaskRange<u32>(0, kFrameSinks, 1), [&](const TaskRange<u32>& range) {
-        const Prof::Zone zone("vegetation: walk");
+    xr_parallel_for("vegetation: walk", TaskRange<u32>(0, kFrameSinks, 1), [&](const TaskRange<u32>& range) {
         for (u32 k = range.begin(); k != range.end(); ++k)
         {
             const u64 n = cascades ? P.cascade_order.size() : P.view_order.size();
@@ -1153,7 +1152,7 @@ void walk_parallel(Population& P, bool cascades)
     else
         for (const auto& [d, i] : P.view_order)
             take(i);
-    xr_parallel_for(TaskRange<size_t>(0, fresh.size()), [&P](const TaskRange<size_t>& range) {
+    xr_parallel_for("vegetation: records", TaskRange<size_t>(0, fresh.size()), [&P](const TaskRange<size_t>& range) {
         for (size_t q = range.begin(); q != range.end(); ++q)
             frame_record_fill(P, fresh[q], P.frame_slot[fresh[q]]);
     });
@@ -1500,19 +1499,15 @@ void bend_dispatch(CBackend& cmd, u32 first, u32 count)
     cmd.set_c("da_plant_jobs0", float(first), float(count), float(gx), 0.f);
     set_bend(cmd);
     cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, 0.f);
-    cmd.SRVSManager.SetCSResource(1, plants().axes_b.srv);
-    cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
-    cmd.SRVSManager.SetCSResource(7, g.bend_jobs_b.srv);
+    cmd.set_Resource(gvk::Stage::CS, 1, plants().axes_b.srv);
+    cmd.set_Resource(gvk::Stage::CS, 2, g.inst_b.srv);
+    cmd.set_Resource(gvk::Stage::CS, 7, g.bend_jobs_b.srv);
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &g.bend_b.uav, &initial);
     cmd.Compute(gx, gy, 1);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    for (const u32 slot : {1u, 2u, 7u})
-        cmd.SRVSManager.SetCSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    cmd.clear_CS_resources();
 }
 
 // Words [first, the end) of the frame's jobs to the GPU.
@@ -1619,7 +1614,7 @@ void da_veg_apply_switch()
 namespace
 {
 // The frame's pick on a worker (da_veg_frame_begin), joined by da_veg_frame_prepare.
-Task* g_frame_task = nullptr;
+TaskHandle g_frame_task;
 
 void frame_pick()
 {
@@ -1638,17 +1633,14 @@ void da_veg_frame_begin()
         return;
     // It reads the camera, the environment, the occlusion raster and the sun's and rain's decisions, and writes only
     // the vegetation's own frame: the main view's walk beside it touches none of that.
-    g_frame_task = &TaskScheduler->AddTask([] {
-        const Prof::Zone zone("vegetation: choose");
-        frame_pick();
-    });
+    g_frame_task = TaskScheduler->AddTask("vegetation: choose", [] { frame_pick(); });
 }
 
 void da_veg_frame_prepare(CBackend& cmd)
 {
     const u64 t0 = CPU::QPC();
-    if (Task* task = std::exchange(g_frame_task, nullptr))
-        TaskScheduler->Wait(*task);
+    if (const TaskHandle task = std::exchange(g_frame_task, {}))
+        TaskScheduler->Wait(task);
     else if (da_veg_active())
         frame_pick();
     g_wait_ticks.fetch_add(CPU::QPC() - t0, std::memory_order_relaxed);
@@ -1928,19 +1920,11 @@ void mesh_begin(CBackend& cmd, const ref_shader& shader, u32 pass, const Fvector
     cmd.xforms.m_v.transform_dir(up, Fvector{0.f, 1.f, 0.f});
     cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
     set_bend(cmd);
-    cmd.SRVSManager.SetVSResource(1, plants().axes_b.srv);
-    cmd.SRVSManager.SetVSResource(2, g.inst_b.srv);
-    cmd.SRVSManager.SetVSResource(4, g.tables_b.srv);
-    cmd.SRVSManager.SetVSResource(5, g.bend_b.srv);
-    cmd.SRVSManager.SetPSResource(4, g.tables_b.srv);
-}
-
-void mesh_end(CBackend& cmd)
-{
-    for (const u32 slot : {1u, 2u, 4u, 5u, 7u, 8u, 9u, 10u})
-        cmd.SRVSManager.SetVSResource(slot, nullptr);
-    cmd.SRVSManager.SetPSResource(4, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
+    cmd.set_Resource(gvk::Stage::VS, 1, plants().axes_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 2, g.inst_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 4, g.tables_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 5, g.bend_b.srv);
+    cmd.set_Resource(gvk::Stage::PS, 4, g.tables_b.srv);
 }
 
 bool create_mesh_shaders(MeshShaders& s)
@@ -1988,20 +1972,15 @@ bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const
     for (u32 k = 0; k < 6; ++k)
         cmd.set_ca("da_tree_cut_planes", k, planes[k].x, planes[k].y, planes[k].z, planes[k].w);
     da_hzb_bind(cmd, 8, hzb);
-    cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
-    cmd.SRVSManager.SetCSResource(9, items.srv);
-    cmd.SRVSManager.SetCSResource(10, table.srv);
+    cmd.set_Resource(gvk::Stage::CS, 2, g.inst_b.srv);
+    cmd.set_Resource(gvk::Stage::CS, 9, items.srv);
+    cmd.set_Resource(gvk::Stage::CS, 10, table.srv);
     const UINT initial[2] = {~0u, ~0u};
     gvk::UnorderedAccessView* uavs[2] = {out.uav, args.uav};
     gvk::UnorderedAccessView* none[2]{};
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
     cmd.Compute(rows, 1, 1);
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
-    for (const u32 slot : {2u, 9u, 10u})
-        cmd.SRVSManager.SetCSResource(slot, nullptr);
-    da_hzb_unbind(cmd, 8);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    cmd.clear_CS_resources();
     // The compute pass leaves the G-buffer's targets, viewport and stencil to the draws after it (a caller inside another
     // break restores them itself).
     if (view && restore)

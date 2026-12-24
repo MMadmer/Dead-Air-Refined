@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The drawing list of the interface (Render/ui_draw_list.h) and the texts it shows: runs join only where the picture stays the
+// same, a text is read in its encoding, a key has its sign.
+
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Render/ui_draw_list.h"
 #include "xrEngine/pure.h"

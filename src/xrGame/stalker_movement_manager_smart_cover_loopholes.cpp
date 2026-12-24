@@ -21,7 +21,7 @@
 #include "memory_space.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
-#include "ai/perception/sight.h"
+#include "ai/perception/transparency.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrScriptEngine/Functor.hpp"
 #include "xrCore/buffer_vector.h"

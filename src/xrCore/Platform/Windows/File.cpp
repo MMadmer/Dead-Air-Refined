@@ -240,6 +240,12 @@ std::vector<FolderEntry> folder_entries(pcstr folder)
     return entries;
 }
 
+bool set_apart(const std::filesystem::path& path)
+{
+    const DWORD marks = GetFileAttributesW(path.c_str());
+    return marks != INVALID_FILE_ATTRIBUTES && (marks & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_REPARSE_POINT));
+}
+
 bool make_folder(pcstr path)
 {
     if (CreateDirectoryA(path, nullptr))
@@ -376,6 +382,15 @@ std::error_code replace_file(const std::filesystem::path& path, const std::span<
     FILE_DISPOSITION_INFO gone{TRUE};
     SetFileInformationByHandle(file, FileDispositionInfo, &gone, sizeof(gone));
     return error;
+}
+
+void fetch_mapped_pages(const std::span<const Bytes> parts)
+{
+    std::vector<WIN32_MEMORY_RANGE_ENTRY> ranges;
+    ranges.reserve(parts.size());
+    for (const Bytes part : parts)
+        ranges.push_back({const_cast<u8*>(part.data()), part.size()});
+    PrefetchVirtualMemory(GetCurrentProcess(), ranges.size(), ranges.data(), 0);
 }
 
 void forget_mapped_pages(const u8* data, const size_t size)

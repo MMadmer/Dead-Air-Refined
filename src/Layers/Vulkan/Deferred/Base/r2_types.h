@@ -5,6 +5,9 @@ namespace xray::render
 // Base targets
 #define     r2_RT_base          "$user$base_"
 #define     r2_RT_base_depth    "$user$base_depth"
+#define     r2_RT_output        "$user$output_"     // an HDR output: the swap chain's buffer
+#define     r2_RT_output_sdr    "$user$output_sdr"  // an HDR output: the picture as the captures keep it
+#define     r2_RT_save_picture  "$user$da_save_picture"
 
 // r3xx code-path (MRT)
 #define     r2_RT_depth         "$user$depth"       // MRT
@@ -154,9 +157,6 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 
 #define     r2_base             "$user$base"
 
-static constexpr auto c_lmaterial = "L_material";
-static constexpr auto c_sbase = "s_base";
-static constexpr auto c_snoise = "s_noise";
 static constexpr auto c_ssky0 = "s_sky0";
 static constexpr auto c_ssky1 = "s_sky1";
 static constexpr auto c_sclouds0 = "s_clouds0";

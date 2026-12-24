@@ -590,7 +590,7 @@ void CUIDragDropListEx::Update()
     {
         // An empty slot used to set progress 0 and leave the bar drawn, which reads as a
         // condition of zero. Drive visibility instead.
-        const PIItem itm = ItemsCount() ? static_cast<PIItem>(GetItemIdx(0)->m_pData) : nullptr;
+        const PIItem itm = ItemsCount() ? GetItemIdx(0)->item() : nullptr;
         m_condition_indicator->Show(!!itm);
         if (itm)
             m_condition_indicator->SetProgressPos(iCeil(itm->GetCondition() * 15.0f) / 15.0f);
@@ -800,12 +800,12 @@ bool CUICellContainer::AddSimilar(CUICellItem* itm)
         return false;
 
     //Alundaio: Don't stack equipped items
-    PIItem iitem = (PIItem)itm->m_pData;
+    PIItem iitem = itm->item();
     if (iitem && !iitem->CanStack())
         return false;
 
     // Not gated on g_inv_highlight_equipped: grouping an equipped item with a bag copy lets
-    // PopChild swap their m_pData, which trades the two items' identities.
+    // PopChild swap their items, which trades the two items' identities.
     if (iitem && iitem->m_pInventory)
     {
         if (iitem->m_pInventory->ItemFromSlot(iitem->BaseSlot()) == iitem)
@@ -833,9 +833,8 @@ CUICellItem* CUICellContainer::FindSimilar(CUICellItem* itm)
         auto i = (CUICellItem*)it;
 #endif
         //Alundaio: Don't stack equipped items
-        PIItem iitem = (PIItem)i->m_pData;
-        // A cell may outlive its item until the menu prunes it.
-        if (iitem && (!CInventoryItem::IsAlive(iitem) || !iitem->CanStack()))
+        PIItem iitem = i->item();
+        if (i->outlived_its_item() || (iitem && !iitem->CanStack()))
             continue;
 
         if (iitem && iitem->m_pInventory)

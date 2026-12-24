@@ -295,8 +295,6 @@ struct Shared
 {
     bool tried{}, common{}, trees{}, lods{}, gpu{}, gpu_failed{};
     ref_shader s_resolve, s_chain, s_mip, s_mip_top, s_lods, s_part, s_cover, s_mesh_wood, s_mesh_leaf, s_mesh_bloom;
-    // An empty texture list: set, the backend unbinds the textures it bound and forgets them (unbind).
-    ref_texture_list no_tex;
     MipTex ss_d, ss_nm, ss_m, stage_d, stage_nm, stage_m, fill_d, fill_nm, fill_m;
     DepthTex ss_z;
     // (The SpeedTree models' items: row r the record r, its morph 0, its z 0 and its fade 1, r3\da_tree_mesh_vs.h tree_mesh_inst.)
@@ -317,8 +315,6 @@ bool shaders()
         Msg("! [trees] the billboard bake's shaders are missing: the trees keep their meshes to the far plane, level_lods its own");
         return false;
     }
-    STextureList none;
-    g_sh.no_tex = ref_texture_list(RImplementation.Resources->_CreateTextureList(none));
     static CBlender_tree_bake b_resolve("da_tree_bake_quad", "da_tree_bake_resolve", false), b_chain("da_tree_bake_quad", "da_tree_bake_chain", false);
     static CBlender_tree_bake_cs b_cover("da_tree_bake_cover");
     g_sh.s_resolve.create(&b_resolve, "r2" DELIMITER "da_tree_bake_resolve");
@@ -385,10 +381,10 @@ bool gpu()
                 indices.push_back(u16(e * 4 + i));
         static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
         g_sh.vb.Create(256 * sizeof(float));
-        ZeroMemory(g_sh.vb.Map(), 256 * sizeof(float));
+        memset(g_sh.vb.Map(), 0, 256 * sizeof(float));
         g_sh.vb.Unmap(true);
         g_sh.ib.Create(indices.size() * sizeof(u16));
-        CopyMemory(g_sh.ib.Map(), indices.data(), indices.size() * sizeof(u16));
+        memcpy(g_sh.ib.Map(), indices.data(), indices.size() * sizeof(u16));
         g_sh.ib.Unmap(true);
         g_sh.geom.create(decl, g_sh.vb, g_sh.ib);
         ok = bool(g_sh.geom);
@@ -421,7 +417,6 @@ void release_shaders()
     for (ref_shader* s : {&g_sh.s_resolve, &g_sh.s_chain, &g_sh.s_mip, &g_sh.s_mip_top, &g_sh.s_lods, &g_sh.s_part, &g_sh.s_cover,
              &g_sh.s_mesh_wood, &g_sh.s_mesh_leaf, &g_sh.s_mesh_bloom})
         s->destroy();
-    g_sh.no_tex = ref_texture_list{};
     g_sh.tried = g_sh.common = g_sh.trees = g_sh.lods = false;
 }
 
@@ -433,31 +428,13 @@ void upload(CBackend& cmd, const GpuBuffer& b, u32 offset, const void* data, u32
     HW.get_context(cmd.context_id)->UpdateSubresource(b.buf, 0, &box, data, 0, 0);
 }
 
-// Every shader resource slot the bake binds back to none: the elements' textures through the backend (it forgets them,
-// so the next element binds its own again - an element of the same list would otherwise find its slots empty), the
-// views bound by hand through the state cache (a target bound over a view makes the device drop the view without the
-// cache knowing).
-void unbind(CBackend& cmd)
-{
-    if (g_sh.no_tex)
-        cmd.set_Textures(g_sh.no_tex);
-    for (u32 slot = 0; slot < 8; ++slot)
-    {
-        cmd.SRVSManager.SetPSResource(slot, nullptr);
-        cmd.SRVSManager.SetVSResource(slot, nullptr);
-        cmd.SRVSManager.SetCSResource(slot, nullptr);
-    }
-    cmd.SRVSManager.Apply(cmd.context_id);
-}
-
 // count quads from record `first` with the shader element and the pixel shader's resources already set.
 void draw_quads_own(CBackend& cmd, u32 first, u32 count)
 {
     if (!count)
         return;
     cmd.set_c("da_tree_bake_q", float(count), float(first), 0.f, 0.f);
-    cmd.SRVSManager.SetVSResource(0, g_sh.quads_b.srv);
-    cmd.SRVSManager.Apply(cmd.context_id);
+    cmd.set_Resource(gvk::Stage::VS, 0, g_sh.quads_b.srv);
     cmd.set_Geometry(g_sh.geom);
     cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, 256, 0, 128, (count + 63) / 64);
 }
@@ -563,10 +540,9 @@ struct Restore
 {
     CBackend& cmd;
     Fmatrix W, V, P;
-    explicit Restore(CBackend& c) : cmd(c), W(c.xforms.get_W()), V(c.xforms.get_V()), P(c.xforms.get_P()) { unbind(cmd); }
+    explicit Restore(CBackend& c) : cmd(c), W(c.xforms.get_W()), V(c.xforms.get_V()), P(c.xforms.get_P()) {}
     ~Restore()
     {
-        unbind(cmd);
         cmd.set_xform_world(W);
         cmd.set_xform_view(V);
         cmd.set_xform_project(P);
@@ -615,9 +591,8 @@ void chain(CBackend& cmd, u32 w, u32 h, u32 levels)
         cmd.set_c("da_tree_bake_m", float(m), mode, 0.f, 0.f);
         u32 slot = 0;
         for (gvk::ShaderResourceView* v : srv)
-            cmd.SRVSManager.SetPSResource(slot++, v);
+            cmd.set_Resource(gvk::Stage::PS, slot++, v);
         draw_quads_own(cmd, m, 1);
-        unbind(cmd);
     };
     for (u32 m = 1; m < levels; ++m)
         pass(m, g_sh.stage_d.rtv[m], g_sh.stage_nm.rtv[m], g_sh.stage_m.rtv[m],
@@ -644,17 +619,14 @@ void cover(CBackend& cmd, const xr_vector<u32>& cells, u32 levels, bool stock)
     cmd.set_CS(S.cs);
     cmd.set_Constants(S.constants);
     cmd.set_c("da_tree_bake_c", float(ps_r__aref_quality) / 255.f, float(levels), stock ? 1.f : 0.f, 0.f);
-    cmd.SRVSManager.SetCSResource(0, g_sh.stage_d.all);
-    cmd.SRVSManager.SetCSResource(1, g_sh.cells_b.srv);
-    cmd.SRVSManager.Apply(cmd.context_id);
+    cmd.set_Resource(gvk::Stage::CS, 0, g_sh.stage_d.all);
+    cmd.set_Resource(gvk::Stage::CS, 1, g_sh.cells_b.srv);
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &g_sh.k_b.uav, &initial);
     cmd.Compute(levels, n, 1);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    unbind(cmd);
-    cmd.clear_CS_resources();
 }
 
 // One view's samples (ss a side, the view's region w x h texels) resolved into the staging at (x, y).
@@ -667,12 +639,11 @@ void resolve(CBackend& cmd, u32 x, u32 y, u32 w, u32 h, u32 ss, float mode, u32 
     cmd.set_Element(g_sh.s_resolve->E[0]);
     cmd.set_c("da_tree_bake_r", float(ss), mode, float(lut_n), 0.f);
     cmd.set_c("da_tree_bake_g", gain[0], gain[1], gain[2], 0.f);
-    cmd.SRVSManager.SetPSResource(0, g_sh.ss_d.srv[0]);
-    cmd.SRVSManager.SetPSResource(1, g_sh.ss_nm.srv[0]);
-    cmd.SRVSManager.SetPSResource(2, g_sh.lut_b.srv);
-    cmd.SRVSManager.SetPSResource(3, g_sh.ss_m.srv[0]);
+    cmd.set_Resource(gvk::Stage::PS, 0, g_sh.ss_d.srv[0]);
+    cmd.set_Resource(gvk::Stage::PS, 1, g_sh.ss_nm.srv[0]);
+    cmd.set_Resource(gvk::Stage::PS, 2, g_sh.lut_b.srv);
+    cmd.set_Resource(gvk::Stage::PS, 3, g_sh.ss_m.srv[0]);
     draw_quads_own(cmd, 0, 1);
-    unbind(cmd);
 }
 
 // The samples' targets bound and cleared for a view of w x h texels at ss a side.
@@ -907,7 +878,7 @@ bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vec
     // hemisphere light's per-placement part goes through the facets' vertex light).
     u32 rec[kInstRec / 4]{};
     const float rows[12] = {1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f};
-    CopyMemory(rec, rows, sizeof(rows));
+    memcpy(rec, rows, sizeof(rows));
     const u32 flags = (tb.dead ? kInstDead : 0u) | (tb.bush ? 0u : kInstTree) | (tb.red ? kInstRed : 0u);
     // (A young tree's spring lead is 0.6 .. 1 of its youth's share, da_trees.cpp build: their mean.)
     rec[12] = (tb.species & 0xFFu) | (flags << 8) | (u8f(tb.youth * 0.8f) << 24);
@@ -974,16 +945,15 @@ void tree_draw_view(CBackend& cmd, const TreeBake::Item& it, u32 f)
         cmd.set_c("da_shrub_sun", vx.fwd.x, vx.fwd.y, vx.fwd.z, L.snow);
         cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
         // (No wind motor bends a baked tree.)
-        for (pcstr name : {"da_wm_info", "da_wm_info_prev", "da_wind_local", "da_wind_local_prev"})
-            cmd.set_c(name, 0.f, 0.f, 0.f, 0.f);
-        cmd.SRVSManager.SetVSResource(2, g_sh.inst_b.srv);
-        cmd.SRVSManager.SetVSResource(4, g_sh.tables_b.srv);
-        cmd.SRVSManager.SetPSResource(4, g_sh.tables_b.srv);
-        cmd.SRVSManager.SetVSResource(9, g_sh.mesh_items_b.srv);
+        cmd.set_c("da_wm_info", 0.f, 0.f, 0.f, 0.f);
+        cmd.set_c("da_wm_info_prev", 0.f, 0.f, 0.f, 0.f);
+        cmd.set_c("da_wind_local", 0.f, 0.f, 0.f, 0.f);
+        cmd.set_c("da_wind_local_prev", 0.f, 0.f, 0.f, 0.f);
+        cmd.set_Resource(gvk::Stage::VS, 2, g_sh.inst_b.srv);
+        cmd.set_Resource(gvk::Stage::VS, 4, g_sh.tables_b.srv);
+        cmd.set_Resource(gvk::Stage::PS, 4, g_sh.tables_b.srv);
+        cmd.set_Resource(gvk::Stage::VS, 9, g_sh.mesh_items_b.srv);
         da_trees_bb_mesh_draw(cmd, it.tb, it.row, k);
-        for (const u32 slot : {8u, 9u})
-            cmd.SRVSManager.SetVSResource(slot, nullptr);
-        unbind(cmd);
     }
 }
 
@@ -1025,12 +995,11 @@ void tree_finish(CBackend& cmd)
         cmd.set_Element((rm ? g_sh.s_mip : g_sh.s_mip_top)->E[0]);
         cmd.set_c("da_tree_bake_m", float(m), 0.f, float(levels), 0.f);
         cmd.set_c("da_tree_bake_t", ps_r__lod_sat, ps_r__lod_bright, 0.f, 0.f);
-        cmd.SRVSManager.SetPSResource(0, g_sh.fill_d.all);
-        cmd.SRVSManager.SetPSResource(1, g_sh.fill_nm.all);
-        cmd.SRVSManager.SetPSResource(2, g_sh.k_b.srv);
-        cmd.SRVSManager.SetPSResource(3, g_sh.fill_m.all);
+        cmd.set_Resource(gvk::Stage::PS, 0, g_sh.fill_d.all);
+        cmd.set_Resource(gvk::Stage::PS, 1, g_sh.fill_nm.all);
+        cmd.set_Resource(gvk::Stage::PS, 2, g_sh.k_b.srv);
+        cmd.set_Resource(gvk::Stage::PS, 3, g_sh.fill_m.all);
         draw_quads_own(cmd, m * n * 8, n * 8);
-        unbind(cmd);
     }
     const float day = da_season_day();
     for (const TreeBake::Item& it : g_tb.batch)
@@ -1553,11 +1522,9 @@ void lods_view(CBackend& cmd, const LodsAtlas& A, const LodsSlot& slot, const xr
         cmd.set_Element(g_sh.s_part->E[0]);
         cmd.set_c("da_tree_bake_uv", 1.f / float(FTreeVisual_quant), 0.f, 0.f, 0.f);
         cmd.set_c("da_tree_bake_part", part.cut ? 1.f : 0.f, 0.f, 0.f, 0.f);
-        cmd.SRVSManager.SetPSResource(0, it->second);
-        cmd.SRVSManager.Apply(cmd.context_id);
+        cmd.set_Resource(gvk::Stage::PS, 0, it->second);
         cmd.set_Geometry(&*part.visual->rm_geom);
         cmd.Render(gvk::PT_TRIANGLELIST, w.base_vertex, 0, w.vertex_count, w.start_index, w.primitive_count);
-        unbind(cmd);
     }
     cmd.set_xform_world(Fidentity);
     resolve(cmd, slot.x, slot.y, c[2], c[3], ss, mode, A.lut_n, A.gain);
@@ -1652,9 +1619,8 @@ void lods_calibrate(CBackend& cmd, LodsAtlas& A, const xr_vector<std::pair<u32, 
         cmd.SetViewport({0.f, 0.f, float(kStage), float(kStage), 0.f, 1.f});
         cmd.set_Element(g_sh.s_lods->E[0]);
         cmd.set_c("da_tree_bake_m", 0.f, 2.f, 1.f, 0.f);
-        cmd.SRVSManager.SetPSResource(0, A.composed.all);
+        cmd.set_Resource(gvk::Stage::PS, 0, A.composed.all);
         draw_quads_own(cmd, 0, u32(q.size()));
-        unbind(cmd);
         ctx->CopySubresourceRegion(cpu_mine, 0, 0, 0, 0, g_sh.stage_d.tex, 0, nullptr);
         ctx->CopySubresourceRegion(cpu_da, 0, 0, 0, 0, g_sh.fill_d.tex, 0, nullptr);
         gvk::MappedSubresource mm{}, md{};
@@ -1778,9 +1744,8 @@ bool lods_base(CBackend& cmd, LodsAtlas& A)
             cmd.SetViewport({0.f, 0.f, float(wm), float(hm), 0.f, 1.f});
             cmd.set_Element(g_sh.s_lods->E[0]);
             cmd.set_c("da_tree_bake_m", float(m), 0.f, 1.f, 0.f);
-            cmd.SRVSManager.SetPSResource(0, base);
+            cmd.set_Resource(gvk::Stage::PS, 0, base);
             draw_quads_own(cmd, m, 1);
-            unbind(cmd);
         }
     }
     _RELEASE(base_tex);
@@ -1892,10 +1857,9 @@ void lods_compose(CBackend& cmd, LodsAtlas& A, u8 stand)
             cmd.SetViewport({0.f, 0.f, float(wm), float(hm), 0.f, 1.f});
             cmd.set_Element(g_sh.s_lods->E[0]);
             cmd.set_c("da_tree_bake_m", float(m), 1.f, float(levels), 0.f);
-            cmd.SRVSManager.SetPSResource(1, g_sh.fill_d.all);
-            cmd.SRVSManager.SetPSResource(2, g_sh.k_b.srv);
+            cmd.set_Resource(gvk::Stage::PS, 1, g_sh.fill_d.all);
+            cmd.set_Resource(gvk::Stage::PS, 2, g_sh.k_b.srv);
             draw_quads_own(cmd, first[m], first[m + 1] - first[m]);
-            unbind(cmd);
         }
         A.cells += u32(slots.size());
     }

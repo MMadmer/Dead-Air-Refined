@@ -3,18 +3,7 @@
 #include "PHCollideValidator.h"
 
 CGID CPHCollideValidator::freeGroupID = 0;
-_flags<CLClassBits> CPHCollideValidator::ClassFlags = {CLClassBits(0)};
-_flags<CLClassBits> CPHCollideValidator::ClassNCFlags = {CLClassBits(0)};
-_flags<CLClassBits> CPHCollideValidator::NonTypeFlags = {CLClassBits(0)};
-void CPHCollideValidator::Init()
-{
-    freeGroupID = 0;
-    NonTypeFlags.set(cbNCGroupObject, TRUE);
-
-    ClassFlags.set(cbClassDynamic | cbClassCharacter | cbClassSmall | cbClassRagDoll | cbClassAnimated, TRUE);
-    ClassNCFlags.set(
-        cbNCClassCharacter | cbNCClassSmall | cbNCClassDynamic | cbNCClassRagDoll | cbNCClassAnimated, TRUE);
-}
+void CPHCollideValidator::Init() { freeGroupID = 0; }
 CGID CPHCollideValidator::RegisterGroup()
 {
     ++freeGroupID;

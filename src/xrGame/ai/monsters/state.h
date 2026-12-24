@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
+#include "skills.h"
 #include "state_defs.h"
 #include "state_tree.h"
 #include "states/state_data.h"
@@ -13,10 +14,6 @@
 #endif
 
 class CBaseMonster;
-namespace Skills
-{
-struct Overlay;
-}
 
 inline TTime xr_current_time() { return Device.dwTimeGlobal; }
 
@@ -33,8 +30,11 @@ public:
     static std::span<const StateNode> tree() { return {}; }
 
     virtual void reinit();
-    // Takes the rows a config gives the choices of the tree (skills.h), once, before the state is first used.
-    virtual void load(Skills::Overlay& overlay);
+    // What the choices of the tree choose between (skills.h), the rows of a config over their own: a table for each choice,
+    // behind those of the choices below it.
+    virtual void read_skills(Skills::Overlay& overlay, xr_vector<Skills::Table>& tables) const;
+    // Takes the tables of its choices off the front, once, before the state is first used.
+    virtual void take_skills(std::span<const Skills::Table>& tables);
 
     virtual void initialize();
     virtual void execute();

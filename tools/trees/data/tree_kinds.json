@@ -1,6 +1,6 @@
 {
  "meta": {
-  "source": "levels D:\\Games\\Dead-Air-AssetCompare\\work\\seasons\\da_levels\\levels; inventory C:\\Users\\admin\\AppData\\Local\\Temp\\claude\\D--Games-Dead-Air-DeadAir-x64\\f9b3463a-7c5c-40f8-a3bd-38013b895726\\scratchpad\\trees\\inventory",
+  "source": "the compiled levels of the game and the inventory of its tree set",
   "key_definition": "da_shrubs.cpp read_part_keys / kind_of, reproduced by tools/trees/census_trees.py: part key = FNV-1a 64 of the lower-case shader string, its zero, the u32 triangle count of the full-detail window and the wrapping sum of the triangles' hashes (vertices as mm positions and uv mod 2048, sorted per triangle); kind key = FNV-1a 64 over the sorted part keys (u64 LE)",
   "signature_rule": "[shrub_families] format: FNV-1a 64 over the parts sorted by shader (lower-case string + zero + u32 triangles); rows <member key>:<box mm min xyz>:<box mm max xyz>:<area m2>",
   "classes": {

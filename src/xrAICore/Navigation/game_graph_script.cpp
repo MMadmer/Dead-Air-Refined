@@ -10,6 +10,7 @@
 
 #include "game_graph.h"
 #include "AISpaceBase.hpp"
+#include "Include/xrAPI/xrAPI.h"
 
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_space.hpp"

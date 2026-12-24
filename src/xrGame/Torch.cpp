@@ -6,7 +6,7 @@
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrServer_Objects_ALife_Items.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 #include "Level.h"
 #include "Include/xrRender/Kinematics.h"
@@ -731,7 +731,6 @@ void CTorch::enable(bool value)
 }
 
 CNightVisionEffector::CNightVisionEffector(const shared_str& section)
-    : m_pActor(nullptr)
 {
     m_sounds.LoadSound(section.c_str(), "snd_night_vision_on", "NightVisionOnSnd", false, SOUND_TYPE_ITEM_USING);
     m_sounds.LoadSound(section.c_str(), "snd_night_vision_off", "NightVisionOffSnd", false, SOUND_TYPE_ITEM_USING);

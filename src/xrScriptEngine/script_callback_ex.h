@@ -9,6 +9,7 @@
 #pragma once
 
 #include "script_engine.hpp"
+#include "Include/xrAPI/xrAPI.h"
 #include "xrCommon/xr_vector.h"
 #include "xrCore/xrstring.h"
 

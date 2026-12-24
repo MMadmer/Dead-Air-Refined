@@ -7,7 +7,7 @@
 #endif
 #include "Hit.h"
 #include "PHDestroyable.h"
-#include "Car.h"
+#include "seats/Seat.h"
 
 #include "Weapon.h"
 #include "Inventory.h"
@@ -254,8 +254,21 @@ float ik_cam_shift_interpolation = 4.f;
 
 void CActor::cam_Update(float dt, float fFOV)
 {
-    if (m_holder)
+    if (this == Level().CurrentViewEntity())
+    {
+        CWeapon* weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
+        const float hud_fov = cam_active == eacFirstEye && weapon ? weapon->GetHudFov() : psHUD_FOV_def;
+        const float healthFactor = 0.7f + 0.3f * clampr(conditions().GetHealth(), 0.0f, 1.0f);
+        psHUD_FOV = hud_fov * 100.0f / (Device.fFOV * healthFactor);
+    }
+
+    if (Seat* const seat = sitting().seat())
+    {
+        if (seat->def().allow_weapon)
+            on_weapon_shot_update();
+        LookFromSeat(*seat, fFOV);
         return;
+    }
 
     if (this == Level().CurrentViewEntity())
     {
@@ -290,15 +303,7 @@ void CActor::cam_Update(float dt, float fFOV)
         }
     }
 
-    if (this == Level().CurrentViewEntity())
-    {
-        CWeapon* weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
-        const float hud_fov = cam_active == eacFirstEye && weapon ? weapon->GetHudFov() : psHUD_FOV_def;
-        const float healthFactor = 0.7f + 0.3f * clampr(conditions().GetHealth(), 0.0f, 1.0f);
-        psHUD_FOV = hud_fov * 100.0f / (Device.fFOV * healthFactor);
-    }
-
-    if ((mstate_real & mcClimb) && (cam_active != eacFreeLook))
+    if (m_movement.Mode() == MoveMode::Ladder && (cam_active != eacFreeLook))
         camUpdateLadder(dt);
     on_weapon_shot_update();
 
@@ -370,7 +375,7 @@ CameraRig& CActor::Cameras() { return Level().Cameras(); }
 
 void CActor::see_through(const CCameraBase& camera)
 {
-    const bool eyes = m_holder || &camera == cam_FirstEye();
+    const bool eyes = sitting() || &camera == cam_FirstEye();
     Cameras().update(camera, eyes ? ViewOf::PlayersEyes : ViewOf::PlayerFromOutside);
 }
 
@@ -380,7 +385,7 @@ void CActor::update_camera(CCameraShotEffector* effector)
     if (!effector)
         return;
 
-    CCameraBase* pACam = cam_FirstEye();
+    CCameraBase* pACam = sitting() ? &sitting().seat()->camera() : cam_FirstEye();
     if (!pACam)
         return;
 

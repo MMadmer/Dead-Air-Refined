@@ -102,6 +102,19 @@ MemoryUse memory_use()
     return result;
 }
 
+size_t available_memory()
+{
+    std::FILE* const file = std::fopen("/proc/meminfo", "r");
+    if (!file)
+        return 0;
+    size_t kilobytes = 0;
+    char line[256];
+    while (std::fgets(line, sizeof(line), file) && std::sscanf(line, "MemAvailable: %zu", &kilobytes) != 1)
+        ;
+    std::fclose(file);
+    return kilobytes * 1024;
+}
+
 // The system takes what lies unused by itself; what the C library keeps is all there is to give.
 void trim_memory() { malloc_trim(0); }
 } // namespace Platform

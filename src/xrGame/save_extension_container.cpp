@@ -28,7 +28,6 @@ constexpr u32 supportedContainerFlags = customDataPresent;
 constexpr size_t maxContainerSize = 64ull * 1024 * 1024;
 constexpr size_t maxChunkSize = 16ull * 1024 * 1024;
 constexpr u32 maxChunkCount = 1024;
-constexpr size_t signatureBufferSize = 64 * 1024;
 
 std::mutex loadedChunksMutex;
 ChunkSnapshot loadedChunks = std::make_shared<const ChunkList>();
@@ -258,49 +257,6 @@ FileSignature make_signature(std::span<const u8> contents)
     return result;
 }
 
-SignatureResult read_file_signature(pcstr path, FileSignature& result)
-{
-    result = {};
-    const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
-        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-    {
-        const DWORD error = GetLastError();
-        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ?
-            SignatureResult::Missing : SignatureResult::Error;
-    }
-
-    LARGE_INTEGER size;
-    if (!GetFileSizeEx(file, &size) || size.QuadPart < 0 ||
-        static_cast<u64>(size.QuadPart) > std::numeric_limits<u32>::max())
-    {
-        CloseHandle(file);
-        return SignatureResult::Error;
-    }
-
-    std::array<u8, signatureBufferSize> buffer;
-    u64 remaining = static_cast<u64>(size.QuadPart);
-    u32 checksum = 0;
-    while (remaining)
-    {
-        const DWORD requested = static_cast<DWORD>(std::min<u64>(remaining, buffer.size()));
-        DWORD bytesRead = 0;
-        if (!ReadFile(file, buffer.data(), requested, &bytesRead, nullptr) || bytesRead != requested)
-        {
-            CloseHandle(file);
-            return SignatureResult::Error;
-        }
-        checksum = crc32(buffer.data(), bytesRead, checksum);
-        remaining -= bytesRead;
-    }
-    CloseHandle(file);
-
-    result.size = static_cast<u64>(size.QuadPart);
-    result.checksum = checksum;
-    result.present = true;
-    return SignatureResult::Valid;
-}
-
 LoadResult load_detached(std::span<const u8> contents, Container& result)
 {
     result = {};
@@ -356,44 +312,6 @@ LoadResult load(std::span<const u8> contents,
         result.skippedChunks = 0;
     }
     return parsed;
-}
-
-LoadResult load(pcstr path, const FileSignature& actualScop, const FileSignature& actualScoc, Container& result)
-{
-    result = {};
-    const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
-        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-    {
-        const DWORD error = GetLastError();
-        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ?
-            LoadResult::Missing : LoadResult::IoError;
-    }
-
-    LARGE_INTEGER fileSize;
-    if (!GetFileSizeEx(file, &fileSize) || fileSize.QuadPart < 0 ||
-        static_cast<u64>(fileSize.QuadPart) > maxContainerSize)
-    {
-        CloseHandle(file);
-        return LoadResult::Invalid;
-    }
-
-    xr_vector<u8> contents(static_cast<size_t>(fileSize.QuadPart));
-    size_t offset = 0;
-    while (offset != contents.size())
-    {
-        const DWORD requested = static_cast<DWORD>(std::min<size_t>(
-            contents.size() - offset, std::numeric_limits<DWORD>::max()));
-        DWORD bytesRead = 0;
-        if (!ReadFile(file, contents.data() + offset, requested, &bytesRead, nullptr) || bytesRead != requested)
-        {
-            CloseHandle(file);
-            return LoadResult::IoError;
-        }
-        offset += bytesRead;
-    }
-    CloseHandle(file);
-    return load(std::span<const u8>(contents.data(), contents.size()), actualScop, actualScoc, result);
 }
 
 bool build(const Binding& binding, const ChunkList& chunks, xr_vector<u8>& result)

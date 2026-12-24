@@ -15,6 +15,7 @@ void SoundStream::open(ALuint source, const SoundChain& chain, double from, bool
     m_over = false;
     m_rate = chain.parts[0]->header().rate;
     m_channels = chain.parts[0]->header().channels;
+    m_meter.start(m_rate, m_channels);
     seek(from);
 }
 
@@ -46,6 +47,41 @@ double SoundStream::queued_seconds() const
     return double(frames) / m_rate;
 }
 
+SoundLevel SoundStream::next_level(float seconds) const
+{
+    SoundLevel loudest;
+    ALint offset = 0; // in the queue
+    alGetSourcei(m_source, AL_SAMPLE_OFFSET, &offset);
+    float from = float(offset), left = seconds * float(m_rate);
+    for (u32 i = 0; i < m_queued && left > 0.f; ++i)
+    {
+        const u32 block = (m_first + i) % BLOCKS;
+        const float frames = float(m_frames[block]);
+        if (from >= frames)
+        {
+            from -= frames;
+            continue;
+        }
+        loudest.take_louder(level_ahead(m_levels[block], from / frames, left / frames, false));
+        left -= frames - from;
+        from = 0.f;
+    }
+    return loudest;
+}
+
+float SoundStream::loudest() const
+{
+    float loudest = 0.f;
+    for (u32 i = 0; i < m_queued; ++i)
+    {
+        float energy = 0.f;
+        for (const SoundLevel& slice : m_levels[(m_first + i) % BLOCKS])
+            energy += slice.energy;
+        loudest = std::max(loudest, energy / SLICES);
+    }
+    return loudest;
+}
+
 void SoundStream::unqueue(u32 count)
 {
     std::array<ALuint, BLOCKS> heard;
@@ -73,6 +109,7 @@ bool SoundStream::feed()
     A_CHK(alBufferData(m_buffers[last], m_channels == 1 ? AL_FORMAT_MONO_FLOAT32 : AL_FORMAT_STEREO_FLOAT32,
         m_block.data(), ALsizei(frames * m_channels * sizeof(float)), ALsizei(m_rate)));
     A_CHK(alSourceQueueBuffers(m_source, 1, &m_buffers[last]));
+    m_meter.measure({ m_block.data(), size_t(frames) * m_channels }, m_levels[last]);
     m_frames[last] = frames;
     ++m_queued;
 

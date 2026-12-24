@@ -16,7 +16,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$GameRoot = 'D:\Games\Dead Air',
+    [string]$GameRoot = (& "$PSScriptRoot\..\..\place.ps1" game),
     [string]$BuildRoot,
     [string]$Only,
     [switch]$MenuOnly,

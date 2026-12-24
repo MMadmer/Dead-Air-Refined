@@ -38,10 +38,12 @@ struct LogCallback
     operator bool() const { return !!Log; }
 };
 
+// Hears every line on the thread that says it, one line at a time.
 LogCallback SetLogCB(const LogCallback& cb);
 void CreateLog(bool no_log = false);
-void InitLog();
 void CloseLog();
+// Everything said so far belongs to the system when this returns: a program that ends in any way leaves it in the file. The
+// disk is asked to take it too, and nobody waits for that.
 void FlushLog();
 
 // What the console shows: the last lines of the log, whatever thread wrote them.
@@ -49,7 +51,5 @@ size_t LogLineCount();
 // Copies `count` lines from `first` on, or as many of them as there are.
 void ReadLogLines(size_t first, size_t count, xr_vector<xr_string>& lines);
 void ClearLogLines();
-
-extern bool LogExecCB;
 
 #endif

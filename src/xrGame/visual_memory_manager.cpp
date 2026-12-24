@@ -40,27 +40,11 @@ extern int g_ai_dead_vision_ms; // console_commands.cpp
 
 struct SRemoveOfflinePredicate
 {
-    bool operator()(const CVisibleObject& object) const
+    template <typename T>
+    bool operator()(const T& object) const
     {
-        VERIFY(object.m_object);
-        return (!!object.m_object->getDestroy() || object.m_object->H_Parent());
-    }
-
-    bool operator()(const CNotYetVisibleObject& object) const
-    {
-        VERIFY(object.m_object);
-        return (!!object.m_object->getDestroy() || object.m_object->H_Parent());
-    }
-};
-
-struct CVisibleObjectPredicate
-{
-    u32 m_id;
-    CVisibleObjectPredicate(u32 id) : m_id(id) {}
-    bool operator()(const IGameObject* object) const
-    {
-        VERIFY(object);
-        return (object->ID() == m_id);
+        const CGameObject* game_object = object.m_object;
+        return !game_object || game_object->getDestroy() || game_object->H_Parent();
     }
 };
 
@@ -69,10 +53,7 @@ struct CNotYetVisibleObjectPredicate
     const CGameObject* m_game_object;
 
     IC CNotYetVisibleObjectPredicate(const CGameObject* game_object) { m_game_object = game_object; }
-    IC bool operator()(const CNotYetVisibleObject& object) const
-    {
-        return (object.m_object->ID() == m_game_object->ID());
-    }
+    IC bool operator()(const CNotYetVisibleObject& object) const { return object.m_object == m_game_object; }
 };
 
 CVisualMemoryManager::CVisualMemoryManager(CCustomMonster* object)
@@ -189,7 +170,7 @@ u32 CVisualMemoryManager::visible_object_time_last_seen(const IGameObject* objec
         return result;
     // [ai:know] end visible_object_time_last_seen
 
-    VISIBLES::iterator I = std::find(m_objects->begin(), m_objects->end(), object_id(object));
+    VISIBLES::iterator I = std::find(m_objects->begin(), m_objects->end(), handle_of(object));
     if (I != m_objects->end())
         return (I->m_level_time);
     else
@@ -215,7 +196,7 @@ bool CVisualMemoryManager::visible_right_now(const CGameObject* game_object) con
         return result;
     // [ai:know] end visible_right_now
 
-    VISIBLES::const_iterator I = std::find(objects().begin(), objects().end(), object_id(game_object));
+    VISIBLES::const_iterator I = std::find(objects().begin(), objects().end(), handle_of(game_object));
     if ((objects().end() == I))
         return (false);
 
@@ -246,13 +227,13 @@ bool CVisualMemoryManager::visible_now(const CGameObject* game_object) const
         return result;
     // [ai:know] end visible_now
 
-    VISIBLES::const_iterator I = std::find(objects().begin(), objects().end(), object_id(game_object));
+    VISIBLES::const_iterator I = std::find(objects().begin(), objects().end(), handle_of(game_object));
     return ((objects().end() != I) && (*I).visible(mask()));
 }
 
 void CVisualMemoryManager::enable(const IGameObject* object, bool enable)
 {
-    VISIBLES::iterator J = std::find(m_objects->begin(), m_objects->end(), object_id(object));
+    VISIBLES::iterator J = std::find(m_objects->begin(), m_objects->end(), handle_of(object));
     if (J == m_objects->end())
         return;
     (*J).m_enabled = enable;
@@ -523,10 +504,10 @@ void CVisualMemoryManager::add_visible_object(const IGameObject* object, float t
         {
             if (const CGameObject* const dead_object = smart_cast<const CGameObject*>(object))
             {
-                const auto known = std::find(m_objects->begin(), m_objects->end(), object_id(dead_object));
+                const auto known = std::find(m_objects->begin(), m_objects->end(), handle_of(dead_object));
                 if (known != m_objects->end())
                 {
-                    const auto check = m_dead_object_check_times.find(dead_object->ID());
+                    const auto check = m_dead_object_check_times.find(handle_of(dead_object));
                     if (check != m_dead_object_check_times.end() && Device.dwTimeGlobal < check->second)
                     {
                         (*known).fill(dead_object, m_object, (*known).m_squad_mask.get() | mask(),
@@ -552,7 +533,7 @@ void CVisualMemoryManager::add_visible_object(const IGameObject* object, float t
     // [ai:know] end add_visible_object
 
     self = m_object;
-    J = std::find(m_objects->begin(), m_objects->end(), object_id(game_object));
+    J = std::find(m_objects->begin(), m_objects->end(), handle_of(game_object));
 
     if (m_objects->end() == J)
     {
@@ -581,7 +562,7 @@ void CVisualMemoryManager::add_visible_object(const IGameObject* object, float t
             {
                 const CEntityAlive* const entity_alive = smart_cast<const CEntityAlive*>(game_object);
                 if (entity_alive && !entity_alive->g_Alive())
-                    m_dead_object_check_times[game_object->ID()] = Device.dwTimeGlobal + u32(g_ai_dead_vision_ms);
+                    m_dead_object_check_times[handle_of(game_object)] = Device.dwTimeGlobal + u32(g_ai_dead_vision_ms);
             }
         }
         else
@@ -602,7 +583,7 @@ void CVisualMemoryManager::add_visible_object(const CVisibleObject visible_objec
 
     VERIFY(m_objects);
     xr_vector<CVisibleObject>::iterator J =
-        std::find(m_objects->begin(), m_objects->end(), object_id(visible_object.m_object));
+        std::find(m_objects->begin(), m_objects->end(), visible_object.m_object.handle());
     if (m_objects->end() != J)
         *J = visible_object;
     else if (m_max_object_count <= m_objects->size())
@@ -647,30 +628,6 @@ bool CVisualMemoryManager::visible(u32 _level_vertex_id, float yaw, float eye_fo
         return (false);
 }
 
-struct CVisibleObjectPredicateEx
-{
-    const IGameObject* m_object;
-
-    CVisibleObjectPredicateEx(const IGameObject* object) : m_object(object) {}
-    bool operator()(const MemorySpace::CVisibleObject& visible_object) const
-    {
-        if (!m_object)
-            return (!visible_object.m_object);
-        if (!visible_object.m_object)
-            return (false);
-        return (m_object->ID() == visible_object.m_object->ID());
-    }
-
-    bool operator()(const MemorySpace::CNotYetVisibleObject& not_yet_visible_object) const
-    {
-        if (!m_object)
-            return (!not_yet_visible_object.m_object);
-        if (!not_yet_visible_object.m_object)
-            return (false);
-        return (m_object->ID() == not_yet_visible_object.m_object->ID());
-    }
-};
-
 void CVisualMemoryManager::remove(const MemorySpace::CVisibleObject* visible_object)
 {
     VISIBLES::iterator I = std::find_if(m_objects->begin(), m_objects->end(), [&](const MemorySpace::CVisibleObject& object)
@@ -681,28 +638,18 @@ void CVisualMemoryManager::remove(const MemorySpace::CVisibleObject* visible_obj
         m_objects->erase(I);
 }
 
-void CVisualMemoryManager::remove_links(IGameObject* object)
+void CVisualMemoryManager::forget_lost()
 {
-    if (object)
-        m_dead_object_check_times.erase(object->ID());
+    VERIFY(m_objects);
+    erase_lost(*m_objects, &CVisibleObject::m_object);
+    erase_lost(m_not_yet_visible_objects, &CNotYetVisibleObject::m_object);
 
-    {
-        VERIFY(m_objects);
-        VISIBLES::iterator I = std::find_if(m_objects->begin(), m_objects->end(), CVisibleObjectPredicateEx(object));
-        if (I != m_objects->end())
-            m_objects->erase(I);
-    }
-    {
-        NOT_YET_VISIBLES::iterator I = std::find_if(
-            m_not_yet_visible_objects.begin(), m_not_yet_visible_objects.end(), CVisibleObjectPredicateEx(object));
-        if (I != m_not_yet_visible_objects.end())
-            m_not_yet_visible_objects.erase(I);
-    }
+    phmap::erase_if(m_dead_object_check_times, [](const auto& check) { return !g_objects.holds(check.first); });
 }
 
 CVisibleObject* CVisualMemoryManager::visible_object(const CGameObject* game_object)
 {
-    VISIBLES::iterator I = std::find_if(m_objects->begin(), m_objects->end(), CVisibleObjectPredicateEx(game_object));
+    VISIBLES::iterator I = std::find(m_objects->begin(), m_objects->end(), handle_of(game_object));
     if (I == m_objects->end())
         return (nullptr);
     return (&*I);
@@ -719,6 +666,7 @@ squad_mask_type CVisualMemoryManager::mask() const
 void CVisualMemoryManager::update(float time_delta)
 {
     clear_delayed_objects();
+    forget_lost();
 
     if (!enabled())
         return;
@@ -802,7 +750,7 @@ void CVisualMemoryManager::update(float time_delta)
 static inline bool is_object_valuable_to_save(
     CCustomMonster const* const self, MemorySpace::CVisibleObject const& object)
 {
-    CEntityAlive const* const entity_alive = smart_cast<CEntityAlive const*>(object.m_object);
+    CEntityAlive const* const entity_alive = smart_cast<CEntityAlive const*>(object.m_object.get());
     if (!entity_alive)
         return false;
 

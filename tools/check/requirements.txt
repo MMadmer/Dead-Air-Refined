@@ -1,0 +1,3 @@
+# What the checks take from outside Python's own library: python -m pip install -r tools/check/requirements.txt
+numpy==2.2.6
+zstandard==0.25.0

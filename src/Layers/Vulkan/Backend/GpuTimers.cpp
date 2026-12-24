@@ -110,7 +110,6 @@ constexpr slot_info g_slots[] = {
     { "fwd_level", CGpuTimers::CombineForward },
     { "fwd_sorted", CGpuTimers::CombineForward },
     { "fwd_rain", CGpuTimers::CombineForward },
-    { "fwd_ppui", CGpuTimers::CombineForward },
     { "fwd_volumetric", CGpuTimers::CombineForward },
     { "framegen", CGpuTimers::Frame },
     { "skinning", CGpuTimers::Frame },
@@ -511,6 +510,18 @@ void CGpuTimers::End(Slot slot)
         HW.get_context(HW.IMM_CTX_ID)->End(f.stats[si]);
         f.stats_state[si] = 2;
     }
+}
+
+void CGpuTimers::Enter(Slot slot)
+{
+    HW.get_context(HW.IMM_CTX_ID)->Annotation()->BeginEvent(g_slots[slot].name);
+    Begin(slot);
+}
+
+void CGpuTimers::Leave(Slot slot)
+{
+    End(slot);
+    HW.get_context(HW.IMM_CTX_ID)->Annotation()->EndEvent();
 }
 
 void CGpuTimers::Resolve(FrameQueries& f)

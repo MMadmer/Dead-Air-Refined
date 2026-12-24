@@ -45,11 +45,11 @@ public:
     void run(bool alone = false);
 
     // Calls `run` for every index below `count` out of a work: beside one another, or in their order on this thread when
-    // its queue runs alone.
+    // its queue runs alone. `name` is what the profiler shows.
     template <typename Function>
-    static void ForEachPart(const size_t count, const Function& run)
+    static void ForEachPart(const pcstr name, const size_t count, const Function& run)
     {
-        ForEachPart(count, &run, [](const void* context, const size_t index) {
+        ForEachPart(name, count, &run, [](const void* context, const size_t index) {
             (*static_cast<const Function*>(context))(index);
         });
     }
@@ -88,7 +88,7 @@ private:
         (static_cast<T*>(object)->*Method)();
     }
 
-    static void ForEachPart(size_t count, const void* context, void (*run)(const void* context, size_t index));
+    static void ForEachPart(pcstr name, size_t count, const void* context, void (*run)(const void* context, size_t index));
     void add(const Work& work);
     void cancel(const Work& work);
     [[nodiscard]] bool holds(const Work& work) const;

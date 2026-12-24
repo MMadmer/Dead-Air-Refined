@@ -14,11 +14,11 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from common import BORROWED, GSC_RAW, WORK, load_rgba, save_png  # noqa: E402
+from common import BORROWED, GSC_RAW, STOCK as DA, WORK, load_rgba, save_png  # noqa: E402
 import cards  # noqa: E402
 import upscale  # noqa: E402
 
-STOCK = r"D:/Games/Dead Air/_work/texaudit/stock/textures/trees"
+STOCK = os.path.join(DA, 'textures', 'trees')
 SUMMER = os.path.join(WORK, 'seasons', 'summer_green', 'textures', 'trees')
 OUT = os.path.join(WORK, 'seasons_out')
 TMP = os.path.join(WORK, 'seasons_gsc_tmp')

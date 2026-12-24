@@ -283,7 +283,7 @@ void CUIMainIngameWnd::RenderQuickInfos()
     if (!pActor)
         return;
 
-    static CGameObject* pObject = nullptr;
+    static ObjectHandle shown;
     LPCSTR actor_action = pActor->GetDefaultActionForObject();
     UIStaticQuickHelp->Show(nullptr != actor_action);
 
@@ -293,11 +293,11 @@ void CUIMainIngameWnd::RenderQuickInfos()
             UIStaticQuickHelp->SetTextST(actor_action);
     }
 
-    if (pObject != pActor->ObjectWeLookingAt())
+    if (const ObjectHandle looked_at = handle_of(pActor->ObjectWeLookingAt()); shown != looked_at)
     {
         UIStaticQuickHelp->SetTextST(actor_action ? actor_action : " ");
         UIStaticQuickHelp->ResetColorAnimation();
-        pObject = pActor->ObjectWeLookingAt();
+        shown = looked_at;
     }
 }
 
@@ -427,7 +427,11 @@ void CUIMainIngameWnd::AnimateContacts(bool b_snd)
         HUD_SOUND_ITEM::PlaySound(m_contactSnd, Fvector().set(0, 0, 0), nullptr, true);
 }
 
-void CUIMainIngameWnd::SetPickUpItem(CInventoryItem* PickUpItem) { m_pPickUpItem = PickUpItem; };
+void CUIMainIngameWnd::SetPickUpItem(CInventoryItem* PickUpItem)
+{
+    m_pPickUpItem = {PickUpItem, PickUpItem ? &PickUpItem->object() : nullptr};
+}
+
 void CUIMainIngameWnd::UpdatePickUpItem()
 {
     if (!m_pPickUpItem || !Level().CurrentViewEntity() || !smart_cast<CActor*>(Level().CurrentViewEntity()) ||

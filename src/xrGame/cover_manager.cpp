@@ -123,7 +123,7 @@ void CCoverManager::compute_static_cover()
     m_covers.reset(graph.header().box(), graph.header().cell_size() * .5f);
     m_temp.resize(levelVertexCount);
 
-    xr_parallel_for(TaskRange<u32>(0, levelVertexCount), [&](const TaskRange<u32>& range)
+    xr_parallel_for("ai: covers", TaskRange<u32>(0, levelVertexCount), [&](const TaskRange<u32>& range)
     {
         for (u32 i = range.begin(); i != range.end(); ++i)
         {

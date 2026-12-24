@@ -78,7 +78,7 @@ void CALifeSwitchManager::remove_online(CSE_ALifeDynamicObject* object, bool upd
             m_saved_chidren.end());
     }
 
-    server().Perform_destroy(object);
+    server().Destroy(*object, false);
     VERIFY(object->children.empty());
 
     _OBJECT_ID object_id = object->ID;

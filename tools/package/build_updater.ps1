@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $work = Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Out))) "updater"
 $sync = "AssetClient", "ContentChunks", "ContentCommit", "ContentDownload", "ContentManifest", "ContentResolver", "ContentState",
-    "ImagePatch", "UpdateJournal", "UpdatePack" | ForEach-Object { "src\xrContentSync\$_.cpp" }
+    "ImagePatch", "RangeStore", "UpdateJournal", "UpdatePack" | ForEach-Object { "src\xrContentSync\$_.cpp" }
 $net = "Client", "CryptoCng", "Encoding", "Hash", "Url", "WinHttpTransport" | ForEach-Object { "src\xrNet\$_.cpp" }
 $zlib = "adler32.c", "crc32.c", "inflate.c", "inffast.c", "inftrees.c", "zutil.c", "contrib\minizip\ioapi.c",
     "contrib\minizip\iowin32.c", "contrib\minizip\unzip.c" | ForEach-Object { "Externals\zlib\$_" }
@@ -33,12 +33,8 @@ $groups = [ordered]@{
     main = $own, @("packaging\dead-air-x64\installer\DeadAirUpdater.cpp")
 }
 
-$vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-$vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-if (-not $vs) { throw "Visual Studio with the x64 C++ toolchain is required." }
-
 # A script rather than one command line, which has a limit of 8191 characters.
-$lines = @("@echo off", "call `"$vs\Common7\Tools\VsDevCmd.bat`" -arch=x64 -host_arch=x64 >nul", "cd /d `"$root`"")
+$lines = @("@echo off", "$(& (Join-Path $PSScriptRoot "..\build\developer_prompt.ps1")) >nul || exit /b 1", "cd /d `"$root`"")
 foreach ($name in $groups.Keys) {
     $folder = Join-Path $work $name
     if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }

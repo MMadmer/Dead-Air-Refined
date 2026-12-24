@@ -10,7 +10,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Level_Bullet_Manager.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "player_hud.h"
 #include "ActorEffector.h"
@@ -399,17 +399,17 @@ void CWeaponKnife::fill_shapes_list(
     Fvector camendpos2;
     camendpos2.set(camera_endpos).mul(basis_vector);
 
-    CCF_Skeleton::ElementVec const& elems_vec = tmp_skeleton->_GetElements();
-    for (CCF_Skeleton::ElementVec::const_iterator i = elems_vec.begin(), ie = elems_vec.end(); i != ie; ++i)
+    for (const SkeletonCollider::Shape& shape : tmp_skeleton->shapes())
     {
-        Fvector tmp_pos;
-        i->center(tmp_pos);
+        if (!shape.valid())
+            continue;
+        Fvector tmp_pos = shape.center();
         tmp_pos.mul(basis_vector);
         float bone_dist = tmp_pos.distance_to_sqr(camendpos2);
         if (bone_dist < max_dist)
         {
             victim_bone_data tmp_bone_data;
-            tmp_bone_data.m_bone_element = &(*i);
+            tmp_bone_data.m_bone_element = &shape;
             tmp_bone_data.m_victim_id = entity->ID();
             tmp_bone_data.m_shots_count = 0;
             dest_shapes.push_back(std::make_pair(tmp_bone_data, bone_dist));
@@ -437,13 +437,7 @@ void CWeaponKnife::fill_shots_list(
         case SBoneShape::stBox:
         {
             Fobb tmp_obb;
-            Fmatrix tmp_xform;
-            if (!tmp_xform.invert_b(curr_bone.m_bone_element->b_IM))
-            {
-                VERIFY2(false, "invalid bone xform");
-                break;
-            }
-            tmp_obb.xform_set(tmp_xform);
+            tmp_obb.xform_set(curr_bone.m_bone_element->b_frame);
             tmp_obb.m_halfsize = curr_bone.m_bone_element->b_hsize;
 #ifdef DEBUG
             m_dbg_data.m_target_boxes.push_back(tmp_obb);
@@ -479,7 +473,7 @@ void CWeaponKnife::fill_shots_list(
             {
                 continue;
             }
-            curr_bone.m_bone_element->center(target_pos);
+            target_pos = curr_bone.m_bone_element->center();
             dest_shots.push_back(target_pos);
         }
     }
@@ -611,27 +605,27 @@ bool CWeaponKnife::SelectBestHitVictim(
     return !m_spartial_query_res.empty();
 }
 
-bool CWeaponKnife::RayQueryCallback(collide::rq_result& result, LPVOID this_ptr)
-{
-    CWeaponKnife* me = static_cast<CWeaponKnife*>(this_ptr);
-    if (result.O && (result.O->ID() != me->m_except_id))
-    {
-        me->m_last_picked_obj = result.O;
-        return FALSE; // first hit
-    }
-    return TRUE;
-}
-
 IGameObject* CWeaponKnife::TryPick(Fvector const& start_pos, Fvector const& dir, float const dist)
 {
     collide::ray_defs tmp_rdefs(start_pos, dir, dist, CDB::OPT_FULL_TEST, collide::rqtObject);
     m_ray_query_results.r_clear();
-    m_last_picked_obj = nullptr;
     VERIFY(H_Parent());
-    m_except_id = H_Parent()->ID();
-    Level().ObjectSpace.RayQuery(
-        m_ray_query_results, tmp_rdefs, &CWeaponKnife::RayQueryCallback, static_cast<LPVOID>(this), nullptr, nullptr);
-    return m_last_picked_obj;
+
+    struct FirstHit
+    {
+        const u16 except_id;
+        IGameObject* object{};
+    } hit{H_Parent()->ID()};
+    const auto take_first = [](collide::rq_result& result, LPVOID to) -> bool
+    {
+        FirstHit& first = *static_cast<FirstHit*>(to);
+        if (!result.O || result.O->ID() == first.except_id)
+            return true;
+        first.object = result.O;
+        return false;
+    };
+    Level().ObjectSpace.RayQuery(m_ray_query_results, tmp_rdefs, take_first, &hit, nullptr, nullptr);
+    return hit.object;
 }
 
 // predicates implementation

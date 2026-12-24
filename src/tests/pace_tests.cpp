@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The late start of a frame (Deferred/LateStart.h): input read after the wait is younger, and no frame is lost by it.
+
 #include "xrCore/xrCore.h"
 
 #include "Layers/Vulkan/Deferred/LateStart.h"

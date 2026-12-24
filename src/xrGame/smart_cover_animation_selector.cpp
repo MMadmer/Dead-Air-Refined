@@ -115,7 +115,7 @@ MotionID animation_selector::select_animation(bool& animation_movement_controlle
         return (result);
     }
 
-    CBlend const* const blend = m_object->animation().global().blend();
+    BlendRef const blend = m_object->animation().global().blend();
     if (!blend)
     {
         m_previous_time = 0.f;

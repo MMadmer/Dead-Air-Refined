@@ -49,7 +49,9 @@ import threading
 from ctypes import POINTER, byref, c_long, c_size_t, c_uint, c_ulong, c_void_p, c_wchar_p
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-DEFAULT_UNPACK = pathlib.Path(r"D:\Games\Dead Air\_work\da_unpack")
+sys.path.insert(0, str(REPO / "tools"))
+from places import find  # noqa: E402
+
 DEFAULT_LOOSE = REPO / "packaging" / "dead-air-x64" / "compatibility" / "gamedata" / "shaders" / "r3"
 ARCHIVE_LAYERS = ("configs", "xtra", "ours")
 VULKAN_SOURCES = REPO / "src" / "Layers" / "Vulkan"
@@ -1216,7 +1218,7 @@ def session_model(text):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--unpack", type=pathlib.Path, default=DEFAULT_UNPACK)
+    ap.add_argument("--unpack", type=pathlib.Path, default=find("unpacked"))
     ap.add_argument("--loose", type=pathlib.Path, default=DEFAULT_LOOSE)
     ap.add_argument("--filter", default="", help="only pipelines with a stage name containing this")
     ap.add_argument("--perm", default="", help="only this permutation (PERMS names)")

@@ -11,7 +11,7 @@
 #include "Common/object_broker.h"
 #include <cmath>
 #include "Actor.h"
-#include "saved_game_wrapper.h"
+#include "save_catalog.h"
 #include "MainMenu.h"
 #include "UIHelper.h"
 
@@ -111,7 +111,7 @@ void CUIMMShniaga::InitShniaga(CUIXml& xml_doc, LPCSTR path)
 
     if (!g_pGameLevel || !g_pGameLevel->bReady)
     {
-        if (!*g_last_saved_game || !CSavedGameWrapper::valid_saved_game(g_last_saved_game))
+        if (!SaveCatalog::is_there(g_last_saved_game))
             CreateList(m_buttons, xml_doc, "menu_main");
         else
             CreateList(m_buttons, xml_doc, "menu_main_last_save");

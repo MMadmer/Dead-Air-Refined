@@ -3,7 +3,6 @@
 #include "inventory_holder.h"
 #include "Actor.h"
 #include "CustomOutfit.h"
-#include "trade.h"
 #include "Weapon.h"
 #include "WeaponAmmo.h"
 #include "Grenade.h"
@@ -23,6 +22,8 @@
 #include "clsid_game.h"
 #include "static_cast_checked.hpp"
 #include "player_hud.h"
+
+#include <atomic>
 
 using namespace InventoryUtilities;
 
@@ -227,12 +228,8 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
     return true;
 }
 
-void CInventory::net_Relcase(IGameObject* object)
+void CInventory::Forget(PIItem pIItem)
 {
-    PIItem pIItem = smart_cast<CInventoryItem*>(object);
-    if (!pIItem || pIItem->m_pInventory != this)
-        return;
-
     m_all.erase(pIItem);
     m_ruck.erase(pIItem);
     m_belt.erase(pIItem);
@@ -978,10 +975,11 @@ void CInventory::AddAvailableItems(TIItemContainer& items_container, bool for_tr
 
 void CInventory::InvalidateState() noexcept
 {
-    static u32 last;
-    if (!++last)
-        ++last;
-    m_revision = last;
+    // Creatures change what they hold in jobs that run beside one another.
+    static std::atomic<u32> last{};
+    do
+        m_revision = last.fetch_add(1, std::memory_order_relaxed) + 1;
+    while (!m_revision);
     InvalidateWeight();
 }
 

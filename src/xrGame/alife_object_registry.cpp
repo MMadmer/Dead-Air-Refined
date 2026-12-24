@@ -96,9 +96,9 @@ xr_string why_another_class(const shared_str& section)
     return make_string("it was saved as %s, the class the game gives [%s]; module [%s] makes it %s", before.c_str(),
         section.c_str(), m ? m->id.c_str() : "?", pSettings->r_string(section, "class")).c_str();
 }
+} // namespace
 
-// Null for an object that is left out.
-CSE_ALifeDynamicObject* take_saved_object(ServerEntityLoading& loading, const u32 index)
+CSE_ALifeDynamicObject* CALifeObjectRegistry::take_object(ServerEntityLoading& loading, const u32 index)
 {
     using Fit = ServerEntityLoading::Fit;
     CSE_Abstract* entity = loading.take(index);
@@ -106,7 +106,9 @@ CSE_ALifeDynamicObject* take_saved_object(ServerEntityLoading& loading, const u3
     if (!entity)
     {
         // XMS: an object whose section vanished (its module was removed) is skipped instead of killing the load.
-        XmsGame::NoteSkippedObject(section.c_str());
+        // (A record without a section is damaged, which has been said.)
+        if (section.size())
+            XmsGame::NoteSkippedObject(section.c_str());
         return nullptr;
     }
 
@@ -133,17 +135,21 @@ CSE_ALifeDynamicObject* take_saved_object(ServerEntityLoading& loading, const u3
     }
 
     CSE_ALifeDynamicObject* object = smart_cast<CSE_ALifeDynamicObject*>(entity);
-    R_ASSERT2(object, "Non-ALife object in the saved game!");
+    if (!object)
+    {
+        Msg("! Saved object [%u] of [%s] is left out: the world keeps no objects of that class", entity->ID,
+            section.c_str());
+        F_entity_Destroy(entity);
+    }
     return object;
 }
-} // namespace
 
 CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream)
 {
     ServerEntityLoading loading;
     loading.add(file_stream, file_stream);
     loading.run();
-    return take_saved_object(loading, 0);
+    return take_object(loading, 0);
 }
 
 u32 CALifeObjectRegistry::load(IReader& file_stream)
@@ -156,7 +162,8 @@ u32 CALifeObjectRegistry::load(IReader& file_stream)
     for (auto& typeWords : m_saveExtensionObjectTypes)
         typeWords.fill(0);
 
-    const u32 count = file_stream.r_u32();
+    // An object is two packets, and a packet a size at the least.
+    const u32 count = file_stream.whole(file_stream.r_u32(), 2 * sizeof(u16));
     XmsGame::ResetSkippedObjects();
     ServerEntityLoading loading;
     for (u32 index = 0; index < count; ++index)
@@ -167,7 +174,16 @@ u32 CALifeObjectRegistry::load(IReader& file_stream)
     u32 left_out = 0;
     for (u32 index = 0; index < count; ++index)
     {
-        if (CSE_ALifeDynamicObject* object = take_saved_object(loading, index))
+        CSE_ALifeDynamicObject* object = take_object(loading, index);
+        if (object && (object->ID == ALife::_OBJECT_ID(-1) || m_objectIndex[object->ID]))
+        {
+            Msg("! Saved object [%u] of [%s] is left out: its number is none or another object's", object->ID,
+                object->s_name.c_str());
+            CSE_Abstract* entity = object;
+            F_entity_Destroy(entity);
+            object = nullptr;
+        }
+        if (object)
             add(object);
         else
             ++left_out;

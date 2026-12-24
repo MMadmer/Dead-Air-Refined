@@ -10,6 +10,8 @@
 #include "ParticlesObject.h"
 #include "Level.h"
 #include "voxel_terrain_game.h"
+#include "level_air.h"
+#include "level_surfaces.h"
 #include "script_game_object.h"
 #include "da_shells.h"
 #include "debris.h"
@@ -28,7 +30,6 @@
 #include "Level_Bullet_Manager.h"
 #include "xrScriptEngine/script_process.hpp"
 #include "xrScriptEngine/script_engine.hpp"
-#include "InfoPortion.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "date_time.h"
 #include "space_restriction_manager.h"
@@ -43,12 +44,14 @@
 #include "xrEngine/camera/CameraRig.h"
 #include "level_sounds.h"
 #include "Car.h"
-#include "trade_parameters.h"
+#include "trade_terms.h"
+#include "relation_registry.h"
 #include "MainMenu.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "Actor.h"
 #include "player_hud.h"
 #include "ui/UIGameTutorial.h"
+#include "ui/UIMapSpots.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/console_vars.h"
@@ -70,10 +73,12 @@ extern CUISequencer* g_tutorial2;
 
 CLevel::CLevel()
 {
+    Objects.o_farewell(&CScriptBinder::tell_of_farewells);
     eDemoPlay = Engine.Event.Handler_Attach("LEVEL:PlayDEMO", this);
     eEntitySpawn = Engine.Event.Handler_Attach("LEVEL:spawn", this);
     m_pBulletManager = xr_new<CBulletManager>();
     m_map_manager = xr_new<CMapManager>();
+    m_map_spots = xr_new<MapSpotsFile>(*m_map_manager);
     m_game_task_manager = xr_new<CGameTaskManager>();
     m_seniority_hierarchy_holder = xr_new<CSeniorityHierarchyHolder>();
     m_level_sound_manager = xr_new<CLevelSoundManager>();
@@ -97,6 +102,8 @@ CLevel::~CLevel()
     AiTrace::on_level_unload();
     da_ai_level_unload();
     VoxelGame::OnLevelUnload();
+    LevelAir::unload();
+    LevelSurfaces::unload();
     GamepadFeel::Rest();
     xr_delete(g_player_hud);
     xr_delete(pHUD);
@@ -140,13 +147,15 @@ CLevel::~CLevel()
 #ifdef DEBUG
     xr_delete(m_level_debug);
 #endif
+    xr_delete(m_map_spots);
     xr_delete(m_map_manager);
     delete_data(m_game_task_manager);
     // here we clean default trade params
     // because they should be new for each saved/loaded game
     // and I didn't find better place to put this code in
     // XXX nitrocaster: find better place for this clean()
-    CTradeParameters::clean();
+    forget_everybodys_trade();
+    RELATION_REGISTRY::ForgetLevel();
     if (g_tutorial && g_tutorial->m_pStoredInputReceiver == this)
         g_tutorial->m_pStoredInputReceiver = nullptr;
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)

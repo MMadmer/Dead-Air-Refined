@@ -1,7 +1,9 @@
 -- Ledge Grabbing: the actor pulls himself onto a ledge he can reach.
 -- Port of demonized's addon (MIT) to Dead Air: Refined. The mechanic is the original's - a fan of
 -- rays from the eye finds a flat top with a wall under it, a bezier path plus a baked camera
--- curve carries the actor up while the hands play the climb cycle. What differs from upstream:
+-- curve carries the actor up while the hands play the climb cycle. The rays are the engine's
+-- (ledge_search), and so is the body on its way up (db.actor:begin_climb): it neither falls nor
+-- walks nor is hurt until the end. What differs from upstream:
 --
 --   * Input is the HELD jump key and nothing else. A jump into a climbable obstacle with the key
 --     still down climbs; release the key and the actor just bumps. No immediate climb on the
@@ -12,7 +14,7 @@
 --
 -- Engine side: game.play_hud_motion / stop_hud_motion, level.set_cam_custom_position_direction,
 -- game.only_allow_movekeys, game.set_actor_allow_ladder, game.world2ui, db.actor:move_to_ruck /
--- move_to_slot / iterate_belt / get_actor_movement_state, set_actor_position(pos, true).
+-- move_to_slot / iterate_belt / get_actor_movement_state / climb_to / end_climb.
 
 -- The compatibility layer MUST run before the locals below capture the globals.
 da_mod_compat.install()
@@ -20,7 +22,6 @@ da_mod_compat.install()
 local abs = math.abs
 local acos = math.acos
 local asin = math.asin
-local cos = math.cos
 local deg = math.deg
 local max = math.max
 local min = math.min
@@ -66,7 +67,6 @@ hardcoreModeProperties = {
 }
 
 local savedClimbPos
-local savedClimbNormal
 local savedInterPos
 local savedCollisionPos
 local savedActorPos
@@ -318,13 +318,13 @@ end
 -- Ray probe: only while the jump key is held, only when the view or the actor moved, and no
 -- more often than the throttle. Finds the climb point, the wall point and the pass point.
 local tg = 0
+local ledgeSearch
 function checkLedgeGrabbing()
 	if climbActive then return end
 	if not jumpHeld then return reset() end
 	if not settings.enable then return reset() end
 	if not checkClimbPrecondition() then return reset() end
 
-	local actorPos = vector():set(device().cam_pos.x, db.actor:position().y, device().cam_pos.z)
 	local actorDir = vector():set(device().cam_dir)
 	local realActorPos = db.actor:position()
 	local realActorDir = db.actor:direction()
@@ -345,135 +345,24 @@ function checkLedgeGrabbing()
 	savedActorDir = realActorDir
 	savedCamDir = actorDir
 
-	local collisionPos
-	local collisionNormal
-	local validCollisionPos = false
-	local climbPos
-	local climbNormal
-
-	local maxY = actorPos.y + getMaxClimbHeight()
-	local minY = actorPos.y + getMinClimbHeight()
-	if settings.alternativeClimbDetection then
-		local savedMaxY = maxY
-		local devicePos = vector():set(device().cam_pos)
-		local deviceDir = vector():set(device().cam_dir)
-		local p = deviceDir:getP()
-		if p < 0 then
-			maxY = actorPos.y + savedCamY
-		else
-			local a = settings.climbTriggerDistance
-			local c = a / cos(p)
-			local v = vector():mad(devicePos, deviceDir, c)
-			maxY = v.y
-		end
-		maxY = clamp(maxY, minY, savedMaxY)
-	end
-
-	local rayRange = maxY - minY
-	local dir = getDownVector()
-	local results = {
-		[0] = { vector():set(actorPos.x, maxY, actorPos.z):mad(dir, rayRange), vector():set(dir):invert() }
-	}
-
-	-- Rays go down from the max climb height, stepping away from the actor. The first flat
-	-- top is the climb point; the previous ray's end is the wall point.
-	local rayStepDistance = settings.climbTriggerDistance / settings.raySteps
-	local geometry_ray = dgr.geometry_ray
-	dlog("sweep from (%s, %s, %s) dir (%s, %s, %s) top %s bottom %s down (%s, %s, %s)",
-		tostring(actorPos.x), tostring(actorPos.y), tostring(actorPos.z), tostring(actorDir.x), tostring(actorDir.y),
-		tostring(actorDir.z), tostring(maxY), tostring(minY), tostring(dir.x), tostring(dir.y), tostring(dir.z))
-	for j = 1, settings.raySteps do
-		local i = rayStepDistance * j
-		local ray = geometry_ray({ ray_range = rayRange, flags = 2, ignore_object = db.actor })
-		local pos = vector():mad(actorPos, actorDir, i)
-		pos.y = maxY
-		local res = ray:get(pos, dir)
-		if debug_log then
-			dlog("col %s at (%s, %s) hit=%s y=%s", tostring(j), tostring(pos.x), tostring(pos.z), tostring(res.success),
-				tostring(res.success and res.position.y or "-"))
-		end
-		if res.success then
-			local flat, normal = isFlat(pos, dir, nil, res)
-			if normal then
-				if not collisionPos then
-					collisionPos = results[j - 1][1]
-					collisionNormal = results[j - 1][2]
-				end
-
-				if flat then
-					local playerWidthCheck = true
-					if settings.playerWidthCheck then
-						local wpos = vector():mad(res.position, actorDir, 0.08)
-						wpos.y = maxY
-						local wray = geometry_ray({ ray_range = rayRange, flags = 2, ignore_object = db.actor })
-						local r = wray:get(wpos, dir)
-						if r.success then
-							playerWidthCheck = similar(res.position.y, r.position.y, 0.1)
-						end
-					end
-					if playerWidthCheck then
-						-- Enough headroom above the climb point?
-						local function posCheck(r)
-							local hray = geometry_ray({ ray_range = savedCamY, flags = 2, ignore_object = db.actor })
-							local heightRes = hray:get(r.position, vector():set(0, 1, 0))
-							return not heightRes.success
-						end
-
-						local valid = posCheck(res)
-
-						local result = res.result
-						if result and result.material_name then
-							local name = result.material_name
-							if string.find(name, "bush") or string.find(name, "water") then
-								valid = false
-							end
-						end
-
-						validCollisionPos = valid
-						climbPos = res.position
-						climbNormal = normal
-
-						if not validCollisionPos then break end
-
-						-- A little further in for a better landing, if that is valid too.
-						for _, v in ipairs({ 0.05, 0.025 }) do
-							local fpos = vector():mad(actorPos, actorDir, i + v)
-							fpos.y = maxY
-							local fray = geometry_ray({ ray_range = rayRange, flags = 2, ignore_object = db.actor })
-							local fres = fray:get(fpos, dir)
-							if fres.success then
-								local fflat, fnormal = isFlat(fpos, dir, nil, fres)
-								if fnormal and fflat and posCheck(fres) then
-									climbPos = fres.position
-									climbNormal = fnormal
-									break
-								end
-							end
-						end
-
-						break
-					end
-				end
-			else
-				results[j] = { res.position, vector():set(dir):invert() }
-			end
-		else
-			collisionPos = nil
-			collisionNormal = nil
-			validCollisionPos = false
-			results[j] = { vector():mad(pos, dir, rayRange), vector():set(dir):invert() }
-		end
-	end
-
-	if not collisionPos or not validCollisionPos or not climbPos then
-		dlog("no point: wall=%s valid=%s top=%s (range %s..%s)", tostring(collisionPos ~= nil),
-			tostring(validCollisionPos), tostring(climbPos ~= nil), tostring(minY), tostring(maxY))
+	ledgeSearch = ledgeSearch or ledge_search()
+	ledgeSearch.lowest = getMinClimbHeight()
+	ledgeSearch.highest = getMaxClimbHeight()
+	ledgeSearch.depth = settings.climbTriggerDistance
+	ledgeSearch.steps = settings.raySteps
+	ledgeSearch.headroom = savedCamY
+	ledgeSearch.by_gaze = settings.alternativeClimbDetection
+	ledgeSearch.wide = settings.playerWidthCheck
+	if not ledgeSearch:find(db.actor) then
+		dlog("%s: %s..%s m above the feet", ledgeSearch.miss, tostring(ledgeSearch.lowest), tostring(ledgeSearch.highest))
 		reset()
 		return
 	end
 
+	local climbPos = vector():set(ledgeSearch.top)
+	local collisionPos = vector():set(ledgeSearch.wall)
 	-- The pass point keeps the path from cutting through the wall.
-	local interPos = vector():set(collisionPos.x, climbPos.y + 0.15, collisionPos.z)
+	local interPos = vector():set(ledgeSearch.pass)
 
 	-- Both points off screen: not what the player is looking at.
 	local climbPosUi = game.world2ui(climbPos)
@@ -485,33 +374,11 @@ function checkLedgeGrabbing()
 		return
 	end
 
-	-- Path collision: actor -> pass point, then pass point -> climb point.
-	local adjActorPos = vector():set(actorPos)
-	adjActorPos.y = adjActorPos.y + 0.02
-	local posToInterVec = vector():set(interPos):sub(adjActorPos)
-	local collisionCheckRay = geometry_ray({ ray_range = posToInterVec:magnitude(), flags = 2, ignore_object = db.actor })
-	local res = collisionCheckRay:get(adjActorPos, vector():set(posToInterVec):normalize())
-	local collisionCheck = not res.success
-
-	if collisionCheck then
-		local toClimb = vector():set(climbPos.x, max(interPos.y, climbPos.y + 0.05), climbPos.z):sub(interPos)
-		local ray2 = geometry_ray({ ray_range = toClimb:magnitude(), flags = 2, ignore_object = db.actor })
-		local res2 = ray2:get(interPos, vector():set(toClimb):normalize())
-		collisionCheck = not res2.success
-	end
-
-	if not collisionCheck then
-		dlog("path blocked")
-		savedClimbPos = nil
-		return
-	end
-
 	dlog("climb point at (%s, %s, %s), wall at (%s, %s, %s)", tostring(climbPos.x), tostring(climbPos.y),
 		tostring(climbPos.z), tostring(collisionPos.x), tostring(collisionPos.y), tostring(collisionPos.z))
 	savedCollisionPos = collisionPos
 	savedClimbPos = climbPos
 	savedInterPos = interPos
-	savedClimbNormal = climbNormal
 end
 
 -- Weight follows the vanilla rule: no penalty under half of the max walk weight.
@@ -781,80 +648,85 @@ function tryToClimb(fromStanding)
 		local gruntSoundCanPlay = gruntSound and canPlayGruntSound()
 
 		local k = 0
+		local climbing = false
+		local finished = false
 		local performClimb
-		performClimb = function()
-			if k > 0.98 then
-				-- Done: land the actor a hair above the ledge and hand control back.
+
+		-- Hands control back. An actor who died or was seated on his way up is let go of where he is.
+		local function finishClimb(landed)
+			finished = true
+			if landed then
+				-- A hair above the ledge.
 				local pp = cubicBezier(p1, p2, p3, p4, k)
 				pp.y = pp.y - camY + 0.07
 				db.actor:set_actor_direction(-camDirHPB.x)
-				db.actor:set_actor_position(pp)
-				level.remove_cam_custom_position_direction()
-				game.stop_hud_scene(climbScene)
-				climbScene = 0
-
-				local unstuckFunc
-				unstuckFunc = function()
-					if not settings.unstuckCheck then
-						UnregisterScriptCallback("actor_on_update", unstuckFunc)
-						return
-					end
-					if amIStuck() then
-						local ray = dgr.geometry_ray({ ray_range = getMaxClimbHeight(), flags = 2, ignore_object = db.actor })
-						local pos = db.actor:position()
-						pos.y = pos.y + camY + 0.1
-						local res = ray:get(pos, getDownVector())
-						if res.success then
-							res.position.y = res.position.y + 0.07
-							db.actor:set_actor_position(res.position)
-							UnregisterScriptCallback("actor_on_update", unstuckFunc)
-						end
-					else
-						UnregisterScriptCallback("actor_on_update", unstuckFunc)
-					end
-				end
-				RegisterScriptCallback("actor_on_update", unstuckFunc)
-
-				-- Only what the actor still carries: the climb may end in a teleport that took the item away.
-				local function carried(obj)
-					local parent = obj and obj:parent()
-					return parent ~= nil and parent:id() == db.actor:id()
-				end
-				if activeWpnId then
-					local obj = level.object_by_id(activeWpnId)
-					if carried(obj) then
-						db.actor:move_to_slot(obj, activeSlot)
-						nextTick(function()
-							db.actor:activate_slot(activeSlot)
-							return true
-						end, 2)
-					end
-				end
-				if activeDetectorId then
-					local obj = level.object_by_id(activeDetectorId)
-					if carried(obj) then
-						db.actor:move_to_slot(obj, 9)
-						CreateTimeEvent("ledge_grabbing", "activate_detector", 0.5, function()
-							local det = level.object_by_id(activeDetectorId)
-							if carried(det) then det:switch_state(1) end
-							return true
-						end)
-					end
-				end
-
-				game.only_allow_movekeys(false)
-				game.set_actor_allow_ladder(true)
-				UnregisterScriptCallback("actor_on_update", performClimb)
-
-				CreateTimeEvent("ledge_grabbing", "reset", 0.5, function()
-					climbActive = false
-					SetEvent("actor_climbing", nil)
-					UnregisterScriptCallback("actor_on_update", unstuckFunc)
-					reset()
-					return true
-				end)
-				return
+				landed = db.actor:end_climb(pp)
 			end
+			level.remove_cam_custom_position_direction()
+			game.stop_hud_scene(climbScene)
+			climbScene = 0
+
+			local function unstuckFunc()
+				if not amIStuck() then
+					UnregisterScriptCallback("actor_on_update", unstuckFunc)
+					return
+				end
+				local ray = dgr.geometry_ray({ ray_range = getMaxClimbHeight(), flags = 2, ignore_object = db.actor })
+				local pos = db.actor:position()
+				pos.y = pos.y + camY + 0.1
+				local res = ray:get(pos, getDownVector())
+				if res.success then
+					res.position.y = res.position.y + 0.07
+					db.actor:set_actor_position(res.position)
+					UnregisterScriptCallback("actor_on_update", unstuckFunc)
+				end
+			end
+			if landed and settings.unstuckCheck then
+				RegisterScriptCallback("actor_on_update", unstuckFunc)
+			end
+
+			-- Only what the actor still carries: the climb may end in a teleport that took the item away.
+			local function carried(obj)
+				local parent = obj and obj:parent()
+				return parent ~= nil and parent:id() == db.actor:id()
+			end
+			if activeWpnId then
+				local obj = level.object_by_id(activeWpnId)
+				if carried(obj) then
+					db.actor:move_to_slot(obj, activeSlot)
+					nextTick(function()
+						db.actor:activate_slot(activeSlot)
+						return true
+					end, 2)
+				end
+			end
+			if activeDetectorId then
+				local obj = level.object_by_id(activeDetectorId)
+				if carried(obj) then
+					db.actor:move_to_slot(obj, 9)
+					CreateTimeEvent("ledge_grabbing", "activate_detector", 0.5, function()
+						local det = level.object_by_id(activeDetectorId)
+						if carried(det) then det:switch_state(1) end
+						return true
+					end)
+				end
+			end
+
+			game.only_allow_movekeys(false)
+			game.set_actor_allow_ladder(true)
+			UnregisterScriptCallback("actor_on_update", performClimb)
+
+			CreateTimeEvent("ledge_grabbing", "reset", 0.5, function()
+				climbActive = false
+				SetEvent("actor_climbing", nil)
+				UnregisterScriptCallback("actor_on_update", unstuckFunc)
+				reset()
+				return true
+			end)
+		end
+
+		performClimb = function()
+			if k > 0.98 then return finishClimb(true) end
 
 			local animTime = (time_global() - startTime) / 1000 * animationSpeed
 
@@ -936,9 +808,10 @@ function tryToClimb(fromStanding)
 			if firstUpdate then
 				exec_console_cmd("hud_weapon 0")
 			else
-				db.actor:set_actor_position(currentPlayerPos, true)
-				db.actor:set_actor_direction(-camDirHPB.x)
 				exec_console_cmd("hud_weapon " .. (savedHudWeapon and 1 or 0))
+				climbing = climbing or db.actor:begin_climb()
+				if not (climbing and db.actor:climb_to(currentPlayerPos)) then return finishClimb(false) end
+				db.actor:set_actor_direction(-camDirHPB.x)
 			end
 
 			level.set_cam_custom_position_direction(resultPosition, cameraRot, 1, true, false)
@@ -946,6 +819,7 @@ function tryToClimb(fromStanding)
 			if not hudMotionStarted then
 				hudMotionStarted = true
 				nextTick(function()
+					if finished then return true end
 					local before = game.hud_scene_id()
 					game.play_hud_motion(2, "item_anm_ledge_grabbing", "anm_climb", true, animationSpeed * hudMotionSpeed)
 					local id = game.hud_scene_id()

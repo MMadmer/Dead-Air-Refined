@@ -533,6 +533,7 @@ void CCustomZone::OnEvent(const GameEvent& event)
 
 void CCustomZone::bear_artefact()
 {
+    erase_lost(m_artefacts, std::identity{});
     if (!kind().births || m_artefacts.empty() || ::Random.randF(0.f, 1.f) > kind().births->chance)
         return;
     CArtefact* artefact = m_artefacts.back();
