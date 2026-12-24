@@ -48,21 +48,19 @@ CCustomRocket::CCustomRocket()
 
     m_vPrevVel.set(0, 0, 0);
 
-    m_pTrailLight = nullptr;
     m_LaunchXForm.identity();
     m_vLaunchVelocity.set(0, 0, 0);
     m_vLaunchAngularVelocity.set(0, 0, 0);
     m_bLaunched = false;
 }
 
-CCustomRocket::~CCustomRocket() { m_pTrailLight.destroy(); }
+CCustomRocket::~CCustomRocket() = default;
 void CCustomRocket::reinit()
 {
     inherited::reinit();
 
-    m_pTrailLight.destroy();
-    m_pTrailLight = GEnv.Render->light_create();
-    m_pTrailLight->set_shadow(true);
+    m_trail_light.create(IRender_Light::POINT).set_shadow(true);
+    m_trail_light.follow(*this, false);
 
     m_pEngineParticles = nullptr;
     m_pFlyParticles = nullptr;
@@ -335,7 +333,6 @@ void CCustomRocket::UpdateCL()
         UpdateEngine();
         [[fallthrough]];
     case eFlying:
-        UpdateLights();
         UpdateParticles();
         break;
     }
@@ -432,25 +429,14 @@ void CCustomRocket::StartLights()
         return;
 
     //включить световую подсветку от двигателя
-    m_pTrailLight->set_color(m_TrailLightColor.r, m_TrailLightColor.g, m_TrailLightColor.b);
-
-    m_pTrailLight->set_range(m_fTrailLightRange);
-    m_pTrailLight->set_position(Position());
-    m_pTrailLight->set_active(true);
+    m_trail_light.set_color(Fcolor(m_TrailLightColor.r, m_TrailLightColor.g, m_TrailLightColor.b, 1.f));
+    m_trail_light.set_range(m_fTrailLightRange);
+    m_trail_light.set(true);
 }
 
 void CCustomRocket::StopLights()
 {
-    if (!m_bLightsEnabled)
-        return;
-    m_pTrailLight->set_active(false);
-}
-
-void CCustomRocket::UpdateLights()
-{
-    if (!m_bLightsEnabled || !m_pTrailLight->get_active())
-        return;
-    m_pTrailLight->set_position(Position());
+    m_trail_light.set(false);
 }
 
 #include "xrEngine/Environment.h"

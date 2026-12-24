@@ -43,7 +43,7 @@ public:
     EActivationStates m_cur_activation_state;
     float m_cur_state_time;
 
-    ref_light m_light;
+    LightFixture m_light;
     ref_sound m_snd;
 
     u32 m_owner_id;
@@ -53,7 +53,6 @@ public:
     virtual void Start();
     virtual void Stop();
     virtual void ChangeEffects();
-    virtual void UpdateEffects();
     virtual void SpawnAnomaly();
     virtual void PhDataUpdate(float step);
     bool IsInProgress();

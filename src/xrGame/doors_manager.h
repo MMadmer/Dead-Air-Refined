@@ -25,6 +25,8 @@ public:
     ~manager();
     door* register_door(CPhysicObject& object);
     void unregister_door(door*& door);
+    // The object of the door has its physics, and with it its leaves.
+    void on_door_is_built(door& door);
     void on_door_is_open(door* door);
     void on_door_is_closed(door* door);
     bool is_door_locked(door const* door) const;
@@ -44,12 +46,12 @@ private:
     using doors_tree_type = CQuadTree<door>;
 
     void on_door_is(door_state state, door& door);
+    void add(door& door);
+    void remove(door& door);
 
 private:
-    // The largest of all the doors: who asks for the nearest ones looks as far as any of them may matter.
-    float m_reach{g_door_length};
-    float m_open_time{g_door_open_time};
-    doors_tree_type m_doors;
+    doors_tree_type m_doors; // the common ones, looked for by the place
+    doors_type m_uncommon_doors; // the few wide or slow ones, asked one by one
     doors_type m_nearest_doors;
 }; // class manager
 

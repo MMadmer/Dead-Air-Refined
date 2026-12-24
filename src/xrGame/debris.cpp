@@ -5,10 +5,12 @@
 #include "debris.h"
 
 #include "Level.h"
+#include "loose_things.h"
 #include "surface_fx.h"
 #include "surface_trace.h"
 #include "walkers.h"
 #include "Include/xrRender/Kinematics.h"
+#include "xrAssets/Lane.h"
 #include "xrCDB/ISpatial.h"
 #include "xrEngine/IRenderable.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -27,6 +29,11 @@ constexpr float heaviest_part = 80.f;
 constexpr float fade_time = 1.f;
 constexpr float shadow_distance = 40.f;
 constexpr float longest_step = 1.f / 60.f;
+// Of a longer frame the rest is lost: things fall slower, not through the floor.
+constexpr float longest_frame = 0.05f;
+// So many bodies may look about in one frame, two or three rays each. When more of them move the pieces take turns, and
+// one that has waited makes up for the time.
+constexpr u32 looks_a_frame = 192;
 // A man, as far as he pushes things out of his way.
 constexpr float walker_radius = 0.3f;
 constexpr float walker_height = 1.7f;
@@ -36,14 +43,13 @@ constexpr float man_area = 0.7f;
 // A shorter piece has no ends to look at.
 constexpr float least_with_ends = 0.15f;
 
-// What a ray has met, by the number of the object: a remembered hit may outlive it.
 struct Surface
 {
     Fvector point;
     Fvector normal;
     u16 material;
     int triangle;
-    u16 object{u16(-1)};
+    ObjectRef<IGameObject> object; // none for the level
 };
 
 struct Fragment
@@ -52,13 +58,129 @@ struct Fragment
     Fmatrix to_bone; // from the box to its bone
     u16 bone{};
     u16 material{};
-    // An object it lies on, and where that stood: when it moves or goes, the fragment falls.
-    u16 support{u16(-1)};
-    Fvector support_place{};
-    // What its two ends meet: one of them looks in a step, the other remembers.
+    loose::Support support;
+    // What its two ends meet: one of them looks in a frame, the other remembers.
     std::optional<Surface> at_end[2];
     bool end{};
 };
+
+// The planes of a frame and the surfaces they are of. Two hits of one surface are one plane.
+struct Around
+{
+    Plane planes[planes_max];
+    Surface surfaces[planes_max];
+    float ends[planes_max]{}; // which end of the body alone meets it: 1, -1, or 0 for the whole body
+    u32 count{};
+
+    void add(const std::optional<Surface>& met, float end = 0.f)
+    {
+        if (!met)
+            return;
+        for (u32 i = 0; i < count; ++i)
+        {
+            if (planes[i].normal.dotproduct(met->normal) >= 0.99f &&
+                _abs(Fvector().sub(planes[i].point, met->point).dotproduct(met->normal)) <= 0.01f)
+                return;
+        }
+        const SGameMtl* material = GMLib.GetMaterialByIdx(met->material);
+        surfaces[count] = *met;
+        ends[count] = end;
+        planes[count++] = {met->point, met->normal, 0.6f * clampr(material ? material->fPHFriction : 1.f, 0.2f, 1.5f)};
+    }
+};
+
+// What the body may meet within the time.
+Around look_about(Fragment& fragment, float time)
+{
+    const Body& body = fragment.body;
+    Around around;
+    const auto look = [&body](const Fvector& dir, float range) -> std::optional<Surface> {
+        SurfaceHit hit;
+        if (!trace_surface(SurfaceTrace::Thing, body.place.c, dir, range, nullptr, hit))
+            return {};
+        return Surface{hit.point, hit.normal, hit.material, hit.triangle, hit.object};
+    };
+    // Half as far again as the box reaches: a corner meets a slope before the ray does.
+    const float reach = 1.5f * body.radius();
+    const float fall = (_max(-body.velocity.y, 0.f) + 0.5f * 9.81f * time) * time;
+    around.add(look(Fvector{0.f, -1.f, 0.f}, reach + fall));
+    if (const float speed = body.velocity.magnitude(); speed > EPS_L)
+        around.add(look(Fvector().div(body.velocity, speed), reach + speed * time));
+    if (body.radius() > least_with_ends)
+    {
+        Fvector to = body.longest();
+        const float length = to.magnitude();
+        fragment.end = !fragment.end;
+        const float end = fragment.end ? -1.f : 1.f;
+        fragment.at_end[fragment.end] = look(to.mul(end / length), length * 1.05f + 0.02f);
+        around.add(fragment.at_end[fragment.end], end);
+        around.add(fragment.at_end[!fragment.end], -end);
+    }
+    return around;
+}
+
+// The plane a walker is for a body he walks into.
+bool walks_into(const Walker& walker, const Body& body, float dt, Plane& plane)
+{
+    Fvector away;
+    away.sub(body.place.c, walker.position);
+    if (_sqr(away.x) + _sqr(away.z) > _sqr(walker_radius + body.radius()))
+        return false;
+    const float up = body.reach(Fvector{0.f, 1.f, 0.f});
+    if (away.y + up < 0.f || away.y - up > walker_height)
+        return false;
+    away.y = 0.f;
+    const float distance = away.magnitude();
+    if (distance < EPS_L)
+        return false;
+    away.div(distance);
+    if (distance > walker_radius + body.reach(away) || walker.velocity.dotproduct(away) <= 0.f)
+        return false;
+    plane.point.mad(walker.position, away, walker_radius);
+    plane.point.y = body.place.c.y;
+    plane.normal = away;
+    plane.friction = 0.2f;
+    plane.end = {};
+    plane.velocity = walker.velocity;
+    plane.strength = walker_force * dt;
+    return true;
+}
+
+bool walked_into(const Body& body, std::span<const Walker> walkers)
+{
+    Plane plane;
+    return std::any_of(walkers.begin(), walkers.end(),
+        [&](const Walker& walker) { return walks_into(walker, body, longest_step, plane); });
+}
+
+void step(Fragment& fragment, Around& around, std::span<const Walker> walkers, float dt)
+{
+    Body& body = fragment.body;
+    const Fvector longest = body.longest();
+    for (u32 i = 0; i < around.count; ++i)
+        around.planes[i].end.mul(longest, around.ends[i]);
+    u32 count = around.count;
+    for (const Walker& walker : walkers)
+    {
+        if (count == planes_max)
+            break;
+        count += walks_into(walker, body, dt, around.planes[count]);
+    }
+
+    const Knock knock = body.step(dt, around.planes, count);
+    if (knock.speed <= 0.f || knock.plane >= around.count)
+        return;
+    const Surface& met = around.surfaces[knock.plane];
+    SurfaceContact contact;
+    contact.kind = SurfaceContact::Kind::Thing;
+    contact.material = fragment.material;
+    contact.surface = met.triangle < 0 ? met.material : ph_contact_material(met.material, &knock.point.x, 0.f);
+    contact.triangle = met.triangle;
+    contact.point = knock.point;
+    contact.normal = met.normal;
+    contact.power = knock.speed * _sqrt(body.mass());
+    surface_fx::submit(contact);
+}
 
 // The box a bone's shape fits in, in the space of the bone.
 bool box_of(const SBoneShape& shape, Fmatrix& box, Fvector& half)
@@ -103,6 +225,8 @@ class Pieces final : public SpatialBase, public RenderableBase
     xr_vector<poses::LayerId> m_places; // of every bone
     bool m_of_level; // a model of the level goes with it, the game's own waits for the next one
     float m_shown{1.f};
+    float m_owed{}; // the time it has yet to move for
+    bool m_on_objects{};
 
     void show(float share)
     {
@@ -117,6 +241,8 @@ public:
     xr_vector<Fragment> fragments;
     float born{Device.fTimeGlobal};
     float gone_at{flt_max};
+    bool rests{}; // all of it
+    bool counted{true}; // among those there is a limit for
 
     explicit Pieces(const Broken& broken)
         : SpatialBase(g_pGamePersistent->SpatialSpace), m_of_level(model_there(broken.model, "$level$"))
@@ -170,13 +296,8 @@ public:
     }
 
     bool fading() const { return Device.fTimeGlobal >= gone_at - fade_time; }
-    bool gone() const { return Device.fTimeGlobal >= gone_at || fragments.empty(); }
+    bool gone() const { return Device.fTimeGlobal >= gone_at; }
     void fade() { gone_at = _min(gone_at, Device.fTimeGlobal + fade_time); }
-    bool rests() const
-    {
-        return std::all_of(fragments.begin(), fragments.end(), [](const Fragment& f) { return f.body.resting; });
-    }
-
     void place_bones()
     {
         Fmatrix to_model;
@@ -211,177 +332,139 @@ public:
         if (share != m_shown)
             show(share);
     }
+
+    void wake(Fragment& fragment)
+    {
+        fragment.body.wake();
+        rests = false;
+    }
+
+    // What rests is left alone until somebody walks into it or what it lies on goes.
+    void disturb(std::span<const Walker> walkers)
+    {
+        constexpr float half_height = 0.5f * walker_height;
+        const Fsphere& sphere = spatial.sphere;
+        const bool visited = std::any_of(walkers.begin(), walkers.end(), [&sphere](const Walker& walker) {
+            const Fvector middle{walker.position.x, walker.position.y + half_height, walker.position.z};
+            return middle.distance_to_sqr(sphere.P) < _sqr(sphere.R + half_height + walker_radius);
+        });
+        if (!visited && !m_on_objects)
+            return;
+        for (Fragment& fragment : fragments)
+        {
+            if (fragment.support.gone() || (visited && walked_into(fragment.body, walkers)))
+                wake(fragment);
+        }
+    }
+
+    void owe(float time) { m_owed = _min(m_owed + time, longest_frame); }
+
+    // Moves for the time it is owed; how many bodies have looked about.
+    u32 move(std::span<const Walker> walkers, float lowest)
+    {
+        const u32 steps = u32(iCeil(m_owed / longest_step));
+        if (!steps)
+            return 0;
+        u32 looked = 0;
+        rests = true;
+        m_on_objects = false;
+        for (Fragment& fragment : fragments)
+        {
+            Body& body = fragment.body;
+            if (body.resting && (fragment.support.gone() || walked_into(body, walkers)))
+                body.wake();
+            if (!body.resting)
+            {
+                Around around = look_about(fragment, m_owed);
+                ++looked;
+                for (u32 i = 0; i < steps && !body.resting; ++i)
+                    step(fragment, around, walkers, m_owed / float(steps));
+                fragment.support = {};
+                for (u32 i = 0; i < around.count; ++i)
+                {
+                    if (IGameObject* object = around.surfaces[i].object)
+                    {
+                        fragment.support = {object, around.surfaces[i].point};
+                        break;
+                    }
+                }
+                // Nothing is under it at all.
+                if (body.place.c.y < lowest)
+                    body.resting = true;
+            }
+            rests &= body.resting;
+            m_on_objects |= bool(fragment.support);
+        }
+        m_owed = 0.f;
+        place_bones();
+        return looked;
+    }
 };
 xr_vector<xr_unique_ptr<Pieces>> pieces;
-// What was asked of the models on this level.
-xr_map<shared_str, bool> known;
+u32 bodies; // of those that are counted
+u32 first_to_move;
 
-// The planes of a step and the surfaces they are of. Two hits of one surface are one plane.
-struct Around
+// What a part of a broken thing is, by its model.
+struct Part
 {
-    Plane planes[planes_max];
-    Surface surfaces[planes_max];
-    u32 count{};
-
-    void add(const std::optional<Surface>& met, const Fvector& end = {})
-    {
-        if (!met)
-            return;
-        for (u32 i = 0; i < count; ++i)
-        {
-            if (planes[i].normal.dotproduct(met->normal) >= 0.99f &&
-                _abs(Fvector().sub(planes[i].point, met->point).dotproduct(met->normal)) <= 0.01f)
-                return;
-        }
-        const SGameMtl* material = GMLib.GetMaterialByIdx(met->material);
-        surfaces[count] = *met;
-        planes[count++] = {met->point, met->normal, 0.6f * clampr(material ? material->fPHFriction : 1.f, 0.2f, 1.5f), end};
-    }
+    Assets::Ticket coming;
+    bool known{};
+    bool is_debris{};
 };
+xr_map<shared_str, Part> parts;
 
-// The plane a walker is for a body he walks into.
-bool walks_into(const Walker& walker, const Body& body, float dt, Plane& plane)
+void leave_count(Pieces& piece)
 {
-    Fvector away;
-    away.sub(body.place.c, walker.position);
-    const float up = body.reach(Fvector{0.f, 1.f, 0.f});
-    if (away.y + up < 0.f || away.y - up > walker_height)
-        return false;
-    away.y = 0.f;
-    const float distance = away.magnitude();
-    if (distance < EPS_L || distance > walker_radius + body.radius())
-        return false;
-    away.div(distance);
-    if (distance > walker_radius + body.reach(away) || walker.velocity.dotproduct(away) <= 0.f)
-        return false;
-    plane.point.mad(walker.position, away, walker_radius);
-    plane.point.y = body.place.c.y;
-    plane.normal = away;
-    plane.friction = 0.2f;
-    plane.velocity = walker.velocity;
-    plane.strength = walker_force * dt;
-    return true;
-}
-
-void step(Fragment& fragment, std::span<const Walker> walkers, float dt)
-{
-    Body& body = fragment.body;
-    Around around;
-    const auto look = [&body](const Fvector& dir, float range) -> std::optional<Surface> {
-        SurfaceHit hit;
-        if (!trace_surface(SurfaceTrace::Thing, body.place.c, dir, range, nullptr, hit))
-            return {};
-        return Surface{hit.point, hit.normal, hit.material, hit.triangle, hit.object ? hit.object->ID() : u16(-1)};
-    };
-    // Half as far again as the box reaches: a corner meets a slope before the ray does.
-    const float reach = 1.5f * body.radius();
-    around.add(look(Fvector{0.f, -1.f, 0.f}, reach + _max(-body.velocity.y, 0.f) * dt));
-    if (const float speed = body.velocity.magnitude(); speed > EPS_L)
-        around.add(look(Fvector().div(body.velocity, speed), reach + speed * dt));
-    if (body.radius() > least_with_ends)
-    {
-        Fvector to = body.longest();
-        fragment.end = !fragment.end;
-        if (fragment.end)
-            to.invert();
-        const float length = to.magnitude();
-        fragment.at_end[fragment.end] = look(Fvector().div(to, length), length * 1.05f + 0.02f);
-        around.add(fragment.at_end[fragment.end], to);
-        around.add(fragment.at_end[!fragment.end], Fvector().invert(to));
-    }
-    const u32 surfaces = around.count;
-    for (const Walker& walker : walkers)
-    {
-        if (around.count == planes_max)
-            break;
-        around.count += walks_into(walker, body, dt, around.planes[around.count]);
-    }
-
-    const Knock knock = body.step(dt, around.planes, around.count);
-    fragment.support = u16(-1);
-    for (u32 i = 0; i < surfaces; ++i)
-    {
-        const IGameObject* object = Level().Objects.net_Find(around.surfaces[i].object);
-        if (!object)
-            continue;
-        fragment.support = object->ID();
-        fragment.support_place = object->Position();
-    }
-    if (knock.speed <= 0.f || knock.plane >= surfaces)
-        return;
-    const Surface& met = around.surfaces[knock.plane];
-    SurfaceContact contact;
-    contact.kind = SurfaceContact::Kind::Thing;
-    contact.material = fragment.material;
-    contact.surface = met.triangle < 0 ? met.material : ph_contact_material(met.material, &knock.point.x, 0.f);
-    contact.triangle = met.triangle;
-    contact.point = knock.point;
-    contact.normal = met.normal;
-    contact.power = knock.speed * _sqrt(body.mass());
-    surface_fx::submit(contact);
-}
-
-// What rests is left alone until somebody walks into it or what it lies on goes.
-void disturb(Fragment& fragment, std::span<const Walker> walkers)
-{
-    Body& body = fragment.body;
-    if (fragment.support != u16(-1))
-    {
-        const IGameObject* under = Level().Objects.net_Find(fragment.support);
-        if (!under || under->Position().distance_to_sqr(fragment.support_place) > _sqr(0.02f))
-            body.wake();
-    }
-    Plane plane;
-    for (const Walker& walker : walkers)
-    {
-        if (walks_into(walker, body, longest_step, plane))
-            body.wake();
-    }
+    if (std::exchange(piece.counted, false))
+        bodies -= u32(piece.fragments.size());
 }
 
 void make_room()
 {
-    u32 bodies = 0;
-    for (const auto& piece : pieces)
-        bodies += piece->fading() ? 0 : u32(piece->fragments.size());
     while (bodies > u32(_max(ps_debris_max, 0)))
     {
-        Pieces* victim = nullptr;
-        bool victim_rests = false;
-        float victim_worth = 0.f;
-        for (const auto& piece : pieces)
-        {
-            if (piece->fading())
-                continue;
-            const bool rests = piece->rests();
-            const float worth = rests ? -piece->spatial.sphere.P.distance_to_sqr(Device.vCameraPosition) : piece->born;
-            if (!victim || rests > victim_rests || (rests == victim_rests && worth < victim_worth))
-            {
-                victim = piece.get();
-                victim_rests = rests;
-                victim_worth = worth;
-            }
-        }
-        bodies -= u32(victim->fragments.size());
-        victim->fade();
+        const u32 chosen = loose::to_give_up(u32(pieces.size()), [](u32 i) -> std::optional<loose::Lying> {
+            const Pieces& piece = *pieces[i];
+            if (!piece.counted)
+                return {};
+            return loose::Lying{piece.rests, piece.spatial.sphere.P.distance_to_sqr(Device.vCameraPosition), piece.born};
+        });
+        pieces[chosen]->fade();
+        leave_count(*pieces[chosen]);
     }
 }
 } // namespace
 
+void announce_part(const shared_str& model)
+{
+    const auto [it, fresh] = parts.try_emplace(model);
+    if (!fresh)
+        return;
+    if (model_there(model, "$game_meshes$"))
+        it->second.coming =
+            GEnv.Render->model_Announce(model.c_str(), {.priority = Assets::Priority::Prefetch, .of_level = true});
+    else
+        it->second.known = true;
+}
+
 bool takes_part(const shared_str& model)
 {
-    const auto [it, fresh] = known.try_emplace(model);
-    if (!fresh || !model_there(model, "$game_meshes$"))
-        return it->second;
-    IRenderVisual* visual = GEnv.Render->model_Create(model.c_str());
-    if (IKinematics* bones = PKinematics(visual); bones && bones->LL_BoneCount() == 1 && !bones->LL_UserData())
+    const auto it = parts.find(model);
+    if (it == parts.end() || Assets::lane().pending(it->second.coming))
+        return false;
+    Part& part = it->second;
+    if (!std::exchange(part.known, true))
     {
-        const CBoneData& bone = bones->LL_GetData(0);
-        it->second = bone.shape.type != SBoneShape::stNone && bone.mass > 0.f && bone.mass <= heaviest_part;
+        IRenderVisual* visual = GEnv.Render->model_Create(model.c_str());
+        if (IKinematics* bones = PKinematics(visual); bones && bones->LL_BoneCount() == 1 && !bones->LL_UserData())
+        {
+            const CBoneData& bone = bones->LL_GetData(0);
+            part.is_debris = bone.shape.type != SBoneShape::stNone && bone.mass > 0.f && bone.mass <= heaviest_part;
+        }
+        // It waits in the renderer's pool for the first who takes it.
+        GEnv.Render->model_Delete(visual);
     }
-    // It waits in the renderer's pool for the first who takes it.
-    GEnv.Render->model_Delete(visual);
-    return it->second;
+    return part.is_debris;
 }
 
 void fall_apart(const Broken& broken, const Motion& motion)
@@ -389,10 +472,15 @@ void fall_apart(const Broken& broken, const Motion& motion)
     if (ps_debris_max <= 0)
         return;
     Pieces& made = *pieces.emplace_back(xr_make_unique<Pieces>(broken));
+    if (made.fragments.empty())
+    {
+        pieces.pop_back();
+        return;
+    }
     for (Fragment& fragment : made.fragments)
         motion(fragment.body, fragment.bone, u32(made.fragments.size()));
-    if (!made.fragments.empty())
-        made.place_bones();
+    bodies += u32(made.fragments.size());
+    made.place_bones();
 }
 
 void blast(const Fvector& centre, float radius, float impulse)
@@ -418,6 +506,7 @@ void blast(const Fvector& centre, float radius, float impulse)
             if (range > EPS_L && trace_surface(SurfaceTrace::Thing, eye, to.div(range), range, nullptr, wall))
                 continue;
             const float share = (1.f - distance / radius) * body.area(away) / man_area;
+            piece->wake(fragment);
             body.push(body.place.c, away.mul(impulse * share));
         }
     }
@@ -432,7 +521,7 @@ void ground_changed(const Fbox& box)
             Fbox near_it = box;
             near_it.grow(fragment.body.radius() + 0.1f);
             if (fragment.body.resting && near_it.contains(fragment.body.place.c))
-                fragment.body.wake();
+                piece->wake(fragment);
         }
     }
 }
@@ -441,39 +530,38 @@ void update()
 {
     if (pieces.empty() || !g_pGameLevel)
         return;
-    make_room();
-
-    const float dt = _min(Device.fTimeDelta, 0.05f);
     const std::span<const Walker> walkers = walkers_near();
-    const u32 steps = u32(iCeil(dt / longest_step));
     const float lowest = Level().ObjectSpace.GetBoundingVolume().vMin.y - 5.f;
-    for (const auto& piece : pieces)
+    const u32 count = u32(pieces.size());
+    const u32 first = first_to_move < count ? first_to_move : 0;
+    u32 looks = 0;
+    for (u32 i = 0; i < count; ++i)
     {
-        bool moved = false;
-        for (Fragment& fragment : piece->fragments)
+        const u32 place = (first + i) % count;
+        Pieces& piece = *pieces[place];
+        if (piece.rests)
+            piece.disturb(walkers);
+        if (!piece.rests)
         {
-            Body& body = fragment.body;
-            if (body.resting)
-                disturb(fragment, walkers);
-            for (u32 i = 0; i < steps && !body.resting; ++i)
+            piece.owe(Device.fTimeDelta);
+            if (looks < looks_a_frame)
             {
-                step(fragment, walkers, dt / float(steps));
-                moved = true;
+                looks += piece.move(walkers, lowest);
+                first_to_move = place + 1;
             }
-            // Nothing is under it at all.
-            if (body.place.c.y < lowest)
-                body.resting = true;
         }
-        if (moved)
-            piece->place_bones();
-        piece->fade_step();
+        piece.fade_step();
+        if (piece.fading())
+            leave_count(piece);
     }
+    make_room();
     std::erase_if(pieces, [](const auto& piece) { return piece->gone(); });
 }
 
 void level_unload()
 {
     pieces.clear();
-    known.clear();
+    parts.clear();
+    bodies = first_to_move = 0;
 }
 } // namespace debris

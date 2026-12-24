@@ -381,9 +381,12 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
 
         if (m_useExtraLight)
         {
-            m_idle_light.create_ambient(.35f).set_shadow(m_zone_flags.test(eIdleLightShadow));
+            m_idle_light.create_ambient(.35f, 3.f).set_shadow(m_zone_flags.test(eIdleLightShadow));
             m_idle_light.set_bounce(.7f);
         }
+        if (m_pIdleLAnim)
+            m_idle_light.set_color(m_pIdleLAnim, 1.f);
+        m_idle_light.follow(*this, false);
 
         if (m_zone_flags.test(eIdleLightVolumetric))
         {
@@ -774,46 +777,38 @@ void CCustomZone::StartIdleLight()
 {
     if (m_idle_light.burns())
         return;
-    m_idle_light.set(true);
     SetIdleLight(1.f, 0.f);
+    m_idle_light.set(true);
 }
 
 void CCustomZone::StopIdleLight() { m_idle_light.set(false); }
 
 void CCustomZone::UpdateIdleLight()
 {
-    SetIdleLight(1.f, m_fIdleLightRangeDelta);
+    if (m_idle_light.burns())
+        SetIdleLight(1.f, m_fIdleLightRangeDelta);
 }
 
 void CCustomZone::SetIdleLight(float k, float range_delta)
 {
-    if (!m_idle_light.burns())
+    if (!m_idle_light.main.render)
         return;
 
-    Fcolor fclr(1.f, 1.f, 1.f, 1.f);
-    if (m_pIdleLAnim)
-        fclr = m_pIdleLAnim->Calculate(Device.fTimeGlobal);
-    fclr.a = 1.f;
-    fclr.mul_rgb(k);
-
-    Fvector pos = Position();
-    pos.y += m_fIdleLightHeight;
+    Fcolor tint(k, k, k, 1.f);
+    Fvector offset{0.f, m_fIdleLightHeight, 0.f};
     float range;
     if (m_zone_flags.test(eIdleLightFlicker))
     {
         const FireLightState fire = FireLight(Device.fTimeGlobal, ID(), m_fIdleLightFireSize);
-        FireLightTint(fclr, fire);
+        FireLightTint(tint, fire);
         range = m_fIdleLightRange * fire.reach;
-        pos.add(fire.offset);
+        offset.add(fire.offset);
     }
     else
         range = m_fIdleLightRange + range_delta * ::Random.randF(-1.f, 1.f);
-    range *= k;
-    m_idle_light.main.render->set_range(range);
-    if (m_idle_light.ambient.render)
-        m_idle_light.ambient.render->set_range(range * 3.f);
-    m_idle_light.set_color(fclr);
-    m_idle_light.place(Fmatrix().translate(pos));
+    m_idle_light.set_range(range * k);
+    m_idle_light.set_tint(tint);
+    m_idle_light.set_offset(offset);
 }
 
 void CCustomZone::PlayBlowoutParticles()
@@ -1186,9 +1181,6 @@ void CCustomZone::OnMove()
 
         if (m_pLight && m_pLight->get_active())
             m_pLight->set_position(Position());
-
-        if (m_idle_light.burns())
-            m_idle_light.place(Fmatrix().translate(Position()));
     }
 }
 

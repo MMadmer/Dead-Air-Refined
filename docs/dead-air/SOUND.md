@@ -175,7 +175,8 @@ Ninety-six places are remembered.
 **The open air.** Rain, wind and the weather's random sounds have no place of their own (`sm_OpenAir`): a hundred rays in
 turns ask how much of each of six sides, and of the sky overhead, is outside - open to the sky, whether at the end of the
 street or in the next yard -, and what the walls let in of the rest. Such a sound is as loud as its side is open and comes
-from the middle of what is open there: the window, the door. The sounds of weather go through it by themselves. A level under the ground, which has no sky, muffles nothing of the kind.
+from the middle of what is open there: the window, the door. The sounds of weather go through it by themselves. A level
+under the ground, which has no sky, muffles nothing of the kind; one with a voxel terrain always has a sky.
 `ISoundManager::roof` tells the game what is over the listener; the rain on it is the game's sound (`RainSound.cpp`), a
 sheet of metal drums, concrete is nearly silent.
 

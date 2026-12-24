@@ -3,6 +3,7 @@
 #pragma once
 
 #include "RenderVisual.h"
+#include "xrCore/Animation/BoneSet.h"
 #include "xrCore/Animation/PoseLayers.h"
 
 using UpdateCallback = void (*)(IKinematics* P);
@@ -31,7 +32,9 @@ public:
     };
 
 public:
-    virtual void Bone_Calculate(CBoneData* bd, Fmatrix* parent) = 0;
+    // Puts the bones where the motions have them this moment, from the root of the whole skeleton down, whether or not the
+    // pose of the frame is made. What is drawn follows at the next pose.
+    virtual void PlaceBones() = 0;
     // The place the motions of these channels give the bone now, or will give it so many seconds ahead if they go on as
     // they do. What stands over them counts too: all that is declared, or, on the bare motions, these layers alone.
     virtual void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool bare,
@@ -73,9 +76,10 @@ public:
 
     virtual BOOL LL_GetBoneVisible(u16 bone_id) = 0;
     virtual void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) = 0;
-    // The first 64 bones as a mask, what a save holds. A bone past them is shown as its parent is.
-    virtual u64 LL_GetBonesVisible() = 0;
-    virtual void LL_SetBonesVisible(u64 mask) = 0;
+    virtual const BoneSet& LL_GetBonesVisible() const = 0;
+    virtual void LL_SetBonesVisible(const BoneSet& shown) = 0;
+    // From a save, which holds the first word of the set: a bone past it is shown as its nearest parent in it is.
+    virtual void LL_LoadBonesVisible(u64 saved) = 0;
     // Another number after every change of the shown bones, never one another model had.
     virtual u32 LL_GetBonesVisibleStamp() const = 0;
 

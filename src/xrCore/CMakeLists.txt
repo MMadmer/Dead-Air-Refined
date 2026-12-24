@@ -7,9 +7,15 @@ target_sources_grouped(
     Animation/Bone.cpp
     Animation/Bone.hpp
     Animation/BoneEditor.cpp
+    Animation/BoneSet.h
+    Animation/BoneTree.cpp
+    Animation/BoneTree.h
+    Animation/ClipSet.cpp
+    Animation/ClipSet.h
     Animation/Envelope.cpp
     Animation/Envelope.hpp
     Animation/interp.cpp
+    Animation/KeyLanes.h
     Animation/Motion.cpp
     Animation/Motion.hpp
     Animation/AnimationBlendSettings.hpp
@@ -18,6 +24,8 @@ target_sources_grouped(
     Animation/Limbs.h
     Animation/LoopSeam.cpp
     Animation/LoopSeam.h
+    Animation/MotionMix.cpp
+    Animation/MotionMix.h
     Animation/PoseLayers.cpp
     Animation/PoseLayers.h
     Animation/PosePhase.cpp
