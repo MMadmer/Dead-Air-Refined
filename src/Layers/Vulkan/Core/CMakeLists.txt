@@ -9,6 +9,7 @@ target_sources(xrVulkanCore PRIVATE
     gvk_system.h
     gvk_types.h
     gvk_vertex.h
+    memory_ranges.h
     vk_api.h
     vk_layer.h
     vk_loader.h

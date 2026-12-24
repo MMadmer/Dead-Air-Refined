@@ -23,11 +23,13 @@
 #include "vk_api.h"
 #include "vk_loader.h"
 #include "gvk_shader.h"
+#include "memory_ranges.h"
 #include "present_pacing.h"
 #include "submit_fifo.h"
 
 #include <array>
 #include <atomic>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -278,10 +280,13 @@ struct Allocation
     u8* cpu = nullptr;    // persistently mapped (host-visible classes)
     u32 type = ~0u;       // memory type index
     u32 block = ~0u;      // ~0u = dedicated
+    u32 range = ~0u;      // its place in the block (MemoryRanges)
     bool Valid() const { return memory != VK_NULL_HANDLE; }
 };
 
-// Suballocator over big blocks per memory type (free lists of offset/size, coalesced). Thread-safe.
+// Suballocator over big blocks. Blocks of one memory type and one kind of contents are a pool, whose ranges are found by
+// size (memory_ranges.h). The driver is asked for memory and given it back outside the lock: a thread waits for another
+// one's new block only when nothing of the pool fits it. Thread-safe.
 class MemoryAllocator
 {
 public:
@@ -313,24 +318,39 @@ private:
         VkDeviceSize size = 0;
         VkDeviceSize used = 0;
         u8* cpu = nullptr;
-        u32 type = 0;
-        u32 kind = 0; // bit 0: buffers (else images), bit 1: small allocations, bit 2: streamed chains
+        u32 pool = 0;
+        u32 first = 0;         // the first of its ranges
         bool evacuate = false; // nothing new is placed in it: its chains move out and it goes back to the driver
-        std::vector<std::pair<VkDeviceSize, VkDeviceSize>> free; // (offset, size) sorted, coalesced
     };
+    struct Pool
+    {
+        u32 type = 0;
+        u32 kind = 0;         // bit 0: buffers (else images), bit 1: small allocations, bit 2: streamed chains
+        u32 blocks = 0;
+        bool growing = false; // a thread is at the driver for a block of it
+        MemoryRanges ranges;
+    };
+    u32 HeapOf(u32 type) const { return m_props.memoryTypes[type].heapIndex; }
+    bool IsLocal(u32 type) const { return (m_props.memoryHeaps[HeapOf(type)].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0; }
+    Pool& PoolOf(u32 type, u32 kind);
+    // Memory of the driver, mapped where its type allows that, and back. Never under the lock.
+    bool FromDriver(VkDeviceSize size, u32 type, float priority, const void* next, VkDeviceMemory& memory, u8*& cpu);
+    void ToDriver(VkDeviceMemory memory, VkDeviceSize size, u32 type);
     bool AllocateDedicated(const VkMemoryRequirements& req, u32 type, VkImage image, VkBuffer buffer, Allocation& out);
+    bool PlaceIn(Pool& pool, VkDeviceSize size, VkDeviceSize alignment, Allocation& out);
     // A block of the streamed chains of large images in video memory.
     bool StreamedBlock(const Block& b) const;
-    bool AllocateInType(const VkMemoryRequirements& wanted, u32 type, bool dedicated, VkImage image, VkBuffer buffer,
+    bool AllocateInType(const VkMemoryRequirements& req, u32 type, bool dedicated, VkImage image, VkBuffer buffer,
         Allocation& out);
     // A type among `typeBits` outside video memory, for device resources once video memory is full (~0u when none).
     u32 SystemTypeFor(u32 typeBits) const;
     Device* m_device = nullptr;
     VkPhysicalDeviceMemoryProperties m_props{};
     u32 m_classType[u32(MemoryClass::Count)]{};
-    VkDeviceSize m_bufferImageGranularity = 1;
     mutable std::mutex m_lock;
+    std::condition_variable m_grown; // a pool stopped growing
     std::vector<Block> m_blocks;
+    std::vector<std::unique_ptr<Pool>> m_pools;
     // The streamed block being emptied and the scans it had so far; the blocks refused or let be lately, and the scans.
     VkDeviceMemory m_evacuating = VK_NULL_HANDLE;
     u32 m_evacuateRounds = 0;

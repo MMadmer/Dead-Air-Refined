@@ -755,7 +755,6 @@ bool MemoryAllocator::Init(Device* device)
 {
     m_device = device;
     g_vk.vkGetPhysicalDeviceMemoryProperties(device->physical, &m_props);
-    m_bufferImageGranularity = (std::max)(VkDeviceSize(1), device->limits.bufferImageGranularity);
 
     auto find = [&](VkMemoryPropertyFlags required, VkMemoryPropertyFlags preferred, VkMemoryPropertyFlags avoid) {
         u32 best = ~0u;
@@ -840,6 +839,7 @@ void MemoryAllocator::Shutdown()
             g_vk.vkFreeMemory(m_device->vk, block.memory, nullptr);
     }
     m_blocks.clear();
+    m_pools.clear();
 }
 
 u32 MemoryAllocator::TypeFor(MemoryClass cls, u32 typeBits) const
@@ -868,60 +868,73 @@ u32 MemoryAllocator::TypeFor(MemoryClass cls, u32 typeBits) const
     return best;
 }
 
-bool MemoryAllocator::AllocateDedicated(const VkMemoryRequirements& req, u32 type, VkImage image, VkBuffer buffer,
-    Allocation& out)
+bool MemoryAllocator::FromDriver(VkDeviceSize size, u32 type, float priority, const void* next, VkDeviceMemory& memory,
+    u8*& cpu)
 {
+    const u32 heap = HeapOf(type);
+    if (m_heapFull[heap].load(std::memory_order_relaxed))
+        return false;
     VkMemoryAllocateInfo info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    info.allocationSize = req.size;
+    info.allocationSize = size;
     info.memoryTypeIndex = type;
-    VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
-    dedicated.image = image;
-    dedicated.buffer = buffer;
-    if (image || buffer)
-        info.pNext = &dedicated;
     // Every buffer has a device address: any memory a buffer may be bound to needs the flag.
     VkMemoryAllocateFlagsInfo flagsInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
     flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-    flagsInfo.pNext = info.pNext;
+    flagsInfo.pNext = next;
     info.pNext = &flagsInfo;
-    VkMemoryPriorityAllocateInfoEXT priority{VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT};
+    VkMemoryPriorityAllocateInfoEXT priorityInfo{VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT};
     if (m_device->memoryPriority)
     {
-        // Render targets and other dedicated images stay resident first (DOOM's top priority bucket).
-        priority.priority = image ? 1.0f : 0.5f;
-        priority.pNext = info.pNext;
-        info.pNext = &priority;
+        priorityInfo.priority = priority;
+        priorityInfo.pNext = info.pNext;
+        info.pNext = &priorityInfo;
     }
-    const u32 heap = m_props.memoryTypes[type].heapIndex;
-    if (m_heapFull[heap].load(std::memory_order_relaxed))
-        return false;
-    VkDeviceMemory memory = VK_NULL_HANDLE;
-    const VkResult result = g_vk.vkAllocateMemory(m_device->vk, &info, nullptr, &memory);
-    if (result != VK_SUCCESS)
+    if (const VkResult result = g_vk.vkAllocateMemory(m_device->vk, &info, nullptr, &memory); result != VK_SUCCESS)
     {
         static constexpr char kFormat[] = "! vkAllocateMemory (%llu MB, type %u) failed: %s";
-        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(req.size >> 20), type, ResultText(result));
+        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(size >> 20), type, ResultText(result));
         if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY)
             m_heapFull[heap].store(true, std::memory_order_relaxed);
         return false;
     }
-    out = {};
-    out.memory = memory;
-    out.offset = 0;
-    out.size = req.size;
-    out.type = type;
-    out.block = ~0u;
+    cpu = nullptr;
     if (m_props.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)
     {
-        void* cpu = nullptr;
-        if (g_vk.vkMapMemory(m_device->vk, memory, 0, VK_WHOLE_SIZE, 0, &cpu) != VK_SUCCESS)
+        void* mapped = nullptr;
+        if (g_vk.vkMapMemory(m_device->vk, memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS)
         {
             g_vk.vkFreeMemory(m_device->vk, memory, nullptr);
             return false;
         }
-        out.cpu = static_cast<u8*>(cpu);
+        cpu = static_cast<u8*>(mapped);
     }
-    m_heapUse[heap].fetch_add(req.size, std::memory_order_relaxed);
+    m_heapUse[heap].fetch_add(size, std::memory_order_relaxed);
+    return true;
+}
+
+void MemoryAllocator::ToDriver(VkDeviceMemory memory, VkDeviceSize size, u32 type)
+{
+    const u32 heap = HeapOf(type);
+    g_vk.vkFreeMemory(m_device->vk, memory, nullptr);
+    m_heapUse[heap].fetch_sub(size, std::memory_order_relaxed);
+    m_heapFull[heap].store(false, std::memory_order_relaxed);
+}
+
+bool MemoryAllocator::AllocateDedicated(const VkMemoryRequirements& req, u32 type, VkImage image, VkBuffer buffer,
+    Allocation& out)
+{
+    VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
+    dedicated.image = image;
+    dedicated.buffer = buffer;
+    out = {};
+    // Render targets and other dedicated images stay resident first (DOOM's top priority bucket).
+    if (!FromDriver(req.size, type, image ? 1.0f : 0.5f, image || buffer ? &dedicated : nullptr, out.memory, out.cpu))
+    {
+        out = {};
+        return false;
+    }
+    out.size = req.size;
+    out.type = type;
     return true;
 }
 
@@ -981,218 +994,127 @@ bool MemoryAllocator::Allocate(const VkMemoryRequirements& req, MemoryClass cls,
     return true;
 }
 
-bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& wanted, u32 type, bool dedicated, VkImage image,
+MemoryAllocator::Pool& MemoryAllocator::PoolOf(u32 type, u32 kind)
+{
+    for (const auto& pool : m_pools)
+        if (pool->type == type && pool->kind == kind)
+            return *pool;
+    Pool& pool = *m_pools.emplace_back(std::make_unique<Pool>());
+    pool.type = type;
+    pool.kind = kind;
+    return pool;
+}
+
+bool MemoryAllocator::PlaceIn(Pool& pool, VkDeviceSize size, VkDeviceSize alignment, Allocation& out)
+{
+    MemoryRanges::Place place;
+    if (!pool.ranges.Take(size, alignment, place))
+        return false;
+    Block& block = m_blocks[place.block];
+    block.used += size;
+    out = {};
+    out.memory = block.memory;
+    out.offset = place.offset;
+    out.size = size;
+    out.cpu = block.cpu ? block.cpu + place.offset : nullptr;
+    out.type = pool.type;
+    out.block = place.block;
+    out.range = place.range;
+    return true;
+}
+
+bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& req, u32 type, bool dedicated, VkImage image,
     VkBuffer buffer, Allocation& out)
 {
-    const bool big = wanted.size >= kDedicatedThreshold;
-    if (dedicated || big)
-        return AllocateDedicated(wanted, type, dedicated ? image : VK_NULL_HANDLE, dedicated ? buffer : VK_NULL_HANDLE, out);
-    // One size from the free ranges to the release: a range given back is the range that was taken.
-    VkMemoryRequirements req = wanted;
-    req.size = AlignUp(req.size, 16);
+    if (dedicated || req.size >= kDedicatedThreshold)
+        return AllocateDedicated(req, type, dedicated ? image : VK_NULL_HANDLE, dedicated ? buffer : VK_NULL_HANDLE, out);
+    const VkDeviceSize size = MemoryRanges::Rounded(req.size);
 
     // Buffers and images share no block: bufferImageGranularity never matters (DOOM aligns to it instead).
     const bool linear = buffer != VK_NULL_HANDLE;
-    const bool isSmall = req.size <= kSmallAllocation;
+    const bool isSmall = size <= kSmallAllocation;
     const u32 kind = (linear ? 1u : 0u) | (isSmall ? 2u : 0u) | (!linear && t_streamed ? 4u : 0u);
     const bool move = !linear && t_streamed == 2;
-    const VkDeviceSize heapSize = m_props.memoryHeaps[m_props.memoryTypes[type].heapIndex].size;
-    // The streamed chains come and go in a few blocks' worth: small blocks empty, and go back to the driver, sooner.
-    VkDeviceSize blockSize = isSmall || (kind & 4u) ? kSmallBlockSize : (heapSize < 4096 * kMB ? kSmallHeapBlockSize : kBlockSize);
-    blockSize = (std::max)(blockSize, AlignUp(req.size, 64 * 1024));
-    const VkDeviceSize alignment = (std::max)(req.alignment, VkDeviceSize(16));
 
-    std::lock_guard lock(m_lock);
-    // The best fit among the blocks of the kind: the smallest free range that holds the request leaves the large ones
-    // whole for the large requests to come.
-    u32 bestBlock = ~0u;
-    size_t bestRange = 0;
-    VkDeviceSize bestSpare = ~VkDeviceSize(0);
-    for (u32 b = 0; b < m_blocks.size() && bestSpare; ++b)
+    std::unique_lock lock(m_lock);
+    Pool& pool = PoolOf(type, kind);
+    for (;;)
     {
-        const Block& block = m_blocks[b];
-        if (!block.memory || block.type != type || block.kind != kind || block.evacuate)
-            continue;
-        for (size_t i = 0; i < block.free.size(); ++i)
-        {
-            const auto& [offset, size] = block.free[i];
-            const VkDeviceSize start = AlignUp(offset, alignment);
-            if (start + req.size > offset + size)
-                continue;
-            const VkDeviceSize spare = offset + size - start - req.size;
-            if (spare < bestSpare)
-            {
-                bestSpare = spare;
-                bestBlock = b;
-                bestRange = i;
-                if (!spare)
-                    break;
-            }
-        }
-    }
-    if (bestBlock != ~0u)
-    {
-        const u32 b = bestBlock;
-        Block& block = m_blocks[b];
-        {
-            const size_t i = bestRange;
-            auto& [offset, size] = block.free[i];
-            const VkDeviceSize start = AlignUp(offset, alignment);
-            const VkDeviceSize end = start + req.size;
-            const VkDeviceSize tail = offset + size - end;
-            const VkDeviceSize head = start - offset;
-            if (head && tail)
-            {
-                size = head;
-                block.free.insert(block.free.begin() + i + 1, {end, tail});
-            }
-            else if (head)
-                size = head;
-            else if (tail)
-            {
-                offset = end;
-                size = tail;
-            }
-            else
-                block.free.erase(block.free.begin() + i);
-            out = {};
-            out.memory = block.memory;
-            out.offset = start;
-            out.size = req.size;
-            out.cpu = block.cpu ? block.cpu + start : nullptr;
-            out.type = type;
-            out.block = b;
-            block.used += req.size;
+        if (PlaceIn(pool, size, req.alignment, out))
             return true;
-        }
-    }
-
-    // A new block; a move takes only the room there is.
-    if (move)
-        return false;
-    VkMemoryAllocateInfo info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    info.allocationSize = blockSize;
-    info.memoryTypeIndex = type;
-    VkMemoryAllocateFlagsInfo flagsInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
-    flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-    info.pNext = &flagsInfo;
-    VkMemoryPriorityAllocateInfoEXT priority{VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT};
-    if (m_device->memoryPriority)
-    {
-        // Small allocations (constants, descriptors-sized data) always get the top bucket (DOOM).
-        priority.priority = isSmall ? 1.0f : 0.5f;
-        priority.pNext = info.pNext;
-        info.pNext = &priority;
-    }
-    const u32 heap = m_props.memoryTypes[type].heapIndex;
-    if (m_heapFull[heap].load(std::memory_order_relaxed))
-        return false;
-    VkDeviceMemory memory = VK_NULL_HANDLE;
-    const VkResult result = g_vk.vkAllocateMemory(m_device->vk, &info, nullptr, &memory);
-    if (result != VK_SUCCESS)
-    {
-        static constexpr char kFormat[] = "! vkAllocateMemory (block %llu MB, type %u) failed: %s";
-        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(blockSize >> 20), type, ResultText(result));
-        if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY)
-            m_heapFull[heap].store(true, std::memory_order_relaxed);
-        return false;
-    }
-    Block block;
-    block.memory = memory;
-    block.size = blockSize;
-    block.type = type;
-    block.kind = kind;
-    if (m_props.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)
-    {
-        void* cpu = nullptr;
-        if (g_vk.vkMapMemory(m_device->vk, memory, 0, VK_WHOLE_SIZE, 0, &cpu) != VK_SUCCESS)
-        {
-            g_vk.vkFreeMemory(m_device->vk, memory, nullptr);
+        // A move takes only the room there is.
+        if (move)
             return false;
-        }
-        block.cpu = static_cast<u8*>(cpu);
-    }
-    if (req.size < blockSize)
-        block.free.push_back({req.size, blockSize - req.size});
-    block.used = req.size;
-    m_heapUse[heap].fetch_add(blockSize, std::memory_order_relaxed);
-    u32 index = ~0u;
-    for (u32 b = 0; b < m_blocks.size(); ++b)
-    {
-        if (!m_blocks[b].memory)
-        {
-            index = b;
+        if (!pool.growing)
             break;
-        }
+        m_grown.wait(lock);
     }
-    if (index == ~0u)
+    pool.growing = true;
+    lock.unlock();
+
+    const VkDeviceSize heapSize = m_props.memoryHeaps[HeapOf(type)].size;
+    // The streamed chains come and go in a few blocks' worth: small blocks empty, and go back to the driver, sooner.
+    const VkDeviceSize usual = isSmall || (kind & 4u) ? kSmallBlockSize : (heapSize < 4096 * kMB ? kSmallHeapBlockSize : kBlockSize);
+    Block block;
+    block.size = (std::max)(usual, AlignUp(size, 64 * 1024));
+    // Small allocations (constants, descriptors-sized data) always get the top bucket (DOOM).
+    const bool grown = FromDriver(block.size, type, isSmall ? 1.0f : 0.5f, nullptr, block.memory, block.cpu);
+
+    lock.lock();
+    pool.growing = false;
+    if (grown)
     {
-        index = u32(m_blocks.size());
-        m_blocks.push_back(std::move(block));
+        const auto hole = std::find_if(m_blocks.begin(), m_blocks.end(), [](const Block& b) { return !b.memory; });
+        const u32 index = u32(hole - m_blocks.begin());
+        block.pool = u32(std::find_if(m_pools.begin(), m_pools.end(), [&](const auto& p) { return p.get() == &pool; }) - m_pools.begin());
+        block.first = pool.ranges.Add(index, block.size);
+        ++pool.blocks;
+        if (hole == m_blocks.end())
+            m_blocks.push_back(block);
+        else
+            *hole = block;
     }
-    else
-        m_blocks[index] = std::move(block);
-    out = {};
-    out.memory = memory;
-    out.offset = 0;
-    out.size = req.size;
-    out.cpu = m_blocks[index].cpu;
-    out.type = type;
-    out.block = index;
-    return true;
+    const bool placed = grown && PlaceIn(pool, size, req.alignment, out);
+    lock.unlock();
+    m_grown.notify_all();
+    return placed;
 }
 
 void MemoryAllocator::Free(const Allocation& allocation)
 {
     if (!allocation.memory)
         return;
-    const u32 heap = m_props.memoryTypes[allocation.type].heapIndex;
     if (allocation.block == ~0u)
     {
-        g_vk.vkFreeMemory(m_device->vk, allocation.memory, nullptr);
-        m_heapUse[heap].fetch_sub(allocation.size, std::memory_order_relaxed);
-        m_heapFull[heap].store(false, std::memory_order_relaxed);
+        ToDriver(allocation.memory, allocation.size, allocation.type);
         return;
     }
-    std::lock_guard lock(m_lock);
-    if (allocation.block >= m_blocks.size())
-        return;
-    Block& block = m_blocks[allocation.block];
-    if (block.memory != allocation.memory)
-        return;
-    // Insert sorted and coalesce with the neighbours.
-    auto& free = block.free;
-    const VkDeviceSize start = allocation.offset;
-    const VkDeviceSize size = allocation.size;
-    auto it = std::lower_bound(free.begin(), free.end(), start,
-        [](const std::pair<VkDeviceSize, VkDeviceSize>& range, VkDeviceSize value) { return range.first < value; });
-    it = free.insert(it, {start, size});
-    if (it + 1 != free.end() && it->first + it->second == (it + 1)->first)
+    Block empty;
     {
-        it->second += (it + 1)->second;
-        free.erase(it + 1);
-    }
-    if (it != free.begin() && (it - 1)->first + (it - 1)->second == it->first)
-    {
-        (it - 1)->second += it->second;
-        free.erase(it);
-    }
-    block.used -= (std::min)(block.used, allocation.size);
-    // An empty block goes back to the driver unless it is the last of its kind (no churn at level loads).
-    if (!block.used && free.size() == 1 && free[0].first == 0 && free[0].second == block.size)
-    {
-        block.evacuate = false;
-        u32 sameKind = 0;
-        for (const Block& other : m_blocks)
-            sameKind += other.memory && other.type == block.type && other.kind == block.kind;
-        if (sameKind > 1)
+        std::lock_guard lock(m_lock);
+        if (allocation.block >= m_blocks.size())
+            return;
+        Block& block = m_blocks[allocation.block];
+        if (block.memory != allocation.memory)
+            return;
+        Pool& pool = *m_pools[block.pool];
+        block.used -= allocation.size;
+        if (!pool.ranges.Give(allocation.range))
+            return;
+        if (block.evacuate)
         {
-            g_vk.vkFreeMemory(m_device->vk, block.memory, nullptr);
-            m_heapUse[heap].fetch_sub(block.size, std::memory_order_relaxed);
-            m_heapFull[heap].store(false, std::memory_order_relaxed);
-            block = Block{};
+            block.evacuate = false;
+            pool.ranges.Open(block.first);
         }
+        // An empty block goes back to the driver unless it is the last of its pool (no churn at level loads).
+        if (pool.blocks == 1)
+            return;
+        pool.ranges.Remove(block.first);
+        --pool.blocks;
+        empty = block;
+        block = {};
     }
+    ToDriver(empty.memory, empty.size, allocation.type);
 }
 
 u64 MemoryAllocator::BytesInUse(u32 heap) const
@@ -1205,18 +1127,18 @@ void MemoryAllocator::CensusKinds(u32 (&count)[8], u64 (&size)[8], u64 (&used)[8
     std::lock_guard lock(m_lock);
     for (const Block& block : m_blocks)
     {
-        if (!block.memory || !(m_props.memoryHeaps[m_props.memoryTypes[block.type].heapIndex].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT))
+        if (!block.memory || !IsLocal(m_pools[block.pool]->type))
             continue;
-        ++count[block.kind & 7];
-        size[block.kind & 7] += block.size;
-        used[block.kind & 7] += block.used;
+        const u32 kind = m_pools[block.pool]->kind;
+        ++count[kind];
+        size[kind] += block.size;
+        used[kind] += block.used;
     }
 }
 
 bool MemoryAllocator::StreamedBlock(const Block& b) const
 {
-    return b.memory && b.kind == 4u &&
-        (m_props.memoryHeaps[m_props.memoryTypes[b.type].heapIndex].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT);
+    return b.memory && m_pools[b.pool]->kind == 4u && IsLocal(m_pools[b.pool]->type);
 }
 
 u64 MemoryAllocator::StreamedEvacuation()
@@ -1236,6 +1158,7 @@ u64 MemoryAllocator::StreamedEvacuation()
         if (++m_evacuateRounds <= kRounds)
             return u64(b.memory);
         b.evacuate = false;
+        m_pools[b.pool]->ranges.Open(b.first);
         m_evacuateRefused.push_back(b.memory);
         break;
     }
@@ -1282,16 +1205,18 @@ bool MemoryAllocator::StartStreamedEvacuation(u64 block, const u64* sizes, u32 c
     // fit, at the coarsest alignment an image asks for.
     std::vector<u64> order(sizes, sizes + count);
     u64 total = 0;
-    for (const u64 s : order)
-        total += s;
+    for (u64& s : order)
+        total += s = MemoryRanges::Rounded(s);
     bool fits = total >= from->used;
     if (fits)
     {
         std::sort(order.begin(), order.end(), std::greater<>());
         std::vector<std::pair<VkDeviceSize, VkDeviceSize>> holes;
-        for (const Block& b : m_blocks)
-            if (StreamedBlock(b) && &b != from && !b.evacuate && b.type == from->type)
-                holes.insert(holes.end(), b.free.begin(), b.free.end());
+        const u32 own = u32(from - m_blocks.data());
+        m_pools[from->pool]->ranges.EachFree([&](u32 b, VkDeviceSize offset, VkDeviceSize size) {
+            if (b != own)
+                holes.emplace_back(offset, size);
+        });
         for (const u64 s : order)
         {
             size_t pick = holes.size();
@@ -1322,6 +1247,7 @@ bool MemoryAllocator::StartStreamedEvacuation(u64 block, const u64* sizes, u32 c
         return false;
     }
     from->evacuate = true;
+    m_pools[from->pool]->ranges.Close(from->first);
     m_evacuating = from->memory;
     m_evacuateRounds = 0;
     return true;
@@ -1340,12 +1266,11 @@ void MemoryAllocator::Census(u64& blocks, u64& used, u64& own) const
 {
     blocks = used = 0;
     u64 heaps = 0;
-    const auto local = [this](u32 heap) { return (m_props.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0; };
     {
         std::lock_guard lock(m_lock);
         for (const Block& block : m_blocks)
         {
-            if (block.memory && local(m_props.memoryTypes[block.type].heapIndex))
+            if (block.memory && IsLocal(m_pools[block.pool]->type))
             {
                 blocks += block.size;
                 used += block.used;
@@ -1353,7 +1278,7 @@ void MemoryAllocator::Census(u64& blocks, u64& used, u64& own) const
         }
     }
     for (u32 heap = 0; heap < m_props.memoryHeapCount; ++heap)
-        heaps += local(heap) ? BytesInUse(heap) : 0;
+        heaps += m_props.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT ? BytesInUse(heap) : 0;
     own = heaps > blocks ? heaps - blocks : 0;
 }
 

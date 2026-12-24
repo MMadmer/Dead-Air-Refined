@@ -155,8 +155,11 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **Waits.** A wait that fails completes nothing: only a value the GPU signalled frees what it guarded, a lost device is
   reported from the wait that met it.
 - **Memory.** Own allocator with dedicated allocations for render targets; dynamic data in resizable
-  BAR memory where available (`-vk_no_rebar`). Blocks of 64 MB, a request placed in the smallest free range that
-  holds it (best fit: the large ranges stay whole for the large resources); what holds the memory is section 13.
+  BAR memory where available (`-vk_no_rebar`). Blocks of 64 MB; the blocks of one memory type and one kind of contents
+  are a pool. Its free ranges hang in bins by size (`memory_ranges.h`, whole grains of 256 bytes), and a request takes
+  the tightest range of the first bin with room, so the large ranges stay whole for the large resources and a search
+  does not grow with the blocks. The driver is asked for a block, and given it back, outside the allocator's lock: only
+  a thread that found no room in the same pool waits for it. What holds the memory is section 13.
 - **Native API (`vk_api.h`).** Indirect draws with a GPU count, variable rate shading,
   persistent staging pointers, video memory budget, and the image/command buffer
   handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
+#include "Layers/Vulkan/Core/memory_ranges.h"
 #include "Layers/Vulkan/Render/BoneSet.h"
 #include "Layers/Vulkan/Render/DrawRecord.h"
 #include "Layers/Vulkan/Render/LampSight.h"
@@ -356,6 +357,104 @@ TEST(render, places_of_a_buffer_never_lie_over_each_other)
     while (!places.empty())
         give(next(u32(places.size())));
     CHECK(free.parts() == 1 && free.take(kSize) == 0, "what was given back whole is one part again");
+}
+
+TEST(render, ranges_of_device_memory_never_lie_over_each_other)
+{
+    using gvk::impl::MemoryRanges;
+    constexpr u32 kBlocks = 4;
+    constexpr u32 kGrains = 8192;
+    constexpr u64 kBytes = kGrains * MemoryRanges::kGrain;
+    MemoryRanges ranges;
+    u32 first[kBlocks];
+    for (u32 block = 0; block < kBlocks; ++block)
+        first[block] = ranges.Add(block, kBytes);
+    xr_vector<u8> taken(kBlocks * kGrains);
+    struct Taken
+    {
+        MemoryRanges::Place place;
+        u32 grains;
+    };
+    xr_vector<Taken> all;
+    u32 closed = kBlocks;
+    u32 seed = 54321;
+    const auto next = [&seed](u32 below) { return (seed = seed * 1664525u + 1013904223u) / 65536u % below; };
+    const auto give = [&](u32 index) {
+        const Taken t = all[index];
+        all[index] = all.back();
+        all.pop_back();
+        const auto block = taken.begin() + t.place.block * kGrains;
+        std::fill_n(block + t.place.offset / MemoryRanges::kGrain, t.grains, u8(0));
+        const bool whole = ranges.Give(t.place.range);
+        CHECK(whole == (std::find(block, block + kGrains, u8(1)) == block + kGrains), "a block is whole when nothing of it is taken");
+    };
+    // Whether a block has room, counted grain by grain.
+    const auto room = [&](u32 grains, u32 align) {
+        for (u32 block = 0; block < kBlocks; ++block)
+        {
+            if (block == closed)
+                continue;
+            // `from`: the first aligned grain of the free run the loop is in.
+            for (u32 at = 0, from = 0; at < kGrains; ++at)
+            {
+                if (taken[block * kGrains + at])
+                    from = (at + align) / align * align;
+                else if (at + 1 >= from + grains)
+                    return true;
+            }
+        }
+        return false;
+    };
+    for (u32 step = 0; step < 40000; ++step)
+    {
+        if (step % 5000 == 2500)
+        {
+            closed = next(kBlocks);
+            ranges.Close(first[closed]);
+        }
+        else if (step % 5000 == 4000)
+        {
+            ranges.Open(first[closed]);
+            closed = kBlocks;
+        }
+        if (!all.empty() && next(100) < 49)
+        {
+            give(next(u32(all.size())));
+            continue;
+        }
+        const u64 bytes = 1 + u64(next(8) ? next(20000) : next(600000));
+        const u64 alignment = 1ull << next(17);
+        const u32 grains = u32(MemoryRanges::Rounded(bytes) / MemoryRanges::kGrain);
+        Taken t{{}, grains};
+        if (!ranges.Take(bytes, alignment, t.place))
+        {
+            CHECK(!room(grains, u32(std::max<u64>(alignment / MemoryRanges::kGrain, 1))), "step %u: there is room for %llu bytes", step, bytes);
+            if (!all.empty())
+                give(next(u32(all.size())));
+            continue;
+        }
+        CHECK(t.place.block < kBlocks && t.place.block != closed && !(t.place.offset % alignment) &&
+                t.place.offset + grains * MemoryRanges::kGrain <= kBytes,
+            "step %u: block %u, offset %llu", step, t.place.block, t.place.offset);
+        const auto at = taken.begin() + t.place.block * kGrains + t.place.offset / MemoryRanges::kGrain;
+        CHECK(std::find(at, at + grains, u8(1)) == at + grains, "step %u: a range over another one", step);
+        std::fill_n(at, grains, u8(1));
+        all.push_back(t);
+    }
+    if (closed != kBlocks)
+        ranges.Open(first[closed]);
+    while (!all.empty())
+        give(next(u32(all.size())));
+    u32 whole = 0, parts = 0;
+    ranges.EachFree([&](u32, u64 offset, u64 size) {
+        ++parts;
+        whole += !offset && size == kBytes;
+    });
+    CHECK(parts == kBlocks && whole == kBlocks, "%u parts, %u of them whole blocks", parts, whole);
+    for (const u32 range : first)
+        ranges.Remove(range);
+    MemoryRanges::Place none;
+    CHECK(!ranges.Take(1, 1, none), "nothing is left of blocks that went");
 }
 
 TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)
