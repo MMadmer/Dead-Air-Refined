@@ -168,3 +168,6 @@ endfunction()
 
 set(MEMORY_ALLOCATOR "mimalloc" CACHE STRING "Use specific memory allocator (mimalloc/standard)")
 set_property(CACHE MEMORY_ALLOCATOR PROPERTY STRINGS "mimalloc" "standard")
+if (XRAY_USE_ASAN)
+    set(MEMORY_ALLOCATOR "standard")
+endif()
