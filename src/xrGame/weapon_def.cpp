@@ -93,6 +93,11 @@ GunDef::GunDef(const CInifile& ini, const shared_str& section_) : section(sectio
         shell_point = ini.r_fvector3(read.section(), "shell_point");
 }
 
+MountedGunDef::MountedGunDef(const CInifile& ini, const shared_str& section_)
+    : GunDef(ini, section_), ammo(ini.r_string(section_, "ammo_class"))
+{
+}
+
 ScopeDef::ScopeDef(const CInifile& ini, const shared_str& section)
 {
     const SectionReader read(ini, section);

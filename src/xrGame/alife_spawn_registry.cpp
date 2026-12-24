@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_spawn_registry.h"
+#include "server_entity_loading.h"
 #include "xms_game.h"
 #include "Common/object_broker.h"
 #include "ai_space.h"
@@ -91,7 +92,7 @@ void CALifeSpawnRegistry::load(IReader& file_stream, xrGUID* save_guid)
         "Saved game doesn't correspond to the spawn : DELETE SAVED GAME!");
 
     chunk = file_stream.open_chunk(1);
-    m_spawns.load(*chunk);
+    load_spawns(*chunk);
     chunk->close();
 
     chunk = file_stream.open_chunk(2);
@@ -136,6 +137,59 @@ void CALifeSpawnRegistry::load(IReader& file_stream, xrGUID* save_guid)
     Msg("* %d spawn points are successfully loaded", m_spawns.vertex_count());
 }
 
+// A chunk of a spawn point, its bytes left where they are.
+static IReader chunk_in_place(IReader& stream, const u32 id)
+{
+    bool compressed = false;
+    const size_t size = stream.find_chunk(id, &compressed);
+    R_ASSERT2(size && !compressed, "The spawn file is damaged: a spawn point lacks a part of its record");
+    return IReader(stream.pointer(), size);
+}
+
+void CALifeSpawnRegistry::load_spawns(IReader& stream)
+{
+    ServerEntityLoading loading;
+    xr_vector<ALife::_SPAWN_ID> ids;
+
+    // Of a point: its id, then its entity's spawn packet and update packet, a chunk each.
+    IReader* points = stream.open_chunk(1);
+    R_ASSERT2(points, "The spawn file is damaged: it has no spawn points");
+    u32 number;
+    for (IReader* point = points->open_chunk_iterator(number); point; point = points->open_chunk_iterator(number, point))
+    {
+        ids.push_back(chunk_in_place(*point, 0).r_u16());
+        IReader entity = chunk_in_place(*point, 1);
+        IReader spawn = chunk_in_place(entity, 0);
+        IReader update = chunk_in_place(entity, 1);
+        loading.add(spawn, update);
+    }
+
+    loading.run();
+    for (u32 index = 0; index < loading.count(); ++index)
+    {
+        CSE_Abstract* entity = loading.take(index);
+        R_ASSERT3(entity, "Can't create entity.", loading.section(index).c_str());
+        m_spawns.add_vertex(xr_new<CServerEntityWrapper>(entity), ids[index]);
+    }
+    points->close();
+    Msg("* %u spawn points are made in %.1f ms and read in %.1f ms", loading.count(), loading.made_ms(), loading.read_ms());
+
+    // What a point brings with it: the point, how many the others are, and each of them with its weight.
+    IReader* links = stream.open_chunk(2);
+    if (!links)
+        return;
+    while (!links->eof())
+    {
+        const ALife::_SPAWN_ID from = links->r_u16();
+        for (u32 left = links->r_u32(); left; --left)
+        {
+            const ALife::_SPAWN_ID to = links->r_u16();
+            m_spawns.add_edge(from, to, links->r_float());
+        }
+    }
+    links->close();
+}
+
 xr_vector<u8> CALifeSpawnRegistry::read_cross_table(const u32 level_id)
 {
     xr_vector<u8> table;
@@ -155,43 +209,6 @@ xr_vector<u8> CALifeSpawnRegistry::read_cross_table(const u32 level_id)
     if (m_file)
         FS.r_close(m_file);
     return table;
-}
-
-void CALifeSpawnRegistry::save_updates(IWriter& stream)
-{
-    if (!m_save_update_words.empty())
-        stream.w(m_save_update_words.data(), m_save_update_words.size() * sizeof(u32));
-}
-
-void CALifeSpawnRegistry::load_updates(IReader& stream)
-{
-    u32 vertex_id;
-    for (IReader* chunk = stream.open_chunk_iterator(vertex_id); chunk;
-         chunk = stream.open_chunk_iterator(vertex_id, chunk))
-    {
-        // The vertex id comes from the save file. A save made on one spawn and loaded on another
-        // - mod updated, spawn rebuilt, objects added or removed - points at nothing, and both
-        // checks here used to vanish in release with a null dereference right after. An update for
-        // a vertex that does not exist has nowhere to go; the rest of the save loads unharmed.
-        if (u32(ALife::_SPAWN_ID(-1)) <= vertex_id)
-        {
-            Msg("! Spawn update: vertex id %u is out of range, skipped", vertex_id);
-            continue;
-        }
-        const SPAWN_GRAPH::CVertex* vertex = m_spawns.vertex(ALife::_SPAWN_ID(vertex_id));
-        if (!vertex)
-        {
-            static u32 reported = 0;
-            if (reported < 8)
-            {
-                ++reported;
-                Msg("! Spawn update: vertex %u is not in the spawn, skipped (the save was made on another spawn)",
-                    vertex_id);
-            }
-            continue;
-        }
-        vertex->data()->load_update(*chunk);
-    }
 }
 
 void CALifeSpawnRegistry::build_root_spawns()

@@ -23,7 +23,6 @@ Texture2D<float4>	dbg_gloss	: register( t5 );
 Texture2D<float4>	dbg_gi		: register( t6 );
 Texture2D<uint2>	dbg_lamps	: register( t7 );	// two bits a lamp: its rays that reached the pixel
 Texture2D<float4>	dbg_position	: register( t8 );
-Texture2D<float4>	dbg_normal	: register( t9 );
 
 RWTexture2D<float4>	dbg_out		: register( u0 );
 
@@ -118,7 +117,7 @@ void main( uint3 id : SV_DispatchThreadID )
 	}
 	case 9u:
 	{
-		const RtSurface s = rt_surface( dbg_position, dbg_normal, int2( id.xy ), view );
+		const RtSurface s = rt_surface( dbg_position, int2( id.xy ) );
 		c = float3( max( dbg_gi.Load( int3( id.xy, 0 ) ).a, 0.0f ), s.hemi, 0.0f );
 		break;
 	}

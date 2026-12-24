@@ -5,8 +5,9 @@
 // What the reflection passes share (rt_reflections.hlsl, rt_gloss.hlsl, rt_gi.hlsl): the mirror ray with its
 // alpha-tested candidates, the hit seen from behind, where the frame shows a point and the screen-space march along a
 // ray. The includer declares `view` (RtView), `refl` (x TMax, y cone spread per metre, z screen-edge margin in pixels,
-// w off-screen sun rays), `refl_mask` (x instance mask, y most screen-space steps) and `rf_depth` (the depth buffer),
-// and with RF_CLOUDS `clouds` (RtClouds) and `rf_clouds` (the cloud map): the sun at a hit then passes the deck; with
+// w off-screen sun rays), `refl_mask` (x instance mask, y most looks of a march) and `rf_depth` (the depth buffer);
+// with RF_MARCH `rf_range` (the depth's pyramid of nearest and farthest depths, da_hzb.cpp da_hzb_range): rf_march;
+// with RF_CLOUDS `clouds` (RtClouds) and `rf_clouds` (the cloud map): the sun at a hit then passes the deck; with
 // RF_LIGHTS `lights` (RtLights), the world light grid's buffers (t14, t15) and the world cache of the traced light as the
 // raw output: an off-screen hit then takes the lamps' light (one shadow ray) and the light the cache holds around it.
 
@@ -227,67 +228,29 @@ float rf_edge_fade( float2 uv )
 	return saturate( min( edge.x, edge.y ) );
 }
 
-// Where p + d * s leaves [0, 1] on one axis.
-float rf_exit( float p, float d )
-{
-	return d > 1e-7f ? ( 1.0f - p ) / d : ( d < -1e-7f ? -p / d : 1e30f );
-}
+#ifdef RF_MARCH
+#define DA_MARCH_DEPTH( p )	rf_depth.Load( int3( p, 0 ) )
+#define DA_MARCH_RANGE( p )	rf_range.Load( int3( p, 0 ) )
+#include "da_march.h"
 
 // The first surface the frame shows in the way of the ray from `origin` to `t_end`: its uv (xy) and
-// weight (z, 0 = none). Uniform steps on the screen with 1/z linear along them (perspective-correct);
-// a step that takes the ray behind the frame's depth is bisected, and the crossing counts where the
-// ray meets that surface within its thickness: a ray passing well behind a blade or a post goes on.
-// `offset`, in [0, 1), shifts the strides: another one for every pixel breaks their banding.
-float3 rf_march( float3 origin, float3 dir, float t_end, float offset )
+// weight (z, 0 = none).
+float3 rf_march( float3 origin, float3 dir, float t_end )
 {
-	const float3 a = rf_frame_pos( origin );
-	// A ray coming toward the camera stops short of it: behind the camera the projection flips.
-	const float dz = rt_dir_to_view( dir, view ).z;
-	[flatten] if ( dz < 0.0f )
-		t_end = min( t_end, ( min( 0.2f, 0.5f * a.z ) - a.z ) / dz );
 	[branch] if ( t_end <= 0.0f )
 		return 0.0f;
-	const float3 b = rf_frame_pos( origin + dir * t_end );
-	const float3 p0 = float3( a.xy, 1.0f / a.z );
-	const float3 dp = float3( b.xy, 1.0f / b.z ) - p0;
-	const float s_end = min( 1.0f, min( rf_exit( p0.x, dp.x ), rf_exit( p0.y, dp.y ) ) );
-	const float pixels = length( dp.xy * view.size.xy ) * s_end;
-	[branch] if ( s_end <= 0.0f || pixels < 2.0f )
+	const float3 a = rf_frame_pos( origin );
+	const float3 b = rf_frame_pos( origin + dir * da_march_reach( a.z, rt_dir_to_view( dir, view ).z, t_end ) );
+	DaMarchFrame f;
+	f.size = view.size.xy;
+	f.inv_z = float2( -view.proj.x, 1.0f ) / view.proj.y;
+	f.hud = view.frame.w;
+	float2 at;
+	[branch] if ( !da_march( float3( a.xy * f.size, a.z ), float3( b.xy * f.size, b.z ), f, refl_mask.y, at ) )
 		return 0.0f;
-	const uint steps = clamp( uint( pixels * 0.25f ), 4u, max( refl_mask.y, 4u ) );
-	const float ds = s_end / float( steps );
-	// Clear of the origin's own pixel.
-	const float s_first = 1.5f * s_end / pixels;
-	float s_prev = 0.0f;
-	bool front = true;
-	[loop] for ( uint i = 0u; i < steps; ++i )
-	{
-		const float s = min( s_first + ds * ( float( i ) + offset ), s_end );
-		const float3 p = p0 + dp * s;
-		const bool behind = rf_frame_z( p.xy ) < 1.0f / p.z;
-		[branch] if ( behind && front )
-		{
-			float lo = s_prev, hi = s;
-			[unroll] for ( uint k = 0u; k < 5u; ++k )
-			{
-				const float m = 0.5f * ( lo + hi );
-				const float3 pm = p0 + dp * m;
-				[flatten] if ( rf_frame_z( pm.xy ) < 1.0f / pm.z )
-					hi = m;
-				else
-					lo = m;
-			}
-			const float3 ph = p0 + dp * hi;
-			const float zr = 1.0f / ph.z;
-			const float zs = rf_frame_z( ph.xy );
-			// The first-person HUD, far nearer than the reflecting surface, is never in a ray's way.
-			[branch] if ( zr - zs < 0.05f + 0.01f * zr && zs > 0.5f * a.z )
-				return float3( ph.xy, rf_edge_fade( ph.xy ) );
-		}
-		front = !behind;
-		s_prev = s;
-	}
-	return 0.0f;
+	const float2 uv = at * view.size.zw;
+	return float3( uv, rf_edge_fade( uv ) );
 }
+#endif
 
 #endif	//	rt_reflect_hlsli_included

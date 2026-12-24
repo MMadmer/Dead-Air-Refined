@@ -3,14 +3,11 @@
 namespace xray::render
 {
 // Ground-truth based ambient occlusion (ported from IX-Ray):
-// E[0] renders view-z + raw AO into $user$gtao_0, E[1] guided-filters it into
-// $user$ssao_temp for combine_1. With compute set, the same two as compute passes
-// (gtao_render.cs, gtao_filter.cs: the async path) writing through UAVs.
+// E[0] renders view-z + raw AO into $user$gtao_0, E[1] guided-filters it into $user$gtao_cur,
+// E[2] and E[3] accumulate it over the frames into $user$ssao_temp for combine_1.
 class CBlender_gtao : public IBlender
 {
 public:
-    bool compute{};
-
     LPCSTR getComment() override { return "INTERNAL: ground-truth ambient occlusion"; }
     BOOL canBeDetailed() override { return FALSE; }
     BOOL canBeLMAPped() override { return FALSE; }

@@ -34,8 +34,8 @@ private:
     Pictures wanted[2];
     Pictures ahead;
 
-    // What the dome, the clouds and the reflections read.
-    void Bind();
+    // What the dome, the clouds and the sky of the moment (da_sky.h) read; `anew`: other pictures than before.
+    void Bind(bool anew);
 
     STextureList sky_r_textures;
     STextureList clouds_r_textures;
@@ -51,8 +51,8 @@ private:
     u32 tclouds0_tstage{};
     u32 tclouds1_tstage{};
 
-    ref_texture tsky0, tsky1;
-    ref_texture t_envmap_0, t_envmap_1;
+    // The tables of r3\da_sky_relight.h where the dome's shader reads them.
+    STextureList sky_tables;
 
     ref_texture tonemap;
     u32 tonemap_tstage_2sky{ u32(-1) };

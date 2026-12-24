@@ -283,7 +283,7 @@ void CEffect_Rain::QaReport() const
 
 float da_rain_drift()
 {
-    if (!g_pGamePersistent || !da_climate_outdoors() || g_pGamePersistent->Environment().weather.EffectPlays())
+    if (!g_pGamePersistent || !da_climate_outdoors() || g_pGamePersistent->Environment().weather.EffectRules())
         return 0.f;
     return da_rain::drift_density * clampr(da_climate_state().drift, 0.f, 1.f);
 }

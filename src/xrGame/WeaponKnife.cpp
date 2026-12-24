@@ -28,7 +28,6 @@ CWeaponKnife::CWeaponKnife()
     SetState(eHidden);
     SetNextState(eHidden);
     knife_material_idx = (u16)-1;
-    attackMotionMarksAvailable = true;
 }
 
 CWeaponKnife::~CWeaponKnife() {}
@@ -159,10 +158,11 @@ void CWeaponKnife::OnKnifeStrike(u32 state)
     }
 }
 
-void CWeaponKnife::OnMotionMark(u32 state, const motion_marks& M)
+void CWeaponKnife::OnStateAct(u32 state)
 {
-    inherited::OnMotionMark(state, M);
-    OnKnifeStrike(state);
+    inherited::OnStateAct(state);
+    if (attackStarted || m_timeline.act_named())
+        OnKnifeStrike(state);
 }
 
 void CWeaponKnife::OnAnimationEnd(u32 state)
@@ -183,9 +183,6 @@ void CWeaponKnife::OnAnimationEnd(u32 state)
                 time = PlayHUDMotion("anm_attack_end", "anim_shoot1_end", FALSE, this, state);
             else // eFire2
                 time = PlayHUDMotion("anm_attack2_end", "anim_shoot2_end", FALSE, this, state);
-
-            if (time != 0 && !attackMotionMarksAvailable)
-                OnKnifeStrike(state);
         }
         if (time == 0)
         {
@@ -214,8 +211,6 @@ void CWeaponKnife::switch2_Attacking(u32 state)
     else // eFire2
         PlayHUDMotion("anm_attack2", "anim_shoot2_start", FALSE, this, state);
 
-    // XXX: could check it once at initialization stage (could use something like CHudItem::isHUDAnimationExist())
-    attackMotionMarksAvailable = m_current_motion_def && !m_current_motion_def->marks.empty();
     attackStarted = true;
     SetPending(TRUE);
 }
@@ -263,7 +258,7 @@ bool CWeaponKnife::Action(u16 cmd, u32 flags)
     switch (cmd)
     {
     case kWPN_ZOOM:
-        if (flags & CMD_START)
+        if (flags & CMD_START && !IsPending())
         {
             Fire2Start();
         }

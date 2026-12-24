@@ -298,16 +298,25 @@ the work begins; what a script changes in them after that leaves the answer not 
 to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a
 turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
 
-**A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
-creature) that says where the muzzle is, how it moves and who answers for the shot. The core is `combat::WeaponCore`: the
-shots due in a frame leave each along the line of its own moment. The mount is `combat::IWeaponMount`: `CHandsMount` of who
+**A weapon** is a core on a mount (hands, a turret, a vehicle, a creature) that says where the muzzle is, how it moves and
+who answers for the shot. The core is `combat::WeaponCore`: the trigger, the clock of fire, the spread and the line of fire;
+the shots due in a frame leave each along the line of its own moment. What the weapon is fed with and what is being done to
+it are not the core's: the magazine is `CWeapon`'s and the timeline of states `CHudItem`'s, and a gun that is part of a model
+has one round that never ends and no states. The mount is `combat::IWeaponMount`: `CHandsMount` of who
 carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a bone of a model, `CTurretMount` of a bone on two hinges. A gun
 that is part of a model is a `CMountedGun` on either of the last two: a creature's needs the bone alone, the stationary gun,
 the car's and the helicopter's have a turret with one solver (`combat::Turret`), which works in the space of what the gun
 stands on. A platform may lean, and the speed of its muzzle goes with the bullet.
 
+What an item in the hands is doing is a state with a timeline (`combat::StateTimeline`). It lasts as long as its motion, and
+what the state is for - the rounds are in, the blade strikes, the grenade leaves the hand - is an act at a moment of it
+(`CHudItem::OnStateAct`), never the end of the motion as such: `OnAnimationEnd` only says what state comes next. The moments
+and the windows in which the player may end the state early are data (`hud_marks_def.h`). A press the item cannot act on yet
+waits in `combat::InputBuffer`; whether it can is `CHudItem::Listens`.
+
 What a weapon is comes from definitions, each section read once (`weapon_def.h`, `ammo_def.h`, a table per kind in
-`section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
+`section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. Settings that
+changed since (`CInifile::revision`: a script wrote to them) are read by the next who asks, in place. An object keeps two
 values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
 `combat/WeaponStats.cpp`. Every other value of a section that an update asks for has a definition in the same way: the bones

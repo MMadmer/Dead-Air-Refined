@@ -446,7 +446,7 @@ bool CActor::use_Holder(CHolderCustom* holder)
     }
 
     if (CHudItem* item = smart_cast<CHudItem*>(inventory().ActiveItem()))
-        item->OnAnimationEnd(item->GetState());
+        item->FinishState();
 
     return used;
 }

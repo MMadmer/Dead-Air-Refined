@@ -5,6 +5,8 @@
 
 #include "da_season.h"
 
+#include <optional>
+
 // The regional climate of the Zone (docs/dead-air/WEATHER.md): what the sky does, how warm the air is, how much
 // falls and how hard the wind blows at any game moment, and what that left on the ground and on the water - the
 // snowpack and the ice. Everything is a pure function of the absolute game time, the season day and the game's
@@ -102,12 +104,14 @@ void da_climate_register_console();
 // in seconds of the day at season day D; identity while r__season_daylight is off.
 float da_sky_clock(float level_seconds, float D);
 // The sun for the level clock and season day (Chornobyl, Kyiv civil time): the heading in the convention of
-// CEnvDescriptorMixer::calculate_dynamic_sun_dir (azimuth_offset = the descriptor's sun_azimuth, added the way it
-// adds it) and the elevation.
+// env::stock_sun (azimuth_offset = the descriptor's sun_azimuth, added the way it adds it) and the elevation.
 struct SDaSun
 {
     float azimuth = 0.f;   // radians, setHP heading
     float elevation = 0.f; // radians above the horizon (negative = below)
 };
 SDaSun da_sun_at(float level_seconds, float D, float azimuth_offset);
+// How high the sun stood, radians, on the day the cycles were drawn for at an hour of the sky clock, seconds; none for
+// the night between its twilights.
+std::optional<float> da_sky_painted_height(float sky_seconds);
 bool da_season_daylight();

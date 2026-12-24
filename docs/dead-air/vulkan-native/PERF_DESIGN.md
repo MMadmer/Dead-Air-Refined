@@ -44,7 +44,7 @@ immediate context before any list draws vegetation. They depend on the wind and 
 1. `veg_cut`: the view's cut (`mesh_cut`, `r3/da_tree_mesh_cut.cs`: every run of the view in one dispatch, the
    survivors' counts written into the draws' arguments), when the clusters' second pass has not already run it
    (`da_veg_cut_view`); it reads the stage's one depth pyramid (`da_hzb_build_stage`, `da_hzb.cpp`:
-   `CRenderTarget::copy_depth`, then one `da_hzb.cs` dispatch per level);
+   one dispatch of `da_hzb_spd.cs` over the depth attachment);
 2. `veg_wood`, `veg_wood_far`, `veg_leaf`, `veg_leaf_far`, `veg_bloom`: the view's draws merged by pipeline, one
    indirect multi-draw a group with a record a draw (`draw_plan`), lists by their nearest item and items near to far,
    into the G-buffer (`f_deffer`: position/normal, colour/gloss, velocity).
@@ -96,7 +96,7 @@ not of the frame; the wood's fade test for the many instances whose fade is 1.
 
 ### 2.3 Proposals
 
-**V1. One cheap pyramid: no depth copy, one dispatch.** Replace `da_hzb_build` on Vulkan by a single-dispatch
+**V1. One cheap pyramid: no depth copy, one dispatch.** (Done: `da_hzb_spd.cs`.) Replace `da_hzb_build` by a single-dispatch
 downsampler (the single-pass mip chain technique: each group reduces a 64x64 tile, the last group alive reduces the
 tile results; global atomic counter) that samples the depth attachment directly in
 `VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL` (depth aspect view) instead of `copy_depth`. Changes:
@@ -176,14 +176,14 @@ A plant or a grass tile enters a cascade only when its shadow can fall into the 
 view's planes).
 `render_sun::flush` executes each cascade's map and then `accumulate_cascade`: `accum_direct_cascade`
 (`r4_rendertarget_accum_direct.cpp`) - the stencil mask on the near phase, then the cascade's volume drawn with
-`s_accum_direct` (`accum_sun_near.ps`, `accum_sun.ps`, `accum_sun_far.ps`): per pixel the soft shadow filter of
-`shadow.h` (`shadow_hw_hq`: the contact-hardening blocker search and filter, `shadow_extreme_quality_fused` or the
-7x7 kernel by `SUN_QUALITY`), the cloud mask, the seam's dither to the next cascade (`da_sun_cascade_seam`), the
+`s_gvk_sun` (`accum_sun_all_light.ps`, `accum_sun_all_seam.ps`, `accum_sun_all_far.ps`): per pixel the soft shadow
+filter of `shadow.h` (`shadow_hw_hq`: the fused 11x11 kernel, `shadow_extreme_quality_fused`, or the 7x7 one by
+`SUN_QUALITY`), the cloud mask, the seam's dither to the next cascade (`da_sun_cascade_seam`), the
 lighting. Every cascade takes the exact early-out (`gvk_sun_minmax`, `gvk_sun_minmax.ps`,
 `gvk_sun_minmax_dilate.ps`, `shadow.h` `gvk_sun_uniform`): after a map is drawn, the depth range of every 8x8 block
 over the 3x3 blocks round it, and a pixel whose depth lies outside that range is answered 1 or 0 without the filter
-(`gvk_sun_ranges_due`: with the sun quality whose filter reads it, and for a kept map only once). The Vulkan renderer
-has no stock min-max shadow map (`create_minmax_SM`, `cheap_reject`'s path, `r3_minmax_sm`). Maps and accumulations
+(`gvk_sun_ranges_due`: with the sun quality whose filter reads it, and for a kept map only once). The stock
+min-max shadow map (`create_minmax_SM`) is never made. Maps and accumulations
 alternate: three times the shadow atlas goes from depth attachment to sampled image.
 
 Computed every frame from slowly changing input: the static casters of cascades 1 and 2 (terrain, buildings, the
@@ -328,12 +328,9 @@ anisotropy is under two (which is what the DirectX driver's filtering optimisati
 ## 6. The rest above 0.3 ms
 
 - **`clouds_march` 1.59.** `CRenderTarget::phase_clouds_march` (`r4_rendertarget_phase_clouds.cpp`) marches every
-  half-size texel on Vulkan: `da_cloud_set_early` turns the early-out on only when `DaAsyncTargets::cloud_depth`
-  exists, and `da_async_targets_create` (`da_async.cpp`) makes it under `XR_D3D12` alone; `XR_VULKAN` builds have
-  none. The DirectX 12 path skips every texel whose 2x2 footprint and a one-texel border lie in front of the far
-  plane (the async compute study of the DirectX 12 renderer, C14), with the picture verified there; on Vulkan today
-  `../render-features/async.md` section 3.4. **C1**: create the alias under `XR_VULKAN`
-  too (the scene depth as a sampled depth view after the G-buffer). Saving: the march of every texel the crowns, the
+  half-size texel on Vulkan. The DirectX 12 path skips every texel whose 2x2 footprint and a one-texel border lie in
+  front of the far plane, with the picture verified there. **C1** (done; `../VULKAN_RENDERER.md`, section 9): the
+  same skip on Vulkan, with the scene depth read after the G-buffer. Saving: the march of every texel the crowns, the
   grass and the terrain cover - in this view most of the lower screen and part of the sky; estimated 0.5-0.9 ms.
   Risk: low (the path exists and was compared on DirectX 12).
 - **`ao` 2.48**: the ray traced occlusion of the sample; off in the comparison (the architecture's 1.5 ms).
@@ -366,7 +363,7 @@ How to test each cause without guessing:
 
 ## 8. Compute on a second queue
 
-The DirectX 12 renderer's async compute work (`../render-features/async.md`) measured the overlap on this laptop: the
+The DirectX 12 renderer's async compute work measured the overlap on this laptop: the
 jobs did overlap, but the extra work in flight lowered the clock of the power-limited GPU (1291 to 1228 MHz) more than
 the overlap saved; every variant was slower. The cases proposed here do not differ in the deciding
 factor: the card, its 100 W limit and its clock behaviour are the same, and shadow rasterisation draws power as
@@ -383,7 +380,7 @@ measurement of each.
 
 | # | Proposal | Expected saving (ms) | Risk | Files touched | Measure first |
 |---|---|---|---|---|---|
-| 1 | C1: cloud march early-out on Vulkan (section 6) | 0.5-0.9 | low | `da_async.cpp` (`da_async_targets_create`), `r4_rendertarget_phase_clouds.cpp`, `da_clouds_march.h` | share of half-size texels under geometry |
+| 1 | C1: cloud march early-out on Vulkan (section 6) | 0.5-0.9 | low | `r4_rendertarget_phase_clouds.cpp`, `da_clouds_march.h` | share of half-size texels under geometry |
 | 2 | V1: pyramid in one dispatch, no depth copy | 0.3-0.5 | low | `da_hzb.cpp`, new `da_hzb_spd.cs` | slot `hzb_build` on both APIs |
 | 3 | F1: fire draw scissored to its box | 0.3-0.5 | low | `dx113DFluidRenderer.cpp` | the box's screen share |
 | 4 | S1: exact shadow early-out, every cascade | 0.4-0.8 | low-medium | `render_phase_sun.cpp`, `r4_rendertarget_accum_direct.cpp`, `shadow.h`, `accum_sun*.ps` | uniform-pixel share per cascade |
@@ -418,7 +415,7 @@ configuration); the DirectX 11 figure is the baseline of the wave and is not tak
 C1 the clouds' march leaving texels under geometry early; F1 the fire's draw bound to its box; F2 the fluid's
 steps as compute, the pressure's iterations through a one-channel volume with the boundary mask beside the
 divergence; S1 the exact early-out of the sun's accumulation, ahead of the stock reject, with the minimum/maximum
-map read where the pass has it (the accumulation stays one pass a cascade: `accum_sun_all*.ps` are those passes'
+map read where the pass has it (the accumulation stays one pass a cascade: `accum_sun_all_*.ps` are those passes'
 elements with the read); V1 the depth pyramid in
 one dispatch; V2 wood drawn without discard; and, beyond the first list, the near leaves through mesh shaders (the
 GPU cut writes the mesh draws' arguments; a device without mesh shaders, or one that refuses the pipeline, keeps

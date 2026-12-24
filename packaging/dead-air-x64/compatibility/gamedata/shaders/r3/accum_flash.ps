@@ -1,0 +1,57 @@
+#pragma hlsl 2021
+#include "common.h"
+#include "lmodel.h"
+
+// The light of a lightning discharge (Deferred/da_flash.cpp): the channel's, from its own side past what stands in its
+// way, and the clouds' it lights, from their half of the sky.
+
+struct v2p
+{
+	float2 tc0	: TEXCOORD0;
+	float4 hpos	: SV_Position;
+};
+
+Texture2D				s_smap_flash;	// what the channel sees of the world round the camera
+SamplerComparisonState	smp_smap;
+
+uniform float4x4	m_flash_shadow;		// the eye's space into the map
+uniform float4		da_flash_light;		// x the channel's share, y the clouds', z the map's texel: 0 without a map
+
+// How much of the channel a point sees. Outside of the map as much as of the sky; the map's last tenth goes over into that.
+float da_flash_seen(float3 P, float sky)
+{
+	const float3 at = mul(m_flash_shadow, float4(P, 1.0f)).xyz;
+	const float2 border = min(at.xy, 1.0f - at.xy) * 10.0f;
+	const float inside = da_flash_light.z > 0.0f ? saturate(min(border.x, border.y)) : 0.0f;
+	[branch] if (inside <= 0.0f)
+		return sky;
+	// A channel is as wide as some degrees of the sky: its shadows are soft.
+	float seen = 0.0f;
+	[unroll] for (int y = -1; y <= 1; ++y)
+		[unroll] for (int x = -1; x <= 1; ++x)
+			seen += s_smap_flash.SampleCmpLevelZero(smp_smap, at.xy + float2(x, y) * da_flash_light.z, saturate(at.z));
+	return lerp(sky, seen * (1.0f / 9.0f), inside);
+}
+
+float4 main(v2p I) : SV_Target
+{
+	// (Of a multisampled pixel the first sample: a flash is too short for its edges to be looked at.)
+	gbuffer_data gbd = gbuffer_load_data(GLD_P(I.tc0, I.hpos, 0));
+	da_spec_aa(gbd.N);
+	DA_PBR_PIXEL(gbd);
+
+	const float3 to_flash = -Ldynamic_dir.xyz;
+	const float facing = dot(gbd.N, to_flash);
+	const float sky = saturate(gbd.hemi);
+	float4 light = float4((da_flash_light.y * DA_LIGHT_DIFFUSE * sky * (0.5f + 0.5f * facing)).xxx, 0.0f);
+
+	// (Foliage and snow light their backs.)
+	const bool through = da_is_foliage(gbd.mtl) || da_is_snowy(gbd.mtl);
+	[branch] if (da_flash_light.x > 0.0f && (facing > 0.0f || through))
+	{
+		// Foliage steps toward the light, everything else off its own surface.
+		const float3 P = gbd.P + (da_is_foliage(gbd.mtl) ? to_flash * 0.05f : gbd.N * 0.15f);
+		light += da_flash_light.x * da_flash_seen(P, sky) * plight_infinity(gbd.mtl, gbd.P, gbd.N, Ldynamic_dir.xyz, gbd.gloss);
+	}
+	return Ldynamic_color * light;
+}

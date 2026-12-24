@@ -23,11 +23,7 @@ fo surface( float gloss, float3 N )
 {
 	fo o;
 	o.albedo = float4( 1.0f, 0.0f, 0.0f, gloss );
-#ifdef GBUFFER_OPTIMIZATION
 	o.normal = float4( gbuf_pack_normal( N ), 0.0f, 0.0f );
-#else
-	o.normal = float4( N, 0.0f );
-#endif
 	return o;
 }
 

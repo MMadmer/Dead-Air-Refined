@@ -30,6 +30,16 @@ struct EnvironmentFrame
     OpennessFrame openness;
     Visor visor;
 
+    // The one directional light of a frame, for whoever lights by a single one: the sun, or while a flash lasts the
+    // discharge with the sun's light in its own. `dir` is the way the light goes.
+    struct DirectLight
+    {
+        Fvector3 dir;
+        Fvector3 color;
+    };
+    DirectLight KeyLight() const;
+    // The fog's colour with the flash in it.
+    Fvector3 FogColor() const { return Fvector3().add(weather.fog_color, lightning.fog); }
     // How much of the wind reaches a point: 0 under a roof, 0.35 in the lee of a wall or a bank, 1 in the open.
     float WindExposure(const Fvector& pos) const { return openness.Wind(pos, wind.dir); }
     // Whether the rain and the snow fall on a point: a crown of leaves is no roof.

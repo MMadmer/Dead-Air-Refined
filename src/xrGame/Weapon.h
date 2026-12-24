@@ -482,6 +482,8 @@ protected:
     virtual bool MovingAnimAllowedNow();
     virtual void OnStateSwitch(u32 S, u32 oldState);
     virtual void OnAnimationEnd(u32 state);
+    bool Listens(u16 cmd) const override;
+    bool TapCounts(u16 cmd) const override;
     bool StateOutlivesMotion(u32 state) const override
     {
         return state == eFire || state == eFire2 || CHudItem::StateOutlivesMotion(state);
