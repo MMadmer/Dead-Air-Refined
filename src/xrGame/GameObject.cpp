@@ -1222,7 +1222,7 @@ float CGameObject::shedule_Scale() const
 }
 
 bool CGameObject::shedule_Needed() { return (!getDestroy()); }
-void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CGameObject::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     if (animation_movement_controlled())
     {

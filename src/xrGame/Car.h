@@ -22,6 +22,7 @@
 #include "PHDestroyable.h"
 #include "DelayedActionFuse.h"
 #include "save_components.h"
+#include "xrSound/SoundEvent.h"
 // refs
 class CActor;
 class CInventory;
@@ -331,10 +332,11 @@ public:
 
     struct SCarSound
     {
-        ref_sound snd_engine;
-        ref_sound snd_engine_start;
-        ref_sound snd_engine_stop;
-        ref_sound snd_transmission;
+        SoundEvent engine;
+        // Its numbers and moments.
+        u32 rpm{ SoundEvent::NONE }, load{ SoundEvent::NONE }, speed{ SoundEvent::NONE }, slip{ SoundEvent::NONE },
+            gear{ SoundEvent::NONE };
+        u32 starts{ SoundEvent::NONE }, stops{ SoundEvent::NONE }, shifts{ SoundEvent::NONE };
 
         enum ESoundState
         {
@@ -349,8 +351,10 @@ public:
         void UpdateStoping();
         void UpdateStalling();
         void UpdateDrive();
+        void TellEngine();
         void SwitchState(ESoundState new_state);
-        void Play(ref_sound& snd, u32 flags = 0);
+        void StartEngine();
+        float Play(u32 moment);
         void SwitchOff();
         void SwitchOn();
         void Init();
@@ -364,8 +368,8 @@ public:
         SCarSound(CCar* car);
         ~SCarSound();
         Fvector relative_pos;
-        float volume;
-        u32 engine_start_delay; // snd_engine starts after engine_start_delay ms by snd_engine_start
+        float engine_start_share; // of the sound of its start, after which the engine itself is heard
+        u32 engine_start_delay; // the same in ms
         u32 time_state_start;
         CCar* pcar;
     } * m_car_sound;

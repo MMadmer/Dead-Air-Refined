@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "xrServer_Space.h"
 #include "alife_space.h"
 #include "xrCore/_flags.h"

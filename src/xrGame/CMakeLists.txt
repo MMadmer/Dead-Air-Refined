@@ -129,7 +129,6 @@ target_sources(xrGame PRIVATE
     ai_obstacle_inline.h
     AI_PhraseDialogManager.cpp
     AI_PhraseDialogManager.h
-    ai_sounds.cpp
     ai_space.cpp
     ai_space.h
     ai_space_inline.h
@@ -958,6 +957,8 @@ target_sources(xrGame PRIVATE
     xms_menu_world.h
     xms_screens.cpp
     xms_screens.h
+    xms_sound_event.cpp
+    xms_sound_event.h
     xms_world.cpp
     xms_world.h
     setup_manager.h
@@ -1421,6 +1422,7 @@ target_sources(xrGame PRIVATE
     ai/monsters/anomaly_detector.h
     ai/monsters/anti_aim_ability.cpp
     ai/monsters/anti_aim_ability.h
+    ai/monsters/brain_plan.h
     ai/monsters/brain_rows.cpp
     ai/monsters/brain_rows.h
     ai/monsters/brains.cpp
@@ -1801,6 +1803,8 @@ target_sources(xrGame PRIVATE
     ai/perception/eye.h
     ai/perception/sight.cpp
     ai/perception/sight.h
+    ai/perception/transparency.cpp
+    ai/perception/transparency.h
     ai/phantom/phantom.cpp
     ai/phantom/phantom.h
     ai/stalker/ai_stalker_cover.cpp
@@ -1989,7 +1993,6 @@ target_sources(xrGame PRIVATE
     ui/UIWpnParams.h
     ui/UIXmlInit.cpp
     ui/UIXmlInit.h
-    ../xrServerEntities/ai_sounds.h
     ../xrServerEntities/alife_human_brain.cpp
     ../xrServerEntities/alife_human_brain.h
     ../xrServerEntities/alife_human_brain_inline.h

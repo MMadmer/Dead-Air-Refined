@@ -217,6 +217,7 @@ void CLevelSoundManager::Load()
 
     // music
     m_CurrentTrack = -1;
+    m_LastTrack = u32(-1);
 
     CInifile& gameLtx = *pGameIni;
 
@@ -278,10 +279,14 @@ void CLevelSoundManager::Update()
                 if (T.in(game_time))
                     indices.push_back(k);
             }
+            // Any but the one that has just been heard.
+            if (indices.size() > 1)
+                std::erase(indices, m_LastTrack);
             if (!indices.empty())
             {
                 u32 idx = Random.randI(indices.size());
-                m_CurrentTrack = indices[idx];
+                m_LastTrack = indices[idx];
+                m_CurrentTrack = int(m_LastTrack);
                 SMusicTrack& T = m_MusicTracks[m_CurrentTrack];
                 T.Play();
                 T.SetVolume(m_CurrentVolume);

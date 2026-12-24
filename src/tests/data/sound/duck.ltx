@@ -1,0 +1,29 @@
+; While somebody speaks at the left, what is heard in the middle steps back, and it comes back afterwards.
+[scene]
+seconds = 5
+[mix]
+buses   = voices, ambience
+ducking = speech
+[bus_voices]
+names = tone
+[bus_ambience]
+names = tone_long
+[duck_speech]
+by      = voices
+of      = ambience
+from    = -45
+full    = -30
+amount  = 12
+attack  = 0.02
+release = 0.2
+[sound.ambience]
+file = tone_long
+[sound.voice]
+file     = tone
+position = -1, 0, 0
+flat     = on
+start    = 1.5
+[expect]
+level.before = 0.5, 1.4, front right, -25, -24
+level.during = 1.7, 2.4, front right, -37, -36
+level.after  = 4.0, 4.9, front right, -25, -24

@@ -62,20 +62,13 @@ if ($KeepAslr) {
     $filePath = $engine
     $arguments = $engineArguments
 } else {
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-    $installationPath = & $vswhere -latest -products * `
-        -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if (-not $installationPath) {
-        throw "Visual Studio C++ tools were not found"
-    }
-
-    $developerShell = Join-Path $installationPath "Common7\Tools\VsDevCmd.bat"
+    $developerPrompt = & (Join-Path $PSScriptRoot "..\..\build\developer_prompt.ps1")
     $launcherSource = Join-Path $PSScriptRoot "launch_bottom_up_off.c"
     $launcherObject = Join-Path $outputPath "launch_bottom_up_off.obj"
     $filePath = Join-Path $outputPath "launch_bottom_up_off.exe"
-    $compile = 'call "{0}" -arch=amd64 -host_arch=amd64 >nul && ' +
+    $compile = '{0} >nul && ' +
         'cl.exe /nologo /O2 /MD /W4 /WX /TC /Fo"{1}" /Fe"{2}" "{3}"'
-    $compile = $compile -f $developerShell, $launcherObject, $filePath, $launcherSource
+    $compile = $compile -f $developerPrompt, $launcherObject, $filePath, $launcherSource
     & cmd.exe /d /s /c $compile | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw "launcher compilation failed with exit code $LASTEXITCODE"

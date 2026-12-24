@@ -1,3 +1,4 @@
+# Brings a program's window to the front of its hidden desktop, so that it takes the keys.
 param(
     [Parameter(Mandatory)]
     [string]$DesktopName,

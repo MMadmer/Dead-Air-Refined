@@ -96,7 +96,7 @@ u32 SoundFile::read(float* samples, u32 count)
         const u32 last = present() - 1;
         for (long i = 0; i < got; ++i)
             for (u32 channel = 0; channel < m_channels; ++channel)
-                *samples++ = std::clamp(channels[std::min(channel, last)][i], -1.f, 1.f);
+                *samples++ = channels[std::min(channel, last)][i];
         done += u32(got);
     }
     return done;

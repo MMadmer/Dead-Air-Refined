@@ -143,10 +143,7 @@ New-Item -ItemType Directory -Path $WorkRoot -Force | Out-Null
 $stubSource = Join-Path $WorkRoot "stub.cpp"
 [IO.File]::WriteAllText($stubSource, "int __stdcall wWinMain(void*,void*,wchar_t*,int){return 0;}`n")
 $stubExe = Join-Path $WorkRoot "maintenance-stub.exe"
-$vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-$visualStudio = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-$developerPrompt = Join-Path $visualStudio "Common7\Tools\VsDevCmd.bat"
-$build = 'call "' + $developerPrompt + '" -arch=x64 -host_arch=x64 && cl.exe /nologo /O1 /MT ' +
+$build = (& (Join-Path $PSScriptRoot "..\build\developer_prompt.ps1")) + ' && cl.exe /nologo /O1 /MT ' +
     '/Fo:"' + (Join-Path $WorkRoot "stub.obj") + '" /Fe:"' + $stubExe + '" "' + $stubSource + '" ' +
     '/link /SUBSYSTEM:WINDOWS /ENTRY:wWinMain kernel32.lib'
 & cmd.exe /d /s /c $build | Out-Null

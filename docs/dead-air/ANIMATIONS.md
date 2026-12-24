@@ -97,7 +97,7 @@ spray) and `cig_smoke_particle` (empty: the FDDA smoke effect is not in Dead Air
 
 ## Testing
 
-Probes run on the hidden-desktop rig (`tools/qa`, see [`TEST_MATRIX.md`](TEST_MATRIX.md)):
+Probes run on the hidden-desktop rig (`tools/qa`, see [`TESTING.md`](TESTING.md)):
 
 - Sections and cycle lengths: `game.get_motion_length` of every scene section is non-zero
   with the bundles mounted and no loose assets.

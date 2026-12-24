@@ -60,7 +60,7 @@
 #include "doors_actor.h"
 #include "xrEngine/GameFont.h"
 #include "object_handler_planner_impl.h"
-#include "ai/perception/sight.h"
+#include "ai/perception/transparency.h"
 
 CActor* g_debug_actor = nullptr;
 
@@ -1244,21 +1244,7 @@ static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsA
 {
     IKinematics* kinematics = smart_cast<IKinematics*>(kinematics_animated);
     u16 bone_count = kinematics->LL_BoneCount();
-    MotionID animation = kinematics_animated->LL_MotionID(animation_id);
-    VERIFY(animation.valid());
-
-    for (u16 i = 0; i < MAX_PARTS; ++i)
-    {
-        u32 const blend_count = kinematics_animated->LL_PartBlendsCount(i);
-        for (u32 j = 0; j < blend_count; ++j)
-        {
-            CBlend* const blend = kinematics_animated->LL_PartBlend(i, j);
-            CBlend* const new_blend = kinematics_animated->LL_PlayCycle(i, blend->motionID, TRUE, nullptr, nullptr, 1);
-            VERIFY(new_blend);
-            *new_blend = *blend;
-            new_blend->channel = 1;
-        }
-    }
+    kinematics_animated->UpdateTracks();
 
     animation_movement_controller const* controller = self.animation_movement();
     Fmatrix start_transform;
@@ -1273,12 +1259,9 @@ static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsA
     for (u16 i = 0; i < bone_count; ++i)
     {
         Fmatrix matrix;
-        kinematics->Bone_GetAnimPos(matrix, i, 1 << 1, true, layers);
+        kinematics->Bone_GetAnimPos(matrix, i, 1 << 0, true, layers);
         bones.push_back(local ? matrix : Fmatrix().mul_43(start_transform, matrix));
     }
-
-    for (u16 i = 0; i < MAX_PARTS; ++i)
-        kinematics_animated->LL_CloseCycle(i, 1 << 1);
 
     g_stalker_skeleton.assign(bones.begin(), bones.end());
 }

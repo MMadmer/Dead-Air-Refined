@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The small types the world and the program speak through: a body's frame, a file's place in an archive, the settings of the
+// picture.
+
 #include "xrCore/xrCore.h"
 
 #include "Common/world/ControlIntent.h"

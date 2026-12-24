@@ -60,7 +60,7 @@
 #include "da_ai_knowledge.h"
 #include "da_ai_tactics.h"
 #include "da_ai_senses.h" // [ai:sense] hook
-#include "ai/perception/sight.h"
+#include "ai/perception/transparency.h"
 
 using namespace StalkerSpace;
 

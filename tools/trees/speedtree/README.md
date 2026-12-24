@@ -25,9 +25,10 @@ This folder holds what such a tree is made from.
     python -I st9_info.py <assets>/source/gamedata/meshes/da/trees/que_rob_st1.st9 --cover <leaf layers' cover>
     python tools/trees/make_trees.py
 
-The Modeler (10.2, a licence) and the local SpeedTree tools are needed (`SPEEDTREE_MODELER`, `SPEEDTREE_SPM` name them
-elsewhere). The project is made anew from the Modeler's blank tree on every build, so the recipe is the whole tree; the
-work folder keeps the project for a look in the Modeler. A recipe's texture paths are relative to the work folder.
+The Modeler (10.2, a licence) and the local SpeedTree tools are needed (`tools/places.py`: `speedtree`,
+`speedtree_spm`). The project is made anew from the Modeler's blank tree on every build, so the recipe is the whole tree;
+the work folder keeps the project for a look in the Modeler. A recipe's texture paths are relative to the work folder, and
+`{speedtree}` in one is the Modeler's folder.
 
 Every tree but the oaks of the open is made by its habit: `habits.py` writes the recipes, builds and measures them and
 keeps the ones that fit, going on from the recipe there is, twelve Modelers side by side on sixteen threads:

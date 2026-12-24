@@ -14,7 +14,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$GameRoot = 'D:\Games\Dead Air',
+    [string]$GameRoot = (& "$PSScriptRoot\..\..\place.ps1" game),
     [string]$BuildRoot,
     [string]$ResultLabel = (Get-Date -Format 'yyyyMMdd-HHmmss'),
     [string]$VidMode = '1024x768',
@@ -41,7 +41,7 @@ $qaAppData = Join-Path $qaRoot 'appdata'
 $qaGameData = Join-Path $qaRoot 'gamedata'
 $qaModules = Join-Path $qaRoot 'modules'
 $qaEngine = Join-Path $qaRoot 'xrEngine.exe'
-$qaLog = Join-Path $qaAppData 'logs\grizzly_admin.log'
+$qaLog = Join-Path $qaAppData 'logs' (& "$PSScriptRoot\..\..\place.ps1" log_name)
 $compatGameData = Join-Path $repositoryRoot 'packaging\dead-air-x64\compatibility\gamedata'
 $manifestPath = Join-Path $repositoryRoot 'packaging\dead-air-x64\installer\runtime-files.txt'
 $helper = Join-Path $repositoryRoot 'tools\qa\Start-DetachedHiddenDesktopProcess.ps1'

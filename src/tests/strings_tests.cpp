@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// How a line is cut into items and a path into its parts, as the released engine cut them: configs and scripts depend on every
+// corner of it.
+
 #include "xrCore/xrCore.h"
 #include "xrCore/FileSystem.h"
 

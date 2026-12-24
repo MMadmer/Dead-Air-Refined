@@ -40,7 +40,7 @@ constexpr LookTurn driver_head_turn{"bip01_head", 0.75f, 0.75f, 0.2f};
 constexpr size_t head_turn = std::size(look_turns) - 1;
 } // namespace
 
-CBlend* PlayMotionByParts(
+BlendRef PlayMotionByParts(
     IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam);
 
 void CActor::DeclareLookTurns(const LookTurns turns)
@@ -617,8 +617,6 @@ void CActor::g_SetAnimation(u32 mstate_rl)
 
         IKinematicsAnimated* ka = smart_cast<IKinematicsAnimated*>(Visual());
         m_current_legs_blend = PlayMotionByParts(ka, M_legs, TRUE, legs_play_callback, this);
-        //		m_current_legs_blend		=
-        // smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(M_legs,TRUE,legs_play_callback,this);
 
         if ((!(mstate_old & mcAnyMove)) && (mstate_rl & mcAnyMove))
         {

@@ -10,11 +10,11 @@ the textures the export writes are removed. The levels' figures are printed as t
 `levels.json` is every species' levels of detail: how many, how the Modeler thins the wood and the leaves from one
 to the next (`tree` for the tree's own settings, `branch` and `leaf` for every generator made from a trunk, a branch
 or a leaf template; a recipe's own value wins), and the triangles a level may hold (`budget`). A model over its
-budget is written and the run ends with 1: the engine's cost is the levels', whatever the species.
+budget is written and the run ends with 1: the engine's cost is the levels', whatever the species. `{speedtree}` in a recipe
+is the Modeler's folder (tools/places.py).
 """
 import argparse
 import json
-import os
 import shutil
 import struct
 import subprocess
@@ -22,9 +22,11 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-MODELER = Path(os.environ.get("SPEEDTREE_MODELER", r"C:\Program Files\SpeedTree\SpeedTree Modeler v10.2.0\win64\SpeedTree_Modeler.exe"))
-SPM = Path(os.environ.get("SPEEDTREE_SPM", r"C:\tools\speedtree-mcp\repo\local\spm.py"))
+sys.path[:0] = [str(HERE), str(HERE.parents[1])]
+from places import find  # noqa: E402
+
+MODELER = find("speedtree", "win64", "SpeedTree_Modeler.exe")
+SPM = find("speedtree_spm")
 BLANK = MODELER.parents[1] / "tree_templates" / "Games" / "Blank.spm"
 
 
@@ -83,7 +85,7 @@ def build(recipe, work, out, project_only=False, quiet=False):
     shutil.copyfile(BLANK, project)
     for mesh in HERE.glob("*.obj"):
         shutil.copyfile(mesh, work / mesh.name)
-    text = json.loads(recipe.read_text(encoding="utf-8"))
+    text = json.loads(recipe.read_text(encoding="utf-8").replace("{speedtree}", find("speedtree").as_posix()))
     for mesh in text.get("meshes", {}).values():
         species = mesh["Filename"].removeprefix("leaf_").removesuffix(".obj")
         if not (HERE / mesh["Filename"]).is_file():

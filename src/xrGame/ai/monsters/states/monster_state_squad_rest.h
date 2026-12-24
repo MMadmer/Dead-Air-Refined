@@ -13,9 +13,6 @@ protected:
     static constexpr float LEADER_RADIUS = 20.f;
     static constexpr u32 FIND_POINT_ATTEMPTS = 5;
 
-protected:
-    u32 time_next_state_reselect{};
-
 public:
     using inherited::inherited;
     static std::span<const StateNode> tree();

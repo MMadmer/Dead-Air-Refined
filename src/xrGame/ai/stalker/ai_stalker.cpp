@@ -681,7 +681,7 @@ void CAI_Stalker::update_object_handler()
     }
 }
 
-void CAI_Stalker::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CAI_Stalker::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);
 }

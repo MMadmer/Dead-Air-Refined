@@ -420,11 +420,37 @@ last: `CBoneInstance::link_body` says whether the bone carries the body or the b
 pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers, or asks for a moment to come, and touches
 nothing.
 
+**A pose is made as often as it can be seen to change** (`CKinematics::pose_will_do`). The main view says how many pixels a
+metre of a model takes, and each pose says how fast its fastest corner went. While nothing can have moved by half a pixel
+since the last pose, that one is read again: a person who stands far away is posed every few frames, one who comes near or
+begins to run in every frame, and there is no distance or rate to set. The motions, their ends and their marks go on in
+every frame, and the game gets the exact pose whenever it asks outside the reading of the frame.
+
 **The motions of a skeleton are mixed four bones at a time** (`poses::mix`, `src/xrCore/Animation/MotionMix.h`). The bones
 that take part in the same motions are an area; an area is split when a motion starts on a part of it and joined when the
 motion is over, so a motion is read once for all the bones it moves. The skeleton then goes over its bones once, parents
 first (`BoneTree`), and lays the places of the motions, the layers and the bodies over one another. A question about a few
 bones reads the motions of those alone. Sets of bones are `BoneSet`, 256 bones wide.
+
+**A motion is read at any moment of its own time**, whether or not it plays (`LL_MotionPlace`, `LL_MotionPose`), and a
+skeleton is asked where its motions will have it (`Bone_GetAnimPos`, `PlaceBones` with a time ahead). Nobody turns the
+clock of what plays forward and back to see something. An object led by the root of a motion stands at the start of the
+way times the root at the time of the motion. A death motion holds the clock of its skeleton (`LL_HoldTracks`), looks
+along the way of the body for what it runs into and then tells the motions how far they went (`LL_AdvanceTracks`).
+
+**A motion that plays is held by a `BlendRef`** (`src/xrCore/Animation/Blends.h`). A skeleton plays as many motions as it
+is asked to and ends each of them when it has faded away, was cut or closed, or when the model goes; from then on every
+reference to it is null. A `CBlend*` lives within one function, or for the time of a callback. The motions of a skeleton
+first all come to the moment of the frame, then the game hears of what ended, in the order the motions began, on its own
+thread and never while poses are read. Whoever hears of it may start and stop motions at once.
+
+**A cycle of a creature comes in over what is shown, not over the cycles before it** (`src/xrCore/Animation/CarriedPose.h`).
+As it begins, the pose of its part and the speed of every joint are taken down, and nothing reads the old cycles any more.
+The joints go on the way they went and come to rest within a few tenths of a second, while the pose gives way to the cycle
+in the time the files and `[animation_blend]` give. When that is interrupted, the pose shown then is taken down again: a
+part is one pose and one cycle, however often it changes its mind. The old cycles are kept with their clocks until they
+would have faded away, for those who wait for it. The hands of the player are the exception (`LL_KeepAuthoredBlends`):
+their cycles are made to go on together.
 
 **A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
 solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
@@ -561,6 +587,9 @@ from the engine as released under `src/tests/golden`. What must not change - byt
 commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
 corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
 
+`python tools/check.py` runs the suites with every other check of the repository, on this machine and on the runners alike:
+what there is stands in `TEST_MATRIX.md`, how to add to it in `TESTING.md`.
+
 The physics has such a corpus (`physics`, `src/tests/physics_tests.cpp` over `physics_stage.h`): a scene builds its ground,
 materials, bodies and characters in code, runs the world by frames and names what it measured, each number with the
 tolerance it is held to. The last line of a record, `trace`, is a hash of every state of the scene: it stays the same as
@@ -571,7 +600,7 @@ A file may come from anywhere: an old mod, a module, a download that was cut. It
 file claims, not for what it holds: `IReader::fits(count, record)` and `IReader::whole` (`src/xrCore/FS.h`) say how many
 records are there. A reader clamps, leaves out what cannot be and says so in the log; it does not begin to refuse what was
 read before. A new reader comes with a target of the fuzzer (`src/tests/fuzz/fuzz.h`), and an input that broke one stays in
-`src/tests/corpus`, which every build of the tests reads (`TEST_MATRIX.md`, "Files from anywhere").
+`src/tests/corpus`, which every build of the tests reads (`TESTING.md`, "Files from anywhere").
 
 Where the time of a frame goes is read, not guessed: a scope names itself by a zone (`src/xrCore/Prof.h`), and the
 editor's Profiler window and `dar_trace` (`src/xrEngine/Profile`) show the zones of every thread and the passes of the card

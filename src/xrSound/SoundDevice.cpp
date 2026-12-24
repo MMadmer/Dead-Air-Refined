@@ -99,7 +99,6 @@ bool SoundDevice::open(pcstr name, Headphones headphones)
     if (!open_context())
         return false;
     watch();
-    report();
     return true;
 }
 
@@ -145,6 +144,7 @@ bool SoundDevice::open_context()
         alDisable(STOP_SOURCES_ON_DISCONNECT);
     alGetError();
     alcGetError(m_device);
+    look_at_output();
     return true;
 }
 
@@ -190,12 +190,15 @@ void SoundDevice::watch()
     control(ALCsizei(std::size(events)), events, ALC_TRUE);
 }
 
-void SoundDevice::report() const
+void SoundDevice::look_at_output()
 {
     ALCint rate{}, mode{}, refresh{};
     alcGetIntegerv(m_device, ALC_FREQUENCY, 1, &rate);
     alcGetIntegerv(m_device, ALC_REFRESH, 1, &refresh);
     alcGetIntegerv(m_device, ALC_OUTPUT_MODE_SOFT, 1, &mode);
+    m_on_headphones = mode == ALC_STEREO_HRTF_SOFT;
+    if (is_offline())
+        return;
     Msg("* SOUND: %s, %s, %d Hz, %d blocks a second", alcGetString(m_device, ALC_ALL_DEVICES_SPECIFIER),
         channels_name(mode), rate, refresh);
 }
@@ -207,7 +210,7 @@ bool SoundDevice::reopen(pcstr name, pcstr what)
     m_lost = false;
     m_substitute = !name && !m_name.empty();
     Msg("* SOUND: %s", what);
-    report();
+    look_at_output();
     return true;
 }
 

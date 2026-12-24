@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The graph of a level's loading (xrEngine/Load/LoadGraph.h) without a game: the order of the main line, needs and marks, a
+// loading given up or dropped, a table that cannot be run, the report.
+
 #include "xrCore/xrCore.h"
 
 #include "xrEngine/Load/LoadGraph.h"

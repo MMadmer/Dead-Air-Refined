@@ -142,7 +142,7 @@ public:
     void PHGetLinearVell(Fvector& velocity);
     ICollisionHitCallback* get_collision_hit_callback();
     void set_collision_hit_callback(ICollisionHitCallback* cc);
-    void run_interactive(CBlend* B);
+    void run_interactive(const BlendRef& B);
     void update_interactive_anims();
     IC physics_shell_animated* animation_collision() { return m_physics_shell_animated; }
     IC const physics_shell_animated* animation_collision() const { return m_physics_shell_animated; }

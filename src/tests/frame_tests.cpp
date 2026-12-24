@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The frame's schedule (xrEngine/Frame): the systems run by phase in the order of their table, the queues and the call lists hold
+// when what they run changes them.
+
 #include "xrCore/xrCore.h"
 
 #include "xrEngine/EngineAPI.h"

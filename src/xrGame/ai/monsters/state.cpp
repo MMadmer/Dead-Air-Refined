@@ -154,10 +154,16 @@ void CState::reinit()
     reset();
 }
 
-void CState::load(Skills::Overlay& overlay)
+void CState::read_skills(Skills::Overlay& overlay, xr_vector<Skills::Table>& tables) const
 {
     for (const StateChild& child : m_children)
-        child.state->load(overlay);
+        child.state->read_skills(overlay, tables);
+}
+
+void CState::take_skills(std::span<const Skills::Table>& tables)
+{
+    for (const StateChild& child : m_children)
+        child.state->take_skills(tables);
 }
 
 void CState::initialize()

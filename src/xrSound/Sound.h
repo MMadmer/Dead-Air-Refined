@@ -9,6 +9,7 @@
 #include "xrCore/xr_token.h"
 #include "xrCommon/xr_vector.h" // DEFINE_VECTOR
 #include "xrCommon/xr_string.h"
+#include "xrCommon/xr_smart_pointers.h"
 
 #include <array>
 #include <atomic>
@@ -29,6 +30,8 @@ class SoundEnvironment_LIB; // editor only ref
 class CSound_stats_ext;
 struct xr_token;
 class IReader;
+class CInifile;
+class SoundMixTable;
 template <class T>
 struct _vector2;
 using Fvector2 = _vector2<float>;
@@ -38,6 +41,10 @@ using Fbox = Fbox3;
 extern float psSoundVEffects;
 extern float psSoundVFactor;
 extern float psSoundVMusic;
+// Of what belongs to the effects, beside their own volume: voices, ambience, the interface and the radio.
+extern float psSoundVVoices, psSoundVAmbience, psSoundVInterface, psSoundVRadio;
+// How far apart the loudest and the quietest may be: 0 as the output is, 1 headphones, 2 speakers, 3 night.
+extern u32 psSoundRange;
 extern float psSoundRolloff;
 
 // The music of the menu and of the loading screens. It belongs to no scene: it plays on while a level loads and the
@@ -140,6 +147,9 @@ public:
     float min_distance;
     float max_distance;
     float max_ai_distance;
+    float ai_volume{ -1.f }; // how loud it is to the creatures; below zero as loud as to the player
+
+    [[nodiscard]] float heard_volume() const { return ai_volume >= 0.f ? ai_volume : volume; }
 };
 
 /// definition (Sound Interface)
@@ -158,6 +168,8 @@ public:
     virtual void set_priority(float vol) = 0;
     // The radius of what it comes from, in metres: a fire, an engine, a river are no points.
     virtual void set_size(float radius) = 0;
+    // How far the creatures hear it and how loud, whatever its volume is. Until then its file and its volume say that.
+    virtual void set_ai_hearing(float metres, float volume) = 0;
     virtual void set_time(float t) = 0; //--#SM+#--
     virtual void stop(bool isDeffered) = 0;
     virtual void set_ignore_time_factor(bool ignore) = 0;
@@ -267,6 +279,9 @@ protected:
 
     virtual void attach_tail(CSound& S, pcstr fName) = 0;
 
+    // The place of a bus in the table of the mix.
+    [[nodiscard]] virtual u8 bus(pcstr name) const = 0;
+
 public:
     virtual ~ISoundManager() = default;
 
@@ -328,10 +343,20 @@ class CSoundManager
     xr_string awaitedDevice;
 
     SoundEnvironment_LIB* soundEnvironment{};
+    xr_unique_ptr<SoundMixTable> mix;
 
     void AddDevice(const xr_string& menuName, const xr_string& name);
 
 public:
+    CSoundManager();
+    ~CSoundManager();
+
+    // The table of the mix: the game's own (configs\dead_air_x64_sound_mix.ltx), or another. Once, before the sound
+    // starts, on the thread that reads the configs. Without one everything is on the effects or the music.
+    void ReadMix();
+    void ReadMix(const CInifile& ini);
+    [[nodiscard]] const SoundMixTable& Mix() const { return *mix; }
+
     void CreateDevicesList();
     // Waits until there is one: it is made while the game starts.
     const xr_vector<xr_token>& GetDevicesList() const;
@@ -384,6 +409,7 @@ public:
 
     esound_type s_type{ st_Effect };
     int g_type{}; //!< Sound type, usually for AI
+    u8 bus{ u8(-1) }; // that whoever plays it has put it on; without a word of his its name and type tell
 
     ObjectHandle g_object; //!< Game object that emits ref_sound
     CSound_UserDataPtr g_userdata{};
@@ -465,6 +491,14 @@ struct resptrcode_sound : public resptr_base<CSound>
         p_->tails = from->tails;
         p_->g_type = (game_type == sg_SourceType) ? p_->handle->game_type() : game_type;
         p_->s_type = sound_type;
+        p_->bus = from->bus;
+    }
+
+    // By the bus's name in the table of the mix; from the next playing on.
+    void set_bus(pcstr name) const
+    {
+        if (p_)
+            p_->bus = GEnv.Sound->bus(name);
     }
 
     ICF void play(IGameObject* O, u32 flags = 0, float delay = 0.f)

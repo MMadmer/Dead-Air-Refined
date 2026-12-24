@@ -17,6 +17,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrCore/AnyButLast.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "GamePersistent.h"
@@ -27,6 +28,7 @@ namespace
 struct SSoundSet
 {
     xr_vector<ref_sound> sounds;
+    AnyButLast takes;
     bool made = false;
 
     void make(const shared_str& list)
@@ -51,7 +53,7 @@ struct SSoundSet
             return;
         Fvector p = at;
         float v = volume;
-        sounds[::Random.randI(int(sounds.size()))].play_no_feedback(nullptr, 0, 0.f, &p, &v);
+        sounds[takes.next(u32(sounds.size()))].play_no_feedback(nullptr, 0, 0.f, &p, &v);
     }
 };
 

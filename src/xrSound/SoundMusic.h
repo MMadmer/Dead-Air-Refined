@@ -56,7 +56,7 @@ public:
     void resume();
 
     // Once a tick.
-    void update(const SoundFrame& frame, float dt, double now);
+    void update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Gains& buses, double now);
 
     template <typename Function>
     void each_voice(Function&& function)
@@ -81,7 +81,7 @@ private:
         void leave(float seconds);
         void stay();
         void cut();
-        void update(const SoundFrame& frame, const SoundVoice::Tick& tick);
+        void update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Gains& buses);
     };
 
     static constexpr size_t NONE = size_t(-1);

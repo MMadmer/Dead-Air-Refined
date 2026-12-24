@@ -158,7 +158,7 @@ void IGame_Level::OnViewed()
         Sounds_Random_dwNextTime = Device.dwTimeGlobal + ::Random.randI(10000, 20000);
         Fvector pos;
         pos.random_dir().normalize().mul(::Random.randF(30, 100)).add(Device.vCameraPosition);
-        int id = ::Random.randI(Sounds_Random.size());
+        const u32 id = Sounds_Random_takes.next(u32(Sounds_Random.size()));
         if (Sounds_Random_Enabled)
         {
             Sounds_Random[id].play_at_pos(nullptr, pos, 0);
@@ -243,7 +243,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
             continue;
         VERIFY(_valid(dist));
         VERIFY2(!fis_zero(p->max_ai_distance), S->handle->file_name());
-        float Power = (1.f - dist / p->max_ai_distance) * p->volume;
+        float Power = (1.f - dist / p->max_ai_distance) * p->heard_volume();
         VERIFY(_valid(Power));
         if (Power > EPS_S)
         {

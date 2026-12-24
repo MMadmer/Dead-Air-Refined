@@ -17,8 +17,8 @@ param(
     [string]$Repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
     # An installation of the same version whose database, content state, settings and shader cache
     # the rig borrows. Nothing in it is written.
-    [string]$Source = "D:\Games\Dead Air",
-    [string]$Rig = "D:\Games\Dead Air\_qa\updelta",
+    [string]$Source = (& "$PSScriptRoot\..\place.ps1" game),
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" update_rig),
     [string]$DeltaTool = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\GrizzlyDelta.exe"),
     [int]$Port = 8791,
     [int]$TimeoutSeconds = 240
@@ -77,9 +77,8 @@ Copy-Item -LiteralPath (Join-Path $Repo "packaging\dead-air-x64\installer\runtim
 # The maintenance stub: the updater runs whatever the payload calls the maintenance program.
 $stubSource = Join-Path $work "stub.cpp"
 [IO.File]::WriteAllText($stubSource, "int __stdcall wWinMain(void*,void*,wchar_t*,int){return 0;}`n")
-$vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-$vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-& cmd.exe /d /s /c ('call "' + (Join-Path $vs "Common7\Tools\VsDevCmd.bat") + '" -arch=x64 -host_arch=x64 >nul && cl.exe /nologo /O1 ' +
+$developerPrompt = & (Join-Path $PSScriptRoot "..\build\developer_prompt.ps1")
+& cmd.exe /d /s /c ($developerPrompt + ' >nul && cl.exe /nologo /O1 ' +
     '/Fo:"' + (Join-Path $work "stub.obj") + '" /Fe:"' + (Join-Path $Rig ".dead-air-x64\Dead-Air-Refined-Maintenance.exe") + '" "' +
     $stubSource + '" /link /SUBSYSTEM:WINDOWS >nul')
 if ($LASTEXITCODE -ne 0) { throw "the maintenance stub did not build" }
@@ -195,7 +194,7 @@ Stop-RigProcesses
 if ($desktop -ne [IntPtr]::Zero) { [QaDesktop.Native]::CloseDesktop($desktop) | Out-Null }
 
 # ---- the verdict ------------------------------------------------------------------------------
-$logs = @(Get-ChildItem -LiteralPath (Join-Path $Rig "appdata\logs") -Filter "grizzly_admin*" -ErrorAction SilentlyContinue |
+$logs = @(Get-ChildItem -LiteralPath (Join-Path $Rig "appdata\logs") -Filter "$([IO.Path]::GetFileNameWithoutExtension((& "$PSScriptRoot\..\place.ps1" log_name)))*" -ErrorAction SilentlyContinue |
     ForEach-Object { Get-Content -LiteralPath $_.FullName -ErrorAction SilentlyContinue })
 $deltaLine = $logs | Where-Object { $_ -match '\* Update delta: ' } | Select-Object -First 1
 Write-Host "  log: $deltaLine"

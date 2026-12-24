@@ -52,7 +52,7 @@ class CAttachableItem;
 class CHolderCustom;
 class CBaseMonster;
 class CShellLauncher; //--#SM+#--
-class CBlend;
+class BlendRef;
 struct SHit;
 class CScriptGameObject;
 class CAI_ObjectLocation;
@@ -223,7 +223,7 @@ public:
     virtual bool NeedToDestroyObject() const = 0;
     virtual void DestroyObject() = 0;
     // animation_movement_controller
-    virtual void create_anim_mov_ctrl(CBlend* blend, Fmatrix* startPos, bool localAnimation) = 0;
+    virtual void create_anim_mov_ctrl(const BlendRef& blend, Fmatrix* startPos, bool localAnimation) = 0;
     virtual void destroy_anim_mov_ctrl() = 0;
     virtual void update_animation_movement_controller() = 0;
     virtual bool animation_movement_controlled() const = 0;

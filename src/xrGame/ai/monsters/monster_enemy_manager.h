@@ -24,8 +24,6 @@ class CMonsterEnemyManager
 
     // node, where monster saw enemy last time
     u32 my_vertex_enemy_last_seen{ u32(-1) };
-    // node, of enemy (its always valid unlike vertex)
-    u32 enemy_vertex_enemy_last_seen{ u32(-1) };
 
     u32 m_time_updated{};
     u32 m_time_start_see_enemy{};
@@ -79,7 +77,6 @@ public:
     void transfer_enemy(CBaseMonster* friend_monster);
 
     [[nodiscard]] u32 get_my_vertex_enemy_last_seen() const { return my_vertex_enemy_last_seen; }
-    [[nodiscard]] u32 get_enemy_vertex_enemy_last_seen() const { return enemy_vertex_enemy_last_seen; }
     [[nodiscard]] u32 see_enemy_duration() const;
 
 private:

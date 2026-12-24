@@ -8,8 +8,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Label,
-    [string]$Rig = "D:\Games\Dead Air\_qa\lightdiag",
-    [string]$Save = "admin - quicksave6",
+    [string]$Rig = (& "$PSScriptRoot\..\..\place.ps1" rig),
+    [string]$Save = "$env:USERNAME - quicksave6",
     [int]$Seconds = 20,
     [int]$Hz = 1000,
     [int]$Top = 45,
@@ -78,7 +78,7 @@ finally {
     Remove-Item -LiteralPath (Join-Path $scriptDir "qa_profile.script") -Force -ErrorAction SilentlyContinue
 }
 
-$log = Join-Path $Rig "appdata\logs\grizzly_admin.log"
+$log = Join-Path $Rig 'appdata\logs' (& "$PSScriptRoot\..\..\place.ps1" log_name)
 $resultRoot = Join-Path $PSScriptRoot "profiles"
 New-Item -ItemType Directory -Force -Path $resultRoot | Out-Null
 $dest = Join-Path $resultRoot "$Label.txt"

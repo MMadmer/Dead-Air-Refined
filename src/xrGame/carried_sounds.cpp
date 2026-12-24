@@ -32,6 +32,21 @@ void carry_sound(const ref_sound& sound, const IGameObject& bearer, const Fvecto
     carried = { sound, bearer.ID(), bone, offset };
 }
 
+void carry_sound(const SoundEvent& event, const IGameObject& bearer, const Fvector& offset, u16 bone)
+{
+    event.each([&](const ref_sound& sound) { carry_sound(sound, bearer, offset, bone); });
+}
+
+Fvector carried_place(const IGameObject& bearer, const Fvector& offset, u16 bone)
+{
+    Fmatrix place = bearer.XFORM();
+    if (IKinematics* model = bone == BI_NONE ? nullptr : smart_cast<IKinematics*>(bearer.Visual()))
+        place.mulB_43(model->LL_GetTransform(bone));
+    Fvector at;
+    place.transform_tiny(at, offset);
+    return at;
+}
+
 void carried_sounds::update()
 {
     ScopeLock lock(&g_carried_lock);
@@ -41,12 +56,7 @@ void carried_sounds::update()
         IGameObject* bearer = held ? Level().Objects.net_Find(carried.bearer) : nullptr;
         if (!bearer)
             return true;
-        Fmatrix place = bearer->XFORM();
-        if (IKinematics* model = carried.bone == BI_NONE ? nullptr : smart_cast<IKinematics*>(bearer->Visual()))
-            place.mulB_43(model->LL_GetTransform(carried.bone));
-        Fvector at;
-        place.transform_tiny(at, carried.offset);
-        carried.sound.set_position(at);
+        carried.sound.set_position(carried_place(*bearer, carried.offset, carried.bone));
         return false;
     });
 }

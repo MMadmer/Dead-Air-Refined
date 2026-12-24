@@ -106,7 +106,7 @@ void ServerEntityLoading::run()
     }
     m_made_ms = timer.GetElapsed_sec() * 1000.f;
 
-    xr_parallel_for(TaskRange<u32>(0, count(), RecordsOfPart), [this](const TaskRange<u32>& part) {
+    xr_parallel_for("server entities", TaskRange<u32>(0, count(), RecordsOfPart), [this](const TaskRange<u32>& part) {
         NET_Packet packet;
         for (u32 i = part.begin(); i != part.end(); ++i)
             if (Record& record = m_records[i]; record.native)

@@ -1,3 +1,4 @@
+# Saves a picture of a program's window that lives on a hidden desktop.
 param(
     [Parameter(Mandatory)]
     [string]$DesktopName,

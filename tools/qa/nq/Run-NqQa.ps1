@@ -47,16 +47,16 @@
     results in the log.
 
 .EXAMPLE
-    pwsh -NoProfile -File tools\qa\nq\Run-NqQa.ps1 -SaveName "admin - autosave" -ResultLabel run1
+    pwsh -NoProfile -File tools\qa\nq\Run-NqQa.ps1 -SaveName "$env:USERNAME - autosave" -ResultLabel run1
 #>
 [CmdletBinding()]
 param(
-    [string]$GameRoot = 'D:\Games\Dead Air',
+    [string]$GameRoot = (& "$PSScriptRoot\..\..\place.ps1" game),
 
     [string]$BuildRoot,
 
     # Save group copied from the player's savedgames; every derived save is created inside the QA root.
-    [string]$SaveName = 'admin - autosave',
+    [string]$SaveName = "$env:USERNAME - autosave",
 
     [ValidatePattern('^[A-Za-z0-9_.-]+$')]
     [string]$ResultLabel = (Get-Date -Format 'yyyyMMdd-HHmmss'),

@@ -39,7 +39,7 @@ param(
     [Parameter(Mandatory)][string]$PortVersion,
     [Parameter(Mandatory)][string]$ReleaseTag,
     [string]$GroupsFile,
-    [string]$ConverterPath = "D:\Games\Dead Air\tools\AXRToolset\bin\converter.exe",
+    [string]$ConverterPath = (& "$PSScriptRoot\..\place.ps1" converter),
     [string]$WorkRoot,
     [string]$AssetsRepo = "MMadmer/Dead-Air-Refined_Assets",
     # Archive whose members must not collide with content. Normally the compatibility archive.

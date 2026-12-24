@@ -12,8 +12,11 @@ import bpy
 from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GD = r"D:\Games\Dead-Air-Refined_Assets\source\gamedata"
-STOCK = r"D:\Games\Dead Air\_work\texaudit\stock"
+sys.path.insert(0, os.path.join(HERE, '..'))
+from places import find  # noqa: E402
+
+GD = str(find('assets', 'source', 'gamedata'))
+STOCK = str(find('textures', 'stock'))
 BP = os.path.join(GD, r"meshes\dynamics\weapons\wpn_eat\backpack")
 HANDS_DIR = os.path.join(STOCK, r"meshes\dynamics\weapons\wpn_hand")
 ANIM = os.path.join(GD, r"meshes\anomaly_weapons\hud_hands_animation")

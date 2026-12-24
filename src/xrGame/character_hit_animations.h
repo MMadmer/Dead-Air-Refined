@@ -27,6 +27,6 @@ private:
     MotionID hit_downl;
     MotionID hit_downr;
     static const u16 num_anims = 9;
-    mutable CBlend* block_blends[num_anims];
+    mutable BlendRef block_blends[num_anims];
     //
 };

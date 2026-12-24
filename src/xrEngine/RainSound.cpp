@@ -5,7 +5,7 @@
 
 #include "RainSound.h"
 
-#include "xrServerEntities/ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 namespace
 {

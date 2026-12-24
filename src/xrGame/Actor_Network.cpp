@@ -159,8 +159,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     // motions
     m_bAnimTorsoPlayed = false;
-    m_current_legs_blend = nullptr;
-    m_current_jump_blend = nullptr;
+    m_current_legs_blend = {};
     m_current_legs.invalidate();
     m_current_torso.invalidate();
     m_current_head.invalidate();
@@ -353,10 +352,8 @@ void CActor::OnChangeVisual()
         m_current_head.invalidate();
         m_current_legs.invalidate();
         m_current_torso.invalidate();
-        m_current_legs_blend = nullptr;
-        m_current_torso_blend = nullptr;
-        m_current_jump_blend = nullptr;
-
+        m_current_legs_blend = {};
+        m_current_torso_blend = {};
     }
 };
 

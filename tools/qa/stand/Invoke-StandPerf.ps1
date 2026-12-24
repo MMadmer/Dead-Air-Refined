@@ -49,7 +49,7 @@ param(
     # The caller holds ninja.lock already (a whole perf phase under one hold).
     [switch]$NinjaHeld,
     [switch]$AnalyzeOnly,
-    [string]$Out = 'D:\Games\Dead Air\_work\stand\qa'
+    [string]$Out = (& "$PSScriptRoot\..\..\place.ps1" runs 'stand\qa')
 )
 
 $ErrorActionPreference = 'Stop'

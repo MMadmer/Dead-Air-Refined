@@ -15,13 +15,12 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trees'))
-from common import WORK, load_rgba, save_png  # noqa: E402
+from common import STOCK as DA_TEX, WORK, load_rgba, save_png  # noqa: E402
 import cards  # noqa: E402
 
 DA_LEVELS = os.path.join(WORK, 'seasons', 'da_levels')
 SUM_LEVELS = os.path.join(WORK, 'seasons', 'summer_green')
 SUM_MAP = os.path.join(WORK, 'seasons', 'summer_karta')
-DA_TEX = r"D:/Games/Dead Air/_work/texaudit/stock"
 OUT = os.path.join(WORK, 'seasons_levels_out')
 LOOKS = ['summer', 'winter', 'spring_early', 'spring_mid', 'spring_late']
 

@@ -1,9 +1,8 @@
 #include "StdAfx.h"
 #include "monster_corpse_manager.h"
 #include "basemonster/base_monster.h"
-#include "xrAICore/Navigation/ai_object_location.h"
 
-CMonsterCorpseManager::CMonsterCorpseManager(): vertex(0), time_last_seen(0)
+CMonsterCorpseManager::CMonsterCorpseManager()
 {
     monster = nullptr;
     forced = false;
@@ -36,16 +35,12 @@ void CMonsterCorpseManager::recall()
     if (!corpse)
         return;
     position = belief->e.pos;
-    vertex = belief->e.vertex;
-    time_last_seen = belief->e.t_observed;
 }
 
 void CMonsterCorpseManager::force_corpse(const CEntityAlive* corpse)
 {
     this->corpse = corpse;
     position = corpse->Position();
-    vertex = corpse->ai_location().level_vertex_id();
-    time_last_seen = Device.dwTimeGlobal;
 
     forced = true;
 }
@@ -60,5 +55,4 @@ void CMonsterCorpseManager::reinit()
 {
     corpse = nullptr;
     forced = false;
-    time_last_seen = 0;
 }

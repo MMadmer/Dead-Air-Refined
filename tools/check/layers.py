@@ -27,7 +27,7 @@ VULKAN = "src/Layers/Vulkan/"
 
 # A module: its folders and files, the first that fits taken.
 MODULES = [
-    ("animation", ["src/xrCore/Animation/*"]),
+    ("animation", ["src/xrCore/Animation/*", "src/Include/xrRender/Kinematic*", "src/Include/xrRender/animation_*"]),
     ("world", ["src/Common/world/*"]),
     ("weather", ["src/xrEngine/" + name for name in (
         "env/*", "Environment*", "Rain.*", "thunderbolt.*", "xr_efflensflare.*", "da_climate.*", "da_ice.*", "da_media.*", "da_season*",
@@ -117,8 +117,8 @@ WORDS = [
     Rule("compiler", "__try __except __forceinline _alloca", ["src/*"], PLATFORM + OWN_PROGRAMS,
          "the compiler's own words stand behind the names of src/Common/Compiler.inl"),
 ]
-MACHINE = re.compile(r"(?i)\b[A-Z]:[\\/]{1,2}(?:Games|Users|Work|Projects)\b")
-MACHINE_WHY = "a tool is told where things are, or finds them from its own place"
+MACHINE = re.compile(r"(?i)\b[A-Z]:[\\/]{1,2}(?:Games|Users|Work|Projects|Tools|Program Files)\b")
+MACHINE_WHY = "where a thing lies on this machine is asked of tools/places.py"
 SCRIPTS = (".py", ".ps1", ".psm1", ".cmake", ".txt", ".yml", ".bat", ".cmd", ".sh")
 
 COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'', re.S)

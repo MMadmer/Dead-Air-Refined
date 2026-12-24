@@ -68,6 +68,48 @@
 	<string id="st_opt_headphones_off">
 		<text>Выключено</text>
 	</string>
+	<string id="ui_mm_da_volume_voices">
+		<text>Голоса</text>
+	</string>
+	<string id="st_da_x64_sound_hint_voices_volume">
+		<text>Громкость речи персонажей. Входит в общую громкость звуков.</text>
+	</string>
+	<string id="ui_mm_da_volume_ambience">
+		<text>Окружение</text>
+	</string>
+	<string id="st_da_x64_sound_hint_ambience_volume">
+		<text>Громкость звуков природы и местности. Входит в общую громкость звуков.</text>
+	</string>
+	<string id="ui_mm_da_volume_radio">
+		<text>Радио</text>
+	</string>
+	<string id="st_da_x64_sound_hint_radio_volume">
+		<text>Громкость радиоприёмников. Входит в общую громкость звуков.</text>
+	</string>
+	<string id="ui_mm_da_volume_interface">
+		<text>Интерфейс</text>
+	</string>
+	<string id="st_da_x64_sound_hint_interface_volume">
+		<text>Громкость звуков меню, инвентаря и КПК. Входит в общую громкость звуков.</text>
+	</string>
+	<string id="ui_mm_da_dynamic_range">
+		<text>Динамический диапазон</text>
+	</string>
+	<string id="st_da_x64_sound_hint_dynamic_range">
+		<text>Разница между тихими и громкими звуками. Ночной режим приглушает громкие звуки и усиливает тихие. В автоматическом режиме выбирается по устройству вывода.</text>
+	</string>
+	<string id="st_opt_range_auto">
+		<text>Автоматически</text>
+	</string>
+	<string id="st_opt_range_headphones">
+		<text>Наушники</text>
+	</string>
+	<string id="st_opt_range_speakers">
+		<text>Колонки</text>
+	</string>
+	<string id="st_opt_range_night">
+		<text>Ночной режим</text>
+	</string>
 	<string id="st_da_x64_sound_hint_eax">
 		<text>Эхо и отражения звука по месту: в помещении, в тоннеле и под открытым небом звук разный.</text>
 	</string>
