@@ -13,6 +13,7 @@
 #include "xrEngine/da_ice.h"
 #include "xrEngine/da_media.h"
 #include "Layers/Vulkan/Render/da_snow.h"
+#include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -244,6 +245,10 @@ static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lig
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[0]); }> binder_da_flash_a;
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[1]); }> binder_da_flash_m;
 static cl_environment<[](const env::EnvironmentFrame& e) { return of_color(e.lightning.deck[2]); }> binder_da_flash_b;
+
+// The sun over the sky's pictures (da_sky_relight.h).
+static cl_environment<[](const env::EnvironmentFrame& e) { return da_sky_sun(e.weather); }> binder_da_sky_sun;
+static cl_environment<[](const env::EnvironmentFrame& e) { return da_sky_drawn(e.weather); }> binder_da_sky_drawn;
 
 // times
 class cl_times : public R_constant_setup
@@ -1195,6 +1200,8 @@ void CBlender_Compile::SetMapping()
     r_Constant("da_flash_a", &binder_da_flash_a);
     r_Constant("da_flash_m", &binder_da_flash_m);
     r_Constant("da_flash_b", &binder_da_flash_b);
+    r_Constant("da_sky_sun", &binder_da_sky_sun);
+    r_Constant("da_sky_drawn", &binder_da_sky_drawn);
     r_Constant("da_cloud_debug", &binder_da_cloud_debug);
     r_Constant("da_hud_light", &binder_da_hud_light);
     r_Constant("da_hud_light2", &binder_da_hud_light2);

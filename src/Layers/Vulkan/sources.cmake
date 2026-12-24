@@ -249,6 +249,8 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_st9.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_shrubs.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_shrubs.h"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/da_sky.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/da_sky.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_snow.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_snow.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_snow_gpu.h"

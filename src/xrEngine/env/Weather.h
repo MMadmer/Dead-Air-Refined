@@ -31,6 +31,7 @@ public:
     float fog_near{340.f};
     float fog_far{396.f};
     Fvector4 env_color{};
+    env::SkySun sky_sun;
 
     bool soc_style{};
 
@@ -46,8 +47,6 @@ public:
     void begin_pair(const CEnvDescriptor& A, const CEnvDescriptor& B);
 
     void lerp(const env::Weather& weather, const CEnvDescriptor& A, const CEnvDescriptor& B, float f, const CEnvModifier& M, float m_power);
-
-    static std::pair<Fvector3, float> calculate_dynamic_sun_dir(float fGameTime, float azimuth);
 
     void ed_show_params(const env::Weather& weather); // ImGui editor
 };

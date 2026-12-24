@@ -39,6 +39,7 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_rain_sheet.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
@@ -167,6 +168,7 @@ void CRender::level_Load(IReader* fs)
     da_voxel_level_load();
     da_rain_sheet_create();
     da_wind_local_level_load();
+    da_sky_level_load();
     // The collision mesh on the GPU, then the snow fields on it, then the blades over both: after the trees, whose
     // collision changes the level's (da_trees.cpp collide; every triangle index moves). (Between these long steps the
     // loading screen gets a frame: LoadPump.)

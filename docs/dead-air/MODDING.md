@@ -1865,6 +1865,20 @@ and mesh grass have no row. A script reads what the session can run from
 `get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `ms`, `sm`, `gd`, `dlss`, `fsr`,
 `xess`, ...; the keys are listed in `VULKAN_RENDERER.md` section 6).
 
+### The sky
+
+A weather's keys name their pictures as they always did, and a picture is drawn as it was painted at the hour it is of. Over
+that hour's sun the engine turns it to where the sun stands and tints it for the sun's height (WEATHER.md, "The sky"). A
+picture without a sun in it, and a weather effect's, stay as they are; with `dynamic_sun_dir = false` in the `[environment]`
+section, where the sun stands as the keys say, every picture does.
+
+- `$user$sky0`, `$user$sky1`, `$user$env_s0` and `$user$env_s1` are the sky of the moment: both names of a pair are one cube,
+  already mixed, and a shader that mixes the two by the weather's weight gets the same. They have mips: `SampleLevel` with a
+  higher level reads a blurred sky.
+- A dome of a mod's own (`sky2.ps`) that samples `s_sky0` and `s_sky1` gets the pictures as they were painted. To show the sky
+  the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look into picture
+  `i` for a direction of the world and what its colour is multiplied by.
+
 ## How far things are drawn
 
 Every distance the preset sets follows one rule: Minimum sits exactly where the distance was

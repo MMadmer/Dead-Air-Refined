@@ -118,6 +118,7 @@ env::WeatherFrame CEnvironment::weather_frame() const
     env::WeatherFrame w;
     w.clock = weather.Clock();
     w.weight = sky.Weight();
+    w.sky_sun = sky.Sun();
     w.far_plane = e.far_plane;
     w.sky_color = e.sky_color;
     w.sky_rotation = e.sky_rotation;

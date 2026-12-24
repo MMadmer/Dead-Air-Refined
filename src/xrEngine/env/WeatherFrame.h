@@ -9,9 +9,19 @@
 #include "xrCore/_vector4.h"
 
 #include <array>
+#include <optional>
 
 namespace env
 {
+// The sun the sky's pictures are turned to and lit by (r3\da_sky_relight.h).
+struct SkySun
+{
+    Fvector2 side{0.f, 1.f}; // where it stands about the eye, x and z of the world, one long
+    float height{}; // radians over the horizon, below zero under it, where sun_dir is held above it
+    // The heights of the sun the two pictures were painted for, radians; none for a picture that is no hour's of a day.
+    std::array<std::optional<float>, 2> painted;
+};
+
 // What a timeline of the weather (Timeline.h) brings from a side: at the eye, and ahead and behind along its way.
 struct FrontFrame
 {
@@ -33,6 +43,7 @@ struct WeatherFrame
     float clock{43200.f};
     // How far the sky is between its two pictures: 0 the first, 1 the second.
     float weight{};
+    SkySun sky_sun;
 
     float far_plane{400.f};
 

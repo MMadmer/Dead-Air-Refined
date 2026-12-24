@@ -5,6 +5,7 @@
 
 #include "env/Weather.h"
 
+#include "env/SunLight.h"
 #include "Render.h"
 #include "da_climate.h"
 #include "thunderbolt.h"
@@ -171,28 +172,28 @@ void CEnvDescriptorMixer::lerp(const env::Weather& weather, const CEnvDescriptor
         hemi_color.z *= modif_power;
     }
 
-    sun_color.lerp(A.sun_color, B.sun_color, f);
-
     sun_azimuth = mix_angle(A.sun_azimuth, B.sun_azimuth, f);
 
+    sky_sun = {};
     if (use_dynamic_sun_dir && !GEnv.Render->is_sun_static())
     {
-        if (da_season_daylight())
+        // The real sun of the season day and the level's clock (the cycle's colours follow it through the sky clock), or
+        // the stock one.
+        const bool season = da_season_daylight();
+        const SDaSun sun =
+            season ? da_sun_at(weather.LevelClock(), da_season_day(), sun_azimuth) : env::stock_sun(exec_time, sun_azimuth);
+        const auto painted = [season](const CEnvDescriptor& key) -> std::optional<float>
         {
-            // The real sun of the season day and the level's clock (the cycle's colours follow it through the
-            // sky clock); held a degree over the horizon at night, as the stock sun is, with its light faded.
-            const SDaSun sun = da_sun_at(weather.LevelClock(), da_season_day(), sun_azimuth);
-            const float min_e = deg2rad(1.f), full_e = deg2rad(3.f);
-            const float e = std::max(sun.elevation, min_e);
-            sun_dir.setHP(sun.azimuth, -e);
-            sun_color.mul(clampr((sun.elevation - min_e) / (full_e - min_e), 0.f, 1.f));
-        }
-        else
-        {
-            auto [dir, blend] = calculate_dynamic_sun_dir(exec_time, sun_azimuth);
-            sun_dir = dir;
-            sun_color.mul(blend);
-        }
+            const std::optional<float> drawn = da_sky_painted_height(key.sky_time);
+            return drawn && !season ? env::stock_sun(key.sky_time, key.sun_azimuth).elevation : drawn;
+        };
+        sky_sun = {{std::sin(sun.azimuth), -std::cos(sun.azimuth)}, sun.elevation, {painted(A), painted(B)}};
+
+        const auto [dir, light] = env::held_over_horizon(sun);
+        sun_dir = dir;
+        sun_color.lerp(env::through_air(A.sun_color, sky_sun.painted[0], sun.elevation),
+            env::through_air(B.sun_color, sky_sun.painted[1], sun.elevation), f);
+        sun_color.mul(light);
     }
     else
     {
@@ -200,6 +201,7 @@ void CEnvDescriptorMixer::lerp(const env::Weather& weather, const CEnvDescriptor
         R_ASSERT(_valid(B.sun_dir));
         sun_dir.lerp(A.sun_dir, B.sun_dir, f).normalize();
         R_ASSERT(_valid(sun_dir));
+        sun_color.lerp(A.sun_color, B.sun_color, f);
     }
     VERIFY2(sun_dir.y < 0, "Invalid sun direction settings while lerp");
 
@@ -223,81 +225,6 @@ void CEnvDescriptorMixer::lerp(const env::Weather& weather, const CEnvDescriptor
             hemi_color.z * 2 + EPS, weight
         };
     }
-}
-
-std::pair<Fvector3, float> CEnvDescriptorMixer::calculate_dynamic_sun_dir(float fGameTime, float azimuth)
-{
-    float g = (360.0f / 365.25f) * (180.0f + fGameTime / DAY_LENGTH);
-
-    g = deg2rad(g);
-
-    // Declination
-    float D = 0.396372f - 22.91327f * _cos(g) + 4.02543f * _sin(g) - 0.387205f * _cos(2 * g) + 0.051967f * _sin(2 * g) -
-        0.154527f * _cos(3 * g) + 0.084798f * _sin(3 * g);
-
-    // Now calculate the time correction for solar angle:
-    float TC =
-        0.004297f + 0.107029f * _cos(g) - 1.837877f * _sin(g) - 0.837378f * _cos(2 * g) - 2.340475f * _sin(2 * g);
-
-    // IN degrees
-    float Longitude = -30.4f;
-
-    float SHA = (fGameTime / (DAY_LENGTH / 24) - 12) * 15 + Longitude + TC;
-
-    // Need this to correctly determine SHA sign
-    if (SHA > 180)
-        SHA -= 360;
-    if (SHA < -180)
-        SHA += 360;
-
-    // IN degrees
-    float const Latitude = 50.27f;
-    float const LatitudeR = deg2rad(Latitude);
-
-    // Now we can calculate the Sun Zenith Angle (SZA):
-    float cosSZA = _sin(LatitudeR) * _sin(deg2rad(D)) + _cos(LatitudeR) * _cos(deg2rad(D)) * _cos(deg2rad(SHA));
-
-    clamp(cosSZA, -1.0f, 1.0f);
-
-    float SZA = acosf(cosSZA);
-    float SEA = PI / 2 - SZA;
-
-    // To finish we will calculate the Azimuth Angle (AZ):
-    float cosAZ = 0.f;
-    float const sin_SZA = _sin(SZA);
-    float const cos_Latitude = _cos(LatitudeR);
-    float const sin_SZA_X_cos_Latitude = sin_SZA * cos_Latitude;
-    if (!fis_zero(sin_SZA_X_cos_Latitude))
-        cosAZ = (_sin(deg2rad(D)) - _sin(LatitudeR) * _cos(SZA)) / sin_SZA_X_cos_Latitude;
-
-    clamp(cosAZ, -1.0f, 1.0f);
-    float AZ = acosf(cosAZ) + azimuth;
-
-    const Fvector2 minAngle = Fvector2().set(deg2rad(1.0f), deg2rad(3.0f));
-
-    if (SEA < minAngle.x)
-        SEA = minAngle.x;
-
-    float fSunBlend = (SEA - minAngle.x) / (minAngle.y - minAngle.x);
-    clamp(fSunBlend, 0.0f, 1.0f);
-
-    SEA = -SEA;
-
-    if (SHA < 0)
-        AZ = 2 * PI - AZ;
-
-    R_ASSERT(_valid(AZ));
-    R_ASSERT(_valid(SEA));
-
-    Fvector3 result;
-    result.setHP(AZ, SEA);
-    R_ASSERT(_valid(result));
-
-    return
-    {
-        result,
-        fSunBlend
-    };
 }
 
 namespace env
@@ -528,6 +455,8 @@ void Weather::LoadCycles()
     {
         R_ASSERT3(cycle.second.size() > 1, "Environment in weather must >=2", cycle.first.c_str());
         std::sort(cycle.second.begin(), cycle.second.end(), loaded_earlier);
+        for (CEnvDescriptor* key : cycle.second)
+            key->sky_time = key->exec_time_loaded;
     }
 
     SetCycle(cycles.begin()->first);

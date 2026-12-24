@@ -131,6 +131,8 @@ public:
 
     float exec_time{}; // seconds of the day
     float exec_time_loaded{}; // as the file has it: an effect's keys move to the time it plays at
+    // The time of the day its sky was painted for, seconds, wherever the key is copied to; below zero for an effect's own.
+    float sky_time{-1.f};
 
     shared_str sky_texture_name;
     shared_str sky_texture_env_name;

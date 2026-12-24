@@ -1,17 +1,16 @@
 #pragma hlsl 2021
 #include "common.h"
 #include "da_flash.h"
+#include "da_sky_relight.h"
 
-// The stock sky dome, with the glow of a lightning discharge in it (the deck's own glow is da_cloud_lightning in the
-// cloud march).
+// The dome of the sky: the weather's two pictures under the sun of the moment, with the glow of a lightning discharge in
+// them (the deck's own glow is da_cloud_lightning in the cloud march).
 
 struct v2p
 {
-	float4	factor	: COLOR0;		// tonemap-prescaled sky colour
-	float3	tc0		: TEXCOORD0;
-	float3	tc1		: TEXCOORD1;
-	float3	dir		: TEXCOORD2;
-	float	scale	: TEXCOORD3;
+	float3	factor	: COLOR0;		// tonemap-prescaled sky colour
+	float3	dir		: TEXCOORD0;
+	float	scale	: TEXCOORD1;
 };
 struct _out
 {
@@ -19,18 +18,19 @@ struct _out
 	float4	high	: SV_Target1;
 };
 
-TextureCube	s_sky0	: register(t0);
-TextureCube	s_sky1	: register(t1);
+TextureCube	s_sky0;
+TextureCube	s_sky1;
 
 _out main(v2p I)
 {
-	float3	s0		= s_sky0.Sample(smp_rtlinear, I.tc0);
-	float3	s1		= s_sky1.Sample(smp_rtlinear, I.tc1);
-	float3	tex		= lerp(s0, s1, I.factor.w);
-	float3	factor	= I.factor.rgb + da_flash_glow(normalize(I.dir)) * I.scale;
-
-	float3	sky		= factor * tex;
-			sky		*= 0.33f;
+	const float3	dir	= normalize(I.dir);
+	float3	light0, light1;
+	const float3	at0	= da_sky_dome(da_sky_picture(0, dir, light0));
+	const float3	at1	= da_sky_dome(da_sky_picture(1, dir, light1));
+	const float3	tex	= lerp(s_sky0.SampleLevel(smp_rtlinear, at0, 0).rgb * light0,
+		s_sky1.SampleLevel(smp_rtlinear, at1, 0).rgb * light1, da_sky_sun.w);
+	const float3	factor	= I.factor + da_flash_glow(dir) * I.scale;
+	const float3	sky	= factor * tex * 0.33f;
 
 	_out	o;
 	o.low			= sky.xyzz;

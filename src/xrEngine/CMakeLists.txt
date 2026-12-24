@@ -215,6 +215,8 @@ target_sources_grouped(
     env/Openness.h
     env/Sky.cpp
     env/Sky.h
+    env/SunLight.cpp
+    env/SunLight.h
     env/Timeline.cpp
     env/Timeline.h
     env/Visor.h

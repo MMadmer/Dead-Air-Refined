@@ -117,6 +117,36 @@ afterwards, or when the season jumps, it eases over at six sky seconds a second.
 "is it day" helpers (`xr_conditions.is_day/is_night/is_dark_night`, `utils.is_day`, the level lights' and
 helicopters' `is_night`) and the NPCs' torches (`sr_light`) ask the sky's hour; quest timings keep the clock.
 
+## The sky
+
+The sky is the two pictures the weather is between, as they were painted. The engine adds what a picture cannot know: where
+the sun stands now.
+
+- **The model** is a clear atmosphere: molecules, haze and ozone, light scattered once by an integral and more often by a
+  table (`da_sky_air.h`, `da_sky_multiple.cs`, `da_sky_model.cs`). It is computed once a run, for every height of the sun
+  from 18 degrees under the horizon to the zenith, each height as shares of its own mean light (`da_sky_shares.cs`): it
+  carries colour and shape, never brightness.
+- **A picture's own sun** is found when the picture comes up (`da_sky_fit.cs`): the side of the sky on which the model for
+  the hour the picture was painted for fits it best, and how strongly the picture follows it. The hour is its key's, on the
+  day the cycles were drawn for (up at 6:15, down at 19:55). A deck without a sun in it, a night's sky and a weather
+  effect's own say nothing, and stay exactly as they were painted.
+- **The sky of the moment** (`da_sky_relight.h`): a picture that shows its sun is turned so that it shows it where the sun
+  stands, and its light is multiplied by the model for the sun's height now over the model for the painted height, to the
+  power the picture follows it by, between a half and twice. At the painted height that is one: the picture is what was
+  painted. `sky_rotation` turns only a picture without a sun of its own.
+- **One sky for everything**: `sky2.ps` draws the dome from the pictures themselves; the haze, the reflections, the water,
+  the particles and the rays read one cube of the same (`da_sky_now.cs`), with mips, under the names of both of the two
+  pictures. It is made anew when the sun or the mix has moved by what can be seen, a face a frame (0.14 ms a face of 1024
+  texels), and not otherwise.
+- **The sun's light** (`env::through_air`) goes through the same air: a key's `sun_color` grows redder under a sun lower
+  than the painted one and less so under a higher one, as bright as it is written.
+
+With `dynamic_sun_dir = false` in the `[environment]` section the sun stands as the keys say, and the pictures and the colours
+are as written.
+
+Code: `src/Layers/Vulkan/Render/da_sky.{h,cpp}`, `src/xrEngine/env/SunLight.{h,cpp}`, `env::SkySun`. Check:
+`python tools\qa\render\sky_model.py`.
+
 ## Snow
 
 The snowpack of open ground (`SDaClimateState`): water equivalent, density, the loose top of the last fall, the

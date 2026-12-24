@@ -10,6 +10,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrEngine/env/Lightning.h"
+#include "xrEngine/env/SunLight.h"
 
 #include "check.h"
 
@@ -136,6 +137,8 @@ struct Weather
         keys.push_back(key("06:30:00", 6.5f, base + 1.f));
         keys.push_back(key("13:00:00", 13.f, base + 3.f));
         keys.push_back(key("21:00:00", 21.f, base + 2.f));
+        for (CEnvDescriptor* drawn : keys)
+            drawn->sky_time = drawn->exec_time_loaded;
     }
 };
 } // namespace
@@ -382,6 +385,75 @@ TEST(env, sky_waits_for_its_pictures)
     Render::loaded = true;
     env.Mix();
     CHECK(env.sky.Weight() == env.weather.now.weight);
+}
+
+// What a cycle's sky was painted for goes with its key: an effect goes into its own skies and out of them over a copy of the
+// cycle's, and only its own are no hour's.
+TEST(env, the_hour_a_sky_was_painted_for)
+{
+    Weather w;
+    env::Weather& weather = w.env->weather;
+    auto& effect = weather.effects["blowout"];
+    for (const float minutes : {0.f, 0.f, 10.f, 20.f})
+        effect.push_back(Weather::key("sky", minutes / 60.f, 4.f));
+    effect.push_back(Weather::key("sky", 24.f, 1.f));
+
+    float clock = 10.f * 3600.f;
+    weather.SetClock(clock, 10.f);
+    w.env->Mix();
+    CHECK(weather.pair[0]->sky_time == 6.5f * 3600.f && weather.pair[1]->sky_time == 13.f * 3600.f);
+    CHECK(weather.PlayEffect("blowout"));
+    bool own = false;
+    for (int i = 0; i < 70; ++i, clock += 20.f)
+    {
+        weather.SetClock(clock, 10.f);
+        w.env->Mix();
+        for (const CEnvDescriptor* key : weather.pair)
+        {
+            const bool of_effect = key->sky_texture_name == shared_str("sky");
+            own |= of_effect;
+            CHECK(of_effect == (key->sky_time < 0.f), "at %d", i);
+        }
+    }
+    CHECK(own && !weather.EffectPlays());
+}
+
+// The day the cycles were drawn for, and what the air takes of a sun's light on it.
+TEST(env, painted_sun)
+{
+    const auto height = [](float hour) { return rad2deg(da_sky_painted_height(hour * 3600.f).value_or(-PI)); };
+    CHECK(!da_sky_painted_height(-1.f) && !da_sky_painted_height(4.f * 3600.f) && !da_sky_painted_height(22.f * 3600.f));
+    CHECK_NEAR(height(6.25f), -0.83f, 0.1f);
+    CHECK_NEAR(height(19.92f), -0.83f, 0.1f);
+    CHECK_NEAR(height(13.085f), 47.56f, 0.01f);
+    CHECK_NEAR(height(9.f), height(17.17f), 0.1f);
+
+    // The stock sun is highest on its summer day soon after two, and its light is out a degree over the horizon.
+    const SDaSun noon = env::stock_sun(14.1f * 3600.f, 0.f);
+    CHECK(noon.elevation > deg2rad(60.f) && noon.elevation < deg2rad(64.f));
+    CHECK(env::held_over_horizon(noon).second == 1.f);
+    const auto [low, light] = env::held_over_horizon({1.f, deg2rad(-10.f)});
+    CHECK_NEAR(std::asin(-low.y), deg2rad(1.f), 1e-4f);
+    CHECK(light == 0.f);
+
+    const Fvector3 written{0.8f, 0.7f, 0.6f};
+    const auto brightness = [](const Fvector3& color) { return 0.2126f * color.x + 0.7152f * color.y + 0.0722f * color.z; };
+    const Fvector3 none = env::through_air(written, std::nullopt, 0.1f);
+    CHECK(none.x == written.x && none.y == written.y && none.z == written.z);
+    const float painted = deg2rad(48.f);
+    const Fvector3 same = env::through_air(written, painted, painted);
+    CHECK_NEAR(same.z, written.z, 1e-5f);
+    float blue = 1.f;
+    for (const float degrees : {48.f, 30.f, 15.f, 8.f})
+    {
+        const Fvector3 seen = env::through_air(written, painted, deg2rad(degrees));
+        CHECK_NEAR(brightness(seen), brightness(written), 1e-4f, "%.0f degrees", degrees);
+        CHECK(seen.z / seen.x <= blue, "%.0f degrees", degrees);
+        blue = seen.z / seen.x;
+    }
+    CHECK(blue < 0.6f);
+    const Fvector3 dark = env::through_air({0.f, 0.f, 0.f}, painted, 0.f);
+    CHECK(dark.x == 0.f && dark.y == 0.f && dark.z == 0.f);
 }
 
 // The wind, its sources and the water it moves over two minutes of a pinned seed.

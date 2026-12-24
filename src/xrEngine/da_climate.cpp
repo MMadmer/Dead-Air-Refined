@@ -992,6 +992,8 @@ constexpr float site_lat = 51.27f, site_lon = 30.22f;
 // The day the AtmosFear cycles were drawn for: the sun comes up at 6:15, goes down at 19:55 (their keys light the
 // sun from 06:00-07:00 to 19:50); twilights of an hour and a half either side keep their own length.
 constexpr float ref_rise = 6.25f, ref_set = 19.92f, twilight = 1.5f;
+// The sun's declination on a day of that length here.
+constexpr float ref_decl = 8.83f;
 
 struct SSolar
 {
@@ -1070,7 +1072,7 @@ SDaSun da_sun_at(float level_seconds, float D, float azimuth_offset)
     const float sza = std::acos(cos_sza);
     SDaSun sun;
     sun.elevation = PI_DIV_2 - sza;
-    // The azimuth in the convention of CEnvDescriptorMixer::calculate_dynamic_sun_dir (mirrored in the morning).
+    // The azimuth in the convention of env::stock_sun (mirrored in the morning).
     float cos_az = 0.f;
     const float d = std::sin(sza) * std::cos(lat);
     if (!fis_zero(d))
@@ -1080,6 +1082,15 @@ SDaSun da_sun_at(float level_seconds, float D, float azimuth_offset)
         az = PI_MUL_2 - az;
     sun.azimuth = az;
     return sun;
+}
+
+std::optional<float> da_sky_painted_height(float sky_seconds)
+{
+    const float hour = sky_seconds / 3600.f;
+    if (hour < ref_rise - twilight || hour > ref_set + twilight)
+        return std::nullopt;
+    const float lat = deg2rad(site_lat), decl = deg2rad(ref_decl), sha = deg2rad((hour - 0.5f * (ref_rise + ref_set)) * 15.f);
+    return std::asin(std::sin(lat) * std::sin(decl) + std::cos(lat) * std::cos(decl) * std::cos(sha));
 }
 
 // ---- Console ----------------------------------------------------------------------------------------------------
