@@ -66,12 +66,6 @@ bool CGrenade::net_Spawn(CSE_Abstract* DC)
 
 void CGrenade::net_Destroy()
 {
-    if (m_destroy_callback)
-    {
-        m_destroy_callback(this);
-        m_destroy_callback = destroy_callback(nullptr);
-    }
-
     inherited::net_Destroy();
     CExplosive::net_Destroy();
 }
@@ -212,11 +206,9 @@ void CGrenade::Destroy()
     // Generate Expode event
     Fvector normal;
 
-    if (m_destroy_callback)
-    {
+    if (m_destroy_callback && g_objects.holds(m_destroy_callback_of))
         m_destroy_callback(this);
-        m_destroy_callback = destroy_callback(nullptr);
-    }
+    m_destroy_callback.clear();
 
     FindNormal(normal);
     CExplosive::GenExplodeEvent(Position(), normal);

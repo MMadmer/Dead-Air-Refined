@@ -97,7 +97,7 @@ void CStateBurerAttackTele::deactivate()
             }
             if (CGrenade* grenade = smart_cast<CGrenade*>(cur_object))
             {
-                grenade->set_destroy_callback(nullptr);
+                grenade->set_destroy_callback(nullptr, nullptr);
             }
         }
     }
@@ -386,8 +386,7 @@ void CStateBurerAttackTele::HandleGrenades()
             continue;
         }
 
-        grenade->set_destroy_callback(
-            MakeDelegate<&CStateBurerAttackTele::OnGrenadeDestroyed>(this));
+        grenade->set_destroy_callback(MakeDelegate<&CStateBurerAttackTele::OnGrenadeDestroyed>(this), object);
 
         float const height = 2.5f;
         bool const rotate = false;

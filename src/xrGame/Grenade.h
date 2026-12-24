@@ -68,7 +68,13 @@ public:
     CGameObject* cast_game_object() override { return this; }
     IDamageSource* cast_IDamageSource() override { return CExplosive::cast_IDamageSource(); }
     using destroy_callback = Delegate<void(CGrenade*)>;
-    void set_destroy_callback(destroy_callback callback) { m_destroy_callback = callback; }
+    // Called as it goes off, while the object the callback belongs to is there.
+    void set_destroy_callback(const destroy_callback& callback, const IGameObject* whose)
+    {
+        m_destroy_callback = callback;
+        m_destroy_callback_of = handle_of(whose);
+    }
 private:
     destroy_callback m_destroy_callback;
+    ObjectHandle m_destroy_callback_of;
 };

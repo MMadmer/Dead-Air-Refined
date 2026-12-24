@@ -283,7 +283,7 @@ void CUIMainIngameWnd::RenderQuickInfos()
     if (!pActor)
         return;
 
-    static CGameObject* pObject = nullptr;
+    static ObjectHandle shown;
     LPCSTR actor_action = pActor->GetDefaultActionForObject();
     UIStaticQuickHelp->Show(nullptr != actor_action);
 
@@ -293,11 +293,11 @@ void CUIMainIngameWnd::RenderQuickInfos()
             UIStaticQuickHelp->SetTextST(actor_action);
     }
 
-    if (pObject != pActor->ObjectWeLookingAt())
+    if (const ObjectHandle looked_at = handle_of(pActor->ObjectWeLookingAt()); shown != looked_at)
     {
         UIStaticQuickHelp->SetTextST(actor_action ? actor_action : " ");
         UIStaticQuickHelp->ResetColorAnimation();
-        pObject = pActor->ObjectWeLookingAt();
+        shown = looked_at;
     }
 }
 
