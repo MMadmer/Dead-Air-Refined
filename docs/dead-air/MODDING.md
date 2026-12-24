@@ -1784,8 +1784,9 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
   Direct3D's packing and an explicit `register()` keeps its slot. The warnings FXC never printed
   (implicit conversions, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
 - Extra macros: `GRIZZLY_DXC=1`, `GRIZZLY_VULKAN=1`, `GRIZZLY_SPIRV=1`, `GRIZZLY_SM=66`,
-  `GRIZZLY_WAVE_LANES=<n>` only where the GPU has wave operations, `GRIZZLY_MIN16=1` only where it
-  honours 16-bit minimum precision. Put Shader Model 6 code behind them.
+  `GRIZZLY_WAVE_LANES=<n>` only where the GPU has wave operations. Put Shader Model 6 code behind
+  them. `min16float` needs no macro: it is `RelaxedPrecision`, which every GPU takes; a branch of a
+  shader kept for `GRIZZLY_MIN16` is not taken, its full-precision one is.
 - DXC refuses what FXC let through:
   - a second `SV_Position` input (a `float4 pos2d : SV_Position` parameter next to an input struct
     that already has one): read the struct's;

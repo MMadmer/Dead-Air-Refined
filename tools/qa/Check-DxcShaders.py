@@ -144,7 +144,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     ap.add_argument("--sm", default="6_6", help="the device's shader model (the engine caps it at 6.6)")
     ap.add_argument("--wave-lanes", type=int, default=32, help="GRIZZLY_WAVE_LANES (0 = a device without wave ops)")
-    ap.add_argument("--plain", action="store_true", help="the -dxc_plain session: no wave and no min16 paths")
+    ap.add_argument("--plain", action="store_true", help="the -dxc_plain session: no wave path")
     ap.add_argument("--dxc-dir", type=pathlib.Path, default=L.DEFAULT_DXC_DIR)
     ap.add_argument("--console-extras", action="store_true", help="also every console-only switch, one at a time")
     ap.add_argument("--no-native", action="store_true", help="leave out the ray tracing lane's passes")
@@ -169,10 +169,10 @@ def main():
 
     dxc = L.Dxc(tree, args.dxc_dir)
     model = L.session_model(args.sm)
-    builder = L.Builder(dxc, tree, model, 0 if args.plain else args.wave_lanes, not args.plain, on_spirv)
+    builder = L.Builder(dxc, tree, model, 0 if args.plain else args.wave_lanes, on_spirv)
     jobs = collect_jobs(tree, args, perms)
     print(f"{len(jobs)} job(s); DXC {args.dxc_dir}, SM {model >> 4}.{model & 0xF}" +
-          (", plain" if args.plain else f", {args.wave_lanes} wave lanes, min16"), flush=True)
+          (", plain" if args.plain else f", {args.wave_lanes} wave lanes"), flush=True)
     started = time.time()
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:

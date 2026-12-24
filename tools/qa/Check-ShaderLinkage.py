@@ -26,7 +26,7 @@ interfaces are read straight out of the SPIR-V.
     python tools\\qa\\Check-ShaderLinkage.py --list            # just the pipelines and where they come from
     python tools\\qa\\Check-ShaderLinkage.py --dump da_taa.ps  # one shader's interface, per permutation
     python tools\\qa\\Check-ShaderLinkage.py --verbose         # also the combinations with a missing file
-    python tools\\qa\\Check-ShaderLinkage.py --plain           # the -dxc_plain session (no wave ops, no min16)
+    python tools\\qa\\Check-ShaderLinkage.py --plain           # the -dxc_plain session (no wave ops)
 
 A stage name may carry engine options, "name(OPT_A,OPT_B,)": they become defines, as when the blender adds
 them with addShaderOption. Mesh pipelines (a "#ms" vertex slot, an optional "#as" geometry slot) link the
@@ -178,13 +178,11 @@ ENGINE_MODEL_CAP = 0x66
 MESH_MIN_MODEL = 0x65
 
 
-def engine_macros(model, wave_lanes, min16):
-    """The macros da_dxc_compile_engine appends to the engine's own (wave and min16 are off with -dxc_plain)."""
+def engine_macros(model, wave_lanes):
+    """The macros da_dxc_compile_engine appends to the engine's own (the wave path is off with -dxc_plain)."""
     macros = [("GRIZZLY_DXC", "1"), ("GRIZZLY_VULKAN", "1"), ("GRIZZLY_SM", f"{model:X}")]
     if wave_lanes:
         macros.append(("GRIZZLY_WAVE_LANES", str(wave_lanes)))
-    if min16:
-        macros.append(("GRIZZLY_MIN16", "1"))
     return tuple(macros)
 
 
@@ -1042,11 +1040,11 @@ IDENT = re.compile(rb"[A-Za-z_]\w*")
 
 
 class Builder:
-    def __init__(self, dxc, tree, model, wave_lanes, min16, on_spirv=None):
+    def __init__(self, dxc, tree, model, wave_lanes, on_spirv=None):
         """on_spirv(digest, bytes) sees every module compiled."""
         self.dxc, self.tree, self.model, self.on_spirv = dxc, tree, model, on_spirv
-        self.macros = engine_macros(model, wave_lanes, min16)
-        self.wave_lanes, self.min16 = wave_lanes, min16
+        self.macros = engine_macros(model, wave_lanes)
+        self.wave_lanes = wave_lanes
         self._tokens = Once()
         self._built = Once()
 
@@ -1144,8 +1142,7 @@ class Builder:
         macros += [("GRIZZLY_DXC", "1"), ("GRIZZLY_VULKAN", "1"), ("GRIZZLY_SM", f"{model:X}")]
         if self.wave_lanes:
             macros.append(("GRIZZLY_WAVE_LANES", str(self.wave_lanes)))
-        # Native passes keep min16 with -dxc_plain.
-        macros += [("GRIZZLY_MIN16", "1"), ("SMAP_ARRAY", "1")]
+        macros.append(("SMAP_ARRAY", "1"))
         key = ("native", path, entry, target, tuple(macros))
         return self._built.get(key, lambda: self._finish(
             self.dxc.compile(text, path, entry, target, 2021, tuple(macros), NATIVE_ARGS, native=True)))
@@ -1291,7 +1288,7 @@ def main():
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--sm", default="6_6", help="the device's shader model (the engine caps it at 6.6)")
     ap.add_argument("--wave-lanes", type=int, default=32, help="GRIZZLY_WAVE_LANES (0 = a device without wave ops)")
-    ap.add_argument("--plain", action="store_true", help="the -dxc_plain session: no wave and no min16 paths")
+    ap.add_argument("--plain", action="store_true", help="the -dxc_plain session: no wave path")
     ap.add_argument("--dxc-dir", type=pathlib.Path, default=DEFAULT_DXC_DIR)
     args = ap.parse_args()
     tree = Tree(args.unpack, args.loose)
@@ -1313,7 +1310,7 @@ def main():
         return 0
     dxc = Dxc(tree, args.dxc_dir)
     model = session_model(args.sm)
-    builder = Builder(dxc, tree, model, 0 if args.plain else args.wave_lanes, not args.plain)
+    builder = Builder(dxc, tree, model, 0 if args.plain else args.wave_lanes)
     perms = [p for p in PERMS if not args.perm or p[0].lower() == args.perm.lower()]
     if args.dump:
         name, _, stage = args.dump.rpartition(".")
@@ -1335,7 +1332,7 @@ def main():
         for label, perm, defines in variants(p, tree, perms):
             jobs.append((p, label, perm, defines))
     print(f"{len(selected)} pipeline(s), {len(jobs)} stage combination(s) to link; DXC {args.dxc_dir}, "
-          f"SM {model >> 4}.{model & 0xF}" + (", plain" if args.plain else f", {args.wave_lanes} wave lanes, min16"),
+          f"SM {model >> 4}.{model & 0xF}" + (", plain" if args.plain else f", {args.wave_lanes} wave lanes"),
           flush=True)
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:

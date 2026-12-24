@@ -174,8 +174,7 @@ renderers are removed. The documents of its features are in `render-features/`.
   read from the SPIR-V by the project's own reflection and stored in container v2 (`vulkan-native/SHADERS.md`).
 - **Defines.** `GRIZZLY_SPIRV` (every compile), `GRIZZLY_VULKAN` and `GRIZZLY_DXC` (every engine shader,
   `Deferred/da_dxc.cpp`). Where the device has them, engine shaders take the wave path (`GRIZZLY_WAVE_LANES`, the
-  subgroup size) and the 16-bit path (`GRIZZLY_MIN16`); `-dxc_plain` compiles them without either, into a cache
-  folder of its own, and `-dxc_debug` embeds debug information.
+  subgroup size); `-dxc_plain` compiles them without it, into a cache folder of its own, and `-dxc_debug` embeds debug information.
 - **What DXC's SPIR-V path does worse, and how the shaders avoid it** (measured on the pinned scene of
   section 10):
   - A byte address buffer's `Load4` / `Store4` becomes four 32-bit accesses. `da_raw_buffer.h` gives the
