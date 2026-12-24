@@ -547,8 +547,8 @@ the CDB from arrays: base triangles keep their indices, overlay triangles are ap
 Nothing "moves". Materials remap through the existing mechanism (`Level_load.cpp:233`), the `TRI`
 sector comes from the host sector.
 
-As a bonus this gives **physics for free**: the ODE tri-list does not own triangles, it walks
-`ObjectSpace().GetStaticTris()` during collision (`PHWorld.cpp:66`, `dSortTriPrimitive.h:90`).
+As a bonus this gives **physics for free**: the level's body in the solver does not own triangles, it asks the static
+collision of `ObjectSpace()` (`src/xrPhysics/Solver`).
 
 The tree over the collision is built at every load, in parallel (under a tenth of a second for a level of
 one and a half million triangles): no cache of it exists, so none goes stale with the set of modules.
@@ -881,7 +881,7 @@ hot code.
 | dsgraph traversal, culling, portals | nothing: an overlay is an ordinary child of the sector root | same as base geometry |
 | a level piece (8.3) | an ordinary child of a sector root; streaming looks at the distances every 8 frames | one pointer test a frame on a level without pieces |
 | ray/box against statics | nothing: still **one** `CDB::MODEL`, `element` is the same raw index | 0 |
-| static physics | nothing: the ODE tri-list already walks `ObjectSpace()` during collision | 0 |
+| static physics | nothing: the solver already asks the collision of `ObjectSpace()` | 0 |
 | ALife update, registries | nothing: the same spawn graph, the same indices | 0 |
 | Lua calls | a hook is one indirection, but only on functions someone actually hooked | 0 where there are no hooks |
 | `CScriptCallbackEx` | the 0–1 subscriber fast path is preserved byte-for-byte; the vector appears from the 2nd | 0 in the vast majority of slots |

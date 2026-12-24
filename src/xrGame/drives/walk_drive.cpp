@@ -78,12 +78,11 @@ Fvector WalkDrive::follow(float dt)
 
 BodyFrame WalkDrive::frame() const
 {
-    BodyFrame frame = GroundDrive::frame();
-    CPHMovementControl& control = this->control();
+    const CPHMovementControl& control = this->control();
     if (!control.CharacterExist())
-        return frame;
-    control.GetCharacterVelocity(frame.velocity);
-    if (control.Environment() != CPHMovementControl::peInAir)
+        return GroundDrive::frame();
+    BodyFrame frame = headed(control.Frame());
+    if (frame.support == SupportKind::None && control.Environment() != CPHMovementControl::peInAir)
         frame.support = SupportKind::Ground;
     return frame;
 }
@@ -94,5 +93,5 @@ std::optional<float> WalkDrive::speed() const
     CPHMovementControl& control = this->control();
     if (!control.IsCharacterEnabled())
         return {};
-    return std::clamp(control.GetXZActVelInGoingDir(), 0.f, fastest);
+    return std::clamp(control.GetFlatActVelInGoingDir(), 0.f, fastest);
 }

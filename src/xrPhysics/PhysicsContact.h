@@ -24,40 +24,9 @@ struct SPHContactSide
     u16 bone{u16(-1)};
 };
 
-// A contact of two shapes, as the shape whose callback is called sees it: `own` is that shape. A callback reads what
-// met, decides whether the two collide and may change how they do. It is called inside a step of the world, so it
-// creates and destroys nothing there. Characters and ladders have one; the bodies of shells say how they meet things by
-// rules (ContactRules.h) and hear of it by SPHContactEvent.
-struct SPHContact
-{
-    enum EResponse : u8
-    {
-        // The two bodies push each other apart.
-        respBoth,
-        // The own body alone is pushed, the other one stands like the level.
-        respOwn,
-    };
-
-    SPHContactSide own;
-    SPHContactSide other;
-    Fvector point;
-    // Points out of the other shape into the own one.
-    Fvector normal;
-
-    // How the two collide.
-    float depth;
-    float friction;
-    // How far the contact gives way under a unit of force: 0 is rigid.
-    float softness;
-    // The share of the depth that is removed in one step.
-    float correction;
-    EResponse response{respBoth};
-    // A force along the normal that drives the two bodies apart in place of the contact.
-    float push{};
-};
-
-// A point where two shapes have met, as a listener of one of them hears of it once the step is over. What moved then is
-// told as it was before the two acted on each other.
+// A point where two shapes have met, as a listener of one of them hears of it once the step is over: `own` is the shape
+// of the listener. What moved then is told as it was before the two acted on each other. How the two meet, the bodies
+// say by rules (ContactRules.h).
 struct SPHContactEvent
 {
     SPHContactSide own;
@@ -87,6 +56,5 @@ struct SPHLevelContact
     float impact;
 };
 
-using ObjectContactCallbackFun = void(bool& do_collide, SPHContact& contact);
 using ContactEventFun = void(const SPHContactEvent& contact);
 using ContactCallbackFun = void(const SPHLevelContact& contact);

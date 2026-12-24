@@ -6,7 +6,7 @@
 #ifdef DEBUG
 #include "xrCore/dump_string.h"
 #endif
-extern Fbox phBoundaries;
+Fbox phBoundaries = {1000.f, 1000.f, -1000.f, -1000.f};
 
 bool valid_pos(const Fvector& P) { return valid_pos(P, phBoundaries); }
 const Fbox& ph_boundaries() { return phBoundaries; }

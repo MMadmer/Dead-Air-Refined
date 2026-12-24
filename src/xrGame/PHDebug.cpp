@@ -30,15 +30,7 @@ bool draw_frame = false;
 string64 s_dbg_trace_obj_name = "none";
 static ObjectRef<IGameObject> trace_object;
 u32 dbg_bodies_num = 0;
-u32 dbg_joints_num = 0;
-u32 dbg_islands_num = 0;
 u32 dbg_contacts_num = 0;
-u32 dbg_tries_num = 0;
-u32 dbg_saved_tries_for_active_objects = 0;
-u32 dbg_total_saved_tries = 0;
-u32 dbg_reused_queries_per_step = 0;
-u32 dbg_new_queries_per_step = 0;
-float dbg_vel_collid_damage_to_display = 7.f;
 
 float dbg_text_height_scale = 1.f;
 float dbg_text_current_height_scale = 1.f;
@@ -61,50 +53,33 @@ u32 cash_draw_remove_time = u32(-1);
 
 struct SPHContactDBGDraw : public SPHDBGDrawAbsract
 {
-    bool is_cyl;
     Fvector norm;
     Fvector pos;
     float depth;
-    SPHContactDBGDraw(const Fvector& point, const Fvector& normal, float contact_depth, bool cylinder)
-        : is_cyl(cylinder), norm(normal), pos(point), depth(contact_depth)
+    SPHContactDBGDraw(const Fvector& point, const Fvector& normal, float contact_depth)
+        : norm(normal), pos(point), depth(contact_depth)
     {
     }
     void render() override
     {
-        Level().debug_renderer().draw_aabb(pos, .01f, .01f, .01f, color_xrgb(255 * is_cyl, 0, 255 * !is_cyl));
+        Level().debug_renderer().draw_aabb(pos, .01f, .01f, .01f, color_xrgb(0, 0, 255));
         Fvector dir;
         dir.set(norm);
         dir.mul(depth * 100.f);
         dir.add(pos);
-        Level().debug_renderer().draw_line(Fidentity, pos, dir, color_xrgb(255 * is_cyl, 0, 255 * !is_cyl));
+        Level().debug_renderer().draw_line(Fidentity, pos, dir, color_xrgb(0, 0, 255));
     }
 };
 
-void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth, bool cylinder)
+void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth)
 {
-    DBG_DrawPHAbstruct(xr_new<SPHContactDBGDraw>(point, normal, depth, cylinder));
+    DBG_DrawPHAbstruct(xr_new<SPHContactDBGDraw>(point, normal, depth));
 }
 struct SPHDBGDrawTri : public SPHDBGDrawAbsract
 {
     Fvector v[3];
     u32 c;
     bool solid;
-    SPHDBGDrawTri(CDB::RESULT* T, u32 ac)
-    {
-        v[0].set(T->verts[0]);
-        v[1].set(T->verts[1]);
-        v[2].set(T->verts[2]);
-        c = ac;
-        solid = false;
-    }
-    SPHDBGDrawTri(CDB::TRI* T, const Fvector* V_array, u32 ac)
-    {
-        v[0].set(V_array[T->verts[0]]);
-        v[1].set(V_array[T->verts[1]]);
-        v[2].set(V_array[T->verts[2]]);
-        c = ac;
-        solid = false;
-    }
     SPHDBGDrawTri(const Fvector& v0, const Fvector& v1, const Fvector& v2, u32 ac, bool solid_)
     {
         v[0].set(v0);
@@ -141,8 +116,6 @@ static void clear_vector(PHABS_DBG_V& v)
     v.clear();
 }
 
-void DBG_DrawTri(CDB::RESULT* T, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawTri>(T, c)); }
-void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) { DBG_DrawPHAbstruct(xr_new<SPHDBGDrawTri>(T, V_verts, c)); }
 void DBG_DrawTri(const Fvector& v0, const Fvector& v1, const Fvector& v2, u32 ac, bool solid)
 {
     DBG_DrawPHAbstruct(xr_new<SPHDBGDrawTri>(v0, v1, v2, ac, solid));
@@ -418,7 +391,6 @@ void DBG_PHAbstruactStartFrame(bool dr_frame)
         dbg_draw_abstruct1.clear();
     }
 }
-void capped_cylinder_ray_collision_test();
 void DBG_PHAbstructRender()
 {
     PHABS_DBG_I i, e;
@@ -496,9 +468,6 @@ void DBG_CashedClear()
 void DBG_DrawFrameStart()
 {
     DBG_PHAbstruactStartFrame(draw_frame);
-
-    dbg_tries_num = 0;
-    dbg_saved_tries_for_active_objects = 0;
 }
 
 void PH_DBG_Clear()
@@ -538,40 +507,11 @@ void DBG_DrawStatAfterFrameStep()
     {
         DBG_OutText("------------------------------");
         static float fdbg_bodies_num = 0.f;
-        static float fdbg_joints_num = 0.f;
-        static float fdbg_islands_num = 0.f;
         static float fdbg_contacts_num = 0.f;
-        static float fdbg_tries_num = 0.f;
-        fdbg_islands_num = 0.9f * fdbg_islands_num + 0.1f * float(dbg_islands_num);
         fdbg_bodies_num = 0.9f * fdbg_bodies_num + 0.1f * float(dbg_bodies_num);
-        fdbg_joints_num = 0.9f * fdbg_joints_num + 0.1f * float(dbg_joints_num);
         fdbg_contacts_num = 0.9f * fdbg_contacts_num + 0.1f * float(dbg_contacts_num);
-        fdbg_tries_num = 0.9f * fdbg_tries_num + 0.1f * float(dbg_tries_num);
-        DBG_OutText("Ph Number of active islands %3.0f", fdbg_islands_num);
         DBG_OutText("Ph Number of active bodies %3.0f", fdbg_bodies_num);
-        DBG_OutText("Ph Number of active joints %4.0f", fdbg_joints_num);
         DBG_OutText("Ph Number of contacts %4.0f", fdbg_contacts_num);
-        DBG_OutText("Ph Number of tries %5.0f", fdbg_tries_num);
-        DBG_OutText("------------------------------");
-    }
-    if (ph_dbg_draw_mask.test(phDbgDrawCashedTriesStat))
-    {
-        DBG_OutText("------------------------------");
-        static float fdbg_saved_tries_for_active_objects = 0;
-        static float fdbg_total_saved_tries = 0;
-
-        fdbg_saved_tries_for_active_objects =
-            0.9f * fdbg_saved_tries_for_active_objects + 0.1f * float(dbg_saved_tries_for_active_objects);
-        fdbg_total_saved_tries = 0.9f * fdbg_total_saved_tries + 0.1f * float(dbg_total_saved_tries);
-        DBG_OutText("Ph Number of cashed tries in active objects %5.0f", fdbg_saved_tries_for_active_objects);
-        DBG_OutText("Ph Total number cashed %5.0f", fdbg_total_saved_tries);
-
-        static SInertVal fdbg_reused_queries_per_step(0.9f);
-        static SInertVal fdbg_new_queries_per_step(0.9f);
-        fdbg_reused_queries_per_step.new_val(float(dbg_reused_queries_per_step));
-        fdbg_new_queries_per_step.new_val(float(dbg_new_queries_per_step));
-        DBG_OutText("Ph tri_queries_per_step %5.2f", fdbg_new_queries_per_step.val);
-        DBG_OutText("Ph reused_tri_queries_per_step %5.2f", fdbg_reused_queries_per_step.val);
         DBG_OutText("------------------------------");
     }
 }
@@ -857,63 +797,6 @@ public:
     cphdebug_impl() { ph_debug_render = this; }
 } ph_debug_render_impl;
 
-
-static bool is_trace_obj(IPhysicsShellHolder* obj)
-{
-    return trace_object && trace_object == smart_cast<IGameObject*>(obj);
-}
-
-void DBG_ObjBeforeCollision(IPhysicsShellHolder* obj)
-{
-    if (is_trace_obj(obj))
-        DBG_OpenCashedDraw();
-}
-void DBG_ObjAfterCollision(IPhysicsShellHolder* obj)
-{
-    if (is_trace_obj(obj))
-        DBG_ClosedCashedDraw(50000);
-}
-
-Fvector dbg_trace_prev_pos = {0, 0, 0};
-void DBG_ObjBeforeStep(IPhysicsShellHolder* obj)
-{
-    if (is_trace_obj(obj))
-    {
-        DBG_OpenCashedDraw();
-        if (obj->ObjectPPhysicsShell())
-        {
-            obj->ObjectPPhysicsShell()->dbg_draw_force(0.1f, color_xrgb(0, 0, 255));
-            Fmatrix form = Fidentity;
-            obj->ObjectPPhysicsShell()->GetGlobalTransformDynamic(&form);
-            dbg_trace_prev_pos.set(form.c);
-        }
-    }
-}
-
-void DBG_ObjAfterStep(IPhysicsShellHolder* obj)
-{
-    if (is_trace_obj(obj))
-    {
-        if (obj->ObjectPPhysicsShell())
-        {
-            obj->ObjectPPhysicsShell()->dbg_draw_velocity(0.1f, color_xrgb(255, 0, 0));
-        }
-    }
-}
-
-void DBG_ObjAfterPhDataUpdate(IPhysicsShellHolder* obj)
-{
-    if (!is_trace_obj(obj))
-        return;
-    if (obj->ObjectPPhysicsShell())
-    {
-        Fmatrix form = Fidentity;
-        obj->ObjectPPhysicsShell()->GetGlobalTransformDynamic(&form);
-        DBG_DrawLine(dbg_trace_prev_pos, form.c, color_xrgb(255, 0, 0));
-    }
-    DBG_ClosedCashedDraw(50000);
-}
-
 class CPHDebugOutput : public IDebugOutput
 {
     const Flags32& ph_dbg_draw_mask() const override { return ::ph_dbg_draw_mask; }
@@ -922,26 +805,15 @@ class CPHDebugOutput : public IDebugOutput
     void DBG_DrawStatAfterFrameStep() override { ::DBG_DrawStatAfterFrameStep(); }
     void DBG_OpenCashedDraw() override { ::DBG_OpenCashedDraw(); }
     void DBG_ClosedCashedDraw(u32 remove_time) override { ::DBG_ClosedCashedDraw(remove_time); }
-    void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth, bool cylinder) override
+    void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth) override
     {
-        ::DBG_DrawContact(point, normal, depth, cylinder);
+        ::DBG_DrawContact(point, normal, depth);
     }
-    void DBG_DrawTri(CDB::RESULT* T, u32 c) override { ::DBG_DrawTri(T, c); }
-    void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) override { ::DBG_DrawTri(T, V_verts, c); }
     void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) override { ::DBG_DrawLine(p0, p1, c); }
     void DBG_DrawAABB(const Fvector& center, const Fvector& AABB, u32 c) override { ::DBG_DrawAABB(center, AABB, c); }
     void DBG_DrawOBB(const Fmatrix& m, const Fvector h, u32 c) override { ::DBG_DrawOBB(m, h, c); }
     void DBG_DrawPoint(const Fvector& p, float size, u32 c) override { ::DBG_DrawPoint(p, size, c); }
     void DBG_DrawMatrix(const Fmatrix& m, float size, u8 a = 255) override { ::DBG_DrawMatrix(m, size, a); }
-    // virtual	void DBG_DrawRotationX( const Fmatrix &m, float ang0, float ang1, float size, u32 ac, bool solid =
-    // false,
-    // u32 tessel = 7 ) = 0;
-    // virtual	void DBG_DrawRotationY( const Fmatrix &m, float ang0, float ang1, float size, u32 ac, bool solid =
-    // false,
-    // u32 tessel = 7 ) = 0;
-    // virtual	void DBG_DrawRotationZ( const Fmatrix &m, float ang0, float ang1, float size, u32 ac, bool solid =
-    // false,
-    // u32 tessel = 7 ) = 0;
     void _cdecl DBG_OutText(LPCSTR s, ...) override
     {
         string1024 t;
@@ -955,36 +827,8 @@ class CPHDebugOutput : public IDebugOutput
     void PH_DBG_Render() override { ::PH_DBG_Render(); }
     void PH_DBG_Clear() override { ::PH_DBG_Clear(); }
     LPCSTR PH_DBG_ObjectTrackName() override { return ::PH_DBG_ObjectTrackName(); }
-    u32& dbg_tries_num() override
-    {
-        return ::dbg_tries_num;
-        //	make_string( "%s, _14_=%f \n", dump_string( make_string( "%s.i, ", name ).c_str(), form.i ).c_str( ) ,
-        // form._14_ )	+
-        //	make_string( "%s, _24_=%f \n", dump_string( make_string( "%s.j, ", name ).c_str(), form.j ).c_str( ) ,
-        // form._24_ )	+
-        //	make_string( "%s, _34_=%f \n", dump_string( make_string( "%s.k, ", name ).c_str(), form.k ).c_str( ) ,
-        // form._34_  ) +
-        //	make_string( "%s, _44_=%f \n", dump_string( make_string( "%s.c, ", name ).c_str(), form.c ).c_str( ) ,
-        // form._44_ );
-    }
-    u32& dbg_saved_tries_for_active_objects() override { return ::dbg_saved_tries_for_active_objects; }
-    u32& dbg_total_saved_tries() override { return ::dbg_total_saved_tries; }
-    u32& dbg_reused_queries_per_step() override { return ::dbg_reused_queries_per_step; }
-    u32& dbg_new_queries_per_step() override { return ::dbg_new_queries_per_step; }
     u32& dbg_bodies_num() override { return ::dbg_bodies_num; }
-    u32& dbg_joints_num() override { return ::dbg_joints_num; }
-    u32& dbg_islands_num() override { return ::dbg_islands_num; }
     u32& dbg_contacts_num() override { return ::dbg_contacts_num; }
-    float dbg_vel_collid_damage_to_display() override
-    {
-        return ::dbg_vel_collid_damage_to_display;
-    }
-
-    void DBG_ObjBeforeCollision(IPhysicsShellHolder* obj) override { ::DBG_ObjBeforeCollision(obj); }
-    void DBG_ObjAfterCollision(IPhysicsShellHolder* obj) override { ::DBG_ObjAfterCollision(obj); }
-    void DBG_ObjBeforeStep(IPhysicsShellHolder* obj) override { ::DBG_ObjBeforeStep(obj); }
-    void DBG_ObjAfterStep(IPhysicsShellHolder* obj) override { ::DBG_ObjAfterStep(obj); }
-    void DBG_ObjAfterPhDataUpdate(IPhysicsShellHolder* obj) override { ::DBG_ObjAfterPhDataUpdate(obj); }
 public:
     CPHDebugOutput() { ph_debug_output = this; }
 } ph_debug_output_impl;

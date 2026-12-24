@@ -2,7 +2,7 @@
 
 #include "xrPhysics/PhysicsExternalCommon.h"
 #include "xrPhysics/MathUtils.h"
-#include "xrPhysics/MovementBoxDynamicActivate.h"
+#include "Common/world/BodyFrame.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/ObjectRef.h"
@@ -21,8 +21,6 @@ namespace DetailPathManager
 using STravelPathPoint = Nav::PathPoint;
 }
 
-class CPHAICharacter;
-class CPHSimpleCharacter;
 class CPHSynchronize;
 class ICollisionDamageInfo;
 class IElevatorState;
@@ -34,7 +32,7 @@ class IPHCapture;
 class CPHCharacter;
 class IPhysicsElement;
 
-class CPHMovementControl : public IPHMovementControl
+class CPHMovementControl
 {
     collide::rq_results storage;
 
@@ -60,6 +58,10 @@ public:
     void SetActorMovable(bool v);
     void SetForcedPhysicsControl(bool v);
     bool ForcedPhysicsControl();
+    // Where the character is, which way is up for it, what bears it. Upright without a character.
+    const BodyFrame& Frame() const;
+    // By which means it goes and which way its path says is up there: over a surface it holds on to that.
+    void SetLocomotion(Locomotion mode, const Fvector& up);
     void UpdateObjectBox(CPHCharacter* ach);
     void VirtualMoveTo(const Fvector& in_pos, Fvector& out_pos);
     void BlockDamageSet(u64 steps_num);
@@ -186,16 +188,16 @@ public:
     void GetCharacterVelocity(Fvector& velocity);
     float GetVelocityMagnitude() { return vVelocity.magnitude(); }
     float GetVelocityActual() { return fActualVelocity; }
-    float GetXZVelocityActual() { return dXZMag(vVelocity); }
+    float GetFlatVelocityActual() const { return Frame().flat(vVelocity).magnitude(); }
     float GetActVelProj(const Fvector& dir) { return vVelocity.dotproduct(dir); }
     float GetActVelInGoingDir()
     {
         float r = GetActVelProj(GetPathDir());
         return r > 0.f ? r : 0.f;
     }
-    float GetXZActVelInGoingDir()
+    float GetFlatActVelInGoingDir()
     {
-        float r = dXZDot(GetPathDir(), vVelocity);
+        const float r = Frame().flat(vVelocity).dotproduct(GetPathDir());
         return r > EPS_L ? r : 0.f;
     }
     void GetSmoothedVelocity(Fvector& v);
@@ -214,12 +216,10 @@ public:
     void SetPhysicsRefObject(CPhysicsShellHolder* ref_object);
     IPhysicsShellHolder* PhysicsRefObject();
     void SetNonInteractive(bool v);
-    void CalcMaximumVelocity(Fvector& /**dest**/, Fvector& /**accel**/, float /**friction**/){};
-    void CalcMaximumVelocity(float& /**dest**/, float /**accel**/, float /**friction**/){};
     void ActivateBox(u32 id, BOOL Check = false);
-    bool ActivateBoxDynamic(u32 id, int num_it = 9, int num_steps = 5, float resolve_depth = 0.01f);
-    void InterpolateBox(u32 id, float k);
-    EEnvironment Environment() { return eEnvironment; }
+    // Where there is room for it, a small way aside included; it stays as it is when there is none.
+    bool ActivateBoxDynamic(u32 id);
+    EEnvironment Environment() const { return eEnvironment; }
     EEnvironment OldEnvironment() { return eOldEnvironment; }
     // Metres of water over the feet, 0 when dry or when the level carries no baked field.
     float WaterDepth() const { return m_water_depth; }
@@ -300,9 +300,6 @@ public:
     void SetApplyGravity(BOOL flag);
     void GetDeathPosition(Fvector& pos);
     void SetEnvironment(int enviroment, int old_enviroment);
-    void SetFrictionFactor(float f);
-    float GetFrictionFactor();
-    void MulFrictionFactor(float f);
     void ApplyImpulse(const Fvector& dir, const float P);
     // Continuous environmental force in NEWTONS (wind on the body), safe to call every frame:
     // scaled by frame-time/physics-step so the average force stays right at any FPS, and it
@@ -313,24 +310,17 @@ public:
     void ApplyHit(const Fvector& dir, const float P, ALife::EHitType hit_type);
     void SetJumpUpVelocity(float velocity);
     void EnableCharacter();
-    void SetOjectContactCallback(ObjectContactCallbackFun* callback);
-    void SetFootCallBack(ObjectContactCallbackFun* callback);
     static bool BorderTraceCallback(collide::rq_result& result, LPVOID params);
-    ObjectContactCallbackFun* ObjectContactCallback();
     u16 ContactBone();
     const ICollisionDamageInfo* CollisionDamageInfo() const;
     ICollisionDamageInfo* CollisionDamageInfo();
-    void GetDesiredPos(Fvector& dpos);
     bool CharacterExist() const;
     void update_last_material();
     u16 injurious_material_idx();
     CPHMovementControl(IGameObject* parent);
     ~CPHMovementControl(void);
 
-    CPHCharacter* character() { return m_character; };
-
 private:
-    void actor_calculate(Fvector& vAccel, const Fvector& camDir, float ang_speed, float jump, float dt, bool bLight);
     void UpdateCollisionDamage();
     bool MakeJumpPath(
         xr_vector<DetailPathManager::STravelPathPoint>& out_path, u32& travel_point, Fvector& dist_to_enemy);

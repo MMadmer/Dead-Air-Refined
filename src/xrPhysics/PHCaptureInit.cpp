@@ -3,17 +3,15 @@
 #include "PHCapture.h"
 
 #include "IPhysicsShellHolder.h"
-#include "PHCharacterBase.h"
+#include "PHCharacter.h"
 #include "PHElement.h"
 #include "PHWorld.h"
-#include "Physics.h"
+#include "PhysicsCommon.h"
 #include "Solver/SolverWorld.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/device.h"
-
-extern CPHWorld* ph_world;
 
 bool can_capture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object)
 {
@@ -64,7 +62,7 @@ static CBoneInstance* get_capture_bone(CPHCharacter* a_character)
 
 CPHCapture::CPHCapture(
     CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object, NearestToPointCallback* cb /*=0*/)
-    : m_character(static_cast<CPHCharacterBase*>(a_character)), m_taget_object(a_taget_object)
+    : m_character(a_character), m_taget_object(a_taget_object)
 {
     if (!can_capture(a_character, a_taget_object))
         return;
@@ -82,7 +80,7 @@ CPHCapture::CPHCapture(
 }
 
 CPHCapture::CPHCapture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object, u16 a_taget_element)
-    : m_character(static_cast<CPHCharacterBase*>(a_character)), m_taget_object(a_taget_object)
+    : m_character(a_character), m_taget_object(a_taget_object)
 {
     if (!can_capture(a_character, a_taget_object, a_taget_element))
         return;
@@ -129,7 +127,7 @@ void CPHCapture::Init()
     float pulling_vel_scale = ini->r_float("capture", "velocity_scale"); //
 
     m_taget_element->set_DynamicLimits(default_l_limit * pulling_vel_scale, default_w_limit * pulling_vel_scale);
-    m_character->SetObjectContactCallback(object_contactCallbackFun);
+    m_character->PassThrough(m_taget_object);
     IPhysicsShellHolder* A = m_character->PhysicsRefObject();
     if (A->IsActor())
         A->HideAllWeapons(true);
@@ -154,7 +152,6 @@ void CPHCapture::Release()
         m_taget_element->set_DynamicLimits();
     }
 
-    b_collide = true;
     if (IPhysicsShellHolder* A = m_character->PhysicsRefObject())
         A->HideAllWeapons(false);
 
@@ -167,7 +164,7 @@ void CPHCapture::Deactivate()
     if (m_taget_element)
         m_taget_element->Enable();
     if (m_character)
-        m_character->SetObjectContactCallback(nullptr);
+        m_character->PassThrough(nullptr);
     CPHUpdateObject::Deactivate();
     e_state = cstFree;
     m_character = nullptr;

@@ -16,5 +16,4 @@ crate_sunk_x                        -5.0000 +- 0.0500
 crate_sunk_y                         0.3280 +- 0.0500
 explosive_x                          0.7803 +- 0.0500
 explosive_y                          0.2197 +- 0.0500
-explosive_size                       0.6928 +- 0.0500
 trace 896a095081bf1d2d

@@ -35,9 +35,8 @@ void CreatureDrive::stand(const Fvector& place, float yaw, float pitch)
     transform.mulB_43(leaning);
 }
 
-BodyFrame CreatureDrive::frame() const
+BodyFrame CreatureDrive::headed(BodyFrame frame) const
 {
-    BodyFrame frame;
     frame.position = body.Position();
     const Fvector ahead = frame.flat(body.XFORM().k);
     if (ahead.square_magnitude() > EPS_S)

@@ -20,6 +20,9 @@ class XR_NOVTABLE CreatureDrive
 protected:
     CCustomMonster& body;
 
+    // A frame with the place and the heading of the body.
+    [[nodiscard]] BodyFrame headed(BodyFrame frame) const;
+
 public:
     explicit CreatureDrive(CCustomMonster& body) : body(body) {}
     virtual ~CreatureDrive() = default;
@@ -49,7 +52,7 @@ public:
     void stand(const Fvector& place);
     virtual void stand(const Fvector& place, float yaw, float pitch);
 
-    [[nodiscard]] virtual BodyFrame frame() const;
+    [[nodiscard]] virtual BodyFrame frame() const { return headed({}); }
     // How fast the body really goes its way; nothing where that is what it is asked for.
     [[nodiscard]] virtual std::optional<float> speed() const { return {}; }
     // The yaw the body has by the way it goes; nothing where it is turned as it is asked.

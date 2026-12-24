@@ -311,7 +311,7 @@ CPhysicsElement& Body::part(pcstr bone) { return *shell->get_Element(bone); }
 Walker::Walker(Kind kind, const Fvector& at, float height) : m_kind(kind)
 {
     const bool is_actor = kind == actor;
-    character = is_actor ? create_actor_character(true) : create_ai_character();
+    character = xr_new<CPHCharacter>(is_actor ? CPHCharacter::Kind::actor : CPHCharacter::Kind::creature);
     character->SetMas(is_actor ? 80.f : 100.f);
     character->SetPosition(at);
     const Fvector size = {0.6f, height, 0.6f};

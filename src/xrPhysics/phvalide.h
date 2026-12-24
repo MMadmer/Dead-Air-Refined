@@ -1,7 +1,12 @@
 #pragma once
 
+// Of the level, and of the depth under it where things are taken to be lost.
+extern Fbox phBoundaries;
+
 bool valid_pos(const Fvector& P);
 const Fbox& ph_boundaries();
+inline bool PhOutOfBoundaries(const Fvector& v) { return v.y < phBoundaries.y1; }
+
 #ifdef DEBUG
 class IPhysicsShellHolder;
 std::string dbg_valide_pos_string(

@@ -87,6 +87,7 @@ struct BodyDesc
     Air air;
     SAllDDOParams rest{worldDisablingParams.objects_params};
     bool falls{true}; // has weight
+    bool turns{true}; // else the contacts move it, and only a call turns it
     void* owner{}; // whose it is; for the caller alone
 };
 } // namespace Solver

@@ -23,7 +23,11 @@ SPHContactSide contact_side(const Solver::Touch::Side& side, const SPHContactOwn
 {
     SPHContactSide told;
     told.shape = side.body != Solver::BodyId::none;
-    told.holder = owner ? owner->holder : nullptr;
+    if (owner)
+    {
+        told.holder = owner->holder;
+        told.character = owner->character;
+    }
     told.material = GMLib.GetMaterialByIdx(side.material);
     told.material_idx = side.material;
     told.bone = side.bone;
@@ -60,7 +64,7 @@ void CPHContactEvents::add(const Solver::World& bodies)
                 add(owners[own]->level_listener,
                     SPHLevelContact{.triangle = level + touch.triangle, .body = contact_side(*sides[own], owners[own]),
                         .point = touch.point, .normal = normal, .depth = touch.depth, .impact = sides[own]->impact});
-            if (!owners[own]->element && std::ranges::find(touched, owners[own]->holder) == touched.end())
+            if (!owners[own]->element && !owners[own]->character && std::ranges::find(touched, owners[own]->holder) == touched.end())
                 touched.push_back(owners[own]->holder);
         }
     }

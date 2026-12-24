@@ -8,30 +8,15 @@ template <class T> struct _vector3;
 using Fvector = _vector3<float>;
 struct Fmatrix;
 
-namespace CDB
-{
-struct RESULT;
-class TRI;
-}
-
 enum
 {
     phDbgDrawContacts = 1 << 0,
     phDbgDrawEnabledAABBS = 1 << 1,
-    phDBgDrawIntersectedTries = 1 << 2,
-    phDbgDrawSavedTries = 1 << 3,
-    phDbgDrawTriTrace = 1 << 4,
-    phDBgDrawNegativeTries = 1 << 5,
-    phDBgDrawPositiveTries = 1 << 6,
-    phDbgDrawTriTestAABB = 1 << 7,
-    phDBgDrawTriesChangesSign = 1 << 8,
-    phDbgDrawTriPoint = 1 << 9,
     phDbgDrawExplosionPos = 1 << 10,
     phDbgDrawObjectStatistics = 1 << 11,
     phDbgDrawMassCenters = 1 << 12,
     phDbgDrawDeathActivationBox = 1 << 14,
     phHitApplicationPoints = 1 << 15,
-    phDbgDrawCashedTriesStat = 1 << 16,
     phDbgDrawCarDynamics = 1 << 17,
     phDbgDrawCarPlots = 1 << 18,
     phDbgLadder = 1 << 19,
@@ -40,17 +25,13 @@ enum
     phDbgDrawZDisable = 1 << 22,
     phDbgAlwaysUseAiPhMove = 1 << 23,
     phDbgNeverUseAiPhMove = 1 << 24,
-    phDbgDispObjCollisionDammage = 1 << 25,
     phDbgDrawIKGoal = 1 << 27,
-    phDbgCharacterControl = 1 << 29,
-    phDbgTrackObject = 1 << 31
-
+    phDbgCharacterControl = 1 << 29
 };
 /// ph_dbg_draw_mask1 ne pereputat by blin!
 enum
 {
     ph_m1_DbgTrackObject = 1 << 0,
-    ph_m1_DbgActorRestriction = 1 << 1,
     phDbgIKOff = 1 << 2,
     phDbgHitAnims = 1 << 3,
     phDbgDrawIKCollision = 1 << 7,
@@ -70,7 +51,6 @@ enum
     dbg_track_obj_blends_state = 1 << 9,
     dbg_track_obj_blends_dump = 1 << 10
 };
-class IPhysicsShellHolder;
 class IDebugOutput
 {
 public:
@@ -81,47 +61,20 @@ public:
     virtual void DBG_DrawStatAfterFrameStep() = 0;
     virtual void DBG_OpenCashedDraw() = 0;
     virtual void DBG_ClosedCashedDraw(u32 remove_time) = 0;
-    virtual void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth, bool cylinder) = 0;
-    virtual void DBG_DrawTri(CDB::RESULT* T, u32 c) = 0;
-    virtual void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) = 0;
+    virtual void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth) = 0;
     virtual void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) = 0;
     virtual void DBG_DrawAABB(const Fvector& center, const Fvector& AABB, u32 c) = 0;
     virtual void DBG_DrawOBB(const Fmatrix& m, const Fvector h, u32 c) = 0;
     virtual void DBG_DrawPoint(const Fvector& p, float size, u32 c) = 0;
     virtual void DBG_DrawMatrix(const Fmatrix& m, float size, u8 a = 255) = 0;
-    // virtual	void DBG_DrawRotationX( const Fmatrix &m, float ang0, float ang1, float size, u32 ac, bool solid =
-    // false,
-    // u32 tessel = 7 ) = 0;
-    // virtual	void DBG_DrawRotationY( const Fmatrix &m, float ang0, float ang1, float size, u32 ac, bool solid =
-    // false,
-    // u32 tessel = 7 ) = 0;
-    // virtual	void DBG_DrawRotationZ( const Fmatrix &m, float ang0, float ang1, float size, u32 ac, bool solid =
-    // false,
-    // u32 tessel = 7 ) = 0;
     virtual void _cdecl DBG_OutText(LPCSTR s, ...) = 0;
     virtual void DBG_DrawFrameStart() = 0;
     virtual void PH_DBG_Render() = 0;
     virtual void PH_DBG_Clear() = 0;
     virtual LPCSTR PH_DBG_ObjectTrackName() = 0;
 
-    virtual u32& dbg_tries_num() = 0;
-    virtual u32& dbg_saved_tries_for_active_objects() = 0;
-    virtual u32& dbg_total_saved_tries() = 0;
-    virtual u32& dbg_reused_queries_per_step() = 0;
-    virtual u32& dbg_new_queries_per_step() = 0;
     virtual u32& dbg_bodies_num() = 0;
-    virtual u32& dbg_joints_num() = 0;
-    virtual u32& dbg_islands_num() = 0;
     virtual u32& dbg_contacts_num() = 0;
-
-    virtual float dbg_vel_collid_damage_to_display() = 0;
-
-    // The phases of a step for the object that is watched; the level's own shapes have no holder.
-    virtual void DBG_ObjBeforeCollision(IPhysicsShellHolder* obj) = 0;
-    virtual void DBG_ObjAfterCollision(IPhysicsShellHolder* obj) = 0;
-    virtual void DBG_ObjBeforeStep(IPhysicsShellHolder* obj) = 0;
-    virtual void DBG_ObjAfterStep(IPhysicsShellHolder* obj) = 0;
-    virtual void DBG_ObjAfterPhDataUpdate(IPhysicsShellHolder* obj) = 0;
 };
 
 extern IDebugOutput* ph_debug_output;

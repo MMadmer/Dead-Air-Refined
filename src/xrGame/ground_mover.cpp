@@ -72,13 +72,14 @@ Fvector CGroundMover::carry(const Fvector& place, const Fvector& velocity)
 Fvector CGroundMover::move(const Nav::Step& step, const MotionTarget& target, float)
 {
     const bool alone = this->alone(step.position);
+    m_control.SetLocomotion(target.mode, target.up);
 
-    Fvector velocity = step.direction;
-    velocity.normalize_safe();
-    if (velocity.y > 0.9f)
-        velocity.y = 0.8f;
-    if (velocity.y < -0.9f)
-        velocity.y = -0.8f;
+    // It never goes quite straight up or down, whatever that is where it goes.
+    constexpr float steepest = 0.9f, leans = 0.8f;
+    const BodyFrame& frame = m_control.Frame();
+    Fvector velocity = Fvector(step.direction).normalize_safe();
+    if (const float climbs = frame.height(velocity); _abs(climbs) > steepest)
+        velocity = frame.flat(velocity).mad(frame.up, climbs > 0.f ? leans : -leans);
     velocity.normalize_safe();
     velocity.mul(target.speed);
     if (alone)

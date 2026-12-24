@@ -120,7 +120,6 @@ These components cannot be replaced with an unrelated modern library without cha
 
 | Component | State | Reason |
 | --- | --- | --- |
-| ODE | X-Ray compatibility fork | Characters, the placing of things and ladders, by a heavily modified solver, collision layer and ABI; every other body is Jolt's. ODE 0.16.6 is not a drop-in update. The fork is compiled with warnings treated as errors. |
 | Diagnostic reports | Engine-native implementation | BugTrap was removed from the runtime. Dead Air: Refined now creates compact anonymous session and crash reports without an external crash-handler DLL. |
 
 The Discord status is the engine's own client of Discord's local pipe (`src/xrEngine/discord_presence.cpp`): no SDK
@@ -239,7 +238,7 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 - Debug, Dev and Release builds use the same source graph. Release is linked with whole-program optimisation; Dev is
   the same code without it, for the turnaround of an edit.
 - The engine, the renderer and the game are one program: every module of `src` is a library of objects linked into
-  `xrEngine.exe`, and so are LuaJIT, luabind, SDL3, mimalloc, ODE and Jolt. What stays a DLL is what a vendor ships as one
+  `xrEngine.exe`, and so are LuaJIT, luabind, SDL3, mimalloc and Jolt. What stays a DLL is what a vendor ships as one
   (the upscalers, the shader compiler) and `xrVoxel.dll`, which the authoring tool loads as well.
 - Engine sources use warnings-as-errors.
 - Third-party libraries are rebuilt with the dynamic MSVC runtime where the engine owns their allocation boundary.

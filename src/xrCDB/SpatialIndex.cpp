@@ -620,7 +620,7 @@ SpatialIndex::Kind SpatialIndex::kind_of(float radius, u32 type)
     if (radius > 12.f)
         return Large;
     const bool passing = (type & (STYPE_RENDERABLE | STYPE_COLLIDEABLE)) == STYPE_RENDERABLE; // an effect
-    return passing || (type & (STYPE_REACTTOSOUND | STYPE_PHYSIC)) ? Lively : Still;
+    return passing || (type & STYPE_REACTTOSOUND) ? Lively : Still;
 }
 
 void SpatialIndex::place(Item item, const Fsphere& sphere)

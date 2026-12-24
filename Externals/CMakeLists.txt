@@ -42,7 +42,6 @@ add_subdirectory(LuaJIT-proj)
 set(XRAY_USE_LUAJIT ON) # luabind and xrLuaFix ask
 add_subdirectory(luabind)
 add_subdirectory(xrLuaFix)
-add_subdirectory(ode)
 
 # Silence all warnings for external libraries
 add_compile_options(/w)

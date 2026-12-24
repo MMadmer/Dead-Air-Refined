@@ -10,15 +10,13 @@
 #include "PHShellBuildJoint.h"
 #include "PHShellSplitter.h"
 #include "PHWorld.h"
-#include "Physics.h"
 #include "PhysicsShellAnimator.h"
+#include "phvalide.h"
 #include "Solver/SolverWorld.h"
 
 #include "Common/Noncopyable.hpp"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
-
-extern CPHWorld* ph_world;
 
 CPHShell::~CPHShell()
 {
@@ -1192,14 +1190,6 @@ void CPHShell::dbg_draw_velocity(float scale, u32 color)
     for (; i != e; ++i)
         (*i)->dbg_draw_velocity(scale, color);
 }
-void CPHShell::dbg_draw_force(float scale, u32 color)
-{
-    auto i = elements.begin();
-    auto e = elements.end();
-    for (; i != e; ++i)
-        (*i)->dbg_draw_force(scale, color);
-}
-
 void CPHShell::dbg_draw_geometry(float scale, u32 color, Flags32 flags /*= Flags32().assign( 0 )*/) const
 {
     auto i = elements.begin();

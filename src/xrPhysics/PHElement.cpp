@@ -5,9 +5,9 @@
 #include "MathUtils.h"
 #include "PHShell.h"
 #include "PHWorld.h"
-#include "Physics.h"
 #include "Solver/SolverWorld.h"
 #include "matrix_utils.h"
+#include "phvalide.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
@@ -20,8 +20,6 @@
 #ifdef DEBUG
 #include "debug_output.h"
 #endif
-
-extern CPHWorld* ph_world;
 
 namespace
 {
@@ -1162,17 +1160,6 @@ void CPHElement::dbg_draw_velocity(float scale, u32 color)
     GetPointVel(velocity, at);
     debug_output().DBG_DrawPoint(at, 0.01f, color);
     debug_output().DBG_DrawLine(at, Fvector().mad(at, velocity, scale), color);
-}
-
-void CPHElement::dbg_draw_force(float scale, u32 color)
-{
-    const Fvector at = stands_at().c;
-    Fvector force{}, torque{};
-    getForce(force);
-    getTorque(torque);
-    force.add(Fvector().crossproduct(torque, Fvector().sub(at, mass_Center())));
-    debug_output().DBG_DrawPoint(at, 0.01f, color);
-    debug_output().DBG_DrawLine(at, Fvector().mad(at, force, scale), color);
 }
 
 void CPHElement::dbg_draw_geometry(float /*scale*/, u32 color, Flags32 /*flags*/) const

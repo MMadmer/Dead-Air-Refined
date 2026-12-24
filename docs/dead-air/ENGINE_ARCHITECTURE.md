@@ -693,10 +693,8 @@ shapes they carry (`IPhysicsGeometry.h`), characters (`PHCharacter.h`), the worl
 
 **The solver of rigid bodies is Jolt Physics** (`Externals/jolt`), behind `Solver::World` (`src/xrPhysics/Solver`): bodies of
 boxes, balls and cylinders in the engine's own types, over the level. Its public headers are `SolverWorld.h`, `SolverBody.h`,
-`SolverJoint.h` and `SolverTouch.h`; what is said below stays in that folder. Shells, their joints and the boxes of what
-stands until it breaks live in it (`CPHWorld::Bodies`). Characters, the placing of things (`CPHActivationShape`) and ladders
-live in the world of ODE, which `CPHWorld` steps beside it; nothing lives in both, and what is in one does not meet what is in
-the other.
+`SolverWalker.h`, `SolverJoint.h` and `SolverTouch.h`; what is said below stays in that folder. Everything of the physics
+lives in it (`CPHWorld::Bodies`): shells and their joints, the boxes of what stands until it breaks, characters.
 
 - **The level is one body** that holds no triangle: every question goes to the static collision of `xrCDB`, a voxel terrain
   in it included, so nothing is built or kept twice. A triangle is solid on the side it is seen from. What bodies pass
@@ -716,9 +714,10 @@ the other.
   leaves has limits, which are hard, and a drive: a speed and the most torque or force it is kept with. Angles and ways
   are counted from the pose the joint was made in, the second body against the first. The library's own constraint serves
   all of them but the wheel, which the first body steers and springs while it spins (`SolverWheel.h`).
-- **Questions that need no step**: how deep a body is in what it meets (`World::sunk`), and how far bodies that keep
-  together get along a way when they slide along what holds them (`World::free_way`). Whoever puts a thing somewhere asks
-  them.
+- **Questions that need no step**: how deep a body is in what it meets (`World::sunk`), how far bodies that keep together
+  get along a way when they slide along what holds them (`World::free_way`), and where the nearest place is that has room
+  for forms which are no body yet (`World::find_place`): they are pushed out of what they are in and never through the
+  level. Whoever puts a thing somewhere asks them; the world does not go on for it.
 - **What a body bears** (`World::load`): the force and the torque its contacts and joints together gave it in a step, found
   from its change of motion, and the number of points it was held at. What breaks is judged by it.
 - **The air and the ground** hold a body back by forces found after a step, which act in the next one: the scale, the
@@ -743,15 +742,39 @@ body is always an `SPHContactOwner`: the rules, the listeners and the object of 
   (`CPHShellSplitterHolder`), with the velocity it had there; the joints it had go on holding it.
 - A thing in the grip of a creature (`CPHCapture`) hangs on a ball whose other end the hand leads, and is let go of when
   the ball has to hold by more than the grip can.
-- The game reads a place between the last two steps (`CPHInterpolation`). A shell is updated while one of its bodies is
+- The game reads a place between the last two steps (`CPHWorld::FramePart`). A shell is updated while one of its bodies is
   awake. The record of an element in a save (`SPHNetState`) is what it has always been.
 
 A shell meets others by the rules of its elements (`change_contact_rules`), and whoever asked for it (`add_ContactEvent`)
 is told of what it has met when the step is over, on the thread of the game and in the order it happened: `own` is the
 shape of the shell, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
 and nothing else. A listener may do with the world what it wants, take bodies out of it included. What a body does to the
-level - marks, sounds, splashes - is told with the same list, by `SPHLevelContact`. Characters, their placement and ladders
-judge a contact by a callback inside the step instead (`ObjectContactCallbackFun`), which creates and destroys nothing.
+level - marks, sounds, splashes - is told with the same list, by `SPHLevelContact`.
+
+**Everybody who walks has one body**, the actor and every creature alike (`CPHCharacter`): a ball for the foot, a cylinder
+and a ball for the head. It goes in a `BodyFrame` of its own. Every height, slope, step, jump and fall is reckoned along
+the up of that frame, and no component y is read.
+
+- **Its way is swept** (`Solver::Walker`): against the level, what stands and what is led it slides, and it steps over an
+  edge no higher than 0.4 m, or than the radius of its foot where that is more. For all that moves freely it is a body among the bodies of the solver
+  (`World::carry`), which does not turn: it pushes and is pushed by its mass, and what it is moved by in the solver's part
+  of a step it does not go through the level by.
+- **A step** goes in three parts. In `Tune` it reads what it stands at, what bears it, what its owner wants of it, and makes
+  a force of that; in `Go` the force, its weight and its contacts make its velocity; the bodies move; in `Arrive` it goes
+  its way, and finds what it stands at now. A character that no longer goes anywhere rests, and wakes by a will, a push
+  or a change of what it stands on.
+- **Whether it holds on** to walls and ceilings is the word of its locomotion: a `MotionTarget` with `Locomotion::Surface`
+  says so (`CPHMovementControl::SetLocomotion`). Then its up is that of the surface: it turns onto a wall that stands in
+  its way, round an edge and along a ceiling, about the middle of its foot, and its weight presses it to where it goes. What
+  has had nothing to hold on to for 0.2 s falls, and falls on its feet.
+- **Led from place to place** by its path it does not go by steps at all (`TryPosition`): the bodies in the way are asked,
+  the level is the path's care, and its up is the path's.
+- **A change of its box** - crouching, standing up - is a question (`TryBox`): the new box is taken where it stands or a
+  little aside, or not at all. Things that take a shape of their own for the first time ask in the same way
+  (`IActivationShape.h`).
+- **A ladder** (`CPHLadder`) is no body: characters look for the ladders they are near to, climb them by their
+  `CElevatorState`, and are held by the front of one that lets nobody through.
+- **What it carries** passes through it (`PassThrough`), and after that until the two no longer share a place.
 
 **What the player sees** is made by one `CameraRig` (`src/xrEngine/camera`), which `CLevel` owns. A camera keeps its yaw
 and pitch in the frame it is linked to - the world's, or that of the thing that carries it - and makes a `CameraPose` of

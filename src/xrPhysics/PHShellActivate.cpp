@@ -9,8 +9,6 @@
 
 #include "Include/xrRender/Kinematics.h"
 
-extern CPHWorld* ph_world;
-
 void CPHShell::place_elements(bool disable)
 {
     if (!CPHUpdateObject::IsActive())
@@ -137,9 +135,7 @@ void CPHShell::Deactivate()
     if (!isActive())
         return;
     R_ASSERT2(!ph_world->Processing(), "can not deactivate physics shell during physics processing!!!");
-    R_ASSERT2(!ph_world->IsFreezed(), "can not deactivate physics shell when ph world is freezed!!!");
     ZeroCallbacks();
-    VERIFY(ph_world->Exist());
     if (isFullActive())
     {
         vis_update_deactivate();

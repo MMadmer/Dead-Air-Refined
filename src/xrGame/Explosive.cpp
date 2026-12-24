@@ -572,13 +572,7 @@ void CExplosive::GetExplosionBox(Fvector& size) { size.set(m_vExplodeSize); }
 void CExplosive::SetExplosionSize(const Fvector& new_size) { m_vExplodeSize.set(new_size); }
 void CExplosive::ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos)
 {
-    CPhysicsShellHolder* self_obj = smart_cast<CPhysicsShellHolder*>(cast_game_object());
-    CPhysicsShell* self_shell = self_obj->PPhysicsShell();
-    if (self_shell && self_shell->isActive())
-        self_shell->DisableCollision();
-    ActivateShapeExplosive(self_obj, size, m_vExplodeSize, in_out_pos);
-    if (self_shell && self_shell->isActive())
-        self_shell->EnableCollision();
+    ActivateShapeExplosive(*smart_cast<CPhysicsShellHolder*>(cast_game_object()), size, in_out_pos);
 }
 u16 CExplosive::Initiator()
 {

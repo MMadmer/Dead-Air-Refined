@@ -3,7 +3,7 @@
 #include "PHCapture.h"
 
 #include "IPhysicsShellHolder.h"
-#include "PHCharacterBase.h"
+#include "PHCharacter.h"
 #include "PHElement.h"
 #include "PHShell.h"
 #include "PHWorld.h"
@@ -12,8 +12,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/device.h"
-
-extern CPHWorld* ph_world;
 
 IPHCapture* phcapture_create(CPHCharacter* ch, IPhysicsShellHolder* object, NearestToPointCallback* cb /*=0*/)
 {
@@ -51,12 +49,12 @@ void CPHCapture::PhTune(float /*step*/)
     if (e_state == cstFree)
         return;
 
-    VERIFY(m_character && m_character->b_exist);
+    VERIFY(m_character && m_character->Exists());
     VERIFY(m_taget_object && m_taget_object->ObjectPPhysicsShell());
     VERIFY(m_taget_object->ObjectPPhysicsShell()->isFullActive());
     VERIFY(m_taget_element && m_taget_element->isFullActive());
 
-    const bool act_capturer = m_character->CPHObject::is_active();
+    const bool act_capturer = m_character->IsEnabled();
     const bool act_taget = m_taget_object->ObjectPPhysicsShell()->isEnabled();
 
     b_disabled = !act_capturer && !act_taget;
@@ -135,7 +133,7 @@ void CPHCapture::PullingUpdate()
 
 void CPHCapture::CapturedUpdate()
 {
-    if (m_character->CPHObject::is_active())
+    if (m_character->IsEnabled())
         m_taget_element->Enable();
 
     Solver::World& bodies = ph_world->Bodies();
@@ -158,45 +156,27 @@ void CPHCapture::CapturedUpdate()
     bodies.lead(m_hand, Fmatrix().translate(HandPosition()));
 }
 
+// What was let go of passes through the character until it has left him.
 void CPHCapture::ReleasedUpdate()
 {
-    if (b_disabled)
+    if (b_disabled || InCharacter())
         return;
-    if (!b_collide)
+    e_state = cstFree;
+    m_taget_element->Enable();
+}
+
+bool CPHCapture::InCharacter() const
+{
+    CPhysicsShell& shell = *m_taget_object->ObjectPPhysicsShell();
+    for (u16 i = 0; i < shell.get_ElementsNumber(); ++i)
     {
-        e_state = cstFree;
-        m_taget_element->Enable();
+        const Solver::BodyId body = cast_PHElement(shell.get_ElementByStoreOrder(i))->body();
+        if (body != Solver::BodyId::none && m_character->Overlaps(body))
+            return true;
     }
-    b_collide = false;
+    return false;
 }
 
-void CPHCapture::ReleaseInCallBack()
-{
-    b_collide = true;
-}
-
-// What a capturer holds, or has just let go of, passes through it.
-bool CPHCapture::MeetsCapturer(IPhysicsShellHolder* capturer, IPhysicsShellHolder* target)
-{
-    CPHCapture* capture = capturer ? static_cast<CPHCapture*>(capturer->PHCapture()) : nullptr;
-    if (!capture || capture->m_taget_element->PhysicsRefObject() != target)
-        return false;
-
-    capture->m_taget_element->Enable();
-    if (capture->e_state == CPHCapture::cstReleased)
-        capture->ReleaseInCallBack();
-    return true;
-}
-
-void CPHCapture::object_contactCallbackFun(bool& do_collide, SPHContact& contact)
-{
-    if (!contact.own.shape || !contact.other.shape)
-        return;
-    if (MeetsCapturer(contact.own.holder, contact.other.holder))
-        do_collide = false;
-    if (MeetsCapturer(contact.other.holder, contact.own.holder))
-        do_collide = false;
-}
 void CPHCapture::RemoveConnection(IPhysicsShellHolder* O)
 {
     if (m_taget_object == O)

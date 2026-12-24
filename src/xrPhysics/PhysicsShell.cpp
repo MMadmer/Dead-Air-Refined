@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #pragma hdrstop
 #include "PhysicsShell.h"
-#include "Physics.h"
 #include "PHElement.h"
 #include "PHJoint.h"
 #include "PHShell.h"
@@ -14,7 +13,6 @@
 #include "xrEngine/xr_object.h"
 #include "xrCore/Animation/Bone.hpp"
 
-extern CPHWorld* ph_world;
 CPhysicsShell::~CPhysicsShell()
 {
 }
