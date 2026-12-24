@@ -12,7 +12,6 @@
 #include "ActorEffector.h"
 
 #include "xrPhysics/IPHWorld.h"
-#include "xrPhysics/ActorCameraCollision.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "game_cl_base.h"
@@ -313,9 +312,6 @@ void CActor::net_Destroy()
         g_actor = nullptr;
 
     Engine.Sheduler.Unregister(this);
-
-    if (actor_camera_shell && actor_camera_shell->get_ElementByStoreOrder(0)->PhysicsRefObject() == this)
-        destroy_physics_shell(actor_camera_shell);
 }
 
 void CActor::net_Relcase(IGameObject* O)

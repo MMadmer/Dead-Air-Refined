@@ -33,6 +33,7 @@ class CEncyclopediaRegistryWrapper;
 class CGameTaskRegistryWrapper;
 class CGameNewsRegistryWrapper;
 class CCharacterPhysicsSupport;
+class CameraClearance;
 class CameraRig;
 
 void ConfigureActorCameraYawRotation(float speedDegreesPerSecond, float durationSeconds);
@@ -380,7 +381,9 @@ public:
 
 protected:
     void cam_Update(float dt, float fFOV);
-    void cam_Lookout(const Fmatrix& xform, float camera_height);
+    void LookAroundEye(const Fmatrix& body, float height, float late, float fov);
+    float RoomToLean(const Fmatrix& body, float height, float wanted, float fov) const;
+    void PlaceEye(const Fmatrix& body, float height, float late);
     void camUpdateLadder(float dt);
     void cam_SetLadder();
     void cam_UnsetLadder();
@@ -388,6 +391,7 @@ protected:
 
     // Cameras
     CCameraBase* cameras[eacMaxCam];
+    std::unique_ptr<CameraClearance> m_around_eye;
     EActorCameras cam_active;
     float fPrevCamPos;
     Fvector vPrevCamDir;

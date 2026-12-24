@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 
+#include "Common/math/BoxSweep.h"
 #include "Common/math/Damp.h"
 #include "xrEngine/Effector.h"
 #include "xrEngine/EffectorPP.h"
@@ -395,4 +396,169 @@ TEST(camera, another_camera_is_come_to_without_a_jump)
         CHECK_NEAR(bench.rig.Position().x, 200.f, 1e-3f);
     }
     CHECK_NEAR(seen[0][0], seen[1][0], 2e-3f);
+}
+
+// ---- the sweep
+
+namespace
+{
+BoxSweep::Box random_box(tests::Random& random)
+{
+    const Fmatrix frame = random_frame(random, 0.6f);
+    return { frame.c, { frame.i, frame.j, frame.k }, { random(0.05f, 0.3f), random(0.05f, 0.3f), random(0.05f, 0.3f) } };
+}
+
+float distance(const BoxSweep::Box& box, const Fvector& point)
+{
+    const Fvector from = point - box.centre;
+    const float half[] = { box.half.x, box.half.y, box.half.z };
+    Fvector nearest = box.centre;
+    for (int i = 0; i < 3; ++i)
+        nearest.mad(box.axis[i], clampr(from.dotproduct(box.axis[i]), -half[i], half[i]));
+    return nearest.distance_to(point);
+}
+
+struct RandomBody
+{
+    Fvector points[8];
+    Fvector faces[3], edges[3];
+    BoxSweep::Body body;
+
+    RandomBody(tests::Random& random, bool triangle)
+    {
+        if (triangle)
+        {
+            for (int i = 0; i < 3; ++i)
+                points[i] = { random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f) };
+            for (int i = 0; i < 3; ++i)
+                edges[i] = (points[(i + 1) % 3] - points[i]).normalize();
+            faces[0].crossproduct(edges[0], edges[1]).normalize();
+            body = { { points, 3 }, { faces, 1 }, { edges, 3 } };
+            return;
+        }
+        const BoxSweep::Box box = random_box(random);
+        for (int i = 0; i < 8; ++i)
+            points[i] = box.centre + box.axis[0] * (i & 1 ? box.half.x : -box.half.x) +
+                box.axis[1] * (i & 2 ? box.half.y : -box.half.y) + box.axis[2] * (i & 4 ? box.half.z : -box.half.z);
+        for (int i = 0; i < 3; ++i)
+            faces[i] = edges[i] = box.axis[i];
+        body = { { points, 8 }, { faces, 3 }, { edges, 3 } };
+    }
+
+    // How far the box is, by a search over the points of the body: the distance is convex along any line of it.
+    float distance_to(const BoxSweep::Box& box) const
+    {
+        const bool triangle = body.points.size() == 3;
+        const Fvector sides[] = { points[1] - points[0], points[2] - points[0], points[4] - points[0] };
+        return least(1.f, [&](float u) {
+            return least(triangle ? 1.f - u : 1.f, [&](float v) {
+                const Fvector point = points[0] + sides[0] * u + sides[1] * v;
+                if (triangle)
+                    return distance(box, point);
+                return least(1.f, [&](float w) { return distance(box, point + sides[2] * w); });
+            });
+        });
+    }
+
+private:
+    template <typename Value>
+    static float least(float to, Value&& value)
+    {
+        float from = 0.f;
+        for (int step = 0; step < 22; ++step)
+        {
+            const float third = (to - from) / 3.f;
+            if (value(from + third) <= value(to - third))
+                to -= third;
+            else
+                from += third;
+        }
+        return value((from + to) * 0.5f);
+    }
+};
+} // namespace
+
+TEST(camera, a_swept_box_stops_where_it_first_touches)
+{
+    tests::Random random;
+    int hits = 0, misses = 0, grazed = 0;
+    for (int i = 0; i < 4000; ++i)
+    {
+        const RandomBody other(random, i % 2 == 0);
+        BoxSweep::Box box = random_box(random);
+        const Fvector way{ random(-2.f, 2.f), random(-2.f, 2.f), random(-2.f, 2.f) };
+        Fvector out;
+        if (BoxSweep::way_out(box, other.body, out))
+            continue;
+
+        BoxSweep::Touch touch;
+        const bool met = BoxSweep::meets(box, way, other.body, touch);
+        met ? ++hits : ++misses;
+
+        // Free up to there, and by a sample of the whole way when nothing is met.
+        const BoxSweep::Box start = box;
+        for (int sample = 0; sample < 200; ++sample)
+        {
+            box.centre.mad(start.centre, way, (touch.time - 1e-3f) * float(sample) / 199.f);
+            CHECK(!BoxSweep::way_out(box, other.body, out), "case %d is inside at %d of 199 before %f", i, sample, touch.time);
+        }
+        if (!met)
+            continue;
+        CHECK(way.dotproduct(touch.normal) < 0.f, "case %d: the face looks away", i);
+        CHECK_NEAR(touch.normal.magnitude(), 1.f, 1e-3f);
+        box.centre.mad(start.centre, way, touch.time);
+        CHECK_NEAR(other.distance_to(box), 0.f, 2e-3f, "case %d stops short at %f", i, touch.time);
+        box.centre.mad(start.centre, way, touch.time * 0.9f);
+        CHECK(touch.time < 0.02f || other.distance_to(box) > 1e-4f, "case %d is late at %f", i, touch.time);
+        box.centre.mad(start.centre, way, std::min(touch.time + 2e-3f, 1.f));
+        // (A corner that is only grazed is left behind by then.)
+        grazed += touch.time < 0.998f && !BoxSweep::way_out(box, other.body, out);
+    }
+    CHECK(hits > 300 && misses > 300, "%d hits, %d misses", hits, misses);
+    CHECK(grazed * 100 < hits, "%d of %d do not go in", grazed, hits);
+}
+
+TEST(camera, a_box_comes_out_by_the_shortest_way)
+{
+    tests::Random random;
+    int inside = 0;
+    for (int i = 0; i < 4000; ++i)
+    {
+        const RandomBody other(random, i % 2 == 0);
+        BoxSweep::Box box = random_box(random);
+        Fvector out;
+        if (!BoxSweep::way_out(box, other.body, out))
+        {
+            CHECK(other.distance_to(box) > 0.f, "case %d touches", i);
+            continue;
+        }
+        ++inside;
+        const Fvector start = box.centre;
+        box.centre.mad(start, out, 1.001f);
+        Fvector more;
+        CHECK(!BoxSweep::way_out(box, other.body, more) || more.magnitude() < 1e-3f, "case %d stays inside", i);
+
+        // It may go on out of what it is in, and not deeper into it.
+        box.centre = start;
+        BoxSweep::Touch touch;
+        CHECK(!BoxSweep::meets(box, out, other.body, touch), "case %d is held", i);
+        CHECK(BoxSweep::meets(box, out * -1.f, other.body, touch) && touch.time == 0.f, "case %d goes deeper", i);
+    }
+    CHECK(inside > 300, "%d cases", inside);
+}
+
+TEST(camera, a_ball_counts_as_no_thinner_than_it_is)
+{
+    tests::Random random;
+    for (int i = 0; i < 4000; ++i)
+    {
+        const BoxSweep::Box box = random_box(random);
+        const Fvector centre{ random(-1.f, 1.f), random(-1.f, 1.f), random(-1.f, 1.f) };
+        const float radius = random(0.05f, 0.4f);
+        const float away = distance(box, centre);
+        Fvector out;
+        const bool touches = BoxSweep::way_out(box, { { &centre, 1 }, {}, {}, radius }, out);
+        CHECK(touches || away > radius - 1e-4f, "case %d: %f of %f", i, away, radius);
+        CHECK(!touches || away < radius * 1.74f, "case %d: %f of %f", i, away, radius);
+    }
 }

@@ -4228,12 +4228,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "debug_step_info_load", &debug_step_info_load, FALSE, TRUE);
     extern BOOL debug_character_material_load;
     CMD4(CCC_Integer, "debug_character_material_load", &debug_character_material_load, FALSE, TRUE);
-    extern BOOL dbg_draw_camera_collision;
-    CMD4(CCC_Integer, "dbg_draw_camera_collision", &dbg_draw_camera_collision, FALSE, TRUE);
-    extern float camera_collision_character_skin_depth;
-    extern float camera_collision_character_shift_z;
-    CMD4(CCC_Float, "camera_collision_character_shift_z", &camera_collision_character_shift_z, 0.f, 1.f);
-    CMD4(CCC_Float, "camera_collision_character_skin_depth", &camera_collision_character_skin_depth, 0.f, 1.f);
     extern BOOL dbg_draw_animation_movement_controller;
     CMD4(CCC_Integer, "dbg_draw_animation_movement_controller", &dbg_draw_animation_movement_controller, FALSE, TRUE);
 

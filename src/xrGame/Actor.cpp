@@ -66,6 +66,7 @@
 #include "location_manager.h"
 #include "player_hud.h"
 #include "hazard_sense.h"
+#include "player/CameraClearance.h"
 #include "ui/UIDamageIndicator.h"
 #include "da_snow_deformers.h"
 #include "da_ice_game.h"
@@ -135,6 +136,7 @@ int psActorSleepTime = 1;
 CActor::CActor() : CEntityAlive()
 {
     m_hazards = std::make_unique<HazardSense>();
+    m_around_eye = std::make_unique<CameraClearance>();
 
     encyclopedia_registry = xr_new<CEncyclopediaRegistryWrapper>();
     game_news_registry = xr_new<CGameNewsRegistryWrapper>();

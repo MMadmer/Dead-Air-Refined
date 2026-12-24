@@ -22,7 +22,7 @@ struct CameraPose
     Fquaternion rotation{ 0.f, 0.f, 0.f, 1.f };
     // The up of the body the view belongs to: a step, a landing and a crouch move the view along it.
     Fvector vertical{ 0.f, 1.f, 0.f };
-    float fov{ 90.f }; // degrees, across the picture
+    float fov{ 90.f }; // degrees, down the picture
     float aspect{ 1.f }; // the picture's height to its width
     float near_plane{ VIEWPORT_NEAR };
     float far_plane{ 100.f };
