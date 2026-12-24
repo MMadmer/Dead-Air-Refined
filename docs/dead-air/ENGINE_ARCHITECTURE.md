@@ -574,6 +574,10 @@ actor, an NPC and a turret's gunner sit in it the same way, and no code of the a
   the room (`ExitSearch` over an `ExitRoom`, which the native tests make up), puts the body where the seat is in every
   frame, and tells the body (`sat_down`, `got_up`) and the scripts. Whoever sits hands the seat a `ControlIntent` a turn:
   the player's comes from his keys, an NPC's from the order of a script and from `SeatGunner`, which aims a seat's weapon.
+- `SeatGunner` lays the weapon on the place its bullet meets the target at (`combat::meeting`): the target runs on, and what
+  the seat is of carries the muzzle. His pace is that of his look in the world, so a platform that turns under him takes no
+  aim away. Whom he fires at is the enemy his memory has chosen, or the nearest he sees when the hinges of the mount
+  (`SeatHost::gun_reaches`) do not let the weapon be turned to that one.
 - What the seat says the hands and the feet hold (`SeatDef::Anchor`) is a place in the frame of a bone of the object, and
   `CIKLimbsController`, which has the legs on the ground otherwise, bends the limb there over whatever motion the body
   plays: hands on a wheel turn with its bone and need no motion for it. Getting in and out has no motion, the body is in the

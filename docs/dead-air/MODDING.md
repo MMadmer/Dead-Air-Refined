@@ -1192,7 +1192,9 @@ exit_points = 0, 0, -4
   engine or of the brakes, a key gives all of it, and `throttle` and `brake` of an order do the same.
 - **An NPC in a seat** does not think of a walk: he sits, his own weapon put away whatever `allow_weapon` says, looks at
   an enemy before him and does what the script orders. In a gunner's seat he turns the weapon to his enemy, or to where
-  he saw him last, and fires in bursts while he sees him and nobody he would not shoot at stands in the line. His model
+  he saw him last, and fires in bursts while he sees him and nobody he would not shoot at stands in the line. He leads one
+  who runs, holds his aim while the object drives and turns, and takes the nearest enemy he sees when the weapon cannot be
+  turned to the one he has chosen. His model
   needs a motion of `seat_pose`; without one a person stands idle in the seat and a creature keeps the motion it had. Who
   is wounded, stands in a smart cover or is moved by an animation does not sit down. The seat of an NPC who has left the
   level is his again when he comes back within four metres of it.

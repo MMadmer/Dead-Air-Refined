@@ -67,6 +67,8 @@ public:
     void look_along(const Fvector& direction);
     void look_at(const Fvector& point);
     void look_ahead();
+    // The hinges let it point there.
+    bool can_reach(const Fvector& point) const;
 
     // A frame of turning, and where it leaves the muzzle.
     void update(float dt);

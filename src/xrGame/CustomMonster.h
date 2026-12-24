@@ -333,11 +333,13 @@ public:
 
 private:
     SeatGunner m_seat_gunner;
+    u16 m_seat_enemy{u16(-1)}; // the weapon of the seat is turned to
     bool m_seat_may_fire{};
 
     void turn_with_body();
-    bool seat_target(Fvector& point) const;
-    [[nodiscard]] bool has_free_line(const SeatGun& gun, const Seat& seat) const;
+    const CEntityAlive* enemy_for_seat(const Seat& seat) const;
+    bool seat_target(SeatTarget& target) const;
+    [[nodiscard]] bool has_free_line(const SeatGun& gun, const Seat& seat, const CEntityAlive& enemy) const;
 
 protected:
     // Its turn and its frame in a seat, in place of what it thinks and walks by on its feet.

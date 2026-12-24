@@ -4,6 +4,7 @@
 #include "StdAfx.h"
 #include "seats/SeatGunner.h"
 
+#include "combat/WeaponMount.h"
 #include "Common/world/ControlIntent.h"
 
 namespace
@@ -14,22 +15,31 @@ constexpr float gunner_burst = 1.4f, gunner_rest = 0.6f; // seconds
 constexpr float gunner_error = 0.45f, gunner_error_far = 0.01f;
 } // namespace
 
-void SeatGunner::aim(const SeatGun& gun, const Fvector* const point, const bool may_fire, const float dt, ControlIntent& intent)
+void SeatGunner::aim(
+    const SeatGun& gun, const SeatTarget* const target, const bool may_fire, const float dt, ControlIntent& intent)
 {
     m_left -= dt;
 
-    const Fvector way = point ? Fvector(*point).sub(gun.muzzle) : Fvector{0.f, 0.f, 0.f};
+    Fvector way = target ? Fvector(target->point).sub(gun.muzzle) : Fvector{0.f, 0.f, 0.f};
+    if (target && gun.bullet_speed > 0.f)
+        way = combat::meeting(way, target->velocity, gun.carried, gun.bullet_speed);
     const float distance = way.magnitude();
     if (distance < EPS_L)
     {
         m_fires = false;
+        m_looks.reset();
         return;
     }
 
-    // A look to the right or down makes the heading or the pitch of the weapon less.
+    // The pace is that of his look in the world: what the platform has turned the weapon by meanwhile he makes up for.
     const float most = gunner_pace * dt;
-    intent.look.x += clampr(angle_normalize_signed(gun.wanted.getH() - way.getH()), -most, most);
-    intent.look.y += clampr(gun.wanted.getP() - way.getP(), -most, most);
+    const Fvector looked = m_looks.value_or(gun.wanted);
+    const float heading = looked.getH() + clampr(angle_normalize_signed(way.getH() - looked.getH()), -most, most);
+    const float pitch = looked.getP() + clampr(way.getP() - looked.getP(), -most, most);
+    m_looks = Fvector().setHP(heading, pitch);
+    // A look to the right or down makes the heading or the pitch of the weapon less.
+    intent.look.x += angle_normalize_signed(gun.wanted.getH() - heading);
+    intent.look.y += gun.wanted.getP() - pitch;
 
     const float along = gun.barrel.dotproduct(way);
     const float off = _sqrt(std::max(distance * distance - along * along, 0.f));

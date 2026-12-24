@@ -93,6 +93,13 @@ void CTurretMount::look_at(const Fvector& point)
 
 void CTurretMount::look_ahead() { m_target_is = Target::Ahead; }
 
+bool CTurretMount::can_reach(const Fvector& point) const
+{
+    Fvector target;
+    Fmatrix().invert(platform().XFORM()).transform_tiny(target, point);
+    return m_turret.can_reach(target);
+}
+
 void CTurretMount::update(const float dt)
 {
     if (m_held)

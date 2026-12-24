@@ -4,6 +4,7 @@
 #include "MountedGun.h"
 #include "GameObject.h"
 #include "Level.h"
+#include "seats/SeatGunner.h"
 #include "xrSound/SoundTypes.h"
 
 void CMountedGun::LoadGun(LPCSTR section, CBoneMount& mount)
@@ -14,6 +15,16 @@ void CMountedGun::LoadGun(LPCSTR section, CBoneMount& mount)
     m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, HudSoundUse(SOUND_TYPE_WEAPON_SHOOTING, "shot"));
     m_sounds.LoadAround(pSettings, section, "snd_shoot", "sndShot");
     m_cartridge.Load(def.ammo, 0);
+}
+
+SeatGun CMountedGun::seat_gun(const Fvector& wanted) const
+{
+    const Fmatrix& muzzle = m_gun_mount->muzzle();
+    return {.muzzle = muzzle.c,
+        .barrel = muzzle.k,
+        .wanted = wanted,
+        .carried = m_gun_mount->carried(),
+        .bullet_speed = m_stats.bullet_speed};
 }
 
 void CMountedGun::UpdateGun(const float dt, const bool held)

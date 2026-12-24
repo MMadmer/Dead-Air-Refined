@@ -134,6 +134,8 @@ public:
     virtual void lead_view(Seat& /*seat*/, CCameraBase& /*view*/) {}
     // The weapon of the seat; false: there is none.
     virtual bool gun(const Seat& /*seat*/, SeatGun& /*gun*/) const { return false; }
+    // Its mount lets it be turned to a point.
+    [[nodiscard]] virtual bool gun_reaches(const Seat& /*seat*/, const Fvector& /*point*/) const { return true; }
     [[nodiscard]] virtual Fvector velocity_at(const Fvector& point) const;
 
     // The object goes to another level with the player who sits on it, and the base save names it as his.
