@@ -23012,6 +23012,7 @@ _again:
     int len = te - start;
     if (last_char == ';') {
       bool matched = utf8iterator_maybe_consume_match(input, start, len, true);
+      (void) matched;
       assert(matched);
       return true;
     } else if (is_in_attribute && (*te == '=' || isalnum(*te))) {
@@ -23026,6 +23027,7 @@ _again:
       add_named_reference_error(
           parser, input, GUMBO_ERR_NAMED_CHAR_REF_WITHOUT_SEMICOLON, bad_ref);
       bool matched = utf8iterator_maybe_consume_match(input, start, len, true);
+      (void) matched;
       assert(matched);
       return false;
     }

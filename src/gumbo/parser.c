@@ -17,6 +17,7 @@
 #include <assert.h>
 #include <ctype.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -744,7 +745,7 @@ static GumboInsertionMode get_current_template_insertion_mode(
   if (template_insertion_modes->length == 0) {
     return GUMBO_INSERTION_MODE_INITIAL;
   }
-  return (GumboInsertionMode)
+  return (GumboInsertionMode) (intptr_t)
       template_insertion_modes->data[(template_insertion_modes->length - 1)];
 }
 
@@ -4067,6 +4068,7 @@ GumboOutput* gumbo_parse_with_options(
     }
 
     ++loop_count;
+    (void) loop_count;
     assert(loop_count < 1000000000);
 
   } while ((token.type != GUMBO_TOKEN_EOF || state->_reprocess_current_token) &&
