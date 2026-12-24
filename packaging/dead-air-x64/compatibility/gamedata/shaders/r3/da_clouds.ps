@@ -13,7 +13,7 @@
 //   2/3 - the volumetric march (da_clouds_march.ps) upsampled from half resolution.
 Texture2D s_cloud_map;
 Texture2D s_clouds;
-uniform float4 da_cloud_debug; // x: 0 off, 1 transmittance, 2 raw colour
+static const float4 da_cloud_debug = da_frame.da_cloud_debug; // x: 0 off, 1 transmittance, 2 raw colour
 
 struct v2p
 {

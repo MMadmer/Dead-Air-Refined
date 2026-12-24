@@ -5,6 +5,7 @@
 
 #include "da_light_units.h"
 #include "da_velocity.h"
+#include "shared\frame_constants.h"
 
 //	contrast function
 float Contrast(float Input, float ContrastPower)
@@ -22,14 +23,14 @@ float Contrast(float Input, float ContrastPower)
 // A zero constant (a shader where it is not bound) reproduces the old behaviour exactly: the
 // white point falls back to 1.7 and the luminance share stays zero.
 // y = white point, z = luminance-tonemap share, w = late-desaturation power.
-uniform float4 da_tonemap_params;
+static const float4 da_tonemap_params = da_frame.da_tonemap_params;
 
 // Colour grade (da_grade_params, bound in r2.cpp), applied to the tonemapped value, so it sees
 // display-range colour and never touches the HDR bloom source. x = saturation, y = an extra
 // saturation factor for green-dominant colour, z = the pull of green toward olive (a share of
 // the green channel handed to red), w = contrast around linear middle grey. A zero constant
 // leaves the frame as it was.
-uniform float4 da_grade_params;
+static const float4 da_grade_params = da_frame.da_grade_params;
 
 float3 da_grade( float3 c )
 {
@@ -82,7 +83,7 @@ void tonemap( out float4 low, out float4 high, float3 rgb, float scale)
 
 // Foliage albedo knobs (bound in r2.cpp): .x gloss multiplier shifted by one (0 = constant
 // not bound, keep stock), .z vibrance, .w debleach strength. Used by deffer_base_aref_*.
-uniform float4 da_foliage;
+static const float4 da_foliage = da_frame.da_foliage;
 
 // Kills BRIGHT AND COLOURLESS: a bleached branch has high luminance at near-zero saturation,
 // green needles have saturation and stay untouched - unlike a flat darkening that would

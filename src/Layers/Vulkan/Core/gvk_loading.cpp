@@ -1000,15 +1000,14 @@ struct Program
         Extra, // a texture the .s names
         Blank, // a texture nothing gives: reads as zero, as an unbound one does in Direct3D
         Sampler,
-        Globals, // $Globals, filled by name
-        Zero, // another constant buffer: zeros
+        Constants, // a constant buffer, filled by name
     };
     struct Slot
     {
         u32 binding;
         VkDescriptorType type;
         Role role;
-        u32 index; // Extra: the texture; Sampler: 0 clamp, 1 wrap, 2 point
+        u32 index; // Extra: the texture; Sampler: 0 clamp, 1 wrap, 2 point; Constants: where they start
         u32 size; // a constant buffer's bytes
     };
     struct Var
@@ -1022,15 +1021,15 @@ struct Program
     VkPipelineLayout layout{};
     VkPipeline pipeline{};
     xr_vector<Slot> slots;
-    xr_vector<u8> globalsData;
+    xr_vector<u8> constants; // of every buffer, one after another
     xr_vector<Var> vars;
     xr_vector<Texture> extras;
 
     void set(pcstr name, const Fvector4& v)
     {
         for (const Var& var : vars)
-            if (var.name == name && var.offset < globalsData.size())
-                memcpy(&globalsData[var.offset], &v, std::min<size_t>({ size_t(var.size), sizeof(v), globalsData.size() - var.offset }));
+            if (var.name == name && var.offset < constants.size())
+                memcpy(&constants[var.offset], &v, std::min<size_t>({ size_t(var.size), sizeof(v), constants.size() - var.offset }));
     }
 };
 
@@ -1434,17 +1433,13 @@ private:
                 if (cb != ps.cbuffers.end())
                 {
                     slot.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+                    slot.role = Program::Role::Constants;
                     slot.size = std::max(cb->size, 16u);
-                    if (cb->name == "$Globals" && program->globalsData.empty())
-                    {
-                        slot.role = Program::Role::Globals;
-                        program->globalsData.assign(slot.size, 0);
-                        for (const gs::Member& m : cb->members)
-                            if (m.parent < 0)
-                                program->vars.push_back({ m.name.c_str(), m.offset, m.size });
-                    }
-                    else
-                        slot.role = Program::Role::Zero;
+                    slot.index = u32(program->constants.size());
+                    program->constants.resize(slot.index + slot.size);
+                    for (const gs::Member& m : cb->members)
+                        if (m.parent < 0)
+                            program->vars.push_back({ m.name.c_str(), slot.index + m.offset, m.size });
                 }
             }
             else if (r.kind == gs::ResourceKind::Texture && r.dimension == gs::Dimension::Texture2D)
@@ -1860,16 +1855,12 @@ private:
             }
             case Program::Role::Blank: images[n].imageView = m_blank.view; break;
             case Program::Role::Sampler: images[n].sampler = slot.index == 2 ? m_point : slot.index == 1 ? m_wrap : m_clamp; break;
-            case Program::Role::Globals:
-            case Program::Role::Zero:
+            case Program::Role::Constants:
             {
                 Span s;
                 if (!m_gpu.alloc(*m_gpu.frameArena, slot.size, m_gpu.uniformAlign, s))
                     return;
-                if (slot.role == Program::Role::Globals)
-                    memcpy(s.data, p->globalsData.data(), std::min<size_t>(slot.size, p->globalsData.size()));
-                else
-                    memset(s.data, 0, slot.size);
+                memcpy(s.data, p->constants.data() + slot.index, slot.size);
                 buffers[n] = { s.buffer, s.offset, slot.size };
                 w.pBufferInfo = &buffers[n];
                 break;

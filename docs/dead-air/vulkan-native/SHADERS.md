@@ -29,6 +29,28 @@ Two facts read differently on purpose, and the render code takes them as they ar
   `parseConstants` treats BOOL and INT alike (4 bytes, set with an integer).
 - **`min16float` reads as `float`** with `RelaxedPrecision`; the layout is a float's in both.
 
+### 1.1 Where a constant lies
+
+The render code binds every constant by its name, in whichever buffer the reflection finds it. The game's shaders put
+them where their rate is:
+
+| Rate | Buffer | Set by |
+|---|---|---|
+| frame | `da_frame` (`shared\frame_constants.h`) | setups of the frame's rate, once an epoch in a context |
+| view | `da_view` (the same file) | the view and the projection of the context, setups of the view's rate |
+| pass | the shader's own uniforms (`$Globals`), `dynamic_light` | the pass, by hand |
+| draw | `dynamic_transforms`, `shader_params`, the arrays of instances | the draw |
+
+- `da_frame` and `da_view` have one layout in every shader, so they are one buffer of a context each: a pass that reads
+  a member nobody has read this epoch adds it, every other pass finds it there. A member no code reads costs nothing.
+- A header gives a member the name shaders know: `static const float4 da_fog = da_frame.da_fog;`, for an array or a
+  matrix `#define da_ice_holes da_frame.da_ice_holes`.
+- A new constant of the frame that several shaders read is a member of the block, a name in the header it belongs to and
+  a setup (`R_frame_setup`) under that name. One that a single shader reads stays a uniform of the shader.
+- A value a pass sets by hand is no member. The combine pass is the exception (`L_ambient`, `fog_color`): the setups give
+  the members back at the next table.
+- A mod's shader declares what it reads as a uniform or in a buffer of its own, under any of these names, and gets it.
+
 ## 2. Registers and bindings
 
 One descriptor set per stage; inside it a binding range per register class (`gvk_shader.h`):

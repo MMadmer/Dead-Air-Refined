@@ -108,6 +108,8 @@ The parts of the layer that are already native and proven:
   context takes the frame's and the view's values once in their epoch (`ConstantEpoch`), whatever number of tables name
   it; a value set by hand over such a constant is given back by the setup at the next table. What the frame's constants
   are made from is settled before the frame begins, and `ConstantEpoch::frame_changed()` follows a change within it.
+- The constants of the shaders lie by that rate (SHADERS.md, 1.1): one block of the frame and one of the view for all of
+  the game's shaders, the blocks of a draw, and a shader's own uniforms for what its pass sets.
 
 ### 5.2 Step A: the interface under its own names (done)
 

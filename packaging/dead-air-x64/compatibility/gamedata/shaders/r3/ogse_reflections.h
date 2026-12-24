@@ -1,6 +1,9 @@
 #pragma hlsl 2021
 #ifndef OGSE_REFLECTIONS_H
 #define OGSE_REFLECTIONS_H
+
+#include "shared\frame_constants.h"
+
 // [DA_PORT] Water/puddle SSR. The ray-march is ported from IX-Ray 1.6 (STCoP)
 // gamedata/shaders/d3d11/reflections.hlsli (FastViewReflectionsSSR + BinaryRefinementHUD):
 // the ray start and end are projected to screen space, the stride is clipped to the screen
@@ -55,7 +58,7 @@
 #define SSR_THICKNESS_REL	0.01	// relative |dz|/z acceptance of the refined hit
 #define SSR_Z_NEAR_LIMIT	0.2		// metres: never march the ray closer to the camera than this
 
-uniform float4		screen_res;
+static const float4 screen_res = da_frame.screen_res;
 
 static const float2 resolution = screen_res.xy;
 static const float2 inv_resolution = screen_res.zw;

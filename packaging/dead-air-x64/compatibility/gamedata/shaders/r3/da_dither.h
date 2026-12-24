@@ -11,13 +11,13 @@
 #define DA_DITHER_H
 
 #include "da_sampling.h"
+#include "shared\frame_constants.h"
 
-// x: 1 while a temporal filter resolves the frame (r2.cpp).
-uniform float4 da_dither;
-
+// da_dither.x: 1 while a temporal filter resolves the frame (r2.cpp). It is read where it is asked for and has no name
+// outside: the traced passes include this file and have no block of the frame.
 bool da_dither_resolved()
 {
-	return da_dither.x > 0.5f;
+	return da_frame.da_dither.x > 0.5f;
 }
 
 // pix: the pixel, its frame's turn added.

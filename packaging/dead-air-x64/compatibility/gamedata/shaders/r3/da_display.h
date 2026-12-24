@@ -12,6 +12,7 @@
 #include "da_bloom.h"
 #include "da_local_exposure.h"
 #include "da_night_vision.h"
+#include "shared\frame_constants.h"
 
 // The brightest the scene gets before the film curve, which makes 0.804 of it: what the scene's targets hold
 // (CRenderTarget::kSceneFormat). An upscaler's reconstruction overshoots it. A higher ceiling shows more of the curve's
@@ -19,7 +20,7 @@
 #define DA_SCENE_CEILING	1.0f
 
 // x = 1/gamma, y = brightness/2, z = contrast/2, w = 1 when no hardware ramp applies them (windowed, borderless).
-uniform float4 da_gamma;
+static const float4 da_gamma = da_frame.da_gamma;
 
 // 128x128, two independent tiles of blue noise (gtao_noise.h).
 Texture2D<float2> s_blue_noise;

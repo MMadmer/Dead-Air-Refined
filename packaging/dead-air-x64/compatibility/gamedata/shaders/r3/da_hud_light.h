@@ -13,7 +13,7 @@
 // screen-space march toward each local light was tried and read as a dotted contact band.
 #include "da_first_person.h"
 
-uniform float4 da_hud_light;   // HorzTan, VertTan, 2*HorzTan/w, 2*VertTan/h
+static const float4 da_hud_light = da_frame.da_hud_light;   // HorzTan, VertTan, 2*HorzTan/w, 2*VertTan/h
 // da_hud_light2 (da_first_person.h): y enabled, z normal offset (m)
 
 bool da_hud_pixel(float2 pos2d, float view_z)

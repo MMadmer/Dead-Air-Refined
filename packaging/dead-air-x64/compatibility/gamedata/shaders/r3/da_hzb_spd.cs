@@ -12,7 +12,9 @@
 #ifdef DA_HZB_RANGE
 #define DA_HZB_VALUE float2		// x the nearest depth, y the farthest
 #define DA_HZB_NONE float2(1.0f, 0.0f)
-uniform float4	da_hud_light2;	// x the depth the first-person slice ends at (da_first_person.h)
+#include "shared\frame_constants.h"
+
+static const float4 da_hud_light2 = da_frame.da_hud_light2;	// x the depth the first-person slice ends at (da_first_person.h)
 float2	taken	(float d)				{ return d < da_hud_light2.x ? DA_HZB_NONE : d.xx; }
 float2	joined	(float2 a, float2 b)	{ return float2(min(a.x, b.x), max(a.y, b.y)); }
 #else

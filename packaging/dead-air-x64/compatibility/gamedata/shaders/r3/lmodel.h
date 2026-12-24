@@ -27,7 +27,7 @@
 // stock's sheen.
 // da_spec (cl_da_spec): x 1 = this model (0 = the stock lobe), y f0 per unit of gloss, z its ceiling, w smoothness per
 // unit of gloss.
-uniform float4 da_spec;
+static const float4 da_spec = da_frame.da_spec;
 
 bool da_spec_ggx_on(float m) { return da_spec.x > 0.5f && !da_is_foliage(m) && !da_is_snowy(m); }
 

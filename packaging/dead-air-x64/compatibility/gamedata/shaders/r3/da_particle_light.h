@@ -19,8 +19,8 @@ uniform float4 da_particle_light;
 // The scene's light terms as combine_1 takes them: the sun light's colour (w: the clouds' share of it); the sky's
 // tint (w: the weathers' blend); the ambient.
 uniform float4 da_particle_sun;
-uniform float4 da_particle_env;
-uniform float4 da_particle_amb;
+static const float4 da_particle_env = da_frame.da_particle_env;
+static const float4 da_particle_amb = da_frame.da_particle_amb;
 TextureCube env_s0;
 TextureCube env_s1;
 

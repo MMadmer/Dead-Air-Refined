@@ -1,7 +1,9 @@
 #pragma hlsl 2021
 	Texture2D 			s_distort;
 
-uniform float4		screen_res;
+#include "shared\frame_constants.h"
+
+static const float4 screen_res = da_frame.screen_res;
 uniform float4 		e_barrier;	// x=norm(.8f), y=depth(.1f), z=clr
 uniform float4 		e_weights;	// x=norm, y=depth, z=clr
 uniform float4 		e_kernel;	// x=norm, y=depth, z=clr
