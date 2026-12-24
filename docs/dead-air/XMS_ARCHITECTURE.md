@@ -640,19 +640,23 @@ visuals and draw what the views list, so they need nothing. The vegetation's cen
 shrubs and trees, the reeds, the trees' bake) is taken before any piece attaches: a piece's bushes and
 trees draw as models.
 
-**Streaming.** A manager looks at the distances every 8 frames: a piece is wanted while the camera is
-nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.25 times that, after
-5 seconds attached at least. The files are read, checked and the device buffers made by the loaders
-(ASSETS.md), the nearest piece first; its textures come over them too, and a visual is drawn once its
-textures are there; the shaders and visuals are made at the safe point, and the pieces that
-were read are made together - when no other is waiting to be read, when eight wait, or after thirty
-frames - because every change of the tree makes the ray tracing scene and the
-lamps' caches again: a far plane that moved is a few such changes, not one a frame. `stream = false` and the
-console's `r__pieces_stream 0` load the pieces with the level (`CRender::level_Load`'s step after the
-vegetation's census, before the clusters) and keep them; the streamed ones the
-camera can reach when the level starts are loaded in its first frame, all at once, so the level never
-starts with a hole. `level_Unload` lets go of what is still asked for and frees every piece before the level's
-own tables. A level without pieces pays one pointer test a frame.
+**Streaming.** A manager looks at the distances every 8 frames: a piece is wanted while the camera
+is nearer than the weather's far plane plus its radius plus 50 m, and leaves at 1.25 times that,
+after 5 seconds attached at least. The distance is the least the camera comes to on the way it goes
+while a piece is read (`PieceApproach`: its speed, and the time pieces have lately taken to come),
+so whoever drives is asked for more of what lies ahead than whoever stands. The files are read,
+checked and the device buffers made by the loaders (ASSETS.md): what should be in the picture
+already first, then the nearest by that distance, and a piece that waits moves forward as the camera
+comes; its textures come over them too, and a visual is drawn once its textures are there; the
+shaders and visuals are made at the safe point, and the pieces that were read are made together -
+when no other is waiting to be read, when eight wait, or after thirty frames - because every change
+of the tree makes the ray tracing scene and the lamps' caches again: a far plane that moved is a few
+such changes, not one a frame. `stream = false` and the console's `r__pieces_stream 0` load the
+pieces with the level (`CRender::level_Load`'s step after the vegetation's census, before the
+clusters) and keep them; the streamed ones the camera can reach when the level starts are loaded in
+its first frame, all at once, so the level never starts with a hole. `level_Unload` lets go of what
+is still asked for and frees every piece before the level's own tables. A level without pieces pays
+one pointer test a frame.
 
 The log: `* [pieces] <level>: N piece(s) found, M streamed`; `* [pieces] <module>/<piece>: attached,
 V visual(s), R root(s), B buffer(s), T texture(s), task X ms, safe point Y ms`; `* [pieces]
