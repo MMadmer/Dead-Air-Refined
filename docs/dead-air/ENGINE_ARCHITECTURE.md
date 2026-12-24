@@ -125,7 +125,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the first-person hands, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
-| Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
+| Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
 | End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
@@ -426,8 +426,10 @@ since the last pose, that one is read again: a person who stands far away is pos
 begins to run in every frame, and there is no distance or rate to set. The motions, their ends and their marks go on in
 every frame, and the game gets the exact pose whenever it asks outside the reading of the frame. That pose is made on the
 primary thread, limbs and all, so an object asks for it in its turn only when it cannot do with the last one. Else it reads
-the last one and asks for the next (`IKinematics::AskPose`), which the jobs of the phase Pose make with the others: a
-weapon goes along with the hands that carry it like that, and wants the exact place of its muzzle for a shot or a sound.
+the last one and asks for the next (`IKinematics::AskPose`), which the jobs of the phase Pose make with the others. What
+has to be exact follows them in the same phase: a firearm goes along with the hands of the last pose in its turn and
+settles in the new ones, with its sounds, from the queue `GameFrame::carried`, ahead of the picture. Only a shot wants its
+muzzle at once.
 
 **The motions of a skeleton are mixed four bones at a time** (`poses::mix`, `src/xrCore/Animation/MotionMix.h`). The bones
 that take part in the same motions are an area; an area is split when a motion starts on a part of it and joined when the

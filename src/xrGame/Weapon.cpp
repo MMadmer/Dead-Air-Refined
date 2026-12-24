@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "Weapon.h"
+#include "frame_systems.h"
 #include "game_cl_base.h"
 #include "ParticlesObject.h"
 #include "entity_alive.h"
@@ -191,6 +192,13 @@ void CWeapon::follow_hands()
 {
     if (Device.dwFrame != dwXF_Frame)
         put_in_hands(false);
+    GameFrame::carried.add<&CWeapon::settle_in_hands>(this);
+}
+
+void CWeapon::settle_in_hands()
+{
+    UpdateXForm();
+    m_sounds.SetPosition(get_LastFP());
 }
 
 void CWeapon::put_in_hands(const bool pose_now)
@@ -264,7 +272,6 @@ void CWeapon::UpdateFireDependencies_internal()
 
         if (GetHUDmode())
         {
-            follow_hands();
             HudItemData()->setup_firedeps(m_current_firedeps);
             VERIFY(_valid(m_current_firedeps.m_FireParticlesXForm));
         }
@@ -409,6 +416,7 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
 
 void CWeapon::net_Destroy()
 {
+    GameFrame::carried.cancel<&CWeapon::settle_in_hands>(this);
     ResetScopeDofRadius();
 
     ParkFoulingState();

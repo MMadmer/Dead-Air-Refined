@@ -434,12 +434,13 @@ private:
     firedeps m_current_firedeps;
 
     void put_in_hands(bool pose_now);
+    void settle_in_hands();
 
 protected:
     virtual void UpdateFireDependencies_internal();
     virtual void UpdatePosition(const Fmatrix& transform); //.
     virtual void UpdateXForm();
-    // Goes along with whoever carries it, by the hands of the last pose, and leaves the next one to the jobs.
+    // In its turn it goes along with the hands of the last pose; it settles in them once the jobs have made the next one.
     void follow_hands();
     virtual void UpdateHudAdditonal(Fmatrix&);
     IC void UpdateFireDependencies()

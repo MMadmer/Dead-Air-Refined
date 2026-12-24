@@ -22,6 +22,9 @@ extern WorkQueue creatures; // hands, voices and paths; the key is the creature
 extern WorkQueue bullets; // their flight, and the waves of the blasts
 extern WorkQueue level_sounds;
 
+// What is in somebody's hands and settles in them as soon as they are posed, ahead of the picture and of that line.
+extern WorkQueue carried;
+
 // The ways of the creatures: found in their queue, handed out at the end of the frame.
 extern Nav::Service paths;
 

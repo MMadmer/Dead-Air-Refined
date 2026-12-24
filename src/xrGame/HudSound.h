@@ -73,7 +73,6 @@ public:
     void LoadSound(LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive = false, int type = sg_SourceType,
         const CInifile& ini = *pSettings);
 
-    bool playing();
     // Moves what plays in the world.
     void SetPosition(const Fvector& pos);
     void StopAllSounds();
