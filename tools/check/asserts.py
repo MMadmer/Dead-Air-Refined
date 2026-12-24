@@ -30,7 +30,7 @@ LOOKS = set("""client_spawn_manager registered_object_to_destroy RenderActiveIte
 StopAtEnd""".split())
 
 # What another lane's branch mends: the file and what is told of it. A row goes when that work is merged.
-OWED = {("src/xrUICore/XML/UITextureMaster.cpp", "lets FindItem change info")}
+OWED: set[tuple[str, str]] = set()
 
 WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
 ALIAS = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+VERIFY\w*[ \t]*$", re.M)
