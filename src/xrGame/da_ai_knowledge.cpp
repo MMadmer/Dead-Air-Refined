@@ -447,7 +447,7 @@ bool see_me_line(KnowState& state, const CEntityAlive& enemy, const Fvector& eye
         return same ? state.see_me_los : true;
     state.see_me_target = enemy.ID();
     state.see_me_time = time;
-    state.see_me_los = Sense::los(eye, head, &enemy);
+    state.see_me_los = Sense::los(eye, head);
     return state.see_me_los;
 }
 

@@ -60,7 +60,7 @@
 #include "doors_actor.h"
 #include "xrEngine/GameFont.h"
 #include "object_handler_planner_impl.h"
-#include "ai/perception/sight.h"
+#include "ai/perception/transparency.h"
 
 CActor* g_debug_actor = nullptr;
 

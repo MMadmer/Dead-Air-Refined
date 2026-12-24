@@ -1802,6 +1802,8 @@ target_sources(xrGame PRIVATE
     ai/perception/eye.h
     ai/perception/sight.cpp
     ai/perception/sight.h
+    ai/perception/transparency.cpp
+    ai/perception/transparency.h
     ai/phantom/phantom.cpp
     ai/phantom/phantom.h
     ai/stalker/ai_stalker_cover.cpp
