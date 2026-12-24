@@ -871,9 +871,8 @@ void CPHShell::UpdateRoot()
 Fmatrix& CPHShell::get_animation_root_matrix(Fmatrix& m) { return m; }
 void CPHShell::InterpolateGlobalTransform(Fmatrix* m)
 {
-
     for (auto& it : elements)
-        it->InterpolateGlobalTransform(&it->mXFORM);
+        it->follow_body();
 
     m->set(root_element().mXFORM);
 

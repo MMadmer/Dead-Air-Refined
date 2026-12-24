@@ -723,9 +723,20 @@ void CPHElement::InterpolateGlobalTransform(Fmatrix* m)
     m_body_interpolation.InterpolateRotation(*m);
     m_body_interpolation.InterpolatePosition(m->c);
     MulB43InverceLocalForm(*m);
-    m_flags.set(flUpdate, FALSE);
+    m_flags.set(flUpdate | flStands, FALSE);
     VERIFY(_valid(*m));
 }
+
+void CPHElement::follow_body()
+{
+    // Whatever moves a body leaves flUpdate behind.
+    const bool sleeps = !m_flags.test(flUpdate) && !dBodyIsEnabled(m_body);
+    if (sleeps && m_flags.test(flStands))
+        return;
+    InterpolateGlobalTransform(&mXFORM);
+    m_flags.set(flStands, sleeps);
+}
+
 void CPHElement::GetGlobalTransformDynamic(Fmatrix* m) const
 {
     PHDynamicData::DMXPStoFMX(dBodyGetRotation(m_body), dBodyGetPosition(m_body), *m);
