@@ -5379,7 +5379,7 @@ Paths are inside the module, in any folder. A layer is told by its file:
 | --- | --- |
 | `.dds`, `.seq`, `.gif`, `.ogm`, `.mp4`, `.webm`, `.wmv` | a picture, a sequence, a GIF or a video (see *A texture that moves* above) |
 | `.s` (and the `.ps` of the same name beside it) | a shader, with the constants of *A shader of a mod's* above; give it a name of its own, the shaders of all modules share one list |
-| `.html`, `.htm` | a page drawn once into a picture, its transparency kept: HTML and CSS without scripts, nothing from the network; pictures and style sheets next to the page or below it. `title.eng.html` beside `title.html` is the English player's. A CSS pixel is a pixel of a 1080-line screen |
+| `.html`, `.htm` | a page drawn once into a picture, its transparency kept: HTML and CSS without scripts, nothing from the network; pictures and style sheets next to the page or below it, 64 style sheets at most with the imported ones. `title.eng.html` beside `title.html` is the English player's. A CSS pixel is a pixel of a 1080-line screen |
 
 **Who gives way.** Screens and music are decided apart, per surface: the loading screen, the main menu and the pause
 menu each have their own. A screen is taken from the first of these pools that holds one:
