@@ -95,6 +95,10 @@ needs, and that is the only order there is besides the main line's own. `CLevel:
   calls `drop` first: it waits for what is under way. `IRender::level_Unload` takes down whatever part of a level there is.
 - Models of the objects that will stand round the player are announced to the loaders (ASSETS.md) once the level's shaders are
   there, and wait for the first updates of the level.
+- `-load_serial` does the same table on the main line's thread alone, in one order. A level that is wrong only without it has a
+  step that does not name all it needs. The level is the same both ways: the pieces of the store of cooked data are named by
+  what they were made of - the collision, the nodes of the AI, the trees, the ranges of the visuals - so after a load of each
+  kind `dar_cooked` says that the second one made nothing.
 
 The log says what a loading took: `[loading] done in S s` with the sums of both lanes, a line for every step of ten milliseconds and
 more (from when to when, how long, how long the main line waited for its needs), `[loading] what it waited for` - the chain
@@ -438,7 +442,10 @@ what it has met already: a thing behind that is told by its bounds, and nobody p
 are a `SkeletonCollider` (`src/xrEngine/SkeletonCollider.h`): they lie in the world, so the ray is the same for all of them; it
 is tested against the box around the body, then against the balls around the shapes, four at a time, then against the
 shapes it may touch. Those last tests alone decide the bone and the distance. The poses that are only read have one set
-of shapes: the first who asks makes it and publishes it, and everybody else reads it without a lock.
+of shapes: the first who asks makes it and publishes it, and everybody else reads it without a lock. They are not made
+ahead for everybody a ray may meet: which bodies those are is known only as the ray goes, and most are told by their
+bounds. The many rays of a frame go together where they are asked for, the eyes' in `Perception::Sight` and the bullets' in
+the lanes of `CBulletManager`; there is no queue of rays in between that would answer a frame later.
 
 **The solver of the physics is `xrPhysics`' own.** The build gives the headers of the library to no other module, so none of its types,
 macros or functions can be named outside. The rest of the engine knows shells, elements and joints (`PhysicsShell.h`), the

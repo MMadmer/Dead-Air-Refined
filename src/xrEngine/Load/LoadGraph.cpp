@@ -28,12 +28,13 @@ u64 microseconds_now()
 xr_string called(pcstr name) { return xr_string("'") + name + "'"; }
 } // namespace
 
-void Graph::begin(Screen screen)
+void Graph::begin(Screen screen, const bool serial)
 {
     VERIFY(!m_active);
     drop();
     m_screen = std::move(screen);
     m_given_up = false;
+    m_serial = serial;
     m_began = microseconds_now();
 }
 
@@ -147,21 +148,28 @@ bool Graph::ready(const u16 index) const
         std::ranges::all_of(m_entries, [](const Entry& entry) { return entry.step.lane != Lane::Beside || entry.stage == Stage::Done; });
 }
 
-// The steps beside the main line that may begin, under way from now on: send() follows. The lock is the caller's.
-xr_vector<u16> Graph::take_ready()
+// The first step beside the main line that may begin, under way from now on, or none. The lock is the caller's.
+u16 Graph::take_next()
 {
-    xr_vector<u16> steps;
-    if (m_given_up)
-        return steps;
-    for (u16 i = 0; i < m_entries.size(); ++i)
+    for (u16 i = 0; !m_given_up && i < m_entries.size(); ++i)
     {
         Entry& entry = m_entries[i];
         if (entry.step.lane != Lane::Beside || entry.stage != Stage::Waiting || !ready(i))
             continue;
         entry.stage = Stage::UnderWay;
         ++m_under_way;
-        steps.push_back(i);
+        return i;
     }
+    return NONE;
+}
+
+// All of them that are for jobs: send() follows.
+xr_vector<u16> Graph::take_ready()
+{
+    xr_vector<u16> steps;
+    if (!m_serial)
+        for (u16 next = take_next(); next != NONE; next = take_next())
+            steps.push_back(next);
     return steps;
 }
 
@@ -216,6 +224,14 @@ void Graph::await(const u16 index)
     std::unique_lock lock(m_lock);
     while (!ready(index))
     {
+        if (const u16 next = m_serial ? take_next() : NONE; next != NONE)
+        {
+            lock.unlock();
+            perform(next);
+            m_screen.draw();
+            lock.lock();
+            continue;
+        }
         R_ASSERT3(m_under_way, "The loading stands: nobody does what a step needs", m_entries[index].step.name);
         m_changed.wait_for(lock, DRAW_EVERY);
         lock.unlock();

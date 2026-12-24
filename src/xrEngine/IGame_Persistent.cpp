@@ -348,7 +348,8 @@ xray::load::Graph& IGame_Persistent::LoadPlan()
             // program's loop.
             SDL_PumpEvents();
             LoadPump();
-        }});
+        }},
+        !!strstr(Core.Params, "-load_serial"));
     m_loading.add({.name = LEVEL_KNOWN, .lane = xray::load::Lane::Mark});
     return m_loading;
 }
