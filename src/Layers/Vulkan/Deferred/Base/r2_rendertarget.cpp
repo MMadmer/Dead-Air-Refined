@@ -229,13 +229,19 @@ CRenderTarget::CRenderTarget()
         const bool upscale = da_upscaler_active();
         const u32 dw = Device.dwWidth, dh = Device.dwHeight;
         u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
+        const bool hdr = HW.OutputIsHdr();
         rt_Base.resize(HW.BackBufferCount);
         for (u32 i = 0; i < HW.BackBufferCount; i++)
         {
             string32 temp;
             xr_sprintf(temp, "%s%u", r2_RT_base, i);
-            rt_Base[i].create(temp, dw, dh, HW.Caps.fTarget, 1, { CRT::CreateBase });
+            if (hdr)
+                rt_Base[i].create(temp, dw, dh, gvk::FMT_A16B16G16R16F, 1);
+            else
+                rt_Base[i].create(temp, dw, dh, HW.Caps.fTarget, 1, { CRT::CreateBase });
         }
+        if (hdr)
+            rt_Output.create(r2_RT_output "0", dw, dh, HW.Caps.fTarget, 1, { CRT::CreateBase });
         rt_Base_Depth.create(r2_RT_base_depth, dw, dh, HW.Caps.fDepth, 1, { CRT::CreateBase });
 
         // An upscaler reads the scene depth while the base depth is written from it, so the two are
@@ -304,7 +310,7 @@ CRenderTarget::CRenderTarget()
         rt_Color.create(r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, 1);
         rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, 1);
 
-        // generic(LDR) RTs
+        // generic RTs
         rt_Generic_0.create(r2_RT_generic0, w, h, kSceneFormat, 1);
         rt_Generic_1.create(r2_RT_generic1, w, h, gvk::FMT_A8R8G8B8, 1);
         rt_Generic.create(r2_RT_generic, w, h, kSceneFormat, 1);
@@ -332,13 +338,13 @@ CRenderTarget::CRenderTarget()
         // forward passes painted over the opaque scene take the current frame's weight).
         // Streamline's Vulkan side has no R8_UNORM among the formats it describes images by.
         rt_Reactive.create(r2_RT_reactive, w, h, gvk::FMT_R16F, 1);
-        // The upscale slot (da_upscaler.h): the upscaler's output, and the display-size frame combine_2
-        // and the flares draw into for phase_pp.
+        // The upscale slot (da_upscaler.h): the upscaler's output.
         if (upscale)
-        {
             rt_Upscaled.create(r2_RT_upscaled, dw, dh, gvk::FMT_A16B16G16R16F, 1, { CRT::CreateUAV });
-            rt_PostDisplay.create(r2_RT_post_display, dw, dh, gvk::FMT_A8R8G8B8, 1);
-        }
+        // The frame combine_2 and the flares draw into for phase_pp where rt_Color cannot hold it: an upscaler's is of
+        // the display's size, an HDR one goes above 1.
+        if (upscale || hdr)
+            rt_PostDisplay.create(r2_RT_post_display, dw, dh, hdr ? gvk::FMT_A16B16G16R16F : gvk::FMT_A8R8G8B8, 1);
         // The motion vectors: MRT 2 of the G-buffer on the frames that want them (see
         // phase_scene_begin), read by TAA, the upscalers and frame generation.
         rt_Velocity.create(r2_RT_velocity, w, h, gvk::FMT_G16R16F, 1);
@@ -585,15 +591,14 @@ CRenderTarget::CRenderTarget()
     s_menu.create("distort");
     g_menu.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
 
-    // Their counterparts over the display-size targets of the upscale slot (content scripts, so
-    // only when the archive carries them).
-    if (da_upscaler_active())
-    {
-        if (RImplementation.Resources->_lua_HasShader("da_postprocess_display"))
-            s_postprocess_display.create("da_postprocess_display");
-        if (RImplementation.Resources->_lua_HasShader("da_menu_display"))
-            s_menu_display.create("da_menu_display");
-    }
+    // Their counterparts over the display-size targets (content scripts, so only when the archive carries them).
+    if (rt_PostDisplay && RImplementation.Resources->_lua_HasShader("da_postprocess_display"))
+        s_postprocess_display.create("da_postprocess_display");
+    if (da_upscaler_active() && RImplementation.Resources->_lua_HasShader("da_menu_display"))
+        s_menu_display.create("da_menu_display");
+
+    if (rt_Output)
+        s_output.create("da_output");
 
     //
     dwWidth[RCache.context_id] = Device.dwWidth;

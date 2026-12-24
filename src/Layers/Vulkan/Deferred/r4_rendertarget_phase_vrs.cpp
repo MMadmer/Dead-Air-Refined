@@ -166,8 +166,6 @@ int da_vrs_effective_mode()
     return mode;
 }
 
-bool da_vrs_menu_pp() { return g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query(); }
-
 void da_vrs_print_stats(DaVrsTargets& s, gvk::Context* ctx, u32 slot)
 {
     gvk::MappedSubresource mapped{};
@@ -399,31 +397,25 @@ void da_vrs_rate_pass(CBackend& cmd_list)
     DaVrsTargets* s = da_vrs_state();
     if (!s)
         return;
-    int mode = 0;
-    gvk::Texture2D* image = nullptr;
-    if (!da_vrs_menu_pp())
+    int mode = da_vrs_effective_mode();
+    if (mode != s->logged_mode)
     {
-        mode = da_vrs_effective_mode();
-        if (mode != s->logged_mode)
-        {
-            Msg("* [vrs] mode %d (preset %d, override %d, force %d)", mode, ps_r__vrs, ps_r__vrs_override, ps_r__vrs_force);
-            s->logged_mode = mode;
-        }
-        // Targets of another render size than the frame's (a size change the targets have not
-        // followed yet) must not reach a pass: the frame shades 1x1 until they are recreated.
-        if (mode && (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight))
-        {
-            if (!s->size_logged)
-            {
-                Msg("~ [vrs] render size %ux%u, targets %ux%u: off until they are recreated", Device.dwRenderWidth,
-                    Device.dwRenderHeight, s->width, s->height);
-                s->size_logged = true;
-            }
-            mode = 0;
-        }
-        if (mode)
-            image = da_vrs_build_image(*s, cmd_list, mode);
+        Msg("* [vrs] mode %d (preset %d, override %d, force %d)", mode, ps_r__vrs, ps_r__vrs_override, ps_r__vrs_force);
+        s->logged_mode = mode;
     }
+    // Targets of another render size than the frame's (a size change the targets have not
+    // followed yet) must not reach a pass: the frame shades 1x1 until they are recreated.
+    if (mode && (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight))
+    {
+        if (!s->size_logged)
+        {
+            Msg("~ [vrs] render size %ux%u, targets %ux%u: off until they are recreated", Device.dwRenderWidth,
+                Device.dwRenderHeight, s->width, s->height);
+            s->size_logged = true;
+        }
+        mode = 0;
+    }
+    gvk::Texture2D* image = mode ? da_vrs_build_image(*s, cmd_list, mode) : nullptr;
     s->frame_mode = mode;
     s->frame_image = image;
     s->state_frame.store(Device.dwFrame, std::memory_order_release);
@@ -434,7 +426,7 @@ namespace
 void da_vrs_luma(CBackend& cmd_list, bool upscaled)
 {
     DaVrsTargets* s = da_vrs_state();
-    if (!s || da_upscaler_active() != upscaled || da_vrs_menu_pp() || !da_vrs_effective_mode())
+    if (!s || da_upscaler_active() != upscaled || !da_vrs_effective_mode())
         return;
     if (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight)
         return;
@@ -465,7 +457,7 @@ void da_vrs_debug_pass(CBackend& cmd_list)
         return;
     DaVrsTargets* s = da_vrs_state();
     gvk::Texture2D* image = da_vrs_frame_image();
-    if (!s || !s->s_debug || !image || da_vrs_menu_pp())
+    if (!s || !s->s_debug || !image)
         return;
     PIX_EVENT(phase_vrs_debug);
     // The frame's rates; the next rate pass reads the same image as its previous one.

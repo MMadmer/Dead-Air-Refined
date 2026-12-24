@@ -1904,8 +1904,8 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   `r2_fxaa`, `r__smaa` and `r__taa`, which a preset file must not set. A saved profile without an
   `r__aa` line takes the one its preset used to give, once. AMD FSR (`r__fsr`) and NVIDIA DLSS
   (`r__dlss`) replace anti-aliasing while either runs and switch each other off; frame generation
-  is `r__framegen`, the low latency mode `r__low_latency` (1.7.0): the player's own choices too,
-  which no preset touches. See `VULKAN_RENDERER.md` section 6 for the whole console contract.
+  is `r__framegen`, the low latency mode `r__low_latency` (1.7.0), the HDR output `r__hdr_output` with its two
+  levels (1.7.0, `OUTPUT_TRANSFORM.md` section 4): the player's own choices too, which no preset touches. See `VULKAN_RENDERER.md` section 6 for the whole console contract.
 - `appdata\qa_autoexec.ltx`, the measurement hook, still executes last of all.
 - Every node of the old basic and advanced pages is still in `ui_mm_opt.xml` and
   `ui_mm_opt_16.xml` (`tab_video`, `video_adv`), next to the new `video_page`. An addon that ships
@@ -1954,7 +1954,9 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
 
 - DXC's preprocessor reads the source with the engine's include rules and macros and compiles it as
   HLSL 2018 with row-major matrices, or as HLSL 2021 when the shader and every file it includes say
-  `#pragma hlsl 2021` in their first line, as the game's own do (mesh and amplification shaders are always 2021); constant buffers keep
+  `#pragma hlsl 2021` in their first line, as the game's own do (mesh and amplification shaders are always 2021). The
+  same line says that a pixel shader drawn into the scene writes linear light; one without it writes a display's colour,
+  as the original's did, and is converted (`OUTPUT_TRANSFORM.md`, section 3). Constant buffers keep
   Direct3D's packing and an explicit `register()` keeps its slot. The warnings FXC never printed
   (implicit conversions, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
 - Extra macros: `GRIZZLY_DXC=1`, `GRIZZLY_VULKAN=1`, `GRIZZLY_SPIRV=1`, `GRIZZLY_SM=66`,
@@ -2341,8 +2343,8 @@ What follows from it:
 
 ## Colour grade and foliage saturation
 
-The final combine applies a restrained, camera-like grade to the tonemapped value
-(`da_grade()` in `shaders/r3/common_functions.h`, constants from `da_grade_params`):
+The output transform (`OUTPUT_TRANSFORM.md`) applies a restrained, camera-like grade to the tonemapped value
+(`da_grade()` in `shaders/r3/da_tone.h`, constants from `da_grade_params`):
 
 ```
 r__grade_sat       0.9    ; saturation of everything
@@ -2355,8 +2357,8 @@ r__lod_sat         1.4    ; impostor saturation, kept in step with the crowns
 
 The grade is part of the look, not a quality tier: `xrRender_sync_preset_derived` re-applies
 these values on every start whatever the preset, and the console commands change them for the
-session only (they are never written to `user.ltx`). A zero `da_grade_params` constant - a
-shader that does not bind it - leaves the frame untouched, so archive shaders keep working.
+session only (they are never written to `user.ltx`). A zero `da_grade_params` constant leaves the
+frame untouched.
 
 Why these numbers. The foliage multiplier 1.6 came from the sibling engine, tuned for the old
 dull textures; the HD set carries its own saturation and 1.6 on top read as plastic greens.

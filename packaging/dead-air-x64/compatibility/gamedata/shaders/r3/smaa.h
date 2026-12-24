@@ -265,6 +265,9 @@ uniform float4 screen_res; // x=W, y=H, z=1/W, w=1/H
     #define SMAASampleLevelZeroOffset(tex, coord, offset) tex.SampleLevel(LinearSampler, coord, 0, offset)
     #define SMAASample(tex, coord) tex.Sample(LinearSampler, coord)
     #define SMAASamplePoint(tex, coord) tex.Sample(PointSampler, coord)
+    // The colour the edges are looked for in: the frame is linear light, the thresholds are of a toned picture. The
+    // cap keeps one very bright texel from hiding the edges beside it (the local contrast adaptation).
+    #define SMAASampleColor(tex, coord) float4(min(da_tone_channels(SMAASamplePoint(tex, coord).rgb), 2.0f), 1.0f)
     #define SMAASampleOffset(tex, coord, offset) tex.Sample(LinearSampler, coord, offset)
     #define SMAA_FLATTEN [flatten]
     #define SMAA_BRANCH [branch]
@@ -405,10 +408,10 @@ float2 SMAALumaEdgeDetectionPS(float2 texcoord,
 
     // Calculate lumas:
     float3 weights = float3(0.2126, 0.7152, 0.0722);
-    float L = dot(SMAASamplePoint(colorTex, texcoord).rgb, weights);
+    float L = dot(SMAASampleColor(colorTex, texcoord).rgb, weights);
 
-    float Lleft = dot(SMAASamplePoint(colorTex, offset[0].xy).rgb, weights);
-    float Ltop = dot(SMAASamplePoint(colorTex, offset[0].zw).rgb, weights);
+    float Lleft = dot(SMAASampleColor(colorTex, offset[0].xy).rgb, weights);
+    float Ltop = dot(SMAASampleColor(colorTex, offset[0].zw).rgb, weights);
 
     // We do the usual threshold:
     float4 delta;
@@ -422,16 +425,16 @@ float2 SMAALumaEdgeDetectionPS(float2 texcoord,
     }
 
     // Calculate right and bottom deltas:
-    float Lright = dot(SMAASamplePoint(colorTex, offset[1].xy).rgb, weights);
-    float Lbottom = dot(SMAASamplePoint(colorTex, offset[1].zw).rgb, weights);
+    float Lright = dot(SMAASampleColor(colorTex, offset[1].xy).rgb, weights);
+    float Lbottom = dot(SMAASampleColor(colorTex, offset[1].zw).rgb, weights);
     delta.zw = abs(L - float2(Lright, Lbottom));
 
     // Calculate the maximum delta in the direct neighborhood:
     float2 maxDelta = max(delta.xy, delta.zw);
 
     // Calculate left-left and top-top deltas:
-    float Lleftleft = dot(SMAASamplePoint(colorTex, offset[2].xy).rgb, weights);
-    float Ltoptop = dot(SMAASamplePoint(colorTex, offset[2].zw).rgb, weights);
+    float Lleftleft = dot(SMAASampleColor(colorTex, offset[2].xy).rgb, weights);
+    float Ltoptop = dot(SMAASampleColor(colorTex, offset[2].zw).rgb, weights);
     delta.zw = abs(float2(Lleft, Ltop) - float2(Lleftleft, Ltoptop));
 
     // Calculate the final maximum delta:
@@ -468,13 +471,13 @@ float2 SMAAColorEdgeDetectionPS(float2 texcoord,
 
     // Calculate color deltas:
     float4 delta;
-    float3 C = SMAASamplePoint(colorTex, texcoord).rgb;
+    float3 C = SMAASampleColor(colorTex, texcoord).rgb;
 
-    float3 Cleft = SMAASamplePoint(colorTex, offset[0].xy).rgb;
+    float3 Cleft = SMAASampleColor(colorTex, offset[0].xy).rgb;
     float3 t = abs(C - Cleft);
     delta.x = max(max(t.r, t.g), t.b);
 
-    float3 Ctop = SMAASamplePoint(colorTex, offset[0].zw).rgb;
+    float3 Ctop = SMAASampleColor(colorTex, offset[0].zw).rgb;
     t = abs(C - Ctop);
     delta.y = max(max(t.r, t.g), t.b);
 
@@ -488,11 +491,11 @@ float2 SMAAColorEdgeDetectionPS(float2 texcoord,
     }
 
     // Calculate right and bottom deltas:
-    float3 Cright = SMAASamplePoint(colorTex, offset[1].xy).rgb;
+    float3 Cright = SMAASampleColor(colorTex, offset[1].xy).rgb;
     t = abs(C - Cright);
     delta.z = max(max(t.r, t.g), t.b);
 
-    float3 Cbottom = SMAASamplePoint(colorTex, offset[1].zw).rgb;
+    float3 Cbottom = SMAASampleColor(colorTex, offset[1].zw).rgb;
     t = abs(C - Cbottom);
     delta.w = max(max(t.r, t.g), t.b);
 
@@ -500,11 +503,11 @@ float2 SMAAColorEdgeDetectionPS(float2 texcoord,
     float2 maxDelta = max(delta.xy, delta.zw);
 
     // Calculate left-left and top-top deltas:
-    float3 Cleftleft = SMAASamplePoint(colorTex, offset[2].xy).rgb;
+    float3 Cleftleft = SMAASampleColor(colorTex, offset[2].xy).rgb;
     t = abs(C - Cleftleft);
     delta.z = max(max(t.r, t.g), t.b);
 
-    float3 Ctoptop = SMAASamplePoint(colorTex, offset[2].zw).rgb;
+    float3 Ctoptop = SMAASampleColor(colorTex, offset[2].zw).rgb;
     t = abs(C - Ctoptop);
     delta.w = max(max(t.r, t.g), t.b);
 

@@ -4,9 +4,8 @@
 
 // Shading of a reflection hit the screen does not show (raytracing.md 3.7): albedo, the vertex normal and
 // hemisphere, the sun with a static shadow ray, the combine's hemisphere and ambient terms; then
-// the combine's haze and its tonemap with this frame's exposure, so an off-screen hit lands in the
-// same LDR space as the frame copy on-screen hits are taken from (combine_1.ps, hmodel.h,
-// da_fog_common.h, common_functions.h tonemap/da_grade).
+// the combine's haze and this frame's exposure, so an off-screen hit is the same linear light as the frame
+// copy on-screen hits are taken from (combine_1.ps, hmodel.h, da_fog_common.h, common_functions.h tonemap).
 
 #include "rt_geometry.hlsli"
 
@@ -21,8 +20,6 @@ struct RtShade
 	float4	fog2;			// da_fog2: x density ceiling, y layer base, z horizon flattening
 	float4	sky_tint;		// da_sky_tint
 	float4	rain2;			// da_rain2: y extinction per kilometre
-	float4	tonemap;		// da_tonemap_params
-	float4	grade;			// da_grade_params
 };
 
 // ---- the haze (da_fog_common.h, with the constants passed in) ---------------------------------
@@ -92,36 +89,11 @@ float3 rt_fog_apply( float3 color, float3 wp, float3 cam, RtShade s, TextureCube
 	return lerp( color, fog_rgb, fog );
 }
 
-// ---- the tonemap (common_functions.h) ---------------------------------------------------------
+// ---- the exposure (common_functions.h tonemap) --------------------------------------------------
 
-float3 rt_grade( float3 c, RtShade s )
-{
-	[branch] if ( s.grade.x < 0.001f )
-		return c;
-	const float g = saturate( ( c.g - max( c.r, c.b ) ) / max( c.g, 1e-4f ) );
-	c.r = lerp( c.r, c.g, s.grade.z * g );
-	const float l = dot( c, DA_LUMINANCE );
-	const float k = s.grade.x * lerp( 1.0f, s.grade.y, g );
-	c = lerp( l.xxx, c, k );
-	return max( 0.0f, ( c - 0.18f ) * s.grade.w + 0.18f );
-}
+#define RT_SCENE_PEAK	64.0f	// da_tone.h DA_SCENE_PEAK
 
-float3 rt_tonemap( float3 rgb, float scale, RtShade s )
-{
-	rgb *= scale;
-	const float white = ( s.tonemap.y > 0.01f ) ? s.tonemap.y : 1.7f;
-	const float white2 = white * white;
-	float3 tm = ( rgb * ( 1.0f + rgb / white2 ) ) / ( rgb + 1.0f );
-	[branch] if ( s.tonemap.z > 0.001f )
-	{
-		const float l = dot( rgb, DA_LUMINANCE );
-		const float lt = ( l * ( 1.0f + l / white2 ) ) / ( l + 1.0f );
-		float3 hue = rgb * ( lt / max( l, 1e-4f ) );
-		hue = lerp( hue, lt.xxx, pow( saturate( lt ), max( s.tonemap.w, 1.0f ) ) );
-		tm = lerp( tm, hue, saturate( s.tonemap.z ) );
-	}
-	return rt_grade( tm, s );
-}
+float3 rt_expose( float3 rgb, float exposure ) { return clamp( rgb * exposure, 0.0f, RT_SCENE_PEAK ); }
 
 // ---- the clouds' shadow (da_clouds.h da_cloud_transmittance, its constants passed in) -----------
 

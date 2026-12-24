@@ -230,8 +230,9 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
 {
     UIRenderImpl.Flush();
 
-    gvk::Resource* source;
-    Target->get_base_rt()->GetResource(&source);
+    gvk::Texture2D* source = Target->sdr_picture();
+    if (!source)
+        return;
 
     const auto take = [source](PictureKind kind, pcstr path) {
         if (!screenshots().Take(source, kind, path))
@@ -266,8 +267,6 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         take(PictureKind::Square, FS.update_path(path, "$screenshots$", file));
         break;
     }
-
-    _RELEASE(source);
 }
 
 void CRender::ProcessScreenshots()
@@ -360,8 +359,7 @@ void CRender::VideoCaptureTick()
             nextFrameTime = video_capture_clock();
     }
 
-    gvk::Resource* source;
-    Target->get_base_rt()->GetResource(&source);
+    gvk::Texture2D* source = Target->sdr_picture();
     if (!source)
         return;
 
@@ -369,7 +367,6 @@ void CRender::VideoCaptureTick()
     xr_sprintf(frameName, "%sframe_%05u.jpg", captureDir, frameIndex);
     if (screenshots().Take(source, cine ? PictureKind::Footage : PictureKind::Photo, frameName))
         ++frameIndex;
-    _RELEASE(source);
     screenshots().Limit(16);
 }
 

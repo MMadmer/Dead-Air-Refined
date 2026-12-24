@@ -47,6 +47,10 @@ float4 main( v2p I ) : SV_Target
 	[branch] if ( tc2.z > 0.004f )
 		tex = lerp( tex, s_base.SampleGrad( smp_base, tc2.xy, dx, dy ), tc2.z );
 	float4 result = I.c * tex;
+	// The authored colours are a display's, the scene is linear light (da_tone.h); a multiplying particle is a factor.
+#if !defined(DA_PARTICLE_MUL) && !defined(DA_PARTICLE_MUL2)
+	result.rgb = da_scene_from_display( result.rgb );
+#endif
 
 	//	Igor: additional depth test
 #ifdef	USE_SOFT_PARTICLES
@@ -98,12 +102,17 @@ float4 main( v2p I ) : SV_Target
 #elif defined(DA_PARTICLE_MUL2)
 	result.rgb = lerp( result.rgb, 0.5f, fog );
 #else
-	result.rgb = lerp( result.rgb, fog_color.rgb, fog );
+	result.rgb = lerp( result.rgb, da_scene_from_display( fog_color.rgb ), fog );
 #endif
 	
 	// QA (r__particle_light 3): the flipbook's blend toward its next frame, red (none: blue).
 	[branch] if ( da_particle_qa.x > 2.5f )
 		result.rgb = float3( tc2.z, 0.2f, 1.0f - tc2.z ) * max( result.a, 0.3f );
 
-	return	result;
+	// The target clamps nothing: a coverage or a factor past 1 would turn the frame behind negative.
+#if defined(DA_PARTICLE_MUL) || defined(DA_PARTICLE_MUL2)
+	return	saturate( result );
+#else
+	return	float4( result.rgb, saturate( result.a ) );
+#endif
 }

@@ -119,7 +119,7 @@ float3 GrainPass(float3 col, float2 texcoord)
 
     //noisiness response curve based on scene luminance
     float3 lumcoeff = float3(0.299,0.587,0.114);
-    float luminance = lerp(0.0,dot(col, lumcoeff),lumamount);
+    float luminance = lerp(0.0,min(dot(col, lumcoeff), 1.0),lumamount);
     float lum = smoothstep(0.2,0.0,luminance);
     lum += luminance;
     

@@ -358,6 +358,7 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
   and the lamps'.
 - [`SPECULAR.md`](docs/dead-air/SPECULAR.md) — the specular model of the stock materials.
 - [`SSR.md`](docs/dead-air/SSR.md) — screen-space reflections.
+- [`OUTPUT_TRANSFORM.md`](docs/dead-air/OUTPUT_TRANSFORM.md) — the scene's linear light and the picture made of it.
 - [`LIT_PARTICLES.md`](docs/dead-air/LIT_PARTICLES.md) — lit smoke, dust and steam.
 - [`BLOOM_MOTION_BLUR.md`](docs/dead-air/BLOOM_MOTION_BLUR.md) — bloom and motion blur.
 

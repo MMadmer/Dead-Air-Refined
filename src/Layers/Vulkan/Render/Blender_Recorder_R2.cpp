@@ -157,6 +157,7 @@ void CBlender_Compile::r_Sampler_clw(LPCSTR name, LPCSTR texture)
 void CBlender_Compile::r_End()
 {
     SetMapping();
+    SetSceneOutput();
     dest.constants = RImplementation.Resources->_CreateConstantTable(ctable);
     dest.state = RImplementation.Resources->_CreateState(RS.GetContainer());
     dest.T = RImplementation.Resources->_CreateTextureList(passTextures);

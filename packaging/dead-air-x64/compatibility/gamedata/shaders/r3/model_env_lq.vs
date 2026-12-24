@@ -3,9 +3,9 @@
 #include "skin.h"
 #include "da_particle_light.h"
 
-// Glass and the other blended env-mapped models (models_xwindows.s, the EbB blender), forward over the tone-mapped
+// Glass and the other blended env-mapped models (models_xwindows.s, the EbB blender), forward over the lit
 // frame (model_env_lq.ps): the world position and normal for the sky's mirror image, and the light a white surface
-// there takes through the scene's exposure (da_particle_light.h) for the dirt on the glass. The stock pair lit it with
+// there takes at the scene's exposure (da_particle_light.h) for the dirt on the glass. The stock pair lit it with
 // the R1 hemisphere and mirrored a fixed daylight cube.
 
 struct 	vf

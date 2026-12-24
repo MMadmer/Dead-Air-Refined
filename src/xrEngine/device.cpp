@@ -478,6 +478,11 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
         break;
     }
 
+    case SDL_EVENT_WINDOW_HDR_STATE_CHANGED:
+        if (SDL_GetWindowFromID(event.window.windowID) == m_sdlWnd)
+            GEnv.Render->OnDisplayChanged();
+        break;
+
     case SDL_EVENT_WINDOW_MOVED:
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
     case SDL_EVENT_WINDOW_RESIZED:

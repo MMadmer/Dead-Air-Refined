@@ -72,13 +72,16 @@ float3 da_uw_irradiance()
 //	distance falls to. Red is half gone at 2 m and dead at 8, which is why looking sideways along
 //	a pond bed goes green-brown while a pebble at arm's length keeps its colour - and why the far
 //	end has to land on the water's colour and not on black.
-float3 da_uw_medium(float3 c, float dist, float amt, int tier)
+//	scatter is da_uw_scatter in the space of c: the glow is laid over the toned picture and takes it as it
+//	is, the scene is linear light and takes it through da_scene_from_display.
+float3 da_uw_scatter(float dist, int tier)
 {
-	const float3 T = da_w_transmit(dist);
-	float3 wet = c * T;
-	if (tier >= 2)
-		wet += da_w_inscatter(da_uw_irradiance(), T);
-	return lerp(c, wet, amt);
+	return tier >= 2 ? da_w_inscatter(da_uw_irradiance(), da_w_transmit(dist)) : 0.0f;
+}
+
+float3 da_uw_medium(float3 c, float3 scatter, float dist, float amt)
+{
+	return lerp(c, c * da_w_transmit(dist) + scatter, amt);
 }
 
 //	Refraction of the frame by the surface above. Two crossed trains, and the displacement falls

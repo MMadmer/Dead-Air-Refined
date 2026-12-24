@@ -54,7 +54,8 @@ static float3x3 XYZ =
 
 float3 TechnicolorPass( float3 colorInput )
 {
-	float3 tcol = colorInput.rgb;
+	// The negatives end at white; the highlights of an HDR output go past them.
+	float3 tcol = min(colorInput.rgb, 1.0);
 	
 	float2 rednegative_mul   = tcol.rg * (1.0 / (redNegativeAmount * TechniPower));
 	float2 greennegative_mul = tcol.rg * (1.0 / (greenNegativeAmount * TechniPower));
@@ -69,7 +70,7 @@ float3 TechnicolorPass( float3 colorInput )
 	float3 blueoutput  = bluenegative.rrr + yellowfilter;
 	
 	float3 result = redoutput * greenoutput * blueoutput;
-	colorInput.rgb = lerp(tcol, result, TechniAmount);
+	colorInput.rgb = lerp(tcol, result, TechniAmount) + (colorInput.rgb - tcol);
 	return colorInput;
 }
 

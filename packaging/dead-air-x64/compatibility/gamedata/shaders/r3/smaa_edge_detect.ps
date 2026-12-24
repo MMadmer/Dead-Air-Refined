@@ -3,7 +3,7 @@
 ------------------------------------------------------------------
 SMAA 1x, pass 1/3: edge detection
 Ported from IX-Ray 1.6 stcop (d3d11/smaa_edge_detect.ps.hlsl).
-Reads the LDR frame (s_image = $user$generic0), writes the RG edge
+Reads the frame (s_image = $user$generic0), writes the RG edge
 mask into $user$smaa_edges. Non-edge pixels discard, so the target
 must be cleared to zero before the pass (phase_smaa does).
 ------------------------------------------------------------------

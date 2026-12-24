@@ -394,7 +394,7 @@ r__autolod_stats		(no arguments)
 r__bloom	0.3	float value in range [0.000,4.000]
 r__bloom_knee	0.5	float value in range [0.050,8.000]
 r__bloom_threshold	0.5	float value in range [0.000,8.000]
-r__caps	dlss=0;dlssg=0;dlssg_max=0;dlssg_next=0;fsr=1;fsrfg=0;xess=0;hags=0;lowlat=0;rt=0;rt_tier=0;vrs_tier=0;vrs_tile=0;vrs=0;sm=50;wave=0;fp16=0;acq=0;dxc=0	(no arguments)
+r__caps	dlss=0;dlssg=0;dlssg_max=0;dlssg_next=0;fsr=1;fsrfg=0;xess=0;hags=0;lowlat=0;rt=0;rt_tier=0;vrs_tier=0;vrs_tile=0;vrs=0;sm=50;wave=0;fp16=0;acq=0;dxc=0;hdr=0	(no arguments)
 r__capture		record a frame sequence: <seconds> [fps]
 r__clear_models_on_unload		has no effect
 r__cloud_map_dump		(no arguments)
@@ -473,6 +473,9 @@ r__grass_tint_scale	12.	float value in range [1.000,64.000]
 r__gtao_blend	0.12	float value in range [0.020,1.000]
 r__gtao_slices	3	integer value in range [1,4]
 r__gtao_temporal	1	integer value in range [0,1]
+r__hdr_output	st_hdr_off	st_hdr_off/st_hdr_hdr10/st_hdr_scrgb
+r__hdr_paper_white	0.	float value in range [0.000,500.000]
+r__hdr_peak	0.	float value in range [0.000,4000.000]
 r__hud_shadow	0	integer value in range [0,1]
 r__hud_shadow_normal_offset	0.01	float value in range [0.000,0.300]
 r__hud_shadow_slope_bias	0.003	float value in range [0.000,0.050]

@@ -2,10 +2,10 @@
 // Ray traced reflections of water and rain puddles (raytracing.md 3.7). The water and puddle passes wrote
 // a request per pixel (octahedral world reflection direction, view z of the reflecting surface,
 // kind); one mirror ray per request against the whole scene. The frame copy (rt_SSR: lit, fogged,
-// tonemapped, every local light included) answers first: a march along the ray in screen space finds
+// exposed, every local light included) answers first: a march along the ray in screen space finds
 // what the frame shows in the ray's way before the traced hit - the grass, which is not in the scene,
 // and crowns and reeds as they sway, which the scene holds in their rest pose. A traced hit the frame
-// shows is taken from it too; one it does not show is shaded here into the same LDR space
+// shows is taken from it too; one it does not show is shaded here into the same light
 // (rt_material.hlsli). A miss leaves alpha 0 and the consumers keep their sky. The result is
 // premultiplied by its confidence. No denoiser: one deterministic ray per pixel.
 
@@ -117,7 +117,7 @@ void main( uint3 id : SV_DispatchThreadID )
 			float3 lit = rt_hit_light( hs, sun, lamps, around, shade, rf_env0, rf_env1, view );
 			lit = rt_fog_apply( lit, hit, view.camera.xyz, shade, rf_sky0, rf_sky1 );
 			const float exposure = rf_tonemap.Load( int3( 0, 0, 0 ) );
-			lit = rt_tonemap( lit, exposure, shade );
+			lit = rt_expose( lit, exposure );
 			color = lerp( lit, reused, reuse );
 		}
 		alpha = 1.0f;

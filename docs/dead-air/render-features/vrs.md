@@ -77,7 +77,7 @@ does nothing there; `da_vrs_luma_upscaled_pass` runs after the upscale instead a
 at the render pixels' centres (the upscaler's input is jittered and aliased). Output: `rt_vrs_contrast`,
 one RGBA16F texel per 8x8 render pixels:
 
-- `L = dot(rgb, (0.299, 0.587, 0.114))` (gamma-encoded: roughly perceptual);
+- `L = dot(toned rgb, (0.299, 0.587, 0.114))`: the tone curve's result (`da_tone_channels`), roughly perceptual;
 - `x = Ex = sqrt(mean over the block of (L(x+1,y) - L(x,y))^2)`, `y = Ey` likewise vertically,
   `z = mean L`, `w = 1` (valid).
 
