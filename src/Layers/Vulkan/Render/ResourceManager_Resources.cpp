@@ -259,6 +259,16 @@ CTexture* CResourceManager::_CreateTexture(LPCSTR _Name, bool load)
     return T;
 }
 
+void CResourceManager::AskForTextures(const Shader& shader)
+{
+    const bool wanted = Device.b_is_Ready && !bDeferredLoad;
+    each_texture(shader, [wanted](CTexture& texture) {
+        texture_residency::mark_requested(&texture);
+        if (wanted)
+            texture.LoadAhead(Assets::Priority::Visible);
+    });
+}
+
 void CResourceManager::_DeleteTexture(const CTexture* T)
 {
 

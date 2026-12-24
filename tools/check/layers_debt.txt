@@ -5,8 +5,6 @@ compiler src/xrGame/da_profiler.cpp 2
 directx src/xrGame/ui/CommunityHtmlCanvas.cpp 11
 directx src/xrGame/ui/CommunityHtmlCanvas.cpp <wincodec.h>
 directx src/xrGame/ui/CommunityHtmlCanvas.h 4
-layer src/Common/Common.hpp src/Include/xrAPI/xrAPI.h
-layer src/Include/xrRender/UIModelPicture.h src/xrCore/Animation/BoneSet.h
 layer src/Layers/Vulkan/Backend/3DFluid/FluidGrid.cpp src/Layers/Vulkan/Render/BufferUtils.h
 layer src/Layers/Vulkan/Backend/3DFluid/FluidRenderer.cpp src/Layers/Vulkan/Render/BufferUtils.h
 layer src/Layers/Vulkan/Backend/3DFluid/FluidVolume.cpp src/Layers/Vulkan/Deferred/da_vrs.h
@@ -17,7 +15,6 @@ layer src/Layers/Vulkan/Backend/Blender_Recorder_R3.cpp src/Layers/Vulkan/Render
 layer src/Layers/Vulkan/Backend/Blender_Recorder_R3.cpp src/Layers/Vulkan/Render/ResourceManager.h
 layer src/Layers/Vulkan/Backend/Blender_Recorder_R3.cpp src/Layers/Vulkan/Render/tss.h
 layer src/Layers/Vulkan/Backend/BufferUtils.cpp src/Layers/Vulkan/Render/BufferUtils.h
-layer src/Layers/Vulkan/Backend/ConstantBuffer.cpp src/Layers/Vulkan/Render/BufferUtils.h
 layer src/Layers/Vulkan/Backend/DetailManager_VS_device.cpp src/Layers/Vulkan/Render/BufferUtils.h
 layer src/Layers/Vulkan/Backend/DetailManager_VS_device.cpp src/Layers/Vulkan/Render/DetailManager.h
 layer src/Layers/Vulkan/Backend/DetailManager_VS_device.cpp src/Layers/Vulkan/Render/da_temporal.h
@@ -42,9 +39,7 @@ layer src/Layers/Vulkan/Backend/SH_RT.cpp src/Layers/Vulkan/Render/ResourceManag
 layer src/Layers/Vulkan/Backend/SH_Texture.cpp src/Layers/Vulkan/Deferred/da_texload.h
 layer src/Layers/Vulkan/Backend/SH_Texture.cpp src/Layers/Vulkan/Render/ResourceManager.h
 layer src/Layers/Vulkan/Backend/SH_Texture.cpp src/Layers/Vulkan/Render/da_texture_stream.h
-layer src/Layers/Vulkan/Backend/StateUtils.cpp src/Layers/Vulkan/Render/Utils/dxHashHelper.h
 layer src/Layers/Vulkan/Backend/Texture.cpp src/Layers/Vulkan/Deferred/da_texload.h
-layer src/Layers/Vulkan/Backend/r_constants_cache_device.cpp src/Layers/Vulkan/Render/r_constants_cache.h
 layer src/Layers/Vulkan/Backend/r_constants_device.cpp src/Layers/Vulkan/Render/ResourceManager.h
 layer src/Layers/Vulkan/Backend/r_constants_device.cpp src/Layers/Vulkan/Render/r_constants.h
 layer src/Layers/Vulkan/Backend/r_screenshot.cpp src/Layers/Vulkan/Render/dxUIRender.h
@@ -84,8 +79,6 @@ layer src/xrCDB/xr_area.cpp src/xrEngine/xr_collide_form.h
 layer src/xrCDB/xr_area.cpp src/xrEngine/xr_object.h
 layer src/xrCDB/xr_area_raypick.cpp src/xrEngine/xr_collide_form.h
 layer src/xrCDB/xr_area_raypick.cpp src/xrEngine/xr_object.h
-layer src/xrCore/PostProcess/PostProcess.hpp src/xrCore/Animation/Envelope.hpp
-layer src/xrCore/XMS/xms_assets.cpp src/xrCore/Animation/Motion.hpp
 layer src/xrEngine/Frame/FrameSystems.cpp src/xrEngine/da_climate.h
 layer src/xrEngine/Frame/FrameSystems.cpp src/xrEngine/da_ice.h
 layer src/xrEngine/Frame/FrameSystems.cpp src/xrEngine/da_season.h
@@ -160,7 +153,7 @@ system-type src/Layers/Vulkan/Deferred/da_ffx_vk.cpp 5
 system-type src/Layers/Vulkan/Deferred/da_streamline.cpp 5
 system-type src/Layers/Vulkan/Deferred/da_texload.cpp 2
 system-type src/Layers/Vulkan/Deferred/da_xess.cpp 3
-system-type src/Layers/Vulkan/Deferred/r4_shaders.cpp 4
+system-type src/Layers/Vulkan/Deferred/r4_shaders.cpp 3
 system-type src/Layers/Vulkan/Render/RenderBase.cpp 1
 system-type src/Layers/Vulkan/Render/ShaderResourceTraits.h 6
 system-type src/Layers/Vulkan/Shader/gvk_shader_compile.cpp 4
@@ -174,11 +167,7 @@ system-type src/xrEngine/embedded_resources_management.h 1
 system-type src/xrEngine/grizzly_splash.cpp 3
 system-type src/xrEngine/renderer_required.cpp 2
 system-type src/xrEngine/tntQAVI.cpp 4
-system-type src/xrGame/alife_storage_manager.cpp 13
 system-type src/xrGame/da_profiler.cpp 18
-system-type src/xrGame/save_extension_container.cpp 13
-system-type src/xrGame/save_transaction_marker.cpp 6
-system-type src/xrGame/saved_game_wrapper.cpp 7
 system-type src/xrGame/ui/CommunityHtmlCanvas.cpp 3
 system-type src/xrNet/WinHttpTransport.cpp 14
 system-type src/xr_3da/entry_point.cpp 3
@@ -194,7 +183,7 @@ thread src/xrEngine/da_media.cpp 2
 thread src/xrEngine/da_watchdog.cpp 2
 thread src/xrEngine/discord_presence.h 1
 thread src/xrEngine/grizzly_splash.cpp 3
-thread src/xrGame/alife_storage_manager.cpp 2
+thread src/xrGame/alife_storage_manager.cpp 1
 thread src/xrGame/da_profiler.cpp 1
 thread src/xrGame/ui/UICommunityPanel.cpp 1
 thread src/xrGame/xms_net.cpp 1

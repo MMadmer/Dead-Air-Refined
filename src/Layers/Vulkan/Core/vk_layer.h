@@ -364,6 +364,7 @@ struct UploadPage
     Allocation memory;
     VkDeviceSize size = 0;
     u64 frame = 0;           // the timeline value it waits for
+    u32 writers = 0;         // copies being made into it outside the lock (InitUploader)
     bool dedicated = false;  // sized for one big request, destroyed instead of pooled
 };
 
@@ -432,7 +433,8 @@ private:
 
 // Creation-time data from any thread: copies recorded on a private command buffer of the transfer queue (or
 // the graphics queue) and submitted before the immediate context's next submission, which waits for them.
-// Thread-safe.
+// Thread-safe. The data may be the pages of a mapped file, so it is copied outside the lock: while one thread waits for
+// the disk, the others and the frame that submits go on.
 class InitUploader
 {
 public:
@@ -458,7 +460,14 @@ public:
     u64 LastSubmitted() const { return m_lastSubmitted.load(std::memory_order_acquire); }
 
 private:
-    UploadAlloc Staging(VkDeviceSize size, VkDeviceSize alignment);
+    // Taken under the lock and filled outside of it: its page stays for as long as it has a writer.
+    struct Room : UploadAlloc
+    {
+        UploadPage* page = nullptr;
+    };
+    Room Staging(VkDeviceSize size, VkDeviceSize alignment);
+    // The room is filled, and what reads it is recorded before the lock is let go of.
+    void Written(const Room& room);
     VkCommandBuffer Recording();
     bool TakeFinishedPages();
     Device* m_device = nullptr;
@@ -2193,6 +2202,7 @@ private:
     friend bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive);
     friend void SetNextPresentId(gvk::SwapChain* chain, UINT64 id);
     friend void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
+    friend bool CarriesOutput(gvk::SwapChain* chain);
     friend UINT SwapChainGeneration(gvk::SwapChain* chain);
     friend bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
     friend void EndSwapChain(gvk::SwapChain* chain);
@@ -2237,6 +2247,7 @@ private:
     std::vector<VkSemaphore> m_renderDone;
     bool m_acquired = false;
     std::atomic<bool> m_outOfDate{false};
+    std::atomic<bool> m_outputLost{false}; // CarriesOutput
     std::atomic<UINT> m_generation{0}; // chains made so far
     std::atomic<bool> m_presentPending{false};
     // What the last Present that ran on the recording thread answered (the writer returns it a frame late).

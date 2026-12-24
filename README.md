@@ -261,7 +261,7 @@ an ordinary rebuild is incremental and a repeated run does no work.
 
 A Release build uses the profile of the game at work when the tree has one (`build\profile\xrEngine.pgd`, made by
 `tools\build\train_profile.ps1` on a machine with the game installed). Without it the program is the same, only laid
-out as the compiler guesses.
+out as the compiler guesses; a release is packaged only with the profile whose hash `tools\build\profile.txt` names.
 
 `python tools/check.py` proves a change: every check of the repository, of which it runs those whose files changed.
 
@@ -272,7 +272,7 @@ be built without a content manifest:
 tools\package\dead_air_x64_content_bundles.ps1 -SourceRoot <authored gamedata> `
     -BundleCache <bundle cache> -OutputManifest <manifest> `
     -PortVersion 1.5.0 -ReleaseTag <content tag>
-tools\package\build_dead_air_x64_installer.ps1 -PortVersion 1.5.0 `
+tools\package\build_dead_air_x64_installer.ps1 `
     -ContentManifest <manifest>
 ```
 
@@ -358,6 +358,7 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
   and the lamps'.
 - [`SPECULAR.md`](docs/dead-air/SPECULAR.md) — the specular model of the stock materials.
 - [`SSR.md`](docs/dead-air/SSR.md) — screen-space reflections.
+- [`OUTPUT_TRANSFORM.md`](docs/dead-air/OUTPUT_TRANSFORM.md) — the scene's linear light and the picture made of it.
 - [`LIT_PARTICLES.md`](docs/dead-air/LIT_PARTICLES.md) — lit smoke, dust and steam.
 - [`BLOOM_MOTION_BLUR.md`](docs/dead-air/BLOOM_MOTION_BLUR.md) — bloom and motion blur.
 

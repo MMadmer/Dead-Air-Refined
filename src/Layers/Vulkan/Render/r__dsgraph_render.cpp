@@ -598,9 +598,9 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
         u32 pass_index;
         size_t weight;
     };
-    static xr_vector<Job> jobs;
-    static xr_vector<mapNormal_T::value_type*> list;
-    jobs.clear();
+    const ScratchScope scratch;
+    ScratchVector<Job> jobs(scratch);
+    ScratchVector<mapNormal_T::value_type*> list(scratch);
     size_t total = 0;
     for (u32 iPass = 0; iPass < SHADER_PASSES_MAX; ++iPass)
     {
@@ -797,7 +797,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 {
                     const ScratchScope scratch;
                     ScratchVector<_NormalItem> trees(scratch);
-                    std::erase_if(items, [](const _NormalItem& item) {
+                    std::erase_if(items, [&trees](const _NormalItem& item) {
                         const bool tree = item.pVisual->Type == MT_TREE_ST || item.pVisual->Type == MT_TREE_PM;
                         if (tree)
                             trees.push_back(item);

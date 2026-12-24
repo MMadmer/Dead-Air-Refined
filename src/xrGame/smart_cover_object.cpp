@@ -34,30 +34,7 @@ bool object::net_Spawn(CSE_Abstract* server_entity)
     if (!smart_cover->m_description.size())
         Msg("! smart cover %s has no description", smart_cover->name_replace());
 
-    CCF_Shape* shape = xr_new<CCF_Shape>(this);
-    SetCForm(shape);
-
-    using ShapeVec = CShapeData::ShapeVec;
-    ShapeVec::iterator I = smart_cover->shapes.begin();
-    ShapeVec::iterator E = smart_cover->shapes.end();
-    for (; I != E; ++I)
-    {
-        switch ((*I).type)
-        {
-        case 0:
-        {
-            shape->add_sphere((*I).data.sphere);
-            break;
-        }
-        case 1:
-        {
-            shape->add_box((*I).data.box);
-            break;
-        }
-        }
-    }
-
-    shape->ComputeBounds();
+    SetCForm(xr_new<CCF_Shape>(this, smart_cover->volume()));
 
     if (!inherited::net_Spawn(server_entity))
         return (FALSE);
@@ -94,37 +71,8 @@ void object::shedule_Update(u32 dt) { NODEFAULT; }
 void object::OnRender()
 {
     GEnv.DRender->OnFrameEnd();
-    Fvector l_half;
-    l_half.set(.5f, .5f, .5f);
-    Fmatrix l_ball, l_box;
-    u32 Color = color_xrgb(0, 255, 0);
-
-    using Shapes = xr_vector<CCF_Shape::shape_def>;
-    Shapes& l_shapes = ((CCF_Shape*)GetCForm())->Shapes();
-    Shapes::iterator l_pShape;
-    CDebugRenderer& renderer = Level().debug_renderer();
-    for (l_pShape = l_shapes.begin(); l_shapes.end() != l_pShape; ++l_pShape)
-    {
-        switch (l_pShape->type)
-        {
-        case 0:
-        {
-            Fsphere& l_sphere = l_pShape->data.sphere;
-            l_ball.scale(l_sphere.R, l_sphere.R, l_sphere.R);
-            Fvector l_p;
-            XFORM().transform(l_p, l_sphere.P);
-            l_ball.translate_add(l_p);
-            renderer.draw_ellipse(l_ball, Color);
-            break;
-        }
-        case 1:
-        {
-            l_box.mul(XFORM(), l_pShape->data.box);
-            renderer.draw_obb(l_box, l_half, Color);
-            break;
-        }
-        }
-    }
+    Level().debug_renderer().draw_volume(XFORM(),
+        static_cast<const CCF_Shape*>(GetCForm())->volume(), color_xrgb(0, 255, 0));
 
     if (!m_cover)
         return;
@@ -143,74 +91,4 @@ void object::OnRender()
 }
 #endif // DEBUG
 
-bool object::inside(Fvector const& position) const
-{
-    CCF_Shape* shape = static_cast<CCF_Shape*>(GetCForm());
-    VERIFY(shape);
-
-    using Shapes = xr_vector<CCF_Shape::shape_def>;
-    Shapes::const_iterator i = shape->shapes.begin();
-    Shapes::const_iterator e = shape->shapes.end();
-    for (; i != e; ++i)
-    {
-        switch ((*i).type)
-        {
-        case 0:
-        {
-            if ((*i).data.sphere.P.distance_to(position) <= (*i).data.sphere.R)
-                return (true);
-
-            continue;
-        }
-        case 1:
-        {
-            Fmatrix matrix;
-            const Fmatrix& box = (*i).data.box;
-            matrix.mul_43(XFORM(), box);
-            Fvector A, B[8];
-            Fplane plane;
-            A.set(-.5f, -.5f, -.5f);
-            matrix.transform_tiny(B[0], A);
-            A.set(-.5f, -.5f, +.5f);
-            matrix.transform_tiny(B[1], A);
-            A.set(-.5f, +.5f, +.5f);
-            matrix.transform_tiny(B[2], A);
-            A.set(-.5f, +.5f, -.5f);
-            matrix.transform_tiny(B[3], A);
-            A.set(+.5f, +.5f, +.5f);
-            matrix.transform_tiny(B[4], A);
-            A.set(+.5f, +.5f, -.5f);
-            matrix.transform_tiny(B[5], A);
-            A.set(+.5f, -.5f, +.5f);
-            matrix.transform_tiny(B[6], A);
-            A.set(+.5f, -.5f, -.5f);
-            matrix.transform_tiny(B[7], A);
-
-            plane.build(B[0], B[3], B[5]);
-            if (plane.classify(position) <= 0.f)
-                return (true);
-            plane.build(B[1], B[2], B[3]);
-            if (plane.classify(position) <= 0.f)
-                return (true);
-            plane.build(B[6], B[5], B[4]);
-            if (plane.classify(position) <= 0.f)
-                return (true);
-            plane.build(B[4], B[2], B[1]);
-            if (plane.classify(position) <= 0.f)
-                return (true);
-            plane.build(B[3], B[2], B[4]);
-            if (plane.classify(position) <= 0.f)
-                return (true);
-            plane.build(B[1], B[0], B[6]);
-            if (plane.classify(position) <= 0.f)
-                return (true);
-
-            continue;
-        }
-        default: NODEFAULT;
-        }
-    }
-
-    return (false);
-}
 } // namespace smart_cover

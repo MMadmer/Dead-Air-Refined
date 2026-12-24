@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_eat_eat.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 
 void CStateGroupEating::initialize()
 {
@@ -27,7 +26,7 @@ void CStateGroupEating::execute()
 
 bool CStateGroupEating::check_start_conditions()
 {
-    corpse = const_cast<CEntityAlive*>(object->EatedCorpse);
+    corpse = const_cast<CEntityAlive*>(object->EatedCorpse.get());
     VERIFY(corpse);
 
     Fvector nearest_bone_pos;
@@ -56,7 +55,7 @@ bool CStateGroupEating::check_completion()
         {
             if (object->Position().distance_to(squad_leader->Position()) < 5.f)
             {
-                object->set_current_animation(6);
+                scenes.choose(PackScenes::Growl);
                 return true;
             }
         }

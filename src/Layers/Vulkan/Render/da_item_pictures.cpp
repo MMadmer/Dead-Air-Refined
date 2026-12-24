@@ -192,11 +192,7 @@ template <typename Visit>
 void for_each_texture(const xr_vector<dxRender_Visual*>& parts, Visit&& visit)
 {
     for (const dxRender_Visual* part : parts)
-        for (const ref_pass& pass : element_of(part)->passes)
-            if (const STextureList* list = pass->T._get())
-                for (const auto& [stage, texture] : *list)
-                    if (texture)
-                        visit(*texture);
+        each_texture(*element_of(part), visit);
 }
 
 // A texel to a sample at the largest a texture can lie on the picture.

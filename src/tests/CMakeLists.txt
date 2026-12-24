@@ -8,7 +8,7 @@ if (WIN32)
     file(GLOB _fuzz_base CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/base/*.cpp")
     file(GLOB _fuzz_game CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/game/*.cpp")
     list(APPEND _tests fuzz/fuzz.cpp fuzz/fuzz.h ${_fuzz_base} ${_fuzz_game})
-    set(_foreign_readers xrVulkanImage xrVoxel) # what the program itself reaches through other modules
+    set(_foreign_readers xrVulkanImage xrVulkanShader xrVoxel) # what the program itself reaches through other modules
 
     # These see a module from inside: its headers, its definitions.
     set_source_files_properties(animation_tests.cpp PROPERTIES
@@ -26,7 +26,6 @@ else()
         configs_tests.cpp
         cooked_tests.cpp
         core_tests.cpp
-        cuts_tests.cpp
         files_tests.cpp
         hitches_tests.cpp
         image_tests.cpp
@@ -35,6 +34,7 @@ else()
         kernel_tests.cpp
         layers_tests.cpp
         limbs_tests.cpp
+        log_tests.cpp
         luadata_tests.cpp
         modules_tests.cpp
         mover_tests.cpp
@@ -42,15 +42,17 @@ else()
         packet_tests.cpp
         random_tests.cpp
         readers_tests.cpp
+        rules_tests.cpp
         scratch_tests.cpp
         spatial_tests.cpp
         strings_tests.cpp
+        volume_tests.cpp
         xms_tests.cpp
     )
     set_property(GLOBAL PROPERTY GRIZZLY_TESTS_SUITES ${_tests})
     list(APPEND _tests without_engine.cpp ../xrEngine/perlin.cpp ../xrParticles/noise.cpp)
 endif()
-add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h main.cpp ${_tests})
+add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h rule_cases.h main.cpp ${_tests})
 target_include_directories(GrizzlyTests PRIVATE
     "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities" "${CMAKE_SOURCE_DIR}/src/xrGame")
 target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES} ${_foreign_readers})

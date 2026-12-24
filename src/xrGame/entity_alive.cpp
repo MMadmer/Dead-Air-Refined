@@ -20,6 +20,7 @@
 #include "game_object_space.h"
 #include "material_manager.h"
 #include "game_base_space.h"
+#include "seats/Seat.h"
 
 #define SMALL_ENTITY_RADIUS 0.6f
 #define BLOOD_MARKS_SECT "bloody_marks"
@@ -242,7 +243,15 @@ bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
     return (TRUE);
 }
 
-void CEntityAlive::net_Destroy() { inherited::net_Destroy(); }
+void CEntityAlive::net_Destroy()
+{
+    const Seat* const seat = m_sitting.seat();
+    m_sitting.drop();
+    inherited::net_Destroy();
+    // Once the level finds him by his id no more: he is awaited like anybody who is not there yet.
+    if (seat)
+        seat->seats().await(*seat, ID());
+}
 void CEntityAlive::HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector& /**vLocalDir**/)
 {
 }
@@ -293,8 +302,28 @@ void CEntityAlive::Hit(SHit* pHDS)
     }
 }
 
+bool CEntityAlive::can_sit() const { return character_physics_support() && g_Alive() && !m_pPhysicsShell; }
+
+void CEntityAlive::sat_down(Seat& /*seat*/)
+{
+    if (CPHMovementControl* const body = character_physics_support()->movement(); body->CharacterExist())
+        body->DestroyCharacter();
+}
+
+void CEntityAlive::got_up(Seat& /*seat*/, const Fvector& feet, const Fvector& velocity)
+{
+    XFORM().rotateY(-XFORM().k.getH());
+    XFORM().c = feet;
+
+    character_physics_support()->CreateCharacter();
+    CPHMovementControl& body = *character_physics_support()->movement();
+    body.ActivateBox(0);
+    body.SetVelocity(velocity);
+}
+
 void CEntityAlive::Die(IGameObject* who)
 {
+    m_sitting.leave(SeatManner::Forced);
     RELATION_REGISTRY().Action(smart_cast<CEntityAlive*>(who), this, RELATION_REGISTRY::KILL);
     inherited::Die(who);
 
@@ -649,12 +678,6 @@ void CEntityAlive::set_collision_hit_callback(ICollisionHitCallback* cc)
     CCharacterPhysicsSupport* cs = character_physics_support();
     if (cs)
         cs->set_collision_hit_callback(cc);
-}
-
-void CEntityAlive::net_Relcase(IGameObject* object)
-{
-    inherited::net_Relcase(object);
-    conditions().remove_links(object);
 }
 
 Fvector CEntityAlive::predict_position(const float& time_to_check) const { return (Position()); }

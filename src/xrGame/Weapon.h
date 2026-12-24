@@ -194,7 +194,7 @@ public:
 public:
     virtual bool can_kill() const;
     virtual CInventoryItem* can_kill(CInventory* inventory) const;
-    virtual const CInventoryItem* can_kill(const xr_vector<const CGameObject*>& items) const;
+    virtual const CInventoryItem* can_kill(const xr_vector<ObjectRef<const CGameObject>>& items) const;
     virtual bool ready_to_kill() const;
     virtual bool NeedToDestroyObject() const;
     virtual ALife::_TIME_ID TimePassedAfterIndependant() const;
@@ -433,10 +433,16 @@ protected:
 private:
     firedeps m_current_firedeps;
 
+    void put_in_hands(bool pose_now);
+    void settle_in_hands();
+
 protected:
     virtual void UpdateFireDependencies_internal();
     virtual void UpdatePosition(const Fmatrix& transform); //.
     virtual void UpdateXForm();
+    // In its turn it goes along with the hands of the last pose, which scripts and AI may read; it settles in them, with its
+    // sounds, once the jobs have made the next one.
+    void follow_hands();
     virtual void UpdateHudAdditonal(Fmatrix&);
     IC void UpdateFireDependencies()
     {
@@ -606,7 +612,6 @@ public:
     void ShowScopeBones();
     void SetScopeBoneVisible(const shared_str& bone_name, BOOL visible);
 
-    CWeaponAmmo* m_pCurrentAmmo;
     u8 m_ammoType;
     u8 m_set_next_ammoType_on_reload;
     // Multitype ammo support

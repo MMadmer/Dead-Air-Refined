@@ -37,7 +37,7 @@ enum TSoundDangerValue {
 
 struct SoundElem
 {
-    const IGameObject* who;
+    ObjectRef<const IGameObject> who;
     TSoundDangerValue type;
     Fvector position; // позиция звука, не объекта, издавшего звук
     float power;
@@ -47,7 +47,6 @@ struct SoundElem
 
     SoundElem()
     {
-        who = 0;
         type = NONE_DANGEROUS_SOUND;
         position.set(0, 0, 0);
         power = 0.f;
@@ -103,5 +102,5 @@ public:
     bool is_loud_sound(float val);
 
     void clear() { Sounds.clear(); }
-    void remove_links(IGameObject* O);
+    void forget_lost();
 };

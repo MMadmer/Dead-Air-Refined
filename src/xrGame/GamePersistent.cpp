@@ -11,10 +11,6 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_base_space.h"
 #include "Level.h"
-#include "agent_manager.h"
-#include "ai/monsters/basemonster/base_monster.h"
-#include "ai/monsters/ai_monster_squad_manager.h"
-#include "ai/stalker/ai_stalker.h"
 #include "ParticlesObject.h"
 #include "game_base_space.h"
 #include "stalker_animation_data_storage.h"
@@ -27,7 +23,7 @@
 
 #include "ai_space.h"
 
-#include "holder_custom.h"
+#include "seats/Seat.h"
 #include "game_cl_base.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
@@ -37,6 +33,7 @@
 #include "xrEngine/xr_input.h"
 #include "ui/UILoadingScreen.h"
 #include "alife_storage_manager.h"
+#include "saved_game_wrapper.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrEngine/xr_ioc_cmd.h"
 
@@ -118,6 +115,9 @@ void CGamePersistent::OnAppStart()
 
     TaskScheduler->Wait(initializeGlobals);
     StartupProfileCheckpoint("the game's globals");
+
+    // What a save that was cut off has left is put right before anyone looks for one.
+    CSavedGameWrapper::settle_all();
 }
 
 void CGamePersistent::OnAppEnd()
@@ -345,37 +345,6 @@ void CGamePersistent::update_game_loaded()
     start_game_intro();
 }
 
-void CGamePersistent::OnObjectsRelcaseBatch(const xr_vector<IGameObject*>& objects)
-{
-    xr_set<CAgentManager*> agentManagers;
-    const u32 objectCount = Level().Objects.o_count();
-    for (u32 i = 0; i < objectCount; ++i)
-    {
-        IGameObject* object = Level().Objects.o_get_by_iterator(i);
-        CAI_Stalker* stalker = object->cast_stalker();
-        if (stalker && stalker->g_Alive())
-            agentManagers.insert(&stalker->agent_manager());
-    }
-
-    for (CAgentManager* agentManager : agentManagers)
-    {
-        for (IGameObject* object : objects)
-            agentManager->remove_links(object);
-    }
-}
-
-void CGamePersistent::OnObjectsRelcaseBatchComplete()
-{
-    const u32 objectCount = Level().Objects.o_count();
-    for (u32 i = 0; i < objectCount; ++i)
-    {
-        IGameObject* object = Level().Objects.o_get_by_iterator(i);
-        CBaseMonster* monster = object->cast_base_monster();
-        if (monster && monster->g_Alive())
-            monster->UpdateMemory();
-    }
-}
-
 void CGamePersistent::start_game_intro()
 {
     if (!allow_game_intro())
@@ -465,10 +434,10 @@ void CGamePersistent::OnFrame()
                 CCameraBase* C = nullptr;
                 if (g_actor)
                 {
-                    if (!Actor()->Holder())
-                        C = Actor()->cam_Active();
+                    if (const Seat* const seat = Actor()->sitting().seat())
+                        C = &seat->camera();
                     else
-                        C = Actor()->Holder()->Camera();
+                        C = Actor()->cam_Active();
 
                     Actor()->see_through(*C);
 

@@ -8,6 +8,7 @@
 
 #include "xrCore/xrCore.h"
 #include "xrCommon/xr_vector.h"
+#include "Common/world/ObjectHandle.h"
 
 namespace Perception
 {
@@ -58,6 +59,7 @@ struct Belief
     u32 t_seen_own{}; // last time the creature's own eyes confirmed the target (0 = never)
     u32 t_seen_frame{};
     bool enemy{};
+    ObjectHandle object; // whom it is about, for who asks more of him than his id: the id may be another's by now
 };
 
 struct BeliefRules

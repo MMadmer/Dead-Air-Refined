@@ -11,10 +11,9 @@
 
 namespace
 {
-// The format of a save has no contacts and no articles.
+// The format of a save has no articles.
 template <typename Registry>
-constexpr bool IsSaved =
-    !std::is_same_v<Registry, CKnownContactsRegistry> && !std::is_same_v<Registry, CEncyclopediaRegistry>;
+constexpr bool IsSaved = !std::is_same_v<Registry, CEncyclopediaRegistry>;
 
 template <typename Data>
 size_t EntriesOf(const Data& data)
@@ -93,8 +92,8 @@ size_t CALifeRegistryContainer::compact(const CALifeObjectRegistry& objects)
 void CALifeRegistryContainer::report()
 {
     // in the order of the registries
-    static constexpr pcstr Names[] = {"infos", "relations", "contacts", "articles", "news", "characters in use",
-        "map locations", "tasks", "statistics"};
+    static constexpr pcstr Names[] = {"infos", "relations", "articles", "news", "characters in use", "map locations",
+        "tasks", "statistics"};
     static_assert(std::size(Names) == Count);
     size_t number = 0;
     AnyOf([&]<typename Registry>(Registry& registry) {

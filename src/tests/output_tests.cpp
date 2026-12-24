@@ -1,0 +1,120 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The way of a pixel to the display: which shaders are taken into the linear scene and how, the kind and the levels of
+// the output, the curve of the highlights.
+#include "xrCore/xrCore.h"
+#include "Layers/Vulkan/Backend/DisplayOutput.h"
+#include "Layers/Vulkan/Render/SceneOutput.h"
+
+#include "check.h"
+
+#include <cmath>
+
+using namespace xray::render;
+
+namespace
+{
+bool wrapped(const char* source, xr_string& out) { return scene_output::wrap(source, out); }
+
+bool has(const xr_string& text, const char* part) { return text.find(part) != xr_string::npos; }
+}
+
+TEST(output, a_shader_that_writes_light_is_left_alone)
+{
+    xr_string out = "kept";
+    CHECK(!wrapped("#pragma hlsl 2021\nfloat4 main() : SV_Target { return 1; }", out), "it states the scene's light");
+    CHECK(!wrapped("struct f { float4 c : SV_Target; };\nf main(p2f I) { f o; return o; }", out), "several targets");
+    CHECK(!wrapped("float main() : SV_Target { return 1; }", out), "no colour");
+    CHECK(!wrapped("float4 main() : SV_Depth { return 1; }", out), "no colour");
+    CHECK(!wrapped("// float4 main() : SV_Target\nfloat4 other() { return 1; }", out), "a comment is no entry");
+    CHECK(!wrapped("#define ENTRY float4 main() : SV_Target\nENTRY { return 1; }", out), "a directive is not read");
+    CHECK(out == "kept", "the source is untouched");
+}
+
+TEST(output, a_display_shader_hands_its_colour_over)
+{
+    xr_string out;
+    CHECK(wrapped("#include \"common.h\"\nstruct v2p { float2 tc : TEXCOORD0; };\nfloat4 main( v2p I ) : SV_Target\n{\n\treturn I.tc.xyxy;\n}\n",
+              out), "one colour");
+    CHECK(has(out, "#include \"da_scene_output.h\"\n#line 1\n#include \"common.h\"\n"), "%s", out.c_str());
+    CHECK(has(out, "float4 da_display_main( v2p I );"), "%s", out.c_str());
+    CHECK(has(out, "float4 main( v2p I ) : SV_Target { return da_scene_output(da_display_main(I)); } float4 da_display_main( v2p I )\n{"),
+        "%s", out.c_str());
+
+    CHECK(wrapped("half4 main(void) : COLOR0 { return 0; }", out), "an empty list");
+    CHECK(has(out, "da_scene_output(da_display_main())"), "%s", out.c_str());
+
+    CHECK(wrapped("float4 main(float4 c[2] : COLOR0, // the tint\n in uint s : SV_SampleIndex, out float d : SV_Depth) : sv_target0 { }", out),
+        "semantics, an array, a comment");
+    CHECK(has(out, "da_scene_output(da_display_main(c, s, d))"), "%s", out.c_str());
+}
+
+TEST(output, every_branch_of_a_display_shader_is_converted)
+{
+    xr_string out;
+    CHECK(wrapped("float4 tint;\n#ifdef A\nfloat4 main(p2f I) : SV_Target\n#else\nfloat4 main(p2f I, uint s : SV_SampleIndex) : SV_Target\n"
+                  "#endif\n{\n\treturn tint;\n}\n", out), "two entries of one body");
+    CHECK(has(out, "#ifdef A\nfloat4 da_display_main(p2f I);"), "%s", out.c_str());
+    CHECK(has(out, "da_display_main(I)); } float4 da_display_main(p2f I)\n#else\n"), "%s", out.c_str());
+    CHECK(has(out, "da_display_main(I, s)); } float4 da_display_main(p2f I, uint s : SV_SampleIndex)\n#endif\n{"), "%s", out.c_str());
+
+    CHECK(!wrapped("float4 main(p2f I\n#ifdef A\n, uint s : SV_SampleIndex\n#endif\n) : SV_Target { return 0; }", out),
+        "a list with a directive in it cannot be handed on");
+}
+
+TEST(output, a_share_is_not_light)
+{
+    using scene_output::takes_share;
+    CHECK(!takes_share(gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO), "drawn over");
+    CHECK(!takes_share(gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA), "blended");
+    CHECK(!takes_share(gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE), "added");
+    CHECK(takes_share(gvk::LEGACY_BLEND_DESTCOLOR, gvk::LEGACY_BLEND_ZERO), "multiplied");
+    CHECK(takes_share(gvk::LEGACY_BLEND_DESTCOLOR, gvk::LEGACY_BLEND_SRCCOLOR), "multiplied by two");
+    CHECK(takes_share(gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_INVSRCCOLOR), "screened");
+}
+
+TEST(output, the_display_decides_what_it_is_given)
+{
+    using namespace display_output;
+    const Display sdr{ false, 200.f, 800.f };
+    const Display hdr{ true, 200.f, 800.f };
+    for (const Kind wanted : { Kind::SDR, Kind::HDR10, Kind::ScRGB })
+    {
+        CHECK(Choose(wanted, sdr, false) == Kind::SDR, "%s without an HDR display", Name(wanted));
+        CHECK(Choose(wanted, hdr, false) == wanted, "%s on an HDR display", Name(wanted));
+    }
+    CHECK(Choose(Kind::ScRGB, hdr, true) == Kind::HDR10, "DLSS frame generation takes no scRGB");
+    CHECK(Choose(Kind::HDR10, hdr, true) == Kind::HDR10, "it takes HDR10");
+    CHECK(Choose(Kind::SDR, hdr, true) == Kind::SDR, "it turns no HDR on");
+}
+
+TEST(output, the_levels_are_the_players_or_the_displays)
+{
+    using namespace display_output;
+    const Display display{ true, 200.f, 800.f };
+    Levels levels = ChooseLevels(0.f, 0.f, display);
+    CHECK(levels.paper_nits == 200.f && levels.peak_nits == 800.f, "the display's: %f, %f", levels.paper_nits, levels.peak_nits);
+    levels = ChooseLevels(120.f, 1500.f, display);
+    CHECK(levels.paper_nits == 120.f && levels.peak_nits == 1500.f, "the player's: %f, %f", levels.paper_nits, levels.peak_nits);
+    levels = ChooseLevels(300.f, 250.f, display);
+    CHECK(levels.peak_nits == levels.paper_nits, "nothing is darker than white: %f, %f", levels.paper_nits, levels.peak_nits);
+    levels = ChooseLevels(5.f, 0.f, display);
+    CHECK(levels.paper_nits == 80.f, "white stays readable: %f", levels.paper_nits);
+}
+
+TEST(output, the_highlights_leave_the_film_curve_at_its_own_slope)
+{
+    using namespace display_output;
+    CHECK(WhiteTone(Kind::SDR, { 200.f, 800.f }) == 1.f, "an sRGB picture ends at 1");
+    CHECK(WhiteTone(Kind::HDR10, { 200.f, 200.f }) == 1.f, "so does an HDR one without headroom");
+
+    // ACESFilm of sweetfx.h, as the light a display makes of its code.
+    const auto light = [](double x) {
+        return std::pow((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 2.2);
+    };
+    const double slope = (light(1.0) - light(0.999)) / 0.001;
+    // At twice the paper white, white is reached where that slope makes half of it more.
+    const double stated = 0.5 / (WhiteTone(Kind::HDR10, { 200.f, 400.f }) - 1.0);
+    CHECK(std::abs(slope - stated) < 0.002, "the curve's %f, stated %f", slope, stated);
+}

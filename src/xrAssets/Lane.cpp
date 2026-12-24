@@ -21,11 +21,15 @@ bool Lane::Entry::operator<(const Entry& other) const
 
 Lane::~Lane() { stop(); }
 
-void Lane::start(u32 loaders)
+void Lane::start(u32 loaders, u32 makers)
 {
     const Guard guard(m_lock);
-    m_most = loaders;
-    send();
+    m_crews[Loaders].most = loaders;
+    m_crews[Loaders].in_play = IN_PLAY;
+    m_crews[Makers].most = makers;
+    m_crews[Makers].in_play = std::max(1u, makers / MAKERS_IN_PLAY);
+    send(Loaders);
+    send(Makers);
 }
 
 void Lane::stop()
@@ -33,11 +37,12 @@ void Lane::stop()
     xr_vector<TaskHandle> last;
     {
         const Guard guard(m_lock);
-        m_most = 0;
-        last.swap(m_loaders);
+        for (Crew& crew : m_crews)
+            crew.most = 0;
+        last.swap(m_jobs);
     }
-    for (const TaskHandle loader : last)
-        TaskScheduler->Wait(loader);
+    for (const TaskHandle job : last)
+        TaskScheduler->Wait(job);
     drop_where([](const Slot&) { return true; });
     while (!pump(0))
         ;
@@ -46,64 +51,66 @@ void Lane::stop()
 void Lane::all_at_work(bool all)
 {
     const Guard guard(m_lock);
-    const u32 allowed = all ? u32(-1) : IN_PLAY;
-    if (m_allowed == allowed)
+    if (std::exchange(m_all, all) == all)
         return;
-    m_allowed = allowed;
-    send();
+    send(Loaders);
+    send(Makers);
 }
 
 Lane::Pause::Pause(Lane& lane) : m_lane(lane)
 {
     Guard guard(m_lane.m_lock);
     ++m_lane.m_pauses;
-    m_lane.m_come.wait(guard, [this] { return !m_lane.m_loading; });
+    m_lane.m_come.wait(guard, [this] { return !m_lane.m_crews[Loaders].at_work && !m_lane.m_crews[Makers].at_work; });
 }
 
 Lane::Pause::~Pause()
 {
     const Guard guard(m_lane.m_lock);
     --m_lane.m_pauses;
-    m_lane.send();
+    m_lane.send(Loaders);
+    m_lane.send(Makers);
 }
 
-bool Lane::may_begin()
+bool Lane::may_begin(Kind kind)
 {
-    const u32 most = std::min(m_allowed, m_most);
-    if (m_pauses || m_loading >= most || !any(m_queued))
+    Crew& crew = m_crews[kind];
+    const u32 most = most_of(crew);
+    if (m_pauses || crew.at_work >= most || !any(crew.queued))
         return false;
-    return m_queued.front().order.priority != Priority::Prefetch || m_spare < std::max(1u, most - 1);
+    return crew.queued.front().order.priority != Priority::Prefetch || m_spare < std::max(1u, most - 1);
 }
 
-void Lane::send()
+void Lane::send(Kind kind)
 {
-    if (!may_begin())
+    if (!may_begin(kind) || std::exchange(m_crews[kind].sent, true))
         return;
-    const bool spare = m_queued.front().order.priority == Priority::Prefetch;
-    if (std::exchange(m_sent[spare], true))
-        return;
-    std::erase_if(m_loaders, [](const TaskHandle loader) { return TaskScheduler->IsFinished(loader); });
-    m_loaders.push_back(TaskScheduler->AddJob(
-        spare ? JobPriority::Normal : JobPriority::High, "loader", [this, spare] { run(spare); }));
+    std::erase_if(m_jobs, [](const TaskHandle job) { return TaskScheduler->IsFinished(job); });
+    // Whatever is loaded may be waited for before it has come, so its thread gives way to nobody.
+    m_jobs.push_back(kind == Loaders ?
+            TaskScheduler->AddServiceJob(JobPriority::High, "loader", [this] { run(Loaders); }) :
+            TaskScheduler->AddServiceJob(JobPriority::Low, "maker", [this] { run(Makers); }));
 }
 
-void Lane::run(bool spare)
+void Lane::run(Kind kind)
 {
     Guard guard(m_lock);
-    m_sent[spare] = false;
-    // What it was sent for may be gone, or something more urgent has come, which has a loader of its own.
-    if (may_begin() && spare == (m_queued.front().order.priority == Priority::Prefetch))
+    Crew& crew = m_crews[kind];
+    crew.sent = false;
+    // What it was sent for may be gone.
+    if (may_begin(kind))
     {
-        const u32 place = take(m_queued);
-        ++m_loading;
+        const bool spare = crew.queued.front().order.priority == Priority::Prefetch;
+        const u32 place = take(crew.queued);
+        ++crew.at_work;
         m_spare += spare;
-        send();
+        send(kind);
         load(place, guard);
         m_spare -= spare;
-        --m_loading;
+        --crew.at_work;
         m_come.notify_all();
     }
-    send();
+    send(kind);
 }
 
 Lane::Slot* Lane::slot_of(Ticket ticket)
@@ -113,11 +120,17 @@ Lane::Slot* Lane::slot_of(Ticket ticket)
     return &m_slots[ticket.place];
 }
 
+const Lane::Slot* Lane::waiting(Ticket ticket)
+{
+    const Slot* const slot = slot_of(ticket);
+    return slot && slot->state == State::Queued ? slot : nullptr;
+}
+
 void Lane::enqueue(Heap& heap, u32 place, State state)
 {
     Slot& slot = m_slots[place];
     slot.state = state;
-    heap.push_back({slot.order, ++m_turn, place, ++slot.stamp});
+    heap.push_back({slot.order, slot.turn, place, ++slot.stamp});
     std::push_heap(heap.begin(), heap.end());
 }
 
@@ -214,8 +227,9 @@ Ticket Lane::add(std::unique_ptr<Work> work, const Order& order)
     ticket.generation = slot.generation;
     slot.work = std::move(work);
     slot.order = order;
-    enqueue(m_queued, ticket.place, State::Queued);
-    send();
+    slot.turn = ++m_turn;
+    enqueue(m_crews[kind_of(order)].queued, ticket.place, State::Queued);
+    send(kind_of(order));
     return ticket;
 }
 
@@ -234,8 +248,8 @@ bool Lane::raise(Ticket ticket, const Order& order)
     now.need = order.need;
     if (slot->state == State::Queued)
     {
-        enqueue(m_queued, ticket.place, State::Queued);
-        send();
+        enqueue(m_crews[kind_of(now)].queued, ticket.place, State::Queued);
+        send(kind_of(now));
     }
     else if (slot->state == State::Loaded)
         enqueue(m_loaded, ticket.place, State::Loaded);
@@ -247,6 +261,26 @@ bool Lane::pending(Ticket ticket) const
     const Guard guard(m_lock);
     const Slot* const slot = const_cast<Lane*>(this)->slot_of(ticket);
     return slot && !slot->dropped;
+}
+
+void Lane::read_ahead(Ticket ticket, ReadAhead::Wish wish)
+{
+    ReadAhead::Rank rank;
+    {
+        const Guard guard(m_lock);
+        const Slot* const slot = waiting(ticket);
+        if (!slot)
+            return;
+        rank = {u32(slot->order.priority), slot->order.need};
+    }
+    ReadAhead::add(rank, [this, ticket, wish = std::move(wish)](ReadAhead::Batch& batch) {
+        {
+            const Guard guard(m_lock);
+            if (!waiting(ticket))
+                return;
+        }
+        wish(batch);
+    });
 }
 
 template <typename Which>

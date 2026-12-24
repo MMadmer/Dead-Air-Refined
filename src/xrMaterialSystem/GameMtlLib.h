@@ -11,6 +11,8 @@
 
 #include <atomic>
 
+class CGameMtlLibrary;
+
 constexpr u32 GAMEMTLS_CHUNK_VERSION      = 0x1000;
 constexpr u32 GAMEMTLS_CHUNK_AUTOINC      = 0x1001;
 constexpr u32 GAMEMTLS_CHUNK_MTLS         = 0x1002;

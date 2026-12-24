@@ -472,7 +472,7 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
 
     //  Restore render state
     CRenderTarget* pTarget = RImplementation.Target;
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]);
 
     RImplementation.rmNormal(RCache);
 }
@@ -944,7 +944,7 @@ void CFluidManager::RenderFluid(CFluidData& FluidData)
 
     //  Restore render state
     CRenderTarget* pTarget = RImplementation.Target;
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]);
 
     RImplementation.rmNormal(RCache);
 }

@@ -138,6 +138,8 @@ using ref_selement = resptr_core<ShaderElement, resptr_base<ShaderElement>>;
 struct Shader : public xr_resource_flagged
 {
     ref_selement E[6]; // 0=deffer, 1=norm_lod1(normal), 2=psm, 3=ssm, 4=dsm
+    // How many textures had been unloaded when all of its own were last found loaded (da_texture_stream_there).
+    mutable u32 whole_at{};
     Shader() = default;
     ~Shader();
     BOOL equal(Shader* S);
@@ -152,6 +154,28 @@ struct resptrcode_shader : public resptr_base<Shader>
 };
 
 using ref_shader = resptr_core<Shader, resptrcode_shader>;
+
+// Every texture the passes bind, as often as they do.
+template <typename Each>
+void each_texture(const ShaderElement& element, Each&& each)
+{
+    for (const ref_pass& pass : element.passes)
+    {
+        if (!pass || !pass->T)
+            continue;
+        for (const auto& [stage, texture] : *pass->T)
+            if (texture)
+                each(*texture);
+    }
+}
+
+template <typename Each>
+void each_texture(const Shader& shader, Each&& each)
+{
+    for (const ref_selement& element : shader.E)
+        if (element)
+            each_texture(*element, each);
+}
 
 enum SE_R1
 {

@@ -10,7 +10,8 @@
 
 #include "Hit.h"
 #include "PHDestroyable.h"
-#include "Car.h"
+#include "seats/Seat.h"
+#include "xrPhysics/PhysicsShell.h"
 #include "GameUI.h"
 #include "Inventory.h"
 #include "Level.h"
@@ -93,10 +94,10 @@ void CActor::PressAction(EGameActions action, float depth)
             m_movement.StopSprint();
     }
 
-    if (m_holder && action != kUSE)
+    if (const Seat* const seat = sitting().seat(); seat && action != kUSE)
     {
         m_command.Press(action, depth);
-        if (m_holder->allowWeapon())
+        if (seat->def().allow_weapon)
             inventory().Action(static_cast<u16>(action), CMD_START);
         return;
     }
@@ -241,7 +242,7 @@ void CActor::IR_OnKeyboardRelease(int cmd)
     if (cmd == kUSE && !psActorFlags.test(AF_MULTI_ITEM_PICKUP))
         m_bPickupMode = false;
 
-    if (inventory().Action(static_cast<u16>(cmd), CMD_STOP) || m_holder)
+    if (inventory().Action(static_cast<u16>(cmd), CMD_STOP) || sitting())
         return;
 
     if (cmd == kDROP && b_DropActivated)
@@ -253,7 +254,7 @@ void CActor::HoldAction(EGameActions action, float depth)
     if (!Heeds(action))
         return;
 
-    if (m_holder)
+    if (sitting())
     {
         m_command.Hold(action, depth);
         return;
@@ -307,7 +308,7 @@ bool CActor::HoldStick(EGameActions action, const ControllerAxisState& stick)
         if (!Heeds(action))
             return true;
         m_walk_push = stick.magnitude;
-        if (!m_holder && psActorFlags.test(AF_NO_CLIP))
+        if (!sitting() && psActorFlags.test(AF_NO_CLIP))
             Fly({ stick.x, 0.f, -stick.y });
         else
             m_command.Walk(stick);
@@ -321,7 +322,7 @@ void CActor::TurnView(float right, float down)
     if (PIItem item = inventory().ActiveItem(); item && item->cast_hud_item())
         item->cast_hud_item()->ResetSubStateTime();
 
-    if (m_holder)
+    if (sitting())
     {
         m_command.Look(right, down);
         return;
@@ -344,7 +345,7 @@ void CActor::TurnView(float right, float down)
 float CActor::LookZoom()
 {
     // what is in the hands weighs on the view of whoever stands on his feet
-    return m_holder ? m_holder->Camera()->pose.fov / g_fov : cam_Active()->pose.fov / g_fov / GetLookFactor();
+    return sitting() ? sitting().seat()->camera().pose.fov / g_fov : cam_Active()->pose.fov / g_fov / GetLookFactor();
 }
 
 void CActor::IR_OnMouseMove(float dx, float dy)
@@ -388,7 +389,7 @@ void CActor::UpdateGamepad(float dt)
 {
     GamepadFeel::Update(*this);
     const float look = std::exchange(m_look_push, 0.f), walk = std::exchange(m_walk_push, 0.f);
-    if (!g_Alive() || m_holder || !pInput->IsCurrentInputTypeController())
+    if (!g_Alive() || sitting() || !pInput->IsCurrentInputTypeController())
     {
         m_aim_assist.Reset();
         return;
@@ -398,31 +399,11 @@ void CActor::UpdateGamepad(float dt)
         TurnView(turn.x, turn.y);
 }
 
-// A seat is taken when the player has none, and left when he has one.
-bool CActor::use_Holder(CHolderCustom* holder)
-{
-    const bool leaves = m_holder;
-    CHolderCustom* seat = leaves ? nullptr : holder;
-    const bool used = smart_cast<CCar*>(leaves ? m_holder : holder) ? use_Vehicle(seat) : use_HolderEx(seat, false);
-
-    if (used && !leaves)
-    {
-        if (CTorch* torch = smart_cast<CTorch*>(CAttachmentOwner::attachedItem(CLSID_DEVICE_TORCH)))
-            torch->Switch(false);
-    }
-
-    if (CHudItem* item = smart_cast<CHudItem*>(inventory().ActiveItem()))
-        item->FinishState();
-
-    return used;
-}
-
 void CActor::ActorUse()
 {
-    if (m_holder)
+    if (const Seat* const seat = sitting().seat())
     {
-        CGameObject* GO = smart_cast<CGameObject*>(m_holder);
-        Level().Post({ GEG_PLAYER_DETACH_HOLDER, ID(), GameEvent::Object{ GO->ID() } });
+        Level().Post({ GEG_PLAYER_DETACH_HOLDER, ID(), GameEvent::Object{ seat->object().ID() } });
         return;
     }
 
@@ -438,7 +419,7 @@ void CActor::ActorUse()
 
     if (Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
     {
-        const collide::rq_result& rayQuery = HUD().GetCurrentRayQuery();
+        const collide::rq_result rayQuery = HUD().GetCurrentRayQuery();
         CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
         bool canCapture = object && object->ActorCanCapture() && object->m_pPhysicsShell &&
             object->m_pPhysicsShell->isActive();
@@ -485,7 +466,7 @@ void CActor::ActorUse()
     {
         if (m_pPersonWeLookingAt)
         {
-            CEntityAlive* pEntityAliveWeLookingAt = smart_cast<CEntityAlive*>(m_pPersonWeLookingAt);
+            CEntityAlive* pEntityAliveWeLookingAt = smart_cast<CEntityAlive*>(m_pPersonWeLookingAt.get());
 
             VERIFY(pEntityAliveWeLookingAt);
 
@@ -513,8 +494,8 @@ void CActor::ActorUse()
         if (!Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
         {
             const collide::rq_result& rayQuery = HUD().GetCurrentRayQuery();
-            CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
-            if (object && smart_cast<CHolderCustom*>(object))
+            const CGameObject* object = smart_cast<CGameObject*>(rayQuery.O);
+            if (object && object->part<Parts::Seats>())
             {
                 Level().Post({ GEG_PLAYER_ATTACH_HOLDER, ID(), GameEvent::Object{ object->ID() } });
                 return;
@@ -549,7 +530,7 @@ void CActor::ActorCarry()
     if (m_pUsableObject && !m_pUsableObject->nonscript_usable())
         return;
 
-    const collide::rq_result& rayQuery = HUD().GetCurrentRayQuery();
+    const collide::rq_result rayQuery = HUD().GetCurrentRayQuery();
     CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
     if (!object || !object->ActorCanCapture() || !object->m_pPhysicsShell || !object->m_pPhysicsShell->isActive())
         return;
@@ -566,8 +547,8 @@ void CActor::ActorCarry()
 
 BOOL CActor::HUDview() const
 {
-    return IsFocused() && (cam_active == eacFirstEye) &&
-        ((!m_holder) || (m_holder && m_holder->allowWeapon() && m_holder->HUDView()));
+    const Seat* const seat = sitting().seat();
+    return IsFocused() && cam_active == eacFirstEye && (!seat || seat->def().allow_weapon && seat->through_own_eyes());
 }
 
 struct WeaponSlotBinding

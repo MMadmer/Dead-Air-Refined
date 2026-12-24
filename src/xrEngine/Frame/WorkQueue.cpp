@@ -39,7 +39,7 @@ bool WorkQueue::holds(const Work& work) const
 }
 
 void WorkQueue::ForEachPart(
-    const size_t count, const void* const context, void (*const run)(const void* context, size_t index))
+    const pcstr name, const size_t count, const void* const context, void (*const run)(const void* context, size_t index))
 {
     if (count < 2 || runs_alone)
     {
@@ -47,7 +47,7 @@ void WorkQueue::ForEachPart(
             run(context, index);
     }
     else
-        TaskScheduler->ForEachIndex("work queue", count, [=](const size_t index) { run(context, index); });
+        TaskScheduler->ForEachIndex(name, count, [=](const size_t index) { run(context, index); });
 }
 
 void WorkQueue::run(const bool alone)
@@ -90,7 +90,7 @@ void WorkQueue::run_groups()
     std::sort(m_groups.begin(), m_groups.end(),
         [this](const Group& a, const Group& b) { return m_places[a.first] < m_places[b.first]; });
 
-    ForEachPart(m_groups.size(), [this](const size_t index)
+    ForEachPart("work queue", m_groups.size(), [this](const size_t index)
     {
         const auto outer = std::exchange(current_group, u32(index));
         for (u32 i = m_groups[index].first; i < m_groups[index].last; ++i)

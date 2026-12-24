@@ -4,6 +4,7 @@
 #include "xr_input.h"
 #include "IGame_Persistent.h"
 #include "xrAssets/Lane.h"
+#include "xrCore/ReadAhead.h"
 
 void CRenderDevice::Destroy()
 {
@@ -12,8 +13,11 @@ void CRenderDevice::Destroy()
 
     Log("Destroying Render...");
     b_is_Ready = false;
-    // What is still being loaded belongs to the renderer.
+    // What is still being loaded belongs to the renderer, and so does what was to be read for it.
     Assets::lane().stop();
+    {
+        const ReadAhead::Pause last;
+    }
     Statistic->OnDeviceDestroy();
     m_imgui_render->OnDeviceDestroy();
     GEnv.RenderFactory->DestroyImGuiRender(m_imgui_render);

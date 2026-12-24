@@ -91,8 +91,9 @@ public:
     void BringOnline(CSE_Abstract& entity);
     // What an object of the level says of itself, for its entity.
     static void ReadState(CSE_Abstract& entity, NET_Packet& P, u32 size);
-    void Perform_reject(CSE_Abstract* what, CSE_Abstract* from);
-    void Perform_destroy(CSE_Abstract* object);
+    // An entity leaves the server with everything it holds, the children first: for good, or only the level, and then it
+    // stays the simulator's.
+    void Destroy(CSE_Abstract& entity, bool for_good);
 
     CSE_Abstract* entity_Create(pcstr name);
     void entity_Destroy(CSE_Abstract*& P);
@@ -123,7 +124,6 @@ private:
 
     bool Take(u16 id_parent, u16 id_entity);
     bool Reject(u16 id_parent, u16 id_entity);
-    void Destroy(u16 id);
     bool Die(u16 id, u16 id_killer);
     bool MayActivate(u16 id_parent, u16 id_entity) const;
 };

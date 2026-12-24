@@ -1295,7 +1295,6 @@ public:
             AxDistToUpperP(actor) + actor->FootRadius() > -0.3f;
     }
     u16 Material() const override { return mMetal; }
-    IPhysicsShellHolder* cast_IPhysicsShellHolder() override { return &m_holder; }
 
 private:
     static Fvector at(CPHCharacter* actor)
@@ -1318,7 +1317,6 @@ private:
         return length;
     }
     Fvector m_norm{0.f, 0.f, -0.2f};
-    Body m_holder;
 };
 
 TEST(physics, actor_climbs_a_ladder)

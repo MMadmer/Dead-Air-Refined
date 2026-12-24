@@ -3,7 +3,7 @@
 #pragma once
 
 #include "RenderVisual.h"
-#include "xrCore/Animation/BoneSet.h"
+#include "xrCore/BoneSet.h"
 #include "xrCore/Animation/PoseLayers.h"
 
 using UpdateCallback = void (*)(IKinematics* P);
@@ -88,6 +88,9 @@ public:
     // The pose of this moment. It is asked for exactly by who draws it: then the next frame has it made ahead by jobs.
     virtual void CalculateBones(BOOL bForceExact = false) = 0;
     virtual void CalculateBones_Invalidate() = 0;
+    // The jobs of this frame make its pose, whether or not somebody draws it. Whoever can do with the last pose until then
+    // reads that one and asks for the next here. A skeleton that follows another one is posed only when it is asked for.
+    virtual void AskPose() = 0;
     // The bones take their places from the bones of the same names of another skeleton, which is posed first whenever
     // this one is.
     virtual void FollowPose(IKinematics* source) = 0;

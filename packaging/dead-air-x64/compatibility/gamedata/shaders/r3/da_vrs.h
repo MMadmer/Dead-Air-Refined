@@ -17,7 +17,7 @@ uint2 da_vrs_decode(uint rate)
 	return uint2(1u << ((rate >> 2) & 3u), 1u << (rate & 3u));
 }
 
-//	The luminance the contrast is measured in: of the gamma-encoded LDR frame, roughly perceptual.
+//	The luminance the contrast is measured in: of the toned frame, roughly perceptual.
 float da_vrs_luma(float3 rgb)
 {
 	return dot(rgb, float3(0.299, 0.587, 0.114));

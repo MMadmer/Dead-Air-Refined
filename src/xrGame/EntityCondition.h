@@ -6,6 +6,7 @@ class CEntityAlive;
 class CLevel;
 
 #include "combat/Damage.h"
+#include "xrEngine/ObjectRef.h"
 #include "hit_immunity.h"
 
 struct SHit;
@@ -109,7 +110,6 @@ public:
 
     virtual void LoadCondition(LPCSTR section);
     virtual void LoadTwoHitsDeathParams(LPCSTR section);
-    virtual void remove_links(const IGameObject* object);
 
     virtual void save(NET_Packet& output_packet);
     virtual void load(IReader& input_packet);
@@ -153,8 +153,9 @@ public:
     //скорость потери крови из всех открытых ран
     float BleedingSpeed() const;
 
-    IGameObject* GetWhoHitLastTime() { return m_pWho; }
-    u16 GetWhoHitLastTimeID() { return m_iWhoID; }
+    // The entity itself once whoever hit it is gone.
+    IGameObject* GetWhoHitLastTime();
+    u16 GetWhoHitLastTimeID();
     CWound* AddWound(float hit_power, ALife::EHitType hit_type, u16 element);
 
     IC void SetCanBeHarmedState(bool CanBeHarmed) { m_bCanBeHarmed = CanBeHarmed; }
@@ -246,8 +247,7 @@ protected:
     u64 m_iLastTimeCalled;
     float m_fDeltaTime;
     //кто нанес последний хит
-    IGameObject* m_pWho;
-    u16 m_iWhoID;
+    ObjectRef<IGameObject> m_pWho;
 
     //для передачи параметров из DamageManager
     float m_fHitBoneScale;

@@ -20,7 +20,8 @@
 #include "inventory_item.h"
 #include "Inventory.h"
 
-#include "ai/monsters/poltergeist/poltergeist.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/parts/unseen.h"
 
 namespace detail::hud_target
 {
@@ -105,6 +106,7 @@ void CHUDTarget::CursorOnFrame()
 
         if (Level().ObjectSpace.RayQuery(RQR, RD, pick_trace_callback, &PP, nullptr, Level().CurrentEntity()))
             clamp(PP.RQ.range, ::detail::hud_target::NEAR_LIM, PP.RQ.range);
+        m_pointed = PP.RQ.O;
     }
 }
 
@@ -139,15 +141,16 @@ void CHUDTarget::Render()
 
     if (psHUD_Flags.test(HUD_INFO))
     {
-        bool const is_poltergeist = PP.RQ.O && !!smart_cast<CPoltergeist*>(PP.RQ.O);
-        const CEntityAlive* pointedEntity = smart_cast<CEntityAlive*>(PP.RQ.O);
+        IGameObject* const pointed = m_pointed;
+        const CEntityAlive* pointedEntity = smart_cast<CEntityAlive*>(pointed);
         const bool isGhost = pointedEntity && pointedEntity->IsGhost();
+        const CBaseMonster* const creature = pointed ? pointed->cast_base_monster() : nullptr;
 
-        if (((PP.RQ.O && PP.RQ.O->getVisible()) || is_poltergeist) && !isGhost)
+        if (pointed && (pointed->getVisible() || (creature && creature->part<Unseen>())) && !isGhost)
         {
-            CEntityAlive* E = smart_cast<CEntityAlive*>(PP.RQ.O);
+            CEntityAlive* E = smart_cast<CEntityAlive*>(pointed);
             CEntityAlive* pCurEnt = smart_cast<CEntityAlive*>(Level().CurrentEntity());
-            PIItem l_pI = smart_cast<PIItem>(PP.RQ.O);
+            PIItem l_pI = smart_cast<PIItem>(pointed);
 
             CInventoryOwner* our_inv_owner = smart_cast<CInventoryOwner*>(pCurEnt);
 
@@ -212,12 +215,4 @@ void CHUDTarget::Render()
         HUDCrosshair.cross_color = C;
         HUDCrosshair.OnRender();
     }
-}
-
-void CHUDTarget::net_Relcase(IGameObject* O)
-{
-    if (PP.RQ.O == O)
-        PP.RQ.O = nullptr;
-
-    RQR.r_clear();
 }

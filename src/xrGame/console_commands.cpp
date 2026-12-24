@@ -3367,6 +3367,7 @@ public:
         // Zero cycles here means the item has nothing to play on this rig.
         if (g_player_hud)
         {
+            g_player_hud->pose();
             IKinematicsAnimated* rig = g_player_hud->hands_model();
             Msg("* [qa] hands: rig [%s], %u motion slot(s)", g_player_hud->section_name().c_str(),
                 rig ? u32(rig->LL_MotionsSlotCount()) : 0u);
@@ -3443,6 +3444,7 @@ public:
         const u16 bone = k->LL_BoneID(args);
         if (bone == BI_NONE)
             return;
+        g_player_hud->pose();
         float time = -1.f, total = 0.f, power = -1.f;
         const u32 blends = hands->LL_PartBlendsCount(0);
         for (u32 i = 0; i < blends; ++i)

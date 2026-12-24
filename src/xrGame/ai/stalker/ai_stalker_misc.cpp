@@ -111,13 +111,13 @@ ALife::ERelationType CAI_Stalker::tfGetRelationType(const CEntityAlive* tpEntity
 void CAI_Stalker::react_on_grenades()
 {
     CMemberOrder::CGrenadeReaction& reaction = agent_manager().member().member(this).grenade_reaction();
-    if (!reaction.m_processing)
+    if (!reaction.m_processing || reaction.lost())
         return;
 
     if (Device.dwTimeGlobal < reaction.m_time + GRENADE_INTERVAL)
         return;
 
-    const CMissile* missile = smart_cast<const CMissile*>(reaction.m_grenade);
+    const CMissile* missile = smart_cast<const CMissile*>(reaction.m_grenade.get());
 
     if (missile && agent_manager().member().group_behaviour())
     {
@@ -152,7 +152,7 @@ void CAI_Stalker::react_on_grenades()
 void CAI_Stalker::react_on_member_death()
 {
     CMemberOrder::CMemberDeathReaction& reaction = agent_manager().member().member(this).member_death_reaction();
-    if (!reaction.m_processing)
+    if (!reaction.m_processing || reaction.lost())
         return;
 
     if (Device.dwTimeGlobal < reaction.m_time + TOLLS_INTERVAL)
@@ -190,7 +190,7 @@ void CAI_Stalker::process_enemies()
         if (!(*I).visible(mask))
             continue;
 
-        const CAI_Stalker* member = smart_cast<const CAI_Stalker*>((*I).m_object);
+        const CAI_Stalker* member = smart_cast<const CAI_Stalker*>((*I).m_object.get());
         if (!member)
             continue;
 

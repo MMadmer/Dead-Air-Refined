@@ -37,6 +37,7 @@
 #include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrAssets/Cooked.h"
+#include "xrAssets/Lane.h"
 #include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Core/vk_api.h"
@@ -48,6 +49,7 @@
 #include <map>
 #include <span>
 #include <numeric>
+#include <optional>
 #include <unordered_map>
 
 namespace xray::render
@@ -872,6 +874,7 @@ public:
         u32 species{};
         xr_vector<u32> verts, lverts, leaves, indices, leaf_idx, sites[2], axes;
         float ms{}; // it was built in; 0 for one out of the store of cooked data
+        std::optional<Assets::Recipe> to_keep; // of one the store lacks
 
         std::array<xr_vector<u32>*, 8> streams() { return {&verts, &lverts, &leaves, &indices, &leaf_idx, &sites[0], &sites[1], &axes}; }
     };
@@ -1135,16 +1138,37 @@ public:
             take(*stream, part++);
         return true;
     }
-    static void keep_cooked(const Assets::Recipe& recipe, const StModel& e, Packed& p)
+    // A mesh the store lacks is written beside the game, out of the memory it was given to the GPU from.
+    class Keeping final : public Assets::Work
     {
-        const StMeasures& measures = e;
-        const PackedNumbers& numbers = p;
-        xr_vector<Platform::Bytes> parts{Platform::bytes_of(&measures, sizeof(measures)), Platform::bytes_of(&numbers, sizeof(numbers)),
-            Platform::bytes_of(e.hull.rings), Platform::bytes_of(e.hull.chains), Platform::bytes_of(e.hull.foot)};
-        for (const xr_vector<u32>* stream : p.streams())
-            parts.push_back(Platform::bytes_of(*stream));
-        Assets::cooked().keep(recipe, parts);
-    }
+    public:
+        // `leaves_before`: of the meshes before it, which its foliage counts from the GPU's first one.
+        Keeping(const StModel& model, Packed& mesh, u32 leaves_before)
+            : m_measures(model), m_hull(model.hull), m_mesh(std::move(mesh)), m_leaves_before(leaves_before)
+        {
+            mesh.to_keep.reset();
+        }
+        void load() override
+        {
+            for (size_t w = kLeafRecordWord; w < m_mesh.lverts.size(); w += kLeafVertexWords)
+                m_mesh.lverts[w] -= m_leaves_before;
+            const PackedNumbers& numbers = m_mesh;
+            xr_vector<Platform::Bytes> parts{Platform::bytes_of(&m_measures, sizeof(m_measures)),
+                Platform::bytes_of(&numbers, sizeof(numbers)), Platform::bytes_of(m_hull.rings), Platform::bytes_of(m_hull.chains),
+                Platform::bytes_of(m_hull.foot)};
+            for (const xr_vector<u32>* stream : m_mesh.streams())
+                parts.push_back(Platform::bytes_of(*stream));
+            Assets::cooked().keep(*m_mesh.to_keep, parts);
+            for (xr_vector<u32>* stream : m_mesh.streams())
+                xr_release(*stream);
+        }
+
+    private:
+        StMeasures m_measures;
+        Hull m_hull;
+        Packed m_mesh;
+        u32 m_leaves_before;
+    };
     // Makes a model's mesh for each of the species: out of the store of cooked data, or from the model's file, one look at
     // a time in a thread - a model as the file has it is several times its meshes in memory.
     void read_model(const shared_str& name, std::span<const u32> species, StModel& e)
@@ -1197,7 +1221,7 @@ public:
         {
             Packed& p = e.packed.emplace_back();
             pack(M, s, p);
-            keep_cooked(recipe_of(source, s), e, p);
+            p.to_keep = recipe_of(source, s);
         }
     }
     // A model's collision (a tree's: a bush keeps the stock one, which is passable), the vertices of its wood's lowest ring
@@ -2267,7 +2291,10 @@ public:
             M.leaf_len = p.leaf_len;
             M.card_quad = p.card_quad;
             M.card_tri = p.card_tri;
-            M.leaf_idx = std::move(p.leaf_idx);
+            if (p.to_keep)
+                M.leaf_idx = p.leaf_idx;
+            else
+                M.leaf_idx = std::move(p.leaf_idx);
             M.quad_first = p.quad_first + i0;
             M.tri_first = p.tri_first + i0;
             const Species& A = g_data.species[M.species];
@@ -2312,7 +2339,11 @@ public:
         for (auto& [name, S] : st_models)
             for (Packed& p : S.packed)
                 if (std::find(packed.begin(), packed.end(), &p) == packed.end())
+                {
+                    if (p.to_keep)
+                        Assets::lane().add(std::make_unique<Keeping>(S, p, 0), {Assets::Priority::Derived});
                     xr_release(p.verts, p.lverts, p.leaves, p.indices);
+                }
         if (!verts || !indices)
             return false;
         const auto stream = [&packed](da_veg::GpuBuffer& b, size_t words, xr_vector<u32> Packed::*part, pcstr name) {
@@ -2324,7 +2355,8 @@ public:
                 xr_vector<u32>& from = p->*part;
                 gvk::FillNewBuffer(b.buf, at, from.data(), from.size() * sizeof(u32));
                 at += from.size() * sizeof(u32);
-                xr_release(from);
+                if (!p->to_keep)
+                    xr_release(from);
             }
             return true;
         };
@@ -2345,10 +2377,14 @@ public:
         mesh_vb.Unmap(true);
         mesh_ib.Create((indices + size_t(max_sites) * 6) * sizeof(u32));
         u32* index = static_cast<u32*>(static_cast<void*>(mesh_ib.Map()));
-        for (Packed* p : packed)
+        for (u32 m = 0; m < meshes.size(); ++m)
         {
-            index = std::copy(p->indices.begin(), p->indices.end(), index);
-            xr_release(p->indices);
+            Packed& p = *packed[m];
+            index = std::copy(p.indices.begin(), p.indices.end(), index);
+            if (p.to_keep)
+                Assets::lane().add(std::make_unique<Keeping>(st_models.find(meshes[m].name)->second, p, meshes[m].leaf0),
+                    {Assets::Priority::Derived});
+            xr_release(p.indices);
         }
         for (u32 site = 0; site < max_sites; ++site)
             for (const u32 c : {0u, 1u, 2u, 2u, 1u, 3u})

@@ -18,4 +18,4 @@ the Huffman decoder, which the Microsoft compiler does not build (`ZSTD_DISABLE_
 `common/xxhash.h`, which the decoder brings with it, is also the hash of the store of cooked data
 (`src/xrAssets/Cooked.cpp`).
 
-`tools/package/build_updater.ps1` compiles the same files into the updater with its static runtime.
+The updater links a second build of the same files, with the static runtime (`cmake/XRay.Alone.cmake`).

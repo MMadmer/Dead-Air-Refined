@@ -48,6 +48,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-// The text of a phrase by the function of its <script_text>; `text` when the function is not there or gives none.
+// The text of a phrase by the function of its <script_text>: nil is an empty one. `text` when the function is not there
+// or fails.
 shared_str phrase_script_text(
     const shared_str& function, const shared_str& text, const CGameObject* person, pcstr dialog, pcstr phrase);

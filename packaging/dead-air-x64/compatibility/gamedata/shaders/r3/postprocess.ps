@@ -1,0 +1,10 @@
+#pragma hlsl 2021
+#include "common.h"
+#include "da_postprocess.h"
+
+float4 main( p_postpr I ) : SV_Target
+{
+	float ceiling;
+	const float3 image = da_pp_picture( I, ceiling );
+	return da_pp_effects( image, ceiling, I );
+}

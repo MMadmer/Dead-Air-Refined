@@ -256,7 +256,7 @@ void CBulletManager::UpdateWorkload()
     const size_t lanes = (count + in_lane - 1) / in_lane;
     while (m_lanes.size() < lanes)
         m_lanes.emplace_back();
-    xray::frame::WorkQueue::ForEachPart(lanes, [&](const size_t index) {
+    xray::frame::WorkQueue::ForEachPart("bullets", lanes, [&](const size_t index) {
         SLane& lane = m_lanes[index];
         for (size_t i = index * in_lane, end = std::min(count, i + in_lane); i < end; ++i)
         {

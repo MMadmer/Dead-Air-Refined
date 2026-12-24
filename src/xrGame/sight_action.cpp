@@ -15,6 +15,12 @@
 #include "Inventory.h"
 #include "da_ai_knowledge.h"
 
+CSightAction::CSightAction(const CGameObject* object_to_look, bool torso_look, bool fire_object, bool no_pitch)
+    : m_sight_type(fire_object ? SightManager::eSightTypeFireObject : SightManager::eSightTypeObject),
+      m_torso_look(torso_look), m_no_pitch(no_pitch), m_object_to_look(object_to_look)
+{
+}
+
 void CSightAction::initialize()
 {
     VERIFY(!m_initialized);
@@ -96,20 +102,15 @@ void CSightAction::execute()
     }
 }
 
-void CSightAction::remove_links(IGameObject* object)
+void CSightAction::forget_lost()
 {
-    if (!m_object_to_look)
+    if (!m_object_to_look.lost())
         return;
-
-    if (m_object_to_look->ID() != object->ID())
-        return;
-
-    //	execute				();
 
     m_object_to_look = nullptr;
 
     m_sight_type = SightManager::eSightTypeDirection;
-    m_vector3d.setHP(-this->object().movement().m_head.target.yaw, this->object().movement().m_head.target.pitch);
+    m_vector3d.setHP(-object().movement().m_head.target.yaw, object().movement().m_head.target.pitch);
 }
 
 bool CSightAction::target_reached()
@@ -154,7 +155,7 @@ void CSightAction::execute_object()
     Fvector my_position = m_object->eye_matrix.c;
 
     // A creature out of own sight is looked at where the NPC believes it is, not at the object (W1).
-    const CEntityAlive* entity_alive = smart_cast<const CEntityAlive*>(m_object_to_look);
+    const CEntityAlive* entity_alive = smart_cast<const CEntityAlive*>(m_object_to_look.get());
     const bool believed = DaAi::Know::look_point(*m_object, *m_object_to_look, look_pos);
     if (!believed && (!entity_alive || entity_alive->g_Alive()))
     {

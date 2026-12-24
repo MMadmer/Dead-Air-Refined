@@ -1,0 +1,64 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#pragma once
+
+#include "xrCommon/xr_vector.h"
+#include "xrCore/xrCore.h"
+#include "xrCore/xrstring.h"
+
+class CInifile;
+
+enum class SeatRole : u8
+{
+    Driver, // moves the object
+    Gunner, // aims and fires its weapon
+    Passenger,
+};
+
+// What a seat is, as its section says it (docs/dead-air/MODDING.md, "Seats"). The class of the object and its model
+// give the values first, the section has the last word.
+struct SeatDef
+{
+    enum View : u8
+    {
+        First, // through the eyes of the one who sits
+        Chase, // from behind, turning with the object
+        Free, // around the object
+        Views,
+    };
+
+    SeatRole role{SeatRole::Passenger};
+
+    // Where one sits: a bone of the model, or its origin, and the place from there. Without a place he stays where he
+    // stands.
+    bool placed{};
+    shared_str bone;
+    Fvector offset{};
+    Fvector angle{}; // heading, pitch, bank, radians
+    bool shown{true}; // the one who sits is seen from the outside
+    // Motions of a body in the seat: of each list the first one its model has. The sides are for controls that turn.
+    enum Pose : u8
+    {
+        Straight,
+        Left,
+        Right,
+        Poses,
+    };
+    xr_vector<shared_str> poses[Poses];
+
+    bool allow_weapon{}; // the hands stay free for what they carry
+    bool lock_enter{};
+    bool lock_exit{};
+    shared_str hint; // what the player is told when he looks at the object
+
+    shared_str cameras[Views]; // the sections of the views there are; one that is empty is not offered
+    shared_str camera_bone; // the point the views are made around lies in the frame of this bone, else of the object
+    Fvector camera_pos{};
+    Fvector camera_angle{};
+    bool view_lags{}; // the first view follows a turn of the object smoothly
+
+    xr_vector<Fvector> exits; // where one gets out, in the frame of the object, the best first
+
+    void read(const CInifile& config, pcstr section);
+};

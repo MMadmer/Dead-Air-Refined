@@ -7,7 +7,7 @@
 #include "xms_core.h"
 #include "xms_luadata.h"
 #include "xrCore/DiskFiles.h"
-#include "xrCore/Animation/Motion.hpp"
+#include "xrCore/MotionFlags.h"
 
 namespace XMS::Assets
 {

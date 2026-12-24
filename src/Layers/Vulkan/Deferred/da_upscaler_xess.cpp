@@ -2,8 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // Intel XeSS Super Resolution (Externals/xess/README.md) in the upscale slot, through libxess.dll (any GPU with Shader
-// Model 6.4 and DP4a; the Intel-optimised model on Arc and Iris Xe). The input is the same as FSR's: tonemapped LDR
-// colour, standard depth, motion vectors at render size without the jitter, the reactive mask as XeSS's responsive
+// Model 6.4 and DP4a; the Intel-optimised model on Arc and Iris Xe). The input is the same as FSR's: linear light at
+// the frame's exposure, standard depth, motion vectors at render size without the jitter, the reactive mask as XeSS's responsive
 // pixel mask. It records into the immediate context's native command list between the layer's Begin/EndNative.
 
 #include "stdafx.h"
@@ -91,7 +91,7 @@ public:
         xess->SetLoggingCallback(m_context, strstr(Core.Params, "-dxdebug") || strstr(Core.Params, "-vkdebug") ?
             XESS_LOGGING_LEVEL_WARNING : XESS_LOGGING_LEVEL_ERROR, &xess_message);
 
-        // The exposed scene before the display's curve (CRenderTarget::kSceneFormat) with standard depth and motion
+        // The exposed scene's linear light (CRenderTarget::kSceneFormat) with standard depth and motion
         // vectors at render size; the reactive mask is the responsive one.
         constexpr uint32_t flags = XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK;
         xess_vk_init_params_t init{};

@@ -9,7 +9,8 @@
 #include "script_entity.h"
 #include "CarLights.h"
 
-#include "holder_custom.h"
+#include "parts/object_kind.h"
+#include "seats/Seat.h"
 #include "inventory_holder.h"
 #include "PHSkeleton.h"
 #include "DamagableItem.h"
@@ -38,10 +39,10 @@ class CCarWeapon;
 class CScriptEntityAction;
 class car_memory;
 
-class CCar : public CEntity,
+class CCar : public WithParts<CEntity, Parts::Seats>,
              public CScriptEntity,
              public CPHUpdateObject,
-             public CHolderCustom,
+             public SeatHost,
              public CPHSkeleton,
              public CDamagableItem,
              public CPHDestroyable,
@@ -98,20 +99,11 @@ private:
     ////////////////////////////////////////////////////////////////////////
     CCarDamageParticles m_damage_particles;
     ///////////////////////////////////////////////////////////////////////
-protected:
-    enum ECarCamType
-    {
-        ectFirst = 0,
-        ectChase,
-        ectFree
-    };
-
 public:
     // The pedals that are down: forward, back, the hand brake.
     bool fwp{}, bkp{}, brp{};
     float m_wheel{}; // the steering wheel, -1..1 to the right
     Fmatrix m_root_transform;
-    Fvector m_exit_position;
 
     enum eStateDrive
     {
@@ -383,10 +375,8 @@ private:
     bool m_repairing;
     u16 m_bone_steer;
     poses::LayerId m_steer_turn{};
-    CCameraBase* camera[3];
-    CCameraBase* active_camera;
-
-    Fvector m_camera_position;
+    bool m_carries{}; // somebody sits in it
+    bool m_trigger{}; // held by its gunner
 
     ////////////////////////////////////////////////////
     friend struct SWheel;
@@ -401,7 +391,6 @@ private:
     xr_map<u16, SDoor> m_doors;
     xr_vector<SDoor*> m_doors_update;
     xr_vector<Fvector> m_gear_ratious;
-    Fmatrix m_driver_place{Fidentity};
     float m_current_gear_ratio;
 
     /////////////////////////////////////////////////////////////
@@ -533,9 +522,9 @@ public:
     /***** added by Ray Twitty (aka Shadows) END *****/
 
 private:
-    void OnCameraChange(int type);
+    // The door he looks at is opened or shut; false: he looks at none, or at a broken one.
+    bool use_door(const SeatLook& look, bool from_outside);
 
-    bool HUDview() { return IsFocused(); }
     void Hit(SHit* pHDS) override;
     void Die(IGameObject* who) override;
     void PHHit(SHit& H) override;
@@ -543,33 +532,31 @@ private:
     bool DoorHit(float P, s16 element, ALife::EHitType hit_type);
 
 public:
-    bool allowWeapon() const override { return true; };
-    bool HUDView() const override;
-    Fvector ExitPosition() override { return m_exit_position; }
-    // Where he gets out who did not choose a door.
-    void FindExit();
-    Fvector ExitVelocity() override;
     void GetVelocity(Fvector& vel) { m_pPhysicsShell->get_LinearVel(vel); }
-    void cam_Update(float dt, float fov) override;
-    void detach_Actor() override;
-    bool attach_Actor(CGameObject* actor) override;
+
+    // SeatHost
+    void describe_seat(SeatDef& seat, u16 index) const override;
+    bool holds_together() const override;
+    bool opens(const SeatLook& look) override;
+    bool lets_out(const Seat& seat, const SeatLook& look, xr_vector<Fvector>& exits) override;
+    void seat_taken(Seat& seat) override;
+    void seat_left(Seat& seat, CEntityAlive& who) override;
+    void operate(Seat& seat, const ControlIntent& intent) override;
+    bool gun(const Seat& seat, SeatGun& gun) const override;
+    bool goes_with_player() const override { return true; }
+
     bool is_Door(u16 id, xr_map<u16, SDoor>::iterator& i);
     bool is_Door(u16 id);
     bool DoorOpen(u16 id);
     bool DoorClose(u16 id);
     bool DoorUse(u16 id);
     bool DoorSwitch(u16 id);
-    bool Enter(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos);
-    bool Exit(const Fvector& pos, const Fvector& dir);
-    bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) override;
-    u16 DriverAnimationType();
     // Core events
     IFactoryObject* _construct() override;
     void Load(LPCSTR section) override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void UpdateCL() override;
-    void UpdateEx(float fov) override; // called by owner
 
     void shedule_Update(u32 dt) override;
     void renderable_Drawn() override;
@@ -579,12 +566,8 @@ public:
     // Network
     void net_Export(NET_Packet& P) override; // export to server
     bool UsedAI_Locations() override;
-    void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return m_memory || inherited::hears_farewells(); }
 
     // Input
-    void Control(const ControlIntent& intent) override;
-    EKeyContext KeyContext() const override;
     // The pedals, the wheel and the gears, for whoever drives.
     void Operate(const ControlIntent& intent);
 
@@ -613,11 +596,10 @@ public:
     // HUD
     void OnHUDDraw(SceneParts& hands) override;
 
-    CCameraBase* Camera() override { return active_camera; }
     void SetExplodeTime(u32 et);
     u32 ExplodeTime();
     // Inventory for the car
-    CInventory* GetInventory() override { return inventory; }
+    CInventory* GetInventory() { return inventory; }
     CGameObject& holder_object() override { return *this; }
     float MaxCarryWeight() const override;
     void VisualUpdate();
@@ -657,9 +639,8 @@ private:
     CParticlesPlayer* cast_particles_player() override { return this; }
     CScriptEntity* cast_script_entity() override { return this; }
     IDamageSource* cast_IDamageSource() override { return this; }
-    CHolderCustom* cast_holder_custom() override { return this; }
 private:
     car_memory* m_memory;
 
-    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject, CHolderCustom);
+    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject, SeatHost);
 };

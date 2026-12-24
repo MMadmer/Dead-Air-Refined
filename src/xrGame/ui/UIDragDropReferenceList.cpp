@@ -86,7 +86,7 @@ void CUIDragDropReferenceList::SetItem(CUICellItem* itm, Ivector2 cell_pos)
 {
     CUIItemIcon* ref = m_references[m_container->CellsCapacity().x * cell_pos.y + cell_pos.x];
     ref->SetShader(itm->GetShader());
-    ref->SetItem(*static_cast<PIItem>(itm->m_pData));
+    ref->SetItem(*itm->item());
     ref->SetTextureRect(itm->GetTextureRect());
     ref->TextureOn();
     ref->SetTextureColor(color_rgba(255, 255, 255, 255));

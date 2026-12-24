@@ -71,8 +71,8 @@ void CBackend::Invalidate()
     StateManager.Reset();
     resources.forget();
     samplers.forget();
-    ZeroMemory(textures, sizeof(textures));
-    ZeroMemory(textures_bound, sizeof(textures_bound));
+    std::memset(textures, 0, sizeof(textures));
+    std::memset(textures_bound, 0, sizeof(textures_bound));
     // Unknown until set again: the next set_SecondStream / set_ShadingRate always reaches the context.
     m_secondStream = nullptr;
     m_secondStride = u32(-1);

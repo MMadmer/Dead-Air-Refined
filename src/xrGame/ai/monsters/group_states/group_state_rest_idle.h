@@ -7,7 +7,6 @@ class CStateGroupRestIdle : public CDogState
     using inherited = CDogState;
 
     u32 m_target_node{};
-    int m_move_type{};
 
 public:
     using inherited::inherited;

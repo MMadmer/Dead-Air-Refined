@@ -5,6 +5,7 @@
 // the places in a buffer and the sight of a lamp.
 
 #include "xrCore/xrCore.h"
+#include "xrCore/BoneSet.h"
 #include "Layers/Vulkan/Backend/ConstantCache.h"
 #include "Layers/Vulkan/Backend/ConstantNames.h"
 #include "Layers/Vulkan/Backend/SlotBindings.h"
@@ -13,7 +14,6 @@
 #include "Layers/Vulkan/Core/descriptor_sets.h"
 #include "Layers/Vulkan/Core/memory_ranges.h"
 #include "Layers/Vulkan/Core/state_words.h"
-#include "Layers/Vulkan/Render/BoneSet.h"
 #include "Layers/Vulkan/Render/DrawRecord.h"
 #include "Layers/Vulkan/Render/LampSight.h"
 #include "Layers/Vulkan/Render/LeafGroup.h"

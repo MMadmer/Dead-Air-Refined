@@ -263,6 +263,7 @@ const xr_vector<CNotYetVisibleObject>& CScriptGameObject::not_yet_visible_object
             LuaMessageType::Error, "CGameObject : cannot access class member not_yet_visible_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin not_yet_visible_objects
     if (const auto* known = DaAi::Know::script_not_yet_visible_objects(*monster))
         return *known;
@@ -479,16 +480,6 @@ Fvector CScriptGameObject::GetMovementSpeed() const
         NODEFAULT;
     }
     return actor->GetMovementSpeed();
-}
-
-CHolderCustom* CScriptGameObject::get_current_holder()
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-
-    if (actor)
-        return actor->Holder();
-    else
-        return nullptr;
 }
 
 void CScriptGameObject::set_ignore_monster_threshold(float ignore_monster_threshold)

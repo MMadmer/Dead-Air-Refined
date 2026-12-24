@@ -2,18 +2,25 @@
 // Released under the MIT licence, see License.txt
 
 #include "xrCore/Platform/Thread.h"
+#include "xrCore/Platform/WideText.h"
 
 #include <windows.h>
-
 #include <algorithm>
+#include <cstring>
 #include <memory>
 
 #pragma comment(lib, "Synchronization.lib")
 
 namespace Platform
 {
+namespace
+{
+thread_local char t_name[64]{};
+}
+
 void set_thread_name(pcstr name)
 {
+    strncpy_s(t_name, name, _TRUNCATE);
     wchar_t wide[64];
     if (MultiByteToWideChar(CP_UTF8, 0, name, -1, wide, static_cast<int>(std::size(wide))))
         SetThreadDescription(GetCurrentThread(), wide);
@@ -25,14 +32,12 @@ std::string thread_name()
     wchar_t* wide = nullptr;
     if (FAILED(GetThreadDescription(GetCurrentThread(), &wide)))
         return name;
-    if (const int size = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr); size > 1)
-    {
-        name.resize(size - 1);
-        WideCharToMultiByte(CP_UTF8, 0, wide, -1, name.data(), size, nullptr, nullptr);
-    }
+    name = Narrow(wide);
     LocalFree(wide);
     return name;
 }
+
+pcstr given_thread_name() noexcept { return t_name; }
 
 void set_thread_priority(const ThreadPriority priority)
 {

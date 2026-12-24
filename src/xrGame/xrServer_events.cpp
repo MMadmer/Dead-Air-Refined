@@ -41,7 +41,12 @@ void xrServer::Apply(const GameEvent& event)
             Tell(event);
         break;
 
-    case GE_DESTROY: Destroy(event.dest); break;
+    case GE_DESTROY:
+        if (receiver)
+            Destroy(*receiver, true);
+        else
+            Msg("! SV:ge_destroy: [%d] not found on server", event.dest);
+        break;
 
     case GE_DIE:
         if (const u16 killer = event.as<GameEvent::Object>().id; Die(event.dest, killer))
@@ -257,38 +262,35 @@ bool xrServer::Reject(u16 id_parent, u16 id_entity)
     return false;
 }
 
-// What an entity holds goes with it, the children first.
-void xrServer::Destroy(u16 id)
+void xrServer::Destroy(CSE_Abstract& entity, const bool for_good)
 {
 #ifdef DEBUG
     if (dbg_net_Draw_Flags.test(dbg_destroy))
-        Msg("sv destroy object [%d] [%d]", id, Device.dwFrame);
+        Msg("sv destroy object [%d] [%d]", entity.ID, Device.dwFrame);
 #endif
 
-    CSE_Abstract* e_dest = ID_to_entity(id);
-    if (!e_dest)
+    while (!entity.children.empty())
     {
-        Msg("! SV:ge_destroy: [%d] not found on server", id);
-        return;
+        const u16 id = entity.children.front();
+        if (CSE_Abstract* const child = ID_to_entity(id))
+            Destroy(*child, for_good);
+        else
+            Msg("! [%s] lists a child [%d] that does not exist, skipped", entity.name_replace(), id);
+        std::erase(entity.children, id); // one that is not the server's any more, or another's
     }
 
-    while (!e_dest->children.empty())
-    {
-        const u16 child = e_dest->children.front();
-        Destroy(child);
-        std::erase(e_dest->children, child); // one that is not the server's any more, or another's
-    }
-
-    const u16 parent_id = e_dest->ID_Parent;
-    if (parent_id != 0xffff && Reject(parent_id, id))
-        Tell(GameEvent{ GE_OWNERSHIP_REJECT, parent_id, GameEvent::Release{ id, true } });
-    if (!e_dest->spawn_ticket)
+    const u16 id = entity.ID;
+    const u16 parent = entity.ID_Parent;
+    if (parent != 0xffff && Reject(parent, id))
+        Tell(GameEvent{ GE_OWNERSHIP_REJECT, parent, GameEvent::Release{ id, true } });
+    if (!entity.spawn_ticket)
         Tell(GameEvent{ GE_DESTROY, id });
 
-    if (e_dest->m_bALifeControl && ai().get_alife() && ai().alife().objects().object(id, true))
-        game->alife().release(e_dest, false);
+    if (for_good && entity.m_bALifeControl && ai().get_alife() && ai().alife().objects().object(id, true))
+        game->alife().release(&entity, false);
 
-    entity_Destroy(e_dest);
+    CSE_Abstract* gone = &entity;
+    entity_Destroy(gone);
 }
 
 void xrServer::ReadState(CSE_Abstract& entity, NET_Packet& P, const u32 size)

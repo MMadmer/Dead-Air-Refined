@@ -48,11 +48,14 @@ private:
 
     STextureList passTextures;
 
+    bool m_takes_share{}; // the pass multiplies its target (SceneOutput.h)
+
 private:
     // Adds the pass that was put together to the element.
     void add_pass();
     inline u32 BC(BOOL v) const { return v ? 1 : 0; }
     void SetupSampler(u32 stage, pcstr sampler);
+    void SetSceneOutput();
 
 public:
     u32 SampledImage(pcstr sampler, pcstr image, shared_str texture);

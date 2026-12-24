@@ -155,6 +155,10 @@ extern u32 ps_r__dlss;
 extern u32 ps_r__dlss_model; // r__dlss_model: 0 auto, 1 K, 2 L, 3 M
 extern u32 ps_r__xess;
 extern u32 ps_r__framegen;
+// The display's output (Backend/DisplayOutput.h); the levels in nits, 0 the display's own.
+extern u32 ps_r__hdr_output;
+extern float ps_r__hdr_paper_white;
+extern float ps_r__hdr_peak;
 extern u32 ps_r__low_latency; // r__low_latency: 0 off, 1 on, 2 on with boost (da_low_latency.h)
 extern float ps_r__upscale_sharpness;
 

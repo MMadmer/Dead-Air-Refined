@@ -45,8 +45,14 @@ long told(const int processor, pcstr what)
 }
 } // namespace
 
+namespace
+{
+thread_local char t_name[64]{};
+}
+
 void set_thread_name(pcstr name)
 {
+    strncpy(t_name, name, sizeof(t_name) - 1);
     char kept[16]{};
     strncpy(kept, name, sizeof(kept) - 1);
     pthread_setname_np(pthread_self(), kept);
@@ -58,6 +64,8 @@ std::string thread_name()
     pthread_getname_np(pthread_self(), name, sizeof(name));
     return name;
 }
+
+pcstr given_thread_name() noexcept { return t_name; }
 
 void set_thread_priority(const ThreadPriority priority)
 {

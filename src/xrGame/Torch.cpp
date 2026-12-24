@@ -227,7 +227,7 @@ void CTorch::Switch()
 void CTorch::SwitchLamp(bool light_on)
 {
     m_switched_on = light_on;
-    m_aim_is_due = true;
+    AimAnew();
     da_ai_sense_on_torch(*this, light_on);
 
     if (light_trace_bone.c_str())
@@ -622,7 +622,18 @@ void CTorch::UpdateCL()
         m_glow.set(false);
         return;
     }
+    AimAnew();
+}
+
+void CTorch::AimAnew()
+{
     m_aim_is_due = true;
+    // The actor's bones follow his look, and what was posed of him in this frame may have seen the one before.
+    if (CActor* actor = smart_cast<CActor*>(H_Parent()))
+    {
+        if (IKinematics* model = smart_cast<IKinematics*>(actor->Visual()))
+            model->CalculateBones_Invalidate();
+    }
 }
 
 const CTorch::Aim& CTorch::TakeAim()
@@ -635,13 +646,9 @@ const CTorch::Aim& CTorch::TakeAim()
     m_aim.of_actor = !!actor;
     if (!carrier || carrier->XFORM().c.distance_to_sqr(Device.vCameraPosition) < _sqr(OPTIMIZATION_DISTANCE))
     {
-        // The carrier's bones place the torch as they are computed, and the actor's follow his look.
+        // The carrier's bones place the torch as they are computed.
         if (IKinematics* model = carrier ? smart_cast<IKinematics*>(carrier->Visual()) : nullptr)
-        {
-            if (actor)
-                model->CalculateBones_Invalidate();
-            model->CalculateBones();
-        }
+            model->CalculateBones(TRUE);
         m_aim.lamp.mul_43(XFORM(), smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(guid_bone).mTransform);
     }
     else
@@ -731,7 +738,6 @@ void CTorch::enable(bool value)
 }
 
 CNightVisionEffector::CNightVisionEffector(const shared_str& section)
-    : m_pActor(nullptr)
 {
     m_sounds.LoadSound(section.c_str(), "snd_night_vision_on", "NightVisionOnSnd", false, SOUND_TYPE_ITEM_USING);
     m_sounds.LoadSound(section.c_str(), "snd_night_vision_off", "NightVisionOffSnd", false, SOUND_TYPE_ITEM_USING);

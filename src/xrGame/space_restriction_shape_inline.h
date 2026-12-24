@@ -8,34 +8,6 @@
 
 #pragma once
 
-IC Fvector CSpaceRestrictionShape::position(const CCF_Shape::shape_def& data) const
-{
-    switch (data.type)
-    {
-    case 0: return (data.data.sphere.P);
-    case 1: return (data.data.box.c);
-    default: NODEFAULT;
-    }
-#ifdef DEBUG
-    return (Fvector().set(0.f, 0.f, 0.f));
-#endif
-}
-
-IC float CSpaceRestrictionShape::radius(const CCF_Shape::shape_def& data) const
-{
-    switch (data.type)
-    {
-    case 0: return (data.data.sphere.R);
-    case 1:
-        return (
-            Fbox().set(Fvector().set(-.5f, -.5f, -.5f), Fvector().set(.5f, .5f, .5f)).xform(data.data.box).getradius());
-    default: NODEFAULT;
-    }
-#ifdef DEBUG
-    return (0.f);
-#endif
-}
-
 // The border is built on first border() request, not here: build_border walks every level-graph
 // vertex inside the shape bounds, most restrictors are never queried, and the eager build
 // dominated restrictor spawn cost. The base border() already calls initialize() on demand.

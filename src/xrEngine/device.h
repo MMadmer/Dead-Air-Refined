@@ -18,6 +18,7 @@
 
 #include "editor_base.h"
 #include "Frame/SpareTime.h"
+#include "Include/xrAPI/xrAPI.h"
 #include "Include/xrRender/FactoryPtr.h"
 #include "PictureSettings.h"
 #include "Render.h"

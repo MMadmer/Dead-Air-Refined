@@ -2,15 +2,15 @@
 
 #include "ai/monsters/state.h"
 
-class CBurer;
-
 class CBurerState : public CState
 {
 protected:
     using inherited = CState;
 
-    CBurer* const object;
-
 public:
-    explicit CBurerState(CBaseMonster* monster);
+    using inherited::inherited;
+
+protected:
+    // Stands and turns to the enemy.
+    void face_enemy();
 };

@@ -60,12 +60,6 @@ bool CControlJump::check_start_conditions()
     return true;
 }
 
-void CControlJump::remove_links(IGameObject* object)
-{
-    if (m_data.target_object == object)
-        m_data.target_object = nullptr;
-}
-
 void CControlJump::activate()
 {
     m_man->capture_pure(this);
@@ -554,7 +548,7 @@ void CControlJump::hit_test()
     }
 
     if (m_object_hitted)
-        m_object->HitEntityInJump(smart_cast<CEntity*>(m_data.target_object));
+        m_object->HitEntityInJump(smart_cast<CEntity*>(m_data.target_object.get()));
 }
 
 bool CControlJump::can_jump(IGameObject* target)

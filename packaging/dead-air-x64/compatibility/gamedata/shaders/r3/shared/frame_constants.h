@@ -48,9 +48,14 @@ struct da_frame_constants
 	float4 da_dither;
 
 	// common_functions.h
+	float4 da_foliage;
+
+	// da_tone.h
 	float4 da_tonemap_params;
 	float4 da_grade_params;
-	float4 da_foliage;
+
+	// da_output.h
+	float4 da_output;
 
 	// da_clouds.h
 	float4 da_cloud_params;

@@ -87,6 +87,10 @@ Fvector get_head_position(IGameObject* object);
 //////////////////////////////////////////////////////////////////////////
 // LTX routines
 //////////////////////////////////////////////////////////////////////////
+struct SPPInfo;
+// What an effect does to the picture on the screen, as a section of its own says.
+SPPInfo read_picture(pcstr section);
+
 IC void read_delay(LPCSTR section, LPCSTR name, u32& delay_min, u32& delay_max)
 {
     LPCSTR delay = pSettings->r_string(section, name);

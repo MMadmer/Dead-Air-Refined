@@ -235,8 +235,6 @@ public:
 
     // Append interface extensions to preserve existing virtual slots.
     virtual float GetScopeDofRadius() { return 0.f; }
-    virtual void OnObjectsRelcaseBatch(const xr_vector<IGameObject*>& /*objects*/) {}
-    virtual void OnObjectsRelcaseBatchComplete() {}
 };
 
 class IMainMenu

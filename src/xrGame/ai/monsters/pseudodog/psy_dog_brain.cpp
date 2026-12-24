@@ -1,9 +1,9 @@
 #include "StdAfx.h"
-#include "psy_dog.h"
 #include "psy_dog_brain.h"
 #include "psy_dog_state_psy_attack.h"
 
 #include "ai/monsters/brain_rows.h"
+#include "ai/monsters/parts/phantoms.h"
 #include "ai/monsters/states/monster_state_attack.h"
 #include "ai/monsters/states/monster_state_eat.h"
 #include "ai/monsters/states/monster_state_hear_danger_sound.h"
@@ -29,9 +29,12 @@ static std::span<const StateNode> psy_dog_states()
 
 static const BrainKind psy_dog_kind{"psy_dog", psy_dog_states, BrainRows::psy_dog};
 
-CPsyDogBrain::CPsyDogBrain(CPsyDog* monster) : inherited(monster, psy_dog_kind), object(monster) {}
+CPsyDogBrain::CPsyDogBrain(CBaseMonster* monster, const Phantoms& phantoms)
+    : inherited(monster, psy_dog_kind), m_phantoms(phantoms)
+{
+}
 
 bool CPsyDogBrain::holds(const Skills::Condition& condition)
 {
-    return condition.word == Skills::Word::hides ? object->must_hide() : inherited::holds(condition);
+    return condition.word == Skills::Word::hides ? m_phantoms.too_few() : inherited::holds(condition);
 }

@@ -13,5 +13,5 @@ struct vf
 
 float4 main( vf I ) : SV_Target
 {
-	return float4( s_rt_debug.Load( int3( I.hpos.xy, 0 ) ).rgb, 1.0f );
+	return float4( da_scene_from_display( s_rt_debug.Load( int3( I.hpos.xy, 0 ) ).rgb ), 1.0f );
 }

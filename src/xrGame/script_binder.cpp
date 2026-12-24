@@ -14,7 +14,17 @@
 #include "script_binder_object.h"
 #include "script_game_object.h"
 #include "GameObject.h"
-#include "Level.h"
+#include "xrEngine/IdMarks.h"
+#include "xrEngine/ObjectRef.h"
+
+#include <ranges>
+
+namespace
+{
+// The objects whose binder may define net_Relcase. A class is asked at the first round after its binder came, and one
+// that does not is off the list until another binder comes.
+IdMarks<ObjectTable::no_id> farewell_hearers;
+} // namespace
 
 CScriptBinder::CScriptBinder(CGameObject* owner) : owner(owner) {}
 
@@ -99,7 +109,8 @@ void CScriptBinder::set_object(CScriptBinderObject* object)
 {
     VERIFY2(!m_object, "Cannot bind to the object twice!");
     m_object = object;
-    Level().Objects.o_listen(owner->ID());
+    if (owner->ID() != ObjectTable::no_id)
+        farewell_hearers.mark(owner->ID());
 }
 
 void CScriptBinder::shedule_Update(u32 time_delta)
@@ -128,16 +139,41 @@ BOOL CScriptBinder::net_SaveRelevant()
     return result;
 }
 
-void CScriptBinder::net_Relcase(IGameObject* object)
-{
-    if (m_object)
-        Guarded("net_Relcase", [&] { m_object->net_Relcase(object->lua_game_object()); });
-}
-
 bool CScriptBinder::hears_farewells()
 {
     bool hears = false;
     if (m_object)
         Guarded("net_Relcase", [&] { hears = m_object->hears_farewells(); });
     return hears;
+}
+
+void CScriptBinder::tell_of_farewells(const std::span<IGameObject* const> going)
+{
+    const auto tell = [going](CScriptBinder& binder)
+    {
+        for (IGameObject* object : going | std::views::reverse)
+        {
+            if (binder.m_object)
+                binder.Guarded("net_Relcase", [&] { binder.m_object->net_Relcase(object->lua_game_object()); });
+        }
+    };
+
+    farewell_hearers.each([&tell](const size_t id)
+    {
+        CGameObject* hearer = smart_cast<CGameObject*>(g_objects.find(u16(id)));
+        if (hearer && hearer->script_binder().hears_farewells())
+            tell(hearer->script_binder());
+        else
+            farewell_hearers.unmark(id);
+    });
+
+    // One whose id another object has by now is in no table, and still goes through its own end after the others'.
+    for (IGameObject* object : going)
+    {
+        if (g_objects.find(object->ID()) == object)
+            continue;
+        CScriptBinder& binder = smart_cast<CGameObject*>(object)->script_binder();
+        if (binder.hears_farewells())
+            tell(binder);
+    }
 }

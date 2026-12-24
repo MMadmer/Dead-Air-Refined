@@ -78,12 +78,14 @@ At the level's load (`da_clusters_level_load`, after every level visual is known
 main thread: the level's own normal and progressive visuals over its vertex and index buffers (a progressive visual by
 its first sliding window: the full detail), each with its fast geometry where it has one (`level.geomX`: the positions
 alone, welded - the shadow maps' opaque casters, as the stock draws take them). They go to the lane (ASSETS.md) in
-shares of 32 thousand triangles or more, 32 shares at most. A share comes out of the store of cooked data (ASSETS.md,
-"Cooked data": its key is over the two files and the visuals' ranges, `kVersion` in `da_clusters.cpp`), or a loader
-reads `level.geom` and `level.geomX` back (the GPU buffers keep no copy), builds both hierarchies of its visuals and
-keeps them there, so what is done of a level that is left early stays done. The last share joins them all. Until the
-hierarchy is on the GPU the stock draws draw the level. Cordon: 3634 visuals, 1.11 million triangles, 38071 clusters,
-built in 14 s by fourteen threads with both geometries when nothing is in the store.
+shares of 32 thousand triangles or more, 32 shares at most. The loaders look every share up in the store of cooked data
+(ASSETS.md, "Cooked data": its key is over the two files and the visuals' ranges, `kVersion` in `da_clusters.cpp`). The
+shares it lacks - on the first visit of a level all of them - are derived work: the first reads their buffers of
+`level.geom` and `level.geomX` back (the GPU buffers keep no copy), each builds both hierarchies of its visuals and keeps
+them in the store, so what is done of a level that is left early stays done, and a buffer goes from the memory with the
+last mesh that is made of it. They take half the machine's threads while the level loads and an eighth in play, all of low
+priority, and hold back nothing the game loads. The last share joins them all. Until the hierarchy is on the GPU the stock
+draws draw the level. Cordon: 3634 visuals, 1.11 million triangles, 38071 clusters.
 
 ## The views
 
@@ -131,7 +133,7 @@ whose vertex shader reads the position alone takes the visual's fast hierarchy.
 ## The automatic levels of detail
 
 A skinned or rigid model mesh (`CSkeletonX_ST`: one without the sliding windows of a progressive mesh) of 400 triangles
-or more (`r__autolod_min_tris`) gets a chain on the loaders' threads after its load (ASSETS.md): each level reduced from the
+or more (`r__autolod_min_tris`) gets a chain after its load, out of the store of cooked data or as derived work (ASSETS.md): each level reduced from the
 full one, not from the last, to a half, a quarter and an eighth of its triangles (a floor of 64; a level that saves under a tenth over
 the last ends the chain) by the reducer's weights - a normal 16, the tangent and binormal 0.1, the texture set 0.5 over
 its range - in centimetres, the border lines 512 times their length, the degree penalty 100 past 24, the bones' regions

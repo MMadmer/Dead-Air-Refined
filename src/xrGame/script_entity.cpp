@@ -132,8 +132,8 @@ bool CScriptEntity::CheckTypeVisibility(const char* section_name)
     CVisualMemoryManager::VISIBLES::const_iterator E = m_monster->memory().visual().objects().end();
     for (; I != E; ++I)
     {
-        VERIFY((*I).m_object);
-        if (!xr_strcmp(section_name, (*I).m_object->cNameSect().c_str()))
+        const CGameObject* object = (*I).m_object;
+        if (object && !xr_strcmp(section_name, object->cNameSect().c_str()))
             return (true);
     }
     return (false);
@@ -444,7 +444,7 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
         return (false);
 
     CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(this);
-    if (entity_alive && !entity_alive->g_Alive())
+    if ((entity_alive && !entity_alive->g_Alive()) || l_tMovementAction.nowhere_to_go())
     {
         l_tMovementAction.m_bCompleted = true;
         return (false);
@@ -460,7 +460,7 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
     {
     case CScriptMovementAction::eGoalTypeObject:
     {
-        CGameObject* l_tpGameObject = smart_cast<CGameObject*>(l_tMovementAction.m_tpObjectToGo);
+        CGameObject* l_tpGameObject = smart_cast<CGameObject*>(l_tMovementAction.m_tpObjectToGo.get());
 #ifdef DEBUG
         THROW2(l_tpGameObject, "eGoalTypeObject specified, but no object passed!");
 #else

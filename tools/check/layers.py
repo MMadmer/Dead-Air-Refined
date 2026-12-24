@@ -48,9 +48,9 @@ MODULES = [
 # From the module all stand on to the ones nothing stands on.
 ORDER = [
     "xrNet", "xrContentSync",                                                                  # platform: without the engine
-    "xrCore", "Include",                                                                       # base and platform
+    "xrCore", "Include", "world",                                                              # base and platform
     "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices",      # services
-    "xrCDB", "world",                                                                          # scene
+    "xrCDB",                                                                                   # scene
     "animation", "xrParticles", "xrNav", "xrAICore", "xrPhysics",                              # simulation
     "xrEngine",                                                                                # kernel
     "weather",                                                                                 # world
@@ -65,6 +65,7 @@ SEARCH = {
     "weather": ["src/xrEngine"],
     "animation": ["src/xrCore"],
     "tests": ["src/xrGame", "src/xrServerEntities"],
+    "tools": [VULKAN + "Shader"],
 } | {name: [VULKAN + folder for folder in ("Module", "Deferred", "Deferred/Base", "Core", "Shader", "Image")]
      for name in ("renderer device", "renderer backend", "renderer scene", "renderer frame", "tests")}
 SEARCH["tests"] += ["src/xrGame", "src/xrServerEntities"]

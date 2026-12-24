@@ -3,7 +3,6 @@
 #include "monster_beliefs.h"
 
 class CBaseMonster;
-class IGameObject;
 
 // The enemies a mutant knows of: a view of its beliefs that says who of them matters most.
 class CMonsterEnemyMemory
@@ -19,7 +18,10 @@ public:
 
     // The most dangerous of the enemies, one at home before any other.
     [[nodiscard]] const Perception::Belief* best() const;
-    [[nodiscard]] const Perception::Belief* belief(u16 id) const { return m_beliefs.find(id); }
+    [[nodiscard]] const Perception::Belief* belief(u16 id) const
+    {
+        return MonsterBeliefs::about(m_beliefs, id);
+    }
     [[nodiscard]] const Perception::Beliefs& beliefs() const { return m_beliefs; }
     // Where the monster takes the creature to be.
     [[nodiscard]] Fvector place(const CEntityAlive& enemy) const;
@@ -27,10 +29,9 @@ public:
 
     // A word of a creature: whether it is an enemy the next update tells.
     void learn(const CEntityAlive& enemy, Perception::Source source);
-    void learn(const CEntityAlive& enemy, Perception::Estimate estimate);
+    void learn(const CEntityAlive& enemy, const Perception::Estimate& estimate);
 
     void clear() { m_beliefs.clear(); }
-    void remove_links(const IGameObject* object);
 
 private:
     [[nodiscard]] float danger(const Perception::Belief& belief) const;

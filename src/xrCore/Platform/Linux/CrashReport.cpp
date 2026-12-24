@@ -25,7 +25,11 @@ void SetGpuMemoryProvider(CrashGpuMemoryProvider) {}
 void OnFilesystemInitialized() {}
 void SetUserConfig(pcstr) {}
 void SetLogFile(pcstr) {}
-void NoteLogLine(pcstr) {}
+LogEnd& LogMemory()
+{
+    static constinit LogEnd s_end{};
+    return s_end;
+}
 void SetContent(pcstr, bool) {}
 void NoteArchive(pcstr, u64, u32) {}
 void NoteSkippedBundle(pcstr) {}

@@ -30,6 +30,7 @@ using VertexElement         = gvk::VertexElement;
 using InputElementDesc      = gvk::InputElementDesc;
 } // namespace xray::render
 
+#include "DisplayOutput.h"
 #include "Layers/Vulkan/Render/HWCaps.h"
 #include "Layers/Vulkan/Render/stats_manager.h"
 
@@ -76,6 +77,18 @@ public:
     }
     DeviceState GetDeviceState();
 
+    // What the display is given now, and the brightness of it (DisplayOutput.h).
+    display_output::Kind Output() const { return m_output; }
+    bool OutputIsHdr() const { return m_output != display_output::Kind::SDR; }
+    display_output::Levels OutputLevels() const;
+    const display_output::Display& WindowDisplay() const { return m_display; }
+    // The display went into its HDR mode or out of it, or shows its white at another brightness.
+    void OnDisplayChanged();
+
+    // The taskbar's preview of a minimized window wants a picture now; TakeBackgroundPreview copies it, 8 bits a channel.
+    bool BackgroundPreviewDue();
+    void TakeBackgroundPreview(gvk::Texture2D* picture);
+
 public:
     void Present();
     // The layer's pipelines to disk now (a level's precache is over), not only at shutdown:
@@ -88,6 +101,9 @@ public:
 private:
     bool CreateSwapChain2(HWND hwnd);
     bool UpdateChainDesc();
+    void ChooseOutput();
+    HRESULT ResizeChain(u32 width, u32 height);
+    HRESULT SettleOutput();
 
     bool ThisInstanceIsGlobal() const;
 
@@ -96,7 +112,6 @@ private:
     void InstallWindowProc(HWND hwnd);
     void RestoreWindowProc();
 
-    void UpdateBackgroundPreview();
     void SetBackgroundPreviewEnabled(bool enabled);
     bool EnsureBackgroundPreviewResources(gvk::Texture2D* source);
     void ReleaseBackgroundPreviewResources();
@@ -145,6 +160,11 @@ private:
     gvk::SwapChainDesc m_ChainDesc; // DevPP equivalent
     PresentTestState presentTestState{};
     bool deviceRemovedReported{}; // a lost device is polled every frame, report it once
+
+    SDL_Window* m_window{};
+    display_output::Display m_display;
+    display_output::Kind m_output{};
+    bool m_outputDue{}; // another output fits the display: the renderer is to be reset for it
 
     HWND outputWindow{};
     WNDPROC previousWindowProc{};

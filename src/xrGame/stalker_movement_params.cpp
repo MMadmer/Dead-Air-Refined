@@ -16,6 +16,7 @@
 #include "smart_cover.h"
 #include "smart_cover_description.h"
 #include "stalker_movement_manager_smart_cover.h"
+#include "GameObject.h"
 
 static const u32 time_before_selection = 2000;
 
@@ -113,6 +114,16 @@ void stalker_movement_params::cover_id(shared_str const& cover_id)
     }
 
     m_cover = ai().cover_manager().smart_cover(cover_id);
+}
+
+void stalker_movement_params::cover_fire_object(CGameObject const* object)
+{
+    m_cover_fire_object = object;
+    if (!object)
+        return;
+
+    m_cover_fire_position = nullptr;
+    m_cover_fire_position_impl.set(flt_max, flt_max, flt_max);
 }
 
 void stalker_movement_params::cover_loophole_id(shared_str const& loophole_id)

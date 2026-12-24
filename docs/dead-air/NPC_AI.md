@@ -253,7 +253,7 @@ through cover needs an own sighting within 3 s.
 told it, and there is no limit to how many it knows. What tells it: its eyes (`seen`), a hit (`hit`), a shot
 of somebody near who sees it (`heard_shot`), an enemy within `feel_enemy_max_distance` or a player who looks at it from
 there (`scent`), its pack and its controller (`kin`), a script (`script`). It chooses among the enemies it knows by
-their danger, one within its home before any other, and forgets one after 20 s without a word (a bloodsucker after 40 s).
+their danger, one within its home before any other, and forgets one after 20 s without a word (a bloodsucker after 40 s: the row `remembers` of a creature).
 Nothing of it is saved.
 
 The sounds a mutant heard and the hits it took are kept apart from that (`monster_sound_memory.h`, 20 s;
@@ -766,8 +766,7 @@ Feature names: `knowledge`, `awareness`, `concealment`, `full_los`, `hearing`, `
 seamless.
 
 Output: `[ai] t=<s> dt=<s> frames=<n> key=value ...` and `[ai] c=<community> key=value ...`, a long table on several
-lines with the same prefix (under 1000 characters each: the log file keeps 1023 characters of a line and drops its
-line break). `p_*_us` are microseconds per second of game time (ms per frame = value x dt / frames / 1000).
+lines with the same prefix (under 1000 characters each). `p_*_us` are microseconds per second of game time (ms per frame = value x dt / frames / 1000).
 
 | Part | Counters |
 |---|---|

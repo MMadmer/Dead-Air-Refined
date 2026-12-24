@@ -11,6 +11,8 @@
 
 #include <atomic>
 #include <cstddef>
+#include <functional>
+#include <vector>
 
 class IGameObject;
 
@@ -76,6 +78,13 @@ public:
     // The handle of an object by its id: an empty one when the id is not, or no longer, this object's.
     [[nodiscard]] ObjectHandle handle(const u16 id, const IGameObject* object) const;
 
+    // The handle of whoever has the id and, while nobody has, of the next one to get it: for ids read from a save
+    // before their objects are there. The table holds it until that object is gone.
+    [[nodiscard]] ObjectHandle expected(const u16 id) const
+    {
+        return id != no_id ? ObjectHandle{id, generation_of(read(id))} : ObjectHandle{};
+    }
+
     // Whoever held the id before is gone from here on.
     void enter(u16 id, IGameObject* object);
     // The object leaves its id: its handles are empty from here on, and a watch that was not told is over.
@@ -136,4 +145,15 @@ public:
     }
 
     [[nodiscard]] ObjectHandle handle() const { return m_handle; }
+    // It was given an object and the object is gone; a reference to nobody has lost nothing.
+    [[nodiscard]] bool lost() const { return m_handle && !g_objects.holds(m_handle); }
 };
+
+// Takes out of a list whatever was about an object that is gone; the reference is a member of the entry or a function
+// of it. Whoever owns the list does it at the start of a turn, and whoever reads the list in between passes over an
+// empty reference.
+template <typename Entries, typename Reference>
+void erase_lost(Entries& entries, const Reference reference)
+{
+    std::erase_if(entries, [reference](const auto& entry) { return std::invoke(reference, entry).lost(); });
+}

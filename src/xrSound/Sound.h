@@ -1,6 +1,8 @@
 #pragma once
 
 #include "xrCore/xr_types.h"
+#include "Include/xrAPI/xrAPI.h"
+#include "Common/world/ObjectHandle.h"
 #include "xrCore/_flags.h"
 #include "xrCore/xr_resource.h"
 #include "xrCore/_vector3d.h"
@@ -246,8 +248,6 @@ public:
     virtual CSound_environment* get_environment(const Fvector& P) = 0;
 
     virtual float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion = 0.2f) = 0;
-
-    virtual void object_relcase(IGameObject* obj) = 0;
 };
 
 inline ISoundScene::~ISoundScene() = default;
@@ -261,6 +261,14 @@ struct SoundRoof
 };
 
 /// definition (Sound Manager Interface)
+// Whose a sound is, for a sound engine that knows no objects: it keeps the handle of one and asks whether the object
+// is there still. The sound of an object that is gone is nobody's. Asked from any thread.
+struct SoundOwners
+{
+    ObjectHandle (*handle)(const IGameObject*){};
+    bool (*there)(ObjectHandle){};
+};
+
 class XR_NOVTABLE ISoundManager
 {
 protected:
@@ -280,6 +288,9 @@ public:
 
     // From any thread: the sound of that name will be created in a moment, what there is to know of it is read now.
     virtual void prepare(pcstr name) = 0;
+
+    // Before anything plays. Without them every sound is nobody's.
+    virtual void set_owners(const SoundOwners& owners) = 0;
 
     virtual ISoundScene* create_scene() = 0;
     virtual void destroy_scene(ISoundScene*&) = 0;
@@ -401,7 +412,7 @@ public:
     int g_type{}; //!< Sound type, usually for AI
     u8 bus{ u8(-1) }; // that whoever plays it has put it on; without a word of his its name and type tell
 
-    IGameObject* g_object{}; //!< Game object that emits ref_sound
+    ObjectHandle g_object; //!< Game object that emits ref_sound
     CSound_UserDataPtr g_userdata{};
 
     // What plays after it, one after another, as a part of it.
@@ -438,9 +449,6 @@ struct resptrcode_sound : public resptr_base<CSound>
 
     [[nodiscard]]
     ICF CSound_emitter*    _feedback()   const { return p_ ? p_->feedback : nullptr; }
-
-    [[nodiscard]]
-    ICF IGameObject*       _g_object()   const { VERIFY(p_); return p_ ? p_->g_object : nullptr; }
 
     [[nodiscard]]
     ICF int                _g_type()     const { VERIFY(p_); return p_ ? p_->g_type : 0; }
@@ -559,7 +567,7 @@ public:
         float volume;
         esound_type type;
         u32 game_type;
-        IGameObject* game_object;
+        ObjectHandle game_object;
 
         struct
         {

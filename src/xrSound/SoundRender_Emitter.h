@@ -59,7 +59,7 @@ private:
     SoundPath m_path;
     u8 m_bus{};
     const SoundPlace* m_on_body{}; // of the player's own, while it is flat
-    const IGameObject* m_whose{};  // whoever it plays or played for: a name, nothing more
+    ObjectHandle m_whose;          // whoever it plays or played for: a name, nothing more
     float m_detuned{ 1.f };        // this playing against the recording
     bool m_was_heard{};
     float m_voiced{}; // for how long it has had its voice, in seconds

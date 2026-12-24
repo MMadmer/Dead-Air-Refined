@@ -30,6 +30,8 @@ public:
     float free_share(const BoxSweep::Box& box, const Fvector& way) const;
     // Out of what has come into the box by itself.
     void get_out(BoxSweep::Box& box) const;
+    // Nothing stands in the box.
+    bool is_free(const BoxSweep::Box& box) const;
 
     // A face is not looked at from the inside: a box that looks `forward` stays off the people before it.
     float share_off_people(

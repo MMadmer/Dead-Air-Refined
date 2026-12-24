@@ -20,8 +20,36 @@ extern class CPHWorld* ph_world;
 CElevatorState::CElevatorState()
 {
     m_state = clbNoLadder;
-    m_ladder = nullptr;
     m_character = nullptr;
+}
+
+void CElevatorState::TakeLadder(IClimableObject* ladder)
+{
+    if (m_ladder)
+    {
+        *m_place = m_next;
+        if (m_next)
+            m_next->m_place = m_place;
+    }
+
+    m_ladder = ladder;
+    if (!ladder)
+        return;
+
+    m_place = &ladder->m_climbers;
+    m_next = ladder->m_climbers;
+    if (m_next)
+        m_next->m_place = &m_next;
+    ladder->m_climbers = this;
+}
+
+IClimableObject::~IClimableObject()
+{
+    while (m_climbers)
+    {
+        m_climbers->m_state = clbNoLadder;
+        m_climbers->TakeLadder(nullptr);
+    }
 }
 
 float CElevatorState::ClimbDirection()
@@ -50,7 +78,7 @@ void CElevatorState::PhTune(float step)
         else
         {
             m_state = clbNoLadder;
-            m_ladder = nullptr;
+            TakeLadder(nullptr);
         }
         return;
     }
@@ -63,7 +91,7 @@ void CElevatorState::PhTune(float step)
     case clbClimbingUp: UpdateStClimbingUp(); break;
     case clbClimbingDown: UpdateStClimbingDown(); break;
     case clbDepart: UpdateDepart(); break;
-    case clbNoLadder: m_ladder = nullptr; break;
+    case clbNoLadder: TakeLadder(nullptr); break;
     }
 }
 
@@ -77,7 +105,7 @@ void CElevatorState::SetElevator(IClimableObject* climable)
     if (m_ladder && m_ladder->DDToAxis(m_character, d) < dist)
         return;
     SwitchState(clbNone);
-    m_ladder = climable;
+    TakeLadder(climable);
 }
 void CElevatorState::SetCharacter(CPHCharacterBase* character)
 {
@@ -350,7 +378,7 @@ void CElevatorState::Deactivate()
 {
     SwitchState(clbNoLadder);
     m_state = clbNoLadder;
-    m_ladder = nullptr;
+    TakeLadder(nullptr);
     m_character = nullptr;
 }
 
@@ -385,13 +413,4 @@ bool CElevatorState::UpdateMaterial(u16& materil_idx)
     VERIFY(m_ladder);
     materil_idx = m_ladder->Material();
     return true;
-}
-
-void CElevatorState::NetRelcase(IPhysicsShellHolder* O)
-{
-    if (!O || !m_ladder || O != m_ladder->cast_IPhysicsShellHolder())
-        return;
-
-    m_state = clbNoLadder;
-    m_ladder = nullptr;
 }

@@ -137,7 +137,7 @@ public:
     // A draw this frame needs the chain from the mip of larger side `top` (the scene's gathering, any thread).
     void stream_want(u32 top) const;
     // A level above the bound one, or of the first file on its way, is asked for unless one as large is already.
-    void stream_ask(u32 top) const;
+    void stream_ask(u32 top, Assets::Priority priority = Assets::Priority::Visible) const;
 
 private:
     [[nodiscard]] BOOL desc_valid() const

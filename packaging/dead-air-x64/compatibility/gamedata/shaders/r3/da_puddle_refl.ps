@@ -44,7 +44,7 @@ uniform float4 da_puddle_refl;
 // under the cloud deck it is as dark as the ambient.
 float4 da_puddle_sky(float3 rdir_w)
 {
-	float3 sky = fog_color.rgb;
+	float3 sky = da_scene_from_display(fog_color.rgb);
 	const float4 p = mul(m_VP, float4(rdir_w, 0.0f));
 	[branch] if (p.w > 1e-3f)
 	{
@@ -230,7 +230,7 @@ float4 main(vf I) : SV_Target
 	// The sun glint: a mirror shows the sun where the reflected ray meets it and nowhere else,
 	// so it is added here (pow 900) with the same fresnel, instead of coming from a flat normal
 	// in the G-buffer that lit whole puddles at once.
-	const float3 glint_c = L_sun_color.rgb * (glint * fres * mask * saturate(da_puddle_look.x));
+	const float3 glint_c = da_scene_from_display(L_sun_color.rgb * (glint * fres * mask * saturate(da_puddle_look.x)));
 
 	// Haze. This overlay is added ON TOP of a frame the combine has already fogged, so whatever
 	// it draws is unfogged by construction - a mirror and a sun glint stood over solid grey murk

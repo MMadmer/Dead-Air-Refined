@@ -40,7 +40,6 @@ private:
 
     friend class CScriptEntity;
     friend class CMovementManager;
-    friend class CPoltergeisMovementManager;
 #ifdef DEBUG
     friend class CLevelGraph;
     friend class CCustomMonster;
@@ -66,6 +65,8 @@ public:
     IC bool completed(const Fvector& position, bool bRealCompleted, const u32& travel_point_point_index) const;
     IC bool completed(const Fvector& position, bool bRealCompleted = true) const;
     IC u32 curr_travel_point_index() const;
+    // For the drive of the body: the last point of the line the body has passed.
+    u32& passed_point() { return m_current_travel_point; }
 
 public:
     IC const xr_vector<STravelPathPoint>& path() const;

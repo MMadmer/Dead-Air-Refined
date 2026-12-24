@@ -232,7 +232,7 @@ float3 da_visor_water(Texture2D img, float2 uv, float3 scene)
 
 	//	The sky, near the top of the frame: what a drop is mostly looking at, and what lights the
 	//	inside of the mask.
-	const float3 sky = img.SampleLevel(smp_rtlinear, float2(uv.x, 0.06f), 0).rgb;
+	const float3 sky = da_display_toned(img.SampleLevel(smp_rtlinear, float2(uv.x, 0.06f), 0).rgb);
 
 	float3 drop;
 	{
@@ -245,7 +245,7 @@ float3 da_visor_water(Texture2D img, float2 uv, float3 scene)
 		const float2 ruv = saturate(float2(rndc.x * 0.5f + 0.5f, 0.5f - rndc.y * 0.5f));
 		//	Bigger drops hold their image better; the small ones are pure blur.
 		const float big = saturate(h_s * 2.5f);
-		drop = da_visor_gather(img, ruv, DA_VS_BLUR * (1.0f - 0.5f * big));
+		drop = da_display_toned(da_visor_gather(img, ruv, DA_VS_BLUR * (1.0f - 0.5f * big)));
 		drop = lerp(drop, max(drop, sky), DA_VS_LIFT * curved);
 		//	The sun, along the refracted line.
 		const float3 L = -normalize(L_sun_dir_e.xyz);
@@ -266,8 +266,8 @@ float3 da_visor_water(Texture2D img, float2 uv, float3 scene)
 		//	millimetres apart and they are all the smear has to show for itself.
 		const float2 fg = float2(-(tx1.y - tx0.y), (ty1.y - ty0.y)) * inv2mm;
 		const float2 foff = fg * (DA_VS_FILM_BEND * 0.004f);
-		//	img is the frame BEFORE the tone curve and scene is after it. The bend and the blur are
-		//	carried over as the difference the tone curve (da_display_tone) makes of the
+		//	img is the scene's light and scene the finished picture. The bend and the blur are
+		//	carried over as the difference the curves (da_display_tone) make of the
 		//	bent, blurred sample and the plain one, so the finished pixel stays the base: returning
 		//	the raw sample itself put an untoned - darker - copy of the frame wherever there was any
 		//	film at all. Carried as their ratio, clamped to 0.5-2, a bright pixel beside a dark one

@@ -113,8 +113,6 @@ IC void CAI_Stalker::buy_item_virtual(CTradeItem& item)
 {
     item.m_new_owner_id = ID();
     m_total_money -= item.m_item->Cost();
-    if (m_current_trader)
-        m_current_trader->set_money(m_current_trader->get_money() + item.m_item->Cost(), true);
 }
 
 void CAI_Stalker::choose_food()
@@ -278,10 +276,6 @@ void CAI_Stalker::select_items()
 
 void CAI_Stalker::update_sell_info()
 {
-
-    m_sell_info_actuality = true;
-    m_temp_items.clear();
-    m_current_trader = nullptr;
     m_total_money = get_money();
     u32 money_delta = fill_items(inventory(), this, ALife::_OBJECT_ID(-1));
     m_total_money += money_delta;
@@ -303,7 +297,9 @@ bool CAI_Stalker::can_sell(CInventoryItem* item)
     update_sell_info();
     xr_vector<CTradeItem>::const_iterator I = std::find(m_temp_items.begin(), m_temp_items.end(), item->object().ID());
     VERIFY(I != m_temp_items.end());
-    return ((*I).m_new_owner_id != ID());
+    const bool sells = (*I).m_new_owner_id != ID();
+    m_temp_items.clear();
+    return (sells);
 }
 
 bool CAI_Stalker::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const

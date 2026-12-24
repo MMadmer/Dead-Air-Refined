@@ -5,6 +5,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
+#include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Blender_Recorder.h"
 #include "Blender.h"
@@ -139,6 +140,12 @@ void CBlender_Compile::PassBegin()
     PassSET_Blend(false, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO, false, 0);
 }
 
+void CBlender_Compile::SetSceneOutput()
+{
+    if (m_takes_share)
+        r_Constant("da_scene_out", scene_output::share_setup());
+}
+
 void CBlender_Compile::PassEnd()
 {
     // Create pass
@@ -158,6 +165,7 @@ void CBlender_Compile::PassEnd()
 void CBlender_Compile::add_pass()
 {
     SetMapping();
+    SetSceneOutput();
     dest.state = RImplementation.Resources->_CreateState(RS.GetContainer());
     dest.program = RImplementation.Resources->_CreateProgram(program);
     dest.constants = RImplementation.Resources->_CreateConstantTable(ctable);
@@ -197,6 +205,7 @@ void CBlender_Compile::PassSET_ablend_mode(BOOL bABlend, u32 abSRC, u32 abDST)
     RS.SetRS(gvk::RS_ALPHABLENDENABLE, BC(bABlend));
     RS.SetRS(gvk::RS_SRCBLEND, bABlend ? abSRC : gvk::LEGACY_BLEND_ONE);
     RS.SetRS(gvk::RS_DESTBLEND, bABlend ? abDST : gvk::LEGACY_BLEND_ZERO);
+    m_takes_share = bABlend && scene_output::takes_share(abSRC, abDST);
 
     //	Since in our engine gvk::RS_SEPARATEALPHABLENDENABLE state is
     //	always set to false and blend functions for color and alpha are

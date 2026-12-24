@@ -4,6 +4,7 @@
 #include "memory_manager.h"
 #include "visual_memory_manager.h"
 #include "item_manager.h"
+#include "xrEngine/ObjectRef.h"
 
 using Perception::Belief;
 
@@ -35,11 +36,13 @@ void CMonsterCorpseMemory::add_corpse(const CEntityAlive* corpse)
 {
     if (const_cast<CEntityAlive*>(corpse)->is_locked_corpse())
         return;
-    const Perception::Estimate seen = MonsterBeliefs::present(*corpse, Perception::Source::seen);
-    m_beliefs.take(seen, false, Device.dwTimeGlobal, Device.dwFrame, MonsterBeliefs::newest_wins);
+    MonsterBeliefs::learn(m_beliefs, *corpse, MonsterBeliefs::present(*corpse, Perception::Source::seen));
 }
 
-bool CMonsterCorpseMemory::is_valid_corpse(const CEntityAlive* corpse) const { return m_beliefs.find(corpse->ID()); }
+bool CMonsterCorpseMemory::is_valid_corpse(const CEntityAlive* corpse) const
+{
+    return MonsterBeliefs::about(m_beliefs, corpse->ID());
+}
 
 const Belief* CMonsterCorpseMemory::nearest() const
 {
@@ -47,6 +50,8 @@ const Belief* CMonsterCorpseMemory::nearest() const
     float least = flt_max;
     for (const Belief& belief : m_beliefs)
     {
+        if (!g_objects.holds(belief.object))
+            continue;
         const float distance = belief.e.pos.distance_to(monster->Position());
         if (distance < least)
         {
@@ -56,5 +61,3 @@ const Belief* CMonsterCorpseMemory::nearest() const
     }
     return found;
 }
-
-void CMonsterCorpseMemory::remove_links(const IGameObject* object) { m_beliefs.forget(object->ID()); }

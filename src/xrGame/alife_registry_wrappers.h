@@ -11,9 +11,6 @@
 #include "alife_registry_container.h"
 #include "alife_registry_wrapper.h"
 
-//реестр контактов общения с другими персонажами
-// typedef CALifeRegistryWrapper<CKnownContactsRegistry> KNOWN_CONTACTS_REGISTRY;
-
 //реестр статей энциклопедии, о которых знает актер
 // typedef CALifeRegistryWrapper<CEncyclopediaRegistry> ENCYCLOPEDIA_REGISTRY;
 
@@ -37,8 +34,6 @@ public:
         return (*m_registry);
     }
 };
-
-class CKnownContactsRegistryWrapper : public CALifeRegistryWrapperObject<CALifeRegistryWrapper<CKnownContactsRegistry>> {};
 
 class CEncyclopediaRegistryWrapper : public CALifeRegistryWrapperObject<CALifeRegistryWrapper<CEncyclopediaRegistry>> {};
 

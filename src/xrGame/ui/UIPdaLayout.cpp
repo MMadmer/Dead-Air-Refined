@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "UIPdaLayout.h"
+#include "PdaButton.h"
 #include "UIPdaWnd.h"
 #include "UIMapWnd.h"
 #include "UIXmlInit.h"
@@ -198,7 +199,6 @@ void CUIPdaItem::InitParts()
 {
     // The parts are placed in canvas units and scaled per axis like everything else of the
     // layout: a square icon stays square in 16:9, where the virtual width is stretched.
-    // docs/pda/PDA_FORMAT.md, "Buttons", is the same rule.
     const float scale = m_owner.Scale();
     const Fvector2 k = m_owner.Scale2();
     const Fvector2 size = GetWndSize();
@@ -219,24 +219,19 @@ void CUIPdaItem::InitParts()
             m_image->SetTextureRounding(UI().ClientToScreenScaledY(m_item.radius * scale));
     }
 
-    // an icon over a centred caption: the pair is stacked as a column
-    const bool stacked = button && !m_item.icon.empty() && m_item.has_text && m_item.align == 'c' && m_item.valign != 'c';
-    float text_left = 0.f;
+    const PdaButton::Place parts = button ?
+        PdaButton::place({W, H, m_item.icon_size, !m_item.icon.empty(), m_item.has_text, m_item.align, m_item.valign}) :
+        PdaButton::Place{.caption = {0.f, 0.f, W, H}};
+    const auto part = [&](const PdaButton::Box& box) { return rect(box.left, box.top, box.right, box.bottom); };
     if (button && !m_item.icon.empty())
     {
-        const float icon = _min(m_item.icon_size, _min(W, H));
-        const bool alone = !m_item.has_text;
-        const float x = alone || stacked ? (W - icon) * 0.5f : 12.f;
-        const float y = stacked ? H * 0.5f - icon + 2.f : (H - icon) * 0.5f;
         m_image = xr_new<CUIStatic>("pda_icon");
         m_image->SetAutoDelete(true);
         AttachChild(m_image);
-        m_image->SetWndRect(rect(x, y, x + icon, y + icon));
+        m_image->SetWndRect(part(parts.icon));
         m_image->InitTexture(m_item.icon.c_str(), false);
         m_image->SetStretchTexture(true);
         m_image->SetTextureColor(m_item.icon_color);
-        if (!alone && !stacked)
-            text_left = x + icon + 8.f;
     }
 
     if (m_item.kind == "text" || (button && m_item.has_text))
@@ -244,15 +239,12 @@ void CUIPdaItem::InitParts()
         m_label = xr_new<CUIStatic>("pda_label");
         m_label->SetAutoDelete(true);
         AttachChild(m_label);
-        const float pad = button && m_item.align != 'c' ? 12.f : 0.f;
-        // a caption under an icon sits in the lower half
-        const Frect r = rect(_max(pad, text_left), stacked ? H * 0.5f + 2.f : 0.f, W - pad, H);
-        m_label->SetWndRect(r);
+        m_label->SetWndRect(part(parts.caption));
         m_label->TextureOff();
         m_label->SetFont(font_by_name(m_item.font));
         m_label->SetTextColor(m_item.text_color);
         m_label->SetTextAlignment(h_align(m_item.align));
-        m_label->SetVTextAlignment(stacked ? valTop : v_align(m_item.valign));
+        m_label->SetVTextAlignment(parts.stacked ? valTop : v_align(m_item.valign));
         m_label->SetTextComplexMode(m_item.wrap);
         m_label->SetEllipsis(!m_item.wrap);
     }
@@ -558,7 +550,7 @@ bool CUIPdaLayout::Build(const XMS::Module& owner, CUIWindow* host, const Frect&
     m_module = owner.id;
     if (g_pGameLevel)
     {
-        Level().MapManager().SetSpotPatch(get_str(result, "spot_patch").c_str(), owner.id.c_str());
+        Level().MapSpots().SetPatch(get_str(result, "spot_patch").c_str(), owner.id.c_str());
         if (!get_str(result, "spot_patch").empty())
             Msg("* XMS PDA: [%s] the layout restyles the map spots", owner.id.c_str());
     }

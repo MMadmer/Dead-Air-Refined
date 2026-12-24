@@ -15,6 +15,7 @@
 #include "Platform/System.h"
 #include "Threading/TaskManager.hpp"
 
+#include <ctime>
 #include <deque>
 #include <mutex>
 #include <ranges>
@@ -1045,6 +1046,28 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
     return dest.size();
 }
 
+CLocatorAPI::Place CLocatorAPI::place_of(const file& desc) const
+{
+    if (desc.vfs == VFS_STANDARD_FILE)
+    {
+        // A file of a module's overlay lies in the module's folder and not at the path it is known by.
+        const pcstr of_module = XMS::ResolvePhysical(desc.name);
+        return {.on_disk = of_module ? of_module : desc.name};
+    }
+    const archive& A = m_archives[desc.vfs];
+    if (desc.ptr > A.file.size() || desc.size_compressed > A.file.size() - desc.ptr)
+        return {};
+    return {.archived = {A.file.data() + desc.ptr, desc.size_compressed}, .packed = desc.size_real != desc.size_compressed};
+}
+
+CLocatorAPI::Place CLocatorAPI::place_of(pcstr name) const
+{
+    string_path known;
+    xr_strcpy(known, name);
+    const file* const desc = m_files->find(xr_strlwr(known));
+    return desc ? place_of(*desc) : Place{.on_disk = name};
+}
+
 IReader* CLocatorAPI::file_from_disk(pcstr fname, const file& desc)
 {
     if (desc.size_real < 16 * 1024)
@@ -1055,14 +1078,14 @@ IReader* CLocatorAPI::file_from_disk(pcstr fname, const file& desc)
 IReader* CLocatorAPI::file_from_archive(pcstr fname, const file& desc)
 {
     const archive& A = m_archives[desc.vfs];
-    if (desc.ptr > A.file.size() || desc.size_compressed > A.file.size() - desc.ptr)
+    const Place place = place_of(desc);
+    const u8* const source = place.archived.data();
+    if (!source)
     {
         Msg("! '%s' lies past the end of the archive '%s'", fname, A.path.c_str());
         return nullptr;
     }
-
-    const u8* const source = A.file.data() + desc.ptr;
-    if (desc.size_real == desc.size_compressed)
+    if (!place.packed)
         return xr_new<IReader>(const_cast<u8*>(source), desc.size_real);
 
     // No byte of a packed file stands for more than this.
@@ -1119,10 +1142,7 @@ IReader* CLocatorAPI::r_open(pcstr path, pcstr _fname)
     if (VFS_STANDARD_FILE != desc->vfs)
         return file_from_archive(fname, *desc);
 
-    // XMS overlay entries live under a module folder, not at the registered path
-    if (pcstr xms_phys = XMS::ResolvePhysical(desc->name))
-        xr_strcpy(fname, xms_phys);
-    return file_from_disk(fname, *desc);
+    return file_from_disk(place_of(*desc).on_disk, *desc);
 }
 
 void CLocatorAPI::r_close(IReader*& fs)
@@ -1254,35 +1274,39 @@ void CLocatorAPI::file_copy(pcstr src, pcstr dest)
     {
         if (IReader* source = r_open(src))
         {
-            replace_file(dest, source->begin(), source->length(), false);
+            // A file that holds the bytes already is not touched, and who asks for its age has just had it copied.
+            if (replace_file(dest, source->begin(), source->length(), false))
+                set_file_age(dest, u32(std::time(nullptr)));
             r_close(source);
         }
     }
 }
 
-void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
+bool CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
 {
     if (!xr_stricmp(src, dest))
-        return;
+        return true;
 
-    if (file* source = find_file(src))
+    file* const source = find_file(src);
+    if (!source || (find_file(dest) && !overwrite))
+        return false;
+
+    VerifyPath(dest);
+    if (const std::error_code error = Platform::rename(DiskName(src), DiskName(dest), overwrite))
     {
-        if (find_file(dest) && !overwrite)
-            return;
-
-        VerifyPath(dest);
-        if (Platform::rename(DiskName(src), DiskName(dest), overwrite))
-            return;
-
-        string_path new_name;
-        xr_strcpy(new_name, dest);
-        file renamed_file = *source;
-        renamed_file.name = xr_strlwr(new_name);
-        m_files->remove(*source);
-        bool added = false;
-        m_files->add(renamed_file, added);
-        m_files_added.fetch_add(1, std::memory_order_relaxed);
+        Msg("! '%s' is not renamed to '%s': %s", src, dest, Platform::error_text(error.value()).c_str());
+        return false;
     }
+
+    string_path new_name;
+    xr_strcpy(new_name, dest);
+    file renamed_file = *source;
+    renamed_file.name = xr_strlwr(new_name);
+    m_files->remove(*source);
+    bool added = false;
+    m_files->add(renamed_file, added);
+    m_files_added.fetch_add(1, std::memory_order_relaxed);
+    return true;
 }
 
 int CLocatorAPI::file_length(pcstr src)

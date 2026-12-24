@@ -12,9 +12,11 @@
 #include "da_opt_bench.h"
 #include "debris.h"
 #include "level_air.h"
+#include "level_surfaces.h"
 #include "light_fixture.h"
 #include "movers.h"
 #include "mt_config.h"
+#include "player_hud.h"
 #include "surface_fx.h"
 
 #include "ai/perception/transparency.h"
@@ -28,6 +30,7 @@ Perception::Sight sight;
 WorkQueue creatures{WorkQueue::Order::ByKey};
 WorkQueue bullets{WorkQueue::Order::OneByOne};
 WorkQueue level_sounds{WorkQueue::Order::OneByOne};
+WorkQueue carried{WorkQueue::Order::OneByOne};
 
 Nav::Service paths{{
     .start = [](Nav::Agent& agent, const void* creature) { creatures.add<&Nav::Agent::work>(&agent, creature); },
@@ -76,6 +79,12 @@ void run_game_interface()
         HUD().UpdateGameUI();
 }
 
+void run_hands()
+{
+    if (g_player_hud)
+        g_player_hud->pose();
+}
+
 void run_sight()
 {
     if (!g_pGameLevel)
@@ -117,14 +126,17 @@ constexpr System game_systems[]{
     {"debris", Phase::PostPhysics, &debris::update, Data::Clock | Data::Objects | Data::Bodies, Data::Poses | Data::Picture},
     {"surface contacts", Phase::Camera, &surface_fx::play, Data::Clock | Data::Objects | Data::Bodies,
         Data::Minds | Data::Sounds | Data::Picture, "player"},
-    {"light fixtures", Phase::Camera, &LightFixture::update_all, Data::Clock | Data::Objects | Data::View,
-        Data::Poses | Data::Picture, "player"},
 
     {"level", Phase::Interface, &run_level, Data::Clock | Data::Devices,
         rules | Data::Bodies | Data::View | Data::Weather | Data::Tracers | Data::Picture},
     {"main menu", Phase::Interface, &run_main_menu, Data::Clock | Data::Devices, rules | Data::View | Data::Picture},
     {"game interface", Phase::Interface, &run_game_interface, Data::Clock | Data::Devices, rules},
     {"windows", Phase::Interface, [] { windows.Process(); }, Data::Clock | Data::Devices, rules},
+
+    {"hands", Phase::Pose, &run_hands, Data::Clock | Data::Objects | Data::View, Data::Carried | Data::Poses},
+    {"carried", Phase::Pose, [] { carried.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Carried | Data::Sounds, "poses"},
+    {"light fixtures", Phase::Pose, &LightFixture::update_all, Data::Clock | Data::Objects | Data::Carried | Data::View,
+        Data::Poses | Data::Picture, "carried"},
 
     {"sight", Phase::Beside, &run_sight, Data::Clock | Data::Weather | Data::Objects | Data::Poses, Data::Minds},
     {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects | Data::Poses,
@@ -138,13 +150,14 @@ constexpr System game_systems[]{
 
     {"paths", Phase::End, [] { paths.deliver(Device.dwTimeGlobal); }, Data::Clock | Data::Objects, Data::Minds},
     {"air", Phase::End, &LevelAir::update, Data::Objects, Data::Minds, "paths"},
+    {"surfaces", Phase::End, &LevelSurfaces::update, Data::Objects, Data::Minds, "paths"},
     {"scripts' memory", Phase::End, &run_script_memory, Data::Clock, rules | Data::Picture},
     {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},
 };
 
 constexpr Overlap game_overlaps[]{
     {"picture", "creatures", Data::Carried,
-        "the hands change what an item does; its place is computed once a frame from the same bones, for the picture and for a shot"},
+        "the hands change what an item does; its place is computed once a frame from the same bones, a firearm's ahead of both"},
 };
 } // namespace
 } // namespace GameFrame

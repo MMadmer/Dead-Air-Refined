@@ -1,0 +1,15 @@
+{
+"rule": "Whether a config is a profile a volume of fog flows by. `lacks` is what the sentence of a refusal names; a profile that is taken has none.",
+"cases": [
+{"config": "[volume]\nEmittersNum = 0\n"},
+{"config": "[volume]\nEmittersNum = 1\n[emitter00]\nType = SimpleGaussian\nPosition = 0, 0, 0\nRadius = 1\nSigma = 1\nFlowDirection = 0, 1, 0\nFlowSpeed = 1\nDensity = 1\nApplyDensity = on\nApplyImpulse = off\n"},
+{"config": "[volume]\nEmittersNum = 1\n[emitter00]\nType = SimpleDraught\nWorldPosition = 0, 0, 0\nRadius = 1\nSigma = 1\nFlowDirection = 0, 1, 0\nFlowSpeed = 1\nDensity = 1\nApplyDensity = on\nApplyImpulse = off\nDraughtPeriod = 1\nDraughtPhase = 0\nDraughtAmp = 1\n"},
+{"config": "", "lacks": "[volume]"},
+{"config": "[volume]\nHemi = 1\n", "lacks": "EmittersNum"},
+{"config": "[volume]\nEmittersNum = 65\n", "lacks": "more emitters"},
+{"config": "[volume]\nEmittersNum = 1\n", "lacks": "[emitter00]"},
+{"config": "[volume]\nEmittersNum = 1\n[emitter00]\nType = SimpleGaussian\nPosition = 0, 0, 0\nRadius = 1\nFlowDirection = 0, 1, 0\nFlowSpeed = 1\nDensity = 1\nApplyDensity = on\nApplyImpulse = off\n", "lacks": "Sigma"},
+{"config": "[volume]\nEmittersNum = 1\n[emitter00]\nType = SimpleGaussian\nRadius = 1\nSigma = 1\nFlowDirection = 0, 1, 0\nFlowSpeed = 1\nDensity = 1\nApplyDensity = on\nApplyImpulse = off\n", "lacks": "WorldPosition"},
+{"config": "[volume]\nEmittersNum = 1\n[emitter00]\nType = SimpleDraught\nPosition = 0, 0, 0\nRadius = 1\nSigma = 1\nFlowDirection = 0, 1, 0\nFlowSpeed = 1\nDensity = 1\nApplyDensity = on\nApplyImpulse = off\nDraughtPeriod = 1\nDraughtAmp = 1\n", "lacks": "DraughtPhase"}
+]
+}

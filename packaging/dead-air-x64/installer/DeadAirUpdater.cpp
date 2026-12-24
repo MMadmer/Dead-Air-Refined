@@ -24,7 +24,7 @@ extern "C"
 #include "contrib/minizip/unzip.h"
 }
 
-// The content system's shared core, compiled straight into this executable. It depends on
+// The content system's shared core, linked into this executable. It depends on
 // nothing but the standard library and the OS, which is the entire reason it can be: the game
 // and this program must never disagree about a manifest, a hash or a latch, and the only way
 // to guarantee that is to give them the same translation units.
@@ -36,8 +36,6 @@ extern "C"
 #include "xrContentSync/ContentState.h"
 #include "xrContentSync/UpdateJournal.h"
 #include "xrNet/Hash.h"
-
-#pragma comment(lib, "shell32.lib")
 
 namespace
 {

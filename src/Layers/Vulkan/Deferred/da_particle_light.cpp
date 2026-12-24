@@ -25,8 +25,7 @@ class cl_da_particle_light : public R_draw_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         g_seen = Device.dwFrame;
-        cmd_list.set_c(C, ps_r__particle_light ? 1.f : 0.f, da_froxel_frame().frame == Device.dwFrame ? 1.f : 0.f, 0.f,
-            ps_r__tonemap_white > 0.01f ? ps_r__tonemap_white : 1.7f);
+        cmd_list.set_c(C, ps_r__particle_light ? 1.f : 0.f, da_froxel_frame().frame == Device.dwFrame ? 1.f : 0.f, 0.f, 0.f);
     }
 } binder_da_particle_light;
 

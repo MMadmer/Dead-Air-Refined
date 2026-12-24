@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Entity.h"
+#include "seats/SeatOccupant.h"
 
 using STR_VECTOR = xr_vector<shared_str>;
 
@@ -30,7 +31,18 @@ private:
     bool m_is_start_attack;
     // m_PhysicMovementControl
     // CPHMovementControl		*m_PhysicMovementControl;
+    SeatOccupant m_sitting{*this};
+
 public:
+    // The seat of an object he is in. What follows it is told by it alone.
+    [[nodiscard]] SeatOccupant& sitting() { return m_sitting; }
+    [[nodiscard]] const SeatOccupant& sitting() const { return m_sitting; }
+    [[nodiscard]] virtual bool can_sit() const;
+    virtual void sat_down(Seat& seat);
+    virtual void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity);
+    virtual void seat_view_changed(Seat& /*seat*/) {}
+    virtual void seat_pose_changed(Seat& /*seat*/) {}
+
     // General
     CEntityAlive();
     virtual ~CEntityAlive();
@@ -170,8 +182,6 @@ public:
     virtual u32 ef_detector_type() const;
 
     virtual CVisualMemoryManager* visual_memory() const { return (0); }
-    virtual void net_Relcase(IGameObject* O);
-    bool hears_farewells() override { return true; }
 
     virtual Fvector predict_position(const float& time_to_check) const;
     virtual Fvector target_position() const;

@@ -10,6 +10,7 @@
 
 #include "script_abstract_action.h"
 #include "detail_path_manager_space.h"
+#include "xrEngine/ObjectRef.h"
 
 namespace MonsterSpace
 {
@@ -61,7 +62,7 @@ public:
     MonsterSpace::EBodyState m_tBodyState{ MonsterSpace::eBodyStateStand };
     MonsterSpace::EMovementType m_tMovementType{ MonsterSpace::eMovementTypeStand };
     DetailPathManager::EDetailPathType m_tPathType{ DetailPathManager::eDetailPathTypeSmooth };
-    IGameObject* m_tpObjectToGo{};
+    ObjectRef<IGameObject> m_tpObjectToGo;
     const CPatrolPath* m_path{};
     EPatrolStartType m_tPatrolPathStart{ ePatrolStartTypeNearest };
     EPatrolRouteType m_tPatrolPathStop{ ePatrolRouteTypeContinue };
@@ -109,6 +110,8 @@ public:
     IC void SetMovementType(const MonsterSpace::EMovementType tMovementType);
     IC void SetPathType(const DetailPathManager::EDetailPathType tPathType);
     void SetObjectToGo(CScriptGameObject* tpObjectToGo);
+    // It was sent to an object that is gone.
+    [[nodiscard]] bool nowhere_to_go() const { return m_tGoalType == eGoalTypeObject && m_tpObjectToGo.lost(); }
     IC void SetPatrolPath(const CPatrolPath* path, const shared_str& path_name);
     IC void SetPosition(const Fvector& tPosition);
     IC void SetSpeed(float fSpeed);

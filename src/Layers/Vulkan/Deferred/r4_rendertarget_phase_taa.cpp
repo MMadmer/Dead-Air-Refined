@@ -7,7 +7,7 @@ namespace xray::render
 {
 IReader* open_shader(pcstr shader); // ResourceManager.cpp
 
-// Temporal AA. One resolve pass: the current LDR frame, rendered through the jittered projection
+// Temporal AA. One resolve pass: the current frame, rendered through the jittered projection
 // (da_temporal.h), is blended with the previous resolved frame reprojected through the motion
 // vectors when the velocity pass made them this frame, through the unjittered camera matrices of
 // the mblur block otherwise - under a 3x3 neighbourhood clamp (see da_taa.ps for the ghosting

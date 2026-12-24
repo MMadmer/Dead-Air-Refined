@@ -12,7 +12,7 @@
 // gunsight - there is nothing worth filtering and the ray is marched again here instead.
 // Marching everything at full resolution would also work and costs a third of the frame rate.
 
-float4 main(PS_INPUT_RAYCAST input) : SV_Target
+float4 DaFire(PS_INPUT_RAYCAST input)
 {
 	const float2 uv = float2(input.pos.x / RTWidth, input.pos.y / RTHeight);
 
@@ -51,4 +51,11 @@ float4 main(PS_INPUT_RAYCAST input) : SV_Target
 		//	A blade of grass before the fire: a sample a cell is enough for a pixel or two of flame.
 		return DaRaycastN(input, 1.0);
 	return acc / wsum;
+}
+
+//	The march's radiance is a display's (its ceilings are what a screen shows), the scene is linear light.
+float4 main(PS_INPUT_RAYCAST input) : SV_Target
+{
+	const float4 fire = DaFire(input);
+	return float4(da_scene_from_display(fire.rgb), saturate(fire.a));
 }

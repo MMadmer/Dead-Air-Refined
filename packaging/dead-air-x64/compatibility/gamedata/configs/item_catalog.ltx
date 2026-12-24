@@ -349,7 +349,7 @@ type = float
 group = detector
 title = Detection Radius
 unit = m
-required = true
+default = 0
 common = true
 help = How far the detector hears artefacts.
 
@@ -374,7 +374,7 @@ type = float
 group = detector
 title = Visibility Radius
 unit = m
-required = true
+default = 0
 help = How near an artefact must be for the detector to make it visible.
 
 [item.air_resistance_factor]
@@ -1200,18 +1200,6 @@ required = G_F1, G_F1_S, G_RGD5, G_RGD5_S, II_BOLT
 common = true
 help = The time from the throw to the explosion.
 
-[item.det_hide_particles]
-families = artefact
-type = particles
-group = artefact
-title = Det Hide Particles
-
-[item.det_hide_snd]
-families = artefact
-type = sound
-group = artefact
-title = Det Hide Snd
-
 [item.det_show_particles]
 families = artefact
 type = particles
@@ -2019,7 +2007,7 @@ families = detector
 type = bool
 group = effects
 title = Hud Particles Enabled
-required = true
+default = false
 
 [item.icons_texture]
 families = *
@@ -2337,7 +2325,6 @@ families = detector
 type = string
 group = light
 title = Light Bone
-required = true
 
 [item.light_brightness]
 families = detector
@@ -2345,6 +2332,13 @@ type = float
 group = light
 title = Light Brightness
 required = true
+
+[item.light_by_torch]
+families = detector
+type = bool
+group = light
+title = Torch Shines Instead
+help = While the torch its owner wears burns, the lamp of the item in the hands stays dark: the torch shines in its place. Left out, it is so for device_flashlight and the glowsticks (device_glowstick...) alone.
 
 [item.light_color]
 families = detector, device, grenade, item, knife, launcher, other, pda, shotgun, weapon
@@ -2385,7 +2379,7 @@ families = detector
 type = bool
 group = light
 title = Light Enabled
-required = true
+default = false
 
 [item.light_hud_only]
 families = detector
@@ -2415,7 +2409,7 @@ families = detector
 type = bool
 group = light
 title = Light Spot
-required = true
+default = false
 
 [item.light_texture]
 families = detector
@@ -2468,7 +2462,8 @@ families = artefact, other
 type = bool
 group = artefact
 title = Glows
-required = AF_BAST, AF_BDROP, AF_BGRAV, AF_CTA, AF_DUMMY, AF_EBALL, AF_FBALL, AF_GALAN, AF_GRAVI, AF_MBALL, AF_NEEDL, AF_RHAIR, AF_THORN, AF_ZUDA, ARTEFACT, G_FAKE, G_RPG7, SCRPTART
+required = G_FAKE, G_RPG7
+default = false
 help = The artefact lights up its surroundings.
 
 [item.magazined]
@@ -2731,7 +2726,6 @@ families = artefact, detector
 type = particles
 group = effects
 title = Idle Effect
-required = DET_ADVA, DET_ELIT, DET_SCIE, DET_SIMP, D_ADVANC, D_ELITE, D_SCIENT, D_SIMDET
 help = The particle effect the artefact or detector shows while it lies or works.
 
 [item.particles_bone]
@@ -2739,14 +2733,13 @@ families = artefact, detector
 type = particles
 group = effects
 title = Particles Bone
-required = DET_ADVA, DET_ELIT, DET_SCIE, DET_SIMP, D_ADVANC, D_ELITE, D_SCIENT, D_SIMDET
 
 [item.particles_enabled]
 families = detector
 type = bool
 group = effects
 title = Particles Enabled
-required = true
+default = false
 
 [item.physic_strike_protection]
 families = helmet, outfit

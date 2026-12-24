@@ -160,6 +160,7 @@ void CRender::ForgetLevel()
     Models->OnLevelLoad();
     Resources->BeginLevelTextureTracking();
     Resources->DeferredLoad(TRUE);
+    PSLibrary.OnLevelLoad();
 }
 
 void CRender::LoadShaders(IReader& fs)
@@ -1609,11 +1610,11 @@ private:
     PieceLoad* m_load;
 };
 
-void piece_ask(CRender::LevelPieces& pieces, u32 index, Assets::Priority priority, float distance = 0.f)
+void piece_ask(CRender::LevelPieces& pieces, u32 index, Assets::Order order)
 {
     PieceState& piece = *pieces.pieces[index];
-    piece.asked = Assets::lane().add(std::make_unique<PieceWork>(pieces, index),
-        {.priority = priority, .need = -distance, .owner = &pieces});
+    order.owner = &pieces;
+    piece.asked = Assets::lane().add(std::make_unique<PieceWork>(pieces, index), order);
     piece.asked_at = Device.dwTimeContinual;
 }
 } // namespace
@@ -1745,7 +1746,7 @@ void CRender::LoadPieces()
     // What is not streamed loads with the level; the rest at the first frame, where the camera stands.
     for (u32 i = 0; i < m_pieces->pieces.size(); ++i)
         if (!m_pieces->pieces[i]->stream || !ps_r__pieces_stream)
-            piece_ask(*m_pieces, i, Assets::Priority::Blocking);
+            piece_ask(*m_pieces, i, {Assets::Priority::Blocking});
     Assets::lane().finish_all_of(m_pieces);
     xr_vector<u32> read = std::exchange(m_pieces->ready, {});
     std::sort(read.begin(), read.end());
@@ -1944,14 +1945,16 @@ void CRender::PiecesFrame()
             }
             else if (!piece.attached && !piece.failed && !piece.load)
             {
-                // A hole in the picture goes before what is still to come into it. What is on its way moves forward with
-                // the camera.
-                const auto priority = first ? Assets::Priority::Blocking :
-                    visible(piece)          ? Assets::Priority::Visible :
-                                              Assets::Priority::Announced;
-                const float distance = P.approach.nearest(piece.center) - piece.radius;
-                if (!Assets::lane().raise(piece.asked, {.priority = priority, .need = -distance}))
-                    piece_ask(P, i, priority, distance);
+                // A hole in the picture goes before what is still to come into it, by its size there. What is on its way
+                // moves forward with the camera.
+                const float distance = P.approach.nearest(piece.center);
+                Assets::Order order{Assets::Priority::Announced, piece.radius - distance};
+                if (visible(piece))
+                    order = {Assets::Priority::Missing, da_screen_pixels(piece.radius, _sqr(distance))};
+                if (first)
+                    order.priority = Assets::Priority::Blocking;
+                if (!Assets::lane().raise(piece.asked, order))
+                    piece_ask(P, i, order);
             }
         }
         // The first frame of the level takes every piece it can see at once: the level starts whole.

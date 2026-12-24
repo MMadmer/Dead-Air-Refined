@@ -6,6 +6,7 @@
 
 #include "xrEngine/stdafx.h"
 #include "xrEngine/Render.h"
+#include "Include/xrAPI/xrAPI.h"
 #include "Include/xrRender/RenderFactory.h"
 #include "Include/xrRender/UIRender.h"
 #include "Include/xrRender/UIShader.h"

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Include/xrAPI/xrAPI.h"
 #include "RenderFactory.h"
 
 // XXX: should be revisited.

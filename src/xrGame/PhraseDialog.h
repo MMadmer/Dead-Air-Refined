@@ -4,6 +4,7 @@
 
 #include "dialog_definitions.h"
 #include "xrCore/intrusive_ptr.h"
+#include "xrEngine/ObjectRef.h"
 
 class CPhraseDialog;
 class CPhraseDialogManager;
@@ -45,8 +46,8 @@ private:
 
     std::shared_ptr<const DialogDefinition> m_dialog;
     PHRASE_VECTOR m_phrases;
-    CPhraseDialogManager* m_first{};
-    CPhraseDialogManager* m_second{};
+    ObjectRef<CPhraseDialogManager> m_first;
+    ObjectRef<CPhraseDialogManager> m_second;
     bool m_first_speaks{true};
     bool m_finished{};
 };

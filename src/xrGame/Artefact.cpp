@@ -1,490 +1,171 @@
 #include "StdAfx.h"
 #include "Artefact.h"
-#include "xrPhysics/PhysicsShell.h"
-#include "PhysicsShellHolder.h"
-#include "game_cl_base.h"
-
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-
-#include "Inventory.h"
 #include "Level.h"
-#include "xrAICore/Navigation/ai_object_location.h"
-#include "xrServer_Objects_ALife_Monsters.h"
-#include "xrPhysics/IPHWorld.h"
-#include "restriction_space.h"
-#include "xrEngine/IGame_Persistent.h"
-
-#include "artefact_activation.h"
-
 #include "ai_space.h"
-#include "alife_simulator.h"
 #include "alife_object_registry.h"
-#include "xrAICore/Navigation/PatrolPath/patrol_path.h"
-#include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
-#include "xrCommon/xr_hash_map.h"
-
-#define FASTMODE_DISTANCE (50.f) // distance to camera from sphere, when zone switches to fast update sequence
+#include "alife_simulator.h"
+#include "artefact_activation.h"
+#include "entity_alive.h"
+#include "parts/hiding_part.h"
+#include "xrEngine/xr_level_controller.h"
+#include "xrPhysics/PhysicsShell.h"
 
 namespace
 {
-enum EArtefactOverrideValue : u32
+// Nearer to the eye than this, or held, or on its way to an anomaly, an artefact takes the turns of a thing in use;
+// farther off a few turns in a few seconds are enough.
+constexpr float lively_distance = 50.f; // m
+constexpr u32 lively_turns[]{20, 50}; // ms, the shortest and the longest
+constexpr u32 distant_turns[]{500, 1000};
+
+// The overrides of the artefacts that are not on the level.
+WaitingArtefactOverrides waiting_overrides;
+
+u32 section_checksum(const shared_str& section) { return crc32(section.c_str(), u32(section.size())); }
+
+CArtefact* artefact_on_level(const u16 id)
 {
-    eOverrideWeight,
-    eOverrideHealth,
-    eOverrideRadiation,
-    eOverrideSatiety,
-    eOverridePower,
-    eOverrideBleeding,
-    eOverrideAdditionalWeight,
-    eOverrideBurn,
-    eOverrideStrike,
-    eOverrideShock,
-    eOverrideWound,
-    eOverrideRadiationImmunity,
-    eOverrideTelepatic,
-    eOverrideChemicalBurn,
-    eOverrideExplosion,
-    eOverrideFireWound,
-};
-
-static_assert(eOverrideFireWound + 1 == artefactOverrideValueCount);
-constexpr u32 artefactOverrideKnownMask = (1u << artefactOverrideValueCount) - 1u;
-
-struct ArtefactOverrideRuntimeState
-{
-    CSE_Abstract* serverEntity{};
-    u32 sectionChecksum{};
-    u32 changedMask{};
-    u16 objectId{u16(-1)};
-};
-
-// Side maps keep runtime overrides without changing the legacy object or save layouts.
-xr_flat_hash_map<const CArtefact*, ArtefactOverrideRuntimeState> artefactOverrideStates;
-xr_flat_hash_map<const CSE_Abstract*, SArtefactOverrideSaveState> persistentArtefactOverrides;
-xr_flat_hash_map<u16, SArtefactOverrideSaveState> stagedArtefactOverrides;
-
-u32 artefact_section_checksum(pcstr section)
-{
-    return crc32(section, static_cast<u32>(xr_strlen(section)));
+    return g_pGameLevel ? smart_cast<CArtefact*>(Level().Objects.net_Find(id)) : nullptr;
 }
-
-CSE_Abstract* artefact_server_entity(u16 objectId)
-{
-    return ai().get_alife() ? ai().alife().objects().object(objectId, true) : nullptr;
-}
-
-u32 artefact_immunity_override_index(ALife::EHitType hitType)
-{
-    switch (hitType)
-    {
-    case ALife::eHitTypeBurn: return eOverrideBurn;
-    case ALife::eHitTypeStrike: return eOverrideStrike;
-    case ALife::eHitTypeShock: return eOverrideShock;
-    case ALife::eHitTypeWound: return eOverrideWound;
-    case ALife::eHitTypeRadiation: return eOverrideRadiationImmunity;
-    case ALife::eHitTypeTelepatic: return eOverrideTelepatic;
-    case ALife::eHitTypeChemicalBurn: return eOverrideChemicalBurn;
-    case ALife::eHitTypeExplosion: return eOverrideExplosion;
-    case ALife::eHitTypeFireWound: return eOverrideFireWound;
-    default: return artefactOverrideValueCount;
-    }
-}
-
-SArtefactOverrideSaveState make_artefact_override_record(
-    const CArtefact& artefact, const ArtefactOverrideRuntimeState& state)
-{
-    SArtefactOverrideSaveState record;
-    record.sectionChecksum = state.sectionChecksum;
-    record.changedMask = state.changedMask & artefactOverrideKnownMask;
-    record.objectId = state.objectId;
-    record.values[eOverrideWeight] = artefact.Weight();
-    record.values[eOverrideHealth] = artefact.GetHealthPower();
-    record.values[eOverrideRadiation] = artefact.GetRadiationPower();
-    record.values[eOverrideSatiety] = artefact.GetSatietyPower();
-    record.values[eOverridePower] = artefact.GetPowerPower();
-    record.values[eOverrideBleeding] = artefact.GetBleedingPower();
-    record.values[eOverrideAdditionalWeight] = artefact.AdditionalInventoryWeight();
-    record.values[eOverrideBurn] = artefact.ArtefactHitImmunity(ALife::eHitTypeBurn);
-    record.values[eOverrideStrike] = artefact.ArtefactHitImmunity(ALife::eHitTypeStrike);
-    record.values[eOverrideShock] = artefact.ArtefactHitImmunity(ALife::eHitTypeShock);
-    record.values[eOverrideWound] = artefact.ArtefactHitImmunity(ALife::eHitTypeWound);
-    record.values[eOverrideRadiationImmunity] = artefact.ArtefactHitImmunity(ALife::eHitTypeRadiation);
-    record.values[eOverrideTelepatic] = artefact.ArtefactHitImmunity(ALife::eHitTypeTelepatic);
-    record.values[eOverrideChemicalBurn] = artefact.ArtefactHitImmunity(ALife::eHitTypeChemicalBurn);
-    record.values[eOverrideExplosion] = artefact.ArtefactHitImmunity(ALife::eHitTypeExplosion);
-    record.values[eOverrideFireWound] = artefact.ArtefactHitImmunity(ALife::eHitTypeFireWound);
-    return record;
-}
-
-bool artefact_override_values_are_finite(const SArtefactOverrideSaveState& record)
-{
-    const u32 knownMask = record.changedMask & artefactOverrideKnownMask;
-    for (u32 index = 0; index < artefactOverrideValueCount; ++index)
-    {
-        if ((knownMask & (1u << index)) && !std::isfinite(record.values[index]))
-            return false;
-    }
-    return true;
-}
-
-void sync_artefact_override(const CArtefact* artefact)
-{
-    const auto runtime = artefactOverrideStates.find(artefact);
-    if (runtime == artefactOverrideStates.end() || !runtime->second.serverEntity)
-        return;
-
-    if (!(runtime->second.changedMask & artefactOverrideKnownMask))
-    {
-        persistentArtefactOverrides.erase(runtime->second.serverEntity);
-        return;
-    }
-
-    persistentArtefactOverrides.insert_or_assign(
-        runtime->second.serverEntity, make_artefact_override_record(*artefact, runtime->second));
-}
-
-void mark_artefact_override(CArtefact* artefact, u32 index)
-{
-    ArtefactOverrideRuntimeState& state = artefactOverrideStates[artefact];
-    if (!state.sectionChecksum)
-        state.sectionChecksum = artefact_section_checksum(artefact->cNameSect().c_str());
-    if (state.objectId == u16(-1) && artefact->ID() != u16(-1))
-    {
-        state.objectId = artefact->ID();
-        state.serverEntity = artefact_server_entity(state.objectId);
-    }
-
-    state.changedMask |= 1u << index;
-    sync_artefact_override(artefact);
-}
-}
-
-#define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z) \
-    if (x > y)                                      \
-        if (x > z)                                  \
-        {                                           \
-            inst_x;                                 \
-        }                                           \
-        else                                        \
-        {                                           \
-            inst_z;                                 \
-        }                                           \
-    else if (y > z)                                 \
-    {                                               \
-        inst_y;                                     \
-    }                                               \
-    else                                            \
-    {                                               \
-        inst_z;                                     \
-    }
+} // namespace
 
 CArtefact::CArtefact()
 {
-    shedule.t_min = 20;
-    shedule.t_max = 50;
+    shedule.t_min = lively_turns[0];
+    shedule.t_max = lively_turns[1];
 }
 
-CArtefact::~CArtefact()
-{
-    artefactOverrideStates.erase(this);
-}
+CArtefact::~CArtefact() = default;
 
 void CArtefact::Load(LPCSTR section)
 {
+    m_artefact_def = &def_of<ArtefactDef>(section);
+    if (m_artefact_def->hides)
+        add_part<Parts::Hiding>();
+
     inherited::Load(section);
 
-    ArtefactOverrideRuntimeState& overrideState = artefactOverrideStates[this];
-    overrideState = {};
-    overrideState.sectionChecksum = artefact_section_checksum(section);
+    m_powers = m_artefact_def->powers;
+    m_immunities = m_artefact_def->immunities;
+    m_carry_weight = m_artefact_def->carry_weight;
+}
 
-    if (pSettings->line_exist(section, "particles"))
-        m_sParticlesName = pSettings->r_string(section, "particles");
-
-    m_bLightsEnabled = !!pSettings->r_bool(section, "lights_enabled");
-    if (m_bLightsEnabled)
+float CArtefact::Value(const ArtefactValue place) const
+{
+    switch (place)
     {
-        sscanf(pSettings->r_string(section, "trail_light_color"), "%f,%f,%f", &m_TrailLightColor.r,
-            &m_TrailLightColor.g, &m_TrailLightColor.b);
-        m_fTrailLightRange = pSettings->r_float(section, "trail_light_range");
+    case ArtefactValue::Weight: return Weight();
+    case ArtefactValue::Health: return m_powers.health;
+    case ArtefactValue::Radiation: return m_powers.radiation;
+    case ArtefactValue::Satiety: return m_powers.satiety;
+    case ArtefactValue::Power: return m_powers.power;
+    case ArtefactValue::Bleeding: return m_powers.bleeding;
+    case ArtefactValue::CarryWeight: return m_carry_weight;
+    default: return m_immunities.GetHitImmunity(artefact_immunities[u32(place) - u32(ArtefactValue::Immunities)]);
     }
+}
 
-    m_fHealthRestoreSpeed = pSettings->r_float(section, "health_restore_speed");
-    m_fRadiationRestoreSpeed = pSettings->r_float(section, "radiation_restore_speed");
-    m_fSatietyRestoreSpeed = pSettings->r_float(section, "satiety_restore_speed");
-    m_fPowerRestoreSpeed = pSettings->r_float(section, "power_restore_speed");
-    m_fBleedingRestoreSpeed = pSettings->r_float(section, "bleeding_restore_speed");
-
-    if (pSettings->section_exist(pSettings->r_string(section, "hit_absorbation_sect")))
+void CArtefact::SetValue(const ArtefactValue place, const float value)
+{
+    R_ASSERT3(std::isfinite(value), "A script gives an artefact what is no number", cNameSect().c_str());
+    switch (place)
     {
-        // SOC vs CS/COP are inverted, convert to CS/COP format.
-        const bool is_soc = GMLib.GetLibraryVersion() <= GAMEMTL_VERSION_SOC;
-        m_ArtefactHitImmunities.LoadImmunities(pSettings->r_string(section, "hit_absorbation_sect"), pSettings, is_soc);
+    case ArtefactValue::Weight: SetWeight(value); break;
+    case ArtefactValue::Health: m_powers.health = value; break;
+    case ArtefactValue::Radiation: m_powers.radiation = value; break;
+    case ArtefactValue::Satiety: m_powers.satiety = value; break;
+    case ArtefactValue::Power: m_powers.power = value; break;
+    case ArtefactValue::Bleeding: m_powers.bleeding = value; break;
+    case ArtefactValue::CarryWeight: m_carry_weight = value; break;
+    default:
+        m_immunities.SetHitImmunity(artefact_immunities[u32(place) - u32(ArtefactValue::Immunities)], value);
+        break;
     }
-    m_bCanSpawnZone = !!pSettings->line_exist("artefact_spawn_zones", section);
-    m_af_rank = pSettings->read_if_exists<u8>(section, "af_rank", 0);
-    m_additional_weight = pSettings->read_if_exists<float>(section, "additional_inventory_weight", 0.0f);
+    m_overridden |= 1u << u32(place);
 }
 
-void CArtefact::SetRuntimeWeight(float value)
+void CArtefact::SetArtefactHitImmunity(const ALife::EHitType hitType, const float value)
 {
-    R_ASSERT2(std::isfinite(value), "Artefact weight override must be finite");
-    SetWeight(value);
-    mark_artefact_override(this, eOverrideWeight);
+    const auto known = std::ranges::find(artefact_immunities, hitType);
+    if (known != std::end(artefact_immunities))
+        SetValue(ArtefactValue(u32(ArtefactValue::Immunities) + u32(known - std::begin(artefact_immunities))), value);
+    else
+        m_immunities.SetHitImmunity(hitType, value);
 }
 
-void CArtefact::SetHealthPower(float value)
+SArtefactOverrideSaveState CArtefact::Overrides() const
 {
-    R_ASSERT2(std::isfinite(value), "Artefact health override must be finite");
-    m_fHealthRestoreSpeed = value;
-    mark_artefact_override(this, eOverrideHealth);
-}
-
-void CArtefact::SetRadiationPower(float value)
-{
-    R_ASSERT2(std::isfinite(value), "Artefact radiation override must be finite");
-    m_fRadiationRestoreSpeed = value;
-    mark_artefact_override(this, eOverrideRadiation);
-}
-
-void CArtefact::SetSatietyPower(float value)
-{
-    R_ASSERT2(std::isfinite(value), "Artefact satiety override must be finite");
-    m_fSatietyRestoreSpeed = value;
-    mark_artefact_override(this, eOverrideSatiety);
-}
-
-void CArtefact::SetPowerPower(float value)
-{
-    R_ASSERT2(std::isfinite(value), "Artefact power override must be finite");
-    m_fPowerRestoreSpeed = value;
-    mark_artefact_override(this, eOverridePower);
-}
-
-void CArtefact::SetBleedingPower(float value)
-{
-    R_ASSERT2(std::isfinite(value), "Artefact bleeding override must be finite");
-    m_fBleedingRestoreSpeed = value;
-    mark_artefact_override(this, eOverrideBleeding);
-}
-
-void CArtefact::SetAdditionalInventoryWeight(float value)
-{
-    R_ASSERT2(std::isfinite(value), "Artefact inventory-weight override must be finite");
-    m_additional_weight = value;
-    mark_artefact_override(this, eOverrideAdditionalWeight);
-}
-
-void CArtefact::SetArtefactHitImmunity(ALife::EHitType hitType, float value)
-{
-    R_ASSERT2(std::isfinite(value), "Artefact immunity override must be finite");
-    m_ArtefactHitImmunities.SetHitImmunity(hitType, value);
-
-    const u32 index = artefact_immunity_override_index(hitType);
-    if (index < artefactOverrideValueCount)
-        mark_artefact_override(this, index);
+    SArtefactOverrideSaveState record;
+    record.sectionChecksum = section_checksum(cNameSect());
+    record.changedMask = m_overridden;
+    for (u32 place = 0; place < artefactOverrideValueCount; ++place)
+        record.values[place] = Value(ArtefactValue(place));
+    record.objectId = ID();
+    return record;
 }
 
 xr_vector<SArtefactOverrideSaveState> CArtefact::CollectOverrideSaveState()
 {
     xr_vector<SArtefactOverrideSaveState> records;
-    if (!ai().get_alife() || (persistentArtefactOverrides.empty() && stagedArtefactOverrides.empty()))
+    if (!ai().get_alife())
         return records;
 
-    u32 nextId = 0;
-    while (CSE_ALifeDynamicObject* object =
-               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Artefact, nextId))
+    u32 next_id = 0;
+    while (const CSE_ALifeDynamicObject* const object =
+               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Artefact, next_id))
     {
-        CSE_ALifeItemArtefact* serverArtefact = static_cast<CSE_ALifeItemArtefact*>(object);
-        const u16 objectId = serverArtefact->ID;
-        if (objectId == u16(-1))
-            continue;
-
-        SArtefactOverrideSaveState record;
-        bool hasRecord = false;
-        const u32 sectionChecksum = artefact_section_checksum(serverArtefact->s_name.c_str());
-
-        const auto staged = stagedArtefactOverrides.find(objectId);
-        if (staged != stagedArtefactOverrides.end())
+        const u32 checksum = section_checksum(object->s_name);
+        const CArtefact* const artefact = artefact_on_level(object->ID);
+        if (artefact && artefact->m_overridden && section_checksum(artefact->cNameSect()) == checksum)
         {
-            if (staged->second.objectId == objectId && staged->second.sectionChecksum == sectionChecksum &&
-                (staged->second.changedMask & artefactOverrideKnownMask) &&
-                artefact_override_values_are_finite(staged->second))
-            {
-                record = staged->second;
-                hasRecord = true;
-            }
-            else
-            {
-                stagedArtefactOverrides.erase(staged);
-            }
+            if (const SArtefactOverrideSaveState record = artefact->Overrides(); record.valid())
+                records.push_back(record);
         }
-
-        const auto persistent = persistentArtefactOverrides.find(serverArtefact);
-        if (persistent != persistentArtefactOverrides.end())
-        {
-            if (persistent->second.objectId == objectId && persistent->second.sectionChecksum == sectionChecksum &&
-                (persistent->second.changedMask & artefactOverrideKnownMask) &&
-                artefact_override_values_are_finite(persistent->second))
-            {
-                record = persistent->second;
-                hasRecord = true;
-            }
-            else
-            {
-                persistentArtefactOverrides.erase(persistent);
-            }
-        }
-
-        CArtefact* artefact =
-            g_pGameLevel ? smart_cast<CArtefact*>(Level().Objects.net_Find(objectId)) : nullptr;
-        if (artefact)
-        {
-            const auto live = artefactOverrideStates.find(artefact);
-            if (live != artefactOverrideStates.end() && live->second.serverEntity == serverArtefact &&
-                live->second.objectId == objectId && live->second.sectionChecksum == sectionChecksum &&
-                (live->second.changedMask & artefactOverrideKnownMask))
-            {
-                SArtefactOverrideSaveState liveRecord = make_artefact_override_record(*artefact, live->second);
-                if (artefact_override_values_are_finite(liveRecord))
-                {
-                    record = std::move(liveRecord);
-                    hasRecord = true;
-                }
-            }
-        }
-
-        if (hasRecord)
-            records.push_back(std::move(record));
+        else if (const SArtefactOverrideSaveState* const record = waiting_overrides.find(object->ID, checksum))
+            records.push_back(*record);
     }
     return records;
 }
 
 void CArtefact::StageOverrideSaveState(const xr_vector<SArtefactOverrideSaveState>& state)
 {
-    artefactOverrideStates.clear();
-    persistentArtefactOverrides.clear();
-    stagedArtefactOverrides.clear();
-    stagedArtefactOverrides.reserve(state.size());
-
-    for (const SArtefactOverrideSaveState& source : state)
-    {
-        SArtefactOverrideSaveState record = source;
-        record.changedMask &= artefactOverrideKnownMask;
-        if (record.objectId == u16(-1) || !record.changedMask || !artefact_override_values_are_finite(record))
-            continue;
-
-        stagedArtefactOverrides.insert_or_assign(record.objectId, record);
-    }
+    waiting_overrides.stage(state);
 }
 
-void CArtefact::ClearOverrideSaveState()
-{
-    artefactOverrideStates.clear();
-    persistentArtefactOverrides.clear();
-    stagedArtefactOverrides.clear();
-}
+void CArtefact::ClearOverrideSaveState() { waiting_overrides.clear(); }
 
 void CArtefact::ForgetOverrideSaveState(const CSE_Abstract& serverObject)
 {
-    persistentArtefactOverrides.erase(&serverObject);
-    stagedArtefactOverrides.erase(serverObject.ID);
-
-    for (auto& [artefact, state] : artefactOverrideStates)
-    {
-        if (state.serverEntity != &serverObject)
-            continue;
-
-        state.serverEntity = nullptr;
-        state.objectId = u16(-1);
-    }
-}
-
-void CArtefact::ConsumeOverrideSaveState(u16 objectId)
-{
-    ArtefactOverrideRuntimeState& state = artefactOverrideStates[this];
-    state.objectId = objectId;
-    state.sectionChecksum = artefact_section_checksum(cNameSect().c_str());
-    state.serverEntity = artefact_server_entity(objectId);
-    state.changedMask = 0;
-
-    SArtefactOverrideSaveState record;
-    bool hasRecord = false;
-    const auto staged = stagedArtefactOverrides.find(objectId);
-    if (staged != stagedArtefactOverrides.end())
-    {
-        record = staged->second;
-        stagedArtefactOverrides.erase(staged);
-        hasRecord = true;
-    }
-    else if (state.serverEntity)
-    {
-        const auto persistent = persistentArtefactOverrides.find(state.serverEntity);
-        if (persistent != persistentArtefactOverrides.end())
-        {
-            record = persistent->second;
-            hasRecord = true;
-        }
-    }
-
-    if (state.serverEntity)
-        persistentArtefactOverrides.erase(state.serverEntity);
-    if (!hasRecord || record.objectId != objectId || record.sectionChecksum != state.sectionChecksum ||
-        !artefact_override_values_are_finite(record))
-    {
-        return;
-    }
-
-    const u32 mask = record.changedMask & artefactOverrideKnownMask;
-    for (u32 index = 0; index < artefactOverrideValueCount; ++index)
-    {
-        if (!(mask & (1u << index)))
-            continue;
-
-        const float value = record.values[index];
-        switch (index)
-        {
-        case eOverrideWeight: SetRuntimeWeight(value); break;
-        case eOverrideHealth: SetHealthPower(value); break;
-        case eOverrideRadiation: SetRadiationPower(value); break;
-        case eOverrideSatiety: SetSatietyPower(value); break;
-        case eOverridePower: SetPowerPower(value); break;
-        case eOverrideBleeding: SetBleedingPower(value); break;
-        case eOverrideAdditionalWeight: SetAdditionalInventoryWeight(value); break;
-        case eOverrideBurn: SetArtefactHitImmunity(ALife::eHitTypeBurn, value); break;
-        case eOverrideStrike: SetArtefactHitImmunity(ALife::eHitTypeStrike, value); break;
-        case eOverrideShock: SetArtefactHitImmunity(ALife::eHitTypeShock, value); break;
-        case eOverrideWound: SetArtefactHitImmunity(ALife::eHitTypeWound, value); break;
-        case eOverrideRadiationImmunity: SetArtefactHitImmunity(ALife::eHitTypeRadiation, value); break;
-        case eOverrideTelepatic: SetArtefactHitImmunity(ALife::eHitTypeTelepatic, value); break;
-        case eOverrideChemicalBurn: SetArtefactHitImmunity(ALife::eHitTypeChemicalBurn, value); break;
-        case eOverrideExplosion: SetArtefactHitImmunity(ALife::eHitTypeExplosion, value); break;
-        case eOverrideFireWound: SetArtefactHitImmunity(ALife::eHitTypeFireWound, value); break;
-        default: break;
-        }
-    }
+    waiting_overrides.forget(serverObject.ID);
+    // One still on the level goes without leaving a record to whoever gets its id next.
+    if (CArtefact* const artefact = artefact_on_level(serverObject.ID))
+        artefact->m_overridden = 0;
 }
 
 bool CArtefact::net_Spawn(CSE_Abstract* DC)
 {
-    if (pSettings->read_if_exists<bool>(cNameSect(), "can_be_controlled", false))
-        m_detectorObj = xr_new<SArtefactDetectorsSupport>(this);
-
     const bool result = inherited::net_Spawn(DC);
     if (!result || !DC)
         return result;
 
-    ConsumeOverrideSaveState(DC->ID);
-    SwitchAfParticles(true);
+    m_overridden = 0;
+    if (const auto record = waiting_overrides.take(DC->ID, section_checksum(cNameSect())))
+    {
+        for (u32 place = 0; place < artefactOverrideValueCount; ++place)
+        {
+            if (record->changedMask & 1u << place)
+                SetValue(ArtefactValue(place), record->values[place]);
+        }
+    }
 
-    StartLights();
-    m_CarringBoneID = u16(-1);
-    IKinematicsAnimated* K = smart_cast<IKinematicsAnimated*>(Visual());
-    if (K && K->ID_Cycle_Safe("idle"))
-        K->PlayCycle("idle");
-
-    o_fastmode = FALSE; // start initially with fast-mode enabled
-    o_render_frame = 0;
+    SetAura(true);
+    if (IKinematicsAnimated* const model = smart_cast<IKinematicsAnimated*>(Visual());
+        model && model->ID_Cycle_Safe("idle"))
+    {
+        model->PlayCycle("idle");
+    }
     SetState(eHidden);
 
     return result;
@@ -492,116 +173,90 @@ bool CArtefact::net_Spawn(CSE_Abstract* DC)
 
 void CArtefact::net_Destroy()
 {
+    if (m_overridden && ai().get_alife())
+        waiting_overrides.keep(Overrides());
+
     inherited::net_Destroy();
 
-    StopLights();
-
-    CPHUpdateObject::Deactivate();
-    xr_delete(m_activationObj);
-    xr_delete(m_detectorObj);
+    m_light.destroy();
+    m_activation.reset();
 }
 
 void CArtefact::OnH_A_Chield()
 {
     inherited::OnH_A_Chield();
 
-    StopLights();
-    SwitchAfParticles(false);
-    if (m_detectorObj)
-    {
-        m_detectorObj->m_currPatrolPath = nullptr;
-        m_detectorObj->m_currPatrolVertex = nullptr;
-    }
+    SetAura(false);
+    if (Parts::Hiding* const hiding = part<Parts::Hiding>())
+        hiding->stray();
 }
 
 void CArtefact::OnH_B_Independent(bool just_before_destroy)
 {
-    VERIFY(!physics_world()->Processing());
     inherited::OnH_B_Independent(just_before_destroy);
 
-    StartLights();
-    SwitchAfParticles(true);
+    SetAura(true);
 }
 
-void CArtefact::SwitchAfParticles(bool bOn)
+void CArtefact::SetAura(const bool on)
 {
-    if (m_sParticlesName.size() == 0)
-        return;
+    m_light.destroy();
+    if (on && m_artefact_def->glow.on)
+    {
+        m_light.create(IRender_Light::POINT).set_shadow(m_artefact_def->glow.shadow);
+        m_light.set_color(m_artefact_def->glow.color);
+        m_light.set_range(m_artefact_def->glow.range);
+        m_light.follow(*this, false);
+        m_light.set(true);
+    }
 
-    if (bOn)
-    {
-        Fvector dir;
-        dir.set(0, 1, 0);
-        CParticlesPlayer::StartParticles(m_sParticlesName, dir, ID(), -1, false);
-    }
+    if (!m_artefact_def->particles.size())
+        return;
+    if (on)
+        CParticlesPlayer::StartParticles(m_artefact_def->particles, Fvector{0.f, 1.f, 0.f}, ID(), -1, false);
     else
-    {
-        CParticlesPlayer::StopParticles(m_sParticlesName, BI_NONE, true);
-    }
+        CParticlesPlayer::StopParticles(m_artefact_def->particles, BI_NONE, true);
 }
 
-// called only in "fast-mode"
 void CArtefact::UpdateCL()
 {
     inherited::UpdateCL();
 
-    if (o_fastmode || m_activationObj)
-        UpdateWorkload(Device.dwTimeDelta);
+    if (m_activation)
+        m_activation->frame();
 }
 
-void CArtefact::UpdateWorkload(u32 dt)
+void CArtefact::UpdateParts()
 {
-    VERIFY(!physics_world()->Processing());
-    // particles - velocity
-    Fvector vel = {0, 0, 0};
-    if (H_Parent())
-    {
-        CPhysicsShellHolder* pPhysicsShellHolder = smart_cast<CPhysicsShellHolder*>(H_Parent());
-        if (pPhysicsShellHolder)
-            pPhysicsShellHolder->PHGetLinearVell(vel);
-    }
-    CParticlesPlayer::SetParentVel(vel);
-
-    if (m_activationObj && m_activationObj->IsInProgress())
-    {
-        CPHUpdateObject::Activate();
-        m_activationObj->UpdateActivation();
-        return;
-    }
-
-    if (CAttachableItem::enabled())
-        return;
-    if (H_Parent())
-        XFORM().set(H_Parent()->XFORM());
-    inherited::UpdateParts();
+    if (m_lively && !m_activation)
+        inherited::UpdateParts();
 }
 
 void CArtefact::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
 
-    //////////////////////////////////////////////////////////////////////////
-    // check "fast-mode" border
-    if (H_Parent())
-        o_switch_2_slow();
-    else
+    Fvector velocity{};
+    IGameObject* const holder = H_Parent();
+    if (holder)
+    {
+        if (CPhysicsShellHolder* const body = holder->cast_physics_shell_holder())
+            body->PHGetLinearVell(velocity);
+        if (!CAttachableItem::enabled())
+            XFORM().set(holder->XFORM());
+    }
+    CParticlesPlayer::SetParentVel(velocity);
+
+    m_lively = holder || m_activation;
+    if (!m_lively)
     {
         Fvector center;
         Center(center);
-        BOOL rendering = (Device.dwFrame == o_render_frame);
-        float cam_distance = Device.vCameraPosition.distance_to(center) - Radius();
-        if (rendering || (cam_distance < FASTMODE_DISTANCE))
-            o_switch_2_fast();
-        else
-            o_switch_2_slow();
+        m_lively = Device.vCameraPosition.distance_to(center) - Radius() < lively_distance;
     }
-    if (!o_fastmode)
-        UpdateWorkload(dt);
-
-    if (!H_Parent() && m_detectorObj)
-    {
-        m_detectorObj->UpdateOnFrame();
-    }
+    const auto& turns = m_lively ? lively_turns : distant_turns;
+    shedule.t_min = turns[0];
+    shedule.t_max = turns[1];
 }
 
 void CArtefact::create_physic_shell()
@@ -610,57 +265,29 @@ void CArtefact::create_physic_shell()
     m_pPhysicsShell->Deactivate();
 }
 
-void CArtefact::StartLights()
-{
-    VERIFY(!physics_world()->Processing());
-    if (!m_bLightsEnabled)
-        return;
-
-    VERIFY(!m_trail_light.burns());
-    IRender_Light& light = m_trail_light.create(IRender_Light::POINT);
-    light.set_shadow(pSettings->read_if_exists<bool>(cNameSect(), "idle_light_shadow", false));
-    m_trail_light.set_color(m_TrailLightColor);
-    m_trail_light.set_range(m_fTrailLightRange);
-    m_trail_light.follow(*this, false);
-    m_trail_light.set(true);
-}
-
-void CArtefact::StopLights()
-{
-    VERIFY(!physics_world()->Processing());
-    m_trail_light.set(false);
-    m_trail_light.destroy();
-}
-
 void CArtefact::ActivateArtefact()
 {
-    VERIFY(m_bCanSpawnZone);
-    VERIFY(H_Parent());
-    CreateArtefactActivation();
-    if (!m_activationObj)
-        return;
-    m_activationObj->Start();
+    const IGameObject* const owner = H_Parent();
+    if (!m_activation && owner && m_artefact_def->becomes_anomaly())
+        m_activation = xr_make_unique<ArtefactActivation>(*this, *m_artefact_def, owner->ID());
 }
 
-void CArtefact::PhDataUpdate(float step)
+bool CArtefact::CanTake() const { return inherited::CanTake() && !m_activation; }
+
+bool CArtefact::CanBeInvisible() const { return m_artefact_def->hides; }
+
+void CArtefact::SwitchVisibility(const bool seen)
 {
-    if (m_activationObj && m_activationObj->IsInProgress())
-        m_activationObj->PhDataUpdate(step);
+    if (Parts::Hiding* const hiding = part<Parts::Hiding>())
+        hiding->show(seen);
 }
 
-bool CArtefact::CanTake() const
+void CArtefact::FollowByPath(LPCSTR path_name, int start_idx, Fvector magic_force)
 {
-    if (!inherited::CanTake())
-        return false;
-
-    if (m_activationObj && m_activationObj->IsInProgress())
-        return false;
-
-    return true;
+    if (Parts::Hiding* const hiding = part<Parts::Hiding>())
+        hiding->follow(path_name, u32(start_idx), magic_force);
 }
 
-void CArtefact::Hide() { SwitchState(eHiding); }
-void CArtefact::Show() { SwitchState(eShowing); }
 void CArtefact::MoveTo(Fvector const& position)
 {
     if (!PPhysicsShell())
@@ -671,8 +298,16 @@ void CArtefact::MoveTo(Fvector const& position)
     ForceTransform(M);
 }
 
-#include "InventoryOwner.h"
-#include "entity_alive.h"
+void CArtefact::ForceTransform(const Fmatrix& m)
+{
+    VERIFY(PPhysicsShell());
+    XFORM().set(m);
+    PPhysicsShell()->SetGlTransformDynamic(m);
+}
+
+void CArtefact::Hide() { SwitchState(eHiding); }
+void CArtefact::Show() { SwitchState(eShowing); }
+
 void CArtefact::UpdateXForm()
 {
     if (Device.dwFrame != dwXF_Frame)
@@ -715,29 +350,24 @@ void CArtefact::UpdateXForm()
         N.normalize_safe();
         mRes.set(R, N, D, mR.c);
         mRes.mulA_43(E->XFORM());
-        //		UpdatePosition		(mRes);
         XFORM().mul(mRes, offset());
     }
 }
-#include "xrEngine/xr_level_controller.h"
+
 bool CArtefact::Action(u16 cmd, u32 flags)
 {
-    switch (cmd)
+    if (cmd == kWPN_FIRE && m_artefact_def->becomes_anomaly())
     {
-    case kWPN_FIRE:
-    {
-        if (flags & CMD_START && m_bCanSpawnZone)
+        if (flags & CMD_START)
         {
             SwitchState(eActivating);
             return true;
         }
-        if (flags & CMD_STOP && m_bCanSpawnZone && GetState() == eActivating)
+        if (flags & CMD_STOP && GetState() == eActivating)
         {
             SwitchState(eIdle);
             return true;
         }
-    }
-    break;
     }
     return inherited::Action(cmd, flags);
 }
@@ -747,182 +377,28 @@ void CArtefact::OnStateSwitch(u32 S, u32 oldState)
     inherited::OnStateSwitch(S, oldState);
     switch (S)
     {
-    case eShowing: { PlayHUDMotion("anm_show", "anim_show", FALSE, this, S);
-    }
-    break;
+    case eShowing: PlayHUDMotion("anm_show", "anim_show", FALSE, this, S); break;
     case eHiding:
-    {
         if (oldState != eHiding)
             PlayHUDMotion("anm_hide", "anim_hide", true, this, S);
+        break;
+    case eActivating: PlayHUDMotion("anm_activate", "anim_activate", true, this, S); break;
+    case eIdle: PlayAnimIdle(); break;
     }
-    break;
-    case eActivating: { PlayHUDMotion("anm_activate", "anim_activate", true, this, S);
-    }
-    break;
-    case eIdle: { PlayAnimIdle();
-    }
-    break;
-    };
 }
 
 void CArtefact::PlayAnimIdle() { PlayHUDMotion("anm_idle", "anim_idle", true, nullptr, eIdle); }
+
 void CArtefact::OnAnimationEnd(u32 state)
 {
     switch (state)
     {
-    case eHiding: { SwitchState(eHidden);
-    }
-    break;
-    case eShowing: { SwitchState(eIdle);
-    }
-    break;
+    case eHiding: SwitchState(eHidden); break;
+    case eShowing: SwitchState(eIdle); break;
     case eActivating:
-    {
         SwitchState(eHiding);
-        Level().Post({ GEG_PLAYER_ACTIVATEARTEFACT, H_Parent()->ID(), GameEvent::Object{ ID() } });
-    }
-    break;
-    };
-}
-
-void CArtefact::FollowByPath(LPCSTR path_name, int start_idx, Fvector magic_force)
-{
-    if (m_detectorObj)
-        m_detectorObj->FollowByPath(path_name, start_idx, magic_force);
-}
-
-bool CArtefact::CanBeInvisible() { return (m_detectorObj != nullptr); }
-void CArtefact::SwitchVisibility(bool b)
-{
-    if (m_detectorObj)
-        m_detectorObj->SetVisible(b);
-}
-
-void CArtefact::StopActivation()
-{
-    if (!m_activationObj)
-        return;
-    m_activationObj->Stop();
-}
-
-void CArtefact::ForceTransform(const Fmatrix& m)
-{
-    VERIFY(PPhysicsShell());
-    XFORM().set(m);
-    PPhysicsShell()->SetGlTransformDynamic(m); // XFORM().set(m);
-}
-
-void CArtefact::CreateArtefactActivation()
-{
-    if (m_activationObj)
-    {
-        return;
-    }
-    m_activationObj = xr_new<SArtefactActivation>(this, H_Parent()->ID());
-}
-
-SArtefactDetectorsSupport::SArtefactDetectorsSupport(CArtefact* A) : m_parent(A)
-{
-}
-
-SArtefactDetectorsSupport::~SArtefactDetectorsSupport() { m_sound.destroy(); }
-void SArtefactDetectorsSupport::SetVisible(bool b)
-{
-    m_switchVisTime = Device.dwTimeGlobal;
-    if (b == !!m_parent->getVisible())
-        return;
-
-    if (b)
-        m_parent->StartLights();
-    else
-        m_parent->StopLights();
-
-    if (b)
-    {
-        LPCSTR curr =
-            pSettings->r_string(m_parent->cNameSect().c_str(), (b) ? "det_show_particles" : "det_hide_particles");
-
-        IKinematics* K = smart_cast<IKinematics*>(m_parent->Visual());
-        R_ASSERT2(K, m_parent->cNameSect().c_str());
-        LPCSTR bone = pSettings->r_string(m_parent->cNameSect().c_str(), "particles_bone");
-        u16 bone_id = K->LL_BoneID(bone);
-        R_ASSERT2(bone_id != BI_NONE, bone);
-
-        m_parent->CParticlesPlayer::StartParticles(curr, bone_id, Fvector().set(0, 1, 0), m_parent->ID());
-
-        curr = pSettings->r_string(m_parent->cNameSect().c_str(), (b) ? "det_show_snd" : "det_hide_snd");
-        m_sound.create(curr, st_Effect, sg_SourceType);
-        m_sound.play_at_pos(nullptr, m_parent->Position(), 0);
-    }
-
-    m_parent->setVisible(b);
-    m_parent->SwitchAfParticles(b);
-}
-
-void SArtefactDetectorsSupport::Blink()
-{
-    LPCSTR curr = pSettings->r_string(m_parent->cNameSect().c_str(), "det_show_particles");
-
-    IKinematics* K = smart_cast<IKinematics*>(m_parent->Visual());
-    R_ASSERT2(K, m_parent->cNameSect().c_str());
-    LPCSTR bone = pSettings->r_string(m_parent->cNameSect().c_str(), "particles_bone");
-    u16 bone_id = K->LL_BoneID(bone);
-    R_ASSERT2(bone_id != BI_NONE, bone);
-
-    m_parent->CParticlesPlayer::StartParticles(curr, bone_id, Fvector().set(0, 1, 0), m_parent->ID(), 1000, true);
-}
-
-void SArtefactDetectorsSupport::UpdateOnFrame()
-{
-    if (m_currPatrolPath && !m_parent->getVisible())
-    {
-        if (m_parent->Position().distance_to(m_destPoint) < 2.0f)
-        {
-            CPatrolPath::const_iterator b, e;
-            m_currPatrolPath->begin(m_currPatrolVertex, b, e);
-            if (b != e)
-            {
-                std::advance(b, ::Random.randI(s32(e - b)));
-                m_currPatrolVertex = m_currPatrolPath->vertex((*b).vertex_id());
-                m_destPoint = m_currPatrolVertex->data().position();
-            }
-        }
-        float cos_et = _cos(deg2rad(45.f));
-        Fvector dir;
-        dir.sub(m_destPoint, m_parent->Position()).normalize_safe();
-
-        Fvector v;
-        m_parent->PHGetLinearVell(v);
-        float cosa = v.dotproduct(dir);
-        if (v.square_magnitude() < (0.7f * 0.7f) || (cosa < cos_et))
-        {
-            Fvector power = dir;
-            power.y += 1.0f;
-            power.mul(m_path_moving_force);
-            m_parent->m_pPhysicsShell->applyGravityAccel(power);
-        }
-    }
-
-    if (m_parent->getVisible() && m_parent->GetAfRank() != 0 && m_switchVisTime + 5000 < Device.dwTimeGlobal)
-        SetVisible(false);
-
-    u32 dwDt = 2 * 3600 * 1000 / 10; // 2 hour of game time
-    if (!m_parent->getVisible() && m_switchVisTime + dwDt < Device.dwTimeGlobal)
-    {
-        m_switchVisTime = Device.dwTimeGlobal;
-        if (m_parent->Position().distance_to(Device.vCameraPosition) > 40.0f)
-            Blink();
-    }
-}
-
-void SArtefactDetectorsSupport::FollowByPath(LPCSTR path_name, int start_idx, Fvector force)
-{
-    m_currPatrolPath = ai().patrol_paths().path(path_name, true);
-    if (m_currPatrolPath)
-    {
-        m_currPatrolVertex = m_currPatrolPath->vertex(start_idx);
-        m_destPoint = m_currPatrolVertex->data().position();
-        m_path_moving_force = force;
+        Level().Post({GEG_PLAYER_ACTIVATEARTEFACT, H_Parent()->ID(), GameEvent::Object{ID()}});
+        break;
     }
 }
 

@@ -101,7 +101,7 @@ bool CUIActorMenu::DropItemOnAnotherItem(EDDListType t_old, EDDListType t_new, C
                 _citem = pick(old_owner->GetDragItemPosition());
         }
 
-        const PIItem _iitem = _citem ? static_cast<PIItem>(_citem->m_pData) : nullptr;
+        const PIItem _iitem = _citem ? _citem->item() : nullptr;
 
         // Callback handles dropping item on item, in other cases (moving, dropping from inventory) we do not fire it.
         if (!_iitem)
@@ -258,7 +258,7 @@ bool CUIActorMenu::OnItemDbClick(CUICellItem* itm)
         {
             break;
         }
-        PIItem iitem_to_place = static_cast<PIItem>(itm->m_pData);
+        PIItem iitem_to_place = itm->item();
         if (!m_pActorInvOwner->inventory().SlotIsPersistent(iitem_to_place->BaseSlot())
             && m_pActorInvOwner->inventory().ItemFromSlot(iitem_to_place->BaseSlot()) == iitem_to_place)
         {
@@ -337,7 +337,7 @@ bool CUIActorMenu::OnItemFocusReceive(CUICellItem* itm)
 	luabind::functor<bool> funct1;
 	if (GEnv.ScriptEngine->functor("actor_menu_inventory.CUIActorMenu_OnItemFocusReceive", funct1))
 	{
-		PIItem _iitem = (PIItem)itm->m_pData;
+		PIItem _iitem = itm->item();
 
         const CGameObject* GO = _iitem ? smart_cast<CGameObject*>(_iitem) : nullptr;
 		if (GO)
@@ -358,7 +358,7 @@ bool CUIActorMenu::OnItemFocusLost(CUICellItem* itm)
 	luabind::functor<bool> funct1;
 	if (GEnv.ScriptEngine->functor("actor_menu_inventory.CUIActorMenu_OnItemFocusLost", funct1))
 	{
-		PIItem _iitem = (PIItem)itm->m_pData;
+		PIItem _iitem = itm->item();
 
         const CGameObject* GO = _iitem ? smart_cast<CGameObject*>(_iitem) : nullptr;
 		if (GO)
@@ -411,6 +411,8 @@ bool CUIActorMenu::OnItemFocusedUpdate(CUICellItem* itm)
 
 bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
+    PruneDeadCells();
+
     // The comparison is modal: the menu under it takes nothing.
     if (m_compare_wnd && m_compare_wnd->IsShown())
     {
@@ -452,6 +454,7 @@ bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
 
 bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
+    PruneDeadCells();
     InfoCurItem(nullptr);
 
     // The comparison takes the keys while it is up; a way out closes it alone.

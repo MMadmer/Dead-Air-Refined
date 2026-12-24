@@ -38,7 +38,6 @@ class CScriptEntity;
 class CAI_ObjectLocation;
 class CWeapon;
 class CExplosive;
-class CHolderCustom;
 class CAttachmentOwner;
 class CBaseMonster;
 class CSpaceRestrictor;
@@ -204,14 +203,9 @@ public:
     virtual CExplosive* cast_explosive() override { return nullptr; }
     virtual CSpaceRestrictor* cast_restrictor() override { return nullptr; }
     virtual CAttachableItem* cast_attachable_item() override { return nullptr; }
-    virtual CHolderCustom* cast_holder_custom() override { return nullptr; }
     virtual CBaseMonster* cast_base_monster() override { return nullptr; }
     CShellLauncher* cast_shell_launcher() override { return nullptr; }
     virtual bool feel_touch_on_contact(IGameObject*) override { return TRUE; }
-    // Utilities
-    // XXX: move out
-    static void u_EventGen(NET_Packet& P, u32 type, u32 dest);
-    static void u_EventSend(NET_Packet& P);
     // Methods
     virtual void Load(LPCSTR section) override;
     void PostLoad(LPCSTR section) override; //--#SM+#--
@@ -224,8 +218,6 @@ public:
     virtual void net_Export(NET_Packet& packet) override {} // export to server
     virtual bool net_Spawn(CSE_Abstract* entity) override;
     virtual void net_Destroy() override;
-    virtual void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return scriptBinder.hears_farewells(); }
     virtual void save(NET_Packet& output_packet) override;
     virtual void load(IReader& input_packet);
     // Position stack
@@ -356,6 +348,7 @@ public:
     virtual void set_nonscript_usable(bool usable) override;
     virtual CScriptBinderObject* GetScriptBinderObject() override { return scriptBinder.object(); }
     virtual void SetScriptBinderObject(CScriptBinderObject* object) override { scriptBinder.set_object(object); }
+    [[nodiscard]] CScriptBinder& script_binder() { return scriptBinder; }
 
 protected:
     virtual void spawn_supplies();

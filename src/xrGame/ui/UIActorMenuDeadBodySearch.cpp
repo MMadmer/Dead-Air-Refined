@@ -134,7 +134,7 @@ bool CUIActorMenu::ToDeadBodyBag(CUICellItem* itm, bool b_use_cursor_pos)
             return false;
         }
     }
-    PIItem quest_item = (PIItem)itm->m_pData;
+    PIItem quest_item = itm->item();
     if (quest_item->IsQuestItem())
         return false;
     if (m_pPartnerInvOwner && m_pPartnerInvOwner->is_alive())
@@ -176,7 +176,7 @@ bool CUIActorMenu::ToDeadBodyBag(CUICellItem* itm, bool b_use_cursor_pos)
     else
         new_owner->SetItem(i);
 
-    PIItem iitem = (PIItem)i->m_pData;
+    PIItem iitem = i->item();
 
     if (m_pPartnerInvOwner)
     {
@@ -224,10 +224,10 @@ void CUIActorMenu::TakeAllFromPartner(CUIWindow* w, void* d)
     {
         for (u32 j = 0; j < ci->ChildsCount(); ++j)
         {
-            PIItem j_item = (PIItem)(ci->Child(j)->m_pData);
+            PIItem j_item = ci->Child(j)->item();
             move_item_check(j_item, m_pPartnerInvOwner, m_pActorInvOwner, false);
         }
-        PIItem item = (PIItem)(ci->m_pData);
+        PIItem item = ci->item();
         move_item_check(item, m_pPartnerInvOwner, m_pActorInvOwner, false);
     } // for i
     SetCurrentItem(nullptr);
@@ -252,10 +252,10 @@ void CUIActorMenu::StoreAllToPartner(CUIWindow* w, void* d)
     {
         for (u32 j = 0; j < ci->ChildsCount(); ++j)
         {
-            PIItem j_item = (PIItem)(ci->Child(j)->m_pData);
+            PIItem j_item = ci->Child(j)->item();
             move_item_check(j_item, m_pActorInvOwner, m_pPartnerInvOwner, false);
         }
-        PIItem item = (PIItem)(ci->m_pData);
+        PIItem item = ci->item();
         move_item_check(item, m_pActorInvOwner, m_pPartnerInvOwner, false);
     } // for i
     SetCurrentItem(nullptr);
@@ -272,11 +272,11 @@ void CUIActorMenu::TakeAllFromInventoryBox()
     {
         for (u32 j = 0; j < ci->ChildsCount(); ++j)
         {
-            PIItem j_item = (PIItem)(ci->Child(j)->m_pData);
+            PIItem j_item = ci->Child(j)->item();
             move_item_from_to(m_pInvBox->ID(), actor_id, j_item->object_id());
         }
 
-        PIItem item = (PIItem)(ci->m_pData);
+        PIItem item = ci->item();
         move_item_from_to(m_pInvBox->ID(), actor_id, item->object_id());
     } // for i
     SetCurrentItem(nullptr);
@@ -293,10 +293,10 @@ void CUIActorMenu::StoreAllToInventoryBox()
     {
         for (u32 j = 0; j < ci->ChildsCount(); ++j)
         {
-            PIItem j_item = (PIItem)(ci->Child(j)->m_pData);
+            PIItem j_item = ci->Child(j)->item();
             move_item_from_to(actor_id, m_pInvBox->ID(), j_item->object_id());
         }
-        PIItem item = (PIItem)(ci->m_pData);
+        PIItem item = ci->item();
         move_item_from_to(actor_id, m_pInvBox->ID(), item->object_id());
     }
     SetCurrentItem(nullptr);

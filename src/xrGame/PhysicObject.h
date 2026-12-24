@@ -38,6 +38,7 @@ private:
     anim_script_callback m_anim_script_callback;
     xr_unique_ptr<movers::Moving> m_mover;
     doors::door* m_door{}; // the manager of the doors made it
+    bool m_is_ai_obstacle{true};
 
 private:
     // Creating
@@ -79,7 +80,7 @@ public:
     bool UsedAI_Locations() override;
     ICollisionHitCallback* get_collision_hit_callback() override;
     void set_collision_hit_callback(ICollisionHitCallback* cc) override;
-    bool is_ai_obstacle() const override;
+    bool is_ai_obstacle() const override { return m_is_ai_obstacle; }
     bool use(IGameObject* who) override;
 
     void net_Export(NET_Packet& P) override;

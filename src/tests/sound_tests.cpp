@@ -8,6 +8,7 @@
 #include "check.h"
 #include "sound/SoundScene.h"
 
+#include "Include/xrAPI/xrAPI.h"
 #include "xrSound/Sound.h"
 #include "xrSound/SoundAcoustics.h"
 #include "xrSound/SoundCatalog.h"

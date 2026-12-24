@@ -3,7 +3,7 @@
 ------------------------------------------------------------------
 SMAA 1x, pass 3/3: neighbourhood blending
 Ported from IX-Ray 1.6 stcop (d3d11/smaa_neighbour_blend.ps.hlsl).
-Reads the LDR frame (s_image = $user$generic0) and the blend
+Reads the frame (s_image = $user$generic0) and the blend
 weights ($user$smaa_blend), writes the antialiased frame into
 rt_Generic; phase_smaa then copies it back over $user$generic0
 (the phase_fxaa resolve pattern).
@@ -30,5 +30,22 @@ float4 main(v2p I) : SV_Target
 	float4 offset;
 	SMAANeighborhoodBlendingVS(I.tc0, offset);
 
-	return SMAANeighborhoodBlendingPS(I.tc0, offset, s_image, s_blendtex);
+
+	// The library's blend (SMAANeighborhoodBlendingPS) with its one bilinear tap taken apart: the frame is linear
+	// light, and a pixel beside a bright sky mixed in light would come out all sky. Mixed folded (da_tone.h) the edge
+	// is as wide as its coverage.
+	const float4 a = float4(s_blendtex.Sample(smp_rtlinear, offset.xy).a, s_blendtex.Sample(smp_rtlinear, offset.zw).g,
+		s_blendtex.Sample(smp_rtlinear, I.tc0).zx);
+	const float4 centre = s_image.SampleLevel(smp_nofilter, I.tc0, 0);
+	[branch] if (dot(a, 1.0f) < 1e-5f)
+		return centre;
+
+	const bool across = max(a.x, a.z) > max(a.y, a.w);
+	const float2 share = across ? a.xz : a.yw;
+	const float2 next = across ? float2(screen_res.z, 0.0f) : float2(0.0f, screen_res.w);
+	const float3 c = da_scene_fold(centre.rgb);
+	const float3 ahead = da_scene_fold(s_image.SampleLevel(smp_nofilter, I.tc0 + next, 0).rgb);
+	const float3 behind = da_scene_fold(s_image.SampleLevel(smp_nofilter, I.tc0 - next, 0).rgb);
+	const float3 mixed = (lerp(c, ahead, share.x) * share.x + lerp(c, behind, share.y) * share.y) / (share.x + share.y);
+	return float4(da_scene_unfold(mixed), centre.a);
 }

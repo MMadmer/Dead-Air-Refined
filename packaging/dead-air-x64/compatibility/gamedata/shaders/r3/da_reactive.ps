@@ -12,8 +12,9 @@ Texture2D s_da_opaque;
 float main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position) : SV_Target
 {
 	const int3 p = int3(pos2d.xy, 0);
-	const float3 d = abs(s_image.Load(p).rgb - s_da_opaque.Load(p).rgb);
-	// Two 8-bit steps of noise (the grab and the scene round differently) are no change.
+	// Compared as the display shows them: under the tone curve and no brighter than its white.
+	const float3 d = abs(saturate(da_tone_channels(s_image.Load(p).rgb)) - saturate(da_tone_channels(s_da_opaque.Load(p).rgb)));
+	// Two 8-bit steps are no change.
 	const float change = max(max(d.r, d.g), d.b) - 2.0 / 255.0;
 	return min(saturate(change * 4.0), 0.9);
 }

@@ -20,6 +20,8 @@ struct VirtualDialog
 
 Definitions<DialogDefinition> g_dialogs;
 xr_flat_hash_map<shared_str, VirtualDialog> g_virtual_dialogs;
+// Those of the files that a function makes, once they were needed: what the file says of them and the phrases.
+xr_flat_hash_map<shared_str, std::shared_ptr<const DialogDefinition>> g_made_dialogs;
 
 // The function gets the dialog and adds the phrases. Whatever becomes of it, the dialog has a phrase to begin with.
 void build_dialog(DialogDefinition& dialog)
@@ -40,6 +42,19 @@ void build_dialog(DialogDefinition& dialog)
     }
     if (!dialog.phrases.find(first_phrase))
         dialog.AddPhrase("...", first_phrase, "", usual_goodwill);
+}
+
+// The function gets a dialog of its own, so the table keeps what the file says.
+std::shared_ptr<const DialogDefinition> make_dialog(const DialogDefinition& of_file)
+{
+    const auto dialog = std::make_shared<DialogDefinition>();
+    dialog->id = of_file.id;
+    dialog->caption = of_file.caption;
+    dialog->builder = of_file.builder;
+    dialog->priority = of_file.priority;
+    dialog->script = of_file.script;
+    build_dialog(*dialog);
+    return dialog;
 }
 
 bool read_phrases(DialogDefinition& dialog, const XMLDocument& xml, CONST_XML_NODE list)
@@ -101,6 +116,7 @@ const Definitions<DialogDefinition>& dialog_definitions() { return g_dialogs; }
 
 void read_dialogs()
 {
+    g_made_dialogs.clear();
     const DefinitionFiles files{.names = pSettings->r_string("dialogs", "files"), .tag = "dialog", .needed = true};
     read_definitions(g_dialogs, files, [](DialogDefinition& dialog, const XMLDocument& xml, CONST_XML_NODE node) {
         dialog.priority = xml.ReadAttribInt(node, "priority", 0);
@@ -116,7 +132,7 @@ void read_dialogs()
 void forget_dialogs()
 {
     g_dialogs.clear();
-    xr_release(g_virtual_dialogs);
+    xr_release(g_virtual_dialogs, g_made_dialogs);
 }
 
 std::shared_ptr<const DialogDefinition> find_dialog(const shared_str& id)
@@ -136,11 +152,18 @@ std::shared_ptr<const DialogDefinition> find_dialog(const shared_str& id)
         return dialog;
     }
 
-    DialogDefinition* const dialog = g_dialogs.find(id);
-    if (dialog && !dialog->phrases.size())
-        build_dialog(*dialog);
+    const DialogDefinition* const dialog = dialog_definitions().find(id);
+    if (!dialog)
+        return nullptr;
     // The table keeps it.
-    return {std::shared_ptr<void>(), dialog};
+    if (dialog->phrases.size())
+        return {std::shared_ptr<void>(), dialog};
+
+    if (const auto it = g_made_dialogs.find(id); it != g_made_dialogs.end())
+        return it->second;
+    std::shared_ptr<const DialogDefinition> made = make_dialog(*dialog);
+    g_made_dialogs.insert_or_assign(made->id, made);
+    return made;
 }
 
 bool register_dialog(pcstr id, pcstr builder)
@@ -161,7 +184,9 @@ bool invalidate_dialog(pcstr id)
 {
     if (!id || !*id || (g_actor && g_actor->IsTalking()))
         return false;
-    if (const auto it = g_virtual_dialogs.find(shared_str(id)); it != g_virtual_dialogs.end())
+    const shared_str name = id;
+    if (const auto it = g_virtual_dialogs.find(name); it != g_virtual_dialogs.end())
         it->second.dialog.reset();
+    g_made_dialogs.erase(name);
     return true;
 }

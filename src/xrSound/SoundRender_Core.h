@@ -11,6 +11,9 @@
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCore/FTimer.h"
 
+#include <condition_variable>
+#include <mutex>
+
 // The game's side of the sound engine: the sounds by name, everything that plays, what of it the listener hears and in
 // which room. Once a frame it leaves the mixer (SoundMixer.h) what is to sound and never waits for it.
 class CSoundRender_Core final : public ISoundManager
@@ -29,6 +32,7 @@ public:
 private:
     SoundMixer m_mixer;
     SoundCatalog m_catalog;
+    SoundOwners m_owners;
     u32 m_device_choice{};
     u32 m_headphones{};
 
@@ -36,7 +40,9 @@ private:
     // the update runs beside it.
     Lock m_update_lock;
     xr_vector<CSoundRender_Scene*> m_scenes;
-    Lock m_sources_lock;
+    // One whose place is empty is being read by somebody: the next who asks for it waits for him.
+    std::mutex m_sources_lock;
+    std::condition_variable m_source_read;
     xr_flat_hash_map<xr_string, xr_unique_ptr<CSoundRender_Source>, xr_string_hash, std::equal_to<>> m_sources;
     std::atomic<u32> m_starts{};
 
@@ -106,6 +112,14 @@ public:
     void mix(float* samples, u32 frames) { m_mixer.render(samples, frames); }
 
     [[nodiscard]] SoundMixer::Counters counters() const { return m_mixer.report().counters; }
+
+    void set_owners(const SoundOwners& owners) override { m_owners = owners; }
+    [[nodiscard]] ObjectHandle owner(const IGameObject* object) const
+    {
+        return m_owners.handle ? m_owners.handle(object) : ObjectHandle{};
+    }
+    // Whether the object that makes the sound is there still.
+    [[nodiscard]] bool owned(const CSound& sound) const { return sound.g_object && m_owners.there(sound.g_object); }
 
     ISoundScene* create_scene() override;
     void destroy_scene(ISoundScene*&) override;

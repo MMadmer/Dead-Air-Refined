@@ -200,8 +200,10 @@ struct TaskManager::Background
     bool stopped{}; // no thread is left
 
     // Threads at jobs that are not of the highest priority, and how many of them may be: never all, or a job somebody
-    // waits for would wait itself.
+    // waits for would wait itself. Those at jobs of the lowest are one less, or what is in no hurry and takes long would
+    // hold up all the rest.
     std::atomic<size_t> busy{};
+    std::atomic<size_t> busy_low{};
     std::atomic<size_t> limit{};
     std::atomic<bool> in_play{};
 
@@ -224,6 +226,26 @@ struct TaskManager::Background
         return blocks[place / BLOCK].load(std::memory_order_acquire)[place % BLOCK];
     }
 
+    // The lock is held.
+    void occupy(const JobPriority priority) noexcept
+    {
+        busy.fetch_add(priority != JobPriority::High, std::memory_order_relaxed);
+        busy_low.fetch_add(priority == JobPriority::Low, std::memory_order_relaxed);
+    }
+    void vacate(const JobPriority priority) noexcept
+    {
+        busy.fetch_sub(priority != JobPriority::High, std::memory_order_relaxed);
+        busy_low.fetch_sub(priority == JobPriority::Low, std::memory_order_relaxed);
+    }
+    // Whether so many more threads have places at jobs of the priority. With the lock held it holds until they take them.
+    bool fit(const JobPriority priority, const size_t more) const noexcept
+    {
+        const size_t most = limit.load(std::memory_order_relaxed);
+        return priority == JobPriority::High ||
+            (busy.load(std::memory_order_relaxed) + more <= most &&
+                (priority != JobPriority::Low || busy_low.load(std::memory_order_relaxed) + more < most));
+    }
+
     // The lock is held. A helper may leave before the end, when others need its thread more: somebody else may come.
     void leave(OpenLoop& open) noexcept
     {
@@ -238,7 +260,7 @@ struct TaskManager::Background
         for (size_t level = 0; level < JOB_PRIORITIES; ++level)
         {
             const auto priority = JobPriority(level);
-            if (priority != JobPriority::High && busy.load(std::memory_order_relaxed) >= limit.load(std::memory_order_relaxed))
+            if (!fit(priority, 1))
                 break;
             for (OpenLoop* open : loops)
             {
@@ -440,11 +462,12 @@ void TaskManager::Prepare(Task& task, const pcstr name, const JobPriority priori
         parent->jobs.fetch_add(1, std::memory_order_relaxed);
 }
 
-TaskHandle TaskManager::Begin(
-    Task& task, const pcstr name, const JobPriority priority, const TaskHandle parent, const After& after)
+TaskHandle TaskManager::Begin(Task& task, const pcstr name, const JobPriority priority, const TaskHandle parent,
+    const After& after, const bool of_service)
 {
     VERIFY2(!parent || !IsFinished(parent), "A part is given to a task that has finished");
     Prepare(task, name, priority, parent ? &At(parent.slot) : nullptr);
+    task.of_service = of_service;
     const TaskHandle handle = task.Handle();
     for (u32 i = 0; i < After::MOST; ++i)
     {
@@ -498,8 +521,8 @@ void TaskManager::Met(Task& task)
     bool dropped, stopped;
     {
         std::lock_guard lock(background.lock);
-        dropped = background.stopping && task.priority == JobPriority::Low;
         stopped = background.stopped;
+        dropped = (background.stopping && task.priority == JobPriority::Low) || (stopped && task.of_service);
         if (!dropped && !stopped)
             background.queues[size_t(task.priority)].push_back(handle);
     }
@@ -903,6 +926,7 @@ void TaskManager::BackgroundLoop(const size_t id)
     s_thread.id = id;
     s_thread.background = true;
     Background& background = *m_background;
+    JobPriority left = JobPriority::High; // whose place this thread has just given up
     std::unique_lock lock(background.lock);
     for (;;)
     {
@@ -914,8 +938,11 @@ void TaskManager::BackgroundLoop(const size_t id)
             background.work.wait(lock);
             continue;
         }
-        const bool counts = piece.priority != JobPriority::High;
-        background.busy.fetch_add(counts, std::memory_order_relaxed);
+        background.occupy(piece.priority);
+        // The place is another thread's when this one goes on with something else: a job may lie there for want of it.
+        if (left != JobPriority::High && left != piece.priority)
+            background.work.notify_one();
+        left = piece.priority;
         lock.unlock();
 
         SetPace(piece.priority);
@@ -925,10 +952,7 @@ void TaskManager::BackgroundLoop(const size_t id)
         else
         {
             const Prof::Zone zone(piece.loop->name);
-            piece.loop->loop.Work([&background, counts] {
-                return counts &&
-                    background.busy.load(std::memory_order_relaxed) > background.limit.load(std::memory_order_relaxed);
-            });
+            piece.loop->loop.Work([&background, &piece] { return !background.fit(piece.priority, 0); });
         }
 
         // What is held for a moment here others want as well: a thread that gives way to all of them could keep it long.
@@ -937,7 +961,7 @@ void TaskManager::BackgroundLoop(const size_t id)
             Finish(*piece.task);
 
         lock.lock();
-        background.busy.fetch_sub(counts, std::memory_order_relaxed);
+        background.vacate(piece.priority);
         if (piece.loop)
             background.leave(*piece.loop);
     }

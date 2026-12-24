@@ -134,6 +134,19 @@ public:
 private:
     std::atomic<u32> m_files_added{0};
 
+public:
+    // Where the bytes of a file lie.
+    struct Place
+    {
+        Platform::Bytes archived; // in an archive, whose mapping stays until the file system goes
+        bool packed{}; // and there not as r_open gives them
+        pcstr on_disk{}; // the path of its own file, or none
+    };
+    // Of a file by the name r_open takes; one the file system does not know is looked for on the disk. From any thread.
+    [[nodiscard]] Place place_of(pcstr name) const;
+
+private:
+    [[nodiscard]] Place place_of(const file& desc) const;
     IReader* file_from_disk(pcstr fname, const file& desc);
     IReader* file_from_archive(pcstr fname, const file& desc);
 
@@ -188,8 +201,10 @@ public:
     bool dir_delete(pcstr full_path, bool remove_files) { return dir_delete(nullptr, full_path, remove_files); }
     void file_delete(pcstr path, pcstr nm);
     void file_delete(pcstr full_path) { file_delete(nullptr, full_path); }
+    // The copy is of now, also where a file of the same bytes lay.
     void file_copy(pcstr src, pcstr dest);
-    void file_rename(pcstr src, pcstr dest, bool overwrite = true);
+    // False when the file has not got the name, with the reason in the log when it is the disk's.
+    bool file_rename(pcstr src, pcstr dest, bool overwrite = true);
     int file_length(pcstr src);
 
     u32 get_file_age(pcstr nm);

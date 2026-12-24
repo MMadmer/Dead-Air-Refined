@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL_messagebox.h>
 
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <climits>
@@ -95,7 +96,7 @@ std::tm local_time(const std::time_t time)
 std::string error_text(const int code) { return std::system_category().message(code); }
 int last_error() noexcept { return errno; }
 
-bool debugger_present() noexcept
+static bool traced() noexcept
 {
     std::FILE* const status = std::fopen("/proc/self/status", "re");
     if (!status)
@@ -106,6 +107,18 @@ bool debugger_present() noexcept
         ;
     std::fclose(status);
     return tracer != 0;
+}
+
+bool debugger_present() noexcept
+{
+    static std::atomic<s64> s_ask_at{};
+    static std::atomic<bool> s_present{};
+    constexpr s64 SECOND = 1'000'000'000;
+    const s64 now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    s64 ask_at = s_ask_at.load(std::memory_order_relaxed);
+    if (now >= ask_at && s_ask_at.compare_exchange_strong(ask_at, now + SECOND, std::memory_order_relaxed))
+        s_present.store(traced(), std::memory_order_relaxed);
+    return s_present.load(std::memory_order_relaxed);
 }
 
 void debugger_print(pcstr text) noexcept { std::fputs(text, stderr); }

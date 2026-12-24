@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_eat_drag.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 #include "xrPhysics/IPHCapture.h"
 #include "CaptureBoneCallback.h"
 #include "Include/xrRender/Kinematics.h"
@@ -66,7 +65,7 @@ void CStateGroupDrag::initialize()
     } cb(K, vbones, bone_number);
 
     object->character_physics_support()->movement()->PHCaptureObject(
-        const_cast<CEntityAlive*>(object->EatedCorpse), &cb);
+        const_cast<CEntityAlive*>(object->EatedCorpse.get()), &cb);
 
     m_failed = false;
 

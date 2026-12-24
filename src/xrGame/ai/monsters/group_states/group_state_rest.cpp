@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_rest.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 #include "ai/monsters/states/monster_state_rest_sleep.h"
 #include "ai/monsters/states/state_move_to_restrictor.h"
 #include "ai/monsters/anomaly_detector.h"
@@ -27,7 +26,7 @@ void CStateGroupRest::initialize()
 {
     inherited::initialize();
     time_for_sleep = 0;
-    time_for_life = time() + object->m_min_life_time + Random.randI(10) * object->m_min_life_time;
+    time_for_life = time() + scenes.min_life_time + Random.randI(10) * scenes.min_life_time;
     object->anomaly_detector().activate();
 }
 
@@ -94,29 +93,29 @@ void CStateGroupRest::execute()
             else
             {
                 // check squad behaviour
-                if (object->saved_state == eStateRest_Sleep)
+                if (scenes.state_to_resume == eStateRest_Sleep)
                 {
-                    switch (object->get_number_animation())
+                    switch (scenes.scene())
                     {
-                    case u32(8):object->set_current_animation(13); break;
-                    case u32(14): object->set_current_animation(12); break;
-                    case u32(12):
-                        object->set_current_animation(7);
-                        object->saved_state = u32(-1);
+                    case PackScenes::SitDown:scenes.choose(PackScenes::LieDown); break;
+                    case PackScenes::SitUp: scenes.choose(PackScenes::StandUp); break;
+                    case PackScenes::StandUp:
+                        scenes.choose(PackScenes::Shake);
+                        scenes.state_to_resume = u32(-1);
                         break;
                     default: break;
                     }
-                    if (object->b_state_check)
+                    if (scenes.chosen())
                     {
-                        object->b_state_check = false;
+                        scenes.take_up();
                         select_state(eStateCustom);
                         get_state_current()->execute();
                         prev_substate = current_substate;
                         return;
                     }
                 }
-                if (time() < time_for_sleep && object->saved_state == eStateRest_Sleep &&
-                    object->get_number_animation() == u32(13))
+                if (time() < time_for_sleep && scenes.state_to_resume == eStateRest_Sleep &&
+                    scenes.scene() == PackScenes::LieDown)
                 {
                     select_state(eStateRest_Sleep);
                     get_state_current()->execute();
@@ -132,10 +131,10 @@ void CStateGroupRest::execute()
                     }
                     else
                     {
-                        time_for_life = time() + object->m_min_life_time + Random.randI(10) * object->m_min_life_time;
-                        object->set_current_animation(14);
+                        time_for_life = time() + scenes.min_life_time + Random.randI(10) * scenes.min_life_time;
+                        scenes.choose(PackScenes::SitUp);
                         select_state(eStateCustom);
-                        object->b_state_check = false;
+                        scenes.take_up();
                         get_state_current()->execute();
                         prev_substate = current_substate;
                         return;
@@ -145,32 +144,32 @@ void CStateGroupRest::execute()
                 {
                     if (time() > time_for_life && object->Home->at_min_home(object->Position()))
                     {
-                        object->set_current_animation(8);
+                        scenes.choose(PackScenes::SitDown);
                         select_state(eStateCustom);
-                        object->saved_state = eStateRest_Sleep;
-                        time_for_sleep = time() + object->m_min_sleep_time + Random.randI(5) * object->m_min_sleep_time;
+                        scenes.state_to_resume = eStateRest_Sleep;
+                        time_for_sleep = time() + scenes.min_sleep_time + Random.randI(5) * scenes.min_sleep_time;
                         use_to_do = true;
-                        object->b_state_check = false;
+                        scenes.take_up();
                         get_state_current()->execute();
                         prev_substate = current_substate;
                         return;
                     }
                     else
                     {
-                        if (object->saved_state != eStateRest_Sleep && prev_substate == eStateCustom &&
-                            object->get_number_animation() >= u32(8) && object->get_number_animation() < u32(12))
+                        if (scenes.state_to_resume != eStateRest_Sleep && prev_substate == eStateCustom &&
+                            scenes.scene() >= PackScenes::SitDown && scenes.scene() < PackScenes::StandUp)
                         {
-                            object->set_current_animation(object->get_number_animation() + u32(1));
+                            scenes.choose(PackScenes::Scene(scenes.scene() + 1));
                             select_state(eStateCustom);
-                            object->b_state_check = false;
+                            scenes.take_up();
                             get_state_current()->execute();
                             prev_substate = current_substate;
                             return;
                         }
-                        if (object->b_state_check)
+                        if (scenes.chosen())
                         {
                             select_state(eStateCustom);
-                            object->b_state_check = false;
+                            scenes.take_up();
                         }
                         else
                         {

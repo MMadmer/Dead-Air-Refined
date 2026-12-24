@@ -85,18 +85,10 @@ bool CHitMarker::AddGrenade_ForMark(CGrenade* grn)
 {
     if (!grn)
         return false;
-    u16 new_id = grn->ID();
 
-    GRENADEMARKS::iterator it_b = m_GrenadeMarks.begin();
-    GRENADEMARKS::iterator it_e = m_GrenadeMarks.end();
-
-    for (; it_b != it_e; ++it_b)
-    {
-        if ((*it_b)->removed_grenade)
-            continue;
-        if ((*it_b)->p_grenade->ID() == new_id)
+    for (const SGrenadeMark* mark : m_GrenadeMarks)
+        if (mark->m_grenade == grn)
             return false;
-    }
 
     m_GrenadeMarks.push_back(xr_new<SGrenadeMark>(hShader_Grenade, grn));
 
@@ -105,18 +97,14 @@ bool CHitMarker::AddGrenade_ForMark(CGrenade* grn)
 
 void CHitMarker::Update_GrenadeView(Fvector& pos_actor)
 {
-    GRENADEMARKS::iterator it_b = m_GrenadeMarks.begin();
-    GRENADEMARKS::iterator it_e = m_GrenadeMarks.end();
-
-    for (; it_b != it_e; ++it_b)
+    for (SGrenadeMark* mark : m_GrenadeMarks)
     {
-        if ((*it_b)->removed_grenade)
+        CGrenade* grn = mark->m_grenade;
+        if (!grn)
             continue;
-
-        CGrenade* grn = (*it_b)->p_grenade;
         if (grn->IsExploding())
         {
-            (*it_b)->removed_grenade = true;
+            mark->m_grenade = nullptr;
             continue;
         }
 
@@ -126,28 +114,8 @@ void CHitMarker::Update_GrenadeView(Fvector& pos_actor)
         dir.sub(pos_grn, pos_actor);
         dir.normalize();
 
-        (*it_b)->Update(dir.getH());
+        mark->Update(dir.getH());
     }
-}
-
-void CHitMarker::net_Relcase(IGameObject* obj)
-{
-    u16 remove_id = obj->ID();
-
-    GRENADEMARKS::iterator it_b = m_GrenadeMarks.begin();
-    GRENADEMARKS::iterator it_e = m_GrenadeMarks.end();
-
-    for (; it_b != it_e; ++it_b)
-    {
-        if ((*it_b)->removed_grenade)
-            continue;
-
-        if ((*it_b)->p_grenade->ID() == remove_id)
-        {
-            (*it_b)->removed_grenade = true;
-            // break;
-        }
-    } // for
 }
 
 //==========================================================================================
@@ -181,8 +149,7 @@ void SHitMark::Draw(float cam_dir)
 
 SGrenadeMark::SGrenadeMark(const ui_shader& sh, CGrenade* grn)
 {
-    p_grenade = grn;
-    removed_grenade = false;
+    m_grenade = grn;
     m_LastTime = Device.fTimeGlobal;
     m_LightAnim = LALib.FindItem("hud_hit_mark");
     m_Angle = 0.0f;

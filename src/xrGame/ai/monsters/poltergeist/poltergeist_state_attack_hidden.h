@@ -2,14 +2,10 @@
 
 #include "ai/monsters/state.h"
 
-class CPoltergeist;
-
 class CStatePoltergeistAttackHidden : public CState
 {
 protected:
     using inherited = CState;
-
-    CPoltergeist* const object;
 
 public:
     explicit CStatePoltergeistAttackHidden(CBaseMonster* monster);
@@ -21,6 +17,8 @@ public:
 private:
     void select_target_for_move();
 
+    float m_fly_radius{}; // m, round the enemy
+    float m_fly_side_time{}; // s, on one side
     u32 m_fly_side_select_tick{};
     float m_fly_radius_factor{};
     bool m_fly_left{};

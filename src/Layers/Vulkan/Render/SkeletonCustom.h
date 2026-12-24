@@ -7,6 +7,7 @@
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/Animation/BoneTree.h"
 #include "xrCore/Animation/PosePhase.h"
+#include "xrCore/Animation/PoseStamp.h"
 #include "xrCore/Threading/Lock.hpp"
 #include "Include/xrRender/Kinematics.h"
 
@@ -61,6 +62,7 @@ protected:
     std::atomic<u64> m_pose_state{}; // the epoch and the time the pose was made of
     std::atomic<u32> m_pose_epoch{1};
     std::atomic<u32> m_pose_reading{}; // the last reading the pose stands still in
+    u64 m_pose_stamp{}; // what the pose was made of, zero when that cannot be told
     bool m_pose_in_progress{};
     bool m_pose_held{};
     float m_pose_speed{FLT_MAX}; // of the fastest corner of a bone's box, in metres a second
@@ -110,6 +112,8 @@ protected:
     };
     // Where the motions have these bones about their parents.
     virtual void motion_places(const BoneSet& moved, const BoneSources& sources, Fmatrix* places);
+    // What the motions give to the pose of this moment.
+    virtual void tell_motions(poses::PoseStamp& /*stamp*/) const {}
 
 private:
     bool read_bones(pcstr model, IReader& data);
@@ -118,6 +122,7 @@ private:
     bool pose_will_do(u32 reading) const;
     bool pose_to_read(u32 reading);
     bool renew_pose();
+    u64 pose_stamp(u32 epoch) const;
     float pose_speed(const Fmatrix* before, u32 age) const;
     bool moved_by_motions(u16 id, const BoneSources& sources) const;
     void place_from(u16 root, float ahead = 0.f);
@@ -237,6 +242,7 @@ public:
     // Main functionality
     void CalculateBones(BOOL bForceExact = FALSE) override; // Recalculate skeleton
     void CalculateBones_Invalidate() override;
+    void AskPose() override;
     void FollowPose(IKinematics* source) override;
     void HoldPose(bool hold) override;
     poses::LayerId AddLayer(const poses::Layer& layer) override;

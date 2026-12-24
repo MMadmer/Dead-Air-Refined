@@ -40,8 +40,11 @@ class NET_Packet
         w(&value, sizeof(value));
     }
 
+    bool m_overrun{};
+
+    void overrun(pcstr action, u32 count);
     // The string at the reading position; the position goes past its end.
-    pcstr read_string(u32& length);
+    std::string_view zero_terminated();
     void read_string(pstr dest, u32 size);
 
 public:
@@ -52,7 +55,9 @@ public:
     {
         B.count = 0;
         r_pos = 0;
-        w(data, size);
+        m_overrun = false;
+        if (size)
+            w(data, size);
     }
 
     // writing - main
@@ -104,7 +109,10 @@ public:
     void w_chunk_open16(u32& position);
     void w_chunk_close16(u32 position);
 
-    // reading
+    // reading. What is asked for past the end comes as zeros, and the packet stands at its end then: a damaged record, or
+    // one of another class, costs what it is about and never the game.
+    // Whether everything read since construct or r_begin was there.
+    bool r_good() const { return !m_overrun; }
     void r_begin(u16& type);
     void r_seek(u32 pos);
     u32 r_tell() { return r_pos; }

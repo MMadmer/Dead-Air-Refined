@@ -9,6 +9,7 @@
 #include "xrEngine/da_snow_field.h"
 
 #include "Layers/Vulkan/Render/FBasicVisual.h"
+#include "Layers/Vulkan/Render/ParticleEffect.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
 #include "Layers/Vulkan/Render/Skinning.h"
 #include "Layers/Vulkan/Render/da_decals.h"
@@ -31,6 +32,8 @@
 #include "Layers/Vulkan/Render/da_item_pictures.h"
 #include "Layers/Vulkan/Render/da_menu_frame.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
+#include "Layers/Vulkan/Render/SceneOutput.h"
+#include "Layers/Vulkan/Deferred/da_dxc.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -426,15 +429,28 @@ static class cl_da_sky_tint : public R_frame_setup
     }
 } binder_da_sky_tint;
 
-// Tonemap tinting: y = white point, z = luminance-tonemap share, w = late-desaturation power.
-// Consumed by tonemap() in common_functions.h; a zero constant reproduces stock exactly.
+// The tone curve of the output transform (da_tone.h): x = the toned luminance that has turned white, y = white point,
+// z = luminance-tonemap share, w = late-desaturation power.
 static class cl_da_tonemap_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, 0.f, ps_r__tonemap_white, ps_r__tonemap_hue, ps_r__tonemap_desat);
+        cmd_list.set_c(C, display_output::WhiteTone(HW.Output(), HW.OutputLevels()), ps_r__tonemap_white, ps_r__tonemap_hue,
+            ps_r__tonemap_desat);
     }
 } binder_da_tonemap_params;
+
+// What the display is given (da_output.h): x = 1 for an HDR output, y = the paper white and z = the brightest light in
+// nits, w = 1 for scRGB.
+static class cl_da_output : public R_frame_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const display_output::Levels levels = HW.OutputLevels();
+        cmd_list.set_c(C, HW.OutputIsHdr() ? 1.f : 0.f, levels.paper_nits, levels.peak_nits,
+            HW.Output() == display_output::Kind::ScRGB ? 1.f : 0.f);
+    }
+} binder_da_output;
 
 // The GGX specular of the stock materials (lmodel.h): on, f0 per unit of gloss, its ceiling, smoothness per unit of gloss.
 static class cl_da_spec : public R_frame_setup
@@ -491,7 +507,7 @@ static class cl_da_ssr : public R_draw_setup
 } binder_da_ssr;
 
 // Colour grade after the tonemap: saturation, the extra factor for greens, the olive pull and
-// the contrast. Consumed by da_grade() in common_functions.h; a zero constant is a no-op.
+// the contrast. Consumed by da_grade() in da_tone.h; a zero constant is a no-op.
 static class cl_da_grade_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
@@ -682,6 +698,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_fog2", &binder_da_fog2);
     Resources->RegisterConstantSetup("da_sky_tint", &binder_da_sky_tint);
     Resources->RegisterConstantSetup("da_tonemap_params", &binder_da_tonemap_params);
+    Resources->RegisterConstantSetup("da_output", &binder_da_output);
     Resources->RegisterConstantSetup("da_spec", &binder_da_spec);
     Resources->RegisterConstantSetup("da_pbr", &binder_da_pbr);
     Resources->RegisterConstantSetup("da_dither", &binder_da_dither);
@@ -691,6 +708,7 @@ void CRender::create()
     da_light_grid_register(*Resources);
     Resources->RegisterConstantSetup("da_ssr", &binder_da_ssr);
     Resources->RegisterConstantSetup("da_grade_params", &binder_da_grade_params);
+    scene_output::register_constants(*Resources);
     Resources->RegisterConstantSetup("da_gamma", &binder_da_gamma);
     Resources->RegisterConstantSetup("da_rest_pose", &binder_da_rest_pose);
     Resources->RegisterConstantSetup("da_lod_tune", &binder_da_lod_tune);
@@ -789,6 +807,7 @@ void CRender::reset_begin()
     // Frame generation stops while its hudless target and the scene surfaces still exist.
     da_framegen_stop();
     da_item_pictures_destroy();
+    da_dxc_forget_sources();
     Resources->reset_begin();
 
     //AVO: let's reload details while changed details options on vid_restart
@@ -872,6 +891,8 @@ void CRender::OnCameraUpdated()
     }
 }
 
+float CRender::ParticlesReach() const { return float(ps_r__particle_dist) * PS::farthest_reach; }
+
 void CRender::OnFrame()
 {
     // The season latched other texture folders (a menu, a level load, a new choice): what they change
@@ -921,6 +942,12 @@ IRenderVisual* CRender::model_CreateParticles(LPCSTR name)
 }
 void CRender::models_Prefetch() { Models->Prefetch(); }
 void CRender::models_Clear(bool b_complete) { Models->ClearPool(b_complete); }
+void CRender::OnAssetsChanged()
+{
+    CRenderBase::OnAssetsChanged();
+    if (Models)
+        Models->ForgetNames();
+}
 // A level piece's visuals name the piece's own tables (r2_loader.cpp checks every id before they load).
 ref_shader CRender::getShader(int id)
 {

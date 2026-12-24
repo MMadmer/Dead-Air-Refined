@@ -9,7 +9,6 @@ target_sources_grouped(
     Animation/Bone.cpp
     Animation/Bone.hpp
     Animation/BoneEditor.cpp
-    Animation/BoneSet.h
     Animation/BoneTree.cpp
     Animation/BoneTree.h
     Animation/ClipSet.cpp
@@ -34,6 +33,9 @@ target_sources_grouped(
     Animation/PoseLayers.h
     Animation/PosePhase.cpp
     Animation/PosePhase.h
+    Animation/PoseStamp.h
+    Animation/PostProcess.cpp
+    Animation/PostProcess.hpp
     Animation/SkeletonMotions.cpp
     Animation/SkeletonMotions.hpp
 )
@@ -175,16 +177,16 @@ target_sources_grouped(
     TARGET xrCore
     NAME "FMesh"
     FILES
+    BoneSet.h
     FMesh.cpp
     FMesh.hpp
+    MotionFlags.h
 )
 
 target_sources_grouped(
     TARGET xrCore
     NAME "FS"
     FILES
-    FileCRC32.cpp
-    FileCRC32.h
     FileSystem.h
     FS.cpp
     FS.h
@@ -201,6 +203,8 @@ target_sources_grouped(
     log.h
     NET_utils.cpp
     net_utils.h
+    ReadAhead.cpp
+    ReadAhead.h
     SettingsFile.cpp
     SettingsFile.h
     xr_ini.cpp
@@ -258,6 +262,7 @@ target_sources_grouped(
     Platform/Shortcuts.h
     Platform/System.h
     Platform/Thread.h
+    Platform/WideText.h
 )
 
 # The system's side of it. A file of its own each: the system's headers and macros stay in it.
@@ -283,6 +288,7 @@ if (WIN32)
         Platform/Windows/System.cpp
         Platform/Windows/Thread.cpp
         Platform/Windows/ThreadState.h
+        Platform/Windows/WideText.cpp
     )
 else()
     set(XRAY_PLATFORM_SOURCES
@@ -455,8 +461,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "PostProcess"
     FILES
-    PostProcess/PostProcess.cpp
-    PostProcess/PostProcess.hpp
     PostProcess/PPInfo.cpp
     PostProcess/PPInfo.hpp
 )
@@ -545,6 +549,7 @@ target_link_libraries(xrCore
 set_property(SOURCE xrCore.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "GIT_INFO_CURRENT_COMMIT=\"${XRAY_GIT_SHA}\""
     "GIT_INFO_CURRENT_BRANCH=\"${XRAY_GIT_BRANCH}\""
+    "GIT_INFO_CURRENT_DATE=\"${XRAY_GIT_DATE}\""
 )
 
 if (MEMORY_ALLOCATOR STREQUAL "mimalloc")

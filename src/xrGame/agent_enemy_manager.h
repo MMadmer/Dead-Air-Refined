@@ -20,14 +20,16 @@ class CAgentEnemyManager
 public:
     using ENEMIES = xr_vector<CMemberEnemy>;
     using squad_mask_type = MemorySpace::squad_mask_type;
-    using WOUNDED = std::pair<ALife::_OBJECT_ID, bool>;
-    using WOUNDED_ENEMY = std::pair<const CEntityAlive*, WOUNDED>;
+    // Who finishes him, and whether it is done.
+    using WOUNDED = std::pair<ObjectHandle, bool>;
+    using WOUNDED_ENEMY = std::pair<ObjectRef<const CEntityAlive>, WOUNDED>;
     using WOUNDED_ENEMIES = xr_vector<WOUNDED_ENEMY>;
 
 private:
     CAgentManager* m_object;
     ENEMIES m_enemies;
     WOUNDED_ENEMIES m_wounded;
+    WOUNDED_ENEMIES m_previous_wounded; // what assign_wounded starts from
     bool m_only_wounded_left;
     bool m_is_any_wounded;
 
@@ -43,17 +45,20 @@ protected:
     void assign_enemy_masks();
     float evaluate(const CEntityAlive* object0, const CEntityAlive* object1) const;
     void exchange_enemies(CMemberOrder& member0, CMemberOrder& member1);
+    void forget_lost();
     IC CAgentManager& object() const;
 
 public:
     IC CAgentEnemyManager(CAgentManager* object);
     void update();
     void distribute_enemies();
-    IC ENEMIES& enemies();
-    void remove_links(IGameObject* object);
+    // As the last distribution left them: the reference to one who is gone since is empty until the next update.
+    const ENEMIES& enemies() const { return m_enemies; }
+    // More than one of them is there still.
+    bool several_enemies() const;
 
 private:
-    void wounded_processor(const CEntityAlive* object, const ALife::_OBJECT_ID& wounded_processor_id);
+    void wounded_processor(const CEntityAlive* object, ObjectHandle processor);
 
 public:
     ALife::_OBJECT_ID wounded_processor(const CEntityAlive* object);

@@ -114,6 +114,38 @@ TEST(load, a_step_begins_when_all_it_needs_is_done)
     }
 }
 
+TEST(load, a_serial_table_is_done_on_one_thread_in_one_order)
+{
+    Diary diary;
+    Graph graph;
+    xr_vector<std::thread::id> threads;
+    const auto noting = [&](pcstr what)
+    {
+        return [&, what]
+        {
+            threads.push_back(std::this_thread::get_id());
+            diary.note(what);
+        };
+    };
+    graph.begin(diary.screen(), true);
+    graph.add({.name = "known", .lane = Lane::Mark});
+    graph.add({.name = "ground", .needs = {"known"}, .lane = Lane::Beside, .work = noting("ground")});
+    graph.add({.name = "maps", .needs = {"ground", "models"}, .lane = Lane::Beside, .work = noting("maps")});
+    graph.add({.name = "models", .needs = {"known"}, .lane = Lane::Beside, .work = noting("models")});
+    graph.add({.name = "world", .work = [&]
+    {
+        diary.note("world");
+        graph.reach("known");
+        diary.note("world over");
+    }});
+    graph.add({.name = "trees", .needs = {"models"}, .work = noting("trees")});
+    graph.add({.name = "player", .work = noting("player")});
+    CHECK(graph.start().empty());
+    graph.run();
+    CHECK(diary.text() == "world world over ground models trees maps player", "%s", diary.text().c_str());
+    CHECK(std::ranges::all_of(threads, [](std::thread::id id) { return id == std::this_thread::get_id(); }));
+}
+
 TEST(load, the_line_stops_where_the_program_goes_round)
 {
     Diary diary;

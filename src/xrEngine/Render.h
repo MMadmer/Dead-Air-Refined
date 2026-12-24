@@ -341,6 +341,8 @@ public:
     virtual void OnCameraUpdated() = 0;
     // The particles' stage of the frame is over: what they look like is taken for the picture.
     virtual void OnParticlesUpdated() = 0;
+    // m from the camera, beyond which no particles are seen; 0 when they are seen from anywhere.
+    virtual float ParticlesReach() const = 0;
     virtual void Begin() = 0;
     virtual void Clear() = 0;
     virtual void End() = 0;
@@ -372,6 +374,9 @@ public:
     // Frames a second on the screen that stand in for a vsync the renderer cannot give now (0: none): the engine's
     // limiter holds them.
     virtual u32 VsyncFrameLimit() const { return 0; }
+
+    // The display under the window went into its HDR mode or out of it, or shows its white at another brightness.
+    virtual void OnDisplayChanged() {}
 
     // Builds in the background the pipelines of earlier sessions whose shaders exist now.
     virtual void PrewarmPipelines() {}

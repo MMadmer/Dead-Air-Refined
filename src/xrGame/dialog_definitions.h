@@ -39,7 +39,7 @@ struct DialogDefinition
     CPhrase* AddPhrase(pcstr text, pcstr phrase_id, pcstr previous_id, int goodwill);
 };
 
-// The dialogs of the files.
+// The dialogs of the files, each as its file has it: one that a function makes has no phrases here.
 const Definitions<DialogDefinition>& dialog_definitions();
 void read_dialogs();
 void forget_dialogs();
@@ -52,5 +52,6 @@ std::shared_ptr<const DialogDefinition> find_dialog(const shared_str& id);
 // whenever they start.
 bool register_dialog(pcstr id, pcstr builder);
 void unregister_dialog(pcstr id);
-// The dialog is made anew when it is needed next. False, and nothing is done, while the actor talks.
+// A dialog that a function makes, a virtual one or one of the files, is made anew when it is needed next. False, and
+// nothing is done, while the actor talks.
 bool invalidate_dialog(pcstr id);

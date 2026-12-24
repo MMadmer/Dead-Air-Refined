@@ -244,8 +244,8 @@ kept and how an address is matched is `Core/device_account.h`, tested without a 
   group size, the abilities a module asks for. The constant tables of the render code are built
   from it; `ID3D12ShaderReflection` and the alias layer over it are gone.
 - **Container v2**: header, stage, entry, reflection block, SPIR-V. Cache directory of its own.
-- **The pack.** The shipped pack of the Vulkan renderer holds container v2 under the first
-  container's folder name (`r6_spirv`), made by the shader sweep (`tools/package/build_shader_pack.ps1`).
+- **The pack.** Every permutation the list of options declares (`Shader/gvk_shader_options.inl`), compiled
+  without a game by `GrizzlyShaders` and named by what the shader reads (`SHADERS.md` section 6).
 - **Gate.** For every shader of the pack the project's reflection of the stored SPIR-V equals
   the reflection the present container was built from: names, registers, offsets, sizes.
 

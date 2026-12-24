@@ -42,7 +42,6 @@
 #include "space_restriction_manager.h"
 //Alundaio
 #include "Artefact.h"
-#include "holder_custom.h"
 #include "Actor.h"
 #include "CharacterPhysicsSupport.h"
 #include "player_hud.h"
@@ -127,6 +126,7 @@ const xr_vector<MemorySpace::CVisibleObject>& CScriptGameObject::memory_visible_
             LuaMessageType::Error, "CGameObject : cannot access class member memory_visible_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_visible_objects
     if (const auto* known = DaAi::Know::script_visible_objects(*monster))
         return *known;
@@ -143,6 +143,7 @@ const xr_vector<MemorySpace::CSoundObject>& CScriptGameObject::memory_sound_obje
             LuaMessageType::Error, "CGameObject : cannot access class member memory_sound_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_sound_objects
     if (const auto* known = DaAi::Know::script_sound_objects(*monster))
         return *known;
@@ -159,6 +160,7 @@ const xr_vector<MemorySpace::CHitObject>& CScriptGameObject::memory_hit_objects(
             LuaMessageType::Error, "CGameObject : cannot access class member memory_hit_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_hit_objects
     if (const auto* known = DaAi::Know::script_hit_objects(*monster))
         return *known;
@@ -904,15 +906,6 @@ void CScriptGameObject::set_sight(CScriptGameObject* object_to_look, bool torso_
         stalker->sight().setup(CSightAction(&object_to_look->object(), torso_look, fire_object, no_pitch));
 }
 
-void CScriptGameObject::set_sight(const CMemoryInfo* memory_object, bool torso_look)
-{
-    CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
-    if (!stalker)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSightManager : cannot access class member set_sight!");
-    else
-        stalker->sight().setup(memory_object, torso_look);
-}
-
 // CAI_Stalker
 //////////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////
@@ -1429,40 +1422,6 @@ void CScriptGameObject::SetArtefactHitImmunity(ALife::EHitType hitType, float va
     THROW(artefact);
 
     artefact->SetArtefactHitImmunity(hitType, value);
-}
-
-void CScriptGameObject::AttachVehicle(CScriptGameObject* veh, bool bForce)
-{
-    if (CActor* actor = smart_cast<CActor*>(&object()))
-    {
-        if (CHolderCustom* vehicle = veh->object().cast_holder_custom())
-            actor->use_HolderEx(vehicle, bForce);
-    }
-}
-
-void CScriptGameObject::DetachVehicle(bool bForce)
-{
-    if (CActor* actor = smart_cast<CActor*>(&object()))
-    {
-        actor->use_HolderEx(nullptr, bForce);
-    }
-}
-
-CScriptGameObject* CScriptGameObject::GetAttachedVehicle()
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-    if (!actor)
-        return nullptr;
-
-    CHolderCustom* H = actor->Holder();
-    if (!H)
-        return nullptr;
-
-    CGameObject* GO = smart_cast<CGameObject*>(H);
-    if (!GO)
-        return nullptr;
-
-    return GO->lua_game_object();
 }
 
 u32 CScriptGameObject::PlayHudMotion(pcstr M, bool mixIn, u32 state)
