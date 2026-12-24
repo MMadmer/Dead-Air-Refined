@@ -6,6 +6,7 @@
 
 #include "Include/xrRender/UIRender.h"
 #include "Include/xrRender/UIShader.h"
+#include "xrCommon/xr_hash_map.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
 namespace
@@ -135,6 +136,14 @@ xr_map<shared_str, u32>& seed_overrides()
 {
     static xr_map<shared_str, u32> overrides;
     return overrides;
+}
+
+u32 unknown_color(pcstr text, u32 fallback)
+{
+    static xr_flat_hash_set<shared_str> named;
+    if (named.insert(shared_str(text)).second)
+        Msg("! [ui] unknown colour [%s]", text);
+    return fallback;
 }
 
 struct SHsv
@@ -386,18 +395,15 @@ u32 UIShape::ParseColor(pcstr text, u32 fallback)
         u32 color;
         if (UITheme::Color(name, color))
             return alpha < 0 ? color : subst_alpha(color, u32(alpha));
-        Msg("! [ui] unknown theme colour [%s]", text);
-        return fallback;
+        return unknown_color(text, fallback);
     }
-    if (text[0] != '#')
-        return fallback;
-    const size_t digits = xr_strlen(text + 1);
-    if (digits != 6 && digits != 8)
-        return fallback;
+    const size_t digits = xr_strlen(text) - 1;
+    if (text[0] != '#' || (digits != 6 && digits != 8))
+        return unknown_color(text, fallback);
     char* end = nullptr;
     const unsigned long value = strtoul(text + 1, &end, 16);
     if (!end || *end)
-        return fallback;
+        return unknown_color(text, fallback);
     const u32 rgba = digits == 6 ? static_cast<u32>(value) << 8 | 0xff : static_cast<u32>(value);
     return color_rgba(rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
 }

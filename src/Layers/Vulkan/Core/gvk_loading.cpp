@@ -973,10 +973,7 @@ public:
         {
             const u32 w = m_theora->Width(true), h = m_theora->Height(true);
             if (u8* to = m_gpu.stream(m_frame, w, h, m_frame.width))
-            {
-                int pos = 0;
-                m_theora->DecompressFrame(reinterpret_cast<u32*>(to), m_frame.width - w, pos);
-            }
+                m_theora->DecompressFrame(reinterpret_cast<u32*>(to), m_frame.width);
         }
         return m_frame ? &m_frame : nullptr;
     }

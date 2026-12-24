@@ -436,6 +436,14 @@ bool XmlTree::Parse(pcstr text)
     return m_error == XmlError::None;
 }
 
+void XmlTree::CopyFrom(const XmlTree& source)
+{
+    Clear();
+    for (const XmlNode* child = source.m_document.FirstChild(); child; child = child->NextSibling())
+        Append(m_document, *child);
+    m_error = source.m_error;
+}
+
 void XmlTree::Clear()
 {
     m_document = {};

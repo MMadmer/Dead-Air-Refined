@@ -89,6 +89,8 @@ public:
     XmlTree& operator=(const XmlTree&) = delete;
 
     bool Parse(pcstr text);
+    // Becomes a copy of another tree: its elements, texts and comments.
+    void CopyFrom(const XmlTree& source);
     void Clear();
 
     XmlError Error() const { return m_error; }

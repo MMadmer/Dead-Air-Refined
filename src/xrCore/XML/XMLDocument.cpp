@@ -9,7 +9,29 @@ pcstr UI_PATH_WITH_DELIMITER = UI_PATH_DEFAULT_WITH_DELIMITER;
 void XMLDocument::ClearInternal()
 {
     m_root = m_pLocalRoot = nullptr;
-    m_tree.Clear();
+    m_tree.reset();
+}
+
+void XMLDocument::ReadFrom(std::shared_ptr<XmlTree> tree, pcstr file_name)
+{
+    m_tree = std::move(tree);
+    m_root = m_tree->Root();
+    m_pLocalRoot = nullptr;
+    xr_strcpy(m_xml_file_name, file_name);
+}
+
+XmlTree& XMLDocument::EditTree()
+{
+    if (m_tree.use_count() != 1)
+    {
+        auto own = std::make_shared<XmlTree>();
+        if (m_tree)
+            own->CopyFrom(*m_tree);
+        m_tree = std::move(own);
+        m_root = m_tree->Root();
+        m_pLocalRoot = nullptr;
+    }
+    return *m_tree;
 }
 
 namespace
@@ -168,15 +190,16 @@ bool XMLDocument::Set(pcstr text, bool fatal)
 {
     R_ASSERT(text != nullptr);
     ClearInternal();
-    if (!m_tree.Parse(text))
+    m_tree = std::make_shared<XmlTree>();
+    if (!m_tree->Parse(text))
     {
-        const bool canSkipError = IgnoringMissingEndTagError() && m_tree.Error() == XmlError::EndTag;
-        R_ASSERT3(!fatal || canSkipError, m_tree.ErrorText(), m_xml_file_name);
+        const bool canSkipError = IgnoringMissingEndTagError() && m_tree->Error() == XmlError::EndTag;
+        R_ASSERT3(!fatal || canSkipError, m_tree->ErrorText(), m_xml_file_name);
         if (!canSkipError)
             return false;
     }
 
-    m_root = m_tree.Root();
+    m_root = m_tree->Root();
     return true;
 }
 

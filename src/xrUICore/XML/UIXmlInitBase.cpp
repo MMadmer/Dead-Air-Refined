@@ -43,9 +43,6 @@ CUIXmlInitBase::ColorDefs* CUIXmlInitBase::m_pColorDefs = nullptr;
 
 //////////////////////////////////////////////////////////////////////////
 
-CUIXmlInitBase::CUIXmlInitBase() { InitColorDefs(); }
-//////////////////////////////////////////////////////////////////////////
-
 //////////////////////////////////////////////////////////////////////////
 
 Frect CUIXmlInitBase::GetFRect(const CUIXml& xml_doc, pcstr path, int index)
@@ -914,23 +911,27 @@ bool CUIXmlInitBase::InitAnimatedStatic(CUIXml& xml_doc, pcstr path, int index, 
     if (!InitStatic(xml_doc, path, index, pWnd, fatal))
         return false;
 
-    const float x = xml_doc.ReadAttribFlt(path, index, "x_offset", 0);
-    const float y = xml_doc.ReadAttribFlt(path, index, "y_offset", 0);
-    const u32 framesCount = static_cast<u32>(xml_doc.ReadAttribInt(path, index, "frames", 0));
-    const u32 animDuration = static_cast<u32>(xml_doc.ReadAttribInt(path, index, "duration", 0));
-    const u32 animCols = static_cast<u32>(xml_doc.ReadAttribInt(path, index, "columns", 0));
-    const float frameWidth = xml_doc.ReadAttribFlt(path, index, "frame_width", 0);
-    const float frameHeight = xml_doc.ReadAttribFlt(path, index, "frame_height", 0);
-    const bool cyclic = xml_doc.ReadAttribInt(path, index, "cyclic", 0);
-    const bool play = xml_doc.ReadAttribInt(path, index, "autoplay", 0);
+    bool play = xml_doc.ReadAttribInt(path, index, "autoplay", 0);
+    const bool asked = play;
+    const auto above_zero = [&](pcstr attribute) -> u32
+    {
+        if (const int value = xml_doc.ReadAttribInt(path, index, attribute, 0); value > 0)
+            return value;
+        if (asked)
+            Msg("! [ui] %s: [%s] of the animated picture <%s> has to be above zero, the picture stands still",
+                xml_doc.m_xml_file_name, attribute, path);
+        play = false;
+        return 1;
+    };
 
-    pWnd->SetFrameDimentions(frameWidth, frameHeight);
-    pWnd->SetFramesCount(framesCount);
-    pWnd->SetCyclic(cyclic);
-    pWnd->SetAnimCols(animCols);
-    pWnd->SetAnimationDuration(animDuration);
-    pWnd->SetOffset(x, y);
-    pWnd->SetAnimPos(0.0f);
+    CUIFrames frames;
+    frames.offset.set(xml_doc.ReadAttribFlt(path, index, "x_offset", 0), xml_doc.ReadAttribFlt(path, index, "y_offset", 0));
+    frames.size.set(xml_doc.ReadAttribFlt(path, index, "frame_width", 0), xml_doc.ReadAttribFlt(path, index, "frame_height", 0));
+    frames.count = above_zero("frames");
+    frames.columns = above_zero("columns");
+    frames.duration = above_zero("duration");
+    pWnd->SetFrames(frames);
+    pWnd->SetCyclic(xml_doc.ReadAttribInt(path, index, "cyclic", 0));
     if (play)
         pWnd->Play();
 
@@ -1150,7 +1151,7 @@ void CUIXmlInitBase::InitColorDefs()
         m_pColorDefs = xr_new<ColorDefs>();
 
     CUIXml uiXml;
-    uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, COLOR_DEFINITIONS);
+    uiXml.LoadOnce(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, COLOR_DEFINITIONS);
 
     const auto num = uiXml.GetNodesNum("colors", 0, "color");
 
@@ -1397,13 +1398,11 @@ bool CUIXmlInitBase::InitComboBox(CUIXml& xml_doc, pcstr path, int index, CUICom
 void CUIXmlInitBase::AssignColor(pcstr name, u32 clr) { (*m_pColorDefs)[name] = clr; }
 u32 CUIXmlInitBase::GetColor(const CUIXml& xml_doc, pcstr path, int index, u32 def_clr)
 {
-    if (cpcstr clr_def = xml_doc.ReadAttrib(path, index, "color", nullptr))
+    if (cpcstr name = xml_doc.ReadAttrib(path, index, "color", nullptr))
     {
-        // "$name": a colour of the theme (ui_theme.xml), so text follows the palette the shapes do
-        if (clr_def[0] == '$')
-            return UIShape::ParseColor(clr_def, def_clr);
-        VERIFY(GetColorDefs()->find(clr_def) != GetColorDefs()->end());
-        return (*m_pColorDefs)[clr_def];
+        // What color_defs.xml does not name is a colour of the theme or one written out.
+        u32 color;
+        return GetColor(name, color) ? color : UIShape::ParseColor(name, def_clr);
     }
     const int r = xml_doc.ReadAttribInt(path, index, "r", color_get_R(def_clr));
     const int g = xml_doc.ReadAttribInt(path, index, "g", color_get_G(def_clr));

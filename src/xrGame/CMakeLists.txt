@@ -312,8 +312,6 @@ target_sources(xrGame PRIVATE
     ClimableObject.h
     console_commands.cpp
     console_commands_ui.cpp
-    ContextMenu.cpp
-    ContextMenu.h
     control_action.h
     control_action_inline.h
     cover_evaluators.cpp
@@ -797,8 +795,6 @@ target_sources(xrGame PRIVATE
     PostprocessAnimator.h
     pp_effector_custom.cpp
     pp_effector_custom.h
-    pp_effector_distance.cpp
-    pp_effector_distance.h
     property_evaluator_const.h
     property_evaluator.h
     property_evaluator_inline.h
@@ -1836,8 +1832,6 @@ target_sources(xrGame PRIVATE
     ui/MMSound.cpp
     ui/MMSound.h
     ui/PdaButton.h
-    ui/TeamInfo.cpp
-    ui/TeamInfo.h
     ui/UIAchievements.cpp
     ui/UIAchievements.h
     ui/UIActorInfo.cpp
@@ -1968,8 +1962,6 @@ target_sources(xrGame PRIVATE
     ui/UISecondTaskWnd.h
     ui/UISleepStatic.cpp
     ui/UISleepStatic.h
-    ui/UIStatix.cpp
-    ui/UIStatix.h
     ui/UITalkDialogWnd.cpp
     ui/UITalkDialogWnd.h
     ui/UITalkWnd.cpp
@@ -1986,8 +1978,6 @@ target_sources(xrGame PRIVATE
     ui/UIWarState.h
     ui/UIWeightBar.cpp
     ui/UIWeightBar.h
-    ui/UIWheelMenu.cpp
-    ui/UIWheelMenu.h
     ui/UIWpnParams.cpp
     ui/UIWpnParams.h
     ui/UIXmlInit.cpp

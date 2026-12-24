@@ -298,17 +298,8 @@ void CTexture::apply_theora(CBackend& cmd_list, u32 dwStage)
         R_ASSERT(gvk::RESOURCE_DIMENSION_TEXTURE2D == type);
         gvk::Texture2D* T2D = (gvk::Texture2D*)pSurface;
         gvk::MappedSubresource mapData;
-        RECT rect;
-        rect.left = 0;
-        rect.top = 0;
-        rect.right = pTheora->Width(true);
-        rect.bottom = pTheora->Height(true);
         R_CHK(HW.get_context(cmd_list.context_id)->Map(T2D, 0, gvk::MAP_WRITE_DISCARD, 0, &mapData));
-        u32 _w = mapData.RowPitch / 4;
-        int _pos = 0;
-        pTheora->DecompressFrame((u32*)mapData.pData, _w - rect.right, _pos);
-        VERIFY(u32(_pos) == rect.bottom * _w);
-
+        pTheora->DecompressFrame((u32*)mapData.pData, mapData.RowPitch / 4);
         HW.get_context(cmd_list.context_id)->Unmap(T2D, 0);
     }
     Apply(cmd_list, dwStage);
