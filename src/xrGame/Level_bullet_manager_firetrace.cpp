@@ -428,9 +428,6 @@ void CBulletManager::FireShotmark(
         if (Level().CurrentEntity() && Level().CurrentEntity()->ID() == object->ID())
             return;
 
-        if (object->renderable_HUD())
-            return;
-
         if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark && ps_r__WallmarksOnSkeleton)
         {
             //добавить отметку на материале

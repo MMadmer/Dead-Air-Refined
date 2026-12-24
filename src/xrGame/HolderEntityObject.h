@@ -53,7 +53,6 @@ public:
     CInventory* GetInventory() override { return nullptr; };
     void cam_Update(float dt, float fov = 90.0f) override;
 
-    void renderable_Render(u32 context_id, IRenderable* root) override;
 
     void attach_actor_script(bool bForce = false);
     void detach_actor_script(bool bForce = false);

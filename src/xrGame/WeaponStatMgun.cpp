@@ -247,9 +247,9 @@ void CWeaponStatMgun::cam_Update(float dt, float fov)
     Level().Cameras().UpdateFromCamera(Camera());
 }
 
-void CWeaponStatMgun::renderable_Render(u32 context_id, IRenderable* root)
+void CWeaponStatMgun::renderable_Drawn()
 {
-    inheritedPH::renderable_Render(context_id, root);
+    inheritedPH::renderable_Drawn();
 
     RenderLight();
 }

@@ -1286,9 +1286,7 @@ void Context::ResumeQueries()
     {
         if (q->begun || !q->slot.pool)
             continue;
-        const VkQueryControlFlags precise = q->m_desc.Query == gvk::QUERY_OCCLUSION && m_device->preciseOcclusion ?
-            VK_QUERY_CONTROL_PRECISE_BIT : 0;
-        g_vk.vkCmdBeginQuery(m_cmd, q->slot.pool, q->slot.index, precise);
+        g_vk.vkCmdBeginQuery(m_cmd, q->slot.pool, q->slot.index, 0);
         q->begun = true;
         q->slotUsed = true;
     }
@@ -2664,14 +2662,7 @@ HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
     {
     // Ticks of timestampPeriod ns; the disjoint query reports the matching frequency.
     case gvk::QUERY_TIMESTAMP:
-    case gvk::QUERY_OCCLUSION:
     case gvk::QUERY_PIPELINE_STATISTICS: std::memcpy(data, sums, size); break;
-    case gvk::QUERY_OCCLUSION_PREDICATE:
-    {
-        const BOOL visible = sums[0] != 0;
-        std::memcpy(data, &visible, sizeof(visible));
-        break;
-    }
     case gvk::QUERY_TIMESTAMP_DISJOINT:
     {
         gvk::QueryDataTimestampDisjoint disjoint{};

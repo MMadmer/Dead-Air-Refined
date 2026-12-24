@@ -88,7 +88,7 @@ public:
         SceneDynamic, // the main view's dynamic geometry (matrix passes)
         SceneGdTrees, // the GPU-driven trees of the main view
         SceneLods, // the far levels of detail
-        Occlusion, // the lights' occlusion queries and visibility tests
+        Occlusion, // the lamps' test against the depth pyramid
         Wallmarks, // the wallmarks and the active item's own marks
         MsaaEdges, // the stencil mark of the multisampled edges
         CloudMap, // the cloud deck's field

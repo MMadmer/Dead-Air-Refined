@@ -423,9 +423,9 @@ void CCar::VisualUpdate(float fov)
     m_lights.Update();
 }
 
-void CCar::renderable_Render(u32 context_id, IRenderable* root)
+void CCar::renderable_Drawn()
 {
-    inherited::renderable_Render(context_id, root);
+    inherited::renderable_Drawn();
     if (m_car_weapon)
         m_car_weapon->Render_internal();
 }
@@ -435,7 +435,7 @@ void CCar::net_Export(NET_Packet& P)
     inherited::net_Export(P);
 }
 
-void CCar::OnHUDDraw(u32 context_id, CCustomHUD* /*hud*/, IRenderable* /*root*/)
+void CCar::OnHUDDraw(SceneParts& /*hands*/)
 {
 #ifdef DEBUG
     Fvector velocity;

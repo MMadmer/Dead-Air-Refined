@@ -43,19 +43,20 @@ void CAI_Stalker::learn(const CEntityAlive& creature, const Perception::Estimate
     DaAi::Know::observe(*this, &creature, word);
 }
 
-void CAI_Stalker::renderable_Render(u32 context_id, IRenderable* root)
+void CAI_Stalker::renderable_Parts(SceneParts& parts)
 {
-    inherited::renderable_Render(context_id, root);
-    CInventoryOwner::renderable_Render(context_id, root);
+    inherited::renderable_Parts(parts);
+    CInventoryOwner::renderable_Parts(parts);
+}
 
 #ifdef DEBUG
-    if (g_Alive())
-    {
-        if (psAI_Flags.test(aiAnimationStats))
-            animation().add_animation_stats();
-    }
-#endif // DEBUG
+void CAI_Stalker::renderable_Drawn()
+{
+    inherited::renderable_Drawn();
+    if (g_Alive() && psAI_Flags.test(aiAnimationStats))
+        animation().add_animation_stats();
 }
+#endif
 
 void CAI_Stalker::Exec_Look(float dt) { sight().Exec_Look(dt); }
 bool CAI_Stalker::bfCheckForNodeVisibility(u32 dwNodeID, bool bIfRayPick)

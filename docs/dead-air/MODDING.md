@@ -1923,11 +1923,12 @@ Whatever still crosses a draw distance in the main view - that cut, the screen-s
 statics and of characters - appears and vanishes over `r__fade_time` (0.35 s; 0 is the old pop) as
 a dithered share of its pixels: interleaved gradient noise turning with the frame, which TAA and
 the upscalers resolve into a partial coverage (DOOM's stochastic alpha test of its hair; its LODs
-switch outright). The verdict has the cut's dead band (15 % of the distance), and an object that
-enters the view - turning round, out from behind a hill - is drawn at once: only a crossing seen
-happening fades. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
-keep the plain verdict. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
-logs the verdicts.
+switch outright). The verdict has the cut's dead band (15 % of the distance). A static crosses its
+distance by where the camera stands, looked at or not, and one met half way through is drawn half way
+through; a moving object that enters the view - turning round, out from behind a hill - is drawn at
+once. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
+keep the plain verdict, the same one in every view. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
+logs how many are drawn whole and how many fading.
 
 ## Lamp shadow cache
 

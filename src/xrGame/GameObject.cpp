@@ -991,61 +991,17 @@ void CGameObject::setDestroy(bool _destroy)
         VERIFY(!g_pGameLevel->Objects.registered_object_to_destroy(this));
 }
 
-// What CInventoryOwner::renderable_Render draws for a carrier besides itself: the item in its hands unless hidden
-// (CHudItem::renderable_Render), then every attached item where it hangs (CAttachmentOwner::renderable_Render). Their
-// transforms are brought up to this frame first, as renderable_Render does (an NPC behind the camera is drawn by no
-// pass, and its rifle would stay where it was last seen): the item in the hands by its own update, the attached items
-// by the carrier's bones, whose calculation runs the attachment callback (once a frame, whoever asks first).
-void CGameObject::renderable_Attachments(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out)
+void CGameObject::renderable_Parts(SceneParts& parts)
 {
-    out.clear();
-    if (IsGhost())
-        return;
-    const auto add = [&](IGameObject& item) {
-        if (IRenderVisual* visual = item.Visual())
-        {
-            if (std::none_of(out.begin(), out.end(), [visual](const auto& v) { return v.first == visual; }))
-                out.emplace_back(visual, item.XFORM());
-        }
-    };
-    if (CInventoryOwner* owner = cast_inventory_owner())
-    {
-        if (PIItem active = owner->inventory().ActiveItem())
-        {
-            CHudItem* hud = active->cast_hud_item();
-            if (!hud || !hud->IsHidden())
-            {
-                if (hud)
-                    hud->UpdateXForm();
-                add(active->object());
-            }
-        }
-    }
-    if (const CAttachmentOwner* owner = cast_attachment_owner(); owner && !owner->attached_objects().empty())
-    {
-        if (IKinematics* bones = Visual() ? Visual()->dcast_PKinematics() : nullptr)
-            bones->CalculateBones();
-        for (const CAttachableItem* attached : owner->attached_objects())
-            add(attached->item().object());
-    }
+    const CGameObject* parent = smart_cast<CGameObject*>(H_Parent());
+    const bool ghost = IsGhost() || (parent && parent->IsGhost());
+    parts.add(*this, Visual(), XFORM(), ghost ? ScenePart::Ghost : 0);
 }
 
-void CGameObject::renderable_Render(u32 context_id, IRenderable* root)
+void CGameObject::renderable_Drawn()
 {
-    //
     MakeMeCrow();
-    // ~
-    CGameObject* parent = smart_cast<CGameObject*>(H_Parent());
-    const bool ghost = IsGhost() || (parent && parent->IsGhost());
-    const bool wasInvisible = root && root->renderable_Invisible();
-    if (ghost && root)
-        root->renderable_Invisible(true);
-
-    GEnv.Render->add_Visual(context_id, root, Visual(), XFORM());
-
-    if (ghost && root)
-        root->renderable_Invisible(wasInvisible);
-    Visual()->getVisData().hom_frame = Device.dwFrame;
+    m_drawn_frame.store(Device.dwFrame, std::memory_order_relaxed);
 }
 
 GameObjectSavedPosition CGameObject::ps_Element(u32 ID) const
@@ -1260,7 +1216,7 @@ void CGameObject::OnChangeVisual()
         destroy_anim_mov_ctrl();
 }
 
-bool CGameObject::InPicture() const { return Visual() && Visual()->getVisData().hom_frame + 2 > Device.dwFrame; }
+bool CGameObject::InPicture() const { return m_drawn_frame.load(std::memory_order_relaxed) + 2 > Device.dwFrame; }
 
 // By the distance to the camera. What is in the picture is as near as the lens shows it: a man in a scope is followed as
 // closely as one who stands there without it.

@@ -1369,23 +1369,10 @@ void CWeapon::EnableActorNVisnAfterZoom()
 }
 
 bool CWeapon::need_renderable() { return !(IsZoomed() && ZoomTexture() && !IsRotatingToZoom()); }
-void CWeapon::renderable_Render(u32 context_id, IRenderable* root)
+void CWeapon::renderable_Drawn()
 {
-    ScopeLock lock{ &render_lock };
-
-    UpdateXForm();
-
-    //нарисовать подсветку
-
+    inherited::renderable_Drawn();
     RenderLight();
-
-    //если мы в режиме снайперки, то сам HUD рисовать не надо
-    if (IsZoomed() && !IsRotatingToZoom() && ZoomTexture())
-        RenderHud(FALSE);
-    else
-        RenderHud(TRUE);
-
-    inherited::renderable_Render(context_id, root);
 }
 
 void CWeapon::signal_HideComplete()
@@ -2555,8 +2542,6 @@ u8 CWeapon::GetCurrentHudOffsetIdx()
     else
         return 1;
 }
-
-void CWeapon::render_hud_mode() { RenderLight(); }
 
 float CWeapon::GetHudFov()
 {
