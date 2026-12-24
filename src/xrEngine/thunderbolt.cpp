@@ -368,20 +368,3 @@ void SThunderboltCollection::ed_show_params()
         ImGui::EndTabBar();
     }
 }
-
-void SThunderboltDesc::SFlare::save(CInifile* config) const
-{
-}
-
-void SThunderboltDesc::save(CInifile* config) const
-{
-}
-
-void SThunderboltCollection::save(CInifile* config) const
-{
-}
-
-void CEffect_Thunderbolt::save()
-{
-    // XXX: save
-}

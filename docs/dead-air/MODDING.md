@@ -2476,7 +2476,7 @@ is not activated.
 | `light_enabled` | it is a lamp too; the `light_*` keys that describe it are needed then |
 | `light_enable_from_idle`, `light_disable_from_idle` | the lamp is lit once the item is up and goes out as it begins to go down (`true`, as for every lamp without the keys), or burns through both motions (`false`) |
 | `light_hud_only` | the lamp does not burn while the item lies on the ground |
-| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. Without the key it is so for `device_flashlight` and the sections that begin with `device_glowstick` |
+| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. The game's flashlight and glowsticks have the key from `configs\dead_air_x64_lamps.ltx`, and so has every section that inherits one of them |
 | `particles`, `particles_bone`, `particles_enabled`, `hud_particles_enabled` | particles at a bone of its model on the ground and at the first fire point of its model in the hands |
 
 A detector answers for artefacts that lie about, not for those somebody carries.
