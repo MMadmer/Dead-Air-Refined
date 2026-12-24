@@ -38,7 +38,6 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
     IRenderVisual* pVis = Visual();
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(pVis);
     R_ASSERT(V);
-    IKinematics* pK = smart_cast<IKinematics*>(pVis);
 
     if (!m_holder->attach_Actor(this))
     {
@@ -51,9 +50,7 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
     SVehicleAnimCollection& anims = m_vehicle_anims->m_vehicles_type_collections[anim_type];
     V->PlayCycle(anims.idles[0], false);
 
-    ResetCallbacks();
-    u16 head_bone = pK->LL_BoneID("bip01_head");
-    pK->LL_GetBoneInstance(u16(head_bone)).set_callback(bctPhysics, VehicleHeadCallback, this);
+    DeclareLookTurns(LookTurns::Head);
 
     character_physics_support()->movement()->DestroyCharacter();
     EndMovement();
@@ -64,7 +61,8 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
     CStepManager::on_animation_start(MotionID(), nullptr);
 
     // Real Wolf: Колбек на посадку в машину. 01.08.2014.
-    this->callback(GameObject::eAttachVehicle)(car->lua_game_object());
+    if (const auto& listener = this->callback(GameObject::eAttachVehicle))
+        listener(car->lua_game_object());
 }
 
 void CActor::detach_Vehicle()
@@ -91,7 +89,8 @@ void CActor::leave_vehicle(CCar* car)
     m_holder->detach_Actor(); //
 
     // Real Wolf: колбек на высадку из машины. 01.08.2014.
-    this->callback(GameObject::eDetachVehicle)(car->lua_game_object());
+    if (const auto& listener = this->callback(GameObject::eDetachVehicle))
+        listener(car->lua_game_object());
 
     character_physics_support()->movement()->SetPosition(m_holder->ExitPosition());
     character_physics_support()->movement()->SetVelocity(m_holder->ExitVelocity());
@@ -101,7 +100,7 @@ void CActor::leave_vehicle(CCar* car)
     r_model_yaw_dest = r_model_yaw;
     m_holder = nullptr;
     ForgetMovement();
-    SetCallbacks();
+    DeclareLookTurns(LookTurns::Torso);
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(Visual());
     R_ASSERT(V);
     V->PlayCycle(m_anims->m_normal.legs_idle);
@@ -154,17 +153,13 @@ bool CActor::use_Vehicle(CHolderCustom* object)
         {
             if (vehicle->Use(Device.vCameraPosition, Device.vCameraDirection, center))
             {
-                if (pCamBobbing)
-                {
-                    Cameras().RemoveCamEffector(eCEBobbing);
-                    pCamBobbing = nullptr;
-                }
-
+                Cameras().RemoveCamEffector(eCEBobbing);
                 attach_Vehicle(vehicle);
             }
             // Real Wolf: колбек на использование машины (но не посадку) без учета расстояния. 01.08.2014.
             else if (auto car = smart_cast<CCar*>(vehicle))
-                this->callback(GameObject::eUseVehicle)(car->lua_game_object());
+                if (const auto& listener = this->callback(GameObject::eUseVehicle))
+                    listener(car->lua_game_object());
             return true;
         }
         return false;

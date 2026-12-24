@@ -1,0 +1,4 @@
+settled_after                        1.0333 +- 1.0000
+height                               0.2492 +- 0.0300
+distance                             1.7841 +- 0.6000
+trace 386c5b31501f652b

@@ -13,6 +13,7 @@
 #include "aimers_weapon.h"
 #include "aimers_bone.h"
 #include "stalker_animation_manager.h"
+#include "stalker_bones.h"
 #include "Weapon.h"
 
 using MonsterSpace::SBoneRotation;
@@ -41,6 +42,7 @@ void CSightManager::reinit()
 
 void CSightManager::reload(LPCSTR section)
 {
+    m_bones = &def_of<StalkerBones>(object().cNameSect());
     m_max_left_angle = deg2rad(READ_IF_EXISTS(pSettings, r_float, section, "max_left_torso_angle", 90.f));
     m_max_right_angle = deg2rad(READ_IF_EXISTS(pSettings, r_float, section, "max_right_torso_angle", 60.f));
 }
@@ -520,33 +522,18 @@ void CSightManager::compute_aiming(float const time_delta, float const angular_s
         VERIFY(m_animation_id.size());
         VERIFY(m_animation_frame != animation_frame_none);
 
-        bool forward_blend_callbacks = object().animation().forward_blend_callbacks();
-        bool backward_blend_callbacks = object().animation().backward_blend_callbacks();
-        object().animation().remove_bone_callbacks();
         VERIFY(object().best_weapon());
         VERIFY(smart_cast<CWeapon const*>(object().best_weapon()));
         VERIFY(_valid(aiming_position()));
         aimers::weapon aimer(&object(), m_animation_id.c_str(), m_animation_frame == animation_frame_start,
-            aiming_position(), pSettings->r_string(object().cNameSect().c_str(), "bone_spin"),
-            pSettings->r_string(object().cNameSect().c_str(), "bone_shoulder"),
-            pSettings->r_string(object().cNameSect().c_str(), "weapon_bone0"),
-            pSettings->r_string(object().cNameSect().c_str(), "weapon_bone2"),
+            aiming_position(), m_bones->turned[0], m_bones->turned[1], m_bones->weapon[0], m_bones->weapon[2],
             *smart_cast<CWeapon const*>(object().best_weapon()));
-        if (forward_blend_callbacks)
-            object().animation().assign_bone_blend_callbacks(true);
-        else
-        {
-            if (backward_blend_callbacks)
-                object().animation().assign_bone_blend_callbacks(false);
-            else
-                object().animation().assign_bone_callbacks();
-        }
 
         m_target.m_spine.m_rotation = aimer.get_bone(0);
         m_target.m_shoulder.m_rotation = aimer.get_bone(1);
         m_target.m_head.m_rotation = Fidentity;
 
-        if (!forward_blend_callbacks && !backward_blend_callbacks)
+        if (object().animation().bone_turns_weigh_by() == poses::LayerWeight::Constant)
         {
             if (!fis_zero(time_delta))
                 slerp_rotations(time_delta, angular_speed);
@@ -575,33 +562,15 @@ void CSightManager::compute_aiming(float const time_delta, float const angular_s
 
         VERIFY(m_animation_id.size());
         VERIFY(m_animation_frame != animation_frame_none);
-        LPCSTR bones[] = {
-            pSettings->r_string(object().cNameSect().c_str(), "bone_spin"),
-            pSettings->r_string(object().cNameSect().c_str(), "bone_shoulder"),
-            pSettings->r_string(object().cNameSect().c_str(), "bone_head"),
-        };
-
-        bool forward_blend_callbacks = object().animation().forward_blend_callbacks();
-        bool backward_blend_callbacks = object().animation().backward_blend_callbacks();
-        object().animation().remove_bone_callbacks();
         VERIFY(_valid(aiming_position()));
-        aimers::bone<3> aimer(
-            &object(), m_animation_id.c_str(), m_animation_frame == animation_frame_start, aiming_position(), bones);
-        if (forward_blend_callbacks)
-            object().animation().assign_bone_blend_callbacks(true);
-        else
-        {
-            if (backward_blend_callbacks)
-                object().animation().assign_bone_blend_callbacks(false);
-            else
-                object().animation().assign_bone_callbacks();
-        }
+        aimers::bone<3> aimer(&object(), m_animation_id.c_str(), m_animation_frame == animation_frame_start,
+            aiming_position(), m_bones->turned);
 
         m_target.m_spine.m_rotation = aimer.get_bone(0);
         m_target.m_shoulder.m_rotation = aimer.get_bone(1);
         m_target.m_head.m_rotation = aimer.get_bone(2);
 
-        if (!forward_blend_callbacks && !backward_blend_callbacks)
+        if (object().animation().bone_turns_weigh_by() == poses::LayerWeight::Constant)
         {
             if (!fis_zero(time_delta))
             {

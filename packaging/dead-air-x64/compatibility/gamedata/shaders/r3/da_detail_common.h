@@ -2,9 +2,8 @@
 #ifndef DA_DETAIL_COMMON_H
 #define DA_DETAIL_COMMON_H
 
-// The grass maths of the detail vertex shaders (deffer_detail_w_flat.vs, deffer_detail_s_flat.vs),
-// shared with the DirectX 12 mesh-shader path, which computes the terms of a tuft once per tuft
-// instead of once per vertex. Only functions: every constant arrives as a parameter, so an
+// The grass maths of the detail vertex shaders (deffer_detail_w_flat.vs, deffer_detail_s_flat.vs)
+// and of the blades' generation (da_grass_gen.cs). Only functions: every constant arrives as a parameter, so an
 // including shader keeps its own constant layout. Needs common.h first (v2p_flat, calc_xz_wave,
 // the transforms); the waving-grass part needs da_wind_field.h first as well (the still grass does
 // not include it: its constants must not move). Compiles under FXC and DXC (HLSL 2018 and 2021).
@@ -13,9 +12,6 @@
 // height column, scaled by the fade) and its colour row c0 (x = sun, w = hemi / baked sky
 // openness). FXC schedules in source order: the vertex shaders call these pieces in the order of
 // their original code, which keeps their bytecode unchanged.
-//
-// The mesh-shader path is used only while both detail vertex shaders include this file: a
-// replacement that brings its own wind keeps its look on the vertex path.
 
 #include "da_wind_motors.h"
 #include "da_lattice.h"
@@ -24,8 +20,8 @@
 // The season of the stock detail classes (CDetailManager::StockSeasonConstants, docs/dead-air/GRASS.md):
 // no CPU rebuild and no reload - an item is drawn iff the stable hash of its root is below its class's
 // keep, its height column scales by the class's height, and it is buried where the snow depth reaches
-// max(hide_abs, hide_rel x top - hide_margin). The vertex, mesh and amplification shaders all apply it,
-// so the shadow passes follow for free; *_prev drive the motion vectors while a day glides.
+// max(hide_abs, hide_rel x top - hide_margin). The vertex shaders apply it, so the shadow
+// passes follow for free; *_prev drive the motion vectors while a day glides.
 uniform float4 stock_season;		// x keep, y height, z hide_rel, w hide_margin (this frame)
 uniform float4 stock_season_prev;	// the same on the previous frame
 uniform float4 stock_obj;			// x model top (model space y), y hide_abs, z 1 = snow lies, w 1 = the season applies
@@ -43,12 +39,6 @@ float	stock_u	(float3 root)
 {
 	const int2 q = int2(floor(root.xz * 64.0f));
 	return float(stock_pcg(asuint(q.x) ^ stock_pcg(asuint(q.y) + 0x9E3779B9u)) & 0xFFFFFFu) / 16777216.0f;
-}
-
-// The keep test alone (the amplification shader, before any snow is read).
-bool	stock_season_kept	(float3 root, float4 s)
-{
-	return stock_obj.w < 0.5f || stock_u(root) < s.x;
 }
 
 // The factor of the height column (hs: its current length) under the season s; 0 = not drawn. prev reads
@@ -195,16 +185,7 @@ detail_wind	detail_wind_at	(float3 root, float hemi, float4 field, float4 wv, fl
 	return	w;
 }
 
-// One vertex of a waving tuft from its precomputed terms (the mesh shader).
-float2	detail_bend_v	(float3 root, detail_wind w, float H, float frac, bool prev)
-{
-	float 	inten 	= H * w.dp;
-	inten	*= 0.05f + 0.95f * w.shelter;
-	inten	*= w.flow.x;
-	return	detail_bend_tail(root, w, H, frac, inten, prev);
-}
-
-// The same bend with the tuft's terms computed on the spot, in the vertex shader's order.
+// One vertex of a waving tuft.
 float2	detail_bend	(float3 root, float hemi, float H, float frac, float4 field, float4 wv, float4 dir, bool prev)
 {
 	detail_wind	w;

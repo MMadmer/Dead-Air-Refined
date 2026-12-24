@@ -1,0 +1,41 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#pragma once
+
+#include "Include/xrRender/KinematicAnimatedDefs.h"
+#include "xrCore/Animation/ClipSet.h"
+#include "xrCore/Animation/PoseLayers.h"
+
+#include <span>
+
+// How the motions that play on some bones at once become one place for each of them. The motions of a channel are mixed by
+// their weights, the heaviest first, every next one by its share of the weight there is so far. Then the channels come
+// over the first one in their order: the second takes the place of what is under it, the last two add to it what they
+// changed since their own first frame.
+namespace poses
+{
+constexpr bool channel_adds(const u32 channel) { return channel >= 2; }
+
+struct PlayedMotion
+{
+    const CBlend* blend{}; // the one that plays it, for the layers that turn a motion
+    const ClipSet* clips{};
+    const u16* bones{}; // of every track of the file, as ClipSet::sample takes them
+    u16 clip{};
+    u8 channel{};
+    bool whole{}; // the file has a track for every bone of the model
+    float seconds{};
+    float weight{};
+};
+
+struct MotionMix
+{
+    std::span<const PlayedMotion> motions; // of one channel MAX_BLENDED at most
+    std::span<const float, MAX_CHANNELS> channel_shares;
+    const BoneKey* bound{}; // every bone as the model is bound: where a motion does not tell it
+    std::span<const Layer> layers; // those that turn a motion count
+};
+
+// The places about their parents of bones that take part in the same motions. Without a motion a bone stands on its parent.
+void mix(const MotionMix& mix, const BoneSet& bones, Fmatrix* places);
+} // namespace poses

@@ -74,6 +74,11 @@ void CPhysicsShellHolder::net_Destroy()
     CCharacterPhysicsSupport* char_support = character_physics_support();
     if (char_support)
         char_support->destroy_imotion();
+    if (m_long_skeleton)
+    {
+        SaveComponents::detach(*m_long_skeleton);
+        m_long_skeleton.reset();
+    }
     inherited::net_Destroy();
     b_sheduled = false;
 
@@ -89,6 +94,7 @@ bool CPhysicsShellHolder::net_Spawn(CSE_Abstract* DC)
     st_enable_state = (u8)stNotDefitnite;
     b_sheduled = true;
     BOOL ret = inherited::net_Spawn(DC); // load
+    attach_long_skeleton();
     // create_physic_shell			();
     if (PPhysicsShell() && PPhysicsShell()->isFullActive())
     {
@@ -345,13 +351,55 @@ void CPhysicsShellHolder::load(IReader& input_packet)
     st_enable_state = input_packet.r_u8();
 }
 
+void CPhysicsShellHolder::LongSkeleton::save_state(SaveComponents::Writer& record) const
+{
+    const IKinematics* const model = smart_cast<IKinematics*>(m_holder.Visual());
+    const BoneSet shown = model ? model->LL_GetBonesVisible() : saved;
+    for (u32 word = 1; word < BoneSet::capacity / 64; ++word)
+        record.write(shown.word(word));
+}
+
+void CPhysicsShellHolder::LongSkeleton::load_state(SaveComponents::Reader& record, u16)
+{
+    BoneSet shown;
+    for (u32 word = 1; word < BoneSet::capacity / 64; ++word)
+        shown.set_word(word, record.read<u64>());
+    if (!record.good())
+        return;
+    saved = shown;
+    known = true;
+}
+
+void CPhysicsShellHolder::attach_long_skeleton()
+{
+    const IKinematics* const model = smart_cast<IKinematics*>(Visual());
+    if (m_long_skeleton || !model || model->LL_BoneCount() <= 64)
+        return;
+    m_long_skeleton = xr_make_unique<LongSkeleton>(*this);
+    SaveComponents::attach(SaveComponents::ShownBones, ID(), cNameSect().c_str(), *m_long_skeleton);
+}
+
+void CPhysicsShellHolder::LoadBonesVisible(IKinematics& model, const u64 saved)
+{
+    // The object's own record is read before it has spawned.
+    attach_long_skeleton();
+    if (!m_long_skeleton || !m_long_skeleton->known)
+    {
+        model.LL_LoadBonesVisible(saved);
+        return;
+    }
+    BoneSet shown = m_long_skeleton->saved;
+    shown.set_word(0, saved);
+    model.LL_SetBonesVisible(shown);
+}
+
 void CPhysicsShellHolder::PHSaveState(NET_Packet& P)
 {
     IKinematics* K = smart_cast<IKinematics*>(Visual());
 
     if (K)
     {
-        P.w_u64(K->LL_GetBonesVisible());
+        P.w_u64(K->LL_GetBonesVisible().word(0));
         P.w_u16(K->LL_GetBoneRoot());
     }
     else
@@ -409,7 +457,7 @@ void CPhysicsShellHolder::PHLoadState(IReader& P)
     //	P.r_u8 (lflags.flags);
     if (K)
     {
-        K->LL_SetBonesVisible(P.r_u64());
+        LoadBonesVisible(*K, P.r_u64());
         K->LL_SetBoneRoot(P.r_u16());
     }
 
@@ -478,18 +526,10 @@ IPHCapture* CPhysicsShellHolder::PHCapture()
 }
 bool CPhysicsShellHolder::IsInventoryItem() { return !!cast_inventory_item(); }
 bool CPhysicsShellHolder::IsActor() { return !!cast_actor(); }
-bool CPhysicsShellHolder::IsStalker() { return !!cast_stalker(); }
 bool CPhysicsShellHolder::IsCollideWithBullets() { return true; }
-bool CPhysicsShellHolder::IsCollideWithActorCamera() { return true; }
 
 // void						SetWeaponHideState( u16 State, bool bSet )
 void CPhysicsShellHolder::HideAllWeapons(bool v) {}
-void CPhysicsShellHolder::MovementCollisionEnable(bool enable)
-{
-    VERIFY(character_physics_support());
-    VERIFY(character_physics_support()->movement());
-    character_physics_support()->movement()->CollisionEnable(enable);
-}
 
 ICollisionDamageReceiver* CPhysicsShellHolder::ObjectPhCollisionDamageReceiver() { return PHCollisionDamageReceiver(); }
 void CPhysicsShellHolder::BonceDamagerCallback(float& damage_factor)

@@ -16,8 +16,6 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "detail_path_manager.h"
 #include "stalker_animation_manager.h"
-#include "doors_actor.h"
-#include "doors_manager.h"
 #include "level_path_builder.h"
 
 #include "ai_debug.h"
@@ -27,12 +25,11 @@ static const u32 fail_check_time = 1000;
 stalker_movement_manager_obstacles::stalker_movement_manager_obstacles(CAI_Stalker* object)
     : inherited(object), m_last_dest_vertex_id(u32(-1)), m_last_fail_time(0), m_failed_to_build_path(false)
 {
-    m_doors_actor = xr_new<doors::actor>(*object);
+    open_doors();
     m_static_obstacles.construct(this, m_failed_to_build_path);
     m_dynamic_obstacles.construct(this, m_failed_to_build_path);
 }
 
-stalker_movement_manager_obstacles::~stalker_movement_manager_obstacles() { xr_delete(m_doors_actor); }
 void stalker_movement_manager_obstacles::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -123,12 +120,7 @@ void stalker_movement_manager_obstacles::move_along_path_impl(
         m_dynamic_obstacles.update();
         if (!m_dynamic_obstacles.movement_enabled())
         {
-            float desirable_speed = old_desirable_speed();
-            set_desirable_speed(0.f);
-
-            inherited::move_along_path(movement_control, dest_position, time_delta);
-
-            set_desirable_speed(desirable_speed);
+            stand_on_path(movement_control, dest_position, time_delta);
             return;
         }
     }
@@ -140,43 +132,33 @@ void stalker_movement_manager_obstacles::move_along_path_impl(
         m_static_obstacles.need_path_to_rebuild())
         rebuild_path();
 
-    inherited::move_along_path(movement_control, dest_position, time_delta);
+    walk_along_path(movement_control, dest_position, time_delta);
 }
 
 void stalker_movement_manager_obstacles::move_along_path(
     CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
 {
-    VERIFY(m_doors_actor);
-
-    if (!ai().doors().actualize_doors_state(*m_doors_actor, old_desirable_speed()))
+    if (has_to_stand(time_delta))
     {
-        //		Msg							( "%6d stalker %s waits for the some door to be open/closed",
-        //Device.dwTimeGlobal,
-        // object().cName().c_str() );
-        float desirable_speed = old_desirable_speed();
-        set_desirable_speed(0.f);
-
-        inherited::move_along_path(movement_control, dest_position, time_delta);
-
-        set_desirable_speed(desirable_speed);
+        stand_on_path(movement_control, dest_position, time_delta);
         return;
     }
 
     if (!psAI_Flags.test(aiObstaclesAvoiding))
     {
-        inherited::move_along_path(movement_control, dest_position, time_delta);
+        walk_along_path(movement_control, dest_position, time_delta);
         return;
     }
 
     if (Device.dwTimeGlobal < (m_last_fail_time + fail_check_time))
     {
-        inherited::move_along_path(movement_control, dest_position, time_delta);
+        walk_along_path(movement_control, dest_position, time_delta);
         return;
     }
 
     if (!move_along_path())
     {
-        inherited::move_along_path(movement_control, dest_position, time_delta);
+        walk_along_path(movement_control, dest_position, time_delta);
         return;
     }
 
@@ -193,86 +175,4 @@ void stalker_movement_manager_obstacles::remove_links(IGameObject* object)
     inherited::remove_links(object);
     m_static_obstacles.remove_links(object);
     m_dynamic_obstacles.remove_links(object);
-}
-
-static float get_distance(Fvector const& a_first, Fvector const& a_second, Fvector const& b_first,
-    Fvector const& b_second, float const safe_distance)
-{
-    Fvector2 intersection;
-    switch (ai().level_graph().intersect(a_first.x, a_first.z, a_second.x, a_second.z, b_first.x, b_first.z, b_second.x,
-        b_second.z, &intersection.x, &intersection.y))
-    {
-    case LevelGraph::eLineIntersectionEqual: return 0.f;
-
-    case LevelGraph::eLineIntersectionCollinear:
-    {
-        Fvector2 const as_af =
-            Fvector2().sub(Fvector2().set(a_second.x, a_second.z), Fvector2().set(a_first.x, a_first.z));
-        Fvector2 const bf_af =
-            Fvector2().sub(Fvector2().set(b_first.x, b_first.z), Fvector2().set(a_first.x, a_first.z));
-        float const as_af_magnitude = as_af.magnitude();
-        float const bf_af_magnitude = bf_af.magnitude();
-        Fvector2 const as_af_dir = Fvector2(as_af).div(as_af_magnitude);
-        float const signed_distance = as_af_dir.dotproduct(bf_af);
-        float const distance = _sqrt(_sqr(bf_af_magnitude) + _sqr(signed_distance));
-        if (distance >= safe_distance)
-            return -1.f;
-
-        return 0.f;
-    }
-
-    case LevelGraph::eLineIntersectionIntersect: return intersection.distance_to(Fvector2().set(a_first.x, a_first.z));
-
-    default: NODEFAULT;
-    }
-
-#ifdef DEBUG
-    return -1.f;
-#endif // #ifdef DEBUG
-}
-
-float stalker_movement_manager_obstacles::is_going_through(
-    Fmatrix const& matrix, Fvector const& vector, Fvector2 const& height_span, float const max_distance) const
-{
-    if (!actual())
-        return -1.f;
-
-    if (path().empty())
-        return -1.f;
-
-    if (detail().curr_travel_point_index() >= detail().path().size() - 1)
-        return -1.f;
-
-    Fvector start_position = matrix.c;
-    Fvector stop_position;
-    matrix.transform_tiny(stop_position, vector);
-
-    float current_distance = 0.f;
-    float min_distance = flt_max;
-    using detail_path_type = xr_vector<STravelPathPoint>;
-    detail_path_type::const_iterator i = detail().path().begin() + detail().curr_travel_point_index() + 1;
-    detail_path_type::const_iterator e = detail().path().end();
-    for (; i != e; ++i)
-    {
-        // The crossing is sought in the plan view, and a door of another floor lies on the same place of it. A path
-        // runs at the floor, that is at the foot of the door it goes through; half a metre is a threshold or a slope.
-        auto const [low, high] = std::minmax((*(i - 1)).position.y, (*i).position.y);
-        bool const same_floor = high > height_span.x - .5f && low < height_span.y;
-        float const distance = same_floor ?
-            get_distance((*(i - 1)).position, (*i).position, start_position, stop_position, .35f) :
-            -1.f;
-        min_distance = distance > -1.f ? std::min(min_distance, distance) : min_distance;
-
-        current_distance += (*(i - 1)).position.distance_to((*i).position);
-        if (current_distance > max_distance)
-            return min_distance == flt_max ? -1.f : min_distance;
-    }
-
-    return min_distance == flt_max ? -1.f : min_distance;
-}
-
-void stalker_movement_manager_obstacles::on_death()
-{
-    VERIFY(m_doors_actor);
-    xr_delete(m_doors_actor);
 }

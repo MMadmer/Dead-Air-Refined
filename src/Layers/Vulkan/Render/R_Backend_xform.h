@@ -81,6 +81,7 @@ public:
 private:
     void load_W(const Fmatrix& m, const Fmatrix& wv);
     void apply_invw();
+    friend class R_draws;
     void update_motion();
     void apply_motion();
 

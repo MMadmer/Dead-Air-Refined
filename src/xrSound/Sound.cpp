@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "SoundRender_Core.h"
+#include "SoundRender_Environment.h"
 
 u32 snd_device_id = 0;
 

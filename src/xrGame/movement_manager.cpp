@@ -22,6 +22,7 @@
 #include "level_path_builder.h"
 #include "detail_path_builder.h"
 #include "mt_config.h"
+#include "doors_actor.h"
 
 // Lain: added
 #include "steering_behaviour.h"
@@ -37,6 +38,9 @@ CMovementManager::CMovementManager(CCustomMonster* object)
 
 CMovementManager::~CMovementManager()
 {
+    // It lets its doors go while there is all of it to ask.
+    m_doors_actor.reset();
+
     xr_delete(m_base_game_selector);
     xr_delete(m_base_level_selector);
 
@@ -75,6 +79,9 @@ void CMovementManager::Load(LPCSTR section)
     m_wait_for_distributed_computation = false;
 
     locations().Load(section);
+
+    if (pSettings->read_if_exists<bool>(section, "can_open_doors", false))
+        open_doors();
 }
 
 void CMovementManager::reinit()
@@ -85,6 +92,8 @@ void CMovementManager::reinit()
     m_path_actuality = true;
     m_speed = 0.f;
     m_old_desirable_speed = 0.f;
+    m_patience = {};
+    m_waits = false;
     m_build_at_once = false;
 
     enable_movement(true);
@@ -291,6 +300,7 @@ void CMovementManager::on_frame(CPHMovementControl* movement_control, Fvector& d
     if (enabled() && (m_path_state != ePathStatePathVerification) && (m_path_state != ePathStatePathCompleted))
         update_path();
 
+    m_waits = false;
     move_along_path(movement_control, dest_position, object().client_update_fdelta());
 }
 

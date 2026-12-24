@@ -33,8 +33,6 @@
 #include "script_game_object.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "game_object_space.h"
-#include "doors_door.h"
-#include "doors.h"
 #include "attachment_owner.h"
 #include "attachable_item.h"
 #include "inventory_item.h"
@@ -83,7 +81,6 @@ CGameObject::CGameObject() : SpatialBase(g_pGamePersistent->SpatialSpace), scrip
     m_ai_location = xr_new<CAI_ObjectLocation>();
     m_server_flags.one();
 
-    m_callbacks = xr_new<CALLBACK_MAP>();
     m_anim_mov_ctrl = nullptr;
 }
 
@@ -95,7 +92,6 @@ CGameObject::~CGameObject()
     VERIFY(!m_lua_game_object);
     VERIFY(!m_spawned);
     xr_delete(m_ai_location);
-    xr_delete(m_callbacks);
     xr_delete(m_ai_obstacle);
     cNameVisual_set(nullptr);
     cName_set(nullptr);
@@ -256,9 +252,7 @@ void CGameObject::reinit()
     m_visual_callback.clear();
     ai_location().reinit();
 
-    // clear callbacks
-    for (auto it = m_callbacks->begin(); it != m_callbacks->end(); ++it)
-        it->second.clear();
+    m_callbacks.clear();
 }
 
 void CGameObject::reload(LPCSTR section)
@@ -1164,26 +1158,6 @@ void CGameObject::net_Relcase(IGameObject* O)
     scriptBinder.net_Relcase(O);
 }
 
-const CGameObject::CScriptCallbackExVoid& CGameObject::callback(GameObject::ECallbackType type) const
-{
-    static const CScriptCallbackExVoid nobody;
-    const auto callback = m_callbacks->find(type);
-    return callback == m_callbacks->end() ? nobody : callback->second;
-}
-
-CGameObject::CScriptCallbackExVoid& CGameObject::callback_slot(GameObject::ECallbackType type)
-{
-    return (*m_callbacks)[type];
-}
-
-void CGameObject::clear_callbacks() const
-{
-    for (auto& callback : *m_callbacks)
-    {
-        callback.second.clear();
-    }
-}
-
 LPCSTR CGameObject::visual_name(CSE_Abstract* server_entity)
 {
     const CSE_Visual* visual = smart_cast<const CSE_Visual*>(server_entity);
@@ -1423,14 +1397,8 @@ void CGameObject::OnRender()
 bool CGameObject::use(IGameObject* obj)
 {
     VERIFY(obj);
-    CScriptGameObject* scriptObj = lua_game_object();
-    if (scriptObj && scriptObj->m_door)
-    {
-        doors::door* door = scriptObj->m_door;
-        if (door->is_blocked(doors::door_state_open) || door->is_blocked(doors::door_state_closed))
-            return false;
-    }
-    callback(GameObject::eUseObject)(scriptObj, obj->lua_game_object());
+    if (const auto& listener = callback(GameObject::eUseObject))
+        listener(lua_game_object(), obj->lua_game_object());
     return true;
 }
 

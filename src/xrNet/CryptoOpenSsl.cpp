@@ -51,8 +51,13 @@ Net::Sha256::Sha256()
 
 Net::Sha256::Sha256(const Sha256& other)
 {
-    if (other.m_state)
-        m_state = EVP_MD_CTX_dup(static_cast<EVP_MD_CTX*>(other.m_state));
+    if (!other.m_state)
+        return;
+    EVP_MD_CTX* const state = EVP_MD_CTX_new();
+    if (state && EVP_MD_CTX_copy_ex(state, static_cast<EVP_MD_CTX*>(other.m_state)) == 1)
+        m_state = state;
+    else
+        EVP_MD_CTX_free(state);
 }
 
 Net::Sha256::~Sha256() { EVP_MD_CTX_free(static_cast<EVP_MD_CTX*>(m_state)); }

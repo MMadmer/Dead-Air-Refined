@@ -13,7 +13,6 @@
 #include "CameraLook.h"
 #include "CameraFirstEye.h"
 #include "Level.h"
-#include "xrEngine/CameraManager.h"
 
 bool CCar::HUDView() const { return active_camera->tag == ectFirst; }
 void CCar::cam_Update(float dt, float fov)
@@ -29,16 +28,13 @@ void CCar::cam_Update(float dt, float fov)
     case ectFirst:
         // rotate head
         if (OwnerActor())
-            OwnerActor()->Orientation().yaw = -active_camera->yaw;
-        if (OwnerActor())
-            OwnerActor()->Orientation().pitch = -active_camera->pitch;
+            OwnerActor()->LookFromHolder(-active_camera->yaw, -active_camera->pitch);
         break;
     case ectChase: break;
     case ectFree: break;
     }
-    active_camera->f_fov = fov;
+    active_camera->pose.fov = fov;
     active_camera->Update(P, Da);
-    Level().Cameras().UpdateFromCamera(active_camera);
 }
 
 void CCar::OnCameraChange(int type)

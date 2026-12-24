@@ -21,6 +21,7 @@ target_sources_grouped(
     script_engine.hpp
     script_function.cpp
     script_function.hpp
+    script_call.hpp
     script_method.cpp
     script_method.hpp
     script_protect.cpp

@@ -19,7 +19,6 @@ CPHFracturesHolder::~CPHFracturesHolder()
     m_has_breaks = false;
     m_fractures.clear();
     m_impacts.clear();
-    m_feedbacks.clear();
 }
 void CPHFracturesHolder::ApplyImpactsToElement(CPHElement* E)
 {
@@ -150,12 +149,8 @@ void CPHFracturesHolder::InitNewElement(CPHElement* element, const Fmatrix& shif
 
 void CPHFracturesHolder::PhTune(dBodyID body)
 {
-    // iterate through all body's joints and set joints feedbacks where is not already set
-    // contact feedbacks stored in global storage - ContactFeedBacks wich cleared on each step
-    // breacable joints already has their feedbacks,
-    // feedbacks for rest noncontact joints stored in m_feedbacks in runtime in this function and
-    // and killed by destructor
-
+    // The load of a contact goes to the storage of the step, that of a shell's joint to the joint. What is neither, the
+    // joint of a capture, reports to its owner.
     int num = dBodyGetNumJoints(body);
     for (int i = 0; i < num; ++i)
     {
@@ -165,12 +160,8 @@ void CPHFracturesHolder::PhTune(dBodyID body)
         {
             dJointSetFeedback(joint, ContactFeedBacks.add());
         }
-        else
-        {
-            CPHJoint* ph_joint = (CPHJoint*)dJointGetData(joint);
-            if (!(ph_joint && ph_joint->JointDestroyInfo()))
-                dJointSetFeedback(joint, ContactFeedBacks.add());
-        }
+        else if (CPHJoint* ph_joint = static_cast<CPHJoint*>(dJointGetData(joint)))
+            ph_joint->ReportLoad();
     }
 }
 bool CPHFracturesHolder::PhDataUpdate(CPHElement* element)
@@ -271,16 +262,15 @@ bool CPHFracture::Update(CPHElement* element)
     first_part_torque.set(0.f, 0.f, 0.f);
 
     const Fvector& body_global_pos = *(const Fvector*)dBodyGetPosition(body);
+    // from the body's mass centre to those of the parts, in the world's axes
     Fvector body_to_first, body_to_second;
-    body_to_first.set(*((const Fvector*)m_firstM.c)); //,body_local_pos
-    body_to_second.set(*((const Fvector*)m_secondM.c)); //,body_local_pos
+    dMULTIPLY0_331((float*)&body_to_first, body->posr.R, m_firstM.c);
+    dMULTIPLY0_331((float*)&body_to_second, body->posr.R, m_secondM.c);
     int num = dBodyGetNumJoints(body);
     for (int i = 0; i < num; i++)
     {
         bool applied_to_second = false;
         dJointID joint = dBodyGetJoint(body, i);
-        dJointFeedback* feedback = dJointGetFeedback(joint);
-        VERIFY2(feedback, "Feedback was not set!!!");
         dxJoint* b_joint = (dxJoint*)joint;
         bool b_body_second = (b_joint->node[1].body == body);
         Fvector joint_position;
@@ -321,7 +311,7 @@ bool CPHFracture::Update(CPHElement* element)
         {
             CPHJoint* J = (CPHJoint*)dJointGetData(joint);
             if (!J)
-                continue; // hack..
+                continue; // the joint of a capture: which of the parts it holds is not known
             J->PSecondElement()->InterpolateGlobalPosition(&joint_position);
             CODEGeom* root_geom = J->RootGeom();
             if (root_geom)
@@ -332,6 +322,8 @@ bool CPHFracture::Update(CPHElement* element)
                     applied_to_second = true;
             }
         }
+        const dJointFeedback* feedback = dJointGetFeedback(joint);
+        VERIFY2(feedback, "Feedback was not set!!!");
         // accomulate forces applied by joints to first and second parts
         Fvector body_to_joint;
         body_to_joint.sub(joint_position, body_global_pos);
@@ -384,39 +376,21 @@ bool CPHFracture::Update(CPHElement* element)
         }
     }
 
-    auto i_i = impacts.begin(), i_e = impacts.end();
-    for (; i_i != i_e; ++i_i)
+    for (const SPHImpact& impact : impacts)
     {
-        u16 geom = i_i->geom;
-
-        if ((geom >= m_start_geom_num && geom < m_end_geom_num))
-        {
-            Fvector force;
-            force.set(i_i->force);
-            force.mul(ph_console::phRigidBreakWeaponFactor);
-            Fvector second_to_point;
-            second_to_point.sub(body_to_second, i_i->point);
-            second_part_force.add(force);
-            Fvector torque;
-            torque.crossproduct(second_to_point, force);
-            second_part_torque.add(torque);
-        }
-        else
-        {
-            Fvector force;
-            force.set(i_i->force);
-            Fvector first_to_point;
-            first_to_point.sub(body_to_first, i_i->point);
-            first_part_force.add(force);
-            Fvector torque;
-            torque.crossproduct(first_to_point, force);
-            second_part_torque.add(torque);
-        }
+        const bool to_second = impact.geom >= m_start_geom_num && impact.geom < m_end_geom_num;
+        Fvector shoulder;
+        dMULTIPLY0_331((float*)&shoulder, body->posr.R, (const float*)&impact.point);
+        shoulder.sub(to_second ? body_to_second : body_to_first);
+        Fvector force;
+        force.mul(impact.force, ph_console::phRigidBreakWeaponFactor);
+        Fvector torque;
+        torque.crossproduct(shoulder, force);
+        (to_second ? second_part_force : first_part_force).add(force);
+        (to_second ? second_part_torque : first_part_torque).add(torque);
     }
-    Fvector gravity_force;
-    gravity_force.set(0.f, -ph_world->Gravity() * m_firstM.mass, 0.f);
-    first_part_force.add(gravity_force);
-    second_part_force.add(gravity_force);
+    first_part_force.y -= ph_world->Gravity() * m_firstM.mass;
+    second_part_force.y -= ph_world->Gravity() * m_secondM.mass;
     dMatrix3 glI1, glI2, glInvI, tmp;
 
     // compute inertia tensors in global frame
@@ -434,19 +408,15 @@ bool CPHFracture::Update(CPHElement* element)
     /// break_torque=glI2*glInvI*first_part_torque-glI1*glInvI*second_part_torque+crossproduct(second_in_bone,second_part_force)-crossproduct(first_in_bone,first_part_force)
     Fvector break_torque, vtemp;
 
-    dMULTIPLY0_331((float*)&break_torque, glInvI, (float*)&first_part_torque);
-    dMULTIPLY0_331((float*)&break_torque, glI2, (float*)&break_torque);
-
-    dMULTIPLY0_331((float*)&vtemp, glInvI, (float*)&second_part_torque);
-    dMULTIPLY0_331((float*)&vtemp, glI1, (float*)&vtemp);
+    Fvector angular_accel;
+    dMULTIPLY0_331((float*)&angular_accel, glInvI, (float*)&first_part_torque);
+    dMULTIPLY0_331((float*)&break_torque, glI2, (float*)&angular_accel);
+    dMULTIPLY0_331((float*)&angular_accel, glInvI, (float*)&second_part_torque);
+    dMULTIPLY0_331((float*)&vtemp, glI1, (float*)&angular_accel);
     break_torque.sub(vtemp);
 
     if (break_torque.magnitude() * ph_console::phBreakCommonFactor > m_break_torque * torque_factor)
     {
-        m_pos_in_element.set(second_part_force);
-        m_break_force = second_part_torque.x;
-        m_break_torque = second_part_torque.y;
-        m_add_torque_z = second_part_torque.z;
         m_breaked = true;
         return m_breaked;
     }
@@ -462,16 +432,7 @@ bool CPHFracture::Update(CPHElement* element)
     float bfm = break_force.magnitude() * ph_console::phBreakCommonFactor;
 
     if (m_break_force < bfm)
-    {
-        second_part_force.mul(bfm / m_break_force);
-        m_pos_in_element.set(second_part_force);
-
-        m_break_force = second_part_torque.x;
-        m_break_torque = second_part_torque.y;
-        m_add_torque_z = second_part_torque.z;
         m_breaked = true;
-        return m_breaked;
-    }
     return m_breaked;
 }
 

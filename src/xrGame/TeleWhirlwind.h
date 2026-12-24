@@ -59,11 +59,11 @@ public:
     CTelekineticObject* activate(
         CPhysicsShellHolder* obj, float strength, float height, u32 max_time_keep, bool rot = true) override;
     void clear() override;
-    void clear_notrelevant() override;
     CTelekineticObject* alloc_tele_object() override
     {
         return static_cast<CTelekineticObject*>(xr_new<CTeleWhirlwindObject>());
     }
+    bool is_relevant(CPhysicsShellHolder& obj) const override;
     float keep_radius() { return m_keep_radius; }
     void set_throw_power(float throw_pow);
 };

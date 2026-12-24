@@ -4,6 +4,7 @@
 #include "pch.hpp"
 
 #include "script_protect.hpp"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/XMS/xms_catalog.h"
 
 #include <algorithm>
@@ -82,9 +83,8 @@ int removed_function(lua_State* L)
 // a folder is removed and renamed as a folder
 Access write_access_of(pcstr path)
 {
-    const DWORD attributes = GetFileAttributesA(path);
-    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) ? Access::WriteDir :
-                                                                                             Access::Write;
+    const auto there = Platform::file_info(DiskName(path));
+    return there && there->folder ? Access::WriteDir : Access::Write;
 }
 
 // ---- io and os ---------------------------------------------------------------------------------
@@ -241,8 +241,7 @@ PROTECT_HELPER Search search_lua_file(
             list += "\n\tno file '" + candidate + "' (refused by protected mode)";
             continue;
         }
-        const DWORD attributes = GetFileAttributesA(candidate.c_str());
-        if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY))
+        if (const auto there = Platform::file_info(DiskName(candidate.c_str())); !there || there->folder)
         {
             list += "\n\tno file '" + candidate + "'";
             continue;

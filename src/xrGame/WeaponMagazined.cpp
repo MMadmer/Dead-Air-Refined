@@ -62,6 +62,10 @@ bool CWeaponMagazined::ReadSounds(const std::span<const SoundLine> lines, const 
             m_layered_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, type);
         else
             m_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, type);
+        // An upgrade's shot is of the weapon's kind unless it names one.
+        if (line.loud)
+            m_layered_sounds.LoadAround(pSettings, section.c_str(), line.key, line.alias,
+                pSettings->read_if_exists<pcstr>(m_weapon_def->section, "snd_shoot_layers", shot_kind()));
     }
     return names;
 }
@@ -71,7 +75,8 @@ bool CWeaponMagazined::TakeSounds(const shared_str& section, const bool test)
     static constexpr SoundLine lines[] = {
         {"snd_draw", "sndShow", SOUND_TYPE_ITEM_TAKING},
         {"snd_holster", "sndHide", SOUND_TYPE_ITEM_HIDING},
-        {.key = "snd_shoot", .alias = "sndShot", .noise = SOUND_TYPE_WEAPON_SHOOTING, .exclusive = false, .layered = true},
+        {.key = "snd_shoot", .alias = "sndShot", .noise = SOUND_TYPE_WEAPON_SHOOTING, .exclusive = false, .layered = true,
+            .loud = true},
         {"snd_empty", "sndEmptyClick", SOUND_TYPE_WEAPON_EMPTY_CLICKING},
         {"snd_reload", "sndReload", SOUND_TYPE_WEAPON_RECHARGING},
         {.key = "snd_pump", .alias = "sndPump", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true, .exclusive = false},
@@ -138,7 +143,8 @@ void CWeaponMagazined::FireStart()
         // Alundaio
         if (const auto object = smart_cast<CGameObject*>(H_Parent()))
         {
-            object->callback(GameObject::eOnWeaponJammed)(object->lua_game_object(), this->lua_game_object());
+            if (const auto& listener = object->callback(GameObject::eOnWeaponJammed))
+                listener(object->lua_game_object(), this->lua_game_object());
         }
 
         if (smart_cast<CActor*>(this->H_Parent()) && (Level().CurrentViewEntity() == H_Parent()))
@@ -173,7 +179,8 @@ bool CWeaponMagazined::TryReload()
         if (ParentIsActor())
         {
             int AC = GetSuitableAmmoTotal();
-            Actor()->callback(GameObject::eWeaponNoAmmoAvailable)(lua_game_object(), AC);
+            if (const auto& listener = Actor()->callback(GameObject::eWeaponNoAmmoAvailable))
+                listener(lua_game_object(), AC);
         }
 
         m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[m_ammoType]);
@@ -227,7 +234,8 @@ void CWeaponMagazined::OnMagazineEmpty()
     if (ParentIsActor())
     {
         int AC = GetSuitableAmmoTotal();
-        Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
+        if (const auto& listener = Actor()->callback(GameObject::eOnWeaponMagazineEmpty))
+            listener(lua_game_object(), AC);
     }
 
     if (ParentIsActor() && HasDetachableMagazine() && !m_weapon_def->bolt_action && !m_weapon_def->always_load)
@@ -285,7 +293,8 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
     if (ParentIsActor())
     {
         int AC = GetSuitableAmmoTotal();
-        Actor()->callback(GameObject::eOnWeaponMagazineEmpty)(lua_game_object(), AC);
+        if (const auto& listener = Actor()->callback(GameObject::eOnWeaponMagazineEmpty))
+            listener(lua_game_object(), AC);
     }
 
     if (!spawn_ammo)
@@ -1231,7 +1240,8 @@ void CWeaponMagazined::OnZoomIn()
     // Alundaio
     if (const auto object = smart_cast<CGameObject*>(H_Parent()))
     {
-        object->callback(GameObject::eOnWeaponZoomIn)(object->lua_game_object(), this->lua_game_object());
+        if (const auto& listener = object->callback(GameObject::eOnWeaponZoomIn))
+            listener(object->lua_game_object(), this->lua_game_object());
     }
 
     if (CActor* pActor = smart_cast<CActor*>(H_Parent()))
@@ -1262,7 +1272,8 @@ void CWeaponMagazined::OnZoomOut()
     //Alundaio
     if (const auto object = smart_cast<CGameObject*>(H_Parent()))
     {
-        object->callback(GameObject::eOnWeaponZoomOut)(object->lua_game_object(), this->lua_game_object());
+        if (const auto& listener = object->callback(GameObject::eOnWeaponZoomOut))
+            listener(object->lua_game_object(), this->lua_game_object());
     }
 
     if (CActor* pActor = smart_cast<CActor*>(H_Parent()))

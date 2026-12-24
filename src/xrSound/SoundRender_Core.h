@@ -3,7 +3,9 @@
 #include "SoundRender.h"
 #include "SoundCatalog.h"
 #include "SoundMixer.h"
+#include "SoundRoutes.h"
 #include "SoundSelection.h"
+#include "SoundSky.h"
 
 #include "xrCommon/xr_hash_map.h"
 #include "xrCommon/xr_smart_pointers.h"
@@ -41,17 +43,26 @@ private:
     // The voices by their places: whose each is.
     std::array<CSoundRender_Emitter*, SoundMixer::VOICES> m_voices{};
     xr_vector<u32> m_free_places;
-    xr_vector<u32> m_ended; // the voices of the sounds that came to their end since the last frame was given out
+    xr_vector<SoundFrame::Parting> m_parting; // since the last frame was given out
     xr_vector<SoundSelection::Claim> m_claims;
+    struct Look
+    {
+        float lateness{};
+        CSoundRender_Emitter* emitter{};
+    };
+    xr_vector<Look> m_looks;
     u32 m_last_voice{};
 
     double m_now{}; // by the mixer's clock, or the time the offline steps have made
 
     Listener m_listener;
     std::atomic<float> m_world_volume{ 1.f };
-    CSoundRender_Environment m_room, m_room_aim;
-    bool m_room_stale{ true };
-    double m_next_room{};
+    SoundAir m_air;
+    SoundRooms m_rooms;
+    SoundRoutes m_routes;
+    SoundSky m_sky;
+    bool m_zone_stale{ true };
+    double m_next_zone{};
 
     int m_pauses{};
     // Who the music plays for and what, and how many pauses there were when it began: one that is older is not its.
@@ -66,7 +77,8 @@ private:
     [[nodiscard]] bool opened(bool device);
     void update(double real_dt);
     void follow_choice();
-    void update_room(float dt);
+    void look_for_ways();
+    void update_rooms(float dt);
     void select_voices();
     void publish();
     void give_music();
@@ -88,6 +100,11 @@ public:
 
     void _restart() override;
 
+    void prepare(pcstr name) override
+    {
+        if (bPresent)
+            i_create_source(name);
+    }
     CSound* create(pcstr fName, esound_type sound_type, u32 game_type) override;
     void attach_tail(CSound& S, pcstr fName) override;
     void destroy(CSound& S) override;
@@ -95,6 +112,7 @@ public:
     void stop_emitters() override;
     int pause_emitters(bool pauseState) override;
     void set_master_volume(float f) override { m_world_volume = f; }
+    void set_air(float temperature, float humidity) override;
 
     void play_music(const void* owner, const SoundMusicList& list) override;
     void stop_music(const void* owner) override;
@@ -107,12 +125,21 @@ public:
 
     [[nodiscard]] Lock& update_lock() { return m_update_lock; }
     const Fvector& listener_position() override { return m_listener.position; }
-    void env_apply() { m_room_stale = true; }
+    [[nodiscard]] const SoundAir& air() const { return m_air; }
+    [[nodiscard]] const SoundSky& sky() const { return m_sky; }
+    // Of the scene the listener is in; none of any other.
+    [[nodiscard]] const SoundRoutes* routes(const ISoundScene& scene) const
+    {
+        return &scene == DefaultSoundScene ? &m_routes : nullptr;
+    }
+    const SoundRoof& roof() const override { return m_sky.roof(); }
+    void env_apply() { m_zone_stale = true; }
+    void level_changed();
 
     // Of a sound that starts: the older ones have the lower numbers.
     [[nodiscard]] u32 number_start() { return m_starts.fetch_add(1, std::memory_order_relaxed); }
-    // The voice is free for another sound; what it plays fades out, or is still heard to its end.
-    void take_voice(CSoundRender_Emitter& emitter);
+    // The voice is free for another sound; what it plays fades out after so many seconds, or is still heard to its end.
+    void take_voice(CSoundRender_Emitter& emitter, float lag = 0.f);
 
     CSoundRender_Source* i_create_source(pcstr name);
 

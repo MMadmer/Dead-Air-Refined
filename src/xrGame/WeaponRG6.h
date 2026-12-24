@@ -12,6 +12,7 @@ public:
     ~CWeaponRG6() override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void Load(LPCSTR section) override;
+    pcstr shot_kind() const override { return "launch"; }
     void OnEvent(const GameEvent& event) override;
 
 protected:

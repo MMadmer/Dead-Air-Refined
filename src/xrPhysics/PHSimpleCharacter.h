@@ -1,5 +1,5 @@
 #pragma once
-#include "PHCharacter.h"
+#include "PHCharacterBase.h"
 #include "Physics.h"
 #include "MathUtils.h"
 #include "ElevatorState.h"
@@ -15,9 +15,9 @@ enum EHitType : u32;
 #endif
 class ICollisionHitCallback;
 
-class CPHSimpleCharacter : public CPHCharacter, ICollisionDamageInfo
+class CPHSimpleCharacter : public CPHCharacterBase, ICollisionDamageInfo
 {
-    using inherited = CPHCharacter;
+    using inherited = CPHCharacterBase;
 
 private:
     collide::rq_results RQR;
@@ -57,7 +57,7 @@ protected:
     /////////////////////////// callback
     ObjectContactCallbackFun* m_object_contact_callback;
     ////////////////////////// geometry
-    Fvector m_last_move;
+    Fvector m_last_move{};
     dGeomID m_geom_shell;
     dGeomID m_wheel;
     dGeomID m_hat;
@@ -70,28 +70,38 @@ protected:
 
     dSpaceID m_space;
 
-    dReal m_radius;
-    dReal m_cyl_hight;
+    dReal m_radius{};
+    dReal m_cyl_hight{};
     ///////////////////////////////////
     ////////////////////////// movement
     dVector3 m_control_force;
     Fvector m_acceleration;
-    Fvector m_cam_dir;
-    dVector3 m_wall_contact_normal;
-    dVector3 m_ground_contact_normal;
-    dVector3 m_clamb_depart_position;
+    Fvector m_cam_dir{};
+    dVector3 m_wall_contact_normal{};
+    dVector3 m_ground_contact_normal{};
+    dVector3 m_clamb_depart_position{};
     dVector3 m_depart_position;
-    dVector3 m_wall_contact_position;
-    dVector3 m_ground_contact_position;
+    dVector3 m_wall_contact_position{};
+    dVector3 m_ground_contact_position{};
     dReal jump_up_velocity; //=6.0f;//5.6f;
     dReal m_collision_damage_factor;
     dReal m_max_velocity;
 
     float m_air_control_factor;
 
-    dVector3 m_jump_depart_position;
-    dVector3 m_death_position;
-    Fvector m_jump_accel;
+    dVector3 m_jump_depart_position{};
+    dVector3 m_death_position{};
+    Fvector m_jump_accel{};
+    // What bears the character and moves by itself: a lift, a platform, the deck of a vehicle. Its own movement is
+    // reckoned against it, and in the air against what it has left.
+    struct SSupport
+    {
+        dBodyID body{}; // to be compared alone, it may be gone
+        Fvector velocity{};
+        float turn{}; // radians a second, as the heading grows
+    };
+    SSupport m_support;
+    SSupport m_ground; // of the step in progress, by its ground contact
 
     Fvector m_last_environment_update;
     u16 m_last_picked_material;
@@ -103,7 +113,7 @@ protected:
     bool b_side_contact;
     bool b_was_side_contact;
     bool b_any_contacts;
-    bool b_air_contact_state;
+    bool b_air_contact_state{};
 
     bool b_valide_ground_contact;
     bool b_valide_wall_contact;
@@ -112,16 +122,16 @@ protected:
     bool m_wall_contact_steppable;
     bool b_on_object;
     bool b_was_on_object;
-    bool b_on_ground;
+    bool b_on_ground{};
     bool b_lose_ground;
     bool b_collision_restrictor_touch;
-    u32 m_contact_count;
+    u32 m_contact_count{};
 
     bool is_control;
     bool b_meet_control;
     bool b_lose_control;
     bool was_control;
-    bool b_stop_control;
+    bool b_stop_control{};
     bool b_depart_control;
     bool b_jump;
     bool b_jumping;
@@ -144,7 +154,7 @@ public:
     dSpaceID dSpace() override { return m_space; }
     dGeomID dSpacedGeom() override { return (dGeomID)m_space; }
     void get_spatial_params() override;
-    /////////////////CPHCharacter////////////////////////////////////////////
+    /////////////////CPHCharacterBase////////////////////////////////////////////
 public:
     // update
 
@@ -178,23 +188,21 @@ private:
     void Reinit() override { m_collision_damage_info.Reinit(); };
 public:
     // Creating
-    void Create(dVector3 sizes) override;
+    void Create(const Fvector& sizes) override;
     void Destroy() override;
     void Disable() override;
     void EnableObject(CPHObject* obj) override;
     void Enable() override;
-    void SetBox(const dVector3& sizes) override;
+    void SetBox(const Fvector& sizes) override;
     bool UpdateRestrictionType(CPHCharacter* ach) override;
     // get-set
     void SetObjectContactCallback(ObjectContactCallbackFun* callback) override;
-    void SetObjectContactCallbackData(void* data) override;
     void SetWheelContactCallback(ObjectContactCallbackFun* callback) override;
 
 private:
     void RemoveObjectContactCallback(ObjectContactCallbackFun* callback);
     void AddObjectContactCallback(ObjectContactCallbackFun* callback);
-    static void TestRestrictorContactCallbackFun(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+    static void TestRestrictorContactCallbackFun(bool& do_collide, SPHContact& contact);
 
 public:
     ObjectContactCallbackFun* ObjectContactCallBack() override;
@@ -209,6 +217,8 @@ public:
     void SetPosition(const Fvector& pos) override;
     void GetVelocity(Fvector& vvel) const override;
     void GetSmothedVelocity(Fvector& vvel) override;
+    const Fvector& SupportVelocity() const override { return m_support.velocity; }
+    float SupportTurn() const override { return m_support.turn; }
     void SetVelocity(Fvector vel) override;
     void SetAirControlFactor(float factor) override { m_air_control_factor = factor; }
     void SetElevator(IClimableObject* climable) override { m_elevator_state.SetElevator(climable); };
@@ -268,6 +278,8 @@ public:
 private:
     void CheckCaptureJoint();
     void ApplyAcceleration();
+    SSupport GroundOf(dBodyID body, CPHObject* object, const dReal* point) const;
+    void UpdateSupport(dReal step);
 
     u16 RetriveContactBone();
     void SafeAndLimitVelocity();
@@ -275,17 +287,11 @@ private:
     void UpdateDynamicDamage(dContact* c, u16 obj_material_idx, dBodyID b, bool bo1);
     IC void FootProcess(dContact* c, bool& do_collide, bool bo);
     IC void foot_material_update(u16 tri_material, u16 foot_material_idx);
-    static void TestPathCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+    static void TestPathCallback(bool& do_collide, SPHContact& contact);
     void Collide() override;
     void OnStartCollidePhase();
 
 private:
-    void Freeze() override { CPHObject::Freeze(); }
-    void UnFreeze() override { CPHObject::UnFreeze(); }
-    void step(float dt) override { CPHObject::step(dt); }
-    void collision_disable() override { CPHObject::collision_disable(); }
-    void collision_enable() override { CPHObject::collision_enable(); }
     void NetRelcase(IPhysicsShellHolder* O) override;
 
 protected:

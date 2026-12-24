@@ -5,6 +5,8 @@
 // new one; a body operation joins a distance field with the tile's bricks, which it makes where it needs them.
 #include "vox_core.h"
 
+#include <cfloat>
+
 namespace vox
 {
 namespace

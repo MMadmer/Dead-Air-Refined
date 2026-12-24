@@ -34,6 +34,8 @@ protected:
         bool exclusive{true};
         // A shot made of several sounds, played over the one before.
         bool layered{};
+        // Heard far away and answered by open country.
+        bool loud{};
     };
     // Takes the sounds a section names, the weapon's own one or an upgrade's, in place of the ones there were. Returns
     // whether it names any; a test takes nothing.
@@ -182,6 +184,8 @@ protected:
 
     //Alundaio: LAYERED_SND_SHOOT
     HUD_SOUND_COLLECTION_LAYERED m_layered_sounds;
+    // The section of CSoundLayers its shots are of.
+    [[nodiscard]] virtual pcstr shot_kind() const { return "shot"; }
     //-Alundaio
 
 private:

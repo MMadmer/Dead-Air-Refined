@@ -15,6 +15,8 @@ namespace sound_check
 struct Cost
 {
     double engine_ms{}, mixer_ms{}; // of the processor for a second of sound
+    double longest_ms{};            // an update of the engine, the first half second apart
+    unsigned rays{};                // in a second
     unsigned voices{};              // the most that sounded at once
 };
 

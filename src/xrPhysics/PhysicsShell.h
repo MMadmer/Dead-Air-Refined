@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrCore/_flags.h"
+#include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/IPhysicsShell.h"
 
 #include "PHDefs.h"
@@ -16,7 +17,6 @@ class CPhysicsElement;
 class CPhysicsShell;
 class CPHFracture;
 class CPHJointDestroyInfo;
-class CODEGeom;
 class CPHSynchronize;
 class IPhysicsShellHolder;
 class CGameObject;
@@ -28,7 +28,6 @@ class IKinematics;
 class shared_str;
 using CLClassBits = u32;
 using CLBits = u32;
-struct dMass;
 struct SAllDDOParams;
 struct Fcylinder;
 struct Fsphere;
@@ -128,7 +127,7 @@ public:
 
 // ABSTRACT:
 // Element is fully Rigid and consists of one or more forms, such as sphere, box, cylinder, etc.
-class CPhysicsElement : public CPhysicsBase, public IPhysicsElement
+class CPhysicsElement : public CPhysicsBase, public IPhysicsElement, public IBoneBody
 {
 public:
     u16 m_SelfID;
@@ -140,11 +139,11 @@ public:
     virtual void add_Cylinder(const Fcylinder& V) = 0;
     virtual void add_Shape(const SBoneShape& shape) = 0;
     virtual void add_Shape(const SBoneShape& shape, const Fmatrix& offset) = 0;
-    virtual CODEGeom* last_geom() = 0;
-    virtual CODEGeom* geometry(u16 i) = 0;
-    virtual void add_geom(CODEGeom* g) = 0;
-    virtual void remove_geom(CODEGeom* g) = 0;
     const IPhysicsGeometry* geometry(u16 i) const override = 0;
+    // Moves the shapes of an element that is not simulated to this one, each one where it stands; `taken` names them.
+    virtual void take_geometry(CPhysicsElement& from, xr_vector<IPhysicsGeometry*>& taken) = 0;
+    // Destroys the shapes that were taken.
+    virtual void drop_geometry(xr_vector<IPhysicsGeometry*>& taken) = 0;
 #ifdef DEBUG
     virtual CPhysicsElement* parent_element() = 0;
 #endif
@@ -154,7 +153,6 @@ public:
     virtual void set_ParentElement(CPhysicsElement* p) = 0;
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void set_BoxMass(const Fobb& box, float mass) = 0;
-    virtual void setInertia(const dMass& M) = 0;
     virtual void setMassMC(float M, const Fvector& mass_center) = 0;
     virtual void applyImpulseVsMC(const Fvector& pos, const Fvector& dir, float val) = 0;
     virtual void applyImpulseVsGF(const Fvector& pos, const Fvector& dir, float val) = 0;
@@ -171,7 +169,6 @@ public:
     virtual const Fvector& local_mass_Center() = 0;
     virtual float getRadius() = 0;
     virtual void GetGlobalTransformDynamic(Fmatrix* m) const = 0;
-    virtual dMass* getMassTensor() = 0;
     virtual ObjectContactCallbackFun* get_ObjectContactCallback() = 0;
     virtual void Fix() = 0;
     virtual void ReleaseFixed() = 0;
@@ -261,7 +258,7 @@ public:
     virtual void SetHiLimitDynamic(int axis_num, float limit) = 0;
     virtual void SetLoLimitDynamic(int axis_num, float limit) = 0;
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual void SetBreakable(float force, float torque) = 0;
+    virtual void SetBreakable(float force) = 0;
     virtual CPHJointDestroyInfo* JointDestroyInfo() = 0;
     virtual bool isBreakable() = 0;
     virtual void SetForceAndVelocity(const float force, const float velocity = 0.f, const int axis_num = -1) = 0;
@@ -284,7 +281,6 @@ private:
 };
 
 // ABSTRACT:
-class CPHIsland;
 class CPhysicsShellAnimator;
 
 class CPhysicsShell : public CPhysicsBase, public IPhysicsShell
@@ -312,7 +308,6 @@ public:
     virtual void set_JointResistance(float force) = 0;
     virtual void add_Element(CPhysicsElement* E) = 0;
     virtual void add_Joint(CPhysicsJoint* E) = 0;
-    virtual CPHIsland* PIsland() = 0;
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     //////////////
     virtual const CGID& GetCLGroup() const = 0;
@@ -344,8 +339,6 @@ public:
     virtual void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val, const u16 id) = 0;
     virtual void applyHit(
         const Fvector& pos, const Fvector& dir, float val, const u16 id, ALife::EHitType hit_type) = 0;
-    virtual BoneCallbackFun* GetBonesCallback() = 0;
-    virtual BoneCallbackFun* GetStaticObjectBonesCallback() = 0;
     virtual void Update() = 0;
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void get_LinearVel(Fvector& velocity) const = 0;
@@ -353,8 +346,6 @@ public:
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void setMass1(float M) = 0;
     virtual void SmoothElementsInertia(float k) = 0;
-    virtual void setEquelInertiaForEls(const dMass& M) = 0;
-    virtual ELEMENT_STORAGE& Elements() = 0;
     virtual CPhysicsElement* get_Element(u16 bone_id) = 0;
     virtual CPhysicsElement* get_Element(const shared_str& bone_name) = 0;
     virtual CPhysicsElement* get_Element(LPCSTR bone_name) = 0;
@@ -368,7 +359,8 @@ public:
     virtual CPhysicsJoint* get_Joint(LPCSTR bone_name) = 0;
     virtual CPhysicsJoint* get_JointByStoreOrder(u16 num) = 0;
     virtual u16 get_JointsNumber() = 0;
-    virtual CODEGeom* get_GeomByID(u16 bone_id) = 0;
+    // Adds a callback to the shape of one bone, if there is one.
+    virtual void add_BoneContactCallback(u16 bone_id, ObjectContactCallbackFun* callback) = 0;
     virtual void Freeze() = 0;
     virtual void UnFreeze() = 0;
     virtual void Disable() = 0;
@@ -400,7 +392,6 @@ public:
     virtual void EnabledCallbacks(BOOL val) = 0;
     virtual void ToAnimBonesPositions(motion_history_state history_state) = 0;
     virtual bool AnimToVelocityState(float dt, float l_limit, float a_limit) = 0;
-    virtual void SetBonesCallbacksOverwrite(bool v) = 0;
     virtual Fmatrix& ObjectInRoot() = 0;
     virtual void ObjectToRootForm(const Fmatrix& form) = 0;
     virtual void SetPrefereExactIntegration() = 0;
@@ -411,10 +402,8 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
-struct dContact;
-struct SGameMtl;
-void StaticEnvironmentCB(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+// Lets a shell be pushed by what it meets and push nothing back.
+void StaticEnvironmentCB(bool& do_collide, SPHContact& contact);
 
 // Implementation creator
 CPhysicsJoint* P_create_Joint(

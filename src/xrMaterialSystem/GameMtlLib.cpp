@@ -43,7 +43,7 @@ bool assign_default_acoustics(const shared_str& material, SGameMtl::MtlAcoustics
         { "materials\\metal_pipe",         { { 0.15f, 0.10f, 0.08f }, 0.10f, { 0.10f,  0.050f, 0.020f } } },
         { "materials\\metal_plate",        { { 0.10f, 0.05f, 0.04f }, 0.02f, { 0.30f,  0.030f, 0.015f } } },
         { "materials\\sand",               { { 0.20f, 0.30f, 0.40f }, 0.2f,  { 0.10f,  0.05f,  0.02f  } } },
-        { "materials\\setka_rabica",       { { 0.01f, 0.01f, 0.01f }, 0.02f, { 0.5f,   0.5f,   0.5f   } } },
+        { "materials\\setka_rabica",       { { 0.01f, 0.01f, 0.01f }, 0.02f, { 0.98f,  0.97f,  0.95f  } } },
         { "materials\\shifer",             { { 0.02f, 0.04f, 0.06f }, 0.2f,  { 0.05f,  0.02f,  0.01f  } } },
         { "materials\\stucco",             { { 0.01f, 0.02f, 0.02f }, 0.05f, { 0.060f, 0.044f, 0.011f } } },
         { "materials\\tin",                { { 0.05f, 0.10f, 0.15f }, 0.2f,  { 0.70f,  0.60f,  0.50f  } } },
@@ -150,9 +150,9 @@ EGameMtlVersion SGameMtl::Load(IReader& fs)
         const bool predefined_found = assign_default_acoustics(m_Name, Acoustics);
         if (!predefined_found)
         {
-            Acoustics.fAbsorption[0] = fSndOcclusionFactor;
-            Acoustics.fAbsorption[1] = fSndOcclusionFactor;
-            Acoustics.fAbsorption[2] = fSndOcclusionFactor;
+            // A material the table does not name lets through at least the share of the volume it states.
+            for (float& transmission : Acoustics.fTransmission)
+                transmission = std::max(transmission, fSndOcclusionFactor * fSndOcclusionFactor);
         }
     }
 
@@ -174,19 +174,24 @@ void CGameMtlLibrary::Load()
         return;
     }
 
+    IReader* F = FS.r_open(name);
+    const bool loaded = Load(*F);
+    FS.r_close(F);
+    if (loaded)
+        AppendRuntimeMaterials();
+}
+
+bool CGameMtlLibrary::Load(IReader& fs)
+{
     R_ASSERT(material_pairs.empty());
     R_ASSERT(materials.empty());
-
-    IReader* F = FS.r_open(name);
-    IReader& fs = *F;
 
     R_ASSERT(fs.find_chunk(GAMEMTLS_CHUNK_VERSION));
     const auto file_version = static_cast<EGameMtlVersion>(fs.r_u16());
     if (file_version != GAMEMTL_VERSION_COP)
     {
         Msg("CGameMtlLibrary: unsupported version [%u]. Library can't load.", file_version);
-        FS.r_close(F);
-        return;
+        return false;
     }
 
     R_ASSERT(fs.find_chunk(GAMEMTLS_CHUNK_AUTOINC));
@@ -232,6 +237,5 @@ void CGameMtlLibrary::Load()
         material_pairs_rt[idx0] = mtlPair;
         material_pairs_rt[idx1] = mtlPair;
     }
-    FS.r_close(F);
-    AppendRuntimeMaterials();
+    return true;
 }

@@ -203,9 +203,9 @@ void CHudItem::OnAnimationEnd(u32 state)
 {
     if (const auto actor = smart_cast<CActor*>(object().H_Parent()))
     {
-        actor->callback(GameObject::eActorHudAnimationEnd)(
-            smart_cast<CGameObject*>(this)->lua_game_object(),
-            hud_sect.c_str(), m_current_motion.c_str(), state, animation_slot());
+        if (const auto& listener = actor->callback(GameObject::eActorHudAnimationEnd))
+            listener(smart_cast<CGameObject*>(this)->lua_game_object(), hud_sect.c_str(), m_current_motion.c_str(),
+                state, animation_slot());
     }
     switch (state)
     {
@@ -708,8 +708,7 @@ void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
     mView.set(Device.mView);
     if (GetHUDmode() && actor)
     {
-        Fmatrix trans;
-        actor->Cameras().hud_camera_Matrix(trans);
+        const Fmatrix trans = actor->Cameras().hands().matrix();
         mView.build_camera_dir(trans.c, trans.k, trans.j);
     }
 
@@ -732,8 +731,7 @@ void CHudItem::TransformDirFromWorldToHud(Fvector& worldDir)
     mView.set(Device.mView);
     if (GetHUDmode() && actor)
     {
-        Fmatrix trans;
-        actor->Cameras().hud_camera_Matrix(trans);
+        const Fmatrix trans = actor->Cameras().hands().matrix();
         mView.build_camera_dir(trans.c, trans.k, trans.j);
     }
 

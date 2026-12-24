@@ -2,6 +2,7 @@
 
 #include "inventory_item_object.h"
 #include "HudSound.h"
+#include "light_fixture.h"
 
 class CLAItem;
 class CNightVisionEffector;
@@ -26,15 +27,26 @@ protected:
         Fvector2 look{};     // the look it followed last
         Fvector2 offset{};   // of the beam from the look, sprung
         Fvector2 velocity{}; // of the offset
+        u32 frame{u32(-1)};  // it was moved in last
         float run{};         // the share of the running sway
         float breath{};      // the breathing's phase
         bool landing{};
     } m_beam;
 
     bool m_switched_on;
-    ref_light light_render;
-    ref_light light_render2;
-    ref_light light_omni;
+    LightFixture m_light;
+    LightFixture m_second_light;
+    LightFixture m_glow;
+
+    // Where the lights stand, worked out for the three of them once an update of the torch: a torch that is not updated
+    // stands still.
+    struct Aim
+    {
+        Fmatrix lamp{Fidentity};
+        Fmatrix beam{Fidentity}; // the axes alone
+        bool of_actor{};
+    } m_aim;
+    bool m_aim_is_due{};
     Fvector m_torch_offset;
     Fcolor m_torch_color;
     Fcolor m_torch2_color;
@@ -42,7 +54,15 @@ protected:
 
 private:
     inline bool can_use_dynamic_lights();
-    void ApplyAnimationColor();
+    void SwitchLamp(bool light_on);
+    void ApplyColor();
+    void ApplySecondColor();
+    const Aim& TakeAim();
+    // At so much from the lamp along its own axes.
+    Fmatrix PlaceAt(const Fvector& offset);
+    Fmatrix LightPlace();
+    Fmatrix SecondLightPlace();
+    Fmatrix GlowPlace();
     // The heading and pitch of the beam for the actor's look this frame.
     Fvector2 UpdateBeam(CActor& actor, const Fvector2& look);
 

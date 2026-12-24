@@ -6,7 +6,7 @@
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 
-CPhantom::CPhantom() : m_fly_particles(nullptr), m_enemy(nullptr)
+CPhantom::CPhantom() : m_fly_particles(nullptr)
 {
     fSpeed = 4.f;
     fASpeed = 1.7f;
@@ -67,8 +67,6 @@ bool CPhantom::net_Spawn(CSE_Abstract* DC)
         u32 cnt = _GetItemCount(visuals);
         string256 tmp;
         OBJ->set_visual(_GetItem(visuals, Random.randI(cnt), tmp));
-        // inform server
-        Level().Post({ GE_CHANGE_VISUAL, OBJ->ID, GameEvent::Name{ tmp } });
     }
 
     SwitchToState(stBirth); // initial state (changed on load method in inherited::)
@@ -134,13 +132,6 @@ void CPhantom::animation_end_callback(CBlend* B)
     }
 }
 //---------------------------------------------------------------------
-void CPhantom::net_Relcase(IGameObject* O)
-{
-    inherited::net_Relcase(O);
-    if (m_enemy == O)
-        m_enemy = nullptr;
-}
-
 void CPhantom::SwitchToState_internal(EState new_state)
 {
     if (!m_enemy)

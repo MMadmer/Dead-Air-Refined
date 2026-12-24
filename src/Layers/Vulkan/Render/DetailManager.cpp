@@ -21,6 +21,7 @@
 #include "xrCore/Threading/TaskManager.hpp"
 
 #include <xmmintrin.h>
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 
 namespace xray::render
@@ -271,7 +272,6 @@ CDetailManager::CDetailManager() : xrc("detail manager")
 CDetailManager::~CDetailManager()
 {
     WaitForCalc();
-    ms_Unload();
 }
 
 void CDetailManager::Load()
@@ -352,7 +352,15 @@ void CDetailManager::Load()
         vertexOffset += u32(hw_GeometryCopies()) * object->number_vertices;
         indexOffset += u32(hw_GeometryCopies()) * object->number_indices;
     }
-    ms_Load();
+    // [gpu] line: the grass passes' CPU time per frame, every context.
+    CGpuTimers::RegisterField("grass_cpu", [] {
+        CDetailManager* details = RImplementation.Details;
+        if (!details)
+            return 0.f;
+        const u64 ticks = details->m_render_ticks.exchange(0, std::memory_order_relaxed);
+        const u32 frames = details->m_render_frames.exchange(0, std::memory_order_relaxed);
+        return frames ? float(double(ticks) * 1000.0 / double(CPU::qpc_freq) / frames) : 0.f;
+    });
 
     // swing desc
     // normal
@@ -396,7 +404,6 @@ void CDetailManager::Unload()
 {
     WaitForCalc();
 
-    ms_Unload();
     hw_Unload();
 
     for (CDetail* detailObject : objects)
@@ -437,7 +444,6 @@ void CDetailManager::RefreshSlot(Slot& slot, const float dist_sq, const float fa
         if (part.id == DetailSlot::ID_Empty)
             continue;
 
-        ++part.gen;
         for (InstanceRowVec& rows : part.r_rows)
             rows.clear();
         // A class the season keeps out for the next days draws nothing: nothing to pack.
@@ -540,7 +546,7 @@ void CDetailManager::UpdateVisibleM()
                 VisiblePartVec& visible = m_visibles[list % 3][part.id];
                 if (visible.empty())
                     m_visibleObjectIds[list % 3].push_back(static_cast<u8>(part.id));
-                visible.push_back({ &part.r_rows[list % 3], &S, &part, 0, 0 });
+                visible.push_back({ &part.r_rows[list % 3], &S });
             }
         }
     }
@@ -635,8 +641,6 @@ void CDetailManager::UpdateRenderState()
         m_wind_dir1_prev = m_wind_dir1;
         m_wind_dir2_prev = m_wind_dir2;
     }
-    // Before DispatchMTCalc: the calc task reads it.
-    m_mesh_frame = ms_Latch();
     // The season of the stock classes and the blades' frame state, before the calc task and the
     // passes of this frame read them.
     StockSeasonUpdate();
@@ -676,10 +680,7 @@ void CDetailManager::Render(CBackend& cmd_list, const bool collectStats, const C
     cmd_list.set_xform_world(Fidentity);
     const bool previousDetailRendering = cmd_list.detailRendering;
     cmd_list.detailRendering = true;
-    if (m_mesh_frame && !ms_ForceVertex(cmd_list.context_id))
-        ms_Render(cmd_list, collectStats, frustum, dumps);
-    else
-        hw_Render(cmd_list, collectStats, frustum, dumps);
+    hw_Render(cmd_list, collectStats, frustum, dumps);
     cmd_list.detailRendering = previousDetailRendering;
     cmd_list.set_CullMode(CULL_CCW);
 
@@ -754,8 +755,6 @@ void CDetailManager::DispatchMTCalc()
         RImplementation.BasicStats.DetailCache.End();
 
         UpdateVisibleM();
-        if (m_mesh_frame)
-            ms_Calc();
         // The blades' tiles of this frame (da_grass_blades.cpp).
         if (m_blades)
             da_grass_calc(EYE);

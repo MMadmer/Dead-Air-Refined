@@ -34,8 +34,6 @@ void CCar::SDoor::Init()
     joint = bone_map.find(bone_id)->second.joint;
     if (!joint)
         return;
-    // R_ASSERT2(dJointGetType(joint->GetDJoint())==dJointTypeHinge,"Wrong door joint!!! Only simple joint valid for a
-    // door and only one axis can be active, check other axes are zerro limited !!!");
     R_ASSERT2(joint->IsHingeJoint(),
         "Wrong door joint!!! Only simple joint valid for a door and only one axis can be active, check other axes are "
         "zerro limited !!!");
@@ -342,7 +340,7 @@ void CCar::SDoor::ClosedToOpening()
     Fmatrix door_form, root_form;
     IKinematics* pKinematics = smart_cast<IKinematics*>(pcar->Visual());
     CBoneInstance& bone_instance = pKinematics->LL_GetBoneInstance(u16(bone_id));
-    bone_instance.set_callback(bctPhysics, pcar->PPhysicsShell()->GetBonesCallback(), joint->PSecond_element());
+    bone_instance.link_body(joint->PSecond_element(), BodyLink::Settling);
 
     door_form.set(bone_instance.mTransform);
     joint->PSecond_element()->mXFORM.set(door_form);
@@ -362,7 +360,7 @@ void CCar::SDoor::ClosingToClosed()
 
     IKinematics* pKinematics = smart_cast<IKinematics*>(pcar->Visual());
     CBoneInstance& bone_instance = pKinematics->LL_GetBoneInstance(u16(bone_id));
-    bone_instance.set_callback(bctPhysics, nullptr, joint->PFirst_element(), FALSE);
+    bone_instance.link_body(joint->PFirst_element(), BodyLink::Carried);
     joint->PSecond_element()->Deactivate();
     joint->Deactivate();
 

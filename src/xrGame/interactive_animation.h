@@ -4,8 +4,6 @@
 
 class CGameObject;
 class CBlend;
-struct dContact;
-struct SGameMtl;
 
 class interactive_animation : public physics_shell_animated
 {
@@ -22,6 +20,5 @@ public:
 private:
     void create_shell(CPhysicsShellHolder* O) override;
     bool collide();
-    static void contact_callback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+    static void contact_callback(bool& do_collide, SPHContact& contact);
 };

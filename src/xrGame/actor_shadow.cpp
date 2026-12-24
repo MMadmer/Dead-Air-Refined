@@ -26,14 +26,6 @@ void mirror(Fmatrix& m, const Fmatrix& body)
     m.c.mad(n, -2.f * (m.c.dotproduct(n) - plane));
 }
 
-// The caster is a different mesh on the same rig, so every bone takes its matrix straight from
-// the actor's own skeleton. No second animation is played and the two poses cannot drift apart.
-void shadow_bone_callback(CBoneInstance* bone)
-{
-    const auto* link = static_cast<const CActor::shadow_bone*>(bone->callback_param());
-    bone->mTransform.set(link->source->LL_GetTransform(link->source_id));
-}
-
 // Visual names reach the engine both with and without the extension, so comparing two of them
 // needs one common form.
 shared_str normalized_visual(const shared_str& name)
@@ -83,22 +75,8 @@ void CActor::bind_shadow_caster(IKinematics* body)
         return;
     }
 
-    const u16 count = caster->LL_BoneCount();
-    m_shadow_bones.resize(count);
-    for (u16 bone_id = 0; bone_id < count; ++bone_id)
-        m_shadow_bones[bone_id] = { body, body->LL_BoneID(caster->LL_BoneName_dbg(bone_id)) };
-
-    // The links are handed out by address, so the callbacks are only assigned once the vector
-    // holds its final storage. A bone the actor's rig does not have keeps its own bind pose and
-    // simply follows its parent.
-    for (u16 bone_id = 0; bone_id < count; ++bone_id)
-    {
-        if (m_shadow_bones[bone_id].source_id == BI_NONE)
-            continue;
-
-        caster->LL_GetBoneInstance(bone_id).set_callback(
-            bctCustom, shadow_bone_callback, &m_shadow_bones[bone_id], TRUE);
-    }
+    // The caster is a different mesh on the same rig: its bones stand where the actor's of the same names do. A bone the
+    // actor's rig does not have simply follows its parent.
     caster->FollowPose(body);
 }
 
@@ -171,7 +149,6 @@ std::span<const ScenePart> CActor::shadow_parts(const Fvector& source, bool carr
 void CActor::drop_shadow_caster()
 {
     m_shadow_parts.clear();
-    m_shadow_bones.clear();
     m_shadow_caster_name = nullptr;
 
     if (m_shadow_caster)
