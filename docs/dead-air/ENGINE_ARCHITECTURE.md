@@ -397,8 +397,8 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
 - `Nav::AirSearch` finds a way from cube to cube by the straightest line the air allows (Lazy Theta*), draws it tight and
   rounds it for the body's turn. It works in slices and waits for the air it does not know. An end without room for the
   body - a place on the ground - is reached from the nearest place that has it.
-- `Nav::aim_along` says where to steer to keep to a line, `Nav::evade` how to pass the others in the air. The body turns and
-  speeds up as it always did.
+- `Nav::aim_along` says where to steer to keep to a line, `Nav::evade` how to pass the others in the air (below). The body
+  turns and speeds up as it always did.
 
 `CFlightRoute` puts these together for what flies: the helicopter and the crows. While nothing stands between a flyer and
 its goal, while its way is not found yet and where there is none, it flies straight at the goal. The goal, the speeds and
@@ -428,6 +428,13 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
 `CSurfaceRoute` puts these together for what climbs: it is told where the creature is and where it goes, asks as the others
 do, under the creature's restrictions, and answers with the `MotionTarget` of a step. What holds a body on a wall is the
 body's own matter; nothing of a route is saved.
+
+**Those who meet pass each other** by `Nav::Avoidance` (ORCA): the velocity nearest to the wanted one that keeps clear of the
+others for some seconds, each side giving way by half. Flyers look for it in space, who is on a surface along the surface.
+It is the same for everybody, needs no word between them, and where they stand in each other's way alike they go round by the
+right. What stands still is no part of it: whoever asks looks along the velocity it was given and holds it back that way.
+Crawlers and vehicles know of each other by `CRoadUser`, flyers by `LevelAir::flights`. People and beasts on foot mind each
+other by rules of their own (`moving_objects.h`), which are not these.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a

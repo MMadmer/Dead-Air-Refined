@@ -814,6 +814,8 @@ target_sources(xrGame PRIVATE
     restricted_object_inline.h
     restricted_object_obstacle.cpp
     restricted_object_obstacle.h
+    road_user.cpp
+    road_user.h
     RocketLauncher.cpp
     RocketLauncher.h
     safe_map_iterator.h

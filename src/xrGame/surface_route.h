@@ -5,6 +5,8 @@
 // and is told how to go on; what holds it on a surface is its own matter. Nothing of it is saved.
 #pragma once
 
+#include "road_user.h"
+
 #include "xrNav/Service.h"
 #include "xrNav/SurfaceSearch.h"
 
@@ -50,7 +52,8 @@ public:
     // The last question was answered, and nothing leads there.
     bool leads_nowhere() const { return m_nowhere && !waits(); }
     // Where a step of so many metres from a place leads along the way: the place, its "up" and by which means it is come
-    // to. Nothing without a way.
+    // to. Nothing without a way. It passes others who go over surfaces or drive, and then it is slower or beside the way.
+    // While the picture is drawn it is asked from any thread, for one creature from one at a time.
     std::optional<MotionTarget> step(const Fvector& from, float distance, float speed);
     // The node of the level's graph under a place on the way: a creature on a wall is still somewhere on the level. None
     // when there is no ground.
@@ -76,7 +79,16 @@ private:
     // what is found
     Nav::SurfaceSearch m_search;
 
+    // among the others
+    CRoadUser m_among_others;
+    Fvector m_velocity{};
+    std::optional<u32> m_waits_since; // for room to pass
+    xr_vector<Nav::PathPoint> m_aside;
+
     bool holds(const Fvector& place) const;
+    void pass_others(const Fvector& from, const Fvector& velocity, float distance, MotionTarget& target);
+    // Whether it can go aside there over the surface it is on.
+    bool is_open(const Fvector& from, const Fvector& to, const Fvector& up);
 
     Nav::Outcome solve(bool begins) override;
     void answer(Nav::Outcome outcome) override;

@@ -20,6 +20,8 @@ target_sources_grouped(
     "AirSearch.h"
     "AirSpace.cpp"
     "AirSpace.h"
+    "Avoidance.cpp"
+    "Avoidance.h"
     "Crossing.cpp"
     "Crossing.h"
     "Mover.h"
