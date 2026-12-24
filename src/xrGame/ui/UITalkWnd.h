@@ -71,11 +71,11 @@ public:
 protected:
     CUITalkDialogWnd* UITalkDialogWnd;
 
-    CActor* m_pActor;
-    CInventoryOwner* m_pOurInvOwner;
+    ObjectRef<CActor> m_pActor;
+    ObjectRef<CInventoryOwner> m_pOurInvOwner;
     CInventoryOwner* m_pOthersInvOwner;
 
-    CPhraseDialogManager* m_pOurDialogManager;
+    ObjectRef<CPhraseDialogManager> m_pOurDialogManager;
     CPhraseDialogManager* m_pOthersDialogManager;
 
     // The partner may be released in the middle of the talk (a script, an offline switch).

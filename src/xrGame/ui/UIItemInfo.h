@@ -1,4 +1,5 @@
 #pragma once
+#include "xrEngine/ObjectRef.h"
 #include "xrUICore/Windows/UIWindow.h"
 
 class CInventoryItem;
@@ -28,13 +29,8 @@ private:
         bool bShowDescrText;
     };
     _desc_info m_desc_info;
-    CInventoryItem* m_pInvItem;
-    // The id of the object that pointer belongs to. The panel is handed a raw item and
-    // then shown for as long as the window is up; the item can go away underneath it -
-    // sold, taken, or released by a script finishing a task while the trade window is
-    // open - and nothing tells the panel. Re-resolving the id is the one way to find out
-    // that does not read through the pointer being checked.
-    u16 m_inv_item_id;
+    // The panel is shown for as long as its window is, and the item may be released meanwhile.
+    ObjectRef<CInventoryItem> m_pInvItem;
 
 public:
     CUIItemInfo();

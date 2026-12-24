@@ -119,7 +119,7 @@ protected:
     ref_sound sounds[eSndMax];
     void PlaySnd(eActorMenuSndAction a);
 
-    CInventoryOwner* m_pActorInvOwner{};
+    ObjectRef<CInventoryOwner> m_pActorInvOwner;
     CInventoryOwner* m_pPartnerInvOwner{};
     CInventoryBox* m_pInvBox{};
     ObjectWatch m_partner; // the menu is closed when who it is open with goes

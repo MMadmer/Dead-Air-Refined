@@ -27,17 +27,8 @@
 
 #define ITEM_REMOVE_TIME 30000
 
-namespace
-{
-// Every item made and not yet destroyed (made and destroyed on the main thread).
-phmap::flat_hash_set<const CInventoryItem*> liveItems;
-}
-
-bool CInventoryItem::IsAlive(const CInventoryItem* item) { return liveItems.contains(item); }
-
 CInventoryItem::CInventoryItem()
 {
-    liveItems.insert(this);
     m_flags.assign(FRuckDefault | FCanTake | FCanTrade | FAllowSprint);
 
     m_ItemCurrPlace.value = 0;
@@ -51,8 +42,6 @@ CInventoryItem::~CInventoryItem()
 #ifdef DEBUG
     Device.overlays.Remove(this);
 #endif
-    liveItems.erase(this);
-
     const bool B_GOOD = !m_pInventory || !m_pInventory->m_all.contains(this);
     if (!B_GOOD)
     {

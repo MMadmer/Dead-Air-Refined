@@ -40,7 +40,7 @@ void CUIActorMenu::SetActor(CInventoryOwner* io)
 {
     R_ASSERT(!IsShown());
     m_last_time = Device.dwTimeGlobal;
-    m_pActorInvOwner = io;
+    m_pActorInvOwner = {io, io ? io->cast_game_object() : nullptr};
 }
 
 void CUIActorMenu::SetPartner(CInventoryOwner* io)
@@ -349,7 +349,7 @@ bool CUIActorMenu::NeedCenterCursor() const
 
 void CUIActorMenu::CheckDistance()
 {
-    CGameObject* pActorGO = smart_cast<CGameObject*>(m_pActorInvOwner);
+    CGameObject* pActorGO = smart_cast<CGameObject*>(m_pActorInvOwner.get());
     CGameObject* pPartnerGO = smart_cast<CGameObject*>(m_pPartnerInvOwner);
     CGameObject* pBoxGO = smart_cast<CGameObject*>(m_pInvBox);
 
@@ -459,7 +459,7 @@ CUIDragDropListEx* CUIActorMenu::GetListByType(EDDListType t)
 }
 
 CUICellItem* CUIActorMenu::CurrentItem() { return m_pCurrentCellItem; }
-PIItem CUIActorMenu::CurrentIItem() { return (m_pCurrentCellItem) ? (PIItem)m_pCurrentCellItem->m_pData : nullptr; }
+PIItem CUIActorMenu::CurrentIItem() { return (m_pCurrentCellItem) ? m_pCurrentCellItem->item() : nullptr; }
 void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
 {
     m_repair_mode = false;
@@ -475,7 +475,7 @@ void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
         u32 item_price = u32(-1);
         PIItem compare_item = nullptr;
         pcstr trade_tip = nullptr;
-        if (PIItem current_item = itm ? (PIItem)itm->m_pData : nullptr)
+        if (PIItem current_item = itm ? itm->item() : nullptr)
         {
             u16 compare_slot = current_item->BaseSlot();
             if (compare_slot != NO_ACTIVE_SLOT)
@@ -507,7 +507,7 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
         m_pristine_shown = false;
         return;
     }
-    PIItem current_item = (PIItem)cell_item->m_pData;
+    PIItem current_item = cell_item->item();
 
     PIItem compare_item = nullptr;
     u16 compare_slot = current_item->BaseSlot();
@@ -646,7 +646,7 @@ void CUIActorMenu::clear_highlight_lists()
 }
 void CUIActorMenu::highlight_item_slot(CUICellItem* cell_item)
 {
-    PIItem item = (PIItem)cell_item->m_pData;
+    PIItem item = cell_item->item();
     if (!item)
         return;
 
@@ -719,7 +719,7 @@ void CUIActorMenu::highlight_item_slot(CUICellItem* cell_item)
 }
 void CUIActorMenu::set_highlight_item(CUICellItem* cell_item)
 {
-    PIItem item = (PIItem)cell_item->m_pData;
+    PIItem item = cell_item->item();
     if (!item)
     {
         return;
@@ -770,7 +770,7 @@ void CUIActorMenu::highlight_ammo_for_weapon(PIItem weapon_item, CUIDragDropList
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = ddlist->GetItemIdx(i);
-        PIItem item = (PIItem)ci->m_pData;
+        PIItem item = ci->item();
         if (!item)
         {
             continue;
@@ -811,7 +811,7 @@ void CUIActorMenu::highlight_weapons_for_ammo(PIItem ammo_item, CUIDragDropListE
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = ddlist->GetItemIdx(i);
-        PIItem item = (PIItem)ci->m_pData;
+        PIItem item = ci->item();
         if (!item)
         {
             continue;
@@ -853,7 +853,7 @@ void CUIActorMenu::highlight_weapons_for_ammo(PIItem ammo_item, CUIDragDropListE
 
 bool CUIActorMenu::highlight_addons_for_weapon(PIItem weapon_item, CUICellItem* ci)
 {
-    PIItem item = (PIItem)ci->m_pData;
+    PIItem item = ci->item();
     CWeapon* weapon = smart_cast<CWeapon*>(weapon_item);
     if (!item || !weapon || !weapon->AddonFits(item))
         return false;
@@ -873,7 +873,7 @@ void CUIActorMenu::highlight_weapons_for_addon(PIItem addon_item, CUIDragDropLis
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = ddlist->GetItemIdx(i);
-        const auto item = static_cast<PIItem>(ci->m_pData);
+        const auto item = ci->item();
         CWeapon* weapon = item ? smart_cast<CWeapon*>(item) : nullptr;
         if (weapon && weapon->AddonFits(addon_item))
             ci->m_select_armament = true;
@@ -888,7 +888,7 @@ void CUIActorMenu::highlight_equipped() const
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = slot_list->GetItemIdx(i);
-        const auto item = static_cast<PIItem>(ci->m_pData);
+        const auto item = ci->item();
         if (!item)
             continue;
 
@@ -1009,7 +1009,7 @@ void CUIActorMenu::HighlightSectionInSlot(pcstr section, EDDListType type, u16 s
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = slot_list->GetItemIdx(i);
-        const PIItem item = static_cast<PIItem>(ci->m_pData);
+        const PIItem item = ci->item();
         if (!item)
             continue;
 
@@ -1037,7 +1037,7 @@ void CUIActorMenu::HighlightForEachInSlot(const luabind::functor<bool>& functor,
     for (u32 i = 0; i < cnt; ++i)
     {
         CUICellItem* ci = slot_list->GetItemIdx(i);
-        PIItem item = (PIItem)ci->m_pData;
+        PIItem item = ci->item();
         if (!item)
             continue;
 

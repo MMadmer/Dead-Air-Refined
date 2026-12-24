@@ -263,10 +263,7 @@ void CGameUI::UpdateActorMenu()
 CScriptGameObject* CGameUI::CurrentItemAtCell()
 {
     CUICellItem* itm = ActorMenu->CurrentItem();
-    if (!itm->m_pData)
-        return nullptr;
-
-    PIItem IItm = static_cast<PIItem>(itm->m_pData);
+    PIItem IItm = itm->item();
     if (!IItm)
         return nullptr;
 
