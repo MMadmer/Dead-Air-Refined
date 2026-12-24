@@ -27,6 +27,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrCore/Threading/ThreadUtil.h"
 #include "xrCore/Debug/CrashReport.h"
+#include "xrCore/Hitches.h"
 #include "MainMenu.h"
 #include "ui/UISaveIndicator.h"
 
@@ -1135,8 +1136,11 @@ bool CALifeStorageManager::take_requested_save()
     const SaveCaptureScope captureScope;
     const SaveRequest request = std::move(m_save_requests.front());
     m_save_requests.pop_front();
-    // What the level's objects know of themselves reaches their server objects first.
-    Level().ClientSave();
+    {
+        // What the level's objects know of themselves reaches their server objects first.
+        const Hitches::Scope work(Hitches::Work::Save, "the objects of the level");
+        Level().ClientSave();
+    }
     return take_save(request.name.c_str(), request.update_name, request.show_status);
 }
 
@@ -1209,6 +1213,7 @@ bool CALifeStorageManager::take_save(LPCSTR save_name_no_check, bool update_name
 // that are asked for theirs.
 bool CALifeStorageManager::capture_world(AsyncSaveJob& job)
 {
+    const Hitches::Scope work(Hitches::Work::Save, job.saveName.c_str());
     CTimer timer;
     timer.Start();
     float previous = 0.f;

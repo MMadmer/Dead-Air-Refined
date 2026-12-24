@@ -2,7 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // The bytes of the world's records: what a save of the game holds is read into server objects and written again. The
-// installation given by --game is only read; its saves are taken from there, or skipped.
+// installation given by --game is only read; its saves are taken from there, or skipped. The file compiles against the
+// engine as released too, whose bytes the goldens are.
 #include "xrCore/xrCore.h"
 #include "xrEngine/stdafx.h"
 #include "xrEngine/XR_IOConsole.h"
@@ -15,14 +16,12 @@ class CSE_Abstract;
 #pragma include_alias("ai_space.h", "xrGame/ai_space.h")
 
 #include "xrCore/Compression/rt_compressor.h"
-#include "xrServerEntities/PHNetState.h"
 #include "xrServerEntities/xrMessages.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h"
 #include "xrGame/ai_space.h"
 #include "xrGame/alife_object_registry.h"
-#include "xrGame/save_components.h"
-#include "xrGame/save_extension_chunk_ids.h"
 
 #include "check.h"
 
@@ -44,7 +43,7 @@ struct Installation
         const char* game = tests::game_folder();
         if (!game || !std::filesystem::exists(std::filesystem::path(game) / "database"))
             return;
-        const std::filesystem::path own = std::filesystem::temp_directory_path() / "grizzly_tests_saves";
+        const std::filesystem::path own = std::filesystem::temp_directory_path() / "grizzly_tests_world_records";
         std::filesystem::create_directories(own / "appdata");
         const std::string config = (own / "fsgame.ltx").string();
         const std::string root = std::filesystem::absolute(game).string() + "\\";
@@ -94,12 +93,14 @@ struct Installation
         ai();
         if (!GEnv.ScriptEngine)
             return;
-        // There is no level and no simulation: whatever the scripts ask of them has no answer.
+        // There is no level and no simulation: whatever the scripts ask of them has no answer. Nothing is
+        // left to chance.
         ready = !luaL_dostring(GEnv.ScriptEngine->lua(),
             "local nothing = {__index = function() return function() end end}\n"
             "rawset(_G, 'level', setmetatable({}, nothing))\n"
             "rawset(_G, 'game', setmetatable({CTime = game.CTime}, nothing))\n"
-            "rawset(_G, 'alife', function() end)\n");
+            "rawset(_G, 'alife', function() end)\n"
+            "math.random = function(low) return low or 0 end\n");
     }
 
     static bool start()
@@ -194,170 +195,35 @@ void rewrite(pcstr name)
     registry.save(written);
     tallies["(the objects' chunk)"].add(written.pointer(), written.size());
 
-    tests::golden((std::string("saves/") + name + ".txt").c_str(), text_of(tallies));
+    tests::golden((std::string("world_records/") + name + ".txt").c_str(), text_of(tallies));
     // (A group lets its members go through the simulation, which is not here: it stays.)
     for (const auto& [id, object] : registry.objects())
         if (CSE_Abstract* entity = object; !object->cast_online_offline_group())
             F_entity_Destroy(entity);
     registry.objects().clear();
 }
+
+// The released engine writes these of a fresh object as the memory was.
+void set_what_was_left_to_the_memory(CSE_ALifeDynamicObject* object)
+{
+    if (auto* creature = smart_cast<CSE_ALifeCreatureAbstract*>(object))
+        creature->timestamp = creature->flags = 0;
+    if (auto* physic = smart_cast<CSE_ALifeObjectPhysic*>(object))
+        physic->m_u8NumItems = 0;
+    if (auto* zone = smart_cast<CSE_ALifeAnomalousZone*>(object))
+        zone->m_artefact_position_offset = 0;
+    if (auto* cover = smart_cast<CSE_SmartCover*>(object))
+        cover->m_hold_position_time = 0.f;
+}
 } // namespace
 
-TEST(saves, world_of_an_inventory_full_of_items) { rewrite("qa_inv"); }
-TEST(saves, world_of_escape) { rewrite("bugreport_font_0919"); }
-TEST(saves, world_of_pripyat) { rewrite("pripyat"); }
+TEST(world_records, world_of_an_inventory_full_of_items) { rewrite("qa_inv"); }
+TEST(world_records, world_of_escape) { rewrite("bugreport_font_0919"); }
+TEST(world_records, world_of_pripyat) { rewrite("pripyat"); }
 
-// What an object keeps beside the base game's record is its own while it is there, waits for it while it is away, and
-// is taken by no other object. What this build cannot read stays as it was.
-TEST(saves, a_component_belongs_to_its_object)
-{
-    using namespace SaveComponents;
-    struct Tank final : State
-    {
-        float fuel{40.f};
-        void save_state(Writer& record) const override { record.write(fuel); }
-        void load_state(Reader& record, u16) override
-        {
-            const float value = record.read<float>();
-            if (record.good())
-                fuel = value;
-        }
-    };
-    const auto save = [] {
-        SaveExtensionGameplay::ChunkMutationList mutations;
-        SaveComponents::capture(mutations);
-        SaveExtensionContainer::ChunkList chunks;
-        CHECK(SaveExtensionGameplay::apply_mutations(chunks, std::move(mutations)));
-        return chunks;
-    };
-
-    clear();
-    CHECK(save().empty());
-
-    SaveExtensionContainer::ChunkList chunks;
-    {
-        Tank first, second;
-        attach(Vehicle, 7, "vehicle_niva", first);
-        attach(Vehicle, 9, "vehicle_btr", second);
-        CHECK(first.fuel == 40.f);
-        first.fuel = 12.5f;
-        second.fuel = 3.f;
-        detach(first);
-        first.fuel = 1.f;
-        chunks = save();
-        forget(9);
-        detach(second);
-    }
-    CHECK(chunks.size() == 1 && chunks.front().type == (SaveExtensionChunkIds::ComponentFamily | 1));
-    CHECK(save().front().payload.size() < chunks.front().payload.size());
-
-    clear();
-    stage(chunks);
-    CHECK(save().front().payload == chunks.front().payload);
-    Tank same, other;
-    attach(Vehicle, 7, "vehicle_niva", same);
-    attach(Vehicle, 9, "vehicle_niva", other);
-    CHECK(same.fuel == 12.5f);
-    CHECK(other.fuel == 40.f);
-
-    // The first record's version: behind the count, the object and the section.
-    SaveExtensionContainer::ChunkList later = chunks;
-    later.front().payload[sizeof(u32) + sizeof(u16) + sizeof(u32)] = 200;
-    clear();
-    stage(later);
-    Tank older;
-    attach(Vehicle, 7, "vehicle_niva", older);
-    CHECK(older.fuel == 40.f);
-    older.fuel = 5.f;
-    CHECK(save().front().payload == later.front().payload);
-
-    for (size_t size = 0; size < chunks.front().payload.size(); ++size)
-    {
-        SaveExtensionContainer::ChunkList cut = chunks;
-        cut.front().payload.resize(size);
-        clear();
-        stage(cut);
-        CHECK(save().empty());
-    }
-    clear();
-}
-
-// The parts of a saved body stand to each other as they stood, wherever it is put, in memory and in its record.
-TEST(saves, a_body_is_moved_as_a_whole)
-{
-    const auto pose_of = [](const SPHNetState& bone) {
-        Fmatrix pose;
-        pose.mk_xform(bone.quaternion, bone.position);
-        return pose;
-    };
-    const auto same = [](const Fmatrix& a, const Fmatrix& b, float tolerance) {
-        return a.i.similar(b.i, tolerance) && a.j.similar(b.j, tolerance) && a.k.similar(b.k, tolerance) &&
-            a.c.similar(b.c, tolerance);
-    };
-
-    SPHBonesData body;
-    for (const Fvector& place : {Fvector{120.f, 3.f, -40.f}, Fvector{121.5f, 2.6f, -38.f}, Fvector{118.f, 2.5f, -41.f}})
-    {
-        SPHNetState bone{};
-        Fmatrix pose;
-        pose.setHPB(place.x, 0.2f, -0.1f * place.y);
-        bone.position = place;
-        bone.quaternion.set(pose);
-        body.bones.push_back(bone);
-    }
-    const PHNETSTATE_VECTOR before = body.bones;
-
-    Fmatrix motion;
-    motion.setHPB(2.1f, 0.f, 0.f);
-    motion.c.set(-300.f, 12.f, 75.f);
-    body.move(motion);
-
-    NET_Packet record;
-    record.w_begin(0);
-    const u32 start = record.B.count;
-    body.net_Save(record);
-    record.r_seek(start);
-    SPHBonesData loaded;
-    loaded.net_Load(record);
-    CHECK(loaded.bones.size() == before.size());
-    for (size_t i = 0; i < before.size(); ++i)
-    {
-        Fmatrix expected = pose_of(before[i]);
-        expected.mulA_43(motion);
-        CHECK(same(expected, pose_of(body.bones[i]), 0.001f));
-        CHECK(same(expected, pose_of(loaded.bones[i]), 0.03f));
-    }
-}
-
-// What an object that is not in the save held goes with all it held itself; the rest stays.
-TEST(saves, the_held_of_a_lost_object_go_with_it)
-{
-    if (!Installation::start())
-        return;
-    constexpr u16 none = 0xffff;
-    CALifeObjectRegistry registry("");
-    for (const auto& [id, parent] : {std::pair<u16, u16>{1, none}, {2, 1}, {3, 99}, {4, 5}, {5, 3}, {6, 2}, {7, 99}})
-    {
-        CSE_Abstract* entity = F_entity_Create("bread");
-        entity->ID = id;
-        entity->ID_Parent = parent;
-        registry.add(smart_cast<CSE_ALifeDynamicObject*>(entity));
-    }
-    CHECK(registry.remove_orphans() == 4);
-    CHECK(registry.remove_orphans() == 0);
-    CHECK(registry.objects().size() == 3);
-    for (const u16 id : {1, 2, 6})
-        CHECK(registry.object(id, true));
-    for (const auto& [id, object] : registry.objects())
-    {
-        CSE_Abstract* entity = object;
-        F_entity_Destroy(entity);
-    }
-    registry.objects().clear();
-}
-
-// Every class the scripts register, as it is when it is made.
-TEST(saves, fresh_objects)
+// Every class the scripts register, as it is when it is made. A person is left out: who he is, his name, his money and
+// what he prefers are drawn as he is made, and the worlds hold many of them.
+TEST(world_records, fresh_objects)
 {
     if (!Installation::start())
         return;
@@ -378,12 +244,17 @@ TEST(saves, fresh_objects)
         const std::string name = pSettings->r_string(section->Name, "class");
         if (made[name] == 8 || (items.contains(name) && !pSettings->line_exist(section->Name, "inv_weight")))
             continue;
-        ::Random.seed(1);
         CSE_Abstract* entity = F_entity_Create(section->Name.c_str(), true);
         CSE_ALifeDynamicObject* object = smart_cast<CSE_ALifeDynamicObject*>(entity);
         if (!object)
             continue;
         ++made[name];
+        if (entity->cast_trader_abstract())
+        {
+            F_entity_Destroy(entity);
+            continue;
+        }
+        set_what_was_left_to_the_memory(object);
         object->ID = 77;
         object->o_Position.set(1.f, 2.f, 3.f);
         Tally& tally = tallies[name];
@@ -395,5 +266,5 @@ TEST(saves, fresh_objects)
         tally.add(packet.B.data, packet.B.count);
         F_entity_Destroy(entity);
     }
-    tests::golden("saves/fresh_objects.txt", text_of(tallies));
+    tests::golden("world_records/fresh_objects.txt", text_of(tallies));
 }

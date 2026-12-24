@@ -58,7 +58,7 @@ void run_world()
 
 void run_listener()
 {
-    GEnv.Sound->update(Device.vCameraPosition, Device.vCameraDirection, Device.vCameraTop, Device.vCameraRight);
+    GEnv.Sound->listen(Device.vCameraPosition, Device.vCameraDirection, Device.vCameraTop);
 }
 
 void run_loading_screen()
@@ -100,7 +100,7 @@ constexpr System systems[]{
         Data::Clock | Data::Weather | Data::Objects | Data::Poses | Data::Tracers | Data::View | Data::Windows,
         Data::Carried | Data::Windows | Data::Picture},
 
-    {"sound", Phase::Beside, [] { GEnv.Sound->render(); }, Data::Clock, Data::Sounds},
+    {"sound", Phase::Beside, [] { GEnv.Sound->update(); }, Data::Clock | Data::Objects, Data::Sounds},
 
     {"late motion ends", Phase::End, [] { poses::phase().release(); }, Data::Clock, thinking},
 };

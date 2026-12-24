@@ -90,7 +90,6 @@ void CRenderDevice::RenderEnd()
     bool precacheOver = false;
     if (dwPrecacheFrame)
     {
-        GEnv.Sound->set_master_volume(0.f);
         dwPrecacheFrame--;
         if (!dwPrecacheFrame)
         {
@@ -144,6 +143,7 @@ void CRenderDevice::RenderEnd()
 void CRenderDevice::PreCache(u32 amount, bool wait_user_input)
 {
     dwPrecacheFrame = dwPrecacheTotal = amount;
+    GEnv.Sound->set_master_volume(amount ? 0.f : 1.f);
     if (!amount)
     {
         destroy_precache_light();
