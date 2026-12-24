@@ -116,73 +116,6 @@ void hud_pose_trail::capture(IKinematics& model)
 
 namespace
 {
-// Forward kinematics of a motion's own keys, frame by frame, in the model's space.
-class motion_pose
-{
-public:
-    motion_pose(IKinematicsAnimated& ka, const MotionID& M)
-        : ka(ka), K(*ka.dcast_PKinematics()), M(M), n(K.LL_BoneCount()), order(n), xf(n)
-    {
-        // parents before children
-        xr_vector<u16> depth(n);
-        for (u16 b = 0; b < n; ++b)
-        {
-            order[b] = b;
-            for (u16 p = K.LL_GetData(b).GetParentID(); p < n; p = K.LL_GetData(p).GetParentID())
-                ++depth[b];
-        }
-        std::stable_sort(order.begin(), order.end(), [&](u16 a, u16 b) { return depth[a] < depth[b]; });
-    }
-
-    u32 frames() const
-    {
-        const CMotion* root = ka.LL_GetRootMotion(M);
-        return root ? root->get_count() : 0;
-    }
-
-    void at(u32 f, xr_vector<Fvector>& out)
-    {
-        out.resize(n);
-        for (const u16 b : order)
-        {
-            CMotion& m = *ka.LL_GetMotion(M, b);
-            const CKeyQR& r = m._keysR[m.test_flag(flRKeyAbsent) ? 0 : f];
-            Fquaternion q;
-            q.set(r.w * KEY_QuantI, r.x * KEY_QuantI, r.y * KEY_QuantI, r.z * KEY_QuantI).normalize();
-            Fvector t = m._initT;
-            if (m.test_flag(flTKeyPresent))
-            {
-                if (m.test_flag(flTKey16IsBit))
-                {
-                    const CKeyQT16& k = m._keysT16[f];
-                    t.set(k.x1 * m._sizeT.x + m._initT.x, k.y1 * m._sizeT.y + m._initT.y, k.z1 * m._sizeT.z + m._initT.z);
-                }
-                else
-                {
-                    const CKeyQT8& k = m._keysT8[f];
-                    t.set(k.x1 * m._sizeT.x + m._initT.x, k.y1 * m._sizeT.y + m._initT.y, k.z1 * m._sizeT.z + m._initT.z);
-                }
-            }
-            Fmatrix local;
-            local.mk_xform(q, t);
-            const u16 p = K.LL_GetData(b).GetParentID();
-            if (p < n)
-                xf[b].mul_43(xf[p], local);
-            else
-                xf[b] = local;
-            out[b] = xf[b].c;
-        }
-    }
-
-private:
-    IKinematicsAnimated& ka;
-    IKinematics& K;
-    MotionID M;
-    u16 n;
-    xr_vector<u16> order;
-    xr_vector<Fmatrix> xf;
-};
-
 struct pose_copy
 {
     IKinematics* model;
@@ -213,8 +146,7 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
         return 0.f;
 
     const u16 n = ka.dcast_PKinematics()->LL_BoneCount();
-    motion_pose fk(ka, M);
-    const u32 count = fk.frames();
+    const u32 count = ka.LL_MotionFrames(M);
     if (count < 4)
         return 0.f;
     // the bones a copy shows: a hidden arm's matrices are moved out of sight
@@ -240,13 +172,13 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
     // how far the pose is, and the motion over a tenth of a second
     const float rate = SAMPLE_FPS * def->Speed() * speed;
     constexpr float tau = 0.1f;
-    xr_vector<Fvector> cur, next;
-    fk.at(0, cur);
+    xr_vector<Fmatrix> cur, next;
+    ka.LL_MotionPose(M, 0.f, cur);
     float best = flt_max, first = 0.f;
     u32 best_frame = 0;
     for (u32 f = 0; f + 1 < count; ++f)
     {
-        fk.at(f + 1, next);
+        ka.LL_MotionPose(M, float(f + 1) / SAMPLE_FPS, next);
         float cost = 0.f;
         for (const counted_copy& c : counted)
         {
@@ -254,11 +186,11 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
             const bool moving = trail.before.size() == n && trail.dt > EPS_S;
             for (const u16 b : c.bones)
             {
-                cost += cur[b].distance_to_sqr(trail.now[b]);
+                cost += cur[b].c.distance_to_sqr(trail.now[b]);
                 if (moving)
                 {
                     Fvector v_new, v_now;
-                    v_new.sub(next[b], cur[b]).mul(rate);
+                    v_new.sub(next[b].c, cur[b].c).mul(rate);
                     v_now.sub(trail.now[b], trail.before[b]).div(trail.dt);
                     cost += tau * tau * v_new.distance_to_sqr(v_now);
                 }
@@ -822,8 +754,8 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
             start = bMixIn ? match_cycle_start(*ka, M2, speed, {{m_model, &m_trail}}) : 0.f;
         else if (const CMotionDef* def2 = ka->LL_GetMotionDef(M2); def2 && !(def2->flags & esmStopAtEnd))
         {
-            const CMotion* root2 = ka->LL_GetRootMotion(M2);
-            const float period = root2 && root2->get_count() > 1 ? float(root2->get_count() - 1) / SAMPLE_FPS : 0.f;
+            const u32 frames = ka->LL_MotionFrames(M2);
+            const float period = frames > 1 ? float(frames - 1) / SAMPLE_FPS : 0.f;
             start = period > EPS_S ? std::fmod(m_parent->cycle_start(), period) : 0.f;
         }
         const u16 pc = ka->partitions().count();
@@ -1114,8 +1046,8 @@ u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float sp
         return 0;
     if (md->flags & esmStopAtEnd)
     {
-        CMotion* motion = model->LL_GetRootMotion(M);
-        return iFloor(0.5f + 1000.f * motion->GetLength() / (md->Dequantize(md->speed) * speed));
+        const float length = float(model->LL_MotionFrames(M)) * SAMPLE_SPF;
+        return iFloor(0.5f + 1000.f * length / (md->Dequantize(md->speed) * speed));
     }
     return 0;
 }
