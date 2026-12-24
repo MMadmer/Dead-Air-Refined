@@ -33,4 +33,7 @@ struct VisualTables
 bool sound_visual(IReader& visual, const VisualTables& tables, xr_string& why);
 // The same for a visual that is a file of its own: it may bring its vertices and its parts with it.
 bool sound_visual_file(IReader& visual, const VisualTables& tables, xr_string& why);
+// Whether level.details can be loaded: at most `most` models, each whole, and a slot for every place of its grid. `why`
+// goes on after the file's name.
+bool sound_details(IReader& details, u32 most, xr_string& why);
 } // namespace xray::render

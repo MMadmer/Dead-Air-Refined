@@ -6,6 +6,7 @@
 #pragma hdrstop
 
 #include "DetailManager.h"
+#include "VisualCheck.h"
 #include "xrCDB/Intersect.hpp"
 #include "xrEngine/da_season.h"
 #include "xrEngine/da_snow_field.h"
@@ -244,6 +245,7 @@ void CDetailManager::SetBladesActive(bool active)
 CDetailManager::CDetailManager() : xrc("detail manager")
 {
     dtFS = nullptr;
+    dtSlotsChunk = nullptr;
     dtSlots = nullptr;
     hw_Geom = nullptr;
     hw_BatchSize = 0;
@@ -285,10 +287,15 @@ void CDetailManager::Load()
     string_path fn;
     FS.update_path(fn, "$level$", "level.details");
     dtFS = FS.r_open(fn);
+    if (xr_string why; !sound_details(*dtFS, dm_max_objects, why))
+    {
+        Msg("! level.details %s: nothing grows on this level", why.c_str());
+        FS.r_close(dtFS);
+        return;
+    }
 
     // Header
     dtFS->r_chunk_safe(0, &dtH, sizeof(dtH));
-    R_ASSERT(dtH.version() == DETAIL_VERSION);
     u32 m_count = dtH.object_count();
     objects.reserve(m_count);
 
@@ -328,9 +335,18 @@ void CDetailManager::Load()
                 (objects[i]->bv_bb.vMax.y - objects[i]->bv_bb.vMin.y) * objects[i]->m_fMaxScale);
 
     // Get pointer to database (slots)
-    IReader* m_slots = dtFS->open_chunk(2);
-    dtSlots = (DetailSlot*)m_slots->pointer();
-    m_slots->close();
+    dtSlotsChunk = dtFS->open_chunk(2);
+    dtSlots = static_cast<const DetailSlot*>(dtSlotsChunk->pointer());
+    const auto stranger = [this](const DetailSlot& slot) {
+        for (u32 i = 0; i < dm_obj_in_slot; ++i)
+        {
+            if (slot.r_id(i) != DetailSlot::ID_Empty && slot.r_id(i) >= objects.size())
+                return true;
+        }
+        return false;
+    };
+    if (const auto strangers = std::count_if(dtSlots, dtSlots + dtH.slot_count(), stranger))
+        Msg("! level.details: %u slots name a model the level does not have, nothing grows of it", u32(strangers));
 
     // Initialize 'vis' and 'cache'
     for (u32 i = 0; i < 3; ++i)
@@ -420,6 +436,10 @@ void CDetailManager::Unload()
         m_visibles[visibleGroup].clear();
         m_visibleObjectIds[visibleGroup].clear();
     }
+    dtSlots = nullptr;
+    if (dtSlotsChunk)
+        dtSlotsChunk->close();
+    dtSlotsChunk = nullptr;
     FS.r_close(dtFS);
 }
 

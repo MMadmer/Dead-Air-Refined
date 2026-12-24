@@ -3,10 +3,12 @@
 //
 // How near the camera comes while something loads: the pieces of a level (docs/dead-air/XMS_ARCHITECTURE.md 8.3,
 // "Streaming") and the levels of the textures (docs/dead-air/VULKAN_RENDERER.md, "Texture streaming"). What a visual of a
-// piece, or one a module hangs into a level, may name of the tables it is loaded against.
+// piece, or one a module hangs into a level, may name of the tables it is loaded against, and what the grass of a level
+// (level.details) has to have.
 #include "xrCore/xrCore.h"
 
 #include "Layers/Vulkan/Render/CameraApproach.h"
+#include "Layers/Vulkan/Render/DetailFormat.h"
 #include "Layers/Vulkan/Render/VisualCheck.h"
 
 #include "check.h"
@@ -158,6 +160,43 @@ TEST(pieces, a_visual_of_a_module_is_checked_with_its_parts)
     for (u32 depth = 0; depth < 40; ++depth)
         nested = holding(nested);
     CHECK(!nested.sound(tables, true));
+}
+
+TEST(pieces, the_details_of_a_level_are_whole_or_not_there)
+{
+    struct Made
+    {
+        std::array<u32, 6> header{DETAIL_VERSION, 2, 0, 0, 4, 3}; // the version, the models, the offsets, the grid
+        u32 vertices = 3, indices = 3, slots = 12;
+        u32 models = 2;
+    };
+    const auto sound = [](const Made& made) {
+        std::string model{"shader\0texture\0", 15};
+        for (const u32 number : {0u, 0u, 0u, made.vertices, made.indices})
+            model.append(MadeVisual::raw(number));
+        model.append(3 * 20 + 3 * sizeof(u16), '\0');
+        std::string models;
+        for (u32 id = 0; id < made.models; ++id)
+            models += MadeVisual::chunk(id, model);
+        std::string bytes = MadeVisual::chunk(0, std::string(MadeVisual::raw(made.header))) + MadeVisual::chunk(1, models) +
+            MadeVisual::chunk(2, std::string(made.slots * sizeof(xray::render::DetailSlot), '\0'));
+        IReader reader(bytes.data(), bytes.size());
+        xr_string why;
+        const bool good = xray::render::sound_details(reader, 64, why);
+        CHECK(good == why.empty(), "%s", why.c_str());
+        return good;
+    };
+    CHECK(sound({}));
+    CHECK(!sound({.header = {DETAIL_VERSION - 1, 2, 0, 0, 4, 3}}));
+    CHECK(!sound({.header = {DETAIL_VERSION, 3, 0, 0, 4, 3}}));
+    CHECK(!sound({.header = {DETAIL_VERSION, u32(-1), 0, 0, 4, 3}}));
+    CHECK(!sound({.header = {DETAIL_VERSION, 65, 0, 0, 4, 3}, .models = 65}));
+    CHECK(!sound({.header = {DETAIL_VERSION, 2, 0, 0, 4, 4}}));
+    CHECK(!sound({.header = {DETAIL_VERSION, 2, 0, 0, 1u << 31, 2}}));
+    CHECK(!sound({.header = {DETAIL_VERSION, 2, 0, 0, 0, 3}}));
+    CHECK(!sound({.vertices = 0}) && !sound({.vertices = 4}) && !sound({.vertices = u32(-1)}));
+    CHECK(!sound({.indices = 2}) && !sound({.indices = 6}));
+    CHECK(!sound({.slots = 11}) && sound({.slots = 13}));
 }
 
 TEST(pieces, whoever_stands_is_near_what_is_near)

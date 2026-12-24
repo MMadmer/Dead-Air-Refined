@@ -3,6 +3,8 @@
 #include "stdafx.h"
 #include "VisualCheck.h"
 
+#include "DetailFormat.h"
+#include "DetailModel.h"
 #include "FLOD.h"
 
 #include <algorithm>
@@ -160,6 +162,18 @@ bool sound_static_visual(IReader& visual, const VisualTables& tables, std::optio
             return unsound(why, "has a part %u that %s", i, why.c_str());
     }
 }
+
+bool sound_detail(IReader& model)
+{
+    model.skip_stringZ(); // the shader
+    model.skip_stringZ(); // the texture
+    if (model.elapsed() < 20)
+        return false;
+    model.advance(12); // the flags, the least and the largest scale
+    const u32 vertices = model.r_u32(), indices = model.r_u32();
+    return vertices && indices % 3 == 0 &&
+        u64(vertices) * sizeof(CDetail::fvfVertexIn) + u64(indices) * sizeof(u16) <= u64(model.elapsed());
+}
 } // namespace
 
 bool sound_visual(IReader& visual, const VisualTables& tables, xr_string& why)
@@ -170,5 +184,32 @@ bool sound_visual(IReader& visual, const VisualTables& tables, xr_string& why)
 bool sound_visual_file(IReader& visual, const VisualTables& tables, xr_string& why)
 {
     return sound_static_visual(visual, tables, 0u, why);
+}
+
+bool sound_details(IReader& details, u32 most, xr_string& why)
+{
+    DetailHeader header;
+    if (details.find_chunk(0) < sizeof(header))
+        return unsound(why, "has no header");
+    details.r(&header, sizeof(header));
+    if (header.version() != DETAIL_VERSION)
+        return unsound(why, "is of version %u, the game reads %u", header.version(), DETAIL_VERSION);
+    if (!header.object_count() || header.object_count() > most)
+        return unsound(why, "has %u models, a level has from 1 to %u", header.object_count(), most);
+
+    const VisualPart models(details.open_chunk(1));
+    for (u32 id = 0; id < header.object_count(); ++id)
+    {
+        const VisualPart model(models ? models->open_chunk(id) : nullptr);
+        if (!model || !sound_detail(*model))
+            return unsound(why, "has no model %u of %u, or a broken one", id, header.object_count());
+    }
+
+    const VisualPart slots(details.open_chunk(2));
+    const u64 there = slots ? slots->length() / sizeof(DetailSlot) : 0;
+    const u64 places = u64(header.x_size()) * header.z_size();
+    if (!places || there < places)
+        return unsound(why, "has %llu slots for a grid of %u by %u", there, header.x_size(), header.z_size());
+    return true;
 }
 } // namespace xray::render
