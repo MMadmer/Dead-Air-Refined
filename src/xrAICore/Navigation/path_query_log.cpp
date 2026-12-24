@@ -45,10 +45,8 @@ u32 hash_of(const xr_vector<u32>& ids) { return _max(crc32(ids.data(), u32(ids.s
 
 void add(const CLevelGraph& graph, Query query, const xr_vector<u32>* path)
 {
-    const xr_vector<bool>& open = graph.access_mask();
     xr_vector<u32> closed;
-    for (auto at = std::find(open.begin(), open.end(), false); at != open.end(); at = std::find(at + 1, open.end(), false))
-        closed.push_back(u32(at - open.begin()));
+    graph.access_mask().for_closed([&](u32 id) { closed.push_back(id); });
     query.closed = closed.empty() ? 0 : hash_of(closed);
     query.path = path ? hash_of(*path) : 0;
 

@@ -39,6 +39,7 @@ class CLinks
 public:
     void build(xr_vector<SLink> links, u32 vertex_count);
     bool empty() const { return m_links.empty(); }
+    std::span<const SLink> all() const { return m_links; }
 
     // The links that lead from the node.
     std::span<const SLink> from(u32 vertex_id) const

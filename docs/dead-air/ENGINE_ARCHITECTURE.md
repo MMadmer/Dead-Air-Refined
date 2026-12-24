@@ -351,6 +351,13 @@ answer with the same paths. **A flyer, a crawler and a driver are combinations o
   see - with the nodes of the way. The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph;
   another space with nodes is another class, and what asks does not change. The air and the surfaces are made as somebody
   goes there and are asked otherwise (below).
+- **There is a way over the ground exactly when nodes lead there**, however far. A way is searched node by node; past the
+  nodes one search may see (`Nav::Query::AllowedVisits`) it is planned over the level's pieces (`LevelGraph::CPieces`): the
+  nodes of a cluster of 32 x 32 cells that reach each other inside of it, with the crossings between them. The plan is cut
+  into legs of clusters a search does see whole, and each is searched node by node. What is closed to the one who asks,
+  the links it goes by and steps that lead one way count in the plan as they do in a search. A goal on another island than
+  the start is refused without a search. The pieces are made as the level loads; where links change, the clusters there
+  are made anew before the next search.
 - `Nav::Profile` is what a creature is to the ways: its space and the kinds of links it goes by (`nav_links` of its
   section; none unless it says so).
 - `Nav::Service` holds the questions (`GameFrame::paths`). A creature has one `Nav::Agent` for each thing it asks for: it
