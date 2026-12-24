@@ -12,7 +12,7 @@
 #include "detail_path_manager_space.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_params.h"
 #include "ai_monster_space.h"
-#include "script_enum.h"
+#include "xrScriptEngine/script_enum.hpp"
 
 CScriptMovementAction::CScriptMovementAction(MonsterSpace::EScriptMonsterMoveAction tAct,
     CPatrolPathParams* tPatrolPathParams, float dist_to_end, MonsterSpace::EScriptMonsterSpeedParam speed_param)

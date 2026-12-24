@@ -589,12 +589,8 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize, DaTextureTai
             options.no_16bpp = true; // System isn't WDDM 1.2 compliant
         else if (i == 2)
             options.force_rgb = true; // Not even WDDM 1.1 compliant
-        else if (i == 3)
-            Msg("! Could not load texture [%s] after %d attempts", fn, i);
         else
-        {
-            NODEFAULT;
-        }
+            Msg("! Could not load texture [%s] after %d attempts", fn, i);
     }
 
     FS.r_close(S);

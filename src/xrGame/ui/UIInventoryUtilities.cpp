@@ -621,12 +621,9 @@ u32 InventoryUtilities::GetRelationColor(ALife::ERelationType relation)
 {
     switch (relation)
     {
-    case ALife::eRelationTypeFriend: return 0xff00ff00; break;
-    case ALife::eRelationTypeNeutral: return 0xffc0c0c0; break;
-    case ALife::eRelationTypeEnemy: return 0xffff0000; break;
-    default: NODEFAULT;
+    case ALife::eRelationTypeFriend: return 0xff00ff00;
+    case ALife::eRelationTypeEnemy:
+    case ALife::eRelationTypeWorstEnemy: return 0xffff0000;
+    default: return 0xffc0c0c0;
     }
-#ifdef DEBUG
-    return 0xffffffff;
-#endif
 }

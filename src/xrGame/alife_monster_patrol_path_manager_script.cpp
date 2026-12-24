@@ -10,7 +10,7 @@
 
 #include "alife_monster_patrol_path_manager.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
-#include "script_enum.h"
+#include "xrScriptEngine/script_enum.hpp"
 
 void CALifeMonsterPatrolPathManager::script_register(lua_State* luaState)
 {

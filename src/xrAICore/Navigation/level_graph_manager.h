@@ -6,7 +6,7 @@ namespace LevelGraph
 {
 class CLevelGraphManager
 {
-    CLevelVertex* m_nodes; // nodes array
+    CLevelVertex* m_nodes{}; // nodes array
     size_t m_vertex_count;
     bool m_compatibility_mode{};
 
@@ -104,8 +104,7 @@ public:
             break;
 
         default:
-            FATAL("Unsupported level graph version.");
-            NODEFAULT;
+            FATAL_F("Unsupported level graph version %u.", version);
         } // switch (version)
     }
 

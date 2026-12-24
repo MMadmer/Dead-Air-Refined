@@ -23,36 +23,12 @@ const xr_token hit_types_token[] =
 
 EHitType g_tfString2HitType(LPCSTR caHitType)
 {
-    if (!xr_stricmp(caHitType, "burn"))
-        return eHitTypeBurn;
-    if (!xr_stricmp(caHitType, "light_burn"))
-        return eHitTypeLightBurn;
-    if (!xr_stricmp(caHitType, "shock"))
-        return eHitTypeShock;
-    if (!xr_stricmp(caHitType, "strike"))
-        return eHitTypeStrike;
-    if (!xr_stricmp(caHitType, "wound"))
-        return eHitTypeWound;
-    if (!xr_stricmp(caHitType, "radiation"))
-        return eHitTypeRadiation;
-    if (!xr_stricmp(caHitType, "telepatic"))
-        return eHitTypeTelepatic;
-    if (!xr_stricmp(caHitType, "fire_wound"))
-        return eHitTypeFireWound;
-    if (!xr_stricmp(caHitType, "chemical_burn"))
-        return eHitTypeChemicalBurn;
-    if (!xr_stricmp(caHitType, "explosion"))
-        return eHitTypeExplosion;
-    if (!xr_stricmp(caHitType, "wound_2"))
-        return eHitTypeWound_2;
-    if (!xr_stricmp(caHitType, "physic_strike"))
-        return eHitTypePhysicStrike;
+    for (const xr_token* type = hit_types_token; type->name; ++type)
+        if (!xr_stricmp(caHitType, type->name))
+            return EHitType(type->id);
 
-    FATAL("Unsupported hit type!");
-    NODEFAULT;
-#ifdef DEBUG
+    FATAL_F("Unsupported hit type [%s]!", caHitType);
     return eHitTypeMax;
-#endif
 }
 
 pcstr g_cafHitType2String(EHitType tHitType)

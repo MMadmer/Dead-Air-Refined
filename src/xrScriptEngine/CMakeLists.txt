@@ -19,6 +19,7 @@ target_sources_grouped(
     Functor.hpp
     script_engine.cpp
     script_engine.hpp
+    script_enum.hpp
     script_function.cpp
     script_function.hpp
     script_call.hpp

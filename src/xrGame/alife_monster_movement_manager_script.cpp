@@ -12,7 +12,7 @@
 #include "alife_monster_movement_manager.h"
 #include "alife_monster_detail_path_manager.h"
 #include "alife_monster_patrol_path_manager.h"
-#include "script_enum.h"
+#include "xrScriptEngine/script_enum.hpp"
 
 void CALifeMonsterMovementManager::script_register(lua_State* luaState)
 {

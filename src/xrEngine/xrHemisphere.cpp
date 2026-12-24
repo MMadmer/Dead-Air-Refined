@@ -177,7 +177,7 @@ int xrHemisphereVertices(int quality, const Fvector*& verts)
         verts = hemi_3;
         break;
     default: // NO
-        NODEFAULT;
+        break;
     }
     return h_count;
 }
@@ -197,7 +197,7 @@ int xrHemisphereIndices(int quality, const u16*& indices)
         indices = hemi_2v;
         break;
     default: // NO
-        NODEFAULT;
+        break;
     }
     return h_count;
 }

@@ -14,6 +14,9 @@
 
 class CScriptGameObject;
 
+// Whether a script may ask for the sight by its number: a look at an object is given by the object itself.
+bool script_sight_known(pcstr method, SightManager::ESightType sight_type);
+
 class CScriptWatchAction : public CScriptAbstractAction
 {
 public:
