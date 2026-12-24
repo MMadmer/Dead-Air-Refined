@@ -20,74 +20,6 @@ void CChimera::Load(LPCSTR section)
 {
     inherited::Load(section);
 
-    anim().accel_load(section);
-    anim().accel_chain_add(eAnimWalkFwd, eAnimRun);
-    anim().accel_chain_add(eAnimWalkFwd, eAnimStandTurnLeft);
-    anim().accel_chain_add(eAnimWalkFwd, eAnimStandTurnRight);
-    anim().accel_chain_add(eAnimWalkDamaged, eAnimRunDamaged);
-
-    anim().AddReplacedAnim(&m_bDamaged, eAnimRun, eAnimRunDamaged);
-    anim().AddReplacedAnim(&m_bDamaged, eAnimWalkFwd, eAnimWalkDamaged);
-    anim().AddReplacedAnim(&m_bRunTurnLeft, eAnimRun, eAnimRunTurnLeft);
-    anim().AddReplacedAnim(&m_bRunTurnRight, eAnimRun, eAnimRunTurnRight);
-
-    SVelocityParam& velocity_none = move().get_velocity(MonsterMovement::eVelocityParameterIdle);
-    SVelocityParam& velocity_turn = move().get_velocity(MonsterMovement::eVelocityParameterStand);
-    SVelocityParam& velocity_walk = move().get_velocity(MonsterMovement::eVelocityParameterWalkNormal);
-    SVelocityParam& velocity_run = move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
-    SVelocityParam& velocity_walk_dmg = move().get_velocity(MonsterMovement::eVelocityParameterWalkDamaged);
-    SVelocityParam& velocity_run_dmg = move().get_velocity(MonsterMovement::eVelocityParameterRunDamaged);
-    SVelocityParam& velocity_steal = move().get_velocity(MonsterMovement::eVelocityParameterSteal);
-
-    m_velocity_rotate.Load(section, "Velocity_Rotate");
-    m_velocity_jump_start.Load(section, "Velocity_JumpStart");
-
-    anim().AddAnim(eAnimStandIdle, "stand_idle_", -1, &velocity_none, PS_STAND);
-
-    //@
-
-    anim().AddAnim(eAnimLieIdle, "stand_idle_", -1, &velocity_none, PS_LIE);
-    anim().AddAnim(eAnimSleep, "stand_idle_", -1, &velocity_none, PS_LIE);
-
-    anim().AddAnim(eAnimWalkFwd, "stand_walk_", -1, &velocity_walk, PS_STAND);
-    anim().AddAnim(eAnimStandTurnLeft, "stand_turn_ls_", -1, &velocity_turn, PS_STAND);
-    anim().AddAnim(eAnimStandTurnRight, "stand_turn_rs_", -1, &velocity_turn, PS_STAND);
-
-    anim().AddAnim(eAnimFastStandTurnLeft, "stand_run_turn_90_ls_", -1, &m_velocity_rotate, PS_STAND);
-    anim().AddAnim(eAnimFastStandTurnRight, "stand_run_turn_90_rs_", -1, &m_velocity_rotate, PS_STAND);
-
-    anim().AddAnim(eAnimWalkDamaged, "stand_walk_dmg_", -1, &velocity_walk_dmg, PS_STAND);
-    anim().AddAnim(eAnimRun, "stand_run_fwd_", -1, &velocity_run, PS_STAND);
-    anim().AddAnim(eAnimRunDamaged, "stand_run_dmg_", -1, &velocity_run_dmg, PS_STAND);
-    anim().AddAnim(eAnimCheckCorpse, "stand_check_corpse_", -1, &velocity_none, PS_STAND);
-    anim().AddAnim(eAnimEat, "stand_eat_", -1, &velocity_none, PS_STAND);
-    anim().AddAnim(eAnimAttack, "stand_idle_", -1, &velocity_turn, PS_STAND);
-
-    anim().AddAnim(eAnimLookAround, "stand_idle_", -1, &velocity_none, PS_STAND);
-    anim().AddAnim(eAnimSteal, "stand_walk_", -1, &velocity_steal, PS_STAND);
-    anim().AddAnim(eAnimPrepareAttack, "stand_agressive_idle_", -1, &velocity_none, PS_STAND);
-    anim().AddAnim(eAnimSteal, "stand_walk_", -1, &velocity_steal, PS_STAND);
-    anim().AddAnim(eAnimDie, "stand_idle_", -1, &velocity_none, PS_STAND);
-    anim().AddAnim(eAnimThreaten, "stand_idle_", -1, &velocity_none, PS_STAND);
-
-    anim().AddAnim(eAnimRunTurnLeft, "stand_run_turn_ls_", -1, &velocity_run, PS_STAND);
-    anim().AddAnim(eAnimRunTurnRight, "stand_run_turn_rs_", -1, &velocity_run, PS_STAND);
-
-    anim().AddAnim(eAnimUpperAttack, "jump_attack_", -1, &m_velocity_jump_start, PS_STAND);
-
-    // link action
-    anim().LinkAction(ACT_STAND_IDLE, eAnimStandIdle);
-    anim().LinkAction(ACT_SIT_IDLE, eAnimLieIdle);
-    anim().LinkAction(ACT_LIE_IDLE, eAnimLieIdle);
-    anim().LinkAction(ACT_WALK_FWD, eAnimWalkFwd);
-    anim().LinkAction(ACT_RUN, eAnimRun);
-    anim().LinkAction(ACT_EAT, eAnimEat);
-    anim().LinkAction(ACT_SLEEP, eAnimSleep);
-    anim().LinkAction(ACT_REST, eAnimLieIdle);
-    anim().LinkAction(ACT_ATTACK, eAnimAttack);
-    anim().LinkAction(ACT_STEAL, eAnimSteal);
-    anim().LinkAction(ACT_LOOK_AROUND, eAnimLookAround);
-
     m_attack_params.attack_radius = READ_IF_EXISTS(pSettings, r_float, section, "attack_radius", 10.f);
     m_attack_params.prepare_jump_timeout = READ_IF_EXISTS(pSettings, r_u32, section, "prepare_jump_timeout", 2000);
     m_attack_params.attack_jump_timeout = READ_IF_EXISTS(pSettings, r_u32, section, "attack_jump_timeout", 1000);
@@ -95,9 +27,6 @@ void CChimera::Load(LPCSTR section)
     m_attack_params.force_attack_distance = READ_IF_EXISTS(pSettings, r_float, section, "force_attack_distance", 8);
     m_attack_params.num_attack_jumps = READ_IF_EXISTS(pSettings, r_u32, section, "num_attack_jumps", 4);
     m_attack_params.num_prepare_jumps = READ_IF_EXISTS(pSettings, r_u32, section, "num_prepare_jumps", 2);
-#ifdef DEBUG
-    anim().accel_chain_test();
-#endif
 
     PostLoad(section);
 }

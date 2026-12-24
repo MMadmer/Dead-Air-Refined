@@ -21,9 +21,6 @@ private:
 
     using inherited = CBaseMonster;
 
-    SVelocityParam m_velocity_rotate;
-    SVelocityParam m_velocity_jump_start;
-
     struct attack_params
     {
         float attack_radius;

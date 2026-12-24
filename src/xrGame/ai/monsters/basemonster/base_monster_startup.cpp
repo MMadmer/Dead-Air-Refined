@@ -28,6 +28,7 @@
 #include "ai/monsters/ai_monster_squad.h"
 #include "ai/monsters/control_movement_base.h"
 #include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/creature_kind.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "ai/monsters/anti_aim_ability.h"
 
@@ -72,6 +73,8 @@ void CBaseMonster::Load(LPCSTR section)
     Brain->load(section);
 
     control().load(section);
+    anim().take(creature_kind(get_monster_class_name(), m_section).motions, section,
+        !pSettings->line_exist(section, "is_no_fx"));
 
     m_anomaly_detector->load(section);
     CoverMan->load();

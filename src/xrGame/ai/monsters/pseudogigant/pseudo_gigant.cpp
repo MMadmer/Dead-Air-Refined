@@ -33,63 +33,11 @@ void CPseudoGigant::Load(LPCSTR section)
 {
     inherited::Load(section);
 
-    anim().AddReplacedAnim(&m_bDamaged, eAnimRun, eAnimRunDamaged);
-    anim().AddReplacedAnim(&m_bDamaged, eAnimWalkFwd, eAnimWalkDamaged);
-
-    anim().accel_load(section);
-
     step_effector.time = pSettings->r_float(section, "step_effector_time");
     step_effector.amplitude = pSettings->r_float(section, "step_effector_amplitude");
     step_effector.period_number = pSettings->r_float(section, "step_effector_period_number");
 
-    SVelocityParam& velocity_none = move().get_velocity(MonsterMovement::eVelocityParameterIdle);
-    SVelocityParam& velocity_turn = move().get_velocity(MonsterMovement::eVelocityParameterStand);
-    SVelocityParam& velocity_walk = move().get_velocity(MonsterMovement::eVelocityParameterWalkNormal);
-    SVelocityParam& velocity_walk_dmg = move().get_velocity(MonsterMovement::eVelocityParameterWalkDamaged);
-    SVelocityParam& velocity_steal = move().get_velocity(MonsterMovement::eVelocityParameterSteal);
-
-    const SAnimItem::Effects fxs{ "fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r" };
-
-    anim().AddAnim(eAnimStandIdle, "stand_idle_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimStandTurnLeft, "stand_turn_ls_", -1, &velocity_turn, PS_STAND, fxs);
-    anim().AddAnim(eAnimStandTurnRight, "stand_turn_rs_", -1, &velocity_turn, PS_STAND, fxs);
-    anim().AddAnim(eAnimLieIdle, "stand_sleep_", -1, &velocity_none, PS_LIE, fxs);
-    anim().AddAnim(eAnimSitIdle, "sit_idle_", -1, &velocity_none, PS_SIT, fxs);
-    anim().AddAnim(eAnimSleep, "stand_sleep_", -1, &velocity_none, PS_LIE, fxs);
-    anim().AddAnim(eAnimWalkFwd, "stand_walk_fwd_", -1, &velocity_walk, PS_STAND, fxs);
-    anim().AddAnim(eAnimWalkDamaged, "stand_walk_fwd_dmg_", -1, &velocity_walk_dmg, PS_STAND, fxs);
-    anim().AddAnim(eAnimRun, "stand_walk_fwd_", -1, &velocity_walk, PS_STAND, fxs);
-    anim().AddAnim(eAnimRunDamaged, "stand_walk_fwd_dmg_", -1, &velocity_walk_dmg, PS_STAND, fxs);
-    anim().AddAnim(eAnimEat, "stand_eat_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimAttack, "stand_attack_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimLookAround, "stand_idle_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimSteal, "stand_steal_", -1, &velocity_steal, PS_STAND, fxs);
-    anim().AddAnim(eAnimDie, "stand_idle_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimStandLieDown, "stand_lie_down_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimLieToSleep, "lie_to_sleep_", -1, &velocity_none, PS_LIE, fxs);
-
-    anim().LinkAction(ACT_STAND_IDLE, eAnimStandIdle);
-    anim().LinkAction(ACT_SIT_IDLE, eAnimSitIdle);
-    anim().LinkAction(ACT_LIE_IDLE, eAnimLieIdle);
-    anim().LinkAction(ACT_WALK_FWD, eAnimWalkFwd);
-    anim().LinkAction(ACT_WALK_BKWD, eAnimWalkFwd);
-    anim().LinkAction(ACT_RUN, eAnimRun);
-    anim().LinkAction(ACT_EAT, eAnimEat);
-    anim().LinkAction(ACT_SLEEP, eAnimSleep);
-    anim().LinkAction(ACT_REST, eAnimSleep);
-    anim().LinkAction(ACT_DRAG, eAnimWalkFwd);
-    anim().LinkAction(ACT_ATTACK, eAnimAttack);
-    anim().LinkAction(ACT_STEAL, eAnimSteal);
-    anim().LinkAction(ACT_LOOK_AROUND, eAnimStandIdle);
-
     // define transitions
-    anim().AddTransition(eAnimStandLieDown, eAnimSleep, eAnimLieToSleep, false);
-    anim().AddTransition(PS_STAND, eAnimSleep, eAnimStandLieDown, true);
-    anim().AddTransition(PS_STAND, PS_LIE, eAnimStandLieDown, false);
-
-#ifdef DEBUG
-    anim().accel_chain_test();
-#endif
 
     // Load psi postprocess --------------------------------------------------------
     LPCSTR ppi_section = pSettings->r_string(section, "threaten_effector");

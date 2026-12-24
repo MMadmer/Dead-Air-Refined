@@ -108,7 +108,7 @@ void CControlAnimationBase::SelectAnimation()
         action = m_object->control().path_builder().waits() ? ACT_STAND_IDLE : GetActionFromPath();
     }
 
-    cur_anim_info().set_motion(m_tMotions[action].anim);
+    cur_anim_info().set_motion(motion_of(action));
 
     m_object->CheckSpecParams(spec_params);
 

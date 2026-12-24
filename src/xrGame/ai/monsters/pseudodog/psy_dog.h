@@ -41,7 +41,7 @@ public:
     void Think() override;
     xr_unique_ptr<CMonsterBrain> make_brain() override;
 
-    pcstr get_monster_class_name() override { return "psydog"; }
+    pcstr get_monster_class_name() override { return "psy_dog"; }
     u8 get_phantoms_count();
     bool must_hide() { return get_phantoms_count() < m_min_phantoms_count; }
 

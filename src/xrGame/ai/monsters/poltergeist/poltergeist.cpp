@@ -45,58 +45,10 @@ void CPoltergeist::Load(LPCSTR section)
 {
     inherited::Load(section);
 
-    anim().accel_load(section);
-    anim().accel_chain_add(eAnimWalkFwd, eAnimRun);
-
     invisible_vel.set(pSettings->r_float(section, "Velocity_Invisible_Linear"),
         pSettings->r_float(section, "Velocity_Invisible_Angular"));
     movement().detail().add_velocity(MonsterMovement::eVelocityParameterInvisible,
         CDetailPathManager::STravelParams(invisible_vel.linear, invisible_vel.angular));
-
-    anim().AddReplacedAnim(&m_bDamaged, eAnimWalkFwd, eAnimWalkDamaged);
-    anim().AddReplacedAnim(&m_bDamaged, eAnimRun, eAnimRunDamaged);
-
-    SVelocityParam& velocity_none = move().get_velocity(MonsterMovement::eVelocityParameterIdle);
-    SVelocityParam& velocity_turn = move().get_velocity(MonsterMovement::eVelocityParameterStand);
-    SVelocityParam& velocity_walk = move().get_velocity(MonsterMovement::eVelocityParameterWalkNormal);
-    SVelocityParam& velocity_run = move().get_velocity(MonsterMovement::eVelocityParameterRunNormal);
-    SVelocityParam& velocity_walk_dmg = move().get_velocity(MonsterMovement::eVelocityParameterWalkDamaged);
-    SVelocityParam& velocity_run_dmg = move().get_velocity(MonsterMovement::eVelocityParameterRunDamaged);
-
-    const SAnimItem::Effects fxs{ "fx_stand_f", "fx_stand_b", "fx_stand_l", "fx_stand_r" };
-
-    anim().AddAnim(eAnimStandIdle, "stand_idle_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimStandTurnLeft, "stand_turn_ls_", -1, &velocity_turn, PS_STAND, fxs);
-    anim().AddAnim(eAnimStandTurnRight, "stand_turn_rs_", -1, &velocity_turn, PS_STAND, fxs);
-    anim().AddAnim(eAnimWalkFwd, "stand_walk_fwd_", -1, &velocity_walk, PS_STAND, fxs);
-    anim().AddAnim(eAnimRun, "stand_run_fwd_", -1, &velocity_run, PS_STAND, fxs);
-    anim().AddAnim(eAnimAttack, "stand_attack_", -1, &velocity_turn, PS_STAND, fxs);
-    anim().AddAnim(eAnimDie, "stand_idle_", 0, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimMiscAction_00, "fall_down_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimMiscAction_01, "fly_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimCheckCorpse, "stand_check_corpse_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimEat, "stand_eat_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimLookAround, "stand_look_around_", -1, &velocity_none, PS_STAND, fxs);
-    anim().AddAnim(eAnimWalkDamaged, "stand_walk_dmg_", -1, &velocity_walk_dmg, PS_STAND, fxs);
-    anim().AddAnim(eAnimRunDamaged, "stand_walk_dmg_", -1, &velocity_run_dmg, PS_STAND, fxs);
-
-    anim().LinkAction(ACT_STAND_IDLE, eAnimStandIdle);
-    anim().LinkAction(ACT_SIT_IDLE, eAnimStandIdle);
-    anim().LinkAction(ACT_LIE_IDLE, eAnimStandIdle);
-    anim().LinkAction(ACT_WALK_FWD, eAnimWalkFwd);
-    anim().LinkAction(ACT_WALK_BKWD, eAnimWalkFwd);
-    anim().LinkAction(ACT_RUN, eAnimRun);
-    anim().LinkAction(ACT_EAT, eAnimEat);
-    anim().LinkAction(ACT_SLEEP, eAnimStandIdle);
-    anim().LinkAction(ACT_REST, eAnimStandIdle);
-    anim().LinkAction(ACT_DRAG, eAnimStandIdle);
-    anim().LinkAction(ACT_ATTACK, eAnimAttack);
-    anim().LinkAction(ACT_STEAL, eAnimWalkFwd);
-    anim().LinkAction(ACT_LOOK_AROUND, eAnimLookAround);
-
-#ifdef DEBUG
-    anim().accel_chain_test();
-#endif
 
     m_height_change_velocity = READ_IF_EXISTS(pSettings, r_float, section, "Height_Change_Velocity", 0.5f);
     m_height_change_min_time = READ_IF_EXISTS(pSettings, r_u32, section, "Height_Change_Min_Time", 3000);

@@ -1549,6 +1549,10 @@ target_sources(xrGame PRIVATE
     ai/monsters/control_threaten.h
     ai/monsters/corpse_cover.cpp
     ai/monsters/corpse_cover.h
+    ai/monsters/creature_kind.cpp
+    ai/monsters/creature_kind.h
+    ai/monsters/creature_rows.cpp
+    ai/monsters/creature_rows.h
     ai/monsters/energy_holder.cpp
     ai/monsters/energy_holder.h
     ai/monsters/invisibility.cpp
@@ -1586,6 +1590,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/monster_sound_memory.cpp
     ai/monsters/monster_sound_memory.h
     ai/monsters/monster_velocity_space.h
+    ai/monsters/motion_set.cpp
+    ai/monsters/motion_set.h
     ai/monsters/pack.cpp
     ai/monsters/pack.h
     ai/monsters/psy_aura.cpp

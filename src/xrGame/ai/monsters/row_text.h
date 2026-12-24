@@ -19,6 +19,14 @@ struct Row
     pcstr words;
 };
 
+// What a reader says of a row: it is not one of its rows, it was taken, or a mistake of its author stands in it.
+enum class Reading : u8
+{
+    Foreign,
+    Taken,
+    Mistaken,
+};
+
 std::string_view trimmed(std::string_view text);
 // Cuts the part before `separator` off the text.
 std::string_view next(std::string_view& text, char separator);
