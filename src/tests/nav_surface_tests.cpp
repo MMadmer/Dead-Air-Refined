@@ -5,6 +5,7 @@
 // ways over them. Some of the levels are made of boxes, the others are the game's.
 #include "xrGame/StdAfx.h"
 
+#include "boxed_level.h"
 #include "check.h"
 #include "level_collision.h"
 #include "nav_level.h"
@@ -16,7 +17,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
-#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -27,27 +27,13 @@ namespace
 {
 using Nav::Outcome, Nav::Surfel, Nav::SurfaceCell, Nav::SurfaceLink, Nav::SurfacePlace, Nav::SurfaceSpace, Nav::SurfaceTile,
     Nav::SurfaceTriangle;
+using tests::BoxedLevel, tests::Crawler, tests::find_way, tests::make_wanted, tests::Roomy, tests::Source;
 
-constexpr float Crawler = .4f; // the radius of a body
-constexpr size_t Roomy = 256u << 20;
 constexpr Fvector UpThere{0.f, 1.f, 0.f};
 // The surfaces are made with four fifths of a body: what is held to them is a hair thinner.
 constexpr float OnLink = .79f;
 // Over an edge the body leans before it is there.
 constexpr float OnLine = .6f;
-
-using Faces = std::vector<SurfaceTriangle>;
-using Source = std::function<Faces(const Fbox&)>;
-
-// Makes what has been asked for. False: nothing has.
-bool make_wanted(SurfaceSpace& space, const Source& level)
-{
-    xr_vector<u32> wanted;
-    space.take_wanted(wanted);
-    for (const u32 tile : wanted)
-        space.adopt(tile, space.make(tile, level(space.box_of(tile))));
-    return !wanted.empty();
-}
 
 bool is_free(const Source& level, const Fvector& from, const Fvector& to, const float radius)
 {
@@ -199,167 +185,18 @@ public:
     }
 };
 
-// The search as the game goes on with it, frame by frame.
-Outcome find_way(SurfaceSpace& space, const Source& level, const Nav::SurfaceFloor& floor, const SurfacePlace& from,
-    const SurfacePlace& to, xr_vector<Nav::PathPoint>& line, const Nav::SurfaceTaste& taste = {}, double* const spent = nullptr)
+// All of the surfaces of a level of boxes.
+Surfaces surfaces_of(BoxedLevel& town)
 {
-    Nav::SurfaceSearch search;
-    search.begin(space, floor, taste, from, to);
-    Outcome outcome = Outcome::More;
-    for (u32 slice = 0; outcome == Outcome::More && slice < 1000; ++slice)
-    {
-        make_wanted(space, level);
-        const tests::Stopwatch watch;
-        outcome = search.go_on();
-        if (spent)
-            *spent += watch.ms();
-    }
-    line = search.line();
-    return outcome;
+    constexpr s32 side = SurfaceTile::Side;
+    const SurfaceSpace& space = town.space;
+    std::vector<u32> tiles;
+    for (s32 y = 0; space.tile_at({0, y, 0}) != SurfaceSpace::None; y += side)
+        for (s32 z = 0; space.tile_at({0, 0, z}) != SurfaceSpace::None; z += side)
+            for (s32 x = 0; space.tile_at({x, 0, 0}) != SurfaceSpace::None; x += side)
+                tiles.push_back(space.tile_at({x, y, z}));
+    return Surfaces(town.space, town.level, tiles);
 }
-
-// ---- A level of boxes ----
-
-// The ground of a level of boxes: nodes on the plane y = 0 wherever nothing stands on it.
-class BoxedFloor final : public Nav::SurfaceFloor
-{
-public:
-    static constexpr float Side = .7f;
-    static constexpr s32 Row = 64;
-
-    std::vector<bool> there = std::vector<bool>(size_t(Row) * Row, true);
-    std::vector<bool> open = there;
-    bool open_above{true};
-
-    // No nodes there.
-    void take(const Fvector& low, const Fvector& high)
-    {
-        for (u32 node = 0; node < there.size(); ++node)
-            if (const Fvector place = place_of(node); place.x > low.x && place.x < high.x && place.z > low.z && place.z < high.z)
-                there[node] = false;
-    }
-
-    u32 node_under(const Fvector& place) const override
-    {
-        const s32 x = iFloor(place.x / Side) + Row / 2, z = iFloor(place.z / Side) + Row / 2;
-        return node_at(x, z);
-    }
-    Fvector place_of(const u32 node) const override
-    {
-        return {(float(node % Row) - Row / 2 + .5f) * Side, 0.f, (float(node / Row) - Row / 2 + .5f) * Side};
-    }
-    float height(u32, const Fvector&) const override { return 0.f; }
-    Neighbours neighbours(const u32 node) const override
-    {
-        const s32 x = s32(node % Row), z = s32(node / Row);
-        return {node_at(x - 1, z), node_at(x, z + 1), node_at(x + 1, z), node_at(x, z - 1)};
-    }
-    float cell() const override { return Side; }
-    bool is_open(const u32 node) const override { return open[node]; }
-    bool is_open_above(u32) const override { return open_above; }
-
-    bool go_straight(const u32 from_node, const Fvector& from, const u32 to_node, const Fvector& to,
-        xr_vector<Nav::PathPoint>& points) const override
-    {
-        const s32 pieces = std::max(s32(from.distance_to(to) / .1f), 1);
-        u32 at = from_node;
-        for (s32 i = 1; i <= pieces; ++i)
-        {
-            at = node_under(Fvector().lerp(from, to, float(i) / float(pieces)));
-            if (at == None || !is_open(at))
-                return false;
-        }
-        points.push_back({to, at, 0});
-        return at == to_node;
-    }
-
-private:
-    u32 node_at(const s32 x, const s32 z) const
-    {
-        const u32 node = u32(z * Row + x);
-        return x >= 0 && x < Row && z >= 0 && z < Row && there[node] ? node : None;
-    }
-};
-
-struct BoxedLevel
-{
-    Faces faces;
-    BoxedFloor floor;
-    SurfaceSpace space;
-    const Source level = [this](const Fbox& box) {
-        Faces inside;
-        for (const SurfaceTriangle& face : faces)
-        {
-            Fbox bounds;
-            bounds.invalidate();
-            for (const Fvector& place : face)
-                bounds.modify(place);
-            if (bounds.intersect(box))
-                inside.push_back(face);
-        }
-        return inside;
-    };
-
-    explicit BoxedLevel(const float radius = Crawler, const size_t room = Roomy) : space(all(), radius, room) {}
-
-    static Fbox all()
-    {
-        Fbox box;
-        box.set(-22.f, -1.f, -22.f, 22.f, 12.f, 22.f);
-        return box;
-    }
-
-    // Its faces look out of it, or into it.
-    void box(const Fvector& low, const Fvector& high, const bool inside_out = false)
-    {
-        const auto corner = [&](const u32 i) {
-            return Fvector{i & 1 ? high.x : low.x, i & 2 ? high.y : low.y, i & 4 ? high.z : low.z};
-        };
-        const Fvector middle = (low + high) * .5f;
-        constexpr u32 sides[6][4]{{0, 1, 3, 2}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 3, 7, 5}};
-        for (const auto& [a, b, c, d] : sides)
-        {
-            const u32 halves[2][3]{{a, b, c}, {a, c, d}};
-            for (const auto& [i, j, k] : halves)
-            {
-                SurfaceTriangle face{corner(i), corner(j), corner(k)};
-                const bool out = Fvector().mknormal(face[0], face[1], face[2]).dotproduct(face[0] - middle) > 0.f;
-                if (out == inside_out)
-                    std::swap(face[1], face[2]);
-                faces.push_back(face);
-            }
-        }
-    }
-    void ground()
-    {
-        constexpr Fvector corners[]{{-22.f, 0.f, -22.f}, {-22.f, 0.f, 22.f}, {22.f, 0.f, 22.f}, {22.f, 0.f, -22.f}};
-        faces.push_back({corners[0], corners[1], corners[2]});
-        faces.push_back({corners[0], corners[2], corners[3]});
-    }
-    // What stands on the ground: nobody walks there.
-    void building(const Fvector& low, const Fvector& high)
-    {
-        box(low, high);
-        floor.take(low - Fvector{Crawler, 0.f, Crawler}, high + Fvector{Crawler, 0.f, Crawler});
-    }
-
-    // All of them.
-    Surfaces surfaces()
-    {
-        constexpr s32 side = SurfaceTile::Side;
-        std::vector<u32> tiles;
-        for (s32 y = 0; space.tile_at({0, y, 0}) != SurfaceSpace::None; y += side)
-            for (s32 z = 0; space.tile_at({0, 0, z}) != SurfaceSpace::None; z += side)
-                for (s32 x = 0; space.tile_at({x, 0, 0}) != SurfaceSpace::None; x += side)
-                    tiles.push_back(space.tile_at({x, y, z}));
-        return Surfaces(space, level, tiles);
-    }
-
-    Outcome find(const SurfacePlace& from, const SurfacePlace& to, xr_vector<Nav::PathPoint>& line, const Nav::SurfaceTaste& taste = {})
-    {
-        return find_way(space, level, floor, from, to, line, taste);
-    }
-};
 
 // Whether a body gets along what of a line leads over surfaces; the ground is the matter of its nodes.
 bool is_way(const Source& level, const xr_vector<Nav::PathPoint>& line, const float radius)
@@ -426,7 +263,7 @@ TEST(nav_surface, a_room_is_one_surface)
 {
     BoxedLevel room;
     room.box({-3.1f, 0.2f, -3.3f}, {3.4f, 4.3f, 3.2f}, true);
-    const Surfaces surfaces = room.surfaces();
+    const Surfaces surfaces = surfaces_of(room);
     const std::optional<Spot> floor = surfaces.nearest({0.f, .2f, 0.f}, UpThere);
     CHECK(floor.has_value());
     if (!floor)
@@ -450,7 +287,7 @@ TEST(nav_surface, a_house_is_climbed_to_its_roof)
     BoxedLevel town;
     town.ground();
     town.building({-3.2f, 0.f, -2.9f}, {3.1f, 5.3f, 3.3f});
-    const Surfaces surfaces = town.surfaces();
+    const Surfaces surfaces = surfaces_of(town);
     const std::optional<Spot> ground = surfaces.nearest({10.f, 0.f, 0.f}, UpThere);
     CHECK(ground.has_value());
     if (!ground)
@@ -484,7 +321,7 @@ TEST(nav_surface, a_sheet_is_gone_round)
     constexpr u32 sheet[][3]{{0, 1, 2}, {0, 2, 3}, {0, 2, 1}, {0, 3, 2}};
     for (const auto& [a, b, c] : sheet)
         yard.faces.push_back({corners[a], corners[b], corners[c]});
-    const Surfaces surfaces = yard.surfaces();
+    const Surfaces surfaces = surfaces_of(yard);
     const std::optional<Spot> one = surfaces.nearest({0.f, 1.5f, 0.f}, {1.f, 0.f, 0.f}), other = surfaces.nearest({0.f, 1.5f, 0.f}, {-1.f, 0.f, 0.f});
     CHECK(one && other);
     if (!one || !other)
@@ -508,7 +345,7 @@ TEST(nav_surface, a_step_is_stepped_on)
     BoxedLevel yard;
     yard.ground();
     yard.box({-2.1f, 0.f, -2.2f}, {2.2f, .45f, 2.3f});
-    const Surfaces surfaces = yard.surfaces();
+    const Surfaces surfaces = surfaces_of(yard);
     const std::optional<Spot> top = surfaces.nearest({0.f, .45f, 0.f}, UpThere), ground = surfaces.nearest({8.f, 0.f, 0.f}, UpThere);
     CHECK(top && ground);
     if (!top || !ground)
@@ -526,7 +363,7 @@ TEST(nav_surface, a_gap_lets_the_thin_through)
         yard.ground();
         yard.box({-6.f, 0.f, -gap - 4.f}, {6.f, 6.f, -gap});
         yard.box({-6.f, 0.f, gap}, {6.f, 6.f, gap + 4.f});
-        const Surfaces surfaces = yard.surfaces();
+        const Surfaces surfaces = surfaces_of(yard);
         u32 count = 0;
         surfaces.each([&](const Spot& spot) {
             const Fvector& place = surfaces.at(spot).position;
@@ -549,7 +386,7 @@ TEST(nav_surface, tiles_agree_on_their_borders)
         const Fvector low{random(-20.f, 17.f), random(-.5f, 3.f), random(-20.f, 17.f)};
         town.box(low, low + Fvector{random(.4f, 6.f), random(.3f, 6.f), random(.4f, 6.f)});
     }
-    const Surfaces surfaces = town.surfaces();
+    const Surfaces surfaces = surfaces_of(town);
     CHECK(surfaces.size() > 3);
     u32 across = 0;
     surfaces.each([&](const Spot& spot) {
@@ -567,7 +404,7 @@ TEST(nav_surface, a_surfel_knows_what_is_under_it)
     yard.ground();
     yard.box({-3.f, 4.f, -3.f}, {3.f, 5.f, 3.f}); // a slab in the air
     yard.box({8.f, 9.f, -3.f}, {14.f, 10.f, 3.f}); // and one too high
-    const Surfaces surfaces = yard.surfaces();
+    const Surfaces surfaces = surfaces_of(yard);
     const Fvector down{0.f, -1.f, 0.f};
     const std::optional<Spot> low = surfaces.nearest({0.f, 4.f, 0.f}, down), high = surfaces.nearest({11.f, 9.f, 0.f}, down);
     CHECK(low && high);

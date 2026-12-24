@@ -70,12 +70,17 @@ Fvector Leap::up(const float time) const
     {
         if (cosine > 0.f)
             return end;
-        // Over onto its back it rolls about the way it goes.
-        Fvector ahead = Fvector().sub(m_to.position, m_from.position);
-        ahead.mad(begin, -ahead.dotproduct(begin));
-        if (ahead.square_magnitude() < 1e-6f)
-            ahead.crossproduct(begin, std::abs(begin.x) < .7f ? Fvector{1.f, 0.f, 0.f} : Fvector{0.f, 0.f, 1.f});
-        across.crossproduct(ahead, begin);
+        // From a wall to the one across it has its feet down half-way; over onto its back it rolls about the way it goes.
+        if (std::abs(begin.y) < .7f)
+            across = Fvector().mad(Fvector{0.f, 1.f, 0.f}, begin, -begin.y);
+        else
+        {
+            Fvector ahead = Fvector().sub(m_to.position, m_from.position);
+            ahead.mad(begin, -ahead.dotproduct(begin));
+            if (ahead.square_magnitude() < 1e-6f)
+                ahead.crossproduct(begin, Fvector{1.f, 0.f, 0.f});
+            across.crossproduct(ahead, begin);
+        }
     }
     across.normalize();
     const float angle = share * std::acos(cosine);
