@@ -47,7 +47,7 @@ private:
 TEST(nav, tiles_are_made_in_the_order_they_are_asked_for)
 {
     IntTiles store(8, Nav::AnyRoom);
-    for (const u32 tile : {5, 3, 5, 1})
+    for (const u32 tile : {5u, 3u, 5u, 1u})
         CHECK(!store.look(tile));
     xr_vector<u32> tiles;
     store.take_wanted(tiles, 2);
