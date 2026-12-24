@@ -5,6 +5,7 @@
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "PhraseDialogDefs.h"
+#include "xrEngine/ObjectRef.h"
 
 class CActor;
 class CInventoryOwner;
@@ -37,8 +38,6 @@ public:
     void Update() override;
 
     void Show(bool status) override;
-
-    void net_Relcase(IGameObject* object);
 
     void Stop(); // deffered
     void StopTalk();
@@ -78,6 +77,10 @@ protected:
 
     CPhraseDialogManager* m_pOurDialogManager;
     CPhraseDialogManager* m_pOthersDialogManager;
+
+    // The partner may be released in the middle of the talk (a script, an offline switch).
+    ObjectWatch m_partner;
+    void PartnerGone(IGameObject*);
 
     bool m_bNeedToUpdateQuestions;
 

@@ -28,7 +28,7 @@ Flags32 ph_dbg_draw_mask1;
 bool draw_frame = false;
 
 string64 s_dbg_trace_obj_name = "none";
-IGameObject* trace_object = nullptr;
+static ObjectRef<IGameObject> trace_object;
 u32 dbg_bodies_num = 0;
 u32 dbg_joints_num = 0;
 u32 dbg_islands_num = 0;
@@ -858,15 +858,10 @@ public:
     cphdebug_impl() { ph_debug_render = this; }
 } ph_debug_render_impl;
 
-void DBG_PH_NetRelcase(IGameObject* obj)
-{
-    if (trace_object == obj)
-        trace_object = nullptr;
-}
 
 static bool is_trace_obj(IPhysicsShellHolder* obj)
 {
-    return trace_object && smart_cast<IGameObject*>(obj) == trace_object;
+    return trace_object && trace_object == smart_cast<IGameObject*>(obj);
 }
 
 void DBG_ObjBeforeCollision(IPhysicsShellHolder* obj)

@@ -101,7 +101,7 @@ public:
     [[nodiscard]] bool has_voice() const { return place != NO_PLACE; }
     // The room is heard on what sounds in the world, a weapon in the player's hands among it; music and the interface
     // are in no room.
-    [[nodiscard]] bool in_room() const { return !b2D || (owner_data->g_object && owner_data->s_type != st_Music); }
+    [[nodiscard]] bool in_room() const;
     // It came to its end by itself: the voice still has the last of it to play.
     [[nodiscard]] bool ended() const { return !isPlaying() && m_place >= m_length; }
     // Seconds for which the listener still hears what has been stopped.

@@ -198,9 +198,9 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
         return;
     if (!S)
         return;
-    if (S->g_object && S->g_object->getDestroy())
+    if (const IGameObject* owner = g_objects.find(S->g_object); owner && owner->getDestroy())
     {
-        S->g_object = nullptr;
+        S->g_object = {};
         return;
     }
     if (!S->feedback)
@@ -270,7 +270,7 @@ void IGame_Level::SoundEvent_Dispatch()
         Feel::Sound* dest = D.dest;
         if (dest && D.source->feedback)
         {
-            dest->feel_sound_new(D.source->g_object, D.source->g_type, D.source->g_userdata,
+            dest->feel_sound_new(g_objects.find(D.source->g_object), D.source->g_type, D.source->g_userdata,
                 D.source->feedback->is_2D() ? Device.vCameraPosition : D.source->feedback->get_params()->position,
                 D.power);
         }

@@ -95,13 +95,6 @@ void CGameUI::OnUIReset()
     ReinitDialogs();
 }
 
-void CGameUI::net_Relcase(IGameObject* object)
-{
-    if (TalkMenu)
-        TalkMenu->net_Relcase(object);
-    if (ActorMenu)
-        ActorMenu->net_Relcase(object);
-}
 
 void CGameUI::OnFrame()
 {

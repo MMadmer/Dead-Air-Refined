@@ -54,6 +54,7 @@ void CUITalkWnd::InitTalkDialog()
 
     m_pOurDialogManager = smart_cast<CPhraseDialogManager*>(m_pOurInvOwner);
     m_pOthersDialogManager = smart_cast<CPhraseDialogManager*>(m_pOthersInvOwner);
+    m_partner.set(m_pOthersInvOwner->cast_game_object(), MakeDelegate<&CUITalkWnd::PartnerGone>(this));
 
     //имена собеседников
     UITalkDialogWnd->UICharacterInfoLeft.InitCharacter(m_pOurInvOwner->object_id());
@@ -499,14 +500,9 @@ void CUITalkWnd::AddIconedMessage(pcstr text, pcstr texture_name, Frect texture_
     UITalkDialogWnd->AddIconedAnswer(text, texture_name, texture_rect, templ_name);
 }
 
-// The partner may be released in the middle of the talk (a script, an offline switch).
-void CUITalkWnd::net_Relcase(IGameObject* object)
+void CUITalkWnd::PartnerGone(IGameObject*)
 {
-    if (!m_pOthersInvOwner || smart_cast<CInventoryOwner*>(object) != m_pOthersInvOwner)
-        return;
-
-    if (IsShown())
-        StopTalk();
+    StopTalk();
     m_pOthersInvOwner = nullptr;
     m_pOthersDialogManager = nullptr;
 }

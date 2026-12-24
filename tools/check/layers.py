@@ -48,9 +48,9 @@ MODULES = [
 # From the module all stand on to the ones nothing stands on.
 ORDER = [
     "xrNet", "xrContentSync",                                                                  # platform: without the engine
-    "xrCore", "Include",                                                                       # base and platform
+    "xrCore", "Include", "world",                                                              # base and platform
     "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices",      # services
-    "xrCDB", "world",                                                                          # scene
+    "xrCDB",                                                                                   # scene
     "animation", "xrParticles", "xrNav", "xrAICore", "xrPhysics",                              # simulation
     "xrEngine",                                                                                # kernel
     "weather",                                                                                 # world

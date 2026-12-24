@@ -169,7 +169,12 @@ void CSoundRender_Emitter::stop(bool isDeffered)
         release_owner();
 }
 
-bool CSoundRender_Emitter::heard_by_the_world() const { return owner_data->g_type && owner_data->g_object; }
+bool CSoundRender_Emitter::heard_by_the_world() const { return owner_data->g_type && SoundRender->owned(*owner_data); }
+
+bool CSoundRender_Emitter::in_room() const
+{
+    return !b2D || (owner_data->s_type != st_Music && SoundRender->owned(*owner_data));
+}
 
 void CSoundRender_Emitter::propagate()
 {

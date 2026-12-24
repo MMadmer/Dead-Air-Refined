@@ -9,7 +9,6 @@
 #include "xrCore/Hitches.h"
 #include "xrCore/net_utils.h"
 
-#include "CustomHUD.h"
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
 
@@ -305,15 +304,9 @@ void CObjectList::DestroyFirst(const size_t count)
     if (g_pGamePersistent)
         g_pGamePersistent->OnObjectsRelcaseBatchComplete();
 
-    for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
-        g_pGameLevel->Sound->object_relcase(*destroyed);
-
     for (IGameObject* destroyed : m_destroying)
         if (net_Find(destroyed->ID()) == destroyed)
             g_objects.tell(destroyed->ID(), destroyed);
-
-    for (IGameObject* destroyed : m_destroying)
-        g_pGameLevel->pHUD->net_Relcase(destroyed);
 
     for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
     {

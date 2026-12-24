@@ -6,6 +6,7 @@
 #include "xrUICore/Hint/UIHint.h"
 #include "UIActorMenuTools.h"
 #include "UICellItem.h"
+#include "xrEngine/ObjectRef.h"
 
 class CUICharacterInfo;
 class CUIDragDropListEx;
@@ -128,6 +129,8 @@ protected:
     CInventoryOwner* m_pActorInvOwner{};
     CInventoryOwner* m_pPartnerInvOwner{};
     CInventoryBox* m_pInvBox{};
+    ObjectWatch m_partner; // the menu is closed when who it is open with goes
+    ObjectWatch m_box;
 
     CTrade* m_actor_trade{};
     CTrade* m_partner_trade{};
@@ -251,7 +254,6 @@ public:
     void SetActor(CInventoryOwner* io);
     void SetPartner(CInventoryOwner* io);
     CInventoryOwner* GetPartner() { return m_pPartnerInvOwner; };
-    void net_Relcase(IGameObject* object);
     void SetInvBox(CInventoryBox* box);
     CInventoryBox* GetInvBox() { return m_pInvBox; };
     // Whose things are looked through: a body's or a box's.
@@ -259,6 +261,9 @@ public:
     // dar_ui_open trade: the partner may stand anywhere until the menu closes
     void SetDistanceExempt(bool exempt) { m_distanceExempt = exempt; }
 private:
+    void PartnerGone(IGameObject*);
+    void BoxGone(IGameObject*);
+
     bool m_distanceExempt{};
     void PropertiesBoxForSlots(PIItem item, bool& b_show);
     void PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, bool& b_show);

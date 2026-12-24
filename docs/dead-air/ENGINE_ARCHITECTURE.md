@@ -39,10 +39,10 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 
 | Layer | Modules | Holds |
 |---|---|---|
-| base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log), `src/Include` (the faces the renderer shows to those below it) | jobs, arenas, handles, clocks, random streams |
+| base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log), `src/Include` (the faces the renderer shows to those below it), `src/Common/world` (the contracts of section 5) | jobs, arenas, handles, clocks, random streams |
 | platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
 | services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
-| scene | `xrCDB` (static collision, the spatial index, sectors), `src/Common/world` (the contracts of section 5) | where things are |
+| scene | `xrCDB` (static collision, the spatial index, sectors) | where things are |
 | simulation | `xrPhysics`, `xrAnimation` (in `xrCore/Animation` until it is moved), `xrNav` / `xrAICore`, `xrParticles` | how things move |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
 | world | `xrEngine/env`, seasons, snow, ice, voxel terrain, media | weather and surfaces; published as one snapshot a frame |
@@ -257,7 +257,8 @@ bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
 object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the
 watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
-the object still whole. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
+the object still whole. A module that stands below the table keeps the handle and is told whom to ask about it: a sound
+knows whose it is by `SoundOwners`. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
 it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
 keeps references and watches instead overrides neither. Of the engine's own only the creatures are left there
 (`CEntityAlive` and what is made of it, and a car with a memory), because what they remember of others

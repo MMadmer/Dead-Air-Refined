@@ -782,7 +782,7 @@ void spawn_section(pcstr sSection, Fvector3 vPosition, u32 LevelVertexID, u16 Pa
 //ability to get the target game_object at crosshair
 CScriptGameObject* g_get_target_obj()
 {
-    collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+    const collide::rq_result RQ = HUD().GetCurrentRayQuery();
     if (RQ.O)
     {
         CGameObject* game_object = smart_cast<CGameObject*>(RQ.O);
@@ -794,13 +794,13 @@ CScriptGameObject* g_get_target_obj()
 
 float g_get_target_dist()
 {
-    collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+    const collide::rq_result RQ = HUD().GetCurrentRayQuery();
     return RQ.range;
 }
 
 u32 g_get_target_element()
 {
-	collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+	const collide::rq_result RQ = HUD().GetCurrentRayQuery();
 	if (RQ.element)
 		return RQ.element;
 

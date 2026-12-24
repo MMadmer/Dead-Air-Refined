@@ -24,6 +24,15 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
 
+void CActor::set_holder(CHolderCustom* holder)
+{
+    m_holder = holder;
+    if (holder)
+        m_holder_end.set(smart_cast<CGameObject*>(holder), MakeDelegate<&CActor::HolderGone>(this));
+    else
+        m_holder_end.clear();
+}
+
 void CActor::attach_Vehicle(CHolderCustom* vehicle)
 {
     if(!vehicle || m_holder)
@@ -33,7 +42,7 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
     if (!car)
         return;
 
-    m_holder=vehicle;
+    set_holder(vehicle);
 
     IRenderVisual* pVis = Visual();
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(pVis);
@@ -41,7 +50,7 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
 
     if (!m_holder->attach_Actor(this))
     {
-        m_holder = nullptr;
+        set_holder(nullptr);
         return;
     }
 
@@ -98,7 +107,7 @@ void CActor::leave_vehicle(CCar* car)
     r_model_yaw = -m_holder->Camera()->yaw;
     r_torso.yaw = r_model_yaw;
     r_model_yaw_dest = r_model_yaw;
-    m_holder = nullptr;
+    set_holder(nullptr);
     ForgetMovement();
     DeclareLookTurns(LookTurns::Torso);
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(Visual());
@@ -111,7 +120,7 @@ void CActor::leave_vehicle(CCar* car)
 }
 
 // The holder is going, whether it lets him out or not.
-void CActor::lose_holder()
+void CActor::HolderGone(IGameObject*)
 {
     CCar* car = smart_cast<CCar*>(m_holder);
     if (!car)

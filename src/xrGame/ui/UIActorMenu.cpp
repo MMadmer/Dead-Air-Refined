@@ -50,21 +50,22 @@ void CUIActorMenu::SetPartner(CInventoryOwner* io)
 {
     R_ASSERT(!IsShown());
     m_pPartnerInvOwner = io;
+    if (io)
+        m_partner.set(io->cast_game_object(), MakeDelegate<&CUIActorMenu::PartnerGone>(this));
+    else
+        m_partner.clear();
 }
 
-void CUIActorMenu::net_Relcase(IGameObject* object)
+void CUIActorMenu::PartnerGone(IGameObject*)
 {
-    const bool partner = m_pPartnerInvOwner && smart_cast<CInventoryOwner*>(object) == m_pPartnerInvOwner;
-    const bool box = m_pInvBox && smart_cast<CInventoryBox*>(object) == m_pInvBox;
-    if (!partner && !box)
-        return;
+    HideDialog();
+    m_pPartnerInvOwner = nullptr;
+}
 
-    if (IsShown())
-        HideDialog();
-    if (partner)
-        m_pPartnerInvOwner = nullptr;
-    if (box)
-        m_pInvBox = nullptr;
+void CUIActorMenu::BoxGone(IGameObject*)
+{
+    HideDialog();
+    m_pInvBox = nullptr;
 }
 
 void CUIActorMenu::InitActorInfo()
@@ -109,9 +110,12 @@ void CUIActorMenu::SetInvBox(CInventoryBox* box)
     m_pInvBox = box;
     if (box)
     {
+        m_box.set(box, MakeDelegate<&CUIActorMenu::BoxGone>(this));
         m_pInvBox->set_in_use(true);
         SetPartner(nullptr);
     }
+    else
+        m_box.clear();
 }
 
 IInventoryHolder* CUIActorMenu::Searched() const

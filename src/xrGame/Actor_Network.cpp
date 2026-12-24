@@ -299,7 +299,7 @@ void CActor::net_Destroy()
     Cameras().drop_effects();
 
     processing_deactivate();
-    m_holder = nullptr;
+    set_holder(nullptr);
     m_holderID = u16(-1);
 
     m_ArtefactsOnBelt.clear();
@@ -316,31 +316,11 @@ void CActor::net_Destroy()
 
 void CActor::net_Relcase(IGameObject* O)
 {
-    VERIFY(O);
-    CGameObject* GO = smart_cast<CGameObject*>(O);
-    // Everything the crosshair rested on is one object seen under several types, and all of them go with it: the
-    // Use key may be handled before the next frame looks again.
-    if (GO && (m_pObjectWeLookingAt == GO || m_pUsableObject == GO))
-    {
-        m_pObjectWeLookingAt = nullptr;
-        m_pUsableObject = nullptr;
-        m_pPersonWeLookingAt = nullptr;
-        m_pInvBoxWeLookingAt = nullptr;
-    }
-    CHolderCustom* HC = smart_cast<CHolderCustom*>(GO);
-    if (HC && HC == m_pVehicleWeLookingAt)
-    {
-        m_pVehicleWeLookingAt = nullptr;
-    }
-    if (HC && HC == m_holder)
-        lose_holder();
     inherited::net_Relcase(O);
 
     memory().remove_links(O);
 
     m_pPhysics_support->in_NetRelcase(O);
-
-    HUD().net_Relcase(O);
 }
 
 void CActor::OnChangeVisual()

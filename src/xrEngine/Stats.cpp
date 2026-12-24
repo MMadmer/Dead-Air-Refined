@@ -210,7 +210,7 @@ void CStats::OnRender()
 
                 xr_string out_txt = (out_txt.size() && g_stats_flags.is(st_sound_info_name)) ? item.name.c_str() : "";
 
-                if (item.game_object)
+                if (IGameObject* owner = g_objects.find(item.game_object))
                 {
                     if (g_stats_flags.is(st_sound_ai_dist))
                         GEnv.DU->DrawSphere(Fidentity, item.params.position, item.params.max_ai_distance,
@@ -218,7 +218,7 @@ void CStats::OnRender()
                     if (g_stats_flags.is(st_sound_info_object))
                     {
                         out_txt += " (";
-                        out_txt += item.game_object->cNameSect().c_str();
+                        out_txt += owner->cNameSect().c_str();
                         out_txt += ")";
                     }
                 }
