@@ -17,11 +17,14 @@
 //   walks_only      = on: goes at a walk where others run
 //   charges         = on: may choose to run at its enemy and strike (RunAttack_PathDistance, RunAttack_StartDistance)
 //   guards_home     = on: an enemy at hand rouses its pack to defend the home
+//   strength        = <number>: how strong people take it to be, instead of the strength of its class
+//   snow            = <what it leaves in the snow: da_snow_profile.h>, instead of what its class leaves
 //   repath          = <ms>: for each metre to its enemy it goes by a found way so much longer
 #pragma once
 
 #include "creature_drive.h"
 #include "creature_part.h"
+#include "da_snow_profile.h"
 #include "row_text.h"
 
 struct CreatureTraits
@@ -44,6 +47,8 @@ struct CreatureTraits
     bool charges{};
     bool guards_home{};
 
+    std::optional<float> strength;
+    std::optional<SnowProfile> snow;
     float repath{20.f}; // ms
 
     RowText::Reading read(const RowText::Row& row, xr_string& mistake);

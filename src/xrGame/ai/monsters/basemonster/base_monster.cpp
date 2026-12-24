@@ -140,9 +140,7 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
         return;
     }
 
-    Fvector acc = get_steer_manager()->calc_acceleration();
-
-    acc.y = 0; // remove vertical component
+    const Fvector acc = drive().frame().flat(get_steer_manager()->calc_acceleration());
 
     if (!m_last_grouping_behaviour_update_tick)
     {

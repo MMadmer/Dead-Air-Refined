@@ -242,6 +242,8 @@ TEST(creature_kind, a_mistake_in_a_move_or_a_habit_changes_nothing)
         {"drive", ""},
         {"sense.sight", "sharp"},
         {"repath", "soon"},
+        {"strength", "-1"},
+        {"snow", "0.2, 0.4"},
     };
     Species boar("boar");
     for (const RowText::Row& row : wrong)
@@ -278,8 +280,11 @@ run_attack = off
 
 [test_boar]
 health = 100
+
+[test_other]
+creature = snork
 )");
-    const CreatureKind hound("", "test_hound");
+    const CreatureKind hound("cat", "test_hound");
     const auto has = [&](std::string_view part) {
         return std::ranges::find(hound.traits.parts, part, &CreatureParts::Kind::name) != hound.traits.parts.end();
     };
@@ -290,6 +295,26 @@ health = 100
 
     const CreatureKind boar("boar", "test_boar");
     CHECK(!boar.moves.run_attack && boar.moves.turn_jumps.size() == 1 && same(boar.traits.mind, "boar"));
+
+    // Of its class nothing is left.
+    const CreatureKind other("boar", "test_other");
+    CHECK(same(other.traits.mind, "snork") && !other.moves.run_attack && other.moves.turn_jumps.empty());
+}
+
+TEST(creature_kind, what_others_make_of_a_creature_is_its_own_to_say)
+{
+    CreatureTraits traits;
+    CHECK(!traits.strength && !traits.snow);
+    const RowText::Row rows[] = {{"strength", "2.5"}, {"snow", "0.2, 0.4, 0.5, 0.6, 700"}};
+    CHECK(mistakes(traits, rows).empty());
+    CHECK(traits.strength == 2.5f);
+    CHECK(traits.snow && traits.snow->foot_r == 0.2f && traits.snow->belly == 0.5f && traits.snow->pack == 700.f);
+
+    const RowText::Row shorter[] = {{"snow", "0.1, 0.3, 0.4"}};
+    CHECK(mistakes(traits, shorter).empty());
+    CHECK(traits.snow->sink == SnowProfile::usual().sink && traits.snow->pack == SnowProfile::usual().pack);
+    const RowText::Row none[] = {{"snow", "none"}};
+    CHECK(mistakes(traits, none).empty() && traits.snow->skip);
 }
 
 TEST(creature_kind, a_motion_is_its_name_and_words_in_any_order)

@@ -59,6 +59,30 @@ RowText::Reading CreatureTraits::read(const RowText::Row& row, xr_string& mistak
         return RowText::Reading::Taken;
     }
 
+    if (name == "strength"sv)
+    {
+        float read;
+        if (!RowText::number_of(words, read) || read < 0.f)
+        {
+            mistake = RowText::sentence("a strength is wanted, not \"", words, "\"");
+            return RowText::Reading::Mistaken;
+        }
+        strength = read;
+        return RowText::Reading::Taken;
+    }
+
+    if (name == "snow"sv)
+    {
+        const std::optional<SnowProfile> read = SnowProfile::read(row.words ? row.words : "", SnowProfile::usual());
+        if (!read)
+        {
+            mistake = RowText::sentence("three to five numbers or \"none\" are wanted, not \"", words, "\"");
+            return RowText::Reading::Mistaken;
+        }
+        snow = read;
+        return RowText::Reading::Taken;
+    }
+
     if (name == "repath"sv)
     {
         if (RowText::number_of(words, repath))

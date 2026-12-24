@@ -59,7 +59,7 @@ protected:
     using inherited = CCustomMonster;
 
 public:
-    // The species is the preset of parts the creature is made of; with none, "", its section says all of it.
+    // The species is the preset of parts the creature is made of, unless its section names another.
     explicit CBaseMonster(pcstr species);
     ~CBaseMonster() override;
 

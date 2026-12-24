@@ -107,7 +107,6 @@ public:
     virtual bool feel_touch_on_contact(IGameObject*);
     virtual bool feel_touch_contact(IGameObject*);
     // utils
-    void mk_orientation(Fvector& dir, Fmatrix& mR);
     void mk_rotation(Fvector& dir, SRotation& R);
 
     // stream executors

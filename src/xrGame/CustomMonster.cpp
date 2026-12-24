@@ -218,22 +218,6 @@ void CCustomMonster::reload(LPCSTR section)
     m_panic_threshold = pSettings->r_float(section, "panic_threshold");
 }
 
-void CCustomMonster::mk_orientation(Fvector& dir, Fmatrix& mR)
-{
-    // orient only in XZ plane
-    dir.y = 0;
-    float len = dir.magnitude();
-    if (len > EPS_S)
-    {
-        // normalize
-        dir.x /= len;
-        dir.z /= len;
-        Fvector up;
-        up.set(0, 1, 0);
-        mR.rotation(dir, up);
-    }
-}
-
 void CCustomMonster::net_Export(NET_Packet& P) // export to server
 {
     export_state(P);
@@ -442,7 +426,7 @@ Fvector CCustomMonster::eye_place()
     VERIFY(_valid(rotation.current.yaw));
     VERIFY(_valid(rotation.current.pitch));
 
-    eye_matrix.setHPB(-rotation.current.yaw, -rotation.current.pitch, 0);
+    eye_matrix = drive().looking(rotation.current.yaw, rotation.current.pitch);
     eye_matrix.c.add(X.c, m_tEyeShift);
 
     VERIFY(_valid(eye_matrix));

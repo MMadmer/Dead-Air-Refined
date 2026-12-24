@@ -8,6 +8,7 @@
 #include "da_ai_profile.h"
 #include "da_ai_senses.h"
 
+#include "ai/monsters/basemonster/base_monster.h"
 #include "ai/stalker/ai_stalker.h"
 #include "agent_location_manager.h"
 #include "agent_manager.h"
@@ -520,6 +521,12 @@ float enemy_strength(const CEntityAlive& enemy)
 {
     if (smart_cast<const CInventoryOwner*>(&enemy))
         return human_strength(enemy, visible_weapon(enemy));
+
+    if (const CBaseMonster* const monster = smart_cast<const CBaseMonster*>(&enemy))
+    {
+        if (const std::optional<float>& own = monster->kind().traits.strength)
+            return *own * wound_factor(enemy);
+    }
 
     float result = g_cfg.monster_strength;
     for (const auto& [monster_class, strength] : g_cfg.monsters)

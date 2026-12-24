@@ -112,8 +112,8 @@ void Stomp::strike(CActor& actor)
     SHit hit;
     hit.whoID = body.ID();
     hit.weaponID = body.ID();
-    hit.dir.sub(actor.Position(), body.Position());
-    hit.dir.y = 1.f;
+    const BodyFrame frame = body.drive().frame();
+    hit.dir.add(frame.flat(Fvector().sub(actor.Position(), body.Position())), frame.up);
     hit.dir.normalize_safe();
     hit.power = power;
     hit.boneID = smart_cast<IKinematics*>(actor.Visual())->LL_GetBoneRoot();

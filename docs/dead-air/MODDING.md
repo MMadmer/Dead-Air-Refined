@@ -5127,6 +5127,11 @@ jump.fly       = howler_fly_1
 part.fake_death = on
 ```
 
+The rows of the section go over those of the species its `class` names, unless it is `like` another; `creature` may name
+a species as well (`creature = snork`). So a creature of your own needs no class of its own: the `class` of its section
+is what the scripts and the simulation take it for (whether it is a monster at all, its loot, its squads), and any
+species will do; what it is, how it moves and what it thinks is all in its rows.
+
 `off` takes a row out. A row that cannot be read is named in the log (`! [section] row = ...`) with what is wrong and
 left out; the rest works. A motion the model lacks is passed over where it would be played.
 
@@ -5155,7 +5160,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `threaten` = `<motion>, <seconds until it tells>[, <percent>]` | threatens its enemy; with a chance, once in an attack |
 | `on.<event>` = `once <place>` or `hold <place>[, last]` | its answer to `drag_corpse`, `check_corpse`, `back_attack`, `psi_attack`, `threaten`, `scared`, `smelling` |
 
-**Senses, habits, mind and parts.** All of them are `on` or `off` but `mind`, `drive` and `repath`.
+**Senses, habits, mind and parts.** All of them are `on` or `off` but `mind`, `drive` and the last three.
 
 | Row | Says |
 |---|---|
@@ -5173,6 +5178,8 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `part.heavy_step` | the ground shakes as it walks: `step_effector_time`, `step_effector_amplitude`, `step_effector_period_number` |
 | `part.stomp` | its threat is a blow at the ground: `HugeKick_...`, `sound_threaten_hit`, `sound_threaten_start`, `threaten_effector` |
 | `part.pack_scenes` | sits, sniffs, digs and howls as a dog does; the section may name the motions: `scene_howl = <motion>` |
+| `strength` = `<number>` | how strong people take it to be when they weigh a fight (a man in light armour with a rifle is 1), instead of the strength `[ai_morale_monsters]` gives its class |
+| `snow` = `<foot radius>, <body radius>, <belly height>[, <reach>[, <pack>]]` or `none` | what it leaves in the snow, instead of what `[snow_deformers]` gives its class: metres and kg/m3 |
 | `repath` = `<ms>` | for each metre to its enemy it goes by a found way so much longer |
 
 ## Night vision

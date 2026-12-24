@@ -8,6 +8,7 @@
 
 #include "Common/world/BodyFrame.h"
 
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -35,13 +36,17 @@ public:
     // A frame of the way: the place of the body then.
     virtual Fvector move(float dt) = 0;
 
-    // Puts the body at a place; turned, by its own up, as it is seen to look.
-    virtual void stand(const Fvector& place);
+    // The axes of what looks so, by the body's own up.
+    [[nodiscard]] virtual Fmatrix looking(float yaw, float pitch) const;
+    // Turns the body so where it is.
+    void face(float yaw, float pitch);
+    // Puts it at a place; turned as it is seen to look.
+    void stand(const Fvector& place);
     virtual void stand(const Fvector& place, float yaw, float pitch);
-    // Turns it where it is.
-    virtual void face(float yaw, float pitch);
 
     [[nodiscard]] virtual BodyFrame frame() const;
+    // How fast the body really goes its way; nothing where that is what it is asked for.
+    [[nodiscard]] virtual std::optional<float> speed() const { return {}; }
 };
 
 namespace CreatureDrives

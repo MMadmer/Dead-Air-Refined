@@ -627,6 +627,7 @@ target_sources(xrGame PRIVATE
     da_ice_game.h
     da_snow_deformers.cpp
     da_snow_deformers.h
+    da_snow_profile.h
     Level_network.cpp
     Level_network_spawn.cpp
     level_path_manager.h

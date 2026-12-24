@@ -87,3 +87,12 @@ BodyFrame WalkDrive::frame() const
         frame.support = SupportKind::Ground;
     return frame;
 }
+
+std::optional<float> WalkDrive::speed() const
+{
+    constexpr float fastest = 15.f;
+    CPHMovementControl& control = this->control();
+    if (!control.IsCharacterEnabled())
+        return {};
+    return std::clamp(control.GetXZActVelInGoingDir(), 0.f, fastest);
+}

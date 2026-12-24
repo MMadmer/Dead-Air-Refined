@@ -20,4 +20,5 @@ public:
     Fvector follow(float dt) override;
     [[nodiscard]] bool held_up() const override { return true; }
     [[nodiscard]] BodyFrame frame() const override;
+    [[nodiscard]] std::optional<float> speed() const override;
 };

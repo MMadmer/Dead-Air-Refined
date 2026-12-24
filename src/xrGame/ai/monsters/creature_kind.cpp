@@ -48,11 +48,9 @@ const CreatureKind& creature_kind(std::string_view species, const shared_str& se
 CreatureKind::CreatureKind(std::string_view species, const shared_str& section)
 {
     const pcstr own = pSettings->read_if_exists<pcstr>(section, key_creature, nullptr);
-    if (!own && species.empty())
-        Msg("! [%s] the key \"%s\" is wanted: what the creature is", section.c_str(), key_creature);
-
-    const bool like_another = own && pSettings->section_exist(own) && pSettings->line_exist(own, key_like);
-    if (!like_another && !species.empty())
+    const bool another = own &&
+        (CreatureRows::find(own) || (pSettings->section_exist(own) && pSettings->line_exist(own, key_like)));
+    if (!another)
         take(species, 0);
     if (own)
         take(own, 0);

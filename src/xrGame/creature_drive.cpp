@@ -7,6 +7,20 @@
 #include "drives/hover_drive.h"
 #include "drives/walk_drive.h"
 
+Fmatrix CreatureDrive::looking(float yaw, float pitch) const
+{
+    Fmatrix axes;
+    axes.setHPB(-yaw, -pitch, 0.f);
+    return axes;
+}
+
+void CreatureDrive::face(float yaw, float pitch)
+{
+    const Fvector place = body.Position();
+    body.XFORM() = looking(yaw, pitch);
+    body.Position() = place;
+}
+
 void CreatureDrive::stand(const Fvector& place) { body.XFORM().translate_over(place); }
 
 void CreatureDrive::stand(const Fvector& place, float yaw, float pitch)
@@ -18,13 +32,6 @@ void CreatureDrive::stand(const Fvector& place, float yaw, float pitch)
     Fmatrix leaning;
     leaning.setHPB(0.f, -pitch, 0.f);
     transform.mulB_43(leaning);
-}
-
-void CreatureDrive::face(float yaw, float pitch)
-{
-    const Fvector place = body.Position();
-    body.XFORM().setHPB(-yaw, -pitch, 0.f);
-    body.Position() = place;
 }
 
 BodyFrame CreatureDrive::frame() const
