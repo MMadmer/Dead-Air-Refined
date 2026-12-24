@@ -59,6 +59,14 @@ IC void CConstantBuffer::set(R_constant* C, R_constant_load& L, const Fvector4& 
     Update(L.index, &A[0], count * sizeof(float));
 }
 
+IC void CConstantBuffer::set(R_constant* C, R_constant_load& L, const Ivector4& A)
+{
+    VERIFY(RC_float != C->type);
+    VERIFY(RC_1x4 == L.cls);
+    VERIFY(u32((u32)L.index + sizeof(A)) <= m_uiBufferSize);
+    Update(L.index, &A, sizeof(A));
+}
+
 IC void CConstantBuffer::set(R_constant* C, R_constant_load& L, float A)
 {
     VERIFY(RC_float == C->type);

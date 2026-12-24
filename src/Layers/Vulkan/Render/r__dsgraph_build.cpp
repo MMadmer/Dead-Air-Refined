@@ -15,7 +15,6 @@
 #include "ParticleGroup.h"
 #include "FTreeVisual.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 
 // The left-handed hud's sign (xr_ioc_cmd.cpp), declared outside the render namespace like every engine variable.
 extern float g_hud_mirror;
@@ -401,19 +400,13 @@ void R_dsgraph_structure::add_statics(const CSector& sector)
     // A fill of a lamp's shadow cache keeps every caster: the slot outlives the camera's distance to them.
     const bool fill = o.smap_cache == 1;
     const bool fades = fade_view();
-    const bool listing = gd_walk == u8(DaGpuTreeWalk::main);
     const auto add_leaf = [&](dxRender_Visual* visual, float cover) {
         if (cover > 0.f)
             insert_static(visual, fades && ps_r__fade_qa > 0.f ? ps_r__fade_qa : cover);
     };
     for (StaticScene::Group& group : statics.groups)
     {
-        u64 wanted = fill ? group.held : fades ? group.drawn | group.fading : group.drawn;
-        if (gd_walk == u8(DaGpuTreeWalk::skip))
-            wanted &= ~group.registered;
-        else if (listing) // the GPU draws a tree whole or not at all
-            wanted &= group.drawn | ~group.registered;
-
+        const u64 wanted = fill ? group.held : fades ? group.drawn | group.fading : group.drawn;
         u64 seen = 0;
         for (const LeafOpening& opening : static_openings)
         {
@@ -446,13 +439,9 @@ void R_dsgraph_structure::add_statics(const CSector& sector)
                 continue;
             dxRender_Visual* visual = group.visuals[i];
             const float cover = fades && (group.fading & bit) ? group.cover[i] : 1.f;
-            const bool on_gpu = listing && (group.registered & bit);
             if (!(group.impostors & bit))
             {
-                if (on_gpu)
-                    da_gpu_trees_view_node(*this, group.nodes[i]);
-                else
-                    add_leaf(visual, cover);
+                add_leaf(visual, cover);
                 continue;
             }
 
@@ -468,11 +457,6 @@ void R_dsgraph_structure::add_statics(const CSector& sector)
             }
             if (ssa <= r_ssaLOD_B && o.phase != CRender::PHASE_SMAP)
                 continue;
-            if (on_gpu)
-            {
-                da_gpu_trees_view_node(*this, group.nodes[i]);
-                continue;
-            }
             for (StaticScene::Part& part : std::span(statics.parts).subspan(group.first_part[i], group.part_count[i]))
             {
                 const vis_data& vis = part.visual->vis;
@@ -531,9 +515,6 @@ void R_dsgraph_structure::unload()
 // sub-space rendering - main procedure
 bool R_dsgraph_structure::build_subspace_static()
 {
-    gd_view = 0;
-    gd_walk = 0;
-
     if (o.is_main_pass && (o.sector_id == IRender_Sector::INVALID_SECTOR_ID))
     {
         if (g_pWorld && g_pWorld->pHUD)
@@ -543,8 +524,6 @@ bool R_dsgraph_structure::build_subspace_static()
 
     // Traverse sector/portal structure
     PortalTraverser.traverse(Sectors[o.sector_id], o.view_frustum, o.view_pos, o.xform, o.portal_traverse_flags, context_id);
-    // The GPU-driven trees' view over the sectors just visited.
-    gd_walk = u8(da_gpu_trees_view_begin(*this));
 
     // A cached lamp face: its statics are in the slot, its trees on the fill's list. The portal walk above stays - the
     // moving casters are tested against the sectors it reached.
@@ -564,7 +543,6 @@ bool R_dsgraph_structure::build_subspace_static()
         for (const CSector* sector : PortalTraverser.r_sectors)
             add_statics(*sector);
     }
-    da_gpu_trees_view_end(*this);
 
     return true;
 }

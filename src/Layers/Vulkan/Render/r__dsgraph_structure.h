@@ -44,8 +44,6 @@ struct R_dsgraph_structure
         bool rt_skip_static{ false };
         // The sun's near and middle cascades: the moving objects the rays trace this frame cast no second shadow here.
         bool rt_skip_moving{ false };
-        // A local light's shadow face: the GPU-driven trees stay on the CPU walk there (gpudriven.md 3.13).
-        bool local_light{ false };
         // A light the actor carries (his torch, a glowstick or a detector in hand: set_never_demote): his own shadow
         // stays out of its faces.
         bool carried_light{ false };
@@ -105,11 +103,6 @@ struct R_dsgraph_structure
     xr_vector<LeafOpening> static_openings;
 
     CBackend cmd_list{};
-
-    // GPU-driven trees (da_gpu_trees.h): the view the last build set up (0: none), consumed by the first
-    // render_graph(0), and how the build walks the registry's nodes.
-    u32 gd_view{};
-    u8 gd_walk{};
 
     u32 counter_S{};
     u32 counter_D{};
@@ -171,15 +164,12 @@ struct R_dsgraph_structure
         o.dynamic_source = nullptr;
         o.rt_skip_static = false;
         o.rt_skip_moving = false;
-        o.local_light = false;
         o.carried_light = false;
         o.rain_map = false;
         o.smap_cache = 0;
         o.smap_draw = 0;
         o.smap_trees = nullptr;
         o.mirror_winding = false;
-        gd_view = 0;
-        gd_walk = 0;
 
         val_feedback = nullptr;
 

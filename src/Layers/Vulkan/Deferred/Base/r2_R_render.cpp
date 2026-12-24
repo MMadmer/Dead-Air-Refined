@@ -24,10 +24,8 @@
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_air_lamps.h"
-#include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_frame_pace.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -60,8 +58,7 @@ struct parallel_details
     void start()
     {
         CRender& r = RImplementation;
-        // Mesh grass draws the G-buffer grass itself: no vertex-path batches to record.
-        if (!r.o.mt_render || !r.Details || !r.Details->HasRenderableDetails() || da_grass_mesh_frame())
+        if (!r.o.mt_render || !r.Details || !r.Details->HasRenderableDetails())
             return;
         started = true;
         // Read here: RCache touches the context bookkeeping, which is this thread's alone.
@@ -295,10 +292,9 @@ void CRender::Render()
     q_sync_point.End();
 
     GpuTimers.FrameBegin();
-    // The GPU-driven trees' wind state and the particles' sprites of this frame, before any view draws them.
+    // The particles' sprites of this frame, before any view draws them.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
-        da_gpu_trees_frame_begin(RCache);
         Quads.Expand(RCache);
     }
 
@@ -308,11 +304,6 @@ void CRender::Render()
         da_wind_local_run(RCache);
     }
 
-    // The grass rows the calc task produced go to the GPU.
-    {
-        CGpuTimerScope gpu_prep(CGpuTimers::Prep);
-        da_grass_mesh_frame_prepare(RCache);
-    }
     // The season's ground window, snow depth and the blades' tiles and push field, in this order: the snow sits on
     // the window, the blades read both (da_grass_frame_prepare waits for the detail calc task). The blades
     // themselves grow in the G-buffer stage, against its depth (render_details).
@@ -382,7 +373,6 @@ void CRender::Render()
         }
         {
             CGpuTimerScope gpu_grass(CGpuTimers::Grass);
-            da_grass_ab_gbuffer_begin();
             if (!details_job.finish(dsgraph.cmd_list) && Details)
                 Details->Render(dsgraph.cmd_list, true);
             // The executed lists left the immediate context without the G-buffer, and the blades and
@@ -390,7 +380,6 @@ void CRender::Render()
             if (details_job.cleared && (da_grass_active() || da_snow_active()))
                 Target->phase_scene_begin_parallel(dsgraph.cmd_list, dsgraph.cmd_list.xforms.m_motion_pass);
             da_grass_render_gbuffer(dsgraph.cmd_list);
-            da_grass_ab_gbuffer_end();
         }
         CGpuTimerScope gpu_snow(CGpuTimers::SnowGrid);
         da_snow_render_grid(dsgraph.cmd_list);

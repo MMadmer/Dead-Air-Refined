@@ -146,7 +146,8 @@ leaves what the object has to hear for the next round of messages, where `CGameO
 was said. What the server refuses, no object hears.
 
 - **From the parallel run of the creatures** (`WorkQueue`, a key a creature) an event waits until all of them are done
-  and is applied then, in the order of the creatures and not of the threads: one thread changes the server's side.
+  and is applied at the next round of messages, or ahead of a save that is taken before it, in the order of the
+  creatures and not of the threads: one thread changes the server's side.
 - **Packets stay where bytes are the contract**: the `STATE` and `UPDATE` of the server's entities with their Lua
   overrides, the spawn an object of the level or a script asks for, the client data of a save, the change of a level
   that scripts read, and whatever a script sends. An `M_EVENT` of a script is read into the same event at the door

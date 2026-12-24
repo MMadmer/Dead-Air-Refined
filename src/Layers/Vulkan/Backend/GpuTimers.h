@@ -45,7 +45,6 @@ public:
         JoinWait, // the direct queue waiting for the compute jobs at the join
         VrsRate, // the VRS rate image
         VrsLuma, // the VRS luminance contrast
-        GdCull, // GPU-driven trees: main-view cull, args and scatter
         Grass, // the G-buffer grass, parallel lists included
         GrassGen, // blade grass compute: generation, args, ground window, push field
         SnowPrep, // the ground window and the snow depth (stamps, refill, composite)
@@ -79,14 +78,13 @@ public:
         // The frame's anatomy: the slots from Prep on are written only on
         // frames that r__gpu_log logs. Each names its parent in the table of GpuTimers.cpp; a child is bracketed
         // inside its parent, and the log gives its time inside the parent and the parent's time no child covers.
-        Prep, // the frame's uploads ahead of any view: the GPU-driven trees' wind, the grass rows
+        Prep, // the frame's work ahead of any view: the particles' sprites, the local winds
         ScenePrep, // the cluster hierarchy's frame, the automatic levels of detail, the G-buffer's preparation
         SceneCull, // the main view's cluster cull
         SceneTargets, // the G-buffer's targets set and closed
         SceneHud, // the first-person models
         SceneStatic, // the main view's static geometry (normal passes, the clusters' second pass)
         SceneDynamic, // the main view's dynamic geometry (matrix passes)
-        SceneGdTrees, // the GPU-driven trees of the main view
         SceneLods, // the far levels of detail
         Occlusion, // the lamps' test against the depth pyramid
         Wallmarks, // the wallmarks and the active item's own marks

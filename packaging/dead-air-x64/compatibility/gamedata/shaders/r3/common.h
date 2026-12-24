@@ -27,8 +27,19 @@ uniform float4		temp;
 #define USE_SUNMASK                		//- shader defined
 
 
+// A model's draws of a pass go out together (da_draw_record.h): its pixel shader reads what is the pass's, L_material
+// is the draw's.
+#ifdef DA_MODEL_WET
+cbuffer da_pass_material_table
+{
+	uniform float	da_pass_material;
+}
+#endif
+
 #ifdef        USE_R2_STATIC_SUN
 #  define xmaterial float(1.0h/4.h)
+#elif defined(DA_MODEL_WET)
+#  define xmaterial da_pass_material
 #else
 #  define xmaterial float(L_material.w)
 #endif
