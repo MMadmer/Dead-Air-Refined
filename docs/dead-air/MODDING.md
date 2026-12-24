@@ -2054,14 +2054,15 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
 - A shader DXC cannot build is not made: the log gets `! [dxc] <shader>: <first error>` with the
   defines it was compiled with, and what draws with it draws nothing. There is no second compiler to
   fall back on, so fix the shader.
-- Cache: `appdata\shaders_cache_grizzly\r6_v2\<tag>\` (`-plain` appended under `-dxc_plain`), keyed by
-  the source's CRC, so an edited file recompiles; the release's own shaders come precompiled with
-  the game.
+- Cache: `appdata\shaders_cache_grizzly\r6_v3\<file>\`, keyed by the text of the shader and of every file it
+  includes and by the settings' macros they name, so an edited file recompiles and a setting recompiles only
+  the shaders that read it. A macro is seen when its name is written whole: do not put one together with `##`.
+  The release's own shaders come precompiled with the game.
 - Check without the game: `python tools\qa\Check-DxcShaders.py --filter <name>` compiles a shader
   the way the renderer does, in every permutation; `python tools\qa\Check-ShaderLinkage.py --filter
   <name>` links it against every pass that uses it.
-- `-dxc_plain` on the command line compiles the engine shaders without the wave, quad and 16-bit
-  paths (a driver that mishandles them).
+- `-dxc_plain` on the command line compiles the engine shaders without the wave and quad paths (a
+  driver that mishandles them).
 
 ### Stage linkage
 

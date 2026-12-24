@@ -43,11 +43,13 @@ public:
     const std::string& Text() const;
     bool Bool() const { return m_type == Type::Bool && m_bool; }
     std::optional<std::uint64_t> Unsigned() const;
+    std::optional<double> Number() const;
 
     // The same of a member.
     const std::string& Text(std::string_view key) const;
     bool Bool(std::string_view key) const;
     std::optional<std::uint64_t> Unsigned(std::string_view key) const;
+    std::optional<double> Number(std::string_view key) const;
 
 private:
     friend class JsonParser;

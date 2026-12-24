@@ -4789,6 +4789,21 @@ do
 end
 if (failed > 0) then fail_dump() end
 
+-- What a graph of an older version is once it is read: the cases another reader of quests is held to as well.
+section("(z35) every version is lifted to the newest")
+-- Its own function: the main chunk is at the 200-local ceiling.
+;(function()
+	local function same(a, b)
+		if (type(a) ~= "table" or type(b) ~= "table") then return a == b end
+		for k, v in pairs(a) do if not (same(v, b[k])) then return false end end
+		for k in pairs(b) do if (a[k] == nil) then return false end end
+		return true
+	end
+	local cases = dofile(REPO .. "\\src\\tests\\data\\rules\\quest_versions.lua")
+	check(#cases > 0, "there are cases")
+	for _, case in ipairs(cases) do check(same(xms_nq_load.migrate(case.from), case.to), case.says) end
+end)()
+
 -- ============================================================================ summary
 io.write(string.format("\n%d passed, %d failed\n", passed, failed))
 if (failed > 0) then

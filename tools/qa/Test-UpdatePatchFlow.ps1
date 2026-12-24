@@ -10,7 +10,7 @@
 # like any other file, so no installer runs and nothing outside the temporary tree is touched.
 [CmdletBinding()]
 param(
-    [string]$Updater = (Join-Path $PSScriptRoot "..\..\build\installer\DeadAirUpdater.exe"),
+    [string]$Updater = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\DeadAirUpdater.exe"),
     [string]$WorkRoot = (Join-Path $env:TEMP "dar-update-patch-test")
 )
 

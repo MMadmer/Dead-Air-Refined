@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+//
+// The phases of an anomaly, its moments, forces and doses: the same by the time at any frame rate; and how a section makes one.
 #include "xrCore/xrCore.h"
 
 #include "xrGame/anomaly/Archetype.h"

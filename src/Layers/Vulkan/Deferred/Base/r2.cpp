@@ -33,6 +33,7 @@
 #include "Layers/Vulkan/Render/da_menu_frame.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
 #include "Layers/Vulkan/Render/SceneOutput.h"
+#include "Layers/Vulkan/Deferred/da_dxc.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -806,6 +807,7 @@ void CRender::reset_begin()
     // Frame generation stops while its hudless target and the scene surfaces still exist.
     da_framegen_stop();
     da_item_pictures_destroy();
+    da_dxc_forget_sources();
     Resources->reset_begin();
 
     //AVO: let's reload details while changed details options on vid_restart

@@ -21,13 +21,12 @@ BUILT = ROOT / "build/check/built"
 class Need:
     says: str
     # A program made here: the target and the configuration ("" is the one the checks run in), where it lies and what it is
-    # made of. A target of "" is made by a script of its own.
+    # made of.
     program: str = ""
     target: str = ""
     config: str = ""
     made_of: tuple = ()
     preset: str = ""
-    script: tuple = ()
     linux: bool = False
     where: object = field(default=None, compare=False)  # says why the machine lacks it, or None
 
@@ -118,9 +117,8 @@ NEEDS = {
     "release": Need("the game of Release", exe("xrEngine"), "xr_3da", "Release", SOURCES),
     "asan": Need("the tests under AddressSanitizer", "build/asan/bin/Dev/GrizzlyTests.exe", "GrizzlyTests,GrizzlyFuzz,GrizzlyFuzzGame",
                  "Dev", SOURCES, "windows-x64-asan"),
-    "updater": Need("DeadAirUpdater.exe", "build/installer/DeadAirUpdater.exe",
-                    made_of=("packaging/dead-air-x64/installer", "src/xrContentSync", "src/xrNet", "tools/package/build_updater.ps1"),
-                    script=("tools/package/build_updater.ps1", "-Out", "build/installer/DeadAirUpdater.exe")),
+    "updater": Need("DeadAirUpdater of Release", exe("DeadAirUpdater"), "DeadAirUpdater", "Release",
+                    ("packaging/dead-air-x64/installer", "src/xrContentSync", "src/xrNet", "Externals/zlib", "Externals/zstd", "cmake")),
 }
 
 
@@ -132,10 +130,7 @@ def orders(names, config):
     """What makes these needs: (the needs, the commands) one after another."""
     trees = {}
     for need in (NEEDS[name] for name in names if NEEDS[name].program):
-        if need.script:
-            yield [need], [pwsh(*need.script)]
-        else:
-            trees.setdefault((need.preset, need.config or config), []).append(need)
+        trees.setdefault((need.preset, need.config or config), []).append(need)
     for (preset, of), needs in trees.items():
         targets = list(dict.fromkeys(target for need in needs for target in need.target.split(",")))
         if WINDOWS:
