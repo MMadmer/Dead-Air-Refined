@@ -124,7 +124,7 @@ void CSoundLayers::play(const Place& place, const Fvector& at, bool in_hands, fl
                 continue;
             echoed = Device.fTimeGlobal;
         }
-        const Recording& recording = layer.recordings[::Random.randI(int(layer.recordings.size()))];
+        const Recording& recording = layer.recordings[layer.takes.next(u32(layer.recordings.size()))];
         Fvector position = at;
         Fvector2 range = layer.range;
         float frequency = ::Random.randF(1.f - DETUNED, 1.f + DETUNED);

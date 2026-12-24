@@ -369,7 +369,7 @@ void CBulletManager::PlayRicochetSound(const SImpact& impact, float loudness)
     if (m_RicochetSounds.empty() || impact.shot.hit_type != ALife::eHitTypeFireWound)
         return;
     PlaySoundAt(
-        m_RicochetSounds[Random.randI(0, m_RicochetSounds.size())], impact.shot.parent_id, impact.point, loudness);
+        m_RicochetSounds[m_ricochet_takes.next(u32(m_RicochetSounds.size()))], impact.shot.parent_id, impact.point, loudness);
 }
 
 void CBulletManager::FireShotmark(
@@ -449,8 +449,7 @@ void CBulletManager::FireShotmark(
 
     //проиграть звук
     if (show.loudness > 0.f && ShowMark && mtl_pair && !mtl_pair->CollideSounds.empty())
-        PlaySoundAt(mtl_pair->CollideSounds[::Random.randI(0, mtl_pair->CollideSounds.size())], shot.parent_id, vEnd,
-            show.loudness);
+        PlaySoundAt(mtl_pair->next_collide_sound(), shot.parent_id, vEnd, show.loudness);
 
     if (!show.dust)
         return;

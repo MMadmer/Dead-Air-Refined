@@ -24,6 +24,7 @@ target_sources_grouped(
     SoundRender_Rights.cpp
     SoundSelection.cpp
     SoundSelection.h
+    SoundTakes.h
 )
 
 target_sources_grouped(

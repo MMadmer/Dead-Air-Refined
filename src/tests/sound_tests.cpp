@@ -10,6 +10,7 @@
 #include "xrSound/SoundCatalog.h"
 #include "xrSound/SoundMix.h"
 #include "xrSound/SoundSelection.h"
+#include "xrSound/SoundTakes.h"
 
 #include "xrServerEntities/ai_sounds.h"
 
@@ -265,6 +266,27 @@ TEST(sound, the_mix_steps_back_and_stays_under_its_ceiling)
     for (int i = 0; i < 200; ++i)
         tick(0.f, .1f);
     CHECK(!mix.restless() && mix.gains()[rain] == 0.f);
+}
+
+// Any recording may follow any other, but not itself.
+TEST(sound, a_recording_does_not_follow_itself)
+{
+    SoundTakes takes;
+    u32 last = u32(-1), seen = 0;
+    for (int i = 0; i < 1000; ++i)
+    {
+        const u32 take = takes.next(5);
+        CHECK(take < 5 && take != last, "%u after %u", take, last);
+        seen |= 1u << take;
+        last = take;
+    }
+    CHECK(seen == 31);
+    CHECK(takes.next(1) == 0 && takes.next(1) == 0);
+    takes.played(1);
+    CHECK(takes.next(2) == 0);
+    // A list that has become shorter.
+    takes.played(7);
+    CHECK(takes.next(3) < 3);
 }
 
 // The two ways samples reach a voice, and the 16 bits a shared one is kept in, are told apart by nobody.

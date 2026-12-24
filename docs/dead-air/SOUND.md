@@ -251,6 +251,9 @@ them, his steps are at his feet and turn with his body, and both go through the 
 anything else that has a place. What the table gives no place - the interface, breath, a heart, music - stays in the
 head, in the middle or on the side its position names. No place changes how loud a sound is.
 
+**No recording twice in a row.** Wherever the engine has several recordings of one sound - shots, hits, collisions,
+ricochets, replies, the weather's random sounds, the music of a level - the next one is any but the last (`SoundTakes`).
+
 **One after another.** What is stopped goes out for `fade_out` seconds where its bus has them, and where a bus has
 `crossfade` a sound takes over from one of the same owner that was stopped in the same frame: the two together are as
 loud as either (radio, music of a level, music of the scripts).

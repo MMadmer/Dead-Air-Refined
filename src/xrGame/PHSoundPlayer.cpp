@@ -18,7 +18,7 @@ void CPHSoundPlayer::Play(SGameMtlPair* mtl_pair, const Fvector& pos)
         if (vel.square_magnitude() > 0.01f)
         {
             VERIFY2(!mtl_pair->CollideSounds.empty(), mtl_pair->dbg_Name());
-            ref_sound& randSound = mtl_pair->CollideSounds[Random.randI(mtl_pair->CollideSounds.size())];
+            ref_sound& randSound = mtl_pair->next_collide_sound();
             m_sound.clone(randSound, st_Effect, sg_SourceType);
             m_sound.play_at_pos(smart_cast<CPhysicsShellHolder*>(m_object), pos);
         }

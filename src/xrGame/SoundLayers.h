@@ -4,6 +4,7 @@
 #pragma once
 
 #include "xrSound/Sound.h"
+#include "xrSound/SoundTakes.h"
 
 #include <memory>
 
@@ -51,6 +52,7 @@ private:
         float gain{ 1.f };
         bool echo{};
         xr_vector<Recording> recordings;
+        SoundTakes takes;
     };
 
     Fvector2 m_goes{ flt_max, flt_max };

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "ai_sounds.h"
+#include "xrSound/SoundTakes.h"
 #include "xrCommon/xr_flat_map.h"
 
 class CSoundPlayer
@@ -54,7 +55,7 @@ public:
     struct CSoundCollection
     {
         xr_vector<ref_sound*> m_sounds;
-        u32 m_last_sound_id;
+        SoundTakes m_takes;
 
         CSoundCollection(const CSoundCollectionParams& params);
         ~CSoundCollection();

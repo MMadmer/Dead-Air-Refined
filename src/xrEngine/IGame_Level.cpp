@@ -158,7 +158,7 @@ void IGame_Level::OnViewed()
         Sounds_Random_dwNextTime = Device.dwTimeGlobal + ::Random.randI(10000, 20000);
         Fvector pos;
         pos.random_dir().normalize().mul(::Random.randF(30, 100)).add(Device.vCameraPosition);
-        int id = ::Random.randI(Sounds_Random.size());
+        const u32 id = Sounds_Random_takes.next(u32(Sounds_Random.size()));
         if (Sounds_Random_Enabled)
         {
             Sounds_Random[id].play_at_pos(nullptr, pos, 0);
