@@ -118,6 +118,8 @@ target_sources(xrGame PRIVATE
     vehicles/DriveTrain.h
     vehicles/EngineSound.cpp
     vehicles/EngineSound.h
+    vehicles/VehicleText.cpp
+    vehicles/VehicleText.h
     vehicles/WheelMover.cpp
     vehicles/WheelMover.h
     triggers/TriggerWorld.cpp

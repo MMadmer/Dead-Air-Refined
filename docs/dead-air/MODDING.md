@@ -1303,7 +1303,7 @@ cars, turrets and holder objects alone, one each, for the player.
 
 A car (`SCRPTCAR`) is described in the user data of its model: `[car_definition]`, `[transmission_gear_ratio]` and
 `[car_sound]`. Any other object with a body is a vehicle by `object_parts = chassis`, and a car or such an object may be
-described in the configs instead, by the same keys:
+described in the configs instead, by the same keys: `chassis` names the section. The model needs no user data then.
 
 ```ini
 [my_tractor]:physic_object
@@ -1352,10 +1352,20 @@ sprung (`spring_factor`, `damping_factor`), how far it goes up and down and, for
 | `break_torque`, `hand_break_torque`, `break_time` | The brakes, 1 being 100000 N m on each wheel; the hand brake is like them when it is left out. The pedal holds with all its force after so many seconds, 1 when left out. |
 | `axle_friction`, `friction_factor` | What slows a wheel nothing drives, in newton metres, and how much of the grip of its material and of the ground's it has, 1 when left out. |
 | `reference_radius` | The size of a wheel the torques and the ratios are said for, in metres; the first wheel's when left out. A larger one turns slower and is held harder. |
+| `exhausts`, `doors`, `exhaust_particles`, `driver_place`, `camera_pos`, `time_to_explosion`, `damage` | Of a car alone, below. |
 | `engine_sound` | The section of its sounds, with the keys of `[car_sound]`: `snd_volume`, `snd_name`, `engine_start`, `engine_stop`, `transmission_switch`, `engine_sound_start_dellay`, `relative_pos`. What it plays is an event ("A sound event") with the numbers of a car. |
 
 - `break_torque`, `hand_break_torque` and `friction_factor` may differ from wheel to wheel, in a section named like its bone;
   `friction_factor` of all of them may stand in `[wheels_params]`.
+- **What a car has besides** is said in the same section, and what that leaves out is read from `[car_definition]` of the
+  model; each may be missing in both. `exhausts` and `doors` list bones, and one the model has not is left out and named in
+  the log; `exhaust_particles` is the effect of the exhausts, `driver_place` the bone the driver is seen at (left out: he is
+  not seen), `camera_pos` the point of the views in the frame of the car (the middle of its cabin when left out),
+  `time_to_explosion` the seconds from the damage it does not survive to its end (120), `damage` the section of the damage
+  its bones take, beside the section that names it.
+- **What the model alone says of a car**, each a section of its user data it may do without: `[explosion]` with
+  `[explode_effector]` (without it a car that is destroyed does not blow up), `[destroyed]`, `[lights]`, `[damage_items]`,
+  `[damage_particles]`, `[immunities]`, `[doors]`, `[air_resistance]`, `[animations]` and `[visual_memory_definition]`.
 - **The pedals.** The first one drives ahead. The second one brakes until the vehicle stands and then drives it back. A
   vehicle that rolls away against the pedal it is driven by is braked by that one first. With no engine running they brake
   alone. The hand brake of an empty vehicle is on, and a pedal lets go of it.

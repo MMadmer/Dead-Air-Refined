@@ -89,6 +89,7 @@ public:
     u16 m_driver_anim_type;
 
     bool b_exploded;
+    bool m_has_blast{}; // the model says how it explodes; without that a car that is destroyed stands there
 
     struct SWheel : public CDamagableHealthItem
     {
@@ -237,6 +238,8 @@ public:
     float AntiGravityAccel();
     float GravityFactorImpulse();
     void ParseDefinitions();
+    // The user data of its model when that has the section, or null.
+    [[nodiscard]] CInifile* of_model(pcstr section) const;
     void CreateSkeleton(CSE_Abstract* po); // creates m_pPhysicsShell
     void Init();
 
@@ -372,8 +375,8 @@ public:
 public:
     CEntity* cast_entity() override { return this; }
 private:
-    IC void fill_exhaust_vector(LPCSTR S, xr_vector<SExhaust>& exhausts);
-    IC void fill_doors_map(LPCSTR S, xr_map<u16, SDoor>& doors);
+    // The bones a key of its description lists.
+    [[nodiscard]] xr_vector<u16> bones_of(pcstr key) const;
 
     // Inventory for the car
     CInventory* inventory;

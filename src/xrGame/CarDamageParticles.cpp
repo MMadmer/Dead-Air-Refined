@@ -29,8 +29,7 @@ void read_bones(IKinematics* K, LPCSTR S, xr_vector<u16>& bones)
 void CCarDamageParticles::Init(CCar* car)
 {
     IKinematics* K = smart_cast<IKinematics*>(car->Visual());
-    CInifile* ini = K->LL_UserData();
-    if (ini->section_exist("damage_particles"))
+    if (const CInifile* const ini = car->of_model("damage_particles"))
     {
         m_car_damage_particles1 = ini->r_string("damage_particles", "car_damage_particles1");
         m_car_damage_particles2 = ini->r_string("damage_particles", "car_damage_particles2");

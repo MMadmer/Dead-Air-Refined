@@ -34,24 +34,19 @@ void Chassis::read()
 
     const pcstr own = object().cNameSect().c_str();
     IKinematics* const model = PKinematics(object().Visual());
-    const CInifile* config = model ? model->LL_UserData() : nullptr;
-    pcstr section = "car_definition", sound = "car_sound";
-    if (model && pSettings->line_exist(own, "chassis"))
+    m_text = VehicleText(*pSettings, own, model ? model->LL_UserData() : nullptr);
+    const auto& [config, section] = m_text.first();
+    if (!model || !config || !config->section_exist(section))
     {
-        config = pSettings;
-        section = pSettings->r_string(own, "chassis");
-        sound = READ_IF_EXISTS(pSettings, r_string, section, "engine_sound", "");
-    }
-    if (!config || !config->section_exist(section))
-    {
-        Msg("! [%s] chassis: there is no [%s] to say what it is", own, section);
+        Msg("! [%s] chassis: there is no [%s] to say what it is", own, section.c_str());
         return;
     }
 
-    m_def = ChassisDef::read(*config, section, *model);
+    m_def = ChassisDef::read(*config, section.c_str(), *model);
     if (!m_def->train)
         return;
     m_train = xr_make_unique<DriveTrain>(*m_def->train);
+    const pcstr sound = config == pSettings ? config->read_if_exists<pcstr>(section, "engine_sound", "") : "car_sound";
     m_sound = xr_make_unique<EngineSound>(object(), *config, sound, m_train->def().torque_at);
     SaveComponents::attach(SaveComponents::Vehicle, object().ID(), own, *this);
 }
@@ -60,6 +55,12 @@ const ChassisDef& Chassis::def()
 {
     read();
     return *m_def;
+}
+
+const VehicleText& Chassis::text()
+{
+    read();
+    return m_text;
 }
 
 DriveTrain* Chassis::train()
@@ -120,6 +121,7 @@ void Chassis::leaving()
     m_sound.reset();
     m_train.reset();
     m_def.reset();
+    m_text = {};
 }
 
 void Chassis::operate(const ControlIntent& intent)

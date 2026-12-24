@@ -107,14 +107,13 @@ bool CCar::net_Spawn(CSE_Abstract* DC)
 
     CDamagableItem::RestoreEffect();
 
-    CInifile* pUserData = PKinematics(Visual())->LL_UserData();
-    if (pUserData->section_exist("destroyed"))
-        CPHDestroyable::Load(pUserData, "destroyed");
+    if (CInifile* const said = of_model("destroyed"))
+        CPHDestroyable::Load(said, "destroyed");
 
-    if (pUserData->section_exist("visual_memory_definition"))
+    if (const CInifile* const said = of_model("visual_memory_definition"))
     {
         m_memory = xr_new<car_memory>(this);
-        m_memory->reload(pUserData->r_string("visual_memory_definition", "section"));
+        m_memory->reload(said->r_string("visual_memory_definition", "section"));
     }
 
     return (CScriptEntity::net_Spawn(DC) && R);
@@ -379,35 +378,59 @@ bool CCar::is_Door(u16 id)
     return true;
 }
 
+CInifile* CCar::of_model(const pcstr section) const
+{
+    CInifile* const said = PKinematics(Visual())->LL_UserData();
+    return said && said->section_exist(section) ? said : nullptr;
+}
+
+xr_vector<u16> CCar::bones_of(const pcstr key) const
+{
+    IKinematics& model = *PKinematics(Visual());
+    const pcstr list = chassis().text().read<pcstr>(key, "");
+    xr_vector<u16> bones;
+    string64 name;
+    for (int i = 0, count = _GetItemCount(list); i < count; ++i)
+    {
+        const u16 bone = model.LL_BoneID(_GetItem(list, i, name));
+        if (bone == BI_NONE)
+            Msg("! [%s] %s: the model has no bone '%s'", cNameSect().c_str(), key, name);
+        else
+            bones.push_back(bone);
+    }
+    return bones;
+}
+
 void CCar::ParseDefinitions()
 {
     bone_map.clear();
+    bone_map.emplace(PKinematics(Visual())->LL_GetBoneRoot(), physicsBone());
 
-    IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
-    bone_map.insert(std::make_pair(pKinematics->LL_GetBoneRoot(), physicsBone()));
-    CInifile* ini = pKinematics->LL_UserData();
-    R_ASSERT2(ini, "Car has no description !!! See ActorEditor Object - UserData");
-    CExplosive::Load(ini, "explosion");
-    ///////////////////////////car definition///////////////////////////////////////////////////
     for (const ChassisDef::Wheel& wheel : chassis().def().wheels)
         m_wheels_map.emplace(wheel.bone, SWheel(this, wheel.bone));
-    fill_exhaust_vector(ini->r_string("car_definition", "exhausts"), m_exhausts);
-    fill_doors_map(ini->r_string("car_definition", "doors"), m_doors);
+    for (const u16 bone : bones_of("exhausts"))
+    {
+        m_exhausts.emplace_back(this).bone_id = bone;
+        bone_map.emplace(bone, physicsBone());
+    }
+    for (const u16 bone : bones_of("doors"))
+    {
+        SDoor door(this);
+        door.bone_id = bone;
+        m_doors.emplace(bone, door);
+        bone_map.emplace(bone, physicsBone());
+    }
+    m_exhaust_particles = chassis().text().read<pcstr>("exhaust_particles", m_exhaust_particles.c_str());
 
-    if (ini->line_exist("car_definition", "exhaust_particles"))
-        m_exhaust_particles = ini->r_string("car_definition", "exhaust_particles");
+    const CInifile* const blast = of_model("explosion");
+    m_has_blast = blast;
+    if (blast)
+        CExplosive::Load(blast, "explosion");
+    if (const CInifile* const said = of_model("animations"))
+        m_driver_anim_type = said->r_u16("animations", "driver_animation_type");
+    if (const CInifile* const said = of_model("doors"))
+        m_doors_torque_factor = said->r_u16("doors", "open_torque_factor");
     m_lights.Load(*this);
-
-    if (ini->section_exist("animations"))
-    {
-        m_driver_anim_type = ini->r_u16("animations", "driver_animation_type");
-    }
-
-    if (ini->section_exist("doors"))
-    {
-        m_doors_torque_factor = ini->r_u16("doors", "open_torque_factor");
-    }
-
     m_damage_particles.Init(this);
 }
 
@@ -436,19 +459,16 @@ void CCar::Init()
     CPHCollisionDamageReceiver::Init();
 
     IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
-    CInifile* ini = pKinematics->LL_UserData();
-    R_ASSERT2(ini, "Car has no description !!! See ActorEditor Object - UserData");
-
-    if (ini->section_exist("air_resistance"))
+    if (const CInifile* const said = of_model("air_resistance"))
     {
-        PPhysicsShell()->SetAirResistance(default_k_l * ini->r_float("air_resistance", "linear_factor"),
-            default_k_w * ini->r_float("air_resistance", "angular_factor"));
+        PPhysicsShell()->SetAirResistance(default_k_l * said->r_float("air_resistance", "linear_factor"),
+            default_k_w * said->r_float("air_resistance", "angular_factor"));
     }
     b_exploded = false;
     m_root_transform.set(bone_map.find(pKinematics->LL_GetBoneRoot())->second.element->mXFORM);
     m_pPhysicsShell->set_DynamicScales(1.f, 1.f);
     CDamagableItem::Init(GetfHealth(), 3);
-    float l_time_to_explosion = READ_IF_EXISTS(ini, r_float, "car_definition", "time_to_explosion", 120.f);
+    const float l_time_to_explosion = chassis().text().read("time_to_explosion", 120.f);
     CDelayedActionFuse::Initialize(l_time_to_explosion, CDamagableItem::DamageLevelToHealth(2));
     for (auto& [bone, wheel] : m_wheels_map)
     {
@@ -475,9 +495,9 @@ void CCar::Init()
         }
     }
 
-    if (ini->section_exist("damage_items"))
+    if (const CInifile* const said = of_model("damage_items"))
     {
-        CInifile::Sect& data = ini->r_section("damage_items");
+        CInifile::Sect& data = said->r_section("damage_items");
         for (auto I = data.Data.cbegin(); I != data.Data.cend(); ++I)
         {
             const CInifile::Item& item = *I;
@@ -496,12 +516,11 @@ void CCar::Init()
         }
     }
 
-    if (ini->section_exist("immunities"))
-    {
-        LoadImmunities("immunities", ini);
-    }
+    if (const CInifile* const said = of_model("immunities"))
+        LoadImmunities("immunities", said);
 
-    CDamageManager::reload("car_definition", "damage", ini);
+    const VehicleText::Place damage = chassis().text().of("damage");
+    CDamageManager::reload(damage.section.c_str(), "damage", damage.config);
 }
 
 void CCar::PhTune(float step)
@@ -672,52 +691,13 @@ void CCar::CarExplode()
         gun->obey(TurretGun::Work, false);
     m_lights.TurnOffHeadLights();
     b_exploded = true;
-    CExplosive::GenExplodeEvent(Position(), Fvector().set(0.f, 1.f, 0.f));
+    if (m_has_blast)
+        CExplosive::GenExplodeEvent(Position(), Fvector().set(0.f, 1.f, 0.f));
 
     seats().clear();
 
     if (CPHDestroyable::CanDestroy())
         CPHDestroyable::Destroy(ID(), "physic_destroyable_object");
-}
-
-IC void CCar::fill_exhaust_vector(LPCSTR S, xr_vector<SExhaust>& exhausts)
-{
-    IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
-    string64 S1;
-    int count = _GetItemCount(S);
-    for (int i = 0; i < count; ++i)
-    {
-        _GetItem(S, i, S1);
-
-        u16 bone_id = pKinematics->LL_BoneID(S1);
-
-        exhausts.push_back(SExhaust(this));
-        SExhaust& exhaust = exhausts.back();
-        exhaust.bone_id = bone_id;
-
-        auto J = bone_map.find(bone_id);
-        if (J == bone_map.end())
-            bone_map.insert(std::make_pair(bone_id, physicsBone()));
-    }
-}
-
-IC void CCar::fill_doors_map(LPCSTR S, xr_map<u16, SDoor>& doors)
-{
-    IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
-    string64 S1;
-    int count = _GetItemCount(S);
-    for (int i = 0; i < count; ++i)
-    {
-        _GetItem(S, i, S1);
-
-        u16 bone_id = pKinematics->LL_BoneID(S1);
-        SDoor door(this);
-        door.bone_id = bone_id;
-        doors.insert(std::make_pair(bone_id, door));
-        auto J = bone_map.find(bone_id);
-        if (J == bone_map.end())
-            bone_map.insert(std::make_pair(bone_id, physicsBone()));
-    }
 }
 
 IFactoryObject* CCar::_construct()
@@ -733,7 +713,7 @@ u16 CCar::Initiator()
     return g_Alive() && driver ? driver->ID() : ID();
 }
 
-bool CCar::CanRemoveObject() { return CExplosive::IsExploded() && !CExplosive::IsSoundPlaying(); }
+bool CCar::CanRemoveObject() { return !m_has_blast || (CExplosive::IsExploded() && !CExplosive::IsSoundPlaying()); }
 void CCar::SetExplodeTime(u32 et)
 {
     CDelayedActionFuse::Initialize(float(et) / 1000.f, CDamagableItem::DamageLevelToHealth(2));

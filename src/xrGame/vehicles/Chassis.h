@@ -6,6 +6,7 @@
 #include "parts/object_parts.h"
 #include "save_components.h"
 #include "vehicles/ChassisDef.h"
+#include "vehicles/VehicleText.h"
 #include "xrCore/Animation/PoseLayers.h"
 #include "xrPhysics/PHUpdateObject.h"
 
@@ -28,6 +29,7 @@ namespace Parts
 // (docs/dead-air/MODDING.md, "Vehicles").
 class Chassis final : public ObjectPart, public SaveComponents::State, private CPHUpdateObject
 {
+    VehicleText m_text;
     std::optional<ChassisDef> m_def;
     xr_unique_ptr<DriveTrain> m_train; // none: it is pushed and towed
     xr_unique_ptr<EngineSound> m_sound;
@@ -55,6 +57,8 @@ public:
 
     // As the section and the model say it, from the moment the object has its model.
     [[nodiscard]] const ChassisDef& def();
+    // What else is written of the vehicle, for the class of the object.
+    [[nodiscard]] const VehicleText& text();
     // There is an engine a driver can move it with.
     [[nodiscard]] bool drives();
     // Its engine and gearbox, or null when it has none.

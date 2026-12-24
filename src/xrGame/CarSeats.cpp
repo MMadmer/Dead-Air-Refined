@@ -13,6 +13,8 @@
 #include "entity_alive.h"
 #include "seats/SeatDrive.h"
 
+#include <cmath>
+
 // Who sits in the car, how he gets in and out, and what his controls reach.
 
 namespace
@@ -25,7 +27,7 @@ constexpr u16 driver_motions = 3;
 void CCar::describe_seat(SeatDef& seat, const u16 index) const
 {
     IKinematics* const model = PKinematics(Visual());
-    CInifile& said = *model->LL_UserData();
+    const VehicleText& said = chassis().text();
 
     seat.placed = true;
     seat.allow_weapon = true;
@@ -33,13 +35,18 @@ void CCar::describe_seat(SeatDef& seat, const u16 index) const
     seat.cameras[SeatDef::First] = "car_firsteye_cam";
     seat.cameras[SeatDef::Chase] = "car_look_cam";
     seat.cameras[SeatDef::Free] = "car_free_cam";
-    seat.camera_pos = said.r_fvector3("car_definition", "camera_pos");
+    // Of a car that does not say it: over the middle, where the windows of a cabin are.
+    const Fbox& box = BoundingBox();
+    Fvector cabin = Fvector().add(box.vMin, box.vMax).mul(0.5f);
+    cabin.y = std::lerp(box.vMin.y, box.vMax.y, 0.75f);
+    seat.camera_pos = said.read("camera_pos", cabin);
     if (index)
         return;
 
     seat.role = SeatRole::Driver;
-    seat.shown = said.line_exist("car_definition", "driver_place");
-    seat.bone = seat.shown ? said.r_string("car_definition", "driver_place") : model->LL_BoneName_dbg(model->LL_GetBoneRoot());
+    const pcstr place = said.read<pcstr>("driver_place", nullptr);
+    seat.shown = place;
+    seat.bone = place ? place : model->LL_BoneName_dbg(model->LL_GetBoneRoot());
 
     string64 name;
     for (u16 i = 0; i < driver_motions; ++i)
