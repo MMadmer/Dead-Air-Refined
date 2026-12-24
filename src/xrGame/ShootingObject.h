@@ -9,6 +9,7 @@
 #include "alife_space.h"
 #include "xrEngine/Render.h"
 #include "combat/WeaponCore.h"
+#include "weapon_def.h"
 
 class CCartridge;
 class CParticlesObject;
@@ -27,10 +28,9 @@ protected:
 
     void reinit();
     void reload(LPCSTR section){};
-    void Load(LPCSTR section);
+    void Load(const GunDef& def);
 
 private:
-    float m_air_resistance_factor;
     // The way of the last bullet that left.
     combat::Line m_last_bullet;
 
@@ -38,7 +38,6 @@ private:
     // Fire Params
     //////////////////////////////////////////////////////////////////////////
 protected:
-    virtual void LoadFireParams(LPCSTR section); //сила выстрела
     // Whose shot it is and how it leaves.
     struct Shot
     {
@@ -54,67 +53,26 @@ protected:
 
 public:
     bool IsWorking() const { return m_core.firing(); }
-    float ShotTime() const { return fOneShotTime; }
+    const combat::WeaponStats& Stats() const { return m_stats; }
+    const SilencerDef& Silencing() const { return m_silencing; }
     virtual BOOL ParentIsActor() { return FALSE; }
 protected:
     combat::WeaponCore m_core;
 
-    float fOneShotTime{};
-    float fModeShotTime;
-    bool bCycleDown;
-    float GetActorShotTime() const;
-    void SetActorShotTime(float shotTime);
-    Fvector4 fvHitPower{};
-    Fvector4 fvHitPowerCritical{};
-    float fHitImpulse;
-
-    //скорость вылета пули из ствола
-    float m_fStartBulletSpeed;
-    //максимальное расстояние стрельбы
-    float fireDistance;
-
-    //рассеивание во время стрельбы
-    float fireDispersionBase;
+    const GunDef* m_gun_def{};
+    // Of the section, with what upgrades changed.
+    combat::WeaponStats m_stats;
+    // What the silencer on the muzzle does to a shot, if there is one.
+    SilencerDef m_silencing;
+    // The look of a shot now.
+    MuzzleLook m_muzzle;
 
 protected:
-    struct SilencerKoeffs // value *= koef;
-    {
-        float hit_power;
-        float hit_impulse;
-        float bullet_speed;
-        float fire_dispersion;
-        float cam_dispersion;
-        float cam_disper_inc;
-
-        SilencerKoeffs() { Reset(); }
-        IC void Reset()
-        {
-            hit_power = 1.0f;
-            hit_impulse = 1.0f;
-            bullet_speed = 1.0f;
-            fire_dispersion = 1.0f;
-            cam_dispersion = 1.0f;
-            cam_disper_inc = 1.0f;
-        }
-    }; // SilencerKoeffs
-    SilencerKoeffs m_silencer_koef;
-
-public:
-    SilencerKoeffs cur_silencer_koef;
-
-protected:
-    Fcolor light_base_color;
-    float light_base_range;
     Fcolor light_build_color;
-    float light_build_range;
+    float light_build_range{};
     ref_light light_render;
-    float light_var_color;
-    float light_var_range;
-    float light_lifetime;
-    u32 light_frame;
-    float light_time;
-    //включение подсветки во время выстрела
-    bool m_bLightShotEnabled;
+    u32 light_frame{};
+    float light_time{-1.f};
 
 protected:
     void Light_Create();
@@ -123,7 +81,6 @@ protected:
     void Light_Start();
     void Light_Render(const Fvector& P);
 
-    virtual void LoadLights(LPCSTR section, LPCSTR prefix);
     virtual void RenderLight();
     virtual void UpdateLight();
     virtual void StopLight();
@@ -144,9 +101,6 @@ protected:
     void StopParticles(CParticlesObject*& pParticles);
     void UpdateParticles(CParticlesObject*& pParticles, const Fvector& pos, const Fvector& vel = zero_vel);
 
-    void LoadShellParticles(LPCSTR section, LPCSTR prefix);
-    void LoadFlameParticles(LPCSTR section, LPCSTR prefix);
-
     ////////////////////////////////////////////////
     //спецефические функции для партиклов
     //партиклы огня
@@ -164,28 +118,6 @@ protected:
     void OnShellDrop(const Fvector& play_pos, const Fvector& parent_vel);
 
 protected:
-    //имя пратиклов для гильз
-    shared_str m_sShellParticles;
-
-public:
-    Fvector vLoadedShellPoint;
-    float m_fTimeToAim{};
-    bool m_bUseAimBullet{};
-
-protected:
-    //имя пратиклов для огня
-    shared_str m_sFlameParticlesCurrent;
-    //для выстрела 1м и 2м видом стрельбы
-    shared_str m_sFlameParticles;
     //объект партиклов огня
     CParticlesObject* m_pFlameParticles;
-
-    //имя пратиклов для дыма
-    shared_str m_sSmokeParticlesCurrent;
-    shared_str m_sSmokeParticles;
-
-    //имя партиклов следа от пули
-    shared_str m_sShotParticles;
-
-public:
 };

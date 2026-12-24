@@ -192,9 +192,8 @@ public:
     // How far from the end of its trail a bullet may strike, in metres.
     float m_fire_trace_width{};
 
-    // Dispersions of the gun, in radians: with a trail and without one.
+    // Of the gun with a trail, in radians.
     float m_trail_dispersion{};
-    float m_dispersion{};
 
     void startRocket(u16 idx);
 

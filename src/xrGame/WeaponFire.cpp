@@ -19,7 +19,7 @@
 // trees (SKS, G43, M249) add up past zero. A negative wear per shot repairs the weapon as
 // it fires and collapses the fault divisors in TryAddConditionFailure to one, which is a
 // guaranteed jam every shot - the original divided by it outright. Zero is the floor.
-float CWeapon::GetWeaponDeterioration() { return _max(0.f, conditionDecreasePerShot); };
+float CWeapon::GetWeaponDeterioration() { return _max(0.f, m_stats.wear); }
 void CWeapon::FireTrace(const combat::Line& line)
 {
     VERIFY(m_magazine.size());
@@ -27,11 +27,11 @@ void CWeapon::FireTrace(const combat::Line& line)
     CCartridge& l_cartridge = m_magazine.back();
     VERIFY(u16(-1) != l_cartridge.bullet_material_idx);
     //-------------------------------------------------------------
-    bool is_tracer = m_bHasTracers && !!l_cartridge.m_flags.test(CCartridge::cfTracer);
+    bool is_tracer = m_weapon_def->tracers && !!l_cartridge.m_flags.test(CCartridge::cfTracer);
 
     l_cartridge.m_flags.set(CCartridge::cfTracer, is_tracer);
-    if (m_u8TracerColorID != u8(-1))
-        l_cartridge.param_s.u8ColorID = m_u8TracerColorID;
+    if (m_weapon_def->tracer_color)
+        l_cartridge.param_s.u8ColorID = *m_weapon_def->tracer_color;
     //-------------------------------------------------------------
     //повысить изношенность оружия с учетом влияния конкретного патрона
     //	float Deterioration = GetWeaponDeterioration();
@@ -58,7 +58,7 @@ void CWeapon::FireTrace(const combat::Line& line)
 
     StartShotParticles();
 
-    if (m_bLightShotEnabled)
+    if (m_weapon_def->flashes)
         Light_Start();
 
     // Ammo
@@ -88,7 +88,7 @@ void CWeapon::FireEnd()
 
 void CWeapon::StartFlameParticles2()
 {
-    CShootingObject::StartParticles(m_pFlameParticles2, m_sFlameParticles2.c_str(), get_LastFP2());
+    CShootingObject::StartParticles(m_pFlameParticles2, m_weapon_def->second_flame.c_str(), get_LastFP2());
 }
 void CWeapon::StopFlameParticles2() { CShootingObject::StopParticles(m_pFlameParticles2); }
 void CWeapon::UpdateFlameParticles2()

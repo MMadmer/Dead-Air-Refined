@@ -63,7 +63,7 @@ bool CWeaponStatMgun::net_Spawn(CSE_Abstract* DC)
         {.slowest = 0.5f, .fastest = 3.5f, .slack = PI_DIV_6});
     m_destEnemyDir = m_mount.aim().direction;
 
-    if (m_bLightShotEnabled)
+    if (m_gun_def->flashes)
         inheritedShooting::Light_Create();
 
     processing_activate();

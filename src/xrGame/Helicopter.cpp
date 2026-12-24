@@ -104,10 +104,9 @@ void CHelicopter::Load(LPCSTR section)
     m_fire_time = pSettings->read_if_exists<float>(section, "fire_time", -1.f);
     m_no_fire_time = pSettings->read_if_exists<float>(section, "no_fire_time", -1.f);
     m_fire_trace_width = pSettings->read_if_exists<float>(section, "fire_trace_width", 0.f);
-    m_dispersion = fireDispersionBase;
     m_trail_dispersion = pSettings->line_exist(section, "fire_dispersion_null") ?
         deg2rad(pSettings->r_float(section, "fire_dispersion_null")) :
-        m_dispersion;
+        m_stats.dispersion;
     HUD_SOUND_ITEM::LoadSound(section, "snd_shoot_rocket", m_sndShotRocket, SOUND_TYPE_WEAPON_SHOOTING);
     CRocketLauncher::Load(section);
 
@@ -219,7 +218,7 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     m_engineSound.create(heli->engine_sound.c_str(), st_Effect, sg_SourceType);
     m_engineSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
 
-    if (m_bLightShotEnabled)
+    if (m_gun_def->flashes)
         CShootingObject::Light_Create();
 
     setVisible(TRUE);

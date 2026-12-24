@@ -4,6 +4,8 @@
 #include "HudSound.h"
 #include "ai_sounds.h"
 
+#include <span>
+
 class CMotionDef;
 
 //размер очереди считается бесконечность
@@ -19,17 +21,24 @@ protected:
     //звук текущего выстрела
     shared_str m_sSndShotCurrent;
 
-    //дополнительная информация о глушителе
-    LPCSTR m_sSilencerFlameParticles;
-    LPCSTR m_sSilencerSmokeParticles;
+    // What the creatures take its noises for, whatever it does.
+    ESoundTypes m_sound_kind;
 
-    ESoundTypes m_eSoundShow;
-    ESoundTypes m_eSoundHide;
-    ESoundTypes m_eSoundShot;
-    ESoundTypes m_eSoundEmptyClick;
-    ESoundTypes m_eSoundReload;
-    ESoundTypes m_eSoundReloadEmpty;
-    ESoundTypes m_eSoundReloadMisfire;
+    // A sound of a weapon: the key of a section that names it, what the code calls it and what noise it is.
+    struct SoundLine
+    {
+        pcstr key;
+        pcstr alias;
+        ESoundTypes noise;
+        bool optional{};
+        bool exclusive{true};
+        // A shot made of several sounds, played over the one before.
+        bool layered{};
+    };
+    // Takes the sounds a section names, the weapon's own one or an upgrade's, in place of the ones there were. Returns
+    // whether it names any; a test takes nothing.
+    virtual bool TakeSounds(const shared_str& section, bool test);
+    bool ReadSounds(std::span<const SoundLine> lines, const shared_str& section, bool test);
 
     bool m_sounds_enabled;
     // General
@@ -60,8 +69,6 @@ protected:
 
 protected:
     virtual void ReloadMagazine();
-    void ApplySilencerKoeffs();
-    void ResetSilencerKoeffs();
 
     virtual void state_Fire(float dt);
     // The pause after the shot being fired, by the mode of fire and by what is wrong with the weapon.
@@ -74,7 +81,6 @@ public:
     virtual ~CWeaponMagazined();
 
     virtual void Load(LPCSTR section);
-    void LoadSilencerKoeffs();
     virtual CWeaponMagazined* cast_weapon_magazined() { return this; }
     virtual void SetDefaults();
     virtual void FireStart();
@@ -89,7 +95,6 @@ public:
 
     virtual bool Attach(PIItem pIItem, bool b_send_event);
     virtual bool Detach(const char* item_section_name, bool b_spawn_item);
-    bool DetachScope(const char* item_section_name, bool b_spawn_item);
     virtual bool CanAttach(PIItem pIItem);
     virtual bool CanDetach(const char* item_section_name);
 
@@ -116,8 +121,6 @@ protected:
     int m_iQueueSize;
     //количество реально выстреляных патронов
     int m_iShotNum;
-    //после какого патрона, при непрерывной стрельбе, начинается отдача (сделано из-за Абакана)
-    int m_iBaseDispersionedBulletsCount;
     // The line of the first shot of the queue.
     combat::Line m_first_line;
     //флаг того, что мы остановились после того как выстреляли
@@ -126,36 +129,26 @@ protected:
     //флаг того, что хотя бы один выстрел мы должны сделать
     //(даже если очень быстро нажали на курок и вызвалось FireEnd)
     bool m_bFireSingleShot;
-    //режимы стрельбы
-    bool m_bHasDifferentFireModes;
-    xr_vector<s8> m_aFireModes;
-    int m_iCurFireMode;
-    int m_iPrefferedFireMode;
-    float m_condition_coeff;
-    u32 m_condition_available;
+    // Of the modes of the fit.
+    int m_iCurFireMode{};
+    // The magazine is being filled up with the rounds it already holds.
+    bool m_ammo_type_locked{};
 
-    enum EMagazineFlags : u8
-    {
-        mfLockAmmoType = 1u << 0,
-        mfDetachableMagazine = 1u << 1,
-        mfBoltAction = 1u << 2,
-        mfAlwaysLoad = 1u << 3,
-    };
-    static_assert(sizeof(Flags8) == sizeof(bool) && alignof(Flags8) == alignof(bool));
-    Flags8 m_magazine_flags;
+    virtual bool HasDetachableMagazine() const { return m_weapon_def->detachable_magazine; }
+    void PutOn(const WeaponUpgradeDef& upgrade) override;
 
 public:
     virtual void OnZoomIn();
     virtual void OnZoomOut();
     void OnNextFireMode();
     void OnPrevFireMode();
-    bool HasFireModes() { return m_bHasDifferentFireModes; }
+    bool HasFireModes() const { return m_fit.fire_modes.size() > 1; }
 
     int GetCurrentFireMode() override
     {
         //AVO: fixed crash due to original GSC assumption that CWeaponMagazined will always have firemodes specified in configs.
-        if (!m_aFireModes.empty())
-            return m_aFireModes[m_iCurFireMode];
+        if (!m_fit.fire_modes.empty())
+            return m_fit.fire_modes[m_iCurFireMode];
         return 1;
     }
 
@@ -187,8 +180,6 @@ protected:
     u32 PickBreakageFault(u32 breakableMask) const;
     bool AddConditionFault(u32 conditionId);
 
-    //AVO: for custom added sounds check if sound exists
-    bool WeaponSoundExist(pcstr section, pcstr sound_name) const;
     void OnFireModeChanged();
 
     //Alundaio: LAYERED_SND_SHOOT

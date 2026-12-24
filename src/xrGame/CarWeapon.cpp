@@ -21,7 +21,7 @@ CCarWeapon::CCarWeapon(CPhysicsShellHolder* obj) : m_object(obj)
     m_mount.hold();
 
     LoadGun(pUserData->r_string(definition, "wpn_section"));
-    if (m_bLightShotEnabled)
+    if (m_gun_def->flashes)
         Light_Create();
     m_drops_shells = false;
     m_object->processing_activate();

@@ -148,6 +148,11 @@ carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a gun that is part
 hinges. Every gun of the last kind is a `CMountedGun` with one solver (`combat::Turret`), which works in the space of what the
 gun stands on: a platform may lean, and the speed of its muzzle goes with the bullet.
 
+What a weapon is comes from definitions, each section read once (`weapon_def.h`, a table per kind in `section_defs.h`): the
+weapon, the scopes, silencers and launchers it takes, the upgrades. An object keeps two values of its own, the numbers it
+shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its section with every upgrade put on
+it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in `combat/WeaponStats.cpp`.
+
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.

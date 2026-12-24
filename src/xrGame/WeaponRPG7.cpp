@@ -7,14 +7,21 @@
 
 CWeaponRPG7::CWeaponRPG7() {}
 CWeaponRPG7::~CWeaponRPG7() {}
+CWeaponRPG7::Def::Def(const CInifile& ini, const shared_str& section)
+    : rocket(ini.r_string(section, "rocket_class")), zoom(ini.r_float(section, "max_zoom_factor"))
+{
+}
+
 void CWeaponRPG7::Load(LPCSTR section)
 {
-    inherited::Load(section);
+    m_rocket_def = &def_of<Def>(section);
     CRocketLauncher::Load(section);
+    inherited::Load(section);
+}
 
-    m_zoom_params.m_fScopeZoomFactor = pSettings->r_float(section, "max_zoom_factor");
-
-    m_sRocketSection = pSettings->r_string(section, "rocket_class");
+float CWeaponRPG7::ScopeZoom(const ScopeDef& scope) const
+{
+    return m_weapon_def->fit.scope == ALife::eAddonPermanent ? m_rocket_def->zoom : inherited::ScopeZoom(scope);
 }
 
 bool CWeaponRPG7::AllowBore() { return inherited::AllowBore() && 0 != iAmmoElapsed; }
@@ -52,7 +59,7 @@ bool CWeaponRPG7::net_Spawn(CSE_Abstract* DC)
 
     UpdateMissileVisibility();
     if (iAmmoElapsed && !getCurrentRocket())
-        CRocketLauncher::SpawnRocket(m_sRocketSection, this);
+        CRocketLauncher::SpawnRocket(m_rocket_def->rocket, this);
 
     return l_res;
 }
@@ -74,7 +81,7 @@ void CWeaponRPG7::ReloadMagazine()
     inherited::ReloadMagazine();
 
     if (iAmmoElapsed && !getRocketCount())
-        CRocketLauncher::SpawnRocket(m_sRocketSection.c_str(), this);
+        CRocketLauncher::SpawnRocket(m_rocket_def->rocket, this);
 }
 
 void CWeaponRPG7::SwitchState(u32 S) { inherited::SwitchState(S); }

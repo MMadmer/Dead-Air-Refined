@@ -167,7 +167,7 @@ void CActor::HitSector(IGameObject* who, IGameObject* weapon)
 
 void CActor::on_weapon_shot_start(CWeapon* weapon)
 {
-    CameraRecoil camera_recoil(IsZoomAimingMode() ? weapon->zoom_cam_recoil : weapon->cam_recoil);
+    CameraRecoil camera_recoil(IsZoomAimingMode() ? weapon->Stats().aimed_recoil : weapon->Stats().recoil);
     const bool one_hand = left_hand_busy();
     if (one_hand)
     {

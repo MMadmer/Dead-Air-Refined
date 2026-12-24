@@ -10,7 +10,7 @@ CMountedGun::~CMountedGun() { HUD_SOUND_ITEM::DestroySound(m_sndShot); }
 
 void CMountedGun::LoadGun(LPCSTR section)
 {
-    CShootingObject::Load(section);
+    CShootingObject::Load(def_of<GunDef>(section));
     HUD_SOUND_ITEM::LoadSound(section, "snd_shoot", m_sndShot, SOUND_TYPE_WEAPON_SHOOTING);
     m_cartridge.Load(pSettings->r_string(section, "ammo_class"), 0);
 }
@@ -27,13 +27,13 @@ void CMountedGun::UpdateGun(const float dt, const bool held)
         if (!IsWorking())
             return 0.f;
         Shoot(line);
-        return fOneShotTime;
+        return m_stats.interval;
     });
 }
 
 void CMountedGun::Shoot(const combat::Line& line)
 {
-    FireBullets(line, fireDispersionBase, m_cartridge,
+    FireBullets(line, m_stats.dispersion, m_cartridge,
         {
             .shooter = m_mount.shooter(),
             .weapon = m_mount.platform().ID(),
@@ -42,7 +42,7 @@ void CMountedGun::Shoot(const combat::Line& line)
         });
 
     StartShotParticles();
-    if (m_bLightShotEnabled)
+    if (m_gun_def->flashes)
         Light_Start();
 
     const Fvector& muzzle = get_CurrentFirePoint();

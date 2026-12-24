@@ -5,17 +5,18 @@
 
 CWeaponPistol::CWeaponPistol()
 {
-    m_eSoundClose = ESoundTypes(SOUND_TYPE_WEAPON_RECHARGING);
     SetPending(FALSE);
 }
 
 CWeaponPistol::~CWeaponPistol() {}
 void CWeaponPistol::net_Destroy() { inherited::net_Destroy(); }
-void CWeaponPistol::Load(LPCSTR section)
+bool CWeaponPistol::TakeSounds(const shared_str& section, bool test)
 {
-    inherited::Load(section);
-
-    m_sounds.LoadSound(section, "snd_close", "sndClose", false, m_eSoundClose);
+    static constexpr SoundLine lines[] = {
+        {.key = "snd_close", .alias = "sndClose", .noise = SOUND_TYPE_WEAPON_RECHARGING, .exclusive = false},
+    };
+    const bool common = inherited::TakeSounds(section, test);
+    return ReadSounds(lines, section, test) || common;
 }
 
 void CWeaponPistol::OnH_B_Chield() { inherited::OnH_B_Chield(); }
