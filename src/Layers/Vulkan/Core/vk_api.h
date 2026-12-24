@@ -336,13 +336,8 @@ void DrawIndexedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT off
 void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
     gvk::Buffer* count, UINT countOffset);
 
-// Indexed draws that share every binding, in their order, as one call where the device has VK_EXT_multi_draw.
-struct DrawRange
-{
-    UINT firstIndex = 0;
-    UINT indexCount = 0;
-    INT baseVertex = 0;
-};
+// Indexed draws that share every binding, in their order, as one call where the device has VK_EXT_multi_draw. A shader
+// counts them by DrawIndex + BaseInstance.
 constexpr UINT kMaxDrawRanges = 1024; // of a call: what every device takes
 void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, UINT count);
 
@@ -586,7 +581,6 @@ using impl::NativeCaps;
 using impl::GetNativeCaps;
 using impl::DrawIndexedIndirectCount;
 using impl::DrawInstancedIndirectCount;
-using impl::DrawRange;
 using impl::kMaxDrawRanges;
 using impl::DrawIndexedRanges;
 using impl::WaitQuery;

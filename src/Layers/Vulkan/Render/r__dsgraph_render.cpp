@@ -383,7 +383,7 @@ bool pass_binds_anywhere(const SPass* pass)
 
 xr_vector<mapMatrix_T::value_type*> g_matrix_passes[SHADER_PASSES_MAX];
 
-void draw_matrix_item(CBackend& cmd, const _MatrixItem& item, bool fade, bool mirror)
+void draw_matrix_item(CBackend& cmd, const _MatrixItem& item, bool fade, bool mirror, bool use_fast_geo)
 {
     cmd.set_xform_world(item.Matrix);
     RImplementation.apply_object(cmd, item.pObject);
@@ -395,9 +395,32 @@ void draw_matrix_item(CBackend& cmd, const _MatrixItem& item, bool fade, bool mi
     const float cover = fade ? fade_cover(item.pVisual) : 1.f;
     if (cover < 1.f)
         cmd.LOD.set_fade(cover);
-    item.pVisual->Render(cmd, LOD, false);
+    item.pVisual->Render(cmd, LOD, use_fast_geo);
+    // What draws from the dynamic vertex stream does not wait: the next lock of the stream may start it over.
+    if (!matrix_item_deferrable(item))
+        cmd.draws.flush();
     if (cover < 1.f)
         cmd.LOD.set_fade(1.f);
+}
+
+// The items of a pass the filter takes, near first; the pass is set when there is one.
+template <typename Filter>
+void render_matrix_items(CBackend& cmd, const mapMatrix_T::value_type& pass, bool fade, bool mirror, bool use_fast_geo,
+    const Filter& takes)
+{
+    const HeldDraws held(cmd.draws);
+    bool bound = false;
+    for (const _MatrixItem& item : pass.second)
+    {
+        if (!takes(item))
+            continue;
+        if (!bound)
+        {
+            cmd.set_Pass(pass.first);
+            bound = true;
+        }
+        draw_matrix_item(cmd, item, fade, mirror, use_fast_geo);
+    }
 }
 
 void record_matrix_chunk(CBackend& cmd, u32 chunk, u32 chunks, bool fade, bool mirror)
@@ -408,18 +431,9 @@ void record_matrix_chunk(CBackend& cmd, u32 chunk, u32 chunks, bool fade, bool m
         {
             if (!pass_binds_anywhere(pass->first))
                 continue;
-            bool bound = false;
-            for (const auto& item : pass->second)
-            {
-                if (!matrix_item_deferrable(item) || matrix_chunk(item.pObject, chunks) != chunk)
-                    continue;
-                if (!bound)
-                {
-                    cmd.set_Pass(pass->first);
-                    bound = true;
-                }
-                draw_matrix_item(cmd, item, fade, mirror);
-            }
+            render_matrix_items(cmd, *pass, fade, mirror, false, [&](const _MatrixItem& item) {
+                return matrix_item_deferrable(item) && matrix_chunk(item.pObject, chunks) == chunk;
+            });
         }
     }
     if (mirror)
@@ -532,18 +546,8 @@ bool R_dsgraph_structure::render_matrix_parallel(bool fade)
         for (const auto* pass : list)
         {
             const bool anywhere = pass_binds_anywhere(pass->first);
-            bool bound = false;
-            for (const auto& item : pass->second)
-            {
-                if (anywhere && matrix_item_deferrable(item))
-                    continue;
-                if (!bound)
-                {
-                    cmd_list.set_Pass(pass->first);
-                    bound = true;
-                }
-                draw_matrix_item(cmd_list, item, fade, o.mirror_winding);
-            }
+            render_matrix_items(cmd_list, *pass, fade, o.mirror_winding, false,
+                [&](const _MatrixItem& item) { return !anywhere || !matrix_item_deferrable(item); });
         }
     }
     if (o.mirror_winding)
@@ -568,62 +572,21 @@ int ps_r__mt_static = 1;
 
 namespace
 {
-// Draws of a pass that follow each other from one geometry, held back until something else has to be set: they go out as
-// one call, in their order.
-class DrawRun
-{
-    CBackend& m_cmd;
-    SGeometry* m_geometry{};
-    u32 m_count{}, m_vertices{}, m_triangles{};
-    gvk::DrawRange m_ranges[128];
-
-public:
-    explicit DrawRun(CBackend& cmd) : m_cmd(cmd) {}
-    ~DrawRun() { VERIFY(!m_count); }
-
-    void add(const VisualDraw& draw)
-    {
-        if (draw.geometry != m_geometry || m_count == std::size(m_ranges))
-            flush();
-        m_geometry = draw.geometry;
-        m_ranges[m_count++] = {draw.start_index, draw.primitive_count * 3, INT(draw.base_vertex)};
-        m_vertices += draw.vertex_count;
-        m_triangles += draw.primitive_count;
-        m_cmd.stat.r.s_static.add(draw.vertex_count);
-    }
-    void flush()
-    {
-        if (!m_count)
-            return;
-        m_cmd.set_Geometry(m_geometry);
-        m_cmd.RenderRanges(m_ranges, m_count, m_vertices, m_triangles);
-        m_count = m_vertices = m_triangles = 0;
-    }
-};
-
 // The items of a pass that is set, near first. fade: whether the view's items cross their draw distance by a dither.
 void render_static_items(CBackend& cmd, const mapNormalDirect& items, bool fade, bool use_fast_geo)
 {
-    DrawRun run(cmd);
+    const HeldDraws held(cmd.draws);
     for (const _NormalItem& item : items)
     {
         const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-        const float cover = fade ? fade_cover(item.pVisual) : 1.f;
-        VisualDraw draw;
-        if (cover >= 1.f && !cmd.LOD.c_LOD && item.pVisual->plain_draw(cmd, LOD, use_fast_geo, draw))
-        {
-            run.add(draw);
-            continue;
-        }
-        run.flush();
         cmd.LOD.set_LOD(LOD);
+        const float cover = fade ? fade_cover(item.pVisual) : 1.f;
         if (cover < 1.f)
             cmd.LOD.set_fade(cover);
         item.pVisual->Render(cmd, LOD, use_fast_geo);
         if (cover < 1.f)
             cmd.LOD.set_fade(1.f);
     }
-    run.flush();
 }
 
 constexpr u32 kStaticChunks = 4;
@@ -908,31 +871,10 @@ void R_dsgraph_structure::render_graph(u32 _priority)
             sort_pass_items(matPasses);
             for (const auto& it : matPasses)
             {
-                cmd_list.set_Pass(it->first);
-
-                mapMatrixItems& items = it->second;
-                items.ssa = 0;
-
-                for (auto& item : items)
-                {
-                    cmd_list.set_xform_world(item.Matrix);
-                    RImplementation.apply_object(cmd_list, item.pObject);
-                    cmd_list.apply_lmaterial();
-                    if (o.mirror_winding)
-                        cmd_list.set_WindingFlip(draws_mirrored(item.pVisual, item.Matrix));
-
-                    const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
-                    cmd_list.LOD.set_LOD(LOD);
-                    const float cover = fade ? fade_cover(item.pVisual) : 1.f;
-                    if (cover < 1.f)
-                        cmd_list.LOD.set_fade(cover);
-                    // --#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
-
-                    item.pVisual->Render(cmd_list, LOD, o.phase == CRender::PHASE_SMAP);
-                    if (cover < 1.f)
-                        cmd_list.LOD.set_fade(1.f);
-                }
-                items.clear();
+                it->second.ssa = 0;
+                render_matrix_items(cmd_list, *it, fade, o.mirror_winding, o.phase == CRender::PHASE_SMAP,
+                    [](const _MatrixItem&) { return true; });
+                it->second.clear();
             }
             matPasses.clear();
             map.clear();

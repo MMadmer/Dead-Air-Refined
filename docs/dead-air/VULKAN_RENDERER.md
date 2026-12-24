@@ -911,14 +911,28 @@ the copy of its depth, before the wet and the snow passes.
   (`VertexStagingBuffer::Serial`), which no other place of the run has.
 - **`level.geom` counts from its own buffers' beginnings.** Who reads the file again (the clusters, the cuts, the plants
   that stand in for the stock ones) subtracts `First()` of the visual's buffer.
-- **A visual tells its draw** (`dxRender_Visual::plain_draw`): the geometry and the window of it a pass draws, when the
-  visual sets nothing of its own. The items of a static pass that follow each other from one geometry are one
-  `vkCmdDrawMultiIndexedEXT` (`CBackend::RenderRanges`, `gvk::DrawIndexedRanges`), nearest first as before; without
-  VK_EXT_multi_draw the layer draws them one by one. An item that fades, a pass with tessellation (a level of detail of
-  its own for each item) and a visual without a plain draw end the run and go alone. The view, the lamps' faces, the
-  sun's cascades and the parallel recording share the one function (`render_static_items`).
+- **Draws that follow each other with nothing set between them are one call** (`Render/R_Backend_draws.h`). A list holds
+  the draws of a pass back (`HeldDraws`); whatever changes the backend's state - a constant, the geometry, a texture, the
+  winding, a target - sends out what waits first, so a call is broken where a draw needs something of its own and nowhere
+  else, and the order stays the list's. The call is `vkCmdDrawMultiIndexedEXT` (`gvk::DrawIndexedRanges`); without
+  VK_EXT_multi_draw the layer draws the ranges one by one and counts them by the base instance. The statics
+  (`render_static_items`) and the moving objects (`render_matrix_items`) of the view, the lamps' faces, the sun's cascades
+  and the parallel recording go this way. The sorted lists, the HUD and the emissive parts are drawn one by one.
+- **A moving object's draw is a record, not constants.** `DrawRecord` (336 bytes) holds the draw's `m_WVP`, `m_WV`, `m_W`,
+  `m_WVP_nojit`, `m_WVP_prev`, `L_material` and the cube of its ambient light, bit for bit what the constants of those
+  names hold; `DrawPlace` (64 bytes) its `m_WVP` alone, for the shadow maps. The records of a call lie in the frame's
+  upload memory, a constant of the call (`da_draw_records`, `da_draw_places`) says where, and the vertex shader takes its
+  own by the draw's index (`shaders/r3/da_draw_record.h`): `deffer_model_flat.vs`, `deffer_model_bump.vs`,
+  `shadow_direct_model.vs`, `shadow_direct_model_aref.vs`. Which path a pass takes is said by its shader alone: one that
+  names none of the two constants - the forward shaders, whose order of drawing is theirs, and any shader of a mod - gets
+  every matrix by its name, a draw at a time.
+- **A model's pixel shader reads nothing of the draw's**: how wet the object is comes from the vertex shader (`bind.w`),
+  the material of the pass from `da_pass_material`, a constant of its own.
+- **Statics have no records**: their world is the identity and their light is baked in the vertices and the lightmaps. The
+  rays gather the same parts of the scene (`SceneParts`) into the acceleration structures with transforms of their own.
 - **The clusters' draws of a pass** are one indirect call for each run of vertex buffers in one page (CLUSTERS.md).
-- **What culls where**: the clusters, the trees and the plants on the GPU, where a unit is thousands of triangles or
-  thousands of instances; the flat leaves of the level and the parts of objects on the CPU (section 18), where a view is a
-  few hundred of them, their lists decide what the passes set, and their order is what the depth test lives on.
+- **What culls where**: the clusters and the plants on the GPU, where a unit is thousands of triangles or thousands of
+  instances; the flat leaves of the level, the trees no plant replaced and the parts of objects on the CPU (section 18),
+  where a view is a few hundred of them, their lists decide what the passes set, and their order is what the depth test
+  lives on. Such trees are drawn instanced from the lists (`render_tree_batches`).
 - `stat_memory` lists the pages of both pools: their size, what is held, and the free parts.

@@ -5,20 +5,12 @@
 
 #include "Layers/Vulkan/Render/BufferUtils.h"
 
-namespace gvk
-{
-namespace impl
-{
-struct DrawRange;
-}
-using impl::DrawRange;
-} // namespace gvk
-
 #include "R_DStreams.h"
 #include "r_constants_cache.h"
 #include "R_Backend_xform.h"
 #include "R_Backend_hemi.h"
 #include "R_Backend_tree.h"
+#include "R_Backend_draws.h"
 
 #include "Layers/Vulkan/Deferred/R_Backend_LOD.h"
 #include "Layers/Vulkan/Backend/StateManager/StateManager.h"
@@ -70,6 +62,7 @@ public:
     R_hemi hemi;
     R_tree tree;
     R_LOD LOD;
+    R_draws draws;
 
     ref_cbuffer m_aVertexConstants[MaxCBuffers];
     ref_cbuffer m_aPixelConstants[MaxCBuffers];
@@ -241,6 +234,7 @@ public:
     float o_hemi_cube[/*CROS_impl::NUM_FACES*/6];
     float o_sun;
     float o_wet{}; // the rain on the object (CROS_impl::get_wet)
+    float pass_material{}; // the material of the pass's base texture (apply_lmaterial)
 
     void apply_lmaterial();
 
@@ -395,6 +389,7 @@ public:
     {
         if (!C)
             return;
+        draws.flush();
         constants.set(C, std::forward<Args>(args)...);
     }
 
@@ -403,6 +398,7 @@ public:
     {
         if (!C)
             return;
+        draws.flush();
         constants.seta(C, std::forward<Args>(args)...);
     }
 
@@ -453,8 +449,6 @@ public:
     // maxCount indexed instanced triangle-list draws, 20-byte records of args from offset, with the
     // draw prologue of RenderInstanced.
     void RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount);
-    // Triangles of the geometry that is set, at several places of it: one call (gvk::DrawIndexedRanges).
-    void RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertices, u32 triangles);
     // The shading rate of the draws that follow: a gvk::ShadingRate, the image combiner and the
     // rate image (null = none). Cached per context, forgotten by Invalidate.
     void set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image);
@@ -524,6 +518,7 @@ public:
         , tree(*this)
         , hemi(*this)
         , LOD(*this)
+        , draws(*this)
         , constants(*this)
         , StateManager(*this)
     {
@@ -556,6 +551,9 @@ private:
         m_shadingRateValid = false;
     }
     void ApplyPrimitieTopology(gvk::PrimitiveTopology Topology);
+    // The draws that waited (R_draws), as one call.
+    friend class R_draws;
+    void RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertices, u32 triangles);
     bool UpdateConstantBuffers(ref_cbuffer current[MaxCBuffers], u32& currentCount,
         const R_constant_table::cb_stage_binding& desired, u32& uiMin, u32& uiMax);
 

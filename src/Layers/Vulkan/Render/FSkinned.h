@@ -18,7 +18,6 @@ public:
     CSkeletonX_ST() {}
     ~CSkeletonX_ST() override;
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
-    bool plain_draw(CBackend&, float, bool, VisualDraw&) override { return false; }
     void Load(const char* N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
 
@@ -43,7 +42,6 @@ class CSkeletonX_PM : public FProgressive, public CSkeletonX
 public:
     CSkeletonX_PM() {}
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
-    bool plain_draw(CBackend&, float, bool, VisualDraw&) override { return false; }
     void Load(const char* N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
 

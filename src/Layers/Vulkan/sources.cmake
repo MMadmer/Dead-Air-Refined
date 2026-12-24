@@ -157,6 +157,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/R_Backend.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/R_Backend_DBG.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/R_Backend_Runtime.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/R_Backend_draws.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/R_Backend_hemi.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/R_Backend_tree.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/R_Backend_xform.cpp"

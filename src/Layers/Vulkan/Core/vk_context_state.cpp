@@ -1466,7 +1466,7 @@ void Context::IndexedRanges(const DrawRange* ranges, UINT count)
             sizeof(VkMultiDrawIndexedInfoEXT), nullptr);
     else
         for (UINT i = 0; i < count; ++i)
-            g_vk.vkCmdDrawIndexed(m_cmd, ranges[i].indexCount, 1, ranges[i].firstIndex, ranges[i].baseVertex, 0);
+            g_vk.vkCmdDrawIndexed(m_cmd, ranges[i].indexCount, 1, ranges[i].firstIndex, ranges[i].baseVertex, i);
 }
 
 void Context::Draw(UINT vertexCount, UINT startVertex)

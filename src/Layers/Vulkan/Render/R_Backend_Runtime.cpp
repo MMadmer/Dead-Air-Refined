@@ -79,6 +79,7 @@ void CBackend::Invalidate()
     // Since constant buffers are unmapped (for DirecX 10)
     // transform setting handlers should be unmapped too.
     xforms.unmap();
+    draws.unmap();
 
     m_pInputLayout = nullptr;
     m_pInputLayoutDecl = nullptr;
@@ -140,6 +141,7 @@ void CBackend::set_SecondStream(gvk::Buffer* buffer, u32 stride)
 {
     if (buffer == m_secondStream && stride == m_secondStride)
         return;
+    draws.flush();
     m_secondStream = buffer;
     m_secondStride = stride;
     const UINT offset = 0;
@@ -150,6 +152,7 @@ void CBackend::RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount)
 {
     if (!args || !maxCount)
         return;
+    draws.one_record();
 
     gvk::PrimitiveTopology topology = gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST;
     if (hs || ds)
@@ -191,6 +194,7 @@ void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)
     {
         return;
     }
+    draws.flush();
     m_shadingRateValid = true;
     m_shadingRateBase = base;
     m_shadingRateCombiner = combiner;
@@ -202,6 +206,7 @@ void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)
 
 void CBackend::set_Textures(STextureList* textures_list)
 {
+    draws.flush();
     if (T == textures_list)
     {
         if (!textures_list)
@@ -541,7 +546,9 @@ void CBackend::apply_lmaterial()
     if (ps_r2_ls_flags.test(R2FLAG_GLOBALMATERIAL))
         mtl = ps_r2_gmaterial;
 #endif
-    hemi.set_material(o_hemi, o_sun, o_wet, (mtl + .5f) / 4.f);
+    pass_material = (mtl + .5f) / 4.f;
+    hemi.set_pass_material(pass_material);
+    hemi.set_material(o_hemi, o_sun, o_wet, pass_material);
     hemi.set_pos_faces(o_hemi_cube[CROS_impl::CUBE_FACE_POS_X],
                                 o_hemi_cube[CROS_impl::CUBE_FACE_POS_Y],
                                 o_hemi_cube[CROS_impl::CUBE_FACE_POS_Z]);

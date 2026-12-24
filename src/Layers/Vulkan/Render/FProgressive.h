@@ -21,7 +21,7 @@ public:
     FProgressive();
     ~FProgressive() override;
     // LOD - Level Of Detail  [0.0f - min, 1.0f - max], -1 = Ignored
-    bool plain_draw(CBackend& cmd_list, float LOD, bool use_fast_geo, VisualDraw& draw) override;
+    void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
     void Load(const char* N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
     void Release() override;

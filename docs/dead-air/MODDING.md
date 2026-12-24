@@ -1816,6 +1816,16 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
   `python tools\qa\Check-ShaderLinkage.py --filter <name>` checks a shader against every pass
   that uses it before the game ever loads it.
 
+### Model vertex shaders
+
+The shipped vertex shaders of the models in the G-buffer and in the shadow maps (`deffer_model_flat.vs`,
+`deffer_model_bump.vs`, `shadow_direct_model.vs`, `shadow_direct_model_aref.vs`) take the draw's matrices and light from
+a record by the draw's index: `da_draw_record.h` gives them the names `m_WVP`, `m_WV`, `m_W`, `L_material`,
+`hemi_cube_pos_faces` and `hemi_cube_neg_faces` over it, and draws that differ in nothing else go out as one call. A
+shader of a mod that does not include it gets the constants of those names, set for every draw, and looks as it did; it
+is drawn an object at a time. To take part, include `da_draw_record.h` after `common.h` and `skin.h`, add
+`DA_DRAW_INPUT` to the parameters of `main` and call `da_draw_begin( DA_DRAW )` first in it.
+
 ### Tree and grass vertex shaders
 
 Trees that are not SpeedTree plants are drawn instanced: a vertex shader reads an instance's values (`xform`,
@@ -4947,7 +4957,8 @@ on; all of it off with `r3_dynamic_wet_surfaces`):
   material of the texture), takes a sheen, and drops stand on it in the bind pose of the model, so they move with the
   sleeve. The code is `da_wet_model.h`, taken in by `deffer_base_*.ps` under `DA_MODEL_WET` and by `deffer_pbr.ps`; the
   models mark themselves with a stencil of 3 and `rain_patch_normal.ps` leaves them out. A mod's copy of a
-  `deffer_base_*.ps` still draws its models, dry; a model shader of a mod's own (`.s`) with the stencil reference 1 stays
+  `deffer_base_*.ps` still draws its models, dry, and so does a model's vertex shader that writes no `bind` (the bind
+  pose, `w` how wet the object is); a model shader of a mod's own (`.s`) with the stencil reference 1 stays
   with the full-screen layer.
 - **2: walls** (`da_wet_walls.h`, in `rain_patch_normal.ps`) take the rain in streaks, are damp at the foot where open
   ground meets them - under a roof's edge too - and the ground under a roof's edge is wetter and carries more rings.

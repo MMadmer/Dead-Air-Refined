@@ -161,18 +161,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         ModelRest::geometry(rm_geom, vFormat, *p_rm_Vertices, *p_rm_Indices);
 }
 
-void Fvisual::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
-{
-    VisualDraw draw;
-    if (!plain_draw(cmd_list, LOD, use_fast_geo, draw))
-        return;
-    cmd_list.set_Geometry(draw.geometry);
-    cmd_list.Render(
-        gvk::PT_TRIANGLELIST, draw.base_vertex, 0, draw.vertex_count, draw.start_index, draw.primitive_count);
-    cmd_list.stat.r.s_static.add(draw.vertex_count);
-}
-
-bool Fvisual::plain_draw(CBackend& cmd_list, float, bool use_fast_geo, VisualDraw& draw)
+void Fvisual::Render(CBackend& cmd_list, float, bool use_fast_geo)
 {
     // The fast (position-only) geometry can stand in only for a vertex shader that reads
     // nothing but the position: an alpha-tested shadow caster samples its texture in the
@@ -180,8 +169,9 @@ bool Fvisual::plain_draw(CBackend& cmd_list, float, bool use_fast_geo, VisualDra
     const bool fast = m_fast &&
         (ps_r1_force_geomx || use_fast_geo && !cmd_list.is_TessEnabled() && cmd_list.vs_position_only());
     const IRender_Mesh& mesh = fast ? *m_fast : *this;
-    draw = {&*mesh.rm_geom, mesh.vBase, mesh.vCount, mesh.iBase, mesh.dwPrimitives};
-    return true;
+    cmd_list.set_Geometry(&*mesh.rm_geom);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, mesh.vBase, 0, mesh.vCount, mesh.iBase, mesh.dwPrimitives);
+    cmd_list.stat.r.s_static.add(mesh.vCount);
 }
 
 #define PCOPY(a) a = pFrom->a
