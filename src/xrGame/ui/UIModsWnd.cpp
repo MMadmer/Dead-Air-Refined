@@ -1630,12 +1630,12 @@ void CUIModsWnd::OnVtCheck(CUIWindow* window, void*)
     // the key prompt answers with no window: store what was typed, then look up
     if (!window && m_prompt->Input() && *m_prompt->Input())
     {
-        xr_string error;
-        if (!ModCatalog::SetVirusTotalKey(m_prompt->Input(), error))
+        if (const auto kept = ModCatalog::SetVirusTotalKey(m_prompt->Input()); kept != ModCatalog::KeyKept::Yes)
         {
+            const pcstr advice = kept == ModCatalog::KeyKept::Malformed ? "st_mods_vt_key_malformed" : "st_mods_vt_key_not_stored";
             CUIModsPrompt::Question question;
             question.caption = mods_text("st_mods_vt_key_caption").c_str();
-            question.text = mods_format("st_mods_vt_key_refused", error.c_str());
+            question.text = mods_with("st_mods_vt_key_refused", mods_text(advice).c_str());
             m_prompt->Ask(std::move(question));
             return;
         }

@@ -454,7 +454,13 @@
         <text>Checking a mod yourself needs a free VirusTotal API key: sign up at virustotal.com and copy the key from your profile. It is kept in the Windows Credential Manager and used for nothing else.</text>
     </string>
     <string id="st_mods_vt_key_refused">
-        <text>The key was not saved: %s</text>
+        <text>The key was not saved. %s</text>
+    </string>
+    <string id="st_mods_vt_key_malformed">
+        <text>A key is 64 characters long: digits and letters from a to f. Copy it from your VirusTotal profile.</text>
+    </string>
+    <string id="st_mods_vt_key_not_stored">
+        <text>The system's key storage did not accept it. Restart the game and try again.</text>
     </string>
     <string id="st_mods_restart_caption">
         <text>Updates are ready</text>
@@ -487,7 +493,28 @@
         <text>Sending...</text>
     </string>
     <string id="st_mods_review_failed">
-        <text>The review was not sent: %s</text>
+        <text>The review was not sent. %s</text>
+    </string>
+    <string id="st_mods_review_fail_closed">
+        <text>The browser takes no reviews of this mod.</text>
+    </string>
+    <string id="st_mods_review_fail_draft">
+        <text>Set a rating and write 30 to 2000 characters.</text>
+    </string>
+    <string id="st_mods_review_fail_busy">
+        <text>Wait until the previous one is sent.</text>
+    </string>
+    <string id="st_mods_review_fail_identity">
+        <text>The system gave no key to sign it. Restart the game.</text>
+    </string>
+    <string id="st_mods_review_fail_network">
+        <text>Check the internet connection and try again.</text>
+    </string>
+    <string id="st_mods_review_fail_server">
+        <text>The server did not accept it. Try again later.</text>
+    </string>
+    <string id="st_mods_review_fail_unexpected">
+        <text>Try again or send a bug report.</text>
     </string>
     <string id="st_mods_review_sent_caption">
         <text>Thank you</text>

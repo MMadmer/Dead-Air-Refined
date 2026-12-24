@@ -454,7 +454,13 @@
         <text>Для самостоятельной проверки мода нужен бесплатный API-ключ VirusTotal: зарегистрируйтесь на virustotal.com и скопируйте ключ из профиля. Ключ хранится в диспетчере учётных данных Windows и больше ни для чего не используется.</text>
     </string>
     <string id="st_mods_vt_key_refused">
-        <text>Ключ не сохранён: %s</text>
+        <text>Ключ не сохранён. %s</text>
+    </string>
+    <string id="st_mods_vt_key_malformed">
+        <text>Ключ состоит из 64 символов: цифр и букв от a до f. Скопируйте его из профиля VirusTotal.</text>
+    </string>
+    <string id="st_mods_vt_key_not_stored">
+        <text>Хранилище ключей системы его не приняло. Перезапустите игру и повторите попытку.</text>
     </string>
     <string id="st_mods_restart_caption">
         <text>Обновления загружены</text>
@@ -487,7 +493,28 @@
         <text>Отправка...</text>
     </string>
     <string id="st_mods_review_failed">
-        <text>Отзыв не отправлен: %s</text>
+        <text>Отзыв не отправлен. %s</text>
+    </string>
+    <string id="st_mods_review_fail_closed">
+        <text>Отзывы на этот мод не принимаются.</text>
+    </string>
+    <string id="st_mods_review_fail_draft">
+        <text>Поставьте оценку и напишите от 30 до 2000 символов.</text>
+    </string>
+    <string id="st_mods_review_fail_busy">
+        <text>Дождитесь отправки предыдущего.</text>
+    </string>
+    <string id="st_mods_review_fail_identity">
+        <text>Система не выдала ключ для подписи. Перезапустите игру.</text>
+    </string>
+    <string id="st_mods_review_fail_network">
+        <text>Проверьте подключение к интернету и повторите.</text>
+    </string>
+    <string id="st_mods_review_fail_server">
+        <text>Сервер его не принял. Повторите попытку позже.</text>
+    </string>
+    <string id="st_mods_review_fail_unexpected">
+        <text>Повторите попытку или отправьте отчёт об ошибке.</text>
     </string>
     <string id="st_mods_review_sent_caption">
         <text>Спасибо</text>

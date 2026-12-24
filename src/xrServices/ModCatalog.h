@@ -130,7 +130,13 @@ std::shared_ptr<const Reviews> GetReviews(pcstr id);
 
 // VirusTotal with the player's own key (Windows Credential Manager; used for nothing else).
 bool HasVirusTotalKey();
-bool SetVirusTotalKey(pcstr key, xr_string& error);
+enum class KeyKept : u8
+{
+    Yes,
+    Malformed,
+    NotStored
+};
+KeyKept SetVirusTotalKey(pcstr key);
 void ForgetVirusTotalKey();
 // A live lookup of the module's package; the answer lands in the entry's vt.
 void CheckVirusTotal(pcstr id);
@@ -147,17 +153,31 @@ enum class PostState : u8
     Sent,
     Failed
 };
+// Why a review is not sent. The technical reason goes to the log; the player is told what to do.
+enum class PostFailure : u8
+{
+    None,
+    Closed,   // the catalog takes none, or none of this module
+    Draft,    // no stars, or a text too short or too long
+    Busy,     // another one is on its way
+    Identity, // the system gives no key to sign it with
+    Network,  // the connection brings nothing
+    Server,   // the server answers, and does not take it
+    Unexpected
+};
+// The string that tells the player what to do about it.
+pcstr Advice(PostFailure failure);
 struct PostStatus
 {
     PostState state{PostState::Idle};
     xr_string id;
-    xr_string error;
+    PostFailure failure{PostFailure::None};
 };
 inline constexpr size_t ReviewMinimum = 30;
 inline constexpr size_t ReviewMaximum = 2000;
 inline constexpr size_t ReviewNameMaximum = 32;
-// `text` and `name` are UTF-8. False with a reason when the review cannot be sent at all.
-bool PostReview(pcstr id, u32 stars, const xr_string& text, const xr_string& name, xr_string& error);
+// `text` and `name` are UTF-8. PostFailure::None when the review is on its way.
+PostFailure PostReview(pcstr id, u32 stars, const xr_string& text, const xr_string& name);
 PostStatus GetPostStatus();
 // Characters of a text as a reader counts them (UTF-8 code points, trimmed).
 size_t TextLength(std::string_view utf8);

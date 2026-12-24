@@ -306,10 +306,7 @@ void CUIModsReview::Update()
         if (post.state == ModCatalog::PostState::Failed)
         {
             m_sending = false;
-            string512 text{};
-            xr_sprintf(text, sizeof(text), dialog_text("st_mods_review_failed").c_str(), post.error.c_str());
-            m_status->SetText(text);
-            m_status->SetTextColor(m_errorColor);
+            ShowFailure(post.failure);
         }
     }
     m_send->Enable(Valid() && !m_sending);
@@ -339,13 +336,11 @@ void CUIModsReview::OnSend(CUIWindow*, void*)
 {
     if (!Valid() || m_sending)
         return;
-    xr_string error;
-    if (!ModCatalog::PostReview(m_module.c_str(), m_rating, dialog_utf8(m_text->GetText()), dialog_utf8(m_name->GetText()), error))
+    const ModCatalog::PostFailure failure =
+        ModCatalog::PostReview(m_module.c_str(), m_rating, dialog_utf8(m_text->GetText()), dialog_utf8(m_name->GetText()));
+    if (failure != ModCatalog::PostFailure::None)
     {
-        string512 text{};
-        xr_sprintf(text, sizeof(text), dialog_text("st_mods_review_failed").c_str(), error.c_str());
-        m_status->SetText(text);
-        m_status->SetTextColor(m_errorColor);
+        ShowFailure(failure);
         return;
     }
     m_sending = true;
@@ -357,4 +352,12 @@ void CUIModsReview::OnCancel(CUIWindow*, void*)
 {
     if (!m_sending)
         HideDialog();
+}
+
+void CUIModsReview::ShowFailure(ModCatalog::PostFailure failure)
+{
+    string512 text{};
+    xr_sprintf(text, sizeof(text), dialog_text("st_mods_review_failed").c_str(), dialog_text(ModCatalog::Advice(failure)).c_str());
+    m_status->SetText(text);
+    m_status->SetTextColor(m_errorColor);
 }

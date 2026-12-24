@@ -5,6 +5,7 @@
 // whatever they hold, nothing of them reaches a path or a package that the author did not name.
 
 #include "xrCore/xrCore.h"
+#include "xrServices/ModCatalog.h"
 #include "xrServices/ModRelease.h"
 #include "xrServices/ModUpdateService.h"
 
@@ -46,10 +47,11 @@ xr_string file(std::string_view numbers, std::string_view path)
 template <class Failure>
 void check_advice(pcstr (*advice)(Failure), Failure last, pcstr table)
 {
+    const std::filesystem::path tables =
+        std::filesystem::path(GRIZZLY_TESTS_FOLDER) / "../../packaging/dead-air-x64/compatibility/gamedata/configs/text";
     for (pcstr language : {"eng", "rus"})
     {
-        std::ifstream file(std::filesystem::path(GRIZZLY_TESTS_FOLDER) / "../../packaging/dead-air-x64/compatibility/gamedata/configs/text" /
-            language / table, std::ios::binary);
+        std::ifstream file(tables / language / table, std::ios::binary);
         const std::string text{std::istreambuf_iterator<char>(file), {}};
         std::set<std::string> ids;
         for (int kind = 1; kind <= static_cast<int>(last); ++kind)
@@ -117,4 +119,5 @@ TEST(services, a_path_of_a_release_is_a_plain_one)
 TEST(services, a_failure_tells_the_player_what_to_do)
 {
     check_advice(ModUpdateService::Advice, ModUpdateService::Failure::Unexpected, "dead_air_x64_mods.xml");
+    check_advice(ModCatalog::Advice, ModCatalog::PostFailure::Unexpected, "dead_air_x64_mods.xml");
 }
