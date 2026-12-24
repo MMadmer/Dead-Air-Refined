@@ -47,8 +47,8 @@ float evaluate(CEF_Storage* ef_storage, LPCSTR function, CScriptGameObject* _0, 
         return (0.f);
     }
 
-    ef_storage->non_alife().member_item() = &_2->object();
-    ef_storage->non_alife().enemy_item() = &_3->object();
+    ef_storage->non_alife().member_item() = _2 ? &_2->object() : nullptr;
+    ef_storage->non_alife().enemy_item() = _3 ? &_3->object() : nullptr;
 
     return (f->ffGetValue());
 }
