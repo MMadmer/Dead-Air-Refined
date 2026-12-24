@@ -28,9 +28,9 @@
 // matched: the two sides only find each other when they cut at the same places.
 
 #include <array>
-#include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -73,7 +73,7 @@ std::uint32_t NextBoundary(const std::uint8_t* data, std::uint64_t size, std::ui
 
 // Cuts a file into chunks and hashes each. Kept per process by path, size and write time, so a
 // base the update check already cut is not read again by the download that follows it.
-bool ChunkFile(const std::filesystem::path& path, std::vector<Chunk>& chunks, const std::atomic_bool& cancel,
+bool ChunkFile(const std::filesystem::path& path, std::vector<Chunk>& chunks, const std::stop_token& cancel,
     std::string& error);
 
 // Cuts a whole buffer: the builder's side.
@@ -115,5 +115,5 @@ struct Plan
 // Bases that cannot be read are skipped, not fatal: the worst outcome is a plan that fetches
 // everything.
 bool PlanTarget(const Map& map, const std::vector<std::filesystem::path>& bases, std::uint64_t from, Plan& plan,
-    const std::atomic_bool& cancel, std::string& error);
+    const std::stop_token& cancel, std::string& error);
 }

@@ -4,8 +4,8 @@ Builds DeadAirUpdater.exe, the program that applies an update and fetches conten
 
 It stands alone: the installer runs it out of its temporary folder and the updater runs it from the
 update cache, where none of the game's libraries are. So everything in it is compiled here against
-the static CRT: the content system's shared core (src\xrContentSync, which depends on nothing but
-the standard library and the OS by design), the pieces of zlib and minizip that read an archive and
+the static CRT: the network module and the content system's shared core (src\xrNet, src\xrContentSync,
+which depend on nothing but the standard library and the OS by design), the pieces of zlib and minizip that read an archive and
 the Zstandard decoder.
 #>
 [CmdletBinding()]
@@ -14,8 +14,9 @@ param([Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $work = Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($Out))) "updater"
-$sync = "ContentChunks", "ContentCommit", "ContentDownload", "ContentHash", "ContentManifest", "ContentResolver", "ContentState",
-    "HttpClient", "ImagePatch", "UpdateJournal", "UpdatePack" | ForEach-Object { "src\xrContentSync\$_.cpp" }
+$sync = "AssetClient", "ContentChunks", "ContentCommit", "ContentDownload", "ContentManifest", "ContentResolver", "ContentState",
+    "ImagePatch", "UpdateJournal", "UpdatePack" | ForEach-Object { "src\xrContentSync\$_.cpp" }
+$net = "Client", "CryptoCng", "Encoding", "Hash", "Url", "WinHttpTransport" | ForEach-Object { "src\xrNet\$_.cpp" }
 $zlib = "adler32.c", "crc32.c", "inflate.c", "inffast.c", "inftrees.c", "zutil.c", "contrib\minizip\ioapi.c",
     "contrib\minizip\iowin32.c", "contrib\minizip\unzip.c" | ForEach-Object { "Externals\zlib\$_" }
 $zstd = Get-ChildItem -Path (Join-Path $root "Externals\zstd\common"), (Join-Path $root "Externals\zstd\decompress") -Filter *.c |
@@ -26,6 +27,7 @@ $own = "/O2 /EHsc /std:c++23 /utf-8 /W4 /WX /DZLIB_WINAPI /I src /I Externals\zl
 $groups = [ordered]@{
     zlib = "/O2 /W3 /TC /DZLIB_WINAPI /D_CRT_SECURE_NO_WARNINGS /I Externals\zlib", $zlib
     zstd = "/O2 /W3 /TC /DZSTD_DISABLE_ASM=1 /DZSTD_LEGACY_SUPPORT=0 /DXXH_NAMESPACE=ZSTD_ /D_CRT_SECURE_NO_WARNINGS /I Externals\zstd", $zstd
+    net = $own, $net
     sync = $own, $sync
     main = $own, @("packaging\dead-air-x64\installer\DeadAirUpdater.cpp")
 }

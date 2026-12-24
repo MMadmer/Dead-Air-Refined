@@ -67,6 +67,18 @@ void run_world()
         g_pWorld->OnFrame();
 }
 
+void run_last_look()
+{
+    if (pInput && g_pGameLevel && g_pGameLevel->Objects.LastWaits())
+        pInput->LastLook();
+}
+
+void run_player()
+{
+    if (g_pGameLevel && g_pGameLevel->Objects.LastWaits())
+        g_pGameLevel->Objects.UpdateLast();
+}
+
 void run_listener()
 {
     GEnv.Sound->listen(Device.vCameraPosition, Device.vCameraDirection, Device.vCameraTop);
@@ -103,6 +115,10 @@ constexpr System systems[]{
 
     {"world", Phase::Objects, &run_world, Data::Clock | Data::Devices, thinking | Data::Weather | Data::Tracers | Data::Picture},
 
+    // The one the player looks through, last of the objects and by all the devices have told until now: his camera, his
+    // hands and his shots see one view.
+    {"last look", Phase::Camera, &run_last_look, Data::Clock, Data::Devices | thinking},
+    {"player", Phase::Camera, &run_player, Data::Clock | Data::Devices, thinking | Data::Weather | Data::Tracers | Data::Picture},
     {"listener", Phase::Camera, &run_listener, Data::Clock | Data::View, Data::Sounds},
 
     {"loading screen", Phase::Interface, &run_loading_screen, Data::Clock, Data::Windows},
