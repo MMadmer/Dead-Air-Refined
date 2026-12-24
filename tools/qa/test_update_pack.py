@@ -24,6 +24,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from collections import Counter
 from ctypes import wintypes
 from pathlib import Path
 
@@ -258,11 +259,21 @@ class Mock:
         self.process.kill()
         self.process.wait()
 
+    def entries(self):
+        lines = self.log.read_text().splitlines() if self.log.exists() else []
+        return [entry for entry in map(json.loads, lines) if "assets.txt" not in entry["path"]]
+
     def sent(self):
         """Bytes sent of the releases' assets."""
-        lines = self.log.read_text().splitlines() if self.log.exists() else []
-        entries = [json.loads(line) for line in lines]
-        return sum(entry["bytes"] for entry in entries if "/storage/" in entry["path"] and "assets.txt" not in entry["path"])
+        return sum(entry["bytes"] for entry in self.entries() if "/storage/" in entry["path"])
+
+    def redirects(self):
+        """How often the asset asked for most was asked for at its address of github.com."""
+        return max(Counter(entry["path"] for entry in self.entries() if entry["status"] == 302).values(), default=0)
+
+    def ranges(self):
+        """How many ranges were asked of the asset asked for most."""
+        return max(Counter(entry["path"] for entry in self.entries() if "/storage/" in entry["path"]).values(), default=0)
 
 
 class Suite:
@@ -406,7 +417,14 @@ def cases(suite):
     suite.run("two versions behind: a chain of patches", "1.0.1", made(60_000, ["game.exe (2 patches", "second.txt (whole"]))
 
     changed = suite.releases["1.0.2"] | {"database/xtra.xdb0": edited(suite.releases["1.0.2"]["database/xtra.xdb0"], 9, 3, 900_000)}
-    suite.run("a file nobody published: its chunks", "1.0.2", made(180_000, ["xtra.xdb0 (chunks"]), held=changed)
+    chunks = made(180_000, ["xtra.xdb0 (chunks"])
+
+    def scattered(mock):
+        chunks(mock)
+        check(mock.redirects() <= 3 and mock.ranges() > mock.redirects(),
+              f"{mock.ranges()} ranges of one asset after {mock.redirects()} redirect(s)")
+
+    suite.run("a file nobody published: its chunks", "1.0.2", scattered, held=changed)
 
     suite.run("a lost connection", "1.0.2", made(40_000, []), "-drop-after", "9000")
     suite.run("an address that expires", "1.0.2", made(40_000, []), "-expire-after", "2")
@@ -433,7 +451,11 @@ def cases(suite):
     good = pack.read_bytes()
     pack.write_bytes(good[:3000] + bytes(byte ^ 0x5A for byte in good[3000:]))
     suite.run("a damaged pack", "1.0.2", damaged)
+    pack.write_bytes(good + bytes(1000))
+    suite.run("a pack of another size than the release says", "1.0.2", made(archive, []))
     pack.write_bytes(good)
+    for status in "403", "500":
+        suite.run(f"a pack that answers {status}", "1.0.2", made(archive, []), "-refuse", pack.name, "-refuse-status", status)
 
     def whole(mock):
         code = suite.client("1.0.2")
@@ -490,6 +512,15 @@ def cases(suite):
         cache = suite.game / ".dead-air-x64/update-cache/recovery"
         cache.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(suite.updater, cache / "ApplyUpdate.exe")
+        # A snapshot that lacks a part puts nothing back, and the updater says so in its message box.
+        [mark] = (suite.game / ".dead-air-x64/backups").glob("*/complete.txt")
+        said = mark.read_bytes()
+        mark.unlink()
+        broken = tree(suite.game)
+        check(suite.start(cache, "--recover", "--game-dir", suite.game).wait(8) is None, "an incomplete snapshot is refused")
+        check(tree(suite.game) == broken and (suite.game / ".dead-air-x64/update-journal.txt").exists(), "and nothing is changed")
+        mark.write_bytes(said)
+
         check(suite.start(cache, "--recover", "--game-dir", suite.game).wait(60) == 0, "the updater recovers it")
         check(suite.settled("recovery"), "the cache is gone")
         check(tree(suite.game) == suite.releases["1.0.1"], "the installation is the version before, byte for byte")

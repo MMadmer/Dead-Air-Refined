@@ -549,17 +549,24 @@ QA scripts, all under `tools/qa`:
   installation;
 - `release-mock` (Go, stdlib) serves the release list, the release downloads
   through a storage redirect the way github.com does, and the content assets,
-  all ranged, with `-norange`, `-drop-after` and `-throttle` for the failures a
+  all ranged, with `-norange`, `-drop-after`, `-throttle`, `-expire-after` and
+  `-refuse` (an asset whose bytes are never given) for the failures a
   healthy connection never reaches; every request is logged with its range and
   the bytes sent, which is how a test measures a delta. The tests build it from
   source;
 - `test_update_pack.py` takes made-up releases with their packs, of the game and of a
   module (`MOD_UPDATES.md` 5), through the client's own code (`GrizzlyDelta --update`), the release mock and the real
   updater, without the game: a patch, a chain, chunks, a pack that is missing,
-  damaged or gone, a line that drops, an address that expires, a server without
-  ranges, a client killed in the middle; then the update applied, cut off and
-  recovered, and rolled back over a file in use. It measures the bytes the mock
-  sent and runs in two minutes;
+  damaged, refused, of another size or gone, a line that drops, an address that
+  expires, a server without ranges, a client killed in the middle; then the update
+  applied, cut off and recovered - not from a snapshot that lacks a part -, and
+  rolled back over a file in use. It measures the bytes the mock sent, holds the
+  requests of one asset to its first redirect and runs in two minutes;
+- `GrizzlyTests updates` (`src/tests/updates_tests.cpp`) holds what the update is
+  made of without a server and without the updater: the bytes kept between two
+  starts against a map of them, a torn list, the pack's index and its cheapest way
+  against every way there is, chunks out of their frames, the patch of a program,
+  and the journal's one snapshot;
 - `Test-UpdateDelta.ps1` takes the real game and the real updater through an
   update delta on a rig built from the worktree: a release whose full archive
   differs from the rig by three files, found with `-qa_update`, taken with
