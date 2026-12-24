@@ -362,7 +362,7 @@ void CMainMenu::IR_OnMouseHold(int btn)
     IR_OnKeyboardHold(btn);
 };
 
-void CMainMenu::IR_OnMouseMove(int x, int y)
+void CMainMenu::IR_OnMouseMove(float x, float y)
 {
     if (!IsActive())
         return;

@@ -38,10 +38,10 @@ void CCar::GamepadTurn(const ControllerAxisState& stick)
     OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
 }
 
-void CCar::OnMouseMove(int dx, int dy)
+void CCar::OnMouseMove(float dx, float dy)
 {
     const float scale = (active_camera->f_fov / g_fov) * psMouseSens * psMouseSensScale / 50.f;
-    OnAxisMove(float(dx), float(dy), scale, scale * 3.f / 4.f, false, psMouseInvert.test(1));
+    OnAxisMove(dx, dy, scale, scale * 3.f / 4.f, false, psMouseInvert.test(1));
 }
 
 bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)

@@ -142,7 +142,8 @@ void CLevel::IR_OnMouseWheel(float x, float y)
 
     if (CUIWeaponWheel* wheel = open_wheel())
     {
-        wheel->Step(y > 0 ? -1 : 1);
+        if (!fis_zero(y))
+            wheel->Step(y > 0 ? -1 : 1);
         return;
     }
 
@@ -164,7 +165,7 @@ void CLevel::IR_OnMousePress(int btn) { IR_OnKeyboardPress(btn); }
 void CLevel::IR_OnMouseRelease(int btn) { IR_OnKeyboardRelease(btn); }
 void CLevel::IR_OnMouseHold(int btn) { IR_OnKeyboardHold(btn); }
 
-void CLevel::IR_OnMouseMove(int dx, int dy)
+void CLevel::IR_OnMouseMove(float dx, float dy)
 {
     if (g_bDisableAllInput)
         return;
@@ -178,7 +179,12 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
     /* avo: script callback */
     if (g_actor)
     {
-        g_actor->callback(GameObject::eMouseMove)(dx, dy);
+        // The scripts hear of whole steps; the rest waits for the next ones.
+        m_script_mouse.add({ dx, dy });
+        const int x = static_cast<int>(m_script_mouse.x), y = static_cast<int>(m_script_mouse.y);
+        m_script_mouse.sub({ float(x), float(y) });
+        if (x || y)
+            g_actor->callback(GameObject::eMouseMove)(x, y);
     }
 
     if (CurrentGameUI()->IR_UIOnMouseMove(dx, dy))
@@ -186,7 +192,7 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
 
     if (CUIWeaponWheel* wheel = open_wheel())
     {
-        wheel->Point(float(dx), float(dy));
+        wheel->Point(dx, dy);
         return;
     }
 

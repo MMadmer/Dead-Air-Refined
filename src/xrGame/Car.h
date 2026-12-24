@@ -590,7 +590,7 @@ public:
     void GamepadTurn(const ControllerAxisState& stick);
     CGamepadLook m_gamepad_look;
 
-    void OnMouseMove(int x, int y) override;
+    void OnMouseMove(float x, float y) override;
 
     void OnKeyboardPress(int dik) override;
     void OnKeyboardRelease(int dik) override;

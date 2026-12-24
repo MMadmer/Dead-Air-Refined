@@ -566,7 +566,7 @@ public:
 public:
     // A turn of the view, right and down.
     void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
-    virtual void IR_OnMouseMove(int x, int y);
+    virtual void IR_OnMouseMove(float x, float y);
     virtual void IR_OnMouseWheel(float x, float y);
 
     virtual void IR_OnKeyboardPress(int dik);

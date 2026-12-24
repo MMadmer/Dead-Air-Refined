@@ -522,24 +522,8 @@ bool CDialogHolder::IR_UIOnKeyboardPress(int dik)
     if (is_pad_button(dik) && PadPress(*TIR, dik))
         return true;
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
-    {
-        IGameObject* O = Level().CurrentEntity();
-        if (O)
-        {
-            IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(O));
-            if (IR)
-            {
-                EGameActions action = GetBindedAction(dik);
-                if (action != kQUICK_USE_1 && action != kQUICK_USE_2 && action != kQUICK_USE_3 &&
-                    action != kQUICK_USE_4)
-                    IR->IR_OnKeyboardPress(action);
-            }
-            return false;
-        }
-    }
-
-    return true;
+    // What a window that lets the player walk has no use for is the player's: the level passes it on.
+    return TIR->StopAnyMove();
 }
 
 bool CDialogHolder::IR_UIOnKeyboardRelease(int dik)
@@ -566,18 +550,7 @@ bool CDialogHolder::IR_UIOnKeyboardRelease(int dik)
     if (TIR->OnKeyboardAction(dik, WINDOW_KEY_RELEASED))
         return true;
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
-    {
-        IGameObject* O = Level().CurrentEntity();
-        if (O)
-        {
-            IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(O));
-            if (IR)
-                IR->IR_OnKeyboardRelease(GetBindedAction(dik));
-            return false;
-        }
-    }
-    return true;
+    return TIR->StopAnyMove();
 }
 
 bool CDialogHolder::IR_UIOnTextInput(pcstr text)
@@ -605,18 +578,7 @@ bool CDialogHolder::IR_UIOnKeyboardHold(int dik)
     if (TIR->OnKeyboardAction(dik, WINDOW_KEY_HOLD))
         return true;
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
-    {
-        IGameObject* O = Level().CurrentEntity();
-        if (O)
-        {
-            IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(O));
-            if (IR)
-                IR->IR_OnKeyboardHold(GetBindedAction(dik));
-            return false;
-        }
-    }
-    return true;
+    return TIR->StopAnyMove();
 }
 
 bool CDialogHolder::IR_UIOnMouseWheel(float x, float y)
@@ -645,7 +607,7 @@ bool CDialogHolder::IR_UIOnMouseWheel(float x, float y)
     return true;
 }
 
-bool CDialogHolder::IR_UIOnMouseMove(int dx, int dy)
+bool CDialogHolder::IR_UIOnMouseMove(float dx, float dy)
 {
     CUIDialogWnd* TIR = TopInputReceiver();
     if (!TIR)
@@ -657,21 +619,12 @@ bool CDialogHolder::IR_UIOnMouseMove(int dx, int dy)
 
     if (GetUICursor().IsVisible())
     {
-        GetUICursor().UpdateCursorPosition({ (float)dx, (float)dy });
+        GetUICursor().UpdateCursorPosition({ dx, dy });
         Fvector2 cPos = GetUICursor().GetCursorPosition();
         TIR->OnMouseAction(cPos.x, cPos.y, WINDOW_MOUSE_MOVE);
     }
-    else if (!TIR->StopAnyMove() && g_pGameLevel)
-    {
-        IGameObject* O = Level().CurrentEntity();
-        if (O)
-        {
-            IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(O));
-            if (IR)
-                IR->IR_OnMouseMove(dx, dy);
-            return false;
-        }
-    };
+    else if (!TIR->StopAnyMove())
+        return false;
     return true;
 }
 
@@ -700,13 +653,7 @@ bool CDialogHolder::IR_UIOnControllerPress(int dik, const ControllerAxisState& s
         }
     }
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
-    {
-        if (IInputReceiver* actor = smart_cast<IInputReceiver*>(Level().CurrentEntity()))
-            actor->IR_OnControllerPress(GetBindedAction(dik), state);
-        return false;
-    }
-    return true;
+    return TIR->StopAnyMove();
 }
 
 bool CDialogHolder::IR_UIOnControllerRelease(int dik, const ControllerAxisState& state)
@@ -735,13 +682,7 @@ bool CDialogHolder::IR_UIOnControllerRelease(int dik, const ControllerAxisState&
         }
     }
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
-    {
-        if (IInputReceiver* actor = smart_cast<IInputReceiver*>(Level().CurrentEntity()))
-            actor->IR_OnControllerRelease(GetBindedAction(dik), state);
-        return false;
-    }
-    return true;
+    return TIR->StopAnyMove();
 }
 
 bool CDialogHolder::IR_UIOnControllerHold(int dik, const ControllerAxisState& state)
@@ -787,13 +728,7 @@ bool CDialogHolder::IR_UIOnControllerHold(int dik, const ControllerAxisState& st
         }
     }
 
-    if (!TIR->StopAnyMove() && g_pGameLevel)
-    {
-        if (IInputReceiver* actor = smart_cast<IInputReceiver*>(Level().CurrentEntity()))
-            actor->IR_OnControllerHold(GetBindedAction(dik), state);
-        return false;
-    }
-    return true;
+    return TIR->StopAnyMove();
 }
 
 bool CDialogHolder::IR_UIOnControllerTouch(const Fvector2& move)

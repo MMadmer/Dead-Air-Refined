@@ -22,10 +22,10 @@ void CWeaponStatMgun::GamepadTurn(const ControllerAxisState& stick)
     OnAxisMove(turn.x, turn.y, 1.f, 1.f, false, false);
 }
 
-void CWeaponStatMgun::OnMouseMove(int dx, int dy)
+void CWeaponStatMgun::OnMouseMove(float dx, float dy)
 {
     const float scale = psMouseSens * psMouseSensScale / 50.f;
-    OnAxisMove(float(dx), float(dy), scale, scale * 3.f / 4.f, false, psMouseInvert.test(1));
+    OnAxisMove(dx, dy, scale, scale * 3.f / 4.f, false, psMouseInvert.test(1));
 }
 
 void CWeaponStatMgun::OnKeyboardPress(int dik)

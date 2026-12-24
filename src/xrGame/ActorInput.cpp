@@ -219,7 +219,7 @@ void CActor::IR_OnKeyboardPress(int cmd)
 
 void CActor::IR_OnMouseWheel(float x, float y)
 {
-    if (GamePersistent().GetHudTuner().is_active())
+    if (fis_zero(y) || GamePersistent().GetHudTuner().is_active())
         return;
     if (m_fall_roll.active)
         return;
@@ -356,7 +356,7 @@ void CActor::OnAxisMove(float x, float y, float scaleX, float scaleY, bool inver
     }
 }
 
-void CActor::IR_OnMouseMove(int dx, int dy)
+void CActor::IR_OnMouseMove(float dx, float dy)
 {
     if (GamePersistent().GetHudTuner().is_active())
         return;
@@ -373,7 +373,7 @@ void CActor::IR_OnMouseMove(int dx, int dy)
 
     const float LookFactor = GetLookFactor();
     const float scale = (cam_Active()->f_fov / g_fov) * psMouseSens * psMouseSensScale / 50.f / LookFactor;
-    OnAxisMove(float(dx), float(dy), scale, scale * 3.f / 4.f, false, psMouseInvert.test(1));
+    OnAxisMove(dx, dy, scale, scale * 3.f / 4.f, false, psMouseInvert.test(1));
 }
 
 void CActor::GamepadLook(const ControllerAxisState& stick)

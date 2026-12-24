@@ -49,7 +49,7 @@ private:
 public:
     //HolderCustom
     bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) override { return !Owner(); };
-    void OnMouseMove(int x, int y) override;
+    void OnMouseMove(float x, float y) override;
     void OnKeyboardPress(int dik) override;
     void OnKeyboardRelease(int dik) override;
     void OnKeyboardHold(int dik) override;

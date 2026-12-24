@@ -193,7 +193,7 @@ public:
     void IR_OnMousePress(int btn) override;
     void IR_OnMouseRelease(int btn) override;
     void IR_OnMouseHold(int btn) override;
-    void IR_OnMouseMove(int, int) override;
+    void IR_OnMouseMove(float dx, float dy) override;
     void IR_OnMouseWheel(float x, float y) override;
 
     void IR_OnControllerPress(int key, const ControllerAxisState& state) override;
@@ -206,6 +206,11 @@ public:
 
     void IR_OnActivate() override;
     void IR_OnDeactivate() override;
+
+private:
+    Fvector2 m_script_mouse{}; // moved and not told of to the scripts, which hear of whole steps
+
+public:
 
     // The two ends of the talk between the player's side and the server.
     void Send(NET_Packet& P) { Server->OnMessage(P); }
