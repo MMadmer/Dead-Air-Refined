@@ -7,6 +7,7 @@
 #include "xrCore/_cylinder.h"
 #include "xrCore/_sphere.h"
 #include "xrCore/_plane.h"
+#include "Common/math/Volume.h"
 
 class IKinematics;
 class Lock;
@@ -198,32 +199,26 @@ public:
 
 class CCF_Shape : public ICollisionForm
 {
-public:
-    union shape_data
-    {
-        Fsphere sphere;
-        struct
-        {
-            Fmatrix box;
-            Fmatrix ibox;
-        };
-    };
-    struct shape_def
-    {
-        int type;
-        shape_data data;
-    };
-    xr_vector<shape_def> shapes;
+    Volume m_volume;
 
-    CCF_Shape(IGameObject* _owner);
+public:
+    CCF_Shape(IGameObject* _owner, Volume volume);
 
     bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R) override;
 
-    void add_sphere(Fsphere& S);
-    void add_box(Fmatrix& B);
-    void ComputeBounds();
-    bool Contact(IGameObject* O);
-    xr_vector<shape_def>& Shapes() { return shapes; }
+    const Volume& volume() const { return m_volume; }
+    // A point of the world in the space of the volume: objects turn and move, and never stretch.
+    Fvector to_volume(const Fvector& point) const
+    {
+        const Fmatrix& place = owner->XFORM();
+        Fvector way;
+        way.sub(point, place.c);
+        return { way.dotproduct(place.i), way.dotproduct(place.j), way.dotproduct(place.k) };
+    }
+    // The sphere is of the world.
+    bool touches(const Fsphere& sphere) const { return m_volume.touches({ to_volume(sphere.P), sphere.R }); }
+    // Whether the sphere round the object touches the volume.
+    bool Contact(IGameObject* O) const;
 };
 
 #endif //__XR_COLLIDE_FORM_H__

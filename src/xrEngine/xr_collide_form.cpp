@@ -473,239 +473,55 @@ void CCF_EventBox::_BoxQuery(const Fbox& B, const Fmatrix& M, u32 flags)
 //----------------------------------------------------------------------------------
 //----------------------------------------------------------------------------------
 //----------------------------------------------------------------------------------
-CCF_Shape::CCF_Shape(IGameObject* _owner) : ICollisionForm(_owner, cftShape) {}
+CCF_Shape::CCF_Shape(IGameObject* _owner, Volume volume)
+    : ICollisionForm(_owner, cftShape), m_volume(std::move(volume))
+{
+    if (m_volume.parts().empty())
+        return;
+    bv_box = m_volume.box();
+    bv_sphere = m_volume.ball();
+}
+
 bool CCF_Shape::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
 {
-    // Convert ray into local model space
-    Fvector dS, dD;
-    Fmatrix temp;
-    temp.invert(owner->XFORM());
-    temp.transform_tiny(dS, Q.start);
-    temp.transform_dir(dD, Q.dir);
-
-    //
-    if (!bv_sphere.intersect(dS, dD))
+    const Fmatrix& place = owner->XFORM();
+    const Fvector start = to_volume(Q.start);
+    const Fvector direction{ Q.dir.dotproduct(place.i), Q.dir.dotproduct(place.j), Q.dir.dotproduct(place.k) };
+    if (!bv_sphere.intersect(start, direction))
         return false;
 
-    bool bHIT = false;
-    for (u32 el = 0; el < shapes.size(); el++)
+    bool met = false;
+    int element = 0;
+    for (const Volume::Part& part : m_volume.parts())
     {
-        shape_def& shape = shapes[el];
         float range = Q.range;
-        switch (shape.type)
+        bool from_within;
+        if (part.meets(start, direction, range, from_within) && !(from_within && (Q.flags & CDB::OPT_CULL)))
         {
-        case 0:
-        {
-            // sphere
-            Fsphere::ERP_Result rp_res = shape.data.sphere.intersect(dS, dD, range);
-            if ((rp_res == Fsphere::rpOriginOutside) ||
-                (!(Q.flags & CDB::OPT_CULL) && (rp_res == Fsphere::rpOriginInside)))
-            {
-                bHIT = true;
-                R.append_result(owner, range, el, Q.flags & CDB::OPT_ONLYNEAREST);
-                if (Q.flags & CDB::OPT_ONLYFIRST)
-                    return true;
-            }
+            met = true;
+            R.append_result(owner, range, element, Q.flags & CDB::OPT_ONLYNEAREST);
+            if (Q.flags & CDB::OPT_ONLYFIRST)
+                return true;
         }
-        break;
-        case 1: // box
-        {
-            Fbox box;
-            box.identity();
-            Fmatrix& B = shape.data.ibox;
-            Fvector S1, D1, P;
-            B.transform_tiny(S1, dS);
-            B.transform_dir(D1, dD);
-            Fbox::ERP_Result rp_res = box.Pick2(S1, D1, P);
-            if ((rp_res == Fbox::rpOriginOutside) || (!(Q.flags & CDB::OPT_CULL) && (rp_res == Fbox::rpOriginInside)))
-            {
-                // Pick2 hands P back in box-local space while dS is still object-local; measuring
-                // across the two frames produced a range dominated by |dS|, which scrambled
-                // OPT_ONLYNEAREST ordering for every consumer of hit distances (bullets, vision).
-                // NOTE: box and ibox are one anonymous struct inside the union (add_box fills both),
-                // NOT union alternatives - this transform relies on that.
-                Fvector P_obj;
-                shape.data.box.transform_tiny(P_obj, P);
-                float d = P_obj.distance_to_sqr(dS);
-                if (d < range * range)
-                {
-                    range = _sqrt(d);
-                    bHIT = true;
-                    R.append_result(owner, range, el, Q.flags & CDB::OPT_ONLYNEAREST);
-                    if (Q.flags & CDB::OPT_ONLYFIRST)
-                        return true;
-                }
-            }
-        }
-        break;
-        }
+        ++element;
     }
-    return bHIT;
-}
-/*
-void CCF_Shape::_BoxQuery(const Fbox& B, const Fmatrix& M, u32 flags)
-{ return; }
-*/
-void CCF_Shape::add_sphere(Fsphere& S)
-{
-    shapes.push_back(shape_def());
-    shapes.back().type = 0;
-    shapes.back().data.sphere.set(S);
+    return met;
 }
 
-void CCF_Shape::add_box(Fmatrix& B)
+bool CCF_Shape::Contact(IGameObject* O) const
 {
-    shapes.push_back(shape_def());
-    shapes.back().type = 1;
-    shapes.back().data.box.set(B);
-    shapes.back().data.ibox.invert(B);
-}
-
-void CCF_Shape::ComputeBounds()
-{
-    bv_box.invalidate();
-
-    bool bCalcSphere = (shapes.size() > 1);
-    for (u32 el = 0; el < shapes.size(); el++)
-    {
-        switch (shapes[el].type)
-        {
-        case 0: // sphere
-        {
-            Fsphere T = shapes[el].data.sphere;
-            Fvector P;
-            P.set(T.P);
-            P.sub(T.R);
-            bv_box.modify(P);
-            P.set(T.P);
-            P.add(T.R);
-            bv_box.modify(P);
-            bv_sphere = T;
-        }
-        break;
-        case 1: // box
-        {
-            Fvector A, B;
-            Fmatrix& T = shapes[el].data.box;
-
-            // Build points
-            A.set(-.5f, -.5f, -.5f);
-            T.transform_tiny(B, A);
-            bv_box.modify(B);
-            A.set(-.5f, -.5f, +.5f);
-            T.transform_tiny(B, A);
-            bv_box.modify(B);
-            A.set(-.5f, +.5f, +.5f);
-            T.transform_tiny(B, A);
-            bv_box.modify(B);
-            A.set(-.5f, +.5f, -.5f);
-            T.transform_tiny(B, A);
-            bv_box.modify(B);
-            A.set(+.5f, +.5f, +.5f);
-            T.transform_tiny(B, A);
-            bv_box.modify(B);
-            A.set(+.5f, +.5f, -.5f);
-            T.transform_tiny(B, A);
-            bv_box.modify(B);
-            A.set(+.5f, -.5f, +.5f);
-            T.transform_tiny(B, A);
-            bv_box.modify(B);
-            A.set(+.5f, -.5f, -.5f);
-            T.transform_tiny(B, A);
-            bv_box.modify(B);
-
-            bCalcSphere = true;
-        }
-        break;
-        }
-    }
-    if (bCalcSphere)
-        bv_box.getsphere(bv_sphere.P, bv_sphere.R);
-}
-
-bool CCF_Shape::Contact(IGameObject* O)
-{
-    // Build object-sphere in World-Space
-    Fsphere S;
+    Fsphere sphere;
     if (O->Visual())
     {
-        O->Center(S.P);
-        S.R = O->Radius();
+        O->Center(sphere.P);
+        sphere.R = O->Radius();
     }
     else if (O->GetCForm())
     {
-        S = O->GetCForm()->getSphere();
-        O->XFORM().transform_tiny(S.P);
+        sphere = O->GetCForm()->getSphere();
+        O->XFORM().transform_tiny(sphere.P);
     }
     else
         return false;
-
-    // Get our matrix
-    const Fmatrix& XF = Owner()->XFORM();
-
-    // Iterate
-    for (u32 el = 0; el < shapes.size(); el++)
-    {
-        switch (shapes[el].type)
-        {
-        case 0: // sphere
-        {
-            Fsphere Q;
-            Fsphere& T = shapes[el].data.sphere;
-            XF.transform_tiny(Q.P, T.P);
-            Q.R = T.R;
-            if (S.intersect(Q))
-                return true;
-        }
-        break;
-        case 1: // box
-        {
-            Fmatrix Q;
-            Fmatrix& T = shapes[el].data.box;
-            Q.mul_43(XF, T);
-
-            // Build points
-            Fvector A, B[8];
-            Fplane P;
-            A.set(-.5f, -.5f, -.5f);
-            Q.transform_tiny(B[0], A);
-            A.set(-.5f, -.5f, +.5f);
-            Q.transform_tiny(B[1], A);
-            A.set(-.5f, +.5f, +.5f);
-            Q.transform_tiny(B[2], A);
-            A.set(-.5f, +.5f, -.5f);
-            Q.transform_tiny(B[3], A);
-            A.set(+.5f, +.5f, +.5f);
-            Q.transform_tiny(B[4], A);
-            A.set(+.5f, +.5f, -.5f);
-            Q.transform_tiny(B[5], A);
-            A.set(+.5f, -.5f, +.5f);
-            Q.transform_tiny(B[6], A);
-            A.set(+.5f, -.5f, -.5f);
-            Q.transform_tiny(B[7], A);
-
-            P.build(B[0], B[3], B[5]);
-            if (P.classify(S.P) > S.R)
-                break;
-            P.build(B[1], B[2], B[3]);
-            if (P.classify(S.P) > S.R)
-                break;
-            P.build(B[6], B[5], B[4]);
-            if (P.classify(S.P) > S.R)
-                break;
-            P.build(B[4], B[2], B[1]);
-            if (P.classify(S.P) > S.R)
-                break;
-            P.build(B[3], B[2], B[4]);
-            if (P.classify(S.P) > S.R)
-                break;
-            P.build(B[1], B[0], B[6]);
-            if (P.classify(S.P) > S.R)
-                break;
-            return true;
-        }
-        break;
-        }
-    }
-    return false;
+    return touches(sphere);
 }

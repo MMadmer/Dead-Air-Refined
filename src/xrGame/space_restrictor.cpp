@@ -32,8 +32,6 @@ void CSpaceRestrictor::Center(Fvector& C) const { XFORM().transform_tiny(C, GetC
 float CSpaceRestrictor::Radius() const { return (GetCForm()->getRadius()); }
 bool CSpaceRestrictor::net_Spawn(CSE_Abstract* data)
 {
-    actual(false);
-
     CSE_Abstract* abstract = (CSE_Abstract*)data;
     CSE_ALifeSpaceRestrictor* se_shape = smart_cast<CSE_ALifeSpaceRestrictor*>(abstract);
     R_ASSERT(se_shape);
@@ -42,28 +40,7 @@ bool CSpaceRestrictor::net_Spawn(CSE_Abstract* data)
     if (m_space_restrictor_type > RestrictionSpace::eRestrictorTypeNone)
         m_space_restrictor_type = RestrictionSpace::eRestrictorTypeNone;
 
-    CCF_Shape* shape = xr_new<CCF_Shape>(this);
-    SetCForm(shape);
-
-    for (u32 i = 0; i < se_shape->shapes.size(); ++i)
-    {
-        CShapeData::shape_def& S = se_shape->shapes[i];
-        switch (S.type)
-        {
-        case 0:
-        {
-            shape->add_sphere(S.data.sphere);
-            break;
-        }
-        case 1:
-        {
-            shape->add_box(S.data.box);
-            break;
-        }
-        }
-    }
-
-    shape->ComputeBounds();
+    SetCForm(xr_new<CCF_Shape>(this, se_shape->volume()));
 
     BOOL result = inherited::net_Spawn(data);
 
@@ -103,126 +80,10 @@ void CSpaceRestrictor::net_Destroy()
 
 bool CSpaceRestrictor::inside(const Fsphere& sphere) const
 {
-    // prepare() rebuilds the shared sphere/box cache in place, so two path builders reaching
-    // a cold restrictor together reallocate the vectors under each other. The rebuild and the
-    // reads that depend on it belong to the same critical section.
-    std::lock_guard lock(space_restriction_lock());
-
-    if (!actual())
-        prepare();
-
-    if (!m_selfbounds.intersect(sphere))
-        return (false);
-
-    return (prepared_inside(sphere));
+    return static_cast<const CCF_Shape*>(GetCForm())->touches(sphere);
 }
 
 bool CSpaceRestrictor::UsedAI_Locations() { return (FALSE); }
-void CSpaceRestrictor::spatial_move()
-{
-    inherited::spatial_move();
-    actual(false);
-}
-
-void CSpaceRestrictor::prepare() const
-{
-    Center(m_selfbounds.P);
-    m_selfbounds.R = Radius();
-
-    m_spheres.resize(0);
-    m_boxes.resize(0);
-
-    const CCF_Shape* shape = (const CCF_Shape*)GetCForm();
-
-    using SHAPES = xr_vector<CCF_Shape::shape_def>;
-
-    SHAPES::const_iterator I = shape->shapes.begin();
-    SHAPES::const_iterator E = shape->shapes.end();
-    for (; I != E; ++I)
-    {
-        switch ((*I).type)
-        {
-        case 0:
-        { // sphere
-            Fsphere temp;
-            const Fsphere& sphere = (*I).data.sphere;
-            XFORM().transform_tiny(temp.P, sphere.P);
-            temp.R = sphere.R;
-            m_spheres.push_back(temp);
-            break;
-        }
-        case 1:
-        { // box
-            Fmatrix sphere;
-            const Fmatrix& box = (*I).data.box;
-            sphere.mul_43(XFORM(), box);
-
-            // Build points
-            Fvector A, B[8];
-            CPlanes temp;
-            A.set(-.5f, -.5f, -.5f);
-            sphere.transform_tiny(B[0], A);
-            A.set(-.5f, -.5f, +.5f);
-            sphere.transform_tiny(B[1], A);
-            A.set(-.5f, +.5f, +.5f);
-            sphere.transform_tiny(B[2], A);
-            A.set(-.5f, +.5f, -.5f);
-            sphere.transform_tiny(B[3], A);
-            A.set(+.5f, +.5f, +.5f);
-            sphere.transform_tiny(B[4], A);
-            A.set(+.5f, +.5f, -.5f);
-            sphere.transform_tiny(B[5], A);
-            A.set(+.5f, -.5f, +.5f);
-            sphere.transform_tiny(B[6], A);
-            A.set(+.5f, -.5f, -.5f);
-            sphere.transform_tiny(B[7], A);
-
-            temp.m_planes[0].build(B[0], B[3], B[5]);
-            temp.m_planes[1].build(B[1], B[2], B[3]);
-            temp.m_planes[2].build(B[6], B[5], B[4]);
-            temp.m_planes[3].build(B[4], B[2], B[1]);
-            temp.m_planes[4].build(B[3], B[2], B[4]);
-            temp.m_planes[5].build(B[1], B[0], B[6]);
-
-            m_boxes.push_back(temp);
-
-            break;
-        }
-        default: NODEFAULT;
-        }
-    }
-
-    actual(true);
-}
-
-bool CSpaceRestrictor::prepared_inside(const Fsphere& sphere) const
-{
-    VERIFY(actual());
-
-    {
-        SPHERES::const_iterator I = m_spheres.begin();
-        SPHERES::const_iterator E = m_spheres.end();
-        for (; I != E; ++I)
-            if (sphere.intersect(*I))
-                return (true);
-    }
-
-    {
-        BOXES::const_iterator I = m_boxes.begin();
-        BOXES::const_iterator E = m_boxes.end();
-        for (; I != E; ++I)
-        {
-            for (u32 i = 0; i < PLANE_COUNT; ++i)
-                if ((*I).m_planes[i].classify(sphere.P) > sphere.R)
-                    goto continue_loop;
-            return (true);
-        continue_loop:
-            continue;
-        }
-    }
-    return (false);
-}
-
 #ifdef DEBUG
 
 #include "CustomZone.h"
@@ -237,12 +98,6 @@ void CSpaceRestrictor::OnRender()
     if (!(dbg_net_Draw_Flags.is_any(dbg_draw_customzone)))
         return;
     GEnv.DRender->OnFrameEnd();
-    Fvector l_half;
-    l_half.set(.5f, .5f, .5f);
-    Fmatrix l_ball, l_box;
-    xr_vector<CCF_Shape::shape_def>& l_shapes = ((CCF_Shape*)GetCForm())->Shapes();
-    xr_vector<CCF_Shape::shape_def>::iterator l_pShape;
-
     u32 Color = 0;
     CCustomZone* custom_zone = smart_cast<CCustomZone*>(this);
     if (custom_zone && custom_zone->IsEnabled())
@@ -250,28 +105,7 @@ void CSpaceRestrictor::OnRender()
     else
         Color = color_xrgb(255, 0, 0);
 
-    for (l_pShape = l_shapes.begin(); l_shapes.end() != l_pShape; ++l_pShape)
-    {
-        switch (l_pShape->type)
-        {
-        case 0:
-        {
-            Fsphere& l_sphere = l_pShape->data.sphere;
-            l_ball.scale(l_sphere.R, l_sphere.R, l_sphere.R);
-            Fvector l_p;
-            XFORM().transform(l_p, l_sphere.P);
-            l_ball.translate_add(l_p);
-            Level().debug_renderer().draw_ellipse(l_ball, Color);
-        }
-        break;
-        case 1:
-        {
-            l_box.mul(XFORM(), l_pShape->data.box);
-            Level().debug_renderer().draw_obb(l_box, l_half, Color);
-        }
-        break;
-        }
-    }
+    Level().debug_renderer().draw_volume(XFORM(), static_cast<const CCF_Shape*>(GetCForm())->volume(), Color);
 
     if (Level().CurrentViewEntity()->Position().distance_to(XFORM().c) < 100.0f)
     {

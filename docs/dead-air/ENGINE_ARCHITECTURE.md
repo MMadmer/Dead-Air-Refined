@@ -399,6 +399,13 @@ goes along its arc as far as there is room, and no roll is asked beyond that; a 
 looks past, closer at once and away again smoothly. What a body walks through does not stop a camera, and no camera
 comes so near to a person that it sees into him.
 
+**The region a thing takes** - a trigger, an anomaly, a restrictor, a passage to another level, a smart cover - is a
+`Volume` (`src/Common/math/Volume.h`): balls and boxes in the space of its object, made once from what the level says
+and never changed, so any thread asks it without a lock and an object that moves has nothing to rebuild. It answers how
+far its surface is from a point and which part is the nearest, whether a sphere touches it, where a ray meets it and
+what holds the whole; the object's collision form (`CCF_Shape`) takes places of the world into its space. Nobody builds
+planes, corners or distances of a shape of his own.
+
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, where it stands (a bone, the object itself, or a place the owner works out when it is asked), a colour or a track,
 a light round it - and switches it on and off. What burns is placed and coloured in one pass of Camera, once everything

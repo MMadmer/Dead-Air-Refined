@@ -9,6 +9,7 @@
 #include "StdAfx.h"
 #ifdef DEBUG
 #include "debug_renderer.h"
+#include "Common/math/Volume.h"
 
 void CDebugRenderer::add_lines(
     Fvector const* vertices, u32 const& vertex_count, u16 const* pairs, u32 const& pair_count, u32 const& color)
@@ -41,6 +42,19 @@ void CDebugRenderer::draw_obb(const Fmatrix& matrix, const Fvector& half_size, c
     mL2W_Transform.mul_43(matrix, mScaleTransform);
 
     draw_obb(mL2W_Transform, color);
+}
+
+void CDebugRenderer::draw_volume(const Fmatrix& place, const Volume& volume, u32 color)
+{
+    Fmatrix half;
+    half.scale(.5f, .5f, .5f);
+    for (const Volume::Part& part : volume.parts())
+    {
+        Fmatrix matrix;
+        matrix.mul_43(place, part.cube());
+        matrix.mulB_43(half);
+        part.ball() ? draw_ellipse(matrix, color) : draw_obb(matrix, color);
+    }
 }
 
 void CDebugRenderer::draw_ellipse(const Fmatrix& matrix, const u32& color)

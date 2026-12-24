@@ -911,55 +911,41 @@ void CCustomZone::PlayEntranceParticles(CGameObject* pObject)
 
 void CCustomZone::PlayBoltEntranceParticles()
 {
-    CCF_Shape* Sh = (CCF_Shape*)GetCForm();
     const Fmatrix& XF = XFORM();
     Fmatrix PXF;
-    xr_vector<CCF_Shape::shape_def>& Shapes = Sh->Shapes();
     Fvector sP0, sP1, vel;
 
-    CParticlesObject* pParticles = nullptr;
-
-    xr_vector<CCF_Shape::shape_def>::iterator it = Shapes.begin();
-    xr_vector<CCF_Shape::shape_def>::iterator it_e = Shapes.end();
-
-    for (; it != it_e; ++it)
+    for (const Volume::Part& part : static_cast<const CCF_Shape*>(GetCForm())->volume().parts())
     {
-        CCF_Shape::shape_def& s = *it;
-        switch (s.type)
+        if (!part.ball())
+            continue;
+
+        XF.transform_tiny(sP0, part.centre());
+
+        const float R = part.radius();
+        float ki = 10.0f * R;
+        float c = 2.0f * R;
+
+        float quant_h = (PI_MUL_2 / float(ki)) * c;
+        float quant_p = (PI_DIV_2 / float(ki));
+
+        for (float i = 0; i < ki; ++i)
         {
-        case 0: // sphere
-        {
-            sP0 = s.data.sphere.P;
-            XF.transform_tiny(sP0);
+            vel.setHP(::Random.randF(quant_h / 2.0f, quant_h) * i, ::Random.randF(quant_p / 2.0f, quant_p) * i);
 
-            float ki = 10.0f * s.data.sphere.R;
-            float c = 2.0f * s.data.sphere.R;
+            vel.mul(R);
 
-            float quant_h = (PI_MUL_2 / float(ki)) * c;
-            float quant_p = (PI_DIV_2 / float(ki));
+            sP1.add(sP0, vel);
 
-            for (float i = 0; i < ki; ++i)
-            {
-                vel.setHP(::Random.randF(quant_h / 2.0f, quant_h) * i, ::Random.randF(quant_p / 2.0f, quant_p) * i);
+            PXF.identity();
+            PXF.k.normalize(vel);
+            Fvector::generate_orthonormal_basis(PXF.k, PXF.j, PXF.i);
 
-                vel.mul(s.data.sphere.R);
+            PXF.c = sP1;
 
-                sP1.add(sP0, vel);
-
-                PXF.identity();
-                PXF.k.normalize(vel);
-                Fvector::generate_orthonormal_basis(PXF.k, PXF.j, PXF.i);
-
-                PXF.c = sP1;
-
-                pParticles = CParticlesObject::Create(m_sBoltEntranceParticles.c_str(), TRUE);
-                pParticles->UpdateParent(PXF, vel);
-                pParticles->Play(false);
-            }
-        }
-        break;
-        case 1: // box
-            break;
+            CParticlesObject* pParticles = CParticlesObject::Create(m_sBoltEntranceParticles.c_str(), TRUE);
+            pParticles->UpdateParent(PXF, vel);
+            pParticles->Play(false);
         }
     }
 }
@@ -1503,62 +1489,24 @@ bool CCustomZone::AlwaysTheCrow()
 
 void CCustomZone::CalcDistanceTo(const Fvector& P, float& dist, float& radius)
 {
-    R_ASSERT(GetCForm()->Type() == cftShape);
-    CCF_Shape* Sh = (CCF_Shape*)GetCForm();
-
-    dist = P.distance_to(Position());
-    float sr = GetCForm()->getSphere().R;
-    // quick test
-    if (Sh->Shapes().size() == 1)
+    const CCF_Shape* form = static_cast<const CCF_Shape*>(GetCForm());
+    radius = form->getRadius();
+    if (form->volume().parts().size() == 1)
     {
-        radius = sr;
+        dist = P.distance_to(Position());
         return;
     }
-    // full test
-    const Fmatrix& XF = XFORM();
-    xr_vector<CCF_Shape::shape_def>& Shapes = Sh->Shapes();
-    CCF_Shape::shape_def* nearest_s = nullptr;
-    float nearest = flt_max;
 
-    Fvector sP;
-
-    xr_vector<CCF_Shape::shape_def>::iterator it = Shapes.begin();
-    xr_vector<CCF_Shape::shape_def>::iterator it_e = Shapes.end();
-    for (; it != it_e; ++it)
+    const Fvector point = form->to_volume(P);
+    dist = flt_max;
+    for (const Volume::Part& part : form->volume().parts())
     {
-        CCF_Shape::shape_def& s = *it;
-        float d = 0.0f;
-        switch (s.type)
+        const float away = point.distance_to(part.centre());
+        if (away < dist)
         {
-        case 0: // sphere
-            sP = s.data.sphere.P;
-            break;
-        case 1: // box
-            sP = s.data.box.c;
-            break;
+            dist = away;
+            radius = part.ball() ? part.radius() : part.length();
         }
-
-        XF.transform_tiny(sP);
-        d = P.distance_to(sP);
-        if (d < nearest)
-        {
-            nearest = d;
-            nearest_s = &s;
-        }
-    }
-    R_ASSERT(nearest_s);
-
-    dist = nearest;
-
-    if (nearest_s->type == 0)
-        radius = nearest_s->data.sphere.R;
-    else
-    {
-        float r1 = nearest_s->data.box.i.magnitude();
-        float r2 = nearest_s->data.box.j.magnitude();
-        float r3 = nearest_s->data.box.k.magnitude();
-        radius = _max(r1, r2);
-        radius = _max(radius, r3);
     }
 }
 

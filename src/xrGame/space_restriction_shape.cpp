@@ -45,48 +45,17 @@ struct CShapeTestPredicate
 };
 #endif
 
-void CSpaceRestrictionShape::fill_shape(const CCF_Shape::shape_def& shape)
+void CSpaceRestrictionShape::fill_shape(const Volume::Part& part)
 {
-    Fvector start, dest;
-    switch (shape.type)
-    {
-    case 0:
-    {
-        Fvector centre;
-        m_restrictor->XFORM().transform_tiny(centre, shape.data.sphere.P);
-        const Fvector extent = Fvector().set(shape.data.sphere.R, 0.f, shape.data.sphere.R);
-        start.sub(centre, extent);
-        dest.add(centre, extent);
-        break;
-    }
-    case 1:
-    {
-        Fvector points[8] = {Fvector().set(-.5f, -.5f, -.5f), Fvector().set(-.5f, -.5f, +.5f),
-            Fvector().set(-.5f, +.5f, -.5f), Fvector().set(-.5f, +.5f, +.5f), Fvector().set(+.5f, -.5f, -.5f),
-            Fvector().set(+.5f, -.5f, +.5f), Fvector().set(+.5f, +.5f, -.5f), Fvector().set(+.5f, +.5f, +.5f)};
-        start = Fvector().set(flt_max, flt_max, flt_max);
-        dest = Fvector().set(-flt_max, -flt_max, -flt_max);
-        Fmatrix Q;
-        Q.mul_43(m_restrictor->XFORM(), shape.data.box);
-        Fvector temp;
-        for (int i = 0; i < 8; ++i)
-        {
-            Q.transform_tiny(temp, points[i]);
-            start.x = _min(start.x, temp.x);
-            start.y = _min(start.y, temp.y);
-            start.z = _min(start.z, temp.z);
-            dest.x = _max(dest.x, temp.x);
-            dest.y = _max(dest.y, temp.y);
-            dest.z = _max(dest.z, temp.z);
-        }
-        break;
-    }
-    default: NODEFAULT;
-    }
-    ai().level_graph().iterate_vertices(start, dest, CBorderMergePredicate(this));
+    Fmatrix cube;
+    cube.mul_43(m_restrictor->XFORM(), part.cube());
+    Fbox box;
+    box.identity();
+    box.xform(cube);
+    ai().level_graph().iterate_vertices(box.vMin, box.vMax, CBorderMergePredicate(this));
 
 #ifdef DEBUG
-    ai().level_graph().iterate_vertices(start, dest, CShapeTestPredicate(this));
+    ai().level_graph().iterate_vertices(box.vMin, box.vMax, CShapeTestPredicate(this));
 #endif
 }
 
@@ -112,12 +81,8 @@ void CSpaceRestrictionShape::initialize()
 void CSpaceRestrictionShape::build_border()
 {
     m_border.clear();
-    CCF_Shape* shape = smart_cast<CCF_Shape*>(m_restrictor->GetCForm());
-    VERIFY(shape);
-    xr_vector<CCF_Shape::shape_def>::const_iterator I = shape->Shapes().begin();
-    xr_vector<CCF_Shape::shape_def>::const_iterator E = shape->Shapes().end();
-    for (; I != E; ++I)
-        fill_shape(*I);
+    for (const Volume::Part& part : static_cast<const CCF_Shape*>(m_restrictor->GetCForm())->volume().parts())
+        fill_shape(part);
 
     {
         m_border.erase(std::remove_if(m_border.begin(), m_border.end(), CBorderMergePredicate(this)), m_border.end());
