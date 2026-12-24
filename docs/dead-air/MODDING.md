@@ -3592,7 +3592,7 @@ movement (the path `Calculate`) is unchanged.
 Landing with the jump key held turns a survivable fall into a forward roll that takes part of the
 impact - the Mirror's Edge landing, without animations. The engine decides at touchdown
 (`CActor::g_Physics`): the stock fall damage must be non-zero, and the ROLL's damage
-(`FallRollHealthLost`), through the outfit and the immunities, must be less than the current
+(`LandingRoll::HealthLost`), through the outfit and the immunities, must be less than the current
 health (`CActorCondition::PredictHealthLoss`). The first build tested the stock damage instead, so
 at low health a fall the roll would have survived killed the player anyway. The roll's loss then
 replaces the stock one before the landing's single hit is sent, so there is no stock hit and no

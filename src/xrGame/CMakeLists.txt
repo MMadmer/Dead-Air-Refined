@@ -47,8 +47,14 @@ target_sources(xrGame PRIVATE
     ActorInput.cpp
     player/CameraClearance.cpp
     player/CameraClearance.h
+    player/Gait.cpp
+    player/Gait.h
+    player/LandingRoll.cpp
+    player/LandingRoll.h
     player/PlayerCommand.cpp
     player/PlayerCommand.h
+    player/PlayerMovement.cpp
+    player/PlayerMovement.h
     actor_input_handler.cpp
     actor_input_handler.h
     actor_memory.cpp

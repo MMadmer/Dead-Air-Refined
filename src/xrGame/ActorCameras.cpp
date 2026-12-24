@@ -298,7 +298,7 @@ void CActor::cam_Update(float dt, float fFOV)
         psHUD_FOV = hud_fov * 100.0f / (Device.fFOV * healthFactor);
     }
 
-    if ((mstate_real & mcClimb) && (cam_active != eacFreeLook))
+    if (m_movement.Mode() == MoveMode::Ladder && (cam_active != eacFreeLook))
         camUpdateLadder(dt);
     on_weapon_shot_update();
 

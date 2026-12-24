@@ -1087,7 +1087,7 @@ void CLevel::script_register(lua_State* luaState)
         {
             if (!g_actor)
                 return 0;
-            return g_actor->GetBodyState();
+            return g_actor->MovingState();
         }),
         def("get_actor_body_state_wishful", +[]() -> u32
         {

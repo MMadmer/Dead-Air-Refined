@@ -203,9 +203,7 @@ void CActor::OnEvent(const GameEvent& event)
         m_block_sprint_counter = m_block_sprint_counter + event.as<GameEvent::SprintBlock>().change;
         Msg("m_block_sprint_counter=%d", m_block_sprint_counter);
         if (m_block_sprint_counter > 0)
-        {
-            mstate_wishful &= ~mcSprint;
-        }
+            m_movement.StopSprint();
     }
     break;
 
