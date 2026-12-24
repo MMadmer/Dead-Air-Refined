@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
+#include "stdafx.h"
 #include "ContentService.h"
 
 #include "xrCore/Content/ContentPin.h"
@@ -23,18 +23,7 @@ namespace
 {
 struct ServiceState
 {
-    ~ServiceState()
-    {
-        // The verifier can be started without a main menu ever existing, so this destructor is
-        // a real shutdown path, not a formality. Ask first, then join - joining a hashing
-        // thread that was never told to stop can hold process teardown for a full pass.
-        stopRequested.store(true, std::memory_order_release);
-        if (worker.joinable())
-            worker.join();
-    }
-
     std::atomic<ContentService::State> state{ContentService::State::Unknown};
-    std::atomic_bool stopRequested{};
     std::atomic_bool verifyStarted{};
     // Set by the initial pass for what a download cannot fix (see Snapshot::repairable).
     std::atomic_bool unrepairable{};
@@ -60,7 +49,9 @@ struct ServiceState
     // How many entries of `problems` came from the initial pass. A verify pass owns everything
     // after that mark and rewrites it; what came before is not its to retract.
     size_t initialProblems{};
-    std::thread worker;
+    // Told to stop and waited for before another one is started and when the process ends: the
+    // verifier can be started without a main menu ever existing.
+    std::jthread worker;
 };
 
 ServiceState& service()
@@ -135,7 +126,7 @@ bool same_directory(const std::filesystem::path& left, const std::filesystem::pa
     return a == b;
 }
 
-void verify_worker(bool ignoreCache)
+void verify_worker(const std::stop_token& stop, bool ignoreCache)
 {
     ServiceState& instance = service();
 
@@ -156,13 +147,13 @@ void verify_worker(bool ignoreCache)
     // must not leave the installation with no cache at all, which would cost the next launch a
     // full rehash of everything.
     options.trustCache = !ignoreCache;
-    options.cancel = &instance.stopRequested;
+    options.cancel = stop;
 
     ContentResolver::Plan plan;
     std::string error;
     const bool resolved = ContentResolver::Resolve(manifest, paths, options, plan, error);
 
-    if (!resolved || instance.stopRequested.load(std::memory_order_acquire))
+    if (!resolved || stop.stop_requested())
     {
         // Cancelled mid-pass. Leaving the state at Verifying would tell the play gate the
         // installation is fine on the strength of a pass that never finished.
@@ -170,7 +161,7 @@ void verify_worker(bool ignoreCache)
         instance.verifyStarted.store(false, std::memory_order_release);
         // Ended without a verdict, and not because the game is closing: the window offers to try
         // again instead of saying "checking" for the rest of the session.
-        if (!instance.stopRequested.load(std::memory_order_acquire))
+        if (!stop.stop_requested())
             instance.failure.store(ContentService::Failure::Check, std::memory_order_release);
         instance.state.store(ContentService::State::Incomplete, std::memory_order_release);
         return;
@@ -239,7 +230,7 @@ constexpr pcstr AssetsRepository = "MMadmer/Dead-Air-Refined_Assets";
 // an update that is reverted costs nothing to put back.
 constexpr u64 ContentCacheCapBytes = 6ull * 1024 * 1024 * 1024;
 
-void repair_worker()
+void repair_worker(const std::stop_token& stop)
 {
     using ContentService::Failure;
     using ContentService::Stage;
@@ -257,7 +248,7 @@ void repair_worker()
     {
         // Quitting the game in the middle of a download is the player's choice, not a failure: the
         // parts stay in the cache and the next repair resumes them.
-        if (instance.stopRequested.load(std::memory_order_acquire))
+        if (stop.stop_requested())
         {
             Msg("* [content] repair interrupted");
             instance.stage.store(Stage::None, std::memory_order_release);
@@ -279,7 +270,7 @@ void repair_worker()
     instance.stage.store(Stage::Checking, std::memory_order_release);
     ContentResolver::Options options;
     options.verifyHashes = true;
-    options.cancel = &instance.stopRequested;
+    options.cancel = stop;
 
     ContentResolver::Plan plan;
     std::string error;
@@ -310,7 +301,7 @@ void repair_worker()
         ContentDownload::Options download;
         download.repo = AssetsRepository;
         download.qaBaseUrl = ContentDownload::QaBaseUrl();
-        download.cancel = &instance.stopRequested;
+        download.cancel = stop;
         download.onProgress = [&](const ContentDownload::Progress& progress)
         {
             if (progress.planning)
@@ -354,6 +345,34 @@ void repair_worker()
     Msg("* [content] repair installed %u bundle(s), retired %u", committed.installed, committed.demoted);
     instance.stage.store(Stage::Done, std::memory_order_release);
     instance.state.store(ContentService::State::Repaired, std::memory_order_release);
+}
+
+// A file that cannot be reached and a failed allocation end the pass, not the process: the installation counts as
+// incomplete, and the window offers to try again.
+template <class Pass>
+std::jthread start_pass(Pass pass)
+{
+    return std::jthread([pass = std::move(pass)](const std::stop_token& stop)
+    {
+        try
+        {
+            pass(stop);
+        }
+        catch (const std::exception& reason)
+        {
+            using ContentService::Failure;
+            using ContentService::Stage;
+            ServiceState& instance = service();
+            Msg("! [content] the work was given up: %s", reason.what());
+            const Stage stage = instance.stage.exchange(Stage::None, std::memory_order_acq_rel);
+            instance.failure.store(stage == Stage::Downloading ? Failure::Download :
+                    stage == Stage::Installing                 ? Failure::Install :
+                                                                 Failure::Check,
+                std::memory_order_release);
+            instance.verifyStarted.store(false, std::memory_order_release);
+            instance.state.store(ContentService::State::Incomplete, std::memory_order_release);
+        }
+    });
 }
 
 // The cheap pass, split out from the public entry point so that every early return still gets
@@ -461,7 +480,6 @@ void run_initial_pass(ServiceState& instance)
     // thread before the window exists. A job reported as a download that turns out to be a move
     // costs nothing; a multi-gigabyte synchronous read at startup costs the launch.
     options.probeCache = false;
-    options.cancel = &instance.stopRequested;
     ContentResolver::Plan plan;
     std::string resolveError;
     if (!ContentResolver::Resolve(instance.manifest, instance.paths, options, plan, resolveError))
@@ -581,9 +599,8 @@ void ContentService::StartVerify()
     if (!latched)
         instance.state.store(State::Verifying, std::memory_order_release);
 
-    if (instance.worker.joinable())
-        instance.worker.join();
-    instance.worker = std::thread([] { verify_worker(false); });
+    instance.worker = {};
+    instance.worker = start_pass([](const std::stop_token& stop) { verify_worker(stop, false); });
 }
 
 void ContentService::ForceVerify()
@@ -591,10 +608,7 @@ void ContentService::ForceVerify()
     Initialize();
     ServiceState& instance = service();
 
-    instance.stopRequested.store(true, std::memory_order_release);
-    if (instance.worker.joinable())
-        instance.worker.join();
-    instance.stopRequested.store(false, std::memory_order_release);
+    instance.worker = {};
 
     // The whole picture is re-derived, not just the hashes. The command exists to be run after
     // a repair, and the findings from the previous pass describe a disk that no longer looks
@@ -617,7 +631,7 @@ void ContentService::ForceVerify()
     // forced re-hash must not open the play gate for its own duration, and it must not freeze
     // the game for the length of a full content set either. The worker publishes the verdict.
     instance.verifyStarted.store(true, std::memory_order_release);
-    instance.worker = std::thread([] { verify_worker(true); });
+    instance.worker = start_pass([](const std::stop_token& stop) { verify_worker(stop, true); });
 }
 
 void ContentService::StartRepair()
@@ -651,15 +665,12 @@ void ContentService::StartRepair()
         return;
     }
 
-    instance.stopRequested.store(true, std::memory_order_release);
-    if (instance.worker.joinable())
-        instance.worker.join();
-    instance.stopRequested.store(false, std::memory_order_release);
+    instance.worker = {};
 
     instance.failure.store(Failure::None, std::memory_order_release);
     instance.stage.store(Stage::Checking, std::memory_order_release);
     instance.state.store(State::Repairing, std::memory_order_release);
-    instance.worker = std::thread(repair_worker);
+    instance.worker = start_pass(repair_worker);
 }
 
 bool ContentService::RepairRunning()
@@ -785,8 +796,5 @@ void ContentService::LogState()
 
 void ContentService::Shutdown()
 {
-    ServiceState& instance = service();
-    instance.stopRequested.store(true, std::memory_order_release);
-    if (instance.worker.joinable())
-        instance.worker.join();
+    service().worker = {};
 }

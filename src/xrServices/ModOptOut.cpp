@@ -1,9 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
+#include "stdafx.h"
 #include "ModOptOut.h"
-#include "UIModsWnd.h"
 #include "xrCore/XMS/xms_core.h"
 
 namespace
@@ -85,11 +84,11 @@ void load_section(const CInifile& ini)
 }
 } // namespace
 
-void ModOptOut::LoadFromConfig()
+void ModOptOut::LoadFromConfig(DisplayText displayText)
 {
     for (const XMS::Module& m : XMS::Modules())
         if (!m.disabled && m.disable_game_updates)
-            ModOptOut::DisableAutoUpdate(ModsDisplayText(m.name.empty() ? m.id : m.name).c_str());
+            ModOptOut::DisableAutoUpdate(displayText(m.name.empty() ? m.id : m.name).c_str());
 
     // Two more sources, because mods reach configs in two different ways: an XMS module
     // patches the shared section through .ltxp without touching anyone else's lines,
@@ -98,7 +97,7 @@ void ModOptOut::LoadFromConfig()
         load_section(*pSettings);
 
     string_path path;
-    FS.update_path(path, CONFIG_PATH, kOptOutFile);
+    FS.update_path(path, _game_config_, kOptOutFile);
     if (FS.exist(path))
     {
         CInifile ini(path, true, true, false);

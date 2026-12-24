@@ -2219,8 +2219,6 @@ target_sources(xrGame PRIVATE
 )
 
 target_sources(xrGame PRIVATE
-    ui/BugReportService.cpp
-    ui/BugReportService.h
     ui/UIColorPicker.cpp
     ui/UIDamageIndicator.cpp
     ui/UIDamageIndicator.h
@@ -2231,8 +2229,6 @@ target_sources(xrGame PRIVATE
     ui/CommunityHtmlCanvas.h
     ui/UIXmsScreenLayers.cpp
     ui/UIXmsScreenLayers.h
-    ui/ContentService.cpp
-    ui/ContentService.h
     ui/UIBugReportWnd.cpp
     ui/UIBugReportWnd.h
     ui/UIDebugMenuWnd.cpp
@@ -2243,28 +2239,14 @@ target_sources(xrGame PRIVATE
     ui/UIMajorUpdateWnd.h
     ui/UIUpdateWnd.cpp
     ui/UIUpdateWnd.h
-    ui/ModOptOut.cpp
-    ui/ModOptOut.h
-    ui/ModCatalog.cpp
-    ui/ModCatalog.h
-    ui/ModHttp.cpp
-    ui/ModHttp.h
     ui/ModSearch.cpp
     ui/ModSearch.h
-    ui/ModRelease.cpp
-    ui/ModRelease.h
-    ui/ModUpdateService.cpp
-    ui/ModUpdateService.h
-    ui/RemoteConfig.cpp
-    ui/RemoteConfig.h
     ui/UICommunityPanel.cpp
     ui/UICommunityPanel.h
     ui/UIModsWnd.cpp
     ui/UIModsDialogs.cpp
     ui/UIModsDialogs.h
     ui/UIModsWnd.h
-    ui/UpdateService.cpp
-    ui/UpdateService.h
 )
 
 target_include_directories(xrGame
@@ -2282,6 +2264,8 @@ target_link_libraries(xrGame
     xrCore
     xrEngine
     xrMaterialSystem
+    xrNet
+    xrServices
     xrImGui
     xrAICore
     xrUICore
@@ -2294,7 +2278,6 @@ target_link_libraries(xrGame
     d2d1
     dwrite
     windowscodecs
-    bcrypt
 )
 
 target_precompile_headers(xrGame

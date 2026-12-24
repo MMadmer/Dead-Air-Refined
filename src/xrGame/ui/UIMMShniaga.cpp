@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "UIMMShniaga.h"
-#include "ModOptOut.h"
+#include "xrServices/ModOptOut.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/ScrollView/UIScrollView.h"

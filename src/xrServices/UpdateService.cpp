@@ -1,20 +1,22 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
+#include "stdafx.h"
 #include "UpdateService.h"
+#include "GameClient.h"
 #include "ModOptOut.h"
 
 #include "xrCore/ProductVersion.h"
-#include "xrEngine/Engine.h"
 
+#include "xrContentSync/AssetClient.h"
 #include "xrContentSync/ContentDownload.h"
-#include "xrContentSync/ContentHash.h"
 #include "xrContentSync/ContentManifest.h"
 #include "xrContentSync/ContentPaths.h"
 #include "xrContentSync/ContentResolver.h"
 #include "xrContentSync/ContentState.h"
 #include "xrContentSync/EngineUpdate.h"
+#include "xrNet/Hash.h"
+#include "xrNet/Json.h"
 
 // Console-backed user switch for the MAJOR-release notice only, registered as
 // `dar_major_update_notice` (console_commands.cpp) so the options system persists it like any
@@ -22,13 +24,13 @@
 int g_dar_major_update_notice = 1;
 
 #include <shellapi.h>
-#include <winhttp.h>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cctype>
 #include <charconv>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -40,12 +42,10 @@ int g_dar_major_update_notice = 1;
 #include <thread>
 #include <vector>
 
-#pragma comment(lib, "winhttp.lib")
-
 namespace
 {
-constexpr std::wstring_view ReleasesUrl =
-    L"https://api.github.com/repos/MMadmer/Dead-Air-Refined/releases?per_page=30";
+constexpr std::string_view ReleasesUrl =
+    "https://api.github.com/repos/MMadmer/Dead-Air-Refined/releases?per_page=30";
 constexpr pcstr UpdateAssetPrefix = "Dead-Air-Refined-";
 // The complete payload, for a manual install and for every update: a client reads the files it
 // lacks out of it by range (EngineUpdate.h). The name is the one every client since 1.0 has looked
@@ -81,67 +81,56 @@ struct SemanticVersion
 
 struct ReleaseAsset
 {
-    xr_string name;
-    xr_string url;
-    xr_string digest;
+    std::string name;
+    std::string url;
+    std::string digest;
     u64 size{};
 };
 
 struct Release
 {
-    xr_string tag;
-    xr_string body;
-    xr_string url;
+    std::string tag;
+    std::string body;
+    std::string url;
     bool draft{};
     bool prerelease{};
-    xr_vector<ReleaseAsset> assets;
+    std::vector<ReleaseAsset> assets;
 };
 
 struct ServiceState
 {
-    ~ServiceState()
-    {
-        if (worker.joinable())
-            worker.join();
-    }
-
     std::atomic<UpdateService::State> state{UpdateService::State::Idle};
     std::atomic<u64> downloadedBytes{};
     std::atomic<u64> totalBytes{};
     std::atomic_bool started{};
-    std::atomic_bool stopRequested{};
     std::atomic_bool majorDismissed{};
     // The updater is on its way and the game is quitting: a second click must not try to copy
     // over an updater that is already running and report the update as failed.
     std::atomic_bool applying{};
     std::atomic<UpdateService::Payload> payload{UpdateService::Payload::Full};
-    // Asked to stop measuring the content: the player took the offer before the estimate was done.
-    std::atomic_bool estimateStop{};
     std::mutex dataMutex;
-    xr_string version;
-    xr_string message;
-    xr_string changesEn;
-    xr_string changesRu;
-    xr_string contentManifestUrl;
-    xr_string contentManifestDigest;
-    u64 contentManifestSize{};
+    std::string version;
+    std::string message;
+    std::string changesEn;
+    std::string changesRu;
+    ReleaseAsset contentManifest;
     // The release offered. The worker's alone: one thread of this service runs at a time.
     std::unique_ptr<EngineUpdate> engine;
-    xr_string fullDigest;
-    xr_string fullName;
+    std::string fullDigest;
+    std::string fullName;
     // What the content of its version adds to the update itself.
     u64 contentBytes{};
-    xr_string themeEn;
-    xr_string themeRu;
-    xr_string majorVersion;
-    xr_string majorUrl;
-    xr_string majorThemeEn;
-    xr_string majorThemeRu;
-    xr_string majorChangesEn;
-    xr_string majorChangesRu;
-    xr_string digest;
+    std::string themeEn;
+    std::string themeRu;
+    std::string majorVersion;
+    std::string majorUrl;
+    std::string majorThemeEn;
+    std::string majorThemeRu;
+    std::string majorChangesEn;
+    std::string majorChangesRu;
+    std::string digest;
     std::filesystem::path archivePath;
-    std::thread worker;
+    std::jthread worker;
 };
 
 ServiceState& service()
@@ -150,351 +139,21 @@ ServiceState& service()
     return instance;
 }
 
-class JsonReader
+bool parse_releases(std::string_view source, std::vector<Release>& releases)
 {
-public:
-    explicit JsonReader(std::string_view source) : m_source(source) {}
-
-    bool Consume(char expected)
-    {
-        SkipWhitespace();
-        if (m_offset == m_source.size() || m_source[m_offset] != expected)
-            return false;
-        ++m_offset;
-        return true;
-    }
-
-    bool Peek(char expected)
-    {
-        SkipWhitespace();
-        return m_offset != m_source.size() && m_source[m_offset] == expected;
-    }
-
-    bool AtEnd()
-    {
-        SkipWhitespace();
-        return m_offset == m_source.size();
-    }
-
-    bool ReadString(xr_string& result)
-    {
-        SkipWhitespace();
-        if (m_offset == m_source.size() || m_source[m_offset++] != '"')
-            return false;
-
-        result.clear();
-        while (m_offset != m_source.size())
-        {
-            const unsigned char character = m_source[m_offset++];
-            if (character == '"')
-                return true;
-            if (character != '\\')
-            {
-                result.push_back(static_cast<char>(character));
-                continue;
-            }
-            if (m_offset == m_source.size())
-                return false;
-
-            const char escaped = m_source[m_offset++];
-            switch (escaped)
-            {
-            case '"': result.push_back('"'); break;
-            case '\\': result.push_back('\\'); break;
-            case '/': result.push_back('/'); break;
-            case 'b': result.push_back('\b'); break;
-            case 'f': result.push_back('\f'); break;
-            case 'n': result.push_back('\n'); break;
-            case 'r': result.push_back('\r'); break;
-            case 't': result.push_back('\t'); break;
-            case 'u':
-            {
-                u32 value = 0;
-                if (m_source.size() - m_offset < 4)
-                    return false;
-                for (u32 index = 0; index != 4; ++index)
-                {
-                    const char digit = m_source[m_offset++];
-                    value <<= 4;
-                    if (digit >= '0' && digit <= '9')
-                        value |= digit - '0';
-                    else if (digit >= 'a' && digit <= 'f')
-                        value |= digit - 'a' + 10;
-                    else if (digit >= 'A' && digit <= 'F')
-                        value |= digit - 'A' + 10;
-                    else
-                        return false;
-                }
-                AppendUtf8(result, value);
-                break;
-            }
-            default: return false;
-            }
-        }
+    const std::optional<Net::Json> list = Net::Json::Parse(source);
+    if (!list || !list->Is(Net::Json::Type::Array))
         return false;
-    }
-
-    bool ReadBool(bool& result)
+    for (const Net::Json& item : list->Items())
     {
-        SkipWhitespace();
-        if (m_source.substr(m_offset, 4) == "true")
-        {
-            m_offset += 4;
-            result = true;
-            return true;
-        }
-        if (m_source.substr(m_offset, 5) == "false")
-        {
-            m_offset += 5;
-            result = false;
-            return true;
-        }
-        return false;
+        Release& release = releases.emplace_back(item.Text("tag_name"), item.Text("body"), item.Text("html_url"),
+            item.Bool("draft"), item.Bool("prerelease"));
+        if (const Net::Json* assets = item.Find("assets"))
+            for (const Net::Json& asset : assets->Items())
+                release.assets.emplace_back(asset.Text("name"), asset.Text("browser_download_url"), asset.Text("digest"),
+                    asset.Unsigned("size").value_or(0));
     }
-
-    bool ReadUnsigned(u64& result)
-    {
-        SkipWhitespace();
-        const char* begin = m_source.data() + m_offset;
-        const char* end = m_source.data() + m_source.size();
-        const auto [parsedEnd, error] = std::from_chars(begin, end, result);
-        if (error != std::errc{} || parsedEnd == begin)
-            return false;
-        m_offset = static_cast<size_t>(parsedEnd - m_source.data());
-        return true;
-    }
-
-    bool SkipValue()
-    {
-        SkipWhitespace();
-        if (m_offset == m_source.size())
-            return false;
-
-        if (m_source[m_offset] == '"')
-        {
-            xr_string ignored;
-            return ReadString(ignored);
-        }
-        if (m_source[m_offset] == '{')
-            return SkipContainer('{', '}');
-        if (m_source[m_offset] == '[')
-            return SkipContainer('[', ']');
-
-        const size_t start = m_offset;
-        while (m_offset != m_source.size() && !strchr(",}] \t\r\n", m_source[m_offset]))
-            ++m_offset;
-        return m_offset != start;
-    }
-
-private:
-    std::string_view m_source;
-    size_t m_offset{};
-
-    void SkipWhitespace()
-    {
-        while (m_offset != m_source.size() &&
-            std::isspace(static_cast<unsigned char>(m_source[m_offset])))
-        {
-            ++m_offset;
-        }
-    }
-
-    static void AppendUtf8(xr_string& output, u32 value)
-    {
-        if (value <= 0x7f)
-            output.push_back(static_cast<char>(value));
-        else if (value <= 0x7ff)
-        {
-            output.push_back(static_cast<char>(0xc0 | value >> 6));
-            output.push_back(static_cast<char>(0x80 | value & 0x3f));
-        }
-        else
-        {
-            output.push_back(static_cast<char>(0xe0 | value >> 12));
-            output.push_back(static_cast<char>(0x80 | value >> 6 & 0x3f));
-            output.push_back(static_cast<char>(0x80 | value & 0x3f));
-        }
-    }
-
-    bool SkipContainer(char opening, char closing)
-    {
-        if (!Consume(opening))
-            return false;
-
-        while (true)
-        {
-            SkipWhitespace();
-            if (m_offset == m_source.size())
-                return false;
-            if (m_source[m_offset] == closing)
-            {
-                ++m_offset;
-                return true;
-            }
-
-            if (opening == '{')
-            {
-                xr_string key;
-                if (!ReadString(key) || !Consume(':'))
-                    return false;
-            }
-            if (!SkipValue())
-                return false;
-
-            SkipWhitespace();
-            if (m_offset != m_source.size() && m_source[m_offset] == ',')
-            {
-                ++m_offset;
-                continue;
-            }
-            if (m_offset != m_source.size() && m_source[m_offset] == closing)
-            {
-                ++m_offset;
-                return true;
-            }
-            return false;
-        }
-    }
-};
-
-bool parse_asset(JsonReader& reader, ReleaseAsset& asset)
-{
-    if (!reader.Consume('{'))
-        return false;
-    while (!reader.Peek('}'))
-    {
-        xr_string key;
-        if (!reader.ReadString(key) || !reader.Consume(':'))
-            return false;
-        if (key == "name")
-        {
-            if (!reader.ReadString(asset.name))
-                return false;
-        }
-        else if (key == "browser_download_url")
-        {
-            if (!reader.ReadString(asset.url))
-                return false;
-        }
-        else if (key == "digest")
-        {
-            if (!reader.ReadString(asset.digest))
-                return false;
-        }
-        else if (key == "size")
-        {
-            if (!reader.ReadUnsigned(asset.size))
-                return false;
-        }
-        else if (!reader.SkipValue())
-            return false;
-
-        if (reader.Peek(','))
-        {
-            reader.Consume(',');
-            continue;
-        }
-        break;
-    }
-    return reader.Consume('}');
-}
-
-bool parse_assets(JsonReader& reader, xr_vector<ReleaseAsset>& assets)
-{
-    if (!reader.Consume('['))
-        return false;
-    while (!reader.Peek(']'))
-    {
-        ReleaseAsset asset;
-        if (!parse_asset(reader, asset))
-            return false;
-        assets.push_back(std::move(asset));
-        if (reader.Peek(','))
-        {
-            reader.Consume(',');
-            continue;
-        }
-        break;
-    }
-    return reader.Consume(']');
-}
-
-bool parse_release(JsonReader& reader, Release& release)
-{
-    if (!reader.Consume('{'))
-        return false;
-    while (!reader.Peek('}'))
-    {
-        xr_string key;
-        if (!reader.ReadString(key) || !reader.Consume(':'))
-            return false;
-        if (key == "tag_name")
-        {
-            if (!reader.ReadString(release.tag))
-                return false;
-        }
-        else if (key == "body")
-        {
-            if (reader.Peek('"'))
-            {
-                if (!reader.ReadString(release.body))
-                    return false;
-            }
-            else if (!reader.SkipValue())
-                return false;
-        }
-        else if (key == "html_url")
-        {
-            if (!reader.ReadString(release.url))
-                return false;
-        }
-        else if (key == "draft")
-        {
-            if (!reader.ReadBool(release.draft))
-                return false;
-        }
-        else if (key == "prerelease")
-        {
-            if (!reader.ReadBool(release.prerelease))
-                return false;
-        }
-        else if (key == "assets")
-        {
-            if (!parse_assets(reader, release.assets))
-                return false;
-        }
-        else if (!reader.SkipValue())
-            return false;
-
-        if (reader.Peek(','))
-        {
-            reader.Consume(',');
-            continue;
-        }
-        break;
-    }
-    return reader.Consume('}');
-}
-
-bool parse_releases(std::string_view source, xr_vector<Release>& releases)
-{
-    JsonReader reader(source);
-    if (!reader.Consume('['))
-        return false;
-    while (!reader.Peek(']'))
-    {
-        Release release;
-        if (!parse_release(reader, release))
-            return false;
-        releases.push_back(std::move(release));
-        if (reader.Peek(','))
-        {
-            reader.Consume(',');
-            continue;
-        }
-        break;
-    }
-    return reader.Consume(']') && reader.AtEnd();
+    return true;
 }
 
 std::optional<SemanticVersion> parse_version(std::string_view value)
@@ -539,20 +198,6 @@ std::wstring utf8_to_wide(std::string_view value)
     return result;
 }
 
-xr_string wide_to_utf8(std::wstring_view value)
-{
-    if (value.empty())
-        return {};
-    const int length = WideCharToMultiByte(
-        CP_UTF8, WC_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);
-    if (length <= 0)
-        return {};
-    xr_string result(static_cast<size_t>(length), '\0');
-    WideCharToMultiByte(
-        CP_UTF8, WC_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), result.data(), length, nullptr, nullptr);
-    return result;
-}
-
 std::filesystem::path game_directory()
 {
     std::vector<wchar_t> path(32768);
@@ -562,141 +207,34 @@ std::filesystem::path game_directory()
     return std::filesystem::path(std::wstring(path.data(), length)).parent_path();
 }
 
-std::wstring qa_api_url()
+// QA only: a stand-in for the release list on this computer.
+std::string qa_api_url()
 {
     if (!Core.Params || !strstr(Core.Params, "-qa_update"))
         return {};
-
-    std::array<wchar_t, 2048> value{};
-    const DWORD length = GetEnvironmentVariableW(L"DAR_QA_UPDATE_API", value.data(), static_cast<DWORD>(value.size()));
-    if (!length || length >= value.size())
-        return {};
-    std::wstring result(value.data(), length);
-    if (!result.starts_with(L"http://127.0.0.1:") && !result.starts_with(L"http://localhost:"))
-        return {};
-    return result;
+    std::array<char, 2048> value{};
+    const DWORD length = GetEnvironmentVariableA("DAR_QA_UPDATE_API", value.data(), static_cast<DWORD>(value.size()));
+    std::string url = length < value.size() ? value.data() : "";
+    return Net::LoopbackAddress(url) ? url : std::string();
 }
 
-class HttpRequest
+bool query_releases(const std::stop_token& stop, std::vector<Release>& releases, std::string& error)
 {
-public:
-    ~HttpRequest()
-    {
-        if (request)
-            WinHttpCloseHandle(request);
-        if (connection)
-            WinHttpCloseHandle(connection);
-        if (session)
-            WinHttpCloseHandle(session);
-    }
-
-    bool Open(std::wstring_view url, xr_string& error)
-    {
-        const std::wstring userAgent = L"Dead Air Refined/" + std::wstring(DeadAirRefined::VersionWide);
-        session = WinHttpOpen(userAgent.c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-            WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-        if (!session)
-        {
-            error = "WinHTTP initialization failed";
-            return false;
-        }
-        WinHttpSetTimeouts(session, 5000, 10000, 15000, 30000);
-
-        URL_COMPONENTS components{};
-        components.dwStructSize = sizeof(components);
-        components.dwHostNameLength = static_cast<DWORD>(-1);
-        components.dwUrlPathLength = static_cast<DWORD>(-1);
-        components.dwExtraInfoLength = static_cast<DWORD>(-1);
-        if (!WinHttpCrackUrl(url.data(), static_cast<DWORD>(url.size()), 0, &components))
-        {
-            error = "Invalid update URL";
-            return false;
-        }
-
-        std::wstring host(components.lpszHostName, components.dwHostNameLength);
-        std::wstring path(components.lpszUrlPath, components.dwUrlPathLength);
-        if (components.dwExtraInfoLength)
-            path.append(components.lpszExtraInfo, components.dwExtraInfoLength);
-
-        connection = WinHttpConnect(session, host.c_str(), components.nPort, 0);
-        const DWORD flags = components.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0;
-        request = connection ? WinHttpOpenRequest(connection, L"GET", path.c_str(), nullptr,
-            WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags) : nullptr;
-        if (!connection || !request)
-        {
-            error = "Could not connect to GitHub";
-            return false;
-        }
-
-        constexpr wchar_t headers[] =
-            L"Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n";
-        if (!WinHttpSendRequest(request, headers, static_cast<DWORD>(-1), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
-            !WinHttpReceiveResponse(request, nullptr))
-        {
-            error = "Update request failed";
-            return false;
-        }
-
-        DWORD statusSize = sizeof(status);
-        if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX))
-        {
-            error = "Update response did not contain a status code";
-            return false;
-        }
-        return true;
-    }
-
-    HINTERNET session{};
-    HINTERNET connection{};
-    HINTERNET request{};
-    DWORD status{};
-};
-
-bool read_response(HttpRequest& request, xr_string& body, size_t maximumBytes, xr_string& error)
-{
-    if (request.status != HTTP_STATUS_OK)
-    {
-        char message[96]{};
-        xr_sprintf(message, sizeof(message), "GitHub returned HTTP %u", request.status);
-        error = message;
-        return false;
-    }
-
-    DWORD available = 0;
-    while (WinHttpQueryDataAvailable(request.request, &available) && available)
-    {
-        if (body.size() + available > maximumBytes)
-        {
-            error = "GitHub response exceeded the size limit";
-            return false;
-        }
-        const size_t previous = body.size();
-        body.resize(previous + available);
-        DWORD received = 0;
-        if (!WinHttpReadData(request.request, body.data() + previous, available, &received))
-        {
-            error = "Could not read the GitHub response";
-            return false;
-        }
-        body.resize(previous + received);
-    }
-    return true;
-}
-
-bool query_releases(xr_vector<Release>& releases, xr_string& error)
-{
-    std::wstring url = qa_api_url();
+    using namespace std::chrono_literals;
+    Net::Client client = GameClient({5s, 10s, 15s, 30s});
+    std::string url = qa_api_url();
     if (url.empty())
         url = ReleasesUrl;
 
-    HttpRequest request;
-    if (!request.Open(url, error))
+    std::string body;
+    const Net::Fetch fetched = Net::FetchText(client, {.url = std::move(url),
+        .headers = {{"Accept", "application/vnd.github+json"}, {"X-GitHub-Api-Version", "2022-11-28"}}},
+        MaximumApiResponseBytes, body, error, stop);
+    if (fetched != Net::Fetch::Ok)
+    {
+        error = "GitHub did not give the release list: " + (fetched == Net::Fetch::NotFound ? "HTTP 404" : error);
         return false;
-
-    xr_string body;
-    if (!read_response(request, body, MaximumApiResponseBytes, error))
-        return false;
+    }
     if (!parse_releases(body, releases))
     {
         error = "GitHub returned an invalid release list";
@@ -728,7 +266,7 @@ std::string_view trim_markdown_line(std::string_view line)
 // The optional headline of a release, shown above the change list. Lives in its own section
 // inside the language block; a release without one simply has no section and the dialogs drop
 // the line. The first non-empty, non-bullet line under the heading is the theme.
-xr_string extract_release_theme(
+std::string extract_release_theme(
     std::string_view body, std::string_view languageHeading, std::string_view themeHeading)
 {
     bool inLanguage = false;
@@ -764,12 +302,12 @@ xr_string extract_release_theme(
         constexpr size_t MaximumThemeBytes = 256;
         if (line.size() > MaximumThemeBytes)
             return {};
-        return xr_string(line.data(), line.size());
+        return std::string(line.data(), line.size());
     }
     return {};
 }
 
-xr_string extract_release_changes(std::string_view body, std::string_view languageHeading,
+std::string extract_release_changes(std::string_view body, std::string_view languageHeading,
     std::string_view changesHeading, std::string_view themeHeading)
 {
     enum class ParseState
@@ -780,7 +318,7 @@ xr_string extract_release_changes(std::string_view body, std::string_view langua
     };
 
     ParseState state = ParseState::SeekingLanguage;
-    xr_string result;
+    std::string result;
     while (!body.empty())
     {
         const size_t end = body.find('\n');
@@ -827,7 +365,7 @@ xr_string extract_release_changes(std::string_view body, std::string_view langua
     return result;
 }
 
-xr_string utf8_to_windows_1251(std::string_view value)
+std::string utf8_to_windows_1251(std::string_view value)
 {
     const std::wstring wide = utf8_to_wide(value);
     if (wide.empty())
@@ -838,23 +376,23 @@ xr_string utf8_to_windows_1251(std::string_view value)
     if (length <= 0)
         return {};
 
-    xr_string result(static_cast<size_t>(length), '\0');
+    std::string result(static_cast<size_t>(length), '\0');
     WideCharToMultiByte(1251, WC_NO_BEST_FIT_CHARS, wide.data(), static_cast<int>(wide.size()),
         result.data(), length, "?", nullptr);
     return result;
 }
 
-// The hash of a digest as GitHub writes it, "sha256:<hex>", in the case ContentHash writes.
-std::string sha256_of(const xr_string& digest)
+// The hash of a digest as GitHub writes it, "sha256:<hex>", in the case Net::Hex writes.
+std::string sha256_of(const std::string& digest)
 {
-    std::string hash = digest.empty() ? std::string{} : std::string(digest.c_str() + xr_strlen("sha256:"));
+    std::string hash = digest.empty() ? digest : digest.substr(xr_strlen("sha256:"));
     std::ranges::transform(hash, hash.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return hash;
 }
 
 const ReleaseAsset* find_asset(const Release& release, pcstr suffix)
 {
-    const xr_string expectedName = xr_string(UpdateAssetPrefix) + release.tag + suffix;
+    const std::string expectedName = UpdateAssetPrefix + release.tag + suffix;
     const auto asset = std::ranges::find_if(release.assets, [&](const ReleaseAsset& candidate)
     {
         return candidate.name == expectedName && candidate.size && !candidate.url.empty() &&
@@ -865,7 +403,7 @@ const ReleaseAsset* find_asset(const Release& release, pcstr suffix)
 
 // The version whose patch the applier refused: what it did not receive was not what the
 // installation held. The full archive is the answer then.
-xr_string patch_rejected_version()
+std::string patch_rejected_version()
 {
     const std::filesystem::path marker = game_directory() / L".dead-air-x64" / L"patch-rejected.txt";
     std::ifstream input(marker, std::ios::binary);
@@ -875,7 +413,7 @@ xr_string patch_rejected_version()
     std::getline(input, value);
     while (!value.empty() && (value.back() == '\r' || value.back() == '\n'))
         value.pop_back();
-    return xr_string(value.c_str());
+    return value;
 }
 
 struct UpdateChoice
@@ -891,10 +429,8 @@ struct UpdateChoice
 // The ordinary offer, deliberately confined to the installed MAJOR line. Crossing a major is
 // not an update - it is a separate product install - so it is reported through select_major
 // instead and never downloaded in place.
-std::optional<UpdateChoice> select_update(
-    const xr_vector<Release>& releases, const SemanticVersion& current, xr_string& error)
+std::optional<UpdateChoice> select_update(const std::vector<Release>& releases, const SemanticVersion& current)
 {
-    (void)error;
     const Release* selectedRelease = nullptr;
     const ReleaseAsset* selectedAsset = nullptr;
     SemanticVersion selectedVersion = current;
@@ -930,7 +466,7 @@ std::optional<UpdateChoice> select_update(
 
 // The highest release above the installed major line, whatever assets it carries: the notice
 // only points the player at the release page.
-const Release* select_major(const xr_vector<Release>& releases, const SemanticVersion& current)
+const Release* select_major(const std::vector<Release>& releases, const SemanticVersion& current)
 {
     const Release* selected = nullptr;
     SemanticVersion best{};
@@ -950,9 +486,10 @@ const Release* select_major(const xr_vector<Release>& releases, const SemanticVe
     return selected;
 }
 
-u64 estimate_content(const std::filesystem::path& root, const ReleaseAsset& manifestAsset, const xr_string& version);
+u64 estimate_content(const std::stop_token& stop, const std::filesystem::path& root, const ReleaseAsset& manifestAsset,
+    const std::string& version);
 
-void set_state(UpdateService::State state, xr_string message = {})
+void set_state(UpdateService::State state, std::string message = {})
 {
     ServiceState& instance = service();
     {
@@ -967,7 +504,7 @@ std::filesystem::path update_cache(const std::filesystem::path& root) { return r
 // What earlier updates left: the finish stage leaves a folder a scanner would not let go of, and a
 // check that measured content leaves the target's folder. Of the version still offered the bytes
 // already fetched stay, so its download goes on where it stopped.
-void sweep_update_cache(const std::filesystem::path& root, const xr_string& offered)
+void sweep_update_cache(const std::filesystem::path& root, const std::string& offered)
 {
     const auto remove_entries = [](const std::filesystem::path& folder, const auto& stays)
     {
@@ -988,27 +525,27 @@ void sweep_update_cache(const std::filesystem::path& root, const xr_string& offe
 
 EngineUpdate::Asset engine_asset(const ReleaseAsset& asset)
 {
-    return {std::string(asset.name.c_str()), utf8_to_wide(asset.url), asset.size, sha256_of(asset.digest)};
+    return {asset.name, asset.url, asset.size, sha256_of(asset.digest)};
 }
 
 EngineUpdate::Release engine_release(const UpdateChoice& choice)
 {
-    EngineUpdate::Release release{choice.release.tag.c_str(), engine_asset(choice.full), engine_asset(choice.pack), {}};
+    EngineUpdate::Release release{choice.release.tag, engine_asset(choice.full), engine_asset(choice.pack), {}};
     // <release downloads>/<tag>/<asset>: the other releases lie beside this one.
-    std::wstring downloads = release.archive.url;
+    std::string downloads = release.archive.url;
     for (unsigned part = 0; part != 2; ++part)
-        downloads.resize(downloads.find_last_of(L'/') == std::wstring::npos ? 0 : downloads.find_last_of(L'/'));
+        downloads.resize(downloads.find_last_of('/') == std::string::npos ? 0 : downloads.find_last_of('/'));
     if (!downloads.empty())
         release.elsewhere = [downloads](const std::string& tag, const std::string& asset)
-        { return downloads + L"/" + utf8_to_wide(tag) + L"/" + utf8_to_wide(asset); };
+        { return downloads + "/" + tag + "/" + asset; };
     return release;
 }
 
-void check_worker()
+void check_worker(const std::stop_token& stop)
 {
-    xr_vector<Release> releases;
-    xr_string error;
-    if (!query_releases(releases, error))
+    std::vector<Release> releases;
+    std::string error;
+    if (!query_releases(stop, releases, error))
     {
         Msg("* Update check skipped: %s", error.c_str());
         set_state(UpdateService::State::CheckFailed, std::move(error));
@@ -1049,7 +586,7 @@ void check_worker()
         return;
     }
 
-    const auto update = select_update(releases, *current, error);
+    const auto update = select_update(releases, *current);
     if (!update)
     {
         if (const std::filesystem::path root = game_directory(); !root.empty())
@@ -1073,7 +610,7 @@ void check_worker()
         std::string reason;
         if (patch_rejected_version() == choice.release.tag)
             Msg("* Update delta not available (a patch to this version was refused), the whole archive will be fetched");
-        else if (!engine.Prepare(instance.stopRequested, reason))
+        else if (!engine.Prepare(stop, reason))
             Msg("* Update delta not available (%s), the whole archive will be fetched", reason.c_str());
         else
         {
@@ -1098,9 +635,7 @@ void check_worker()
         instance.changesEn = extract_release_changes(update->release.body, "## EN", "## Changes", "## Theme");
         instance.changesRu = utf8_to_windows_1251(
             extract_release_changes(update->release.body, "## RU", "## Изменения", "## Тема"));
-        instance.contentManifestUrl = choice.contentManifest.url;
-        instance.contentManifestDigest = choice.contentManifest.digest;
-        instance.contentManifestSize = choice.contentManifest.size;
+        instance.contentManifest = choice.contentManifest;
         instance.fullDigest = choice.full.digest;
         instance.fullName = choice.full.name;
         instance.contentBytes = 0;
@@ -1119,8 +654,8 @@ void check_worker()
     // The content the new version adds is measured after the offer is up, not before it: on a
     // release that changed a large bundle that reads the revision on disk, which takes seconds.
     // The window shows the size grow when it is known; taking the offer first stops it.
-    const u64 contentBytes = root.empty() ? 0 : estimate_content(root, choice.contentManifest, choice.release.tag);
-    if (contentBytes && !instance.estimateStop.load(std::memory_order_acquire))
+    const u64 contentBytes = root.empty() ? 0 : estimate_content(stop, root, choice.contentManifest, choice.release.tag);
+    if (contentBytes && !stop.stop_requested())
     {
         {
             std::lock_guard lock(instance.dataMutex);
@@ -1132,28 +667,33 @@ void check_worker()
 
 // The small file every update reads before anything is decided: checked against its digest, then
 // written at once.
-bool download_manifest(const xr_string& url, const xr_string& digest, u64 size, const std::filesystem::path& destination,
-    const std::atomic_bool& cancel, xr_string& error)
+bool download_manifest(const std::stop_token& stop, const ReleaseAsset& manifest, const std::filesystem::path& destination,
+    std::string& error)
 {
-    std::vector<u8> bytes;
-    std::string reason = "it does not match its published checksum";
-    HttpClient::Session session;
-    HttpClient::Asset asset{utf8_to_wide(url), size};
-    const HttpClient::Outcome outcome = size > MaximumManifestBytes ? HttpClient::Outcome::Rejected :
-        HttpClient::FetchRange(session, asset, 0, size, [&](const u8* data, size_t length)
+    if (manifest.size > MaximumManifestBytes)
     {
-        bytes.insert(bytes.end(), data, data + length);
+        error = "it is larger than allowed";
+        return false;
+    }
+    std::string text;
+    Net::Client client = AssetClient();
+    Net::Asset asset{manifest.url, manifest.size};
+    const Net::Outcome outcome = Net::FetchRange(client, asset, 0, manifest.size, [&](const u8* data, size_t length)
+    {
+        text.append(reinterpret_cast<const char*>(data), length);
         return true;
-    }, cancel, reason);
-    if (outcome != HttpClient::Outcome::Done || ContentHash::Buffer(bytes.data(), bytes.size()) != sha256_of(digest))
+    }, stop, error);
+    if (outcome != Net::Outcome::Done)
+        return false;
+    if (Net::HashText(text.data(), text.size()) != sha256_of(manifest.digest))
     {
-        error = reason.c_str();
+        error = "it does not match its published checksum";
         return false;
     }
     std::error_code ignored;
     std::filesystem::create_directories(destination.parent_path(), ignored);
     std::ofstream file(destination, std::ios::binary | std::ios::trunc);
-    file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    file.write(text.data(), static_cast<std::streamsize>(text.size()));
     file.close();
     if (file.fail())
         error = "it could not be written";
@@ -1163,7 +703,8 @@ bool download_manifest(const xr_string& url, const xr_string& digest, u64 size, 
 // What the incoming version's content adds to the download: its manifest, against what is in
 // database\ now, rebuilds counted at what they fetch. Zero when nothing is missing, or when the
 // question cannot be answered now - the download then simply finds out.
-u64 estimate_content(const std::filesystem::path& root, const ReleaseAsset& manifestAsset, const xr_string& version)
+u64 estimate_content(const std::stop_token& stop, const std::filesystem::path& root, const ReleaseAsset& manifestAsset,
+    const std::string& version)
 {
     if (manifestAsset.url.empty())
         return 0;
@@ -1172,8 +713,8 @@ u64 estimate_content(const std::filesystem::path& root, const ReleaseAsset& mani
     paths.root = root;
     const std::filesystem::path manifestPath = root / L".dead-air-x64" / L"update-cache" / utf8_to_wide(version) /
         L"content-manifest.txt";
-    xr_string error;
-    if (!download_manifest(manifestAsset.url, manifestAsset.digest, manifestAsset.size, manifestPath, service().estimateStop, error))
+    std::string error;
+    if (!download_manifest(stop, manifestAsset, manifestPath, error))
     {
         Msg("* Update: the content of %s could not be measured: %s", version.c_str(), error.c_str());
         return 0;
@@ -1190,7 +731,7 @@ u64 estimate_content(const std::filesystem::path& root, const ReleaseAsset& mani
 
     ContentResolver::Options options;
     options.verifyHashes = false;
-    options.cancel = &service().estimateStop;
+    options.cancel = stop;
     ContentResolver::Plan plan;
     std::string resolveError;
     if (!ContentResolver::Resolve(manifest, paths, options, plan, resolveError) || plan.Complete())
@@ -1199,7 +740,7 @@ u64 estimate_content(const std::filesystem::path& root, const ReleaseAsset& mani
     ContentDownload::Options download;
     download.repo = AssetsRepository;
     download.qaBaseUrl = ContentDownload::QaBaseUrl();
-    download.cancel = &service().estimateStop;
+    download.cancel = stop;
     const u64 bytes = ContentDownload::Estimate(plan, paths, download);
     Msg("* Update: the content of %s adds %llu byte(s) in %zu bundle(s)", version.c_str(),
         static_cast<unsigned long long>(bytes), plan.jobs.size());
@@ -1216,10 +757,10 @@ u64 estimate_content(const std::filesystem::path& root, const ReleaseAsset& mani
 //
 // Failure is not fatal to the update. The worst case is the installation the player would have
 // had anyway: it comes up incomplete and offers to repair.
-void prefetch_content(const std::filesystem::path& root, const xr_string& manifestUrl,
-    const xr_string& manifestDigest, u64 manifestSize, const xr_string& version, u64 progressBase)
+void prefetch_content(const std::stop_token& stop, const std::filesystem::path& root, const ReleaseAsset& manifestAsset,
+    const std::string& version, u64 progressBase)
 {
-    if (manifestUrl.empty())
+    if (manifestAsset.url.empty())
     {
         Msg("* Update: the release publishes no content manifest, content will be fetched after the restart");
         return;
@@ -1232,8 +773,8 @@ void prefetch_content(const std::filesystem::path& root, const xr_string& manife
     std::filesystem::create_directories(paths.Cache(), createError);
     const std::filesystem::path pending = paths.Cache() / L"pending-manifest.txt";
 
-    xr_string error;
-    if (!download_manifest(manifestUrl, manifestDigest, manifestSize, pending, service().stopRequested, error))
+    std::string error;
+    if (!download_manifest(stop, manifestAsset, pending, error))
     {
         Msg("! Update: could not fetch the target content manifest: %s", error.c_str());
         return;
@@ -1276,7 +817,7 @@ void prefetch_content(const std::filesystem::path& root, const xr_string& manife
     ContentDownload::Options download;
     download.repo = AssetsRepository;
     download.qaBaseUrl = ContentDownload::QaBaseUrl();
-    download.cancel = &service().stopRequested;
+    download.cancel = stop;
     download.onLog = [](const std::string& line) { Msg("* [content] %s", line.c_str()); };
     // The same bar as the update: the player waits for both, so both fill it.
     download.onProgress = [progressBase](const ContentDownload::Progress& progress)
@@ -1300,24 +841,20 @@ void prefetch_content(const std::filesystem::path& root, const xr_string& manife
     Msg("* Update: content for %s is staged and will be installed with the update", version.c_str());
 }
 
-void download_worker()
+void download_worker(const std::stop_token& stop)
 {
     ServiceState& instance = service();
-    xr_string version;
-    xr_string digest;
-    xr_string name;
-    xr_string manifestUrl;
-    xr_string manifestDigest;
-    u64 manifestSize{};
+    std::string version;
+    std::string digest;
+    std::string name;
+    ReleaseAsset contentManifest;
     u64 contentBytes{};
     {
         std::lock_guard lock(instance.dataMutex);
         version = instance.version;
         digest = instance.fullDigest;
         name = instance.fullName;
-        manifestUrl = instance.contentManifestUrl;
-        manifestDigest = instance.contentManifestDigest;
-        manifestSize = instance.contentManifestSize;
+        contentManifest = instance.contentManifest;
         contentBytes = instance.contentBytes;
     }
 
@@ -1331,7 +868,7 @@ void download_worker()
     const auto failed = [](const std::string& reason)
     {
         Msg("! Update download failed: %s", reason.c_str());
-        set_state(UpdateService::State::DownloadFailed, reason.c_str());
+        set_state(UpdateService::State::DownloadFailed, reason);
     };
 
     // What an interrupted download had fetched is here, so a retry has less to do.
@@ -1339,11 +876,11 @@ void download_worker()
     instance.totalBytes.store((delta ? engine.DownloadBytes() : engine.WholeBytes()) + contentBytes, std::memory_order_release);
 
     const std::filesystem::path cache = update_cache(root) / utf8_to_wide(version);
-    std::filesystem::path archive = cache / utf8_to_wide(xr_string(UpdateAssetPrefix) + version + DeltaArchiveSuffix);
+    std::filesystem::path archive = cache / utf8_to_wide(UpdateAssetPrefix + version + DeltaArchiveSuffix);
     std::string reason;
     std::string built;
     const EngineUpdate::Result result = delta ?
-        engine.Build(DeadAirRefined::Version, archive, built, {instance.downloadedBytes, instance.totalBytes}, instance.stopRequested, reason) :
+        engine.Build(DeadAirRefined::Version, archive, built, {instance.downloadedBytes, instance.totalBytes}, stop, reason) :
         EngineUpdate::Result::Failed;
     if (result == EngineUpdate::Result::Interrupted)
     {
@@ -1352,7 +889,7 @@ void download_worker()
     }
     if (result == EngineUpdate::Result::Done)
     {
-        digest = xr_string("sha256:") + built.c_str();
+        digest = "sha256:" + built;
         Msg("* Update delta written: %zu file(s), %llu byte(s) fetched", engine.Differing(),
             static_cast<unsigned long long>(instance.downloadedBytes.load(std::memory_order_acquire)));
     }
@@ -1367,7 +904,7 @@ void download_worker()
             instance.totalBytes.store(engine.WholeBytes() + contentBytes, std::memory_order_release);
         }
         archive = cache / utf8_to_wide(name);
-        if (!engine.FetchWhole(archive, instance.downloadedBytes, instance.stopRequested, reason))
+        if (!engine.FetchWhole(archive, instance.downloadedBytes, stop, reason))
         {
             failed(reason);
             return;
@@ -1376,7 +913,7 @@ void download_worker()
 
     // The payload is in hand; now the content it will want. Done before the update is offered
     // as ready so the player takes one restart, not a restart and then a download.
-    prefetch_content(root, manifestUrl, manifestDigest, manifestSize, version,
+    prefetch_content(stop, root, contentManifest, version,
         instance.downloadedBytes.load(std::memory_order_acquire));
 
     {
@@ -1389,6 +926,20 @@ void download_worker()
     instance.totalBytes.store(instance.downloadedBytes.load(std::memory_order_acquire), std::memory_order_release);
     Msg("* Update download ready: %s", version.c_str());
     instance.state.store(UpdateService::State::Ready, std::memory_order_release);
+}
+
+// What nobody expected is a failed update, not the end of the process.
+void run_worker(std::stop_token stop, void (*work)(const std::stop_token&), UpdateService::State failed)
+{
+    try
+    {
+        work(stop);
+    }
+    catch (const std::exception& error)
+    {
+        Msg("! Update: %s", error.what());
+        set_state(failed, error.what());
+    }
 }
 
 std::wstring quote_argument(std::wstring_view value)
@@ -1472,10 +1023,8 @@ void UpdateService::StartCheck()
     ServiceState& instance = service();
     if (instance.started.exchange(true, std::memory_order_acq_rel))
         return;
-    if (instance.worker.joinable())
-        instance.worker.join();
     instance.state.store(State::Checking, std::memory_order_release);
-    instance.worker = std::thread(check_worker);
+    instance.worker = std::jthread(run_worker, check_worker, UpdateService::State::CheckFailed);
 }
 
 bool UpdateService::StartDownload()
@@ -1485,19 +1034,16 @@ bool UpdateService::StartDownload()
     if (current != State::Available && current != State::DownloadFailed)
         return false;
     // The check thread may still be measuring the content; the download measures it again anyway.
-    instance.estimateStop.store(true, std::memory_order_release);
-    if (instance.worker.joinable())
-        instance.worker.join();
+    instance.worker = {};
 
     instance.downloadedBytes.store(0, std::memory_order_release);
-    instance.stopRequested.store(false, std::memory_order_release);
     {
         std::lock_guard lock(instance.dataMutex);
         instance.message.clear();
     }
     instance.state.store(State::Downloading, std::memory_order_release);
     Msg("* Update download started");
-    instance.worker = std::thread(download_worker);
+    instance.worker = std::jthread(run_worker, download_worker, UpdateService::State::DownloadFailed);
     return true;
 }
 
@@ -1507,11 +1053,10 @@ bool UpdateService::RestartAndApply()
     const State current = instance.state.load(std::memory_order_acquire);
     if ((current != State::Ready && current != State::ApplyFailed) || instance.applying.exchange(true))
         return false;
-    if (instance.worker.joinable())
-        instance.worker.join();
+    instance.worker = {};
 
-    xr_string version;
-    xr_string digest;
+    std::string version;
+    std::string digest;
     std::filesystem::path archive;
     {
         std::lock_guard lock(instance.dataMutex);
@@ -1560,7 +1105,6 @@ bool UpdateService::RestartAndApply()
     }
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
-    Engine.Event.Defer("KERNEL:quit");
     return true;
 }
 
@@ -1576,7 +1120,7 @@ void UpdateService::DismissMajor() { service().majorDismissed.store(true, std::m
 
 void UpdateService::OpenMajorReleasePage()
 {
-    xr_string url;
+    std::string url;
     {
         std::lock_guard lock(service().dataMutex);
         url = service().majorUrl;
@@ -1615,9 +1159,5 @@ UpdateService::Snapshot UpdateService::GetSnapshot()
 
 void UpdateService::Shutdown()
 {
-    ServiceState& instance = service();
-    instance.estimateStop.store(true, std::memory_order_release);
-    instance.stopRequested.store(true, std::memory_order_release);
-    if (instance.worker.joinable())
-        instance.worker.join();
+    service().worker = {};
 }
