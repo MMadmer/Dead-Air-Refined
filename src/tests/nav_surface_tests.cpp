@@ -124,7 +124,9 @@ public:
         const auto is_new = [&](const Spot& spot) {
             std::vector<bool>& of_tile = seen[spot.tile];
             of_tile.resize(m_tiles.at(spot.tile)->surfels().size());
-            return !std::exchange(of_tile[spot.index], true);
+            const bool first = !of_tile[spot.index];
+            of_tile[spot.index] = true;
+            return first;
         };
         std::vector<Spot> result;
         if (is_new(from))
@@ -618,8 +620,9 @@ TEST(nav_surface, the_levels_of_the_game_are_climbed)
             {
                 std::vector<bool>& of_tile = seen[there.tile];
                 of_tile.resize(std::max(of_tile.size(), size_t(there.index) + 1));
-                if (std::exchange(of_tile[there.index], true))
+                if (of_tile[there.index])
                     continue;
+                of_tile[there.index] = true;
                 ++climbed[surfaces.at(there).facing];
                 if (surfaces.at(there).normal.y < .7f && ++off_ground % 97 == 0)
                     above.push_back(there);

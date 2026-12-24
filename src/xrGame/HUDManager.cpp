@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "HUDManager.h"
+#include "xrCore/Prof.h"
 #include "HUDTarget.h"
 #include "Actor.h"
 #include "xrEngine/IGame_Level.h"

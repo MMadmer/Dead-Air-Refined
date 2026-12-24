@@ -1230,7 +1230,7 @@ TEST(physics, wheels_are_carried)
 
     // The state of a part tells of its own mass, whatever it carries.
     SPHNetState state;
-    car.body.part("body").get_State(state);
+    car.body.shell->get_ElementSync(0)->get_State(state);
     CHECK_NEAR(flat_distance(state.position, car.place().c), 0.f, 0.01f);
     CHECK_NEAR(state.position.y, car.place().c.y, 0.01f);
 

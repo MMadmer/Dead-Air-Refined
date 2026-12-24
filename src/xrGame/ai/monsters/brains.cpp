@@ -4,6 +4,7 @@
 
 #include "ai/monsters/brains.h"
 #include "ai/monsters/brain_rows.h"
+#include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/bloodsucker/bloodsucker_brain.h"
 #include "ai/monsters/burer/burer_state_attack.h"
 #include "ai/monsters/chimera/chimera_attack_state.h"

@@ -7,6 +7,7 @@
 
 #include "xrCore/xrCore.h"
 #include "xrCore/BoneSet.h"
+#include "xrCommon/xr_deque.h"
 #include "Layers/Vulkan/Backend/ConstantCache.h"
 #include "Layers/Vulkan/Backend/ConstantNames.h"
 #include "Layers/Vulkan/Backend/SlotBindings.h"
@@ -1015,7 +1016,8 @@ TEST(render, a_shader_reads_the_constants_its_code_names)
     const auto read = [&](auto body) {
         Module module;
         gs::Reflection reflection;
-        for (const auto& [variable, members] : {std::pair{kFirst, 4u}, std::pair{kSecond, 2u}})
+        constexpr std::pair<u32, u32> buffers[] = {{kFirst, 4}, {kSecond, 2}};
+        for (const auto& [variable, members] : buffers)
         {
             module.add(kDecorate, {variable, 33, 1000});
             gs::Resource& resource = reflection.resources.emplace_back();

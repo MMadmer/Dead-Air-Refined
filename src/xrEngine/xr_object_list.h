@@ -85,8 +85,10 @@ public:
     IGameObject* Create(pcstr name);
     void Destroy(IGameObject* O);
 
-private:
+    // The frame update of one object now, unless it has had it.
     void SingleUpdate(IGameObject* O);
+
+private:
     // What a frame has time for, in the order they were told to go.
     void DestroyDue();
     void DestroyFirst(size_t count);

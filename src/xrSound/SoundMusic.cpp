@@ -5,6 +5,7 @@
 
 #include "SoundMusic.h"
 #include "SoundRender_Core.h"
+#include "SoundTypes.h"
 
 namespace
 {

@@ -5,6 +5,7 @@
 #include "WorkQueue.h"
 
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Prof.h"
 
 #include <algorithm>
 #include <functional>

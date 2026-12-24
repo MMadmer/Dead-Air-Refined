@@ -112,7 +112,8 @@ struct xrImTextureData
 enum class DeviceState
 {
     Normal = 0,
-    Lost
+    Lost,
+    NeedReset, // the output no longer fits the display
 };
 
 class IRender

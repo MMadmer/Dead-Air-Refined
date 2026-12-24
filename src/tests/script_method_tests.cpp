@@ -210,9 +210,9 @@ TEST(script_method, two_machines_at_once)
         second.expect("local was = thing.write thing.write = function(self, v) was(self, v) end", false, false, false);
         second.expect("function hands:count(a, b) return a end", false, false, false);
         CHECK(write_method.ends_native(object, typeid(Thing)) && count_method.known_native(object, typeid(Thing)));
-        CHECK(call_script_method<"count", int>(object, 2, 5) == 25);
+        CHECK((call_script_method<"count", int>(object, 2, 5) == 25));
     }
-    CHECK(write_method.known_native(object, typeid(Thing)) && call_script_method<"count", int>(object, 2, 5) == 25);
+    CHECK((write_method.known_native(object, typeid(Thing)) && call_script_method<"count", int>(object, 2, 5) == 25));
     first.expect("class 'late' (hands) function late:__init() super() end l = late() take(l)", true, true, true);
 }
 

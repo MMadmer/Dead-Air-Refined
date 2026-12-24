@@ -1,7 +1,7 @@
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Render/FrameMemory.h"
-#include "blenders/blender_gtao.h"
+#include "Layers/Vulkan/Render/blenders/blender_gtao.h"
 
 namespace xray::render
 {

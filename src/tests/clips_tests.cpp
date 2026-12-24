@@ -260,7 +260,7 @@ TEST(clips, what_a_clip_does_not_tell_stays)
 
 TEST(clips, a_track_that_stands_still_is_one_key)
 {
-    constexpr u32 frames = 400;
+    static constexpr u32 frames = 400;
     const auto bytes = [](const Kind turning, const Kind moving) {
         ClipSet set;
         std::vector<MadeTrack> tracks;

@@ -72,6 +72,10 @@ bool CRenderDevice::RenderBegin()
         std::this_thread::sleep_for(std::chrono::milliseconds(33));
         return false;
 
+    case DeviceState::NeedReset:
+        Reset("the display changed its mode");
+        return false;
+
     default: R_ASSERT(0);
     }
     GEnv.Render->Begin();

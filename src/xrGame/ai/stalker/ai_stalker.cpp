@@ -642,7 +642,7 @@ void CAI_Stalker::net_Export(NET_Packet& P)
 {
     export_state(P);
     export_game_vertex(P);
-    P.w_stringZ(m_sStartDialog);
+    P.w_stringZ(GetStartDialog());
 }
 
 void CAI_Stalker::update_object_handler()

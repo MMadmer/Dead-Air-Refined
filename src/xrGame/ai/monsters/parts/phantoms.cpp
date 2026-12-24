@@ -134,7 +134,7 @@ bool Phantoms::troubles(const CActor& actor)
 {
     const CVisualMemoryManager& sight = actor.memory().visual();
     const auto sees_copy = [&sight](const auto& seen) {
-        const CBaseMonster* const monster = smart_cast<const CBaseMonster*>(seen.m_object);
+        const CBaseMonster* const monster = smart_cast<const CBaseMonster*>(seen.m_object.get());
         return monster && monster->part<Phantom>() && sight.visible_now(seen.m_object);
     };
     if (std::ranges::any_of(sight.objects(), sees_copy))

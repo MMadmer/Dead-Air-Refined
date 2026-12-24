@@ -10,6 +10,7 @@
 #include "Vehicle.h"
 
 #include "xrCore/xrCore.h"
+#include "xrCore/_fbox.h"
 #include "xrCore/_fbox2.h"
 #include "xrCommon/xr_vector.h"
 

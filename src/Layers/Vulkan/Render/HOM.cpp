@@ -6,6 +6,7 @@
 
 #include "HOM.h"
 #include "xrEngine/GameFont.h"
+#include "xrCore/_fbox2.h"
 
 #ifdef DEBUG
 #include "xrRender_console.h"

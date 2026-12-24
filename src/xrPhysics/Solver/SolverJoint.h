@@ -49,6 +49,8 @@ struct JointLimits
 struct JointDrive
 {
     float speed{}, most{};
+
+    bool operator==(const JointDrive&) const = default;
 };
 
 // Holds a wheel where it was joined: N/m and N s/m.

@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "spawner.h"
+#include "xrCore/Prof.h"
 
 #include "xrEngine/Render.h"
 #include "xrServer_Objects_Abstract.h"

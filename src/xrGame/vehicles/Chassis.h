@@ -7,6 +7,7 @@
 #include "save_components.h"
 #include "vehicles/ChassisDef.h"
 #include "vehicles/VehicleText.h"
+#include "xrNav/Vehicle.h"
 #include "xrCore/Animation/PoseLayers.h"
 #include "xrPhysics/PHUpdateObject.h"
 

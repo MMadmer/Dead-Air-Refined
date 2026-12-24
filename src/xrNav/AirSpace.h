@@ -8,6 +8,8 @@
 #include "AirColumn.h"
 #include "TileStore.h"
 
+#include "xrCore/_fbox.h"
+
 #include <optional>
 
 namespace Nav

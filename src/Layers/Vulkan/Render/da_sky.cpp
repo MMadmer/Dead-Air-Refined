@@ -60,7 +60,7 @@ struct SkyNow
     SkyTable model; // for good
     SkyTable fit;
     SkyCube big;
-    SkyCube small;
+    SkyCube little;
     bool shown{};
     bool anew{}; // other pictures than the last run had
     bool reflected{};
@@ -274,13 +274,13 @@ void da_sky_level_load()
     g_sky_now.shader.create(&blender, "r2" DELIMITER "da_sky");
 }
 
-void da_sky_show(const ref_texture (&pictures)[2], const ref_texture (&small)[2], bool anew, bool reflected)
+void da_sky_show(const ref_texture (&pictures)[2], const ref_texture (&copies)[2], bool anew, bool reflected)
 {
     SkyNow& s = g_sky_now;
     if (!s.big.named[0])
     {
         sky_name(s.big, {"$user$sky_picture0", "$user$sky_picture1"}, {r2_T_sky0, r2_T_sky1});
-        sky_name(s.small, {"$user$sky_small0", "$user$sky_small1"}, {r2_T_envs0, r2_T_envs1});
+        sky_name(s.little, {"$user$sky_small0", "$user$sky_small1"}, {r2_T_envs0, r2_T_envs1});
     }
     const auto take = [](SkyCube& cube, const ref_texture (&from)[2])
     {
@@ -292,7 +292,7 @@ void da_sky_show(const ref_texture (&pictures)[2], const ref_texture (&small)[2]
         }
     };
     take(s.big, pictures);
-    take(s.small, small);
+    take(s.little, copies);
     s.anew |= anew || !s.shown;
     s.shown = true;
     s.reflected = reflected;
@@ -301,7 +301,7 @@ void da_sky_show(const ref_texture (&pictures)[2], const ref_texture (&small)[2]
 void da_sky_clear()
 {
     SkyNow& s = g_sky_now;
-    for (SkyCube* cube : {&s.big, &s.small})
+    for (SkyCube* cube : {&s.big, &s.little})
     {
         cube->Release();
         for (ref_texture& picture : cube->pictures)
@@ -316,7 +316,7 @@ void da_sky_run(CBackend& cmd)
     SkyNow& s = g_sky_now;
     if (!s.shown || !s.shader || s.failed)
         return;
-    if (!sky_make_model(cmd, s) || !s.big.Make(sky_side(s.big, 256, 1024)) || !s.small.Make(sky_side(s.small, 32, 256)))
+    if (!sky_make_model(cmd, s) || !s.big.Make(sky_side(s.big, 256, 1024)) || !s.little.Make(sky_side(s.little, 32, 256)))
     {
         Msg("! [sky] no room for the sky's cubes: nothing reflects it");
         s.failed = true;
@@ -333,7 +333,7 @@ void da_sky_run(CBackend& cmd)
         s.sun = sun;
         s.drawn = drawn;
         s.face = 0;
-        sky_make_cube(cmd, s, s.small, 0, kSkyFaces);
+        sky_make_cube(cmd, s, s.little, 0, kSkyFaces);
     }
     if (s.face < kSkyFaces)
     {
@@ -345,7 +345,7 @@ void da_sky_run(CBackend& cmd)
     for (u32 i = 0; i < 2; ++i)
     {
         s.big.named[i]->surface_set(s.big.texture);
-        s.small.named[i]->surface_set(s.reflected ? s.small.texture : nullptr);
+        s.little.named[i]->surface_set(s.reflected ? s.little.texture : nullptr);
     }
 }
 

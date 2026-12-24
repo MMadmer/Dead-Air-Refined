@@ -45,6 +45,10 @@ class CGameNewsRegistryWrapper;
 class CCharacterPhysicsSupport;
 class CameraClearance;
 class CameraRig;
+namespace Parts
+{
+class Seats;
+}
 
 void ConfigureActorCameraYawRotation(float speedDegreesPerSecond, float durationSeconds);
 void ConfigureActorCameraPitchRotation(float speedDegreesPerSecond, float durationSeconds);
@@ -613,7 +617,6 @@ public:
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Export(NET_Packet& P); // export to server
     virtual void net_Destroy();
-    virtual void on_requested_spawn(IGameObject* object);
     // object serialization
     virtual void save(NET_Packet& output_packet);
     virtual void load(IReader& input_packet);

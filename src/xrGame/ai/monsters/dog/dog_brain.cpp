@@ -3,6 +3,7 @@
 
 #include "ai/monsters/ai_monster_squad.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/brain_rows.h"
 #include "ai/monsters/group_states/group_state_attack.h"
 #include "ai/monsters/group_states/group_state_eat.h"

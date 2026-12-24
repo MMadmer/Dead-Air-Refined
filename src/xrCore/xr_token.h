@@ -2,8 +2,8 @@
 
 struct alignas(alignof(pcstr)) xr_token
 {
-    xr_token(): name(nullptr), id(-1) {}
-    xr_token(const pcstr _name, const int _id) : name(_name), id(_id) {}
+    constexpr xr_token(): name(nullptr), id(-1) {}
+    constexpr xr_token(const pcstr _name, const int _id) : name(_name), id(_id) {}
 
     pcstr name;
     int id;

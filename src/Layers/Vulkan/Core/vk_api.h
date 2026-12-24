@@ -583,6 +583,7 @@ using impl::NativeFeaturePipelineLibrary;
 using impl::NativeFeatureMultiDraw;
 using impl::NativeFeatureDepth24;
 using impl::NativeFeatureRayQuery;
+using impl::NativeFeatureMarks;
 using impl::ExternalRequirements;
 using impl::NativeDeviceInfo;
 using impl::DeviceCreateInfo;

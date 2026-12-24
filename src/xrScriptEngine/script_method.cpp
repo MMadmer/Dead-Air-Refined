@@ -341,10 +341,9 @@ void ScriptMethod::push(const luabind::wrap_base& object) const
     const TValue* value = find_member(self, machine.names[m_index]);
     if (value && tvisfunc(value) && isluafunc(funcV(value)))
     {
-        setfuncV(L, L->top, funcV(value));
-        incr_top(L);
-        setudataV(L, L->top, self);
-        incr_top(L);
+        lj_state_checkstack(L, 2);
+        setfuncV(L, L->top++, funcV(value));
+        setudataV(L, L->top++, self);
         return;
     }
 

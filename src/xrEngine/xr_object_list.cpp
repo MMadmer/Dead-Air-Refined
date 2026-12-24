@@ -142,20 +142,10 @@ void CObjectList::o_sleep(IGameObject* O)
 void CObjectList::SingleUpdate(IGameObject* O)
 {
     if (Device.dwFrame == O->GetUpdateFrame())
-    {
-#ifdef DEBUG
-#endif // #ifdef DEBUG
-
         return;
-    }
 
     if (!O->processing_enabled() || O->getDestroy())
-    {
-#ifdef DEBUG
-#endif // #ifdef DEBUG
-
         return;
-    }
 
     if (O->H_Parent())
         SingleUpdate(O->H_Parent());

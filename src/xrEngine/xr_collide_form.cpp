@@ -299,6 +299,8 @@ CCF_Shape::CCF_Shape(IGameObject* _owner, Volume volume)
     bv_sphere = m_volume.ball();
 }
 
+Fvector CCF_Shape::to_volume(const Fvector& point) const { return Volume::to_space_of(owner->XFORM(), point); }
+
 bool CCF_Shape::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
 {
     const Fmatrix& place = owner->XFORM();

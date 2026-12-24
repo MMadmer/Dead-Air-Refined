@@ -116,7 +116,7 @@ static Reach ReachAlong(const Fmatrix& rot, const BoxPoints& points)
 }
 
 //----------------------------------------------------------------------------
-static float Volume(const float* afAngle, void* pvUserData)
+static float BoxVolume(const float* afAngle, void* pvUserData)
 {
     const auto [kMin, kMax] = ReachAlong(RotationForAngles(afAngle), *static_cast<const BoxPoints*>(pvUserData));
     return (kMax.x - kMin.x) * (kMax.y - kMin.y) * (kMax.z - kMin.z);
@@ -147,7 +147,7 @@ MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint)
     int iMaxIterations = 32;
     const ScratchScope scratch;
     BoxPoints points(scratch, iQuantity, akPoint);
-    MinimizeND<3> kMinimizer(Volume, iMaxLevel, iMaxBracket, iMaxIterations, &points);
+    MinimizeND<3> kMinimizer(BoxVolume, iMaxLevel, iMaxBracket, iMaxIterations, &points);
 
     float afA0[3] = {0.0f, 0.0f, 0.0f};
 
@@ -166,7 +166,7 @@ MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint)
             for (int i2 = 0; i2 <= iMax; i2++)
             {
                 afAngle[2] = afA0[2] + i2 * (afA1[2] - afA0[2]) / iMax;
-                float fVolume = Volume(afAngle, &points);
+                float fVolume = BoxVolume(afAngle, &points);
                 if (fVolume < fMinVolume)
                 {
                     fMinVolume = fVolume;

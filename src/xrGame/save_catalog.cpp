@@ -38,7 +38,7 @@ GraphPtr graph_of(const std::string& spawn, const pcstr path)
     if (s_graph && s_graph_name == spawn)
         return s_graph;
 
-    IReader* const file = FS.r_open(path);
+    IReader* file = FS.r_open(path);
     if (!file)
         return nullptr;
     s_graph.reset();

@@ -35,6 +35,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrEngine/da_snow_field.h"
 #include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/creature_kind.h"
 #include "ai/stalker/ai_stalker.h"
 #include "Actor.h"
 #include "actor_defs.h"

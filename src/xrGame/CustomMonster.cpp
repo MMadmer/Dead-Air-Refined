@@ -5,6 +5,7 @@
 #include "pch_script.h"
 #include "ai_debug.h"
 #include "CustomMonster.h"
+#include "seats/Seat.h"
 #include "frame_systems.h"
 #include "ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"

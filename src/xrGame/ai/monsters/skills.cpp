@@ -8,7 +8,6 @@
 namespace Skills
 {
 using RowText::next;
-using RowText::number_of;
 using RowText::sentence;
 
 namespace

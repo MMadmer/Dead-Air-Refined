@@ -199,8 +199,6 @@ void CSE_Abstract::Spawn_Write(NET_Packet& packet, BOOL local)
 
 bool CSE_Abstract::spawn_write_native(NET_Packet& packet, BOOL local)
 {
-    if (!m_values.empty())
-        return false;
     write_spawn_head(packet, local);
 
     const u32 position = packet.w_tell();

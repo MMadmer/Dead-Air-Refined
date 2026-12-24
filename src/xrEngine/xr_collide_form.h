@@ -179,7 +179,7 @@ public:
 
     const Volume& volume() const { return m_volume; }
     // A point of the world in the space of the volume.
-    Fvector to_volume(const Fvector& point) const { return Volume::to_space_of(owner->XFORM(), point); }
+    Fvector to_volume(const Fvector& point) const;
     // The sphere is of the world.
     bool touches(const Fsphere& sphere) const { return m_volume.touches({ to_volume(sphere.P), sphere.R }); }
 };

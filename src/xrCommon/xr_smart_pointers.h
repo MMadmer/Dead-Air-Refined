@@ -3,10 +3,20 @@
 #include "../xrCore/xrMemory.h"
 #include <memory>
 #include <functional>
+#include <type_traits>
 
 template <typename T>
 struct xr_custom_deleter
 {
+    xr_custom_deleter() = default;
+
+    // Of a class derived from it, which it ends by the destructor of its own.
+    template <typename Derived>
+    requires(std::is_convertible_v<Derived*, T*> && std::has_virtual_destructor_v<T>)
+    xr_custom_deleter(const xr_custom_deleter<Derived>&) noexcept
+    {
+    }
+
     void operator()(T* ptr) const noexcept
     {
         xr_delete(ptr);

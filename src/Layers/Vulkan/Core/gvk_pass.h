@@ -6,6 +6,7 @@
 #pragma once
 
 #include "gvk_constants.h"
+#include "gvk_types.h"
 
 namespace gvk
 {

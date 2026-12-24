@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "xrEngine/FDemoRecord.h"
 #include "ai_trace.h"
+#include "xrCore/Prof.h"
 #include "frame_systems.h"
 #include "xms_level_dress.h"
 #include "xrEngine/FDemoPlay.h"

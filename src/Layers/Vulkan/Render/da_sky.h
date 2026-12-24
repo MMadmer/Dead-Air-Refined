@@ -7,6 +7,7 @@
 // the pictures themselves.
 #pragma once
 
+#include "SH_Texture.h"
 #include "xrEngine/env/WeatherFrame.h"
 
 namespace xray::render
@@ -21,7 +22,7 @@ inline constexpr pcstr da_sky_fit_rt = "$user$sky_fit";
 void da_sky_level_load();
 // The pictures of the frame, before it is drawn, and their small copies; `anew`: they are not those of the frame before.
 // The small sky is the reflections', which a screen of the interface may be without.
-void da_sky_show(const ref_texture (&pictures)[2], const ref_texture (&small)[2], bool anew, bool reflected);
+void da_sky_show(const ref_texture (&pictures)[2], const ref_texture (&copies)[2], bool anew, bool reflected);
 // No sky is up.
 void da_sky_clear();
 // CRender::Render, immediate context, before anything that reads the sky.

@@ -79,7 +79,7 @@ bool CPHCharacter::FindSurface(Fvector& normal) const
 // About the middle of the foot, which stays where it is.
 void CPHCharacter::TurnUp(const Fvector& up)
 {
-    constexpr float most = turning_rate * fixed_step;
+    const float most = turning_rate * fixed_step;
     const Fvector was = m_frame.up;
     const float cosine = was.dotproduct(up);
     Fvector turned = up;

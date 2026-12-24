@@ -16,7 +16,7 @@ target_sources(xrVoxel PRIVATE
     xrVoxel.h
 )
 if (WIN32)
-    target_sources(xrVoxel PRIVATE version.rc)
+    target_sources(xrVoxel PRIVATE version.rc ../xrCore/Platform/Windows/WideText.cpp)
     set_property(SOURCE version.rc APPEND PROPERTY OBJECT_DEPENDS
         "${CMAKE_SOURCE_DIR}/src/xrCore/ProductVersion.h"
     )

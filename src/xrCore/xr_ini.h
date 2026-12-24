@@ -254,8 +254,10 @@ public:
         return read_if_exists<T>(section.c_str(), line, defaultValue);
     }
 
-    // Returns true if value is exist and assigns it or returns false
-    template<typename T>
+    // Returns true if value is exist and assigns it or returns false. The type is the variable's: one that is named asks
+    // for the overloads above, whose first argument may be a variable too.
+    template<typename... Named, typename T>
+    requires(sizeof...(Named) == 0)
     bool read_if_exists(T& outValue, pcstr section, pcstr line) const
     {
         if (line_exist(section, line))
@@ -266,14 +268,16 @@ public:
         return false;
     }
 
-    template<typename T>
+    template<typename... Named, typename T>
+    requires(sizeof...(Named) == 0)
     bool read_if_exists(T& outValue, const shared_str& section, pcstr line) const
     {
         return read_if_exists(outValue, section.c_str(), line);
     }
 
     // Returns true if value or fallback value exist, crashes otherwise
-    template<typename T>
+    template<typename... Named, typename T>
+    requires(sizeof...(Named) == 0)
     bool read_if_exists(T& outValue, pcstr section, pcstr line, pcstr line2, bool at_least_one = false) const
     {
         if (line_exist(section, line))
@@ -291,7 +295,8 @@ public:
         return false;
     }
 
-    template<typename T>
+    template<typename... Named, typename T>
+    requires(sizeof...(Named) == 0)
     bool read_if_exists(T& outValue, const shared_str& section, pcstr line, pcstr line2, bool at_least_one = false) const
     {
         return read_if_exists(outValue, section.c_str(), line, line2, at_least_one);

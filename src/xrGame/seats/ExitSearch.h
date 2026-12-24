@@ -4,6 +4,7 @@
 #pragma once
 
 #include "xrCore/xrCore.h"
+#include "xrCore/_fbox.h"
 
 #include <span>
 

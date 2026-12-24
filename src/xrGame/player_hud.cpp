@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "player_hud.h"
+#include "xrCore/Prof.h"
 #include "HudItem.h"
 #include "xrUICore/ui_base.h"
 #include "Actor.h"

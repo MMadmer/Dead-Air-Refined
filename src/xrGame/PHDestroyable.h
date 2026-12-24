@@ -55,7 +55,7 @@ public:
     virtual void NotificateDestroy(CPHDestroyableNotificate* dn);
     void PhysicallyRemoveSelf();
     IC bool Destroyable() { return !!m_flags.test(fl_destroyable); }
-    IC bool Destroyed() { return !!m_flags.test(fl_destroyed); }
+    bool Destroyed() const { return !!m_flags.test(fl_destroyed); }
     IC bool CanDestroy() { return m_flags.test(fl_destroyable) && !m_flags.test(fl_destroyed); }
     virtual bool CanRemoveObject() { return true; }
     virtual void SheduleUpdate(u32 dt);

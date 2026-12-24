@@ -9,6 +9,7 @@
 #include "da_ai_senses.h"
 
 #include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/creature_kind.h"
 #include "ai/stalker/ai_stalker.h"
 #include "agent_location_manager.h"
 #include "agent_manager.h"

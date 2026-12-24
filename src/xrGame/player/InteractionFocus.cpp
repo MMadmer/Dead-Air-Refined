@@ -81,7 +81,7 @@ void InteractionFocus::Clear()
     m_pointed = nullptr;
     m_object = nullptr;
     m_item = nullptr;
-    m_tip = {};
+    m_tip = nullptr;
     m_around.clear();
 }
 
@@ -107,7 +107,7 @@ void InteractionFocus::Look()
 void InteractionFocus::FindObject()
 {
     m_object = nullptr;
-    m_tip = {};
+    m_tip = nullptr;
     if (!m_ray.O || !m_ray.O->getVisible() || m_holder.sitting() || m_holder.input_external_handler_installed() ||
         !m_holder.getEnabled() || !m_holder.Ready())
         return;

@@ -75,7 +75,6 @@ void CControlAnimationBase::reinit()
     m_cur_anim.time_started = 0;
     m_cur_anim.speed._set_current(-1.f);
     m_cur_anim.speed._set_target(-1.f);
-    m_cur_anim.blend = nullptr;
     m_cur_anim.speed_change_vel = 1.f;
 
     prev_motion = cur_anim_info().get_motion();

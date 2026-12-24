@@ -467,7 +467,7 @@ TEST(files_bench, read_ahead)
                             u32 sum{};
                             for (size_t at; (at = next++) < names.size();)
                             {
-                                IReader* const file = FS.r_open(names[at].c_str());
+                                IReader* file = FS.r_open(names[at].c_str());
                                 if (!file)
                                     continue;
                                 const u8* const bytes = static_cast<const u8*>(file->pointer());

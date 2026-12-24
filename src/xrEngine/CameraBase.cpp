@@ -4,6 +4,7 @@
 
 #include "stdafx.h"
 #include "IGame_Level.h"
+#include "xr_object.h"
 
 #include "CameraBase.h"
 

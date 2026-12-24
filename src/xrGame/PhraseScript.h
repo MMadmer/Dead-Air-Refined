@@ -31,6 +31,8 @@ public:
     void AddDisableInfo(pcstr info) { m_takes_infos.emplace_back(info); }
     void SetScriptText(pcstr function) { m_text = function; }
 
+    DECLARE_SCRIPT_REGISTER_FUNCTION();
+
 private:
     bool CheckInfos() const;
     void TransferInfos() const;
@@ -44,8 +46,6 @@ private:
     xr_vector<shared_str> m_lacks_infos;
     xr_vector<shared_str> m_gives_infos;
     xr_vector<shared_str> m_takes_infos;
-
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
 // The text of a phrase by the function of its <script_text>: nil is an empty one. `text` when the function is not there

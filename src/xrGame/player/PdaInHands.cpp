@@ -190,7 +190,7 @@ void PdaInHands::Drop()
     m_at_face = false;
     m_share = 0.f;
     m_clip.stop();
-    m_cycle = {};
+    m_cycle = nullptr;
     if (g_player_hud)
         g_player_hud->detach_item(this);
     da_pda3d::set_presenter_active(false);
@@ -329,7 +329,7 @@ bool PdaInHands::HasMotion(pcstr motion) const
 u32 PdaInHands::Play(pcstr motion)
 {
     m_clip.stop();
-    m_cycle = {};
+    m_cycle = nullptr;
     attachable_hud_item* const held = g_player_hud->attached(*this);
     if (!held)
         return 0;

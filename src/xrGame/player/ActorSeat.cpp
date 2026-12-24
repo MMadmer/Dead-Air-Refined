@@ -91,7 +91,7 @@ void CActor::sat_down(Seat& seat)
     else
         m_seat_hands.take({.owner = hands::Owner::Seat});
 
-    CStepManager::on_animation_start(MotionID(), nullptr);
+    CStepManager::on_animation_start(MotionID(), {});
     DeclareLookTurns(seat.def().placed ? LookTurns::Head : LookTurns::Torso);
     seat_pose_changed(seat);
     seat_view_changed(seat);

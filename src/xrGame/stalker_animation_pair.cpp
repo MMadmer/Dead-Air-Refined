@@ -225,7 +225,7 @@ MotionID CStalkerAnimationPair::select(const ANIM_VECTOR& array, const ANIMATION
 void CStalkerAnimationPair::on_animation_end()
 {
     make_inactual();
-    m_blend = nullptr;
+    m_blend = {};
 
     if (m_callbacks.empty())
         return;
@@ -257,7 +257,7 @@ void CStalkerAnimationPair::reset()
 {
 
     m_animation.invalidate();
-    m_blend = nullptr;
+    m_blend = {};
     m_actual = true;
     m_array = nullptr;
     m_array_animation.invalidate();

@@ -6,6 +6,7 @@
 #pragma once
 
 #include "xrCore/xrCore.h"
+#include "xrCore/_fbox.h"
 #include "xrCommon/xr_vector.h"
 
 #include <array>
