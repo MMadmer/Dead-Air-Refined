@@ -306,11 +306,11 @@ void CRender::level_Unload()
     if (!b_loaded)
         return;
 
-    // First the GPU users of the level's geometry: ray tracing waits for its work and frees the
-    // scene, the tree registry puts its nodes back into the sector roots.
+    // First the GPU users of the level's geometry: ray tracing waits for its work and frees the scene.
     da_rt_level_unload();
     da_gpu_trees_level_unload();
     da_clusters_level_unload();
+    Statics.clear();
 
     // Before anything else: the volumes hang off sector roots and must be detached while the visual
     // graph is still intact.
@@ -749,16 +749,6 @@ bool CRender::AttachOverlayVisual(const XMS::Module& module, pcstr level_name, p
     }
 
     static_cast<FHierrarhyVisual*>(root)->children.push_back(visual);
-
-    // The root's own bounds gate the entire sector subtree in add_static, so an
-    // overlay outside them would simply never draw. Widen only when it actually
-    // sticks out: a bigger root box costs every base visual in this sector its
-    // fcvInside fast path.
-    if (!root->vis.box.contains(visual->vis.box))
-    {
-        root->vis.box.merge(visual->vis.box);
-        root->vis.box.getsphere(root->vis.sphere.P, root->vis.sphere.R);
-    }
 
     m_overlay_visuals.push_back({root, visual});
     return true;
@@ -1840,13 +1830,6 @@ bool CRender::AttachPiece(LevelPieces& pieces, u32 index)
             continue;
         }
         static_cast<FHierrarhyVisual*>(parent)->children.push_back(visual);
-        // The root's bounds gate the sector's subtree: grown only when the piece sticks out of them, a larger box
-        // costs every base visual of the sector its fully-inside test.
-        if (!parent->vis.box.contains(visual->vis.box))
-        {
-            parent->vis.box.merge(visual->vis.box);
-            parent->vis.box.getsphere(parent->vis.sphere.P, parent->vis.sphere.R);
-        }
         piece.links.push_back({parent, visual});
     }
 
@@ -1894,8 +1877,7 @@ void CRender::ReleasePiece(LevelPieces& pieces, u32 index)
 void CRender::NotifyPieces(bool before, bool visible)
 {
     // As the vegetation's switches do (da_veg_apply_switch): the GPU-driven trees and the ray tracing scene let go of
-    // the tree before it changes and gather it again after. The trees' registry is made again for a piece without
-    // trees too: while it is applied it keeps each sector root's children as they were when it was built.
+    // the tree before it changes and gather it again after.
     if (before)
     {
         da_gpu_trees_level_unload();
@@ -1904,6 +1886,7 @@ void CRender::NotifyPieces(bool before, bool visible)
     }
     da_gpu_trees_level_load();
     da_rt_level_load();
+    Statics.outdate();
     // The lamps' cached static slices and the rain's map hold the casters they drew, and their lists of a piece's
     // trees by pointer: every one is drawn again.
     da_smap_cache_reset();

@@ -1,0 +1,127 @@
+
+== module qa.first
+  layer 1 ns 1 spawns 40 root modules\first\
+  name The first module
+  version 1.2.3
+  mode *
+  modes *
+  author Nobody
+  description One line\nand another
+  website https://ap-pro.ru/mods/first
+  ap_pro https://ap-pro.ru/mods/first
+  github https://github.com/nobody/first
+  telegram https://t.me/first
+  discord https://discord.gg/first
+  updates nobody/first
+  thumbnail pictures\first.dds
+  tags weapons, items
+  before qa.second
+  pda pda\first.pdaasset
+  brings the mode qa_first: The first mode
+  brings the mode qa_second_mode: st_second_mode
+  mounts textures/from_vfs from pictures
+  mounts textures\xms_screens\qa_first\night_0.dds from pictures\night.dds
+  mounts sounds\xms_screens\qa_first\calm.ogg from music\calm.ogg
+  mounts sounds\xms_radio\qa_first\calm.ogg from music\calm.ogg
+  redirects textures/ui/old_name.dds to textures/ui/icon.dds
+  command qa_hello = qa_script.hello help 'says hello' args '<name>' cheat false
+  command qa_cheat = qa_script.cheat help '' args '' cheat true
+  world: original_npcs false random_stalkers true mutants false (offered) npc_quests true story_quests true (offered)
+  levels l_small
+  area l_small, l_other
+  locked levels l_other
+  locked exit_1, exit_2
+  surface 0: only screens true, only music false, next track false
+  surface 1: only screens false, only music true, next track true
+  surface 2: only screens false, only music true, next track true
+  only radio true
+  screen night: show 3 weight 2 music 3 hide 9 important true dates 1220..114 308..308
+    levels l_small
+    modes qa_first
+    tracks calm, loud
+    playlists evening
+    layer pictures\night.dds as xms_screens\qa_first\night_0 kind 1 fit 1 sound true opacity 0.5 at 10 20 30 40
+    layer pages\night.html as  kind 3 fit 0 sound true opacity 1 at 0 0 100 100
+  screen level: show 2 weight 1 music 0 hide 0 important false dates
+    world l_small camera gate time 1290 runs true speed 4 date 2 day 364 run true
+    weather clear, storm hours 6 shuffle true engine 1
+  track calm: file 'music\calm.ogg' sound '' as xms_screens\qa_first\calm play 2 radio true 'xms_radio\qa_first\calm' weight 3 volume 0.5
+  track loud: file '' sound 'music\loud' as music\loud play 0 radio false 'music\loud' weight 1 volume 1
+  playlist evening: Evening shuffle false play 4 radio true: loud, calm
+
+== module qa.second
+  layer 2 ns 2 spawns 256 root modules\second\
+  name The second module
+  version 2
+  mode plain, qa_first
+  modes plain, qa_first
+  requires qa.first
+  brings the mode qa_first: The same mode
+  world: original_npcs true random_stalkers true mutants true npc_quests false story_quests true
+
+== module qa.alone
+  disabled missing required module: qa.absent
+
+== module qa.off
+  disabled switched off in disabled.ltx
+
+== files, the last of a name is the one read
+gamedata\configs\tuning.ltx of qa.first: modules\first\gamedata\configs\tuning.ltx
+gamedata\configs\xms\new.ltx of qa.first: modules\first\gamedata\configs\xms\new.ltx
+gamedata\meshes\things\crate.meshasset of qa.first: modules\first\gamedata\meshes\things\crate.meshasset
+gamedata\sounds\doors\creak.sndasset of qa.first: modules\first\gamedata\sounds\doors\creak.sndasset
+gamedata\textures\ui\icon.dds of qa.first: modules\first\gamedata\textures\ui\icon.dds
+gamedata\textures\ui\icon.texasset of qa.first: modules\first\gamedata\textures\ui\icon.texasset
+gamedata\textures\wall\brick.texasset of qa.first: modules\first\gamedata\textures\wall\brick.texasset
+gamedata\textures\wall\plain.texasset of qa.first: modules\first\gamedata\textures\wall\plain.texasset
+gamedata\textures\from_vfs\first.dds of qa.first: modules\first\pictures\first.dds
+gamedata\textures\from_vfs\night.dds of qa.first: modules\first\pictures\night.dds
+gamedata\textures\xms_screens\qa_first\night_0.dds of qa.first: modules\first\pictures\night.dds
+gamedata\sounds\xms_screens\qa_first\calm.ogg of qa.first: modules\first\music\calm.ogg
+gamedata\sounds\xms_radio\qa_first\calm.ogg of qa.first: modules\first\music\calm.ogg
+gamedata\configs\tuning.ltx of qa.second: modules\second\gamedata\configs\tuning.ltx
+gamedata\configs\xms\same.ltx of qa.second: modules\second\gamedata\configs\xms\same.ltx
+gamedata\textures\ui\icon.dds of qa.second: modules\second\gamedata\textures\ui\icon.dds
+gamedata\textures\ui\old_name.dds of qa.first: modules\second\gamedata\textures\ui\icon.dds
+gamedata\configs\misc\trade\qa.first\guide.ltx of qa.first: appdata\xms_generated\configs\misc\trade\qa.first\guide.ltx
+gamedata\configs\gameplay\character_desc_qa.first.xml of qa.first: appdata\xms_generated\configs\gameplay\character_desc_qa.first.xml
+gamedata\configs\gameplay\npc_profile_qa.first.xml of qa.first: appdata\xms_generated\configs\gameplay\npc_profile_qa.first.xml
+gamedata\configs\text\rus\qa.first_npc.xml of qa.first: appdata\xms_generated\configs\text\rus\qa.first_npc.xml
+gamedata\configs\text\eng\qa.first_npc.xml of qa.first: appdata\xms_generated\configs\text\eng\qa.first_npc.xml
+gamedata\configs\text\rus\qa.first_items.xml of qa.first: appdata\xms_generated\configs\text\rus\qa.first_items.xml
+gamedata\configs\text\eng\qa.first_items.xml of qa.first: appdata\xms_generated\configs\text\eng\qa.first_items.xml
+
+== two owners of one thing
+0 gamedata\configs\tuning.ltx: modules\first\gamedata\configs\tuning.ltx over gamedata\configs\tuning.ltx
+0 gamedata\configs\tuning.ltx: modules\second\gamedata\configs\tuning.ltx over modules\first\gamedata\configs\tuning.ltx
+0 gamedata\textures\ui\icon.dds: modules\second\gamedata\textures\ui\icon.dds over modules\first\gamedata\textures\ui\icon.dds
+5 mode qa_first: qa.first over qa.second
+2 wpn_ak.inv_weight: qa.first = 3.25 over 3.5
+2 item_ea_qa.first_tea_hud.item_visual: qa.first = dynamics\tea_hud over dynamics\vodka_hud
+2 items\items\animations_settings.ltx: qa.first_tea.snd: qa.first = items\tea over the file
+2 items\items\animations_settings.ltx: qa.first_tea.tm: qa.first = 3000 over the file
+2 items\items\animations_settings.ltx: qa.first_tea.helm: qa.first = false over the file
+2 items\items\animations_settings.ltx: qa.first_tea.anm: qa.first = item_ea_qa.first_tea over the file
+2 misc\trade\trade_military.ltx: supplies_1.qa.first_tea: qa.first = 3, 0.5 over the file
+2 misc\trade\trade_military.ltx: supplies_1.vodka: qa.first (removed) over the file
+2 misc\death_generic.ltx: item_count.bread: qa.first = 1, 2 over the file
+2 misc\death_items_by_communities.ltx: base.bread: qa.first = 0.25 over the file
+2 misc\death_items_by_communities.ltx: bandit.bread: qa.first = 0.75 over the file
+2 wpn_ak.cost: qa.first = 1500 over 1200
+2 bread.cost: qa.first = 6 over 5
+2 misc\trade\trade_military.ltx: supplies_1.first_section: qa.first = 1 over the file
+2 wpn_ak.inv_weight: qa.second = 3 over 3.25
+2 first_section.cost: layer 2 = 8 over layer 1 = 7
+2 wpn_ak.cost: qa.second = 1700 over 1500
+2 wpn_ak.class: qa.second = WP_SVD over WP_AK74
+3 ui\window.xml:window: qa.first over base
+3 ui\window.xml:window:button[name=ok]: qa.first over base
+3 ui\window.xml:window:title: qa.first over base
+3 ui\window.xml:window:hint: qa.first over base
+3 ui\window.xml:window:button[name=ok]: qa.second over qa.first
+
+== who applies in a game
+'': qa.first qa.second
+'qa_first': qa.first qa.second
+'survival': qa.first
+'survival,qa_first': qa.first qa.second

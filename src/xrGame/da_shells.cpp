@@ -6,10 +6,9 @@
 
 #include "Level.h"
 #include "Actor.h"
-#include "entity_alive.h"
-#include "CharacterPhysicsSupport.h"
-#include "PHMovementControl.h"
 #include "da_script_cam.h"
+#include "surface_trace.h"
+#include "walkers.h"
 #include "xrAssets/Lane.h"
 #include "xrEngine/IRenderable.h"
 #include "xrCDB/ISpatial.h"
@@ -108,17 +107,7 @@ struct Shell
 };
 xr_vector<Shell> shells;
 
-// Feet on the move this frame, with the speed of the body's own movement: positions of the others come
-// interpolated and jitter by metres a second while they stand.
-struct Walker
-{
-    Fvector pos;
-    Fvector vel;
-};
-xr_vector<Walker> walkers;
 u32 kicks_total{};
-xr_vector<IGameObject*> nearest;
-collide::rq_results ray_results;
 
 constexpr float k_rest_speed = 0.08f;
 constexpr float k_ground_enter_speed = 0.6f; // normal speed below which a hit no longer bounces
@@ -145,7 +134,7 @@ ESurface surface_of(u16 material)
     if (strstr(name, "metal") || strstr(name, "iron") || strstr(name, "tin") || strstr(name, "pipe"))
         return surface_metal;
     for (pcstr soft : {"earth", "grass", "dirt", "sand", "soil", "mud", "bush", "leaf", "tree", "flesh", "cloth",
-             "water", "swamp", "moss", "straw", "carpet"})
+             "water", "swamp", "moss", "straw", "carpet", "creatures", "body"})
     {
         if (strstr(name, soft))
             return surface_soft;
@@ -359,7 +348,6 @@ public:
     xr_vector<Item> items[2];
     u32 shadow_count[2]{};
     std::atomic<u32> front{0};
-    std::atomic<u32> render_calls{0}; // qa_shells: passes that asked for the cases
 
     ShellsRenderable() : SpatialBase(g_pGamePersistent->SpatialSpace)
     {
@@ -378,15 +366,13 @@ public:
 
     IRenderable* dcast_Renderable() override { return this; }
 
-    void renderable_Render(u32 context_id, IRenderable* root) override
+    void renderable_Parts(SceneParts& parts) override
     {
         const u32 index = front.load(std::memory_order_acquire);
-        auto& list = items[index];
-        render_calls.fetch_add(1, std::memory_order_relaxed);
+        const auto& list = items[index];
         // Lights and cascades get only the nearest cases: farther off a centimetre of brass is below a shadow texel.
-        const u32 count = root ? u32(list.size()) : _min(shadow_count[index], u32(list.size()));
-        for (u32 i = 0; i < count; ++i)
-            GEnv.Render->add_Visual(context_id, root, list[i].visual, list[i].xform);
+        for (u32 i = 0; i < list.size(); ++i)
+            parts.add(*this, list[i].visual, list[i].xform, i < shadow_count[index] ? 0 : ScenePart::Unshadowed);
     }
 
     void place(const Fvector& center, float radius)
@@ -409,73 +395,10 @@ ShellsRenderable* g_renderable{};
 
 // ---- collision --------------------------------------------------------------------------------
 
-struct Hit
+// Bushes and the like let a case through, as they let the player.
+bool trace(const Fvector& from, const Fvector& dir, float range, const IGameObject* ignore, SurfaceHit& hit)
 {
-    float range{flt_max};
-    Fvector normal{0.f, 1.f, 0.f};
-    ESurface surface{surface_hard};
-    IGameObject* object{};
-};
-
-struct TraceParams
-{
-    Hit* hit;
-    Fvector dir;
-    const IGameObject* skip;
-};
-
-bool trace_callback(collide::rq_result& result, LPVOID params)
-{
-    TraceParams& p = *static_cast<TraceParams*>(params);
-    if (result.range >= p.hit->range)
-        return true;
-    if (result.O == p.skip && p.skip)
-        return true;
-    if (result.O)
-    {
-        // a body or a prop: bounced back the way it came
-        p.hit->range = result.range;
-        p.hit->object = result.O;
-        p.hit->normal.invert(p.dir);
-        p.hit->surface = surface_soft;
-        if (p.dir.y < -0.5f)
-            p.hit->normal.set(0.f, 1.f, 0.f);
-        return true;
-    }
-    const CDB::TRI& tri = Level().ObjectSpace.GetStaticTris()[result.element];
-    const SGameMtl* mtl = GMLib.GetMaterialByIdx(tri.material);
-    // bushes and the like let a case through, as they let the player
-    if (mtl && mtl->Flags.test(SGameMtl::flPassable))
-        return true;
-    const Fvector* v = Level().ObjectSpace.GetStaticVerts();
-    Fvector e1, e2, n;
-    e1.sub(v[tri.verts[1]], v[tri.verts[0]]);
-    e2.sub(v[tri.verts[2]], v[tri.verts[0]]);
-    n.crossproduct(e1, e2);
-    if (n.square_magnitude() < EPS_S)
-        return true;
-    n.normalize();
-    if (n.dotproduct(p.dir) > 0.f)
-        n.invert();
-    p.hit->range = result.range;
-    p.hit->object = nullptr;
-    p.hit->normal = n;
-    p.hit->surface = surface_of(u16(tri.material));
-    return true;
-}
-
-bool trace(const Fvector& from, const Fvector& dir, float range, IGameObject* ignore, Hit& hit)
-{
-    hit = {};
-    hit.range = range;
-    // The player's own body is not drawn from the eyes: nothing there to bounce off.
-    CActor* actor = Actor();
-    const IGameObject* skip = actor && actor->active_cam() == eacFirstEye && actor != ignore ? actor : nullptr;
-    TraceParams params{&hit, dir, skip};
-    collide::ray_defs rd(from, dir, range, CDB::OPT_CULL, collide::rqtBoth);
-    ray_results.r_clear();
-    Level().ObjectSpace.RayQuery(ray_results, rd, trace_callback, &params, nullptr, ignore);
-    return hit.range < range;
+    return trace_surface(SurfaceTrace::Thing, from, dir, range, ignore, hit);
 }
 
 // ---- sound ------------------------------------------------------------------------------------
@@ -554,10 +477,10 @@ void lay_down(Shell& s, const Fvector& n)
 }
 
 // What the case lies on from here: the surface for its friction, a body or a prop to watch.
-void land_on(Shell& s, const Hit& hit)
+void land_on(Shell& s, const SurfaceHit& hit)
 {
     s.ground_n = hit.normal;
-    s.ground_surface = hit.surface;
+    s.ground_surface = surface_of(hit.material);
     s.support = hit.object ? hit.object->ID() : u16(-1);
     if (hit.object)
         s.support_at = hit.object->Position();
@@ -576,7 +499,7 @@ void step_air(Shell& s, const Casing& c, float dt, float now)
     Fvector dir;
     dir.div(move, len);
     IGameObject* ignore = (now - s.born < cfg.own_ignore_s) ? Level().Objects.net_Find(s.shooter) : nullptr;
-    Hit hit;
+    SurfaceHit hit;
     if (!trace(s.pos, dir, len + c.radius, ignore, hit))
     {
         s.pos.add(move);
@@ -591,13 +514,14 @@ void step_air(Shell& s, const Casing& c, float dt, float now)
     v_n.mul(hit.normal, vn);
     v_t.sub(s.vel, v_n);
     // brass rings off stone and steel, thuds into earth
-    const float restitution = hit.surface == surface_soft ? 0.15f : (hit.surface == surface_metal ? 0.45f : 0.35f);
-    const float friction = hit.surface == surface_soft ? 0.55f : 0.25f;
+    const ESurface surface = surface_of(hit.material);
+    const float restitution = surface == surface_soft ? 0.15f : (surface == surface_metal ? 0.45f : 0.35f);
+    const float friction = surface == surface_soft ? 0.55f : 0.25f;
     v_t.mul(1.f - friction);
     v_n.mul(-restitution);
     s.vel.add(v_t, v_n);
     ++s.bounces;
-    ring(s, hit.surface, -vn);
+    ring(s, surface, -vn);
     // a fresh tumble from the knock
     Fvector kick;
     kick.random_dir();
@@ -669,7 +593,7 @@ void step_ground(Shell& s, const Casing& c, float dt, float now)
     Fvector next;
     next.mad(s.pos, s.vel, dt);
     // something in the way: knocked back
-    Hit hit;
+    SurfaceHit hit;
     const float travel = speed * dt;
     if (travel > EPS_S)
     {
@@ -680,7 +604,7 @@ void step_ground(Shell& s, const Casing& c, float dt, float now)
             const float vn = s.vel.dotproduct(hit.normal);
             s.vel.mad(hit.normal, -1.3f * vn);
             next = s.pos;
-            ring(s, hit.surface, -vn);
+            ring(s, surface_of(hit.material), -vn);
         }
     }
     // stay on the ground, or fall off its edge
@@ -711,15 +635,23 @@ void step(Shell& s, float dt, float now)
         s.born = -1.f;
 }
 
+// What it lay on is gone.
+void fall(Shell& s)
+{
+    s.resting = false;
+    s.ground = false;
+    s.support = u16(-1);
+}
+
 // Feet on the move nudge the cases they walk through; a light case goes further than a heavy one,
 // none takes off.
 void kick(Shell& s, const Walker& w, float now)
 {
-    const Fvector& feet_velocity = w.vel;
+    const Fvector& feet_velocity = w.velocity;
     const Casing& c = cfg.casings[s.casing];
     const float walker_speed = feet_velocity.magnitude();
     Fvector away;
-    away.sub(s.pos, w.pos);
+    away.sub(s.pos, w.position);
     away.y = 0.f;
     if (away.square_magnitude() < EPS_S)
         away.set(::Random.randF(-1.f, 1.f), 0.f, ::Random.randF(-1.f, 1.f));
@@ -810,7 +742,7 @@ bool eject(const Ejection& shot)
         Fvector dir;
         dir.sub(origin, Device.vCameraPosition);
         const float len = dir.magnitude();
-        Hit hit;
+        SurfaceHit hit;
         if (len > EPS_S && trace(Device.vCameraPosition, dir.div(len), len, Level().CurrentEntity(), hit))
             origin.mad(Device.vCameraPosition, dir, _max(hit.range - 0.05f, 0.f));
     }
@@ -887,23 +819,7 @@ void update()
     const float now = Device.fTimeGlobal;
     const float dt = _min(Device.fTimeDelta, 0.05f);
 
-    walkers.clear();
-    nearest.clear();
-    if (dt > EPS_S)
-        Level().ObjectSpace.GetNearest(nearest, Device.vCameraPosition, cfg.render_distance, nullptr);
-    for (IGameObject* o : nearest)
-    {
-        CEntityAlive* alive = smart_cast<CEntityAlive*>(o);
-        if (!alive || !alive->g_Alive())
-            continue;
-        CCharacterPhysicsSupport* support = alive->character_physics_support();
-        if (!support || !support->movement())
-            continue;
-        Fvector v = support->movement()->GetVelocity();
-        v.y = 0.f;
-        if (v.square_magnitude() > _sqr(0.6f))
-            walkers.push_back({o->Position(), v});
-    }
+    const std::span<const Walker> walkers = walkers_near();
 
     // Small steps: a case leaves the port at a few metres a second.
     const int substeps = iCeil(dt / (1.f / 90.f));
@@ -915,11 +831,7 @@ void update()
         {
             const IGameObject* under = Level().Objects.net_Find(s.support);
             if (!under || under->Position().distance_to_sqr(s.support_at) > _sqr(0.02f))
-            {
-                s.resting = false;
-                s.ground = false;
-                s.support = u16(-1);
-            }
+                fall(s);
         }
         if (!s.resting)
         {
@@ -931,7 +843,7 @@ void update()
         for (const Walker& w : walkers)
         {
             Fvector d;
-            d.sub(s.pos, w.pos);
+            d.sub(s.pos, w.position);
             if (_abs(d.y) < 0.35f && d.x * d.x + d.z * d.z < _sqr(cfg.kick_radius))
             {
                 kick(s, w, now);
@@ -1067,10 +979,9 @@ void report()
         (s.resting ? resting : (s.ground ? ground : flying))++;
         own += s.shooter == actor;
     }
-    Msg("* [shells] %u case(s) of %d (%u the player's): %u flying, %u sliding, %u lying; %u drawn, %u render call(s)",
+    Msg("* [shells] %u case(s) of %d (%u the player's): %u flying, %u sliding, %u lying; %u drawn",
         u32(shells.size()), ps_shells_max, own, flying, ground, resting,
-        g_renderable ? u32(g_renderable->items[g_renderable->front.load()].size()) : 0u,
-        g_renderable ? g_renderable->render_calls.load() : 0u);
+        g_renderable ? u32(g_renderable->items[g_renderable->front.load()].size()) : 0u);
     Msg("* [shells] %u kick(s) by feet so far", kicks_total);
     u32 shown = 0;
     for (const Shell& s : shells)
@@ -1084,9 +995,19 @@ void report()
     }
 }
 
+void ground_changed(const Fbox& box)
+{
+    Fbox near_it = box;
+    near_it.grow(0.1f);
+    for (Shell& s : shells)
+    {
+        if (s.resting && near_it.contains(s.pos))
+            fall(s);
+    }
+}
+
 void level_unload()
 {
-    walkers.clear();
     xr_delete(g_renderable);
     for (Shell& s : shells)
         release(s);

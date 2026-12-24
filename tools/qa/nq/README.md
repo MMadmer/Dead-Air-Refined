@@ -95,7 +95,7 @@ executable, and stops only the processes it started.
 
 | Directory | Used by | Contents |
 |---|---|---|
-| `module\` | most scenarios | the three reference quests from `docs\nq\examples` (editor repo) plus two deliberately broken assets: `broken_code.nqasset` (code outside strings → E003) and `broken_pin.nqasset` (undeclared pin and a dangling edge → E007) |
+| `module\` | most scenarios | three example quests, which `tools\nq\test_examples.lua` drives headless too, plus two deliberately broken assets: `broken_code.nqasset` (code outside strings → E003) and `broken_pin.nqasset` (undeclared pin and a dangling edge → E007) |
 | `module-changed\` | `ChangedGraph` | `linear_fetch` with the node that holds the live token deleted |
 | `module-empty\` | `EmptyModule` | a manifest with no quests at all |
 | `module-commands\` | `Commands` | two modules, `cmd_qa` and `cmd_qa_b` (loads after it), whose `[commands]` the probe runs through the console in a new game; `cmd_qa` also declares a stock name, a malformed name and function and a `[command.<name>]` without its line, and `cmd_qa_b` one of `cmd_qa`'s names - the runner wants each refusal, the printed result, the reported Lua errors, the refused cheat, the stopped nesting and their `help` lines in the log |
@@ -103,8 +103,7 @@ executable, and stops only the processes it started.
 `dialog_branching` and `parallel_triggers` reference `esc_2_12_stalker_wolf` and
 `esc_smart_terrain_3_16`, which exist on `l01_escape`; the save used by default is on that level.
 For a save on another level the module's copies have to be re-pointed at ids from that level
-(`configs\creatures\spawn_sections_<level>.ltx`, `configs\misc\simulation.ltx`) — the originals in
-`docs\nq\examples` are never edited.
+(`configs\creatures\spawn_sections_<level>.ltx`, `configs\misc\simulation.ltx`); the repository's copies keep theirs.
 
 ## The probe
 

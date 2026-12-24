@@ -221,10 +221,7 @@ bool CBulletManager::StrikeObject(SBullet& bullet, const combat::Chord& chord, c
 
     const u16 material = kinematics->LL_GetData(part).game_mtl_idx;
     const combat::Surface surface = surface_of(material);
-    Fvector normal;
-    CCF_Skeleton* form = smart_cast<CCF_Skeleton*>(contact.object->GetCForm());
-    if (!form || !form->_ElementNormal(part, point, normal))
-        normal.invert(direction);
+    const Fvector normal = shape_normal(*contact.object, part, point, direction);
 
     const combat::Strike strike = combat::strike(bullet.bullet, direction, bullet.speed, normal, surface,
         { m_fCollisionEnergyMin, m_fCollisionEnergyMax }, bullet.random);
@@ -428,9 +425,6 @@ void CBulletManager::FireShotmark(
         if (Level().CurrentEntity() && Level().CurrentEntity()->ID() == object->ID())
             return;
 
-        if (object->renderable_HUD())
-            return;
-
         if (mtl_pair && !mtl_pair->CollideMarks->empty() && ShowMark && ps_r__WallmarksOnSkeleton)
         {
             //добавить отметку на материале
@@ -516,12 +510,7 @@ void CBulletManager::ObjectHit(const SImpact& impact, IGameObject& object, const
     Fvector direction = impact.direction;
     SHit Hit = SHit(impact.power, direction, nullptr, u16(impact.element), point, impact.impulse,
         impact.shot.hit_type, impact.armor_piercing, impact.shot.aimed);
-    Hit.GenHeader(GE_HIT, object.ID());
     Hit.whoID = impact.shot.parent_id;
     Hit.weaponID = impact.shot.weapon_id;
-    Hit.BulletID = impact.shot.id;
-
-    NET_Packet np;
-    Hit.Write_Packet(np);
-    CGameObject::u_EventSend(np);
+    Level().Post(GameEvent::Hit(object.ID(), Hit));
 }

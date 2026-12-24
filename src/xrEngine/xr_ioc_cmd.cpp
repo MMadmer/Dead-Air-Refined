@@ -579,6 +579,8 @@ float ps_r__rain_splash_time = 0.10f;
 int ps_r__fps_log = 0;
 // Spent cartridge cases lying about at once (xrGame da_shells); the quality preset sets it.
 int ps_shells_max = 128;
+// Pieces of broken things, the same (xrGame, debris.h).
+int ps_debris_max = 160;
 
 // Exported: the renderer's final combine applies the curve.
 float ps_gamma = 1.f, ps_brightness = 1.f, ps_contrast = 1.f;
@@ -914,6 +916,7 @@ void CCC_Register()
     CMD1(CCC_LoadCFG, "cfg_load");
     CMD4(CCC_Float, "animation_blend_min_time", &AnimationBlend::g_min_time, 0.f, 10.f);
     CMD4(CCC_Integer, "r__shells", &ps_shells_max, 0, 1024);
+    CMD4(CCC_Integer, "r__debris", &ps_debris_max, 0, 1024);
     // The hang watchdog (da_watchdog.h): a report and the main thread's stack after 15 s without a frame.
     CMD4(CCC_Integer, "dar_watchdog", &g_dar_watchdog, 0, 1);
     // A frame in play that takes longer is told in the log with what it did; 0 tells none.

@@ -137,7 +137,7 @@
 		<text>Левша</text>
 	</string>
 	<string id="ui_mm_left_handed_hint">
-		<text>Оружие держится в левой руке, детектор и другие предметы — в правой.</text>
+		<text>Оружие держится в левой руке, детектор и другие предметы - в правой.</text>
 	</string>
 	<string id="ui_mm_wall_reaction">
 		<text>Реакция оружия на стены</text>

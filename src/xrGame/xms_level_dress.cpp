@@ -57,10 +57,7 @@ public:
     IRenderable* dcast_Renderable() override { return this; }
     bool renderable_ShadowGenerate() override { return true; }
     bool renderable_ShadowReceive() override { return true; }
-    void renderable_Render(u32 context_id, IRenderable* root) override
-    {
-        GEnv.Render->add_Visual(context_id, root, renderable.visual, renderable.xform);
-    }
+    void renderable_Parts(SceneParts& parts) override { parts.add(*this, renderable.visual, renderable.xform); }
 
     // Its place on the level, or on its parent's bone, the parent's bones of this frame.
     void Place()

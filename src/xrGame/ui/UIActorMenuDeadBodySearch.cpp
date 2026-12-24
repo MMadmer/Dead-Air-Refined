@@ -20,15 +20,10 @@
 
 void move_item_from_to(u16 from_id, u16 to_id, u16 what_id)
 {
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GE_TRADE_SELL, from_id);
-    P.w_u16(what_id);
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_TRADE_SELL, from_id, GameEvent::Release{ what_id } });
 
     //другому инвентарю - взять вещь
-    CGameObject::u_EventGen(P, GE_TRADE_BUY, to_id);
-    P.w_u16(what_id);
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_TRADE_BUY, to_id, GameEvent::Object{ what_id } });
 }
 
 bool move_item_check(PIItem itm, CInventoryOwner* from, CInventoryOwner* to, bool weight_check)
@@ -101,12 +96,7 @@ void CUIActorMenu::InitDeadBodySearchMode()
         auto it = known_infos.begin();
         for (int i = 0; it != known_infos.end(); ++it, ++i)
         {
-            NET_Packet P;
-            CGameObject::u_EventGen(P, GE_INFO_TRANSFER, m_pActorInvOwner->object_id());
-            P.w_u16(0);
-            P.w_stringZ(it->c_str());
-            P.w_u8(1);
-            CGameObject::u_EventSend(P);
+            Level().Post({ GE_INFO_TRANSFER, m_pActorInvOwner->object_id(), GameEvent::Info{ it->c_str(), true } });
         }
         known_infos.clear();
     }

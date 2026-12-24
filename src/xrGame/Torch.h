@@ -13,7 +13,7 @@ private:
 
 protected:
     float fBrightness;
-    CLAItem* lanim;
+    const CLAItem* lanim;
 
     u16 guid_bone;
     shared_str light_trace_bone;
@@ -35,7 +35,6 @@ protected:
     ref_light light_render;
     ref_light light_render2;
     ref_light light_omni;
-    ref_glow glow_render;
     Fvector m_torch_offset;
     Fcolor m_torch_color;
     Fcolor m_torch2_color;

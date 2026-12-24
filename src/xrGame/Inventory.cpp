@@ -495,13 +495,8 @@ void CInventory::SendActionEvent(u16 cmd, u32 flags)
     if (!pActor)
         return;
 
-    NET_Packet P;
-    pActor->u_EventGen(P, GE_INV_ACTION, pActor->ID());
-    P.w_u16(cmd);
-    P.w_u32(flags);
-    P.w_s32(pActor->GetZoomRndSeed());
-    P.w_s32(pActor->GetShotRndSeed());
-    pActor->u_EventSend(P);
+    Level().Post({ GE_INV_ACTION, pActor->ID(),
+        GameEvent::Action{ cmd, flags, pActor->GetZoomRndSeed(), pActor->GetShotRndSeed() } });
 };
 
 bool CInventory::Action(u16 cmd, u32 flags)
@@ -662,10 +657,7 @@ void CInventory::UpdateDropTasks()
         item->SetDropManual(FALSE);
         item->DenyTrade();
 
-        NET_Packet P;
-        CGameObject::u_EventGen(P, GE_OWNERSHIP_REJECT, item->parent_id());
-        P.w_u16(id);
-        CGameObject::u_EventSend(P);
+        Level().Post({ GE_OWNERSHIP_REJECT, item->parent_id(), GameEvent::Release{ id } });
     }
 
     if (m_drop_last_frame)

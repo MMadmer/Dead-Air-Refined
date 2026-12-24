@@ -19,8 +19,6 @@ class NET_Packet;
 #pragma warning(push)
 #pragma warning(disable : 4005)
 
-#pragma pack(push, 4)
-
 class XR_NOVTABLE IServerEntityShape
 {
 public:
@@ -100,6 +98,4 @@ public:
 
 inline IServerEntity::~IServerEntity() = default;
 #pragma warning(pop)
-
-#pragma pack(pop)
 #endif // xrServer_Objects_AbstractH

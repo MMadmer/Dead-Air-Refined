@@ -6,7 +6,7 @@
 #include <initializer_list>
 #include "WeaponBinoculars.h"
 
-// The 3D PDA presenter item (docs/dead-air/pda-3d-port-plan.md §4, pda-1to1-plan.md).
+// The 3D PDA presenter item (docs/dead-air/PDA_3D.md).
 // A hidden WP_BINOC-class item living in the animation slot - the same trick DA already
 // ships for the mask-cleaning and knife-hit animations, and the same one the Gunslinger
 // original used. Being a hud item buys everything the feature needs for free: hands + item

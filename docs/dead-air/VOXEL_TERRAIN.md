@@ -161,7 +161,8 @@ in the same arrays: indices below 2^24 are the level's own, above it the terrain
 triangle whose chunk changed or left stays readable for 2.5 s; what keeps triangles longer compares
 `MODEL::terrain_serial()`, as the physics does. The chunks' borders share their vertices, and a ray through one always hits.
 
-Where the ground changed, bodies that lay on it and creatures that stood on it are woken and find their place again.
+Where the ground changed, bodies, debris and cartridge cases that lay on it and creatures that stood on it are woken and
+find their place again.
 
 ## The AI map
 

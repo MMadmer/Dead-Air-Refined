@@ -1,0 +1,1 @@
+return { trade = 1, trader = "trade_military", stock = { { item = "qa.first_tea", count = 3, chance = 0.5 }, { item = "vodka", count = 0 } } }

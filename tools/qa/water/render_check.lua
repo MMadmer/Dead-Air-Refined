@@ -1,7 +1,7 @@
 -- One look at the renderer: which API runs, what the adapter supports, frames through r__capture
 -- and the frame rate over a few seconds (tools\qa\Run-WaterQa.ps1 -Scenario render_check
 --). A wrapper scenario may define qa_render_cmds (console commands run first).
--- qa_tga = true (with -ss_tga) is the parity mode of PLAN.md 0.6. On the first frame game time
+-- qa_tga = true (with -ss_tga) is the parity mode. On the first frame game time
 -- stops, the weather clock is pinned to the save's ten minutes, the header's weather is forced, the HUD weapon is hidden (its idle motion never repeats;
 -- qa_keep_hud = true keeps it) and eye adaptation turns instant; the wind service restarts from a
 -- pinned seed (qa_wind_seed) so a following wind_freeze holds the same trees, grass and cloud deck

@@ -3,7 +3,7 @@
 //
 // The depth pyramid of the G-buffer stage (r3\da_hzb.cs, r3\da_hzb.h; docs/dead-air/GRASS.md, "Occlusion"): built between
 // the draws from the depth drawn so far, read by the compute passes that cull against it - the trees' cut after the
-// opaque world, the blades' generation after every opaque surface but them.
+// opaque world, the blades' generation after every opaque surface but them, the lamps' test after them all.
 #pragma once
 
 namespace xray::render
@@ -13,7 +13,7 @@ class CBackend;
 // The pyramid of the depth as it stands (immediate context, in the G-buffer stage): false without one (MSAA keeps no
 // depth copy, or the texture failed), and the culling passes then cull nothing by it.
 bool da_hzb_build(CBackend& cmd_list);
-// The vegetation stage's: one build a frame, shared by its passes (da_hzb.cpp).
+// One build a frame, shared by the passes that take what was drawn before the first of them (da_hzb.cpp).
 bool da_hzb_build_stage(CBackend& cmd_list);
 // The pyramid's constants for a compute pass (r3\da_hzb.h: da_hzb, da_hzb_lv, da_hzb_view, da_hzb_proj, da_hzb_proj2) and
 // its texture in compute slot `slot`; `on` false sets the test off. Within the pass's dispatch, after its constants.
