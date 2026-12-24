@@ -22,6 +22,7 @@
 #include "xrServer.h"
 #include "Level.h"
 #include "ai_debug.h"
+#include "alife_registry_container.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "game_cl_base.h"
@@ -1144,6 +1145,27 @@ public:
     CCC_ContentRepair(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
     void Execute(LPCSTR) override { ContentService::StartRepair(); }
     void Info(TInfo& I) override { xr_strcpy(I, "download and install whatever content is missing"); }
+};
+
+class CCC_StoryState : public IConsole_Command
+{
+public:
+    CCC_StoryState(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override
+    {
+        if (!g_pGameLevel || !ai().get_alife())
+        {
+            Msg("! No game is running");
+            return;
+        }
+        ai().alife().registry().report();
+        Level().GameTaskManager().DumpCounts();
+        Msg("- ids: %u of %u are free", ai().alife().server().Ids().FreeCount(), u32(ObjectIds::Invalid));
+    }
+    void Info(TInfo& info) override
+    {
+        xr_strcpy(info, "writes to the log what the simulation remembers, its size in a save and how often the tasks are asked");
+    }
 };
 
 class CCC_ContentState : public IConsole_Command
@@ -3878,6 +3900,7 @@ void CCC_RegisterCommands()
     CMD1(CCC_ContentVerify, "dar_content_verify");
     CMD1(CCC_ContentRepair, "dar_content_repair");
     CMD1(CCC_ContentState, "dar_content_state");
+    CMD1(CCC_StoryState, "dar_story_state");
     CMD1(CCC_Update, "dar_update");
 
     CMD1(CCC_FlushLog, "flush"); // flush log

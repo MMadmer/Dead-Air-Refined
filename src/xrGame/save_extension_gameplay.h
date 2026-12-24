@@ -6,6 +6,7 @@
 #include "save_extension_container.h"
 
 #include <functional>
+#include <span>
 
 class CSE_Abstract;
 
@@ -30,4 +31,7 @@ using ChunkMutationList = xr_vector<ChunkMutation>;
 void stage_chunks(const SaveExtensionContainer::ChunkList& chunks);
 void clear_state();
 void forget_object(const CSE_Abstract& serverObject);
+
+// The ids the loaded save says were given back last, in the order they were.
+[[nodiscard]] std::span<const u16> given_back_ids();
 }

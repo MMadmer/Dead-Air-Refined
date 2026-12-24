@@ -1311,17 +1311,13 @@ void CALifeStorageManager::load(void* buffer, const u32& buffer_size, LPCSTR fil
         VERIFY(id == object.second->ID);
         register_object(object.second, false);
     }
+    server().Ids().HandOutLast(SaveExtensionGameplay::given_back_ids());
 
     registry().load(source);
     XmsSaves::OnRegistriesLoaded(registry());
 
-    // An item has no relations: what is kept about its id is somebody's who had the id before.
-    const size_t forgotten = registry().compact([this](const u16 id) {
-        CSE_ALifeDynamicObject* object = objects().object(id, true);
-        return object && !smart_cast<CSE_ALifeInventoryItem*>(object);
-    });
-    if (forgotten)
-        Msg("* %zu records of objects that are gone and of the oldest news were dropped", forgotten);
+    if (const size_t forgotten = registry().compact(objects()))
+        Msg("* %zu records of objects that are gone, of the oldest news and of repeated tasks were dropped", forgotten);
 
     // XMS: a module updated since this save was written has its new spawn
     // vertices composed (spawns().load above runs the composer on this path

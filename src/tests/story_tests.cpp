@@ -1,10 +1,14 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// What the simulation remembers of a story: the infos somebody knows, and how often a task is asked whether it is over.
+// What the simulation remembers of a story: the infos somebody knows, the news the player got, whose an id
+// is, and how often a task is asked whether it is over.
 #include "xrCore/xrCore.h"
 
+#include "Common/object_broker.h"
+#include "xrGame/game_news.h"
 #include "xrGame/known_infos.h"
+#include "xrGame/object_ids.h"
 #include "xrGame/task_round.h"
 
 #include "check.h"
@@ -12,6 +16,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -181,6 +186,140 @@ TEST(story, a_round_goes_on_where_it_stopped)
     CHECK(frame(4) == std::vector<size_t>{2} && round.Next() == 3);
     CHECK(frame(2) == std::vector<size_t>{0} && round.Next() == 1);
     CHECK(frame(2) == std::vector<size_t>{1} && round.Next() == 0);
+}
+
+namespace
+{
+GAME_NEWS_DATA News(const u64 time)
+{
+    GAME_NEWS_DATA news;
+    news.news_text = "text";
+    news.receive_time = time;
+    return news;
+}
+} // namespace
+
+// The log never grows past its limit, keeps the newest, and an entry is found by its number until it is forgotten.
+TEST(story, the_news_keep_their_numbers)
+{
+    NewsLog log;
+    for (u32 i = 0; i < 5000; ++i)
+    {
+        log.Add(News(i));
+        CHECK(log.Size() <= NewsLog::Kept + NewsLog::Spare && log.Size() >= std::min<size_t>(i + 1, NewsLog::Kept));
+        CHECK(log.End() == i + 1 && log.End() - log.First() == log.Size());
+    }
+    for (u32 number = 0; number < 5001; ++number)
+    {
+        const GAME_NEWS_DATA* news = log.Find(number);
+        CHECK(!!news == (number >= log.First() && number < log.End()));
+        CHECK(!news || news->receive_time == number);
+    }
+
+    log.Trim();
+    CHECK(log.Size() == NewsLog::Kept && log.End() == 5000 && log.Trim() == 0);
+    log.Clear();
+    CHECK(log.Size() == 0 && !log.Find(4999));
+    log.Add(News(7));
+    CHECK(log.First() == 5000 && log.Find(5000)->receive_time == 7);
+}
+
+// In a save the log is the list of its entries, as it always was.
+TEST(story, the_news_are_saved_as_a_list)
+{
+    NewsLog log;
+    xr_vector<GAME_NEWS_DATA> list;
+    for (u32 i = 0; i < 40; ++i)
+    {
+        log.Add(News(i));
+        list.push_back(News(i));
+    }
+    CMemoryWriter of_log, of_list;
+    log.save(of_log);
+    save_data(list, of_list);
+    CHECK(of_log.size() == of_list.size() && !memcmp(of_log.pointer(), of_list.pointer(), of_log.size()));
+
+    IReader reader(of_log.pointer(), of_log.size());
+    NewsLog loaded;
+    loaded.Add(News(99));
+    loaded.load(reader);
+    CHECK(loaded.Size() == 40 && !loaded.Find(0) && loaded.Find(1)->receive_time == 0 && reader.eof());
+}
+
+// A new game counts its objects from 0, and an id that was given back waits for all the others.
+TEST(story, an_id_given_back_is_handed_out_last)
+{
+    const auto ids = std::make_unique<ObjectIds>();
+    CHECK(ids->FreeCount() == 0xffff && ids->GivenBack(10).empty());
+    CHECK(ids->Take(0) && !ids->Take(0));
+    for (u16 id = 1; id < 100; ++id)
+        CHECK(ids->Take() == id);
+
+    ids->GiveBack(50);
+    ids->GiveBack(7);
+    CHECK(ids->GivenBack(10) == xr_vector<u16>({50, 7}) && ids->GivenBack(1) == xr_vector<u16>({7}));
+    // what goes offline gives its id back and takes it again
+    CHECK(ids->Take(50) && ids->GivenBack(10) == xr_vector<u16>({7}));
+    ids->GiveBack(50);
+
+    for (u32 id = 100; id < 0xffff; ++id)
+        CHECK(ids->Take() == id);
+    CHECK(ids->FreeCount() == 2 && ids->Take() == 7 && ids->Take() == 50);
+    CHECK(ids->Take() == ObjectIds::Invalid && ids->FreeCount() == 0 && !ids->Take(ObjectIds::Invalid));
+    ids->GiveBack(3);
+    CHECK(ids->GivenBack(10) == xr_vector<u16>({3}) && ids->Take() == 3);
+}
+
+// After a load the ids that were given back before the save are still the last.
+TEST(story, ids_wait_through_a_save)
+{
+    const auto ids = std::make_unique<ObjectIds>();
+    std::vector<u16> taken;
+    tests::Random random{5};
+    for (int i = 0; i < 3000; ++i)
+        taken.push_back(ids->Take());
+    for (int i = 0; i < 1000; ++i)
+    {
+        const size_t place = random.below(u32(taken.size()));
+        ids->GiveBack(taken[place]);
+        taken.erase(taken.begin() + place);
+        if (i % 3 == 0)
+            taken.push_back(ids->Take());
+    }
+    const xr_vector<u16> kept = ids->GivenBack(500);
+    CHECK(kept.size() == 500);
+
+    ids->Reset();
+    for (const u16 id : taken)
+        CHECK(ids->Take(id));
+    ids->HandOutLast(kept);
+    CHECK(ids->GivenBack(4096) == kept && ids->FreeCount() == 0xffff - taken.size());
+    u32 previous = 0;
+    for (size_t others = ids->FreeCount() - kept.size(); others; --others)
+    {
+        const u16 id = ids->Take();
+        CHECK(id >= previous && std::find(kept.begin(), kept.end(), id) == kept.end());
+        previous = id;
+    }
+    for (const u16 id : kept)
+        CHECK(ids->Take() == id);
+}
+
+TEST(story_bench, ids)
+{
+    const auto ids = std::make_unique<ObjectIds>();
+    for (int i = 0; i < 20000; ++i)
+        ids->Take();
+    const tests::Stopwatch watch;
+    u32 sum = 0;
+    for (int i = 0; i < 1000000; ++i)
+    {
+        const u16 id = ids->Take();
+        sum += id;
+        ids->GiveBack(id);
+    }
+    std::printf("    an id taken and given back: %.1f ns\n", watch.ms());
+    CHECK(sum);
 }
 
 TEST(story_bench, has_info)

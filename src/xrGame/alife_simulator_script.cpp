@@ -199,7 +199,7 @@ CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self, LPCSTR section
         return nullptr;
 
     item->Spawn_Write(packet, FALSE);
-    self->server().FreeID(item->ID, 0);
+    self->server().FreeID(item->ID);
     F_entity_Destroy(item);
 
     u16 dummy;
@@ -276,7 +276,7 @@ CSE_Abstract* CALifeSimulator__spawn_ammo(CALifeSimulator* self, LPCSTR section,
     ammo->a_elapsed = (u16)ammo_to_spawn;
 
     item->Spawn_Write(packet, FALSE);
-    self->server().FreeID(item->ID, 0);
+    self->server().FreeID(item->ID);
     F_entity_Destroy(item);
 
     u16 dummy;
@@ -384,7 +384,7 @@ CSE_Abstract* reprocess_spawn(CALifeSimulator* self, CSE_Abstract* object)
     packet.w_stringZ(object->s_name);
 
     object->Spawn_Write(packet, FALSE);
-    self->server().FreeID(object->ID, 0);
+    self->server().FreeID(object->ID);
     F_entity_Destroy(object);
 
     u16 dummy;
@@ -408,7 +408,7 @@ CSE_Abstract* try_to_clone_object(CALifeSimulator* self, CSE_Abstract* object, p
     CSE_ALifeItemWeaponMagazined * clone = smart_cast<CSE_ALifeItemWeaponMagazined*>(absClone);
     if (!clone)
     {
-        self->server().FreeID(absClone->ID, 0);
+        self->server().FreeID(absClone->ID);
         F_entity_Destroy(absClone);
         return nullptr;
     }

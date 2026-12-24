@@ -1,6 +1,6 @@
 #pragma once
 
-#include "id_generator.h"
+#include "object_ids.h"
 #include "packet_queue.h"
 #include "xrCommon/xr_unordered_map.h"
 #include "xrCore/client_id.h"
@@ -23,17 +23,6 @@ struct xrClientData
 
 class xrServer
 {
-    using id_generator_type = CID_Generator<u32, // time identifier type
-        u8, // compressed id type
-        u16, // id type
-        u8, // block id type
-        u16, // chunk id type
-        0, // min value
-        u16(-2), // max value
-        256, // block size
-        u16(-1) // invalid id
-        >;
-
     struct ServerStatistics
     {
         CStatTimer Update;
@@ -44,7 +33,7 @@ class xrServer
     };
 
     xrS_entities entities;
-    id_generator_type m_tID_Generator;
+    ObjectIds m_ids;
     xr_unique_ptr<xrClientData> m_client;
     game_sv_GameState* game{};
     PacketQueue m_hits; // told to the player with the server's next update
@@ -68,9 +57,11 @@ public:
 
     [[nodiscard]] game_sv_GameState* GetGameState() const { return game; }
 
-    void clear_ids() { m_tID_Generator = id_generator_type(); }
-    u16 PerformIDgen(u16 ID) { return m_tID_Generator.tfGetID(ID); }
-    void FreeID(u16 ID, u32 time) { m_tID_Generator.vfFreeID(ID, time); }
+    void clear_ids() { m_ids.Reset(); }
+    // The very id that is asked for, which nobody may have, or the next one for 0xffff.
+    u16 PerformIDgen(u16 ID);
+    void FreeID(u16 ID) { m_ids.GiveBack(ID); }
+    [[nodiscard]] ObjectIds& Ids() { return m_ids; }
 
     // Makes an entity of a spawn packet, or brings the simulator's own (`existing`) online.
     CSE_Abstract* Process_spawn(NET_Packet& P, CSE_Abstract* existing = nullptr);

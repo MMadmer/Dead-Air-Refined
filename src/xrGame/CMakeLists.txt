@@ -510,7 +510,6 @@ target_sources(xrGame PRIVATE
     HudSound.h
     HUDTarget.cpp
     HUDTarget.h
-    id_generator.h
     ik_anim_state.cpp
     ik_anim_state.h
     ik_calculate_data.cpp
@@ -721,6 +720,8 @@ target_sources(xrGame PRIVATE
     object_handler_space.h
     object_manager.h
     object_manager_inline.h
+    object_ids.cpp
+    object_ids.h
     object_property_evaluators.cpp
     object_property_evaluators.h
     object_property_evaluators_inline.h

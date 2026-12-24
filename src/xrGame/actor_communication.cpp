@@ -162,14 +162,12 @@ void CActor::AddGameNews(GAME_NEWS_DATA&& news_data)
         CurrentGameUI()->UIMainIngameWnd->ReceiveNews(&news_data);
     }
 
-    GAME_NEWS_VECTOR& news_vector = game_news_registry->registry().objects();
-    news_vector.emplace_back(std::move(news_data));
+    game_news_registry->registry().objects().Add(std::move(news_data));
 }
 
 void CActor::ClearGameNews()
 {
-    GAME_NEWS_VECTOR& news_vector = game_news_registry->registry().objects();
-    news_vector.clear();
+    game_news_registry->registry().objects().Clear();
     m_defferedMessages.clear();
 }
 
