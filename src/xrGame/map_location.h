@@ -1,22 +1,46 @@
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #pragma once
-#include "Common/object_interfaces.h"
+
 #include "alife_space.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 
-class CMapSpot;
-class CMiniMapSpot;
-class CMapSpotPointer;
-class CComplexMapSpot;
-class CUICustomMap;
-class CInventoryOwner;
+#include <optional>
 
-class CMapLocation : public IPureDestroyableObject
+class CSE_ALifeDynamicObject;
+class MapSpotStyles;
+
+// Names a map location: a slot in the list of them and which use of the slot it is. Once the location is gone the name
+// finds nothing, however long it is kept.
+class MapLocationId
 {
 public:
-    enum ELocationFlags
+    static constexpr u32 SlotBits{20};
+    static constexpr u32 MaxSlot{(1u << SlotBits) - 1};
+    static constexpr u32 MaxGeneration{(1u << (32 - SlotBits)) - 1};
+
+    constexpr MapLocationId() = default;
+    constexpr MapLocationId(u32 slot, u32 generation) : m_value(generation << SlotBits | slot) {}
+
+    constexpr u32 slot() const { return m_value & MaxSlot; }
+    constexpr u32 generation() const { return m_value >> SlotBits; }
+
+    constexpr explicit operator bool() const { return m_value != 0; }
+    constexpr bool operator==(const MapLocationId&) const = default;
+
+private:
+    u32 m_value{}; // generations start with 1, so no name is 0
+};
+
+// A mark on the maps over an object of the game: what it says and when it is shown. What its type looks like is
+// map_spot_style.h's, the windows that draw it belong to the maps (ui/UIMapSpots.h).
+class CMapLocation
+{
+public:
+    // Written into saves as they are.
+    enum ELocationFlags : u32
     {
-        eSerailizable = (1 << 0),
+        eSerializable = (1 << 0),
         eHideInOffline = (1 << 1),
         eTTL = (1 << 2),
         ePosToActor = (1 << 3),
@@ -27,132 +51,101 @@ public:
         eUserDefined = (1 << 8),
     };
 
-protected:
-    flags32 m_flags{};
-    shared_str m_hint;
-    // m_hint is map_spots.xml's own, not one a script, a task or a save gave
-    bool m_hint_from_spot{};
-    CMapSpot* m_level_spot{};
-    CMapSpotPointer* m_level_spot_pointer{};
-    CMiniMapSpot* m_minimap_spot{};
-    CMapSpotPointer* m_minimap_spot_pointer{};
-    CComplexMapSpot* m_complex_spot{};
-    CMapSpotPointer* m_complex_spot_pointer{};
+    static constexpr u16 NoObject{u16(-1)};
 
-    shared_str m_spot_border_names[6];
-    CMapSpot* m_level_map_spot_border{};
-    CMapSpot* m_mini_map_spot_border{};
-    CMapSpot* m_complex_spot_border{};
+    // With somebody to relate to, the look follows what the object is to him: a friend, an enemy, a body.
+    CMapLocation(const shared_str& type, u16 object_id, u16 relates_to = NoObject);
 
-    CMapSpot* m_level_map_spot_border_na{};
-    CMapSpot* m_mini_map_spot_border_na{};
-    CMapSpot* m_complex_spot_border_na{};
+    MapLocationId Id() const { return m_id; }
+    // Grows with every location added: the order of the list.
+    u32 Number() const { return m_number; }
+    u16 ObjectID() const { return m_object_id; }
+    // The type it was added as: what it is found and saved by.
+    const shared_str& Type() const { return m_type; }
 
-    u16 m_objectID;
-    CSE_ALifeDynamicObject* m_owner_se_object{};
-    int m_ttl;
-    u32 m_actual_time{};
-    Fvector m_position_global; // last global position, actual time only current frame
-    Fvector2 m_position_on_map; // last position on parent map, actual time only current frame
-    struct SCachedValues
-    {
-        u32 m_updatedFrame{ u32(-1) };
-        GameGraph::_GRAPH_ID m_graphID{ GameGraph::_GRAPH_ID(-1) };
-        Fvector2 m_Position{ 10000, 10000 };
-        Fvector2 m_Direction;
-        shared_str m_LevelName;
-        bool m_Actuality;
-    };
-    SCachedValues m_cached;
+    // Takes the look of a type and what the type says of every location of it.
+    void Wear(MapSpotStyles& styles, const shared_str& type);
+    void Wear(MapSpotStyles& styles) { Wear(styles, m_shown_type); }
+    // The same for a location out of a save, which has its flags and its hint already.
+    void Restore(MapSpotStyles& styles);
+    u16 Style() const { return m_style; }
 
-protected:
-    void UpdateSpot(CUICustomMap* map, CMapSpot* sp);
-    void UpdateSpotPointer(CUICustomMap* map, CMapSpotPointer* sp);
-    void CalcLevelName();
-    CMapSpotPointer* GetSpotPointer(CMapSpot* sp);
-    CMapSpot* GetSpotBorder(CMapSpot* sp);
+    // False once there is nothing left to mark: the time is over or the simulation does not know the object.
+    bool Refresh(MapSpotStyles& styles, u32 now);
+    void RestartTTL(const MapSpotStyles& styles);
 
-public:
-    CMapLocation(pcstr type, u16 object_id);
+    bool IsRelation() const { return m_relates_to != NoObject; }
+    bool RelationVisible() const { return m_relation_visible; }
+    // Of dwTimeContinual: when there was first something to see of it.
+    u32 Appeared() const { return m_appeared; }
 
-    CMapLocation(const CMapLocation&) = delete;
-
-    void destroy() override;
-
-    void LoadSpot(pcstr type);
-    // the spot type it shows now; a relation location changes its own as the relation does
-    virtual pcstr SpotTypeNow(pcstr created_as) const { return created_as; }
-
-    IC bool HintEnabled() const { return !!m_flags.test(eHintEnabled); }
+    bool HintEnabled() const { return m_flags.test(eHintEnabled); }
     pcstr GetHint() const;
     void SetHint(const shared_str& hint);
-    CComplexMapSpot* complex_spot() const { return m_complex_spot; }
-    const CMapSpot* LevelMapSpot() const { return m_level_spot; }
-    const CMiniMapSpot* MiniMapSpot() const { return m_minimap_spot; }
-    Fvector2 SpotSize();
-    void HighlightSpot(bool state, const Fcolor& color);
-    IC bool IsUserDefined() const { return !!m_flags.test(eUserDefined); }
-    IC void SetUserDefinedFlag(BOOL state) { m_flags.set(eUserDefined, state); }
-    IC bool PointerEnabled() const { return SpotEnabled() && !!m_flags.test(ePointerEnabled); }
-    IC void EnablePointer() { m_flags.set(ePointerEnabled, TRUE); };
-    IC void DisablePointer() { m_flags.set(ePointerEnabled, FALSE); };
-    IC bool Collidable() const { return !!m_flags.test(eCollidable); }
-    IC bool SpotEnabled() const { return !!m_flags.test(eSpotEnabled); }
-    void EnableSpot() { m_flags.set(eSpotEnabled, TRUE); };
-    void DisableSpot() { m_flags.set(eSpotEnabled, FALSE); };
-    virtual void UpdateMiniMap(CUICustomMap* map);
-    virtual void UpdateLevelMap(CUICustomMap* map);
 
-    void CalcPosition();
-    const Fvector2& CalcDirection();
-    IC const shared_str& GetLevelName() { return m_cached.m_LevelName; }
-    const Fvector2& GetPosition() const { return m_cached.m_Position; }
+    u32 Flags() const { return m_flags.get(); }
 
-    u16 ObjectID() { return m_objectID; }
-    virtual bool Update();
-    void UpdateTTL();
-    Fvector GetLastPosition() const { return m_position_global; }
-    bool Serializable() const { return !!m_flags.test(eSerailizable); }
-    void SetSerializable(bool b) { m_flags.set(eSerailizable, b); }
+    bool SpotEnabled() const { return m_flags.test(eSpotEnabled); }
+    void EnableSpot() { m_flags.set(eSpotEnabled, true); }
+    void DisableSpot() { m_flags.set(eSpotEnabled, false); }
 
-    virtual void save(IWriter& stream);
-    virtual void load(IReader& stream);
+    bool PointerEnabled() const { return SpotEnabled() && m_flags.test(ePointerEnabled); }
+    void EnablePointer() { m_flags.set(ePointerEnabled, true); }
+    void DisablePointer() { m_flags.set(ePointerEnabled, false); }
 
-    shared_str m_owner_task_id;
+    bool IsUserDefined() const { return m_flags.test(eUserDefined); }
+    void SetUserDefinedFlag(bool state) { m_flags.set(eUserDefined, state); }
 
-#ifdef DEBUG
-    virtual void Dump(){};
-#endif
+    bool Serializable() const { return m_flags.test(eSerializable); }
+    void SetSerializable(bool state) { m_flags.set(eSerializable, state); }
+
+    bool Collidable() const { return m_flags.test(eCollidable); }
+    bool HiddenOffline() const { return m_flags.test(eHideInOffline); }
+
+    // The task it belongs to, saved with it.
+    const shared_str& OwnerTask() const { return m_owner_task; }
+    void SetOwnerTask(const shared_str& id) { m_owner_task = id; }
+
+    // The game time a spot with a timer counts down to.
+    ALife::_TIME_ID TimerFinish() const { return m_timer_finish; }
+    void SetTimerFinish(ALife::_TIME_ID time) { m_timer_finish = time; }
+
+    // The colour a script gave the spot of the level map; without one it has its own.
+    std::optional<u32> SpotColor() const { return m_spot_color; }
+    void SetSpotColor(u32 color) { m_spot_color = color; }
+
+    CSE_ALifeDynamicObject* ServerObject() const;
+    // The level the object is on.
+    const shared_str& GetLevelName();
+    Fvector GetPosition() const;
+    Fvector2 GetDirection() const;
+
+    void save(IWriter& stream) const;
+    static CMapLocation load(IReader& stream);
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
-};
+    friend class MapLocationList;
 
-class CRelationMapLocation : public CMapLocation
-{
-    using inherited = CMapLocation;
-    shared_str m_curr_spot_name;
-    u16 m_pInvOwnerActorID;
-    ALife::ERelationType m_last_relation;
-    bool m_b_visible;
-    bool m_b_minimap_visible;
-    bool m_b_levelmap_visible;
+    bool RefreshRelation(MapSpotStyles& styles, CSE_ALifeDynamicObject& object);
+    const shared_str& LevelNameOf(const CSE_ALifeDynamicObject& object);
 
-protected:
-    bool IsVisible() const { return m_b_visible; };
-public:
-    CRelationMapLocation(const shared_str& type, u16 object_id, u16 pInvOwnerActorID);
-
-    pcstr SpotTypeNow(pcstr created_as) const override
-    {
-        return m_curr_spot_name.size() ? m_curr_spot_name.c_str() : created_as;
-    }
-    virtual bool Update();
-
-    virtual void UpdateMiniMap(CUICustomMap* map);
-    virtual void UpdateLevelMap(CUICustomMap* map);
-
-#ifdef DEBUG
-    virtual void Dump();
-#endif
+    shared_str m_type;
+    shared_str m_shown_type;
+    shared_str m_hint;
+    shared_str m_owner_task;
+    shared_str m_level_name;
+    ALife::_TIME_ID m_timer_finish{};
+    flags32 m_flags{};
+    std::optional<u32> m_spot_color;
+    MapLocationId m_id;
+    u32 m_number{};
+    u32 m_expires{}; // of dwTimeGlobal
+    u32 m_relation_due{};
+    u32 m_appeared;
+    u16 m_style{};
+    u16 m_object_id;
+    u16 m_relates_to;
+    GameGraph::_GRAPH_ID m_level_vertex{GameGraph::_GRAPH_ID(-1)}; // the game vertex the name of the level is of
+    bool m_hint_of_style{}; // the hint is its type's own, not one a script, a task or a save gave
+    bool m_relation_visible{};
 };

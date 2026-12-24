@@ -13,7 +13,6 @@
 #include "xrUICore/Hint/UIHint.h"
 #include "GameTask.h"
 #include "map_location.h"
-#include "map_location_defs.h"
 #include "map_manager.h"
 #include "UIInventoryUtilities.h"
 #include "Level.h"
@@ -230,23 +229,25 @@ void CUITaskWnd::ReloadTaskInfo()
             m_btn_focus2->Show(true);
     }
 
-    vLocations map_locs = Level().MapManager().Locations();
-    auto b = map_locs.begin(), e = map_locs.end();
-    for (; b != e; ++b)
+    for (CMapLocation& location : Level().MapManager().Locations())
     {
-        shared_str spot = b->spot_type;
-        if (strstr(spot.c_str(), "treasure"))
-            IsTreasuresEnabled() ? b->location->EnableSpot() : b->location->DisableSpot();
-        else if (spot == "primary_object")
-            IsPrimaryObjectsEnabled() ? b->location->EnableSpot() : b->location->DisableSpot();
-        else if (spot == "secondary_task_location" || spot == "secondary_task_location_complex_timer")
-            (/*b->location->SpotEnabled() && */ IsSecondaryTasksEnabled()) ? b->location->EnableSpot() :
-                                                                            b->location->DisableSpot();
-        else if (spot == "ui_pda2_trader_location" || spot == "ui_pda2_mechanic_location" ||
-            spot == "ui_pda2_scout_location" || spot == "ui_pda2_quest_npc_location" ||
-            spot == "ui_pda2_medic_location" || spot == "ui_pda2_actor_box_location" ||
-            spot == "ui_pda2_actor_sleep_location")
-            IsQuestNpcsEnabled() ? b->location->EnableSpot() : b->location->DisableSpot();
+        const pcstr type = location.Type().c_str();
+        const auto is_any_of = [type](const auto... types) { return (!xr_strcmp(type, types) || ...); };
+
+        bool enabled;
+        if (strstr(type, "treasure"))
+            enabled = IsTreasuresEnabled();
+        else if (is_any_of("primary_object"))
+            enabled = IsPrimaryObjectsEnabled();
+        else if (is_any_of("secondary_task_location", "secondary_task_location_complex_timer"))
+            enabled = IsSecondaryTasksEnabled();
+        else if (is_any_of("ui_pda2_trader_location", "ui_pda2_mechanic_location", "ui_pda2_scout_location",
+                     "ui_pda2_quest_npc_location", "ui_pda2_medic_location", "ui_pda2_actor_box_location",
+                     "ui_pda2_actor_sleep_location"))
+            enabled = IsQuestNpcsEnabled();
+        else
+            continue;
+        enabled ? location.EnableSpot() : location.DisableSpot();
     }
 
     if (storyTask || additionalTask)
@@ -360,12 +361,6 @@ void CUITaskWnd::TaskSetTargetMap(SGameTaskObjective* task) const
     }
 
     TaskShowMapSpot(task, true);
-    CMapLocation* ml = task->LinkedMapLocation();
-    if (ml && ml->SpotEnabled())
-    {
-        ml->CalcPosition();
-        m_pMapWnd->SetTargetMap(ml->GetLevelName(), ml->GetPosition(), true);
-    }
 }
 
 void CUITaskWnd::TaskShowMapSpot(SGameTaskObjective* task, bool show) const
@@ -375,19 +370,19 @@ void CUITaskWnd::TaskShowMapSpot(SGameTaskObjective* task, bool show) const
         return;
     }
 
-    CMapLocation* ml = task->LinkedMapLocation();
-    if (ml)
+    CMapLocation* location = Level().MapManager().Find(task->LinkedMapLocation());
+    if (!location)
+        return;
+
+    if (show)
     {
-        if (show)
-        {
-            ml->EnableSpot();
-            ml->CalcPosition();
-            m_pMapWnd->SetTargetMap(ml->GetLevelName(), ml->GetPosition(), true);
-        }
-        else
-        {
-            ml->DisableSpot();
-        }
+        location->EnableSpot();
+        const Fvector position = location->GetPosition();
+        m_pMapWnd->SetTargetMap(location->GetLevelName(), Fvector2{position.x, position.z}, true);
+    }
+    else
+    {
+        location->DisableSpot();
     }
 }
 

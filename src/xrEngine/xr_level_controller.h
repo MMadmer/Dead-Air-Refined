@@ -203,6 +203,14 @@ enum EGameActions : u32
     kAIM_FIREMODE,
     kAIM_WPN_FUNC,
     kAIM_WPN_NEXT,
+
+    // What they do while the player drives:
+    kVEHICLE_THROTTLE,
+    kVEHICLE_BRAKE,
+    kVEHICLE_GEAR_UP,
+    kVEHICLE_GEAR_DOWN,
+    kVEHICLE_ENGINE,
+    kVEHICLE_CAMERA, // the next view of the vehicle
     kLASTACTION,
     kNOTBINDED
 };
@@ -218,6 +226,15 @@ enum class EKeyContext
     PDA,
     Talk,
     Aim, // a gamepad's while the player looks down the sights
+    Vehicle, // a gamepad's while the player drives
+    Count
+};
+
+// What an action takes from its key: how far it is pressed, or where a stick points.
+enum class EActionKind : u8
+{
+    Button,
+    Stick,
 };
 
 struct keyboard_key
@@ -234,6 +251,7 @@ struct game_action
     EKeyContext key_context{ EKeyContext::Undefined };
     // of the network game: the name and the id stay for scripts and settings files, no key runs it
     bool retired{};
+    EActionKind kind{ EActionKind::Button };
 };
 
 #define bindtypes_count 3
@@ -243,11 +261,8 @@ struct key_binding
     keyboard_key* m_keyboard[bindtypes_count];
 };
 
-
 extern game_action actions[];
 extern keyboard_key keyboards[];
-
-extern key_binding g_key_bindings[];
 
 bool CanShareKey(const game_action& a, const game_action& b);
 
@@ -262,11 +277,13 @@ keyboard_key* DikToPtr(int dik, bool silent);
 
 bool IsBinded(EGameActions action_id, int dik, EKeyContext context = EKeyContext::Undefined);
 int GetActionDik(EGameActions action_id, int idx = -1);
+// The key of one of the action's bindings: the first, the second or the gamepad's.
+keyboard_key* GetActionKey(EGameActions action_id, int idx);
 EGameActions GetBindedAction(int dik, EKeyContext context = EKeyContext::Undefined);
 
 pcstr GetActionBinding(EGameActions action);
 
-// The game's action behind one of the aiming context, any other as it is.
+// The game's action behind one of a gamepad's contexts, any other as it is.
 EGameActions PlainAction(EGameActions action);
 
 template <typename Invocable>

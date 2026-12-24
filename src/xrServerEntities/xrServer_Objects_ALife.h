@@ -78,10 +78,9 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_Abstract);
 };
 
-class CSE_ALifeObject : public CSE_Abstract, public CRandom
+class CSE_ALifeObject : public CSE_Abstract
 {
     using inherited1 = CSE_Abstract;
-    using inherited2 = CRandom;
 
 public:
     enum
@@ -421,7 +420,6 @@ private:
     static const u32 m_update_delta_time;
 #endif
     static const u32 random_limit;
-    CRandom m_relevent_random;
 
 private:
     static constexpr
@@ -448,10 +446,10 @@ public:
         u8 common;
     };
     /////////// network ///////////////
-    u8 m_u8NumItems;
-    bool prev_freezed;
+    u8 m_u8NumItems{};
+    bool prev_freezed{};
     bool freezed;
-    SPHNetState State;
+    SPHNetState State{};
 
     virtual BOOL Net_Relevant();
 

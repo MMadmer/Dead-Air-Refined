@@ -44,7 +44,6 @@ struct Replay
 {
     // Every object draws from sequences of its own: one for each of its updates.
     std::unique_ptr<u32[]> updates{new u32[0x10000]{}};
-    s32 seeds{replay_seed};
 };
 std::unique_ptr<Replay> g_replay;
 
@@ -227,8 +226,6 @@ void Update::end() const
     const u64 ticks = CPU::QPC() - m_start;
     put(Event::Cost, m_object, u32(_min(ticks * 1000000000ull / CPU::qpc_freq, u64(u32(-1)))), 0, 0, u8(m_work));
 }
-
-s32 seed() { return g_replay ? mix(u32(++g_replay->seeds)) : s32(u32(CPU::QPC())); }
 
 u32 hash(const Fvector& value)
 {

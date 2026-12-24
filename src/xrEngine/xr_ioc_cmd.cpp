@@ -2,6 +2,7 @@
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/Debug/CrashReport.h"
 #include "xrCore/Hitches.h"
+#include "xrCore/SettingsFile.h"
 #include "IGame_Level.h"
 
 #include "XR_IOConsole.h"
@@ -280,19 +281,13 @@ public:
             *strext(cfg_full_name) = 0;
         xr_strcat(cfg_full_name, ".ltx");
 
-        bool b_allow = true;
-        if (FS.exist(cfg_full_name))
-            b_allow = SetFileAttributes(cfg_full_name, FILE_ATTRIBUTE_NORMAL);
-        if (b_allow)
-        {
-            IWriter* F = FS.w_open(cfg_full_name);
-            for (const auto [name, command] : Console->Commands)
-                command->Save(F);
-            FS.w_close(F);
+        CMemoryWriter text;
+        SettingsFile::begin(text);
+        for (const auto [name, command] : Console->Commands)
+            command->Save(&text);
+        SettingsFile::end(text);
+        if (SettingsFile::save(cfg_full_name, text))
             Msg("Config-file [%s] saved successfully", cfg_full_name);
-        }
-        else
-            Msg("! Cannot store config file [%s]", cfg_full_name);
     }
 };
 CCC_LoadCFG::CCC_LoadCFG(pcstr N) : IConsole_Command(N){};
@@ -314,13 +309,14 @@ void CCC_LoadCFG::Execute(pcstr args)
 
     FS.update_path(cfg_full_name, "$app_data_root$", cfg_name);
 
-    if (!FS.exist(cfg_full_name))
+    IReader* F = SettingsFile::open(cfg_full_name);
+    if (!F)
+    {
         FS.update_path(cfg_full_name, "$fs_root$", cfg_name);
-
-    if (!FS.exist(cfg_full_name))
-        xr_strcpy(cfg_full_name, cfg_name);
-
-    IReader* F = FS.r_open(cfg_full_name);
+        if (!FS.exist(cfg_full_name))
+            xr_strcpy(cfg_full_name, cfg_name);
+        F = FS.r_open(cfg_full_name);
+    }
 
     string1024 str;
     if (F)
@@ -329,7 +325,7 @@ void CCC_LoadCFG::Execute(pcstr args)
         while (!F->eof())
         {
             F->r_string(str, sizeof(str));
-            if (allow(str))
+            if (str[0] != ';' && allow(str))
                 Console->Execute(str);
         }
         --s_loadingConfigs;
@@ -558,8 +554,8 @@ public:
 //-----------------------------------------------------------------------
 // Rain look. The old sizes were hardcoded 2007 numbers for 800x600: a drop FIVE METRES
 // long and thirty centimetres wide - streaks across the screen, not drops. Proper length
-// follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s. :
-// consumed by xrEngine's rain simulation and the renderer's dxRainRender alike.
+// follows exposure: a drop covers 0.7-1.3 m in a 60 fps frame at 40-80 m/s.
+// (Read by the renderer's sheet, da_rain_sheet.cpp.)
 float ps_r__rain_len = 2.0f;
 float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
 // Drop colour multiplier: weather configs paint drops dark grey-brown; real rain catches
@@ -568,12 +564,12 @@ float ps_r__rain_width = 0.20f; // 0.08 does not read on screen
 float ps_r__rain_bright = 2.2f;
 float ps_r__rain_splash_bright = 0.9f;
 // Drops in the air around the player and their radius. Thinner drops need more of them.
-// Count is EXPENSIVE: every birth raycasts the level for the landing point.
+// A drop costs the graphics card a few reads of the rain's map of the sky (da_rain_sheet.cs).
 int ps_r__rain_drops = 6000;
 float ps_r__rain_radius = 14.0f;
-// Ground splash share per landed drop (stock refused every second hit) and splash life.
+// Ground splash share per landed drop and splash life.
 float ps_r__rain_splash = 1.0f;
-// Crown lifetime. Rain.cpp clamps this into the physical crown envelope [0.06, 0.18] s, so the
+// Crown lifetime. The sheet clamps this into the physical crown envelope [0.06, 0.18] s, so the
 // registered range below is that envelope and nothing wider: a real crown peaks at 3 ms and is
 // gone by 100 ms, and the old 0.30 default sat at the top of the envelope pretending to be a
 // third of a second.
@@ -583,6 +579,8 @@ float ps_r__rain_splash_time = 0.10f;
 int ps_r__fps_log = 0;
 // Spent cartridge cases lying about at once (xrGame da_shells); the quality preset sets it.
 int ps_shells_max = 128;
+// Pieces of broken things, the same (xrGame, debris.h).
+int ps_debris_max = 160;
 
 // Exported: the renderer's final combine applies the curve.
 float ps_gamma = 1.f, ps_brightness = 1.f, ps_contrast = 1.f;
@@ -776,7 +774,7 @@ int ps_r__water_underwater = 3;
 int ps_r__water_caustics = 0;
 // 1 = puddles are placed from the rain occlusion pass's fill map instead of value noise.
 int ps_r__puddle_fill = 1;
-// Rain ladder: 1 base, 2 oriented splashes, 3 +streak lighting, 4 full.
+// Rain ladder: the drops' count, 3 +streak lighting, 4 +rain into the ripple field.
 int ps_r__rain_quality = 2;
 
 extern int ps_fps_limit;
@@ -920,6 +918,7 @@ void CCC_Register()
     CMD1(CCC_LoadCFG, "cfg_load");
     CMD4(CCC_Float, "animation_blend_min_time", &AnimationBlend::g_min_time, 0.f, 10.f);
     CMD4(CCC_Integer, "r__shells", &ps_shells_max, 0, 1024);
+    CMD4(CCC_Integer, "r__debris", &ps_debris_max, 0, 1024);
     // The hang watchdog (da_watchdog.h): a report and the main thread's stack after 15 s without a frame.
     CMD4(CCC_Integer, "dar_watchdog", &g_dar_watchdog, 0, 1);
     // A frame in play that takes longer is told in the log with what it did; 0 tells none.
@@ -988,7 +987,7 @@ void CCC_Register()
     // The rain knobs are session overrides, not user.ltx lines. What rain LOOKS like (streak
     // size, brightness, splash share and lifetime, the drop volume's radius) is a look constant
     // re-applied by the preset sync, and the one genuine quality column - the drop budget -
-    // rides the ladder once, downstream: dxRainRender scales this base by the r__rain_quality
+    // rides the ladder once, downstream: da_rain_sheet.cpp scales this base by the r__rain_quality
     // tier. A pinned line here defeated both, and stale ones are out there (r__rain_splash_time
     // 0.3 ships in appdata\user.ltx).
     CMD4(CCC_RuntimeFloat, "r__rain_len", &ps_r__rain_len, 0.2f, 8.f);

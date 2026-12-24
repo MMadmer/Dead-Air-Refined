@@ -40,6 +40,7 @@ private:
     xr_vector<u8> m_data; // the vertices, their edges and their points as compiled: an offset counts from the first vertex
     const CGameVertex* m_nodes;
     mutable ENABLED m_enabled;
+    mutable u32 m_access_revision{};
     _GRAPH_ID m_current_level_some_vertex_id{ _GRAPH_ID(-1) };
 
     CrossTableReader m_read_cross_table;
@@ -66,6 +67,8 @@ public:
     IC float distance(const _GRAPH_ID tGraphID0, const _GRAPH_ID tGraphID1) const;
     IC bool accessible(u32 vertex_id) const;
     IC void accessible(u32 vertex_id, bool value) const;
+    // Another number after every vertex that was opened or closed.
+    u32 access_revision() const { return m_access_revision; }
     IC bool valid_vertex_id(u32 vertex_id) const;
     IC void begin(u32 vertex_id, const_iterator& start, const_iterator& end) const;
     IC void begin_spawn(u32 vertex_id, const_spawn_iterator& start, const_spawn_iterator& end) const;

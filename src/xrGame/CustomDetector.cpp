@@ -12,7 +12,6 @@
 #include "Weapon.h"
 #include "Torch.h"
 #include "ParticlesObject.h"
-#include "xrEngine/LightAnimLibrary.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCommon/xr_hash_map.h"
 
@@ -163,10 +162,10 @@ void CCustomDetector::OnStateSwitch(u32 S, u32 oldState)
     const DetectorExtendedConfig& config = detector_extended_config(this);
     const auto enableLight = [this]()
     {
-        if (!m_light || m_light->get_active() || UsesActorTorchLightProxy())
+        if (!m_light_enabled || m_light.burns() || UsesActorTorchLightProxy())
             return;
 
-        m_light->set_active(true);
+        m_light.set(true);
         if (m_sounds.FindSoundItem("sndSwitch", false))
             m_sounds.PlaySound("sndSwitch", Fvector().set(0.f, 0.f, 0.f), this, true, false);
     };
@@ -191,8 +190,8 @@ void CCustomDetector::OnStateSwitch(u32 S, u32 oldState)
     break;
     case eHiding:
     {
-        if (config.lightStateControlled && config.lightDisableFromIdle && m_light)
-            m_light->set_active(false);
+        if (config.lightStateControlled && config.lightDisableFromIdle)
+            m_light.set(false);
         if (oldState != eHiding)
         {
             m_sounds.PlaySound("sndHide", Fvector().set(0, 0, 0), this, true, false);
@@ -233,10 +232,10 @@ void CCustomDetector::OnAnimationEnd(u32 state)
     case eShowing:
     {
         const DetectorExtendedConfig& config = detector_extended_config(this);
-        if (config.lightStateControlled && config.lightEnableFromIdle && m_light && !UsesActorTorchLightProxy())
+        if (config.lightStateControlled && config.lightEnableFromIdle && m_light_enabled && !UsesActorTorchLightProxy())
         {
-            const bool wasActive = m_light->get_active();
-            m_light->set_active(true);
+            const bool wasActive = m_light.burns();
+            m_light.set(true);
             if (!wasActive && m_sounds.FindSoundItem("sndSwitch", false))
                 m_sounds.PlaySound("sndSwitch", Fvector().set(0.f, 0.f, 0.f), this, true, false);
         }
@@ -260,8 +259,7 @@ void CCustomDetector::OnAnimationEnd(u32 state)
     case eHiding:
     {
         SwitchState(eHidden);
-        if (m_light)
-            m_light->set_active(false);
+        m_light.set(false);
         TurnDetectorInternal(false);
         g_player_hud->detach_item(this);
     }
@@ -277,16 +275,7 @@ CCustomDetector::CCustomDetector()
     m_ui = nullptr;
     m_bFastAnimMode = false;
     m_bNeedActivation = false;
-    m_light_anim = nullptr;
-    m_light_bone = BI_NONE;
-    m_light_range = 0.0f;
-    m_light_brightness = 1.0f;
-    m_light_angle = 0.0f;
     m_light_enabled = false;
-    m_light_volumetric = false;
-    m_light_shadow = false;
-    m_light_spot = false;
-    m_light_color.set(1.0f, 1.0f, 1.0f, 1.0f);
     m_particles_enabled = false;
     m_hud_particles_enabled = false;
     m_particles_bone = BI_NONE;
@@ -299,7 +288,6 @@ CCustomDetector::~CCustomDetector()
     m_artefacts.destroy();
     TurnDetectorInternal(false);
     CParticlesObject::Destroy(m_hud_particles);
-    m_light.destroy();
     xr_delete(m_ui);
 }
 
@@ -314,16 +302,10 @@ bool CCustomDetector::net_Spawn(CSE_Abstract* DC)
     const DetectorExtendedConfig& config = detector_extended_config(this);
     if (m_light_enabled)
     {
-        m_light_bone = visual->LL_BoneID(m_light_bone_name);
-        m_light = GEnv.Render->light_create();
-        m_light->set_shadow(m_light_shadow);
-        m_light->set_type(m_light_spot ? IRender_Light::SPOT : IRender_Light::POINT);
-        m_light->set_range(m_light_range);
-        m_light->set_color(m_light_color);
-        m_light->set_cone(m_light_angle);
-        m_light->set_texture(m_light_texture.c_str());
-        m_light->set_volumetric(m_light_volumetric);
-        m_light->set_active(!H_Parent() && !config.lightHudOnly);
+        const bool spot = pSettings->r_bool(cNameSect(), "light_spot");
+        m_light.create(spot ? IRender_Light::SPOT : IRender_Light::POINT, cNameSect_str());
+        m_light.main.bone = visual->LL_BoneID(pSettings->r_string(cNameSect(), "light_bone"));
+        m_light.set(!H_Parent() && !config.lightHudOnly);
     }
 
     if (m_particles_enabled)
@@ -372,20 +354,6 @@ void CCustomDetector::Load(LPCSTR section)
     config.idleZoom = HudSection().size() && pSettings->line_exist(HudSection().c_str(), "anm_zoom");
 
     m_light_enabled = lightEnabled;
-    m_light_range = pSettings->r_float(section, "light_range");
-    m_light_brightness = pSettings->r_float(section, "light_brightness");
-    m_light_angle = pSettings->r_float(section, "light_angle");
-    m_light_shadow = pSettings->r_bool(section, "light_shadow");
-    m_light_volumetric = pSettings->r_bool(section, "light_volumetric");
-    m_light_spot = pSettings->r_bool(section, "light_spot");
-    m_light_texture = pSettings->r_string(section, "light_texture");
-    m_light_bone_name = pSettings->r_string(section, "light_bone");
-    m_light_color = pSettings->r_fcolor(section, "light_color");
-    m_light_color.a = 1.0f;
-    m_light_color.mul_rgb(m_light_brightness);
-
-    m_light_anim = LALib.FindItem(pSettings->r_string(section, "light_color_animmator"));
-
     m_particles_enabled = pSettings->r_bool(section, "particles_enabled");
     m_hud_particles_enabled = pSettings->r_bool(section, "hud_particles_enabled");
     m_particles_name = pSettings->r_string(section, "particles");
@@ -479,8 +447,8 @@ void CCustomDetector::UpdateCL()
     // Otherwise the single budgeted slot goes to whatever world lamp scores nearer and the
     // glowstick in hand stops casting shadows entirely. Refreshed every frame because
     // ownership changes on pickup and drop.
-    if (m_light)
-        m_light->set_never_demote(!!smart_cast<CActor*>(H_Parent()));
+    if (m_light_enabled)
+        m_light.main.render->set_never_demote(!!smart_cast<CActor*>(H_Parent()));
 
     if (H_Parent() != Level().CurrentEntity())
         return;
@@ -496,8 +464,7 @@ void CCustomDetector::UpdateCL()
 void CCustomDetector::OnH_A_Chield()
 {
     inherited::OnH_A_Chield();
-    if (m_light)
-        m_light->set_active(false);
+    m_light.set(false);
     if (m_particles_enabled && m_particles_name.size())
         StopParticles(m_particles_name, BI_NONE, true);
 }
@@ -507,8 +474,7 @@ void CCustomDetector::OnH_B_Independent(bool just_before_destroy)
     inherited::OnH_B_Independent(just_before_destroy);
 
     m_artefacts.clear();
-    if (m_light)
-        m_light->set_active(m_light_enabled && !detector_extended_config(this).lightHudOnly);
+    m_light.set(!detector_extended_config(this).lightHudOnly);
     if (m_particles_enabled && m_particles_bone != BI_NONE && m_particles_name.size() &&
         xr_strcmp(m_particles_name.c_str(), "none"))
         StartParticles(m_particles_name, m_particles_bone, Fvector().set(0.0f, 1.0f, 0.0f), ID(), -1, false);
@@ -530,8 +496,7 @@ void CCustomDetector::OnMoveToRuck(const SInvItemPlace& prev)
         SwitchState(eHidden);
         g_player_hud->detach_item(this);
     }
-    if (m_light)
-        m_light->set_active(false);
+    m_light.set(false);
     TurnDetectorInternal(false);
     StopCurrentAnimWithoutCallback();
 }
@@ -576,48 +541,23 @@ void CCustomDetector::UpdateHudParticles(bool active)
 
 void CCustomDetector::UpdateDeviceEffects()
 {
-    if (m_light && H_Parent() && (!IsWorking() || UsesActorTorchLightProxy()))
-        m_light->set_active(false);
+    if (H_Parent() && (!IsWorking() || UsesActorTorchLightProxy()))
+        m_light.set(false);
 
-    if (m_light && m_light->get_active())
+    if (m_light.burns())
     {
-        if (!m_light_enabled)
-            m_light->set_active(false);
-        else
+        if (attachable_hud_item* hudItem = HudItemData())
         {
-            IKinematics* visual = smart_cast<IKinematics*>(Visual());
-            if (visual && m_light_bone != BI_NONE)
-            {
-                visual->CalculateBones();
-                Fmatrix transform;
-                transform.mul_43(XFORM(), visual->LL_GetTransform(m_light_bone));
-                m_light->set_rotation(transform.k, transform.i);
-                m_light->set_position(transform.c);
-
-                if (m_light_anim)
-                {
-                    int frame = 0;
-                    const u32 color = m_light_anim->CalculateBGR(Device.fTimeGlobal, frame);
-                    Fcolor animated;
-                    animated.set(
-                        float(color_get_B(color)) / 255.f,
-                        float(color_get_G(color)) / 255.f,
-                        float(color_get_R(color)) / 255.f,
-                        1.f);
-                    animated.mul_rgb(m_light_brightness);
-                    m_light->set_color(animated);
-                }
-            }
-
-            attachable_hud_item* hudItem = HudItemData();
-            if (hudItem)
-            {
-                firedeps dependencies;
-                hudItem->setup_firedeps(dependencies);
-                m_light->set_position(dependencies.vLastFP2);
-                m_light->set_rotation(
-                    dependencies.m_FireParticlesXForm.k, dependencies.m_FireParticlesXForm.i);
-            }
+            firedeps dependencies;
+            hudItem->setup_firedeps(dependencies);
+            Fmatrix hands = dependencies.m_FireParticlesXForm;
+            hands.c = dependencies.vLastFP2;
+            m_light.place(hands);
+        }
+        else if (IKinematics* visual = smart_cast<IKinematics*>(Visual()))
+        {
+            visual->CalculateBones();
+            m_light.place(XFORM(), visual);
         }
     }
 
@@ -648,6 +588,20 @@ bool CCustomDetector::UsesActorTorchLightProxy()
 
     CTorch* torch = smart_cast<CTorch*>(actor->inventory().ItemFromSlot(TORCH_SLOT));
     return torch && torch->torch_active();
+}
+
+CZoneList::~CZoneList()
+{
+    clear();
+    destroy();
+}
+
+bool CZoneList::feel_touch_contact(IGameObject* O)
+{
+    if (!m_TypesMap.contains(O->cNameSect()))
+        return false;
+    CCustomZone* zone = smart_cast<CCustomZone*>(O);
+    return zone && zone->IsEnabled();
 }
 
 bool CAfList::feel_touch_contact(IGameObject* O)

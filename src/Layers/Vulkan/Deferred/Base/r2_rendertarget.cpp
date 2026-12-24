@@ -2,7 +2,7 @@
 #include "xrEngine/Environment.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Layers/Vulkan/Render/blenders/uber_deffer.h"
-#include "Layers/Vulkan/Render/blenders/blender_light_occq.h"
+#include "Layers/Vulkan/Render/blenders/blender_light_marker.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_mask.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_direct.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_point.h"
@@ -447,10 +447,10 @@ CRenderTarget::CRenderTarget()
             rt_Generic_2.create(r2_RT_generic2, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
     }
 
-    // OCCLUSION
+    // The stencil marker of the lights
     {
-        CBlender_light_occq b_occq;
-        s_occq.create(&b_occq, "r2" DELIMITER "occq");
+        CBlender_light_marker b_light_marker;
+        s_light_marker.create(&b_light_marker, "r2" DELIMITER "light_marker");
     }
 
     // DIRECT (spot)
@@ -497,6 +497,9 @@ CRenderTarget::CRenderTarget()
         da_light_grid_reset();
         FS.r_close(smap_cache_ps);
         rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
+        rt_smap_rain_static.create(r2_RT_smap_rain_static, options.rain_smapsize, options.rain_smapsize, depth_format);
+        rt_smap_rain_cover.create(r2_RT_smap_rain_cover, options.rain_smapsize, options.rain_smapsize, depth_format);
+        RImplementation.r_rain.forget();
         // The sun's exact early-out (r4_rendertarget.h): only for the single-sampled hardware maps of the new cascades.
         const bool gvk_sun = !options.msaa;
         if (gvk_sun)
@@ -858,7 +861,6 @@ CRenderTarget::~CRenderTarget()
         _RELEASE(tex);
     da_water_field_release();
     ps_r__water_ripple_active = 0;
-    _RELEASE(t_ss_async);
     //
     accum_spot_geom_destroy();
     accum_omnip_geom_destroy();
@@ -890,7 +892,7 @@ void CRenderTarget::reset_light_marker(CBackend& cmd_list, bool bResetStencil)
         pv->set(_w - _dw, -_dh, eps, 1.f, C, 0, 0);
         pv++;
         RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
-        cmd_list.set_Element(s_occq->E[2]);
+        cmd_list.set_Element(s_light_marker->E[0]);
         cmd_list.set_Geometry(g_combine);
         cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }

@@ -12,7 +12,7 @@ namespace xray::render
 class CBackend;
 class CKinematics;
 
-// The marks bullets, blood and explosions leave (docs/dead-air/VULKAN_RENDERER.md 19): boxes projecting their pictures
+// The marks bullets, blood and explosions leave (docs/dead-air/VULKAN_RENDERER.md 20): boxes projecting their pictures
 // into the G-buffer, on the level or carried by a body - a door, a car, the bones of a creature. The picture and its
 // blend come from the shader a mark is made with. They may be added on any thread.
 

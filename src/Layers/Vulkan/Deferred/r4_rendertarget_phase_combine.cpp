@@ -702,7 +702,7 @@ void CRenderTarget::phase_combine()
         const CNightVision::SState& nv = g_night_vision.Current();
         RCache.set_c("da_nv0", nv.level, nv.look.limit, nv.look.noise, nv.look.vignette);
         RCache.set_c("da_nv1", nv.look.tint.x, nv.look.tint.y, nv.look.tint.z, nv.look.colour);
-        RCache.set_c("da_nv2", nv.look.halo, nv.disturbance, float(u32(Device.fTimeGlobal * 24.f) % 4096),
+        RCache.set_c("da_nv2", nv.look.halo, nv.disturbance, float(u64(Device.clock.simSeconds * 24.0) % 4096),
             float(Device.dwWidth) / float(Device.dwHeight));
         // A window over the main menu blurs the level under it (da_menu_blur.h): 7 pixels of a 1080-line
         // frame, at the frame's scale.

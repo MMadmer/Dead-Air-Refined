@@ -270,8 +270,7 @@ void CUIStatic::Update()
         if (m_lanim_xform.m_lanimFlags.test(LA_CYCLIC) ||
             (t - m_lanim_xform.m_lanim_start_time) * Device.time_factor() < m_lanim_xform.m_lanim->Length_sec())
         {
-            int frame;
-            u32 clr = m_lanim_xform.m_lanim->CalculateRGB((t - m_lanim_xform.m_lanim_start_time) / Device.time_factor(), frame);
+            u32 clr = m_lanim_xform.m_lanim->CalculateRGB((t - m_lanim_xform.m_lanim_start_time) / Device.time_factor());
 
             EnableHeading_int(true);
             float heading = (PI_MUL_2 / 255.0f) * color_get_A(clr);
@@ -318,7 +317,7 @@ void CUIStatic::Update()
     }
 }
 
-void CUIStatic::ResetXformAnimation() { m_lanim_xform.m_lanim_start_time = Device.dwTimeContinual / 1000.0f; }
+void CUIStatic::ResetXformAnimation(const u32 since) { m_lanim_xform.m_lanim_start_time = since / 1000.0f; }
 void CUIStatic::SetShader(const ui_shader& sh) { m_UIStaticItem.SetShader(sh); }
 
 CUILines* CUIStatic::TextItemControl()

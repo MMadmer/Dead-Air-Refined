@@ -81,7 +81,6 @@ private:
     u32 m_freeze_time;
     static const u32 m_freeze_delta_time;
     static const u32 random_limit;
-    CRandom m_relevent_random;
 
 public:
     // end of the virtual inheritance dependant code
@@ -228,7 +227,6 @@ public:
 
     CSE_ALifeItemWeapon(LPCSTR caSection);
     virtual ~CSE_ALifeItemWeapon();
-    void OnEvent(NET_Packet& P, u16 type) override;
     virtual u32 ef_main_weapon_type() const;
     virtual u32 ef_weapon_type() const;
     u8 get_slot();

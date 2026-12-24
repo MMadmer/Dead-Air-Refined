@@ -13,13 +13,9 @@
 #include "GamePersistent.h"
 
 CActorMemory::CActorMemory(CActor* actor) : inherited(actor, 100), m_actor(actor) { VERIFY(m_actor); }
-bool CActorMemory::feel_vision_isRelevant(IGameObject* O)
+Perception::Notice CActorMemory::eye_notices(IGameObject& object)
 {
-    CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(O);
-    if (!entity_alive)
-        return (false);
-
-    return (true);
+    return object.cast_entity_alive() ? Perception::Notice::Look : Perception::Notice::Nothing;
 }
 
 void CActorMemory::camera(Fvector& position, Fvector& direction, Fvector& normal, float& field_of_view,

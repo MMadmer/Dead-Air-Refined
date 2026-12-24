@@ -76,7 +76,7 @@ public:
     CInventoryOwner* cast_inventory_owner() override { return nullptr; }
 
 public:
-    void renderable_Render(u32 context_id, IRenderable* root) override { return inherited::renderable_Render(context_id, root); }
+    using CCustomMonster::renderable_Parts;
     bool renderable_ShadowReceive() override { return TRUE; }
     void Die(IGameObject* who) override;
     void HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element) override;
@@ -112,15 +112,14 @@ public:
     virtual void init() {}
     void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
         const Fvector& position, float power) override;
-    bool feel_vision_isRelevant(IGameObject* O) override;
+    Perception::Notice eye_notices(IGameObject& object) override;
     bool feel_touch_on_contact(IGameObject* O) override;
     bool feel_touch_contact(IGameObject*) override;
 
     bool useful(const CItemManager* manager, const CGameObject* object) const override;
     float evaluate(const CItemManager* manager, const CGameObject* object) const override;
 
-    void OnEvent(NET_Packet& P, u16 type) override;
-    void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override { return inherited::OnHUDDraw(context_id, hud, root); }
+    void OnEvent(const GameEvent& event) override;
     u16 PHGetSyncItemsNumber() override { return inherited::PHGetSyncItemsNumber(); }
     CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
     void PHUnFreeze() override { return inherited::PHUnFreeze(); }
@@ -479,6 +478,18 @@ public:
     float get_feel_enemy_who_just_hit_max_distance() { return m_feel_enemy_who_just_hit_max_distance; }
     float get_feel_enemy_who_made_sound_max_distance() { return m_feel_enemy_who_made_sound_max_distance; }
     float get_feel_enemy_max_distance() { return m_feel_enemy_max_distance; }
+
+    // A creature that is omniscient goes for its enemy wherever he is; the others by what they see and were told.
+    [[nodiscard]] bool omniscient() const { return m_omniscient; }
+    [[nodiscard]] bool knows_place_of(const CEntityAlive& creature) const;
+    // An enemy has just hit it from near by or was heard close.
+    virtual void on_enemy_at_hand() {}
+    const Perception::Belief* belief(u16 id) const override { return EnemyMemory.belief(id); }
+    void learn(const CEntityAlive& creature, const Perception::Estimate& word) override
+    {
+        EnemyMemory.learn(creature, word);
+    }
+
     virtual bool can_use_agressive_jump(const IGameObject*) { return false; }
 private:
     steering_behaviour::manager* m_steer_manager;
@@ -493,6 +504,7 @@ private:
     float m_feel_enemy_who_made_sound_max_distance;
     float m_feel_enemy_who_just_hit_max_distance;
     float m_feel_enemy_max_distance;
+    bool m_omniscient{true};
 
     //-------------------------------------------------------------------
     // CBaseMonster's  Atack on Move Parameters

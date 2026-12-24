@@ -4,16 +4,15 @@
 # this cannot affect a normal launch.
 #
 # Scenarios:
-#   Patch  - one newer release inside the installed major line, offering both the full
-#            archive and a patch cut against the installed version (the client must pick the
-#            patch, because that is the smaller download).
+#   Minor  - one newer release inside the installed major line. Its archive is filler, not a
+#            readable one, so the client offers the whole of it.
 #   Major  - one release from the next major line only (the client must announce it instead
 #            of offering an update).
 #   Both   - both of the above at once, which is the case the two dialogs must not confuse:
 #            the major notice comes first, the ordinary offer waits behind it.
 [CmdletBinding()]
 param(
-    [ValidateSet("Patch", "Major", "Both", "FullOnly", "Legacy")]
+    [ValidateSet("Minor", "Major", "Both")]
     [string]$Scenario = "Both",
     [Parameter(Mandatory)][string]$InstalledVersion,
     [int]$Port = 8791,
@@ -75,12 +74,9 @@ $themeBlockEn## Changes
 * Mock changelog entry.
 "@
 
-if ($Scenario -in @("Patch", "Both", "FullOnly", "Legacy")) {
+if ($Scenario -in @("Minor", "Both")) {
     $release = @{ tag = $minorVersion; assets = [Collections.Generic.List[object]]::new() }
     $release.assets.Add((New-FakeAsset -Name "$prefix$minorVersion-Update.zip" -SizeKb 900))
-    if ($Scenario -in @("Patch", "Both")) {
-        $release.assets.Add((New-FakeAsset -Name "$prefix$minorVersion-Update_Patch.zip" -SizeKb 120))
-    }
     $releases.Add($release)
 }
 
@@ -90,8 +86,7 @@ if ($Scenario -in @("Major", "Both")) {
     $releases.Add($release)
 }
 
-# The release the patch is cut against has to exist in the list: the client identifies the
-# base as the newest release below the offered one.
+# The installed release is in the list too, as it is on GitHub.
 $releases.Add(@{ tag = $InstalledVersion; assets = [Collections.Generic.List[object]]::new() })
 $releases[$releases.Count - 1].assets.Add((New-FakeAsset -Name "$prefix$InstalledVersion-Update.zip" -SizeKb 880))
 

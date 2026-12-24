@@ -46,7 +46,7 @@ void CSE_ALifeDynamicObject::on_unregister()
     static CScriptFunction<void> funct("_G.CSE_ALifeDynamicObject_on_unregister");
     if (funct.find())
         funct(ID);
-    Level().MapManager().OnObjectDestroyNotify(ID);
+    Level().MapManager().RemoveMapLocationByObjectID(ID);
 }
 
 void CSE_ALifeDynamicObject::switch_online()

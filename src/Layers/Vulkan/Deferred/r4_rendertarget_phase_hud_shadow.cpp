@@ -108,7 +108,8 @@ void CRender::render_hud_shadow()
     // The left-handed hud's casters have mirrored matrices: their front faces flip, or the map holds their backs.
     dsgraph.o.mirror_winding = true;
 
-    g_pWorld->pHUD->Render_Shadow(context_id);
+    for (const ScenePart& part : g_pWorld->pHUD->Hands_Parts())
+        dsgraph.add_part(part, nullptr);
 
     const bool has_casters = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
     if (has_casters)

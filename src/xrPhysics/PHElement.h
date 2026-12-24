@@ -44,8 +44,8 @@ class CPHElement : public CPhysicsElement,
     Fvector m_wind_ms{};
     float m_wind_stamp{-1.f};
     void ApplyWind();
-    // Invalid-pose containment state for BonesCallBack. Per element on purpose: bone callbacks
-    // are serialized by the renderer's UCalc_Mutex, so unshared state needs no extra sync.
+    // Invalid-pose containment state for BonesCallBack. Per element on purpose: a skeleton is posed
+    // by one thread at a time, so unshared state needs no extra sync.
     u64 m_invalid_pose_report_step{};
     u32 m_invalid_pose_contained{};
     enum
@@ -104,7 +104,6 @@ public:
     const Fvector& local_mass_Center() override { return CPHGeometryOwner::local_mass_Center(); } // aux
     float getVolume() override { return CPHGeometryOwner::get_volume(); } // aux
     void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const override; // aux
-    void get_MaxAreaDir(Fvector& dir) override { CPHGeometryOwner::get_MaxAreaDir(dir); }
     float getRadius() override;
     void GetPointVel(Fvector& res_vel, const Fvector& point) const override;
     ////////////////////////////////////////////////////Mass/////////////////////////////////////////////////////////////////////////////////////////////////
@@ -123,7 +122,6 @@ public: //
     void setDensityMC(float M, const Fvector& mass_center) override; // aux
     void set_local_mass_center(const Fvector& mc) override;
     void setInertia(const dMass& M) override; // aux
-    void addInertia(const dMass& M) override;
     void add_Mass(const SBoneShape& shape, const Fmatrix& offset, const Fvector& mass_center, float mass,
         CPHFracture* fracture = nullptr) override; // aux
     void set_BoxMass(const Fobb& box, float mass) override; // aux

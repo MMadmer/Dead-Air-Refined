@@ -137,6 +137,7 @@ public:
     // The cache's quad over the viewport: xy the slot's corner, z the face size, w 1 = clear (da_smap_cache.cpp).
     void phase_smap_cache_quad(CBackend& cmd_list, float x, float y, float size, float clear);
     ref_rt rt_smap_rain;
+    ref_rt rt_smap_rain_static, rt_smap_rain_cover;
     // The sun's exact early-out (r4_rendertarget_accum_direct.cpp, render_phase_sun.cpp): the 8x8
     // blocks' depth range of a cascade, the ranges over 3x3 blocks of the three cascades one under the other, and the
     // accumulation's elements.
@@ -154,9 +155,6 @@ public:
     bool m_gvk_sun_built[R__NUM_SUN_CASCADES]{};
     ref_rt rt_smap_hud; // first-person hands and item, for self-shadowing only
 
-    //	Igor: for async screenshots
-    gvk::Texture2D* t_ss_async; // 32bit		(r,g,b,a) is situated in the system memory
-
     // Textures
     ref_texture t_material;
     ref_texture t_noise[TEX_jitter_count];
@@ -169,7 +167,7 @@ public:
 
 private:
     // OCCq
-    ref_shader s_occq;
+    ref_shader s_light_marker;
 
     // Accum
     ref_shader s_accum_mask;
@@ -384,7 +382,6 @@ public:
     // (its list executes inside phase_scene_begin/phase_scene_end of the immediate context).
     void phase_scene_begin_parallel(CBackend& cmd_list, bool velocity);
     void phase_scene_end();
-    void phase_occq();
     void phase_ssao();
     void phase_gtao(CBackend& cmd_list);
     void phase_hdao();
@@ -396,6 +393,8 @@ public:
     void phase_decals_masks(CBackend& cmd_list);
 
     void phase_smap_direct(CBackend& cmd_list, light *L, u32 sub_phase);
+    // A map of the rain's square (r3_R_rain.cpp) to draw into, seen by `combine`.
+    void phase_smap_rain(CBackend& cmd_list, const ref_rt& map, const Fmatrix& combine);
     void phase_smap_direct_tsh(CBackend& cmd_list, light *L, u32 sub_phase);
     void phase_smap_spot_clear(CBackend& cmd_list);
     void phase_smap_spot(CBackend& cmd_list, light* L);

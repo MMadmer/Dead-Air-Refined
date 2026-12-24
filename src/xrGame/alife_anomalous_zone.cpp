@@ -25,7 +25,7 @@ void CSE_ALifeAnomalousZone::spawn_artefacts()
 
         m_maxPower = min_start_power;
         if (!fsimilar(min_start_power, max_start_power))
-            m_maxPower = randF(min_start_power, max_start_power);
+            m_maxPower = Random.randF(min_start_power, max_start_power);
     }
 
     const u32 min_artefact_count = pSettings->read_if_exists<u32>(name(), "min_artefact_count", 0);
@@ -33,7 +33,7 @@ void CSE_ALifeAnomalousZone::spawn_artefacts()
 
     u32 artefact_count = min_artefact_count;
     if (min_artefact_count != max_artefact_count)
-        artefact_count = randI((s32)min_artefact_count, (s32)max_artefact_count);
+        artefact_count = Random.randI((s32)min_artefact_count, (s32)max_artefact_count);
 
     if (artefact_count == 0)
         return;
@@ -82,7 +82,7 @@ void CSE_ALifeAnomalousZone::spawn_artefacts()
 
     for (u32 i = 0; i < artefact_count; ++i)
     {
-        const float fProbability = randF(1.f);
+        const float fProbability = Random.randF();
         float fSum = 0.f;
         u32 p = 0;
         for (; p < n; ++p)

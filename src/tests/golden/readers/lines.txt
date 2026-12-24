@@ -1,0 +1,25 @@
+text
+text
+  a| 1
+text
+  a| 2
+text
+  <10>| 1
+text
+  <13>| 2
+text
+  <13>| 4
+  first| 11
+  second| 19
+text
+  one| 9
+  two| 12
+text
+  x| 2
+  y| 4
+  z| 7
+text
+   | 3
+   | 6
+text
+  tail| 8

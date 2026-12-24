@@ -10,13 +10,11 @@
 #include "xrCore/XMS/xms_assets.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCDB/Intersect.hpp"
+#include "xrCore/Threading/ScopeLock.hpp"
 
 
 namespace xray::render
 {
-int psSkeletonUpdate = 32;
-Lock UCalc_Mutex
-    ;
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -129,6 +127,7 @@ void CKinematics::motion_advance(const Fmatrix& world)
 
 CKinematics::~CKinematics()
 {
+    poses::phase().forget(*this);
     IBoneInstances_Destroy();
     da_decals_remove(*this);
 
@@ -152,6 +151,7 @@ void CKinematics::IBoneInstances_Create()
     bone_instances = xr_alloc<CBoneInstance>(size);
     for (u32 i = 0; i < size; i++)
         bone_instances[i].construct();
+    m_palette.assign(size, Fidentity);
 }
 
 void CKinematics::IBoneInstances_Destroy()
@@ -469,6 +469,8 @@ void CKinematics::Copy(dxRender_Visual* P)
     Visibility_Invalidate();
 
     IBoneInstances_Create();
+    m_pose_box = vis.box;
+    m_pose_sphere = vis.sphere;
 
     for (u32 i = 0; i < children.size(); i++)
         LL_GetChild(i)->SetParent(this);
@@ -478,11 +480,7 @@ void CKinematics::Copy(dxRender_Visual* P)
     m_lod = (pFrom->m_lod) ? (dxRender_Visual*)RImplementation.model_Duplicate(pFrom->m_lod) : nullptr;
 }
 
-void CKinematics::CalculateBones_Invalidate()
-{
-    UCalc_Visibox.store(psSkeletonUpdate, std::memory_order_relaxed);
-    UCalc_Epoch.fetch_add(1, std::memory_order_release);
-}
+void CKinematics::CalculateBones_Invalidate() { m_pose_epoch.fetch_add(1, std::memory_order_release); }
 
 void CKinematics::Spawn()
 {
@@ -490,7 +488,10 @@ void CKinematics::Spawn()
     // bones
     for (u32 i = 0; i < bones->size(); i++)
         bone_instances[i].construct();
+    std::fill(m_palette.begin(), m_palette.end(), Fidentity);
     Update_Callback = nullptr;
+    m_pose_source = nullptr;
+    m_pose_reading = 0;
     CalculateBones_Invalidate();
     da_decals_remove(*this);
     shown_frame = u32(-1);
@@ -498,13 +499,14 @@ void CKinematics::Spawn()
     LL_SetBoneRoot(0);
     // A pooled instance starts a new life: whatever it drew last is not its previous frame.
     m_motion.frame = u32(-1);
-    m_pose.frame = u32(-1);
-    m_pose.invalidate();
+    m_skin_pose.frame = u32(-1);
+    m_skin_pose.invalidate();
 }
 
 void CKinematics::Depart()
 {
     inherited::Depart();
+    poses::phase().forget(*this);
     da_decals_remove(*this);
 
     // unmask all bones
@@ -541,17 +543,16 @@ void CKinematics::LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive)
 {
     R_ASSERT1_CURE(bone_id < LL_BoneCount(), { return; });
 
+    ScopeLock lock(&m_pose_lock);
     m_visible_bones.set(bone_id, val);
     if (!m_visible_bones.test(bone_id))
     {
-        bone_instances[bone_id].mTransform.scale(0.f, 0.f, 0.f);
+        hide_bone(bone_id);
     }
     else
     {
         CalculateBones_Invalidate();
     }
-    bone_instances[bone_id].mRenderTransform.mul_43(
-        bone_instances[bone_id].mTransform, (*bones)[bone_id]->m2b_transform);
     if (bRecursive)
     {
         for (xr_vector<CBoneData*>::iterator C = (*bones)[bone_id]->children.begin();
@@ -561,8 +562,22 @@ void CKinematics::LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive)
     Visibility_Invalidate();
 }
 
+void CKinematics::hide_bone(u16 bone_id)
+{
+    // What is being read stands still: there the bone goes with the next pose.
+    if (poses::phase().reading())
+    {
+        CalculateBones_Invalidate();
+        return;
+    }
+    bone_instances[bone_id].mTransform.scale(0.f, 0.f, 0.f);
+    m_palette[bone_id].scale(0.f, 0.f, 0.f);
+    m_skin_pose.invalidate();
+}
+
 void CKinematics::LL_SetBonesVisible(u64 mask)
 {
+    ScopeLock lock(&m_pose_lock);
     m_visible_bones.clear();
     for (u32 b = 0; b < bones->size(); b++)
     {
@@ -575,10 +590,7 @@ void CKinematics::LL_SetBonesVisible(u64 mask)
         }
         else
         {
-            Fmatrix& A = bone_instances[b].mTransform;
-            Fmatrix& B = bone_instances[b].mRenderTransform;
-            A.scale(0.f, 0.f, 0.f);
-            B.mul_43(A, (*bones)[b]->m2b_transform);
+            hide_bone(u16(b));
         }
     }
     CalculateBones_Invalidate();

@@ -14,7 +14,7 @@ CStateBurerAttackMeleeAbstract::CStateBurerAttackMelee(_Object* obj) : inherited
 TEMPLATE_SPECIALIZATION
 bool CStateBurerAttackMeleeAbstract::check_start_conditions()
 {
-    const float dist = this->object->Position().distance_to(this->object->EnemyMan.get_enemy()->Position());
+    const float dist = this->object->Position().distance_to(this->object->EnemyMan.known_position());
     if (dist > MIN_DIST_MELEE_ATTACK)
         return false;
 
@@ -24,7 +24,7 @@ bool CStateBurerAttackMeleeAbstract::check_start_conditions()
 TEMPLATE_SPECIALIZATION
 bool CStateBurerAttackMeleeAbstract::check_completion()
 {
-    const float dist = this->object->Position().distance_to(this->object->EnemyMan.get_enemy()->Position());
+    const float dist = this->object->Position().distance_to(this->object->EnemyMan.known_position());
     if (dist < MAX_DIST_MELEE_ATTACK)
         return false;
 

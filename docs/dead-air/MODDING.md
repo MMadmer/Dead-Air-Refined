@@ -39,7 +39,8 @@ Spawn ids: every module holds a range of ids for the objects its spawn layers ad
                      ;   fixed_bones, shapes, smart_cover (an animpoint's
                      ;   description), a hanging lamp's light (lamp_flags,
                      ;   lamp_color, lamp_light = brightness,range,cone,size,
-                     ;   lamp_bones = main,ambient, lamp_ambient, lamp_glow,
+                     ;   lamp_bones = main,ambient, lamp_ambient, lamp_glow
+                     ;   (kept with the lamp, drawn by nothing),
                      ;   lamp_volumetric, lamp_animator, lamp_texture,
                      ;   lamp_health), custom_data, story_id
                      ; add-ops reach EXISTING playthroughs too: a loaded save
@@ -440,7 +441,7 @@ with a catalog module enabled so does EVERY other Lua script, whoever ships it
 - files are read only inside the game folder and the player's data folder, and
   written there only as data (`txt`, `ltx`, `xml`, `json`, saves and a few more
   kinds), never under `modules\`, `mods\` or `gamedata\scripts\` and never into
-  `fsgame.ltx` or `user.ltx` ([MOD_CATALOG 9.3](MOD_CATALOG.md#93-paths));
+  `fsgame.ltx`, `user.ltx` or `user.ltx.bak` ([MOD_CATALOG 9.3](MOD_CATALOG.md#93-paths));
 - a console command from a script stays the script's however it runs (deferred,
   bound to a key, from a file of commands): it may not manage modules or the
   catalog (`xms_install`, `xms_disable`, `xms_catalog`, ...), carry a line break
@@ -1578,7 +1579,7 @@ Rules and limits:
 - Visibility affects the first-person model only. The world model is untouched, which
   matches the reference implementation.
 - Bones are returned to the model default when the weapon leaves the player's hands,
-  so a weapon that shares its `hud_section` with another one never inherits its state.
+  so a weapon that shares its HUD section with another one never inherits its state.
 
 ## Weapon misfire ceiling
 
@@ -1923,13 +1924,12 @@ Whatever still crosses a draw distance in the main view - that cut, the screen-s
 statics and of characters - appears and vanishes over `r__fade_time` (0.35 s; 0 is the old pop) as
 a dithered share of its pixels: interleaved gradient noise turning with the frame, which TAA and
 the upscalers resolve into a partial coverage (DOOM's stochastic alpha test of its hair; its LODs
-switch outright). The verdict has the cut's dead band (15 % of the distance), and an object that
-enters the view - turning round, out from behind a hill - is drawn at once: only a crossing seen
-happening fades. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
-keep the plain verdict. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
-logs the verdicts. The old depth prefill (`r2_zfill`, off by default) is gone: it drew the scene
-through the shadow-map shaders ahead of the G-buffer and left the world white as snow, and its
-depth would have shown the dither's dropped pixels as holes.
+switch outright). The verdict has the cut's dead band (15 % of the distance). A static crosses its
+distance by where the camera stands, looked at or not, and one met half way through is drawn half way
+through; a moving object that enters the view - turning round, out from behind a hill - is drawn at
+once. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
+keep the plain verdict, the same one in every view. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
+logs how many are drawn whole and how many fading.
 
 ## Lamp shadow cache
 
@@ -1992,7 +1992,7 @@ window, between them a blend), `r__light_falloff_core` (k, 4), `r__light_falloff
 ## Decals with normal and gloss
 
 The wallmarks - bullet holes, blood, scorch - are boxes that project their pictures onto the level
-and onto things and creatures (VULKAN_RENDERER.md 19). A mark is made as ever: a `wallmarks` list of
+and onto things and creatures (VULKAN_RENDERER.md 20). A mark is made as ever: a `wallmarks` list of
 a config or a material pair names textures, `effects\wallmark` draws them. Of a mark's shader the
 renderer takes the first texture and the blend: a mod that gives `effects_wallmark.s` another blend
 has it, a pixel shader of its own in it is not run. The marks lie on what is drawn, so a mark needs
@@ -2061,6 +2061,22 @@ it. `snd_explode` of a car or a helicopter is read from the model's own `[explos
 `ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six
 (`dead_air_x64\ricochet`), an empty one turns them off.
 
+## What a broken thing falls into
+
+A prop, a car or a helicopter whose model has a `[destroyed]` section falls into the models listed there, thrown by
+`[impulse_transition_to_parts]` of the same model.
+
+- **A part is debris** when its model has one bone with a shape and a mass of 80 kg at most, and no user data. Debris
+  is seen and heard, tumbles, lies on the level and on objects, is pushed aside by whoever walks into it and by blasts -
+  and is no object: no id, no script callback, nothing in a save; bullets, hands and bodies pass through it. It lies for
+  `[autoremove_parts] time` seconds, or without the section for as long as there is room: `r__debris` (set by the
+  quality preset) is how many pieces the game keeps, and past it the farthest resting one fades away.
+- **Any other part is an object** of the section `physic_destroyable_object`, as it has always been: a heavy one,
+  one of several bones, one whose model carries user data. So a light part that a script, a quest or the player's hands
+  need gets user data in its model - any section will do.
+- What a whirlwind tears apart and what is left of a creature are objects whatever their models say.
+- A pane (`breakable_object`) leaves the level in the moment it breaks; its shards are debris for `remove_time` seconds.
+
 ## Weapons and bullets: what the numbers mean
 
 - `rpm`, `rpm_mode_2`, `rpm_actor` of a weapon are the rounds a minute it fires, at any frame rate. Several rounds of one
@@ -2080,6 +2096,14 @@ it. `snd_explode` of a car or a helicopter is read from the model's own `[explos
 - `air_resistance_k` and `gravity_const` of `[bullet_manager]` shape every flight. `k_air_resistance` of a cartridge and
   `air_resistance_factor` of a weapon do not: they say how fast a magnetic beam (`magnetic_beam_shot`) loses its piercing.
 - A line of an armour's or a stalker's bone section that names a bone the model lacks says nothing about the other bones.
+- The bullets of one shot (the pellets of a load, the fragments of a grenade) that strike the same thing within half a metre
+  in one frame are shown together: one sound, louder by the root of their number and at most twice as loud, and three
+  effects of dust. Every one of them deals its own hit and leaves its own mark.
+- `blast_hit` and `blast_impulse` of an explosive are dealt at once to everybody within `blast_r`, a frame after it goes off.
+  At the distance `d` from it a thing in the open takes `r*r / (2*d*d + r*r)` of them - all in the middle, a third at
+  `blast_r` - by the side it shows to the blast. What stands between lets `1 - k_shoot` (fShootFactor) of its material
+  through. A creature is looked at in its largest bones, any other thing in points of its box, and the mean is what it takes.
+  `[explosion_marks]` is one section for all that explodes.
 
 ## Colour grade and foliage saturation
 
@@ -2523,9 +2547,41 @@ env:wind_at(pos)                      -- vector, m/s, 1.5 m above the ground at 
 env:wind_at_height(pos, h)            -- the same at a height of your choice
 env:wind_exposure(pos)                -- 0 under a roof, 0.35 in the lee of a wall, 1 in the open
 env:wind_blast(pos, radius, strength) -- a burst (an explosion): grass, particles and bodies feel it
-env:wind_press(pos, radius, strength) -- a sustained push (rotor wash)
+env:wind_press(pos, radius, strength) -- a body in the grass; over a radius of 1.5 m a push of the air; called while it lasts
+-- a local source of wind for so many seconds, and one said again every frame for as long as it blows
+env:wind_source(shape, pos, axis, radius, height, strength, seconds)
+env:wind_hold(owner, shape, pos, axis, radius, height, strength)
 env:wind_freeze(true)                 -- pause the service clock (cutscenes)
 ```
+
+A local source is one of six shapes (`env/WindSources.h`, `da_wind_source.h`): `blast` (a front that runs
+out to the radius at 22 m/s, its air drawn back behind it), `push` and `pull` (out from the point and into
+it), `vortex` (round `axis`, clockwise seen from its tip, drawn in, up in the core; `height` is
+half of it), `downwash` (under a rotor of `radius` that stands `height` over the ground: down, and out
+over the ground to three radii in running waves) and `jet` (along `axis` for `radius` metres, `height`
+metres wide at the end). A `strength` of 1 lays the grass down and blows at 6 m/s. `owner` is any number of
+the script's own that tells its sources apart: a source that is not said for 0.15 s dies down. The game's
+own: every explosion; an anomaly of a section with `blowout_wind`, which draws the air in while it winds up
+(the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
+(`rotor_radius` of its section, 8.6 m by itself, 0 for none).
+
+There may be hundreds: a frame carries the 512 nearest to the camera. Whoever asks for the air of a place
+(`WindFrame::At`: bodies, particles, flames, smoke, sounds) gets it from an index of the ground by cells
+of 8 m; the plants read it from two volumes round the camera that a compute pass keeps
+(`da_wind_local.cpp`: cells of half a metre to 28 m, of two metres to 118 m, a spring of nine radians a
+second in each), one lookup however many sources there are. Only the bricks a source reaches are worked, and
+with no source about nothing is.
+
+How open a place is to the sky and to the wind is a lookup (`env/Openness.h`), as cheap for a hundred
+askers a frame as for one: maps made of the level's static collision as it loads - the topmost solid
+surface at every half metre (a metre and more on a level wider than a kilometre), and per block of
+two by two what stands there and holds the wind - with the voxel terrain as it stands now beside them.
+`env::frame().UnderSky(pos)` says whether the rain falls on a place, `env::frame().WindExposure(pos)`
+how much of the wind reaches it: nothing under a roof, a part at an eave, 0.35 close behind a wall or a
+bank and more of it with the distance (from five heights of the obstacle to fifteen), 0.45 under a tree. A crown of
+leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
+bridge upwind shelters nobody at the ground. The bodies, the grenades, the bullets, the particles, the
+flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the
 names `set_weather` accepts live in packed configs), `wind_dbg 1` logs the state once a second (with one watched tree's oscillator),
@@ -2538,8 +2594,9 @@ headless QA rig uses the last two to grade a run without a window.
 
 ### Wind motors and tall vegetation
 
-The motors (`da_wind_motors.h`: a press under a walking actor or creature, the wake of a shot, the
-ring of a blast) drive two different rules.
+What moves a plant besides the weather's wind is the volumes of the local sources and the eight motors of
+a hand's width (`da_wind_motors.h`: a press under a walking actor or creature, the wake of a shot). Two
+rules turn them into a bend.
 
 Grass (the detail shaders, `da_wind_motors_bend`) keeps the original one: displacement = strength
 times the vertex height above the tuft root, measured at the root, so a tuft moves as a whole; the
@@ -2564,7 +2621,7 @@ the card's height threw it out by metres (the "lens" a trunk showed when the act
 it). Two regimes, blended on the model height (`c_tree.x`, the tallest part sharing the root: one
 under 3 m, the other over 4.5 m):
 
-- A *bush* is one plant. A press and a blast are measured at the root with the canopy radius
+- A *bush* is one plant. A press is measured at the root with the canopy radius
   (0.4 x height) taken off the distance: a body inside the bush leans the whole bush away from
   itself (0.7 x height x flexibility, the usual 0.5 H cap) and every card moves together. A shot
   through the canopy at card height shivers the whole bush (up to 0.8 x min(height, 1.2 m) x the
@@ -2575,9 +2632,10 @@ under 3 m, the other over 4.5 m):
   put - within 2.2 m above the presser's feet, fading out by 3.2 m, with a body-wide footprint
   (full within 0.35 m of the body axis, sigma 0.45 m beyond) and a bounded travel of
   0.22 x min(height, 2.2 m) x strength. A shot gives the low foliage a gentle wide shiver (sigma
-  0.45 m, 0.25 x min(height, 2.2 m), nothing above six metres). A blast bends the whole tree from
-  its root through the authored flexibility, one distance and one phase for every card, the way
-  the wind does.
+  0.45 m, 0.25 x min(height, 2.2 m), nothing above six metres).
+
+The local sources bend both from the root through the authored flexibility, one lean for every card, the
+way the wind does.
 
 Bullets and bushes are a separate matter and unchanged: Dead Air's `materials\bush` has a shoot
 factor of zero and no density, so a bullet passes through untouched (no speed or damage loss) while
@@ -3049,26 +3107,20 @@ and the extinction folded into the fog all come off it, so they cannot disagree 
 `rain_density` itself is untouched as the authored input and as what `level.get_rain_volume()`
 means to the dozen scripts that read it.
 
-`r__rain_quality` is the ladder: oriented splashes from 2, streak lighting from 3, rain into the
+`r__rain_quality` is the ladder: how many drops there are at every rung, streak lighting from 3, rain into the
 ripple field at 4.
 
-A drop is born by one ray down its column from the cloud end, and that ray is the whole of what
-the rain knows about roofs. The drop's line (`Item::D`) is solved at birth from the gusting wind at
-the eye (`WindAt` with the blasts alone of the motors: the player's own footprints and his own shots' wakes,
-a hand's width from the eye, pushed the whole sheet the way he walked or aimed) and the drop's own share of the gust,
-the ray clears that line, and the drop
-falls along it and nothing else until it dies where the ray stopped (`Item::Phit`). A gust reaches
-the sheet through births - a drop lives a fraction of a second - so nothing is steered in flight
-and no drop is ever asked again. Two slips rained on the floor of the player's own new-game start
-in Cordon. The flight step reset every drop to straight down each frame (`normalize_safe(v)`
-REPLACES the vector with `v` normalised, it is not an in-place normalise), so a drop born on a
-slanted line over the house fell through its roof. And a drop born a hand's width over its landing
-took its first step before any check - a metre at 60 fps, metres after a hitch - and drew its head
-under the ceiling for that frame; the step now stops at `Phit`. `qa_rain_column [height] [half]`
-prints the column over the eye - where the drop's query stops, then every static face below the
-cloud end, near to far, with its material and the side the falling water meets - and with `half` a
-map of the columns round the eye, 0.25 m apart, `#` where the rain stops over the eye. That is
-where an indoor-rain report starts.
+The sheet the player sees is the graphics card's (`Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`;
+WEATHER.md, "What falls"). The sky is asked once for all of it: the rain's map (`r3_R_rain.cpp`) is the world round
+the camera seen from straight above, what stands still in it drawn when the camera walks out of its guard and kept,
+what moves drawn over a copy some fifteen times a second. A drop is seen where nothing of that map stands over it on the way
+it came down, so it is never under a roof, and a crown stands where the map says the ground is. Plants are no
+roof: they are in the picture the wet look reads and not in the drops' one.
+
+`qa_rain_column [height] [half]` prints the column over the eye by the collision mesh - where a ray of the rain stops,
+then every static face below the cloud end, near to far, with its material and the side the falling water meets - and
+with `half` a map of the columns round the eye, 0.25 m apart, `#` where the rain stops over the eye. A roof it shows
+and the drops fall through is one the level's picture lacks.
 
 ### The visor
 
@@ -3284,12 +3336,11 @@ dry for twenty seconds at a time and fill again for three, in step with the wind
 leans up to thirty degrees toward where the rain comes from and the ring twenty-five more, and
 whenever the wind's heading put the crown inside that cone all five rays met it sixteen to twenty
 metres up - `materials\bush`, the game material every stock crown carries - and the cover went
-to zero. The rain in the air went with it: a drop's birth ray met the same crown and the drop
-died on it, which is why the player's video showed no rain under the tree either. The rain's ray
+to zero. The rain's ray
 (`CEffect_Rain::RayPickThrough`) now carries on through every PASSABLE material but water -
 foliage, occluders, kill volumes, invisible walls: what a bullet does not stop, a drop does not
-stop at - to the first surface the water lands on, and the cover probe, the drop's birth and the
-campfire's own roof test (`CZoneCampfire::SkyAbove`) all ask it that way. No material is named:
+stop at - to the first surface the water lands on, and the cover probe asks it that way. (A campfire's own roof
+test, `CZoneCampfire::SkyAbove`, is the openness lookup, `env::frame().UnderSky`.) No material is named:
 the flag is the game's, so a mod's foliage answers the same as the stock poplar. `visor_scene.lua`
 is the probe: a player's own save copied to the rig, nothing pinned, reported every second with
 every ray's hit (`qa_visor_state` prints the lean, the heading and what each ray met), and
@@ -4152,8 +4203,11 @@ A gamepad works in the whole game without a word from a module. What a module ma
 
 **Actions.** Every action has a key, an alternative and a button of the gamepad (`bind`, `bind_sec`, `bind_gpad <action>
 <button>`; Options -> Controls lists all three). A button may have another action in another context: `key_bindings_context`
-holds `ui`, `pda`, `talk` and `aim` (while the player aims; its actions are `kAIM_*`). Scripts get the plain action's
-keyboard key in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well.
+holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he drives;
+`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE`, `_CAMERA`). Scripts get the plain action's keyboard key
+in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well. A button is down for
+the action it was pressed for until it is released, whatever the player does meanwhile. In a vehicle the left stick
+steers, and the triggers are the pedals.
 `bind_to_dik(action, 2)` is the button bound to an action, `dik_to_bind(key, context)` the action of a button.
 
 **Windows.** The left stick and the touchpad move the cursor, the directional pad steps to the nearest thing that can be
@@ -4643,8 +4697,14 @@ reads is no day: such a screen is never shown, and the log names what it could n
 - A `music` list, `playlists`, `none` or `video` of the chosen screen is honoured unless a module holds the music
   with `only`.
 - `only` with no tracks for the surface is silence.
+- A loading screen nobody has music for leaves the menu's music playing until the level is there; `none`, `video` and
+  `only` with no tracks are silence.
 - A surface's music is the tracks whose `play` names it and the playlists whose `play` names it. It plays in order
   only while every playlist in it says `order = list` and no track joins it on its own; otherwise it is shuffled.
+
+One list of music plays at a time. A surface that asks for the list that plays already lets it go on; another list takes
+over by a short crossfade. A track of a list begins at the moment the one before it ends, and a track that repeats has no
+seam, so a pause between them is silence in the file.
 
 **Order across runs.** Every list of music - a surface's, a screen's own, a playlist on the radio - plays its tracks
 as the player hears them across runs of the game: shuffled, no track plays again before every other track of the
@@ -4739,7 +4799,7 @@ on the loading screen, anywhere.
 
 ## NPC AI: what scripts and configs see now
 
-Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants are unchanged. Every public name and call
+Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before. Every public name and call
 form stays, but several existing calls now answer from the NPC's own knowledge instead of the truth. A script that
 relied on the old answers keeps running and gets honest ones.
 
@@ -4754,7 +4814,12 @@ stock pool is read for a stalker's decision any more.
 **`make_object_visible_somewhen(obj)` on a stalker is a rumour**: the object's position at that moment plus a 25 m
 error (`[ai_errors] script`), source `script`, never a sighting. The NPC can search and look there; it cannot shoot or
 throw at it. To hand an NPC an honest report with an error you choose, use `npc:ai_inform(obj, pos, err, source)`
-(a `seen` or `none` source becomes `script`). Monsters keep the stock behaviour.
+(a `seen` source becomes `script`). For a mutant it is what the mutant will take for the last word of him, if its own is
+older; `make_object_visible_somewhen` on a mutant is as it was.
+
+**What a mutant knows.** `ai_belief_source/error/age/position(obj)` answer for a mutant too. A creature's section may say
+how it hunts: `knowledge = omniscient` (the default: an enemy it knows of is chased where he is, seen or not) or
+`knowledge = belief` (it goes where it last saw him, heard him or was told of him, so he can break away behind a corner).
 
 **`visual_memory_manager.get_visible_value`** keeps its arguments, and our overlay copy keeps DA's formula without the
 direction-less torch and lighter bonus (the engine's light sense replaces it) and with a positive denominator in fog.

@@ -15,6 +15,7 @@
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "da_hzb.h"
 #include "da_veg_internal.h"
+#include "da_wind_local.h"
 #include "da_reeds.h"
 #include "da_grass_data.h"
 #include "da_temporal.h"
@@ -31,7 +32,6 @@
 #include "xrEngine/Environment.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Common/LevelStructure.hpp"
-#include "xrCore/stream_reader.h"
 #include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
@@ -160,8 +160,7 @@ struct State
     xr_vector<u32> rec_inst;
     xr_vector<LightDraw> lights;
     xr_vector<LightSize> light_sizes;
-    // Both light packages of a frame (the normal and the occlusion-pending one) add to the list; the stats count the
-    // shadowed lights offered and those near enough.
+    // The frame the list is of; the stats count the shadowed lights offered and those near enough.
     u32 lights_frame = u32(-1), lights_offered{}, lights_near{};
     double clock{}; // the shaders' wrapped clock, s
     // The sun cascades that asked for the vegetation before this frame's build (the frame is built before the sun task
@@ -564,10 +563,6 @@ float cascade_size(u32 c)
 // A sun cascade's texel (m).
 float cascade_texel(u32 c) { return cascade_size(c) / float(std::max(u32(RImplementation.o.smapsize), 256u)); }
 
-// The rain's occlusion map covers the wet-surface radius round the camera, shifted along the view (r3_R_rain.cpp): the
-// crowns within twice it.
-float rain_reach() { return 2.f * std::max(ps_r3_dyn_wet_surf_far, 10.f) + 10.f; }
-
 void build_grid(Population& P)
 {
     P.cells.clear();
@@ -638,11 +633,11 @@ namespace
 // The parts' content keys, read back from $level$\level.geom (the GPU buffers keep no CPU copy): every vertex as its
 // position in millimetres and its uv wrapped into one tile, every triangle by its three vertex hashes sorted, the part by
 // its shader string, its triangle count and the wrapping sum of its triangle hashes - the same model hashes the same
-// however xrLC ordered it in a level (BUSHES_ENGINE.md 1.3). The instances of a model share its geometry ranges: each
+// however xrLC ordered it in a level. The instances of a model share its geometry ranges: each
 // distinct range is keyed once.
 bool read_part_keys(xr_vector<StockPart>& parts)
 {
-    CStreamReader* geom = FS.rs_open("$level$", "level.geom");
+    IReader* geom = FS.r_open("$level$", "level.geom");
     if (!geom)
         return false;
     // The distinct ranges (vertex buffer, base, count, index buffer, base, triangles, shader) and their parts.
@@ -673,16 +668,17 @@ bool read_part_keys(xr_vector<StockPart>& parts)
         by_vb[parts[ranges[r].part].vb].push_back(r);
     }
     xr_vector<xr_vector<u16>> indices(ranges.size());
-    if (CStreamReader* fs = geom->open_chunk(fsL_IB))
+    if (IReader* fs = geom->open_chunk(fsL_IB))
     {
         const u32 count = fs->r_u32();
         for (u32 b = 0; b < count; ++b)
         {
             const u32 n = fs->r_u32();
-            const size_t bytes = size_t(n) * 2;
+            const u16* data = static_cast<const u16*>(fs->r_view(size_t(n) * 2));
+            if (!data)
+                break;
             if (const auto it = by_ib.find(b); it != by_ib.end())
             {
-                const u16* data = static_cast<const u16*>(fs->pointer_contiguous(bytes));
                 for (const u32 r : it->second)
                 {
                     const StockPart& P = parts[ranges[r].part];
@@ -690,11 +686,10 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                         indices[r].assign(data + P.ibase, data + P.ibase + size_t(P.tris) * 3);
                 }
             }
-            fs->advance(int(bytes));
         }
         fs->close();
     }
-    if (CStreamReader* fs = geom->open_chunk(fsL_VB))
+    if (IReader* fs = geom->open_chunk(fsL_VB))
     {
         const u32 count = fs->r_u32();
         constexpr size_t decl_bytes = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
@@ -708,7 +703,9 @@ bool read_part_keys(xr_vector<StockPart>& parts)
             fs->advance(int(dcl_len * sizeof(VertexElement)));
             const u32 n = fs->r_u32();
             const u32 stride = GetDeclVertexSize(dcl, 0);
-            const size_t bytes = size_t(n) * stride;
+            const u8* data = static_cast<const u8*>(fs->r_view(size_t(n) * stride));
+            if (!data)
+                break;
             if (const auto it = by_vb.find(b); it != by_vb.end())
             {
                 int pos_off = -1, tc_off = -1;
@@ -720,7 +717,6 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                         (dcl[e].Type == gvk::DECLTYPE_SHORT4 || dcl[e].Type == gvk::DECLTYPE_SHORT2))
                         tc_off = dcl[e].Offset;
                 }
-                const u8* data = static_cast<const u8*>(fs->pointer_contiguous(bytes));
                 for (const u32 r : it->second)
                 {
                     StockPart& P = parts[ranges[r].part];
@@ -770,7 +766,6 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                     P.key = fnv(&sum, sizeof(sum), h);
                 }
             }
-            fs->advance(int(bytes));
         }
         fs->close();
     }
@@ -953,8 +948,9 @@ u32 frame_record_alloc(u32 i)
 
 // A slot's record: nothing shared but its own bytes, so a worker's job.
 // The wind motors' rows of the frame (0 now, 1 a frame back) that may move a tree (r3\da_wind_motors.h
-// da_tree_motors_bend_masked: a row past these reaches gives the tree nothing), a bit a row. The reach is taken from
-// the tree's bounding sphere grown by its trunk's sway and the canopy a motor's distance is measured from.
+// da_tree_motors_bend_masked: a row past these reaches gives the tree nothing) and whether the field of the local
+// sources holds anything about it, as r3\da_shrub_common.h shrub_motors reads them. The reach is taken from the tree's
+// bounding sphere grown by its trunk's sway and the canopy a motor's distance is measured from.
 u32 motor_mask(const Instance& I, u32 side)
 {
     const Latch& L = g.latch;
@@ -978,12 +974,17 @@ u32 motor_mask(const Instance& I, u32 side)
         else
         {
             d = std::sqrt(dx * dx + dz * dz);
-            reach = A[3] < -0.5f ? P[3] + 2.f * std::abs(A[2]) : std::max(P[3] + 2.f * std::abs(A[2]), 1.6f);
+            reach = std::max(P[3] + 2.f * std::abs(A[2]), 1.6f);
         }
         if (d - slack <= reach)
             mask |= 1u << r;
     }
-    return mask;
+    // The shader asks the field at the tree's root, of a bush metres wide at each stalk's own spot (bush_k there), and
+    // blends the cells about it.
+    const Fvector root{I.row[0][3], I.row[1][3], I.row[2][3]};
+    const float stalks = I.tree_h < 4.5f ? root.distance_to_xz(I.bound.P) + I.bound.R : 0.f;
+    const bool field = da_wind_local_reaches(root, 2.5f + stalks, side != 0);
+    return mask << (8 * side) | (field ? 1u << (16 + side) : 0u);
 }
 
 void frame_record_fill(Population& P, u32 i, u32 slot)
@@ -1015,7 +1016,7 @@ void frame_record_fill(Population& P, u32 i, u32 slot)
     // (A bush's bend records: choose_bends.)
     rec[24] = ~0u;
     // (A tree's wind motors: r3\da_shrub_common.h shrub_inst motors.)
-    rec[27] = motor_mask(I, 0) | (motor_mask(I, 1) << 8);
+    rec[27] = motor_mask(I, 0) | motor_mask(I, 1);
     CopyMemory(g.inst_records.data() + size_t(slot) * kInstRec, rec, kInstRec);
 }
 } // namespace
@@ -1300,24 +1301,25 @@ void build_frame()
                 P.cascade(c, i);
     }
     CpuSpan span;
-    // The rain's occlusion map: the crowns within its reach, from above, in a frame that draws it (rain falls, and the
-    // camera moved or the map aged).
-    if (RImplementation.rain_map_this_frame())
+    // The rain's occlusion map: the crowns over its square, from above, in a frame that draws them (r3_R_rain.cpp).
+    if (const render_rain* map = RImplementation.rain_map_this_frame())
     {
-        const float rain_r = rain_reach();
+        const Fvector mid = map->square.middle;
+        const float half = map->square.half;
+        const auto over = [&](const Fvector& p, float r) {
+            return std::max(std::abs(p.x - mid.x), std::abs(p.z - mid.z)) <= half + r;
+        };
         const bool bushes = ps_r__shrubs != 0;
         Fbox around;
-        around.set(L.cam, L.cam);
-        around.grow(rain_r);
+        around.set(mid, mid);
+        around.grow(Fvector{half, 1000.f, half});
         for_cells(P, around, [&](const Cell& cell) {
-            if (box_distance(cell.box, L.cam) > rain_r)
-                return;
             for (u32 k = cell.first; k < cell.first + cell.count; ++k)
             {
                 const u32 i = P.cell_items[k];
                 if (P.instances[i].bush && !bushes)
                     continue;
-                if (P.instances[i].bound.P.distance_to_xz(L.cam) <= rain_r + P.instances[i].bound.R && record_room(P, i))
+                if (over(P.instances[i].bound.P, P.instances[i].bound.R) && record_room(P, i))
                     P.rain(i);
             }
         });
@@ -1399,7 +1401,7 @@ void pass_light(u32 pass, Fvector& sun, float& texel)
     sun = g.latch.sun;
     if (pass == kRainPass)
     {
-        texel = 2.f * rain_reach() / float(std::max(u32(RImplementation.o.rain_smapsize), 64u));
+        texel = 2.f * RImplementation.r_rain.square.half / float(std::max(u32(RImplementation.o.rain_smapsize), 64u));
         sun.set(0.f, 1.f, 0.f);
     }
     else if (pass)
@@ -1493,6 +1495,8 @@ void bend_dispatch(CBackend& cmd, u32 first, u32 count)
     cmd.set_States(S.state);
     cmd.set_CS(S.cs);
     cmd.set_Constants(S.constants);
+    if (S.T)
+        cmd.set_Textures(S.T);
     const u32 gx = std::min(count, 32768u), gy = (count + gx - 1) / gx;
     cmd.set_c("da_plant_jobs0", float(first), float(count), float(gx), 0.f);
     set_bend(cmd);

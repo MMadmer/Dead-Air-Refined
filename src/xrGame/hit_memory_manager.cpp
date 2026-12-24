@@ -19,7 +19,6 @@
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
 #include "game_object_space.h"
-#include "xrEngine/profiler.h"
 #include "client_spawn_manager.h"
 #include "memory_manager.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -96,7 +95,7 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
     }
 
     object().callback(GameObject::eHit)(m_object->lua_game_object(), amount, vLocalDir,
-        smart_cast<const CGameObject*>(who)->lua_game_object(), element);
+        CGameObject::lua_game_object(who), element);
 
     Fvector direction;
     m_object->XFORM().transform_dir(direction, vLocalDir);
@@ -178,8 +177,6 @@ void CHitMemoryManager::add(const CHitObject& _hit_object)
 
 void CHitMemoryManager::update()
 {
-    START_PROFILE("Memory Manager/hits::update")
-
     clear_delayed_objects();
 
     VERIFY(m_hits);
@@ -203,7 +200,6 @@ void CHitMemoryManager::update()
             level_time = (*I).m_level_time;
         }
     }
-    STOP_PROFILE
 }
 
 void CHitMemoryManager::enable(const IGameObject* object, bool enable)

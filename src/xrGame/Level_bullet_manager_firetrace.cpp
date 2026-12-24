@@ -182,7 +182,8 @@ void CBulletManager::FlownPast(SBullet& bullet, const Fvector& start, const Fvec
         const Fvector point = along(start, direction, person.distance);
         // One whine a bullet is enough for the others; the actor always hears his.
         if (person.actor || !bullet.whined)
-            m_Whines.push_back({ point, bullet.shot.parent_id, bullet.shot.hit_type });
+            m_Whines.push_back(
+                { point, bullet.shot.volley, bullet.shot.parent_id, person.id, bullet.shot.hit_type });
         bullet.whined = true;
         da_ai_sense_queue_near_miss(bullet.shot.parent_id, person.id, point, direction);
     }
@@ -220,10 +221,7 @@ bool CBulletManager::StrikeObject(SBullet& bullet, const combat::Chord& chord, c
 
     const u16 material = kinematics->LL_GetData(part).game_mtl_idx;
     const combat::Surface surface = surface_of(material);
-    Fvector normal;
-    CCF_Skeleton* form = smart_cast<CCF_Skeleton*>(contact.object->GetCForm());
-    if (!form || !form->_ElementNormal(part, point, normal))
-        normal.invert(direction);
+    const Fvector normal = shape_normal(*contact.object, part, point, direction);
 
     const combat::Strike strike = combat::strike(bullet.bullet, direction, bullet.speed, normal, surface,
         { m_fCollisionEnergyMin, m_fCollisionEnergyMax }, bullet.random);
@@ -361,15 +359,23 @@ void CBulletManager::PlayExplodePS(const Fmatrix& xf)
     GamePersistent().ps_schedule_play(ps);
 }
 
-void CBulletManager::PlayRicochetSound(const SImpact& impact)
+void CBulletManager::PlaySoundAt(ref_sound sound, u16 parent_id, const Fvector& point, float loudness)
+{
+    sound.play_at_pos(Level().Objects.net_Find(parent_id), point);
+    if (loudness != 1.f)
+        sound.set_volume(loudness);
+}
+
+void CBulletManager::PlayRicochetSound(const SImpact& impact, float loudness)
 {
     if (m_RicochetSounds.empty() || impact.shot.hit_type != ALife::eHitTypeFireWound)
         return;
-    ref_sound sound = m_RicochetSounds[Random.randI(0, m_RicochetSounds.size())];
-    sound.play_at_pos(Level().Objects.net_Find(impact.shot.parent_id), impact.point);
+    PlaySoundAt(
+        m_RicochetSounds[Random.randI(0, m_RicochetSounds.size())], impact.shot.parent_id, impact.point, loudness);
 }
 
-void CBulletManager::FireShotmark(const SImpact& impact, IGameObject* object, bool ShowMark /*= true*/)
+void CBulletManager::FireShotmark(
+    const SImpact& impact, IGameObject* object, const combat::ImpactShow& show, bool ShowMark /*= true*/)
 {
     const SShot& shot = impact.shot;
     const Fvector& vEnd = impact.point;
@@ -396,12 +402,12 @@ void CBulletManager::FireShotmark(const SImpact& impact, IGameObject* object, bo
                 da_ice_bullet_hit(vEnd, on_ice);
             // Water is water: the liquid material of a lake or a river as much as the rain
             // puddle - the same ring, the same splash pair.
-            if (!on_ice && (tgt->Flags.test(SGameMtl::flLiquid) || water.PuddleAt(vEnd, impact.normal.y) > wcfg.mask_threshold))
+            if (!on_ice && (tgt->Flags.test(SGameMtl::flLiquid) || env::frame().PuddleAt(vEnd, impact.normal.y) > wcfg.mask_threshold))
             {
                 static const u16 water_idx = GMLib.GetMaterialIdx(wcfg.material.c_str());
                 if (water_idx != u16(GAMEMTL_NONE_IDX))
                     mtl_pair = GMLib.GetMaterialPairByIndices(shot.material_idx, water_idx);
-                if (!through_ice)
+                if (!through_ice && show.dust)
                     g_pGamePersistent->Environment().water.Ring(vEnd, wcfg.ring_radius_bullet);
             }
         }
@@ -417,9 +423,6 @@ void CBulletManager::FireShotmark(const SImpact& impact, IGameObject* object, bo
         // XXX: review
         // на текущем актере отметок не ставим
         if (Level().CurrentEntity() && Level().CurrentEntity()->ID() == object->ID())
-            return;
-
-        if (object->renderable_HUD())
             return;
 
         // A creature takes marks where the player asks for them, a thing always.
@@ -447,11 +450,12 @@ void CBulletManager::FireShotmark(const SImpact& impact, IGameObject* object, bo
     }
 
     //проиграть звук
-    if (ShowMark && mtl_pair && !mtl_pair->CollideSounds.empty())
-    {
-        ref_sound sound = mtl_pair->CollideSounds[::Random.randI(0, mtl_pair->CollideSounds.size())];
-        sound.play_at_pos(Level().Objects.net_Find(shot.parent_id), vEnd);
-    }
+    if (show.loudness > 0.f && ShowMark && mtl_pair && !mtl_pair->CollideSounds.empty())
+        PlaySoundAt(mtl_pair->CollideSounds[::Random.randI(0, mtl_pair->CollideSounds.size())], shot.parent_id, vEnd,
+            show.loudness);
+
+    if (!show.dust)
+        return;
 
     LPCSTR ps_name = (!mtl_pair || mtl_pair->CollideParticles.empty()) ?
         nullptr :
@@ -485,7 +489,7 @@ void CBulletManager::FireShotmark(const SImpact& impact, IGameObject* object, bo
     }
 }
 
-void CBulletManager::ObjectHit(const SImpact& impact, IGameObject& object)
+void CBulletManager::ObjectHit(const SImpact& impact, IGameObject& object, const combat::ImpactShow& show)
 {
     CEntity* entity = smart_cast<CEntity*>(&object);
     if (entity && !entity->in_solid_state())
@@ -496,7 +500,7 @@ void CBulletManager::ObjectHit(const SImpact& impact, IGameObject& object)
         return;
 
     CBaseMonster* monster = smart_cast<CBaseMonster*>(&object);
-    FireShotmark(impact, &object, !monster || monster->need_shotmark());
+    FireShotmark(impact, &object, show, !monster || monster->need_shotmark());
 
     // The place of the hit in the space of the bone.
     VERIFY3(kinematics->LL_GetBoneVisible(u16(impact.element)), object.cNameVisual().c_str(),
@@ -508,12 +512,7 @@ void CBulletManager::ObjectHit(const SImpact& impact, IGameObject& object)
     Fvector direction = impact.direction;
     SHit Hit = SHit(impact.power, direction, nullptr, u16(impact.element), point, impact.impulse,
         impact.shot.hit_type, impact.armor_piercing, impact.shot.aimed);
-    Hit.GenHeader(GE_HIT, object.ID());
     Hit.whoID = impact.shot.parent_id;
     Hit.weaponID = impact.shot.weapon_id;
-    Hit.BulletID = impact.shot.id;
-
-    NET_Packet np;
-    Hit.Write_Packet(np);
-    CGameObject::u_EventSend(np);
+    Level().Post(GameEvent::Hit(object.ID(), Hit));
 }

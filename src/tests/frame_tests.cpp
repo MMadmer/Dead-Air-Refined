@@ -148,13 +148,15 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Schedule: scheduler", "Schedule: ambience",
         "Objects: world",
         "Physics: physics",
+        "PostPhysics: debris", "PostPhysics: surface contacts", "PostPhysics: light fixtures",
         "Camera: listener",
         "Interface: main menu", "Interface: game interface", "Interface: windows", "Interface: loading screen",
-        "Interface: editor", "Interface: view",
+        "Interface: editor", "Interface: view", "Interface: particles",
+        "Pose: poses",
         "Render: picture",
-        "Beside: offline life", "Beside: sight", "Beside: creatures", "Beside: bullets",
-        "Beside: level sounds", "Beside: network", "Beside: sound",
-        "End: frame bench",
+        "Beside: sight", "Beside: creatures", "Beside: bullets", "Beside: level sounds",
+        "Beside: offline life", "Beside: network", "Beside: sound",
+        "End: frame bench", "End: late motion ends",
     };
     const std::span<const Schedule::Entry> entries = schedule.entries();
     CHECK(entries.size() == std::size(expected), "%zu", entries.size());

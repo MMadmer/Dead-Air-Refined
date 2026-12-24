@@ -14,7 +14,6 @@
 #include "xrEngine/xr_object.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
-#include "xrEngine/profiler.h"
 #include "sound_collection_storage.h"
 #include "Common/object_broker.h"
 
@@ -22,7 +21,6 @@ CSoundPlayer::CSoundPlayer(IGameObject* object)
 {
     VERIFY(object);
     m_object = object;
-    seed(u32(CPU::QPC() & 0xffffffff));
     m_sound_prefix = "";
 }
 
@@ -113,10 +111,8 @@ bool CSoundPlayer::check_sound_legacy(u32 internal_type) const
 
 void CSoundPlayer::update(float time_delta)
 {
-    START_PROFILE("Sound Player")
     remove_inappropriate_sounds(m_sound_mask);
     update_playing_sounds();
-    STOP_PROFILE
 }
 
 void CSoundPlayer::remove_inappropriate_sounds(u32 sound_mask)
@@ -205,7 +201,7 @@ void CSoundPlayer::play(
     u32 random_time = 0;
 
     if (max_start_time)
-        random_time = (max_start_time > min_start_time) ? random(max_start_time - min_start_time) + min_start_time :
+        random_time = (max_start_time > min_start_time) ? Random.randI(max_start_time - min_start_time) + min_start_time :
                                                           max_start_time;
 
     sound_single.m_start_time = Device.dwTimeGlobal + random_time;
@@ -213,7 +209,7 @@ void CSoundPlayer::play(
     random_time = 0;
     if (max_stop_time)
         random_time =
-            (max_stop_time > min_stop_time) ? random(max_stop_time - min_stop_time) + min_stop_time : max_stop_time;
+            (max_stop_time > min_stop_time) ? Random.randI(max_stop_time - min_stop_time) + min_stop_time : max_stop_time;
 
     sound_single.m_stop_time =
         sound_single.m_start_time + iFloor(sound_single.m_sound->get_length_sec() * 1000.0f) + random_time;
@@ -234,7 +230,6 @@ IC Fvector CSoundPlayer::compute_sound_point(const CSoundSingle& sound)
 CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& params)
     : m_last_sound_id(u32(-1))
 {
-    seed(u32(CPU::QPC() & 0xffffffff));
     m_sounds.clear();
     for (int j = 0, N = _GetItemCount(params.m_sound_prefix.c_str()); j < N; ++j)
     {
@@ -292,14 +287,14 @@ const ref_sound& CSoundPlayer::CSoundCollection::random(u32 id)
 
     if (m_sounds.size() <= 2)
     {
-        m_last_sound_id = CRandom32::random(m_sounds.size());
+        m_last_sound_id = Random.randI(s32(m_sounds.size()));
         return (*m_sounds[m_last_sound_id]);
     }
 
     u32 result;
     do
     {
-        result = CRandom32::random(m_sounds.size());
+        result = Random.randI(s32(m_sounds.size()));
     } while (result == m_last_sound_id);
 
     m_last_sound_id = result;

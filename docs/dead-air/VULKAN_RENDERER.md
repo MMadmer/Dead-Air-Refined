@@ -776,9 +776,9 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
 - **A part that rides one bone** is not skinned: its vertices are drawn as they are with the bone's matrix in the world,
   and the rays instance its structure with it.
 - **The pose.** `CKinematics::skin_pose()` holds the bones of this frame and of the previous one, copied when the
-  first view of the frame asks for the skeleton; `CalculateBones` invalidates them, and a skeleton posed again within
-  the frame is skinned again. A skeleton the last frame did not draw, and every one after a history reset, moves from
-  where it stands.
+  first view of the frame asks for the skeleton. They are the pose the frame publishes (`ENGINE_ARCHITECTURE.md`,
+  section 3), which stands still until the picture is done; a pose made again invalidates them. A skeleton the last
+  frame did not draw, and every one after a history reset, moves from where it stands.
 - **The claim.** A view that lists a part (`insert_dynamic`, `insert_static`, the rays' collection) claims its place
   among the frame's vertices (`skinning_place`): any thread, one lock on the first claim of a pose, none after. Every
   view gets the same place. The places are cut from chunks of 128 thousand vertices, made when the frame needs them
@@ -794,9 +794,50 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
   through its `SKIN_0` branch. A mod's `skin.h` that unpacks quantised positions (`ResourceManager::CompatibilityCheck`)
   gets the position and the texture coordinates quantised as it expects.
 - **Not here.** Linear blending is what the game's models were weighted for; dual quaternions would change their
-  shapes. A mark on a body holds on to the bones it was made on (section 19) and needs no vertices.
+  shapes. A mark on a body holds on to the bones it was made on (section 20) and needs no vertices.
 
-## 18. The surface of a pixel
+## 18. What a view sees (1.7.0)
+
+The main view, the sun's cascades, the rain's map and every lamp's face walk the scene the same way
+(`R_dsgraph_structure::build_subspace`), each in a context of its own and beside the others.
+
+- **An object tells what it shows once a frame** (`SceneProxy`, `xrEngine/IRenderable.h`). `renderable_Parts` lists the
+  visuals with their matrices: a model, the weapon in its hands, its gear. The first view that reaches the object asks
+  it, whichever thread that is, the others wait for that and read the same list; so do the rays. An object brings its
+  transforms and its effects up to the frame there, and does nothing else: being asked is not being seen.
+- **`renderable_Drawn`** is what an object does because a view draws it (it is updated every frame from then on, a
+  weapon lights its muzzle flash). It comes once a frame, from the first view that draws the object.
+- **A part's flags**: `Ghost` casts a shadow and is not seen, `Unshadowed` is seen and casts none, `Hands` goes through
+  the first person's own projection and depth.
+- **The first person** is not in the spatial index. `CCustomHUD::Tell_Scene` lists its parts on the main thread before
+  any view is walked: the body under the player's eyes, the hands with what they hold, the casters of his shadow in the
+  world. The views take them by hand.
+- **An object is in every sector its sphere reaches into** (`SpatialData::place`, `R_dsgraph_structure::find_place`,
+  `Render/SectorVolume.h`), and a view that reached any of them sees it. Two sectors are the beginning: the one a ray
+  finds under the object's point, and the one its way led into through the portals, which a ray through a gap in a floor
+  does not change; from them the set grows through every portal the sphere touches. What stands under the open sky is in
+  the level's largest sector too. A set of more than seven sectors is all of them. The sectors of what moved are found
+  once a frame before the views (`refresh_sectors`), with rays only for what moved a quarter of a metre or passed a
+  portal.
+- **A lamp's face** starts its walk in the sector under the lamp. A lamp whose light the main view does not show has no
+  face to draw: the depth of the frames before tells (`LIGHT_VOLUMES.md`, section 9).
+- **The level's own geometry is flat** (`Render/StaticScene.h`, `CRender::Statics`): the leaves of every sector's tree in
+  the order of the tree, sixty-four to a group, their spheres and boxes side by side (`Render/LeafGroup.h`). A leaf
+  decides alone; no hierarchy above it is asked. A tree with an impostor (`FLOD`) is one leaf with a list of its parts.
+- **The draw distance is measured once a frame for all views** (`StaticScene::frame`, from the player's camera): the
+  distance a leaf's volume is worth (`r__optimize_static_geom`) and its size on the screen, with a dead
+  band of 15 % for one that is drawn. The verdict is a bit per leaf; the main view also shows the leaves on their way in
+  or out (`r__fade_time`).
+- **A view reads the groups of the sectors it reached** (`R_dsgraph_structure::add_statics`): the group's box against the
+  planes of an opening, then four leaves at a time against the planes the group crosses, the verdicts of all openings
+  into one mask; what is left meets the occlusion raster in the main view (the group first, then the leaf) and goes into
+  the lists. A leaf comes once, however many openings show it.
+- **Whoever edits a sector's tree says so** (`StaticScene::outdate`): a piece of the level that comes or goes, the plants
+  and the reeds that stand in for the stock ones, the registry of the GPU-driven trees. The next frame takes the trees in
+  again, and a leaf that stayed keeps its verdict and its passage. A skeleton or a particle system in a sector's tree is
+  not static and is left out with a line in the log.
+
+## 19. The surface of a pixel
 
 - **The normal** is octahedral in the two half floats of the position target's xy (`gbuffer_pack.h`,
   `gbuf_pack_normal` / `gbuf_unpack_normal`; four at once for a gather: `gbuf_unpack_normal_z`), its pole on the axis to
@@ -815,7 +856,7 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
   to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
   projection for it. Under MSAA there is no copy and every function returns the stored depth.
 
-## 19. Marks
+## 20. Marks
 
 Bullet holes, blood and scorch are boxes that project a picture onto what the G-buffer holds inside them
 (`da_decals.cpp`; the records without the renderer: `da_decal_marks.h`). They are drawn after the scene's geometry and

@@ -9,7 +9,8 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "game_object_space.h"
 #include "script_game_object.h"
-#include "xrEngine/LightAnimLibrary.h"
+#include "xrEngine/Environment.h"
+#include "xrEngine/IGame_Persistent.h"
 #include "xrUICore/ui_base.h"
 #include "xrCommon/xr_hash_map.h"
 
@@ -25,9 +26,6 @@ namespace
 // Runtime-only configuration keeps helicopter serialization and ABI unchanged.
 struct HelicopterConfig
 {
-    shared_str lightTexture;
-    float lightAngle{};
-    bool lightVolumetric{};
     ref_sound explosionSound;
 };
 
@@ -37,8 +35,6 @@ xr_flat_hash_map<const CHelicopter*, HelicopterConfig> helicopterConfigs;
 CHelicopter::CHelicopter()
 {
     m_pParticle = nullptr;
-    m_light_render = nullptr;
-    m_lanim = nullptr;
 
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
@@ -100,6 +96,7 @@ void CHelicopter::Load(LPCSTR section)
     m_body.Load(section);
     m_enemy.Load(section);
 
+    m_rotor_radius = pSettings->read_if_exists<float>(section, "rotor_radius", 8.6f);
     m_death_ang_vel = pSettings->r_fvector3(section, "death_angular_vel");
     m_death_lin_vel_k = pSettings->r_float(section, "death_lin_vel_koeff");
 
@@ -128,24 +125,13 @@ void CHelicopter::Load(LPCSTR section)
     m_syncronize_rocket = !!pSettings->r_bool(section, "syncronize_rocket");
     m_barrel_dir_tolerance = pSettings->r_float(section, "barrel_dir_tolerance");
 
-    // lighting & sounds
     m_smoke_particle = pSettings->r_string(section, "smoke_particle");
 
-    m_light_range = pSettings->r_float(section, "light_range");
-    m_light_brightness = pSettings->r_float(section, "light_brightness");
-
     HelicopterConfig& config = helicopterConfigs[this];
-    config.lightAngle = pSettings->r_float(section, "light_angle");
-    config.lightVolumetric = pSettings->r_bool(section, "light_volumetric");
-    config.lightTexture = pSettings->r_string(section, "light_texture");
     config.explosionSound.destroy();
     config.explosionSound.create(pSettings->r_string(section, "explode_sound"), st_Effect, sg_SourceType);
 
-    m_light_color = pSettings->r_fcolor(section, "light_color");
-    m_light_color.a = 1.f;
-    m_light_color.mul_rgb(m_light_brightness);
-    LPCSTR lanim = pSettings->r_string(section, "light_color_animmator");
-    m_lanim = LALib.FindItem(lanim);
+    m_magic_angle = pSettings->r_float(section, "magic_angle");
 }
 
 void CHelicopter::reload(LPCSTR section) { inherited::reload(section); }
@@ -160,7 +146,6 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     SetfHealth(100.0f);
     setState(CHelicopter::eAlive);
     m_flame_started = false;
-    m_light_started = false;
     m_exploded = false;
     m_ready_explode = false;
     m_dead = false;
@@ -189,7 +174,9 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     m_right_rocket_bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "right_rocket_bone"));
 
     m_smoke_bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "smoke_bone"));
-    m_light_bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "light_bone"));
+    m_searchlight.create(IRender_Light::SPOT, cNameSect_str());
+    m_searchlight.main.bone = K->LL_BoneID(pUserData->r_string("helicopter_definition", "light_bone"));
+    m_searchlight.follow(*this, true);
 
     CExplosive::Load(pUserData, "explosion");
     CExplosive::SetInitiator(ID());
@@ -249,18 +236,6 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     m_stepRemains = 0.0f;
     m_stepped = false;
 
-    // lighting
-    m_light_render = GEnv.Render->light_create();
-    const auto config = helicopterConfigs.find(this);
-    VERIFY(config != helicopterConfigs.end());
-    m_light_render->set_shadow(true);
-    m_light_render->set_type(IRender_Light::SPOT);
-    m_light_render->set_range(m_light_range);
-    m_light_render->set_color(m_light_color);
-    m_light_render->set_cone(config->second.lightAngle);
-    m_light_render->set_volumetric(config->second.lightVolumetric);
-    m_light_render->set_texture(config->second.lightTexture.c_str());
-
     if (g_Alive())
         processing_activate();
     TurnEngineSound(false);
@@ -287,7 +262,7 @@ void CHelicopter::net_Destroy()
     if (config != helicopterConfigs.end() && config->second.explosionSound._feedback())
         config->second.explosionSound.stop();
     CParticlesObject::Destroy(m_pParticle);
-    m_light_render.destroy();
+    m_searchlight.destroy();
     m_movement.net_Destroy();
 #ifdef DEBUG
     Device.overlays.Remove(this);
@@ -336,8 +311,7 @@ void CHelicopter::MoveStep()
         dir.getHP(desired_H, desired_P);
         float speed_ = std::min(m_movement.GetSpeedInDestPoint(), GetMaxVelocity());
 
-        static float ang = pSettings->r_float(cNameSect(), "magic_angle");
-        if (m_movement.curLinearSpeed > GetMaxVelocity() || angle_difference(m_movement.currPathH, desired_H) > ang)
+        if (m_movement.curLinearSpeed > GetMaxVelocity() || angle_difference(m_movement.currPathH, desired_H) > m_magic_angle)
             m_movement.curLinearAcc = -m_movement.LinearAcc_bk;
         else
             m_movement.curLinearAcc = GetCurrAcc(
@@ -471,9 +445,36 @@ void CHelicopter::UpdateCL()
     // weapon
     UpdateWeapons();
     UpdateHeliParticles();
+    UpdateRotorWash();
 
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     K->CalculateBones();
+}
+
+void CHelicopter::UpdateRotorWash()
+{
+    const Fvector& pos = XFORM().c;
+    if (m_rotor_radius <= 0.f || pos.distance_to_sqr(Device.vCameraPosition) > _sqr(200.f))
+        return;
+    // Past this height the wash has spread to a breeze.
+    const float highest = 8.f * m_rotor_radius;
+    if (m_rotor_stamp < 0.f || Device.fTimeGlobal - m_rotor_stamp > 0.25f)
+    {
+        m_rotor_stamp = Device.fTimeGlobal;
+        collide::rq_result ground;
+        const bool hit = Level().ObjectSpace.RayPick(pos, {0.f, -1.f, 0.f}, highest, collide::rqtStatic, ground, nullptr);
+        m_rotor_height = hit ? ground.range : -1.f;
+    }
+    if (m_rotor_height < 0.f)
+        return;
+    env::WindSource wash;
+    wash.shape = env::WindSource::Shape::downwash;
+    wash.pos = pos;
+    wash.radius = m_rotor_radius;
+    wash.height = m_rotor_height;
+    wash.strength = 1.6f;
+    wash.rise = wash.fall = 0.5f;
+    g_pGamePersistent->Environment().wind.Hold(ID() + 1u, wash);
 }
 
 void CHelicopter::shedule_Update(u32 time_delta)

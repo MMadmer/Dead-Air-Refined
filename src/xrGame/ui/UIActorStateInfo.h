@@ -69,7 +69,6 @@ public:
     void init_from_xml(CUIXml& xml);
     void init_from_xml(CUIXml& xml, LPCSTR path);
     void UpdateActorInfo(CInventoryOwner* owner);
-    void UpdateHitZone();
 
     void Draw() override;
     void Show(bool status) override;

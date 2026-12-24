@@ -87,15 +87,8 @@ void CPsyDogAura::update_schedule()
             m_time_phantom_saw_actor = time();
         else
         {
-            ENEMIES_MAP::const_iterator I = (*it)->EnemyMemory.get_memory().begin();
-            ENEMIES_MAP::const_iterator E = (*it)->EnemyMemory.get_memory().end();
-            for (; I != E; ++I)
-            {
-                if (I->first == m_actor)
-                {
-                    m_time_phantom_saw_actor = _max(m_time_phantom_saw_actor, I->second.time);
-                }
-            }
+            if (const Perception::Belief* belief = (*it)->EnemyMemory.belief(m_actor->ID()))
+                m_time_phantom_saw_actor = _max(m_time_phantom_saw_actor, belief->e.t_observed);
         }
 
         if (m_time_phantom_saw_actor == time())

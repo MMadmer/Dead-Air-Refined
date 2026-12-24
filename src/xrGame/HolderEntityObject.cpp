@@ -126,11 +126,6 @@ void CHolderEntityObject::cam_Update(float dt, float fov)
     Level().Cameras().UpdateFromCamera(Camera());
 }
 
-void CHolderEntityObject::renderable_Render(u32 context_id, IRenderable* root)
-{
-    inheritedPH::renderable_Render(context_id, root);
-}
-
 void CHolderEntityObject::Action(u16 id, u32 flags)
 {
     inheritedHolder::Action(id, flags);
@@ -152,58 +147,4 @@ void CHolderEntityObject::detach_Actor()
 {
     inheritedHolder::detach_Actor();
     ResetBoneCallbacks();
-}
-
-void CHolderEntityObject::OnMouseMove(int dx, int dy)
-{
-    CCameraBase* C = camera;
-    float scale = (C->f_fov / g_fov) * psMouseSens * psMouseSensScale / 50.f;
-    if (dx)
-    {
-        const float d = float(dx) * scale;
-        C->Move((d < 0) ? kLEFT : kRIGHT, _abs(d));
-    }
-    if (dy)
-    {
-        const float d = ((psMouseInvert.test(1)) ? -1 : 1) * float(dy) * scale * 3.f / 4.f;
-        C->Move((d > 0) ? kUP : kDOWN, _abs(d));
-    }
-}
-
-void CHolderEntityObject::OnKeyboardPress(int dik)
-{
-    switch (dik)
-    {
-    case kWPN_FIRE:
-        break;
-    }
-}
-
-void CHolderEntityObject::OnKeyboardRelease(int dik)
-{
-    switch (dik)
-    {
-    case kWPN_FIRE:
-        break;
-    }
-}
-
-void CHolderEntityObject::OnKeyboardHold(int dik)
-{
-}
-
-void CHolderEntityObject::OnControllerPress(int cmd, const ControllerAxisState& state)
-{
-}
-
-void CHolderEntityObject::OnControllerRelease(int cmd, const ControllerAxisState& state)
-{
-}
-
-void CHolderEntityObject::OnControllerHold(int cmd, const ControllerAxisState& state)
-{
-}
-
-void CHolderEntityObject::OnControllerAttitudeChange(Fvector change)
-{
 }

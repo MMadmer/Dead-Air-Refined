@@ -1,306 +1,113 @@
-//---------------------------------------------------------------------------
 #include "stdafx.h"
-#pragma hdrstop
 
 #include "LightAnimLibrary.h"
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 #include "xrScriptEngine/script_space.hpp"
 
-//---------------------------------------------------------------------------
-#define LANIM_VERSION 0x0001
-//---------------------------------------------------------------------------
-#define CHUNK_VERSION 0x0000
-#define CHUNK_ITEM_LIST 0x0001
-//---------------------------------------------------------------------------
-#define CHUNK_ITEM_COMMON 0x0001
-#define CHUNK_ITEM_KEYS 0x0002
-//---------------------------------------------------------------------------
+namespace
+{
+constexpr u32 CHUNK_VERSION = 0x0000;
+constexpr u32 CHUNK_ITEM_LIST = 0x0001;
+constexpr u32 CHUNK_ITEM_COMMON = 0x0001;
+constexpr u32 CHUNK_ITEM_KEYS = 0x0002;
+} // namespace
 
 ELightAnimLibrary LALib;
 
-CLAItem::CLAItem()
-{
-    fFPS = 15.f;
-    iFrameCount = 1;
-}
-
-void CLAItem::InitDefault() { Keys[0] = 0x00000000; }
-void CLAItem::Load(IReader& F)
+void CLAItem::Load(IReader& F, u16 version)
 {
     R_ASSERT(F.find_chunk(CHUNK_ITEM_COMMON));
     F.r_stringZ(cName);
-    fFPS = F.r_float();
-    iFrameCount = F.r_u32();
+    const float fps = F.r_float();
+    const u32 frames = F.r_u32();
 
-    int key_cnt, key;
+    KeyMap keys;
     R_ASSERT(F.find_chunk(CHUNK_ITEM_KEYS));
-    key_cnt = F.r_u32();
-    for (int i = 0; i < key_cnt; i++)
+    for (u32 count = F.r_u32(); count; --count)
     {
-        key = F.r_u32();
-        Keys[key] = F.r_u32();
+        const int frame = F.r_u32();
+        const u32 color = F.r_u32();
+        keys[frame] = version ? color : subst_alpha(bgr2rgb(color), color_get_A(color));
     }
+    Bake(fps, frames, keys);
 }
 
-void CLAItem::Save(IWriter& F)
+void CLAItem::Bake(float fps, u32 frames, const KeyMap& keys)
 {
-    F.open_chunk(CHUNK_ITEM_COMMON);
-    F.w_stringZ(cName);
-    F.w_float(fFPS);
-    F.w_u32(iFrameCount);
-    F.close_chunk();
-
-    F.open_chunk(CHUNK_ITEM_KEYS);
-    F.w_u32(Keys.size());
-    for (auto& k : Keys)
-    {
-        F.w_u32(k.first);
-        F.w_u32(k.second);
-    }
-    F.close_chunk();
-}
-
-void CLAItem::InsertKey(int frame, u32 color)
-{
-    R_ASSERT(frame <= iFrameCount);
-    Keys[frame] = color;
-}
-
-void CLAItem::DeleteKey(int frame)
-{
-    R_ASSERT(frame <= iFrameCount);
-    if (0 == frame)
+    m_fps = fps > 0.f ? fps : 15.f;
+    m_frames.assign(std::max(frames, 1u), Frame{});
+    if (keys.empty())
         return;
-    auto it = Keys.find(frame);
-    if (it != Keys.end())
-        Keys.erase(it);
-}
 
-void CLAItem::MoveKey(int from, int to)
-{
-    R_ASSERT(from <= iFrameCount);
-    R_ASSERT(to <= iFrameCount);
-    auto it = Keys.find(from);
-    if (it != Keys.end())
+    auto next = keys.begin();
+    for (int frame = 0; frame < int(m_frames.size()); ++frame)
     {
-        Keys[to] = it->second;
-        Keys.erase(it);
-    }
-}
-
-void CLAItem::Resize(int new_len)
-{
-    VERIFY((new_len >= 1));
-    if (new_len != iFrameCount)
-    {
-        if (new_len > iFrameCount)
-        {
-            int old_len = iFrameCount;
-            iFrameCount = new_len;
-            MoveKey(old_len, new_len);
-        }
+        while (next != keys.end() && next->first <= frame)
+            ++next;
+        const auto& [from, color] = next == keys.begin() ? *next : *std::prev(next);
+        if (from == frame || next == keys.begin() || next == keys.end())
+            m_frames[frame].color = color;
         else
-        {
-            auto I = Keys.upper_bound(new_len - 1);
-            if (I != Keys.end())
-                Keys.erase(I, Keys.end());
-            iFrameCount = new_len;
-        }
+            m_frames[frame].color =
+                Fcolor().lerp(color, next->second, float(frame - from) / float(next->first - from)).get();
     }
-}
 
-u32 CLAItem::InterpolateRGB(int frame)
-{
-    R_ASSERT(frame <= iFrameCount);
-
-    auto A = Keys.find(frame);
-    auto B = Keys.end();
-    if (A != Keys.end()) // ключ - возвращаем цвет ключа
-        return A->second;
-    else // не ключ
+    for (int frame = 0; frame < int(m_frames.size()); ++frame)
     {
-        B = Keys.upper_bound(frame); // ищем следующий ключ
-        if (B == Keys.end()) // если его нет вернем цвет последнего ключа
-        {
-            --B;
-            return B->second;
-        }
-        A = B; // иначе в A занесем предыдущий ключ
-        --A;
-    }
-
-    R_ASSERT(Keys.size() > 1);
-
-    // интерполируем цвет
-    Fcolor c0 = A->second;
-    Fcolor c1 = B->second;
-
-    const float a0 = static_cast<float>(A->first);
-    const float a1 = static_cast<float>(B->first);
-    const float t = float(frame - a0) / float(a1 - a0);
-
-    return c0.lerp(c0, c1, t).get();
-}
-
-u32 CLAItem::InterpolateBGR(int frame)
-{
-    u32 c = InterpolateRGB(frame);
-    return color_rgba(color_get_B(c), color_get_G(c), color_get_R(c), color_get_A(c));
-}
-
-u32 CLAItem::CalculateRGB(float T, int& frame)
-{
-    frame = iFloor(fmodf(T, float(iFrameCount) / fFPS) * fFPS);
-    return InterpolateRGB(frame);
-}
-
-u32 CLAItem::CalculateBGR(float T, int& frame)
-{
-    frame = iFloor(fmodf(T, float(iFrameCount) / fFPS) * fFPS);
-    return InterpolateBGR(frame);
-}
-
-int CLAItem::PrevKeyFrame(int frame)
-{
-    auto A = Keys.lower_bound(frame);
-    if (A != Keys.end())
-    {
-        auto B = A;
-        --B;
-        if (B != Keys.end())
-            return B->first;
-        return A->first;
-    }
-    else
-    {
-        return Keys.rbegin()->first;
+        const bool jumps = frame + 1 == int(m_frames.size()) || (keys.contains(frame) && keys.contains(frame + 1));
+        m_frames[frame].next = m_frames[jumps ? frame : frame + 1].color;
     }
 }
 
-int CLAItem::NextKeyFrame(int frame)
+float CLAItem::FrameAt(float seconds) const { return fmodf(std::max(seconds, 0.f), Length_sec()) * m_fps; }
+
+Fcolor CLAItem::Blend(float frame) const
 {
-    auto A = Keys.upper_bound(frame);
-    if (A != Keys.end())
-    {
-        return A->first;
-    }
-    else
-    {
-        return Keys.rbegin()->first;
-    }
+    const size_t whole = std::min(size_t(std::max(frame, 0.f)), m_frames.size() - 1);
+    const Frame& at = m_frames[whole];
+    return Fcolor().lerp(at.color, at.next, std::clamp(frame - float(whole), 0.f, 1.f));
 }
 
-//------------------------------------------------------------------------------
-// Library
-//------------------------------------------------------------------------------
-ELightAnimLibrary::ELightAnimLibrary() {}
-ELightAnimLibrary::~ELightAnimLibrary() {}
-void ELightAnimLibrary::OnCreate() { Load(); }
-void ELightAnimLibrary::OnDestroy() { Unload(); }
-void ELightAnimLibrary::Unload()
+u32 CLAItem::Bytes(float frame) const
 {
-    for (auto& la : Items)
-        xr_delete(la);
-    Items.clear();
+    const Fcolor color = Blend(frame);
+    const auto byte = [](float share) { return u32(share * 255.f + 0.5f); };
+    return color_rgba(byte(color.r), byte(color.g), byte(color.b), byte(color.a));
 }
 
-void ELightAnimLibrary::Load()
+void ELightAnimLibrary::OnCreate()
 {
     string_path fn;
     FS.update_path(fn, _game_data_, "lanims.xr");
     IReader* fs = FS.r_open(fn);
-    if (fs)
+    if (!fs)
+        return;
+
+    const u16 version = fs->find_chunk(CHUNK_VERSION) ? fs->r_u16() : 0;
+    if (IReader* list = fs->open_chunk(CHUNK_ITEM_LIST))
     {
-        u16 version = 0;
-        if (fs->find_chunk(CHUNK_VERSION))
+        for (u32 id = 0; IReader* item = list->open_chunk(id); ++id)
         {
-            version = fs->r_u16();
+            m_items.emplace_back().Load(*item, version);
+            item->close();
         }
-        IReader* OBJ = fs->open_chunk(CHUNK_ITEM_LIST);
-        if (OBJ)
-        {
-            IReader* O = OBJ->open_chunk(0);
-            for (int count = 1; O; count++)
-            {
-                CLAItem* I = xr_new<CLAItem>();
-                I->Load(*O);
-                if (version == 0)
-                {
-                    for (auto& k : I->Keys)
-                        k.second = subst_alpha(bgr2rgb(k.second), color_get_A(k.second));
-                }
-                Items.push_back(I);
-                O->close();
-                O = OBJ->open_chunk(count);
-            }
-            OBJ->close();
-        }
-
-        FS.r_close(fs);
+        list->close();
     }
+    FS.r_close(fs);
 }
 
-void ELightAnimLibrary::Save()
+const CLAItem* ELightAnimLibrary::FindItem(pcstr name) const
 {
-    CMemoryWriter F;
-    F.open_chunk(CHUNK_VERSION);
-    F.w_u16(LANIM_VERSION);
-    F.close_chunk();
-    F.open_chunk(CHUNK_ITEM_LIST);
-    int count = 0;
-    for (auto& la : Items)
-    {
-        F.open_chunk(count++);
-        la->Save(F);
-        F.close_chunk();
-    }
-    F.close_chunk();
-
-    string_path fn;
-    FS.update_path(fn, _game_data_, "lanims.xr");
-
-    if (!F.save_to(fn))
-        Log("!Can't save color animations:", fn);
-}
-
-void ELightAnimLibrary::Reload()
-{
-    Unload();
-    Load();
-}
-
-LAItemIt ELightAnimLibrary::FindItemI(pcstr name)
-{
-    if (name && name[0])
-        for (LAItemIt it = Items.begin(); it != Items.end(); ++it)
-            if (0 == xr_strcmp((*it)->cName.c_str(), name))
-                return it;
-    return Items.end();
-}
-
-CLAItem* ELightAnimLibrary::FindItem(pcstr name)
-{
-    LAItemIt it = FindItemI(name);
-    return (it != Items.end()) ? *it : nullptr;
-}
-
-CLAItem* ELightAnimLibrary::AppendItem(pcstr name, CLAItem* src)
-{
-    VERIFY2(!FindItem(name), "Duplicate name found.");
-    CLAItem* I = xr_new<CLAItem>();
-    if (src)
-        *I = *src;
-    else
-        I->InitDefault();
-    I->cName = name;
-    Items.push_back(I);
-    return I;
+    if (!name || !name[0])
+        return nullptr;
+    const auto found = std::ranges::find_if(m_items, [&](const CLAItem& item) { return item.cName == name; });
+    return found != m_items.end() ? &*found : nullptr;
 }
 
 struct lanim_wrapper
 {
-    CLAItem* item = nullptr;
+    const CLAItem* item = nullptr;
 
 public:
     lanim_wrapper(pcstr name)
@@ -324,8 +131,7 @@ public:
     Fcolor calculate(float T) const
     {
         R_ASSERT1_CURE(item, { return Fcolor(0.f, 0.f, 0.f, 0.f); });
-        int frame;
-        return Fcolor(item->CalculateRGB(T, frame));
+        return item->Calculate(T);
     }
 
 private:

@@ -3,7 +3,7 @@
 The architecture of the Vulkan renderer of Dead Air Refined, the game's one renderer: the goals it
 was given a source tree of its own for in 1.7.0, the tree, its core, its shaders, images and math,
 and the gates that hold it. The renderer itself is described by `docs/dead-air/VULKAN_RENDERER.md`;
-the closed work plan is `PLAN.md`, and `INVENTORY.md` is the DirectX surface it started from.
+how the program went and what it refused is `docs/dead-air/history/VULKAN_PROGRAM.md`.
 
 ## 1. Goals
 
@@ -24,14 +24,14 @@ scenario `user_view`), the player's own `user.ltx`, 2560x1440, FXAA, no upscaler
 generation, ray tracing off (`r__rtao 0`, `r__rt_gi 0`, `r__rt_shadows 0`, `r__rt_reflections 0`). Reference hardware:
 GeForce RTX 3070 Laptop (8 GB, 100 W limit). Measured on 2026-12-08, before the work: DirectX 11 36.1 FPS, Vulkan
 33.4-34.4 FPS, both bound by the graphics card (95-100 % busy); hence G2's 43.3 FPS. Reached on 2026-12-10:
-43.1-43.5 FPS (`PLAN.md`, ledger).
+43.1-43.5 FPS.
 
 ## 2. Where it came from
 
 Until the fork of 1.7.0 `xrRender_R6.dll` was the DirectX 11 renderer's sources (`xrRender`, `xrRender_R2`,
 `xrRenderPC_R4`, `xrRenderDX11`: 301 listed files, 126,351 lines, 196 more headers) compiled with `USE_DX11`,
-`XR_VULKAN`, `XR_NATIVE` against `xrVulkan` (`src/Layers/xrRenderVK`, 21 thousand lines), a static library that
-implemented the Direct3D 11 and DXGI COM interfaces on a Vulkan 1.3 device (`INVENTORY.md` counts that surface). It
+`XR_VULKAN`, `XR_NATIVE` against `xrVulkan` (`xrRenderVK`, 21 thousand lines), a static library that
+implemented the Direct3D 11 and DXGI COM interfaces on a Vulkan 1.3 device. It
 compiled its shaders through the DXC service of `xrD3D12`, reflected their DXIL twins through the Direct3D 12
 reflection interfaces, loaded textures through DirectXTex and computed with DirectXMath; the engine's splash and its
 loading presenter created Direct3D 11 devices of their own. The fork gave it the tree of section 4; the shared tree
@@ -82,7 +82,7 @@ The shared tree (`xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`), `x
 the DirectX renderers built from the shared tree are removed (1.7.0).
 
 The classes that implement the engine's render interfaces keep the names the engine knows them by
-(`dxRenderFactory`, `dxRainRender`, `dxRender_Visual` and the like, with their files): the
+(`dxRenderFactory`, `dxEnvironmentRender`, `dxRender_Visual` and the like, with their files): the
 engine's headers befriend them by name in each renderer's namespace, and the prefix names a role, not an
 interface of DirectX. Goal G1 is about types, headers, libraries and modules; gate 1 does not count these names.
 
@@ -142,7 +142,7 @@ Zero change of behaviour; the proof was frame parity.
 ### 5.3 Step B: the parts that become Vulkan-shaped
 
 Each is a task of its own with a measurement before and after; none is taken on faith. The passes and the
-rate image are done (B1); the pipeline states were not taken, their premise did not hold (B2, `PLAN.md`).
+rate image are done (B1); the pipeline states were not taken, their premise did not hold (B2, `docs/dead-air/history/VULKAN_PROGRAM.md`).
 
 | Part | Direct3D 11 form before | Form after | Why |
 |---|---|---|---|

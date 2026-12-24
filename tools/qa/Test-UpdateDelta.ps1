@@ -5,7 +5,7 @@
 # rig's own payload with one file changed, one added and one dropped. The release mock serves it the
 # way GitHub does - the release list, a redirect to storage, ranged downloads - and the game, started
 # with -qa_update -qa_update_auto, has to find the release, read the archive's directory and
-# manifest by range, fetch only the two records it lacks, write the patch, quit into the updater
+# manifest and the update pack's index by range, fetch only what it lacks, write the patch, quit into the updater
 # and come back up on that release's file set. The rig is the version the build compiled (ProductVersion.h),
 # the release the one after it.
 #
@@ -19,6 +19,7 @@ param(
     # the rig borrows. Nothing in it is written.
     [string]$Source = "D:\Games\Dead Air",
     [string]$Rig = "D:\Games\Dead Air\_qa\updelta",
+    [string]$DeltaTool = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\GrizzlyDelta.exe"),
     [int]$Port = 8791,
     [int]$TimeoutSeconds = 240
 )
@@ -128,6 +129,9 @@ finally { Pop-Location }
 Copy-Item -LiteralPath (Join-Path $Rig ".dead-air-x64\content-manifest.txt") -Destination (Join-Path $release "Dead-Air-Refined-$nextVersion-content-manifest.txt")
 [IO.File]::WriteAllText((Join-Path $release "body.md"), "## EN`n`n## Changes`n`n* The delta test release.`n`n## RU`n`n## Изменения`n`n* Тестовый выпуск дельты.`n")
 $archiveSize = (Get-Item -LiteralPath $archive).Length
+& python (Join-Path $PSScriptRoot "..\package\update_pack.py") --tool $DeltaTool engine --archive $archive `
+    --out (Join-Path $release "Dead-Air-Refined-$nextVersion-Update.pack") | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "the update pack was not made" }
 
 # ---- the run ----------------------------------------------------------------------------------
 $mockExe = Join-Path $work "release-mock.exe"
@@ -211,11 +215,12 @@ $redirected = 0
 $refused = 0
 foreach ($line in Get-Content -LiteralPath $mockLog -ErrorAction SilentlyContinue) {
     $entry = $line | ConvertFrom-Json
-    if ($entry.path -like "*Update.zip" -and $entry.status -in 200, 206) { $served += [long]$entry.bytes }
-    if ($entry.path -like "*Update.zip" -and $entry.status -eq 302) { $redirected++ }
-    if ($entry.path -like "*Update.zip" -and $entry.status -eq 403) { $refused++ }
+    if ($entry.path -notlike "*Update.zip" -and $entry.path -notlike "*Update.pack") { continue }
+    if ($entry.status -in 200, 206) { $served += [long]$entry.bytes }
+    if ($entry.status -eq 302) { $redirected++ }
+    if ($entry.status -eq 403) { $refused++ }
 }
-Write-Host "  served $served of $archiveSize bytes of the archive, $redirected request(s) through the redirect"
+Write-Host "  served $served of $archiveSize bytes of the archive and its pack, $redirected request(s) through the redirect"
 Assert-Case "only a sliver of the archive was downloaded" ($served -gt 0 -and $served -lt $archiveSize / 50) "$served of $archiveSize"
 # The plan's reads go the long way; the download reuses the storage URL after its first request,
 # and goes back through the redirect when the mock has let that URL expire.

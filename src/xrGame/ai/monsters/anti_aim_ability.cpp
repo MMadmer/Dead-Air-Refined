@@ -56,8 +56,7 @@ void anti_aim_ability::load_from_ini(CInifile const* ini, pcstr const section)
 void anti_aim_ability::on_monster_death() { do_deactivate(); }
 bool anti_aim_ability::can_detect()
 {
-    CEntityAlive const* enemy = m_object->EnemyMan.get_enemy();
-    Fvector const self2enemy = enemy->Position() - m_object->Position();
+    Fvector const self2enemy = m_object->EnemyMan.known_position() - m_object->Position();
     Fvector const self_dir = m_object->Direction();
     float angle = angle_between_vectors(self2enemy, self_dir);
 
@@ -158,7 +157,7 @@ void anti_aim_ability::start_camera_effector()
 {
     VERIFY(!m_effector_id);
     VERIFY(m_effectors.size());
-    pcstr const effector_name = m_effectors[rand() % m_effectors.size()].c_str();
+    pcstr const effector_name = m_effectors[Random.randI(s32(m_effectors.size()))].c_str();
 
     m_effector_id = Actor()->Cameras().RequestCamEffectorId();
 

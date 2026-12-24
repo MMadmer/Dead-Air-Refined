@@ -37,14 +37,13 @@ public:
     void OnH_B_Chield() override;
     void OnH_A_Chield() override;
     void UpdateCL() override;
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override; // export to server
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;
     bool net_SaveRelevant() override { return TRUE; }
-    void renderable_Render(u32 context_id, IRenderable* root) override;
     void reload(LPCSTR section) override;
     void reinit() override;
     void activate_physic_shell() override;

@@ -12,6 +12,8 @@
 #include "voxel_terrain_game.h"
 #include "script_game_object.h"
 #include "da_shells.h"
+#include "debris.h"
+#include "surface_fx.h"
 #include "da_gamepad_feedback.h"
 #include "HUDManager.h"
 #include "xrServer.h"
@@ -46,7 +48,6 @@
 #include "Actor.h"
 #include "player_hud.h"
 #include "ui/UIGameTutorial.h"
-#include "CustomDetector.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/console_vars.h"
@@ -97,8 +98,6 @@ CLevel::~CLevel()
     GamepadFeel::Rest();
     xr_delete(g_player_hud);
     xr_delete(pHUD);
-    delete_data(hud_zones_list);
-    hud_zones_list = nullptr;
     Msg("- Destroying level");
     Engine.Event.Handler_Detach(eEntitySpawn, this);
     Engine.Event.Handler_Detach(eDemoPlay, this);
@@ -152,11 +151,14 @@ CLevel::~CLevel()
     if (g_pGamePersistent)
     {
         g_pGamePersistent->Environment().water.Reset();
+        g_pGamePersistent->Environment().openness.Reset();
         g_pGamePersistent->Environment().Publish();
         da_snow_field_reset();
     }
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
+    debris::level_unload();
+    surface_fx::level_unload();
 }
 
 void CLevel::PrefetchSound(LPCSTR name)
@@ -181,23 +183,23 @@ void CLevel::SetAmbientVolume(float volume)
         m_level_sound_manager->SetVolume(volume);
 }
 
-void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
+void CLevel::cl_Process_Event(const GameEvent& event)
 {
-    IGameObject* O = Objects.net_Find(dest);
+    IGameObject* O = Objects.net_Find(event.dest);
     if (!O)
     {
 #ifdef DEBUG
-        Msg("* WARNING: c_EVENT[%d] to [%d]: unknown dest", type, dest);
+        Msg("* WARNING: c_EVENT[%d] to [%d]: unknown dest", event.type, event.dest);
 #endif
         return;
     }
     CGameObject* GO = smart_cast<CGameObject*>(O);
     if (!GO)
     {
-        Msg("! ERROR: c_EVENT[%d] : non-game-object", dest);
+        Msg("! ERROR: c_EVENT[%d] : non-game-object", event.dest);
         return;
     }
-    GO->OnEvent(P, type);
+    GO->OnEvent(event);
 }
 
 void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }
@@ -523,28 +525,3 @@ void CLevel::OnAlifeSimulatorLoaded()
     GameTaskManager().ResetStorage();
 }
 
-CZoneList* CLevel::create_hud_zones_list()
-{
-    hud_zones_list = xr_new<CZoneList>();
-    hud_zones_list->clear();
-    return hud_zones_list;
-}
-
-bool CZoneList::feel_touch_contact(IGameObject* O)
-{
-    TypesMapIt it = m_TypesMap.find(O->cNameSect());
-    bool res = (it != m_TypesMap.end());
-    CCustomZone* pZone = smart_cast<CCustomZone*>(O);
-    if (pZone && !pZone->IsEnabled())
-    {
-        res = false;
-    }
-    return res;
-}
-
-CZoneList::CZoneList() {}
-CZoneList::~CZoneList()
-{
-    clear();
-    destroy();
-}

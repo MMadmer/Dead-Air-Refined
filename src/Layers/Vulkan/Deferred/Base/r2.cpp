@@ -25,6 +25,8 @@
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_item_pictures.h"
 #include "Layers/Vulkan/Render/da_menu_frame.h"
@@ -53,27 +55,9 @@ bool CRender::sun_cascades_this_frame() const
     return u_diffuse2s(c.x * ps_r2_sun_lumscale, c.y * ps_r2_sun_lumscale, c.z * ps_r2_sun_lumscale) > EPS;
 }
 
-void flush_gamesave_screenshots();
+void flush_screenshots();
 
 CRender RImplementation;
-
-//////////////////////////////////////////////////////////////////////////
-class CGlow : public IRender_Glow
-{
-public:
-    bool bActive;
-
-public:
-    CGlow() : bActive(false) {}
-    void set_active(bool b) override { bActive = b; }
-    bool get_active() override { return bActive; }
-    void set_position(const Fvector& P) override {}
-    void set_direction(const Fvector& D) override {}
-    void set_radius(float R) override {}
-    void set_texture(LPCSTR name) override {}
-    void set_color(const Fcolor& C) override {}
-    void set_color(float r, float g, float b) override {}
-};
 
 float r_dtex_range = 50.f;
 //////////////////////////////////////////////////////////////////////////
@@ -348,14 +332,14 @@ static class cl_da_wet_look : public R_constant_setup
 // The life of one raindrop ring: the front runs at ~0.35 m/s and the packet is dead by 0.25 m.
 // MUST match DA_RING_RADIUS / the cycle comment in shaders/r3/da_wetness.h - the shader counts
 // in these cycles and never sees the seconds.
-static constexpr float da_ring_cycle = 0.71f;
-static constexpr float da_ring_wrap = 2048.f;
+static constexpr double da_ring_cycle = 0.71;
+static constexpr double da_ring_wrap = 2048.0;
 
 // Wet-surface controls: x = fill-map placement (r__puddle_fill), y = rain ring layers
 // (r__rain_quality), z = ripple amplitude (r__puddles_ripple), w = the ring clock in cycles.
 // Both new knobs ride the preset ladder; neither is a console opt-in.
 //
-// The clock is wrapped HERE and not left to the shader's frac(): fTimeGlobal grows without
+// The clock is wrapped HERE and not left to the shader's frac(): the time grows without
 // bound and a float loses a mantissa bit per doubling, so after a few hours of session the
 // ring phase would quantise and the rain would step instead of running. Wrapping at a whole
 // number of cycles means the wrap itself changes nothing anyone can see.
@@ -363,7 +347,7 @@ static class cl_da_wet_params : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        const float clock = fmodf(Device.fTimeGlobal / da_ring_cycle, da_ring_wrap);
+        const float clock = float(std::fmod(Device.clock.simSeconds / da_ring_cycle, da_ring_wrap));
         cmd_list.set_c(C, float(ps_r__puddle_fill), float(ps_r__rain_quality), ps_r__puddles_ripple,
             clock);
     }
@@ -805,7 +789,7 @@ void CRender::create()
     Models = xr_new<CModelPool>();
     PSLibrary.OnCreate();
     Quads.Create();
-    HWOCC.occq_create(occq_size);
+    Lamps.create();
 
     rmNormal(RCache);
     q_sync_point.Create();
@@ -820,11 +804,11 @@ void CRender::CaptureMenuFrame() { da_menu_frame_request(); }
 
 void CRender::destroy()
 {
-    flush_gamesave_screenshots();
+    flush_screenshots();
     da_texture_stream_shutdown();
     FluidManager.Destroy();
     q_sync_point.Destroy();
-    HWOCC.occq_destroy();
+    Lamps.destroy();
     // (Before the model pool: the pictures under way hold models of it.)
     da_item_pictures_destroy();
     xr_delete(Models);
@@ -837,6 +821,8 @@ void CRender::destroy()
     da_trees_bake_destroy();
     da_veg_destroy();
     da_voxel_destroy();
+    da_wind_local_destroy();
+    da_rain_sheet_destroy();
     // The light volumes' shader and default projector (a file-scope state: left to the DLL's unload, they reached
     // the resource manager after it was gone).
     da_lv_reset();
@@ -890,16 +876,16 @@ void CRender::reset_begin()
     // no back buffer view is left, so frame generation may rebuild the swap chain here, before
     // HW.Reset resizes it and reset_end wraps its buffers again.
     da_framegen_switch();
-    HWOCC.occq_destroy();
+    Lamps.destroy();
     q_sync_point.Destroy();
 }
 
 void CRender::reset_end()
 {
     q_sync_point.Create();
-    HWOCC.occq_create(occq_size);
 
     create_main_target();
+    Lamps.create();
     GpuTimers.OnDeviceCreate();
 
     //AVO: let's reload details while changed details options on vid_restart
@@ -959,7 +945,7 @@ void CRender::OnFrame()
     // The whole mip chains loaded since are swapped in, those idle for long give way to their tails.
     da_texture_stream_frame();
 
-    ProcessGamesaveScreenshots();
+    ProcessScreenshots();
     VideoCaptureTick();
 
     Models->DeleteQueue();
@@ -1080,34 +1066,6 @@ FSlideWindowItem* CRender::getSWI(int id)
 }
 
 IRender_Light* CRender::light_create() { return Lights.Create(); }
-IRender_Glow* CRender::glow_create() { return xr_new<CGlow>(); }
-bool CRender::occ_visible(vis_data& P) { return HOM.visible(P); }
-bool CRender::occ_visible(sPoly& P) { return HOM.visible(P); }
-bool CRender::occ_visible(Fbox& P) { return HOM.visible(P); }
-void CRender::add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m)
-{
-    // TODO: this whole function should be replaced by a list of renderables+xforms returned from `renderable_Render` call
-    auto& dsgraph = get_context(context_id);
-    if (dsgraph.o.rt_skip_traced && da_rt_traced_visual(V))
-        return;
-    if (dsgraph.o.mirror_actor && root)
-    {
-        // A reflection through the plane of the root's right axis: on the body (the root's own xform) it is a mirror
-        // of its local x, and the weapon and gear move to the other hand with it.
-        const Fmatrix& base = root->GetRenderData().xform;
-        Fvector n = base.i;
-        n.normalize_safe();
-        const float plane = base.c.dotproduct(n);
-        Fmatrix mirrored = m;
-        mirrored.i.mad(n, -2.f * mirrored.i.dotproduct(n));
-        mirrored.j.mad(n, -2.f * mirrored.j.dotproduct(n));
-        mirrored.k.mad(n, -2.f * mirrored.k.dotproduct(n));
-        mirrored.c.mad(n, -2.f * (mirrored.c.dotproduct(n) - plane));
-        dsgraph.add_leafs_dynamic(root, (dxRender_Visual*)V, mirrored);
-        return;
-    }
-    dsgraph.add_leafs_dynamic(root, (dxRender_Visual*)V, m);
-}
 void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
 {
     VERIFY2(T, "Invalid static wallmark triangle");

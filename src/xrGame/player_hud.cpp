@@ -500,12 +500,6 @@ void attachable_hud_item::setup_firedeps(firedeps& fd)
 
 bool attachable_hud_item::need_renderable() const { return m_parent_hud_item->need_renderable(); }
 
-void attachable_hud_item::render(u32 context_id, IRenderable* root)
-{
-    GEnv.Render->add_Visual(context_id, root, m_model->dcast_RenderVisual(), m_item_transform);
-    m_parent_hud_item->render_hud_mode();
-}
-
 bool attachable_hud_item::render_item_ui_query() const { return m_parent_hud_item->render_item_3d_ui_query(); }
 void attachable_hud_item::render_item_ui() const { m_parent_hud_item->render_item_3d_ui(); }
 
@@ -1067,29 +1061,21 @@ void player_hud::render_item_ui() const
         m_attached_items[1]->render_item_ui();
 }
 
-void player_hud::render_hud(u32 context_id, IRenderable* root)
+void player_hud::scene_parts(IRenderable& owner, SceneParts& hands) const
 {
-    attachable_hud_item* item0 = m_attached_items[0];
-    attachable_hud_item* item1 = m_attached_items[1];
+    const attachable_hud_item* item0 = m_attached_items[0];
+    const attachable_hud_item* item1 = m_attached_items[1];
 
     // A scene draws the hands by itself: it parks the weapon first and then asks for a cycle, so
     // "no item, nothing to draw" would leave a playing scene invisible.
     const bool scene = scene_active();
-
-    if (!item0 && !item1 && !scene)
-        return;
-
-    const bool b_r0 = item0 && item0->need_renderable();
-    const bool b_r1 = item1 && item1->need_renderable();
-
-    if (!b_r0 && !b_r1 && !scene)
+    if (!scene && !(item0 && item0->need_renderable()) && !(item1 && item1->need_renderable()))
         return;
 
     if (m_model)
-        GEnv.Render->add_Visual(context_id, root, m_model->dcast_RenderVisual(), m_transform);
-
+        hands.add(owner, m_model->dcast_RenderVisual(), m_transform, ScenePart::Hands);
     if (m_model_2)
-        GEnv.Render->add_Visual(context_id, root, m_model_2->dcast_RenderVisual(), m_transform_2);
+        hands.add(owner, m_model_2->dcast_RenderVisual(), m_transform_2, ScenePart::Hands);
 
     // A two-hand scene owns the hands whole: the weapon is put away logically but its hud item
     // stays attached, and drawing it would put the knife over the scene. A one-hand scene keeps
@@ -1097,52 +1083,16 @@ void player_hud::render_hud(u32 context_id, IRenderable* root)
     // about the scope zoom, not about a holstered item.
     if (!scene || m_scene_one_hand)
     {
-        if (item0)
-            item0->render(context_id, root);
-
-        if (item1)
-            item1->render(context_id, root);
+        for (const attachable_hud_item* item : { item0, item1 })
+        {
+            if (item && item->m_model)
+                hands.add(item->m_parent_hud_item->object(), item->m_model->dcast_RenderVisual(), item->m_item_transform,
+                    ScenePart::Hands);
+        }
     }
 
-    if (m_scene_item_visual && scene)
-        GEnv.Render->add_Visual(context_id, root, m_scene_item_visual, m_scene_item_transform);
-}
-
-void player_hud::render_shadow(u32 context_id, IRenderable* root)
-{
-    attachable_hud_item* item0 = m_attached_items[0];
-    attachable_hud_item* item1 = m_attached_items[1];
-    const bool scene = scene_active();
-
-    if (!item0 && !item1 && !scene)
-        return;
-
-    const bool b_r0 = item0 && item0->need_renderable();
-    const bool b_r1 = item1 && item1->need_renderable();
-
-    if (!b_r0 && !b_r1 && !scene)
-        return;
-
-    // Visuals only, with the same transforms the main pass uses. attachable_hud_item::render
-    // is deliberately not reused: it also runs render_hud_mode(), which registers the item's
-    // light, and that must happen once per frame, not once per pass.
-    if (m_model)
-        GEnv.Render->add_Visual(context_id, root, m_model->dcast_RenderVisual(), m_transform);
-
-    if (m_model_2)
-        GEnv.Render->add_Visual(context_id, root, m_model_2->dcast_RenderVisual(), m_transform_2);
-
-    if (!scene || m_scene_one_hand)
-    {
-        if (item0 && item0->m_model)
-            GEnv.Render->add_Visual(context_id, root, item0->m_model->dcast_RenderVisual(), item0->m_item_transform);
-
-        if (item1 && item1->m_model)
-            GEnv.Render->add_Visual(context_id, root, item1->m_model->dcast_RenderVisual(), item1->m_item_transform);
-    }
-
-    if (m_scene_item_visual && scene)
-        GEnv.Render->add_Visual(context_id, root, m_scene_item_visual, m_scene_item_transform);
+    if (scene)
+        hands.add(owner, m_scene_item_visual, m_scene_item_transform, ScenePart::Hands);
 }
 
 u32 player_hud::motion_length(const shared_str& anim_name, const shared_str& hud_name, const CMotionDef*& md)

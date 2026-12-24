@@ -124,6 +124,10 @@ try {
     $cached = Get-ChildItem (Join-Path $WorkRoot ".dead-air-x64\content-cache") -File |
         Where-Object { $_.Name -match '^[0-9a-f]{64}$' }
     Assert-Case "every bundle is in the cache" ($cached.Count -eq $expected.Count) "$($cached.Count) of $($expected.Count)"
+    $log = Join-Path $toolRoot "mock.jsonl"
+    $served = ($expected | ForEach-Object { (Get-Served $log $_.Name) + (Get-Served $log "$($_.Name).pack") } | Measure-Object -Sum).Sum
+    $size = ($expected | Measure-Object Length -Sum).Sum
+    Assert-Case "it came packed" ($served -lt $size * 0.95) "$served bytes for $size"
 
     $code = Invoke-Updater @("--content-commit", "--game-dir", $WorkRoot)
     Assert-Case "commit succeeds" ($code -eq 0) "exit $code, $(Get-Result)"
@@ -189,11 +193,12 @@ try {
 }
 finally { Stop-Mock $mock }
 
-# ---- rebuilds from chunk maps -------------------------------------------------------------------
-# A second revision of the largest bundle with a small edit in the middle, its chunk map, and an
-# installation sitting on the first revision. The client has to choose the rebuild - find the
-# revision it holds, fetch the map, ask only for the changed runs - from every place a previous
-# revision can be, and fall back to the whole bundle whenever the rebuild cannot work.
+# ---- rebuilds from chunks ------------------------------------------------------------------------
+# A second revision of the largest bundle with a small edit in the middle, its chunk map and pack,
+# and an installation sitting on the first revision. The client has to choose the rebuild - find the
+# revision it holds, read the chunk table, ask only for the changed runs - from every place a
+# previous revision can be, out of the bundle itself when it was published without a pack, and fall
+# back to the whole bundle whenever the rebuild cannot work.
 $chunkTool = Join-Path $PSScriptRoot "..\..\bin\x64\Release\GrizzlyDelta.exe"
 if (-not (Test-Path -LiteralPath $chunkTool -PathType Leaf)) {
     # A case that cannot run is not a case that passed. This suite is a release gate, and a run
@@ -227,6 +232,9 @@ else {
     $newSize = $bytes.Length
     & $chunkTool --chunk-map (Join-Path $v2Root $newName) (Join-Path $v2Root "$newName.chunks") | Out-Null
     Assert-Case "the chunk map is cut" ($LASTEXITCODE -eq 0 -and (Test-Path (Join-Path $v2Root "$newName.chunks")))
+    & python (Join-Path $PSScriptRoot "..\package\update_pack.py") --tool $chunkTool bundle $newName --cache $v2Root | Out-Null
+    $packPath = Join-Path $v2Root "$newName.pack"
+    Assert-Case "the pack is made" ($LASTEXITCODE -eq 0 -and (Test-Path $packPath))
 
     # The v2 manifest: the same bundles with one replaced.
     $header = [Collections.Generic.List[string]]::new()
@@ -276,14 +284,25 @@ else {
         $mock = Start-Mock $Options $log $v2Root
         try { $code = Invoke-Updater @("--content-fetch", "--game-dir", $WorkRoot) }
         finally { Stop-Mock $mock }
-        return [pscustomobject]@{ Code = $code; Served = (Get-Served $log $newName); Map = (Get-Served $log "$newName.chunks"); Log = $log }
+        $pack = Get-Served $log "$newName.pack"
+        return [pscustomobject]@{ Code = $code; Served = (Get-Served $log $newName) + $pack; Pack = $pack
+            Map = (Get-Served $log "$newName.chunks"); Log = $log }
+    }
+
+    # The bundle as it was published before there were packs, or with a pack that is no good.
+    function Invoke-WithPack {
+        param([scriptblock]$Run, [byte[]]$Pack)
+        Move-Item -LiteralPath $packPath -Destination "$v2Root.pack-aside" -Force
+        if ($Pack) { [IO.File]::WriteAllBytes($packPath, $Pack) }
+        try { & $Run }
+        finally { Move-Item -LiteralPath "$v2Root.pack-aside" -Destination $packPath -Force }
     }
 
     Write-Host "a changed bundle is rebuilt from the revision in database\, not downloaded whole"
     Install-V1
     $run = Invoke-V2Fetch "rebuild"
     Assert-Case "the rebuild fetch succeeds" ($run.Code -eq 0) "exit $($run.Code), $(Get-Result)"
-    Assert-Case "it read the chunk map" ($run.Map -gt 0)
+    Assert-Case "out of the pack alone" ($run.Pack -eq $run.Served -and $run.Map -eq 0) "$($run.Pack) of the pack, $($run.Map) of the map"
     Assert-Case "it fetched a small part of the bundle" ($run.Served -gt 0 -and $run.Served -lt $newSize / 4) "$($run.Served) of $newSize bytes"
     $code = Invoke-Updater @("--content-commit", "--game-dir", $WorkRoot)
     Assert-Case "the rebuilt bundle commits" ($code -eq 0) "exit $code, $(Get-Result)"
@@ -291,6 +310,21 @@ else {
     Assert-Case "the old revision is retired into the cache" ((-not (Test-Path (Join-Path $WorkRoot "database\$($victim.Name)"))) -and
         (Test-Path (Join-Path $WorkRoot ".dead-air-x64\content-cache\$oldHash")))
     Write-Host "    fetched $($run.Served) of $newSize bytes"
+
+    Write-Host "a bundle published without a pack is rebuilt by its chunk map"
+    Install-V1
+    $run = Invoke-WithPack { Invoke-V2Fetch "rebuild-map" }
+    Assert-Case "the rebuild fetch succeeds" ($run.Code -eq 0) "exit $($run.Code), $(Get-Result)"
+    Assert-Case "it read the chunk map" ($run.Map -gt 0)
+    Assert-Case "it fetched a small part of the bundle" ($run.Served -gt 0 -and $run.Served -lt $newSize / 4) "$($run.Served) of $newSize bytes"
+
+    Write-Host "a pack whose chunks are damaged gives way to the bundle"
+    Install-V1
+    $damaged = [IO.File]::ReadAllBytes($packPath)
+    for ($i = [int]($damaged.Length / 16); $i -lt $damaged.Length; $i += 512) { $damaged[$i] = $damaged[$i] -bxor 0x5A }
+    $run = Invoke-WithPack { Invoke-V2Fetch "badpack" } $damaged
+    Assert-Case "the fetch succeeds" ($run.Code -eq 0) "exit $($run.Code), $(Get-Result)"
+    Assert-Case "the bundle itself was read" ($run.Served -gt $run.Pack) "$($run.Served) bytes, $($run.Pack) of the pack"
 
     Write-Host "a revision an older client retired into the cache is rebuilt from"
     Install-V1
@@ -324,10 +358,10 @@ else {
     $code = Invoke-Updater @("--content-commit", "--game-dir", $WorkRoot)
     Assert-Case "and commits" ($code -eq 0) "exit $code, $(Get-Result)"
 
-    Write-Host "a bundle without a chunk map is downloaded whole"
+    Write-Host "a bundle without a pack and a chunk map is downloaded whole"
     Install-V1
     Move-Item -LiteralPath (Join-Path $v2Root "$newName.chunks") -Destination "$v2Root.chunks-aside" -Force
-    try { $run = Invoke-V2Fetch "nomap" }
+    try { $run = Invoke-WithPack { Invoke-V2Fetch "nomap" } }
     finally { Move-Item -LiteralPath "$v2Root.chunks-aside" -Destination (Join-Path $v2Root "$newName.chunks") -Force }
     Assert-Case "the fetch succeeds" ($run.Code -eq 0) "exit $($run.Code), $(Get-Result)"
     Assert-Case "it fetched the whole bundle" ($run.Served -ge $newSize) "$($run.Served) of $newSize bytes"

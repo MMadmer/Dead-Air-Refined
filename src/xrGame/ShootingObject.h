@@ -45,8 +45,9 @@ protected:
     //////////////////////////////////////////////////////////////////////////
 protected:
     virtual void LoadFireParams(LPCSTR section); //сила выстрела
-    void FireBullet(const Fvector& pos, const Fvector& dir, float fire_disp, const CCartridge& cartridge,
-        u16 parent_id, u16 weapon_id, int iShotNum = 0);
+    // `count` pellets of one cartridge.
+    void FireBullets(const Fvector& pos, const Fvector& dir, float fire_disp, const CCartridge& cartridge, u16 parent_id,
+        u16 weapon_id, int shot_number, u32 count = 1);
     virtual void FireStart();
     virtual void FireEnd();
 
@@ -76,9 +77,9 @@ protected:
     //рассеивание во время стрельбы
     float fireDispersionBase;
 
-    // When the next shot leaves. FireBullet sends a bullet off as late as the clock says the shot is.
+    // When the next shot leaves. FireBullets sends a bullet off as late as the clock says the shot is.
     combat::FireClock m_fire_clock;
-    combat::RandomStream m_spread;
+    RandomStream m_spread;
 
     // The line of fire of the current frame, told every frame of firing.
     void AimAlong(const Fvector& pos, const Fvector& dir);
