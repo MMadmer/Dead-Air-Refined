@@ -8,7 +8,7 @@
     python tools/check.py --level game        those too that start the real game, on the hidden desktop
     python tools/check.py --build             builds first the programs the chosen checks run
     python tools/check.py --has pwsh,go       the checks that need no more than this, and none of them may be passed over:
-                                              for a machine whose equipment is known (.github/workflows/build.yml)
+                                              for a machine whose equipment is known (.github/workflows/check.yml)
     python tools/check.py --list              what there is and what stands in its way here
     python tools/check.py --matrix            writes docs/dead-air/TEST_MATRIX.md
     python tools/check.py update_in_game --record      puts the passes on record, in tools/check/passed.json and the matrix

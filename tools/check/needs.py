@@ -59,10 +59,17 @@ def exe(name):
 
 @functools.lru_cache(None)
 def newest(places):
-    """The tracked file below these folders that was written last: (time, path)."""
-    listed = subprocess.run(["git", "ls-files", "-z", "--", *places, ":!*.md"], cwd=ROOT, capture_output=True, text=True,
-                            encoding="utf-8", check=True).stdout.split("\0")
-    return max(((os.stat(ROOT / name).st_mtime, name) for name in listed if name and (ROOT / name).is_file()), default=None)
+    """The file of the sources below these folders that was written last: (time, path)."""
+    found = []
+    for name in subprocess.run(["git", "ls-files", "-z", "--", *places, ":!*.md"], cwd=ROOT, capture_output=True, text=True,
+                               encoding="utf-8", check=True).stdout.split("\0")[:-1]:
+        if os.path.isdir(ROOT / name):  # a submodule: this repository knows only its revision
+            for folder, below, files in os.walk(ROOT / name):
+                below[:] = [one for one in below if one != ".git"]
+                found += [(os.stat(os.path.join(folder, file)).st_mtime, name) for file in files]
+        elif os.path.isfile(ROOT / name):
+            found.append((os.stat(ROOT / name).st_mtime, name))
+    return max(found, default=None)
 
 
 def stamp(need, config):
@@ -79,7 +86,7 @@ def program(name, says=None):
 
 
 def module(name):
-    return Need(f"Python's {name}", where=lambda: None if importlib.util.find_spec(name) else f"python -m pip install {name}")
+    return Need(f"Python's {name}", where=lambda: None if importlib.util.find_spec(name) else f"no {name}: python -m pip install -r tools/check/requirements.txt")
 
 
 def msvc():

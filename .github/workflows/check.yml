@@ -1,0 +1,163 @@
+# The checks of the repository on machines whose equipment is known: tools/check.py --has names it, and a check that did not run
+# there is a failure. What runs when, and the same by hand: docs/dead-air/TESTING.md, "The runners". Nothing here publishes.
+name: Check
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "23 1 * * *"
+    - cron: "23 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: What to run
+        type: choice
+        default: change
+        options: [change, sanitizer, debug, release]
+
+permissions:
+  contents: read
+
+# A newer commit of a branch takes the place of the one before it; main, a release and the runs by the clock are finished.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event.schedule || inputs.jobs }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  # What stands in the sources: no build. (A pull request from a branch of this repository was checked when it was pushed.)
+  sources:
+    name: Sources
+    if: >-
+      github.event_name == 'push' || inputs.jobs == 'change' ||
+      github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r tools/check/requirements.txt
+      # The submodules' servers are asked first: without the pinned revisions no other job gets its sources.
+      - run: python tools/check.py --has network submodules
+      - if: success() || failure()
+        run: python tools/check.py --has numpy
+
+  windows:
+    name: Windows
+    if: >-
+      github.event_name == 'push' || inputs.jobs == 'change' ||
+      github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r tools/check/requirements.txt
+      - run: python tools/check.py --build --has pwsh,numpy,luajit,tests,sound
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-logs
+          path: build/check
+
+  linux:
+    name: Linux
+    if: >-
+      github.event_name == 'push' || inputs.jobs == 'change' ||
+      github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      # What the preset takes from the distribution (docs/dead-air/DEPENDENCIES.md, "Built and packaged x64 libraries").
+      - run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends clang-21 lld-21 ninja-build liblzo2-2 libcurl4-openssl-dev libssl-dev
+      - run: python3 tools/check.py --build --has tests suites
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-logs
+          path: build/check
+
+  sanitizer:
+    name: Sanitizer
+    if: github.event.schedule == '23 1 * * *' || inputs.jobs == 'sanitizer'
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - run: python tools/check.py --build --has asan suites_asan fuzz fuzz_game
+      # The file a reader broke on is what the finding is.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sanitizer-logs
+          path: |
+            build/check
+            build/fuzz/*/broken
+
+  debug:
+    name: Debug
+    if: github.event.schedule == '23 3 * * 0' || inputs.jobs == 'debug'
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - run: python tools/check.py --build --config Debug --has tests,sound suites sound_scenes
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: debug-logs
+          path: build/check
+
+  # The game as a release has it, but for the profile, which is made on a machine with the game (tools/build/train_profile.ps1).
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/') || inputs.jobs == 'release'
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r tools/check/requirements.txt
+      - run: >-
+          python tools/check.py --build --config Release --level full
+          --has windows,pwsh,go,7z,numpy,zstandard,luajit,tests,sound,release,delta,updater
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-logs
+          path: build/check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: xrEngine-x64
+          path: |
+            bin/x64/Release/*.exe
+            bin/x64/Release/*.dll
+            bin/x64/Release/*.pdb
+          retention-days: 14
+          if-no-files-found: error

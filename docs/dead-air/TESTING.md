@@ -98,17 +98,21 @@ The game runs on a desktop of its own (`tools/qa/Start-HiddenDesktopProcess.ps1`
 
 ## The runners
 
-`.github/workflows/build.yml` runs the same command on machines whose equipment is known, so that nothing is passed over there:
-`--has <needs>` takes the checks that need no more than this, and one that did not run is a failure.
+`.github/workflows/check.yml` runs the same command on machines whose equipment is known, so that nothing is passed over there:
+`--has <needs>` takes the checks that need no more than this (`tools/check/needs.py`), and one that did not run is a failure.
 
 | Job | When | Runs |
 | --- | --- | --- |
-| Sources | every push and pull request | the quick checks that need no build, on Linux |
+| Sources | every push and pull request | whether a clone gets every submodule, and the quick checks that need no build, on Linux |
 | Windows | every push and pull request | the Dev build of the tests and of the tools, and every quick check |
 | Linux | every push and pull request | the same suites, built by clang |
 | Sanitizer | every night | the suites and the fuzzers under AddressSanitizer |
 | Debug | every week | the suites with every assertion of the engine |
 | Release | a tag, or by hand | the game in Release without a profile, and the suites again. Nothing is published |
+
+A rule of the branch `main` on GitHub that asks for the first three makes them binding. No runner has the game: what reads one is
+skipped there and proven on the author's machine. What a runner says is had here by the same line of the workflow, before anything
+is pushed.
 
 Both compilers are pinned: `tools/build/toolset.txt` names the one of MSVC for every script that starts it, the preset `linux-x64`
 the one of clang.
