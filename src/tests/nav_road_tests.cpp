@@ -547,6 +547,41 @@ TEST(nav_road, the_wheel_and_the_pedals_say_what_the_driver_wants)
     CHECK(Nav::pedals(Car, {}, 0.f).is_held(ControlIntent::Handbrake));
 }
 
+TEST(nav_road, it_is_no_faster_than_it_can_stop)
+{
+    CHECK(Nav::speed_within(Car, 0.f) == 0.f && Nav::speed_within(Car, -5.f) == 0.f);
+    constexpr float dt = .01f;
+    for (float metres = 1.f; metres < 120.f; metres *= 1.7f)
+    {
+        // For half a second he does nothing, and then he brakes.
+        float speed = Nav::speed_within(Car, metres), gone = speed * .5f;
+        for (; speed > 0.f; speed -= Car.slows_down * dt)
+            gone += speed * dt;
+        CHECK(gone < metres && gone > metres * .5f, "%.1f m of %.1f", gone, metres);
+    }
+}
+
+// The way to a second goal goes on from the end of the way to the first, and the vehicle does not stop between them.
+TEST(nav_road, it_goes_by_a_place_on_its_way)
+{
+    Blocks level(160);
+    level.block(60, 60, 100, 100);
+    RoadSpace space(level.bounds(), Blocks::Side, level.count(), Car.body);
+    const Fvector from{10.f, 0.f, 10.f}, first{70.f, 0.f, 12.f}, second{78.f, 0.f, 70.f};
+    Found way = find_way(space, level, level, Car, from, 0.f, first, PI_DIV_4);
+    CHECK(way.outcome == Outcome::Found);
+    const size_t end = way.line.size() - 1;
+    const RoadPose there = way.line.back().pose;
+    const Found leg = find_way(space, level, level, Car, {there.x, 0.f, there.z}, there.heading, second, std::nullopt);
+    CHECK(leg.outcome == Outcome::Found);
+    way.line.insert(way.line.end(), leg.line.begin() + 1, leg.line.end());
+    hold_together(Car, way.line, "both");
+    Nav::set_speeds(Car, way.line);
+    CHECK(way.line[end].speed > .5f, "%.1f m/s", way.line[end].speed);
+    const Drive driven = drive(Car, way.line, [&](const RoadPose& at) { return is_free(level, Car, at, .1f); });
+    CHECK(driven.is_there && !driven.touched);
+}
+
 // ---- The levels of the game ----
 
 // Wherever a way leads the body has the room it was told of, and the level's own triangles agree.

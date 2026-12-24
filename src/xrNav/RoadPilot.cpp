@@ -106,6 +106,13 @@ Driving drive_along(const Vehicle& vehicle, const std::span<const RoadPoint> lin
     return driving;
 }
 
+float speed_within(const Vehicle& vehicle, const float metres)
+{
+    constexpr float moment = .7f; // seconds
+    const float gone = vehicle.slows_down * moment;
+    return std::sqrt(gone * gone + 2.f * vehicle.slows_down * std::max(metres, 0.f)) - gone;
+}
+
 ControlIntent pedals(const Vehicle& vehicle, const Driving& driving, const float speed)
 {
     constexpr float within = .5f; // seconds, in which it is to have the speed

@@ -535,6 +535,13 @@ A narrow vehicle and a wide one ask the same space for the room they need.
 `CDriveRoute` puts these together for who drives: it is told where the vehicle is and where it goes, asks as the others do,
 under the driver's restrictions, has the next section found before the last one ends, and answers with the `ControlIntent` of
 a frame. Nothing of it is saved, and it knows no class of vehicle.
+- Of two places in a row it goes by the first without a stop: the way to the second is found from the end of the way to the
+  first and put after it. When there is none, the vehicle stops at the first and looks for it from there.
+- It is no faster than it can stop on the ground its driver has seen (`Nav::speed_within`): he looks along the line from his
+  eyes, through what is transparent and as far as the fog and the light let him, some looks a frame, and what he has seen he
+  knows. So a corner, a crest and the dark slow it down by themselves.
+- A vehicle that pushes and does not get on is stopped by something nobody told it of. It takes that for an obstacle right
+  before it and looks for another way; stuck so about one place several times, it leads nowhere.
 
 **The air, the surfaces and the roads are kept one way.** A level nobody asks about costs nothing, and nothing of them is
 kept on the disk.
