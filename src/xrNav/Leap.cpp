@@ -9,6 +9,11 @@
 
 namespace Nav
 {
+namespace
+{
+constexpr float shortest_leap = .05f; // s
+} // namespace
+
 Leap::Leap(const SurfacePlace& from, const SurfacePlace& to, const float gravity, const float duration)
     : m_from(from), m_to(to), m_gravity(gravity), m_duration(duration),
       m_velocity(Fvector().sub(to.position, from.position).mul(1.f / duration))
@@ -18,9 +23,8 @@ Leap::Leap(const SurfacePlace& from, const SurfacePlace& to, const float gravity
 
 std::optional<Leap> Leap::least(const SurfacePlace& from, const SurfacePlace& to, const float gravity)
 {
-    constexpr float shortest = .05f; // s
     const Fvector way = Fvector().sub(to.position, from.position);
-    float low = shortest, high = flt_max;
+    float low = shortest_leap, high = flt_max;
 
     // Along a normal the body has gone so far in the time, and falls as much of its weight as lies there. `leaves` is 1
     // where the speed at the beginning has to be away from the surface, -1 where the one at the end has to be into it.
@@ -49,6 +53,12 @@ std::optional<Leap> Leap::least(const SurfacePlace& from, const SurfacePlace& to
 
     const float cheapest = std::sqrt(2.f * way.magnitude() / gravity);
     return Leap(from, to, gravity, std::clamp(cheapest, low, high));
+}
+
+Leap Leap::fall(const SurfacePlace& from, const SurfacePlace& to, const float gravity)
+{
+    const float deep = std::max(from.position.y - to.position.y, 0.f);
+    return {from, to, gravity, std::max(std::sqrt(2.f * deep / gravity), shortest_leap)};
 }
 
 Fvector Leap::at(const float time) const

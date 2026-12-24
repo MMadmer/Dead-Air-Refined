@@ -401,9 +401,14 @@ the other. `CreatureDrive::leap_to()` answers the least one the body can do from
 held by a surface or in the air on a leap. It knows no game, so a crawler is proven on a level drawn in a test
 (`src/tests/climb_tests.cpp`). `ClimbDrive` gives it the steps of its `CSurfaceRoute` and asks `Nav::Foothold` the rest of
 the level's collision: what is the nearest surface with room for it, whether one bears it still, what is under it, whether
-a leap is clear. It lets go where its way drops, where nothing bears it any more and as it dies. The surface it is on
-is found again wherever the body is put - by a load, a script, the end of a scene -, so a save knows nothing of it. Its
-kind is `SupportKind::Surface`, and what is of the ground alone - snow, grass, prints, a run straight ahead - asks for that.
+a leap is clear. It lets go where its way drops and as it dies. The surface it is on is found again wherever the body is
+put - by a load, a script, the end of a scene -, so a save knows nothing of it. Its kind is `SupportKind::Surface`, and
+what is of the ground alone - snow, grass, prints, a run straight ahead - asks for that.
+
+Its character (below) holds on with it. Where nobody is near, the way leads the character and gives it its "up". Among
+others and on what moves the character goes by the steps of the physics, and the drive takes the place and the "up" from
+it. Where the level does not bear the body the drive wakes the character: it finds another body that does and is carried
+by it, or falls on its feet.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 

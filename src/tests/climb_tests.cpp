@@ -144,11 +144,9 @@ Crawled crawl(const DrawnLevel& level, const Nav::SurfacePlace& from, const xr_v
             {
                 const auto landing = Nav::Foothold::below(level.around(before.position, 8.f), before, radius, 8.f);
                 CHECK(landing);
-                const auto fall = landing ? Nav::Leap::least(before, *landing, Gravity) : std::nullopt;
-                CHECK(fall);
-                if (!fall)
+                if (!landing)
                     return result;
-                body.leap(*fall);
+                body.leap(Nav::Leap::fall(before, *landing, Gravity));
                 body.rest();
             }
             else
@@ -234,6 +232,15 @@ TEST(climb, the_least_leap)
     {
         CHECK_NEAR(drop->duration(), std::sqrt(6.f / Gravity), .001f);
         CHECK_NEAR(drop->velocity(0.f).magnitude(), 0.f, .01f);
+    }
+    // From a wall it falls too, however little there is under it.
+    for (const float deep : {4.f, .5f, 0.f})
+    {
+        const Leap fall = Leap::fall({{0.f, deep, 0.f}, Right}, {{.5f, 0.f, 0.f}, Up}, Gravity);
+        CHECK(fall.velocity(0.f).x > 0.f && fall.velocity(fall.duration()).y < 0.f, "%f", deep);
+        CHECK(fall.at(fall.duration()).similar(fall.to().position, .001f), "%f", deep);
+        if (deep > 0.f)
+            CHECK_NEAR(fall.velocity(0.f).y, 0.f, .01f);
     }
     // Never up into the ceiling it hangs from.
     const std::optional<Leap> aside = Leap::least({{0.f, 3.f, 0.f}, Down}, {{4.f, 0.f, 0.f}, Up}, Gravity);

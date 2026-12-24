@@ -27,6 +27,8 @@ class ClimbDrive final : public GroundDrive
     CSurfaceRoute m_route;
     Nav::SurfaceTaste m_taste;
     Nav::ClimbBody m_body;
+    float m_turned{}; // its level in the last frame, by the surface it goes over and by what carries it
+    bool m_borne_by_physics{}; // on what the physics has found to bear it, another body perhaps
     float m_radius{};
     float m_leap{};
 
@@ -35,6 +37,7 @@ class ClimbDrive final : public GroundDrive
     u32 m_nowhere_until{};
     u32 m_had_way{};
     u32 m_leaps_after{};
+    u32 m_asks_physics_until{};
 
     // What the physics is told of its way: from where it is to somewhat ahead.
     xr_vector<Nav::PathPoint> m_ahead;
@@ -42,13 +45,18 @@ class ClimbDrive final : public GroundDrive
     xr_vector<IGameObject*> m_near;
 
     [[nodiscard]] CPHMovementControl& control() const;
-    // On what is nearest to where it is, or in the air.
+    // On what is nearest to where it is.
     void settle();
+    void ask_physics();
+    // Straight down onto what is under it.
     void let_go();
-    // What bears it lies as the ground does.
+    // Its "up" is that of the ground, more or less.
     [[nodiscard]] bool stands() const;
-    Fvector crawl(const MotionTarget& target, float dt);
-    Fvector stay(float dt);
+    [[nodiscard]] Locomotion locomotion() const;
+    // Nothing bears it, and it is on no leap of its own: the physics has it.
+    [[nodiscard]] bool falls() const;
+    void crawl(const std::optional<MotionTarget>& target, float dt);
+    void fly(float dt);
     void find_way();
     // Over to a part of its way far along it, when there is one it can leap to.
     void cut_short();
@@ -72,7 +80,7 @@ public:
     [[nodiscard]] Fvector from_level(const Fvector& direction) const override;
     void stand(const Fvector& place, float yaw, float pitch) override;
     [[nodiscard]] BodyFrame frame() const override;
-    [[nodiscard]] float turned(float) const override { return m_body.turned(); }
+    [[nodiscard]] float turned(float) const override { return m_turned; }
 
     [[nodiscard]] bool finds_own_way() const override { return true; }
     [[nodiscard]] bool leads_nowhere(u32 node) const override;

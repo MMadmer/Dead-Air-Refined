@@ -25,6 +25,7 @@ constexpr u32 Nowhere = u32(-1);
 constexpr u32 GapOfWays = 300; // ms, without a way: another one may be on its way to it
 constexpr u32 LooksAgain = 5000; // ms, for a way there was none
 constexpr u32 LeapsAgain = 500; // ms
+constexpr u32 FindsOut = 600; // ms, for the physics to tell whether anything bears it
 
 using Faces = xr_vector<std::array<Fvector, 3>>;
 
@@ -87,7 +88,11 @@ void ClimbDrive::enter()
 void ClimbDrive::leave()
 {
     gone();
-    control().DestroyCharacter();
+    // Whoever moves it next has it on its feet.
+    CPHMovementControl& control = this->control();
+    control.DisableCharacter();
+    control.SetLocomotion(Locomotion::Walk, {0.f, 1.f, 0.f});
+    control.DestroyCharacter();
 }
 
 void ClimbDrive::placed()
@@ -102,9 +107,31 @@ void ClimbDrive::settle()
 {
     constexpr float reach = .5f; // m
     m_route.stop();
+    m_turned = 0.f;
+    m_borne_by_physics = false;
     const Fvector here = body.Position();
-    m_body.put(Nav::Foothold::nearest(level_around(here, reach + 2.f * m_radius), here, reach, m_radius)
-                   .value_or(Nav::SurfacePlace{here}));
+    const std::optional<Nav::SurfacePlace> found =
+        Nav::Foothold::nearest(level_around(here, reach + 2.f * m_radius), here, reach, m_radius);
+    m_body.put(found.value_or(Nav::SurfacePlace{here}));
+    body.Position() = m_body.now().position;
+
+    CPHMovementControl& control = this->control();
+    if (!control.CharacterExist())
+        return;
+    control.DisableCharacter();
+    control.SetLocomotion(locomotion(), m_body.now().up);
+    control.SetPosition(m_body.now().position);
+    // Another locomotion has woken it.
+    control.DisableCharacter();
+    if (!found)
+        ask_physics();
+}
+
+// Something that moves by itself may bear it, or nothing at all: then it falls.
+void ClimbDrive::ask_physics()
+{
+    control().EnableCharacter();
+    m_asks_physics_until = Device.dwTimeGlobal + FindsOut;
 }
 
 void ClimbDrive::let_go()
@@ -115,13 +142,14 @@ void ClimbDrive::let_go()
     under.set(from.position, from.position);
     under.vMin.y -= deepest;
     under.grow(2.f * m_radius);
-    Nav::SurfacePlace to{from.position};
-    to.position.y -= deepest;
-    to = Nav::Foothold::below(level_in(under), from, m_radius, deepest).value_or(to);
-    const float gravity = physics_world()->Gravity();
-    const float falls = std::max(from.position.y - to.position.y, EPS_L);
-    const Nav::Leap straight(from, to, gravity, _sqrt(2.f * falls / gravity));
-    m_body.leap(Nav::Leap::least(from, to, gravity).value_or(straight));
+    const std::optional<Nav::SurfacePlace> to = Nav::Foothold::below(level_in(under), from, m_radius, deepest);
+    if (!to)
+    {
+        control().SetLocomotion(Locomotion::Walk, from.up);
+        ask_physics();
+        return;
+    }
+    m_body.leap(Nav::Leap::fall(from, *to, physics_world()->Gravity()));
 }
 
 void ClimbDrive::update()
@@ -129,15 +157,15 @@ void ClimbDrive::update()
     if (Device.dwTimeGlobal > m_nowhere_until)
         m_nowhere = Nowhere;
 
-    if (!m_body.in_air())
+    CPHMovementControl& control = this->control();
+    if (control.CharacterExist() && !control.IsCharacterEnabled() && !m_body.in_air() && !m_borne_by_physics)
     {
         const Nav::SurfacePlace& now = m_body.now();
         if (!Nav::Foothold::bears(level_around(now.position, 2.f * m_radius), now, m_radius))
-        {
-            let_go();
-            return;
-        }
+            ask_physics();
     }
+    if (falls())
+        return;
     if (body.movement().goes_along_path())
         find_way();
     else if (Device.dwTimeGlobal - m_had_way > GapOfWays)
@@ -199,6 +227,7 @@ Fvector ClimbDrive::follow(const float dt)
 {
     CMovementManager& way = body.movement();
     const Nav::SurfacePlace& now = m_body.now();
+    m_turned = 0.f;
     if (dt < EPS || !control().CharacterExist())
     {
         m_body.rest();
@@ -206,66 +235,97 @@ Fvector ClimbDrive::follow(const float dt)
     }
 
     std::optional<MotionTarget> target;
-    if (!m_body.in_air() && way.goes_along_path())
+    if (!m_body.in_air() && !falls() && Device.dwTimeGlobal >= m_asks_physics_until && way.goes_along_path())
     {
         const float pace = way.old_desirable_speed();
         m_had_way = Device.dwTimeGlobal;
         target = m_route.step(now.position, pace * dt, pace);
         if (target && target->mode == Locomotion::Forced)
+        {
             let_go();
+            target.reset();
+        }
     }
     way.set_speed(0.f);
-    if (!m_body.in_air())
-        return target ? crawl(*target, dt) : stay(dt);
-
-    m_body.fly(dt);
-    return CGroundMover(body, control(), m_ahead, m_passed, m_near).carry(now.position, m_body.velocity());
+    if (m_body.in_air())
+        fly(dt);
+    else
+        crawl(target, dt);
+    m_turned = m_body.turned() + control().SupportTurn() * dt;
+    return now.position;
 }
 
-Fvector ClimbDrive::crawl(const MotionTarget& target, const float dt)
+void ClimbDrive::fly(const float dt)
 {
-    CMovementManager& way = body.movement();
-    const Fvector here = m_body.now().position;
-    const Fvector motion = Fvector().sub(target.point, here);
+    m_body.fly(dt);
+    m_borne_by_physics = false;
+    const Nav::SurfacePlace& now = m_body.now();
+    control().SetLocomotion(locomotion(), now.up);
+    CGroundMover(body, control(), m_ahead, m_passed, m_near).carry(now.position, m_body.velocity());
+}
+
+void ClimbDrive::crawl(const std::optional<MotionTarget>& target, const float dt)
+{
+    const Nav::SurfacePlace now = m_body.now();
+    const Fvector motion = target ? Fvector().sub(target->point, now.position) : Fvector{};
     const float length = motion.magnitude();
+    const bool goes = length > EPS_S;
 
+    const Fvector ahead = Fvector(goes ? motion : body.Direction()).normalize();
     m_passed = 0;
-    m_ahead[0] = {here};
-    m_ahead[1] = {Fvector().mad(here, Fvector(motion).normalize_safe(), std::max(length, 1.f))};
+    m_ahead[0] = {now.position};
+    m_ahead[1] = {Fvector().mad(now.position, ahead, std::max(length, 1.f))};
     CGroundMover mover(body, control(), m_ahead, m_passed, m_near);
-    // On the ground it makes its way among the others by the physics, as who walks does.
-    const Fvector place = stands() && length > EPS_S ?
-        mover.move({here, motion, length, length}, target, dt) :
-        mover.carry(target.point, Fvector().mul(motion, 1.f / dt));
-    m_body.go({place, target.up}, dt);
-    way.set_speed(.5f * (target.speed + m_body.velocity().magnitude()));
+    Nav::SurfacePlace to{{}, target ? target->up : now.up};
+    if (goes)
+    {
+        MotionTarget held = *target;
+        // Down from a wall it holds on until it stands.
+        if (held.mode == Locomotion::Walk)
+            held.mode = locomotion();
+        to.position = mover.move({now.position, motion, length, length}, held, dt);
+    }
+    else
+        to.position = mover.stand();
+    // Among others, on what moves and as it falls it goes by the steps of the physics, which finds what is up there.
+    if (control().IsCharacterEnabled())
+    {
+        const BodyFrame& frame = control().Frame();
+        to.up = frame.up;
+        m_borne_by_physics = frame.support != SupportKind::None;
+    }
+    else if (goes)
+        m_borne_by_physics = false;
+    m_body.go(to, dt);
+    if (!target)
+        return;
 
+    CMovementManager& way = body.movement();
+    way.set_speed(.5f * (target->speed + m_body.velocity().magnitude()));
     constexpr float comes_to_end = .1f; // m
-    if (target.last && place.distance_to(target.point) < comes_to_end)
+    if (target->last && to.position.distance_to(target->point) < comes_to_end)
     {
         CDetailPathManager& line = way.detail();
         const u32 passed = line.passed_point();
         line.passed_point() = u32(line.path().size()) - 1;
         way.on_travel_point_change(passed);
     }
-    return place;
-}
-
-Fvector ClimbDrive::stay(const float dt)
-{
-    const Nav::SurfacePlace now = m_body.now();
-    m_passed = 0;
-    m_ahead[0] = m_ahead[1] = {now.position};
-    CGroundMover mover(body, control(), m_ahead, m_passed, m_near);
-    const Fvector place = stands() ? mover.stand() : mover.carry(now.position, {});
-    m_body.go({place, now.up}, dt);
-    return place;
 }
 
 bool ClimbDrive::stands() const
 {
     constexpr float steepest = .7f;
-    return !m_body.in_air() && m_body.now().up.y > steepest;
+    return m_body.now().up.y > steepest;
+}
+
+Locomotion ClimbDrive::locomotion() const
+{
+    return m_body.in_air() ? Locomotion::Forced : stands() ? Locomotion::Walk : Locomotion::Surface;
+}
+
+bool ClimbDrive::falls() const
+{
+    return control().IsCharacterEnabled() && control().Environment() == CPHMovementControl::peInAir;
 }
 
 Fmatrix ClimbDrive::looking(const float yaw, const float pitch) const
@@ -282,20 +342,21 @@ Fvector ClimbDrive::from_level(const Fvector& direction) const
 void ClimbDrive::stand(const Fvector& place, float, const float pitch)
 {
     // The yaw it is seen to have comes from levels it has left by now.
-    body.XFORM() = looking(body.movement().m_body.current.yaw - m_body.turned(), pitch);
+    body.XFORM() = looking(body.movement().m_body.current.yaw - m_turned, pitch);
     body.Position() = place;
 }
 
 BodyFrame ClimbDrive::frame() const
 {
     BodyFrame frame;
-    frame.position = body.Position();
+    if (m_borne_by_physics)
+        frame = control().Frame();
     frame.up = m_body.now().up;
     frame.velocity = m_body.velocity();
-    if (!m_body.in_air())
-        frame.support = stands() ? SupportKind::Ground : SupportKind::Surface;
-    frame.forward.normalize_safe(frame.flat(body.XFORM().k));
-    return frame;
+    frame.support = m_body.in_air() || falls() ? SupportKind::None :
+        stands()                               ? SupportKind::Ground :
+                                                 SupportKind::Surface;
+    return headed(frame);
 }
 
 bool ClimbDrive::leads_nowhere(const u32 node) const { return node != Nowhere && node == m_nowhere; }
@@ -311,7 +372,7 @@ bool ClimbDrive::goes_to(Fvector& direction) const
 std::optional<Nav::Leap> ClimbDrive::leap_to(const Fvector& target, const float times) const
 {
     constexpr float reach = 1.5f; // m
-    if (m_body.in_air())
+    if (m_body.in_air() || falls())
         return {};
     const Nav::SurfacePlace& from = m_body.now();
     const Fvector back = Fvector().sub(from.position, target).normalize_safe();

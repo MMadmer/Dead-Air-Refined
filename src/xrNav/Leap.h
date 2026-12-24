@@ -25,6 +25,8 @@ public:
     // That with the least of a throw which goes away from the one surface and comes down on the other. Nothing when no throw
     // does, as from the ground to a place behind a ceiling.
     static std::optional<Leap> least(const SurfacePlace& from, const SurfacePlace& to, float gravity);
+    // It lets go and falls onto what is under it.
+    static Leap fall(const SurfacePlace& from, const SurfacePlace& to, float gravity);
 
     const SurfacePlace& from() const { return m_from; }
     const SurfacePlace& to() const { return m_to; }

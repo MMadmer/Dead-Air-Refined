@@ -5645,8 +5645,9 @@ left out; the rest works. A motion the model lacks is passed over where it would
 sends it where it would send any other, and when no way of the ground leads there it finds one up a wall, over a roof or
 along a ceiling, round the edges between them. What bears it is level ground to it: it turns, strikes, leaps and stands on
 its feet by the surface it is on, sees and is hurt as ever. Off a ceiling it lets go and falls on its feet, and so it does
-when what it held on to is gone; killed there, it falls. A restrictor closes to it what is above the ground it closes.
-Water and what a body goes through bear nobody.
+when what it held on to is gone; killed there, it falls. Whom it meets on a wall it pushes and is pushed by as on the
+ground, and a thing that moves carries it along; its ways, though, lead over the level alone. A restrictor closes to it
+what is above the ground it closes. Water and what a body goes through bear nobody.
 
 ```ini
 [my_crawler]:m_tushkano_e
