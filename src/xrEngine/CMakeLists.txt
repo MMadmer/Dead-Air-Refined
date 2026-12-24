@@ -443,6 +443,8 @@ target_sources_grouped(
     FILES
     tntQAVI.cpp
     tntQAVI.h
+    VideoTexels.cpp
+    VideoTexels.h
     xrTheora_Stream.cpp
     xrTheora_Stream.h
     xrTheora_Surface.cpp

@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "xrTheora_Surface.h"
 #include "xrTheora_Stream.h"
+#include "VideoTexels.h"
 
 CTheoraSurface::CTheoraSurface()
 {
@@ -109,16 +110,15 @@ bool CTheoraSurface::Load(const char* fname)
     }
     if (res)
     {
-#ifdef DEBUG
+        tm_total = m_rgb->tm_total;
         if (m_alpha)
         {
-            VERIFY(m_rgb->tm_total == m_alpha->tm_total);
-            VERIFY(m_rgb->t_info.frame_width == m_alpha->t_info.frame_width);
-            VERIFY(m_rgb->t_info.frame_height == m_alpha->t_info.frame_height);
-            VERIFY(m_rgb->t_info.pixelformat == m_alpha->t_info.pixelformat);
+            const theora_info &picture = m_rgb->t_info, &mask = m_alpha->t_info;
+            if (picture.frame_width != mask.frame_width || picture.frame_height != mask.frame_height)
+                Msg("! [video] %s is %ux%u, its alpha %ux%u", fname, picture.frame_width, picture.frame_height,
+                    mask.frame_width, mask.frame_height);
+            tm_total = std::min(tm_total, m_alpha->tm_total);
         }
-#endif
-        tm_total = m_rgb->tm_total;
         VERIFY(0 != tm_total);
         // reset playback
         Reset();
@@ -136,132 +136,37 @@ bool CTheoraSurface::Load(const char* fname)
     return res;
 }
 
-u32 CTheoraSurface::Width(bool bRealSize)
+u32 CTheoraSurface::Width(bool bRealSize) const
 {
-
     if (bRealSize)
         return m_rgb->t_info.frame_width;
     else
         return btwPow2_Ceil((u32)m_rgb->t_info.frame_width);
 }
 
-u32 CTheoraSurface::Height(bool bRealSize)
+u32 CTheoraSurface::Height(bool bRealSize) const
 {
-
     if (bRealSize)
         return m_rgb->t_info.frame_height;
     else
         return btwPow2_Ceil((u32)m_rgb->t_info.frame_height);
-    ;
 }
 
-void CTheoraSurface::DecompressFrame(u32* data, u32 _width, int& _pos)
+// The picture is the upper left corner of a decoded frame, whatever place in it the header names: the encoder of the
+// game's own videos wrote that place wrong.
+void CTheoraSurface::DecompressFrame(u32* to, u32 row) const
 {
-    VERIFY(m_rgb);
-    yuv_buffer* yuv_rgb = m_rgb->CurrentFrame();
-    yuv_buffer* yuv_alpha = m_alpha ? m_alpha->CurrentFrame() : nullptr;
+    const auto plane = [](const u8* samples, int width, int height, int stride)
+    { return VideoTexels::Plane{samples, u32(width), u32(height), stride}; };
+    const auto brightness = [&plane](const yuv_buffer& yuv) { return plane(yuv.y, yuv.y_width, yuv.y_height, yuv.y_stride); };
 
-    u32 width = Width(true);
-    u32 height = Height(true);
+    const yuv_buffer& yuv = *m_rgb->CurrentFrame();
+    const VideoTexels::Frame frame{brightness(yuv), plane(yuv.u, yuv.uv_width, yuv.uv_height, yuv.uv_stride),
+        plane(yuv.v, yuv.uv_width, yuv.uv_height, yuv.uv_stride)};
+    VideoTexels::Plane alpha;
+    if (m_alpha)
+        alpha = brightness(*m_alpha->CurrentFrame());
 
-    static const float K = 0.256788f + 0.504129f + 0.097906f;
-
-    // we use ffmpeg2theora for encoding, so only OC_PF_420 valid
-    // u32 pixelformat = m_rgb->t_info.pixelformat;
-
-    // rgb
-    if (yuv_rgb)
-    {
-        yuv_buffer& yuv = *yuv_rgb;
-
-        u32 pos = 0;
-
-        if (!bShaderYUV2RGB)
-        {
-            for (u32 h = 0; h < height; ++h)
-            {
-                u32 uv_stride_add = yuv.uv_stride * (h >> 1);
-                u8* Y = yuv.y + yuv.y_stride * h;
-                u8* U = yuv.u + uv_stride_add;
-                u8* V = yuv.v + uv_stride_add;
-
-                for (u32 w = 0; w < width; ++w)
-                {
-                    u32 uv_idx = w >> 1;
-                    u8 y = Y[w];
-                    u8 u = U[uv_idx];
-                    u8 v = V[uv_idx];
-
-                    int C = y - 16;
-                    int D = u - 128;
-                    int E = v - 128;
-
-                    int R = clampr((298 * C + 409 * E + 128) >> 8, 0, 255);
-                    int G = clampr((298 * C - 100 * D - 208 * E + 128) >> 8, 0, 255);
-                    int B = clampr((298 * C + 516 * D + 128) >> 8, 0, 255);
-
-                    data[pos] = color_rgba(R, G, B, 255);
-
-                    pos++;
-                }
-                pos += _width;
-            }
-        }
-        else
-        {
-            u32 buff_step = width + _width;
-            u32 buff_double_step = buff_step << 1;
-
-            for (u32 y_h = 0, uv_h = 0; y_h < height; y_h += 2, ++uv_h, pos += buff_double_step)
-            {
-                u32 uv_stride_add = yuv.uv_stride * uv_h;
-                u8* Y0 = yuv.y + yuv.y_stride * y_h;
-                u8* U = yuv.u + uv_stride_add;
-                u8* Y1 = Y0 + yuv.y_stride;
-                u8* V = yuv.v + uv_stride_add;
-
-                for (u32 y_w = 0, uv_w = 0; y_w < width; y_w += 2, ++uv_w)
-                {
-                    u32 y00 = Y0[y_w] << 16;
-                    u32 y01 = Y0[y_w + 1] << 16;
-
-                    u32 y10 = Y1[y_w] << 16;
-                    u32 y11 = Y1[y_w + 1] << 16;
-
-                    u8 u = U[uv_w];
-                    u8 v = V[uv_w];
-
-                    u32 idx = pos + y_w;
-
-                    u32 common_part = 255 << 24 | u << 8 | v;
-
-                    data[idx] = (common_part | y00);
-                    data[idx + 1] = (common_part | y01);
-
-                    idx += buff_step;
-
-                    data[idx] = (common_part | y10);
-                    data[idx + 1] = (common_part | y11);
-                }
-            }
-        }
-        _pos = pos;
-    }
-
-    // alpha
-    if (yuv_alpha)
-    {
-        yuv_buffer& yuv = *yuv_alpha;
-        u32 pos = 0;
-        for (u32 h = 0; h < height; ++h)
-        {
-            u8* Y = yuv.y + yuv.y_stride * h;
-            for (u32 w = 0; w < width; ++w)
-            {
-                u8 y = Y[w];
-                u32& clr = data[++pos];
-                clr = subst_alpha(clr, iFloor(float((y - 16)) / K));
-            }
-        }
-    }
+    VideoTexels::write(to, row, Width(true), Height(true), frame, m_alpha ? &alpha : nullptr,
+        bShaderYUV2RGB ? VideoTexels::Kind::Yuv : VideoTexels::Kind::Colour);
 }

@@ -33,7 +33,8 @@ public:
     bool Load(const char* fname);
 
     bool Update(u32 _time);
-    void DecompressFrame(u32* dst, u32 _width, int& count);
+    // Writes Width(true) by Height(true) texels, `row` texels from a row to the next.
+    void DecompressFrame(u32* to, u32 row) const;
     // Frames decoded to colour (B, G, R, A in memory) rather than YUV for a shader: the loading screen's own
     // presenter has no YUV shader (da_loading_presenter.cpp).
     void DecodeToColour() { bShaderYUV2RGB = false; }
@@ -46,8 +47,8 @@ public:
         Reset();
     }
     bool IsPlaying() { return playing; }
-    u32 Width(bool bRealSize);
-    u32 Height(bool bRealSize);
+    u32 Width(bool bRealSize) const;
+    u32 Height(bool bRealSize) const;
 };
 
 #endif // xrTheora_SurfaceH
