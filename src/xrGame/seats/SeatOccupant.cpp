@@ -205,6 +205,7 @@ bool SeatOccupant::find_room(
 
     for (const Fvector& exit : seat.def().exits)
         search.object.transform_tiny(named.emplace_back(), exit);
+    seat.host().places_by(seat, named);
     if (last)
         named.push_back(*last);
     search.named = named;

@@ -1212,7 +1212,8 @@ Scripts:
 | `get_attached_vehicle()`, `get_current_holder()` | The object he sits on, and its `holder`. |
 | `seat_count()`, `seat_occupant(index)`, `seat_role(index)` | Of the object: how many seats it has, who is in one (nil: nobody), and what the seat is for: `driver`, `gunner` or `passenger` (nil: there is no such seat). |
 | `order_seat(order)` | What an NPC does in his seat until he is told otherwise. |
-| `seat_place(object, index, place)` | Of who is to get in: true and `place`, a `vector` it writes to, is where he stands to do it, on the points of the seat's `exit` first; false when there is no room beside the object. |
+| `open_seat(index)` | Of the object: the door beside the seat opens, for an NPC who gets in or out; true when the way is open, at once where there is no door. An NPC who sets off shuts the doors. |
+| `seat_place(object, index, place)` | Of who is to get in: true and `place`, a `vector` it writes to, is where he stands to do it, on the seat's `exit_points` first, then at the door beside it; false when there is no room beside the object. |
 
 `force` passes the locks; a script never asks for room. The callbacks are `callback.attach_vehicle` and
 `callback.detach_vehicle` of the one who sits. An order is a `seat_order`:
@@ -1244,8 +1245,9 @@ fast as the vehicle goes.
 ```lua
 local place = vector()
 if npc:seat_place(car, 0, place) then   -- where he walks to first
-    npc:take_seat(car, 0, false)
-    npc:drive_along("esc_patrol_road", 12)
+    if car:open_seat(0) and npc:take_seat(car, 0, false) then
+        npc:drive_along("esc_patrol_road", 12)
+    end
 end
 ```
 

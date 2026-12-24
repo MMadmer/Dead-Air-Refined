@@ -179,6 +179,12 @@ pcstr seat_role(CScriptGameObject* object, const u32 index)
     const Seat* const seat = seat_of(object, index);
     return seat ? word_of(seat->def().role) : nullptr;
 }
+
+bool open_seat(CScriptGameObject* object, const u32 index)
+{
+    const Seat* const seat = seat_of(object, index);
+    return seat && seat->host().opens_way(*seat);
+}
 } // namespace SeatScript
 
 void SeatHost::script_register(lua_State* luaState)

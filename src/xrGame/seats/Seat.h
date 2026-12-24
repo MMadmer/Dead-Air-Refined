@@ -132,6 +132,10 @@ public:
     virtual bool opens(const SeatLook& /*look*/) { return true; }
     // The same from the inside; the point he gets out at, if the object has one for him.
     virtual bool lets_out(const Seat& /*seat*/, const SeatLook& /*look*/, xr_vector<Fvector>& /*exits*/) { return true; }
+    // The hand of anybody else, from either side: the way to the seat opens. False: it is not open yet.
+    virtual bool opens_way(const Seat& /*seat*/) { return true; }
+    // Where one stands to get in and out, after the places the section names.
+    virtual void places_by(const Seat& /*seat*/, xr_vector<Fvector>& /*places*/) {}
 
     // Here a driver gets hold of the chassis, leaves it and drives it: a class that says more says this too.
     virtual void seat_taken(Seat& seat);

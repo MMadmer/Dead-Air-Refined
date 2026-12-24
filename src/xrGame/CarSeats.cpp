@@ -118,21 +118,8 @@ bool CCar::lets_out(const Seat& seat, const SeatLook& look, xr_vector<Fvector>& 
     }
 
     // He looks at none: the one beside him.
-    SDoor* beside = nullptr;
-    Fvector out{};
-    float least = flt_max;
-    const Fvector eyes = seat.eyes();
-    for (auto& [bone, door] : m_doors)
-    {
-        Fvector point;
-        door.GetExitPosition(point);
-        if (const float distance = eyes.distance_to_sqr(point); distance < least)
-        {
-            least = distance;
-            beside = &door;
-            out = point;
-        }
-    }
+    Fvector out;
+    SDoor* const beside = door_by(seat.eyes(), out);
     if (!beside)
         return true;
     if (beside->joint && beside->state == SDoor::closed)
@@ -142,6 +129,55 @@ bool CCar::lets_out(const Seat& seat, const SeatLook& look, xr_vector<Fvector>& 
     }
     exits.push_back(out);
     return true;
+}
+
+CCar::SDoor* CCar::door_by(const Fvector& point, Fvector& place)
+{
+    SDoor* nearest = nullptr;
+    float least = flt_max;
+    for (auto& [bone, door] : m_doors)
+    {
+        Fvector beside;
+        door.GetExitPosition(beside);
+        if (const float distance = point.distance_to_sqr(beside); distance < least)
+        {
+            least = distance;
+            nearest = &door;
+            place = beside;
+        }
+    }
+    return nearest;
+}
+
+static Fvector middle_of(const Seat& seat)
+{
+    Fmatrix place;
+    return seat.place(place) ? place.c : seat.eyes();
+}
+
+bool CCar::opens_way(const Seat& seat)
+{
+    Fvector place;
+    SDoor* const door = door_by(middle_of(seat), place);
+    if (!door || door->state == SDoor::broken)
+        return true;
+    door->Open();
+    return door->state == SDoor::opened;
+}
+
+void CCar::places_by(const Seat& seat, xr_vector<Fvector>& places)
+{
+    if (Fvector place; door_by(middle_of(seat), place))
+        places.push_back(place);
+}
+
+void CCar::shut_doors()
+{
+    for (auto& [bone, door] : m_doors)
+    {
+        if (door.state == SDoor::opened || door.state == SDoor::opening)
+            door.Close();
+    }
 }
 
 void CCar::seat_taken(Seat& seat)
@@ -184,6 +220,9 @@ void CCar::operate(Seat& seat, const ControlIntent& intent)
     case SeatRole::Driver:
         if (intent.is_pressed(ControlIntent::Lights))
             m_lights.SwitchHeadLights();
+        // An NPC sets off with the doors shut.
+        if (intent.throttle > 0.f && !seat.occupant()->cast_actor())
+            shut_doors();
         break;
     case SeatRole::Gunner:
     {

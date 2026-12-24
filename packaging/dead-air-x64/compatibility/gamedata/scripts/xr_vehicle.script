@@ -7,6 +7,7 @@ local PROPERTY = stalker_ids.property_script + 9500
 
 local KMH = 3.6
 local PATIENCE = 5000		-- ms without a seat, or without a way, before the logic hears of it
+local DOOR = 2000			-- ms for a door to open; one that stands against a wall is not waited for longer
 local REACH = 1.5			-- m to the place he gets in at
 local REACH_FROM_NODE = 4	-- the same where the last node of the level he can stand on is not nearer
 
@@ -81,6 +82,14 @@ local function crew_of(object)
 	return crew
 end
 
+local function way_is_open(st, object, index)
+	local now = time_global()
+	st.opens_since = st.opens_since or now
+	if not (object:open_seat(index) or now - st.opens_since > DOOR) then return false end
+	st.opens_since = nil
+	return true
+end
+
 -- ============================================================================ on his feet
 class "evaluator_need_vehicle" (property_evaluator)
 function evaluator_need_vehicle:__init(storage, name) super(nil, name)
@@ -113,6 +122,7 @@ function action_vehicle:look_anew()
 	self.place = nil
 	self.looks_at = 0
 	self.fails_since = nil
+	self.st.opens_since = nil
 end
 
 function action_vehicle:fail(now)
@@ -139,7 +149,7 @@ end
 function action_vehicle:execute()
 	action_base.execute(self)
 	local npc, st, now = self.object, self.st, time_global()
-	if (not st.done and now >= self.looks_at) then
+	if not (st.done or st.opens_since or now < self.looks_at) then
 		self.looks_at = now + 1000
 		self:look_for_seat(now)
 	end
@@ -151,10 +161,17 @@ function action_vehicle:execute()
 	local distance = npc:position():distance_to(self.place)
 	local is_there = npc:level_vertex_id() == self.vertex
 	if (distance < REACH or is_there and distance < REACH_FROM_NODE) then
+		state_mgr.set_state(npc, st.standing)
 		local object = level.object_by_id(self.vehicle)
-		if (object and npc:take_seat(object, self.seat, false)) then return end
-		self:fail(now)
-	elseif (is_there) then
+		if not (object) then
+			self:look_anew()
+		elseif (way_is_open(st, object, self.seat) and not npc:take_seat(object, self.seat, false)) then
+			self:fail(now)
+		end
+		return
+	end
+	st.opens_since = nil
+	if (is_there) then
 		self:fail(now)
 	else
 		self.fails_since = nil
@@ -176,7 +193,7 @@ end
 local function get_out(npc, st, object)
 	if (npc:drive_state() ~= seat_driver.rests) then npc:drive_stop() end
 	utils.save_var(npc, "vehicle_leaves", true)
-	if (stands(st, object) and npc:leave_seat(false)) then
+	if (stands(st, object) and way_is_open(st, object, npc:seat_index()) and npc:leave_seat(false)) then
 		utils.save_var(npc, "vehicle_leaves", nil)
 	end
 end
@@ -325,7 +342,7 @@ function set_scheme(npc, ini, scheme, section, gulag_name)
 	st.moving = ini:r_string_ex(section, "def_state_moving") or "patrol"
 	st.standing = ini:r_string_ex(section, "def_state_standing") or "guard"
 
-	st.done, st.told, st.errand, st.rides, st.fails_since, st.stood_at = nil, nil, nil, nil, nil, nil
+	st.done, st.told, st.errand, st.rides, st.fails_since, st.stood_at, st.opens_since = nil
 end
 
 function on_game_start()
