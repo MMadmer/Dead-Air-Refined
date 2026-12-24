@@ -76,6 +76,12 @@ void drop_free(CBlend*& blend)
         blend = nullptr;
 }
 
+// Neither hidden nor held by a body of the physics.
+bool moves_freely(IKinematics& K, const u16 bone)
+{
+    return K.LL_GetBoneVisible(bone) && !K.LL_GetBoneInstance(bone).body_hides_motions();
+}
+
 Fmatrix in_world(const CGameObject& object, const Fmatrix& place) { return Fmatrix().mul_43(object.XFORM(), place); }
 
 Fvector up_of(const CGameObject& object) { return Fvector().normalize(object.XFORM().j); }
@@ -113,7 +119,6 @@ void CIKLimbsController::Create(CGameObject* O)
     // The legs bend before whatever else is hung on the pose sees it.
     O->add_visual_callback(IKVisualCallback);
     std::swap(O->visual_callbacks().front(), O->visual_callbacks().back());
-    m_course.reset(O->XFORM(), Device.fTimeGlobal);
 }
 
 bool CIKLimbsController::find_limb(IKinematics& K, const u16 number, limb& found) const
@@ -231,9 +236,9 @@ void CIKLimbsController::PlayLegs(CBlend* b)
 #endif
 }
 
-bool CIKLimbsController::seen_lately() const
+bool CIKLimbsController::walks(IKinematics& K, const limb& leg)
 {
-    return Device.fTimeGlobal - m_posed_at <= limbs_unseen + Device.fTimeDelta;
+    return std::all_of(leg.bones, leg.bones + parts, [&K](const u16 bone) { return moves_freely(K, bone); });
 }
 
 // The foot with its ankle there, as the motions have it.
@@ -248,7 +253,7 @@ limbs::Footing CIKLimbsController::footing(const limb& leg, const Fmatrix& ankle
 }
 
 // What is under the foot, where a foot in the air will come down, and what that will ask of the body.
-void CIKLimbsController::look_at_ground(IKinematics& K, limb& leg, const Fvector& up, const bool marked)
+void CIKLimbsController::look_under(IKinematics& K, limb& leg, const Fvector& up, const bool marked)
 {
     const auto height = [&up](const limbs::Footing& foot, const Fvector& stands) {
         return Fvector().sub(stands, foot.ankle.c).dotproduct(up);
@@ -286,8 +291,36 @@ void CIKLimbsController::look_at_ground(IKinematics& K, limb& leg, const Fvector
     leg.ground_within = time;
 }
 
-void CIKLimbsController::Update(bool collide_limbs)
+// Where the marks of the motion have the feet, and what is there.
+void CIKLimbsController::look_at_ground(IKinematics& K, const Fvector& up)
 {
+    IKinematicsAnimated* KA = K.dcast_PKinematicsAnimated();
+    const bool marked = m_legs_blend && !KA->LL_GetMotionDef(m_legs_blend->motionID)->marks.empty();
+    const bool by_height = !marked && m_step_height > -FLT_MAX;
+    for (limb& leg : m_limbs)
+    {
+        leg.marks.update(KA, m_legs_blend, leg.number);
+        leg.steps = leg.marks.step();
+        leg.glued = leg.marks.glue();
+        leg.contact = {};
+        leg.lands = false;
+        leg.ground_height = 0.f;
+        leg.ground_within = limbs_settle;
+        if (!walks(K, leg))
+            continue;
+        if (by_height)
+        {
+            const limbs::Footing foot = footing(leg, leg.ankle);
+            leg.steps = leg.glued = std::min({foot.toe.y, foot.heel.y, foot.side.y}) <= m_step_height;
+        }
+        if (m_near_enough && (marked || by_height))
+            look_under(K, leg, up, marked);
+    }
+}
+
+void CIKLimbsController::Update(const bool near_enough)
+{
+    m_near_enough = near_enough;
     // Whoever plays motions relies on the tracks of every frame, near or far.
     IKinematicsAnimated* KA = m_object->Visual()->dcast_PKinematicsAnimated();
     VERIFY(KA);
@@ -295,35 +328,6 @@ void CIKLimbsController::Update(bool collide_limbs)
 #ifdef DEBUG
     if (ph_dbg_draw_mask1.test(phDbgIKOff))
         return;
-#endif
-    drop_free(m_legs_blend);
-    m_course.follow(m_object->XFORM(), Device.fTimeGlobal);
-
-    const bool marked = m_legs_blend && !KA->LL_GetMotionDef(m_legs_blend->motionID)->marks.empty();
-    const bool by_height = !marked && m_step_height > -FLT_MAX;
-    const bool probes = collide_limbs && (marked || by_height) && seen_lately();
-    const Fvector up = up_of(*m_object);
-    for (limb& leg : m_limbs)
-    {
-        leg.marks.update(KA, m_legs_blend, leg.number);
-        if (by_height)
-        {
-            const limbs::Footing foot = footing(leg, leg.ankle);
-            leg.steps = leg.glued = std::min({foot.toe.y, foot.heel.y, foot.side.y}) <= m_step_height;
-        }
-        else
-        {
-            leg.steps = leg.marks.step();
-            leg.glued = leg.marks.glue();
-        }
-        leg.contact = {};
-        leg.lands = false;
-        leg.ground_height = 0.f;
-        leg.ground_within = limbs_settle;
-        if (probes)
-            look_at_ground(*KA->dcast_PKinematics(), leg, up, marked);
-    }
-#ifdef DEBUG
     for (size_t i = 0; i < m_limbs.size(); ++i)
     {
         if (ph_dbg_draw_mask.test(phDbgDrawIKGoal))
@@ -339,36 +343,43 @@ void CIKLimbsController::Calculate(IKinematics& K)
 {
     drop_free(m_legs_blend);
     const float now = Device.fTimeGlobal;
-    const float passed = seen_lately() ? now - m_posed_at : 0.f;
-    if (!seen_lately())
-    {
-        for (limb& leg : m_limbs)
-        {
-            leg.foot.forget();
-            leg.rise = {};
-        }
-        m_body = {};
-    }
+    const bool first_of_frame = now != m_posed_at;
+    const bool anew = now - m_posed_at > limbs_unseen + Device.fTimeDelta;
+    const float passed = anew ? 0.f : now - m_posed_at;
     m_posed_at = now;
 
-    // A leg that is not drawn, or that a body holds, does not walk.
-    const auto free = [&K](const u16 bone) {
-        return K.LL_GetBoneVisible(bone) && !K.LL_GetBoneInstance(bone).body_hides_motions();
-    };
-    const auto walks = [&free](const limb& leg) { return std::all_of(leg.bones, leg.bones + parts, free); };
+    for (limb& leg : m_limbs)
+    {
+        if (anew)
+            leg.foot.forget();
+        if (!walks(K, leg))
+            continue;
+        leg.ankle = K.LL_GetTransform(leg.bones[part_foot]);
+        leg.toe_bone = K.LL_GetTransform(leg.bones[part_toe]);
+    }
 
     const Fvector up = up_of(*m_object);
+    if (first_of_frame)
+    {
+        if (anew)
+            m_course.reset(m_object->XFORM(), now);
+        else
+            m_course.follow(m_object->XFORM(), now);
+        look_at_ground(K, up);
+    }
+
     const Fmatrix to_model = Fmatrix().invert(m_object->XFORM());
     m_spans.clear();
     for (size_t i = 0; i < m_limbs.size(); ++i)
     {
         limb& leg = m_limbs[i];
-        if (!walks(leg))
+        if (!walks(K, leg))
             continue;
-        leg.ankle = K.LL_GetTransform(leg.bones[part_foot]);
-        leg.toe_bone = K.LL_GetTransform(leg.bones[part_toe]);
+        if (anew)
+            leg.rise.put(leg.ground_height);
+        else
+            leg.rise.follow(leg.ground_height, leg.ground_within, passed);
         Fmatrix ankle = in_world(*m_object, leg.ankle);
-        leg.rise.follow(leg.ground_height, leg.ground_within, passed);
         ankle.c.mad(up, leg.rise.now());
         const Fmatrix goal = leg.foot.place({.motion = footing(leg, ankle), .contact = leg.contact, .up = up,
             .step = leg.steps, .glue = leg.glued, .passed = passed});
@@ -393,7 +404,9 @@ void CIKLimbsController::Calculate(IKinematics& K)
         lands_in = std::min(lands_in, leg.lands_in);
     }
     const float wanted = limbs::body_offset(m_spans);
-    if (lands_in < FLT_MAX && (!stands || wanted < held))
+    if (anew)
+        m_body.put(held);
+    else if (lands_in < FLT_MAX && (!stands || wanted < held))
         m_body.follow(wanted, lands_in, passed);
     else
         m_body.follow(held, _abs(held - m_body.now()) / limbs_body_speed, passed);
@@ -402,7 +415,7 @@ void CIKLimbsController::Calculate(IKinematics& K)
     {
         for (u16 bone = 0, count = K.LL_BoneCount(); bone < count; ++bone)
         {
-            if (free(bone))
+            if (moves_freely(K, bone))
                 K.LL_GetTransform(bone).c.y += offset;
         }
     }
@@ -410,7 +423,7 @@ void CIKLimbsController::Calculate(IKinematics& K)
     for (size_t i = 0; i < m_limbs.size(); ++i)
     {
         const limb& leg = m_limbs[i];
-        if (!walks(leg))
+        if (!walks(K, leg))
             continue;
         Fmatrix* const bones[] = {&K.LL_GetTransform(leg.bones[part_thigh]), &K.LL_GetTransform(leg.bones[part_calf]),
             &K.LL_GetTransform(leg.bones[part_foot]), &K.LL_GetTransform(leg.bones[part_toe])};
@@ -441,7 +454,7 @@ void CIKLimbsController::Calculate(IKinematics& K)
             const Fmatrix by = Fmatrix().mul_43(*bones[own], Fmatrix().invert(before[own]));
             for (const u16 bone : leg.carried[own])
             {
-                if (free(bone))
+                if (moves_freely(K, bone))
                     K.LL_GetTransform(bone).mulA_43(by);
             }
         }

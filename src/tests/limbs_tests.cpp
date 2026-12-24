@@ -439,6 +439,10 @@ TEST(limbs, a_body_comes_where_it_is_wanted_in_time)
     limbs::Drift once;
     once.follow(-0.2f, 0.5f, 0.5f);
     CHECK_NEAR(once.now(), before, 1e-4f);
+    // Put at a place, it has no speed left.
+    body.put(0.1f);
+    body.follow(0.1f, 0.5f, 0.1f);
+    CHECK_NEAR(body.now(), 0.1f, 0.f);
 }
 
 TEST(limbs, where_a_body_will_be)

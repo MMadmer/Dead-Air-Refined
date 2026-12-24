@@ -201,8 +201,11 @@ nothing.
 
 **A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
 solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
-floor, a slope or a wall. What lies under the feet is asked once a frame on the primary thread and becomes a contact, a
-point and a normal; the pose is made from the contacts alone. A new creature brings contacts, not a solver.
+floor, a slope or a wall. What lies under the feet is asked with the first pose of a frame, by whoever makes it - in a
+frame that is drawn a job of the phase Pose -, and becomes a contact, a point and a normal; the solver knows contacts
+alone. So a creature nobody poses asks for no ground, and a foot meets the ground of this very frame. Its rays leave
+every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
+creature brings bones and contacts, not a solver.
 
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed

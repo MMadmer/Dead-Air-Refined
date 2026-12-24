@@ -10,8 +10,8 @@ class CBoneData;
 class CGameObject;
 class IKinematics;
 
-// The legs of a creature on the ground: as many as its model names, along whatever its body calls up. What lies under
-// the feet is asked as the object is updated; the legs bend as the pose is made, by whoever makes it.
+// The legs of a creature on the ground: as many as its model names, along whatever its body calls up. They bend as the
+// pose is made, by whoever makes it, and what lies under the feet is asked with the first pose of a frame.
 class CIKLimbsController
 {
 public:
@@ -19,7 +19,8 @@ public:
     void Destroy(CGameObject* O);
 
     void PlayLegs(CBlend* b);
-    void Update(bool collide_limbs);
+    // The object's motions advance; the feet of one that is far away ask for no ground.
+    void Update(bool near_enough);
 
 private:
     enum part
@@ -59,14 +60,16 @@ private:
     bool find_limb(IKinematics& K, u16 number, limb& found) const;
     void measure_sole(IKinematics& K, limb& leg, bool by_toe, Fvector normal, Fvector direction) const;
     limbs::Footing footing(const limb& leg, const Fmatrix& ankle) const;
-    void look_at_ground(IKinematics& K, limb& leg, const Fvector& up, bool marked);
-    bool seen_lately() const;
+    void look_at_ground(IKinematics& K, const Fvector& up);
+    void look_under(IKinematics& K, limb& leg, const Fvector& up, bool marked);
+    static bool walks(IKinematics& K, const limb& leg);
     void Calculate(IKinematics& K);
 
     static void IKVisualCallback(IKinematics* K);
 
     CGameObject* m_object{};
     CBlend* m_legs_blend{};
+    bool m_near_enough{};
     xr_vector<limb> m_limbs;
     xr_vector<limbs::Span> m_spans;
     xr_vector<Fmatrix> m_goals;

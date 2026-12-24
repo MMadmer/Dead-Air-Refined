@@ -133,6 +133,7 @@ private:
 public:
     void pose_advance() override;
     void pose_make() override;
+    void pose_bound() override;
     void pose_settle() override;
 
     UpdateCallback Update_Callback;

@@ -469,7 +469,7 @@ TEST(animation, a_drawn_skeleton_is_posed_ahead)
     {
         poses::Phase& phase;
         Counted* takes_away{};
-        int advanced{}, made{}, settled{};
+        int advanced{}, made{}, bound{}, settled{};
 
         explicit Counted(poses::Phase& owner) : phase(owner) {}
         void pose_advance() override
@@ -479,6 +479,7 @@ TEST(animation, a_drawn_skeleton_is_posed_ahead)
                 phase.forget(*takes_away);
         }
         void pose_make() override { ++made; }
+        void pose_bound() override { ++bound; }
         void pose_settle() override { ++settled; }
     };
 
@@ -504,7 +505,7 @@ TEST(animation, a_drawn_skeleton_is_posed_ahead)
 
     phase.publish();
     CHECK(phase.reading() && phase.reading() != first);
-    CHECK(drawn.advanced == 1 && drawn.made == 1);
+    CHECK(drawn.advanced == 1 && drawn.made == 1 && drawn.bound == 1);
     CHECK(!gone.advanced && !gone.made && !idle.made);
     CHECK(!taken.advanced && !taken.made, "the end of a motion took this one away");
     phase.release();

@@ -84,6 +84,11 @@ void CKinematics::pose_make()
         renew_pose();
         m_pose_reading.store(reading, std::memory_order_release);
     }
+}
+
+void CKinematics::pose_bound()
+{
+    ScopeLock lock(&m_pose_lock);
     take_bounds();
 }
 

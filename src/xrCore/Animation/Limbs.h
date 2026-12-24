@@ -127,6 +127,11 @@ float body_offset(std::span<const Span> limbs);
 class Drift
 {
 public:
+    void put(float value)
+    {
+        m_now = value;
+        m_speed = 0.f;
+    }
     void follow(float target, float within, float passed);
     float now() const { return m_now; }
 
