@@ -59,7 +59,9 @@ void CALLBACK on_status(HINTERNET, DWORD_PTR context, DWORD status, LPVOID infor
     auto* const held = reinterpret_cast<std::shared_ptr<Exchange>*>(context);
     if (!held)
         return;
-    Exchange& exchange = **held;
+    // Kept to the end of the call: with `done` the waiting thread may close the handle, and the closing gives up `held`.
+    const std::shared_ptr<Exchange> kept = *held;
+    Exchange& exchange = *kept;
     std::unique_lock guard(exchange.lock);
     switch (status)
     {
@@ -69,10 +71,7 @@ void CALLBACK on_status(HINTERNET, DWORD_PTR context, DWORD status, LPVOID infor
     case WINHTTP_CALLBACK_STATUS_REQUEST_ERROR:
         exchange.error = static_cast<const WINHTTP_ASYNC_RESULT*>(information)->dwError;
         break;
-    case WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING:
-        guard.unlock();
-        delete held;
-        return;
+    case WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING: delete held; return;
     default: return;
     }
     exchange.done = true;

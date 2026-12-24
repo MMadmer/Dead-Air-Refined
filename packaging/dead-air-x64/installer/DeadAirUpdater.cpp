@@ -1,7 +1,5 @@
 #include <windows.h>
-#include <bcrypt.h>
 #include <shellapi.h>
-#include <winhttp.h>
 
 #include <algorithm>
 #include <array>
@@ -39,9 +37,7 @@ extern "C"
 #include "xrContentSync/UpdateJournal.h"
 #include "xrNet/Hash.h"
 
-#pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "shell32.lib")
-#pragma comment(lib, "winhttp.lib")
 
 namespace
 {

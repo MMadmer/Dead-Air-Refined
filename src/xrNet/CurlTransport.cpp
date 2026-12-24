@@ -46,12 +46,14 @@ public:
         if (!m_easy)
             return Failure::Unavailable;
         m_body = std::move(request.body);
+        // A body is told by its length, an empty one too, for the methods that carry one.
+        const bool post = !m_body.empty() || request.method == "POST" || request.method == "PUT" || request.method == "PATCH";
         const bool redirects = options.redirects;
         const Net::Timeouts& timeouts = request.timeouts ? *request.timeouts : options.timeouts;
 
         // An empty value takes away a header of the library's own.
         AddHeader("Expect:");
-        if (!m_body.empty())
+        if (post)
             AddHeader("Content-Type:");
         for (const Net::Header& header : request.headers)
             AddHeader(header.name + ": " + header.value);
@@ -75,12 +77,13 @@ public:
         set(CURLOPT_WRITEFUNCTION, static_cast<curl_write_callback>(&CurlResponse::Arrived));
         if (request.method == "HEAD")
             set(CURLOPT_NOBODY, 1l);
-        else if (!m_body.empty())
+        else if (post)
         {
             set(CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(m_body.size()));
             set(CURLOPT_POSTFIELDS, m_body.data());
         }
-        if (request.method != "GET" && request.method != "HEAD")
+        // A method that is named is kept through every redirect; a POST of the library's own becomes a GET where a server asks for it.
+        if (request.method != "HEAD" && request.method != (post ? "POST" : "GET"))
             set(CURLOPT_CUSTOMREQUEST, request.method.c_str());
         m_added = ok && curl_multi_add_handle(m_multi, m_easy.get()) == CURLM_OK;
         if (!m_added)
