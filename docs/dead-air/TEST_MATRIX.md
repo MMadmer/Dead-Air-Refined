@@ -175,7 +175,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `load` | The graph of a level's loading (xrEngine/Load/LoadGraph.h) without a game: the order of the main line, needs and marks, a loading given up or dropped, a table that cannot be run, the report. | unit | 8 | - |
 | `log` | The log: a line said by any thread is once and whole in the file, in the console's part and where the reporter reads it. | unit | 4 | - |
 | `log_bench` | the times of `log` | bench | 1 | - |
-| `lua` | What saves and scripts take for granted of the Lua runtime: the order in which pairs() walks a table (a script writes a save with one walk and reads it with another) and the bytes of marshal, which the .scoc of a save is made of. | golden, gamedata | 9 | `lua/marshal.txt`, `lua/table_order.txt` |
+| `lua` | What saves and scripts take for granted of the Lua runtime: the order in which pairs() walks a table (a script writes a save with one walk and reads it with another) and the bytes of marshal, which the .scoc of a save is made of. | golden, gamedata | 10 | `lua/marshal.txt`, `lua/table_order.txt` |
 | `lua_memory` | LuaJIT is built without LJ_GC64, so every object of a script lives below 2 GB, where archives mapped bottom-up may leave no room. It keeps an arena of its own there (docs/dead-air/DEPENDENCIES.md): here everything else below 2 GB is taken away and the scripts must go on. | unit | 3 | - |
 | `luadata` | The reader of what a module describes (xrCore/XMS/xms_luadata.h): characters, items and the descriptions of textures, sounds and models are read by it. | unit | 4 | - |
 | `map` | The spots of the map (xrGame/map_location_list.h): the list against a plain one, names given once, the layout a save has. | unit | 4 | - |

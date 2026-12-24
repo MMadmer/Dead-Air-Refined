@@ -79,14 +79,13 @@ target_sources_grouped(
     NAME "Libraries"
     FILES
     Libraries/Licences.txt
+    Libraries/LuaFiles.cpp
     Libraries/LuaLibraries.cpp
     Libraries/LuaLibraries.hpp
-    Libraries/lfs.c
-    Libraries/lfs.h
     Libraries/lua_marshal.c
     Libraries/lua_pack.c
 )
-set_source_files_properties(Libraries/lfs.c Libraries/lua_marshal.c Libraries/lua_pack.c PROPERTIES
+set_source_files_properties(Libraries/lua_marshal.c Libraries/lua_pack.c PROPERTIES
     SKIP_PRECOMPILE_HEADERS ON
     SKIP_UNITY_BUILD_INCLUSION ON
 )

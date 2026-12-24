@@ -11,6 +11,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -247,6 +248,69 @@ TEST(lua, the_libraries_of_the_scripts_hold_to_what_they_are_given)
         check(string.unpack("ab", "I") == 1 and string.unpack("ab", "A9") == 1 and string.unpack("ab", "x9") == 1, "past the end")
         check(string.unpack("ab", "b", 100) == 3 and string.unpack("ab", "b", -5) == 2, "a beginning outside of the text")
         check(not pcall(string.unpack, "ab", "A99999999999999999999"), "a count that is no int")
+    )");
+}
+
+TEST(lua, scripts_work_with_files)
+{
+    Lua lua;
+    open_script_files(lua.state);
+    // The folder of the test has a name with Russian letters, in the text page of the game, as scripts have them.
+    const std::string folder = tests::scratch_folder() + "\\lfs \xEF\xE0\xEF\xEA\xE0";
+    Platform::remove_folder(folder.c_str());
+    lua_pushstring(lua.state, folder.c_str());
+    lua_setglobal(lua.state, "root");
+    lua_pushinteger(lua.state, ENOTEMPTY);
+    lua_setglobal(lua.state, "not_empty");
+    lua.run(R"(
+        check(lfs.attributes(root) == nil, "nothing is there yet")
+        local none, said, code = lfs.attributes(root)
+        check(none == nil and said:find("cannot obtain information from file", 1, true) and code == 2, "why")
+        check(lfs.mkdir(root) == true and lfs.attributes(root, "mode") == "directory", "a folder is made")
+        none, said, code = lfs.mkdir(root)
+        check(none == nil and code == 17, "once")
+        check(select(3, lfs.mkdir(root .. "/a/b")) == 2, "in one that is there")
+
+        local name = root .. "/text.txt"
+        local file = io.open(name, "wb")
+        file:write("12345")
+        check(lfs.lock(file, "w", 0, 5) == true and lfs.unlock(file, 0, 5) == true, "a part of a file is locked")
+        check(select(2, lfs.setmode(file, "text")) == "binary" and select(2, lfs.setmode(file, "binary")) ~= nil, "modes")
+        file:close()
+        check(not pcall(lfs.lock, file, "w"), "a closed file")
+
+        local all = lfs.attributes(name)
+        check(all.mode == "file" and all.size == 5 and all.permissions:sub(1, 2) == "rw" and all.nlink == 1, "what it is")
+        check(lfs.attributes(name, "size") == 5 and not pcall(lfs.attributes, name, "colour"), "one attribute")
+        check(lfs.touch(name, 1000000000, 1100000000) == true, "touch")
+        check(lfs.attributes(name, "access") == 1000000000 and lfs.attributes(name, "modification") == 1100000000, "times")
+        check(lfs.touch(name) == true and math.abs(lfs.attributes(name, "modification") - os.time()) < 10, "now")
+        check(lfs.symlinkattributes(name).target:sub(-8) == "text.txt" and lfs.symlinkattributes(name, "mode") == "file", "no link")
+        check(lfs.link(name, root .. "/other.txt") == true and lfs.attributes(name, "nlink") == 2, "a second name")
+
+        local names = {}
+        for entry in lfs.dir(root) do names[#names + 1] = entry end
+        check(table.concat(names, "|") == ".|..|other.txt|text.txt", "the names in a folder")
+        local step, open = lfs.dir(root)
+        check(open:next() == "." and step(open) == "..", "by hand")
+        open:close()
+        check(not pcall(step, open), "a closed folder")
+        step, open = lfs.dir(root .. "/none")
+        check(select(2, step(open)) ~= nil and not pcall(step, open), "a folder that is not there")
+
+        local lock = lfs.lock_dir(root)
+        check(lock and lfs.lock_dir(root) == nil, "a folder is locked once")
+        lock:free()
+        check(lfs.attributes(root .. "/lockfile.lfs") == nil and lfs.lock_dir(root):free() == nil, "and again")
+
+        check(select(3, lfs.rmdir(root)) == not_empty and lfs.attributes(root), "a folder with files stays")
+        check(select(3, lfs.rmdir(name)) == 20 and lfs.attributes(name), "a file is no folder")
+        os.remove(name)
+        os.remove(root .. "/other.txt")
+        local before = lfs.currentdir()
+        check(lfs.chdir(root) == true and lfs.currentdir() == root and lfs.chdir(before) == true, "the current folder")
+        check(lfs.chdir(root .. "/none") == nil and lfs.currentdir() == before, "one that is not there")
+        check(lfs.rmdir(root) == true and select(3, lfs.rmdir(root)) == 2, "an empty folder goes")
     )");
 }
 

@@ -214,6 +214,7 @@ target_sources_grouped(
     Platform/Fault.h
     Platform/File.cpp
     Platform/File.h
+    Platform/FileDetails.h
     Platform/Library.h
     Platform/Memory.h
     Platform/Program.h
@@ -233,6 +234,7 @@ if (WIN32)
         Platform/Windows/CrashReport.cpp
         Platform/Windows/Fault.cpp
         Platform/Windows/File.cpp
+        Platform/Windows/FileDetails.cpp
         Platform/Windows/Headers.h
         Platform/Windows/Library.cpp
         Platform/Windows/Memory.cpp
@@ -260,6 +262,7 @@ else()
         Platform/Linux/CrashReport.cpp
         Platform/Linux/Fault.cpp
         Platform/Linux/File.cpp
+        Platform/Linux/FileDetails.cpp
         Platform/Linux/Library.cpp
         Platform/Linux/Memory.cpp
         Platform/Linux/Names.cpp

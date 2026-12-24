@@ -31,9 +31,10 @@ too, and names the patches that are left: until it passes, nobody but this machi
 
 ## The libraries of the scripts
 
-`lfs` (LuaFileSystem 1.8.0), `marshal` (lua-marshal), `string.pack` (lua_pack) and the functions of lua_extensions lie in
-`src/xrScriptEngine/Libraries` as sources of the engine, their licences beside them (`Licences.txt`): each is a few hundred lines
-that no longer change where they come from, and the bytes `marshal` writes are a part of the save's format.
+`marshal` (lua-marshal), `string.pack` (lua_pack) and the functions of lua_extensions lie in `src/xrScriptEngine/Libraries` as
+sources of the engine, their licences beside them (`Licences.txt`): each is a few hundred lines that no longer change where they
+come from, and the bytes `marshal` writes are a part of the save's format. `lfs` is the engine's own (`LuaFiles.cpp`): the functions
+and the answers of LuaFileSystem 1.8.0 over `src/xrCore/Platform`, so a script's names of files mean what they mean to the engine.
 
 - `marshal` writes a callback of a save as source and names a function it cannot read; the tests of `lua_tests.cpp` hold its bytes.
 - `string.unpack` believes no length that the bytes state: what does not fit into what is left ends the reading.

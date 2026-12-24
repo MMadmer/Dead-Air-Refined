@@ -13,7 +13,6 @@
 
 extern "C"
 {
-int luaopen_lfs(lua_State* L);
 int luaopen_lua_pack(lua_State* L);
 int luaopen_marshal(lua_State* L);
 }
@@ -199,6 +198,6 @@ void open_script_libraries(lua_State* L)
 
     luaopen_lua_pack(L);
     luaopen_marshal(L);
-    luaopen_lfs(L);
+    open_script_files(L);
     lua_settop(L, top);
 }
