@@ -490,6 +490,8 @@ constexpr Row fracture_rows[] = {
 };
 
 constexpr Row poltergeist_rows[] = {
+    // Its feet are fingers a metre over the ground.
+    {"snow", "none"},
     {"effects", "fx_stand_f, fx_stand_b, fx_stand_l, fx_stand_r"},
     {"motion.stand_idle", "stand_idle_, still, fx"},
     {"motion.stand_turn_left", "stand_turn_ls_, turn, fx"},
@@ -636,7 +638,13 @@ constexpr Row pseudogigant_rows[] = {
 };
 
 constexpr Row psy_dog_rows[] = {
+    {"part.phantoms", "on"},
     {"mind", "psy_dog"},
+};
+
+constexpr Row psy_dog_phantom_rows[] = {
+    {"part.phantom", "on"},
+    {"snow", "none"},
 };
 
 constexpr Row snork_rows[] = {
@@ -767,6 +775,7 @@ constexpr Species species[] = {
     {"pseudodog", pseudodog_rows},
     {"pseudogigant", pseudogigant_rows},
     {"psy_dog", psy_dog_rows, "pseudodog"},
+    {"psy_dog_phantom", psy_dog_phantom_rows, "pseudodog"},
     {"snork", snork_rows},
     {"tushkano", tushkano_rows},
     {"zombie", zombie_rows},

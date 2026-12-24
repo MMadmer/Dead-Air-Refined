@@ -13,6 +13,8 @@ void CBaseMonster::Think()
 {
     if (!g_Alive() || getDestroy())
         return;
+    if (!std::ranges::all_of(m_parts, [](const auto& part) { return part->thinks(); }))
+        return;
 
     // Инициализировать
     InitThink();
@@ -27,6 +29,9 @@ void CBaseMonster::Think()
 
     // Запустить FSM
     update_fsm();
+
+    for (const auto& part : m_parts)
+        part->think();
 }
 
 void CBaseMonster::update_fsm()

@@ -20,8 +20,8 @@
 //             presses the snow by its weight (its creature's pack) into an irregular hollow, and the snow
 //             round it is churned by the fall: lumps and scuffs, never a clean pit of its boxes;
 //   craters - an explosion near the ground blows an irregular hole.
-// Psy-dog phantoms (illusions) and poltergeists (they fly) press nothing. Radii, belly heights and sink
-// depths per creature class are data ([snow_deformers] of dead_air_x64_seasons.ltx) over built-in defaults.
+// A body in the air presses nothing. Radii, belly heights and sink depths per creature class are data ([snow_deformers]
+// of dead_air_x64_seasons.ltx) over built-in defaults, and a creature may say its own (the row `snow` of its kind).
 
 #include "StdAfx.h"
 #include "da_snow_deformers.h"
@@ -34,8 +34,6 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/da_snow_field.h"
-#include "ai/monsters/pseudodog/psy_dog.h"
-#include "ai/monsters/poltergeist/poltergeist.h"
 #include "ai/stalker/ai_stalker.h"
 #include "Actor.h"
 #include "actor_defs.h"
@@ -516,9 +514,6 @@ void da_snow_deform_entity(CEntityAlive& e)
         return;
     const Fvector& pos = e.Position();
     if (!in_window(pos))
-        return;
-    // Illusions leave no tracks, and a poltergeist's "feet" are fingers a metre over the ground.
-    if (smart_cast<CPsyDogPhantom*>(&e) || smart_cast<CPoltergeist*>(&e))
         return;
     if (CBaseMonster* const monster = e.cast_base_monster();
         monster && monster->drive().frame().support == SupportKind::Air)

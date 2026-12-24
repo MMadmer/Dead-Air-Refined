@@ -1724,6 +1724,10 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/heavy_step.h
     ai/monsters/parts/pack_scenes.cpp
     ai/monsters/parts/pack_scenes.h
+    ai/monsters/parts/phantom.cpp
+    ai/monsters/parts/phantom.h
+    ai/monsters/parts/phantoms.cpp
+    ai/monsters/parts/phantoms.h
     ai/monsters/parts/stomp.cpp
     ai/monsters/parts/stomp.h
     ai/monsters/parts/vampirism.cpp
@@ -1741,13 +1745,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.h
     ai/monsters/poltergeist/poltergeist_state_rest.h
     ai/monsters/poltergeist/poltergeist_telekinesis.cpp
-    ai/monsters/pseudodog/psy_dog_aura.cpp
-    ai/monsters/pseudodog/psy_dog_aura.h
-    ai/monsters/pseudodog/psy_dog.cpp
-    ai/monsters/pseudodog/psy_dog.h
     ai/monsters/pseudodog/psy_dog_brain.cpp
     ai/monsters/pseudodog/psy_dog_brain.h
-    ai/monsters/pseudodog/psy_dog_script.cpp
     ai/monsters/pseudodog/psy_dog_state_psy_attack.cpp
     ai/monsters/pseudodog/psy_dog_state_psy_attack.h
     ai/monsters/pseudodog/psy_dog_state_psy_attack_hide.cpp

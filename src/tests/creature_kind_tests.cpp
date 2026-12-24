@@ -141,6 +141,7 @@ TEST(creature_kind, every_species_has_a_mind_and_what_the_mind_needs)
         CHECK(!whole.traits.mind.empty(), "%s", name);
         CHECK(!same(whole.traits.mind, "dog") || whole.has("pack_scenes"), "%s", name);
         CHECK(!same(whole.traits.mind, "bloodsucker") || whole.has("vampirism"), "%s", name);
+        CHECK(!same(whole.traits.mind, "psy_dog") || whole.has("phantoms"), "%s", name);
         CHECK(!same(whole.traits.mind, "chimera") || !whole.moves.jump.fly.empty(), "%s", name);
         CHECK(whole.traits.sight && whole.traits.hearing && whole.traits.scent, "%s", name);
     }
@@ -156,6 +157,14 @@ TEST(creature_kind, a_bloodsucker_is_a_preset_of_parts)
     CHECK(!parts.empty() && parts.back()->name == "veil");
     CHECK(bloodsucker.traits.remembers == 40000 && Species("boar").traits.remembers == 20000);
     CHECK(bloodsucker.moves.jump.on_order && bloodsucker.moves.jump.fly.empty());
+}
+
+TEST(creature_kind, a_copy_of_a_psy_dog_is_a_dog_that_leaves_no_tracks)
+{
+    const Species copy("psy_dog_phantom");
+    CHECK(copy.has("phantom") && !copy.has("phantoms"));
+    CHECK(same(copy.traits.mind, "pseudodog") && !copy.moves.jump.fly.empty());
+    CHECK(copy.traits.snow && copy.traits.snow->skip);
 }
 
 TEST(creature_kind, a_species_is_like_another_but_for_its_rows)

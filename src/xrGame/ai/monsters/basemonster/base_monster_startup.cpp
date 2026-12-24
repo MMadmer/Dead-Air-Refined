@@ -358,11 +358,17 @@ bool CBaseMonster::net_Spawn(CSE_Abstract* DC)
     control().update_frame();
     control().update_schedule();
 
+    for (const auto& part : m_parts)
+        part->on_spawn(*e);
+
     return (TRUE);
 }
 
 void CBaseMonster::net_Destroy()
 {
+    for (const auto& part : m_parts)
+        part->on_destroy();
+
     // функция должена быть вызвана перед inherited
     if (m_controlled)
         m_controlled->on_destroy();

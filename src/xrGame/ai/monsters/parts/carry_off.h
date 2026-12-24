@@ -30,7 +30,7 @@ public:
     void update_frame() override;
 
     bool may_start(ControlCom::EControlType move) override;
-    bool may_be_hit(const SHit& /*hit*/) const override { return !m_unhurt; }
+    bool takes(const SHit& /*hit*/) override { return !m_unhurt; }
 
     // Without a prey it does nothing but wait.
     void send(const CEntityAlive* prey, pcstr held_by, const Fvector& target, float factor);

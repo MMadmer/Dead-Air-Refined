@@ -231,10 +231,10 @@ so a scan lays them nearest first within 1024 stamps, and neither the scan nor t
 the last 512 places of the list, which the creatures updating after the actor need for their feet and bodies.
 What did not fit is laid by the next scan, half a second later.
 
-Psy-dog phantoms and poltergeists press nothing (explicit casts), nor does a body its drive says is in the air. Radii, belly heights, reach and pack per
-creature class are built in from the deformer audit and can be set per class id in `[snow_deformers]` (reach
-and pack are optional; a line without them keeps the class's built-in ones). A monster section may say its own with the
-row `snow` of its creature (MODDING.md, "What a mutant is made of"):
+A body its drive says is in the air presses nothing, nor do the copies of a psy dog and poltergeists (their row `snow`
+is `none`). Radii, belly heights, reach and pack per creature class are built in from the deformer audit and can be
+set per class id in `[snow_deformers]` (reach and pack are optional; a line without them keeps the class's built-in
+ones). A monster section may say its own with the row `snow` of its creature (MODDING.md, "What a mutant is made of"):
 
 ```ini
 [snow_deformers]          ; <class id> = foot radius, body radius, belly height [, reach [, pack]] (m, kg/m3) | none

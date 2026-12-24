@@ -275,16 +275,18 @@ motions (`motion_set.h`), its leaps and its answers to events (`creature_moves.h
 (`creature_traits.h`). A species is a preset, the engine's rows of it (`creature_rows.cpp`), and a config lays its own
 over them; the class of a species is what the factory and the scripts name, with no behaviour of its own unless it is
 the only one that needs it. A new thing a creature can do is a `CreaturePart` (`creature_part.h`): a class of its own
-that takes its numbers from the section, listed in `creature_part.cpp` and given to any creature by a row
-`part.<name>`. A mind that lives by a part - the bloodsucker's by `Vampirism` - asks for it and not for a class, and the
-script calls that lead one (`script_game_object_use2.cpp`) find it in any creature. Whoever asks a creature about itself reads its kind or `part<Part>()`, never its class.
+that takes its numbers from the section, listed in `creature_part.cpp` and given to any creature by a row `part.<name>`.
+A mind that lives by a part - the bloodsucker's by `Vampirism` - asks for it and not for a class, and the script calls
+that lead one (`script_game_object_use2.cpp`) find it in any creature. Whoever asks a creature about itself reads its
+kind or `part<Part>()`, never its class.
 
 **What carries the body** is its `CreatureDrive` (`src/xrGame/creature_drive.h`, the drives themselves in `drives/`):
 one class for each way of moving, listed in `creature_drive.cpp` and named by the row `drive` of the kind. It moves the
 body for a frame, puts and turns it, turns its eyes, and says its `BodyFrame` and how fast it goes; `CCustomMonster`
-asks the drive it has now and goes over to another with `move_by()`. `WalkDrive` is a character of the physics on the ways of the ground, `HoverDrive` a body
-over them; both are `GroundDrive`s, which means that the movement manager finds the way and keeps it, while the drive
-alone knows what following it takes. A drive with a space of its own finds its way by itself in `move()`.
+asks the drive it has now and goes over to another with `move_by()`. `WalkDrive` is a character of the physics on the
+ways of the ground, `HoverDrive` a body over them; both are `GroundDrive`s, which means that the movement manager finds
+the way and keeps it, while the drive alone knows what following it takes. A drive with a space of its own finds its way
+by itself in `move()`.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 

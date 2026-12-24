@@ -10,6 +10,8 @@
 #include "ai/monsters/parts/fake_death.h"
 #include "ai/monsters/parts/heavy_step.h"
 #include "ai/monsters/parts/pack_scenes.h"
+#include "ai/monsters/parts/phantom.h"
+#include "ai/monsters/parts/phantoms.h"
 #include "ai/monsters/parts/stomp.h"
 #include "ai/monsters/parts/vampirism.h"
 #include "ai/monsters/parts/veil.h"
@@ -42,6 +44,8 @@ constexpr Kind kinds[] = {
     {"fake_death", make<FakeDeath>},
     {"heavy_step", make<HeavyStep>},
     {"pack_scenes", make<PackScenes>},
+    {"phantom", make<Phantom>},
+    {"phantoms", make<Phantoms>},
     {"stomp", make<Stomp>},
     {"vampirism", make<Vampirism>},
     {"veil", make<Veil>},

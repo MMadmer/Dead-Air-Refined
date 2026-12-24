@@ -5164,7 +5164,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 
 | Row | Says |
 |---|---|
-| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `chimera` a jump; `burer`, `controller`, `poltergeist` and `psy_dog` the class of that species - gives way to `cat`, the plainest, and the log says so |
+| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump; `burer`, `controller`, `poltergeist` and `psy_dog` the class of that species - gives way to `cat`, the plainest, and the log says so |
 | `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist has both: it hovers while it is hidden |
 | `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
 | `drags_corpses` | takes a corpse to a quiet place before it eats |
@@ -5182,6 +5182,8 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `part.critical_blows` | with the chance `critical_hit_chance` (0.25) a blow of it throws ten times as hard |
 | `part.carry_off` | sent by the script's `bloodsucker_drag_jump`, takes a body in its jaws and leaps away with it (the mind `bloodsucker`), by the motions `boloto_attack_link_bone` and `boloto_jump_...` unless it has a leap of its own; `off_collision` lets it pass through bodies |
 | `part.alien_view` | the script's `set_alien_control` shows the player the world by its eyes: `vampire_effector`, `Sound_Alien` |
+| `part.phantoms` | while it has an enemy, sends copies of itself at him, and they go when it loses him: `phantom_section` (`psy_dog_phantom`), `Phantoms_Count`, `Time_Phantom_Respawn` (ms), `Min_Phantoms_Count` - with fewer the mind `psy_dog` hides -, `aura_effector` - the picture before the player's eyes near it, while he and the copies know of each other |
+| `part.phantom` | is such a copy: not there until it faces the enemy, appears with a leap, and is gone with his first hit or 30 m from its master; without a master it does not stay at all: `appear_effector`, `particles_appear`, `particles_disappear`. The `class` of its section is the one of `psy_dog_phantom`, which the simulation keeps nothing of |
 | `part.pack_scenes` | sits, sniffs, digs and howls as a dog does; the section may name the motions: `scene_howl = <motion>` |
 | `strength` = `<number>` | how strong people take it to be when they weigh a fight (a man in light armour with a rifle is 1), instead of the strength `[ai_morale_monsters]` gives its class |
 | `snow` = `<foot radius>, <body radius>, <belly height>[, <reach>[, <pack>]]` or `none` | what it leaves in the snow, instead of what `[snow_deformers]` gives its class: metres and kg/m3 |

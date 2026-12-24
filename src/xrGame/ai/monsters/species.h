@@ -81,6 +81,24 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
 };
 
+class CPsyDog final : public CAI_PseudoDog
+{
+public:
+    CPsyDog() : CAI_PseudoDog("psy_dog") {}
+
+private:
+    DECLARE_SCRIPT_REGISTER_FUNCTION(CAI_PseudoDog);
+};
+
+class CPsyDogPhantom final : public CAI_PseudoDog
+{
+public:
+    CPsyDogPhantom() : CAI_PseudoDog("psy_dog_phantom") {}
+
+private:
+    DECLARE_SCRIPT_REGISTER_FUNCTION(CAI_PseudoDog);
+};
+
 class CPseudoGigant final : public CBaseMonster
 {
 public:

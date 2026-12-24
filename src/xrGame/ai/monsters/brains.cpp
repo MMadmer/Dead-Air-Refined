@@ -13,10 +13,10 @@
 #include "ai/monsters/creature_kind.h"
 #include "ai/monsters/dog/dog_brain.h"
 #include "ai/monsters/parts/pack_scenes.h"
+#include "ai/monsters/parts/phantoms.h"
 #include "ai/monsters/parts/vampirism.h"
 #include "ai/monsters/poltergeist/poltergeist.h"
 #include "ai/monsters/poltergeist/poltergeist_brain.h"
-#include "ai/monsters/pseudodog/psy_dog.h"
 #include "ai/monsters/pseudodog/psy_dog_brain.h"
 #include "ai/monsters/states/monster_state_attack.h"
 #include "ai/monsters/states/monster_state_attack_camp.h"
@@ -141,13 +141,19 @@ CMonsterBrain* dog_brain(CBaseMonster& monster)
     return scenes ? xr_new<CDogBrain>(&monster, *scenes) : nullptr;
 }
 
+CMonsterBrain* psy_dog_brain(CBaseMonster& monster)
+{
+    const Phantoms* const phantoms = monster.part<Phantoms>();
+    return phantoms ? xr_new<CPsyDogBrain>(&monster, *phantoms) : nullptr;
+}
+
 constexpr OwnMind own_minds[] = {
     {"bloodsucker", bloodsucker_brain},
     {"burer", own_brain<CBurerBrain, CBurer>},
     {"controller", own_brain<CControllerBrain, CController>},
     {"dog", dog_brain},
     {"poltergeist", own_brain<CPoltergeistBrain, CPoltergeist>},
-    {"psy_dog", own_brain<CPsyDogBrain, CPsyDog>},
+    {"psy_dog", psy_dog_brain},
 };
 } // namespace
 

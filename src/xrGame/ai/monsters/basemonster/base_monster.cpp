@@ -428,7 +428,7 @@ void CBaseMonster::Die(IGameObject* who)
 
 void CBaseMonster::Hit(SHit* pHDS)
 {
-    if (!std::ranges::all_of(m_parts, [pHDS](const auto& part) { return part->may_be_hit(*pHDS); }))
+    if (!std::ranges::all_of(m_parts, [pHDS](const auto& part) { return part->takes(*pHDS); }))
         return;
 
     take_hit(pHDS);

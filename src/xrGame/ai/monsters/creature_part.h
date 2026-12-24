@@ -9,6 +9,7 @@
 #include "control_com_defs.h"
 
 class CBaseMonster;
+class CSE_Abstract;
 struct SHit;
 
 class XR_NOVTABLE CreaturePart
@@ -25,14 +26,21 @@ public:
     virtual void reload() {}
     virtual void reinit() {}
 
-    // As often as the creature thinks.
+    // It enters the level, and leaves it.
+    virtual void on_spawn(const CSE_Abstract& /*server*/) {}
+    virtual void on_destroy() {}
+
+    // Whether the creature thinks at all, and what the part does when its mind has.
+    virtual bool thinks() const { return true; }
+    virtual void think() {}
+    // At every scheduled turn of the creature, led by a script or not.
     virtual void update() {}
     // Before the creature moves in a frame, and after it.
     virtual void begin_frame() {}
     virtual void update_frame() {}
 
-    // Whether a hit does it anything, and that the creature has taken it.
-    virtual bool may_be_hit(const SHit& /*hit*/) const { return true; }
+    // Whether a hit does the creature anything, and that it has taken it.
+    virtual bool takes(const SHit& /*hit*/) { return true; }
     virtual void on_hit(const SHit& /*hit*/) {}
     virtual void on_death() {}
 
