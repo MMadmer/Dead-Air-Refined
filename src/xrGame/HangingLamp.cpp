@@ -243,8 +243,8 @@ void CHangingLamp::Switch(bool on)
 void CHangingLamp::Hit(SHit* pHDS)
 {
     SHit HDS = *pHDS;
-    callback(GameObject::eHit)(
-        lua_game_object(), HDS.power, HDS.dir, CGameObject::lua_game_object(HDS.who), HDS.bone());
+    if (const auto& listener = callback(GameObject::eHit))
+        listener(lua_game_object(), HDS.power, HDS.dir, CGameObject::lua_game_object(HDS.who), HDS.bone());
     BOOL bWasAlive = Alive();
 
     if (m_pPhysicsShell)

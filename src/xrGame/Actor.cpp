@@ -735,13 +735,9 @@ void CActor::Hit(SHit* pHDS)
         HDS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType);
 
         /* AVO: send script callback*/
-        callback(GameObject::eHit)(
-            this->lua_game_object(),
-            HDS.damage(),
-            HDS.direction(),
-            CGameObject::lua_game_object(HDS.who),
-            HDS.boneID
-        );
+        if (const auto& listener = callback(GameObject::eHit))
+            listener(this->lua_game_object(), HDS.damage(), HDS.direction(), CGameObject::lua_game_object(HDS.who),
+                HDS.boneID);
     }
     // the health a hit takes is the condition's to apply later: what is due, before and after
     const float due = conditions().GetHealth() + conditions().PendingHealthDelta();
@@ -925,11 +921,13 @@ void CActor::SwitchOutBorder(bool new_border_state)
 {
     if (new_border_state)
     {
-        callback(GameObject::eExitLevelBorder)(lua_game_object());
+        if (const auto& listener = callback(GameObject::eExitLevelBorder))
+            listener(lua_game_object());
     }
     else
     {
-        callback(GameObject::eEnterLevelBorder)(lua_game_object());
+        if (const auto& listener = callback(GameObject::eEnterLevelBorder))
+            listener(lua_game_object());
     }
     m_bOutBorder = new_border_state;
 }

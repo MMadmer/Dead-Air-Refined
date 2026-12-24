@@ -712,6 +712,8 @@ target_sources(xrGame PRIVATE
     object_actions.h
     object_actions_inline.h
     #ObjectDump.h
+    object_callbacks.cpp
+    object_callbacks.h
     object_handler.cpp
     object_handler.h
     object_handler_inline.h

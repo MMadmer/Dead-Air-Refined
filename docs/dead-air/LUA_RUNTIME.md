@@ -140,6 +140,14 @@ What a script pays for a call into the engine is luabind's glue around the C++ f
   machine rests, which is how a save writes the world on all of them (`SAVE_COMPATIBILITY.md`, "Capture and commit").
   (The suite `script_method` of `src/tests` holds the cases.)
 
+## Calls into the scripts
+
+- **What the scripts listen to on an object** (`set_callback`, `ObjectCallbacks`) is told only to a listener, and what it
+  is told is made only for one: `if (const auto& listener = object.callback(type)) listener(...)`. Most hits, items and
+  steps have none, and a question for a type nobody has set is one test of a bit. A callback keeps its place for the life
+  of the object, so a handler may set and clear others, its own among them, while it runs. (The suite `object_callbacks`
+  holds the cases.)
+
 ## Global misses
 
 Reading a global that does not exist asks `_G`'s `__index`, which looks for a script of that name. The engine
