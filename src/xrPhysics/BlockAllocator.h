@@ -1,85 +1,39 @@
 #pragma once
 
+// A list whose members stay where they are while it grows. Its memory is taken by blocks and kept when it is emptied.
 template <class T, u32 block_size>
 class CBlockAllocator
 {
-    u32 block_count;
-    u32 block_position;
-    T* current_block;
     xr_vector<T*> blocks;
+    u32 blocks_in_use{};
+    u32 last_block_size{block_size};
 
 public:
-    IC T* add()
-    {
-        if (block_position == block_size)
-            next_block();
-        ++block_position;
-        return &current_block[block_position - 1];
-    }
-    IC void empty()
-    {
-        block_count = 0;
-        if (blocks.size())
-        {
-            block_position = 0;
-            current_block = blocks[0];
-        }
-        else
-        {
-            block_position = block_size;
-        }
-    }
-    CBlockAllocator() { init(); }
     ~CBlockAllocator() { clear(); }
-    IC void init()
+
+    T* add()
     {
-        block_position = block_size;
-        block_count = 0;
-        current_block = nullptr;
+        if (last_block_size == block_size)
+        {
+            if (blocks_in_use == blocks.size())
+                blocks.push_back(xr_alloc<T>(block_size));
+            ++blocks_in_use;
+            last_block_size = 0;
+        }
+        return blocks[blocks_in_use - 1] + last_block_size++;
     }
-    IC void clear()
+
+    void empty()
     {
-        for (auto& it : blocks)
-            xr_free(it);
+        blocks_in_use = 0;
+        last_block_size = block_size;
+    }
+
+    void clear()
+    {
+        for (T*& block : blocks)
+            xr_free(block);
         blocks.clear();
-        init();
+        empty();
     }
-
-private:
-    /////////////////////////////////////////////////////////////////
-    IC void add_block() { blocks.push_back(xr_alloc<T>(block_size)); };
-    IC void next_block()
-    {
-        if (block_count == blocks.size())
-            add_block();
-        current_block = blocks[block_count];
-        ++block_count;
-        block_position = 0;
-    }
-    ////////////////////////////////////////////////////////////////
-public:
-    template <typename _Predicate>
-    IC void for_each(const _Predicate& pred)
-    {
-        if (!current_block)
-            return;
-        auto i = blocks.begin();
-        auto e = blocks.begin() + block_count;
-        u32 j;
-        for (; i != e; ++i)
-        {
-            for (j = 0; j < block_size; ++j)
-                pred.operator()((*i) + j);
-        }
-        for (j = 0; j < block_position; ++j)
-        {
-            pred.operator()(current_block + j);
-        }
-    }
-
-private:
-    IC T* pointer(u32 position) { return blocks[position / block_size] + position % block_size; }
-    IC T& back() { return current_block[block_position - 1]; }
-    IC T& back_pointer() { return current_block + block_position - 1; }
-    IC T& operator[](u32 position) { return *pointer(position); }
 };

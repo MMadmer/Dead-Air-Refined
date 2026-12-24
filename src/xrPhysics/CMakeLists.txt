@@ -86,7 +86,6 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\BodyEffectors"
     FILES
-    PHBaseBodyEffector.h
     PHContactBodyEffector.cpp
     PHContactBodyEffector.h
 )

@@ -162,7 +162,7 @@ void CPHWorld::Destroy()
     dJointGroupEmpty(ContactGroup);
     dJointGroupDestroy(ContactGroup);
     ContactFeedBacks.clear();
-    ContactEffectors.clear();
+    ContactEffectors.Release();
     dCloseODE();
     dCylinderClassUser = -1;
     dRayMotionsClassUser = -1;
@@ -338,9 +338,7 @@ void CPHWorld::Step()
 #ifdef DEBUG
     debug_output().dbg_contacts_num() = ContactGroup->num;
 #endif
-    dJointGroupEmpty(ContactGroup); // this is to be called after PhDataUpdate!!!-the order is critical!!!
-    ContactFeedBacks.empty();
-    ContactEffectors.empty();
+    EndContactsPass(); // this is to be called after PhDataUpdate!!!-the order is critical!!!
 }
 
 void CPHWorld::StepTouch()
@@ -367,9 +365,7 @@ void CPHWorld::StepTouch()
         obj->IslandReinit();
         obj->spatial_move();
     }
-    dJointGroupEmpty(ContactGroup);
-    ContactFeedBacks.empty();
-    ContactEffectors.empty();
+    EndContactsPass();
 }
 
 u32 CPHWorld::CalcNumSteps(u32 dTime)

@@ -584,9 +584,7 @@ void CPHSimpleCharacter::PhTune(dReal step)
         b_death_pos = false;
     }
 
-    CPHContactBodyEffector* contact_effector = (CPHContactBodyEffector*)dBodyGetData(m_body);
-    if (contact_effector)
-        contact_effector->Apply();
+    ContactEffectors.Apply(m_body);
 
     if (!dBodyIsEnabled(m_body))
     {

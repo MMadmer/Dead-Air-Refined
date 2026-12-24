@@ -352,9 +352,7 @@ void CPHElement::PhTune(dReal step)
 {
     if (!isActive())
         return;
-    CPHContactBodyEffector* contact_effector = (CPHContactBodyEffector*)dBodyGetData(m_body);
-    if (contact_effector)
-        contact_effector->Apply();
+    ContactEffectors.Apply(m_body);
     VERIFY_BOUNDARIES2(cast_fv(dBodyGetPosition(m_body)), phBoundaries, PhysicsRefObject(), "PhTune body position");
 }
 // Wind drag on a free body. Only the light ones can notice: a can, a box, a sheet of paper -

@@ -161,9 +161,7 @@ void CPHObject::reinit_single()
         obj->IslandReinit();
     }
     result.clear();
-    dJointGroupEmpty(ContactGroup);
-    ContactFeedBacks.empty();
-    ContactEffectors.empty();
+    EndContactsPass();
 }
 
 void CPHObject::step_prediction(float time)

@@ -5,6 +5,7 @@
 // A speed is held to 2 %, the height of a jump to 2 cm, a place where something comes to rest to what the eye tells apart.
 #include "physics_stage.h"
 
+#include "xrPhysics/BlockAllocator.h"
 #include "xrPhysics/IActivationShape.h"
 #include "xrPhysics/IClimableObject.h"
 #include "xrPhysics/IPHCapture.h"
@@ -160,6 +161,24 @@ struct TestCar
     Body body;
 };
 } // namespace
+
+// What a step records of its contacts stays apart, however many there are, in every step anew.
+TEST(physics, records_of_a_step_stay_apart)
+{
+    CBlockAllocator<u32, 4> records;
+    for (int step = 0; step < 3; ++step)
+    {
+        xr_vector<u32*> taken;
+        for (u32 i = 0; i < 11; ++i)
+        {
+            taken.push_back(records.add());
+            *taken.back() = i;
+        }
+        for (u32 i = 0; i < taken.size(); ++i)
+            CHECK(*taken[i] == i, "record %u of step %d", i, step);
+        records.empty();
+    }
+}
 
 //
 // Bodies

@@ -5,14 +5,11 @@
 #include "PhysicsCommon.h"
 #include "MathUtilsOde.h"
 
-void CPHContactBodyEffector::Init(dBodyID body, const dContact& contact, SGameMtl* material)
+CPHContactBodyEffector::CPHContactBodyEffector(dBodyID body, const dContact& contact, SGameMtl* material)
+    : m_body(body), m_contact(contact), m_recip_flotation(1.f - material->fFlotationFactor), m_material(material)
 {
-    CPHBaseBodyEffector::Init(body);
-    m_contact = contact;
-    m_recip_flotation = 1.f - material->fFlotationFactor;
-    m_material = material;
 }
-void CPHContactBodyEffector::Merge(const dContact& contact, SGameMtl* material)
+void CPHContactBodyEffector::Merge(SGameMtl* material)
 {
     m_recip_flotation = _max(1.f - material->fFlotationFactor, m_recip_flotation);
 }
@@ -46,5 +43,40 @@ void CPHContactBodyEffector::Apply()
         }
         dBodyAddForce(m_body, force[0], force[1], force[2]);
     }
-    dBodySetData(m_body, nullptr);
+}
+
+CPHContactBodyEffector* CPHContactBodyEffectors::Find(dBodyID body)
+{
+    const u64 ticket = reinterpret_cast<u64>(dBodyGetData(body));
+    return ticket && u32(ticket >> 32) == m_pass ? &m_list[u32(ticket) - 1] : nullptr;
+}
+
+void CPHContactBodyEffectors::Add(dBodyID body, const dContact& contact, SGameMtl* material)
+{
+    if (CPHContactBodyEffector* effector = Find(body))
+    {
+        effector->Merge(material);
+        return;
+    }
+    m_list.emplace_back(body, contact, material);
+    dBodySetData(body, reinterpret_cast<void*>(u64(m_pass) << 32 | u64(m_list.size())));
+}
+
+void CPHContactBodyEffectors::Apply(dBodyID body)
+{
+    if (CPHContactBodyEffector* effector = Find(body))
+        effector->Apply();
+    dBodySetData(body, nullptr);
+}
+
+void CPHContactBodyEffectors::EndPass()
+{
+    m_list.clear();
+    ++m_pass;
+}
+
+void CPHContactBodyEffectors::Release()
+{
+    m_list = {};
+    ++m_pass;
 }
