@@ -1,51 +1,12 @@
-////////////////////////////////////////////////////////////////////////////
-//	Module 		: space_restriction_shape.cpp
-//	Created 	: 17.08.2004
-//  Modified 	: 27.08.2004
-//	Author		: Dmitriy Iassenev
-//	Description : Space restriction shape
-////////////////////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 
-#include <mutex>
-
 #include "space_restriction_shape.h"
-#include "ai_space.h"
-#include "xrAICore/Navigation/level_graph.h"
+
 #include "space_restrictor.h"
-#include "xrAICore/Navigation/graph_engine.h"
 
-struct CBorderMergePredicate
-{
-    CSpaceRestrictionShape* m_restriction;
-
-    IC CBorderMergePredicate(CSpaceRestrictionShape* restriction) { m_restriction = restriction; }
-    IC void operator()(const CLevelGraph::CLevelVertex& vertex) const
-    {
-        if (m_restriction->inside(ai().level_graph().vertex_id(&vertex), true) &&
-            !m_restriction->inside(ai().level_graph().vertex_id(&vertex), false))
-            m_restriction->m_border.push_back(ai().level_graph().vertex_id(&vertex));
-    }
-
-    IC bool operator()(u32 level_vertex_id) const { return (m_restriction->inside(level_vertex_id, false)); }
-};
-
-#ifdef DEBUG
-struct CShapeTestPredicate
-{
-    CSpaceRestrictionShape* m_restriction;
-
-    IC CShapeTestPredicate(CSpaceRestrictionShape* restriction) { m_restriction = restriction; }
-    IC void operator()(const CLevelGraph::CLevelVertex& vertex) const
-    {
-        if (m_restriction->inside(ai().level_graph().vertex_id(&vertex), false))
-            m_restriction->m_test_storage.push_back(ai().level_graph().vertex_id(&vertex));
-    }
-};
-#endif
-
-void CSpaceRestrictionShape::fill_shape(const CCF_Shape::shape_def& shape)
+void CSpaceRestrictionShape::fill_shape(const CCF_Shape::shape_def& shape) const
 {
     Fvector start, dest;
     switch (shape.type)
@@ -53,7 +14,7 @@ void CSpaceRestrictionShape::fill_shape(const CCF_Shape::shape_def& shape)
     case 0:
     {
         Fvector centre;
-        m_restrictor->XFORM().transform_tiny(centre, shape.data.sphere.P);
+        m_restrictor.XFORM().transform_tiny(centre, shape.data.sphere.P);
         const Fvector extent = Fvector().set(shape.data.sphere.R, 0.f, shape.data.sphere.R);
         start.sub(centre, extent);
         dest.add(centre, extent);
@@ -61,120 +22,42 @@ void CSpaceRestrictionShape::fill_shape(const CCF_Shape::shape_def& shape)
     }
     case 1:
     {
-        Fvector points[8] = {Fvector().set(-.5f, -.5f, -.5f), Fvector().set(-.5f, -.5f, +.5f),
-            Fvector().set(-.5f, +.5f, -.5f), Fvector().set(-.5f, +.5f, +.5f), Fvector().set(+.5f, -.5f, -.5f),
-            Fvector().set(+.5f, -.5f, +.5f), Fvector().set(+.5f, +.5f, -.5f), Fvector().set(+.5f, +.5f, +.5f)};
-        start = Fvector().set(flt_max, flt_max, flt_max);
-        dest = Fvector().set(-flt_max, -flt_max, -flt_max);
-        Fmatrix Q;
-        Q.mul_43(m_restrictor->XFORM(), shape.data.box);
-        Fvector temp;
-        for (int i = 0; i < 8; ++i)
-        {
-            Q.transform_tiny(temp, points[i]);
-            start.x = _min(start.x, temp.x);
-            start.y = _min(start.y, temp.y);
-            start.z = _min(start.z, temp.z);
-            dest.x = _max(dest.x, temp.x);
-            dest.y = _max(dest.y, temp.y);
-            dest.z = _max(dest.z, temp.z);
-        }
+        Fmatrix cube;
+        cube.mul_43(m_restrictor.XFORM(), shape.data.box);
+        Fbox box;
+        box.identity();
+        box.xform(cube);
+        start = box.vMin;
+        dest = box.vMax;
         break;
     }
     default: NODEFAULT;
     }
-    ai().level_graph().iterate_vertices(start, dest, CBorderMergePredicate(this));
 
-#ifdef DEBUG
-    ai().level_graph().iterate_vertices(start, dest, CShapeTestPredicate(this));
-#endif
+    const CLevelGraph& graph = ai().level_graph();
+    graph.iterate_vertices(start, dest, [&](const CLevelGraph::CLevelVertex& vertex) {
+        const u32 node = graph.vertex_id(&vertex);
+        if (is_node_inside(*this, node, true) && !is_node_inside(*this, node, false))
+            m_border.push_back(node);
+    });
 }
 
-void CSpaceRestrictionShape::initialize()
+const xr_vector<u32>& CSpaceRestrictionShape::border() const
 {
-    if (m_initialized)
-        return;
-
-    // Deferred builds run on whichever thread asks first: path builds execute as tasks and the
-    // main thread joins them through TaskScheduler::Wait, so two builders can reach the same
-    // border at once. One process-wide lock is enough - it is taken only until a shape is built,
-    // once per shape, and a ready border is read lock-free through the atomic flag.
-    static std::mutex s_border_build_lock;
-    std::lock_guard lock(s_border_build_lock);
-
-    if (m_initialized)
-        return;
-
-    build_border();
-    m_initialized = true;
+    std::call_once(m_border_is_known, [this] {
+        for (const CCF_Shape::shape_def& shape : static_cast<CCF_Shape*>(m_restrictor.GetCForm())->Shapes())
+            fill_shape(shape);
+        sort_border(m_border);
+    });
+    return m_border;
 }
 
-void CSpaceRestrictionShape::build_border()
-{
-    m_border.clear();
-    CCF_Shape* shape = smart_cast<CCF_Shape*>(m_restrictor->GetCForm());
-    VERIFY(shape);
-    xr_vector<CCF_Shape::shape_def>::const_iterator I = shape->Shapes().begin();
-    xr_vector<CCF_Shape::shape_def>::const_iterator E = shape->Shapes().end();
-    for (; I != E; ++I)
-        fill_shape(*I);
+bool CSpaceRestrictionShape::inside(const Fsphere& ball) const { return m_restrictor.inside(ball); }
 
-    {
-        m_border.erase(std::remove_if(m_border.begin(), m_border.end(), CBorderMergePredicate(this)), m_border.end());
-    }
-
-    process_borders();
-}
-
-#ifdef DEBUG
-void CSpaceRestrictionShape::test_correctness()
-{
-    m_correct = true;
-
-    if (m_test_storage.empty())
-        return;
-
-    // leave only unique nodes in m_test_storage
-    std::sort(m_test_storage.begin(), m_test_storage.end());
-    m_test_storage.erase(std::unique(m_test_storage.begin(), m_test_storage.end()), m_test_storage.end());
-
-    // flood
-    ai().level_graph().set_mask(border());
-
-    xr_vector<u32> nodes;
-    ai().graph_engine().search(
-        ai().level_graph(), m_test_storage.back(), m_test_storage.back(), &nodes, GraphEngineSpace::CFlooder());
-
-    ai().level_graph().clear_mask(border());
-
-    // compare
-    m_correct = (m_test_storage.size() == nodes.size());
-
-    //////////////////////////////////////////////////////////////////////////
-    // SHOW NODES THAT NOT FLOODED
-    //////////////////////////////////////////////////////////////////////////
-
-}
-#endif
-
-bool CSpaceRestrictionShape::inside(const Fsphere& sphere)
-{
-    // Pure shape-geometry test: legal before the border is built (the border build itself and
-    // compositions call it on not-yet-initialized shapes).
-    VERIFY(m_restrictor);
-    return (m_restrictor->inside(sphere));
-}
-
-shared_str CSpaceRestrictionShape::name() const
-{
-    VERIFY(m_restrictor);
-    return (m_restrictor->cName());
-}
-
-Fsphere CSpaceRestrictionShape::sphere() const
+Fsphere CSpaceRestrictionShape::bounds() const
 {
     Fsphere result;
-    m_restrictor->Center(result.P);
-    result.R = m_restrictor->Radius();
-    return (result);
+    m_restrictor.Center(result.P);
+    result.R = m_restrictor.Radius();
+    return result;
 }

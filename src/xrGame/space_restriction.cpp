@@ -1,269 +1,51 @@
-////////////////////////////////////////////////////////////////////////////
-//	Module 		: space_restriction.cpp
-//	Created 	: 17.08.2004
-//  Modified 	: 27.08.2004
-//	Author		: Dmitriy Iassenev
-//	Description : Space restriction
-////////////////////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #include "StdAfx.h"
+
 #include "space_restriction.h"
+
 #include "space_restriction_manager.h"
-#include "ai_space.h"
-#include "xrAICore/Navigation/level_graph.h"
-#include "space_restriction_base.h"
-#include "xrCore/xrDebug_macros.h"
-#include "xrCore/buffer_vector.h"
 
-template <bool a>
-struct CMergeInOutPredicate
+CSpaceRestriction::CSpaceRestriction(const CSpaceRestrictionManager& manager, const shared_str& out, const shared_str& in)
+    : m_manager(manager), m_out_restrictions(out), m_in_restrictions(in)
 {
-    SpaceRestrictionHolder::CBaseRestrictionPtr m_out;
-    SpaceRestrictionHolder::CBaseRestrictionPtr m_in;
-
-    IC CMergeInOutPredicate(
-        SpaceRestrictionHolder::CBaseRestrictionPtr out, SpaceRestrictionHolder::CBaseRestrictionPtr in)
-    {
-        m_out = out;
-        m_in = in;
-    }
-
-    IC bool operator()(u32 level_vertex_id) const
-    {
-        if (!m_out || !m_in)
-            return (false);
-        return (a ? m_in->inside(level_vertex_id, false) : !m_out->inside(level_vertex_id, true));
-    }
-};
-
-struct CRemoveMergedFreeInRestrictions
-{
-    CSpaceRestriction::RESTRICTIONS* m_restrictions;
-
-    IC CRemoveMergedFreeInRestrictions(CSpaceRestriction::RESTRICTIONS& restrictions)
-    {
-        m_restrictions = &restrictions;
-    }
-
-    IC bool operator()(const CSpaceRestriction::CFreeInRestriction& free_in_restriction) const
-    {
-        return (std::find(m_restrictions->begin(), m_restrictions->end(), free_in_restriction.m_restriction) !=
-            m_restrictions->end());
-    }
-};
-
-bool CSpaceRestriction::accessible(const Fsphere& sphere)
-{
-    if (!initialized())
-    {
-        initialize();
-        if (!initialized())
-            return (true);
-    }
-
-    return (ai().level_graph().valid_vertex_position(sphere.P) &&
-        (m_out_space_restriction ?
-                (m_out_space_restriction->inside(sphere) && !m_out_space_restriction->on_border(sphere.P) &&
-                    !m_out_space_restriction->out_of_border(sphere.P)) :
-                true) &&
-        (m_in_space_restriction ?
-                (!m_in_space_restriction->inside(sphere) && !m_in_space_restriction->on_border(sphere.P)) :
-                true));
+    _SequenceToList(m_out, out.c_str());
+    _SequenceToList(m_in, in.c_str());
 }
 
-bool CSpaceRestriction::accessible(u32 level_vertex_id, float radius)
+bool CSpaceRestriction::find(const xr_vector<shared_str>& names, xr_vector<const IRestrictor*>& restrictors) const
 {
-    if (!initialized())
+    for (const shared_str& name : names)
     {
-        initialize();
-        if (!initialized())
-            return (true);
+        const IRestrictor* restrictor = m_manager.restrictor(name);
+        if (!restrictor)
+            return false;
+        restrictors.push_back(restrictor);
     }
-
-    return ((m_out_space_restriction ? m_out_space_restriction->inside(level_vertex_id, false, radius) : true) &&
-        (m_in_space_restriction ? !m_in_space_restriction->inside(level_vertex_id, true, radius) : true));
+    return true;
 }
 
-IC bool CSpaceRestriction::intersects(
-    SpaceRestrictionHolder::CBaseRestrictionPtr bridge0, SpaceRestrictionHolder::CBaseRestrictionPtr bridge1)
+const CRestrictionSnapshot* CSpaceRestriction::snapshot() const
 {
-    xr_vector<u32>::const_iterator I = bridge1->border().begin();
-    xr_vector<u32>::const_iterator E = bridge1->border().end();
-    for (; I != E; ++I)
-        if (bridge0->inside(*I, true))
-            return (true);
-
-    if (!bridge0->border().empty() && bridge1->inside(bridge0->border().front(), true))
-        return (true);
-
-    m_temp.resize(bridge0->border().size() + bridge1->border().size());
-    xr_vector<u32>::iterator J = std::set_intersection(bridge0->border().begin(), bridge0->border().end(),
-        bridge1->border().begin(), bridge1->border().end(), m_temp.begin());
-    return (J != m_temp.begin());
-}
-
-IC bool CSpaceRestriction::intersects(SpaceRestrictionHolder::CBaseRestrictionPtr bridge)
-{
-    if (!m_out_space_restriction)
-        return (false);
-
-    return (intersects(m_out_space_restriction, bridge));
-}
-
-void CSpaceRestriction::merge_in_out_restrictions()
-{
-    m_border = m_out_space_restriction->border();
-    m_border.erase(std::remove_if(m_border.begin(), m_border.end(),
-                       CMergeInOutPredicate<true>(m_out_space_restriction, m_in_space_restriction)),
-        m_border.end());
-
-    if (m_in_space_restriction)
+    if (!m_is_known.load(std::memory_order_acquire))
     {
-        buffer_vector<u32> temp_border(xr_alloca(m_in_space_restriction->border().size() * sizeof(u32)),
-            m_in_space_restriction->border().size(), m_in_space_restriction->border().begin(),
-            m_in_space_restriction->border().end());
-        temp_border.erase(std::remove_if(temp_border.begin(), temp_border.end(),
-                              CMergeInOutPredicate<false>(m_out_space_restriction, m_in_space_restriction)),
-            temp_border.end());
-        m_border.insert(m_border.end(), temp_border.begin(), temp_border.end());
-    }
-
-    std::sort(m_border.begin(), m_border.end());
-    m_border.erase(std::unique(m_border.begin(), m_border.end()), m_border.end());
-}
-
-CSpaceRestriction::CBaseRestrictionPtr CSpaceRestriction::merge(
-    CBaseRestrictionPtr bridge, const RESTRICTIONS& temp_restrictions) const
-{
-    u32 acc_length = xr_strlen(bridge->name().c_str()) + 1;
-    {
-        RESTRICTIONS::const_iterator I = temp_restrictions.begin();
-        RESTRICTIONS::const_iterator E = temp_restrictions.end();
-        for (; I != E; ++I)
-            acc_length += xr_strlen((*I)->name().c_str()) + 1;
-    }
-
-    pstr S = xr_alloc<char>(acc_length);
-    S[0] = 0;
-    shared_str temp = bridge->name();
-    RESTRICTIONS::const_iterator I = temp_restrictions.begin();
-    RESTRICTIONS::const_iterator E = temp_restrictions.end();
-    for (; I != E; ++I)
-        temp = strconcat(acc_length, S, temp.c_str(), ",", (*I)->name().c_str());
-
-    xr_free(S);
-
-    return (m_space_restriction_manager->restriction(temp));
-}
-
-void CSpaceRestriction::initialize()
-{
-    VERIFY(!m_initialized);
-    m_out_space_restriction = m_space_restriction_manager->restriction(m_out_restrictions);
-    m_in_space_restriction = m_space_restriction_manager->restriction(m_in_restrictions);
-
-    if (!m_out_space_restriction && !m_in_space_restriction)
-    {
-        m_initialized = true;
-        return;
-    }
-
-    if (m_out_space_restriction && !m_out_space_restriction->initialized())
-        m_out_space_restriction->initialize();
-
-#ifdef DEBUG
-    if (m_out_space_restriction)
-    {
-        if (!m_out_space_restriction->object().correct())
+        std::lock_guard lock(m_making);
+        if (!m_is_known.load(std::memory_order_relaxed))
         {
-            Msg("~ BAD out restrictions combination :");
-            Msg("~ %s", m_out_space_restriction->name().c_str());
+            xr_vector<const IRestrictor*> out, in;
+            if (find(m_out, out) && find(m_in, in))
+                m_snapshot = std::make_unique<const CRestrictionSnapshot>(out, in);
+            m_is_known.store(true, std::memory_order_release);
         }
     }
-#endif
+    return m_snapshot.get();
+}
 
-    if (m_in_space_restriction && !m_in_space_restriction->initialized())
-        m_in_space_restriction->initialize();
-
-    if ((m_out_space_restriction && !m_out_space_restriction->initialized()) ||
-        (m_in_space_restriction && !m_in_space_restriction->initialized()))
+void CSpaceRestriction::on_restrictor_change(const shared_str& restrictor)
+{
+    const auto names = [&](const xr_vector<shared_str>& list) { return std::find(list.begin(), list.end(), restrictor) != list.end(); };
+    if (!names(m_out) && !names(m_in))
         return;
-
-    if (m_out_space_restriction)
-        merge_in_out_restrictions();
-
-#ifdef DEBUG
-    if (!m_out_space_restriction)
-        m_border = m_in_space_restriction->border();
-#endif
-
-    m_initialized = true;
+    m_snapshot.reset();
+    m_is_known = false;
 }
-
-void CSpaceRestriction::remove_border()
-{
-    if (!initialized())
-        return;
-
-    VERIFY(m_applied);
-
-    m_applied = false;
-
-    if (m_out_space_restriction)
-    {
-        ai().level_graph().clear_mask(border());
-        return;
-    }
-
-    ai().level_graph().clear_mask(m_in_space_restriction->border());
-}
-
-u32 CSpaceRestriction::accessible_nearest(const Fvector& position, Fvector& result)
-{
-    if (m_out_space_restriction)
-    {
-#pragma TODO("Xottab_DUTY: investigate temporary fix!")
-        CSpaceRestriction* mutable_this = const_cast<CSpaceRestriction*> (this); // Xottab_DUTY: temporary fix to allow compilation. Thanks to Giperion
-        return (m_out_space_restriction->accessible_nearest(mutable_this, position, result, true));
-    }
-
-    VERIFY(m_in_space_restriction);
-    return (m_in_space_restriction->accessible_nearest(m_in_space_restriction, position, result, false));
-}
-
-bool CSpaceRestriction::affect(SpaceRestrictionHolder::CBaseRestrictionPtr bridge, const Fsphere& sphere) const
-{
-    if (bridge->inside(sphere))
-        return (false);
-
-    return (true);
-
-}
-
-bool CSpaceRestriction::affect(
-    SpaceRestrictionHolder::CBaseRestrictionPtr bridge, u32 start_vertex_id, float radius) const
-{
-    Fsphere sphere;
-    sphere.P = ai().level_graph().vertex_position(start_vertex_id);
-    sphere.R = radius;
-    return (affect(bridge, sphere));
-}
-
-bool CSpaceRestriction::affect(SpaceRestrictionHolder::CBaseRestrictionPtr bridge, const Fvector& start_position,
-    const Fvector& dest_position) const
-{
-    Fsphere sphere0, sphere1;
-    sphere0.P = start_position;
-    sphere0.R = 0.f;
-    sphere1.P = dest_position;
-    sphere1.R = 0.f;
-    return (affect(bridge, sphere0) || affect(bridge, sphere1));
-}
-
-bool CSpaceRestriction::affect(
-    SpaceRestrictionHolder::CBaseRestrictionPtr bridge, u32 start_vertex_id, u32 dest_vertex_id) const
-{
-    return (affect(bridge, start_vertex_id, 0.f) || affect(bridge, dest_vertex_id, 0.f));
-}
-
-shared_str CSpaceRestriction::name() const { return (m_out_restrictions); }
