@@ -13,7 +13,7 @@ void InitHudSoundSettings()
     psHUDStepSoundVolume = pSettings->read_if_exists<float>("hud_sound", "hud_step_sound_vol_k", 1.0f);
 }
 
-void HUD_SOUND_ITEM::LoadSound(LPCSTR section, LPCSTR line, HUD_SOUND_ITEM& hud_snd, int type, const CInifile& ini)
+void HUD_SOUND_ITEM::LoadSound(LPCSTR section, LPCSTR line, HUD_SOUND_ITEM& hud_snd, HudSoundUse use, const CInifile& ini)
 {
     hud_snd.m_activeSnd = nullptr;
     hud_snd.sounds.clear();
@@ -26,13 +26,13 @@ void HUD_SOUND_ITEM::LoadSound(LPCSTR section, LPCSTR line, HUD_SOUND_ITEM& hud_
         hud_snd.sounds.push_back(SSnd());
         SSnd& s = hud_snd.sounds.back();
 
-        LoadSound(section, sound_line, s.snd, type, &s.volume, &s.delay, ini);
+        LoadSound(section, sound_line, s.snd, use, &s.volume, &s.delay, ini);
         xr_sprintf(sound_line, "%s%d", line, ++k);
     } // while
 }
 
 void HUD_SOUND_ITEM::LoadSound(
-    LPCSTR section, LPCSTR line, ref_sound& snd, int type, float* volume, float* delay, const CInifile& ini)
+    LPCSTR section, LPCSTR line, ref_sound& snd, HudSoundUse use, float* volume, float* delay, const CInifile& ini)
 {
     LPCSTR str = ini.r_string(section, line);
     string256 buf_str;
@@ -41,7 +41,8 @@ void HUD_SOUND_ITEM::LoadSound(
     R_ASSERT(count);
 
     _GetItem(str, 0, buf_str);
-    snd.create(buf_str, st_Effect, type);
+    snd.create(buf_str, st_Effect, use.type);
+    snd.set_rule(use.rule);
 
     if (volume)
     {
@@ -178,13 +179,13 @@ void HUD_SOUND_COLLECTION::StopAllSounds()
 }
 
 void HUD_SOUND_COLLECTION::LoadSound(
-    LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive, int type, const CInifile& ini)
+    LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive, HudSoundUse use, const CInifile& ini)
 {
     HUD_SOUND_ITEM* const loaded = FindSoundItem(alias, false);
     HUD_SOUND_ITEM& snd_item = loaded ? *loaded : m_sound_items.emplace_back();
     HUD_SOUND_ITEM::StopSound(snd_item);
     HUD_SOUND_ITEM::DestroySound(snd_item);
-    HUD_SOUND_ITEM::LoadSound(section, line, snd_item, type, ini);
+    HUD_SOUND_ITEM::LoadSound(section, line, snd_item, use, ini);
     snd_item.m_alias = alias;
     snd_item.m_b_exclusive = exclusive;
 }
@@ -236,13 +237,14 @@ HUD_SOUND_ITEM* HUD_SOUND_COLLECTION_LAYERED::FindSoundItem(pcstr alias, bool b_
     return nullptr;
 }
 
-void HUD_SOUND_COLLECTION_LAYERED::LoadSound(pcstr section, pcstr line, pcstr alias, bool exclusive, int type)
+void HUD_SOUND_COLLECTION_LAYERED::LoadSound(
+    pcstr section, pcstr line, pcstr alias, bool exclusive, HudSoundUse use)
 {
-    LoadSound(pSettings, section, line, alias, exclusive, type);
+    LoadSound(pSettings, section, line, alias, exclusive, use);
 }
 
 void HUD_SOUND_COLLECTION_LAYERED::LoadSound(
-    CInifile const* ini, pcstr section, pcstr line, pcstr alias, bool exclusive, int type)
+    CInifile const* ini, pcstr section, pcstr line, pcstr alias, bool exclusive, HudSoundUse use)
 {
     if (!ini->line_exist(section, line))
         return;
@@ -254,7 +256,7 @@ void HUD_SOUND_COLLECTION_LAYERED::LoadSound(
 
     const auto add = [&](pcstr of_section, pcstr of_line) {
         HUD_SOUND_COLLECTION& layer = m_sound_layered_items.emplace_back();
-        layer.LoadSound(of_section, of_line, alias, exclusive, type, *ini);
+        layer.LoadSound(of_section, of_line, alias, exclusive, use, *ini);
         layer.m_alias = alias;
     };
 
@@ -274,7 +276,7 @@ void HUD_SOUND_COLLECTION_LAYERED::LoadSound(
 }
 
 void HUD_SOUND_COLLECTION_LAYERED::LoadAround(
-    CInifile const* ini, pcstr section, pcstr line, pcstr alias, pcstr kind)
+    CInifile const* ini, pcstr section, pcstr line, pcstr alias, pcstr named)
 {
     // Whoever has made a sound of layers of his own has said all of it.
     m_around = { .alias = alias };
@@ -282,6 +284,8 @@ void HUD_SOUND_COLLECTION_LAYERED::LoadAround(
         return;
     string256 own_line;
     strconcat(own_line, line, "_layers");
+    const HUD_SOUND_ITEM* item = FindSoundItem(alias, false);
+    pcstr kind = named ? named : item && !item->sounds.empty() ? item->sounds.front().snd.layers() : "";
     m_around.layers = CSoundLayers::get(READ_IF_EXISTS(ini, r_string, section, own_line, kind));
 }
 //-Alundaio

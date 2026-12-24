@@ -4,6 +4,7 @@
 #include "stdafx.h"
 
 #include "SoundMusic.h"
+#include "SoundRender_Core.h"
 
 namespace
 {
@@ -121,10 +122,11 @@ void SoundMusic::update(const SoundFrame& frame, const SoundVoice::Tick& tick, c
     if (!m_current)
     {
         Deck* deck = now >= m_next_try ? free_deck() : nullptr;
-        if (!deck)
+        const SoundMusicQueue::Track* track = deck ? next_track() : nullptr;
+        if (!track)
             return;
         m_next_try = now + RETRY;
-        begin(*deck, now, 0);
+        begin(*deck, *track, now, 0);
         deck->update(frame, tick, buses);
         m_current = deck;
         m_picked = NONE;
@@ -135,19 +137,29 @@ void SoundMusic::update(const SoundFrame& frame, const SoundVoice::Tick& tick, c
     if (m_next || !m_queue.next_track || m_queue.tracks.size() < 2 || !playing.sounding() || playing.leaving() ||
         !playing.stream()->over() || tick.clock < playing.due())
         return;
-    if (Deck* deck = free_deck())
+    Deck* deck = free_deck();
+    const SoundMusicQueue::Track* track = deck ? next_track() : nullptr;
+    if (track)
     {
-        begin(*deck, now, m_device.end_of(playing.source(), playing.stream()->queued_seconds()));
+        begin(*deck, *track, now, m_device.end_of(playing.source(), playing.stream()->queued_seconds()));
         deck->update(frame, tick, buses);
         m_next = deck;
     }
 }
 
-void SoundMusic::begin(Deck& deck, double now, ALint64SOFT due)
+const SoundMusicQueue::Track* SoundMusic::next_track()
 {
     if (m_picked == NONE)
         m_picked = XMS::NextInOrder(m_queue.order_key.c_str(), m_queue.order, m_queue.in_order);
     const SoundMusicQueue::Track& track = m_queue.tracks[m_picked < m_queue.tracks.size() ? m_picked : 0];
+    bool known = true;
+    for (CSoundRender_Source* sound : track.sounds)
+        known = (!sound || m_cache.examine(*sound)) && known;
+    return known ? &track : nullptr;
+}
+
+void SoundMusic::begin(Deck& deck, const SoundMusicQueue::Track& track, double now, ALint64SOFT due)
+{
     const bool looped = !m_queue.next_track || m_queue.tracks.size() == 1;
     deck.volume = track.volume;
     for (u32 i = 0; i < track.sounds.size() && track.sounds[i]; ++i)
@@ -160,8 +172,12 @@ void SoundMusic::begin(Deck& deck, double now, ALint64SOFT due)
             .bus = SoundMixTable::MUSIC,
             .flat = true };
         state.chain.add(track.sounds[i]);
+        state.rule = &SoundRender->rules().rules()[track.sounds[i]->rule(SoundRules::NONE, SOUND_TYPE_NO_SOUND)];
         if (track.sounds[1])
+        {
+            state.beside = track.sounds[1 - i];
             state.position = { i ? .5f : -.5f, 0.f, .3f };
+        }
         deck.voices[i].start(state, due);
         // It ends by itself.
         if (!looped)

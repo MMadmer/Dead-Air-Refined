@@ -24,8 +24,11 @@ target_sources_grouped(
     SoundRender_Core.cpp
     SoundRender_Core.h
     SoundRender_Rights.cpp
+    SoundRules.cpp
+    SoundRules.h
     SoundSelection.cpp
     SoundSelection.h
+    SoundTable.h
     SoundTypes.h
 )
 
@@ -74,6 +77,8 @@ target_sources_grouped(
     SoundCatalog.h
     SoundFile.cpp
     SoundFile.h
+    SoundFindings.cpp
+    SoundFindings.h
     SoundJob.h
     SoundLevels.cpp
     SoundLevels.h

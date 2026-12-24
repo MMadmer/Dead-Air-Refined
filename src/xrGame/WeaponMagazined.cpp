@@ -55,15 +55,15 @@ bool CWeaponMagazined::ReadSounds(const std::span<const SoundLine> lines, const 
         if (test || (!here && (!own || line.optional)))
             continue;
 
-        const int type = line.noise | m_sound_kind;
+        const HudSoundUse use(line.noise | m_sound_kind, line.shot ? shot_rule() : line.rule);
         if (line.layered)
-            m_layered_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, type);
+            m_layered_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, use);
         else
-            m_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, type);
-        // An upgrade's shot is of the weapon's kind unless it names one.
-        if (line.loud)
+            m_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, use);
+        // An upgrade's shot is heard with what the weapon's is unless it names something else.
+        if (line.shot)
             m_layered_sounds.LoadAround(pSettings, section.c_str(), line.key, line.alias,
-                pSettings->read_if_exists<pcstr>(m_weapon_def->section, "snd_shoot_layers", shot_kind()));
+                pSettings->read_if_exists<pcstr>(m_weapon_def->section, "snd_shoot_layers", nullptr));
     }
     return names;
 }
@@ -71,20 +71,29 @@ bool CWeaponMagazined::ReadSounds(const std::span<const SoundLine> lines, const 
 bool CWeaponMagazined::TakeSounds(const shared_str& section, const bool test)
 {
     static constexpr SoundLine lines[] = {
-        {"snd_draw", "sndShow", SOUND_TYPE_ITEM_TAKING},
-        {"snd_holster", "sndHide", SOUND_TYPE_ITEM_HIDING},
+        {"snd_draw", "sndShow", SOUND_TYPE_ITEM_TAKING, "draw"},
+        {"snd_holster", "sndHide", SOUND_TYPE_ITEM_HIDING, "holster"},
         {.key = "snd_shoot", .alias = "sndShot", .noise = SOUND_TYPE_WEAPON_SHOOTING, .exclusive = false, .layered = true,
-            .loud = true},
-        {"snd_empty", "sndEmptyClick", SOUND_TYPE_WEAPON_EMPTY_CLICKING},
-        {"snd_reload", "sndReload", SOUND_TYPE_WEAPON_RECHARGING},
-        {.key = "snd_pump", .alias = "sndPump", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true, .exclusive = false},
-        {.key = "snd_fire_mode", .alias = "sndFireMode", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true},
-        {.key = "snd_reload_empty", .alias = "sndReloadEmpty", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true},
-        {.key = "snd_reload_misfire", .alias = "sndReloadMisfire", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true},
-        {.key = "snd_silncer_shot", .alias = "sndSilencerShot", .noise = SOUND_TYPE_WEAPON_SHOOTING, .optional = true,
-            .exclusive = false, .layered = true},
+            .shot = true},
+        {"snd_empty", "sndEmptyClick", SOUND_TYPE_WEAPON_EMPTY_CLICKING, "click"},
+        {"snd_reload", "sndReload", SOUND_TYPE_WEAPON_RECHARGING, "reload"},
+        {.key = "snd_pump", .alias = "sndPump", .noise = SOUND_TYPE_WEAPON_RECHARGING, .rule = "reload", .optional = true,
+            .exclusive = false},
+        {.key = "snd_fire_mode", .alias = "sndFireMode", .noise = SOUND_TYPE_WEAPON_RECHARGING, .rule = "handling",
+            .optional = true},
+        {.key = "snd_reload_empty", .alias = "sndReloadEmpty", .noise = SOUND_TYPE_WEAPON_RECHARGING, .rule = "reload",
+            .optional = true},
+        {.key = "snd_reload_misfire", .alias = "sndReloadMisfire", .noise = SOUND_TYPE_WEAPON_RECHARGING,
+            .rule = "reload", .optional = true},
+        {.key = "snd_silncer_shot", .alias = "sndSilencerShot", .noise = SOUND_TYPE_WEAPON_SHOOTING,
+            .rule = "shot_suppressed", .optional = true, .exclusive = false, .layered = true},
     };
     return ReadSounds(lines, section, test);
+}
+
+pcstr CWeaponMagazined::shot_rule() const
+{
+    return m_weapon_def->fit.silencer.status == ALife::eAddonPermanent ? "shot_suppressed" : "shot";
 }
 
 void CWeaponMagazined::Load(LPCSTR section)

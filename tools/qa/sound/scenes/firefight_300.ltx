@@ -1,0 +1,57 @@
+; Three hundred metres away there is left of it what carries as far (dead_air_x64_sounds.ltx, shot_far), and no shout.
+[scene]
+seconds     = 6
+game_tables = on
+room        = on
+
+[material.soil]
+absorption   = 0.25, 0.55, 0.65
+transmission = 0, 0, 0
+scattering   = 0.6
+[wall.ground]
+from     = -400, -2, -400
+to       = 400, -1.7, 400
+material = soil
+
+[sound.far_1]
+file     = ambient\gunfire_lim_1
+rule     = layer
+part     = 3.80, 0.85
+volume   = 0.7
+range    = 50, 1000
+position = 60, 0, 294
+start    = 0.2
+[sound.far_2]
+file     = ambient\gunfire_lim_2
+rule     = layer
+part     = 5.82, 1.10
+volume   = 0.7
+range    = 50, 1000
+position = 60, 0, 294
+start    = 0.3
+[sound.far_3]
+file     = ambient\gunfire_lim_3
+rule     = layer
+part     = 8.27, 1.00
+volume   = 0.7
+range    = 50, 1000
+position = 60, 0, 294
+start    = 0.4
+[sound.far_4]
+file     = ambient\gunfire_lim_3
+rule     = layer
+part     = 9.32, 1.06
+volume   = 0.7
+range    = 50, 1000
+position = 60, 0, 294
+start    = 2.2
+[sound.shout]
+file     = characters_voice\human_01\bandit\fight\attack\attack_1
+position = 60, 0, 294
+start    = 3.8
+
+[expect]
+loudness       = -46, -33
+peak_below     = -10
+level.burst    = 1.2, 2, all, -47, -32
+level.shout    = 5, 5.9, all, -200, -60

@@ -66,8 +66,7 @@ float XmsSoundEvent::moment(pcstr name)
 
 bool XmsSoundEvent::exists(pcstr name)
 {
-    string_path file;
-    return name && *name && (XMS::Assets::FindSoundEvent(name) || FS.exist(file, "$game_sounds$", name, ".ogg"));
+    return name && *name && (XMS::Assets::FindSoundEvent(name) || GEnv.Sound->exists(name));
 }
 
 void XmsSoundEvent::script_register(lua_State* luaState)

@@ -1,0 +1,92 @@
+; A fight five metres away, the player in it: loud, and nothing of it over the ceiling. The shout between the shots is heard
+; as well as they are.
+[scene]
+seconds     = 8
+game_tables = on
+room        = on
+
+[material.soil]
+absorption   = 0.25, 0.55, 0.65
+transmission = 0, 0, 0
+scattering   = 0.6
+[wall.ground]
+from     = -400, -2, -400
+to       = 400, -1.7, 400
+material = soil
+
+[sound.foe_1]
+file     = weapons\ak74\ak74_shoot
+rule     = shot
+position = 1, 0, 4.9
+start    = 0.5
+[sound.foe_2]
+file     = weapons\ak74\ak74_shoot
+rule     = shot
+position = 1, 0, 4.9
+start    = 0.6
+[sound.foe_3]
+file     = weapons\ak74\ak74_shoot
+rule     = shot
+position = 1, 0, 4.9
+start    = 0.7
+[sound.foe_4]
+file     = weapons\ak74\ak74_shoot
+rule     = shot
+position = 1, 0, 4.9
+start    = 0.8
+[sound.foe_5]
+file     = weapons\ak74\ak74_shoot
+rule     = shot
+position = 1, 0, 4.9
+start    = 0.9
+[sound.friend_1]
+file     = weapons\pm\pm_shoot
+rule     = shot
+position = -4.5, 0, 2
+start    = 2.2
+[sound.friend_2]
+file     = weapons\pm\pm_shoot
+rule     = shot
+position = -4.5, 0, 2
+start    = 2.6
+[sound.friend_3]
+file     = weapons\pm\pm_shoot
+rule     = shot
+position = -4.5, 0, 2
+start    = 3
+[sound.shout]
+file     = characters_voice\human_01\bandit\fight\attack\attack_1
+position = 1, 0, 4.9
+start    = 4
+[sound.shot_1]
+file  = weapons\ak74\ak74_shoot
+rule  = shot
+flat  = on
+owned = on
+start = 6
+[sound.shot_2]
+file  = weapons\ak74\ak74_shoot
+rule  = shot
+flat  = on
+owned = on
+start = 6.1
+[sound.shot_3]
+file  = weapons\ak74\ak74_shoot
+rule  = shot
+flat  = on
+owned = on
+start = 6.2
+[sound.reload_1]
+file  = weapons\ak74\ak74_reload
+rule  = reload
+flat  = on
+owned = on
+start = 7
+
+[expect]
+loudness       = -18, -10
+peak_below     = -0.5
+level.friend   = 2.2, 3.2, front left, -22, -8
+level.shout    = 4.1, 5.4, all, -22, -10
+level.shot     = 6, 6.8, all, -17, -5
+level.reload   = 7.3, 8, all, -30, -15

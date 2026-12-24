@@ -42,7 +42,8 @@ struct Sound
     xr_vector<xr_string> type; // the game's sound type words, ORed
     bool copyrighted{false};   // not played while the streamer mode is on
     xr_string streamer;        // the sound that plays in its place then, the game's name; empty for none
-    xr_string bus;             // of the table of the mix; empty: as the table says by its name and type
+    xr_string rule;            // of the table of the rules; empty: as the table says by its name and type
+    xr_string bus;             // of the table of the mix; empty: the rule's
 };
 
 // Recordings that follow what a thing does: loops laid over one another by its numbers - an engine's turns, its load -

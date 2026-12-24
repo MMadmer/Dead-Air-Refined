@@ -155,7 +155,7 @@ CSoundRender_Source* CSoundRender_Core::streamer_choice(CSoundRender_Source* own
 
 // Before a sound starts while the mode is on: false when it may not; a copyrighted one with a replacement gets the
 // replacement in its place, with the caller's parameters, until it stops (the emitter gives the sound back).
-bool CSoundRender_Core::streamer_admits(ref_sound& S, bool& flat)
+bool CSoundRender_Core::streamer_admits(ref_sound& S)
 {
     auto* own = static_cast<CSoundRender_Source*>(S->handle);
     CSoundRender_Source* choice = streamer_choice(own);
@@ -168,7 +168,6 @@ bool CSoundRender_Core::streamer_admits(ref_sound& S, bool& flat)
         return false;
     S->own_handle = own;
     S->handle = choice;
-    flat = flat || choice->channels_num() == 2;
     return true;
 }
 

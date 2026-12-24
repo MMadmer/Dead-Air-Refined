@@ -7,7 +7,20 @@
 
 #include <vorbis/vorbisfile.h>
 
+#include <algorithm>
 #include <span>
+
+// What of the ends of a recording is no part of it, in frames.
+struct SoundCut
+{
+    u16 head{}, tail{};
+
+    [[nodiscard]] SoundCut with(const SoundCut& other) const
+    {
+        return { std::max(head, other.head), std::max(tail, other.tail) };
+    }
+    bool operator==(const SoundCut&) const = default;
+};
 
 // The samples of an Ogg Vorbis file, read in frames: a frame is one sample of every channel.
 class SoundFile final : Noncopyable
@@ -29,6 +42,8 @@ public:
     // The first comment, where the game keeps the parameters of a sound; empty without one.
     [[nodiscard]] std::span<const u8> comment() const;
 
+    // That much of its ends is silence from now on.
+    void cut(const SoundCut& cut) { m_cut = cut; }
     void seek(u32 frame);
     // Interleaved, and as loud as it was made: a wave may go over the full scale.
     // Fewer than `count` only where the file ends or cannot be read on.
@@ -38,4 +53,7 @@ private:
     OggVorbis_File m_vorbis{};
     IReader* m_reader{};
     u32 m_rate{}, m_channels{}, m_frames{};
+    SoundCut m_cut;
+
+    void silence_ends(float* samples, u32 first, u32 count) const;
 };

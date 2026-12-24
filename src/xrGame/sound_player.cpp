@@ -233,11 +233,11 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
     m_sounds.clear();
     for (int j = 0, N = _GetItemCount(params.m_sound_prefix.c_str()); j < N; ++j)
     {
-        string_path fn, s, temp;
+        string_path s, temp;
         pstr S = (pstr)&s;
         _GetItem(params.m_sound_prefix.c_str(), j, temp);
         strconcat(sizeof(s), S, params.m_sound_player_prefix.c_str(), temp);
-        if (FS.exist(fn, "$game_sounds$", S, ".ogg"))
+        if (GEnv.Sound->exists(S))
         {
             ref_sound* temp = add(params.m_type, S);
             if (temp)
@@ -247,7 +247,7 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
         {
             string256 name;
             xr_sprintf(name, "%s%d", S, i);
-            if (FS.exist(fn, "$game_sounds$", name, ".ogg"))
+            if (GEnv.Sound->exists(name))
             {
                 ref_sound* temp = add(params.m_type, name);
                 if (temp)

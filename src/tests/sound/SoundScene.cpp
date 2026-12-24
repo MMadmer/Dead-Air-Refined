@@ -35,6 +35,18 @@ xr_unique_ptr<CInifile> read(const char* path)
     return xr_make_unique<CInifile>(&reader);
 }
 
+// Of the game's tables, when they are not the installed game's.
+std::string tables;
+
+// The words the mix and the kinds of the sounds go by: the scene's own, or the game's when it asks for them.
+bool read_tables(CSoundManager& manager, const CInifile& scene)
+{
+    if (READ_IF_EXISTS(&scene, r_bool, "scene", "game_tables", false))
+        return read_game_tables(manager);
+    manager.ReadTables(scene, scene);
+    return true;
+}
+
 float number(const CInifile& ini, pcstr section, pcstr key, float otherwise)
 {
     return ini.line_exist(section, key) ? ini.r_float(section, key) : otherwise;
@@ -111,6 +123,8 @@ xr_vector<Playing> sounds(const CInifile& ini)
             copy.sound.create(ini.r_string(s, "file"), type, sg_SourceType);
             if (ini.line_exist(s, "bus"))
                 copy.sound.set_bus(ini.r_string(s, "bus"));
+            if (ini.line_exist(s, "rule"))
+                copy.sound.set_rule(ini.r_string(s, "rule"));
             if (ini.line_exist(s, "tail"))
                 copy.sound.attach_tail(ini.r_string(s, "tail"));
             const float angle = float(i) / float(count) * 2.f * std::numbers::pi_v<float>;
@@ -562,6 +576,26 @@ void use_sounds_of(const char* folder)
         FS.append_path("$level$", folder, "level", false);
 }
 
+void use_tables_of(const char* folder) { tables = folder; }
+
+bool read_game_tables(CSoundManager& manager)
+{
+    if (tables.empty() && FS.path_exist("$game_config$"))
+    {
+        manager.ReadTables();
+        return true;
+    }
+    const auto mix = read((tables + "/dead_air_x64_sound_mix.ltx").c_str());
+    const auto rules = read((tables + "/dead_air_x64_sound_rules.ltx").c_str());
+    if (!mix || !rules)
+    {
+        Msg("! the tables of the sound are not in '%s'", tables.c_str());
+        return false;
+    }
+    manager.ReadTables(*mix, *rules);
+    return true;
+}
+
 bool play(const char* scene, Recording& recording, Cost& cost, const std::string& output)
 {
     const auto ini = read(scene);
@@ -575,7 +609,8 @@ bool play(const char* scene, Recording& recording, Cost& cost, const std::string
     cost = {};
 
     CSoundManager manager;
-    manager.ReadMix(*ini);
+    if (!read_tables(manager, *ini))
+        return false;
     manager.CreateOffline(to);
     const bool ready = manager.IsSoundEnabled();
     if (ready)
@@ -621,7 +656,8 @@ bool listen(const char* scene, CSound_stats& stats)
     if (!ini)
         return false;
     CSoundManager manager;
-    manager.ReadMix(*ini);
+    if (!read_tables(manager, *ini))
+        return false;
     manager.CreateAloud();
     const bool ready = manager.IsSoundEnabled();
     if (ready)

@@ -105,7 +105,7 @@ void CHelicopter::Load(LPCSTR section)
     m_trail_dispersion = pSettings->line_exist(section, "fire_dispersion_null") ?
         deg2rad(pSettings->r_float(section, "fire_dispersion_null")) :
         m_stats.dispersion;
-    HUD_SOUND_ITEM::LoadSound(section, "snd_shoot_rocket", m_sndShotRocket, SOUND_TYPE_WEAPON_SHOOTING);
+    HUD_SOUND_ITEM::LoadSound(section, "snd_shoot_rocket", m_sndShotRocket, HudSoundUse(SOUND_TYPE_WEAPON_SHOOTING, "launch"));
     CRocketLauncher::Load(section);
 
     UseFireTrail(m_enemy.bUseFireTrail);

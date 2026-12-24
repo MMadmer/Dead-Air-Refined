@@ -26,6 +26,8 @@ game, `game` starts the real game on the hidden desktop.
 | --- | --- | --- | --- | --- | --- |
 | `suites` | The engine's objects without a window, a renderer or a game: the table of the suites below. What must not change is equal to its golden. | `ctest --preset {preset}` | GrizzlyTests | quick | with every change |
 | `sound_scenes` | Every scene of src/tests/data/sound, played twice by the engine's own emitters, voices and mixer into a recording, gives the same samples and the loudness, levels, balance, starts and steps the scene names. | `{bin}/GrizzlySound check src/tests/data/sound` | GrizzlySound | quick | with every change |
+| `sound_places` | Nine places of the game with its own sounds and its own tables - a fight at 5, 50 and 300 metres, a base by day, a swamp in the rain outside and under a roof, a laboratory underground, a lorry passing, somebody talking beside a radio - are as loud as a scene is meant to be, under the ceiling, and what matters in each is heard over the rest. | `{bin}/GrizzlySound check tools/qa/sound/scenes --game {game}/fsgame.ltx --tables packaging/dead-air-x64/compatibility/gamedata/configs` | GrizzlySound, game | quick | with every change |
+| `sound_audit` | Every sound of the game can be played, is as loud beside the listener as the rule of its kind has it, no louder at its distance, and quieter far away. | `{bin}/GrizzlySound audit --game {game}/fsgame.ltx --tables packaging/dead-air-x64/compatibility/gamedata/configs` | GrizzlySound, game | full | - |
 | `suites_asan` | The same suites under AddressSanitizer: none of them leaves its memory. | `ctest --preset windows-x64-asan` | the tests under AddressSanitizer | full | - |
 | `fuzz` | No reader of foreign files leaves its memory, asks for gigabytes or never ends in a minute of search under AddressSanitizer. | `python tools/qa/fuzz.py` | the tests under AddressSanitizer | full | - |
 | `fuzz_game` | The same for the readers that need the whole engine. | `python tools/qa/fuzz.py --program GrizzlyFuzzGame` | the tests under AddressSanitizer | full | - |
@@ -216,7 +218,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
 | `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 11 | - |
 | `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 14 | - |
-| `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 15 | - |
+| `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 22 | - |
 | `sound_bench` | the times of `sound` | bench | 1 | - |
 | `spare_time` | What a frame has to spare: told by what the frames before it waited, never more than they did. | unit | 2 | - |
 | `spatial` | The octree of the level's objects (xrCDB/ISpatial.h): its answers are those of the released engine, in one order, while other threads ask and things move. | golden | 7 | `spatial_answers.txt` |

@@ -23,7 +23,6 @@ public:
     bool b2D{};
     bool bIgnoringTimeFactor{};
     bool open_air{}; // sounds all over the open air, not at one place in it
-    bool to_a_point{}; // whatever its channels
     float pitch_shift{ 1.f }; // of what comes nearer or goes away
 
     u32 place{ NO_PLACE }; // of its voice among the voices, which the core gives and takes
@@ -57,6 +56,9 @@ private:
     float m_distance{};   // to the listener
     float m_away{};       // metres a second it goes away from him
     SoundPath m_path;
+    const SoundRule* m_rule{};
+    float m_level{ 1.f }; // what the rule makes of the recording,
+    bool m_levelled{};    // once that is known
     u8 m_bus{};
     const SoundPlace* m_on_body{}; // of the player's own, while it is flat
     ObjectHandle m_whose;          // whoever it plays or played for: a name, nothing more
@@ -71,8 +73,12 @@ private:
     double m_from{};      // where it begins,
     double m_until{};     // and ends, when that is before its own end
     bool m_cut{};         // it has come there
+    bool m_placed{ true }; // is where it is told to be
     SoundChain m_chain;
 
+    void find_level();
+    // Of the recording, by its own volume and by its owner's.
+    [[nodiscard]] float own_volume() const { return p_source.base_volume * p_source.volume * m_level; }
     [[nodiscard]] float slider() const; // what the player's volumes and the table make of its bus
     [[nodiscard]] float size() const;
     // What the distance leaves of it, and what of that its way does.
@@ -88,6 +94,7 @@ private:
     [[nodiscard]] bool arrives() const;
     [[nodiscard]] bool beyond() const;
     [[nodiscard]] bool muffled() const;
+    void place_channels();
     void vary();
     void begin(const SoundAir& air);
     void move(float dt, const SoundAir& air);
@@ -107,7 +114,7 @@ public:
     [[nodiscard]] bool has_voice() const { return place != NO_PLACE; }
     [[nodiscard]] u8 bus() const { return m_bus; }
     // As loud as it is on its bus.
-    [[nodiscard]] float heard_volume() const { return smooth_volume * slider(); }
+    [[nodiscard]] float heard_volume() const { return smooth_volume * m_level * slider(); }
     // Two that play for the same one, one after the other: a radio and its next track.
     [[nodiscard]] bool goes_on_from(const CSoundRender_Emitter& other) const
     {
@@ -119,7 +126,11 @@ public:
     // Seconds for which the listener still hears what has been stopped.
     [[nodiscard]] float lag(const SoundAir& air) const;
 
-    void start(const ref_sound& owner, u32 flags, float delay);
+    // `named` is the sound it is by its name, whatever plays in its place.
+    void start(const ref_sound& owner, const CSoundRender_Source& named, u32 flags, float delay);
+    // Whether it is somewhere in the world. Two channels are nowhere unless they are told to be a point there or their
+    // kind has a place.
+    void settle(bool two_channels, u32 flags, const Fvector* at);
     // Before its first update.
     void set_part(const SoundPart& part);
     void attach(CSoundRender_Source* tail);

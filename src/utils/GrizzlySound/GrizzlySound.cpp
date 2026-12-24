@@ -6,6 +6,8 @@
 
 #include "xrCore/xrCore.h"
 
+#include "Audit.h"
+
 #include "Include/xrAPI/xrAPI.h"
 #include "tests/sound/SoundScene.h"
 #include "xrEngine/EngineAPI.h"
@@ -35,9 +37,12 @@ int usage()
          "      plays every scene of a folder twice: both must be the same and what the scene expects\n"
          "  GrizzlySound list [<part of a name>]\n"
          "      every sound with its length, parameters and loudness, a row of tab-separated values each\n"
+         "  GrizzlySound audit [<part of a name>]\n"
+         "      every sound as it is heard beside the listener, at its distance and far away, held to its rule: a row each\n"
          "\n"
          "  --sounds <folder>   the .ogg files the scenes name; without it the folder of the first scene\n"
-         "  --game <fsgame.ltx> the sounds of an installed game instead; nothing is written there");
+         "  --game <fsgame.ltx> the sounds of an installed game instead; nothing is written there\n"
+         "  --tables <folder>   the game's tables of the mix and of the rules, when they are not the installed game's");
     return 2;
 }
 
@@ -164,7 +169,7 @@ int list(const std::string& part)
 int main(int argc, char** argv)
 {
     std::vector<std::string> words;
-    std::string output, wave, sounds, game;
+    std::string output, wave, sounds, game, tables;
     for (int i = 1; i < argc; ++i)
     {
         const std::string word = argv[i];
@@ -172,6 +177,7 @@ int main(int argc, char** argv)
             word == "--wave"                     ? &wave :
             word == "--sounds"                   ? &sounds :
             word == "--game"                     ? &game :
+            word == "--tables"                   ? &tables :
                                                    nullptr;
         if (!option)
             words.push_back(word);
@@ -180,22 +186,25 @@ int main(int argc, char** argv)
         else
             return usage();
     }
-    if (words.empty() || (words[0] != "list" && words.size() < 2))
+    const bool of_a_game = !words.empty() && (words[0] == "list" || words[0] == "audit");
+    if (words.empty() || (!of_a_game && words.size() < 2))
         return usage();
 
     // Nobody sits before it: a fatal error prints and ends the program.
     _putenv_s("GRIZZLY_UNATTENDED", "1");
     xrDebug::Initialize("-nodialogs");
     Core.Initialize("GrizzlySound", "-nodialogs -nolog -no_xms", !game.empty(), game.empty() ? nullptr : game.c_str());
-    if (sounds.empty() && words.size() > 1)
+    if (sounds.empty() && !of_a_game)
         sounds = words[0] == "check" ? words[1] : fs::path(words[1]).parent_path().string();
     use_sounds_of(sounds.c_str());
+    use_tables_of(tables.c_str());
 
     const std::vector<std::string> rest(words.begin() + 1, words.end());
     const int code = words[0] == "play" ? play_scenes(rest, output, wave) :
         words[0] == "listen"            ? listen_to_scenes(rest) :
         words[0] == "check"             ? check(rest[0]) :
         words[0] == "list"              ? list(rest.empty() ? "" : rest[0]) :
+        words[0] == "audit"             ? audit(rest.empty() ? "" : rest[0]) :
                                           usage();
     Core._destroy();
     return code;

@@ -13,6 +13,8 @@
 
 // Plays a chain through an OpenAL source from a queue of blocks the mixer's thread decodes ahead. The tenth of a second
 // at the front is heard as soon as it is decoded, what is behind it covers a disk that is busy with something else.
+// Its wave has no step in it that the recordings do not have: not where the sound begins and ends, not where a part
+// follows another, not where a loop begins again. The findings of every part are known by then.
 class SoundStream final : Noncopyable
 {
 public:
@@ -33,7 +35,8 @@ public:
     [[nodiscard]] bool wants() const { return !m_over && m_queued < BLOCKS; }
     // The last block of the sound is decoded.
     [[nodiscard]] bool over() const { return m_over; }
-    // Seconds in the queue, the block that is heard at the moment whole.
+    // Seconds in the queue, the block that is heard at the moment whole, to where the sound ends: the step it lets go
+    // of comes after that, and what goes on from its last sample goes on without one.
     [[nodiscard]] double queued_seconds() const;
     // The loudest of the next so many seconds of the sound.
     [[nodiscard]] SoundLevel next_level(float seconds) const;
@@ -61,8 +64,25 @@ private:
     u32 m_file_part{};
     xr_vector<float> m_block, m_decoded;
 
+    using Frame = std::array<float, SoundFile::MAX_CHANNELS>;
+    enum class Joint : u8
+    {
+        None,
+        Start, // what comes next is the first the listener hears of it
+        Seam,  // or follows another end
+    };
+    Joint m_joint{};
+    Frame m_last{};     // sample of each channel so far,
+    Frame m_steepest{}; // and the largest step between two of the last few
+    Frame m_step{};     // that is being let go,
+    u32 m_step_at{};    // so far
+    u32 m_behind{};     // frames in the queue that come after the end
+
     void seek(double to);
     void unqueue(u32 count);
     u32 decode_block();
     u32 decode_part(float* to, u32 frames);
+    void join(u32 at, u32 frames);
+    void let_go(u32 at, u32 frames);
+    void remember(u32 frames);
 };

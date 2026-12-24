@@ -1,0 +1,10 @@
+; A recording cut in the middle of its wave clicks neither at its beginning nor at its end.
+[scene]
+seconds = 2
+[sound]
+file  = cut_wave
+start = 0.2
+[expect]
+level.plays = 0.4, 1.4, front left, -25, -24
+level.over  = 1.7, 2, all, -200, -90
+step        = 0, 2, all, 0, 0.012

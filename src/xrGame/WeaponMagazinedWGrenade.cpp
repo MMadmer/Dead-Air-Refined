@@ -30,9 +30,9 @@ void CWeaponMagazinedWGrenade::Load(LPCSTR section)
 bool CWeaponMagazinedWGrenade::TakeSounds(const shared_str& section, bool test)
 {
     static constexpr SoundLine lines[] = {
-        {"snd_shoot_grenade", "sndShotG", SOUND_TYPE_WEAPON_SHOOTING},
-        {"snd_reload_grenade", "sndReloadG", SOUND_TYPE_WEAPON_RECHARGING},
-        {"snd_switch", "sndSwitch", SOUND_TYPE_WEAPON_RECHARGING},
+        {"snd_shoot_grenade", "sndShotG", SOUND_TYPE_WEAPON_SHOOTING, "launch"},
+        {"snd_reload_grenade", "sndReloadG", SOUND_TYPE_WEAPON_RECHARGING, "reload"},
+        {"snd_switch", "sndSwitch", SOUND_TYPE_WEAPON_RECHARGING, "handling"},
     };
     const bool common = inherited::TakeSounds(section, test);
     return ReadSounds(lines, section, test) || common;
