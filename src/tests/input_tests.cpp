@@ -105,6 +105,23 @@ SDL_Event key(SDL_Scancode code, bool down)
     return event;
 }
 
+// The queue of the library, which the last look reads by itself.
+struct Queue
+{
+    Queue()
+    {
+        CHECK(SDL_InitSubSystem(SDL_INIT_EVENTS));
+        SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+    }
+    ~Queue() { SDL_QuitSubSystem(SDL_INIT_EVENTS); }
+
+    void put(std::vector<SDL_Event> events)
+    {
+        for (SDL_Event& event : events)
+            CHECK(SDL_PushEvent(&event));
+    }
+};
+
 SDL_Event text(const char* typed)
 {
     SDL_Event event{};
@@ -165,6 +182,38 @@ TEST(input, no_motion_is_lost)
     for (int i = 0; i < 100; ++i)
         devices.frame({ motion(0.25f, -0.5f) });
     CHECK(devices.player.moved.x == 25.f && devices.player.moved.y == -50.f);
+}
+
+TEST(input, the_last_look_takes_what_moved_before_the_next_press)
+{
+    Queue queue;
+    Devices devices;
+    queue.put({ motion(3, 0), motion(4, 0), button(1, true), motion(5, 0), button(1, false), motion(6, 0) });
+
+    devices.input.LastLook();
+    CHECK(devices.player.heard() == "move7");
+    devices.input.LastLook();
+    CHECK(devices.player.heard().empty());
+
+    devices.input.OnFrame();
+    CHECK(devices.player.heard() == "press1 move5 release1 move6");
+}
+
+TEST(input, the_last_look_tells_of_motion_alone)
+{
+    Queue queue;
+    Devices devices;
+    CHECK(devices.frame({ key(SDL_SCANCODE_W, true) }) == "down26 held26");
+
+    // the repeats of a key that is held stop no look
+    SDL_Event repeat = key(SDL_SCANCODE_W, true);
+    repeat.key.repeat = true;
+    queue.put({ motion(1, 0), repeat, motion(2, 0) });
+    devices.input.LastLook();
+    CHECK(devices.player.heard() == "move3");
+
+    devices.input.OnFrame();
+    CHECK(devices.player.heard() == "held26");
 }
 
 TEST(input, a_window_that_opens_hears_what_comes_after)

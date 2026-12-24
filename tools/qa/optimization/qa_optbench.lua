@@ -17,6 +17,7 @@ local function on_update()
 
 	if stage == 0 then
 		printf("OPTBENCH: begin level=%s", tostring(level.name()))
+		cmd("dar_bench_step")
 		cmd("flush")
 		t0 = now stage = 1
 

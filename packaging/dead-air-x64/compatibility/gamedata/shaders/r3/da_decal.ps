@@ -1,0 +1,15 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The marks' share of the albedo: the picture under the blend of the mark's own shader.
+
+#include "da_decal.h"
+
+float4 main( v2p_decal I ) : SV_Target0
+{
+	DaDecal d;
+	if ( !da_decal( I, d ) )
+		discard;
+	return d.mark;
+}

@@ -49,7 +49,7 @@ const EnvironmentFrame& frame();
 // pause).
 const EnvironmentFrame& previous_frame();
 
-// For the environment alone: the next frame to be filled in, with what the last one held, and its publication. Several
+// For the environment alone: the next frame, whose every member is to be written anew, and its publication. Several
 // publications in one device frame leave the previous frame as it is.
 EnvironmentFrame& next_frame();
 void publish();

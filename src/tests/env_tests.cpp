@@ -585,3 +585,94 @@ TEST(env, wind_and_water)
     }
     tests::golden("env/wind_and_water.txt", text);
 }
+
+// What the local sources cost the processor: a frame of their upkeep and a question, by their number.
+TEST(env_bench, local_sources)
+{
+    constexpr float side = 400.f;
+    tests::Random random;
+    Blocks level;
+    level.box({0.f, -1.f, 0.f}, {side, 0.f, side});
+    for (int i = 0; i < 300; ++i)
+    {
+        const Fvector at{random(0.f, side - 20.f), 0.f, random(0.f, side - 20.f)};
+        level.box(at, {at.x + random(4.f, 20.f), random(3.f, 12.f), at.z + random(4.f, 20.f)});
+    }
+    env::OpennessMap map;
+    env::OpennessSource source;
+    source.vertices = level.vertices.data();
+    source.triangles = level.triangles.data();
+    source.count = u32(level.triangles.size());
+    source.bounds.set({0.f, -1.f, 0.f}, {side, 13.f, side});
+    source.kinds = {env::OpennessSource::Kind::solid, env::OpennessSource::Kind::crown};
+    map.Bake(source);
+
+    auto now = std::make_unique<env::EnvironmentFrame>();
+    now->openness.map = &map;
+    now->wind.norm = 0.5f;
+    env::WindField& field = now->wind.sources;
+    const Fvector eye{0.5f * side, 1.5f, 0.5f * side};
+    for (const u32 count : {4u, 64u, 512u})
+    {
+        // The sources of a level: about the camera, half of them on the ground of the nearest hundred metres.
+        xr_vector<env::WindSource> said(count);
+        for (u32 i = 0; i < count; ++i)
+        {
+            env::WindSource& s = said[i];
+            const float spread = i % 2 ? 50.f : 150.f;
+            s.shape = env::WindSource::Shape(1 + i % 5);
+            s.pos.set(eye.x + random(-spread, spread), random(0.f, 2.f), eye.z + random(-spread, spread));
+            s.radius = random(2.f, 9.f);
+            s.height = random(2.f, 8.f);
+            s.rise = s.fall = 0.3f;
+        }
+        env::WindSources sources;
+        constexpr u32 frames = 2000;
+        double hold = 0., pack = 0.;
+        for (u32 frame = 0; frame < frames; ++frame)
+        {
+            Device.fTimeGlobal = 100.f + 0.016f * float(frame);
+            const tests::Stopwatch holding;
+            for (u32 i = 0; i < count; ++i)
+                sources.Hold(i + 1, said[i]);
+            hold += holding.ms();
+            const tests::Stopwatch packing;
+            sources.Pack(Device.fTimeGlobal, {eye.x + 0.05f * float(frame % 100), eye.y, eye.z}, field);
+            pack += packing.ms();
+        }
+        CHECK(field.rows.size() == count);
+        const tests::Stopwatch covering;
+        for (u32 frame = 0; frame < frames; ++frame)
+        {
+            field.skies.resize(field.rows.size());
+            std::transform(field.rows.begin(), field.rows.end(), field.skies.begin(),
+                [&](const env::WindSourceRow& row) { return now->openness.Sky(row.pos); });
+        }
+        const double sky = covering.ms();
+
+        // What asks: a third at the sources, as their particles do, the rest anywhere.
+        xr_vector<Fvector> places(30000);
+        for (size_t i = 0; i < places.size(); ++i)
+        {
+            const Fvector& at = i % 3 ? eye : said[random.below(count)].pos;
+            const float spread = i % 3 ? 100.f : 4.f;
+            places[i].set(at.x + random(-spread, spread), random(0.f, 4.f), at.z + random(-spread, spread));
+        }
+        const auto ask = [&](const auto& question)
+        {
+            float sum = 0.f;
+            const tests::Stopwatch watch;
+            for (const Fvector& place : places)
+                sum += question(place);
+            CHECK(sum == sum);
+            return watch.ms() * 1e6 / double(places.size());
+        };
+        const double push = ask([&](const Fvector& p) { return field.PushAt(p).x; });
+        const double stir = ask([&](const Fvector& p) { return now->StirAt(p).x; });
+        const double air = ask([&](const Fvector& p) { return now->AirAt(p).x; });
+        const double reaches = ask([&](const Fvector& p) { return field.Reaches(p, 1.5f) ? 1.f : 0.f; });
+        printf("        %3u sources: a frame said in %.1f us, packed in %.1f us, their skies %.1f us; a question: push %.0f ns,"
+               " stir %.0f ns, air %.0f ns, whether an effect is reached %.0f ns\n",
+            count, hold * 1000. / frames, pack * 1000. / frames, sky * 1000. / frames, push, stir, air, reaches);
+    }
+}

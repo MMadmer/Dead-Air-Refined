@@ -612,7 +612,6 @@ public:
     void HitSignal(
         float /**HitAmount**/, Fvector& /**local_dir**/, IGameObject* /**who**/, s16 /**element**/) override{};
     void HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector& /**vLocalDir**/) override{};
-    void g_fireParams(const CHudItem* /**pHudItem**/, Fvector& /**P**/, Fvector& /**D**/) override{};
     u16 Initiator() override;
     // HUD
     void OnHUDDraw(SceneParts& hands) override;
@@ -624,7 +623,7 @@ public:
     CInventory* GetInventory() override { return inventory; }
     CGameObject& holder_object() override { return *this; }
     float MaxCarryWeight() const override;
-    void VisualUpdate(float fov = 90.0f);
+    void VisualUpdate();
 
 protected:
     void SpawnInitPhysics(CSE_Abstract* D) override;

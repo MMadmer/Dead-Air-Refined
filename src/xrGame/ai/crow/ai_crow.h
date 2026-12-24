@@ -135,7 +135,6 @@ public:
     CEntity* cast_entity() override { return this; }
     void net_Export(NET_Packet& P) override;
 
-    void g_fireParams(const CHudItem* /**pHudItem**/, Fvector& /**P**/, Fvector& /**D**/) override{};
     virtual void g_WeaponBones(int& /**L**/, int& /**R1**/, int& /**R2**/){};
 
     void HitSignal(float HitAmount, Fvector& local_dir, IGameObject* who, s16 element) override;

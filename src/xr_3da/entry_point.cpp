@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "xrEngine/Start/StartupProfile.h"
 #include "xrEngine/x_ray.h"
 #include "xrContentSync/ContentPaths.h"
 #include "xrContentSync/UpdateJournal.h"

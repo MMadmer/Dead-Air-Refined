@@ -3,7 +3,6 @@
 
 #include "xrRender_console.h"
 #include "xrCore/xr_token.h"
-#include "xrCore/Animation/SkeletonMotions.hpp"
 
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
@@ -29,6 +28,7 @@
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
+#include "Layers/Vulkan/Render/MotionSets.h"
 
 // How many of the eight wave rows the water shader evaluates - a quality tier, set from the
 // preset ladder below and overridable for the session from the console. Declared here rather
@@ -219,7 +219,7 @@ int ps_r__gtao_temporal = 1;
 float ps_r__gtao_blend = 0.12f;
 // The local lights' inverse-square falloff (da_light_falloff.h), look constants: its share, core and gain.
 float ps_r__light_falloff = 1.f;
-// The decals' normal and gloss (da_wmark_gbuf.ps), look constants: on, the bump of their coverage, the gloss of blood and
+// The decals' normal and gloss (da_decal_surface.ps), look constants: on, the bump of their coverage, the gloss of blood and
 // of the rest.
 int ps_r__wmark_gbuf = 1;
 float ps_r__wmark_bump = 3.f;
@@ -722,7 +722,8 @@ float ps_r__ssaHZBvsTEX = 96.f; // RO
 int ps_r__tf_Anisotropic = 16;
 float ps_r__tf_Mipbias = 0.0f;
 
-int ps_r__clear_models_on_unload = 1; // Alundaio
+// Read by nothing: a level's own models always go with it (ModelPool.h). The command stays for the configs that have it.
+int ps_r__clear_models_on_unload = 1;
 
 // The r1_ settings. r1_dlights_clip, r1_glows_per_frame and r1_dynamic_lights are written by the presets and read by
 // nothing.
@@ -1202,6 +1203,13 @@ class CCC_ModelPoolStat : public IConsole_Command
 public:
     CCC_ModelPoolStat(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
     void Execute(LPCSTR /*args*/) override { RImplementation.Models->dump(); }
+};
+
+class CCC_Models final : public IConsole_Command
+{
+public:
+    CCC_Models(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr /*args*/) override { RImplementation.Models->report(); }
 };
 
 // Frame-sequence video capture: "r__capture <seconds> [fps]" starts recording JPEG frames to
@@ -1802,7 +1810,7 @@ public:
         Msg("memory usage  mb \t \t video    \t managed      \t system \n");
 
         const float MiB = 1024*1024; // XXX: use it as common enum value (like in X-Ray 2.0)
-        const u32* mem_usage = HW.stats_manager.memory_usage_summary[enum_stats_buffer_type_vertex];
+        const std::atomic<u32>* mem_usage = HW.stats_manager.memory_usage_summary[enum_stats_buffer_type_vertex];
 
         float vb_video = mem_usage[gvk::POOL_DEFAULT] / MiB;
         float vb_managed = mem_usage[gvk::POOL_MANAGED] / MiB;
@@ -1847,7 +1855,7 @@ public:
 
     void Execute(pcstr /*args*/) override
     {
-        g_pMotionsContainer->dump();
+        motion_sets::dump();
     }
 };
 
@@ -2018,6 +2026,7 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r__wallmark_shift_pp", &ps_r__WallmarkSHIFT, 0.0f, 1.f);
     CMD4(CCC_Float, "r__wallmark_shift_v", &ps_r__WallmarkSHIFT_V, 0.0f, 1.f);
     CMD1(CCC_ModelPoolStat, "stat_models");
+    CMD1(CCC_Models, "dar_models");
 #endif // DEBUG
     CMD4(CCC_Float, "r__wallmark_ttl", &ps_r__WallmarkTTL, 1.0f, 10.f * 60.f);
 

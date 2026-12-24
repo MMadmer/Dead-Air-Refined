@@ -1,13 +1,11 @@
 #pragma once
 
-#include "ShootingObject.h"
-#include "WeaponAmmo.h"
+#include "MountedGun.h"
 #include "RocketLauncher.h"
 #include "Entity.h"
 #include "PHSkeleton.h"
 #include "hit_immunity.h"
 #include "memory_manager.h"
-#include "HudSound.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "PHDestroyable.h"
 #include "Explosive.h"
@@ -147,7 +145,7 @@ public:
 };
 
 class CHelicopter : public CEntity,
-                    public CShootingObject,
+                    public CMountedGun,
                     public CRocketLauncher,
                     public CPHSkeleton,
                     public CPHDestroyable,
@@ -160,6 +158,7 @@ class CHelicopter : public CEntity,
 
 {
     using inherited = CEntity;
+    using inheritedGun = CMountedGun;
 
 public:
     enum EHeliState
@@ -179,43 +178,35 @@ public:
     float m_barrel_dir_tolerance;
     // Turned further than this from the way, it slows down.
     float m_magic_angle;
-    HUD_SOUND_ITEM m_sndShot;
     HUD_SOUND_ITEM m_sndShotRocket;
 
-    Fvector m_fire_dir, m_fire_pos;
-
-    u16 m_left_rocket_bone, m_right_rocket_bone, m_fire_bone, m_rotate_x_bone, m_rotate_y_bone;
-
-    Fmatrix m_fire_bone_xform;
-    Fmatrix m_i_bind_x_xform, m_i_bind_y_xform;
-    Fvector2 m_lim_x_rot, m_lim_y_rot;
-    Fvector2 m_tgt_rot;
-    Fvector2 m_cur_rot;
-    Fvector2 m_bind_rot;
-    Fvector m_bind_x, m_bind_y;
-    bool m_allow_fire;
+    CTurretMount m_mount;
+    // Where the rockets hang: the left one and the right one.
+    CBoneMount m_rocket_pods[2];
     u16 m_last_launched_rocket;
     u32 m_last_rocket_attack;
 
-    shared_str m_sAmmoType, m_sRocketSection;
-    CCartridge m_CurrentAmmo;
-    float delta_t;
-    float flag_by_fire;
-    Fmatrix m_left_rocket_bone_xform, m_right_rocket_bone_xform;
+    shared_str m_sRocketSection;
+    // The gun fires for `m_fire_time` seconds and is silent for `m_no_fire_time`; without either of them it never stops.
+    float m_fire_time{};
+    float m_no_fire_time{};
+    float m_burst_time{}; // since the burst or the silence began
+    bool m_burst{};
+    // How far from the end of its trail a bullet may strike, in metres.
+    float m_fire_trace_width{};
 
-    static void BoneMGunCallbackX(CBoneInstance* B);
-    static void BoneMGunCallbackY(CBoneInstance* B);
+    // Of the gun with a trail, in radians.
+    float m_trail_dispersion{};
+
     void startRocket(u16 idx);
 
-    // CShootingObject
-    virtual const Fmatrix& ParticlesXFORM() const { return m_fire_bone_xform; };
-    virtual const Fvector& CurrentFirePoint() { return m_fire_pos; };
+    // CMountedGun
     void MGunFireStart();
     void MGunFireEnd();
-    void MGunUpdateFire();
-    virtual void OnShot();
+    bool MGunBurst(float dt);
+    combat::Line GunLine() override;
+    void Shoot(const combat::Line& line) override;
 
-    void UpdateMGunDir();
     void UpdateWeapons();
 
     bool m_flame_started;
@@ -233,7 +224,6 @@ protected:
     float m_death_lin_vel_k;
     shared_str m_death_bones_to_hide;
 
-    bool IsHudModeNow() override { return false; };
     //////////////////////////////////////////////////
 
     // sound, light, particles...
@@ -326,9 +316,6 @@ public:
     // CEntity
     void HitSignal(float P, Fvector& local_dir, IGameObject* who, s16 element) override { ; }
     void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir) override { ; }
-    const Fmatrix& get_ParticlesXFORM() override;
-    const Fvector& get_CurrentFirePoint() override;
-
     CGameObject* cast_game_object() override { return this; }
     CExplosive* cast_explosive() override { return this; }
     CPHSkeleton* PHSkeleton() override { return this; }

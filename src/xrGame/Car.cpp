@@ -369,7 +369,6 @@ void CCar::UpdateEx(float fov)
     DbgUbdateCl();
 #endif
 
-    VisualUpdate(fov);
     if (OwnerActor() && OwnerActor()->IsMyCamera())
     {
         cam_Update(Device.fTimeDelta, fov);
@@ -381,6 +380,7 @@ void CCar::UpdateEx(float fov)
 bool CCar::AlwaysTheCrow() { return (m_car_weapon && m_car_weapon->IsActive()); }
 void CCar::UpdateCL()
 {
+    VisualUpdate();
     inherited::UpdateCL();
     CExplosive::UpdateCL();
     if (m_car_weapon)
@@ -393,13 +393,11 @@ void CCar::UpdateCL()
     ASCUpdate();
     if (Owner())
         return;
-    //	UpdateEx			(g_fov);
-    VisualUpdate(90);
     if (GetScriptControl())
         ProcessScripts();
 }
 
-void CCar::VisualUpdate(float fov)
+void CCar::VisualUpdate()
 {
     m_pPhysicsShell->InterpolateGlobalTransform(&XFORM());
 

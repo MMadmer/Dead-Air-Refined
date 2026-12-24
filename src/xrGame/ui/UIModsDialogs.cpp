@@ -4,7 +4,7 @@
 #include "StdAfx.h"
 #include "UIModsDialogs.h"
 
-#include "ModCatalog.h"
+#include "xrServices/ModCatalog.h"
 #include "UIHelper.h"
 #include "UIXmlInit.h"
 #include "xrCore/Text/CodePage.h"

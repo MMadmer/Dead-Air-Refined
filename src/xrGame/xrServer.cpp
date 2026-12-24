@@ -169,6 +169,12 @@ void xrServer::OnMessage(NET_Packet& P)
     VERIFY(verify_entities());
 }
 
+void xrServer::LoadGame(const shared_str& name)
+{
+    if (!ai().get_alife() || game->alife().load_game(name.c_str(), true))
+        Tell(LevelRestart{ name });
+}
+
 u16 xrServer::PerformIDgen(const u16 ID)
 {
     if (ID != ObjectIds::Invalid)
@@ -179,12 +185,6 @@ u16 xrServer::PerformIDgen(const u16 ID)
     const u16 id = m_ids.Take();
     R_ASSERT2(id != ObjectIds::Invalid, "Not enough IDs");
     return id;
-}
-
-void xrServer::LoadGame(const shared_str& name)
-{
-    if (!ai().get_alife() || game->alife().load_game(name.c_str(), true))
-        Tell(LevelRestart{ name });
 }
 
 CSE_Abstract* xrServer::entity_Create(pcstr name) { return F_entity_Create(name); }
