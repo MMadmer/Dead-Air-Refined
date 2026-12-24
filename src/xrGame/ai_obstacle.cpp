@@ -30,8 +30,6 @@ static const Fvector local_points[8] = {Fvector().set(-1.f, -1.f, -1.f), Fvector
     Fvector().set(-1.f, +1.f, +1.f), Fvector().set(-1.f, +1.f, -1.f), Fvector().set(+1.f, +1.f, +1.f),
     Fvector().set(+1.f, +1.f, -1.f), Fvector().set(+1.f, -1.f, +1.f), Fvector().set(+1.f, -1.f, -1.f)};
 
-extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
-
 IC bool ai_obstacle::inside(const Fvector& position, const float& radius) const
 {
     for (u32 i = 0; i < PLANE_COUNT; ++i)

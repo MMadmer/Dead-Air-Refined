@@ -42,7 +42,6 @@
 #include "triggers/LevelTriggers.h"
 #include "triggers/TriggerWorld.h"
 
-extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
 #ifdef DEBUG
 #include "debug_renderer.h"

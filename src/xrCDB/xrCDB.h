@@ -176,7 +176,6 @@ class Collector
 
 public:
     void add_face_packed_D(const Fvector& v0, const Fvector& v1, const Fvector& v2, u32 dummy, float eps = EPS);
-    void calc_adjacency(xr_vector<u32>& dest) const;
 
     [[nodiscard]]
     auto getVS() const { return verts.size(); }

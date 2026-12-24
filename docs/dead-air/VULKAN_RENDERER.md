@@ -700,6 +700,9 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   side is at most 128 texels, a few kilobytes - and a pass that binds it asks for the chain its nearest draw needs. As
   the scene is gathered, every object drawn tells its textures its size on the screen (its bounding sphere over its
   distance) and they want the mip that gives it four texels a pixel (the room an atlas or a stretched mapping needs);
+  while the camera moves the distance is the least on the way it goes until a level asked for now has come
+  (`CameraApproach`: one speed and one mean time of a load for all), so what a driver comes to is sharp when he is there -
+  not while the memory is short, not after a jump of the camera, and nothing for whoever stands;
   a pass with no gathered object behind it (a particle, a decal, a pass of its own) wants the whole chain. The loaders
   (ASSETS.md) load the chains asked for from the same files (any format the loader reads), the ones with the most missing
   texels on the screen first, and the main thread swaps them in between frames, a few frames' worth at a time; until then the texture draws with the mips it has - a blur for a
@@ -901,6 +904,30 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   and the reeds that stand in for the stock ones. The next frame takes the trees in
   again, and a leaf that stayed keeps its verdict and its passage. A skeleton or a particle system in a sector's tree is
   not static and is left out with a line in the log.
+
+### 18.1 Occluders
+
+A level's `level.hom` is a rough mesh of its walls and ground (HOM). Every frame a job draws it as the player sees it into a
+picture of depth (`Render/OcclusionBuffer.h`, held by `CHOM`), and the main view, the portals, the grass, the reeds and the
+plants ask whether a box or an opening is hidden behind it.
+
+- **The picture** is 256x144 floats, whatever the screen, in tiles of 8x8 with the farthest depth of each. It belongs to its
+  object. The questions change nothing and take no lock: any number of threads may ask once the frame's job is done.
+- **A pixel is filled whole or not at all.** One triangle has all of it, or several have it together: from the one under the
+  middle of the pixel the way goes over every edge inside the pixel to the triangle that runs along that edge, and all of
+  them have to be there. The edge of an occluder never covers more than it does, a gap narrower than a pixel stays open, and
+  a seam inside a wall is no gap. The pixel holds the farthest depth its triangles have in it.
+- **A question** takes every pixel its rectangle touches and is refused only when all of them are nearer than the nearest
+  point asked about. What lies off the screen counts as its border; what reaches the near plane is seen.
+- **Two occluders are one surface** where they share an edge: corners nearer than a centimetre to each other are joined at the
+  load. A triangle whose `flags` are zero hides only from its front.
+- **The work**: the triangles are set up in doubles, in parallel; those that are drawn are sorted from the nearest on and
+  dealt to the rows of tiles; every row is a job, and what a triangle fills alone goes four pixels at a time.
+- **A broken file** - one that cannot be opened, has no chunk 1 or whose chunk is no whole number of records of 40 bytes -
+  hides nothing, and the log says which. `-no_hom` leaves the file out. `rs_occ_draw` and `rs_hom_depth_draw` (debug
+  builds) show the mesh and the tiles.
+- The suite `occlusion` holds the picture to rays through every triangle; `occlusion_bench` prints the time of a picture and
+  of a question.
 
 ## 19. The surface of a pixel
 
