@@ -180,6 +180,8 @@ public:
     IC void set_pass_targets(const ref_rt& mrt0, const ref_rt& mrt1, const ref_rt& mrt2, const ref_rt& zb);
 
     IC void set_RT(gvk::RenderTargetView* RT, u32 ID = 0);
+    // Hears that the first target is another one, while anybody needs to (SceneOutput.cpp).
+    static inline void (*first_target_changed)(CBackend& cmd_list) = nullptr;
     IC void set_ZB(gvk::DepthStencilView* ZB);
     IC void get_ZB_dimensions(gvk::DepthStencilView* ZB, u32& width, u32& height);
     IC gvk::RenderTargetView* get_RT(u32 ID = 0);

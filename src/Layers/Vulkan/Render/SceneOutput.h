@@ -38,8 +38,6 @@ constexpr bool into_scene(const gvk::RenderTargetView* target, const gvk::Render
 void register_constants(CResourceManager& resources);
 // The setup of da_scene_out for a pass whose blend takes_share.
 R_constant_setup* share_setup();
-// The first target of a command list is another one: the table of constants in place is told.
-void target_changed(CBackend& cmd_list);
 
 // The part of the frame that draws the scene's linear light into `scene`.
 class Stage
