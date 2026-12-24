@@ -14,13 +14,11 @@
 #include "xrEngine/profiler.h"
 #include "game_location_selector.h"
 #include "game_path_manager.h"
-#include "level_location_selector.h"
 #include "level_path_manager.h"
 #include "detail_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "CustomMonster.h"
-#include "level_path_builder.h"
-#include "detail_path_builder.h"
+#include "ground_route.h"
 #include "mt_config.h"
 
 void CMovementManager::show_game_path_info()
@@ -178,17 +176,9 @@ void CMovementManager::process_game_path()
         }
 
         Fvector temp =
-            ai().level_graph().vertex_position(dest_level_vertex_id /**level_path().intermediate_vertex_id()**/);
-        level_path_builder().setup(object().ai_location().level_vertex_id(), dest_level_vertex_id, true, &temp);
-
-        if (can_use_distributed_computations(mtLevelPath))
-        {
-            level_path_builder().register_to_process();
-            break;
-        }
-
-        build_level_path();
-
+            ai().level_graph().vertex_position(dest_level_vertex_id);
+        route().seek({object().ai_location().level_vertex_id(), dest_level_vertex_id, true, temp},
+            !can_use_distributed_computations(mtLevelPath));
         break;
     }
     case ePathStateContinueLevelPath:
@@ -202,21 +192,8 @@ void CMovementManager::process_game_path()
     }
     case ePathStateBuildDetailPath:
     {
-        detail().set_state_patrol_path(true);
-        detail().set_start_position(object().Position());
-        detail().set_start_direction(Fvector().setHP(-m_body.current.yaw, 0));
-        detail().set_dest_position(ai().level_graph().vertex_position(level_path().intermediate_vertex_id()));
-
-        detail_path_builder().setup(level_path().path(), level_path().intermediate_index());
-
-        if (can_use_distributed_computations(mtDetailPath))
-        {
-            detail_path_builder().register_to_process();
-            break;
-        }
-
-        detail_path_builder().process();
-
+        const Fvector end = ai().level_graph().vertex_position(level_path().intermediate_vertex_id());
+        route().go_on(true, &end, !can_use_distributed_computations(mtDetailPath));
         break;
     }
     case ePathStatePathVerification:

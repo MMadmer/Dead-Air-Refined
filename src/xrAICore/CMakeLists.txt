@@ -93,6 +93,8 @@ target_sources_grouped(
     Navigation/level_graph.h
     Navigation/level_graph_cells.cpp
     Navigation/level_graph_cells.h
+    Navigation/ground_space.cpp
+    Navigation/ground_space.h
     Navigation/level_graph_links.cpp
     Navigation/level_graph_links.h
     Navigation/level_graph_inline.h

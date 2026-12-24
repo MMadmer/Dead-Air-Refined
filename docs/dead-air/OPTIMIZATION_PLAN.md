@@ -185,7 +185,7 @@ oracle, fire and wind probes, foot IK, the character controller.
 2. **`sight_manager.cpp`, `enemy_manager.cpp`, `agent_enemy_manager.cpp`,
    `cover_evaluators.cpp`, `smart_cover_evaluators.cpp`** - the same pattern:
    per-candidate loops that recompute an invariant per iteration. Tier A.
-3. **`detail_path_manager_smooth.cpp`** - curve fitting for every moving NPC.
+3. **`detail_path_builder.cpp`** - curve fitting for every moving NPC.
    Tier A.
 4. **`sound_memory_manager.cpp`, `visual_memory_manager`** - the memory
    containers are linearly scanned on every update. Tier A.

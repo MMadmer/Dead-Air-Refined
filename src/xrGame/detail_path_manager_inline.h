@@ -14,18 +14,7 @@ IC bool CDetailPathManager::failed() const { return (m_failed); }
 IC bool CDetailPathManager::completed(
     const Fvector& position, bool bRealCompleted, const u32& travel_point_point_index) const
 {
-    if (m_path.empty())
-        return true;
-
-    if (bRealCompleted || !m_state_patrol_path)
-    {
-        u32 const path_size = m_path.size();
-        return travel_point_point_index == (path_size - 1);
-    }
-    else
-    {
-        return travel_point_point_index >= m_last_patrol_point;
-    }
+    return SDetailPathShape::completed(travel_point_point_index, bRealCompleted || !m_state_patrol_path);
 }
 
 IC bool CDetailPathManager::completed(const Fvector& position, bool bRealCompleted) const
@@ -61,9 +50,6 @@ IC void CDetailPathManager::set_dest_position(const Fvector& dest_position)
         "Old movement destination is not accessible after changing restrictions!");
 
     bool value = !!m_dest_position.similar(dest_position, .1f);
-    if (!value)
-        m_corrected_dest_position = dest_position;
-
     m_actuality = m_actuality && value;
     m_dest_position = dest_position;
 }
@@ -74,21 +60,12 @@ IC void CDetailPathManager::set_dest_direction(const Fvector& dest_direction)
     m_dest_direction = dest_direction;
 }
 
-IC const Fvector& CDetailPathManager::start_position() const { return (m_start_position); }
-IC const Fvector& CDetailPathManager::start_direction() const { return (m_start_direction); }
 IC const Fvector& CDetailPathManager::dest_position() const { return (m_dest_position); }
 IC const Fvector& CDetailPathManager::dest_direction() const { return (m_dest_direction); }
 IC void CDetailPathManager::set_path_type(const EDetailPathType path_type)
 {
     m_actuality = m_actuality && (path_type == m_path_type);
     m_path_type = path_type;
-}
-
-IC void CDetailPathManager::adjust_point(const Fvector2& source, float yaw, float magnitude, Fvector2& dest) const
-{
-    dest.x = -_sin(yaw);
-    dest.y = _cos(yaw);
-    dest.mad(source, dest, magnitude);
 }
 
 IC void CDetailPathManager::set_velocity_mask(const u32 velocity_mask)
@@ -119,7 +96,6 @@ IC void CDetailPathManager::set_use_dest_orientation(const bool use_dest_orienta
 }
 
 IC const bool CDetailPathManager::use_dest_orientation() const { return (m_use_dest_orientation); }
-IC bool CDetailPathManager::check_mask(u32 mask, u32 test) const { return ((mask & test) == test); }
 IC void CDetailPathManager::set_state_patrol_path(const bool state_patrol_path)
 {
     m_actuality = m_actuality && (state_patrol_path == m_state_patrol_path);
@@ -128,13 +104,6 @@ IC void CDetailPathManager::set_state_patrol_path(const bool state_patrol_path)
 
 IC bool CDetailPathManager::state_patrol_path() const { return (m_state_patrol_path); }
 IC const u32 CDetailPathManager::time_path_built() const { return (m_time_path_built); }
-IC const CDetailPathManager::STravelParams& CDetailPathManager::velocity(const u32& velocity_id) const
-{
-    VELOCITIES::const_iterator I = m_movement_params.find(velocity_id);
-    VERIFY(m_movement_params.end() != I);
-    return ((*I).second);
-}
-
 IC void CDetailPathManager::add_velocity(const u32& velocity_id, const STravelParams& params)
 {
     m_movement_params.insert_or_assign(velocity_id, params);
@@ -159,7 +128,3 @@ IC const float& CDetailPathManager::distance_to_target()
 
 IC const u32& CDetailPathManager::dest_vertex_id() const { return (m_dest_vertex_id); }
 IC const u32& CDetailPathManager::last_patrol_point() const { return (m_last_patrol_point); }
-IC void CDetailPathManager::last_patrol_point(const u32& last_patrol_point) { m_last_patrol_point = last_patrol_point; }
-#ifdef DEBUG
-IC xr_vector<CDetailPathManager::STravelPoint>& CDetailPathManager::key_points() { return (m_key_points); }
-#endif // DEBUG

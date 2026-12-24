@@ -355,11 +355,11 @@ target_sources(xrGame PRIVATE
     DelayedActionFuse.h
     DestroyablePhysicsObject.cpp
     DestroyablePhysicsObject.h
+    detail_path_builder.cpp
     detail_path_builder.h
     detail_path_manager.cpp
     detail_path_manager.h
     detail_path_manager_inline.h
-    detail_path_manager_smooth.cpp
     detail_path_manager_space.h
     doors_actor.cpp
     doors_actor.h
@@ -471,6 +471,8 @@ target_sources(xrGame PRIVATE
     GrenadeLauncher.h
     ground_mover.cpp
     ground_mover.h
+    ground_route.cpp
+    ground_route.h
     group_hierarchy_holder.cpp
     group_hierarchy_holder.h
     group_hierarchy_holder_inline.h
@@ -609,13 +611,9 @@ target_sources(xrGame PRIVATE
     da_ice_game.h
     da_snow_deformers.cpp
     da_snow_deformers.h
-    level_location_selector.h
-    level_location_selector_inline.h
     Level_network.cpp
     Level_network_spawn.cpp
-    level_path_builder.h
     level_path_manager.h
-    level_path_manager_inline.h
     level_script.cpp
     level_sounds.cpp
     level_sounds.h
@@ -2231,6 +2229,7 @@ target_link_libraries(xrGame
     xrMaterialSystem
     xrImGui
     xrAICore
+    xrNav
     xrUICore
     xrSound
     xrScriptEngine

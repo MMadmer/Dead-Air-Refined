@@ -16,19 +16,20 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "moving_objects.h"
 #include "detail_path_manager.h"
-#include "level_path_builder.h"
+#include "ground_route.h"
 #include "ai_obstacle.h"
 
 #include "ai_debug.h"
 
 static const float check_time_delta = 1.f;
 
-bool stalker_movement_manager_obstacles::simulate_path_navigation()
+bool stalker_movement_manager_obstacles::simulate_path_navigation(CGroundRoute& route)
 {
+    const DetailPathManager::SDetailPathShape& line = route.line();
     Fvector current_position = object().Position();
     Fvector previous_position = current_position;
     u32 current_travel_point = 0;
-    while (!detail().completed(current_position, !detail().state_patrol_path(), current_travel_point))
+    while (!line.completed(current_travel_point, !route.question().goes_on))
     {
         m_static_obstacles.on_before_query();
         m_static_obstacles.query(current_position, previous_position);
@@ -37,7 +38,7 @@ bool stalker_movement_manager_obstacles::simulate_path_navigation()
         {
             m_last_fail_time = Device.dwTimeGlobal;
             m_failed_to_build_path = true;
-            restore_current_state();
+            keep_old(route);
             return (false);
         }
 
@@ -45,51 +46,24 @@ bool stalker_movement_manager_obstacles::simulate_path_navigation()
             return (false);
 
         previous_position = current_position;
-        current_position = Nav::ahead(detail().path(), current_position, current_travel_point, check_time_delta);
+        current_position = Nav::ahead(line.m_path, current_position, current_travel_point, check_time_delta);
     }
 
     return (true);
 }
 
-void stalker_movement_manager_obstacles::save_current_state()
+bool stalker_movement_manager_obstacles::goes_by_the_way_to(const u32 dest_vertex_id) const
 {
-    m_saved_state = false;
-
-    if (level_path().path().empty())
-        return;
-
-    if (level_path().path().back() != level_path_builder().dest_vertex_id())
-        return;
-
-    if (detail().path().empty())
-        return;
-
-    if (detail().dest_vertex_id() != level_path_builder().dest_vertex_id())
-        return;
-
-    m_saved_state = true;
-    m_level_path.swap(level_path_path());
-    m_detail_current_index = detail().path().empty() ? u32(-1) : detail().curr_travel_point_index();
-    m_detail_path.swap(detail().path());
-#ifdef DEBUG
-    m_detail_key_points.swap(detail().key_points());
-#endif // DEBUG
-    m_detail_last_patrol_point = detail().last_patrol_point();
-    m_saved_current_iteration.copy(m_static_obstacles.current_iteration());
+    return !level_path().path().empty() && level_path().path().back() == dest_vertex_id && !detail().path().empty() &&
+        detail().dest_vertex_id() == dest_vertex_id;
 }
 
-void stalker_movement_manager_obstacles::restore_current_state()
+void stalker_movement_manager_obstacles::keep_old(CGroundRoute& route)
 {
-    if (!m_saved_state)
+    if (!m_old_way_leads_there)
         return;
 
-    m_level_path.swap(level_path_path());
-    m_detail_path.swap(detail().path());
-    detail().m_current_travel_point = m_detail_current_index;
-#ifdef DEBUG
-    m_detail_key_points.swap(detail().key_points());
-#endif // DEBUG
-    detail().last_patrol_point(m_detail_last_patrol_point);
+    route.keep_old();
     m_saved_current_iteration.swap(m_static_obstacles.current_iteration());
 }
 
@@ -99,18 +73,13 @@ IC void stalker_movement_manager_obstacles::remove_query_objects(const Fvector& 
     m_static_obstacles.active_query().remove_objects(position, radius);
 }
 
-void stalker_movement_manager_obstacles::build_level_path()
+void stalker_movement_manager_obstacles::find_way(CGroundRoute& route)
 {
     if (!psAI_Flags.test(aiObstaclesAvoiding))
     {
-        inherited::build_level_path();
+        inherited::find_way(route);
         return;
     }
-
-#ifdef DEBUG
-    CTimer timer;
-    timer.Start();
-#endif // DEBUG
 
     if (m_last_dest_vertex_id != level_path().dest_vertex_id())
         remove_query_objects(object().Position(), 5.f);
@@ -118,55 +87,40 @@ void stalker_movement_manager_obstacles::build_level_path()
     m_last_fail_time = 0;
 
     m_failed_to_build_path = false;
-    //	Msg								("[%6d] m_failed_to_build_path = %s
-    //(stalker_movement_manager_obstacles::build_level_path)",Device.dwTimeGlobal,m_failed_to_build_path ? "true" :
-    //"false");
 
-    save_current_state();
+    m_old_way_leads_there = goes_by_the_way_to(route.question().to);
+    if (m_old_way_leads_there)
+        m_saved_current_iteration.copy(m_static_obstacles.current_iteration());
     m_static_obstacles.inactive_query().copy(m_static_obstacles.active_query());
     m_static_obstacles.inactive_query().update_objects(object().Position(), 10000.f);
 
     if (!psAI_Flags.test(aiObstaclesAvoidingStatic))
         m_dynamic_obstacles.inactive_query().copy(m_dynamic_obstacles.active_query());
 
-    bool pure_search_tried = false;
-    bool pure_search_result = false;
+    bool pure_search_found = false;
 
     do
     {
         if (m_failed_to_build_path)
             break;
 
-        inherited::build_level_path();
-
-        if (level_path().failed())
+        if (!route.search() && !pure_search_found)
         {
-            if (!pure_search_tried)
-            {
-                pure_search_tried = true;
-
-                m_static_obstacles.clear();
-                m_saved_current_iteration.clear();
-
-                level_path().invalidate_failed_info();
-
-                inherited::build_level_path();
-
-                pure_search_result = !level_path().failed();
-            }
-
-            if (!pure_search_result)
+            // Once more, as if nothing stood in the way.
+            m_static_obstacles.clear();
+            m_saved_current_iteration.clear();
+            route.forget_unreachable();
+            pure_search_found = route.search();
+            if (!pure_search_found)
             {
                 m_last_fail_time = Device.dwTimeGlobal;
                 m_failed_to_build_path = true;
-                restore_current_state();
+                keep_old(route);
                 Msg("! level path search failed for %s", object().cName().c_str());
                 break;
             }
         }
-    } while (!simulate_path_navigation());
+    } while (!simulate_path_navigation(route));
 
     m_last_dest_vertex_id = level_path().dest_vertex_id();
-    //	Msg								("[%6d][%6d][%s][%f]
-    // build_level_path",Device.dwFrame,Device.dwTimeGlobal,*object().cName(),timer.GetElapsed_sec()*1000.f);
 }

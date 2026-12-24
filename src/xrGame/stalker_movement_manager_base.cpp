@@ -13,7 +13,6 @@
 #include "ai/stalker/ai_stalker.h"
 #include "sight_manager.h"
 #include "detail_path_manager.h"
-#include "level_location_selector.h"
 #include "level_path_manager.h"
 #include "movement_manager_space.h"
 #include "detail_path_manager_space.h"
@@ -242,7 +241,6 @@ void stalker_movement_manager_base::setup_movement_params(stalker_movement_param
     }
 
     detail().set_path_type(movement_params.m_detail_path_type);
-    level_path().set_evaluator(base_level_params());
 
     if (movement_params.desired_position())
     {

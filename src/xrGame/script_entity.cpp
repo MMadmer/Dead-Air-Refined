@@ -21,7 +21,6 @@
 #include "detail_path_manager.h"
 #include "patrol_path_manager.h"
 #include "level_path_manager.h"
-#include "level_location_selector.h"
 #include "memory_manager.h"
 #include "visual_memory_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"

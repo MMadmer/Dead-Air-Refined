@@ -37,7 +37,6 @@ IC void CMovementManager::extrapolate_path(bool value)
 IC bool CMovementManager::extrapolate_path() const { return (m_extrapolate_path); }
 IC void CMovementManager::set_build_path_at_once() { m_build_at_once = true; }
 IC CMovementManager::CGameVertexParams* CMovementManager::base_game_params() const { return (m_base_game_selector); }
-IC CMovementManager::CBaseParameters* CMovementManager::base_level_params() const { return (m_base_level_selector); }
 IC CMovementManager::CGameLocationSelector& CMovementManager::game_selector() const
 {
     VERIFY(m_game_location_selector);
@@ -50,7 +49,7 @@ IC CMovementManager::CGamePathManager& CMovementManager::game_path() const
     return (*m_game_path_manager);
 }
 
-IC CMovementManager::CLevelPathManager& CMovementManager::level_path() const
+IC CLevelPathManager& CMovementManager::level_path() const
 {
     VERIFY(m_level_path_manager);
     return (*m_level_path_manager);
@@ -86,16 +85,8 @@ IC CCustomMonster& CMovementManager::object() const
     return (*m_object);
 }
 
-IC CLevelPathBuilder& CMovementManager::level_path_builder() const
+IC CGroundRoute& CMovementManager::route() const
 {
-    VERIFY(m_level_path_builder);
-    return (*m_level_path_builder);
+    VERIFY(m_route);
+    return (*m_route);
 }
-
-IC CDetailPathBuilder& CMovementManager::detail_path_builder() const
-{
-    VERIFY(m_detail_path_builder);
-    return (*m_detail_path_builder);
-}
-
-IC bool CMovementManager::wait_for_distributed_computation() const { return (m_wait_for_distributed_computation); }

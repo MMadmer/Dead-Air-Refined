@@ -7,7 +7,8 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
-#include "detail_path_manager.h"
+#include "detail_path_builder.h"
+#include "restricted_object.h"
 #include "ai_space.h"
 #include "xrEngine/profiler.h"
 #include "xrAICore/Navigation/level_graph.h"
@@ -16,6 +17,8 @@
 #include "CustomMonster.h"
 extern bool show_restrictions(CRestrictedObject* object);
 #endif
+
+using namespace DetailPathManager;
 
 template <typename T>
 IC T sin_apb(T sina, T cosa, T sinb, T cosb)
@@ -48,7 +51,58 @@ IC bool coincide_directions(const Fvector2& start_circle_center, const Fvector2&
     return (start_cross_product * cp1 >= 0.f);
 }
 
-bool CDetailPathManager::compute_tangent(const STrajectoryPoint& start, const SCirclePoint& start_circle,
+void CDetailPathBuilder::adjust_point(const Fvector2& source, float yaw, float magnitude, Fvector2& dest) const
+{
+    dest.x = -_sin(yaw);
+    dest.y = _cos(yaw);
+    dest.mad(source, dest, magnitude);
+}
+
+bool CDetailPathBuilder::check_mask(u32 mask, u32 test) const { return ((mask & test) == test); }
+
+void CDetailPathBuilder::assign_angle(float& angle, const float start_yaw, const float dest_yaw, const bool positive,
+    const EDirectionType direction_type, const bool start) const
+{
+    if (positive)
+        if (dest_yaw >= start_yaw)
+            angle = dest_yaw - start_yaw;
+        else
+            angle = PI_MUL_2 - start_yaw + dest_yaw;
+    else if (dest_yaw <= start_yaw)
+        angle = dest_yaw - start_yaw;
+    else
+        angle = dest_yaw - start_yaw - PI_MUL_2;
+
+    if (!start && (direction_type == eDirectionTypePP || direction_type == eDirectionTypeNN))
+    {
+        if (angle <= 0.f)
+            angle = angle + PI_MUL_2;
+        else
+            angle = angle - PI_MUL_2;
+    }
+
+    VERIFY(_valid(angle));
+}
+
+bool CDetailPathBuilder::compute_circles(STrajectoryPoint& point, SCirclePoint* circles)
+{
+    if (fis_zero(point.angular_velocity))
+    {
+        VERIFY2(0, "point.angular_velocity is zero");
+        return false;
+    }
+
+    point.radius = _abs(point.linear_velocity) / point.angular_velocity;
+    circles[0].radius = circles[1].radius = point.radius;
+    VERIFY(fsimilar(point.direction.square_magnitude(), 1.f));
+    circles[0].center.x = point.direction.y * point.radius + point.position.x;
+    circles[0].center.y = -point.direction.x * point.radius + point.position.y;
+    circles[1].center.x = -point.direction.y * point.radius + point.position.x;
+    circles[1].center.y = point.direction.x * point.radius + point.position.y;
+    return true;
+}
+
+bool CDetailPathBuilder::compute_tangent(const STrajectoryPoint& start, const SCirclePoint& start_circle,
     const STrajectoryPoint& dest, const SCirclePoint& dest_circle, SCirclePoint* tangents,
     const EDirectionType direction_type)
 {
@@ -160,7 +214,7 @@ bool CDetailPathManager::compute_tangent(const STrajectoryPoint& start, const SC
     return (true);
 }
 
-bool CDetailPathManager::build_circle_trajectory(
+bool CDetailPathBuilder::build_circle_trajectory(
     const STrajectoryPoint& position, xr_vector<STravelPathPoint>* path, u32* vertex_id, const u32 velocity)
 {
     const float min_dist = .1f;
@@ -260,7 +314,7 @@ bool CDetailPathManager::build_circle_trajectory(
     return (true);
 }
 
-bool CDetailPathManager::build_line_trajectory(const STrajectoryPoint& start, const STrajectoryPoint& dest,
+bool CDetailPathBuilder::build_line_trajectory(const STrajectoryPoint& start, const STrajectoryPoint& dest,
     u32 vertex_id, xr_vector<STravelPathPoint>* path, u32 velocity)
 {
     VERIFY(ai().level_graph().valid_vertex_id(vertex_id));
@@ -283,7 +337,7 @@ bool CDetailPathManager::build_line_trajectory(const STrajectoryPoint& start, co
                 ai().level_graph().check_position_in_direction(vertex_id, start.point, dest.point)));
 }
 
-bool CDetailPathManager::build_trajectory(const STrajectoryPoint& start, const STrajectoryPoint& dest,
+bool CDetailPathBuilder::build_trajectory(const STrajectoryPoint& start, const STrajectoryPoint& dest,
     xr_vector<STravelPathPoint>* path, const u32 velocity1, const u32 velocity2, const u32 velocity3)
 {
     u32 vertex_id;
@@ -299,7 +353,7 @@ bool CDetailPathManager::build_trajectory(const STrajectoryPoint& start, const S
     return (true);
 }
 
-bool CDetailPathManager::build_trajectory(STrajectoryPoint& start, STrajectoryPoint& dest,
+bool CDetailPathBuilder::build_trajectory(STrajectoryPoint& start, STrajectoryPoint& dest,
     const SCirclePoint tangents[4][2], const u32 tangent_count, xr_vector<STravelPathPoint>* path, float& time,
     const u32 velocity1, const u32 velocity2, const u32 velocity3)
 {
@@ -337,7 +391,7 @@ bool CDetailPathManager::build_trajectory(STrajectoryPoint& start, STrajectoryPo
     return (false);
 }
 
-bool CDetailPathManager::compute_trajectory(STrajectoryPoint& start, STrajectoryPoint& dest,
+bool CDetailPathBuilder::compute_trajectory(STrajectoryPoint& start, STrajectoryPoint& dest,
     xr_vector<STravelPathPoint>* path, float& time, const u32 velocity1, const u32 velocity2, const u32 velocity3,
     const EDirectionType direction_type)
 {
@@ -369,7 +423,7 @@ bool CDetailPathManager::compute_trajectory(STrajectoryPoint& start, STrajectory
     return (build_trajectory(start, dest, tangent_points, tangent_count, path, time, velocity1, velocity2, velocity3));
 }
 
-bool CDetailPathManager::compute_path(STrajectoryPoint& _start, STrajectoryPoint& _dest,
+bool CDetailPathBuilder::compute_path(STrajectoryPoint& _start, STrajectoryPoint& _dest,
     xr_vector<STravelPathPoint>* m_tpTravelLine, const xr_vector<STravelParamsIndex>& start_params,
     const xr_vector<STravelParamsIndex>& dest_params, const u32 straight_line_index,
     const u32 straight_line_index_negative)
@@ -435,7 +489,7 @@ bool CDetailPathManager::compute_path(STrajectoryPoint& _start, STrajectoryPoint
     return (true);
 }
 
-void CDetailPathManager::validate_vertex_position(STrajectoryPoint& point) const
+void CDetailPathBuilder::validate_vertex_position(STrajectoryPoint& point) const
 {
     if (ai().level_graph().valid_vertex_position(ai().level_graph().v3d(point.position)) &&
         ai().level_graph().inside(point.vertex_id, point.position))
@@ -455,14 +509,10 @@ void CDetailPathManager::validate_vertex_position(STrajectoryPoint& point) const
     VERIFY(ai().level_graph().inside(point.vertex_id, point.position));
 }
 
-bool CDetailPathManager::init_build(const xr_vector<u32>& level_path, u32 intermediate_index, STrajectoryPoint& start,
+bool CDetailPathBuilder::init_build(const std::span<const u32> level_path, STrajectoryPoint& start,
     STrajectoryPoint& dest, u32& straight_line_index, u32& straight_line_index_negative)
 {
     VERIFY(!level_path.empty());
-    VERIFY(level_path.size() > intermediate_index);
-
-    m_current_travel_point = 0;
-    m_path.clear();
 
     start.position = ai().level_graph().v2d(m_start_position);
     start.direction = ai().level_graph().v2d(m_start_direction);
@@ -534,15 +584,15 @@ bool CDetailPathManager::init_build(const xr_vector<u32>& level_path, u32 interm
     return (true);
 }
 
-bool CDetailPathManager::fill_key_points(
-    const xr_vector<u32>& level_path, u32 intermediate_index, STrajectoryPoint& start, STrajectoryPoint& dest)
+bool CDetailPathBuilder::fill_key_points(
+    const std::span<const u32> level_path, STrajectoryPoint& start, STrajectoryPoint& dest)
 {
     STravelPoint start_point;
     start_point.vertex_id = start.vertex_id;
     start_point.position = start.position;
     m_key_points.clear();
 
-    for (int _i = 0, i = 0, n = (int)level_path.size() - 1, j = n, m = j; _i < n;)
+    for (int _i = 0, i = 0, n = int(level_path.size()) - 1, j = n, m = j; _i < n;)
     {
         if (!ai().level_graph().check_vertex_in_direction(start_point.vertex_id, start_point.position, level_path[j]))
         {
@@ -589,10 +639,10 @@ bool CDetailPathManager::fill_key_points(
     return (true);
 }
 
-IC CDetailPathManager::STravelPoint CDetailPathManager::compute_better_key_point(
+IC CDetailPathBuilder::STravelPoint CDetailPathBuilder::compute_better_key_point(
     const STravelPoint& point0, const STravelPoint& point1, const STravelPoint& point2, bool reverse_order)
 {
-    CDetailPathManager::STravelPoint result = point1;
+    CDetailPathBuilder::STravelPoint result = point1;
     float dist02 = point2.position.distance_to(point0.position);
     float dist12 = point2.position.distance_to(point1.position);
     Fvector2 direction21 = Fvector2().sub(point1.position, point2.position);
@@ -648,7 +698,7 @@ IC CDetailPathManager::STravelPoint CDetailPathManager::compute_better_key_point
     return (result);
 }
 
-IC bool CDetailPathManager::better_key_point(
+IC bool CDetailPathBuilder::better_key_point(
     const STravelPoint& point0, const STravelPoint& point2, const STravelPoint& point10, const STravelPoint& point11)
 {
     Fvector2 direction100 = Fvector2().sub(point0.position, point10.position);
@@ -664,7 +714,7 @@ IC bool CDetailPathManager::better_key_point(
     return (cos_alpha0 < cos_alpha1);
 }
 
-void CDetailPathManager::build_path_via_key_points(STrajectoryPoint& start, STrajectoryPoint& dest,
+void CDetailPathBuilder::build_path_via_key_points(STrajectoryPoint& start, STrajectoryPoint& dest,
     xr_vector<STravelParamsIndex>& finish_params, const u32 straight_line_index, const u32 straight_line_index_negative)
 {
     STrajectoryPoint s, d, p;
@@ -737,7 +787,7 @@ void CDetailPathManager::build_path_via_key_points(STrajectoryPoint& start, STra
     m_failed = false;
 }
 
-void CDetailPathManager::postprocess_key_points(const xr_vector<u32>& level_path, u32 intermediate_index,
+void CDetailPathBuilder::postprocess_key_points(const std::span<const u32> level_path,
     STrajectoryPoint& start, STrajectoryPoint& dest, xr_vector<STravelParamsIndex>& finish_params,
     u32 straight_line_index, u32 straight_line_index_negative)
 {
@@ -762,10 +812,10 @@ void CDetailPathManager::postprocess_key_points(const xr_vector<u32>& level_path
     }
 }
 
-void CDetailPathManager::add_patrol_point()
+void CDetailPathBuilder::add_patrol_point()
 {
     m_last_patrol_point = m_path.size() - 1;
-    if ((m_path.size() > 1) && m_state_patrol_path && !fis_zero(extrapolate_length()))
+    if ((m_path.size() > 1) && m_state_patrol_path && !fis_zero(m_extrapolate_length))
     {
         STravelPathPoint t;
         Fvector v;
@@ -776,7 +826,7 @@ void CDetailPathManager::add_patrol_point()
         else
             return;
 
-        v.mul(extrapolate_length());
+        v.mul(m_extrapolate_length);
         t = m_path.back();
         t.position.add(v);
         ai().level_graph().create_straight_path<false>(m_path.back().vertex_id,
@@ -785,23 +835,17 @@ void CDetailPathManager::add_patrol_point()
     }
 }
 
-void CDetailPathManager::build_smooth_path(const xr_vector<u32>& level_path, u32 intermediate_index)
+void CDetailPathBuilder::build_smooth_path(const std::span<const u32> level_path)
 {
     //	Msg									("[%6d][%s] started to build detail
     // path",Device.dwFrame,*m_restricted_object->object().cName());
     START_PROFILE("Build Path/Detail Path");
 
-    m_failed = true;
-    m_distance_to_target_actual = false;
-
     u32 straight_line_index, straight_line_index_negative;
     STrajectoryPoint start, dest;
 
-    if (!init_build(level_path, intermediate_index, start, dest, straight_line_index, straight_line_index_negative))
+    if (!init_build(level_path, start, dest, straight_line_index, straight_line_index_negative))
         return;
-
-    VERIFY(!level_path.empty());
-    m_dest_vertex_id = level_path.back();
 
     if (m_restricted_object)
     {
@@ -828,7 +872,7 @@ void CDetailPathManager::build_smooth_path(const xr_vector<u32>& level_path, u32
 
     xr_vector<STravelParamsIndex>& finish_params = m_use_dest_orientation ? m_start_params : m_dest_params;
 
-    if (!fill_key_points(level_path, intermediate_index, start, dest))
+    if (!fill_key_points(level_path, start, dest))
     {
         if (m_restricted_object)
             m_restricted_object->remove_border();
@@ -836,7 +880,7 @@ void CDetailPathManager::build_smooth_path(const xr_vector<u32>& level_path, u32
     }
 
     postprocess_key_points(
-        level_path, intermediate_index, start, dest, finish_params, straight_line_index, straight_line_index_negative);
+        level_path, start, dest, finish_params, straight_line_index, straight_line_index_negative);
 
     build_path_via_key_points(start, dest, finish_params, straight_line_index, straight_line_index_negative);
 
@@ -846,4 +890,26 @@ void CDetailPathManager::build_smooth_path(const xr_vector<u32>& level_path, u32
     STOP_PROFILE;
     //	Msg									("[%6d][%s] build_detail_path
     //[%d][%d][%d]",Device.dwFrame,*m_restricted_object->object().cName(),path().size(),curr_travel_point_index(),last_patrol_point());
+}
+
+void CDetailPathBuilder::build(CRestrictedObject* restricted_object, const std::span<const u32> corridor)
+{
+    m_restricted_object = restricted_object;
+    m_path.clear();
+    m_last_patrol_point = 0;
+    m_dest_vertex_id = corridor.back();
+    m_failed = true;
+    if (_valid(m_start_position) && _valid(m_dest_position))
+        build_smooth_path(corridor);
+    if (!m_failed)
+        return;
+
+    Msg("! DetailPathManager has failed : from [%f,%f,%f] to [%f,%f,%f]",
+        VPUSH(ai().level_graph().vertex_position(corridor.front())), VPUSH(ai().level_graph().vertex_position(corridor.back())));
+#ifdef DEBUG
+    Msg("! of object %s, by the velocities :",
+        m_restricted_object ? m_restricted_object->object().cName().c_str() : "unknown");
+    for (const STravelParamsIndex& params : m_start_params)
+        Msg("[%d] : [%f][%f]", params.index, params.linear_velocity, params.angular_velocity);
+#endif
 }

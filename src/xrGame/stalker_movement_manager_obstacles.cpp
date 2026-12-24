@@ -18,7 +18,7 @@
 #include "stalker_animation_manager.h"
 #include "doors_actor.h"
 #include "doors_manager.h"
-#include "level_path_builder.h"
+#include "ground_route.h"
 
 #include "ai_debug.h"
 
@@ -33,11 +33,10 @@ stalker_movement_manager_obstacles::stalker_movement_manager_obstacles(CAI_Stalk
 }
 
 stalker_movement_manager_obstacles::~stalker_movement_manager_obstacles() { xr_delete(m_doors_actor); }
-void stalker_movement_manager_obstacles::Load(LPCSTR section)
+// A person tries again at once: a door opens, somebody steps aside. Only who fails at the same way over and over rests.
+Nav::Patience stalker_movement_manager_obstacles::patience() const
 {
-    inherited::Load(section);
-
-    level_path_builder().use_delay_after_fail(false);
+    return {.failures = 10, .rest = 500, .of_the_question = true};
 }
 
 CRestrictedObject* stalker_movement_manager_obstacles::create_restricted_object()
@@ -51,12 +50,6 @@ CRestrictedObject* stalker_movement_manager_obstacles::create_restricted_object(
 void stalker_movement_manager_obstacles::rebuild_path()
 {
     level_path().make_inactual();
-
-    // building level path
-    set_build_path_at_once();
-    update_path();
-
-    // building detail path
     set_build_path_at_once();
     update_path();
 }
@@ -103,10 +96,8 @@ bool stalker_movement_manager_obstacles::can_build_restricted_path(const obstacl
         return (false);
     }
 
-    using evaluator_type = SBaseParameters<float, u32, u32>;
-
-    m_failed_to_build_path = !ai().graph_engine().search(ai().level_graph(), object().ai_location().level_vertex_id(),
-        level_path().dest_vertex_id(), &m_temp_path, evaluator_type(type_max<_dist_type>, _iteration_type(-1), 4096));
+    m_failed_to_build_path = !ai().ground().search({.from = object().ai_location().level_vertex_id(),
+        .to = level_path().dest_vertex_id(), .visits = 4096}, m_temp_path);
 
     remove_border(query);
 

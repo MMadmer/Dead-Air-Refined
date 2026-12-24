@@ -32,21 +32,17 @@ class CBaseLocationSelector;
 template <typename _VertexEvaluator, typename _vertex_id_type, typename _index_type>
 class CBaseGamePathManager;
 
-template <typename _VertexEvaluator, typename _vertex_id_type, typename _index_type>
-class CBaseLevelPathManager;
-
 template <typename _dist_type, typename _index_type, typename _iteration_type>
 struct SVertexType;
-
-template <typename _dist_type, typename _index_type, typename _iteration_type>
-struct SBaseParameters;
 
 template <typename _dist_type, typename _index_type, typename _iteration_type>
 struct SGameVertex;
 
 class CEnemyLocationPredictor;
+class CGroundRoute;
 class CPatrolPathManager;
 class CDetailPathManager;
+class CLevelPathManager;
 class CPHMovementControl;
 class CGameGraph;
 class CLevelGraph;
@@ -64,26 +60,25 @@ namespace Nav
 struct PathPoint;
 }
 
-class CLevelPathBuilder;
-class CDetailPathBuilder;
+namespace Nav
+{
+struct Patience;
+}
 
 class CMovementManager
 {
 private:
-    friend class CLevelPathBuilder;
-    friend class CDetailPathBuilder;
+    friend class CGroundRoute;
 
 protected:
     using CBoneRotation = MonsterSpace::SBoneRotation;
     using EPathType = MovementManager::EPathType;
     using CTravelPathPoint = Nav::PathPoint;
-    using CBaseParameters = GraphEngineSpace::CBaseParameters;
     using CGameVertexParams = GraphEngineSpace::CGameVertexParams;
 
     using CGameLocationSelector = CBaseLocationSelector<CGameGraph, SGameVertex<float, u32, u32>, u32>;
 
-    using CGamePathManager  = CBaseGamePathManager<SGameVertex<float, u32, u32>, u32, u32>;
-    using CLevelPathManager = CBaseLevelPathManager<SBaseParameters<float, u32, u32>, u32, u32>;
+    using CGamePathManager = CBaseGamePathManager<SGameVertex<float, u32, u32>, u32, u32>;
 
 private:
     enum EPathState
@@ -131,11 +126,9 @@ private:
     float m_old_desirable_speed;
     bool m_extrapolate_path;
     bool m_build_at_once;
-    bool m_wait_for_distributed_computation;
 
 public:
     CGameVertexParams* m_base_game_selector;
-    CBaseParameters* m_base_level_selector;
     CGameLocationSelector* m_game_location_selector;
     CGamePathManager* m_game_path_manager;
     CLevelPathManager* m_level_path_manager;
@@ -143,8 +136,7 @@ public:
     CPatrolPathManager* m_patrol_path_manager;
     CRestrictedObject* m_restricted_object;
     CLocationManager* m_location_manager;
-    CLevelPathBuilder* m_level_path_builder;
-    CDetailPathBuilder* m_detail_path_builder;
+    CGroundRoute* m_route;
     CCustomMonster* m_object;
 
 private:
@@ -197,14 +189,12 @@ public:
 
     bool distance_to_destination_greater(const float& distance_to_check) const;
 
-    IC bool wait_for_distributed_computation() const;
     virtual bool can_use_distributed_computations(u32 option) const;
 
     void clear_path();
 
 public:
     IC CGameVertexParams* base_game_params() const;
-    IC CBaseParameters* base_level_params() const;
     IC CGameLocationSelector& game_selector() const;
     IC CGamePathManager& game_path() const;
     IC CLevelPathManager& level_path() const;
@@ -213,8 +203,7 @@ public:
     IC CRestrictedObject& restrictions() const;
     IC CLocationManager& locations() const;
     IC CCustomMonster& object() const;
-    IC CLevelPathBuilder& level_path_builder() const;
-    IC CDetailPathBuilder& detail_path_builder() const;
+    IC CGroundRoute& route() const;
 
 public:
     virtual void on_restrictions_change();
@@ -224,10 +213,11 @@ protected:
 
 protected:
     virtual CRestrictedObject* create_restricted_object();
-    xr_vector<u32>& level_path_path();
+    virtual Nav::Patience patience() const;
 
 public:
-    virtual void build_level_path();
+    // Asked for by the route on the thread that finds the way.
+    virtual void find_way(CGroundRoute& route);
 
 private:
     void show_game_path_info();

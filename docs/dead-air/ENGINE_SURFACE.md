@@ -164,7 +164,7 @@ what goes to sleep is usually worth more than making the maths faster.
 ### 3. `xrGame` root, per-NPC managers - ~16k LOC stock across 40 files
 
 Untouched and on the NPC tick path: `sight_manager.cpp` (798),
-`detail_path_manager_smooth.cpp` (882), `agent_enemy_manager.cpp` (705),
+`detail_path_builder.cpp` (882), `agent_enemy_manager.cpp` (705),
 `ef_primary.cpp` (618 - the evaluation functions every selector calls),
 `stalker_movement_manager_smart_cover*.cpp` (1279 together),
 `sound_memory_manager.cpp` (538), `movement_manager.cpp` (451),
@@ -172,7 +172,7 @@ Untouched and on the NPC tick path: `sight_manager.cpp` (798),
 
 `ef_primary` and the evaluators are the hottest of these by call count - they
 are the leaves of goal selection, called O(NPCs x goals) per tick.
-`detail_path_manager_smooth` does the curve fitting for every moving NPC path.
+`detail_path_builder` does the curve fitting for every moving NPC path.
 
 ### 4. Pathfinding - `xrAICore`, 7590 LOC stock, 73% untouched
 

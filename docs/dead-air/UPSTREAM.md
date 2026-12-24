@@ -84,7 +84,7 @@ rewritten, comments and diagnostics replaced; nothing was merged wholesale):
   (`level_graph.*`), CSR index with load-time validation and a stricter bound;
 - character description cache prewarm — from `825af97c` (`xrgame_dll_detach.cpp`);
 - sustained path-failure backoff — from reference HEAD `level_path_builder.h`,
-  with two reference defects fixed (overlong suppression, wait-flag stall);
+  with two reference defects fixed (overlong suppression, wait-flag stall); now the patience of `Nav::Agent`;
 - NPC post-combat hot paths — from `633aed54`: distant foot-IK gate
   (`ph_ik_dist`, parity default 0), dead-object visibility throttle
   (`ai_dead_vision_ms`, authorized default 1000 ms), exact visual-memory

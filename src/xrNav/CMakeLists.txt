@@ -15,6 +15,9 @@ target_sources_grouped(
     "Mover.h"
     "Path.cpp"
     "Path.h"
+    "Service.cpp"
+    "Service.h"
+    "Space.h"
 )
 
 target_include_directories(xrNav

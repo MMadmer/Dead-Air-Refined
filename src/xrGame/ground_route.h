@@ -1,0 +1,69 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The way of a creature over the ground: the nodes of the level it goes over and the line it walks by. It is asked for on
+// the game thread, found beside the picture and taken when the frame's work has ended; until then the creature walks by
+// the one it has.
+#pragma once
+
+#include "detail_path_builder.h"
+
+#include "xrNav/Service.h"
+
+#include <optional>
+
+class CMovementManager;
+
+class CGroundRoute final : public Nav::Agent
+{
+public:
+    struct Question
+    {
+        u32 from{u32(-1)};
+        u32 to{u32(-1)};
+        bool goes_on{}; // the line goes on past its end
+        std::optional<Fvector> end; // inside the last node; without it, where the creature's line was to end before
+    };
+
+    CGroundRoute(CMovementManager& movement, const Nav::Patience& patience);
+
+    // Another way. `at_once`: it is found and taken here and now.
+    void seek(const Question& question, bool at_once);
+    // Another line over the nodes the creature has.
+    void go_on(bool goes_on, const Fvector* end, bool at_once);
+
+    // The goal is out of reach or the ground is another one.
+    void drop();
+    void drop_line();
+    void forget_unreachable();
+
+    // For who finds the way (CMovementManager::find_way), on its thread.
+    const Question& question() const { return m_question; }
+    bool search();
+    const DetailPathManager::SDetailPathShape& line() { return m_builder.shape(); }
+    // What was found is worse than what the creature has.
+    void keep_old() { m_kept = true; }
+
+private:
+    CMovementManager& m_movement;
+    Question m_question;
+    bool m_whole{}; // else the line alone is asked for
+
+    // what is found
+    xr_vector<u32> m_nodes;
+    CDetailPathBuilder m_builder;
+    bool m_found{}; // by the last search
+    bool m_drawn{};
+    bool m_kept{};
+
+    // The ends of the last search that found nothing.
+    u32 m_unreachable_from{u32(-1)};
+    u32 m_unreachable_to{u32(-1)};
+
+    void start(bool at_once);
+    bool find_nodes();
+    void draw(std::span<const u32> nodes);
+
+    Nav::Outcome solve(bool begins) override;
+    void answer(Nav::Outcome outcome) override;
+};

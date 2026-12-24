@@ -9,6 +9,7 @@
 #include "check.h"
 #include "nav_level.h"
 
+#include "xrGame/detail_path_builder.h"
 #include "xrGame/detail_path_manager.h"
 
 #include <atomic>
@@ -160,7 +161,14 @@ class DetailPath final : public CDetailPathManager
 {
 public:
     DetailPath() : CDetailPathManager(nullptr) { reinit(); }
-    using CDetailPathManager::build_path;
+
+    void build_path(const xr_vector<u32>& corridor)
+    {
+        CDetailPathBuilder builder;
+        builder.wish() = wish();
+        builder.build(nullptr, corridor);
+        adopt(builder.shape(), false);
+    }
 };
 
 enum : u32
@@ -205,7 +213,7 @@ std::string detail_paths(nav::Level& level, u32 velocities, u32 desirable, bool 
                 detail.set_use_dest_orientation(turn_at_the_end);
                 detail.set_dest_direction(Fvector().setHP(end_yaw, 0.f));
                 detail.set_state_patrol_path(i % 3 == 0);
-                detail.build_path(path, u32(path.size() - 1));
+                detail.build_path(path);
                 hash.add(detail.failed());
                 built += !detail.failed();
                 points += detail.path().size();
@@ -273,7 +281,7 @@ TEST(nav, the_order_of_velocities_changes_no_detail_path)
             detail.set_dest_position(graph.vertex_position(path.back()));
             detail.set_use_dest_orientation(true);
             detail.set_dest_direction(end);
-            detail.build_path(path, u32(path.size() - 1));
+            detail.build_path(path);
             return detail.failed() ? xr_vector<STravelPathPoint>() : detail.path();
         };
         const xr_vector<STravelPathPoint> one = build(1, 2, 4), other = build(4, 2, 1);
@@ -619,8 +627,7 @@ TEST(nav, a_path_goes_by_the_links_its_search_names)
     };
     const auto find = [&](u32 from, u32 to, u32 mask, xr_vector<u32>& path) {
         path.clear();
-        const GraphEngineSpace::CLinkedPathParameters parameters(mask);
-        return ai().graph_engine().search(graph, from, to, &path, parameters);
+        return ai().ground().search({from, to, mask}, path);
     };
     // A cell with a node on both floors that lead somewhere, and one far from it.
     u32 foot = u32(-1), top = u32(-1), away = u32(-1), aloft = u32(-1);
