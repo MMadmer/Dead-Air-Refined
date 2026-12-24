@@ -22,7 +22,8 @@ struct Line
     float health{1.f};
 };
 
-// The save as it is on the disk, without an extension. Waits for the loader only when nobody has asked for it before.
+// The save as it is on the disk, without an extension. Waits until it is read; one that has been asked for and has come
+// is there at once. While the files of a save get their names nothing is read: the next who asks has it read then.
 [[nodiscard]] Line line(pcstr save_name);
 // Whether there is such a save and its file begins as one does; the level it is of is not looked for.
 [[nodiscard]] bool is_there(pcstr save_name);
