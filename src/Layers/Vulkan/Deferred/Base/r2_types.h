@@ -137,6 +137,7 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 // Ray traced reflections: the requests the water and puddle passes write, and the traced result.
 #define r2_RT_rt_refl_req "$user$rt_refl_req"
 #define r2_RT_rt_refl "$user$rt_refl"
+#define r2_RT_rt_refl_display "$user$rt_refl_display" // the same in display colours, for shaders that state no light
 // Ray traced reflections of glossy surfaces: the half-resolution trace (colour, hit distance), the history pair,
 // the full-resolution result combine_1 reads and the previous frame's linear colour the trace reuses.
 #define r2_RT_rt_gloss_raw "$user$rt_gloss_raw"

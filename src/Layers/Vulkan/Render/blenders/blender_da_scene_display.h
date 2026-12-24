@@ -7,7 +7,8 @@ namespace xray::render
 // The scene for a shader that states no light (CRenderTarget::scene_for):
 // 0 - generic0 in the colours of a display;
 // 1 - generic0 back as light;
-// 2 - the upscaler's output in the colours of a display.
+// 2 - the upscaler's output in the colours of a display;
+// 3 - the traced reflections in the colours of a display.
 class CBlender_da_scene_display final : public IBlender
 {
 public:

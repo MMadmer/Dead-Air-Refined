@@ -316,6 +316,12 @@ void CRenderTarget::pass_reflections()
 {
     // Ray traced reflections, from the same frame copy, before anything reads them.
     da_rt_reflections_pass(RCache);
+    if (RImplementation.traced_displayed && da_rt_live(RtEffect::Reflections))
+    {
+        if (!rt_Traced_display)
+            rt_Traced_display.create(r2_RT_rt_refl_display, rt_SSR->dwWidth, rt_SSR->dwHeight, kSceneFormat);
+        phase_scene_display(rt_Traced_display, SceneDisplay::TracedDisplay);
+    }
 
     // Puddle reflections - here and only here: the frame copy is taken (that is what gets
     // reflected) and water is not drawn yet (or puddles would reflect water that then gets

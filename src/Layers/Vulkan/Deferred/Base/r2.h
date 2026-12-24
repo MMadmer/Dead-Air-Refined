@@ -526,6 +526,8 @@ public:
 
     // A loaded shader states no light and reads the copy of the scene: pass_grab makes one in display colours too.
     std::atomic<bool> scene_copy_displayed{};
+    // The same of the traced reflections (pass_reflections).
+    std::atomic<bool> traced_displayed{};
     bool shader_compile(pcstr name, IReader* fs,
         pcstr pFunctionName, pcstr pTarget, u32 Flags, void*& result) override;
 

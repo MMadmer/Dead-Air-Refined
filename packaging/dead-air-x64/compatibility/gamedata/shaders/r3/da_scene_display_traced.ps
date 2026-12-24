@@ -1,0 +1,15 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The traced reflections as da_scene_display.ps makes the scene. Their light is multiplied by its confidence, the alpha,
+// and so is the colour that comes out.
+#include "common.h"
+#include "da_tone.h"
+
+float4 main(float2 tc : TEXCOORD0, float4 pixel : SV_Position) : SV_Target
+{
+	const float4 c = s_image.Load(int3(pixel.xy, 0));
+	const float confidence = max(c.a, 1e-4f);
+	return float4(saturate(da_scene_to_display(c.rgb / confidence)) * confidence, c.a);
+}
