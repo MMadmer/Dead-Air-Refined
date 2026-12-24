@@ -14,6 +14,8 @@ param(
     # so there is no default: content is never optional. (Only a release needs it: the
     # compatibility archive alone is built before it is read.)
     [string]$ContentManifest,
+    # The files of Dead Air itself (tools\package\game_files.py list).
+    [string]$GameFiles = (Join-Path $PSScriptRoot "..\..\packaging\dead-air-x64\content\game-files.txt"),
     # Where the installer, the archives and the payload trees land. A QA build against a
     # synthetic content set points this elsewhere, so it can never overwrite the release
     # build of the same version. Such a build is no release: it needs no profile and leaves no record.
@@ -314,10 +316,23 @@ if ($contentBytes -le 0) {
 }
 $contentBytes = [int64]($contentBytes * 1.1)
 
+# The files of the game itself, which an installation into an empty folder downloads as well.
+$gameFilesStaged = Join-Path $workRoot "game-files.txt"
+Copy-Item -LiteralPath $GameFiles -Destination $gameFilesStaged -Force
+$gameBytes = [int64]0
+foreach ($line in [IO.File]::ReadAllLines($gameFilesStaged)) {
+    $fields = $line -split "`t"
+    if ($fields.Count -eq 3) { $gameBytes += [int64]$fields[1] }
+}
+if ($gameBytes -le 0) {
+    throw "The list of the game's files names none: $GameFiles"
+}
+$gameBytes = [int64]($gameBytes * 1.02)
+
 # The installer's fetcher of the content is the updater - the mode comes from the command line -, under the name it is
 # extracted by.
 Copy-Item -LiteralPath $updater -Destination $contentFetcher -Force
-Invoke-ReleaseTool stamp $contentFetcher $contentManifestStaged
+Invoke-ReleaseTool stamp $contentFetcher $contentManifestStaged $gameFilesStaged
 
 Initialize-InnoSetupCompiler
 Build-CompatibilityArchive
@@ -344,6 +359,8 @@ $compilerArguments = @(
     "/DPayloadRoot=$payloadRoot",
     "/DContentBytes=$contentBytes",
     "/DContentManifestPath=$contentManifestStaged",
+    "/DGameBytes=$gameBytes",
+    "/DGameFilesPath=$gameFilesStaged",
     "/DContentFetcherPath=$contentFetcher",
     "/DContentMutexName=$contentMutexName",
     $installerSource

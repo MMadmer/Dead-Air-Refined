@@ -79,7 +79,8 @@ Result Run(const ContentManifest::Manifest& manifest, const ContentResolver::Pla
             return result;
         }
 
-        const std::filesystem::path installed = paths.Database() / job.bundle.name;
+        const std::filesystem::path installed = ContentResolver::Installed(paths, job.bundle);
+        std::filesystem::create_directories(installed.parent_path(), error);
         if (!move_over(staged, installed))
         {
             result.error = "could not install " + job.bundle.name;

@@ -1019,10 +1019,11 @@ void write_content_result(const ContentPaths::Layout& paths, int code, std::stri
 // whole shape of a fresh install, where the payload has not been written when the download has
 // to start. The installer stages the manifest from the Setup payload at a FIXED path under the
 // cache and this finds it there; it is never named on a command line, so nothing external can
-// nominate what "complete" means.
+// nominate what "complete" means. The same holds for the files of the game itself, which an
+// installation made from nothing asks for as well.
 //
 // A commit is the opposite case: it finalises the version that is actually installed, so it
-// only ever reads the pinned manifest.
+// only ever reads what lies beside that version.
 bool open_content_session(const Arguments& arguments, ContentSession& session, std::string& error,
     bool acceptPending)
 {
@@ -1034,16 +1035,19 @@ bool open_content_session(const Arguments& arguments, ContentSession& session, s
     session.paths.root = arguments.gameDirectory;
 
     bool parsed = false;
+    std::filesystem::path game = session.paths.Game();
     if (acceptPending)
     {
-        const std::filesystem::path pending = session.paths.Cache() / L"pending-manifest.txt";
+        const std::filesystem::path pending = session.paths.PendingManifest();
         std::error_code exists;
         if (std::filesystem::is_regular_file(pending, exists) && !exists)
             parsed = ContentManifest::ParseFile(pending.wstring(), session.manifest, error);
+        if (std::filesystem::is_regular_file(session.paths.PendingGame(), exists) && !exists)
+            game = session.paths.PendingGame();
     }
     if (!parsed)
         parsed = ContentManifest::ParseFile(session.paths.Manifest().wstring(), session.manifest, error);
-    if (!parsed)
+    if (!parsed || !ContentManifest::AddGameFile(game, session.manifest, error))
         return false;
 
     // The same test the engine applies at startup. Without it the two disagree about whether an
