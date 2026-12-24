@@ -2105,7 +2105,7 @@ void dispatch(CBackend& cmd, const ref_shader& shader, u32 gx, u32 gy, std::init
     ctx->CSSetUnorderedAccessViews(0, count, none, initial);
 }
 
-void set_bins(CBackend& cmd, pcstr name, const u32 (&values)[kBins])
+void set_bins(CBackend& cmd, ConstantName name, const u32 (&values)[kBins])
 {
     for (u32 i = 0; i < (kBins + 3) / 4; ++i)
     {

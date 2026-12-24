@@ -82,8 +82,7 @@ BOOL R_constant_table::parseConstants(const gs::ConstantBuffer& buffer, u32 dest
         ref_constant C = get(name);
         if (!C)
         {
-            C = table.emplace_back(xr_new<R_constant>());
-            C->name = name;
+            C = table.emplace_back(xr_new<R_constant>(name));
             C->destination = destination;
             C->type = type;
             R_constant_load& L = C->get_load(destination);
@@ -159,8 +158,7 @@ BOOL R_constant_table::parseResources(const gs::Reflection& reflection, u32 dest
         ref_constant C = get(name);
         if (!C)
         {
-            C = table.emplace_back(xr_new<R_constant>());
-            C->name = name;
+            C = table.emplace_back(xr_new<R_constant>(name));
             C->destination = RC_dest_sampler;
             C->type = type;
             R_constant_load& L = C->samp;

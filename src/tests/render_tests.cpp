@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Backend/ConstantCache.h"
+#include "Layers/Vulkan/Backend/ConstantNames.h"
 #include "Layers/Vulkan/Backend/SlotBindings.h"
 #include "Layers/Vulkan/Core/descriptor_sets.h"
 #include "Layers/Vulkan/Core/memory_ranges.h"
@@ -667,6 +668,38 @@ TEST(render, a_draw_reads_the_constants_set_last)
     use(second, of_second);
     cache.flush(context);
     CHECK(context.read(Stage::VS, 0) == 10 && context.read(Stage::VS, 1) == 21, "the context was cleared by another hand");
+}
+
+TEST(render, a_constant_is_found_by_its_name)
+{
+    using namespace xray::render;
+    static_assert(ConstantName("m_WVP") == ConstantName::of("m_WVP"), "a literal and a text have one number");
+    static_assert(ConstantName("m_WVP") != ConstantName("m_WV") && !ConstantName{});
+
+    const auto no_clash = [](u32 kept, u32 other) { CHECK(false, "constants %u and %u have one number", kept, other); };
+    for (const u32 count : {0u, 1u, 2u, 3u, 64u, 65u, 700u})
+    {
+        std::vector<ConstantName> table;
+        for (u32 i = 0; i < count; ++i)
+            table.push_back(ConstantName::of("da_constant_" + std::to_string(i)));
+        const auto name = [&](u32 i) { return table[i]; };
+        ConstantNames names;
+        names.build(count, name, no_clash);
+        for (u32 i = 0; i < count; ++i)
+            CHECK(names.find(table[i], name) == i, "constant %u of %u", i, count);
+        for (u32 i = count; i < count + 1000; ++i)
+            CHECK(names.find(ConstantName::of("da_constant_" + std::to_string(i)), name) == ConstantNames::kNone,
+                "%u constants answer for a name they lack", count);
+    }
+
+    // Of two constants of one name the first answers, and the table is told of the second.
+    const ConstantName twice[]{"eye_position", "timers", "eye_position"};
+    const auto name = [&](u32 i) { return twice[i]; };
+    u32 told = 0;
+    ConstantNames names;
+    names.build(3, name, [&](u32 kept, u32 other) { told += kept == 0 && other == 2 ? 1 : 100; });
+    CHECK(told == 1, "%u", told);
+    CHECK(names.find("eye_position", name) == 0 && names.find("timers", name) == 1);
 }
 
 TEST(render, a_stage_reads_what_its_slot_was_given_last)

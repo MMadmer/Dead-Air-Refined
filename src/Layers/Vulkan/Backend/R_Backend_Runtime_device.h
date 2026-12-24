@@ -731,13 +731,13 @@ ICF void CBackend::ApplyRTandZB()
         begin_pass();
 }
 
-IC void CBackend::get_ConstantDirect(const shared_str& n, size_t DataSize, void** pVData, void** pGData, void** pPData)
+IC void CBackend::get_ConstantDirect(ConstantName name, size_t DataSize, void** pVData, void** pGData, void** pPData)
 {
-    ref_constant C = get_c(n);
+    R_constant* C = get_c(name);
 
     draws.flush();
     if (C)
-        constants.access_direct(&*C, DataSize, pVData, pGData, pPData);
+        constants.access_direct(C, DataSize, pVData, pGData, pPData);
     else
     {
         if (pVData)

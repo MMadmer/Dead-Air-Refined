@@ -207,16 +207,8 @@ public:
     VertexStagingBuffer hw_VB;
     IndexStagingBuffer hw_IB;
 
-    ref_constant hwc_consts;
-    ref_constant hwc_wave;
-    ref_constant hwc_wind;
-    ref_constant hwc_array;
-    ref_constant hwc_s_consts;
-    ref_constant hwc_s_xform;
-    ref_constant hwc_s_array;
     void hw_Load();
     void hw_Load_Geom();
-    void hw_Load_Shaders();
     void hw_Unload();
     void hw_Render(CBackend& cmd_list, bool collectStats, const CFrustum* frustum, u32 dumps = all_dumps);
     // wave_prev/wind_prev: the same pair as the previous frame drew with it (motion vectors).

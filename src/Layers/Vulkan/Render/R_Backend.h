@@ -189,7 +189,7 @@ public:
 
     void apply_lmaterial();
 
-    IC void get_ConstantDirect(const shared_str& n, size_t DataSize, void** pVData, void** pGData, void** pPData);
+    IC void get_ConstantDirect(ConstantName name, size_t DataSize, void** pVData, void** pGData, void** pPData);
 
     void Invalidate();
 
@@ -304,26 +304,9 @@ public:
     IC void set_Scissor(const Irect* rect = nullptr);
     IC void SetViewport(const RenderViewport& viewport);
 
-    // Which table set_Constants last bound. A caller that resolves the same handful of
-    // constants for every element can tell from this when its answers went stale.
-    ICF const R_constant_table* get_ctable() const { return ctable; }
-
     // constants
-    ICF ref_constant get_c(LPCSTR n)
-    {
-        if (ctable)
-            return ctable->get(n);
-        return nullptr;
-    }
+    ICF R_constant* get_c(ConstantName name) const { return ctable ? ctable->find(name) : nullptr; }
 
-    ICF ref_constant get_c(const shared_str& n)
-    {
-        if (ctable)
-            return ctable->get(n);
-        return nullptr;
-    }
-
-    // constants - direct (fast)
     template<typename... Args>
     ICF void set_c(R_constant* C, Args&&... args)
     {
@@ -342,38 +325,17 @@ public:
         constants.seta(C, std::forward<Args>(args)...);
     }
 
-    // constants - raw string (slow)
+    // By name; a constant the shaders of the pass do not read is no work.
     template<typename... Args>
-    ICF void set_c(cpcstr name, Args&&... args)
+    ICF void set_c(ConstantName name, Args&&... args)
     {
-        if (!ctable)
-            return;
-        set_c(ctable->get(name)._get(), std::forward<Args>(args)...);
+        set_c(get_c(name), std::forward<Args>(args)...);
     }
 
     template<typename... Args>
-    ICF void set_ca(cpcstr name, Args&&... args)
+    ICF void set_ca(ConstantName name, Args&&... args)
     {
-        if (!ctable)
-            return;
-        set_ca(ctable->get(name)._get(), std::forward<Args>(args)...);
-    }
-
-    // constants - shared_str (average)
-    template<typename... Args>
-    ICF void set_c(const shared_str& name, Args&& ... args)
-    {
-        if (!ctable)
-            return;
-        set_c(ctable->get(name)._get(), std::forward<Args>(args)...);
-    }
-
-    template<typename... Args>
-    ICF void set_ca(const shared_str& name, Args&& ... args)
-    {
-        if (!ctable)
-            return;
-        set_ca(ctable->get(name)._get(), std::forward<Args>(args)...);
+        set_ca(get_c(name), std::forward<Args>(args)...);
     }
 
     // Rendering

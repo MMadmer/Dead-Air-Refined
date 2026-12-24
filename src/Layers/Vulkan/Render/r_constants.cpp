@@ -44,29 +44,6 @@ ref_constant R_constant_table::get(pcstr S, u16 type /*= u16(-1)*/) const
     return *it;
 }
 
-ref_constant R_constant_table::get(const shared_str& S, u16 type /*= u16(-1)*/) const
-{
-    // linear search, but only ptr-compare
-    if (type == u16(-1))
-    {
-        for (const ref_constant& C : table)
-        {
-            if (C->name.equal(S))
-                return C;
-        }
-    }
-    else
-    {
-        for (const ref_constant& C : table)
-        {
-            if (C->name.equal(S) && C->type == type)
-                return C;
-        }
-    }
-
-    return nullptr;
-}
-
 void R_constant_table::merge(R_constant_table* T)
 {
     if (!T)
@@ -81,8 +58,7 @@ void R_constant_table::merge(R_constant_table* T)
         ref_constant C = get(src->name.c_str());
         if (!C)
         {
-            C = xr_new<R_constant>(); //.g_constant_allocator.create();
-            C->name = src->name;
+            C = xr_new<R_constant>(src->name); //.g_constant_allocator.create();
             C->destination = src->destination;
             C->type = src->type;
             C->ps = src->ps;
@@ -147,7 +123,12 @@ void R_constant_table::refresh_handlers()
 
 void R_constant_table::refresh_cached_lookups()
 {
-    m_base_constant = get("s_base")._get();
+    m_names.build(u32(table.size()), [&](u32 i) { return table[i]->key; }, [&](u32 kept, u32 other) {
+        if (xr_strcmp(table[kept]->name, table[other]->name))
+            fatal(make_string("two constants with one number: '%s', '%s'", table[kept]->name.c_str(),
+                table[other]->name.c_str()).c_str());
+    });
+    m_base_constant = find("s_base");
     refresh_handlers();
 }
 

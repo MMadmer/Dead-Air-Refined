@@ -156,7 +156,9 @@ renderers are removed. The documents of its features are in `render-features/`.
   name them) and a backend's `ConstantCache` knows which buffers of the pass changed and what each slot has: right before a
   draw or a dispatch it writes what changed, or what was written in a frame that has ended (`Context::Frame`), and binds the
   slots that differ. A value set again to what it is costs a comparison (`-cb_nocache` writes it anyway, to tell wrong values
-  from a missed change).
+  from a missed change). `set_c("name", ...)` looks nothing up by text: the literal is a number (`ConstantName`) in the
+  compiled program and the table of a pass has a hash of its names, made while its shaders load (`ConstantNames`). A name
+  known only at run time is made with `ConstantName::of`, while loading and never in a frame.
 - **Hazards.** Per-subresource layout and access tracking (synchronization2). Each barrier carries the
   last writer's stages as its source and the consumer's as its destination; buffer hazards of a batch
   merge into one memory barrier. A barrier inside a rendering ends it (LOAD keeps the contents). A deferred

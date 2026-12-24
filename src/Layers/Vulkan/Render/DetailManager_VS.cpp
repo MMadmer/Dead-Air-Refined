@@ -36,7 +36,6 @@ short QC(float v)
 void CDetailManager::hw_Load()
 {
     hw_Load_Geom();
-    hw_Load_Shaders();
 }
 
 void CDetailManager::hw_Load_Geom()

@@ -3,6 +3,7 @@
 #include "xrCore/xr_resource.h"
 
 #include "Layers/Vulkan/Backend/ConstantBuffer.h"
+#include "Layers/Vulkan/Backend/ConstantNames.h"
 
 namespace gvk::shader
 {
@@ -78,6 +79,7 @@ struct R_constant_load
 struct R_constant : public xr_resource
 {
     shared_str name; // HLSL-name
+    ConstantName key; // the same as a number
     u16 type; // float=0/integer=1/boolean=2
     u32 destination; // pixel/vertex/(or both)/sampler
 
@@ -91,7 +93,8 @@ struct R_constant : public xr_resource
     R_constant_load samp;
     R_constant_setup* handler;
 
-    R_constant() : type(u16(-1)), destination(0), handler(nullptr){};
+    explicit R_constant(const shared_str& _name)
+        : name(_name), key(ConstantName::of(_name.c_str())), type(u16(-1)), destination(0), handler(nullptr){};
 
     R_constant_load& get_load(u32 destination)
     {
@@ -150,6 +153,7 @@ public:
     xr_vector<cb_table_record> m_CBTable;
 
 private:
+    ConstantNames m_names;
     R_constant* m_base_constant{};
     xr_vector<R_constant*> m_handlers;
 
@@ -190,8 +194,14 @@ public:
     void merge(R_constant_table* C);
     const ConstantLayout& get_layout() const { return m_layout; }
     CConstantBuffer* get_buffer(u32 i) const { return m_buffers[i]; }
-    ref_constant get(pcstr name, u16 type = u16(-1)) const; // slow search
-    ref_constant get(const shared_str& name, u16 type = u16(-1)) const; // fast search
+    // By its text, while shaders load.
+    ref_constant get(pcstr name, u16 type = u16(-1)) const;
+    // By its name, while a frame is drawn. Null: the shaders of the pass do not read it.
+    ICF R_constant* find(ConstantName name) const
+    {
+        const u32 i = m_names.find(name, [&](u32 at) { return table[at]->key; });
+        return i == ConstantNames::kNone ? nullptr : table[i]._get();
+    }
 
     BOOL equal(R_constant_table& C);
     BOOL equal(R_constant_table* C) { return equal(*C); }

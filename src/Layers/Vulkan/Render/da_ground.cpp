@@ -511,10 +511,9 @@ void gather(const Rect& r)
 
 void clear_rect(CBackend& cmd, const Texture& map, const Rect& r)
 {
-    static const shared_str c_rect("da_sn_rect"), c_clear("da_sn_clear");
     dispatch(cmd, g.clear, u32(r.width() + 7) / 8, u32(r.height() + 7) / 8, 1, {}, {map.uav}, [&] {
-        cmd.set_c(c_rect, float(r.x0), float(r.z0), float(r.width()), float(r.height()));
-        cmd.set_c(c_clear, float(g.n), 0.f, 0.f, 0.f);
+        cmd.set_c("da_sn_rect", float(r.x0), float(r.z0), float(r.width()), float(r.height()));
+        cmd.set_c("da_sn_clear", float(g.n), 0.f, 0.f, 0.f);
     });
 }
 
@@ -531,16 +530,15 @@ void raster_rect(CBackend& cmd, const Rect& r)
         return;
     }
     g.work.upload(cmd, g.work_cpu.data(), items);
-    static const shared_str c_rect("da_gr_rect"), c_win("da_gr_win"), c_base("da_gr_base");
     constexpr u32 per_dispatch = 65535u * 64u;
     for (u32 first = 0; first < items; first += per_dispatch)
     {
         const u32 groups = (std::min(items - first, per_dispatch) + 63) / 64;
         dispatch(cmd, g.raster, groups, 1, 1, {{8, g.verts_srv}, {9, g.tris_srv}, {10, g.work.srv}},
             {g.raw_solid.uav, g.raw_water.uav, g.raw_low.uav}, [&] {
-                cmd.set_c(c_rect, float(r.x0), float(r.z0), float(r.x1), float(r.z1));
-                cmd.set_c(c_win, g.texel, 1.f / g.texel, float(g.n), float(items));
-                cmd.set_c(c_base, float(first), 0.f, 0.f, 0.f);
+                cmd.set_c("da_gr_rect", float(r.x0), float(r.z0), float(r.x1), float(r.z1));
+                cmd.set_c("da_gr_win", g.texel, 1.f / g.texel, float(g.n), float(items));
+                cmd.set_c("da_gr_base", float(first), 0.f, 0.f, 0.f);
             });
     }
 }
@@ -549,11 +547,10 @@ void voxel_rect(CBackend& cmd, const Rect& r)
 {
     if (!g.voxel.heights)
         return;
-    static const shared_str c_rect("da_gr_rect"), c_win("da_gr_win");
     dispatch(cmd, g.terrain, u32(r.width() + 7) / 8, u32(r.height() + 7) / 8, 1, {{kVoxelHeightsSlot, g.voxel.heights}},
         {g.raw_solid.uav, g.raw_low.uav}, [&] {
-            cmd.set_c(c_rect, float(r.x0), float(r.z0), float(r.x1), float(r.z1));
-            cmd.set_c(c_win, g.texel, 0.f, float(g.n), 0.f);
+            cmd.set_c("da_gr_rect", float(r.x0), float(r.z0), float(r.x1), float(r.z1));
+            cmd.set_c("da_gr_win", g.texel, 0.f, float(g.n), 0.f);
             da_voxel_ground_constants(cmd, g.voxel);
         });
 }
@@ -564,19 +561,17 @@ void resolve_rect(CBackend& cmd, const Rect& r, const Rect& window)
         std::min(r.x1 + k_apron, window.x1), std::min(r.z1 + k_apron, window.z1)};
     if (o.empty())
         return;
-    static const shared_str c_rect("da_gr_rect"), c_win("da_gr_win"), c_valid("da_gr_valid"), c_level("da_gr_level"),
-        c_lvl("da_gr_lvl");
     const float radius = g.texel <= 0.26f ? 2.f : 1.f;
     // the level's terrain tells a roof from a hill (the floor under a cover is the low map's)
     Fvector4 level_xf, level_y;
     const bool terrain = da_snow_level_terrain(level_xf, level_y) != 0;
     dispatch(cmd, g.resolve, u32(o.width() + 15) / 16, u32(o.height() + 15) / 16, 1, {{kVoxelHeightsSlot, g.voxel.heights}},
         {g.top.uav, g.base.uav, g.shore.uav}, [&] {
-        cmd.set_c(c_rect, float(o.x0), float(o.z0), float(o.x1), float(o.z1));
-        cmd.set_c(c_win, g.texel, 1.f / g.texel, float(g.n), radius);
-        cmd.set_c(c_valid, float(window.x0), float(window.z0), float(window.x1), float(window.z1));
-        cmd.set_c(c_level, level_xf);
-        cmd.set_c(c_lvl, level_y.x, level_y.y, terrain ? 1.f : 0.f, 0.f);
+        cmd.set_c("da_gr_rect", float(o.x0), float(o.z0), float(o.x1), float(o.z1));
+        cmd.set_c("da_gr_win", g.texel, 1.f / g.texel, float(g.n), radius);
+        cmd.set_c("da_gr_valid", float(window.x0), float(window.z0), float(window.x1), float(window.z1));
+        cmd.set_c("da_gr_level", level_xf);
+        cmd.set_c("da_gr_lvl", level_y.x, level_y.y, terrain ? 1.f : 0.f, 0.f);
         da_voxel_ground_constants(cmd, g.voxel);
     });
 }

@@ -835,10 +835,9 @@ bool da_voxel_changed(u32& serial, Fbox& box)
 
 void da_voxel_ground_constants(CBackend& cmd, const DaVoxelMaps& maps)
 {
-    static const shared_str c_place("da_vx_place"), c_form("da_vx_form"), c_grass("da_vx_grass");
-    cmd.set_c(c_place, maps.origin.x, maps.origin.y, maps.origin.z, maps.heights ? 1.f / maps.voxel : 0.f);
-    cmd.set_c(c_form, float(maps.size[0]), float(maps.size[1]), maps.unit * 65535.f, 0.f);
-    cmd.set_c(c_grass, float(maps.grass & 0xFFFFu), float(maps.grass >> 16), 0.f, 0.f);
+    cmd.set_c("da_vx_place", maps.origin.x, maps.origin.y, maps.origin.z, maps.heights ? 1.f / maps.voxel : 0.f);
+    cmd.set_c("da_vx_form", float(maps.size[0]), float(maps.size[1]), maps.unit * 65535.f, 0.f);
+    cmd.set_c("da_vx_grass", float(maps.grass & 0xFFFFu), float(maps.grass >> 16), 0.f, 0.f);
 }
 
 bool da_voxel_rays(DaVoxelRays& out, xr_vector<DaVoxelChunk>& chunks)

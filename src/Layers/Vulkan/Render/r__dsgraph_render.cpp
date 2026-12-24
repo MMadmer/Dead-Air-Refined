@@ -135,8 +135,8 @@ bool less_tree_draw(const TreeBatchItem& left, const TreeBatchItem& right)
 
 bool get_tree_instance_constants(CBackend& cmd_list, R_constant*& instance_data, R_constant*& instance_control)
 {
-    instance_data = cmd_list.get_c("tree_instance_data")._get();
-    instance_control = cmd_list.get_c("tree_instance_control")._get();
+    instance_data = cmd_list.get_c("tree_instance_data");
+    instance_control = cmd_list.get_c("tree_instance_control");
     if (!instance_data || !instance_control)
         return false;
     if (!(instance_data->destination & RC_dest_vertex) || !(instance_control->destination & RC_dest_vertex))
@@ -212,9 +212,8 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
     if (segments.empty())
         return false;
 
-    static const shared_str instance_data_name = "tree_instance_data";
     void* validated_vertex_data{};
-    cmd_list.get_ConstantDirect(instance_data_name,
+    cmd_list.get_ConstantDirect("tree_instance_data",
         TreeInstanceBatchCapacity * sizeof(FTreeVisualInstanceData), &validated_vertex_data, nullptr, nullptr);
     if (!validated_vertex_data)
         return false;
@@ -234,7 +233,7 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
         }
 
         void* vertex_data{};
-        cmd_list.get_ConstantDirect(instance_data_name,
+        cmd_list.get_ConstantDirect("tree_instance_data",
             page_instance_count * sizeof(FTreeVisualInstanceData), &vertex_data, nullptr, nullptr);
         if (!vertex_data)
             return false;

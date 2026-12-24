@@ -4,7 +4,7 @@ namespace xray::render
 {
 void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
 {
-    R_constant* C = RCache.get_c(c_snoise)._get(); // get texture
+    R_constant* C = RCache.get_c("s_noise"); // get texture
     VERIFY2(C, "s_noise texture in noise shader should be set");
     VERIFY(RC_dest_sampler == C->destination);
     VERIFY(RC_dx11texture == C->type);
@@ -156,10 +156,8 @@ void CRenderTarget::phase_pp()
     RImplementation.Vertex.Unlock(4, g_postprocess.stride());
 
     // Actual rendering
-    static shared_str s_brightness = "c_brightness";
-    static shared_str s_colormap = "c_colormap";
-    RCache.set_c(s_brightness, p_brightness.x, p_brightness.y, p_brightness.z, 0.f);
-    RCache.set_c(s_colormap, param_color_map_influence, param_color_map_interpolate, 0.f, 0.f);
+    RCache.set_c("c_brightness", p_brightness.x, p_brightness.y, p_brightness.z, 0.f);
+    RCache.set_c("c_colormap", param_color_map_influence, param_color_map_interpolate, 0.f, 0.f);
     RCache.set_Geometry(g_postprocess);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }

@@ -946,8 +946,10 @@ void tree_draw_view(CBackend& cmd, const TreeBake::Item& it, u32 f)
         cmd.set_c("da_shrub_sun", vx.fwd.x, vx.fwd.y, vx.fwd.z, L.snow);
         cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
         // (No wind motor bends a baked tree.)
-        for (pcstr name : {"da_wm_info", "da_wm_info_prev", "da_wind_local", "da_wind_local_prev"})
-            cmd.set_c(name, 0.f, 0.f, 0.f, 0.f);
+        cmd.set_c("da_wm_info", 0.f, 0.f, 0.f, 0.f);
+        cmd.set_c("da_wm_info_prev", 0.f, 0.f, 0.f, 0.f);
+        cmd.set_c("da_wind_local", 0.f, 0.f, 0.f, 0.f);
+        cmd.set_c("da_wind_local_prev", 0.f, 0.f, 0.f, 0.f);
         cmd.set_Resource(gvk::Stage::VS, 2, g_sh.inst_b.srv);
         cmd.set_Resource(gvk::Stage::VS, 4, g_sh.tables_b.srv);
         cmd.set_Resource(gvk::Stage::PS, 4, g_sh.tables_b.srv);

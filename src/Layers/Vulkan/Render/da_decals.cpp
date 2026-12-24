@@ -188,7 +188,7 @@ DecalLook make_look(const ref_shader& mark)
             look.shader.destroy();
             break;
         }
-        look.first[e] = look.shader->E[e]->passes[0]->constants->get("da_decal_first")._get();
+        look.first[e] = look.shader->E[e]->passes[0]->constants->find("da_decal_first");
     }
     return look;
 }
