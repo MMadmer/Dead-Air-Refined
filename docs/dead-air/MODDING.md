@@ -5142,7 +5142,8 @@ its own a few frames ahead and waits while nobody draws it; a GIF keeps up to 96
 composes a larger one as it plays. An `.ogm` comes to the screen through the `hud\movie` shader that turns
 its YUV into colour, so it takes no shader of a mod's; a GIF or a video does. A video that Windows cannot
 play (no codec, an N edition without the Media Feature Pack) is said in the log, and the name falls back to
-its `.dds`.
+its `.dds`; so is a film or a GIF that is damaged or larger than 16384 texels along a side. A picture of a
+`.seq` lasts a millisecond at least and a second at most.
 
 **A shader of a mod's.** `<texture shader="my_effect">` on any static draws it with `shaders\r3\my_effect.s`
 (and its `.ps`), as everywhere in the game; the `.s` may bind more textures, render targets among them

@@ -54,6 +54,9 @@ public:
     // a GIF or a video of da_media.h
     void apply_media(CBackend& cmd_list, u32 stage);
     bool load_media(DaMediaKind kind, pcstr fn);
+    bool load_theora(pcstr fn);
+    bool load_avi(pstr fn);
+    bool make_film_surface(pcstr fn, u32 width, u32 height, const gvk::SubresourceData* first);
 
     void set_slice(int slice);
 

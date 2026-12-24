@@ -2,20 +2,27 @@
 // Released under the MIT licence, see License.txt
 
 // The videos the system decodes (xrCore/Platform/VideoFile.h, xrEngine/da_media.h): the picture and the sound of
-// data/video/film.mp4, a second long - red over blue for its first half, green for the other, a tone on the left.
+// data/video/film.mp4, a second long - red over blue for its first half, green for the other, a tone on the left. The
+// Theora films the engine decodes itself (xrEngine/xrTheora_Surface.h): a sound one of any key frames, a damaged one.
 
 #include "xrCore/xrCore.h"
 #include "xrCore/Platform/VideoFile.h"
 
 #include "xrEngine/da_media.h"
+#include "xrEngine/xrTheora_Surface.h"
 
 #include "check.h"
 #include "sound/SoundMeter.h"
 
+#include <theora/theora.h>
+
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <span>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -165,4 +172,161 @@ TEST(film, a_texture_and_a_film_go_by_the_time_and_begin_again)
     }
     xr_delete(texture);
     xr_delete(silent);
+}
+
+namespace
+{
+constexpr u32 SIDE = 32, GREYS = 12, RATE = 10; // of a Theora film
+
+struct TheoraFilm
+{
+    std::vector<u8> bytes;
+    size_t first_page{}, headers{}; // where the page of the first header ends and where all three do
+    u32 key_frames{};
+};
+
+// A film of a grey grain, each frame lighter than the one before it, with a key frame every `keys` frames.
+TheoraFilm theora_film(u32 keys, bool sound_tables = true)
+{
+    theora_info info;
+    theora_info_init(&info);
+    info.width = info.height = info.frame_width = info.frame_height = SIDE;
+    info.fps_numerator = RATE;
+    info.fps_denominator = info.aspect_numerator = info.aspect_denominator = 1;
+    info.pixelformat = OC_PF_420;
+    info.quality = 63;
+    info.keyframe_frequency = info.keyframe_frequency_force = keys;
+    theora_state encoder{};
+    if (theora_encode_init(&encoder, &info))
+        return {};
+
+    TheoraFilm film;
+    ogg_stream_state stream;
+    ogg_stream_init(&stream, 1);
+    const auto write_pages = [&]
+    {
+        ogg_page page;
+        while (ogg_stream_flush(&stream, &page))
+        {
+            film.bytes.insert(film.bytes.end(), page.header, page.header + page.header_len);
+            film.bytes.insert(film.bytes.end(), page.body, page.body + page.body_len);
+        }
+        return film.bytes.size();
+    };
+    ogg_packet packet;
+    theora_encode_header(&encoder, &packet);
+    ogg_stream_packetin(&stream, &packet);
+    film.first_page = write_pages();
+
+    // The second header: no name of the encoder, no comments.
+    u8 comments[15]{0x81, 't', 'h', 'e', 'o', 'r', 'a'};
+    ogg_packet second{};
+    second.packet = comments;
+    second.bytes = sizeof(comments);
+    second.packetno = 1;
+    ogg_stream_packetin(&stream, &second);
+    theora_encode_tables(&encoder, &packet);
+    if (!sound_tables)
+        memset(packet.packet + 7, 0xff, packet.bytes - 7);
+    ogg_stream_packetin(&stream, &packet);
+    film.headers = write_pages();
+
+    std::vector<u8> grey(SIDE * SIDE), colour(SIDE * SIDE / 4, u8(128));
+    for (u32 frame = 0; frame < GREYS; ++frame)
+    {
+        for (u32 texel = 0; texel < grey.size(); ++texel)
+            grey[texel] = u8(40 + frame * 15 + texel * 7919 % 24);
+        yuv_buffer yuv{};
+        yuv.y_width = yuv.y_height = yuv.y_stride = SIDE;
+        yuv.uv_width = yuv.uv_height = yuv.uv_stride = SIDE / 2;
+        yuv.y = grey.data();
+        yuv.u = yuv.v = colour.data();
+        theora_encode_YUVin(&encoder, &yuv);
+        while (theora_encode_packetout(&encoder, frame + 1 == GREYS, &packet) > 0)
+        {
+            film.key_frames += theora_packet_iskeyframe(&packet) > 0;
+            ogg_stream_packetin(&stream, &packet);
+        }
+    }
+    write_pages();
+    ogg_stream_clear(&stream);
+    theora_clear(&encoder);
+    return film;
+}
+
+// The file the bytes lie in, one of its own each time.
+std::string theora_file(std::span<const u8> bytes)
+{
+    static u32 files;
+    const std::string name = std::to_string(++files) + ".ogm";
+    const std::filesystem::path folder = tests::scratch_path() / "gamedata" / "textures" / "theora";
+    std::filesystem::create_directories(folder);
+    std::ofstream(folder / name, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    tests::start_file_system();
+    const std::string path = tests::scratch_folder() + "\\gamedata\\textures\\theora\\";
+    FS.rescan_path(path.c_str(), true);
+    return path + name;
+}
+
+// The grey of every frame, each asked for in the middle of its time.
+std::vector<u32> greys(CTheoraSurface& film, u32 step = 1)
+{
+    film.DecodeToColour();
+    film.Play(false, 1000);
+    // The clock begins with the second picture.
+    film.Update(1000);
+    film.Update(1000);
+    std::vector<u32> seen, pixels(SIDE * SIDE);
+    for (u32 frame = 0; frame < GREYS; frame += step)
+    {
+        film.Update(1000 + frame * 1000 / RATE + 500 / RATE);
+        film.DecompressFrame(pixels.data(), SIDE);
+        seen.push_back(pixels[SIDE * SIDE / 2 + SIDE / 2] & 0xff);
+    }
+    return seen;
+}
+} // namespace
+
+TEST(film, a_theora_film_plays_whatever_its_key_frames)
+{
+    for (const u32 keys : { 1u, 4u, 1000u })
+    {
+        const TheoraFilm made = theora_film(keys);
+        // The last one has no key frame but the first.
+        CHECK(made.key_frames == (keys < GREYS ? (GREYS + keys - 1) / keys : 1), "%u: %u", keys, made.key_frames);
+        const std::string path = theora_file(made.bytes);
+        for (const u32 step : { 1u, 5u })
+        {
+            CTheoraSurface film;
+            CHECK(film.Load(path.c_str()), "%u", keys);
+            if (!film.Valid())
+                return;
+            CHECK(film.Width(true) == SIDE && film.Height(true) == SIDE);
+            const std::vector<u32> seen = greys(film, step);
+            for (size_t frame = 1; frame < seen.size(); ++frame)
+                CHECK(seen[frame] > seen[frame - 1] + 8 * step, "%u: %zu: %u, %u", keys, frame, seen[frame - 1], seen[frame]);
+        }
+    }
+}
+
+TEST(film, a_damaged_theora_film_is_refused)
+{
+    const TheoraFilm made = theora_film(4);
+    const std::span<const u8> whole = made.bytes;
+    const auto refused = [](pcstr what, std::span<const u8> bytes)
+    {
+        CTheoraSurface film;
+        CHECK(!film.Load(theora_file(bytes).c_str()), "%s", what);
+    };
+    refused("nothing", {});
+    refused("no pages", std::vector<u8>(10'000, u8('x')));
+    refused("one header", whole.first(made.first_page));
+    refused("half of the headers", whole.first((made.first_page + made.headers) / 2));
+    refused("no frames", whole.first(made.headers));
+    refused("broken tables", theora_film(4, false).bytes);
+
+    std::vector<u8> hole(whole.begin(), whole.end());
+    for (size_t at = made.headers; at < hole.size(); at += 97)
+        hole[at] ^= 0x55;
+    refused("no whole page of frames", hole);
 }
