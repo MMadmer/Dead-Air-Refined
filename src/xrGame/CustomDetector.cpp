@@ -304,7 +304,8 @@ bool CCustomDetector::net_Spawn(CSE_Abstract* DC)
     {
         const bool spot = pSettings->r_bool(cNameSect(), "light_spot");
         m_light.create(spot ? IRender_Light::SPOT : IRender_Light::POINT, cNameSect_str());
-        m_light.main.bone = visual->LL_BoneID(pSettings->r_string(cNameSect(), "light_bone"));
+        m_light_bone = visual->LL_BoneID(pSettings->r_string(cNameSect(), "light_bone"));
+        m_light.follow(LightFixture::Stand::Of<&CCustomDetector::LightPlace>(this));
         m_light.set(!H_Parent() && !config.lightHudOnly);
     }
 
@@ -539,27 +540,28 @@ void CCustomDetector::UpdateHudParticles(bool active)
     }
 }
 
+// In the hands, or at the bone of its model in the world.
+Fmatrix CCustomDetector::LightPlace()
+{
+    if (attachable_hud_item* item = HudItemData())
+    {
+        firedeps dependencies;
+        item->setup_firedeps(dependencies);
+        Fmatrix hands = dependencies.m_FireParticlesXForm;
+        hands.c = dependencies.vLastFP2;
+        return hands;
+    }
+    IKinematics* visual = smart_cast<IKinematics*>(Visual());
+    if (!visual || m_light_bone == BI_NONE)
+        return XFORM();
+    visual->CalculateBones();
+    return Fmatrix().mul_43(XFORM(), visual->LL_GetTransform(m_light_bone));
+}
+
 void CCustomDetector::UpdateDeviceEffects()
 {
     if (H_Parent() && (!IsWorking() || UsesActorTorchLightProxy()))
         m_light.set(false);
-
-    if (m_light.burns())
-    {
-        if (attachable_hud_item* hudItem = HudItemData())
-        {
-            firedeps dependencies;
-            hudItem->setup_firedeps(dependencies);
-            Fmatrix hands = dependencies.m_FireParticlesXForm;
-            hands.c = dependencies.vLastFP2;
-            m_light.place(hands);
-        }
-        else if (IKinematics* visual = smart_cast<IKinematics*>(Visual()))
-        {
-            visual->CalculateBones();
-            m_light.place(XFORM(), visual);
-        }
-    }
 
     if (m_hud_particles)
     {

@@ -311,6 +311,33 @@ void CCF_Skeleton::_dbg_refresh()
 }
 #endif
 
+void CCF_Skeleton::TakePose(IKinematics& K, Lock& lock)
+{
+    const auto stale = [&] { return m_built != pose_moment() || K.LL_GetBonesVisibleStamp() != vis_stamp; };
+    if (!stale())
+        return;
+    lock.Leave();
+    K.CalculateBones();
+    lock.Enter();
+    if (stale())
+        BuildState();
+}
+
+void CCF_Skeleton::take_shapes(ElementVec& to)
+{
+    to.clear();
+    if (!owner || owner->getDestroy())
+        return;
+    IKinematics* K = PKinematics(owner->Visual());
+    if (!K)
+        return;
+    Lock& lock = cform_lock(this);
+    lock.Enter();
+    TakePose(*K, lock);
+    to.assign(elements.begin(), elements.end());
+    lock.Leave();
+}
+
 bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
 {
     // A destroyed owner can still sit in the spatial DB for a frame; the Visual() call below
@@ -345,16 +372,7 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
         return false;
     }
 
-    // The pose of the moment is made outside the form's lock: its maker may cast rays of its own.
-    const auto stale = [&] { return m_built != pose_moment() || K->LL_GetBonesVisibleStamp() != vis_stamp; };
-    if (stale())
-    {
-        lock.Leave();
-        K->CalculateBones();
-        lock.Enter();
-        if (stale())
-            BuildState();
-    }
+    TakePose(*K, lock);
 
     bool bHIT = false;
     for (auto I = elements.begin(); I != elements.end(); ++I)

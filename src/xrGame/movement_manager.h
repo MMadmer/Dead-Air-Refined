@@ -12,6 +12,7 @@
 #include "xrAICore/Navigation/graph_engine_space.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "Common/Noncopyable.hpp"
+#include "Common/world/Mover.h"
 
 class IGameObject;
 class CSE_Abstract;
@@ -57,6 +58,11 @@ class CCustomMonster;
 namespace steering_behaviour
 {
 class manager;
+}
+
+namespace doors
+{
+class actor;
 }
 
 namespace DetailPathManager
@@ -148,6 +154,11 @@ public:
     CCustomMonster* m_object;
 
 private:
+    xr_unique_ptr<doors::actor> m_doors_actor; // of who opens doors
+    MoverPatience m_patience;
+    bool m_waits{};
+
+private:
     void process_game_path();
     void process_level_path();
     void process_patrol_path();
@@ -183,7 +194,17 @@ public:
     IC void set_body_orientation(const MonsterSpace::SBoneRotation& orientation);
     IC const CBoneRotation& body_orientation() const;
     void update_path();
+    // One frame of the way: by default a walk that stands before a door it has asked for and before a mover that would
+    // cross the way sooner than it is past.
     virtual void move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
+    // From now on it has the doors on its way opened and shut.
+    void open_doors();
+    void on_death();
+    const doors::actor* doors_actor() const { return m_doors_actor.get(); }
+    // Whether it stood in the last frame for a door or a mover. Its desirable speed stays the one it came with.
+    bool waits() const { return m_waits; }
+    // Whether the way ahead, within this distance, leads a body this thick into a leaf of a mover that stands at this phase.
+    bool is_going_into(const Mover& mover, float phase, float max_distance, float body) const;
 
     IC float speed() const;
     float speed(CPHMovementControl* movement_control) const;
@@ -222,6 +243,14 @@ public:
 
 protected:
     bool move_along_path() const;
+    bool has_to_stand(float time_delta);
+    void stand_on_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
+    void walk_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
+
+private:
+    template <typename Visitor>
+    bool look_along_path(float max_distance, const Visitor& visitor) const;
+    bool waits_for_mover(float time_delta);
 
 protected:
     Fvector path_position(const float& time_to_check);

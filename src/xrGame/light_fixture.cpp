@@ -6,6 +6,7 @@
 
 #include "LightingQuality.h"
 #include "Include/xrRender/Kinematics.h"
+#include "xrCDB/Frustum.h"
 #include "xrEngine/xr_object.h"
 #include "xrEngine/LightAnimLibrary.h"
 
@@ -16,11 +17,12 @@ u32 applied_quality = u32(-1);
 
 Fcolor share_of(Fcolor color, float share) { return color.mul_rgb(share); }
 
-void stand(const LightFixture::Light& light, const Fmatrix& object, IKinematics* model)
+void stand(const LightFixture::Light& light, const Fmatrix& object, IKinematics* model, const Fvector& offset)
 {
     Fmatrix at = object;
     if (model && light.bone != BI_NONE)
         at.mul_43(object, model->LL_GetTransform(light.bone));
+    at.c.add(offset);
     light.render->set_rotation(at.k, at.i);
     light.render->set_position(at.c);
 }
@@ -39,7 +41,7 @@ IRender_Light& LightFixture::create(IRender_Light::LT type, pcstr section)
     IRender_Light& light = create(type);
     light.set_shadow(pSettings->read_if_exists<bool>(section, "light_shadow", true));
     light.set_volumetric(pSettings->r_bool(section, "light_volumetric"));
-    light.set_range(pSettings->r_float(section, "light_range"));
+    set_range(pSettings->r_float(section, "light_range"));
     light.set_cone(pSettings->r_float(section, "light_angle"));
     if (pSettings->line_exist(section, "light_texture"))
         light.set_texture(pSettings->r_string(section, "light_texture"));
@@ -56,11 +58,14 @@ IRender_Light& LightFixture::create(IRender_Light::LT type, pcstr section)
     return light;
 }
 
-IRender_Light& LightFixture::create_ambient(float share)
+IRender_Light& LightFixture::create_ambient(float share, float reach)
 {
     ambient.render = GEnv.Render->light_create();
     ambient.render->set_type(IRender_Light::POINT);
     m_ambient_share = share;
+    m_ambient_reach = reach;
+    if (reach > 0.f)
+        set_ambient_range(m_range * reach);
     return *ambient.render;
 }
 
@@ -70,9 +75,13 @@ void LightFixture::destroy()
     main = {};
     ambient = {};
     m_owner = nullptr;
+    m_stand = {};
+    m_offset = {};
     m_track = nullptr;
     m_color.set(1.f, 1.f, 1.f, 1.f);
+    m_tint = m_color;
     m_brightness = m_main_share = m_ambient_share = 1.f;
+    m_range = m_ambient_range = m_ambient_reach = 0.f;
     m_animated = m_bounce = m_volumetric = m_bulb = false;
 }
 
@@ -108,6 +117,31 @@ void LightFixture::set_color(const CLAItem* track, float brightness)
     apply_color();
 }
 
+void LightFixture::hold_color()
+{
+    set_color(own_color());
+}
+
+void LightFixture::set_tint(const Fcolor& tint)
+{
+    m_tint = tint;
+    apply_color();
+}
+
+void LightFixture::set_range(float range)
+{
+    m_range = range;
+    main.render->set_range(range);
+    if (ambient.render && m_ambient_reach > 0.f)
+        set_ambient_range(range * m_ambient_reach);
+}
+
+void LightFixture::set_ambient_range(float range)
+{
+    m_ambient_range = range;
+    ambient.render->set_range(range);
+}
+
 void LightFixture::set_bounce(float main_share)
 {
     m_bounce = true;
@@ -123,14 +157,21 @@ void LightFixture::set_volumetric(bool wanted)
 
 bool LightFixture::bounces() const { return m_bounce && GameLighting::Quality() > 1; }
 
+Fcolor LightFixture::own_color() const
+{
+    if (!m_track)
+        return m_color;
+    Fcolor color = share_of(m_track->Calculate(Device.fTimeGlobal), m_brightness);
+    color.a = 1.f;
+    return color;
+}
+
 void LightFixture::apply_color()
 {
-    Fcolor color = m_color;
-    if (m_track)
-    {
-        color = share_of(m_track->Calculate(Device.fTimeGlobal), m_brightness);
-        color.a = 1.f;
-    }
+    Fcolor color = own_color();
+    color.r *= m_tint.r;
+    color.g *= m_tint.g;
+    color.b *= m_tint.b;
     main.render->set_color(share_of(color, bounces() ? m_main_share : 1.f));
     if (ambient.render)
         ambient.render->set_color(share_of(color, m_ambient_share));
@@ -148,7 +189,21 @@ void LightFixture::apply_quality()
 void LightFixture::follow(IGameObject& owner, bool animated)
 {
     m_owner = &owner;
+    m_stand = {};
     m_animated = animated;
+}
+
+void LightFixture::follow(const Stand& stand)
+{
+    m_owner = nullptr;
+    m_stand = stand;
+    m_animated = false;
+}
+
+void LightFixture::set_offset(const Fvector& offset)
+{
+    m_offset = offset;
+    m_moved = true;
 }
 
 void LightFixture::set(bool on)
@@ -169,7 +224,9 @@ void LightFixture::set(bool on)
     }
 
     burn(on);
-    if (on && m_owner)
+    if (on && m_stand)
+        place(m_stand(), nullptr);
+    else if (on && m_owner)
         place(m_owner->XFORM(), model);
     main.render->set_active(on);
     apply_quality();
@@ -178,17 +235,45 @@ void LightFixture::set(bool on)
 void LightFixture::place(const Fmatrix& object, IKinematics* model)
 {
     m_object = object;
-    stand(main, object, model);
+    m_moved = false;
+    stand(main, object, model, m_offset);
     if (ambient.render)
-        stand(ambient, object, model);
+        stand(ambient, object, model, m_offset);
 }
 
-void LightFixture::place()
+// What the camera sees this frame, worked out when the first fixture asks.
+class LightFixture::Picture
 {
-    if (!m_owner || (!m_animated && !memcmp(&m_object, &m_owner->XFORM(), sizeof(m_object))))
+    CFrustum m_view;
+    bool m_known{};
+
+public:
+    bool shows(const Fvector& center, float radius)
+    {
+        if (!std::exchange(m_known, true))
+        {
+            // The device puts its own full transform together only after the level's frame.
+            Fmatrix full;
+            full.mul(Device.mProject, Device.mView);
+            m_view.CreateFromMatrix(full, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
+        }
+        return m_view.testSphere_dirty(center, radius);
+    }
+};
+
+void LightFixture::follow_owner(Picture& picture)
+{
+    if (m_stand)
+        place(m_stand(), nullptr);
+    if (!m_owner)
+        return;
+    // The bones of an owner whose light falls on nothing in the picture stay as they are.
+    const bool pose_moves =
+        m_animated && picture.shows(m_owner->Position(), _max(m_range, m_ambient_range) + m_owner->Radius());
+    if (!pose_moves && !m_moved && !memcmp(&m_object, &m_owner->XFORM(), sizeof(m_object)))
         return;
     IKinematics* model = smart_cast<IKinematics*>(m_owner->Visual());
-    if (model)
+    if (model && (pose_moves || !m_animated))
         model->CalculateBones();
     place(m_owner->XFORM(), model);
 }
@@ -197,9 +282,10 @@ void LightFixture::update_all()
 {
     const u32 quality = GameLighting::Quality();
     const bool changed = std::exchange(applied_quality, quality) != quality;
+    Picture picture;
     for (LightFixture* fixture : burning_fixtures)
     {
-        fixture->place();
+        fixture->follow_owner(picture);
         if (changed)
             fixture->apply_quality();
         else if (fixture->m_track)

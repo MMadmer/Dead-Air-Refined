@@ -174,78 +174,35 @@ bool CAnimatorCamEffector::Valid()
     return inherited::Valid();
 }
 
-bool CAnimatorCamEffector::ProcessCam(SCamEffectorInfo& info)
+bool CAnimatorCamEffector::ProcessCam(CameraPose& view)
 {
-    if (!inherited::ProcessCam(info))
+    if (!inherited::ProcessCam(view))
         return FALSE;
 
     const Fmatrix& m = m_objectAnimator->XFORM();
     m_objectAnimator->Update(Device.fTimeDelta);
 
-    if (!m_bAbsolutePositioning)
-    {
-        Fmatrix Mdef;
-        Mdef.identity();
-        Mdef.j = info.n;
-        Mdef.k = info.d;
-        Mdef.i.crossproduct(info.n, info.d);
-        Mdef.c = info.p;
-        Fmatrix mr;
-        mr.mul(Mdef, m);
-        info.d = mr.k;
-        info.n = mr.j;
-        info.p = mr.c;
-    }
+    if (m_bAbsolutePositioning)
+        view.place(m);
     else
-    {
-        info.d = m.k;
-        info.n = m.j;
-        info.p = m.c;
-    };
+        view.step(m);
     if (m_fov > 0.0f)
-        info.fFov = m_fov;
+        view.fov = m_fov;
 
     return TRUE;
 }
 
-bool CAnimatorCamLerpEffector::ProcessCam(SCamEffectorInfo& info)
+bool CAnimatorCamLerpEffector::ProcessCam(CameraPose& view)
 {
-    if (!CEffectorCam::ProcessCam(info))
+    if (!CEffectorCam::ProcessCam(view))
         return FALSE;
 
     const Fmatrix& m = m_objectAnimator->XFORM();
     m_objectAnimator->Update(Device.fTimeDelta);
 
-    Fmatrix Mdef;
-    Mdef.identity();
-    Mdef.j = info.n;
-    Mdef.k = info.d;
-    Mdef.i.crossproduct(info.n, info.d);
-    Mdef.c = info.p;
-
-    Fmatrix mr;
-    mr.mul(Mdef, m);
-
-    Fquaternion q_src, q_dst, q_res;
-    q_src.set(Mdef);
-    q_dst.set(mr);
-
-    float t = m_func();
-    clamp(t, 0.0f, 1.0f);
-
-    VERIFY(t >= 0.f && t <= 1.f);
-    q_res.slerp(q_src, q_dst, t);
-
-    Fmatrix res;
-    res.rotation(q_res);
-    res.c.lerp(info.p, mr.c, t);
-
-    info.d = res.k;
-    info.n = res.j;
-    info.p = res.c;
-
+    view.step(m, clampr(m_func(), 0.0f, 1.0f));
     if (m_fov > 0.0f)
-        info.fFov = m_fov;
+        view.fov = m_fov;
 
     return TRUE;
 }
@@ -344,17 +301,8 @@ CControllerPsyHitCamEffector::CControllerPsyHitCamEffector(ECamEffectorType type
     m_direction.normalize();
 }
 
-bool CControllerPsyHitCamEffector::ProcessCam(SCamEffectorInfo& info)
+bool CControllerPsyHitCamEffector::ProcessCam(CameraPose& view)
 {
-    Fmatrix Mdef;
-    Mdef.identity();
-    Mdef.j.set(info.n);
-    Mdef.k.set(m_direction);
-    Mdef.i.crossproduct(info.n, m_direction);
-    Mdef.c.set(info.p);
-
-    //////////////////////////////////////////////////////////////////////////
-
     if (angle_lerp(m_dangle_current.x, m_dangle_target.x, ANGLE_SPEED, Device.fTimeDelta))
     {
         m_dangle_target.x = angle_normalize(Random.randFs(DELTA_ANGLE_X));
@@ -378,81 +326,17 @@ bool CControllerPsyHitCamEffector::ProcessCam(SCamEffectorInfo& info)
     float perc_past = m_time_current / m_time_total;
     float cur_dist = m_distance * perc_past;
 
-    Mdef.c.mad(m_position_source, m_direction, cur_dist);
-    info.fFov = m_base_fov + (m_dest_fov - m_base_fov) * perc_past;
+    view.look(m_direction, view.up());
+    view.position.mad(m_position_source, m_direction, cur_dist);
+    view.fov = m_base_fov + (m_dest_fov - m_base_fov) * perc_past;
 
     m_time_current += Device.fTimeDelta;
 
     //////////////////////////////////////////////////////////////////////////
 
     // Установить углы смещения
-    Fmatrix R;
-    if (m_time_current > m_time_total)
-        R.identity();
-    else
-        R.setHPB(m_dangle_current.x, m_dangle_current.y, m_dangle_current.z);
-
-    Fmatrix mR;
-    mR.mul(Mdef, R);
-
-    info.d.set(mR.k);
-    info.n.set(mR.j);
-    info.p.set(mR.c);
+    if (m_time_current <= m_time_total)
+        view.turn(m_dangle_current.x, m_dangle_current.y, m_dangle_current.z);
 
     return TRUE;
-}
-bool similar_cam_info(const SCamEffectorInfo& c1, const SCamEffectorInfo& c2)
-{
-    return (c1.p.similar(c2.p, EPS_L) && c1.d.similar(c2.d, EPS_L) && c1.n.similar(c2.n, EPS_L) &&
-        c1.r.similar(c2.r, EPS_L));
-}
-void CActorCameraManager::UpdateCamEffectors()
-{
-    m_cam_info_hud = m_cam_info;
-    inherited::UpdateCamEffectors();
-
-    m_cam_info_hud.d.normalize();
-    m_cam_info_hud.n.normalize();
-    m_cam_info_hud.r.crossproduct(m_cam_info_hud.n, m_cam_info_hud.d);
-    m_cam_info_hud.n.crossproduct(m_cam_info_hud.d, m_cam_info_hud.r);
-}
-
-void cam_effector_sub(const SCamEffectorInfo& c1, const SCamEffectorInfo& c2, SCamEffectorInfo& dest)
-{
-    dest.p.sub(c1.p, c2.p);
-    dest.d.sub(c1.d, c2.d);
-    dest.n.sub(c1.n, c2.n);
-    dest.r.sub(c1.r, c2.r);
-}
-
-void cam_effector_add(const SCamEffectorInfo& diff, SCamEffectorInfo& dest)
-{
-    dest.p.add(diff.p);
-    dest.d.add(diff.d);
-    dest.n.add(diff.n);
-    dest.r.add(diff.r);
-}
-
-bool CActorCameraManager::ProcessCameraEffector(CEffectorCam* eff)
-{
-    SCamEffectorInfo prev = m_cam_info;
-
-    bool res = inherited::ProcessCameraEffector(eff);
-    if (res)
-    {
-        if (eff->GetHudAffect())
-        {
-            SCamEffectorInfo affected = m_cam_info;
-            SCamEffectorInfo diff;
-
-            cam_effector_sub(affected, prev, diff);
-
-            cam_effector_add(diff, m_cam_info_hud); // m_cam_info_hud += difference
-        }
-
-        m_cam_info_hud.fFov = m_cam_info.fFov;
-        m_cam_info_hud.fFar = m_cam_info.fFar;
-        m_cam_info_hud.fAspect = m_cam_info.fAspect;
-    }
-    return res;
 }

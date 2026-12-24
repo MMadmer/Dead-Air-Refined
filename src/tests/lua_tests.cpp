@@ -10,9 +10,11 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <thread>
 #include <vector>
 
 extern "C" int luaopen_marshal(lua_State* state);
@@ -378,7 +380,7 @@ TEST(lua, the_collector_works_in_the_time_a_frame_spares)
     };
     // The clock is calibrated over the first quarter of a second.
     luaJIT_gcframe(L, 1000);
-    Sleep(300);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
     luaJIT_gcframe(L, 1000);
 
     lua_gc(L, LUA_GCCOLLECT, 0);

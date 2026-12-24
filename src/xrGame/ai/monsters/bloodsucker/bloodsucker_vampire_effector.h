@@ -1,7 +1,7 @@
 #pragma once
 #include "xrEngine/EffectorPP.h"
 #include "CameraEffector.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 
 class CVampirePPEffector : public CEffectorPP
 {
@@ -38,5 +38,5 @@ private:
 
 public:
     CVampireCameraEffector(float time, const Fvector& src, const Fvector& tgt);
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
 };

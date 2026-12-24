@@ -426,12 +426,8 @@ public:
         // WIC needs COM; a thread that has none joins the process's multithreaded apartment, whichever
         // thread loads the texture, without being initialised for good in one model or the other
         static const bool mta = [] {
-            // (Windows 8's: the engine's headers are set for 7, so it is looked up)
-            using Increment = HRESULT(WINAPI*)(void**);
-            HMODULE combase = LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-            const auto increment = combase ? reinterpret_cast<Increment>(GetProcAddress(combase, "CoIncrementMTAUsage")) : nullptr;
-            void* cookie = nullptr;
-            return increment && SUCCEEDED(increment(&cookie));
+            CO_MTA_USAGE_COOKIE cookie{};
+            return SUCCEEDED(CoIncrementMTAUsage(&cookie));
         }();
         UNUSED(mta);
         m_file = FS.r_open(fn);

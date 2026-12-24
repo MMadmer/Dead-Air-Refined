@@ -125,6 +125,8 @@ void CPhysicObject::SpawnInitPhysics(CSE_Abstract* D)
     CreatePhysicsShell(D);
     RunStartupAnim(D);
     m_mover = movers::make(*this);
+    if (m_door)
+        ai().doors().on_door_is_built(*m_door);
 }
 
 void CPhysicObject::RunStartupAnim(CSE_Abstract* D)

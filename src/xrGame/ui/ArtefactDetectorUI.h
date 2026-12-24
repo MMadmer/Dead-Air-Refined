@@ -50,6 +50,11 @@ class CUIArtefactDetectorSimple final : public CUIArtefactDetectorBase
     LightFixture m_flash_light;
     LightFixture m_on_off_light;
     void setup_internals();
+    // Where the hands hold them; in no hands they stay where they were.
+    Fmatrix FlashPlace();
+    Fmatrix OnOffPlace();
+    Fmatrix m_flash_place{Fidentity};
+    Fmatrix m_on_off_place{Fidentity};
 
 public:
     ~CUIArtefactDetectorSimple() override;
