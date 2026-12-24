@@ -36,7 +36,10 @@ struct FileInfo
     bool folder{};
 };
 
+// Of what a name leads to: nothing for a link that leads nowhere.
 [[nodiscard]] std::optional<FileInfo> file_info(pcstr path);
+// Whether the name is taken, by a link that leads nowhere as well. What cannot be told is taken.
+[[nodiscard]] bool name_exists(pcstr path);
 // The name for the standard library's own functions.
 [[nodiscard]] std::filesystem::path native_path(pcstr path);
 
@@ -71,7 +74,8 @@ bool remove_empty_folder(pcstr path);
 // With everything in it, whatever is marked read only. A link in it, or `path` itself when it is one, goes as a link: what
 // it leads to stays.
 void remove_folder(pcstr path);
-// Gives a file or a folder another name on the same disk, in one step. With `replace` a file of that name gives way.
+// Gives a file or a folder another name on the same disk, in one step. With `replace` a file of that name gives way. It does
+// not wait for the disk: after a power cut the old name may be there again.
 [[nodiscard]] std::error_code rename(pcstr from, pcstr to, bool replace);
 [[nodiscard]] std::error_code set_modified(pcstr path, s64 seconds);
 

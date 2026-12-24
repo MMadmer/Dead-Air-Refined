@@ -630,8 +630,8 @@ animation leads its bodies step by step of the physics, so that they have the ve
   where the module guard and the file index have to know. Whoever reads finds the file of before or the new one, a file
   with the same bytes is not touched, and a failure is in the log. Bytes that must outlive a power cut are written
   `durable` on a thread that may wait; the game thread uses `Platform::flush_behind`. The player's settings go through
-  `SettingsFile`, which keeps the file of before as `<name>.bak`. `FS.w_open` is for what grows as it is written: logs,
-  demo records, dumps.
+  `SettingsFile`, which keeps the file of before as `<name>.bak`; a player who deletes his settings gets those of a new
+  game. `FS.w_open` is for what grows as it is written: logs, demo records, dumps.
 
 ## 7. Proof
 

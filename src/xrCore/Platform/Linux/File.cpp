@@ -145,6 +145,12 @@ std::optional<FileInfo> file_info(pcstr path)
     return stat(name_on_disk(path).c_str(), &info) ? std::nullopt : std::optional(told(info));
 }
 
+bool name_exists(pcstr path)
+{
+    struct stat info;
+    return !lstat(name_on_disk(path).c_str(), &info) || (errno != ENOENT && errno != ENOTDIR);
+}
+
 std::filesystem::path native_path(pcstr path) { return name_on_disk(path); }
 
 std::vector<FolderEntry> folder_entries(pcstr folder)

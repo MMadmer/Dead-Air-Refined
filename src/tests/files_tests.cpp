@@ -243,10 +243,41 @@ TEST(files, writers_of_one_file_never_mix)
     CHECK(!text.empty() && text == std::string(20000 + text[0], text[0]));
 }
 
+TEST(files, a_copy_is_of_the_moment_it_is_made)
+{
+    const Disk disk;
+    const std::string source = disk.root + "\\source.txt", copy = disk.root + "\\copy.txt";
+    constexpr u32 LONG_AGO = 1000000000;
+    write_file(source, "text", 4);
+    CHECK(read_all(source.c_str()) == "text");
+    FS.file_copy(source.c_str(), copy.c_str());
+    FS.set_file_age(copy.c_str(), LONG_AGO);
+    CHECK(read_all(copy.c_str()) == "text" && FS.get_file_age(copy.c_str()) == LONG_AGO);
+    FS.file_copy(source.c_str(), copy.c_str());
+    const auto there = Platform::file_info(copy.c_str());
+    CHECK(FS.get_file_age(copy.c_str()) > LONG_AGO && there && there->modified > s64(LONG_AGO));
+}
+
+TEST(files, a_link_that_leads_nowhere_has_its_name)
+{
+    const Disk disk;
+    const std::string target = disk.root + "\\target", link = disk.root + "\\link";
+    CHECK(!Platform::name_exists(target.c_str()) && !Platform::name_exists((target + "\\file.txt").c_str()));
+    std::filesystem::create_directory(on_disk(target));
+    CHECK(Platform::name_exists(target.c_str()));
+    std::error_code error;
+    std::filesystem::create_directory_symlink(on_disk(target), on_disk(link), error);
+    if (error)
+        return tests::skip("this user may make no links");
+    CHECK(Platform::name_exists(link.c_str()) && Platform::file_info(link.c_str()));
+    std::filesystem::remove(on_disk(target));
+    CHECK(Platform::name_exists(link.c_str()) && !Platform::file_info(link.c_str()) && Platform::real_path(link.c_str()).empty());
+}
+
 TEST(files, settings_survive_a_file_that_was_cut)
 {
     const Disk disk;
-    const std::string path = disk.root + "\\appdata\\user.ltx", before = path + ".bak";
+    const std::string path = disk.root + "\\appdata\\user.ltx", before = path + ".bak", written = path + ".new";
     const auto settings = [](pcstr line) {
         CMemoryWriter text;
         SettingsFile::begin(text);
@@ -268,8 +299,9 @@ TEST(files, settings_survive_a_file_that_was_cut)
     const std::string first = settings("volume 1"), second = settings("volume 2"), third = settings("volume 3");
     CHECK(opened() == "<none>" && save(first) && opened() == first && !std::filesystem::exists(on_disk(before)));
     CHECK(save(second) && save(second) && opened() == second && read_all(before.c_str()) == first);
+    CHECK(!std::filesystem::exists(on_disk(written)));
 
-    // Cut in the middle, of zeroes, gone: each time the settings of before it.
+    // Cut in the middle or of zeroes: each time the settings of before it.
     write_file(path, second.data(), second.size() / 2);
     CHECK(opened() == first);
     // (What was cut does not take the place of the good copy.)
@@ -277,8 +309,17 @@ TEST(files, settings_survive_a_file_that_was_cut)
     const std::string zeroes(third.size(), '\0');
     write_file(path, zeroes.data(), zeroes.size());
     CHECK(opened() == first);
+
+    // Cut short between the names: what was being written, or the one of before when that did not reach the disk.
     std::filesystem::remove(on_disk(path));
+    write_file(written, third.data(), third.size());
+    CHECK(opened() == third);
+    write_file(written, zeroes.data(), zeroes.size());
     CHECK(opened() == first);
+    // The next save leaves nothing of it, and a file somebody deletes then stays deleted.
+    CHECK(save(second) && opened() == second && !std::filesystem::exists(on_disk(written)));
+    std::filesystem::remove(on_disk(path));
+    CHECK(opened() == "<none>");
 
     const std::string by_hand = "volume 4\r\n";
     write_file(path, by_hand.data(), by_hand.size());
