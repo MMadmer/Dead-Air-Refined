@@ -1,5 +1,6 @@
 #pragma once
 #include "ai_monster_effector.h"
+#include "carried_sounds.h"
 
 #define TEMPLATE_SPECIALIZATION \
     template <typename _Object\
@@ -104,23 +105,19 @@ void CScanningAbilityAbstract::schedule_update()
                 scan_value += vel;
             }
 
-            if (sound_scan._feedback())
-                sound_scan.set_position(scan_obj->Position());
-            else
+            if (!sound_scan._feedback() && object->can_scan)
             {
-                if (object->can_scan)
-                {
-                    // играть звук
-                    sound_scan.play_at_pos(nullptr, scan_obj->Position());
+                // играть звук
+                sound_scan.play_at_pos(nullptr, scan_obj->Position());
+                carry_sound(sound_scan, *scan_obj);
 
-                    // постпроцесс
-                    // TODO: make this postprocess with static check (only one for all scanners)
-                    Actor()->Cameras().AddPPEffector(xr_new<CMonsterEffector>(
-                        m_effector_info, m_effector_time, m_effector_time_attack, m_effector_time_release));
+                // постпроцесс
+                // TODO: make this postprocess with static check (only one for all scanners)
+                Actor()->Cameras().AddPPEffector(xr_new<CMonsterEffector>(
+                    m_effector_info, m_effector_time, m_effector_time_attack, m_effector_time_release));
 
-                    object->can_scan = false;
-                    m_this_scan = true;
-                }
+                object->can_scan = false;
+                m_this_scan = true;
             }
             on_scanning();
         }

@@ -1,0 +1,19 @@
+; What is ahead at the left behind a long wall is heard round the right end of the wall, and from there.
+[scene]
+seconds = 2
+
+[material.concrete]
+transmission = 0.001, 0.0005, 0.0001
+
+[wall]
+from     = -60, -60, 3
+to       = 2, 60, 3.3
+material = concrete
+
+[sound]
+file     = noise
+position = -4, 0, 7
+
+[expect]
+level.round   = 0.4, 1.8, all, -58, -34
+balance.right = 0.4, 1.8, all, -200, -2

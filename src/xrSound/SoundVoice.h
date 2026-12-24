@@ -23,7 +23,6 @@ public:
         float dt{};
         ALint64SOFT clock{}; // of the device
         float volume{ 1.f };
-        float rolloff{ 1.f };
         bool effects{};
     };
 
@@ -38,8 +37,8 @@ public:
     // `due`: when it is to begin by the device's clock, 0 for as soon as its samples are there.
     void start(const SoundVoiceState& state, ALint64SOFT due = 0);
     void tell(const SoundVoiceState& state) { m_state = state; }
-    // Fades out and is free then.
-    void leave(float seconds = FADE);
+    // Fades out and is free then; sounds on for a while before it does.
+    void leave(float seconds = FADE, float lag = 0.f);
     // Fades back in unless it is free already.
     void stay() { m_leaving = false; }
     // The sound is over for the game: what the device has not played of it yet is still heard.
@@ -78,6 +77,7 @@ private:
     ALint64SOFT m_due{};
     float m_fade{ 1.f };
     float m_fade_time{ FADE };
+    float m_lag{};
     float m_stood{};
 
     bool m_streamed{};
@@ -92,10 +92,10 @@ private:
     struct Parameters
     {
         Fvector position{};
-        float min_distance{}, max_distance{}, rolloff{};
-        float gain{}, pitch{}, pan{};
-        int occlusion{};
-        bool relative{}, direct{}, room{};
+        float size{}, gain{}, pitch{}, pan{};
+        SoundTone direct;
+        std::array<SoundEffects::Send, SoundEffects::SENDS> sends;
+        bool relative{}, unfiltered{};
     } m_told;
 
     void set_parameters(const Tick& tick);
