@@ -2478,7 +2478,7 @@ float CScriptGameObject::GetActorJumpSpeed() const
                                         "CActor : cannot access class member GetActorJumpSpeed!");
         return false;
     }
-    return pActor->m_fJumpSpeed;
+    return pActor->m_gait.jump;
 }
 
 void CScriptGameObject::SetActorJumpSpeed(float jump_speed)
@@ -2490,7 +2490,7 @@ void CScriptGameObject::SetActorJumpSpeed(float jump_speed)
                                         "CActor : cannot access class member SetActorJumpSpeed!");
         return;
     }
-    pActor->m_fJumpSpeed = jump_speed;
+    pActor->m_gait.jump = jump_speed;
 }
 
 float CScriptGameObject::GetActorSprintKoef() const
@@ -2502,7 +2502,7 @@ float CScriptGameObject::GetActorSprintKoef() const
                                         "CActor : cannot access class member GetActorJumpSpeed!");
         return false;
     }
-    return pActor->m_fSprintFactor;
+    return pActor->m_gait.sprint;
 }
 
 void CScriptGameObject::SetActorSprintKoef(float sprint_koef)
@@ -2514,7 +2514,7 @@ void CScriptGameObject::SetActorSprintKoef(float sprint_koef)
                                         "CActor : cannot access class member SetActorJumpSpeed!");
         return;
     }
-    pActor->m_fSprintFactor = sprint_koef;
+    pActor->m_gait.sprint = sprint_koef;
 }
 
 float CScriptGameObject::GetActorRunCoef() const
@@ -2526,7 +2526,7 @@ float CScriptGameObject::GetActorRunCoef() const
                                         "CActor : cannot access class member GetActorJumpSpeed!");
         return false;
     }
-    return pActor->m_fRunFactor;
+    return pActor->m_gait.run;
 }
 
 void CScriptGameObject::SetActorRunCoef(float run_coef)
@@ -2538,7 +2538,7 @@ void CScriptGameObject::SetActorRunCoef(float run_coef)
                                         "CActor : cannot access class member SetActorJumpSpeed!");
         return;
     }
-    pActor->m_fRunFactor = run_coef;
+    pActor->m_gait.run = run_coef;
 }
 
 float CScriptGameObject::GetActorRunBackCoef() const
@@ -2550,7 +2550,7 @@ float CScriptGameObject::GetActorRunBackCoef() const
                                         "CActor : cannot access class member GetActorJumpSpeed!");
         return false;
     }
-    return pActor->m_fRunBackFactor;
+    return pActor->m_gait.run_back;
 }
 
 void CScriptGameObject::SetActorRunBackCoef(float run_back_coef)
@@ -2562,7 +2562,7 @@ void CScriptGameObject::SetActorRunBackCoef(float run_back_coef)
                                         "CActor : cannot access class member SetActorJumpSpeed!");
         return;
     }
-    pActor->m_fRunBackFactor = run_back_coef;
+    pActor->m_gait.run_back = run_back_coef;
 }
 
 void CScriptGameObject::SetCharacterIcon(pcstr iconName)

@@ -2147,7 +2147,7 @@ public:
     void Execute(pcstr) override
     {
         CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentEntity()) : nullptr;
-        if (actor && actor->g_Alive() && !actor->IsFallRolling())
+        if (actor && actor->g_Alive())
             actor->StartFallRoll(true);
     }
 };
@@ -3474,7 +3474,7 @@ public:
         else if (args && !xr_strcmp(args, "walk"))
         {
             if (CActor* actor = Actor())
-                actor->SetWishfulBodyState(actor->GetWishfulBodyState() | mcFwd);
+                actor->IR_OnKeyboardHold(kFWD);
         }
         else
             da_shells::report();

@@ -305,6 +305,20 @@ aiming, driving) once, at the press; its holds and its release are of that actio
 given the release. The actor keeps what is asked in a `PlayerCommand` until the next update of the body: on foot it is the
 bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no device.
 
+**The player moves in one mode at a time** (`src/xrGame/player/PlayerMovement.h`): on the ground, in the air, on a ladder,
+in a landing roll, over a ledge, in a seat, through walls, dead. One table says what leads from which mode to which, and
+the first line that holds is taken. What lies over a mode - a jump, a landing, a crouch, a lean, a sprint, water, the
+slow-down of a hit - is a value of its own. `CActor` gathers what the body and the things around it say (`MoveSense`),
+`Plan` answers which way to go, at what gait, and whether to jump, the physics step is taken, and `Settle` is told how it
+went; what else has to happen (a camera, the hands, a callback) comes back as news and is done in one place,
+`CActor::AnswerMovement`. The machine knows no object of the game, so the native tests go over the whole table. Scripts,
+saves, animations and creatures read the movement as the old bits of `EMoveCommand`, which `Bits()` alone makes: nobody
+sets a bit. How fast a gait is stands in `Gait.h`, the numbers of the roll in `LandingRoll.h`. The body walks, rolls and
+climbs in the frame `CActor::WalkFrame()` answers, the one place the actor's up is taken from.
+Over a ledge the body is placed by whoever began the climb, a script as a rule (`CActor::BeginClimb`, `ClimbTo`,
+`EndClimb`): it neither walks nor falls nor is hurt, and is let go of when he dies, takes a seat or is placed no more for
+half a second. The ledge itself is found by `LedgeSearch`, by rays against the level and with any up.
+
 **One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
 object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the

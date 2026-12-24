@@ -45,10 +45,19 @@ target_sources(xrGame PRIVATE
     ActorBackpack.cpp
     ActorBackpack.h
     ActorInput.cpp
+    player/ActorClimb.cpp
     player/CameraClearance.cpp
     player/CameraClearance.h
+    player/Gait.cpp
+    player/Gait.h
+    player/LandingRoll.cpp
+    player/LandingRoll.h
+    player/LedgeSearch.cpp
+    player/LedgeSearch.h
     player/PlayerCommand.cpp
     player/PlayerCommand.h
+    player/PlayerMovement.cpp
+    player/PlayerMovement.h
     parts/artefact_parts.cpp
     parts/artefact_parts.h
     parts/fragile_part.cpp
