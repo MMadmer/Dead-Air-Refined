@@ -79,6 +79,7 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | parallel-hashmap | 2.1.0 | Swiss-table containers used by engine lookup structures. |
 | DirectXMesh | may2026 `8c6fdb1c` | The vertex-declaration helpers of `FlexibleVertexFormat.h` (MIT), ported into `src/Layers/Vulkan/Core/gvk_vertex.h`; nothing of the library itself is vendored. |
 | Zstandard, the decoder alone | 1.5.7 | Plain files under `Externals/zstd` (BSD): unpacks the records of an update pack and of a bundle's pack. The packing side is Python's `zstandard` package on the release machine. |
+| Jolt Physics | 5.7.0 (`cf16769b`) | Plain files under `Externals/jolt` (MIT; its README: what was taken, how it is built): the solver of `src/xrPhysics/Solver`. Unmodified, compiled for the x64 baseline, one sequence of roundings under every compiler. |
 | NVAPI | `51e5aae4b` | Pinned public SDK headers and x64 import library. |
 | Khronos Vulkan-Headers | `v1.4.372` (`VK_HEADER_VERSION 372`, tag archive from https://github.com/KhronosGroup/Vulkan-Headers) | Plain files under `Externals/Vulkan-Headers` (`include/vulkan`, `include/vk_video`, `LICENSE.md`: Apache-2.0 / MIT): the C headers, unmodified, without the C++ bindings (`*.hpp`, `*.cppm`); the include directory of `xrVulkanCore`, published to every target that links it. SDL keeps its bundled copy for its own sources. |
 
@@ -220,7 +221,7 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 - Debug, Dev and Release builds use the same source graph. Release is linked with whole-program optimisation; Dev is
   the same code without it, for the turnaround of an edit.
 - The engine, the renderer and the game are one program: every module of `src` is a library of objects linked into
-  `xrEngine.exe`, and so are LuaJIT, luabind, SDL3, mimalloc and ODE. What stays a DLL is what a vendor ships as one
+  `xrEngine.exe`, and so are LuaJIT, luabind, SDL3, mimalloc, ODE and Jolt. What stays a DLL is what a vendor ships as one
   (the upscalers, the shader compiler) and `xrVoxel.dll`, which the authoring tool loads as well.
 - Engine sources use warnings-as-errors.
 - Third-party libraries are rebuilt with the dynamic MSVC runtime where the engine owns their allocation boundary.
