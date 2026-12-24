@@ -243,6 +243,46 @@ TEST(limbs, a_foot_lies_on_any_ground)
     CHECK(limbs::lay(foot, {}, up, limbs::Lay::Stand).c.distance_to(foot.ankle.c) == 0.f);
 }
 
+TEST(limbs, a_sole_takes_the_plane_or_the_step)
+{
+    tests::Random random;
+    const limbs::Contact none;
+    for (int i = 0; i < 1000; ++i)
+    {
+        const Fvector up = unit(random);
+        Fvector ahead = Fvector().crossproduct(up, unit(random)).normalize();
+        const Fvector aside = Fvector().crossproduct(up, ahead);
+        const auto under = [&](const float z, const float x, const float height, const Fvector& normal) {
+            return ground(Fvector().mul(ahead, z).mad(aside, x).mad(up, height), normal);
+        };
+        // A slope is one plane, whatever the three say of it.
+        Fvector lean = up;
+        Fmatrix().rotation(ahead, random(-40.f, 40.f) * degree).transform_dir(lean);
+        const auto over = [&](const float z, const float x) {
+            const Fvector flat = Fvector().mul(ahead, z).mad(aside, x);
+            return -flat.dotproduct(lean) / up.dotproduct(lean);
+        };
+        const limbs::Contact slope = limbs::under_sole(under(0.2f, 0.f, over(0.2f, 0.f), lean),
+            under(-0.1f, 0.f, over(-0.1f, 0.f), lean), under(0.05f, 0.1f, over(0.05f, 0.1f), lean), up);
+        CHECK(slope.touched && slope.normal.distance_to(lean) < 1e-3f, "%g off the slope", slope.normal.distance_to(lean));
+
+        // A foot over the edge of a step stands flat on the upper one, and leans over a low edge.
+        const float step = random(0.1f, 0.4f);
+        const limbs::Contact stair =
+            limbs::under_sole(under(0.2f, 0.f, step, up), under(-0.1f, 0.f, 0.f, up), under(0.05f, 0.1f, 0.f, up), up);
+        CHECK(stair.normal.distance_to(up) < 1e-5f);
+        CHECK_NEAR(stair.point.dotproduct(up), step, 1e-5f);
+        const limbs::Contact curb =
+            limbs::under_sole(under(0.2f, 0.f, 0.03f, up), under(-0.1f, 0.f, 0.f, up), under(0.05f, 0.1f, 0.015f, up), up);
+        CHECK_NEAR(curb.normal.dotproduct(ahead), -0.1f, 0.01f);
+
+        // Over the brink of a roof it stands on what there is.
+        const limbs::Contact brink = limbs::under_sole(none, under(-0.1f, 0.f, 0.f, up), none, up);
+        CHECK(brink.touched && brink.normal.distance_to(up) < 1e-6f);
+    }
+    CHECK(!limbs::under_sole(none, none, none, {0.f, 1.f, 0.f}).touched);
+}
+
 TEST(limbs, a_toe_bends_out_of_a_step)
 {
     Fmatrix toe = at(Fidentity, {0.f, 0.05f, 0.f});

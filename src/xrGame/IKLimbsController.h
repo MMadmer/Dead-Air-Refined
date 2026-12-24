@@ -41,6 +41,7 @@ private:
         Fvector heel, side; // and in the one of the foot
 
         ik_anim_state marks;
+        bool steps, glued; // the foot is on the ground, and stays where it came down
         // By the motions, in the space of the model.
         Fmatrix ankle{Fidentity}, toe_bone{Fidentity};
         limb_ground below, ahead;
@@ -58,7 +59,7 @@ private:
     bool find_limb(IKinematics& K, u16 number, limb& found) const;
     void measure_sole(IKinematics& K, limb& leg, bool by_toe, Fvector normal, Fvector direction) const;
     limbs::Footing footing(const limb& leg, const Fmatrix& ankle) const;
-    void look_at_ground(IKinematics& K, limb& leg, const Fvector& up);
+    void look_at_ground(IKinematics& K, limb& leg, const Fvector& up, bool marked);
     bool seen_lately() const;
     void Calculate(IKinematics& K);
 
@@ -71,5 +72,7 @@ private:
     xr_vector<Fmatrix> m_goals;
     limbs::Course m_course;
     limbs::Drift m_body; // how far along its up the body is moved
+    // A foot whose sole is no higher over the model's floor stands, in a motion without marks. By default none does.
+    float m_step_height{-FLT_MAX};
     float m_posed_at{-FLT_MAX};
 };

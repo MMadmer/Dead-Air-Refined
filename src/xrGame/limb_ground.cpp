@@ -14,17 +14,8 @@ namespace
 {
 // A foot steps onto what is as high as this over its sole, and down to what is as low.
 constexpr float foot_step_up = 0.5f, foot_step_down = 0.5f;
-// Hits farther from each other than this many lengths of the foot lie on different steps.
-constexpr float foot_one_plane = 1.5f;
 // A ray gives up after so many things a foot goes through.
 constexpr int foot_passes_most = 16;
-
-struct ground_hit
-{
-    bool found{};
-    Fvector point{}, normal{};
-    CGameObject* object{};
-};
 
 // A foot steps on no living body, and on none that was: they are left out before their collision is asked, which would
 // pose them, and two that stand close would each wait for the pose of the other.
@@ -44,7 +35,7 @@ bool foot_passes(const CDB::TRI& triangle)
     return flags.test(SGameMtl::flPassable) && !flags.test(SGameMtl::flActorObstacle);
 }
 
-ground_hit ground_below(Fvector from, const Fvector& up, IGameObject* body)
+limbs::Contact ground_below(Fvector from, const Fvector& up, IGameObject* body)
 {
     const Fvector down = Fvector().invert(up);
     float range = foot_step_up + foot_step_down;
@@ -56,33 +47,34 @@ ground_hit ground_below(Fvector from, const Fvector& up, IGameObject* body)
         if (!Level().ObjectSpace.RayQuery(hits, ray, nullptr, nullptr, &underfoot, body))
             break;
         const collide::rq_result& nearest = *hits.r_begin();
-        ground_hit hit;
+        limbs::Contact ground;
         float distance = nearest.range;
         if (!nearest.O)
         {
             const CDB::TRI& triangle = Level().ObjectSpace.GetStaticTris()[nearest.element];
             const Fvector* corners = Level().ObjectSpace.GetStaticVerts();
-            hit.found = !foot_passes(triangle);
-            hit.normal.mknormal(corners[triangle.verts[0]], corners[triangle.verts[1]], corners[triangle.verts[2]]);
+            ground.touched = !foot_passes(triangle);
+            ground.normal.mknormal(corners[triangle.verts[0]], corners[triangle.verts[1]], corners[triangle.verts[2]]);
         }
         else if (IKinematics* skeleton = PKinematics(nearest.O->Visual()))
         {
             // The shape of the bone was hit; the foot stands on its faces.
             IKinematics::pick_result face;
-            hit.found = skeleton->PickBone(nearest.O->XFORM(), face, range, from, down, u16(nearest.element));
-            if (hit.found)
+            if (skeleton->PickBone(nearest.O->XFORM(), face, range, from, down, u16(nearest.element)))
             {
                 distance = face.dist;
-                hit.normal = face.normal;
-                hit.object = static_cast<CGameObject*>(nearest.O);
+                ground.touched = true;
+                ground.normal = face.normal;
+                ground.ground = 1u + nearest.O->ID();
+                ground.ground_place = nearest.O->XFORM();
             }
         }
-        if (hit.found)
+        if (ground.touched)
         {
-            hit.point.mad(from, down, distance);
-            if (hit.normal.dotproduct(up) < 0.f)
-                hit.normal.invert();
-            return hit;
+            ground.point.mad(from, down, distance);
+            if (ground.normal.dotproduct(up) < 0.f)
+                ground.normal.invert();
+            return ground;
         }
         from.mad(down, distance + EPS_L);
         range -= distance + EPS_L;
@@ -103,38 +95,7 @@ const limbs::Contact& limb_ground::under(const limbs::Footing& foot, const Fvect
     std::copy(std::begin(points), std::end(points), m_asked);
     m_up = up;
     m_terrain = terrain;
-
-    ground_hit hits[3];
-    const ground_hit* highest = nullptr;
-    for (int i = 0; i < 3; ++i)
-    {
-        hits[i] = ground_below(points[i], up, &body);
-        if (hits[i].found && (!highest || hits[i].point.dotproduct(up) > highest->point.dotproduct(up)))
-            highest = &hits[i];
-    }
-    m_contact = {};
-    if (!highest)
-        return m_contact;
-    m_contact.touched = true;
-    m_contact.point = highest->point;
-    m_contact.normal = highest->normal;
-    if (highest->object)
-    {
-        m_contact.ground = 1u + highest->object->ID();
-        m_contact.ground_place = highest->object->XFORM();
-    }
-
-    const float one_plane = foot_one_plane * foot.toe.distance_to(foot.heel);
-    if (!hits[0].found || !hits[1].found || !hits[2].found || hits[0].point.distance_to(hits[1].point) > one_plane ||
-        hits[0].point.distance_to(hits[2].point) > one_plane)
-        return m_contact;
-    Fvector normal;
-    normal.crossproduct(Fvector().sub(hits[1].point, hits[0].point), Fvector().sub(hits[2].point, hits[0].point));
-    if (const float area = normal.magnitude(); area > EPS)
-    {
-        normal.mul((normal.dotproduct(up) < 0.f ? -1.f : 1.f) / area);
-        m_contact.normal = normal;
-        m_contact.point = hits[0].point;
-    }
+    m_contact = limbs::under_sole(ground_below(foot.toe, up, &body), ground_below(foot.heel, up, &body),
+        ground_below(foot.side, up, &body), up);
     return m_contact;
 }

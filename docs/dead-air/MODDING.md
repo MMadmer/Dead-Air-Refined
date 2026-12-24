@@ -3725,12 +3725,14 @@ never starts one, and asserts that everything comes back.
 
 ## Legs on the ground
 
-A creature whose model says `[ik]` in its user data puts its feet on what is under them: any number of limbs, along
-whatever the creature calls up. A stalker and the actor do it with their two legs and need no section.
+A creature whose model says `[ik]` in its user data (`userdata` of its description, above) puts its feet on what is
+under them: any number of limbs, along whatever the creature calls up. A stalker and the actor do it with their two legs
+and need no section.
 
 ```ini
 [ik]
 num_limbs = 4
+step_height = 0.05
 
 [ik_limb0]
 bones = bip01_l_thigh, bip01_l_calf, bip01_l_foot, bip01_l_toe0
@@ -3748,7 +3750,8 @@ align_toe = off
 When a foot stands is the motion's to say: a motion with step marks has one list of intervals per limb, in the order of
 the sections. While an interval runs, the foot stays where it came down and lies on the ground's slope (30 degrees at
 most); between them it goes to where the next one begins, and the body sinks or rises by up to half a metre for the
-feet to reach. A motion without marks is played as it is.
+feet to reach. In a motion without marks a foot stands while its sole is no higher than `step_height` (metres) over the
+floor of the model; without the key such a motion is played as it is.
 
 ## A motion id belongs to a rig
 

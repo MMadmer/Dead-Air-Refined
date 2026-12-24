@@ -53,6 +53,10 @@ struct Contact
     Fmatrix ground_place{Fidentity}; // where that object is
 };
 
+// What the whole sole is on, by what lies under its toe, its heel and its side: the plane of the three, or the highest of
+// them where they lie on different steps.
+Contact under_sole(const Contact& toe, const Contact& heel, const Contact& side, const Fvector& up);
+
 // A foot where the motion has it, in the world. The toe's tip goes with the toe, the rest of the sole with the ankle.
 struct Footing
 {

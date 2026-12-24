@@ -20,6 +20,7 @@ constexpr float limbs_unseen = 0.25f;
 constexpr float limbs_body_speed = 0.2f; // of the body on its way to where all feet reach the ground, m/s
 constexpr float limbs_look_ahead = 1.5f; // seconds
 constexpr float limbs_settle = 0.2f; // of a foot whose next step is not known, seconds
+constexpr float limbs_rise = 0.5f; // of such a foot with the ground under it, metres
 constexpr float limbs_knee_range = 2.f * PI / 3.f; // of a joint without limits
 
 const char* const limbs_of_a_biped[] = {
@@ -78,6 +79,14 @@ void drop_free(CBlend*& blend)
 Fmatrix in_world(const CGameObject& object, const Fmatrix& place) { return Fmatrix().mul_43(object.XFORM(), place); }
 
 Fvector up_of(const CGameObject& object) { return Fvector().normalize(object.XFORM().j); }
+
+// How far the ground under a point is over the floor its body stands on.
+float ground_over_floor(const limbs::Contact& ground, const Fvector& point, const Fvector& floor, const Fvector& up)
+{
+    const float over_ground =
+        Fvector().sub(point, ground.point).dotproduct(ground.normal) / std::max(ground.normal.dotproduct(up), 0.5f);
+    return std::clamp(Fvector().sub(point, floor).dotproduct(up) - over_ground, -limbs_rise, limbs_rise);
+}
 } // namespace
 
 void CIKLimbsController::Create(CGameObject* O)
@@ -89,8 +98,10 @@ void CIKLimbsController::Create(CGameObject* O)
     VERIFY(K);
 
     CInifile* settings = K->LL_UserData();
-    const u16 count = settings && settings->section_exist("ik") ? settings->r_u16("ik", "num_limbs") :
-                                                                  u16(std::size(limbs_of_a_biped));
+    const bool described = settings && settings->section_exist("ik");
+    const u16 count = described ? settings->r_u16("ik", "num_limbs") : u16(std::size(limbs_of_a_biped));
+    if (described && settings->line_exist("ik", "step_height"))
+        m_step_height = settings->r_float("ik", "step_height");
     for (u16 number = 0; number < count; ++number)
     {
         if (limb found{}; find_limb(*K, number, found))
@@ -237,18 +248,21 @@ limbs::Footing CIKLimbsController::footing(const limb& leg, const Fmatrix& ankle
 }
 
 // What is under the foot, where a foot in the air will come down, and what that will ask of the body.
-void CIKLimbsController::look_at_ground(IKinematics& K, limb& leg, const Fvector& up)
+void CIKLimbsController::look_at_ground(IKinematics& K, limb& leg, const Fvector& up, const bool marked)
 {
     const auto height = [&up](const limbs::Footing& foot, const Fvector& stands) {
         return Fvector().sub(stands, foot.ankle.c).dotproduct(up);
     };
     const limbs::Footing now = footing(leg, in_world(*m_object, leg.ankle));
     leg.contact = leg.below.under(now, up, *m_object);
-    if (leg.marks.step() && leg.contact.touched)
-        leg.ground_height = height(now, limbs::lay(now, leg.contact, up, limbs::Lay::Stand).c);
-
-    if (leg.marks.step())
+    if (leg.contact.touched)
+    {
+        leg.ground_height = leg.steps ? height(now, limbs::lay(now, leg.contact, up, limbs::Lay::Stand).c) :
+                                        ground_over_floor(leg.contact, now.ankle.c, m_object->XFORM().c, up);
+    }
+    if (leg.steps || !marked)
         return;
+
     float time;
     if (!ik_anim_state::time_step_begin(K.dcast_PKinematicsAnimated(), *m_legs_blend, leg.number, time) ||
         time > limbs_look_ahead)
@@ -286,17 +300,28 @@ void CIKLimbsController::Update(bool collide_limbs)
     m_course.follow(m_object->XFORM(), Device.fTimeGlobal);
 
     const bool marked = m_legs_blend && !KA->LL_GetMotionDef(m_legs_blend->motionID)->marks.empty();
-    const bool probes = collide_limbs && marked && seen_lately();
+    const bool by_height = !marked && m_step_height > -FLT_MAX;
+    const bool probes = collide_limbs && (marked || by_height) && seen_lately();
     const Fvector up = up_of(*m_object);
     for (limb& leg : m_limbs)
     {
         leg.marks.update(KA, m_legs_blend, leg.number);
+        if (by_height)
+        {
+            const limbs::Footing foot = footing(leg, leg.ankle);
+            leg.steps = leg.glued = std::min({foot.toe.y, foot.heel.y, foot.side.y}) <= m_step_height;
+        }
+        else
+        {
+            leg.steps = leg.marks.step();
+            leg.glued = leg.marks.glue();
+        }
         leg.contact = {};
         leg.lands = false;
         leg.ground_height = 0.f;
         leg.ground_within = limbs_settle;
         if (probes)
-            look_at_ground(*KA->dcast_PKinematics(), leg, up);
+            look_at_ground(*KA->dcast_PKinematics(), leg, up, marked);
     }
 #ifdef DEBUG
     for (size_t i = 0; i < m_limbs.size(); ++i)
@@ -346,7 +371,7 @@ void CIKLimbsController::Calculate(IKinematics& K)
         leg.rise.follow(leg.ground_height, leg.ground_within, passed);
         ankle.c.mad(up, leg.rise.now());
         const Fmatrix goal = leg.foot.place({.motion = footing(leg, ankle), .contact = leg.contact, .up = up,
-            .step = leg.marks.step(), .glue = leg.marks.glue(), .passed = passed});
+            .step = leg.steps, .glue = leg.glued, .passed = passed});
         m_goals[i].mul_43(to_model, goal);
         if (leg.foot.stands())
         {

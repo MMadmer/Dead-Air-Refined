@@ -25,6 +25,8 @@ constexpr float knee_least = 60.f * PI / 180.f, knee_most = 165.f * PI / 180.f;
 constexpr float plane_lost = 0.035f, plane_clear = 0.14f;
 
 // The foot.
+// The cosines of the lean a foot takes across an edge between two flat pieces of ground, and across any.
+constexpr float one_step = 0.97f, one_ground = 0.66f;
 constexpr float most_tilt = PI / 6.f;
 constexpr float most_lift = 0.5f;
 constexpr float least_climb = 0.9f; // how much of the way up leads away from the ground
@@ -200,6 +202,35 @@ float reach(Joints& joints, const Shape& shape, const Fmatrix& goal)
 void turn_towards(Fmatrix& place, const Fvector& about, const Fvector& from, const Fvector& to, const float most)
 {
     place.mulA_43(arc(about, from, to, across(from), most));
+}
+
+Contact under_sole(const Contact& toe, const Contact& heel, const Contact& side, const Fvector& up)
+{
+    const Contact* highest = nullptr;
+    for (const Contact* contact : {&toe, &heel, &side})
+    {
+        if (contact->touched && (!highest || from_to(highest->point, contact->point).dotproduct(up) > 0.f))
+            highest = contact;
+    }
+    if (!highest)
+        return {};
+    Contact whole = *highest;
+    if (!toe.touched || !heel.touched || !side.touched)
+        return whole;
+
+    const Fvector along = from_to(toe.point, heel.point), aside = from_to(toe.point, side.point);
+    Fvector normal = Fvector().crossproduct(along, aside);
+    const float area = normal.magnitude();
+    if (area < nothing)
+        return whole;
+    normal.mul((normal.dotproduct(up) < 0.f ? -1.f : 1.f) / area);
+    // Pieces of ground that all lean less than the plane over them are steps.
+    const float steepest = std::min({toe.normal.dotproduct(up), heel.normal.dotproduct(up), side.normal.dotproduct(up)});
+    if (normal.dotproduct(up) < std::max(one_step * steepest, one_ground))
+        return whole;
+    whole.normal = normal;
+    whole.point = toe.point;
+    return whole;
 }
 
 Fmatrix lay(const Footing& foot, const Contact& contact, const Fvector& up, const Lay how)
