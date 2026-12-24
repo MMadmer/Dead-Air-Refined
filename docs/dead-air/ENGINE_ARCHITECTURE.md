@@ -298,7 +298,8 @@ answer with the same paths. **A flyer, a crawler and a driver are combinations o
 
 - `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by, how many nodes it may
   see - with the nodes of the way. The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph;
-  another space with nodes is another class, and what asks does not change. The air has none and is asked otherwise (below).
+  another space with nodes is another class, and what asks does not change. The air and the surfaces are made as somebody
+  goes there and are asked otherwise (below).
 - `Nav::Profile` is what a creature is to the ways: its space and the kinds of links it goes by (`nav_links` of its
   section; none unless it says so).
 - `Nav::Service` holds the questions (`GameFrame::paths`). A creature has one `Nav::Agent` for each thing it asks for: it
@@ -307,8 +308,9 @@ answer with the same paths. **A flyer, a crawler and a driver are combinations o
   creature goes by changes while somebody reads it, nobody waits, and a question asked anew or given up is answered to
   nobody. An agent's `Patience` says how long who found no way is not heard. What must have its way in this very call
   solves it itself and tells the service how it ended.
-- A path is `Nav::PathPoint`s: a place, its node, the speed's index and the up of a body there. `Nav::advance` goes along
-  it by a distance, `Nav::ahead` looks where a distance leads, `Nav::target_of` makes the `MotionTarget` of a step.
+- A path is `Nav::PathPoint`s: a place, its node, the speed's index, the up of a body there and how it is come to: on foot,
+  over a surface, by letting go. `Nav::advance` goes along it by a distance, `Nav::ahead` looks where a distance leads,
+  `Nav::target_of` makes the `MotionTarget` of a step, `Nav::up_at` says how a body leans between two points.
 - `Nav::Mover` takes the body there and answers where it came: `CGroundMover` is the character of the physics. Following
   a path and moving a body know nothing of each other.
 - `Nav::Crossing` is a body's place on a link by the time since it began. The line of a way ends where a link begins; the
@@ -338,6 +340,24 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
 `CFlightRoute` puts these together for what flies: the helicopter and the crows. While nothing stands between a flyer and
 its goal, while its way is not found yet and where there is none, it flies straight at the goal. The goal, the speeds and
 what scripts are told stay the flyer's own; nothing of a route is saved.
+
+**The surfaces** of a level (`Nav::SurfaceSpace`) are a graph of surfels for a body of one size, a ball that rides on what
+it is on. A surfel is a place on the collision with the way it looks there: floors, walls and ceilings are of one kind.
+
+- The level is counted in cells of 0.7 m, larger for a large body, and a cell holds at most one surfel for each of the six
+  ways a surface looks along the axes. One is where the body has room and is not inside of something. It is linked to those
+  in the 26 cells around it to which the ball gets without losing the surface: straight - over even ground, a gap narrower
+  than half the body, through the corner of a room - or over a bend: round the edge of a wall or a roof, round a sheet
+  without thickness, onto a step. It also knows what is under it, no deeper than 6 m, for who lets go.
+- They are kept in tiles of 32 cells a side (`Nav::SurfaceTile`), made when somebody first looks there. Those nobody has
+  looked at for the longest go when they outgrow their room. Two tiles come to the same on both sides of their border.
+- The ground stays the level's graph. `Nav::SurfaceFloor` is that graph to a crawler: a surfel that stands on a node of it is
+  where one leaves the ground or comes back to it, and over the ground itself nobody goes from surfel to surfel.
+- `Nav::SurfaceSearch` finds a way over both by what a creature likes (`Nav::SurfaceTaste`: what a metre of wall or of
+  ceiling is worth, how deep it lets itself fall). It goes over the ground alone while the ground leads there; when it does
+  not, or the creature climbs by choice, the surfaces along the ground are looked at too. A place above the ground belongs to
+  the node under it, and one the creature may not be at closes what is over it. The line is straight wherever an even
+  surface is whole around it, and the body leans over an edge.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a
