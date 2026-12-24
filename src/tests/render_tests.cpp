@@ -5,12 +5,21 @@
 // the places in a buffer and the sight of a lamp.
 
 #include "xrCore/xrCore.h"
+#include "Layers/Vulkan/Backend/ConstantCache.h"
+#include "Layers/Vulkan/Backend/ConstantNames.h"
+#include "Layers/Vulkan/Backend/SlotBindings.h"
+#include "Layers/Vulkan/Backend/StateManager/EditedState.h"
+#include "Layers/Vulkan/Core/descriptor_sets.h"
+#include "Layers/Vulkan/Core/memory_ranges.h"
+#include "Layers/Vulkan/Core/state_words.h"
+#include "Layers/Vulkan/Render/BoneSet.h"
 #include "Layers/Vulkan/Render/DrawRecord.h"
 #include "Layers/Vulkan/Render/LampSight.h"
 #include "Layers/Vulkan/Render/LeafGroup.h"
 #include "Layers/Vulkan/Render/RangeList.h"
 #include "Layers/Vulkan/Render/SectorVolume.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
+#include "Layers/Vulkan/Shader/gvk_shader.h"
 
 #include "check.h"
 
@@ -345,6 +354,636 @@ TEST(render, places_of_a_buffer_never_lie_over_each_other)
     while (!places.empty())
         give(next(u32(places.size())));
     CHECK(free.parts() == 1 && free.take(kSize) == 0, "what was given back whole is one part again");
+}
+
+TEST(render, ranges_of_device_memory_never_lie_over_each_other)
+{
+    using gvk::impl::MemoryRanges;
+    constexpr u32 kBlocks = 4;
+    constexpr u32 kGrains = 8192;
+    constexpr u64 kBytes = kGrains * MemoryRanges::kGrain;
+    MemoryRanges ranges;
+    u32 first[kBlocks];
+    for (u32 block = 0; block < kBlocks; ++block)
+        first[block] = ranges.Add(block, kBytes);
+    xr_vector<u8> taken(kBlocks * kGrains);
+    struct Taken
+    {
+        MemoryRanges::Place place;
+        u32 grains;
+    };
+    xr_vector<Taken> all;
+    u32 closed = kBlocks;
+    u32 seed = 54321;
+    const auto next = [&seed](u32 below) { return (seed = seed * 1664525u + 1013904223u) / 65536u % below; };
+    const auto give = [&](u32 index) {
+        const Taken t = all[index];
+        all[index] = all.back();
+        all.pop_back();
+        const auto block = taken.begin() + t.place.block * kGrains;
+        std::fill_n(block + t.place.offset / MemoryRanges::kGrain, t.grains, u8(0));
+        const bool whole = ranges.Give(t.place.range);
+        CHECK(whole == (std::find(block, block + kGrains, u8(1)) == block + kGrains), "a block is whole when nothing of it is taken");
+    };
+    // Whether a block has room, counted grain by grain.
+    const auto room = [&](u32 grains, u32 align) {
+        for (u32 block = 0; block < kBlocks; ++block)
+        {
+            if (block == closed)
+                continue;
+            // `from`: the first aligned grain of the free run the loop is in.
+            for (u32 at = 0, from = 0; at < kGrains; ++at)
+            {
+                if (taken[block * kGrains + at])
+                    from = (at + align) / align * align;
+                else if (at + 1 >= from + grains)
+                    return true;
+            }
+        }
+        return false;
+    };
+    for (u32 step = 0; step < 40000; ++step)
+    {
+        if (step % 5000 == 2500)
+        {
+            closed = next(kBlocks);
+            ranges.Close(first[closed]);
+        }
+        else if (step % 5000 == 4000)
+        {
+            ranges.Open(first[closed]);
+            closed = kBlocks;
+        }
+        if (!all.empty() && next(100) < 49)
+        {
+            give(next(u32(all.size())));
+            continue;
+        }
+        const u64 bytes = 1 + u64(next(8) ? next(20000) : next(600000));
+        const u64 alignment = 1ull << next(17);
+        const u32 grains = u32(MemoryRanges::Rounded(bytes) / MemoryRanges::kGrain);
+        Taken t{{}, grains};
+        if (!ranges.Take(bytes, alignment, t.place))
+        {
+            CHECK(!room(grains, u32(std::max<u64>(alignment / MemoryRanges::kGrain, 1))), "step %u: there is room for %llu bytes", step, bytes);
+            if (!all.empty())
+                give(next(u32(all.size())));
+            continue;
+        }
+        CHECK(t.place.block < kBlocks && t.place.block != closed && !(t.place.offset % alignment) &&
+                t.place.offset + grains * MemoryRanges::kGrain <= kBytes,
+            "step %u: block %u, offset %llu", step, t.place.block, t.place.offset);
+        const auto at = taken.begin() + t.place.block * kGrains + t.place.offset / MemoryRanges::kGrain;
+        CHECK(std::find(at, at + grains, u8(1)) == at + grains, "step %u: a range over another one", step);
+        std::fill_n(at, grains, u8(1));
+        all.push_back(t);
+    }
+    if (closed != kBlocks)
+        ranges.Open(first[closed]);
+    while (!all.empty())
+        give(next(u32(all.size())));
+    u32 whole = 0, parts = 0;
+    ranges.EachFree([&](u32, u64 offset, u64 size) {
+        ++parts;
+        whole += !offset && size == kBytes;
+    });
+    CHECK(parts == kBlocks && whole == kBlocks, "%u parts, %u of them whole blocks", parts, whole);
+    for (const u32 range : first)
+        ranges.Remove(range);
+    MemoryRanges::Place none;
+    CHECK(!ranges.Take(1, 1, none), "nothing is left of blocks that went");
+}
+
+TEST(render, a_set_found_by_its_contents_names_the_living)
+{
+    // The driver gives the handle that went last to the next object, and every object has a serial of its own.
+    constexpr u32 kObjects = 64, kItems = 3, kLayouts = 2;
+    xr_vector<u64> handles; // free ones
+    for (u64 handle = 4 * kObjects; handle; --handle)
+        handles.push_back(handle);
+    xr_map<u64, u32> serials; // of the objects behind the handles
+    u32 serial = 0;
+    struct Dead
+    {
+        u64 handle;
+        u64 frame;
+    };
+    xr_deque<Dead> dead;
+    xr_vector<u64> objects;
+    const auto make = [&] {
+        const u64 handle = handles.back();
+        handles.pop_back();
+        serials[handle] = ++serial;
+        return handle;
+    };
+    for (u32 i = 0; i < kObjects; ++i)
+        objects.push_back(make());
+
+    struct Written
+    {
+        u32 serials[kItems];
+        u32 layout;
+        u64 bound;
+    };
+    xr_vector<Written> sets;
+    gvk::impl::SetCache<u32, u32, u64> cache; // sets and layouts from 1
+    u32 seed = 777;
+    const auto next = [&seed](u32 below) { return (seed = seed * 1664525u + 1013904223u) / 65536u % below; };
+    u32 found = 0;
+    for (u64 frame = 1; frame <= 2000; ++frame)
+    {
+        while (!dead.empty() && dead.front().frame + gvk::impl::kHandleFrames <= frame)
+        {
+            handles.push_back(dead.front().handle);
+            dead.pop_front();
+        }
+        if (dead.size() < 2 * kObjects)
+        {
+            u64& object = objects[next(kObjects)];
+            dead.push_back({object, frame});
+            object = make();
+        }
+        for (u32 draw = 0; draw < 40; ++draw)
+        {
+            // Mostly the same few bindings, as a level's draws are.
+            const u32 base = next(4) ? next(8) : next(kObjects - kItems);
+            const u64 items[kItems] = {objects[base], objects[base + 1], objects[base + 2]};
+            const u32 layout = 1 + base % kLayouts;
+            const u64 key = (items[0] * 31 + items[1]) * 31 + items[2] % 7 + layout; // it collides now and then
+            bool write = false;
+            u32 set = cache.Find(key, layout, items, kItems, frame, write);
+            if (!set)
+            {
+                sets.push_back({{}, layout, 0});
+                set = u32(sets.size());
+                cache.Add(set, key, layout, items, kItems, frame);
+                write = true;
+            }
+            Written& w = sets[set - 1];
+            CHECK(w.layout == layout, "frame %llu: a set of another layout", frame);
+            if (write)
+            {
+                CHECK(!w.bound || w.bound + gvk::impl::kSetIdleFrames < frame, "frame %llu: a set is written that frame %llu bound", frame, w.bound);
+                for (u32 i = 0; i < kItems; ++i)
+                    w.serials[i] = serials[items[i]];
+            }
+            else
+                ++found;
+            for (u32 i = 0; i < kItems; ++i)
+                CHECK(w.serials[i] == serials[items[i]], "frame %llu: a set names a dead object", frame);
+            w.bound = frame;
+        }
+    }
+    CHECK(found > 2000 * 20, "%u of the draws found their set written", found);
+    CHECK(sets.size() < 2000 && sets.size() == cache.Size(), "%u sets", u32(sets.size()));
+}
+
+namespace
+{
+// The frame's memory and the slots of a context, as ConstantCache sees them.
+struct ConstantContext
+{
+    u64 frame = 1;
+    bool full = false;
+    u32 writes = 0;
+    u32 binds = 0;
+    xr_vector<u8> memory;
+    gvk::Constants bound[xray::render::ConstantLayout::kStages][xray::render::ConstantLayout::kSlots];
+
+    u64 Frame() const { return frame; }
+    bool WriteConstants(const void* data, u32 bytes, gvk::Constants& constants)
+    {
+        constants = {};
+        if (full)
+            return false;
+        ++writes;
+        constants = {frame, u32(memory.size()), bytes};
+        const u8* from = static_cast<const u8*>(data);
+        memory.insert(memory.end(), from, from + bytes);
+        return true;
+    }
+    void SetConstants(const gvk::ConstantBinding* bindings, u32 count)
+    {
+        binds += count;
+        for (u32 i = 0; i < count; ++i)
+            bound[u32(bindings[i].stage)][bindings[i].slot] = bindings[i].constants;
+    }
+    // What a shader of the stage reads there; -1 when it is zeros or the memory of a frame that ended.
+    int read(gvk::Stage stage, u32 slot) const
+    {
+        const gvk::Constants& at = bound[u32(stage)][slot];
+        int value = -1;
+        if (at.buffer == frame)
+            memcpy(&value, &memory[at.offset], sizeof(value));
+        return value;
+    }
+    void next_frame()
+    {
+        ++frame;
+        memory.clear();
+    }
+};
+} // namespace
+
+TEST(render, a_draw_reads_the_constants_set_last)
+{
+    using namespace xray::render;
+    using gvk::Stage;
+    ConstantValues shared(64), world(64), light(64);
+
+    // `shared` is read by two stages, `world` by the vertex shader of both tables, `light` by one pixel shader.
+    ConstantLayout first, second;
+    ConstantValues* bound[ConstantLayout::kStages][ConstantLayout::kSlots]{};
+    bound[u32(Stage::VS)][0] = bound[u32(Stage::PS)][2] = &shared;
+    bound[u32(Stage::VS)][1] = &world;
+    const xr_vector<ConstantValues*> of_first = first.build(bound);
+    bound[u32(Stage::PS)][2] = &light;
+    const xr_vector<ConstantValues*> of_second = second.build(bound);
+    CHECK(of_first.size() == 2 && of_second.size() == 3, "%zu and %zu distinct buffers", of_first.size(), of_second.size());
+    CHECK(first.index[u32(Stage::VS)][0] == first.index[u32(Stage::PS)][2], "one buffer in two slots");
+    CHECK(first.index[u32(Stage::CS)][0] == ConstantLayout::kNone, "a slot nobody fills");
+
+    ConstantContext context;
+    ConstantCache cache;
+    const auto use = [&cache](const ConstantLayout& layout, const xr_vector<ConstantValues*>& values) {
+        cache.use(&layout, [&](u32 i) { return values[i]; });
+    };
+    const auto set = [&cache](Stage stage, u32 slot, int value) {
+        cache.change(stage, slot, [&](ConstantValues& values) { values.update(0, &value, sizeof(value)); });
+    };
+
+    use(first, of_first);
+    set(Stage::VS, 0, 10);
+    set(Stage::VS, 1, 20);
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 0) == 10 && context.read(Stage::PS, 2) == 10 && context.read(Stage::VS, 1) == 20,
+        "the first draw");
+    CHECK(context.writes == 2 && context.binds == 3, "%u written, %u bound", context.writes, context.binds);
+
+    set(Stage::PS, 2, 10);
+    set(Stage::CS, 0, 99);
+    cache.flush(context);
+    CHECK(context.writes == 2 && context.binds == 3, "the same values: %u written, %u bound", context.writes, context.binds);
+
+    use(second, of_second);
+    set(Stage::PS, 2, 30);
+    cache.flush(context);
+    CHECK(context.read(Stage::PS, 2) == 30 && context.read(Stage::VS, 0) == 10 && context.writes == 3 && context.binds == 4,
+        "another table binds what differs: %u written, %u bound", context.writes, context.binds);
+
+    use(first, of_first);
+    cache.flush(context);
+    CHECK(context.read(Stage::PS, 2) == 10 && context.writes == 3 && context.binds == 5, "back to the first table");
+
+    context.next_frame();
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 0) == 10 && context.read(Stage::PS, 2) == 10 && context.read(Stage::VS, 1) == 20,
+        "a frame ended between two draws");
+
+    // `light` was written in the frame that ended: its table finds it there again.
+    use(second, of_second);
+    cache.flush(context);
+    CHECK(context.read(Stage::PS, 2) == 30, "a value of an older frame: %d", context.read(Stage::PS, 2));
+
+    context.full = true;
+    set(Stage::VS, 1, 21);
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 1) == -1, "no memory");
+    context.full = false;
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 1) == 21, "memory again: %d", context.read(Stage::VS, 1));
+
+    cache.forget();
+    std::fill(std::begin(context.bound[u32(Stage::VS)]), std::end(context.bound[u32(Stage::VS)]), gvk::Constants{});
+    set(Stage::VS, 1, 22);
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 1) == -1, "no table is in use");
+    use(second, of_second);
+    cache.flush(context);
+    CHECK(context.read(Stage::VS, 0) == 10 && context.read(Stage::VS, 1) == 21, "the context was cleared by another hand");
+}
+
+TEST(render, a_constant_is_found_by_its_name)
+{
+    using namespace xray::render;
+    static_assert(ConstantName("m_WVP") == ConstantName::of("m_WVP"), "a literal and a text have one number");
+    static_assert(ConstantName("m_WVP") != ConstantName("m_WV") && !ConstantName{});
+
+    const auto no_clash = [](u32 kept, u32 other) { CHECK(false, "constants %u and %u have one number", kept, other); };
+    for (const u32 count : {0u, 1u, 2u, 3u, 64u, 65u, 700u})
+    {
+        std::vector<ConstantName> table;
+        for (u32 i = 0; i < count; ++i)
+            table.push_back(ConstantName::of("da_constant_" + std::to_string(i)));
+        const auto name = [&](u32 i) { return table[i]; };
+        ConstantNames names;
+        names.build(count, name, no_clash);
+        for (u32 i = 0; i < count; ++i)
+            CHECK(names.find(table[i], name) == i, "constant %u of %u", i, count);
+        for (u32 i = count; i < count + 1000; ++i)
+            CHECK(names.find(ConstantName::of("da_constant_" + std::to_string(i)), name) == ConstantNames::kNone,
+                "%u constants answer for a name they lack", count);
+    }
+
+    // Of two constants of one name the first answers, and the table is told of the second.
+    const ConstantName twice[]{"eye_position", "timers", "eye_position"};
+    const auto name = [&](u32 i) { return twice[i]; };
+    u32 told = 0;
+    ConstantNames names;
+    names.build(3, name, [&](u32 kept, u32 other) { told += kept == 0 && other == 2 ? 1 : 100; });
+    CHECK(told == 1, "%u", told);
+    CHECK(names.find("eye_position", name) == 0 && names.find("timers", name) == 1);
+}
+
+TEST(render, a_stage_reads_what_its_slot_was_given_last)
+{
+    using namespace xray::render;
+    using gvk::Stage;
+    constexpr u32 kStages = u32(Stage::Count), kSlots = 32;
+    int objects[8]{}, foreign = 0;
+
+    // The slots of a context, and what a shader has to find in them. A slot nobody has named yet holds what another hand
+    // left there, and has to keep it.
+    int* context[kStages][kSlots];
+    int* wanted[kStages][kSlots];
+    const auto cleared_by_another_hand = [&] {
+        for (u32 stage = 0; stage < kStages; ++stage)
+        {
+            std::fill(std::begin(context[stage]), std::end(context[stage]), &foreign);
+            std::fill(std::begin(wanted[stage]), std::end(wanted[stage]), &foreign);
+        }
+    };
+    cleared_by_another_hand();
+
+    SlotBindings<int, kSlots> slots;
+    u32 calls = 0;
+    const auto flush = [&] {
+        calls = 0;
+        slots.flush([&](Stage stage, u32 first, u32 count, int* const* run) {
+            ++calls;
+            std::copy_n(run, count, context[u32(stage)] + first);
+        });
+    };
+    const auto set = [&](Stage stage, u32 slot, int* object) {
+        slots.set(stage, slot, object);
+        wanted[u32(stage)][slot] = object;
+    };
+
+    set(Stage::PS, 0, &objects[0]);
+    set(Stage::PS, 31, &objects[1]);
+    flush();
+    CHECK(calls == 2, "the unknown slots between two are not said: %u calls", calls);
+    for (u32 slot = 1; slot < 31; ++slot)
+        set(Stage::PS, slot, &objects[2]);
+    flush();
+    CHECK(calls == 1, "a run is one call: %u", calls);
+    set(Stage::PS, 3, &objects[3]);
+    set(Stage::PS, 9, nullptr);
+    flush();
+    CHECK(calls == 1, "two changes among known slots: %u calls", calls);
+    CHECK(slots.bound(Stage::PS) == ~(1u << 9) && !slots.bound(Stage::VS), "%08x bound", slots.bound(Stage::PS));
+    set(Stage::PS, 3, &objects[3]);
+    set(Stage::PS, 9, nullptr);
+    flush();
+    CHECK(!calls, "the same again: %u calls", calls);
+
+    slots.forget();
+    cleared_by_another_hand();
+    CHECK(!slots.holds(Stage::PS, 3, &objects[3]) && !slots.holds(Stage::PS, 9, nullptr), "nothing is known");
+    set(Stage::PS, 9, nullptr);
+    flush();
+    CHECK(calls == 1 && !context[u32(Stage::PS)][9], "null is said to a context nothing is known of");
+
+    tests::Random random{0x51D7};
+    for (u32 round = 0; round < 20000; ++round)
+    {
+        for (u32 change = random.below(6); change; --change)
+        {
+            const u32 pick = random.below(9);
+            set(Stage(random.below(kStages)), random.below(kSlots), pick < 8 ? &objects[pick] : nullptr);
+        }
+        if (!random.below(500))
+        {
+            slots.forget();
+            cleared_by_another_hand();
+        }
+        if (random.below(3))
+            continue;
+        flush();
+        CHECK(!memcmp(context, wanted, sizeof(context)), "round %u", round);
+    }
+}
+
+TEST(render, a_shader_reads_the_constants_its_code_names)
+{
+    namespace gs = gvk::shader;
+    // The ids of a module with two constant buffers, `10` of four members and `11` of two.
+    constexpr u32 kFloat = 1, kZero = 2, kTwo = 3, kDynamic = 4, kFirst = 10, kSecond = 11, kBound = 32;
+    constexpr u32 kDecorate = 71, kConstant = 43, kFunction = 54, kAccessChain = 65, kCopyObject = 83;
+    struct Module
+    {
+        std::vector<u32> words{0x07230203, 0x00010600, 0, kBound, 0};
+        void add(u32 op, std::initializer_list<u32> operands)
+        {
+            words.push_back(u32(operands.size() + 1) << 16 | op);
+            words.insert(words.end(), operands);
+        }
+    };
+    const auto read = [&](auto body) {
+        Module module;
+        gs::Reflection reflection;
+        for (const auto& [variable, members] : {std::pair{kFirst, 4u}, std::pair{kSecond, 2u}})
+        {
+            module.add(kDecorate, {variable, 33, 1000});
+            gs::Resource& resource = reflection.resources.emplace_back();
+            resource.count = 1;
+            resource.bindingWord = u32(module.words.size() - 1);
+            gs::ConstantBuffer& buffer = reflection.cbuffers.emplace_back();
+            buffer.resource = u32(reflection.resources.size() - 1);
+            buffer.members.resize(members);
+        }
+        module.add(kConstant, {kFloat, kZero, 0});
+        module.add(kConstant, {kFloat, kTwo, 2});
+        module.add(kFunction, {kFloat, 20, 0, 21});
+        body(module);
+        gs::MarkReadMembers(module.words.data(), module.words.size(), reflection);
+        u32 bits = 0, bit = 0;
+        for (const gs::ConstantBuffer& buffer : reflection.cbuffers)
+        {
+            for (const gs::Member& member : buffer.members)
+                bits |= u32(member.read) << bit++;
+        }
+        return bits;
+    };
+
+    CHECK(read([](Module&) {}) == 0, "nothing is read");
+    CHECK(read([](Module& m) { m.add(kAccessChain, {kFloat, 22, kFirst, kTwo}); }) == 0b000100, "one member");
+    CHECK(read([](Module& m) {
+        m.add(kAccessChain, {kFloat, 22, kFirst, kZero, kDynamic});
+        m.add(kAccessChain, {kFloat, 23, kSecond, kZero});
+    }) == 0b010001, "an element of an array, and a member of the other buffer");
+    CHECK(read([](Module& m) { m.add(kAccessChain, {kFloat, 22, kFirst, kDynamic}); }) == 0b001111,
+        "a member nobody can tell");
+    CHECK(read([](Module& m) { m.add(kAccessChain, {kFloat, 22, kSecond, kTwo}); }) == 0b110000, "a member that is not there");
+    CHECK(read([](Module& m) { m.add(kCopyObject, {kFloat, 22, kSecond}); }) == 0b110000, "the buffer goes elsewhere");
+    CHECK(read([](Module& m) { m.words.push_back(9u << 16 | kAccessChain); }) == 0b111111, "a module that breaks off");
+}
+
+TEST(render, two_descriptions_of_a_state_share_no_words)
+{
+    // Every field at the top of its range and next to it: no field reaches into another's bits.
+    std::vector<gvk::RasterizerDesc> raster(1, gvk::RasterizerDesc{gvk::FILL_SOLID, gvk::CULL_BACK});
+    const auto raster_with = [&](auto change) { raster.push_back(raster[0]); change(raster.back()); };
+    raster_with([](auto& d) { d.FillMode = gvk::FILL_WIREFRAME; });
+    raster_with([](auto& d) { d.CullMode = gvk::CULL_NONE; });
+    raster_with([](auto& d) { d.CullMode = gvk::CULL_FRONT; });
+    raster_with([](auto& d) { d.FrontCounterClockwise = TRUE; });
+    raster_with([](auto& d) { d.DepthClipEnable = TRUE; });
+    raster_with([](auto& d) { d.ScissorEnable = TRUE; });
+    raster_with([](auto& d) { d.MultisampleEnable = TRUE; });
+    raster_with([](auto& d) { d.AntialiasedLineEnable = TRUE; });
+    raster_with([](auto& d) { d.DepthBias = -1; });
+    raster_with([](auto& d) { d.DepthBiasClamp = 1.f; });
+    raster_with([](auto& d) { d.SlopeScaledDepthBias = 1.f; });
+
+    std::vector<gvk::DepthStencilDesc> depth(1);
+    const auto depth_with = [&](auto change) { depth.push_back(depth[0]); change(depth.back()); };
+    depth_with([](auto& d) { d.DepthEnable = TRUE; });
+    depth_with([](auto& d) { d.StencilEnable = TRUE; });
+    depth_with([](auto& d) { d.DepthWriteMask = gvk::DEPTH_WRITE_MASK_ALL; });
+    depth_with([](auto& d) { d.DepthFunc = gvk::COMPARISON_ALWAYS; });
+    depth_with([](auto& d) { d.DepthFunc = gvk::COMPARISON_NEVER; });
+    depth_with([](auto& d) { d.StencilReadMask = 0xff; });
+    depth_with([](auto& d) { d.StencilReadMask = 1; });
+    depth_with([](auto& d) { d.StencilWriteMask = 0xff; });
+    depth_with([](auto& d) { d.StencilWriteMask = 1; });
+    for (gvk::DepthStencilOpDesc gvk::DepthStencilDesc::*face :
+        {&gvk::DepthStencilDesc::FrontFace, &gvk::DepthStencilDesc::BackFace})
+    {
+        for (const gvk::StencilOp op : {gvk::STENCIL_OP_KEEP, gvk::STENCIL_OP_DECR})
+        {
+            depth_with([&](auto& d) { (d.*face).StencilFailOp = op; });
+            depth_with([&](auto& d) { (d.*face).StencilDepthFailOp = op; });
+            depth_with([&](auto& d) { (d.*face).StencilPassOp = op; });
+        }
+        depth_with([&](auto& d) { (d.*face).StencilFunc = gvk::COMPARISON_ALWAYS; });
+        depth_with([&](auto& d) { (d.*face).StencilFunc = gvk::COMPARISON_NEVER; });
+    }
+
+    std::vector<gvk::BlendDesc> blend(1);
+    const auto blend_with = [&](auto change) { blend.push_back(blend[0]); change(blend.back()); };
+    blend_with([](auto& d) { d.AlphaToCoverageEnable = TRUE; });
+    blend_with([](auto& d) { d.IndependentBlendEnable = TRUE; });
+    for (u32 i = 0; i < 8; ++i)
+    {
+        blend_with([i](auto& d) { d.RenderTarget[i].BlendEnable = TRUE; });
+        for (const gvk::Blend factor : {gvk::BLEND_ZERO, gvk::BLEND_INV_SRC1_ALPHA})
+        {
+            blend_with([&](auto& d) { d.RenderTarget[i].SrcBlend = factor; });
+            blend_with([&](auto& d) { d.RenderTarget[i].DestBlend = factor; });
+            blend_with([&](auto& d) { d.RenderTarget[i].SrcBlendAlpha = factor; });
+            blend_with([&](auto& d) { d.RenderTarget[i].DestBlendAlpha = factor; });
+        }
+        for (const gvk::BlendOp op : {gvk::BLEND_OP_ADD, gvk::BLEND_OP_MAX})
+        {
+            blend_with([&](auto& d) { d.RenderTarget[i].BlendOp = op; });
+            blend_with([&](auto& d) { d.RenderTarget[i].BlendOpAlpha = op; });
+        }
+        blend_with([i](auto& d) { d.RenderTarget[i].RenderTargetWriteMask = 1; });
+        blend_with([i](auto& d) { d.RenderTarget[i].RenderTargetWriteMask = gvk::COLOR_WRITE_ENABLE_ALL; });
+    }
+
+    const auto check = [](const auto& all, pcstr kind) {
+        for (size_t i = 0; i < all.size(); ++i)
+        {
+            for (size_t j = 0; j < all.size(); ++j)
+                CHECK((gvk::WordsOf(all[i]) == gvk::WordsOf(all[j])) == (i == j), "%s: %zu and %zu", kind, i, j);
+        }
+    };
+    check(raster, "rasterizer");
+    check(depth, "depth and stencil");
+    check(blend, "blend");
+}
+
+namespace
+{
+struct RasterObject
+{
+    gvk::RasterizerDesc made_of;
+    void GetDesc(gvk::RasterizerDesc* desc) const { *desc = made_of; }
+};
+
+// A device that keeps what it made and gives one object for one description.
+struct RasterDevice
+{
+    static inline std::vector<std::unique_ptr<RasterObject>> objects;
+    static inline u32 asked;
+
+    static void defaults(gvk::RasterizerDesc& desc) { desc = {gvk::FILL_SOLID, gvk::CULL_BACK}; }
+    static RasterObject* make(const gvk::RasterizerDesc& desc)
+    {
+        ++asked;
+        for (const auto& object : objects)
+        {
+            if (gvk::WordsOf(object->made_of) == gvk::WordsOf(desc))
+                return object.get();
+        }
+        return objects.emplace_back(std::make_unique<RasterObject>(RasterObject{desc})).get();
+    }
+};
+} // namespace
+
+TEST(render, a_state_changed_over_a_pass_lasts_until_the_next_pass)
+{
+    using namespace xray::render;
+    RasterDevice::objects.clear();
+    RasterDevice::asked = 0;
+
+    RasterObject* const one_sided = RasterDevice::make({gvk::FILL_SOLID, gvk::CULL_BACK});
+    RasterObject* const two_sided = RasterDevice::make({gvk::FILL_SOLID, gvk::CULL_NONE});
+
+    EditedState<RasterObject, gvk::RasterizerDesc, RasterDevice> state;
+    RasterObject* bound = nullptr;
+    CHECK(state.take(bound) && !bound, "nothing is set, and the context is told so");
+    CHECK(!state.take(bound), "it knows");
+
+    state.set(one_sided);
+    CHECK(state.take(bound) && bound == one_sided, "the pass's own");
+    state.set(one_sided);
+    CHECK(!state.take(bound), "the same pass");
+
+    state.put(state.desc().CullMode, gvk::CULL_NONE);
+    CHECK(state.take(bound) && bound == two_sided, "a change that makes another pass's state is that state");
+    CHECK(state.own_desc().CullMode == gvk::CULL_BACK, "the pass is what it was");
+
+    state.set(one_sided);
+    CHECK(state.take(bound) && bound == one_sided, "the pass set again drops the change");
+
+    state.put(state.desc().ScissorEnable, TRUE);
+    state.set(one_sided);
+    CHECK(!state.take(bound), "a change no draw saw");
+    CHECK(!state.desc().ScissorEnable, "leaves nothing behind");
+
+    state.put(state.desc().CullMode, gvk::CULL_NONE);
+    state.put(state.desc().CullMode, gvk::CULL_BACK);
+    CHECK(!state.take(bound) && bound == one_sided, "a change taken back");
+
+    const u32 asked = RasterDevice::asked;
+    for (u32 i = 0; i < 100; ++i)
+    {
+        state.set(i % 2 ? one_sided : two_sided);
+        state.put(state.desc().DepthBias, 100);
+        CHECK(state.take(bound) && bound->made_of.DepthBias == 100, "draw %u", i);
+        CHECK(bound->made_of.CullMode == (i % 2 ? gvk::CULL_BACK : gvk::CULL_NONE), "draw %u", i);
+    }
+    CHECK(RasterDevice::asked == asked + 2, "asked %u times for two states", RasterDevice::asked - asked);
+
+    state.touch();
+    CHECK(state.take(bound), "something bound with it is another");
+
+    state.forget();
+    CHECK(state.take(bound) && !bound, "the context was cleared by another hand");
+    CHECK(state.desc().CullMode == gvk::CULL_BACK && !state.desc().DepthBias, "from the defaults on");
 }
 
 TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)

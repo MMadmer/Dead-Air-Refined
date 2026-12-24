@@ -213,38 +213,60 @@ VkPrimitiveTopology ClassRepresentative(VkPrimitiveTopology topology)
     }
 }
 
-// Shader stages with their inputs relinked to the stage before them (semantic matching like Direct3D 11).
+// Shader stages with their inputs relinked to the stage before them (semantic matching like Direct3D 11), and their code
+// for as long as a pipeline is made of it.
 struct StageSet
 {
+    struct Code
+    {
+        std::vector<u32> relinked;
+        VkShaderModuleCreateInfo info{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+        VkShaderModule module = VK_NULL_HANDLE; // where a stage does not take the code itself
+        // Capture tools (RenderDoc, Nsight) show the engine's shader names.
+        std::string name;
+        VkDebugUtilsObjectNameInfoEXT label{VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT};
+    };
     VkPipelineShaderStageCreateInfo stages[5];
+    Code codes[5];
     u32 count = 0;
-    std::vector<VkShaderModule> temporary;
-    Device* device = nullptr;
+    Device* const device;
+    explicit StageSet(Device* d) : device(d) {}
+    StageSet(const StageSet&) = delete;
+    StageSet& operator=(const StageSet&) = delete;
     ~StageSet()
     {
-        for (VkShaderModule m : temporary)
-            g_vk.vkDestroyShaderModule(device->vk, m, nullptr);
+        for (const Code& code : codes)
+        {
+            if (code.module)
+                g_vk.vkDestroyShaderModule(device->vk, code.module, nullptr);
+        }
     }
     bool Add(Shader* shader, const Shader* producer)
     {
         if (!shader)
             return true;
+        Code& code = codes[count];
         VkPipelineShaderStageCreateInfo& s = stages[count++];
         s = VkPipelineShaderStageCreateInfo{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
         s.stage = VkStageOf(shader->stage);
-        s.module = shader->module;
         s.pName = shader->entry.c_str();
-        std::vector<u32> relinked;
-        if (producer && RelinkInputs(*producer, *shader, relinked))
+        const std::vector<u32>& words =
+            producer && RelinkInputs(*producer, *shader, code.relinked) ? code.relinked : shader->spirv;
+        code.info.codeSize = words.size() * 4;
+        code.info.pCode = words.data();
+        if (device->codeInStages)
+            s.pNext = &code.info;
+        else if (g_vk.vkCreateShaderModule(device->vk, &code.info, nullptr, &code.module) == VK_SUCCESS)
+            s.module = code.module;
+        else
+            return false;
+        if (device->debugUtils)
         {
-            VkShaderModuleCreateInfo info{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-            info.codeSize = relinked.size() * 4;
-            info.pCode = relinked.data();
-            VkShaderModule module = VK_NULL_HANDLE;
-            if (g_vk.vkCreateShaderModule(device->vk, &info, nullptr, &module) != VK_SUCCESS)
-                return false;
-            temporary.push_back(module);
-            s.module = module;
+            code.name = ShaderName(shader);
+            code.label.objectType = VK_OBJECT_TYPE_SHADER_MODULE;
+            code.label.pObjectName = code.name.c_str();
+            code.label.pNext = s.pNext;
+            s.pNext = &code.label;
         }
         return true;
     }
@@ -560,8 +582,7 @@ VkPipeline PipelineCache::Graphics(const GraphicsPipelineDesc& desc, u64 hash, c
 VkPipeline PipelineCache::CreateGraphics(const GraphicsPipelineDesc& d, const PipelineLayout* layout)
 {
     Device* dev = m_device;
-    StageSet stages;
-    stages.device = dev;
+    StageSet stages(dev);
     const Shader* chain[5] = {d.vs, d.hs, d.ds, d.gs, d.ps};
     for (const Shader* s : chain)
     {
@@ -724,8 +745,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
         prKey = Hash64(f, sizeof(f), prKey);
     }
     const VkPipeline preRaster = Library(m_preRaster, prKey, [&]() -> VkPipeline {
-        StageSet stages;
-        stages.device = dev;
+        StageSet stages(dev);
         const Shader* pre[4] = {d.vs, d.hs, d.ds, d.gs};
         for (const Shader* s : pre)
         {
@@ -777,8 +797,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
         fsKey = HashCombine(fsKey, SignatureHash(fragmentProducer));
     }
     const VkPipeline fragment = Library(m_fragment, fsKey, [&]() -> VkPipeline {
-        StageSet stages;
-        stages.device = dev;
+        StageSet stages(dev);
         if (d.ps && !stages.Add(d.ps, fragmentProducer))
             return VK_NULL_HANDLE;
         const PipelineLayout* partial = PartialLayout(layout, false);
@@ -989,11 +1008,11 @@ VkPipeline PipelineCache::Compute(Shader* cs, const PipelineLayout* layout)
         if (const auto it = m_pipelines.find(key); it != m_pipelines.end())
             return it->second;
     }
+    StageSet stages(m_device);
+    if (!stages.Add(cs, nullptr))
+        return VK_NULL_HANDLE;
     VkComputePipelineCreateInfo info{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
-    info.stage = VkPipelineShaderStageCreateInfo{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
-    info.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
-    info.stage.module = cs->module;
-    info.stage.pName = cs->entry.c_str();
+    info.stage = stages.stages[0];
     info.layout = layout->layout;
     const auto start = std::chrono::steady_clock::now();
     const std::string name = ShaderName(cs);

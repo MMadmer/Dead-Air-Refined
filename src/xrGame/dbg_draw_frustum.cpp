@@ -112,7 +112,6 @@ void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fv
 
     // RCache.set_CullMode	(CULL_NONE);
     GEnv.DRender->CacheSetCullMode(IDebugRender::cmNONE);
-    GEnv.DRender->SetAmbient(0xffffffff);
 
     Fvector _F[4];
     _F[0].mad(COP, ProjDirs[0], _FAR);
@@ -135,6 +134,5 @@ void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fv
 
     // RCache.set_CullMode			(CULL_CCW);
     GEnv.DRender->CacheSetCullMode(IDebugRender::cmCCW);
-    GEnv.DRender->SetAmbient(0);
 }
 #endif

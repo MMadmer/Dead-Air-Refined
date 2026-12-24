@@ -361,8 +361,8 @@ void dxUIRender::Flush()
         RCache.set_Shader(state.shader._get());
         if (run.key.alone)
         {
-            RCache.set_c(ui_rect_name(), state.rect);
-            RCache.set_c(ui_uv_name(), state.uv);
+            RCache.set_c(kUiRect, state.rect);
+            RCache.set_c(kUiUv, state.uv);
         }
         DrawRun(run);
     }

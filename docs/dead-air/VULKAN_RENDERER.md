@@ -80,9 +80,11 @@ renderers are removed. The documents of its features are in `render-features/`.
   (`DeviceCreateInfo::presentQueues`) and one for the loading screen's presenter (`DeviceCreateInfo::loadingQueue`).
   Creation-time uploads go through the transfer queue. The compute queue carries AMD FSR frame generation; the
   engine's own compute passes run on the graphics queue (section 9).
-- **Frames.** One timeline semaphore; three frames in flight (`kFramesInFlight`). Pools, upload pages,
+- **Frames.** One timeline semaphore; three frames in flight (`kFramesInFlight`). Pools, frame memory,
   dynamic buffer versions and deferred releases are tagged with the frame and recycled when its value
-  completed.
+  completed. A frame ends at a present; a long run without one (a level load, a bake) ends one for want of memory
+  (`EndFrameIfLong`), never while a command list is recorded or waits to be executed (`Device::HoldFrame`), and what it
+  wrote stays readable through the next frame, for a draw whose data was written just before.
 - **Command recording.** The immediate context records one command buffer, submitted at the engine's
   event query (its throttle point, so the GPU gets the frame's start early) and at Present. Deferred
   contexts record their own command buffers on the renderer's worker threads (sun cascades, rain, HUD
@@ -113,7 +115,9 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **State.** Dynamic rendering (a target change ends the rendering, clears fold into load operations),
   extended dynamic state 1-3 and dynamic vertex input where present (`-vk_no_eds3`,
   `-vk_no_vertex_input`), so the pipeline key is the shaders, the attachment formats and the topology
-  class. Pipelines are built through graphics pipeline libraries with fast linking (`-vk_no_gpl` for
+  class. A shader object holds its code and no shader module: a pipeline's stage takes the code itself
+  (`VK_KHR_maintenance5`; without it a module lives as long as the pipeline is being made). Pipelines are built
+  through graphics pipeline libraries with fast linking (`-vk_no_gpl` for
   whole pipelines) and persist in `appdata/shaders_cache_grizzly/r6/pipelines.bin` (written as a level's precache
   ends and at shutdown, 1.6.2). The pipeline prewarm (1.6.2, `vk_prewarm.cpp`) journals every graphics pipeline
   by content in `r6/pipelines.journal` (the shaders' content hashes, the descriptions of the input layout,
@@ -132,11 +136,37 @@ renderers are removed. The documents of its features are in `render-features/`.
   A rate image going away keeps the rendering (it stays attached, the combiner ignores it): a lamp's
   stencil mask and its light pass used to end and begin one twice per lamp.
 - **Bindings.** One descriptor set per shader stage, written through an update template; constant
-  buffers are dynamic uniform buffers, so a new version of a buffer only moves an offset. Sets with the
-  same contents are reused across frames: a context keeps them by content until a view, sampler, buffer or
-  acceleration structure is released (`Device::descriptorEpoch`) or 16384 are kept; their pools then wait for
-  the frames that bound them and are reset for the next sets. Null descriptors (`VK_EXT_robustness2`) stand
-  in for unbound slots.
+  buffers are dynamic uniform buffers over the frame's memory, so constants written again only move an offset. Sets with the
+  same contents are reused across frames: a context finds them by content (`descriptor_sets.h`), and what is released
+  meanwhile costs the other sets nothing. The handle of a dead view, sampler, buffer or acceleration structure is
+  destroyed 62 frames after the card was done with it (`Device::DestroyLate`; its memory goes back at once), and a set
+  nobody asked for in 60 frames is written anew before it is bound, so a set never names a new object that the driver
+  gave an old handle. Such idle sets also take the next contents of their layout: a context holds about as many as it
+  used in the last second. Null descriptors (`VK_EXT_robustness2`) stand in for unbound slots.
+  What a stage reads stays in its slots from work to work and nothing has to be let go of before it is written: a view
+  whose resource the same draw or dispatch writes reads as null there, and the next work reads it again. The backend
+  keeps one record of the slots of a list (`SlotBindings.h`), whoever filled them - a pass's texture list, a view set by
+  hand (`CBackend::set_Resource`), the samplers of a state object - and tells the context right before a draw or a
+  dispatch what changed since the last one. A texture list lets go of the slots of the list before it that it does not name;
+  a view set by hand stays until its slot is set again. A texture whose view changes (streaming, a slice, a season) moves
+  `CTexture::view_epoch`, by which a list bound again knows to look.
+- **Fixed states.** A blend, depth or rasterizer state is an object the device makes once for a description and keeps; its
+  key is the description packed into a few words (`state_words.h`). A pass brings its three objects, and what the renderer
+  changes over them for some draws (a cull mode, a stencil, a write mask, the depth bias of shadow casters) lasts until the
+  next pass (`CStateManager`, `EditedState.h`). A changed description becomes an object right before the draw; a context
+  remembers the objects of its last changes, so the same change made again takes no lock.
+- **Constants.** A constant buffer is no object of the device: `Context::WriteConstants` copies the values into the frame's
+  memory and `SetConstants` binds ranges of it, any number of slots and stages in one command. The renderer keeps the
+  values of a shader's buffer per context (`ConstantValues`; buffers of one name and layout are one, whatever shaders
+  name them) and a backend's `ConstantCache` knows which buffers of the pass changed and what each slot has: right before a
+  draw or a dispatch it writes what changed, or what was written in a frame that has ended (`Context::Frame`), and binds the
+  slots that differ. A value set again to what it is costs a comparison (`-cb_nocache` writes it anyway, to tell wrong values
+  from a missed change). `set_c("name", ...)` looks nothing up by text: the literal is a number (`ConstantName`) in the
+  compiled program and the table of a pass has a hash of its names, made while its shaders load (`ConstantNames`). A name
+  known only at run time is made with `ConstantName::of`, while loading and never in a frame.
+  The table of a pass holds the constants its code reads and no others: the headers a shader includes declare dozens, the
+  module says which of them any instruction names (`MarkReadMembers`), and the setups of the rest (time, weather, fog,
+  matrices) never run for it. A constant that is declared and not read is as missing as one that is not declared.
 - **Hazards.** Per-subresource layout and access tracking (synchronization2). Each barrier carries the
   last writer's stages as its source and the consumer's as its destination; buffer hazards of a batch
   merge into one memory barrier. A barrier inside a rendering ends it (LOAD keeps the contents). A deferred
@@ -155,8 +185,14 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **Waits.** A wait that fails completes nothing: only a value the GPU signalled frees what it guarded, a lost device is
   reported from the wait that met it.
 - **Memory.** Own allocator with dedicated allocations for render targets; dynamic data in resizable
-  BAR memory where available (`-vk_no_rebar`). Blocks of 64 MB, a request placed in the smallest free range that
-  holds it (best fit: the large ranges stay whole for the large resources); what holds the memory is section 13.
+  BAR memory where available (`-vk_no_rebar`). Blocks of 64 MB; the blocks of one memory type and one kind of contents
+  are a pool. Its free ranges hang in bins by size (`memory_ranges.h`, whole grains of 256 bytes), and a request takes
+  the tightest range of the first bin with room, so the large ranges stay whole for the large resources and a search
+  does not grow with the blocks. The driver is asked for a block, and given it back, outside the allocator's lock: only
+  a thread that found no room in the same pool waits for it. What a context writes for one frame (constants, tables,
+  staging copies) lies in host-visible buffers of 32 MB that every context shares: it takes a piece of 512 KB or more,
+  tagged with the frame, and fills it from the start. The buffers stay from frame to frame, so a descriptor set that
+  names one does too; one nothing has used for 600 frames goes back to the driver. What holds the memory is section 13.
 - **Native API (`vk_api.h`).** Indirect draws with a GPU count, variable rate shading,
   persistent staging pointers, video memory budget, and the image/command buffer
   handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).
@@ -483,12 +519,11 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
   builds and compacting copies are ordered by barriers (`gvk::AccelBarrier`), the skinned vertices and the vegetation's
   tables, which the device writes, go to their read state before every pass (`da_rt_require_geometry`), the scene's
   textures go to their read layout when they changed (`gvk::RequireRead`, `TextureWriteGeneration`).
-  A section takes the frame's render targets off while it runs and puts them back: the passes read the depth the
-  frame still has bound as its depth target, and an input that is also bound for output reads as null (the
-  occlusion then took every pixel for sky and traced nothing).
+  A section leaves the frame's render targets where they are: a dispatch ends the rendering, and the depth it reads
+  goes back to being the depth target at the next draw.
 - **Objects.** Every acceleration structure in a buffer of its own (256-byte aligned, as the scratch), compacted
   sizes through a query pool, the empty scene a built top level without instances, frame data (instances,
-  per-frame tables) in the context's upload pages by address. Vertex and index buffers carry the
+  per-frame tables) in the context's frame memory by address. Vertex and index buffers carry the
   build-input and storage usages, so the level's own buffers feed the builds and the bindless slots as they are.
 - **The passes' own shapes** (raytracing.md 3.3, 3.5, 3.6, 3.9, 3.15, 3.16): the filters' guide (`rt/rt_guide.hlsl`),
   the occlusion traced on one pixel of each 2x2 block on High and Ultra and rebuilt by `rt/rt_ao_temporal.hlsl`, its

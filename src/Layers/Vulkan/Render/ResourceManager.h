@@ -144,7 +144,7 @@ private:
     ByContent<SGeometry> v_geoms;
     xr_vector<R_constant_table*> v_constant_tables;
 
-    xr_vector<CConstantBuffer*> v_constant_buffer[R__NUM_CONTEXTS];
+    xr_vector<CConstantBuffer*> v_constant_buffer;
     xr_vector<SInputSignature*> v_input_signature;
 
     // lists
@@ -195,8 +195,8 @@ public:
     R_constant_table* _CreateConstantTable(R_constant_table& C);
     void _DeleteConstantTable(const R_constant_table* C);
 
-    CConstantBuffer* _CreateConstantBuffer(u32 context_id, const gvk::shader::ConstantBuffer& table, u32 kind);
-    void _DeleteConstantBuffer(u32 context_id, const CConstantBuffer* pBuffer);
+    CConstantBuffer* _CreateConstantBuffer(const gvk::shader::ConstantBuffer& table, u32 kind);
+    void _DeleteConstantBuffer(const CConstantBuffer* pBuffer);
 
     // container is a vertex shader's container v2.
     SInputSignature* _CreateInputSignature(const void* container, size_t size);

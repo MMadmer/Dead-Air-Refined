@@ -402,8 +402,8 @@ void FreeBindless(gvk::Device* device, UINT index, UINT count); // reusable afte
 void SetComputePushConstants(gvk::Context* context, const void* data, UINT size);
 
 // Keeps the compute shader, the first `srvs` shader resources, the first `uavs` unordered access views, constant
-// buffer 0, samplers 0-3 and the output merger's targets of `context`; RestoreComputeSection binds them again.
-// Sections nest. Unlike Get* calls, neither waits for the recording thread.
+// buffer 0 and samplers 0-3 of `context`; RestoreComputeSection binds them again.
+// Sections nest. Neither call waits for the recording thread.
 void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs);
 void RestoreComputeSection(gvk::Context* context);
 

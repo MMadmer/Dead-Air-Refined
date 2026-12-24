@@ -72,10 +72,6 @@ void CFluidEmitters::RenderVelocity(const CFluidData& FluidData)
 
 void CFluidEmitters::ApplyDensity(const CEmitter& Emitter)
 {
-    static shared_str strImpulseSize{ "size" };
-    static shared_str strImpulseCenter{ "center" };
-    static shared_str strSplatColor{ "splatColor" };
-
     // Draw gaussian ball of color
     RCache.set_Element(m_EmitterTechnique[ET_SimpleGausian]);
 
@@ -103,9 +99,9 @@ void CFluidEmitters::ApplyDensity(const CEmitter& Emitter)
     Fvector4 center;
     center.set(Emitter.m_vPosition.x, Emitter.m_vPosition.y, Emitter.m_vPosition.z, 0);
 
-    RCache.set_c(strImpulseSize, fRadius);
-    RCache.set_c(strSplatColor, color);
-    RCache.set_c(strImpulseCenter, center);
+    RCache.set_c("size", fRadius);
+    RCache.set_c("splatColor", color);
+    RCache.set_c("center", center);
 
     m_pGrid->DrawSlices();
 }
@@ -114,10 +110,6 @@ void CFluidEmitters::ApplyDensity(const CEmitter& Emitter)
 static float lilrand() { return Random.randFs(2.5f); }
 void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
 {
-    static shared_str strImpulseSize{ "size" };
-    static shared_str strImpulseCenter{ "center" };
-    static shared_str strSplatColor{ "splatColor" };
-
     // Draw gaussian ball of velocity
     RCache.set_Element(m_EmitterTechnique[ET_SimpleGausian]);
 
@@ -137,17 +129,17 @@ void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
         break;
     }
 
-    RCache.set_c(strImpulseSize, fRadius);
+    RCache.set_c("size", fRadius);
 
     // Color in this case is the initial velocity given to the emitted smoke
     Fvector4 color;
     color.set(FlowVelocity.x, FlowVelocity.y, FlowVelocity.z, 0);
-    RCache.set_c(strSplatColor, color);
+    RCache.set_c("splatColor", color);
 
     Fvector4 center;
     center.set(
         Emitter.m_vPosition.x + lilrand(), Emitter.m_vPosition.y + lilrand(), Emitter.m_vPosition.z + lilrand(), 0);
-    RCache.set_c(strImpulseCenter, center);
+    RCache.set_c("center", center);
 
     m_pGrid->DrawSlices();
 }

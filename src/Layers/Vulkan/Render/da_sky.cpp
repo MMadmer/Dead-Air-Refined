@@ -204,7 +204,6 @@ void sky_dispatch(CBackend& cmd, SkyElement element, gvk::UnorderedAccessView* c
     ctx->CSSetUnorderedAccessViews(0, outputs, out, initial);
     cmd.Compute(x, y, z);
     ctx->CSSetUnorderedAccessViews(0, outputs, none, initial);
-    cmd.clear_CS_resources();
 }
 
 // The model's table (DA_SKY_MODEL_SIZE of da_sky_model.h), by way of the light the air scatters more than once.

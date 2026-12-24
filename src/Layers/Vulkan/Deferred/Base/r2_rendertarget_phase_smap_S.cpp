@@ -12,8 +12,6 @@ void CRenderTarget::phase_smap_spot_clear(CBackend& cmd_list)
         rt_smap_depth
     );
     cmd_list.ClearZB(rt_smap_depth, 1.0f);
-
-    HW.get_context(CHW::IMM_CTX_ID)->ClearState();
 }
 
 void CRenderTarget::phase_smap_spot(CBackend& cmd_list, light* L)
