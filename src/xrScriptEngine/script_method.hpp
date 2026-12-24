@@ -40,6 +40,10 @@ public:
     // looked at there and answers false.
     bool known_native(const luabind::wrap_base& object, const std::type_info& own_class) const;
 
+    // Puts what the call through the scripts calls on the stack of the object's virtual machine, and the object as its
+    // first argument. Throws luabind::unresolved_name when there is nothing to call.
+    void push(const luabind::wrap_base& object) const;
+
     // A virtual machine was made, luabind is open in it and it has run no script yet.
     static void on_new_machine(lua_State* L);
 };

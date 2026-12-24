@@ -205,7 +205,7 @@ void CGamePersistent::WeathersUpdate()
                     pos.z = _sin(angle);
                     pos.normalize().mul(ch.get_rnd_sound_dist()).add(Device.vCameraPosition);
                     pos.y += 10.f;
-                    snd.play_at_pos(nullptr, pos);
+                    snd.play_at_pos(nullptr, pos, sm_OpenAir);
 
 #ifdef DEBUG
                     if (!snd._handle() && !Engine.Sound.IsSoundEnabled())
@@ -231,7 +231,7 @@ void CGamePersistent::WeathersUpdate()
                     pos.add(Device.vCameraPosition, eff->offset);
                     ambient_particles->play_at_pos(pos);
                     if (eff->sound._handle())
-                        eff->sound.play_at_pos(nullptr, pos);
+                        eff->sound.play_at_pos(nullptr, pos, sm_OpenAir);
 
                     // An effect that blows: a ring over the plants from where it goes off, and air that moves its way
                     // while it lasts.

@@ -4,8 +4,8 @@
 #include "Prof.h"
 
 #include "Cpu.h"
+#include "Platform/Thread.h"
 #include "Threading/ScopeLock.hpp"
-#include "Threading/ThreadUtil.h"
 
 #include <algorithm>
 #include <array>
@@ -60,7 +60,7 @@ struct Writer
         }
         ring->taken = true;
         ring->first = ring->head.load(std::memory_order_relaxed);
-        ring->thread = Threading::GetCurrentThreadName();
+        ring->thread = Platform::thread_name().c_str();
     }
 
     ~Writer()
@@ -69,6 +69,9 @@ struct Writer
             return;
         ScopeLock lock(&s_lock);
         ring->taken = false;
+        // The ring may already be another thread's when a destructor of this one still has a zone.
+        ring = nullptr;
+        refused = true;
     }
 };
 

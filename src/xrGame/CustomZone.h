@@ -61,8 +61,6 @@ public:
     bool feel_touch_on_contact(IGameObject* O) override;
 
     float effective_radius(float nearest_shape_radius);
-    void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return true; }
     void OnEvent(const GameEvent& event) override;
 
     float GetMaxPower() { return m_fMaxPower; }
@@ -114,6 +112,8 @@ protected:
     };
 
     u32 m_owner_id;
+    ObjectWatch m_owner; // by his id: he may come after the zone
+    void OwnerGone(IGameObject*) { m_owner_id = u32(-1); }
     u32 m_ttl;
     Flags32 m_zone_flags;
     bool m_useExtraLight;
@@ -290,6 +290,9 @@ protected:
 
     //для визуализации зоны
     virtual void PlayIdleParticles(bool bIdleLight = true);
+    // A sound of the zone itself; it goes with one that wanders.
+    void PlayHere(ref_sound& sound, u32 flags = 0);
+    virtual bool Wanders() const { return false; }
     virtual void StopIdleParticles(bool bIdleLight = true);
     void PlayAccumParticles();
     void PlayAwakingParticles();

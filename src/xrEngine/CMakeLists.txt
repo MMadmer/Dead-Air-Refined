@@ -28,6 +28,7 @@ target_sources_grouped(
     Frame/FrameSchedule.h
     Frame/FrameSystems.cpp
     Frame/FrameSystems.h
+    Frame/SpareTime.h
     Frame/WorkQueue.cpp
     Frame/WorkQueue.h
 )
@@ -46,6 +47,14 @@ target_sources_grouped(
     Profile/Trace.h
     Profile/TuningTool.cpp
     Profile/TuningTool.h
+)
+
+target_sources_grouped(
+    TARGET xrEngine
+    NAME "Engine\\Load"
+    FILES
+    Load/LoadGraph.cpp
+    Load/LoadGraph.h
 )
 
 target_sources_grouped(
@@ -236,8 +245,10 @@ target_sources_grouped(
     NAME "Engine\\Game API\\Environment\\Effects"
     FILES
     Rain.cpp
+    RainSound.cpp
     WindVegSound.cpp
     Rain.h
+    RainSound.h
     WindVegSound.h
     thunderbolt.cpp
     thunderbolt.h
@@ -322,7 +333,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "General"
     FILES
-    AccessibilityShortcuts.hpp
     defines.cpp
     defines.h
     embedded_resources_management.h

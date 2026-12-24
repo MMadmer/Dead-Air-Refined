@@ -66,8 +66,6 @@ void CZombie::reinit()
 {
     inherited::reinit();
 
-    Bones.Reset();
-
     time_dead_start = 0;
     last_hit_frame = 0;
     time_resurrect = 0;
@@ -86,36 +84,10 @@ void CZombie::reload(LPCSTR section)
     com_man().ta_fill_data(anim_triple_death[3], "fake_death_3_0", "fake_death_3_1", "fake_death_3_2", true, false);
 }
 
-void CZombie::BoneCallback(CBoneInstance* B)
-{
-    CZombie* this_class = static_cast<CZombie*>(B->callback_param());
-
-    this_class->Bones.Update(B, Device.dwTimeGlobal);
-}
-
-void CZombie::vfAssignBones()
-{
-    // Установка callback на кости
-    bone_spine = &smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(
-        smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_spine"));
-    bone_head = &smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(
-        smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head"));
-
-    // Bones settings
-    Bones.Reset();
-    Bones.AddBone(bone_spine, AXIS_Z);
-    Bones.AddBone(bone_spine, AXIS_Y);
-    Bones.AddBone(bone_spine, AXIS_X);
-    Bones.AddBone(bone_head, AXIS_Z);
-    Bones.AddBone(bone_head, AXIS_Y);
-}
-
 bool CZombie::net_Spawn(CSE_Abstract* DC)
 {
     if (!inherited::net_Spawn(DC))
         return (FALSE);
-
-    vfAssignBones();
 
     return (TRUE);
 }

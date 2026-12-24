@@ -19,8 +19,14 @@ CCarWeapon::CCarWeapon(CPhysicsShellHolder* obj) : m_object(obj)
             .slack = PI,
         });
     m_mount.hold();
+    // The barrel is aimed, whatever the bodies of its bones do.
+    for (const u16 aimed : {bone("rotate_x_bone"), bone("rotate_y_bone")})
+    {
+        CBoneInstance& instance = K->LL_GetBoneInstance(aimed);
+        instance.link_body(instance.body(), BodyLink::Carried);
+    }
 
-    LoadGun(pUserData->r_string(definition, "wpn_section"));
+    LoadGun(pUserData->r_string(definition, "wpn_section"), m_mount);
     if (m_gun_def->flashes)
         Light_Create();
     m_drops_shells = false;

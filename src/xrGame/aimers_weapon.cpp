@@ -17,13 +17,15 @@
 
 using aimers::weapon;
 
-weapon::weapon(CGameObject* object, LPCSTR animation_id, bool animation_start, Fvector const& target, LPCSTR bone0,
-    LPCSTR bone1, LPCSTR weapon_bone0, LPCSTR weapon_bone1, CWeapon const& weapon)
+weapon::weapon(CGameObject* object, LPCSTR animation_id, bool animation_start, Fvector const& target,
+    shared_str const& bone0, shared_str const& bone1, shared_str const& weapon_bone0, shared_str const& weapon_bone1,
+    CWeapon const& weapon)
     : inherited(object, animation_id, animation_start, target), m_weapon(weapon)
 {
-    LPCSTR bones[4] = {bone0, bone1, weapon_bone0, weapon_bone1};
-    for (u32 i = 0; i < 4; ++i)
-        m_bones_ids[i] = m_kinematics.LL_BoneID(bones[i]);
+    m_bones_ids[bone_id0] = m_kinematics.LL_BoneID(bone0);
+    m_bones_ids[bone_id1] = m_kinematics.LL_BoneID(bone1);
+    m_bones_ids[weapon_bone_id0] = m_kinematics.LL_BoneID(weapon_bone0);
+    m_bones_ids[weapon_bone_id1] = m_kinematics.LL_BoneID(weapon_bone1);
 
     CBoneData const& bone_data = m_kinematics.LL_GetData(m_bones_ids[weapon_bone_id0]);
     m_bones_ids[parent_weapon_bone_id0] = bone_data.GetParentID();
@@ -40,14 +42,8 @@ weapon::weapon(CGameObject* object, LPCSTR animation_id, bool animation_start, F
     bone_0.setXYZ(angles);
     VERIFY(_valid(bone_0));
 
-    CBoneInstance& bone = m_kinematics.LL_GetBoneInstance(m_bones_ids[bone_id0]);
-    BoneCallback const& old_callback = bone.callback();
-    void* old_callback_param = bone.callback_param();
-    bone.set_callback(bctCustom, &callback, &bone_0);
-
+    turn_bone(m_bones_ids[bone_id0], bone_0);
     compute_bone(bone_id1);
-
-    bone.set_callback(bctCustom, old_callback, old_callback_param);
 }
 
 void weapon::compute_bone(u32 const bone_id)

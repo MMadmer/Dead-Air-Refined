@@ -1,0 +1,6 @@
+broken                               1.0000 +- 0.0000
+broken_after                         0.8667 +- 0.0500
+parts                                1.0000 +- 0.0000
+part_height_0                        0.0290 +- 0.1500
+trunk_height                         0.1990 +- 0.1000
+trace 24b15ebb5c411bbd

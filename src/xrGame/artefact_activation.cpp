@@ -7,6 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 #include "StdAfx.h"
 #include "artefact_activation.h"
+#include "carried_sounds.h"
 
 #include "xrPhysics/PhysicsShell.h"
 #include "PhysicsShellHolder.h"
@@ -128,6 +129,7 @@ void SArtefactActivation::ChangeEffects()
     {
         m_snd.create(state_def.m_snd.c_str(), st_Effect, sg_SourceType);
         m_snd.play_at_pos(m_af, m_af->Position());
+        carry_sound(m_snd, *m_af);
     };
 
     m_light->set_range(state_def.m_light_range);
@@ -151,9 +153,6 @@ void SArtefactActivation::ChangeEffects()
 void SArtefactActivation::UpdateEffects()
 {
     VERIFY(!physics_world()->Processing());
-    if (m_snd._feedback())
-        m_snd.set_position(m_af->Position());
-
     m_light->set_position(m_af->Position());
 }
 

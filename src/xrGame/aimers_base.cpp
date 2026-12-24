@@ -26,20 +26,16 @@ base::base(CGameObject* object, LPCSTR animation_id, bool animation_start, Fvect
         m_start_transform = controller->start_transform();
 
     VERIFY(_valid(m_start_transform));
+
+    // While a movement by a motion begins, the root stands where the object does.
+    if (m_animation_start && controller && controller->IsBlending())
+        m_layers.push_back({.bone = m_kinematics.LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace});
 }
 
-void base::callback(CBoneInstance* bone)
+void base::turn_bone(u16 const bone, Fmatrix const& turn)
 {
-    VERIFY(bone);
-
-    Fmatrix* rotation = static_cast<Fmatrix*>(bone->callback_param());
-    VERIFY(rotation);
-    VERIFY2(_valid(*rotation), "base::callback[rotation] ");
-
-    Fvector position = bone->mTransform.c;
-    bone->mTransform.mulA_43(*rotation);
-    bone->mTransform.c = position;
-    VERIFY2(_valid(bone->mTransform), "base::callback ");
+    VERIFY(_valid(turn));
+    m_layers.push_back({.bone = bone, .kind = poses::LayerKind::ModelTurn, .value = turn});
 }
 
 void base::aim_at_position(

@@ -14,8 +14,12 @@ target_sources_grouped(
     Animation/Motion.hpp
     Animation/AnimationBlendSettings.hpp
     Animation/SkeletonMotionDefs.hpp
+    Animation/Limbs.cpp
+    Animation/Limbs.h
     Animation/LoopSeam.cpp
     Animation/LoopSeam.h
+    Animation/PoseLayers.cpp
+    Animation/PoseLayers.h
     Animation/PosePhase.cpp
     Animation/PosePhase.h
     Animation/SkeletonMotions.cpp
@@ -31,7 +35,6 @@ target_sources_grouped(
     ../Common/FSMacros.hpp
     ../Common/LevelGameDef.h
     ../Common/Noncopyable.hpp
-    ../Common/Platform.hpp
 )
 
 target_sources_grouped(
@@ -132,7 +135,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Debug core"
     FILES
-    Debug/CrashReport.cpp
     Debug/CrashReport.h
     Hitches.cpp
     Hitches.h
@@ -147,7 +149,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Debug core\\StackTrace"
     FILES
-    Debug/StackTrace.cpp
     Debug/StackTrace.h
 )
 
@@ -176,6 +177,8 @@ target_sources_grouped(
     FS.cpp
     FS.h
     FS_internal.h
+    DiskFiles.cpp
+    DiskFiles.h
     FileIndex.cpp
     FileIndex.h
     LocatorAPI.cpp
@@ -234,9 +237,49 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Platform"
     FILES
+    Platform/Fault.h
     Platform/File.cpp
     Platform/File.h
+    Platform/Library.h
+    Platform/Memory.h
+    Platform/Shortcuts.h
+    Platform/System.h
+    Platform/Thread.h
 )
+
+# The system's side of it. A file of its own each: the system's headers and macros stay in it.
+if (WIN32)
+    set(XRAY_PLATFORM_SOURCES
+        Platform/Windows/CrashReport.cpp
+        Platform/Windows/Fault.cpp
+        Platform/Windows/File.cpp
+        Platform/Windows/Headers.h
+        Platform/Windows/Library.cpp
+        Platform/Windows/Memory.cpp
+        Platform/Windows/Shortcuts.cpp
+        Platform/Windows/StackTrace.cpp
+        Platform/Windows/System.cpp
+        Platform/Windows/Thread.cpp
+        Platform/Windows/ThreadState.h
+    )
+else()
+    set(XRAY_PLATFORM_SOURCES
+        Platform/Linux/CrashReport.cpp
+        Platform/Linux/Fault.cpp
+        Platform/Linux/File.cpp
+        Platform/Linux/Library.cpp
+        Platform/Linux/Memory.cpp
+        Platform/Linux/Names.cpp
+        Platform/Linux/Names.h
+        Platform/Linux/Shortcuts.cpp
+        Platform/Linux/StackTrace.cpp
+        Platform/Linux/System.cpp
+        Platform/Linux/Thread.cpp
+        Platform/Linux/ThreadState.h
+    )
+endif()
+target_sources_grouped(TARGET xrCore NAME "Platform\\System" FILES ${XRAY_PLATFORM_SOURCES})
+set_source_files_properties(${XRAY_PLATFORM_SOURCES} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 target_sources_grouped(
     TARGET xrCore
@@ -257,7 +300,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Kernel"
     FILES
-    cdecl_cast.hpp
     FTimer.cpp
     FrameClock.h
     FTimer.h
@@ -360,12 +402,6 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrCore
-    NAME "Media"
-    FILES
-)
-
-target_sources_grouped(
-    TARGET xrCore
     NAME "Memory"
     FILES
     Memory/xalloc.h
@@ -421,16 +457,12 @@ target_sources_grouped(
     FILES
     Text/CodePage.cpp
     Text/CodePage.h
-    Text/StringConversion.cpp
-    Text/StringConversion.hpp
 )
 
 target_sources_grouped(
     TARGET xrCore
     NAME "Threading"
     FILES
-    Threading/Event.cpp
-    Threading/Event.hpp
     Threading/Lock.cpp
     Threading/Lock.hpp
     Threading/ParallelFor.hpp
@@ -444,7 +476,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Threading\\Util"
     FILES
-    Threading/ThreadUtil.cpp
     Threading/ThreadUtil.h
 )
 

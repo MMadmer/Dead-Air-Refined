@@ -226,30 +226,24 @@ void CPHSkeleton::LoadNetState(NET_Packet& P)
         obj->PHGetSyncItem(i)->set_State(state);
     }
 }
+// The entity keeps the pose: it is the one the object comes back with until the object says another.
 void CPHSkeleton::RestoreNetState(CSE_PHSkeleton* po)
 {
     VERIFY(po);
     if (!po->_flags.test(CSE_PHSkeleton::flSavedData))
         return;
-    CPhysicsShellHolder* obj = PPhysicsShellHolder();
-    PHNETSTATE_VECTOR& saved_bones = po->saved_bones.bones;
-    VERIFY(saved_bones.size() == obj->PHGetSyncItemsNumber());
-
-    auto i = saved_bones.begin(), e = saved_bones.end();
-    if (obj->PPhysicsShell() && obj->PPhysicsShell()->isActive())
-    {
-        obj->PPhysicsShell()->Disable();
-    }
-
-    if (saved_bones.size() == obj->PHGetSyncItemsNumber())
-        for (u16 bone = 0; e != i; ++i, bone++)
-        {
-            R_ASSERT(bone < obj->PHGetSyncItemsNumber());
-            obj->PHGetSyncItem(bone)->set_State(*i);
-        }
-    saved_bones.clear();
-    po->_flags.set(CSE_PHSkeleton::flSavedData, FALSE);
     m_flags.set(CSE_PHSkeleton::flSavedData, FALSE);
+
+    CPhysicsShellHolder* obj = PPhysicsShellHolder();
+    const PHNETSTATE_VECTOR& saved_bones = po->saved_bones.bones;
+    const u16 bones = obj->PHGetSyncItemsNumber();
+    if (saved_bones.size() != bones)
+        return; // saved as something else: a creature alive that has died since, another model
+
+    if (obj->PPhysicsShell() && obj->PPhysicsShell()->isActive())
+        obj->PPhysicsShell()->Disable();
+    for (u16 bone = 0; bone < bones; ++bone)
+        obj->PHGetSyncItem(bone)->set_State(saved_bones[bone]);
 }
 
 void CPHSkeleton::ClearUnsplited()

@@ -2,6 +2,7 @@
 
 #include "xrCore/xr_token.h"
 #include "xr_input.h"
+#include "Start/EngineServices.h"
 
 xr_vector<xr_token> vid_monitor_token;
 xr_map<u32, xr_vector<xr_token>> vid_mode_token;
@@ -350,6 +351,7 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
 
 void CRenderDevice::OnFatalError()
 {
+    xray::start::give_back_system_settings();
     if (!on_window_thread(GetApplicationWindowHandle()))
     {
         ShowWindowAsync(static_cast<HWND>(GetApplicationWindowHandle()), SW_HIDE);

@@ -72,11 +72,6 @@ bool CExplosiveItem::shedule_Needed()
     return (inherited::shedule_Needed() || CDelayedActionFuse::isActive());
 }
 
-void CExplosiveItem::net_Relcase(IGameObject* O)
-{
-    CExplosive::net_Relcase(O);
-    inherited::net_Relcase(O);
-}
 void CExplosiveItem::ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos)
 {
 }

@@ -13,7 +13,7 @@
 #include "alife_space.h"
 #include "script_binder.h"
 #include "Hit.h"
-#include "game_object_space.h"
+#include "object_callbacks.h"
 
 #include "xrScriptEngine/script_space_forward.hpp"
 
@@ -86,8 +86,7 @@ private:
     mutable CScriptGameObject* m_lua_game_object;
     int m_script_clsid;
     u32 m_spawn_time;
-    using CALLBACK_MAP = xr_map<GameObject::ECallbackType, CScriptCallbackExVoid>;
-    CALLBACK_MAP* m_callbacks;
+    ObjectCallbacks m_callbacks;
     ai_obstacle* m_ai_obstacle;
     Fmatrix m_previous_matrix;
     CALLBACK_VECTOR m_visual_callback;
@@ -319,9 +318,9 @@ public:
     // [12.11.07] Alexander Maniluk: added this method for moving object
     virtual void MoveTo(const Fvector& position) override {}
     // the only usage: aimers::base::fill_bones
-    const CScriptCallbackExVoid& callback(GameObject::ECallbackType type) const override;
-    CScriptCallbackExVoid& callback_slot(GameObject::ECallbackType type) override;
-    void clear_callbacks() const;
+    const CScriptCallbackExVoid& callback(GameObject::ECallbackType type) const override { return m_callbacks.find(type); }
+    CScriptCallbackExVoid& callback_slot(GameObject::ECallbackType type) override { return m_callbacks.slot(type); }
+    void clear_callbacks() { m_callbacks.clear(); }
     virtual LPCSTR visual_name(CSE_Abstract* server_entity) override;
     virtual void On_B_NotCurrentEntity() override {}
     virtual bool is_ai_obstacle() const override;

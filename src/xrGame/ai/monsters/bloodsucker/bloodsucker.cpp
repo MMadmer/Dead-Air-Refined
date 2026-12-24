@@ -246,8 +246,6 @@ void CAI_Bloodsucker::reinit()
     CControlledActor::reinit();
     m_visual_default = cNameVisual();
 
-    Bones.Reset();
-
     com_man().ta_fill_data(anim_triple_vampire, "vampire_0", "vampire_1", "vampire_2", TA_EXECUTE_LOOPED,
         TA_DONT_SKIP_PREPARE, 0); // ControlCom::eCapturePath | ControlCom::eCaptureMovement);
 
@@ -313,49 +311,6 @@ void CAI_Bloodsucker::LoadVampirePPEffector(LPCSTR section)
         &pp_vampire_effector.color_add.g, &pp_vampire_effector.color_add.b);
 }
 
-void CAI_Bloodsucker::BoneCallback(CBoneInstance* B)
-{
-    CAI_Bloodsucker* this_class = static_cast<CAI_Bloodsucker*>(B->callback_param());
-
-    this_class->Bones.Update(B, Device.dwTimeGlobal);
-}
-
-void CAI_Bloodsucker::vfAssignBones()
-{
-    // Установка callback на кости
-
-    bone_spine = &smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(
-        smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_spine"));
-    bone_head = &smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(
-        smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head"));
-    if (!PPhysicsShell()) //нельзя ставить колбеки, если создан физ шел - у него стоят свои колбеки!!!
-    {
-        bone_spine->set_callback(bctCustom, BoneCallback, this);
-        bone_head->set_callback(bctCustom, BoneCallback, this);
-    }
-
-    // Bones settings
-    Bones.Reset();
-    Bones.AddBone(bone_spine, AXIS_X);
-    Bones.AddBone(bone_spine, AXIS_Y);
-    Bones.AddBone(bone_head, AXIS_X);
-    Bones.AddBone(bone_head, AXIS_Y);
-}
-
-//#define MAX_BONE_ANGLE PI_DIV_4
-
-void CAI_Bloodsucker::LookDirection(Fvector to_dir, float bone_turn_speed)
-{
-    //// получаем вектор направления к источнику звука и его мировые углы
-
-    //// установить параметры вращения по yaw
-
-    // float dy = _abs(angle_normalize_signed(yaw - cur_yaw));		// дельта, на которую нужно поворачиваться
-
-    //// установить параметры вращения по pitch
-
-}
-
 void CAI_Bloodsucker::ActivateVampireEffector()
 {
     Actor()->Cameras().AddPPEffector(xr_new<CVampirePPEffector>(pp_vampire_effector, 6.0f));
@@ -397,8 +352,6 @@ bool CAI_Bloodsucker::net_Spawn(CSE_Abstract* DC)
 {
     if (!inherited::net_Spawn(DC))
         return (FALSE);
-
-    vfAssignBones();
 
     return (TRUE);
 }

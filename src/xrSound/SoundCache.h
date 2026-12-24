@@ -6,7 +6,7 @@
 #include "SoundJob.h"
 
 #include "xrCommon/xr_vector.h"
-#include "xrCore/Threading/Event.hpp"
+#include "xrCore/Platform/Thread.h"
 
 #include <AL/al.h>
 
@@ -47,7 +47,7 @@ public:
     };
 
     // `decoded` is raised whenever a sound is.
-    explicit SoundCache(Event& decoded) : m_decoded(decoded) {}
+    explicit SoundCache(Platform::Signal& decoded) : m_decoded(decoded) {}
     ~SoundCache() { clear(); }
 
     [[nodiscard]] static bool takes(const CSoundRender_Source& source);
@@ -65,7 +65,7 @@ public:
     [[nodiscard]] Counters counters() const;
 
 private:
-    Event& m_decoded;
+    Platform::Signal& m_decoded;
     xr_vector<CSoundRender_Source*> m_listed;
     std::atomic<u64> m_bytes{};
     u32 m_tick{};

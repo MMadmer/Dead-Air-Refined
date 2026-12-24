@@ -393,13 +393,10 @@ bool take_slot(const Key& key, Picture& p)
 // A dry thing in even light, whatever object the backend drew before it.
 void set_material(CBackend& cmd)
 {
-    float material = 0.f;
-    if (const R_constant* base = cmd.get_ctable()->get_base_constant())
-        if (const CTexture* texture = cmd.get_ActiveTexture(u32(base->samp.index)))
-            material = texture->m_material;
-    cmd.hemi.set_material(1.f, 1.f, 0.f, (material + 0.5f) / 4.f);
-    cmd.hemi.set_pos_faces(1.f, 1.f, 1.f);
-    cmd.hemi.set_neg_faces(1.f, 1.f, 1.f);
+    cmd.o_hemi = cmd.o_sun = 1.f;
+    cmd.o_wet = 0.f;
+    std::fill(std::begin(cmd.o_hemi_cube), std::end(cmd.o_hemi_cube), 1.f);
+    cmd.apply_lmaterial();
 }
 
 // The G-buffer out of the resource slots: the next picture binds it as targets, and the device then drops the views

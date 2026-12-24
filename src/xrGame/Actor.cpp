@@ -62,6 +62,7 @@
 #include "script_game_object.h"
 #include "game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrScriptEngine/script_function.hpp"
 #include "InventoryBox.h"
 #include "location_manager.h"
 #include "player_hud.h"
@@ -718,12 +719,9 @@ void CActor::Hit(SHit* pHDS)
         tLuaHit.m_tHitType = HDS.hit_type;
         tLuaHit.m_tpDraftsman = CGameObject::lua_game_object(HDS.who);
 
-        luabind::functor<bool> funct;
-        if (GEnv.ScriptEngine->functor("_G.CActor__BeforeHitCallback", funct))
-        {
-            if (!funct(smart_cast<CGameObject*>(this->lua_game_object()), &tLuaHit, HDS.boneID))
-                return;
-        }
+        static CScriptFunction<bool> before_hit("_G.CActor__BeforeHitCallback");
+        if (before_hit.find() && !before_hit(smart_cast<CGameObject*>(this->lua_game_object()), &tLuaHit, HDS.boneID))
+            return;
 
         HDS.power = tLuaHit.m_fPower;
         HDS.impulse = tLuaHit.m_fImpulse;
@@ -731,13 +729,9 @@ void CActor::Hit(SHit* pHDS)
         HDS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType);
 
         /* AVO: send script callback*/
-        callback(GameObject::eHit)(
-            this->lua_game_object(),
-            HDS.damage(),
-            HDS.direction(),
-            CGameObject::lua_game_object(HDS.who),
-            HDS.boneID
-        );
+        if (const auto& listener = callback(GameObject::eHit))
+            listener(this->lua_game_object(), HDS.damage(), HDS.direction(), CGameObject::lua_game_object(HDS.who),
+                HDS.boneID);
     }
     // the health a hit takes is the condition's to apply later: what is due, before and after
     const float due = conditions().GetHealth() + conditions().PendingHealthDelta();
@@ -921,11 +915,13 @@ void CActor::SwitchOutBorder(bool new_border_state)
 {
     if (new_border_state)
     {
-        callback(GameObject::eExitLevelBorder)(lua_game_object());
+        if (const auto& listener = callback(GameObject::eExitLevelBorder))
+            listener(lua_game_object());
     }
     else
     {
-        callback(GameObject::eEnterLevelBorder)(lua_game_object());
+        if (const auto& listener = callback(GameObject::eEnterLevelBorder))
+            listener(lua_game_object());
     }
     m_bOutBorder = new_border_state;
 }
@@ -1580,6 +1576,7 @@ void CActor::shedule_Update(u32 DT)
         g_cl_CheckControls(mstate_wishful, NET_SavedAccel, NET_Jump, dt);
         g_cl_Orientate(mstate_real, dt);
         g_Orientate(mstate_real, dt);
+        RenewLookTurns();
 
         g_Physics(NET_SavedAccel, NET_Jump, dt);
 

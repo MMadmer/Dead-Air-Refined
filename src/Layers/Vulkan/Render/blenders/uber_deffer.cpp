@@ -6,7 +6,7 @@ namespace xray::render
 void fix_texture_name(pstr fn);
 
 bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOOL _aref, LPCSTR _detail_replace,
-    bool DO_NOT_FINISH, bool zwrite, LPCSTR mesh_ms, LPCSTR ps_define)
+    bool DO_NOT_FINISH, bool zwrite, LPCSTR ps_define)
 {
     // Uber-parse
     string256 fname, fnameA, fnameB;
@@ -110,9 +110,6 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
     }
 
 // Uber-construct
-    // The grass mesh shader emits what the flat detail vertex shaders do (v2p_flat) and nothing else.
-    if (mesh_ms && (bump || lmap || hq))
-        return false;
     if (bump && hq && RImplementation.o.tessellation && C.TessMethod != 0)
     {
         char hs[256], ds[256]; // = "DX11" DELIMITER "tess", ds[256] = "DX11" DELIMITER "tess";
@@ -191,10 +188,7 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
             xr_strcat(ps, ",)");
             RImplementation.addShaderOption(ps_define, "1");
         }
-        if (mesh_ms)
-            C.r_Pass(mesh_ms, "deffer_detail_cull#as", static_cast<LPCSTR>(ps), false, TRUE, BOOL(zwrite));
-        else
-            C.r_Pass(vs, ps, FALSE, TRUE, zwrite);
+        C.r_Pass(vs, ps, FALSE, TRUE, zwrite);
         if (ps_define)
             RImplementation.clearAllShaderOptions();
     }
@@ -359,10 +353,4 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec, LPCSTR detailReplace)
         C.r_Pass("shadow_direct_base", "dumb", FALSE, TRUE, TRUE, FALSE);
 }
 
-void uber_detail_mesh_depth(CBlender_Compile& C, LPCSTR mesh_ms)
-{
-    C.r_Pass(mesh_ms, "deffer_detail_cull#as", "deffer_detail_mesh_depth", false, TRUE, TRUE);
-    C.r_dx11Texture("s_base", C.L_textures[0]);
-    C.r_dx11Sampler("smp_base");
-}
 } // namespace xray::render

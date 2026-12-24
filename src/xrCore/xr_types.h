@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 
@@ -23,6 +24,15 @@ using pstr = char*;
 using pcstr = const char*;
 using cpstr = char* const;
 using cpcstr = const char* const;
+
+// The words of Windows that the old code of the game says these types by, as the headers of the system have them.
+using BOOL = int;
+using LPSTR = pstr;
+using LPCSTR = pcstr;
+#ifndef TRUE
+#define TRUE 1
+#define FALSE 0
+#endif
 
 // Type limits
 template <typename T>
@@ -56,7 +66,7 @@ constexpr double dbl_min = type_min<double>;
 constexpr double dbl_zero = type_zero<double>;
 constexpr double dbl_eps = type_epsilon<double>;
 
-constexpr size_t max_path = MAX_PATH;
+constexpr size_t max_path = 260;
 
 using string16 = char[16];
 using string32 = char[32];

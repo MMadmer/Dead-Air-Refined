@@ -52,6 +52,7 @@ public:
     //	Counter-clockwise front faces on every rasterizer state, each state's cull mode kept: the draws of a
     //	mirrored world matrix (off = the states' own clockwise front).
     void OverrideFrontCCW(bool bOverride);
+    bool FrontCCWOverridden() const { return m_bOverrideFrontCCW; }
 
 private:
     void ValidateRDesc();

@@ -24,7 +24,6 @@ public:
 
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
-    void net_Relcase(IGameObject* O) override;
 
     //воздействие зоной на объект
     void Affect(SZoneObjectInfo* O) override;

@@ -1,6 +1,11 @@
 # Read by ctest: a test for every suite the sources of GrizzlyTests hold, so that a new suite needs no configuration.
-# The including file says GRIZZLY_TESTS (the program), GRIZZLY_TESTS_FOLDER (this one) and GRIZZLY_TESTS_GAME.
-file(GLOB _files "${GRIZZLY_TESTS_FOLDER}/*_tests.cpp")
+# The including file says GRIZZLY_TESTS (the program), GRIZZLY_TESTS_FOLDER (this one), GRIZZLY_TESTS_GAME and, where only some
+# suites are built, GRIZZLY_TESTS_SUITES (their files).
+if (GRIZZLY_TESTS_SUITES)
+    list(TRANSFORM GRIZZLY_TESTS_SUITES PREPEND "${GRIZZLY_TESTS_FOLDER}/" OUTPUT_VARIABLE _files)
+else()
+    file(GLOB _files "${GRIZZLY_TESTS_FOLDER}/*_tests.cpp")
+endif()
 foreach (_file IN LISTS _files)
     set(_labels unit)
     file(STRINGS "${_file}" _uses REGEX "tests::golden(_list)?\\(" LIMIT_COUNT 1)

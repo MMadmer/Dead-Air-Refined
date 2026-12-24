@@ -8,9 +8,6 @@
 #include "xrCommon/xr_vector.h"
 #include "xrCore/Threading/Lock.hpp"
 
-#include <functional>
-#include <thread>
-
 #include "xrCore/xr_trims.h"
 
 #include "xrCDB/ISpatial.h"
@@ -19,6 +16,7 @@
 #include "Environment.h"
 #include "EngineAPI.h"
 #include "IGame_ObjectPool.h"
+#include "Load/LoadGraph.h"
 #include "ShadersExternalData.h" //--#SM+#--
 
 class IGame_Level;
@@ -116,11 +114,13 @@ private:
     CTimer phase_timer;
 
     bool loaded{};
-    // LoadPump: when the loading screen was drawn last (da_media_time), and the thread that loads
+    xray::load::Graph m_loading;
+    // The loading screen: when it was drawn last (da_media_time), and the frames of it between the steps
     mutable u32 m_load_drawn{};
     mutable u32 m_load_pumps{};
     mutable u32 m_load_pump_ms{};
-    std::thread::id m_load_thread;
+
+    void LoadPump() const;
 
     // Levels
     struct sLevelInfo
@@ -140,6 +140,8 @@ public:
     void Level_Scan();
     int Level_ID(pcstr name, pcstr ver, bool bSet);
     void Level_Set(u32 id);
+    // The level's name as its folder has it, from the moment the level is set.
+    [[nodiscard]] shared_str Level_Name() const;
 
 public:
     virtual IGame_Level* CreateLevel() { return nullptr; }
@@ -161,7 +163,6 @@ private:
 public:
 
     SpatialIndex SpatialSpace{ "Spatial objects" };
-    SpatialIndex SpatialSpacePhysic{ "Spatial physics" };
 
     IGame_ObjectPool ObjectPool;
     CEnvironment* pEnvironment;
@@ -205,20 +206,26 @@ public:
     virtual ~IGame_Persistent();
 
     // Loading
+    // The steps of the level that is being loaded (docs/dead-air/ENGINE_ARCHITECTURE.md, "Loading a level"): an empty
+    // table with its mark below, for whoever makes the level to fill; then the start, and the steps of the main line, of
+    // which the frame loop does those up to the next rest. LoadRun does them all.
+    [[nodiscard]] xray::load::Graph& LoadPlan();
+    void LoadStart();
+    void LoadAdvance();
+    void LoadRun();
+    [[nodiscard]] xray::load::Graph& Loading() { return m_loading; }
+    // Level_Set reaches it: `$level$` is the level's folder, and it is known which modules change the level.
+    static constexpr pcstr LEVEL_KNOWN = "the level is known";
+
     void LoadBegin();
     void LoadEnd();
+    // The precache's frames are over: the player sees the level.
+    void LoadShown();
     // The loading screen before the loading's first step: what comes next may take seconds.
     void LoadShow();
     void LoadTitle(pcstr ls_title = nullptr, bool change_tip = false, shared_str map_name = nullptr);
     void LoadStage(bool draw = true);
     void LoadDraw() const;
-    // A long step of the loading draws the loading screen between its parts, at most 30 times a
-    // second, so what moves on it (a video, a GIF, a shader, the bar) keeps moving. Only the loading
-    // thread, only between parts that leave nothing half done.
-    void LoadPump() const;
-    // A long step of the loading that touches neither the device nor the scripts runs on a thread of its
-    // own while the loading thread keeps the loading screen drawn; outside a loading it runs right here.
-    void LoadInBackground(const std::function<void()>& work) const;
 
     void load_draw_internal() const;
     void ShowLoadingScreen(bool show) const;

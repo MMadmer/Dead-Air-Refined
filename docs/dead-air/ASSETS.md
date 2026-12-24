@@ -23,6 +23,8 @@ another piece of work. The order of the work:
 | Announced | it will be needed in a moment: a spawn, a weapon in the inventory |
 | Prefetch | it may be needed |
 
+A level that loads announces the models of what stands round the player (ENGINE_ARCHITECTURE.md, "Loading a level").
+
 Within a priority the greater `need` goes first, then the older request. A need only moves forward: whoever asks for the same
 thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner (`drop_of`) or with the
 level (`drop_level`); what a loader holds at that moment is let go of when it comes.
@@ -71,8 +73,9 @@ its instances: copies that share its buffers, its bones and its motions and have
 - **`IRender::model_Announce` says that a model will be created soon**, from any thread. It answers a ticket; the model is
   there once `Assets::lane().pending(ticket)` is false. `model_Create` never needs an announcement: what has not come is read
   or finished there and then, and the account of slow frames names it.
-- **Who announces**: an item the player gets - the model his hands would hold, an outfit's models and its hands -, the
-  casings of the weapons, the models of the item pictures, the objects of `-prefetch`.
+- **Who announces**: an entity the level is to make an object of (`Spawner`), an item the player gets - the model his
+  hands would hold, an outfit's models and its hands -, the casings of the weapons, the models of the item pictures, the
+  objects of `-prefetch`.
 - **The hands of the player are a model of their own** (`ModelUse::Hands`): the same file with the motions the game adds
   to it, under a key of its own.
 - **References** are the instances in the game, the work on its way and the models the game's settings keep

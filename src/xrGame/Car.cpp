@@ -116,24 +116,6 @@ void CCar::reload(LPCSTR section)
         m_memory->reload(section);
 }
 
-void CCar::cb_Steer(CBoneInstance* B)
-{
-    VERIFY2(fsimilar(DET(B->mTransform), 1.f, DET_CHECK_EPS), "Bones receive returns 0 matrix");
-    CCar* C = static_cast<CCar*>(B->callback_param());
-    Fmatrix m;
-
-    m.rotateZ(C->m_steer_angle);
-
-    B->mTransform.mulB_43(m);
-#ifdef DEBUG
-    if (!fsimilar(DET(B->mTransform), 1.f, DET_CHECK_EPS))
-    {
-        Log("RotatingZ angle=", C->m_steer_angle);
-        VERIFY2(0, "Bones callback returns BAD!!! matrix");
-    }
-#endif
-}
-
 // Core events
 void CCar::Load(LPCSTR section)
 {
@@ -191,15 +173,11 @@ bool CCar::net_Spawn(CSE_Abstract* DC)
     return (CScriptEntity::net_Spawn(DC) && R);
 }
 
-void CCar::ActorObstacleCallback(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void CCar::ActorObstacleCallback(bool& do_collide, SPHContact& contact)
 {
-    if (!do_colide)
-    {
-        if (material_1 && material_1->Flags.test(SGameMtl::flActorObstacle))
-            do_colide = true;
-        if (material_2 && material_2->Flags.test(SGameMtl::flActorObstacle))
-            do_colide = true;
-    }
+    if (contact.own.material->Flags.test(SGameMtl::flActorObstacle) ||
+        contact.other.material->Flags.test(SGameMtl::flActorObstacle))
+        do_collide = true;
 }
 
 void CCar::SpawnInitPhysics(CSE_Abstract* D)
@@ -225,10 +203,7 @@ void CCar::net_Destroy()
 #endif
     SaveComponents::detach(*this);
     IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
-    if (m_bone_steer != BI_NONE)
-    {
-        pKinematics->LL_GetBoneInstance(m_bone_steer).reset_callback();
-    }
+    pKinematics->RemoveLayer(m_steer_turn);
     CScriptEntity::net_Destroy();
     inherited::net_Destroy();
     CExplosive::net_Destroy();
@@ -773,7 +748,9 @@ void CCar::Init()
     {
         m_bone_steer = pKinematics->LL_BoneID(ini->r_string("car_definition", "steer"));
         VERIFY2(fsimilar(DET(pKinematics->LL_GetTransform(m_bone_steer)), 1.f, EPS_L), "BBADD MTX");
-        pKinematics->LL_GetBoneInstance(m_bone_steer).set_callback(bctPhysics, cb_Steer, this);
+        CBoneInstance& steer = pKinematics->LL_GetBoneInstance(m_bone_steer);
+        steer.link_body(steer.body(), BodyLink::Carried);
+        m_steer_turn = pKinematics->AddLayer({.bone = m_bone_steer, .kind = poses::LayerKind::BoneTurn});
     }
     m_steer_angle = 0.f;
     m_ref_radius = ini->r_float("car_definition", "reference_radius"); // ref_wheel.radius;
@@ -1542,6 +1519,7 @@ void CCar::PhDataUpdate(float step)
     }
 
     m_steer_angle = m_steering_wheels.begin()->GetSteerAngle() * 0.1f + m_steer_angle * 0.9f;
+    Visual()->dcast_PKinematics()->SetLayer(m_steer_turn, Fmatrix().rotateZ(m_steer_angle));
     VERIFY(_valid(m_steer_angle));
 }
 
@@ -1674,9 +1652,7 @@ float CCar::RefWheelCurTorque()
 }
 void CCar::net_Relcase(IGameObject* O)
 {
-    CExplosive::net_Relcase(O);
     inherited::net_Relcase(O);
-    inventory->net_Relcase(O);
     if (m_memory)
         m_memory->remove_links(O);
 }

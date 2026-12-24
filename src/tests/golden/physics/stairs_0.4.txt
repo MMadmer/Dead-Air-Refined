@@ -1,0 +1,6 @@
+climbed                              1.0000 +- 0.0000
+height                               5.9986 +- 0.2500
+up_after                             5.1333 +- 0.5133
+down_after                           4.4333 +- 0.4000
+down_height                         -0.0334 +- 0.0500
+trace d245a8ce07743886

@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 #include "xrCore/FS_internal.h"
+#include "xrCore/Platform/System.h"
 #include "xrCore/SettingsFile.h"
 #include "xrCore/Compression/rt_compressor.h"
 
@@ -15,6 +16,9 @@
 
 namespace
 {
+// A name of the engine for the standard library.
+std::filesystem::path on_disk(const std::string& path) { return Platform::native_path(path.c_str()); }
+
 // The engine's file system over a folder of this run alone; both are gone with the test.
 struct Disk
 {
@@ -22,11 +26,11 @@ struct Disk
 
     Disk()
     {
-        root = std::format("{}grizzly_files_{}", std::filesystem::temp_directory_path().string(), GetCurrentProcessId());
+        root = std::format("{}grizzly_files_{}", Platform::full_path((std::filesystem::temp_directory_path() / "").string().c_str()), Platform::process_id());
         xr_strlwr(root.data()); // names are kept in low case, and a list or a length is asked for by the name kept
-        std::filesystem::create_directories(root);
+        std::filesystem::create_directories(on_disk(root));
         const std::string config = root + "\\fsgame.ltx";
-        std::ofstream(config, std::ios::binary) << "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+        std::ofstream(on_disk(config), std::ios::binary) << "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
                                                    "$logs$ = false| false| $app_data_root$| logs\\\r\n"
                                                    "$game_data$ = true| false| $fs_root$| gamedata\\\r\n";
         FS._initialize(config.c_str());
@@ -35,7 +39,7 @@ struct Disk
     {
         FS._destroy();
         std::error_code error;
-        std::filesystem::remove_all(root, error);
+        std::filesystem::remove_all(on_disk(root), error);
     }
 };
 
@@ -48,8 +52,8 @@ struct Packed
 
 void write_file(const std::string& path, const void* data, const size_t size)
 {
-    std::filesystem::create_directories(std::filesystem::path(path).parent_path());
-    std::ofstream(path, std::ios::binary).write(static_cast<const char*>(data), size);
+    std::filesystem::create_directories(on_disk(path).parent_path());
+    std::ofstream(on_disk(path), std::ios::binary).write(static_cast<const char*>(data), size);
 }
 
 // An archive as the packer writes one: a header with the entry point, the files' bytes, the packed index.
@@ -144,24 +148,24 @@ TEST(files, a_file_is_replaced_whole)
     const std::string whole = "head" + std::string(reinterpret_cast<const char*>(numbers.data()), numbers.size() * sizeof(u32));
     CHECK(!Platform::replace_file(path.c_str(), parts, true) && read_all(path.c_str()) == whole);
 
-    const auto written = std::filesystem::last_write_time(path);
+    const auto written = std::filesystem::last_write_time(on_disk(path));
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
-    CHECK(!Platform::replace_file(path.c_str(), parts, true) && std::filesystem::last_write_time(path) == written);
+    CHECK(!Platform::replace_file(path.c_str(), parts, true) && std::filesystem::last_write_time(on_disk(path)) == written);
 
     const std::string next = "the next text";
-    std::filesystem::permissions(path, std::filesystem::perms::owner_write, std::filesystem::perm_options::remove);
+    std::filesystem::permissions(on_disk(path), std::filesystem::perms::owner_write, std::filesystem::perm_options::remove);
     CHECK(!Platform::replace_file(path.c_str(), Platform::bytes_of(next), false) && read_all(path.c_str()) == next);
 
     {
         // Read by one that lets others rename, and by one that does not.
-        std::ifstream reader(path, std::ios::binary);
+        std::ifstream reader(on_disk(path), std::ios::binary);
         CHECK(!Platform::replace_file(path.c_str(), Platform::bytes_of("third", 5), true) && read_all(path.c_str()) == "third");
     }
-    CHECK(!Platform::replace_file(path.c_str(), {}, false) && std::filesystem::file_size(path) == 0);
+    CHECK(!Platform::replace_file(path.c_str(), Platform::Bytes(), false) && std::filesystem::file_size(on_disk(path)) == 0);
     CHECK(Platform::replace_file(disk.root.c_str(), Platform::bytes_of(next), false));
 
     size_t left = 0;
-    for (const auto& entry : std::filesystem::recursive_directory_iterator(disk.root))
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(on_disk(disk.root)))
         left += entry.path().extension() == ".tmp";
     CHECK(!left);
 }
@@ -205,7 +209,7 @@ TEST(files, settings_survive_a_file_that_was_cut)
         return text;
     };
     const std::string first = settings("volume 1"), second = settings("volume 2"), third = settings("volume 3");
-    CHECK(opened() == "<none>" && save(first) && opened() == first && !std::filesystem::exists(before));
+    CHECK(opened() == "<none>" && save(first) && opened() == first && !std::filesystem::exists(on_disk(before)));
     CHECK(save(second) && save(second) && opened() == second && read_all(before.c_str()) == first);
 
     // Cut in the middle, of zeroes, gone: each time the settings of before it.
@@ -216,13 +220,13 @@ TEST(files, settings_survive_a_file_that_was_cut)
     const std::string zeroes(third.size(), '\0');
     write_file(path, zeroes.data(), zeroes.size());
     CHECK(opened() == first);
-    std::filesystem::remove(path);
+    std::filesystem::remove(on_disk(path));
     CHECK(opened() == first);
 
     const std::string by_hand = "volume 4\r\n";
     write_file(path, by_hand.data(), by_hand.size());
     CHECK(opened() == by_hand && save(first) && read_all(before.c_str()) == by_hand);
-    std::filesystem::remove(before);
+    std::filesystem::remove(on_disk(before));
     write_file(path, first.data(), first.size() / 2);
     CHECK(opened() == first.substr(0, first.size() / 2));
 }
@@ -231,9 +235,10 @@ TEST(files, a_config_is_saved_over_the_one_of_before)
 {
     const Disk disk;
     const std::string path = disk.root + "\\appdata\\options.ltx";
-    for (const pcstr value : {"one", "a longer value", "two"})
+    for (const pcstr value : {"one", "a_longer_value", "two"})
     {
         CInifile config(path.c_str(), false, true, false);
+        config.set_override_names(true);
         config.w_string("section", "key", value);
         CHECK(config.save_as());
         CHECK(!xr_strcmp(CInifile(path.c_str()).r_string("section", "key"), value));
