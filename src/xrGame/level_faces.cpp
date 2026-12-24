@@ -9,15 +9,15 @@
 
 namespace LevelFaces
 {
-xr_vector<std::array<Fvector, 3>> in(const CDB::MODEL& level, const Fbox& box, const Water water)
+void in(const CDB::MODEL& level, const Fbox& box, const Water water, Faces& faces)
 {
     Fvector centre, half;
     box.getcenter(centre);
     box.getradius(half);
-    CDB::COLLIDER around;
+    static thread_local CDB::COLLIDER around;
     around.box_query(0, &level, centre, half);
 
-    xr_vector<std::array<Fvector, 3>> faces;
+    faces.clear();
     faces.reserve(around.r_count());
     for (const CDB::RESULT& face : *around.r_get())
     {
@@ -26,6 +26,5 @@ xr_vector<std::array<Fvector, 3>> in(const CDB::MODEL& level, const Fbox& box, c
         if (stops && !flags.test(SGameMtl::flActorObstacle))
             faces.push_back({face.verts[0], face.verts[1], face.verts[2]});
     }
-    return faces;
 }
 } // namespace LevelFaces

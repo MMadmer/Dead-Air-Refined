@@ -385,7 +385,9 @@ way: of the ground it takes the end alone (`CreatureDrive::finds_own_way()`, ask
 flyer for a while - `Swoop` an attack, `Wings` a landing, after which the creature goes over to its feet. `ClimbDrive`
 takes the end alone too and goes there over walls and ceilings (below). A drive with
 a space of its own finds its way by itself in `move()`; when nothing leads to a node (`leads_nowhere()`) the brain hears
-of it as of a way over the ground that is not there.
+of it as of a way over the ground that is not there. A `GroundDrive` that has looked in vain says so once
+(`leads_nowhere_to()`): the node is taken for out of reach for some seconds and looked for again after them. A flyer looks
+as it comes near: high over the end of its way there may be no room where a way leads to the end itself.
 
 **A creature thinks in the angles of its own level.** All its yaws and pitches are those it would have if what bears it
 were level ground. The drive translates: `to_level()` before a heading or a pitch is taken of a direction, `from_level()`
@@ -400,8 +402,8 @@ the other. `CreatureDrive::leap_to()` answers the least one the body can do from
 **A body on a wall** is a `Nav::ClimbBody` (`src/xrNav/ClimbBody.h`): a place, its "up" and how it got there in the frame,
 held by a surface or in the air on a leap. It knows no game, so a crawler is proven on a level drawn in a test
 (`src/tests/climb_tests.cpp`). `ClimbDrive` gives it the steps of its `CSurfaceRoute` and asks `Nav::Foothold` the rest of
-the level's collision: what is the nearest surface with room for it, whether one bears it still, what is under it, whether
-a leap is clear. It lets go where its way drops and as it dies. The surface it is on is found again wherever the body is
+the level's collision: what is the nearest surface with room for it, whether one bears it still - once for a place, until
+it or the ground is another one -, what is under it, whether a leap is clear. It lets go where its way drops and as it dies. The surface it is on is found again wherever the body is
 put - by a load, a script, the end of a scene -, so a save knows nothing of it. Its kind is `SupportKind::Surface`, and
 what is of the ground alone - snow, grass, prints, a run straight ahead - asks for that.
 
@@ -484,7 +486,7 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
   up from there (`Nav::Touch`, over a link of the kind takeoff), an attack out of a dive (`Nav::Stoop`).
 
 `CFlightRoute` is the way of one who flies. While nothing stands between a flyer and its goal, while its way is not found
-yet and where there is none, it flies straight at the goal. `CFlight` (`src/xrGame/flight.h`) puts the body, the way and
+yet and where there is none, it flies straight at the goal; `leads_nowhere()` tells the one from the other. `CFlight` (`src/xrGame/flight.h`) puts the body, the way and
 the figures together and is what the helicopter and the crows fly by: it is told to go somewhere, to stay about a place,
 to go round it, to land, to attack, and does so until it is told something else. The perches of a level, the links of the
 kind takeoff that go both ways, are kept by `LevelAir`, each for one at a time. What scripts are told and what a save

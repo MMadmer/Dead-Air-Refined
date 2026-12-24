@@ -28,6 +28,9 @@ public:
     void fly(const CGameObject& object, const Nav::AirBody& body, const Place& place, const Fvector* goal, float turn);
     void land();
 
+    // It has looked for a way to where it flies, and there is none.
+    bool leads_nowhere() const { return m_nowhere && !waits(); }
+
     // Where to steer for the place it flies to, and how long the way there is; `ahead` is how far it looks along it. While
     // the picture is drawn it is asked from any thread, for one flyer from one at a time.
     Nav::Aim aim(const Place& place, const Fvector& goal, float ahead);
@@ -50,6 +53,7 @@ private:
     xr_vector<Nav::PathPoint> m_line;
     u32 m_point{}; // the last one it has passed
     u32 m_since{}; // the changes of the air the line was found with
+    bool m_nowhere{};
 
     // what is found
     Nav::AirSearch m_search;
