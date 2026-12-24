@@ -35,7 +35,6 @@ private:
     void UpdateTutorialThresholds();
     void UpdateSatiety();
     void UpdateRadiation() override;
-    float GetActiveBoosterValue(EBoostParams type) const;
 
     // One short stretch of what time does to the body; worn: the belt, the helmet and the suit
     // act inside it too (a frame leaves them to the actor's own accumulator).
@@ -116,6 +115,7 @@ public:
     void BoostTelepaticProtection(const float value);
     void BoostChemicalBurnProtection(const float value);
     const auto& GetCurBoosterInfluences() const { return m_booster_influences; }
+    float GetActiveBoosterValue(EBoostParams type) const;
     // хромание при потере сил и здоровья
     bool IsLimping() const override;
     virtual bool IsCantWalk() const;

@@ -14,6 +14,7 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "Common/object_broker.h"
 #include "Weapon.h"
+#include "hazard_sense.h"
 #include "Wound.h"
 #include "CustomZone.h"
 
@@ -153,27 +154,9 @@ float CActorCondition::GetZoneMaxPower(ALife::EInfluenceType type) const
 
 float CActorCondition::GetZoneMaxPower(ALife::EHitType hit_type) const
 {
-    ALife::EInfluenceType iz_type = ALife::infl_max_count;
-    switch (hit_type)
-    {
-    case ALife::eHitTypeRadiation: iz_type = ALife::infl_rad; break;
-    case ALife::eHitTypeLightBurn: iz_type = ALife::infl_fire; break;
-    case ALife::eHitTypeBurn: iz_type = ALife::infl_fire; break;
-    case ALife::eHitTypeChemicalBurn: iz_type = ALife::infl_acid; break;
-    case ALife::eHitTypeTelepatic: iz_type = ALife::infl_psi; break;
-    case ALife::eHitTypeShock: iz_type = ALife::infl_electra; break;
-
-    case ALife::eHitTypeStrike:
-    case ALife::eHitTypeExplosion:
-    case ALife::eHitTypeFireWound:
-    case ALife::eHitTypeWound_2:
-    case ALife::eHitTypePhysicStrike:
-        return 1.0f;
-    case ALife::eHitTypeWound: return m_max_wound_protection;
-    default: NODEFAULT;
-    }
-
-    return GetZoneMaxPower(iz_type);
+    if (hit_type == ALife::eHitTypeWound)
+        return m_max_wound_protection;
+    return GetZoneMaxPower(influence_of(hit_type));
 }
 
 void CActorCondition::UpdateCondition()
@@ -379,10 +362,7 @@ CActorCondition::SSleepForecast CActorCondition::ForecastTimeJump(
         m_fDeltaCircumspection, m_fDeltaEntityMorale};
     const SConditionChangeV saved_change_v = m_change_v;
     const float saved_satiety_power = m_fV_SatietyPower;
-    const float saved_boosts[] = {m_fBoostBurnImmunity, m_fBoostShockImmunity, m_fBoostRadiationImmunity,
-        m_fBoostTelepaticImmunity, m_fBoostChemicalBurnImmunity, m_fBoostExplImmunity, m_fBoostStrikeImmunity,
-        m_fBoostFireWoundImmunity, m_fBoostWoundImmunity, m_fBoostRadiationProtection, m_fBoostTelepaticProtection,
-        m_fBoostChemicalBurnProtection};
+    const combat::Boosters saved_hit_boosters = m_hit_boosters;
     const BOOSTER_MAP saved_boosters = m_booster_influences;
     const float saved_max_weight = object().inventory().GetMaxWeight();
     const float saved_walk_weight = m_MaxWalkWeight;
@@ -455,18 +435,7 @@ CActorCondition::SSleepForecast CActorCondition::ForecastTimeJump(
     m_fDeltaEntityMorale = saved_deltas[5];
     m_change_v = saved_change_v;
     m_fV_SatietyPower = saved_satiety_power;
-    m_fBoostBurnImmunity = saved_boosts[0];
-    m_fBoostShockImmunity = saved_boosts[1];
-    m_fBoostRadiationImmunity = saved_boosts[2];
-    m_fBoostTelepaticImmunity = saved_boosts[3];
-    m_fBoostChemicalBurnImmunity = saved_boosts[4];
-    m_fBoostExplImmunity = saved_boosts[5];
-    m_fBoostStrikeImmunity = saved_boosts[6];
-    m_fBoostFireWoundImmunity = saved_boosts[7];
-    m_fBoostWoundImmunity = saved_boosts[8];
-    m_fBoostRadiationProtection = saved_boosts[9];
-    m_fBoostTelepaticProtection = saved_boosts[10];
-    m_fBoostChemicalBurnProtection = saved_boosts[11];
+    m_hit_boosters = saved_hit_boosters;
     m_booster_influences = saved_boosters;
     object().inventory().SetMaxWeight(saved_max_weight);
     m_MaxWalkWeight = saved_walk_weight;
@@ -684,12 +653,9 @@ CWound* CActorCondition::ConditionHit(SHit* pHDS)
 
 float CActorCondition::PredictHealthLoss(float hit_power, ALife::EHitType hit_type, s16 element)
 {
-    // Mirrors the default branch of CEntityCondition::ConditionHit: armour, then the immunity
-    // of the type, then the health share. HitOutfitEffect only reads the outfit.
-    bool add_wound = true;
-    float power = HitOutfitEffect(hit_power, hit_type, element, 0.f, add_wound);
-    power *= GetHitImmunity(hit_type);
-    return power * m_fHealthHitPart;
+    combat::Load load{hit_power, 0.f, hit_type, u16(element)};
+    HitOutfitEffect(load, false);
+    return HarmOf(load).health;
 }
 
 void CActorCondition::PowerHit(float power, bool apply_outfit)
@@ -935,18 +901,18 @@ void CActorCondition::BoostMaxWeight(const float value)
     m_object->inventory().SetMaxWeight(object().inventory().GetMaxWeight() + value);
     m_MaxWalkWeight += value;
 }
-void CActorCondition::BoostBurnImmunity(const float value) { m_fBoostBurnImmunity += value; }
-void CActorCondition::BoostShockImmunity(const float value) { m_fBoostShockImmunity += value; }
-void CActorCondition::BoostRadiationImmunity(const float value) { m_fBoostRadiationImmunity += value; }
-void CActorCondition::BoostTelepaticImmunity(const float value) { m_fBoostTelepaticImmunity += value; }
-void CActorCondition::BoostChemicalBurnImmunity(const float value) { m_fBoostChemicalBurnImmunity += value; }
-void CActorCondition::BoostExplImmunity(const float value) { m_fBoostExplImmunity += value; }
-void CActorCondition::BoostStrikeImmunity(const float value) { m_fBoostStrikeImmunity += value; }
-void CActorCondition::BoostFireWoundImmunity(const float value) { m_fBoostFireWoundImmunity += value; }
-void CActorCondition::BoostWoundImmunity(const float value) { m_fBoostWoundImmunity += value; }
-void CActorCondition::BoostRadiationProtection(const float value) { m_fBoostRadiationProtection += value; }
-void CActorCondition::BoostTelepaticProtection(const float value) { m_fBoostTelepaticProtection += value; }
-void CActorCondition::BoostChemicalBurnProtection(const float value) { m_fBoostChemicalBurnProtection += value; }
+void CActorCondition::BoostBurnImmunity(const float value) { m_hit_boosters.immunity[ALife::eHitTypeBurn] += value; }
+void CActorCondition::BoostShockImmunity(const float value) { m_hit_boosters.immunity[ALife::eHitTypeShock] += value; }
+void CActorCondition::BoostRadiationImmunity(const float value) { m_hit_boosters.immunity[ALife::eHitTypeRadiation] += value; }
+void CActorCondition::BoostTelepaticImmunity(const float value) { m_hit_boosters.immunity[ALife::eHitTypeTelepatic] += value; }
+void CActorCondition::BoostChemicalBurnImmunity(const float value) { m_hit_boosters.immunity[ALife::eHitTypeChemicalBurn] += value; }
+void CActorCondition::BoostExplImmunity(const float value) { m_hit_boosters.immunity[ALife::eHitTypeExplosion] += value; }
+void CActorCondition::BoostStrikeImmunity(const float value) { m_hit_boosters.immunity[ALife::eHitTypeStrike] += value; }
+void CActorCondition::BoostFireWoundImmunity(const float value) { m_hit_boosters.immunity[ALife::eHitTypeFireWound] += value; }
+void CActorCondition::BoostWoundImmunity(const float value) { m_hit_boosters.immunity[ALife::eHitTypeWound] += value; }
+void CActorCondition::BoostRadiationProtection(const float value) { m_hit_boosters.dampening[ALife::eHitTypeRadiation] += value; }
+void CActorCondition::BoostTelepaticProtection(const float value) { m_hit_boosters.dampening[ALife::eHitTypeTelepatic] += value; }
+void CActorCondition::BoostChemicalBurnProtection(const float value) { m_hit_boosters.dampening[ALife::eHitTypeChemicalBurn] += value; }
 void CActorCondition::UpdateTutorialThresholds()
 {
     string256 cb_name;

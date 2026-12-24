@@ -8,7 +8,6 @@
 
 #include "StdAfx.h"
 #include "movement_manager.h"
-#include "xrEngine/profiler.h"
 #include "level_location_selector.h"
 #include "level_path_manager.h"
 #include "detail_path_manager.h"
@@ -20,8 +19,6 @@
 
 void CMovementManager::process_level_path()
 {
-    START_PROFILE("Build Path/Process Level Path");
-
     if (!level_path().actual() && (m_path_state > ePathStateBuildLevelPath))
         m_path_state = ePathStateBuildLevelPath;
 
@@ -97,5 +94,4 @@ void CMovementManager::process_level_path()
     }
     default: NODEFAULT;
     }
-    STOP_PROFILE;
 }

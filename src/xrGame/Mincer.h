@@ -24,6 +24,7 @@ private:
 
 public:
     CTelekinesis& Telekinesis() override { return m_telekinetics; }
+    env::WindSource::Shape AirShape() const override { return env::WindSource::Shape::vortex; }
 public:
     CMincer();
     ~CMincer() override;

@@ -257,8 +257,18 @@ void CWeaponKnife::MakeShot(Fvector const& pos, Fvector const& dir, float const 
     if (ParentIsActor())
         GamepadFeel::KnifeBlow(k_hit);
 
-    Level().BulletManager().AddBullet(pos, dir, m_fStartBulletSpeed, fCurrentHit, fHitImpulse_cur, H_Parent()->ID(),
-        ID(), m_eHitType, fireDistance, cartridge, 1.f, false);
+    const SVolley volley{
+        .position = pos,
+        .cartridge = cartridge,
+        .speed = m_fStartBulletSpeed,
+        .power = fCurrentHit,
+        .impulse = fHitImpulse_cur,
+        .max_dist = fireDistance,
+        .parent_id = H_Parent()->ID(),
+        .weapon_id = ID(),
+        .hit_type = m_eHitType,
+    };
+    Level().BulletManager().AddBullets(volley, 1, [&](u32) { return dir; });
 }
 
 void CWeaponKnife::OnKnifeStrike(u32 state)
@@ -446,12 +456,11 @@ void CWeaponKnife::LoadFireParams(LPCSTR section)
     m_eHitType_2 = ALife::g_tfString2HitType(pSettings->r_string(section, "hit_type_2"));
 }
 
-bool CWeaponKnife::GetBriefInfo(II_BriefInfo& info)
+ItemBrief CWeaponKnife::Brief() const
 {
-    info.clear();
-    info.name = m_def->name_short();
-    info.icon._set(cNameSect());
-    return true;
+    ItemBrief brief;
+    brief.icon = cNameSect();
+    return brief;
 }
 
 #ifdef DEBUG

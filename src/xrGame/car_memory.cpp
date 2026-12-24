@@ -27,10 +27,9 @@ void car_memory::reload(LPCSTR section)
     m_far_plane = pSettings->r_float(section, "view_far_plane");
 }
 #include "Actor.h"
-bool car_memory::feel_vision_isRelevant(IGameObject* object)
+Perception::Notice car_memory::eye_notices(IGameObject& object)
 {
-    return (nullptr != smart_cast<CActor*>(object));
-    //.	return			(false);
+    return object.cast_actor() ? Perception::Notice::Look : Perception::Notice::Nothing;
 }
 
 void car_memory::camera(Fvector& position, Fvector& direction, Fvector& normal, float& field_of_view,

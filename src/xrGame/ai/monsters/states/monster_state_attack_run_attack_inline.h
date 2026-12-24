@@ -38,7 +38,7 @@ bool CStateMonsterAttackRunAttackAbstract::check_start_conditions()
         return false;
 
     // check angle
-    if (!this->object->control().direction().is_face_target(this->object->EnemyMan.get_enemy(), deg(30)))
+    if (!this->object->control().direction().is_face_target(this->object->EnemyMan.known_position(), deg(30)))
         return false;
 
     // try to build path

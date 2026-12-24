@@ -32,7 +32,7 @@ public:
 
     void reload(LPCSTR section) override;
 
-    bool feel_vision_isRelevant(IGameObject* object) override;
+    Perception::Notice eye_notices(IGameObject& object) override;
     void camera(Fvector& position, Fvector& direction, Fvector& normal, float& field_of_view,
         float& aspect_ratio, float& near_plane, float& far_plane) override;
     void set_camera(const Fvector& position, const Fvector& direction, const Fvector& normal);

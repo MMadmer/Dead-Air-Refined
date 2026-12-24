@@ -717,7 +717,7 @@ float vision_seen(CAI_Stalker& npc, const CGameObject& object, const Glimpse& gl
                     rate *= 1.f + c.close_gain * (1.f - glimpse.object_distance / c.close_m);
                 // Foliage and fences only slow the recognition down; the vision rays stop at "fully blocked".
                 if (feature(Feature::concealment))
-                    rate *= npc.feel_vision_transparency(&object);
+                    rate *= npc.eye().share(&object);
             }
         }
 
@@ -820,25 +820,15 @@ float vision_threshold(const CAI_Stalker& npc, float stock)
     return feature(Feature::concealment) && metered(npc) ? _min(stock, config().opaque_below) : stock;
 }
 
-void retrace(CAI_Stalker& npc, float dt)
+const CEntityAlive* retraced(CAI_Stalker& npc)
 {
     if (!feature(Feature::full_los) || !state_of(npc))
-        return;
+        return nullptr;
     const CEntityAlive* enemy = npc.memory().enemy().selected();
-    if (!enemy)
-        return;
-
-    const auto in_view = std::find_if(npc.feel_visible.begin(), npc.feel_visible.end(),
-        [enemy](const Feel::Vision::feel_visible_Item& item) { return item.O == enemy; });
-    if (in_view == npc.feel_visible.end())
-        return;
-
-    Timer timer(community_of(npc), true);
-    if (!RayBudget::take(1))
-        return;
-    const float threshold = vision_threshold(npc, npc.memory().visual().transparency_threshold());
-    npc.feel_vision_retrace(enemy, npc.eye_matrix.c, dt, threshold, ray_flags());
+    if (!enemy || !npc.eye().target(enemy) || !RayBudget::take(1))
+        return nullptr;
     stat_add(Stat::s_retrace, 1.f, community_of(npc));
+    return enemy;
 }
 
 float awareness(const CAI_Stalker& npc, const CGameObject* object)

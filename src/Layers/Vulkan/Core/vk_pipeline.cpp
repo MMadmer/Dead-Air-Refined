@@ -10,6 +10,7 @@
 // background and swaps it in (the stutter fix of DXVK, done natively). Without the extension pipelines are
 // compiled whole. Either way the driver's binaries persist in a VkPipelineCache file.
 #include "vk_layer.h"
+#include "xrCore/Platform/File.h"
 
 #include <algorithm>
 #include <chrono>
@@ -44,36 +45,6 @@ bool ReadWholeFile(const std::wstring& path, std::vector<u8>& out)
     }
     std::fclose(file);
     return ok;
-}
-
-bool WriteWholeFile(const std::wstring& path, const u8* data, size_t size)
-{
-    // Next to the target, then renamed over it: a crash mid-write never leaves a torn cache.
-    const std::wstring temp = path + L".tmp";
-    {
-        const size_t slash = path.find_last_of(L"\\/");
-        if (slash != std::wstring::npos)
-        {
-            std::wstring dir = path.substr(0, slash);
-            for (size_t i = 0; i < dir.size(); ++i)
-            {
-                if (dir[i] == L'\\' || dir[i] == L'/')
-                    CreateDirectoryW(dir.substr(0, i).c_str(), nullptr);
-            }
-            CreateDirectoryW(dir.c_str(), nullptr);
-        }
-    }
-    FILE* file = nullptr;
-    if (_wfopen_s(&file, temp.c_str(), L"wb") || !file)
-        return false;
-    const bool ok = std::fwrite(data, 1, size, file) == size;
-    std::fclose(file);
-    if (!ok)
-    {
-        DeleteFileW(temp.c_str());
-        return false;
-    }
-    return MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE;
 }
 
 struct CacheHeader
@@ -513,7 +484,9 @@ void PipelineCache::Save()
     header.size = size;
     header.hash = Hash64(file.data() + sizeof(CacheHeader), size);
     std::memcpy(file.data(), &header, sizeof(header));
-    if (WriteWholeFile(m_path, file.data(), file.size()))
+    if (const std::error_code error = Platform::replace_file(std::filesystem::path(m_path), Platform::bytes_of(file), false))
+        Log("~ pipeline cache could not be written (error %d)", error.value());
+    else
         Log("* pipeline cache saved: %llu KB, %u pipelines this session (%.1f ms compiling)",
             static_cast<unsigned long long>(size >> 10), m_count.load(), double(m_compileNs.load()) / 1e6);
 }

@@ -389,7 +389,8 @@ and the catalog's `accept` workflow judges the submission by them (10.2):
     installs. The catalog only reads the report, once, and uploads nothing: a package
     VirusTotal does not know is refused, one VirusTotal is still analysing waits. When the
     catalog cannot ask VirusTotal at all, the submission waits `vt_wait_days` and is then
-    judged without it.
+    judged without it. An update pack ([MOD_UPDATES.md](MOD_UPDATES.md) 2.6) needs no scan:
+    what is made with it is a file of a package, by its SHA-256, or it is thrown away.
 
 A submission that cannot be judged yet - where a requirement says it waits, or while
 VirusTotal, GitHub or the network does not answer - stays open and is judged again every
@@ -524,8 +525,8 @@ refused outright.
 
 - **Read**: inside the game folder or the player's data folder (`$app_data_root$`).
 - **Write** (create, change, rename, delete, make or remove a folder): inside those two
-  folders, except `modules\`, `mods\`, `gamedata\scripts\`, `fsgame.ltx`, `user.ltx` and
-  any `desktop.ini` (Explorer reads it when the folder is opened, network icon paths
+  folders, except `modules\`, `mods\`, `gamedata\scripts\`, `fsgame.ltx`, `user.ltx`,
+  its copy `user.ltx.bak` and any `desktop.ini` (Explorer reads it when the folder is opened, network icon paths
   included), and only files with no extension or one of
   `txt log ltx xml json csv ini cfg dat sav scop scoc scov tmp bak md`.
 

@@ -200,7 +200,6 @@ const xr_token q_optimize_static_token[] =
 };
 
 // Common
-extern int psSkeletonUpdate;
 extern float r__dtex_range;
 
 int ps_r__LightSleepFrames = 10;
@@ -1462,7 +1461,7 @@ void xrRender_sync_preset_derived()
     static constexpr float wet_far_by_preset[] = {20.f, 30.f, 45.f, 65.f, 90.f};
     // The rain occlusion map covers that radius: its resolution rides along so a roof edge
     // stays a roof edge at the far end. Applied at start (the surface is created then).
-    static constexpr int wet_sm_res_by_preset[] = {256, 512, 1024, 1024, 2048};
+    static constexpr int wet_sm_res_by_preset[] = {512, 512, 1024, 1024, 2048};
     // Alpha-ref ladder (donor rspec values with Default pinned to our historical 128): lower =
     // denser foliage silhouettes = more shaded pixels; Minimum/Low trim exactly there.
     static constexpr int aref_by_preset[] = {180, 160, 128, 110, 100};
@@ -1594,7 +1593,7 @@ void xrRender_sync_preset_derived()
     ps_r__rain_splash = 1.0f;
     ps_r__rain_splash_time = 0.10f;
     // The drop BUDGET is a quality column, but it rides the ladder exactly once, downstream:
-    // dxRainRender scales this base by the r__rain_quality tier factor. A second table here
+    // da_rain_sheet.cpp scales this base by the r__rain_quality tier factor. A second table here
     // would apply the ladder twice, so what this heals is only a stale pinned count.
     ps_r__rain_drops = 6000;
     ps_current_detail_density = detail_density;
@@ -2008,7 +2007,10 @@ void xrRender_initconsole()
     CMD3(CCC_Preset, "_preset", &ps_Preset, qpreset_token);
     CMD3(CCC_GrassDistance, "r__grass_distance", &ps_r__grass_distance, qgrass_distance_token);
 
-    CMD4(CCC_Integer, "rs_skeleton_update", &psSkeletonUpdate, 2, 128);
+    // Changes nothing: the bounds of a skeleton follow every pose. It stays so the lines of rspec_*.ltx and of a
+    // player's user.ltx still parse.
+    static int skeleton_update = 32;
+    CMD4(CCC_Integer, "rs_skeleton_update", &skeleton_update, 2, 128);
     CMD1(CCC_DumpResources, "dump_resources");
     CMD1(CCC_MotionsStat, "stat_motions");
     CMD1(CCC_TexturesStat, "stat_textures");

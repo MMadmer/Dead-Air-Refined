@@ -242,8 +242,7 @@ float WaterFrame::PuddleAt(const Fvector& pos, float ground_ny) const
     if (puddle_wet < 0.01f || puddle_size < 0.005f)
         return 0.f;
     const float slope = clampr((_abs(ground_ny) - 0.62f) * 2.2f, 0.f, 1.f);
-    // (The shader's open sky, by its baked light, is a ray here.)
-    if (slope < 0.01f || Sheltered(pos))
+    if (slope < 0.01f)
         return 0.f;
     if (float surface, bed; map->At(pos, surface, bed) && surface > pos.y + puddle_submerged)
         return 0.f;

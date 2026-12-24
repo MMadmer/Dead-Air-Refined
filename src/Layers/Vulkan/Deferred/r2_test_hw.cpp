@@ -52,11 +52,7 @@ void SaveCachedPass(pcstr cachePath, u32 signature)
     writer.w_u32(HARDWARE_CACHE_VERSION);
     writer.w_u32(signature);
     writer.w_u32(1);
-
-    xr_string temporaryPath = cachePath;
-    temporaryPath += ".tmp";
-    if (writer.save_to(temporaryPath.c_str()))
-        FS.file_rename(temporaryPath.c_str(), cachePath, true);
+    writer.save_to(cachePath);
 }
 }
 

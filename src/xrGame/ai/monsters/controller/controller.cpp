@@ -288,8 +288,7 @@ void CController::InitThink()
         if (!base)
             continue;
         if (base->EnemyMan.get_enemy())
-            EnemyMemory.add_enemy(base->EnemyMan.get_enemy(), base->EnemyMan.get_enemy_position(),
-                base->EnemyMan.get_enemy_vertex(), base->EnemyMan.get_enemy_time_last_seen());
+            EnemyMemory.learn(*base->EnemyMan.get_enemy(), base->EnemyMan.word());
     }
 }
 
@@ -519,7 +518,7 @@ bool CController::can_psy_fire()
     }
 
     float cur_yaw = custom_dir().get_head_orientation().current.yaw;
-    float dir_yaw = Fvector().sub(EnemyMan.get_enemy()->Position(), Position()).getH();
+    float dir_yaw = Fvector().sub(EnemyMan.known_position(), Position()).getH();
     dir_yaw = angle_normalize(-dir_yaw);
 
     if (angle_difference(cur_yaw, dir_yaw) > _pmt_psy_attack_min_angle)
@@ -561,7 +560,7 @@ bool CController::can_tube_fire()
     if (!m_psy_hit->check_start_conditions())
         return false;
 
-    if (EnemyMan.get_enemy()->Position().distance_to(Position()) < m_tube_condition_min_distance)
+    if (EnemyMan.known_position().distance_to(Position()) < m_tube_condition_min_distance)
         return false;
 
     return true;

@@ -66,7 +66,6 @@
 #include "xrGame/pda_space.h" // ~330
 #include "xrGame/PhraseDialogManager.h" // ~300
 #include "xrGame/script_entity.h" // ~290
-#include "xrEngine/Feel_Vision.h" // ~270
 #include "xrGame/CustomMonster.h" // ~265
 #include "xrUICore/ui_base.h" // ~260
 #include "xrPhysics/MathUtils.h" // ~260
@@ -151,7 +150,6 @@
 #include "xrGame/Inventory.h" // ~120
 #include "xrGame/MainMenu.h"
 #include "xrGame/map_location.h"
-#include "xrGame/map_location_defs.h"
 #include "xrGame/member_order.h"
 #include "xrGame/memory_manager.h"
 #include "xrGame/Missile.h"
@@ -164,7 +162,6 @@
 #include "xrGame/property_evaluator.h"
 #include "xrGame/property_evaluator_const.h"
 #include "xrGame/quadtree.h"
-#include "xrGame/Random.hpp" // ~150
 #include "xrScriptEngine/script_callback_ex.h" // ~120, VERY heavy to compile
 #include "xrGame/seniority_hierarchy_holder.h"
 #include "xrGame/setup_manager.h"
@@ -187,7 +184,6 @@
 #include "xrGame/steering_behaviour.h" // ~30, measurable compile time
 #include "xrEngine/xr_level_controller.h"
 #include "xrGame/GameUI.h" // ~85, quite heavy to compile
-#include "xrGame/wallmark_manager.h" // ~60, measurable compile time
 #include "xrGame/WeaponCustomPistol.h" // ~30, INCREDIBLY heavy to compile
 #include "xrGame/wrapper_abstract.h"
 #include "xrGame/ai/monsters/ai_monster_utils.h" // ~130, quite heavy to compile

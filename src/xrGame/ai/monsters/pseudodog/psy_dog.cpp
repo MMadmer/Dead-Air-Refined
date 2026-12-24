@@ -232,7 +232,7 @@ void CPsyDogPhantom::Think()
     EnemyMan.transfer_enemy(m_parent);
 
     if (EnemyMan.get_enemy())
-        if (!control().direction().is_face_target(EnemyMan.get_enemy(), PI_DIV_6))
+        if (!control().direction().is_face_target(EnemyMan.known_position(), PI_DIV_6))
             return;
 
     Fvector target;

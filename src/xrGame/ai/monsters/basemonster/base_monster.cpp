@@ -222,15 +222,14 @@ bool accessible_epsilon(CBaseMonster* const object, Fvector const pos, float eps
 
 static bool enemy_inaccessible(CBaseMonster* const object)
 {
-    CEntityAlive const* enemy = object->EnemyMan.get_enemy();
-    if (!enemy)
+    if (!object->EnemyMan.get_enemy())
         return false;
 
-    u32 const enemy_vertex = enemy->ai_location().level_vertex_id();
+    u32 const enemy_vertex = object->EnemyMan.known_vertex();
     if (!ai().level_graph().valid_vertex_id(enemy_vertex))
         return true;
 
-    Fvector const enemy_pos = enemy->Position();
+    Fvector const enemy_pos = object->EnemyMan.known_position();
     Fvector const enemy_vert_pos = ai().level_graph().vertex_position(enemy_vertex);
 
     float const xz_dist_to_vertex = enemy_vert_pos.distance_to_xz(enemy_pos);
@@ -254,6 +253,11 @@ static bool enemy_inaccessible(CBaseMonster* const object)
     return false;
 }
 
+bool CBaseMonster::knows_place_of(const CEntityAlive& creature) const
+{
+    return m_omniscient || memory().visual().visible_right_now(&creature);
+}
+
 bool CBaseMonster::enemy_accessible()
 {
     if (!m_first_tick_enemy_inaccessible)
@@ -261,7 +265,7 @@ bool CBaseMonster::enemy_accessible()
 
     if (EnemyMan.get_enemy())
     {
-        u32 const enemy_vertex = EnemyMan.get_enemy()->ai_location().level_vertex_id();
+        u32 const enemy_vertex = EnemyMan.known_vertex();
         if (ai_location().level_vertex_id() == enemy_vertex)
             return false;
     }
@@ -432,33 +436,13 @@ void CBaseMonster::Hit(SHit* pHDS)
         if (!critically_wounded())
             update_critical_wounded(pHDS->boneID, pHDS->power);
 
-    // No `has_protections_sect` gate: both reference trees run this branch unconditionally,
-    // so a monster without a protections section falls into the else below and takes
-    // hit_power *= m_fHitFracMonster (0.1 by default) with no wound. The gate arrived with
-    // the modern upstream base and made every such monster take TEN TIMES the firearm
-    // damage the original engine gives it - Dead Air's civilian zombies have no
-    // protections_sect at all, which is exactly the reported "die from one body hit".
-    if (pHDS->hit_type == ALife::eHitTypeFireWound)
-    {
-        float& hit_power = pHDS->power;
-        float ap = pHDS->armor_piercing;
-        // пуля пробила шкуру
-        if (!fis_zero(m_fSkinArmor, EPS) && ap > m_fSkinArmor)
-        {
-            float d_hit_power = (ap - m_fSkinArmor) / ap;
-            if (d_hit_power < m_fHitFracMonster)
-                d_hit_power = m_fHitFracMonster;
+    // A monster without a protections section has a hide too, one of no armour that nothing pierces: a bullet does the least
+    // share of its power to it.
+    combat::Load load{pHDS->power, pHDS->armor_piercing, pHDS->hit_type, pHDS->boneID, pHDS->add_wound};
+    combat::through_hide(load, m_fSkinArmor, m_fHitFracMonster);
+    pHDS->power = load.power;
+    pHDS->add_wound = load.wounds;
 
-            hit_power *= d_hit_power;
-            VERIFY(hit_power >= 0.0f);
-        }
-        // пуля НЕ пробила шкуру
-        else
-        {
-            hit_power *= m_fHitFracMonster;
-            pHDS->add_wound = false; //раны нет
-        }
-    }
     inherited::Hit(pHDS);
 }
 
@@ -708,7 +692,7 @@ void CBaseMonster::TranslateActionToPathParams()
 
 u32 CBaseMonster::get_attack_rebuild_time()
 {
-    float dist = EnemyMan.get_enemy()->Position().distance_to(Position());
+    float dist = EnemyMan.known_position().distance_to(Position());
     return (100 + u32(20.f * dist));
 }
 

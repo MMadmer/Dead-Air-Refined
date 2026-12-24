@@ -232,7 +232,7 @@ void main( uint3 id : SV_DispatchThreadID )
 			const float cone = cone0 + refl.y * t;
 			const RtHitSurface hs = rt_hit_surface( geo, inst, tri, h.bary, h.o2w, dir, cone, view );
 			const float sun = rf_sun_visibility( hit, hs.normal, cone );
-			const float3 lamps = rf_hit_lamps( hit, hs.normal, cone, da_sample1( pixel, visit, 0u, 1u, RT_STREAM_GLOSS_LAMP ) );
+			const float3 lamps = rf_hit_lamps( hit, hs.normal, cone, da_sample1( pixel, visit, 0u, 1u, RT_STREAM_GLOSS_LAMP ), 0.0f );
 			const float4 around = rf_hit_around( hit, hs.normal );
 			float3 lit = rt_hit_light( hs, sun, lamps, around, shade, gl_env0, gl_env1, view );
 			// as the frame copy has it (fogged from the camera), so the two blend without a seam
