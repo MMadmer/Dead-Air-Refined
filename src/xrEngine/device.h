@@ -17,6 +17,7 @@
 #define DEVICE_RESET_PRECACHE_FRAME_COUNT 10
 
 #include "editor_base.h"
+#include "Frame/SpareTime.h"
 #include "Include/xrRender/FactoryPtr.h"
 #include "PictureSettings.h"
 #include "Render.h"
@@ -142,6 +143,7 @@ public:
     // input repeat and UI animation must not.
     float fTimeDeltaUnscaled{};
     FrameClock clock; // the four below follow from it
+    xray::frame::SpareTime spare_time; // for the systems of the End phase
     float fTimeGlobal{};
     u32 dwTimeDelta{};
     u32 dwTimeGlobal{};

@@ -10,11 +10,12 @@
 #include "script_action_planner_wrapper.h"
 #include "script_game_object.h"
 #include "ai_debug.h"
+#include "xrScriptEngine/script_call.hpp"
 
 void CScriptActionPlannerWrapper::setup(CScriptGameObject* object)
 {
     set_use_log(!!psAI_Flags.test(aiGOAPScript));
-    luabind::call_member<void>(this, "setup", object);
+    call_script_method<"setup">(*this, object);
 }
 
 void CScriptActionPlannerWrapper::setup_static(CScriptActionPlanner* planner, CScriptGameObject* object)
@@ -27,7 +28,9 @@ void CScriptActionPlannerWrapper::update()
     if ((psAI_Flags.test(aiGOAPScript) && !m_use_log) || (!psAI_Flags.test(aiGOAPScript) && m_use_log))
         set_use_log(!!psAI_Flags.test(aiGOAPScript));
 
-    luabind::call_member<void>(this, "update");
+    if (script_method<"update", 0, false>.ends_native(*this, typeid(CScriptActionPlanner)))
+        return CScriptActionPlanner::update();
+    call_script_method<"update">(*this);
 }
 
 void CScriptActionPlannerWrapper::update_static(CScriptActionPlanner* planner)

@@ -28,6 +28,7 @@ target_sources_grouped(
     Frame/FrameSchedule.h
     Frame/FrameSystems.cpp
     Frame/FrameSystems.h
+    Frame/SpareTime.h
     Frame/WorkQueue.cpp
     Frame/WorkQueue.h
 )
@@ -330,7 +331,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "General"
     FILES
-    AccessibilityShortcuts.hpp
     defines.cpp
     defines.h
     embedded_resources_management.h

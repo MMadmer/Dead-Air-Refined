@@ -201,6 +201,10 @@ void CLevel::StateToServer(IGameObject& object, NET_Packet& P)
 
 void CLevel::StatesToServer()
 {
+    // What creatures said in their last run comes first, as in a frame of the game: a box emptied into a magazine is
+    // gone, not saved beside it.
+    ApplyHeld();
+
     NET_Packet P;
     for (u32 i = 0; IGameObject* const object = Objects.o_get_by_iterator(i); ++i)
         StateToServer(*object, P);
@@ -260,9 +264,6 @@ u32 CLevel::Objects_net_Save(NET_Packet* _Packet, u32 start, u32 max_object_size
 
 void CLevel::ClientSave()
 {
-    // What creatures said in their last run comes first: a box emptied into a magazine is gone, not saved beside it.
-    ApplyHeld();
-
     NET_Packet P;
     u32 start = 0;
 
@@ -281,14 +282,10 @@ void CLevel::ClientSave()
 
 void CLevel::net_Update()
 {
-    if (!Server)
+    if (!Server || !m_configured)
         return;
 
-    if (m_configured)
-    {
-        stats.States.Begin();
-        StatesOfFrameToServer();
-        stats.States.End();
-    }
-    Server->Update();
+    stats.States.Begin();
+    StatesOfFrameToServer();
+    stats.States.End();
 }

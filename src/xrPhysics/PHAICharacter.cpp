@@ -16,7 +16,7 @@
 #endif
 
 CPHAICharacter::CPHAICharacter() { m_forced_physics_control = false; }
-void CPHAICharacter::Create(dVector3 sizes)
+void CPHAICharacter::Create(const Fvector& sizes)
 {
     inherited::Create(sizes);
 
@@ -76,10 +76,13 @@ bool CPHAICharacter::TryPosition(Fvector pos, bool exact_state)
         }
     }
 
-    vel.mul(displace, rest / fixed_step / disp_mag);
-    SetVelocity(vel);
-    Enable();
-    ret = step_single(fixed_step);
+    if (ret)
+    {
+        vel.mul(displace, rest / fixed_step / disp_mag);
+        SetVelocity(vel);
+        Enable();
+        ret = step_single(fixed_step);
+    }
 
     dBodySetGravityMode(m_body, save_gm);
     SetVelocity(cur_vel);

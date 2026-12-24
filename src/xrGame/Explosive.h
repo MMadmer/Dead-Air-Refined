@@ -6,6 +6,7 @@
 
 #include "xrEngine/Render.h"
 #include "xrEngine/Feel_Touch.h"
+#include "xrEngine/ObjectRef.h"
 #include "inventory_item.h"
 #include "ai_sounds.h"
 #include "xrPhysics/DamageSource.h"
@@ -24,7 +25,6 @@ public:
     virtual void Load(CInifile const* ini, LPCSTR section);
 
     virtual void net_Destroy();
-    virtual void net_Relcase(IGameObject* O);
     virtual void UpdateCL();
     virtual void Explode();
     virtual void ExplodeParams(const Fvector& pos, const Fvector& dir);
@@ -32,8 +32,9 @@ public:
     virtual void OnEvent(const GameEvent& event);
     virtual void OnAfterExplosion();
     virtual void OnBeforeExplosion();
-    virtual void SetCurrentParentID(u16 parent_id) { m_iCurrentParentID = parent_id; }
-    IC u16 CurrentParentID() const { return m_iCurrentParentID; }
+    void SetCurrentParentID(u16 parent_id) { m_initiator = handle_of(g_objects.find(parent_id)); }
+    // Nobody's once he is gone.
+    u16 CurrentParentID() const { return g_objects.holds(m_initiator) ? m_initiator.id : ObjectHandle::no_id; }
     void SetInitiator(u16 id) override { SetCurrentParentID(id); }
     u16 Initiator() override;
 
@@ -58,7 +59,7 @@ protected:
 public:
     bool IsExploding() { return !!m_explosion_flags.test(flExploding); }
 private:
-    void StrikeByWave(const CBlastWave::Victim& victim);
+    void StrikeByWave(CPhysicsShellHolder& object, const CBlastWave::Victim& victim);
     void LightCreate();
     void LightDestroy();
 
@@ -69,7 +70,7 @@ protected:
     //-Alundaio
 
     // ID персонажа который иницировал действие
-    u16 m_iCurrentParentID;
+    ObjectHandle m_initiator;
 
     Fvector m_vExplodePos;
     Fvector m_vExplodeSize;

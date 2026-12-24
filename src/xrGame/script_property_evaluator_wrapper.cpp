@@ -10,11 +10,12 @@
 #include "script_property_evaluator_wrapper.h"
 #include "script_game_object.h"
 #include "ai_space.h"
+#include "xrScriptEngine/script_call.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 
 void CScriptPropertyEvaluatorWrapper::setup(CScriptGameObject* object, CPropertyStorage* storage)
 {
-    luabind::call_member<void>(this, "setup", object, storage);
+    call_script_method<"setup">(*this, object, storage);
 }
 
 void CScriptPropertyEvaluatorWrapper::setup_static(
@@ -27,7 +28,7 @@ bool CScriptPropertyEvaluatorWrapper::evaluate()
 {
     try
     {
-        return (luabind::call_member<bool>(this, "evaluate"));
+        return call_script_method<"evaluate", bool>(*this);
     }
     catch (...)
     {

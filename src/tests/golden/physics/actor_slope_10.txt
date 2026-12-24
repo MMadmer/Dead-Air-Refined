@@ -1,0 +1,8 @@
+climbed_to                           7.3311 +- 0.5000
+speed_up                             2.4000 +- 0.1200
+stands                               9.9988 +- 0.1000
+stands_slippery                      6.6755 +- 0.3324
+across_x                            -1.4639 +- 0.3000
+across_z                            14.8249 +- 0.4000
+speed_down                           2.4000 +- 0.1200
+trace ebcaaeeec111d95c

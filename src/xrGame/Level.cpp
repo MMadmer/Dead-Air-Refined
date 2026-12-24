@@ -251,6 +251,8 @@ void CLevel::OnViewed()
     inherited::OnViewed();
     {
         const Prof::Zone zone("level scripts");
+        if (Server && !Device.Paused())
+            Server->Update();
         GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
     }
     {
@@ -275,13 +277,6 @@ void CLevel::OnViewed()
     else
         m_level_sound_manager->Update();
 
-    // The Lua GC's pacing runs here, on the main thread, whatever mt_script_gc says. On the
-    // parallel sequence its step ran on a worker while the main thread rendered, and every
-    // finalizer it fired - ini_file, sound_object, particles_object, script UI windows -
-    // destroyed a C++ object from that worker; a report (1.3.5, "viewing the inventory")
-    // died in exactly such a finalizer, ~CInifile over already-dead items. The flag stays
-    // accepted so user.ltx parses.
-    script_gc();
     if (m_ModuleDress)
         m_ModuleDress->Update();
     CrashReporter::SamplePerformance(Device.GetStats().fFPS,
@@ -315,7 +310,7 @@ void CLevel::script_gc()
         ps_lua_gc_method = 1;
 
     case 1:
-        GEnv.ScriptEngine->pace_garbage_collector();
+        Device.spare_time.use(GEnv.ScriptEngine->pace_garbage_collector(Device.spare_time.microseconds()));
         break;
     }
 

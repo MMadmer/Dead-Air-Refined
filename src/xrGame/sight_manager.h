@@ -71,6 +71,7 @@ private:
     animation_frame_type m_animation_frame;
 
 private:
+    const struct StalkerBones* m_bones{};
     float m_max_left_angle;
     float m_max_right_angle;
     bool m_enabled{ true };

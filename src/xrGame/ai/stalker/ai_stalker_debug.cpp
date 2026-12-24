@@ -21,6 +21,7 @@
 #include "stalker_planner.h"
 #include "script_game_object.h"
 #include "stalker_animation_manager.h"
+#include "stalker_bones.h"
 #include "Weapon.h"
 #include "sound_player.h"
 #include "Inventory.h"
@@ -1316,10 +1317,11 @@ static void draw_animation_bones(
 {
     IKinematics* kinematics = smart_cast<IKinematics*>(kinematics_animated);
 
-    u16 spine_bone_id = (u16)kinematics->LL_BoneID(pSettings->r_string(self.cNameSect().c_str(), "bone_spin"));
-    u16 shoulder_bone_id = (u16)kinematics->LL_BoneID(pSettings->r_string(self.cNameSect().c_str(), "bone_shoulder"));
-    u16 weapon_bone_id0 = (u16)kinematics->LL_BoneID(pSettings->r_string(self.cNameSect().c_str(), "weapon_bone0"));
-    u16 weapon_bone_id1 = (u16)kinematics->LL_BoneID(pSettings->r_string(self.cNameSect().c_str(), "weapon_bone2"));
+    const StalkerBones& bones = def_of<StalkerBones>(self.cNameSect());
+    const u16 spine_bone_id = kinematics->LL_BoneID(bones.turned[0]);
+    const u16 shoulder_bone_id = kinematics->LL_BoneID(bones.turned[1]);
+    const u16 weapon_bone_id0 = kinematics->LL_BoneID(bones.weapon[0]);
+    const u16 weapon_bone_id1 = kinematics->LL_BoneID(bones.weapon[2]);
 
     Fvector target = self.sight().aiming_position();
 

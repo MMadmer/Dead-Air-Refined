@@ -21,9 +21,17 @@
 #include "xrEngine/xr_collide_form.h"
 #include "xms_world.h"
 
+// The changers of the level that is played: the world rules open and close them (xms_world.cpp).
+xr_vector<CLevelChanger*> g_lchangers;
+
 CLevelChanger::~CLevelChanger() {}
 void CLevelChanger::Center(Fvector& C) const { XFORM().transform_tiny(C, GetCForm()->getSphere().P); }
 float CLevelChanger::Radius() const { return GetCForm()->getRadius(); }
+void CLevelChanger::net_Destroy()
+{
+    inherited::net_Destroy();
+    std::erase(g_lchangers, this);
+}
 #define DEF_INVITATION "level_changer_invitation"
 
 bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
@@ -93,6 +101,7 @@ bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
         XFORM().transform_tiny(P, GetCForm()->getSphere().P);
         setEnabled(TRUE);
     }
+    g_lchangers.push_back(this);
     // the mode's world closes what it closes (XMS world rules); a world that says
     // nothing about transitions leaves the changer alone
     XmsWorld::Apply(*this);

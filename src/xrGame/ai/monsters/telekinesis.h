@@ -28,7 +28,7 @@ public:
     void clear_deactivate();
     // clear
     virtual void clear();
-    virtual void clear_notrelevant();
+    void clear_notrelevant();
     // деактивировать объект
     void deactivate(CPhysicsShellHolder* obj);
     void remove_object(TELE_OBJECTS_IT it);
@@ -53,21 +53,22 @@ public:
     // вернуть количество контролируемых объектов (всех)
     u32 get_objects_total_count() { return objects.size(); }
     // вернуть объект по индексу в массиве
-    // a	copy of the object!
-    CTelekineticObject get_object_by_index(u32 index)
+    CTelekineticObject* get_object_by_index(u32 index)
     {
         VERIFY(objects.size() > index);
-        return *objects[index];
+        return objects[index];
     }
 
     // обновить состоняие на shedule_Update
     void schedule_update();
 
-    // объект был удален - удалить все связи на объект
+    // Forgets the object as it is: nothing is applied to it any more.
     void remove_links(IGameObject* O);
 
 protected:
     virtual CTelekineticObject* alloc_tele_object() { return xr_new<CTelekineticObject>(); }
+    // Whether an object that is held can be held still.
+    virtual bool is_relevant(CPhysicsShellHolder& obj) const;
 private:
     // обновление на шагах физики
     void PhDataUpdate(float step) override;

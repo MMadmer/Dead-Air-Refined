@@ -153,12 +153,4 @@ ItemBrief CWeaponBinoculars::Brief() const
     return brief;
 }
 
-void CWeaponBinoculars::net_Relcase(IGameObject* object)
-{
-    if (!m_binoc_vision)
-        return;
-
-    m_binoc_vision->remove_links(object);
-}
-
 bool CWeaponBinoculars::can_kill() const { return (false); }

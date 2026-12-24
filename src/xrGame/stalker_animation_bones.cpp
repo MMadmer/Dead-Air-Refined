@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "stalker_animation_manager.h"
+#include "stalker_bones.h"
 #include "ai/stalker/ai_stalker.h"
 #include "sight_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
@@ -18,23 +19,22 @@ void CStalkerAnimationManager::declare_bone_turns()
     IKinematics* kinematics = smart_cast<IKinematics*>(m_visual);
     VERIFY(kinematics);
 
-    pcstr section = object().cNameSect().c_str();
+    const StalkerBones& bones = def_of<StalkerBones>(object().cNameSect());
     constexpr pcstr keys[] = {"bone_spin", "bone_shoulder", "bone_head"};
     static_assert(std::size(keys) == std::size(decltype(m_bone_turns){}));
     for (size_t i = 0; i < std::size(keys); ++i)
     {
-        pcstr bone_name = pSettings->r_string(section, keys[i]);
         kinematics->RemoveLayer(m_bone_turns[i]);
         m_bone_turns[i] = kinematics->AddLayer(
-            {.bone = kinematics->LL_BoneID(bone_name), .kind = poses::LayerKind::ModelTurn});
+            {.bone = kinematics->LL_BoneID(bones.turned[i]), .kind = poses::LayerKind::ModelTurn});
         if (m_bone_turns[i])
             continue;
 
         static u32 hits = 0;
         ++hits;
         if (hits <= 10 || (hits % 500) == 0)
-            Msg("! %s: bone '%s' (%s) is not in the model, rotation not assigned (case %u)", section, bone_name, keys[i],
-                hits);
+            Msg("! %s: bone '%s' (%s) is not in the model, rotation not assigned (case %u)",
+                object().cNameSect().c_str(), bones.turned[i].c_str(), keys[i], hits);
     }
     weigh_bone_turns(poses::LayerWeight::Constant);
 }

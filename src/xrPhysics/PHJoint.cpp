@@ -568,11 +568,7 @@ void CPHJoint::Create()
     case slider: CreateSlider(); break;
     }
     if (m_destroy_info)
-    {
-        dJointSetFeedback(m_joint, m_destroy_info->JointFeedback());
-        if (m_joint1)
-            dJointSetFeedback(m_joint1, m_destroy_info->JointFeedback());
-    }
+        ReportLoad();
     dJointSetData(m_joint, (void*)this);
     if (m_joint1)
         dJointSetData(m_joint1, (void*)this);
@@ -1419,7 +1415,7 @@ void CPHJoint::GetAnchorDynamic(Fvector& anchor)
     switch (eType)
     {
     case hinge: dJointGetHingeAnchor(m_joint, result); break;
-    case hinge2: dJointGetHingeAnchor(m_joint, result); break;
+    case hinge2: dJointGetHinge2Anchor(m_joint, result); break;
     case ball:;
     case full_control: dJointGetBallAnchor(m_joint, result); break;
     case slider: R_ASSERT2(false, "position of slider joint is undefinite"); break;
@@ -1460,10 +1456,22 @@ void CPHJoint::SPHAxis::set_sd_factors(float sf, float df, enumType jt)
 }
 CPhysicsElement* CPHJoint::PFirst_element() { return cast_PhysicsElement(pFirst_element); }
 CPhysicsElement* CPHJoint::PSecond_element() { return cast_PhysicsElement(pSecond_element); }
-void CPHJoint::SetBreakable(float force, float torque)
+void CPHJoint::SetBreakable(float force)
 {
     if (!m_destroy_info)
-        m_destroy_info = xr_new<CPHJointDestroyInfo>(force, torque);
+        m_destroy_info = xr_new<CPHJointDestroyInfo>(force);
+}
+
+void CPHJoint::ReportLoad()
+{
+    dJointSetFeedback(m_joint, &m_load);
+    if (m_joint1)
+        dJointSetFeedback(m_joint1, &m_motor_load);
+}
+
+bool CPHJoint::UpdateBreaking()
+{
+    return m_destroy_info->Update(m_load) || m_joint1 && m_destroy_info->Update(m_motor_load);
 }
 
 void CPHJoint::SetShell(CPHShell* p)

@@ -3,8 +3,6 @@
 #include "xrPhysics/IClimableObject.h"
 class IPHStaticGeomShell;
 class CPHCharacter;
-struct dContact;
-struct SGameMtl;
 
 class CClimableObject : public CPhysicsShellHolder,
                         public IClimableObject
@@ -71,8 +69,7 @@ public:
     void LowerPoint(Fvector& P) const;
     void UpperPoint(Fvector& P) const;
     void DefineClimbState(CPHCharacter* actor) const;
-    static void ObjectContactCallback(
-        bool& /**do_colide**/, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
+    static void ObjectContactCallback(bool& do_collide, SPHContact& contact);
 
 public:
     bool register_schedule() const override { return false; }

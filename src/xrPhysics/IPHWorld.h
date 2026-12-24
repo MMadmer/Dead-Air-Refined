@@ -46,6 +46,8 @@ public:
     virtual float FrameTime() = 0;
     virtual void Freeze() = 0;
     virtual void UnFreeze() = 0;
+    // Advances the world by a frame of the game: as many steps as its time holds.
+    virtual void FrameStep(float seconds) = 0;
     virtual void Step() = 0;
     // The world's part of a frame of the game.
     virtual void OnFrame() = 0;
