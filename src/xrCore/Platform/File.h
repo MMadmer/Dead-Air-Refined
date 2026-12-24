@@ -66,6 +66,8 @@ struct FolderEntry
 
 // True when the folder is there afterwards; the one it lies in has to exist.
 bool make_folder(pcstr path);
+// A file that another program holds for a moment - a scanner, an indexer - is tried again for a quarter of a second, here, in
+// `rename` and in `flush_to_disk`. (Windows keeps a file marked read only, and refuses at once to give its name away.)
 bool remove_file(pcstr path);
 bool remove_empty_folder(pcstr path);
 // With everything in it, whatever is marked read only. A link in it, or `path` itself when it is one, goes as a link: what

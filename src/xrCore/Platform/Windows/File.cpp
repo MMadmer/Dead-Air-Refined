@@ -132,7 +132,8 @@ bool holds(const std::wstring& name, std::span<const Bytes> parts)
     return true;
 }
 
-// Scanners and indexers hold a file they have just seen for some milliseconds. Tries again for a quarter of a second.
+// Scanners and indexers hold a file they have just seen for some milliseconds. Tries again for a quarter of a second, and
+// leaves the last error behind.
 template <typename Try>
 bool insist(Try&& attempt)
 {
@@ -145,6 +146,14 @@ bool insist(Try&& attempt)
             return false;
         Sleep(pause);
     }
+}
+
+// What the system refuses for as long as it is there, with the same error as a file somebody holds: a file marked read only,
+// and a folder.
+bool stays(pcstr path)
+{
+    const DWORD marks = GetFileAttributesA(path);
+    return marks != INVALID_FILE_ATTRIBUTES && (marks & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY));
 }
 
 bool write_all(const HANDLE file, std::span<const Bytes> parts, const bool durable)
@@ -247,14 +256,23 @@ bool make_folder(pcstr path)
     return there && there->folder;
 }
 
-bool remove_file(pcstr path) { return DeleteFileA(path) != FALSE; }
+bool remove_file(pcstr path)
+{
+    const auto remove = [&] { return DeleteFileA(path) != FALSE; };
+    return remove() || (!stays(path) && insist(remove));
+}
+
 bool remove_empty_folder(pcstr path) { return RemoveDirectoryA(path) != FALSE; }
 
 void remove_folder(pcstr path) { remove_tree(WidenAnsi(path)); }
 
 std::error_code rename(pcstr from, pcstr to, const bool replace)
 {
-    return MoveFileExA(from, to, MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0)) ? std::error_code{} : last_error();
+    const auto move = [&] { return MoveFileExA(from, to, MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0)) != FALSE; };
+    if (move())
+        return {};
+    const std::error_code error = last_error();
+    return stays(to) ? error : insist(move) ? std::error_code{} : last_error();
 }
 
 std::error_code set_modified(pcstr path, const s64 seconds)
@@ -396,7 +414,14 @@ void forget_mapped_pages(const u8* data, const size_t size)
 
 bool flush_to_disk(pcstr path)
 {
-    const FileHandle file(CreateFileA(path, GENERIC_WRITE, SHARE_ALL, nullptr, OPEN_EXISTING, 0, nullptr));
-    return file && FlushFileBuffers(file);
+    HANDLE opened = INVALID_HANDLE_VALUE;
+    const auto open = [&] {
+        opened = CreateFileA(path, GENERIC_WRITE, SHARE_ALL, nullptr, OPEN_EXISTING, 0, nullptr);
+        return opened != INVALID_HANDLE_VALUE;
+    };
+    if (!open() && (stays(path) || !insist(open)))
+        return false;
+    const FileHandle file(opened);
+    return FlushFileBuffers(file) != FALSE;
 }
 } // namespace Platform

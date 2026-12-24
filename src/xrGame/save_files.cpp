@@ -9,7 +9,9 @@
 #include "xrCore/DiskFiles.h"
 
 #include <atomic>
+#include <cerrno>
 #include <chrono>
+#include <cstdio>
 #include <ctime>
 #include <filesystem>
 #include <format>
@@ -45,43 +47,62 @@ std::string numbered(const std::string& name, const u64 id, const pcstr suffix) 
 
 bool is_there(const std::string& path) { return Platform::file_info(path.c_str()).has_value(); }
 
-// The disk refuses for a moment while a scanner or an indexer holds a file it has just seen, and always when the file in
-// the way is marked read only.
-template <typename Attempt>
-std::error_code insist(const std::string& in_the_way, Attempt&& attempt)
+// Takes the mark "read only" off a file. False when it has none.
+bool unmark(const std::string& path)
 {
-    std::error_code error = attempt();
-    for (u32 pause = 1; error == std::errc::permission_denied && pause <= 128; pause *= 2)
-    {
-        std::error_code ignored;
-        std::filesystem::permissions(Platform::native_path(in_the_way.c_str()), std::filesystem::perms::owner_write,
-            std::filesystem::perm_options::add, ignored);
-        std::this_thread::sleep_for(std::chrono::milliseconds(pause));
-        error = attempt();
-    }
-    return error;
+    using std::filesystem::perms;
+    const std::filesystem::path file = Platform::native_path(path.c_str());
+    std::error_code error;
+    if ((std::filesystem::status(file, error).permissions() & perms::owner_write) != perms::none)
+        return false;
+    std::filesystem::permissions(file, perms::owner_write, std::filesystem::perm_options::add, error);
+    return !error;
 }
 
 std::error_code delete_file(const std::string& path)
 {
-    return insist(path, [&] {
-        return Platform::remove_file(path.c_str()) || !is_there(path) ? std::error_code{} :
-                                                                        std::make_error_code(std::errc::permission_denied);
-    });
+    const auto gone = [&] { return Platform::remove_file(path.c_str()) || !is_there(path); };
+    return gone() || (unmark(path) && gone()) ? std::error_code{} : std::make_error_code(std::errc::permission_denied);
 }
 
 std::error_code rename_file(const std::string& from, const std::string& to)
 {
-    return insist(to, [&] { return Platform::rename(from.c_str(), to.c_str(), true); });
+    const std::error_code error = Platform::rename(from.c_str(), to.c_str(), true);
+    return error && unmark(to) ? Platform::rename(from.c_str(), to.c_str(), true) : error;
 }
 
 std::error_code flush(const std::string& path)
 {
     if (!is_there(path))
         return std::make_error_code(std::errc::no_such_file_or_directory);
-    return insist(path, [&] {
-        return Platform::flush_to_disk(path.c_str()) ? std::error_code{} : std::make_error_code(std::errc::permission_denied);
-    });
+    return Platform::flush_to_disk(path.c_str()) ? std::error_code{} : std::make_error_code(std::errc::io_error);
+}
+
+// A file nobody looks for under this name yet: its bytes go straight to it, without a draft of its own.
+std::error_code write_new(const std::string& path, const std::span<const Platform::Bytes> parts)
+{
+    const auto failure = [] { return std::error_code(errno ? errno : EIO, std::generic_category()); };
+    std::FILE* file = Platform::open_file(path.c_str(), "wb");
+    if (!file)
+    {
+        // (The first save of a player finds no folder of saves.)
+        std::error_code error;
+        std::filesystem::create_directories(Platform::native_path(path.c_str()).parent_path(), error);
+        if (error)
+            return error;
+        file = Platform::open_file(path.c_str(), "wb");
+        if (!file)
+            return failure();
+    }
+    std::error_code error;
+    for (const Platform::Bytes part : parts)
+        if (!error && std::fwrite(part.data(), 1, part.size(), file) != part.size())
+            error = failure();
+    if (std::fclose(file) && !error)
+        error = failure();
+    if (error)
+        delete_file(path);
+    return error;
 }
 
 struct Step
@@ -272,17 +293,20 @@ Settled settle_one(const Names& names, Steps& steps)
     return settled;
 }
 
-// The world's file a draft belongs to, without its extension; empty for a file of another name.
+// The world's file a draft, of a part or of the marker, belongs to, without its extension; empty for a file of another name.
 std::string_view stem_of_draft(std::string_view name)
 {
     if (!name.ends_with(kDraft) && !name.ends_with(kKept))
         return {};
     name.remove_suffix(name.size() - name.rfind('.'));
     constexpr size_t kNumber = 1 + 16;
-    if (name.size() <= kNumber || name[name.size() - kNumber] != '.' ||
+    if (name.ends_with(Marker::suffix))
+        name.remove_suffix(std::string_view(Marker::suffix).size());
+    else if (name.size() <= kNumber || name[name.size() - kNumber] != '.' ||
         name.find_first_not_of("0123456789abcdef", name.size() - kNumber + 1) != std::string_view::npos)
         return {};
-    name.remove_suffix(kNumber);
+    else
+        name.remove_suffix(kNumber);
     for (const pcstr extension : {SAVE_EXTENSION, SAVE_EXTENSION_LEGACY, ".scoc", SaveExtensionContainer::extension})
         if (name.ends_with(extension))
             return name.substr(0, name.rfind('.'));
@@ -324,10 +348,10 @@ Read read(const std::string& path, xr_vector<u8>& out)
 
 std::error_code write_draft(const std::string& path, const std::span<const Platform::Bytes> parts)
 {
-    if (const std::error_code error = Platform::replace_file(path.c_str(), parts, false))
-        return error;
-    Platform::flush_behind(path.c_str());
-    return {};
+    const std::error_code error = write_new(path, parts);
+    if (!error)
+        Platform::flush_behind(path.c_str());
+    return error;
 }
 
 void discard(const Names& names, const u64 id)
@@ -361,17 +385,20 @@ std::error_code commit(const Names& names, const NewSet& set, const u32 count)
             return refused(error);
     }
 
-    const Renaming renaming;
+    // Nobody reads the files of a save while their names change: the marker waits for the disk before that.
     if (const std::error_code error = steps.write_marker(names, state))
         return steps.cut_off() ? error : refused(error);
-    while (const std::optional<Step> step = next_forward(names, state))
     {
-        if (const std::error_code error = steps.make(*step))
+        const Renaming renaming;
+        while (const std::optional<Step> step = next_forward(names, state))
         {
-            if (steps.cut_off())
-                return error;
-            Msg("! The disk refuses to give '%s' its name (system error %d)", step->to.c_str(), error.value());
-            return settle_marked(names, state, steps) == Settled::New ? std::error_code{} : error;
+            if (const std::error_code error = steps.make(*step))
+            {
+                if (steps.cut_off())
+                    return error;
+                Msg("! The disk refuses to give '%s' its name (system error %d)", step->to.c_str(), error.value());
+                return settle_marked(names, state, steps) == Settled::New ? std::error_code{} : error;
+            }
         }
     }
     // The save is there: a marker that stays is seen through by whoever settles it.
@@ -438,8 +465,15 @@ std::error_code lend_scripts(const Names& names, const u64 id)
         xr_vector<u8> last;
         if (read(names[Scripts], last) != Read::Done)
             return std::make_error_code(std::errc::io_error);
-        if (const std::error_code error = Platform::replace_file(kept.c_str(), Platform::bytes_of(last), true))
+        const Platform::Bytes bytes = Platform::bytes_of(last);
+        std::error_code error = write_new(kept, {&bytes, 1});
+        if (!error)
+            error = flush(kept);
+        if (error)
+        {
+            delete_file(kept);
             return error;
+        }
     }
     const std::error_code error = steps.write_marker(names, state);
     if (error)
