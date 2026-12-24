@@ -63,8 +63,10 @@ shader, and its target held them to 1. They go on working as they are.
   the shader's file, not in what it includes.
 - A pass whose blend multiplies its target (`destcolor`, `invdestcolor`, `srccolor` as the destination's factor, ...) writes a
   share, not light: its result is held to 1 and nothing more.
-- A shader with several targets, or one whose parameter list has a preprocessor directive in it, is not converted. One
-  that calls `tonemap()` gets the exposed light from it and writes that.
+- A shader with several targets is converted by its first: the member of `SV_Target` or `SV_Target0` in the structure its
+  `main` returns, when the shader's own file defines the structure. What it writes into the others stays as written.
+- A shader whose structure lies in a file it includes (the original's G-buffer), or whose parameter list has a preprocessor
+  directive in it, is not converted. One that calls `tonemap()` gets the exposed light from it and writes that.
 
 A mod that brings a shader for the scene in today's language writes light:
 

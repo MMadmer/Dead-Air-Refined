@@ -13,8 +13,9 @@
 namespace gvk::shader
 {
 // The source of a shader that writes a display's colour, its result passed through da_scene_output - or through
-// da_scene_output_light, where the shader takes that result from the engine's tonemap(), which gives light. False, and
-// `out` is left as it is, for a shader that states the scene's light or whose entry is not a function of one colour.
+// da_scene_output_light, where the shader takes that result from the engine's tonemap(), which gives light. The result is
+// the entry's own colour, or the member of the first target in a structure the text defines. False, and `out` is left as
+// it is, for a shader that states the scene's light or whose entry gives neither.
 // `out` may be the text `source` looks into. The renderer and GrizzlyShaders compile, and name in the caches, the result.
 bool TakeIntoScene(std::string_view source, std::string& out);
 } // namespace gvk::shader

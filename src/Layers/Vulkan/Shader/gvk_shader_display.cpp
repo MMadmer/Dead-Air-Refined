@@ -104,6 +104,15 @@ std::string_view word_at(std::string_view text, size_t at)
     return text.substr(at, end - at);
 }
 
+// The place after a directive, with the lines it goes on over.
+size_t skip_directive(std::string_view text, size_t at)
+{
+    size_t end = text.find('\n', at);
+    while (end != std::string_view::npos && end && text[end - 1 - (text[end - 1] == '\r')] == '\\')
+        end = text.find('\n', end + 1);
+    return end == std::string_view::npos ? text.size() : end + 1;
+}
+
 // Whether the shader takes its light from the engine's tonemap(): it calls the name and does not define it.
 bool calls_tonemap(std::string_view text)
 {
@@ -137,6 +146,60 @@ bool is_colour_semantic(std::string_view word)
     }
     return false;
 }
+
+bool is_colour_type(std::string_view word) { return word == "float4" || word == "half4"; }
+
+// The member of the first target in a structure of the text. Empty for a structure without one, for one whose branches name
+// it differently, and for a name the text defines no structure of.
+std::string_view colour_member(std::string_view text, std::string_view structure)
+{
+    constexpr std::string_view keyword = "struct";
+    std::string_view found;
+    for (size_t at = 0; (at = text.find(keyword, at)) != std::string_view::npos;)
+    {
+        const bool whole = !at || !is_word(text[at - 1]);
+        at += keyword.size();
+        const size_t name = skip_space(text, at);
+        if (!whole || name == at || word_at(text, name) != structure)
+            continue;
+        at = skip_space(text, name + structure.size());
+        if (at >= text.size() || text[at] != '{')
+            continue;
+
+        std::string_view type, member;
+        bool named = false; // past the name: the semantic
+        for (++at; at < text.size() && text[at] != '}';)
+        {
+            const char c = text[at];
+            if (is_word(c))
+            {
+                const std::string_view word = word_at(text, at);
+                if (!named)
+                {
+                    type = member;
+                    member = word;
+                }
+                else if (is_colour_semantic(word))
+                {
+                    if (!is_colour_type(type) || (!found.empty() && found != member))
+                        return {};
+                    found = member;
+                }
+                at += word.size();
+                continue;
+            }
+            if (c == ':')
+                named = true;
+            else if (c == ';' || c == '#')
+            {
+                type = member = {};
+                named = false;
+            }
+            at = c == '#' ? skip_directive(text, at) : at + 1;
+        }
+    }
+    return found;
+}
 } // namespace
 
 bool TakeIntoScene(std::string_view source, std::string& out)
@@ -156,11 +219,7 @@ bool TakeIntoScene(std::string_view source, std::string& out)
         const char c = text[i];
         if (c == '#')
         {
-            // A directive with the lines it goes on over.
-            size_t end = text.find('\n', i);
-            while (end != std::string_view::npos && end && text[end - 1 - (text[end - 1] == '\r')] == '\\')
-                end = text.find('\n', end + 1);
-            i = statement = end == std::string_view::npos ? text.size() : end + 1;
+            i = statement = skip_directive(text, i);
             type = {};
             continue;
         }
@@ -175,7 +234,10 @@ bool TakeIntoScene(std::string_view source, std::string& out)
         }
         const std::string_view word = word_at(text, i);
         const size_t open = skip_space(text, i + word.size());
-        if (word != "main" || (type != "float4" && type != "half4") || open >= text.size() || text[open] != '(')
+        const bool entry = word == "main" && !type.empty() && open < text.size() && text[open] == '(';
+        const bool colour = entry && is_colour_type(type);
+        const std::string_view member = entry && !colour ? colour_member(text, type) : std::string_view();
+        if (!colour && member.empty())
         {
             type = word;
             i += word.size();
@@ -188,20 +250,35 @@ bool TakeIntoScene(std::string_view source, std::string& out)
         if (close >= text.size())
             return false;
         const std::string_view parameters = text.substr(open + 1, close - open - 1);
-        const size_t colon = skip_space(text, close + 1);
-        const size_t semantic = colon < text.size() && text[colon] == ':' ? skip_space(text, colon + 1) : text.size();
-        const std::string_view returned = word_at(text, semantic);
-        if (!is_colour_semantic(returned) || parameters.find('#') != std::string_view::npos)
+        if (parameters.find('#') != std::string_view::npos)
             return false;
+        size_t body = close + 1;
+        if (colour)
+        {
+            const size_t colon = skip_space(text, body);
+            const size_t semantic = colon < text.size() && text[colon] == ':' ? skip_space(text, colon + 1) : text.size();
+            const std::string_view returned = word_at(text, semantic);
+            if (!is_colour_semantic(returned))
+                return false;
+            body = semantic + returned.size();
+        }
 
         std::string line(parameters.data(), parameters.size());
         std::replace_if(line.begin(), line.end(), [](char p) { return p == '\n' || p == '\r'; }, ' ');
-        const std::string signature = std::string("float4 ") + kEntry + "(" + line + ")";
-        const size_t body = semantic + returned.size();
+        const std::string returns(colour ? std::string_view("float4") : type);
+        const std::string signature = returns + " " + kEntry + "(" + line + ")";
+        const std::string call = std::string(kEntry) + "(" + arguments(line) + ")";
         result.append(text.data() + copied, statement - copied);
         result += signature + "; ";
         result.append(text.data() + statement, body - statement);
-        result += std::string(" { return ") + output + kEntry + "(" + arguments(line) + ")); } " + signature;
+        if (colour)
+            result += std::string(" { return ") + output + call + "); } ";
+        else
+        {
+            const std::string target = "da_display_out." + std::string(member);
+            result += " { " + returns + " da_display_out = " + call + "; " + target + " = " + output + target + "); return da_display_out; } ";
+        }
+        result += signature;
         copied = i = statement = body;
         type = {};
         found = true;

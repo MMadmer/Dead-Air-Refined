@@ -26,7 +26,10 @@ TEST(output, a_shader_that_writes_light_is_left_alone)
 {
     std::string out = "kept";
     CHECK(!wrapped("#pragma hlsl 2021\nfloat4 main() : SV_Target { return 1; }", out), "it states the scene's light");
-    CHECK(!wrapped("struct f { float4 c : SV_Target; };\nf main(p2f I) { f o; return o; }", out), "several targets");
+    CHECK(!wrapped("#include \"common.h\"\nf_deffer main(p2f I) { f_deffer o; return o; }", out), "a structure of an include");
+    CHECK(!wrapped("struct f { float d : SV_Depth; float2 v : SV_Target1; };\nf main(p2f I) { f o; return o; }", out), "no colour");
+    CHECK(!wrapped("struct f {\n#ifdef A\nfloat4 a : SV_Target;\n#else\nfloat4 b : SV_Target;\n#endif\n};\nf main(p2f I) { f o; return o; }", out),
+        "one target under two names");
     CHECK(!wrapped("float main() : SV_Target { return 1; }", out), "no colour");
     CHECK(!wrapped("float4 main() : SV_Depth { return 1; }", out), "no colour");
     CHECK(!wrapped("// float4 main() : SV_Target\nfloat4 other() { return 1; }", out), "a comment is no entry");
@@ -52,6 +55,20 @@ TEST(output, a_display_shader_hands_its_colour_over)
     CHECK(wrapped("float4 main(float4 c[2] : COLOR0, // the tint\n in uint s : SV_SampleIndex, out float d : SV_Depth) : sv_target0 { }", out),
         "semantics, an array, a comment");
     CHECK(has(out, "da_scene_output(da_display_main(c, s, d))"), "%s", out.c_str());
+}
+
+TEST(output, the_first_of_several_targets_is_converted)
+{
+    std::string out;
+    CHECK(wrapped("struct v2p { float4 factor : COLOR0; };\nstruct _out\n{\n\tfloat4\tlow\t: SV_Target0;\n\tfloat4\thigh\t: SV_Target1;\n};\n"
+                  "_out main(v2p I)\n{\n\t_out o;\n\to.low = I.factor;\n\to.high = o.low / 7;\n\treturn o;\n}\n", out), "the original's dome");
+    CHECK(has(out, "_out da_display_main(v2p I); _out main(v2p I) { _out da_display_out = da_display_main(I); "
+                   "da_display_out.low = da_scene_output(da_display_out.low); return da_display_out; } _out da_display_main(v2p I)\n{"),
+        "%s", out.c_str());
+
+    CHECK(wrapped("struct _out {\n#ifdef A\n half4 low : COLOR;\n#else\n half4 low : COLOR0;\n#endif\n};\n"
+                  "_out main(v2p I) { _out o; tonemap(o.low, high, I.c, 1); return o; }", out), "a member in branches, light from the engine");
+    CHECK(has(out, "da_display_out.low = da_scene_output_light(da_display_out.low);"), "%s", out.c_str());
 }
 
 TEST(output, every_branch_of_a_display_shader_is_converted)
