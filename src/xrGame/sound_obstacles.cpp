@@ -5,8 +5,8 @@
 
 #include "sound_obstacles.h"
 
-#include "Car.h"
 #include "PhysicObject.h"
+#include "vehicles/Chassis.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -39,8 +39,8 @@ void CSoundObstacles::add(IGameObject& object)
     IKinematics* skeleton = object.Visual() ? object.Visual()->dcast_PKinematics() : nullptr;
     if (!skeleton)
         return;
-    // A car is one hull, whatever it is put together from.
-    if (smart_cast<CCar*>(&object))
+    // A vehicle is one hull, whatever it is put together from.
+    if (const auto* const vehicle = smart_cast<CGameObject*>(&object); vehicle && vehicle->part<Parts::Chassis>())
     {
         Fobb hull;
         hull.m_rotate.identity();

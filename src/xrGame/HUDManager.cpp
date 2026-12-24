@@ -8,12 +8,12 @@
 #include "MainMenu.h"
 #include "ui/UISaveIndicator.h"
 #include "Grenade.h"
-#include "Car.h"
 #include "GameUI.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_cl_base.h"
 #include "da_pda3d.h"
 #include "player_hud.h"
+#include "seats/Seat.h"
 #include "ui/UIPdaWnd.h"
 #include "xrUICore/Static/UIStatic.h"
 
@@ -66,14 +66,12 @@ bool need_render_hud()
     if (!O)
         return false;
 
-    CActor* A = smart_cast<CActor*>(O);
-    if (A && (!A->HUDview() || !A->g_Alive()))
-        return false;
+    if (const CActor* const A = smart_cast<CActor*>(O))
+        return A->HUDview() && A->g_Alive();
 
-    if (smart_cast<CCar*>(O))
-        return false;
-
-    return true;
+    // The world is seen from an object somebody sits on: there are no hands of its own.
+    const auto* const object = smart_cast<CGameObject*>(O);
+    return !object || !object->part<Parts::Seats>();
 }
 
 void CHUDManager::Tell_Scene(bool actor_shadow)
