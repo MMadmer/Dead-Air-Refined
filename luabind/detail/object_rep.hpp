@@ -28,7 +28,7 @@
 #include <luabind/detail/class_rep.hpp>
 #include <luabind/detail/instance_holder.hpp>
 #include <luabind/detail/ref.hpp>
-#include <type_traits>	// std::aligned_storage
+#include <cstddef>
 #include <cstdlib>
 
 namespace luabind {
@@ -105,7 +105,7 @@ namespace luabind {
 			void operator=(object_rep const&) = delete;
 
 			instance_holder* m_instance;
-			std::aligned_storage<inline_capacity>::type m_instance_buffer;
+			alignas(std::max_align_t) std::byte m_instance_buffer[inline_capacity];
 			class_rep* m_classrep; // the class information about this object's type
 		};
 

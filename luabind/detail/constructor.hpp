@@ -57,18 +57,19 @@ namespace luabind {
 					self->set_instance(new (storage) value_holder_type(self_.interpreter(), T(args...)));
 					if(self->crep()->get_class_type() == class_rep::cpp_class)
 						instance_needs_no_finalizer(self_.interpreter(), self_.index());
-					return;
 				}
+				else
+				{
+					luabind::unique_ptr<T> instance(luabind_new<T>(args...));
+					inject_backref(self_.interpreter(), instance.get(), instance.get());
 
-                luabind::unique_ptr<T> instance(luabind_new<T>(args...));
-				inject_backref(self_.interpreter(), instance.get(), instance.get());
+					void* naked_ptr = instance.get();
+					Pointer ptr(instance.release());
 
-				void* naked_ptr = instance.get();
-				Pointer ptr(instance.release());
+					void* storage = self->allocate(sizeof(holder_type));
 
-				void* storage = self->allocate(sizeof(holder_type));
-
-				self->set_instance(new (storage) holder_type(std::move(ptr), registered_class<T>::id, naked_ptr));
+					self->set_instance(new (storage) holder_type(std::move(ptr), registered_class<T>::id, naked_ptr));
+				}
 			}
 		};
 

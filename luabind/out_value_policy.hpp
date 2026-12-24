@@ -88,7 +88,7 @@ namespace luabind {
 					get<T>().~T();
 				}
 
-				typename std::aligned_storage<Size>::type m_storage;
+				alignas(std::max_align_t) std::byte m_storage[Size];
 
 			};
 
@@ -114,7 +114,7 @@ namespace luabind {
 					get().~T();
 				}
 
-				typename std::aligned_storage<sizeof(T), alignof(T)>::type m_storage;
+				alignas(T) std::byte m_storage[sizeof(T)];
 
 			};
 
