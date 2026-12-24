@@ -1186,9 +1186,9 @@ public:
         {
             const UpdateService::Snapshot snapshot = UpdateService::GetSnapshot();
             Msg("* dar_update state=%u version=%s payload=%u %llu of %llu byte(s) %s", static_cast<u32>(snapshot.state),
-                snapshot.version.c_str(), static_cast<u32>(snapshot.payload),
+                snapshot.texts->version.c_str(), static_cast<u32>(snapshot.payload),
                 static_cast<unsigned long long>(snapshot.downloadedBytes), static_cast<unsigned long long>(snapshot.totalBytes),
-                snapshot.message.c_str());
+                snapshot.texts->message.c_str());
         }
     }
     void Info(TInfo& I) override { xr_strcpy(I, "download | install | state of the offered update"); }
