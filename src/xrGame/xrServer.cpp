@@ -48,7 +48,7 @@ void xrServer::Tell(const GameEvent& event)
         Level().Hear(event);
 }
 
-void xrServer::Tell(const NET_Packet& spawn)
+void xrServer::Tell(const SpawnNotice& spawn)
 {
     if (m_client)
         Level().Hear(spawn);
@@ -60,44 +60,20 @@ void xrServer::Tell(const LevelRestart& restart)
         Level().Hear(restart);
 }
 
-// Sends an object and, before it, whoever holds it.
-void xrServer::Perform_connect_spawn(CSE_Abstract* E, NET_Packet& P)
+void xrServer::Enter(CSE_Abstract& entity)
 {
-    if (E->net_Processed || E->s_flags.is(M_SPAWN_OBJECT_PHANTOM))
+    entity.owner = m_client.get();
+    if (m_client && entity.s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
+        m_client->owner = &entity;
+    entities.emplace(entity.ID, &entity);
+}
+
+void xrServer::Announce(CSE_Abstract& entity, const bool at_once)
+{
+    if (!m_client)
         return;
-    E->net_Processed = true;
-
-    if (CSE_Abstract* Parent = ID_to_entity(E->ID_Parent))
-        Perform_connect_spawn(Parent, P);
-
-    const Flags16 save = E->s_flags;
-    E->s_flags.set(M_SPAWN_UPDATE, TRUE);
-    P.B.count = 0;
-    if (!E->owner)
-    {
-        if (E->s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
-        {
-            m_client->owner = E;
-            E->set_name_replace("");
-        }
-
-        E->owner = m_client.get();
-        E->Spawn_Write(P, TRUE);
-        E->UPDATE_Write(P);
-
-        CSE_ALifeObject* object = smart_cast<CSE_ALifeObject*>(E);
-        VERIFY(object);
-        if (!object->keep_saved_data_anyway())
-            object->client_data.clear();
-    }
-    else
-    {
-        E->Spawn_Write(P, FALSE);
-        E->UPDATE_Write(P);
-    }
-    E->s_flags = save;
-
-    Tell(P);
+    entity.spawn_ticket = ++m_last_ticket;
+    Tell(SpawnNotice{ entity.ID, at_once, entity.spawn_ticket });
 }
 
 void xrServer::ConnectPlayer()
@@ -105,12 +81,32 @@ void xrServer::ConnectPlayer()
     m_client = xr_make_unique<xrClientData>();
 
     for (const auto& [id, entity] : entities)
-        entity->net_Processed = false;
-    NET_Packet P;
-    for (const auto& [id, entity] : entities)
-        Perform_connect_spawn(entity, P);
+    {
+        if (entity->s_flags.is(M_SPAWN_OBJECT_PHANTOM))
+            continue;
+        entity->owner = m_client.get();
+        if (entity->s_flags.is(M_SPAWN_OBJECT_ASPLAYER))
+        {
+            m_client->owner = entity;
+            entity->set_name_replace("");
+        }
+        Announce(*entity, true);
+    }
 
     game->StartClock();
+}
+
+xrServer::Held::Held(xrServer& server, CSE_Abstract& entity) : m_server(server), m_entity(&entity)
+{
+    VERIFY(!server.m_held);
+    server.m_held = this;
+}
+
+xrServer::Held::~Held()
+{
+    m_server.m_held = nullptr;
+    if (m_destroyed)
+        F_entity_Destroy(m_entity);
 }
 
 void xrServer::OnMessage(NET_Packet& P)
@@ -203,8 +199,16 @@ void xrServer::entity_Destroy(CSE_Abstract*& P)
     if (P->owner && P->owner->owner == P)
         P->owner->owner = nullptr;
     P->owner = nullptr;
+    P->spawn_ticket = 0;
 
-    if (!ai().get_alife() || !P->m_bALifeControl)
+    if (ai().get_alife() && P->m_bALifeControl)
+        return;
+    if (m_held && m_held->m_entity == P)
+    {
+        m_held->m_destroyed = true;
+        P = nullptr;
+    }
+    else
         F_entity_Destroy(P);
 }
 

@@ -150,7 +150,7 @@ void CObjectList::SingleUpdate(IGameObject* O)
         return;
     }
 
-    if (!O->processing_enabled())
+    if (!O->processing_enabled() || O->getDestroy())
     {
 #ifdef DEBUG
 #endif // #ifdef DEBUG
@@ -218,7 +218,8 @@ void CObjectList::Update(IGameObject* last)
         stats.Update.End();
     }
 
-    ProcessDestroyQueue();
+    if (!LastWaits())
+        DestroyDue();
 }
 
 void CObjectList::UpdateLast()
@@ -230,7 +231,7 @@ void CObjectList::UpdateLast()
     stats.Update.End();
     m_last.clear();
 
-    ProcessDestroyQueue();
+    DestroyDue();
 }
 
 void CObjectList::tell_listeners()
@@ -258,14 +259,42 @@ void CObjectList::tell_listeners()
 
 void CObjectList::ProcessDestroyQueue()
 {
+    DestroyFirst(destroy_queue.size());
+}
+
+void CObjectList::DestroyDue()
+{
+    constexpr float frame_share = 0.002f; // seconds
+
     if (destroy_queue.empty())
+        return;
+
+    size_t count = std::clamp<size_t>(size_t(frame_share / m_destroy_cost), 1, destroy_queue.size());
+    // Those one of them still holds stand right behind it, and go with it.
+    while (count < destroy_queue.size() && destroy_queue[count]->H_Parent())
+        ++count;
+
+    CTimer clock;
+    clock.Start();
+    DestroyFirst(count);
+    m_destroy_cost = std::max(clock.GetElapsed_sec() / float(count), 1.e-6f);
+}
+
+void CObjectList::DestroyFirst(const size_t count)
+{
+    if (!count)
         return;
 
     const Hitches::Scope work(Hitches::Work::Destroy, "links to what goes");
 
     // What the farewells below queue is destroyed the next time: the list they go through stays as it is.
     R_ASSERT(m_destroying.empty());
-    m_destroying.swap(destroy_queue);
+    {
+        std::unique_lock lock(objectStateMutex);
+        const auto last = destroy_queue.begin() + count;
+        m_destroying.assign(destroy_queue.begin(), last);
+        destroy_queue.erase(destroy_queue.begin(), last);
+    }
 
     // Process shared links once before individual objects handle the destruction batch.
     if (g_pGamePersistent)
@@ -328,50 +357,6 @@ void CObjectList::net_Unregister(IGameObject* O)
         m_listeners.unmark(O->ID());
     }
 }
-
-int g_Dump_Export_Obj = 0;
-
-u32 CObjectList::net_Export(NET_Packet* _Packet, u32 start, u32 max_object_size)
-{
-    if (g_Dump_Export_Obj)
-        Msg("---- net_export --- ");
-
-    NET_Packet& Packet = *_Packet;
-    u32 position;
-    for (; IGameObject* P = o_get_by_iterator(start); start++)
-    {
-        if (!P->getDestroy())
-        {
-            Packet.w_u16(u16(P->ID()));
-            Packet.w_chunk_open8(position);
-            P->net_Export(Packet);
-
-#ifdef DEBUG
-            {
-                u32 size = u32(Packet.w_tell() - position) - sizeof(u8);
-                if (size >= 256)
-                {
-                    xrDebug::Fatal(DEBUG_INFO, "Object [%s][%d] exceed network-data limit\n size=%d, Pend=%d, Pstart=%d",
-                    P->cName().c_str(), P->ID(), size, Packet.w_tell(), position);
-                }
-            }
-#endif
-            if (g_Dump_Export_Obj)
-            {
-                u32 size = u32(Packet.w_tell() - position) - sizeof(u8);
-                Msg("* %s : %d", P->cNameSect().c_str(), size);
-            }
-            Packet.w_chunk_close8(position);
-            if (max_object_size >= (NET_PacketSizeLimit - Packet.w_tell()))
-                break;
-        }
-    }
-    if (g_Dump_Export_Obj)
-        Msg("------------------- ");
-    return start + 1;
-}
-
-int g_Dump_Import_Obj = 0;
 
 void CObjectList::Load()
 {

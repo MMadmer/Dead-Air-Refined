@@ -214,7 +214,7 @@ bool HACK_TERRIBLE_DONOT_COLLIDE_ON_SPAWN(CEntityAlive& ea)
     return false;
 }
 
-void CCharacterPhysicsSupport::SpawnInitPhysics(CSE_Abstract* e)
+void CCharacterPhysicsSupport::SpawnInitPhysics(CSE_Abstract* /*e*/)
 {
     if (m_EntityAlife.g_Alive())
     {
@@ -248,20 +248,6 @@ void CCharacterPhysicsSupport::SpawnInitPhysics(CSE_Abstract* e)
     else
     {
         ActivateShell(nullptr);
-    }
-
-    CSE_PHSkeleton* po = smart_cast<CSE_PHSkeleton*>(e);
-    VERIFY(po);
-
-    PHNETSTATE_VECTOR& saved_bones = po->saved_bones.bones;
-    if (po->_flags.test(CSE_PHSkeleton::flSavedData) && saved_bones.size() != m_EntityAlife.PHGetSyncItemsNumber())
-    {
-#ifdef DEBUG
-        Msg("! saved bones %d , current bones %d, object :%s", saved_bones.size(), m_EntityAlife.PHGetSyncItemsNumber(),
-            m_EntityAlife.cName().c_str());
-#endif
-        po->_flags.set(CSE_PHSkeleton::flSavedData, FALSE);
-        saved_bones.clear();
     }
 }
 void CCharacterPhysicsSupport::SpawnCharacterCreate()
