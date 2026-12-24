@@ -61,6 +61,7 @@ public:
     struct Keys : xr_vector<CEnvDescriptor*>
     {
         bool soc_style{}; // a Shadow of Chernobyl config: the reflections take the sky's colour, not the hemisphere's
+        Timeline timeline; // of an effect
     };
     struct ByText
     {
