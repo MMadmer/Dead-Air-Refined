@@ -16,6 +16,7 @@
 #include "xrEngine/da_media.h"
 
 #include <bit>
+#include <limits>
 #include <memory>
 #include <mutex>
 
@@ -92,8 +93,8 @@ struct Stream
     std::mutex lock;
     // Loaded, to be bound between frames.
     xr_vector<std::unique_ptr<DaTextureRequest>> done;
-    // Textures without a file yet: while there are none, a draw need not ask.
-    std::atomic<u32> without_file{0};
+    // How many textures lost their files so far. A shader that was whole then is whole while it stays the same.
+    std::atomic<u32> unloaded{1};
     // One came: it is bound at once, for its model waits to be drawn.
     bool first_came = false;
     u32 lastSwap = 0;
@@ -113,8 +114,6 @@ void dispose(DaTextureRequest& job)
 {
     release(job.surface, job.view);
     release(job.base, job.baseView);
-    if (job.first)
-        g.without_file.fetch_sub(1, std::memory_order_relaxed);
     if (job.texture && job.texture->m_request == &job)
         job.texture->m_request = nullptr;
 }
@@ -255,45 +254,63 @@ Assets::Ticket part(CTexture* t)
     return job->ticket;
 }
 
+// The lock is held; what is answered is to be dropped outside of it.
+Assets::Ticket place_request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float need, bool batch = false)
+{
+    // The level a pass needs comes with the file on its way and takes the place of a step down; a batch waits for a file
+    // on its way. Another season's file takes the place of all.
+    const DaTextureRequest* const under_way = t->m_request;
+    const Assets::Order order{.priority = priority, .need = need, .owner = &g};
+    const bool file_comes = under_way && under_way->ask == Ask::File;
+    if (batch ? file_comes : under_way && ask != Ask::File && (ask != Ask::Level || under_way->ask == Ask::Level || file_comes))
+    {
+        if (ask == Ask::Level || ask == under_way->ask || batch)
+            Assets::lane().raise(under_way->ticket, order);
+        return {};
+    }
+    const Assets::Ticket stale = part(t);
+    auto job = std::make_unique<DaTextureRequest>();
+    DaTextureRequest* const made = job.get();
+    made->texture = t;
+    made->name = t->cName;
+    made->ask = ask;
+    made->level = level;
+    made->batch = batch;
+    made->first = ask == Ask::File && !t->flags.bLoaded;
+    t->m_request = made;
+    // (A loader that takes it at once waits for the lock.)
+    made->ticket = Assets::lane().add(std::make_unique<TextureWork>(std::move(job)), order);
+
+    u32 top = level;
+    if (ask == Ask::Level)
+        top = t->m_askedTop.load(std::memory_order_relaxed);
+    else if (ask == Ask::File && da_texture_streams(t->cName.c_str()))
+        top = std::max({da_texture_tail_top, t->m_askedTop.load(std::memory_order_relaxed),
+            t->m_residentTop.load(std::memory_order_relaxed)});
+    texture_read_ahead(t->cName, top);
+    return stale;
+}
+
 void request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float need = 0.f, bool batch = false)
 {
     Assets::Ticket stale;
-    const shared_str name = t->cName;
-    u32 top = level;
     {
         const std::lock_guard guard(g.lock);
-        // The level a pass needs comes with the file on its way and takes the place of a step down; a batch waits for a file
-        // on its way. Another season's file takes the place of all.
-        const DaTextureRequest* const under_way = t->m_request;
-        const Assets::Order order{.priority = priority, .need = need, .owner = &g};
-        const bool file_comes = under_way && under_way->ask == Ask::File;
-        if (batch ? file_comes : under_way && ask != Ask::File && (ask != Ask::Level || under_way->ask == Ask::Level || file_comes))
-        {
-            if (ask == Ask::Level || batch)
-                Assets::lane().raise(under_way->ticket, order);
-            return;
-        }
-        stale = part(t);
-        auto job = std::make_unique<DaTextureRequest>();
-        DaTextureRequest* const made = job.get();
-        made->texture = t;
-        made->name = name;
-        made->ask = ask;
-        made->level = level;
-        made->batch = batch;
-        made->first = ask == Ask::File && !t->flags.bLoaded;
-        if (made->first)
-            g.without_file.fetch_add(1, std::memory_order_relaxed);
-        t->m_request = made;
-        // (A loader that takes it at once waits for the lock.)
-        made->ticket = Assets::lane().add(std::make_unique<TextureWork>(std::move(job)), order);
-        if (ask == Ask::Level)
-            top = t->m_askedTop.load(std::memory_order_relaxed);
-        else if (ask == Ask::File && da_texture_streams(name.c_str()))
-            top = std::max({da_texture_tail_top, t->m_askedTop.load(std::memory_order_relaxed),
-                t->m_residentTop.load(std::memory_order_relaxed)});
+        stale = place_request(t, ask, level, priority, need, batch);
     }
-    texture_read_ahead(name, top);
+    Assets::lane().drop(stale);
+}
+
+// The first file of a texture nobody asked for: by one of the threads that miss it.
+void request_missing(CTexture* t)
+{
+    Assets::Ticket stale;
+    {
+        const std::lock_guard guard(g.lock);
+        if (t->flags.bLoaded || t->m_filePending.exchange(true, std::memory_order_relaxed))
+            return;
+        stale = place_request(t, Ask::File, 0, Assets::Priority::Visible, 0.f);
+    }
     Assets::lane().drop(stale);
 }
 
@@ -466,8 +483,8 @@ struct Idle
 };
 
 // The chains to step down: to the tail when no pass bound them, one level when no draw needed theirs; under pressure
-// sooner, the longest idle first, until the relief is met.
-void collect_idle(xr_vector<Idle>& out)
+// sooner, the longest idle first, until the relief is met. True under pressure.
+bool collect_idle(xr_vector<Idle>& out)
 {
     const u32 now = Device.dwTimeGlobal;
     UINT64 budget = 0, usage = 0;
@@ -492,13 +509,14 @@ void collect_idle(xr_vector<Idle>& out)
             out.push_back({t, needed, tail && resident / 2 <= t->m_tailTop});
     });
     if (!pressure)
-        return;
+        return false;
     std::sort(out.begin(), out.end(), [](const Idle& a, const Idle& b) { return a.idle > b.idle; });
     u64 relief = usage + (kReliefMb << 20) - budget;
     size_t keep = 0;
     while (keep < out.size() && relief)
         relief -= std::min<u64>(relief, out[keep++].texture->VideoBytes() * 3 / 4);
     out.resize(keep);
+    return true;
 }
 } // namespace
 
@@ -519,23 +537,12 @@ namespace
 // The level that gives an object its texels.
 u32 top_for(float radius, float dist_sq)
 {
-    const float px = dist_sq > 0.f ? radius * g.pxPerUnit / _sqrt(dist_sq) * kTexelsPerPixel : 65536.f;
+    const float px = da_screen_pixels(radius, dist_sq) * kTexelsPerPixel;
     return px >= 65536.f ? 65536u : std::max(da_texture_tail_top, u32(1) << u32(std::ceil(std::log2(std::max(px, 1.f)))));
 }
-
-template <typename Each>
-void each_texture(const ShaderElement& sh, Each&& each)
-{
-    for (const auto& pass : sh.passes)
-    {
-        if (!pass || !pass->T)
-            continue;
-        for (const auto& [stage, texture] : *pass->T)
-            if (texture)
-                each(*texture);
-    }
-}
 } // namespace
+
+float da_screen_pixels(float radius, float dist_sq) { return radius * g.pxPerUnit / _sqrt(std::max(dist_sq, EPS_S)); }
 
 void da_texture_stream_want(const ShaderElement& sh, float radius, float dist_sq)
 {
@@ -550,31 +557,37 @@ void da_texture_stream_want(const ShaderElement& sh, float radius, float dist_sq
 
 bool da_texture_stream_there(const Shader& shader, float radius, float dist_sq, bool seen)
 {
-    if (!g.without_file.load(std::memory_order_relaxed))
+    const u32 unloaded = g.unloaded.load(std::memory_order_relaxed);
+    std::atomic_ref whole_at(shader.whole_at);
+    if (whole_at.load(std::memory_order_relaxed) == unloaded)
         return true;
     bool there = true;
-    for (const ref_selement& element : shader.E)
-    {
-        if (!element)
-            continue;
-        each_texture(*element, [&](const CTexture& texture) {
-            if (texture.flags.bLoaded || !texture.m_filePending.load(std::memory_order_relaxed))
-                return;
-            there = false;
-            if (seen)
-                texture.stream_ask(top_for(radius, dist_sq));
-        });
-    }
+    each_texture(shader, [&](CTexture& texture) {
+        // (What the engine makes itself, or was handed a surface for, has no file.)
+        if (texture.flags.bLoaded || texture.cName[0] == '$' || texture.get_SRView())
+            return;
+        there = false;
+        if (!texture.m_filePending.load(std::memory_order_relaxed))
+            request_missing(&texture);
+        if (seen)
+            texture.stream_ask(top_for(radius, dist_sq), Assets::Priority::Missing);
+    });
+    if (there)
+        whole_at.store(unloaded, std::memory_order_relaxed);
     return there;
 }
 
-void da_texture_stream_ask(CTexture* t)
+void da_texture_stream_unloaded() { g.unloaded.fetch_add(1, std::memory_order_relaxed); }
+
+void da_texture_stream_ask(CTexture* t, Assets::Priority priority)
 {
-    // The texels that are missing on the screen: what is large there and coarse comes first.
     const u32 asked = t->m_askedTop.load(std::memory_order_relaxed);
     const u32 resident = std::max(t->m_residentTop.load(std::memory_order_relaxed), 1u);
-    const float need = float(std::bit_width(asked / resident)) * float(std::min(asked, 8192u));
-    request(t, Ask::Level, 0, Assets::Priority::Visible, need);
+    // Of what stands in for itself, the texels that are missing on the screen: what is large there and coarse comes first.
+    const float need = priority == Assets::Priority::Missing ?
+        float(asked) / kTexelsPerPixel :
+        float(std::bit_width(asked / resident)) * float(std::min(asked, 8192u));
+    request(t, Ask::Level, 0, priority, need);
 }
 
 void da_texture_stream_file(CTexture* t, Assets::Priority priority)
@@ -658,7 +671,10 @@ void let_go(Retired& retired, bool first)
 void scan(Retired& retired)
 {
     xr_vector<Idle> idle;
-    collect_idle(idle);
+    // What gives memory back: when it is short, before every larger level.
+    const bool short_of_memory = collect_idle(idle);
+    const Assets::Priority priority = short_of_memory ? Assets::Priority::Visible : Assets::Priority::Announced;
+    const float need = short_of_memory ? std::numeric_limits<float>::max() : 0.f;
     xr_vector<std::pair<CTexture*, u32>> down;
     {
         const std::lock_guard guard(g.lock);
@@ -679,7 +695,7 @@ void scan(Retired& retired)
         }
     }
     for (const auto& [t, level] : down)
-        request(t, Ask::Down, level, Assets::Priority::Prefetch);
+        request(t, Ask::Down, level, priority, need);
 
     // The streamed chains' blocks keep the holes of the chains that went: the emptiest block's chains are loaded
     // again elsewhere, and the empty block goes back to the driver.
@@ -700,7 +716,7 @@ void scan(Retired& retired)
         if (t->m_stream.load(std::memory_order_relaxed) && !t->m_askedTop.load(std::memory_order_relaxed) &&
             gvk::ResourceBlock(t->stream_surface()) == block)
         {
-            request(t, Ask::Move, t->m_residentTop.load(std::memory_order_relaxed), Assets::Priority::Prefetch);
+            request(t, Ask::Move, t->m_residentTop.load(std::memory_order_relaxed), priority, need);
         }
     });
 }

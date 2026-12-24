@@ -19,18 +19,25 @@ another piece of work. The order of the work:
 | Priority | Meaning |
 |---|---|
 | Blocking | the game stands until it comes |
+| Missing | its place in the picture is empty: a piece of the level, a model without its textures |
 | Visible | it is in the picture, something stands in for it |
-| Announced | it will be needed in a moment: a spawn, a weapon in the inventory |
+| Announced | it will be needed in a moment: a spawn, a weapon in the inventory; or it gives memory back |
 | Prefetch | it may be needed |
+| Derived | it is made of what is there already, and that may take long |
 
 A level that loads announces the models of what stands round the player (ENGINE_ARCHITECTURE.md, "Loading a level").
 
-Within a priority the greater `need` goes first, then the older request. A need only moves forward: whoever asks for the same
-thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner (`drop_of`) or with the
-level (`drop_level`); what a loader holds at that moment is let go of when it comes.
+Within a priority the greater `need` goes first, then the older request, whatever happened to either meanwhile. Whoever
+shares a priority shares the scale of its need: of what is missing the pixels it takes on the screen, of what is announced
+the metres to it, less than nothing; of what is derived its triangles, less than nothing. A need only moves forward:
+whoever asks for the same thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner
+(`drop_of`) or with the level (`drop_level`); what a loader holds at that moment is let go of when it comes.
 
 At most half as many pieces as the machine has threads are loaded at once, from two to six; in play two. What is only
-prefetched never has the last of these places, and its jobs are of normal priority: they give way to the game's own threads.
+prefetched never has the last of these places. A loader gives way to nobody, whatever it loads: the game thread may come to
+wait for any of it. What is derived takes none of the loaders' places and holds nothing of theirs back: it is made beside
+them, by jobs of low priority, half as many as the machine has threads and in play a quarter of those. So nothing that takes
+long belongs among the rest, and what has been made once is looked up in the store of cooked data by a loader.
 The frame finishes what came in the system `assets` (`src/xrEngine/Frame/FrameSystems.cpp`): a millisecond of a frame in play,
 a tenth of a second behind the loading screen.
 
@@ -45,12 +52,13 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
 
 | Work | Where | Until it is there |
 |---|---|---|
-| a texture's first file, its levels, the next season's file | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
+| a texture's first file, its levels, the next season's file; a level less, which goes first when the video memory is short | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
 | a model: its file, its motions, its buffers, then its shaders and geometries one by one | `Render/ModelPool.cpp` | whoever creates it before it has come waits (below) |
 | the automatic levels of detail of a model (CLUSTERS.md) | `Render/da_autolod.cpp` | the full mesh is drawn |
 | the clusters of a level, in shares (CLUSTERS.md) | `Render/da_clusters.cpp` | the level is drawn whole |
 | a piece of a level: its files, their checks, its buffers | `Deferred/Base/r2_loader.cpp`, XMS_ARCHITECTURE.md 8.3 | it is loaded before it can be seen |
 | a column of the level's air, out of its collision | `xrGame/level_air.cpp`, ENGINE_ARCHITECTURE.md "The air" | who flies there flies straight |
+| a tile of the level's surfaces, out of its collision | `xrGame/level_surfaces.cpp`, ENGINE_ARCHITECTURE.md "The surfaces" | who looks for a way over them waits for it |
 
 ## Reading ahead
 
@@ -114,8 +122,10 @@ folder may be deleted at any time, and what is missing is made again.
   that nobody asked for the longest go, an eighth of the room at once. The time of a file is the day of its last use. What
   the run itself has used stays, and once that fills the room nothing more is kept: a level larger than the store does not
   write itself anew at every load.
-- `find` and `keep` go to the disk and hash all they are given: they are called by loaders, jobs and the steps of a level's
-  loading, from any thread, never by a frame.
+- `find` and `keep` go to the disk and hash all they are given: they are called from any thread, never by a frame. `find` is a
+  loader's, a job's or a step's of a level's loading. `keep` is derived work (above): whoever made a piece on the way to
+  something else gives it away when it has done with it - the plants' meshes once they are on the GPU, the snow's field once
+  the level has it - and the first load of a level does not wait for what only the next one gains by.
 
 | Piece | Where it is made | Made of |
 |---|---|---|
@@ -158,7 +168,11 @@ its instances: copies that share its buffers, its bones and its motions and have
 - **What goes, and when.** A model without references stays, from level to level too. Every two seconds the pool looks
   whether all models weigh more than their room, 1 GB in memory and on the card together, and lets go of those unused for a
   minute, the longest first; a level's end does the same without the minute. The sets of motions have a room of 512 MB. A model that
-  lies in a level's own folder goes with the level. When a setting of the picture has changed, the next level reads its
+  lies in a level's own folder goes with the level. The textures of the models that stay go with it all the same: the first
+  who announces or creates such a model on the next level asks for them again, as for those of a new one
+  (`CResourceManager::AskForTextures`, which the particle effects use too: they are kept from level to level).
+  Whatever else is drawn with a shader of an earlier level has its textures asked for when it is gathered, and is drawn from
+  the frame they have come. When a setting of the picture has changed, the next level reads its
   models again, for a shader is made for the settings of its time.
 - A model without its file, or without a motion file it names, is a message when it is announced and the end of the game
   when it is created. The model it names for far away is no more than a message.

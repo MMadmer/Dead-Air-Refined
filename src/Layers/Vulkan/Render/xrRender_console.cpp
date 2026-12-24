@@ -695,9 +695,6 @@ float ps_r__ssaHZBvsTEX = 96.f; // RO
 int ps_r__tf_Anisotropic = 16;
 float ps_r__tf_Mipbias = 0.0f;
 
-// Read by nothing: a level's own models always go with it (ModelPool.h). The command stays for the configs that have it.
-int ps_r__clear_models_on_unload = 1;
-
 // The r1_ settings. r1_dlights_clip, r1_glows_per_frame and r1_dynamic_lights are written by the presets and read by
 // nothing.
 Flags32 ps_r1_flags = {R1FLAG_DLIGHTS};
@@ -902,21 +899,6 @@ public:
     }
 };
 #endif
-
-class CCC_ClearModelsOnUnload final : public CCC_Integer
-{
-public:
-    CCC_ClearModelsOnUnload(pcstr name, int* target, int minimum, int maximum)
-        : CCC_Integer(name, target, minimum, maximum)
-    {
-    }
-
-    void Execute(pcstr args) override
-    {
-        CCC_Integer::Execute(args);
-        *value = 1;
-    }
-};
 
 // Runtime-only experiment control: never persisted, so the parity default survives restarts.
 class CCC_RuntimeInteger final : public CCC_Integer
@@ -1968,7 +1950,7 @@ void xrRender_initconsole()
     CMD2(CCC_tf_MipBias, "r1_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
     CMD2(CCC_tf_MipBias, "r2_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
 
-    CMD4(CCC_ClearModelsOnUnload, "r__clear_models_on_unload", &ps_r__clear_models_on_unload, 0, 1);
+    CMD1(CCC_Retired, "r__clear_models_on_unload");
     CMD4(CCC_RuntimeInteger, "r__light_shadow_budget", &ps_r__light_shadow_budget, 0, 64);
     CMD4(CCC_RuntimeInteger, "r__light_shadow_cache", &ps_r__light_shadow_cache, 0, 2); // QA: 2 logs the faces' modes
     CMD4(CCC_RuntimeInteger, "r__gtao_slices", &ps_r__gtao_slices, 1, 4);

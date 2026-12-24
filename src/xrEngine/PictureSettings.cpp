@@ -17,7 +17,7 @@ constexpr std::string_view not_made_from[] = {
     "r2_aberration", "r2_aberration_val", "r2_dof", "r2_dof_diff_far", "r2_dof_diff_near", "r2_dof_far", "r2_dof_focus",
     "r2_dof_kernel", "r2_dof_near", "r2_dof_pickable", "r2_dof_sky", "r2_dof_time", "r2_lensdirt_val",
     "r2_lenswater_val", "r2_sun_lumscale", "r2_sun_lumscale_amb", "r2_sun_lumscale_hemi", "r2_vibrance_val", "r__caps",
-    "r__clear_models_on_unload", "r__season", "r__season_day", "r__season_daylight", "r__season_weather",
+    "r__season", "r__season_day", "r__season_daylight", "r__season_weather",
 };
 
 bool counts(std::string_view name)

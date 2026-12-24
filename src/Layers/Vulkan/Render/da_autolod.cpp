@@ -9,6 +9,8 @@
 #include "xrAssets/Lane.h"
 
 #include <atomic>
+#include <memory>
+#include <optional>
 
 namespace xray::render
 {
@@ -110,20 +112,19 @@ void keep_cooked(const DaAutoLod& L, const Assets::Recipe& recipe)
     Assets::cooked().keep(recipe, parts);
 }
 
+// The full level alone.
+void begin_chain(DaAutoLod& L)
+{
+    L.indices.assign(L.idx.begin(), L.idx.end());
+    L.first[0] = 0;
+    L.tris[0] = u32(L.idx.size() / 3);
+    L.lods = 1;
+}
+
 // The chain: each level from the full one at half the last one's target, until a level stops gaining.
 void build(DaAutoLod& L)
 {
-    const u32 tris0 = u32(L.idx.size() / 3);
-    L.indices.assign(L.idx.begin(), L.idx.end());
-    L.first[0] = 0;
-    L.tris[0] = tris0;
-    L.lods = 1;
-    const Assets::Recipe recipe = recipe_of(L);
-    if (take_cooked(L, recipe))
-    {
-        ++g.found;
-        return;
-    }
+    const u32 tris0 = L.tris[0];
     // The weights: the texture set's by its range (0.5 over the larger of its extents and 1).
     constexpr u32 na = 11;
     float lo[2] = {3.4e38f, 3.4e38f}, hi[2] = {-3.4e38f, -3.4e38f};
@@ -173,14 +174,16 @@ void build(DaAutoLod& L)
         L.lods = level + 1;
         last = r.tris;
     }
-    keep_cooked(L, recipe);
 }
 
-// A chain on its way over the lane.
+// A chain on its way over the lane: a loader looks it up in the store, and one that is not there is built by a maker.
 class Building final : public Assets::Work
 {
 public:
-    explicit Building(DaAutoLod* lod) : m_lod(lod) { da_autolod_addref(lod); }
+    explicit Building(DaAutoLod* lod, std::optional<Assets::Recipe> missing = {}) : m_lod(lod), m_missing(std::move(missing))
+    {
+        da_autolod_addref(lod);
+    }
     ~Building() override { da_autolod_release(m_lod); }
 
     void load() override
@@ -189,7 +192,23 @@ public:
         // A chain whose models are all gone is not worth building.
         if (L.refs.load() == 1)
             return;
-        build(L);
+        if (m_missing)
+        {
+            build(L);
+            keep_cooked(L, *m_missing);
+        }
+        else
+        {
+            begin_chain(L);
+            const Assets::Recipe recipe = recipe_of(L);
+            if (!take_cooked(L, recipe))
+            {
+                Assets::lane().add(
+                    std::make_unique<Building>(m_lod, recipe), {Assets::Priority::Derived, -float(L.tris[0])});
+                return;
+            }
+            ++g.found;
+        }
         ++g.built;
         // The levels' indices as the chain's own index buffer, drawn over the model's vertex buffer.
         if (L.lods > 1)
@@ -205,12 +224,14 @@ public:
         }
         // Neither the source nor the chain is read again.
         xr_release(L.indices, L.pos, L.attr, L.bones, L.idx);
+        m_come = true;
     }
 
     bool finish() override
     {
         DaAutoLod& L = *m_lod;
-        if (!L.ib)
+        // (The chain may be a maker's by now.)
+        if (!m_come || !L.ib)
             return true;
         L.decl.push_back(gvk::DECL_END());
         L.geom.create(L.decl.data(), L.vb, L.ib);
@@ -234,6 +255,8 @@ public:
 
 private:
     DaAutoLod* m_lod;
+    std::optional<Assets::Recipe> m_missing;
+    bool m_come{};
 };
 } // namespace
 
@@ -260,9 +283,8 @@ void da_autolod_start(DaAutoLod* L, const SGeometry& geometry)
     L->decl = geometry.dcl->dcl_code;
     L->vb = geometry.vb;
     L->vb->AddRef();
-    const size_t tris = L->idx.size() / 3;
-    g.tris_in += tris;
-    Assets::lane().add(std::make_unique<Building>(L), {Assets::Priority::Prefetch, float(tris)});
+    g.tris_in += L->idx.size() / 3;
+    Assets::lane().add(std::make_unique<Building>(L), {Assets::Priority::Prefetch});
 }
 
 void da_autolod_addref(DaAutoLod* L)
