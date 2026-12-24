@@ -39,7 +39,6 @@
 #include "InventoryOwner.h"
 #include "Inventory.h"
 #include "HudItem.h"
-#include "xrCommon/xr_hash_map.h"
 
 extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
@@ -50,12 +49,6 @@ extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
 static const float base_spu_epsP = 0.05f;
 static const float base_spu_epsR = 0.05f;
-
-namespace
-{
-// Sidecar storage preserves the original object layout and save format.
-xr_flat_hash_map<const CGameObject*, bool> ghostObjects;
-}
 
 CGameObject::CGameObject() : SpatialBase(g_pGamePersistent->SpatialSpace), scriptBinder(this)
 {
@@ -86,7 +79,6 @@ CGameObject::CGameObject() : SpatialBase(g_pGamePersistent->SpatialSpace), scrip
 
 CGameObject::~CGameObject()
 {
-    ghostObjects.erase(this);
     VERIFY(!animation_movement());
     VERIFY(!m_ini_file);
     VERIFY(!m_lua_game_object);
@@ -207,10 +199,7 @@ void CGameObject::Load(LPCSTR section)
     R_ASSERT(section);
     cName_set(section);
     cNameSect_set(section);
-    if (READ_IF_EXISTS(pSettings, r_bool, section, "ghost", false))
-        ghostObjects[this] = true;
-    else
-        ghostObjects.erase(this);
+    m_ghost = READ_IF_EXISTS(pSettings, r_bool, section, "ghost", false);
     // Visual and light-track
     if (pSettings->line_exist(section, "visual"))
     {
@@ -230,11 +219,46 @@ void CGameObject::Load(LPCSTR section)
         // self->spatial.type	|=	STYPE_VISIBLEFORAI;
         self->GetSpatialData().type &= ~STYPE_REACTTOSOUND;
     }
+    LoadParts(section);
 }
 
-bool CGameObject::IsGhost() const
+void CGameObject::AddPart(const ObjectPartKind& kind)
 {
-    return !ghostObjects.empty() && ghostObjects.contains(this);
+    VERIFY(!m_spawned);
+    if (!m_parts)
+        m_parts = xr_make_unique<ObjectParts>();
+    m_parts->add(kind, *this);
+}
+
+void CGameObject::LoadParts(const pcstr section)
+{
+    if (pSettings->line_exist(section, "object_parts"))
+    {
+        const pcstr names = pSettings->r_string(section, "object_parts");
+        for (int i = 0, count = _GetItemCount(names); i < count; ++i)
+        {
+            string128 name;
+            if (const ObjectPartKind* const kind = find_object_part(_GetItem(names, i, name)))
+                AddPart(*kind);
+            else
+                Msg("! [%s] object_parts: there is no part '%s', the object is made without it", section, name);
+        }
+    }
+    if (m_parts)
+        m_parts->load(section);
+}
+
+void CGameObject::UpdateParts()
+{
+    if (m_parts)
+        m_parts->frame();
+}
+
+void CGameObject::TakeHit(SHit& hit)
+{
+    if (m_parts)
+        m_parts->hit(hit);
+    Hit(&hit);
 }
 
 void CGameObject::PostLoad(LPCSTR section) {}
@@ -268,6 +292,8 @@ void CGameObject::net_Destroy()
 #endif
 
     VERIFY(m_spawned);
+    if (m_parts)
+        m_parts->leaving();
     if (m_anim_mov_ctrl)
         destroy_anim_mov_ctrl();
 
@@ -318,7 +344,7 @@ void CGameObject::OnEvent(const GameEvent& event)
         hit.who = Level().Objects.net_Find(hit.whoID);
         if (!hit.who)
             Msg("! ERROR: hitter object [%d] is NULL on client.", hit.whoID);
-        Hit(&hit);
+        TakeHit(hit);
     }
     break;
     case GE_DESTROY:
@@ -339,6 +365,8 @@ void CGameObject::OnEvent(const GameEvent& event)
     }
     break;
     }
+    if (m_parts)
+        m_parts->event(event);
 }
 
 void VisualCallback(IKinematics* tpKinematics);
@@ -879,30 +907,24 @@ void CGameObject::dbg_DrawSkeleton()
     CCF_Skeleton* Skeleton = smart_cast<CCF_Skeleton*>(CForm);
     if (!Skeleton)
         return;
-    Skeleton->_dbg_refresh();
-
-    const CCF_Skeleton::ElementVec& Elements = Skeleton->_GetElements();
-    for (CCF_Skeleton::ElementVec::const_iterator I = Elements.begin(); I != Elements.end(); ++I)
+    for (const SkeletonCollider::Shape& shape : Skeleton->shapes())
     {
-        if (!I->valid())
+        if (!shape.valid())
             continue;
-        switch (I->type)
+        switch (shape.type)
         {
         case SBoneShape::stBox:
         {
-            Fmatrix M;
-            M.invert(I->b_IM);
-            Fvector h_size = I->b_hsize;
-            Level().debug_renderer().draw_obb(M, h_size, color_rgba(0, 255, 0, 255));
+            Level().debug_renderer().draw_obb(shape.b_frame, shape.b_hsize, color_rgba(0, 255, 0, 255));
         }
         break;
         case SBoneShape::stCylinder:
         {
             Fmatrix M;
-            M.c.set(I->c_cylinder.m_center);
-            M.k.set(I->c_cylinder.m_direction);
+            M.c.set(shape.c_cylinder.m_center);
+            M.k.set(shape.c_cylinder.m_direction);
             Fvector h_size;
-            h_size.set(I->c_cylinder.m_radius, I->c_cylinder.m_radius, I->c_cylinder.m_height * 0.5f);
+            h_size.set(shape.c_cylinder.m_radius, shape.c_cylinder.m_radius, shape.c_cylinder.m_height * 0.5f);
             Fvector::generate_orthonormal_basis(M.k, M.j, M.i);
             Level().debug_renderer().draw_obb(M, h_size, color_rgba(0, 127, 255, 255));
         }
@@ -910,8 +932,8 @@ void CGameObject::dbg_DrawSkeleton()
         case SBoneShape::stSphere:
         {
             Fmatrix l_ball;
-            l_ball.scale(I->s_sphere.R, I->s_sphere.R, I->s_sphere.R);
-            l_ball.translate_add(I->s_sphere.P);
+            l_ball.scale(shape.s_sphere.R, shape.s_sphere.R, shape.s_sphere.R);
+            l_ball.translate_add(shape.s_sphere.P);
             Level().debug_renderer().draw_ellipse(l_ball, color_rgba(0, 255, 0, 255));
         }
         break;
@@ -1097,6 +1119,8 @@ void CGameObject::shedule_Update(u32 dt)
     // Makes sure that update-cl called at least with freq of shedule-update
     MakeMeCrow();
     // ~
+    if (m_parts)
+        m_parts->think(dt);
     scriptBinder.shedule_Update(dt);
 }
 
@@ -1272,6 +1296,9 @@ void CGameObject::UpdateCL()
         else if (dist < CROW_RADIUS2 * CROW_RADIUS2 && InPicture())
             MakeMeCrow();
     }
+
+    if (m_parts)
+        UpdateParts();
 
     if (H_Parent())
         return;

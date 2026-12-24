@@ -12,6 +12,14 @@ target_sources_grouped(
     TARGET xrNav
     NAME "Navigation"
     FILES
+    "AirColumn.cpp"
+    "AirColumn.h"
+    "AirPilot.cpp"
+    "AirPilot.h"
+    "AirSearch.cpp"
+    "AirSearch.h"
+    "AirSpace.cpp"
+    "AirSpace.h"
     "Crossing.cpp"
     "Crossing.h"
     "Mover.h"

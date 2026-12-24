@@ -31,7 +31,7 @@ struct SVS : public xr_resource_named
 {
     gvk::VertexShader* sh;
     R_constant_table constants;
-    shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
+    shared_str source; // name given to CreateShader, before the skinning suffix
     ref_input_sign signature;
     SVS();
     ~SVS();
@@ -43,7 +43,7 @@ struct SPS : public xr_resource_named
 {
     gvk::PixelShader* sh;
     R_constant_table constants;
-    shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
+    shared_str source; // name given to CreateShader, before the skinning suffix
     ~SPS();
 };
 using ref_ps = resptr_core<SPS, resptr_base<SPS>>;
@@ -53,7 +53,7 @@ struct SGS : public xr_resource_named
 {
     gvk::GeometryShader* sh;
     R_constant_table constants;
-    shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
+    shared_str source; // name given to CreateShader, before the skinning suffix
     ~SGS();
 };
 using ref_gs = resptr_core<SGS, resptr_base<SGS>>;
@@ -62,7 +62,7 @@ struct SHS : public xr_resource_named
 {
 	gvk::HullShader* sh;
     R_constant_table constants;
-    shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
+    shared_str source; // name given to CreateShader, before the skinning suffix
     ~SHS();
 };
 using ref_hs = resptr_core<SHS, resptr_base<SHS>>;
@@ -71,7 +71,7 @@ struct SDS : public xr_resource_named
 {
     gvk::DomainShader* sh;
     R_constant_table constants;
-    shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
+    shared_str source; // name given to CreateShader, before the skinning suffix
     ~SDS();
 };
 using ref_ds = resptr_core<SDS, resptr_base<SDS>>;
@@ -80,7 +80,7 @@ struct SCS : public xr_resource_named
 {
     gvk::ComputeShader* sh;
     R_constant_table constants;
-    shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
+    shared_str source; // name given to CreateShader, before the skinning suffix
     ~SCS();
 };
 using ref_cs = resptr_core<SCS, resptr_base<SCS>>;

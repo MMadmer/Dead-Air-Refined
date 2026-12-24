@@ -11,9 +11,9 @@
 #include "xrAICore/Navigation/game_graph.h"
 
 #include "ai_debug.h"
+#include "alife_switch_order.h"
 #include "safe_map_iterator.h"
 #include "xrServer_Objects_ALife.h"
-
 
 class CSE_ALifeDynamicObject;
 
@@ -24,13 +24,17 @@ protected:
 
 protected:
     GameGraph::_LEVEL_ID m_level_id;
+    CALifeSwitchOrder<CSE_ALifeDynamicObject> m_order;
 
 public:
     IC CALifeLevelRegistry(const GameGraph::_LEVEL_ID& level_id);
     IC void add(CSE_ALifeDynamicObject* tpALifeDynamicObject);
     IC void remove(CSE_ALifeDynamicObject* tpALifeDynamicObject, bool no_assert = false);
-    template <typename _update_predicate>
-    IC void update(const _update_predicate& predicate, bool const iterate_as_first_time_next_time);
+    // Hands `visit` the objects the distance from the actor calls to go online or offline, then goes on with the round of
+    // all the objects of the level, as far as the time lets it.
+    template <typename Visit>
+    void update(const Visit& visit, const Fvector& actor, float online_distance, float offline_distance,
+        bool iterate_as_first_time_next_time);
     IC GameGraph::_LEVEL_ID level_id() const;
     IC CSE_ALifeDynamicObject* object(const ALife::_OBJECT_ID& id, bool no_assert = false) const;
 };

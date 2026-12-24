@@ -13,7 +13,6 @@ namespace os_clipboard
 {
 void copy_to_clipboard(pcstr buf, bool alreadyUTF8 = false);
 void paste_from_clipboard(pstr buf, size_t buf_size);
-void update_clipboard(pcstr str);
 } // namespace os_clipboard
 
 #endif // OS_CLIPBOARD_H_INCLUDED

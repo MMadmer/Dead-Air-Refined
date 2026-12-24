@@ -2,75 +2,23 @@
 #include "common.h"
 #include "da_light_units.h"
 
-//#define USE_SUPER_SPECULAR
-//#define USE_ORIGINAL_SSAO
-//#define HBAO_WORLD_JITTER
-
 #include "lmodel.h"
 #include "hmodel.h"
-
-uniform	Texture2D					s_half_depth;
 
 // Haze constants and maths (ported from the sibling engine, d56f2a2). Zeros reproduce the
 // stock fog line bit for bit - deliberately runtime branches, not defines, so the shader cache
 // does not double its permutations. The forward passes include the same header, so the scene
 // and the water cannot converge to different densities or different colours again.
 #include "da_fog_common.h"
-#include "da_rt_consumer.h"	// ray traced occlusion (RTX)
+#include "da_rt_consumer.h"	// the ray traced buffers (RTX)
 
 // The screen-space glossy reflections (da_ssr.h) where the traced ones do not run: linear rgb premultiplied by a.
 Texture2D s_ssr;
 // x: 1 when they are this frame's.
 uniform float4 da_ssr;
 
-//#include "ssao_blur.ps"
-
-#ifdef HDAO
-#define USE_HDAO 1
-#endif
-
-#ifdef SM_5
+// The ambient occlusion, made and filtered before this pass: traced (raytracing.md 3.6) or GTAO, 1 without either.
 Texture2D<float> s_occ;
-#endif // SM_5
-
-//#ifdef SSAO_QUALITY
-//#undef SSAO_QUALITY
-//#define SSAO_QUALITY 4
-//#endif
-
-#if SSAO_QUALITY <=3
-#include "ssao.ps"
-//#ifdef SM_5
-//#undef SM_5
-//#endif
-#else
-#ifndef USE_HDAO
-#define USE_HDAO
-#endif
-#endif
-
-#ifdef USE_HDAO
-#if SSAO_QUALITY > 3
-#include "ssao_hdao_new.ps"
-#endif
-#define USE_HDAO_CODE
-#if SSAO_QUALITY <=3
-#define  g_f2RTSize ( pos_decompression_params2.xy )
-//#define  g_f2RTSize float2( 1280.0f, 1024.0f )
-#ifdef GBUFFER_OPTIMIZATION
-#define g_txDepth s_position
-#define g_txNormal s_position
-#else
-#define g_txDepth s_position
-#define g_txNormal s_normal
-#endif
-#include "ssao_hdao.ps"
-#endif
-#else // USE_HDAO
-#ifdef	USE_HBAO
-#include "ssao_hbao.ps"
-#endif	//	USE_HBAO
-#endif // USE_HDAO
 
 struct	_input
 {
@@ -88,12 +36,7 @@ struct	_out
 	float4	scene	: SV_Target2;
 };
 
-//	TODO:	DX10: Replace Sample with Load
-#ifndef MSAA_OPTIMIZATION
 _out main ( _input I )
-#else
-_out main ( _input I, uint iSample : SV_SAMPLEINDEX )
-#endif
 {
 	gbuffer_data gbd = gbuffer_load_data( GLD_P(I.tc0, I.pos2d, ISAMPLE) );
 	
@@ -101,15 +44,7 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 	float4	P = float4( gbd.P, gbd.mtl );	// position.(mtl or sun)
 	float4	N = float4( gbd.N, gbd.hemi );		// normal.hemi
 	float4	D = float4( gbd.C, gbd.gloss );		// rgb.gloss
-#ifndef USE_MSAA
 	float4	L = s_accumulator.Sample( smp_nofilter, I.tc0);	// diffuse.specular
-#else
-#	ifdef GBUFFER_OPTIMIZATION
-	float4	L = s_accumulator.Load( int3( I.pos2d.xy, 0 ), ISAMPLE);	// diffuse.specular
-#	else
-	float4   L = s_accumulator.Load( int3( I.tc0 * pos_decompression_params2.xy, 0 ), ISAMPLE );
-#	endif
-#endif
 
 #ifdef USE_SUPER_SPECULAR
 	{
@@ -141,64 +76,14 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 	// hemisphere
 	float3 hdiffuse, hspecular;
 
-	//  Calculate SSAO
-
-#ifdef USE_MSAA
-#	ifdef GBUFFER_OPTIMIZATION
-	int2	texCoord = I.pos2d;
-#	else
-	int2	texCoord = int2( I.tc0 * pos_decompression_params2.xy );
-#	endif
-#endif
-	
-/*#ifdef USE_SSAO_BLUR	
-#	ifndef USE_MSAA
-	float	occ = ssao_blur_ps(I.tc0);
-#	else
-	float   occ = ssao_blur_ps( texCoord, ISAMPLE );
-#	endif*/
-
-	float occ;
-#ifdef SM_5
-	// Ray traced occlusion (raytracing.md 3.6): traced, accumulated and guided-filtered into
-	// $user$ssao_temp ahead of this pass, in place of the preset's technique.
-	[branch] if ( da_rt.z > 0.5f )
-		occ = s_occ.Sample( smp_nofilter, I.tc0 ).x;
-	else
-#endif // SM_5
-	{
-#if defined(USE_GTAO) && defined(SM_5)
-	// GTAO mode: the occlusion was rendered and guided-filtered into $user$ssao_temp
-	// by phase_gtao before combine ran; nothing is computed inline here.
-	occ = s_occ.Sample( smp_nofilter, I.tc0 ).x;
-#elif defined(USE_HDAO)
-#ifdef SM_5
-#if SSAO_QUALITY > 3
-    occ = s_occ.Sample( smp_nofilter, I.tc0);
-#else // SSAO_QUALITY > 3
-	occ = calc_hdao( CS_P(P, N, I.tc0, I.tcJ, I.pos2d, ISAMPLE ) );
-#endif // SSAO_QUALITY > 3
-#else // SM_5
-#if SSAO_QUALITY > 3
-	occ = calc_new_hdao( CS_P(P, N, I.tc0, I.tcJ, I.pos2d, ISAMPLE ) );
-#else // SSAO_QUALITY > 3
-	occ = calc_hdao( CS_P(P, N, I.tc0, I.tcJ, I.pos2d, ISAMPLE ) );
-#endif // SSAO_QUALITY > 3
-#endif // SM_5
-#else // USE_HDAO
-#ifdef USE_HBAO
-	occ = calc_hbao( P.z, N, I.tc0, I.pos2d );
-#else // USE_HBAO
-	occ = calc_ssao( CS_P(P, N, I.tc0, I.tcJ, I.pos2d, ISAMPLE ) );
-#endif
-#endif // USE_HDAO
-		// The procedural foliage (the blade grass, the shrubs) bakes its own occlusion into the G-buffer's hemi term
-		// and the ray traced occlusion has no copy of it: screen-space occlusion takes a tenth of its share
-		// there, or a crown's inside reads up to a third darker than with the traced occlusion (and twice occluded).
+	float occ = s_occ.Sample( smp_nofilter, I.tc0 ).x;
+	// The procedural foliage (the blade grass, the shrubs) bakes its own occlusion into the G-buffer's hemi term and the
+	// rays have no copy of it: the screen's occlusion takes a tenth of its share there, or a crown's inside reads up to
+	// a third darker than with the traced one, twice occluded.
+	[branch] if ( da_rt.z <= 0.5f )
 		if ( da_is_foliage( mtl ) )
 			occ = lerp( 1.0f, occ, 0.1f );
-	}
-	
+
 	{
 		float3 env_s;
 		float spec_w, spec_e;
@@ -206,7 +91,6 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 		hmodel_parts( hdiffuse, env_s, spec_w, spec_e, mtl, N.w, D.w, P.xyz, N.xyz );
 		// The sky the point sees: the baked hemisphere, or the share of the traced light that came from the sky.
 		float sky_seen = N.w;
-#ifdef SM_5
 		// Ray traced global illumination (raytracing.md 3.11, 3.15), the first-person hands' included. The stock ambient (the
 		// level's baked sky light and fill) is taken down where the rays saw less of the sky than the lightmap's
 		// hemisphere says - deep in a room, under a car, behind a character, in a corner the bake never resolved - by
@@ -231,7 +115,6 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 					spec_w = spec_e * sky_seen;
 			}
 		}
-#endif // SM_5
 		// The traced mirror image of a glossy surface in place of the sky's cube (rt_gloss*.hlsl), else what the screen
 		// shows (da_ssr.h): premultiplied by its confidence, at the weight without the sky's visibility (hmodel.h).
 		float4 mirror = 0.0f;
@@ -365,7 +248,7 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 			const float3 vd = da_fog_sky_dir( wp, cam );
 			const float3 s0 = sky_s0.SampleLevel( smp_rtlinear, vd, da_fog.y );
 			const float3 s1 = sky_s1.SampleLevel( smp_rtlinear, vd, da_fog.y );
-			fog_rgb = da_fog_mix_sky( fog_rgb, lerp( s0, s1, env_color.w ) );
+			fog_rgb = da_fog_mix_sky( fog_rgb, lerp( s0, s1, env_color.w ), vd );
 		}
 	}
 
@@ -389,7 +272,6 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 //float3 color = (0.5 * (sign( gbd.N - gbd.N_org ) + 1.0 ) );
 //color = float3( abs( gbd.hemi - gbd.hemi_org), 0, abs( gbd.mtl - gbd.mtl_org) );
 //color = abs( gbd.N - gbd.N_org );
-//		color = occ; // holger test
 		//color = gbd.N;
         _out        	o;
         o.scene        	= float4( color, 0.0f );

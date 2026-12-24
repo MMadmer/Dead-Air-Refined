@@ -70,7 +70,8 @@ void save(Capture&& capture)
     FS.update_path(path, "$logs$", name);
 
     // The text of a hundred frames is megabytes: neither it nor the disk is waited for by a frame.
-    TaskScheduler->AddTask([capture = std::make_shared<const Capture>(std::move(capture)), path = xr_string(path)] {
+    TaskScheduler->AddJob(JobPriority::Normal, "trace",
+        [capture = std::make_shared<const Capture>(std::move(capture)), path = xr_string(path)] {
         write_trace(*capture, path.c_str());
     });
 }

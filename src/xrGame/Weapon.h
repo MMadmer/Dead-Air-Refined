@@ -482,6 +482,8 @@ protected:
     virtual bool MovingAnimAllowedNow();
     virtual void OnStateSwitch(u32 S, u32 oldState);
     virtual void OnAnimationEnd(u32 state);
+    bool Listens(u16 cmd) const override;
+    bool TapCounts(u16 cmd) const override;
     bool StateOutlivesMotion(u32 state) const override
     {
         return state == eFire || state == eFire2 || CHudItem::StateOutlivesMotion(state);
@@ -653,15 +655,9 @@ public:
     float hit_probability() const { return m_weapon_def->far_hit_chance; }
 
 private:
-    Fvector m_overriden_activation_speed;
-    bool m_activation_speed_is_overriden;
-    virtual bool ActivationSpeedOverriden(Fvector& dest, bool clear_override);
-
     bool m_bRememberActorNVisnStatus;
 
 public:
-    virtual void SetActivationSpeedOverride(Fvector const& speed);
-    bool HasActivationSpeedOverride() const;
     bool GetRememberActorNVisnStatus() { return m_bRememberActorNVisnStatus; };
     virtual void EnableActorNVisnAfterZoom();
 

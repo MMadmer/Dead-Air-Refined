@@ -40,7 +40,7 @@ bool R_draws::bind(u32 count, u32 step)
         gvk::AllocateUpload(HW.get_context(cmd_list.context_id), u64(count) * stride, sizeof(Fvector4));
     if (!span.cpu)
         return false;
-    CopyMemory(span.cpu, m_rows.data(), size_t(count) * stride);
+    memcpy(span.cpu, m_rows.data(), size_t(count) * stride);
     Ivector4 table;
     table.set(s32(u32(span.address)), s32(u32(span.address >> 32)), s32(step * stride), 0);
     cmd_list.set_c(c_records ? c_records : c_places, table);

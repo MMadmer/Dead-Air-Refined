@@ -58,8 +58,10 @@
 // - sound-events: a module's .sndevent lays loops over one another by the numbers of the car, the aircraft or the
 //   scripted machine that makes the sound, and a .sndasset names the `bus` of the mix it is on (MODDING.md,
 //   "A sound event").
+// - object-parts: a section's `object_parts` names what the object does by itself beside its class (MODDING.md,
+//   "Parts of an object").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links sound-events"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links sound-events object-parts"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

@@ -309,7 +309,7 @@ void CSoundRender_Core::look_for_ways()
     const size_t count = std::min(m_looks.size(), std::max(fresh + LOOKS_KEPT, LOOKS));
     std::partial_sort(m_looks.begin(), m_looks.begin() + count, m_looks.end(), later);
     m_counts._looks = u32(count);
-    xr_parallel_for(TaskRange<size_t>(0, count, LOOKS_OF_A_TASK), [this, fresh](const TaskRange<size_t>& part) {
+    xr_parallel_for("sound: ways", TaskRange<size_t>(0, count, LOOKS_OF_A_TASK), [this, fresh](const TaskRange<size_t>& part) {
         for (size_t i = part.begin(); i != part.end(); ++i)
             m_looks[i].emitter->look(i < std::min(fresh, THOROUGH) ? SoundPath::FIRST_TRIES : SoundPath::TRIES);
     });

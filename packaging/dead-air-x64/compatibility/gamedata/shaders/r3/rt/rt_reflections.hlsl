@@ -16,7 +16,7 @@ cbuffer rt_reflection_constants : register( b0 )
 	RtView	view;
 	RtShade	shade;
 	float4	refl;		// x TMax, y cone spread per metre, z screen-edge margin in pixels, w off-screen sun rays (0/1)
-	uint4	refl_mask;	// x instance mask of the rays, y most screen-space steps of a ray
+	uint4	refl_mask;	// x instance mask of the rays, y most looks of a screen-space march
 	RtClouds clouds;
 	RtLights lights;
 };
@@ -30,11 +30,13 @@ TextureCube			rf_env1		: register( t5 );
 TextureCube			rf_sky0		: register( t6 );
 TextureCube			rf_sky1		: register( t7 );
 Texture2D<float4>	rf_clouds	: register( t8 );
+Texture2D<float2>	rf_range	: register( t9 );
 
 RWTexture2D<float4>	rf_out		: register( u0 );
 
 #define RF_CLOUDS
 #define RF_LIGHTS
+#define RF_MARCH
 #include "rt_reflect.hlsli"
 
 [numthreads( 8, 8, 1 )]
@@ -78,7 +80,7 @@ void main( uint3 id : SV_DispatchThreadID )
 	const float t = traced ? skipped + h.t : refl.x;
 
 	// What the frame shows in the ray's way, up to just short of the traced hit (judged below).
-	const float3 seen_at = rf_march( origin, dir, traced ? t - max( 0.05f, 0.01f * t ) : t, da_ign( float2( id.xy ) ) );
+	const float3 seen_at = rf_march( origin, dir, traced ? t - max( 0.05f, 0.01f * t ) : t );
 
 	float3 color = 0.0f;
 	float alpha = 0.0f;

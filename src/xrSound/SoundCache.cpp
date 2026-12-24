@@ -62,7 +62,7 @@ void SoundCache::acquire(CSoundRender_Source& source)
     ++m_misses;
     sample.state.store(SoundSample::Decoding, std::memory_order_relaxed);
     m_listed.push_back(&source);
-    sample.job.start([this, &source] { decode(source); });
+    sample.job.start(JobPriority::High, "sound: decode", [this, &source] { decode(source); });
 }
 
 void SoundCache::release(CSoundRender_Source& source)

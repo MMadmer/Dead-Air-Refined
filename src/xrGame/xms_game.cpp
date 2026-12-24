@@ -11,7 +11,7 @@
 #include "xms_sound_event.h"
 #include "save_extension_gameplay.h"
 #include "save_extension_chunk_ids.h"
-#include "PhraseDialog.h"
+#include "dialog_definitions.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -2967,9 +2967,9 @@ luabind::object xms_native_radio(lua_State* L)
 
 // ---- virtual dialogs (NQ) --------------------------------------------------
 
-bool xms_native_dialog_register(pcstr id, pcstr init_func) { return CPhraseDialog::RegisterVirtual(id, init_func); }
-void xms_native_dialog_unregister(pcstr id) { CPhraseDialog::UnregisterVirtual(id); }
-bool xms_native_dialog_invalidate(pcstr id) { return CPhraseDialog::InvalidateVirtual(id); }
+bool xms_native_dialog_register(pcstr id, pcstr init_func) { return register_dialog(id, init_func); }
+void xms_native_dialog_unregister(pcstr id) { unregister_dialog(id); }
+bool xms_native_dialog_invalidate(pcstr id) { return invalidate_dialog(id); }
 
 void xms_native_log(pcstr text) { Msg("[xms] %s", text ? text : ""); }
 

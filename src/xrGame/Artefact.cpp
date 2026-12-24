@@ -569,9 +569,11 @@ void CArtefact::UpdateWorkload(u32 dt)
         return;
     }
 
-    // custom-logic
-    if (!CAttachableItem::enabled())
-        UpdateCLChild();
+    if (CAttachableItem::enabled())
+        return;
+    if (H_Parent())
+        XFORM().set(H_Parent()->XFORM());
+    inherited::UpdateParts();
 }
 
 void CArtefact::shedule_Update(u32 dt)

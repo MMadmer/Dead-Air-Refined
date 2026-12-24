@@ -4,10 +4,12 @@
 
 The engine creates the same network-ready report format for:
 
-- an unhandled crash;
+- an unhandled crash, and an end of the process no code of it is told of;
+- a freeze (below, "Hang reports");
 - a manually selected running session.
 
-Manual capture is available through the `session_report` console command. Crash
+Manual capture is available through the `session_report` console command: the game
+goes on while the report is made, and the log says where it lies. Crash
 capture is automatic. Reports are written to `$app_data_root$/session_reports`;
 a crash before the filesystem is up writes into `session_reports` of the working
 folder, or of the fs config's folder when `-fsltx` names one outside the application
@@ -17,14 +19,15 @@ reports and removes the oldest report only after a newer report is ready.
 The main and in-game menus also expose a native bug-report form. It submits a
 title, the baked product version and a description to the Refined Report Hub over HTTPS and can optionally
 create and attach the same session-report ZIP. Submission runs on a
-worker thread, so a slow or unavailable network does not stall the game loop.
+worker thread, and the report is made by the reporter, so neither a slow or unavailable
+network nor a large save stalls the game loop.
 The title accepts up to 200 characters and requires at least 5 non-whitespace
 characters; the description accepts up to 10,000 and requires at least 20.
 Both menus render `Dead Air: Refined v<version>` in the bottom-right corner
 from the same native version constant used by uploads and diagnostic manifests.
 
-After an unhandled crash, the next startup selects the newest unhandled
-`dar-report-crash-*.zip` and first displays a native yes/no confirmation before
+After an unhandled crash or a freeze, the next startup selects the newest unhandled
+`dar-report-crash-*.zip` or `dar-report-hang-*.zip` and first displays a native yes/no confirmation before
 other startup dialogs. Choosing yes opens the report form with the `Отправка
 crash report` caption. The crash attachment is mandatory and is the exact ZIP
 that triggered the prompt. Choosing no, cancelling the form, or completing a
@@ -32,7 +35,7 @@ submission records that report as handled; failed submissions remain retryable,
 and an already handled crash does not prompt again.
 
 Public builds receive their upload credential through the ignored
-`src/xrGame/ui/BugReportSecrets.local.h` build-time header. The repository
+`src/xrServices/BugReportSecrets.local.h` build-time header. The repository
 fallback deliberately contains no credential, and report contents or
 authorization headers must never be written to the engine log.
 
@@ -45,6 +48,36 @@ well formed, override the build's. The document is encrypted on GitHub and in
 reach, so a server that moves keeps the reports of released builds coming. The
 log names the server each availability check asked: `[bug report] <host><path>`.
 
+## The reporter
+
+What has failed cannot be trusted to tell of it: its heap may be broken, its locks held, its stack spent. The reports are
+made by a process of their own, the reporter (`src/xrCore/Platform/Windows/Report/`): the game's own program started a
+second time with `-report_for` and four handles it inherits. It starts beside the game's other services
+(`EngineServices.cpp`, "crash reporter"), has no window, sleeps with its memory given back, and ends with the game.
+A failure that finds none running starts one.
+
+- **The shared block** (`Report/Block.h`) is memory both see. The game writes into it while it runs what a report will
+  have to say of it: the renderer, the place, the activity, the load and the memory's sums, the folders and files a report
+  is made of, the archives mounted and the bundles refused, and the last 256 KB of the log, which the file may lack.
+  Nothing of it is worked out in a program that has failed. The form is private to one build and may change with any.
+- **A question** is a number, the kind and, of a failure, the thread, its registers and the exception. The thread that
+  asks allocates nothing and takes no lock on the way, and waits for the answer, 60 seconds at most: the path of the report
+  and what the log is to say. Questions are answered one at a time.
+- **The reporter looks at the game from outside**: the stacks, the modules, the minidump, the map of the memory and the
+  counters are read from the other process, the texts and the save from the disk. The files of a save are opened so that the
+  game may replace them meanwhile, and are left out when it did.
+- **The end of the game is a question too.** The system ends a process past every handler in it when a check of the
+  compiler or the system finds the memory overwritten (`__fastfail`), or when a thread fails without room for a handler. The
+  reporter then finds a failure's code in the exit code and nobody who had asked, and makes a crash report of what the
+  block and the disk hold: the code and its name (`fast_fail`, `heap_corruption`, ...), the log to its last line, no
+  stack, no `session.dmp`, `dump` and `thread_id` null. An end by the player, the console or the system's shutdown is no
+  failure, nor is one with a code of the program's own.
+- A heap the system finds broken is told of in the process first: a handler before all others compares every exception with
+  that one code and lets the rest pass.
+
+A program that does not call `CrashReporter::Serve` first (the tools) has no reporter: its log gets the stack and no report
+is made. On Linux there is none.
+
 ## Container
 
 Each report is a standard Deflate ZIP named:
@@ -52,6 +85,7 @@ Each report is a standard Deflate ZIP named:
 ```text
 dar-report-session-<UTC>-<random>.zip
 dar-report-crash-<UTC>-<random>.zip
+dar-report-hang-<UTC>-<random>.zip
 ```
 
 The ZIP contains:
@@ -59,7 +93,7 @@ The ZIP contains:
 | Entry | Required | Contents |
 | --- | --- | --- |
 | `report.json` | yes | Stable machine-readable manifest |
-| `session.dmp` | yes | Compact minidump without raw stack memory or data segments |
+| `session.dmp` | but for a process that ended by itself | Compact minidump without raw stack memory or data segments |
 | `session.log` | when available | Last 4 MiB of the sanitized engine log |
 | `user.ltx` | when available | Sanitized user configuration |
 | `fsgame.ltx` | when available | Sanitized filesystem configuration |
@@ -71,17 +105,30 @@ The ZIP contains:
 should interpret only fields they understand; the upload service preserves
 unknown schemas and exposes unsupported or missing fields as absent. The optional
 `save.files` array records the exact size and SHA-256 of every included save
-component. The collector opens the complete save group before hashing or ZIP
-creation so a concurrent atomic save cannot mix components from two revisions.
+component. The collector reads the complete save group and compares the times of its files
+before and after, so a concurrent atomic save cannot mix components from two revisions.
 
 ## Hang reports
 
 The engine's watchdog (`src/xrEngine/da_watchdog.cpp`, 1.6.2) wakes twice a second. When no frame has been started
-by the main loop, drawn by the loading screen's own presenter or no shader compiled for 15 s, it suspends the main
-thread for its registers, writes that thread's stack into the log (`! [watchdog] ...`) and a
-`dar-report-hang-*.zip` (`CrashReporter::WriteHang`, type `hang`, the stack frames the frozen thread's). A hang is
-offered at the next start like a crash: the player had to kill the game. One report per freeze; a debugger or an
-error being reported keep it quiet; `dar_watchdog 0` turns it off. QA: `tools/qa/water/watchdog_hang.lua`.
+by the main loop, drawn by the loading screen's own presenter or no shader compiled for 15 s, it has the reporter look at
+the game (`CrashReporter::WriteHang`) and make a `dar-report-hang-*.zip` of type `hang`, whose `stack` is the main
+thread's. A hang is offered at the next start like a crash: the player had to kill the game. One report per freeze; a
+debugger or an error being reported keep it quiet; `dar_watchdog 0` turns it off. QA: `tools/qa/water/watchdog_hang.lua`.
+
+The log explains the freeze (`! [watchdog] ...`). The threads stand still together while their registers and stacks are
+copied and go on before anything is read of them, so the picture is of one moment. The main thread comes first, then
+every other one by its number and name; threads that stand at the same places are told of once, with all their names.
+Of each it says what it is at: that it runs, sleeps, waits for an event, for a file, for work. **A thread that waits for a
+lock of the engine is said to wait for the thread that holds it**: `Lock` notes in a table who waits for which lock once
+the first try failed (`lock_waits`, `src/xrCore/Threading/Lock.hpp`), and a lock knows its owner. A stack that leads
+through code of no module, the scripts' machine code, is taken up again at the first address above that a call returns
+to.
+
+A graphics card that keeps the game waiting for ten seconds, or is lost, leaves an account of its own in the log
+(`! the passes the card began and did not finish`, `! the driver's account of the fault`; `vulkan-native/ARCHITECTURE.md`
+section 5.5), written before the game ends. It names passes and buffers of the engine, addresses of the card's memory and
+the driver's codes: nothing of the player, and no attachment the hub does not know.
 
 ## Slow frames
 
@@ -112,8 +159,8 @@ within it (whole) and without (own).
 the logs; Save Trace in the window writes the frames around the open one. The file is Chrome's trace format, which
 `chrome://tracing`, Perfetto and Speedscope open.
 
-**A zone** is `const Prof::Zone zone("name");` in the scope it names; a task begins with one, or it is only called "task".
-While nothing records it costs a load and a branch, so it may stand in the shipped program, but not in a loop over
+**A zone** is `const Prof::Zone zone("name");` in the scope it names; a task, a job and a loop of the scheduler are
+zones by the names they are given. While nothing records it costs a load and a branch, so it may stand in the shipped program, but not in a loop over
 triangles: a thread keeps 131072 events, which is what the window can look back at. The systems of the frame, the turns of
 the scheduler and the updates of the objects by their classes, the hitches' scopes and waits, the brackets of
 `GpuTimers` and the work of the Vulkan layer's threads (`gvk::Zones`) are zones already.
@@ -127,9 +174,11 @@ Neither window holds the world: the pause, the time and the weather stay the gam
 
 ## Stack overflows
 
-A stack overflow is reported like any other crash. Every thread of the engine holds back a part of its stack for the
-handler (`xrDebug::OnThreadSpawn`): the report needs more than 80 KB, and a thread that has less left dies in the middle
-of it. The program reserves 2 MB of address space a thread, so what is held back is not missed by the engine's own code.
+A stack overflow is reported like any other crash. Every thread of the engine holds back 128 KB of its stack for the
+handler (`xrDebug::OnThreadSpawn`). The report itself needs a few of them, as another process makes it; what follows it, the
+log and the message to the player, needs the rest. A thread that has no room left even for the handler ends the process,
+and the reporter tells of that. The program reserves 2 MB of address space a thread, so what is held back is not missed by
+the engine's own code.
 
 ## Diagnostic coverage
 
@@ -149,12 +198,10 @@ The manifest records:
 - ALife, online and pending-release object counts;
 - XDB archives and loose content with safe relative names, sizes, timestamps and
   hashes for diagnostically important files (scripts and configs first, for a second
-  and a half at most: the game stands still meanwhile);
+  and a half at most: the player waits meanwhile);
 - the state of the installed content set.
 
-A process the system ends by itself (a corrupted heap, a stack without room for a handler) leaves no report: the filter of
-unhandled exceptions is never asked. A vectored handler is not taken for it: it sees every exception of the process, the
-handled ones too, and has to do without the heap and the log's locks in a process that has just lost one of them.
+Everything `process` and `memory` say is of the game's process, never of the reporter's.
 
 The developer must retain the matching PDB files for public builds. The report
 contains enough `build + module + RVA` information to symbolize a stack without
@@ -174,8 +221,8 @@ so the `content` object of `report.json` carries four more values:
 | `content_incomplete` | boolean | Whether `.dead-air-x64\content-incomplete.txt` exists. This is the latch that refuses to start a level. |
 | `skipped_bundles` | array of strings | File names of bundle-shaped archives the mount gate refused. Empty on a healthy installation. |
 
-`content_id` is read by a short line scan rather than the manifest parser,
-because the collector runs while the process is already dying; the scan stops at
+`content_id` is read by a short line scan rather than the manifest parser:
+a manifest the parser refuses may still name its set. The scan stops at
 the first `content-id=` line or at `[bundles]`, whichever comes first. It is
 therefore possible for `content_id` to be non-empty while `content_manifest` is
 false, and that combination is itself diagnostic: the manifest is present but
@@ -252,6 +299,10 @@ The upper limits leave room for a much larger real-world log while remaining
 small enough for Discord transport.
 
 ## Validation
+
+`src/tests/crash_tests.cpp` starts its own program to die in every way named above (a write to nowhere, a spent stack of the
+first thread and of a worker, an abort, a fast fail, a broken heap), to freeze over a lock and to report on itself while it
+runs, and reads the reports the reporter made: the kind, the exception's name, the stack, the dump, the end of the log.
 
 The release implementation passed:
 

@@ -111,9 +111,7 @@ void CRender::Calculate()
     if (m_bFirstFrameAfterReset)
     {
         // Nothing is drawn, but this frame's occlusion task is already running.
-        if (ProcessHOMTask)
-            TaskScheduler->Wait(*ProcessHOMTask);
-        ProcessHOMTask = nullptr;
+        TaskScheduler->Wait(ProcessHOMTask);
         return;
     }
 
@@ -176,10 +174,7 @@ void CRender::Calculate()
         add_spatial_light(spatial);
     }
 
-    // Joined tasks are forgotten, so a later frame never waits on a recycled task slot.
-    if (ProcessHOMTask)
-        TaskScheduler->Wait(*ProcessHOMTask);
-    ProcessHOMTask = nullptr;
+    TaskScheduler->Wait(ProcessHOMTask);
 
     // The first person is told before any graph is built: creating the shadow caster's model and refreshing the actor's
     // pose must stay on the main thread, outside the parallel passes.
@@ -189,6 +184,7 @@ void CRender::Calculate()
     r_main.init();
     r_sun.init();
     r_rain.init();
+    r_flash.init();
 
     // The plants' pick of the frame beside the main view's walk (da_veg.h).
     da_wind_local_begin();
@@ -220,6 +216,9 @@ void CRender::Calculate()
 
     // Rain calc
     r_rain.run();
+
+    // A discharge's calc
+    r_flash.run();
 
     // Sun calc
     r_sun.run();

@@ -51,7 +51,7 @@ void xrStripify(xr_vector<u16>& indices, xr_vector<u16>& perturb, int iCacheSize
     }
 
     // Copy indices
-    CopyMemory(&*indices.begin(), xPGROUP[0].indices, indices.size() * sizeof(u16));
+    memcpy(&*indices.begin(), xPGROUP[0].indices, indices.size() * sizeof(u16));
 
     // Release memory
     xPGROUP.clear();

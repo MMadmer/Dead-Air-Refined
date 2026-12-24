@@ -11,7 +11,7 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& 
         dwHeight[cmd_list.context_id] = _1->dwHeight;
     }
     else
-        cmd_list.get_ZB_dimensions(zb, RImplementation.o.msaa, dwWidth[cmd_list.context_id], dwHeight[cmd_list.context_id]);
+        cmd_list.get_ZB_dimensions(zb, dwWidth[cmd_list.context_id], dwHeight[cmd_list.context_id]);
 
     if (_1)
         cmd_list.set_RT(_1->pRT, 0);
@@ -38,7 +38,7 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& 
         dwHeight[cmd_list.context_id] = _1->dwHeight;
     }
     else
-        cmd_list.get_ZB_dimensions(zb, RImplementation.o.msaa, dwWidth[cmd_list.context_id], dwHeight[cmd_list.context_id]);
+        cmd_list.get_ZB_dimensions(zb, dwWidth[cmd_list.context_id], dwHeight[cmd_list.context_id]);
 
     if (_1)
         cmd_list.set_RT(_1->pRT, 0);

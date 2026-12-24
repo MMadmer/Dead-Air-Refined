@@ -10,7 +10,6 @@
 // the asset they are, a line per run, written after the bytes. Nothing here vouches for them -
 // whoever reads a record checks its hash, and gives back what was wrong with Forget.
 
-
 #include "xrNet/Client.h"
 
 #include <atomic>
@@ -34,16 +33,18 @@ std::vector<ByteRange> MergeRanges(std::vector<ByteRange> ranges, std::uint64_t 
 class RangeStore
 {
 public:
-    // `key` names the asset for good: a file of another content has another key.
+    // `key` names the asset for good: a file of another content has another key. A size of zero is
+    // not known: the first answer says it, and it is kept with the bytes.
     RangeStore(std::filesystem::path folder, std::string key, std::string url, std::uint64_t size);
 
     const std::string& Url() const { return m_url; }
-    std::uint64_t Size() const { return m_size; }
+    std::uint64_t Size() const;
 
     // Bytes of the range that are not here yet.
     std::uint64_t Missing(ByteRange range) const;
 
-    // Fetches what is not here of the range. `progress` counts the bytes as they arrive.
+    // Fetches what is not here of the range, and no further than the asset goes. `progress` counts
+    // the bytes as they arrive.
     Net::Outcome Fetch(Net::Client& client, ByteRange range, std::atomic<std::uint64_t>* progress,
         const std::stop_token& cancel, std::string& error);
 
@@ -52,6 +53,8 @@ public:
     bool Read(ByteRange range, std::vector<std::uint8_t>& bytes) const;
 
     void Forget(ByteRange range);
+    // Forgets everything and removes the files.
+    void Remove();
 
 private:
     struct Piece
@@ -59,11 +62,20 @@ private:
         std::uint64_t end{};
         std::uint64_t place{}; // in the data file
     };
+    struct Run
+    {
+        std::uint64_t begin{};
+        std::uint64_t size{};
+        std::uint64_t place{};
+    };
 
     std::filesystem::path DataPath() const { return m_folder / (m_key + ".data"); }
     std::filesystem::path RangesPath() const { return m_folder / (m_key + ".ranges"); }
+    void Learn(const Net::Asset& asset, const std::string& direct);
+    bool Open();
     bool Append(std::uint64_t begin, const std::uint8_t* data, std::size_t size);
     bool Note();
+    void Abandon();
     void Add(std::uint64_t begin, std::uint64_t end, std::uint64_t place);
     void Cut(ByteRange range);
     std::vector<ByteRange> Absent(ByteRange range) const;
@@ -71,12 +83,14 @@ private:
     std::filesystem::path m_folder;
     std::string m_key;
     std::string m_url;
-    std::uint64_t m_size{};
 
     mutable std::mutex m_mutex;
+    std::uint64_t m_size{};
+    std::string m_direct; // where the download redirects to: the next request goes there at once
     std::map<std::uint64_t, Piece> m_pieces; // by begin, none over another
     std::ofstream m_data;
     std::uint64_t m_written{};
-    std::string m_unsaid; // lines of .ranges whose bytes are not flushed yet
-    std::uint64_t m_unsaidBytes{};
+    std::vector<Run> m_fresh; // not flushed yet, and not in .ranges
+    std::uint64_t m_freshBytes{};
+    bool m_rewrite{}; // .ranges is torn or lacks something: it is written anew as a whole
 };

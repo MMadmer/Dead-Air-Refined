@@ -156,7 +156,6 @@ public:
         // (The soft fade reads the depth through gbuffer_load_data, which names the whole G-buffer.)
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-        C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Sampler("smp_nofilter");
         // The light of the vertex shaders (r3\da_particle_light.h).
         C.r_dx11Texture("s_froxel_cur", "$user$da_froxel_cur");
@@ -314,10 +313,10 @@ void da_rain_sheet_create()
     static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
     constexpr u32 stub_bytes = kSheetQuads * 4 * sizeof(float);
     s.stub_vb.Create(stub_bytes);
-    ZeroMemory(s.stub_vb.Map(), stub_bytes);
+    memset(s.stub_vb.Map(), 0, stub_bytes);
     s.stub_vb.Unmap(true);
     s.stub_ib.Create(16);
-    ZeroMemory(s.stub_ib.Map(), 16);
+    memset(s.stub_ib.Map(), 0, 16);
     s.stub_ib.Unmap(true);
     s.geom.create(decl, s.stub_vb, s.stub_ib);
     s.made = s.compute->E[0] && s.draws->E[drawStreaks] && s.draws->E[drawFlakes] && s.draws->E[drawCrowns] && make_sheet_buffers(s);

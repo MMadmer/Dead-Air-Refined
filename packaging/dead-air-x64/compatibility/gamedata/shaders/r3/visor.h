@@ -47,11 +47,7 @@ float4 t2(float2 s,float4 V,float e,int f)
 	float2 N=float2(s.x,(s.y-.5)*VIS_SCREENRATIO+.5);
 	float m=length(N.xy-float2(.5,.5)),l=x?-x/tan(x)/.4:0.,o=l*z,d=l*t,n=fmod(o/(VIS_BREAK*p)+.5,1.f),Y=d/(VIS_BREAK*p)+.5;
 	float2 D=float2(n,Y);
-	#ifndef USE_MSAA
 		float v=s_position.SampleLevel(smp_rtlinear, float3(D,0),0).z,K=saturate(1-(VIS_MIRRORMINDIST-v)/VIS_MIRRORMINDIST)*VIS_MIRRORINTENSITY;
-	#else
-		float v=s_position.Load(int3(D,0),0).z,K=saturate(1-(VIS_MIRRORMINDIST-v)/VIS_MIRRORMINDIST)*VIS_MIRRORINTENSITY;
-	#endif
 	
 	
 	float4 X=s_image.SampleLevel(smp_rtlinear,float3(D,0),0);

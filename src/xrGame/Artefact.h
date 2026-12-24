@@ -68,7 +68,8 @@ public:
     void ConsumeOverrideSaveState(u16 objectId);
 
 protected:
-    virtual void UpdateCLChild(){};
+    // Its workload gives them their time: every frame near the camera, by the scheduler far from it.
+    void UpdateParts() override {}
     virtual void CreateArtefactActivation();
 
     SArtefactActivation* m_activationObj{};

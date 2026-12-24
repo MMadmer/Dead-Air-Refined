@@ -1,6 +1,6 @@
 #include "stdafx.h"
 
-#include "da_async.h"
+#include "blenders/blender_gtao.h"
 
 namespace xray::render
 {
@@ -20,10 +20,28 @@ static Fvector4 gtao_params(float scale)
     return { scale, float(ps_r__gtao_slices), a - floorf(a), b - floorf(b) };
 }
 
+// The occlusion's targets and shader, for the screen's passes and for the ray traced one, which writes the raw and the
+// final target from compute.
+void CRenderTarget::ao_create()
+{
+    if (s_gtao)
+        return;
+    const u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
+    const Flags32 uav{CRT::CreateUAV};
+    rt_ssao_temp.create(r2_RT_ssao_temp, w, h, gvk::FMT_R16F, 1, uav);
+    // x the view z (the filter's guide), y the raw occlusion.
+    rt_gtao.create(r2_RT_gtao, w, h, gvk::FMT_G16R16F, 1, uav);
+    rt_gtao_cur.create(r2_RT_gtao_cur, w, h, gvk::FMT_R16F);
+    rt_gtao_hist[0].create(r2_RT_gtao_hist0, w, h, gvk::FMT_G16R16F);
+    rt_gtao_hist[1].create(r2_RT_gtao_hist1, w, h, gvk::FMT_G16R16F);
+    CBlender_gtao blender;
+    s_gtao.create(&blender, "r2" DELIMITER "gtao");
+}
+
 // Ground-truth based ambient occlusion, ported from IX-Ray. Two fullscreen passes at
 // full resolution: the horizon integral writes (view-z, raw AO) into rt_gtao, the
-// guided 8x8 filter turns that into the final AO in rt_ssao_temp - the same target the
-// other AO modes feed, so combine_1 consumes it through the existing s_occ binding.
+// guided 8x8 filter turns that into rt_gtao_cur, which the temporal pass accumulates into
+// rt_ssao_temp; combine_1 reads it as s_occ.
 // Runs at the head of phase_combine, i.e. after light accumulation and right before
 // the ambient term is assembled - the donor runs it at the same spot.
 void CRenderTarget::phase_gtao(CBackend& cmd_list)
@@ -106,77 +124,4 @@ void CRenderTarget::phase_gtao_temporal(CBackend& cmd_list)
     m_gtao_prev_vp = Device.mFullTransform;
 }
 
-bool CRenderTarget::gtao_is_frame_ao() const { return ps_r_ssao_mode == ssao_mode_gtao && s_gtao; }
-
-// The same two passes as compute shaders (gtao_render.cs, gtao_filter.cs) on the given context:
-// the async path, which records them into a job once the G-buffer is final. Both write
-// through UAVs, 8x8 pixels a group.
-bool CRenderTarget::phase_gtao_cs(CBackend& cmd_list, bool verify)
-{
-    if (!s_gtao_cs || !rt_gtao || !rt_gtao->pUAView || !rt_gtao_cur || !rt_gtao_cur->pUAView)
-        return false;
-
-    // Checks from the same inputs. Port: both pixel passes into the same targets first, at the
-    // viewport the combine runs them at. Schedule: these compute passes inline on the immediate
-    // context first, compared with the job's results after the join.
-    const bool schedule = verify && da_async_verify_schedule();
-    const bool port = verify && !schedule && s_gtao;
-    if (port)
-    {
-        cmd_list.SetViewport({ 0.f, 0.f, float(Device.dwRenderWidth), float(Device.dwRenderHeight), 0.f, 1.f });
-        phase_gtao(cmd_list);
-        cmd_list.set_RT(nullptr, 0);
-        da_async_verify_keep(cmd_list, da_async_verify_outputs[0], rt_gtao->pSurface);
-        da_async_verify_keep(cmd_list, da_async_verify_outputs[1], rt_gtao_cur->pSurface);
-    }
-    else if (schedule && phase_gtao_cs(RCache, false))
-    {
-        da_async_verify_keep(RCache, da_async_verify_outputs[0], rt_gtao->pSurface);
-        da_async_verify_keep(RCache, da_async_verify_outputs[1], rt_gtao_cur->pSurface);
-        da_async_verify_expect(da_async_verify_outputs[0], rt_gtao->pSurface);
-        da_async_verify_expect(da_async_verify_outputs[1], rt_gtao_cur->pSurface);
-    }
-
-    PIX_EVENT_CTX(cmd_list, phase_gtao_cs);
-
-    // Neither target may stay bound for output while it is written through a UAV.
-    cmd_list.set_RT(nullptr, 0);
-    cmd_list.set_RT(nullptr, 1);
-    cmd_list.set_RT(nullptr, 2);
-    cmd_list.set_RT(nullptr, 3);
-
-    const u32 groups_x = (Device.dwRenderWidth + 7) / 8;
-    const u32 groups_y = (Device.dwRenderHeight + 7) / 8;
-    auto* ctx = HW.get_context(cmd_list.context_id);
-    const auto dispatch = [&](u32 element, gvk::UnorderedAccessView* out) {
-        SPass& P = *s_gtao_cs->E[element]->passes[0];
-        cmd_list.set_States(P.state);
-        cmd_list.set_CS(P.cs);
-        cmd_list.set_Constants(P.constants);
-        cmd_list.set_Textures(P.T);
-        if (element == 0)
-            cmd_list.set_c("gtao_parameters", gtao_params(gtao_screen_scale()));
-        u32 initial = 1;
-        ctx->CSSetUnorderedAccessViews(0, 1, &out, &initial);
-        cmd_list.Compute(groups_x, groups_y, 1);
-        gvk::UnorderedAccessView* none = nullptr;
-        ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-        cmd_list.clear_CS_resources();
-    };
-    {
-        PIX_EVENT_CTX(cmd_list, gtao_render_cs);
-        dispatch(0, rt_gtao->pUAView);
-    }
-    {
-        PIX_EVENT_CTX(cmd_list, gtao_filter_cs);
-        dispatch(1, rt_gtao_cur->pUAView);
-    }
-
-    if (port)
-    {
-        da_async_verify_compare(cmd_list, da_async_verify_outputs[0], rt_gtao->pSurface);
-        da_async_verify_compare(cmd_list, da_async_verify_outputs[1], rt_gtao_cur->pSurface);
-    }
-    return true;
-}
 } // namespace xray::render

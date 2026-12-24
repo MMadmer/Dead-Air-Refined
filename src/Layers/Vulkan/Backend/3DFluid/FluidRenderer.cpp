@@ -140,7 +140,7 @@ void CFluidRenderer::CreateGridBox()
 
     m_pGridBoxVertexBuffer.Create(sizeof(vertices));
     u8* pData = static_cast<u8*>(m_pGridBoxVertexBuffer.Map());
-    CopyMemory(pData, vertices, sizeof(vertices));
+    memcpy(pData, vertices, sizeof(vertices));
     m_pGridBoxVertexBuffer.Unmap(true);
 
     // Create index buffer
@@ -150,7 +150,7 @@ void CFluidRenderer::CreateGridBox()
 
     m_pGridBoxIndexBuffer.Create(sizeof(indices));
     pData = static_cast<u8*>(m_pGridBoxIndexBuffer.Map());
-    CopyMemory(pData, indices, sizeof(indices));
+    memcpy(pData, indices, sizeof(indices));
     m_pGridBoxIndexBuffer.Unmap(true);
 
     // Define the input layout
@@ -178,7 +178,7 @@ void CFluidRenderer::CreateScreenQuad()
 
     m_pQuadVertexBuffer.Create(sizeof(svQuad));
     u8* pData = static_cast<u8*>(m_pQuadVertexBuffer.Map());
-    CopyMemory(pData, svQuad, sizeof(svQuad));
+    memcpy(pData, svQuad, sizeof(svQuad));
     m_pQuadVertexBuffer.Unmap(true);
     m_GeomQuadVertex.create(quadlayout, m_pQuadVertexBuffer, nullptr);
 }
@@ -391,7 +391,7 @@ void CFluidRenderer::Draw(const CFluidData& FluidData)
     // Render to the back buffer sampling from the raycast texture that we just created
     //  If and edge was detected at the current pixel we will raycast again to avoid
     //  smoke aliasing artifacts at scene edges
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0_r, nullptr, nullptr, pTarget->rt_MSAADepth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]); // LDR RT
 
     if (bRenderDaFire)
         RCache.set_Element(m_RendererTechnique[RS_QuadRaycastCopyDaFire]);

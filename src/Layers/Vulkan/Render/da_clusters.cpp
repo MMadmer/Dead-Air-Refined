@@ -11,9 +11,9 @@
 #include "FProgressive.h"
 #include "FVisual.h"
 #include "Common/LevelStructure.hpp"
+#include "ResourceManager.h"
 #include "xrAssets/Cooked.h"
 #include "xrAssets/Lane.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/FMesh.hpp"
 
@@ -765,8 +765,8 @@ bool shaders()
         return g.shaders_ok;
     g.shaders_tried = true;
     // (An install with older shaders has no passes: compiling a missing file is fatal.)
-    if (!da_async_shader_exists("da_cluster_cull.cs") || !da_async_shader_exists("da_cluster_args.cs") ||
-        !da_async_shader_exists("da_cluster_expand.cs"))
+    if (!shader_file_exists("da_cluster_cull.cs") || !shader_file_exists("da_cluster_args.cs") ||
+        !shader_file_exists("da_cluster_expand.cs"))
         return false;
     static CBlender_da_cluster cull("da_cluster_cull"), args("da_cluster_args"), expand("da_cluster_expand");
     g.s_cull.create(&cull, "r2" DELIMITER "da_cluster_cull");
@@ -1175,16 +1175,13 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         vb = use_fast ? r.fast_vb : r.vb;
         return use_fast;
     };
-    using PassList = xr_vector<R_dsgraph::mapNormal_T::value_type*>;
-    static thread_local PassList passes[SHADER_PASSES_MAX];
-    for (u32 ip = 0; ip < SHADER_PASSES_MAX; ++ip)
+    auto& passes = g_.mapNormalPasses[0];
+    for (R_dsgraph::mapNormal_T& of_index : passes)
     {
-        passes[ip].clear();
-        g_.mapNormalPasses[0][ip].get_any_p(passes[ip]);
-        for (auto* p : passes[ip])
+        for (const auto& p : of_index)
         {
-            const bool fast = fast_pass(p->first);
-            for (const auto& item : p->second)
+            const bool fast = fast_pass(p.first);
+            for (const auto& item : p.second)
                 if (eligible(item.pVisual))
                 {
                     u32 first, count, vb;
@@ -1199,11 +1196,11 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     // Each visual one instance, a draw a pass and vertex buffer; the table a row a 64 clusters.
     u32 local_draws = 0;
     for (u32 ip = 0; ip < SHADER_PASSES_MAX; ++ip)
-        for (auto* p : passes[ip])
+        for (const auto& p : passes[ip])
         {
             const u32 first_draw = u32(V.draws.size());
-            const bool fast = fast_pass(p->first);
-            for (const auto& item : p->second)
+            const bool fast = fast_pass(p.first);
+            for (const auto& item : p.second)
             {
                 dxRender_Visual* v = item.pVisual;
                 if (!eligible(v))
@@ -1214,7 +1211,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
                 while (d < V.draws.size() && (V.draws[d].vb != vb || V.draws[d].fast != use_fast))
                     ++d;
                 if (d == V.draws.size())
-                    V.draws.push_back({p->first, ip, vb, local_draws++, use_fast, item.ssa});
+                    V.draws.push_back({p.first, ip, vb, local_draws++, use_fast, item.ssa});
                 else
                     V.draws[d].ssa = std::max(V.draws[d].ssa, item.ssa);
                 const u32 inst = u32(V.inst.size() / 4);
@@ -1241,16 +1238,9 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         return;
     }
     // Now the visuals leave the lists.
-    for (u32 ip = 0; ip < SHADER_PASSES_MAX; ++ip)
-        for (auto* p : passes[ip])
-        {
-            auto& items = p->second;
-            size_t kept = 0;
-            for (size_t i = 0; i < items.size(); ++i)
-                if (!eligible(items[i].pVisual))
-                    items[kept++] = items[i];
-            items.resize(kept);
-        }
+    for (R_dsgraph::mapNormal_T& of_index : passes)
+        for (auto& p : of_index)
+            std::erase_if(p.second, [&eligible](const R_dsgraph::_NormalItem& item) { return eligible(item.pVisual); });
     std::sort(V.draws.begin(), V.draws.end(), [](const DrawRec& a, const DrawRec& b) {
         if (a.pass_index != b.pass_index)
             return a.pass_index < b.pass_index;

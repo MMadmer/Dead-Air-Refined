@@ -54,7 +54,7 @@ public:
     void Disable();
     void Enable();
 
-    Task& DispatchMTRender();
+    TaskHandle DispatchMTRender();
 
     BOOL visible(const Fbox& box, u32& next_test) const;
     BOOL visible(const Fbox3& B) const;

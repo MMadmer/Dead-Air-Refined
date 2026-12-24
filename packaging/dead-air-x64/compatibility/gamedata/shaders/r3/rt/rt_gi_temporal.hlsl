@@ -27,9 +27,8 @@ Texture2D<float4>	gt_history		: register( t2 );
 Texture2D<float2>	gt_history_aux	: register( t3 );
 Texture2D<float>	gt_depth		: register( t4 );
 Texture2D<float4>	gt_position		: register( t5 );
-Texture2D<float4>	gt_normal		: register( t6 );
-Texture2D<float2>	gt_velocity		: register( t7 );
-Texture2D<uint2>	gt_guide		: register( t8 );	// rt_guide.hlsl: the samples' surfaces
+Texture2D<float2>	gt_velocity		: register( t6 );
+Texture2D<uint2>	gt_guide		: register( t7 );	// rt_guide.hlsl: the samples' surfaces
 
 RWTexture2D<float4>	gt_out			: register( u0 );
 RWTexture2D<float2>	gt_out_aux		: register( u1 );
@@ -86,7 +85,7 @@ void main( uint3 id : SV_DispatchThreadID )
 		return;
 	}
 	const float z = rt_linear_z( depth, view );
-	const RtSurface s = rt_surface( gt_position, gt_normal, int2( id.xy ), view );
+	const RtSurface s = rt_surface( gt_position, int2( id.xy ) );
 	const bool hud = rt_is_hud( depth, view );
 	// The z the trace wrote (rt_gi.hlsl): a first-person pixel's own.
 	const float zc = hud ? s.z : z;

@@ -21,7 +21,6 @@ cbuffer rt_light_constants : register( b0 )
 
 Texture2D<float>	ls_depth	: register( t0 );
 Texture2D<float4>	ls_position	: register( t1 );
-Texture2D<float4>	ls_normal	: register( t2 );
 
 // Two bits a lamp: the count of its rays that reached the pixel, every lamp in one texel.
 RWTexture2D<uint2>				ls_out	: register( u0 );
@@ -99,14 +98,14 @@ void main( uint3 id : SV_DispatchThreadID )
 		return;
 	}
 	const float z = rt_linear_z( depth, view );
-	const RtSurface s = rt_surface( ls_position, ls_normal, int2( id.xy ), view );
+	const RtSurface s = rt_surface( ls_position, int2( id.xy ) );
 	const bool hud = rt_is_hud( depth, view );
 	const float3 p = hud ? rt_hud_world( float2( id.xy ) + 0.5f, s.z, view ) :
 		rt_to_world( rt_view_pos( float2( id.xy ) + 0.5f, z, view ), view );
 	const float z_ray = hud ? s.z : z;
 	const float3 n = normalize( rt_dir_to_world( s.n_view, view ) );
 	const float w_mtl = ls_position.Load( int3( id.xy, 0 ) ).w;
-	const float mtl = ( view.scene.z & RT_VIEW_GBUFFER_PACKED ) ? gbuf_unpack_mtl( w_mtl ) : abs( w_mtl );
+	const float mtl = gbuf_unpack_mtl( w_mtl );
 	// Leaves and blades are lit through from behind, snow wraps its light past the terminator (da_snow_light).
 	const bool through = !hud && ( da_is_foliage( mtl ) || da_is_snowy( mtl ) );
 	const float cone = rt_pixel_size( z_ray, view );

@@ -229,11 +229,12 @@ void CollectCache(const ContentPaths::Layout& paths, const ContentManifest::Mani
         const std::string name = path.filename().string();
         const std::uint64_t size = file_size_or_zero(path);
 
-        if (path.extension() == L".part")
+        const std::filesystem::path extension = path.extension();
+        if (extension == ".part" || extension == ".data" || extension == ".ranges")
         {
-            // Resumable, so worth keeping - but only for as long as somebody might plausibly
-            // come back to it. Its bytes still count towards the cap: they occupy the same
-            // disk the cap exists to bound.
+            // What an unfinished download has so far (the last two are of a RangeStore): resumable, so
+            // worth keeping - but only for as long as somebody might plausibly come back to it. Its
+            // bytes still count towards the cap: they occupy the same disk the cap exists to bound.
             std::error_code timeError;
             const auto written = std::filesystem::last_write_time(path, timeError);
             if (!timeError && (std::filesystem::file_time_type::clock::now() - written) > PartLifetime)

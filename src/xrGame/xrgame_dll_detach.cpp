@@ -9,72 +9,33 @@
 #include "xrUICore/XML//UITextureMaster.h"
 
 #include "InfoPortion.h"
-#include "PhraseDialog.h"
-#include "GameTask.h"
+#include "dialog_definitions.h"
 #include "encyclopedia_article.h"
 
-#include "character_info.h"
-#include "specific_character.h"
-#include "character_community.h"
-#include "monster_community.h"
-#include "character_rank.h"
-#include "character_reputation.h"
-
+#include "character_definitions.h"
+#include "factions.h"
 
 #include "sound_collection_storage.h"
-#include "relation_registry.h"
-
-
-using STORY_PAIRS = xr_vector<std::pair<shared_str, int>>;
-extern STORY_PAIRS story_ids;
-extern STORY_PAIRS spawn_story_ids;
+#include "relation_rules.h"
+#include "story_ids.h"
+#include "task_definitions.h"
+#include "upgrade_rules.h"
 
 extern void InitHudSoundSettings();
 
 #include "xrEngine/IGame_Persistent.h"
 
-// The first template-profile human spawn of a session otherwise pays for loading every specific
-// character from XML at once (CSE_ALifeTraderAbstract::specific_character enumerates them all).
-// Both tables use auto_delete = false and live until clean_game_globals, so one pass over the
-// same public lookup path here, inside the startup task, turns every later lookup into a read.
-// Character metadata only - no visuals, sounds or other resources are touched.
-static void warmup_character_descriptions()
-{
-    for (int i = 0, e = CSpecificCharacter::GetMaxIndex(); i <= e; ++i)
-    {
-        const shared_str id = CSpecificCharacter::IndexToId(i);
-        if (!id.size())
-            continue;
-
-        CSpecificCharacter character;
-        character.Load(id);
-    }
-
-    for (int i = 0, e = CCharacterInfo::GetMaxIndex(); i <= e; ++i)
-    {
-        const shared_str id = CCharacterInfo::IndexToId(i);
-        if (!id.size())
-            continue;
-
-        CCharacterInfo profile;
-        profile.Load(id);
-    }
-}
-
 void init_game_globals()
 {
     InitHudSoundSettings();
-    CInfoPortion::Init();
-    CEncyclopediaArticle::InitInternal(false, true);
-    CPhraseDialog::InitInternal();;
-    CCharacterInfo::InitInternal();
-    CSpecificCharacter::InitInternal();
-    CHARACTER_COMMUNITY::InitInternal();
-    CHARACTER_RANK::InitInternal();
-    CHARACTER_REPUTATION::InitInternal();
-    MONSTER_COMMUNITY::InitInternal();
-
-    warmup_character_descriptions();
+    read_infos();
+    read_articles();
+    read_dialogs();
+    read_tasks();
+    read_factions();
+    read_characters();
+    read_relation_rules();
+    read_upgrade_graph();
 }
 
 void clean_game_globals()
@@ -89,23 +50,12 @@ void clean_game_globals()
     story_ids.clear();
     spawn_story_ids.clear();
 
-    CInfoPortion::Destroy();
-
-    CEncyclopediaArticle::DeleteSharedData();
-    CEncyclopediaArticle::DeleteIdToIndexData();
-
-    CPhraseDialog::DeleteSharedData();
-    CPhraseDialog::DeleteIdToIndexData();
-    CCharacterInfo::DeleteSharedData();
-    CCharacterInfo::DeleteIdToIndexData();
-
-    CSpecificCharacter::DeleteSharedData();
-    CSpecificCharacter::DeleteIdToIndexData();
-
-    CHARACTER_COMMUNITY::DeleteIdToIndexData();
-    CHARACTER_RANK::DeleteIdToIndexData();
-    CHARACTER_REPUTATION::DeleteIdToIndexData();
-    MONSTER_COMMUNITY::DeleteIdToIndexData();
+    forget_infos();
+    forget_articles();
+    forget_dialogs();
+    forget_tasks();
+    forget_characters();
+    forget_factions();
 
     // static shader for blood
     CEntityAlive::UnloadBloodyWallmarks();
@@ -115,6 +65,4 @@ void clean_game_globals()
     InventoryUtilities::ClearCharacterInfoStrings();
 
     xr_delete(g_sound_collection_storage);
-
-    RELATION_REGISTRY::clear_relation_registry();
 }

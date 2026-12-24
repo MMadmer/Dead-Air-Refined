@@ -126,12 +126,11 @@ void da_temporal_frame_begin()
     g_da_views.vp_nojit = Device.mFullTransform;
     g_da_views.vp_prev = g_da_views.vp_last_valid && !g_da_frame.reset ? g_da_views.vp_last : Device.mFullTransform;
 
-    // Exactly one temporal filter: an upscaler replaces TAA. TAA needs the single-sampled
-    // G-buffer (its shader is not made under MSAA); the identity stretch reconstructs nothing.
+    // Exactly one temporal filter: an upscaler replaces TAA; the identity stretch reconstructs nothing.
     const IUpscaler* upscaler = da_upscaler_current();
     const bool upscale = upscaler && upscaler->Temporal();
     const CRenderTarget* target = RImplementation.Target;
-    const bool taa = !upscaler && ps_r__taa && target && !RImplementation.o.msaa && target->rt_taa_history &&
+    const bool taa = !upscaler && ps_r__taa && target && target->rt_taa_history &&
         target->rt_taa_history->pRT && target->rt_taa_resolve && target->rt_taa_resolve->pRT;
     g_da_frame.active = !menu && (upscale || taa);
     // Native TAA blends ~16 jittered frames: textures take half a mip sharper (with at least 8x

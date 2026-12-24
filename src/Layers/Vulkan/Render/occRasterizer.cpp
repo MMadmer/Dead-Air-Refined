@@ -64,12 +64,12 @@ occRasterizer::occRasterizer()
     : dbg_HOM_draw_initialized(false)
 #endif
 {
-    ZeroMemory(bufFrame, sizeof(bufFrame));
-    ZeroMemory(bufDepth, sizeof(bufDepth));
-    ZeroMemory(bufDepth_0, sizeof(bufDepth_0));
-    ZeroMemory(bufDepth_1, sizeof(bufDepth_1));
-    ZeroMemory(bufDepth_2, sizeof(bufDepth_2));
-    ZeroMemory(bufDepth_3, sizeof(bufDepth_3));
+    memset(bufFrame, 0, sizeof(bufFrame));
+    memset(bufDepth, 0, sizeof(bufDepth));
+    memset(bufDepth_0, 0, sizeof(bufDepth_0));
+    memset(bufDepth_1, 0, sizeof(bufDepth_1));
+    memset(bufDepth_2, 0, sizeof(bufDepth_2));
+    memset(bufDepth_3, 0, sizeof(bufDepth_3));
 }
 
 occRasterizer::~occRasterizer() {}
@@ -77,7 +77,7 @@ void occRasterizer::clear()
 {
     size_t size = occ_dim * occ_dim;
     float f = 1.f;
-    ZeroMemory(bufFrame, sizeof(bufFrame));
+    memset(bufFrame, 0, sizeof(bufFrame));
     MemFill32(bufDepth, *(u32 *)(&f), size);
 }
 

@@ -24,7 +24,7 @@ void CBlender_da_upscale::Compile(CBlender_Compile& C)
         break;
     case 1: // depth upscale: no depth test (ZFUNC ALWAYS), depth written from the shader
         C.r_Pass("da_fullscreen", "da_depth_upscale", FALSE, FALSE, TRUE);
-        C.r_dx11Texture("s_da_depth_render", r2_RT_MSAAdepth);
+        C.r_dx11Texture("s_da_depth_render", r2_RT_render_depth);
         C.r_End();
         break;
     case 2: // reactive mask: the scene against its opaque-only grab

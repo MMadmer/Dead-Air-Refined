@@ -36,14 +36,13 @@ cbuffer rt_gi_constants : register( b0 )
 
 Texture2D<float>	rf_depth	: register( t0 );
 Texture2D<float4>	gi_position	: register( t1 );
-Texture2D<float4>	gi_normal	: register( t2 );
-Texture2D<float4>	gi_accum	: register( t3 );
-TextureCube			gi_env0		: register( t4 );
-TextureCube			gi_env1		: register( t5 );
-Texture2D<float4>	rf_clouds	: register( t6 );
-TextureCube			gi_sky0		: register( t7 );
-TextureCube			gi_sky1		: register( t8 );
-Texture2D<float4>	gi_albedo	: register( t9 );
+Texture2D<float4>	gi_accum	: register( t2 );
+TextureCube			gi_env0		: register( t3 );
+TextureCube			gi_env1		: register( t4 );
+Texture2D<float4>	rf_clouds	: register( t5 );
+TextureCube			gi_sky0		: register( t6 );
+TextureCube			gi_sky1		: register( t7 );
+Texture2D<float4>	gi_albedo	: register( t8 );
 
 RWTexture2D<float4>	gi_out		: register( u0 );
 RWTexture2D<float>	gi_z		: register( u1 );
@@ -186,14 +185,14 @@ void main( uint3 id : SV_DispatchThreadID )
 		return;
 	}
 	const float z = rt_linear_z( depth, view );
-	const RtSurface s = rt_surface( gi_position, gi_normal, int2( pixel ), view );
+	const RtSurface s = rt_surface( gi_position, int2( pixel ) );
 	// The first-person hands are not where the main projection puts them: their rays leave where they are in the world,
 	// and the temporal pass weighs them by their own z.
 	const bool hud = rt_is_hud( depth, view );
 	gi_z[ id.xy ] = hud ? s.z : z;
 
 	const float w_mtl = gi_position.Load( int3( pixel, 0 ) ).w;
-	const bool foliage = !hud && da_is_foliage( ( view.scene.z & RT_VIEW_GBUFFER_PACKED ) ? gbuf_unpack_mtl( w_mtl ) : abs( w_mtl ) );
+	const bool foliage = !hud && da_is_foliage( gbuf_unpack_mtl( w_mtl ) );
 	const float3 surface = hud ? rt_hud_world( float2( pixel ) + 0.5f, s.z, view ) :
 		rt_to_world( rt_view_pos( float2( pixel ) + 0.5f, z, view ), view );
 	const float3 n = normalize( rt_dir_to_world( s.n_view, view ) );

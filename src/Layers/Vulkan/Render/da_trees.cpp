@@ -34,6 +34,7 @@
 #include "xrEngine/Environment.h"
 #include "xrCDB/xr_area.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrAssets/Cooked.h"
 #include "xrCommon/xr_hash_map.h"
@@ -1098,7 +1099,7 @@ public:
                 }
         if (files.empty())
             return;
-        xr_parallel_for(TaskRange<size_t>(0, files.size(), 1), [this, &files](const TaskRange<size_t>& range) {
+        xr_parallel_for("trees: models", TaskRange<size_t>(0, files.size(), 1), [this, &files](const TaskRange<size_t>& range) {
             for (size_t i = range.begin(); i != range.end(); ++i)
                 read_model(files[i].name, files[i].species, *files[i].model);
         });
@@ -1654,7 +1655,7 @@ public:
             I.placement = pi;
             const Fmatrix& m = P.xf;
             const float rows[3][4] = {{m.i.x, m.j.x, m.k.x, m.c.x}, {m.i.y, m.j.y, m.k.y, m.c.y}, {m.i.z, m.j.z, m.k.z, m.c.z}};
-            CopyMemory(I.row, rows, sizeof(rows));
+            memcpy(I.row, rows, sizeof(rows));
             const float sc = std::cbrt(std::abs(det3(m)));
             I.scale = sc;
             I.hemi = P.hemi;
@@ -2340,7 +2341,7 @@ public:
         // long as the longest run (the vertex shaders read the vertex buffer by the vertex's index).
         static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
         mesh_vb.Create(max_v * sizeof(float));
-        ZeroMemory(mesh_vb.Map(), max_v * sizeof(float));
+        memset(mesh_vb.Map(), 0, max_v * sizeof(float));
         mesh_vb.Unmap(true);
         mesh_ib.Create((indices + size_t(max_sites) * 6) * sizeof(u32));
         u32* index = static_cast<u32*>(static_cast<void*>(mesh_ib.Map()));
@@ -2817,7 +2818,7 @@ public:
             if (tris[t].material < tree_mtl.size() && tree_mtl[tris[t].material])
                 candidates.push_back(t);
         xr_vector<s32> goes(candidates.size(), -1);
-        xr_parallel_for(TaskRange<size_t>(0, candidates.size(), 4096), [&](const TaskRange<size_t>& range) {
+        xr_parallel_for("trees: collision", TaskRange<size_t>(0, candidates.size(), 4096), [&](const TaskRange<size_t>& range) {
             for (size_t i = range.begin(); i != range.end(); ++i)
             {
                 const CDB::TRI& T = tris[candidates[i]];
@@ -3356,8 +3357,8 @@ public:
         const u32 far_leaf = u32(std::max(ps_r__trees_st_far, 0));
         // (The slot's runs by their nearest item: each group runs near to far as a whole, so the depth test turns away
         // what a nearer run hides.)
-        static thread_local xr_vector<u32> runs;
-        runs.clear();
+        const ScratchScope scratch;
+        ScratchVector<u32> runs(scratch);
         for (u32 k = from; k < to; ++k)
             if (list_slot(ranges[k].list) == slot)
                 runs.push_back(k);

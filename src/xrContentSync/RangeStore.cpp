@@ -10,6 +10,8 @@ namespace
 {
 // Written down this often: what an interruption costs at most.
 constexpr std::uint64_t NoteBytes = 1024 * 1024;
+// The line of .ranges that says how long the asset is.
+constexpr std::string_view SizeWord = "size ";
 }
 
 std::vector<ByteRange> MergeRanges(std::vector<ByteRange> ranges, std::uint64_t gap)
@@ -40,17 +42,32 @@ RangeStore::RangeStore(std::filesystem::path folder, std::string key, std::strin
     std::ifstream file(RangesPath(), std::ios::binary);
     const std::string text{std::istreambuf_iterator<char>(file), {}};
     // A line cut by a crash has no end and says nothing.
-    std::istringstream lines(text.substr(0, text.rfind('\n') + 1));
-    std::uint64_t begin = 0;
-    std::uint64_t length = 0;
-    std::uint64_t place = 0;
-    while (lines >> begin >> length >> place)
+    const std::size_t whole = text.rfind('\n') + 1;
+    std::istringstream lines(text.substr(0, whole));
+    for (std::string line; std::getline(lines, line);)
     {
-        if (!length || begin > m_size || length > m_size - begin || place > held || length > held - place)
+        std::istringstream words(line);
+        if (line.starts_with(SizeWord))
+        {
+            if (std::uint64_t said = 0; !m_size && words.ignore(SizeWord.size()) >> said)
+                m_size = said;
             continue;
-        Cut({begin, begin + length});
-        Add(begin, begin + length, place);
+        }
+        Run run;
+        if (!(words >> run.begin >> run.size >> run.place) || !run.size || run.begin > m_size || run.size > m_size - run.begin ||
+            run.place > held || run.size > held - run.place)
+            continue;
+        Cut({run.begin, run.begin + run.size});
+        Add(run.begin, run.begin + run.size, run.place);
     }
+    // What would be added behind a cut line would be lost with it.
+    m_rewrite = whole != text.size() || !m_size;
+}
+
+std::uint64_t RangeStore::Size() const
+{
+    std::lock_guard guard(m_mutex);
+    return m_size;
 }
 
 void RangeStore::Add(std::uint64_t begin, std::uint64_t end, std::uint64_t place)
@@ -116,57 +133,120 @@ std::uint64_t RangeStore::Missing(ByteRange range) const
     return bytes;
 }
 
+bool RangeStore::Open()
+{
+    std::error_code error;
+    std::filesystem::create_directories(m_folder, error);
+    m_data.open(DataPath(), std::ios::binary | std::ios::app);
+    const std::uint64_t held = std::filesystem::file_size(DataPath(), error);
+    if (!m_data || error)
+    {
+        m_data.close();
+        return false;
+    }
+    m_written = held;
+    // The lines of a file that is gone say nothing of this one.
+    m_rewrite = m_rewrite || !held;
+    return true;
+}
+
 bool RangeStore::Append(std::uint64_t begin, const std::uint8_t* data, std::size_t size)
 {
     std::lock_guard guard(m_mutex);
-    if (!m_data.is_open())
-    {
-        std::error_code error;
-        std::filesystem::create_directories(m_folder, error);
-        m_data.open(DataPath(), std::ios::binary | std::ios::app);
-        const std::uint64_t held = std::filesystem::file_size(DataPath(), error);
-        if (!m_data || error)
-            return false;
-        m_written = held;
-    }
-    if (!m_data.write(reinterpret_cast<const char*>(data), static_cast<std::streamsize>(size)))
+    if (!m_data.is_open() && !Open())
         return false;
+    if (!m_data.write(reinterpret_cast<const char*>(data), static_cast<std::streamsize>(size)))
+    {
+        Abandon();
+        return false;
+    }
     Add(begin, begin + size, m_written);
-    m_unsaid += std::to_string(begin) + ' ' + std::to_string(size) + ' ' + std::to_string(m_written) + '\n';
+    m_fresh.push_back({begin, size, m_written});
     m_written += size;
-    m_unsaidBytes += size;
-    return m_unsaidBytes < NoteBytes || Note();
+    m_freshBytes += size;
+    return m_freshBytes < NoteBytes || Note();
+}
+
+// Of what was written since the last flush nobody can tell what lies in the file: it is not here.
+void RangeStore::Abandon()
+{
+    m_data.close();
+    for (const Run& run : m_fresh)
+        Cut({run.begin, run.begin + run.size});
+    m_fresh.clear();
+    m_freshBytes = 0;
 }
 
 bool RangeStore::Note()
 {
-    if (m_unsaid.empty())
+    if (m_fresh.empty() && !m_rewrite)
         return true;
-    if (!m_data.flush())
+    if (m_data.is_open() && !m_data.flush())
+    {
+        Abandon();
         return false;
-    std::ofstream ranges(RangesPath(), std::ios::binary | std::ios::app);
-    if (!(ranges << m_unsaid) || !ranges.flush())
-        return false;
-    m_unsaid.clear();
-    m_unsaidBytes = 0;
-    return true;
+    }
+    if (m_pieces.empty())
+    {
+        // Nothing is here, and there is no list of nothing.
+        m_fresh.clear();
+        m_freshBytes = 0;
+        m_rewrite = true;
+        std::error_code error;
+        std::filesystem::remove(RangesPath(), error);
+        return !error;
+    }
+    std::ofstream ranges(RangesPath(), std::ios::binary | (m_rewrite ? std::ios::trunc : std::ios::app));
+    if (m_rewrite)
+    {
+        ranges << SizeWord << m_size << '\n';
+        for (const auto& [begin, piece] : m_pieces)
+            ranges << begin << ' ' << piece.end - begin << ' ' << piece.place << '\n';
+    }
+    else
+        for (const Run& run : m_fresh)
+            ranges << run.begin << ' ' << run.size << ' ' << run.place << '\n';
+    m_rewrite = !ranges.flush();
+    m_fresh.clear();
+    m_freshBytes = 0;
+    return !m_rewrite;
+}
+
+// What a request found out about the asset. `direct` is the address it was made with: when that did not change, the one
+// another thread has been given meanwhile stays.
+void RangeStore::Learn(const Net::Asset& asset, const std::string& direct)
+{
+    std::lock_guard guard(m_mutex);
+    if (asset.direct != direct)
+        m_direct = asset.direct;
+    if (!m_size)
+        m_size = asset.size;
 }
 
 Net::Outcome RangeStore::Fetch(Net::Client& client, ByteRange range, std::atomic<std::uint64_t>* progress,
     const std::stop_token& cancel, std::string& error)
 {
     std::vector<ByteRange> absent;
+    Net::Asset asset{m_url};
     {
         std::lock_guard guard(m_mutex);
+        if (m_size)
+            range.end = std::min(range.end, m_size);
         absent = Absent(range);
+        asset.size = m_size;
+        asset.direct = m_direct;
     }
-    Net::Asset asset{m_url, m_size, {}};
     Net::Outcome outcome = Net::Outcome::Done;
     const auto fetch = [&](ByteRange part)
     {
         std::uint64_t position = part.begin;
-        return Net::FetchRange(client, asset, part.begin, part.end, [&](const std::uint8_t* data, std::size_t size)
+        const bool known = asset.size != 0;
+        const std::string direct = asset.direct;
+        const Net::Outcome fetched = Net::FetchRange(client, asset, part.begin, part.end, [&](const std::uint8_t* data, std::size_t size)
         {
+            // The list of the runs says the size first.
+            if (!known && position == part.begin)
+                Learn(asset, direct);
             if (!Append(position, data, size))
                 return false;
             position += size;
@@ -174,6 +254,8 @@ Net::Outcome RangeStore::Fetch(Net::Client& client, ByteRange range, std::atomic
                 progress->fetch_add(size, std::memory_order_relaxed);
             return true;
         }, cancel, error);
+        Learn(asset, direct);
+        return fetched;
     };
     for (const ByteRange& part : absent)
     {
@@ -181,7 +263,7 @@ Net::Outcome RangeStore::Fetch(Net::Client& client, ByteRange range, std::atomic
         if (outcome != Net::Outcome::Done)
             break;
     }
-    if (outcome == Net::Outcome::NoRanges && !range.begin && range.end == m_size)
+    if (outcome == Net::Outcome::NoRanges && !range.begin && range.end == asset.size)
     {
         Forget(range);
         outcome = fetch(range);
@@ -243,11 +325,21 @@ void RangeStore::Forget(ByteRange range)
     std::lock_guard guard(m_mutex);
     Cut(range);
     // The lines of what is left replace the lines of before: a line can only add.
-    m_unsaid.clear();
-    m_unsaidBytes = 0;
-    if (m_data.is_open())
-        m_data.flush();
-    std::ofstream ranges(RangesPath(), std::ios::binary | std::ios::trunc);
-    for (const auto& [begin, piece] : m_pieces)
-        ranges << begin << ' ' << piece.end - begin << ' ' << piece.place << '\n';
+    m_rewrite = true;
+    Note();
+}
+
+void RangeStore::Remove()
+{
+    std::lock_guard guard(m_mutex);
+    m_data.close();
+    m_data.clear();
+    m_pieces.clear();
+    m_fresh.clear();
+    m_freshBytes = 0;
+    m_written = 0;
+    m_rewrite = false;
+    std::error_code error;
+    std::filesystem::remove(DataPath(), error);
+    std::filesystem::remove(RangesPath(), error);
 }
