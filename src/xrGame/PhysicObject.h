@@ -33,7 +33,7 @@ private:
     EPOType m_type;
     float m_mass;
     ICollisionHitCallback* m_collision_hit_callback;
-    CBlend* m_anim_blend;
+    BlendRef m_anim_blend;
     moving_bones_snd_player* bones_snd_player;
     anim_script_callback m_anim_script_callback;
     xr_unique_ptr<movers::Moving> m_mover;
@@ -50,7 +50,7 @@ public:
     void run_anim_forward();
     void run_anim_back();
     void stop_anim();
-    CBlend* anim_blend() const { return m_anim_blend; } // of the animation it was spawned with
+    BlendRef anim_blend() const { return m_anim_blend; } // of the animation it was spawned with
     // What it is when it moves as a door, a gate or a lift does; most objects are nothing of the kind.
     const movers::Moving* mover() const { return m_mover.get(); }
     // A door is a mover that creatures open and shut on their way.

@@ -252,7 +252,9 @@ void CCustomRocket::reload(LPCSTR section)
 
     if (pSettings->line_exist(section, "snd_fly_sound"))
     {
-        m_flyingSound.create(pSettings->r_string(section, "snd_fly_sound"), st_Effect, sg_SourceType);
+        m_flyingSound.create(pSettings->r_string(section, "snd_fly_sound"));
+        m_flying_speed = m_flyingSound.number("speed");
+        m_flying_load = m_flyingSound.number("load");
     }
 }
 
@@ -333,6 +335,7 @@ void CCustomRocket::UpdateCL()
         UpdateEngine();
         [[fallthrough]];
     case eFlying:
+        TellFlyingSound();
         UpdateParticles();
         break;
     }
@@ -536,9 +539,10 @@ void CCustomRocket::StopEngineParticles()
 }
 void CCustomRocket::StartFlyParticles()
 {
-    if (m_flyingSound._handle())
+    if (m_flyingSound)
     {
-        m_flyingSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
+        TellFlyingSound();
+        m_flyingSound.start(nullptr, XFORM().c);
         carry_sound(m_flyingSound, *this);
     }
 
@@ -554,10 +558,18 @@ void CCustomRocket::StartFlyParticles()
     VERIFY(m_pFlyParticles);
     VERIFY3(m_pFlyParticles->IsLooped(), "must be a looped particle system for rocket fly: %s", m_sFlyParticles.c_str());
 }
+void CCustomRocket::TellFlyingSound()
+{
+    m_flyingSound.set(m_flying_load, m_eState == eEngine ? 1.f : 0.f);
+    if (m_flying_speed == SoundEvent::NONE || !m_pPhysicsShell)
+        return;
+    Fvector velocity;
+    m_pPhysicsShell->get_LinearVel(velocity);
+    m_flyingSound.set(m_flying_speed, velocity.magnitude());
+}
 void CCustomRocket::StopFlyParticles()
 {
-    if (m_flyingSound._handle())
-        m_flyingSound.stop();
+    m_flyingSound.stop();
 
     if (!m_pFlyParticles)
         return;

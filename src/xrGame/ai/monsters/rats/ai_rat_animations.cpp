@@ -92,7 +92,7 @@ void CAI_Rat::SelectAnimation(const Fvector& /**_view**/, const Fvector& /**_mov
     }
 
     if (tpGlobalAnimation != m_tpCurrentGlobalAnimation)
-        m_tpCurrentGlobalBlend = tpVisualObject->PlayCycle(m_tpCurrentGlobalAnimation = tpGlobalAnimation);
+        tpVisualObject->PlayCycle(m_tpCurrentGlobalAnimation = tpGlobalAnimation);
 
 #ifdef DEBUG
     if (psAI_Flags.is(aiAnimation))

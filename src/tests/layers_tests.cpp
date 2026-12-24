@@ -9,7 +9,9 @@
 
 #include "check.h"
 
+#include <algorithm>
 #include <initializer_list>
+#include <vector>
 
 namespace
 {
@@ -23,13 +25,12 @@ Fmatrix place_of(const poses::LayerStack& stack, u16 bone, Fmatrix place = Fiden
 
 Fmatrix at_x(float x) { return Fmatrix().translate(x, 0.f, 0.f); }
 
-CBlend motion(float now, float length)
+BlendRef motion(float now, float length)
 {
-    CBlend blend{};
-    blend.set_accrue_state();
-    blend.timeCurrent = now;
-    blend.timeTotal = length;
-    return blend;
+    const BlendRef plays = BlendRef::take();
+    plays->timeCurrent = now;
+    plays->timeTotal = length;
+    return plays;
 }
 } // namespace
 
@@ -86,28 +87,58 @@ TEST(layers, a_number_outlives_its_layer_harmlessly)
     CHECK(other.of(2).empty());
 }
 
+// Whoever holds a motion sees that it is over, whatever takes its place in the memory.
+TEST(layers, a_motion_that_is_over_stays_over)
+{
+    CHECK(!BlendRef{} && !BlendRef{}.get() && BlendRef{} == BlendRef{});
+    const BlendRef first = motion(5.f, 9.f), same = first;
+    CHECK(first && same == first && same.get() == first.get());
+    first.give_back();
+    CHECK(!first && !same && same == first);
+    first.give_back();
+
+    std::vector<BlendRef> many;
+    for (int i = 0; i < 1000; ++i)
+        many.push_back(BlendRef::take());
+    CHECK(std::ranges::all_of(many, [&](const BlendRef& played) { return played && played->timeCurrent == 0.f && played != first; }));
+    CHECK(!first && !same);
+    std::vector<const CBlend*> places;
+    for (const BlendRef& played : many)
+        places.push_back(played.get());
+    std::ranges::sort(places);
+    CHECK(std::ranges::adjacent_find(places) == places.end(), "each has a place of its own");
+
+    // What one plays goes over to another, and each still ends by itself.
+    many[0]->timeCurrent = 3.f;
+    *many[1] = *many[0];
+    many[0].give_back();
+    CHECK(!many[0] && many[1] && many[1]->timeCurrent == 3.f);
+    for (const BlendRef& played : many)
+        played.give_back();
+    CHECK(std::ranges::none_of(many, [](const BlendRef& played) { return bool(played); }));
+}
+
 TEST(layers, a_motion_weighs_a_layer)
 {
     poses::LayerStack stack;
-    CBlend rising = motion(0.5f, 2.f);
+    const BlendRef rising = motion(0.5f, 2.f), falling = motion(0.5f, 2.f);
     const poses::LayerId id = stack.add({.bone = 1, .kind = poses::LayerKind::ModelPlace,
-        .weight_by = poses::LayerWeight::RisesWithMotion, .motion = &rising, .value = at_x(4.f)}, bones);
+        .weight_by = poses::LayerWeight::RisesWithMotion, .motion = rising, .value = at_x(4.f)}, bones);
     CHECK_NEAR(place_of(stack, 1).c.x, 1.f, 1e-5f);
     CHECK(!poses::cover(stack.of(1), 1));
-    rising.timeCurrent = 2.f;
+    rising->timeCurrent = 2.f;
     CHECK_NEAR(place_of(stack, 1).c.x, 4.f, 1e-5f);
     CHECK(poses::cover(stack.of(1), 1));
 
-    CBlend falling = motion(0.5f, 2.f);
-    stack.weigh(id, poses::LayerWeight::FallsWithMotion, &falling);
+    stack.weigh(id, poses::LayerWeight::FallsWithMotion, falling);
     CHECK_NEAR(place_of(stack, 1).c.x, 3.f, 1e-5f);
     // The end of the motion leaves the layer where the motion took it.
-    stack.forget(rising);
+    rising.give_back();
     CHECK_NEAR(place_of(stack, 1).c.x, 3.f, 1e-5f);
-    stack.forget(falling);
+    falling.give_back();
     CHECK_NEAR(place_of(stack, 1).c.x, 0.f, 0.f);
     // Weighed anew, it is as whole as it was declared.
-    stack.weigh(id, poses::LayerWeight::Constant, nullptr);
+    stack.weigh(id, poses::LayerWeight::Constant, {});
     CHECK_NEAR(place_of(stack, 1).c.x, 4.f, 0.f);
 
     // A turn is weighed along its shortest way, as exactly as the engine's quaternions measure an angle.

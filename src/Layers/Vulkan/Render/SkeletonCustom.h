@@ -22,24 +22,6 @@ namespace xray::render
 class CKinematics;
 class CSkeletonX;
 
-// sanity check
-#ifdef DEBUG
-struct dbg_marker
-{
-    BOOL* lock;
-    dbg_marker(BOOL* b)
-    {
-        lock = b;
-        VERIFY(*lock == FALSE);
-        *lock = TRUE;
-    }
-    ~dbg_marker() { *lock = FALSE; }
-};
-#define _DBG_SINGLE_USE_MARKER dbg_marker _dbg_marker(&dbg_single_use_marker)
-#else
-#define _DBG_SINGLE_USE_MARKER
-#endif
-
 //////////////////////////////////////////////////////////////////
 
 class CKinematics : public FHierrarhyVisual, public IKinematics, public poses::Posed
@@ -49,10 +31,7 @@ class CKinematics : public FHierrarhyVisual, public IKinematics, public poses::P
     friend class CSkeletonX;
 
 public:
-#ifdef DEBUG
-    BOOL dbg_single_use_marker;
-#endif
-    void PlaceBones() override;
+    void PlaceBones(float ahead = 0.f) override;
     void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool bare, std::span<const poses::Layer> over = {},
         float ahead = 0.f) override;
 
@@ -84,6 +63,17 @@ protected:
     std::atomic<u32> m_pose_reading{}; // the last reading the pose stands still in
     bool m_pose_in_progress{};
     bool m_pose_held{};
+    float m_pose_speed{FLT_MAX}; // of the fastest corner of a bone's box, in metres a second
+
+    // How the main view last showed it.
+    struct Shown
+    {
+        u32 reading, time;
+        float pixels; // a metre of it
+        float speed; // of the whole model, in metres a second
+        Fmatrix place;
+    };
+    Shown m_shown{};
     IKinematics* m_pose_source{};
     xr_vector<u16> m_source_bones; // of every bone the one it follows, or none
     poses::LayerStack m_layers;
@@ -125,9 +115,12 @@ private:
     bool read_bones(pcstr model, IReader& data);
 
     bool pose_is_current() const;
+    bool pose_will_do(u32 reading) const;
+    bool pose_to_read(u32 reading);
     bool renew_pose();
+    float pose_speed(const Fmatrix* before, u32 age) const;
     bool moved_by_motions(u16 id, const BoneSources& sources) const;
-    void place_from(u16 root);
+    void place_from(u16 root, float ahead = 0.f);
     void place_bone(u16 id, CBoneInstance& bone, const Fmatrix& parent, const Fmatrix* by_motions, const BoneSources& sources);
     void build_palette();
     void build_bounds();
@@ -146,6 +139,8 @@ public:
 public:
     // The frame the main view last listed it in, not in the hands of anybody: what its marks are drawn by (da_decals.h).
     u32 shown_frame{u32(-1)};
+    // The main view lists it at this place, a metre of it so many pixels high.
+    void show(const Fmatrix& place, float pixels);
     // It has carried marks since it was spawned (da_decals.cpp).
     bool marked{};
 
@@ -246,7 +241,7 @@ public:
     void HoldPose(bool hold) override;
     poses::LayerId AddLayer(const poses::Layer& layer) override;
     void SetLayer(poses::LayerId id, const Fmatrix& value) override;
-    void WeighLayer(poses::LayerId id, poses::LayerWeight by, const CBlend* motion) override;
+    void WeighLayer(poses::LayerId id, poses::LayerWeight by, const BlendRef& motion) override;
     void RemoveLayer(poses::LayerId& id) override;
     void ClearLayers() override;
     void Callback(UpdateCallback C, void* Param) override

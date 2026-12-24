@@ -4,7 +4,7 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Level.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrScriptEngine/script_callback_ex.h"
@@ -198,9 +198,12 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
         K->CalculateBones(TRUE);
     }
 
-    m_engineSound.create(heli->engine_sound.c_str(), st_Effect, sg_SourceType);
-    m_engineSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
+    m_engineSound.create(heli->engine_sound.c_str());
+    m_engine_speed = m_engineSound.number("speed");
+    m_engine_climb = m_engineSound.number("climb");
+    m_engine_load = m_engineSound.number("load");
     m_engineSound.set_size(Radius() * .5f); // of the rotor
+    m_engineSound.start(nullptr, XFORM().c);
     carry_sound(m_engineSound, *this);
 
     if (m_gun_def->flashes)
@@ -425,6 +428,11 @@ void CHelicopter::UpdateCL()
             m_movement.GetDistanceToDestPosition());
     }
 #endif
+
+    m_engineSound.set(m_engine_speed, m_movement.curLinearSpeed);
+    m_engineSound.set(m_engine_climb, m_movement.curLinearSpeed * _sin(m_movement.currPathP));
+    const float forward = std::max(m_movement.LinearAcc_fw, EPS_L);
+    m_engineSound.set(m_engine_load, clampr(m_movement.curLinearAcc / forward, 0.f, 1.f));
 
     m_enemy.Update();
     // weapon

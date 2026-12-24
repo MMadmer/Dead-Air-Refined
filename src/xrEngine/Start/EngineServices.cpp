@@ -169,13 +169,14 @@ constexpr Service services[]{
     {"light animations", {"configuration"}, [] { LALib.OnCreate(); }, [] { LALib.OnDestroy(); }, beside},
     // What the streamer mode keeps from playing. The game's list is a config, which is read on this thread.
     {"sound rights", {"configuration"}, &snd_rights_read},
+    {"sound mix", {"configuration"}, [] { Engine.Sound.ReadMix(); }},
 
     {"console", {"engine", "configuration"}, &start_console, [] { xr_delete(Console); }},
     {"tools", {"window", "console"}, [] { s_tools.emplace(); }, [] { s_tools.reset(); }},
     {"renderer", {"renderer's adapters", "console"}, &start_renderer},
     {"game's commands", {"renderer", "input", "ImGui"}, &xrGame::Initialize, &xrGame::Finalize},
     {"player's settings", {"game's commands", "window", "sound devices"}, &apply_player_settings},
-    {"sound", {"player's settings", "sound rights"}, [] { Engine.Sound.Create(); }, nullptr, beside},
+    {"sound", {"player's settings", "sound rights", "sound mix"}, [] { Engine.Sound.Create(); }, nullptr, beside},
     {"render device", {"player's settings", "window"}, [] { Device.Create(); }, [] { Device.Destroy(); }},
     // Written before the render device goes: whatever a driver does at the end, they are safe.
     {"player's settings to keep", {"render device"}, nullptr, [] { Console->Execute("cfg_save"); }},

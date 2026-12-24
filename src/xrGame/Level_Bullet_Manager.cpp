@@ -445,7 +445,8 @@ void CBulletManager::CommitEvents() // @ the start of frame
     {
         const float loudness = show++->loudness;
         if (loudness > 0.f && !m_WhineSounds.empty() && whine.hit_type == ALife::eHitTypeFireWound)
-            PlaySoundAt(m_WhineSounds[::Random.randI(0, m_WhineSounds.size())], whine.parent_id, whine.point, loudness);
+            PlaySoundAt(m_WhineSounds[m_whine_takes.next(u32(m_WhineSounds.size()))], whine.parent_id, whine.point,
+                loudness);
     }
     m_Whines.clear();
 

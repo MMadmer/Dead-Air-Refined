@@ -11,7 +11,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "ai/ai_monsters_anims.h"
 
-class CBlend;
 class CAI_Stalker;
 
 
@@ -33,7 +32,7 @@ public:
 
 private:
     MotionID m_animation;
-    CBlend* m_blend;
+    BlendRef m_blend;
     bool m_actual;
     bool m_step_dependence;
     bool m_global_animation;
@@ -67,7 +66,7 @@ public:
     IC bool actual() const;
     IC bool animation(const MotionID& animation);
     IC const MotionID& animation() const;
-    IC CBlend* const& blend() const;
+    IC const BlendRef& blend() const;
     IC void step_dependence(bool value);
     IC bool step_dependence() const;
     IC void global_animation(bool global_animation);

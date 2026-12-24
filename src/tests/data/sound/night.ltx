@@ -1,0 +1,19 @@
+; At night what is loud and what is quiet are nearer to each other, and nothing is raised by more than it may be.
+[scene]
+seconds = 3
+range   = night
+[range_night]
+loud        = -30
+loud_ratio  = 2
+quiet       = -40
+quiet_ratio = 2
+raise       = 3
+[sound.loud]
+file = tone
+[sound.quiet]
+file   = tone
+start  = 1.5
+volume = 0.0316
+[expect]
+level.loud  = 0.2, 0.9, front left, -30, -29
+level.quiet = 1.7, 2.4, front left, -52, -51

@@ -4,7 +4,7 @@
 #include "MountedGun.h"
 #include "GameObject.h"
 #include "Level.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 void CMountedGun::LoadGun(LPCSTR section, CBoneMount& mount)
 {

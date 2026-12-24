@@ -70,12 +70,6 @@ float knee_range(const CBoneData& calf, const Fvector& hinge)
     return range > EPS_L ? range : limbs_knee_range;
 }
 
-void drop_free(CBlend*& blend)
-{
-    if (blend && blend->blend_state() == CBlend::eFREE_SLOT)
-        blend = nullptr;
-}
-
 // Neither hidden nor held by a body of the physics.
 bool moves_freely(IKinematics& K, const u16 bone)
 {
@@ -99,7 +93,7 @@ void CIKLimbsController::Create(CGameObject* O)
 {
     VERIFY(O);
     m_object = O;
-    m_legs_blend = nullptr;
+    m_legs_blend = {};
     IKinematics* K = smart_cast<IKinematics*>(O->Visual());
     VERIFY(K);
 
@@ -221,7 +215,7 @@ void CIKLimbsController::Destroy(CGameObject* O)
     m_limbs.clear();
 }
 
-void CIKLimbsController::PlayLegs(CBlend* b)
+void CIKLimbsController::PlayLegs(const BlendRef& b)
 {
     m_legs_blend = b;
 #ifdef DEBUG
@@ -341,7 +335,6 @@ void CIKLimbsController::Update(const bool near_enough)
 
 void CIKLimbsController::Calculate(IKinematics& K)
 {
-    drop_free(m_legs_blend);
     const float now = Device.fTimeGlobal;
     const bool first_of_frame = now != m_posed_at;
     const bool anew = now - m_posed_at > limbs_unseen + Device.fTimeDelta;

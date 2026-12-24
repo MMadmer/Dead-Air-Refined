@@ -32,9 +32,10 @@ public:
     };
 
 public:
-    // Puts the bones where the motions have them this moment, from the root of the whole skeleton down, whether or not the
-    // pose of the frame is made. What is drawn follows at the next pose.
-    virtual void PlaceBones() = 0;
+    // Puts the bones where the motions have them this moment, or will have them so many seconds ahead if they go on as
+    // they do, from the root of the whole skeleton down, whether or not the pose of the frame is made. What is drawn
+    // follows at the next pose.
+    virtual void PlaceBones(float ahead = 0.f) = 0;
     // The place the motions of these channels give the bone now, or will give it so many seconds ahead if they go on as
     // they do. What stands over them counts too: all that is declared, or, on the bare motions, these layers alone.
     virtual void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool bare,
@@ -96,7 +97,7 @@ public:
     // What stands over the motions, see PoseLayers.h.
     virtual poses::LayerId AddLayer(const poses::Layer& layer) = 0;
     virtual void SetLayer(poses::LayerId id, const Fmatrix& value) = 0;
-    virtual void WeighLayer(poses::LayerId id, poses::LayerWeight by, const CBlend* motion) = 0;
+    virtual void WeighLayer(poses::LayerId id, poses::LayerWeight by, const BlendRef& motion) = 0;
     virtual void RemoveLayer(poses::LayerId& id) = 0;
     virtual void ClearLayers() = 0;
 

@@ -34,7 +34,7 @@
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
 #include "HudItem.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
@@ -480,7 +480,7 @@ void CActor::Hit(SHit* pHDS)
 
     if (!sndHit[HDS.hit_type].empty() && conditions().PlayHitSound(pHDS))
     {
-        ref_sound& S = sndHit[HDS.hit_type][Random.randI(sndHit[HDS.hit_type].size())];
+        ref_sound& S = sndHit[HDS.hit_type][m_hit_takes[HDS.hit_type].next(u32(sndHit[HDS.hit_type].size()))];
         bool b_snd_hit_playing = sndHit[HDS.hit_type].end() !=
             std::find_if(sndHit[HDS.hit_type].begin(), sndHit[HDS.hit_type].end(), playing_pred());
 
