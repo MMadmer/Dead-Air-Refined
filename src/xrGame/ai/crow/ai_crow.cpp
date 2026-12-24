@@ -24,7 +24,7 @@
 
 #endif
 
-void CAI_Crow::SAnim::Load(IKinematicsAnimated* visual, cpcstr prefix, cpcstr prefix2)
+bool CAI_Crow::SAnim::Load(IKinematicsAnimated* visual, cpcstr prefix, cpcstr prefix2)
 {
     const MotionID& M = visual->ID_Cycle_Safe(prefix);
     if (M)
@@ -51,7 +51,7 @@ void CAI_Crow::SAnim::Load(IKinematicsAnimated* visual, cpcstr prefix, cpcstr pr
                 m_Animations.push_back(M2);
         }
     }
-    R_ASSERT(m_Animations.size());
+    return !m_Animations.empty();
 }
 
 void CAI_Crow::SSound::Load(LPCSTR prefix)
@@ -94,18 +94,9 @@ void CAI_Crow::init()
 {
     st_current = eUndef;
     st_target = eFlyIdle;
-    vGoalDir.set(10.0f * (Random.randF() - Random.randF()), 10.0f * (Random.randF() - Random.randF()),
-        10.0f * (Random.randF() - Random.randF()));
-    vCurrentDir.set(0, 0, 1);
-    vHPB.set(0, 0, 0);
-    fDHeading = 0;
     fGoalChangeDeltaMin = 10.f;
     fGoalChangeDeltaMax = 20.f;
     fGoalChangeTime = 0.f;
-    fSpeedMin = 5.f;
-    fSpeedMax = 10.f;
-    fASpeedMin = 0.2f;
-    fASpeedMax = 0.4f;
     fMinHeight = 40.f;
     fMaxHeight = 40.f;
     vVarGoal.set(10.f, 10.f, 100.f);
@@ -135,10 +126,24 @@ void CAI_Crow::Load(LPCSTR section)
     m_Sounds.m_idle.Load("monsters" DELIMITER "crow" DELIMITER "idle");
     // play defaut
 
-    fSpeedMin = pSettings->r_float(section, "speed_min");
-    fSpeedMax = pSettings->r_float(section, "speed_max");
-    fASpeedMin = pSettings->r_float(section, "angular_speed_min");
-    fASpeedMax = pSettings->r_float(section, "angular_speed_max");
+    // It holds its height by wings that beat in a climb and glides down, always at its pace.
+    const float slowest = pSettings->r_float(section, "speed_min");
+    const float turns =
+        (pSettings->r_float(section, "angular_speed_min") + pSettings->r_float(section, "angular_speed_max")) / 2.f;
+    Nav::FlightModel& model = m_flight.body.model;
+    model.fastest = (slowest + pSettings->r_float(section, "speed_max")) / 2.f;
+    model.slowest = slowest;
+    model.thrust = model.brake = model.weight = Nav::FlightModel::gravity;
+    model.turn = {.still = 10.f * turns};
+    model.full_turn_at = PI;
+    model.turn_time = .16f;
+    model.climb = {.still = turns};
+    model.steepest = .8f;
+    model.level_within = 1.f;
+    model.level_time = .33f;
+    model.bank_by_turn = .15f;
+    m_perch_range = pSettings->read_if_exists<float>(section, "perch_range", 60.f);
+    m_startled_at = pSettings->read_if_exists<float>(section, "perch_startle_distance", 12.f);
     fGoalChangeDeltaMin = pSettings->r_float(section, "goal_change_delta_min");
     fGoalChangeDeltaMax = pSettings->r_float(section, "goal_change_delta_max");
     fMinHeight = pSettings->r_float(section, "min_height");
@@ -165,11 +170,16 @@ bool CAI_Crow::net_Spawn(CSE_Abstract* DC)
     // animations
     IKinematicsAnimated* M = smart_cast<IKinematicsAnimated*>(Visual());
     R_ASSERT(M);
-    m_Anims.m_death.Load(M, "death", "norm_death");
-    m_Anims.m_death_dead.Load(M, "death_drop", "norm_death_dead");
-    m_Anims.m_death_idle.Load(M, "death_idle", "norm_death_idle");
-    m_Anims.m_fly.Load(M, "fly_fwd", "norm_fly_fwd");
-    m_Anims.m_idle.Load(M, "fly_idle", "norm_idle");
+    const auto load = [M](SAnim& motions, pcstr name, pcstr other_name) {
+        const bool has = motions.Load(M, name, other_name);
+        R_ASSERT2(has, name);
+    };
+    load(m_Anims.m_death, "death", "norm_death");
+    load(m_Anims.m_death_dead, "death_drop", "norm_death_dead");
+    load(m_Anims.m_death_idle, "death_idle", "norm_death_idle");
+    load(m_Anims.m_fly, "fly_fwd", "norm_fly_fwd");
+    load(m_Anims.m_idle, "fly_idle", "norm_idle");
+    m_Anims.m_sit.Load(M, "sit_idle", "norm_sit_idle");
 
     o_workload_frame = 0;
     o_workload_rframe = 0;
@@ -178,6 +188,13 @@ bool CAI_Crow::net_Spawn(CSE_Abstract* DC)
     {
         st_current = ECrowStates::eFlyIdle;
         st_target = ECrowStates::eFlyIdle;
+
+        float heading, pitch, bank;
+        XFORM().getHPB(heading, pitch, bank);
+        m_flight.body.place(Position(), heading, 0.f, m_flight.body.model.fastest);
+        m_flight.begin({Radius(), Radius() / 2.f}, true);
+        m_perch_time = 0.f;
+        fGoalChangeTime = 0.f;
 
         // disable UpdateCL, enable only on HIT
         processing_deactivate();
@@ -199,18 +216,20 @@ bool CAI_Crow::net_Spawn(CSE_Abstract* DC)
 void CAI_Crow::net_Destroy()
 {
     inherited::net_Destroy();
-    m_route.land();
+    m_flight.end();
 
     m_Anims.m_death.m_Animations.clear();
     m_Anims.m_death_dead.m_Animations.clear();
     m_Anims.m_death_idle.m_Animations.clear();
     m_Anims.m_fly.m_Animations.clear();
     m_Anims.m_idle.m_Animations.clear();
+    m_Anims.m_sit.m_Animations.clear();
 }
 
 // crow update
 void CAI_Crow::switch2_FlyUp() { smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_fly.GetRandom()); }
 void CAI_Crow::switch2_FlyIdle() { smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_idle.GetRandom()); }
+void CAI_Crow::switch2_Sit() { smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_sit.GetRandom()); }
 void CAI_Crow::switch2_DeathDead()
 {
     // AI need to pickup this
@@ -222,70 +241,56 @@ void CAI_Crow::switch2_DeathDead()
 }
 void CAI_Crow::switch2_DeathFall()
 {
-    Fvector V;
-    V.mul(XFORM().k, Random.randF(fSpeedMin, fSpeedMax));
     smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(m_Anims.m_death.GetRandom(), TRUE, cb_OnHitEndPlaying, this);
 }
 
-CFlightRoute::Place CAI_Crow::FlightPlace() const
-{
-    return {Position(), Fvector().mul(XFORM().k, (fSpeedMin + fSpeedMax) / 2.f)};
-}
-
-// By the turn state_Flying makes for a goal abeam.
-float CAI_Crow::TurnRadius() const { return fASpeedMax > EPS ? fSpeedMax / (5.f * fASpeedMax) : 0.f; }
-
 void CAI_Crow::state_Flying(float fdt)
 {
-    // Update position and orientation of the planes
-    float fAT = Random.randF(fASpeedMin, fASpeedMax) * fdt;
-    Fvector& vDirection = XFORM().k;
-
-    // Tweak orientation based on last position and goal
-    Fvector vOffset;
-    vOffset.sub(m_route.aim(FlightPlace(), vGoalDir, TurnRadius()).place, Position());
-
-    // First, tweak the pitch
-    if (vOffset.y > 1.0)
-    { // We're too low
-        vHPB.y += fAT;
-        if (vHPB.y > 0.8f)
-            vHPB.y = 0.8f;
-    }
-    else if (vOffset.y < -1.0)
-    { // We're too high
-        vHPB.y -= fAT;
-        if (vHPB.y < -0.8f)
-            vHPB.y = -0.8f;
-    }
-    else // Add damping
-        vHPB.y *= 0.95f;
-
-    // Now figure out yaw changes
-    vOffset.y = 0.0f;
-    vDirection.y = 0.0f;
-
-    vDirection.normalize();
-    vOffset.normalize();
-
-    float fDot = vDirection.dotproduct(vOffset);
-    fDot = (1.0f - fDot) / 2.0f * fAT * 10.0f;
-
-    vOffset.crossproduct(vOffset, vDirection);
-
-    if (vOffset.y > 0.01f)
-        fDHeading = (fDHeading * 9.0f + fDot) * 0.1f;
-    else if (vOffset.y < 0.01f)
-        fDHeading = (fDHeading * 9.0f - fDot) * 0.1f;
-
-    vHPB.x += fDHeading;
-    vHPB.z = -fDHeading * 9.0f;
-
-    // Update position
-    vOldPosition.set(Position());
-    XFORM().setHPB(vHPB.x, vHPB.y, vHPB.z);
-    Position().mad(vOldPosition, vDirection, Random.randF(fSpeedMin, fSpeedMax) * fdt);
+    m_flight.move(fdt);
+    const auto [position, hpb] = m_flight.pose();
+    XFORM().setHPB(hpb.x, hpb.y, hpb.z);
+    Position().set(position);
     VERIFY2(valid_pos(Position()), dbg_valide_pos_string(Position(), this, "state_Flying		(float fdt)"));
+}
+
+// Its wings beat as it climbs and are still as it glides.
+CAI_Crow::ECrowStates CAI_Crow::motion_of_flight() const
+{
+    if (m_flight.sits())
+        return eSit;
+    constexpr float begins = .12f, ends = .05f;
+    return m_flight.effort() > (st_current == eFlyUp ? ends : begins) ? eFlyUp : eFlyIdle;
+}
+
+void CAI_Crow::choose_goal(const float dt)
+{
+    if (m_perch_time > 0.f)
+    {
+        m_perch_time -= dt;
+        if (m_perch_time > 0.f && Actor()->Position().distance_to(Position()) > m_startled_at)
+            return;
+        m_perch_time = 0.f;
+        fGoalChangeTime = 0.f;
+    }
+
+    // At random times, change the direction (goal) of the plane
+    if (fGoalChangeTime <= 0)
+    {
+        fGoalChangeTime += Random.randF(-0.5f, 0.5f) * Random.randF(fGoalChangeDeltaMin, fGoalChangeDeltaMax);
+        Fvector vP = Actor()->Position();
+        if (!m_Anims.m_sit.m_Animations.empty() && !Random.randI(3) && m_flight.perch(vP, m_perch_range))
+        {
+            m_perch_time = Random.randF(30.f, 90.f);
+            return;
+        }
+        vP.y += Random.randF(fMinHeight, fMaxHeight);
+        Fvector goal;
+        goal.x = vP.x + vVarGoal.x * Random.randF(vVarGoalMin.x, vVarGoalMax.x);
+        goal.y = vP.y + vVarGoal.y * Random.randF(vVarGoalMin.y, vVarGoalMax.y);
+        goal.z = vP.z + vVarGoal.z * Random.randF(vVarGoalMin.z, vVarGoalMax.z);
+        m_flight.go_to({.place = goal, .end_speed = m_flight.body.model.fastest});
+    }
+    fGoalChangeTime -= dt;
 }
 
 void CAI_Crow::state_DeathFall()
@@ -313,7 +318,7 @@ void CAI_Crow::state_DeathFall()
 void CAI_Crow::Die(IGameObject* who)
 {
     inherited::Die(who);
-    m_route.land();
+    m_flight.end();
     processing_activate(); // enable UpdateCL for dead crows - especially for physics support
     // and do it especially before Creating physics shell or it definitely throws processing enable/disable calls:
     // underflow
@@ -331,7 +336,8 @@ void CAI_Crow::UpdateWorkload(float fdt)
     switch (st_current)
     {
     case eFlyIdle:
-    case eFlyUp: state_Flying(fdt); break;
+    case eFlyUp:
+    case eSit: state_Flying(fdt); break;
     case eDeathFall: state_DeathFall(); break;
     }
 }
@@ -364,42 +370,22 @@ void CAI_Crow::shedule_Update(u32 DT)
         {
         case eFlyUp: switch2_FlyUp(); break;
         case eFlyIdle: switch2_FlyIdle(); break;
+        case eSit: switch2_Sit(); break;
         case eDeathFall: switch2_DeathFall(); break;
         case eDeathDead: switch2_DeathDead(); break;
         }
         st_current = st_target;
     }
 
-    switch (st_current)
-    {
-    case eFlyIdle:
-        if (Position().y > vOldPosition.y)
-            st_target = eFlyUp;
-        break;
-    case eFlyUp:
-        if (Position().y <= vOldPosition.y)
-            st_target = eFlyIdle;
-        break;
-    case eDeathFall:
+    if (st_current == eDeathFall)
         state_DeathFall();
-        break;
-    }
-
-    if ((eDeathFall != st_current) && (eDeathDead != st_current))
+    else if (flies())
     {
-        // At random times, change the direction (goal) of the plane
-        if (fGoalChangeTime <= 0)
-        {
-            fGoalChangeTime +=
-                Random.randF(-0.5f, 0.5f) * Random.randF(fGoalChangeDeltaMin, fGoalChangeDeltaMax);
-            Fvector vP = Actor()->Position();
-            vP.y += Random.randF(fMinHeight, fMaxHeight);
-            vGoalDir.x = vP.x + vVarGoal.x * Random.randF(vVarGoalMin.x, vVarGoalMax.x);
-            vGoalDir.y = vP.y + vVarGoal.y * Random.randF(vVarGoalMin.y, vVarGoalMax.y);
-            vGoalDir.z = vP.z + vVarGoal.z * Random.randF(vVarGoalMin.z, vVarGoalMax.z);
-        }
-        fGoalChangeTime -= fDT;
-        m_route.fly(*this, {Radius(), Radius() / 2.f}, FlightPlace(), &vGoalDir, TurnRadius());
+        // What has hit it may have it fall from here on.
+        if (st_target == st_current)
+            st_target = motion_of_flight();
+        choose_goal(fDT);
+        m_flight.turn(*this);
         // sounds
         if (fIdleSoundTime <= 0)
         {
