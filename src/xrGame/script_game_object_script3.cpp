@@ -561,6 +561,7 @@ luabind::class_<CScriptGameObject>& script_register_game_object2(luabind::class_
         .def("seat_index", &SeatScript::seat_index)
         .def("seat_count", &SeatScript::seat_count)
         .def("seat_occupant", &SeatScript::seat_occupant)
+        .def("seat_role", &SeatScript::seat_role)
         .def("drive_to", (bool (*)(CScriptGameObject*, const Fvector&, float)) & SeatScript::drive_to)
         .def("drive_to", (bool (*)(CScriptGameObject*, const Fvector&, float, const Fvector&)) & SeatScript::drive_to)
         .def("drive_along", &SeatScript::drive_along)

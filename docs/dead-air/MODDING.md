@@ -1209,7 +1209,7 @@ Scripts:
 | `leave_seat(force)` | Out of the seat. True when he is out. |
 | `seat_index()` | The number of the seat he is in, -1 when in none. |
 | `get_attached_vehicle()`, `get_current_holder()` | The object he sits on, and its `holder`. |
-| `seat_count()`, `seat_occupant(index)` | Of the object: how many seats it has, and who is in one (nil: nobody). |
+| `seat_count()`, `seat_occupant(index)`, `seat_role(index)` | Of the object: how many seats it has, who is in one (nil: nobody), and what the seat is for: `driver`, `gunner` or `passenger` (nil: there is no such seat). |
 | `order_seat(order)` | What an NPC does in his seat until he is told otherwise. |
 | `seat_place(object, index, place)` | Of who is to get in: true and `place`, a `vector` it writes to, is where he stands to do it, on the points of the seat's `exit` first; false when there is no room beside the object. |
 
@@ -1247,6 +1247,49 @@ if npc:seat_place(car, 0, place) then   -- where he walks to first
     npc:drive_along("esc_patrol_road", 12)
 end
 ```
+
+#### The scheme of a driver
+
+`vehicle` is a scheme of an NPC's logic like `walker`: he walks to a vehicle, takes a seat in it and, at the wheel, drives.
+Danger, enemies, wounds and meetings come first while he is on his feet, as in every scheme.
+
+```ini
+[logic]
+active = vehicle@road
+
+[vehicle@road]                 ; the driver
+vehicle = esc_patrol_uaz
+seat = driver
+crew = 3
+path_drive = esc_patrol_road
+speed = 40
+on_signal = no_vehicle | walker@post
+
+[vehicle@crew]                 ; his passengers and the gunner
+vehicle = esc_patrol_uaz
+on_signal = arrived | walker@post
+```
+
+| Key | Value |
+|---|---|
+| `vehicle` | The story id of the object with the seats, or `nearest`: the nearest one within `radius` metres (50) that has a seat for him - one that somebody drives, for a gunner any with a weapon to aim. Left out: what he sits in already. `vehicle_id` names it by its object id, for a section a script writes. |
+| `seat` | `driver`, `gunner`, `passenger`, the number of the seat, or `any` (the default): the first one free. A seat somebody is on his way to is not free for the others. |
+| `path_drive` | The driver drives along this patrol path, as `drive_along` does. |
+| `path_goal` | He drives to the first point of this path; a second point says which way he looks there. |
+| `follow`, `gap` | He drives after the object of this story id, or after the player (`actor`), so many metres behind (12). `follow_id` names it by its object id. |
+| `speed` | Kilometres an hour at most; 0, the default, is as fast as the vehicle goes. |
+| `crew` | He sets off when so many sit in the vehicle, himself among them. |
+| `leave` | `true`: he gets out where the way ends, and stands beside the vehicle. |
+| `def_state_moving`, `def_state_standing` | How he walks to the vehicle (`patrol`; `rush` to run) and how he waits (`guard`). |
+
+A driver without `path_drive`, `path_goal` and `follow` sits at the wheel and holds the brake. The signals of the scheme, for
+`on_signal`, are `seated` (he is in his seat), `arrived` (the way has ended; who is driven by an NPC of this scheme hears it
+with him), `no_vehicle` (for five seconds there has been no vehicle, no free seat or no way to one) and `no_way` (for five
+seconds the vehicle could not go on). After either of the last two he goes on trying until his logic turns to something else.
+
+When the logic turns to another scheme, a driver stops the vehicle first and everybody gets out once it stands; who is
+thrown out of his seat meanwhile goes back to it. A save in the middle of the way is no matter: he sits where he sat, and goes
+on from the nearest point of his path. The locks of a seat (`lock_enter`, `lock_exit`) hold for the scheme.
 
 A game that does this states `seats` in its version resources' `EngineAbilities`; an older one has the seats of
 cars, turrets and holder objects alone, one each, for the player.

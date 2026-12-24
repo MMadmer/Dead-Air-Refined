@@ -16,6 +16,11 @@
 namespace
 {
 Parts::Seats* seats_of(CScriptGameObject* object) { return object ? object->object().part<Parts::Seats>() : nullptr; }
+Seat* seat_of(CScriptGameObject* object, const u32 index)
+{
+    const Parts::Seats* const seats = seats_of(object);
+    return seats && index < seats->all().size() ? seats->seat(u16(index)) : nullptr;
+}
 CEntityAlive* body_of(CScriptGameObject* who) { return who ? who->object().cast_entity_alive() : nullptr; }
 
 // A script puts him where it says: the locks are asked unless it says otherwise, the room beside the object never is.
@@ -87,8 +92,7 @@ void detach_vehicle(CScriptGameObject* who, const bool force) { leave_seat(who, 
 
 bool take_seat(CScriptGameObject* who, CScriptGameObject* object, const u32 index, const bool force)
 {
-    const Parts::Seats* const seats = seats_of(object);
-    return sit(who, seats && index < seats->all().size() ? seats->seat(u16(index)) : nullptr, force);
+    return sit(who, seat_of(object, index), force);
 }
 
 bool leave_seat(CScriptGameObject* who, const bool force)
@@ -111,8 +115,7 @@ void order_seat(CScriptGameObject* who, const ControlIntent& order)
 bool seat_place(CScriptGameObject* who, CScriptGameObject* object, const u32 index, Fvector& place)
 {
     const CEntityAlive* const body = body_of(who);
-    const Parts::Seats* const seats = seats_of(object);
-    const Seat* const seat = seats && index < seats->all().size() ? seats->seat(u16(index)) : nullptr;
+    const Seat* const seat = seat_of(object, index);
     return body && seat && body->sitting().find_place_by(*seat, place);
 }
 
@@ -167,9 +170,14 @@ int seat_count(CScriptGameObject* object)
 
 CScriptGameObject* seat_occupant(CScriptGameObject* object, const u32 index)
 {
-    const Parts::Seats* const seats = seats_of(object);
-    const Seat* const seat = seats && index < seats->all().size() ? seats->seat(u16(index)) : nullptr;
+    const Seat* const seat = seat_of(object, index);
     return seat && seat->occupant() ? seat->occupant()->lua_game_object() : nullptr;
+}
+
+pcstr seat_role(CScriptGameObject* object, const u32 index)
+{
+    const Seat* const seat = seat_of(object, index);
+    return seat ? word_of(seat->def().role) : nullptr;
 }
 } // namespace SeatScript
 

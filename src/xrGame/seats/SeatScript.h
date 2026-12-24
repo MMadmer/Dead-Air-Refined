@@ -44,4 +44,5 @@ int drive_point(CScriptGameObject* who); // of his path, -1: he has been at none
 // On the object.
 int seat_count(CScriptGameObject* object);
 CScriptGameObject* seat_occupant(CScriptGameObject* object, u32 index);
+pcstr seat_role(CScriptGameObject* object, u32 index); // as the section says it; nullptr: there is no such seat
 } // namespace SeatScript
