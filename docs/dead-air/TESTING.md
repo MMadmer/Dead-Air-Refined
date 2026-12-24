@@ -20,7 +20,8 @@ A check is a section of `tools/check/checks.ini`: what is true when it passes, t
 is given and the files it depends on. The runner
 
 - skips a quick check that passed on the very same files, and says of which commit;
-- names a check this machine cannot run with the reason, and does not call that a failure;
+- names a check this machine cannot run with the reason, and does not call that a failure. A check that found nothing to look at
+  ends with the exit code 77 and is named the same way: only what was looked at is a pass;
 - ends a check past its limit together with everything it started;
 - runs the checks beside each other, and those that need the machine for themselves one after another at the end. A check that starts
   the game takes the stand's lock (`tools/qa/stand/StandLocks.ps1`), so two sessions never meet on the graphics card;
