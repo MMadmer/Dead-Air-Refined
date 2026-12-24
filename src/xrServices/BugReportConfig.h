@@ -12,8 +12,9 @@ inline constexpr char SubmitPath[] = "/api/v1/reports";
 inline constexpr u32 TitleMaximum = 200;
 inline constexpr u32 DescriptionMaximum = 10000;
 
-#if __has_include("BugReportSecrets.local.h")
-#include "BugReportSecrets.local.h"
+// The token's place is outside the repository's files (.gitignore), beside the window that sends the reports.
+#if __has_include("xrGame/ui/BugReportSecrets.local.h")
+#include "xrGame/ui/BugReportSecrets.local.h"
 #else
 inline xr_string UploadToken() { return {}; }
 #endif

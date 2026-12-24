@@ -5,7 +5,7 @@
 
 #include "xms_net.h"
 
-#include "ui/GameClient.h"
+#include "xrServices/GameClient.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_netmark.h"
 #include "xrScriptEngine/script_engine.hpp"

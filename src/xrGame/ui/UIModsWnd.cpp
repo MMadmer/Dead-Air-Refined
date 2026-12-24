@@ -15,6 +15,7 @@
 #include "xrCore/XMS/xms_netmark.h"
 
 #include <shellapi.h>
+#include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrUICore/EditBox/UIEditBox.h"
@@ -1515,7 +1516,11 @@ void CUIModsWnd::OnProtect(CUIWindow* window, void*)
         Msg("! [mods] protected mode not switched: %s", error.c_str());
 }
 
-void CUIModsWnd::OnVersions(CUIWindow*, void*) { ModUpdateService::SetAnyGameVersion(!ModUpdateService::AnyGameVersion()); }
+void CUIModsWnd::OnVersions(CUIWindow*, void*)
+{
+    ModUpdateService::SetAnyGameVersion(!ModUpdateService::AnyGameVersion());
+    Console->Execute("cfg_save");
+}
 
 void CUIModsWnd::OnSort(CUIWindow*, void*)
 {
@@ -1663,7 +1668,9 @@ void CUIModsWnd::OnBack(CUIWindow*, void*) { HideDialog(); }
 
 void CUIModsWnd::OnRestart(CUIWindow*, void*)
 {
-    if (!ModUpdateService::RestartGame())
+    if (ModUpdateService::RestartGame())
+        Console->Execute("quit");
+    else
         Msg("! [mods] could not restart the game - the updates are applied by the next start");
 }
 

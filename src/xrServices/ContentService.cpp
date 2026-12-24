@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
+#include "stdafx.h"
 #include "ContentService.h"
 
 #include "xrCore/Content/ContentPin.h"

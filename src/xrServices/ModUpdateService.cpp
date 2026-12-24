@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
+#include "stdafx.h"
 #include "ModUpdateService.h"
 
 #include "ContentService.h"
@@ -14,7 +14,6 @@
 #include "xrCore/ProductVersion.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
-#include "xrEngine/XR_IOConsole.h"
 #include "xrNet/Hash.h"
 
 // the player's word: releases made for a newer game are taken all the same (`mods_any_game_version`)
@@ -27,7 +26,6 @@ void ModUpdateService::SetAnyGameVersion(bool on)
     if ((g_mods_any_game_version != 0) == on)
         return;
     g_mods_any_game_version = on ? 1 : 0;
-    Console->Execute("cfg_save");
     Msg("* [mods] releases made for other game versions: %s", on ? "taken" : "refused");
     // what was blocked or available is judged again
     RecheckGameVersions();
@@ -1849,7 +1847,6 @@ bool ModUpdateService::RestartGame()
         SetEnvironmentVariableW(L"DAR_RELAUNCH_WAIT_PID", nullptr);
         return false;
     }
-    Console->Execute("quit");
     return true;
 }
 

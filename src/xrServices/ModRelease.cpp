@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
+#include "stdafx.h"
 #include "ModRelease.h"
 
 #include "xrCore/XMS/xms_core.h"

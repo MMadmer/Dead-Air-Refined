@@ -21,7 +21,10 @@ bool AutoUpdateDisabled();
 // what the player sees; empty or blank names are refused so the list stays meaningful.
 void DisableAutoUpdate(pcstr modName);
 
+// A module's name as the player reads it: a string id resolved, the interface's encoding.
+using DisplayText = xr_string (*)(const xr_string& name);
+
 // Reads the declarations that live in configs. Called once when the system.ltx-backed
 // settings are available. Repeated calls are harmless - names are deduplicated.
-void LoadFromConfig();
+void LoadFromConfig(DisplayText displayText);
 } // namespace ModOptOut

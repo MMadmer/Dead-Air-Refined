@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
+#include "stdafx.h"
 #include "ModCatalog.h"
 
 #include "GameClient.h"
@@ -9,7 +9,6 @@
 
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
-#include "xrEngine/XR_IOConsole.h"
 #include "xrNet/Encoding.h"
 #include "xrNet/Hash.h"
 #include "xrNet/Json.h"
@@ -339,8 +338,8 @@ struct CatalogService
     std::unordered_map<std::string, xr_string> installedThumbnails;
     std::unordered_map<std::string, ReviewsSlot> reviews;
     ModCatalog::PostStatus post;
-    // console commands waiting for a finished load, with who asked (main thread only)
-    xr_vector<std::pair<xr_string, XMS::Protect::Origin>> deferred;
+    // console commands waiting for a finished load (main thread only)
+    xr_vector<ModCatalog::Deferred> deferred;
 };
 
 CatalogService& service()
@@ -1533,12 +1532,12 @@ bool ModCatalog::OpenWebsite(pcstr id)
     return reinterpret_cast<INT_PTR>(ShellExecuteA(nullptr, "open", website.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
-void ModCatalog::Tick()
+std::optional<ModCatalog::Deferred> ModCatalog::Tick()
 {
     MountThumbnails();
     CatalogService& s = service();
     if (s.deferred.empty())
-        return;
+        return {};
     const Status status = Current()->status;
     bool loading = false;
     {
@@ -1546,18 +1545,16 @@ void ModCatalog::Tick()
         loading = s.refreshing;
     }
     if (loading || status == Status::Idle || status == Status::Loading || s.pending.load(std::memory_order_acquire))
-        return;
+        return {};
     // one per frame: a command that queues work (a VirusTotal lookup) is done before the next runs
-    const auto [command, origin] = s.deferred.front();
+    Deferred next = std::move(s.deferred.front());
     s.deferred.erase(s.deferred.begin());
-    // run as whoever asked: the player's "after" stays the player's (MOD_CATALOG 9.2)
-    XMS::Protect::OriginScope scope(origin);
-    Console->Execute(command.c_str());
+    return next;
 }
 
 void ModCatalog::RunWhenLoaded(const xr_string& command)
 {
-    service().deferred.emplace_back(command, XMS::Protect::CurrentOrigin());
+    service().deferred.push_back({command, XMS::Protect::CurrentOrigin()});
 }
 
 void ModCatalog::Shutdown() { service().Stop(); }

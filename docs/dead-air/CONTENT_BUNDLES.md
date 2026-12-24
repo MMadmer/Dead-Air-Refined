@@ -46,7 +46,7 @@ Code, one implementation per job:
 | `src/xrContentSync/*` | The shared core: manifest parser, state files, resolver, downloader, commit, chunk maps, packs. A static library with no xrCore dependency, compiled into xrCore, into xrGame, and straight into `DeadAirUpdater.exe` by the packaging script. |
 | `src/xrNet/*` | What the core asks the network and the system for: requests, ranges, hashes. Compiled into the same places. |
 | `src/xrCore/Content/ContentPin.{h,cpp}` | The mount gate. Lives in xrCore because it runs inside `CLocatorAPI::_initialize`, before the game DLL exists. |
-| `src/xrGame/ui/ContentService.{h,cpp}` | Verification, repair, the play gate's answer, the console commands. |
+| `src/xrServices/ContentService.{h,cpp}` | Verification, repair, the play gate's answer, the console commands. |
 | `src/xrGame/ui/UIContentWnd.{h,cpp}` | The download dialog. |
 | `packaging/dead-air-x64/installer/DeadAirUpdater.cpp` | `--content-plan`, `--content-fetch`, `--content-commit`. The same binary is shipped as `DeadAirContent.exe` to the installer. |
 | `tools/package/dead_air_x64_content_bundles.ps1` | The bundle builder and manifest writer. |
@@ -330,7 +330,7 @@ converting a crash into the repair path. Non-bundle archives keep the old assert
 
 The game asks the gate four things only: `ManifestLoaded`, `Skipped`, `SkipReasons` and
 `MetaDirectory`. The rest of it stays internal to xrCore, and xrGame gets the manifest parser and
-the hashing from `xrContentSync` instead.
+the hashing from `xrContentSync` and `xrNet` instead.
 
 ### Mount order
 
@@ -604,7 +604,7 @@ removes from an installation an older version left one in.
 
 ## The game side
 
-`ContentService` (`src/xrGame/ui/ContentService.{h,cpp}`) runs two passes split by cost.
+`ContentService` (`src/xrServices/ContentService.{h,cpp}`) runs two passes split by cost.
 
 `Initialize()` is synchronous and cheap: parse the manifest, verify its content-id, confirm
 `$arch_dir$` really is `{app}\database`, then stat every declared bundle. Missing and
@@ -870,7 +870,7 @@ Files are compressed one by one, so a chunk map still finds what did not change:
 ten replaced, a client fetches 12.9 MB of a 104 MB bundle.
 
 `tools/package/build_dead_air_x64_installer.ps1` takes `-ContentManifest`, compiles the
-`xrContentSync` sources straight into `DeadAirUpdater.exe`, copies that binary to
+`xrContentSync` and `xrNet` sources straight into `DeadAirUpdater.exe`, copies that binary to
 `DeadAirContent.exe`, derives `ContentBytes` from the manifest's declared sizes plus 10 %, and
 hard-throws when the manifest is missing or declares no bundles. `SHA256SUMS.txt` covers the
 installer artefacts; it structurally cannot cover bundles, which are covered by the manifest

@@ -8,9 +8,11 @@
 // What the catalog trusts - the index, its keys, protected mode - is XMS::Catalog in xrCore.
 
 #include "ModRelease.h"
+#include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 
 #include <memory>
+#include <optional>
 
 namespace ModCatalog
 {
@@ -101,9 +103,16 @@ std::shared_ptr<const Snapshot> Current();
 void WantThumbnail(pcstr id);
 void MountThumbnails();
 
-// The main menu's frame: publishes thumbnails, and runs the console commands that waited for the
-// catalog (xms_catalog after <command>) once a load has finished.
-void Tick();
+// A console command that waits for the catalog (xms_catalog after <command>), and who asked for it.
+struct Deferred
+{
+    xr_string command;
+    XMS::Protect::Origin origin{};
+};
+
+// The main menu's frame: publishes thumbnails, and once a load has finished gives the next command that waited for it. The
+// caller runs it as whoever asked (XMS::Protect::OriginScope): the player's "after" stays the player's (MOD_CATALOG 9.2).
+std::optional<Deferred> Tick();
 void RunWhenLoaded(const xr_string& command);
 // An installed module's own picture, published from its folder: the texture name, or empty
 // when the module has none or it is not a valid thumbnail.

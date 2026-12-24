@@ -4,6 +4,7 @@ set(XRAY_PROGRAM_MODULES
     xrCore
     xrCDB
     xrMaterialSystem
+    xrServices
     xrSound
     xrScriptEngine
     xrEngine

@@ -7,7 +7,8 @@
 // MMadmer/Dead-Air-Refined, tools/remote/remote_config.py publishes them): the menu's community panel
 // (HTML) and the addresses of the mod's services. They lie encrypted on GitHub and in the game's folder
 // (appdata\remote), and only the game reads them; the copy the last start kept serves until a newer one
-// comes and while GitHub is out of reach. A build without the key (RemoteConfigSecrets.local.h) reads none.
+// comes and while GitHub is out of reach. A build without the key (xrGame/ui/RemoteConfigSecrets.local.h)
+// reads none.
 namespace RemoteConfig
 {
 enum class Document : u8

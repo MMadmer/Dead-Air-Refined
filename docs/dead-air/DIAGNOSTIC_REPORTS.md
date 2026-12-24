@@ -38,7 +38,7 @@ authorization headers must never be written to the engine log.
 
 The server's address is not only the build's own (`BugReportConfig::Host`,
 `SubmitPath`): at each start the game takes the services document from the
-branch `remote` of the repository (`src/xrGame/ui/RemoteConfig.cpp`, published by
+branch `remote` of the repository (`src/xrServices/RemoteConfig.cpp`, published by
 `tools/remote/remote_config.py`) and its `report_host` and `report_path`, when
 well formed, override the build's. The document is encrypted on GitHub and in
 `appdataemote`, and the copy the last start kept serves while GitHub is out of

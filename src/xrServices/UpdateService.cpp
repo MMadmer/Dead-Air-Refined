@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
+#include "stdafx.h"
 #include "UpdateService.h"
 #include "GameClient.h"
 #include "ModOptOut.h"
 
 #include "xrCore/ProductVersion.h"
-#include "xrEngine/Engine.h"
 
 #include "xrContentSync/AssetClient.h"
 #include "xrContentSync/ContentDownload.h"
@@ -1106,7 +1105,6 @@ bool UpdateService::RestartAndApply()
     }
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
-    Engine.Event.Defer("KERNEL:quit");
     return true;
 }
 

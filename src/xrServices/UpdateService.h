@@ -60,6 +60,7 @@ struct Snapshot
 
 void StartCheck();
 bool StartDownload();
+// Starts the updater, which waits for this game to end. True when it was started: the caller quits the game.
 bool RestartAndApply();
 void Dismiss();
 // Hides the major-release notice for this session only; the checkbox inside it is what turns

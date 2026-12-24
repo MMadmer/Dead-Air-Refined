@@ -52,10 +52,10 @@
 #include "ui/UIActorMenu.h"
 #include "ui/UIDebugMenuWnd.h"
 #include "xrEngine/xr_level_controller.h"
-#include "ui/ContentService.h"
-#include "ui/ModUpdateService.h"
-#include "ui/UpdateService.h"
-#include "ui/ModCatalog.h"
+#include "xrServices/ContentService.h"
+#include "xrServices/ModUpdateService.h"
+#include "xrServices/UpdateService.h"
+#include "xrServices/ModCatalog.h"
 #include "ui/UIModsWnd.h"
 #include "map_manager.h"
 #include "map_location.h"
@@ -94,7 +94,7 @@
 
 string_path g_last_saved_game;
 
-// ui/UpdateService.cpp - the major-release notice switch.
+// xrServices/UpdateService.cpp - the major-release notice switch.
 extern int g_dar_major_update_notice;
 extern int g_mods_any_game_version;
 extern int g_dar_community_links;
@@ -1165,7 +1165,12 @@ public:
         if (0 == xr_stricmp(args, "download"))
             Msg("* dar_update download: %s", UpdateService::StartDownload() ? "started" : "nothing to download");
         else if (0 == xr_stricmp(args, "install"))
-            Msg("* dar_update install: %s", UpdateService::RestartAndApply() ? "restarting" : "nothing ready to install");
+        {
+            const bool restarting = UpdateService::RestartAndApply();
+            Msg("* dar_update install: %s", restarting ? "restarting" : "nothing ready to install");
+            if (restarting)
+                Console->Execute("quit");
+        }
         else
         {
             const UpdateService::Snapshot snapshot = UpdateService::GetSnapshot();

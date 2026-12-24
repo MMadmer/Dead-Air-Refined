@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
+#include "stdafx.h"
 #include "RemoteConfig.h"
 
 #include "GameClient.h"
@@ -13,8 +13,8 @@
 #include <span>
 #include <thread>
 
-#if __has_include("RemoteConfigSecrets.local.h")
-#include "RemoteConfigSecrets.local.h"
+#if __has_include("xrGame/ui/RemoteConfigSecrets.local.h")
+#include "xrGame/ui/RemoteConfigSecrets.local.h"
 constexpr bool HasKey = true;
 #else
 constexpr bool HasKey = false;
