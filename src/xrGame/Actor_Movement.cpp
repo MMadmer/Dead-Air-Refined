@@ -251,13 +251,12 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
 
         if (CanJump() && (mstate_wf & mcJump))
         {
-            CBackpack* backpack = GetBackpack();
-            if (backpack)
-                m_fJumpSpeed *= backpack->m_fJumpSpeed;
+            const CBackpack* backpack = GetBackpack();
+            Jump = backpack ? m_fJumpSpeed * backpack->m_fJumpSpeed : m_fJumpSpeed;
+            character_physics_support()->movement()->SetJumpUpVelocity(Jump);
 
             mstate_real |= mcJump;
             m_bJumpKeyPressed = TRUE;
-            Jump = m_fJumpSpeed;
             m_fJumpTime = s_fJumpTime;
 
             //уменьшить силу игрока из-за выполненого прыжка
@@ -442,9 +441,9 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
         mstate_real &= ~(mcSprint | mcBack | mcLStrafe | mcRStrafe | mcLookout);
     }
 
-    // transform local dir to world dir
+    // The body goes where the player looks in this frame: its model turns after the view, and only once it moves.
     Fmatrix mOrient;
-    mOrient.rotateY(-r_model_yaw);
+    mOrient.rotateY(-(eacFreeLook == cam_active ? cam_FirstEye() : cam_Active())->GetWorldYaw());
     mOrient.transform_dir(vControlAccel);
 }
 
