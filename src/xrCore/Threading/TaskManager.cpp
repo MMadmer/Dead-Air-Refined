@@ -193,7 +193,10 @@ void TaskManager::PushTask(Task& task) noexcept
 
 void TaskManager::RunTask(Task& task)
 {
-    task.m_call(task);
+    {
+        const Prof::Zone zone("task");
+        task.m_call(task);
+    }
     if (s_self)
         s_self->executed.store(s_self->executed.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
 

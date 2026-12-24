@@ -143,6 +143,18 @@ private:
     alignas(16) std::byte m_place[HoldUps::kPlace];
     const char* m_pipeline;
 };
+void SetZones(const Zones& zones); // before any other thread runs
+class Zone
+{
+public:
+    explicit Zone(const char* name);
+    ~Zone();
+    Zone(const Zone&) = delete;
+    Zone& operator=(const Zone&) = delete;
+
+private:
+    const bool m_on;
+};
 void Log(const char* fmt, ...);
 void LogOnce(const void* key, const char* fmt, ...);
 u64 Hash64(const void* data, size_t size, u64 seed = 0);

@@ -321,6 +321,7 @@ void CRender::render_lights(light_Package& LP)
         }
         const auto record_context = [&](const TaskRange<u32>& range)
         {
+            const Prof::Zone zone("lamps: shadow maps");
             for (u32 k = range.begin(); k != range.end(); ++k)
             {
                 auto& dsgraph = get_context(contexts[k]);

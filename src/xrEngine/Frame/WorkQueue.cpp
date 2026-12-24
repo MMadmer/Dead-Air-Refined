@@ -73,6 +73,7 @@ void WorkQueue::run_groups()
         for (u32 i = m_groups[index].first; i < m_groups[index].last; ++i)
         {
             const Work& work = m_running[m_places[i]];
+            const Prof::Zone zone(*work.type);
             work.run(work.object);
         }
     });

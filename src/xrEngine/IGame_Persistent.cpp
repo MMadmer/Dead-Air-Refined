@@ -581,6 +581,7 @@ void IGame_Persistent::UpdateParticles()
     }
     const u32 now = Device.dwTimeGlobal;
     xr_parallel_for(TaskRange<size_t>(0, ps_frame.size(), 4), [this, now](const TaskRange<size_t>& range) {
+        const Prof::Zone zone("particles: motion");
         for (size_t i = range.begin(); i != range.end(); ++i)
             ps_frame[i]->Simulate(now - ps_frame[i]->m_lived);
     });

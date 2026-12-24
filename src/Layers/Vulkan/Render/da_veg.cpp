@@ -1121,6 +1121,7 @@ bool walk_fits(const Population& P, bool cascades)
 void walk_parallel(Population& P, bool cascades)
 {
     xr_parallel_for(TaskRange<u32>(0, kFrameSinks, 1), [&](const TaskRange<u32>& range) {
+        const Prof::Zone zone("vegetation: walk");
         for (u32 k = range.begin(); k != range.end(); ++k)
         {
             const u64 n = cascades ? P.cascade_order.size() : P.view_order.size();
@@ -1627,7 +1628,10 @@ void da_veg_frame_begin()
         return;
     // It reads the camera, the environment, the occlusion raster and the sun's and rain's decisions, and writes only
     // the vegetation's own frame: the main view's walk beside it touches none of that.
-    g_frame_task = &TaskScheduler->AddTask([] { frame_pick(); });
+    g_frame_task = &TaskScheduler->AddTask([] {
+        const Prof::Zone zone("vegetation: choose");
+        frame_pick();
+    });
 }
 
 void da_veg_frame_prepare(CBackend& cmd)

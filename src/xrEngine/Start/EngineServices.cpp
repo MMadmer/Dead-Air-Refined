@@ -7,6 +7,8 @@
 #include "StartupProfile.h"
 
 #include "Include/xrRender/xrRender.h"
+#include "xrEngine/Profile/ProfilerTool.h"
+#include "xrEngine/Profile/TuningTool.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/XMS/xms_catalog.h"
 
@@ -19,6 +21,7 @@
 
 #include <array>
 #include <filesystem>
+#include <optional>
 
 namespace xray::start
 {
@@ -99,6 +102,13 @@ void start_console()
         sscanf(value + xr_strlen(key), "%63[^ ] ", Console->ConfigFile);
 }
 
+struct Tools
+{
+    profile::ProfilerTool profiler;
+    profile::TuningTool tuning;
+};
+std::optional<Tools> s_tools;
+
 void start_renderer()
 {
     // Vulkan, the game's one renderer: what an older user.ltx says of the renderer is not read.
@@ -158,6 +168,7 @@ constexpr Service services[]{
     {"sound rights", {"configuration"}, &snd_rights_read},
 
     {"console", {"engine", "configuration"}, &start_console, [] { xr_delete(Console); }},
+    {"tools", {"window", "console"}, [] { s_tools.emplace(); }, [] { s_tools.reset(); }},
     {"renderer", {"renderer's adapters", "console"}, &start_renderer},
     {"game's commands", {"renderer", "input", "ImGui"}, &xrGame::Initialize, &xrGame::Finalize},
     {"player's settings", {"game's commands", "window", "sound devices"}, &apply_player_settings},

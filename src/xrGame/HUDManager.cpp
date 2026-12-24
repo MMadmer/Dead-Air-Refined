@@ -53,6 +53,7 @@ void CHUDManager::OnFrame()
     if (!b_online)
         return;
 
+    const Prof::Zone zone("windows");
     // 3D PDA screen state (interference/power/boot -> m_affects, face sub-rect) is a
     // once-per-frame service regardless of whether the presenter is up.
     da_pda3d::update();
@@ -272,6 +273,7 @@ extern bool bShowPauseString;
 //отрисовка элементов интерфейса
 void CHUDManager::RenderUI()
 {
+    const Prof::Zone zone("windows: draw");
     if (!psHUD_Flags.is(HUD_DRAW_RT2))
         return;
 

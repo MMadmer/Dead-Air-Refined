@@ -294,10 +294,12 @@ public:
     auto& editor() { return m_editor; }
 
     [[nodiscard]]
-    auto editor_mode() const { return m_editor.is_shown(); }
+    auto editor_mode() const { return m_editor.holds_world(); }
 
     [[nodiscard]]
     auto GetImGuiContext() const { return m_imgui_context; }
+    // Whether ImGui may be drawn with between the clock and the view of this frame.
+    bool imgui_frame() const { return m_imgui_frame; }
 
 public:
     struct ImGuiViewportData
@@ -328,6 +330,8 @@ private:
 
     ImGuiContext* m_imgui_context{};
     IImGuiRender* m_imgui_render{};
+    bool m_imgui_frame{};
+    bool m_imgui_up{}; // a window of ImGui was up as the last frame began
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

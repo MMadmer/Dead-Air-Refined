@@ -293,6 +293,7 @@ void CommandStream::Loop()
 
 void CommandStream::Execute(Chunk* chunk)
 {
+    const Zone zone("records commands");
     m_runningSeq = chunk->seq;
     m_runningIndex = 0;
     m_inChunk = true;

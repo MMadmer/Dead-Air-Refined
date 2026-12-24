@@ -4,6 +4,8 @@
 #include "stdafx.h"
 #include "GpuTimers.h"
 
+#include "xrCore/Prof.h"
+
 namespace xray::render
 {
 CGpuTimers GpuTimers;
@@ -431,7 +433,8 @@ void CGpuTimers::FrameBegin()
     std::fill(std::begin(f.issued), std::end(f.issued), u8(0));
     std::fill(std::begin(f.stats_state), std::end(f.stats_state), u8(0));
     // The anatomy is the log's: with r__gpu_log 0 no slot from FirstDetail on writes a timestamp.
-    m_detail = ps_r__gpu_log > 0;
+    m_detail = ps_r__gpu_log > 0 || Prof::recording();
+    f.frame = Device.dwFrame;
     f.detail = m_detail;
     m_in_frame = true;
     m_frame_closed = false;
@@ -478,6 +481,11 @@ void CGpuTimers::Close()
 
 void CGpuTimers::Begin(Slot slot)
 {
+    if (Prof::recording())
+    {
+        Prof::write(g_slots[slot].name);
+        m_zones[slot] = true;
+    }
     if (!m_enabled || !m_in_frame || (slot >= FirstDetail && !m_detail))
         return;
     FrameQueries& f = m_ring[m_write];
@@ -493,6 +501,8 @@ void CGpuTimers::Begin(Slot slot)
 
 void CGpuTimers::End(Slot slot)
 {
+    if (std::exchange(m_zones[slot], false))
+        Prof::write(nullptr);
     if (!m_enabled || !m_in_frame || (slot >= FirstDetail && !m_detail))
         return;
     FrameQueries& f = m_ring[m_write];
@@ -542,8 +552,10 @@ void CGpuTimers::Resolve(FrameQueries& f)
     for (u32 i = 0; i < Count; ++i)
         m_sum[i] += m_ms[i];
     ++m_sum_frames;
-    if (f.detail)
+    if (f.detail && ps_r__gpu_log > 0)
         ResolveAnatomy(to_ms);
+    if (Prof::recording())
+        TellHistory(f.frame, to_ms);
     // The pipeline statistics, when every one of the three was taken this frame.
     gvk::QueryDataPipelineStatistics st[StatSlots]{};
     bool all = true;
@@ -563,6 +575,25 @@ void CGpuTimers::Resolve(FrameQueries& f)
         ++m_stat_frames;
     }
     m_valid = true;
+}
+
+void CGpuTimers::TellHistory(const u32 frame, const double to_ms) const
+{
+    if (!m_spans[Frame].n)
+        return;
+    const u64 start = m_spans[Frame].t0[0];
+    const auto ms = [=](const u64 at) { return float(double(s64(at - start)) * to_ms); };
+    xray::profile::Pass passes[Count * Pairs];
+    size_t count = 0;
+    for (u32 i = 0; i < Count; ++i)
+    {
+        u32 depth = 0;
+        for (u32 parent = g_slots[i].parent; parent != NoParent; parent = g_slots[parent].parent)
+            ++depth;
+        for (u32 k = 0; k < m_spans[i].n; ++k)
+            passes[count++] = {g_slots[i].name, ms(m_spans[i].t0[k]), ms(m_spans[i].t1[k]), depth};
+    }
+    Engine.History.frame_drawn(frame, {passes, count});
 }
 
 void CGpuTimers::ResolveAnatomy(double to_ms)

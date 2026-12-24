@@ -101,6 +101,11 @@ void ComposeGameConfig()
     AnimationBlend::LoadSettings(pSettings);
 }
 
+void TuneGameConfig(const pcstr section, const pcstr key, const pcstr value)
+{
+    const_cast<CInifile*>(pSettings)->xms_set_line(section, key, value, nullptr, 0);
+}
+
 void DropGameConfig()
 {
     xr_delete(const_cast<CInifile*&>(pSettings));

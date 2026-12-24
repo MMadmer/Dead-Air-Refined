@@ -196,7 +196,8 @@ s64 Hitches::Span::end(s64& whole)
     return whole - m_inner;
 }
 
-Hitches::Scope::Scope(Work work, pcstr name) : m_name(name), m_work(work), m_counts(work != Work::File || !t_scopes)
+Hitches::Scope::Scope(Work work, pcstr name)
+    : m_name(name), m_work(work), m_counts(work != Work::File || !t_scopes), m_zone(WORK_NAMES[size_t(work)], name)
 {
     if (!m_counts)
         return;
@@ -233,7 +234,10 @@ Hitches::Scope::~Scope()
         ;
 }
 
-Hitches::Wait::Wait(For what) : m_what(what) { begin(); }
+Hitches::Wait::Wait(For what) : m_what(what), m_zone(what == For::Tasks ? "waits for tasks" : "waits for the graphics")
+{
+    begin();
+}
 
 Hitches::Wait::~Wait()
 {

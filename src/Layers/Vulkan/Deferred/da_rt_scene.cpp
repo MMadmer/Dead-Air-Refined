@@ -2294,6 +2294,7 @@ void da_rt_frame_collect()
     g_rt_collect.rigid.clear();
     g_rt_collect.skin.clear();
     g_rt_collect.task = &TaskScheduler->AddTask([] {
+        const Prof::Zone zone("rays: moving objects");
         da_rt_collect_dynamic(g_rt_collect.rigid, g_rt_collect.skin, g_rt_collect.complete);
     });
 }

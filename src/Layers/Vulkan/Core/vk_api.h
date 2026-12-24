@@ -36,6 +36,14 @@ struct HoldUps
     void (*end)(void* place, const char* pipeline) = nullptr;
 };
 
+// The work of the layer's own threads, for whoever draws a line of time: `end` is called where `begin` said yes. A name
+// lives as long as the program.
+struct Zones
+{
+    bool (*begin)(const char* name) = nullptr;
+    void (*end)() = nullptr;
+};
+
 // Capabilities a run switches off (DeviceCreateInfo::disabledFeatures); every fallback can then be
 // tested on hardware that has everything.
 enum NativeFeature : UINT
@@ -90,6 +98,7 @@ struct DeviceCreateInfo
     const wchar_t* pipelineCachePath = nullptr; // file of the persistent pipeline cache, may be null
     LogSink log = nullptr;          // receives complete lines, no trailing newline
     HoldUps holdUps;
+    Zones zones;
     UINT disabledFeatures = 0;      // NativeFeature bits
     // The immediate context records on a thread of its own: the caller's calls become commands of a stream
     // (vk_stream.h) and the caller goes on at once. Off: the caller's thread records (-vk_no_rthread).

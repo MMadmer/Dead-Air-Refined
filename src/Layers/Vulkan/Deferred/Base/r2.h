@@ -59,12 +59,14 @@ struct i_render_phase
 
         main_task = &TaskScheduler->CreateTask([this]
         {
+            const Prof::Zone zone("choose", name.c_str());
             calculate();
 
             if (o.mt_draw_enabled)
             {
                 draw_task = &TaskScheduler->AddTask(*main_task, [this]
                 {
+                    const Prof::Zone zone("draw", name.c_str());
                     render();
                 });
             }

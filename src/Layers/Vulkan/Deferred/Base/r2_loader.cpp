@@ -2006,6 +2006,7 @@ void CRender::PiecesFrame()
             next->reading.store(true, std::memory_order_release);
             P.reading = next;
             TaskScheduler->AddTask([next] {
+                const Prof::Zone zone("level piece: read");
                 piece_read(*next, *next->load);
                 next->reading.store(false, std::memory_order_release);
             });

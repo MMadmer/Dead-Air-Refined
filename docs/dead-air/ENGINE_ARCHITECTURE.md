@@ -191,6 +191,11 @@ from the engine as released under `src/tests/golden`. What must not change - byt
 commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
 corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
 
+Where the time of a frame goes is read, not guessed: a scope names itself by a zone (`src/xrCore/Prof.h`), and the
+editor's Profiler window and `dar_trace` (`src/xrEngine/Profile`) show the zones of every thread and the passes of the card
+for a single frame. A new system, task or long function has its zone from the start (`DIAGNOSTIC_REPORTS.md`, "What a frame
+is made of").
+
 ## 8. Portability
 
 What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, waits on addresses,

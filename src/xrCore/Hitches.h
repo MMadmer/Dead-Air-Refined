@@ -6,6 +6,8 @@
 // with what the game thread did and waited for in it.
 #pragma once
 
+#include "Prof.h"
+
 namespace Hitches
 {
 enum class Work : u8
@@ -61,6 +63,7 @@ private:
     pcstr m_name;
     Work m_work;
     bool m_counts;
+    Prof::Zone m_zone;
 };
 
 class Wait final : Span
@@ -71,6 +74,7 @@ public:
 
 private:
     For m_what;
+    Prof::Zone m_zone;
 };
 
 // A frame in play is told when it takes longer than this and twice as long as the frames before it. 0: none is told.

@@ -72,6 +72,7 @@ void render_main::render()
 
 void CRender::Calculate()
 {
+    const Prof::Zone zone("what is seen");
     // The cluster hierarchy's frame (da_clusters.h): before any view culls - the sun's cascades may from the task run below.
     da_clusters_frame_prepare();
     // A changed r__gpu_driven moves the GPU-driven trees between the sector roots and their own list,

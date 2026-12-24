@@ -4,6 +4,8 @@
 #include "EngineAPI.h"
 #include "EventAPI.h"
 #include "Frame/FrameSchedule.h"
+#include "Profile/History.h"
+#include "Profile/Trace.h"
 #include "xrSheduler.h"
 #include "xrSound/Sound.h"
 
@@ -28,6 +30,8 @@ public:
     CEventAPI Event;
     CSheduler Sheduler;
     CSoundManager Sound;
+    xray::profile::History History;
+    xray::profile::Tracer Tracer;
 
     void Initialize();
     void Destroy();

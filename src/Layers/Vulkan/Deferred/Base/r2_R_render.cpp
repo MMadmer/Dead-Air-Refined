@@ -76,6 +76,7 @@ struct parallel_details
             batches[i].context = id;
             const u32 dumps = 1u << i;
             batches[i].task = &TaskScheduler->AddTask([id, velocity, dumps] {
+                const Prof::Zone zone("grass: draw");
                 CRender& render = RImplementation;
                 CBackend& cmd_list = render.get_context(id).cmd_list;
                 render.Target->phase_scene_begin_parallel(cmd_list, velocity);

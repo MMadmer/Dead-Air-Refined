@@ -39,7 +39,7 @@ void run_input()
 
 void run_console()
 {
-    if (Console->bVisible)
+    if (Console->bVisible && Device.imgui_frame())
         Console->OnFrame();
 }
 
@@ -67,6 +67,12 @@ void run_loading_screen()
         load_screen_renderer.OnFrame();
 }
 
+void run_editor()
+{
+    if (Device.imgui_frame())
+        Device.editor().OnFrame();
+}
+
 constexpr u32 thinking = Data::Scripts | Data::Offline | Data::Objects | Data::Carried | Data::Poses | Data::Minds | Data::Bodies |
     Data::Bullets | Data::Map | Data::Sounds | Data::Windows | Data::View;
 
@@ -88,7 +94,7 @@ constexpr System systems[]{
     {"listener", Phase::Camera, &run_listener, Data::Clock | Data::View, Data::Sounds},
 
     {"loading screen", Phase::Interface, &run_loading_screen, Data::Clock, Data::Windows},
-    {"editor", Phase::Interface, [] { Device.editor().OnFrame(); }, Data::Clock | Data::Devices, thinking | Data::Weather},
+    {"editor", Phase::Interface, &run_editor, Data::Clock | Data::Devices, thinking | Data::Weather},
     {"view", Phase::Interface, [] { Device.FixView(); }, Data::Clock, Data::View | Data::Windows | Data::Picture},
     {"particles", Phase::Interface, [] { g_pGamePersistent->UpdateParticles(); }, Data::Clock | Data::Weather | Data::Objects,
         Data::Picture},

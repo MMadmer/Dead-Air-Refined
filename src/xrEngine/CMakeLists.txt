@@ -34,6 +34,22 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrEngine
+    NAME "Engine\\Profile"
+    FILES
+    Profile/History.cpp
+    Profile/History.h
+    Profile/ProfilerTool.cpp
+    Profile/ProfilerTool.h
+    Profile/Timeline.cpp
+    Profile/Timeline.h
+    Profile/Trace.cpp
+    Profile/Trace.h
+    Profile/TuningTool.cpp
+    Profile/TuningTool.h
+)
+
+target_sources_grouped(
+    TARGET xrEngine
     NAME "Engine\\Start"
     FILES
     Start/EngineServices.cpp

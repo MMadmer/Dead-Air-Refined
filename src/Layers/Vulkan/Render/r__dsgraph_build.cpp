@@ -969,6 +969,7 @@ void R_dsgraph_structure::build_subspace_dynamic()
             lstRenderablesOrdered.resize(lstRenderables.size());
             const auto calculateDistances = [&](const TaskRange<size_t>& range)
             {
+                const Prof::Zone zone("objects: distances");
                 for (size_t index = range.begin(); index != range.end(); ++index)
                 {
                     ISpatial* spatial = lstRenderables[index];

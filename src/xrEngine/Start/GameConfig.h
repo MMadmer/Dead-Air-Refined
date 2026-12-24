@@ -7,3 +7,6 @@
 
 void ComposeGameConfig();
 void DropGameConfig();
+
+// Another value for a line of pSettings, in memory: for the tuning window. What was read of it already stays read.
+void TuneGameConfig(pcstr section, pcstr key, pcstr value);
