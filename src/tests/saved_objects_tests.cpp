@@ -22,6 +22,7 @@
 
 #include "check.h"
 
+#include <algorithm>
 #include <cstring>
 #include <format>
 #include <initializer_list>
@@ -206,6 +207,71 @@ TEST(saved_objects, a_component_belongs_to_its_object)
         clear();
         stage(cut);
         CHECK(save().empty());
+    }
+    clear();
+}
+
+// Records of any size and version, of components this build knows and of one it does not, come back from a file as they went
+// into it; a file with any bit of it changed gives whole records or none.
+TEST(saved_objects, records_of_components_survive_a_file)
+{
+    using namespace SaveComponents;
+    const World world{{7, NobodysObject}, {8, NobodysObject}, {9, NobodysObject}};
+    u32 state = 1;
+    const auto random = [&state](u32 below) {
+        state = state * 1664525u + 1013904223u;
+        return (state >> 8) % below;
+    };
+    const auto saved = [&world](SaveExtensionContainer::ChunkList chunks) {
+        SaveExtensionGameplay::ChunkMutationList mutations;
+        SaveComponents::capture(world.objects, mutations);
+        CHECK(SaveExtensionGameplay::apply_mutations(chunks, std::move(mutations)));
+        std::ranges::sort(chunks, {}, &SaveExtensionContainer::Chunk::type);
+        return chunks;
+    };
+
+    for (u32 round = 0; round < 50; ++round)
+    {
+        SaveExtensionContainer::ChunkList chunks(registered.size() + 1);
+        for (size_t i = 0; i < chunks.size(); ++i)
+        {
+            // The last one is a component of a later game.
+            const u16 id = i < registered.size() ? registered[i].id : u16(0x7000);
+            chunks[i].type = SaveExtensionChunkIds::ComponentFamily | id;
+            chunks[i].version = 1;
+            Writer writer(chunks[i].payload);
+            writer.write<u32>(3);
+            for (const u16 object : {7, 8, 9})
+            {
+                xr_vector<u8> record(random(40));
+                for (u8& byte : record)
+                    byte = u8(random(256));
+                writer.write(object);
+                writer.write(random(0x10000));
+                writer.write(u16(1 + random(9)));
+                writer.write(u32(record.size()));
+                writer.write(std::span<const u8>(record));
+            }
+        }
+        xr_vector<u8> file;
+        SaveExtensionContainer::Container read;
+        CHECK(SaveExtensionContainer::build({}, chunks, file));
+        CHECK(SaveExtensionContainer::load_detached(file, read) == SaveExtensionContainer::LoadResult::Valid);
+        clear();
+        stage(read.chunks);
+        const SaveExtensionContainer::ChunkList again = saved(read.chunks);
+        CHECK(again.size() == chunks.size());
+        for (size_t i = 0; i < std::min(again.size(), chunks.size()); ++i)
+            CHECK(again[i].type == chunks[i].type && again[i].payload == chunks[i].payload, "round %u, chunk %zu", round, i);
+
+        xr_vector<u8> changed = file;
+        changed[random(u32(file.size()))] ^= u8(1 << random(8));
+        if (SaveExtensionContainer::load_detached(changed, read) != SaveExtensionContainer::LoadResult::Valid)
+            continue;
+        clear();
+        stage(read.chunks);
+        for (const SaveExtensionContainer::Chunk& chunk : saved(read.chunks))
+            CHECK(std::ranges::any_of(chunks, [&](const auto& whole) { return whole.payload == chunk.payload; }));
     }
     clear();
 }

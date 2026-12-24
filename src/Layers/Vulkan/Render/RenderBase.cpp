@@ -294,7 +294,7 @@ void CRenderBase::End()
     UIRenderImpl.Flush();
     {
         CGpuTimerScope gpu_present_prep(CGpuTimers::PresentPrep);
-        gvk::Texture2D* preview = HW.BackgroundPreviewDue() ? RImplementation.Target->sdr_picture() : nullptr;
+        gvk::Texture2D* preview = HW.BackgroundPreviewDue() ? RImplementation.Target->sdr_picture()->pSurface : nullptr;
         RImplementation.Target->phase_output();
         get_imm_context().cmd_list.OnFrameEnd();
 
