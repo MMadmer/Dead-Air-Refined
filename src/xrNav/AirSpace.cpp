@@ -23,51 +23,44 @@ constexpr s32 GridSize[3]{2048, 1024, 2048};
 s32 whole_columns(const float voxels) { return s32(std::ceil(voxels / float(AirColumn::Side))) * s32(AirColumn::Side); }
 } // namespace
 
-AirSpace::AirSpace(const Fbox& level, const AirBody& body) : m_body(body)
+AirSpace::Grid::Grid(const Fbox& level, const AirBody& body)
 {
     const Fvector extent = Fvector().sub(level.vMax, level.vMin);
-    m_voxel = std::max(extent.x, extent.z) < SmallLevel ? FinestVoxel / 2.f : FinestVoxel;
-    while (m_voxel < CoarsestVoxel && m_voxel * 2.f <= std::min(body.radius, body.half_height))
-        m_voxel *= 2.f;
+    voxel = std::max(extent.x, extent.z) < SmallLevel ? FinestVoxel / 2.f : FinestVoxel;
+    while (voxel < CoarsestVoxel && voxel * 2.f <= std::min(body.radius, body.half_height))
+        voxel *= 2.f;
 
     const Fvector room{extent.x + 2.f * Margin, extent.y + Margin, extent.z + 2.f * Margin};
     const auto fits = [&] {
         for (u32 axis = 0; axis < 3; ++axis)
-            m_size[axis] = whole_columns(room[axis] / m_voxel);
-        return m_size[0] <= GridSize[0] && m_size[1] <= GridSize[1] && m_size[2] <= GridSize[2];
+            size[axis] = whole_columns(room[axis] / voxel);
+        return size[0] <= GridSize[0] && size[1] <= GridSize[1] && size[2] <= GridSize[2];
     };
     while (!fits())
-        m_voxel *= 2.f;
-
-    m_corner.set(level.vMin.x - Margin, level.vMin.y, level.vMin.z - Margin);
-    m_row = u32(m_size[0]) / AirColumn::Side;
-    m_count = m_row * (u32(m_size[2]) / AirColumn::Side);
-    m_columns = std::make_unique<Column[]>(m_count);
+        voxel *= 2.f;
+    corner.set(level.vMin.x - Margin, level.vMin.y, level.vMin.z - Margin);
 }
 
-Fvector AirSpace::to_grid(const Fvector& place) const { return Fvector().sub(place, m_corner).div(m_voxel); }
+AirSpace::AirSpace(const Fbox& level, const AirBody& body, const size_t room)
+    : m_body(body), m_grid(level, body), m_columns(m_grid.row() * m_grid.rows(), room)
+{
+}
 
-Fvector AirSpace::from_grid(const Fvector& place) const { return Fvector().mad(m_corner, place, m_voxel); }
+Fvector AirSpace::to_grid(const Fvector& place) const { return Fvector().sub(place, m_grid.corner).div(m_grid.voxel); }
+
+Fvector AirSpace::from_grid(const Fvector& place) const { return Fvector().mad(m_grid.corner, place, m_grid.voxel); }
 
 s32 AirSpace::voxel_of(const Fvector& grid_place, const u32 axis) const
 {
-    return s32(std::clamp(std::floor(grid_place[axis]), 0.f, float(m_size[axis] - 1)));
-}
-
-void AirSpace::want(const Column& column) const
-{
-    if (!column.being_made && !column.wanted.exchange(true, std::memory_order_relaxed))
-        m_wanted.store(true, std::memory_order_relaxed);
+    return s32(std::clamp(std::floor(grid_place[axis]), 0.f, float(m_grid.size[axis] - 1)));
 }
 
 std::optional<AirColumn::Cell> AirSpace::cell(const s32 (&voxel)[3]) const
 {
     constexpr u32 side = AirColumn::Side;
     const u32 x = u32(voxel[0]), y = u32(voxel[1]), z = u32(voxel[2]);
-    const Column& column = m_columns[z / side * m_row + x / side];
-    if (column.air)
-        return column.air->cell(x % side, y, z % side);
-    want(column);
+    if (const std::unique_ptr<const AirColumn>* air = m_columns.look(z / side * m_grid.row() + x / side))
+        return (*air)->cell(x % side, y, z % side);
     return std::nullopt;
 }
 
@@ -78,7 +71,7 @@ AirSpace::Sight AirSpace::look_in_grid(const Fvector& from, const Fvector& to) c
     float begin = 0.f, end = 1.f;
     for (u32 axis = 0; axis < 3; ++axis)
     {
-        const float top = float(m_size[axis]);
+        const float top = float(m_grid.size[axis]);
         if (_abs(way[axis]) < 1e-6f)
         {
             if (from[axis] < 0.f || from[axis] >= top)
@@ -126,7 +119,7 @@ AirSpace::Sight AirSpace::look_in_grid(const Fvector& from, const Fvector& to) c
         for (u32 axis = 0; axis < 3; ++axis)
             at[axis] = std::clamp(s32(std::floor(from[axis] + way[axis] * leaves)), low[axis], low[axis] + size - 1);
         at[through] = way[through] > 0.f ? low[through] + size : low[through] - 1;
-        if (at[through] < 0 || at[through] >= m_size[through])
+        if (at[through] < 0 || at[through] >= m_grid.size[through])
             break;
     }
     return known ? Sight::Clear : Sight::Unknown;
@@ -154,8 +147,8 @@ AirSpace::Room AirSpace::room_at(const Fvector& grid_place) const
     const auto consider = [&](const s32 x, const s32 y, const s32 z) {
         const s32 cost = x * x + z * z + y * y * (y < 0 ? down : 1);
         const s32 voxel[3]{centre[0] + x, centre[1] + y, centre[2] + z};
-        if (cost >= best || voxel[0] < 0 || voxel[1] < 0 || voxel[2] < 0 || voxel[0] >= m_size[0] || voxel[1] >= m_size[1] ||
-            voxel[2] >= m_size[2])
+        if (cost >= best || voxel[0] < 0 || voxel[1] < 0 || voxel[2] < 0 || voxel[0] >= m_grid.size[0] || voxel[1] >= m_grid.size[1] ||
+            voxel[2] >= m_grid.size[2])
             return;
         const std::optional<AirColumn::Cell> there = cell(voxel);
         known &= there.has_value();
@@ -177,84 +170,71 @@ AirSpace::Room AirSpace::room_at(const Fvector& grid_place) const
     return {Sight::Clear, {float(found[0]) + .5f, float(found[1]) + .5f, float(found[2]) + .5f}};
 }
 
-void AirSpace::take_wanted(xr_vector<u32>& columns)
+Fvector AirSpace::Grid::corner_of(const u32 column) const
 {
-    columns.clear();
-    if (!m_wanted.exchange(false, std::memory_order_relaxed))
-        return;
-    for (u32 i = 0; i < m_count; ++i)
-    {
-        Column& column = m_columns[i];
-        if (column.being_made || !column.wanted.exchange(false, std::memory_order_relaxed))
-            continue;
-        column.being_made = true;
-        columns.push_back(i);
-    }
+    const float side = float(AirColumn::Side) * voxel;
+    return {corner.x + float(column % row()) * side, corner.y, corner.z + float(column / row()) * side};
 }
 
 Fbox AirSpace::box_of(const u32 column) const
 {
-    const float side = float(AirColumn::Side) * m_voxel;
-    const float around = m_body.radius + m_voxel, over = m_body.half_height + m_voxel;
+    const float voxel = m_grid.voxel, side = float(AirColumn::Side) * voxel;
+    const float around = m_body.radius + voxel, over = m_body.half_height + voxel;
     Fbox box;
-    box.vMin.set(m_corner.x + float(column % m_row) * side, m_corner.y, m_corner.z + float(column / m_row) * side);
-    box.vMax.set(box.vMin.x + side + around, box.vMin.y + float(m_size[1]) * m_voxel + over, box.vMin.z + side + around);
+    box.vMin = m_grid.corner_of(column);
+    box.vMax.set(box.vMin.x + side + around, box.vMin.y + float(m_grid.size[1]) * voxel + over, box.vMin.z + side + around);
     box.vMin.sub({around, over, around});
     return box;
 }
 
 std::unique_ptr<const AirColumn> AirSpace::make(const u32 column, const std::span<const AirTriangle> level) const
 {
-    const float side = float(AirColumn::Side) * m_voxel;
-    const Fvector corner{m_corner.x + float(column % m_row) * side, m_corner.y, m_corner.z + float(column / m_row) * side};
+    const Fvector corner = m_grid.corner_of(column);
     // Half a voxel at least, or a thin wall would have holes.
-    const float radius = std::max(m_body.radius / m_voxel, .5f);
-    AirCast cast(u32(m_size[1]), {radius, std::max(m_body.half_height / m_voxel, .5f), radius});
+    const float radius = std::max(m_body.radius / m_grid.voxel, .5f);
+    AirCast cast(u32(m_grid.size[1]), {radius, std::max(m_body.half_height / m_grid.voxel, .5f), radius});
     for (AirTriangle corners : level)
     {
         for (Fvector& place : corners)
-            place.sub(corner).div(m_voxel);
+            place.sub(corner).div(m_grid.voxel);
         cast.add(corners);
     }
     return cast.finish();
 }
 
-void AirSpace::adopt(const u32 index, std::unique_ptr<const AirColumn> air)
+void AirSpace::adopt(const u32 column, std::unique_ptr<const AirColumn> air)
 {
-    Column& column = m_columns[index];
-    ++(column.air ? m_changes : m_known);
-    column.air = std::move(air);
-    column.being_made = false;
-    // It has changed while it was being made.
-    if (column.wanted.load(std::memory_order_relaxed))
-        m_wanted.store(true, std::memory_order_relaxed);
+    const size_t memory = air->memory();
+    m_columns.adopt(column, std::move(air), memory);
+}
+
+template <typename Visit>
+bool AirSpace::all_in(const Fbox& box, const Visit& visit) const
+{
+    const float side = float(AirColumn::Side) * m_grid.voxel;
+    const auto column_of = [&](const float place, const u32 count) {
+        return u32(std::clamp(std::floor(place / side), 0.f, float(count - 1)));
+    };
+    const u32 row = m_grid.row(), rows = m_grid.rows();
+    const u32 last_x = column_of(box.vMax.x - m_grid.corner.x, row), last_z = column_of(box.vMax.z - m_grid.corner.z, rows);
+    for (u32 z = column_of(box.vMin.z - m_grid.corner.z, rows); z <= last_z; ++z)
+        for (u32 x = column_of(box.vMin.x - m_grid.corner.x, row); x <= last_x; ++x)
+            if (!visit(z * row + x))
+                return false;
+    return true;
+}
+
+bool AirSpace::is_same(const Fbox& box, const u32 since) const
+{
+    return all_in(box, [&](const u32 column) { return m_columns.is_same(column, since); });
 }
 
 void AirSpace::changed(const Fbox& box)
 {
-    const float side = float(AirColumn::Side) * m_voxel, around = m_body.radius + m_voxel;
-    const auto column_of = [&](const float place, const u32 count) {
-        return u32(std::clamp(std::floor(place / side), 0.f, float(count - 1)));
-    };
-    const u32 rows = m_count / m_row;
-    const u32 last_x = column_of(box.vMax.x + around - m_corner.x, m_row), last_z = column_of(box.vMax.z + around - m_corner.z, rows);
-    for (u32 z = column_of(box.vMin.z - around - m_corner.z, rows); z <= last_z; ++z)
-        for (u32 x = column_of(box.vMin.x - around - m_corner.x, m_row); x <= last_x; ++x)
-        {
-            Column& column = m_columns[z * m_row + x];
-            if (!column.air && !column.being_made)
-                continue;
-            column.wanted.store(true, std::memory_order_relaxed);
-            m_wanted.store(true, std::memory_order_relaxed);
-        }
-}
-
-size_t AirSpace::memory() const
-{
-    size_t result = sizeof(*this) + m_count * sizeof(Column);
-    for (u32 i = 0; i < m_count; ++i)
-        if (m_columns[i].air)
-            result += m_columns[i].air->memory();
-    return result;
+    // The body touches it from as far away.
+    all_in(Fbox(box).grow(m_body.radius + m_grid.voxel), [&](const u32 column) {
+        m_columns.changed(column);
+        return true;
+    });
 }
 } // namespace Nav

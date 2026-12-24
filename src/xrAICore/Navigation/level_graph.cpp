@@ -96,12 +96,6 @@ void CLevelGraph::Initialize(const char* filePath)
     build_pieces();
 }
 
-const LevelGraph::CPieces& CLevelGraph::pieces() const
-{
-    m_pieces.refresh();
-    return m_pieces;
-}
-
 // ".../levels/<name>/level.ai" -> the level's folder name
 bool CLevelGraph::xms_level_name(pcstr level_ai_path, string_path& out)
 {

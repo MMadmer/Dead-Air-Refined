@@ -14,10 +14,16 @@
 #include "movement_manager.h"
 #include "restricted_object.h"
 
+#include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
 
+namespace
+{
+constexpr u32 VisitsAtOnce = 2048; // the game thread may see: half a millisecond
+}
+
 CGroundRoute::CGroundRoute(CMovementManager& movement, const Nav::Patience& patience)
-    : Agent(GameFrame::paths, patience), m_movement(movement)
+    : Agent(GameFrame::paths, patience), m_movement(movement), m_search(movement.profile().space->make_search())
 {
 }
 
@@ -41,7 +47,13 @@ void CGroundRoute::start(const bool at_once)
 {
     if (at_once)
     {
-        const Nav::Outcome outcome = solve(true);
+        m_visits = VisitsAtOnce;
+        const Nav::Outcome outcome = find(true);
+        if (outcome == Nav::Outcome::More)
+        {
+            carry_on(&m_movement.object());
+            return;
+        }
         count(outcome != Nav::Outcome::NoWay, Device.dwTimeGlobal);
         answer(outcome);
     }
@@ -67,18 +79,33 @@ void CGroundRoute::forget_unreachable()
     m_unreachable_to = u32(-1);
 }
 
-Nav::Outcome CGroundRoute::solve(bool)
+Nav::Outcome CGroundRoute::solve(const bool begins)
 {
-    m_found = true;
-    m_drawn = false;
-    m_kept = false;
+    m_visits = Nav::Search::Slice;
+    return find(begins);
+}
+
+Nav::Outcome CGroundRoute::find(const bool begins)
+{
+    if (begins)
+    {
+        m_searching = false;
+        m_found = true;
+        m_drawn = false;
+        m_kept = false;
+    }
+    else if (const u32 here = m_movement.object().ai_location().level_vertex_id(); ai().level_graph().valid_vertex_id(here))
+        m_question.from = here;
 
     DetailPathManager::SDetailPathWish& wish = m_builder.wish();
     wish = m_movement.detail().wish();
     wish.m_start_position = m_movement.object().Position();
     wish.m_start_direction.setHP(-m_movement.m_body.current.yaw, 0);
     if (m_whole)
-        m_movement.find_way(*this);
+    {
+        if (!m_movement.find_way(*this, begins))
+            return Nav::Outcome::More;
+    }
     else
         draw(m_movement.level_path().path(), m_movement.level_path().intermediate_index() + 1);
 
@@ -87,22 +114,25 @@ Nav::Outcome CGroundRoute::solve(bool)
     return line().m_failed ? Nav::Outcome::Unfit : Nav::Outcome::Found;
 }
 
-bool CGroundRoute::search()
+Nav::Outcome CGroundRoute::search()
 {
-    m_found = find_nodes();
+    const Nav::Outcome outcome = find_nodes();
+    if (outcome == Nav::Outcome::More)
+        return outcome;
+    m_found = outcome == Nav::Outcome::Found;
     AiTrace::put(AiTrace::Event::PathBuilt, m_movement.object().ID(), m_question.to, u32(m_nodes.size()), !m_found);
     if (m_found)
         draw(m_nodes, 0);
-    return m_found;
+    return outcome;
 }
 
 bool CGroundRoute::flies() const { return m_movement.object().drive().flight(); }
 
-bool CGroundRoute::find_nodes()
+Nav::Outcome CGroundRoute::find_nodes()
 {
     const auto& [from, to, goes_on, end] = m_question;
     if (!flies() && from == m_unreachable_from && to == m_unreachable_to)
-        return false;
+        return Nav::Outcome::NoWay;
 
     // An end off the level's graph - a creature that stands off it, a goal a script set off it - is a way that is not
     // there.
@@ -113,26 +143,30 @@ bool CGroundRoute::find_nodes()
         if (const u32 hit = ++hits; hit <= 5 || hit % 200 == 0)
             Msg("! Level path: %s asked a path off the level graph (%u -> %u, case %u)",
                 m_movement.object().cName().c_str(), from, to, hit);
-        return false;
+        return Nav::Outcome::NoWay;
     }
 
     if (flies())
     {
         m_nodes = {from, to};
-        return true;
+        return Nav::Outcome::Found;
     }
 
+    if (!m_visits)
+        return Nav::Outcome::More;
+    if (!m_searching)
+        m_search->begin({from, to, m_movement.profile().links});
     const CRestrictedObject& restrictions = m_movement.restrictions();
     restrictions.add_border(from, to);
-    const Nav::Profile& profile = m_movement.profile();
-    const bool found = profile.space->search({from, to, profile.links}, m_nodes);
+    const Nav::Outcome outcome = m_search->go_on(from, m_visits, m_nodes);
     restrictions.remove_border();
-    if (!found)
+    m_searching = outcome == Nav::Outcome::More;
+    if (outcome == Nav::Outcome::NoWay)
     {
         m_unreachable_from = from;
         m_unreachable_to = to;
     }
-    return found;
+    return outcome;
 }
 
 void CGroundRoute::draw(const std::span<const u32> nodes, const u32 begin)

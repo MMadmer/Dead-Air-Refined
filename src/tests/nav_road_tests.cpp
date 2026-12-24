@@ -396,11 +396,13 @@ TEST(nav_road, changed_ground_has_another_room)
     CHECK_NEAR(space.room(node, level.place_of(node)).value_or(-1.f), RoadSpace::Widest, .03f);
     const u32 changes = space.changes();
     level.block(42, 38, 44, 44);
-    space.changed(Fbox2().set(42.f * .7f, 38.f * .7f, 44.f * .7f, 44.f * .7f));
+    const Fbox2 block = Fbox2().set(42.f * .7f, 38.f * .7f, 44.f * .7f, 44.f * .7f);
+    space.changed(block);
     CHECK_NEAR(space.room(node, level.place_of(node)).value_or(-1.f), RoadSpace::Widest, .03f, "it is known till the new one is");
     CHECK(make_wanted(space, level));
     CHECK_NEAR(space.room(node, level.place_of(node)).value_or(-1.f), 1.5f * Blocks::Side, .03f);
-    CHECK(space.changes() != changes, "who has a way learns of it");
+    CHECK(space.changes() != changes && !space.is_same(block, changes), "who has a way there learns of it");
+    CHECK(space.is_same(Fbox2().set(1.f, 1.f, 3.f, 3.f), changes), "who has one elsewhere goes on");
 }
 
 // ---- Ways ----

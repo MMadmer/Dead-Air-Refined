@@ -69,7 +69,7 @@ void RoadSearch::begin(const RoadSpace& space, const Floor& floor, const Vehicle
 void RoadSearch::start()
 {
     m_stage = Stage::Ends;
-    m_changes = m_space->changes();
+    m_since = m_space->changes();
     m_line.clear();
     m_whole = false;
     m_tries = 0;
@@ -88,7 +88,7 @@ Outcome RoadSearch::go_on()
 {
     m_looked = 0;
     // The ground is another one: from the beginning.
-    if (m_changes != m_space->changes())
+    if (!still_holds(m_space->changes(), m_since, [this] { return is_same(); }))
         start();
     Outcome outcome = Outcome::Open;
     while (outcome == Outcome::Open)
@@ -102,7 +102,46 @@ Outcome RoadSearch::go_on()
     return outcome;
 }
 
+bool RoadSearch::is_same() const
+{
+    const auto place_of = [this](const u32 node) {
+        const Fvector place = m_floor->place_of(node);
+        return Fvector2{place.x, place.z};
+    };
+    switch (m_stage)
+    {
+    case Stage::Ends: return false;
+    case Stage::Nodes:
+    {
+        const Fvector2 goal = place_of(m_goal);
+        Fbox2 box;
+        box.set(goal, goal);
+        for (const Visit& visit : m_visits)
+            box.modify(place_of(visit.node));
+        return m_space->is_same(box.grow(m_floor->cell()), m_since);
+    }
+    default:
+        // What the route has passed is behind the vehicle.
+        return std::all_of(m_route.begin() + m_at, m_route.end(), [&](const u32 node) {
+            const Fvector2 place = place_of(node);
+            return m_space->is_same(Fbox2().set(place, place).grow(Band + m_vehicle.length), m_since);
+        });
+    }
+}
+
 // ---- Room ----
+
+float RoadSearch::room_beside_obstacles(const Fvector& place, float room) const
+{
+    for (const RoadObstacle& obstacle : m_obstacles)
+    {
+        const float reach = room + obstacle.radius;
+        const float away = _sqr(obstacle.place.x - place.x) + _sqr(obstacle.place.z - place.z);
+        if (reach > 0.f && away < reach * reach && std::abs(obstacle.place.y - place.y) < m_vehicle.body.height)
+            room = std::sqrt(away) - obstacle.radius;
+    }
+    return room;
+}
 
 std::optional<float> RoadSearch::room_of(const u32 node)
 {
@@ -110,9 +149,7 @@ std::optional<float> RoadSearch::room_of(const u32 node)
     const Fvector place = m_floor->place_of(node);
     std::optional<float> room = m_space->room(node, place);
     if (room)
-        for (const RoadObstacle& obstacle : m_obstacles)
-            if (std::abs(obstacle.place.y - place.y) < m_vehicle.body.height)
-                room = std::min(*room, std::max(std::hypot(obstacle.place.x - place.x, obstacle.place.z - place.z) - obstacle.radius, 0.f));
+        room = std::max(room_beside_obstacles(place, *room), 0.f);
     return room;
 }
 
@@ -146,11 +183,7 @@ std::optional<float> RoadSearch::room_at(const u32 node, const float x, const fl
     if (!known)
         return std::nullopt;
 
-    float result = near_z * (1.f - part_z) + far_z * part_z;
-    for (const RoadObstacle& obstacle : m_obstacles)
-        if (std::abs(obstacle.place.y - here.y) < m_vehicle.body.height)
-            result = std::min(result, std::hypot(obstacle.place.x - x, obstacle.place.z - z) - obstacle.radius);
-    return result;
+    return room_beside_obstacles({x, here.y, z}, near_z * (1.f - part_z) + far_z * part_z);
 }
 
 std::optional<float> RoadSearch::room_at(const RoadPose& pose, const u32 node)

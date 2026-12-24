@@ -632,6 +632,7 @@ target_sources(xrGame PRIVATE
     level_roads.h
     level_surfaces.cpp
     level_surfaces.h
+    level_tiles.h
     LevelGraphDebugRender.cpp
     LevelGraphDebugRender.hpp
     Level.h

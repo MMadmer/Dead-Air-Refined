@@ -42,8 +42,7 @@ void AirSearch::begin(const AirSpace& space, const Fvector& from, const Fvector&
 Outcome AirSearch::go_on()
 {
     m_asked = 0;
-    // A search through air that has changed meanwhile begins anew.
-    if (m_stage == Stage::Cubes && m_changes != m_space->changes())
+    if (m_stage == Stage::Cubes && !still_holds(m_space->changes(), m_since, [this] { return is_same(); }))
         m_stage = Stage::Ends;
     Outcome outcome = m_stage == Stage::Ends ? look_straight() : Outcome::Open;
     if (outcome == Outcome::Open)
@@ -56,6 +55,18 @@ Outcome AirSearch::go_on()
         decltype(m_open)().swap(m_open);
     }
     return outcome;
+}
+
+bool AirSearch::is_same() const
+{
+    // Between two of them the line runs in the same box.
+    Fbox box;
+    box.set(m_to.room, m_to.room);
+    for (const Step& step : m_steps)
+        box.modify(step.place);
+    Fbox level;
+    level.set(m_space->from_grid(box.vMin), m_space->from_grid(box.vMax));
+    return m_space->is_same(level, m_since);
 }
 
 AirSpace::Sight AirSearch::settle(End& end) const
@@ -98,7 +109,7 @@ Outcome AirSearch::look_straight()
 void AirSearch::start()
 {
     m_stage = Stage::Cubes;
-    m_changes = m_space->changes();
+    m_since = m_space->changes();
     m_steps.clear();
     m_places.clear();
     m_open.clear();

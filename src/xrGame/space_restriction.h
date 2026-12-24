@@ -16,11 +16,12 @@ class CSpaceRestrictionManager;
 class CSpaceRestriction
 {
 public:
-    // The lists of those that may not be left and of those that may not be entered.
-    CSpaceRestriction(const CSpaceRestrictionManager& manager, const shared_str& out, const shared_str& in);
+    // Those that may not be left and those that may not be entered.
+    CSpaceRestriction(const CSpaceRestrictionManager& manager, xr_vector<shared_str> out, xr_vector<shared_str> in);
     CSpaceRestriction(const CSpaceRestriction&) = delete;
     ~CSpaceRestriction() { forget(); }
 
+    // As lists, in the order of the names.
     const shared_str& out_restrictions() const { return m_out_restrictions; }
     const shared_str& in_restrictions() const { return m_in_restrictions; }
 
@@ -38,10 +39,10 @@ public:
 
 private:
     const CSpaceRestrictionManager& m_manager;
-    const shared_str m_out_restrictions;
-    const shared_str m_in_restrictions;
     xr_vector<shared_str> m_out;
     xr_vector<shared_str> m_in;
+    const shared_str m_out_restrictions;
+    const shared_str m_in_restrictions;
 
     bool m_all_there{};
     xr_vector<const IRestrictor*> m_out_there;

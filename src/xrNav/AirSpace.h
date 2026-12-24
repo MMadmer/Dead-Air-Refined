@@ -1,14 +1,13 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The air of a level as a body of one size can be in it. It is made in columns, each when somebody first looks there, so
-// that a level nobody flies over costs nothing. Whoever owns the space makes the columns that are asked for and gives them
-// to it between the questions; until one has come its air is unknown.
+// The air of a level as a body of one size can be in it. It is kept in columns (TileStore.h); until one has come its air is
+// unknown.
 #pragma once
 
 #include "AirColumn.h"
+#include "TileStore.h"
 
-#include <atomic>
 #include <optional>
 
 namespace Nav
@@ -32,12 +31,13 @@ public:
         Unknown, // as far as the air is known it is clear
     };
 
-    AirSpace(const Fbox& level, const AirBody& body);
+    // `room` is the memory for the columns, in bytes.
+    AirSpace(const Fbox& level, const AirBody& body, size_t room);
     AirSpace(const AirSpace&) = delete;
 
     const AirBody& body() const { return m_body; }
-    float voxel() const { return m_voxel; } // the side of the smallest cube, in metres
-    s32 size(u32 axis) const { return m_size[axis]; } // in voxels
+    float voxel() const { return m_grid.voxel; } // the side of the smallest cube, in metres
+    s32 size(u32 axis) const { return m_grid.size[axis]; } // in voxels
 
     // ---- Asked from any thread. What is unknown is asked for by asking ----
 
@@ -59,44 +59,45 @@ public:
     // Where the body can be nearest to a place: above it sooner than beside it.
     Room room_at(const Fvector& grid_place) const;
 
-    // Grows when air that was known becomes another.
-    u32 changes() const { return m_changes; }
+    // Grows whenever air somebody may go by has become another.
+    u32 changes() const { return m_columns.changes(); }
+    // Whether the air in a box of the level is still what it was when there had been so many changes.
+    bool is_same(const Fbox& box, u32 since) const;
 
     // ---- The owner's, on the game thread ----
 
-    // The columns somebody has asked for since. They are the owner's to make and to adopt.
-    void take_wanted(xr_vector<u32>& columns);
+    void take_wanted(xr_vector<u32>& columns, const u32 most = u32(-1)) { m_columns.take_wanted(columns, most); }
     // The part of the level a column is made of.
     Fbox box_of(u32 column) const;
     void adopt(u32 column, std::unique_ptr<const AirColumn> air);
-    // The level is another one there. The air stays as it was until its columns are made again.
     void changed(const Fbox& box);
 
     // On any thread, out of the triangles in the column's box.
     std::unique_ptr<const AirColumn> make(u32 column, std::span<const AirTriangle> level) const;
 
-    u32 known() const { return m_known; } // columns
-    size_t memory() const;
+    u32 known() const { return m_columns.known(); }
+    size_t memory() const { return m_columns.memory(); }
 
 private:
-    struct Column
+    // How the level is counted.
+    struct Grid
     {
-        std::unique_ptr<const AirColumn> air;
-        mutable std::atomic<bool> wanted{};
-        bool being_made{};
+        float voxel;
+        Fvector corner;
+        std::array<s32, 3> size;
+
+        Grid(const Fbox& level, const AirBody& body);
+        u32 row() const { return u32(size[0]) / AirColumn::Side; } // columns along x
+        u32 rows() const { return u32(size[2]) / AirColumn::Side; }
+        Fvector corner_of(u32 column) const;
     };
 
     const AirBody m_body;
-    float m_voxel;
-    Fvector m_corner;
-    s32 m_size[3];
-    u32 m_row; // columns along x
-    u32 m_count;
-    std::unique_ptr<Column[]> m_columns;
-    mutable std::atomic<bool> m_wanted{};
-    u32 m_known{};
-    u32 m_changes{};
+    const Grid m_grid;
+    TileStore<std::unique_ptr<const AirColumn>> m_columns;
 
-    void want(const Column& column) const;
+    // Calls `visit` for the columns a box touches while it answers true; whether it did for all.
+    template <typename Visit>
+    bool all_in(const Fbox& box, const Visit& visit) const;
 };
 } // namespace Nav

@@ -73,20 +73,13 @@ IC void stalker_movement_manager_obstacles::remove_query_objects(const Fvector& 
     m_static_obstacles.active_query().remove_objects(position, radius);
 }
 
-void stalker_movement_manager_obstacles::find_way(CGroundRoute& route)
+void stalker_movement_manager_obstacles::begin_way(CGroundRoute& route)
 {
-    if (!psAI_Flags.test(aiObstaclesAvoiding))
-    {
-        inherited::find_way(route);
-        return;
-    }
-
     if (m_last_dest_vertex_id != level_path().dest_vertex_id())
         remove_query_objects(object().Position(), 5.f);
 
     m_last_fail_time = 0;
-
-    m_failed_to_build_path = false;
+    m_way_wanted = EWay::PastObstacles;
 
     m_old_way_leads_there = goes_by_the_way_to(route.question().to);
     if (m_old_way_leads_there)
@@ -96,31 +89,46 @@ void stalker_movement_manager_obstacles::find_way(CGroundRoute& route)
 
     if (!psAI_Flags.test(aiObstaclesAvoidingStatic))
         m_dynamic_obstacles.inactive_query().copy(m_dynamic_obstacles.active_query());
+}
 
-    bool pure_search_found = false;
+bool stalker_movement_manager_obstacles::find_way(CGroundRoute& route, const bool begins)
+{
+    if (!psAI_Flags.test(aiObstaclesAvoiding))
+        return inherited::find_way(route, begins);
 
-    do
+    if (begins)
+        begin_way(route);
+    m_failed_to_build_path = false;
+
+    while (true)
     {
-        if (m_failed_to_build_path)
-            break;
+        const Nav::Outcome outcome = route.search();
+        if (outcome == Nav::Outcome::More)
+            return false;
 
-        if (!route.search() && !pure_search_found)
+        if (outcome == Nav::Outcome::NoWay && m_way_wanted == EWay::PastObstacles)
         {
-            // Once more, as if nothing stood in the way.
             m_static_obstacles.clear();
             m_saved_current_iteration.clear();
             route.forget_unreachable();
-            pure_search_found = route.search();
-            if (!pure_search_found)
-            {
-                m_last_fail_time = Device.dwTimeGlobal;
-                m_failed_to_build_path = true;
-                keep_old(route);
-                Msg("! level path search failed for %s", object().cName().c_str());
-                break;
-            }
+            m_way_wanted = EWay::Straight;
+            continue;
         }
-    } while (!simulate_path_navigation(route));
+        if (outcome == Nav::Outcome::NoWay && m_way_wanted == EWay::Straight)
+        {
+            m_last_fail_time = Device.dwTimeGlobal;
+            m_failed_to_build_path = true;
+            keep_old(route);
+            Msg("! level path search failed for %s", object().cName().c_str());
+            break;
+        }
+        if (m_way_wanted == EWay::Straight)
+            m_way_wanted = EWay::Any;
+
+        if (simulate_path_navigation(route) || m_failed_to_build_path)
+            break;
+    }
 
     m_last_dest_vertex_id = level_path().dest_vertex_id();
+    return true;
 }

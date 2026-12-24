@@ -15,17 +15,28 @@ namespace
 constexpr float FinestCell = .7f;
 // In a corner of a room the surfels of both walls lie in cells next to each other, whatever the body.
 constexpr float CellsOfRadius = 1.6f;
+
+SurfaceGrid surface_grid(const Fbox& level, const float radius)
+{
+    SurfaceGrid grid{level.vMin, std::max(FinestCell, CellsOfRadius * radius), radius};
+    // What the level ends with does not lie on the border of a cell.
+    grid.corner.sub(grid.cell / 2.f);
+    return grid;
+}
+
+std::array<s32, 3> surface_tiles(const Fbox& level, const SurfaceGrid& grid)
+{
+    const float side = float(SurfaceTile::Side) * grid.cell;
+    std::array<s32, 3> size;
+    for (u32 axis = 0; axis < 3; ++axis)
+        size[axis] = s32(std::floor((level.vMax[axis] - grid.corner[axis] + grid.cell / 2.f) / side)) + 1;
+    return size;
+}
 } // namespace
 
 SurfaceSpace::SurfaceSpace(const Fbox& level, const float radius, const size_t room)
-    : m_grid{level.vMin, std::max(FinestCell, CellsOfRadius * radius), radius}, m_room(room)
+    : m_grid(surface_grid(level, radius)), m_size(surface_tiles(level, m_grid)), m_tiles(u32(m_size[0] * m_size[1] * m_size[2]), room)
 {
-    // What the level ends with does not lie on the border of a cell.
-    m_grid.corner.sub(m_grid.cell / 2.f);
-    const float side = float(SurfaceTile::Side) * m_grid.cell;
-    for (u32 axis = 0; axis < 3; ++axis)
-        m_size[axis] = s32(std::floor((level.vMax[axis] - m_grid.corner[axis] + m_grid.cell / 2.f) / side)) + 1;
-    m_tiles = std::make_unique<Tile[]>(count());
 }
 
 u32 SurfaceSpace::tile_at(const SurfaceCell& cell) const
@@ -52,19 +63,10 @@ SurfaceCell SurfaceSpace::first_of(const u32 tile) const
     return {at % m_size[0] * SurfaceTile::Side, row / m_size[2] * SurfaceTile::Side, row % m_size[2] * SurfaceTile::Side};
 }
 
-void SurfaceSpace::want(const Tile& tile) const
-{
-    if (!tile.being_made && !tile.wanted.exchange(true, std::memory_order_relaxed))
-        m_wanted.store(true, std::memory_order_relaxed);
-}
-
 std::shared_ptr<const SurfaceTile> SurfaceSpace::tile(const u32 index) const
 {
-    const Tile& tile = m_tiles[index];
-    tile.looked_at.store(m_time, std::memory_order_relaxed);
-    if (!tile.surfaces)
-        want(tile);
-    return tile.surfaces;
+    const std::shared_ptr<const SurfaceTile>* tile = m_tiles.look(index);
+    return tile ? *tile : nullptr;
 }
 
 bool SurfaceSpace::holds(const Fvector& place, const Fvector& up) const
@@ -92,80 +94,48 @@ bool SurfaceSpace::holds(const Fvector& place, const Fvector& up) const
     return false;
 }
 
-void SurfaceSpace::take_wanted(xr_vector<u32>& tiles)
+void SurfaceSpace::adopt(const u32 tile, std::shared_ptr<const SurfaceTile> surfaces)
 {
-    ++m_time;
-    tiles.clear();
-    if (!m_wanted.exchange(false, std::memory_order_relaxed))
-        return;
-    for (u32 i = 0; i < count(); ++i)
-    {
-        Tile& tile = m_tiles[i];
-        if (tile.being_made || !tile.wanted.exchange(false, std::memory_order_relaxed))
-            continue;
-        tile.being_made = true;
-        tiles.push_back(i);
-    }
+    const size_t memory = surfaces->memory();
+    m_tiles.adopt(tile, std::move(surfaces), memory);
 }
 
-void SurfaceSpace::adopt(const u32 index, std::shared_ptr<const SurfaceTile> surfaces)
+template <typename Visit>
+bool SurfaceSpace::all_in(const Fbox& box, const Visit& visit) const
 {
-    Tile& tile = m_tiles[index];
-    if (tile.surfaces)
+    const auto tile_of = [&](const float place, const u32 axis) {
+        const float side = float(SurfaceTile::Side) * m_grid.cell;
+        return s32(std::clamp(std::floor((place - m_grid.corner[axis]) / side), 0.f, float(m_size[axis] - 1)));
+    };
+    std::array<s32, 3> low, high;
+    for (u32 axis = 0; axis < 3; ++axis)
     {
-        ++m_changes;
-        m_memory -= tile.surfaces->memory();
+        low[axis] = tile_of(box.vMin[axis], axis);
+        high[axis] = tile_of(box.vMax[axis], axis);
     }
-    else
-        m_known.push_back(index);
-    m_memory += surfaces->memory();
-    tile.surfaces = std::move(surfaces);
-    tile.being_made = false;
-    tile.dropped = false;
-    // It has changed while it was being made.
-    if (tile.wanted.load(std::memory_order_relaxed))
-        m_wanted.store(true, std::memory_order_relaxed);
-    make_room(index);
+    for (s32 y = low[1]; y <= high[1]; ++y)
+        for (s32 z = low[2]; z <= high[2]; ++z)
+            for (s32 x = low[0]; x <= high[0]; ++x)
+                if (!visit(u32((y * m_size[2] + z) * m_size[0] + x)))
+                    return false;
+    return true;
 }
 
-// All but the tile that has just come may go.
-void SurfaceSpace::make_room(const u32 kept)
+bool SurfaceSpace::is_same(const Fbox& box, const u32 since) const
 {
-    while (m_memory > m_room && m_known.size() > 1)
-    {
-        const auto oldest = std::ranges::max_element(m_known, {}, [&](const u32 index) {
-            return index == kept ? 0 : m_time - m_tiles[index].looked_at.load(std::memory_order_relaxed) + 1;
-        });
-        Tile& tile = m_tiles[*oldest];
-        m_memory -= tile.surfaces->memory();
-        tile.surfaces.reset();
-        tile.dropped = true;
-        // The level has changed there, and those who go by the old surfaces have not heard of it yet.
-        if (tile.wanted.exchange(false, std::memory_order_relaxed) || tile.being_made)
-            ++m_changes;
-        *oldest = m_known.back();
-        m_known.pop_back();
-    }
+    return all_in(box, [&](const u32 tile) { return m_tiles.is_same(tile, since); });
 }
 
 void SurfaceSpace::changed(const Fbox& box)
 {
-    for (u32 i = 0; i < count(); ++i)
-    {
-        Tile& tile = m_tiles[i];
-        if ((!tile.surfaces && !tile.being_made && !tile.dropped) || !box_of(i).intersect(box))
-            continue;
-        if (tile.dropped)
-        {
-            // It is made again when it is looked at.
-            tile.dropped = false;
-            ++m_changes;
-        }
-        if (tile.surfaces || tile.being_made)
-        {
-            tile.wanted.store(true, std::memory_order_relaxed);
-            m_wanted.store(true, std::memory_order_relaxed);
-        }
-    }
+    // A tile is made of more than what lies in it, and the most of that below.
+    Fbox reached = box;
+    reached.grow(m_grid.corner.x - box_of(0).vMin.x);
+    reached.vMax.y += FallReach;
+    all_in(reached, [&](const u32 tile) {
+        if (box_of(tile).intersect(box))
+            m_tiles.changed(tile);
+        return true;
+    });
 }
 } // namespace Nav
