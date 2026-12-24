@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The distance the actor keeps to the others. A restrictor is a cylinder about him, as high as he stands, that the foot of
-// a character of its type stays out of.
+// The distance the actor keeps to the others. A restrictor is a cylinder about him, as high as he stands, and a character
+// of its type stays out of it by a ball about his middle, twice as wide as he is.
 #include "StdAfx.h"
 #include "PHCharacter.h"
 
@@ -10,6 +10,7 @@
 
 namespace
 {
+constexpr float ball_radius = 2.f, ball_height = 2.5f; // by the radius of a character; the height is over the middle of his foot
 constexpr float push_out = 0.375f; // of the depth, in one step
 constexpr float accepted_depth = 0.05f;
 constexpr float unfelt_depth = 0.01f; // by one that rests
@@ -29,8 +30,10 @@ float CPHCharacter::RestrictorDepth(
     if (u32(type) >= std::size(m_restrictors) || m_contacts.rules.ghost || other.m_contacts.rules.ghost)
         return 0.f;
     const Fvector from = Fvector().sub(m_center, other.m_center).sub(gone);
-    const float over = m_frame.height(from); // of the middle of his foot over the other's
-    if (over > other.m_trunk + other.m_radius || -over > m_height + other.m_radius)
+    const float ball = ball_radius * other.m_radius;
+    const float over = ball_height * other.m_radius - m_frame.height(from); // of the ball over the middle of his foot
+    const float beyond = std::max({0.f, -over, over - m_height});
+    if (beyond >= ball)
         return 0.f;
     away = m_frame.flat(from);
     const float far = away.magnitude();
@@ -38,7 +41,7 @@ float CPHCharacter::RestrictorDepth(
         away = m_frame.forward;
     else
         away.mul(1.f / far);
-    return std::max(0.f, m_restrictors[type] + other.m_radius - far);
+    return std::max(0.f, m_restrictors[type] + _sqrt(_sqr(ball) - _sqr(beyond)) - far);
 }
 
 void CPHCharacter::KeepApart()

@@ -121,6 +121,9 @@ const SurfaceSearch::Below& SurfaceSearch::below(const Node node)
     const Surfel& surfel = surfel_of(node);
     result.known = true;
     result.node = m_floor->node_under(surfel.position + surfel.normal * m_space->radius());
+    // The nodes end before a wall: it is where the ground before it is.
+    if (result.node == SurfaceFloor::None)
+        result.node = m_floor->node_under(surfel.position + surfel.normal * (m_space->radius() + m_floor->cell()));
     if (result.node == SurfaceFloor::None)
     {
         result.open = true;
@@ -485,11 +488,13 @@ size_t SurfaceSearch::draw_surface(const std::span<const u32> way, size_t at)
         const Node beside = m_steps[way[next]].node;
         if (const Fvector* bend = bend_between(from, beside))
         {
-            // Over the edge the body leans out between the ways to it and on from it.
+            // Over the edge the body leans out between the ways to it and on from it, and between the two surfaces where one
+            // of them begins at the edge.
             const Surfel &before = surfel_of(from), &after = surfel_of(beside);
-            Fvector out = (*bend - before.position).normalize_safe() + (*bend - after.position).normalize_safe();
-            if (out.magnitude() < EPS_L)
-                out = before.normal + after.normal;
+            const Fvector there = *bend - before.position, back = *bend - after.position;
+            Fvector out = before.normal + after.normal;
+            if (std::min(there.magnitude(), back.magnitude()) > .1f * m_space->radius() || out.magnitude() < EPS_L)
+                out = Fvector(there).normalize_safe() + Fvector(back).normalize_safe();
             put(*bend, out.normalize_safe(), from, Locomotion::Surface);
         }
         else

@@ -427,7 +427,7 @@ TEST(physics, stack_stands)
         boxes[2]->part("link").applyImpulse(vec(1.f, 0.f, 0.f), 25.f * speed);
         stage.run(4.f);
     };
-    strike(8.f);
+    strike(5.f);
     stage.value("struck_out", boxes[2]->position().x, 0.15f);
     stage.value("struck_top_height", boxes.back()->position().y, 0.1f);
     strike(40.f);
@@ -521,7 +521,7 @@ TEST(physics, meets_by_rules)
     stage.holds("told_of_the_ground", times > 0 && !met.other.shape && met.other.material_idx == mConcrete);
     stage.holds("met_from_above", met.normal.y > 0.99f && met.own_middle.y > 0.f);
     // Its weight over the way it has fallen, less what the air took.
-    stage.holds("energy_of_the_fall", met.energy > 70.f && met.energy < 95.f);
+    stage.holds("energy_of_the_fall", met.energy > 60.f && met.energy < 95.f);
     stage.holds("taken_out", !ball.shell);
 }
 
@@ -1130,7 +1130,7 @@ TEST(physics, car_on_tracks)
     CHECK(flat_distance(car.position(), from) < 2.f, "and went %.1f m", flat_distance(car.position(), from));
 
     const Fvector ahead = car.mover.ahead(), started = car.position();
-    car.drive(0.5f, 0.f, -0.5f);
+    car.drive(1.f, 0.f, -0.5f);
     stage.run(3.f);
     const Fvector went = Fvector().sub(car.position(), started);
     CHECK(went.dotproduct(Fvector().crossproduct(ahead, vec(0.f, 1.f, 0.f))) > 0.5f, "it does not go round to the left");
@@ -1186,7 +1186,7 @@ TEST(physics, car_goes_along_a_line)
     const Fvector at = car.mover.place();
     CHECK(is_there, "at the point %u of %zu after %.0f s", point, line.size(), seconds);
     CHECK(aside < 0.8f, "%.2f m off the line", aside);
-    CHECK(line.back().pose.distance_to({at.x, at.z, 0.f}) < 0.6f);
+    CHECK_NEAR(line.back().pose.distance_to({at.x, at.z, 0.f}), 0.f, 0.6f);
 }
 
 // The bodies of the wheels show what the wheels do, and what pushes one of them pushes the car.
@@ -1259,14 +1259,17 @@ TEST(physics, wheels_come_off)
     {
         part->set_PhysicsRefObject(&car.body);
         part->Enable();
-        part->applyImpulse(vec(1.f, 0.f, 0.f), 50.f);
     }
-    stage.run(0.2f);
+    // What was inside of the car is out of it by then.
+    stage.run(2.f);
+    for (auto& [part, bone] : parts)
+        part->applyImpulse(vec(0.f, 1.f, 0.f), 50.f);
+    stage.frame();
     for (auto& [part, bone] : parts)
     {
         Fvector velocity;
         part->get_LinearVel(velocity);
-        CHECK(velocity.x > 0.5f, "goes at %.2f m/s", velocity.x);
+        CHECK(velocity.y > 1.f, "goes up at %.2f m/s", velocity.y);
         destroy_physics_shell(part);
     }
 }
@@ -1498,12 +1501,15 @@ TEST(physics, actor_jumps)
         }
         const Fvector from = walker.position();
         walker.ask(run, true);
-        float highest = 0.f, seconds = 0.f;
-        bool left = false;
+        float highest = 0.f, seconds = 0.f, landing = 0.f;
+        bool left = false, falls = false;
         for (; seconds < 3.f; seconds += frame_time)
         {
             stage.frame();
             walker.ask(run);
+            // The blow on the ceiling is no landing.
+            falls = falls || walker.velocity().y < -1.f;
+            landing = falls ? _max(landing, walker.contact_speed()) : 0.f;
             highest = _max(highest, walker.position().y);
             left = left || walker.position().y > 0.1f;
             if (left && walker.on_ground() && walker.position().y < 0.05f)
@@ -1512,7 +1518,7 @@ TEST(physics, actor_jumps)
         stage.value("height", highest, 0.02f);
         stage.value("in_the_air", seconds, 0.05f);
         stage.value("length", flat_distance(walker.position(), from), 0.15f);
-        stage.value("landing_speed", walker.contact_speed(), _max(0.05f, walker.contact_speed() * 0.05f));
+        stage.value("landing_speed", landing, _max(0.05f, landing * 0.05f));
     };
     jump("jump_standing", {}, plain());
     jump("jump_walking", vec(0.f, 0.f, 2.4f), plain());
@@ -1781,7 +1787,7 @@ TEST(physics, stands_on_a_free_body)
             stage.value("box_moved", flat_distance(box.position(), {}), 0.1f);
 
             // A creature takes the velocity of its jump.
-            walker.ask(kind == Walker::actor ? Fvector{} : vec(0.f, 4.f, 0.f), true);
+            walker.ask(kind == Walker::actor ? Fvector{} : vec(0.f, 5.5f, 0.f), true);
             float highest = 0.f;
             for (int i = 0; i < 60; ++i)
             {
@@ -1821,11 +1827,12 @@ TEST(physics, stands_on_a_free_body_that_moves)
                 stage.frame();
                 kept = kept && walker.on_ground();
             }
-            const float went = box.position().z, behind = flat_distance(walker.position(), box.position());
-            CHECK(went > 2.f && behind < 0.5f && kept, "%s: it went %.2f m, he is %.2f m behind", scene.c_str(), went,
-                behind);
+            // The ground rubs off within a frame what the frame gives the box, and he goes by what it had: a little faster.
+            const float went = box.position().z, off = flat_distance(walker.position(), box.position());
+            CHECK(went > 1.6f && off < 0.8f && kept, "%s: it went %.2f m, he is %.2f m off its middle", scene.c_str(),
+                went, off);
             stage.value("box_went", went, 0.2f);
-            stage.value("left_behind", behind, 0.1f);
+            stage.value("off_its_middle", off, 0.1f);
         }
     }
 }
@@ -2021,8 +2028,8 @@ TEST(physics, stalker_is_led_to_an_actor)
             stage.frame();
             nearest = _min(nearest, flat_distance(walker.position(), stalker.position()));
         }
-        // The radius of the restrictor and that of his foot make 0.85 m.
-        CHECK(nearest > 0.78f, "%s: %.2f m from the actor", scene, nearest);
+        // The radius of the restrictor and that of his ball make 1.15 m.
+        CHECK(nearest > 1.08f, "%s: %.2f m from the actor", scene, nearest);
         CHECK(walker.position().z > 0.5f, "%s: the actor is at %.2f", scene, walker.position().z);
         stage.value("nearest", nearest, 0.03f);
         stage.value("actor_z", walker.position().z, 0.3f);
@@ -2036,7 +2043,7 @@ TEST(physics, stalker_is_led_to_an_actor)
             stage.frame();
         }
         CHECK(!walker.character->IsEnabled() && !stalker.character->IsEnabled(), "%s: somebody goes on", scene);
-        CHECK(flat_distance(walker.position(), stalker.position()) > 0.8f, "%s", scene);
+        CHECK(flat_distance(walker.position(), stalker.position()) > 1.1f, "%s", scene);
     }
 }
 

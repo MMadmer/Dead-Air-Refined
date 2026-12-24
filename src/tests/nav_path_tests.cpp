@@ -176,7 +176,8 @@ TEST(nav, a_body_leans_from_one_way_up_to_the_next)
     u32 point = 0;
     const auto mode_after = [&](const float distance) {
         point = 0;
-        return Nav::target_of(Nav::advance(path, path.front().position, point, distance), path, point, 1.f).mode;
+        const Nav::Step step = Nav::advance(path, path.front().position, point, distance);
+        return Nav::target_of(step, path, point, 1.f).mode;
     };
     CHECK(mode_after(1.f) == Locomotion::Walk && mode_after(3.f) == Locomotion::Surface && mode_after(5.f) == Locomotion::Forced);
 }

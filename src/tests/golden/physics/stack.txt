@@ -1,8 +1,8 @@
-top_height                           1.7946 +- 0.0400
-top_drift                            0.0005 +- 0.1000
+top_height                           1.7985 +- 0.0400
+top_drift                            0.0020 +- 0.1000
 top_speed                            0.0000 +- 0.0500
 asleep                               1.0000 +- 0.0000
-struck_out                           0.1436 +- 0.1500
-struck_top_height                    1.7940 +- 0.1000
+struck_out                           0.1411 +- 0.1500
+struck_top_height                    1.7858 +- 0.1000
 struck_top_fell                      1.0000 +- 0.0000
-trace c13853767438f3e0
+trace babe1449920be7f6

@@ -348,7 +348,7 @@ TEST(creature_kind, a_mistake_in_a_move_or_a_habit_changes_nothing)
         {"on.birthday", "once eat"},
         {"on.scared", "twice look_around"},
         {"mind", "philosopher"},
-        {"part.wings", "on"},
+        {"part.antlers", "on"},
         {"drive", "walk, teleport"},
         {"drive", ""},
         {"sense.sight", "sharp"},

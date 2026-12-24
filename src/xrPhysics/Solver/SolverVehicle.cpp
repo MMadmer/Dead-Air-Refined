@@ -205,16 +205,20 @@ public:
 
     xr_vector<Rim> rims;
 
+    bool turns() const
+    {
+        constexpr float still = 0.05f; // m/s
+        return std::ranges::any_of(
+            rims, [](const Rim& rim) { return _abs(rim.speed) > still || (rim.pull > 0.f && rim.aim != 0.f); });
+    }
+
     JPH::Ref<JPH::VehicleControllerSettings> GetSettings() const override { return nullptr; }
 
 private:
     const JPH::Body& body() const { return *mConstraint.GetVehicleBody(); }
 
     JPH::Wheel* ConstructWheel(const JPH::WheelSettings& settings) const override { return new Tyre(settings); }
-    bool AllowSleep() const override
-    {
-        return std::ranges::all_of(rims, [](const Rim& rim) { return rim.pull <= 0.f || rim.aim == 0.f; });
-    }
+    bool AllowSleep() const override { return true; } // the world asks `turns`
 
     void PreCollide(float step, JPH::PhysicsSystem&) override
     {
@@ -509,6 +513,7 @@ Vehicle::Inside::~Inside()
     world.system.RemoveStepListener(vehicle);
     world.system.RemoveConstraint(vehicle);
     --record.joints;
+    record.driven = false;
     for (const Shown& wheel : wheels)
         if (wheel.body != BodyId::none)
             world.body(wheel.body).SetCollideKinematicVsNonDynamic(false);
@@ -597,6 +602,7 @@ void Vehicle::end_step()
 {
     Inside& in = *m_inside;
     const bool goes = in.body.IsActive();
+    in.record.driven = goes && in.drive->turns();
     if (!std::exchange(in.went, goes) && !goes)
         return;
     for (Inside::Shown& wheel : in.wheels)

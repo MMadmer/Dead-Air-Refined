@@ -21,6 +21,7 @@ constexpr float bearing_mass = 4.f; // a free body that bears a character has so
 constexpr float head_edge = 0.02f; // a contact so far under the ball of the head is one of it
 constexpr float parted = 1.f; // m/s away from a free body, that the two are no longer together with
 constexpr u32 hold_passes = 8;
+constexpr float standing_grip = 4.f; // of one who wants to stay
 
 bool has_flag(const SGameMtl* material, u32 flag) { return material && material->Flags.test(flag); }
 
@@ -61,6 +62,10 @@ void CPHCharacter::LookAround()
     if (!m_contacts.rules.ghost)
         m_walker->look();
     FindContacts();
+    // It does not rub against a free body before the solver has told of their blow: that would turn the body under it.
+    for (Contact& contact : m_held)
+        if (contact.loose)
+            contact.friction = 0.f;
 }
 
 CPHCharacter::Zone CPHCharacter::ZoneOf(const Fvector& point) const
@@ -244,6 +249,7 @@ void CPHCharacter::Judge()
     if (m_held.empty())
         return;
     m_contact = true;
+    m_met_control |= m_lost_control; // in the same step as the blow of it
     const bool head = std::ranges::any_of(m_held, [](const Contact& c) { return c.zone == Zone::head; });
     for (const Contact& contact : m_held)
     {
@@ -271,11 +277,11 @@ void CPHCharacter::Judge()
             m_wall_found |= IsActor() || contact.other != Other::character;
         }
 
-        const bool slides = slope > 0.f && slope <= M_SQRT1_2;
+        const bool slides = slope > 0.f && slope <= (Slips() ? M_SQRT1_2 : steepest_way);
         if (climbs || contact.zone == Zone::head || (m_control && !slides))
             contact.friction = 0.f;
         else
-            contact.friction *= m_friction;
+            contact.friction *= m_control || Slips() ? m_friction : m_friction * standing_grip;
         // A fall pressed against a wall is braked by it, under the will of the character too.
         if (!m_on_ground && !foot && contact.other == Other::level)
             if (const SGameMtl* const material = GMLib.GetMaterialByIdx(contact.material))

@@ -241,7 +241,9 @@ TEST(relations, who_leaves_the_game_leaves_no_relations)
 
 TEST(relations, a_config_with_mistakes_is_read_as_far_as_it_goes)
 {
-    tests::set_settings(R"([game_relations]
+    tests::set_settings(R"([story_ids]
+[spawn_story_ids]
+[game_relations]
 communities = actor, 0, stalker, 1, bandit, 2, half
 rating = novice, 100, master, 200
 [communities_relations]

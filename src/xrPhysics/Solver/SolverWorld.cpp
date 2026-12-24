@@ -136,7 +136,8 @@ void slow_and_rest(JPH::Body& body, Record& record)
 
     if (!record.stirred)
     {
-        const bool rests = record.rest.update(place_of(body), to_engine(velocity), to_engine(turning));
+        const bool rests =
+            record.rest.update(middle_place_of(body), to_engine(velocity), to_engine(turning)) && !record.driven;
         if (rests != body.GetAllowSleeping())
             body.SetAllowSleeping(rests);
     }
@@ -294,7 +295,7 @@ void World::Inside::begin_step()
         {
             body.SetAllowSleeping(false);
             record.rest.restart(
-                place_of(body), to_engine(body.GetLinearVelocity()), to_engine(body.GetAngularVelocity()));
+                middle_place_of(body), to_engine(body.GetLinearVelocity()), to_engine(body.GetAngularVelocity()));
         }
         record.held_at = 0;
         if (body.IsDynamic())

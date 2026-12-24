@@ -37,7 +37,7 @@ SEEDS(save_extension)
     chunks[1].version = 2;
     chunks[1].payload.assign(300, 1);
     xr_vector<u8> file;
-    if (SaveExtensionContainer::build({}, chunks, file))
+    if (SaveExtensionContainer::build({.scop = {.present = true}}, chunks, file))
         seeds.add(fuzz::Bytes(file));
 }
 

@@ -38,6 +38,7 @@ class CPHJoint : public CPhysicsJoint
     CPHElementShape* pFirstShape{};
     CPHShell* pShell{};
     Solver::JointId m_joint{Solver::JointId::none};
+    bool m_from_world{}; // its first element was fixed when it was joined: its angles go the other way, whatever became of it
     CPhysicsJoint** m_back_ref{};
     CPHJointDestroyInfo* m_destroy_info{};
     xr_vector<SPHAxis> axes;

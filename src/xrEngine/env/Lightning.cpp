@@ -77,13 +77,14 @@ void RollPulses(RandomStream& dice, Discharge& now)
 // stays there -, and a few kilometres along the deck from there, bent aside in the middle.
 void RollDeck(RandomStream& dice, const Storm& storm, Discharge& now)
 {
-    const Fvector3& dir = now.direction;
+    const Fvector3 dir = now.direction;
     const float height = storm.cloud_base + storm.cloud_thickness * (now.hidden ? 0.4f : 0.12f);
     const float range = clampr((height - storm.eye.y) / std::max(dir.y, 0.08f), 0.f, farthest_cloud);
     const float heading = dice.randF(PI_MUL_2), length = dice.randF(1500.f, 4500.f), bend = dice.randFs(0.35f);
     const Fvector3 along{_sin(heading), 0.f, _cos(heading)}, side{along.z, 0.f, -along.x};
     auto& [start, middle, end] = now.deck;
     start.set(storm.eye.x + dir.x * range, height, storm.eye.z + dir.z * range);
+    now.direction.sub(start, storm.eye).normalize(); // the clouds end before the horizon: a low way meets them higher
     middle.mad(start, along, length * 0.5f).mad(side, length * bend);
     middle.y += storm.cloud_thickness * 0.12f;
     end.mad(start, along, length);

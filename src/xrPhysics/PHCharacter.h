@@ -250,7 +250,10 @@ private:
     Fvector Will() const; // its acceleration along what it stands on
     Fvector Weight() const;
     Fvector Limited(const Fvector& velocity) const;
+    static constexpr float steepest_way = 0.56f; // the cosine of the steepest slope it climbs
     float StepHeight() const;
+    bool GroundRises(const Fvector& way) const;
+    bool Slips() const;
     bool EndStep(); // false once it is to stop
 
     // PHCharacterCling.cpp

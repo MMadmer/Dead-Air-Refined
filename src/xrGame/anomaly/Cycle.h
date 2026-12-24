@@ -57,7 +57,10 @@ struct Slice
 
     constexpr bool has(u32 moment) const { return from <= moment && moment < till; }
     // An empty one is the moment it stands at.
-    constexpr bool meets(u32 begin, u32 end) const { return from < end && (begin < till || begin <= from); }
+    constexpr bool meets(u32 begin, u32 end) const 
+    {
+        return begin < end && from < end && (begin < till || begin <= from);
+    }
 };
 
 // The next phase is entered by who runs the clock, and not always at once: till then the time of a phase that is over

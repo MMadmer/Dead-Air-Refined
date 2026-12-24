@@ -66,7 +66,7 @@ TEST(world, the_index_of_an_archive_goes_with_the_archive)
     std::ofstream(folder / "vfs-index-00000004.cache") << "?";
     std::ofstream(folder / "user.ltx") << "vfs-index-";
 
-    CLocatorAPI::delete_orphan_indices(folder.string().c_str());
+    CLocatorAPI::delete_orphan_indices((folder / "").string().c_str());
 
     CHECK(fs::exists(folder / "vfs-index-00000001.cache"));
     CHECK(!fs::exists(folder / "vfs-index-00000002.cache"));

@@ -282,7 +282,7 @@ TEST(render, a_leaf_is_drawn_within_its_distance)
     tests::Random random{0xD157};
     for (u32 round = 0; round < 400; ++round)
     {
-        LeafGroup group = leaves_around(random, {}, LeafGroup::Size);
+        LeafGroup group = leaves_around(random, Fvector{}, LeafGroup::Size);
         group.drawn = u64(random.below(~0u)) << 32 | random.below(~0u);
         const LeafDistance distance{{random(-80.f, 80.f), 0.f, random(-80.f, 80.f)}, random(0.5f, 1.5f), random(0.0001f, 0.002f)};
         const u64 verdict = group.measure(distance);

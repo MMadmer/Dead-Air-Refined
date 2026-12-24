@@ -76,7 +76,7 @@ TEST(output, the_first_of_several_targets_is_converted)
     std::string out;
     CHECK(wrapped("struct v2p { float4 factor : COLOR0; };\nstruct _out\n{\n\tfloat4\tlow\t: SV_Target0;\n\tfloat4\thigh\t: SV_Target1;\n};\n"
                   "_out main(v2p I)\n{\n\t_out o;\n\to.low = I.factor;\n\to.high = o.low / 7;\n\treturn o;\n}\n", out), "the original's dome");
-    CHECK(has(out, "_out da_display_main(v2p I); _out main(v2p I) { _out da_display_out = da_display_main(I); "
+    CHECK(has(out, "_out da_display_main(v2p I); \n_out main(v2p I) { _out da_display_out = da_display_main(I); "
                    "da_display_out.low = da_scene_output(da_display_out.low); return da_display_out; } _out da_display_main(v2p I)\n{"),
         "%s", out.c_str());
 

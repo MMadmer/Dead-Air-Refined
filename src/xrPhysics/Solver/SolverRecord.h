@@ -21,6 +21,7 @@ struct Record
     Air air;
     RestTest rest;
     bool told{}; // a led body: lead was called since the last step
+    bool driven{}; // its wheels turn or are to turn: it does not rest
     JPH::Vec3 fall{JPH::Vec3::sZero()}; // of a carried body: what its own weight gave it for the step
     // Something outside of the step touched the body, or it woke in one: it begins to rest anew. Set by any thread.
     std::atomic<bool> stirred{true};

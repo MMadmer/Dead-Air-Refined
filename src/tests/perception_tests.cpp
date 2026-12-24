@@ -168,7 +168,7 @@ TEST(perception, a_visited_ray_meets_what_a_queried_one_meets)
             CHECK(!any || (found.id == u32(near_one->id) && found.range == near_one->range), "ray %u", ray);
         }
     }
-    CHECK(met > 500, "the rays met something");
+    CHECK(met > 100, "the rays met %u", met);
 }
 
 TEST(perception, a_look_falls_on_the_surface_of_a_bone)

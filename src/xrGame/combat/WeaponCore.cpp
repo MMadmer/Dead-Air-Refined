@@ -27,7 +27,7 @@ Line WeaponCore::line_of_shot() const
     const float back = std::min(m_clock.age() / m_dt, 1.f);
     Line line;
     line.position.lerp(m_line.position, m_last_line.position, back);
-    line.direction.lerp(m_line.direction, m_last_line.direction, back).normalize_safe(m_line.direction);
+    line.direction.lerp(m_line.direction, m_last_line.direction, back).normalize_safe();
     return line;
 }
 

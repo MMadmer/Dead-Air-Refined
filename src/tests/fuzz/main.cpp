@@ -16,9 +16,6 @@
 #include <format>
 #include <fstream>
 
-#include <windows.h>
-#include <DbgHelp.h>
-
 namespace
 {
 const fuzz::Target* g_target;
@@ -62,8 +59,6 @@ extern "C" int LLVMFuzzerInitialize(int* argc, char*** argv)
         std::exit(2);
     }
 
-    // The symbols stay loaded: the engine opens them for every call stack it tells, a third of a second each.
-    SymInitialize(GetCurrentProcess(), nullptr, TRUE);
     // A text too long for its buffer ends the process past every handler unless the runtime is told of one.
     _set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*, unsigned, uintptr_t) { std::abort(); });
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);

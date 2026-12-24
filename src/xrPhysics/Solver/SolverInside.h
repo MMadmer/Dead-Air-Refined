@@ -81,6 +81,11 @@ private:
 
 inline JPH::BodyID body_id(BodyId id) { return JPH::BodyID(u32(id)); }
 inline Fmatrix place_of(const JPH::Body& body) { return to_engine(body.GetPosition(), body.GetRotation()); }
+// Of what is hung by its edge the origin stays where it is.
+inline Fmatrix middle_place_of(const JPH::Body& body)
+{
+    return to_engine(body.GetCenterOfMassPosition(), body.GetRotation());
+}
 inline float mass_of(const JPH::Body& body)
 {
     return body.IsStatic() ? 0.f : 1.f / body.GetMotionProperties()->GetInverseMassUnchecked();

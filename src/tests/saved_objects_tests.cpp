@@ -39,7 +39,9 @@ void start()
         tests::make_evaluation_functions();
         tests::start_file_system();
         g_object_factory = xr_new<CObjectFactory>();
-        tests::set_settings(R"([a_zone]
+        tests::set_settings(R"([story_ids]
+[spawn_story_ids]
+[a_zone]
 class = SPACE_RS
 [an_anomaly]
 class = Z_MBALD
@@ -256,7 +258,7 @@ TEST(saved_objects, records_of_components_survive_a_file)
         }
         xr_vector<u8> file;
         SaveExtensionContainer::Container read;
-        CHECK(SaveExtensionContainer::build({}, chunks, file));
+        CHECK(SaveExtensionContainer::build({.scop = {.present = true}}, chunks, file));
         CHECK(SaveExtensionContainer::load_detached(file, read) == SaveExtensionContainer::LoadResult::Valid);
         clear();
         stage(read.chunks);

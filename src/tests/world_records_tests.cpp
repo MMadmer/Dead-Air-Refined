@@ -67,6 +67,8 @@ struct Installation
             << "$game_scripts$ = true| false| $game_data$| scripts\\| *.script\r\n"
             << "$logs$ = false| false| $app_data_root$| logs\\\r\n"
             << "$game_saves$ = false| false| $app_data_root$| savedgames\\\r\n";
+        // A script that misses the game around it fails, as it would in the game with this switch, and the test goes on.
+        xrDebug::Initialize("-silent_error_mode");
         FS._initialize(config.c_str());
 
         const auto settings = [](pcstr name)
@@ -90,8 +92,6 @@ struct Installation
         pSettingsGrizzly = settings(GRIZZLY_INI_FILE);
         pGameIni = settings("game.ltx");
         Console = xr_new<CConsole>();
-        // A script that misses the game around it fails, as it would in the game with this switch, and the test goes on.
-        xrDebug::Initialize("-silent_error_mode");
         ai();
         if (!GEnv.ScriptEngine)
             return;
@@ -167,6 +167,7 @@ struct SavedWorld
         xr_vector<u8> payload;
         if (!read_payload(name, payload))
             return tests::skip("the installation has no such save"), false;
+        forget_the_last_world();
         IReader source(payload.data(), payload.size());
         registry.load(source);
         join();
@@ -176,12 +177,19 @@ struct SavedWorld
     // The same, every object on its own.
     void read_one_by_one(xr_vector<u8>& payload)
     {
+        forget_the_last_world();
         IReader source(payload.data(), payload.size());
         source.find_chunk(OBJECT_CHUNK_DATA);
         for (u32 left = source.r_u32(); left; --left)
             if (CSE_ALifeDynamicObject* object = CALifeObjectRegistry::get_object(source))
                 registry.add(object);
         join();
+    }
+
+    // The game starts its scripts anew for every world; here they would write of an object what another world said of its id.
+    static void forget_the_last_world()
+    {
+        CHECK(!luaL_dostring(GEnv.ScriptEngine->lua(), "db.offline_objects = {}"));
     }
 
     void join()

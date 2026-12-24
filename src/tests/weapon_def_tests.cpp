@@ -77,7 +77,7 @@ silencer_light_range = 2
 [test_mount_near]
 scope_name = test_scope_near
 scope_x = 10
-scope_hide_bones = Rail Sight, cap
+scope_hide_bones = Rail, Sight, cap
 scope_show_bones =
 
 [test_mount_far]

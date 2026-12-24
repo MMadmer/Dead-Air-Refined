@@ -32,8 +32,8 @@ using tests::BoxedLevel, tests::Crawler, tests::find_way, tests::make_wanted, te
 constexpr Fvector UpThere{0.f, 1.f, 0.f};
 // The surfaces are made with four fifths of a body: what is held to them is a hair thinner.
 constexpr float OnLink = .79f;
-// Over an edge the body leans before it is there.
-constexpr float OnLine = .6f;
+// Over an edge the body leans before it is there, most of all where the edges of a level are uneven.
+constexpr float OnLine = .6f, OnUnevenLine = .15f;
 
 bool is_free(const Source& level, const Fvector& from, const Fvector& to, const float radius)
 {
@@ -201,7 +201,7 @@ Surfaces surfaces_of(BoxedLevel& town)
 }
 
 // Whether a body gets along what of a line leads over surfaces; the ground is the matter of its nodes.
-bool is_way(const Source& level, const xr_vector<Nav::PathPoint>& line, const float radius)
+bool is_way(const Source& level, const xr_vector<Nav::PathPoint>& line, const float radius, const float share = OnLine)
 {
     constexpr u32 pieces = 8;
     for (u32 i = 0; i + 1 < line.size(); ++i)
@@ -214,7 +214,7 @@ bool is_way(const Source& level, const xr_vector<Nav::PathPoint>& line, const fl
             return place + Nav::up_at(line, i, place) * radius;
         };
         for (u32 piece = 0; piece < pieces; ++piece)
-            if (!is_free(level, middle(piece), middle(piece + 1), OnLine * radius))
+            if (!is_free(level, middle(piece), middle(piece + 1), share * radius))
                 return false;
     }
     return true;
@@ -288,7 +288,7 @@ TEST(nav_surface, a_house_is_climbed_to_its_roof)
 {
     BoxedLevel town;
     town.ground();
-    town.building({-3.2f, 0.f, -2.9f}, {3.1f, 5.3f, 3.3f});
+    town.building({-3.2f, -1.f, -2.9f}, {3.1f, 5.3f, 3.3f});
     const Surfaces surfaces = surfaces_of(town);
     const std::optional<Spot> ground = surfaces.nearest({10.f, 0.f, 0.f}, UpThere);
     CHECK(ground.has_value());
@@ -649,7 +649,7 @@ TEST(nav_surface, the_levels_of_the_game_are_climbed)
                 continue;
             ++found;
             points += line.size();
-            CHECK(is_way(game.level, line, Crawler), "%s: no room on the way to %.2f %.2f %.2f", name, VPUSH(surfel.position));
+            CHECK(is_way(game.level, line, Crawler, OnUnevenLine), "%s: no room on the way to %.2f %.2f %.2f", name, VPUSH(surfel.position));
         }
         CHECK(!asked || found, "%s: none of %u ways up was found", name, asked);
         printf("        %s: a tile in %.1f ms, %zu KB; %u links; %u surfels on the ground; reached from there %u up, %u down, %u on walls;"

@@ -544,8 +544,9 @@ TEST(sound, catalog_keeps_what_the_files_say)
 
     const auto folder = std::filesystem::temp_directory_path() / "grizzly_sound_tests";
     std::filesystem::create_directories(folder);
-    const std::string kept = (folder / "sounds.bin").string();
-    std::filesystem::remove(kept);
+    std::string kept = (folder / "sounds.bin").string();
+    xr_strlwr(kept.data()); // as the file system knows its files
+    FS.file_delete(kept.c_str());
 
     std::vector<SoundHeader> told(files.size());
     {
@@ -588,7 +589,7 @@ TEST(sound, catalog_keeps_what_the_files_say)
         catalog.close();
     }
     // Nobody names a sound, and still all are read, a few at a time, and written when the time has come.
-    std::filesystem::remove(kept);
+    FS.file_delete(kept.c_str());
     {
         const bool on_the_spot = std::exchange(SoundJob::on_the_spot, true);
         string_path sounds;
@@ -603,7 +604,7 @@ TEST(sound, catalog_keeps_what_the_files_say)
         CHECK(std::filesystem::exists(kept));
 
         // What is learnt every now and then does not put the writing off for good.
-        std::filesystem::remove(kept);
+        FS.file_delete(kept.c_str());
         for (u32 i = 0; i < 14; ++i)
         {
             catalog.learn(files[0].c_str(), { .loudness = -float(i) });

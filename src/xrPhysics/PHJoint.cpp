@@ -107,7 +107,7 @@ CPHJoint::SolverAxis CPHJoint::solver_axis(u32 axis) const
     case slider:
     {
         // It slides the other way when nothing but the world holds it.
-        const float aim = pFirst_element->isFixed() ? -1.f : 1.f;
+        const float aim = m_from_world ? -1.f : 1.f;
         return axis == 0 ? SolverAxis{0, aim, 1.f} : SolverAxis{1, aim, -aim};
     }
     case ball: break;
@@ -182,7 +182,7 @@ void CPHJoint::GetAxisDirDynamic(int num, Fvector& axis)
     const SolverAxis place = solver_axis(num);
     // The world has no axis of its own: what it holds is told of by the axis turned over.
     const bool given = num != 1 || (eType != hinge2 && eType != full_control);
-    const bool over = eType == slider || (given && pFirst_element->isFixed());
+    const bool over = eType == slider || (given && m_from_world);
     axis.mul(ph_world->Bodies().direction(m_joint, place.number), over ? -place.aim : place.aim);
 }
 
@@ -272,9 +272,10 @@ void CPHJoint::RunSimulation()
     // An element has no body in a world that is full.
     if (joined() || pFirst_element->body() == Solver::BodyId::none || pSecond_element->body() == Solver::BodyId::none)
         return;
+    m_from_world = pFirst_element->isFixed();
     if (eType == slider)
         for (SPHAxis& axis : axes)
-            axis.vs = pFirst_element->isFixed() ? vs_second : vs_first;
+            axis.vs = m_from_world ? vs_second : vs_first;
     std::array<Fvector, Solver::JointDesc::most_axes> directions{};
     for (u32 axis = 0; axis < used_axes(); ++axis)
     {
@@ -358,7 +359,7 @@ float CPHJoint::GetAxisAngle(int axis_num)
         return 0.f;
     const SolverAxis place = solver_axis(axis_num);
     const float angle = ph_world->Bodies().position(m_joint, place.number) * place.sense;
-    return eType == hinge && pFirst_element->isFixed() ? -angle : angle;
+    return eType == hinge && m_from_world ? -angle : angle;
 }
 
 float CPHJoint::GetAxisAngleRate(int axis_num)
@@ -368,7 +369,7 @@ float CPHJoint::GetAxisAngleRate(int axis_num)
         return 0.f;
     const SolverAxis place = solver_axis(axis_num);
     const float rate = ph_world->Bodies().speed(m_joint, place.number) * place.sense;
-    return eType == hinge && pFirst_element->isFixed() ? -rate : rate;
+    return eType == hinge && m_from_world ? -rate : rate;
 }
 
 void CPHJoint::SetForceAndVelocity(const float force, const float velocity, const int axis_num)

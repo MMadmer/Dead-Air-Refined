@@ -1,4 +1,4 @@
-circle                              15.3507 +- 1.5351
-speed                                6.0179 +- 0.4000
-lean                                 0.2894 +- 2.0000
-trace eca5b8069943a2ce
+circle                              15.3981 +- 1.5398
+speed                                6.0387 +- 0.4000
+lean                                 0.0000 +- 2.0000
+trace c6fd142ee97a7b45

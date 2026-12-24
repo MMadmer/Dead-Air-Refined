@@ -3,18 +3,12 @@
 //
 // The picture of the occluders (docs/dead-air/VULKAN_RENDERER.md, "Occluders") against rays through every triangle: nothing
 // that can be seen is called hidden, and a wall hides what stands behind it. The bench draws a town and asks about boxes in
-// it; it compiles against the released engine as well, for the numbers of its raster.
+// it.
 #include "xrCore/xrCore.h"
 
-#if __has_include("Layers/Vulkan/Render/OcclusionBuffer.h")
 #include "Layers/Vulkan/Render/OcclusionBuffer.h"
 
 #include "xrCore/Threading/TaskManager.hpp"
-#else
-#include "Layers/Vulkan/Render/occRasterizer.h"
-#include "xrCDB/Frustum.h"
-#include "xrCDB/xrCDB.h"
-#endif
 
 #include "check.h"
 
@@ -98,7 +92,6 @@ Occluders town(const u32 houses_a_side)
 }
 } // namespace
 
-#if __has_include("Layers/Vulkan/Render/OcclusionBuffer.h")
 using xray::render::OcclusionBuffer;
 using xray::render::OcclusionMesh;
 using xray::render::screen_of;
@@ -376,7 +369,7 @@ TEST(occlusion, a_gap_narrower_than_a_pixel_is_seen_through)
 
     Fvector4 gap;
     screen_of(ahead.transform).transform(gap, Fvector{1.01f, 0.f, 10.f});
-    const float x = gap.x / gap.w;
+    const float x = gap.x;
     CHECK(!picture.hidden(x - 0.001f, 0.2f, x + 0.001f, 0.3f, depth_at(20.f)));
     CHECK(picture.hidden(x + 0.02f, 0.2f, x + 0.03f, 0.3f, depth_at(20.f)));
 }
@@ -428,88 +421,6 @@ TEST(occlusion, many_threads_ask_at_once)
     TaskScheduler->ForEachIndex("occlusion: ask", together.size(), [&](const size_t i) { together[i] = ask(i); });
     CHECK(alone == together);
 }
-#else
-namespace
-{
-// The raster of the released engine, fed as its CHOM fed it.
-struct Picture
-{
-    CDB::MODEL model;
-    CDB::COLLIDER collider;
-    std::vector<xray::render::occTri> triangles;
-
-    explicit Picture(const Occluders& occluders) : triangles(occluders.triangles.size())
-    {
-        CDB::Collector faces;
-        const auto& points = occluders.points;
-        for (const auto& [corner, two_sided] : occluders.triangles)
-            faces.add_face_packed_D(points[corner[0]], points[corner[1]], points[corner[2]], two_sided, 0.01f);
-        xr_vector<u32> adjacency;
-        faces.calc_adjacency(adjacency);
-        for (size_t i = 0; i != triangles.size(); ++i)
-        {
-            xray::render::occTri& triangle = triangles[i];
-            const u32* const corner = faces.getT()[i].verts;
-            triangle.plane.build(faces.getV()[corner[0]], faces.getV()[corner[1]], faces.getV()[corner[2]]);
-            triangle.flags = faces.getT()[i].dummy != 0;
-            triangle.center.add(faces.getV()[corner[0]], faces.getV()[corner[1]]).add(faces.getV()[corner[2]]).div(3.f);
-            for (u32 edge = 0; edge != 3; ++edge)
-            {
-                const u32 beside = adjacency[i * 3 + edge];
-                triangle.adjacent[edge] =
-                    beside == u32(-1) ? reinterpret_cast<xray::render::occTri*>(intptr_t(-1)) : &triangles[beside];
-            }
-        }
-        model.build(faces.getV(), u32(faces.getVS()), faces.getT(), u32(faces.getTS()));
-    }
-
-    void draw(const View& view)
-    {
-        using namespace xray::render;
-        Fmatrix whole = view.transform, place;
-        constexpr float half = occ_dim_0 / 2.f;
-        const Fmatrix viewport = {half, 0.f, 0.f, 0.f, 0.f, -half, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, half, half, 0.f, 1.f};
-        place.mul(viewport, whole);
-        CFrustum sides, near_plane;
-        sides.CreateFromMatrix(whole, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
-        near_plane.CreateFromMatrix(whole, FRUSTUM_P_NEAR);
-
-        Raster.clear();
-        collider.frustum_query(0, &model, sides);
-        std::vector<std::pair<float, u32>> order;
-        for (const CDB::RESULT& met : *collider.r_get())
-            order.emplace_back(view.eye.distance_to_sqr(triangles[met.id].center), u32(met.id));
-        std::sort(order.begin(), order.end());
-        sPoly source, clipped;
-        for (const auto& [distance, id] : order)
-        {
-            occTri& triangle = triangles[id];
-            if (!triangle.flags && !(triangle.plane.classify(view.eye) > 0))
-                continue;
-            source.clear();
-            clipped.clear();
-            for (const u32 corner : model.get_tris()[id].verts)
-                source.push_back(model.get_verts()[corner]);
-            const sPoly* const left = near_plane.ClipPoly(source, clipped);
-            if (!left)
-                continue;
-            place.transform(triangle.raster[0], (*left)[0]);
-            for (u32 i = 1; i + 1 < left->size(); ++i)
-            {
-                place.transform(triangle.raster[1], (*left)[i]);
-                place.transform(triangle.raster[2], (*left)[i + 1]);
-                Raster.rasterize(&triangle);
-            }
-        }
-        Raster.propagade();
-    }
-    bool hidden(const float left, const float top, const float right, const float bottom, const float depth) const
-    {
-        return !xray::render::Raster.test(left, top, right, bottom, depth);
-    }
-};
-} // namespace
-#endif
 
 // How long a picture of a town takes and a question about a box in it, and how many of the boxes are hidden.
 TEST(occlusion_bench, a_town)

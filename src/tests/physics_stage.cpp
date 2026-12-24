@@ -4,6 +4,8 @@
 
 #include "xrCore/FS.h"
 
+#include "check.h"
+
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -39,6 +41,7 @@ void load_materials()
     if (loaded)
         return;
     loaded = true;
+    tests::start_file_system(); // the material of the ice is a setting
 
     CMemoryWriter file;
     file.open_chunk(GAMEMTLS_CHUNK_VERSION);
@@ -354,6 +357,12 @@ void Walker::ask(const Fvector& velocity, bool jump)
 
 bool Walker::lead(const Fvector& velocity)
 {
+    // One that stands is told so only while its physics is awake, as the game does.
+    if (fis_zero(velocity.magnitude()) && character->IsEnabled())
+    {
+        ask({});
+        return false;
+    }
     character->SetVelocity(velocity);
     if (place(Fvector().mad(position(), velocity, frame_time)))
     {

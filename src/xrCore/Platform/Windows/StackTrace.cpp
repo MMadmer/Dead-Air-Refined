@@ -15,7 +15,7 @@ constexpr DWORD MACHINE_TYPE = IMAGE_FILE_MACHINE_AMD64;
 HMODULE s_dbghelp{};
 
 decltype(&SymInitialize)          symInitialize{};
-decltype(&SymCleanup)             symCleanup{};
+decltype(&SymRefreshModuleList)   symRefreshModuleList{};
 decltype(&SymGetOptions)          symGetOptions{};
 decltype(&SymSetOptions)          symSetOptions{};
 decltype(&StackWalk)              stackWalk{};
@@ -51,7 +51,7 @@ ICF void init_dbghelp()
     load_function(symGetOptions, "SymGetOptions");
     load_function(symSetOptions, "SymSetOptions");
     load_function(symInitialize, "SymInitialize");
-    load_function(symCleanup,    "SymCleanup");
+    load_function(symRefreshModuleList, "SymRefreshModuleList");
 
     load_function(stackWalk, STRINGIZE(StackWalk));
     load_function(symGetModuleBase, STRINGIZE(SymGetModuleBase));
@@ -67,13 +67,11 @@ ICF void init_dbghelp()
 struct StackTraceBuilder
 {
     StackTraceBuilder();
-    ~StackTraceBuilder();
 
     bool GetNextStackFrameAddress(LPSTACKFRAME stackFrame, PCONTEXT threadCtx, DWORD64& address);
     bool GetNextStackFrameString(LPSTACKFRAME stackFrame, PCONTEXT threadCtx, xr_string& frameStr);
 
     bool IsInitialized{};
-    bool OwnsSymbolSession{};
 };
 
 StackTraceBuilder::StackTraceBuilder()
@@ -84,26 +82,25 @@ StackTraceBuilder::StackTraceBuilder()
     if (!s_dbghelp)
         return;
 
+    // The symbols are opened once and stay: it takes half a second, and one broken file may tell of several stacks.
+    static bool opened{};
+    if (opened)
+    {
+        symRefreshModuleList(GetCurrentProcess());
+        IsInitialized = true;
+        return;
+    }
+
     u32 dwOptions = symGetOptions();
     symSetOptions(dwOptions | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
 
-    IsInitialized = symInitialize(GetCurrentProcess(), nullptr, TRUE);
-    OwnsSymbolSession = IsInitialized;
-
-    if (!IsInitialized)
-    {
-        const DWORD error = GetLastError();
-        if (error == ERROR_INVALID_PARAMETER)
-            IsInitialized = true;
-        else
-            Msg("[StackTraceBuilder] SymInitialize failed with error: 0x%u", error);
-    }
-}
-
-StackTraceBuilder::~StackTraceBuilder()
-{
-    if (OwnsSymbolSession)
-        symCleanup(GetCurrentProcess());
+    if (symInitialize(GetCurrentProcess(), nullptr, TRUE))
+        opened = true;
+    else if (const DWORD error = GetLastError(); error == ERROR_INVALID_PARAMETER)
+        opened = true; // by somebody else
+    else
+        Msg("[StackTraceBuilder] SymInitialize failed with error: 0x%u", error);
+    IsInitialized = opened;
 }
 
 bool StackTraceBuilder::GetNextStackFrameString(LPSTACKFRAME stackFrame, PCONTEXT threadCtx, xr_string& frameStr)

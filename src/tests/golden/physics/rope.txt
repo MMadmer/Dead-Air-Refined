@@ -1,4 +1,4 @@
-longest                              2.3847 +- 0.1500
-load_height                          3.6201 +- 0.2500
-load_speed                           0.1451 +- 0.8000
-trace c273fb04d3502e07
+longest                              2.4880 +- 0.1500
+load_height                          3.6003 +- 0.2500
+load_speed                           0.0000 +- 0.8000
+trace d76cc68d96402b6d

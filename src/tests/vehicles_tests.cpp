@@ -214,7 +214,7 @@ TEST(vehicles, a_vehicle_is_written_of_in_two_places)
 
     const VehicleText plain(*pSettings, "plain_car", model.LL_UserData());
     CHECK(plain.first().config == model.LL_UserData() && plain.first().section == "car_definition");
-    CHECK(!xr_strcmp(plain.read<pcstr>("doors", ""), "door_1, door_2"));
+    CHECK(!xr_strcmp(plain.read<pcstr>("doors", ""), "door_1,door_2"));
     CHECK_NEAR(plain.read("time_to_explosion", 120.f), 30.f, 1e-6f);
     CHECK(!plain.of("camera_pos").config);
 
@@ -234,6 +234,7 @@ TEST(vehicles, a_vehicle_is_written_of_in_two_places)
 // A turret is made of three bones and a gun; with one of them missing there is no turret, and no stop.
 TEST(vehicles, a_section_says_what_a_turret_is)
 {
+    load_materials();
     tests::set_settings("[pkt]\nammo_class = ammo_7_62\n"
                         "[lantern]\n"
                         "[roof]\nwpn_section = pkt\nrotate_x_bone = barrel\nrotate_y_bone = tower\nfire_bone = muzzle\n"
@@ -262,6 +263,7 @@ TEST(vehicles, a_section_says_what_a_turret_is)
 
 TEST(vehicles, a_section_says_what_it_stands_on)
 {
+    load_materials();
     Skeleton model;
     model.add("body", -1, vec(0.f, 0.f, 0.f), 1000.f, mCarBody);
     for (const pcstr name : {"steer", "fl", "fr", "ml", "mr", "bl", "br"})

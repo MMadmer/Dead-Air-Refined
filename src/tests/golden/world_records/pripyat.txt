@@ -1,6 +1,6 @@
-(the objects' chunk): 1, 8998933 bytes, 2ff96832
+(the objects' chunk): 1, 8998768 bytes, 7cd385c0
 AI_CROW: 730, 66937 bytes, 2e1d3d9b
-AI_STL_S: 1596, 424021 bytes, 855f272a
+AI_STL_S: 1596, 423952 bytes, dd1ac163
 AI_TRD_S: 4, 692 bytes, dca55c18
 AMMO: 598, 51267 bytes, 3e4cf3b6
 AMMO_S: 2888, 247982 bytes, 84eab654
@@ -29,23 +29,23 @@ SCRIPTZN: 4, 381 bytes, 23c3f450
 SCRPTART: 474, 52753 bytes, 3828a6d5
 SMRTTRRN: 888, 119489 bytes, 5405c9d9
 SMRT_C_S: 3446, 426085 bytes, 8a72e2d4
-SM_BLOOD: 112, 17837 bytes, f1e1025d
+SM_BLOOD: 112, 17834 bytes, 87cc4eee
 SM_BOARW: 234, 33552 bytes, def5f27c
-SM_BURER: 36, 5454 bytes, 20145dca
-SM_CAT_S: 276, 46946 bytes, ab19b923
+SM_BURER: 36, 5451 bytes, 210ec3a8
+SM_CAT_S: 276, 46942 bytes, 755a1c87
 SM_CHIMS: 6, 852 bytes, 16f4ce2c
 SM_CONTR: 62, 10455 bytes, 8a91bc56
 SM_DOG_F: 30, 7456 bytes, f5f988db
-SM_DOG_P: 22, 4328 bytes, 9302e42b
-SM_DOG_S: 620, 105206 bytes, 61a3b292
-SM_FLESH: 176, 24511 bytes, 4d654ca3
-SM_GIANT: 24, 3513 bytes, a494799c
+SM_DOG_P: 22, 4325 bytes, d8d09d01
+SM_DOG_S: 620, 105191 bytes, a6efd27c
+SM_FLESH: 176, 24502 bytes, 2ef3068c
+SM_GIANT: 24, 3510 bytes, 1e900b94
 SM_IZLOM: 18, 3372 bytes, 680d52c1
-SM_POLTR: 32, 5299 bytes, 681ab5aa
-SM_P_DOG: 52, 8450 bytes, 429465c3
-SM_RAT: 1014, 142599 bytes, 13cad640
-SM_SNORK: 272, 38833 bytes, 64d0a44a
-SM_TUSHK: 1178, 187016 bytes, 4f497fda
+SM_POLTR: 32, 5296 bytes, df4d6288
+SM_P_DOG: 52, 8446 bytes, 312a78ef
+SM_RAT: 1014, 142580 bytes, 2b8fd57c
+SM_SNORK: 272, 38828 bytes, ae31155f
+SM_TUSHK: 1178, 186991 bytes, 716fa969
 SM_ZOMBI: 276, 41211 bytes, a585ba7f
 SO_HLAMP: 1692, 262689 bytes, 8d1e54cd
 SPC_RS_S: 5352, 583452 bytes, 1c6d4cab

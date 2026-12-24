@@ -414,7 +414,9 @@ TEST(seats, gunner_leads_who_runs)
         // The bullet of this frame goes along the barrel, and he runs on.
         const Fvector from = gun.muzzle;
         const float speed = combat::speed_along(gun.barrel, carried, bullet_speed);
-        const float time = target.point.distance_to(from) / speed;
+        float time = 0.f;
+        for (int pass = 0; pass < 4; ++pass)
+            time = Fvector(target.point).mad(runs, time).distance_to(from) / speed;
         const Fvector there = Fvector(target.point).mad(runs, time), bullet = Fvector(from).mad(gun.barrel, speed * time);
         CHECK(there.distance_to(bullet) < 0.25f, "frame %d: %f", frame, there.distance_to(bullet));
     }

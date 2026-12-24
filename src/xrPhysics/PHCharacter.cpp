@@ -403,8 +403,7 @@ void CPHCharacter::Jump(const Fvector& jump_velocity)
     }
 
     const bool climbs = m_ladder.ClimbingState();
-    const bool slides = m_slide_material != GAMEMTL_NONE_IDX && LastMaterialIDX() == m_slide_material;
-    if (m_lost_control || slides || (!climbs && m_frame.height(m_ground_normal) <= 0.5f))
+    if (m_lost_control || Slips() || (!climbs && m_frame.height(m_ground_normal) <= 0.5f))
         return;
     m_jump = true;
     if (climbs)

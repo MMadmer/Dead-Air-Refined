@@ -14,6 +14,8 @@ namespace
 constexpr float Slowest = .35f; // metres a second it still gets anywhere with
 constexpr float Stands = .3f; // and less than that is none
 constexpr float Arrived = .1f; // metres
+constexpr float Within = .5f; // seconds, in which it is to have the speed
+constexpr float Eased = .75f; // of the brakes, by which a line is planned: the rest is for what goes otherwise
 
 bool turns_back(const std::span<const RoadPoint> line, const u32 point)
 {
@@ -26,6 +28,21 @@ float share_of(const std::span<const RoadPoint> line, const u32 point, const Roa
     const RoadPose &a = line[point].pose, &b = line[point + 1].pose;
     const float x = b.x - a.x, z = b.z - a.z, square = x * x + z * z;
     return square > EPS ? ((at.x - a.x) * x + (at.z - a.z) * z) / square : 1.f;
+}
+
+// The speed the line lets it have some metres after a place on it: none where it ends or goes the other way.
+float speed_after(const std::span<const RoadPoint> line, u32 point, const float share, const float metres)
+{
+    for (float left = metres + share * line[point].pose.distance_to(line[point + 1].pose);; ++point)
+    {
+        const RoadPoint &begin = line[point], &end = line[point + 1];
+        const float length = begin.pose.distance_to(end.pose);
+        if (left < length) // it speeds up and slows down evenly
+            return std::sqrt(std::lerp(begin.speed * begin.speed, end.speed * end.speed, left / length));
+        if (size_t(point) + 2 >= line.size() || turns_back(line, point + 1))
+            return 0.f;
+        left -= length;
+    }
 }
 } // namespace
 
@@ -50,7 +67,7 @@ void set_speeds(const Vehicle& vehicle, const std::span<RoadPoint> line)
         if (const float change = std::abs(next.curvature - before); change > 0.f)
             speed = std::min(speed, std::max(turning * lag / change, 1.f));
         const float length = point.pose.distance_to(next.pose);
-        point.speed = after = std::min(speed, std::sqrt(after * after + 2.f * vehicle.slows_down * length));
+        point.speed = after = std::min(speed, std::sqrt(after * after + 2.f * Eased * vehicle.slows_down * length));
     }
 }
 
@@ -101,7 +118,9 @@ Driving drive_along(const Vehicle& vehicle, const std::span<const RoadPoint> lin
     const float off = std::abs(driving.curvature - curvature) * vehicle.turn;
     if (std::abs(speed) < Stands && off > .5f)
         return driving;
-    const float allowed = std::max(begin.speed + (end.speed - begin.speed) * share, Slowest);
+    // What it is told now it does a while later.
+    const float allowed = std::max(
+        std::min(speed_after(line, point, share, 0.f), speed_after(line, point, share, std::abs(speed) * Within)), Slowest);
     driving.speed = direction * std::max(allowed * (1.f - std::clamp(off - .15f, 0.f, 1.f)), Slowest * .5f);
     return driving;
 }
@@ -115,7 +134,6 @@ float speed_within(const Vehicle& vehicle, const float metres)
 
 ControlIntent pedals(const Vehicle& vehicle, const Driving& driving, const float speed)
 {
-    constexpr float within = .5f; // seconds, in which it is to have the speed
     constexpr float near_enough = .05f; // metres a second
 
     ControlIntent intent;
@@ -129,7 +147,7 @@ ControlIntent pedals(const Vehicle& vehicle, const Driving& driving, const float
     if (std::abs(change) < near_enough)
         return intent;
     const auto pedal = [&](const bool slows) {
-        return std::min(std::abs(change) / within / (slows ? vehicle.slows_down : vehicle.speeds_up), 1.f);
+        return std::min(std::abs(change) / Within / (slows ? vehicle.slows_down : vehicle.speeds_up), 1.f);
     };
     if (change > 0.f)
         intent.throttle = pedal(speed < 0.f);

@@ -12,9 +12,11 @@ ai_ignore_actor	off	'on/off' or '1/0'
 ai_log_period	0	integer value in range [0,600000]
 ai_obstacles_avoiding	on	'on/off' or '1/0'
 ai_obstacles_avoiding_static	off	'on/off' or '1/0'
+ai_replay	0	0/1
 ai_smart_factor	1.	float value in range [0.000,1000000.000]
 ai_stats		(no arguments)
 ai_trace	0	integer value in range [0,1]
+ai_trace_all		<seconds> <file in the logs folder>
 ai_use_old_vision	0	integer value in range [0,1]
 ai_use_smart_covers	on	'on/off' or '1/0'
 ai_use_smart_covers_animation_slots	off	'on/off' or '1/0'
@@ -45,24 +47,33 @@ con_sensitive	0.15	float value in range [0.010,1.000]
 dar_bench_cdb		(no arguments)
 dar_bench_frame		(no arguments)
 dar_bench_path		(no arguments)
+dar_bench_step		(no arguments)
 dar_community_links	1	integer value in range [0,1]
 dar_content_repair		download and install whatever content is missing
 dar_content_state		dump the content installation state to the log
 dar_content_verify		re-hash every content bundle and report the result
+dar_cooked		(no arguments)
 dar_damage_indicator	1	integer value in range [0,1]
 dar_debug_menu	0	integer value in range [0,1]
 dar_debug_menu_do		(no arguments)
 dar_debug_menu_open		(no arguments)
 dar_dialog_position	1	integer value in range [0,2]
+dar_frame_schedule		(no arguments)
+dar_hitch_ms	25	integer value in range [0,1000]
+dar_hitches		nothing: the sums and the last slow frames into the log; or reset
 dar_instant_inventory	0	integer value in range [0,1]
 dar_major_update_notice	1	integer value in range [0,1]
 dar_pad		(no arguments)
+dar_path_log		(no arguments)
 dar_profile_callers		(no arguments)
 dar_profile_lines		(no arguments)
 dar_profile_start		(no arguments)
 dar_profile_stop		(no arguments)
 dar_rain_douses_fires	1	integer value in range [0,1]
 dar_save_indicator_demo		(no arguments)
+dar_scheduler		(no arguments)
+dar_story_state		writes to the log what the simulation remembers, its size in a save and how often the tasks are asked
+dar_trace		frames, 1 to 120
 dar_ui_click		(no arguments)
 dar_ui_colors		(no arguments)
 dar_ui_cursor		(no arguments)
@@ -153,6 +164,10 @@ hud_scene_seat_out	9.	float value in range [0.500,40.000]
 hud_wall_reaction	1	integer value in range [0,1]
 hud_weapon	on	'on/off' or '1/0'
 input_exclusive_mode		(no arguments)
+inv_upgrades_check		(no arguments)
+inv_upgrades_cur_item		(no arguments)
+inv_upgrades_hierarchy		the section of an item, or nothing for all items
+inv_upgrades_log	0	integer value in range [0,1]
 jump_to_level		(no arguments)
 keypress_on_start	1	has no effect
 list_actions		(no arguments)
@@ -422,11 +437,13 @@ r__dbg_snow	0	integer value in range [0,19]
 r__dbg_sun_cascades	0	integer value in range [0,1]
 r__dbg_trees	0	integer value in range [0,262143]
 r__dbg_wood	0	integer value in range [0,6]
+r__debris	160	integer value in range [0,1024]
 r__detail_density	0.6	float value in range [0.100,1.000]
 r__detail_height	1.	float value in range [0.100,2.000]
 r__detail_radius	49	integer value in range [49,300]
 r__detail_scale_on_fade	0	integer value in range [0,1]
 r__dlss	st_dlss_off	st_dlss_off/st_dlss_dlaa/st_dlss_quality/st_dlss_balanced/st_dlss_performance/st_dlss_ultra_performance
+r__dlss_model	st_dlss_model_auto	st_dlss_model_auto/st_dlss_model_k/st_dlss_model_l/st_dlss_model_m
 r__dtex_range	50.	float value in range [5.000,175.000]
 r__fade_qa	0.	float value in range [0.000,1.000]
 r__fade_stats	0	integer value in range [0,600]
@@ -617,7 +634,7 @@ r__vrs_debug	0	integer value in range [0,1]
 r__vrs_edge	1.	float value in range [0.250,4.000]
 r__vrs_force	0	integer value in range [0,2]
 r__vrs_log	0	integer value in range [0,100000]
-r__vrs_passes	255	integer value in range [0,255]
+r__vrs_passes	127	integer value in range [0,127]
 r__vrs_threshold	1.	float value in range [0.250,4.000]
 r__wallmark_ttl	50.	float value in range [1.000,600.000]
 r__wallmarks_on_skeleton	0	integer value in range [0,1]
@@ -672,16 +689,22 @@ slot_3		string with up to 32 characters
 snd_acceleration		has no effect
 snd_cache_size	96	integer value in range [64,512]
 snd_device	(asks the machine or the running game)	
+snd_dynamic_range	range_auto	range_auto/range_headphones/range_speakers/range_night
 snd_efx	on	'on/off' or '1/0'
 snd_geom_reverb	1	integer value in range [0,2]
+snd_headphones	headphones_auto	headphones_auto/headphones_on/headphones_off
 snd_occlusion_hf	2000.	float value in range [0.000,6000.000]
 snd_precache_all		has no effect
 snd_restart		(no arguments)
 snd_streamer_mode	0	integer value in range [0,1]
 snd_targets	256	integer value in range [4,256]
 snd_use_float32		has no effect
+snd_volume_ambience	1.	float value in range [0.000,1.000]
 snd_volume_eff	1.	float value in range [0.000,1.000]
+snd_volume_interface	1.	float value in range [0.000,1.000]
 snd_volume_music	1.	float value in range [0.000,1.000]
+snd_volume_radio	1.	float value in range [0.000,1.000]
+snd_volume_voices	1.	float value in range [0.000,1.000]
 start		(no arguments)
 start_time_single	1.1.1 12:0:0.0	(no arguments)
 stat_memory		(no arguments)

@@ -1,0 +1,10 @@
+speed_up_the_wall                    2.0000 +- 0.0400
+off_the_wall                         0.0000 +- 0.0300
+on_the_ceiling                       1.0000 +- 0.0000
+height_on_the_ceiling                4.0000 +- 0.0300
+went_to                             -0.7405 +- 0.4000
+beside_its_way                       0.0000 +- 0.0500
+crept                                0.0499 +- 0.0500
+on_its_feet                          1.0000 +- 0.0000
+fell_to                              0.0000 +- 0.0200
+trace 78fc6b239637d84f

@@ -16,6 +16,8 @@ namespace
 constexpr float pull = 25.f; // m/s2, by its own legs ...
 constexpr float loose_pull = 1.5f; // ... and by so much more where nothing good is under them
 constexpr float ladder_pull = 2.f;
+constexpr float climb_pull = 4.f; // before rising ground: its weight does not draw one who goes up or across it
+constexpr float rising_ground = 0.05f; // that it would step over
 constexpr float side_brake = 500.f; // N by the speed beside the way
 constexpr float down_pull = 50.f; // m/s2, for one who has stepped over an edge
 constexpr float least_control = 0.1f;
@@ -28,7 +30,8 @@ constexpr float jump_way = 0.3f; // that the will helps along
 constexpr float jump_pull = 1000.f, jump_brake = 3000.f;
 constexpr float actor_air_control = 10.f;
 
-constexpr float highest_step = 0.4f;
+constexpr float highest_step = 0.8f, highest_free_step = 0.4f; // onto the level and onto what lies about
+constexpr float room_above = 1.5f; // and no higher than where its body begins, by the radius of it
 constexpr float shown_climb = 3.f; // m/s, at least
 constexpr float place_noise = 2.0e-4f; // of a place far from the middle of the world
 constexpr float at_rest = 0.01f; // m/s, at most, of one that may fall asleep
@@ -83,7 +86,7 @@ void CPHCharacter::Arrive()
     if (m_contacts.rules.ghost)
         m_walker->stand(Fvector().add(m_frame.position, by), m_frame.up);
     else if (m_walker->walk({.by = by, .velocity = velocity, .wish = m_wish, .step = StepHeight(),
-                 .reach = HoldsOn() ? m_radius : 0.f}))
+                 .free_step = std::max(highest_free_step, m_radius), .reach = HoldsOn() ? m_radius : 0.f}))
     {
         // It is seen to rise by its own speed, not at once; and what it stands on has taken its weight.
         const float rise = m_frame.height(Fvector().sub(m_walker->place(), m_frame.position).sub(by));
@@ -158,8 +161,7 @@ void CPHCharacter::Decide()
     m_control = m_acceleration.magnitude() > least_control;
     const bool departs = m_was_contact && !m_contact, meets = !m_was_contact && m_contact;
     m_on_ground = m_ground_found || meets;
-    if (m_lost_control && (m_contact || climbs))
-        m_met_control = true;
+    m_met_control |= m_lost_control && climbs;
     if (climbs)
     {
         m_friction = 1.f;
@@ -217,11 +219,33 @@ Fvector CPHCharacter::ControlForce()
     }
 
     float force = m_friction * m_mass * pull;
-    if (m_ground_found && m_frame.height(m_ground_normal) > M_SQRT1_2)
+    if (m_ground_found && m_frame.height(m_ground_normal) > steepest_way)
+    {
+        if (GroundRises(way))
+            force *= climb_pull;
         way.crossproduct(Fvector().crossproduct(m_frame.up, way), m_ground_normal);
+    }
     else
         force *= loose_pull;
     return way.normalize_safe().mul(force);
+}
+
+// Before its foot or beside it. On a slippery slope it has nothing to push against.
+bool CPHCharacter::GroundRises(const Fvector& way) const
+{
+    if (Slips())
+        return false;
+    constexpr float ahead = 0.4f, half_length = 0.5f, half_width = 0.7f; // the first in metres, the rest in its radii
+    const Fvector grade = Fvector().mul(m_frame.flat(m_ground_normal), -1.f / m_frame.height(m_ground_normal));
+    const Fvector goes = Fvector().normalize_safe(way);
+    const float rise = grade.dotproduct(goes), across = Fvector().mad(grade, goes, -rise).magnitude();
+    return rise * (ahead + m_radius * (rise > 0.f ? half_length : -half_length)) + across * m_radius * half_width >
+        rising_ground;
+}
+
+bool CPHCharacter::Slips() const
+{
+    return IsActor() && m_slide_material != GAMEMTL_NONE_IDX && LastMaterialIDX() == m_slide_material;
 }
 
 void CPHCharacter::AddControl()
@@ -267,10 +291,9 @@ void CPHCharacter::AddJumpControl(const Fvector& velocity)
 
 float CPHCharacter::StepHeight() const
 {
-    const bool slides = IsActor() && m_slide_material != GAMEMTL_NONE_IDX && LastMaterialIDX() == m_slide_material;
     const bool climbs =
-        m_control && m_contact && !m_lost_control && !JumpState() && !m_ladder.ClimbingState() && !slides;
-    return climbs ? std::max(highest_step, m_radius) : 0.f;
+        m_control && m_contact && !m_lost_control && !JumpState() && !m_ladder.ClimbingState() && !Slips();
+    return climbs ? std::clamp(room_above - 2.f * m_radius, std::max(highest_free_step, m_radius), highest_step) : 0.f;
 }
 
 // While it goes by its own will it is no faster than that. A blow or a throw may carry it on.

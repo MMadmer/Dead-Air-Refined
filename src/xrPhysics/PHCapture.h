@@ -29,6 +29,8 @@ private:
     IPhysicsShellHolder* m_taget_object;
     Solver::BodyId m_hand{Solver::BodyId::none}; // goes with the bone and has no form
     Solver::JointId m_joint{Solver::JointId::none};
+    Fvector m_reach{}; // of the hand from where the character stands, as it follows the bone
+    float m_strain{}; // N, what the hand has held of late
     float m_pull_force{};
     float m_capture_force{};
     float m_capture_distance{};
@@ -53,6 +55,7 @@ private:
     void Init();
 
     void Deactivate();
+    Fvector BoneReach() const;
     // The bone of the hand in the world.
     Fvector HandPosition() const;
     void Hold(const Fvector& at, const Fvector& way);

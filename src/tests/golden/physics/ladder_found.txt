@@ -1,0 +1,4 @@
+climbed                              1.0000 +- 0.0000
+off_its_front                        0.3000 +- 0.0500
+on_the_roof                          0.0000 +- 0.0000
+trace c1c78b7b01d088db

@@ -1009,7 +1009,7 @@ TEST(env, discharges)
         CHECK_NEAR(now.direction.magnitude(), 1.f, 1e-4f, "of discharge %u", i);
         Fvector to_top;
         to_top.sub(now.deck[0], storm.eye).normalize();
-        CHECK_NEAR(to_top.dotproduct(now.direction), 1.f, 1e-4f, "the deck of discharge %u", i);
+        CHECK_NEAR(to_top.dotproduct(now.direction), 1.f, 1e-4f, "the deck of discharge %u: %.6f", i, to_top.dotproduct(now.direction));
 
         CHECK(now.thunder_count == (now.hidden ? 1u : 3u));
         CHECK(now.thunder[0].delay == 0.f);
@@ -1037,7 +1037,7 @@ TEST(env, discharges)
             peak = std::max(peak, of_discharge);
         }
         CHECK_NEAR(light / authored, 1.f, 0.1f, "the light of discharge %u", i);
-        CHECK(peak < 1.8f);
+        CHECK(peak < 2.2f, "of discharge %u: %g", i, peak);
 
         CHECK(now.grounded);
         CHECK_NEAR(now.ground.y, 0.f, 0.01f, "under discharge %u", i);

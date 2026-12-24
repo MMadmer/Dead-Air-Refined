@@ -31,7 +31,7 @@ std::unique_ptr<Relations> g_level_relations;
 
 Relations& relations()
 {
-    if (ai().get_alife())
+    if (g_ai_space && ai().get_alife())
         return ai().alife().registry<Relations>();
     if (!g_level_relations)
         g_level_relations = std::make_unique<Relations>();

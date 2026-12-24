@@ -14,6 +14,8 @@
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 
+#include <optional>
+
 namespace Solver
 {
 namespace
@@ -23,7 +25,10 @@ namespace
 constexpr float skin = 0.01f;
 constexpr float steepest_step = 0.70710678f; // the cosine of what may lie on top of a step
 constexpr float least_step_ahead = 0.02f; // over an edge, however slow the walk is
+constexpr float least_share_ahead = 0.05f; // of the way over an edge: less is sliding along it
 constexpr float step_look_ahead = 0.15f; // for a floor behind the edge
+constexpr float least_rise = 1.0e-4f;
+constexpr float least_into = 1.0e-3f; // what a way enters less than that does not stop it
 
 JPH::ShapeRefC skinned_shape(std::span<const Part> parts)
 {
@@ -60,6 +65,7 @@ JPH::CharacterVirtualSettings walker_settings(const JPH::Shape* shape)
     settings.mShape = shape;
     settings.mMaxSlopeAngle = 0.f; // no slope is too steep to slide on: the owner knows what it walks on
     settings.mCharacterPadding = skin;
+    settings.mShapeOffset = JPH::Vec3(0.f, -skin, 0.f); // the library lifts the form by the margin
     settings.mBackFaceMode = JPH::EBackFaceMode::IgnoreBackFaces;
     settings.mEnhancedInternalEdgeRemoval = true;
     settings.mMaxStrength = 0.f;
@@ -90,6 +96,16 @@ struct Walker::Inside
     template <typename Ask>
     auto ask(bool free_too, Ask&& question) const;
 
+    struct Stop
+    {
+        float share; // of the way
+        float level; // how much what stops it looks up
+        bool free; // it may be moved
+    };
+    std::optional<Stop> stop_on(JPH::Vec3Arg at, JPH::Vec3Arg way) const;
+    JPH::Vec3 slide(JPH::Vec3Arg from, JPH::Vec3Arg way);
+    void look(bool free_too);
+    std::optional<JPH::Vec3> over_edge(JPH::Vec3Arg foot, JPH::Vec3Arg rise, JPH::Vec3Arg ahead, float left);
     bool climb(const Way& way, JPH::Vec3Arg from);
     bool stands() const;
     void tell(JPH::Vec3Arg velocity);
@@ -123,27 +139,108 @@ auto Walker::Inside::ask(bool free_too, Ask&& question) const
         bodies(free_too), GroundFilter(record.rules, character.GetPosition(), true));
 }
 
+// What stops the walker first on a way from `at`; what it leaves or goes along does not.
+std::optional<Walker::Inside::Stop> Walker::Inside::stop_on(JPH::Vec3Arg at, JPH::Vec3Arg way) const
+{
+    class First final : public JPH::CastShapeCollector
+    {
+    public:
+        First(const World::Inside& in, JPH::Vec3Arg goes, JPH::Vec3Arg up) : m_world(in), m_goes(goes), m_up(up) {}
+        void AddHit(const JPH::ShapeCastResult& hit) override
+        {
+            const JPH::Vec3 normal = -hit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
+            if (hit.mFraction >= GetEarlyOutFraction() || normal.Dot(m_goes) - hit.mPenetrationDepth > -least_into)
+                return;
+            UpdateEarlyOutFraction(hit.mFraction);
+            const JPH::Body* const met = m_world.system.GetBodyLockInterfaceNoLock().TryGetBody(hit.mBodyID2);
+            stop = Stop{hit.mFraction, normal.Dot(m_up), met && met->IsDynamic()};
+        }
+        std::optional<Stop> stop;
+
+    private:
+        const World::Inside& m_world;
+        JPH::Vec3 m_goes, m_up;
+    } first(world, way, character.GetUp());
+    first.UpdateEarlyOutFraction(1.f + FLT_EPSILON);
+
+    JPH::ShapeCastSettings cast_settings;
+    cast_settings.mExtraConvexRadius = skin;
+    cast_settings.mUseShrunkenShapeAndConvexRadius = true;
+    JPH::RMat44 from = character.GetCenterOfMassTransform();
+    from.SetTranslation(from.GetTranslation() + (at - character.GetPosition()));
+    const JPH::RShapeCast cast(character.GetShape(), JPH::Vec3::sOne(), from, way);
+    ask(true, [&](const auto& tree, const auto& layers, const auto& others, const auto& ground) {
+        world.system.GetNarrowPhaseQueryNoLock().CastShape(
+            cast, cast_settings, from.GetTranslation(), first, tree, layers, others, ground);
+    });
+    return first.stop;
+}
+
+// Where it gets to from a place in a step, sliding along what stands in the way.
+JPH::Vec3 Walker::Inside::slide(JPH::Vec3Arg from, JPH::Vec3Arg way)
+{
+    character.SetPosition(from);
+    character.SetLinearVelocity(way / fixed_step);
+    ask(true, [&](const auto& tree, const auto& layers, const auto& others, const auto& ground) {
+        character.Update(fixed_step, JPH::Vec3::sZero(), tree, layers, others, ground, world.scratch);
+    });
+    return character.GetPosition();
+}
+
+void Walker::Inside::look(bool free_too)
+{
+    ask(free_too, [&](const auto& tree, const auto& layers, const auto& others, const auto& ground) {
+        character.RefreshContacts(tree, layers, others, ground, world.scratch);
+    });
+}
+
 // Over an edge that stood in the way: up, on by what is left of the way, and down onto what is there.
+std::optional<JPH::Vec3> Walker::Inside::over_edge(JPH::Vec3Arg foot, JPH::Vec3Arg rise, JPH::Vec3Arg ahead, float left)
+{
+    const std::optional<Stop> ceiling = stop_on(foot, rise);
+    const JPH::Vec3 up = ceiling ? ceiling->share * rise : rise;
+    const JPH::Vec3 above = foot + up;
+    const float way = std::max(left, least_step_ahead);
+    const JPH::Vec3 edge = slide(above, way * ahead);
+    const float gone = (edge - above).Dot(ahead);
+    if (gone < least_share_ahead * way)
+        return std::nullopt;
+    const std::optional<Stop> floor = stop_on(edge, -up);
+    if (!floor)
+        return std::nullopt;
+    if (floor->level < steepest_step)
+    {
+        // The edge itself is as steep as the foot is round: what lies behind it counts.
+        const JPH::Vec3 behind = slide(above, step_look_ahead * ahead);
+        if ((behind - above).Dot(ahead) < gone + least_into)
+            return std::nullopt;
+        if (const std::optional<Stop> further = stop_on(behind, -up); !further || further->level < steepest_step)
+            return std::nullopt;
+    }
+    const JPH::Vec3 stands = edge - floor->share * up;
+    return (stands - foot).Dot(character.GetUp()) > least_rise ? std::optional(stands) : std::nullopt;
+}
+
 bool Walker::Inside::climb(const Way& way, JPH::Vec3Arg from)
 {
-    const JPH::Vec3 up = character.GetUp();
+    const JPH::Vec3 up = character.GetUp(), foot = character.GetPosition();
     const auto flat = [up](JPH::Vec3Arg v) { return v - v.Dot(up) * up; };
     const JPH::Vec3 whole = flat(to_jolt(way.wish)) * fixed_step;
     const float length = whole.Length();
     if (length < 1.0e-4f)
         return false;
     const JPH::Vec3 ahead = whole / length;
-    const float left = length - (character.GetPosition() - from).Dot(ahead);
+    const float left = length - (foot - from).Dot(ahead);
     if (left < 1.0e-4f)
         return false;
-    character.SetMaxSlopeAngle(JPH::ACos(steepest_step));
-    const bool climbed = ask(true, [&](const auto& tree, const auto& layers, const auto& others, const auto& ground) {
-        character.RefreshContacts(tree, layers, others, ground, world.scratch);
-        return character.WalkStairs(fixed_step, way.step * up, std::max(left, least_step_ahead) * ahead,
-            step_look_ahead * ahead, JPH::Vec3::sZero(), tree, layers, others, ground, world.scratch);
-    });
-    character.SetMaxSlopeAngle(0.f);
-    return climbed;
+    const std::optional<Stop> obstacle = stop_on(foot, std::max(left, least_step_ahead) * ahead);
+    if (!obstacle || obstacle->level >= steepest_step)
+        return false;
+    const std::optional<JPH::Vec3> over =
+        over_edge(foot, (obstacle->free ? std::min(way.step, way.free_step) : way.step) * up, ahead, left);
+    character.SetPosition(over.value_or(foot));
+    look(false);
+    return over.has_value();
 }
 
 // On something under it, not beside something alone.
@@ -278,9 +375,7 @@ void Walker::look()
 {
     Inside& in = *m_inside;
     in.character.SetLinearVelocity(JPH::Vec3::sZero());
-    in.ask(true, [&](const auto& tree, const auto& layers, const auto& others, const auto& ground) {
-        in.character.RefreshContacts(tree, layers, others, ground, in.world.scratch);
-    });
+    in.look(true);
     in.tell(JPH::Vec3::sZero());
 }
 

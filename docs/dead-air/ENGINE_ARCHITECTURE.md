@@ -823,7 +823,7 @@ body is always an `SPHContactOwner`: the rules, the listeners and the object of 
   its part of an element bears (`CPHFracture`). A part that broke off becomes an element of a shell of its own where it is
   (`CPHShellSplitterHolder`), with the velocity it had there; the joints it had go on holding it.
 - A thing in the grip of a creature (`CPHCapture`) hangs on a ball whose other end the hand leads, and is let go of when
-  the ball has to hold by more than the grip can.
+  the ball has to hold by more than the grip can, for longer than a knock lasts.
 - The game reads a place between the last two steps (`CPHWorld::FramePart`). A shell is updated while one of its bodies is
   awake. The record of an element in a save (`SPHNetState`) is what it has always been.
 
@@ -837,8 +837,10 @@ level - marks, sounds, splashes - is told with the same list, by `SPHLevelContac
 and a ball for the head. It goes in a `BodyFrame` of its own. Every height, slope, step, jump and fall is reckoned along
 the up of that frame, and no component y is read.
 
-- **Its way is swept** (`Solver::Walker`): against the level, what stands and what is led it slides, and it steps over an
-  edge no higher than 0.4 m, or than the radius of its foot where that is more. For all that moves freely it is a body among the bodies of the solver
+- **Its way is swept** (`Solver::Walker`): against the level, what stands and what is led it slides, and it steps onto an
+  edge of up to 0.8 m where there is room for its body above (1.5 m less twice its radius), and of 0.4 m, or the radius of
+  its foot where that is more, when what it steps onto may be moved. A slope of up to 56 degrees is a way.
+  For all that moves freely it is a body among the bodies of the solver
   (`World::carry`), which does not turn: it pushes and is pushed by its mass, and what it is moved by in the solver's part
   of a step it does not go through the level by.
 - **A step** goes in three parts. In `Tune` it reads what it stands at, what bears it, what its owner wants of it, and makes

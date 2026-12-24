@@ -67,6 +67,7 @@ target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES} ${_foreign_re
 if (WIN32)
     # The crash suite opens the reports, the film suite makes a Theora film.
     target_link_libraries(GrizzlyTests PRIVATE MINIZIP::minizipstatic ZLIB::ZLIBSTATIC Ogg::Ogg Theora::Theora)
+    target_link_options(GrizzlyTests PRIVATE "/STACK:0x200000") # what the program has
 endif()
 target_compile_definitions(GrizzlyTests PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
 
@@ -81,7 +82,7 @@ if (WIN32 AND XRAY_USE_ASAN)
         target_include_directories(${_fuzzer} PRIVATE
             "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities" "${CMAKE_SOURCE_DIR}/src/xrGame")
         target_compile_definitions(${_fuzzer} PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
-        target_link_libraries(${_fuzzer} PRIVATE clang_rt.fuzzer_MD-x86_64.lib dbghelp)
+        target_link_libraries(${_fuzzer} PRIVATE clang_rt.fuzzer_MD-x86_64.lib)
         target_link_options(${_fuzzer} PRIVATE /SUBSYSTEM:CONSOLE)
     endforeach()
     target_sources(GrizzlyFuzz PRIVATE without_engine.cpp ${_fuzz_base})

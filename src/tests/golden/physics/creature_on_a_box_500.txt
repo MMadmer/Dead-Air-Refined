@@ -1,0 +1,5 @@
+walks_at                             1.1890 +- 0.0500
+stops_in                             0.0186 +- 0.1000
+box_moved                            0.0000 +- 0.1000
+jumped                               0.7437 +- 0.0300
+trace c972b1104f32dc82

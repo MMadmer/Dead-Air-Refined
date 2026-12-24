@@ -15,11 +15,13 @@
 #include "check.h"
 #include "made_saves.h"
 
+#include <chrono>
 #include <ctime>
 #include <filesystem>
 #include <format>
 #include <optional>
 #include <string>
+#include <thread>
 
 namespace
 {
@@ -95,14 +97,25 @@ bool stands(const Names& names, const Set& set)
     return true;
 }
 
-// No marker and no draft: everything of the folder is a save's own file or its backup.
+// No marker and no draft: everything of the folder is a save's own file or its backup. A virus scanner may put a copy of a
+// file beside it for a moment, so what lies about is looked for again.
 bool is_tidy(const Names& names)
 {
     const std::string& world = names[World];
-    for (const Platform::FolderEntry& entry : Platform::folder_entries(world.substr(0, world.rfind('\\')).c_str()))
-        if (entry.name.ends_with(".tmp") || entry.name.ends_with(".txn") || entry.name.ends_with(".preserved"))
-            return false;
-    return true;
+    const std::string folder = world.substr(0, world.rfind('\\'));
+    std::string left;
+    for (int look = 0; look < 10; ++look)
+    {
+        left.clear();
+        for (const Platform::FolderEntry& entry : Platform::folder_entries(folder.c_str()))
+            if (entry.name.ends_with(".tmp") || entry.name.ends_with(".txn") || entry.name.ends_with(".preserved"))
+                left = entry.name;
+        if (left.empty())
+            return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    printf("    left behind: %s\n", left.c_str());
+    return false;
 }
 
 NewSet as_new(const Set& set) { return {set.id, set.files[Scripts].has_value()}; }

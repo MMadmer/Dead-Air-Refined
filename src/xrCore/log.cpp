@@ -400,7 +400,11 @@ size_t LogLineCount()
     return story().lines();
 }
 
-void ReadLogLines(size_t first, size_t count, xr_vector<xr_string>& lines) { story().read(first, count, lines); }
+void ReadLogLines(size_t first, size_t count, xr_vector<xr_string>& lines)
+{
+    story().take(CrashReporter::LogMemory());
+    story().read(first, count, lines);
+}
 
 void ClearLogLines()
 {

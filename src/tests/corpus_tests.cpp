@@ -33,6 +33,8 @@ void read(const fuzz::Target& target, const std::string& what, fuzz::Bytes bytes
 TEST(corpus, every_reader_lives_through_its_files)
 {
     fuzz::game_folder();
+    // The first trace of a program reads the symbols of all of it, which would be told of the reader that fails first.
+    xrDebug::LogStackTrace("The first trace");
     tests::at_end([] {
         std::error_code ignored;
         std::filesystem::remove_all(fuzz::game_folder(), ignored);

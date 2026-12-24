@@ -80,6 +80,17 @@ void fail(const char* file, int line, const char* expression, const char* format
     printf("    FAILED %s:%d: %s %s\n", name ? name + 1 : file, line, expression, text);
 }
 
+void fail_near(
+    const char* file, const int line, const char* a, const char* b, const double is, const double wanted, const char* format, ...)
+{
+    char text[1024];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    fail(file, line, std::format("{} is {:.6g}, not {} = {:.6g}:", a, is, b, wanted).c_str(), "%s", text);
+}
+
 void skip(const char* reason) { g_skipped = reason; }
 const char* game_folder() { return g_game.empty() ? nullptr : g_game.c_str(); }
 const char* path_log() { return g_path_log.empty() ? nullptr : g_path_log.c_str(); }
@@ -167,6 +178,9 @@ void read_settings()
 {
     string_path file;
     use_settings(std::make_unique<CInifile>(FS.update_path(file, "$game_config$", "system.ltx")));
+    static std::unique_ptr<CInifile> game;
+    game = std::make_unique<CInifile>(FS.update_path(file, "$game_config$", "game.ltx"));
+    pGameIni = game.get();
 }
 
 bool mount_game(bool original)

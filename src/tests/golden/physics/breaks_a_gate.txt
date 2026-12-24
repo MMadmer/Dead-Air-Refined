@@ -1,0 +1,5 @@
+opening                            933.9565 +- 74.7165
+against_the_stop                   933.9565 +- 74.7165
+from_above                         495.2974 +- 39.6238
+three_axes_opening                 602.0370 +- 48.1630
+trace cbf29ce484222325

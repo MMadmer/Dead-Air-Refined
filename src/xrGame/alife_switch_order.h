@@ -44,8 +44,12 @@ private:
     xr_vector<Place> m_places;
     xr_vector<u32> m_index; // of an object's place, by its id
     xr_vector<Due> m_due;
+    // Of the last search.
+    Fvector m_viewer{};
+    float m_online{}, m_offline{-1.f}; // squared
 
     u32 index(ID id) const { return id < m_index.size() ? m_index[id] : none; }
+    bool stands_right(const Place& place, float distance) const { return place.online ? distance <= m_offline : distance > m_online; }
 
 public:
     void add(ID id, Object* object, const Fvector& position, bool online)
@@ -77,12 +81,14 @@ public:
         return place == none ? nullptr : m_places[place].object;
     }
 
-    // What is seen of an object that is there.
+    // What is seen of an object that is there. One that is on the right side now is put forward the next time it is not.
     void see(ID id, const Fvector& position, bool online)
     {
         Place& place = m_places[index(id)];
         place.position = position;
         place.online = online;
+        if (stands_right(place, position.distance_to_sqr(m_viewer)))
+            place.asked = false;
     }
 
     // The object has had its say about the change the distance calls for.
@@ -93,12 +99,13 @@ public:
     std::span<const Due> find(const Fvector& viewer, float online_distance, float offline_distance)
     {
         m_due.clear();
-        const float online = _sqr(online_distance);
-        const float offline = _sqr(offline_distance);
+        m_viewer = viewer;
+        m_online = _sqr(online_distance);
+        m_offline = _sqr(offline_distance);
         for (Place& place : m_places)
         {
             const float distance = place.position.distance_to_sqr(viewer);
-            if (place.online ? distance <= offline : distance > online)
+            if (stands_right(place, distance))
             {
                 if (place.asked)
                     place.asked = false;

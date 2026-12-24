@@ -41,7 +41,7 @@ bool CHelicopter::MGunBurst(const float dt)
 combat::Line CHelicopter::GunLine()
 {
     combat::Line line = m_mount.aim();
-    line.direction = Fvector().sub(m_enemy.destEnemyPos, line.position).normalize_safe(line.direction);
+    line.direction = Fvector().sub(m_enemy.destEnemyPos, line.position).normalize_safe();
     return line;
 }
 
@@ -68,7 +68,7 @@ void CHelicopter::Shoot(const combat::Line& line)
     along.normalize_safe();
     strike.mad(along, m_enemy.fire_trail_length_curr / 2.f - left);
     strike.add(Fvector().random_point(m_fire_trace_width));
-    inheritedGun::Shoot({line.position, Fvector().sub(strike, line.position).normalize_safe(line.direction)});
+    inheritedGun::Shoot({line.position, Fvector().sub(strike, line.position).normalize_safe()});
 }
 
 void CHelicopter::MGunFireStart()
@@ -169,7 +169,7 @@ void CHelicopter::startRocket(u16 idx)
     m_rocket_pods[idx - 1].update();
     combat::Line line = m_rocket_pods[idx - 1].aim();
     line.position.y += 1.f;
-    line.direction = Fvector().sub(m_enemy.destEnemyPos, line.position).normalize_safe(line.direction);
+    line.direction = Fvector().sub(m_enemy.destEnemyPos, line.position).normalize_safe();
 
     LaunchRocket(*this, line, ID());
     dropCurrentRocket();

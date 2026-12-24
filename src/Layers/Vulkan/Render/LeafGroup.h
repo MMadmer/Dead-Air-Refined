@@ -60,7 +60,7 @@ struct alignas(16) LeafGroup
     u64 fading{}; // on its way in or out across it
     u64 fresh{}; // not measured yet: takes its first verdict with no passage
 
-    float x[Size]{}, y[Size]{}, z[Size]{}, radius[Size]{};
+    alignas(16) float x[Size]{}, y[Size]{}, z[Size]{}, radius[Size]{};
     float reach[Size]{}; // squared; how far its bulk is worth drawing
     float bulk[Size]{}; // the radius its size on the screen is judged by
     float box_centre[3][Size]{}, box_half[3][Size]{};

@@ -75,7 +75,9 @@ float Turret::turned(const float angle, const float wish, const Hinge& hinge, co
     const float way = round ? angle_difference_signed(wish, angle) : wish - angle;
     const float distance = _abs(way);
     const float speed = m_slew.slowest + (m_slew.fastest - m_slew.slowest) * distance / m_slew.slack;
-    const float left = std::min(distance - std::min(distance, speed * dt), m_slew.slack);
+    float left = distance - std::min(distance, speed * dt);
+    if (m_slew.slack < PI)
+        left = std::min(left, m_slew.slack);
     return angle_normalize_signed(way > 0.f ? wish - left : wish + left);
 }
 

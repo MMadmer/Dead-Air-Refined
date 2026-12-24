@@ -1,0 +1,7 @@
+crate_on_its_bottom                  1.9957 +- 0.1597
+crate_on_an_edge                     4.2047 +- 0.3364
+crate_on_a_corner                    8.5180 +- 0.6814
+crate_on_its_plank                   0.8097 +- 0.0648
+boards_flat                         16.5921 +- 1.3274
+boards_on_an_end                    18.6639 +- 1.4931
+trace cbf29ce484222325

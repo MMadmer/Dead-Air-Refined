@@ -1,0 +1,8 @@
+taken                                1.0000 +- 0.0000
+held_height                          0.4889 +- 0.1000
+held_distance                        0.8229 +- 0.1500
+still_held                           1.0000 +- 0.0000
+carried_to                          -3.5981 +- 0.4000
+actor_at                            -4.4361 +- 0.4000
+torn_out                             1.0000 +- 0.0000
+trace 35d5c46e259750fc

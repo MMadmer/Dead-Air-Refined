@@ -64,7 +64,8 @@ void CPHContactEvents::add(const Solver::World& bodies)
                 add(owners[own]->level_listener,
                     SPHLevelContact{.triangle = level + touch.triangle, .body = contact_side(*sides[own], owners[own]),
                         .point = touch.point, .normal = normal, .depth = touch.depth, .impact = sides[own]->impact});
-            if (!owners[own]->element && !owners[own]->character && std::ranges::find(touched, owners[own]->holder) == touched.end())
+            if (owners[own]->holder && !owners[own]->element && !owners[own]->character &&
+                std::ranges::find(touched, owners[own]->holder) == touched.end())
                 touched.push_back(owners[own]->holder);
         }
     }

@@ -46,6 +46,8 @@ const std::string& this_program();
 
 // Counts a failure and prints it (the first 40 of a run).
 void fail(const char* file, int line, const char* expression, const char* format = "", ...);
+void fail_near(
+    const char* file, int line, const char* a, const char* b, double is, double wanted, const char* format = "", ...);
 // The test cannot run here: a folder of the game or a level it needs is not given.
 void skip(const char* reason);
 
@@ -108,4 +110,10 @@ struct Stopwatch
             tests::fail(__FILE__, __LINE__, #x, ##__VA_ARGS__); \
     } while (false)
 
-#define CHECK_NEAR(a, b, tolerance, ...) CHECK(std::fabs(double(a) - double(b)) <= double(tolerance), ##__VA_ARGS__)
+// Prints what the two are as well.
+#define CHECK_NEAR(a, b, tolerance, ...) \
+    do \
+    { \
+        if (const double near_a = double(a), near_b = double(b); !(std::fabs(near_a - near_b) <= double(tolerance))) \
+            tests::fail_near(__FILE__, __LINE__, #a, #b, near_a, near_b, ##__VA_ARGS__); \
+    } while (false)

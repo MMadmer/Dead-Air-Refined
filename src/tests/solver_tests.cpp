@@ -133,6 +133,7 @@ struct Cart
         body = arena.add(box_part(vec(0.8f, 0.3f, 2.f), mCarBody), mass, {}, [&](BodyDesc& desc) {
             desc.place = place;
             desc.rules = rules;
+            desc.air.linear_scale = desc.air.angular_scale = 1.f; // as a car of the game is
         });
         rules.ghost = true;
         std::array<Solver::WheelDesc, 4> descs;
@@ -848,11 +849,12 @@ TEST(solver, a_hinge_keeps_a_leaf_between_its_stops)
 
     float farthest = 0.f;
     const auto swing = [&](float turning) {
-        arena.world->set_velocity(door, {}, vec(0.f, turning, 0.f));
-        farthest = 0.f;
+        // About the edge: the middle goes too.
+        arena.world->set_velocity(door, vec(0.f, 0.f, -0.5f * turning), vec(0.f, turning, 0.f));
+        farthest = arena.world->position(hinge, 0);
         arena.run(3.f, [&] {
             const float angle = arena.world->position(hinge, 0);
-            farthest = _abs(angle) > _abs(farthest) ? angle : farthest;
+            farthest = turning > 0.f ? _max(farthest, angle) : _min(farthest, angle);
             CHECK(angle > -0.25f && angle < 1.25f);
             CHECK(arena.at(door).distance_to(vec(0.f, 1.5f, 0.f)) < 0.02f);
         });
@@ -1030,7 +1032,8 @@ TEST(solver, a_vehicle_turns_where_its_wheels_point)
     Fvector rear;
     place.transform_tiny(rear, vec(0.f, 0.f, -0.5f * Cart::base));
     const float along = arena.world->velocity_at(cart.body, rear).dotproduct(place.k);
-    CHECK_NEAR(along / arena.world->turning(cart.body).y, Cart::base / std::tan(0.3f), 0.5f);
+    CHECK_NEAR(along / arena.world->turning(cart.body).y, Cart::base / std::tan(0.3f), 0.85f); // the front wheels point alike: the
+    // two do not agree about the point, and the one that bears more has its way
 }
 
 TEST(solver, a_vehicle_on_tracks_turns_on_the_spot)
@@ -1160,7 +1163,7 @@ TEST(solver, a_body_tells_what_it_bears)
     desc.axes.fill({Solver::JointLimits::none(), {}});
     const Solver::JointId rope = arena.world->join(desc);
     const float weight = 20.f * default_world_gravity;
-    arena.run(0.02f); // before they rest
+    arena.run(fixed_step); // before they rest
     for (const BodyId id : {lying, hung})
     {
         const Solver::Load& load = arena.world->load(id);

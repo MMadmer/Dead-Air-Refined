@@ -185,7 +185,8 @@ struct TheoraFilm
     u32 key_frames{};
 };
 
-// A film of a grey grain, each frame lighter than the one before it, with a key frame every `keys` frames.
+// A film of a grain that stays, with a grey square in its middle that is lighter in each frame than in the one before it, and
+// a key frame every `keys` frames: the encoder makes one of its own where all of the picture changes.
 TheoraFilm theora_film(u32 keys, bool sound_tables = true)
 {
     theora_info info;
@@ -235,7 +236,10 @@ TheoraFilm theora_film(u32 keys, bool sound_tables = true)
     for (u32 frame = 0; frame < GREYS; ++frame)
     {
         for (u32 texel = 0; texel < grey.size(); ++texel)
-            grey[texel] = u8(40 + frame * 15 + texel * 7919 % 24);
+        {
+            const bool middle = texel % SIDE - SIDE / 4 < SIDE / 2 && texel / SIDE - SIDE / 4 < SIDE / 2;
+            grey[texel] = u8(40 + (middle ? frame * 15 : 0) + texel * 7919 % 24);
+        }
         yuv_buffer yuv{};
         yuv.y_width = yuv.y_height = yuv.y_stride = SIDE;
         yuv.uv_width = yuv.uv_height = yuv.uv_stride = SIDE / 2;

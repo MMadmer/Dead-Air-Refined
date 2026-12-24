@@ -15,12 +15,10 @@ struct SignalClock
     // Whether the next signal is given now; `seconds` have passed since the last question.
     bool due(const float seconds)
     {
-        if (since <= period)
-        {
-            since += seconds;
+        since += seconds;
+        if (since < period)
             return false;
-        }
-        since = 0.f;
+        since = period > 0.f ? std::fmod(since, period) : 0.f;
         return true;
     }
 };

@@ -110,7 +110,10 @@ bool SkeletonCollider::Shape::ray(const Fvector& start, const Fvector& dir, floa
         const Fbox::ERP_Result result = box.Pick2(from, along, met);
         if (result != Fbox::rpOriginOutside && (cull || result != Fbox::rpOriginInside))
             return false;
-        const float square = met.distance_to_sqr(from);
+        // An animation may have scaled the bone: the way is measured in the world.
+        Fvector way;
+        b_frame.transform_dir(way, met.sub(from));
+        const float square = way.square_magnitude();
         if (!(square < range * range))
             return false;
         range = _sqrt(square);

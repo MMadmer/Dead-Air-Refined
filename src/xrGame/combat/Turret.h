@@ -20,7 +20,7 @@ struct Hinge
     Fvector2 limits{-PI, PI};
 };
 
-// How a turret turns: the further from its target, the faster, and never further behind it than `slack`.
+// How a turret turns: the further from its target, the faster, and never further behind it than a `slack` of less than PI.
 struct Slew
 {
     float slowest{}; // rad/s

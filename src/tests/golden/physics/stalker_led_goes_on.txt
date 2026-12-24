@@ -1,0 +1,4 @@
+nearest                              1.1488 +- 0.0300
+actor_z                              2.7932 +- 0.3000
+stalker_z                            1.8000 +- 0.3000
+trace b11bc3ca058ea9ea

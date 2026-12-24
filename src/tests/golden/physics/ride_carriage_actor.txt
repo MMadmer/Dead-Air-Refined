@@ -1,0 +1,8 @@
+left_behind                          6.0600 +- 0.1000
+height_on_it                         0.0000 +- 0.0300
+turned_with_it                       0.0000 +- 0.0200
+walked_on_it                         3.3251 +- 0.1500
+went_on                              0.0000 +- 0.0200
+height_after                        -0.5000 +- 0.0200
+on_ground                            1.0000 +- 0.0000
+trace d1c08809edee3d27

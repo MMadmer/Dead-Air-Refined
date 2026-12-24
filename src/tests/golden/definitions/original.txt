@@ -1,0 +1,268 @@
+infos: 829
+drx_sl_dummy_info: takes {} articles {} hides {} tasks {} dialogs {}; when {} do {} has {} lacks {} gives {} takes {}
+  up to 19: 9bfab75badafe2d3
+  up to 39: 107af558836a394e
+  up to 59: 2ab7985a85b4b636
+  up to 79: da648d173a589215
+  up to 99: f9c39448e8133433
+hospital_spawn_enemy_third_wave: takes {} articles {} hides {} tasks {} dialogs {}; when {} do {} has {} lacks {} gives {} takes {}
+  up to 119: 9b51e81a4042f2c4
+  up to 139: 9e5f9abe5d830bc9
+  up to 159: 426ede7a3950fde7
+  up to 179: fdca25b7a089dab4
+  up to 199: 9023df6cf39eab51
+esc_2_12_processing_category_5: takes {} articles {} hides {} tasks {} dialogs {}; when {} do {} has {} lacks {} gives {} takes {}
+  up to 219: 32c16346b096f133
+  up to 239: 582eb3f48924392d
+  up to 259: 2bfe118765c5a289
+  up to 279: de855af4efb7f50a
+  up to 299: ab4c32b9625a820c
+zat_b14_stalker_work_end: takes {} articles {} hides {} tasks {} dialogs {}; when {} do {} has {} lacks {} gives {} takes {}
+  up to 319: 8566c882a011bf6f
+  up to 339: 23afc22bca27f460
+  up to 359: 349dd2fe93001cb7
+  up to 379: dbd37e4acb274d15
+  up to 399: 813653c7fa50fa8f
+zat_b5_protect_dealer_done: takes {} articles {} hides {} tasks {} dialogs {}; when {} do {} has {} lacks {} gives {} takes {}
+  up to 419: 4e6c56bff42d53e6
+  up to 439: aabab73fc74b3c3d
+  up to 459: 971c7e217dfed136
+  up to 479: 3d78ceca6a29db8f
+  up to 499: 079b128083173e0d
+zat_b33_refuse_task: takes {} articles {} hides {} tasks {} dialogs {}; when {} do {} has {} lacks {} gives {} takes {}
+  up to 519: 3a1704e21c9e5135
+  up to 539: 59dc4017cc2018dd
+  up to 559: dc449d02c311be39
+  up to 579: 7b3af05b34e999c7
+  up to 599: 0f1608e9d65b9531
+zat_b51_stalker_snag_b52_about_gun_questions_dialog_done: takes {} articles {} hides {} tasks {} dialogs {}; when {} do {} has {} lacks {} gives {} takes {}
+  up to 619: 22c271fd3d6a1d07
+  up to 639: 07c02a1624b05fff
+  up to 659: e922a09cd6f1c408
+  up to 679: 6cf5ebe3b1e38e64
+  up to 699: 5a3dda871345b5e3
+zat_b30_need_artefact_from_noah: takes {} articles {} hides {} tasks {} dialogs {}; when {} do {} has {} lacks {} gives {} takes {}
+  up to 719: a68d19160fdefddc
+  up to 739: 15e2b16e33ec1d8a
+  up to 759: dc93701fea321e67
+  up to 779: ef9b346a1fd5e4ab
+  up to 799: 63c2bebe522f9740
+pri_b35_task_continue: takes {} articles {} hides {} tasks {} dialogs {}; when {} do {} has {} lacks {} gives {} takes {}
+  up to 819: aa215451acbb51f7
+  up to 828: 31aa5828f5311b24
+articles: 0
+dialogs: 587
+drx_sl_esc_m_trader_game_start_dialog_1: [] priority 0 built by []; when {} do {} has {drx_sl_start_game_esc_m_trader} lacks {} gives {} takes {}
+    0: [drx_sl_esc_m_trader_game_start_dialog_1_0] text of [] goodwill -10000 final false next {1}; when {} do {} has {} lacks {} gives {} takes {}
+    1: [drx_sl_esc_m_trader_game_start_dialog_1_1] text of [] goodwill -10000 final false next {}; when {} do {} has {} lacks {} gives {} takes {drx_sl_start_game_esc_m_trader}
+  up to 19: 81cafe0f2e21ca95
+  up to 39: f69e1cfec90c6af9
+  up to 59: ff8504e7d1ab561a
+  up to 79: 263bc583c562f0d7
+  up to 99: 2953e7ceeb955749
+esc_2_12_stalker_nimble_get_order: [] priority 0 built by []; when {} do {} has {esc_2_12_order_ready} lacks {} gives {} takes {}
+    0: [esc_2_12_stalker_nimble_get_order_0] text of [] goodwill -10000 final false next {1, 2, 3, 4, 5, 6, 7}; when {} do {} has {} lacks {} gives {} takes {}
+    1: [] text of [] goodwill -10000 final false next {11, 12, 13}; when {} do {} has {esc_2_12_processing_category_1} lacks {} gives {} takes {}
+    11: [] text of [] goodwill -10000 final false next {111, 112}; when {} do {} has {esc_2_12_ordered_item_1_1} lacks {} gives {} takes {}
+    111: [esc_2_12_stalker_nimble_get_order_111] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_1_1} gives {} takes {}
+    1111: [esc_2_12_stalker_nimble_get_order_1111] text of [] goodwill -10000 final false next {11111}; when {dialogs_escape.esc_2_12_has_item_cost} do {dialogs_escape.esc_2_12_buy_item} has {} lacks {} gives {} takes {esc_2_12_order_refused, esc_2_12_order_ready, esc_2_12_order_in_process}
+    11111: [esc_2_12_stalker_nimble_get_order_11111] text of [] goodwill -10000 final false next {}; when {} do {} has {} lacks {} gives {} takes {}
+    1112: [esc_2_12_stalker_nimble_get_order_1112] text of [] goodwill -10000 final false next {11121}; when {dialogs_escape.esc_2_12_hasnt_item_cost} do {} has {} lacks {} gives {} takes {}
+    11121: [esc_2_12_stalker_nimble_get_order_11121] text of [] goodwill -10000 final false next {}; when {} do {} has {} lacks {} gives {} takes {}
+    1113: [esc_2_12_stalker_nimble_get_order_1113] text of [] goodwill -10000 final false next {11131}; when {} do {} has {} lacks {} gives {} takes {}
+    11131: [esc_2_12_stalker_nimble_get_order_11131] text of [] goodwill -10000 final false next {111311, 1114}; when {} do {} has {} lacks {} gives {} takes {}
+    111311: [esc_2_12_stalker_nimble_get_order_111311] text of [] goodwill -10000 final false next {1113111}; when {} do {dialogs_escape.esc_2_12_refuse_item} has {} lacks {} gives {esc_2_12_order_refused} takes {esc_2_12_order_in_process, esc_2_12_order_ready}
+    1113111: [esc_2_12_stalker_nimble_get_order_1113111] text of [] goodwill -10000 final false next {}; when {} do {} has {} lacks {} gives {} takes {}
+    1114: [esc_2_12_stalker_nimble_get_order_1114] text of [] goodwill -10000 final false next {11141}; when {} do {} has {} lacks {} gives {} takes {}
+    11141: [esc_2_12_stalker_nimble_get_order_11141] text of [] goodwill -10000 final false next {}; when {} do {} has {} lacks {} gives {} takes {}
+    112: [esc_2_12_stalker_nimble_get_order_112] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_1_1} lacks {} gives {} takes {}
+    12: [] text of [] goodwill -10000 final false next {121, 122}; when {} do {} has {esc_2_12_ordered_item_1_2} lacks {} gives {} takes {}
+    121: [esc_2_12_stalker_nimble_get_order_121] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_1_2} gives {} takes {}
+    122: [esc_2_12_stalker_nimble_get_order_122] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_1_2} lacks {} gives {} takes {}
+    13: [] text of [] goodwill -10000 final false next {131, 132}; when {} do {} has {esc_2_12_ordered_item_1_3} lacks {} gives {} takes {}
+    131: [esc_2_12_stalker_nimble_get_order_131] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_1_3} gives {} takes {}
+    132: [esc_2_12_stalker_nimble_get_order_132] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_1_3} lacks {} gives {} takes {}
+    2: [] text of [] goodwill -10000 final false next {21, 22, 23}; when {} do {} has {esc_2_12_processing_category_2} lacks {} gives {} takes {}
+    21: [] text of [] goodwill -10000 final false next {211, 212}; when {} do {} has {esc_2_12_ordered_item_2_1} lacks {} gives {} takes {}
+    211: [esc_2_12_stalker_nimble_get_order_211] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_2_1} gives {} takes {}
+    212: [esc_2_12_stalker_nimble_get_order_212] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_2_1} lacks {} gives {} takes {}
+    22: [] text of [] goodwill -10000 final false next {221, 222}; when {} do {} has {esc_2_12_ordered_item_2_2} lacks {} gives {} takes {}
+    221: [esc_2_12_stalker_nimble_get_order_221] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_2_2} gives {} takes {}
+    222: [esc_2_12_stalker_nimble_get_order_222] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_2_2} lacks {} gives {} takes {}
+    23: [] text of [] goodwill -10000 final false next {231, 232}; when {} do {} has {esc_2_12_ordered_item_2_3} lacks {} gives {} takes {}
+    231: [esc_2_12_stalker_nimble_get_order_231] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_2_3} gives {} takes {}
+    232: [esc_2_12_stalker_nimble_get_order_232] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_2_3} lacks {} gives {} takes {}
+    3: [] text of [] goodwill -10000 final false next {31, 32, 33}; when {} do {} has {esc_2_12_processing_category_3} lacks {} gives {} takes {}
+    31: [] text of [] goodwill -10000 final false next {311, 312}; when {} do {} has {esc_2_12_ordered_item_3_1} lacks {} gives {} takes {}
+    311: [esc_2_12_stalker_nimble_get_order_311] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_3_1} gives {} takes {}
+    312: [esc_2_12_stalker_nimble_get_order_312] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_3_1} lacks {} gives {} takes {}
+    32: [] text of [] goodwill -10000 final false next {321, 322}; when {} do {} has {esc_2_12_ordered_item_3_2} lacks {} gives {} takes {}
+    321: [esc_2_12_stalker_nimble_get_order_321] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_3_2} gives {} takes {}
+    322: [esc_2_12_stalker_nimble_get_order_322] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_3_2} lacks {} gives {} takes {}
+    33: [] text of [] goodwill -10000 final false next {331, 332}; when {} do {} has {esc_2_12_ordered_item_3_3} lacks {} gives {} takes {}
+    331: [esc_2_12_stalker_nimble_get_order_331] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_3_3} gives {} takes {}
+    332: [esc_2_12_stalker_nimble_get_order_332] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_3_3} lacks {} gives {} takes {}
+    4: [] text of [] goodwill -10000 final false next {41, 42, 43}; when {} do {} has {esc_2_12_processing_category_4} lacks {} gives {} takes {}
+    41: [] text of [] goodwill -10000 final false next {411, 412}; when {} do {} has {esc_2_12_ordered_item_4_1} lacks {} gives {} takes {}
+    411: [esc_2_12_stalker_nimble_get_order_411] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_4_1} gives {} takes {}
+    412: [esc_2_12_stalker_nimble_get_order_412] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_4_1} lacks {} gives {} takes {}
+    42: [] text of [] goodwill -10000 final false next {421, 422}; when {} do {} has {esc_2_12_ordered_item_4_2} lacks {} gives {} takes {}
+    421: [esc_2_12_stalker_nimble_get_order_421] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_4_2} gives {} takes {}
+    422: [esc_2_12_stalker_nimble_get_order_422] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_4_2} lacks {} gives {} takes {}
+    43: [] text of [] goodwill -10000 final false next {431, 432}; when {} do {} has {esc_2_12_ordered_item_4_3} lacks {} gives {} takes {}
+    431: [esc_2_12_stalker_nimble_get_order_431] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_4_3} gives {} takes {}
+    432: [esc_2_12_stalker_nimble_get_order_432] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_4_3} lacks {} gives {} takes {}
+    5: [] text of [] goodwill -10000 final false next {51}; when {} do {} has {esc_2_12_processing_category_5} lacks {} gives {} takes {}
+    51: [] text of [] goodwill -10000 final false next {511, 512}; when {} do {} has {esc_2_12_ordered_item_5_1} lacks {} gives {} takes {}
+    511: [esc_2_12_stalker_nimble_get_order_511] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_5_1} gives {} takes {}
+    512: [esc_2_12_stalker_nimble_get_order_512] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_5_1} lacks {} gives {} takes {}
+    6: [] text of [] goodwill -10000 final false next {61}; when {} do {} has {esc_2_12_processing_category_6} lacks {} gives {} takes {}
+    61: [] text of [] goodwill -10000 final false next {611, 612}; when {} do {} has {esc_2_12_ordered_item_6_1} lacks {} gives {} takes {}
+    611: [esc_2_12_stalker_nimble_get_order_611] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_6_1} gives {} takes {}
+    612: [esc_2_12_stalker_nimble_get_order_612] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_6_1} lacks {} gives {} takes {}
+    7: [] text of [] goodwill -10000 final false next {71}; when {} do {} has {esc_2_12_processing_category_7} lacks {} gives {} takes {}
+    71: [] text of [] goodwill -10000 final false next {711, 712}; when {} do {} has {esc_2_12_ordered_item_7_1} lacks {} gives {} takes {}
+    711: [esc_2_12_stalker_nimble_get_order_711] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {} lacks {esc_2_12_told_about_item_7_1} gives {} takes {}
+    712: [esc_2_12_stalker_nimble_get_order_712] text of [] goodwill -10000 final false next {1111, 1112, 1113, 1114}; when {} do {} has {esc_2_12_told_about_item_7_1} lacks {} gives {} takes {}
+  up to 119: 9b6938a2044f3fc0
+  up to 139: ecf2859761757c07
+  up to 159: b77835f9673d9a28
+  up to 179: 24f3ff44b8db3e62
+  up to 199: 9c061cda0ca42b7a
+zat_b106_stalker_gonta_info_about_soroka_start: [] priority 0 built by []; when {} do {} has {} lacks {} gives {} takes {}
+    0: [] text of [] goodwill -10000 final false next {1}; when {} do {} has {} lacks {} gives {} takes {}
+    1: [] text of [] goodwill -10000 final false next {11}; when {} do {} has {} lacks {} gives {} takes {}
+    11: [zat_b106_stalker_gonta_info_about_soroka_start_11] text of [] goodwill -10000 final false next {}; when {} do {} has {} lacks {} gives {zat_b106_gonta_greeting, zat_b106_first_dialog_done} takes {}
+  up to 219: 8b6bdf4d7168838c
+  up to 239: 275a7dd1cf6d04c0
+  up to 259: 34b5939e8f2a87f7
+  up to 279: 557ae4ce734c707c
+  up to 299: b7cea059ad3e78cd
+jup_b217_stalker_tech_jup_b207_pda_sell: [] priority 0 built by []; when {dialogs_jupiter.jup_b207_actor_has_dealers_pda} do {} has {} lacks {jup_b207_nitro_to_duty} gives {} takes {}
+    0: [jup_b217_stalker_tech_jup_b207_pda_sell_0] text of [] goodwill -10000 final false next {1}; when {} do {} has {} lacks {} gives {} takes {}
+    1: [jup_b217_stalker_tech_jup_b207_pda_sell_1] text of [] goodwill -10000 final false next {}; when {} do {} has {} lacks {} gives {jup_b207_nitro_to_duty} takes {}
+  up to 319: 4c5a11b8bc1b2c51
+  up to 339: bb35b583d579fa4f
+  up to 359: bc7d1cbf21ce635f
+  up to 379: 5b35929f239c6580
+  up to 399: 922cd7bca9854132
+jup_b6_scientist_biochemist_stalker_assistant_rival: [] priority 0 built by []; when {} do {} has {} lacks {jup_b43_contract_complete, jup_b43_contract_artful, pri_a16_stalker_guide_met} gives {} takes {}
+    0: [jup_b6_scientist_biochemist_stalker_assistant_rival_0] text of [] goodwill -10000 final false next {1}; when {} do {} has {} lacks {} gives {} takes {}
+    1: [jup_b6_scientist_biochemist_stalker_assistant_rival_1] text of [] goodwill -10000 final false next {}; when {} do {} has {} lacks {} gives {jup_b43_contract_artful} takes {}
+  up to 419: c79ce23bfd5cd3c5
+  up to 439: c3c0ec99cc3c1421
+  up to 459: 879b91bfdf3719ed
+  up to 479: d4c5b694002322a8
+  up to 499: 7ae9a111adb9f3e4
+jup_a10_guard_dialog: [] priority 0 built by []; when {} do {} has {} lacks {} gives {} takes {}
+    0: [] text of [] goodwill -10000 final false next {1}; when {} do {} has {} lacks {} gives {} takes {}
+    1: [] text of [] goodwill -10000 final false next {11}; when {} do {} has {} lacks {} gives {} takes {}
+    11: [jup_a10_guard_dialog_11] text of [] goodwill -10000 final false next {111, 112}; when {} do {} has {} lacks {} gives {} takes {}
+    111: [jup_a10_guard_dialog_111] text of [] goodwill -10000 final false next {1111}; when {} do {} has {jup_a10_vano_give_task} lacks {jup_a10_back_vano} gives {} takes {}
+    1111: [jup_a10_guard_dialog_1111] text of [] goodwill -10000 final false next {11111}; when {} do {} has {} lacks {} gives {} takes {}
+    11111: [jup_a10_guard_dialog_11111] text of [] goodwill -10000 final false next {}; when {} do {dialogs.break_dialog} has {} lacks {} gives {jup_a10_guard_back} takes {}
+    112: [jup_a10_guard_dialog_112] text of [] goodwill -10000 final false next {1121}; when {} do {} has {} lacks {} gives {} takes {}
+    1121: [jup_a10_guard_dialog_1121] text of [] goodwill -10000 final false next {}; when {} do {} has {} lacks {} gives {} takes {}
+  up to 519: 9bace210a3cb9187
+  up to 539: f2de48aa15c09ec7
+  up to 559: 23380f194debe7f1
+  up to 579: a6555dcc39a149ca
+  up to 586: 799add2a9174a179
+profiles: 455
+val_bandit_drug: any of [val_bandit_drug] rank -2147483647 reputation -2147483647
+  up to 19: 89a10191efe369d9
+  up to 39: a515420e9302f219
+  up to 59: ee0df2f25d3d2f01
+  up to 79: 0502565af680780f
+  up to 99: a755260a1f5395ed
+agr_smart_terrain_1_6_army_medic_stalker: agr_smart_terrain_1_6_army_medic_stalker
+  up to 119: f0426ebda107c6c5
+  up to 139: 96d1c585f6b8621b
+  up to 159: a158b6f4e5ff5a4b
+  up to 179: 23312300dc27945e
+  up to 199: abdae285b76492f4
+pri_a17_military_lieutenant_podorojniy: any of [pri_a17_military_lieutenant_podorojniy] rank -2147483647 reputation -2147483647
+  up to 219: 2f1e60ac67953320
+  up to 239: 2a35030c1fa397b0
+  up to 259: 77b90c3fee94f73e
+  up to 279: 7c7e4f695c41bc5a
+  up to 299: 7d53c7dea13e83d2
+zat_b7_stalker_raider_3: any of [zat_b7_stalker_raider_3] rank -2147483647 reputation -2147483647
+  up to 319: e6c792f71841aaf6
+  up to 339: c3d63620da627344
+  up to 359: 602650cdd32cabf6
+  up to 379: be7741ace240cfda
+  up to 399: 02c849b782cbf2e2
+sar2_esc_soldier_commander: any of [sar2_esc_soldier_commander] rank -2147483647 reputation -2147483647
+  up to 419: 71a6f470e89eea1a
+  up to 439: 9e88fc2e71aa4ab6
+  up to 454: f5cdf1f22b2d2ffc
+characters: 1035
+sim_default_ecolog_2_default_0: [GENERATE_NAME_science] [Опытный сталкер. Детальная информация отсутствует.] of ecolog rank 4000 reputation 0 kind [sim_default_ecolog_2] no random false team default true; visual actors\stalker_ecologist\stalker_ecolog icon ui_inGame2_ecolog_orange voice characters_voice\human_03\ecolog\ terrain stalker_terrain wounds 55,30,15 panic 0 hit 1 crouch 0 mechanic false barter true; money 500..5000 endless false; starts hello_dialog dialogs {dm_sim_ordered_task_completed_dialog, dm_sim_ordered_task_dialog, dm_sim_ordered_task_cancel_dialog, friendly_companion_dialog, friendly_companion_dialog_hostage_version, dm_is_actor_companion_dialog, dm_companion_patrol, dm_companion_leave, dm_universal_dialog, dm_goaway_dialog, actor_break_dialog}; supplies []
+  up to 19: 41e6a8a5bafd20a7
+  up to 39: e78c1a4c8261a346
+  up to 59: 20b18b17166537e6
+  up to 79: 8da227ff90b44a04
+  up to 99: 690a793a45a4e0b8
+sim_default_duty_0_default_4: [GENERATE_NAME_private] [Опытный сталкер. Детальная информация отсутствует.] of dolg rank 1041 reputation -282 kind [sim_default_duty_0] no random false team default true; visual actors\stalker_dolg\stalker_dolg_2_mas2 icon ui_inGame2_Dolg_1_mask voice characters_voice\human_01\dolg\ terrain stalker_terrain wounds 55,30,15 panic 0 hit 1 crouch 0 mechanic false barter true; money 500..1500 endless false; starts hello_dialog dialogs {dm_sim_ordered_task_completed_dialog, dm_sim_ordered_task_dialog, dm_sim_ordered_task_cancel_dialog, friendly_companion_dialog, friendly_companion_dialog_hostage_version, dm_is_actor_companion_dialog, dm_companion_patrol, dm_companion_leave, dm_universal_dialog, dm_goaway_dialog, actor_break_dialog}; supplies []
+  up to 119: 547bdd59bd67af09
+  up to 139: 7031be149d328a03
+  up to 159: b69f1f901d69fa38
+  up to 179: 9d7768f049ac5711
+  up to 199: 715b479388bb6924
+sim_default_freedom_2_default_8: [GENERATE_NAME_stalker] [Опытный сталкер. Детальная информация отсутствует.] of freedom rank 2687 reputation 148 kind [sim_default_freedom_2] no random false team default true; visual actors\stalker_freedom\stalker_freedom2a_old icon ui_inGame2_freedom_2_old voice characters_voice\human_03\freedom\ terrain stalker_terrain wounds 55,30,15 panic 0 hit 1 crouch 0 mechanic false barter true; money 1500..2500 endless false; starts hello_dialog dialogs {dm_sim_ordered_task_completed_dialog, dm_sim_ordered_task_dialog, dm_sim_ordered_task_cancel_dialog, friendly_companion_dialog, friendly_companion_dialog_hostage_version, dm_is_actor_companion_dialog, dm_companion_patrol, dm_companion_leave, dm_universal_dialog, dm_goaway_dialog, actor_break_dialog}; supplies []
+  up to 219: 9bddd46fe204368f
+  up to 239: 54346047def9001b
+  up to 259: af84c41718cc3405
+  up to 279: d376759dee5a78a5
+  up to 299: e47a7783d76735e9
+sim_default_bandit_3_default_17: [GENERATE_NAME_bandit] [Опытный сталкер. Детальная информация отсутствует.] of bandit rank 5331 reputation -300 kind [sim_default_bandit_3] no random false team default true; visual actors\stalker_bandit\stalker_bandit6a icon ui_inGame2_bandit_6l voice characters_voice\human_03\bandit\ terrain stalker_terrain wounds 55,30,15 panic 0 hit 1 crouch 0 mechanic false barter true; money 3000..4000 endless false; starts hello_dialog dialogs {dm_sim_ordered_task_completed_dialog, dm_sim_ordered_task_dialog, dm_sim_ordered_task_cancel_dialog, friendly_companion_dialog, friendly_companion_dialog_hostage_version, dm_is_actor_companion_dialog, dm_companion_patrol, dm_companion_leave, dm_universal_dialog, dm_goaway_dialog, actor_break_dialog}; supplies []
+  up to 319: 9f4ebd0c7445d1d6
+  up to 339: e9072d466c5aadd4
+  up to 359: 45b91b7b4506637e
+  up to 379: 95ac4730ebb04686
+  up to 399: acc2ab6dc5b1aaf8
+sim_default_stalker_0_default_32: [GENERATE_NAME_medic] [Опытный сталкер. Детальная информация отсутствует.] of stalker rank 227 reputation 920 kind [sim_default_stalker_0] no random false team default true; visual actors\stalker_neutral\stalker_neutral1d_mas2 icon ui_inGame2_neutral_1 voice characters_voice\human_01\stalker\ terrain stalker_terrain wounds 55,30,15 panic 0 hit 1 crouch 0 mechanic false barter true; money 250..1750 endless false; starts  dialogs {mar_smart_terrain_base_doctor_need_health_care, actor_break_dialog}; supplies []
+  up to 419: c2cfde858e4c0113
+  up to 439: 4253f8094cc5cb2d
+  up to 459: 827a3794e3bc96b0
+  up to 479: 7c951013ef790523
+  up to 499: 504b9774c9a9b993
+sim_default_stalker_2_default_16: [GENERATE_NAME_stalker] [Опытный сталкер. Детальная информация отсутствует.] of stalker rank 2812 reputation 2 kind [sim_default_stalker_2] no random false team default true; visual actors\stalker_neutral\stalker_neutral2amask1 icon ui_inGame2_neutral_2mask1 voice characters_voice\human_02\stalker\ terrain stalker_terrain wounds 55,30,15 panic 0 hit 1 crouch 0 mechanic false barter true; money 1500..3500 endless false; starts hello_dialog dialogs {dm_sim_ordered_task_completed_dialog, dm_sim_ordered_task_dialog, dm_sim_ordered_task_cancel_dialog, friendly_companion_dialog, friendly_companion_dialog_hostage_version, dm_is_actor_companion_dialog, dm_companion_patrol, dm_companion_leave, dm_universal_dialog, dm_goaway_dialog, actor_break_dialog}; supplies []
+  up to 519: 2e80d519eec5a7a5
+  up to 539: d3fa26d8d4864eef
+  up to 559: 4e03039e46ad7ace
+  up to 579: 2f861bbe8922a963
+  up to 599: 2a4897b328cb3f78
+sim_default_stalker_3_default_44: [GENERATE_NAME_stalker] [Опытный сталкер. Детальная информация отсутствует.] of stalker rank 5811 reputation -120 kind [sim_default_stalker_3] no random false team default true; visual actors\stalker_neutral\stalker_neutral2g_old icon ui_inGame2_neutral_2_old voice characters_voice\human_03\stalker\ terrain stalker_terrain wounds 55,30,15 panic 0 hit 1 crouch 0 mechanic false barter true; money 2500..5000 endless false; starts hello_dialog dialogs {dm_sim_ordered_task_completed_dialog, dm_sim_ordered_task_dialog, dm_sim_ordered_task_cancel_dialog, friendly_companion_dialog, friendly_companion_dialog_hostage_version, dm_is_actor_companion_dialog, dm_companion_patrol, dm_companion_leave, dm_universal_dialog, dm_goaway_dialog, actor_break_dialog}; supplies []
+  up to 619: cef6932411c68597
+  up to 639: cadb9e3d003d3b20
+  up to 659: 2c55da96b7939a3a
+  up to 679: 56a5873e94feafea
+  up to 699: 7184852799876ff2
+sim_default_monolith_2_default_14: [GENERATE_NAME_stalker] [Опытный сталкер. Детальная информация отсутствует.] of monolith rank 2900 reputation -5000 kind [sim_default_monolith_2] no random false team default true; visual actors\stalker_monolith\stalker_monolith2_gp5 icon ui_inGame2_monolith2_gp5 voice characters_voice\human_01\monolith\ terrain stalker_terrain wounds 55,30,15 panic 0 hit 1 crouch 0 mechanic false barter true; money 0..0 endless false; starts hello_dialog dialogs {dm_sim_ordered_task_completed_dialog, dm_sim_ordered_task_dialog, dm_sim_ordered_task_cancel_dialog, friendly_companion_dialog, friendly_companion_dialog_hostage_version, dm_is_actor_companion_dialog, dm_companion_patrol, dm_companion_leave, dm_universal_dialog, dm_goaway_dialog, actor_break_dialog}; supplies []
+  up to 719: 36e498b62fa4f005
+  up to 739: f209bcaac5ba03fe
+  up to 759: 77accc26fa66ed38
+  up to 779: 9c97aa825fc63c6f
+  up to 799: 27b9644cd037e409
+sim_default_zombied_2_default_50: [GENERATE_NAME_stalker] [] of zombied rank 4117 reputation 524 kind [sim_default_zombied_2] no random false team default true; visual actors\stalker_zombied\stalker_zombied_merecenary2c_face3 icon ui_inGame2_Zombied_5_merc2 voice characters_voice\human_01\zombied\ terrain stalker_terrain wounds 55,30,15 panic 0 hit 1 crouch 0 mechanic false barter true; money 0..0 endless false; starts hello_dialog dialogs {dm_sim_ordered_task_completed_dialog, dm_sim_ordered_task_dialog, dm_sim_ordered_task_cancel_dialog, friendly_companion_dialog, friendly_companion_dialog_hostage_version, dm_is_actor_companion_dialog, dm_companion_patrol, dm_companion_leave, dm_universal_dialog, dm_goaway_dialog, actor_break_dialog}; supplies []
+  up to 819: 1a3e29c8d4f8b5b6
+  up to 839: a37a0247accb8b45
+  up to 859: 45d40cfedfb92995
+  up to 879: b28be0cdeea9f9c5
+  up to 899: 219e066d70aa97bc
+bar_arena_stalker_3_2: [GENERATE_NAME_stalker] [bar_arena_stalker] of arena_enemy rank 1968 reputation -1138 kind [bar_arena_stalker_3_2] no random false team default true; visual actors\stalker_neutral\stalker_neutral2g_mask icon ui_inGame2_neutral_2_mask voice characters_voice\human_03\stalker\ terrain stalker_terrain wounds 55,30,15 panic 0 hit 1 crouch -1 mechanic false barter false; money 0..0 endless false; starts  dialogs {}; supplies [[spawn] 
+ wpn_toz34 
+ ammo_12x76_zhekan = 1 
+ medkit = 1, prob=0.2 
+ bandage = 1, prob=0.4 
+]
+  up to 919: f9151183c11e2b8d
+  up to 939: 4872d39caa49b402
+  up to 959: f2ddfaf772207784
+  up to 979: aae484d90af0c12e
+  up to 999: 62793efdc484ccc6
+sar2_svoboda_cook: [sar2_clone_name] [Существо из пси-материи, порождённое Монолитом.] of monolith rank 10225 reputation 694 kind [sar2_svoboda_cook] no random false team default true; visual actors\stalker_osoznanie\stalker_osoznanie_3 icon ui_inGame2_monolit_3 voice characters_voice\human_02\freedom\ terrain stalker_terrain wounds 1 panic 0 hit 1 crouch 0 mechanic false barter false; money 0..0 endless false; starts hello_dialog dialogs {}; supplies []
+  up to 1019: dac5361dc4ee813e
+  up to 1034: 10da327ae5d00445

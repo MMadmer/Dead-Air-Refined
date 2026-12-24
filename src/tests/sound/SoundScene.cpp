@@ -67,7 +67,7 @@ xr_vector<shared_str> sections(const CInifile& ini, pcstr kind)
     return names;
 }
 
-// Whoever plays what is somebody's: the sound engine knows an owner by his address alone.
+// Whoever plays what is somebody's: the sound engine knows an owner by a name the game gives him.
 int somebody;
 
 struct Playing
@@ -478,6 +478,8 @@ public:
         psSoundFlags.set(ss_EFX, READ_IF_EXISTS(&ini, r_bool, "scene", "room", false));
         psSoundTargets = int(number(ini, "scene", "voices", float(psSoundTargets)));
         psSoundRange = range_of(READ_IF_EXISTS(&ini, r_string, "scene", "range", "auto"));
+        GEnv.Sound->set_owners({[](const IGameObject* object) { return object ? ObjectHandle{0} : ObjectHandle{}; },
+            [](ObjectHandle) { return true; }});
         DefaultSoundScene = GEnv.Sound->create_scene();
         if (m_walls)
         {
