@@ -153,7 +153,6 @@ void exit::finalize()
 bool exit::is_animated_action() { return (object().movement().next_step_animated()); }
 void exit::select_animation(shared_str& result)
 {
-    VERIFY(object().movement().next_step_animated());
     transitions::animation_action const* const animation = object().movement().selected_transition_animation();
     result = animation ? animation->animation_id() : shared_str();
 }
