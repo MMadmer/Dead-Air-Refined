@@ -9,8 +9,6 @@
 class IKinematics;
 class CBlend;
 class CKinematicsAnimated;
-class CBoneInstanceAnimated;
-struct CKey;
 class CInifile;
 class IKinematicsAnimated;
 class IRenderVisual;
@@ -21,15 +19,6 @@ struct IterateBlendsCallback
 struct IUpdateTracksCallback
 {
     virtual bool operator()(float dt, IKinematicsAnimated& k) = 0;
-};
-
-struct SKeyTable
-{
-    CKey keys[MAX_CHANNELS][MAX_BLENDED]; // all keys
-    CBlend* blends[MAX_CHANNELS][MAX_BLENDED]; // blend pointers
-    float amounts[MAX_CHANNELS][MAX_BLENDED]; // how much of each blend there is at the moment of the keys
-    int chanel_blend_conts[MAX_CHANNELS]; // channel counts
-    SKeyTable() { std::fill_n(chanel_blend_conts, MAX_CHANNELS, 0); }
 };
 
 class XR_NOVTABLE IKinematicsAnimated
@@ -54,12 +43,13 @@ public:
     virtual const shared_motions& LL_MotionsSlot(u16 idx) = 0;
 
     virtual CMotionDef* LL_GetMotionDef(MotionID id) = 0;
-    virtual CMotion* LL_GetRootMotion(MotionID id) = 0;
-    virtual CMotion* LL_GetMotion(MotionID id, u16 bone_id) = 0;
-    // interface for procedural animations :)
-    virtual void LL_BuldBoneMatrixDequatize(
-        const CBoneData* bd, u8 channel_mask, SKeyTable& keys, float ahead = 0.f) = 0;
-    virtual void LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* parent, const SKeyTable& keys) = 0;
+    // How many frames the motion has, SAMPLE_FPS of them a second: none when the model has no such motion.
+    virtual u32 LL_MotionFrames(MotionID id) = 0;
+    // Where a motion that plays alone has every bone of the model at a moment of its own time.
+    virtual void LL_MotionPose(MotionID id, float seconds, xr_vector<Fmatrix>& places) = 0;
+    // Where this motion alone has the bone about its parent. False when it does not move the bone any more: a bone takes
+    // MAX_BLENDED motions and lets the weakest go.
+    virtual bool LL_MotionPlace(const CBlend& motion, u16 bone, Fmatrix& place) = 0;
 
     virtual IBlendDestroyCallback* GetBlendDestroyCallback() = 0;
     virtual void SetBlendDestroyCallback(IBlendDestroyCallback* cb) = 0;
