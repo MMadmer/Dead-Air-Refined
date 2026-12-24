@@ -29,8 +29,9 @@ A level that loads announces the models of what stands round the player (ENGINE_
 
 Within a priority the greater `need` goes first, then the older request, whatever happened to either meanwhile. Whoever
 shares a priority shares the scale of its need: of what is missing the pixels it takes on the screen, of what is announced
-the metres to it, less than nothing. A need only moves forward: whoever asks for the same thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner (`drop_of`) or with the
-level (`drop_level`); what a loader holds at that moment is let go of when it comes.
+the metres to it, less than nothing; of what is derived its triangles, less than nothing. A need only moves forward:
+whoever asks for the same thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner
+(`drop_of`) or with the level (`drop_level`); what a loader holds at that moment is let go of when it comes.
 
 At most half as many pieces as the machine has threads are loaded at once, from two to six; in play two. What is only
 prefetched never has the last of these places. A loader gives way to nobody, whatever it loads: the game thread may come to

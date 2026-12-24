@@ -347,27 +347,40 @@ struct GeomFile
     };
     xr_vector<VB> vbs;
     xr_vector<xr_vector<u16>> ibs;
+    // The meshes that are still to be made of each buffer.
+    xr_vector<u32> vb_users, ib_users;
+
+    void enter(const Mesh& mesh)
+    {
+        if (!mesh.valid)
+            return;
+        vb_users.resize(std::max<size_t>(vb_users.size(), size_t(mesh.vb) + 1));
+        ib_users.resize(std::max<size_t>(ib_users.size(), size_t(mesh.ib) + 1));
+        ++vb_users[mesh.vb];
+        ++ib_users[mesh.ib];
+    }
+
+    // Any thread's that has made its mesh: a buffer goes with the last of its own.
+    void leave(const Mesh& mesh)
+    {
+        if (!mesh.valid)
+            return;
+        const auto last = [](u32& users) { return std::atomic_ref(users).fetch_sub(1, std::memory_order_acq_rel) == 1; };
+        if (last(vb_users[mesh.vb]) && mesh.vb < vbs.size())
+            xr_vector<u8>().swap(vbs[mesh.vb].data);
+        if (last(ib_users[mesh.ib]) && mesh.ib < ibs.size())
+            xr_vector<u16>().swap(ibs[mesh.ib]);
+    }
 };
 
 // The level's vertex and index buffers read back from level.geom, or level.geomX for the fast ones (the GPU buffers
-// keep no CPU copy): only those the sources use.
-bool read_geom(const xr_vector<Source>& sources, bool fast, const std::atomic<bool>& cancel, GeomFile& out)
+// keep no CPU copy): only those that have users.
+bool read_geom(bool fast, const std::atomic<bool>& cancel, GeomFile& out)
 {
     IReader* geom = FS.r_open("$level$", fast ? "level.geomX" : "level.geom");
     if (!geom)
         return false;
-    xr_vector<u8> want_vb, want_ib;
-    for (const Source& src : sources)
-    {
-        const Mesh& s = fast ? src.fast : src.full;
-        if (!s.valid)
-            continue;
-        if (s.vb >= want_vb.size())
-            want_vb.resize(s.vb + 1, 0);
-        if (s.ib >= want_ib.size())
-            want_ib.resize(s.ib + 1, 0);
-        want_vb[s.vb] = want_ib[s.ib] = 1;
-    }
+    const auto wanted = [](const xr_vector<u32>& users, u32 b) { return b < users.size() && users[b]; };
     bool ok = true;
     if (IReader* fs = geom->open_chunk(fsL_VB))
     {
@@ -393,7 +406,7 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, const std::atomic<bo
             vb.decl.assign(dcl, dcl + dcl_len);
             vb.stride = stride;
             vb.count = n;
-            if (b < want_vb.size() && want_vb[b])
+            if (wanted(out.vb_users, b))
                 vb.data.assign(data, data + bytes);
         }
         fs->close();
@@ -413,7 +426,7 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, const std::atomic<bo
                 ok = false;
                 break;
             }
-            if (b < want_ib.size() && want_ib[b])
+            if (wanted(out.ib_users, b))
                 out.ibs[b].assign(data, data + n);
         }
         fs->close();
@@ -596,49 +609,87 @@ void keep_cooked(const Assets::Recipe& recipe, const Built& made)
     Assets::cooked().keep(recipe, parts);
 }
 
-// A level on its way. Its shares belong to the loaders, which keep it for as long as they are at work: the level may be
-// gone meanwhile.
+// A level on its way: first all its shares are looked up in the store, then those it lacks are cooked. The works keep it for
+// as long as they are at it: the level may be gone meanwhile.
 struct LevelBuild
 {
     struct Share
     {
         u32 first, count; // sources
         u32 tris;
+        bool found;
         Built built;
     };
     shared_str name;
     xr_vector<Source> sources;
     xr_vector<Share> shares;
-    std::atomic<u32> left{}, made{};
+    u32 made{};
     std::atomic<bool> cancel{}, failed{}, done{};
     Built whole;
     u64 begun{};
     double ms{};
 
-    void make(Share& share)
+    void begin()
     {
-        const Assets::Recipe recipe = recipe_of(share);
-        if (!take_cooked(recipe, share.count, share.built))
+        begun = CPU::QPC();
+        m_left = u32(shares.size());
+    }
+
+    // True: this was the last, and there are shares to cook.
+    bool look_up(Share& share)
+    {
+        share.found = !cancel && take_cooked(recipe_of(share), share.count, share.built);
+        if (--m_left)
+            return false;
+        for (const Share& one : shares)
         {
-            if (cook(share))
-                keep_cooked(recipe, share.built);
-            else if (!cancel)
-                failed = true;
+            if (one.found)
+                continue;
             ++made;
+            for (const Source& s : sources_of(one))
+            {
+                m_full.enter(s.full);
+                m_fast.enter(s.fast);
+            }
         }
-        if (--left)
-            return;
+        if (made)
+        {
+            m_left = made;
+            return true;
+        }
+        end();
+        return false;
+    }
+
+    void cook(Share& share)
+    {
+        if (make(share))
+            keep_cooked(recipe_of(share), share.built);
+        else if (!cancel)
+            failed = true;
+        if (!--m_left)
+            end();
+    }
+
+private:
+    std::atomic<u32> m_left{}; // of the shares to look up, then of those to cook
+    std::once_flag m_files_known, m_files_read;
+    std::optional<Assets::Recipe> m_files;
+    GeomFile m_full, m_fast;
+    bool m_readable{};
+
+    std::span<const Source> sources_of(const Share& share) const
+    {
+        return std::span(sources).subspan(share.first, share.count);
+    }
+
+    void end()
+    {
         if (!cancel && !failed)
             join_shares();
         ms = double(CPU::QPC() - begun) * 1000.0 / double(CPU::qpc_freq);
         done = true;
     }
-
-private:
-    std::once_flag m_files_known, m_files_read;
-    std::optional<Assets::Recipe> m_files;
-    GeomFile m_full, m_fast;
-    bool m_readable{};
 
     Assets::Recipe recipe_of(const Share& share)
     {
@@ -652,7 +703,7 @@ private:
             }
         });
         Assets::Recipe recipe = *m_files;
-        for (const Source& s : std::span(sources).subspan(share.first, share.count))
+        for (const Source& s : sources_of(share))
             for (const Mesh& m : {s.full, s.fast})
             {
                 const u32 words[] = {m.vb, m.vbase, m.vcount, m.ib, m.ibase, m.icount, m.valid};
@@ -666,26 +717,26 @@ private:
     bool read_files()
     {
         std::call_once(m_files_read, [this] {
-            m_readable = read_geom(sources, false, cancel, m_full);
-            const bool any_fast = std::ranges::any_of(sources, [](const Source& s) { return s.fast.valid; });
-            if (m_readable && any_fast && !read_geom(sources, true, cancel, m_fast))
-                m_fast = {};
+            m_readable = read_geom(false, cancel, m_full);
+            if (m_readable && !m_fast.vb_users.empty() && !read_geom(true, cancel, m_fast))
+                m_fast.vbs.clear();
         });
         return m_readable && !cancel;
     }
 
-    bool cook(Share& share)
+    bool make(Share& share)
     {
         if (!read_files())
             return false;
         Built& built = share.built;
         built.visuals.reserve(share.count);
-        for (const Source& s : std::span(sources).subspan(share.first, share.count))
+        for (const Source& s : sources_of(share))
         {
             VisualRec& r = built.visuals.emplace_back();
-            const auto add = [&](const Mesh& mesh, const GeomFile& geom, u32& first, u32& count, u32& vb) {
+            const auto add = [&](const Mesh& mesh, GeomFile& geom, u32& first, u32& count, u32& vb) {
                 VisualOut out;
                 build_visual(mesh, geom, out);
+                geom.leave(mesh);
                 first = u32(built.clusters.size());
                 count = u32(out.clusters.size());
                 vb = mesh.vb;
@@ -718,22 +769,41 @@ private:
             deepen(whole.depth, share.built.depth);
             share.built = {};
         }
-        m_full = m_fast = {};
     }
 };
 
-class ShareWork final : public Assets::Work
+class ShareCook final : public Assets::Work
 {
 public:
-    ShareWork(std::shared_ptr<LevelBuild> build, u32 share) : m_build(std::move(build)), m_share(share) {}
-    void load() override { m_build->make(m_build->shares[m_share]); }
+    ShareCook(std::shared_ptr<LevelBuild> build, u32 share) : m_build(std::move(build)), m_share(share) {}
+    void load() override { m_build->cook(m_build->shares[m_share]); }
 
 private:
     std::shared_ptr<LevelBuild> m_build;
     u32 m_share;
 };
 
-// The sources in shares, each on the lane, the biggest first.
+class ShareLook final : public Assets::Work
+{
+public:
+    ShareLook(std::shared_ptr<LevelBuild> build, u32 share) : m_build(std::move(build)), m_share(share) {}
+    void load() override
+    {
+        LevelBuild& build = *m_build;
+        if (!build.look_up(build.shares[m_share]) || build.cancel)
+            return;
+        for (u32 i = 0; i < build.shares.size(); ++i)
+            if (!build.shares[i].found)
+                Assets::lane().add(std::make_unique<ShareCook>(m_build, i),
+                    {.priority = Assets::Priority::Derived, .need = -float(build.shares[i].tris), .owner = &g, .of_level = true});
+    }
+
+private:
+    std::shared_ptr<LevelBuild> m_build;
+    u32 m_share;
+};
+
+// The sources in shares, each on the lane.
 void start_build(const std::shared_ptr<LevelBuild>& build)
 {
     const auto tris_of = [](const Source& s) { return (s.full.icount + (s.fast.valid ? s.fast.icount : 0)) / 3; };
@@ -748,11 +818,10 @@ void start_build(const std::shared_ptr<LevelBuild>& build)
         ++build->shares.back().count;
         build->shares.back().tris += tris_of(build->sources[i]);
     }
-    build->begun = CPU::QPC();
-    build->left = u32(build->shares.size());
+    build->begin();
     for (u32 i = 0; i < build->shares.size(); ++i)
-        Assets::lane().add(std::make_unique<ShareWork>(build, i),
-            {.priority = Assets::Priority::Prefetch, .need = float(build->shares[i].tris), .owner = &g, .of_level = true});
+        Assets::lane().add(std::make_unique<ShareLook>(build, i),
+            {.priority = Assets::Priority::Prefetch, .owner = &g, .of_level = true});
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -895,7 +964,7 @@ void upload(LevelBuild& build)
         "%u of %zu shares built, the rest out of the store, in %.0f ms",
         build.name.c_str(), u32(g.visuals.size()), (unsigned long long)source_tris, g.cluster_count,
         (unsigned long long)tris, b.depth.levels, b.depth.stuck,
-        double(g.clusters_b.bytes + g.tris_b.bytes + g.verts_b.bytes) / (1024.0 * 1024.0), build.made.load(),
+        double(g.clusters_b.bytes + g.tris_b.bytes + g.verts_b.bytes) / (1024.0 * 1024.0), build.made,
         build.shares.size(), build.ms);
     g.build_state = 3;
 }
