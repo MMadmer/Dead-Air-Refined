@@ -189,6 +189,7 @@ void CRender::Calculate()
     r_main.init();
     r_sun.init();
     r_rain.init();
+    r_flash.init();
 
     // The plants' pick of the frame beside the main view's walk (da_veg.h).
     da_wind_local_begin();
@@ -220,6 +221,9 @@ void CRender::Calculate()
 
     // Rain calc
     r_rain.run();
+
+    // A discharge's calc
+    r_flash.run();
 
     // Sun calc
     r_sun.run();

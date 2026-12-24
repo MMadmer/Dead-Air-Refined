@@ -1900,6 +1900,20 @@ touches it. Variable rate shading rides the quality presets (High and Extreme). 
 `get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `sm`, `dlss`, `fsr`,
 `xess`, ...; the keys are listed in `VULKAN_RENDERER.md` section 6).
 
+### The sky
+
+A weather's keys name their pictures as they always did, and a picture is drawn as it was painted at the hour it is of. Over
+that hour's sun the engine turns it to where the sun stands and tints it for the sun's height (WEATHER.md, "The sky"). A
+picture without a sun in it, and a weather effect's, stay as they are; with `dynamic_sun_dir = false` in the `[environment]`
+section, where the sun stands as the keys say, every picture does.
+
+- `$user$sky0`, `$user$sky1`, `$user$env_s0` and `$user$env_s1` are the sky of the moment: both names of a pair are one cube,
+  already mixed, and a shader that mixes the two by the weather's weight gets the same. They have mips: `SampleLevel` with a
+  higher level reads a blurred sky.
+- A dome of a mod's own (`sky2.ps`) that samples `s_sky0` and `s_sky1` gets the pictures as they were painted. To show the sky
+  the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look into picture
+  `i` for a direction of the world and what its colour is multiplied by.
+
 ## How far things are drawn
 
 Every distance the preset sets follows one rule: Minimum sits exactly where the distance was
@@ -2523,34 +2537,39 @@ volume, so the shadow the deck casts on the ground (and the break in the sun sha
 shadow of the cloud that shows, and the lens flare and the sun sprite fade by the column
 between the camera and the sun (read back from the map one frame late).
 
-Lightning lights the deck locally: the discharge is a bent channel inside the slab - a line
-a few kilometres long from where the line of sight through the bolt enters the deck (just
-inside the base for a visible bolt, so the glow sits on the channel's top; in the body of
-the slab for sheet lightning), its heading, length and bend rolled per discharge - lit like
-a capsule, falling off over a few hundred metres from the line and scattered by the cloud
-around it. The flash's share of the fog and sun colours is taken back out of the deck's own
-light, and the deck keeps the sun's real direction while the engine lends sun_dir to the
-bolt - so the clouds along the channel go white and the far deck stays as it was, instead of
-every cloud brightening with the fog. The sky dome behind the deck gets the same treatment:
-the compatibility archive carries `sky2.vs`/`sky2.ps`, which take the flash's uniform share
-of the sky colour (thunderbolt.ltx `sky_color`) back out and light the dome in a glow
-around the bolt, sixteen degrees wide, with a sixth of the stock share left everywhere else.
-The bolt's own direction is read before the effect inverts it to stand in for the sun -
-reading the inverted one had put the glow twelve kilometres away on the far side of the sky,
-a broad far brightening instead of a burst around the channel. The effect applies nothing
-on the frame it goes idle: the stock code still added the last flash colour after switching
-state, so for one frame the sun colour carried a full-strength flash that the deck had no
-record of - the whole deck lit by a noon sun, smeared over the next ten frames by the
-temporal blend. The sun shafts (`sunshaftsgeneration.ps` in the compatibility archive) take
-the sun's own direction, not the bolt's, so a discharge no longer sweeps the frame with rays
-from its screen position. The glow's falloff is a Lorentzian core with an exponential skirt
-(1.5 km), so a flash lights a few kilometres of deck around the channel and nothing beyond.
-Strikes cluster around a storm-cell heading that wanders from bolt to bolt (the stock effect
-kept every bolt in one narrow sector opposite the sun); two in five discharges stay inside
-the cloud with no channel drawn - sheet lightning, anywhere in the sky, living 0.6-1.8 s
-with two to five pulses of flicker, the flash of the scene following the same envelope. The
-deck's sun light also follows the weather's authored sun strength now: under a thunder
-cycle's near-black sun the clouds are lit by the sky alone.
+A storm that goes over the level - its phases, a front that closes the deck from one side, its wind, rain and lightning
+- is a timeline in the file of a weather effect (WEATHER.md, "Timelines"). A shader that reads the coverage takes
+`da_cloud_cover(xz)` of `da_clouds.h`, which has the front in it.
+
+Lightning is a discharge of its own beside the weather. As one begins it is rolled whole from the dice of its
+storm, which the weather's clock seeds, so the same storm comes again: where it is, the strokes of its light, its
+channel and its thunder (`src/xrEngine/env/Lightning.h`). The configs keep their meaning: `thunderbolt_period`,
+`thunderbolt_duration` and the collection of a weather's key, and in `thunderbolts.ltx` a bolt's colour animation,
+sound and gradients. Strikes stand about the heading of a storm cell that wanders from bolt to bolt; two in five
+discharges stay in the cloud, anywhere in the sky, and live 0.6-1.8 s with two to five pulses of flicker.
+
+- **The channel** is drawn from the record: a jagged trunk from the cloud to the ground with up to five branches,
+  which comes down until the first stroke and then lights whole. The bolt's gradients glow at its top and its
+  middle. `lightning_model` is not read.
+- **The light of a channel** jumps at two to four strokes that stand where the colour animation is bright and dies
+  away after each; over the whole life it is the animation's own.
+- **On the world** a discharge is a light beside the sun: a channel lights from its own side, with the shadows of
+  what stands within 80 m of the camera, and the clouds it lights add a share from their half of the sky. The sun
+  keeps its direction, its shadows and its shafts. The strength is `sun_color` of `[environment]` in
+  `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`.
+- **In the sky** it is local: the deck shines along a bent line a few kilometres long, falling off over some
+  1.5 km of cloud, the dome in a glow sixteen degrees wide about the discharge and by a sixth of its share
+  elsewhere. Whatever shows the sky shows the glow with it: the haze, the water, glossy surfaces and glass.
+- **The thunder** follows at 343 m/s, the crack of the near end first and then the deeper rumble of what is higher
+  up; a discharge in the cloud is one muffled roll. A strike within 150 m blows the grass about it down.
+
+For shaders `fog_color`, `L_sun_color`, `L_sun_dir_w` and `L_sun_dir_e` are the frame's one light, with the flash in
+it while it lasts - what a shader without a light pass of its own needs. `da_flash.h` has both apart: `da_fog_color`,
+`da_sun_color` and `da_sun_dir` without a flash, `da_flash_dir` (its `w` is 1 while one lasts), `da_flash_color` and
+`da_flash_sky` for the flash, and `da_flash_glow(dir)` for its glow in the sky.
+
+The deck's sun light follows the weather's authored sun strength: under a thunder cycle's near-black sun the clouds
+are lit by the sky alone.
 
 The volumetric tiers march real volumes: a Perlin-Worley base shape carved by Worley
 octaves, a height profile from stratus to cumulus chosen per cell, a Worley detail volume

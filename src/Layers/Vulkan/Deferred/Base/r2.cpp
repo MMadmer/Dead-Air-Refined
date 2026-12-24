@@ -25,6 +25,7 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_item_pictures.h"
@@ -757,6 +758,7 @@ void CRender::destroy()
     da_veg_destroy();
     da_voxel_destroy();
     da_wind_local_destroy();
+    da_sky_destroy();
     da_rain_sheet_destroy();
     // The light volumes' shader and default projector (a file-scope state: left to the DLL's unload, they reached
     // the resource manager after it was gone).
@@ -782,6 +784,7 @@ void CRender::reset_begin()
     r_main.sync();
     r_sun.sync();
     r_rain.sync();
+    r_flash.sync();
 
     // Frame generation stops while its hudless target and the scene surfaces still exist.
     da_framegen_stop();
@@ -898,24 +901,6 @@ void CRender::model_Delete(IRenderVisual*& V, bool bDiscard)
     dxRender_Visual* pVisual = (dxRender_Visual*)V;
     Models->Delete(pVisual, bDiscard);
     V = nullptr;
-}
-
-IRender_DetailModel* CRender::model_CreateDM(IReader* F)
-{
-    CDetail* D = xr_new<CDetail>();
-    D->Load(F);
-    return D;
-}
-
-void CRender::model_Delete(IRender_DetailModel*& F)
-{
-    if (F)
-    {
-        CDetail* D = (CDetail*)F;
-        D->Unload();
-        xr_delete(D);
-        F = nullptr;
-    }
 }
 
 IRenderVisual* CRender::model_CreateParticles(LPCSTR name)

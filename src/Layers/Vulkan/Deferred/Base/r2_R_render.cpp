@@ -14,6 +14,7 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
@@ -297,10 +298,12 @@ void CRender::Render()
         Quads.Expand(RCache);
     }
 
-    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one.
+    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one, and the sky of the
+    // moment, ahead of everything that reflects it.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_wind_local_run(RCache);
+        da_sky_run(RCache);
     }
 
     // The season's ground window, snow depth and the blades' tiles and push field, in this order: the snow sits on
@@ -588,6 +591,7 @@ void CRender::Render()
         PIX_EVENT(DEFER_SUN);
         CGpuTimerScope gpu_sun(CGpuTimers::Sun);
         Stats.l_visible++;
+        r_flash.sync();
         r_sun.sync();
         // Between the cascades and the ambient blend the accumulator holds the sun term and
         // nothing else, which is the only point where the first-person self-shadow can be
@@ -596,6 +600,7 @@ void CRender::Render()
             CGpuTimerScope gpu_hud_shadow(CGpuTimers::SunHudShadow);
             render_hud_shadow();
         }
+        Target->phase_flash(dsgraph.cmd_list);
         {
             CGpuTimerScope gpu_blend(CGpuTimers::SunBlend);
             Target->accum_direct_blend(dsgraph.cmd_list);

@@ -163,6 +163,34 @@ private:
     u32 drawn_at{};
 };
 
+// What stands round the camera seen from a lightning discharge (env/Lightning.h). A discharge stands still for its short
+// life: its map is drawn once, as it begins, and read until its light is gone.
+struct render_flash : public i_render_phase
+{
+    // Half the side of the square the map covers, how far toward the discharge a thing casts and how far past the camera
+    // a shadow falls, metres.
+    static constexpr float half = 80.f, before = 400.f, behind = 200.f;
+
+    render_flash() : i_render_phase("flash_render") {}
+
+    void init() override;
+    void calculate() override;
+    void render() override;
+    void flush() override;
+    // Main thread: the target is another now.
+    void forget() { drawn = 0; }
+
+    // The world into the map of the discharge that lasts; null while it has none.
+    const Fmatrix* map() const;
+
+private:
+    u32 context_id{ R_dsgraph_structure::INVALID_CONTEXT_ID };
+    u32 drawn{}; // the number of the discharge the map is of
+    Fvector middle{};
+    Fvector direction{}; // the light's
+    Fmatrix combine{ Fidentity };
+};
+
 struct render_sun : public i_render_phase
 {
     render_sun() : i_render_phase("sun_render") {}
@@ -437,6 +465,7 @@ public:
 
     render_main r_main;
     render_rain r_rain;
+    render_flash r_flash;
 
     render_sun r_sun;
 
@@ -524,11 +553,9 @@ public:
 
     // Models
     IRenderVisual* model_CreateParticles(LPCSTR name) override;
-    IRender_DetailModel* model_CreateDM(IReader* F);
     IRenderVisual* model_Create(pcstr name, ModelUse use = ModelUse::World) override;
     Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World) override;
     void model_Delete(IRenderVisual*& V, bool bDiscard) override;
-    void model_Delete(IRender_DetailModel*& F);
     void models_Prefetch() override;
     void models_Clear(bool b_complete) override;
     // Before the renderer is created (a session_report from user.ltx) there are no models.
