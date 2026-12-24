@@ -240,7 +240,21 @@ target_sources_grouped(
     FILES
     Platform/File.cpp
     Platform/File.h
+    Platform/Shortcuts.h
 )
+
+# The system's side of it. A file of its own each: the system's headers and macros stay in it.
+if (WIN32)
+    set(XRAY_PLATFORM_SOURCES
+        Platform/Windows/Shortcuts.cpp
+    )
+else()
+    set(XRAY_PLATFORM_SOURCES
+        Platform/Linux/Shortcuts.cpp
+    )
+endif()
+target_sources_grouped(TARGET xrCore NAME "Platform\\System" FILES ${XRAY_PLATFORM_SOURCES})
+set_source_files_properties(${XRAY_PLATFORM_SOURCES} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 target_sources_grouped(
     TARGET xrCore

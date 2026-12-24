@@ -320,7 +320,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "General"
     FILES
-    AccessibilityShortcuts.hpp
     defines.cpp
     defines.h
     embedded_resources_management.h
