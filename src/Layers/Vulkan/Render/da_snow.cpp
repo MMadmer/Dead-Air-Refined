@@ -839,7 +839,7 @@ gvk::Texture2D* make_map(u32 w, u32 h, gvk::Format fmt, const void* data, u32 pi
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
     const gvk::SubresourceData init{data, pitch, 0};
     gvk::Texture2D* surface = nullptr;
-    return SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, &init, &surface)) ? surface : nullptr;
+    return gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, &init, &surface)) ? surface : nullptr;
 }
 
 void build_run(LevelBuild* b)
@@ -1028,7 +1028,8 @@ void grid_create()
     idesc.ByteWidth = UINT(indices.size() * sizeof(u16));
     idesc.BindFlags = gvk::BIND_INDEX_BUFFER;
     const gvk::SubresourceData idata{indices.data(), 0, 0};
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, &vdata, &g.grid_vb)) || FAILED(HW.pDevice->CreateBuffer(&idesc, &idata, &g.grid_ib)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, &vdata, &g.grid_vb)) ||
+        gvk::Failed(HW.pDevice->CreateBuffer(&idesc, &idata, &g.grid_ib)))
     {
         release(g.grid_vb);
         release(g.grid_ib);

@@ -169,7 +169,7 @@ int da_vrs_effective_mode()
 void da_vrs_print_stats(DaVrsTargets& s, gvk::Context* ctx, u32 slot)
 {
     gvk::MappedSubresource mapped{};
-    if (FAILED(ctx->Map(s.stats_staging[slot], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
+    if (gvk::Failed(ctx->Map(s.stats_staging[slot], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
         return;
     u32 bins[8]{};
     std::memcpy(bins, mapped.pData, sizeof(bins));
@@ -263,10 +263,10 @@ void da_vrs_targets_create(CRenderTarget& target)
         desc.Usage = usage;
         desc.BindFlags = bind;
         desc.CPUAccessFlags = cpu;
-        ok = ok && SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, out));
+        ok = ok && gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, nullptr, out));
     };
     const auto uav = [&](gvk::Texture2D* resource, gvk::UnorderedAccessView** out) {
-        ok = ok && SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(resource, nullptr, out));
+        ok = ok && gvk::Succeeded(HW.pDevice->CreateUnorderedAccessView(resource, nullptr, out));
     };
     constexpr UINT srv_uav = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
     for (u32 i = 0; i < 2; ++i)

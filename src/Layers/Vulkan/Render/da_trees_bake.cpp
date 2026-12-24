@@ -169,7 +169,7 @@ struct MipTex
         desc.SampleDesc.Count = 1;
         desc.Usage = gvk::USAGE_DEFAULT;
         desc.BindFlags = gvk::BIND_RENDER_TARGET | gvk::BIND_SHADER_RESOURCE;
-        if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &tex)))
+        if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &tex)))
             return false;
         return views();
     }
@@ -204,7 +204,8 @@ struct MipTex
             s.ViewDimension = gvk::SRV_DIMENSION_TEXTURE2D;
             s.Texture2D.MostDetailedMip = m;
             s.Texture2D.MipLevels = 1;
-            if (FAILED(HW.pDevice->CreateRenderTargetView(tex, &r, &rtv[m])) || FAILED(HW.pDevice->CreateShaderResourceView(tex, &s, &srv[m])))
+            if (gvk::Failed(HW.pDevice->CreateRenderTargetView(tex, &r, &rtv[m])) ||
+                gvk::Failed(HW.pDevice->CreateShaderResourceView(tex, &s, &srv[m])))
             {
                 release();
                 return false;
@@ -214,7 +215,7 @@ struct MipTex
         s.Format = desc.Format;
         s.ViewDimension = gvk::SRV_DIMENSION_TEXTURE2D;
         s.Texture2D.MipLevels = levels;
-        if (FAILED(HW.pDevice->CreateShaderResourceView(tex, &s, &all)))
+        if (gvk::Failed(HW.pDevice->CreateShaderResourceView(tex, &s, &all)))
         {
             release();
             return false;
@@ -253,7 +254,8 @@ struct DepthTex
         desc.SampleDesc.Count = 1;
         desc.Usage = gvk::USAGE_DEFAULT;
         desc.BindFlags = gvk::BIND_DEPTH_STENCIL;
-        return SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &tex)) && SUCCEEDED(HW.pDevice->CreateDepthStencilView(tex, nullptr, &dsv));
+        return gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, nullptr, &tex)) &&
+            gvk::Succeeded(HW.pDevice->CreateDepthStencilView(tex, nullptr, &dsv));
     }
 
     void release()
@@ -1411,7 +1413,7 @@ gvk::ShaderResourceView* load_file(pcstr folder, pcstr name, gvk::Texture2D** te
         desc.Usage = gvk::USAGE_DEFAULT;
         desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
         desc.MiscFlags = dds.info.misc_flags | (dds.info.cube ? gvk::RESOURCE_MISC_TEXTURECUBE : 0);
-        if (FAILED(HW.pDevice->CreateTexture2D(&desc, subresources.data(), &texture)))
+        if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, subresources.data(), &texture)))
             texture = nullptr;
     }
     FS.r_close(r);
@@ -1419,7 +1421,7 @@ gvk::ShaderResourceView* load_file(pcstr folder, pcstr name, gvk::Texture2D** te
         return nullptr;
     gvk::Resource* res = texture;
     gvk::ShaderResourceView* srv = nullptr;
-    if (FAILED(HW.pDevice->CreateShaderResourceView(res, nullptr, &srv)))
+    if (gvk::Failed(HW.pDevice->CreateShaderResourceView(res, nullptr, &srv)))
         srv = nullptr;
     if (tex_out && srv)
         if ((*tex_out = res->AsTexture2D()))
@@ -1590,7 +1592,8 @@ void lods_calibrate(CBackend& cmd, LodsAtlas& A, const xr_vector<std::pair<u32, 
     desc.Usage = gvk::USAGE_STAGING;
     desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     gvk::Texture2D *cpu_mine = nullptr, *cpu_da = nullptr;
-    const bool made = SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &cpu_mine)) && SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &cpu_da));
+    const bool made = gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, nullptr, &cpu_mine)) &&
+        gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, nullptr, &cpu_da));
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     constexpr u32 kBins = 4096;
     xr_vector<u64> h_mine(kBins, 0), h_da(kBins, 0);
@@ -1624,9 +1627,9 @@ void lods_calibrate(CBackend& cmd, LodsAtlas& A, const xr_vector<std::pair<u32, 
         ctx->CopySubresourceRegion(cpu_mine, 0, 0, 0, 0, g_sh.stage_d.tex, 0, nullptr);
         ctx->CopySubresourceRegion(cpu_da, 0, 0, 0, 0, g_sh.fill_d.tex, 0, nullptr);
         gvk::MappedSubresource mm{}, md{};
-        if (FAILED(ctx->Map(cpu_mine, 0, gvk::MAP_READ, 0, &mm)))
+        if (gvk::Failed(ctx->Map(cpu_mine, 0, gvk::MAP_READ, 0, &mm)))
             break;
-        if (FAILED(ctx->Map(cpu_da, 0, gvk::MAP_READ, 0, &md)))
+        if (gvk::Failed(ctx->Map(cpu_da, 0, gvk::MAP_READ, 0, &md)))
         {
             ctx->Unmap(cpu_mine, 0);
             break;
@@ -1969,7 +1972,7 @@ void dump_texture(CBackend& cmd, gvk::Texture2D* source, pcstr name)
     gvk::Texture2D* staging = nullptr;
     xr_vector<img::Image> images;
     bool captured =
-        desc.SampleDesc.Count == 1 && SUCCEEDED(HW.pDevice->CreateTexture2D(&stagingDesc, nullptr, &staging));
+        desc.SampleDesc.Count == 1 && gvk::Succeeded(HW.pDevice->CreateTexture2D(&stagingDesc, nullptr, &staging));
     if (captured)
     {
         gvk::Context* context = HW.get_context(cmd.context_id);
@@ -1980,7 +1983,7 @@ void dump_texture(CBackend& cmd, gvk::Texture2D* source, pcstr name)
             {
                 const u32 subresource = mip + layer * desc.MipLevels;
                 gvk::MappedSubresource mapped;
-                captured = SUCCEEDED(context->Map(staging, subresource, gvk::MAP_READ, 0, &mapped));
+                captured = gvk::Succeeded(context->Map(staging, subresource, gvk::MAP_READ, 0, &mapped));
                 if (!captured)
                     break;
                 const img::ImageView view{ to_image_format(desc.Format), std::max(1u, desc.Width >> mip),

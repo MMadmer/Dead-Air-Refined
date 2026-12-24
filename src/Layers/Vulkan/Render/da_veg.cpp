@@ -203,7 +203,7 @@ bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, 
         memcpy(padded.data(), init, bytes);
         data.pSysMem = padded.data();
     }
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
         return false;
     if (name)
         b.buf->SetDebugName(name);
@@ -213,7 +213,7 @@ bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, 
     view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
     view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     view.BufferEx.NumElements = desc.ByteWidth / 4;
-    if (srv && FAILED(HW.pDevice->CreateShaderResourceView(b.buf, &view, &b.srv)))
+    if (srv && gvk::Failed(HW.pDevice->CreateShaderResourceView(b.buf, &view, &b.srv)))
         return false;
     if (!uav)
         return true;
@@ -222,7 +222,7 @@ bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, 
     uview.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
     uview.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
     uview.Buffer.NumElements = desc.ByteWidth / 4;
-    return SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(b.buf, &uview, &b.uav));
+    return gvk::Succeeded(HW.pDevice->CreateUnorderedAccessView(b.buf, &uview, &b.uav));
 }
 
 const Latch& latch() { return g.latch; }

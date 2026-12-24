@@ -864,14 +864,14 @@ bool make_pools()
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_INDEX_BUFFER | gvk::BIND_UNORDERED_ACCESS;
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &g.indices)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &g.indices)))
         return false;
     gvk::UnorderedAccessViewDesc uav{};
     uav.Format = gvk::FORMAT_R32_TYPELESS;
     uav.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
     uav.Buffer.NumElements = desc.ByteWidth / 4;
     uav.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
-    if (FAILED(HW.pDevice->CreateUnorderedAccessView(g.indices, &uav, &g.indices_uav)))
+    if (gvk::Failed(HW.pDevice->CreateUnorderedAccessView(g.indices, &uav, &g.indices_uav)))
         return false;
     gvk::BufferDesc st{};
     st.ByteWidth = kCountsHead * 4;
@@ -881,7 +881,7 @@ bool make_pools()
     // A deferred context's UpdateSubresource with a box needs the driver's own command lists (or the runtime offsets the
     // source wrongly): without them the views on worker contexts keep the stock path.
     gvk::FeatureDataThreading threading{};
-    if (SUCCEEDED(HW.pDevice->CheckFeatureSupport(gvk::FEATURE_THREADING, &threading, sizeof(threading))))
+    if (gvk::Succeeded(HW.pDevice->CheckFeatureSupport(gvk::FEATURE_THREADING, &threading, sizeof(threading))))
         g.driver_lists = threading.DriverCommandLists != FALSE;
     g.driver_lists = true;
     g.pools = true;
@@ -1146,7 +1146,7 @@ void da_clusters_frame_begin(CBackend& cmd)
     if (g.readback == 2 && Device.dwFrame > g.readback_frame + 2)
     {
         gvk::MappedSubresource m{};
-        if (SUCCEEDED(ctx->Map(g.staging, 0, gvk::MAP_READ, 0, &m)))
+        if (gvk::Succeeded(ctx->Map(g.staging, 0, gvk::MAP_READ, 0, &m)))
         {
             const u32* c = static_cast<const u32*>(m.pData);
             u32 kept = 0, hidden = 0;

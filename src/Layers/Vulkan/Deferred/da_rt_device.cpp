@@ -65,7 +65,7 @@ bool da_rt_create_bindings()
         s.AddressU = s.AddressV = s.AddressW = address;
         s.MaxAnisotropy = anisotropy;
         s.ComparisonFunc = compare;
-        return SUCCEEDED(HW.pDevice->CreateSamplerState(&s, &g_rt_device.samplers[reg]));
+        return gvk::Succeeded(HW.pDevice->CreateSamplerState(&s, &g_rt_device.samplers[reg]));
     };
     if (!sampler(0, gvk::FILTER_ANISOTROPIC, gvk::TEXTURE_ADDRESS_WRAP, 4, gvk::COMPARISON_NEVER) ||
         !sampler(1, gvk::FILTER_MIN_MAG_MIP_POINT, gvk::TEXTURE_ADDRESS_CLAMP, 1, gvk::COMPARISON_NEVER) ||
@@ -132,16 +132,16 @@ bool da_rt_probe()
                 object->Release();
         }
     };
-    bool created = SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, &data, &input)) &&
-        SUCCEEDED(HW.pDevice->CreateShaderResourceView(input, nullptr, &input_view));
+    bool created = gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, &data, &input)) &&
+        gvk::Succeeded(HW.pDevice->CreateShaderResourceView(input, nullptr, &input_view));
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_UNORDERED_ACCESS;
-    created = created && SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &output)) &&
-        SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(output, nullptr, &output_view));
+    created = created && gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, nullptr, &output)) &&
+        gvk::Succeeded(HW.pDevice->CreateUnorderedAccessView(output, nullptr, &output_view));
     desc.Usage = gvk::USAGE_STAGING;
     desc.BindFlags = 0;
     desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
-    created = created && SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &staging));
+    created = created && gvk::Succeeded(HW.pDevice->CreateTexture2D(&desc, nullptr, &staging));
     if (!created)
     {
         release();
@@ -170,7 +170,7 @@ bool da_rt_probe()
     {
         context->CopyResource(staging, output);
         gvk::MappedSubresource mapped{};
-        if (SUCCEEDED(context->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
+        if (gvk::Succeeded(context->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
         {
             wrong = 0;
             for (u32 y = 0; y < da_rt_probe_size; ++y)
@@ -234,7 +234,7 @@ DaRtPipeline da_rt_pipeline(pcstr file, pcstr entry, const DaDxcDefine* defines,
     }
     // The SPIR-V container; the layer gives the bindless arrays and the push
     // constants their places in the pipeline layout.
-    if (FAILED(HW.pDevice->CreateComputeShader(code.data(), code.size(), nullptr, &pipeline.state)))
+    if (gvk::Failed(HW.pDevice->CreateComputeShader(code.data(), code.size(), nullptr, &pipeline.state)))
         pipeline.state = nullptr;
     if (!pipeline.state)
         Msg("! [rt] the pipeline of %s was refused", key.c_str());

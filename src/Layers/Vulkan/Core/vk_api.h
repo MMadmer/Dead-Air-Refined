@@ -93,6 +93,7 @@ struct DeviceCreateInfo
     bool validation = false;        // -vkdebug: VK_LAYER_KHRONOS_validation, messages go to the log
     bool syncValidation = false;    // -vksync: synchronization validation as well (slow)
     bool stats = false;             // -vkstats: the layer's per-frame work counters in the log
+    bool strictVsync = false;       // -vsync_strict: a vsync'd present always waits for the previous one (present_pacing.h)
     bool labels = false;            // debug labels for capture tools (RenderDoc, Nsight); implied by validation
     const wchar_t* pipelineCachePath = nullptr; // file of the persistent pipeline cache, may be null
     LogSink log = nullptr;          // receives complete lines, no trailing newline
@@ -126,12 +127,12 @@ struct DeviceCreateInfo
 
 // Creates the Vulkan device and returns it behind gvk::Device / gvk::Context (immediate). The
 // reported feature level is 11_1.
-HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Context** immediate,
+gvk::Result CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Context** immediate,
     gvk::FeatureLevel* featureLevel);
 
 // A swap chain of the window behind gvk::SwapChain. Any description is accepted; GetBuffer(0) always
 // means "the current back buffer".
-HRESULT CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd, const gvk::SwapChainDesc1* desc,
+gvk::Result CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd, const gvk::SwapChainDesc1* desc,
     gvk::SwapChain** swapChain);
 
 // ---- a swap chain an SDK makes (AMD FSR and NVIDIA DLSS frame generation) ---------------------------
@@ -207,6 +208,10 @@ void SetSubmitThread(gvk::Device* device, bool enabled);
 // Called around the next real present of `chain` on the thread that performs it: `end` false, then true.
 using PresentMarker = void (*)(void* token, bool end);
 void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
+
+// The refresh rate of the display that shows the chain, in hertz, 0 when nobody knows it: what the vsync'd presents are
+// paced by (present_pacing.h). Told whenever the window's display or its mode changes.
+void SetRefreshRate(gvk::SwapChain* chain, float hertz);
 
 // The colours of a chain follow the format of its back buffer: R10G10B10A2_UNORM is HDR10 (BT.2020, the PQ curve),
 // R16G16B16A16_FLOAT is scRGB (linear BT.709, 1.0 = 80 nits), any other is sRGB. False once the last driver chain could
@@ -415,7 +420,7 @@ void RestoreComputeSection(gvk::Context* context);
 
 // A device-local buffer of the lane: device address, build input, 256-byte aligned, readable and writable by
 // shaders through its address or a bindless slot; `data` fills it before the next submission (null: zeros).
-HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out);
+gvk::Result CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out);
 // Writes a part of a buffer created without data, before its first use: a large one is made and filled piece by piece,
 // so its bytes never stand in memory all at once. Any thread; offsets and sizes are multiples of four.
 void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size);
@@ -470,7 +475,7 @@ void ReleaseAccel(Accel* accel); // once the GPU finished the work recorded so f
 UINT64 AccelAddress(const Accel* accel);
 // The scene as a pass binds it (an SRV slot). The view holds the structure's storage, not the structure: release the
 // view before the structure.
-HRESULT CreateAccelView(Accel* accel, gvk::ShaderResourceView** view);
+gvk::Result CreateAccelView(Accel* accel, gvk::ShaderResourceView** view);
 // Records one build on the immediate context (no rendering open); nothing orders it after earlier work or before
 // later work but AccelBarrier. `instances`: VkAccelerationStructureInstanceKHR records (gvk::RaytracingInstanceDesc's
 // layout), 16-byte aligned.
@@ -576,6 +581,7 @@ using impl::SetNextPresentId;
 using impl::SetSubmitThread;
 using impl::PresentMarker;
 using impl::SetPresentMarker;
+using impl::SetRefreshRate;
 using impl::CarriesOutput;
 using impl::SwapChainGeneration;
 using impl::AntiLagStage;

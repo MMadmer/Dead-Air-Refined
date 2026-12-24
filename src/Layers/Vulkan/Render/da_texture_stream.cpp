@@ -129,7 +129,7 @@ void load_chain(DaTextureRequest& job, UINT streamed = 1)
     gvk::StreamedAllocations(0);
     if (!job.surface)
         return;
-    if (FAILED(HW.pDevice->CreateShaderResourceView(job.surface, nullptr, &job.view)))
+    if (gvk::Failed(HW.pDevice->CreateShaderResourceView(job.surface, nullptr, &job.view)))
     {
         _RELEASE(job.surface);
         return;
@@ -159,7 +159,7 @@ void load_file(DaTextureRequest& job, UINT streamed = 1)
         job.base = RImplementation.texture_load(job.name.c_str(), job.mem, &job.tail);
         if (!job.base)
             return;
-        if (FAILED(HW.pDevice->CreateShaderResourceView(job.base, nullptr, &job.baseView)))
+        if (gvk::Failed(HW.pDevice->CreateShaderResourceView(job.base, nullptr, &job.baseView)))
         {
             _RELEASE(job.base);
             return;

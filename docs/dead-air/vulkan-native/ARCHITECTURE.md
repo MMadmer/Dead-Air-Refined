@@ -132,8 +132,9 @@ Zero change of behaviour; the proof was frame parity.
   - the Direct3D 9 vertex vocabulary (`D3DVERTEXELEMENT9`, `D3DDECLTYPE_*`, `D3DDECLUSAGE_*`,
     `D3DFORMAT`, `D3DCOLOR`, FVF bits) -> `gvk::VertexElement`, `gvk::DECLTYPE_*`,
     `gvk::DECLUSAGE_*`, `gvk::LegacyFormat`, `u32`, `gvk::FVF_*` in `gvk_vertex.h`.
-- **Results.** The return type stays `HRESULT` (a Windows type, not a DirectX one); the DXGI
-  error codes the code tests become `gvk::ERR_DEVICE_REMOVED` and the like with the same values.
+- **Results.** A call answers `gvk::Result` (`Core/gvk_result.h`): `Ok`, the two that are no failure
+  (`NotReady`, `Occluded`), and the failures below zero; `gvk::Failed`, `gvk::Succeeded` and
+  `gvk::Text` read it. `HRESULT` stands in the files that speak to COM alone.
 - **Adapters and modes.** Adapter and output enumeration reads Vulkan physical devices and the
   Win32 display API; no DXGI factory.
 - **Namespace.** Public names live in `gvk`; the implementation in `gvk::impl`. `xrvk` and

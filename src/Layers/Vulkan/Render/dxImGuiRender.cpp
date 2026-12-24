@@ -79,8 +79,8 @@ bool imgui_create_objects()
     gvk::Device* device = HW.pDevice;
     xr_vector<u8> vs, ps;
     if (!imgui_shader("imgui_vs.hlsl", imgui_vs, "vs_6_0", vs) || !imgui_shader("imgui_ps.hlsl", imgui_ps, "ps_6_0", ps) ||
-        FAILED(device->CreateVertexShader(vs.data(), vs.size(), nullptr, &g_imgui.vs)) ||
-        FAILED(device->CreatePixelShader(ps.data(), ps.size(), nullptr, &g_imgui.ps)))
+        gvk::Failed(device->CreateVertexShader(vs.data(), vs.size(), nullptr, &g_imgui.vs)) ||
+        gvk::Failed(device->CreatePixelShader(ps.data(), ps.size(), nullptr, &g_imgui.ps)))
     {
         Msg("! [imgui] the Vulkan renderer's ImGui shaders could not be made");
         return false;
@@ -248,7 +248,7 @@ bool imgui_grow(gvk::Buffer*& buffer, int& capacity, int needed, int spare, UINT
     desc.Usage = gvk::USAGE_DYNAMIC;
     desc.BindFlags = bind;
     desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
-    return SUCCEEDED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer));
+    return gvk::Succeeded(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer));
 }
 
 void imgui_render(ImDrawData* data)
@@ -270,9 +270,9 @@ void imgui_render(ImDrawData* data)
         return;
     gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
     gvk::MappedSubresource vtx{}, idx{};
-    if (FAILED(context->Map(g_imgui.vertices, 0, gvk::MAP_WRITE_DISCARD, 0, &vtx)))
+    if (gvk::Failed(context->Map(g_imgui.vertices, 0, gvk::MAP_WRITE_DISCARD, 0, &vtx)))
         return;
-    if (FAILED(context->Map(g_imgui.indices, 0, gvk::MAP_WRITE_DISCARD, 0, &idx)))
+    if (gvk::Failed(context->Map(g_imgui.indices, 0, gvk::MAP_WRITE_DISCARD, 0, &idx)))
     {
         context->Unmap(g_imgui.vertices, 0);
         return;

@@ -141,7 +141,8 @@ bool ensure_decal_resources()
     view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
     view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     view.BufferEx.NumElements = desc.ByteWidth / 4;
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &decals.buf)) || FAILED(HW.pDevice->CreateShaderResourceView(decals.buf, &view, &decals.srv)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &decals.buf)) ||
+        gvk::Failed(HW.pDevice->CreateShaderResourceView(decals.buf, &view, &decals.srv)))
     {
         Msg("! [marks] the buffer of the marks could not be made: none is drawn");
         decals.failed = true;

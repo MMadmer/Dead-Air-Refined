@@ -16,7 +16,7 @@ public:
     static CRenderState* Create(SimulatorStates& state_code);
 
     //	DX9 unified interface
-    HRESULT Apply(CBackend& cmd_list);
+    void Apply(CBackend& cmd_list);
     void Release();
 
     void UpdateStencilRef(u32 Ref) { m_uiStencilRef = Ref; }

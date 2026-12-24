@@ -9,12 +9,11 @@
 #include "UIHelper.h"
 #include "UIModsDialogs.h"
 #include "UIXmlInit.h"
+#include "xrCore/Platform/Program.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_netmark.h"
-
-#include <shellapi.h>
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
@@ -1355,7 +1354,7 @@ static void mods_open_link(XMS::LinkKind kind, const xr_string& url)
 {
     if (!XMS::ValidLink(kind, url.c_str()))
         return;
-    ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    Platform::open_address(url.c_str());
 }
 
 // What the player is told before a module whose code works with the network comes onto the disk.

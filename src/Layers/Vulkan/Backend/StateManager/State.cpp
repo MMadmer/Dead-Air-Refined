@@ -38,7 +38,7 @@ CRenderState* CRenderState::Create(SimulatorStates& state_code)
     return pState;
 }
 
-HRESULT CRenderState::Apply(CBackend& cmd_list)
+void CRenderState::Apply(CBackend& cmd_list)
 {
     VERIFY(m_pRasterizerState);
     cmd_list.StateManager.SetRasterizerState(m_pRasterizerState);
@@ -52,8 +52,6 @@ HRESULT CRenderState::Apply(CBackend& cmd_list)
 
     for (u32 stage = 0; stage < u32(gvk::Stage::Count); ++stage)
         cmd_list.set_Samplers(gvk::Stage(stage), m_samplers[stage]);
-
-    return S_OK;
 }
 
 void CRenderState::Release()

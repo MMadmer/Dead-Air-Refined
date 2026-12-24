@@ -578,15 +578,12 @@ IC bool CBackend::ApplyVertexLayout()
 
     if (it == layouts.end())
     {
-        // A failed layout creation used to be INVISIBLE: CHK_DX expands to a bare call in
-        // release, the pointer stayed uninitialized and was cached UNCONDITIONALLY - so a
-        // null settled in forever for this declaration+signature pair, and every following
-        // frame bound an empty layout and drew nothing. The original 32-bit engine read missing
-        // shader inputs as zeros; the layer demands an exact match and refuses, which is why the
-        // same level data rendered fine there (the Cordon mast case).
+        // The layer demands every input the shader reads and refuses a declaration that lacks one; the original
+        // 32-bit engine read a missing input as zeros, and level data made for it relies on that (the mast of
+        // the Cordon). So a refusal is looked at here instead of being remembered as a null nobody sees.
         gvk::InputLayout* pLayout = nullptr;
 
-        const HRESULT hr = HW.pDevice->CreateInputLayout(&decl->dx11_dcl_code[0],
+        const gvk::Result made = HW.pDevice->CreateInputLayout(&decl->dx11_dcl_code[0],
             decl->dx11_dcl_code.size() - 1, m_pInputSignature->data(),
             m_pInputSignature->size(), &pLayout);
 
@@ -598,7 +595,7 @@ IC bool CBackend::ApplyVertexLayout()
         // repaired, not the choice. These calls drew nothing at all, so it cannot get
         // worse; the lightmap ends up sampled by the base uv, meaningless for vertex-lit
         // geometry, but the shape and placement come back.
-        if ((FAILED(hr) || !pLayout) && vs_name && strstr(vs_name, "_lmh"))
+        if ((gvk::Failed(made) || !pLayout) && vs_name && strstr(vs_name, "_lmh"))
         {
             xr_vector<gvk::InputElementDesc> patched;
             patched.reserve(decl->dx11_dcl_code.size() + 1);
@@ -624,7 +621,7 @@ IC bool CBackend::ApplyVertexLayout()
                 patched.push_back(extra);
 
                 gvk::InputLayout* patched_layout = nullptr;
-                if (SUCCEEDED(HW.pDevice->CreateInputLayout(&patched[0], (UINT)patched.size(),
+                if (gvk::Succeeded(HW.pDevice->CreateInputLayout(&patched[0], (UINT)patched.size(),
                         m_pInputSignature->data(), m_pInputSignature->size(),
                         &patched_layout)) &&
                     patched_layout)
@@ -639,7 +636,7 @@ IC bool CBackend::ApplyVertexLayout()
             }
         }
 
-        if (FAILED(hr) && !pLayout)
+        if (gvk::Failed(made) && !pLayout)
         {
             // The refusal is cached too - retrying a hopeless call every frame costs more
             // than remembering it. But now it is NAMED, with the semantics the declaration
@@ -658,9 +655,9 @@ IC bool CBackend::ApplyVertexLayout()
                     xr_sprintf(one, "%s%u ", e.SemanticName, e.SemanticIndex);
                     xr_strcat(semantics, one);
                 }
-                Msg("! [layout] input layout NOT created (0x%08x): draws of shader '%s' "
+                Msg("! [layout] input layout NOT created (%s): draws of shader '%s' "
                     "produce nothing. Declaration provides: %s(case %u)",
-                    (u32)hr, vs_name ? vs_name : "(unnamed)", semantics, fail_count);
+                    gvk::Text(made), vs_name ? vs_name : "(unnamed)", semantics, fail_count);
             }
             pLayout = nullptr;
         }

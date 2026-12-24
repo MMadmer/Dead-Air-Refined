@@ -1638,43 +1638,43 @@ bool NewVersion(Context& c, Resource* r, UploadAlloc& out)
     return true;
 }
 
-HRESULT MapDynamicBuffer(Context& c, Resource* r, UINT sub, gvk::Map type, gvk::MappedSubresource* mapped)
+gvk::Result MapDynamicBuffer(Context& c, Resource* r, UINT sub, gvk::Map type, gvk::MappedSubresource* mapped)
 {
     if (sub)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     const u64 size = r->byteWidth;
     if (const u8* cpu = r->Version(c.Ahead()).alloc.cpu; type == gvk::MAP_WRITE_NO_OVERWRITE && cpu)
     {
         FillMapped(mapped, const_cast<u8*>(cpu), size, size);
-        return S_OK;
+        return gvk::Result::Ok;
     }
     if (type != gvk::MAP_WRITE_DISCARD && type != gvk::MAP_WRITE_NO_OVERWRITE)
     {
         Once("Map of a dynamic buffer with type %u refused (only DISCARD/NO_OVERWRITE are allowed)", unsigned(type));
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     // DISCARD renames: draws recorded so far keep the old version, later ones read the new one.
     UploadAlloc alloc{};
     if (!NewVersion(c, r, alloc))
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     FillMapped(mapped, alloc.cpu, size, size);
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
-HRESULT MapDynamicTexture(Context& c, Resource* r, UINT sub, gvk::Map type, gvk::MappedSubresource* mapped)
+gvk::Result MapDynamicTexture(Context& c, Resource* r, UINT sub, gvk::Map type, gvk::MappedSubresource* mapped)
 {
     if (type != gvk::MAP_WRITE_DISCARD)
     {
         Once("Map of a dynamic texture with type %u refused (only WRITE_DISCARD is allowed)", unsigned(type));
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     if (!r->image || sub >= r->footprints.size())
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     const Resource::Footprint& f = r->footprints[sub];
     const VkDeviceSize total = VkDeviceSize(f.depthPitch) * f.depth;
     const UploadAlloc alloc = c.upload.Allocate(total, 16, c.Frame());
     if (!alloc.cpu)
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     Context::TextureMap* entry = nullptr;
     for (Context::TextureMap& m : c.textureMaps)
     {
@@ -1692,15 +1692,15 @@ HRESULT MapDynamicTexture(Context& c, Resource* r, UINT sub, gvk::Map type, gvk:
     entry->rowPitch = f.rowPitch;
     entry->depthPitch = f.depthPitch;
     FillMapped(mapped, alloc.cpu, f.rowPitch, f.depthPitch);
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
-HRESULT MapStaging(Context& c, Resource* r, UINT sub, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped)
+gvk::Result MapStaging(Context& c, Resource* r, UINT sub, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped)
 {
     if (c.IsDeferred())
     {
         Once("Map of a staging resource on a deferred context refused");
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     const bool read = type == gvk::MAP_READ || type == gvk::MAP_READ_WRITE;
     const bool write = type == gvk::MAP_WRITE || type == gvk::MAP_READ_WRITE;
@@ -1708,7 +1708,7 @@ HRESULT MapStaging(Context& c, Resource* r, UINT sub, gvk::Map type, UINT flags,
         (write && !(r->cpuAccess & gvk::CPU_ACCESS_WRITE)))
     {
         Once("Map of a staging resource with type %u refused (CPU access 0x%X)", unsigned(type), r->cpuAccess);
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     Device* dev = c.device();
     // A copy into (or out of) the memory recorded but not submitted reaches the GPU first.
@@ -1720,14 +1720,14 @@ HRESULT MapStaging(Context& c, Resource* r, UINT sub, gvk::Map type, UINT flags,
     if (r->lastGpuWrite && !dev->timeline.IsComplete(dev->vk, r->lastGpuWrite))
     {
         if (flags & gvk::MAP_FLAG_DO_NOT_WAIT)
-            return gvk::ERR_WAS_STILL_DRAWING;
+            return gvk::Result::StillDrawing;
         c.Stat(Device::StatMapWaits);
         if (!dev->WaitFor(dev->timeline, r->lastGpuWrite))
-            return gvk::ERR_DEVICE_REMOVED;
+            return gvk::Result::DeviceLost;
     }
     const Allocation& memory = r->IsBuffer() ? r->memory : r->linearMemory;
     if (!memory.cpu)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (read && !dev->memory.IsCoherent(memory.type))
     {
         VkMappedMemoryRange range{VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE};
@@ -1739,44 +1739,44 @@ HRESULT MapStaging(Context& c, Resource* r, UINT sub, gvk::Map type, UINT flags,
     if (r->IsBuffer())
     {
         FillMapped(mapped, memory.cpu, r->byteWidth, r->byteWidth);
-        return S_OK;
+        return gvk::Result::Ok;
     }
     if (sub >= r->footprints.size())
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     const Resource::Footprint& f = r->footprints[sub];
     FillMapped(mapped, memory.cpu + f.offset, f.rowPitch, f.depthPitch);
-    return S_OK;
+    return gvk::Result::Ok;
 }
 } // namespace
 
-HRESULT Context::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
+gvk::Result Context::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
     gvk::MappedSubresource* mapped)
 {
     if (mapped)
         *mapped = {};
     if (!resource || !mapped)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     Stat(Device::StatMaps);
     try
     {
         Resource* r = Resource::From(resource);
         if (!r)
-            return E_INVALIDARG;
+            return gvk::Result::InvalidArgument;
         if (r->usage == gvk::USAGE_DYNAMIC)
         {
             if (m_deferred && type != gvk::MAP_WRITE_DISCARD && !(r->IsBuffer() && type == gvk::MAP_WRITE_NO_OVERWRITE))
-                return E_INVALIDARG;
+                return gvk::Result::InvalidArgument;
             return r->IsBuffer() ? MapDynamicBuffer(*this, r, subresource, type, mapped)
                                  : MapDynamicTexture(*this, r, subresource, type, mapped);
         }
         if (r->usage == gvk::USAGE_STAGING)
             return MapStaging(*this, r, subresource, type, flags, mapped);
         Once("Map of a resource with usage %u refused (not DYNAMIC or STAGING)", unsigned(r->usage));
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     }
     catch (const std::bad_alloc&)
     {
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     }
 }
 
@@ -2588,36 +2588,36 @@ void Context::End(gvk::Asynchronous* async)
         Submit();
 }
 
-HRESULT Context::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
+gvk::Result Context::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
 {
     if (!async)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (m_deferred)
-        return gvk::ERR_INVALID_CALL;
+        return gvk::Result::InvalidCall;
     Query* q = AsQuery(async);
     const UINT expected = q->GetDataSize();
     if (data ? size != expected : size != 0)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     if (m_device->lost)
-        return gvk::ERR_DEVICE_REMOVED;
+        return gvk::Result::DeviceLost;
     if (q->value == ~0ull || q->active)
-        return gvk::ERR_INVALID_CALL;
+        return gvk::Result::InvalidCall;
     if (!q->value)
     {
         if (flags & gvk::ASYNC_GETDATA_DONOTFLUSH)
-            return S_FALSE;
+            return gvk::Result::NotReady;
         Stat(Device::StatQuerySubmits);
         Submit();
         if (!q->value || q->value == ~0ull)
         {
             Stat(Device::StatQueryNotReady);
-            return S_FALSE;
+            return gvk::Result::NotReady;
         }
     }
     return ReadQueryResult(m_device, q, data, size);
 }
 
-HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
+gvk::Result ReadQueryResult(Device* device, Query* q, void* data, UINT size)
 {
     // One value a slot, a statistics query's eleven.
     constexpr size_t kValues = sizeof(gvk::QueryDataPipelineStatistics) / sizeof(u64);
@@ -2647,10 +2647,10 @@ HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
     if (!device->timeline.IsComplete(device->vk, q->value) && !written())
     {
         device->Count(Device::StatQueryNotReady);
-        return S_FALSE;
+        return gvk::Result::NotReady;
     }
     if (!data)
-        return S_OK;
+        return gvk::Result::Ok;
 
     u64 sums[kValues] = {};
     auto read = [&](const QueryPoolSet::Slot& slot) {
@@ -2689,7 +2689,7 @@ HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
     }
     default: std::memset(data, 0, size); break;
     }
-    return S_OK;
+    return gvk::Result::Ok;
 }
 
 // ================================================================================================
@@ -2805,17 +2805,17 @@ void Context::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
         ClearState();
 }
 
-HRESULT Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
+gvk::Result Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
 {
     if (!out)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     *out = nullptr;
     if (!m_deferred)
-        return gvk::ERR_INVALID_CALL;
+        return gvk::Result::InvalidCall;
     try
     {
         if (!Cmd())
-            return m_device->lost ? gvk::ERR_DEVICE_REMOVED : E_OUTOFMEMORY;
+            return m_device->lost ? gvk::Result::DeviceLost : gvk::Result::OutOfMemory;
         // A pass does not span command lists, and a clear no rendering took belongs to this one: kept, it would run at
         // the start of whatever this context records next.
         FlushPassLoads();
@@ -2827,7 +2827,7 @@ HRESULT Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
             cl->Release();
             if (!restoreState)
                 ClearState();
-            return m_device->lost ? gvk::ERR_DEVICE_REMOVED : E_FAIL;
+            return m_device->lost ? gvk::Result::DeviceLost : gvk::Result::Failed;
         }
         cl->buffers.push_back(cmd);
         tracker.Harvest(cl->requirements);
@@ -2841,11 +2841,11 @@ HRESULT Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
         if (!restoreState)
             ClearState();
         *out = cl;
-        return S_OK;
+        return gvk::Result::Ok;
     }
     catch (const std::bad_alloc&)
     {
-        return E_OUTOFMEMORY;
+        return gvk::Result::OutOfMemory;
     }
 }
 

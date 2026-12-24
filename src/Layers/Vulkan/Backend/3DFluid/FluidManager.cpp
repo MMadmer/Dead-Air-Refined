@@ -325,7 +325,7 @@ void CFluidManager::CreateRTTextureAndViews(size_t rtIndex, gvk::Texture3DDesc T
 
     CHK_DX(HW.pDevice->CreateRenderTargetView(pRT, &DescRT, &pRenderTargetViews[rtIndex]));
     // Without the view the step keeps its draws (ComputeReady).
-    if (storage && FAILED(HW.pDevice->CreateUnorderedAccessView(pRT, nullptr, &pUAViews[rtIndex])))
+    if (storage && gvk::Failed(HW.pDevice->CreateUnorderedAccessView(pRT, nullptr, &pUAViews[rtIndex])))
         pUAViews[rtIndex] = nullptr;
 
     pRTTextures[rtIndex]->surface_set(pRT);

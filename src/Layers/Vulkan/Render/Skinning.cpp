@@ -89,7 +89,7 @@ bool create_stream(u32 stride, pcstr name, gvk::Buffer** buffer, gvk::UnorderedA
     desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = gvk::BIND_VERTEX_BUFFER | gvk::BIND_UNORDERED_ACCESS;
     desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, buffer)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, buffer)))
         return false;
     (*buffer)->SetDebugName(name);
     gvk::UnorderedAccessViewDesc view{};
@@ -97,7 +97,7 @@ bool create_stream(u32 stride, pcstr name, gvk::Buffer** buffer, gvk::UnorderedA
     view.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
     view.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
     view.Buffer.NumElements = desc.ByteWidth / 4;
-    return SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(*buffer, &view, write));
+    return gvk::Succeeded(HW.pDevice->CreateUnorderedAccessView(*buffer, &view, write));
 }
 
 void begin_frame()

@@ -2548,10 +2548,6 @@
    "kind": "enumerator",
    "gvk": "gvk::NAME_UNDEFINED"
   },
-  "D3D_OK": {
-   "kind": "constant",
-   "gvk": "gvk::OK"
-  },
   "D3D_PRIMITIVE_TOPOLOGY": {
    "kind": "enum",
    "gvk": "gvk::PrimitiveTopology"
@@ -3016,38 +3012,6 @@
    "kind": "enumerator",
    "gvk": "gvk::USAGE_STAGING",
    "alias_of": "D3D11_USAGE_STAGING"
-  },
-  "DXGI_ERROR_DEVICE_REMOVED": {
-   "kind": "constant",
-   "gvk": "gvk::ERR_DEVICE_REMOVED"
-  },
-  "DXGI_ERROR_DRIVER_INTERNAL_ERROR": {
-   "kind": "constant",
-   "gvk": "gvk::ERR_DRIVER_INTERNAL_ERROR"
-  },
-  "DXGI_ERROR_FRAME_STATISTICS_DISJOINT": {
-   "kind": "constant",
-   "gvk": "gvk::ERR_FRAME_STATISTICS_DISJOINT"
-  },
-  "DXGI_ERROR_INVALID_CALL": {
-   "kind": "constant",
-   "gvk": "gvk::ERR_INVALID_CALL"
-  },
-  "DXGI_ERROR_MORE_DATA": {
-   "kind": "constant",
-   "gvk": "gvk::ERR_MORE_DATA"
-  },
-  "DXGI_ERROR_NOT_FOUND": {
-   "kind": "constant",
-   "gvk": "gvk::ERR_NOT_FOUND"
-  },
-  "DXGI_ERROR_UNSUPPORTED": {
-   "kind": "constant",
-   "gvk": "gvk::ERR_UNSUPPORTED"
-  },
-  "DXGI_ERROR_WAS_STILL_DRAWING": {
-   "kind": "constant",
-   "gvk": "gvk::ERR_WAS_STILL_DRAWING"
   },
   "DXGI_FEATURE_PRESENT_ALLOW_TEARING": {
    "kind": "enumerator",
@@ -3516,10 +3480,6 @@
   "DXGI_SHARED_RESOURCE": {
    "kind": "struct",
    "gvk": "gvk::SharedResource"
-  },
-  "DXGI_STATUS_OCCLUDED": {
-   "kind": "constant",
-   "gvk": "gvk::STATUS_OCCLUDED"
   },
   "DXGI_SURFACE_DESC": {
    "kind": "struct",

@@ -985,7 +985,7 @@ bool make_buffer(GpuBuffer& b, u32 bytes, UINT bind, UINT misc, const void* init
         memcpy(padded.data(), init, bytes);
         data.pSysMem = padded.data();
     }
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
         return false;
     b.bytes = desc.ByteWidth;
     if (bind & gvk::BIND_SHADER_RESOURCE)
@@ -995,7 +995,7 @@ bool make_buffer(GpuBuffer& b, u32 bytes, UINT bind, UINT misc, const void* init
         view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
         view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
         view.BufferEx.NumElements = desc.ByteWidth / 4;
-        if (FAILED(HW.pDevice->CreateShaderResourceView(b.buf, &view, &b.srv)))
+        if (gvk::Failed(HW.pDevice->CreateShaderResourceView(b.buf, &view, &b.srv)))
             return false;
     }
     if (bind & gvk::BIND_UNORDERED_ACCESS)
@@ -1005,7 +1005,7 @@ bool make_buffer(GpuBuffer& b, u32 bytes, UINT bind, UINT misc, const void* init
         view.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
         view.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
         view.Buffer.NumElements = desc.ByteWidth / 4;
-        if (FAILED(HW.pDevice->CreateUnorderedAccessView(b.buf, &view, &b.uav)))
+        if (gvk::Failed(HW.pDevice->CreateUnorderedAccessView(b.buf, &view, &b.uav)))
             return false;
     }
     return true;
@@ -1029,10 +1029,10 @@ bool make_texture(GpuTexture& t, u32 size, gvk::Format format, u32 texel_bytes, 
         data.pSysMem = init.data();
         data.SysMemPitch = size * texel_bytes;
     }
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, zero ? &data : nullptr, &t.tex)))
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, zero ? &data : nullptr, &t.tex)))
         return false;
-    if (FAILED(HW.pDevice->CreateShaderResourceView(t.tex, nullptr, &t.srv)) ||
-        FAILED(HW.pDevice->CreateUnorderedAccessView(t.tex, nullptr, &t.uav)))
+    if (gvk::Failed(HW.pDevice->CreateShaderResourceView(t.tex, nullptr, &t.srv)) ||
+        gvk::Failed(HW.pDevice->CreateUnorderedAccessView(t.tex, nullptr, &t.uav)))
         return false;
     t.size = size;
     return true;
@@ -1374,7 +1374,7 @@ void publish_cover(const CDetailManager& dm)
     desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
     const gvk::SubresourceData data{texels.data(), g.size_x * 4, 0};
     gvk::Texture2D* surface = nullptr;
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &surface)) || !surface)
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, &data, &surface)) || !surface)
         return;
     if (!g_cover)
         g_cover = RImplementation.Resources->_CreateTexture("$user$grass_cover");
@@ -1387,7 +1387,7 @@ void publish_cover(const CDetailManager& dm)
     desc.Format = gvk::FORMAT_R32G32B32A32_FLOAT;
     desc.Usage = gvk::USAGE_DEFAULT;
     _RELEASE(g.clump_tex);
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &g.clump_tex)) || !g.clump_tex)
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &g.clump_tex)) || !g.clump_tex)
         return;
     if (!g_clumps)
         g_clumps = RImplementation.Resources->_CreateTexture("$user$grass_clumps");
@@ -2375,7 +2375,7 @@ void read_back(gvk::Context* ctx)
         if (!g.staging_pending[slot])
             continue;
         gvk::MappedSubresource mapped{};
-        if (FAILED(ctx->Map(g.staging[slot], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
+        if (gvk::Failed(ctx->Map(g.staging[slot], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
             break;
         // A sun cascade's bins keep the counts of the last frame that generated them.
         const u32 cascades = g.staging_cascades[slot];
@@ -2722,7 +2722,7 @@ void da_grass_level_load()
         desc.ByteWidth = g.counts_b.bytes;
         desc.Usage = gvk::USAGE_STAGING;
         desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
-        if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &staging)))
+        if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &staging)))
             return fail("the readback buffers could not be created");
     }
     if (!create_ground_cells())

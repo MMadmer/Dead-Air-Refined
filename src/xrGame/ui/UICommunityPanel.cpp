@@ -8,13 +8,10 @@
 int g_dar_community_links = 1;
 
 #include "CommunityHtmlCanvas.h"
-#include "xrCore/Platform/WideText.h"
+#include "xrCore/Platform/Program.h"
 #include "xrEngine/da_media.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Static/UIStaticItem.h"
-
-#include <objbase.h>
-#include <shellapi.h>
 
 #include <thread>
 
@@ -48,13 +45,7 @@ void open_in_browser(const xr_string& url)
     }
     Msg("* [community] opening %s", url.c_str());
     // the shell may take a while to start a browser: not on the frame
-    std::thread([wide = Platform::Widen(url)]
-    {
-        const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-        if (SUCCEEDED(com))
-            CoUninitialize();
-    }).detach();
+    std::thread([address = std::string(url.c_str())] { Platform::open_address(address); }).detach();
 }
 } // namespace
 

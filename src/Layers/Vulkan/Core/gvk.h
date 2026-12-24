@@ -2,10 +2,12 @@
 // Released under the MIT licence, see License.txt
 //
 // The object interfaces of the core: each with the methods the renderer calls.
-// Written by tools/vulkan_native/gen_gvk.py; signatures and orders are the Windows SDK's.
+// Written by tools/vulkan_native/gen_gvk.py; signatures and orders are the Windows SDK's,
+// what a call answers is gvk_result.h's.
 #pragma once
 
 #include "gvk_constants.h"
+#include "gvk_result.h"
 #include "gvk_vertex.h"
 
 namespace gvk
@@ -362,7 +364,7 @@ public:
     virtual void VSSetShader(gvk::VertexShader* pVertexShader, gvk::ClassInstance* const* ppClassInstances, UINT NumClassInstances) = 0;
     virtual void DrawIndexed(UINT IndexCount, UINT StartIndexLocation, INT BaseVertexLocation) = 0;
     virtual void Draw(UINT VertexCount, UINT StartVertexLocation) = 0;
-    virtual HRESULT Map(gvk::Resource* pResource, UINT Subresource, gvk::Map MapType, UINT MapFlags, gvk::MappedSubresource* pMappedResource) = 0;
+    virtual gvk::Result Map(gvk::Resource* pResource, UINT Subresource, gvk::Map MapType, UINT MapFlags, gvk::MappedSubresource* pMappedResource) = 0;
     virtual void Unmap(gvk::Resource* pResource, UINT Subresource) = 0;
     virtual void IASetInputLayout(gvk::InputLayout* pInputLayout) = 0;
     virtual void IASetVertexBuffers(UINT StartSlot, UINT NumBuffers, gvk::Buffer* const* ppVertexBuffers, const UINT* pStrides, const UINT* pOffsets) = 0;
@@ -372,7 +374,7 @@ public:
     virtual void IASetPrimitiveTopology(gvk::PrimitiveTopology Topology) = 0;
     virtual void Begin(gvk::Asynchronous* pAsync) = 0;
     virtual void End(gvk::Asynchronous* pAsync) = 0;
-    virtual HRESULT GetData(gvk::Asynchronous* pAsync, void* pData, UINT DataSize, UINT GetDataFlags) = 0;
+    virtual gvk::Result GetData(gvk::Asynchronous* pAsync, void* pData, UINT DataSize, UINT GetDataFlags) = 0;
     // Ends the open pass and makes `desc` the attachments of the draws that follow.
     virtual void BeginPass(const gvk::PassDesc& desc) = 0;
     // Ends the open pass: its clears are carried out and its attachments unbound, so they can be read.
@@ -401,7 +403,7 @@ public:
     virtual void ClearState() = 0;
     virtual void Flush() = 0;
     virtual gvk::DeviceContextType GetType() = 0;
-    virtual HRESULT FinishCommandList(BOOL RestoreDeferredContextState, gvk::CommandList** ppCommandList) = 0;
+    virtual gvk::Result FinishCommandList(BOOL RestoreDeferredContextState, gvk::CommandList** ppCommandList) = 0;
     // The context's debug events (no reference is added; null when the context has none).
     virtual UserDefinedAnnotation* Annotation() = 0;
 
@@ -412,30 +414,30 @@ protected:
 class Device : public Object
 {
 public:
-    virtual HRESULT CreateBuffer(const gvk::BufferDesc* pDesc, const gvk::SubresourceData* pInitialData, gvk::Buffer** ppBuffer) = 0;
-    virtual HRESULT CreateTexture1D(const gvk::Texture1DDesc* pDesc, const gvk::SubresourceData* pInitialData, gvk::Texture1D** ppTexture1D) = 0;
-    virtual HRESULT CreateTexture2D(const gvk::Texture2DDesc* pDesc, const gvk::SubresourceData* pInitialData, gvk::Texture2D** ppTexture2D) = 0;
-    virtual HRESULT CreateTexture3D(const gvk::Texture3DDesc* pDesc, const gvk::SubresourceData* pInitialData, gvk::Texture3D** ppTexture3D) = 0;
-    virtual HRESULT CreateShaderResourceView(gvk::Resource* pResource, const gvk::ShaderResourceViewDesc* pDesc, gvk::ShaderResourceView** ppSRView) = 0;
-    virtual HRESULT CreateUnorderedAccessView(gvk::Resource* pResource, const gvk::UnorderedAccessViewDesc* pDesc, gvk::UnorderedAccessView** ppUAView) = 0;
-    virtual HRESULT CreateRenderTargetView(gvk::Resource* pResource, const gvk::RenderTargetViewDesc* pDesc, gvk::RenderTargetView** ppRTView) = 0;
-    virtual HRESULT CreateDepthStencilView(gvk::Resource* pResource, const gvk::DepthStencilViewDesc* pDesc, gvk::DepthStencilView** ppDepthStencilView) = 0;
-    virtual HRESULT CreateInputLayout(const gvk::InputElementDesc* pInputElementDescs, UINT NumElements, const void* pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, gvk::InputLayout** ppInputLayout) = 0;
-    virtual HRESULT CreateVertexShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::VertexShader** ppVertexShader) = 0;
-    virtual HRESULT CreateGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::GeometryShader** ppGeometryShader) = 0;
-    virtual HRESULT CreatePixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::PixelShader** ppPixelShader) = 0;
-    virtual HRESULT CreateHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::HullShader** ppHullShader) = 0;
-    virtual HRESULT CreateDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::DomainShader** ppDomainShader) = 0;
-    virtual HRESULT CreateComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::ComputeShader** ppComputeShader) = 0;
-    virtual HRESULT CreateBlendState(const gvk::BlendDesc* pBlendStateDesc, gvk::BlendState** ppBlendState) = 0;
-    virtual HRESULT CreateDepthStencilState(const gvk::DepthStencilDesc* pDepthStencilDesc, gvk::DepthStencilState** ppDepthStencilState) = 0;
-    virtual HRESULT CreateRasterizerState(const gvk::RasterizerDesc* pRasterizerDesc, gvk::RasterizerState** ppRasterizerState) = 0;
-    virtual HRESULT CreateSamplerState(const gvk::SamplerDesc* pSamplerDesc, gvk::SamplerState** ppSamplerState) = 0;
-    virtual HRESULT CreateQuery(const gvk::QueryDesc* pQueryDesc, gvk::Query** ppQuery) = 0;
-    virtual HRESULT CreateDeferredContext(UINT ContextFlags, gvk::Context** ppDeferredContext) = 0;
-    virtual HRESULT CheckFormatSupport(gvk::Format Format, UINT* pFormatSupport) = 0;
-    virtual HRESULT CheckFeatureSupport(gvk::Feature Feature, void* pFeatureSupportData, UINT FeatureSupportDataSize) = 0;
-    virtual HRESULT GetDeviceRemovedReason() = 0;
+    virtual gvk::Result CreateBuffer(const gvk::BufferDesc* pDesc, const gvk::SubresourceData* pInitialData, gvk::Buffer** ppBuffer) = 0;
+    virtual gvk::Result CreateTexture1D(const gvk::Texture1DDesc* pDesc, const gvk::SubresourceData* pInitialData, gvk::Texture1D** ppTexture1D) = 0;
+    virtual gvk::Result CreateTexture2D(const gvk::Texture2DDesc* pDesc, const gvk::SubresourceData* pInitialData, gvk::Texture2D** ppTexture2D) = 0;
+    virtual gvk::Result CreateTexture3D(const gvk::Texture3DDesc* pDesc, const gvk::SubresourceData* pInitialData, gvk::Texture3D** ppTexture3D) = 0;
+    virtual gvk::Result CreateShaderResourceView(gvk::Resource* pResource, const gvk::ShaderResourceViewDesc* pDesc, gvk::ShaderResourceView** ppSRView) = 0;
+    virtual gvk::Result CreateUnorderedAccessView(gvk::Resource* pResource, const gvk::UnorderedAccessViewDesc* pDesc, gvk::UnorderedAccessView** ppUAView) = 0;
+    virtual gvk::Result CreateRenderTargetView(gvk::Resource* pResource, const gvk::RenderTargetViewDesc* pDesc, gvk::RenderTargetView** ppRTView) = 0;
+    virtual gvk::Result CreateDepthStencilView(gvk::Resource* pResource, const gvk::DepthStencilViewDesc* pDesc, gvk::DepthStencilView** ppDepthStencilView) = 0;
+    virtual gvk::Result CreateInputLayout(const gvk::InputElementDesc* pInputElementDescs, UINT NumElements, const void* pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, gvk::InputLayout** ppInputLayout) = 0;
+    virtual gvk::Result CreateVertexShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::VertexShader** ppVertexShader) = 0;
+    virtual gvk::Result CreateGeometryShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::GeometryShader** ppGeometryShader) = 0;
+    virtual gvk::Result CreatePixelShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::PixelShader** ppPixelShader) = 0;
+    virtual gvk::Result CreateHullShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::HullShader** ppHullShader) = 0;
+    virtual gvk::Result CreateDomainShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::DomainShader** ppDomainShader) = 0;
+    virtual gvk::Result CreateComputeShader(const void* pShaderBytecode, SIZE_T BytecodeLength, gvk::ClassLinkage* pClassLinkage, gvk::ComputeShader** ppComputeShader) = 0;
+    virtual gvk::Result CreateBlendState(const gvk::BlendDesc* pBlendStateDesc, gvk::BlendState** ppBlendState) = 0;
+    virtual gvk::Result CreateDepthStencilState(const gvk::DepthStencilDesc* pDepthStencilDesc, gvk::DepthStencilState** ppDepthStencilState) = 0;
+    virtual gvk::Result CreateRasterizerState(const gvk::RasterizerDesc* pRasterizerDesc, gvk::RasterizerState** ppRasterizerState) = 0;
+    virtual gvk::Result CreateSamplerState(const gvk::SamplerDesc* pSamplerDesc, gvk::SamplerState** ppSamplerState) = 0;
+    virtual gvk::Result CreateQuery(const gvk::QueryDesc* pQueryDesc, gvk::Query** ppQuery) = 0;
+    virtual gvk::Result CreateDeferredContext(UINT ContextFlags, gvk::Context** ppDeferredContext) = 0;
+    virtual gvk::Result CheckFormatSupport(gvk::Format Format, UINT* pFormatSupport) = 0;
+    virtual gvk::Result CheckFeatureSupport(gvk::Feature Feature, void* pFeatureSupportData, UINT FeatureSupportDataSize) = 0;
+    virtual gvk::Result GetDeviceRemovedReason() = 0;
 
 protected:
     ~Device() = default;
@@ -444,13 +446,13 @@ protected:
 class SwapChain : public Object
 {
 public:
-    virtual HRESULT Present(UINT SyncInterval, UINT Flags) = 0;
-    virtual HRESULT GetDesc(gvk::SwapChainDesc* pDesc) = 0;
-    virtual HRESULT ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, gvk::Format NewFormat, UINT SwapChainFlags) = 0;
-    virtual HRESULT ResizeTarget(const gvk::ModeDesc* pNewTargetParameters) = 0;
-    virtual HRESULT GetDesc1(gvk::SwapChainDesc1* pDesc) = 0;
+    virtual gvk::Result Present(UINT SyncInterval, UINT Flags) = 0;
+    virtual gvk::Result GetDesc(gvk::SwapChainDesc* pDesc) = 0;
+    virtual gvk::Result ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, gvk::Format NewFormat, UINT SwapChainFlags) = 0;
+    virtual gvk::Result ResizeTarget(const gvk::ModeDesc* pNewTargetParameters) = 0;
+    virtual gvk::Result GetDesc1(gvk::SwapChainDesc1* pDesc) = 0;
     // A buffer of the chain (0: the current back buffer), with a reference added.
-    virtual HRESULT GetBuffer(UINT Buffer, gvk::Texture2D** ppSurface) = 0;
+    virtual gvk::Result GetBuffer(UINT Buffer, gvk::Texture2D** ppSurface) = 0;
 
 protected:
     ~SwapChain() = default;

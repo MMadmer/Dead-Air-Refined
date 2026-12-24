@@ -117,6 +117,12 @@ WORDS = [
          "sizes are spelled u32 and s64, and a handle of the system stays in src/xrCore/Platform"),
     Rule("compiler", "__try __except __forceinline", ["src/*"], PLATFORM + OWN_PROGRAMS,
          "the compiler's own words stand behind the names of src/Common/Compiler.inl"),
+    Rule("result", "HRESULT S_OK S_FALSE E_FAIL E_INVALIDARG E_OUTOFMEMORY E_NOTIMPL E_POINTER", ["src/*"],
+         PLATFORM + OWN_PROGRAMS + NOT_DIRECTX, "a call of the device answers gvk::Result, one of the platform layer a word of the engine"),
+    Rule("result", "SUCCEEDED FAILED", [VULKAN + "*"], NOT_DIRECTX, "gvk::Succeeded and gvk::Failed ask a gvk::Result"),
+    Rule("system-call", "Sleep SleepEx SwitchToThread GetCommandLineA GetCommandLineW VirtualProtect VirtualAlloc VirtualFree ShellExecute*",
+         ["src/*"], PLATFORM + OWN_PROGRAMS,
+         "a thread waits by std::this_thread or Platform/Thread.h; pages, the command line and the browser are asked of src/xrCore/Platform"),
     Rule("stack", "alloca _alloca _malloca", ["src/*"], [],
          "a list whose length is known only while the engine runs lies in a ScratchScope (src/xrCore/Memory/Scratch.h)"),
 ]

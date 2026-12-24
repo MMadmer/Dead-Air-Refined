@@ -193,8 +193,8 @@ bool allocate(DaFroxels& f, u32 tier)
         desc.Usage = gvk::USAGE_DEFAULT;
         // The air and its history trade places every frame: both are written.
         desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
-        if (FAILED(HW.pDevice->CreateTexture3D(&desc, nullptr, &f.tex[i])) ||
-            FAILED(HW.pDevice->CreateUnorderedAccessView(f.tex[i], nullptr, &f.uav[i])))
+        if (gvk::Failed(HW.pDevice->CreateTexture3D(&desc, nullptr, &f.tex[i])) ||
+            gvk::Failed(HW.pDevice->CreateUnorderedAccessView(f.tex[i], nullptr, &f.uav[i])))
         {
             Msg("! [froxels] the %ux%ux%u volumes could not be created: no volumetric sunlight", f.w, f.h, f.d);
             release(f);
@@ -229,8 +229,8 @@ bool allocate_lamps(DaFroxels& f)
         desc.Format = gvk::FORMAT_R16G16B16A16_FLOAT;
         desc.Usage = gvk::USAGE_DEFAULT;
         desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
-        if (FAILED(HW.pDevice->CreateTexture3D(&desc, nullptr, &l.tex[i])) ||
-            FAILED(HW.pDevice->CreateUnorderedAccessView(l.tex[i], nullptr, &l.uav[i])))
+        if (gvk::Failed(HW.pDevice->CreateTexture3D(&desc, nullptr, &l.tex[i])) ||
+            gvk::Failed(HW.pDevice->CreateUnorderedAccessView(l.tex[i], nullptr, &l.uav[i])))
         {
             Msg("! [froxels] the lamps' %ux%ux%u volumes could not be created: no lamp lights the air", l.w, l.h, l.d);
             release_lamps(l);

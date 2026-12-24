@@ -143,7 +143,6 @@ system-type src/Layers/Vulkan/Core/gvk_loading.cpp 6
 system-type src/Layers/Vulkan/Core/gvk_system.h 1
 system-type src/Layers/Vulkan/Core/gvk_types.h 57
 system-type src/Layers/Vulkan/Core/gvk_vertex.h 16
-system-type src/Layers/Vulkan/Core/present_pacing.h 2
 system-type src/Layers/Vulkan/Core/vk_loader.cpp 1
 system-type src/Layers/Vulkan/Core/vk_native.cpp 1
 system-type src/Layers/Vulkan/Core/vk_swapchain.cpp 4
@@ -155,7 +154,6 @@ system-type src/Layers/Vulkan/Render/RenderBase.cpp 1
 system-type src/Layers/Vulkan/Render/ShaderResourceTraits.h 6
 system-type src/Layers/Vulkan/Shader/gvk_shader_compile.cpp 4
 system-type src/xrContentSync/ContentChunks.cpp 6
-system-type src/xrContentSync/ContentCommit.cpp 1
 system-type src/xrContentSync/ContentDownload.cpp 13
 system-type src/xrEngine/da_media.cpp 14
 system-type src/xrEngine/device.cpp 3
@@ -193,7 +191,6 @@ thread src/xrVoxel/tests/voxel_test.cpp 4
 thread src/xrVoxel/vox_stream.cpp 2
 windows src/Layers/Vulkan/Core/gvk_system.h <windows.h>
 windows src/Layers/Vulkan/Core/gvk_types.h <windows.h>
-windows src/Layers/Vulkan/Core/present_pacing.h <windows.h>
 windows src/Layers/Vulkan/Core/submit_fifo.h <windows.h>
 windows src/Layers/Vulkan/Core/vk_device.cpp <intrin.h>
 windows src/Layers/Vulkan/Core/vk_loader.h <windows.h>
@@ -204,9 +201,6 @@ windows src/xrContentSync/ContentDownload.cpp <windows.h>
 windows src/xrContentSync/ContentResolver.cpp <windows.h>
 windows src/xrContentSync/ContentState.cpp <windows.h>
 windows src/xrCore/Cpu.cpp <intrin.h>
-windows src/xrGame/ui/UICommunityPanel.cpp <objbase.h>
-windows src/xrGame/ui/UICommunityPanel.cpp <shellapi.h>
-windows src/xrGame/ui/UIModsWnd.cpp <shellapi.h>
 windows src/xrGame/xms_game.cpp <io.h>
 windows src/xrGame/xms_graph_composer.cpp <io.h>
 windows src/xrNet/Hash.cpp <share.h>
