@@ -1401,13 +1401,11 @@ bool CUIXmlInitBase::InitComboBox(CUIXml& xml_doc, pcstr path, int index, CUICom
 void CUIXmlInitBase::AssignColor(pcstr name, u32 clr) { (*m_pColorDefs)[name] = clr; }
 u32 CUIXmlInitBase::GetColor(const CUIXml& xml_doc, pcstr path, int index, u32 def_clr)
 {
-    if (cpcstr clr_def = xml_doc.ReadAttrib(path, index, "color", nullptr))
+    if (cpcstr name = xml_doc.ReadAttrib(path, index, "color", nullptr))
     {
-        // "$name": a colour of the theme (ui_theme.xml), so text follows the palette the shapes do
-        if (clr_def[0] == '$')
-            return UIShape::ParseColor(clr_def, def_clr);
-        VERIFY(GetColorDefs()->find(clr_def) != GetColorDefs()->end());
-        return (*m_pColorDefs)[clr_def];
+        // What color_defs.xml does not name is a colour of the theme or one written out.
+        u32 color;
+        return GetColor(name, color) ? color : UIShape::ParseColor(name, def_clr);
     }
     const int r = xml_doc.ReadAttribInt(path, index, "r", color_get_R(def_clr));
     const int g = xml_doc.ReadAttribInt(path, index, "g", color_get_G(def_clr));

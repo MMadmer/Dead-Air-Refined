@@ -23,7 +23,8 @@ void DrawBatch(const Fvector2& size, const xr_vector<Fvector2>& centres, const x
 // fill="#rrggbb[aa]|$name" line border radius soft fraction segment gap kind="box|star|...|trefoil|..."
 // of the node; what the node leaves out keeps its value.
 void Read(const CUIXml& xml, pcstr path, size_t index, SUIShapeStyle& style);
-// "#rrggbb", "#rrggbbaa" or "$name", a colour of the theme (ui_theme.xml)
+// "#rrggbb", "#rrggbbaa" or "$name", a colour of the theme (ui_theme.xml), "$name#aa" with an alpha of its own. No text is
+// `fallback`; so is any other text, and the log names it once.
 u32 ParseColor(pcstr text, u32 fallback);
 SUIShapeStyle::Kind ParseKind(pcstr text, SUIShapeStyle::Kind fallback);
 // the same without a word in the log: false when `text` names no shape

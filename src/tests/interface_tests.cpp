@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// What the windows of the interface are made of: the pictures its XML describes and the frames of the animated ones. No
-// screen is asked.
+// What the windows of the interface are made of: the pictures its XML describes, the frames of the animated ones, the
+// colours. No screen is asked.
 #include "ui_paper.h"
 
 #include "xrUICore/ui_base.h"
 #include "xrUICore/Static/UIAnimatedStatic.h"
 #include "xrUICore/XML/UITextureMaster.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
 TEST(interface, a_texture_nobody_describes_is_an_empty_record)
@@ -28,6 +29,26 @@ TEST(interface, a_texture_nobody_describes_is_an_empty_record)
         CHECK(!nothing.file.size() && !nothing.rect.width() && !nothing.rect.height() && !nothing.rect.x1);
     }
     CUITextureMaster::FreeTexInfo();
+}
+
+TEST(interface, an_unknown_colour_is_the_default)
+{
+    const tests::Configs configs;
+    configs.Lay("ui\\", "color_defs.xml", "<colors><color name=\"known\" r=\"1\" g=\"2\" b=\"3\"/></colors>");
+    CUIXmlInitBase::InitColorDefs();
+
+    CUIXml xml;
+    CHECK(xml.Set("<w><c color='known'/><c color='#0A0B0C0D'/><c color='#0A0B0C'/><c g='9'/>"
+                  "<c color='nobody'/><c color='#0A0B'/><c color='#0A0B0G'/><c color=''/></w>"));
+    constexpr u32 fallback = color_rgba(5, 6, 7, 8);
+    const u32 expected[]{color_rgba(1, 2, 3, 255), color_rgba(10, 11, 12, 13), color_rgba(10, 11, 12, 255),
+        color_rgba(5, 9, 7, 8), fallback, fallback, fallback, fallback};
+    for (int i = 0; i < int(std::size(expected)); ++i)
+        CHECK(CUIXmlInitBase::GetColor(xml, "c", i, fallback) == expected[i], "colour %d", i);
+    // Asked again, a name nobody knows is still nobody's.
+    u32 color = fallback;
+    CHECK(!CUIXmlInitBase::GetColor("nobody", color) && color == fallback);
+    CUIXmlInitBase::DeleteColorDefs();
 }
 
 TEST(interface, the_frames_of_a_picture_follow_its_rows)
