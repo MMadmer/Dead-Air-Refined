@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 // Optimal reciprocal collision avoidance (van den Berg, Guy, Lin and Manocha 2011). Every other one leaves a half-space of
 // the velocities open; what is looked for is the place in all of them nearest to the wanted velocity.
@@ -68,7 +69,11 @@ void Avoidance::mind(const Traveller& other)
     const Other limit{{out, m_self.velocity.dotproduct(out) + change}, distance};
     if (m_others.size() < Most)
     {
+        // In an order of chance few of the limits change what the ones before them have left; in the order the others stand
+        // in, each of them may.
         m_others.push_back(limit);
+        m_chance = m_chance * 1664525u + 1013904223u;
+        std::swap(m_others[m_others.size() - 1], m_others[(m_chance >> 16) % m_others.size()]);
         return;
     }
     Other& farthest = *std::ranges::max_element(m_others, {}, &Other::distance);
