@@ -549,8 +549,10 @@ void CAI_Stalker::debug_text()
     DBG_OutText("controls");
     // animations
     DBG_OutText("%sanimations", indent);
-    DBG_OutText("%s%sforward     : [%c]", indent, indent, animation().forward_blend_callbacks() ? '+' : '-');
-    DBG_OutText("%s%sbackward    : [%c]", indent, indent, animation().backward_blend_callbacks() ? '+' : '-');
+    DBG_OutText("%s%sforward     : [%c]", indent, indent,
+        animation().bone_turns_weigh_by() == poses::LayerWeight::RisesWithMotion ? '+' : '-');
+    DBG_OutText("%s%sbackward    : [%c]", indent, indent,
+        animation().bone_turns_weigh_by() == poses::LayerWeight::FallsWithMotion ? '+' : '-');
 
     DBG_OutText("%s%shead        : [%s][%f]", indent, indent, animation_name(this, animation().head().animation()),
         animation().head().blend() ? animation().head().blend()->timeCurrent : 0.f);
@@ -1235,18 +1237,12 @@ static Fmatrix aim_on_actor(Fvector const& bone_position, Fvector const& weapon_
 }
 
 static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsAnimated* kinematics_animated,
-    LPCSTR animation_id, bool const local)
+    LPCSTR animation_id, bool const local, std::span<const poses::Layer> layers)
 {
     IKinematics* kinematics = smart_cast<IKinematics*>(kinematics_animated);
     u16 bone_count = kinematics->LL_BoneCount();
     MotionID animation = kinematics_animated->LL_MotionID(animation_id);
     VERIFY(animation.valid());
-
-    u16 const root_bone_id = kinematics->LL_GetBoneRoot();
-    CBoneInstance& root_bone = kinematics->LL_GetBoneInstance(root_bone_id);
-    BoneCallback callback = root_bone.callback();
-    void* callback_params = root_bone.callback_param();
-    root_bone.set_callback(bctCustom, nullptr, nullptr);
 
     for (u16 i = 0; i < MAX_PARTS; ++i)
     {
@@ -1274,36 +1270,14 @@ static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsA
     for (u16 i = 0; i < bone_count; ++i)
     {
         Fmatrix matrix;
-        kinematics->Bone_GetAnimPos(matrix, i, 1 << 1, false);
+        kinematics->Bone_GetAnimPos(matrix, i, 1 << 1, true, layers);
         bones.push_back(local ? matrix : Fmatrix().mul_43(start_transform, matrix));
     }
 
     for (u16 i = 0; i < MAX_PARTS; ++i)
         kinematics_animated->LL_CloseCycle(i, 1 << 1);
 
-    root_bone.set_callback(bctCustom, callback, callback_params);
-
     g_stalker_skeleton.assign(bones.begin(), bones.end());
-}
-
-struct callback_param
-{
-    Fmatrix transform;
-    Fmatrix xform;
-    IKinematics* kinematics;
-    u16 bone_id;
-};
-
-static void test_callback(CBoneInstance* B)
-{
-    VERIFY(B);
-
-    callback_param* params = static_cast<callback_param*>(B->callback_param());
-    VERIFY(params);
-
-    Fvector const position = B->mTransform.c;
-    B->mTransform.mulA_43(params->transform);
-    B->mTransform.c = position;
 }
 
 #ifdef DEBUG_RENDER
@@ -1347,26 +1321,13 @@ static void draw_animation_bones(
     u16 weapon_bone_id0 = (u16)kinematics->LL_BoneID(pSettings->r_string(self.cNameSect().c_str(), "weapon_bone0"));
     u16 weapon_bone_id1 = (u16)kinematics->LL_BoneID(pSettings->r_string(self.cNameSect().c_str(), "weapon_bone2"));
 
-    fill_bones(self, transform, kinematics_animated, animation_id, true);
-
-    Fmatrix mL = g_stalker_skeleton[weapon_bone_id1];
-    Fmatrix mR = g_stalker_skeleton[weapon_bone_id0];
-
-    Fvector D;
-    D.sub(mL.c, mR.c);
-    D.normalize();
-
-    bool forward_blend_callbacks = self.animation().forward_blend_callbacks();
-    bool backward_blend_callbacks = self.animation().backward_blend_callbacks();
-
-    self.animation().remove_bone_callbacks();
-
     Fvector target = self.sight().aiming_position();
 
     Fmatrix spine_offset;
     Fmatrix shoulder_offset;
+    poses::Layer turns[] = {{.bone = spine_bone_id}, {.bone = shoulder_bone_id}};
 
-    fill_bones(self, transform, kinematics_animated, animation_id, true);
+    fill_bones(self, transform, kinematics_animated, animation_id, true, {});
 
 #ifdef DEBUG_RENDER
     //	self.setVisible						(FALSE);
@@ -1392,11 +1353,11 @@ static void draw_animation_bones(
     offset.setHPB(ypr.x, ypr.y, ypr.z);
     offset.translate_over(pos);
 
-    mL = g_stalker_skeleton[weapon_bone_id1];
-    mR = g_stalker_skeleton[weapon_bone_id0];
+    Fmatrix mL = g_stalker_skeleton[weapon_bone_id1];
+    Fmatrix mR = g_stalker_skeleton[weapon_bone_id0];
 
     Fmatrix mRes;
-    Fvector R, N;
+    Fvector D, R, N;
     D.sub(mL.c, mR.c);
     D.normalize();
     R.crossproduct(mR.j, D);
@@ -1418,20 +1379,15 @@ static void draw_animation_bones(
 
     spine_offset = aim_on_actor(spine_bone.c, weapon_bone_position, weapon_bone_direction.normalize(), target, false);
 
-    callback_param param;
-    param.transform = Fmatrix(transform).invert().mulB_43(spine_offset).mulB_43(Fmatrix(transform));
+    turns[0].value = Fmatrix(transform).invert().mulB_43(spine_offset).mulB_43(Fmatrix(transform));
     {
         Fvector temp;
-        param.transform.getXYZ(temp);
+        turns[0].value.getXYZ(temp);
         temp.mul(.5f);
-        param.transform.setXYZ(temp);
+        turns[0].value.setXYZ(temp);
     }
-    param.xform = transform;
-    param.kinematics = kinematics;
-    param.bone_id = spine_bone_id;
-    kinematics->LL_GetBoneInstance(spine_bone_id).set_callback(bctCustom, &test_callback, &param);
 
-    fill_bones(self, transform, kinematics_animated, animation_id, true);
+    fill_bones(self, transform, kinematics_animated, animation_id, true, turns);
 
     Fmatrix shoulder_bone;
     shoulder_bone.mul_43(transform, g_stalker_skeleton[shoulder_bone_id]);
@@ -1456,15 +1412,9 @@ static void draw_animation_bones(
     shoulder_offset =
         aim_on_actor(shoulder_bone.c, weapon_bone_position, weapon_bone_direction.normalize(), target, true);
 
-    callback_param param2;
-    param2.transform = Fmatrix(transform).invert().mulB_43(shoulder_offset).mulB_43(Fmatrix(transform));
-    ;
-    param2.xform = transform;
-    param2.kinematics = kinematics;
-    param2.bone_id = shoulder_bone_id;
-    kinematics->LL_GetBoneInstance(shoulder_bone_id).set_callback(bctCustom, &test_callback, &param2);
+    turns[1].value = Fmatrix(transform).invert().mulB_43(shoulder_offset).mulB_43(Fmatrix(transform));
 
-    fill_bones(self, transform, kinematics_animated, animation_id, false);
+    fill_bones(self, transform, kinematics_animated, animation_id, false, turns);
 
     mL = g_stalker_skeleton[weapon_bone_id1];
     mR = g_stalker_skeleton[weapon_bone_id0];
@@ -1497,21 +1447,6 @@ static void draw_animation_bones(
 
     weapon_bone_direction = Fvector().set(0.f, 0.f, 1.f);
     weapon_bone_0.transform_dir(weapon_bone_direction);
-
-    kinematics->LL_GetBoneInstance(spine_bone_id).reset_callback();
-    kinematics->LL_GetBoneInstance(shoulder_bone_id).reset_callback();
-
-    if (forward_blend_callbacks)
-        self.animation().assign_bone_blend_callbacks(true);
-    else
-    {
-        if (backward_blend_callbacks)
-            self.animation().assign_bone_blend_callbacks(false);
-        else
-            self.animation().assign_bone_callbacks();
-    }
-
-    kinematics->CalculateBones(TRUE);
 
     VERIFY(!g_stalker_skeleton.empty());
 

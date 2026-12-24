@@ -212,6 +212,23 @@ values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it 
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
 `combat/WeaponStats.cpp`.
 
+**A bone is moved by what is declared on it**, never by a function of its own. The motions give its place; over them
+stand the layers of the model (`poses::Layer`, `src/xrCore/Animation/PoseLayers.h`): a place in the model or in the
+parent, then a turn about the axes of the model, then one about the bone's own, each with a weight that is constant or
+follows a motion. Who declares a layer (`IKinematics::AddLayer`) renews its value when that changes, on the primary
+thread; the pose reads values alone, so it is made by a job and any number of times alike. The body of the physics comes
+last: `CBoneInstance::link_body` says whether the bone carries the body or the body moves the bone. A question about a
+pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers, or asks for a moment to come, and touches
+nothing.
+
+**A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
+solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
+floor, a slope or a wall. What lies under the feet is asked with the first pose of a frame, by whoever makes it - in a
+frame that is drawn a job of the phase Pose -, and becomes a contact, a point and a normal; the solver knows contacts
+alone. So a creature nobody poses asks for no ground, and a foot meets the ground of this very frame. Its rays leave
+every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
+creature brings bones and contacts, not a solver.
+
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
 and coloured in one pass of Camera, once everything stands; an object neither reads a track nor moves a light in its own update.

@@ -23,7 +23,6 @@
 #include "DelayedActionFuse.h"
 #include "save_components.h"
 // refs
-class CBoneInstance;
 class CActor;
 class CInventory;
 class CSE_PHSkeleton;
@@ -385,6 +384,7 @@ private:
     float m_steer_angle;
     bool m_repairing;
     u16 m_bone_steer;
+    poses::LayerId m_steer_turn{};
     CCameraBase* camera[3];
     CCameraBase* active_camera;
 
@@ -538,7 +538,6 @@ private:
     void OnCameraChange(int type);
 
     bool HUDview() { return IsFocused(); }
-    static void cb_Steer(CBoneInstance* B);
     void Hit(SHit* pHDS) override;
     void Die(IGameObject* who) override;
     void PHHit(SHit& H) override;

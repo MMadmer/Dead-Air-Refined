@@ -119,6 +119,7 @@ struct attachable_hud_item
     shared_str m_sect_name;
     shared_str m_visual_name;
     IKinematics* m_model{};
+    poses::LayerId m_still_root{}; // the item sits on the hands' bone whatever its root does
     u16 m_attach_place_idx{};
     bool m_monolithic{};
     hud_item_measures m_measures;
@@ -307,6 +308,7 @@ private:
     // animated view may be null: a model without motions is held still.
     IRenderVisual* m_scene_item_visual{};
     IKinematicsAnimated* m_scene_item_model{};
+    poses::LayerId m_scene_item_still_root{};
     Fmatrix m_scene_item_offset{};
     Fvector m_scene_item_pos{};
     Fvector m_scene_item_rot{}; // degrees

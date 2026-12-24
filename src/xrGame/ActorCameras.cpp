@@ -390,7 +390,10 @@ void CActor::cam_Update(float dt, float fFOV)
 
     // lookout
     if (this == Level().CurrentEntity())
+    {
         cam_Lookout(xform, point.y);
+        RenewLookTurns();
+    }
 
     if (!fis_zero(r_torso.roll))
     {

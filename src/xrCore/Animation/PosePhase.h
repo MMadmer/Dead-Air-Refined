@@ -20,6 +20,9 @@ public:
     virtual void pose_advance() = 0;
     // Any thread, in the reading: the pose of this frame, unless it is made already.
     virtual void pose_make() = 0;
+    // The game's thread, once the jobs have made what was asked for: the bounds of the pose become those of the model.
+    // The jobs themselves read the bounds of other models, by the rays under the feet.
+    virtual void pose_bound() = 0;
     // The game's thread, after the reading: what a pose made in it could not change or tell under its readers.
     virtual void pose_settle() = 0;
 

@@ -347,7 +347,7 @@ void CPhysicObject::AddElement(CPhysicsElement* root_e, int id)
     E->add_Box(bb);
     E->setMass(10.f);
     E->set_ParentElement(root_e);
-    B.set_callback(bctPhysics, m_pPhysicsShell->GetBonesCallback(), E);
+    B.link_body(E, BodyLink::Settling);
     m_pPhysicsShell->add_Element(E);
     if (!(m_type == epotFreeChain && !root_e))
     {

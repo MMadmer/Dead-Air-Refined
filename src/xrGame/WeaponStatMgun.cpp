@@ -128,8 +128,7 @@ void CWeaponStatMgun::cam_Update(float dt, float fov)
     if (OwnerActor())
     {
         // rotate head
-        OwnerActor()->Orientation().yaw = -Camera()->yaw;
-        OwnerActor()->Orientation().pitch = -Camera()->pitch;
+        OwnerActor()->LookFromHolder(-Camera()->yaw, -Camera()->pitch);
     }
 
     Camera()->Update(P, Da);

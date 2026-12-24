@@ -57,6 +57,9 @@ void Phase::publish()
             if (m_making[i])
                 m_making[i]->pose_make();
     });
+    for (Posed* skeleton : m_making)
+        if (skeleton)
+            skeleton->pose_bound();
     m_making.clear();
 }
 

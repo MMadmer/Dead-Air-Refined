@@ -6,10 +6,9 @@
 
 #include "combat/Turret.h"
 #include "combat/WeaponMount.h"
+#include "mounted_turn.h"
 
-class CBoneInstance;
 class CGameObject;
-class IKinematics;
 
 class CBoneMount : public combat::IWeaponMount
 {
@@ -75,9 +74,6 @@ public:
     const combat::Turret& turret() const { return m_turret; }
 
 private:
-    static void turn_pitch(CBoneInstance* bone);
-    static void turn_heading(CBoneInstance* bone);
-
     enum class Target : u8
     {
         Ahead,
@@ -86,6 +82,7 @@ private:
     };
 
     combat::Turret m_turret;
+    MountedTurn m_turn;
     Fvector m_target{};
     Bones m_bones{};
     Target m_target_is{Target::Ahead};
