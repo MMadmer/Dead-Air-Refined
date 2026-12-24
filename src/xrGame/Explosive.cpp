@@ -433,11 +433,12 @@ void CExplosive::OnEvent(const GameEvent& event)
     {
     case GE_GRENADE_EXPLODE:
     {
-        if (!m_explosion_flags.test(flExploding))
+        // Without a blast it is something fragile that breaks.
+        const auto* const blast = std::get_if<GameEvent::Blast>(&event.payload);
+        if (blast && !m_explosion_flags.test(flExploding))
         {
-            const auto& blast = event.as<GameEvent::Blast>();
-            SetInitiator(blast.initiator);
-            ExplodeParams(blast.position, blast.normal);
+            SetInitiator(blast->initiator);
+            ExplodeParams(blast->position, blast->normal);
             Explode();
             m_fExplodeDuration = m_fExplodeDurationMax;
         }

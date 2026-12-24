@@ -67,15 +67,3 @@ protected:
     shared_str m_sTeleParticlesBig;
     shared_str m_sTeleParticlesSmall;
 };
-
-class CGraviZone : public CBaseGraviZone
-{
-    using inherited = CBaseGraviZone;
-    CTelekinesis m_telekinesis;
-
-protected:
-    CTelekinesis& Telekinesis() override { return m_telekinesis; }
-public:
-    CGraviZone() {}
-    ~CGraviZone() override {}
-};

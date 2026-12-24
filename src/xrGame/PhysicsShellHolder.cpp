@@ -215,15 +215,7 @@ void CPhysicsShellHolder::activate_physic_shell()
     smart_cast<IKinematics*>(Visual())->CalculateBones(TRUE);
     correct_spawn_pos();
 
-    Fvector overriden_vel;
-    if (ActivationSpeedOverriden(overriden_vel, true))
-    {
-        m_pPhysicsShell->set_LinearVel(overriden_vel);
-    }
-    else
-    {
-        m_pPhysicsShell->set_LinearVel(l_fw);
-    }
+    m_pPhysicsShell->set_LinearVel(std::exchange(m_launch_velocity, std::nullopt).value_or(l_fw));
     m_pPhysicsShell->GetGlobalTransformDynamic(&XFORM());
 
     if (H_Parent() && H_Parent()->Visual())
@@ -234,6 +226,8 @@ void CPhysicsShellHolder::activate_physic_shell()
     CPhysicsShellHolder* P = smart_cast<CPhysicsShellHolder*>(H_Parent());
     if (P)
         P->on_child_shell_activate(this);
+    if (ObjectParts* const own = parts())
+        own->body_made(*m_pPhysicsShell);
 }
 
 void CPhysicsShellHolder::setup_physic_shell()
@@ -247,6 +241,8 @@ void CPhysicsShellHolder::setup_physic_shell()
     ApplySpawnIniToPhysicShell(spawn_ini(), PPhysicsShell(), false);
     correct_spawn_pos();
     m_pPhysicsShell->GetGlobalTransformDynamic(&XFORM());
+    if (ObjectParts* const own = parts())
+        own->body_made(*m_pPhysicsShell);
 }
 
 void CPhysicsShellHolder::deactivate_physics_shell() { destroy_physics_shell(m_pPhysicsShell); }
