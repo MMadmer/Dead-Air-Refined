@@ -242,7 +242,7 @@ void CGamePersistent::WeathersUpdate()
 
                         env::WindSurge surge;
                         surge.strength = eff->wind_blast_strength;
-                        surge.direction.mul(eff->wind_blast_direction, eff->wind_blast_strength);
+                        surge.direction = eff->wind_blast_direction;
                         surge.rise = eff->wind_blast_in_time;
                         surge.hold = std::max(float(eff->life_time) * 0.001f - eff->wind_blast_in_time, 0.f);
                         surge.fall = eff->wind_blast_out_time;

@@ -707,6 +707,17 @@ TEST(env, air_under_a_roof)
     blow_from({6.f, 1.f, 15.f});
     CHECK(now->StirAt(inside).magnitude() == 0.f);
     CHECK(now->StirAt(outside).x > 1.f);
+
+    // A walker a hand's width off moves the air, and is not blown about by himself.
+    now->wind.motors = 1;
+    now->wind.motor_pos[0].m[0][0] = inside.x - 0.1f;
+    now->wind.motor_pos[0].m[0][1] = inside.y;
+    now->wind.motor_pos[0].m[0][2] = inside.z;
+    now->wind.motor_pos[0].m[0][3] = 0.55f;
+    now->wind.motor_par[0].m[0][0] = 1.15f;
+    now->wind.motor_par[0].m[0][2] = 0.3f;
+    CHECK(now->AirAt(inside).x > 1.f);
+    CHECK(now->WindAt(inside).magnitude() == 0.f);
 }
 
 TEST(env, wind_and_water)

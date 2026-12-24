@@ -3007,9 +3007,14 @@ own: every explosion; an anomaly of a section with `blowout_wind`, which draws t
 to others in the air when it goes round what stands between it and the place it was sent to; with 0 it is half the width
 of its model.
 
-There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
-air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
-far as it reaches there and the local sources from an index of the ground by cells of 16 m. A source moves the
+An ambient effect with `wind_blast_strength` (`effects.ltx`) moves the air of the whole level towards
+`wind_blast_longitude` while it lasts: it rises over `wind_blast_in_time`, falls over `wind_blast_out_time`, and
+a strength of 1, the most there is, adds 6 m/s and the full gustiness. More than 1 counts as 1.
+
+There may be hundreds of sources: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
+air of a place (`EnvironmentFrame::AirAt`: things, grenades, bullets, flames and their smoke) gets the weather's wind as
+far as it reaches there and the local sources from an index of the ground by cells of 16 m. The player and the
+creatures ask for the same without what walkers and shots stir (`WindAt`), or their own steps would blow on them. A source moves the
 air on its own side of a roof: a grenade in a house blows about what is in the house. The sprites of an effect
 with a wind share (`[particle_wind]`) drift in one wind, asked a few times a second; near a source each of
 them asks for the air at its own place, and is lifted and pressed down besides. On the graphics card a compute
