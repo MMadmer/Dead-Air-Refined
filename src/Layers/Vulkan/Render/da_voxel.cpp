@@ -606,10 +606,10 @@ void da_voxel_level_load()
     static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
     constexpr u32 kStubBytes = 65536 * sizeof(float);
     g.stub_vb.Create(kStubBytes);
-    ZeroMemory(g.stub_vb.Map(), kStubBytes);
+    memset(g.stub_vb.Map(), 0, kStubBytes);
     g.stub_vb.Unmap(true);
     g.stub_ib.Create(16);
-    ZeroMemory(g.stub_ib.Map(), 16);
+    memset(g.stub_ib.Map(), 0, 16);
     g.stub_ib.Unmap(true);
     g.geom.create(decl, g.stub_vb, g.stub_ib);
 

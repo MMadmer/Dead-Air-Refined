@@ -35,6 +35,7 @@
 
 #include "da_water_common.h"
 #include "da_water_field.h"
+#include "da_flash.h"
 //	The detail layer's share of the slope budget and its map gain: the caustic must put the
 //	same ripples on the bed that the surface puts in the eye.
 #include "settings_da_water.h"
@@ -134,7 +135,7 @@ float3 da_wc_focus(Texture2D nmap, SamplerState smp, float3 bed_w, float depth, 
 	//	trace the bed point back up to the surface plane along the light and read it there.
 	//	That is the right parameterisation and it is also what keeps the pattern from smearing
 	//	straight down every vertical face, which a flat XZ projection does.
-	const float3 Lup = -L_sun_dir_w;
+	const float3 Lup = -da_sun_dir.xyz;
 	const float cosl = max(Lup.y, 0.25f);
 	const float2 hit = bed_w.xz + Lup.xz * (depth / cosl);
 	const float lap = da_wc_curvature(nmap, smp, hit, depth, ms, wdir, mss_total);

@@ -1,25 +1,11 @@
 #pragma hlsl 2021
-// Dead Air: Refined - GTAO bodies shared by the pixel passes (gtao_render.ps, gtao_filter.ps)
-// and their compute versions (gtao_render.cs, gtao_filter.cs, the async compute path).
-//
-// Both stages call the same function with the INTEGER pixel: the pixel shaders pass
-// uint2(SV_Position.xy), the compute shaders SV_DispatchThreadID.xy. The texture coordinate is
-// rebuilt from it with the same float operations in both, so a compute pass writes exactly the
-// values its pixel pass writes (r__async_verify compares them bit for bit).
+// Dead Air: Refined - the bodies of the GTAO passes (gtao_render.ps, gtao_filter.ps), each called with the
+// integer pixel; the texture coordinate is rebuilt from it.
 
 #ifndef GTAO_H
 #define GTAO_H
 
 #include "common.h"
-
-// r__async_verify compares the pixel and the compute stage bit for bit. DXC marks every float
-// operation fast, so the driver contracts each stage's pipeline its own way: a last-bit difference
-// in a tap's coordinate picks the neighbouring texel (0.1 % of the GTAO pixels, up to 0.28 of
-// occlusion), in a value it flips the half-float rounding. precise on a stage's output keeps both
-// stages to the same operations.
-#ifndef DA_STAGE_EXACT
-#define DA_STAGE_EXACT precise
-#endif
 
 Texture2D s_blue_noise; // R8G8: x = slice angle jitter, y = step jitter
 Texture2D<float2> t_gtao_packed; // x = view-z, y = raw AO ($user$gtao_0)
@@ -33,10 +19,6 @@ float2 gtao_pixel_tc(uint2 pix)
 {
     return (float2(pix) + 0.5) * pos_decompression_params2.zw;
 }
-
-// The render pass reads the single-sampled G-buffer: GTAO is never created under MSAA
-// (r2_rendertarget.cpp), where common.h types s_position as Texture2DMS.
-#ifndef USE_MSAA
 
 // View-space position of an arbitrary tap from its texcoord and stored view-z.
 // Same math as gbuffer_load_data (common_functions.h), texcoord form: our
@@ -211,11 +193,7 @@ float2 gtao_render_pixel(uint2 pix)
 
     // Unpack the G-buffer
     float3 Point = gtao_view_pos(tc0, P.z);
-#ifdef GBUFFER_OPTIMIZATION
     float3 Normal = gbuf_unpack_normal(P.xy);
-#else
-    float3 Normal = s_normal.SampleLevel(smp_nofilter, tc0, 0).xyz;
-#endif
 
     // Don't render GTAO past 60 units - it becomes a noisy mess. The view
     // position is shifted along the normal to kill self-occlusion.
@@ -227,8 +205,6 @@ float2 gtao_render_pixel(uint2 pix)
     // R16G16_FLOAT: x = view-z (filter guide), y = raw occlusion
     return float2(Point.z, occlusion);
 }
-
-#endif // USE_MSAA
 
 // The guided 8x8 filter for one pixel: the final AO for rt_ssao_temp.
 float gtao_filter_pixel(uint2 pix)

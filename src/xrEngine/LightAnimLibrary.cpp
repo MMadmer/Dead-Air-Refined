@@ -20,11 +20,12 @@ void CLAItem::Load(IReader& F, u16 version)
     R_ASSERT(F.find_chunk(CHUNK_ITEM_COMMON));
     F.r_stringZ(cName);
     const float fps = F.r_float();
-    const u32 frames = F.r_u32();
+    constexpr u32 most_frames = 1u << 20; // half a day
+    const u32 frames = std::min(F.r_u32(), most_frames);
 
     KeyMap keys;
     R_ASSERT(F.find_chunk(CHUNK_ITEM_KEYS));
-    for (u32 count = F.r_u32(); count; --count)
+    for (size_t count = F.fits(F.r_u32(), 2 * sizeof(u32)); count; --count)
     {
         const int frame = F.r_u32();
         const u32 color = F.r_u32();

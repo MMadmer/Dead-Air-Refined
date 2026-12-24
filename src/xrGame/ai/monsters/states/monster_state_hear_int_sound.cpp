@@ -1,0 +1,79 @@
+#include "StdAfx.h"
+#include "ai/monsters/states/monster_state_hear_int_sound.h"
+#include "ai/monsters/state_monster.h"
+#include "ai/monsters/states/state_move_to_point.h"
+#include "state_custom_action_look.h"
+
+std::span<const StateNode> CStateMonsterHearInterestingSound::tree()
+{
+    static constexpr StateNode nodes[] = {
+        state_node<CStateMonsterMoveToPoint>(eStateHearInterestingSound_MoveToDest),
+        state_node<CStateMonsterCustomActionLook>(eStateHearInterestingSound_LookAround),
+    };
+    return nodes;
+}
+
+void CStateMonsterHearInterestingSound::reselect_state()
+{
+    if (prev_substate == u32(-1))
+    {
+        if (get_state(eStateHearInterestingSound_MoveToDest)->check_start_conditions())
+            select_state(eStateHearInterestingSound_MoveToDest);
+        else
+            select_state(eStateHearInterestingSound_LookAround);
+        return;
+    }
+
+    select_state(eStateHearInterestingSound_LookAround);
+}
+
+void CStateMonsterHearInterestingSound::setup_substates()
+{
+    CState* state = get_state_current();
+
+    if (current_substate == eStateHearInterestingSound_MoveToDest)
+    {
+        SStateDataMoveToPoint data;
+        data.point = get_target_position();
+        data.vertex = u32(-1);
+        data.action.action = ACT_WALK_FWD;
+        data.accelerated = true;
+        data.braking = false;
+        data.accel_type = eAT_Calm;
+        data.completion_dist = 2.f;
+        data.action.sound_type = MonsterSound::eMonsterSoundIdle;
+        data.action.sound_delay = object->db().m_dwIdleSndDelay;
+
+        state->configure(data);
+
+        return;
+    }
+
+    if (current_substate == eStateHearInterestingSound_LookAround)
+    {
+        SStateDataActionLook data;
+        data.action = ACT_LOOK_AROUND;
+        data.sound_type = MonsterSound::eMonsterSoundIdle;
+        data.sound_delay = object->db().m_dwIdleSndDelay;
+
+        Fvector dir;
+        object->CoverMan->less_cover_direction(dir);
+        data.point.mad(object->Position(), dir, 10.f);
+
+        state->configure(data);
+
+        return;
+    }
+}
+
+Fvector CStateMonsterHearInterestingSound::get_target_position()
+{
+    Fvector snd_pos = object->SoundMemory.GetSound().position;
+    if (!object->Home->has_home())
+        return snd_pos;
+
+    if (object->Home->at_home(snd_pos))
+        return snd_pos;
+
+    return ai().level_graph().vertex_position(object->Home->get_place());
+}

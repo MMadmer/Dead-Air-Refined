@@ -7,10 +7,12 @@
 
 #include <new.h>
 
+#include <atomic>
 #include <csignal>
 #include <cstdlib>
 #include <exception>
 #include <iterator>
+#include <utility>
 
 namespace Platform
 {
@@ -18,11 +20,22 @@ namespace
 {
 FaultHandlers s_handlers;
 LPTOP_LEVEL_EXCEPTION_FILTER s_previous_filter;
+void* s_heap_handler;
 
 LONG WINAPI unhandled(EXCEPTION_POINTERS* exception)
 {
     s_handlers.fault(reinterpret_cast<Fault&>(*exception));
     return EXCEPTION_EXECUTE_HANDLER;
+}
+
+// The system's heap that finds itself broken ends the process: only a handler before all the others hears of it.
+LONG WINAPI broken_heap(EXCEPTION_POINTERS* exception)
+{
+    constexpr DWORD heap_corruption = 0xC0000374;
+    static std::atomic_flag told;
+    if (exception->ExceptionRecord->ExceptionCode == heap_corruption && !told.test_and_set())
+        s_handlers.fault(reinterpret_cast<Fault&>(*exception));
+    return EXCEPTION_CONTINUE_SEARCH;
 }
 
 template <int Signal>
@@ -85,9 +98,13 @@ void set_fault_handlers(const FaultHandlers* handlers)
         // The system asks nobody: a disk that is not there and a library that lacks one are answers like any other.
         SetErrorMode(GetErrorMode() | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
         s_previous_filter = SetUnhandledExceptionFilter(unhandled);
+        if (!s_heap_handler)
+            s_heap_handler = AddVectoredExceptionHandler(TRUE, broken_heap);
     }
     else
     {
+        if (s_heap_handler)
+            RemoveVectoredExceptionHandler(std::exchange(s_heap_handler, nullptr));
         SetUnhandledExceptionFilter(s_previous_filter);
         s_previous_filter = nullptr;
         s_handlers = {};
@@ -133,22 +150,4 @@ void leave_thread()
 #endif
 }
 
-bool look_at_thread(const u32 id, void (*look)(const ThreadState&, u64, void*), void* context)
-{
-    const HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, id);
-    if (!thread)
-        return false;
-    CONTEXT registers{};
-    registers.ContextFlags = CONTEXT_FULL;
-    bool copied = false;
-    if (SuspendThread(thread) != static_cast<DWORD>(-1))
-    {
-        copied = GetThreadContext(thread, &registers) != FALSE;
-        ResumeThread(thread);
-    }
-    CloseHandle(thread);
-    if (copied)
-        look(state_of(registers), registers.Rip, context);
-    return copied;
-}
 } // namespace Platform

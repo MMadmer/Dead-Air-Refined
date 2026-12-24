@@ -159,7 +159,7 @@ like = bolt
 help = The bolt, rockets and the projectiles of grenade launchers, and the multiplayer bag.
 
 [groups]
-order = general, icon, inventory, economy, use, protection, weapon, recoil, aim, addons, ammo, condition, explosive, throw, artefact, detector, light, sound, effects, hud, motion, upgrades, tools, ai, other
+order = general, icon, inventory, economy, use, protection, weapon, recoil, aim, addons, ammo, condition, explosive, throw, artefact, parts, detector, light, sound, effects, hud, motion, upgrades, tools, ai, other
 
 [group.general]
 title = General
@@ -205,6 +205,9 @@ title = Throwing and Flight
 
 [group.artefact]
 title = Artefact
+
+[group.parts]
+title = Behaviour on the Ground
 
 [group.detector]
 title = Detector
@@ -773,16 +776,18 @@ default = 0
 help = The weight of a box when it is not the round's weight times the box size (Dead Air).
 
 [item.break_particles]
-families = eatable
+families = *
 type = particles
-group = effects
-title = Break Particles
+group = parts
+title = Breaking Effect
+help = fragile: the effect of the breaking.
 
 [item.break_sound]
-families = eatable
+families = *
 type = sound
-group = sound
-title = Break Sound
+group = parts
+title = Breaking Sound
+help = fragile: the sound of the breaking.
 
 [item.buck_shot]
 families = ammo
@@ -1356,18 +1361,20 @@ default = 0
 help = The weight that stays once every portion is used up.
 
 [item.energy_decrease_speed]
-families = artefact
+families = *
 type = float
-group = artefact
-title = Energy Decrease Speed
-required = AF_BAST, AF_BDROP, AF_BGRAV, AF_DUMMY, AF_EBALL, AF_FBALL, AF_GALAN, AF_GRAVI, AF_MBALL, AF_NEEDL, AF_RHAIR, AF_THORN, AF_ZUDA
+group = parts
+title = Energy Loss
+default = 1.1
+help = leaping: the energy that goes by itself in a second.
 
 [item.energy_max]
-families = artefact
+families = *
 type = float
-group = artefact
-title = Energy Max
-required = AF_BAST, AF_BDROP, AF_BGRAV, AF_DUMMY, AF_EBALL, AF_FBALL, AF_GALAN, AF_GRAVI, AF_MBALL, AF_NEEDL, AF_RHAIR, AF_THORN, AF_ZUDA
+group = parts
+title = Largest Energy
+default = 1500
+help = leaping: the most energy hits can give. Nobody picks the item up while any is left.
 
 [item.engine_impulse]
 families = other
@@ -2055,25 +2062,28 @@ required = true
 help = How much the round wears the weapon against an ordinary one.
 
 [item.impulse_max]
-families = artefact
+families = *
 type = float
-group = artefact
-title = Impulse Max
-required = AF_BAST, AF_BDROP, AF_BGRAV, AF_DUMMY, AF_EBALL, AF_FBALL, AF_GALAN, AF_GRAVI, AF_MBALL, AF_NEEDL, AF_RHAIR, AF_THORN, AF_ZUDA
+group = parts
+title = Strongest Roll
+default = 90
+help = rolling: the strongest push along the ground.
 
 [item.impulse_min]
-families = artefact
+families = *
 type = float
-group = artefact
-title = Impulse Min
-required = AF_BAST, AF_BDROP, AF_BGRAV, AF_DUMMY, AF_EBALL, AF_FBALL, AF_GALAN, AF_GRAVI, AF_MBALL, AF_NEEDL, AF_RHAIR, AF_THORN, AF_ZUDA
+group = parts
+title = Least Roll
+default = 45
+help = rolling: the weakest push along the ground.
 
 [item.impulse_threshold]
-families = artefact
+families = *
 type = float
-group = artefact
-title = Impulse Threshold
-required = AF_BAST, AF_BDROP, AF_BGRAV, AF_DUMMY, AF_EBALL, AF_FBALL, AF_GALAN, AF_GRAVI, AF_MBALL, AF_NEEDL, AF_RHAIR, AF_THORN, AF_ZUDA
+group = parts
+title = Hit Threshold
+default = 10
+help = discharge, leaping: the impulse of a hit that sets the part off. The item itself is not pushed by such a hit.
 
 [item.infinite]
 families = other
@@ -2187,12 +2197,13 @@ common = true
 help = The field of view while aiming over the iron sights: smaller is closer.
 
 [item.jump_height]
-families = artefact
+families = *
 type = float
-group = artefact
-title = Jump Height
+group = parts
+title = Levitation Height
 unit = m
-help = How high the gravity artefact jumps.
+default = 0
+help = levitation: the item is pushed up while something is closer under it than this.
 
 [item.jump_speed]
 families = backpack
@@ -2670,6 +2681,14 @@ group = general
 title = NPC Model
 help = The model an NPC who wears the outfit takes.
 
+[item.object_parts]
+families = *
+type = list
+group = parts
+title = Parts
+values = rolling, levitation, discharge, leaping, fragile
+help = What the item does by itself beside what its class does: rolls about, hangs over the ground, answers a strong hit with an effect, leaps at the living, breaks to pieces. Some classes have their parts without the key.
+
 [item.omni_offset]
 families = torch
 type = vec3
@@ -2701,11 +2720,11 @@ title = Parent Section
 help = The weapon this section is a variant of: a scope variant names the gun without the scope.
 
 [item.particle]
-families = artefact
-type = string
-group = artefact
-title = Particle
-required = AF_BAST, AF_BDROP, AF_BGRAV, AF_DUMMY, AF_EBALL, AF_FBALL, AF_GALAN, AF_GRAVI, AF_MBALL, AF_NEEDL, AF_RHAIR, AF_THORN, AF_ZUDA
+families = *
+type = particles
+group = parts
+title = Effect
+help = discharge, leaping: the effect of a discharge or of a leap.
 
 [item.particles]
 families = artefact, detector
@@ -2830,11 +2849,14 @@ common = true
 help = Radiation the item adds per second while it is worn, a negative value takes it away.
 
 [item.radius]
-families = artefact, pda
+families = *
 type = float
-group = artefact
+group = parts
 title = Radius
-required = AF_BAST, AF_BDROP, AF_BGRAV, AF_DUMMY, AF_EBALL, AF_FBALL, AF_GALAN, AF_GRAVI, AF_MBALL, AF_NEEDL, AF_RHAIR, AF_THORN, AF_ZUDA, D_PDA, S_PDA
+unit = m
+required = D_PDA, S_PDA
+default = 10
+help = leaping: how far a victim is looked for. For a PDA: how far it finds others.
 
 [item.reload_dof]
 families = device, knife, launcher, pda, shotgun, weapon
@@ -3489,6 +3511,14 @@ type = float
 group = weapon
 title = spash2 Radius
 
+[item.spawn_particle]
+families = *
+type = particles
+group = parts
+title = Glow
+default = anomaly\galantine
+help = discharge: the effect at the place the item appeared at, until somebody takes it.
+
 [item.species]
 families = *
 type = string
@@ -3596,11 +3626,12 @@ group = hud
 title = Strap Position
 
 [item.strike_impulse]
-families = artefact
+families = *
 type = float
-group = artefact
-title = Strike Impulse
-required = AF_BAST, AF_BDROP, AF_BGRAV, AF_DUMMY, AF_EBALL, AF_FBALL, AF_GALAN, AF_GRAVI, AF_MBALL, AF_NEEDL, AF_RHAIR, AF_THORN, AF_ZUDA
+group = parts
+title = Leap
+default = 15
+help = leaping: the push of one leap, which is also the energy it spends.
 
 [item.strike_protection]
 families = helmet, outfit
@@ -3666,11 +3697,13 @@ required = II_EXPLO, S_EXPLO
 help = How long the explosive item burns before it explodes.
 
 [item.time_to_update]
-families = artefact
+families = *
 type = int
-group = artefact
-title = Time To Update
-required = AF_BAST, AF_BDROP, AF_BGRAV, AF_DUMMY, AF_EBALL, AF_FBALL, AF_GALAN, AF_GRAVI, AF_MBALL, AF_NEEDL, AF_RHAIR, AF_THORN, AF_ZUDA
+group = parts
+title = Time Between Rolls
+unit = ms
+default = 1000
+help = rolling: how often the item may start to roll.
 
 [item.torch_inertion_speed_max]
 families = torch
@@ -4128,16 +4161,10 @@ group = motion
 title = Anim Add Cartridge
 
 [hud.anim_close]
-families = shotgun, weapon
-type = motion
-group = motion
-title = Anim Close
-
-[hud.anim_close_weapon]
 families = launcher, shotgun
 type = motion
 group = motion
-title = Anim Close Weapon
+title = Anim Close
 
 [hud.anim_draw]
 families = device, knife, launcher, pda, shotgun, weapon
@@ -4254,16 +4281,10 @@ group = motion
 title = Anim Idle Sprint
 
 [hud.anim_open]
-families = shotgun
-type = motion
-group = motion
-title = Anim Open
-
-[hud.anim_open_weapon]
 families = launcher, shotgun
 type = motion
 group = motion
-title = Anim Open Weapon
+title = Anim Open
 
 [hud.anim_reload]
 families = device, launcher, pda, shotgun, weapon
@@ -4828,27 +4849,6 @@ type = motion
 group = motion
 title = Anm Reload 2
 
-[hud.anm_reload_3]
-families = weapon
-type = motion
-group = motion
-title = Anm Reload 3
-help = Read by the engine's revolver class, which no item class value makes.
-
-[hud.anm_reload_4]
-families = weapon
-type = motion
-group = motion
-title = Anm Reload 4
-help = Read by the engine's revolver class, which no item class value makes.
-
-[hud.anm_reload_5]
-families = weapon
-type = motion
-group = motion
-title = Anm Reload 5
-help = Read by the engine's revolver class, which no item class value makes.
-
 [hud.anm_reload_empty]
 families = device, launcher, pda, shotgun, weapon
 type = motion
@@ -5264,6 +5264,14 @@ group = hud
 title = First-Person Model
 common = true
 help = The model of the item in the hands, a path under meshes without the extension.
+
+[hud.marks_motion]
+families = grenade, knife, launcher, shotgun, weapon
+type = string
+group = motion
+title = Moments of a Motion
+pattern = marks_<motion>
+help = What happens within the motion anm_<motion> and when, in parts of its length: act 0.62 is the moment the rounds are in, the blade strikes or the grenade leaves the hand, fire, aim, reload and sprint are the moments from which on that action of the player ends the motion. Left out, the act is at the end and nothing ends the motion early.
 
 [hud.onoff_light_range]
 families = detector

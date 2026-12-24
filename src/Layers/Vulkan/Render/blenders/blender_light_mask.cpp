@@ -11,105 +11,14 @@ void CBlender_accum_direct_mask::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
 
-    switch (C.iElement)
-    {
-    case SE_MASK_SPOT: // spot or omni-part
-        C.r_Pass("accum_mask", "dumb", false, TRUE, FALSE);
-        C.r_ColorWriteEnable(false, false, false, false);
-        C.r_End();
-        break;
-    case SE_MASK_POINT: // point
-        C.r_Pass("accum_mask", "dumb", false, TRUE, FALSE);
-        C.r_ColorWriteEnable(false, false, false, false);
-        C.r_End();
-        break;
-    case SE_MASK_DIRECT: // stencil mask for directional light
-        C.r_Pass("stub_notransform_t", "accum_sun_mask_nomsaa", false, FALSE, FALSE, TRUE, gvk::LEGACY_BLEND_ZERO, gvk::LEGACY_BLEND_ONE,
-            TRUE, 1);
-        // C.r_Sampler_rtf		("s_normal",		r2_RT_N);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_ColorWriteEnable(false, false, false, false);
-        C.r_End();
-        break;
-    case SE_MASK_ACCUM_VOL: // copy accumulator (temp -> real), volumetric (usually after blend)
-        C.r_Pass("accum_volume", "copy_p_nomsaa", false, FALSE, FALSE);
-        // C.r_Sampler_rtf		("s_base",			r2_RT_accum_temp	);
-        C.r_dx11Texture("s_generic", r2_RT_accum_temp);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_End();
-        break;
-    case SE_MASK_ACCUM_2D: // copy accumulator (temp -> real), 2D (usually after sun-blend)
-        C.r_Pass("stub_notransform_t", "copy_nomsaa", false, FALSE, FALSE);
-        // C.r_Sampler_rtf		("s_base",			r2_RT_accum_temp	);
-        C.r_dx11Texture("s_generic", r2_RT_accum_temp);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_End();
-        break;
-    case SE_MASK_ALBEDO: // copy accumulator, 2D (for accum->color, albedo_wo)
-        C.r_Pass("stub_notransform_t", "copy_nomsaa", false, FALSE, FALSE);
-        // C.r_Sampler_rtf		("s_base",			r2_RT_accum			);
-        C.r_dx11Texture("s_generic", r2_RT_accum);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_End();
-        break;
-    }
-}
-
-void CBlender_accum_direct_mask_msaa::Compile(CBlender_Compile& C)
-{
-    IBlender::Compile(C);
-
-    if (Name)
-        RImplementation.m_MSAASample = atoi(Definition);
-    else
-        RImplementation.m_MSAASample = -1;
-
-    switch (C.iElement)
-    {
-    case SE_MASK_SPOT: // spot or omni-part
-        C.r_Pass("accum_mask", "dumb", false, TRUE, FALSE);
-        C.r_ColorWriteEnable(false, false, false, false);
-        C.r_End();
-        break;
-    case SE_MASK_POINT: // point
-        C.r_Pass("accum_mask", "dumb", false, TRUE, FALSE);
-        C.r_ColorWriteEnable(false, false, false, false);
-        C.r_End();
-        break;
-    case SE_MASK_DIRECT: // stencil mask for directional light
-        C.r_Pass("stub_notransform_t", "accum_sun_mask_msaa", false, FALSE, FALSE, TRUE, gvk::LEGACY_BLEND_ZERO, gvk::LEGACY_BLEND_ONE,
-            TRUE, 1);
-        // C.r_Sampler_rtf		("s_normal",		r2_RT_N);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_ColorWriteEnable(false, false, false, false);
-        C.r_End();
-        break;
-    case SE_MASK_ACCUM_VOL: // copy accumulator (temp -> real), volumetric (usually after blend)
-        C.r_Pass("accum_volume", "copy_p_msaa", false, FALSE, FALSE);
-        // C.r_Sampler_rtf		("s_base",			r2_RT_accum_temp	);
-        C.r_dx11Texture("s_generic", r2_RT_accum_temp);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_End();
-        break;
-    case SE_MASK_ACCUM_2D: // copy accumulator (temp -> real), 2D (usually after sun-blend)
-        C.r_Pass("stub_notransform_t", "copy_msaa", false, FALSE, FALSE);
-        // C.r_Sampler_rtf		("s_base",			r2_RT_accum_temp	);
-        C.r_dx11Texture("s_generic", r2_RT_accum_temp);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_End();
-        break;
-    case SE_MASK_ALBEDO: // copy accumulator, 2D (for accum->color, albedo_wo)
-        C.r_Pass("stub_notransform_t", "copy_nomsaa", false, FALSE, FALSE);
-        // C.r_Sampler_rtf		("s_base",			r2_RT_accum			);
-        C.r_dx11Texture("s_generic", r2_RT_accum);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_End();
-        break;
-    }
-    RImplementation.m_MSAASample = -1;
+    if (C.iElement)
+        return;
+    // The stencil mask of the directional light.
+    C.r_Pass("stub_notransform_t", "accum_sun_mask_nomsaa", false, FALSE, FALSE, TRUE, gvk::LEGACY_BLEND_ZERO, gvk::LEGACY_BLEND_ONE,
+        TRUE, 1);
+    C.r_dx11Texture("s_position", r2_RT_P);
+    C.r_dx11Sampler("smp_nofilter");
+    C.r_ColorWriteEnable(false, false, false, false);
+    C.r_End();
 }
 } // namespace xray::render

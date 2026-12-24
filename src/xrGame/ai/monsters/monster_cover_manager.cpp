@@ -106,7 +106,7 @@ void CCoverEvaluator::evaluate_cover(const CCoverPoint* cover_point, float weigh
 #ifdef DEBUG
 #endif
     CMonsterSquad* squad = monster_squad().get_squad(m_object);
-    if (squad->is_locked_cover(cover_point->level_vertex_id()))
+    if (squad->is_cover_held(cover_point->level_vertex_id()))
         return;
 
     if (fis_zero(weight))

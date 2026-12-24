@@ -992,6 +992,13 @@ New-QaRoot
 New-Fixture
 $mockProcess = Start-Mock
 try {
+    # ---- Offer: a check alone, and the size of an update worked out behind it
+    $log = Invoke-Engine -Phase 'offer' -Commands @('xms_mods') -WaitFor @('\[mods\] qa\.delta: about \d+ of \d+ byte')
+    Assert-That 'the same version with the same content is not an update' ($log -match
+        '\[mods\] qa\.current: the installed files are release 2\.0\.0')
+    Assert-That 'the size of an update is kept' (Select-String -LiteralPath (Join-Path $qaModules '.update_state') -Pattern "^qa\.delta`t" -Quiet)
+    Assert-That 'a check downloads no package' ((Get-MockBytes 'qa.delta-1.3.0.zip') -eq 0)
+
     # ---- Update
     $log = Invoke-Engine -Phase 'update' -Commands @('xms_mods', 'xms_update all') -WaitFor @(
         '\[mods\] qa\.story: 1\.1\.0 staged', '\[mods\] qa\.second: 1\.3 staged', '\[mods\] qa\.delta: 1\.3\.0 staged',
@@ -1030,8 +1037,7 @@ try {
     $reissuePackage = (Get-Item -LiteralPath (Join-Path $qaAssets 'qa.reissue-1.0.0.zip')).Length
     $reissueSent = Get-MockBytes 'qa.reissue-1.0.0.zip'
     Assert-That 'and downloads the fixed files alone' ($reissueSent -gt 0 -and $reissueSent * 8 -lt $reissuePackage) "$reissueSent of $reissuePackage byte(s)"
-    Assert-That 'the same version with the same content is not an update' ($log -match
-        '\[mods\] qa\.current: the installed files are release 2\.0\.0' -and $log -notmatch '\[mods\] qa\.current: .* staged')
+    Assert-That 'the release that is installed is not staged' ($log -notmatch '\[mods\] qa\.current: .* staged')
 
     # ---- Apply
     $log = Invoke-Engine -Phase 'apply' -RelaunchParentSeconds 12 -Commands @('xms_update_status') -WaitFor @(
@@ -1078,14 +1084,14 @@ try {
     Assert-That 'update lands once the handle is gone' ((Get-ModuleVersion 'qa.story') -eq '1.1.0')
 
     # The comparison reads the whole module, so its verdict is kept. Over every start so far the
-    # index of the unchanged release was fetched once, and the reissue's twice: when it was offered,
-    # and after the swap, to see that the swap took.
+    # index of the unchanged release was fetched once, and the reissue's three times: when it was
+    # offered, when it was staged by the next start, and after the swap, to see that the swap took.
     $state = Join-Path $qaModules '.update_state'
     Assert-That 'the verdict of a comparison is kept' ((Test-Path -LiteralPath $state) -and
         (Select-String -LiteralPath $state -Pattern "^qa\.current`t" -Quiet))
     $currentIndexFetches = @(Select-String -LiteralPath $script:mockLog -Pattern '<- qa\.current-2\.0\.0\.files sent=').Count
     $reissueIndexFetches = @(Select-String -LiteralPath $script:mockLog -Pattern '<- qa\.reissue-1\.0\.0\.files sent=').Count
-    Assert-That 'and spares the next starts the comparison' ($currentIndexFetches -eq 1 -and $reissueIndexFetches -eq 2) "current $currentIndexFetches, reissue $reissueIndexFetches"
+    Assert-That 'and spares the next starts the comparison' ($currentIndexFetches -eq 1 -and $reissueIndexFetches -eq 3) "current $currentIndexFetches, reissue $reissueIndexFetches"
 
     # ---- Recover: a swap interrupted between its two renames, and an update for a deleted module
     $interrupted = Join-Path $qaStaged 'qa.current'

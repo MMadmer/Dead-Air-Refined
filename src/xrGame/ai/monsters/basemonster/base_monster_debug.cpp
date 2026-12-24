@@ -5,7 +5,7 @@
 #include "EntityCondition.h"
 #include "ai_debug.h"
 #include "ai/monsters/state_defs.h"
-#include "ai/monsters/state_manager.h"
+#include "ai/monsters/monster_brain.h"
 #include "PHMovementControl.h"
 #include "CharacterPhysicsSupport.h"
 #include "Actor.h"
@@ -21,7 +21,6 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "movement_manager_space.h"
 #include "ai/monsters/control_animation_base.h"
-#include "ai/monsters/monster_state_manager.h"
 #include "sound_player.h"
 #include "game_path_manager.h"
 #include "level_path_manager.h"
@@ -193,7 +192,7 @@ void CBaseMonster::debug_fsm()
         return;
     }
 
-    EMonsterState state = StateMan->get_state_type();
+    EMonsterState state = Brain->get_state_type();
 
     string128 st;
 
@@ -254,7 +253,6 @@ void CBaseMonster::debug_fsm()
 
     case eStateHearInterestingSound_MoveToDest: xr_sprintf(st, "Interesting Snd :: MoveToDest"); break;
     case eStateHearInterestingSound_LookAround: xr_sprintf(st, "Interesting Snd :: LookAround"); break;
-
 
     case eStateControlled_Follow_Wait: xr_sprintf(st, "Controlled :: Follow : Wait"); break;
     case eStateControlled_Follow_WalkToObject: xr_sprintf(st, "Controlled :: Follow : WalkToObject"); break;
@@ -356,9 +354,6 @@ xr_string make_xrstr(EMemberGoalType value)
     switch (value)
     {
     case MG_AttackEnemy: return "MG_Attack_Enemy";
-    case MG_PanicFromEnemy: return "MG_Panic_FromEnemy";
-    case MG_InterestingSound: return "MG_Interesting_Sound";
-    case MG_DangerousSound: return "MG_Dangerous_Sound";
     case MG_WalkGraph: return "MG_Walk_Graph";
     case MG_Rest: return "MG_Rest";
     case MG_None: return "MG_None";
@@ -370,13 +365,8 @@ xr_string make_xrstr(ESquadCommandType value)
 {
     switch (value)
     {
-    case SC_EXPLORE: return "SC_EXPLORE";
     case SC_ATTACK: return "SC_ATTACK";
-    case SC_THREATEN: return "SC_THREATEN";
-    case SC_COVER: return "SC_COVER";
     case SC_FOLLOW: return "SC_FOLLOW";
-    case SC_FEEL_DANGER: return "SC_FEEL_DANGER";
-    case SC_EXPLICIT_ACTION: return "SC_EXPLICIT_ACTION";
     case SC_REST: return "SC_REST";
     case SC_NONE: return "SC_NONE";
     default: return "Unknown";
@@ -630,19 +620,14 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
         squad_s.add_line("Im_Leader", squad->GetLeader() == this);
         ::detail::add_debug_info(squad_s.add_line("Leader"), squad->GetLeader());
 
-        int num_alive = squad->squad_alife_count();
-        if (!num_alive && g_Alive())
-        {
-            num_alive++;
-        }
-        squad_s.add_line("Alive_Count", num_alive);
+        squad_s.add_line("Alive_Count", int(squad->alive_count()));
 
         TextTree& squad_command_s = squad_s.add_line("My_Squad_Command");
         squad_command_s.add_line("Command_Type", squad->GetCommand(this).type);
 
         TextTree& squad_goal_s = squad_s.add_line("My_Squad_Goal");
         squad_goal_s.add_line("Goal_Type", squad->GetGoal(this).type);
-        ::detail::add_debug_info(squad_goal_s.add_line("Goal_Entity"), squad->GetGoal(this).entity);
+        ::detail::add_debug_info(squad_goal_s.add_line("Goal_Entity"), squad->GetGoal(this).entity.get());
     }
 
     group_s.add_line("Group", g_Group());
@@ -653,7 +638,7 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
     TextTree& brain_s = root_s.find_or_add("Brain");
 
     TextTree& fsm_s = brain_s.find_or_add("Fsm");
-    StateMan->add_debug_info(fsm_s);
+    Brain->add_debug_info(fsm_s);
 
     TextTree& script_control_s = brain_s.add_line("Script_Control_Name");
     if (!m_bScriptControl)

@@ -151,8 +151,7 @@ bool Graph::ready(const u16 index) const
 xr_vector<u16> Graph::take_ready()
 {
     xr_vector<u16> steps;
-    // A machine of one processor thread has nobody beside the main line: await() does those steps.
-    if (m_given_up || !TaskScheduler || TaskScheduler->GetWorkersCount() < 2)
+    if (m_given_up)
         return steps;
     for (u16 i = 0; i < m_entries.size(); ++i)
     {
@@ -166,11 +165,10 @@ xr_vector<u16> Graph::take_ready()
     return steps;
 }
 
-// Without the lock: a pool whose queue is full does the step right here.
 void Graph::send(const xr_vector<u16>& steps)
 {
     for (const u16 i : steps)
-        TaskScheduler->AddTask([this, i] { perform(i); });
+        TaskScheduler->AddJob(JobPriority::High, "loading", [this, i] { perform(i); });
 }
 
 // On the thread of its lane. The work may drop the table the step is of: nothing of the step is touched then.
@@ -218,23 +216,9 @@ void Graph::await(const u16 index)
     std::unique_lock lock(m_lock);
     while (!ready(index))
     {
-        if (m_under_way)
-        {
-            m_changed.wait_for(lock, DRAW_EVERY);
-            lock.unlock();
-            m_screen.draw();
-            lock.lock();
-            continue;
-        }
-        u16 next = 0;
-        while (next < m_entries.size() &&
-            (m_entries[next].step.lane != Lane::Beside || m_entries[next].stage != Stage::Waiting || !ready(next)))
-            ++next;
-        R_ASSERT3(next < m_entries.size(), "The loading stands: nobody does what a step needs", m_entries[index].step.name);
-        m_entries[next].stage = Stage::UnderWay;
-        ++m_under_way;
+        R_ASSERT3(m_under_way, "The loading stands: nobody does what a step needs", m_entries[index].step.name);
+        m_changed.wait_for(lock, DRAW_EVERY);
         lock.unlock();
-        perform(next);
         m_screen.draw();
         lock.lock();
     }

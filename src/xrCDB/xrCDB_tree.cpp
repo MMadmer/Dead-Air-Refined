@@ -106,7 +106,7 @@ void halve(const Part& part, Part& first, Part& second)
     first = {whole.items, whole.first, 0, whole.depth + 1};
     second = {whole.items + whole.first, whole.count - whole.first, 0, whole.depth + 1};
     if (whole.count >= kParallel)
-        TaskScheduler->ForEachIndex(2, [&](size_t which) { measure(which ? second : first); });
+        TaskScheduler->ForEachIndex("collision: tree", 2, [&](size_t which) { measure(which ? second : first); });
     else
     {
         measure(first);
@@ -208,7 +208,7 @@ void add(xr_vector<Node>& nodes, const Part& whole)
     }
 
     xr_vector<Node> below[4];
-    TaskScheduler->ForEachIndex(count, [&](size_t i) {
+    TaskScheduler->ForEachIndex("collision: tree", count, [&](size_t i) {
         if (parts[i].count > 1)
             add(below[i], parts[i]);
     });
@@ -235,7 +235,7 @@ void Tree::build(const Fvector* verts, const TRI* tris, u32 count)
 {
     VERIFY(count >= 2 && count < u32(1) << 31);
     const auto items = std::make_unique_for_overwrite<Item[]>(count);
-    xr_parallel_for(TaskRange<u32>(0, count, kParallel), [&](const TaskRange<u32>& range) {
+    xr_parallel_for("collision: tree", TaskRange<u32>(0, count, kParallel), [&](const TaskRange<u32>& range) {
         const __m128 third = _mm_set1_ps(0.33333333333333333333f);
         const __m128 corner = _mm_castsi128_ps(_mm_setr_epi32(-1, -1, -1, 0));
         for (u32 i = range.begin(); i != range.end(); ++i)

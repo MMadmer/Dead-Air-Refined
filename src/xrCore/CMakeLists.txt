@@ -254,6 +254,7 @@ target_sources_grouped(
     Platform/File.h
     Platform/Library.h
     Platform/Memory.h
+    Platform/Program.h
     Platform/Shortcuts.h
     Platform/System.h
     Platform/Thread.h
@@ -268,6 +269,15 @@ if (WIN32)
         Platform/Windows/Headers.h
         Platform/Windows/Library.cpp
         Platform/Windows/Memory.cpp
+        Platform/Windows/ProcessMemory.h
+        Platform/Windows/Program.cpp
+        Platform/Windows/Report/Block.h
+        Platform/Windows/Report/Dump.cpp
+        Platform/Windows/Report/Manifest.cpp
+        Platform/Windows/Report/Report.h
+        Platform/Windows/Report/Reporter.cpp
+        Platform/Windows/Report/Text.cpp
+        Platform/Windows/Report/Threads.cpp
         Platform/Windows/Shortcuts.cpp
         Platform/Windows/StackTrace.cpp
         Platform/Windows/System.cpp
@@ -283,6 +293,7 @@ else()
         Platform/Linux/Memory.cpp
         Platform/Linux/Names.cpp
         Platform/Linux/Names.h
+        Platform/Linux/Program.cpp
         Platform/Linux/Shortcuts.cpp
         Platform/Linux/StackTrace.cpp
         Platform/Linux/System.cpp
@@ -416,6 +427,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Memory"
     FILES
+    Memory/Scratch.cpp
+    Memory/Scratch.h
     Memory/xalloc.h
     xrMemory.cpp
     xrMemory.h

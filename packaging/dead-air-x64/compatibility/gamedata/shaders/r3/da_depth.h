@@ -9,10 +9,8 @@
 #ifndef DA_DEPTH_H
 #define DA_DEPTH_H
 
-#ifndef USE_MSAA
 // The depth buffer as the G-buffer left it (CRenderTarget::copy_depth). The engine binds it to every pass that reads it.
 Texture2D s_depth_copy;
-#endif
 // 1 / view depth = (1 - depth) * x + y, for the scene's own projection.
 uniform float4 da_depth_project;
 
@@ -29,7 +27,6 @@ float da_depth_to_view( float depth )
 // the depth buffer is read, so their own projection never meets da_depth_project; the sky keeps its zero.
 float da_view_z( int2 pixel, float z )
 {
-#ifndef USE_MSAA
 	[branch] if ( z > DA_DEPTH_NEAR )
 	{
 		const float exact = da_depth_to_view( s_depth_copy.Load( int3( pixel, 0 ) ).x );
@@ -37,7 +34,6 @@ float da_view_z( int2 pixel, float z )
 		const float slack = z / 1024.0f + 0.05f;
 		z = lerp( z, clamp( exact, z - slack, z + slack ), saturate( z / DA_DEPTH_NEAR - 1.0f ) );
 	}
-#endif
 	return z;
 }
 

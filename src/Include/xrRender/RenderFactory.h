@@ -16,7 +16,6 @@ class IEnvironmentRender;
 class IStatsRender;
 class IRenderDeviceRender;
 class IThunderboltRender;
-class IThunderboltDescRender;
 class ILensFlareRender;
 class IImGuiRender;
 class IEnvironmentRender;
@@ -44,7 +43,6 @@ public:
     RENDER_FACTORY_INTERFACE(LensFlareRender)
     RENDER_FACTORY_INTERFACE(ImGuiRender)
     RENDER_FACTORY_INTERFACE(ThunderboltRender)
-    RENDER_FACTORY_INTERFACE(ThunderboltDescRender)
     RENDER_FACTORY_INTERFACE(FlareRender)
 protected:
 };

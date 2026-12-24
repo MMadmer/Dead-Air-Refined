@@ -112,12 +112,8 @@ public:
         return result;
     }
 
-    // As a creature's level path is searched.
-    bool search(const Query& query, xr_vector<u32>& path) const
-    {
-        const SBaseParameters<float, u32, u32> parameters;
-        return graph_engine().search(graph(), query.from, query.to, &path, parameters);
-    }
+    // As a creature's way is searched.
+    bool search(const Query& query, xr_vector<u32>& path) const { return ground().search({query.from, query.to}, path); }
 };
 
 // The queries a log of a game holds (path_query_log.h).

@@ -11,6 +11,9 @@
 #include "RemoteConfig.h"
 
 #include "xrContentSync/ModuleUpdate.h"
+#include "xrCore/Platform/File.h"
+#include "xrCore/Platform/Program.h"
+#include "xrCore/Platform/System.h"
 #include "xrCore/ProductVersion.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
@@ -31,13 +34,14 @@ void ModUpdateService::SetAnyGameVersion(bool on)
     RecheckGameVersions();
 }
 
-#include <shellapi.h>
-
-#include <array>
 #include <atomic>
+#include <charconv>
 #include <chrono>
+#include <cstdlib>
 #include <deque>
 #include <filesystem>
+#include <format>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -64,9 +68,10 @@ struct ModKnownIndex
     std::shared_ptr<const ModRelease::FileIndex> index;
 };
 
-// What comparing an installed module with a release of its own version found. The comparison
-// reads the whole module, so its answer is kept for as long as it holds: the same release (the
-// hash of its index) over the same installation (the manifest's size and time).
+// What holding an installed module against a release found: whether a release of its own version
+// is the same, and what another one is expected to download. Either reads much of the module, so
+// the answer is kept for as long as it holds: the same release (the hash of its index) over the
+// same installation (the manifest's size and time).
 struct ModVerdict
 {
     xr_string id;
@@ -82,7 +87,7 @@ struct ModLocalFile
     xr_string id;
     xr_string path; // relative to the module folder, '/' separators, UTF-8
     u64 size{};
-    u64 time{}; // FILETIME of the last write
+    u64 time{}; // of the last write, in the ticks of the system's file clock
     xr_string sha256;
 };
 
@@ -95,6 +100,13 @@ struct ModAdoptVerdict
     xr_string basis;  // "<catalog serial>:<index SHA-256 of the latest release>"
     bool modified{};  // the files are no release; otherwise a release the catalog does not take
     xr_string reason;
+};
+
+// An update on offer whose download is still to be worked out.
+struct ModOffer
+{
+    size_t module{};
+    ModRelease::Descriptor descriptor;
 };
 
 struct ModService
@@ -121,6 +133,7 @@ struct ModService
     xr_vector<ModKnownIndex> indexes;
     xr_vector<ModVerdict> verdicts;
     bool verdictsLoaded{};
+    std::deque<ModOffer> offers;
     // modules installed by hand (MOD_CATALOG 14.1): hashes, verdicts, adoptions - modules\.catalog\local.txt
     xr_vector<ModLocalFile> localFiles;
     xr_vector<ModAdoptVerdict> adoptVerdicts;
@@ -179,10 +192,7 @@ bool mod_stopped() { return mod_service().stop.stop_requested(); }
 
 std::filesystem::path mod_utf8_path(std::string_view text)
 {
-    const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
-    std::wstring wide(static_cast<size_t>(std::max(length, 0)), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), length);
-    return std::filesystem::path(std::move(wide)).make_preferred();
+    return std::filesystem::path(std::u8string(text.begin(), text.end())).make_preferred();
 }
 
 // QA only: a loopback stand-in for github.com.
@@ -190,9 +200,8 @@ std::string mod_qa_base()
 {
     if (!Core.Params || !strstr(Core.Params, "-qa_update"))
         return {};
-    std::array<char, 512> value{};
-    const DWORD length = GetEnvironmentVariableA("DAR_QA_MOD_UPDATE_BASE", value.data(), static_cast<DWORD>(value.size()));
-    std::string base = length < value.size() ? value.data() : "";
+    const pcstr value = std::getenv("DAR_QA_MOD_UPDATE_BASE");
+    std::string base = value ? value : "";
     if (!Net::LoopbackAddress(base))
         return {};
     while (!base.empty() && base.back() == '/')
@@ -306,6 +315,23 @@ void mod_remove_entries(const std::filesystem::path& folder, const Condition& go
         std::filesystem::remove_all(entry, error);
 }
 
+// When something in a folder was written for the last time: what lies deeper does not move the
+// time of the folder itself.
+std::filesystem::file_time_type mod_last_written(const std::filesystem::path& folder)
+{
+    std::error_code error;
+    auto newest = std::filesystem::last_write_time(folder, error);
+    if (error)
+        return std::filesystem::file_time_type::max();
+    for (std::filesystem::recursive_directory_iterator entry(folder, error), last; !error && entry != last; entry.increment(error))
+    {
+        std::error_code unread;
+        if (const auto written = entry->last_write_time(unread); !unread)
+            newest = std::max(newest, written);
+    }
+    return newest;
+}
+
 // Downloads nobody came back for.
 void mod_sweep_fetched()
 {
@@ -313,11 +339,7 @@ void mod_sweep_fetched()
         return;
     const auto oldest = std::filesystem::file_time_type::clock::now() - ModFetchedKept;
     mod_remove_entries(mod_fetched_root(), [&](const std::filesystem::path& path)
-    {
-        std::error_code error;
-        const auto written = std::filesystem::last_write_time(path, error);
-        return !error && written < oldest;
-    });
+    { return mod_last_written(path) < oldest; });
 }
 
 ModuleUpdate::Asset mod_update_asset(const xr_string& repository, const ModRelease::Asset& asset)
@@ -342,14 +364,6 @@ ModuleUpdate::Release mod_module_release(const XMS::Module& module, const ModRel
     return release;
 }
 
-// What the player is told before they press Update.
-u64 mod_estimate_download(const XMS::Module& module, const ModRelease::Descriptor& descriptor, const ModRelease::FileIndex& index)
-{
-    ModuleUpdate work(mod_module_release(module, descriptor, index), std::filesystem::path(module.root.c_str()), {},
-        mod_fetched_of(module, descriptor));
-    return work.Estimate(mod_service().stop.get_token());
-}
-
 // ---- a release of the version that is already installed -----------------------------------
 //
 // An author who takes a release down and publishes the same version again means the players
@@ -361,53 +375,70 @@ std::filesystem::path mod_verdict_file()
     return std::filesystem::path(XMS::StagedRoot().c_str()).parent_path().parent_path() / L".update_state";
 }
 
+// splits a line into exactly `count` tab-separated fields, the last one taking the rest
+bool mod_split_tabs(std::string_view line, size_t count, xr_vector<std::string_view>& out)
+{
+    out.clear();
+    while (out.size() + 1 < count)
+    {
+        const size_t tab = line.find('\t');
+        if (tab == std::string_view::npos)
+            return false;
+        out.push_back(line.substr(0, tab));
+        line.remove_prefix(tab + 1);
+    }
+    out.push_back(line);
+    return true;
+}
+
+bool mod_number(std::string_view text, u64& value)
+{
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    return error == std::errc() && end == text.data() + text.size();
+}
+
+// A line of a file this service wrote, without its end.
+bool mod_next_line(std::ifstream& file, std::string& line)
+{
+    if (!std::getline(file, line))
+        return false;
+    if (line.ends_with('\r'))
+        line.pop_back();
+    return true;
+}
+
+void mod_write_file(const std::filesystem::path& path, const xr_string& text, pcstr what)
+{
+    std::error_code error;
+    std::filesystem::create_directories(path.parent_path(), error);
+    if (const std::error_code failed = Platform::replace_file(path, Platform::bytes_of(text), false))
+        Msg("! [mods] %s could not be kept: %s", what, failed.message().c_str());
+}
+
 void mod_load_verdicts(ModService& service)
 {
     if (service.verdictsLoaded)
         return;
     service.verdictsLoaded = true;
-    FILE* file = nullptr;
-    if (_wfopen_s(&file, mod_verdict_file().c_str(), L"rb") || !file)
-        return;
-    char line[1024];
-    while (fgets(line, sizeof(line), file) && service.verdicts.size() < 4096)
+    std::ifstream file(mod_verdict_file(), std::ios::binary);
+    std::string line;
+    xr_vector<std::string_view> fields;
+    while (service.verdicts.size() < 4096 && mod_next_line(file, line))
     {
-        ModVerdict verdict;
-        xr_string* fields[] = {&verdict.id, &verdict.index, &verdict.stamp};
-        pcstr cursor = line;
-        bool whole = true;
-        for (xr_string* field : fields)
-        {
-            pcstr tab = strchr(cursor, '\t');
-            if (!(whole = tab != nullptr))
-                break;
-            field->assign(cursor, tab);
-            cursor = tab + 1;
-        }
-        unsigned same = 0;
-        unsigned long long bytes = 0;
-        if (!whole || sscanf_s(cursor, "%u\t%llu", &same, &bytes) != 2 || verdict.id.empty())
-            continue;
-        verdict.same = same != 0;
-        verdict.bytes = bytes;
-        service.verdicts.push_back(std::move(verdict));
+        u64 bytes = 0;
+        if (mod_split_tabs(line, 5, fields) && !fields[0].empty() && mod_number(fields[4], bytes))
+            service.verdicts.push_back(
+                {xr_string(fields[0]), xr_string(fields[1]), xr_string(fields[2]), fields[3] != "0", bytes});
     }
-    fclose(file);
 }
 
 void mod_save_verdicts(const ModService& service)
 {
-    const std::filesystem::path path = mod_verdict_file();
-    std::error_code error;
-    std::filesystem::create_directories(path.parent_path(), error);
-    // a lost file costs one more comparison, so no temp-and-rename ceremony
-    FILE* file = nullptr;
-    if (_wfopen_s(&file, path.c_str(), L"wb") || !file)
-        return;
+    xr_string text;
     for (const ModVerdict& verdict : service.verdicts)
-        fprintf(file, "%s\t%s\t%s\t%u\t%llu\n", verdict.id.c_str(), verdict.index.c_str(), verdict.stamp.c_str(),
-            verdict.same ? 1u : 0u, static_cast<unsigned long long>(verdict.bytes));
-    fclose(file);
+        text.append(verdict.id).append("\t").append(verdict.index).append("\t").append(verdict.stamp).append(verdict.same ? "\t1\t" : "\t0\t")
+            .append(std::to_string(verdict.bytes)).append("\n");
+    mod_write_file(mod_verdict_file(), text, "what is known of the installed modules");
 }
 
 // Staging leaves the installed module where it is until the next start, and whether that start
@@ -416,11 +447,8 @@ void mod_save_verdicts(const ModService& service)
 void mod_forget_verdict(ModService& service, const xr_string& id)
 {
     mod_load_verdicts(service);
-    const auto stale = std::ranges::remove_if(service.verdicts, [&](const ModVerdict& verdict) { return verdict.id == id; });
-    if (stale.empty())
-        return;
-    service.verdicts.erase(stale.begin(), stale.end());
-    mod_save_verdicts(service);
+    if (std::erase_if(service.verdicts, [&](const ModVerdict& verdict) { return verdict.id == id; }))
+        mod_save_verdicts(service);
 }
 
 xr_string mod_manifest_stamp(const XMS::Module& module)
@@ -437,6 +465,26 @@ xr_string mod_manifest_stamp(const XMS::Module& module)
     xr_sprintf(text, "%llu:%lld", static_cast<unsigned long long>(size),
         static_cast<long long>(written.time_since_epoch().count()));
     return text;
+}
+
+// What is known of the release over the module as it is installed; null when that is still to be read.
+const ModVerdict* mod_known_verdict(ModService& service, const XMS::Module& module, const xr_string& stamp,
+    const ModRelease::Descriptor& descriptor)
+{
+    mod_load_verdicts(service);
+    const auto known = std::ranges::find_if(service.verdicts, [&](const ModVerdict& verdict)
+    { return verdict.id == module.id && verdict.stamp == stamp && verdict.index == descriptor.index.sha256; });
+    return stamp.empty() || known == service.verdicts.end() ? nullptr : &*known;
+}
+
+void mod_keep_verdict(ModService& service, const XMS::Module& module, const xr_string& stamp,
+    const ModRelease::Descriptor& descriptor, bool same, u64 bytes)
+{
+    if (stamp.empty())
+        return;
+    std::erase_if(service.verdicts, [&](const ModVerdict& verdict) { return verdict.id == module.id; });
+    service.verdicts.push_back({module.id, descriptor.index.sha256, stamp, same, bytes});
+    mod_save_verdicts(service);
 }
 
 enum class ModCompare
@@ -493,14 +541,11 @@ bool mod_reissued(Net::Client& client, size_t moduleIndex, const XMS::Module& mo
     const ModRelease::Descriptor& descriptor, u64& bytes)
 {
     ModService& service = mod_service();
-    mod_load_verdicts(service);
     const xr_string stamp = mod_manifest_stamp(module);
-    for (const ModVerdict& verdict : service.verdicts)
+    if (const ModVerdict* known = mod_known_verdict(service, module, stamp, descriptor))
     {
-        if (verdict.id != module.id || stamp.empty() || verdict.stamp != stamp || verdict.index != descriptor.index.sha256)
-            continue;
-        bytes = verdict.bytes;
-        return !verdict.same;
+        bytes = known->bytes;
+        return !known->same;
     }
 
     xr_string error;
@@ -518,14 +563,51 @@ bool mod_reissued(Net::Client& client, size_t moduleIndex, const XMS::Module& mo
 
     if (compared == ModCompare::Same)
         Msg("* [mods] %s: the installed files are release %s", module.id.c_str(), descriptor.version.c_str());
-    if (!stamp.empty())
-    {
-        const auto stale = std::ranges::remove_if(service.verdicts, [&](const ModVerdict& verdict) { return verdict.id == module.id; });
-        service.verdicts.erase(stale.begin(), stale.end());
-        service.verdicts.push_back({module.id, descriptor.index.sha256, stamp, compared == ModCompare::Same, bytes});
-        mod_save_verdicts(service);
-    }
+    mod_keep_verdict(service, module, stamp, descriptor, compared == ModCompare::Same, bytes);
     return compared == ModCompare::Differs;
+}
+
+void mod_quote_download(size_t index, const XMS::Module& module, const ModRelease::Descriptor& descriptor, u64 bytes)
+{
+    mod_set_status(index, [bytes](ModuleStatus& status) { status.totalBytes = bytes; });
+    Msg("* [mods] %s: about %llu of %llu byte(s) to download", module.id.c_str(), static_cast<unsigned long long>(bytes),
+        static_cast<unsigned long long>(descriptor.PackageBytes()));
+}
+
+// An update on offer comes with its size: the one a check worked out before, or one that is worked
+// out when the player waits for nothing. Until then the offer quotes the packages whole.
+void mod_size_offer(size_t index, const XMS::Module& module, const ModRelease::Descriptor& descriptor)
+{
+    ModService& service = mod_service();
+    std::erase_if(service.offers, [index](const ModOffer& offer) { return offer.module == index; });
+    if (const ModVerdict* known = mod_known_verdict(service, module, mod_manifest_stamp(module), descriptor))
+        mod_quote_download(index, module, descriptor, known->bytes);
+    else
+        service.offers.push_back({index, descriptor});
+}
+
+void mod_run_estimate(Net::Client& client, const ModOffer& offer)
+{
+    ModService& service = mod_service();
+    {
+        // refused by the catalog's rules or taken since
+        std::lock_guard lock(service.mutex);
+        if (service.modules[offer.module].state != State::Available)
+            return;
+    }
+    const XMS::Module& module = XMS::Modules()[offer.module];
+    const xr_string stamp = mod_manifest_stamp(module);
+    xr_string error;
+    const auto files = mod_fetch_index(client, offer.module, module, offer.descriptor, error);
+    if (!files)
+        return;
+    ModuleUpdate work(mod_module_release(module, offer.descriptor, *files), std::filesystem::path(module.root.c_str()), {},
+        mod_fetched_of(module, offer.descriptor));
+    const u64 bytes = work.Estimate(service.stop.get_token());
+    if (mod_stopped())
+        return;
+    mod_keep_verdict(service, module, stamp, offer.descriptor, false, bytes);
+    mod_quote_download(offer.module, module, offer.descriptor, bytes);
 }
 
 // a release that asks for a newer game than this one
@@ -660,8 +742,7 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
         return false;
     }
 
-    ULARGE_INTEGER available{};
-    if (GetDiskFreeSpaceExW(staging.c_str(), &available, nullptr, nullptr) && available.QuadPart < work.SpaceNeeded())
+    if (std::filesystem::space(staging, fileError).available < work.SpaceNeeded())
     {
         error = "not enough free disk space";
         return false;
@@ -855,45 +936,24 @@ std::filesystem::path mod_local_file()
     return std::filesystem::path(XMS::Catalog::CacheRoot().c_str()) / L"local.txt";
 }
 
-// splits a line into exactly `count` tab-separated fields, the last one taking the rest
-bool mod_split_tabs(std::string_view line, size_t count, xr_vector<std::string_view>& out)
-{
-    out.clear();
-    while (out.size() + 1 < count)
-    {
-        const size_t tab = line.find('\t');
-        if (tab == std::string_view::npos)
-            return false;
-        out.push_back(line.substr(0, tab));
-        line.remove_prefix(tab + 1);
-    }
-    out.push_back(line);
-    return true;
-}
-
 void mod_load_local(ModService& service)
 {
     if (service.localLoaded)
         return;
     service.localLoaded = true;
-    FILE* file = nullptr;
-    if (_wfopen_s(&file, mod_local_file().c_str(), L"rb") || !file)
-        return;
-    std::array<char, 4096> buffer{};
+    std::ifstream file(mod_local_file(), std::ios::binary);
+    std::string kept;
     xr_vector<std::string_view> fields;
-    while (fgets(buffer.data(), static_cast<int>(buffer.size()), file) && service.localFiles.size() < ModLocalMaximumFiles * 4)
+    while (service.localFiles.size() < ModLocalMaximumFiles * 4 && mod_next_line(file, kept))
     {
-        std::string_view line(buffer.data());
-        while (!line.empty() && (line.back() == '\n' || line.back() == '\r'))
-            line.remove_suffix(1);
+        const std::string_view line = kept;
         if (line.starts_with("f\t") && mod_split_tabs(line.substr(2), 5, fields))
         {
             ModLocalFile entry;
             entry.id = fields[0];
             entry.path = fields[4];
             entry.sha256 = fields[3];
-            if (sscanf_s(xr_string(fields[1]).c_str(), "%llu", &entry.size) == 1 &&
-                sscanf_s(xr_string(fields[2]).c_str(), "%llu", &entry.time) == 1 && entry.sha256.size() == 64)
+            if (mod_number(fields[1], entry.size) && mod_number(fields[2], entry.time) && entry.sha256.size() == 64)
                 service.localFiles.push_back(std::move(entry));
         }
         else if (line.starts_with("v\t") && mod_split_tabs(line.substr(2), 5, fields))
@@ -902,39 +962,37 @@ void mod_load_local(ModService& service)
         else if (line.starts_with("a\t"))
             service.adoptions.emplace_back(line);
     }
-    fclose(file);
 }
 
 void mod_save_local(const ModService& service)
 {
-    const std::filesystem::path path = mod_local_file();
-    std::error_code error;
-    std::filesystem::create_directories(path.parent_path(), error);
-    // a lost file costs hashing the modules once more, nothing else
-    FILE* file = nullptr;
-    if (_wfopen_s(&file, path.c_str(), L"wb") || !file)
-        return;
-    fputs("xms-local 1\n", file);
+    xr_string text = "xms-local 1\n";
     for (const xr_string& line : service.adoptions)
-        fprintf(file, "%s\n", line.c_str());
+        text.append(line).append("\n");
     // what is kept of a module that is gone would only ever be read for another module of its id
     for (const ModAdoptVerdict& verdict : service.adoptVerdicts)
         if (XMS::FindModule(verdict.id.c_str()))
-            fprintf(file, "v\t%s\t%s\t%s\t%s\t%s\n", verdict.id.c_str(), verdict.digest.c_str(), verdict.basis.c_str(),
-                verdict.modified ? "d" : "r", verdict.reason.c_str());
+            text.append("v\t").append(verdict.id).append("\t").append(verdict.digest).append("\t").append(verdict.basis)
+                .append(verdict.modified ? "\td\t" : "\tr\t").append(verdict.reason).append("\n");
     for (const ModLocalFile& entry : service.localFiles)
         if (XMS::FindModule(entry.id.c_str()))
-            fprintf(file, "f\t%s\t%llu\t%llu\t%s\t%s\n", entry.id.c_str(), static_cast<unsigned long long>(entry.size),
-                static_cast<unsigned long long>(entry.time), entry.sha256.c_str(), entry.path.c_str());
-    fclose(file);
+            text.append("f\t").append(entry.id).append("\t").append(std::to_string(entry.size)).append("\t")
+                .append(std::to_string(entry.time)).append("\t").append(entry.sha256).append("\t").append(entry.path).append("\n");
+    mod_write_file(mod_local_file(), text, "the hashes of the modules' files");
 }
 
-xr_string mod_utf8(std::wstring_view wide)
+// With '/' between the folders; empty for a name that is no text.
+xr_string mod_utf8(const std::filesystem::path& path)
 {
-    const int length = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
-    xr_string out(static_cast<size_t>(std::max(length, 0)), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), out.data(), length, nullptr, nullptr);
-    return out;
+    try
+    {
+        const std::u8string text = path.generic_u8string();
+        return xr_string(text.begin(), text.end());
+    }
+    catch (const std::system_error&)
+    {
+        return {};
+    }
 }
 
 // What the game sees in a module folder, and the first entry that keeps it from being a release
@@ -947,42 +1005,36 @@ struct ModLocalSnapshot
     xr_string extra;
 };
 
-void mod_walk_local(const std::wstring& root, const std::wstring& relative, ModLocalSnapshot& out, u32 depth)
+void mod_walk_local(const std::filesystem::path& root, const std::filesystem::path& relative, ModLocalSnapshot& out, u32 depth)
 {
-    WIN32_FIND_DATAW data{};
-    const HANDLE find = FindFirstFileExW((root + relative + L"*").c_str(), FindExInfoBasic, &data, FindExSearchNameMatch,
-        nullptr, FIND_FIRST_EX_LARGE_FETCH);
-    if (find == INVALID_HANDLE_VALUE)
-        return;
-    do
+    std::error_code error;
+    for (std::filesystem::directory_iterator entry(root / relative, error), last; !error && entry != last; entry.increment(error))
     {
-        const std::wstring_view name(data.cFileName);
-        if (name == L"." || name == L"..")
+        const std::filesystem::path name = entry->path().filename();
+        const std::filesystem::path path = relative / name;
+        std::error_code unread;
+        const bool folder = entry->is_directory(unread);
+        const xr_string text = mod_utf8(path);
+        const pcstr leaf = text.c_str() + (text.rfind('/') + 1);
+        if (!folder && (xr_stricmp(leaf, "Thumbs.db") == 0 || xr_stricmp(leaf, "desktop.ini") == 0))
             continue;
-        const bool folder = data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY;
-        if (!folder && (0 == _wcsicmp(data.cFileName, L"Thumbs.db") || 0 == _wcsicmp(data.cFileName, L"desktop.ini")))
-            continue;
-        const std::wstring path = relative + data.cFileName;
-        const bool tooling = name.front() == L'.' ||
-            (data.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_REPARSE_POINT));
+        const bool tooling = text.empty() || *leaf == '.' || Platform::set_apart(entry->path());
         if (tooling || depth > 64 || out.files.size() >= ModLocalMaximumFiles)
         {
             if (out.extra.empty())
-                out.extra = mod_utf8(path);
+                out.extra = text.empty() ? "a file whose name is no text" : text.c_str();
             continue;
         }
         if (folder)
         {
-            mod_walk_local(root, path + L"\\", out, depth + 1);
+            mod_walk_local(root, path, out, depth + 1);
             continue;
         }
         ModLocalFile& file = out.files.emplace_back();
-        file.path = mod_utf8(path);
-        std::ranges::replace(file.path, '\\', '/');
-        file.size = (static_cast<u64>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
-        file.time = (static_cast<u64>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
-    } while (FindNextFileW(find, &data));
-    FindClose(find);
+        file.path = text;
+        file.size = entry->file_size(unread);
+        file.time = static_cast<u64>(entry->last_write_time(unread).time_since_epoch().count());
+    }
 }
 
 // The module's files with their hashes: from the cache where size and time still hold, hashed
@@ -991,8 +1043,8 @@ bool mod_local_snapshot(size_t moduleIndex, const XMS::Module& module, ModLocalS
 {
     ModService& service = mod_service();
     mod_load_local(service);
-    const std::wstring root = std::filesystem::path(module.root.c_str()).wstring();
-    mod_walk_local(root.ends_with(L'\\') ? root : root + L"\\", L"", out, 0);
+    const std::filesystem::path root(module.root.c_str());
+    mod_walk_local(root, {}, out, 0);
 
     std::unordered_map<std::string, const ModLocalFile*> cached;
     for (const ModLocalFile& entry : service.localFiles)
@@ -1019,7 +1071,7 @@ bool mod_local_snapshot(size_t moduleIndex, const XMS::Module& module, ModLocalS
     {
         if (!file.sha256.empty())
             continue;
-        file.sha256 = Net::HashFile(std::filesystem::path(root) / mod_utf8_path(file.path), service.stop.get_token());
+        file.sha256 = Net::HashFile(root / mod_utf8_path(file.path), service.stop.get_token());
         if (mod_stopped())
             return false;
         // a file that cannot be read cannot be shown to be the release's
@@ -1313,12 +1365,8 @@ void mod_consider_adoption(Net::Client& client, size_t moduleIndex, const XMS::M
     case ModAdopt::Adopted:
     {
         XMS::Catalog::MarkInstalled(module.id.c_str(), true);
-        SYSTEMTIME now{};
-        GetSystemTime(&now);
-        string32 date{};
-        xr_sprintf(date, "%04u-%02u-%02u", now.wYear, now.wMonth, now.wDay);
-        service.adoptions.push_back("a\t" + module.id + "\t" + taken.descriptor.version + "\t" +
-            taken.descriptor.index.sha256 + "\t" + date);
+        service.adoptions.emplace_back(std::format("a\t{}\t{}\t{}\t{:%F}", module.id.c_str(), taken.descriptor.version.c_str(),
+            taken.descriptor.index.sha256.c_str(), std::chrono::system_clock::now()));
         Msg("* [mods] %s: installed by hand, release %s of the Mod Browser byte for byte (%s) - taken as installed through it",
             module.id.c_str(), taken.descriptor.version.c_str(), taken.tag.empty() ? "the latest release" : taken.tag.c_str());
         mod_set_hand_modified(moduleIndex, false);
@@ -1390,18 +1438,8 @@ void mod_run_check(Net::Client& client)
                         static_cast<unsigned long long>(descriptor.PackageBytes()));
                 break;
             }
-            if (!mod_evaluate(index, module.version, descriptor, descriptor.PackageBytes()))
-                break;
-            // An update on offer comes with its size. The index is what knows it; without one
-            // the offer still stands and quotes the packages whole.
-            xr_string indexError;
-            if (const auto files = mod_fetch_index(client, index, module, descriptor, indexError))
-            {
-                const u64 download = mod_estimate_download(module, descriptor, *files);
-                mod_set_status(index, [&](ModuleStatus& status) { status.totalBytes = download; });
-                Msg("* [mods] %s: about %llu of %llu byte(s) to download", module.id.c_str(),
-                    static_cast<unsigned long long>(download), static_cast<unsigned long long>(descriptor.PackageBytes()));
-            }
+            if (mod_evaluate(index, module.version, descriptor, descriptor.PackageBytes()))
+                mod_size_offer(index, module, descriptor);
             break;
         }
         case Net::Fetch::NotFound:
@@ -1573,6 +1611,7 @@ void mod_worker()
         size_t update = 0;
         bool check = false;
         xr_string install;
+        std::optional<ModOffer> offer;
         {
             std::lock_guard lock(service.mutex);
             if (mod_stopped())
@@ -1601,8 +1640,14 @@ void mod_worker()
                 if (service.stagedThisRun)
                     service.restartPrompt.store(true, std::memory_order_release);
                 service.stagedThisRun = 0;
-                service.workerRunning = false;
-                return;
+                // what the player asked for is done; the sizes of the offers give way to it one by one
+                if (service.offers.empty())
+                {
+                    service.workerRunning = false;
+                    return;
+                }
+                offer = std::move(service.offers.front());
+                service.offers.pop_front();
             }
         }
         // A file that cannot be reached and a failed allocation end the one task, not the process.
@@ -1614,6 +1659,8 @@ void mod_worker()
                 mod_check_official();
                 mod_queue_requests();
             }
+            else if (offer)
+                mod_run_estimate(client, *offer);
             else if (!install.empty())
                 mod_run_install(client, install);
             else
@@ -1621,10 +1668,11 @@ void mod_worker()
         }
         catch (const std::exception& reason)
         {
-            Msg("! [mods] the %s was given up: %s", check ? "check" : install.empty() ? "update" : "installation", reason.what());
+            Msg("! [mods] the %s was given up: %s", check ? "check" : offer ? "size of an update" : install.empty() ? "update" : "installation",
+                reason.what());
             if (check)
                 mod_give_up_check(reason.what());
-            else
+            else if (!offer)
                 mod_set_state(install.empty() ? update : ModInstallSlot, State::Failed, reason.what());
         }
     }
@@ -1841,23 +1889,17 @@ void ModUpdateService::AcknowledgeRestartPrompt()
 bool ModUpdateService::RestartGame()
 {
     // read by the new process before it applies staged updates, see XMS::InitializeAndMount
-    SetEnvironmentVariableW(L"DAR_RELAUNCH_WAIT_PID", std::to_wstring(GetCurrentProcessId()).c_str());
-    if (!ContentService::Relaunch())
-    {
-        SetEnvironmentVariableW(L"DAR_RELAUNCH_WAIT_PID", nullptr);
-        return false;
-    }
-    return true;
+    Platform::set_variable("DAR_RELAUNCH_WAIT_PID", std::to_string(Platform::process_id()).c_str());
+    if (ContentService::Relaunch())
+        return true;
+    Platform::set_variable("DAR_RELAUNCH_WAIT_PID", "");
+    return false;
 }
 
 bool ModUpdateService::OpenWebsite(pcstr moduleId)
 {
     const XMS::Module* module = XMS::FindModule(moduleId);
-    if (!module || !XMS::ValidWebsite(module->website.c_str()))
-        return false;
-    const auto result = reinterpret_cast<INT_PTR>(
-        ShellExecuteA(nullptr, "open", module->website.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-    return result > 32;
+    return module && XMS::ValidWebsite(module->website.c_str()) && Platform::open_address(module->website);
 }
 
 bool ModUpdateService::StartInstall(pcstr moduleId, xr_string& error)

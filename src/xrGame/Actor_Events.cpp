@@ -3,13 +3,9 @@
 #include "CustomDetector.h"
 #include "Weapon.h"
 #include "Artefact.h"
-#include "Scope.h"
-#include "Silencer.h"
-#include "GrenadeLauncher.h"
 #include "Inventory.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
-#include "FoodItem.h"
 #include "ActorCondition.h"
 #include "Grenade.h"
 
@@ -203,9 +199,7 @@ void CActor::OnEvent(const GameEvent& event)
         m_block_sprint_counter = m_block_sprint_counter + event.as<GameEvent::SprintBlock>().change;
         Msg("m_block_sprint_counter=%d", m_block_sprint_counter);
         if (m_block_sprint_counter > 0)
-        {
-            mstate_wishful &= ~mcSprint;
-        }
+            m_movement.StopSprint();
     }
     break;
 

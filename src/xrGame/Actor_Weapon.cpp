@@ -60,7 +60,7 @@ float CActor::GetWeaponAccuracy() const
         dispersion *=
             (1.0f + (state.fVelocity / VEL_MAX) * m_fDispVelFactor * GetWeaponParam(W, Get_PDM_Vel_F(), 1.0f));
 
-        bool bAccelerated = isActorAccelerated(mstate_real, IsZoomAimingMode());
+        bool bAccelerated = isActorAccelerated(MovingState(), IsZoomAimingMode());
         if (bAccelerated || !state.bCrouch)
         {
             dispersion *= (1.0f + m_fDispAccelFactor * GetWeaponParam(W, Get_PDM_Accel_F(), 1.0f));
@@ -99,10 +99,11 @@ void CActor::g_WeaponBones(int& L, int& R1, int& R2)
 
 BOOL CActor::g_State(SEntityState& state) const
 {
-    state.bJump = !!(mstate_real & mcJump);
-    state.bCrouch = !!(mstate_real & mcCrouch);
-    state.bFall = !!(mstate_real & mcFall);
-    state.bSprint = !!(mstate_real & mcSprint);
+    const u32 moving = MovingState();
+    state.bJump = !!(moving & mcJump);
+    state.bCrouch = !!(moving & mcCrouch);
+    state.bFall = !!(moving & mcFall);
+    state.bSprint = !!(moving & mcSprint);
     state.fVelocity = character_physics_support()->movement()->GetVelocityActual();
     state.fAVelocity = fCurAVelocity;
     return TRUE;

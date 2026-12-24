@@ -375,7 +375,6 @@ void render_sun::calculate()
 
     const auto process_cascade = [&, this](const TaskRange<u32>& range)
     {
-        const Prof::Zone zone("sun: choose");
         for (u32 cascade_ind = range.begin(); cascade_ind != range.end(); ++cascade_ind)
         {
             // Cached cascade: culling the scene into the context would be wasted — render()
@@ -402,14 +401,8 @@ void render_sun::calculate()
         }
     };
 
-    if (o.mt_calc_enabled)
-    {
-        xr_parallel_for(TaskRange<u32>(0, R__NUM_SUN_CASCADES), process_cascade);
-    }
-    else
-    {
-        process_cascade(TaskRange<u32>(0, R__NUM_SUN_CASCADES));
-    }
+    const u32 grain = o.mt_calc_enabled ? 1 : R__NUM_SUN_CASCADES;
+    xr_parallel_for("sun: choose", TaskRange<u32>(0, R__NUM_SUN_CASCADES, grain), process_cascade);
 }
 
 void render_sun::render()
@@ -420,7 +413,6 @@ void render_sun::render()
     // Render shadow-map
     const auto render_cascade = [&, this](const TaskRange<u32>& range)
     {
-        const Prof::Zone zone("sun: draw");
         for (u32 cascade_ind = range.begin(); cascade_ind != range.end(); ++cascade_ind)
         {
 
@@ -496,14 +488,8 @@ void render_sun::render()
         }
     };
 
-    if (o.mt_draw_enabled)
-    {
-        xr_parallel_for(TaskRange<u32>(0, R__NUM_SUN_CASCADES), render_cascade);
-    }
-    else
-    {
-        render_cascade(TaskRange<u32>(0, R__NUM_SUN_CASCADES));
-    }
+    const u32 grain = o.mt_draw_enabled ? 1 : R__NUM_SUN_CASCADES;
+    xr_parallel_for("sun: draw", TaskRange<u32>(0, R__NUM_SUN_CASCADES, grain), render_cascade);
 }
 
 void render_sun::flush()

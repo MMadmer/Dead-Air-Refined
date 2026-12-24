@@ -29,20 +29,4 @@ struct ARTICLE_DATA : public ISerializable
     EArticleType article_type{ eEncyclopediaArticle };
 };
 
-using ARTICLE_ID_VECTOR = xr_vector<shared_str>;
 using ARTICLE_VECTOR = xr_vector<ARTICLE_DATA>;
-
-class FindArticleByIDPred
-{
-public:
-    FindArticleByIDPred(shared_str id) { object_id = id; }
-    bool operator()(const ARTICLE_DATA& item)
-    {
-        if (item.article_id == object_id)
-            return true;
-        return false;
-    }
-
-private:
-    shared_str object_id;
-};

@@ -607,7 +607,7 @@ TEST(animation, a_pose_stands_still_while_it_is_read)
     step_frame();
     model->PlayCycle(cycles.back().second, FALSE);
     phase.publish();
-    TaskScheduler->ForEachIndex(64, [&](size_t) { model->CalculateBones(TRUE); });
+    TaskScheduler->ForEachIndex("poses", 64, [&](size_t) { model->CalculateBones(TRUE); });
     CHECK(made == 1, "%d", made.load());
     const std::string read = pose();
     const u16 last = model->LL_BoneCount() - 1;

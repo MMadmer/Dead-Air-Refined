@@ -131,7 +131,10 @@ private:
     bool m_xmsItemStage{false};
     // The ini whose sections DATA holds while this one has changed none of them (share_sections).
     std::shared_ptr<const CInifile> m_sharedSource;
+    u32 m_revision{next_revision()};
 
+    static u32 next_revision() noexcept;
+    // Comes first in whatever changes a section.
     void own_sections();
 
     void Load(IReader* F, pcstr path);
@@ -184,6 +187,9 @@ public:
     // Reads the sections of source instead of copies of them until this ini changes one: the first change copies
     // them. source is never changed while an ini reads it.
     void share_sections(std::shared_ptr<const CInifile> source);
+
+    // Another number after every change, and one no other ini has: what was read under it still holds. Never zero.
+    [[nodiscard]] u32 revision() const noexcept { return m_revision; }
 
     bool save_as(pcstr new_fname = nullptr);
     void save_as(IWriter& writer, bool bcheck = false) const;

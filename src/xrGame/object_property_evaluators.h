@@ -15,7 +15,6 @@ class CGameObject;
 class CAI_Stalker;
 class CWeapon;
 class CMissile;
-class CFoodItem;
 class CWeaponMagazined;
 
 using CObjectPropertyEvaluatorMember = CPropertyEvaluatorMember<CAI_Stalker>;

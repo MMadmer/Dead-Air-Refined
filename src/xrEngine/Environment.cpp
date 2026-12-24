@@ -102,9 +102,11 @@ env::WindDrive CEnvironment::wind_drive() const
     drive.direction = weather.now.wind_direction;
     drive.rain_density = weather.now.rain_density;
     // (A weather effect keeps the gale it is authored with.)
-    if (da_climate_outdoors() && !weather.EffectPlays())
+    if (da_climate_outdoors() && !weather.EffectRules())
         drive.climate_ms = std::max(da_climate_now().wind_ms, 0.f);
-    drive.cycle = weather.Name();
+    drive.storm_ms = weather.now.front.wind_ms;
+    drive.storm_way = weather.now.front.way;
+    drive.cycle = weather.EffectRules() ? weather.Name() : weather.CycleName();
     return drive;
 }
 
@@ -116,6 +118,7 @@ env::WeatherFrame CEnvironment::weather_frame() const
     env::WeatherFrame w;
     w.clock = weather.Clock();
     w.weight = sky.Weight();
+    w.sky_sun = sky.Sun();
     w.far_plane = e.far_plane;
     w.sky_color = e.sky_color;
     w.sky_rotation = e.sky_rotation;
@@ -140,6 +143,7 @@ env::WeatherFrame CEnvironment::weather_frame() const
     w.season = season;
     w.water_intensity = e.m_fWaterIntensity;
     w.wind_velocity = e.wind_velocity;
+    w.front = e.front;
     return w;
 }
 
@@ -180,7 +184,7 @@ void CEnvironment::OnFrame()
     wind.Update(wind_drive(), delta);
     water.Update(wind.State(), weather.now.rain_density, delta);
     eff_LensFlare->OnFrame(weather.now, weather.Factor());
-    eff_Thunderbolt->OnFrame(weather.now);
+    eff_Thunderbolt->OnFrame(weather.now, weather.Clock(), wind);
     Publish();
 
     eff_Rain->OnFrame();

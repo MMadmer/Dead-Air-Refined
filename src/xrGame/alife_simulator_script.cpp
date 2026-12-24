@@ -20,13 +20,16 @@
 #include "alife_registry_container.h"
 #include "xrServer.h"
 #include "Level.h"
+#include "story_ids.h"
 
-using STORY_PAIRS = xr_vector<std::pair<shared_str, int>>;
-using SPAWN_STORY_PAIRS = STORY_PAIRS;
-LPCSTR _INVALID_STORY_ID = "INVALID_STORY_ID";
-LPCSTR _INVALID_SPAWN_STORY_ID = "INVALID_SPAWN_STORY_ID";
-STORY_PAIRS story_ids;
-SPAWN_STORY_PAIRS spawn_story_ids;
+StoryIds story_ids;
+StoryIds spawn_story_ids;
+
+ALife::_STORY_ID story_id_of(const shared_str& name)
+{
+    const auto it = std::find_if(story_ids.begin(), story_ids.end(), [&](const auto& one) { return one.first == name; });
+    return it == story_ids.end() ? INVALID_STORY_ID : ALife::_STORY_ID(it->second);
+}
 
 CALifeSimulator* alife() { return (const_cast<CALifeSimulator*>(ai().get_alife())); }
 
@@ -76,7 +79,7 @@ CSE_ALifeDynamicObject* alife_story_object(const CALifeSimulator* self, ALife::_
 }
 
 template <typename _id_type>
-void generate_story_ids(STORY_PAIRS& result, _id_type INVALID_ID, LPCSTR section_name, LPCSTR INVALID_ID_STRING,
+void generate_story_ids(StoryIds& result, _id_type INVALID_ID, LPCSTR section_name, LPCSTR INVALID_ID_STRING,
     LPCSTR invalid_id_description, LPCSTR invalid_id_redefinition, LPCSTR duplicated_id_description)
 {
     result.clear();
@@ -546,10 +549,8 @@ void CALifeSimulator::script_register(lua_State* luaState)
 
         luabind::class_<CALifeSimulatorExporter1> instance("story_ids");
 
-        STORY_PAIRS::const_iterator I = story_ids.begin();
-        STORY_PAIRS::const_iterator E = story_ids.end();
-        for (; I != E; ++I)
-            instance.enum_("_story_ids")[luabind::value((*I).first.c_str(), (*I).second)];
+        for (const auto& [name, id] : story_ids)
+            instance.enum_("_story_ids")[luabind::value(name.c_str(), id)];
 
         luabind::module(luaState)[instance];
     }
@@ -566,10 +567,8 @@ void CALifeSimulator::script_register(lua_State* luaState)
 
         luabind::class_<CALifeSimulatorExporter2> instance("spawn_story_ids");
 
-        SPAWN_STORY_PAIRS::const_iterator I = spawn_story_ids.begin();
-        SPAWN_STORY_PAIRS::const_iterator E = spawn_story_ids.end();
-        for (; I != E; ++I)
-            instance.enum_("_spawn_story_ids")[luabind::value((*I).first.c_str(), (*I).second)];
+        for (const auto& [name, id] : spawn_story_ids)
+            instance.enum_("_spawn_story_ids")[luabind::value(name.c_str(), id)];
 
         luabind::module(luaState)[instance];
     }

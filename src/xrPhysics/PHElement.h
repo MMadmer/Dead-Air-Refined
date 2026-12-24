@@ -56,7 +56,8 @@ class CPHElement : public CPhysicsElement,
         flWasEnabledBeforeFreeze = 1 << 3,
         flEnabledOnStep = 1 << 4,
         flFixed = 1 << 5,
-        flAnimated = 1 << 6
+        flAnimated = 1 << 6,
+        flStands = 1 << 7 // the body sleeps and mXFORM is where it stands
     };
 private:
     ////////////////////////////////////////////Interpolation/////////////////////////////////////////////////////////////////////////////////////
@@ -123,7 +124,6 @@ public: //
     void setMassMC(float M, const Fvector& mass_center) override; // aux
     void setDensityMC(float M, const Fvector& mass_center) override; // aux
     void set_local_mass_center(const Fvector& mc) override;
-    void setInertia(const dMass& M); // aux
     void add_Mass(const SBoneShape& shape, const Fmatrix& offset, const Fvector& mass_center, float mass,
         CPHFracture* fracture = nullptr) override; // aux
     void set_BoxMass(const Fobb& box, float mass) override; // aux
@@ -223,6 +223,8 @@ public: //
     void cv2obj_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) override; //
     void cv2bone_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) override; //
     void InterpolateGlobalTransform(Fmatrix* m) override; // called UpdateCL vis influent
+    // mXFORM by the body, unless nothing moved it since.
+    void follow_body();
     void InterpolateGlobalPosition(Fvector* v) override; // aux
     void GetGlobalTransformDynamic(Fmatrix* m) const override; // aux
     IC void InverceLocalForm(Fmatrix&);

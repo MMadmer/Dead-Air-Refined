@@ -223,7 +223,7 @@ void RemapIndices(
     // caches oldIndex --> newIndex conversion
     int* indexCache;
     indexCache = xr_alloc<int>(numVerts);
-    FillMemory(indexCache, sizeof(int) * numVerts, -1);
+    memset(indexCache, -1, sizeof(int) * numVerts);
 
     // loop over primitive groups
     unsigned int indexCtr = 0;

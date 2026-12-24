@@ -17,9 +17,7 @@
 #include "Inventory.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
-#include "inventory_upgrade_manager.h"
-#include "inventory_upgrade.h"
-#include "inventory_upgrade_property.h"
+#include "upgrade_rules.h"
 #include "UIInventoryUtilities.h"
 #include "UIActorMenu.h"
 #include "UIItemInfo.h"
@@ -211,7 +209,8 @@ void CUIInventoryUpgradeWnd::SetCurScheme(const shared_str& id)
             return;
         }
     }
-    VERIFY2(0, make_string("Scheme <%s> does not loaded !", id.c_str()));
+    m_current_scheme = nullptr;
+    Msg("! There is no scheme of upgrades [%s] in %s", id.c_str(), g_inventory_upgrade_xml);
 }
 
 bool CUIInventoryUpgradeWnd::install_item(CInventoryItem& inv_item, bool can_upgrade)
@@ -234,8 +233,9 @@ bool CUIInventoryUpgradeWnd::install_item(CInventoryItem& inv_item, bool can_upg
         return false;
     }
 
-    LPCSTR scheme_name = get_manager().get_item_scheme(inv_item);
-    if (!scheme_name)
+    m_graph = upgrade_graph();
+    const UpgradeGraph::Item* item = m_graph->find_item(inv_item.m_section_id);
+    if (!item)
     {
 #ifdef DEBUG
         Msg("Inventory item <%s> does not contain upgrade scheme.", inv_item.m_section_id.c_str());
@@ -244,30 +244,22 @@ bool CUIInventoryUpgradeWnd::install_item(CInventoryItem& inv_item, bool can_upg
         return false;
     }
 
-    SetCurScheme(scheme_name);
+    SetCurScheme(item->scheme);
+    if (!m_current_scheme)
+        return false;
 
     for (UIUpgrade* ui_item : m_current_scheme->cells)
     {
+        Upgrade_type* upgrade = m_graph->find_cell(*item, ui_item->get_scheme_index());
+        ui_item->init_upgrade(upgrade, inv_item);
+        if (!upgrade)
+            continue;
+
         m_scheme_wnd->AttachChild(ui_item);
         if (m_back && ui_item->m_point)
             m_back->AttachChild(ui_item->m_point);
 
-        LPCSTR upgrade_name = get_manager().get_upgrade_by_index(inv_item, ui_item->get_scheme_index());
-        ui_item->init_upgrade(upgrade_name, inv_item);
-
-        Upgrade_type* upgrade_p = get_manager().get_upgrade(upgrade_name);
-        VERIFY(upgrade_p);
-        for (u8 i = 0; i < inventory::upgrade::max_properties_count; i++)
-        {
-            shared_str prop_name = upgrade_p->get_property_name(i);
-            if (prop_name.size())
-            {
-                [[maybe_unused]] auto prop_p = get_manager().get_property(prop_name);
-                VERIFY(prop_p);
-            }
-        }
-
-        ui_item->set_texture(UIUpgrade::LAYER_ITEM, upgrade_p->icon_name());
+        ui_item->set_texture(UIUpgrade::LAYER_ITEM, upgrade->icon.c_str());
         ui_item->set_texture(UIUpgrade::LAYER_POINT, m_point_textures[UIUpgrade::STATE_ENABLED].c_str()); // default
         ui_item->set_texture(UIUpgrade::LAYER_COLOR, m_cell_textures[UIUpgrade::STATE_ENABLED].c_str()); // default
         ui_item->set_texture(UIUpgrade::LAYER_BORDER, m_border_texture.c_str());
@@ -284,15 +276,14 @@ bool CUIInventoryUpgradeWnd::install_item(CInventoryItem& inv_item, bool can_upg
     return true;
 }
 
-UIUpgrade* CUIInventoryUpgradeWnd::FindUIUpgrade(Upgrade_type const* upgr)
+UIUpgrade* CUIInventoryUpgradeWnd::FindUIUpgrade(Upgrade_type* upgr)
 {
-    if (!m_current_scheme)
+    if (!m_current_scheme || !upgr)
         return nullptr;
 
     for (UIUpgrade* cell : m_current_scheme->cells)
     {
-        Upgrade_type* i_upgr = cell->get_upgrade();
-        if (upgr == i_upgr)
+        if (upgr == cell->get_upgrade())
         {
             return cell;
         }
@@ -300,7 +291,7 @@ UIUpgrade* CUIInventoryUpgradeWnd::FindUIUpgrade(Upgrade_type const* upgr)
     return nullptr;
 }
 
-bool CUIInventoryUpgradeWnd::DBClickOnUIUpgrade(Upgrade_type const* upgr)
+bool CUIInventoryUpgradeWnd::DBClickOnUIUpgrade(Upgrade_type* upgr)
 {
     UpdateAllUpgrades();
     UIUpgrade* uiupgr = FindUIUpgrade(upgr);
@@ -331,7 +322,7 @@ void CUIInventoryUpgradeWnd::AskUsing(LPCSTR text, LPCSTR upgrade_name)
 
 void CUIInventoryUpgradeWnd::OnMesBoxYes()
 {
-    if (get_manager().upgrade_install(*m_inv_item, m_cur_upgrade_id, false))
+    if (upgrades::install(*m_inv_item, m_cur_upgrade_id))
     {
         VERIFY(m_pParentWnd);
         CUIActorMenu* parent_wnd = smart_cast<CUIActorMenu*>(m_pParentWnd);
@@ -353,16 +344,25 @@ void CUIInventoryUpgradeWnd::OnMesBoxYes()
     UpdateAllUpgrades();
 }
 
-void CUIInventoryUpgradeWnd::HighlightHierarchy(shared_str const& upgrade_id)
+void CUIInventoryUpgradeWnd::HighlightHierarchy(Upgrade_type& upgrade)
 {
     UpdateAllUpgrades();
-    get_manager().highlight_hierarchy(*m_inv_item, upgrade_id);
+    if (!m_current_scheme)
+        return;
+    for (Upgrade_type* before : m_graph->path_to(upgrade))
+    {
+        if (UIUpgrade* cell = FindUIUpgrade(before))
+            cell->set_highlight(true);
+    }
 }
 
 void CUIInventoryUpgradeWnd::ResetHighlight()
 {
     UpdateAllUpgrades();
-    get_manager().reset_highlight(*m_inv_item);
+    if (!m_current_scheme)
+        return;
+    for (UIUpgrade* cell : m_current_scheme->cells)
+        cell->set_highlight(false);
 }
 
 void CUIInventoryUpgradeWnd::set_info_cur_upgrade(Upgrade_type* upgrade)
@@ -388,9 +388,4 @@ void CUIInventoryUpgradeWnd::set_info_cur_upgrade(Upgrade_type* upgrade)
             UpdateAllUpgrades();
         }
     }
-}
-
-CUIInventoryUpgradeWnd::Manager_type& CUIInventoryUpgradeWnd::get_manager()
-{
-    return ai().alife().inventory_upgrade_manager();
 }

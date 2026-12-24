@@ -4,13 +4,11 @@
 #include "stdafx.h"
 #include "FontFaces.h"
 
-#include "xrCore/Threading/ThreadUtil.h"
+#include "xrCore/Threading/TaskManager.hpp"
 #include "Include/xrRender/UIRender.h"
 
 #include <atomic>
-#include <condition_variable>
 #include <mutex>
-#include <thread>
 
 namespace
 {
@@ -29,26 +27,21 @@ xr_vector<u8> file_of_font(pcstr path)
 }
 } // namespace
 
-// The thread letters are drawn on, one after the other: a letter takes a millisecond, and no frame waits for one.
+// Draws letters in the background, one after the other: a letter takes a millisecond, and no frame waits for one.
 class LetterBaker
 {
     std::mutex m_lock;
-    std::condition_variable m_work;
     xr_vector<LetterWish> m_waiting; // the last is the next
     xr_vector<DrawnLetter> m_drawn;
-    bool m_stopping{};
+    TaskHandle m_job; // the last that was begun, and whether it still looks for letters
+    bool m_drawing{};
     std::atomic<bool> m_any_drawn{};
-    std::thread m_thread; // the last: it uses all of the above
 
     void Run()
     {
-        Platform::set_thread_priority(Platform::ThreadPriority::below_normal);
         std::unique_lock lock(m_lock);
-        while (true)
+        while (!m_waiting.empty())
         {
-            m_work.wait(lock, [this] { return m_stopping || !m_waiting.empty(); });
-            if (m_stopping)
-                return;
             DrawnLetter drawn{m_waiting.back(), {}};
             m_waiting.pop_back();
             lock.unlock();
@@ -62,31 +55,30 @@ class LetterBaker
             m_drawn.push_back(std::move(drawn));
             m_any_drawn.store(true, std::memory_order_relaxed);
         }
+        m_drawing = false;
     }
 
 public:
-    LetterBaker() : m_thread(Threading::RunThread("Letters", [this] { Run(); })) {}
+    LetterBaker() = default;
     ~LetterBaker()
     {
         {
             std::lock_guard lock(m_lock);
-            m_stopping = true;
+            m_waiting.clear();
         }
-        m_work.notify_one();
-        m_thread.join();
+        TaskScheduler->Wait(m_job);
     }
 
     // `missed`: those of them, or of the ones asked for before, that go first.
     void Ask(const xr_vector<LetterWish>& wanted, const xr_vector<LetterWish>& missed)
     {
-        {
-            std::lock_guard lock(m_lock);
-            m_waiting.insert(m_waiting.begin(), wanted.rbegin(), wanted.rend());
-            for (auto wish = missed.rbegin(); wish != missed.rend(); ++wish)
-                if (const auto it = std::find(m_waiting.begin(), m_waiting.end(), *wish); it != m_waiting.end())
-                    std::rotate(it, it + 1, m_waiting.end());
-        }
-        m_work.notify_one();
+        std::lock_guard lock(m_lock);
+        m_waiting.insert(m_waiting.begin(), wanted.rbegin(), wanted.rend());
+        for (auto wish = missed.rbegin(); wish != missed.rend(); ++wish)
+            if (const auto it = std::find(m_waiting.begin(), m_waiting.end(), *wish); it != m_waiting.end())
+                std::rotate(it, it + 1, m_waiting.end());
+        if (!m_waiting.empty() && !std::exchange(m_drawing, true))
+            m_job = TaskScheduler->AddJob(JobPriority::High, "letters", [this] { Run(); });
     }
 
     void Take(xr_vector<DrawnLetter>& drawn)

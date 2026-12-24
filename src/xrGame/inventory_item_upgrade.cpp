@@ -14,48 +14,32 @@
 #include "Common/object_broker.h"
 
 #include "ai_space.h"
-#include "alife_simulator.h"
-#include "inventory_upgrade_manager.h"
-#include "inventory_upgrade.h"
+#include "upgrade_rules.h"
 #include "Level.h"
 #include "WeaponMagazinedWGrenade.h"
 
 extern int g_normalize_mouse_sens;
 extern int g_normalize_upgrade_mouse_sens;
 
-bool CInventoryItem::has_upgrade_group(const shared_str& upgrade_group_id)
+bool CInventoryItem::has_upgrade_group(const shared_str& upgrade_group_id) const
 {
-    auto it = m_upgrades.cbegin();
-    auto it_e = m_upgrades.cend();
-
-    for (; it != it_e; ++it)
+    const UpgradeGraph& graph = *upgrade_graph();
+    return std::ranges::any_of(m_upgrades, [&](const shared_str& id)
     {
-        inventory::upgrade::Upgrade* upgrade = ai().alife().inventory_upgrade_manager().get_upgrade(*it);
-        if (upgrade->parent_group_id() == upgrade_group_id)
-            return true;
-    }
-    return false;
+        const UpgradeGraph::Upgrade* upgrade = graph.find(id);
+        return upgrade && graph.group(upgrade->group).id == upgrade_group_id;
+    });
 }
 
-bool CInventoryItem::has_upgrade_group_by_upgrade_id(const shared_str& upgrade_id)
+bool CInventoryItem::has_upgrade_group_by_upgrade_id(const shared_str& upgrade_id) const
 {
-    inventory::upgrade::Upgrade* upgrade = ai().alife().inventory_upgrade_manager().get_upgrade(upgrade_id);
-
-    if (!upgrade)
-    {
-        return false;
-    }
-
-    return has_upgrade_group(upgrade->parent_group_id());
+    const UpgradeGraph::Upgrade* upgrade = upgrade_graph()->find(upgrade_id);
+    return upgrade && upgrade_graph()->has_group(m_upgrades, upgrade->group);
 }
 
-bool CInventoryItem::has_upgrade(const shared_str& upgrade_id)
+bool CInventoryItem::has_upgrade(const shared_str& upgrade_id) const
 {
-    if (m_section_id == upgrade_id)
-    {
-        return true;
-    }
-    return (std::find(m_upgrades.begin(), m_upgrades.end(), upgrade_id) != m_upgrades.end());
+    return m_section_id == upgrade_id || std::ranges::find(m_upgrades, upgrade_id) != m_upgrades.end();
 }
 
 void CInventoryItem::add_upgrade(const shared_str& upgrade_id, bool loading)
@@ -73,32 +57,17 @@ void CInventoryItem::add_upgrade(const shared_str& upgrade_id, bool loading)
 
 bool CInventoryItem::get_upgrades_str(string2048& res) const
 {
-    int prop_count = 0;
     res[0] = 0;
-    auto ib = m_upgrades.cbegin();
-    auto ie = m_upgrades.cend();
-    inventory::upgrade::Upgrade* upgr;
-    for (; ib != ie; ++ib)
+    for (const shared_str& id : m_upgrades)
     {
-        upgr = ai().alife().inventory_upgrade_manager().get_upgrade(*ib);
-        if (!upgr)
-        {
+        const UpgradeGraph::Upgrade* upgrade = upgrade_graph()->find(id);
+        if (!upgrade)
             continue;
-        }
-
-        LPCSTR upgr_section = upgr->section();
-        if (prop_count > 0)
-        {
-            xr_strcat(res, sizeof(res), ", ");
-        }
-        xr_strcat(res, sizeof(res), upgr_section);
-        ++prop_count;
+        if (res[0])
+            xr_strcat(res, ", ");
+        xr_strcat(res, upgrade->section.c_str());
     }
-    if (prop_count > 0)
-    {
-        return true;
-    }
-    return false;
+    return res[0] != 0;
 }
 
 bool CInventoryItem::equal_upgrades(Upgrades_type const& other_upgrades) const
@@ -132,20 +101,6 @@ bool CInventoryItem::equal_upgrades(Upgrades_type const& other_upgrades) const
     return true;
 }
 
-#ifdef DEBUG
-void CInventoryItem::log_upgrades()
-{
-    Msg("* all upgrades of item = %s", m_section_id.c_str());
-    auto ib = m_upgrades.cbegin();
-    auto ie = m_upgrades.cend();
-    for (; ib != ie; ++ib)
-    {
-        Msg("    %s", (*ib).c_str());
-    }
-    Msg("* finish - upgrades of item = %s", m_section_id.c_str());
-}
-#endif // DEBUG
-
 void CInventoryItem::net_Spawn_install_upgrades(CSE_Abstract* DC) // net_Spawn
 {
     if (!ai().get_alife())
@@ -159,16 +114,9 @@ void CInventoryItem::net_Spawn_install_upgrades(CSE_Abstract* DC) // net_Spawn
         return;
     }
 
-    Upgrades_type saved_upgrades = pSE_InventoryItem->m_upgrades;
-
+    const Upgrades_type saved_upgrades = pSE_InventoryItem->m_upgrades;
     m_upgrades.clear();
-
-    ai().alife().inventory_upgrade_manager().init_install(*this); // from pSettings
-
-    for (const auto& upgrade : saved_upgrades)
-    {
-        ai().alife().inventory_upgrade_manager().upgrade_install(*this, upgrade.c_str(), true);
-    }
+    upgrades::restore(*this, saved_upgrades);
 }
 
 bool CInventoryItem::install_upgrade(LPCSTR section)
@@ -232,10 +180,12 @@ bool CInventoryItem::install_upgrade_impl(LPCSTR section, bool test)
     result2 = process_if_exists_set(section, "immunities_sect", &CInifile::r_string, str, test);
     if (result2 && !test)
         CHitImmunity::LoadImmunities(str, pSettings);
+    result |= result2;
 
     result2 = process_if_exists_set(section, "immunities_sect_add", &CInifile::r_string, str, test);
     if (result2 && !test)
         CHitImmunity::AddImmunities(str, pSettings);
+    result |= result2;
 
     return result;
 }

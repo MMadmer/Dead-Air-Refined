@@ -102,6 +102,8 @@ struct WindDrive
     float direction{}; // wind_direction of the keys, radians in the engine's convention (Fvector::setHP)
     float rain_density{};
     float climate_ms{-1.f}; // the climate's mean speed at 10 m; negative when the climate does not rule
+    float storm_ms{}; // of a storm that goes over the level, at 10 m; the least there is while it blows
+    Fvector2 storm_way{0.f, 1.f}; // and where it blows to, x and z of the world
     shared_str cycle; // the weather cycle's name: its profile is looked up by it
 };
 

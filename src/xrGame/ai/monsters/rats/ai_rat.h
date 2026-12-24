@@ -76,6 +76,7 @@ public:
 
     void set_previous_query_time();
     void set_dir();
+    void number_pack(const Fvector& place);
     void set_dir_m();
     void set_sp_dir();
     void set_way_point();
@@ -327,21 +328,6 @@ public:
     IC bool bfCheckIfSoundFrightful();
     IC bool bfCheckIfOutsideAIMap(Fvector& tTemp1);
 
-    //////////////////////////
-    // FSM STATES
-    //////////////////////////
-    void Death();
-    void FreeHuntingActive();
-    void FreeHuntingPassive();
-    void AttackFire();
-    void AttackRun();
-    void UnderFire();
-    void Retreat();
-    void Pursuit();
-    void FreeRecoil();
-    void ReturnHome();
-    void EatCorpse();
-    void test_movement();
     void init();
 
 public:
@@ -367,6 +353,7 @@ public:
     bool renderable_ShadowGenerate() override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
+    void ChangeTeam(int team, int squad, int group) override;
     void net_Export(NET_Packet& P) override;
     void HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element) override;
     void Die(IGameObject* who) override;

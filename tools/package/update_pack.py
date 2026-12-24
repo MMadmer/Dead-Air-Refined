@@ -42,6 +42,8 @@ CHUNK_ROW = struct.Struct("<II16s")
 CHUNK_MAP_HEAD = struct.Struct("<8s4I32sQQ")
 IMAGE_STREAMS = 6
 LEVEL = 22
+# The client unpacks a whole file as it reads it, in the window its decoder allows by itself.
+STREAM_WINDOW = 27
 # What the client makes in memory whole (UpdatePack::MaximumFile).
 MAXIMUM_FILE = 512 * 1024 * 1024
 # A smaller file is taken whole rather than looked at chunk by chunk.
@@ -54,8 +56,8 @@ TOOL = ROOT / "bin" / "x64" / "Release" / "GrizzlyDelta.exe"
 
 
 def compressor(size, dictionary=b""):
-    """A compressor whose window covers the whole input and its dictionary."""
-    window = min(max((size + len(dictionary)).bit_length(), 10), 31)
+    """A compressor whose window covers the whole input and its dictionary; without one it is what a stream may have."""
+    window = min(max((size + len(dictionary)).bit_length(), 10), 31 if dictionary else STREAM_WINDOW)
     parameters = zstandard.ZstdCompressionParameters.from_level(
         LEVEL, source_size=size, dict_size=len(dictionary), window_log=window, enable_ldm=window >= 24,
         write_checksum=1, write_content_size=1, write_dict_id=0)

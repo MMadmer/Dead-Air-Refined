@@ -33,7 +33,6 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Common/LevelStructure.hpp"
 #include "xrCommon/xr_hash_map.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 
@@ -201,7 +200,7 @@ bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, 
     if (init && bytes != desc.ByteWidth)
     {
         padded.assign(desc.ByteWidth, 0);
-        CopyMemory(padded.data(), init, bytes);
+        memcpy(padded.data(), init, bytes);
         data.pSysMem = padded.data();
     }
     if (FAILED(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
@@ -729,9 +728,9 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                     {
                         const u8* rec = data + size_t(P.vbase + v) * stride;
                         Fvector q;
-                        CopyMemory(&q, rec + pos_off, sizeof(q));
+                        memcpy(&q, rec + pos_off, sizeof(q));
                         s16 tc[2];
-                        CopyMemory(tc, rec + tc_off, sizeof(tc));
+                        memcpy(tc, rec + tc_off, sizeof(tc));
                         struct
                         {
                             s32 p[3];
@@ -990,7 +989,7 @@ void frame_record_fill(Population& P, u32 i, u32 slot)
 {
     const Instance& I = P.instances[i];
     u32 rec[kInstRec / 4]{};
-    CopyMemory(rec, I.row, sizeof(I.row));
+    memcpy(rec, I.row, sizeof(I.row));
     const u32 flags = (I.dead ? kInstDead : 0u) | (I.bush ? 0u : kInstTree) | (I.red ? kInstRed : 0u);
     rec[12] = I.species | (flags << 8) | (u32(u8(I.pheno)) << 16) | (u32(I.lead) << 24);
     rec[13] = P.templates[I.tmpl].axis_first;
@@ -1016,7 +1015,7 @@ void frame_record_fill(Population& P, u32 i, u32 slot)
     rec[24] = ~0u;
     // (A tree's wind motors: r3\da_shrub_common.h shrub_inst motors.)
     rec[27] = motor_mask(I, 0) | motor_mask(I, 1);
-    CopyMemory(g.inst_records.data() + size_t(slot) * kInstRec, rec, kInstRec);
+    memcpy(g.inst_records.data() + size_t(slot) * kInstRec, rec, kInstRec);
 }
 } // namespace
 
@@ -1062,7 +1061,7 @@ bool bend_record(const Population& P, u32 r, float d, u32 cap)
     if (g.bend_n + n > cap || g.bend_jobs.size() / 4 + (n + kBendRun - 1) / kBendRun > kMaxBendJobs)
         return false;
     const u32 words[3] = {g.bend_n, n, std::bit_cast<u32>(detail)};
-    CopyMemory(g.inst_records.data() + size_t(r) * kInstRec + 24 * 4, words, sizeof(words));
+    memcpy(g.inst_records.data() + size_t(r) * kInstRec + 24 * 4, words, sizeof(words));
     for (u32 a = 0; a < n; a += kBendRun)
         g.bend_jobs.insert(g.bend_jobs.end(), {r, a, std::min(kBendRun, n - a), 0u});
     g.bend_n += n;
@@ -1118,8 +1117,7 @@ bool walk_fits(const Population& P, bool cascades)
 
 void walk_parallel(Population& P, bool cascades)
 {
-    xr_parallel_for(TaskRange<u32>(0, kFrameSinks, 1), [&](const TaskRange<u32>& range) {
-        const Prof::Zone zone("vegetation: walk");
+    xr_parallel_for("vegetation: walk", TaskRange<u32>(0, kFrameSinks, 1), [&](const TaskRange<u32>& range) {
         for (u32 k = range.begin(); k != range.end(); ++k)
         {
             const u64 n = cascades ? P.cascade_order.size() : P.view_order.size();
@@ -1154,7 +1152,7 @@ void walk_parallel(Population& P, bool cascades)
     else
         for (const auto& [d, i] : P.view_order)
             take(i);
-    xr_parallel_for(TaskRange<size_t>(0, fresh.size()), [&P](const TaskRange<size_t>& range) {
+    xr_parallel_for("vegetation: records", TaskRange<size_t>(0, fresh.size()), [&P](const TaskRange<size_t>& range) {
         for (size_t q = range.begin(); q != range.end(); ++q)
             frame_record_fill(P, fresh[q], P.frame_slot[fresh[q]]);
     });
@@ -1425,7 +1423,7 @@ constexpr pcstr kTextureFiles[] = {"da\\shrub_leaf_d", "da\\shrub_leaf_n", "da\\
 bool shaders_present()
 {
     for (pcstr file : kShaderFiles)
-        if (!da_async_shader_exists(file))
+        if (!shader_file_exists(file))
             return false;
     for (pcstr file : kTextureFiles)
     {
@@ -1620,7 +1618,7 @@ void da_veg_apply_switch()
 namespace
 {
 // The frame's pick on a worker (da_veg_frame_begin), joined by da_veg_frame_prepare.
-Task* g_frame_task = nullptr;
+TaskHandle g_frame_task;
 
 void frame_pick()
 {
@@ -1639,17 +1637,14 @@ void da_veg_frame_begin()
         return;
     // It reads the camera, the environment, the occlusion raster and the sun's and rain's decisions, and writes only
     // the vegetation's own frame: the main view's walk beside it touches none of that.
-    g_frame_task = &TaskScheduler->AddTask([] {
-        const Prof::Zone zone("vegetation: choose");
-        frame_pick();
-    });
+    g_frame_task = TaskScheduler->AddTask("vegetation: choose", [] { frame_pick(); });
 }
 
 void da_veg_frame_prepare(CBackend& cmd)
 {
     const u64 t0 = CPU::QPC();
-    if (Task* task = std::exchange(g_frame_task, nullptr))
-        TaskScheduler->Wait(*task);
+    if (const TaskHandle task = std::exchange(g_frame_task, {}))
+        TaskScheduler->Wait(task);
     else if (da_veg_active())
         frame_pick();
     g_wait_ticks.fetch_add(CPU::QPC() - t0, std::memory_order_relaxed);

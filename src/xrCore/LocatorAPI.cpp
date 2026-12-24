@@ -11,7 +11,9 @@
 #include "Hitches.h"
 #include "Crypto/trivial_encryptor.h"
 #include "DiskFiles.h"
+#include "Debug/CrashReport.h"
 #include "Platform/System.h"
+#include "Threading/TaskManager.hpp"
 
 #include <deque>
 #include <mutex>
@@ -267,38 +269,21 @@ const CLocatorAPI::file* CLocatorAPI::Register(
 void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
 {
     // Create base path
-    string_path fs_entry_point;
+    xr_string fs_entry_point;
+    if (FS_Path* root = nullptr; get_path("$fs_root$", &root))
+        fs_entry_point = root->m_Path;
+
     bool shouldDecrypt = false;
-    fs_entry_point[0] = 0;
+    pcstr folder = "gamedata" DELIMITER;
     if (A.header)
     {
-        shared_str read_path = A.header->r_string("header", "entry_point");
-        if (0 == xr_stricmp(read_path.c_str(), "gamedata"))
+        const pcstr place = A.header->r_string("header", "entry_point");
+        if (place && xr_stricmp(place, "gamedata"))
         {
-            read_path = "$fs_root$";
-            FS_Path* root = nullptr;
-            if (get_path(read_path.c_str(), &root))
-            {
-                xr_strcpy(fs_entry_point, sizeof fs_entry_point, root->m_Path);
-            }
-            xr_strcat(fs_entry_point, "gamedata" DELIMITER);
-        }
-        else
-        {
-            string256 alias_name;
-            alias_name[0] = 0;
-            R_ASSERT2(*read_path.c_str() == '$', read_path.c_str());
-
-            int count = sscanf(read_path.c_str(), "%[^\\]s", alias_name);
-            R_ASSERT2(count == 1, read_path.c_str());
-
-            FS_Path* root = nullptr;
-            if (get_path("$fs_root$", &root))
-            {
-                // R_ASSERT3 (root, "path not found ", alias_name);
-                xr_strcpy(fs_entry_point, sizeof fs_entry_point, root->m_Path);
-            }
-            xr_strcat(fs_entry_point, sizeof fs_entry_point, read_path.c_str() + xr_strlen(alias_name) + 1);
+            // Whatever the alias is, the folder after it is one of the game's.
+            R_ASSERT2(*place == '$', place);
+            const pcstr alias_end = strchr(place, '\\');
+            folder = alias_end ? alias_end + 1 : "";
         }
     }
     else
@@ -310,15 +295,10 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
             Msg("Assuming that [%s] is encrypted ShoC archive", A.path.c_str());
             shouldDecrypt = true;
         }
-        FS_Path* root = nullptr;
-        if (get_path("$fs_root$", &root))
-        {
-            xr_strcpy(fs_entry_point, sizeof fs_entry_point, root->m_Path);
-        }
-        xr_strcat(fs_entry_point, "gamedata" DELIMITER);
     }
+    fs_entry_point += folder;
     if (entrypoint)
-        xr_strcpy(fs_entry_point, sizeof fs_entry_point, entrypoint);
+        fs_entry_point = entrypoint;
 
     // Read FileSystem
     A.open();
@@ -350,9 +330,13 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
 
     for (const VfsIndexEntry& entry : entries)
     {
-        string_path full;
-        strconcat(full, fs_entry_point, entry.name.data());
-        Register(full, A.vfs_idx, entry.crc, entry.ptr, entry.sizeReal, entry.sizeCompressed, A.modif);
+        const xr_string full = fs_entry_point + entry.name.data();
+        if (full.size() >= sizeof(string_path))
+        {
+            Msg("! '%s': the name of a file is too long: %s", A.path.c_str(), entry.name.data());
+            continue;
+        }
+        Register(full.c_str(), A.vfs_idx, entry.crc, entry.ptr, entry.sizeReal, entry.sizeCompressed, A.modif);
     }
     if (cache)
         r_close(cache);
@@ -376,10 +360,9 @@ void CLocatorAPI::forget_archive_pages() const
     for (const archive& A : m_archives)
         if (A.file)
             views.emplace_back(A.file.data(), A.file.size());
-    // A tenth of a second for every gigabyte read, so a thread of its own does it. An archive closed meanwhile is an
-    // address nothing lies at, which is refused.
-    Threading::SpawnThread("Archive pages", [views = std::move(views)] {
-        Platform::set_thread_priority(Platform::ThreadPriority::lowest);
+    // A tenth of a second for every gigabyte read, so nobody waits for it. An archive closed meanwhile is an address
+    // nothing lies at, which is refused.
+    TaskScheduler->AddJob(JobPriority::Low, "archive pages", [views = std::move(views)] {
         for (const auto& [base, size] : views)
             Platform::forget_mapped_pages(base, size);
     });
@@ -537,6 +520,7 @@ void CLocatorAPI::ProcessArchive(pcstr _path, size_t size)
         LoadArchive(A);
     else
         A.close();
+    CrashReporter::NoteArchive(A.path.c_str(), A.size, A.modif);
 }
 
 void CLocatorAPI::unload_archive(CLocatorAPI::archive& A)
@@ -691,6 +675,7 @@ void CLocatorAPI::_initialize(pcstr fs_name)
 
     // Before a single archive is opened: this decides which content bundles may be mounted.
     ContentPin::Load(Core.ApplicationPath);
+    CrashReporter::SetContent(ContentPin::MetaDirectory(), ContentPin::ManifestLoaded());
 
     // scan root directory
     string4096 buf;
@@ -1079,6 +1064,14 @@ IReader* CLocatorAPI::file_from_archive(pcstr fname, const file& desc)
     const u8* const source = A.file.data() + desc.ptr;
     if (desc.size_real == desc.size_compressed)
         return xr_new<IReader>(const_cast<u8*>(source), desc.size_real);
+
+    // No byte of a packed file stands for more than this.
+    constexpr size_t most = 256;
+    if (desc.size_real / most > desc.size_compressed)
+    {
+        Msg("! '%s' of the archive '%s' cannot be %u bytes long", fname, A.path.c_str(), desc.size_real);
+        return nullptr;
+    }
 
     u8* dest = xr_alloc<u8>(desc.size_real);
     const size_t decompressedSize = rtc_decompress(dest, desc.size_real, source, desc.size_compressed);
@@ -1476,6 +1469,8 @@ CLocatorAPI::archive_file_header::archive_file_header(IReader& reader)
     {
         name[0] = 0;
         ptr = 0;
+        constexpr size_t read = ELEMENTS_SIZE - sizeof(ptr);
+        reader.advance(size > read ? size - read : 0);
         return;
     }
 

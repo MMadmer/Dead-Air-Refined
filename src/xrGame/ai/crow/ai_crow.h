@@ -7,6 +7,7 @@
 #define __XRAY_AI_CROW__
 
 #include "entity_alive.h"
+#include "flight_route.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 
 class CMotionDef;
@@ -98,6 +99,10 @@ protected:
     // variables
     float fGoalChangeTime;
     float fIdleSoundTime;
+
+    CFlightRoute m_route;
+    CFlightRoute::Place FlightPlace() const;
+    float TurnRadius() const;
 
     //
     bool bPlayDeathIdle;

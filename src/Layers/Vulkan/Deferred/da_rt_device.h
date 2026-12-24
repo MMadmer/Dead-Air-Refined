@@ -50,7 +50,7 @@ struct DaRtTier
     float skinned_radius; // characters in the scene
     u32 skinned_max; // of them, the nearest
     u32 blas_per_frame; // new moving-object structures built per frame
-    u32 refl_steps; // screen-space steps of a reflection ray before its traced hit, at most
+    u32 refl_looks; // looks of a reflection ray into the depth and its pyramid (r3\da_march.h) before its traced hit, at most
     bool gloss; // glossy surfaces reflect the traced world (raytracing.md 3.9), else the sky's cube
     // raytracing.md 3.10-3.12
     u32 sun_rays; // shadow rays a pixel toward the sun's disc

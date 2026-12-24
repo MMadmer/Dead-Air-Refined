@@ -19,7 +19,6 @@ enum EObjectAction : u32;
 class CAI_Stalker;
 class CWeapon;
 class CMissile;
-class CFoodItem;
 class CObjectHandlerPlanner;
 
 class CObjectHandler : public CInventoryOwner

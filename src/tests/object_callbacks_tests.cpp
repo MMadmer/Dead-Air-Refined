@@ -38,7 +38,7 @@ struct Machine
         luaL_openlibs(L);
         luabind::open(L);
         lua_pushcfunction(L, [](lua_State* L) {
-            asked->slot(GameObject::ECallbackType(lua_tointeger(L, 1))).set(function(L, lua_tostring(L, 2)));
+            asked->slot(GameObject::ECallbackType(lua_tointeger(L, 1))).set(global(L, lua_tostring(L, 2)));
             return 0;
         });
         lua_setglobal(L, "listen");
@@ -55,14 +55,14 @@ struct Machine
     }
     ~Machine() { lua_close(L); }
 
-    static luabind::object function(lua_State* L, pcstr name)
+    static luabind::object global(lua_State* L, pcstr name)
     {
         lua_getglobal(L, name);
         luabind::object value(luabind::from_stack(L, -1));
         lua_pop(L, 1);
         return value;
     }
-    luabind::object function(pcstr name) const { return function(L, name); }
+    luabind::object function(pcstr name) const { return global(L, name); }
 
     std::string log() const
     {

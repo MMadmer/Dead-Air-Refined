@@ -21,10 +21,14 @@
 #include "xrUICore/ui_defs.h"
 
 #include "step_manager.h"
+#include "Common/world/BodyFrame.h"
+#include "player/Gait.h"
+#include "player/LandingRoll.h"
+#include "player/PlayerMovement.h"
 
 using namespace ACTOR_DEFS;
 
-class CInfoPortion;
+struct InfoDefinition;
 struct GAME_NEWS_DATA;
 class CActorCondition;
 class CCustomOutfit;
@@ -69,6 +73,7 @@ class SndShockEffector;
 class CActorFollowerMngr;
 
 struct CameraRecoil;
+struct LedgeSearch;
 class CCameraShotEffector;
 class CActorInputHandler;
 
@@ -152,8 +157,7 @@ public:
 #endif
 
 protected:
-    virtual void AddEncyclopediaArticle(const CInfoPortion* info_portion) const;
-    virtual void AddGameTask(const CInfoPortion* info_portion) const;
+    void LearnArticles(const InfoDefinition& info) const;
 
     struct SDefNewsMsg
     {
@@ -244,7 +248,6 @@ protected:
     xr_vector<const CArtefact*> m_ArtefactsOnBelt;
 protected:
     // Death
-    float m_hit_slowmo;
     float m_hit_probability;
     s8 m_block_sprint_counter;
 
@@ -253,9 +256,6 @@ protected:
     xr_vector<ref_sound> sndHit[ALife::eHitTypeMax];
     ref_sound sndDie[SND_DIE_COUNT];
 
-    float m_fLandingTime{};
-    float m_fJumpTime{};
-    float m_fFallTime;
     float m_fCamHeightFactor;
 
     // Dropping
@@ -439,67 +439,65 @@ protected:
     // Motions (передвижения актрера)
     //////////////////////////////////////////////////////////////////////////
 public:
-    void g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Jump, float dt);
-    void g_cl_ValidateMState(float dt, u32 mstate_wf);
+    // An update of the body: the movement is planned, the physics step goes by the plan (g_Physics), what has become of
+    // it is settled. `wish` is what is asked for, as bits of EMoveCommand.
+    void PlanMovement(u32 wish, Fvector& accel, float& jump, float dt);
+    void SettleMovement(u32 wish, float dt);
     void g_cl_Orientate(u32 mstate_rl, float dt);
     // The torso looks where the camera does.
     void LookWithCamera();
-    void g_sv_Orientate(u32 mstate_rl, float dt);
     void g_Orientate(u32 mstate_rl, float dt);
     bool g_LadderOrient();
     // How far the player leans out right now: -1 full left .. 1 full right (the head roll).
     float LookoutFactor() const;
     void UpdateMotionIcon(u32 mstate_rl);
 
-    bool CanAccelerate();
-    bool CanJump();
-    bool CanMove();
     float CameraHeight();
     // Alex ADD: for smooth crouch fix
     float CurrentHeight;
-    bool CanSprint();
-    bool CanRun();
     void StopAnyMove();
 
-    bool AnyAction() { return (mstate_real & mcAnyAction) != 0; };
-    bool AnyMove() { return (mstate_real & mcAnyMove) != 0; };
-    bool is_jump();
-    u32 MovingState() const { return mstate_real; }
-
-    [[nodiscard]]
-    u32 GetBodyState() const { return mstate_real; }
-    void SetBodyState(const u32 state) { mstate_real = state; }
+    // The movement as bits of EMoveCommand.
+    u32 MovingState() const { return m_movement.Bits(); }
+    bool AnyMove() const { return MovingState() & mcAnyMove; }
+    bool is_jump() const;
 
     [[nodiscard]]
     u32 GetWishfulBodyState() const;
-    void SetWishfulBodyState(const u32 state) { mstate_wishful = state; }
+
+    // The ledge before him.
+    bool FindLedge(LedgeSearch& search);
+    // Whoever begins a climb places the body until its end; one that forgets it lets him fall after half a second. False:
+    // he cannot climb now, or does not any more.
+    bool BeginClimb();
+    bool ClimbTo(const Fvector& feet);
+    bool EndClimb();
+    bool EndClimb(const Fvector& feet);
+    bool IsClimbing() const { return m_movement.Climbs(); }
 
 protected:
-    u32 mstate_wishful;
-    u32 mstate_old;
-    u32 mstate_real;
+    PlayerMovement m_movement;
 
-    BOOL m_bJumpKeyPressed;
+    MoveSense SenseMovement(u32 wish);
+    GaitLoad Burden(u32 state) const;
+    // The view he walks by: the free one looks round without him.
+    CCameraBase& LookCamera() { return *(eacFreeLook == cam_active ? cam_FirstEye() : cam_Active()); }
+    BodyFrame WalkFrame();
+    void AnswerMovement(u32 news);
+    // The view gives a start with the first step of a new way.
+    void ShakeStep(u32 begun, float scale);
 
-public:
-    // Landing roll (see MODDING.md, "Landing roll"): jump held on touchdown turns a survivable
-    // fall into a forward tumble that takes part of the impact. Nothing here is saved.
-    struct SFallRoll
+    // What was in the hands when they were needed for something else.
+    struct StowedHands
     {
-        bool active{};
-        float time{};
-        float duration{1.2f};
-        float damage_reduction{0.43f}; // share of the stock loss the roll takes off, above the threshold
-        float threshold_raise{0.375f}; // share by which the no-damage landing speed grows
-        float speed_start{2.6f};
-        float speed_end{1.0f};
-        float yaw_sens{0.25f};
-        u16 item_id{u16(-1)};
-        u16 item_slot{NO_ACTIVE_SLOT};
-        u16 detector_id{u16(-1)};
-        int restore_frames{-1};
-    };
-    SFallRoll m_fall_roll;
+        u16 item{u16(-1)};
+        u16 slot{NO_ACTIVE_SLOT};
+        u16 detector{u16(-1)};
+        u8 draw_in{}; // updates until the item is drawn
+    } m_stowed;
+    void StowHands();
+    void ReturnHands();
+    void DrawStowed();
 
 public:
     // The actor in water (DESIGN2 section 4). The depth itself belongs to the movement
@@ -511,52 +509,23 @@ protected:
     float m_water_drops{};
     float m_water_drops_pushed{};
 
-public:
+    LandingRoll m_landing_roll;
     ref_sound m_fall_roll_snd;
     shared_str m_fall_roll_snd_name;
-    bool IsFallRolling() const { return m_fall_roll.active; }
-    bool FallRollAllowsCommand(int cmd) const;
-    float FallRollHealthLost(float contact_speed) const;
-    // debug = the fall_roll_test console command: the roll starts without a landing and the
-    // log gets one line about the sound, so the tumble can be checked on a rig that cannot jump.
-    void StartFallRoll(bool debug = false);
-    void UpdateFallRoll(float dt);
-    void EndFallRoll();
-
-protected:
 
 public:
-    float m_fWalkAccel;
-    float m_fJumpSpeed;
-    float m_fRunFactor;
-    float m_fRunBackFactor;
-    float m_fWalkBackFactor;
-    float m_fCrouchFactor;
-    float m_fClimbFactor;
-    float m_fSprintFactor;
-    float SprintMovementFactor(
-        float activeItemWeight, float weaponWeight, float outfitWeight, float runFactor) const;
+    // Jump held on touchdown turns a survivable fall into a forward tumble that takes part of the impact (MODDING.md,
+    // "Landing roll"). Nothing of it is saved.
+    bool IsFallRolling() const { return m_movement.Rolls(); }
+    bool FallRollAllowsCommand(int cmd) const;
+    // debug = the fall_roll_test console command: the roll starts without a landing and the
+    // log gets one line about the sound, so the tumble can be checked on a rig that cannot jump.
+    bool StartFallRoll(bool debug = false);
 
-    // Movement math that used to be hardcoded; see actor.ltx keys sprint_weight_divisor,
-    // sprint_weight_penalty_max, sprint_gear_penalty_max, sprint_koef_min,
-    // overweight_slowdown_rate, overweight_slowdown_max, overweight_speed_min.
-    struct MovementTuning
-    {
-        float legacy_weight_divisor{ 10.f };
-        float legacy_penalty_cap{ 0.5f };
-        float gear_penalty_cap{ 1.5f };
-        float sprint_floor{ 0.3f };
-        float overweight_rate{ 0.0015f };
-        float overweight_cap{ 1.0f };
-        float overweight_speed_floor{ 0.3f };
-    };
-    MovementTuning GetMovementTuning() const;
+    GaitSpeeds m_gait;
     float m_fBreath{0.2f};
     float m_fRecoilCoeff{1.0f};
     float m_fZoomInertion{};
-
-    float m_fWalk_StrafeFactor;
-    float m_fRun_StrafeFactor;
 
 public:
     Fvector GetMovementSpeed() { return NET_SavedAccel; };
@@ -597,14 +566,12 @@ private:
     // Without a body, along the view; `way` is to the right, up and forward.
     void Fly(const Fvector& way);
 
-    float GamepadPace() const;
     void UpdateGamepad(float dt);
 
     PlayerCommand m_command;
     CGamepadLook m_gamepad_look;
     CAimAssist m_aim_assist;
     float m_look_push{}, m_walk_push{}; // of the sticks in this frame, 0..1
-    bool m_gamepad_low_crouch{};
 
     struct controller_feedback
     {
@@ -722,7 +689,7 @@ public:
     virtual bool human_being() const { return true; }
     virtual shared_str GetDefaultVisualOutfit() const { return m_DefaultVisualOutfit; };
     virtual void SetDefaultVisualOutfit(shared_str DefaultOutfit) { m_DefaultVisualOutfit = DefaultOutfit; };
-    virtual void UpdateAnimation() { g_SetAnimation(mstate_real); };
+    virtual void UpdateAnimation() { g_SetAnimation(MovingState()); };
     virtual void ChangeVisual(shared_str NewVisual);
     virtual void OnChangeVisual();
 
@@ -862,17 +829,12 @@ public:
     void set_inventory_disabled(bool is_disabled) { m_inventory_disabled = is_disabled; }
     bool inventory_disabled() const { return m_inventory_disabled; }
 private:
-    void set_state_box(u32 mstate);
-
-private:
     bool m_disabled_hitmarks;
     bool m_inventory_disabled;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
 };
-
-extern bool isActorAccelerated(u32 mstate, bool ZoomMode);
 
 IC CActorCondition& CActor::conditions() const
 {
@@ -884,4 +846,3 @@ extern Fvector g_start_position;
 extern int g_start_game_vertex_id;
 extern CActor* g_actor;
 CActor* Actor();
-extern const float s_fFallTime;

@@ -136,15 +136,5 @@ IC CRestrictedObject& CPathManagerTemplate::object() const
     return (*m_object);
 }
 
-TEMPLATE_SPECIALIZATION
-IC void CPathManagerTemplate::reset() { m_failed = false; }
-TEMPLATE_SPECIALIZATION
-IC void CPathManagerTemplate::invalidate_failed_info()
-{
-    reset();
-    m_failed_start_vertex_id = u32(-1);
-    m_failed_dest_vertex_id = u32(-1);
-}
-
 #undef CPathManagerTemplate
 #undef TEMPLATE_SPECIALIZATION

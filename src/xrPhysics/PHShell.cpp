@@ -475,12 +475,6 @@ void CPHShell::SmoothElementsInertia(float k)
     }
 }
 
-void CPHShell::setEquelInertiaForEls(const dMass& M)
-{
-    for (auto& it : elements)
-        it->setInertia(M);
-}
-
 static BONE_P_MAP* spGetingMap = nullptr;
 void CPHShell::build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map)
 {
@@ -870,9 +864,8 @@ void CPHShell::UpdateRoot()
 Fmatrix& CPHShell::get_animation_root_matrix(Fmatrix& m) { return m; }
 void CPHShell::InterpolateGlobalTransform(Fmatrix* m)
 {
-
     for (auto& it : elements)
-        it->InterpolateGlobalTransform(&it->mXFORM);
+        it->follow_body();
 
     m->set(root_element().mXFORM);
 
@@ -1233,10 +1226,6 @@ void CPHShell::add_BoneContactCallback(u16 bone_id, ObjectContactCallbackFun* ca
         }
 }
 
-void CPHShell::PureStep(float step)
-{
-    CPHObject::step(step);
-}
 void CPHShell::CollideAll()
 {
     CPHObject::Collide();
