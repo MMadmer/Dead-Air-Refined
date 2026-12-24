@@ -41,6 +41,8 @@ class Chassis final : public ObjectPart, public SaveComponents::State, private C
     void read();
     bool stands() const; // on the movers: its body is still the one they were made for
     void turn_steering_wheel(float seconds);
+    // Whoever minds a body in the world - the grass, the snow, the water - hears of it while it moves.
+    void tell_presence() const;
 
     void PhTune(float step) override;
     void PhDataUpdate(float) override {}

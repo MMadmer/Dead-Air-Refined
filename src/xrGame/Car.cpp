@@ -26,7 +26,6 @@
 #include "CharacterPhysicsSupport.h"
 #include "car_memory.h"
 #include "xrPhysics/IPHWorld.h"
-#include "presence.h"
 BONE_P_MAP CCar::bone_map = BONE_P_MAP();
 
 CCar::CCar() : SeatHost(*part<Parts::Seats>())
@@ -264,19 +263,6 @@ void CCar::UpdateCL()
 void CCar::VisualUpdate()
 {
     m_pPhysicsShell->InterpolateGlobalTransform(&XFORM());
-    if (m_pPhysicsShell->isEnabled())
-    {
-        const Fbox& box = BoundingBox();
-        const Fvector middle = Fvector().add(box.vMin, box.vMax).mul(0.5f);
-        Presence body{.object = ID(),
-            .kind = Presence::Kind::Vehicle,
-            .mass = m_pPhysicsShell->getMass(),
-            .breadth = 0.5f * std::min(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z),
-            .press = 1.15f};
-        XFORM().transform_tiny(body.place, {middle.x, box.vMin.y, middle.z});
-        presence::tell(body);
-    }
-
     UpdateExhausts();
 }
 

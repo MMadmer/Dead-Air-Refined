@@ -8,6 +8,7 @@
 #include "GameObject.h"
 #include "Include/xrRender/Kinematics.h"
 #include "PhysicsShellHolder.h"
+#include "presence.h"
 #include "vehicles/EngineSound.h"
 #include "vehicles/WheelMover.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -193,8 +194,26 @@ void Chassis::turn_steering_wheel(const float seconds)
     PKinematics(object().Visual())->SetLayer(m_wheel_turn, Fmatrix().rotateZ(m_wheel_angle));
 }
 
+void Chassis::tell_presence() const
+{
+    CPhysicsShellHolder* const holder = object().cast_physics_shell_holder();
+    CPhysicsShell* const body = holder ? holder->PPhysicsShell() : nullptr;
+    if (!body || !body->isEnabled())
+        return;
+    const Fbox& box = holder->BoundingBox();
+    const Fvector middle = Fvector().add(box.vMin, box.vMax).mul(0.5f);
+    Presence told{.object = holder->ID(),
+        .kind = Presence::Kind::Vehicle,
+        .mass = body->getMass(),
+        .breadth = 0.5f * std::min(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z),
+        .press = 1.15f};
+    holder->XFORM().transform_tiny(told.place, {middle.x, box.vMin.y, middle.z});
+    presence::tell(told);
+}
+
 void Chassis::frame()
 {
+    tell_presence();
     if (!m_works)
         return;
     Fvector velocity{};

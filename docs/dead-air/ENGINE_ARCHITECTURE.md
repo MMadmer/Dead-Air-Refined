@@ -942,10 +942,11 @@ and counted in the log. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
 
 **A body in the world** - the player on his feet, a creature, a vehicle that moves - is a `Presence`
-(`src/xrGame/presence.h`). Its object tells of it once a frame, in its update: where it stands, its mass, its breadth. One
-pass of Camera finds what everybody would otherwise work out for himself - how it moved since the last frame, where its
-feet are and how fast each goes, how deep it stands in water and how hard it broke the surface - and shows it to a table
-of services: the grass it lays, the wind that pushes it, the water it stirs, the ice that bears it, the snow it treads.
+(`src/xrGame/presence.h`). Its object tells of it once a frame, in its update - of a vehicle its chassis does, whatever
+object that is on and with or without an engine running -: where it stands, its mass, its breadth. One pass of Camera finds
+what everybody would otherwise work out for himself - how it moved since the last frame, where its feet are and how fast
+each goes, how deep it stands in water and how hard it broke the surface - and shows it to a table of services: the grass
+it lays, the wind that pushes it, the water it stirs, the ice that bears it, the snow it treads.
 They ask the presence and never whose it is; a service that remembers something of a body keeps it by the object's number
 and is told when the body is gone. The player, the creatures and the vehicles know none of them. A new thing that answers
 to bodies is a row of that table.
