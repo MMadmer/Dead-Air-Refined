@@ -8,6 +8,8 @@
 #include "xrCore/XMS/xms_inherit.h"
 #include "xrCore/XMS/xms_ltx.h"
 
+#include <atomic>
+
 CInifile const* pSettings = nullptr;
 CInifile const* pSettingsGrizzly = nullptr;
 
@@ -531,14 +533,22 @@ void CInifile::share_sections(std::shared_ptr<const CInifile> source)
         }
     }
     DATA = source->DATA;
+    m_revision = next_revision();
     m_sectionIndex.clear();
     m_xmsChildren.clear();
     m_xmsChildrenMade = false;
     m_sharedSource = std::move(source);
 }
 
+u32 CInifile::next_revision() noexcept
+{
+    static std::atomic<u32> last{};
+    return last.fetch_add(1, std::memory_order_relaxed) + 1;
+}
+
 void CInifile::own_sections()
 {
+    m_revision = next_revision();
     if (!m_sharedSource)
         return;
     // A copy shares the interned strings of its source, so the line index's keys stay valid. A section listed twice

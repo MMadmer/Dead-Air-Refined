@@ -287,7 +287,8 @@ and the windows in which the player may end the state early are data (`hud_marks
 waits in `combat::InputBuffer`; whether it can is `CHudItem::Listens`.
 
 What a weapon is comes from definitions, each section read once (`weapon_def.h`, `ammo_def.h`, a table per kind in
-`section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
+`section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. Settings that
+changed since (`CInifile::revision`: a script wrote to them) are read by the next who asks, in place. An object keeps two
 values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
 `combat/WeaponStats.cpp`. Every other value of a section that an update asks for has a definition in the same way: the bones
