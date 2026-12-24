@@ -444,7 +444,7 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
         return (false);
 
     CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(this);
-    if (entity_alive && !entity_alive->g_Alive())
+    if ((entity_alive && !entity_alive->g_Alive()) || l_tMovementAction.nowhere_to_go())
     {
         l_tMovementAction.m_bCompleted = true;
         return (false);
@@ -460,7 +460,7 @@ bool CScriptEntity::bfAssignMovement(CScriptEntityAction* tpEntityAction)
     {
     case CScriptMovementAction::eGoalTypeObject:
     {
-        CGameObject* l_tpGameObject = smart_cast<CGameObject*>(l_tMovementAction.m_tpObjectToGo);
+        CGameObject* l_tpGameObject = smart_cast<CGameObject*>(l_tMovementAction.m_tpObjectToGo.get());
 #ifdef DEBUG
         THROW2(l_tpGameObject, "eGoalTypeObject specified, but no object passed!");
 #else

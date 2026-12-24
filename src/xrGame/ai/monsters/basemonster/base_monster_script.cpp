@@ -111,7 +111,7 @@ bool CBaseMonster::bfAssignMovement(CScriptEntityAction* tpEntityAction)
 
     // check if alive
     CEntityAlive* entity_alive = smart_cast<CEntityAlive*>(this);
-    if (entity_alive && !entity_alive->g_Alive())
+    if ((entity_alive && !entity_alive->g_Alive()) || l_tMovementAction.nowhere_to_go())
     {
         l_tMovementAction.m_bCompleted = true;
         return (false);
@@ -154,7 +154,7 @@ bool CBaseMonster::bfAssignMovement(CScriptEntityAction* tpEntityAction)
     {
     case CScriptMovementAction::eGoalTypeObject:
     {
-        CGameObject* l_tpGameObject = smart_cast<CGameObject*>(l_tMovementAction.m_tpObjectToGo);
+        CGameObject* l_tpGameObject = smart_cast<CGameObject*>(l_tMovementAction.m_tpObjectToGo.get());
 
         if (AssignGamePathIfNeeded(Fvector().set(0.f, 0.f, 0.f), l_tpGameObject->ai_location().level_vertex_id()))
             break;
@@ -382,7 +382,7 @@ bool CBaseMonster::bfAssignMonsterAction(CScriptEntityAction* tpEntityAction)
     if (l_tAction.completed())
         return false;
 
-    CEntityAlive* pE = smart_cast<CEntityAlive*>(l_tAction.m_tObject);
+    CEntityAlive* pE = smart_cast<CEntityAlive*>(l_tAction.m_tObject.get());
 
     switch (l_tAction.m_tAction)
     {
