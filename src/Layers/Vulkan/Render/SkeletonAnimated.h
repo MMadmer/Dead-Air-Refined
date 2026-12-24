@@ -7,6 +7,8 @@
 
 #include "Include/xrRender/KinematicsAnimated.h"
 
+#include <span>
+
 namespace xray::render
 {
 //*** The visual itself ***************************************************************************
@@ -28,7 +30,7 @@ private:
     {
         shared_motions motions;
         xr_vector<u16> bones; // of every track of the file, or ClipSet::nobody
-        bool whole{}; // the file knows every bone of the model
+        BoneSet untold; // the bones of the model the file has no track for
     };
     // What a model has for its motions. The instances use the one of the model they are copies of.
     struct Rig
@@ -38,7 +40,7 @@ private:
         BoneSet part_bones[MAX_PARTS];
         xr_vector<BoneKey> bound; // every bone as the model is bound
 
-        void add(shared_motions&& motions, const vecBones& bones);
+        void add(pcstr model, shared_motions&& motions, const vecBones& bones);
     };
     Rig* m_rig{};
     bool m_authored_blends{};
@@ -128,7 +130,6 @@ public:
     void LL_MotionPose(MotionID id, float seconds, std::span<Fmatrix> places, u16 partition = BI_NONE,
         std::span<const poses::Layer> over = {}) override;
     void LL_MotionPlace(MotionID id, float seconds, u16 bone, Fmatrix& place) override;
-    IBlendDestroyCallback* GetBlendDestroyCallback() override;
     void SetBlendDestroyCallback(IBlendDestroyCallback* cb) override;
     // Low level interface
     MotionID LL_MotionID(LPCSTR B) override;
@@ -165,12 +166,12 @@ public:
     BlendRef PlayFX(LPCSTR N, float power_scale) override;
     BlendRef PlayFX(MotionID M, float power_scale) override;
 
-    BlendRef PlayFX_Safe(cpcstr N, float power_scale) override;
-
     const CPartition& partitions() const override { return m_rig->parts; }
     // General "Visual" stuff
     void Copy(dxRender_Visual* pFrom) override;
-    void Load(const char* N, IReader* data, u32 dwFlags) override;
+    void Load(const char* N, IReader* data, u32 dwFlags) override { Load(N, data, dwFlags, {}); }
+    // With files of motions beside those the model names.
+    void Load(const char* N, IReader* data, u32 dwFlags, std::span<const shared_str> motions);
     void Release() override;
     void Spawn() override;
     void Depart() override;

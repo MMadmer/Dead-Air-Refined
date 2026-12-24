@@ -910,10 +910,10 @@ void CRender::OnFrame()
 // Implementation
 IRender_ObjectSpecific* CRender::ros_create(IRenderable* parent) { return xr_new<CROS_impl>(); }
 void CRender::ros_destroy(IRender_ObjectSpecific*& p) { xr_delete(p); }
-IRenderVisual* CRender::model_Create(pcstr name, ModelUse use) { return Models->Create(name, use); }
-Assets::Ticket CRender::model_Announce(pcstr name, const Assets::Order& order, ModelUse use)
+IRenderVisual* CRender::model_Create(pcstr name, std::span<const shared_str> motions) { return Models->Create(name, motions); }
+Assets::Ticket CRender::model_Announce(pcstr name, const Assets::Order& order, std::span<const shared_str> motions)
 {
-    return Models->Announce(name, order, use);
+    return Models->Announce(name, order, motions);
 }
 
 void CRender::model_Delete(IRenderVisual*& V, bool bDiscard)

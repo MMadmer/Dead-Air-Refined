@@ -46,7 +46,6 @@ public:
     // Where it has the bone about its parent: the way of the root of the model is the way of the body.
     virtual void LL_MotionPlace(MotionID id, float seconds, u16 bone, Fmatrix& place) = 0;
 
-    virtual IBlendDestroyCallback* GetBlendDestroyCallback() = 0;
     virtual void SetBlendDestroyCallback(IBlendDestroyCallback* cb) = 0;
 
     // Low level interface
@@ -63,6 +62,7 @@ public:
     // The cycles give way to one another as long as their file says and both go on meanwhile: so it is with the hands of
     // the player, whose cycles are timed by it (a shot snaps in). Everywhere else the least time of the settings holds
     // (animation_blend_min_time), and what was shown goes on by itself for a moment while the next cycle comes in.
+    // Such a model does not play a cycle whose file has no track for its root or a bone of the part: it keeps the one it has.
     virtual void LL_KeepAuthoredBlends() = 0;
 
     // Main functionality
@@ -89,8 +89,6 @@ public:
 
     virtual BlendRef PlayFX(pcstr N, float power_scale) = 0;
     virtual BlendRef PlayFX(MotionID M, float power_scale) = 0;
-
-    virtual BlendRef PlayFX_Safe(cpcstr N, float power_scale) = 0;
 
     virtual const CPartition& partitions() const = 0;
 

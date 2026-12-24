@@ -4240,8 +4240,8 @@ line of log and then the stack:
 slot, resolved by name once and kept; the model it was resolved against is not part of it. So the
 moment the hands model is replaced - an outfit with its own `player_hud_section`, and up to 1.6.7
 the 3D PDA with its own rig - every id anything is still holding means something else, or nothing
-at all. The ordinary rig here carries 80 motion slots (its own plus the addon OMFs
-`fill_player_hud_extra_omf` appends), the PDA's carried 44, and slot 64 is past the end of it.
+at all. The ordinary rig here carries 80 motion slots (its own plus the OMFs the game adds,
+`hands_motions`), the PDA's carried 44, and slot 64 is past the end of it.
 Since 1.6.8 the PDA plays on the outfit's own hands; an outfit swap is the case left.
 
 The guard on `LL_GetMotionDef` names the caller and refuses the read, which is the log line above.

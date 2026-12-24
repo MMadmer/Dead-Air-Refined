@@ -498,17 +498,13 @@ last: `CBoneInstance::link_body` says whether the bone carries the body or the b
 pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers, or asks for a moment to come, and touches
 nothing.
 
-**A pose is made as often as it can be seen to change** (`CKinematics::pose_will_do`). The main view says how many pixels a
-metre of a model takes, and each pose says how fast its fastest corner went. While nothing can have moved by half a pixel
-since the last pose, that one is read again: a person who stands far away is posed every few frames, one who comes near or
-begins to run in every frame, and there is no distance or rate to set. The motions, their ends and their marks go on in
-every frame, and the game gets the exact pose whenever it asks outside the reading of the frame. That pose is made on the
-primary thread, limbs and all, so an object asks for it in its turn only when it cannot do with the last one. Else it reads
-the last one and asks for the next (`IKinematics::AskPose`), which the jobs of the phase Pose make with the others. What
-has to be exact follows them in the same phase: a firearm goes along with the hands of the last pose in its turn and
-settles in the new ones, with its sounds, from the queue `GameFrame::carried`, ahead of the picture; a torch or a lamp takes
-its place after it. Only a shot wants its muzzle at once, and a weapon asked for it in the turn keeps that place for the
-rest of the frame: it has the pose of the moment of the shot, and it does not settle once more.
+**An object does with the last pose where it can.** The game gets the exact pose whenever it asks outside the reading of the
+frame, and that one is made on the primary thread, limbs and all, so an object asks for it in its turn only when it cannot
+do with the last one. Else it reads the last one and asks for the next (`IKinematics::AskPose`), which the jobs of the phase
+Pose make with the others. What has to be exact follows them in the same phase: a firearm goes along with the hands of the
+last pose in its turn and settles in the new ones, with its sounds, from the queue `GameFrame::carried`, ahead of the
+picture; a torch or a lamp takes its place after it. Only a shot wants its muzzle at once, and a weapon asked for it in the
+turn keeps that place for the rest of the frame: it has the pose of the moment of the shot, and it does not settle once more.
 
 **A pose nothing has changed in is not made again** (`poses::PoseStamp`, `src/xrCore/Animation/PoseStamp.h`). Everything a
 pose is made of - the shown bones, the layers, the motions with their weights and the frames they stand between - is told
@@ -551,8 +547,8 @@ items in the hands. Who needs a place earlier in the frame (the muzzle at a shot
 function, and the work is done then instead; it is done again only if something changed after that. Each hand has
 motions and a space of its own: the trunk, the right arm and the grip of a weapon are the right hand's, the left arm plays
 the left hand's motions, and its shoulder is held by a layer where the motions of the left hand have it. A second instance
-of the model plays those and answers for single bones; it is neither posed whole nor drawn. The shadow of the player and
-his body in the world are the model of the actor and follow its pose: the hands have no part in them.
+of the model plays those and is posed with the first one, for where they have a bone; it is never drawn. The shadow of the
+player and his body in the world are the model of the actor and follow its pose: the hands have no part in them.
 
 **A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
 solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a

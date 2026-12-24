@@ -107,7 +107,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | Suite | Holds | Labels | Tests | Goldens |
 | --- | --- | --- | --- | --- |
 | `alife` | The pace of the offline world: the same at any frame rate, owed when a pass is cut short, never more than a round; the time a pass of it takes; and which objects the player's distance brings online and sends away. | unit | 4 | - |
-| `animation` | Skeletons under test: the game's own models without their meshes, posed by their own motions. | golden, gamedata | 25 | `animation_poses.txt`, `animation_timing.txt` |
+| `animation` | Skeletons under test: the game's own models without their meshes, posed by their own motions. | golden, gamedata | 27 | `animation_poses.txt`, `animation_timing.txt` |
 | `anomaly` | The phases of an anomaly, its moments, forces and doses: the same by the time at any frame rate; and how a section makes one. | unit | 10 | - |
 | `artefact` | Artefacts and detectors: what a section says of an artefact, the overrides scripts leave for one, a detector's signal and lamp. | unit | 4 | - |
 | `assets` | The loader every kind of asset goes through (xrAssets): what is needed sooner comes first, a ticket names one work, a frame finishes what it has time for, and a store keeps what is used and lets go of the rest. | unit | 15 | - |
