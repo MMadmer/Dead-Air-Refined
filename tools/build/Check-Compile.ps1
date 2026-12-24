@@ -17,7 +17,7 @@ param(
     [string[]]$Define = @(),
     [string[]]$Remove = @(),
     [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Dev",
-    [int]$MaxUsers = 60,
+    [int]$MaxUsers = 20,
     [int]$Jobs = 3
 )
 
