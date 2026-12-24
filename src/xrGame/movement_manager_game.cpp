@@ -183,17 +183,12 @@ void CMovementManager::process_game_path()
     }
     case ePathStateContinueLevelPath:
     {
-        VERIFY(!level_path().failed());
-
-        level_path().select_intermediate_vertex();
-
-        m_path_state = ePathStateBuildDetailPath;
-        [[fallthrough]];
+        begin_crossing();
+        break;
     }
     case ePathStateBuildDetailPath:
     {
-        const Fvector end = ai().level_graph().vertex_position(level_path().intermediate_vertex_id());
-        route().go_on(true, &end, !can_use_distributed_computations(mtDetailPath));
+        route().go_on(!can_use_distributed_computations(mtDetailPath));
         break;
     }
     case ePathStatePathVerification:

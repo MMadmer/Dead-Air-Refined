@@ -28,7 +28,38 @@ const SLink* CLinks::between(u32 from_vertex_id, u32 to_vertex_id, u32 mask) con
     }
     return result;
 }
+
+u32 link_mask(const CInifile& config, pcstr section, pcstr line)
+{
+    if (!config.line_exist(section, line))
+        return 0;
+    u32 mask = 0;
+    pcstr words = config.r_string(section, line);
+    string64 word;
+    for (int i = 0, count = _GetItemCount(words); i < count; ++i)
+    {
+        ELink kind;
+        if (XMS::LevelLinkKind(_GetItem(words, i, word), kind))
+            mask |= link_mask(kind);
+        else if (*word)
+            Msg("! [%s] %s: a link of a level is of no kind \"%s\"", section, line, word);
+    }
+    return mask;
+}
 } // namespace LevelGraph
+
+u32 CLevelGraph::stretch_end(const std::span<const u32> way, u32 begin, const u32 links) const
+{
+    if (!links)
+        return u32(way.size()) - 1;
+    const auto neighbours = [this](u32 from, u32 to) {
+        const auto* node = vertex(from);
+        return node->link(0) == to || node->link(1) == to || node->link(2) == to || node->link(3) == to;
+    };
+    while (begin + 1 < way.size() && neighbours(way[begin], way[begin + 1]))
+        ++begin;
+    return begin;
+}
 
 void CLevelGraph::set_links(xr_vector<LevelGraph::SLink> links)
 {

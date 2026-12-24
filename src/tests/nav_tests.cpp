@@ -162,6 +162,8 @@ class DetailPath final : public CDetailPathManager
 public:
     DetailPath() : CDetailPathManager(nullptr) { reinit(); }
 
+    void set_start_position(const Fvector& position) { m_start_position = position; }
+    void set_start_direction(const Fvector& direction) { m_start_direction = direction; }
     void build_path(const xr_vector<u32>& corridor)
     {
         CDetailPathBuilder builder;
@@ -672,6 +674,11 @@ TEST(nav, a_path_goes_by_the_links_its_search_names)
         CHECK(link && link->kind == ELink::Ladder && path[i - 1] == foot && path[i] == top);
     }
     CHECK(taken == 1, "%u", taken);
+    // The ground ends where the link begins; past it the way goes on to its last node.
+    const u32 first = graph.stretch_end(path, 0, link_mask(ELink::Ladder));
+    CHECK(path[first] == foot && path[first + 1] == top);
+    CHECK(graph.stretch_end(path, first + 1, link_mask(ELink::Ladder)) == path.size() - 1);
+    CHECK(graph.stretch_end(plain, 0, ~0u) == plain.size() - 1);
     const LevelGraph::SLink* cheapest = graph.links().between(foot, top, ~0u);
     CHECK(cheapest && cheapest->kind == ELink::Climb);
 

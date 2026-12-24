@@ -36,8 +36,6 @@ IC u32 CDetailPathManager::curr_travel_point_index() const
     return (m_current_travel_point);
 }
 
-IC void CDetailPathManager::set_start_position(const Fvector& start_position) { m_start_position = start_position; }
-IC void CDetailPathManager::set_start_direction(const Fvector& start_direction) { m_start_direction = start_direction; }
 IC void CDetailPathManager::set_dest_position(const Fvector& dest_position)
 {
 #ifdef DEBUG

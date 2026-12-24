@@ -34,14 +34,12 @@ void CMovementManager::process_level_path()
     }
     case ePathStateContinueLevelPath:
     {
-        level_path().select_intermediate_vertex();
-
-        m_path_state = ePathStateBuildDetailPath;
-        [[fallthrough]];
+        begin_crossing();
+        break;
     }
     case ePathStateBuildDetailPath:
     {
-        route().go_on(extrapolate_path(), nullptr, !can_use_distributed_computations(mtDetailPath));
+        route().go_on(!can_use_distributed_computations(mtDetailPath));
         break;
     }
     case ePathStatePathVerification:

@@ -98,6 +98,8 @@ public:
     const LevelGraph::CLinks& links() const { return m_links; }
     // All of the level's links; one that names no node is left out. The main thread's, between the path searches.
     void set_links(xr_vector<LevelGraph::SLink> links);
+    // Where in a way the ground under `begin` ends: its last node, or the one a link leads on from.
+    u32 stretch_end(std::span<const u32> way, u32 begin, u32 links) const;
 
     using const_iterator = u32;
     using const_spawn_iterator = u32;

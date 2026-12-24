@@ -63,6 +63,7 @@ void CMovementManager::Load(LPCSTR section)
     m_detail_path_manager = xr_new<CDetailPathManager>(m_restricted_object);
     m_patrol_path_manager = xr_new<CPatrolPathManager>(m_restricted_object, m_object);
 
+    m_profile = {&ai().ground(), LevelGraph::link_mask(*pSettings, section, "nav_links")};
     m_route = xr_new<CGroundRoute>(*this, patience());
 
     extrapolate_path(false);
@@ -87,6 +88,7 @@ void CMovementManager::reinit()
     level_path().reinit();
     route().drop();
     route().forget_unreachable();
+    m_crossing.reset();
     patrol().reinit();
 
     game_selector().set_dest_path(game_path().m_path);
@@ -97,6 +99,7 @@ BOOL CMovementManager::net_Spawn(CSE_Abstract* data) { return (restrictions().ne
 void CMovementManager::net_Destroy()
 {
     route().drop();
+    m_crossing.reset();
     restrictions().net_Destroy();
 }
 
@@ -128,7 +131,7 @@ u32 CMovementManager::level_dest_vertex_id() const { return (level_path().dest_v
 const xr_vector<Nav::PathPoint>& CMovementManager::path() const { return (detail().path()); }
 void CMovementManager::update_path()
 {
-    if (!enabled() || route().waits())
+    if (!enabled() || m_crossing || route().waits())
         return;
 
     START_PROFILE("Build Path::update")
@@ -253,9 +256,11 @@ void CMovementManager::clear_path()
     route().drop_line();
 }
 
+bool CMovementManager::link_ahead() const { return m_profile.links && level_path().actual() && !level_path().completed(); }
+
 bool CMovementManager::distance_to_destination_greater(const float& distance_to_check) const
 {
-    if (path().size() < 2)
+    if (path().size() < 2 || link_ahead())
         return (true);
 
     if (path_completed())

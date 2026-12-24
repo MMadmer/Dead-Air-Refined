@@ -29,7 +29,7 @@ bool stalker_movement_manager_obstacles::simulate_path_navigation(CGroundRoute& 
     Fvector current_position = object().Position();
     Fvector previous_position = current_position;
     u32 current_travel_point = 0;
-    while (!line.completed(current_travel_point, !route.question().goes_on))
+    while (!line.completed(current_travel_point, !route.line_goes_on()))
     {
         m_static_obstacles.on_before_query();
         m_static_obstacles.query(current_position, previous_position);

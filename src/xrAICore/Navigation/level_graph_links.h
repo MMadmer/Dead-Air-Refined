@@ -24,6 +24,8 @@ struct SLink
 
 // The kinds a search may go by.
 constexpr u32 link_mask(ELink kind) { return 1u << u32(kind); }
+// The kinds a creature's section names, words with commas between them.
+u32 link_mask(const CInifile& config, pcstr section, pcstr line);
 
 class CLinks
 {

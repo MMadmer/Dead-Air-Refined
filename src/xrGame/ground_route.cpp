@@ -29,14 +29,8 @@ void CGroundRoute::seek(const Question& question, const bool at_once)
     start(at_once);
 }
 
-void CGroundRoute::go_on(const bool goes_on, const Fvector* end, const bool at_once)
+void CGroundRoute::go_on(const bool at_once)
 {
-    CDetailPathManager& detail = m_movement.detail();
-    detail.set_state_patrol_path(goes_on);
-    detail.set_start_position(m_movement.object().Position());
-    detail.set_start_direction(Fvector().setHP(-m_movement.m_body.current.yaw, 0));
-    if (end)
-        detail.set_dest_position(*end);
     m_whole = false;
     start(at_once);
 }
@@ -79,17 +73,12 @@ Nav::Outcome CGroundRoute::solve(bool)
 
     DetailPathManager::SDetailPathWish& wish = m_builder.wish();
     wish = m_movement.detail().wish();
+    wish.m_start_position = m_movement.object().Position();
+    wish.m_start_direction.setHP(-m_movement.m_body.current.yaw, 0);
     if (m_whole)
-    {
-        wish.m_state_patrol_path = m_question.goes_on;
-        wish.m_start_position = m_movement.object().Position();
-        wish.m_start_direction.setHP(-m_movement.m_body.current.yaw, 0);
-        if (m_question.end)
-            wish.m_dest_position = *m_question.end;
         m_movement.find_way(*this);
-    }
     else
-        draw(m_movement.level_path().path());
+        draw(m_movement.level_path().path(), m_movement.level_path().intermediate_index() + 1);
 
     if (!m_found)
         return Nav::Outcome::NoWay;
@@ -101,7 +90,7 @@ bool CGroundRoute::search()
     m_found = find_nodes();
     AiTrace::put(AiTrace::Event::PathBuilt, m_movement.object().ID(), m_question.to, u32(m_nodes.size()), !m_found);
     if (m_found)
-        draw(m_nodes);
+        draw(m_nodes, 0);
     return m_found;
 }
 
@@ -125,7 +114,8 @@ bool CGroundRoute::find_nodes()
 
     const CRestrictedObject& restrictions = m_movement.restrictions();
     restrictions.add_border(from, to);
-    const bool found = ai().ground().search({from, to}, m_nodes);
+    const Nav::Profile& profile = m_movement.profile();
+    const bool found = profile.space->search({from, to, profile.links}, m_nodes);
     restrictions.remove_border();
     if (!found)
     {
@@ -135,11 +125,24 @@ bool CGroundRoute::find_nodes()
     return found;
 }
 
-void CGroundRoute::draw(const std::span<const u32> nodes)
+void CGroundRoute::draw(const std::span<const u32> nodes, const u32 begin)
 {
-    m_builder.build(&m_movement.restrictions(), nodes);
+    const CLevelGraph& graph = ai().level_graph();
+    m_line_end = graph.stretch_end(nodes, begin, m_movement.profile().links);
+    const bool to_the_goal = m_line_end + 1 == nodes.size();
+
+    const DetailPathManager::SDetailPathWish& wanted = m_movement.detail().wish();
+    DetailPathManager::SDetailPathWish& wish = m_builder.wish();
+    wish.m_state_patrol_path = to_the_goal && m_question.goes_on;
+    wish.m_use_dest_orientation = to_the_goal && wanted.m_use_dest_orientation;
+    wish.m_dest_position = !to_the_goal ? graph.vertex_position(nodes[m_line_end]) :
+        m_question.end                  ? *m_question.end :
+                                          wanted.m_dest_position;
+
+    m_builder.build(&m_movement.restrictions(), nodes.subspan(begin, m_line_end + 1 - begin));
     m_drawn = true;
-    AiTrace::put(AiTrace::Event::PathBuilt, m_movement.object().ID(), nodes.back(), u32(line().m_path.size()), line().m_failed, 1);
+    AiTrace::put(AiTrace::Event::PathBuilt, m_movement.object().ID(), nodes[m_line_end], u32(line().m_path.size()),
+        line().m_failed, 1);
 }
 
 void CGroundRoute::answer(const Nav::Outcome outcome)
@@ -152,15 +155,14 @@ void CGroundRoute::answer(const Nav::Outcome outcome)
             m_movement.level_path().adopt(m_nodes, m_found);
         else
             m_movement.level_path().set_found(m_found);
-        if (m_drawn)
-        {
-            detail.set_state_patrol_path(m_question.goes_on);
-            if (m_question.end)
-                detail.set_dest_position(*m_question.end);
-        }
     }
     if (m_drawn)
     {
+        if (m_found && !m_kept)
+            m_movement.level_path().set_intermediate_index(m_line_end);
+        detail.set_state_patrol_path(line_goes_on());
+        if (m_question.end)
+            detail.set_dest_position(*m_question.end);
         detail.adopt(m_builder.shape(), m_kept);
         m_movement.on_build_path();
     }

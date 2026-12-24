@@ -92,6 +92,21 @@ void CDetailPathManager::adopt(SDetailPathShape& shape, const bool keep_walking)
     }
 }
 
+void CDetailPathManager::lead_to(const Fvector& position, const u32 vertex_id)
+{
+    VERIFY(!m_path.empty());
+    // At the pace of the last stretch: a line may end with a stop.
+    Nav::PathPoint from = m_path.back();
+    from.velocity = m_path[m_path.size() > 1 ? m_path.size() - 2 : 0].velocity;
+    SDetailPathShape shape;
+    shape.m_path = {from, {position, vertex_id, from.velocity}};
+    shape.m_corrected_dest_position = position;
+    shape.m_last_patrol_point = 1;
+    shape.m_dest_vertex_id = vertex_id;
+    shape.m_failed = false;
+    adopt(shape, false);
+}
+
 void CDetailPathManager::update_distance_to_target()
 {
     m_distance_to_target_actual = true;

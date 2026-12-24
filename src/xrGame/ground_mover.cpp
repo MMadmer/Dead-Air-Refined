@@ -59,6 +59,16 @@ void CGroundMover::push(float speed)
     m_control.Calculate(m_path, speed, m_point, precision);
 }
 
+Fvector CGroundMover::carry(const Fvector& place, const Fvector& velocity)
+{
+    if (!m_control.PhysicsOnlyMode())
+        m_control.SetCharacterVelocity(velocity);
+    m_control.SetPosition(place);
+    m_control.DisableCharacter();
+    m_control.b_exect_position = true;
+    return place;
+}
+
 Fvector CGroundMover::move(const Nav::Step& step, const MotionTarget& target, float)
 {
     const bool alone = this->alone(step.position);
@@ -71,18 +81,12 @@ Fvector CGroundMover::move(const Nav::Step& step, const MotionTarget& target, fl
         velocity.y = -0.8f;
     velocity.normalize_safe();
     velocity.mul(target.speed);
+    if (alone)
+        return carry(target.point, velocity);
+
     if (!m_control.PhysicsOnlyMode())
         m_control.SetCharacterVelocity(velocity);
-
     Fvector place = target.point;
-    if (alone)
-    {
-        m_control.SetPosition(place);
-        m_control.DisableCharacter();
-        m_control.b_exect_position = true;
-        return place;
-    }
-
     if (DBG_PH_MOVE_CONDITIONS(!ph_dbg_draw_mask.test(phDbgNeverUseAiPhMove) &&) !m_control.TryPosition(place))
     {
         push(target.speed);

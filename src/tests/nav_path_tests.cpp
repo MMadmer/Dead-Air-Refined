@@ -6,7 +6,10 @@
 
 #include "check.h"
 
+#include "xrNav/Crossing.h"
 #include "xrNav/Path.h"
+
+#include "xrCore/XMS/xms_level_things.h"
 
 #include <vector>
 
@@ -86,6 +89,58 @@ TEST(nav, a_step_along_a_path_is_the_walkers)
             step.length != expected.length || step.rest != expected.rest;
     }
     CHECK(!wrong && ends > 100, "%u steps differ, %u reach the end", wrong, ends);
+}
+
+TEST(nav, a_crossing_leads_from_one_end_of_its_link_to_the_other)
+{
+    using XMS::ELevelLink;
+    constexpr float gravity = 19.62f;
+    const Fvector from{1.f, 2.f, 3.f};
+    const Fvector ends[] = {{5.f, 2.f, 3.f}, {2.f, 6.f, 4.f}, {1.5f, -7.f, 3.f}, {1.f, 5.f, 3.f}, from};
+    for (const ELevelLink kind :
+        {ELevelLink::Jump, ELevelLink::Drop, ELevelLink::Ladder, ELevelLink::Door, ELevelLink::Takeoff, ELevelLink::Climb})
+        for (const Fvector& to : ends)
+        {
+            const Nav::Crossing crossing(kind, from, to, 3.f, gravity);
+            CHECK(crossing.duration() > 0.f && same(crossing.at(0.f), from) && same(crossing.at(crossing.duration()), to));
+            CHECK(same(crossing.at(crossing.duration() * 2.f), to) && crossing.may_wait() == (kind == ELevelLink::Door));
+            // No step of it is a leap of its own.
+            Fvector last = from;
+            float longest = 0.f;
+            for (int i = 1; i <= 1000; ++i)
+            {
+                const Fvector place = crossing.at(crossing.duration() * float(i) / 1000.f);
+                longest = std::max(longest, place.distance_to(last));
+                last = place;
+            }
+            const float fastest = 3.f + _sqrt(2.f * gravity * _abs(to.y - from.y)) + gravity * crossing.duration();
+            CHECK(longest <= fastest * crossing.duration() / 1000.f * 1.01f, "kind %u: %f", u32(kind), longest);
+        }
+
+    // Thrown: over the gap in an arc, and down as things fall.
+    const Nav::Crossing jump(ELevelLink::Jump, from, ends[0], 4.f, gravity);
+    CHECK_NEAR(jump.duration(), 1.f, 1e-5f);
+    CHECK_NEAR(jump.at(.5f).y, 2.f + gravity / 8.f, 1e-4f);
+    const Nav::Crossing drop(ELevelLink::Drop, from, {1.5f, -7.f, 3.f}, 3.f, gravity);
+    CHECK_NEAR(drop.at(.5f).y, 2.f - gravity / 8.f, 1e-3f);
+    // A leap up comes down on the ledge.
+    const Nav::Crossing up(ELevelLink::Jump, from, ends[1], 30.f, gravity);
+    CHECK(up.at(up.duration() * .99f).y <= 6.001f && up.at(up.duration() * .5f).y > 4.f);
+
+    // A ladder up is the wall first, down the edge first.
+    const Nav::Crossing climb(ELevelLink::Ladder, from, ends[1], 3.f, gravity), descent(ELevelLink::Ladder, ends[1], from, 3.f, gravity);
+    CHECK_NEAR(climb.at(1.f).y, 3.f, 1e-4f);
+    CHECK(climb.at(1.f).x == from.x && climb.at(1.f).z == from.z);
+    CHECK_NEAR(descent.at(descent.duration() - 1.f).y, 3.f, 1e-4f);
+    CHECK_NEAR(descent.at(descent.duration() - 1.f).x, from.x, 1e-5f);
+}
+
+TEST(nav, a_link_is_of_the_kind_its_word_names)
+{
+    XMS::ELevelLink kind{};
+    CHECK(XMS::LevelLinkKind("jump", kind) && kind == XMS::ELevelLink::Jump);
+    CHECK(XMS::LevelLinkKind("climb", kind) && kind == XMS::ELevelLink::Climb);
+    CHECK(!XMS::LevelLinkKind("leap", kind) && !XMS::LevelLinkKind("", kind) && !XMS::LevelLinkKind(nullptr, kind));
 }
 
 TEST(nav, a_target_carries_the_way_up_of_its_point)

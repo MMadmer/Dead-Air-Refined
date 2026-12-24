@@ -418,12 +418,8 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         l.position = position;
         if (!read_vector(b, "to", l.to))
             return "no place it leads to";
-        constexpr pcstr kinds[] = {"jump", "drop", "ladder", "door", "takeoff", "climb"};
-        pcstr word = b.value("kind");
-        const auto kind = std::find_if(std::begin(kinds), std::end(kinds), [&](pcstr k) { return word && 0 == xr_strcmp(k, word); });
-        if (kind == std::end(kinds))
+        if (!LevelLinkKind(b.value("kind"), l.kind))
             return "no kind this game knows";
-        l.kind = ELevelLink(kind - kinds);
         l.both = truth(b, "both");
         if (b.value("cost"))
         {
@@ -532,6 +528,16 @@ void read_file(const Module& m, pcstr level, const xr_string& path, LevelThings&
     Msg("* [level things] %s: %u things of %s", level, u32(taken), m.id.c_str());
 }
 } // namespace
+
+bool LevelLinkKind(pcstr word, ELevelLink& kind)
+{
+    constexpr pcstr words[] = {"jump", "drop", "ladder", "door", "takeoff", "climb"};
+    const auto found = std::ranges::find_if(words, [word](pcstr known) { return word && 0 == xr_strcmp(known, word); });
+    if (found == std::end(words))
+        return false;
+    kind = ELevelLink(found - words);
+    return true;
+}
 
 void ReadLevelThings(pcstr level, LevelThings& out)
 {

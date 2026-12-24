@@ -54,6 +54,8 @@ public:
     // Takes a drawn line and leaves the one it had. `keep_walking`: only what it says of itself is taken, the creature
     // goes on by the line it has.
     void adopt(SDetailPathShape& shape, bool keep_walking);
+    // The line of who is led over a link: straight there from where the last one ended.
+    void lead_to(const Fvector& position, u32 vertex_id);
 
     Fvector direction() const;
     bool try_get_direction(Fvector& direction) const;
@@ -78,8 +80,6 @@ public:
     using SDetailPathWish::velocity;
     IC const VELOCITIES& velocities() const;
     IC void add_velocity(const u32& velocity_id, const STravelParams& params);
-    IC void set_start_position(const Fvector& start_position);
-    IC void set_start_direction(const Fvector& start_direction);
     IC void set_dest_position(const Fvector& dest_position);
     IC void set_dest_direction(const Fvector& dest_direction);
     IC void set_path_type(const EDetailPathType path_type);

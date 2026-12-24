@@ -96,8 +96,8 @@ bool stalker_movement_manager_obstacles::can_build_restricted_path(const obstacl
         return (false);
     }
 
-    m_failed_to_build_path = !ai().ground().search({.from = object().ai_location().level_vertex_id(),
-        .to = level_path().dest_vertex_id(), .visits = 4096}, m_temp_path);
+    m_failed_to_build_path = !profile().space->search({.from = object().ai_location().level_vertex_id(),
+        .to = level_path().dest_vertex_id(), .links = profile().links, .visits = 4096}, m_temp_path);
 
     remove_border(query);
 

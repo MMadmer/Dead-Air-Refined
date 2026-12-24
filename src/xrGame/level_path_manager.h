@@ -12,7 +12,7 @@ class CLevelPathManager
 
     xr_vector<u32> m_path;
     u32 m_dest_vertex_id{u32(-1)};
-    u32 m_intermediate_index{u32(-1)}; // the node the creature's line leads to
+    u32 m_intermediate_index{u32(-1)}; // the node the creature's line leads to: the last one, or where a link begins
     bool m_actuality{};
     bool m_failed{};
 
@@ -33,16 +33,7 @@ public:
     void reset() { m_failed = false; }
 
     bool completed() const { return m_intermediate_index == u32(m_path.size()) - 1; }
-    void select_intermediate_vertex()
-    {
-        VERIFY(!m_failed && !m_path.empty());
-        m_intermediate_index = u32(m_path.size()) - 1;
-    }
-    u32 intermediate_vertex_id() const
-    {
-        VERIFY(m_intermediate_index < m_path.size());
-        return m_path[m_intermediate_index];
-    }
+    u32 intermediate_index() const { return m_intermediate_index; }
 
     // What a search came to; the nodes it had are left in `path`.
     void adopt(xr_vector<u32>& path, bool found)
@@ -56,4 +47,5 @@ public:
         m_actuality = found;
         m_intermediate_index = found ? u32(m_path.size()) - 1 : u32(-1);
     }
+    void set_intermediate_index(u32 index) { m_intermediate_index = index; }
 };

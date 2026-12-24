@@ -53,8 +53,10 @@
 // - menu-worlds: a main menu screen may stand on a level, drawn by the renderer under its layers, looking from
 //   one of the level's cameras (MODDING.md, "A level under the main menu").
 // - font-faces: a font of the interface may be a TrueType font of a module (FONTS.md, "A module's own font").
+// - level-links: overlay.things names jumps, ladders and doors over a level's AI map, and a creature goes by the
+//   kinds its section names in `nav_links` (MODDING.md, "Ways over a gap").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

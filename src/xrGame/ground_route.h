@@ -29,8 +29,8 @@ public:
 
     // Another way. `at_once`: it is found and taken here and now.
     void seek(const Question& question, bool at_once);
-    // Another line over the nodes the creature has.
-    void go_on(bool goes_on, const Fvector* end, bool at_once);
+    // The line past the link the creature has gone over, on the nodes it has.
+    void go_on(bool at_once);
 
     // The goal is out of reach or the ground is another one.
     void drop();
@@ -41,6 +41,7 @@ public:
     const Question& question() const { return m_question; }
     bool search();
     const DetailPathManager::SDetailPathShape& line() { return m_builder.shape(); }
+    bool line_goes_on() { return m_builder.wish().m_state_patrol_path; }
     // What was found is worse than what the creature has.
     void keep_old() { m_kept = true; }
 
@@ -52,6 +53,7 @@ private:
     // what is found
     xr_vector<u32> m_nodes;
     CDetailPathBuilder m_builder;
+    u32 m_line_end{}; // the node the line leads to: the last one, or where a link begins
     bool m_found{}; // by the last search
     bool m_drawn{};
     bool m_kept{};
@@ -62,7 +64,7 @@ private:
 
     void start(bool at_once);
     bool find_nodes();
-    void draw(std::span<const u32> nodes);
+    void draw(std::span<const u32> nodes, u32 begin);
 
     Nav::Outcome solve(bool begins) override;
     void answer(Nav::Outcome outcome) override;

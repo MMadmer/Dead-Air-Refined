@@ -27,6 +27,8 @@ public:
     CGroundMover(CCustomMonster& object, CPHMovementControl& control, const xr_vector<Nav::PathPoint>& path, u32& point,
         xr_vector<IGameObject*>& near_objects);
 
+    // Where nothing bears it: put at the place it has to be at.
+    Fvector carry(const Fvector& place, const Fvector& velocity);
     Fvector move(const Nav::Step& step, const MotionTarget& target, float dt) override;
     Fvector stand() override;
 };

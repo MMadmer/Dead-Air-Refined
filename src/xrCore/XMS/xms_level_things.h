@@ -168,6 +168,9 @@ enum class ELevelLink : u8
     Climb,
 };
 
+// The kind a word of a config names; false when no kind has that name.
+bool LevelLinkKind(pcstr word, ELevelLink& kind);
+
 struct LevelLink
 {
     xr_string name;

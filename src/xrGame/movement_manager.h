@@ -12,6 +12,10 @@
 #include "xrAICore/Navigation/graph_engine_space.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "Common/Noncopyable.hpp"
+#include "xrNav/Crossing.h"
+#include "xrNav/Profile.h"
+
+#include <optional>
 
 class IGameObject;
 class CSE_Abstract;
@@ -64,6 +68,7 @@ namespace Nav
 {
 struct Patience;
 }
+class CGroundMover;
 
 class CMovementManager
 {
@@ -127,6 +132,10 @@ private:
     bool m_extrapolate_path;
     bool m_build_at_once;
 
+    Nav::Profile m_profile;
+    std::optional<Nav::Crossing> m_crossing; // the link the body is led over
+    float m_crossing_time{};
+
 public:
     CGameVertexParams* m_base_game_selector;
     CGameLocationSelector* m_game_location_selector;
@@ -143,6 +152,9 @@ private:
     void process_game_path();
     void process_level_path();
     void process_patrol_path();
+
+    void begin_crossing();
+    Fvector cross(CGroundMover& mover, float time_delta);
 
 protected:
     virtual void teleport(u32 game_vertex_id);
@@ -204,6 +216,9 @@ public:
     IC CLocationManager& locations() const;
     IC CCustomMonster& object() const;
     IC CGroundRoute& route() const;
+    const Nav::Profile& profile() const { return m_profile; }
+    // The line the creature walks by ends before its goal: a link leads on from there.
+    bool link_ahead() const;
 
 public:
     virtual void on_restrictions_change();

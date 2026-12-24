@@ -172,7 +172,7 @@ bool CControlPathBuilder::build_special(const Fvector& target, u32 node, u32 vel
 
 bool CControlPathBuilder::is_path_end(float dist_to_end)
 {
-    if (!is_path_built())
+    if (!is_path_built() || link_ahead())
         return false;
     if (!is_moving_on_path())
         return true;
@@ -239,7 +239,7 @@ void CControlPathBuilder::fix_position(const Fvector& pos, u32 node, Fvector& re
 
 bool CControlPathBuilder::is_moving_on_path()
 {
-    return (!detail().completed(inherited_com::m_object->Position()) && enabled());
+    return ((!detail().completed(inherited_com::m_object->Position()) || link_ahead()) && enabled());
 }
 
 bool CControlPathBuilder::get_node_in_radius(

@@ -166,6 +166,27 @@ A level of the module's own uses the same file for its glows, its sound
 environments and its spot lights. A game that does this states `level-things`; an
 older game ignores the file.
 
+**Ways over a gap.** The AI map joins a node to its neighbours alone. `[link:<name>]` in
+`overlay.things` joins two places it does not - `position` and `to`, both within a metre of the
+floor; `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
+walking it is worth (left out: its length); `both = true` for the way back:
+
+```
+[link:attic]
+position = 12.4, 0.1, -30.2
+to       = 12.9, 3.3, -31.0
+kind     = ladder
+both     = true
+```
+
+A creature goes by the kinds its own section names and by no other: `nav_links = jump, ladder`
+in the section of a monster or a stalker. Without the line it finds the paths it always
+found, so nothing of the game changes until a section says so - the module's own creature, or one
+of the game's through a patch. The creature walks to the near end, is led over - a jump and
+a drop are thrown, a ladder and a `climb` go up the wall and over its edge, a door and a
+`takeoff` go straight - and walks on from the far end; its animation stays the one of its
+walk or run. A game that does this states `level-links`.
+
 The `.ogf` must be baked in **world space** (the authoring tool's OGF export does that)
 and static — skeletons and dynamics are rejected with a log line. Every module
 contributes its own registry; these files live outside `gamedata/` on purpose,

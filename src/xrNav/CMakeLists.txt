@@ -12,9 +12,12 @@ target_sources_grouped(
     TARGET xrNav
     NAME "Navigation"
     FILES
+    "Crossing.cpp"
+    "Crossing.h"
     "Mover.h"
     "Path.cpp"
     "Path.h"
+    "Profile.h"
     "Service.cpp"
     "Service.h"
     "Space.h"
