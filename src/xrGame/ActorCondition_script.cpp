@@ -1,6 +1,7 @@
 #include "pch_script.h"
 
 #include "ActorCondition.h"
+#include "script_hit.h"
 #include "Wound.h"
 
 void CActorCondition::script_register(lua_State* luaState)
@@ -16,9 +17,16 @@ void CActorCondition::script_register(lua_State* luaState)
             .def_readwrite("m_type", &SBooster::m_type),
 
         class_<CWound>("CWound")
-            .def("TypeSize", &CWound::TypeSize)
+            .def("TypeSize", +[](CWound* self, ALife::EHitType hit_type)
+            {
+                return script_hit_type_known("CWound : TypeSize", hit_type) ? self->TypeSize(hit_type) : 0.f;
+            })
             .def("BloodSize", &CWound::BloodSize)
-            .def("AddHit", &CWound::AddHit)
+            .def("AddHit", +[](CWound* self, float hit_power, ALife::EHitType hit_type)
+            {
+                if (script_hit_type_known("CWound : AddHit", hit_type))
+                    self->AddHit(hit_power, hit_type);
+            })
             .def("Incarnation", &CWound::Incarnation)
             .def("TotalSize", &CWound::TotalSize)
             .def("SetBoneNum", &CWound::SetBoneNum)
@@ -29,7 +37,12 @@ void CActorCondition::script_register(lua_State* luaState)
             .def("GetDestroy", &CWound::GetDestroy),
 
         class_<CEntityCondition>("CEntityCondition")
-            .def("AddWound", &CEntityCondition::AddWound)
+            .def("AddWound",
+                +[](CEntityCondition* self, float hit_power, ALife::EHitType hit_type, u16 element) -> CWound*
+            {
+                return script_hit_type_known("CEntityCondition : AddWound", hit_type) ?
+                    self->AddWound(hit_power, hit_type, element) : nullptr;
+            })
             .def("ClearWounds", &CEntityCondition::ClearWounds)
             .def("GetWhoHitLastTimeID", &CEntityCondition::GetWhoHitLastTimeID)
             .def("GetPower", &CEntityCondition::GetPower)

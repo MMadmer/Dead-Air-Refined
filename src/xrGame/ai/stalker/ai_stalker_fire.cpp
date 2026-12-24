@@ -302,7 +302,7 @@ void CAI_Stalker::Hit(SHit* pHDS)
         HDS.power = lua_hit.m_fPower;
         HDS.impulse = lua_hit.m_fImpulse;
         HDS.dir = lua_hit.m_tDirection;
-        HDS.hit_type = static_cast<ALife::EHitType>(lua_hit.m_tHitType);
+        HDS.hit_type = lua_hit.type(HDS.hit_type);
 
         const float damageFactor = invulnerable() ? 0.f : 100.f;
         // [ai:sense] begin hit

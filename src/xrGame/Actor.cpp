@@ -610,7 +610,7 @@ void CActor::Hit(SHit* pHDS)
         HDS.power = tLuaHit.m_fPower;
         HDS.impulse = tLuaHit.m_fImpulse;
         HDS.dir = tLuaHit.m_tDirection;
-        HDS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType);
+        HDS.hit_type = tLuaHit.type(HDS.hit_type);
 
         /* AVO: send script callback*/
         if (const auto& listener = callback(GameObject::eHit))

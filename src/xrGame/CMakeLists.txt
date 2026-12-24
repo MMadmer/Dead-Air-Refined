@@ -849,6 +849,7 @@ target_sources(xrGame PRIVATE
     saved_game_wrapper_script.cpp
     saved_group.cpp
     saved_group.h
+    saved_value.h
     saved_world.cpp
     saved_world.h
     script_abstract_action.h

@@ -38,6 +38,7 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "trade_terms.h"
 #include "script_ini_file.h"
+#include "script_hit.h"
 #include "sound_player.h"
 #include "stalker_decision_space.h"
 #include "space_restriction_manager.h"
@@ -352,7 +353,8 @@ float CScriptGameObject::GetCurrentOutfitProtection(int hit_type)
     if (!o)
         return 0.0f;
 
-    return o->GetDefHitTypeProtection(ALife::EHitType(hit_type));
+    return script_hit_type_known("CInventoryOwner : GetCurrentOutfitProtection", hit_type) ?
+        o->GetDefHitTypeProtection(ALife::EHitType(hit_type)) : 0.f;
 }
 
 CScriptGameObject* CScriptGameObject::GetFood() const

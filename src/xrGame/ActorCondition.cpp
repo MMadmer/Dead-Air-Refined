@@ -786,6 +786,11 @@ void CActorCondition::load(IReader& input_packet)
         B.m_type = (EBoostParams)input_packet.r_u8();
         B.fBoostValue = input_packet.r_float();
         B.fBoostTime = input_packet.r_float();
+        if (B.m_type >= eBoostMaxCount)
+        {
+            Msg("! The save holds a booster of type %u, which there is not: it is left out", u32(B.m_type));
+            continue;
+        }
         m_booster_influences[B.m_type] = B;
         BoostParameters(B);
     }
@@ -873,7 +878,13 @@ void CActorCondition::BoosterForEach(const luabind::functor<bool>& funct)
 
 bool CActorCondition::ApplyBooster_script(const SBooster& B, LPCSTR sect)
 {
-	return ApplyBooster(B, sect);
+    if (u32(B.m_type) >= eBoostMaxCount)
+    {
+        GEnv.ScriptEngine->script_log(
+            LuaMessageType::Error, "CActorCondition : ApplyBooster : there is no booster of type %u", u32(B.m_type));
+        return false;
+    }
+    return ApplyBooster(B, sect);
 }
 
 void CActorCondition::ClearAllBoosters()
