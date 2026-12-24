@@ -1391,41 +1391,8 @@ HRESULT Device::CheckFeatureSupport(gvk::Feature feature, void* data, UINT size)
 }
 
 // ============================================================================================
-// Private data, loss
+// Debug names
 // ============================================================================================
-
-HRESULT Device::GetDeviceRemovedReason()
-{
-    return lost ? gvk::ERR_DEVICE_REMOVED : S_OK;
-}
-
-void Device::ReportLost(VkResult result)
-{
-    if (result == VK_SUCCESS)
-        return;
-    if (result == VK_ERROR_DEVICE_LOST)
-    {
-        if (!lost)
-            Log("! the Vulkan device was lost (GPU hang or driver reset)");
-        lost = true;
-        return;
-    }
-    LogOnce(reinterpret_cast<const void*>(uintptr_t(0x1000 + int(result))), "! a Vulkan call failed: %s", ResultText(result));
-}
-
-bool Device::WaitFor(Timeline& line, u64 value)
-{
-    constexpr u64 kHangNs = 10ull * 1000 * 1000 * 1000;
-    const VkResult result = line.Wait(vk, value, kHangNs);
-    if (result == VK_TIMEOUT)
-    {
-        static constexpr char kFormat[] = "! timeline wait for %llu timed out (GPU hang?)";
-        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(value));
-    }
-    else
-        ReportLost(result);
-    return result == VK_SUCCESS;
-}
 
 void Device::Name(VkObjectType type, u64 handle, const char* name)
 {
@@ -1641,6 +1608,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR fDerivatives{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR};
     VkPhysicalDeviceAntiLagFeaturesAMD fAntiLag{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ANTI_LAG_FEATURES_AMD};
     VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT fSwapMaint{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
+    VkPhysicalDeviceFaultFeaturesEXT fFault{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
     VkPhysicalDeviceFeatures2 features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &f13};
 
     const bool hasEds2 = ext.Has(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME);
@@ -1664,6 +1632,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     const bool hasPushDescriptor = ext.Has(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
     const bool hasSwapMaint = surfaceMaintenance && ext.Has(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME);
     const bool hasAntiLag = ext.Has(VK_AMD_ANTI_LAG_EXTENSION_NAME);
+    const bool hasFault = ext.Has(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
     const bool hasMutableSwapchain = ext.Has(VK_KHR_SWAPCHAIN_MUTABLE_FORMAT_EXTENSION_NAME);
     const bool hasExecutables = ext.Has(VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME);
 
@@ -1693,6 +1662,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     chain(derivativesExt != nullptr, fDerivatives);
     chain(hasSwapMaint, fSwapMaint);
     chain(hasAntiLag, fAntiLag);
+    chain(hasFault, fFault);
     g_vk.vkGetPhysicalDeviceFeatures2(physical, &features2);
 
     const VkPhysicalDeviceFeatures have = features2.features;
@@ -1978,6 +1948,14 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     caps.antiLag = hasAntiLag && fAntiLag.antiLag;
     if (caps.antiLag)
         dext.push_back(VK_AMD_ANTI_LAG_EXTENSION_NAME);
+    // The driver's own dump is not asked for: the log takes its description, addresses and codes.
+    deviceFault = hasFault && fFault.deviceFault;
+    fFault.deviceFaultVendorBinary = VK_FALSE;
+    if (deviceFault)
+        dext.push_back(VK_EXT_DEVICE_FAULT_EXTENSION_NAME);
+    bufferMarkers = ext.Has(VK_AMD_BUFFER_MARKER_EXTENSION_NAME);
+    if (bufferMarkers)
+        dext.push_back(VK_AMD_BUFFER_MARKER_EXTENSION_NAME);
     if (hasStencilExport)
         dext.push_back(VK_EXT_SHADER_STENCIL_EXPORT_EXTENSION_NAME);
     pushDescriptors = hasPushDescriptor;
@@ -2291,6 +2269,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         if (g_vk.vkCreateQueryPool(vk, &qi, nullptr, &probes.pool) != VK_SUCCESS)
             probes.pool = VK_NULL_HANDLE;
     }
+    OpenTrail();
     try
     {
         immediate = new Context(this, false, kImmediateContextIndex);
@@ -2343,11 +2322,12 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         vertexInputDynamic ? "yes" : "no", gpl ? "libraries with fast linking" : "monolithic");
     Log("* commands: %s", stream ? "recorded on a thread of their own" : "recorded on the game thread");
     Log("* features: null descriptors %s, push descriptors %s, VRS %s, ray query %s, present wait %s, "
-        "multi draw %s, anti-lag %s, D24S8 %s",
+        "multi draw %s, anti-lag %s, D24S8 %s, account of a fault %s, marks of the passes %s",
         nullDescriptor ? "yes" : "no", pushDescriptors ? "yes" : "no", vrs ? "yes" : "no",
         rayQuery ? "yes" : "no", caps.presentWait ? "yes" : "no", caps.multiDraw ? "yes" : "no",
         caps.antiLag ? "yes" : "no",
-        Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8");
+        Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8",
+        deviceFault ? "yes" : "no", trail.On() ? "yes" : "no");
     return S_OK;
 }
 
@@ -2404,6 +2384,7 @@ void Device::Shutdown()
         if (creationHeap && creationHeap->Orphan())
             delete creationHeap;
         creationHeap = nullptr;
+        CloseTrail();
         releaser.Collect(true);
         queryPools.Shutdown();
         if (probes.pool)
@@ -2505,7 +2486,7 @@ void Device::EndFrame(u64 lastValue)
         // Per engine scope, the most barriers first.
         {
             std::lock_guard lock(scopeLock);
-            std::vector<std::pair<std::string, std::array<u64, StatCount>>> scopes(scopeStats.begin(), scopeStats.end());
+            std::vector<std::pair<std::string_view, std::array<u64, StatCount>>> scopes(scopeStats.begin(), scopeStats.end());
             scopeStats.clear();
             std::sort(scopes.begin(), scopes.end(), [](const auto& a, const auto& b) {
                 return a.second[StatBarrierBatches] + a.second[StatRenderings] > b.second[StatBarrierBatches] + b.second[StatRenderings];
@@ -2515,7 +2496,7 @@ void Device::EndFrame(u64 lastValue)
                 const auto& v = scopes[i].second;
                 Log("*   scope %s: %llu draws, %llu dispatches, %llu barriers in %llu batches (%llu layout changes, %llu of depth), "
                     "%llu renderings, %llu pipeline binds, %llu sets, %llu submissions, %llu query polls not ready",
-                    scopes[i].first.c_str(), v[StatDraws] / kStatsFrames,
+                    scopes[i].first.data(), v[StatDraws] / kStatsFrames,
                     v[StatDispatches] / kStatsFrames, v[StatBarriers] / kStatsFrames, v[StatBarrierBatches] / kStatsFrames,
                     v[StatLayoutChanges] / kStatsFrames, v[StatDepthLayoutChanges] / kStatsFrames, v[StatRenderings] / kStatsFrames,
                     v[StatPipelineBinds] / kStatsFrames, v[StatSets] / kStatsFrames, v[StatSubmits] / kStatsFrames,

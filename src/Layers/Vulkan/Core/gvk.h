@@ -336,9 +336,10 @@ protected:
 class UserDefinedAnnotation
 {
 public:
-    virtual INT BeginEvent(LPCWSTR Name) = 0;
-    virtual INT EndEvent() = 0;
-    virtual void SetMarker(LPCWSTR Name) = 0;
+    // The engine's scopes on the card, one inside another: labels for capture tools, the lines of -vkstats and the
+    // passes the account of a hanging card names. A name lives as long as the program.
+    virtual void BeginEvent(const char* name) = 0;
+    virtual void EndEvent() = 0;
 
 protected:
     ~UserDefinedAnnotation() = default;

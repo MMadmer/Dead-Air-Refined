@@ -19,6 +19,7 @@ else()
     # The suites of the modules that are built here.
     set(_tests
         assets_tests.cpp
+        card_tests.cpp
         clock_tests.cpp
         codepage_tests.cpp
         collider_tests.cpp
@@ -53,6 +54,10 @@ add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h main.cpp ${_tests})
 target_include_directories(GrizzlyTests PRIVATE
     "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities" "${CMAKE_SOURCE_DIR}/src/xrGame")
 target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES} ${_foreign_readers})
+if (WIN32)
+    # The crash suite opens the reports.
+    target_link_libraries(GrizzlyTests PRIVATE MINIZIP::minizipstatic ZLIB::ZLIBSTATIC)
+endif()
 target_compile_definitions(GrizzlyTests PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
 
 # The search for inputs that break a reader (fuzz/fuzz.h). GrizzlyFuzz holds the readers of the modules that link without

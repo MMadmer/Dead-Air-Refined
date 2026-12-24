@@ -3,6 +3,7 @@
 #include "xrEngine/Start/StartupProfile.h"
 #include "xrEngine/x_ray.h"
 #include "xrContentSync/ContentPaths.h"
+#include "xrCore/Debug/CrashReport.h"
 #include "xrServices/UpdaterProgram.h"
 
 // Always request high performance GPU
@@ -22,42 +23,24 @@ int entry_point(pcstr commandLine)
     if (UpdaterProgram::Recover())
         return 0;
 
+    CApplication app{ commandLine };
+    return app.Run();
+}
+
+int APIENTRY WinMain(HINSTANCE inst, HINSTANCE prevInst, char* commandLine, int cmdShow)
+{
     // The installer and the uninstaller watch this name (AppMutex / CheckForMutexes) and refuse
     // to run while it exists, which is what stops either of them from replacing or deleting
     // files the running game has open. It is NOT a single-instance guard: an existing mutex is
     // fine, the handle simply has to live as long as the process does.
     const HANDLE running = CreateMutexW(nullptr, FALSE, ContentPaths::GameMutexName);
 
-    CApplication app{ commandLine };
-
-    const int result = app.Run();
+    // The game's reporter is the same program: it does nothing else.
+    int result = 0;
+    if (!CrashReporter::Serve(result))
+        result = entry_point(commandLine);
 
     if (running)
         CloseHandle(running);
-
-    return result;
-}
-
-int StackoverflowFilter(const int exceptionCode)
-{
-    if (exceptionCode == EXCEPTION_STACK_OVERFLOW)
-        return EXCEPTION_EXECUTE_HANDLER;
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-
-int APIENTRY WinMain(HINSTANCE inst, HINSTANCE prevInst, char* commandLine, int cmdShow)
-{
-    int result = 0;
-    // Recover enough stack space before entering the regular fatal-error path.
-    __try
-    {
-        result = entry_point(commandLine);
-    }
-    __except (StackoverflowFilter(GetExceptionCode()))
-    {
-        _resetstkoflw();
-        FATAL("stack overflow");
-    }
-
     return result;
 }

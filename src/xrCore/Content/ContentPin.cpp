@@ -4,6 +4,7 @@
 #include "stdafx.h"
 
 #include "ContentPin.h"
+#include "xrCore/Debug/CrashReport.h"
 #include "xrCore/DiskFiles.h"
 #include "xrContentSync/ContentManifest.h"
 
@@ -42,6 +43,7 @@ void RecordSkipped(pcstr fileName, pcstr reason)
 
     pin.skipped.emplace_back(fileName);
     pin.reasons.emplace_back(reason);
+    CrashReporter::NoteSkippedBundle(fileName);
     Msg("! [content] skipped %s (%s)", fileName, reason);
 }
 

@@ -372,7 +372,7 @@ with `r__gpu_log` 0 only `frame` and the passes ahead of the anatomy are timed. 
 | --- | --- |
 | `-vkdebug` | validation layer (Vulkan SDK), debug names, ffx-api debug checking |
 | `-vksync` | synchronization validation as well |
-| `-vkstats` | the layer's work counters per frame and per engine scope, target creation flags, and the GPU's working time against its idle time between submissions (timestamps at the start and the end of every submission) |
+| `-vkstats` | the layer's work counters per frame and per engine scope (`PIX_EVENT`, `CGpuTimerScope`), target creation flags, and the GPU's working time against its idle time between submissions (timestamps at the start and the end of every submission) |
 | `-vklabels` | debug labels for capture tools |
 | `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_rt`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
 | `-dxc_plain`, `-dxc_debug` | engine shaders without the wave and 16-bit paths; with debug information (section 3) |

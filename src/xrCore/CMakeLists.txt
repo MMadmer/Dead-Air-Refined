@@ -265,7 +265,15 @@ if (WIN32)
         Platform/Windows/Headers.h
         Platform/Windows/Library.cpp
         Platform/Windows/Memory.cpp
+        Platform/Windows/ProcessMemory.h
         Platform/Windows/Program.cpp
+        Platform/Windows/Report/Block.h
+        Platform/Windows/Report/Dump.cpp
+        Platform/Windows/Report/Manifest.cpp
+        Platform/Windows/Report/Report.h
+        Platform/Windows/Report/Reporter.cpp
+        Platform/Windows/Report/Text.cpp
+        Platform/Windows/Report/Threads.cpp
         Platform/Windows/Shortcuts.cpp
         Platform/Windows/StackTrace.cpp
         Platform/Windows/System.cpp

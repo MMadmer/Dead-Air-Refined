@@ -513,6 +513,18 @@ void CGpuTimers::End(Slot slot)
     }
 }
 
+void CGpuTimers::Enter(Slot slot)
+{
+    HW.get_context(HW.IMM_CTX_ID)->Annotation()->BeginEvent(g_slots[slot].name);
+    Begin(slot);
+}
+
+void CGpuTimers::Leave(Slot slot)
+{
+    End(slot);
+    HW.get_context(HW.IMM_CTX_ID)->Annotation()->EndEvent();
+}
+
 void CGpuTimers::Resolve(FrameQueries& f)
 {
     auto* ctx = HW.get_context(HW.IMM_CTX_ID);
