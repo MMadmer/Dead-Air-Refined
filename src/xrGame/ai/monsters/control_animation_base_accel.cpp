@@ -34,104 +34,59 @@ float CControlAnimationBase::accel_get(EAccelValue val) const
 
 // -----------------------------------------------------------------------------------------
 
-void CControlAnimationBase::accel_chain_add(EMotionAnim anim1, EMotionAnim anim2)
-{
-    SEQ_VECTOR v_temp;
-    v_temp.emplace_back(anim1);
-    v_temp.emplace_back(anim2);
-
-    m_accel.chain.emplace_back(v_temp);
-}
-
+// The motion of the pair that fits the speed, and how fast it plays at it.
 bool CControlAnimationBase::accel_chain_get(
     float cur_speed, EMotionAnim target_anim, EMotionAnim& new_anim, float& a_speed)
 {
     VERIFY2(_abs(cur_speed) < 1000, "CControlAnimationBase cur_speed too big");
 
-    auto B = m_accel.chain.begin();
-    auto E = m_accel.chain.end();
-
-    // пройти по всем Chain-векторам
-    for (auto I = B; I != E; ++I)
+    for (const MotionSet::SpeedUp& pair : m_set->speed_ups())
     {
-        auto IT_B = I->begin();
-        auto IT_E = I->end();
-        auto best_anim = IT_E;
-        SVelocityParam* best_param = nullptr;
-
-        bool found = false;
-
-        // Пройти по текущему вектору
-        for (auto IT = IT_B; IT != IT_E; ++IT)
-        {
-            SAnimItem* item_it = m_anim_storage[*IT];
-            VERIFY(item_it);
-
-            SVelocityParam* param = &item_it->velocity;
-            float from = param->velocity.linear * param->min_factor;
-            float to = param->velocity.linear * param->max_factor;
-
-            if (((from <= cur_speed + EPS_L) && (cur_speed <= to + EPS_L)) ||
-                ((cur_speed < from) && (IT == I->begin())) || ((cur_speed + EPS_L >= to) && (IT + 1 == I->end())))
-            {
-                best_anim = IT;
-                best_param = &item_it->velocity;
-            }
-
-            if ((*IT) == target_anim)
-                found = true;
-            if (found && best_param)
-                break;
-        }
-
-        if (!found)
+        if ((target_anim != pair.from && target_anim != pair.to) || !has(pair.from) || !has(pair.to))
             continue;
 
-        R_ASSERT2(best_param, "probably incompatible speed ranges");
-        // calc anim_speed
-        new_anim = *best_anim;
-        float tmp = GetAnimSpeed(new_anim);
-        VERIFY2(_abs(tmp) < 1000, "CControlAnimationBase GetAnimSpeed returns too big speed");
-        a_speed = tmp * cur_speed / best_param->velocity.linear;
+        const auto range = [this](EMotionAnim motion) {
+            const SVelocityParam& gait = m_anim_storage[motion]->velocity;
+            return std::pair{gait.velocity.linear * gait.min_factor, gait.velocity.linear * gait.max_factor};
+        };
+        const auto within = [cur_speed](const std::pair<float, float>& speeds) {
+            return speeds.first <= cur_speed + EPS_L && cur_speed <= speeds.second + EPS_L;
+        };
+
+        const auto slow = range(pair.from);
+        const auto fast = range(pair.to);
+        const bool goes_slow = within(slow) || cur_speed < slow.first;
+        const bool goes_fast = within(fast) || cur_speed + EPS_L >= fast.second;
+        R_ASSERT2(goes_slow || goes_fast, "probably incompatible speed ranges");
+
+        // Of two motions that both fit, the one asked for is played.
+        new_anim = goes_fast && (!goes_slow || target_anim == pair.to) ? pair.to : pair.from;
+        const float anim_speed = GetAnimSpeed(new_anim);
+        VERIFY2(_abs(anim_speed) < 1000, "CControlAnimationBase GetAnimSpeed returns too big speed");
+        a_speed = anim_speed * cur_speed / m_anim_storage[new_anim]->velocity.velocity.linear;
         VERIFY2(_abs(a_speed) < 1000, "CControlAnimationBase a_speed too big");
         return true;
     }
     return false;
 }
 
-bool CControlAnimationBase::accel_chain_test()
+#ifdef DEBUG
+void CControlAnimationBase::accel_chain_test() const
 {
-#ifdef DEBUG
-    string256 error_msg{};
-#endif
-
-    // пройти по всем Chain-векторам
-    for (auto I = m_accel.chain.begin(); I != m_accel.chain.end(); ++I)
+    for (const MotionSet::SpeedUp& pair : m_set->speed_ups())
     {
-#ifdef DEBUG
-        VERIFY2(I->size() >= 2, error_msg);
-#endif
-        const SAnimItem* anim_from = m_anim_storage[*(I->begin())];
-        VERIFY(anim_from);
+        if (!has(pair.from) || !has(pair.to))
+            continue;
 
-        // Пройти по текущему вектору
-        for (auto IT = I->begin() + 1; IT != I->end(); ++IT)
-        {
-            const SAnimItem* anim_to = m_anim_storage[*IT];
-#ifdef DEBUG
-            const float from = anim_from->velocity.velocity.linear * anim_from->velocity.max_factor;
-            const float to = anim_to->velocity.velocity.linear * anim_to->velocity.min_factor;
-
-            xr_sprintf(error_msg, "Incompatible speed ranges. Monster[%s] From animation  [%s] To animation [%s]",
-                m_object->cName().c_str(), anim_from->target_name.c_str(), anim_to->target_name.c_str());
-            VERIFY2(to < from, error_msg);
-#endif
-            anim_from = anim_to;
-        }
+        const SAnimItem& slow = *m_anim_storage[pair.from];
+        const SAnimItem& fast = *m_anim_storage[pair.to];
+        VERIFY2(fast.velocity.velocity.linear * fast.velocity.min_factor <
+                slow.velocity.velocity.linear * slow.velocity.max_factor,
+            make_string("Incompatible speed ranges. Monster[%s] From animation [%s] To animation [%s]",
+                m_object->cName().c_str(), slow.target_name.c_str(), fast.target_name.c_str()));
     }
-
-    return true;
 }
+#endif
 
 bool CControlAnimationBase::accel_check_braking(float before_interval, float nominal_speed)
 {

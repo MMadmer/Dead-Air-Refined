@@ -12,6 +12,7 @@
 #include "ai/monsters/corpse_cover.h"
 #include "cover_evaluators.h"
 #include "sound_player.h"
+#include "ai/monsters/brains.h"
 #include "ai/monsters/monster_brain.h"
 #include "ai/monsters/controlled_entity.h"
 #include "ai/monsters/anomaly_detector.h"
@@ -28,6 +29,7 @@
 #include "ai/monsters/ai_monster_squad.h"
 #include "ai/monsters/control_movement_base.h"
 #include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/creature_kind.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "ai/monsters/anti_aim_ability.h"
 
@@ -48,6 +50,8 @@ const float aom_prediction_factor = 1.3f;
 void CBaseMonster::Load(LPCSTR section)
 {
     m_section = section;
+    m_kind = &creature_kind(m_species, m_section);
+    EnemyMemory.init_external(this, m_kind->traits.remembers);
     // load parameters from ".ltx" file
     inherited::Load(section);
 
@@ -66,12 +70,20 @@ void CBaseMonster::Load(LPCSTR section)
 
     SetfHealth((float)pSettings->r_u32(section, "Health"));
 
-    m_controlled = smart_cast<CControlledEntityBase*>(this);
+    if (kind().traits.controllable)
+        m_controlled = xr_make_unique<CControlledEntity>(*this);
 
     settings_load(section);
+
+    for (const CreatureParts::Kind* const part : kind().traits.parts)
+        m_parts.push_back(part->make(*this));
+
+    Brain = Brains::make(kind().traits.mind, *this);
     Brain->load(section);
 
+    com_man().take(kind().moves, section);
     control().load(section);
+    anim().take(kind().motions, section, !pSettings->line_exist(section, "is_no_fx"));
 
     m_anomaly_detector->load(section);
     CoverMan->load();
@@ -135,6 +147,9 @@ void CBaseMonster::Load(LPCSTR section)
     }
 
     m_force_anti_aim = false;
+
+    for (const auto& part : m_parts)
+        part->load(section);
 }
 
 void CBaseMonster::PostLoad(LPCSTR section)
@@ -248,6 +263,9 @@ void CBaseMonster::reload(LPCSTR section)
 
     // save panic_threshold
     m_default_panic_threshold = m_panic_threshold;
+
+    for (const auto& part : m_parts)
+        part->reload();
 }
 
 void CBaseMonster::reinit()
@@ -285,6 +303,7 @@ void CBaseMonster::reinit()
     ignore_collision_hit = false;
 
     control().reinit();
+    com_man().load_moves(cNameSect());
 
     m_anomaly_detector->reinit();
 
@@ -310,6 +329,9 @@ void CBaseMonster::reinit()
     m_first_tick_object_not_at_home = 0;
 
     anim().clear_override_animation();
+
+    for (const auto& part : m_parts)
+        part->reinit();
 }
 
 bool CBaseMonster::net_Spawn(CSE_Abstract* DC)
@@ -331,15 +353,22 @@ bool CBaseMonster::net_Spawn(CSE_Abstract* DC)
         ProcessScripts();
     }
     m_pPhysics_support->in_NetSpawn(e);
+    drive().spawned();
 
     control().update_frame();
     control().update_schedule();
+
+    for (const auto& part : m_parts)
+        part->on_spawn(*e);
 
     return (TRUE);
 }
 
 void CBaseMonster::net_Destroy()
 {
+    for (const auto& part : m_parts)
+        part->on_destroy();
+
     // функция должена быть вызвана перед inherited
     if (m_controlled)
         m_controlled->on_destroy();
@@ -371,7 +400,7 @@ void CBaseMonster::settings_read(CInifile const* ini, LPCSTR section, SMonsterSe
 {
     READ_SETTINGS(data.m_fSoundThreshold, "SoundThreshold", r_float, ini, section);
 
-    if (ability_run_attack())
+    if (kind().traits.charges)
     {
         READ_SETTINGS(data.m_run_attack_path_dist, "RunAttack_PathDistance", r_float, ini, section);
         READ_SETTINGS(data.m_run_attack_start_dist, "RunAttack_StartDistance", r_float, ini, section);

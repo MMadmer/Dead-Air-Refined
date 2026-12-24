@@ -60,6 +60,7 @@ public:
     }
 
     // A job of the background. One added after the last of its owner is a queue: they run one by one, in their order.
+    // After Stop() it is done within this call: whoever adds it holds no lock the job takes, or uses AddServiceJob.
     template <typename Function>
     TaskHandle AddJob(const JobPriority priority, const pcstr name, Function&& function)
     {
@@ -70,6 +71,14 @@ public:
     TaskHandle AddJob(const JobPriority priority, const pcstr name, const After& after, Function&& function)
     {
         return Begin(Fill(TakeJobSlot(), std::forward<Function>(function)), name, priority, {}, after);
+    }
+
+    // The job a service sends to work off its own queue, with the lock held that the job takes. The service ends before the
+    // scheduler does: after Stop() the job is finished without having run.
+    template <typename Function>
+    TaskHandle AddServiceJob(const JobPriority priority, const pcstr name, Function&& function)
+    {
+        return Begin(Fill(TakeJobSlot(), std::forward<Function>(function)), name, priority, {}, {}, true);
     }
 
     [[nodiscard]] bool IsFinished(TaskHandle handle) const noexcept;
@@ -126,6 +135,7 @@ private:
         u32 slot{};
         u32 next[After::MOST]{}; // the successor of after[i] that follows this one
         JobPriority priority{};
+        bool of_service{};
 
         [[nodiscard]] TaskHandle Handle() const noexcept
         {
@@ -199,7 +209,8 @@ private:
     [[nodiscard]] bool OfBackground(const Task& task) const noexcept;
 
     void Prepare(Task& task, pcstr name, JobPriority priority, Task* parent) noexcept;
-    TaskHandle Begin(Task& task, pcstr name, JobPriority priority, TaskHandle parent, const After& after);
+    TaskHandle Begin(
+        Task& task, pcstr name, JobPriority priority, TaskHandle parent, const After& after, bool of_service = false);
     void Follow(Task& task, u32 index, TaskHandle first) noexcept;
     void Met(Task& task);
     [[nodiscard]] bool Push(Task& task) noexcept;

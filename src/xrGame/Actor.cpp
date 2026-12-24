@@ -9,7 +9,8 @@
 #include "alife_space.h"
 #include "Hit.h"
 #include "PHDestroyable.h"
-#include "Car.h"
+#include "seats/Seat.h"
+#include "xrPhysics/PhysicsShell.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "CameraLook.h"
 #include "CameraFirstEye.h"
@@ -183,9 +184,6 @@ CActor::CActor() : CEntityAlive()
     m_fFeelGrenadeRadius = 10.0f;
     m_fFeelGrenadeTime = 1.0f;
 
-    m_holder = nullptr;
-    m_holderID = u16(-1);
-
 #ifdef DEBUG
     Device.overlays.Add(this, CRenderDevice::OverlayMarks);
 #endif
@@ -194,7 +192,6 @@ CActor::CActor() : CEntityAlive()
     inventory().SetBeltUseful(true);
 
     m_pPersonWeLookingAt = nullptr;
-    m_pVehicleWeLookingAt = nullptr;
     m_pObjectWeLookingAt = nullptr;
     m_bPickupMode = false;
 
@@ -203,9 +200,6 @@ CActor::CActor() : CEntityAlive()
     m_pUsableObject = nullptr;
 
     m_anims = xr_new<SActorMotions>();
-    //Alundaio: Needed for car
-    m_vehicle_anims = xr_new<SActorVehicleAnims>();
-    //-Alundaio
     m_entity_condition = nullptr;
     m_statistic_manager = nullptr;
     //-----------------------------------------------------------------------------------
@@ -250,9 +244,6 @@ CActor::~CActor()
     xr_delete(m_pPhysics_support);
 
     xr_delete(m_anims);
-    //Alundaio: For car
-    xr_delete(m_vehicle_anims);
-    //-Alundaio
 }
 
 void CActor::reinit()
@@ -866,7 +857,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         {
             CPHMovementControl* mc = character_physics_support()->movement();
             if (!m_movement.Rolls() && !fis_zero(mc->gcontact_HealthLost) && (GetWishfulBodyState() & mcJump) &&
-                !m_holder && Level().CurrentEntity() == this)
+                !sitting() && Level().CurrentEntity() == this)
             {
                 const float roll_loss =
                     m_landing_roll.HealthLost(mc->GetContactSpeed(), mc->GetMinCrashSpeed(), mc->GetMaxCrashSpeed());
@@ -912,7 +903,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
 void CActor::FollowBody()
 {
     // Who sits, climbs over, flies through walls or lies dead is placed by something else.
-    if (m_holder || !getEnabled() || !Ready() || !g_Alive() || Level().CurrentEntity() != this || m_movement.Carried())
+    if (sitting() || !getEnabled() || !Ready() || !g_Alive() || Level().CurrentEntity() != this || m_movement.Carried())
         return;
 
     CPHMovementControl* body = character_physics_support()->movement();
@@ -1163,7 +1154,7 @@ void CActor::UpdateCL()
 
     if (g_Alive() && Level().CurrentViewEntity() == this)
     {
-        if (CurrentGameUI() && !CurrentGameUI()->TopInputReceiver() && !m_holder)
+        if (CurrentGameUI() && !CurrentGameUI()->TopInputReceiver() && !sitting())
         {
             const bool allowed = psActorFlags.test(AF_MULTI_ITEM_PICKUP);
 
@@ -1196,8 +1187,7 @@ void CActor::UpdateCL()
             }
         }
     }
-    if (m_holder)
-        m_holder->UpdateEx(currentFOV());
+    sitting().follow();
 
     m_snd_noise -= 0.3f * Device.fTimeDelta;
 
@@ -1396,10 +1386,8 @@ void CActor::shedule_Update(u32 DT)
         }
     }
 
-    if (m_holder || !getEnabled() || !Ready())
+    if (!getEnabled() || !Ready())
     {
-        if (m_holder)
-            m_holder->Control(m_command.Intent());
         m_command.Answered();
         m_sDefaultObjAction = nullptr;
         inherited::shedule_Update(DT);
@@ -1414,19 +1402,24 @@ void CActor::shedule_Update(u32 DT)
     if (Level().CurrentEntity() == this)
     //------------------------------------------------
     {
-        if (m_command.Asked(kL_STRAFE) || m_command.Asked(kR_STRAFE))
-            m_movement.StopSprint();
-        const u32 wish = GetWishfulBodyState();
+        if (sitting())
+            sitting().control(m_command.Intent());
+        else
+        {
+            if (m_command.Asked(kL_STRAFE) || m_command.Asked(kR_STRAFE))
+                m_movement.StopSprint();
+            const u32 wish = GetWishfulBodyState();
 
-        PlanMovement(wish, NET_SavedAccel, NET_Jump, dt);
-        g_cl_Orientate(MovingState(), dt);
-        g_Orientate(MovingState(), dt);
-        RenewLookTurns();
+            PlanMovement(wish, NET_SavedAccel, NET_Jump, dt);
+            g_cl_Orientate(MovingState(), dt);
+            g_Orientate(MovingState(), dt);
+            RenewLookTurns();
 
-        g_Physics(NET_SavedAccel, NET_Jump, dt);
+            g_Physics(NET_SavedAccel, NET_Jump, dt);
 
-        SettleMovement(wish, dt);
-        g_SetAnimation(MovingState());
+            SettleMovement(wish, dt);
+            g_SetAnimation(MovingState());
+        }
 
         // Check for game-contacts
         Fvector C;
@@ -1459,13 +1452,16 @@ void CActor::shedule_Update(u32 DT)
     inherited::shedule_Update(DT);
 
     //эффектор включаемый при ходьбе
-    auto* bobbing = smart_cast<CEffectorBobbing*>(Cameras().GetCamEffector(eCEBobbing));
-    if (!bobbing)
+    if (!sitting())
     {
-        bobbing = xr_new<CEffectorBobbing>();
-        Cameras().AddCamEffector(bobbing);
+        auto* bobbing = smart_cast<CEffectorBobbing*>(Cameras().GetCamEffector(eCEBobbing));
+        if (!bobbing)
+        {
+            bobbing = xr_new<CEffectorBobbing>();
+            Cameras().AddCamEffector(bobbing);
+        }
+        bobbing->SetState(MovingState(), conditions().IsLimping(), IsZoomAimingMode());
     }
-    bobbing->SetState(MovingState(), conditions().IsLimping(), IsZoomAimingMode());
 
     //звук тяжелого дыхания при уталости и хромании
     if (this == Level().CurrentEntity())
@@ -1531,12 +1527,12 @@ void CActor::shedule_Update(u32 DT)
 
     //если в режиме HUD, то сама модель актера не рисуется
     if (!character_physics_support()->IsRemoved())
-        setVisible(!HUDview());
+        setVisible(IsBodySeen());
 
     //что актер видит перед собой
     const collide::rq_result RQ = HUD().GetCurrentRayQuery();
 
-    if (!input_external_handler_installed() && RQ.O && RQ.O->getVisible() && RQ.range < 2.0f)
+    if (!input_external_handler_installed() && !sitting() && RQ.O && RQ.O->getVisible() && RQ.range < 2.0f)
     {
         m_pObjectWeLookingAt = smart_cast<CGameObject*>(RQ.O);
 
@@ -1544,7 +1540,8 @@ void CActor::shedule_Update(u32 DT)
         m_pUsableObject = game_object;
         m_pInvBoxWeLookingAt = {smart_cast<CInventoryBox*>(game_object), game_object};
         m_pPersonWeLookingAt = {game_object->cast_inventory_owner(), game_object};
-        m_pVehicleWeLookingAt = {smart_cast<CHolderCustom*>(game_object), game_object};
+        const Parts::Seats* const seats = game_object->part<Parts::Seats>();
+        const Seat* const freeSeat = seats ? seats->first_free() : nullptr;
         CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(game_object);
         CPhysicsShellHolder* physicsObject = smart_cast<CPhysicsShellHolder*>(game_object);
 
@@ -1607,9 +1604,9 @@ void CActor::shedule_Update(u32 DT)
                     }
                 } // m_pPersonWeLookingAt
             }
-            else if (m_pVehicleWeLookingAt)
+            else if (freeSeat && seats->host().holds_together())
             {
-                m_sDefaultObjAction = m_pVehicleWeLookingAt->m_sUseAction ? m_pVehicleWeLookingAt->m_sUseAction : m_sCarCharacterUseAction;
+                m_sDefaultObjAction = freeSeat->def().hint.size() ? freeSeat->def().hint : m_sCarCharacterUseAction;
             }
             else if (m_pObjectWeLookingAt && m_pObjectWeLookingAt->cast_inventory_item() &&
                 m_pObjectWeLookingAt->cast_inventory_item()->CanTake())
@@ -1628,7 +1625,6 @@ void CActor::shedule_Update(u32 DT)
         m_sDefaultObjAction = nullptr;
         m_pUsableObject = nullptr;
         m_pObjectWeLookingAt = nullptr;
-        m_pVehicleWeLookingAt = nullptr;
         m_pInvBoxWeLookingAt = nullptr;
     }
 
@@ -1740,7 +1736,7 @@ void CActor::renderable_Parts(SceneParts& parts)
 bool CActor::renderable_ShadowGenerate()
 {
     // The hidden first-person body must not leave an orphaned world shadow.
-    if (m_holder || (Level().CurrentViewEntity() == this && HUDview()))
+    if (Level().CurrentViewEntity() == this && !IsBodySeen())
         return FALSE;
 
     return inherited::renderable_ShadowGenerate();
@@ -1964,18 +1960,18 @@ void CActor::ApplyWornEffects(float game_dt)
         if (artefact)
         {
             const float art_cond = artefact->GetCondition();
-            conditions().ChangeBleeding((artefact->m_fBleedingRestoreSpeed * art_cond) * f_update_time);
-            conditions().ChangeHealth((artefact->m_fHealthRestoreSpeed * art_cond) * f_update_time);
-            conditions().ChangePower((artefact->m_fPowerRestoreSpeed * art_cond) * f_update_time);
-            conditions().ChangeSatiety((artefact->m_fSatietyRestoreSpeed * art_cond) * f_update_time);
-            if (artefact->m_fRadiationRestoreSpeed * art_cond > 0.0f)
+            conditions().ChangeBleeding((artefact->GetBleedingPower() * art_cond) * f_update_time);
+            conditions().ChangeHealth((artefact->GetHealthPower() * art_cond) * f_update_time);
+            conditions().ChangePower((artefact->GetPowerPower() * art_cond) * f_update_time);
+            conditions().ChangeSatiety((artefact->GetSatietyPower() * art_cond) * f_update_time);
+            if (artefact->GetRadiationPower() * art_cond > 0.0f)
             {
-                float val = (artefact->m_fRadiationRestoreSpeed * art_cond) - conditions().GetBoostRadiationImmunity();
+                float val = (artefact->GetRadiationPower() * art_cond) - conditions().GetBoostRadiationImmunity();
                 clamp(val, 0.0f, val);
                 conditions().ChangeRadiation(val * f_update_time);
             }
             else
-                conditions().ChangeRadiation((artefact->m_fRadiationRestoreSpeed * art_cond) * f_update_time);
+                conditions().ChangeRadiation((artefact->GetRadiationPower() * art_cond) * f_update_time);
         }
     }
 
@@ -2008,12 +2004,12 @@ float CActor::HitArtefactsOnBelt(float hit_power, ALife::EHitType hit_type)
     {
         const auto artefact = smart_cast<CArtefact*>(it);
         if (artefact)
-            hit_power -= artefact->m_ArtefactHitImmunities.AffectHit(1.0f, hit_type);
+            hit_power -= artefact->ArtefactHitImmunity(hit_type);
     }
 
     const auto slot_artefact = smart_cast<CArtefact*>(inventory().ItemFromSlot(BACKPACK_SLOT));
     if (slot_artefact)
-        hit_power -= slot_artefact->m_ArtefactHitImmunities.AffectHit(1.0f, hit_type);
+        hit_power -= slot_artefact->ArtefactHitImmunity(hit_type);
 
     clamp(hit_power, 0.0f, flt_max);
 
@@ -2027,12 +2023,12 @@ float CActor::GetProtection_ArtefactsOnBelt(ALife::EHitType hit_type) const
     {
         const auto artefact = smart_cast<CArtefact*>(it);
         if (artefact)
-            sum += artefact->m_ArtefactHitImmunities.AffectHit(1.0f, hit_type) * artefact->GetCondition();
+            sum += artefact->ArtefactHitImmunity(hit_type) * artefact->GetCondition();
     }
 
     const auto slot_artefact = smart_cast<CArtefact*>(inventory().ItemFromSlot(BACKPACK_SLOT));
     if (slot_artefact)
-        sum += slot_artefact->m_ArtefactHitImmunities.AffectHit(1.0f, hit_type) * slot_artefact->GetCondition();
+        sum += slot_artefact->ArtefactHitImmunity(hit_type) * slot_artefact->GetCondition();
 
     return sum;
 }
@@ -2187,7 +2183,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fHealthRestoreSpeed * artefact->GetCondition();
+                res += artefact->GetHealthPower() * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();
@@ -2206,7 +2202,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fRadiationRestoreSpeed * artefact->GetCondition();
+                res += artefact->GetRadiationPower() * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();
@@ -2227,7 +2223,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fSatietyRestoreSpeed * artefact->GetCondition();
+                res += artefact->GetSatietyPower() * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();
@@ -2248,7 +2244,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fPowerRestoreSpeed * artefact->GetCondition();
+                res += artefact->GetPowerPower() * artefact->GetCondition();
         }
         const auto helmet = smart_cast<CHelmet*>(inventory().ItemFromSlot(HELMET_SLOT));
         if (helmet)
@@ -2277,7 +2273,7 @@ float CActor::GetRestoreSpeed(ALife::EConditionRestoreType const& type)
         {
             const auto artefact = smart_cast<CArtefact*>(it);
             if (artefact)
-                res += artefact->m_fBleedingRestoreSpeed * artefact->GetCondition();
+                res += artefact->GetBleedingPower() * artefact->GetCondition();
         }
 
         const auto outfit = GetOutfit();

@@ -106,7 +106,9 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::take_object(ServerEntityLoading& l
     if (!entity)
     {
         // XMS: an object whose section vanished (its module was removed) is skipped instead of killing the load.
-        XmsGame::NoteSkippedObject(section.c_str());
+        // (A record without a section is damaged, which has been said.)
+        if (section.size())
+            XmsGame::NoteSkippedObject(section.c_str());
         return nullptr;
     }
 
@@ -133,7 +135,12 @@ CSE_ALifeDynamicObject* CALifeObjectRegistry::take_object(ServerEntityLoading& l
     }
 
     CSE_ALifeDynamicObject* object = smart_cast<CSE_ALifeDynamicObject*>(entity);
-    R_ASSERT2(object, "Non-ALife object in the saved game!");
+    if (!object)
+    {
+        Msg("! Saved object [%u] of [%s] is left out: the world keeps no objects of that class", entity->ID,
+            section.c_str());
+        F_entity_Destroy(entity);
+    }
     return object;
 }
 
@@ -155,7 +162,8 @@ u32 CALifeObjectRegistry::load(IReader& file_stream)
     for (auto& typeWords : m_saveExtensionObjectTypes)
         typeWords.fill(0);
 
-    const u32 count = file_stream.r_u32();
+    // An object is two packets, and a packet a size at the least.
+    const u32 count = file_stream.whole(file_stream.r_u32(), 2 * sizeof(u16));
     XmsGame::ResetSkippedObjects();
     ServerEntityLoading loading;
     for (u32 index = 0; index < count; ++index)
@@ -166,7 +174,16 @@ u32 CALifeObjectRegistry::load(IReader& file_stream)
     u32 left_out = 0;
     for (u32 index = 0; index < count; ++index)
     {
-        if (CSE_ALifeDynamicObject* object = take_object(loading, index))
+        CSE_ALifeDynamicObject* object = take_object(loading, index);
+        if (object && (object->ID == ALife::_OBJECT_ID(-1) || m_objectIndex[object->ID]))
+        {
+            Msg("! Saved object [%u] of [%s] is left out: its number is none or another object's", object->ID,
+                object->s_name.c_str());
+            CSE_Abstract* entity = object;
+            F_entity_Destroy(entity);
+            object = nullptr;
+        }
+        if (object)
             add(object);
         else
             ++left_out;

@@ -15,6 +15,7 @@
 #include "ai/monsters/control_sequencer.h"
 #include "ai/monsters/ai_monster_utils.h"
 #include "ai/monsters/control_manager_custom.h"
+#include "ai/monsters/creature_part.h"
 #include "ai/monsters/ai_monster_shared_data.h"
 #include "ai/monsters/monster_sound_defs.h"
 #include "ai/monsters/monster_aura.h"
@@ -25,7 +26,7 @@ class CCoverEvaluatorFarFromEnemy;
 class CCoverEvaluatorCloseToEnemy;
 class CMonsterEventManager;
 class CJumping;
-class CControlledEntityBase;
+class CControlledEntity;
 class CMovementManager;
 class CMonsterBrain;
 class CAnomalyDetector;
@@ -50,6 +51,7 @@ class text_tree;
 #endif
 
 class anti_aim_ability;
+struct CreatureKind;
 
 class CBaseMonster : public CCustomMonster, public CStepManager, public CInventoryOwner
 {
@@ -57,7 +59,8 @@ protected:
     using inherited = CCustomMonster;
 
 public:
-    CBaseMonster();
+    // The species is the preset of parts the creature is made of, unless its section names another.
+    explicit CBaseMonster(pcstr species);
     ~CBaseMonster() override;
 
 public:
@@ -76,7 +79,7 @@ public:
     CInventoryOwner* cast_inventory_owner() override { return nullptr; }
 
 public:
-    using CCustomMonster::renderable_Parts;
+    void renderable_Parts(SceneParts& parts) override;
     bool renderable_ShadowReceive() override { return TRUE; }
     void Die(IGameObject* who) override;
     void HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element) override;
@@ -86,7 +89,6 @@ public:
 
     void Load(LPCSTR section) override;
 
-    // must be called at the end of most derived's Load
     void PostLoad(LPCSTR section) override;
 
     IFactoryObject* _construct() override;
@@ -102,8 +104,8 @@ public:
     void load(IReader& input_packet) override { inherited::load(input_packet); }
     void UpdateCL() override;
     void shedule_Update(u32 dt) override;
+    void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
 
-    virtual void InitThink() {}
     void Think() override;
     void reinit() override;
     void reload(LPCSTR section) override;
@@ -138,7 +140,7 @@ public:
     virtual void HitEntity(const CEntity* pEntity, float fDamage, float impulse, Fvector& dir,
         ALife::EHitType hit_type = ALife::eHitTypeWound, bool draw_hit_marks = true);
 
-    virtual void HitEntityInJump(const CEntity* pEntity) {}
+    void HitEntityInJump(const CEntity* pEntity);
     void on_before_sell(CInventoryItem* item) override;
     bool unlimited_ammo() override { return false; }
 
@@ -171,7 +173,7 @@ public:
     bool m_script_processing_active;
     bool m_script_state_must_execute;
 
-    virtual void jump(const Fvector& position, float factor) {}
+    void jump(const Fvector& position, float factor);
     bool m_skip_transfer_enemy;
     IC void skip_transfer_enemy(bool value) { m_skip_transfer_enemy = value; }
     IC int Rank() { return m_rank; }
@@ -180,8 +182,7 @@ public:
     virtual void SetTurnAnimation(bool turn_left);
 
     // установка специфических анимаций
-    virtual void CheckSpecParams(u32 /**spec_params**/) {}
-    virtual void ForceFinalAnimation() {}
+    void CheckSpecParams(u32 spec_params);
     virtual void LookPosition(Fvector to_point,
         float angular_speed =
             PI_DIV_3); // каждый монстр может по-разному реализвать эту функ (e.g. кровосос с поворотом головы и т.п.)
@@ -190,22 +191,35 @@ public:
     void ChangeTeam(int team, int squad, int group) override;
 
     // ---------------------------------------------------------------------------------
-    // Abilities
+    // What it is made of
     // ---------------------------------------------------------------------------------
-    virtual bool ability_invisibility() { return false; }
-    virtual bool ability_can_drag() { return false; }
-    virtual bool ability_psi_attack() { return false; }
-    virtual bool ability_earthquake() { return false; }
-    virtual bool ability_can_jump() { return false; }
-    virtual bool ability_distant_feel() { return false; }
-    virtual bool ability_run_attack() { return false; }
-    virtual bool ability_rotation_jump() { return false; }
-    virtual bool ability_jump_over_physics() { return false; }
-    virtual bool ability_pitch_correction() { return true; }
+    // Known from Load on.
+    [[nodiscard]] const CreatureKind& kind() const { return *m_kind; }
+
+    template <class Part>
+    [[nodiscard]] Part* part() const
+    {
+        for (const xr_unique_ptr<CreaturePart>& own : m_parts)
+        {
+            if (Part* const found = dynamic_cast<Part*>(own.get()))
+                return found;
+        }
+        return nullptr;
+    }
+
+private:
+    pcstr const m_species;
+    const CreatureKind* m_kind{};
+    xr_vector<xr_unique_ptr<CreaturePart>> m_parts;
+
+    void take_hit(SHit* pHDS);
+
+public:
+    bool use_center_to_aim() const override;
     // ---------------------------------------------------------------------------------
 
-    void event_on_step() override {}
-    virtual void on_threaten_execute() {}
+    void event_on_step() override;
+    void on_threaten_execute();
     // ---------------------------------------------------------------------------------
     // Memory
     void UpdateMemory();
@@ -224,6 +238,7 @@ protected:
 
 protected:
     CMovementManager* create_movement_manager() override;
+    std::span<const CreatureDrives::Kind* const> drive_kinds() const override;
 
     // members
 public:
@@ -279,7 +294,8 @@ public:
 
     // -----------------------------------------------------------------------------
 
-    CControlledEntityBase* m_controlled;
+    // Of a monster that a controller can take.
+    xr_unique_ptr<CControlledEntity> m_controlled;
 
     // -----------------------------------------------------------------------------
     enum EMonsterType
@@ -354,9 +370,9 @@ public:
     //---------------------------------------------------------------------------------------
 
     u32 m_prev_sound_type;
-    virtual u32 get_attack_rebuild_time();
+    u32 get_attack_rebuild_time();
 
-    IC virtual EAction CustomVelocityIndex2Action(u32 velocity_index) { return ACT_STAND_IDLE; }
+    EAction CustomVelocityIndex2Action(u32 velocity_index) const;
     virtual void TranslateActionToPathParams();
 
     bool state_invisible;
@@ -387,7 +403,7 @@ public:
     CControlDirectionBase& dir() { return (*m_dir_base); }
     CControlManagerCustom& com_man() { return m_com_manager; }
     virtual bool check_start_conditions(ControlCom::EControlType);
-    virtual void on_activate_control(ControlCom::EControlType) {}
+    void on_activate_control(ControlCom::EControlType type);
 protected:
     CControl_Manager* m_control_manager;
 
@@ -422,7 +438,7 @@ protected:
 
     //////////////////////////////////////////////////////////////////////////
 public:
-    virtual pcstr get_monster_class_name() = 0;
+    pcstr get_monster_class_name() const { return m_species; }
 
 //////////////////////////////////////////////////////////////////////////
 // DEBUG stuff
@@ -450,7 +466,7 @@ public:
 
     u8 m_show_debug_info; // 0 - none, 1 - first column, 2 - second column
     void set_show_debug_info(u8 show = 1) { m_show_debug_info = show; }
-    virtual SDebugInfo show_debug_info();
+    SDebugInfo show_debug_info();
     virtual void add_debug_info(debug::text_tree& root_s);
 
     void debug_fsm();
@@ -463,7 +479,9 @@ public:
 
 public:
     bool is_jumping();
-    virtual bool can_be_seen() const { return true; }
+    bool can_be_seen() const;
+    // Whether it has an enemy and comes at him.
+    bool engages_enemy() const;
 #ifdef DEBUG
     bool is_paused() const;
 #endif
@@ -482,14 +500,14 @@ public:
     [[nodiscard]] bool omniscient() const { return m_omniscient; }
     [[nodiscard]] bool knows_place_of(const CEntityAlive& creature) const;
     // An enemy has just hit it from near by or was heard close.
-    virtual void on_enemy_at_hand() {}
+    void on_enemy_at_hand();
     const Perception::Belief* belief(u16 id) const override { return EnemyMemory.belief(id); }
     void learn(const CEntityAlive& creature, const Perception::Estimate& word) override
     {
         EnemyMemory.learn(creature, word);
     }
 
-    virtual bool can_use_agressive_jump(const IGameObject*) { return false; }
+    bool can_use_agressive_jump(const IGameObject* enemy) const;
 private:
     steering_behaviour::manager* m_steer_manager;
     squad_grouping_behaviour* m_grouping_behaviour; // freed by manager
@@ -577,7 +595,7 @@ public:
     pcstr get_head_bone_name() const { return m_head_bone_name; }
     shared_str get_section() const { return m_section; }
     anti_aim_ability* get_anti_aim() { return m_anti_aim; }
-    virtual void on_attack_on_run_hit() {}
+    void on_attack_on_run_hit();
 private:
     void update_eyes_visibility();
     float get_screen_space_coverage_diagonal();
@@ -596,8 +614,8 @@ private:
     TTime m_first_tick_object_not_at_home;
 
 public:
-    virtual bool run_home_point_when_enemy_inaccessible() const { return true; }
-    virtual bool need_shotmark() const { return true; }
+    bool need_shotmark() const;
+    bool is_relation_enemy(const CEntityAlive* other) const override;
 };
 
 //-------------------------------------------------------------------

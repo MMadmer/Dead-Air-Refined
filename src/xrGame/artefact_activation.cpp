@@ -1,227 +1,120 @@
-////////////////////////////////////////////////////////////////////////////////
-//	Module		:	artefact_activation.cpp
-//	Created		:	19.12.2007
-//	Modified	:	19.12.2007
-//	Autor		:	Alexander Maniluk
-//	Description	:	artefact activation class
-////////////////////////////////////////////////////////////////////////////////
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "artefact_activation.h"
-#include "carried_sounds.h"
 
-#include "xrPhysics/PhysicsShell.h"
-#include "PhysicsShellHolder.h"
-#include "game_cl_base.h"
-
-#include "Include/xrRender/Kinematics.h"
+#include "Artefact.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-
-#include "Inventory.h"
 #include "Level.h"
-#include "xrAICore/Navigation/ai_object_location.h"
-#include "xrServer_Objects_ALife_Monsters.h"
-#include "xrPhysics/IPHWorld.h"
+#include "carried_sounds.h"
 #include "restriction_space.h"
-#include "xrEngine/IGame_Persistent.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "xrPhysics/IPHWorld.h"
+#include "xrPhysics/PhysicsShell.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 
-SArtefactActivation::SArtefactActivation(CArtefact* af, u32 owner_id)
+ArtefactActivation::ArtefactActivation(CArtefact& artefact, const ArtefactDef& def, const u16 owner)
+    : m_artefact(artefact), m_def(def), m_owner(owner)
 {
-    m_af = af;
-    Load();
     m_light.create(IRender_Light::POINT).set_shadow(true);
-    m_light.follow(*af, false);
-    m_owner_id = owner_id;
-    m_in_process = false;
-}
-SArtefactActivation::~SArtefactActivation() = default;
-void SArtefactActivation::Load()
-{
-    for (int i = 0; i < (int)eMax; ++i)
-        m_activation_states.push_back(SStateDef());
-
-    LPCSTR activation_seq = pSettings->r_string(m_af->cNameSect().c_str(), "artefact_activation_seq");
-
-    m_activation_states[(int)eStarting].Load(activation_seq, "starting");
-    m_activation_states[(int)eFlying].Load(activation_seq, "flying");
-    m_activation_states[(int)eBeforeSpawn].Load(activation_seq, "idle_before_spawning");
-    m_activation_states[(int)eSpawnZone].Load(activation_seq, "spawning");
-}
-
-void SArtefactActivation::Start()
-{
-    VERIFY(!physics_world()->Processing());
-    m_af->StopLights();
-    m_cur_activation_state = eStarting;
-    m_cur_state_time = 0.0f;
-
-    m_af->processing_activate();
-
-    Level().Post({ GE_OWNERSHIP_REJECT, m_af->H_Parent()->ID(), GameEvent::Release{ m_af->ID() } });
-    ChangeEffects();
+    m_light.follow(artefact, false);
     m_light.set(true);
-    m_in_process = true;
+
+    // It needs every frame until it is over, however far the eye is.
+    m_artefact.processing_activate();
+    Level().Post({GE_OWNERSHIP_REJECT, owner, GameEvent::Release{artefact.ID()}});
+    begin_stage(ArtefactDef::Starting);
 }
 
-void SArtefactActivation::Stop()
+void ArtefactActivation::begin_stage(const u32 stage)
 {
-    m_in_process = false;
-    m_cur_state_time = eNone;
-    m_af->CPHUpdateObject::Deactivate();
-    m_af->StartLights();
-    ChangeEffects();
-    m_light.set(false);
+    m_stage = stage;
+    m_since = Device.fTimeGlobal;
+    const ArtefactDef::Stage& now = m_def.stages[stage];
+
+    if (stage == ArtefactDef::Flying)
+        CPHUpdateObject::Activate();
+    else
+        CPHUpdateObject::Deactivate();
+
+    m_sound.stop();
+    if (now.sound.size())
+    {
+        m_sound.create(now.sound.c_str(), st_Effect, sg_SourceType);
+        m_sound.play_at_pos(&m_artefact, m_artefact.Position());
+        carry_sound(m_sound, m_artefact);
+    }
+
+    m_light.set_range(now.range);
+    m_light.set_color(now.color);
+
+    if (now.particles.size())
+    {
+        m_artefact.CParticlesPlayer::StartParticles(
+            now.particles, Fvector{0.f, 1.f, 0.f}, m_artefact.ID(), iFloor(now.time * 1000.f));
+    }
+    if (now.motion.size())
+    {
+        if (IKinematicsAnimated* const model = smart_cast<IKinematicsAnimated*>(m_artefact.Visual()))
+            model->PlayCycle(now.motion.c_str());
+    }
+
+    if (stage == ArtefactDef::Spawning)
+        spawn_anomaly();
 }
 
-void SArtefactActivation::UpdateActivation()
+void ArtefactActivation::end()
 {
-    if (!m_in_process)
+    m_stage = ArtefactDef::StageCount;
+    m_sound.stop();
+    m_light.destroy();
+    m_artefact.processing_deactivate();
+    m_artefact.DestroyObject();
+}
+
+void ArtefactActivation::frame()
+{
+    if (m_stage == ArtefactDef::StageCount || Device.fTimeGlobal - m_since < m_def.stages[m_stage].time)
         return;
+    if (m_stage + 1 < ArtefactDef::StageCount)
+        begin_stage(m_stage + 1);
+    else
+        end();
+}
 
-    VERIFY(!physics_world()->Processing());
-    m_cur_state_time += Device.fTimeDelta;
-    if (m_cur_state_time >= m_activation_states[int(m_cur_activation_state)].m_time)
+void ArtefactActivation::PhDataUpdate(float)
+{
+    CPhysicsShell* const body = m_artefact.PPhysicsShell();
+    constexpr float height = 1.f;
+    if (body && Level().ObjectSpace.RayTest(
+        m_artefact.Position(), Fvector{0.f, -1.f, 0.f}, height, collide::rqtBoth, nullptr, &m_artefact))
     {
-        m_cur_activation_state = (EActivationStates)(int)(m_cur_activation_state + 1);
-
-        if (m_cur_activation_state == eMax)
-        {
-            m_cur_activation_state = eNone;
-
-            m_af->processing_deactivate();
-            m_af->CPHUpdateObject::Deactivate();
-            m_af->DestroyObject();
-        }
-
-        m_cur_state_time = 0.0f;
-        ChangeEffects();
-
-        if (m_cur_activation_state == eSpawnZone)
-            SpawnAnomaly();
+        body->applyGravityAccel(Fvector{0.f, physics_world()->Gravity() * 1.1f, 0.f});
     }
 }
 
-void SArtefactActivation::PhDataUpdate(float step)
+void ArtefactActivation::spawn_anomaly() const
 {
-    R_ASSERT(m_af);
+    Fvector place;
+    m_artefact.Center(place);
+    CSE_Abstract* object =
+        Level().spawn_item(m_def.anomaly.section.c_str(), place, m_artefact.ai_location().level_vertex_id(), 0xffff, true);
+    CSE_ALifeAnomalousZone* const zone = smart_cast<CSE_ALifeAnomalousZone*>(object);
+    R_ASSERT3(zone, "[artefact_spawn_zones] names a section that is no anomaly", m_def.anomaly.section.c_str());
 
-    if (!m_af->m_pPhysicsShell)
-        return;
+    CShapeData::shape_def ball;
+    ball.type = CShapeData::cfSphere;
+    ball.data.sphere.P.set(0.f, 0.f, 0.f);
+    ball.data.sphere.R = m_def.anomaly.radius;
+    zone->assign_shapes(&ball, 1);
+    zone->m_maxPower = m_def.anomaly.power;
+    zone->m_owner_id = m_owner;
+    zone->m_space_restrictor_type = RestrictionSpace::eRestrictorTypeNone;
 
-    if (m_cur_activation_state == eFlying)
-    {
-        Fvector dir = {0, -1.f, 0};
-        if (Level().ObjectSpace.RayTest(m_af->Position(), dir, 1.0f, collide::rqtBoth, nullptr, m_af))
-        {
-            dir.y = physics_world()->Gravity() * 1.1f;
-            m_af->m_pPhysicsShell->applyGravityAccel(dir);
-        }
-    }
-}
-void SArtefactActivation::ChangeEffects()
-{
-    VERIFY(!physics_world()->Processing());
-    SStateDef& state_def = m_activation_states[(int)m_cur_activation_state];
-
-    if (m_snd._feedback())
-        m_snd.stop();
-
-    if (state_def.m_snd.size())
-    {
-        m_snd.create(state_def.m_snd.c_str(), st_Effect, sg_SourceType);
-        m_snd.play_at_pos(m_af, m_af->Position());
-        carry_sound(m_snd, *m_af);
-    };
-
-    m_light.set_range(state_def.m_light_range);
-    m_light.set_color(Fcolor(state_def.m_light_color.r, state_def.m_light_color.g, state_def.m_light_color.b, 1.f));
-
-    if (state_def.m_particle.size())
-    {
-        Fvector dir;
-        dir.set(0, 1, 0);
-
-        m_af->CParticlesPlayer::StartParticles(state_def.m_particle, dir, m_af->ID(), iFloor(state_def.m_time * 1000));
-    };
-    if (state_def.m_animation.size())
-    {
-        IKinematicsAnimated* K = smart_cast<IKinematicsAnimated*>(m_af->Visual());
-        if (K)
-            K->PlayCycle(state_def.m_animation.c_str());
-    }
-}
-
-void SArtefactActivation::SpawnAnomaly()
-{
-    VERIFY(!physics_world()->Processing());
-    string128 tmp;
-    cpcstr str = pSettings->r_string("artefact_spawn_zones", m_af->cNameSect().c_str());
-    VERIFY3(3 == _GetItemCount(str), "Bad record format in artefact_spawn_zones", str);
-    const float zone_radius = (float)atof(_GetItem(str, 1, tmp));
-    const float zone_power = (float)atof(_GetItem(str, 2, tmp));
-    const pcstr zone_sect = _GetItem(str, 0, tmp); // must be last call of _GetItem... (LPCSTR !!!)
-
-    Fvector pos;
-    m_af->Center(pos);
-    CSE_Abstract* object = Level().spawn_item(
-        zone_sect, pos, m_af->ai_location().level_vertex_id(), 0xffff, true);
-    CSE_ALifeAnomalousZone* AlifeZone = smart_cast<CSE_ALifeAnomalousZone*>(object);
-    VERIFY(AlifeZone);
-    CShapeData::shape_def _shape;
-    _shape.data.sphere.P.set(0.0f, 0.0f, 0.0f);
-    _shape.data.sphere.R = zone_radius;
-    _shape.type = CShapeData::cfSphere;
-    AlifeZone->assign_shapes(&_shape, 1);
-    AlifeZone->m_maxPower = zone_power;
-    AlifeZone->m_owner_id = m_owner_id;
-    AlifeZone->m_space_restrictor_type = RestrictionSpace::eRestrictorTypeNone;
-
-    NET_Packet P;
-    object->Spawn_Write(P, TRUE);
-    Level().Send(P);
+    NET_Packet packet;
+    object->Spawn_Write(packet, TRUE);
+    Level().Send(packet);
     F_entity_Destroy(object);
-    //. #ifdef DEBUG
-    Msg("artefact [%s] spawned a zone [%s] at [%f]", m_af->cName().c_str(), zone_sect, Device.fTimeGlobal);
-    //. #endif
+    Msg("artefact [%s] spawned a zone [%s] at [%f]", m_artefact.cName().c_str(), m_def.anomaly.section.c_str(),
+        Device.fTimeGlobal);
 }
-shared_str clear_brackets(LPCSTR src)
-{
-    if (!src)
-        return shared_str(nullptr);
-
-    if (nullptr == strchr(src, '"'))
-        return shared_str(src);
-
-    string512 _original;
-    xr_strcpy(_original, src);
-    u32 _len = xr_strlen(_original);
-    if (0 == _len)
-        return shared_str("");
-    if ('"' == _original[_len - 1])
-        _original[_len - 1] = 0; // skip end
-    if ('"' == _original[0])
-        return shared_str(&_original[0] + 1); // skip begin
-    return shared_str(_original);
-}
-
-void SArtefactActivation::SStateDef::Load(LPCSTR section, LPCSTR name)
-{
-    LPCSTR str = pSettings->r_string(section, name);
-    VERIFY(_GetItemCount(str) == 8);
-
-    string128 tmp;
-
-    m_time = (float)atof(_GetItem(str, 0, tmp));
-
-    m_snd = clear_brackets(_GetItem(str, 1, tmp));
-
-    m_light_color.r = (float)atof(_GetItem(str, 2, tmp));
-    m_light_color.g = (float)atof(_GetItem(str, 3, tmp));
-    m_light_color.b = (float)atof(_GetItem(str, 4, tmp));
-
-    m_light_range = (float)atof(_GetItem(str, 5, tmp));
-
-    m_particle = clear_brackets(_GetItem(str, 6, tmp));
-    m_animation = clear_brackets(_GetItem(str, 7, tmp));
-}
-
-bool SArtefactActivation::IsInProgress() { return m_in_process; }

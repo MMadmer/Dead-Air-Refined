@@ -121,8 +121,9 @@ the primary thread, one system after another. A system of Beside and one of Rend
 start with both names, unless the table says why that overlap is whole. `dar_frame_schedule` prints the frame with the
 time of each system.
 
-An object registers nowhere for a frame: it is updated by its owner, or hands its work to a queue of the Beside phase
-(`src/xrGame/frame_systems.h`).
+An object registers nowhere for a frame: it is updated by its owner, or hands its work to a queue (`WorkQueue`,
+`src/xrGame/frame_systems.h`). A queue is run by the system that owns it, in the phase of that system: most in Beside,
+`carried` in Pose, where the primary thread settles the weapons once the skeletons are posed.
 
 | Phase | What happens |
 |---|---|
@@ -133,9 +134,9 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
-| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
-| Pose | the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others; from here to End a pose stands still |
+| Pose | the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
 | End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
@@ -283,22 +284,28 @@ are two parts.
 - **A wait** runs what it waits for if nobody has begun it, then what belongs to it, and nothing else: it lasts no longer
   than its own work. A task of the frame waits for no job.
 - **The background gives way.** `High` is what somebody waits for: it begins at once, whatever else is at work. `Normal`
-  and `Low` never take the last thread, and while the player plays (`SetInPlay`) they share a quarter of the processor, on
-  its economical cores where it has them. A `Low` job nobody has begun when the game ends is left undone. A loop in a job
-  is done by the threads of the background.
+  and `Low` never take the last thread, and while the player plays (`SetInPlay`) they share a quarter of the processor's
+  threads, two at least, on its economical cores where it has them. `Low` never takes the last of these places either: it
+  may go on for minutes, and `Normal` begins beside it. A `Low` job nobody has begun when the game ends is left undone. A
+  loop in a job is done by the threads of the background.
 - **Per thread.** What is kept once for a thread - a mask, a solver - has `GetThreadsCount()` places and is found by
   `GetCurrentWorkerID()`, for both lanes.
-- **The end.** `Stop()` finishes the jobs before the file system and the memory go; what is added later is done on the spot.
+- **The end.** `Stop()` finishes the jobs before the file system and the memory go; what is added later is done on the spot,
+  so nobody adds a job under a lock the job takes. A service that sends itself the next job under its own lock does it by
+  `AddServiceJob`: after `Stop()` such a job is over without having run.
 
 A subsystem makes a thread of its own only when it waits on a device, the network or the operating system. Lua runs on the
-thread that owns it. `src/tests/jobs_tests.cpp` holds the rules.
+thread that owns it. `src/tests/jobs_tests.cpp` holds the rules; its suite `jobs_bench` measures how long a job somebody waits
+for takes to begin and a loop of the frame to end, alone and beside a background that is full.
 
 **Scratch memory.** A list that is built, read and forgotten within one call is a `ScratchVector` in a `ScratchScope`
 (`src/xrCore/Memory/Scratch.h`): room in an arena of the calling thread, given back when the scope ends, so what runs per
 frame and on several threads at once asks the heap for nothing. A list kept in a `static` or `thread_local` variable is no
-substitute: a thread that waits may run the same function again before the first call returns. The scopes of a thread end in
-the opposite order to that in which they opened, only the last one opened takes room, and no pointer into it is kept. What is
-handed from one part of the frame to another belongs to the part that made it. `src/tests/scratch_tests.cpp` holds the rules.
+substitute: a thread that waits may run the same function again before the first call returns. Only a step the frame takes
+once, on one thread, may keep one - the package of the lamps, the light grid, the plan of the plants -; what a view, an
+object or a turn of a loop calls has none. The scopes of a thread end in the opposite order to that in which they opened,
+only the last one opened takes room, and no pointer into it is kept. What is handed from one part of the frame to another
+belongs to the part that made it. `src/tests/scratch_tests.cpp` holds the rules.
 
 `Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
 which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come
@@ -318,7 +325,7 @@ library's `rand` is used by nothing.
 
 **The player's word** goes one way. `CInput` tells of the devices in the order they spoke, a turn of the mouse before the
 shot that followed it. `CLevel` finds the action of a key in the context of the moment (`ActionMap`: the whole game,
-aiming, driving) once, at the press; its holds and its release are of that action, and whoever was given the press is
+aiming, a seat) once, at the press; its holds and its release are of that action, and whoever was given the press is
 given the release. The actor keeps what is asked in a `PlayerCommand` until the next update of the body: on foot it is the
 bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no device.
 
@@ -354,6 +361,24 @@ for every object that goes, and only the binders whose class defines it are gone
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for
 flight, a graph of surfaces for crawlers, clearances for vehicles - are asked by the same agents with the same tickets and
 answer with the same paths. **A flyer, a crawler and a driver are combinations of these parts**, described by a section.
+
+What a creature is made of is its `CreatureKind` (`src/xrGame/ai/monsters/creature_kind.h`): rows of words with its
+motions (`motion_set.h`), its leaps and its answers to events (`creature_moves.h`), its senses, habits, mind and parts
+(`creature_traits.h`). A species is a preset, the engine's rows of it (`creature_rows.cpp`), and a config lays its own
+over them; the class of a species is what the factory and the scripts name, with no behaviour of its own. A new thing a
+creature can do is a `CreaturePart` (`creature_part.h`): a class of its own that takes its numbers from the section,
+listed in `creature_part.cpp` and given to any creature by a row `part.<name>`. A mind that lives by a part - the
+bloodsucker's by `Vampirism` - asks for it and not for a class, and the script calls that lead one
+(`script_game_object_use2.cpp`) find it in any creature. Whoever asks a creature about itself reads its kind or
+`part<Part>()`, never its class.
+
+**What carries the body** is its `CreatureDrive` (`src/xrGame/creature_drive.h`, the drives themselves in `drives/`):
+one class for each way of moving, listed in `creature_drive.cpp` and named by the row `drive` of the kind. It moves the
+body for a frame, puts and turns it, turns its eyes, and says its `BodyFrame` and how fast it goes; `CCustomMonster`
+asks the drive it has now and goes over to another with `move_by()`. `WalkDrive` is a character of the physics on the
+ways of the ground, `HoverDrive` a body over them; both are `GroundDrive`s, which means that the movement manager finds
+the way and keeps it, while the drive alone knows what following it takes. A drive with a space of its own finds its way
+by itself in `move()`.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 
@@ -428,8 +453,17 @@ do, under the creature's restrictions, and answers with the `MotionTarget` of a 
 body's own matter; nothing of a route is saved.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
-to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a
-turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
+to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`src/xrGame/seats`). The
+actor, an NPC and a turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
+- `Parts::Seats` is the part that holds the places of an object; `SeatDef` is what the section says of one. What a class
+  has to say - a car with its doors and its engine, a turret with its gun - it says as the `SeatHost` of its own part;
+  every other object has a plain one.
+- `SeatOccupant` (`CEntityAlive::sitting()`) is the one way into a seat and out of it, for everybody. It asks the locks and
+  the room (`ExitSearch` over an `ExitRoom`, which the native tests make up), puts the body where the seat is in every
+  frame, and tells the body (`sat_down`, `got_up`) and the scripts. Whoever sits hands the seat a `ControlIntent` a turn:
+  the player's comes from his keys, an NPC's from the order of a script and from `SeatGunner`, which aims a seat's weapon.
+- A body in a seat has no character of the physics, walks nowhere and is carried: whoever turns or moves a body by itself
+  asks `body_carried()` first.
 
 **A weapon** is a core on a mount (hands, a turret, a vehicle, a creature) that says where the muzzle is, how it moves and
 who answers for the shot. The core is `combat::WeaponCore`: the trigger, the clock of fire, the spread and the line of fire;
@@ -472,8 +506,9 @@ every frame, and the game gets the exact pose whenever it asks outside the readi
 primary thread, limbs and all, so an object asks for it in its turn only when it cannot do with the last one. Else it reads
 the last one and asks for the next (`IKinematics::AskPose`), which the jobs of the phase Pose make with the others. What
 has to be exact follows them in the same phase: a firearm goes along with the hands of the last pose in its turn and
-settles in the new ones, with its sounds, from the queue `GameFrame::carried`, ahead of the picture. Only a shot wants its
-muzzle at once.
+settles in the new ones, with its sounds, from the queue `GameFrame::carried`, ahead of the picture; a torch or a lamp takes
+its place after it. Only a shot wants its muzzle at once, and a weapon asked for it in the turn keeps that place for the
+rest of the frame: it has the pose of the moment of the shot, and it does not settle once more.
 
 **A pose nothing has changed in is not made again** (`poses::PoseStamp`, `src/xrCore/Animation/PoseStamp.h`). Everything a
 pose is made of - the shown bones, the layers, the motions with their weights and the frames they stand between - is told
@@ -512,8 +547,8 @@ their cycles are made to go on together.
 **The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
 moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;
 the system "hands" at the start of the phase Pose places and poses them, then what hangs on them: the item of a scene, the
-items in the hands. Who needs a place earlier in the frame (a muzzle, the light of a device, the screen of the PDA) asks
-the same function, and the work is done then instead; it is done again only if something changed after that. Each hand has
+items in the hands. Who needs a place earlier in the frame (the muzzle at a shot, the screen of the PDA) asks the same
+function, and the work is done then instead; it is done again only if something changed after that. Each hand has
 motions and a space of its own: the trunk, the right arm and the grip of a weapon are the right hand's, the left arm plays
 the left hand's motions, and its shoulder is held by a layer where the motions of the left hand have it. A second instance
 of the model plays those and answers for single bones; it is neither posed whole nor drawn. The shadow of the player and
@@ -589,15 +624,47 @@ goes along its arc as far as there is room, and no roll is asked beyond that; a 
 looks past, closer at once and away again smoothly. What a body walks through does not stop a camera, and no camera
 comes so near to a person that it sees into him.
 
+**The region a thing takes** - a trigger, an anomaly, a restrictor, a passage to another level, a smart cover - is a
+`Volume` (`src/Common/math/Volume.h`): balls and boxes in the space of its object, made once from what the level says
+and never changed, so any thread asks it without a lock and an object that moves has nothing to rebuild. It answers how
+far its surface is from a point and which part is the nearest, whether a sphere touches it, where a ray meets it and
+what holds the whole; the object's collision form (`CCF_Shape`) takes places of the world into its space. Nobody builds
+planes, corners or distances of a shape of his own.
+
+**An anomaly** is its section, a clock, a kernel and a show (`src/xrGame/anomaly`). The section is read once for all of
+its kind (`anomaly::Archetype`). The clock (`Cycle.h`) leads it through its phases - idle, awaking, blowout, accumulate,
+disabled - and hands every update the slice of a phase it covers: what a phase ran over is the next one's, and a moment
+inside a phase comes in exactly one slice, however long the frame was. The kernel (`Kernels.h`) is what it does to the
+bodies inside; a class of the object factory names one and has no update of its own. Its numbers are for a sixtieth of a
+second: a hit is given in every whole step, a pull by the share of one, so a frame rate changes neither. A dose goes by
+portions of a tenth of a second. The show (`Show.h`) is a list of emitters - particles, a sound, a light, a flash, wind,
+a blast, a motion of the model -, each with its phases and moments; a new way to see or hear an anomaly is an emitter
+and not a branch in its update. An anomaly lives in every frame while the camera is within 50 m of it (a fire's light:
+150 m) and with its schedule further off, by the same clock.
+
+**An artefact** is its section (`ArtefactDef`), the numbers scripts gave it in place of the section's
+(`artefact_overrides.h`: a mask and values, the record the extension save keeps by the artefact's id while it is not on
+the level) and its parts: what it does on the ground (`parts/artefact_parts.h`), how it keeps out of sight and is led
+along a path (`Parts::Hiding`). On its way to an anomaly it has an `ArtefactActivation`: stages with a light, a sound,
+particles and a motion each, by the clock of the game. One that lies further than 50 m from the camera takes a turn or
+two a second and its restless parts rest.
+
+**A detector** is its section too (`DetectorDef`), a list of what is in its reach and a screen. The list
+(`detect_list.h`) is a sphere asked of the space of objects with the detector's turn: the kinds of things the section
+names, each with its sound and periods; the hazards of the interface listen by the same list. Every frame there is one
+pass over what was found, which also brings out the artefacts that hide; when a signal comes and how high it is is said
+by `detector_signal.h`. A new detector is a class that shows what the pass gives it, and has no search of its own.
+
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, where it stands (a bone, the object itself, or a place the owner works out when it is asked), a colour or a track,
-a light round it - and switches it on and off. What burns is placed and coloured in one pass of Camera, once everything
-stands; an object neither reads a track nor moves a light in its own update. What flickers, a fire above all, says how
-its colour, its range and its place differ from the described ones at this moment. The bones of an owner are not computed
-for a light that falls on nothing in the picture. The torch, the lamps, the zones' glow, the trails of artefacts and
-rockets, the flare and the devices in the hands are fixtures. Outside stay the flashes, which last a moment at a point
-and fade by a curve of their own - a shot (`CShootingObject`), an explosion (`CExplosive`), a zone's discharge
-(`CCustomZone::m_pLight`) -, the lights a module adds to a level (`xms_level_dress`), which belong to no object, and the
+a light round it - and switches it on and off. What burns is placed and coloured in one pass of Pose, at the bones the
+jobs have just posed; only a light that is being switched on wants its owner's pose at once. An object neither reads a
+track nor moves a light in its own update. What flickers, a fire above all, says how its colour, its range and its place
+differ from the described ones at this moment. The bones of an owner are not computed for a light that falls on nothing
+in the picture. The torch, the lamps, the zones' glow, the trails of artefacts and rockets, the flare and the devices in
+the hands are fixtures. Outside stay the flashes, which last a moment at a point
+and fade by a curve of their own - a shot (`CShootingObject`), an explosion (`CExplosive`), an anomaly's discharge
+(`anomaly::FlashEmitter`) -, the lights a module adds to a level (`xms_level_dress`), which belong to no object, and the
 light of the loading screen's first frames.
 
 **A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
@@ -647,8 +714,8 @@ animation leads its bodies step by step of the physics, so that they have the ve
   where the module guard and the file index have to know. Whoever reads finds the file of before or the new one, a file
   with the same bytes is not touched, and a failure is in the log. Bytes that must outlive a power cut are written
   `durable` on a thread that may wait; the game thread uses `Platform::flush_behind`. The player's settings go through
-  `SettingsFile`, which keeps the file of before as `<name>.bak`. `FS.w_open` is for what grows as it is written: logs,
-  demo records, dumps.
+  `SettingsFile`, which keeps the file of before as `<name>.bak`; a player who deletes his settings gets those of a new
+  game. `FS.w_open` is for what grows as it is written: logs, demo records, dumps.
 
 ## 7. Proof
 
@@ -668,7 +735,9 @@ again and answers for every number that left its tolerance.
 
 A file may come from anywhere: an old mod, a module, a download that was cut. Its reader takes every count for what the
 file claims, not for what it holds: `IReader::fits(count, record)` and `IReader::whole` (`src/xrCore/FS.h`) say how many
-records are there. A reader clamps, leaves out what cannot be and says so in the log; it does not begin to refuse what was
+records are there. What is asked for past the end of an `IReader` or a `NET_Packet` comes as zeros, leaves it at its end and is
+told once; whoever has to know whether a record was whole asks `NET_Packet::r_good`. A reader clamps, leaves out what cannot be
+and says so in the log; it does not begin to refuse what was
 read before. A new reader comes with a target of the fuzzer (`src/tests/fuzz/fuzz.h`), and an input that broke one stays in
 `src/tests/corpus`, which every build of the tests reads (`TESTING.md`, "Files from anywhere").
 

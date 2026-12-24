@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "monster_enemy_memory.h"
 #include "basemonster/base_monster.h"
+#include "creature_kind.h"
 #include "memory_manager.h"
 #include "visual_memory_manager.h"
 #include "enemy_manager.h"
@@ -66,7 +67,7 @@ void CMonsterEnemyMemory::update()
         }
     }
 
-    const float feel_distance = monster->get_feel_enemy_max_distance();
+    const float feel_distance = monster->kind().traits.scent ? monster->get_feel_enemy_max_distance() : 0.f;
     for (const CEntityAlive* enemy : enemies.objects())
     {
         if (sight.visible_now(enemy))

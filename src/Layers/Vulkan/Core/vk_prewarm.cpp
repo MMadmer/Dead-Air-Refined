@@ -620,7 +620,7 @@ void PipelineCache::SendPrewarm()
     const size_t most = std::clamp<size_t>(threads > 2 ? threads - 2 : 1, 1, kMaxAtOnce);
     for (; !j->stop && !j->queue.empty() && j->busy < most; ++j->busy)
     {
-        j->jobs.push_back(TaskScheduler->AddJob(
+        j->jobs.push_back(TaskScheduler->AddServiceJob(
             JobPriority::Normal, "pipeline prewarm", [this, key = j->queue.front()] { PrewarmNext(key); }));
         j->queue.pop_front();
     }

@@ -1,22 +1,17 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The species that are nothing but their states and their skills. Those with a mind of their own have a brain beside
-// their class (dog_brain.h, burer_brain.h, ...).
+// The minds a creature may have: its states and the skills it chooses between. Most are nothing but those; the others
+// have a brain of their own (dog_brain.h, burer_brain.h, ...).
 #pragma once
 
 #include "monster_brain.h"
 
 namespace Brains
 {
-extern const BrainKind boar;
-extern const BrainKind cat;
-extern const BrainKind chimera;
-extern const BrainKind flesh;
-extern const BrainKind fracture;
-extern const BrainKind pseudodog;
-extern const BrainKind pseudogigant;
-extern const BrainKind tushkano;
+bool known(std::string_view mind);
+// The mind of its kind; one that only another creature can have gives way to the plainest.
+xr_unique_ptr<CMonsterBrain> make(const shared_str& mind, CBaseMonster& monster);
 
 // The states every monster can have: what a skill of a config may name for a species that has none of its own there.
 std::span<const StateNode> common_states();

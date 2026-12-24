@@ -2,7 +2,6 @@
 #include "ai/monsters/burer/burer_state_attack.h"
 #include "ai/monsters/state_monster.h"
 #include "ai/monsters/states/monster_state_attack_run.h"
-#include "ai/monsters/burer/burer.h"
 #include "burer_state_attack_tele.h"
 #include "burer_state_attack_gravi.h"
 #include "burer_state_attack_shield.h"
@@ -34,6 +33,24 @@ std::span<const StateNode> CStateBurerAttack::tree()
     return nodes;
 }
 
+CStateBurerAttack::CStateBurerAttack(CBaseMonster* monster) : inherited(monster)
+{
+    const shared_str section = monster->cNameSect();
+    m_runaway_distance = pSettings->read_if_exists<float>(section, "runaway_distance", 6.f);
+    m_normal_distance = pSettings->read_if_exists<float>(section, "normal_distance", 12.f);
+}
+
+void CBurerState::face_enemy()
+{
+    if (!object->EnemyMan.get_enemy())
+        return;
+
+    const Fvector enemy = object->EnemyMan.known_position();
+    if (angle_between_vectors(enemy - object->Position(), object->Direction()) >= deg2rad(20.f))
+        object->dir().face_target(enemy);
+    object->set_action(ACT_STAND_IDLE);
+}
+
 void CStateBurerAttack::initialize()
 {
     inherited::initialize();
@@ -43,7 +60,6 @@ void CStateBurerAttack::initialize()
     m_next_runaway_allowed_tick = 0;
     m_allow_anti_aim = false;
     m_wait_state_end = false;
-
 }
 
 void CStateBurerAttack::execute()
@@ -139,8 +155,8 @@ void CStateBurerAttack::execute()
     Fvector const self2enemy = enemy_pos - self_pos;
     float const self2enemy_dist = magnitude(self2enemy);
 
-    bool const in_runaway_range = self2enemy_dist < object->m_runaway_distance;
-    bool const in_normal_range = self2enemy_dist < object->m_normal_distance;
+    bool const in_runaway_range = self2enemy_dist < m_runaway_distance;
+    bool const in_normal_range = self2enemy_dist < m_normal_distance;
 
     if (current_substate == eStateCustomMoveToRestrictor)
     {

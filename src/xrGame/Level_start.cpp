@@ -11,6 +11,7 @@
 #include "physics_game.h"
 #include "da_snow_bake.h"
 #include "saved_game_wrapper.h"
+#include "saved_group.h"
 #include "voxel_terrain_game.h"
 #include "xrAssets/Lane.h"
 #include "xrServices/ContentService.h"
@@ -80,8 +81,8 @@ void CLevel::StartServer()
 
     const IGame_Persistent::params& params = g_pGamePersistent->m_game_params;
     Server = xr_new<xrServer>();
-    if (!xr_strcmp(params.m_new_or_load, "load"))
-        CSavedGameWrapper::begin_async_load(params.m_game_or_spawn);
+    if (!xr_strcmp(params.m_new_or_load, "load") && CSavedGameWrapper::settle(params.m_game_or_spawn))
+        SavedGroups::prepare(params.m_game_or_spawn);
 
     if (xr_strcmp(params.m_alife, "alife"))
     {

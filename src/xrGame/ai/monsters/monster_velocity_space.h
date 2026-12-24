@@ -33,36 +33,9 @@ enum EMovementParameters
     eVelocityParamsRunAttack = eVelocityParameterRunAttack | eVelocityParameterStand,
 
     eVelocityParameterCustom = u32(1) << 12,
-};
 
-enum EMovementParametersChimera
-{
-    eChimeraVelocityParameterPrepare = eVelocityParameterCustom << 1,
-    eChimeraVelocityParameterJumpGround = eVelocityParameterCustom << 2,
-};
-
-enum EMovementParametersSnork
-{
-    eSnorkVelocityParameterJumpGround = eVelocityParameterCustom << 2,
-};
-
-enum EMovementParametersBloodsucker
-{
-    eBloodsuckerVelocityParameterJumpGround = eVelocityParameterCustom << 2,
-};
-
-enum EMovementParametersController
-{
-    eControllerVelocityParameterMoveFwd = eVelocityParameterCustom << 1,
-    eControllerVelocityParameterMoveBkwd = eVelocityParameterCustom << 2,
-
-    eControllerVelocityParamsMoveFwd = eControllerVelocityParameterMoveFwd | eVelocityParameterStand,
-    eControllerVelocityParamsMoveBkwd = eControllerVelocityParameterMoveBkwd | eVelocityParameterStand,
-};
-
-enum EMovementParametersGiant
-{
-    eGiantVelocityParameterJumpPrepare = eVelocityParameterCustom << 1,
-    eGiantVelocityParameterJumpGround = eVelocityParameterCustom << 2,
+    // Of a jump with speeds of its own.
+    eVelocityParameterJumpPrepare = eVelocityParameterCustom << 1,
+    eVelocityParameterJumpGround = eVelocityParameterCustom << 2,
 };
 };

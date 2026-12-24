@@ -2,8 +2,6 @@
 #include "control_movement.h"
 #include "basemonster/base_monster.h"
 #include "control_manager.h"
-#include "PHMovementControl.h"
-#include "CharacterPhysicsSupport.h"
 
 void CControlMovement::reinit()
 {
@@ -25,25 +23,4 @@ void CControlMovement::update_frame()
         m_man->path_builder().set_desirable_speed(m_velocity_current);
 }
 
-float CControlMovement::real_velocity()
-{
-    CPHMovementControl* movement_control = m_object->character_physics_support()->movement();
-    VERIFY(movement_control);
-
-    if (movement_control->IsCharacterEnabled())
-    {
-        float tmp = movement_control->GetXZActVelInGoingDir();
-#ifdef DEBUG
-        if (_abs(tmp) > 1000)
-        {
-            Log("! GetVelocity", movement_control->GetVelocity());
-            Log("! GetPathDir", movement_control->GetPathDir());
-        }
-#endif // DEBUG
-        clamp(tmp, 0.0f, 15.0f);
-        VERIFY2(_abs(tmp) < 1000, "movement_control->GetXZActVelInGoingDir() returns too big speed");
-        return tmp;
-    }
-
-    return m_velocity_current;
-}
+float CControlMovement::real_velocity() { return m_object->drive().speed().value_or(m_velocity_current); }

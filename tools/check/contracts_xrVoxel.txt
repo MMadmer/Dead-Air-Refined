@@ -1,0 +1,95 @@
+abi 1
+VOX_CHUNK	#define VOX_CHUNK 32u
+VOX_TILE	#define VOX_TILE 16u
+VOX_UNIT	#define VOX_UNIT 128u
+VOX_HEIGHT	#define VOX_HEIGHT 512u
+VOX_MAX_MATERIALS	#define VOX_MAX_MATERIALS 32u
+VOX_MAX_LEVELS	#define VOX_MAX_LEVELS 7u
+VOX_NO_MATERIAL	#define VOX_NO_MATERIAL 255u
+VOX_MATERIAL_GRASS	#define VOX_MATERIAL_GRASS 1u
+VOX_MATERIAL_FIXED	#define VOX_MATERIAL_FIXED 2u
+VOX_MAX_PATH	#define VOX_MAX_PATH 4096u
+VOX_OP_RUNTIME	#define VOX_OP_RUNTIME 1u
+VOX_RAY_CULL	#define VOX_RAY_CULL 1u
+VOX_RAY_FIRST	#define VOX_RAY_FIRST 2u
+VOX_RAY_NEAREST	#define VOX_RAY_NEAREST 4u
+vox_field	typedef struct vox_field vox_field;
+vox_stream	typedef struct vox_stream vox_stream;
+vox_collider	typedef struct vox_collider vox_collider;
+vox_desc	typedef struct vox_desc { float origin[3]; float voxel; uint32_t size[2]; uint32_t height; } vox_desc;
+vox_material	typedef struct vox_material { const char* name; const char* texture; const char* game_material; float tile; uint32_t under; uint32_t steep; uint32_t flags; } vox_material;
+vox_box	typedef struct vox_box { float lo[3], hi[3]; } vox_box;
+vox_abi	VOX_API uint32_t vox_abi(void);
+vox_error	VOX_API const char* vox_error(void);
+vox_create	VOX_API vox_field* vox_create(const vox_desc* desc, const vox_material* materials, uint32_t count, float level);
+vox_retain	VOX_API void vox_retain(const vox_field* field);
+vox_release	VOX_API void vox_release(const vox_field* field);
+vox_get_desc	VOX_API void vox_get_desc(const vox_field* field, vox_desc* out);
+vox_material_count	VOX_API uint32_t vox_material_count(const vox_field* field);
+vox_get_material	VOX_API void vox_get_material(const vox_field* field, uint32_t index, vox_material* out);
+vox_with_materials	VOX_API vox_field* vox_with_materials(const vox_field* field, const vox_material* materials, uint32_t count);
+vox_hash	VOX_API uint64_t vox_hash(const vox_field* field);
+vox_bytes	VOX_API uint64_t vox_bytes(const vox_field* field);
+vox_bounds	VOX_API void vox_bounds(const vox_field* field, vox_box* out);
+vox_stats	typedef struct vox_stats { uint64_t bytes; uint32_t tiles, shared_tiles, bricks, edited_tiles; } vox_stats;
+vox_get_stats	VOX_API void vox_get_stats(const vox_field* field, vox_stats* out);
+VOX_RAISE	enum vox_op_kind VOX_RAISE = 0
+VOX_LEVEL	enum vox_op_kind VOX_LEVEL = 1
+VOX_SMOOTH	enum vox_op_kind VOX_SMOOTH = 2
+VOX_NOISE	enum vox_op_kind VOX_NOISE = 3
+VOX_RAMP	enum vox_op_kind VOX_RAMP = 4
+VOX_PAINT	enum vox_op_kind VOX_PAINT = 5
+VOX_IMPRINT	enum vox_op_kind VOX_IMPRINT = 6
+VOX_DIG	enum vox_op_kind VOX_DIG = 16
+VOX_FILL	enum vox_op_kind VOX_FILL = 17
+VOX_COAT	enum vox_op_kind VOX_COAT = 18
+VOX_SOFTEN	enum vox_op_kind VOX_SOFTEN = 19
+VOX_ROUND	enum vox_op_shape VOX_ROUND = 0
+VOX_RECT	enum vox_op_shape VOX_RECT = 1
+VOX_PATH	enum vox_op_shape VOX_PATH = 2
+vox_op	typedef struct vox_op { uint32_t kind, shape; float a[3], b[3]; float size[3]; float heading; float edge; float value; float strength; float wave; uint32_t seed; uint32_t material; uint32_t flags; const float* data; uint32_t data_size[2]; } vox_op;
+vox_edit_info	typedef struct vox_edit_info { vox_box box; float removed, added; float removed_of[VOX_MAX_MATERIALS]; } vox_edit_info;
+vox_edit	VOX_API vox_field* vox_edit(const vox_field* field, const vox_op* ops, uint32_t count, vox_edit_info* info);
+vox_diff	VOX_API void vox_diff(const vox_field* a, const vox_field* b, vox_box* box);
+vox_as_base	VOX_API vox_field* vox_as_base(const vox_field* field);
+vox_height_at	VOX_API float vox_height_at(const vox_field* field, float x, float z);
+vox_density_at	VOX_API float vox_density_at(const vox_field* field, const float p[3]);
+vox_material_at	VOX_API uint32_t vox_material_at(const vox_field* field, const float p[3]);
+vox_read_top	VOX_API void vox_read_top(const vox_field* field, uint32_t x, uint32_t z, uint32_t w, uint32_t h, uint16_t* heights, uint8_t* materials);
+vox_floors	VOX_API uint32_t vox_floors(const vox_field* field, float x, float z, float clearance, float* out, uint32_t cap);
+vox_sky	VOX_API float vox_sky(const vox_field* field, const float p[3], const float n[3]);
+vox_tile_edited	VOX_API int vox_tile_edited(const vox_field* field, uint32_t x, uint32_t z);
+vox_sink	typedef void (*vox_sink)(void* ctx, const void* data, uint64_t size);
+vox_save	VOX_API int vox_save(const vox_field* field, vox_sink sink, void* ctx);
+vox_load	VOX_API vox_field* vox_load(const void* data, uint64_t size);
+vox_save_edits	VOX_API int vox_save_edits(const vox_field* field, vox_sink sink, void* ctx);
+vox_load_edits	VOX_API vox_field* vox_load_edits(const vox_field* base, const void* data, uint64_t size, vox_box* box);
+vox_vertex	typedef struct vox_vertex { int16_t p[3]; uint8_t sky, morph_sky; int16_t morph_p[3]; uint16_t corner; int8_t n[2], morph_n[2]; uint8_t material[3], spare; } vox_vertex;
+vox_mesh	typedef struct vox_mesh { uint32_t id; uint32_t level; int32_t x, z; const vox_vertex* vertices; const uint16_t* indices; uint32_t vertex_count, index_count; vox_box box; } vox_mesh;
+vox_build_mesh	VOX_API vox_mesh* vox_build_mesh(const vox_field* field, uint32_t level, int32_t x, int32_t z, int with_sky);
+vox_mesh_free	VOX_API void vox_mesh_free(vox_mesh* mesh);
+vox_stream_desc	typedef struct vox_stream_desc { uint32_t threads; float detail; uint32_t sky; } vox_stream_desc;
+vox_draw	typedef struct vox_draw { uint32_t mesh; } vox_draw;
+vox_frame	typedef struct vox_frame { const vox_mesh* uploads; uint32_t upload_count; const uint32_t* freed; uint32_t freed_count; const uint32_t* draws; uint32_t draw_count; uint32_t pending; uint32_t serial; } vox_frame;
+vox_stream_create	VOX_API vox_stream* vox_stream_create(const vox_stream_desc* desc);
+vox_stream_destroy	VOX_API void vox_stream_destroy(vox_stream* stream);
+vox_stream_detail	VOX_API void vox_stream_detail(vox_stream* stream, float detail);
+vox_stream_set	VOX_API void vox_stream_set(vox_stream* stream, const vox_field* field, const vox_box* box);
+vox_stream_update	VOX_API void vox_stream_update(vox_stream* stream, const float eye[3], uint64_t upload_bytes, int wait, vox_frame* out);
+vox_stream_morph	VOX_API void vox_stream_morph(const vox_stream* stream, float start[VOX_MAX_LEVELS], float end[VOX_MAX_LEVELS], float* eye_over);
+vox_triangle	typedef struct vox_triangle { uint32_t v[3]; uint32_t dummy; } vox_triangle;
+vox_hit	typedef struct vox_hit { const float* v[3]; uint32_t id; uint32_t dummy; float range, u, v_; } vox_hit;
+vox_collider_desc	typedef struct vox_collider_desc { uint32_t first_triangle, first_vertex; uint64_t budget; uint32_t dummies[VOX_MAX_MATERIALS]; } vox_collider_desc;
+vox_collider_create	VOX_API vox_collider* vox_collider_create(const vox_collider_desc* desc);
+vox_collider_destroy	VOX_API void vox_collider_destroy(vox_collider* collider);
+vox_collider_set	VOX_API void vox_collider_set(vox_collider* collider, const vox_field* field, const vox_box* box);
+vox_collider_tick	VOX_API void vox_collider_tick(vox_collider* collider);
+vox_collider_serial	VOX_API uint32_t vox_collider_serial(const vox_collider* collider);
+vox_collider_triangles	VOX_API vox_triangle* vox_collider_triangles(vox_collider* collider);
+vox_collider_vertices	VOX_API float* vox_collider_vertices(vox_collider* collider);
+vox_collider_room	VOX_API int vox_collider_room(vox_collider* collider, uint32_t triangles, uint32_t vertices);
+vox_emit	typedef void (*vox_emit)(void* ctx, const vox_hit* hits, uint32_t count);
+vox_ray	VOX_API uint32_t vox_ray(vox_collider* collider, const float start[3], const float dir[3], float range, uint32_t mode, vox_hit* hit);
+vox_ray_all	VOX_API void vox_ray_all(vox_collider* collider, const float start[3], const float dir[3], float range, uint32_t mode, vox_emit emit, void* ctx);
+vox_box_query	VOX_API void vox_box_query(vox_collider* collider, const float middle[3], const float half[3], vox_emit emit, void* ctx);
+vox_collider_bytes	VOX_API uint64_t vox_collider_bytes(const vox_collider* collider);

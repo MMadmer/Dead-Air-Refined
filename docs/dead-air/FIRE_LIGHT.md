@@ -37,8 +37,8 @@ nothing of it, and a light seen again after a minute away is exactly where the c
 
 - **Camp fires** (`zone_campfire.ltx`, class `Z_CFIRE`): on by default. `idle_light_flicker =
   false` keeps a fire's light steady; `idle_light_fire_size` (0.6 m) is the width of its bed. Their
-  light is updated every frame while the player is within 150 m of the fire; farther away it keeps
-  the last value.
+  light is updated every frame while the player is within 150 m of the fire; farther away it changes
+  as seldom as the fire itself is updated.
 - **Other zones** with an idle light: off unless their section says `idle_light_flicker = true`.
 - **A module's level** (`overlay.things`, `XMS_ARCHITECTURE.md` 8.5): a `[light:]` with `flicker
   = fire` and `fire_size`. The editor writes it for a light whose Flicker is Fire. Such a fire is

@@ -32,6 +32,7 @@ public:
     {
         float threshold; // the least share of the light that is still a sight
         u32 flags; // CDB::OPT_CULL or CDB::OPT_FULL_TEST, which also meets the back faces bullets hit
+        const IGameObject* carrier{}; // what the owner sits on: no obstacle to his own eyes
     };
 
     virtual ~Watcher() = default;

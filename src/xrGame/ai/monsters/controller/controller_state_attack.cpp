@@ -4,7 +4,6 @@
 #include "ai/monsters/states/monster_state_attack_melee.h"
 #include "ai/monsters/states/monster_state_attack_run.h"
 #include "ai/monsters/states/monster_state_home_point_attack.h"
-#include "controller.h"
 
 std::span<const StateNode> CStateControllerAttack::tree()
 {

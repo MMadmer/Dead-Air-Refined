@@ -1,14 +1,24 @@
 #include "StdAfx.h"
 #include "ai/monsters/chimera/chimera_attack_state.h"
 #include "ai/monsters/state_monster.h"
-#include "chimera.h"
+#include "section_defs.h"
 #include "debug_renderer.h"
 
 float const num_scan_points = 10;
 float const scan_angle = deg2rad(360.f) / num_scan_points;
 
+ChimeraAttackDef::ChimeraAttackDef(const CInifile& ini, const shared_str& section)
+    : attack_radius(ini.read_if_exists<float>(section, "attack_radius", 10.f)),
+      prepare_jump_timeout(ini.read_if_exists<u32>(section, "prepare_jump_timeout", 2000)),
+      attack_jump_timeout(ini.read_if_exists<u32>(section, "attack_jump_timeout", 1000)),
+      stealth_timeout(ini.read_if_exists<u32>(section, "stealth_timeout", 2000)),
+      num_attack_jumps(ini.read_if_exists<u32>(section, "num_attack_jumps", 4)),
+      num_prepare_jumps(ini.read_if_exists<u32>(section, "num_prepare_jumps", 2))
+{
+}
+
 ChimeraAttackState::ChimeraAttackState(CBaseMonster* monster)
-    : inherited(monster), object(static_cast<CChimera*>(monster))
+    : inherited(monster), m_def(def_of<ChimeraAttackDef>(monster->cNameSect()))
 {
 }
 
@@ -17,7 +27,7 @@ float ChimeraAttackState::calculate_min_run_distance() const
     float const cos_half_scan_angle = _cos(scan_angle);
     float const sin_half_scan_angle = _sin(scan_angle);
 
-    float const attack_radius = object->get_attack_params().attack_radius;
+    float const attack_radius = m_def.attack_radius;
 
     float const h = attack_radius * sin_half_scan_angle;
     float const min_run_part1 = attack_radius * cos_half_scan_angle;
@@ -123,18 +133,13 @@ bool ChimeraAttackState::jump(Fvector const& target, bool attack_jump)
     return jumped;
 }
 
-float ChimeraAttackState::get_attack_radius() const
-{
-    return object->get_attack_params().attack_radius;
-}
-
 bool ChimeraAttackState::select_target_for_move()
 {
     CEntityAlive const* const enemy = object->EnemyMan.get_enemy();
     Fvector const enemy_pos = object->EnemyMan.known_position();
     Fvector const self_pos = object->Position();
 
-    float const attack_radius = get_attack_radius();
+    float const attack_radius = m_def.attack_radius;
 
     Fvector const enemy_dir = normalize(enemy->Direction());
     Fvector const behind_point = enemy_pos - (enemy_dir * attack_radius);
@@ -235,7 +240,7 @@ bool ChimeraAttackState::select_target_for_jump(enum_action const action)
     m_attack_jump = false;
 
     VERIFY(self2enemy_mag < m_min_run_distance);
-    float const attack_radius = 3 + float(Random.randI(s32(get_attack_radius() - 3.f)));
+    float const attack_radius = 3 + float(Random.randI(s32(m_def.attack_radius - 3.f)));
 
     Fvector const enemy_dir = normalize(enemy->Direction());
     Fvector const behind_point = enemy_pos - (enemy_dir * attack_radius);
@@ -291,8 +296,8 @@ void ChimeraAttackState::execute()
     float const self2enemy_mag = magnitude(self2enemy);
     Fvector const self2enemy_norm = normalize(self2enemy);
 
-    u32 const max_attack_jumps = object->get_attack_params().num_attack_jumps;
-    u32 const max_prepare_jumps = object->get_attack_params().num_prepare_jumps;
+    u32 const max_attack_jumps = m_def.num_attack_jumps;
+    u32 const max_prepare_jumps = m_def.num_prepare_jumps;
 
     Fvector const enemy_dir = normalize(enemy->Direction());
     float behind_angle_cos = dotproduct(self2enemy_norm, enemy_dir);
@@ -303,9 +308,9 @@ void ChimeraAttackState::execute()
     bool const preparing_state = (m_num_attack_jumps == max_attack_jumps);
 
     bool const can_prepare_jump =
-        preparing_state && xr_current_time() > m_last_jump_time + object->get_attack_params().prepare_jump_timeout;
+        preparing_state && xr_current_time() > m_last_jump_time + m_def.prepare_jump_timeout;
     bool const can_attack_jump =
-        !preparing_state && xr_current_time() > m_last_jump_time + object->get_attack_params().attack_jump_timeout;
+        !preparing_state && xr_current_time() > m_last_jump_time + m_def.attack_jump_timeout;
 
     bool do_move = false;
 
@@ -433,7 +438,7 @@ void ChimeraAttackState::execute()
 
             if (can_attack_from_behind)
             {
-                m_stealth_end_tick = xr_current_time() + object->get_attack_params().stealth_timeout;
+                m_stealth_end_tick = xr_current_time() + m_def.stealth_timeout;
             }
 
             object->control().capture(m_capturer, ControlCom::eControlPath);

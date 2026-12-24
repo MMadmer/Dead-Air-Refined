@@ -4,7 +4,8 @@
 #include "StdAfx.h"
 #include "save_transaction_marker.h"
 
-#include <array>
+#include "xrCore/DiskFiles.h"
+
 #include <span>
 #include <type_traits>
 
@@ -15,7 +16,7 @@ namespace
 constexpr u32 magic = 0x314E5854;
 constexpr u32 version = 1;
 constexpr u32 supportedFlags = customDataExpected | previousMainPresent |
-    previousCustomPresent | previousSidecarPresent | legacyCustomCapture;
+    previousCustomPresent | previousSidecarPresent | legacyCustomCapture | filesMoved;
 constexpr size_t markerSize = 4 * sizeof(u32) + sizeof(u64);
 constexpr size_t checksumOffset = 3 * sizeof(u32) + sizeof(u64);
 
@@ -80,25 +81,14 @@ void build(const State& state, xr_vector<u8>& result)
 ReadResult read(pcstr path, State& state)
 {
     state = {};
-    std::array<u8, markerSize> contents{};
-    const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
+    xr_vector<u8> contents;
+    switch (ReadDiskFile(path, contents, markerSize))
     {
-        const DWORD error = GetLastError();
-        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ?
-            ReadResult::Missing : ReadResult::Error;
+    case DiskRead::Done: return parse(contents, state);
+    case DiskRead::TooLarge: return ReadResult::Invalid;
+    case DiskRead::Missing: break;
     }
-
-    LARGE_INTEGER size;
-    DWORD bytesRead = 0;
-    const bool readSucceeded = GetFileSizeEx(file, &size) &&
-        size.QuadPart == static_cast<LONGLONG>(markerSize) &&
-        ReadFile(file, contents.data(), static_cast<DWORD>(contents.size()), &bytesRead, nullptr) &&
-        bytesRead == static_cast<DWORD>(contents.size());
-    CloseHandle(file);
-    if (!readSucceeded)
-        return ReadResult::Invalid;
-    return parse(contents, state);
+    // (A file that is there and cannot be opened is said to be missing.)
+    return Platform::file_info(path) ? ReadResult::Error : ReadResult::Missing;
 }
 }

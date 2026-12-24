@@ -289,7 +289,7 @@ void CStalkerActionCombatBase::play_attack_sound(
 
     if (object().agent_manager().member().combat_members().size() > 1)
     {
-        if (object().agent_manager().enemy().enemies().size() > 1)
+        if (object().agent_manager().enemy().several_enemies())
             sound_type = eStalkerSoundAttackAlliesSeveralEnemies;
         else
             sound_type = eStalkerSoundAttackAlliesSingleEnemy;

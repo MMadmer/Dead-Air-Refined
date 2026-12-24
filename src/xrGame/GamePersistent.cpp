@@ -23,7 +23,7 @@
 
 #include "ai_space.h"
 
-#include "holder_custom.h"
+#include "seats/Seat.h"
 #include "game_cl_base.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
@@ -33,6 +33,7 @@
 #include "xrEngine/xr_input.h"
 #include "ui/UILoadingScreen.h"
 #include "alife_storage_manager.h"
+#include "saved_game_wrapper.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrEngine/xr_ioc_cmd.h"
 
@@ -114,6 +115,9 @@ void CGamePersistent::OnAppStart()
 
     TaskScheduler->Wait(initializeGlobals);
     StartupProfileCheckpoint("the game's globals");
+
+    // What a save that was cut off has left is put right before anyone looks for one.
+    CSavedGameWrapper::settle_all();
 }
 
 void CGamePersistent::OnAppEnd()
@@ -430,10 +434,10 @@ void CGamePersistent::OnFrame()
                 CCameraBase* C = nullptr;
                 if (g_actor)
                 {
-                    if (!Actor()->Holder())
-                        C = Actor()->cam_Active();
+                    if (const Seat* const seat = Actor()->sitting().seat())
+                        C = &seat->camera();
                     else
-                        C = Actor()->Holder()->Camera();
+                        C = Actor()->cam_Active();
 
                     Actor()->see_through(*C);
 

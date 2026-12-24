@@ -31,7 +31,8 @@ Perception::Notice CAI_Stalker::eye_notices(IGameObject& object)
 // it.
 Perception::Watcher::Rays CAI_Stalker::eye_rays()
 {
-    return {DaAi::Sense::vision_threshold(*this, inherited::eye_rays().threshold), DaAi::Sense::ray_flags()};
+    const Rays rays = inherited::eye_rays();
+    return {DaAi::Sense::vision_threshold(*this, rays.threshold), DaAi::Sense::ray_flags(), rays.carrier};
 }
 
 const IGameObject* CAI_Stalker::eye_keeps_on() { return DaAi::Sense::retraced(*this); }

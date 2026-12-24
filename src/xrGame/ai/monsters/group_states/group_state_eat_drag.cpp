@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_eat_drag.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 #include "xrPhysics/IPHCapture.h"
 #include "CaptureBoneCallback.h"
 #include "Include/xrRender/Kinematics.h"

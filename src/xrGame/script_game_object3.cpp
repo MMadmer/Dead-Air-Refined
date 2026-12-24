@@ -42,7 +42,6 @@
 #include "space_restriction_manager.h"
 //Alundaio
 #include "Artefact.h"
-#include "holder_custom.h"
 #include "Actor.h"
 #include "CharacterPhysicsSupport.h"
 #include "player_hud.h"
@@ -1423,40 +1422,6 @@ void CScriptGameObject::SetArtefactHitImmunity(ALife::EHitType hitType, float va
     THROW(artefact);
 
     artefact->SetArtefactHitImmunity(hitType, value);
-}
-
-void CScriptGameObject::AttachVehicle(CScriptGameObject* veh, bool bForce)
-{
-    if (CActor* actor = smart_cast<CActor*>(&object()))
-    {
-        if (CHolderCustom* vehicle = veh->object().cast_holder_custom())
-            actor->use_HolderEx(vehicle, bForce);
-    }
-}
-
-void CScriptGameObject::DetachVehicle(bool bForce)
-{
-    if (CActor* actor = smart_cast<CActor*>(&object()))
-    {
-        actor->use_HolderEx(nullptr, bForce);
-    }
-}
-
-CScriptGameObject* CScriptGameObject::GetAttachedVehicle()
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-    if (!actor)
-        return nullptr;
-
-    CHolderCustom* H = actor->Holder();
-    if (!H)
-        return nullptr;
-
-    CGameObject* GO = smart_cast<CGameObject*>(H);
-    if (!GO)
-        return nullptr;
-
-    return GO->lua_game_object();
 }
 
 u32 CScriptGameObject::PlayHudMotion(pcstr M, bool mixIn, u32 state)

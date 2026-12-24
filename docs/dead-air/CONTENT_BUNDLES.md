@@ -43,7 +43,7 @@ Code, one implementation per job:
 
 | Component | Role |
 | --- | --- |
-| `src/xrContentSync/*` | The shared core: manifest parser, state files, resolver, downloader, commit, chunk maps, packs. A static library with no xrCore dependency, compiled into xrCore, into xrGame, and straight into `DeadAirUpdater.exe` by the packaging script. |
+| `src/xrContentSync/*` | The shared core: manifest parser, state files, resolver, downloader, commit, chunk maps, packs. A static library with no xrCore dependency, linked into the game and, built a second time for a program that runs alone (`cmake/XRay.Alone.cmake`), into `DeadAirUpdater.exe`. |
 | `src/xrNet/*` | What the core asks the network and the system for: requests, ranges, hashes. Compiled into the same places. |
 | `src/xrCore/Content/ContentPin.{h,cpp}` | The mount gate. Lives in xrCore because it runs inside `CLocatorAPI::_initialize`, before the game DLL exists. |
 | `src/xrServices/ContentService.{h,cpp}` | Verification, repair, the play gate's answer, the console commands. |
@@ -873,8 +873,7 @@ its content digest and with it its published name.
 Files are compressed one by one, so a chunk map still finds what did not change: with one model of
 ten replaced, a client fetches 12.9 MB of a 104 MB bundle.
 
-`tools/package/build_dead_air_x64_installer.ps1` takes `-ContentManifest`, compiles the
-`xrContentSync` and `xrNet` sources straight into `DeadAirUpdater.exe`, copies that binary to
+`tools/package/build_dead_air_x64_installer.ps1` takes `-ContentManifest`, copies `DeadAirUpdater.exe` to
 `DeadAirContent.exe`, derives `ContentBytes` from the manifest's declared sizes plus 10 %, and
 hard-throws when the manifest is missing or declares no bundles. `SHA256SUMS.txt` covers the
 installer artefacts; it structurally cannot cover bundles, which are covered by the manifest

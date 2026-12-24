@@ -20,11 +20,12 @@
 //             presses the snow by its weight (its creature's pack) into an irregular hollow, and the snow
 //             round it is churned by the fall: lumps and scuffs, never a clean pit of its boxes;
 //   craters - an explosion near the ground blows an irregular hole.
-// Psy-dog phantoms (illusions) and poltergeists (they fly) press nothing. Radii, belly heights and sink
-// depths per creature class are data ([snow_deformers] of dead_air_x64_seasons.ltx) over built-in defaults.
+// A body in the air presses nothing. Radii, belly heights and sink depths per creature class are data ([snow_deformers]
+// of dead_air_x64_seasons.ltx) over built-in defaults, and a creature may say its own (the row `snow` of its kind).
 
 #include "StdAfx.h"
 #include "da_snow_deformers.h"
+#include "da_snow_profile.h"
 #include "entity_alive.h"
 #include "Level.h"
 #include "GamePersistent.h"
@@ -33,8 +34,6 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/da_snow_field.h"
-#include "ai/monsters/pseudodog/psy_dog.h"
-#include "ai/monsters/poltergeist/poltergeist.h"
 #include "ai/stalker/ai_stalker.h"
 #include "Actor.h"
 #include "actor_defs.h"
@@ -75,20 +74,10 @@ constexpr float trodden_pack = 450.f;
 constexpr float trodden_ragged = 0.18f;
 constexpr u32 trodden_stamps_max = 160;
 
-struct SProfile
-{
-    float foot_r = 0.f;  // m, 0 = no feet stamps
-    float body_r = 0.f;  // m, 0 = no body disc
-    float belly = 0.f;   // m above the body's position: the lowest point of the trunk
-    float sink = 0.f;    // m under the snow surface a foot or the body reaches at most
-    float pack = 0.f;    // kg/m3 a planted foot packs loose snow to (its weight over the paw's area)
-    bool skip = false;
-};
-
 struct SProfileDefault
 {
     pcstr clsid;
-    SProfile p;
+    SnowProfile p;
 };
 
 // Radii from the brief's deformer table (foot spacing and body boxes of the shipped visuals); belly
@@ -119,7 +108,7 @@ const SProfileDefault profile_defaults[] = {
     {"SM_ZOMBI", {0.12f, 0.30f, 0.90f, 0.50f, 520.f, false}},
     {"SM_POLTR", {0.f, 0.f, 0.f, 0.f, 0.f, true}},
 };
-constexpr SProfile profile_fallback{0.10f, 0.30f, 0.60f, 0.45f, 480.f, false};
+constexpr SnowProfile profile_fallback{0.10f, 0.30f, 0.60f, 0.45f, 480.f, false};
 // Of the snow a deformer ploughs aside, the share that falls back into the furrow behind it: a leg's
 // narrow furrow keeps most of its walls; a low body's trough fills more, the smaller the body the more (a
 // tushkan in a drift leaves a shallow trough over its back, not an open trench).
@@ -132,7 +121,7 @@ constexpr float fall_body_small = 0.7f;
 constexpr float planted_share = 0.35f;
 constexpr float planted_margin = 0.25f;
 
-xr_node_hash_map<CLASS_ID, SProfile> g_profiles;
+xr_node_hash_map<CLASS_ID, SnowProfile> g_profiles;
 bool g_profiles_loaded = false;
 
 void load_profiles()
@@ -155,35 +144,32 @@ void load_profiles()
         if (!item.first.size() || !item.second.size())
             continue;
         const CLASS_ID id = TEXT2CLSID(item.first.c_str());
-        SProfile p;
-        // a line without a reach or a pack keeps the built-in ones of its class
         const auto known = g_profiles.find(id);
-        const SProfile& base = known != g_profiles.end() ? known->second : profile_fallback;
-        p.sink = base.sink;
-        p.pack = base.pack;
-        if (!xr_stricmp(item.second.c_str(), "none"))
-            p.skip = true;
-        else if (sscanf(item.second.c_str(), "%f , %f , %f , %f , %f", &p.foot_r, &p.body_r, &p.belly, &p.sink, &p.pack) < 3)
+        const SnowProfile& base = known != g_profiles.end() ? known->second : profile_fallback;
+        const std::optional<SnowProfile> own = SnowProfile::read(item.second.c_str(), base);
+        if (!own)
         {
             Msg("! [snow] [snow_deformers] %s: expected 'foot radius, body radius, belly height[, reach[, pack]]' or "
                 "'none'",
                 item.first.c_str());
             continue;
         }
-        p.foot_r = clampr(p.foot_r, 0.f, 1.f);
-        p.body_r = clampr(p.body_r, 0.f, 2.f);
-        p.belly = clampr(p.belly, 0.f, 3.f);
-        p.sink = clampr(p.sink, 0.f, 1.f);
-        p.pack = clampr(p.pack, 0.f, 917.f);
-        g_profiles[id] = p;
+        g_profiles[id] = *own;
     }
 }
 
-const SProfile& profile_of(CLASS_ID id)
+// What the rows of a creature say of it goes before its class.
+const SnowProfile& profile_of(CEntityAlive& e)
 {
+    if (CBaseMonster* const monster = e.cast_base_monster())
+    {
+        if (const std::optional<SnowProfile>& own = monster->kind().traits.snow)
+            return *own;
+    }
+
     if (!g_profiles_loaded)
         load_profiles();
-    const auto it = g_profiles.find(id);
+    const auto it = g_profiles.find(e.CLS_ID);
     return it != g_profiles.end() ? it->second : profile_fallback;
 }
 
@@ -192,7 +178,7 @@ struct SCreature
     IKinematics* kin{};
     CLASS_ID cls{};
     u16 bone_count{};
-    const SProfile* profile{};
+    SnowProfile profile;
     u16 bones[leg_max]{};
     float sole[leg_max]{}; // bind-pose height of the foot bone over the sole
     u32 legs{};
@@ -377,14 +363,14 @@ void plan_resting(CPhysicsShellHolder& o, SRestPrint& out)
     CPhysicsShell* shell = o.PPhysicsShell();
     if (!shell)
         return;
-    const CEntityAlive* corpse = smart_cast<CEntityAlive*>(&o);
+    CEntityAlive* const corpse = smart_cast<CEntityAlive*>(&o);
     // Only loot sinks into a hollow of its own, to be found again; a prop - a crate, a plank, a barrel, a cart - lies
     // in the snow up to its sides: it fell or stood there before the snow, which drifted against it. (Its hollow, a
     // bare floor a hand wider than its box, read as a pit round it, under a cart's body the bare ground.) Moving, it
     // ploughs its furrow all the same.
     if (!corpse && !o.cast_inventory_item())
         return;
-    const float pack = corpse ? profile_of(corpse->CLS_ID).pack : clampr(220.f + 3.f * shell->getMass(), 230.f, 650.f);
+    const float pack = corpse ? profile_of(*corpse).pack : clampr(220.f + 3.f * shell->getMass(), 230.f, 650.f);
     // a corpse keeps room for its scuffs
     constexpr u32 scuffs = 10;
     u32 budget = corpse ? rest_stamps_max - scuffs : rest_stamps_max;
@@ -466,7 +452,7 @@ void plan_resting(CPhysicsShellHolder& o, SRestPrint& out)
 
 // The lowest point of the trunk over the body's position: a wounded stalker lies on the ground, a
 // crouching actor kneels.
-float belly_of(CEntityAlive& e, const SProfile& p)
+float belly_of(CEntityAlive& e, const SnowProfile& p)
 {
     if (const CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&e); stalker && stalker->wounded())
         return 0.12f;
@@ -500,6 +486,25 @@ bool resting_candidate(IGameObject* go, CPhysicsShellHolder*& holder, bool requi
 }
 } // namespace
 
+std::optional<SnowProfile> SnowProfile::read(pcstr words, const SnowProfile& base)
+{
+    SnowProfile p;
+    p.sink = base.sink;
+    p.pack = base.pack;
+    if (!xr_stricmp(words, "none"))
+        p.skip = true;
+    else if (sscanf(words, "%f , %f , %f , %f , %f", &p.foot_r, &p.body_r, &p.belly, &p.sink, &p.pack) < 3)
+        return {};
+    p.foot_r = clampr(p.foot_r, 0.f, 1.f);
+    p.body_r = clampr(p.body_r, 0.f, 2.f);
+    p.belly = clampr(p.belly, 0.f, 3.f);
+    p.sink = clampr(p.sink, 0.f, 1.f);
+    p.pack = clampr(p.pack, 0.f, 917.f);
+    return p;
+}
+
+const SnowProfile& SnowProfile::usual() { return profile_fallback; }
+
 void da_snow_deform_entity(CEntityAlive& e)
 {
     if (!e.g_Alive())
@@ -510,8 +515,8 @@ void da_snow_deform_entity(CEntityAlive& e)
     const Fvector& pos = e.Position();
     if (!in_window(pos))
         return;
-    // Illusions leave no tracks, and a poltergeist's "feet" are fingers a metre over the ground.
-    if (smart_cast<CPsyDogPhantom*>(&e) || smart_cast<CPoltergeist*>(&e))
+    if (CBaseMonster* const monster = e.cast_base_monster();
+        monster && monster->drive().frame().support == SupportKind::Air)
         return;
     IKinematics* K = smart_cast<IKinematics*>(e.Visual());
     if (!K)
@@ -521,11 +526,11 @@ void da_snow_deform_entity(CEntityAlive& e)
     // A new body under a recycled id, or a new visual: resolve everything again.
     if (c.kin != K || c.cls != e.CLS_ID || c.bone_count != K->LL_BoneCount())
     {
-        c.profile = &profile_of(e.CLS_ID);
+        c.profile = profile_of(e);
         resolve_feet(e, *K, c);
         c.time = -1.f;
     }
-    if (c.profile->skip || c.frame == Device.dwFrame)
+    if (c.profile.skip || c.frame == Device.dwFrame)
         return;
     // The eye's own body is not drawn in first person, so nothing else keeps its skeleton current.
     if (const IGameObject* view = Level().CurrentViewEntity(); view && view->ID() == e.ID())
@@ -551,7 +556,7 @@ void da_snow_deform_entity(CEntityAlive& e)
     const Fvector prev_pos = c.pos;
     c.pos = pos;
 
-    const SProfile& p = *c.profile;
+    const SnowProfile& p = c.profile;
     const Fmatrix& X = e.XFORM();
     const float body_speed = _sqrt(v.square_magnitude());
     for (u32 l = 0; l < c.legs; ++l)

@@ -65,6 +65,7 @@ SEARCH = {
     "weather": ["src/xrEngine"],
     "animation": ["src/xrCore"],
     "tests": ["src/xrGame", "src/xrServerEntities"],
+    "tools": [VULKAN + "Shader"],
 } | {name: [VULKAN + folder for folder in ("Module", "Deferred", "Deferred/Base", "Core", "Shader", "Image")]
      for name in ("renderer device", "renderer backend", "renderer scene", "renderer frame", "tests")}
 SEARCH["tests"] += ["src/xrGame", "src/xrServerEntities"]

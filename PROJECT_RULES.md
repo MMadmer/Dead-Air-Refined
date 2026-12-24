@@ -312,7 +312,8 @@ The full binary contract and evolution rules are described in
 - The Release program is laid out by a profile of the game at work, `build\profile\xrEngine.pgd`, made anew before a
   release by `tools\build\train_profile.ps1` (a link with counters, two runs on the hidden desktop, the merge: about
   ten minutes; it needs the QA rig). Every Release link uses the profile that is there, and a tree without one links as
-  the compiler guesses it.
+  the compiler guesses it. The repository holds its hash, `tools\build\profile.txt`, and the packaging makes a release
+  with that profile alone.
 - For small local source edits default to the incremental build. A clean build
   is mandatory after changing CMake, the toolchain, dependencies, generated
   files, or on suspicion of stale artifacts.

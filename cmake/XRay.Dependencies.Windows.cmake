@@ -58,7 +58,7 @@ set(XRAY_STREAMLINE_RUNTIME_FILES
     "${XRAY_STREAMLINE_DIR}/bin/x64/nvngx_dlssg.dll"
 )
 
-# Universal MFG Unlocker 1.7.3 (Externals/mfg-unlocker/README.md): DLSS frame generation on the GeForce RTX 20 and
+# Universal MFG Unlocker (Externals/mfg-unlocker/README.md): DLSS frame generation on the GeForce RTX 20 and
 # 30. The Vulkan renderer loads it by its absolute path, before Streamline, on those cards alone.
 set(XRAY_MFG_UNLOCKER_DIR "${CMAKE_SOURCE_DIR}/Externals/mfg-unlocker")
 set(XRAY_MFG_UNLOCKER_RUNTIME_FILES "${XRAY_MFG_UNLOCKER_DIR}/bin/MFGUnlocker.dll")

@@ -11,6 +11,7 @@
 #include "xms_sound_event.h"
 #include "save_extension_gameplay.h"
 #include "save_extension_chunk_ids.h"
+#include "save_files.h"
 #include "dialog_definitions.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
@@ -2043,58 +2044,31 @@ void ResolveLineage(std::span<const u8> scop_source, pcstr sidecar_path, std::sp
 
     // another save of the folder: a game that saved this world under a name of its own; the
     // newest first, by their first 16 bytes alone
-    string_path folder, mask;
+    string_path folder;
     FS.update_path(folder, "$game_saves$", "");
-    strconcat(sizeof(mask), mask, folder, "*", SaveExtensionContainer::extension);
-    struct Candidate
+    std::vector<Platform::FolderEntry> others = Platform::folder_entries(folder);
+    std::erase_if(others, [&](const Platform::FolderEntry& entry) {
+        return entry.folder || !entry.name.ends_with(SaveExtensionContainer::extension) ||
+            0 == xr_stricmp((folder + entry.name).c_str(), sidecar_path);
+    });
+    std::ranges::sort(others, std::greater{}, &Platform::FolderEntry::modified);
+    for (const Platform::FolderEntry& other : others)
     {
-        xr_string path;
-        __time64_t written;
-    };
-    xr_vector<Candidate> candidates;
-    _finddata64i32_t entry;
-    const intptr_t handle = _findfirst64i32(mask, &entry);
-    if (handle != -1)
-    {
-        do
-        {
-            if (!(entry.attrib & _A_SUBDIR))
-                candidates.push_back({xr_string(folder) + entry.name, entry.time_write});
-        } while (_findnext64i32(handle, &entry) == 0);
-        _findclose(handle);
-    }
-    std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) { return a.written > b.written; });
-    for (const Candidate& candidate : candidates)
-    {
-        if (0 == _stricmp(candidate.path.c_str(), sidecar_path))
-            continue;
+        const std::string path = folder + other.name;
         u64 save_id = 0;
-        if (!SaveExtensionContainer::read_save_id(candidate.path.c_str(), save_id) || save_id != lineage)
-            continue;
-        FILE* file = fopen(candidate.path.c_str(), "rb");
-        if (!file)
-            continue;
         xr_vector<u8> contents;
-        fseek(file, 0, SEEK_END);
-        const long length = ftell(file);
-        fseek(file, 0, SEEK_SET);
-        if (length > 0 && length <= 64l * 1024 * 1024)
+        if (SaveExtensionContainer::read_save_id(path.c_str(), save_id) && save_id == lineage &&
+            SaveFiles::read(path, contents) == SaveFiles::Read::Done &&
+            SaveExtensionContainer::load_detached(contents, container) == SaveExtensionContainer::LoadResult::Valid)
         {
-            contents.resize(size_t(length));
-            contents.resize(fread(contents.data(), 1, contents.size(), file));
-        }
-        fclose(file);
-        if (SaveExtensionContainer::load_detached({contents.data(), contents.size()}, container) ==
-            SaveExtensionContainer::LoadResult::Valid)
-        {
-            take(container.chunks, candidate.path.c_str());
+            take(container.chunks, path.c_str());
             return;
         }
     }
     s.lineage_lost = true;
     Msg("! XMS: the module content of this save could not be found - lineage %016llx was looked for in [%s] and in "
         "%u other save(s) of [%s]; its placeholders are removed", static_cast<unsigned long long>(lineage),
-        sidecar_path, u32(candidates.size()), folder);
+        sidecar_path, u32(others.size()), folder);
 }
 
 void OnSnapshotLoaded(const SaveExtensionContainer::ChunkList& chunks)

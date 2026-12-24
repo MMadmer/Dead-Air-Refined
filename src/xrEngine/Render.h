@@ -341,6 +341,8 @@ public:
     virtual void OnCameraUpdated() = 0;
     // The particles' stage of the frame is over: what they look like is taken for the picture.
     virtual void OnParticlesUpdated() = 0;
+    // m from the camera, beyond which no particles are seen; 0 when they are seen from anywhere.
+    virtual float ParticlesReach() const = 0;
     virtual void Begin() = 0;
     virtual void Clear() = 0;
     virtual void End() = 0;

@@ -59,7 +59,9 @@ void CStalkerAnimationPair::play_global_animation(IKinematicsAnimated* skeleton_
                 skeleton_animated->LL_PlayCycle(i, animation(), mix_animations ? TRUE : FALSE, callback, m_object);
             m_blend = blend;
 
-            if (use_animation_movement_control || this->use_animation_movement_control(skeleton_animated, animation()))
+            // The seat leads the body of one who sits.
+            if (!m_object->sitting() &&
+                (use_animation_movement_control || this->use_animation_movement_control(skeleton_animated, animation())))
             {
                 m_object->create_anim_mov_ctrl(blend, m_target_matrix, local_animation);
             }

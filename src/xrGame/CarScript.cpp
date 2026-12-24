@@ -11,7 +11,7 @@ void CCar::script_register(lua_State* luaState)
 
     module(luaState)
     [
-        class_<CCar, bases<CGameObject, CHolderCustom>>("CCar")
+        class_<CCar, bases<CGameObject, SeatHost>>("CCar")
             .enum_("wpn_action")
             [
                 value("eWpnDesiredDir", int(CCarWeapon::eWpnDesiredDir)),

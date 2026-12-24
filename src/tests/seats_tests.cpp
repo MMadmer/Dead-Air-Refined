@@ -1,0 +1,245 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// Seats: how a section says one, where a person gets out, and how a gunner turns a mounted weapon and fires it.
+#include "xrCore/xrCore.h"
+
+#include "Common/world/ControlIntent.h"
+#include "xrGame/seats/ExitSearch.h"
+#include "xrGame/seats/SeatDef.h"
+#include "xrGame/seats/SeatGunner.h"
+
+#include "check.h"
+
+#include <functional>
+#include <string>
+
+namespace
+{
+constexpr float seat_dt = 1.f / 60.f;
+
+// Flat ground at zero under everything; the test says what stands on it.
+class RoomOfTest final : public ExitRoom
+{
+public:
+    std::function<bool(const Fvector&)> free = [](const Fvector&) { return true; };
+    std::function<bool(const Fvector&, const Fvector&)> open = [](const Fvector&, const Fvector&) { return true; };
+
+    bool stands(const Fvector& point, Fvector& feet) const override
+    {
+        feet = point;
+        return free(point);
+    }
+    bool passes(const Fvector& from, const Fvector& to) const override { return open(from, to); }
+};
+
+// A car two metres wide and four long, and a man on its left side.
+ExitSearch exit_from_car()
+{
+    ExitSearch search;
+    search.object = Fidentity;
+    search.bounds.set(-1.f, 0.f, -2.f, 1.f, 1.5f, 2.f);
+    search.from = {-0.4f, 0.9f, 0.f};
+    search.radius = 0.3f;
+    search.middle = 0.9f;
+    return search;
+}
+
+SeatGun gun_along(const float heading, const float pitch)
+{
+    SeatGun gun;
+    gun.muzzle = {0.f, 1.f, 0.f};
+    gun.wanted.setHP(heading, pitch);
+    gun.barrel = gun.wanted;
+    return gun;
+}
+
+// One frame of a weapon that points where it is told at once; true: it fires.
+bool gunner_frame(SeatGunner& gunner, SeatGun& gun, const Fvector* const point, const bool may_fire)
+{
+    ControlIntent intent;
+    gunner.aim(gun, point, may_fire, seat_dt, intent);
+    gun.wanted.setHP(gun.wanted.getH() - intent.look.x, gun.wanted.getP() - intent.look.y);
+    gun.barrel = gun.wanted;
+    return intent.is_held(ControlIntent::Fire);
+}
+
+float gunner_off(const SeatGun& gun, const Fvector& point)
+{
+    return Fvector(point).sub(gun.muzzle).normalize().dotproduct(gun.wanted);
+}
+} // namespace
+
+// ---- the way out
+
+TEST(seats, exit_named_first)
+{
+    const Fvector named[]{{5.f, 0.f, 0.f}, {0.f, 0.f, 6.f}};
+    ExitSearch search = exit_from_car();
+    search.named = named;
+    RoomOfTest room;
+    Fvector feet{};
+    CHECK(search.find(room, feet));
+    CHECK_NEAR(feet.x, 5.f, 0.001f);
+
+    room.free = [](const Fvector& point) { return point.x < 4.f; };
+    CHECK(search.find(room, feet));
+    CHECK_NEAR(feet.z, 6.f, 0.001f);
+}
+
+TEST(seats, exit_on_his_side)
+{
+    Fvector feet{};
+    CHECK(exit_from_car().find(RoomOfTest(), feet));
+    CHECK(feet.x < -1.3f && feet.x > -1.6f, "%f", feet.x);
+    CHECK_NEAR(feet.y, 0.f, 0.001f);
+    CHECK_NEAR(feet.z, 0.f, 0.01f);
+}
+
+TEST(seats, exit_beside_a_turned_object)
+{
+    ExitSearch search = exit_from_car();
+    search.object.rotateY(PI_DIV_2);
+    Fvector feet{};
+    CHECK(search.find(RoomOfTest(), feet));
+    CHECK(feet.x < -2.3f && feet.x > -2.6f, "%f", feet.x);
+}
+
+TEST(seats, exit_not_through_a_wall)
+{
+    const ExitSearch search = exit_from_car();
+    RoomOfTest room;
+    Fvector feet{};
+    // There is room behind the wall on his side, and the wall is between.
+    room.open = [](const Fvector&, const Fvector& to) { return to.x > -1.2f; };
+    CHECK(search.find(room, feet));
+    CHECK(feet.x > -1.2f, "%f", feet.x);
+}
+
+TEST(seats, exit_on_top_or_nowhere)
+{
+    const ExitSearch search = exit_from_car();
+    RoomOfTest room;
+    room.free = [](const Fvector& point) { return point.y > 1.f; };
+    Fvector feet{};
+    CHECK(search.find(room, feet));
+    CHECK_NEAR(feet.y, 1.5f, 0.001f);
+
+    room.free = [](const Fvector&) { return false; };
+    feet = {7.f, 7.f, 7.f};
+    CHECK(!search.find(room, feet));
+    CHECK_NEAR(feet.x, 7.f, 0.f);
+}
+
+// ---- what a section says
+
+TEST(seats, def_reads_section)
+{
+    std::string text = R"([test_seat]
+seat_role = gunner
+seat_offset = 0.7, 0.4, 0.1
+seat_angle = 90, 0, 0
+seat_shown = off
+seat_pose = sit_idle_0, idle_0
+allow_weapon = on
+lock_exit = on
+camera_first = test_first_cam
+camera_free = test_free_cam
+exit_points = 1, 0, 0, -1, 0, 2
+exit_pos = 0, 0, -4
+)";
+    IReader reader(text.data(), text.size());
+    const CInifile ini(&reader);
+    SeatDef def;
+    def.read(ini, "test_seat");
+
+    CHECK(def.role == SeatRole::Gunner);
+    CHECK(def.placed && !def.bone.size());
+    CHECK_NEAR(def.offset.y, 0.4f, 0.0001f);
+    CHECK_NEAR(def.angle.x, PI_DIV_2, 0.0001f);
+    CHECK(!def.shown && def.allow_weapon && def.lock_exit && !def.lock_enter);
+    CHECK(def.poses[SeatDef::Straight].size() == 2 && def.poses[SeatDef::Left].empty());
+    CHECK(def.cameras[SeatDef::First] == "test_first_cam" && !def.cameras[SeatDef::Chase].size());
+    CHECK(def.cameras[SeatDef::Free] == "test_free_cam");
+    CHECK(def.exits.size() == 3);
+    if (def.exits.size() == 3)
+    {
+        CHECK_NEAR(def.exits[0].z, -4.f, 0.0001f);
+        CHECK_NEAR(def.exits[2].z, 2.f, 0.0001f);
+    }
+}
+
+TEST(seats, def_keeps_what_class_says)
+{
+    std::string text = R"([test_silent]
+[test_wrong]
+seat_role = pilot
+exit_pos = 0, 0, 0
+)";
+    IReader reader(text.data(), text.size());
+    const CInifile ini(&reader);
+    for (const pcstr section : {"test_silent", "test_wrong"})
+    {
+        SeatDef def;
+        def.role = SeatRole::Driver;
+        def.exits.push_back({1.f, 0.f, 0.f});
+        def.cameras[SeatDef::First] = "class_cam";
+        def.read(ini, section);
+        CHECK(def.role == SeatRole::Driver, "%s", section);
+        CHECK(!def.placed && def.shown, "%s", section);
+        CHECK(def.exits.size() == 1, "%s", section);
+        CHECK(def.cameras[SeatDef::First] == "class_cam", "%s", section);
+    }
+}
+
+// ---- the gunner
+
+TEST(seats, gunner_turns_and_fires)
+{
+    const Fvector points[]{{20.f, 1.f, 0.f}, {-15.f, 6.f, 15.f}, {0.f, 0.f, -30.f}};
+    for (const Fvector& point : points)
+    {
+        SeatGunner gunner;
+        SeatGun gun = gun_along(0.f, 0.f);
+        int fired = 0;
+        for (int frame = 0; frame < 600; ++frame)
+        {
+            const Fvector before = gun.wanted;
+            if (gunner_frame(gunner, gun, &point, true))
+            {
+                ++fired;
+                // Of the barrel as it was when he pulled the trigger.
+                CHECK(Fvector(point).sub(gun.muzzle).normalize().dotproduct(before) > 0.99f, "at %f", point.x);
+            }
+            CHECK(angle_difference(before.getH(), gun.wanted.getH()) < 0.03f, "at %f", point.x);
+        }
+        CHECK(gunner_off(gun, point) > 0.9999f, "at %f", point.x);
+        // In bursts: neither without a pause nor hardly ever.
+        CHECK(fired > 200 && fired < 500, "%d frames at %f", fired, point.x);
+    }
+}
+
+TEST(seats, gunner_turns_the_short_way)
+{
+    SeatGunner gunner;
+    SeatGun gun = gun_along(deg2rad(170.f), 0.f);
+    const Fvector point = Fvector().setHP(deg2rad(-170.f), 0.f).mul(20.f).add(gun.muzzle);
+    for (int frame = 0; frame < 30; ++frame)
+        gunner_frame(gunner, gun, &point, false);
+    CHECK(gunner_off(gun, point) > 0.9999f);
+}
+
+TEST(seats, gunner_holds_fire)
+{
+    const Fvector point{0.f, 1.f, 20.f};
+    SeatGunner gunner;
+    SeatGun gun = gun_along(0.f, 0.f);
+    for (int frame = 0; frame < 120; ++frame)
+        CHECK(!gunner_frame(gunner, gun, &point, false));
+
+    // Without anybody to aim at the weapon stays as it is.
+    const Fvector before = gun.wanted;
+    for (int frame = 0; frame < 120; ++frame)
+        CHECK(!gunner_frame(gunner, gun, nullptr, true));
+    CHECK_NEAR(gun.wanted.distance_to(before), 0.f, 0.0001f);
+}

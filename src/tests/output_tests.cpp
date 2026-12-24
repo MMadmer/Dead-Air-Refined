@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+//
+// The way of a pixel to the display: which shaders are taken into the linear scene and how, the kind and the levels of
+// the output, the curve of the highlights.
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Backend/DisplayOutput.h"
 #include "Layers/Vulkan/Render/SceneOutput.h"

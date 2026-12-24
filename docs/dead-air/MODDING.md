@@ -1106,6 +1106,7 @@ particle = anomaly\discharge
 | `discharge` | A hit with an impulse over the threshold does not push it: it answers with an effect. Glows where it appeared until somebody takes it. | `impulse_threshold` (10), `particle`, `spawn_particle` (`anomaly\galantine`) |
 | `leaping` | Such a hit, with somebody alive around, charges it: it leaps at one after another until the energy is spent, and nobody picks it up meanwhile. | `impulse_threshold` (10), `radius` (metres, 10), `strike_impulse` (15: the push of a leap and what it costs), `energy_max` (1500), `energy_decrease_speed` (a second, 1.1), `particle` |
 | `fragile` | Breaks to pieces of a hit of more than 0.1 and is gone. | `break_particles`, `break_sound` |
+| `seats` | Can be sat on, by the player and by an NPC. | below, "Seats" |
 
 - The keys stand in the object's own section, under the names they have always had there, and each may be
   left out. Two parts that read one key read the same line.
@@ -1118,6 +1119,84 @@ particle = anomaly\discharge
 
 A game that does this states `object-parts` in its version resources' `EngineAbilities`; an older one
 passes the key by.
+
+### Seats
+
+A seat is no privilege of a car. `object_parts = seats` lets the player and any NPC sit on any object of the
+level - a cart, an aircraft, a creature -; a car, a turret (`WP_STMGN`) and a holder object (`O_HLDR_S`) have the part
+without the key. An object has as many seats as it lists, each with a section of its own; without the list it has one,
+described by the object's own section:
+
+```ini
+[my_truck]:vehicle_kamaz
+seats = my_truck_driver, my_truck_mate, my_truck_gunner
+
+[my_truck_driver]                       ; what is not said is what the class and the model say
+
+[my_truck_mate]
+seat_bone = bone_cabin
+seat_offset = 0.7, 0.4, 0.1
+seat_pose = sit_idle_0, idle_0
+camera_first = car_firsteye_cam
+
+[my_truck_gunner]
+seat_role = gunner
+seat_offset = 0, 1.6, -1.2
+exit_points = 0, 0, -4
+```
+
+| Key | What it says |
+|---|---|
+| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. |
+| `seat_bone`, `seat_offset`, `seat_angle` | Where he sits: a bone of the model (left out: its origin), metres from it, and the heading, the pitch and the bank in degrees. Without any of the three he stays where he stands, as a turret's gunner does. |
+| `seat_shown` | `on`: the one who sits is seen from the outside. |
+| `seat_pose`, `seat_pose_left`, `seat_pose_right` | Motions of his body, a list each: the first one his model has is played, the other two while the controls are turned to that side. |
+| `allow_weapon` | `on`: his hands stay free for what they carry; otherwise it is put away. |
+| `lock_enter`, `lock_exit` | `on`: he does not get in, or out, until a script says so. |
+| `use_action_hint` | A string id: what the player is told when he looks at the object. |
+| `camera_first`, `camera_chase`, `camera_free` | The sections of the views: through his eyes, from behind the object, around it. A view that is not named is not offered; the first one is `actor_firsteye_cam` when nobody names it. |
+| `camera_bone`, `camera_pos`, `camera_angle` | The point the views are made around, in the frame of a bone or of the object, and a turn of the first view in radians. |
+| `exit_points` | Where he gets out: points in the frame of the object, three numbers each, the best first. `exit_pos` is one point, tried before them. |
+
+- **Getting in.** The player uses the object and takes the empty seat he looks at. In a seat, `vehicle_next_seat` (X, LB
+  of a gamepad) moves him to the next empty one and `vehicle_camera` to the next view.
+- **Getting out.** The points the seat names are tried first, then the places beside the object, his own side before the
+  others, then the top of it. A point counts when his body has room there, there is ground within three metres under it
+  and no wall between him and it. With no such point he stays in the seat, and the player is told so. An object that is
+  destroyed, or a creature that dies, lets everybody out wherever that is.
+- **An NPC in a seat** does not think of a walk: he sits, his own weapon put away whatever `allow_weapon` says, looks at
+  an enemy before him and does what the script orders. In a gunner's seat he turns the weapon to his enemy, or to where
+  he saw him last, and fires in bursts while he sees him and nobody he would not shoot at stands in the line. His model
+  needs a motion of `seat_pose`; without one a person stands idle in the seat and a creature keeps the motion it had. Who
+  is wounded, stands in a smart cover or is moved by an animation does not sit down. The seat of an NPC who has left the
+  level is his again when he comes back within four metres of it.
+- Who sits where is kept in the extension save (SAVE_COMPATIBILITY.md, component 3).
+
+Scripts:
+
+| Function of `game_object` | What it does |
+|---|---|
+| `attach_vehicle(object, force)`, `detach_vehicle(force)` | Into the first empty seat, the driver's before the others; out of the seat. Of anybody alive, not of the player alone. |
+| `take_seat(object, index, force)` | Into this seat; the first is 0. True when he sits in it. |
+| `leave_seat(force)` | Out of the seat. True when he is out. |
+| `seat_index()` | The number of the seat he is in, -1 when in none. |
+| `get_attached_vehicle()`, `get_current_holder()` | The object he sits on, and its `holder`. |
+| `seat_count()`, `seat_occupant(index)` | Of the object: how many seats it has, and who is in one (nil: nobody). |
+| `order_seat(order)` | What an NPC does in his seat until he is told otherwise. |
+
+`force` passes the locks; a script never asks for room. The callbacks are `callback.attach_vehicle` and
+`callback.detach_vehicle` of the one who sits. An order is a `seat_order`:
+
+```lua
+local order = seat_order()
+order.throttle = 1                      -- also brake, steer (-1 left, 1 right), lift, pitch, roll
+order:press(seat_order.engine)          -- once: engine, lights, gear_up, gear_down, next_seat
+order:hold(seat_order.fire)             -- until order:let_go(seat_order.fire): fire, handbrake
+npc:order_seat(order)
+```
+
+A game that does this states `seats` in its version resources' `EngineAbilities`; an older one has the seats of
+cars, turrets and holder objects alone, one each, for the player.
 
 ### A module's traders, loot and recipes
 
@@ -1986,14 +2065,15 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
 - A shader DXC cannot build is not made: the log gets `! [dxc] <shader>: <first error>` with the
   defines it was compiled with, and what draws with it draws nothing. There is no second compiler to
   fall back on, so fix the shader.
-- Cache: `appdata\shaders_cache_grizzly\r6_v2\<tag>\` (`-plain` appended under `-dxc_plain`), keyed by
-  the source's CRC, so an edited file recompiles; the release's own shaders come precompiled with
-  the game.
+- Cache: `appdata\shaders_cache_grizzly\r6_v3\<file>\`, keyed by the text of the shader and of every file it
+  includes and by the settings' macros they name, so an edited file recompiles and a setting recompiles only
+  the shaders that read it. A macro is seen when its name is written whole: do not put one together with `##`.
+  The release's own shaders come precompiled with the game.
 - Check without the game: `python tools\qa\Check-DxcShaders.py --filter <name>` compiles a shader
   the way the renderer does, in every permutation; `python tools\qa\Check-ShaderLinkage.py --filter
   <name>` links it against every pass that uses it.
-- `-dxc_plain` on the command line compiles the engine shaders without the wave, quad and 16-bit
-  paths (a driver that mishandles them).
+- `-dxc_plain` on the command line compiles the engine shaders without the wave and quad paths (a
+  driver that mishandles them).
 
 ### Stage linkage
 
@@ -2296,6 +2376,83 @@ A prop, a car or a helicopter whose model has a `[destroyed]` section falls into
   need gets user data in its model - any section will do.
 - What a whirlwind tears apart and what is left of a creature are objects whatever their models say.
 - A pane (`breakable_object`) leaves the level in the moment it breaks; its shards are debris for `remove_time` seconds.
+
+## Anomalies: what one is seen and heard by
+
+The keys of an anomaly's section mean what they always did. Beside them the section may name any number of emitters, each
+a section of its own; several anomalies may name one.
+
+```ini
+[zone_mosquito_bald_loud]:zone_mosquito_bald
+emitters = emitter_dust, emitter_second_flash
+
+[emitter_dust]
+kind     = particles
+particles = anomaly2\gravity_idle00
+phases   = accumulate
+from     = 200                 ; ms from the beginning of the phase
+till     = 1200
+offset   = 0, 0.5, 0           ; m from the anomaly's middle, along the axes of the world
+
+[emitter_second_flash]
+kind     = flash
+phases   = blowout
+from     = 450
+light_color = 0.6, 0.8, 1
+light_range = 12
+light_time  = 0.3
+```
+
+| Key | Value | What it means |
+|---|---|---|
+| `kind` | `particles`, `sound`, `light`, `flash`, `wind`, `blast` | |
+| `phases` | words of `idle`, `awaking`, `blowout`, `accumulate`, `disabled` | when it lives; without the key in every phase but `disabled` |
+| `from` | ms, 0 | the moment of the phase it is set off at |
+| `till` | ms, `-1` for no end | of `particles`, `sound` and `light`: it lasts from `from` to this moment of the phase. Particles and a sound without the key are played once |
+| `offset` | three numbers, m | |
+| `particles`, `sound` | a name | of an effect or a group; of a sound without the extension |
+| `light_anim` or `light_color`, `light_range`, `light_range_delta`, `light_shadow`, `light_volumetric`, `light_flicker`, `light_fire_size` | as the `idle_light_*` keys of an anomaly | of `light` |
+| `light_color`, `light_range`, `light_time` (s), `light_shadow`, `light_volumetric` | as the keys of a blowout's light | of `flash` |
+| `wind_power`, `wind_rise`, `wind_fall` | a share; ms, 300 each | of `wind`: the wind of the place rises and falls round the anomaly |
+| `wind_power` | a share | of `blast`: a ring of air pushed out of it |
+
+An emitter with a mistake is left out, and the log names it. A phase shorter than `from` ends before the emitter begins.
+
+- **A phase is as long as its section says at any frame rate**, and what is timed inside it happens in every cycle.
+- **Particles that last are there while they can be seen**: past `r__particle_dist` (a fifth further, as for a fire) they
+  are let go of and begun again when the player comes back.
+- **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled.
+
+## Artefacts and detectors: what their sections say
+
+Every key below may be left out; without it the thing lacks what the key gives. (The inventory's pictures of an artefact's properties still read `*_restore_speed` and
+`hit_absorbation_sect`.)
+
+| Key of an artefact | What it is |
+|---|---|
+| `af_rank` | the detectors of this rank and above find it: 1 the simple one, 2 the advanced, 3 the elite and the scientific |
+| `particles` | shown all the time it lies on the ground |
+| `lights_enabled`, `trail_light_color`, `trail_light_range`, `idle_light_shadow` | its glow: `r,g,b` from 0 to 1, metres, whether things cast shadows in it |
+| `can_be_controlled` | `true`: it can keep out of sight and be led along a path by scripts. With an `af_rank` it hides by itself, 5 s after a detector showed it |
+| `det_show_particles`, `particles_bone`, `det_show_snd` | what is seen and heard when such one comes out; now and then the particles alone give it away to a player further than 40 m |
+| `artefact_activation_seq` | the section with its way to an anomaly: `starting`, `flying`, `idle_before_spawning`, `spawning`, each `seconds, "sound", r, g, b, light range, "particles", motion` |
+
+What it becomes is a line of `[artefact_spawn_zones]`: `<artefact> = <anomaly>, radius, power`; an artefact without a line
+is not activated.
+
+| Key of a detector | What it is |
+|---|---|
+| `af_radius` | how far it finds artefacts, metres |
+| `af_vis_radius` | an artefact that hides comes out nearer than this, metres |
+| `af_class_1`, `af_freq_1`, `af_sound_1_` and so on | a section of artefacts it answers for, the seconds between two signals at the artefact and at the end of the reach, the sound |
+| `zone_class_1`, `zone_freq_1`, `zone_sound_1_` and so on | the same for anomalies: the scientific detector, and the section `all_zone_detector` for the clicks of the interface |
+| `light_enabled` | it is a lamp too; the `light_*` keys that describe it are needed then |
+| `light_enable_from_idle`, `light_disable_from_idle` | the lamp is lit once the item is up and goes out as it begins to go down (`true`, as for every lamp without the keys), or burns through both motions (`false`) |
+| `light_hud_only` | the lamp does not burn while the item lies on the ground |
+| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. Without the key it is so for `device_flashlight` and the sections that begin with `device_glowstick` |
+| `particles`, `particles_bone`, `particles_enabled`, `hud_particles_enabled` | particles at a bone of its model on the ground and at the first fire point of its model in the hands |
+
+A detector answers for artefacts that lie about, not for those somebody carries.
 
 ## Doors, gates, lifts and platforms
 
@@ -4538,8 +4695,8 @@ A gamepad works in the whole game without a word from a module. What a module ma
 
 **Actions.** Every action has a key, an alternative and a button of the gamepad (`bind`, `bind_sec`, `bind_gpad <action>
 <button>`; Options -> Controls lists all three). A button may have another action in another context: `key_bindings_context`
-holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he drives;
-`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE`, `_CAMERA`). Scripts get the plain action's keyboard key
+holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he sits in a seat;
+`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE` of the driver, `_CAMERA`, `_NEXT_SEAT` of everybody). Scripts get the plain action's keyboard key
 in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well. A button is down for
 the action it was pressed for until it is released, whatever the player does meanwhile. In a vehicle the left stick
 steers, and the triggers are the pedals.
@@ -5262,7 +5419,7 @@ in the log (`! [section] row = ...`) and left out; the rest of the rows works.
 |---|---|
 | `enemy`, `enemy_is_actor` | it knows an enemy; the enemy is the player |
 | `enemy_unseen:<ms>`, `enemy_nearer:<m>` | the enemy was last seen longer ago; is nearer |
-| `engaged` | the enemy is worth a fight to the species: a dog minds its home and its pack, a poltergeist what it has detected; for the others the same as `enemy` |
+| `engaged` | the enemy is worth a fight to the species: a dog minds its home and its pack, a mutant with the part `detection` whom it has detected; for the others the same as `enemy` |
 | `afraid` | the enemy is too strong for it |
 | `hit`, `hit_within:<ms>` | it remembers a hit; one that recent |
 | `hears_dangerous`, `hears_interesting` | a sound of that kind |
@@ -5274,7 +5431,7 @@ in the log (`! [section] row = ...`) and left out; the rest of the rows works.
 | `rest_ordered`, `follow_ordered` | the leader of its squad says so |
 | `role:<name>` | the leader gave it that role in the attack (below) |
 | `busy` | an animation of a scene or of its own plays (a bloodsucker, a dog, a zombie) |
-| `drags`, `hides`, `scans`, `strolls` | a bloodsucker leaps to drag its prey away; a psy dog is out of its copies; a burer looks round; a resting mutant has lain long enough (in the choice `rest` alone) |
+| `drags`, `hides`, `strolls` | a bloodsucker leaps to drag its prey away; a psy dog is out of its copies; a resting mutant has lain long enough (in the choice `rest` alone) |
 | `chance:<0..1>` | so often, drawn at every update |
 | `opening`, `after:<state>` | nothing of this choice has run yet; that state ran last |
 
@@ -5282,7 +5439,7 @@ The states a mutant may choose between, by the choice. The first one is of the m
 
 | Choice | States | Rows of the engine, the most important first |
 |---|---|---|
-| (the mutant) | `Rest`, `Panic`, `Attack`, `Eat`, `HearInterestingSound`, `HearDangerousSound`, `Hitted` for all; `Controlled` where a controller may lead it; `Custom`, `Vampire_Execute` (bloodsucker), `BurerScanning` (burer), `Attack_Psy` (psy dog), `Attack_AttackHidden` (poltergeist) | `drag`, `busy`, `controlled`, `vampire`, `hide`, `panic`, `attack`, `hit`, `interest`, `alarm`, `scan`, `eat`, `rest`, as far as the species has them |
+| (the mutant) | `Rest`, `Panic`, `Attack`, `Eat`, `HearInterestingSound`, `HearDangerousSound`, `Hitted` for all; `Controlled` where a controller may lead it; `Custom`, `Vampire_Execute` (bloodsucker), `Attack_Psy` (psy dog), `Attack_AttackHidden` (poltergeist) | `drag`, `busy`, `controlled`, `vampire`, `hide`, `panic`, `attack`, `hit`, `interest`, `alarm`, `eat`, `rest`, as far as the species has them |
 | `attack` | `Attack_MoveToHomePoint`, `Attack_Steal`, `AttackCamp`, `Attack_FindEnemy`, `Attack_RunAway`, `Attack_RunAttack`, `Attack_OnTheRun`, `Attack_Melee`, `Attack_Run` | `home`, `steal`, `camp`, `search`, `flee`, `lunge`, `on_the_run`, `melee`, `run` |
 | `rest` | `SmartTerrainTask`, `CustomMoveToRestrictor`, `Rest_MoveToHomePoint`, `Squad_Rest`, `Squad_RestFollow`, `Rest_WalkGraphPoint`, `Rest_Idle`, `Rest_Fun`, `Rest_Sleep` | `task`, `restrictor`, `home`, `squad_rest`, `squad_follow`, `stroll`, `idle` |
 
@@ -5311,6 +5468,108 @@ side). The engine has `lead = 900, front, nearest, 1`, `rear = 800, behind, fart
 
 What scripts do to a mutant stands above its brain: a scripted action, a captured body and a global action (rest, eat,
 attack, panic) work as they did, and the skills are asked again when the script lets go.
+
+## What a mutant is made of
+
+What a mutant plays, how it leaps, what it senses, which mind it has and what else it can do are rows of data as well.
+The engine has the rows of every species built in (`src/xrGame/ai/monsters/creature_rows.cpp`); a config changes, adds
+or takes out single rows by name, for a species or for one monster section:
+
+```ini
+[creature_boar]                           ; every boar; [creature_<species>]
+run_attack     = off                      ; does not charge
+
+[my_howler]:pseudodog_weak
+creature       = my_howler_kind           ; this section alone, over the rows of its species
+FakeDeathCount = 2                        ; a part takes its numbers from the section of the mutant
+StartFakeDeathHealthThreshold = 0.4
+
+[my_howler_kind]
+like           = snork                    ; begins with the rows of another species, or of another such section
+mind           = pseudodog
+motion.run     = gallop_, run
+jump.fly       = howler_fly_1
+part.fake_death = on
+```
+
+A poltergeist whose section says `type = flamer` is of the species `poltergeist_flamer`: a poltergeist with the part
+`flames` instead of `flying_things`.
+
+The rows of the section go over those of the species its `class` names, unless it is `like` another; `creature` may name
+a species as well (`creature = snork`). So a creature of your own needs no class of its own: the `class` of its section
+is what the scripts and the simulation take it for (whether it is a monster at all, its loot, its squads), and any
+species will do; what it is, how it moves and what it thinks is all in its rows.
+
+`off` takes a row out. A row that cannot be read is named in the log (`! [section] row = ...`) with what is wrong and
+left out; the rest works. A motion the model lacks is passed over where it would be played.
+
+**Motions.** A place is what the mutant does (`stand_idle`, `walk_fwd`, `run`, `attack`, `eat`, `sleep`, `die`,
+`threaten`...; the rows of the engine use every one of them).
+
+| Row | Says |
+|---|---|
+| `motion.<place>` = `<name>[, <gait>][, <pose>][, <number>][, fx][, optional]` | the motions of the model that begin with the name, or the one of that number; how fast it goes meanwhile: `still`, `turn`, `walk`, `run`, `steal`, `drag`, `walk_damaged`, `run_damaged`, `walk_smelling`, `walk_growl`, `run_attack` or a key `Velocity_...` of the section; in what pose: `standing` (when not said), `sitting`, `lying`, `upright`; whether a hit shakes it. Several are parted by `\|` |
+| `effects` = `<front>, <back>, <left>, <right>` | what a hit from that side plays on such a motion |
+| `action.<action>` = `<place>` | what is played for an action of the mind |
+| `replace.<damaged\|turn_left\|turn_right>.<place>` = `<place>` | what is played instead when it is hurt, or turns as it goes |
+| `pass.<from>.<to>` = `<place>[, chain]` | what is played in between; from and to are places or poses |
+| `speed_up.<place>` = `<place>` | the motion it speeds up from |
+
+**Moves.**
+
+| Row | Says |
+|---|---|
+| `jump.fly` = `<motion>` | leaps at its enemy; there is no jump without it. Its reach and its times are the keys `jump_...` of the section |
+| `jump.prepare`, `jump.prepare_running`, `jump.land` = `<motion>[, <gait>]` | gathers itself where it stands or on the run; comes down |
+| `jump.on_order`, `jump.runs_on`, `jump.led` = `on` | a script may send it where to jump; the speeds of its jump are played as a run; of a pack only the leader jumps |
+| `jump.up_at` = `<metres>` | an enemy that stands higher by so much is jumped at by any of the pack |
+| `turn_jump.<name>` = `<left>[ > <then>], <right>[ > <then>], <degrees>[, stops_at_once][, once]` | turns round with a leap as it runs |
+| `run_attack` = `on` or `unless <key>` | charges and strikes as it runs, by `Run_Attack_Dist` and `Run_Attack_Delay` of the section; not where the section has the key |
+| `threaten` = `<motion>, <seconds until it tells>[, <percent>]` | threatens its enemy; with a chance, once in an attack |
+| `on.<event>` = `once <place>` or `hold <place>[, last]` | its answer to `drag_corpse`, `check_corpse`, `back_attack`, `psi_attack`, `threaten`, `scared`, `smelling` |
+
+**Senses, habits, mind and parts.** All of them are `on` or `off` but `mind`, `drive` and the last four.
+
+| Row | Says |
+|---|---|
+| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump - gives way to `cat`, the plainest, and the log says so |
+| `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist hovers |
+| `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
+| `drags_corpses` | takes a corpse to a quiet place before it eats |
+| `lies_in_wait` | may wait for an enemy in cover |
+| `stands_ground` | does not go home from an enemy it cannot reach |
+| `guards_home` | an enemy at hand rouses its pack to defend the home |
+| `charges` | may choose the skill `lunge` (`RunAttack_PathDistance`, `RunAttack_StartDistance` of the section) |
+| `walks_only`, `keeps_level`, `aimed_at_centre` | walks where others run; does not lean with the slope; others aim at its middle, not at its head |
+| `controllable` | a controller may take it |
+| `part.fake_death` | falls as if dead when shot, and gets up again: `FakeDeathCount`, `StartFakeDeathHealthThreshold`, the motions `fake_death_<0..3>_<0..2>` |
+| `part.heavy_step` | the ground shakes as it walks: `step_effector_time`, `step_effector_amplitude`, `step_effector_period_number` |
+| `part.stomp` | its threat is a blow at the ground: `HugeKick_...`, `sound_threaten_hit`, `sound_threaten_start`, `threaten_effector` |
+| `part.veil` | hides from its enemy: farther than `partial_visibility_radius` it is not to be seen at all, nearer it wears the model `Predator_Visual`, within `full_visibility_radius` it is itself (metres; each look holds for `visibility_state_change_min_delay` ms at least): `Velocity_Invisible_Linear`, `Velocity_Invisible_Angular`, `Particle_Invisible`, `Sound_Invisibility_Change_State`. A script leads it by `force_visibility_state`, `get_visibility_state`, `set_vis_state` and `set_invisible` |
+| `part.vampirism` | having struck the player often enough on the run, seizes him and drinks (the state `Vampire_Execute` of the mind `bloodsucker`): `Vampire_Want_Speed`, `Vampire_GainHealth`, `Vampire_Distance`, `Vampire_Sufficient_Hits`, `vampire_effector`, `Sound_Vampire_Grasp`, `Sound_Vampire_Sucking`, `Sound_Vampire_Hit`, the motions `vampire_<0..2>` |
+| `part.critical_blows` | with the chance `critical_hit_chance` (0.25) a blow of it throws ten times as hard |
+| `part.carry_off` | sent by the script's `bloodsucker_drag_jump`, takes a body in its jaws and leaps away with it (the mind `bloodsucker`), by the motions `boloto_attack_link_bone` and `boloto_jump_...` unless it has a leap of its own; `off_collision` lets it pass through bodies |
+| `part.alien_view` | the script's `set_alien_control` shows the player the world by its eyes: `vampire_effector`, `Sound_Alien` |
+| `part.phantoms` | while it has an enemy, sends copies of itself at him, and they go when it loses him: `phantom_section` (`psy_dog_phantom`), `Phantoms_Count`, `Time_Phantom_Respawn` (ms), `Min_Phantoms_Count` - with fewer the mind `psy_dog` hides -, `aura_effector` - the picture before the player's eyes near it, while he and the copies know of each other |
+| `part.phantom` | is such a copy: not there until it faces the enemy, appears with a leap, and is gone with his first hit or 30 m from its master; without a master it does not stay at all: `appear_effector`, `particles_appear`, `particles_disappear`. The `class` of its section is the one of `psy_dog_phantom`, which the simulation keeps nothing of |
+| `part.mind_control` | takes over the monsters it meets as enemies, no more than `Max_Controlled_Count` at once: they join its team, follow it and tell it whom they fight. It takes those that are `controllable` |
+| `part.friends` | never fights the people of the communities `Friend_Community_Overrides` and what is of the sections `friend_sections` (`stalker_zombied` where the line is missing) |
+| `part.psy_grip` | seizes the player from afar, draws his sight to its face and strikes: `tube_damage`, `tube_condition_see_duration`, `tube_condition_min_delay` (ms), `tube_condition_min_distance` (m), `Control_Hit`, `sound_control_hit`, `sound_tube_prepare`, `sound_tube_start`, `sound_tube_pull`, `sound_tube_hit_left`, `sound_tube_hit_right`. The model has the motions `psy_attack_0` to `psy_attack_3` |
+| `part.exhausting_blows` | its blow takes `stamina_hit` of the player's stamina, and with less than that left he drops what he holds |
+| `part.shield` | raises a shield that no hit goes through (the mind `burer`): `shield_time`, `shield_cooldown` (ms), `Particle_Shield`, `shield_keep_particle`, `shield_keep_particle_period` |
+| `part.gravi_wave` | sends a wave that throws things about and strikes the enemy (the mind `burer`, or the script's `burer_set_force_gravi_attack`): `Gravi_...`, `Particle_Gravi_Wave`, `Particle_Gravi_Prepare`, `sound_gravi_wave`, `sound_gravi_attack` |
+| `part.telekinesis` | holds things in the air and throws them (the mind `burer`): `Tele_...`, `Particle_Tele_Object`, `sound_tele_hold`, `sound_tele_throw`, `sound_tele_attack` |
+| `part.disarm` | where the section has `anti_aim_effectors`, a player caught aiming at it pays for the weight of his weapon with his stamina, and drops it when he has little: `weight_to_stamina_hit`, `weapon_drop_stamina_k`, `weapon_drop_velocity` |
+| `part.unseen` | nobody sees it alive, and it hurries after its enemy at a speed of its own: `Velocity_Invisible_Linear`, `Velocity_Invisible_Angular`. Particles and a sound tell where it is: `Particles_Hidden`, `Particles_Idle`, `Sound_Idle`, and `Particles_Damage` at a wound, `Particles_Death` at its death. Its corpse is seen and falls to the ground, unless the row `unseen_corpse` is `on` |
+| `part.detection` | feels the player by how fast he moves, the nearer the better, and forgets him while he is still: `detection_far_range` (m), `detection_near_range_factor`, `detection_far_range_factor`, `detection_speed_factor`, `detection_loose_speed` (a second), `detection_max_level`; over `detection_fly_around_level` it comes at him, over `detection_success_level` it has found him. `detection_pp_effector_name` is the picture before his eyes. The script calls `poltergeist_set_actor_ignore` and `poltergeist_get_actor_ignore` answer for any mutant with the part |
+| `part.flying_things` | once it has found the player (without the part `detection`: while he is its enemy), things near by rise into the air and fly at his head, whatever its mind does: `Tele_Distance`, `Tele_Find_Radius`, `Tele_Object_Min_Mass`, `Tele_Object_Max_Mass`, `Tele_Object_Count`, `Tele_Object_Height`, `Tele_Wait_Time`, `Tele_Hold_Time`, `Tele_Fly_Velocity`, `Tele_Collision_Damage`, `sound_tele_hold`, `sound_tele_throw`... |
+| `part.flames` | once it has found him in the same way, flames strike at him out of the air: `flame_...`, `flames_count`, `flames_delay`, `flame_sound` |
+| `part.glow` | sheds light, from the bone `light_bone` (`bip01_head`): the keys `light_...` of a lamp |
+| `part.pack_scenes` | sits, sniffs, digs and howls as a dog does; the section may name the motions: `scene_howl = <motion>` |
+| `strength` = `<number>` | how strong people take it to be when they weigh a fight (a man in light armour with a rifle is 1), instead of the strength `[ai_morale_monsters]` gives its class |
+| `snow` = `<foot radius>, <body radius>, <belly height>[, <reach>[, <pack>]]` or `none` | what it leaves in the snow, instead of what `[snow_deformers]` gives its class: metres and kg/m3 |
+| `remembers` = `<ms>` | so long it knows of an enemy it hears nothing more of (20000) |
+| `repath` = `<ms>` | for each metre to its enemy it goes by a found way so much longer |
 
 ## Night vision
 

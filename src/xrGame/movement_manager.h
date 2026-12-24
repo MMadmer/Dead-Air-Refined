@@ -70,7 +70,7 @@ namespace Nav
 struct PathPoint;
 struct Patience;
 } // namespace Nav
-class CGroundMover;
+class GroundDrive;
 
 class CMovementManager
 {
@@ -109,12 +109,6 @@ private:
 
         ePathStateDummy = u32(-1),
     };
-
-protected:
-    using NEAREST_OBJECTS = xr_vector<IGameObject*>;
-
-protected:
-    NEAREST_OBJECTS m_nearest_objects;
 
 protected:
     float m_speed;
@@ -161,7 +155,6 @@ private:
     void process_patrol_path();
 
     void begin_crossing();
-    Fvector cross(CGroundMover& mover, float time_delta);
 
 protected:
     virtual void teleport(u32 game_vertex_id);
@@ -174,7 +167,8 @@ public:
     virtual void reload(LPCSTR caSection);
     virtual BOOL net_Spawn(CSE_Abstract* data);
     virtual void net_Destroy();
-    virtual void on_frame(CPHMovementControl* movement_control, Fvector& dest_position);
+    // One frame of the way by the drive: the place of the body then.
+    Fvector on_frame(GroundDrive& drive, float time_delta);
     IC bool actual() const;
     bool actual_all() const;
     IC void set_path_type(EPathType path_type);
@@ -193,12 +187,14 @@ public:
     IC void set_body_orientation(const MonsterSpace::SBoneRotation& orientation);
     IC const CBoneRotation& body_orientation() const;
     void update_path();
-    // One frame of the way: by default a walk that stands before a door it has asked for and before a mover that would
-    // cross the way sooner than it is past.
-    virtual void move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
+    // By default what a door or a mover stops stands before a door it has asked for and before a mover that would cross
+    // the way sooner than it is past.
+    virtual Fvector move_along_path(GroundDrive& drive, float time_delta);
     // From now on it has the doors on its way opened and shut.
     void open_doors();
     void on_death();
+    // The body is carried by something else from here on: a new way begins where it is put down.
+    void on_carried_away();
     const doors::actor* doors_actor() const { return m_doors_actor.get(); }
     // Whether it stood in the last frame for a door or a mover. Its desirable speed stays the one it came with.
     bool waits() const { return m_waits; }
@@ -207,6 +203,20 @@ public:
 
     IC float speed() const;
     float speed(CPHMovementControl* movement_control) const;
+    // For the drive: what the body has made of the frame.
+    void set_speed(float speed) { m_speed = speed; }
+    // For the drive: whether there is a line to follow.
+    bool goes_along_path() const;
+
+    // A link leads the body on, and the drive asks for each frame of it.
+    bool crosses() const { return m_crossing.has_value(); }
+    struct Crossed
+    {
+        Fvector place;
+        Fvector velocity;
+    };
+    // Nothing: the body stays where it is.
+    std::optional<Crossed> cross(float time_delta);
 
     virtual void on_travel_point_change(const u32& previous_travel_point_index);
     virtual void on_build_path() {}
@@ -241,10 +251,8 @@ public:
     virtual void on_restrictions_change();
 
 protected:
-    bool move_along_path() const;
-    bool has_to_stand(float time_delta);
-    void stand_on_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
-    void walk_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
+    bool has_to_stand(const GroundDrive& drive, float time_delta);
+    Fvector stand_on_path(GroundDrive& drive, float time_delta);
 
 private:
     template <typename Visitor>

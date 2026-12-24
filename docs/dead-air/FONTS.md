@@ -50,7 +50,6 @@ face_size = 12             ; an em in units of the 768-line interface; without i
 - A text may be UTF-8, with every character of the font that lies in Unicode's first plane; a text that is not UTF-8
   throughout is in the code page of the language, as every text of the game is. A line breaks at spaces and between
   ideographs.
-- The Mod Browser's catalog does not accept `.ttf` files yet.
 
 ## Encodings
 

@@ -71,19 +71,28 @@ the system's file cache then, where the loader finds them.
 - **A wish is a function the job calls**: it looks up the names, so it costs the one who leaves it nothing, on the game
   thread too. It names whole files or their first bytes; once those are there it may read them and name more - the levels of a
   texture its header places, the motions a model names. A file that lies packed in an archive comes whole and is not looked into.
+- **The most urgent wish is met first**: a wish has the place and the need of the work it is for, by the order of the lane,
+  and up to 64 are met together, fewer if they name 16 MB. Who knows many files at once leaves a wish for each, so that a
+  texture on the screen waits for some of them and not for all.
+- **Work of the lane leaves its wish by `Lane::read_ahead`**, after it was added: the wish goes by its ticket. Once a loader
+  has taken the work it reads the files itself, and nothing is looked up or opened for it a second time.
 - **Nothing rests on it.** A wish that comes too late, a file that is not there, a machine with less than 512 MB of memory to
   spare: the file is read as it is opened. No answer, no handle and no error comes back.
 - **What the names mean changes under a `ReadAhead::Pause`** beside the lane's: it forgets what was wished for, waits for
-  the step of 16 MB under way and lets nothing begin.
+  the one wish or the step of 16 MB under way and lets nothing begin.
+- **What it brings is measured** by the suite `files_bench` of the unit tests: two loaders over 400 files, in an archive and
+  loose, with and without the wishes, once from the disk (`Platform::forget_cached_file`) and once from the memory. A wish for
+  a loose file opens it a second time, which is what the last of these numbers shows; run it where a virus scanner looks at
+  every open too.
 
 | Who wishes | For what |
 |---|---|
 | a texture's request (`texture_read_ahead`) | the header, then the levels the load will copy |
 | `IRender::model_Announce` | the model, then the files of motions it names that are not in the memory |
-| who comes online (`Spawner`) | the recordings his section and his voice name; their sources are prepared, not read |
-| `IGame_Persistent::Level_Set` | `level` and every `level.*` of the level, which its loading takes one after another |
+| who comes online (`Spawner`) | the recordings his section and his voice name, after everything that will be seen; their sources are prepared, not read |
+| `IGame_Persistent::Level_Set` | `level` and every `level.*` of the level, which its loading takes one after another, before all else |
 
-New work of the lane that reads files leaves its wish where it is queued.
+New work of the lane that reads files leaves its wish right after it is added.
 
 There is no second way of reading beside the mappings. A direct read into the memory of an upload would need every level
 of a texture to lie at a multiple of its blocks' size from a sector of the disk, and in an archive the files follow one

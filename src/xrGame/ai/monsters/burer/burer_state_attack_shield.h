@@ -1,12 +1,14 @@
 #pragma once
 #include "burer_state.h"
 
+class Shield;
+
 class CStateBurerShield : public CBurerState
 {
     using inherited = CBurerState;
 
 public:
-    using inherited::inherited;
+    explicit CStateBurerShield(CBaseMonster* monster);
 
     void initialize() override;
     void execute() override;
@@ -16,6 +18,9 @@ public:
     bool check_completion() override;
 
 private:
+    // Nothing for a creature without one: it never comes to this state.
+    Shield* const m_shield;
+
     TTime m_last_shield_started{};
     TTime m_next_particle_allowed{};
     float m_shield_start_anim_length_sec{};

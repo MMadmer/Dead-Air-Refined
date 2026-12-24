@@ -25,9 +25,10 @@ param(
     [switch]$Final
 )
 
-# While many trees are worked on at once, compilers wait for the end of a lane's work (goes away with the lanes).
+# While many trees are worked on at once, compilers wait for the end of a lane's work (goes away with the lanes). Nothing was
+# read then, and the exit code says so: 3 is neither a file that compiles nor one that does not.
 $closed = Join-Path $PSScriptRoot "..\..\..\checks.closed"
-if (Test-Path -LiteralPath $closed) { Get-Content -LiteralPath $closed; exit 0 }
+if (Test-Path -LiteralPath $closed) { Get-Content -LiteralPath $closed; exit 3 }
 
 $ErrorActionPreference = "Stop"
 # The compiler names what it includes in the console's code page, and ninja knows those notes by their bytes: a tree is configured and

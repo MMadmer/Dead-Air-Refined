@@ -100,6 +100,8 @@ public:
     ref_rt rt_Bloom_1;
     ref_rt rt_Bloom_2;
     ref_rt rt_da_meter;
+    // The picture of a save, 128x128 (r4_rendertarget_phase_save_picture.cpp).
+    ref_rt rt_Save_Picture;
     // The bloom pyramid (r4_rendertarget_phase_da_bloom.cpp, blender_da_bloom.h): RGBA16F levels from half the
     // render size down to 1/64, the horizontal blur's targets, the bright pass's history pair.
     ref_rt rt_da_bloom[6];
@@ -213,6 +215,7 @@ private:
     void phase_gtao_temporal(CBackend& cmd_list);
 
     ref_shader s_da_exposure;
+    ref_shader s_da_save_picture;
 
     // Combine
     ref_geom g_combine;
@@ -428,6 +431,9 @@ public:
 
     void da_exposure_create();
     void phase_exposure(bool blurred); // blurred: the final pass reads the meter's picture
+    void da_save_picture_create();
+    // The finished frame reduced to the picture of a save; the target keeps the texture.
+    gvk::Resource* phase_save_picture();
     void da_bloom_create();
     void phase_da_bloom();
     void da_local_exposure_create();
@@ -456,7 +462,7 @@ public:
     // end, into a target of that buffer's size and format, and with 8 bits a channel in sRGB for whatever keeps it.
     void phase_output();
     void copy_output(const ref_rt& target);
-    gvk::Texture2D* sdr_picture();
+    const ref_rt& sdr_picture();
     void output_pass(const ref_rt& target, u32 element);
     // The upscale slot (r4_rendertarget_phase_upscale.cpp).
     bool upscale_ready() const; // the targets and shaders it needs exist

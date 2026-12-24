@@ -153,7 +153,7 @@ system-type src/Layers/Vulkan/Deferred/da_ffx_vk.cpp 5
 system-type src/Layers/Vulkan/Deferred/da_streamline.cpp 5
 system-type src/Layers/Vulkan/Deferred/da_texload.cpp 2
 system-type src/Layers/Vulkan/Deferred/da_xess.cpp 3
-system-type src/Layers/Vulkan/Deferred/r4_shaders.cpp 4
+system-type src/Layers/Vulkan/Deferred/r4_shaders.cpp 3
 system-type src/Layers/Vulkan/Render/RenderBase.cpp 1
 system-type src/Layers/Vulkan/Render/ShaderResourceTraits.h 6
 system-type src/Layers/Vulkan/Shader/gvk_shader_compile.cpp 4
@@ -167,11 +167,7 @@ system-type src/xrEngine/embedded_resources_management.h 1
 system-type src/xrEngine/grizzly_splash.cpp 3
 system-type src/xrEngine/renderer_required.cpp 2
 system-type src/xrEngine/tntQAVI.cpp 4
-system-type src/xrGame/alife_storage_manager.cpp 13
 system-type src/xrGame/da_profiler.cpp 18
-system-type src/xrGame/save_extension_container.cpp 13
-system-type src/xrGame/save_transaction_marker.cpp 6
-system-type src/xrGame/saved_game_wrapper.cpp 7
 system-type src/xrGame/ui/CommunityHtmlCanvas.cpp 3
 system-type src/xrNet/WinHttpTransport.cpp 14
 system-type src/xr_3da/entry_point.cpp 3
@@ -187,7 +183,7 @@ thread src/xrEngine/da_media.cpp 2
 thread src/xrEngine/da_watchdog.cpp 2
 thread src/xrEngine/discord_presence.h 1
 thread src/xrEngine/grizzly_splash.cpp 3
-thread src/xrGame/alife_storage_manager.cpp 2
+thread src/xrGame/alife_storage_manager.cpp 1
 thread src/xrGame/da_profiler.cpp 1
 thread src/xrGame/ui/UICommunityPanel.cpp 1
 thread src/xrGame/xms_net.cpp 1

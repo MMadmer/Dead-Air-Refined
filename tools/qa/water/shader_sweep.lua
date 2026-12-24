@@ -1,6 +1,6 @@
--- The shader permutations a release ships compiled (tools\package\build_shader_pack.ps1): every quality preset with
--- each anti-aliasing mode, a renderer restart each, the camera turned round the eye so the scene, the sky and the
--- weathers' passes are drawn. "[qa] sweep <preset> <aa>" per step, "[qa] sweep DONE" at the end.
+-- The pipelines of a release's journal, met over its compiled shaders (tools\package\build_shader_pack.ps1): every
+-- quality preset with each anti-aliasing mode, a renderer restart each, the camera turned round the eye so the scene, the
+-- sky and the weathers' passes are drawn. "[qa] sweep <preset> <aa>" per step, "[qa] sweep DONE" at the end.
 --   qa_sweep_presets = "Minimum,Low,Default,High,Extreme"
 --   qa_sweep_aa = "st_aa_taa,st_aa_smaa,st_aa_fxaa,st_aa_off"
 local c = get_console()

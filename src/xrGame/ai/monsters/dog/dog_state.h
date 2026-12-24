@@ -1,8 +1,7 @@
 #pragma once
 
+#include "ai/monsters/parts/pack_scenes.h"
 #include "ai/monsters/state.h"
-
-class CAI_Dog;
 
 // A state of a dog, which plays the scenes of its pack.
 class CDogState : public CState
@@ -10,7 +9,7 @@ class CDogState : public CState
 protected:
     using inherited = CState;
 
-    CAI_Dog* const object;
+    PackScenes& scenes;
 
 public:
     explicit CDogState(CBaseMonster* monster);

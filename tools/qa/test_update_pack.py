@@ -383,7 +383,7 @@ class Suite:
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--tool", type=Path, default=ROOT / "bin/x64/Dev/GrizzlyDelta.exe")
-    parser.add_argument("--updater", type=Path, default=ROOT / "build/installer/DeadAirUpdater.exe")
+    parser.add_argument("--updater", type=Path, default=ROOT / "bin/x64/Release/DeadAirUpdater.exe")
     parser.add_argument("--work", type=Path)
     parser.add_argument("--only", default="")
     options = parser.parse_args()

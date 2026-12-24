@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_panic.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/dog/dog.h"
 #include "ai/monsters/states/state_data.h"
 #include "ai/monsters/states/state_move_to_point.h"
 #include "ai/monsters/states/state_look_unprotected_area.h"

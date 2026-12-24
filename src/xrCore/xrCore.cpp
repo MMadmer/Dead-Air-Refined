@@ -31,7 +31,7 @@ static u32 init_counter = 0;
 
 void SDLLogOutput(void* userdata, int category, SDL_LogPriority priority, const char* message);
 
-const pcstr xrCore::buildDate = __DATE__;
+const pcstr xrCore::buildDate = GIT_INFO_CURRENT_DATE;
 const pcstr xrCore::buildCommit = GIT_INFO_CURRENT_COMMIT;
 const pcstr xrCore::buildBranch = GIT_INFO_CURRENT_BRANCH;
 

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// NET_Packet: the bytes of every value, which saves and the scripts of old mods hold, and what a copy carries.
+// NET_Packet: the bytes of every value, which saves and the scripts of old mods hold, what a copy carries and what the end
+// of a packet means.
 #include "xrCore/xrCore.h"
 #include "xrCore/net_utils.h"
 
@@ -78,6 +79,54 @@ TEST(packet, a_chunk_says_its_own_size)
     packet.w_u32(0);
     packet.w_chunk_close16(chunk);
     CHECK(holds(packet, { 0, 0, 4, 0, 0, 0, 0, 0 }));
+}
+
+// A damaged record, or one of another class, costs what it is about: what is not there comes as zeros and the packet knows.
+TEST(packet, past_the_end_everything_is_zero)
+{
+    NET_Packet packet;
+    packet.w_begin(7);
+    packet.w_u8(0x11);
+    packet.w_u8(0x22);
+
+    u16 type;
+    packet.r_begin(type);
+    CHECK(packet.r_u16() == 0x2211 && packet.r_good() && packet.r_eof());
+    CHECK(packet.r_u32() == 0 && !packet.r_good() && packet.r_eof());
+    packet.r_seek(2);
+    CHECK(packet.r_u8() == 0x11 && !packet.r_good());
+
+    packet.r_begin(type);
+    CHECK(packet.r_good());
+    CHECK(packet.r_u32() == 0x2211 && !packet.r_good() && packet.r_tell() == packet.B.count);
+
+    packet.r_begin(type);
+    packet.r_seek(5);
+    CHECK(!packet.r_good() && packet.r_eof());
+    packet.r_begin(type);
+    packet.r_advance(3);
+    CHECK(!packet.r_good() && packet.r_eof());
+
+    packet.construct(nullptr, 0);
+    CHECK(packet.r_good() && packet.r_eof() && packet.r_float() == 0.f && !packet.r_good());
+}
+
+TEST(packet, a_string_ends_with_the_packet)
+{
+    NET_Packet packet;
+    packet.construct("abcdef", 6);
+    shared_str shared;
+    packet.r_stringZ(shared);
+    CHECK(shared == shared_str("abcdef") && !packet.r_good() && packet.r_eof());
+
+    packet.construct("abcdef", 7);
+    char place[4];
+    packet.r_stringZ(place);
+    CHECK(xr_strcmp(place, "abc") == 0 && packet.r_good() && packet.r_eof(), "a text is cut to its place and read whole");
+
+    xr_string text = "x";
+    packet.r_stringZ(text);
+    CHECK(text.empty() && !packet.r_good());
 }
 
 TEST(packet, a_copy_is_read_from_the_same_place)
