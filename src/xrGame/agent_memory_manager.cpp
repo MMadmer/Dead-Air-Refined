@@ -22,7 +22,7 @@ void CAgentMemoryManager::update()
     if (DaAi::Comms::pooling_allowed(object()))
         reset_memory_masks();
 }
-void CAgentMemoryManager::remove_links(IGameObject* object) {}
+
 template <typename T>
 IC void CAgentMemoryManager::reset_memory_masks(T& objects)
 {

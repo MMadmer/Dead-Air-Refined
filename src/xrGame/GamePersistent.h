@@ -96,7 +96,6 @@ public:
     void SetScopeDofRadius(float radius);
     void OnSectorChanged(IRender_Sector::sector_id_t sector) override;
     void OnAssetsChanged() override;
-    void OnObjectsRelcaseBatch(const xr_vector<IGameObject*>& objects) override;
     void OnObjectsRelcaseBatchComplete() override;
 
     // By reference: returning a copy ran the whole tool through its copy constructor and

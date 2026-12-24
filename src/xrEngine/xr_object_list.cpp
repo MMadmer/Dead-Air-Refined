@@ -295,10 +295,6 @@ void CObjectList::DestroyFirst(const size_t count)
         destroy_queue.erase(destroy_queue.begin(), last);
     }
 
-    // Process shared links once before individual objects handle the destruction batch.
-    if (g_pGamePersistent)
-        g_pGamePersistent->OnObjectsRelcaseBatch(m_destroying);
-
     tell_listeners();
 
     if (g_pGamePersistent)

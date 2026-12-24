@@ -28,12 +28,11 @@ protected:
 
 public:
     IC CAgentCorpseManager(CAgentManager* object);
-    IC void register_corpse(CAI_Stalker* corpse);
+    void register_corpse(CAI_Stalker* corpse);
     IC MEMBER_CORPSES& corpses();
     IC void clear();
     void react_on_member_death();
     void update();
-    void remove_links(IGameObject* object);
 };
 
 #include "agent_corpse_manager_inline.h"
