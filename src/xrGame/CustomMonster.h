@@ -5,6 +5,7 @@
 #pragma once
 
 #include "entity_alive.h"
+#include "creature_drive.h"
 #include "creature_pose.h"
 #include "script_entity.h"
 #include "ai/perception/eye.h"
@@ -121,6 +122,31 @@ public:
     Rays eye_rays() override;
 
     virtual void UpdateCamera();
+
+private:
+    xr_vector<xr_unique_ptr<CreatureDrive>> m_drives;
+    CreatureDrive* m_drive{};
+
+protected:
+    // The ways its body moves, known once it is loaded; it begins with the first one.
+    virtual std::span<const CreatureDrives::Kind* const> drive_kinds() const;
+
+public:
+    // The one its body moves by now.
+    [[nodiscard]] CreatureDrive& drive() const { return *m_drive; }
+
+    template <class Drive>
+    [[nodiscard]] Drive* drive_of() const
+    {
+        for (const xr_unique_ptr<CreatureDrive>& own : m_drives)
+        {
+            if (Drive* const found = dynamic_cast<Drive*>(own.get()))
+                return found;
+        }
+        return nullptr;
+    }
+
+    void move_by(CreatureDrive& drive);
 
 public:
     CCustomMonster();

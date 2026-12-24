@@ -1,13 +1,12 @@
 #include "StdAfx.h"
 #include "poltergeist.h"
-#include "CharacterPhysicsSupport.h"
-#include "PHMovementControl.h"
 #include "PhysicsShellHolder.h"
 #include "ai_debug.h"
-#include "poltergeist_movement.h"
 #include "detail_path_manager.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "Level.h"
+#include "drives/hover_drive.h"
+#include "drives/walk_drive.h"
 #include "level_debug.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_movement_base.h"
@@ -47,11 +46,7 @@ void CPoltergeist::Load(LPCSTR section)
     movement().detail().add_velocity(MonsterMovement::eVelocityParameterInvisible,
         CDetailPathManager::STravelParams(invisible_vel.linear, invisible_vel.angular));
 
-    m_height_change_velocity = READ_IF_EXISTS(pSettings, r_float, section, "Height_Change_Velocity", 0.5f);
-    m_height_change_min_time = READ_IF_EXISTS(pSettings, r_u32, section, "Height_Change_Min_Time", 3000);
-    m_height_change_max_time = READ_IF_EXISTS(pSettings, r_u32, section, "Height_Change_Max_Time", 10000);
-    m_height_min = READ_IF_EXISTS(pSettings, r_float, section, "Height_Min", 0.4f);
-    m_height_max = READ_IF_EXISTS(pSettings, r_float, section, "Height_Max", 2.f);
+    m_hover = drive_of<HoverDrive>();
 
     m_fly_around_level = READ_IF_EXISTS(pSettings, r_float, section, "detection_fly_around_level", 5.f);
     m_fly_around_distance = READ_IF_EXISTS(pSettings, r_float, section, "detection_fly_around_distance", 15.f);
@@ -181,11 +176,6 @@ void CPoltergeist::reinit()
     inherited::reinit();
     Energy::reinit();
 
-    m_current_position = Position();
-
-    target_height = 0.3f;
-    time_height_updated = 0;
-
     Energy::set_auto_activate();
     Energy::set_auto_deactivate();
     Energy::enable();
@@ -194,12 +184,8 @@ void CPoltergeist::reinit()
     // start hidden
     state_invisible = true;
     setVisible(false);
-    m_current_position = Position();
-    character_physics_support()->movement()->DestroyCharacter();
-
-    m_height = 0.3f;
-    time_height_updated = 0;
-    m_actor_ignore = false;
+    if (m_hover)
+        move_by(*m_hover);
 
     DisableHide();
 }
@@ -212,8 +198,8 @@ void CPoltergeist::Hide()
     state_invisible = true;
     setVisible(false);
 
-    m_current_position = Position();
-    character_physics_support()->movement()->DestroyCharacter();
+    if (m_hover)
+        move_by(*m_hover);
 
     ability()->on_hide();
 }
@@ -229,9 +215,8 @@ void CPoltergeist::Show()
 
     com_man().seq_run(anim().get_motion_id(eAnimMiscAction_00));
 
-    Position() = m_current_position;
-    character_physics_support()->movement()->SetPosition(Position());
-    character_physics_support()->movement()->CreateCharacter();
+    if (WalkDrive* const walk = drive_of<WalkDrive>())
+        move_by(*walk);
 
     ability()->on_show();
 }
@@ -240,8 +225,6 @@ void CPoltergeist::UpdateCL()
 {
     update_detection();
     inherited::UpdateCL();
-
-    def_lerp(m_height, target_height, m_height_change_velocity, client_update_fdelta());
 
     ability()->update_frame();
 
@@ -268,8 +251,6 @@ void CPoltergeist::shedule_Update(u32 dt)
     CTelekinesis::schedule_update();
     Energy::schedule_update();
 
-    UpdateHeight();
-
     ability()->update_schedule();
 }
 
@@ -277,9 +258,6 @@ bool CPoltergeist::net_Spawn(CSE_Abstract* DC)
 {
     if (!inherited::net_Spawn(DC))
         return (FALSE);
-    VERIFY(character_physics_support());
-    VERIFY(character_physics_support()->movement());
-    character_physics_support()->movement()->DestroyCharacter();
     // спаунится нивидимым
     setVisible(false);
     ability()->on_hide();
@@ -318,11 +296,11 @@ void CPoltergeist::Die(IGameObject* who)
             {
                 Fmatrix M;
                 M.set(XFORM());
-                M.translate_over(m_current_position);
+                M.translate_over(ground());
                 PPhysicsShell()->SetTransform(M, mh_unspecified);
             }
             else
-                Position() = m_current_position;
+                Position() = ground();
         }
     }
 
@@ -347,19 +325,9 @@ void CPoltergeist::Hit(SHit* pHDS)
     inherited::Hit(pHDS);
 }
 
-void CPoltergeist::UpdateHeight()
-{
-    if (!state_invisible)
-        return;
+Fvector CPoltergeist::ground() const { return &drive() == m_hover ? m_hover->ground() : Position(); }
 
-    u32 cur_time = Device.dwTimeGlobal;
-
-    if (time_height_updated < cur_time)
-    {
-        time_height_updated = cur_time + Random.randI(m_height_change_min_time, m_height_change_max_time);
-        target_height = Random.randF(m_height_min, m_height_max);
-    }
-}
+float CPoltergeist::height_ahead() const { return m_hover ? m_hover->height_ahead() : 0.f; }
 
 void CPoltergeist::on_activate()
 {
@@ -367,9 +335,8 @@ void CPoltergeist::on_activate()
         return;
 
     Hide();
-
-    m_height = 0.3f;
-    time_height_updated = 0;
+    if (m_hover)
+        m_hover->sink();
 }
 
 void CPoltergeist::on_deactivate()
@@ -378,17 +345,6 @@ void CPoltergeist::on_deactivate()
         return;
 
     Show();
-}
-
-CMovementManager* CPoltergeist::create_movement_manager()
-{
-    m_movement_manager = xr_new<CPoltergeisMovementManager>(this);
-
-    control().add(m_movement_manager, ControlCom::eControlPath);
-    control().install_path_manager(m_movement_manager);
-    control().set_base_controller(m_path_base, ControlCom::eControlPath);
-
-    return (m_movement_manager);
 }
 
 float CPoltergeist::get_detection_near_range_factor()

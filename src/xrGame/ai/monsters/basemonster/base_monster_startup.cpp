@@ -352,6 +352,7 @@ bool CBaseMonster::net_Spawn(CSE_Abstract* DC)
         ProcessScripts();
     }
     m_pPhysics_support->in_NetSpawn(e);
+    drive().spawned();
 
     control().update_frame();
     control().update_schedule();

@@ -307,6 +307,8 @@ target_sources(xrGame PRIVATE
     cover_tree.h
     CustomDetector.cpp
     CustomDetector.h
+    creature_drive.cpp
+    creature_drive.h
     creature_pose.h
     CustomMonster.cpp
     CustomMonster.h
@@ -371,6 +373,12 @@ target_sources(xrGame PRIVATE
     doors.h
     doors_manager.cpp
     doors_manager.h
+    drives/ground_drive.cpp
+    drives/ground_drive.h
+    drives/hover_drive.cpp
+    drives/hover_drive.h
+    drives/walk_drive.cpp
+    drives/walk_drive.h
     DummyArtifact.cpp
     DummyArtifact.h
     dynamic_obstacles_avoider.cpp
@@ -1727,8 +1735,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/poltergeist/poltergeist_brain.h
     ai/monsters/poltergeist/poltergeist_flame_thrower.cpp
     ai/monsters/poltergeist/poltergeist.h
-    ai/monsters/poltergeist/poltergeist_movement.cpp
-    ai/monsters/poltergeist/poltergeist_movement.h
     ai/monsters/poltergeist/poltergeist_script.cpp
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.cpp
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.h

@@ -5,7 +5,7 @@
 #include "light_fixture.h"
 
 class CPhysicsShellHolder;
-class CPoltergeisMovementManager;
+class HoverDrive;
 class CPolterSpecialAbility;
 class CPolterTele;
 
@@ -16,10 +16,9 @@ class CPoltergeist : public CBaseMonster, public CTelekinesis, public CEnergyHol
     using inherited = CBaseMonster;
     using Energy = CEnergyHolder;
 
-    friend class CPoltergeisMovementManager;
     friend class CPolterTele;
 
-    float m_height;
+    HoverDrive* m_hover{}; // of who is hidden
     bool m_disable_hide;
 
     SMotionVel invisible_vel;
@@ -63,8 +62,6 @@ public:
     bool get_actor_ignore() const { return m_actor_ignore; }
     void Die(IGameObject* who) override;
 
-    CMovementManager* create_movement_manager() override;
-
     void ForceFinalAnimation() override;
 
     void on_activate() override;
@@ -82,14 +79,10 @@ public:
 
     ref_sound m_strange_sound;
 
-    // Movement
-    Fvector m_current_position; // Позиция на ноде
-
-    // Dynamic Height
-    u32 time_height_updated;
-    float target_height;
-
-    void UpdateHeight();
+    // Where it stands, or what it hangs over.
+    Fvector ground() const;
+    // How high over it the hidden one is about to be.
+    float height_ahead() const;
 
     // Invisibility
 
@@ -99,12 +92,6 @@ public:
 private:
     void Hide();
     void Show();
-
-    float m_height_change_velocity;
-    u32 m_height_change_min_time;
-    u32 m_height_change_max_time;
-    float m_height_min;
-    float m_height_max;
 
     float m_fly_around_level;
     float m_fly_around_distance;

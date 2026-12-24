@@ -115,6 +115,13 @@ void CCustomMonster::Load(LPCSTR section)
 
     memory().Load(section);
     movement().Load(section);
+
+    for (const CreatureDrives::Kind* const kind : drive_kinds())
+    {
+        m_drives.push_back(kind->make(*this));
+        m_drives.back()->load(section);
+    }
+    m_drive = m_drives.front().get();
     //////////////////////////////////////////////////////////////////////////
 
     ///////////
@@ -173,6 +180,25 @@ void CCustomMonster::reinit()
     //////////////////////////////////////////////////////////////////////////
     m_update_rotation_on_frame = true;
     m_movement_enabled_before_animation_controller = true;
+
+    m_drive = m_drives.front().get();
+    for (const auto& drive : m_drives)
+        drive->reinit();
+}
+
+std::span<const CreatureDrives::Kind* const> CCustomMonster::drive_kinds() const
+{
+    static const CreatureDrives::Kind* const walks[] = {CreatureDrives::find("walk")};
+    return walks;
+}
+
+void CCustomMonster::move_by(CreatureDrive& drive)
+{
+    if (m_drive == &drive)
+        return;
+    m_drive->leave();
+    m_drive = &drive;
+    m_drive->enter();
 }
 
 void CCustomMonster::reload(LPCSTR section)
@@ -363,16 +389,12 @@ void CCustomMonster::UpdateCL()
         Fvector position = Position();
         UpdatePositionAnimation(position);
 
-        if (!animation_movement_controlled() && m_update_rotation_on_frame)
-            XFORM().rotateY(m_pose.yaw());
         if (!animation_movement_controlled())
-            XFORM().translate_over(position);
-
-        if (!animation_movement_controlled() && m_update_rotation_on_frame)
         {
-            Fmatrix M;
-            M.setHPB(0.0f, -m_pose.pitch(), 0.0f);
-            XFORM().mulB_43(M);
+            if (m_update_rotation_on_frame)
+                drive().stand(position, m_pose.yaw(), m_pose.pitch());
+            else
+                drive().stand(position);
         }
     }
 
@@ -396,7 +418,7 @@ void CCustomMonster::UpdateCL()
 
 void CCustomMonster::UpdatePositionAnimation(Fvector& position)
 {
-    movement().on_frame(character_physics_support()->movement(), position);
+    position = drive().move(client_update_fdelta());
 
     if (!bfScriptAnimation())
         SelectAnimation(XFORM().k, movement().detail().direction(), movement().speed());
@@ -1059,7 +1081,7 @@ void CCustomMonster::destroy_anim_mov_ctrl()
 void CCustomMonster::ForceTransform(const Fmatrix& m)
 {
     character_physics_support()->ForceTransform(m);
-    const float block_damage_time_seconds = 2.f;
+    drive().placed();
 }
 
 Fvector CCustomMonster::spatial_sector_point()

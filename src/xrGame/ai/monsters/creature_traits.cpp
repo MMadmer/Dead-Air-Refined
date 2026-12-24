@@ -45,6 +45,9 @@ RowText::Reading CreatureTraits::read(const RowText::Row& row, xr_string& mistak
     if (name.starts_with(part_row))
         return taken(read_part(name.substr(part_row.size()), words, mistake));
 
+    if (name == "drive"sv)
+        return taken(read_drives(words, mistake));
+
     if (name == "mind"sv)
     {
         if (!Brains::known(words))
@@ -81,5 +84,24 @@ bool CreatureTraits::read_part(std::string_view name, std::string_view words, xr
     std::erase(parts, part);
     if (has)
         parts.push_back(part);
+    return true;
+}
+
+bool CreatureTraits::read_drives(std::string_view words, xr_string& mistake)
+{
+    xr_vector<const CreatureDrives::Kind*> read;
+    do
+    {
+        const std::string_view name = RowText::next(words, ',');
+        const CreatureDrives::Kind* const drive = CreatureDrives::find(name);
+        if (!drive)
+        {
+            mistake = RowText::sentence("there is no drive \"", name, "\"");
+            return false;
+        }
+        if (std::ranges::find(read, drive) == read.end())
+            read.push_back(drive);
+    } while (!words.empty());
+    drives = std::move(read);
     return true;
 }

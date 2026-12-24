@@ -6,6 +6,7 @@
 //   mind            = <a mind: brains.h>: the states it has and the skills it chooses between
 //   sense.<sense>   = on | off: sight, hearing and scent, which tells an enemy near by; all are on
 //   part.<part>     = on: does what the part does (creature_part.h)
+//   drive           = <a drive>[, <another>]...: how its body moves, by the first one to begin with (creature_drive.h)
 //
 //   drags_corpses   = on: takes a corpse to a quiet place before it eats
 //   lies_in_wait    = on: may wait for an enemy in cover
@@ -19,6 +20,7 @@
 //   repath          = <ms>: for each metre to its enemy it goes by a found way so much longer
 #pragma once
 
+#include "creature_drive.h"
 #include "creature_part.h"
 #include "row_text.h"
 
@@ -26,6 +28,7 @@ struct CreatureTraits
 {
     shared_str mind;
     xr_vector<const CreatureParts::Kind*> parts;
+    xr_vector<const CreatureDrives::Kind*> drives{CreatureDrives::find("walk")};
 
     bool sight{true};
     bool hearing{true};
@@ -47,4 +50,5 @@ struct CreatureTraits
 
 private:
     bool read_part(std::string_view name, std::string_view words, xr_string& mistake);
+    bool read_drives(std::string_view words, xr_string& mistake);
 };

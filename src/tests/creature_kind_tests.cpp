@@ -200,6 +200,32 @@ TEST(creature_kind, the_moves_of_a_creature_are_rows)
     CHECK(moves.reactions[size_t(CreatureMoves::Event::Scared)].motion == eAnimUndefined);
 }
 
+TEST(creature_kind, a_creature_moves_by_the_drives_it_names)
+{
+    const auto drives = [](const CreatureTraits& traits) {
+        std::string names;
+        for (const CreatureDrives::Kind* const drive : traits.drives)
+            names.append(names.empty() ? "" : " ").append(drive->name);
+        return names;
+    };
+
+    for (const CreatureRows::Species& species : CreatureRows::all())
+    {
+        const std::string own = drives(Species(species.name).traits);
+        const std::string_view expected = species.name == "poltergeist" ? "hover walk" : "walk";
+        CHECK(own == expected, "%s: %s", species.name.data(), own.c_str());
+    }
+
+    CreatureTraits traits;
+    CHECK(drives(traits) == "walk");
+    const RowText::Row both[] = {{"drive", "walk, hover, walk"}};
+    CHECK(mistakes(traits, both).empty());
+    CHECK(drives(traits) == "walk hover");
+    const RowText::Row one[] = {{"drive", "hover"}};
+    CHECK(mistakes(traits, one).empty());
+    CHECK(drives(traits) == "hover");
+}
+
 TEST(creature_kind, a_mistake_in_a_move_or_a_habit_changes_nothing)
 {
     const RowText::Row wrong[] = {
@@ -212,6 +238,8 @@ TEST(creature_kind, a_mistake_in_a_move_or_a_habit_changes_nothing)
         {"on.scared", "twice look_around"},
         {"mind", "philosopher"},
         {"part.wings", "on"},
+        {"drive", "walk, teleport"},
+        {"drive", ""},
         {"sense.sight", "sharp"},
         {"repath", "soon"},
     };

@@ -10,6 +10,7 @@
 #include "detail_path_manager.h"
 #include "doors_actor.h"
 #include "doors_manager.h"
+#include "drives/ground_drive.h"
 #include "movers.h"
 
 namespace
@@ -84,25 +85,25 @@ bool CMovementManager::waits_for_mover(float time_delta)
     return m_patience.waits(in_the_way, time_delta);
 }
 
-bool CMovementManager::has_to_stand(float time_delta)
+bool CMovementManager::has_to_stand(const GroundDrive& drive, float time_delta)
 {
+    if (!drive.held_up())
+        return false;
     m_waits = (m_doors_actor && !ai().doors().actualize_doors_state(*m_doors_actor, old_desirable_speed())) ||
         waits_for_mover(time_delta);
     return m_waits;
 }
 
-void CMovementManager::stand_on_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
+Fvector CMovementManager::stand_on_path(GroundDrive& drive, float time_delta)
 {
     const float speed = old_desirable_speed();
     set_desirable_speed(0.f);
-    walk_along_path(movement_control, dest_position, time_delta);
+    const Fvector place = drive.follow(time_delta);
     set_desirable_speed(speed);
+    return place;
 }
 
-void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
+Fvector CMovementManager::move_along_path(GroundDrive& drive, float time_delta)
 {
-    if (has_to_stand(time_delta))
-        stand_on_path(movement_control, dest_position, time_delta);
-    else
-        walk_along_path(movement_control, dest_position, time_delta);
+    return has_to_stand(drive, time_delta) ? stand_on_path(drive, time_delta) : drive.follow(time_delta);
 }

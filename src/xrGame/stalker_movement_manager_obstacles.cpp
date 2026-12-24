@@ -15,6 +15,7 @@
 #include "level_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "detail_path_manager.h"
+#include "drives/ground_drive.h"
 #include "stalker_animation_manager.h"
 #include "ground_route.h"
 
@@ -103,17 +104,13 @@ bool stalker_movement_manager_obstacles::can_build_restricted_path(const obstacl
     return (!m_failed_to_build_path);
 }
 
-void stalker_movement_manager_obstacles::move_along_path_impl(
-    CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
+Fvector stalker_movement_manager_obstacles::move_past_obstacles(GroundDrive& drive, float time_delta)
 {
     if (psAI_Flags.test(aiObstaclesAvoidingStatic))
     {
         m_dynamic_obstacles.update();
         if (!m_dynamic_obstacles.movement_enabled())
-        {
-            stand_on_path(movement_control, dest_position, time_delta);
-            return;
-        }
+            return stand_on_path(drive, time_delta);
     }
 
     m_static_obstacles.update();
@@ -123,37 +120,17 @@ void stalker_movement_manager_obstacles::move_along_path_impl(
         m_static_obstacles.need_path_to_rebuild())
         rebuild_path();
 
-    walk_along_path(movement_control, dest_position, time_delta);
+    return drive.follow(time_delta);
 }
 
-void stalker_movement_manager_obstacles::move_along_path(
-    CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
+Fvector stalker_movement_manager_obstacles::move_along_path(GroundDrive& drive, float time_delta)
 {
-    if (has_to_stand(time_delta))
-    {
-        stand_on_path(movement_control, dest_position, time_delta);
-        return;
-    }
+    if (has_to_stand(drive, time_delta))
+        return stand_on_path(drive, time_delta);
 
-    if (!psAI_Flags.test(aiObstaclesAvoiding))
-    {
-        walk_along_path(movement_control, dest_position, time_delta);
-        return;
-    }
-
-    if (Device.dwTimeGlobal < (m_last_fail_time + fail_check_time))
-    {
-        walk_along_path(movement_control, dest_position, time_delta);
-        return;
-    }
-
-    if (!move_along_path())
-    {
-        walk_along_path(movement_control, dest_position, time_delta);
-        return;
-    }
-
-    move_along_path_impl(movement_control, dest_position, time_delta);
+    const bool minds_obstacles = psAI_Flags.test(aiObstaclesAvoiding) &&
+        Device.dwTimeGlobal >= m_last_fail_time + fail_check_time && goes_along_path();
+    return minds_obstacles ? move_past_obstacles(drive, time_delta) : drive.follow(time_delta);
 }
 
 const float& stalker_movement_manager_obstacles::prediction_speed() const

@@ -514,6 +514,7 @@ constexpr Row poltergeist_rows[] = {
     {"action.steal", "walk_fwd"},
     {"action.look_around", "look_around"},
     {"stands_ground", "on"},
+    {"drive", "hover, walk"},
     {"mind", "poltergeist"},
 };
 

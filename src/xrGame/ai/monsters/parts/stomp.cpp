@@ -61,8 +61,7 @@ void Stomp::on_threat()
 {
     throw_objects();
 
-    Fvector place = body.Position();
-    place.y += 0.1f;
+    const Fvector place = Fvector().mad(body.Position(), body.drive().frame().up, 0.1f);
     m_hit_sound.play_at_pos(&body, place);
     body.PlayParticles(m_particles, place, body.Direction());
     // The stomp leaves a crater in the snow (only where it lands on the ground with snow under it).
@@ -75,6 +74,7 @@ void Stomp::on_threat()
 
 void Stomp::throw_objects()
 {
+    const Fvector up = body.drive().frame().up;
     m_nearest.clear();
     Level().ObjectSpace.GetNearest(m_nearest, body.Position(), throws_within, nullptr);
     for (IGameObject* const near_by : m_nearest)
@@ -83,8 +83,7 @@ void Stomp::throw_objects()
         if (!object || !object->m_pPhysicsShell)
             continue;
 
-        Fvector direction = object->Position();
-        direction.y += 2.f;
+        Fvector direction = Fvector().mad(object->Position(), up, 2.f);
         direction.sub(body.Position());
         direction.normalize();
         object->m_pPhysicsShell->applyImpulse(direction, throw_speed * object->m_pPhysicsShell->getMass());

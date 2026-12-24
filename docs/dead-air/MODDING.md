@@ -5155,11 +5155,12 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `threaten` = `<motion>, <seconds until it tells>[, <percent>]` | threatens its enemy; with a chance, once in an attack |
 | `on.<event>` = `once <place>` or `hold <place>[, last]` | its answer to `drag_corpse`, `check_corpse`, `back_attack`, `psi_attack`, `threaten`, `scared`, `smelling` |
 
-**Senses, habits, mind and parts.** All of them are `on` or `off` but the first and the last.
+**Senses, habits, mind and parts.** All of them are `on` or `off` but `mind`, `drive` and `repath`.
 
 | Row | Says |
 |---|---|
 | `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `chimera` a jump; `bloodsucker`, `burer`, `controller`, `poltergeist` and `psy_dog` the class of that species - gives way to `cat`, the plainest, and the log says so |
+| `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist has both: it hovers while it is hidden |
 | `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
 | `drags_corpses` | takes a corpse to a quiet place before it eats |
 | `lies_in_wait` | may wait for an enemy in cover |

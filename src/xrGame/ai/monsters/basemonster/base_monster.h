@@ -240,6 +240,7 @@ protected:
 
 protected:
     CMovementManager* create_movement_manager() override;
+    std::span<const CreatureDrives::Kind* const> drive_kinds() const override;
 
     // members
 public:

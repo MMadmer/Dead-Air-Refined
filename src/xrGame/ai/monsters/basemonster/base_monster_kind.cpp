@@ -20,6 +20,8 @@ constexpr float jump_of_actor = 0.8f; // m, a jumping player is higher by so muc
 constexpr float shortest_repath = 100.f; // ms
 } // namespace
 
+std::span<const CreatureDrives::Kind* const> CBaseMonster::drive_kinds() const { return kind().traits.drives; }
+
 bool CBaseMonster::use_center_to_aim() const { return kind().traits.aimed_at_centre; }
 
 EAction CBaseMonster::CustomVelocityIndex2Action(u32 velocity_index) const
@@ -49,7 +51,7 @@ bool CBaseMonster::can_use_agressive_jump(const IGameObject* enemy) const
         return false;
     if (enemy == Actor() && Actor()->is_jump())
         higher += jump_of_actor;
-    return enemy->Position().y - Position().y > higher;
+    return drive().frame().height(Fvector().sub(enemy->Position(), Position())) > higher;
 }
 
 bool CBaseMonster::check_start_conditions(ControlCom::EControlType type)
