@@ -127,7 +127,11 @@ void Phantoms::on_death()
     dismiss();
 }
 
-void Phantoms::on_destroy() { dismiss(); }
+void Phantoms::on_destroy()
+{
+    hide_aura();
+    dismiss();
+}
 
 bool Phantoms::troubles(const CActor& actor)
 {
@@ -163,8 +167,9 @@ void Phantoms::show_aura()
         hide_aura();
     else if (!m_aura)
     {
-        m_aura = xr_new<PhantomAura>(read_picture(m_picture));
-        actor->Cameras().AddPPEffector(m_aura);
+        PhantomAura* const aura = xr_new<PhantomAura>(read_picture(m_picture));
+        actor->Cameras().AddPPEffector(aura);
+        m_aura = {aura, actor};
     }
 }
 
