@@ -21,6 +21,7 @@ else()
         assets_tests.cpp
         clock_tests.cpp
         codepage_tests.cpp
+        collider_tests.cpp
         configs_tests.cpp
         cooked_tests.cpp
         core_tests.cpp

@@ -189,6 +189,8 @@ target_sources_grouped(
     FILES
     cf_dynamic_mesh.cpp
     cf_dynamic_mesh.h
+    SkeletonCollider.cpp
+    SkeletonCollider.h
     xr_collide_form.cpp
     xr_collide_form.h
 )

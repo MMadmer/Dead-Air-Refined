@@ -369,6 +369,14 @@ alone. So a creature nobody poses asks for no ground, and a foot meets the groun
 every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
 creature brings bones and contacts, not a solver.
 
+**A ray among the things of a level** (`CObjectSpace`, `src/xrCDB/xr_area.h`) finds the bounds it passes in the spatial index
+and asks the form of each. When it wants the nearest hit it goes to them in the order it comes to them, no farther than
+what it has met already: a thing behind that is told by its bounds, and nobody poses it. The shapes of a skeleton's bones
+are a `SkeletonCollider` (`src/xrEngine/SkeletonCollider.h`): they lie in the world, so the ray is the same for all of them; it
+is tested against the box around the body, then against the balls around the shapes, four at a time, then against the
+shapes it may touch. Those last tests alone decide the bone and the distance. The poses that are only read have one set
+of shapes: the first who asks makes it and publishes it, and everybody else reads it without a lock.
+
 **The solver of the physics is `xrPhysics`' own.** The build gives its headers to no other module, so none of its types,
 macros or functions can be named outside. The rest of the engine knows shells, elements and joints (`PhysicsShell.h`), the
 shapes they carry (`xrEngine/IPhysicsGeometry.h`), characters (`PHCharacter.h`), the world (`IPHWorld.h`) and contacts

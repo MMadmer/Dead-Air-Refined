@@ -12,19 +12,29 @@ bool bDebug() { return *cdb_bDebug; }
 #endif
 using namespace collide;
 
+namespace
+{
+u32 spatial_type(rq_target tgt)
+{
+    return STYPE_COLLIDEABLE | (tgt & rqtObstacle ? STYPE_OBSTACLE : 0) | (tgt & rqtShape ? STYPE_SHAPE : 0);
+}
+
+// The form of the thing when it is one the ray asks for.
 // An object stays in the spatial base with its destroy flag set until net_Destroy runs at the
 // end of the frame, and net_Destroy frees the collision form. Queries that find the object in
 // that window used to touch the freed form and crash, so they skip it instead.
-IC ICollisionForm* query_cform(IGameObject* collidable)
+ICollisionForm* asked_form(ISpatial& thing, rq_target tgt, const IGameObject* ignore_object)
 {
-    if (!collidable || collidable->getDestroy())
+    IGameObject* object = thing.dcast_GameObject();
+    if (!object || object == ignore_object || object->getDestroy())
         return nullptr;
-
-    return collidable->GetCForm();
+    ICollisionForm* form = object->GetCForm();
+    if (!form)
+        return nullptr;
+    const u32 kind = form->Type() == cftObject ? rqtObject | rqtObstacle : rqtShape;
+    return tgt & kind ? form : nullptr;
 }
 
-namespace
-{
 // A form poses its skeleton as a ray asks it, and the feet of that skeleton cast rays of their own. A ray met while
 // another is under way on its thread works in other lists, and gives the outer one back its own.
 class RayLists
@@ -32,22 +42,28 @@ class RayLists
     struct Lists
     {
         collide::rq_results found;
-        xr_vector<ISpatial*> met;
+        xr_vector<ISpatial*> things;
+        xr_vector<SpatialIndex::Met> met;
     };
     thread_local static xr_vector<Lists> t_outer;
     thread_local static size_t t_depth;
 
     collide::rq_results& m_found;
-    xr_vector<ISpatial*>& m_met;
+    xr_vector<ISpatial*>& m_things;
 
     void exchange()
     {
-        std::swap(m_found, t_outer[t_depth - 1].found);
-        m_met.swap(t_outer[t_depth - 1].met);
+        Lists& outer = t_outer[t_depth - 1];
+        std::swap(m_found, outer.found);
+        m_things.swap(outer.things);
+        t_met.swap(outer.met);
     }
 
 public:
-    RayLists(collide::rq_results& found, xr_vector<ISpatial*>& met) : m_found(found), m_met(met)
+    // The things in the order the ray comes to them.
+    thread_local static xr_vector<SpatialIndex::Met> t_met;
+
+    RayLists(collide::rq_results& found, xr_vector<ISpatial*>& things) : m_found(found), m_things(things)
     {
         if (t_outer.size() < t_depth)
             t_outer.resize(t_depth);
@@ -57,7 +73,8 @@ public:
     }
     ~RayLists()
     {
-        m_met.clear();
+        m_things.clear();
+        t_met.clear();
         if (--t_depth)
             exchange();
     }
@@ -65,6 +82,7 @@ public:
 
 thread_local xr_vector<RayLists::Lists> RayLists::t_outer;
 thread_local size_t RayLists::t_depth;
+thread_local xr_vector<SpatialIndex::Met> RayLists::t_met;
 } // namespace
 
 //--------------------------------------------------------------------------------
@@ -87,25 +105,12 @@ bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float rang
     // dynamic test
     if (tgt & rqtDyn)
     {
-        u32 d_flags =
-            STYPE_COLLIDEABLE | ((tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((tgt & rqtShape) ? STYPE_SHAPE : 0);
-        // traverse object database
-        SpatialSpace->q_ray(r_spatial, d_flags, start, dir, range);
-        // Determine visibility for dynamic part of scene
-        for (auto spatial : r_spatial)
+        SpatialSpace->q_ray(r_spatial, spatial_type(tgt), start, dir, range);
+        for (ISpatial* spatial : r_spatial)
         {
-            IGameObject* collidable = spatial->dcast_GameObject();
-            if (collidable && (collidable != ignore_object))
-            {
-                ICollisionForm* cform = query_cform(collidable);
-                if (!cform)
-                    continue;
-                ECollisionFormType tp = cform->Type();
-                if ((tgt & (rqtObject | rqtObstacle)) && (tp == cftObject) && cform->_RayQuery(Q, r_temp))
-                    return true;
-                if ((tgt & rqtShape) && (tp == cftShape) && cform->_RayQuery(Q, r_temp))
-                    return true;
-            }
+            ICollisionForm* form = asked_form(*spatial, tgt, ignore_object);
+            if (form && form->_RayQuery(Q, r_temp))
+                return true;
         }
     }
     // static test
@@ -170,63 +175,45 @@ bool CObjectSpace::RayPick(
 bool CObjectSpace::_RayPick(
     const Fvector& start, const Fvector& dir, float range, rq_target tgt, rq_result& R, IGameObject* ignore_object)
 {
-    r_temp.r_clear();
-    R.O = nullptr;
-    R.range = range;
-    R.element = -1;
-    // static test
+    R.set(nullptr, range, -1);
+    const collide::ray_defs Q(start, dir, range, CDB::OPT_ONLYNEAREST | CDB::OPT_CULL, tgt);
     if (tgt & rqtStatic)
     {
-        xrc.ray_query(CDB::OPT_ONLYNEAREST | CDB::OPT_CULL, &Static, start, dir, range);
+        xrc.ray_query(Q.flags, &Static, start, dir, range);
         if (xrc.r_count())
             R.set_if_less(xrc.r_begin());
     }
-    // dynamic test
     if (tgt & rqtDyn)
+        PickObject(Q, R, nullptr, nullptr, ignore_object);
+    return (R.element >= 0);
+}
+
+// Changes `nearest` to the hit of an object that is nearer. The objects are asked in the order the ray comes to them: one
+// behind what is met already is told by its bounds, and its skeleton is not posed for it.
+void CObjectSpace::PickObject(const collide::ray_defs& ray, rq_result& nearest, collide::test_callback* tb, void* user_data,
+    IGameObject* ignore_object)
+{
+    collide::ray_defs Q = ray;
+    SpatialSpace->q_ray(RayLists::t_met, spatial_type(Q.tgt), Q.start, Q.dir, nearest.range);
+#ifdef DEBUG
+    if (bDebug())
+        (*m_pRender)->dbgReserveSphere(RayLists::t_met.size());
+#endif
+    for (const SpatialIndex::Met& met : RayLists::t_met)
     {
-        collide::ray_defs Q(start, dir, R.range, CDB::OPT_ONLYNEAREST | CDB::OPT_CULL, tgt);
-        // traverse object database
-        u32 d_flags =
-            STYPE_COLLIDEABLE | ((tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((tgt & rqtShape) ? STYPE_SHAPE : 0);
-        SpatialSpace->q_ray(r_spatial, d_flags, start, dir, R.range);
-        // Determine visibility for dynamic part of scene
+        ICollisionForm* form = asked_form(*met.thing, Q.tgt, ignore_object);
+        if (!form || (tb && !tb(ray, form->Owner(), user_data)))
+            continue;
+        Q.range = nearest.range;
+        r_temp.r_clear();
+        const bool hit = form->_RayQuery(Q, r_temp);
+        if (hit)
+            nearest.set_if_less(r_temp.r_begin());
 #ifdef DEBUG
         if (bDebug())
-            (*m_pRender)->dbgReserveSphere(r_spatial.size());
+            (*m_pRender)->dbgAddSphere(met.thing->GetSpatialData().sphere, hit ? color_xrgb(128, 128, 196) : color_xrgb(64, 64, 64));
 #endif
-        for (auto* spatial : r_spatial)
-        {
-            IGameObject* collidable = spatial->dcast_GameObject();
-            if (!collidable)
-                continue;
-            if (collidable == ignore_object)
-                continue;
-            ICollisionForm* pick_cform = query_cform(collidable);
-            if (!pick_cform)
-                continue;
-            ECollisionFormType tp = pick_cform->Type();
-            if (((tgt & (rqtObject | rqtObstacle)) && (tp == cftObject)) || ((tgt & rqtShape) && (tp == cftShape)))
-            {
-                u32 C = color_xrgb(64, 64, 64);
-                Q.range = R.range;
-                if (pick_cform->_RayQuery(Q, r_temp))
-                {
-                    C = color_xrgb(128, 128, 196);
-                    R.set_if_less(r_temp.r_begin());
-                }
-#ifdef DEBUG
-                if (bDebug())
-                {
-                    Fsphere S;
-                    S.P = spatial->GetSpatialData().sphere.P;
-                    S.R = spatial->GetSpatialData().sphere.R;
-                    (*m_pRender)->dbgAddSphere(S, C);
-                }
-#endif
-            }
-        }
     }
-    return (R.element >= 0);
 }
 
 //--------------------------------------------------------------------------------
@@ -241,60 +228,49 @@ bool CObjectSpace::RayQuery(collide::rq_results& dest, const collide::ray_defs& 
 bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_defs& R, collide::rq_callback* CB,
     void* user_data, collide::test_callback* tb, IGameObject* ignore_object)
 {
-    // initialize query
     r_dest.r_clear();
-    r_temp.r_clear();
-
-    rq_target s_mask = rqtStatic;
-    rq_target d_mask = rq_target(((R.tgt & rqtObject) ? rqtObject : rqtNone) |
-        ((R.tgt & rqtObstacle) ? rqtObstacle : rqtNone) | ((R.tgt & rqtShape) ? rqtShape : rqtNone));
-    u32 d_flags =
-        STYPE_COLLIDEABLE | ((R.tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((R.tgt & rqtShape) ? STYPE_SHAPE : 0);
-
-    // Test static
-    if (R.tgt & s_mask)
-    {
+    const bool with_level = R.tgt & rqtStatic, with_objects = R.tgt & rqtDyn;
+    if (with_level)
         xrc.ray_query(R.flags, &Static, R.start, R.dir, R.range);
 
-        for(auto &i : *xrc.r_get())
-            r_temp.append_result(rq_result().set(nullptr, i.range, i.id));
-    }
-    // Test dynamic
-    if (R.tgt & d_mask)
+    if (R.flags & CDB::OPT_ONLYNEAREST)
     {
-        // Traverse object database. Of the nearest hit alone nothing behind the wall can be.
-        const float reach = (R.flags & CDB::OPT_ONLYNEAREST) && r_temp.r_count() ? r_temp.r_begin()->range : R.range;
-        SpatialSpace->q_ray(r_spatial, d_flags, R.start, R.dir, reach);
-        for (auto& p_spatial : r_spatial)
+        rq_result nearest;
+        nearest.set(nullptr, R.range, -1);
+        if (with_level && xrc.r_count())
+            nearest.set(nullptr, xrc.r_begin()->range, xrc.r_begin()->id);
+        if (with_objects)
+            PickObject(R, nearest, tb, user_data, ignore_object);
+        if (!nearest.valid())
+            return false;
+        r_dest.append_result(nearest);
+        if (CB)
+            CB(nearest, user_data);
+        return true;
+    }
+
+    r_temp.r_clear();
+    if (with_level)
+    {
+        for (const CDB::RESULT& hit : *xrc.r_get())
+            r_temp.append_result(rq_result().set(nullptr, hit.range, hit.id));
+    }
+    if (with_objects)
+    {
+        SpatialSpace->q_ray(r_spatial, spatial_type(R.tgt), R.start, R.dir, R.range);
+        for (ISpatial* spatial : r_spatial)
         {
-            IGameObject* collidable = p_spatial->dcast_GameObject();
-            if (!collidable)
-                continue;
-            if (collidable == ignore_object)
-                continue;
-            ICollisionForm* cform = query_cform(collidable);
-            if (!cform)
-                continue;
-            ECollisionFormType tp = cform->Type();
-            if (((R.tgt & (rqtObject | rqtObstacle)) && (tp == cftObject)) || ((R.tgt & rqtShape) && (tp == cftShape)))
-            {
-                if (tb && !tb(R, collidable, user_data))
-                    continue;
-                cform->_RayQuery(R, r_temp);
-            }
+            ICollisionForm* form = asked_form(*spatial, R.tgt, ignore_object);
+            if (form && !(tb && !tb(R, form->Owner(), user_data)))
+                form->_RayQuery(R, r_temp);
         }
     }
-    if (r_temp.r_count())
+    r_temp.r_sort();
+    for (rq_result& hit : *r_temp.r_get())
     {
-        r_temp.r_sort();
-        for(auto &i : *r_temp.r_get())
-        {
-            r_dest.append_result(i);
-            if (!(CB ? CB(i, user_data) : true))
-                return r_dest.r_count();
-            if (R.flags & (CDB::OPT_ONLYNEAREST | CDB::OPT_ONLYFIRST))
-                return r_dest.r_count();
-        }
+        r_dest.append_result(hit);
+        if ((CB && !CB(hit, user_data)) || (R.flags & CDB::OPT_ONLYFIRST))
+            break;
     }
     return r_dest.r_count();
 }
