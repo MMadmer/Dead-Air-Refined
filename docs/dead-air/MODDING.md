@@ -3196,13 +3196,13 @@ the 3D PDA could not even come up. So a scene has a ticket:
   yours - for a bounded time: that is how an item used from the open inventory waits for the bag to
   be put away, and a suit's scene for the same.
 
-The hands model itself can change under a scene: an outfit put on swaps it, and so does the 3D
-PDA, whose rig carries its own motions only. The engine lays the scene's cycle on the new hands
+The hands model itself can change under a scene: an outfit put on swaps it. The engine lays the scene's cycle on the new hands
 where it left off when they carry it, and ends the scene when they do not - left standing, the new
 hands stood in their bind pose with the scene item on their grip bone right in front of the camera.
-The PDA, for its part, comes up only once a scene on the hands is over (at most 1.5 s), so the
+The PDA, for its part, comes up only once a scene on the hands is over, so the
 backpack is put away before the device takes the hands; and the backpack, asked for with the PDA
-up, sends the PDA away first and waits for the hands. `qa_hands_state` prints the ticket;
+up, sends the PDA away first and waits for the hands. The PDA is no item: `active_slot()` answers 0
+while it is up, as it does for a scene. `qa_hands_state` prints the ticket;
 `tools\qa\water\scene_owners.lua`, `pda_backpack.lua` and `wear_backpack.lua` are the acceptance
 probes.
 

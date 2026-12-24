@@ -94,6 +94,8 @@ void CActor::PressAction(EGameActions action, float depth)
             m_movement.StopSprint();
     }
 
+    if (m_pda.Press(action))
+        return;
     if (const Seat* const seat = sitting().seat(); seat && action != kUSE)
     {
         m_command.Press(action, depth);
@@ -242,7 +244,7 @@ void CActor::IR_OnKeyboardRelease(int cmd)
     if (cmd == kUSE && !psActorFlags.test(AF_MULTI_ITEM_PICKUP))
         m_bPickupMode = false;
 
-    if (inventory().Action(static_cast<u16>(cmd), CMD_STOP) || sitting())
+    if (m_pda.Release(static_cast<EGameActions>(cmd)) || inventory().Action(static_cast<u16>(cmd), CMD_STOP) || sitting())
         return;
 
     if (cmd == kDROP && b_DropActivated)
@@ -321,6 +323,7 @@ void CActor::TurnView(float right, float down)
 {
     if (PIItem item = inventory().ActiveItem(); item && item->cast_hud_item())
         item->cast_hud_item()->ResetSubStateTime();
+    m_pda.Stir();
 
     if (sitting())
     {
@@ -513,19 +516,8 @@ void CActor::ActorCarry()
         return;
     }
 
-    if (CInventoryItem* activeItem = inventory().ActiveItem())
-    {
-        CHudItem* hudItem = smart_cast<CHudItem*>(activeItem);
-        if (hudItem && !hudItem->IsHidden())
-            return;
-    }
-
-    if (CInventoryItem* detector = inventory().ItemFromSlot(DETECTOR_SLOT))
-    {
-        CHudItem* hudItem = smart_cast<CHudItem*>(detector);
-        if (hudItem && !hudItem->IsHidden())
-            return;
-    }
+    if (AreHandsBusy())
+        return;
 
     if (m_pUsableObject && !m_pUsableObject->nonscript_usable())
         return;

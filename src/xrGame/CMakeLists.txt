@@ -59,6 +59,9 @@ target_sources(xrGame PRIVATE
     player/LandingRoll.h
     player/LedgeSearch.cpp
     player/LedgeSearch.h
+    player/PdaInHands.cpp
+    player/PdaInHands.h
+    player/PdaMotions.h
     player/PlayerCommand.cpp
     player/PlayerCommand.h
     player/PlayerMovement.cpp
@@ -561,6 +564,7 @@ target_sources(xrGame PRIVATE
     InventoryBox.cpp
     InventoryBox.h
     Inventory.cpp
+    InHands.h
     Inventory.h
     inventory_holder.h
     inventory_item.cpp
@@ -1070,8 +1074,6 @@ target_sources(xrGame PRIVATE
     HandsMount.h
     MountedGun.cpp
     MountedGun.h
-    PdaAnimatorItem.cpp
-    PdaAnimatorItem.h
     ShootingObject.cpp
     ShootingObject.h
     sight_action.cpp

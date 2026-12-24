@@ -1751,31 +1751,9 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
     if ((IsZoomed() && m_zoom_params.m_fZoomRotationFactor <= 1.f) ||
         (!IsZoomed() && m_zoom_params.m_fZoomRotationFactor > 0.f))
     {
-        u8 idx = GetCurrentHudOffsetIdx();
-
-        attachable_hud_item* hi = HudItemData();
-        R_ASSERT(hi);
-        Fvector curr_offs, curr_rot;
-        curr_offs = hi->m_measures.m_hands_offset[0][idx]; // pos,aim
-        curr_rot = hi->m_measures.m_hands_offset[1][idx]; // rot,aim
-        curr_offs.mul(m_zoom_params.m_fZoomRotationFactor);
-        curr_rot.mul(m_zoom_params.m_fZoomRotationFactor);
-
-        Fmatrix hud_rotation;
-        hud_rotation.identity();
-        hud_rotation.rotateX(curr_rot.x);
-
-        Fmatrix hud_rotation_y;
-        hud_rotation_y.identity();
-        hud_rotation_y.rotateY(curr_rot.y);
-        hud_rotation.mulA_43(hud_rotation_y);
-
-        hud_rotation_y.identity();
-        hud_rotation_y.rotateZ(curr_rot.z);
-        hud_rotation.mulA_43(hud_rotation_y);
-
-        hud_rotation.translate_over(curr_offs);
-        trans.mulB_43(hud_rotation);
+        const attachable_hud_item* const held = HudItemData();
+        R_ASSERT(held);
+        held->offset_hands(GetCurrentHudOffsetIdx(), m_zoom_params.m_fZoomRotationFactor, trans);
 
         // Aiming runs at the weapon's configured rotate time. Scaling it by the item's control
         // inertion is part of the Dead Air 1.0 weapon slowdown, which is not applied here.
@@ -1979,14 +1957,7 @@ float CWeapon::GetHudFov()
             m_nearwall_last_hud_fov * (1.0f - interpolation) + target_fov * interpolation;
     }
 
-    // Per-item multiplier, hip -> aimed along the zoom rotation (Gunslinger's
-    // hud_fov_factor 0.9 -> hud_fov_zoom_factor 0.29 is how the PDA screen becomes
-    // readable at the face: ~3.1x linear magnification). Both default to 1.0, so every
-    // item without the keys is bit-exact stock.
-    const float aimed = clampr(m_zoom_params.m_fZoomRotationFactor, 0.0f, 1.0f);
-    const float k = m_weapon_def->hud_fov_factor +
-        (m_weapon_def->zoomed_hud_fov_factor - m_weapon_def->hud_fov_factor) * aimed;
-    return m_nearwall_last_hud_fov * k;
+    return m_weapon_def->framed(m_nearwall_last_hud_fov, clampr(m_zoom_params.m_fZoomRotationFactor, 0.0f, 1.0f));
 }
 
 bool CWeapon::MovingAnimAllowedNow() { return !IsZoomed(); }

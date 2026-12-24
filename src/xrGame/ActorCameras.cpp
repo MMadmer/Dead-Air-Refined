@@ -256,8 +256,9 @@ void CActor::cam_Update(float dt, float fFOV)
 {
     if (this == Level().CurrentViewEntity())
     {
-        CWeapon* weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
-        const float hud_fov = cam_active == eacFirstEye && weapon ? weapon->GetHudFov() : psHUD_FOV_def;
+        CWeapon* const weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
+        const float hud_fov = cam_active != eacFirstEye ? psHUD_FOV_def : weapon ? weapon->GetHudFov() :
+            m_pda.IsShown() ? m_pda.HudFov() : psHUD_FOV_def;
         const float healthFactor = 0.7f + 0.3f * clampr(conditions().GetHealth(), 0.0f, 1.0f);
         psHUD_FOV = hud_fov * 100.0f / (Device.fFOV * healthFactor);
     }

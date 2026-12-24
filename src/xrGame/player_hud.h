@@ -12,6 +12,7 @@
 class player_hud;
 class CHudItem;
 class CMotionDef;
+class InHands;
 
 // -1 while the hud is drawn mirrored (the left-handed mode), else 1 (player_hud::update).
 extern float g_hud_mirror;
@@ -112,7 +113,7 @@ struct hud_item_measures
 struct attachable_hud_item
 {
     player_hud* m_parent{};
-    CHudItem* m_parent_hud_item{};
+    InHands* m_parent_hud_item{};
     shared_str m_sect_name;
     shared_str m_visual_name;
     IKinematics* m_model{};
@@ -132,10 +133,16 @@ struct attachable_hud_item
     attachable_hud_item(player_hud* parent, const shared_str& sect_name, IKinematicsAnimated* model);
     ~attachable_hud_item();
 
+    // The item of the inventory in the hand, if it is one.
+    [[nodiscard]]
+    CHudItem* inventory_item() const;
+
     void reload_measures();
     // The hands model has been replaced. A non-monolithic item's cycles live in the HANDS rig,
     // so every id this one holds indexes a model that no longer exists - see player_hud::load.
     void rebind_hand_motions(IKinematicsAnimated* hands_model);
+    [[nodiscard]]
+    bool has_cycle(pcstr alias) const;
     // The section names this cycle, but the hands model does not carry it.
     [[nodiscard]]
     bool cycle_missing(const shared_str& anm_name_b) const;
@@ -154,6 +161,7 @@ struct attachable_hud_item
 
 private:
     void lean_offset(float aim, Fmatrix& trans) const;
+    void alias_here(string256& alias, pcstr name) const;
 
 public:
     // hands bind position
@@ -163,6 +171,8 @@ public:
     // hands runtime offset
     Fvector& hands_offset_pos();
     Fvector& hands_offset_rot();
+    // The hands on the way to an offset of the item: `share` of the way, 1 is all of it.
+    void offset_hands(u8 idx, float share, Fmatrix& hands) const;
 
     u32 anim_play(const shared_str& anim_name, BOOL bMixIn, const CMotionDef*& md, u8& rnd);
 };
@@ -204,12 +214,16 @@ public:
     // to use.
     static void announce_item(const shared_str& sect);
     static void announce_hands(const shared_str& sect);
+    // The model that hud section names is there.
+    static bool installed_item(const shared_str& sect);
 
-    void attach_item(CHudItem* item);
+    void attach_item(InHands* item);
     bool allow_activation(CHudItem* item) const;
     attachable_hud_item* attached_item(u16 item_idx) { return m_attached_items[item_idx]; };
+    // As it is in the hands now, if it is.
+    attachable_hud_item* attached(const InHands& item) const;
     void detach_item_idx(u16 idx);
-    void detach_item(CHudItem* item);
+    void detach_item(const InHands* item);
     void detach_all_items()
     {
         // Through detach_item_idx so on_b_hud_detach still runs: clearing the slots behind the
@@ -229,7 +243,7 @@ public:
     Fvector attach_rot(u8 part) const;
 
     // Script scenes (game.play_hud_motion): a hand cycle from any hud section, with an optional
-    // item in the hand and no CHudItem behind it. Length in ms, 0 = nothing to play; target_ms
+    // item in the hand and nobody behind it. Length in ms, 0 = nothing to play; target_ms
     // stretches the cycle to the scene length, 0 plays it as recorded.
     u32 scene_motion_length(pcstr section, pcstr anim, float speed);
     u32 scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, float speed, u32 target_ms = 0, u32 start_ms = 0);

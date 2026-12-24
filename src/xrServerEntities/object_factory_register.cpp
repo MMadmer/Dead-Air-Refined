@@ -61,7 +61,6 @@
 
 #include "WeaponAmmo.h"
 #include "WeaponBinoculars.h"
-#include "PdaAnimatorItem.h"
 #include "WeaponShotgun.h"
 #include "WeaponSVD.h"
 #include "WeaponRPG7.h"
@@ -206,8 +205,8 @@ void CObjectFactory::register_classes()
     ADD(CWeaponPM, CSE_ALifeItemWeaponMagazined, CLSID_OBJECT_W_PM, "wpn_pm");
     ADD(CWeaponFORT, CSE_ALifeItemWeaponMagazined, CLSID_OBJECT_W_FORT, "wpn_fort");
     ADD(CWeaponBinoculars, CSE_ALifeItemWeaponMagazined, CLSID_OBJECT_W_BINOCULAR, "wpn_binocular");
-    // 3D PDA presenter (class = WP_PDA3D in ltx): binocular machinery, PDA behaviour.
-    ADD(CPdaAnimatorItem, CSE_ALifeItemWeaponMagazined, make_clsid("WP_PDA3D"), "wpn_pda3d");
+    // A PDA of before, when it was an item: saves still hold one until the script of the PDA lets it go.
+    ADD(CWeaponBinoculars, CSE_ALifeItemWeaponMagazined, make_clsid("WP_PDA3D"), "wpn_pda3d");
     ADD(CWeaponShotgun, CSE_ALifeItemWeaponShotGun, CLSID_OBJECT_W_SHOTGUN, "wpn_shotgun");
     ADD(CWeaponSVD, CSE_ALifeItemWeaponMagazined, CLSID_OBJECT_W_SVD, "wpn_svd");
     ADD(CWeaponSVU, CSE_ALifeItemWeaponMagazined, CLSID_OBJECT_W_SVU, "wpn_svu");

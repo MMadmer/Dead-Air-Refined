@@ -52,8 +52,6 @@ void CHUDManager::OnFrame()
         return;
 
     const Prof::Zone zone("windows");
-    // 3D PDA screen state (interference/power/boot -> m_affects, face sub-rect) is a
-    // once-per-frame service regardless of whether the presenter is up.
     da_pda3d::update();
 
     if (pUIGame)

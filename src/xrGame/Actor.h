@@ -27,6 +27,7 @@
 #include "player/Gait.h"
 #include "player/HandsHold.h"
 #include "player/LandingRoll.h"
+#include "player/PdaInHands.h"
 #include "player/PlayerMovement.h"
 
 using namespace ACTOR_DEFS;
@@ -278,6 +279,9 @@ public:
 
     void SetZoomRndSeed(s32 Seed = 0);
     s32 GetZoomRndSeed() { return m_ZoomRndSeed; };
+    // What is held to the eye never stands still: `section` says how much it goes.
+    void StartAimSway(const shared_str& section);
+    void StopAimSway();
     void SetShotRndSeed(s32 Seed = 0);
     s32 GetShotRndSeed() { return m_ShotRndSeed; };
     void SetAdrenalineTime(float time);
@@ -297,6 +301,7 @@ public:
 protected:
     // What he needs his hands for himself: a seat that leaves him none for a weapon, a ladder, a roll, a load.
     HandsHold m_seat_hands, m_ladder_hands, m_roll_hands, m_load_hands;
+    PdaInHands m_pda{*this};
 
     // He asks for a seat of the object, or to be let out, looking where he looks.
     void UseSeats(Parts::Seats& seats);
@@ -539,6 +544,10 @@ public:
     void IR_OnControllerAttitudeChange(Fvector change) override;
 
     virtual float GetLookFactor();
+    // A frame with something held to the eye. The breath held for it takes strength.
+    void SteadyAim();
+    // Nothing else can be taken into them.
+    [[nodiscard]] bool AreHandsBusy() const;
 
 private:
     // Whether the body takes the player's word for it now.

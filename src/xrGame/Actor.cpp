@@ -929,13 +929,13 @@ float CActor::currentFOV()
     if (!psHUD_Flags.is(HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2))
         return actorFov;
 
-    CWeapon* pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem());
-
-    if (eacFirstEye != cam_active || !pWeapon || !pWeapon->IsZoomed())
+    CWeapon* const pWeapon = smart_cast<CWeapon*>(inventory().ActiveItem());
+    const bool isWeaponZoomed = pWeapon && pWeapon->IsZoomed();
+    if (eacFirstEye != cam_active || (!isWeaponZoomed && !m_pda.IsRaised()))
         return actorFov;
 
-    const bool hasZoomTexture = pWeapon->ZoomTexture();
-    const float zoomFactor = pWeapon->GetZoomFactor();
+    const bool hasZoomTexture = isWeaponZoomed && pWeapon->ZoomTexture();
+    const float zoomFactor = isWeaponZoomed ? pWeapon->GetZoomFactor() : m_pda.Zoom();
 
     if (hasZoomTexture && zoomFactor < 1.f)
         return actorFov;
@@ -1173,6 +1173,7 @@ void CActor::UpdateCL()
 
     UpdateInventoryOwner(Device.dwTimeDelta);
     g_player_hud->settle();
+    m_pda.Update();
     EnsureInfiniteBoltRestock(*this);
 
     if (m_feel_touch_characters > 0)
@@ -1221,36 +1222,7 @@ void CActor::UpdateCL()
     if (pWeapon)
     {
         if (pWeapon->IsZoomed())
-        {
-            SetZoomAimingMode(true);
-
-            float zoom_inertion_factor = 1.0f;
-            if (const u32 state = MovingState(); state & mcCrouch)
-                zoom_inertion_factor = isActorAccelerated(state, IsZoomAimingMode()) ? 0.85f : 0.7f;
-
-            bool holding_breath = false;
-            ForAllActionKeys(kSPRINT_TOGGLE, [&](size_t, int key)
-            {
-                holding_breath = pInput->iGetAsyncKeyState(key);
-                return holding_breath;
-            });
-
-            // Dead Air drains stamina while the sprint action steadies a zoomed weapon.
-            if (holding_breath)
-            {
-                conditions().ChangePower(-m_fBreath * conditions().fdelta_time());
-                zoom_inertion_factor *= 1.0f - conditions().GetPower();
-                if (!m_sndShockEffector)
-                {
-                    m_sndShockEffector = xr_new<SndShockEffector>();
-                    m_sndShockEffector->Start(this, -0.9f, 0.0f);
-                }
-            }
-
-            CEffectorZoomInertion* S = smart_cast<CEffectorZoomInertion*>(Cameras().GetCamEffector(eCEZoom));
-            if (S)
-                S->SetParams(m_fZoomInertion * zoom_inertion_factor);
-        }
+            SteadyAim();
 
         if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
         {
@@ -1278,6 +1250,8 @@ void CActor::UpdateCL()
     }
     else
     {
+        if (m_pda.IsRaised())
+            SteadyAim();
         if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
         {
             HUD().SetCrosshairDisp(0.f);
@@ -1350,6 +1324,61 @@ void CActor::UpdateCL()
     }
 }
 
+void CActor::StartAimSway(const shared_str& section)
+{
+    Cameras().RemoveCamEffector(eCEActorMoving);
+    auto* sway = smart_cast<CEffectorZoomInertion*>(Cameras().GetCamEffector(eCEZoom));
+    if (!sway)
+    {
+        sway = xr_new<CEffectorZoomInertion>();
+        sway->Init(section);
+        Cameras().AddCamEffector(sway);
+    }
+    sway->SetRndSeed(GetZoomRndSeed());
+}
+
+void CActor::StopAimSway() { Cameras().RemoveCamEffector(eCEZoom); }
+
+void CActor::SteadyAim()
+{
+    SetZoomAimingMode(true);
+
+    float share = 1.f;
+    if (const u32 state = MovingState(); state & mcCrouch)
+        share = isActorAccelerated(state, IsZoomAimingMode()) ? 0.85f : 0.7f;
+
+    bool holds_breath = false;
+    ForAllActionKeys(kSPRINT_TOGGLE, [&](size_t, int key)
+    {
+        holds_breath = pInput->iGetAsyncKeyState(key);
+        return holds_breath;
+    });
+
+    // Dead Air drains stamina while the sprint action steadies the aim.
+    if (holds_breath)
+    {
+        conditions().ChangePower(-m_fBreath * conditions().fdelta_time());
+        share *= 1.f - conditions().GetPower();
+        if (!m_sndShockEffector)
+        {
+            m_sndShockEffector = xr_new<SndShockEffector>();
+            m_sndShockEffector->Start(this, -0.9f, 0.f);
+        }
+    }
+
+    if (auto* const sway = smart_cast<CEffectorZoomInertion*>(Cameras().GetCamEffector(eCEZoom)))
+        sway->SetParams(m_fZoomInertion * share);
+}
+
+bool CActor::AreHandsBusy() const
+{
+    const auto up = [](CInventoryItem* item) {
+        CHudItem* const held = item ? item->cast_hud_item() : nullptr;
+        return held && !held->IsHidden();
+    };
+    return m_pda.IsShown() || up(inventory().ActiveItem()) || up(inventory().ItemFromSlot(DETECTOR_SLOT));
+}
+
 float NET_Jump = 0;
 void CActor::shedule_Update(u32 DT)
 {
@@ -1376,7 +1405,7 @@ void CActor::shedule_Update(u32 DT)
                     }
                 }
             }
-            else
+            else if (const attachable_hud_item* const held = g_player_hud->attached_item(0); held && held->inventory_item())
             {
                 g_player_hud->detach_item_idx(0);
             }
@@ -1546,22 +1575,6 @@ void CActor::shedule_Update(u32 DT)
         CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(game_object);
         CPhysicsShellHolder* physicsObject = smart_cast<CPhysicsShellHolder*>(game_object);
 
-        bool handsBlocked = false;
-        if (CInventoryItem* activeItem = inventory().ActiveItem())
-        {
-            CHudItem* hudItem = smart_cast<CHudItem*>(activeItem);
-            handsBlocked = hudItem && !hudItem->IsHidden();
-        }
-
-        if (!handsBlocked)
-        {
-            if (CInventoryItem* detector = inventory().ItemFromSlot(DETECTOR_SLOT))
-            {
-                CHudItem* hudItem = smart_cast<CHudItem*>(detector);
-                handsBlocked = hudItem && !hudItem->IsHidden();
-            }
-        }
-
         if (m_pUsableObject && m_pUsableObject->tip_text())
         {
             m_sDefaultObjAction = StringTable().translate(m_pUsableObject->tip_text());
@@ -1595,7 +1608,7 @@ void CActor::shedule_Update(u32 DT)
                         }
                     }
 
-                    if (canDrag && !handsBlocked)
+                    if (canDrag && !AreHandsBusy())
                     {
                         m_sDefaultObjAction = m_sDeadCharacterUseOrDragAction;
                     }

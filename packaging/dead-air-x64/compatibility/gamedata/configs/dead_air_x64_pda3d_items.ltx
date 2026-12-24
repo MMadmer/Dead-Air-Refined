@@ -1,8 +1,9 @@
-; 3D PDA presenter item (docs/dead-air/PDA_3D.md). Merged on
+; The PDA in the player's hands (docs/dead-air/PDA_3D.md). Merged on
 ; top of system.ltx by the engine (x_ray.cpp InitSettings) through the XMS overlay path -
-; no DA file is overridden. Inherits DA's own shipped [anm_base]/[anm_base_hud]
-; (misc\items\items_animations.ltx): class WP_PDA3D in the animation slot, hidden from the
-; inventory grid. Hud offsets, fov factors and the anm_* map come from the Gunslinger
+; no DA file is overridden. The device is no item: the engine puts it into the hands by itself
+; (player/PdaInHands.cpp) and reads here, in a weapon's words, how it looks and is raised to the
+; face. The section still inherits DA's own shipped [anm_base]/[anm_base_hud]
+; (misc\items\items_animations.ltx) and has a class: saves of before hold an item of it. Hud offsets, fov factors and the anm_* map come from the Gunslinger
 ; original [pda_show_animator_hud]; every key below is verified against what OUR engine
 ; actually reads (inert keys are a defect, see the plan).
 
@@ -20,10 +21,6 @@ scope_zoom_factor           = 1.05
 zoom_rotate_time            = 0.25
 snd_draw                    = items\pda\pda_draw
 snd_holster                 = detectorshud\detector_draw
-; the PDA is not a weapon: sprint stays available (anm_idle_sprint exists), and no-weapon
-; zones / ladders do not block or holster it (engine: CInventory::IsSlotBlocked)
-sprint_allowed              = true
-ignore_slots_blocked        = true
 
 [pda_show_animator_hud]:anm_base_hud
 item_visual                 = dynamics\devices\dev_pda\dev_pda_hud.ogf
@@ -48,12 +45,12 @@ aim_hud_offset_pos_16x9     = 0.01372,0.02946,0.1013
 aim_hud_offset_rot_16x9     = 0.0,0.0,0.0
 
 ; per-item hud fov: hip 0.9 -> aimed 0.29, ~3.1x linear magnification at the face - this
-; is what makes the screen text readable (engine: CWeapon::GetHudFov)
+; is what makes the screen text readable (engine: PdaInHands::HudFov)
 hud_fov_factor              = 0.9
 hud_fov_zoom_factor         = 0.29
 ; the framing the device was authored on (hud_fov 0.375 at fov 75), in degrees: the same on
 ; every fov / hud_fov the player picks, and no near-wall pull - a narrow fov used to grow the
-; screen past the edges with its tabs out of reach (engine: CWeapon::GetHudFov)
+; screen past the edges with its tabs out of reach (engine: PdaInHands::HudFov)
 hud_fov_absolute            = 28.125
 
 ; Hud sway. Hip values are the Gunslinger original, scaled. The AIM pair is damped to a quarter
@@ -63,7 +60,7 @@ hud_fov_absolute            = 28.125
 ; (walking and turning) come out of this one number. Steady-state sway is
 ; offset/tendto_speed, so the aim offset at the same speed is exactly -75%. Both offsets, and
 ; the pitch push (engine default 0.02), are lengths: scaled with the device.
-; The blend is driven by CPdaAnimatorItem::GetInertionFactor (zoom rotation).
+; The blend is driven by PdaInHands::GetInertionFactor (how far it is raised).
 inertion_origin_offset      = 0.02058
 inertion_origin_aim_offset  = 0.005145
 inertion_tendto_speed       = 10
@@ -73,7 +70,7 @@ pitch_offset_forward        = 0.01372
 ; ---- hand motions (pda_hands_animation.omf on the DA hands rig, verified list) ----
 anm_show                    = pda_draw
 anm_hide                    = pda_hide
-; holstering straight out of the raised-to-face pose (engine: CPdaAnimatorItem::PlayAnimHide)
+; holstering straight out of the raised-to-face pose (engine: PdaInHands::PutDown)
 anm_hide_from_aim           = pda_aim_hide
 anm_idle                    = pda_idle
 anm_bore                    = pda_vibros_end
@@ -81,14 +78,14 @@ anm_idle_moving             = pda_walk
 anm_idle_moving_crouch      = pda_walk_slow
 anm_idle_sprint             = pda_walk
 
-; raised-to-face stage: entry / loop / exit (engine: the aim edge latch in PlayAnimIdle)
+; raised-to-face stage: entry / loop / exit (engine: PdaInHands::Rest)
 anm_idle_aim_start          = pda_aim_start
 anm_idle_aim                = pda_aim_idle
 anm_idle_aim_end            = pda_aim_end
 anm_idle_aim_moving         = pda_aim_idle
 
 ; the thumb on the joystick: cursor direction quantized 8-way + click, appended to
-; anm_idle_aim (engine: da_pda3d joystick + CPdaAnimatorItem::play_composed_idle)
+; anm_idle_aim (engine: da_pda3d joystick, player/PdaMotions.h)
 anm_idle_aim_up             = pda_aim_idle_up
 anm_idle_aim_up_right       = pda_aim_idle_right_up
 anm_idle_aim_right          = pda_aim_idle_right
@@ -99,7 +96,7 @@ anm_idle_aim_left           = pda_aim_idle_left
 anm_idle_aim_up_left        = pda_aim_idle_left_up
 anm_idle_aim_click          = pda_aim_click
 
-; headlamp / night-vision acknowledgement while the device is held (engine: torch watch
-; in CPdaAnimatorItem::UpdateCL; the light itself is NOT gated on the motion)
+; headlamp / night-vision acknowledgement while the device is held (engine:
+; PdaInHands::AnswerHeadgear; the light itself is NOT gated on the motion)
 anm_headlamp                = pda_headflash
 anm_headlamp_aim            = pda_aim_headflash

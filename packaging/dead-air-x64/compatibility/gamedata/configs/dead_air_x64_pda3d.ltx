@@ -2,10 +2,10 @@
 ; Mechanism in code, bindings here: no section names, level names or mod script names in C++.
 
 [pda3d]
-; the presenter item raised into hands instead of the fullscreen dialog
+; the section of the device: its look in the hands, its motions and how it is raised to the face
 animator_section        = pda_show_animator
-; Fallback boot length in seconds, used only when the show motion has no timings
-; (savegame restore). Normally the two marks below drive the sequence.
+; Boot length in seconds when the show motion has no length. Normally the two marks below drive
+; the sequence.
 boot_time               = 1.4
 ; m_affects.x pushed here when the battery reports empty (the shader blacks out past 0.41)
 blackout_level          = 0.55

@@ -6,7 +6,7 @@ class NET_Packet;
 class CInventoryItem;
 class CMotionDef;
 
-#include "actor_defs.h"
+#include "InHands.h"
 #include "inventory_space.h"
 #include "HudSound.h"
 #include "combat/InputBuffer.h"
@@ -61,7 +61,7 @@ public:
     virtual void OnStateSwitch(u32 S, u32 oldState) = 0;
 };
 
-class CHudItem : public CHUDState
+class CHudItem : public CHUDState, public InHands
 {
 protected:
     CHudItem();
@@ -108,14 +108,16 @@ public:
     virtual void PlaySound(pcstr alias, const Fvector& position, u8 index); //Alundaio: Play at index
     // A busy item keeps the press for a moment.
     virtual bool Action(u16 cmd, u32 flags);
-    void OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd);
+    void OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd) override;
+    void RestHands(bool cut_clip) override;
+    CActor* HoldingActor() const override;
+    IRenderable& DrawnAs(IRenderable& hands) override;
     bool TransitionRunning() const { return m_transition_running; }
     bool HudCycleRunsToEnd() const { return m_timeline.running(); }
 
     virtual void TransformPosFromWorldToHud(Fvector& worldPos);
     virtual void TransformDirFromWorldToHud(Fvector& worldDir);
 
-    virtual u8 GetCurrentHudOffsetIdx() { return 0; }
     BOOL GetHUDmode();
     IC BOOL IsPending() const { return !!m_huditem_flags.test(fl_pending); }
     virtual bool ActivateItem();
@@ -157,8 +159,6 @@ public:
     // Its own model is seen in the world, not only in the first person's hands.
     bool ShownInWorld() const;
 
-    virtual void UpdateHudAdditonal(Fmatrix&);
-
     virtual void UpdateXForm() = 0;
 
     u32 PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 state);
@@ -186,21 +186,11 @@ private:
 
 public:
     attachable_hud_item* HudItemData() const;
-    virtual void on_a_hud_attach();
-    virtual void on_b_hud_detach();
-    IC BOOL HudInertionEnabled() const { return m_huditem_flags.test(fl_inertion_enable); }
-    IC BOOL HudInertionAllowed() const { return m_huditem_flags.test(fl_inertion_allow); }
-    virtual float GetInertionFactor() { return 1.f; }; //--#SM+#--
-    // 0 at the hip, 1 raised to aim (a weapon's zoom rotation); what fades the lean offset out.
-    virtual float GetHudAimFactor() const { return 0.f; }
-    // Whether an obstacle in front of the eye pushes the item back and turns it (da_hud_obstacle.h): firearms.
-    virtual bool HudMeetsObstacles() const { return false; }
-    // The item fires now, so its muzzle has to stay near the line of fire.
-    virtual bool HudShoots() const { return false; }
-    virtual float GetInertionPowerFactor() { return 1.f; }; //--#SM+#--
-    virtual bool need_renderable() { return true; };
-    virtual void render_item_3d_ui();
-    virtual bool render_item_3d_ui_query();
+    void on_a_hud_attach() override;
+    void on_b_hud_detach() override;
+    bool HudInertion() const override { return m_huditem_flags.test(fl_inertion_enable) && m_huditem_flags.test(fl_inertion_allow); }
+    void render_item_3d_ui() override;
+    bool render_item_3d_ui_query() override;
     virtual bool CheckCompatibility(CHudItem*) { return true; }
     CUIWindow* Get3dUI() const;
     void Reset3dUI();
@@ -225,7 +215,7 @@ private:
     CInventoryItem* m_item;
 
 public:
-    const shared_str& HudSection() const { return hud_sect; }
+    const shared_str& HudSection() const override { return hud_sect; }
     IC CPhysicItem& object() const
     {
         VERIFY(m_object);
@@ -238,7 +228,7 @@ public:
     }
     IC u32 animation_slot() { return m_animation_slot; }
 
-    virtual CHudItem* cast_hud_item() { return this; }
+    CHudItem* cast_hud_item() override { return this; }
     void PlayAnimIdleMovingCrouch(); //AVO: new crouch idle animation
     bool isHUDAnimationExist(pcstr anim_name, bool silent = false) const;
     pcstr WhichHUDAnimationExist(pcstr anim_name, pcstr anim_name2, bool silent = false) const;

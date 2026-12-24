@@ -273,6 +273,7 @@ void CActor::net_Destroy()
 #pragma todo("Dima to MadMax : do not comment inventory owner net_Destroy!!!")
     CInventoryOwner::net_Destroy();
     cam_UnsetLadder();
+    m_pda.Forget();
     // The words of the scripts go with him, like what he held himself.
     if (hands::Director* const director = player_hands())
         director->yield_all(hands::Owner::Script);

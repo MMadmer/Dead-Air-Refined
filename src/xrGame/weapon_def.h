@@ -10,6 +10,7 @@
 #include "section_defs.h"
 #include "xrServerEntities/alife_space.h"
 
+#include <cmath>
 #include <optional>
 
 // The light of a shot.
@@ -193,6 +194,8 @@ public:
     float hud_fov_change{};
     float hud_fov_factor{1.f};
     float zoomed_hud_fov_factor{1.f};
+    // A field of view of the hands with the item raised to the eye by `share`, 0 to 1.
+    [[nodiscard]] float framed(float fov, float share) const { return fov * std::lerp(hud_fov_factor, zoomed_hud_fov_factor, share); }
     // Degrees: the item is framed the same on every field of view and does not yield to a wall. 0: by the factors.
     float hud_fov{};
     struct NearWall

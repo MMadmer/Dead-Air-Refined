@@ -526,7 +526,8 @@ the others stay in the list and have them back when he has gone, in whatever ord
 slots has the hands whenever nobody else asks, and nothing is ever moved out of a slot for it: the inventory follows the
 revision of the list (`CInventory::FollowHands`), the item of the left hand looks at it, and whoever shows something of his
 own is a `Guest`, told once a frame when the hands become his or are taken. Nobody hides the weapon in a way of his own,
-and nobody waits for somebody else by a clock.
+and nobody waits for somebody else by a clock. What the hands show need not be an item: they know it as an `InHands`, and
+a device of the player's own (`PdaInHands`) is put there without an object, a slot or a script.
 
 **The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
 moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;

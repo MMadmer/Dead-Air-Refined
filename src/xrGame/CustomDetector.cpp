@@ -252,7 +252,7 @@ void CCustomDetector::OnAnimationEnd(u32 state)
         // now, from the state machine itself: GetState() still reads eShowing here, so
         // HideDetector would return early.
         attachable_hud_item* right = g_player_hud->attached_item(0);
-        if (right && right->m_parent_hud_item != this && !fits_beside_detector(right->m_parent_hud_item))
+        if (right && !fits_beside_detector(right->inventory_item()))
         {
             m_bFastAnimMode = true;
             SwitchState(eHiding);
@@ -395,7 +395,7 @@ void CCustomDetector::UpfateWork()
 void CCustomDetector::UpdateVisibility()
 {
     const attachable_hud_item* const right = g_player_hud->attached_item(0);
-    CHudItem* const beside = right ? right->m_parent_hud_item : nullptr;
+    CHudItem* const beside = right ? right->inventory_item() : nullptr;
     const hands::Director& hands = g_player_hud->director();
 
     if (!HudItemData())
