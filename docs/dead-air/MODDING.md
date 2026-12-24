@@ -1945,6 +1945,17 @@ The renderer runs the `shaders\r3` files with one extra define, `SMAP_ARRAY`: th
 sun's shadow map is a `Texture2DArray`, so a shader that samples `s_smap` goes through `SMAP_TC(uv)`
 from `shadow.h` instead of a bare `float2`.
 
+- **Always defined**, for shaders that ask: `SM_5`, `FP16_FILTER`, `FP16_BLEND`, `USE_HWSMAP`, `USE_HWSMAP_PCF`,
+  `USE_BRANCHING`, `USE_VTF`, `SAD4_SUPPORTED`, `GBUFFER_OPTIMIZATION`, `USE_GTAO`, `SSAO_QUALITY` 3. **Never defined**, as what
+  they stood for is gone: `USE_MSAA` with its kin, `USE_HBAO`, `HDAO`, `USE_SSAO_BLUR`, `SM_4_1`, `USE_TSHADOWS`, `DOUBLE_PRECISION`,
+  `EXTENDED_DOUBLES`. A shader takes its branch without them.
+- **Ambient occlusion.** The engine makes it before the combine, ray traced or GTAO by the player's settings, and
+  `combine_1.ps` reads the finished one: `Texture2D<float> s_occ`, `s_occ.Load(int3(pixel, 0))`, 1 where nothing is
+  occluded. A `combine_1.ps` made from the original's (`#include "ssao.ps"`, `calc_ssao`) still computes that shader's own,
+  whatever the settings say; with `s_occ` in its place it takes the player's choice and costs one read.
+- **The scene has one target.** The second output of `tonemap()`, `high`, was the original's bright pass. A shader may go on
+  writing it to `SV_Target1`; nothing is bound there. The bloom and the exposure read the scene itself.
+
 ### The compiler: DXC to SPIR-V
 
 Every engine shader, a loose override of a mod included, is compiled by Microsoft's DXC into SPIR-V

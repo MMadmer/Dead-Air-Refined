@@ -317,10 +317,12 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
 
     // What every renderer of this engine has: the macros stay for the shaders of mods that ask for them. The sun's
     // cascades are one array view of s_smap (shadow.h), the normal and the material word lie in the position target
-    // (gbuffer_pack.h), the ambient occlusion is a pass of its own that combine_1 samples.
+    // (gbuffer_pack.h), the ambient occlusion is a pass of its own that combine_1 samples. The original's combine_1.ps, which
+    // does not, computes its own in ssao.ps, and that file does nothing without a quality.
     for (pcstr macro : {"FP16_FILTER", "FP16_BLEND", "USE_HWSMAP", "USE_HWSMAP_PCF", "USE_BRANCHING", "USE_VTF", "SM_5",
-             "SMAP_ARRAY", "GBUFFER_OPTIMIZATION", "USE_GTAO"})
+             "SAD4_SUPPORTED", "SMAP_ARRAY", "GBUFFER_OPTIMIZATION", "USE_GTAO"})
         options.add(macro, "1");
+    options.add("SSAO_QUALITY", "3");
 
     // Static sun on R2 and higher
     appendShaderOption(o.sunstatic, "USE_R2_STATIC_SUN", "1");

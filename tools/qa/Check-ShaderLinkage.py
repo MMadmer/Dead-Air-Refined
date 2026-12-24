@@ -58,9 +58,9 @@ VULKAN_SOURCES = REPO / "src" / "Layers" / "Vulkan"
 
 # r4_shaders.cpp sets these for every shader whatever the quality tier; the permutations are the ones the preset
 # ladder produces.
-ALWAYS = (("SMAP_size", "2048"),) + tuple((macro, "1") for macro in (
-    "FP16_FILTER", "FP16_BLEND", "USE_HWSMAP", "USE_HWSMAP_PCF", "USE_BRANCHING", "USE_VTF", "SM_5", "SMAP_ARRAY",
-    "GBUFFER_OPTIMIZATION", "USE_GTAO"))
+ALWAYS = (("SMAP_size", "2048"), ("SSAO_QUALITY", "3")) + tuple((macro, "1") for macro in (
+    "FP16_FILTER", "FP16_BLEND", "USE_HWSMAP", "USE_HWSMAP_PCF", "USE_BRANCHING", "USE_VTF", "SM_5", "SAD4_SUPPORTED",
+    "SMAP_ARRAY", "GBUFFER_OPTIMIZATION", "USE_GTAO"))
 PERMS = (
     ("Extreme", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=4", "SSR_JITTER=1")),
     ("High", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=3")),
