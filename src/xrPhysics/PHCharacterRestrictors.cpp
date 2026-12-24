@@ -12,6 +12,7 @@ namespace
 {
 constexpr float push_out = 0.375f; // of the depth, in one step
 constexpr float accepted_depth = 0.05f;
+constexpr float unfelt_depth = 0.01f; // by one that rests
 constexpr u32 aside_passes = 4;
 } // namespace
 
@@ -22,11 +23,12 @@ void CPHCharacter::SetRestrictorRadius(ERestrictionType rtype, float r)
 }
 
 // By how far the other one is inside; `away` leads from it to the actor.
-float CPHCharacter::RestrictorDepth(ERestrictionType type, const CPHCharacter& other, Fvector& away) const
+float CPHCharacter::RestrictorDepth(
+    ERestrictionType type, const CPHCharacter& other, Fvector& away, const Fvector& gone) const
 {
     if (u32(type) >= std::size(m_restrictors) || m_contacts.rules.ghost || other.m_contacts.rules.ghost)
         return 0.f;
-    const Fvector from = Fvector().sub(m_center, other.m_center);
+    const Fvector from = Fvector().sub(m_center, other.m_center).sub(gone);
     const float over = m_frame.height(from); // of the middle of his foot over the other's
     if (over > other.m_trunk + other.m_radius || -over > m_height + other.m_radius)
         return 0.f;
@@ -41,29 +43,57 @@ float CPHCharacter::RestrictorDepth(ERestrictionType type, const CPHCharacter& o
 
 void CPHCharacter::KeepApart()
 {
+    if (!IsActor())
+        return;
     for (CPHCharacter* const other : ph_world->Characters())
     {
-        if (other == this)
+        // Two that rest have settled it between them.
+        if (other == this || (!m_active && !other->m_active))
             continue;
         Fvector away;
         if (RestrictorDepth(rtStalker, *other, away) > 0.f)
             ChooseRestrictionType(rtStalker, *other);
         const float depth = RestrictorDepth(other->m_restriction, *other, away);
-        if (depth <= 0.f)
+        const bool wakes = !m_active || (other->m_actor_movable && !other->m_active);
+        if (depth <= (wakes ? unfelt_depth : 0.f))
             continue;
 
         // One that does not give way to him is a wall.
         const float own_share = other->m_actor_movable ? other->m_mass / (other->m_mass + m_mass) : 1.f;
         const float comes =
             std::max(0.f, Fvector().sub(other->m_frame.velocity, m_frame.velocity).dotproduct(away));
-        m_frame.velocity.mad(away, comes * own_share);
-        m_out.mad(away, depth * push_out * own_share);
-        if (!other->m_actor_movable)
-            continue;
-        other->Enable();
-        other->m_frame.velocity.mad(away, -comes * (1.f - own_share));
-        other->m_out.mad(away, -depth * push_out * (1.f - own_share));
+        const auto give_way = [&](CPHCharacter& one, float share) {
+            one.GiveWay(Fvector().mul(away, comes * share), Fvector().mul(away, depth * push_out * share));
+        };
+        give_way(*this, own_share);
+        if (other->m_actor_movable)
+            give_way(*other, own_share - 1.f);
     }
+}
+
+void CPHCharacter::GiveWay(const Fvector& velocity, const Fvector& way)
+{
+    Enable();
+    m_may_sleep = false;
+    m_frame.velocity.add(velocity);
+    m_aside.add(way);
+}
+
+bool CPHCharacter::HeldOff(const Fvector& way) const
+{
+    for (CPHCharacter* const actor : ph_world->Characters())
+    {
+        if (!actor->IsActor() || actor == this)
+            continue;
+        Fvector away;
+        const float depth = actor->RestrictorDepth(m_restriction, *this, away, way);
+        if (depth <= 0.f || depth <= actor->RestrictorDepth(m_restriction, *this, away))
+            continue;
+        if (m_actor_movable)
+            return true;
+        actor->Enable();
+    }
+    return false;
 }
 
 // A stalker is large or small to the actor by the room he takes himself.

@@ -19,6 +19,7 @@ namespace
 {
 constexpr float bearing_mass = 4.f; // a free body that bears a character has so many of his masses
 constexpr float head_edge = 0.02f; // a contact so far under the ball of the head is one of it
+constexpr float parted = 1.f; // m/s away from a free body, that the two are no longer together with
 constexpr u32 hold_passes = 8;
 
 bool has_flag(const SGameMtl* material, u32 flag) { return material && material->Flags.test(flag); }
@@ -47,7 +48,6 @@ bool material_of(const collide::rq_result& hit, const Fvector& at, u16& material
 void CPHCharacter::ForgetContacts()
 {
     m_held.clear();
-    m_met.clear();
     m_contact = m_ground_found = m_wall_found = false;
     m_friction = 0.f;
     m_material_open = true;
@@ -59,7 +59,7 @@ void CPHCharacter::LookAround()
 {
     ForgetContacts();
     if (!m_contacts.rules.ghost)
-        m_walker->walk({});
+        m_walker->look();
     FindContacts();
 }
 
@@ -106,7 +106,7 @@ void CPHCharacter::Struck(
 
 void CPHCharacter::Meet(const Solver::Touch& touch)
 {
-    if (!m_active || !touch.held)
+    if (!touch.held)
         return;
     const bool first = touch.first.body == m_presence;
     const Solver::Touch::Side& own = first ? touch.first : touch.second;
@@ -119,17 +119,13 @@ void CPHCharacter::Meet(const Solver::Touch& touch)
         motion == Solver::Motion::still       ? Other::level :
                                                 Other::body;
 
-    // The speed at which a side comes to the other one, by its share of the blow.
-    const auto comes = [](const Solver::Touch::Side& of, float mass) {
-        const float speed = mass > 0.f ? of.impact / _sqrt(mass) : 0.f;
-        return of.energy > 0.f ? speed : -speed;
-    };
-    const float mass = Bodies().mass(side.body);
-    Struck(contact, -comes(own, m_mass), comes(side, mass), mass, owner ? owner->holder : nullptr);
+    Struck(contact, -own.comes, side.comes, Bodies().mass(side.body), owner ? owner->holder : nullptr);
 
     // What stands or is led the character meets on its own way.
     if (motion != Solver::Motion::free)
         return;
+    if (!m_active)
+        Enable();
     contact.body = side.body;
     contact.loose = true;
     m_met.push_back(contact);
@@ -157,14 +153,17 @@ void CPHCharacter::Found(const Solver::Touch& touch)
     }
 
     Contact contact = ContactWith(touch, true);
-    if (side.body != nobody && Bodies().motion(side.body) != Solver::Motion::still)
+    const Solver::Motion motion = side.body == nobody ? Solver::Motion::still : Bodies().motion(side.body);
+    if (motion != Solver::Motion::still)
     {
         contact.other = Other::body;
         contact.body = side.body;
         contact.velocity = Bodies().velocity_at(side.body, touch.point);
     }
-    Struck(contact, m_frame.velocity.dotproduct(contact.normal), contact.velocity.dotproduct(contact.normal),
-        contact.body == nobody ? 0.f : Bodies().mass(side.body), owner ? owner->holder : nullptr);
+    contact.loose = motion == Solver::Motion::free;
+    if (!contact.loose) // of the blow of the others the solver tells
+        Struck(contact, m_frame.velocity.dotproduct(contact.normal), contact.velocity.dotproduct(contact.normal),
+            contact.body == nobody ? 0.f : Bodies().mass(side.body), owner ? owner->holder : nullptr);
     m_held.push_back(contact);
 }
 
@@ -188,15 +187,19 @@ void CPHCharacter::FindContacts()
         // In the hands of a ladder everything it touches holds it.
         if (!touches.empty() && m_control && m_ladder.ClimbingState())
             m_contact = true;
+        // They are told of as the step found them: one it has jumped off is behind it.
         for (const Contact& contact : m_met)
         {
+            const Fvector other = Bodies().velocity_at(contact.body, contact.point);
+            if (Fvector().sub(m_frame.velocity, other).dotproduct(contact.normal) > parted)
+                continue;
             SlowedBy(contact.material, contact.normal);
             m_held.push_back(contact);
         }
-        m_met.clear();
         FindLadders();
         Judge();
     }
+    m_met.clear();
     if (m_injurious_material == GAMEMTL_NONE_IDX &&
         has_flag(GMLib.GetMaterialByIdx(LastMaterialIDX()), SGameMtl::flInjurious))
         m_injurious_material = LastMaterialIDX();
@@ -314,21 +317,28 @@ void CPHCharacter::Hold(Fvector& velocity)
             contact.rubbed = rubbed;
         }
 
-    // Free bodies are held apart from it by the solver, which knows no friction of a character.
+    // Free bodies are held apart from it by the solver, which knows no friction of a character. However many points it
+    // stands at, its weight rests on them once.
+    Fvector stopped = velocity; // by them, as the solver will have it
     for (const Contact& contact : m_held)
     {
-        if (!contact.loose || contact.other == Other::character || contact.friction <= 0.f)
+        if (!contact.loose || contact.other == Other::character)
             continue;
+        const Fvector& normal = contact.normal;
+        const float comes = Fvector().sub(contact.velocity, stopped).dotproduct(normal);
+        if (comes <= 0.f)
+            continue;
+        stopped.mad(normal, comes);
         Fvector along = Fvector().sub(velocity, contact.velocity);
-        const float comes = -along.dotproduct(contact.normal);
-        along.mad(contact.normal, comes);
+        along.mad(normal, -along.dotproduct(normal));
         const float slides = along.magnitude();
-        if (comes <= 0.f || fis_zero(slides))
+        if (contact.friction <= 0.f || fis_zero(slides))
             continue;
         const float mass = bodies.mass(contact.body);
         const Fvector change =
             Fvector().mul(along, -std::min(mass / (mass + m_mass), contact.friction * comes / slides));
         velocity.add(change);
+        stopped.add(change);
         constexpr float felt = 1.0e-3f; // m/s
         if (change.magnitude() > felt)
             bodies.push(contact.body, Fvector().mul(change, -m_mass), contact.point);

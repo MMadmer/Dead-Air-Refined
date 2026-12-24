@@ -18,7 +18,8 @@ struct Touch
         u16 material{};
         Fvector middle{}; // of the shape, in the world
         float energy{}; // the body brings along the normal, J
-        float impact{}; // the speed of the point along the normal by the root of the body's mass
+        float comes{}; // the speed of the point along the normal towards the other shape, m/s
+        float impact{}; // the size of that speed by the root of the body's mass
     };
     Side first, second; // the level is the second one
     u32 triangle{u32(-1)}; // of the level, by the number the static collision gives it
