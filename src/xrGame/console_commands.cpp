@@ -423,15 +423,16 @@ public:
         sscanf(args, "%f", &id1);
         if (id1 < EPS_L)
             Msg("Invalid time factor! (%.4f)", id1);
-        else
-        {
+        else if (g_pGameLevel)
             Level().SetGameTimeFactor(id1);
-        }
+        else
+            Msg("! %s: there is no level", cName);
     }
 
     void Save(IWriter* F) override{};
     void GetStatus(TStatus& S) override
     {
+        S[0] = 0;
         if (!g_pGameLevel)
             return;
 
@@ -442,16 +443,19 @@ public:
     }
     void Info(TInfo& I) override
     {
-        float v = Level().GetGameTimeFactor();
-        xr_sprintf(I, sizeof(I), " value = %3.5f", v);
+        if (g_pGameLevel)
+            xr_sprintf(I, sizeof(I), " value = %3.5f", Level().GetGameTimeFactor());
+        else
+            xr_strcpy(I, "there is no level");
     }
     void fill_tips(vecTips& tips, u32 mode) override
     {
-        float v = Level().GetGameTimeFactor();
-
-        TStatus str;
-        xr_sprintf(str, sizeof(str), "%3.5f  (current)  [0.0,1000.0]", v);
-        tips.push_back(str);
+        if (g_pGameLevel)
+        {
+            TStatus str;
+            xr_sprintf(str, sizeof(str), "%3.5f  (current)  [0.0,1000.0]", Level().GetGameTimeFactor());
+            tips.push_back(str);
+        }
         IConsole_Command::fill_tips(tips, mode);
     }
 };

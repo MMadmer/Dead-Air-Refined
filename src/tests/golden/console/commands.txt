@@ -23,7 +23,7 @@ al_objects_per_update		(no arguments)
 al_process_time		(no arguments)
 al_switch_distance		(no arguments)
 al_switch_factor		(no arguments)
-al_time_factor	(asks the machine or the running level)	
+al_time_factor		there is no level
 animation_blend_curve	smooth	linear/smooth
 animation_blend_min_time	0.2	float value in range [0.000,10.000]
 auto_continue_on_load	1	integer value in range [0,1]
@@ -679,7 +679,7 @@ slot_2		string with up to 32 characters
 slot_3		string with up to 32 characters
 snd_acceleration	on	'on/off' or '1/0'
 snd_cache_size	32	integer value in range [4,64]
-snd_device	(asks the machine or the running level)	
+snd_device	(asks the machine or the running game)	
 snd_efx	on	'on/off' or '1/0'
 snd_geom_reverb	1	integer value in range [0,2]
 snd_occlusion_hf	2000.	float value in range [0.000,6000.000]
@@ -708,7 +708,7 @@ ui_icons_3d	1	integer value in range [0,1]
 ui_inv_hotkeys	0	integer value in range [0,1]
 ui_inv_sort	default	default/type/name/weight/price/condition
 ui_restart		(no arguments)
-ui_style	(asks the machine or the running level)	
+ui_style	(asks the machine or the running game)	
 ui_time_factor	1.000000	[0.001 - 1.0]
 unbind		(no arguments)
 unbind_console		(no arguments)
@@ -716,8 +716,8 @@ unbind_gpad		(no arguments)
 unbind_sec		(no arguments)
 unbindall		(no arguments)
 vid_fps_limit	st_opt_fps_unlimited	st_opt_fps_unlimited/30/60/75/90/120/144/165/240
-vid_mode	(asks the machine or the running level)	
-vid_monitor	(asks the machine or the running level)	
+vid_mode	(asks the machine or the running game)	
+vid_monitor	(asks the machine or the running game)	
 vid_restart		(no arguments)
 vid_window_mode	st_opt_fullscreen_borderless	st_opt_windowed/st_opt_fullscreen_borderless/st_opt_fullscreen
 visor_rate		(no arguments)
