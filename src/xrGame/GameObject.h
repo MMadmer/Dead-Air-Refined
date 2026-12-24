@@ -51,7 +51,6 @@ class IKinematics;
 template <typename _return_type>
 class CScriptCallbackEx;
 
-#pragma pack(push, 4)
 class CGameObject : public IGameObject,
                     public FactoryObjectBase,
                     public SpatialBase,
@@ -321,7 +320,8 @@ public:
     // [12.11.07] Alexander Maniluk: added this method for moving object
     virtual void MoveTo(const Fvector& position) override {}
     // the only usage: aimers::base::fill_bones
-    virtual CScriptCallbackExVoid& callback(GameObject::ECallbackType type) const override;
+    const CScriptCallbackExVoid& callback(GameObject::ECallbackType type) const override;
+    CScriptCallbackExVoid& callback_slot(GameObject::ECallbackType type) override;
     void clear_callbacks() const;
     virtual LPCSTR visual_name(CSE_Abstract* server_entity) override;
     virtual void On_B_NotCurrentEntity() override {}
@@ -361,6 +361,5 @@ private: // XXX: move to GameObjectBase
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
-#pragma pack(pop)
 
 #endif // !defined(AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_)

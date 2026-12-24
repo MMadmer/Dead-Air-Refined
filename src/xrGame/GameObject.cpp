@@ -785,6 +785,7 @@ void CGameObject::update_ai_locations(bool decrement_reference)
             ++reported;
             Msg("! Cross table yields an invalid game vertex %u for [%s]", u32(game_vertex_id), cName().c_str());
         }
+        return;
     }
     ai_location().game_vertex(game_vertex_id);
 }
@@ -1238,9 +1239,16 @@ void CGameObject::net_Relcase(IGameObject* O)
     scriptBinder.net_Relcase(O);
 }
 
-CGameObject::CScriptCallbackExVoid& CGameObject::callback(GameObject::ECallbackType type) const
+const CGameObject::CScriptCallbackExVoid& CGameObject::callback(GameObject::ECallbackType type) const
 {
-    return ((*m_callbacks)[type]);
+    static const CScriptCallbackExVoid nobody;
+    const auto callback = m_callbacks->find(type);
+    return callback == m_callbacks->end() ? nobody : callback->second;
+}
+
+CGameObject::CScriptCallbackExVoid& CGameObject::callback_slot(GameObject::ECallbackType type)
+{
+    return (*m_callbacks)[type];
 }
 
 void CGameObject::clear_callbacks() const
