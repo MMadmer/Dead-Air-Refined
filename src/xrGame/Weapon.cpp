@@ -22,9 +22,7 @@
 #include "clsid_game.h"
 #include "WeaponKnife.h"
 #include "WeaponBinocularsVision.h"
-#include "Scope.h"
-#include "Silencer.h"
-#include "GrenadeLauncher.h"
+#include "item_kinds.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "Torch.h"
 #include "xrCore/xr_token.h"
@@ -160,7 +158,6 @@ CWeapon::CWeapon()
     m_ef_weapon_type = u32(-1);
     m_UIScope = nullptr;
     m_set_next_ammoType_on_reload = undefined_ammo_type;
-    m_activation_speed_is_overriden = false;
     m_cur_scope = 0;
     m_bRememberActorNVisnStatus = false;
 }
@@ -1644,34 +1641,6 @@ void CWeapon::reload(LPCSTR section)
 }
 
 void CWeapon::create_physic_shell() { CPhysicsShellHolder::create_physic_shell(); }
-bool CWeapon::ActivationSpeedOverriden(Fvector& dest, bool clear_override)
-{
-    if (m_activation_speed_is_overriden)
-    {
-        dest = m_overriden_activation_speed;
-        if (clear_override)
-        {
-            m_activation_speed_is_overriden = false;
-            Fvector unused;
-            inherited::ActivationSpeedOverriden(unused, true);
-        }
-
-        return true;
-    }
-
-    return inherited::ActivationSpeedOverriden(dest, clear_override);
-}
-
-void CWeapon::SetActivationSpeedOverride(Fvector const& speed)
-{
-    m_overriden_activation_speed = speed;
-    m_activation_speed_is_overriden = true;
-}
-
-bool CWeapon::HasActivationSpeedOverride() const
-{
-    return m_activation_speed_is_overriden || inherited::HasActivationSpeedOverride();
-}
 
 void CWeapon::activate_physic_shell()
 {

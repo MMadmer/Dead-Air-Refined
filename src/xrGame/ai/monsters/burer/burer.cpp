@@ -270,7 +270,7 @@ void CBurer::StaminaHit()
         {
             dir.y = -dir.y;
         }
-        active_weapon->SetActivationSpeedOverride(normalize(dir) * m_weapon_drop_velocity);
+        active_weapon->LaunchWith(normalize(dir) * m_weapon_drop_velocity);
 
         if (!Actor()->inventory().Action((u16)kDROP, CMD_STOP))
         {

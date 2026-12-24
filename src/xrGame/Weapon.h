@@ -655,15 +655,9 @@ public:
     float hit_probability() const { return m_weapon_def->far_hit_chance; }
 
 private:
-    Fvector m_overriden_activation_speed;
-    bool m_activation_speed_is_overriden;
-    virtual bool ActivationSpeedOverriden(Fvector& dest, bool clear_override);
-
     bool m_bRememberActorNVisnStatus;
 
 public:
-    virtual void SetActivationSpeedOverride(Fvector const& speed);
-    bool HasActivationSpeedOverride() const;
     bool GetRememberActorNVisnStatus() { return m_bRememberActorNVisnStatus; };
     virtual void EnableActorNVisnAfterZoom();
 
