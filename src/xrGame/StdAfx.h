@@ -151,7 +151,6 @@
 #include "xrGame/Inventory.h" // ~120
 #include "xrGame/MainMenu.h"
 #include "xrGame/map_location.h"
-#include "xrGame/map_location_defs.h"
 #include "xrGame/member_order.h"
 #include "xrGame/memory_manager.h"
 #include "xrGame/Missile.h"

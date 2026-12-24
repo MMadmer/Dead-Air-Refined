@@ -9,7 +9,6 @@
 #include "pch.hpp"
 #include "level_graph.h"
 #include "path_query_log.h"
-#include "xrEngine/profiler.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_edits.h"
 
@@ -388,12 +387,10 @@ u32 CLevelGraph::VertexInternal(u32 current_node_id, const Fvector& position) co
 
 u32 CLevelGraph::vertex(u32 current_node_id, const Fvector& position) const
 {
-    START_PROFILE("Level_Graph::find vertex")
     NodeTime.Begin();
     u32 result = VertexInternal(current_node_id, position);
     NodeTime.End();
     return result;
-    STOP_PROFILE
 }
 
 u32 CLevelGraph::vertex_id(const Fvector& position) const

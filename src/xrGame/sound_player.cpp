@@ -14,7 +14,6 @@
 #include "xrEngine/xr_object.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
-#include "xrEngine/profiler.h"
 #include "sound_collection_storage.h"
 #include "Common/object_broker.h"
 
@@ -112,10 +111,8 @@ bool CSoundPlayer::check_sound_legacy(u32 internal_type) const
 
 void CSoundPlayer::update(float time_delta)
 {
-    START_PROFILE("Sound Player")
     remove_inappropriate_sounds(m_sound_mask);
     update_playing_sounds();
-    STOP_PROFILE
 }
 
 void CSoundPlayer::remove_inappropriate_sounds(u32 sound_mask)

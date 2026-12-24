@@ -1,813 +1,228 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "map_location.h"
-#include "map_spot.h"
-#include "map_manager.h"
+#include "map_spot_style.h"
 
-#include "Level.h"
-#include "xrEngine/xr_object.h"
-#include "ai_space.h"
-#include "xrAICore/Navigation/game_graph.h"
-#include "xrServer.h"
-#include "xrServer_Objects_ALife_Monsters.h"
-#include "ui/UIXmlInit.h"
-#include "ui/UIMap.h"
-#include "alife_simulator.h"
-#include "xrAICore/Navigation/graph_engine.h"
 #include "Actor.h"
-#include "xrAICore/Navigation/ai_object_location.h"
-#include "alife_object_registry.h"
-#include "relation_registry.h"
-#include "InventoryOwner.h"
-#include "Common/object_broker.h"
-#include "actor_memory.h"
-#include "visual_memory_manager.h"
-#include "location_manager.h"
-#include "GameTask.h"
-#include "GametaskManager.h"
 #include "ActorHelmet.h"
+#include "actor_memory.h"
+#include "ai_space.h"
+#include "alife_object_registry.h"
+#include "alife_simulator.h"
 #include "Inventory.h"
+#include "Level.h"
+#include "relation_registry.h"
+#include "visual_memory_manager.h"
+#include "xrServer_Objects_ALife_Monsters.h"
 
-CMapLocation::CMapLocation(pcstr type, u16 object_id)
-    : m_objectID(object_id),
-      m_owner_se_object(ai().get_alife() ? ai().alife().objects().object(m_objectID, true) : nullptr)
+#include "xrAICore/Navigation/game_graph.h"
+
+namespace
 {
-    m_flags.zero();
-    m_flags.set(eHintEnabled, true);
+constexpr pcstr DisableHint = "disable_hint"; // as a hint: the spot shows none
+constexpr pcstr DeadBodyType = "deadbody_location";
 
-    LoadSpot(type);
-    DisablePointer();
-    EnableSpot();
+// What somebody is to the actor and whether the actor knows where he is, looked at ten times a second.
+constexpr u32 RelationPeriod = 100;
+// A body is marked on the storey the actor is on.
+constexpr float DeadBodyHeight = 3.f;
 
+// The actor sees him or the helmet does.
+bool IsNoticed(const CActor& actor, const IGameObject& enemy)
+{
+    const CEntityAlive* entity = smart_cast<const CEntityAlive*>(&enemy);
+    if (entity && !entity->g_Alive())
+        return true;
+
+    const CHelmet* helmet = smart_cast<const CHelmet*>(actor.inventory().ItemFromSlot(HELMET_SLOT));
+    if (helmet && actor.Position().distance_to(enemy.Position()) < helmet->m_fShowNearestEnemiesDistance)
+        return true;
+
+    return actor.memory().visual().visible_now(smart_cast<const CGameObject*>(&enemy));
+}
+} // namespace
+
+CMapLocation::CMapLocation(const shared_str& type, const u16 object_id, const u16 relates_to)
+    : m_type(type), m_shown_type(type), m_appeared(Device.dwTimeContinual), m_object_id(object_id),
+      m_relates_to(relates_to)
+{
+    m_flags.assign(eHintEnabled | eSpotEnabled);
 }
 
-void CMapLocation::destroy()
+void CMapLocation::Wear(MapSpotStyles& styles, const shared_str& type)
 {
-    delete_data(m_level_spot);
-    delete_data(m_level_spot_pointer);
-    delete_data(m_minimap_spot);
-    delete_data(m_minimap_spot_pointer);
-    delete_data(m_complex_spot);
-    delete_data(m_complex_spot_pointer);
+    m_shown_type = type;
+    m_style = styles.Find(type);
+    const MapSpotStyle& style = styles[m_style];
 
-    delete_data(m_level_map_spot_border);
-    delete_data(m_mini_map_spot_border);
-    delete_data(m_complex_spot_border);
-
-    delete_data(m_level_map_spot_border_na);
-    delete_data(m_mini_map_spot_border_na);
-    delete_data(m_complex_spot_border_na);
-}
-
-void CMapLocation::LoadSpot(pcstr type)
-{
-    auto& uiXml = CMapManager::m_uiSpotXml;
-
-    string512 path_base, path;
-    xr_strcpy(path_base, type);
-    R_ASSERT3(uiXml.NavigateToNode(path_base, 0), "XML node not found in file map_spots.xml", path_base);
-    // The spot's hint is only a default. A reload of map_spots.xml (a change of resolution, language or
-    // interface style) put it over the one the location was given - a transition's destination - and
-    // a save then kept "no hint" for good, as the scripts add such a spot once.
-    if (m_hint.empty() || m_hint_from_spot)
+    // The hint of the type is only a default: the one the location was given (a transition's destination) stays.
+    if (m_hint.empty() || m_hint_of_style)
     {
-        SetHint(uiXml.ReadAttrib(path_base, 0, "hint", "no hint"));
-        m_hint_from_spot = true;
+        SetHint(style.hint);
+        m_hint_of_style = true;
     }
 
-    pcstr s = uiXml.ReadAttrib(path_base, 0, "store", nullptr);
-    if (s)
-    {
-        m_flags.set(eSerailizable, true);
-    }
-
-    s = uiXml.ReadAttrib(path_base, 0, "no_offline", nullptr);
-    if (s)
-    {
-        m_flags.set(eHideInOffline, true);
-    }
-
-    m_ttl = uiXml.ReadAttribInt(path_base, 0, "ttl", 0);
-    if (m_ttl > 0)
-    {
-        m_flags.set(eTTL, true);
-        UpdateTTL();
-    }
-
-    s = uiXml.ReadAttrib(path_base, 0, "pos_to_actor", nullptr);
-    if (s)
-    {
-        m_flags.set(ePosToActor, true);
-    }
-
-    strconcat(path, path_base, ":level_map");
-    XML_NODE node = uiXml.NavigateToNode(path, 0);
-    if (node)
-    {
-        pcstr str = uiXml.ReadAttrib(path, 0, "spot", "");
-        if (xr_strlen(str))
-        {
-            if (!m_level_spot)
-            {
-                m_level_spot = xr_new<CMapSpot>(this);
-            }
-            m_level_spot->Load(uiXml, str);
-        }
-        else
-        {
-            xr_delete(m_level_spot);
-        }
-
-        m_spot_border_names[0] = uiXml.ReadAttrib(path, 0, "spot_a", "level_map_spot_border");
-        m_spot_border_names[1] = uiXml.ReadAttrib(path, 0, "spot_na", "");
-
-        str = uiXml.ReadAttrib(path, 0, "pointer", "");
-        if (xr_strlen(str))
-        {
-            if (!m_level_spot_pointer)
-            {
-                m_level_spot_pointer = xr_new<CMapSpotPointer>(this);
-            }
-            m_level_spot_pointer->Load(uiXml, str);
-        }
-        else
-        {
-            xr_delete(m_level_spot_pointer);
-        }
-    }
-    else
-    {
-        xr_delete(m_level_spot);
-        xr_delete(m_level_spot_pointer);
-    }
-
-    strconcat(path, path_base, ":mini_map");
-    node = uiXml.NavigateToNode(path, 0);
-    if (node)
-    {
-        pcstr str = uiXml.ReadAttrib(path, 0, "spot", "");
-        if (xr_strlen(str))
-        {
-            if (!m_minimap_spot)
-            {
-                m_minimap_spot = xr_new<CMiniMapSpot>(this);
-            }
-            m_minimap_spot->Load(uiXml, str);
-        }
-        else
-        {
-            xr_delete(m_minimap_spot);
-        }
-        m_spot_border_names[2] = uiXml.ReadAttrib(path, 0, "spot_a", "mini_map_spot_border");
-        m_spot_border_names[3] = uiXml.ReadAttrib(path, 0, "spot_na", "");
-
-        str = uiXml.ReadAttrib(path, 0, "pointer", "");
-        if (xr_strlen(str))
-        {
-            if (!m_minimap_spot_pointer)
-            {
-                m_minimap_spot_pointer = xr_new<CMapSpotPointer>(this);
-            }
-            m_minimap_spot_pointer->Load(uiXml, str);
-        }
-        else
-        {
-            xr_delete(m_minimap_spot_pointer);
-        }
-    }
-    else
-    {
-        xr_delete(m_minimap_spot);
-        xr_delete(m_minimap_spot_pointer);
-    }
-
-    strconcat(path, path_base, ":complex_spot");
-    node = uiXml.NavigateToNode(path, 0);
-    if (node)
-    {
-        pcstr str = uiXml.ReadAttrib(path, 0, "spot", "");
-        if (xr_strlen(str))
-        {
-            if (!m_complex_spot)
-            {
-                m_complex_spot = xr_new<CComplexMapSpot>(this);
-            }
-            m_complex_spot->Load(uiXml, str);
-        }
-        else
-        {
-            xr_delete(m_complex_spot);
-        }
-        m_spot_border_names[4] = uiXml.ReadAttrib(path, 0, "spot_a", "complex_map_spot_border");
-        m_spot_border_names[5] = uiXml.ReadAttrib(path, 0, "spot_na", "");
-
-        str = uiXml.ReadAttrib(path, 0, "pointer", "");
-        if (xr_strlen(str))
-        {
-            if (!m_complex_spot_pointer)
-            {
-                m_complex_spot_pointer = xr_new<CMapSpotPointer>(this);
-            }
-            m_complex_spot_pointer->Load(uiXml, str);
-        }
-        else
-        {
-            xr_delete(m_complex_spot_pointer);
-        }
-    }
-    else
-    {
-        xr_delete(m_complex_spot);
-        xr_delete(m_complex_spot_pointer);
-    }
-
-    if (!m_minimap_spot && !m_level_spot && !m_complex_spot)
-    {
+    m_flags.set(style.flags.get(), true);
+    RestartTTL(styles);
+    if (style.IsBlank())
         DisableSpot();
-    }
 }
 
-void CMapLocation::CalcPosition()
+void CMapLocation::Restore(MapSpotStyles& styles)
 {
-    if (m_flags.test(ePosToActor) && Level().CurrentEntity())
-    {
-        m_position_global = Level().CurrentEntity()->Position();
-        m_cached.m_Position.set(m_position_global.x, m_position_global.z);
-        return;
-    }
-
-    IGameObject* pObject = Level().Objects.net_Find(m_objectID);
-    if (!pObject)
-    {
-        if (m_owner_se_object)
-        {
-            m_position_global = m_owner_se_object->draw_level_position();
-            m_cached.m_Position.set(m_position_global.x, m_position_global.z);
-        }
-    }
-    else
-    {
-        m_position_global = pObject->Position();
-        m_cached.m_Position.set(m_position_global.x, m_position_global.z);
-    }
+    m_style = styles.Find(m_shown_type);
+    const MapSpotStyle& style = styles[m_style];
+    // A saved copy of the type's hint stays the type's and follows map_spots.xml.
+    m_hint_of_style = m_hint == (style.hint == DisableHint ? "" : style.hint.c_str());
+    RestartTTL(styles);
 }
 
-const Fvector2& CMapLocation::CalcDirection()
+void CMapLocation::RestartTTL(const MapSpotStyles& styles)
 {
-    if (Level().CurrentViewEntity() && Level().CurrentViewEntity()->ID() == m_objectID)
-    {
-        m_cached.m_Direction.set(Device.vCameraDirection.x, Device.vCameraDirection.z);
-    }
-    else
-    {
-        IGameObject* pObject = Level().Objects.net_Find(m_objectID);
-        if (!pObject)
-            m_cached.m_Direction.set(0.0f, 0.0f);
-        else
-        {
-            const Fvector& op = pObject->Direction();
-            m_cached.m_Direction.set(op.x, op.z);
-        }
-    }
-
-    if (m_flags.test(ePosToActor))
-    {
-        IGameObject* pObject = Level().Objects.net_Find(m_objectID);
-        if (pObject)
-        {
-            Fvector2 dcp, obj_pos;
-            dcp.set(Device.vCameraPosition.x, Device.vCameraPosition.z);
-            obj_pos.set(pObject->Position().x, pObject->Position().z);
-            m_cached.m_Direction.sub(obj_pos, dcp);
-            m_cached.m_Direction.normalize_safe();
-        }
-    }
-    return m_cached.m_Direction;
+    if (const u32 ttl = styles[m_style].ttl)
+        m_expires = Device.dwTimeGlobal + ttl;
 }
 
-void CMapLocation::CalcLevelName()
+bool CMapLocation::Refresh(MapSpotStyles& styles, const u32 now)
 {
-    if (m_owner_se_object && ai().get_game_graph())
-    {
-        if (m_cached.m_graphID != m_owner_se_object->m_tGraphID)
-        {
-            m_cached.m_LevelName = ai().game_graph()
-                                       .header()
-                                       .level(ai().game_graph().vertex(m_owner_se_object->m_tGraphID)->level_id())
-                                       .name();
-            m_cached.m_graphID = m_owner_se_object->m_tGraphID;
-        }
-    }
-    else
-    {
-        m_cached.m_LevelName = Level().name();
-    }
+    if (m_flags.test(eTTL) && m_expires < now)
+        return false;
+
+    CSE_ALifeDynamicObject* object = ServerObject();
+    if (!object)
+        return false;
+
+    LevelNameOf(*object);
+
+    if (!IsRelation() || now < m_relation_due)
+        return true;
+    // Those that were added in one frame are looked at in different ones from then on.
+    m_relation_due = now + (m_relation_due ? RelationPeriod : 1 + m_number * 37 % RelationPeriod);
+    return RefreshRelation(styles, *object);
 }
 
-bool CMapLocation::Update() // returns actual
+bool CMapLocation::RefreshRelation(MapSpotStyles& styles, CSE_ALifeDynamicObject& object)
 {
-    R_ASSERT1_CURE(m_cached.m_updatedFrame != Device.dwFrame, return m_cached.m_Actuality);
+    CSE_ALifeTraderAbstract* person = smart_cast<CSE_ALifeTraderAbstract*>(&object);
+    CSE_ALifeTraderAbstract* other =
+        smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(m_relates_to, true));
+    if (!person || !other)
+        return false;
 
-    if (m_flags.test(eTTL))
-    {
-        if (m_actual_time < Device.dwTimeGlobal)
-        {
-            m_cached.m_Actuality = false;
-            m_cached.m_updatedFrame = Device.dwFrame;
-            return m_cached.m_Actuality;
-        }
-    }
+    ALife::ERelationType relation = RELATION_REGISTRY().GetRelationType(person, other);
+    const CSE_ALifeCreatureAbstract* creature = smart_cast<CSE_ALifeCreatureAbstract*>(&object);
+    const bool alive = !creature || creature->g_Alive();
 
-    IGameObject* pObject = Level().Objects.net_Find(m_objectID);
+    const shared_str type = alive ? RELATION_REGISTRY().GetSpotName(relation) : shared_str(DeadBodyType);
+    if (m_shown_type != type)
+        Wear(styles, type);
 
-    if (m_owner_se_object)
-    {
-        m_cached.m_Actuality = true;
-        CalcLevelName();
+    const IGameObject* body = Level().Objects.net_Find(m_object_id);
+    const CActor* actor = smart_cast<const CActor*>(Level().Objects.net_Find(m_relates_to));
+    bool visible = true;
+    if (!alive)
+        visible = body && actor && _abs(body->Position().y - actor->Position().y) < DeadBodyHeight;
+    else if (relation == ALife::eRelationTypeEnemy || relation == ALife::eRelationTypeWorstEnemy)
+        visible = body && actor && IsNoticed(*actor, *body);
 
-        CalcPosition();
-    }
-    else
-        m_cached.m_Actuality = false;
-
-    m_cached.m_updatedFrame = Device.dwFrame;
-    return m_cached.m_Actuality;
+    if (visible && !m_relation_visible)
+        m_appeared = Device.dwTimeContinual;
+    m_relation_visible = visible;
+    return true;
 }
 
-void CMapLocation::UpdateTTL()
-{
-    if (!m_flags.test(eTTL))
-        return;
-    m_actual_time = Device.dwTimeGlobal + m_ttl * 1000;
-}
-
-void CMapLocation::UpdateSpot(CUICustomMap* map, CMapSpot* sp)
-{
-    // What the simulation does not know has no place on a map.
-    if (!m_owner_se_object || !ai().get_alife())
-        return;
-
-    if (map->MapName() == GetLevelName())
-    {
-        if (m_flags.test(eHideInOffline) && !m_owner_se_object->m_bOnline)
-        {
-            return;
-        }
-
-        if (!m_owner_se_object->m_flags.test(CSE_ALifeObject::flVisibleForMap))
-        {
-            return;
-        }
-
-        CGameTask* ml_task = Level().GameTaskManager().HasGameTask(this, true);
-        if (ml_task)
-        {
-            CGameTask* storyTask = Level().GameTaskManager().ActiveTask(eTaskTypeStoryline);
-            CGameTask* additionalTask = Level().GameTaskManager().ActiveTask(eTaskTypeAdditional);
-            const bool border_show = ml_task == storyTask || ml_task == additionalTask;
-            if (m_minimap_spot)
-            {
-                m_minimap_spot->show_static_border(border_show);
-            }
-            if (m_level_spot)
-            {
-                m_level_spot->show_static_border(border_show);
-            }
-            if (m_complex_spot)
-            {
-                m_complex_spot->show_static_border(border_show);
-            }
-        }
-
-        // update spot position
-        Fvector2 position = GetPosition();
-
-        m_position_on_map =
-            map->ConvertRealToLocal(position, (map->Heading()) ? false : true); // for visibility calculating
-
-        sp->SetWndPos(m_position_on_map);
-
-        const Frect& wnd_rect = sp->GetWndRect();
-
-        if (map->IsRectVisible(wnd_rect))
-        {
-            // update heading if needed
-            if (sp->Heading() && !sp->GetConstHeading())
-            {
-                Fvector2 dir_global = CalcDirection();
-                float h = dir_global.getH();
-                float h_ = map->GetHeading() + h;
-                sp->SetHeading(h_);
-            }
-            map->AttachChild(sp);
-        }
-
-        CMapSpot* s = GetSpotBorder(sp);
-        if (s)
-        {
-            s->SetWndPos(sp->GetWndPos());
-            map->AttachChild(s);
-        }
-
-        bool b_pointer = (GetSpotPointer(sp) && map->NeedShowPointer(wnd_rect));
-
-        if (map->Heading())
-        {
-            m_position_on_map = map->ConvertRealToLocal(position, true); // for drawing
-            sp->SetWndPos(m_position_on_map);
-        }
-
-        if (b_pointer)
-            UpdateSpotPointer(map, GetSpotPointer(sp));
-    }
-    else if (Level().name() == map->MapName() && GetSpotPointer(sp))
-    {
-        const CActor* actor = Actor();
-        if (!actor)
-            return;
-
-        static xr_vector<u32> path;
-        path.clear();
-
-        GraphEngineSpace::CGameVertexParams params(actor->locations().vertex_types(), flt_max);
-        if (!ai().graph_engine().search(ai().game_graph(), actor->ai_location().game_vertex_id(),
-                m_owner_se_object->m_tGraphID, &path, params))
-        {
-            return;
-        }
-
-        // The pointer leads to the last point of the way that is still on this level.
-        const auto leave = std::find_if(path.rbegin(), path.rend(), [](u32 vertex) {
-            return ai().game_graph().header().level(ai().game_graph().vertex(vertex)->level_id()).name() == Level().name();
-        });
-        if (leave == path.rend())
-            return;
-
-        const Fvector& point = ai().game_graph().vertex(*leave)->level_point();
-        if (actor->Position().distance_to_sqr(point) > 45.0f * 45.0f)
-        {
-            m_position_on_map = map->ConvertRealToLocal({ point.x, point.z }, false);
-            UpdateSpotPointer(map, GetSpotPointer(sp));
-        }
-    }
-}
-
-void CMapLocation::UpdateSpotPointer(CUICustomMap* map, CMapSpotPointer* sp)
-{
-    if (sp->GetParent())
-        return; // already is child
-    float heading;
-    Fvector2 pointer_pos;
-    if (map->GetPointerTo(m_position_on_map, sp->GetWidth() / 2, pointer_pos, heading))
-    {
-        sp->SetWndPos(pointer_pos);
-        sp->SetHeading(heading);
-
-        map->AttachChild(sp);
-
-        Fvector2 tt = map->ConvertLocalToReal(m_position_on_map, map->BoundRect());
-        Fvector ttt;
-        ttt.set(tt.x, 0.0f, tt.y);
-
-        float dist_to_target = Level().CurrentEntity()->Position().distance_to(ttt);
-        CGameTask* task = Level().GameTaskManager().HasGameTask(this, true);
-        if (task)
-        {
-            map->SetPointerDistance(dist_to_target);
-        }
-
-        u32 clr = sp->GetTextureColor();
-        u32 a = 0xff;
-        if (dist_to_target >= 0.0f && dist_to_target < 10.0f)
-            a = 255;
-        else if (dist_to_target >= 10.0f && dist_to_target < 50.0f)
-            a = 200;
-        else if (dist_to_target >= 50.0f && dist_to_target < 100.0f)
-            a = 150;
-        else
-            a = 100;
-
-        sp->SetTextureColor(subst_alpha(clr, a));
-    }
-}
-
-void CMapLocation::UpdateMiniMap(CUICustomMap* map)
-{
-    CMapSpot* sp = m_minimap_spot;
-    if (!sp)
-        return;
-    if (SpotEnabled())
-        UpdateSpot(map, sp);
-}
-
-void CMapLocation::UpdateLevelMap(CUICustomMap* map)
-{
-    CComplexMapSpot* csp = m_complex_spot;
-    if (csp && SpotEnabled())
-    {
-        UpdateSpot(map, csp);
-        return;
-    }
-
-    CMapSpot* sp = m_level_spot;
-    if (sp && SpotEnabled())
-    {
-        UpdateSpot(map, sp);
-    }
-}
-
-void CMapLocation::HighlightSpot(bool state, const Fcolor& color)
-{
-    CUIStatic* st = smart_cast<CUIStatic*>(m_level_spot);
-    if (state)
-    {
-        u32 clr = color_rgba((u32)color.r, (u32)color.g, (u32)color.b, (u32)color.a);
-        st->SetTextureColor(clr);
-    }
-    else
-    {
-        if (st->GetTextureColor() != 0xffffffff)
-            st->SetTextureColor(0xffffffff);
-    }
-}
-
-void CMapLocation::save(IWriter& stream)
-{
-    stream.w_stringZ(m_hint);
-    stream.w_u32(m_flags.flags);
-    stream.w_stringZ(m_owner_task_id);
-}
-
-void CMapLocation::load(IReader& stream)
-{
-    xr_string str;
-    stream.r_stringZ(str);
-    // a saved copy of map_spots.xml's own hint stays the file's, so a later reload still follows the file
-    if (!m_hint_from_spot || m_hint != str.c_str())
-        SetHint(str.c_str());
-    m_flags.flags = stream.r_u32();
-
-    stream.r_stringZ(str);
-    m_owner_task_id = str.c_str();
-}
+pcstr CMapLocation::GetHint() const { return HintEnabled() ? StringTable().translate(m_hint).c_str() : nullptr; }
 
 void CMapLocation::SetHint(const shared_str& hint)
 {
-    m_hint_from_spot = false;
-    if (hint == "disable_hint")
+    m_hint_of_style = false;
+    if (hint == DisableHint)
     {
-        m_flags.set(eHintEnabled, FALSE);
+        m_flags.set(eHintEnabled, false);
         m_hint = "";
         return;
     }
     m_hint = hint;
-};
-
-pcstr CMapLocation::GetHint() const
-{
-    if (!HintEnabled())
-    {
-        return nullptr;
-    }
-    return StringTable().translate(m_hint).c_str();
-};
-
-CMapSpotPointer* CMapLocation::GetSpotPointer(CMapSpot* sp)
-{
-    R_ASSERT1_CURE(sp, return nullptr);
-
-    if (!PointerEnabled())
-    {
-        return nullptr;
-    }
-    if (sp == m_level_spot)
-    {
-        return m_level_spot_pointer;
-    }
-    else if (sp == m_minimap_spot)
-    {
-        return m_minimap_spot_pointer;
-    }
-    else if (sp == m_complex_spot)
-    {
-        return m_complex_spot_pointer;
-    }
-
-    return nullptr;
 }
 
-CMapSpot* CMapLocation::GetSpotBorder(CMapSpot* sp)
+CSE_ALifeDynamicObject* CMapLocation::ServerObject() const
 {
-    R_ASSERT1_CURE(sp, return nullptr);
-
-    auto& uiXml = CMapManager::m_uiSpotXml;
-    if (PointerEnabled())
-    {
-        if (sp == m_level_spot)
-        {
-            if (!m_level_map_spot_border)
-            {
-                m_level_map_spot_border = xr_new<CMapSpot>(this);
-                m_level_map_spot_border->Load(uiXml, m_spot_border_names[0].c_str());
-            }
-            return m_level_map_spot_border;
-        }
-        else if (sp == m_minimap_spot)
-        {
-            if (!m_mini_map_spot_border)
-            {
-                m_mini_map_spot_border = xr_new<CMapSpot>(this);
-                m_mini_map_spot_border->Load(uiXml, m_spot_border_names[2].c_str());
-            }
-            return m_mini_map_spot_border;
-        }
-        else if (sp == m_complex_spot)
-        {
-            if (!m_complex_spot_border)
-            {
-                m_complex_spot_border = xr_new<CMapSpot>(this);
-                m_complex_spot_border->Load(uiXml, m_spot_border_names[4].c_str());
-            }
-            return m_complex_spot_border;
-        }
-    }
-    else
-    { // inactive state
-        if (sp == m_level_spot)
-        {
-            if (!m_level_map_spot_border_na && m_spot_border_names[1].size())
-            {
-                m_level_map_spot_border_na = xr_new<CMapSpot>(this);
-                m_level_map_spot_border_na->Load(uiXml, m_spot_border_names[1].c_str());
-            }
-            return m_level_map_spot_border_na;
-        }
-        else if (sp == m_minimap_spot)
-        {
-            if (!m_mini_map_spot_border_na && m_spot_border_names[3].size())
-            {
-                m_mini_map_spot_border_na = xr_new<CMapSpot>(this);
-                m_mini_map_spot_border_na->Load(uiXml, m_spot_border_names[3].c_str());
-            }
-            return m_mini_map_spot_border_na;
-        }
-        else if (sp == m_complex_spot)
-        {
-            if (!m_complex_spot_border_na && m_spot_border_names[5].size())
-            {
-                m_complex_spot_border_na = xr_new<CMapSpot>(this);
-                m_complex_spot_border_na->Load(uiXml, m_spot_border_names[5].c_str());
-            }
-            return m_complex_spot_border_na;
-        }
-    }
-
-    return nullptr;
+    return ai().get_alife() ? ai().alife().objects().object(m_object_id, true) : nullptr;
 }
 
-Fvector2 CMapLocation::SpotSize()
+const shared_str& CMapLocation::GetLevelName()
 {
-    return m_level_spot->GetWndSize();
+    if (const CSE_ALifeDynamicObject* object = ServerObject())
+        return LevelNameOf(*object);
+    return m_level_name;
 }
 
-CRelationMapLocation::CRelationMapLocation(const shared_str& type, u16 object_id, u16 pInvOwnerActorID)
-    : CMapLocation(type.c_str(), object_id), m_last_relation()
+const shared_str& CMapLocation::LevelNameOf(const CSE_ALifeDynamicObject& object)
 {
-    m_curr_spot_name = type;
-    m_pInvOwnerActorID = pInvOwnerActorID;
-    m_b_visible = false;
-    m_b_minimap_visible = true;
-    m_b_levelmap_visible = true;
+    if (m_level_vertex != object.m_tGraphID && ai().get_game_graph() &&
+        ai().game_graph().valid_vertex_id(object.m_tGraphID))
+    {
+        m_level_vertex = object.m_tGraphID;
+        m_level_name =
+            ai().game_graph().header().level(ai().game_graph().vertex(m_level_vertex)->level_id()).name();
+    }
+    return m_level_name;
 }
 
-xr_vector<CMapLocation*> find_locations_res;
-
-bool CRelationMapLocation::Update()
+Fvector CMapLocation::GetPosition() const
 {
-    if (false == inherited::Update())
-        return false;
+    if (m_flags.test(ePosToActor) && Level().CurrentEntity())
+        return Level().CurrentEntity()->Position();
 
-    bool bAlive = true;
+    if (const IGameObject* object = Level().Objects.net_Find(m_object_id))
+        return object->Position();
 
-    m_last_relation = ALife::eRelationTypeFriend;
+    if (const CSE_ALifeDynamicObject* object = ServerObject())
+        return object->draw_level_position();
 
-    if (m_owner_se_object)
-    {
-        CSE_ALifeTraderAbstract* pEnt = nullptr;
-        CSE_ALifeTraderAbstract* pAct = nullptr;
-        pEnt = smart_cast<CSE_ALifeTraderAbstract*>(m_owner_se_object);
-        pAct = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(m_pInvOwnerActorID, true));
-        if (!pEnt || !pAct)
-            return false;
-
-        m_last_relation = RELATION_REGISTRY().GetRelationType(pEnt, pAct);
-        CSE_ALifeCreatureAbstract* pCreature = smart_cast<CSE_ALifeCreatureAbstract*>(m_owner_se_object);
-        if (pCreature) // maybe trader ?
-            bAlive = pCreature->g_Alive();
-    }
-    else
-    {
-        CInventoryOwner* pEnt = nullptr;
-        CInventoryOwner* pAct = nullptr;
-
-        pEnt = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(m_objectID));
-        pAct = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(m_pInvOwnerActorID));
-        if (!pEnt || !pAct)
-            return false;
-
-        m_last_relation = RELATION_REGISTRY().GetRelationType(pEnt, pAct);
-        CEntityAlive* pEntAlive = smart_cast<CEntityAlive*>(pEnt);
-        if (pEntAlive)
-            bAlive = !!pEntAlive->g_Alive();
-    }
-    shared_str sname;
-
-    if (bAlive == false)
-        sname = "deadbody_location";
-    else
-        sname = RELATION_REGISTRY().GetSpotName(m_last_relation);
-
-    if (m_curr_spot_name != sname)
-    {
-        LoadSpot(sname.c_str());
-        m_curr_spot_name = sname;
-    }
-    // update visibility
-    bool vis_res = true;
-    const CActor* actor = smart_cast<CActor*>(Level().Objects.net_Find(m_pInvOwnerActorID));
-    if (m_last_relation == ALife::eRelationTypeEnemy || m_last_relation == ALife::eRelationTypeWorstEnemy)
-    {
-        IGameObject* _object_ = Level().Objects.net_Find(m_objectID);
-        if (_object_ && actor)
-        {
-            CEntityAlive* ea = smart_cast<CEntityAlive*>(_object_);
-            if (ea && !ea->g_Alive())
-                vis_res = true;
-            else
-            {
-                const CGameObject* pObj = smart_cast<const CGameObject*>(_object_);
-                CHelmet* helm = smart_cast<CHelmet*>(actor->inventory().ItemFromSlot(HELMET_SLOT));
-                if (helm && helm->m_fShowNearestEnemiesDistance &&
-                    actor->Position().distance_to(pObj->Position()) < helm->m_fShowNearestEnemiesDistance)
-                    vis_res = true;
-                else
-                    vis_res = actor->memory().visual().visible_now(pObj);
-            }
-        }
-        else
-            vis_res = false;
-    }
-
-    if (bAlive == false)
-    {
-        const IGameObject* body = Level().Objects.net_Find(m_objectID);
-        vis_res = body && actor && _abs(body->Position().y - actor->Position().y) < 3.0f;
-    }
-
-    if (!m_b_visible && vis_res && m_minimap_spot)
-        m_minimap_spot->ResetXformAnimation();
-
-    m_b_visible = vis_res;
-
-    if (m_b_visible)
-    {
-        m_b_minimap_visible = true;
-        m_b_levelmap_visible = true;
-
-        if (Level().MapManager().GetMapLocationsForObject(m_objectID, find_locations_res))
-        {
-            xr_vector<CMapLocation*>::iterator it = find_locations_res.begin();
-            xr_vector<CMapLocation*>::iterator it_e = find_locations_res.end();
-            for (; it != it_e; ++it)
-            {
-                CMapLocation* ml = (*it);
-                if (ml == this)
-                    continue;
-
-                m_b_minimap_visible = m_b_minimap_visible && (ml->MiniMapSpot() == nullptr);
-                m_b_levelmap_visible = m_b_levelmap_visible && (ml->LevelMapSpot() == nullptr);
-            }
-        }
-    }
-
-    return true;
+    return Fvector().set(0.f, 0.f, 0.f);
 }
 
-void CRelationMapLocation::UpdateMiniMap(CUICustomMap* map)
+Fvector2 CMapLocation::GetDirection() const
 {
-    if (IsVisible() && m_b_minimap_visible)
-        inherited::UpdateMiniMap(map);
+    const IGameObject* object = Level().Objects.net_Find(m_object_id);
+    if (object && m_flags.test(ePosToActor))
+    {
+        const Fvector& position = object->Position();
+        Fvector2 direction{position.x - Device.vCameraPosition.x, position.z - Device.vCameraPosition.z};
+        return direction.normalize_safe();
+    }
+
+    const IGameObject* viewer = Level().CurrentViewEntity();
+    if (viewer && viewer->ID() == m_object_id)
+        return {Device.vCameraDirection.x, Device.vCameraDirection.z};
+
+    if (object)
+        return {object->Direction().x, object->Direction().z};
+    return {0.f, 0.f};
 }
 
-void CRelationMapLocation::UpdateLevelMap(CUICustomMap* map)
+void CMapLocation::save(IWriter& stream) const
 {
-    if (IsVisible() && m_b_levelmap_visible)
-        inherited::UpdateLevelMap(map);
+    stream.w_u16(m_object_id);
+    stream.w_stringZ(m_type);
+    stream.w_u8(0);
+    stream.w_stringZ(m_hint);
+    stream.w_u32(m_flags.get());
+    stream.w_stringZ(m_owner_task);
 }
 
-#ifdef DEBUG
-void CRelationMapLocation::Dump()
+CMapLocation CMapLocation::load(IReader& stream)
 {
-    inherited::Dump();
-    Msg("--CRelationMapLocation m_curr_spot_name=[%s]", m_curr_spot_name.c_str());
+    const u16 object_id = stream.r_u16();
+    shared_str type;
+    stream.r_stringZ(type);
+    stream.r_u8();
+
+    CMapLocation location(type, object_id);
+    stream.r_stringZ(location.m_hint);
+    location.m_flags.assign(stream.r_u32());
+    stream.r_stringZ(location.m_owner_task);
+    return location;
 }
-#endif

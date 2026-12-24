@@ -487,9 +487,9 @@ applying module that declares one (the others are conflicts). `CUIPdaWnd::Init` 
 `xms_pda_layout.normalize` (pure Lua, shared with the authoring tool) turns it into a flat item
 list - and `CUIPdaLayout` builds a window per item under `UIMainPdaFrame`, so the 3D
 PDA's screen UV and the stock sections keep working unchanged. The map slot is a
-second `CUIMapWnd` (`InitFromXml` from a generated description); map windows are kept
-in a list, so a map location that goes away leaves the hint of each
-(`MapLocationRelcaseAll`). Run-time vars ride the save as the engine blob `0x584DFF03`.
+second `CUIMapWnd` (`InitFromXml` from a generated description); every map window has
+windows of its own for the map locations (`MapSpotsView`) and knows a location by its name
+(`MapLocationId`), which finds nothing once the location is gone. Run-time vars ride the save as the engine blob `0x584DFF03`.
 Nothing is composed or written: without a layout the PDA is the stock one. The contract
 is MODDING.md "PDA layouts".
 

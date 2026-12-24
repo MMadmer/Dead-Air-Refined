@@ -15,7 +15,6 @@
 #include "trade.h"
 #include "Entity.h"
 #include "Actor.h"
-#include "Weapon.h"
 #include "trade_parameters.h"
 #include "inventory_item_object.h"
 #include "ai/monsters/basemonster/base_monster.h"
@@ -356,16 +355,6 @@ void CUIActorMenu::UpdateActor()
     m_ActorMoney->SetText(buf);
     if (m_ActorMoney != m_TradeActorMoney)
         m_TradeActorMoney->SetText(buf);
-
-    CActor* actor = smart_cast<CActor*>(m_pActorInvOwner);
-    if (actor)
-    {
-        CWeapon* wp = smart_cast<CWeapon*>(actor->inventory().ActiveItem());
-        if (wp)
-        {
-            wp->ForceUpdateAmmo();
-        }
-    } // actor
 
     m_ActorWeightBar->UpdateData(m_pActorInvOwner);
 }

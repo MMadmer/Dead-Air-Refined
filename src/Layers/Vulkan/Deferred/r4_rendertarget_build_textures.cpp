@@ -39,23 +39,6 @@ static void generate_jitter(u32* dest, u32 elem_count)
 
 void CRenderTarget::build_textures()
 {
-    // Texture for async sreenshots
-    {
-        gvk::Texture2DDesc desc;
-        desc.Width = Device.dwWidth;
-        desc.Height = Device.dwHeight;
-        desc.MipLevels = 1;
-        desc.ArraySize = 1;
-        desc.SampleDesc.Count = 1;
-        desc.SampleDesc.Quality = 0;
-        desc.Format = gvk::FORMAT_R8G8B8A8_SNORM;
-        desc.Usage = gvk::USAGE_STAGING;
-        desc.BindFlags = 0;
-        desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
-        desc.MiscFlags = 0;
-
-        R_CHK(HW.pDevice->CreateTexture2D(&desc, nullptr, &t_ss_async));
-    }
     // Build material(s)
     {
         // Surface

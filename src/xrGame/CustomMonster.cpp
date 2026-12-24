@@ -36,7 +36,6 @@
 #include "sound_user_data_visitor.h"
 #include "mt_config.h"
 #include "PHMovementControl.h"
-#include "xrEngine/profiler.h"
 #include "date_time.h"
 #include "CharacterPhysicsSupport.h"
 #include "ai/monsters/snork/snork.h"
@@ -320,7 +319,6 @@ void CCustomMonster::update_sound_player() { sound().update(client_update_fdelta
 
 void CCustomMonster::UpdateCL()
 {
-    START_PROFILE("CustomMonster/client_update")
     m_client_update_delta = (u32)std::min(Device.dwTimeGlobal - m_last_client_update_time, u32(100));
     m_last_client_update_time = Device.dwTimeGlobal;
 
@@ -360,9 +358,7 @@ void CCustomMonster::UpdateCL()
         }
     }
 
-    START_PROFILE("CustomMonster/client_update/inherited")
     inherited::UpdateCL();
-    STOP_PROFILE
 
 #ifdef DEBUG
     if (animation_movement())
@@ -375,9 +371,7 @@ void CCustomMonster::UpdateCL()
         GameFrame::creatures.add<&CCustomMonster::update_sound_player>(this, this);
     else
     {
-        START_PROFILE("CustomMonster/client_update/sound_player")
         update_sound_player();
-        STOP_PROFILE
     }
 
     m_dwCurrentTime = Device.dwTimeGlobal;
@@ -417,20 +411,14 @@ void CCustomMonster::UpdateCL()
     if (animation_movement())
         animation_movement()->DBG_verify_position_not_chaged();
 #endif
-
-    STOP_PROFILE
 }
 
 void CCustomMonster::UpdatePositionAnimation(Fvector& position)
 {
-    START_PROFILE("CustomMonster/client_update/movement")
     movement().on_frame(character_physics_support()->movement(), position);
-    STOP_PROFILE
 
-    START_PROFILE("CustomMonster/client_update/animation")
     if (!bfScriptAnimation())
         SelectAnimation(XFORM().k, movement().detail().direction(), movement().speed());
-    STOP_PROFILE
 }
 
 BOOL CCustomMonster::feel_visible_isRelevant(IGameObject* O)

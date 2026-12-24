@@ -25,7 +25,7 @@ public:
     void Throw() override;
     bool Action(u16 cmd, u32 flags) override;
     bool Useful() const override;
-    bool GetBriefInfo(II_BriefInfo& info) override;
+    ItemBrief Brief() const override;
     void activate_physic_shell() override;
 
     bool UsedAI_Locations() override { return false; }
