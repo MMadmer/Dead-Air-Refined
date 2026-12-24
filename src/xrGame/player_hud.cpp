@@ -12,7 +12,6 @@
 #include "xrCore/Animation/Motion.hpp"
 
 player_hud* g_player_hud = nullptr;
-static shared_str current_player_hud_sect;
 extern xr_vector<shared_str> g_player_hud_extra_omf;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
@@ -26,7 +25,6 @@ float g_hud_scene_item_scale_adj = 1.f;
 float g_hud_scene_seat_in = 2.5f;
 float g_hud_scene_seat_out = 9.f;
 int g_hud_scene_dbg = 0;
-int g_hud_cycle_match = 1;
 
 // Data-driven lists of extra hand-animation omfs. Loaded once; the render side appends them to
 // every model of the hands (ModelUse::Hands). The 3D PDA set comes from its own
@@ -70,134 +68,6 @@ float CalcMotionSpeed(const shared_str& anim_name, const float anim_speed)
     // Fast reloading / showing / hiding animation does not seem fair.
     return anim_speed;
 }
-
-BlendRef PlayHudCycle(IKinematicsAnimated& model, const u16 part, const MotionID motion, const BOOL mix_in,
-    const float speed_scale, const float start_time = 0.f)
-{
-    CMotionDef* const motion_def = model.LL_GetMotionDef(motion);
-    if (!motion_def)
-        Msg("! PlayHudCycle: dangling motion id slot=%u idx=%u, hands sect [%s]", u32(motion.slot),
-            u32(motion.idx), current_player_hud_sect.c_str());
-    R_ASSERT(motion_def);
-    const BlendRef B = model.LL_PlayCycle(part, motion, mix_in, motion_def->Accrue(), motion_def->Falloff(),
-        motion_def->Speed() * speed_scale, motion_def->StopAtEnd(), nullptr, nullptr);
-    // Start part way in. A scene that was interrupted half way through picks its opposite up
-    // at the matching pose instead of snapping the hands back to the first frame.
-    if (B && start_time > 0.f)
-        B->timeCurrent = (B->timeTotal > EPS_S) ? _min(start_time, B->timeTotal - EPS_S) : start_time;
-    return B;
-}
-
-void hud_pose_trail::capture(IKinematics& model)
-{
-    const u16 n = model.LL_BoneCount();
-    // twice in a frame (the fire points update the item again) only refreshes the frame's pose
-    if (frame != Device.dwFrame)
-    {
-        now.swap(before);
-        dt = Device.fTimeDelta;
-        frame = Device.dwFrame;
-    }
-    now.resize(n);
-    for (u16 i = 0; i < n; ++i)
-        now[i] = model.LL_GetTransform(i).c;
-}
-
-namespace
-{
-struct pose_copy
-{
-    IKinematics* model;
-    const hud_pose_trail* trail;
-};
-
-// The time a cycle taking over from another cycle starts at: the frame whose pose and motion come
-// nearest the bones as they are now, so the crossfade runs between matching phases instead of
-// pulling the hands back to the new cycle's first frame. 0 when no other cycle leads now.
-// ka plays M and leads; copies are the hud models whose shown bones count (one copy of the hands
-// hides the other arm), each with the trail of its own bones.
-float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed, std::initializer_list<pose_copy> copies)
-{
-    const CMotionDef* def = ka.LL_GetMotionDef(M);
-    if (!g_hud_cycle_match || !def || (def->flags & esmStopAtEnd))
-        return 0.f;
-    const CBlend* leading = nullptr;
-    for (u32 part = 0; part < MAX_PARTS; ++part)
-    {
-        for (u32 i = 0; i < ka.LL_PartBlendsCount(part); ++i)
-        {
-            const CBlend* const blend = ka.LL_PartBlend(part, i).get();
-            if (blend && blend->playing && (!leading || blend->blendAmount > leading->blendAmount))
-                leading = blend;
-        }
-    }
-    if (!leading || leading->stop_at_end || leading->motionID == M)
-        return 0.f;
-
-    const u16 n = ka.dcast_PKinematics()->LL_BoneCount();
-    const u32 count = ka.LL_MotionFrames(M);
-    if (count < 4)
-        return 0.f;
-    // the bones a copy shows: a hidden arm's matrices are moved out of sight
-    struct counted_copy
-    {
-        const hud_pose_trail* trail;
-        xr_vector<u16> bones;
-    };
-    xr_vector<counted_copy> counted;
-    for (const pose_copy& c : copies)
-    {
-        if (!c.model || !c.trail || c.trail->now.size() != n || c.model->LL_BoneCount() != n)
-            continue;
-        counted_copy& cc = counted.emplace_back();
-        cc.trail = c.trail;
-        for (u16 b = 0; b < n; ++b)
-            if (c.model->LL_GetBoneVisible(b))
-                cc.bones.push_back(b);
-    }
-    if (counted.empty())
-        return 0.f;
-
-    // how far the pose is, and the motion over a tenth of a second
-    const float rate = SAMPLE_FPS * def->Speed() * speed;
-    constexpr float tau = 0.1f;
-    xr_vector<Fmatrix> cur(n), next(n);
-    ka.LL_MotionPose(M, 0.f, cur);
-    float best = flt_max, first = 0.f;
-    u32 best_frame = 0;
-    for (u32 f = 0; f + 1 < count; ++f)
-    {
-        ka.LL_MotionPose(M, float(f + 1) / SAMPLE_FPS, next);
-        float cost = 0.f;
-        for (const counted_copy& c : counted)
-        {
-            const hud_pose_trail& trail = *c.trail;
-            const bool moving = trail.before.size() == n && trail.dt > EPS_S;
-            for (const u16 b : c.bones)
-            {
-                cost += cur[b].c.distance_to_sqr(trail.now[b]);
-                if (moving)
-                {
-                    Fvector v_new, v_now;
-                    v_new.sub(next[b].c, cur[b].c).mul(rate);
-                    v_now.sub(trail.now[b], trail.before[b]).div(trail.dt);
-                    cost += tau * tau * v_new.distance_to_sqr(v_now);
-                }
-            }
-        }
-        if (cost < best)
-            best = cost, best_frame = f;
-        if (!f)
-            first = cost;
-        cur.swap(next);
-    }
-
-    if (g_hud_cycle_match > 1)
-        Msg("* [hud-cycle] frame %u of %u, cost %.6f (frame 0: %.6f), %u copies", best_frame, count, best, first,
-            u32(counted.size()));
-    return float(best_frame) / SAMPLE_FPS;
-}
-} // namespace
 
 const player_hud_motion* player_hud_motion_container::find_motion(const shared_str& name) const
 {
@@ -299,27 +169,20 @@ void attachable_hud_item::set_bone_visible(const shared_str& bone_name, BOOL bVi
         m_model->LL_SetBoneVisible(bone_id, bVisibility, TRUE);
 }
 
-void attachable_hud_item::update(bool bForce)
+void attachable_hud_item::advance()
 {
-    if (bForce || m_upd_firedeps_frame != Device.dwFrame)
-    {
-        if (GamePersistent().GetHudTuner().is_active())
-            m_measures.update(m_attach_offset);
+    if (IKinematicsAnimated* animated = m_model->dcast_PKinematicsAnimated())
+        animated->UpdateTracks();
+}
 
-        m_parent->calc_transform(m_attach_place_idx, m_attach_offset, m_item_transform);
-        m_upd_firedeps_frame = Device.dwFrame;
-    }
-
-    if (IKinematicsAnimated* ka = m_model->dcast_PKinematicsAnimated())
-    {
-        ka->UpdateTracks();
-        // Reference order: the tracks just advanced, a pose published earlier this frame is
-        // stale - without the invalidation the attached item lags the hands it hangs on.
-        ka->dcast_PKinematics()->CalculateBones_Invalidate();
-        ka->dcast_PKinematics()->CalculateBones(TRUE);
-        if (m_monolithic)
-            m_trail.capture(*ka->dcast_PKinematics());
-    }
+void attachable_hud_item::pose()
+{
+    if (GamePersistent().GetHudTuner().is_active())
+        m_measures.update(m_attach_offset);
+    m_parent->calc_transform(m_attach_place_idx, m_attach_offset, m_item_transform);
+    m_model->CalculateBones(TRUE);
+    if (m_monolithic)
+        m_trail.capture(*m_model);
 }
 
 void attachable_hud_item::update_hud_additional(Fmatrix& trans)
@@ -371,7 +234,9 @@ void attachable_hud_item::lean_offset(float aim, Fmatrix& trans) const
 
 void attachable_hud_item::setup_firedeps(firedeps& fd)
 {
-    update(false);
+    m_parent->pose();
+    // A bone of the item may have been shown or hidden since.
+    m_model->CalculateBones(TRUE);
     // fire point&direction
     if (m_measures.m_prop_flags.test(hud_item_measures::e_fire_point))
     {
@@ -732,7 +597,7 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
         // length; a monolithic one is its own hands
         float start = 0.f;
         if (m_monolithic)
-            start = bMixIn ? match_cycle_start(*ka, M2, speed, {{m_model, &m_trail}}) : 0.f;
+            start = bMixIn ? match_cycle_start(*ka, M2, speed, m_trail, m_model->LL_GetBonesVisible()) : 0.f;
         else if (const CMotionDef* def2 = ka->LL_GetMotionDef(M2); def2 && !(def2->flags & esmStopAtEnd))
         {
             const u32 frames = ka->LL_MotionFrames(M2);
@@ -742,11 +607,9 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
         const u16 pc = ka->partitions().count();
         for (u16 pid = 0; pid < pc; ++pid)
         {
-            const BlendRef B = PlayHudCycle(*ka, pid, M2, bMixIn, speed, start);
+            const BlendRef B = play_hud_cycle(m_sect_name.c_str(), *ka, pid, M2, bMixIn, speed, start);
             R_ASSERT(B);
         }
-
-        m_model->CalculateBones_Invalidate();
     }
 
     R_ASSERT2(m_parent_hud_item, "parent hud item is NULL");
@@ -780,24 +643,27 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
 player_hud::~player_hud()
 {
     scene_item_release();
-
-    if (m_model)
-    {
-        IRenderVisual* v = m_model->dcast_RenderVisual();
-        GEnv.Render->model_Delete(v);
-    }
-
-    if (m_model_2)
-    {
-        IRenderVisual* v = m_model_2->dcast_RenderVisual();
-        GEnv.Render->model_Delete(v);
-    }
+    release_hands();
 
     for (auto& [name, item] : m_pool)
     {
         xr_delete(item);
     }
     m_pool.clear();
+}
+
+void player_hud::release_hands()
+{
+    for (IKinematicsAnimated* model : { m_hands.model(), m_hands.left_motions() })
+    {
+        if (model)
+        {
+            IRenderVisual* v = model->dcast_RenderVisual();
+            GEnv.Render->model_Delete(v);
+        }
+    }
+    m_hands = {};
+    m_ancors.clear();
 }
 
 void player_hud::load(const shared_str& player_hud_sect)
@@ -807,46 +673,24 @@ void player_hud::load(const shared_str& player_hud_sect)
 
     m_sect_name = player_hud_sect;
 
-    const bool b_reload = m_model != nullptr;
-    if (m_model)
+    const bool reloaded = bool(m_hands);
+    release_hands();
+    if (pSettings->section_exist(m_sect_name))
     {
-        IRenderVisual* v = m_model->dcast_RenderVisual();
-        GEnv.Render->model_Delete(v);
+        const shared_str& model_name = pSettings->r_string(m_sect_name, "visual");
+        fill_player_hud_extra_omf();
+        // Both are hands: the extra motion sets must reach the left hand's motions as well, or a scene's cycle exists on
+        // one hand only.
+        const auto create = [&]
+        { return smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str(), ModelUse::Hands)); };
+        IKinematicsAnimated* const model = create();
+        m_hands.take(model_name.c_str(), model, create());
+        R_ASSERT3(m_hands, "The hands have no motions", model_name.c_str());
+        load_ancors();
     }
+    else
+        Msg("! [hud] there is no section [%s], the player is left without hands", m_sect_name.c_str());
 
-    if (m_model_2)
-    {
-        IRenderVisual* v = m_model_2->dcast_RenderVisual();
-        GEnv.Render->model_Delete(v);
-        m_model_2 = nullptr;
-    }
-
-    if (!pSettings->section_exist(m_sect_name))
-    {
-        if (b_reload)
-        {
-            if (m_attached_items[1])
-                m_attached_items[1]->m_parent_hud_item->on_a_hud_attach();
-
-            if (m_attached_items[0])
-                m_attached_items[0]->m_parent_hud_item->on_a_hud_attach();
-        }
-
-        return;
-    }
-
-    const shared_str& model_name = pSettings->r_string(m_sect_name, "visual");
-    fill_player_hud_extra_omf();
-    // Both copies are hands: the extra motion sets must reach the left half as well, or a scene
-    // cycle exists on one hand only.
-    m_model = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str(), ModelUse::Hands));
-    m_model_2 = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str(), ModelUse::Hands));
-    // First-person cycles carry their own blend timing (a shot snaps in at once by design); the
-    // world's minimum blend time stretched every shot cycle into a crossfade shorter than itself.
-    if (m_model)
-        m_model->LL_KeepAuthoredBlends();
-    if (m_model_2)
-        m_model_2->LL_KeepAuthoredBlends();
     // A hands model change invalidates every cached motion id bound against the hands: the
     // scene cycles, and every item the pool is holding. The pool is keyed by section and lives
     // as long as the hud does, so without this an item met after the swap plays ids that index
@@ -857,55 +701,19 @@ void player_hud::load(const shared_str& player_hud_sect)
         // A section the pool refused (no visual on disk) is remembered as a null so it is
         // not looked for again.
         if (item)
-            item->rebind_hand_motions(m_model);
+            item->rebind_hand_motions(m_hands.model());
     }
 
-    // Same model, same bone and motion ids: a cycle found through one copy plays on the other.
-    // The clavicle name differs between rigs (l_clavicle, bip01_l_clavicle) - both are tried,
-    // and a miss is said out loud: without the hiding the arms double on screen.
-    if (m_model && m_model_2)
+    m_pose_due = true;
+    if (!reloaded && m_hands)
     {
-        const auto hide_arm = [&](IKinematicsAnimated* model, pcstr n1, pcstr n2, pcstr side)
-        {
-            IKinematics* k = model->dcast_PKinematics();
-            u16 id = k->LL_BoneID(n1);
-            if (id == BI_NONE)
-                id = k->LL_BoneID(n2);
-            if (id == BI_NONE)
-            {
-                Msg("! [hud-scene] hands [%s]: no %s clavicle bone (%s / %s), the arms will double",
-                    model_name.c_str(), side, n1, n2);
-                return;
-            }
-            k->LL_SetBoneVisible(id, FALSE, TRUE);
-        };
-        hide_arm(m_model, "l_clavicle", "bip01_l_clavicle", "left");
-        hide_arm(m_model_2, "r_clavicle", "bip01_r_clavicle", "right");
+        m_hands.model()->PlayCycle("hand_idle_doun");
+        m_hands.left_motions()->PlayCycle("hand_idle_doun");
     }
-
-    load_ancors();
-
-    if (!b_reload)
-    {
-        m_model->PlayCycle("hand_idle_doun");
-        if (m_model_2)
-            m_model_2->PlayCycle("hand_idle_doun");
-    }
-    else
-    {
-        if (m_attached_items[1])
-            m_attached_items[1]->m_parent_hud_item->on_a_hud_attach();
-
-        if (m_attached_items[0])
-            m_attached_items[0]->m_parent_hud_item->on_a_hud_attach();
-    }
-    m_model->dcast_PKinematics()->CalculateBones_Invalidate();
-    m_model->dcast_PKinematics()->CalculateBones(TRUE);
-    if (m_model_2)
-    {
-        m_model_2->dcast_PKinematics()->CalculateBones_Invalidate();
-        m_model_2->dcast_PKinematics()->CalculateBones(TRUE);
-    }
+    if (m_attached_items[1])
+        m_attached_items[1]->m_parent_hud_item->on_a_hud_attach();
+    if (m_attached_items[0])
+        m_attached_items[0]->m_parent_hud_item->on_a_hud_attach();
 
     // The scene's cycle was playing on the models just deleted.
     if (m_scene_on)
@@ -940,6 +748,7 @@ void player_hud::OnUIReset()
     }
     if (m_scene_on)
         read_scene_seat();
+    m_pose_due = true;
 }
 
 void player_hud::load_ancors()
@@ -949,7 +758,7 @@ void player_hud::load_ancors()
     {
         if (0 == strncmp(name.c_str(), "ancor_", sizeof("ancor_") - 1))
         {
-            m_ancors.emplace_back(m_model->dcast_PKinematics()->LL_BoneID(bone));
+            m_ancors.emplace_back(m_hands.model()->dcast_PKinematics()->LL_BoneID(bone));
         }
     }
 }
@@ -986,16 +795,14 @@ void player_hud::scene_parts(IRenderable& owner, SceneParts& hands) const
     if (!scene && !(item0 && item0->need_renderable()) && !(item1 && item1->need_renderable()))
         return;
 
-    if (m_model)
-        hands.add(owner, m_model->dcast_RenderVisual(), m_transform, ScenePart::Hands);
-    if (m_model_2)
-        hands.add(owner, m_model_2->dcast_RenderVisual(), m_transform_2, ScenePart::Hands);
+    if (m_hands)
+        hands.add(owner, m_hands.model()->dcast_RenderVisual(), m_hands.place(hud_hands::right), ScenePart::Hands);
 
     // A two-hand scene owns the hands whole: the weapon is put away logically but its hud item
     // stays attached, and drawing it would put the knife over the scene. A one-hand scene keeps
     // the weapon in the other hand, so it is drawn. need_renderable is not the test - it is
     // about the scope zoom, not about a holstered item.
-    if (!scene || m_scene_one_hand)
+    if (!scene || m_scene_plays != hud_hands::both)
     {
         for (const attachable_hud_item* item : { item0, item1 })
         {
@@ -1029,7 +836,7 @@ u32 player_hud::motion_length(const shared_str& anim_name, const shared_str& hud
 
 u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float speed, IKinematicsAnimated* itemModel) const
 {
-    IKinematicsAnimated* model = itemModel ? itemModel : m_model;
+    IKinematicsAnimated* model = itemModel ? itemModel : m_hands.model();
     md = model ? model->LL_GetMotionDef(M) : nullptr;
     // An id the model will not have. VERIFY is nothing in a release build, so this read of a
     // null definition was the crash a player sent in: an item that is not in the hands asks
@@ -1048,6 +855,14 @@ u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float sp
 void player_hud::update(const Fmatrix& cam_trans)
 {
     const Prof::Zone zone("hands");
+
+    // In slow, so the hand does not peck at the start; out fast, for it only has to return to the item.
+    if (m_scene_hand != hud_hands::none)
+        m_scene_seat_k += Device.fTimeDelta * g_hud_scene_seat_in;
+    else
+        m_scene_seat_k -= Device.fTimeDelta * g_hud_scene_seat_out;
+    clamp(m_scene_seat_k, 0.f, 1.f);
+
     Fmatrix trans = cam_trans;
     // only while the first-person hud is what is seen: in third person or a vehicle the actor's
     // shadow and everything else stay as they are
@@ -1064,183 +879,116 @@ void player_hud::update(const Fmatrix& cam_trans)
 
     update_inertion(trans);
 
-    attachable_hud_item* item0 = m_attached_items[0];
-    attachable_hud_item* item1 = m_attached_items[1];
-
-    // Each item's additions (sway, recoil) go to its own half: the weapon drives the right
-    // matrix, the left-hand item the left one. trans_b is the state before any addition - the
-    // hand a scene owns returns to it.
-    const Fmatrix trans_b = trans;
-    m_last_cam_trans = trans_b;
-    Fmatrix trans_2 = trans;
-
+    // Each item's additions (sway, recoil) go to its own hand; one item is held with both.
+    m_view = m_hand_view[hud_hands::right] = m_hand_view[hud_hands::left] = trans;
+    attachable_hud_item* const item0 = m_attached_items[0];
+    attachable_hud_item* const item1 = m_attached_items[1];
     if (item0)
-        item0->update_hud_additional(trans);
+        item0->update_hud_additional(m_hand_view[hud_hands::right]);
     if (item1)
-        item1->update_hud_additional(trans_2);
-
+        item1->update_hud_additional(m_hand_view[hud_hands::left]);
     if (item0 && !item1)
-        trans_2 = trans;
+        m_hand_view[hud_hands::left] = m_hand_view[hud_hands::right];
     else if (item1 && !item0)
-        trans = trans_2;
+        m_hand_view[hud_hands::right] = m_hand_view[hud_hands::left];
 
-    const bool monolithic = item0 && item0->m_monolithic || item1 && item1->m_monolithic;
-    if (!m_model || monolithic)
+    // The motions come to this moment before the items start the ones of this frame.
+    if (m_hands)
+        m_hands.advance();
+    if (m_scene_item_model)
+        m_scene_item_model->UpdateTracks();
+    for (attachable_hud_item* item : { item0, item1 })
     {
-        m_transform = trans;
-        m_transform_2 = trans_2;
+        if (item)
+            item->advance();
     }
-    else
-    {
-        Fvector m1pos = attach_pos(0), m2pos = attach_pos(1);
-        Fvector m1rot = attach_rot(0), m2rot = attach_rot(1);
-
-        const bool scene = scene_active();
-
-        if (scene && (m_scene_hand == 2 || (!item0 && !item1)))
-        {
-            // The scene owns both hands (or nothing is held): the seat is the scene's.
-            m1pos = m2pos = m_scene_hands_pos;
-            m1rot = m2rot = m_scene_hands_rot;
-            trans = trans_b;
-            trans_2 = trans_b;
-        }
-        else if (m_scene_seat_k > 0.f)
-        {
-            // One-hand scene: the owned hand slides to the scene seat, the other stays on its
-            // item. The factor itself is driven at the end of update.
-            const bool right = (m_scene_hand_seat == 0);
-            Fvector& hp = right ? m1pos : m2pos;
-            Fvector& hr = right ? m1rot : m2rot;
-            hp.lerp(hp, m_scene_hands_pos, m_scene_seat_k);
-            hr.lerp(hr, m_scene_hands_rot, m_scene_seat_k);
-
-            Fmatrix tb = trans_b;
-            if (right)
-            {
-                tb.inertion(trans, m_scene_seat_k);
-                trans = tb;
-            }
-            else
-            {
-                tb.inertion(trans_2, m_scene_seat_k);
-                trans_2 = tb;
-            }
-        }
-
-        m1rot.mul(PI / 180.f);
-        m_attach_offset.setHPB(m1rot.x, m1rot.y, m1rot.z);
-        m_attach_offset.translate_over(m1pos);
-
-        m2rot.mul(PI / 180.f);
-        m_attach_offset_2.setHPB(m2rot.x, m2rot.y, m2rot.z);
-        m_attach_offset_2.translate_over(m2pos);
-
-        m_transform.mul(trans, m_attach_offset);
-        m_transform_2.mul(trans_2, m_attach_offset_2);
-
-        m_model->UpdateTracks();
-        m_model->dcast_PKinematics()->CalculateBones_Invalidate();
-        m_model->dcast_PKinematics()->CalculateBones(TRUE);
-        m_trail.capture(*m_model->dcast_PKinematics());
-
-        if (m_model_2)
-        {
-            m_model_2->UpdateTracks();
-            m_model_2->dcast_PKinematics()->CalculateBones_Invalidate();
-            m_model_2->dcast_PKinematics()->CalculateBones(TRUE);
-            m_trail_2.capture(*m_model_2->dcast_PKinematics());
-        }
-    }
-
-    // The scene item moves here, once per frame, right after the hands: the grip bone is fresh.
-    // Not in render_hud - that runs once per context and the animation would run ahead.
-    if (m_scene_item_visual)
-    {
-        scene_item_calc_transform();
-
-        if (m_scene_item_model)
-        {
-            m_scene_item_model->UpdateTracks();
-            m_scene_item_model->dcast_PKinematics()->CalculateBones_Invalidate();
-            m_scene_item_model->dcast_PKinematics()->CalculateBones(TRUE);
-        }
-    }
-
-    if (item0)
-        item0->update(true);
-
-    if (item1)
-        item1->update(true);
+    m_pose_due = true;
 
     // A one-hand scene gives the hand back the moment its own cycle is over, without waiting
     // for the script's stop: between the two the hand hung in the last pose. The scene itself
     // (item, drawing) stays until the stop.
-    if (m_scene_hand != u8(-1) && m_scene_one_hand && m_scene_end && Device.dwTimeGlobal >= m_scene_end)
+    const bool cycle_over = m_scene_end && Device.dwTimeGlobal >= m_scene_end;
+    if (cycle_over && m_scene_hand != hud_hands::none && m_scene_plays != hud_hands::both)
     {
-        m_scene_hand = u8(-1);
+        m_scene_hand = hud_hands::none;
         for (attachable_hud_item* hi : m_attached_items)
         {
             if (hi && hi->m_parent_hud_item)
                 hi->m_parent_hud_item->PlayAnimIdle();
         }
     }
-
-    if (m_scene_hand != u8(-1))
-        m_scene_seat_k += Device.fTimeDelta * g_hud_scene_seat_in;
-    else
-        m_scene_seat_k -= Device.fTimeDelta * g_hud_scene_seat_out;
-
-    clamp(m_scene_seat_k, 0.f, 1.f);
 }
 
-// Right copy: partitions 0 and 2 (partition 1 is its hidden left arm). Left copy: 0, 1 and 2.
-// The ownership lock: while a scene holds a hand, an item's cycle skips that copy - with one
-// model the root partition went to whoever played last, and the weapon's idle overrode the scene.
-void player_hud::play_blend(u16 pid, const MotionID& M, BOOL bMixIn, float speed, bool script_anim, float start_time)
+void player_hud::pose()
 {
-    switch (pid)
+    if (!m_pose_due)
+        return;
+    const Prof::Zone zone("hands' pose");
+    m_pose_due = false;
+
+    const attachable_hud_item* item0 = m_attached_items[0];
+    const attachable_hud_item* item1 = m_attached_items[1];
+    const bool monolithic = item0 && item0->m_monolithic || item1 && item1->m_monolithic;
+    if (!m_hands || monolithic)
+        m_hands.stand(m_hand_view[hud_hands::right], m_hand_view[hud_hands::left]);
+    else
     {
-    case 0: // both hands
-    {
-        if (!script_anim && m_scene_hand == 2)
-            return;
-        // Down without the scene flag: each half checks its own lock, otherwise a two-hand scene
-        // would unlock a hand another scene owns.
-        play_blend(1, M, bMixIn, speed, false, start_time);
-        play_blend(2, M, bMixIn, speed, false, start_time);
-        break;
+        m_hands.stand(hand_place(hud_hands::right), hand_place(hud_hands::left));
+        m_hands.pose();
     }
-    case 1: // left
+
+    // What hangs on the hands comes after them.
+    if (m_scene_item_visual)
     {
-        if (!script_anim && m_scene_hand == 1)
-            return;
-        if (!m_model_2)
-            return;
-        const u16 pc = m_model_2->partitions().count();
-        for (u16 i = 0; i < pc; ++i)
-            PlayHudCycle(*m_model_2, i, M, bMixIn, speed, start_time);
-        m_model_2->dcast_PKinematics()->CalculateBones_Invalidate();
-        break;
+        scene_item_calc_transform();
+        if (m_scene_item_model)
+            m_scene_item_model->dcast_PKinematics()->CalculateBones(TRUE);
     }
-    case 2: // right
+    for (attachable_hud_item* item : m_attached_items)
     {
-        if (!script_anim && m_scene_hand == 0)
-            return;
-        if (!m_model)
-            return;
-        const u16 pc = m_model->partitions().count();
-        for (u16 i = 0; i < pc; ++i)
-        {
-            if (i == 1)
-                continue;
-            PlayHudCycle(*m_model, i, M, bMixIn, speed, start_time);
-        }
-        m_model->dcast_PKinematics()->CalculateBones_Invalidate();
-        break;
+        if (item)
+            item->pose();
     }
-    default:
-        break;
+}
+
+// Where the space of a hand stands: the view as the hand's item has moved it, and the seat its section gives.
+Fmatrix player_hud::hand_place(u8 hand) const
+{
+    Fvector pos = attach_pos(hand), rot = attach_rot(hand);
+    Fmatrix view = m_hand_view[hand];
+    if (scene_active() && (m_scene_hand == hud_hands::both || (!m_attached_items[0] && !m_attached_items[1])))
+    {
+        // The scene owns both hands (or nothing is held): the seat is the scene's.
+        pos = m_scene_hands_pos;
+        rot = m_scene_hands_rot;
+        view = m_view;
+    }
+    else if (m_scene_seat_k > 0.f && hand == (m_scene_plays == hud_hands::right ? hud_hands::right : hud_hands::left))
+    {
+        // One-hand scene: the hand it plays on slides to the scene's seat, the other stays on its item.
+        pos.lerp(pos, m_scene_hands_pos, m_scene_seat_k);
+        rot.lerp(rot, m_scene_hands_rot, m_scene_seat_k);
+        view = m_view;
+        view.inertion(m_hand_view[hand], m_scene_seat_k);
+    }
+
+    rot.mul(PI / 180.f);
+    Fmatrix seat, place;
+    seat.setHPB(rot.x, rot.y, rot.z);
+    seat.translate_over(pos);
+    place.mul(view, seat);
+    return place;
+}
+
+// A hand a scene plays on is not the items' to take.
+void player_hud::play_on_hands(u8 hand, const MotionID& motion, bool mix, float speed, float start)
+{
+    for (const u8 one : { hud_hands::left, hud_hands::right })
+    {
+        const bool asked = hand == hud_hands::both || hand == one;
+        const bool taken = m_scene_hand == hud_hands::both || m_scene_hand == one;
+        if (asked && !taken)
+            m_hands.play(one, motion, mix, speed, start);
     }
 }
 
@@ -1250,7 +998,7 @@ player_hud_motion_container& player_hud::scene_motions(const shared_str& sect)
     if (it == m_scene_motions.end())
     {
         player_hud_motion_container container;
-        container.load(m_model, sect);
+        container.load(m_hands.model(), sect);
         it = m_scene_motions.emplace(sect, std::move(container)).first;
     }
     return it->second;
@@ -1258,7 +1006,7 @@ player_hud_motion_container& player_hud::scene_motions(const shared_str& sect)
 
 u32 player_hud::scene_motion_length(pcstr section, pcstr anim, float speed)
 {
-    if (!m_model || !section || !anim)
+    if (!m_hands || !section || !anim)
         return 0;
 
     const shared_str sect(section);
@@ -1275,9 +1023,6 @@ u32 player_hud::scene_motion_length(pcstr section, pcstr anim, float speed)
 
 void player_hud::scene_item_calc_transform()
 {
-    if (!m_scene_item_visual)
-        return;
-
     // The seat matrix is rebuilt every frame so the console corrections lie on top of the
     // section values while tuning.
     {
@@ -1301,69 +1046,15 @@ void player_hud::scene_item_calc_transform()
 
     if (m_scene_item_attached)
     {
-        // The item hangs on the same half as the playing hand, or it would follow the right
-        // matrix while the hand lives on the left. lh_lead_gun asks for the weapon grip
-        // (anchor 0, the right half) whatever hand plays.
+        // The item hangs on the hand that plays. lh_lead_gun asks for the weapon grip
+        // (anchor 0, the right hand) whatever hand plays.
         const u16 idx = m_scene_item_lead_gun ? u16(0) : m_scene_item_attach;
-        const bool left = !m_scene_item_lead_gun && (m_scene_hand == 1) && m_model_2;
-        IKinematicsAnimated* model = left ? m_model_2 : m_model;
-        const Fmatrix& base = left ? m_transform_2 : m_transform;
-
-        IKinematics* k = model ? model->dcast_PKinematics() : nullptr;
-        if (k && idx < m_ancors.size())
-        {
-            const Fmatrix ancor = k->LL_GetTransform(m_ancors[idx]);
-            m_scene_item_transform.mul(base, ancor);
-            m_scene_item_transform.mulB_43(m_scene_item_offset);
-        }
-        else
-            m_scene_item_transform.mul(base, m_scene_item_offset);
+        const u8 hand = !m_scene_item_lead_gun && m_scene_hand == hud_hands::left ? hud_hands::left : hud_hands::right;
+        const bool anchored = m_hands && idx < m_ancors.size();
+        m_scene_item_transform.mul(anchored ? m_hands.bone_place(hand, m_ancors[idx]) : m_hands.place(hand), m_scene_item_offset);
     }
     else
-        m_scene_item_transform.mul(m_transform, m_scene_item_offset);
-}
-
-// A scene is started from a script, and the script phase of the frame runs AFTER the hud update
-// of that frame: the frame a scene starts on used to be drawn with the seat of the weapon just
-// put away, an item matrix left from the previous scene and bones nobody recalculated after the
-// new cycle was laid on - one frame of a pose out of nowhere before the animation began. Doing
-// the update's scene work here, once, makes that frame the first frame of the animation.
-void player_hud::scene_first_frame()
-{
-    if (!m_model)
-        return;
-
-    // A two-hand scene takes the seat at once (the update does the same); a one-hand seat
-    // slides in over the next frames and must not be snapped here.
-    if (m_scene_hand == 2)
-    {
-        Fvector ypr = m_scene_hands_rot;
-        ypr.mul(PI / 180.f);
-        m_attach_offset.setHPB(ypr.x, ypr.y, ypr.z);
-        m_attach_offset.translate_over(m_scene_hands_pos);
-        m_attach_offset_2 = m_attach_offset;
-        m_transform.mul(m_last_cam_trans, m_attach_offset);
-        m_transform_2.mul(m_last_cam_trans, m_attach_offset_2);
-    }
-
-    // The cycles were laid on above and the bones only invalidated: without the recalculation
-    // the halves are drawn from whatever the pose was. UpdateTracks is not called on purpose -
-    // the blends stand at the start of the cycle and the frame update advances them.
-    m_model->dcast_PKinematics()->CalculateBones_Invalidate();
-    m_model->dcast_PKinematics()->CalculateBones(TRUE);
-    if (m_model_2)
-    {
-        m_model_2->dcast_PKinematics()->CalculateBones_Invalidate();
-        m_model_2->dcast_PKinematics()->CalculateBones(TRUE);
-    }
-
-    // The item's matrix hangs on the grip bone just recalculated, so this order, not the other.
-    scene_item_calc_transform();
-    if (m_scene_item_model)
-    {
-        m_scene_item_model->dcast_PKinematics()->CalculateBones_Invalidate();
-        m_scene_item_model->dcast_PKinematics()->CalculateBones(TRUE);
-    }
+        m_scene_item_transform.mul(m_hands.place(hud_hands::right), m_scene_item_offset);
 }
 
 // Is the visual this hud section names actually on disk? The model pool answers a miss with
@@ -1419,7 +1110,7 @@ void player_hud::read_scene_seat()
 
 u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, float speed, u32 target_ms, u32 start_ms)
 {
-    if (!m_model || !section || !anim)
+    if (!m_hands || !section || !anim)
         return 0;
 
     const shared_str sect = section;
@@ -1508,20 +1199,15 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
 
             const u16 pc = m_scene_item_model->partitions().count();
             for (u16 pid = 0; pid < pc; ++pid)
-                PlayHudCycle(*m_scene_item_model, pid, mid, mix_in ? TRUE : FALSE, eff_speed, start_ms * 0.001f);
-            m_scene_item_model->dcast_PKinematics()->CalculateBones_Invalidate();
+                play_hud_cycle(section, *m_scene_item_model, pid, mid, mix_in, eff_speed, start_ms * 0.001f);
         }
         else if (m_scene_item_model)
             Msg("! [hud-scene] item [%s] has neither cycle [%s] nor idle", pSettings->r_string(sect, "item_visual"),
                 item_anim.c_str());
     }
 
-    // hand: 0 right, 1 left, 2 both. A one-hand scene lays its cycle on its hand only; the other
-    // keeps holding and drawing the weapon (render_hud, the seat, play_blend all read this).
-    m_scene_one_hand = (hand != 2);
-    m_scene_hand = hand;
-    m_scene_hand_seat = (hand == 0) ? u8(0) : u8(1);
-    const u16 part = (hand == 2) ? u16(0) : (hand == 0 ? u16(2) : u16(1));
+    // A one-hand scene lays its cycle on its hand only; the other keeps holding and drawing the item.
+    m_scene_hand = m_scene_plays = hand == 0 ? hud_hands::right : hand == 2 ? hud_hands::both : hud_hands::left;
 
     if (g_hud_scene_dbg)
         Msg("~ [hud-scene] play: section [%s], cycle [%s] -> motion [%s], hand %u, target %u ms, attached [%s] + [%s]",
@@ -1530,7 +1216,7 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
             m_attached_items[1] ? m_attached_items[1]->m_sect_name.c_str() : "-");
 
     const CMotionDef* md = nullptr;
-    play_blend(part, M.mid, mix_in ? TRUE : FALSE, eff_speed, true, start_ms * 0.001f);
+    m_hands.play(m_scene_plays, M.mid, mix_in, eff_speed, start_ms * 0.001f);
     const u32 length = motion_length(M.mid, md, eff_speed, nullptr);
 
     // Started part way in, so what is left of it is that much shorter.
@@ -1544,11 +1230,9 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
     m_scene_id = m_scene_serial;
     m_scene_anim = anim;
     m_scene_motion = M.name;
-    m_scene_part = part;
     m_scene_speed = eff_speed;
     m_scene_started = Device.dwTimeGlobal - start_ms;
-
-    scene_first_frame();
+    m_pose_due = true;
 
     return length;
 }
@@ -1570,21 +1254,21 @@ void player_hud::scene_stop()
     scene_item_release();
 
     // Both hands get their idle back, not only the right one. A scene's cycle owns the
-    // partition it sits on and play_blend refuses an item's own cycle while it does, so
+    // hand it plays on and play_on_hands refuses an item's own cycle while it does, so
     // nothing replays by itself. The weapon comes back anyway - the scripts that run a
     // two-hand scene end it with restore_weapon - but the item in the LEFT hand has no such
     // path: after the backpack scene a lamp stayed unanimated and undrawn while its light
     // went on burning, and only walking brought it back. The scene lets go of the hands first:
-    // replayed under its lock, the idle was refused by that same play_blend, and a glowstick drawn
+    // replayed under its lock, the idle was refused by that same play_on_hands, and a glowstick drawn
     // while the inventory held the backpack stayed out of sight with its light on. Only an item at
     // rest: one halfway through its draw or holster keeps that cycle's clock, which is what moves its
     // state on - an idle laid over it (the glowstick's is a one-frame pose, no clock at all) left a
     // glowstick shown by the eating scene "showing" for good, and the backpack waited on it forever.
-    m_scene_one_hand = false;
-    m_scene_hand = u8(-1);
+    m_scene_hand = hud_hands::none;
     m_scene_on = false;
     m_scene_end = 0;
     m_scene_id = 0;
+    m_pose_due = true;
     for (attachable_hud_item* hi : m_attached_items)
     {
         if (hi && hi->m_parent_hud_item && hi->m_parent_hud_item->GetState() == CHUDState::eIdle)
@@ -1619,7 +1303,7 @@ bool player_hud::scene_hold(u32 id)
 
 void player_hud::scene_rebind()
 {
-    const player_hud_motion* motion = m_model ? scene_motions(m_scene_sect).find_motion(m_scene_anim) : nullptr;
+    const player_hud_motion* motion = m_hands ? scene_motions(m_scene_sect).find_motion(m_scene_anim) : nullptr;
     if (!motion || motion->m_animations.empty())
     {
         // Hands of another rig (the 3D PDA's) know nothing of the cycle. Left standing, the scene
@@ -1642,8 +1326,8 @@ void player_hud::scene_rebind()
     }
     // Laid where it left off: an outfit changed under a scene (the backpack held while a suit is
     // put on in the inventory) goes on without a jump.
-    play_blend(m_scene_part, M->mid, FALSE, m_scene_speed, true, float(Device.dwTimeGlobal - m_scene_started) * 0.001f);
-    scene_first_frame();
+    m_hands.play(m_scene_plays, M->mid, false, m_scene_speed, float(Device.dwTimeGlobal - m_scene_started) * 0.001f);
+    m_pose_due = true;
 }
 
 bool player_hud::scene_active() const
@@ -1661,25 +1345,19 @@ bool player_hud::scene_active() const
 u32 player_hud::anim_play(u16 part, const MotionID& M, BOOL bMixIn, const CMotionDef*& md, float speed, IKinematicsAnimated* itemModel)
 {
     m_cycle_start = 0.f;
-    if (!itemModel && m_model)
+    // A cycle after a cycle starts where its pose meets the hands of this moment.
+    if (bMixIn)
+        pose();
+    if (!itemModel && m_hands)
     {
-        // One item drives BOTH hands (it is held with two). Two items - each its own half.
-        const u16 pid = (attached_item(0) && attached_item(1)) ? ((part == 0) ? u16(2) : u16(1)) : u16(0);
-        // A cycle after a cycle starts where its pose meets the hands. Matched on the left copy,
-        // which plays it on every partition; the right one has the other arm hidden.
+        // One item drives BOTH hands (it is held with two). Two items - each its own hand.
+        const bool two_items = attached_item(0) && attached_item(1);
+        const u8 hand = !two_items ? hud_hands::both : part == 0 ? hud_hands::right : hud_hands::left;
         if (bMixIn)
-        {
-            IKinematics* right = m_model->dcast_PKinematics();
-            IKinematics* left = m_model_2 ? m_model_2->dcast_PKinematics() : nullptr;
-            if (pid == 0)
-                m_cycle_start = match_cycle_start(*m_model, M, speed, {{right, &m_trail}, {left, &m_trail_2}});
-            else if (pid == 1 && m_model_2)
-                m_cycle_start = match_cycle_start(*m_model_2, M, speed, {{left, &m_trail_2}});
-            else
-                m_cycle_start = match_cycle_start(*m_model, M, speed, {{right, &m_trail}});
-        }
-        play_blend(pid, M, bMixIn, speed, false, m_cycle_start);
+            m_cycle_start = m_hands.cycle_start(hand, M, speed);
+        play_on_hands(hand, M, bMixIn, speed, m_cycle_start);
     }
+    m_pose_due = true;
 
     return motion_length(M, md, speed, itemModel);
 }
@@ -1728,8 +1406,6 @@ void player_hud::update_inertion(Fmatrix& trans)
 
 attachable_hud_item* player_hud::create_hud_item(const shared_str& sect)
 {
-    current_player_hud_sect = sect;
-
     const auto it = m_pool.find(sect);
     if (it != m_pool.end())
         return it->second;
@@ -1744,7 +1420,7 @@ attachable_hud_item* player_hud::create_hud_item(const shared_str& sect)
         return nullptr;
     }
 
-    attachable_hud_item* item = xr_new<attachable_hud_item>(this, sect, m_model);
+    attachable_hud_item* item = xr_new<attachable_hud_item>(this, sect, m_hands.model());
     m_pool.emplace(sect, item);
     return item;
 }
@@ -1775,6 +1451,7 @@ void player_hud::attach_item(CHudItem* item)
         pi->m_parent_hud_item = item;
         pi->reload_measures();
         pi->m_obstacle.reset();
+        m_pose_due = true;
 
         if (item_idx == 0 && m_attached_items[1])
             m_attached_items[1]->m_parent_hud_item->CheckCompatibility(item);
@@ -1782,17 +1459,6 @@ void player_hud::attach_item(CHudItem* item)
         item->on_a_hud_attach();
     }
     pi->m_parent_hud_item = item;
-}
-
-// Another part of the hands goes along with a motion that plays, from the moment it is at.
-static void play_along(IKinematicsAnimated& model, const u16 part, const MotionID id, const BlendRef& motion)
-{
-    const BlendRef along = model.PlayCycle(part, id, TRUE);
-    if (!along || !motion)
-        return;
-    const u16 of = along->bone_or_part;
-    *along = *motion;
-    along->bone_or_part = of;
 }
 
 void player_hud::detach_item_idx(u16 idx)
@@ -1805,32 +1471,14 @@ void player_hud::detach_item_idx(u16 idx)
     m_attached_items[idx]->m_parent_hud_item = nullptr;
     m_attached_items[idx] = nullptr;
 
+    m_pose_due = true;
+
     if (idx == 1 && attached_item(0))
     {
-        u16 part_idR = m_model->partitions().part_id("right_hand");
-        u32 bc = m_model->LL_PartBlendsCount(part_idR);
-        for (u32 bidx = 0; bidx < bc; ++bidx)
-        {
-            const BlendRef BR = m_model->LL_PartBlend(part_idR, bidx);
-            if (!BR)
-                continue;
-
-            const MotionID M = BR->motionID;
-
-            u16 pc = m_model->partitions().count();
-            for (u16 pid = 0; pid < pc; ++pid)
-                if (pid != part_idR)
-                    play_along(*m_model, pid, M, BR);
-
-            // The left copy follows the weapon too, at the same point of the cycle: otherwise
-            // it keeps the detached item's last pose until the weapon's next cycle.
-            if (m_model_2 && BR)
-            {
-                const u16 pc2 = m_model_2->partitions().count();
-                for (u16 pid = 0; pid < pc2; ++pid)
-                    play_along(*m_model_2, pid, M, BR);
-            }
-        }
+        // The left hand joins the weapon at the same point of its cycle: otherwise it keeps the
+        // detached item's last pose until the weapon's next cycle.
+        if (m_hands)
+            m_hands.follow_right();
     }
     else if (idx == 0 && attached_item(1))
     {
@@ -1857,24 +1505,12 @@ void player_hud::detach_item(CHudItem* item)
 
 void player_hud::calc_transform(u16 attach_slot_idx, const Fmatrix& offset, Fmatrix& result) const
 {
-    // An item is placed from ITS half: anchor 0 lives on the right copy, anchor 1 on the left.
-    const bool left = (attach_slot_idx != 0) && (m_model_2 != nullptr);
-    IKinematicsAnimated* model = left ? m_model_2 : m_model;
-    const Fmatrix& base = left ? m_transform_2 : m_transform;
-
+    // An item is placed from ITS hand: anchor 0 is on the right one, anchor 1 on the left.
+    const u8 hand = attach_slot_idx ? hud_hands::left : hud_hands::right;
     const attachable_hud_item* item = m_attached_items[attach_slot_idx];
-    if (item && !item->m_monolithic && model && attach_slot_idx < m_ancors.size())
-    {
-        IKinematics* k = model->dcast_PKinematics();
-        const Fmatrix ancor_m = k->LL_GetTransform(m_ancors[attach_slot_idx]);
-        result.mul(base, ancor_m);
-        result.mulB_43(offset);
-    }
-    else
-    {
-        result.mul(base, offset);
-        VERIFY(!fis_zero(DET(result)));
-    }
+    const bool anchored = item && !item->m_monolithic && m_hands && attach_slot_idx < m_ancors.size();
+    result.mul(anchored ? m_hands.bone_place(hand, m_ancors[attach_slot_idx]) : m_hands.place(hand), offset);
+    VERIFY(!fis_zero(DET(result)));
 }
 
 bool player_hud::inertion_allowed() const

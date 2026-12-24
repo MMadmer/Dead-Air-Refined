@@ -154,11 +154,11 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Camera: last look", "Camera: player", "Camera: surface contacts", "Camera: light fixtures", "Camera: listener",
         "Interface: level", "Interface: main menu", "Interface: game interface", "Interface: windows", "Interface: loading screen",
         "Interface: editor", "Interface: view", "Interface: particles",
-        "Pose: poses",
+        "Pose: hands", "Pose: poses",
         "Render: picture",
         "Beside: sight", "Beside: creatures", "Beside: bullets", "Beside: level sounds",
         "Beside: network", "Beside: sound",
-        "End: scripts' memory", "End: frame bench", "End: late motion ends",
+        "End: paths", "End: air", "End: scripts' memory", "End: frame bench", "End: late motion ends",
     };
     const std::span<const Schedule::Entry> entries = schedule.entries();
     CHECK(entries.size() == std::size(expected), "%zu", entries.size());

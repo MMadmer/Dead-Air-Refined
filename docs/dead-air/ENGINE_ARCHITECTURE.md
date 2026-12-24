@@ -123,9 +123,9 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
-| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the first-person hands, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
-| Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
+| Pose | the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
 | End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
@@ -457,6 +457,16 @@ in the time the files and `[animation_blend]` give. When that is interrupted, th
 part is one pose and one cycle, however often it changes its mind. The old cycles are kept with their clocks until they
 would have faded away, for those who wait for it. The hands of the player are the exception (`LL_KeepAuthoredBlends`):
 their cycles are made to go on together.
+
+**The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
+moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;
+the system "hands" at the start of the phase Pose places and poses them, then what hangs on them: the item of a scene, the
+items in the hands. Who needs a place earlier in the frame (a muzzle, the light of a device, the screen of the PDA) asks
+the same function, and the work is done then instead; it is done again only if something changed after that. Each hand has
+motions and a space of its own: the trunk, the right arm and the grip of a weapon are the right hand's, the left arm plays
+the left hand's motions, and its shoulder is held by a layer where the motions of the left hand have it. A second instance
+of the model plays those and answers for single bones; it is neither posed whole nor drawn. The shadow of the player and
+his body in the world are the model of the actor and follow its pose: the hands have no part in them.
 
 **A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
 solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
