@@ -146,9 +146,14 @@ bool PlayerMovement::AskRoll(float time)
     return m_rolls = true;
 }
 
+bool PlayerMovement::MayClimb() const
+{
+    return (in_mode(m_mode) & (loose_modes | in_mode(MoveMode::Ladder))) && !m_rolls;
+}
+
 bool PlayerMovement::AskClimb()
 {
-    if (!(in_mode(m_mode) & (loose_modes | in_mode(MoveMode::Ladder))) || m_rolls)
+    if (!MayClimb())
         return false;
     KeepClimbing();
     return m_climbs = true;
@@ -295,10 +300,14 @@ u32 PlayerMovement::Settle(
     u32 wish, const MoveSense& sense, const MoveContact& contact, StanceBody& body, float dt)
 {
     u32 news = Follow(sense);
-    if (m_mode == MoveMode::Climb && Crouches() && body.Take(Stance::Upright))
-        m_stance = Stance::Upright;
     if (!(in_mode(m_mode) & walking_modes))
+    {
+        if (m_mode == MoveMode::Climb && Crouches() && body.Take(Stance::Upright))
+            m_stance = Stance::Upright;
+        if (!(wish & mcJump))
+            m_jump_spent = false;
         return news;
+    }
 
     const bool rolls = m_mode == MoveMode::Roll;
     if (rolls)

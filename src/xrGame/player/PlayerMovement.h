@@ -122,6 +122,7 @@ public:
     // False where it cannot begin.
     bool AskRoll(float time);
     bool AskClimb();
+    bool MayClimb() const;
     // A path that places the body no more has let go of it.
     void KeepClimbing() { m_climb_left = climb_patience; }
     void EndClimb() { m_climbs = false; }

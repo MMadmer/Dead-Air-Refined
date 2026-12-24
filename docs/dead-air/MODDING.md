@@ -2872,6 +2872,19 @@ described in [`ANIMATIONS.md`](ANIMATIONS.md). What a mod can plug into:
   scene that lasts as long as a window, not a fixed length - and `game.scene_active()` says
   whether one is standing, which is the only way a fresh session can tell that a held scene
   outlived the script state that put it there.
+- **Climbing over a ledge**: `ledge_search()` makes a search, `search:find(db.actor)` says whether there is a ledge before
+  the actor. What is looked for is set beforehand: `lowest` (1.4) and `highest` (2.53) above the feet, `depth` (1.3) along
+  the view in `steps` (15) rays, `headroom` (1.7) above the top, `by_gaze` (true: no higher than the actor looks), `wide`
+  (true: a thin rim before a step is no ledge). The answer: `top`, `normal`, `wall` (the last free point before the wall),
+  `pass` (the point over the edge the way up goes through), `height` (of the top above the feet); without one `miss` says
+  why: `no point`, `no room` (a ceiling, or a top that holds nobody, such as leaves or water), `path blocked`, `busy` (the
+  actor rolls, sits, flies through walls or is dead). Copy the vectors: the next search writes over them.
+  `db.actor:begin_climb()` takes the body from the physics, `climb_to(pos)` places its feet and has to be called every
+  update, `end_climb(pos)` puts it onto the top and gives it back, `end_climb()` lets go of it where it is, and
+  `is_climbing()` says whether it is being carried. Each of the first three answers false when the actor cannot climb or
+  does not climb any more (he died, took a seat, or was not placed for half a second): the scene then gives back the camera,
+  the hands and the input without a landing. `set_actor_position(pos, true)` in a loop still works as it did, but the body
+  falls and lands between two calls.
 - **Intent hooks**: `_G.da_register_before_item_use(function(npc, item, flags) ... end)` sees
   every use before it happens (`flags.ret_value = false` cancels it); `_G.da_before_inventory`
   and `_G.da_before_wear` are single functions - wrap the existing one if you replace it. The

@@ -73,6 +73,7 @@ class SndShockEffector;
 class CActorFollowerMngr;
 
 struct CameraRecoil;
+struct LedgeSearch;
 class CCameraShotEffector;
 class CActorInputHandler;
 
@@ -466,11 +467,23 @@ public:
     [[nodiscard]]
     u32 GetWishfulBodyState() const;
 
+    // The ledge before him.
+    bool FindLedge(LedgeSearch& search);
+    // Whoever begins a climb places the body until its end; one that forgets it lets him fall after half a second. False:
+    // he cannot climb now, or does not any more.
+    bool BeginClimb();
+    bool ClimbTo(const Fvector& feet);
+    bool EndClimb();
+    bool EndClimb(const Fvector& feet);
+    bool IsClimbing() const { return m_movement.Climbs(); }
+
 protected:
     PlayerMovement m_movement;
 
     MoveSense SenseMovement(u32 wish);
     GaitLoad Burden(u32 state) const;
+    // The view he walks by: the free one looks round without him.
+    CCameraBase& LookCamera() { return *(eacFreeLook == cam_active ? cam_FirstEye() : cam_Active()); }
     BodyFrame WalkFrame();
     void AnswerMovement(u32 news);
     // The view gives a start with the first step of a new way.

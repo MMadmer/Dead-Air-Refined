@@ -112,7 +112,7 @@ BodyFrame CActor::WalkFrame()
 {
     BodyFrame frame;
     frame.position.set(Position());
-    frame.forward.setHP((eacFreeLook == cam_active ? cam_FirstEye() : cam_Active())->GetWorldYaw(), 0.f);
+    frame.forward.setHP(LookCamera().GetWorldYaw(), 0.f);
     return frame;
 }
 
@@ -318,17 +318,8 @@ bool CActor::g_LadderOrient()
 // ****************************** Update actor orientation according to camera orientation
 void CActor::LookWithCamera()
 {
-    // capture camera into torso (only for FirstEye & LookAt cameras)
-    if (eacFreeLook != cam_active)
-    {
-        r_torso.yaw = cam_Active()->GetWorldYaw();
-        r_torso.pitch = cam_Active()->GetWorldPitch();
-    }
-    else
-    {
-        r_torso.yaw = cam_FirstEye()->GetWorldYaw();
-        r_torso.pitch = cam_FirstEye()->GetWorldPitch();
-    }
+    r_torso.yaw = LookCamera().GetWorldYaw();
+    r_torso.pitch = LookCamera().GetWorldPitch();
 
     unaffected_r_torso.yaw = r_torso.yaw;
     unaffected_r_torso.pitch = r_torso.pitch;
