@@ -4,6 +4,8 @@
 #include "SoundRender_Environment.h"
 #include "SoundRules.h"
 
+#include "xrCore/Text/CodePage.h"
+
 u32 snd_device_id = 0;
 u32 psSoundRange = 0;
 
@@ -15,23 +17,6 @@ constexpr pcstr SYSTEM_DEVICE = "system_default";
 constexpr pcstr MIX_CONFIG = "dead_air_x64_sound_mix.ltx";
 constexpr pcstr RULES_CONFIG = "dead_air_x64_sound_rules.ltx";
 
-// A character in the code page of the game's texts (Windows-1251), 0 when it has none.
-char menu_char(u32 code)
-{
-    constexpr std::pair<u16, u8> others[] = {
-        { 0x401, 0xa8 }, { 0x451, 0xb8 }, { 0x404, 0xaa }, { 0x454, 0xba }, { 0x406, 0xb2 }, { 0x456, 0xb3 },
-        { 0x407, 0xaf }, { 0x457, 0xbf }, { 0x490, 0xa5 }, { 0x491, 0xb4 }, { 0x40e, 0xa1 }, { 0x45e, 0xa2 },
-        { 0x2013, 0x96 }, { 0x2014, 0x97 }, { 0x2019, 0x92 }, { 0x2116, 0xb9 }, { 0x2122, 0x99 },
-        { 0xa9, 0xa9 }, { 0xab, 0xab }, { 0xae, 0xae }, { 0xb0, 0xb0 }, { 0xbb, 0xbb },
-    };
-    if (code >= 0x20 && code < 0x7f)
-        return char(code);
-    if (code >= 0x410 && code < 0x450)
-        return char(code - 0x410 + 0xc0);
-    const auto it = std::ranges::find(others, code, &std::pair<u16, u8>::first);
-    return it == std::end(others) ? 0 : char(it->second);
-}
-
 // The device's name (UTF-8) as the menu can show it. One in a script the code page lacks, such as
 // "扬声器 (Realtek(R) Audio)", keeps its Latin part.
 xr_string menu_name(std::string_view utf8)
@@ -41,16 +26,18 @@ xr_string menu_name(std::string_view utf8)
         utf8.remove_prefix(prefix.size());
 
     xr_string name;
-    for (size_t i = 0; i < utf8.size();)
+    for (size_t at = 0; at < utf8.size();)
     {
-        const u8 lead = u8(utf8[i++]);
-        const u32 more = lead < 0x80 ? 0 : lead < 0xe0 ? 1 : lead < 0xf0 ? 2 : 3;
-        u32 code = more ? lead & (0x3f >> more) : lead;
-        for (u32 k = 0; k < more && i < utf8.size(); ++k)
-            code = code << 6 | (u8(utf8[i++]) & 0x3f);
-        const char c = menu_char(code);
+        const char32_t character = NextUtf8(utf8, at);
+        if (character == NotUtf8)
+        {
+            ++at;
+            continue;
+        }
         // What a dropped script leaves behind: runs of spaces, and brackets around the rest.
-        if (c && (c != ' ' || (!name.empty() && name.back() != ' ')))
+        char c;
+        if (character >= ' ' && ByteOf(character, CodePage::Cyrillic, c) &&
+            (c != ' ' || (!name.empty() && name.back() != ' ')))
             name += c;
     }
     while (!name.empty() && name.back() == ' ')

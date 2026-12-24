@@ -302,8 +302,12 @@ public:
 
     // From any thread: whether there is a sound of that name, or one that stands in for it.
     [[nodiscard]] virtual bool exists(pcstr name) const = 0;
-    // From any thread: the sound of that name will be created in a moment, what there is to know of it is read now.
-    virtual void prepare(pcstr name) = 0;
+    // From any thread: those there are of `name` itself and of `name` with a number after it, from 0 up to `count`, in
+    // this order.
+    [[nodiscard]] virtual xr_vector<xr_string> series(pcstr name, u32 count) const = 0;
+    // From any thread: the sound of that name will be created in a moment, what there is to know of it is read now. The
+    // path of its file; nullptr when nothing will play.
+    virtual pcstr prepare(pcstr name) = 0;
 
     // Before anything plays. Without them every sound is nobody's.
     virtual void set_owners(const SoundOwners& owners) = 0;

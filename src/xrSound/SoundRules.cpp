@@ -179,6 +179,16 @@ SoundRules::Cut SoundRules::cut(pcstr sound) const
     return line ? line->second : Cut();
 }
 
+bool SoundRules::replaces(std::string_view beginning) const
+{
+    return std::ranges::any_of(m_instead, [beginning](const auto& line) {
+        const std::string_view mask = line.first;
+        const size_t star = mask.find('*');
+        const std::string_view plain = mask.substr(0, star);
+        return plain.starts_with(beginning) || (star != mask.npos && beginning.starts_with(plain));
+    });
+}
+
 xr_string SoundRules::instead(pcstr sound) const
 {
     const auto* line = closest(m_instead, sound);

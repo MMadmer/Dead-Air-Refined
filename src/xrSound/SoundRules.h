@@ -74,6 +74,8 @@ public:
     [[nodiscard]] Cut cut(pcstr sound) const;
     // The recording that stands in for one the game names and does not have, by its name; empty for none.
     [[nodiscard]] xr_string instead(pcstr sound) const;
+    // Whether there may be one for a name that begins so.
+    [[nodiscard]] bool replaces(std::string_view beginning) const;
 
 private:
     // The closest mask of a list counts: the one that gives the most of the name.

@@ -61,7 +61,10 @@ CSoundRender_Core::~CSoundRender_Core()
 void CSoundRender_Core::open(pcstr device, pcstr catalog)
 {
     if (catalog)
-        m_catalog.open(catalog);
+    {
+        string_path sounds;
+        m_catalog.open(catalog, FS.update_path(sounds, "$game_sounds$", ""));
+    }
     m_device_choice = snd_device_id;
     m_headphones = psSoundHeadphones;
     bPresent = opened(m_mixer.open(device, SoundDevice::Headphones(m_headphones)));
@@ -186,6 +189,51 @@ bool CSoundRender_Core::exists(pcstr name) const
 {
     string_path path;
     return file_of(id_of(name).c_str(), path);
+}
+
+// The files of a series are listed at once, by the beginning of their names. Name by name is asked only for what the
+// table of the rules may have another sound for, and where a dot in the name makes an extension of the number.
+xr_vector<xr_string> CSoundRender_Core::series(pcstr name, u32 count) const
+{
+    xr_vector<xr_string> found;
+    if (exists(name))
+        found.emplace_back(name);
+
+    const auto numbered = [name](u32 number) {
+        string16 digits;
+        return xr_string(name) + xr_itoa(int(number), digits, 10);
+    };
+    xr_string beginning = id_of(numbered(0).c_str());
+    beginning.pop_back();
+    if (strext(name) || rules().replaces(beginning))
+    {
+        for (u32 number = 0; number < count; ++number)
+            if (xr_string one = numbered(number); exists(one.c_str()))
+                found.push_back(std::move(one));
+        return found;
+    }
+
+    xr_vector<u32> numbers;
+    for (const pcstr folder : { "$level$", "$game_sounds$" })
+    {
+        string_path path;
+        FS.update_path(path, folder, beginning.c_str());
+        const size_t length = xr_strlen(path);
+        for (const pcstr file : FS.names_beginning_with(path))
+            if (const auto number = SoundNames::number_of(file + length); number && *number < count)
+                numbers.push_back(*number);
+    }
+    std::ranges::sort(numbers);
+    const auto again = std::ranges::unique(numbers);
+    numbers.erase(again.begin(), again.end());
+    std::ranges::transform(numbers, std::back_inserter(found), numbered);
+    return found;
+}
+
+pcstr CSoundRender_Core::prepare(pcstr name)
+{
+    const CSoundRender_Source* source = bPresent ? i_create_source(name) : nullptr;
+    return source ? source->path() : nullptr;
 }
 
 CSound* CSoundRender_Core::create(pcstr fName, esound_type sound_type, u32 game_type)

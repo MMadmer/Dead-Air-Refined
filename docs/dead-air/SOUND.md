@@ -381,11 +381,21 @@ loudness, peak, the steps and what is broken at its ends -, by the file's name, 
 takes a third of a millisecond to read and a level names thousands of sounds; with the catalog a sound is named without
 being opened, and a start of the game opens only what is new. The file is derived: deleted, it is
 made again; another version of the format or a wrong checksum is no file. It is written by a task when nothing new has
-come for ten seconds, and at the end. There is no search of all sounds in the background: each is read when the game
-first names it, and most never are.
+come for ten seconds, a minute after the first new thing at the latest, and at the end.
+
+**All sounds are read ahead.** From the first frame on the catalog lists the files of `$game_sounds$` and reads the
+headers it does not have, 32 to a job of low priority, one job at a time: the first run of the game reads every sound
+there is, the next ones what an update or a module has brought. A sound the game names before its turn has come is opened
+where it is named. How long the first run takes with the whole game is **not measured** (a third of a millisecond a
+sound, when the disk has it at hand).
 
 `ISoundManager::prepare` names a sound ahead from any thread, so that its first `create` opens nothing. The level does it
 for every sound the section of an object to come names (`Spawner`), the numbered ones and the owner's voice included.
+
+**The recordings of one thing are a series**: `kill_`, `kill_0`, `kill_1` and so on. `ISoundManager::series` answers which
+of them there are by two looks into the sorted names of the file system, one for `$level$` and one for `$game_sounds$`,
+and not by a question for every number; name by name is asked only where `[instead]` may have a sound for one that is not
+there. The voices of creatures and of people, the talk of the squads and Lua's `iterate_sounds` go by it.
 
 A module's description of a sound (`.sndasset`) is laid over what the catalog answers, so it is never kept in it.
 

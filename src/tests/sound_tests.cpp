@@ -16,6 +16,7 @@
 #include "xrSound/SoundFindings.h"
 #include "xrSound/SoundGeometry.h"
 #include "xrSound/SoundMix.h"
+#include "xrSound/SoundNames.h"
 #include "xrSound/SoundRules.h"
 #include "xrSound/SoundSelection.h"
 #include "xrCore/AnyButLast.h"
@@ -273,6 +274,18 @@ TEST(sound, what_is_not_there_has_its_like_and_what_is_broken_is_cut)
     CHECK(rules.instead("old\\many\\three_1") == "new\\three_1");
     CHECK(rules.instead("old\\gone_1") == "$no_sound");
     CHECK(rules.instead("old\\two").empty());
+
+    // Of a whole series: is there anything to ask for?
+    CHECK(rules.replaces("old\\o") && rules.replaces("old\\many\\three_") && rules.replaces("old\\ma"));
+    CHECK(!rules.replaces("old\\one_") && !rules.replaces("new\\two"));
+}
+
+TEST(sound, a_series_is_told_by_the_names_of_its_files)
+{
+    CHECK(SoundNames::number_of("0.ogg") == 0u && SoundNames::number_of("37.ogg") == 37u);
+    for (const char* other : { "", ".ogg", "7", "07.ogg", "7a.ogg", "7.ogg.bak", "7.thm", "_7.ogg", "-7.ogg",
+             "99999999999.ogg" })
+        CHECK(!SoundNames::number_of(other), "%s", other);
 }
 
 // The tables the game ships: what the engine asks of them by name is there, and the sounds of a kind are of that kind,
@@ -535,7 +548,7 @@ TEST(sound, catalog_keeps_what_the_files_say)
     std::vector<SoundHeader> told(files.size());
     {
         SoundCatalog catalog;
-        catalog.open(kept.c_str());
+        catalog.open(kept.c_str(), "");
         CHECK(catalog.size() == 0);
         for (size_t i = 0; i < files.size(); ++i)
         {
@@ -551,7 +564,7 @@ TEST(sound, catalog_keeps_what_the_files_say)
     }
     {
         SoundCatalog catalog;
-        catalog.open(kept.c_str());
+        catalog.open(kept.c_str(), "");
         CHECK(catalog.size() == files.size(), "%zu of %zu", catalog.size(), files.size());
         for (size_t i = 0; i < files.size(); ++i)
         {
@@ -568,9 +581,35 @@ TEST(sound, catalog_keeps_what_the_files_say)
     std::fstream(kept, std::ios::binary | std::ios::in | std::ios::out).seekp(40).put(char(0x5a));
     {
         SoundCatalog catalog;
-        catalog.open(kept.c_str());
+        catalog.open(kept.c_str(), "");
         CHECK(catalog.size() == 0);
         catalog.close();
+    }
+    // Nobody names a sound, and still all are read, a few at a time, and written when the time has come.
+    std::filesystem::remove(kept);
+    {
+        const bool on_the_spot = std::exchange(SoundJob::on_the_spot, true);
+        string_path sounds;
+        SoundCatalog catalog;
+        catalog.open(kept.c_str(), FS.update_path(sounds, "$game_sounds$", ""));
+        double now = 0.;
+        for (u32 i = 0; i < 100; ++i)
+            catalog.update(now += .1);
+        CHECK(catalog.size() == files.size(), "%zu of %zu", catalog.size(), files.size());
+        CHECK(!std::filesystem::exists(kept));
+        catalog.update(now += 10.);
+        CHECK(std::filesystem::exists(kept));
+
+        // What is learnt every now and then does not put the writing off for good.
+        std::filesystem::remove(kept);
+        for (u32 i = 0; i < 14; ++i)
+        {
+            catalog.learn(files[0].c_str(), { .loudness = -float(i) });
+            catalog.update(now += 5.);
+        }
+        CHECK(std::filesystem::exists(kept));
+        catalog.close();
+        SoundJob::on_the_spot = on_the_spot;
     }
     std::filesystem::remove_all(folder);
 }

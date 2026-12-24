@@ -135,6 +135,7 @@ public:
     explicit CSoundRender_Core(CSoundManager& parent);
     ~CSoundRender_Core() override;
 
+    // `catalog` is the file of the catalog; without one nothing is kept of what is read.
     void open(pcstr device, pcstr catalog);
     void open_offline(u32 rate, u32 speakers);
     // Offline: the next frame of the game, `seconds` after the last, and the next of the mix.
@@ -156,12 +157,9 @@ public:
 
     void _restart() override;
 
-    void prepare(pcstr name) override
-    {
-        if (bPresent)
-            i_create_source(name);
-    }
+    pcstr prepare(pcstr name) override;
     [[nodiscard]] bool exists(pcstr name) const override;
+    [[nodiscard]] xr_vector<xr_string> series(pcstr name, u32 count) const override;
     CSound* create(pcstr fName, esound_type sound_type, u32 game_type) override;
     [[nodiscard]] u8 bus(pcstr name) const override;
     [[nodiscard]] u8 rule(pcstr name) const override;
