@@ -133,7 +133,7 @@ ControlIntent PlayerCommand::Intent() const
 
     for (const auto& [action, meaning] : seat_keys)
     {
-        if (Depth(action) > 0.f)
+        if (Down(action))
             intent.held |= meaning;
         if (m_pressed[action])
             intent.pressed |= meaning;

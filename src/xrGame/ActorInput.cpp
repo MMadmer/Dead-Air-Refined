@@ -357,8 +357,8 @@ void CActor::TurnView(float right, float down)
 
 float CActor::LookZoom()
 {
-    const CCameraBase* camera = m_holder ? m_holder->Camera() : cam_Active();
-    return camera->f_fov / g_fov / GetLookFactor();
+    // what is in the hands weighs on the view of whoever stands on his feet
+    return m_holder ? m_holder->Camera()->f_fov / g_fov : cam_Active()->f_fov / g_fov / GetLookFactor();
 }
 
 void CActor::IR_OnMouseMove(float dx, float dy)

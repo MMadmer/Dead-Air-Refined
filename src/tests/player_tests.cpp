@@ -146,3 +146,14 @@ TEST(player, a_seat_hears_the_edges_once_and_what_is_held_until_it_is_let_go_of)
     command.Answered();
     CHECK(!command.Intent().is_held(ControlIntent::Fire));
 }
+
+// The key was pressed for a window, or before the seat was taken.
+TEST(player, a_hold_that_nobody_pressed_pulls_no_trigger)
+{
+    PlayerCommand command;
+    command.Hold(kWPN_FIRE);
+    command.Hold(kJUMP);
+    CHECK(command.Intent().held == 0);
+    command.Hold(kFWD);
+    CHECK_NEAR(command.Intent().throttle, 1.f, 1e-6f);
+}
