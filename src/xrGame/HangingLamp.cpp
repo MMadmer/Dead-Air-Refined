@@ -1,6 +1,7 @@
 #include "pch_script.h"
 
 #include "HangingLamp.h"
+#include "carried_sounds.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -212,9 +213,6 @@ void CHangingLamp::UpdateCL()
     if (m_pPhysicsShell)
         m_pPhysicsShell->InterpolateGlobalTransform(&XFORM());
 
-    if (m_idle_sound._feedback())
-        m_idle_sound.set_position(Position());
-
     if (IKinematics* K = smart_cast<IKinematics*>(Visual()); K && m_light.burns())
     {
         K->CalculateBones();
@@ -237,7 +235,10 @@ void CHangingLamp::Switch(bool on)
     if (!on)
         m_idle_sound.stop();
     else if (!m_idle_sound._feedback())
+    {
         m_idle_sound.play_at_pos(nullptr, Position(), sm_Looped);
+        carry_sound(m_idle_sound, *this);
+    }
 }
 
 void CHangingLamp::Hit(SHit* pHDS)

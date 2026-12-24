@@ -1,0 +1,38 @@
+; A door shuts on a sound in the next room and opens again.
+[scene]
+seconds = 6
+
+[material.steel]
+transmission = 0.001, 0.0005, 0.0001
+
+[wall.left]
+from = -60, -60, 3
+to   = -0.5, 60, 3.3
+material = steel
+[wall.right]
+from = 0.5, -60, 3
+to   = 60, 60, 3.3
+material = steel
+[wall.above]
+from = -0.5, 1, 3
+to   = 0.5, 60, 3.3
+material = steel
+[wall.below]
+from = -0.5, -60, 3
+to   = 0.5, -1, 3.3
+material = steel
+[door]
+from     = -0.5, -1, 3.1
+to       = 0.5, 1, 3.2
+shut     = 2, 4
+material = steel
+
+[sound]
+file     = noise
+position = 0, 0, 6
+looped   = true
+
+[expect]
+level.open  = 0.2, 1.8, all, -40, -18
+level.shut  = 3.0, 3.8, all, -70, -40
+level.again = 5.0, 5.8, all, -40, -18

@@ -1,0 +1,42 @@
+; The same burst in a bare concrete hall, and in the open: a hall is heard after the sound is over.
+[scene]
+seconds = 3
+room    = true
+
+[material.concrete]
+absorption   = 0.01, 0.02, 0.02
+transmission = 0, 0, 0
+
+[wall.floor]
+from = -10, -2, -10
+to   = 10, -1.6, 10
+material = concrete
+[wall.ceiling]
+from = -10, 4, -10
+to   = 10, 4.4, 10
+material = concrete
+[wall.left]
+from = -10.4, -2, -10
+to   = -10, 4.4, 10
+material = concrete
+[wall.right]
+from = 10, -2, -10
+to   = 10.4, 4.4, 10
+material = concrete
+[wall.back]
+from = -10, -2, -10.4
+to   = 10, 4.4, -10
+material = concrete
+[wall.front]
+from = -10, -2, 10
+to   = 10, 4.4, 10.4
+material = concrete
+
+[sound]
+file     = burst
+position = 0, 0, 5
+start    = 0.5
+
+[expect]
+level.after = 0.8, 1.2, all, -60, -30
+level.late  = 2.6, 3.0, all, -200, -45

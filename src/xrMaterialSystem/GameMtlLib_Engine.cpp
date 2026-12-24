@@ -108,8 +108,7 @@ void CGameMtlLibrary::AppendRuntimeMaterials()
         return;
     }
 
-    SGameMtl* ice = materials.emplace_back(xr_new<SGameMtl>(*source));
-    ice->ID = material_index++;
+    SGameMtl* ice = &Append(*source);
     ice->m_Name = name;
     ice->m_Desc = "frozen water (runtime)";
     ice->Flags.set(SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flSlowDown | SGameMtl::flInjurious |

@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "poltergeist.h"
+#include "carried_sounds.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Level.h"
 #include "material_manager.h"
@@ -33,12 +34,10 @@ void CPolterSpecialAbility::load(LPCSTR section)
 
 void CPolterSpecialAbility::update_schedule()
 {
-    if (m_object->g_Alive())
+    if (m_object->g_Alive() && !m_sound_base._feedback())
     {
-        if (!m_sound_base._feedback())
-            m_sound_base.play_at_pos(m_object, m_object->Position());
-        else
-            m_sound_base.set_position(m_object->Position());
+        m_sound_base.play_at_pos(m_object, m_object->Position());
+        carry_sound(m_sound_base, *m_object);
     }
 }
 
