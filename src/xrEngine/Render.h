@@ -217,7 +217,6 @@ public:
     // options
     bool m_hq_skinning;
     bool m_skinning; // the vertex shaders being made take a skeleton's vertex
-    s32 m_MSAASample;
     u32 m_SMAPSize;
 
     // data

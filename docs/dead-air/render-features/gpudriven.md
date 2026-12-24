@@ -202,8 +202,8 @@ and removed: they cost more GPU time than they saved.
 
 ### 3.7 Draw
 
-Same context, right after the cull, pass index 0 first (then 1 for the alpha-to-coverage elements of
-MSAA), groups of the view's cells or nodes in the view's phase:
+Same context, right after the cull, pass index 0, groups of the view's cells or nodes in the
+view's phase:
 
 ```
 cmd_list.set_Pass(group's GD pass); cmd_list.apply_lmaterial();

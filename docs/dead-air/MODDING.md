@@ -2022,7 +2022,7 @@ a moving occluder leaves no trail, dropped where the stored depth is not the dep
 (3 %), blended in at 0.12; a cut or a missed frame starts it over. The filter writes
 `$user$gtao_cur`, the temporal pass `$user$ssao_temp` (what `combine_1` samples) and the history pair. The slices follow the preset - 1 on Low (the cheap
 tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now runs from Low up
-(Minimum keeps AO off, Default left the stock SSAO): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
+(Minimum keeps AO off): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
 `r__gtao_slices`, `r__gtao_temporal` (1), `r__gtao_blend` (0.12), re-applied by the preset sync.
 
 ## Sound: the room from the geometry, muffling through walls
@@ -2659,8 +2659,7 @@ depth buffer is copied once after the g-buffer, a first-person pixel is told apa
 depth slice and its position is rebuilt with the HUD field of view (the deferred
 decompression put it about twice as far off-axis). The self-shadow of the hands is the sun's
 alone; a screen-space march toward each local light was tried and removed - along a
-silhouette it read as a dotted contact band. Off under MSAA, where the depth copy does not
-exist.
+silhouette it read as a dotted contact band.
 
 ## Actor movement tuning
 
@@ -3407,10 +3406,9 @@ than the drops. Dumping the field costs a few hundred microseconds, so `visor_mo
 five a second across a wipe and the strip can be stepped through and measured. Every wrong version
 of the transport above was found that way and none of them was visible in a still.
 
-**The one trap.** The old block lived in `combine_2_naa.ps` alone, so it died the moment MSAA was
-on - the same asymmetry that had already cost this project once, noted in `combine_2_aa.ps` and
-then repeated one effect later. The new call is in both, and the blender binds the field into all
-four elements. Whoever adds the next post effect puts it in BOTH.
+**The one trap.** `combine_2_naa.ps` and `combine_2_aa.ps` each draw the last image, one without
+and one with the edge smoothing. The call is in both, and the blender binds the field into all their
+elements. Whoever adds the next post effect puts it in BOTH.
 
 ### Quality
 
@@ -3471,8 +3469,7 @@ distance, a screen-door sky on a birch seen from below, a bush "covered by the p
 The ground shader (`deffer_impl_flat.ps`) now raises a flag in the G-buffer for the pixels its
 puddle mask covers, and the reflection pass exits on every pixel without it. The flag rides in the
 packed hemi/material word (`gbuf_pack_hemi_mtl`): hemi keeps seven bits (steps of 1/127, an
-occlusion term never showed the eighth) and bit 13, the low FP16 mantissa bit, is the flag; in
-the unpacked G-buffer layout (`r3_gbuffer_opt off`) the sign of the material float carries it.
+occlusion term never showed the eighth) and bit 13, the low FP16 mantissa bit, is the flag.
 `gbuffer_data.ground` exposes it to any pass; `common_iostructs.h` is now shipped by the mod for
 that one field.
 

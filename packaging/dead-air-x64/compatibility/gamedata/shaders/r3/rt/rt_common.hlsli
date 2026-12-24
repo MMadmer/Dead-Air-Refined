@@ -42,9 +42,8 @@
 #define RT_STREAM_FEED			9u
 
 // RtView.scene.z
-#define RT_VIEW_GBUFFER_PACKED	0x1		// GBUFFER_OPTIMIZATION: normal and hemi live in the position target
-#define RT_VIEW_HISTORY_VALID	0x2		// the histories hold the previous frame
-#define RT_VIEW_VELOCITY		0x4		// the motion vectors were drawn this frame
+#define RT_VIEW_HISTORY_VALID	0x1		// the histories hold the previous frame
+#define RT_VIEW_VELOCITY		0x2		// the motion vectors were drawn this frame
 
 // One register space, the scene after the passes' inputs (da_rt_device.cpp binds it at t16).
 RaytracingAccelerationStructure	rt_scene		: register( t16 );
@@ -143,26 +142,14 @@ struct RtSurface
 	float	ground;
 };
 
-RtSurface rt_surface( Texture2D<float4> position, Texture2D<float4> normal, int2 pixel, RtView v )
+RtSurface rt_surface( Texture2D<float4> position, int2 pixel )
 {
 	RtSurface s;
 	const float4 p = position.Load( int3( pixel, 0 ) );
-	[branch] if ( v.scene.z & RT_VIEW_GBUFFER_PACKED )
-	{
-		s.n_view = gbuf_unpack_normal( p.xy );
-		s.z = p.z;
-		s.hemi = gbuf_unpack_hemi( p.w );
-		s.ground = gbuf_unpack_ground( p.w );
-	}
-	else
-	{
-		const float4 n = normal.Load( int3( pixel, 0 ) );
-		s.n_view = n.xyz;
-		s.z = p.z;
-		s.hemi = n.w;
-		s.ground = p.w < 0.0f ? 1.0f : 0.0f;
-	}
-	s.n_view = normalize( s.n_view );
+	s.n_view = normalize( gbuf_unpack_normal( p.xy ) );
+	s.z = p.z;
+	s.hemi = gbuf_unpack_hemi( p.w );
+	s.ground = gbuf_unpack_ground( p.w );
 	return s;
 }
 

@@ -17,7 +17,6 @@ void CBlender_gtao::Compile(CBlender_Compile& C)
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
 
         C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Texture("s_blue_noise", r2_blue_noise);
 
         C.r_dx11Sampler("smp_nofilter");

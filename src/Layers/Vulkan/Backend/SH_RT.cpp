@@ -280,17 +280,6 @@ void CRT::set_slice_write(u32 context_id, int slice)
 void CRT::reset_begin() { destroy(); }
 void CRT::reset_end() { create(cName.c_str(), dwWidth, dwHeight, fmt, sampleCount, n_slices, { dwFlags }); }
 
-void CRT::resolve_into(CRT& destination) const // TODO: this should be moved into backend
-{
-    VERIFY(fmt == destination.fmt); // only RTs with same format supported
-    auto srcSurf = pTexture->surface_get();
-    auto destSurf = destination.pTexture->surface_get();
-    HW.get_context(CHW::IMM_CTX_ID)->ResolveSubresource(destSurf, 0,
-        srcSurf, 0, TextureUtils::ConvertTextureFormat(fmt));
-    _RELEASE(srcSurf);
-    _RELEASE(destSurf);
-}
-
 void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= 0*/)
 {
     _set(RImplementation.Resources->_CreateRT(Name, w, h, f, SampleCount, slices_num, flags));

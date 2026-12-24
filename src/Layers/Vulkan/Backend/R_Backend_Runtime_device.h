@@ -49,18 +49,15 @@ IC void CBackend::begin_pass()
     m_pass.depth.depthLoad = m_pass.depth.stencilLoad = gvk::LoadOp::Load;
 }
 
-IC void CBackend::get_ZB_dimensions(gvk::DepthStencilView* ZB, bool msaa, u32& width, u32& height)
+IC void CBackend::get_ZB_dimensions(gvk::DepthStencilView* ZB, u32& width, u32& height)
 {
     VERIFY(ZB);
     if (depth_dimensions_zb != ZB)
     {
         gvk::DepthStencilViewDesc viewDescription;
         ZB->GetDesc(&viewDescription);
-        if (!msaa)
-        {
-            VERIFY(viewDescription.ViewDimension == gvk::DSV_DIMENSION_TEXTURE2D ||
-                viewDescription.ViewDimension == gvk::DSV_DIMENSION_TEXTURE2DARRAY);
-        }
+        VERIFY(viewDescription.ViewDimension == gvk::DSV_DIMENSION_TEXTURE2D ||
+            viewDescription.ViewDimension == gvk::DSV_DIMENSION_TEXTURE2DARRAY);
 
         gvk::Resource* resource;
         ZB->GetResource(&resource);

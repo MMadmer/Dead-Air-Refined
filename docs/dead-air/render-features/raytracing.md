@@ -16,7 +16,7 @@ quality presets:
 |---|---|---|
 | RT reflections | water and rain puddle SSR (`ogse_reflections.h`); the sky's cube on glossy surfaces (3.9) | whole level |
 | RT sun shadows | the static and moving casters of the near and middle sun cascades; the shadows of the nearest lamps (3.12) | the static world, moving objects, characters, the player's shadow model - never vegetation |
-| RTAO | GTAO / HDAO / SSAO in the combine AO slot | static world, rigid props and characters, tree trunks near the ground |
+| RTAO | GTAO in the combine's AO slot | static world, rigid props and characters, tree trunks near the ground |
 | RT global illumination | adds the bounced light over the stock ambient (3.15) | the world without the crowns' cards |
 
 Plus a quality row (Low / Medium / High / Ultra, 3.14). Requirements: a Vulkan device with ray queries over
@@ -50,7 +50,7 @@ not in `_preset`/`rspec_*.ltx`; no names of other mods anywhere (material classe
   that see crowns and fences.
 
 ### 3.2 Modules (`src/Layers/Vulkan/Deferred`)
-- `da_rt.h/.cpp` - availability (`da_rt_available`: device ready, no MSAA), the frame latch (`da_rt_frame_begin`,
+- `da_rt.h/.cpp` - availability (`da_rt_available`: the device is ready), the frame latch (`da_rt_frame_begin`,
   `da_rt_live(RtEffect)`), the `da_rt` / GI constant values.
 - `da_rt_device.h/.cpp` - availability checks, the samplers, the constant buffer and the empty scene, the pass
   pipelines (`da_rt_pipeline`), `DaRtSection` (a compute section on the immediate context: the frame's render targets
@@ -134,7 +134,7 @@ layer's texture-write generation changed (`gvk::TextureWriteGeneration`).
 - HUD self-shadow, actor shadow map, rain map: unchanged; the moving casters and the nearest lamps: 3.10, 3.12.
 
 ### 3.6 RTAO
-- AO slot of `phase_combine`: when `da_rt_live(AO)`, `da_rt_ao_pass()` replaces GTAO/HDAO/SSAO.
+- AO slot of `phase_combine`: when `da_rt_live(AO)`, `da_rt_ao_pass()` replaces GTAO.
 - Trace (`rt/rt_ao.hlsl`): Low and Medium at half render size (per 2x2 the closest-depth pixel), then the shared
   temporal pass and a depth-aware upsample (`rt/rt_ao_upsample.hlsl`) into `rt_gtao` (x = view z, y = AO) and the
   existing guided filter `s_gtao->E[1]` -> `rt_ssao_temp`. One cosine-weighted ray around the G-buffer normal, TMax
@@ -148,8 +148,8 @@ layer's texture-write generation changed (`gvk::TextureWriteGeneration`).
   trace texels a group reads are loaded once into group memory. The guided filter then runs as one compute pass
   (`rt/rt_ao_filter.hlsl`): the same 8x8 window and sums as `gtao_filter_pixel`, every 2x2 quad's moments formed once
   for the group in the pixel shader's order.
-- `combine_1.ps`: outside `USE_GTAO`, `occ = da_rt.z > 0.5 ? s_occ.Sample(...).x : <inline AO>` (a uniform branch;
-  `s_occ` is always bound), so presets keep their `r2_ssao_mode`.
+- `combine_1.ps` reads `s_occ` whichever pass wrote it: the traced AO, GTAO's, or a lit texel when `r2_ssao_mode` is
+  `disabled` and nothing is traced. Foliage takes three tenths of the screen-space AO and its own share of the traced one.
 - Grass is an AO receiver, not an occluder (not in the TLAS); crowns neither (they sway).
 
 ### 3.7 RT reflections (water and puddles)
@@ -498,7 +498,6 @@ Presets: `rspec_*.ltx` and `xrRender_sync_preset_derived` never name `r__rt_*`.
 | Situation | Behaviour |
 |---|---|
 | No ray queries (`raytracingTier < 11`), no DXC or shader model below 6.5, the bindless set missing, a failed probe, `-vk_no_rt` | `rt=0`, `* [rt] unavailable: <reason>` (`!` when a chain that should have worked failed), saved values switched off, rows greyed |
-| MSAA on | effects inactive (the passes read single-sampled depth/G-buffer), `* [rt] inactive with MSAA ...` |
 | Scene over the video memory budget | foliage dropped first, else no effect until the memory allows (3.15); cascades, SSR and the preset AO take over the same frame through the latch |
 | Build failure | `! [rt] no ray traced effects on this level` |
 | A pass that does not compile | that effect off |

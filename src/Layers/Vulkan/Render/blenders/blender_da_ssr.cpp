@@ -16,7 +16,6 @@ void CBlender_da_ssr::Compile(CBlender_Compile& C)
         return;
     C.r_Pass("da_fullscreen", C.iElement ? "da_ssr_temporal" : "da_ssr_trace", FALSE, FALSE, FALSE);
     C.r_dx11Texture("s_position", r2_RT_P);
-    C.r_dx11Texture("s_normal", r2_RT_N);
     C.r_dx11Texture("s_diffuse", r2_RT_albedo);
     if (!C.iElement)
         C.r_dx11Texture("s_ssr_scene", da_ssr_scene_rt);

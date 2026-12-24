@@ -10,8 +10,8 @@ namespace xray::render
 {
 class CBackend;
 
-// The pyramid of the depth as it stands (immediate context, in the G-buffer stage): false without one (MSAA keeps no
-// depth copy, or the texture failed), and the culling passes then cull nothing by it.
+// The pyramid of the depth as it stands (immediate context, in the G-buffer stage): false without one (the
+// texture failed), and the culling passes then cull nothing by it.
 bool da_hzb_build(CBackend& cmd_list);
 // One build a frame, shared by the passes that take what was drawn before the first of them (da_hzb.cpp).
 bool da_hzb_build_stage(CBackend& cmd_list);

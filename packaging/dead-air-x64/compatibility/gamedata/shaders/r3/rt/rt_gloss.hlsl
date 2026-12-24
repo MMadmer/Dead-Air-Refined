@@ -26,14 +26,13 @@ cbuffer rt_gloss_constants : register( b0 )
 
 Texture2D<float>	rf_depth	: register( t0 );
 Texture2D<float4>	gl_position	: register( t1 );
-Texture2D<float4>	gl_normal	: register( t2 );
-Texture2D<float4>	gl_albedo	: register( t3 );
-Texture2D<float4>	gl_scene	: register( t4 );
-TextureCube			gl_env0		: register( t5 );
-TextureCube			gl_env1		: register( t6 );
-TextureCube			gl_sky0		: register( t7 );
-TextureCube			gl_sky1		: register( t8 );
-Texture2D<float4>	rf_clouds	: register( t9 );
+Texture2D<float4>	gl_albedo	: register( t2 );
+Texture2D<float4>	gl_scene	: register( t3 );
+TextureCube			gl_env0		: register( t4 );
+TextureCube			gl_env1		: register( t5 );
+TextureCube			gl_sky0		: register( t6 );
+TextureCube			gl_sky1		: register( t7 );
+Texture2D<float4>	rf_clouds	: register( t8 );
 
 RWTexture2D<float4>	gl_out		: register( u0 );
 RWTexture2D<float>	gl_dist		: register( u1 );
@@ -57,7 +56,7 @@ uint2 gl_block_pixel( uint2 block )
 float gl_material( int2 pixel )
 {
 	const float w = gl_position.Load( int3( pixel, 0 ) ).w;
-	return ( view.scene.z & RT_VIEW_GBUFFER_PACKED ) ? gbuf_unpack_mtl( w ) : abs( w );
+	return gbuf_unpack_mtl( w );
 }
 
 // The previous frame's linear colour of a world point the current frame shows (weight 0 off its screen). A colour that is
@@ -148,7 +147,7 @@ void main( uint3 id : SV_DispatchThreadID )
 	[branch] if ( rt_is_sky( depth ) )
 		return;
 	const float z = rt_linear_z( depth, view );
-	const RtSurface s = rt_surface( gl_position, gl_normal, int2( pixel ), view );
+	const RtSurface s = rt_surface( gl_position, int2( pixel ) );
 	const float g = gl_albedo.Load( int3( pixel, 0 ) ).w;
 	const float mtl = gl_material( int2( pixel ) );
 	// Leaves, blades and snow keep the cube: their gloss is a sheen, not a mirror.

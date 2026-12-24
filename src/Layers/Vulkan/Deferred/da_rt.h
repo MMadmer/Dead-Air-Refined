@@ -22,7 +22,7 @@ enum class RtEffect : u32
     Count
 };
 
-// RT usable this session: tier >= 1.1, DXC up, RT device init ok, no MSAA, no -vk_no_rt. Independent
+// RT usable this session: tier >= 1.1, DXC up, RT device init ok, no -vk_no_rt. Independent
 // of the effect settings, so the menu never locks a player out of turning one on.
 bool da_rt_available();
 

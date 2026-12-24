@@ -4,20 +4,12 @@
 #include "Layers/Vulkan/Render/blenders/uber_deffer.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_marker.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_mask.h"
-#include "Layers/Vulkan/Render/blenders/blender_light_direct.h"
-#include "Layers/Vulkan/Render/blenders/blender_light_point.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_reflected.h"
 #include "Layers/Vulkan/Render/blenders/blender_combine.h"
-#include "Layers/Vulkan/Render/blenders/blender_postprocess.h"
 #include "Layers/Vulkan/Render/blenders/blender_smaa.h"
-#include "Layers/Vulkan/Render/blenders/blender_ssao.h"
-
-#include "Layers/Vulkan/Render/blenders/MSAABlender.h"
 #include "Layers/Vulkan/Render/blenders/RainBlender.h"
 
-#    include "Layers/Vulkan/Render/blenders/HDAOCSBlender.h"
 #    include "Layers/Vulkan/Render/blenders/blender_hud_shadow.h"
-#    include "Layers/Vulkan/Render/blenders/blender_gtao.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_upscale.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_smap_cache.h"
 #    include "Layers/Vulkan/Deferred/da_smap_cache.h"
@@ -134,9 +126,10 @@ namespace
 constexpr pcstr gvk_RT_sun_tile = "$user$gvk_sun_tile";
 constexpr pcstr gvk_RT_sun_mm = "$user$gvk_sun_mm";
 
-// The sun's accumulation with the exact early-out. Elements 0 and 1 are the stock near (and middle) and far
-// accumulations of a single-sampled frame with the new cascades (CBlender_accum_direct), over accum_sun_all*.ps: the
-// min/max blocks bound. 2 and 3 build the blocks.
+// The sun's accumulation with the exact early-out (CRenderTarget::SunElement). A near or middle cascade takes two passes:
+// its seam's discard alone, which marks the stencil, then its light without a discard, under early depth and stencil
+// tests: in one pass the discard would hold the tests back until the whole filter had run for every pixel the cascade's
+// box covers on the screen, most of them another cascade's.
 class CBlender_gvk_sun final : public IBlender
 {
 public:
@@ -148,18 +141,20 @@ public:
     {
         IBlender::Compile(C);
 
-        const auto lighting = [&C](bool is_far)
+        // Added to what is there: in the band of a seam two cascades' shares make the light.
+        const auto lighting = [&C](pcstr pixel, bool is_far)
         {
+            C.r_Pass("accum_sun", pixel, false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
             C.r_CullMode(gvk::LEGACY_CULL_NONE);
             if (!is_far)
                 C.PassSET_ZB(TRUE, FALSE, TRUE);
             C.r_dx11Texture("s_position", r2_RT_P);
-            C.r_dx11Texture("s_normal", r2_RT_N);
             C.r_dx11Texture("s_diffuse", r2_RT_albedo);
             C.r_dx11Texture("s_material", r2_material);
             C.r_dx11Texture("s_accumulator", r2_RT_accum);
             C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
             C.r_dx11Texture("s_smap", r2_RT_smap_depth);
+            // Ray traced sun shadow (raytracing.md 3.5); a name without a surface where RT is off.
             C.r_dx11Texture("s_rt_sun", r2_RT_rt_sun);
             C.r_dx11Texture("s_sun_mm", gvk_RT_sun_mm);
             C.r_dx11Sampler("smp_nofilter");
@@ -177,22 +172,16 @@ public:
 
         switch (C.iElement)
         {
-        case 0:
-            C.r_Pass("accum_sun", "accum_sun_all", false, TRUE, FALSE, FALSE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO);
-            lighting(false);
-            break;
-        case 1:
-            // (Added: its share of the middle cascade's band.)
-            C.r_Pass("accum_sun", "accum_sun_all_far", false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
-            lighting(true);
-            break;
-        case 2:
+        case CRenderTarget::SunLight: lighting("accum_sun_all_light", false); break;
+        case CRenderTarget::SunSeam: lighting("accum_sun_all_seam", false); break;
+        case CRenderTarget::SunFar: lighting("accum_sun_all_far", true); break;
+        case CRenderTarget::SunBlocks:
             C.r_Pass("da_fullscreen", "gvk_sun_minmax", FALSE, FALSE, FALSE);
             C.r_dx11Texture("s_smap", r2_RT_smap_depth);
             C.r_dx11Sampler("smp_nofilter");
             C.r_End();
             break;
-        case 3:
+        case CRenderTarget::SunBlocksSpread:
             C.r_Pass("da_fullscreen", "gvk_sun_minmax_dilate", FALSE, FALSE, FALSE);
             C.r_dx11Texture("s_sun_tile", gvk_RT_sun_tile);
             C.r_End();
@@ -200,51 +189,10 @@ public:
         }
     }
 };
-
-// The sun in two passes, a near or middle cascade's: its seam's discard alone
-// (element 1, the stencil's mark), then its light without a discard (element 0) under early
-// depth and stencil tests. In one pass the discard held the tests back until the whole filter had run for every pixel
-// the cascade's box covers on the screen, most of them another cascade's.
-class CBlender_gvk_sun_split final : public IBlender
-{
-public:
-    LPCSTR getComment() override { return "INTERNAL: the sun accumulation, the seam apart"; }
-    BOOL canBeDetailed() override { return FALSE; }
-    BOOL canBeLMAPped() override { return FALSE; }
-
-    void Compile(CBlender_Compile& C) override
-    {
-        IBlender::Compile(C);
-        static constexpr pcstr k_pixel[] = {"accum_sun_all_light", "accum_sun_all_seam"};
-        if (C.iElement >= std::size(k_pixel))
-            return;
-        // (Added: in the band of a seam two cascades' shares make the light.)
-        C.r_Pass("accum_sun", k_pixel[C.iElement], false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
-        C.r_CullMode(gvk::LEGACY_CULL_NONE);
-        C.PassSET_ZB(TRUE, FALSE, TRUE);
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-        C.r_dx11Texture("s_material", r2_material);
-        C.r_dx11Texture("s_accumulator", r2_RT_accum);
-        C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
-        C.r_dx11Texture("s_smap", r2_RT_smap_depth);
-        C.r_dx11Texture("s_rt_sun", r2_RT_rt_sun);
-        C.r_dx11Texture("s_sun_mm", gvk_RT_sun_mm);
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_material");
-        C.r_dx11Sampler("smp_linear");
-        jitter(C);
-        C.r_dx11Sampler("smp_smap");
-        C.r_End();
-    }
-};
 } // namespace
 
 CRenderTarget::CRenderTarget()
 {
-    static constexpr pcstr SAMPLE_DEFS[] = { "0", "1", "2", "3", "4", "5", "6", "7" };
-
     if (!strstr(Core.Params, "-smap"))
         RImplementation.o.smapsize = ps_r2_smapsize;
 
@@ -252,17 +200,6 @@ CRenderTarget::CRenderTarget()
     RImplementation.o.rain_smapsize = ps_r3_dyn_wet_surf_sm_res;
 
     const auto& options = RImplementation.o;
-
-    const u32 SampleCount  = options.msaa ? options.msaa_samples : 1u;
-    const u32 BoundSamples = 1u;
-
-#ifdef DEBUG
-    Msg("MSAA samples = %d", SampleCount);
-    if (options.msaa)
-        Msg("MSAA_opt = on");
-    if (options.gbuffer_opt)
-        Msg("gbuffer_opt = on");
-#endif
 
     param_blur = 0.f;
     param_gray = 0.f;
@@ -302,18 +239,13 @@ CRenderTarget::CRenderTarget()
 
         // An upscaler reads the scene depth while the base depth is written from it, so the two are
         // separate targets then even at a 1:1 ratio.
-        if (options.msaa)
-            rt_MSAADepth.create(r2_RT_MSAAdepth, w, h, gvk::FMT_D24S8, SampleCount);
-        else if (upscale)
-            rt_MSAADepth.create(r2_RT_MSAAdepth, w, h, HW.Caps.fDepth, 1);
+        if (upscale)
+            rt_Render_Depth.create(r2_RT_render_depth, w, h, HW.Caps.fDepth, 1);
         else
-            rt_MSAADepth = rt_Base_Depth;
-        rt_Render_Depth = options.msaa ? rt_Base_Depth : rt_MSAADepth;
+            rt_Render_Depth = rt_Base_Depth;
 
-        rt_Position.create(r2_RT_P, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
+        rt_Position.create(r2_RT_P, w, h, gvk::FMT_A16B16G16R16F, 1);
         // Scene-grab target for water SSLR ("$user$ssr", bound to s_image by effects_water.s).
-        // ALWAYS single-sampled: with MSAA off the lit frame is CopyResource'd into it, with
-        // MSAA on it is ResolveSubresource'd - both require a non-MSAA destination.
         rt_SSR.create(r2_RT_SSR, w, h, kSceneFormat, 1);
         // The baked water map is the answer to "is there water at this XZ, at what height, over
         // what bed, how far is the bank" that the surface, the underwater pass, the caustics and
@@ -366,12 +298,10 @@ CRenderTarget::CRenderTarget()
         }
         else
             ps_r__visor_drops_active = 0;
-        if (!options.gbuffer_opt)
-            rt_Normal.create(r2_RT_N, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
 
         // select albedo & accum
-        rt_Color.create(r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, SampleCount);
-        rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
+        rt_Color.create(r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, 1);
 
         // generic(LDR) RTs
         rt_Generic_0.create(r2_RT_generic0, w, h, kSceneFormat, 1);
@@ -387,8 +317,7 @@ CRenderTarget::CRenderTarget()
         rt_cloud_map.create(r2_RT_cloud_map, 1024, 1024, gvk::FMT_A8R8G8B8, 1);
         // Same format as the base depth so CopyResource works; the passes after the G-buffer
         // read it to tell first-person pixels apart (da_first_person.h).
-        if (!options.msaa)
-            rt_depth_copy.create(r2_RT_depth_copy, w, h, HW.Caps.fDepth, 1);
+        rt_depth_copy.create(r2_RT_depth_copy, w, h, HW.Caps.fDepth, 1);
         // Wide gradients added to the scene, with a mask in the alpha.
         rt_SunShaftsMask.create(r2_RT_SunShaftsMask, w, h, gvk::FMT_A16B16G16R16, 1);
         rt_SunShaftsMaskSmoothed.create(r2_RT_SunShaftsMaskSmoothed, w, h, gvk::FMT_A16B16G16R16, 1);
@@ -396,19 +325,12 @@ CRenderTarget::CRenderTarget()
         // The SMAA working targets are made by its first pass (phase_smaa): another antialiasing spends no memory on them.
         // The TAA's history pair, 16-bit: the resolve takes 0.06 of a new frame, and a history of ten bits rounds away
         // every correction under 8/1023, so it never converges back to the sharp frame once the camera stops.
-        // The pass reads the deferred position as a plain 2D surface, so not under MSAA.
-        if (!RImplementation.o.msaa)
-        {
-            rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A16B16G16R16, 1);
-            rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A16B16G16R16, 1);
-        }
+        rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A16B16G16R16, 1);
+        rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A16B16G16R16, 1);
         // The reactive mask at render size: the upscalers read it, and native TAA too (the pixels the
         // forward passes painted over the opaque scene take the current frame's weight).
-        if (upscale || !RImplementation.o.msaa)
-        {
-            // Streamline's Vulkan side has no R8_UNORM among the formats it describes images by.
-            rt_Reactive.create(r2_RT_reactive, w, h, gvk::FMT_R16F, 1);
-        }
+        // Streamline's Vulkan side has no R8_UNORM among the formats it describes images by.
+        rt_Reactive.create(r2_RT_reactive, w, h, gvk::FMT_R16F, 1);
         // The upscale slot (da_upscaler.h): the upscaler's output, and the display-size frame combine_2
         // and the flares draw into for phase_pp.
         if (upscale)
@@ -416,34 +338,18 @@ CRenderTarget::CRenderTarget()
             rt_Upscaled.create(r2_RT_upscaled, dw, dh, gvk::FMT_A16B16G16R16F, 1, { CRT::CreateUAV });
             rt_PostDisplay.create(r2_RT_post_display, dw, dh, gvk::FMT_A8R8G8B8, 1);
         }
-        // The motion vectors: MRT 2 of the packed G-buffer on the frames that want them (see
-        // phase_scene_begin), read by TAA, the upscalers and frame generation. The unpacked
-        // layout has no free slot and MSAA has no temporal filter, so neither gets one.
-        if (!options.msaa && options.gbuffer_opt)
-            rt_Velocity.create(r2_RT_velocity, w, h, gvk::FMT_G16R16F, 1);
+        // The motion vectors: MRT 2 of the G-buffer on the frames that want them (see
+        // phase_scene_begin), read by TAA, the upscalers and frame generation.
+        rt_Velocity.create(r2_RT_velocity, w, h, gvk::FMT_G16R16F, 1);
         t_velocity.create(r2_RT_velocity);
 
         // The feature lanes' targets, which read the velocity target.
         da_vrs_targets_create(*this);
         da_rt_targets_create(*this);
 
-        if (!options.msaa)
-        {
-            rt_Generic_0_r = rt_Generic_0;
-            rt_Generic_1_r = rt_Generic_1;
-            rt_Generic_r = rt_Generic;
-        }
-        else
-        {
-            rt_Generic_0_r.create(r2_RT_generic0_r, w, h, kSceneFormat, SampleCount);
-            rt_Generic_1_r.create(r2_RT_generic1_r, w, h, gvk::FMT_A8R8G8B8, SampleCount);
-            rt_Generic_r.create(r2_RT_generic_r, w, h, kSceneFormat, SampleCount);
-        }
-        //	Igor: for volumetric lights
-        // rt_Generic_2.create			(r2_RT_generic2,w,h,gvk::FMT_A8R8G8B8		);
-        //	temp: for higher quality blends
+        // The volumetric lights gather here.
         if (options.advancedpp)
-            rt_Generic_2.create(r2_RT_generic2, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
+            rt_Generic_2.create(r2_RT_generic2, w, h, gvk::FMT_A16B16G16R16F, 1);
     }
 
     // The stencil marker of the lights
@@ -499,9 +405,7 @@ CRenderTarget::CRenderTarget()
         rt_smap_rain_static.create(r2_RT_smap_rain_static, options.rain_smapsize, options.rain_smapsize, depth_format);
         rt_smap_rain_cover.create(r2_RT_smap_rain_cover, options.rain_smapsize, options.rain_smapsize, depth_format);
         RImplementation.r_rain.forget();
-        // The sun's exact early-out (r4_rendertarget.h): only for the single-sampled hardware maps of the new cascades.
-        const bool gvk_sun = !options.msaa;
-        if (gvk_sun)
+        // The sun's exact early-out (r4_rendertarget.h).
         {
             const u32 blocks = smapsize / 8;
             rt_gvk_sun_tile.create(gvk_RT_sun_tile, blocks, blocks, gvk::FMT_G32R32F);
@@ -509,8 +413,6 @@ CRenderTarget::CRenderTarget()
             CBlender_gvk_sun b_gvk_sun;
             s_gvk_sun.create(&b_gvk_sun, "r2" DELIMITER "gvk_sun");
             m_gvk_sun_read = options.advancedpp && ps_r_sun_quality > 2;
-            CBlender_gvk_sun_split b_gvk_sun_split;
-            s_gvk_sun_split.create(&b_gvk_sun_split, "r2" DELIMITER "gvk_sun_split");
         }
 
         // First-person self-shadow. The map is its own, tight one instead of a slot in the sun
@@ -522,8 +424,7 @@ CRenderTarget::CRenderTarget()
         {
             // The pass ships its own shader. An installation that updated the binaries but
             // not the content archive has no such file, and compiling a missing shader is
-            // fatal - so the feature simply does not come up there, the same way the HDAO
-            // compute path checks for its own sources.
+            // fatal - so the feature simply does not come up there.
             IReader* hud_shadow_ps = open_shader("hud_shadow.ps");
             const bool hud_shadow_shader_exists = !!hud_shadow_ps;
             FS.r_close(hud_shadow_ps);
@@ -546,24 +447,6 @@ CRenderTarget::CRenderTarget()
             s_accum_mask.create(&b_accum_mask, "r2" DELIMITER "accum_mask");
         }
 
-        // Accum direct
-        {
-            CBlender_accum_direct b_accum_direct;
-            s_accum_direct.create(&b_accum_direct, "r2" DELIMITER "accum_direct");
-        }
-
-        // Accum direct/mask MSAA
-        if (options.msaa)
-        {
-            for (u32 i = 0; i < BoundSamples; ++i)
-            {
-                CBlender_accum_direct_msaa b_accum_direct_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
-                s_accum_direct_msaa[i].create(&b_accum_direct_msaa, "r2" DELIMITER "accum_direct");
-                CBlender_accum_direct_mask_msaa b_accum_mask_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
-                s_accum_mask_msaa[i].create(&b_accum_mask_msaa, "r2" DELIMITER "accum_direct");
-            }
-        }
-
         // The sunlit air (r4_rendertarget_phase_froxels.cpp).
         if (options.advancedpp)
             froxels_create();
@@ -577,24 +460,6 @@ CRenderTarget::CRenderTarget()
     {
         CBlender_rain b_rain;
         s_rain.create(&b_rain, "null");
-
-        if (options.msaa)
-        {
-            for (u32 i = 0; i < BoundSamples; ++i)
-            {
-                CBlender_combine_msaa b_combine_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
-                s_combine_msaa[i].create(&b_combine_msaa, "r2" DELIMITER "combine");
-
-                CBlender_rain_msaa b_rain_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
-                s_rain_msaa[i].create(&b_rain_msaa, "null");
-            }
-        }
-    }
-
-    if (options.msaa)
-    {
-        CBlender_msaa b_msaa;
-        s_mark_msaa_edges.create(&b_msaa, "null");
     }
 
     // POINT (the volumes: the light volumes draw them, da_light_volumes.cpp)
@@ -615,14 +480,6 @@ CRenderTarget::CRenderTarget()
     {
         CBlender_accum_reflected b_accum_reflected;
         s_accum_reflected.create(&b_accum_reflected, "r2" DELIMITER "accum_refl");
-        if (options.msaa)
-        {
-            for (u32 i = 0; i < BoundSamples; ++i)
-            {
-                CBlender_accum_reflected_msaa b_accum_reflected_msaa{ "ISAMPLE", SAMPLE_DEFS[i] };
-                s_accum_reflected_msaa[i].create(&b_accum_reflected_msaa, "null");
-            }
-        }
     }
 
     // EXPOSURE, BLOOM
@@ -633,90 +490,9 @@ CRenderTarget::CRenderTarget()
         da_mblur_create();
     }
 
-    // Check if SSAO Ultra is allowed
-    if (ps_r_ssao_mode != ssao_mode_hdao || !options.ssao_ultra)
-        ps_r_ssao = _min(ps_r_ssao, 3);
-
-    // HBAO
-    if (options.ssao_opt_data)
-    {
-        u32 w = 0;
-        u32 h = 0;
-        if (options.ssao_half_data)
-        {
-            w = Device.dwRenderWidth / 2;
-            h = Device.dwRenderHeight / 2;
-        }
-        else
-        {
-            w = Device.dwRenderWidth;
-            h = Device.dwRenderHeight;
-        }
-
-        gvk::LegacyFormat fmt = HW.Caps.id_vendor == 0x10DE ? gvk::FMT_R32F : gvk::FMT_R16F;
-        rt_half_depth.create(r2_RT_half_depth, w, h, fmt);
-
-        CBlender_SSAO_noMSAA b_ssao;
-        s_ssao.create(&b_ssao, "r2" DELIMITER "ssao");
-    }
-
-    // GTAO's targets (below); ray traced AO writes into the same ones.
-    const bool gtao_targets = (ps_r_ssao_mode == ssao_mode_gtao || da_rt_needs_ao_targets()) && !RImplementation.o.msaa;
-    if (gtao_targets)
-        rt_ssao_temp.create(r2_RT_ssao_temp, Device.dwRenderWidth, Device.dwRenderHeight, gvk::FMT_R16F);
-
-    // HDAO/SSAO
-    const bool ssao_blur_on = options.ssao_blur_on;
-    const bool ssao_hdao_ultra = options.ssao_hdao && options.ssao_ultra && ps_r_ssao > 3;
-
-    if (ssao_blur_on || ssao_hdao_ultra)
-    {
-        const u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
-
-        if (ssao_hdao_ultra)
-        {
-            if (options.msaa)
-            {
-                CBlender_CS_HDAO_MSAA b_hdao_msaa_cs;
-                s_hdao_cs.create(&b_hdao_msaa_cs, "r2" DELIMITER "ssao");
-            }
-            else
-            {
-                CBlender_CS_HDAO b_hdao_cs;
-                s_hdao_cs.create(&b_hdao_cs, "r2" DELIMITER "ssao");
-            }
-            rt_ssao_temp.create(r2_RT_ssao_temp, w, h, gvk::FMT_R16F, 1, { CRT::CreateUAV });
-        }
-        else if (ssao_blur_on)
-        {
-            CBlender_SSAO_noMSAA b_ssao;
-            s_ssao.create(&b_ssao, "r2" DELIMITER "ssao");
-
-            // Should be used in r*_rendertarget_phase_ssao.cpp but it's commented there.
-            rt_ssao_temp.create(r2_RT_ssao_temp, w, h, gvk::FMT_G16R16F, SampleCount);
-        }
-    }
-
-    // GTAO (ported from IX-Ray): full-res raw pass into rt_gtao, then a guided 8x8
-    // filter into rt_ssao_temp, which combine_1 samples as s_occ. Needs SM5 gathers and
-    // a single-sampled G-buffer, so it is not created under MSAA - combine_1 then keeps
-    // its inline SSAO (USE_GTAO is gated the same way in r4_shaders.cpp).
-    if (gtao_targets)
-    {
-        const u32 gw = Device.dwRenderWidth, gh = Device.dwRenderHeight;
-
-        // x = linear view-z (the filter guide), y = raw AO. The donor packed the same
-        // two halves into R32_UINT; our RT system has no uint formats and G16R16F
-        // stores identical values.
-        rt_gtao.create(r2_RT_gtao, gw, gh, gvk::FMT_G16R16F);
-        // The filter's output and the temporal pass's history (gtao_temporal.ps).
-        rt_gtao_cur.create(r2_RT_gtao_cur, gw, gh, gvk::FMT_R16F);
-        rt_gtao_hist[0].create(r2_RT_gtao_hist0, gw, gh, gvk::FMT_G16R16F);
-        rt_gtao_hist[1].create(r2_RT_gtao_hist1, gw, gh, gvk::FMT_G16R16F);
-
-        CBlender_gtao b_gtao;
-        s_gtao.create(&b_gtao, "r2" DELIMITER "gtao");
-    }
+    // AMBIENT OCCLUSION
+    if (ps_r_ssao_mode != ssao_mode_off || da_rt_needs_ao_targets())
+        ao_create();
 
     // COMBINE
     {
@@ -732,18 +508,14 @@ CRenderTarget::CRenderTarget()
         s_fxaa.create(&b_fxaa, "r2" DELIMITER "fxaa");
         CBlender_smaa b_smaa;
         s_smaa.create(&b_smaa, "r2" DELIMITER "smaa");
-        if (!RImplementation.o.msaa)
-        {
-            CBlender_taa b_taa;
-            s_taa.create(&b_taa, "r2" DELIMITER "taa");
-        }
+        CBlender_taa b_taa;
+        s_taa.create(&b_taa, "r2" DELIMITER "taa");
         g_fxaa.create(FVF::F_V, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
 
         CBlender_sunshafts b_sunshafts;
         s_sunshafts.create(&b_sunshafts, "r2" DELIMITER "sunshafts");
 
-        // The cloud deck field pass (phase_cloud_map): reads nothing from the frame, so it is
-        // fine under MSAA too.
+        // The cloud deck field pass (phase_cloud_map): reads nothing from the frame.
         s_cloud_map.create("da_cloud_map");
         // The volumetric deck: marched at half resolution into clouds0, clouds1 keeps the
         // previous frame for the temporal blend; the composite lays it over the sky.
@@ -752,16 +524,12 @@ CRenderTarget::CRenderTarget()
         s_clouds_march.create("da_clouds_march");
         s_clouds_composite.create("da_clouds");
 
-        // Puddle reflections read the single-sampled G-buffer helpers; under MSAA common.h
-        // types s_position as Texture2DMS and the shader would only fail to compile.
-        if (!RImplementation.o.msaa)
-            s_puddle_refl.create("da_puddle_refl");
+        s_puddle_refl.create("da_puddle_refl");
 
         // The upscale slot's passes and combine_2 over the upscaler's output. The shaders ship with
         // the content: an install whose archive is older than the binaries has none, compiling a
         // missing file is fatal, and without them no upscaler starts (da_upscaler_create).
-        // The reactive mask pass serves native TAA as well (single-sampled only).
-        if (da_upscaler_active() || !RImplementation.o.msaa)
+        // The reactive mask pass serves native TAA as well.
         {
             bool shaders_exist = true;
             for (pcstr shader : { "da_upscale_identity.ps", "da_depth_upscale.ps", "da_reactive.ps" })
@@ -782,8 +550,6 @@ CRenderTarget::CRenderTarget()
             }
         }
         s_combine_volumetric.create("combine_volumetric");
-        s_combine_dbg_0.create("effects" DELIMITER "screen_set", r2_RT_smap_surf);
-        s_combine_dbg_Accumulator.create("effects" DELIMITER "screen_set", r2_RT_accum);
         g_combine_VP.create(dwDecl, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
         g_combine.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
         g_combine_2UV.create(FVF::F_TL2uv, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
@@ -806,13 +572,6 @@ CRenderTarget::CRenderTarget()
     s_postprocess.create("postprocess");
     g_postprocess.create(gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_SPECULAR | gvk::FVF_TEX3,
         RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
-    if (!options.msaa)
-        s_postprocess_msaa = s_postprocess;
-    else
-    {
-        CBlender_postprocess_msaa b_postprocess_msaa;
-        s_postprocess_msaa.create(&b_postprocess_msaa, "r2" DELIMITER "post");
-    }
 
     // Menu
     s_menu.create("distort");
@@ -842,6 +601,9 @@ CRenderTarget::~CRenderTarget()
     for (auto& tex : cloud_readback)
         _RELEASE(tex);
     da_water_field_release();
+    if (t_ao)
+        t_ao->surface_set(nullptr);
+    _RELEASE(m_ao_none);
     ps_r__water_ripple_active = 0;
     //
     accum_spot_geom_destroy();
@@ -884,9 +646,7 @@ void CRenderTarget::increment_light_marker(CBackend& cmd_list)
 {
     dwLightMarkerID += 2;
 
-    const u32 iMaxMarkerValue = RImplementation.o.msaa ? 127 : 255;
-
-    if (dwLightMarkerID > iMaxMarkerValue)
+    if (dwLightMarkerID > 255)
         reset_light_marker(cmd_list, true);
 }
 

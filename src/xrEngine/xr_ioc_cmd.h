@@ -250,6 +250,34 @@ public:
     }
 };
 
+// A choice of older configurations that has one value left: every word it knew is taken and changes nothing, a menu's
+// list offers the one that stands.
+class CCC_RetiredToken final : public CCC_Token
+{
+    const xr_token* m_known;
+    xr_token m_choice[2]{};
+    u32 m_value;
+
+public:
+    CCC_RetiredToken(pcstr name, const xr_token* known, u32 value) : CCC_Token(name, &m_value, m_choice), m_known(known), m_value(value)
+    {
+        while (u32(known->id) != value)
+            ++known;
+        m_choice[0] = *known;
+    }
+    void Execute(pcstr args) override
+    {
+        for (const xr_token* token = m_known; token->name; ++token)
+        {
+            if (!xr_stricmp(token->name, args))
+                return;
+        }
+        InvalidSyntax();
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "has no effect"); }
+    void Save(IWriter*) override {}
+};
+
 class CCC_Float : public IConsole_Command
 {
 protected:

@@ -176,14 +176,14 @@ A plant or a grass tile enters a cascade only when its shadow can fall into the 
 view's planes).
 `render_sun::flush` executes each cascade's map and then `accumulate_cascade`: `accum_direct_cascade`
 (`r4_rendertarget_accum_direct.cpp`) - the stencil mask on the near phase, then the cascade's volume drawn with
-`s_accum_direct` (`accum_sun_near.ps`, `accum_sun.ps`, `accum_sun_far.ps`): per pixel the soft shadow filter of
-`shadow.h` (`shadow_hw_hq`: the contact-hardening blocker search and filter, `shadow_extreme_quality_fused` or the
-7x7 kernel by `SUN_QUALITY`), the cloud mask, the seam's dither to the next cascade (`da_sun_cascade_seam`), the
+`s_gvk_sun` (`accum_sun_all_light.ps`, `accum_sun_all_seam.ps`, `accum_sun_all_far.ps`): per pixel the soft shadow
+filter of `shadow.h` (`shadow_hw_hq`: the fused 11x11 kernel, `shadow_extreme_quality_fused`, or the 7x7 one by
+`SUN_QUALITY`), the cloud mask, the seam's dither to the next cascade (`da_sun_cascade_seam`), the
 lighting. Every cascade takes the exact early-out (`gvk_sun_minmax`, `gvk_sun_minmax.ps`,
 `gvk_sun_minmax_dilate.ps`, `shadow.h` `gvk_sun_uniform`): after a map is drawn, the depth range of every 8x8 block
 over the 3x3 blocks round it, and a pixel whose depth lies outside that range is answered 1 or 0 without the filter
-(`gvk_sun_ranges_due`: with the sun quality whose filter reads it, and for a kept map only once). The Vulkan renderer
-has no stock min-max shadow map (`create_minmax_SM`, `cheap_reject`'s path, `r3_minmax_sm`). Maps and accumulations
+(`gvk_sun_ranges_due`: with the sun quality whose filter reads it, and for a kept map only once). The stock
+min-max shadow map (`create_minmax_SM`) is never made. Maps and accumulations
 alternate: three times the shadow atlas goes from depth attachment to sampled image.
 
 Computed every frame from slowly changing input: the static casters of cascades 1 and 2 (terrain, buildings, the
@@ -415,7 +415,7 @@ configuration); the DirectX 11 figure is the baseline of the wave and is not tak
 C1 the clouds' march leaving texels under geometry early; F1 the fire's draw bound to its box; F2 the fluid's
 steps as compute, the pressure's iterations through a one-channel volume with the boundary mask beside the
 divergence; S1 the exact early-out of the sun's accumulation, ahead of the stock reject, with the minimum/maximum
-map read where the pass has it (the accumulation stays one pass a cascade: `accum_sun_all*.ps` are those passes'
+map read where the pass has it (the accumulation stays one pass a cascade: `accum_sun_all_*.ps` are those passes'
 elements with the read); V1 the depth pyramid in
 one dispatch; V2 wood drawn without discard; and, beyond the first list, the near leaves through mesh shaders (the
 GPU cut writes the mesh draws' arguments; a device without mesh shaders, or one that refuses the pipeline, keeps

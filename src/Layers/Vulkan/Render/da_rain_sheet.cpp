@@ -156,7 +156,6 @@ public:
         // (The soft fade reads the depth through gbuffer_load_data, which names the whole G-buffer.)
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-        C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Sampler("smp_nofilter");
         // The light of the vertex shaders (r3\da_particle_light.h).
         C.r_dx11Texture("s_froxel_cur", "$user$da_froxel_cur");

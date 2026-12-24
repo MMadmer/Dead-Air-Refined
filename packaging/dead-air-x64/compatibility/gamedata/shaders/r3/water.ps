@@ -136,11 +136,7 @@ float da_w_bend_in_frame( float2 uv, float2 off )
 float4 main( vf I ) : SV_Target
 {
 	const float2 PosTc = I.tctexgen.xy / I.tctexgen.z;
-#ifdef GBUFFER_OPTIMIZATION
 	const gbuffer_data gbd = gbuffer_load_data( PosTc, I.hpos );
-#else
-	const gbuffer_data gbd = gbuffer_load_data( PosTc );
-#endif
 #ifndef DA_WATER_RT_REQUEST
 	// How far this surface's depth moves across the pixel, for the ray traced reflection's request
 	// test below: under variable rate shading this pass interpolates at the coarse pixel's centre,

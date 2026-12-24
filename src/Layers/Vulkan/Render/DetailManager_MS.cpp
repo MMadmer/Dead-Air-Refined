@@ -283,8 +283,6 @@ bool Available(pcstr& reason)
         reason = "shader model below 6.5";
     else if (!da_dxc_active())
         reason = "the engine shaders are not compiled by DXC this session";
-    else if (ps_r3_msaa)
-        reason = "MSAA is on (its alpha-to-coverage passes exist only in the vertex path)";
     else if (!DetailShadersShared())
         reason = "the detail vertex shaders were replaced (no da_detail_common.h)";
     else if (VerdictRefused())

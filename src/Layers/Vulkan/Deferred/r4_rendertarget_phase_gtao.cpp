@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include "blenders/blender_gtao.h"
+
 namespace xray::render
 {
 // World-space radius -> screen-space radius, donor formula:
@@ -18,10 +20,28 @@ static Fvector4 gtao_params(float scale)
     return { scale, float(ps_r__gtao_slices), a - floorf(a), b - floorf(b) };
 }
 
+// The occlusion's targets and shader, for the screen's passes and for the ray traced one, which writes the raw and the
+// final target from compute.
+void CRenderTarget::ao_create()
+{
+    if (s_gtao)
+        return;
+    const u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
+    const Flags32 uav{CRT::CreateUAV};
+    rt_ssao_temp.create(r2_RT_ssao_temp, w, h, gvk::FMT_R16F, 1, uav);
+    // x the view z (the filter's guide), y the raw occlusion.
+    rt_gtao.create(r2_RT_gtao, w, h, gvk::FMT_G16R16F, 1, uav);
+    rt_gtao_cur.create(r2_RT_gtao_cur, w, h, gvk::FMT_R16F);
+    rt_gtao_hist[0].create(r2_RT_gtao_hist0, w, h, gvk::FMT_G16R16F);
+    rt_gtao_hist[1].create(r2_RT_gtao_hist1, w, h, gvk::FMT_G16R16F);
+    CBlender_gtao blender;
+    s_gtao.create(&blender, "r2" DELIMITER "gtao");
+}
+
 // Ground-truth based ambient occlusion, ported from IX-Ray. Two fullscreen passes at
 // full resolution: the horizon integral writes (view-z, raw AO) into rt_gtao, the
-// guided 8x8 filter turns that into the final AO in rt_ssao_temp - the same target the
-// other AO modes feed, so combine_1 consumes it through the existing s_occ binding.
+// guided 8x8 filter turns that into rt_gtao_cur, which the temporal pass accumulates into
+// rt_ssao_temp; combine_1 reads it as s_occ.
 // Runs at the head of phase_combine, i.e. after light accumulation and right before
 // the ambient term is assembled - the donor runs it at the same spot.
 void CRenderTarget::phase_gtao(CBackend& cmd_list)

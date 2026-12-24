@@ -20,10 +20,6 @@ float2 gtao_pixel_tc(uint2 pix)
     return (float2(pix) + 0.5) * pos_decompression_params2.zw;
 }
 
-// The render pass reads the single-sampled G-buffer: GTAO is never created under MSAA
-// (r2_rendertarget.cpp), where common.h types s_position as Texture2DMS.
-#ifndef USE_MSAA
-
 // View-space position of an arbitrary tap from its texcoord and stored view-z.
 // Same math as gbuffer_load_data (common_functions.h), texcoord form: our
 // pos_decompression_params carries (HorzTan, VertTan) with DX11 signs, exactly
@@ -197,11 +193,7 @@ float2 gtao_render_pixel(uint2 pix)
 
     // Unpack the G-buffer
     float3 Point = gtao_view_pos(tc0, P.z);
-#ifdef GBUFFER_OPTIMIZATION
     float3 Normal = gbuf_unpack_normal(P.xy);
-#else
-    float3 Normal = s_normal.SampleLevel(smp_nofilter, tc0, 0).xyz;
-#endif
 
     // Don't render GTAO past 60 units - it becomes a noisy mess. The view
     // position is shifted along the normal to kill self-occlusion.
@@ -213,8 +205,6 @@ float2 gtao_render_pixel(uint2 pix)
     // R16G16_FLOAT: x = view-z (filter guide), y = raw occlusion
     return float2(Point.z, occlusion);
 }
-
-#endif // USE_MSAA
 
 // The guided 8x8 filter for one pixel: the final AO for rt_ssao_temp.
 float gtao_filter_pixel(uint2 pix)

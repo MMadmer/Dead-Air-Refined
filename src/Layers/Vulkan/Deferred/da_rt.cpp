@@ -35,8 +35,7 @@ bool da_rt_setting(RtEffect effect)
 
 bool da_rt_available()
 {
-    // The passes read single-sampled depth and G-buffer.
-    return da_rt_device_ready() && !RImplementation.o.msaa;
+    return da_rt_device_ready();
 }
 
 void da_rt_frame_begin()

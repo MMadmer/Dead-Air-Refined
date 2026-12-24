@@ -549,14 +549,6 @@ void CRender::Render()
         BasicStats.Wallmarks.End();
     }
 
-    // full screen pass to mark msaa-edge pixels in highest stencil bit
-    if (o.msaa)
-    {
-        PIX_EVENT(MARK_MSAA_EDGES);
-        CGpuTimerScope gpu_msaa(CGpuTimers::MsaaEdges);
-        Target->mark_msaa_edges();
-    }
-
     {
         CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
         Lamps.test(RCache);
@@ -635,16 +627,8 @@ void CRender::Render()
         dsgraph.cmd_list.set_xform_project(da_jitter_project(Device.mProject));
         dsgraph.cmd_list.set_xform_view(Device.mView);
         // Stencil - write 0x1 at pixel pos -
-        if (!o.msaa)
-        {
-            dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0xff,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        }
-        else
-        {
-            dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0x7f,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        }
+        dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0xff,
+            gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         dsgraph.cmd_list.set_CullMode(CULL_CCW);
         dsgraph.cmd_list.set_ColorWriteEnable();
         dsgraph.render_emissive();

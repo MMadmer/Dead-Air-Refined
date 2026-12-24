@@ -256,17 +256,11 @@ struct 	v2p_dumb
 struct 	v2p_volume
 {
 	float4 	tc		:TEXCOORD0;
-#ifdef 	USE_SJITTER
-	float4 	tcJ		:TEXCOORD1;
-#endif
 	float4 	hpos	:SV_Position;	// Clip-space position 	(for rasterization)
 };
 struct 	p_volume
 {
 	float4 	tc		:TEXCOORD0;
-#ifdef 	USE_SJITTER
-	float4 	tcJ		:TEXCOORD1;
-#endif
 //	float4 	hpos	:SV_Position;	// Clip-space position 	(for rasterization)
 };
 ////////////////////////////////////////////////////////////////
@@ -300,29 +294,13 @@ struct	v_static_color
 ////////////////////////////////////////////////////////////////
 //	defer
 //	velocity: the motion vector (da_velocity.h). Always written; the target behind it is bound
-//	only in the packed layout while TAA or an upscaler runs, otherwise the write goes nowhere.
-#ifndef GBUFFER_OPTIMIZATION
-struct                  f_deffer
-{
-	float4	position: SV_Target0;        // px,py,pz, m-id
-	float4	Ne		  : SV_Target1;        // nx,ny,nz, hemi
-	float4	C		  : SV_Target2;        // r, g, b,  gloss
-	float2	velocity  : SV_Target3;        // never bound in this layout
-#ifdef EXTEND_F_DEFFER
-   uint     mask    : SV_COVERAGE;
-#endif
-};
-#else
+//	only while TAA or an upscaler runs, otherwise the write goes nowhere.
 struct                  f_deffer
 {
 	float4	position: SV_Target0;        // xy=encoded normal, z = pz, w = encoded(m-id,hemi)
 	float4	C		  : SV_Target1;        // r, g, b,  gloss
 	float2	velocity  : SV_Target2;        // NDC(current) - NDC(previous), unjittered, y up
-#ifdef EXTEND_F_DEFFER
-   uint     mask    : SV_COVERAGE;
-#endif
 };
-#endif
 
 struct					gbuffer_data
 {

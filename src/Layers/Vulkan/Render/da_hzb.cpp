@@ -154,12 +154,12 @@ void release_spd()
 }
 
 // The pyramid of the texture made for w x h: the same levels as the pass per level, from the depth
-// attachment in one dispatch. False, with nothing recorded, where the per-level pass would run instead; it runs where the
-// depth copy could be made (it exists without MSAA, r2_rendertarget.cpp), so the pyramid exists on the same frames.
+// attachment in one dispatch. False, with nothing recorded, where the per-level pass would run instead; the pyramid
+// exists on the same frames either way.
 bool build_single(CBackend& cmd, u32 w, u32 h)
 {
     CRenderTarget* T = RImplementation.Target;
-    if (RImplementation.o.msaa || !T->rt_Render_Depth || !T->rt_Render_Depth->pSurface)
+    if (!T->rt_Render_Depth || !T->rt_Render_Depth->pSurface)
         return false;
     if (!g.spd_tried)
     {
@@ -247,8 +247,7 @@ bool da_hzb_build(CBackend& cmd)
     const u32 h = std::max(Device.dwRenderHeight ? Device.dwRenderHeight : Device.dwHeight, 1u);
     if ((!g.tex || g.w != w || g.h != h) && !make_texture(w, h))
         return false;
-    if (!RImplementation.Target->copy_depth(cmd))
-        return false;
+    RImplementation.Target->copy_depth(cmd);
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial = ~0u;
     gvk::UnorderedAccessView* none = nullptr;

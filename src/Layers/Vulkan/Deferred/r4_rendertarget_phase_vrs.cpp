@@ -18,7 +18,7 @@
 namespace xray::render
 {
 
-// The scene depth under its own name: rt_Render_Depth is the base depth or the MSAA/upscale one.
+// The scene depth under its own name: rt_Render_Depth is the base depth or, while an upscaler runs, its own.
 static constexpr pcstr da_vrs_depth_name = "$user$vrs_depth";
 
 // Everything VRS keeps per render-target set. Recreated with the targets, which also discards the
@@ -235,8 +235,6 @@ void da_vrs_targets_create(CRenderTarget& target)
         reason = "tier";
     else if (caps.vrsTileSize != 8 && caps.vrsTileSize != 16 && caps.vrsTileSize != 32)
         reason = "tile size";
-    else if (RImplementation.o.msaa)
-        reason = "MSAA";
     else if (!target.rt_Render_Depth || !target.rt_Render_Depth->pSurface)
         reason = "no scene depth";
     else if (!shader_file_exists("da_vrs_luma.cs") || !shader_file_exists("da_vrs_rate.cs"))

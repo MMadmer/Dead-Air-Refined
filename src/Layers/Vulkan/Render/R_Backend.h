@@ -253,7 +253,7 @@ public:
 
     IC void set_RT(gvk::RenderTargetView* RT, u32 ID = 0);
     IC void set_ZB(gvk::DepthStencilView* ZB);
-    IC void get_ZB_dimensions(gvk::DepthStencilView* ZB, bool msaa, u32& width, u32& height);
+    IC void get_ZB_dimensions(gvk::DepthStencilView* ZB, u32& width, u32& height);
     IC gvk::RenderTargetView* get_RT(u32 ID = 0);
     IC gvk::DepthStencilView* get_ZB();
 

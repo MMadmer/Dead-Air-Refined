@@ -95,10 +95,6 @@ bool wanted(const DaSsr& s)
 void CRenderTarget::ssr_create()
 {
     ssr_destroy();
-    // Not under MSAA: the third target of combine_1 would not match its multisampled targets, and the passes read
-    // the G-buffer by Load (glossy surfaces keep the sky's cube there).
-    if (RImplementation.o.msaa)
-        return;
     m_ssr = xr_new<DaSsr>();
     CBlender_da_ssr blender;
     m_ssr->shader.create(&blender, "r2" DELIMITER "da_ssr");

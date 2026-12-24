@@ -227,7 +227,7 @@ The render code around the upscale slot (sections 5.1-5.6) is the same for the t
   min 64, equal to the display when no upscaler is active. The renderer owns it: `CRenderDevice::SelectResolution`
   resets it to the display size only when the display size changes.
 - Render-size targets: G-buffer (`rt_Position`, `rt_Color`, `rt_Accumulator`, `rt_Generic_2`), scene depth
-  (`rt_MSAADepth`, split from `rt_Base_Depth` when the sizes differ), `rt_Generic_0/1`, `rt_Generic`, `rt_SSR`, AO
+  (`rt_Render_Depth`, split from `rt_Base_Depth` when the sizes differ), `rt_Generic_0/1`, `rt_Generic`, `rt_SSR`, AO
   targets, clouds (half render), sun shafts, SMAA/TAA targets, velocity, reactive, `rt_depth_copy`.
 - Display-size targets: `rt_Base` (back buffer), `rt_Base_Depth`, `rt_Upscaled` (RGBA16F, storage), the combine_2
   output `rt_PostDisplay` when upscaling, `rt_ui` (PDA canvas), screenshots.
@@ -235,7 +235,7 @@ The render code around the upscale slot (sections 5.1-5.6) is the same for the t
 ### 5.2 The upscale slot
 
 Frame order with an upscaler active (without one, the same order without the upscale): G-buffer → lights →
-combine_1 → SSR grab → puddles → forward (water, particles, glass, rain) → volumetric combine → MSAA resolve → bloom
+combine_1 → SSR grab → puddles → forward (water, particles, glass, rain) → volumetric combine → bloom
 build (render res) → distortion mask (render res) → sun shafts (render res) → **reactive mask + upscale (generic0 →
 rt_Upscaled)** → **depth upscale** (render depth → `rt_Base_Depth` by nearest sample, for lens flares, tracers, UI) →
 combine_2 at display size (reads `rt_Upscaled`; G-buffer, distortion mask and bloom by UV) → lens flares → `phase_pp`
@@ -602,8 +602,7 @@ stock picture did not have: what a material is fits the G-buffer as it was.
   told from every other material whatever its code (`lod.ps` and the sky store code 0 as well) - and never an
   infinity. A set's fractional
   metalness (a blend) is dithered into the bit by interleaved gradient noise over the frames and resolved by the
-  temporal antialiasing; without a temporal filter the bit is cut at one half. The other layout (`r3_gbuffer_opt off`) has no bit to spare: a set is lit there as a stock
-  material of its gloss.
+  temporal antialiasing; without a temporal filter the bit is cut at one half.
 - **A material set reflects by the metallic workflow.** Its dielectric reflects at f0 0.04, its metal at its linear
   base colour and with no diffuse - the workflow of the engines that use it (Unreal's `ComputeF0`: lerp(dielectric,
   base colour, metalness)). Its diffuse is slice 0's of the light model's table: code 3 is that slice's middle
@@ -624,7 +623,7 @@ stock picture did not have: what a material is fits the G-buffer as it was.
   coverage): the base colour is the surface's texture, its normal and surface maps are the same name with `_n`
   and `_rma` (TEXTURE_MAPS.md). The set's ambient occlusion darkens what the sky lights.
 - **What lights nothing is not filtered.** The sun's accumulation (`accum_sun_near.ps`, `accum_sun_far.ps` and the
-  `accum_sun_all*.ps` built on them) asks before the shadow filter whether the light is zero - the cloud's mask, the
+  `accum_sun_all_*.ps` built on them) asks before the shadow filter whether the light is zero - the cloud's mask, the
   traced sun shadow, the
   cascade seam's share (`da_sun_share`), a surface turned from the sun that is neither foliage nor snow - and returns
   0 there; the lamps' volumes do the same (LIGHT_VOLUMES.md). `DA_PBR_PIXEL` runs after those tests.
@@ -877,7 +876,7 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   function on both sides. `s_position.z` stays written for a mod's own shaders.
 - **`s_depth_copy`**, the depth buffer as the G-buffer left it, is bound by the recorder (`CBlender_Compile::SetMapping`)
   to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
-  projection for it. Under MSAA there is no copy and every function returns the stored depth.
+  projection for it.
 
 ## 20. Marks
 

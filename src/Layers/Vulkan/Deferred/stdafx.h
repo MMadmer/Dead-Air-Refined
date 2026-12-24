@@ -36,7 +36,6 @@ IC void jitter(CBlender_Compile& C)
     C.r_dx11Texture("jitter1", JITTER(1));
     C.r_dx11Texture("jitter2", JITTER(2));
     C.r_dx11Texture("jitter3", JITTER(3));
-    C.r_dx11Texture("jitter4", JITTER(4));
     C.r_dx11Texture("jitterMipped", r2_jitter_mipped);
     C.r_dx11Sampler("smp_jitter");
 }

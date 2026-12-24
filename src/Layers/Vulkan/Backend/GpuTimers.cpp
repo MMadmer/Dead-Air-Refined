@@ -89,7 +89,6 @@ constexpr slot_info g_slots[] = {
     { "lods", CGpuTimers::Scene },
     { "occlusion", CGpuTimers::Frame },
     { "wallmarks", CGpuTimers::Frame },
-    { "msaa_edges", CGpuTimers::Frame },
     { "cloud_map", CGpuTimers::Frame },
     { "map0", CGpuTimers::Sun },
     { "map1", CGpuTimers::Sun },

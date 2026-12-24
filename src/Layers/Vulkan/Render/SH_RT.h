@@ -29,7 +29,6 @@ public:
     void set_slice_read(int slice);
     void set_slice_write(u32 context_id, int slice);
 
-    void resolve_into(CRT& destination) const; // only RTs with same format supported
 
 public:
     gvk::Texture2D* pSurface{};

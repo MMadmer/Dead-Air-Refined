@@ -26,12 +26,10 @@ SPIR-V is compared with the index of an earlier run. A module without debug info
 or line, so equal code gives equal bytes; a job that fails in both runs is equal when the error is (its line
 and column aside).
 
-Exit code 1 when a shader does not compile (Check-ShaderLinkage.KNOWN_UNBUILDABLE aside) or when --against
-finds a difference.
+Exit code 1 when a shader does not compile or when --against finds a difference.
 """
 import argparse
 import concurrent.futures
-import fnmatch
 import importlib.util
 import os
 import pathlib
@@ -49,11 +47,8 @@ EXTS = ("vs", "ps", "gs", "hs", "ds", "cs", "ms", "as")
 
 # Switches of the console that no preset sets (xrRender_console.cpp, r4_shaders.cpp), one set at a time.
 CONSOLE_EXTRAS = (
-    ("HDAO=1",), ("USE_HBAO=1", "SSAO_OPT_DATA=1"), ("USE_HBAO=1", "SSAO_OPT_DATA=2", "VECTORIZED_CODE=1"),
-    ("USE_MINMAX_SM=1",), ("USE_SUNFILTER=1",), ("USE_TSHADOWS=1",), ("USE_MBLUR=1",),
-    ("FORCE_GLOSS=0.500000",), ("SUN_QUALITY=1",), ("SUN_QUALITY=2",),
-    ("SUN_QUALITY=3",), ("SUN_QUALITY=3", "USE_MINMAX_SM=1"), ("SUN_SHAFTS_QUALITY=1",), ("SSAO_QUALITY=1",), ("SSAO_QUALITY=2",),
-    ("USE_SSAO_BLUR=1",), ("USE_TECHICOLOR=1", "USE_VIGNETTE=1", "USE_FILMGRAIN=1"), ("SM_4_1=1",), ("DOUBLE_PRECISION=1",),
+    ("USE_R2_STATIC_SUN=1",), ("FORCE_GLOSS=0.500000",), ("SUN_SHAFTS_QUALITY=1",),
+    ("USE_TECHICOLOR=1", "USE_VIGNETTE=1", "USE_FILMGRAIN=1"),
 )
 
 # The skinning (Render/Skinning.cpp), the ray tracing lane's passes (da_rt_passes.cpp, da_rt_device.cpp's probe) and their
@@ -140,13 +135,6 @@ def same(a, b):
     return a.startswith("error:") and b.startswith("error:") and strip(a) == strip(b)
 
 
-def known(key):
-    kind, _, rest = key.partition(" ")
-    path, _, label = rest.partition(" [")
-    leaf = path.rsplit("/", 1)[-1]
-    return kind != "native" and any(leaf == f and fnmatch.fnmatchcase(label, p + "*") for f, p in L.KNOWN_UNBUILDABLE)
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--unpack", type=pathlib.Path, default=L.DEFAULT_UNPACK)
@@ -194,7 +182,7 @@ def main():
             if done % 5000 == 0:
                 print(f"  {done}/{len(jobs)} in {time.time() - started:.0f} s", flush=True)
     keys = sorted(results)
-    failed = [k for k in keys if results[k].startswith("error:") and not known(k)]
+    failed = [k for k in keys if results[k].startswith("error:")]
     print(f"{len(keys)} job(s), {builder.unique()} unique compile(s), {len(failed)} failed, "
           f"{time.time() - started:.0f} s")
     if failed:

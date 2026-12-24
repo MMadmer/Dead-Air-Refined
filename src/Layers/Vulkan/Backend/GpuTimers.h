@@ -89,7 +89,6 @@ public:
         SceneLods, // the far levels of detail
         Occlusion, // the lamps' test against the depth pyramid
         Wallmarks, // the wallmarks and the active item's own marks
-        MsaaEdges, // the stencil mark of the multisampled edges
         CloudMap, // the cloud deck's field
         SunMap0, // a sun cascade's shadow map: casters, details, blades, shrubs, snow
         SunMap1,

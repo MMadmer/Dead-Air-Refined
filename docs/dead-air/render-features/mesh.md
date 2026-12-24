@@ -166,8 +166,7 @@ and every pass of the frame use that value.
 
 ### 3.7 Availability and switches
 - `Available` (`DetailManager_MS.cpp`): mesh shaders on the device (tier 10), shader model 6.5 or more
-  (device and DXC), the engine shaders compiled by DXC this session, MSAA off (its alpha-to-coverage
-  passes exist only in the vertex path), the level's `deffer_detail_w_flat.vs` and
+  (device and DXC), the engine shaders compiled by DXC this session, the level's `deffer_detail_w_flat.vs` and
   `deffer_detail_s_flat.vs` still including `da_detail_common.h` (a replacement with its own wind keeps
   its look on the vertex path - a mechanism, no mod names), and no stored refusal.
 - A refused mesh pipeline: the vertex path for the session, `! [grass-mesh] a grass mesh pipeline was
@@ -267,7 +266,6 @@ and removed: it saved no grass time.
 | Condition | Result |
 |---|---|
 | No `VK_EXT_mesh_shader` / no task shaders / SM below 6.5 / `-vk_no_ms` | vertex path, base column, `* [grass-mesh] off: ...` |
-| MSAA on | vertex path (the alpha-to-coverage elements exist only there) |
 | Detail vertex shaders replaced | vertex path for the session, log line |
 | Mesh pipeline refused | vertex path from the next frame, verdict stored, base column next start |
 | Model over the mesh limits | that model on the vertex path |

@@ -124,7 +124,7 @@ void CRenderTarget::phase_pp()
     //	Element 4 for color map post-process
     bool bCMap = u_need_CM();
     // While an upscaler runs combine_2 wrote the display-size rt_PostDisplay, not rt_Color.
-    const ref_shader& postprocess = da_upscaler_active() ? s_postprocess_display : s_postprocess_msaa;
+    const ref_shader& postprocess = da_upscaler_active() ? s_postprocess_display : s_postprocess;
     RCache.set_Element(postprocess->E[bCMap ? 4 : 0]);
 
     int gblend = clampr(iFloor((1 - param_gray) * 255.f), 0, 255);

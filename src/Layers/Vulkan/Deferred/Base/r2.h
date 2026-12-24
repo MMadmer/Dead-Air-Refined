@@ -230,24 +230,9 @@ public:
         PHASE_SMAP = 1, // E[1]
     };
 
-    enum
-    {
-        MSAA_ATEST_NONE = 0x0,
-        MSAA_ATEST_DX10_1_NATIVE = 0x2,
-        MSAA_ATEST_DX10_1_ATOC = 0x3,
-    };
-
 public:
     struct _options
     {
-        u32 ssao_blur_on : 1;
-        u32 ssao_opt_data : 1;
-        u32 ssao_half_data : 1;
-        u32 ssao_hbao : 1;
-        u32 ssao_hdao : 1;
-        u32 ssao_ultra : 1;
-        u32 hbao_vectorized : 1;
-
         u32 rain_smapsize : 16;
         u32 smapsize : 16;
         u32 depth16 : 1;
@@ -261,12 +246,6 @@ public:
         u32 disasm : 1;
         u32 advancedpp : 1; //	advanced post process (DOF, SSAO, volumetrics, etc.)
         u32 volumetricfog : 1;
-
-        u32 msaa : 1;
-        u32 gbuffer_opt : 1;
-        u32 dx11_sm4_1 : 1; // the SM_4_1 shader option
-        u32 msaa_alphatest : 2; //	A-test mode
-        u32 msaa_samples : 4;
 
         u32 tessellation : 1;
 

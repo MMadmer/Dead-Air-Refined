@@ -96,9 +96,6 @@ v2p_shadow_direct main(v_shadow_direct I, uint instance_id : SV_InstanceID
 #ifdef USE_AREF
     O.tc0 = (I.tc * consts).xy;
 #endif
-#ifndef USE_HWSMAP
-    O.depth = O.hpos.z;
-#endif
     return O;
 }
 FXVS;
