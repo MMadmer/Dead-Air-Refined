@@ -295,7 +295,7 @@ void save_registry()
         for (const auto& [key, value] : keys)
             add("{} = {}\n", key.c_str(), value);
     }
-    if (const std::error_code error = Platform::replace_file(s.registry_path, Platform::bytes_of(text), true))
+    if (const std::error_code error = Platform::replace_file(DiskName(s.registry_path), Platform::bytes_of(text), true))
     {
         Msg("! XMS: cannot write registry [%s]: %s", s.registry_path, Platform::error_text(error.value()).c_str());
         return;
@@ -1885,7 +1885,7 @@ bool MarkStagedReady(pcstr module_id, pcstr version, xr_string& err)
     const std::string text = std::format("; XMS staged module update. Machine-written, applied by the next start.\n[staged]\n"
                                          "id = {}\nversion = {}\nroot = {}\nfolder = {}\n",
         m->id.c_str(), version, m->legacy_root ? "mods" : "modules", folder.c_str());
-    if (Platform::replace_file(path.c_str(), Platform::bytes_of(text), true))
+    if (Platform::replace_file(DiskName(path.c_str()), Platform::bytes_of(text), true))
     {
         err = "cannot write ready.ltx";
         return false;
@@ -1901,7 +1901,7 @@ bool write_ready(const xr_string& id, pcstr version, pcstr root, const xr_string
     const std::string text = std::format("; XMS staged module change. Machine-written, applied by the next start.\n[staged]\n"
                                          "id = {}\nversion = {}\nroot = {}\nfolder = {}\naction = {}\n",
         id.c_str(), version, root, folder.c_str(), action);
-    if (Platform::replace_file(path.c_str(), Platform::bytes_of(text), true))
+    if (Platform::replace_file(DiskName(path.c_str()), Platform::bytes_of(text), true))
     {
         err = "cannot write ready.ltx";
         return false;
@@ -2326,7 +2326,7 @@ void WriteReport()
         add("\"}}{}\n", i + 1 < s.conflicts.size() ? "," : "");
     }
     text += "  ]\n}\n";
-    (void)Platform::replace_file(s.report_path, Platform::bytes_of(text), false);
+    (void)Platform::replace_file(DiskName(s.report_path), Platform::bytes_of(text), false);
 }
 
 bool SpawnRange(pcstr module_id, u32 size, u32& base)

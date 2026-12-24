@@ -27,6 +27,7 @@ else()
         kernel_tests.cpp
         luadata_tests.cpp
         modules_tests.cpp
+        net_tests.cpp
         packet_tests.cpp
         random_tests.cpp
         readers_tests.cpp

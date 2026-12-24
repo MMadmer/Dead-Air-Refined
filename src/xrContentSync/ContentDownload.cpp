@@ -3,11 +3,11 @@
 
 #include "ContentDownload.h"
 
+#include "AssetClient.h"
 #include "ContentChunks.h"
-#include "ContentHash.h"
 #include "ContentState.h"
-#include "HttpClient.h"
 #include "UpdatePack.h"
+#include "xrNet/Hash.h"
 
 #include <algorithm>
 #include <fstream>
@@ -17,14 +17,9 @@
 #include <vector>
 
 #include <windows.h>
-#include <winhttp.h>
-
-#pragma comment(lib, "winhttp.lib")
 
 namespace
 {
-const std::atomic_bool g_never{};
-
 constexpr DWORD TransferBuffer = 1024 * 1024;
 
 // A resume rewinds this far before continuing. The last write before an interruption is the
@@ -105,31 +100,31 @@ struct Work
     std::uint64_t expected{};
 };
 
-std::wstring asset_url(const Options& options, const std::string& releaseTag, const std::string& name)
+std::string asset_url(const Options& options, const std::string& releaseTag, const std::string& name)
 {
     std::string base = options.qaBaseUrl.empty()
         ? "https://github.com/" + options.repo + "/releases/download"
         : options.qaBaseUrl;
     if (!base.empty() && base.back() == '/')
         base.pop_back();
-    return HttpClient::Widen(base + "/" + releaseTag + "/" + name);
+    return base + "/" + releaseTag + "/" + name;
 }
 
 // A small asset, whole, into memory.
-HttpClient::Outcome fetch_small(HttpClient::Session& session, const std::wstring& url, std::size_t limit,
-    std::vector<std::uint8_t>& body, const std::atomic_bool& cancel, std::string& error)
+Net::Outcome fetch_small(Net::Client& client, const std::string& url, std::size_t limit,
+    std::vector<std::uint8_t>& body, const std::stop_token& cancel, std::string& error)
 {
     body.clear();
-    HttpClient::Asset asset{url};
-    const HttpClient::Outcome outcome = HttpClient::FetchRange(session, asset, 0, limit, [&](const std::uint8_t* data, std::size_t size)
+    Net::Asset asset{url};
+    const Net::Outcome outcome = Net::FetchRange(client, asset, 0, limit, [&](const std::uint8_t* data, std::size_t size)
     {
         body.insert(body.end(), data, data + size);
         return true;
     }, cancel, error);
-    if (outcome != HttpClient::Outcome::Done || asset.size <= limit)
+    if (outcome != Net::Outcome::Done || asset.size <= limit)
         return outcome;
     error = "the asset is larger than expected";
-    return HttpClient::Outcome::Rejected;
+    return Net::Outcome::Rejected;
 }
 
 // The revisions of a bundle's slot this installation holds: every bundle-shaped file in
@@ -216,18 +211,18 @@ bool worth(const UpdatePack::Chunks& chunks, const ContentChunks::Plan& plan, st
 
 // The chunk table of the pack published beside a bundle (UpdatePack.h). NotFound is the answer of a
 // bundle published before there were packs.
-HttpClient::Outcome read_pack(HttpClient::Session& session, const Asset& bundle, const Options& options,
-    UpdatePack::Chunks& chunks, std::uint64_t& packSize, const std::atomic_bool& cancel, std::string& error)
+Net::Outcome read_pack(Net::Client& client, const Asset& bundle, const Options& options,
+    UpdatePack::Chunks& chunks, std::uint64_t& packSize, const std::stop_token& cancel, std::string& error)
 {
-    using HttpClient::Outcome;
-    HttpClient::Asset asset{asset_url(options, bundle.releaseTag, UpdatePack::Name(bundle.name))};
+    using Net::Outcome;
+    Net::Asset asset{asset_url(options, bundle.releaseTag, UpdatePack::Name(bundle.name))};
     std::vector<std::uint8_t> bytes;
     // The pack from its beginning to `end`, as far as it is not here yet.
     const auto read_to = [&](std::uint64_t end)
     {
         if (bytes.size() >= end)
             return Outcome::Done;
-        return HttpClient::FetchRange(session, asset, bytes.size(), end, [&](const std::uint8_t* data, std::size_t size)
+        return Net::FetchRange(client, asset, bytes.size(), end, [&](const std::uint8_t* data, std::size_t size)
         {
             bytes.insert(bytes.end(), data, data + size);
             return true;
@@ -265,13 +260,13 @@ HttpClient::Outcome read_pack(HttpClient::Session& session, const Asset& bundle,
 }
 
 // The chunk map every release publishes, for a bundle that has no pack.
-bool read_map(HttpClient::Session& session, const Asset& bundle, const Options& options, ContentChunks::Map& map,
-    const std::atomic_bool& cancel, std::string& error)
+bool read_map(Net::Client& client, const Asset& bundle, const Options& options, ContentChunks::Map& map,
+    const std::stop_token& cancel, std::string& error)
 {
     std::vector<std::uint8_t> bytes;
-    const std::wstring url = asset_url(options, bundle.releaseTag, ContentChunks::MapName(bundle.name));
-    if (fetch_small(session, url, static_cast<std::size_t>(ContentChunks::MaximumMapBytes), bytes, cancel, error) !=
-            HttpClient::Outcome::Done ||
+    const std::string url = asset_url(options, bundle.releaseTag, ContentChunks::MapName(bundle.name));
+    if (fetch_small(client, url, static_cast<std::size_t>(ContentChunks::MaximumMapBytes), bytes, cancel, error) !=
+            Net::Outcome::Done ||
         !ContentChunks::ParseMap(bytes.data(), bytes.size(), map, error))
         return false;
     if (map.targetHash == bundle.hash && map.targetSize == bundle.size)
@@ -282,13 +277,13 @@ bool read_map(HttpClient::Session& session, const Asset& bundle, const Options& 
 
 // Works out how the bundle is made and what that is expected to download. A missing or unusable
 // table is not an error: the bundle is then fetched as it is.
-void prepare(Work& item, HttpClient::Session& session, const ContentPaths::Layout& paths, const Options& options,
-    const std::atomic_bool& cancel)
+void prepare(Work& item, Net::Client& client, const ContentPaths::Layout& paths, const Options& options,
+    const std::stop_token& cancel)
 {
     const Asset& bundle = item.bundle;
     const auto log = [&](const std::string& line)
     {
-        if (options.onLog && !cancel.load(std::memory_order_acquire))
+        if (options.onLog && !cancel.stop_requested())
             options.onLog(bundle.name + ": " + line);
     };
     const std::uint64_t from = resume_offset(paths, bundle);
@@ -297,16 +292,16 @@ void prepare(Work& item, HttpClient::Session& session, const ContentPaths::Layou
 
     std::string error;
     auto chunks = std::make_shared<UpdatePack::Chunks>();
-    const HttpClient::Outcome pack = read_pack(session, bundle, options, *chunks, item.packSize, cancel, error);
-    if (pack != HttpClient::Outcome::Done)
+    const Net::Outcome pack = read_pack(client, bundle, options, *chunks, item.packSize, cancel, error);
+    if (pack != Net::Outcome::Done)
     {
-        if (pack != HttpClient::Outcome::NotFound)
+        if (pack != Net::Outcome::NotFound)
             log("no pack (" + error + ")");
         *chunks = {};
         // Nothing here to save by it.
         if (item.bases.empty())
             return;
-        if (!read_map(session, bundle, options, chunks->map, cancel, error))
+        if (!read_map(client, bundle, options, chunks->map, cancel, error))
         {
             log("no chunk map (" + error + "), fetching it whole");
             return;
@@ -335,17 +330,18 @@ enum class Rebuild
 struct Part
 {
     HANDLE file{INVALID_HANDLE_VALUE};
-    ContentHash::Stream digest;
+    Net::Sha256 digest;
     std::uint64_t offset{};
 
     bool Write(const std::uint8_t* data, std::size_t size, std::string& error)
     {
         DWORD written = 0;
-        if (!WriteFile(file, data, static_cast<DWORD>(size), &written, nullptr) || written != size || !digest.Append(data, size))
+        if (!WriteFile(file, data, static_cast<DWORD>(size), &written, nullptr) || written != size)
         {
             error = with_last_error("the content cache could not be written");
             return false;
         }
+        digest.Append(data, size);
         offset += size;
         return true;
     }
@@ -362,15 +358,15 @@ struct Part
 
 // Writes the target from the part's end to its own: runs the installation already has are copied
 // out of the base files, the rest is fetched by range, out of the pack or the bundle itself.
-Rebuild rebuild(const ContentChunks::Plan& plan, const Work& item, HttpClient::Asset& bundle, HttpClient::Asset& pack,
-    Part& part, HttpClient::Session& session, const std::function<void(std::size_t)>& arrived,
-    const std::atomic_bool& cancel, std::string& error)
+Rebuild rebuild(const ContentChunks::Plan& plan, const Work& item, Net::Asset& bundle, Net::Asset& pack,
+    Part& part, Net::Client& client, const std::function<void(std::size_t)>& arrived,
+    const std::stop_token& cancel, std::string& error)
 {
     std::vector<std::uint8_t> buffer;
     const UpdatePack::Chunks& chunks = *item.chunks;
     for (const ContentChunks::Segment& segment : plan.segments)
     {
-        if (cancel.load(std::memory_order_acquire))
+        if (cancel.stop_requested())
         {
             error = "cancelled";
             return Rebuild::Failed;
@@ -412,10 +408,10 @@ Rebuild rebuild(const ContentChunks::Plan& plan, const Work& item, HttpClient::A
         }
 
         bool written = true;
-        HttpClient::Outcome outcome{};
+        Net::Outcome outcome{};
         if (chunks.places.empty())
         {
-            outcome = HttpClient::FetchRange(session, bundle, part.offset, segment.targetOffset + segment.length,
+            outcome = Net::FetchRange(client, bundle, part.offset, segment.targetOffset + segment.length,
                 [&](const std::uint8_t* data, std::size_t size)
             {
                 written = part.Write(data, size, error);
@@ -430,7 +426,7 @@ Rebuild rebuild(const ContentChunks::Plan& plan, const Work& item, HttpClient::A
             std::size_t chunk = static_cast<std::size_t>(std::ranges::lower_bound(chunks.places, frames.begin) - chunks.places.begin());
             std::vector<std::uint8_t> frame;
             buffer.resize(ContentChunks::MaximumChunk);
-            outcome = HttpClient::FetchRange(session, pack, frames.begin, frames.end, [&](const std::uint8_t* data, std::size_t size)
+            outcome = Net::FetchRange(client, pack, frames.begin, frames.end, [&](const std::uint8_t* data, std::size_t size)
             {
                 arrived(size);
                 while (size)
@@ -461,9 +457,9 @@ Rebuild rebuild(const ContentChunks::Plan& plan, const Work& item, HttpClient::A
         }
         switch (outcome)
         {
-        case HttpClient::Outcome::Done: break;
-        case HttpClient::Outcome::Cancelled:
-        case HttpClient::Outcome::Failed: return Rebuild::Failed;
+        case Net::Outcome::Done: break;
+        case Net::Outcome::Cancelled:
+        case Net::Outcome::Failed: return Rebuild::Failed;
         // The server has no ranges or no pack, or the pack is wrong: the bundle itself is left.
         default: return written ? Rebuild::Fallback : Rebuild::Failed;
         }
@@ -473,14 +469,14 @@ Rebuild rebuild(const ContentChunks::Plan& plan, const Work& item, HttpClient::A
 
 // One bundle, start to finish: resume if there is a usable part, otherwise from zero; make it from
 // chunks where that pays, stream the rest; verify; publish into the cache under its hash.
-bool fetch_one(const Work& item, HttpClient::Session& session, const ContentPaths::Layout& paths,
-    const Options& options, const std::atomic_bool& cancel, Shared& shared, std::string& error)
+bool fetch_one(const Work& item, Net::Client& client, const ContentPaths::Layout& paths,
+    const Options& options, const std::stop_token& cancel, Shared& shared, std::string& error)
 {
     const Asset& bundle = item.bundle;
     const std::filesystem::path partPath = paths.Cache() / (bundle.hash + ".part");
     const std::filesystem::path finished = paths.Cache() / bundle.hash;
-    HttpClient::Asset source{asset_url(options, bundle.releaseTag, bundle.name), bundle.size};
-    HttpClient::Asset pack{asset_url(options, bundle.releaseTag, UpdatePack::Name(bundle.name)), item.packSize};
+    Net::Asset source{asset_url(options, bundle.releaseTag, bundle.name), bundle.size};
+    Net::Asset pack{asset_url(options, bundle.releaseTag, UpdatePack::Name(bundle.name)), item.packSize};
 
     // A mismatch after a complete transfer is worth exactly one retry from scratch: a truncated
     // proxy response is plausible, the same wrong bytes twice is not, and looping on it would
@@ -489,12 +485,6 @@ bool fetch_one(const Work& item, HttpClient::Session& session, const ContentPath
     for (unsigned restart = 0; restart < 2; ++restart)
     {
         Part part;
-        if (!part.digest.Open())
-        {
-            error = "the hashing provider could not start";
-            return false;
-        }
-
         std::error_code fsError;
         const std::uint64_t partSize = std::filesystem::exists(partPath, fsError)
             ? std::filesystem::file_size(partPath, fsError)
@@ -505,7 +495,7 @@ bool fetch_one(const Work& item, HttpClient::Session& session, const ContentPath
             // A part that is already long enough is usually the finished file from a run that
             // died between the last write and the rename. One local hash is far cheaper than
             // re-fetching hundreds of megabytes to discover the same thing.
-            if (ContentHash::File(partPath.wstring(), cancel) == bundle.hash)
+            if (Net::HashFile(partPath, cancel) == bundle.hash)
             {
                 std::error_code renameError;
                 std::filesystem::rename(partPath, finished, renameError);
@@ -520,16 +510,18 @@ bool fetch_one(const Work& item, HttpClient::Session& session, const ContentPath
             // is the proof: bytes that cannot be read back are not bytes to resume from.
             const std::uint64_t keep = partSize - ResumeRewind;
             std::filesystem::resize_file(partPath, keep, fsError);
-            ContentHash::Stream resumed;
-            if (!fsError && resumed.Open())
+            Net::Sha256 resumed;
+            if (!fsError)
             {
                 std::vector<char> buffer(TransferBuffer);
                 std::ifstream kept(partPath, std::ios::binary);
                 std::uint64_t fed = 0;
-                while (fed != keep && !cancel.load(std::memory_order_acquire) &&
-                    (kept.read(buffer.data(), static_cast<std::streamsize>(buffer.size())), kept.gcount()) &&
-                    resumed.Append(buffer.data(), static_cast<std::size_t>(kept.gcount())))
+                while (fed != keep && !cancel.stop_requested() &&
+                    (kept.read(buffer.data(), static_cast<std::streamsize>(buffer.size())), kept.gcount()))
+                {
+                    resumed.Append(buffer.data(), static_cast<std::size_t>(kept.gcount()));
                     fed += static_cast<std::uint64_t>(kept.gcount());
+                }
                 if (fed == keep)
                 {
                     part.digest = std::move(resumed);
@@ -538,7 +530,7 @@ bool fetch_one(const Work& item, HttpClient::Session& session, const ContentPath
             }
         }
 
-        if (cancel.load(std::memory_order_acquire))
+        if (cancel.stop_requested())
         {
             // Cancelled while examining the part. Leave it alone - it is the resume state, and
             // deleting it here would turn a pause into a discard.
@@ -573,14 +565,14 @@ bool fetch_one(const Work& item, HttpClient::Session& session, const ContentPath
             ContentChunks::PlanTarget(item.chunks->map, item.bases, part.offset, plan, cancel, planError) &&
             worth(*item.chunks, plan, bundle.size - part.offset))
         {
-            made = rebuild(plan, item, source, pack, part, session, arrived, cancel, error);
+            made = rebuild(plan, item, source, pack, part, client, arrived, cancel, error);
             if (made == Rebuild::Fallback && options.onLog)
                 options.onLog(bundle.name + ": the rebuild from chunks stopped (" + error + "), streaming the rest");
         }
         bool restarted = false;
         if (made == Rebuild::Fallback)
         {
-            const HttpClient::Outcome outcome = HttpClient::FetchRange(session, source, part.offset, bundle.size,
+            const Net::Outcome outcome = Net::FetchRange(client, source, part.offset, bundle.size,
                 [&](const std::uint8_t* data, std::size_t size)
             {
                 if (!part.Write(data, size, error))
@@ -588,13 +580,13 @@ bool fetch_one(const Work& item, HttpClient::Session& session, const ContentPath
                 arrived(size);
                 return true;
             }, cancel, error);
-            made = outcome == HttpClient::Outcome::Done ? Rebuild::Done : Rebuild::Failed;
+            made = outcome == Net::Outcome::Done ? Rebuild::Done : Rebuild::Failed;
             // A server that knows only whole assets has nothing to add to a part.
-            restarted = outcome == HttpClient::Outcome::NoRanges;
+            restarted = outcome == Net::Outcome::NoRanges;
         }
 
         CloseHandle(part.file);
-        if (cancel.load(std::memory_order_acquire))
+        if (cancel.stop_requested())
         {
             error = "cancelled";
             return false;
@@ -647,7 +639,7 @@ std::vector<Work> collect_work(const ContentResolver::Plan& plan)
 // one that will actually move. Several workers, because a rebuild's plan reads the bases it
 // rebuilds from, and that is disk time worth overlapping.
 bool prepare_all(std::vector<Work>& work, const ContentPaths::Layout& paths, const Options& options,
-    const std::atomic_bool& cancel)
+    const std::stop_token& cancel)
 {
     std::atomic_size_t next{};
     const unsigned threads = std::max(1u, std::min(options.concurrency, static_cast<unsigned>(work.size())));
@@ -657,9 +649,9 @@ bool prepare_all(std::vector<Work>& work, const ContentPaths::Layout& paths, con
     {
         workers.emplace_back([&]
         {
-            HttpClient::Session session;
-            for (std::size_t item = next++; item < work.size() && !cancel.load(std::memory_order_acquire); item = next++)
-                prepare(work[item], session, paths, options, cancel);
+            Net::Client client = AssetClient();
+            for (std::size_t item = next++; item < work.size() && !cancel.stop_requested(); item = next++)
+                prepare(work[item], client, paths, options, cancel);
             --running;
         });
     }
@@ -679,42 +671,20 @@ bool prepare_all(std::vector<Work>& work, const ContentPaths::Layout& paths, con
     }
     for (std::thread& worker : workers)
         worker.join();
-    return !cancel.load(std::memory_order_acquire);
+    return !cancel.stop_requested();
 }
 }
 
 std::string QaBaseUrl()
 {
-    wchar_t value[512]{};
-    const DWORD length =
-        GetEnvironmentVariableW(L"DAR_QA_CONTENT_BASE", value, static_cast<DWORD>(std::size(value)));
-    if (!length || length >= std::size(value))
-        return {};
-
-    URL_COMPONENTS parts{};
-    parts.dwStructSize = sizeof(parts);
-    wchar_t host[256]{};
-    wchar_t user[256]{};
-    parts.lpszHostName = host;
-    parts.dwHostNameLength = static_cast<DWORD>(std::size(host));
-    parts.lpszUserName = user;
-    parts.dwUserNameLength = static_cast<DWORD>(std::size(user));
-    if (!WinHttpCrackUrl(value, length, 0, &parts))
-        return {};
-    if (parts.nScheme != INTERNET_SCHEME_HTTP || user[0])
-        return {};
-    if (_wcsicmp(host, L"127.0.0.1") != 0 && _wcsicmp(host, L"localhost") != 0 &&
-        _wcsicmp(host, L"::1") != 0)
-        return {};
-
-    // Rebuilt from what was parsed rather than echoed back, so nothing the parser ignored can
-    // ride along into the URL the downloader builds.
-    return "http://" + HttpClient::Narrow(host) + ":" + std::to_string(parts.nPort);
+    char value[512]{};
+    const DWORD length = GetEnvironmentVariableA("DAR_QA_CONTENT_BASE", value, static_cast<DWORD>(std::size(value)));
+    return length < std::size(value) ? Net::LoopbackBase(value) : std::string{};
 }
 
 std::uint64_t Estimate(const ContentResolver::Plan& plan, const ContentPaths::Layout& paths, const Options& options)
 {
-    const std::atomic_bool& cancel = options.cancel ? *options.cancel : g_never;
+    const std::stop_token& cancel = options.cancel;
     std::vector<Work> work = collect_work(plan);
     Options quiet = options;
     quiet.onProgress = nullptr;
@@ -728,7 +698,7 @@ std::uint64_t Estimate(const ContentResolver::Plan& plan, const ContentPaths::La
 Result Fetch(const ContentResolver::Plan& plan, const ContentPaths::Layout& paths, const Options& options)
 {
     Result result;
-    const std::atomic_bool& cancel = options.cancel ? *options.cancel : g_never;
+    const std::stop_token& cancel = options.cancel;
 
     std::vector<Work> work = collect_work(plan);
     if (work.empty())
@@ -755,7 +725,7 @@ Result Fetch(const ContentResolver::Plan& plan, const ContentPaths::Layout& path
     {
         workers.emplace_back([&]
         {
-            HttpClient::Session session;
+            Net::Client client = AssetClient();
             while (true)
             {
                 const Work* item = nullptr;
@@ -768,7 +738,7 @@ Result Fetch(const ContentResolver::Plan& plan, const ContentPaths::Layout& path
                     }
                     item = &work[shared.next++];
                 }
-                if (cancel.load(std::memory_order_acquire))
+                if (cancel.stop_requested())
                 {
                     std::lock_guard guard(shared.mutex);
                     --shared.running;
@@ -778,7 +748,7 @@ Result Fetch(const ContentResolver::Plan& plan, const ContentPaths::Layout& path
                 std::string error;
                 if (options.onLog)
                     options.onLog("fetching " + item->bundle.name);
-                const bool ok = fetch_one(*item, session, paths, options, cancel, shared, error);
+                const bool ok = fetch_one(*item, client, paths, options, cancel, shared, error);
                 if (!ok)
                     error = item->bundle.name + ": " + (error.empty() ? "download failed" : error);
 
@@ -830,7 +800,7 @@ Result Fetch(const ContentResolver::Plan& plan, const ContentPaths::Layout& path
         result.ok = !shared.failed;
         result.error = shared.error;
     }
-    if (cancel.load(std::memory_order_acquire))
+    if (cancel.stop_requested())
     {
         result.ok = false;
         result.error = "cancelled";

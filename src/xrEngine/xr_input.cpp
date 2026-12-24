@@ -144,6 +144,90 @@ std::span<const SDL_Event> CInput::TakeEvents()
     }
 }
 
+namespace
+{
+enum class ForView
+{
+    Turns,
+    Ends, // an act: it is for the next frame, with everything after it
+    Nothing,
+};
+
+ForView WhatForView(const SDL_Event& event)
+{
+    switch (event.type)
+    {
+    case SDL_EVENT_MOUSE_MOTION:
+    case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
+    case SDL_EVENT_GAMEPAD_SENSOR_UPDATE: return ForView::Turns;
+
+    case SDL_EVENT_KEY_DOWN: return event.key.repeat ? ForView::Nothing : ForView::Ends;
+
+    // The sticks are read once a frame, a trigger is a button.
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        return event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ?
+            ForView::Ends : ForView::Nothing;
+
+    case SDL_EVENT_KEY_UP:
+    case SDL_EVENT_TEXT_INPUT:
+    case SDL_EVENT_KEYMAP_CHANGED:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+    case SDL_EVENT_MOUSE_WHEEL:
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+    case SDL_EVENT_GAMEPAD_ADDED:
+    case SDL_EVENT_GAMEPAD_REMOVED:
+    case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
+    case SDL_EVENT_GAMEPAD_TOUCHPAD_UP: return ForView::Ends;
+
+    default: return ForView::Nothing;
+    }
+}
+} // namespace
+
+std::span<const SDL_Event> CInput::TakeMotions()
+{
+    struct Taking
+    {
+        xr_vector<SDL_Event>& events;
+        size_t taken{};
+        bool ended{};
+    } taking{ events };
+
+    SDL_FilterEvents([](void* data, SDL_Event* event)
+    {
+        Taking& taking = *static_cast<Taking*>(data);
+        const ForView what = taking.ended ? ForView::Nothing : WhatForView(*event);
+        taking.ended |= what == ForView::Ends;
+        if (what != ForView::Turns)
+            return true;
+
+        if (taking.taken == taking.events.size())
+            taking.events.emplace_back();
+        taking.events[taking.taken++] = *event;
+        return false;
+    }, &taking);
+
+    return { events.data(), taking.taken };
+}
+
+void CInput::LastLook()
+{
+    if (AltF4Pressed || Device.dwPrecacheFrame)
+        return;
+
+    SDL_PumpEvents();
+    for (const SDL_Event& event : TakeMotions())
+    {
+        if (event.type == SDL_EVENT_MOUSE_MOTION)
+            MouseEvent(event);
+        else if (IsControllerAvailable())
+            ControllerEvent(event);
+    }
+    TellMotion();
+}
+
 void CInput::Process(const std::span<const SDL_Event> taken)
 {
     // Let go and pressed again between two frames is held on; what was pressed since the last frame is not held yet.

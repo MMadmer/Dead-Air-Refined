@@ -480,10 +480,11 @@ void CGamePersistent::OnFrame()
                         Actor()->SetDbgUpdateFrame(0);
                         Actor()->GetSchedulerData().dbg_update_shedule = 0;
 #endif
-                        Device.dwTimeDelta = 0;
-                        Device.fTimeDelta = 0.01f;
-                        Actor()->UpdateCL();
+                        // The flight has a time of its own; for all else the frame stays a paused one.
+                        const u32 frame_ms = std::exchange(Device.dwTimeDelta, 0u);
+                        const float frame_seconds = std::exchange(Device.fTimeDelta, 0.01f);
                         Actor()->shedule_Update(0);
+                        Actor()->UpdateCL();
 #ifdef DEBUG
                         Actor()->SetDbgUpdateFrame(0);
                         Actor()->GetSchedulerData().dbg_update_shedule = 0;
@@ -511,6 +512,8 @@ void CGamePersistent::OnFrame()
 #endif
                             }
                         }
+                        Device.dwTimeDelta = frame_ms;
+                        Device.fTimeDelta = frame_seconds;
                     }
                 }
             }

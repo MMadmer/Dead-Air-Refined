@@ -37,15 +37,14 @@
 #include <vector>
 
 #include <windows.h>
-#include <bcrypt.h>
 
 #include "ImageDiff.h"
+#include "xrContentSync/AssetClient.h"
 #include "xrContentSync/ContentChunks.h"
-#include "xrContentSync/ContentHash.h"
 #include "xrContentSync/EngineUpdate.h"
 #include "xrContentSync/ModuleUpdate.h"
-
-#pragma comment(lib, "bcrypt.lib")
+#include "xrNet/Encoding.h"
+#include "xrNet/Hash.h"
 
 namespace
 {
@@ -83,36 +82,6 @@ struct Mapping
         return data != nullptr;
     }
 };
-
-bool sha256(const void* data, std::uint64_t size, std::string& hex)
-{
-    BCRYPT_ALG_HANDLE algorithm{};
-    BCRYPT_HASH_HANDLE hash{};
-    if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0)
-        return false;
-    bool ok = BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) >= 0;
-    // BCryptHashData takes a ULONG, and a bundle may be several gigabytes.
-    for (std::uint64_t offset = 0; ok && offset < size;)
-    {
-        const ULONG piece = static_cast<ULONG>(std::min<std::uint64_t>(size - offset, 1u << 30));
-        ok = BCryptHashData(hash, static_cast<PUCHAR>(const_cast<void*>(data)) + offset, piece, 0) >= 0;
-        offset += piece;
-    }
-    unsigned char digest[32]{};
-    ok = ok && BCryptFinishHash(hash, digest, sizeof(digest), 0) >= 0;
-    if (hash)
-        BCryptDestroyHash(hash);
-    BCryptCloseAlgorithmProvider(algorithm, 0);
-
-    static constexpr char digits[] = "0123456789abcdef";
-    hex.clear();
-    for (const unsigned char byte : digest)
-    {
-        hex.push_back(digits[byte >> 4]);
-        hex.push_back(digits[byte & 0x0f]);
-    }
-    return ok;
-}
 
 int image_patch(wchar_t** argv)
 {
@@ -152,22 +121,13 @@ bool read_file(const std::filesystem::path& path, std::vector<std::uint8_t>& byt
     return true;
 }
 
-std::string hex_of(std::span<const std::uint8_t> bytes)
-{
-    std::string text;
-    for (const std::uint8_t byte : bytes)
-        (text += "0123456789abcdef"[byte >> 4]) += "0123456789abcdef"[byte & 15];
-    return text;
-}
-
 int check_pack(int count, wchar_t** argv)
 {
     std::map<std::string, std::filesystem::path> files;
-    const std::atomic_bool never{};
     for (int index = 1; index != count; ++index)
         for (const auto& entry : std::filesystem::recursive_directory_iterator(argv[index]))
             if (entry.is_regular_file())
-                files.emplace(ContentHash::File(entry.path().wstring(), never), entry.path());
+                files.emplace(Net::HashFile(entry.path()), entry.path());
 
     Mapping pack;
     UpdatePack::Index index;
@@ -195,15 +155,15 @@ int check_pack(int count, wchar_t** argv)
         {
             // Each frame against the key of its chunk; the whole against the file's hash.
             UpdatePack::Chunks chunks;
-            ContentHash::Stream digest;
-            ok = digest.Open() && UpdatePack::ParseChunks(record, data, pack.size, chunks, error);
+            Net::Sha256 digest;
+            ok = UpdatePack::ParseChunks(record, data, pack.size, chunks, error);
             for (std::size_t chunk = 0; ok && chunk != chunks.map.chunks.size(); ++chunk)
             {
                 made.resize(chunks.map.chunks[chunk].length);
                 ok = UpdatePack::Unpack({pack.data + chunks.places[chunk],
                          static_cast<std::size_t>(chunks.places[chunk + 1] - chunks.places[chunk])}, made) &&
-                    ContentHash::Buffer(made.data(), made.size()).starts_with(hex_of(chunks.map.chunks[chunk].key)) &&
-                    digest.Append(made.data(), made.size());
+                    Net::HashText(made.data(), made.size()).starts_with(Net::Hex(chunks.map.chunks[chunk].key));
+                digest.Append(made.data(), made.size());
             }
             ok = ok && digest.Finish() == record.target;
         }
@@ -216,7 +176,7 @@ int check_pack(int count, wchar_t** argv)
                 std::fwprintf(stderr, L"%hs: the file it starts from is not under the folders\n", record.from.c_str());
                 return 4;
             }
-            ok = UpdatePack::Make(record, data, base, made, error) && ContentHash::Buffer(made.data(), made.size()) == record.target;
+            ok = UpdatePack::Make(record, data, base, made, error) && Net::HashText(made.data(), made.size()) == record.target;
         }
         if (!ok)
         {
@@ -229,18 +189,17 @@ int check_pack(int count, wchar_t** argv)
     return 0;
 }
 
-bool fetch_text(const std::wstring& url, std::string& text)
+bool fetch_text(const std::string& url, std::string& text)
 {
-    HttpClient::Session session;
-    HttpClient::Request request;
+    Net::Client client = AssetClient();
     std::string error;
-    char buffer[4096];
-    std::uint32_t read = 0;
-    if (!request.Send(session, url, 0, 0, error) || request.Status() != 200)
-        return false;
-    while (request.Read(buffer, sizeof(buffer), read) && read)
-        text.append(buffer, read);
-    return true;
+    return Net::FetchText(client, {.url = url}, 64 * 1024 * 1024, text, error) == Net::Fetch::Ok;
+}
+
+std::string narrow(const wchar_t* text)
+{
+    const std::u8string utf8 = std::filesystem::path(text).u8string();
+    return {utf8.begin(), utf8.end()};
 }
 
 // The assets of a release, or none with a word about it.
@@ -262,15 +221,14 @@ std::vector<UpdateFiles::Asset> published(const UpdateFiles::Elsewhere& address,
 UpdateFiles::Elsewhere releases_of(std::string base)
 {
     return [base = std::move(base)](const std::string& tag, const std::string& asset)
-    { return HttpClient::Widen(base + "/" + tag + "/" + asset); };
+    { return base + "/" + tag + "/" + asset; };
 }
 
 int update(wchar_t** argv)
 {
-    const std::atomic_bool never{};
-    const std::string version = HttpClient::Narrow(argv[1]);
+    const std::string version = narrow(argv[1]);
     std::string error;
-    EngineUpdate::Release release{.version = version, .elsewhere = releases_of(HttpClient::Narrow(argv[0]))};
+    EngineUpdate::Release release{.version = version, .elsewhere = releases_of(narrow(argv[0]))};
     for (const EngineUpdate::Asset& asset : published(release.elsewhere, version))
     {
         if (asset.name.ends_with("-Update.zip"))
@@ -284,10 +242,10 @@ int update(wchar_t** argv)
     std::atomic<std::uint64_t> fetched{};
     std::atomic<std::uint64_t> total{};
     EngineUpdate work(release, argv[3], argv[4]);
-    if (!work.Prepare(never, error))
+    if (!work.Prepare({}, error))
     {
         std::wprintf(L"whole archive: %hs\n", error.c_str());
-        if (!work.FetchWhole(argv[5], fetched, never, error))
+        if (!work.FetchWhole(argv[5], fetched, {}, error))
         {
             std::fwprintf(stderr, L"failed: %hs\n", error.c_str());
             return 6;
@@ -298,7 +256,7 @@ int update(wchar_t** argv)
     std::wprintf(L"%zu of %zu file(s) differ, %llu byte(s) to fetch\n%hs\n", work.Differing(), work.Declared(),
         work.DownloadBytes(), work.Describe().c_str());
     std::string digest;
-    if (work.Build(HttpClient::Narrow(argv[2]), argv[5], digest, {fetched, total}, never, error) != EngineUpdate::Result::Done)
+    if (work.Build(narrow(argv[2]), argv[5], digest, {fetched, total}, {}, error) != EngineUpdate::Result::Done)
     {
         std::fwprintf(stderr, L"failed after %llu: %hs\n", fetched.load(), error.c_str());
         return 6;
@@ -309,11 +267,10 @@ int update(wchar_t** argv)
 
 int module(wchar_t** argv)
 {
-    const std::atomic_bool never{};
-    ModuleUpdate::Release release{.elsewhere = releases_of(HttpClient::Narrow(argv[0]))};
+    ModuleUpdate::Release release{.elsewhere = releases_of(narrow(argv[0]))};
     std::map<std::string, UpdateFiles::Asset> assets;
     std::string index;
-    for (const UpdateFiles::Asset& asset : published(release.elsewhere, HttpClient::Narrow(argv[1])))
+    for (const UpdateFiles::Asset& asset : published(release.elsewhere, narrow(argv[1])))
     {
         assets[asset.name] = asset;
         if (asset.name.ends_with(".pack"))
@@ -350,9 +307,9 @@ int module(wchar_t** argv)
     std::atomic<std::uint64_t> total{};
     std::string error;
     std::filesystem::create_directories(argv[4]);
-    const std::uint64_t offered = ModuleUpdate(release, argv[2], {}, argv[3]).Estimate(never);
+    const std::uint64_t offered = ModuleUpdate(release, argv[2], {}, argv[3]).Estimate({});
     ModuleUpdate work(std::move(release), argv[2], argv[4], argv[3]);
-    if (!work.Prepare({done, total}, never, error))
+    if (!work.Prepare({done, total}, {}, error))
     {
         std::fwprintf(stderr, L"failed: %hs\n", error.c_str());
         return 6;
@@ -360,7 +317,7 @@ int module(wchar_t** argv)
     std::wprintf(L"offered as %llu\n%zu file(s) reused, %llu byte(s) to fetch\n%hs\n", offered, work.Reused(), work.DownloadBytes(), work.Describe().c_str());
     done = 0;
     total = work.DownloadBytes();
-    if (!work.Build({done, total}, never, error))
+    if (!work.Build({done, total}, {}, error))
     {
         std::fwprintf(stderr, L"failed after %llu: %hs\n", done.load(), error.c_str());
         return 6;
@@ -396,7 +353,8 @@ int wmain(int argc, wchar_t** argv)
 
     ContentChunks::Map map;
     map.targetSize = bundle.size;
-    if (!sha256(bundle.data, bundle.size, map.targetHash))
+    map.targetHash = Net::HashText(bundle.data, static_cast<std::size_t>(bundle.size));
+    if (map.targetHash.empty())
     {
         std::fwprintf(stderr, L"could not hash the bundle\n");
         return 4;

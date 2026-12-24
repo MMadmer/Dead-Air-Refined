@@ -233,7 +233,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Platform"
     FILES
-    Platform/Crypto.h
     Platform/Fault.h
     Platform/File.cpp
     Platform/File.h
@@ -247,7 +246,6 @@ target_sources_grouped(
 if (WIN32)
     set(XRAY_PLATFORM_SOURCES
         Platform/Windows/CrashReport.cpp
-        Platform/Windows/Crypto.cpp
         Platform/Windows/Fault.cpp
         Platform/Windows/File.cpp
         Platform/Windows/Headers.h
@@ -261,7 +259,6 @@ if (WIN32)
 else()
     set(XRAY_PLATFORM_SOURCES
         Platform/Linux/CrashReport.cpp
-        Platform/Linux/Crypto.cpp
         Platform/Linux/Fault.cpp
         Platform/Linux/File.cpp
         Platform/Linux/Library.cpp
@@ -504,11 +501,11 @@ target_link_libraries(xrCore
 
     PRIVATE
     xrContentSync
+    xrNet
     ZLIB::ZLIBSTATIC
     MINIZIP::minizipstatic
     $<$<STREQUAL:${MEMORY_ALLOCATOR},mimalloc>:mimalloc>
     LZO::LZO
-    $<IF:$<PLATFORM_ID:Windows>,bcrypt,OpenSSL::Crypto>
 )
 
 # On the one file that says them: a commit compiles nothing else again.

@@ -3,6 +3,8 @@
 
 #include "ContentChunks.h"
 
+#include "xrNet/Hash.h"
+
 #include <algorithm>
 #include <cstring>
 #include <map>
@@ -11,9 +13,6 @@
 #include <unordered_map>
 
 #include <windows.h>
-#include <bcrypt.h>
-
-#pragma comment(lib, "bcrypt.lib")
 
 namespace
 {
@@ -51,31 +50,6 @@ const std::uint64_t* gear_table()
     return table.data();
 }
 
-class Sha256
-{
-public:
-    Sha256() { m_ready = BCryptOpenAlgorithmProvider(&m_algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) >= 0; }
-    ~Sha256()
-    {
-        if (m_algorithm)
-            BCryptCloseAlgorithmProvider(m_algorithm, 0);
-    }
-    Sha256(const Sha256&) = delete;
-    Sha256& operator=(const Sha256&) = delete;
-
-    bool Key(const std::uint8_t* data, std::uint32_t size, ContentChunks::Key& key) const
-    {
-        std::uint8_t digest[32]{};
-        if (!m_ready || BCryptHash(m_algorithm, nullptr, 0, const_cast<PUCHAR>(data), size, digest, sizeof(digest)) < 0)
-            return false;
-        std::memcpy(key.data(), digest, key.size());
-        return true;
-    }
-
-private:
-    BCRYPT_ALG_HANDLE m_algorithm{};
-    bool m_ready{};
-};
 
 struct KeyHash
 {
@@ -127,16 +101,14 @@ struct Mapping
 };
 
 bool cut(const std::uint8_t* data, std::uint64_t size, std::vector<ContentChunks::Chunk>& chunks,
-    const std::atomic_bool* cancel, std::string& error)
+    const std::stop_token& cancel, std::string& error)
 {
     chunks.clear();
     chunks.reserve(static_cast<std::size_t>(size / ContentChunks::AverageChunk) + 16);
-    const Sha256 sha;
+    Net::Digest digest;
     for (std::uint64_t offset = 0; offset < size;)
     {
-        // Polled per few megabytes, not per chunk: an atomic load per 32 KiB is noise, but there
-        // is no reason to pay it.
-        if (cancel && !(chunks.size() & 127) && cancel->load(std::memory_order_acquire))
+        if (!(chunks.size() & 127) && cancel.stop_requested())
         {
             error = "cancelled";
             return false;
@@ -144,11 +116,12 @@ bool cut(const std::uint8_t* data, std::uint64_t size, std::vector<ContentChunks
         ContentChunks::Chunk chunk;
         chunk.offset = offset;
         chunk.length = ContentChunks::NextBoundary(data, size, offset);
-        if (!sha.Key(data + offset, chunk.length, chunk.key))
+        if (!Net::Hash(data + offset, chunk.length, digest))
         {
             error = "the hashing provider failed";
             return false;
         }
+        std::memcpy(chunk.key.data(), digest.data(), chunk.key.size());
         chunks.push_back(chunk);
         offset += chunk.length;
     }
@@ -226,10 +199,10 @@ std::uint32_t NextBoundary(const std::uint8_t* data, std::uint64_t size, std::ui
 
 bool ChunkBuffer(const std::uint8_t* data, std::uint64_t size, std::vector<Chunk>& chunks, std::string& error)
 {
-    return cut(data, size, chunks, nullptr, error);
+    return cut(data, size, chunks, {}, error);
 }
 
-bool ChunkFile(const std::filesystem::path& path, std::vector<Chunk>& chunks, const std::atomic_bool& cancel,
+bool ChunkFile(const std::filesystem::path& path, std::vector<Chunk>& chunks, const std::stop_token& cancel,
     std::string& error)
 {
     static std::mutex memoMutex;
@@ -260,7 +233,7 @@ bool ChunkFile(const std::filesystem::path& path, std::vector<Chunk>& chunks, co
         error = "the file could not be read";
         return false;
     }
-    if (!cut(file.data, file.size, chunks, &cancel, error))
+    if (!cut(file.data, file.size, chunks, cancel, error))
         return false;
 
     std::lock_guard guard(memoMutex);
@@ -377,7 +350,7 @@ bool WriteMap(const std::filesystem::path& path, const Map& map, std::string& er
 }
 
 bool PlanTarget(const Map& map, const std::vector<std::filesystem::path>& bases, std::uint64_t from, Plan& plan,
-    const std::atomic_bool& cancel, std::string& error)
+    const std::stop_token& cancel, std::string& error)
 {
     plan = {};
     plan.bases = bases;
@@ -408,7 +381,7 @@ bool PlanTarget(const Map& map, const std::vector<std::filesystem::path>& bases,
         std::string cutError;
         if (!ChunkFile(bases[baseIndex], chunks, cancel, cutError))
         {
-            if (cancel.load(std::memory_order_acquire))
+            if (cancel.stop_requested())
             {
                 error = "cancelled";
                 return false;

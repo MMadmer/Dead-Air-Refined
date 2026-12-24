@@ -3,6 +3,7 @@
 set(XRAY_PROGRAM_MODULES xrCore xrAssets xrCDB xrMaterialSystem)
 if (WIN32)
     list(APPEND XRAY_PROGRAM_MODULES
+        xrServices
         xrSound
         xrScriptEngine
         xrEngine
@@ -14,4 +15,4 @@ if (WIN32)
         xrGame
     )
 endif()
-list(APPEND XRAY_PROGRAM_MODULES xrContentSync)
+list(APPEND XRAY_PROGRAM_MODULES xrContentSync xrNet)

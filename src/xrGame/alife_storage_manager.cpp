@@ -1256,7 +1256,7 @@ bool CALifeStorageManager::capture_world(AsyncSaveJob& job)
     registry().save(*job.tail);
 
     job.extensionBase = SaveExtensionContainer::snapshot_loaded_chunks();
-    if (!SaveExtensionGameplay::capture(job.extensionMutations))
+    if (!SaveExtensionGameplay::capture(objects(), job.extensionMutations))
     {
         Msg("! Save-extension capture failed for '%s'; the previous save set was preserved", job.saveName.c_str());
         return false;

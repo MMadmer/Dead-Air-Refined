@@ -31,6 +31,7 @@
       "cacheVariables": {
         "CMAKE_C_COMPILER": "clang-21",
         "CMAKE_CXX_COMPILER": "clang++-21",
+        "CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH": "OFF",
         "CMAKE_CONFIGURATION_TYPES": "Debug;Dev;Release",
         "CMAKE_DEFAULT_BUILD_TYPE": "Dev"
       },

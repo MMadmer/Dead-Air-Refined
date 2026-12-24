@@ -110,19 +110,22 @@ TEST(hitches, the_tasks_waited_for_are_named)
     Hitches::reset();
     quiet_frames(3);
     Hitches::frame_begins(5);
-    std::thread other([] {
+    float worked = 0.f, waited = 0.f;
+    std::thread other([&worked] {
         const Hitches::Scope work_there(Hitches::Work::Pipeline, "a + b");
-        work(40.);
+        worked = work(40.);
     });
     {
         const Hitches::Wait wait(Hitches::For::Tasks);
+        const tests::Stopwatch watch;
         other.join();
+        waited = float(watch.ms());
     }
     const pcstr said = Hitches::frame_ends(true);
     CHECK(said);
     const std::string line = said ? said : "";
-    CHECK_NEAR(told(line, "tasks waited for "), 40.f, 8.f);
-    CHECK_NEAR(told(line, "other threads: pipeline a + b "), 40.f, 8.f);
+    CHECK_NEAR(told(line, "tasks waited for "), waited, 1.5f);
+    CHECK_NEAR(told(line, "other threads: pipeline a + b "), worked, 1.5f);
 }
 
 TEST(hitches, many_threads_write_and_the_ring_stays_readable)

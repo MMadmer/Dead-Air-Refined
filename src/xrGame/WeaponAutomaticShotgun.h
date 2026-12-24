@@ -7,10 +7,7 @@ class CWeaponAutomaticShotgun : public CWeaponMagazined
     using inherited = CWeaponMagazined;
 
 public:
-    CWeaponAutomaticShotgun();
     ~CWeaponAutomaticShotgun() override;
-
-    void Load(LPCSTR section) override;
 
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Export(NET_Packet& P) override;
@@ -34,9 +31,7 @@ protected:
     bool HaveCartridgeInInventory(u8 cnt);
     virtual u8 AddCartridge(u8 cnt);
 
-    ESoundTypes m_eSoundOpen;
-    ESoundTypes m_eSoundAddCartridge;
-    ESoundTypes m_eSoundClose;
+    bool TakeSounds(const shared_str& section, bool test) override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);

@@ -2,7 +2,7 @@
 
 // The mod catalog's trust and the protected mode it switches on. Contract:
 // docs/dead-air/MOD_CATALOG.md. Signatures are ECDSA P-256 over SHA-256, verified with
-// Windows CNG - no cryptography of our own.
+// the system's cryptography (xrNet/Crypto.h) - none of our own.
 
 #include "xms_core.h"
 
@@ -20,13 +20,8 @@ struct PublicKey
     bool valid{};
 };
 
-bool Sha256(const void* data, size_t size, u8 (&digest)[32]);
-xr_string Sha256Hex(const void* data, size_t size);
-bool Base64UrlDecode(std::string_view text, xr_vector<u8>& out);
-xr_string Base64UrlEncode(const u8* data, size_t size);
 // "p256:<base64url of X||Y>"
 bool ParsePublicKey(std::string_view text, PublicKey& out);
-bool VerifyP256(const PublicKey& key, const void* message, size_t size, const u8 (&signature)[64]);
 
 // A signed text file (3.1): the bytes before the [signature] header and what that section says.
 struct Signed

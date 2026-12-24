@@ -3,8 +3,8 @@
 
 #include "ContentResolver.h"
 
-#include "ContentHash.h"
 #include "ContentState.h"
+#include "xrNet/Hash.h"
 
 #include <algorithm>
 #include <chrono>
@@ -14,10 +14,6 @@
 
 namespace
 {
-// Never cancelled. Lets the hashing calls take a reference unconditionally instead of
-// branching on a null pointer at every call site.
-const std::atomic_bool g_never{};
-
 // An abandoned part file is a download nobody came back for. Two weeks is long enough that a
 // player who left mid-fetch and returned still resumes, short enough that a failed install
 // does not leave gigabytes forever.
@@ -43,7 +39,7 @@ bool Resolve(const ContentManifest::Manifest& manifest, const ContentPaths::Layo
     plan = {};
     error.clear();
 
-    const std::atomic_bool& cancel = options.cancel ? *options.cancel : g_never;
+    const std::stop_token& cancel = options.cancel;
     const std::filesystem::path database = paths.Database();
     const std::filesystem::path cache = paths.Cache();
     const ContentState::Cache known = (options.verifyHashes && options.trustCache)
@@ -52,7 +48,7 @@ bool Resolve(const ContentManifest::Manifest& manifest, const ContentPaths::Layo
 
     for (const ContentManifest::Bundle& bundle : manifest.bundles)
     {
-        if (cancel.load(std::memory_order_acquire))
+        if (cancel.stop_requested())
         {
             error = "cancelled";
             return false;
@@ -76,12 +72,12 @@ bool Resolve(const ContentManifest::Manifest& manifest, const ContentPaths::Layo
                 cached->second.mtime == mtime && mtime != 0 && cached->second.hash == bundle.hash;
             if (!trusted)
                 ++plan.hashed;
-            if (trusted || ContentHash::File(installed.wstring(), cancel) == bundle.hash)
+            if (trusted || Net::HashFile(installed, cancel) == bundle.hash)
             {
                 plan.satisfied.push_back(bundle);
                 continue;
             }
-            if (cancel.load(std::memory_order_acquire))
+            if (cancel.stop_requested())
             {
                 error = "cancelled";
                 return false;
@@ -104,12 +100,12 @@ bool Resolve(const ContentManifest::Manifest& manifest, const ContentPaths::Layo
         // the pessimistic answer instead.
         const std::filesystem::path staged = cache / bundle.hash;
         if (options.probeCache && file_size_or_zero(staged) == bundle.size &&
-            ContentHash::File(staged.wstring(), cancel) == bundle.hash)
+            Net::HashFile(staged, cancel) == bundle.hash)
         {
             job.cached = true;
             plan.bytesToMove += bundle.size;
         }
-        if (cancel.load(std::memory_order_acquire))
+        if (cancel.stop_requested())
         {
             // A cancelled probe answers "not cached", which would otherwise be published as a
             // plan that says a bundle already on disk has to be downloaded again.

@@ -5,12 +5,12 @@ endif()
 
 # The modules that know no system but through xrCore/Platform are built on Linux too, with their tests.
 set(_modules xrAssets xrCDB xrCore xrMaterialSystem)
-foreach (_module IN LISTS _modules ITEMS xrContentSync xrVoxel)
+foreach (_module IN LISTS _modules ITEMS xrContentSync xrNet xrVoxel)
     add_subdirectory(${_module})
 endforeach()
 
 if (WIN32)
-    set(_windows xrAICore xrEngine xrGame xrParticles xrPhysics xrScriptEngine xrSound xrUICore)
+    set(_windows xrAICore xrEngine xrGame xrParticles xrPhysics xrScriptEngine xrServices xrSound xrUICore)
     foreach (_module IN LISTS _windows ITEMS utils Layers xr_3da)
         add_subdirectory(${_module})
     endforeach()

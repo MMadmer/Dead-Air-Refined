@@ -429,7 +429,7 @@ void publish(const xr_string& relative, const xr_string& text, u16 layer)
 {
     Published& state = published();
     const xr_string path = state.root + relative;
-    if (const std::error_code error = Platform::replace_file(path.c_str(), Platform::bytes_of(text), false))
+    if (const std::error_code error = Platform::replace_file(DiskName(path.c_str()), Platform::bytes_of(text), false))
     {
         Msg("! XMS: cannot write %s: %s", path.c_str(), Platform::error_text(error.value()).c_str());
         return;

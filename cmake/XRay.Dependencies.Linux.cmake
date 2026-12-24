@@ -7,6 +7,3 @@ set_target_properties(LZO::LZO PROPERTIES
     IMPORTED_LOCATION "${XRAY_LZO_LIBRARY}"
     INTERFACE_INCLUDE_DIRECTORIES "${XRAY_SDK_INCLUDE_DIR}"
 )
-
-# SHA-256 and the signatures of the catalog, which on Windows are the system's.
-find_package(OpenSSL REQUIRED COMPONENTS Crypto)

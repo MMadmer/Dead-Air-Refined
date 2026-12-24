@@ -17,6 +17,7 @@ add_compile_options(
     -Wall
     $<$<COMPILE_LANGUAGE:CXX>:-Wno-overloaded-virtual>
     -Wno-unknown-pragmas # the ones that name warnings of MSVC
+    $<$<CONFIG:Release>:-ffunction-sections> $<$<CONFIG:Release>:-fdata-sections> # what the linker drops one by one
 )
 
 option(XRAY_USE_ASAN "Use AddressSanitizer" OFF)

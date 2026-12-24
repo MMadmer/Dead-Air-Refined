@@ -90,7 +90,7 @@ void write_places()
             text.append("|").append(name);
         text += '\n';
     }
-    (void)Platform::replace_file(s_file, Platform::bytes_of(text), false);
+    (void)Platform::replace_file(DiskName(s_file), Platform::bytes_of(text), false);
 }
 
 bool plain(const xr_string& name) { return !name.empty() && name.find_first_of("|\r\n") == xr_string::npos; }

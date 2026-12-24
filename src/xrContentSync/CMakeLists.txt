@@ -1,5 +1,5 @@
-# The content system's shared core: the manifest format, hashing, the state files, and the
-# resolve/fetch/commit pipeline.
+# The content system's shared core: the manifest format, the state files, and the
+# resolve/fetch/commit pipeline; and the updates that fetch only what differs.
 #
 # It is deliberately a static library with no xrCore dependency, because the same code has to
 # run in three very different places - inside xrCore before the engine exists, inside xrGame,
@@ -8,14 +8,14 @@
 add_library(xrContentSync STATIC)
 
 target_sources(xrContentSync PRIVATE
-    ContentHash.cpp
-    ContentHash.h
     ContentManifest.cpp
     ContentManifest.h
 )
 # What fetches and changes an installation is of Windows, as the installation is.
 if (WIN32)
     target_sources(xrContentSync PRIVATE
+        AssetClient.cpp
+        AssetClient.h
         ContentChunks.cpp
         ContentChunks.h
         ContentCommit.cpp
@@ -29,8 +29,6 @@ if (WIN32)
         ContentState.h
         EngineUpdate.cpp
         EngineUpdate.h
-        HttpClient.cpp
-        HttpClient.h
         ImagePatch.cpp
         ImagePatch.h
         Inflater.h
@@ -49,7 +47,7 @@ endif()
 
 target_include_directories(xrContentSync PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
-target_link_libraries(xrContentSync PRIVATE zstd_decoder ZLIB::ZLIBSTATIC $<$<PLATFORM_ID:Linux>:OpenSSL::Crypto>)
+target_link_libraries(xrContentSync PUBLIC xrNet PRIVATE zstd_decoder ZLIB::ZLIBSTATIC)
 
 set_target_properties(xrContentSync PROPERTIES
     FOLDER "xrContentSync"
