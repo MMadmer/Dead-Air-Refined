@@ -404,6 +404,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Memory"
     FILES
+    Memory/Scratch.cpp
+    Memory/Scratch.h
     Memory/xalloc.h
     xrMemory.cpp
     xrMemory.h

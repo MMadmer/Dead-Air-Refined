@@ -26,12 +26,14 @@
 #include "xrEngine/da_snow_field.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "blenders/uber_deffer.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <cmath>
@@ -1886,26 +1888,24 @@ void build_tiles()
     const u32 level_near = shadow_level(2.f * L.near_texel), level_mid = shadow_level(3.f * L.mid_texel);
 
     xr_vector<Tile>& tiles = g.tiles_build;
-    thread_local xr_vector<std::pair<int, int>> stack_xz;
-    thread_local xr_vector<u32> stack_k;
+    struct Square
+    {
+        int x, z;
+        u32 k;
+    };
+    const ScratchScope scratch;
+    ScratchVector<Square> squares(scratch); // to look at yet, the last first
     tiles.clear();
-    stack_xz.clear();
-    stack_k.clear();
     const int top = 32 << k_max;
     const int x_lo = floor_div(iFloor((L.lod.x - reach) / s0), top) * top, x_hi = iFloor((L.lod.x + reach) / s0);
     const int z_lo = floor_div(iFloor((L.lod.z - reach) / s0), top) * top, z_hi = iFloor((L.lod.z + reach) / s0);
     for (int z = z_lo; z <= z_hi; z += top)
         for (int x = x_lo; x <= x_hi; x += top)
-        {
-            stack_xz.emplace_back(x, z);
-            stack_k.push_back(k_max);
-        }
-    while (!stack_k.empty())
+            squares.push_back({x, z, k_max});
+    while (!squares.empty())
     {
-        const auto [x, z] = stack_xz.back();
-        const u32 k = stack_k.back();
-        stack_xz.pop_back();
-        stack_k.pop_back();
+        const auto [x, z, k] = squares.back();
+        squares.pop_back();
         const int T = 32 << k;
         const float x0 = float(x) * s0, z0 = float(z) * s0, x1 = float(x + T) * s0, z1 = float(z + T) * s0;
         const float dn = box_distance_2d(L.lod, x0, z0, x1, z1);
@@ -1916,10 +1916,7 @@ void build_tiles()
         {
             const int h = T / 2;
             for (int c = 0; c < 4; ++c)
-            {
-                stack_xz.emplace_back(x + (c & 1) * h, z + (c >> 1) * h);
-                stack_k.push_back(k - 1);
-            }
+                squares.push_back({x + (c & 1) * h, z + (c >> 1) * h, k - 1});
             continue;
         }
         // The densest blade grass the tile's slots can grow now, and their height range.
@@ -2329,19 +2326,20 @@ void update_push(CBackend& cmd)
     g.pz[cur] = iFloor(L.cam.z / kPushTexel) - int(kPushSize / 2);
     const float half = 0.5f * float(kPushSize) * kPushTexel;
     // This frame's deformers: feet push the grass around the legs, bodies and settled objects flatten it.
-    thread_local xr_vector<float> rows;
-    rows.clear();
+    using Stamp = std::array<float, kStampBytes / sizeof(float)>;
+    const ScratchScope scratch;
+    ScratchVector<Stamp> rows(scratch);
     for (const SSnowStamp& s : da_snow_stamps())
     {
-        if (s.kind == 3 || rows.size() / 8 >= kMaxStamps)
+        if (s.kind == 3 || rows.size() >= kMaxStamps)
             continue;
         if (std::abs(s.xz.x - L.cam.x) > half + 2.f || std::abs(s.xz.y - L.cam.z) > half + 2.f)
             continue;
         const float radius = s.kind == 0 ? std::max(s.radius * 2.2f, 0.35f) : std::max(s.radius, 0.1f);
         const float strength = s.kind == 1 ? 0.85f : 1.f;
-        rows.insert(rows.end(), {s.xz.x, s.xz.y, s.foot_y, radius, s.push.x, s.push.y, strength, 0.f});
+        rows.push_back({s.xz.x, s.xz.y, s.foot_y, radius, s.push.x, s.push.y, strength, 0.f});
     }
-    const u32 stamps = u32(rows.size() / 8);
+    const u32 stamps = u32(rows.size());
     g.pquiet = stamps ? 0.f : g.pquiet + Device.fTimeDelta;
     if (g.pquiet > kPushRest)
     {

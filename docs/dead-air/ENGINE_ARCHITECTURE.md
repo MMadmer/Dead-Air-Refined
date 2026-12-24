@@ -250,6 +250,13 @@ another level take the states of all of them first (`StatesToServer`), because t
 A subsystem makes a thread of its own only when it waits on a device, the network or the operating system. Lua runs on the
 thread that owns it. `src/tests/jobs_tests.cpp` holds the rules.
 
+**Scratch memory.** A list that is built, read and forgotten within one call is a `ScratchVector` in a `ScratchScope`
+(`src/xrCore/Memory/Scratch.h`): room in an arena of the calling thread, given back when the scope ends, so what runs per
+frame and on several threads at once asks the heap for nothing. A list kept in a `static` or `thread_local` variable is no
+substitute: a thread that waits may run the same function again before the first call returns. The scopes of a thread end in
+the opposite order to that in which they opened, only the last one opened takes room, and no pointer into it is kept. What is
+handed from one part of the frame to another belongs to the part that made it. `src/tests/scratch_tests.cpp` holds the rules.
+
 `Random` is a stream of numbers of its own on every thread (`src/xrCore/_random.h`), grown from one seed of the process,
 which `-random_seed <number>` sets; the main thread's is stream zero, so its numbers can be repeated. What has to come
 out the same every time is drawn from a `RandomStream` with a seed of its own, and what already grew from a seed in a

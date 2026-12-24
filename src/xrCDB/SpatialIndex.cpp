@@ -780,7 +780,7 @@ void SpatialIndex::update()
 }
 
 template <typename Query>
-void SpatialIndex::walk(Found& found, const Query& query) const
+void SpatialIndex::walk(Found found, const Query& query) const
 {
     struct Step
     {
@@ -789,7 +789,6 @@ void SpatialIndex::walk(Found& found, const Query& query) const
         typename Query::Rest rest;
     };
 
-    found.clear();
     Marks& marks = t_marks;
     std::shared_lock lock(m_lock);
     marks.prepare(m_entries.size());
@@ -820,11 +819,11 @@ void SpatialIndex::walk(Found& found, const Query& query) const
             }
         }
     }
-    found.reserve(marks.count());
-    marks.drain([&](u32 item) { found.push_back(m_entries[item].owner); });
+    ISpatial** next = found.sized(u32(marks.count()));
+    marks.drain([&](u32 item) { *next++ = m_entries[item].owner; });
 }
 
-void SpatialIndex::q_box(Found& found, u32 any_of, const Fvector& center, const Fvector& half_size) const
+void SpatialIndex::q_box(Found found, u32 any_of, const Fvector& center, const Fvector& half_size) const
 {
     Fvector lo, hi;
     lo.sub(center, half_size);
@@ -832,19 +831,19 @@ void SpatialIndex::q_box(Found& found, u32 any_of, const Fvector& center, const 
     walk(found, BoxQuery{{lo.x, lo.y, lo.z}, {hi.x, hi.y, hi.z}, any_of});
 }
 
-void SpatialIndex::q_sphere(Found& found, u32 any_of, const Fvector& center, float radius) const
+void SpatialIndex::q_sphere(Found found, u32 any_of, const Fvector& center, float radius) const
 {
     q_box(found, any_of, center, {radius, radius, radius});
 }
 
-void SpatialIndex::q_ray(Found& found, u32 all_of, const Fvector& start, const Fvector& dir, float range) const
+void SpatialIndex::q_ray(Found found, u32 all_of, const Fvector& start, const Fvector& dir, float range) const
 {
     const float square = range * range;
     walk(found, RayQuery{{start.x, start.y, start.z}, {dir.x, dir.y, dir.z}, {1.f / dir.x, 1.f / dir.y, 1.f / dir.z}, range, square,
         1.f / square, 0.05f + 1e-3f * std::min(range, 5000.f), all_of | PLACED});
 }
 
-void SpatialIndex::q_frustum(Found& found, u32 any_of, const CFrustum& frustum) const
+void SpatialIndex::q_frustum(Found found, u32 any_of, const CFrustum& frustum) const
 {
     FrustumQuery query;
     query.all = frustum.getMask();

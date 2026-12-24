@@ -35,6 +35,7 @@ else()
         packet_tests.cpp
         random_tests.cpp
         readers_tests.cpp
+        scratch_tests.cpp
         spatial_tests.cpp
         strings_tests.cpp
         xms_tests.cpp

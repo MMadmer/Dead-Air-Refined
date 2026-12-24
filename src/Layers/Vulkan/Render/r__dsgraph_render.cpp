@@ -9,6 +9,7 @@
 #include "FTreeVisual.h"
 #include "SkeletonCustom.h"
 #include "FLOD.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "da_temporal.h"
 #include "da_clusters.h"
@@ -58,13 +59,6 @@ struct TreeBatchSegment
 {
     size_t begin{};
     u32 count{};
-};
-
-struct TreeBatchScratch
-{
-    xr_vector<TreeBatchItem> items;
-    xr_vector<TreeBatchSegment> segments;
-    xr_vector<u8> batched_items;
 };
 
 // The share of its pixels a visual draws this frame: what the main view's walk gave it (r__dsgraph_build.cpp).
@@ -161,11 +155,8 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
     if (items.size() < 2)
         return false;
 
-    static thread_local TreeBatchScratch scratch;
-    xr_vector<TreeBatchItem>& tree_items = scratch.items;
-    tree_items.clear();
-    if (tree_items.capacity() < items.size())
-        tree_items.reserve(items.size());
+    const ScratchScope scratch;
+    ScratchVector<TreeBatchItem> tree_items(scratch, items.size());
     for (size_t index = 0; index < items.size(); ++index)
     {
         const _NormalItem& item = items[index];
@@ -186,8 +177,7 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
 
     std::sort(tree_items.begin(), tree_items.end(), less_tree_draw);
 
-    xr_vector<TreeBatchSegment>& segments = scratch.segments;
-    segments.clear();
+    ScratchVector<TreeBatchSegment> segments(scratch);
     for (size_t group_begin = 0; group_begin < tree_items.size();)
     {
         size_t group_end = group_begin + 1;
@@ -219,8 +209,8 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
     if (!validated_vertex_data)
         return false;
 
-    xr_vector<u8>& batched_items = scratch.batched_items;
-    batched_items.assign(items.size(), false);
+    ScratchVector<bool> batched_items(scratch);
+    batched_items.resize(items.size());
     FTreeVisual::SetupInstancedGlobals(cmd_list);
 
     for (size_t page_begin = 0; page_begin < segments.size();)
@@ -806,8 +796,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 // slot; the swaying trees stay for the live map's call.
                 if (o.smap_draw == 1)
                 {
-                    static thread_local mapNormalDirect trees;
-                    trees.clear();
+                    const ScratchScope scratch;
+                    ScratchVector<_NormalItem> trees(scratch);
                     std::erase_if(items, [](const _NormalItem& item) {
                         const bool tree = item.pVisual->Type == MT_TREE_ST || item.pVisual->Type == MT_TREE_PM;
                         if (tree)

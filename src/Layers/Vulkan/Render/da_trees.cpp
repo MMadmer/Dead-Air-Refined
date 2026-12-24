@@ -34,6 +34,7 @@
 #include "xrEngine/Environment.h"
 #include "xrCDB/xr_area.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -3281,8 +3282,8 @@ public:
         const u32 far_leaf = u32(std::max(ps_r__trees_st_far, 0));
         // (The slot's runs by their nearest item: each group runs near to far as a whole, so the depth test turns away
         // what a nearer run hides.)
-        static thread_local xr_vector<u32> runs;
-        runs.clear();
+        const ScratchScope scratch;
+        ScratchVector<u32> runs(scratch);
         for (u32 k = from; k < to; ++k)
             if (list_slot(ranges[k].list) == slot)
                 runs.push_back(k);

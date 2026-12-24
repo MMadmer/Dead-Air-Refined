@@ -36,6 +36,7 @@
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrCore/FMesh.hpp"
+#include "xrCore/Memory/Scratch.h"
 #include "xrEngine/CustomHUD.h"
 
 namespace xray::render
@@ -1573,7 +1574,8 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
     sel.actor_skip = false;
     sel.shadows = shadows;
     const Fvector& camera = Device.vCameraPosition;
-    xr_vector<ISpatial*> found;
+    const ScratchScope scratch;
+    ScratchVector<ISpatial*> found(scratch);
     g_pGamePersistent->SpatialSpace.q_sphere(found, STYPE_RENDERABLE, camera, tier.rigid_radius);
     IGameObject* viewer = g_pWorld ? g_pWorld->CurrentViewEntity() : nullptr;
     for (ISpatial* spatial : found)
@@ -1606,8 +1608,7 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
     });
     // The nearest skinned_max characters, with what they carry; the others are left to their shadow maps whole.
     u32 characters = 0;
-    static xr_vector<IRenderable*> dropped;
-    dropped.clear();
+    ScratchVector<IRenderable*> dropped(scratch);
     for (const DaRtSelection::Root& r : sel.roots)
     {
         if (r.character && ++characters > tier.skinned_max)

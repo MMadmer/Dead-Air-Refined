@@ -4,6 +4,7 @@
 
 #include "xrCDB/Frustum.h"
 #include "xrCDB/ISpatial.h"
+#include "xrCore/Memory/Scratch.h"
 
 #include "check.h"
 
@@ -218,6 +219,10 @@ TEST(spatial, answers_come_in_the_order_of_registration)
         CHECK(found.size() == things.size(), "%zu found", found.size());
         CHECK(std::is_sorted(found.begin(), found.end(),
             [](const ISpatial* a, const ISpatial* b) { return dynamic_cast<const Thing*>(a)->id < dynamic_cast<const Thing*>(b)->id; }));
+        const ScratchScope scratch;
+        ScratchVector<ISpatial*> listed(scratch);
+        space.q_box(listed, STYPE_RENDERABLE, {0.f, 0.f, 0.f}, {60.f, 60.f, 60.f});
+        CHECK(std::equal(found.begin(), found.end(), listed.begin(), listed.end()), "any list is filled alike");
         for (const auto& thing : things)
         {
             thing->spatial.sphere.P.x = random(-50.f, 50.f);
