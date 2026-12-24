@@ -1,0 +1,16 @@
+{
+"rule": "Whether code works with the network: the first line that names xms.http or a library or a program that reaches the network by itself, 0 when none does. Comments name nothing.",
+"cases": [
+{"code": "xms.http.request(u, f)", "line": 1},
+{"code": "local h = xms . http", "line": 1},
+{"code": "-- xms.http\nlocal h = xms[\"http\"]", "line": 2},
+{"code": "local s = [[\nrequire('socket.http')\n]]", "line": 2},
+{"code": "os.execute('CURL -s x')", "line": 1},
+{"code": "return { nodes = { { kind = \"lua\", code = \"xms.http.request(u)\" } } }", "line": 1},
+{"code": "--[[ xms.http\n winhttp ]] local a = 1", "line": 0},
+{"code": "-- curl", "line": 0},
+{"code": "local xms_http = 1; local recurl = 2; xms.httpx()", "line": 0},
+{"code": "local url = \"https://example.org\"", "line": 0},
+{"code": "xmshttp()", "line": 0}
+]
+}

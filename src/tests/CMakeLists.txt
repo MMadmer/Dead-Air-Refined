@@ -26,7 +26,6 @@ else()
         configs_tests.cpp
         cooked_tests.cpp
         core_tests.cpp
-        cuts_tests.cpp
         files_tests.cpp
         hitches_tests.cpp
         image_tests.cpp
@@ -42,6 +41,7 @@ else()
         packet_tests.cpp
         random_tests.cpp
         readers_tests.cpp
+        rules_tests.cpp
         scratch_tests.cpp
         spatial_tests.cpp
         strings_tests.cpp
@@ -50,7 +50,7 @@ else()
     set_property(GLOBAL PROPERTY GRIZZLY_TESTS_SUITES ${_tests})
     list(APPEND _tests without_engine.cpp ../xrEngine/perlin.cpp ../xrParticles/noise.cpp)
 endif()
-add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h main.cpp ${_tests})
+add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h rule_cases.h main.cpp ${_tests})
 target_include_directories(GrizzlyTests PRIVATE
     "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities" "${CMAKE_SOURCE_DIR}/src/xrGame")
 target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES} ${_foreign_readers})

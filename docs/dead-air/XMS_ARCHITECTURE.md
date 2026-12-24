@@ -692,8 +692,8 @@ overlay.aiedit  "XAE1"  u32 version (1)  u32 count
 ```
 
 **The clip** (`xms_cut_clip.cpp`, `XMS::Cut::ClipTriangle`) is normative; the authoring tool's
-preview implements the same steps, in single precision, and `GrizzlyTests cuts` (`src/tests/cuts_tests.cpp`)
-holds four cases both sides share:
+preview implements the same steps, in single precision, and both sides are held to the cases of
+`src/tests/data/rules/level_cuts.json` (here by `GrizzlyTests rules`):
 
 1. A vertex's local coordinates: with `d = p - centre`, `x' = d.x cos(yaw) - d.z sin(yaw)`,
    `z' = d.x sin(yaw) + d.z cos(yaw)` (the point turned by `-yaw` about +Y); its height stays the

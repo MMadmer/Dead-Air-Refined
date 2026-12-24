@@ -69,6 +69,18 @@ failure; everything else is equal to the byte.
 `GrizzlyTests --game <a game's folder> --record <suite>` writes the goldens anew. The difference is part of the change that made it
 and is read like code.
 
+### What other programs rely on
+
+A program that makes modules is released on its own, and a module lives longer than both. What such a program goes by - the
+abilities the engine states, the C interface of `xrVoxel.dll`, the versions of the formats, the options and the lines of the log -
+is listed in `tools/check/contracts.ini`, and the check `contracts` holds the sources and the built programs to it. A contract is
+added to and never changed.
+
+A rule both sides implement for themselves (which links a module may have, the order of its files, how a patch reaches the sections
+that inherit a key, the exact cut of a triangle) is a file of cases under `src/tests/data/rules`: JSON, or Lua for a quest. The
+suites `rules` and `services` and the quests' tests hold this side to them, and the other program reads the same files. A rule that
+changes changes its cases first.
+
 ### Files from anywhere
 
 ```powershell

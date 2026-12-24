@@ -1836,6 +1836,7 @@ target_sources(xrGame PRIVATE
     ui/map_hint.h
     ui/MMSound.cpp
     ui/MMSound.h
+    ui/PdaButton.h
     ui/TeamInfo.cpp
     ui/TeamInfo.h
     ui/UIAchievements.cpp
