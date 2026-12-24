@@ -6,6 +6,7 @@
 
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
+#include <Jolt/Physics/Collision/Shape/EmptyShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
@@ -55,7 +56,8 @@ PlacedForm placed_form(const Fcylinder& cylinder)
 
 JPH::ShapeRefC shape_of(std::span<const Part> parts, const Fvector& center)
 {
-    R_ASSERT2(!parts.empty(), "a body without a form");
+    if (parts.empty())
+        return new JPH::EmptyShape(to_jolt(center));
     JPH::StaticCompoundShapeSettings settings;
     for (const Part& part : parts)
     {

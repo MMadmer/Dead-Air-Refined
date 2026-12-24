@@ -26,7 +26,10 @@ enum class JointKind : u8
     // Turns about `along` alone: axis 0.
     hinge,
     // Slides along `along`: axis 0, and turns about it: axis 1.
-    slider
+    slider,
+    // Spins freely about `along`, which goes with it: axis 0. The first body steers it about `across`: axis 1, and
+    // springs along that. It has no limits and tells no position of axis 0.
+    wheel
 };
 
 // How far the second body may go from the pose the joint was made in: radians about an axis, metres along one.
@@ -48,6 +51,12 @@ struct JointDrive
     float speed{}, most{};
 };
 
+// Holds a wheel where it was joined: N/m and N s/m.
+struct JointSpring
+{
+    float stiffness{}, damping{};
+};
+
 struct JointAxis
 {
     JointLimits limits;
@@ -66,6 +75,7 @@ struct JointDesc
     Fvector along{1.f, 0.f, 0.f};
     Fvector across{0.f, 1.f, 0.f};
     std::array<JointAxis, most_axes> axes{};
+    JointSpring spring; // of a wheel
 };
 
 // What contacts and joints did to a body in a step, about its center of mass, along the axes of the world.

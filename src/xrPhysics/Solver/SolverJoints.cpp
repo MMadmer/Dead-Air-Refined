@@ -3,7 +3,9 @@
 #include "StdAfx.h"
 
 #include "SolverJoints.h"
+#include "SolverWheel.h"
 
+#include <Jolt/Physics/Constraints/SixDOFConstraint.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
 namespace Solver
@@ -25,6 +27,9 @@ Axis axis_of(JointKind kind, u32 axis)
         return axis == 0 ? Axis::TranslationX : Axis::RotationX;
     return Axis(u32(Axis::RotationX) + axis);
 }
+
+Constraint& six(const JPH::Ref<JPH::TwoBodyConstraint>& joint) { return static_cast<Constraint&>(*joint); }
+Wheel& wheel(const JPH::Ref<JPH::TwoBodyConstraint>& joint) { return static_cast<Wheel&>(*joint); }
 
 u32 axes_of(JointKind kind)
 {
@@ -63,17 +68,8 @@ void drive_axis(Constraint& joint, Axis axis, const JointDrive& drive)
 
 // The frame of a joint on one of its bodies, in the world.
 JPH::Mat44 frame_of(const JPH::Body& body, JPH::Mat44Arg on_body) { return body.GetCenterOfMassTransform() * on_body; }
-} // namespace
 
-const Joints::Entry& Joints::entry(JointId id) const
-{
-    const u32 index = u32(id) & ((1u << index_bits) - 1);
-    R_ASSERT2(index < m_entries.size() && m_entries[index].constraint && m_entries[index].use == u32(id) >> index_bits,
-        "a joint the solver does not know");
-    return m_entries[index];
-}
-
-JointId Joints::add(const JointDesc& desc, JPH::Body& first, JPH::Body& second)
+JPH::TwoBodyConstraint* six_of(const JointDesc& desc, JPH::Body& first, JPH::Body& second)
 {
     JPH::SixDOFConstraintSettings settings;
     settings.mSpace = JPH::EConstraintSpace::WorldSpace;
@@ -95,6 +91,41 @@ JointId Joints::add(const JointDesc& desc, JPH::Body& first, JPH::Body& second)
         settings.SetLimitedAxis(axis_of(desc.kind, axis), limits.low, limits.high);
     }
 
+    JPH::TwoBodyConstraint* const joint = settings.Create(first, second);
+    for (u32 axis = 0; axis < axes; ++axis)
+        drive_axis(static_cast<Constraint&>(*joint), axis_of(desc.kind, axis), desc.axes[axis].drive);
+    return joint;
+}
+
+JPH::TwoBodyConstraint* moved_six(JointKind kind, const Constraint& joint, JPH::Body& first)
+{
+    const JPH::Ref<JPH::ConstraintSettings> kept = joint.GetConstraintSettings();
+    auto& settings = static_cast<JPH::SixDOFConstraintSettings&>(*kept);
+    const JPH::Mat44 frame =
+        first.GetInverseCenterOfMassTransform() * frame_of(*joint.GetBody1(), joint.GetConstraintToBody1Matrix());
+    settings.mPosition1 = frame.GetTranslation();
+    settings.mAxisX1 = frame.GetAxisX();
+    settings.mAxisY1 = frame.GetAxisY();
+
+    auto* const moved = static_cast<Constraint*>(settings.Create(first, *joint.GetBody2()));
+    moved->SetTargetVelocityCS(joint.GetTargetVelocityCS());
+    moved->SetTargetAngularVelocityCS(joint.GetTargetAngularVelocityCS());
+    for (u32 axis = 0; axis < axes_of(kind); ++axis)
+        moved->SetMotorState(axis_of(kind, axis), joint.GetMotorState(axis_of(kind, axis)));
+    return moved;
+}
+} // namespace
+
+const Joints::Entry& Joints::entry(JointId id) const
+{
+    const u32 index = u32(id) & ((1u << index_bits) - 1);
+    R_ASSERT2(index < m_entries.size() && m_entries[index].constraint && m_entries[index].use == u32(id) >> index_bits,
+        "a joint the solver does not know");
+    return m_entries[index];
+}
+
+JointId Joints::add(const JointDesc& desc, JPH::Body& first, JPH::Body& second)
+{
     if (m_free.empty())
     {
         R_ASSERT2(m_entries.size() < (1u << index_bits) - 1, "too many joints");
@@ -105,9 +136,7 @@ JointId Joints::add(const JointDesc& desc, JPH::Body& first, JPH::Body& second)
     m_free.pop_back();
     Entry& entry = m_entries[index];
     entry.kind = desc.kind;
-    entry.constraint = static_cast<Constraint*>(settings.Create(first, second));
-    for (u32 axis = 0; axis < axes; ++axis)
-        drive_axis(*entry.constraint, axis_of(desc.kind, axis), desc.axes[axis].drive);
+    entry.constraint = desc.kind == JointKind::wheel ? new Wheel(first, second, desc) : six_of(desc, first, second);
     m_system.AddConstraint(entry.constraint);
     return JointId(u32(entry.use) << index_bits | index);
 }
@@ -124,28 +153,19 @@ void Joints::remove(JointId id)
 void Joints::move(JointId id, JPH::Body& first)
 {
     Entry& moved = entry(id);
-    const JPH::Ref<Constraint> joint = moved.constraint;
-    const JPH::Ref<JPH::ConstraintSettings> kept = joint->GetConstraintSettings();
-    auto& settings = static_cast<JPH::SixDOFConstraintSettings&>(*kept);
-    const JPH::Mat44 frame =
-        first.GetInverseCenterOfMassTransform() * frame_of(*joint->GetBody1(), joint->GetConstraintToBody1Matrix());
-    settings.mPosition1 = frame.GetTranslation();
-    settings.mAxisX1 = frame.GetAxisX();
-    settings.mAxisY1 = frame.GetAxisY();
-
+    const JPH::Ref<JPH::TwoBodyConstraint> joint = moved.constraint;
+    moved.constraint =
+        moved.kind == JointKind::wheel ? new Wheel(first, wheel(joint)) : moved_six(moved.kind, six(joint), first);
     m_system.RemoveConstraint(joint);
-    moved.constraint = static_cast<Constraint*>(settings.Create(first, *joint->GetBody2()));
-    moved.constraint->SetTargetVelocityCS(joint->GetTargetVelocityCS());
-    moved.constraint->SetTargetAngularVelocityCS(joint->GetTargetAngularVelocityCS());
-    for (u32 axis = 0; axis < axes_of(moved.kind); ++axis)
-        moved.constraint->SetMotorState(axis_of(moved.kind, axis), joint->GetMotorState(axis_of(moved.kind, axis)));
     m_system.AddConstraint(moved.constraint);
 }
 
 void Joints::set_limits(JointId id, u32 axis, const JointLimits& asked)
 {
     const Entry& set = entry(id);
-    Constraint& joint = *set.constraint;
+    if (set.kind == JointKind::wheel)
+        return wheel(set.constraint).set_limits(asked);
+    Constraint& joint = six(set.constraint);
     const Axis one = axis_of(set.kind, axis);
     const Axis from = turns(one) ? Axis::RotationX : Axis::TranslationX;
     JPH::Vec3 low, high;
@@ -166,13 +186,25 @@ void Joints::set_limits(JointId id, u32 axis, const JointLimits& asked)
 void Joints::set_drive(JointId id, u32 axis, const JointDrive& drive)
 {
     const Entry& set = entry(id);
-    drive_axis(*set.constraint, axis_of(set.kind, axis), drive);
+    if (set.kind == JointKind::wheel)
+        wheel(set.constraint).set_drive(axis, drive);
+    else
+        drive_axis(six(set.constraint), axis_of(set.kind, axis), drive);
+}
+
+void Joints::set_spring(JointId id, const JointSpring& spring)
+{
+    const Entry& set = entry(id);
+    R_ASSERT2(set.kind == JointKind::wheel, "a joint without a spring");
+    wheel(set.constraint).set_spring(spring);
 }
 
 float Joints::position(JointId id, u32 axis) const
 {
     const Entry& asked = entry(id);
-    const Constraint& joint = *asked.constraint;
+    if (asked.kind == JointKind::wheel)
+        return axis == 1 ? wheel(asked.constraint).steered() : 0.f;
+    const Constraint& joint = six(asked.constraint);
     const Axis one = axis_of(asked.kind, axis);
     if (!turns(one))
     {
@@ -188,14 +220,16 @@ float Joints::position(JointId id, u32 axis) const
 
 Fvector Joints::point(JointId id) const
 {
-    const Constraint& joint = (*this)[id];
+    const JPH::TwoBodyConstraint& joint = (*this)[id];
     return to_engine(frame_of(*joint.GetBody1(), joint.GetConstraintToBody1Matrix()).GetTranslation());
 }
 
 Fvector Joints::direction(JointId id, u32 axis) const
 {
     const Entry& asked = entry(id);
-    const Constraint& joint = *asked.constraint;
+    if (asked.kind == JointKind::wheel)
+        return to_engine(wheel(asked.constraint).direction(axis));
+    const JPH::TwoBodyConstraint& joint = *asked.constraint;
     // What a body slides along is the first body's, what it turns about its own.
     const Axis one = axis_of(asked.kind, axis);
     if (!turns(one))
@@ -207,11 +241,11 @@ Fvector Joints::direction(JointId id, u32 axis) const
 float Joints::speed(JointId id, u32 axis) const
 {
     const Entry& asked = entry(id);
-    const Constraint& joint = *asked.constraint;
+    const JPH::TwoBodyConstraint& joint = *asked.constraint;
     const JPH::Body& first = *joint.GetBody1();
     const JPH::Body& second = *joint.GetBody2();
     const JPH::Vec3 way = to_jolt(direction(id, axis));
-    if (turns(axis_of(asked.kind, axis)))
+    if (asked.kind == JointKind::wheel || turns(axis_of(asked.kind, axis)))
         return (second.GetAngularVelocity() - first.GetAngularVelocity()).Dot(way);
     const JPH::Vec3 at = frame_of(second, joint.GetConstraintToBody2Matrix()).GetTranslation();
     return (second.GetPointVelocity(at) - first.GetPointVelocity(at)).Dot(way);

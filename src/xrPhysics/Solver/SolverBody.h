@@ -52,6 +52,7 @@ struct Mass
     static Mass of(std::span<const Part> parts, float amount);
 
     void add(const Mass& other);
+    void take(const Mass& part); // of what was added
 };
 
 // What the air takes from a body's motion.
@@ -67,7 +68,7 @@ struct Air
 
 struct BodyDesc
 {
-    std::span<const Part> parts;
+    std::span<const Part> parts; // without any the body meets nothing: something leads it
     Mass mass;
     Fmatrix place{Fidentity};
     Motion motion{Motion::free};

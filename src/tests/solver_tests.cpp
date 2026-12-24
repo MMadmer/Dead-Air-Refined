@@ -131,6 +131,14 @@ TEST(solver, mass_of_forms)
         for (int column = 0; column < 3; ++column)
             CHECK_NEAR(glued.inertia.m[row][column], box.inertia.m[row][column], 1e-3f, "%d %d", row, column);
 
+    Mass left = glued;
+    left.take(Mass::of(pieces[0], 3.f));
+    const Mass upper = Mass::of(pieces[1], 9.f);
+    CHECK_NEAR(left.amount, 9.f, 1e-4f);
+    CHECK_NEAR(left.center.distance_to(upper.center), 0.f, 1e-3f);
+    for (int axis = 0; axis < 3; ++axis)
+        CHECK_NEAR(left.inertia.m[axis][axis], upper.inertia.m[axis][axis], 1e-2f, "%d", axis);
+
     const Mass drum = Mass::of(drum_part(0.3f, 0.8f, mBarrel), 40.f);
     CHECK_NEAR(drum.inertia.m[1][1], 0.5f * 40.f * 0.09f, 1e-3f);
     CHECK_NEAR(drum.inertia.m[0][0], 40.f / 12.f * (3.f * 0.09f + 0.64f), 1e-3f);
@@ -431,8 +439,9 @@ TEST(solver, rules_say_who_passes)
         return arena.at(upper).y;
     };
     constexpr float passed = 0.25f, stopped = 0.75f;
-    SPHContactRules part_of_one, own, thrown, door, somebody, guest;
+    SPHContactRules part_of_one, own, thrown, door, somebody, guest, alone;
     part_of_one.whole = &arena;
+    alone.alone = true;
     own.owner = person(0);
     thrown.passes = person(0);
     somebody.owner = person(1);
@@ -446,6 +455,7 @@ TEST(solver, rules_say_who_passes)
     CHECK_NEAR(upper_rests(-3.f, door, somebody), passed, 0.02f);
     CHECK_NEAR(upper_rests(0.f, door, guest), stopped, 0.02f);
     CHECK_NEAR(upper_rests(3.f, door, {}), stopped, 0.02f);
+    CHECK_NEAR(upper_rests(5.f, {}, alone), passed, 0.02f);
 
     // What does not push others is stopped by them all the same.
     SPHContactRules gentle;
@@ -470,6 +480,36 @@ TEST(solver, rules_say_who_passes)
     arena.world->set_velocity(grenade, vec(0.f, -2.f, 0.f), {});
     arena.run(1.f);
     CHECK(arena.at(grenade).y > arena.at(owner).y + 0.25f);
+}
+
+TEST(solver, says_how_far_a_way_is_free)
+{
+    Ground ground = wide_floor();
+    ground.box(vec(2.5f, 0.f, -4.f), vec(3.5f, 2.f, 4.f), mConcrete);
+    const Arena arena(ground);
+    // Whose the body is; never looked into.
+    const std::array<u8, 1> somebody{};
+    const Part crate = box_part(vec(0.25f, 0.25f, 0.25f), mWoodBox);
+    const BodyId body = arena.add(crate, 20.f, vec(0.f, 0.249f, 0.f),
+        [&](BodyDesc& desc) { desc.rules.owner = reinterpret_cast<const IPhysicsShellHolder*>(&somebody); });
+
+    // The floor it lies on does not hold it, the wall does: it slides on along that.
+    const Fvector way = arena.world->free_way({&body, 1}, vec(5.f, 0.f, 1.f));
+    CHECK_NEAR(way.x, 2.25f, 0.03f);
+    CHECK_NEAR(way.y, 0.f, 0.03f);
+    CHECK_NEAR(way.z, 1.f, 0.03f);
+    CHECK_NEAR(arena.world->free_way({&body, 1}, vec(0.f, 0.f, -3.f)).z, -3.f, 0.01f);
+    CHECK(arena.at(body).distance_to(vec(0.f, 0.249f, 0.f)) < 1e-4f);
+
+    CHECK(arena.world->sunk(body) < 0.01f);
+    arena.world->set_place(body, place_at(vec(0.f, 0.15f, 0.f)));
+    CHECK_NEAR(arena.world->sunk(body), 0.1f, 0.01f);
+    // A thing of its own owner does not count, another one does.
+    arena.world->set_place(body, place_at(vec(0.f, 2.f, 0.f)));
+    const BodyId near_it = arena.add(crate, 20.f, vec(0.f, 2.3f, 0.f));
+    CHECK_NEAR(arena.world->sunk(body), 0.2f, 0.01f);
+    arena.world->set_rules(near_it, arena.world->rules(body));
+    CHECK_NEAR(arena.world->sunk(body), 0.f, 1e-4f);
 }
 
 TEST(solver, tells_what_met)
@@ -764,6 +804,54 @@ TEST(solver, a_slider_slides_and_turns)
     arena.world->push(cabin, vec(0.f, 0.f, 100.f), vec(0.5f, 2.f, 0.f));
     arena.run(1.f);
     CHECK(_abs(arena.world->position(rail, 1)) > 0.3f && _abs(arena.world->position(rail, 1)) < 0.55f);
+}
+
+TEST(solver, a_wheel_spins_and_is_steered)
+{
+    const Arena arena(wide_floor());
+    const BodyId frame = arena.add(box_part(vec(0.5f, 0.1f, 0.5f), mIronBall), 100.f, vec(0.f, 3.f, 0.f),
+        [](BodyDesc& desc) { desc.motion = Motion::still; });
+    Fcylinder tyre;
+    tyre.m_center = {};
+    tyre.m_direction = vec(1.f, 0.f, 0.f);
+    tyre.m_height = 0.2f;
+    tyre.m_radius = 0.3f;
+    const BodyId wheel = arena.add({tyre, mWoodBox}, 10.f, vec(1.f, 2.f, 0.f));
+
+    Solver::JointDesc desc;
+    desc.kind = Solver::JointKind::wheel;
+    desc.first = frame;
+    desc.second = wheel;
+    desc.at = vec(1.f, 2.f, 0.f);
+    desc.along = vec(1.f, 0.f, 0.f);
+    desc.across = vec(0.f, 1.f, 0.f);
+    desc.axes[0].drive = {5.f, 1000.f};
+    desc.axes[1].limits = {-0.5f, 0.5f};
+    desc.axes[1].drive = {1.f, 10000.f};
+    desc.spring = {9810.f, 600.f};
+    const Solver::JointId hub = arena.world->join(desc);
+
+    // It hangs on its spring, and turns to the side as far as its stop, spinning all the time.
+    arena.run(2.f);
+    CHECK_NEAR(arena.at(wheel).x, 1.f, 0.005f);
+    CHECK_NEAR(arena.at(wheel).y, 2.f - 10.f * default_world_gravity / 9810.f, 0.003f);
+    CHECK_NEAR(arena.at(wheel).z, 0.f, 0.005f);
+    CHECK_NEAR(arena.world->position(hub, 1), 0.5f, 0.02f);
+    CHECK_NEAR(arena.world->speed(hub, 0), 5.f, 0.1f);
+    const Fvector axis = arena.world->direction(hub, 0);
+    CHECK_NEAR(axis.x, _cos(0.5f), 0.02f);
+    CHECK_NEAR(axis.y, 0.f, 0.02f);
+
+    // Straight again, wherever the spin has brought it.
+    arena.world->set_limits(hub, 1, {0.f, 0.f});
+    arena.world->set_drive(hub, 1, {});
+    arena.run(1.f);
+    CHECK_NEAR(arena.world->position(hub, 1), 0.f, 0.01f);
+    CHECK_NEAR(arena.world->direction(hub, 0).x, 1.f, 0.01f);
+
+    arena.world->unjoin(hub);
+    arena.run(1.f);
+    CHECK(arena.at(wheel).y < 1.f);
 }
 
 TEST(solver, limbs_bend_as_far_as_their_joints)

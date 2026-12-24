@@ -465,9 +465,13 @@ both.
   of the points closes in faster than the greater of the two starts, by the lesser of the two bounces; the ice of the season
   stands in for the water it covers. The solver's contacts are hard: `fPHSpring` and `fPHDamping` of a material, which let a
   body stand less than a millimetre deep, have no say in it.
-- **Joints** (`SolverJoint.h`): a ball, a hinge or a slider holds two bodies, or one to the world. An axis it leaves has limits,
-  which are hard, and a drive: a speed and the most torque or force it is kept with. Angles and ways are counted from the
-  pose the joint was made in, the second body against the first.
+- **Joints** (`SolverJoint.h`): a ball, a hinge, a slider or a wheel holds two bodies, or one to the world. An axis it
+  leaves has limits, which are hard, and a drive: a speed and the most torque or force it is kept with. Angles and ways
+  are counted from the pose the joint was made in, the second body against the first. The library's own constraint serves
+  all of them but the wheel, which the first body steers and springs while it spins (`SolverWheel.h`).
+- **Questions that need no step**: how deep a body is in what it meets (`World::sunk`), and how far bodies that keep
+  together get along a way when they slide along what holds them (`World::free_way`). Whoever puts a thing somewhere asks
+  them.
 - **What a body bears** (`World::load`): the force and the torque its contacts and joints together gave it in a step, found
   from its change of motion, and the number of points it was held at. What breaks is judged by it.
 - **The air and the ground** hold a body back by forces found after a step, which act in the next one: the scale, the

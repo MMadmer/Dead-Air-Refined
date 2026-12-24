@@ -19,8 +19,12 @@
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyActivationListener.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseQuery.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 
@@ -228,6 +232,58 @@ void slow_and_rest(JPH::Body& body, Record& record)
         ground = {};
     }
 }
+
+// Those a body meets by its rules, for a question about it.
+template <typename Counts>
+class Met final : public JPH::BodyFilter
+{
+public:
+    Met(const JPH::Body& body, Counts counts) : m_body(body), m_counts(counts) {}
+
+    bool ShouldCollideLocked(const JPH::Body& other) const override
+    {
+        if (&other == &m_body || !m_body.GetCollisionGroup().CanCollide(other.GetCollisionGroup()))
+            return false;
+        const Record* const record = record_of(other);
+        return !record || m_counts(record->rules);
+    }
+
+private:
+    const JPH::Body& m_body;
+    Counts m_counts;
+};
+
+// The nearest thing that stands against a way: what a body already touches lets it go along and away.
+class InTheWay final : public JPH::CastShapeCollector
+{
+public:
+    InTheWay(JPH::Vec3Arg way, const JPH::Body& level) : m_way(way.Normalized()), m_level(level) {}
+
+    void AddHit(const JPH::ShapeCastResult& hit) override
+    {
+        const JPH::Vec3 out = -hit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
+        if (hit.mFraction >= m_share || out.Dot(m_way) > -least_against)
+            return;
+        // A body slides over the edge of a triangle that lies along the way.
+        if (hit.mBodyID2 == m_level.GetID() &&
+            m_level.GetShape()->GetSurfaceNormal(hit.mSubShapeID2, JPH::Vec3::sZero()).Dot(m_way) > -least_against)
+            return;
+        m_share = hit.mFraction;
+        m_normal = out;
+        UpdateEarlyOutFraction(hit.GetEarlyOutFraction());
+    }
+
+    float share() const { return m_share; } // of the way that is free
+    JPH::Vec3 normal() const { return m_normal; }
+
+private:
+    static constexpr float least_against = 0.01f;
+
+    JPH::Vec3 m_way;
+    const JPH::Body& m_level;
+    JPH::Vec3 m_normal{JPH::Vec3::sZero()};
+    float m_share{1.f};
+};
 } // namespace
 
 struct World::Inside
@@ -531,6 +587,55 @@ void World::add_force(BodyId id, const Fvector& force, const Fvector& torque)
     m_inside->stir(body);
 }
 
+float World::sunk(BodyId id) const
+{
+    const Inside& in = *m_inside;
+    const JPH::Body& body = in.body(id);
+    const Met others(body, [owner = record_of(body)->rules.owner](const SPHContactRules& rules) {
+        return !owner || rules.owner != owner;
+    });
+    JPH::ClosestHitCollisionCollector<JPH::CollideShapeCollector> deepest;
+    in.system.GetNarrowPhaseQueryNoLock().CollideShape(body.GetShape(), JPH::Vec3::sOne(),
+        body.GetCenterOfMassTransform(), {}, body.GetCenterOfMassPosition(), deepest,
+        in.system.GetDefaultBroadPhaseLayerFilter(body.GetObjectLayer()),
+        in.system.GetDefaultLayerFilter(body.GetObjectLayer()), others);
+    return deepest.HadHit() ? deepest.mHit.mPenetrationDepth : 0.f;
+}
+
+Fvector World::free_way(std::span<const BodyId> ids, const Fvector& way) const
+{
+    // A corner takes two turns.
+    constexpr u32 most_turns = 4;
+    constexpr float least_way = 0.001f;
+
+    const Inside& in = *m_inside;
+    JPH::ShapeCastSettings settings;
+    settings.mReturnDeepestPoint = true;
+    const JPH::Body& level = *in.system.GetBodyLockInterfaceNoLock().TryGetBody(in.level_body);
+    const JPH::Vec3 whole = to_jolt(way);
+    JPH::Vec3 gone = JPH::Vec3::sZero(), left = whole;
+    for (u32 turn = 0; turn < most_turns && left.Length() > least_way; ++turn)
+    {
+        InTheWay nearest(left, level);
+        for (const BodyId id : ids)
+        {
+            const JPH::Body& body = in.body(id);
+            const Met holding(body, [](const SPHContactRules& rules) { return !rules.ghost; });
+            const JPH::RShapeCast cast(
+                body.GetShape(), JPH::Vec3::sOne(), body.GetCenterOfMassTransform().PostTranslated(gone), left);
+            in.system.GetNarrowPhaseQueryNoLock().CastShape(cast, settings, body.GetCenterOfMassPosition(), nearest,
+                in.system.GetDefaultBroadPhaseLayerFilter(body.GetObjectLayer()),
+                in.system.GetDefaultLayerFilter(body.GetObjectLayer()), holding);
+        }
+        gone += nearest.share() * left;
+        left *= 1.f - nearest.share();
+        left -= left.Dot(nearest.normal()) * nearest.normal();
+        if (left.Dot(whole) <= 0.f)
+            break;
+    }
+    return to_engine(gone);
+}
+
 void World::reshape(BodyId id, std::span<const Part> parts, const Mass& mass)
 {
     Inside& in = *m_inside;
@@ -644,6 +749,12 @@ void World::set_limits(JointId id, u32 axis, const JointLimits& limits)
 void World::set_drive(JointId id, u32 axis, const JointDrive& drive)
 {
     m_inside->joints.set_drive(id, axis, drive);
+    m_inside->stir(id);
+}
+
+void World::set_spring(JointId id, const JointSpring& spring)
+{
+    m_inside->joints.set_spring(id, spring);
     m_inside->stir(id);
 }
 

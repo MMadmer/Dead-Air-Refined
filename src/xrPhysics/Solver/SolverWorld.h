@@ -68,6 +68,12 @@ public:
     void set_force(BodyId id, const Fvector& force, const Fvector& torque);
     void add_force(BodyId id, const Fvector& force, const Fvector& torque = {});
 
+    // How deep the body is now in what it meets, whether that holds it or not; the bodies of its own owner aside.
+    float sunk(BodyId id) const;
+    // Where bodies that keep together get when they are moved by so much from where they are: they stop at what holds
+    // them and slide along it. The answer is the way that is free; nothing is moved.
+    Fvector free_way(std::span<const BodyId> ids, const Fvector& way) const;
+
     // Other forms in the body's own frame, which stays where it is, and every point of it keeps its velocity.
     void reshape(BodyId id, std::span<const Part> parts, const Mass& mass);
 
@@ -88,6 +94,7 @@ public:
     void rejoin(JointId id, BodyId first);
     void set_limits(JointId id, u32 axis, const JointLimits& limits);
     void set_drive(JointId id, u32 axis, const JointDrive& drive);
+    void set_spring(JointId id, const JointSpring& spring); // of a wheel
     // Of the second body against the first one, in the units of JointLimits.
     float position(JointId id, u32 axis) const;
     float speed(JointId id, u32 axis) const;

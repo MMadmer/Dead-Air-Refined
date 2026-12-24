@@ -13,6 +13,7 @@ struct SPHContactRules
     const IPhysicsShellHolder* owner{}; // whose the body is
     const IPhysicsShellHolder* passes{}; // whose bodies it passes through
     float grip{1.f}; // by the friction of the two materials
+    bool alone{}; // passes all other bodies: the level is all it meets
     bool ghost{}; // holds nothing and is held by nothing, and meets things all the same
     bool others_stand{}; // whatever it meets is not pushed by it and stands like the level
     bool actor_obstacles{}; // is held by an obstacle for the actor, though its material lets bodies through
@@ -28,5 +29,6 @@ constexpr bool pass_by(const SPHContactRules& one, const SPHContactRules& other)
     const auto lets_through = [](const SPHContactRules& a, const SPHContactRules& b) {
         return (a.passes && a.passes == b.owner) || (a.door && b.owner && !b.held_by_doors);
     };
-    return (one.whole && one.whole == other.whole) || lets_through(one, other) || lets_through(other, one);
+    return one.alone || other.alone || (one.whole && one.whole == other.whole) || lets_through(one, other) ||
+        lets_through(other, one);
 }

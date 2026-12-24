@@ -91,4 +91,21 @@ void Mass::add(const Mass& other)
     center.mad(arm, other.amount / whole);
     amount = whole;
 }
+
+void Mass::take(const Mass& part)
+{
+    const float rest = amount - part.amount;
+    if (rest <= 0.f)
+    {
+        *this = {};
+        return;
+    }
+    const Fvector arm = Fvector().sub(center, part.center).mul(amount / rest); // from the part to what is left
+    for (int row = 0; row < 3; ++row)
+        for (int column = 0; column < 3; ++column)
+            inertia.m[row][column] -= part.inertia.m[row][column];
+    add_point(inertia, arm, -part.amount * rest / amount);
+    center.add(part.center, arm);
+    amount = rest;
+}
 } // namespace Solver
