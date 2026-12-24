@@ -64,8 +64,10 @@
 //   orders and tell one at the wheel where to drive (MODDING.md, "Seats").
 // - chassis: any object may have an engine, wheels and tracks, described in the configs, and whoever sits in its driver's
 //   seat drives it (MODDING.md, "Vehicles").
+// - turrets: any object may carry weapons on turrets of its model, one for each gunner's seat or commanded by a script
+//   (MODDING.md, "Weapons on an object").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links sound-events object-parts seats chassis"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links sound-events object-parts seats chassis turrets"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

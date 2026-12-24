@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
+#include "xrCommon/xr_fnv.h"
 #include "xrCore/xr_types.h"
 
 #include <bit>
@@ -19,9 +20,7 @@ class ConstantName
 
     static constexpr u64 key_of(std::string_view text)
     {
-        u64 key = 0xcbf29ce484222325ull;
-        for (const char c : text)
-            key = (key ^ u8(c)) * 0x100000001b3ull;
+        const u64 key = xr_fnv64(text);
         return key ^ key >> 32;
     }
 

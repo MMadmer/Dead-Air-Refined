@@ -119,10 +119,9 @@ enum : u32
 
     GE_MOVE_ACTOR, // move actor to desired position instantly
     GE_ACTOR_JUMPING, // actor press jump key
-    GE_ACTOR_MAX_POWER,
-    GE_ACTOR_MAX_HEALTH,
 
-    GE_CHANGE_POS,
+    // (the two numbers before it are nobody's: the others keep theirs)
+    GE_CHANGE_POS = GE_ACTOR_JUMPING + 3,
 
     GE_GAME_EVENT,
 

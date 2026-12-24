@@ -6,20 +6,11 @@
 
 namespace RowText
 {
-std::string_view trimmed(std::string_view text)
-{
-    constexpr std::string_view blank = " \t";
-    const size_t first = text.find_first_not_of(blank);
-    if (first == text.npos)
-        return {};
-    return text.substr(first, text.find_last_not_of(blank) - first + 1);
-}
-
 std::string_view next(std::string_view& text, char separator)
 {
     const size_t end = text.find(separator);
-    const std::string_view part = trimmed(text.substr(0, end));
-    text = end == text.npos ? std::string_view{} : trimmed(text.substr(end + 1));
+    const std::string_view part = Net::Trim(text.substr(0, end));
+    text = end == text.npos ? std::string_view{} : Net::Trim(text.substr(end + 1));
     return part;
 }
 

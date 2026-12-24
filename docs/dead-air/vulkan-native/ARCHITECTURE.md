@@ -32,7 +32,7 @@ Until the fork of 1.7.0 `xrRender_R6.dll` was the DirectX 11 renderer's sources 
 `xrRenderPC_R4`, `xrRenderDX11`: 301 listed files, 126,351 lines, 196 more headers) compiled with `USE_DX11`,
 `XR_VULKAN`, `XR_NATIVE` against `xrVulkan` (`xrRenderVK`, 21 thousand lines), a static library that
 implemented the Direct3D 11 and DXGI COM interfaces on a Vulkan 1.3 device. It
-compiled its shaders through the DXC service of `xrD3D12`, reflected their DXIL twins through the Direct3D 12
+compiled its shaders through the DXC service of the DirectX 12 layer, reflected their DXIL twins through the Direct3D 12
 reflection interfaces, loaded textures through DirectXTex and computed with DirectXMath; the engine's splash and its
 loading presenter created Direct3D 11 devices of their own. The fork gave it the tree of section 4; the shared tree
 and the DirectX renderers built from it were removed later in 1.7.0.
@@ -60,7 +60,7 @@ and the DirectX renderers built from it were removed later in 1.7.0.
 src/Layers/Vulkan/
   Core/       the device: loader, memory, objects, command stream, recording, pipelines,
               descriptors, swap chain, ray tracing, vendor interop (was xrRenderVK)
-              public: gvk.h, gvk_types.h, gvk_format.h, gvk_native.h
+              public: gvk*.h; vk_api.h, the device's making and what few callers need
   Shader/     HLSL -> SPIR-V front, SPIR-V reflection, shader container, pack reader
   Image/      DDS reader, mip chains, block compression, picture writers
   Render/     scene code shared by every pipeline: models, visuals, shader manager, particles,
@@ -126,8 +126,8 @@ Zero change of behaviour; the proof was frame parity.
   names, under `gvk` names, with the numeric values the code relies on. `gvk_format.h`:
   `gvk::Format`, an enumeration of the project (typeless and view formats included); the core
   maps it to `VkFormat` by table. `gvk.h`: the object interfaces with exactly the methods the
-  renderer calls (121 at the fork). `gvk_native.h`: what `vk_api.h` offered as escape hatches (ray
-  tracing, shading rate, vendor interop, statistics), as part of the interface.
+  renderer calls (121 at the fork). `vk_api.h`: how the device is made and what few callers ask of it (ray
+  tracing, shading rate, vendor interop, statistics), under the names of `gvk` too.
 - **One sample.** An image of the core has one sample a texel: a description that asks for more is refused, the views have no
   multisampled kind, and neither a pipeline nor its line in the journal says a count. The mask of samples and alpha to
   coverage are states of a draw as before.
@@ -145,8 +145,8 @@ Zero change of behaviour; the proof was frame parity.
   - `D3D11_BIND_SHADER_RESOURCE` -> `gvk::BIND_SHADER_RESOURCE` (enumerators and constants: the
     prefix dropped, unscoped, so flag arithmetic stays as written);
   - `DXGI_FORMAT_R8G8B8A8_UNORM` -> `gvk::FORMAT_R8G8B8A8_UNORM`;
-  - the 210 aliases of `xrRenderDX11/CommonTypes.h` resolve to the same `gvk` names and the
-    alias header goes;
+  - the 210 aliases the shared tree had for these types resolve to the same `gvk` names and
+    are gone;
   - the Direct3D 9 vertex vocabulary (`D3DVERTEXELEMENT9`, `D3DDECLTYPE_*`, `D3DDECLUSAGE_*`,
     `D3DFORMAT`, `D3DCOLOR`, FVF bits) -> `gvk::VertexElement`, `gvk::DECLTYPE_*`,
     `gvk::DECLUSAGE_*`, `gvk::LegacyFormat`, `u32`, `gvk::FVF_*` in `gvk_vertex.h`.
@@ -284,7 +284,7 @@ DirectXMath (287 sites in 11 files) became the engine's own vectors and matrices
 `Core/gvk_simd.h` where the code needs four-wide arithmetic (`MATH.md`). NVAPI's 12 sites became Vulkan
 device and driver properties; one use came back with DLSS frame generation, which loads `nvapi64.dll` at
 run time to tell the GeForce RTX 20 and 30 it unlocks and to read the driver's version (`da_streamline.cpp`,
-the one unit the gates let name NvAPI). AGS, DirectStorage, `d3dcompiler`, `dxguid`, `dxgi`, `xrD3D12`,
+the one unit the gates let name NvAPI). AGS, DirectStorage, `d3dcompiler`, `dxguid`, `dxgi`,
 DirectXTex and DirectXMath left the link line of the module, and in 1.7.0 the repository. Streamline,
 FidelityFX and XeSS stay: each is used through its Vulkan interface.
 

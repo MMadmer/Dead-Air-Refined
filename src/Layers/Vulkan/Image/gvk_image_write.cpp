@@ -4,6 +4,7 @@
 // Writers: PNG and JPEG over the vendored stb_image_write, TGA and DDS written by hand following the files
 // DirectXTex's SaveToTGAMemory and SaveToDDSMemory produce.
 #include "gvk_image.h"
+#include "gvk_pixels.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,6 +18,8 @@ namespace gvk::image
 {
 namespace
 {
+using detail::fourcc;
+
 Result fail(Status status, const char* reason) noexcept
 {
     return Result{ status, reason };
@@ -91,11 +94,6 @@ void put32(std::vector<uint8_t>& out, size_t at, uint32_t value) noexcept
 {
     put16(out, at, value);
     put16(out, at + 2, value >> 16);
-}
-
-constexpr uint32_t fourcc(char a, char b, char c, char d) noexcept
-{
-    return uint32_t(uint8_t(a)) | (uint32_t(uint8_t(b)) << 8) | (uint32_t(uint8_t(c)) << 16) | (uint32_t(uint8_t(d)) << 24);
 }
 
 // DDS_PIXELFORMAT of the old header: size is 32 when set, 0 for "no old header".

@@ -44,7 +44,7 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 | platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
 | services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
 | scene | `xrCDB` (static collision, the spatial index, sectors) | where things are |
-| simulation | `xrPhysics`, `xrAnimation` (in `xrCore/Animation` until it is moved), `xrNav` / `xrAICore`, `xrParticles` | how things move |
+| simulation | `xrPhysics`, `xrCore/Animation`, `xrNav` / `xrAICore`, `xrParticles` | how things move |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
 | world | `xrEngine/env`, seasons, snow, ice, voxel terrain, media | weather and surfaces; published as one snapshot a frame |
 | presentation | `Layers/Vulkan`, `xrUICore` | pictures; reads snapshots, writes nothing back into the simulation |
@@ -630,8 +630,10 @@ it are not the core's: the magazine is `CWeapon`'s and the timeline of states `C
 has one round that never ends and no states. The mount is `combat::IWeaponMount`: `CHandsMount` of who
 carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a bone of a model, `CTurretMount` of a bone on two hinges. A gun
 that is part of a model is a `CMountedGun` on either of the last two: a creature's needs the bone alone, the stationary gun,
-the car's and the helicopter's have a turret with one solver (`combat::Turret`), which works in the space of what the gun
-stands on. A platform may lean, and the speed of its muzzle goes with the bullet.
+the helicopter's and those of any object with the part `Parts::Turrets` (`seats/Turrets.h`), a car's among them, have a
+turret with one solver (`combat::Turret`), which works in the space of what the gun stands on. A platform may lean, and the
+speed of its muzzle goes with the bullet. A seat of a gunner is given its weapon when the seats are made
+(`Seats::arm_gunners`): one for each, and a seat without one is a passenger's.
 
 What an item in the hands is doing is a state with a timeline (`combat::StateTimeline`). It lasts as long as its motion, and
 what the state is for - the rounds are in, the blade strikes, the grenade leaves the hand - is an act at a moment of it
@@ -955,10 +957,11 @@ and counted in the log. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
 
 **A body in the world** - the player on his feet, a creature, a vehicle that moves - is a `Presence`
-(`src/xrGame/presence.h`). Its object tells of it once a frame, in its update: where it stands, its mass, its breadth. One
-pass of Camera finds what everybody would otherwise work out for himself - how it moved since the last frame, where its
-feet are and how fast each goes, how deep it stands in water and how hard it broke the surface - and shows it to a table
-of services: the grass it lays, the wind that pushes it, the water it stirs, the ice that bears it, the snow it treads.
+(`src/xrGame/presence.h`). Its object tells of it once a frame, in its update - of a vehicle its chassis does, whatever
+object that is on and with or without an engine running -: where it stands, its mass, its breadth. One pass of Camera finds
+what everybody would otherwise work out for himself - how it moved since the last frame, where its feet are and how fast
+each goes, how deep it stands in water and how hard it broke the surface - and shows it to a table of services: the grass
+it lays, the wind that pushes it, the water it stirs, the ice that bears it, the snow it treads.
 They ask the presence and never whose it is; a service that remembers something of a body keeps it by the object's number
 and is told when the body is gone. The player, the creatures and the vehicles know none of them. A new thing that answers
 to bodies is a row of that table.

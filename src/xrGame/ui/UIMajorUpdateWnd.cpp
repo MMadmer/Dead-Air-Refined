@@ -12,15 +12,6 @@
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/Static/UIStatic.h"
 
-namespace
-{
-bool is_russian_language()
-{
-    const shared_str language = StringTable().GetCurrentLanguage();
-    return language && (xr_strcmp(language.c_str(), "rus") == 0 || xr_strcmp(language.c_str(), "ru") == 0);
-}
-}
-
 CUIMajorUpdateWnd::CUIMajorUpdateWnd() : CUIDialogWnd(CUIMajorUpdateWnd::GetDebugType())
 {
     m_bWorkInPause = true;
@@ -71,7 +62,7 @@ void CUIMajorUpdateWnd::Show(bool status)
 
 void CUIMajorUpdateWnd::Preview(const UpdateService::Snapshot& snapshot)
 {
-    const bool russian = is_russian_language();
+    const bool russian = StringTable().IsRussian();
     const xr_string& changes = russian ? snapshot.texts->majorChangesRu : snapshot.texts->majorChangesEn;
     const xr_string& theme = russian ? snapshot.texts->majorThemeRu : snapshot.texts->majorThemeEn;
 

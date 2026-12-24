@@ -6,7 +6,6 @@
 #include "CustomMonster.h"
 
 #include "Common/world/ControlIntent.h"
-#include "Include/xrRender/KinematicsAnimated.h"
 #include "Level.h"
 #include "enemy_manager.h"
 #include "memory_manager.h"
@@ -71,13 +70,6 @@ void CCustomMonster::OnChangeVisual()
     inherited::OnChangeVisual();
     if (sitting() && Visual())
         seat_pose_changed(*sitting().seat());
-}
-
-void CCustomMonster::seat_pose_changed(Seat& seat)
-{
-    IKinematicsAnimated* const model = smart_cast<IKinematicsAnimated*>(Visual());
-    if (const MotionID pose = seat.pose(*model))
-        model->PlayCycle(pose);
 }
 
 // Its angles are those of the body, whoever has turned it.

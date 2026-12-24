@@ -334,20 +334,6 @@ void CPHJoint::SetLimits(const float low, const float high, const int axis_num)
     limits_changed(axis, axes[axis].limits);
 }
 
-void CPHJoint::SetHiLimitDynamic(int axis_num, float limit)
-{
-    LimitAxisNum(axis_num);
-    if (axis_num >= 0)
-        limits_changed(axis_num, {axes[axis_num].live_limits.low, limit});
-}
-
-void CPHJoint::SetLoLimitDynamic(int axis_num, float limit)
-{
-    LimitAxisNum(axis_num);
-    if (axis_num >= 0)
-        limits_changed(axis_num, {limit, axes[axis_num].live_limits.high});
-}
-
 void CPHJoint::GetLimits(float& lo_limit, float& hi_limit, int axis_num)
 {
     lo_limit = hi_limit = 0.f;

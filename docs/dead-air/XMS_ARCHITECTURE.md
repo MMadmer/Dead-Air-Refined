@@ -9,7 +9,7 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 | Phase | State | Where in code |
 |---|---|---|
 | P0 registry/order/mounting/ledger | implemented | `src/xrCore/XMS/xms_core.{h,cpp}`, hooks in `LocatorAPI.cpp` (`xms_register`, redirect in `CLocatorAPI::r_open`, remount in `rescan_path`, initialization in `_initialize`) |
-| P1 LTX merge + `.ltxp` | implemented | merge in `Xr_ini.cpp` (`insert_section`/`xms_merge_section`, layers in `Sect`), patches in `XMS/xms_ltx.cpp` (read by `XMS/xms_ltxp.cpp` into directives), invoked from `ComposeGameConfig` (`xrEngine/Start/GameConfig.cpp`) after the game's own overlays. A module's change of a key reaches the sections that inherit it (`Sect::XmsParents` / `XmsOwn`, the rule in `XMS/xms_inherit.h`, the child index made at the first change); `#file <path>` patches are kept by file and applied by every read-only `CInifile` read from files under `$game_config$` that read that file (itself or an `#include`), once it is whole (`CInifile::xms_apply_file_patches`; `game.ltx` and the engine settings after the stage; a script's `ini_file` made writable is read as written). The ability `config-file-patches`. QA: `GrizzlyTests modules` (the reader and the rule), `tools/qa/items/Run-ItemsQa.ps1` (in game). Contract: MODDING.md, "Patches of any config" |
+| P1 LTX merge + `.ltxp` | implemented | merge in `xr_ini.cpp` (`insert_section`/`xms_merge_section`, layers in `Sect`), patches in `XMS/xms_ltx.cpp` (read by `XMS/xms_ltxp.cpp` into directives), invoked from `ComposeGameConfig` (`xrEngine/Start/GameConfig.cpp`) after the game's own overlays. A module's change of a key reaches the sections that inherit it (`Sect::XmsParents` / `XmsOwn`, the rule in `XMS/xms_inherit.h`, the child index made at the first change); `#file <path>` patches are kept by file and applied by every read-only `CInifile` read from files under `$game_config$` that read that file (itself or an `#include`), once it is whole (`CInifile::xms_apply_file_patches`; `game.ltx` and the engine settings after the stage; a script's `ini_file` made writable is read as written). The ability `config-file-patches`. QA: `GrizzlyTests modules` (the reader and the rule), `tools/qa/items/Run-ItemsQa.ps1` (in game). Contract: MODDING.md, "Patches of any config" |
 | Items | implemented | `*.itemasset` anywhere in an enabled module, read by `XMS/xms_items.cpp` in the config stage after the module's characters and before its overlays: new sections (`[section] : base`), changes of sections that exist, their strings (published with the characters' `PublishGenerated`, swept by `FinishCharacters`), icons, hud and other sections through the `CInifile` XMS calls at the module's layer; recipes into `[xms_craft]`; loot, stock, scenes and lists as `#file` patches. The ability `item-assets`. QA: as above. Contract: MODDING.md, "A module's items" |
 | P1 XML `.xmlp` | implemented | `XMS/xms_xml.cpp`, hook in `XMLDocument::Load`; the patches change the document's tree (`xrCore/XML/XmlTree.h`) |
 | P1 layered string table | implemented | `StringTable.cpp` (sort by layer + `CompositionHash` in the cache signature) |
@@ -18,7 +18,7 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 | P3 saves | implemented | the `XMS1` manifest + per-mod chunks `0x584D0000|ns` in `.scov` (`xms_game.cpp`, hooks in `save_extension_gameplay.cpp` and `alife_storage_manager.cpp`), unknown-section skip in `alife_object_registry.cpp::get_object`, dangling-children pruning in `alife_storage_manager.cpp::load`. A module's objects and what the game's objects carry of its data in `.scov` (`0x584F|ns`, `0x5845|ns`, `XMK1`), placeholders and the lineage in `.scop`, absent modules kept (`XmsSaves`, §9 item 7). QA: `tools/qa/saves/Run-ModuleSavesQa.ps1` |
 | P4 spawn composer | implemented | `src/xrGame/xms_spawn_composer.cpp` (`CALifeSpawnRegistry::xms_compose`, invoked before `build_story_spawns`), persistent ns/ranges in `xms_registry.ltx` |
 | Console/report | implemented | `xms_list`, `xms_conflicts`, `xms_why <fragment>` (who supplied a file/section/key/name: the overlay map + the ledger) in `console_commands.cpp`; `$app_data_root$\xms_report.json`. The ledger (`XMS::AddConflict`) holds files, config sections and keys, xml patches, the PDA layout, the Player Start and spawn ops, and the names of the whole game two owners took (kind `name`, each with a `! XMS:` line naming both): ids of the xml lists (`definitions.cpp`: dialogs, info portions, articles, characters, specific characters, tasks), string ids one module defines again over another module's (`StringTable.cpp`, kept beside the cache), mode ids (`xms_core.cpp`, `ModeProvider`), console commands (`xms_game.cpp`), item sections (`xms_items.cpp`), level names (`xms_graph_composer.cpp`), story names and smart terrain names of module objects (`xms_spawn_composer.cpp`). See §13.1 |
-| Module console commands | implemented | `[commands]` `name = <script>.<function>` + `[command.<name>]` help/args/cheat, parsed into `Module::commands` (`xms_core.cpp`); `XmsGame::RegisterModuleCommands` (`xms_game.cpp`, called last in `xrGameModule::initialize`) adds a `CCC_ModuleCommand` per command - a name the game or an earlier module has is refused with a log line - which calls the function under `lua_pcall` with a traceback handler as `(args, module, command)`, prints a returned string (UTF-8 converted to cp1251), refuses a `cheat` outside `DEV_DEBUG`, runs it under the Script origin of protected mode and stops self-nesting at 8; `xms.command_args` splits the text. QA: `Run-NqQa.ps1 -Scenario Commands`. Contract: MODDING.md, "Console commands" |
+| Module console commands | implemented | `[commands]` `name = <script>.<function>` + `[command.<name>]` help/args/cheat, parsed into `Module::commands` (`xms_core.cpp`); `XmsGame::RegisterModuleCommands` (`xms_game.cpp`, called last in `Initialize` of `src/xrGame/xrGame.cpp`) adds a `CCC_ModuleCommand` per command - a name the game or an earlier module has is refused with a log line - which calls the function under `lua_pcall` with a traceback handler as `(args, module, command)`, prints a returned string (UTF-8 converted to cp1251), refuses a `cheat` outside `DEV_DEBUG`, runs it under the Script origin of protected mode and stops self-nesting at 8; `xms.command_args` splits the text. QA: `Run-NqQa.ps1 -Scenario Commands`. Contract: MODDING.md, "Console commands" |
 | Composed pSettings cache | deferred | an optimization, the format does not block it |
 | Game modes | implemented | `Module::mode` gates the module's spawn/graph contribution, `mode=` on individual .xspawn ops; `[provides_mode]` declares a new mode; Lua `xms.set_modes/active_modes/mode_active/known_modes`; console `xms_modes`; active modes persist in the `.scov` manifest and are restored on load BEFORE composition. Config patches are not mode-gated (they are composed before the mode is chosen) — documented. `ModuleApplies` semantics: `mode=<id>, <id>...` — one of them is active, `plain` among them being the plain game (an empty active-mode set); **no `mode=` — the plain game only**; a module with `[provides_mode]` is gated by its own mode and by the ones its `mode=` names; `mode=*` — everywhere. `ModuleRunsIn(m, mode)` asks the same of a game not started yet (the new-game screen's world choices). Ability `mode-lists` |
 | P5 composite game.graph | implemented (runtime) | `src/xrGame/xms_graph_composer.cpp`: the blob is rebuilt in memory on spawn load; module levels (`gamedata/levels/<name>/level.ai`) get an auto fragment (vertex sampling on a ~32 m grid, k=4 edges, a dense cross-table), a persistent u8 id (128+), `graph_links.ltx` stitching by coordinates; byte offsets of base vertices are recomputed, base indices and the GUID stay unchanged — saves survive |
@@ -29,8 +29,8 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 | P6 terrain edits | implemented | `VOXEL_TERRAIN.md`, "A module's changes". `levels\<level>\overlay.voxels` (text): edits a module lays over the voxel terrain of a level that has one - `CVoxelTerrainEdits` in `src/xrEngine/VoxelTerrainEdits.*`, in the modules' order, before anything reads the ground. The ability `voxel-terrain` |
 | P6 AI map | implemented (experimental) | `overlay.aimap` appends NodeCompressed13 nodes to a heap copy of the array; every lookup by a place goes through one index of the grid's cells, which needs no order of the array; the cross-table clamps on OOB nodes. Limitation: packed positions must land on the level's base grid |
 | P6 level pieces | implemented | `<module>\levels\<level>\pieces\<name>\` (section 8.3): a compiled, lightmapped part of the level's picture with its own shader table, buffers and lightmap pages, hung on the level's sectors and streamed by distance; `CRender::LoadPieces` / `PiecesFrame` / `UnloadPieces` (`r2_loader.cpp`), the same in R4, R5 and R6. The ability `level-pieces` (`ProductVersion.h`). QA: `tools/qa/pieces/Run-PiecesQa.ps1` |
-| P6 visuals | implemented | `<module>\levels\<level>\overlay_visuals.ltx` lists world `.ogf` files (editor export); `CRender::LoadOverlayVisuals` (`r2_loader.cpp`) loads them physically (bypassing the VFS — otherwise last-writer-wins would kill every module's contribution but the last), detects the sector by the visual's center and push_backs into the root's `children`; the root's box grows **only** when the overlay actually exceeds it (otherwise the sector's base geometry loses fcvInside); `UnloadOverlayVisuals` detaches and frees on `level_Unload`. Section keys: `file` (required), `mode` (an extra mode gate), `sector` (a forced id). Skeletons/dynamics are rejected. For small things the alternative is a regular spawn (P4) |
-| Asset descriptions | implemented | `gamedata\textures\**\*.texasset`, `gamedata\sounds\**\*.sndasset`, `gamedata\sounds\**\*.sndevent`, `gamedata\meshes\**\*.meshasset` of every enabled module, plain Lua data read by `src/xrCore/XMS/xms_luadata.*` (the characters' reader too) into the registry of `xms_assets.*` when the modules are mounted (`* [assets] ...`). Applied by `CTextureDescrMngr::ApplyDescriptions` over the `.thm` files, `CSoundRender_Source::LoadWave` over the `.ogg` comment, a sound event by whatever plays one (`src/xrSound/SoundEvent.*`), and the model's first load: surfaces in `dxRender_Visual::Load`, bones and user data in `CKinematics::Load`, the model's own motions in `CKinematicsAnimated::describe_motions`. The version rule of every asset reader (`UpgradeLuaData`; the PDA's `upgrade` in `xms_pda_layout.script`). The ability `asset-descriptions`. Contract: MODDING.md, "A module's models, textures and sounds". QA of the reader: `GrizzlyTests luadata` |
+| P6 visuals | implemented | `<module>\levels\<level>\overlay_visuals.ltx` lists world `.ogf` files (editor export); `CRender::LoadOverlayVisuals` (`r2_loader.cpp`) loads them physically (bypassing the VFS — otherwise last-writer-wins would kill every module's contribution but the last), detects the sector by the visual's center and push_backs into the root's `children`; the root's box grows **only** when the overlay actually exceeds it (otherwise the sector's base geometry loses fcvFully); `UnloadOverlayVisuals` detaches and frees on `level_Unload`. Section keys: `file` (required), `mode` (an extra mode gate), `sector` (a forced id). Skeletons/dynamics are rejected. For small things the alternative is a regular spawn (P4) |
+| Asset descriptions | implemented | `gamedata\textures\**\*.texasset`, `gamedata\sounds\**\*.sndasset`, `gamedata\sounds\**\*.sndevent`, `gamedata\meshes\**\*.meshasset` of every enabled module, plain Lua data read by `src/xrCore/XMS/xms_luadata.*` (the characters' reader too) into the registry of `xms_assets.*` when the modules are mounted (`* [assets] ...`). Applied by `CTextureDescrMngr::ApplyDescriptions` over the `.thm` files, `CSoundRender_Source::LoadWave` over the `.ogg` comment, a sound event by whatever plays one (`src/xrSound/SoundEvent.*`), and the model's first load: surfaces in `dxRender_Visual::Load`, bones and user data in `CKinematics::Load`, the model's own motions as they are read (`src/xrCore/Animation/SkeletonMotions.cpp`). The version rule of every asset reader (`UpgradeLuaData`; the PDA's `upgrade` in `xms_pda_layout.script`). The ability `asset-descriptions`. Contract: MODDING.md, "A module's models, textures and sounds". QA of the reader: `GrizzlyTests luadata` |
 
 Runtime implementation notes:
 - Modules live in `<game root>\modules\<id>\` — their OWN folder, not `mods\`. `mods\` is the JSGME folder (the same as `MODS`, case-insensitively): JSGME shows every subfolder there as a mod of its own and "activation" copies it over the game — exactly the merge the module exists to avoid, plus the content applies twice. `mods\` keeps being read (what is already installed must not break), but every module found there logs a warning, and a `mod.ltx` in the game root (the trace of an already performed JSGME install) is reported separately.
@@ -39,7 +39,7 @@ Runtime implementation notes:
 - Module layout: `mod.ltx` + `gamedata\` (the classic 1:1 overlay) + `patch\*.ltxp|*.xmlp` + `spawn\*.xspawn` + `scripts\` (namespaced, via `xms.require`).
 - New config sections arrive through `gamedata\configs\xms\*.ltx` (parsed into pSettings on top of the base with merge semantics).
 - `.xspawn` coordinates are level-local; `game_vertex = auto` takes the level's nearest game vertex (the authoring tool will stamp exact ids on export in the future).
-- Module spawns materialize immediately on a new game; on an existing save — from the next spawn-logic cycle (emission), or the module itself calls `alife():create` in an `on_install` hook.
+- Module spawns materialize immediately on a new game; on an existing save — from the next spawn-logic cycle (emission), or the module itself calls `alife():create`.
 
 ---
 
@@ -78,28 +78,28 @@ Scripts detect the engine via `if xms then ... end` — a mod can degrade itself
 
 ---
 
-## 1. What blocks us today (facts from the code)
+## 1. What stood in the way (the engine before the modules)
 
-Not guesses — the exact points where things break:
+The exact points where things broke; the table above says what is implemented since:
 
 | Subsystem | What happens | Anchor |
 |---|---|---|
-| VFS | a second `Register()` of the same path silently overwrites the entry, no diagnostics | `src/xrCore/LocatorAPI.cpp:344-353` |
-| VFS | archive mount order is lexicographic by file name, no priorities; the only precondition is the content gate, which refuses a bundle-shaped name the manifest does not declare | `src/xrCore/LocatorAPI.cpp:1050` (sort), `:753` (gate) |
-| LTX | **a second `[section]` with the same name = Fatal**, the process dies | `src/xrCore/xr_ini.cpp:421` |
-| LTX | key-over-key inside a section is silent last-wins, no log | `src/xrCore/xr_ini.cpp:392` |
-| XML | one document = one file, no node merging, `#include "*.xml"` does not exist | `src/xrCore/XML/XMLDocument.cpp:69` |
-| Lua | module name = file name = global table, the file resolves to a single VFS winner | `src/xrScriptEngine/script_engine.cpp:937` |
-| Lua | `CScriptCallbackEx` holds **one** functor: a second `set_callback` silently drops the first | `src/xrScriptEngine/script_callback_ex.h:70` |
-| Spawn | `all.spawn` is one file, positional chunks, spawn_id are absolute indices duplicated inside object packets | `src/xrGame/alife_spawn_registry.cpp:126` |
-| Spawn | `header().guid()` is tied to the save: rebuild the spawn → "DELETE SAVED GAME" | `src/xrGame/alife_spawn_registry.cpp:132` |
-| Graph | `game.graph` is a flat blob with byte offsets; +1 vertex = re-emit the whole file | `src/xrAICore/Navigation/game_graph_inline.h:301` |
-| Graph | a level missing from the graph → `R_ASSERT` with no bypass | `src/xrAICore/AISpaceBase.cpp:42` |
-| AI map | `level.ai` is mmap'ed and welded by GUIDs to the graph and the cross-table (3 asserts, no bypass) | `src/xrAICore/AISpaceBase.cpp:48-52` |
-| Geometry | everything loads by fixed names under `$level$`, no overlays | `src/xrEngine/IGame_Level.cpp:103` |
-| Collision | exactly one `CDB::MODEL Static`; `rq_result.element` is a raw index into it, ~57 places in the code | `src/xrCDB/xr_area.h:39`, `src/xrCDB/xr_collide_defs.h:104` |
-| Save | `REGISTRY_CHUNK` is a positional concatenation without framing or ids | `src/xrGame/alife_registry_container.cpp:52` |
-| Save | an unknown object section → `R_ASSERT2 "Can't create entity."` | `src/xrGame/alife_object_registry.cpp:374` |
+| VFS | a second `Register()` of the same path silently overwrites the entry, no diagnostics | `src/xrCore/LocatorAPI.cpp` |
+| VFS | archive mount order is lexicographic by file name, no priorities; the only precondition is the content gate, which refuses a bundle-shaped name the manifest does not declare | `src/xrCore/LocatorAPI.cpp` |
+| LTX | **a second `[section]` with the same name = Fatal**, the process dies | `src/xrCore/xr_ini.cpp` |
+| LTX | key-over-key inside a section is silent last-wins, no log | `src/xrCore/xr_ini.cpp` |
+| XML | one document = one file, no node merging, `#include "*.xml"` does not exist | `src/xrCore/XML/XMLDocument.cpp` |
+| Lua | module name = file name = global table, the file resolves to a single VFS winner | `src/xrScriptEngine/script_engine.cpp` |
+| Lua | `CScriptCallbackEx` holds **one** functor: a second `set_callback` silently drops the first | `src/xrScriptEngine/script_callback_ex.h` |
+| Spawn | `all.spawn` is one file, positional chunks, spawn_id are absolute indices duplicated inside object packets | `src/xrGame/alife_spawn_registry.cpp` |
+| Spawn | `header().guid()` is tied to the save: rebuild the spawn → "DELETE SAVED GAME" | `src/xrGame/alife_spawn_registry.cpp` |
+| Graph | `game.graph` is a flat blob with byte offsets; +1 vertex = re-emit the whole file | `src/xrAICore/Navigation/game_graph_inline.h` |
+| Graph | a level missing from the graph → `R_ASSERT` with no bypass | `src/xrAICore/AISpaceBase.cpp` |
+| AI map | `level.ai` is mmap'ed and welded by GUIDs to the graph and the cross-table (3 asserts, no bypass) | `src/xrAICore/AISpaceBase.cpp` |
+| Geometry | everything loads by fixed names under `$level$`, no overlays | `src/xrEngine/IGame_Level.cpp` |
+| Collision | exactly one `CDB::MODEL Static`; `rq_result.element` is a raw index into it, ~57 places in the code | `src/xrCDB/xr_area.h`, `src/xrCDB/xr_collide_defs.h` |
+| Save | `REGISTRY_CHUNK_DATA` is a positional concatenation without framing or ids | `src/xrGame/alife_registry_container.cpp` |
+| Save | an unknown object section → `R_ASSERT2 "Can't create entity."` | `src/xrGame/alife_object_registry.cpp` |
 | Everything | a mod registry, manifest, order, priority, provenance and a conflict report **do not exist at all** | — |
 
 ### What already works in our favor
@@ -107,11 +107,11 @@ Not guesses — the exact points where things break:
 This matters more than the problem list — half the foundation is already there:
 
 * **Directory scan = a ready merge primitive.** `file_list` merges archives and loose files into one
-  sorted set (`src/xrCore/LocatorAPI.cpp:1379`). DA's string table, weathers,
+  sorted set (`src/xrCore/LocatorAPI.cpp`). DA's string table, weathers,
   `textures_descr`, UI styles and loose particles are already built on it.
 * **`#include "dir\*.ltx"`** — the single additive config primitive, already present
-  (`src/xrCore/xr_ini.cpp:525`).
-* **The string table already merges N files into one map and logs overrides** (`StringTable.cpp:129-137`) —
+  (`src/xrCore/xr_ini.cpp`).
+* **The string table already merges N files into one map and logs overrides** (`StringTable.cpp`) —
   a ready model to generalize.
 * **`.scov` (SaveExtensionContainer)** — an already additive, chunked, id-tagged,
   versioned save sidecar with per-chunk CRC that **skips** broken chunks and **preserves**
@@ -121,15 +121,15 @@ This matters more than the problem list — half the foundation is already there
   (`src/Layers/Vulkan/Deferred/Base/r2_loader.cpp`) literally push_back a new visual into the children
   of the sector root.
 * **`CObjectSpace::Create` builds the CDB from arrays (verts, tris, hdr)** and can read from an
-  arbitrary `IReader` (`src/xrCDB/xr_area.cpp:183,217`) — a composite cform is mechanically
+  arbitrary `IReader` (`src/xrCDB/xr_area.cpp`) — a composite cform is mechanically
   possible without a new API.
 * **Object records in the save are individually length-prefixed** (u16 spawn + u16 update) —
-  skipping an unknown object is mechanically possible (`alife_object_registry.cpp:352`).
+  skipping an unknown object is mechanically possible (`alife_object_registry.cpp`).
 * **`spawn_item` — a runtime spawn by section name, non-asserting, already exposed to Lua**
-  (`src/xrGame/alife_simulator_base.cpp:92`).
+  (`src/xrGame/alife_simulator_base.cpp`).
 * **`append_path`** can already add an alias and scan a folder at runtime
-  (`src/xrCore/LocatorAPI.cpp:2062`) — `fsgame.ltx` will not need editing.
-* **`xrAI is absent from the repository.** We have no external spawn/graph compiler anyway —
+  (`src/xrCore/LocatorAPI.cpp`) — `fsgame.ltx` will not need editing.
+* **`xrAI` is absent from the repository.** We have no external spawn/graph compiler anyway —
   so composition logically belongs **in the engine at load time**, not in an offline tool. Not a
   crutch but a deliberate choice without an alternative.
 
@@ -247,27 +247,24 @@ Derived deterministically from `ns`:
 
 ## 4. Layer 1 — VFS: provenance and priority
 
-**Changes:**
+* A module's files enter the file index one by one (`mount_entry` of `xms_core.cpp`,
+  `CLocatorAPI::xms_register`): the virtual path is registered, and a read of it is led to the file in
+  the module's folder (`XMS::ResolvePhysical`). No line of `fsgame.ltx` is needed — a duplicate alias
+  there is fatal.
+* Provenance: a mounted file keeps its module's `layer` (the place in the load order), and an entry
+  of the index the `order` it was registered in — of two names, the later one comes from the source
+  mounted later.
+* `CLocatorAPI::Register` lets the later one win. Before a module's file takes a path, whoever has
+  it goes into the **ledger** (`XMS::AddConflict`: path, loser, winner).
+* The legacy layers (`gamedata\`, `xtra_*.xdb0`) stand in the ledger as the losers of what a module
+  takes; what they take from each other by the original rules is not told. An archive the content gate
+  refuses never mounts, so it never reaches the ledger either; it is reported through the content
+  service instead (`dar_content_state`).
+* A repaired bundle is not mounted into the running session: the file index was built without it, so
+  repair always ends in a mandatory relaunch (`src/xrGame/ui/UIContentWnd.cpp`).
 
-* Modules mount through the existing `append_path` (`LocatorAPI.cpp:2062`), not lines in
-  `fsgame.ltx` — a duplicate alias there is fatal (`LocatorAPI.cpp:1190`), and it does not need touching.
-* The `file` desc gains provenance: `owner_ns` + `priority` (the layer's position in load order).
-* `CLocatorAPI::Register` (`LocatorAPI.cpp:320`): overwriting is allowed only by a layer with a
-  higher priority; every overwrite goes into the **ledger** (path → layer list, winner).
-* New API `FS.r_open_all(alias, path, out)` — return **all** layers of a path. Needed by every
-  merge subsystem (configs, XML, scripts).
-* Legacy layers (`gamedata\`, `xtra_*.xdb0`) get priorities by the current rules and participate in
-  the ledger equally — so already at this phase the player sees which JSGME mod clobbered what. An
-  archive the content gate refuses never mounts, so it never reaches the ledger either; it is
-  reported through the content service instead (`dar_content_state`).
-* Still to be done here: `unload_archive` (`LocatorAPI.cpp:821`) `break`s after the first file and
-  leaves dangling entries pointing at a closed archive. It is **not** fixed. Content repair is
-  written around that — a repaired bundle cannot be mounted into the running session, so repair
-  always ends in a mandatory relaunch (`src/xrGame/ui/UIContentWnd.cpp`). Fixing the loop does not
-  by itself license remounting content in place: the file index was built without those archives.
-
-**What this gives immediately:** breaking nothing, the engine starts answering "why does my mod not
-work" — the `xms_conflicts` console command and `xms_report.json`.
+The engine answers "why does my mod not work" with the `xms_conflicts` console command and
+`xms_report.json`.
 
 ---
 
@@ -275,7 +272,7 @@ work" — the `xms_conflicts` console command and `xms_report.json`.
 
 ### 5.1 LTX: merge instead of Fatal
 
-`CInifile::insert_section` (`xr_ini.cpp:409`) receives a policy instead of the unconditional `Fatal`:
+`CInifile::insert_section` (`xr_ini.cpp`) receives a policy instead of the unconditional `Fatal`:
 
 * **Same layer** → as before, Fatal (a genuine typo in the data; hiding it is wrong).
 * **Different layers** → merge by keys: the section is extended, conflicting keys resolve by
@@ -343,12 +340,12 @@ no file patch registered nothing is noted and nothing is applied.
 
 `.xmlp` patches with node operations (a "path + attribute predicate" selector, not full XPath):
 `append`, `set-attr`, `replace`, `remove`. The assembled document is fed through the already existing
-`XMLDocument::Set` (parse from memory, `XMLDocument.cpp:183`); the assembly point is `ParseFile`
-(`XMLDocument.cpp:69`), where a textual pre-pass with `#include` already happens.
+`XMLDocument::Set` (parse from memory, `XMLDocument.cpp`); the assembly point is `ParseFile`
+(`XMLDocument.cpp`), where a textual pre-pass with `#include` already happens.
 
 ### 5.4 String table
 
-Already merges N files and logs overrides (`StringTable.cpp:129-137`). All that is needed: ordering by
+Already merges N files and logs overrides (`StringTable.cpp`). All that is needed: ordering by
 layer priority instead of the alphabet + provenance in the ledger. An evening of work.
 
 ---
@@ -359,7 +356,7 @@ layer priority instead of the alphabet + provenance in the ledger. An evening of
 
 The flat `$game_scripts$` stays for legacy 1:1. Module scripts live in `mods/<id>/scripts/` and
 resolve separately: `xms.require("madmer.better_cordon", "logic")`, or through an extension of
-`process_file_if_exists` (`script_engine.cpp:937`) with the `<mod>@<name>` syntax. The module name no
+`process_file_if_exists` (`script_engine.cpp`) with the `<mod>@<name>` syntax. The module name no
 longer equals the global table name → two mods can each have their own `logic.script`.
 
 ### 6.2 Hooks instead of monkey-patching
@@ -375,13 +372,13 @@ direct monkey-patch (reassigning a global function) is detected and lands in the
 
 ### 6.3 Multicast callbacks
 
-`CScriptCallbackEx` (`script_callback_ex.h:70`) holds one functor — the place where a second mod
+`CScriptCallbackEx` (`script_callback_ex.h`) holds one functor — the place where a second mod
 silently kills the first. A subscriber list `(mod id, priority, fn)` is added:
 
 * `set_callback(type, fn)` — the legacy slot, semantics unchanged;
 * `add_callback(type, fn, {id, priority})` / `remove_callback(type, id)` — new;
 * the call order is deterministic, an exception in one subscriber does not take down the rest
-  (today a crash inside a callback `clear()`s the slot — `script_callback_ex.h:118`).
+  (today a crash inside a callback `clear()`s the slot — `script_callback_ex.h`).
 
 ### 6.4 Registries instead of shared tables
 
@@ -394,11 +391,11 @@ xms.registry.schemes:add("mad_sleep", { on_activate = ..., on_update = ... })
 ```
 
 Server entity classes already register additively (`object_factory:register`,
-`object_factory_script.cpp:17`) — only name namespacing and duplicate checks are missing (today a
-duplicate CLASS_ID is caught only in DEBUG, `object_factory_inline.h:118`).
+`object_factory_script.cpp`) — only name namespacing and duplicate checks are missing (today a
+duplicate CLASS_ID is caught only in DEBUG, `object_factory_inline.h`).
 
 > ⚠️ A separate landmine: the Lua `clsid.*` constants are **positional indices** into a sorted vector
-> (`object_factory_script.cpp:78`). Any mod registering a new class shifts the values of all classes
+> (`object_factory_script.cpp`). Any mod registering a new class shifts the values of all classes
 > whose CLASS_ID sorts after it. Therefore: numeric clsids must be neither hardcoded nor saved. XMS
 > must hand out clsids by name only, and the old numeric API is flagged as deprecated in the report.
 
@@ -434,22 +431,22 @@ not an index. The composer builds the name → `spawn_id` map once after the bas
 
 Runs in memory on a **new game**, between `spawns().load()` and `build_root_spawns()`:
 
-1. the base loads as today (`alife_spawn_registry.cpp:126`);
+1. the base loads as today (`alife_spawn_registry.cpp`);
 2. layers apply in module order:
    * `add` → `m_spawns.add_vertex` with an id from the module's range;
    * `modify` → an edit of the unpacked CSE;
    * `remove` → **physical vertex removal** plus dropping incoming/outgoing edges;
 3. `build_root_spawns()` / `build_story_spawns()` recompute the derived indices themselves —
-   appended vertices are visible automatically (`alife_spawn_registry.cpp:192,226`).
+   appended vertices are visible automatically (`alife_spawn_registry.cpp`).
 
-**Why `remove` is actual removal, not a "mark".** The spawn graph is an `AssociativeVector` whose key
-IS the `_SPAWN_ID` (`graph_abstract_inline.h:228`), not an array position. Removing a vertex does not
+**Why `remove` is actual removal, not a "mark".** The spawn graph is an `xr_map` whose key
+IS the `_SPAWN_ID` (`VERTICES` of `graph_abstract.h`), not an array position. Removing a vertex does not
 shift anyone's ids — so tombstones are needed neither for integrity nor for saves. Nor would they
 make sense: a marked-but-alive vertex permanently eats one of the 65535 spawn ids, sits in memory and
 participates in the `build_root_spawns`/`fill_new_spawns` walks on every new game and every
 emission. A disabled entity must disappear, not play dead.
 
-Patrol paths already merge by name with a log (`patrol_path_storage.cpp:66`) — only namespacing is
+Patrol paths already merge by name with a log (`patrol_path_storage.cpp`) — only namespacing is
 missing. Artefact positions (chunk 2) are addressed by offsets inside anomaly packets, so the rule is
 hard: **append only**, base anomaly offsets stay untouched.
 
@@ -503,7 +500,7 @@ is MODDING.md "PDA layouts".
 ### 8.1 The composite `game.graph`
 
 The on-disk format does not change — what changes is that `CGameGraph::Initialize`
-(`game_graph_inline.h:11`) receives a **buffer synthesized in memory**, not the file's bytes.
+(`game_graph_inline.h`) receives a **buffer synthesized in memory**, not the file's bytes.
 
 A module with a new level ships `levels/<lvl>/level.graph_fragment`: the vertices, edges and
 cross-table of one level. The composer:
@@ -511,7 +508,7 @@ cross-table of one level. The composer:
 * assigns a `level_id` (u8) from the persistent registry — it ends up in the save, so it is stable;
 * shifts game vertex ids, fixes the **byte offsets** of edges and death points;
 * concatenates the per-level cross-tables — they are already self-delimited by a u32 size prefix and
-  are the only part of the format that concatenates naturally (`game_graph_inline.h:301`);
+  are the only part of the format that concatenates naturally (`game_graph_inline.h`);
 * recomputes the header and the composition GUID.
 
 Cross-level transitions are declared **at home**, not in a shared file:
@@ -522,11 +519,11 @@ connect = l01_escape:xms_gate_a <-> madmer_swamp:entry_north
 ```
 
 The points are named game vertices in the fragment. Stitching = appending edges in the composer.
-The three GUID asserts in `AISpaceBase::Load` (`AISpaceBase.cpp:48-52`) verify the fragment GUID in
+The three GUID asserts in `AISpaceBase::Load` (`AISpaceBase.cpp`) verify the fragment GUID in
 composite mode, not the monolith's.
 
 Level folder registration is already additive (`IGame_Persistent::Level_Scan`,
-`IGame_Persistent.cpp:113`) — the graph was the only blocker.
+`IGame_Persistent.cpp`) — the graph was the only blocker.
 
 ### 8.2 The geometry overlay ("place a house in Cordon without touching Cordon")
 
@@ -540,19 +537,19 @@ bring its vertices and its parts, and every id and range it names besides has to
 is left out with a `! XMS:` line.
 
 **Arbitrating the sector's `vis.box`**: child culling goes by the root's box
-(`r__dsgraph_build.cpp:608`), and the box grows only when the overlay actually sticks out of it
+(`r__dsgraph_build.cpp`), and the box grows only when the overlay actually sticks out of it
 (`contains` → `merge` + sphere recompute). Growing unconditionally is wrong: an inflated root box
-robs the sector's **entire** base geometry of `fcvInside`, turning one test into a per-child walk.
+robs the sector's **entire** base geometry of `fcvFully`, turning one test into a per-child walk.
 
 The registry is read **physically**, from `<module>\levels\<level>\overlay_visuals.ltx`, not through
 the VFS: mounting is last-writer-wins, and a shared virtual path would mean only the last module's
 contribution is seen. Overlays must add up.
 
 **Collision.** A second `CDB::MODEL` — **no**: `rq_result.element` is a raw index into
-`GetStaticTris()`, and there are ~57 such places (`xr_collide_defs.h:104`). Instead — **rebuilding the
-single static model on the fly** in `CObjectSpace::Create` (`xr_area.cpp:217`), which already builds
+`GetStaticTris()`, and there are ~57 such places (`xr_collide_defs.h`). Instead — **rebuilding the
+single static model on the fly** in `CObjectSpace::Create` (`xr_area.cpp`), which already builds
 the CDB from arrays: base triangles keep their indices, overlay triangles are appended at the end.
-Nothing "moves". Materials remap through the existing mechanism (`Level_load.cpp:233`), the `TRI`
+Nothing "moves". Materials remap through the existing mechanism (`Level_load.cpp`), the `TRI`
 sector comes from the host sector.
 
 As a bonus this gives **physics for free**: the level's body in the solver does not own triangles, it asks the static
@@ -568,9 +565,9 @@ one and a half million triangles): no cache of it exists, so none goes stale wit
   pages of its own, and the piece brings its own shader table naming them. The level's table is
   never appended to: a piece's visuals answer from the piece's tables alone.
 
-**AI map.** `level.ai` is mmap'ed and welded by GUIDs (`level_graph.cpp:28`). An overlay needs a
+**AI map.** `level.ai` is mmap'ed and welded by GUIDs (`level_graph.cpp`). An overlay needs a
 composite node array in memory — the path already exists: `CLevelGraphManager` can own a heap array
-during version conversion (`level_graph_manager.h:15`). Plus appending cross-table cells and
+during version conversion (`level_graph_manager.h`). Plus appending cross-table cells and
 building the index of the grid's cells (`level_graph_cells.h`) over the whole array, in whatever order its nodes stand.
 
 **Taking away.** The `[cut_N]` boxes of `overlay_visuals.ltx` and the XCF1 v2 box list drop whole
@@ -579,7 +576,7 @@ terrain - is `overlay.cut`, and the way to change the AI map's nodes under it is
 (8.4).
 
 **What degrades, documented:** HOM (new geometry can be occluded but does not occlude), SOM (sound
-passes through), grass in slots outside the compiled grid (`DetailManager_CACHE.cpp:256` returns an
+passes through), grass in slots outside the compiled grid (`DetailManager_CACHE.cpp` returns an
 empty slot without crashing); wallmarks on overlays work (they go through the static CDB — and ours
 is composite).
 
@@ -840,20 +837,20 @@ it at the next load.
    size), but the contract outweighs the technical
    possibility: the single extension channel is `.scov`.
 2. **The spawn GUID check is rewritten.** Today `header().guid()` is compared with the stored one and
-   any spawn change = "DELETE SAVED GAME" (`alife_spawn_registry.cpp:132`). It becomes: verify the
+   any spawn change = "DELETE SAVED GAME" (`alife_spawn_registry.cpp`). It becomes: verify the
    **base** spawn's GUID (immutable by definition) and hand the module set to migration.
 3. **Skipping unknown objects.** A record knows both lengths (u16/u16), so a skip is mechanically
-   possible today — `get_object` (`alife_object_registry.cpp:352`) gets the path
+   possible today — `get_object` (`alife_object_registry.cpp`) gets the path
    "section unknown → skip the record, write to the report", including skipping the child subtree.
 4. **Per-mod state goes to `.scov`.** The container already does exactly what is needed: id tags,
    versions, per-chunk CRC, skipping the broken, preserving the not-understood-but-newer
    (`save_extension_container.cpp`). The single change is runtime chunk-id registration instead of
    the compile-time array (`save_extension_chunk_ids.h`); the id derives from `ns`.
 5. **Installing a mod onto an existing save.** The new module's spawn layer injects through a "late
-   pass" via `spawn_item` (`alife_simulator_base.cpp:92`) — the non-asserting runtime spawn by
-   section name already exposed to Lua. A module may declare `on_install` / `on_uninstall` hooks.
-6. **`REGISTRY_CHUNK` stays untouched.** Positional concatenation without framing
-   (`alife_registry_container.cpp:52`) — any edit breaks everything; module state lives in `.scov`.
+   pass" via `spawn_item` (`alife_simulator_base.cpp`) — the non-asserting runtime spawn by
+   section name already exposed to Lua.
+6. **`REGISTRY_CHUNK_DATA` stays untouched.** Positional concatenation without framing
+   (`alife_registry_container.cpp`) — any edit breaks everything; module state lives in `.scov`.
 7. **What a module brings stays out of `.scop`, and a module that is away is kept.** A module's
    ALife objects (its sections, sections of the game whose `class` it changed, its spawn layer,
    its levels, what it declared, what is inside them, squads with their members) are written by
@@ -908,7 +905,7 @@ mtimes):
 | Artifact | Cache | Precedent |
 |---|---|---|
 | the composed `pSettings` | a binary snapshot instead of parsing ~196 ltx | new, the fattest win |
-| the string table | already exists | `StringTable.cpp:24` |
+| the string table | already exists | `StringTable.cpp` |
 | the composed XML documents | a binary snapshot | new |
 | the composite `game.graph` | mmap of a ready blob — the same format as vanilla | the format does not change |
 | the composite `level.ai` | same | the format does not change |
@@ -1007,15 +1004,15 @@ runtime:
 
 | Quantity | Type | Ceiling | Anchor |
 |---|---|---|---|
-| spawn vertex id | `u16` | 65535 total | `alife_space.h:44` |
-| live ALife object | `u16` | 65535 total | `alife_space.h:40` |
-| game graph vertex | `u16` | 65535 **for the whole game** | `game_graph_space.h:17` |
-| level id | `u8` | 255 levels | `game_graph_space.h:18` |
-| level vertex from a game vertex | 24 bits | 16.7M | `game_graph_space.h:54` |
-| neighbors of a game vertex | `u8` | 255 | `game_graph_space.h:54` |
-| sector in `CDB::TRI` | 16 bits | 65536 | `xrCDB.h:57` |
-| material in `CDB::TRI` | 14 bits | 16384 | `xrCDB.h:57` |
-| object spawn packet | `u16` | 16 KB | `net_utils.h:19` |
+| spawn vertex id | `u16` | 65535 total | `alife_space.h` |
+| live ALife object | `u16` | 65535 total | `alife_space.h` |
+| game graph vertex | `u16` | 65535 **for the whole game** | `game_graph_space.h` |
+| level id | `u8` | 255 levels | `game_graph_space.h` |
+| level vertex from a game vertex | 24 bits | 16.7M | `game_graph_space.h` |
+| neighbors of a game vertex | `u8` | 255 | `game_graph_space.h` |
+| sector in `CDB::TRI` | 16 bits | 65536 | `xrCDB.h` |
+| material in `CDB::TRI` | 14 bits | 16384 | `xrCDB.h` |
+| object spawn packet | `u16` | 16 KB | `net_utils.h` |
 | chunks in `.scov` | — | 1024, 16 MB each | `save_extension_container.h` |
 | class name (CLASS_ID) | 8 characters | — | `TEXT2CLSID` |
 

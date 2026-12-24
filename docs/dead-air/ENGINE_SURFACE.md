@@ -137,8 +137,7 @@ profiled yet - that is the point of the list, not a claim about it.
 ### 1. Monster AI - `xrGame/ai/monsters`, 39609 LOC stock, 80% untouched
 
 The largest untouched block that actually runs: the control manager and its
-twenty-odd `control_*` behaviours, per-species subclasses, `controller.cpp`
-(804). Every online monster steps this each schedule tick, and Dead Air's A-Life
+twenty-odd `control_*` behaviours. Every online monster steps this each schedule tick, and Dead Air's A-Life
 keeps a lot of them online.
 
 Where to look first: `control_manager_custom.cpp` (713), `control_jump.cpp`

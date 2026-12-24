@@ -219,12 +219,6 @@ void load_config()
     c.loaded = true;
 }
 
-int community_of(const CAI_Stalker& npc)
-{
-    const NpcState* state = npc.da_ai();
-    return state ? state->community : -1;
-}
-
 u32 ms(float seconds) { return seconds > 0.f ? u32(iFloor(seconds * 1000.f)) : 0; }
 u32 roll_ms(const Range& range)
 {

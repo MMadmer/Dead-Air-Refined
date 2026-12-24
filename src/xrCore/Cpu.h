@@ -18,6 +18,7 @@ extern const bool HasAVX512F;
 // The steady clock and its ticks in a second.
 constexpr u64 qpc_freq = 1'000'000'000;
 u64 QPC() noexcept;
+inline u64 Microseconds() noexcept { return QPC() / (qpc_freq / 1'000'000); }
 
 // Milliseconds since the start of the program.
 u32 GetTicks() noexcept;

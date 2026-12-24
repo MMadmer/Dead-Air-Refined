@@ -15,6 +15,7 @@
 #include "xrAssets/Cooked.h"
 #include "xrAssets/Lane.h"
 #include "Layers/Vulkan/Core/vk_api.h"
+#include "xrCommon/xr_fnv.h"
 #include "xrCore/FMesh.hpp"
 
 #include <algorithm>
@@ -446,13 +447,7 @@ struct VisualOut
     Built::Depth depth;
 };
 
-u64 place_key(const float (&place)[3])
-{
-    u64 key = 0xcbf29ce484222325ull;
-    for (const u8 byte : Platform::bytes_of(place, sizeof(place)))
-        key = (key ^ byte) * 0x100000001b3ull;
-    return key;
-}
+u64 place_key(const float (&place)[3]) { return xr_fnv64_bytes(place, sizeof(place)); }
 
 void build_visual(const Mesh& s, const GeomFile& geom, VisualOut& out)
 {

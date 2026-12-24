@@ -4,6 +4,7 @@
 #include "stdafx.h"
 #include "da_watchdog.h"
 
+#include "xrCore/Cpu.h"
 #include "xrCore/Debug/CrashReport.h"
 #include "xrCore/Debug/StackTrace.h"
 #include "xrCore/Platform/System.h"
@@ -28,10 +29,7 @@ std::condition_variable g_wake;
 bool g_stop = false;
 u32 g_main_thread = 0;
 
-u64 now_ms()
-{
-    return duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
+u64 now_ms() { return CPU::QPC() / (CPU::qpc_freq / 1000); }
 
 void run()
 {

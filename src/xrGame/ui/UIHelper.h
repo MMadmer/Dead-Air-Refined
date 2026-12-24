@@ -22,6 +22,9 @@ class UIHint;
 class CUIDragDropListEx;
 class CUIDragDropReferenceList;
 class CUIEditBox;
+class CUIShape;
+class CUIShapeButton;
+class CUIShapeScrollView;
 
 class UIHelper
 {
@@ -43,6 +46,10 @@ public:
     static CUICheckButton* CreateCheck(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
     static CUIListBox* CreateListBox(CUIXml& xml, pcstr ui_path, CUIWindow* parent, bool critical = true);
     static CUIEditBox* CreateEditBox(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);
+
+    static CUIShape* CreateShape(CUIXml& xml, pcstr ui_path, CUIWindow* parent);
+    static CUIShapeButton* CreateShapeButton(CUIXml& xml, pcstr ui_path, CUIWindow* parent);
+    static CUIShapeScrollView* CreateShapeScrollView(CUIXml& xml, pcstr ui_path, CUIWindow* parent);
 
     static UIHint* CreateHint(CUIXml& xml, LPCSTR ui_path /*, CUIWindow* parent*/, bool critical = true);
     static CUIDragDropListEx* CreateDragDropListEx(CUIXml& xml, LPCSTR ui_path, CUIWindow* parent, bool critical = true);

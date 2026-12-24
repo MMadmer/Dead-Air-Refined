@@ -1,7 +1,5 @@
 #pragma once
 
-extern int ps_r__Supersample;
-
 namespace xray::render
 {
 // Common
@@ -53,7 +51,6 @@ enum GeometryOptimizationQuality : u32
 
 extern u32 ps_r_optimize_static;
 
-extern int ps_r__LightSleepFrames;
 extern int ps_r__light_shadow_budget;
 extern int ps_r__light_shadow_cache;
 extern int ps_r__gtao_slices;
@@ -276,11 +273,9 @@ extern float ps_r__tf_Mipbias;
 
 
 // The r1_ settings
-extern float ps_r1_dlights_clip;
 extern float ps_r1_pps_u;
 extern float ps_r1_pps_v;
 extern int ps_r1_force_geomx;
-extern int ps_r1_GlowsPerFrame;
 
 // The r2_ settings
 extern bool ps_r2_sun_static;
@@ -302,13 +297,9 @@ extern float ps_r2_tonemap_amount;
 extern float ps_r2_ls_bloom_kernel_scale; // gauss
 extern float ps_r2_ls_bloom_kernel_g; // gauss
 extern float ps_r2_ls_bloom_threshold;
-extern float ps_r2_ls_dsm_kernel;
-extern float ps_r2_ls_psm_kernel;
-extern float ps_r2_ls_ssm_kernel;
 extern Fvector ps_r2_aa_barier;
 extern Fvector ps_r2_aa_weight;
 extern float ps_r2_aa_kernel;
-extern int ps_r2_GI_depth; // 1..5
 extern int ps_r2_GI_photons; // 8..256
 extern float ps_r2_GI_clip; // EPS
 extern float ps_r2_GI_refl; // .9f
@@ -319,14 +310,9 @@ extern float ps_r__smap_slope_bias;
 extern int ps_r__smap_depth_bias;
 extern float ps_r2_ls_squality; // 1.0f
 extern float ps_r2_sun_near; // 10.0f
-extern float ps_r2_sun_near_border; // 1.0f
-extern float ps_r2_sun_far;
-extern float ps_r2_sun_tsm_projection; // 0.2f
 extern float ps_r2_sun_tsm_bias; // 0.0001f
 extern float ps_r2_sun_depth_far_scale; // 1.00001f
-extern float ps_r2_sun_depth_far_bias; // -0.0001f
 extern float ps_r2_sun_depth_near_scale; // 1.00001f
-extern float ps_r2_sun_depth_near_bias; // -0.0001f
 extern float ps_r2_sun_lumscale; // 0.5f
 extern float ps_r2_sun_lumscale_hemi; // 1.0f
 extern float ps_r2_sun_lumscale_amb; // 1.0f
@@ -351,7 +337,6 @@ extern int ps_r2_dof_diff_far;
 extern int ps_r2_technicolor;
 extern int ps_r2_vignette;
 extern BOOL ps_r2_filmgrain;
-extern int ps_r2_reflections;
 extern int ps_r2_lensdirt;
 extern int ps_r2_lenswater;
 extern float ps_r2_aberration;

@@ -151,6 +151,7 @@ public:
 
     // The materials of a level (dead_air_x64_water.ltx).
     void LoadProfiles(const shared_str& level);
+    void ReadProfiles(const CInifile& ini, const shared_str& level);
     // The water of a level that is loaded, and of one that is left. (The map is filled in off to the side and handed over
     // whole; bounds, texels, bodies, fill and flow are the baker's, the rest is worked out here.)
     void SetMap(WaterMap&& map);

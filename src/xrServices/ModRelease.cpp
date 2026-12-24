@@ -6,6 +6,7 @@
 
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
+#include "xrNet/Text.h"
 
 #include <array>
 #include <charconv>
@@ -15,15 +16,6 @@
 
 namespace
 {
-std::string_view mod_trim(std::string_view text)
-{
-    while (!text.empty() && (text.front() == ' ' || text.front() == '\t' || text.front() == '\r'))
-        text.remove_prefix(1);
-    while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r'))
-        text.remove_suffix(1);
-    return text;
-}
-
 std::string_view mod_skip_bom(std::string_view text)
 {
     if (text.starts_with("\xEF\xBB\xBF"))
@@ -80,29 +72,23 @@ void mod_parse_ini(std::string_view text, const Callback& callback)
         std::string_view line = text.substr(0, end);
         text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
 
-        line = mod_trim(line.substr(0, mod_comment_start(line)));
+        line = Net::Trim(line.substr(0, mod_comment_start(line)));
         if (line.empty())
             continue;
         if (line.front() == '[')
         {
             const size_t close = line.find(']');
-            section = close == std::string_view::npos ? xr_string() : xr_string(mod_trim(line.substr(1, close - 1)));
+            section = close == std::string_view::npos ? xr_string() : xr_string(Net::Trim(line.substr(1, close - 1)));
             xr_strlwr(section);
             continue;
         }
         const size_t equals = line.find('=');
         if (equals == std::string_view::npos)
             continue;
-        const std::string_view key = mod_trim(line.substr(0, equals));
+        const std::string_view key = Net::Trim(line.substr(0, equals));
         if (!key.empty())
-            callback(std::string_view(section), key, mod_trim(line.substr(equals + 1)));
+            callback(std::string_view(section), key, Net::Trim(line.substr(equals + 1)));
     }
-}
-
-bool mod_parse_number(std::string_view text, u64& value)
-{
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-    return error == std::errc{} && end == text.data() + text.size() && !text.empty();
 }
 
 bool mod_all_of(std::string_view text, std::string_view extra)
@@ -138,8 +124,8 @@ bool mod_parse_asset(std::string_view name, std::string_view sizeAndDigest, std:
     if (comma == std::string_view::npos)
         return false;
     asset.name = name;
-    asset.sha256 = mod_trim(sizeAndDigest.substr(comma + 1));
-    return mod_parse_number(mod_trim(sizeAndDigest.substr(0, comma)), asset.size) && asset.size &&
+    asset.sha256 = Net::Trim(sizeAndDigest.substr(comma + 1));
+    return Net::ReadNumber(Net::Trim(sizeAndDigest.substr(0, comma)), asset.size) && asset.size &&
         mod_valid_digest(asset.sha256) && mod_valid_asset_name(name, extension);
 }
 
@@ -180,9 +166,9 @@ bool mod_parse_file_ref(std::string_view value, ModRelease::FileRef& out)
     const size_t second = first == std::string_view::npos ? first : value.find(',', first + 1);
     if (second == std::string_view::npos)
         return false;
-    out.path = mod_trim(value.substr(0, first));
-    out.sha256 = mod_trim(value.substr(second + 1));
-    out.present = mod_parse_number(mod_trim(value.substr(first + 1, second - first - 1)), out.size) &&
+    out.path = Net::Trim(value.substr(0, first));
+    out.sha256 = Net::Trim(value.substr(second + 1));
+    out.present = Net::ReadNumber(Net::Trim(value.substr(first + 1, second - first - 1)), out.size) &&
         mod_valid_digest(out.sha256) && ModRelease::SafeRelativePath(out.path);
     return out.present;
 }
@@ -219,7 +205,7 @@ void mod_parse_card_line(std::string_view key, std::string_view value, ModReleas
         while (!rest.empty())
         {
             const size_t comma = rest.find(',');
-            xr_string tag(mod_trim(rest.substr(0, comma)));
+            xr_string tag(Net::Trim(rest.substr(0, comma)));
             xr_strlwr(tag);
             rest.remove_prefix(comma == std::string_view::npos ? rest.size() : comma + 1);
             if (std::ranges::find(vocabulary, tag) != vocabulary.end() && std::ranges::find(card.tags, tag) == card.tags.end())
@@ -352,7 +338,7 @@ bool ModRelease::ValidModuleId(std::string_view id) { return XMS::ValidModuleId(
 ModRelease::Version ModRelease::ParseVersion(std::string_view text)
 {
     Version version;
-    text = mod_trim(text);
+    text = Net::Trim(text);
     size_t count = 0;
     while (count < std::size(version.parts))
     {
@@ -395,7 +381,7 @@ bool ModRelease::ParseDescriptor(std::string_view text, Descriptor& out, xr_stri
         if (section == "release")
         {
             if (key == "schema")
-                malformed |= !mod_parse_number(value, schema);
+                malformed |= !Net::ReadNumber(value, schema);
             else if (key == "id")
                 out.id = value;
             else if (key == "version")
@@ -403,14 +389,14 @@ bool ModRelease::ParseDescriptor(std::string_view text, Descriptor& out, xr_stri
             else if (key == "requires_game")
                 out.requiresGame = value;
             else if (key == "files")
-                malformed |= !mod_parse_number(value, out.files);
+                malformed |= !Net::ReadNumber(value, out.files);
             else if (key == "unpacked")
-                malformed |= !mod_parse_number(value, out.unpacked);
+                malformed |= !Net::ReadNumber(value, out.unpacked);
             else if (key == "index")
             {
                 const size_t comma = value.find(',');
                 indexed = comma != std::string_view::npos &&
-                    mod_parse_asset(mod_trim(value.substr(0, comma)), value.substr(comma + 1), ".files", out.index);
+                    mod_parse_asset(Net::Trim(value.substr(0, comma)), value.substr(comma + 1), ".files", out.index);
                 malformed |= !indexed;
             }
             else if (key == "update_pack")
@@ -418,7 +404,7 @@ bool ModRelease::ParseDescriptor(std::string_view text, Descriptor& out, xr_stri
                 // It only makes a download smaller: one that says nothing useful is no pack.
                 const size_t comma = value.find(',');
                 if (comma == std::string_view::npos ||
-                    !mod_parse_asset(mod_trim(value.substr(0, comma)), value.substr(comma + 1), ".pack", out.updatePack))
+                    !mod_parse_asset(Net::Trim(value.substr(0, comma)), value.substr(comma + 1), ".pack", out.updatePack))
                     out.updatePack = {};
             }
         }
@@ -512,7 +498,7 @@ bool ModRelease::ParseFileIndex(std::string_view text, const Descriptor& descrip
         if (!headed)
         {
             u64 version = 0;
-            if (keyword != "xms-files" || !mod_parse_number(mod_next_field(line), version) || !version)
+            if (keyword != "xms-files" || !Net::ReadNumber(mod_next_field(line), version) || !version)
             {
                 error = "file index has no header";
                 return false;
@@ -540,9 +526,9 @@ bool ModRelease::ParseFileIndex(std::string_view text, const Descriptor& descrip
             FileEntry entry;
             entry.sha256 = mod_next_field(line);
             u64 pack = 0, method = 0;
-            const bool numbers = mod_parse_number(mod_next_field(line), entry.size) &&
-                mod_parse_number(mod_next_field(line), pack) && mod_parse_number(mod_next_field(line), entry.offset) &&
-                mod_parse_number(mod_next_field(line), entry.packed) && mod_parse_number(mod_next_field(line), method);
+            const bool numbers = Net::ReadNumber(mod_next_field(line), entry.size) &&
+                Net::ReadNumber(mod_next_field(line), pack) && Net::ReadNumber(mod_next_field(line), entry.offset) &&
+                Net::ReadNumber(mod_next_field(line), entry.packed) && Net::ReadNumber(mod_next_field(line), method);
             entry.path = line;
             if (!numbers || !mod_valid_digest(entry.sha256) || !pack || pack > packs.size() || (method != 0 && method != 8) ||
                 !SafeRelativePath(entry.path) || !mod_valid_utf8(entry.path))

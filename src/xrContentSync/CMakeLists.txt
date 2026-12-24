@@ -32,6 +32,7 @@ if (WIN32)
         ImagePatch.cpp
         ImagePatch.h
         Inflater.h
+        LittleEndian.h
         ModuleUpdate.cpp
         ModuleUpdate.h
         RangeStore.cpp

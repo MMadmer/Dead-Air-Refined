@@ -1129,6 +1129,7 @@ particle = anomaly\discharge
 | `fragile` | Breaks to pieces of a hit of more than 0.1 and is gone. | `break_particles`, `break_sound` |
 | `seats` | Can be sat on, by the player and by an NPC. | below, "Seats" |
 | `chassis` | Goes on wheels or on tracks, by an engine of its own when it has one. | below, "Vehicles" |
+| `turrets` | Carries weapons on turrets of its model, which a gunner in a seat or a script aims and fires. | below, "Weapons on an object" |
 
 - The keys stand in the object's own section, under the names they have always had there, and each may be
   left out. Two parts that read one key read the same line.
@@ -1169,7 +1170,8 @@ exit_points = 0, 0, -4
 
 | Key | What it says |
 |---|---|
-| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. A driver moves what has a chassis with an engine ("Vehicles"): a car, or any object with the part. The driver's seat of anything else - a turret, an aircraft, a creature, a cart that is pushed - is a passenger's, with a line in the log. |
+| `seat_role` | `driver` moves the object, `gunner` aims and fires a weapon of it, `passenger` (the default) does neither. A driver moves what has a chassis with an engine ("Vehicles"): a car, or any object with the part. The driver's seat of anything else - a turret, an aircraft, a creature, a cart that is pushed - is a passenger's, with a line in the log. So is a gunner's seat that no weapon is left for ("Weapons on an object"). |
+| `seat_turret` | The weapon a gunner is at, by its section in the `turrets` of the object. Left out: the first one that no seat names and no seat before his has. |
 | `seat_bone`, `seat_offset`, `seat_angle` | Where he sits: a bone of the model (left out: its origin), metres from it, and the heading, the pitch and the bank in degrees. Without any of the three he stays where he stands, as a turret's gunner does. |
 | `seat_shown` | `on`: the one who sits is seen from the outside. |
 | `seat_pose`, `seat_pose_left`, `seat_pose_right` | Motions of his body, a list each: the first one his model has is played, the other two while the controls are turned to that side. |
@@ -1303,7 +1305,7 @@ cars, turrets and holder objects alone, one each, for the player.
 
 A car (`SCRPTCAR`) is described in the user data of its model: `[car_definition]`, `[transmission_gear_ratio]` and
 `[car_sound]`. Any other object with a body is a vehicle by `object_parts = chassis`, and a car or such an object may be
-described in the configs instead, by the same keys:
+described in the configs instead, by the same keys: `chassis` names the section. The model needs no user data then.
 
 ```ini
 [my_tractor]:physic_object
@@ -1352,10 +1354,20 @@ sprung (`spring_factor`, `damping_factor`), how far it goes up and down and, for
 | `break_torque`, `hand_break_torque`, `break_time` | The brakes, 1 being 100000 N m on each wheel; the hand brake is like them when it is left out. The pedal holds with all its force after so many seconds, 1 when left out. |
 | `axle_friction`, `friction_factor` | What slows a wheel nothing drives, in newton metres, and how much of the grip of its material and of the ground's it has, 1 when left out. |
 | `reference_radius` | The size of a wheel the torques and the ratios are said for, in metres; the first wheel's when left out. A larger one turns slower and is held harder. |
+| `exhausts`, `doors`, `exhaust_particles`, `driver_place`, `camera_pos`, `time_to_explosion`, `damage` | Of a car alone, below. |
 | `engine_sound` | The section of its sounds, with the keys of `[car_sound]`: `snd_volume`, `snd_name`, `engine_start`, `engine_stop`, `transmission_switch`, `engine_sound_start_dellay`, `relative_pos`. What it plays is an event ("A sound event") with the numbers of a car. |
 
 - `break_torque`, `hand_break_torque` and `friction_factor` may differ from wheel to wheel, in a section named like its bone;
   `friction_factor` of all of them may stand in `[wheels_params]`.
+- **What a car has besides** is said in the same section, and what that leaves out is read from `[car_definition]` of the
+  model; each may be missing in both. `exhausts` and `doors` list bones, and one the model has not is left out and named in
+  the log; `exhaust_particles` is the effect of the exhausts, `driver_place` the bone the driver is seen at (left out: he is
+  not seen), `camera_pos` the point of the views in the frame of the car (the middle of its cabin when left out),
+  `time_to_explosion` the seconds from the damage it does not survive to its end (120), `damage` the section of the damage
+  its bones take, beside the section that names it.
+- **What the model alone says of a car**, each a section of its user data it may do without: `[explosion]` with
+  `[explode_effector]` (without it a car that is destroyed does not blow up), `[destroyed]`, `[lights]`, `[damage_items]`,
+  `[damage_particles]`, `[immunities]`, `[doors]`, `[air_resistance]`, `[animations]` and `[visual_memory_definition]`.
 - **The pedals.** The first one drives ahead. The second one brakes until the vehicle stands and then drives it back. A
   vehicle that rolls away against the pedal it is driven by is braked by that one first. With no engine running they brake
   alone. The hand brake of an empty vehicle is on, and a pedal lets go of it.
@@ -1367,6 +1379,70 @@ sprung (`spring_factor`, `damping_factor`), how far it goes up and down and, for
 
 A game that does this states `chassis` in its version resources' `EngineAbilities`; an older one has the cars alone,
 described in their models.
+
+### Weapons on an object
+
+`object_parts = turrets` puts weapons on any object of the level: a cart, a creature, a vehicle made of parts. A car has the
+part without the key. `turrets` lists them, each with a section of its own:
+
+```ini
+[my_technical]:physic_object
+visual = dynamics\vehicles\my_technical
+object_parts = seats, chassis, turrets
+chassis = my_technical_chassis
+seats = my_technical_driver, my_technical_gunner
+turrets = my_technical_roof
+
+[my_technical_driver]
+seat_role = driver
+seat_offset = -0.4, 1.1, 0.3
+
+[my_technical_gunner]
+seat_role = gunner
+seat_turret = my_technical_roof         ; left out: the first one free
+seat_offset = 0, 1.8, -1.1
+
+[my_technical_roof]
+wpn_section = wpn_my_technical_gun
+rotate_y_bone = bone_turret
+rotate_x_bone = bone_barrel
+fire_bone = bone_muzzle
+min_gun_speed = 0.5
+max_gun_speed = 3.5
+```
+
+| Key | What it says |
+|---|---|
+| `wpn_section` | The section of the gun, with the keys of the gun of a stationary weapon: `ammo_class`, `rpm`, the hit, the dispersion, the flash and the sounds. Its rounds do not end. |
+| `rotate_y_bone`, `rotate_x_bone` | The bone the turret turns about and the one its barrel goes up and down on. How far they go is what the limits of their joints say. |
+| `fire_bone` | The bone the shots leave at, along its Z axis. |
+| `min_gun_speed`, `max_gun_speed` | How fast it turns, in radians a second: near to where it is to point, and far from it; 0.5 and 3.5 when left out. |
+
+- An object without `turrets` has the weapon its model tells of: `[mounted_weapon_definition]` of the user data, with the
+  same keys. That is how a car is armed that is described in its model.
+- **One weapon is for one gunner.** Who names one with `seat_turret` has it, the others take the first ones left. The
+  stationary weapon (`WP_STMGN`) is itself the weapon of its first gunner and may carry more for others. A gunner's seat
+  without a weapon is a passenger's: `! [<seat>] seat_role: [<section>] has no weapon for this gunner; he is a passenger`.
+- The weapon turns and fires while somebody is at it, and he answers for its shots; without a gunner it does so while a
+  script has it work.
+- A section that names a bone the model has not, or no gun, is left out and named in the log:
+  `! [<section>] turrets: [<weapon>] is left out`.
+
+A script commands the first weapon of an object through its `holder` (`get_car()` of a car, `get_current_holder()` of who
+sits on it):
+
+| Call | What it does |
+|---|---|
+| `Action(3, 1)`, `Action(3, 0)` | The weapon works, or rests: only a working one turns and fires. |
+| `Action(4, 1)`, `Action(4, 0)` | It fires, or ceases to. |
+| `Action(5, 1)`, `Action(5, 0)` | It fires by itself while it points within five degrees of where it was told to, or no longer does. |
+| `Action(6, 0)` | It is to point straight ahead. |
+| `SetParam(2, point)` | It is to point at this place of the world, a `vector`. |
+
+A car knows the numbers by name: `CCar.eWpnActivate`, `eWpnFire`, `eWpnAutoFire`, `eWpnToDefaultDir`, `eWpnDesiredPos`.
+
+A game that does this states `turrets` in its version resources' `EngineAbilities`; in an older one a car alone has a
+weapon, the one its model tells of.
 
 ### A module's traders, loot and recipes
 
@@ -3588,13 +3664,16 @@ shader API has no way to hand a material its own constant.
 A level not listed there takes the `default` line, and a missing file or a missing key each falls
 back one step without failing the load.
 
+The file is read as a level opens, with its weather. `[water_impact] suppress_effects` in it names the particle effects
+that are not played: the flat rings the stock hits lay on the water, where the ripples are now drawn in the water itself.
+
 To retune a water body, edit its profile. Numbers to start from: red is half gone at 2 m and dead
 at 8 in anything, blue survives tens of metres in clear water and dies in 20 cm in a peat bog, and
 past about `a_CDOM(440) = 0.5` the blue coefficient exceeds the red and the water goes brown
 rather than blue.
 
 Below half a metre a second of wind the surface is a mirror. Cox-Munk's 0.003 intercept is the
-ocean's residual swell, which a pond does not have, so both the CPU budget (`water_mss`) and the
+ocean's residual swell, which a pond does not have, so both the CPU budget (`mean_square_slope`) and the
 shader (`da_w_mss`) take the threshold off the wind and fade the law in over the next metre a
 second - with the gust field applied before the threshold, which is what draws cat's paws in a
 light air: the lulls go glassy, the tongues ripple.
@@ -3618,7 +3697,7 @@ frame per actor. `qa_water_state` prints what got baked.
 
 The same sweep bakes the **puddle fill map** (`$user$puddle_fill`, R16F): a Planchon-Darboux fill
 over the same terrain heights - how deep water would stand in each dip. It ADDS to the noise
-(`DA_PUDDLE_FILL_GAIN` 0.8 per full 25 cm, `da_puddle_fill_gain` on the CPU): the noise is the
+(`DA_PUDDLE_FILL_GAIN` 0.8 per full 25 cm, `puddle_fill_gain` on the CPU): the noise is the
 ground's small relief, the ruts and hollows a 1.4 m lattice cannot see, and the map raises the
 level in the dips on top of it, so they fill first and deepest. It used to REPLACE the noise, and
 flat ground - a village yard, a road, the ground round a campfire - held no water in any storm,
@@ -3662,7 +3741,7 @@ a half times as deep as it is wide between 5 and 35 cm, as a ring whose radius r
 while it is fed - the collapsing cavity throwing its rim out, which is why a real splash's ring
 starts fast and only then settles to the speed of its waves. The cavity's size is all that decides
 which wavelengths the ring is made of; the solver does the rest. The front of a ring past the
-window's edge is continued by the analytic layer at `water_ripple_speed`, the group speed of the
+window's edge is continued by the analytic layer at `ripple_speed` of `env::WaterFrame`, the group speed of the
 waves that lead a pistol's train.
 
 A wading foot is a travelling pressure footprint, not a source of height. The pass over the
@@ -3701,7 +3780,7 @@ Four things about it are not preferences, and each is a way this feature is usua
   into mush;
 * dry ground is in the field too, with a puddle's losses: a wave that runs up a bank dies there
   in a second instead of reflecting, which is what a beach does;
-* the damping ramps over the outer 4 m of the window (`water_ripple_edge`, the same metres on
+* the damping ramps over the outer 4 m of the window (`env::WaterFrame::ripple_edge`, the same metres on
   every grid), or every wave echoes off the invisible rim - and the spectral domain is periodic,
   so without it a ring leaving one side would come back in from the other.
 
@@ -3992,9 +4071,8 @@ axis now leans no more than thirty degrees, the ring sits twenty-five round it, 
 reach twenty metres: a roof, a porch or an awning is within that above the head - a hangar roof
 too - and a fence across the yard is not shelter. `qa_visor_state` prints the exposure as density times
 cover, so the next time the glass is dry in the rain the answer is one line. On the rig in the
-same storm the exposure holds at 1.0 where it had gone to nothing. `visor_live.lua`
-is the probe: the visor driven the way the game drives it, with nothing pinned, reported every two
-seconds for two minutes, and `live_timeline.py` lays the log out as a table.
+same storm the exposure holds at 1.0 where it had gone to nothing, with the visor driven the way the
+game drives it and nothing pinned for two minutes.
 
 **A tree crown is not a roof.** A player standing next to a poplar in a storm watched the visor
 dry for twenty seconds at a time and fill again for three, in step with the wind. The sky probe
@@ -4005,7 +4083,7 @@ to zero. The rain's ray
 (`CEffect_Rain::RayPickThrough`) now carries on through every PASSABLE material but water -
 foliage, occluders, kill volumes, invisible walls: what a bullet does not stop, a drop does not
 stop at - to the first surface the water lands on, and the cover probe asks it that way. (A campfire's own roof
-test, `CZoneCampfire::SkyAbove`, is the openness lookup, `env::frame().UnderSky`.) No material is named:
+test, `CZoneCampfire::under_sky`, is the openness lookup, `env::frame().UnderSky`.) No material is named:
 the flag is the game's, so a mod's foliage answers the same as the stock poplar. `visor_scene.lua`
 is the probe: a player's own save copied to the rig, nothing pinned, reported every second with
 every ray's hit (`qa_visor_state` prints the lean, the heading and what each ray met), and
@@ -4160,13 +4238,13 @@ the edge of the detail radius shrinks away instead of going in three visible ste
 ## Fall damage and sliding
 
 The character's collision damage (`fMinCrashSpeed` / `fMaxCrashSpeed`, `ph_collision_damage_factor`,
-the material's `bounce_damage_factor`) is computed from the velocity INTO the surface. The stock
+the material's `fBounceDamageFactor`) is computed from the velocity INTO the surface. The stock
 engine also counted the speed along the surface times the material friction, so a fall that
 brushed a wall was charged as a hit at the fall speed on every step of the slide, more than the
-landing itself; that term is gone (`PHSimpleCharacterInline.h`). A body contact with static
-geometry while airborne keeps half the material friction (`PHSimpleCharacter.cpp`, `InitContact`),
+landing itself; that term is gone (`CPHCharacterDamage::TakeStanding`). A body contact with static
+geometry while airborne keeps half the material friction (`CPHCharacter::Judge`),
 so the surface brakes a slide by its normal load - barely on a wall, more on a slope. Passable
-materials (bushes) keep the stock full-speed formula. Both are deliberate departures from the CoC
+materials (bushes) hurt nobody who falls through them. Both are deliberate departures from the CoC
 and DA sources, requested for the mod.
 
 A landing in water ends on the ground under it, and the water only slows the body on the way.

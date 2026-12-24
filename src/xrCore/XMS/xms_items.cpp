@@ -25,7 +25,6 @@ constexpr const char* kScenes = "items\\items\\animations_settings.ltx";
 
 using assetline::Lists;
 
-xr_string lower(xr_string text) { return assetline::Lower(std::move(text)); }
 bool plain_name(const xr_string& name) { return assetline::PlainName(name); }
 bool plain_value(const xr_string& value) { return assetline::PlainValue(value); }
 xr_string number_text(double n) { return assetline::NumberText(n); }
@@ -38,16 +37,6 @@ bool section_name(const xr_string& name)
         return false;
     for (const char c : name)
         if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-'))
-            return false;
-    return true;
-}
-
-bool valid_id(const xr_string& id)
-{
-    if (id.empty() || id.size() > 48 || (id[0] >= '0' && id[0] <= '9'))
-        return false;
-    for (const char c : id)
-        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
             return false;
     return true;
 }
@@ -192,7 +181,7 @@ bool parents_of(const Value* base, xr_string& out, xr_string& why, const xr_stri
     }
     for (xr_string& name : list)
     {
-        name = lower(name);
+        name = xr_lowered(name);
         if (!plain_name(name))
         {
             why = what + " names a section no config can hold";
@@ -209,12 +198,12 @@ bool plan_identity(const Value& a, const xr_string& module, const xr_string& fil
     {
         if (a.get("id") || a.get("section") || a.get("base") || a.get("abstract"))
             why = "a change names its section with edit alone: id, section, base and abstract make a new item";
-        else if (edit->type != Value::String || !plain_name(lower(edit->s)))
+        else if (edit->type != Value::String || !plain_name(xr_lowered(edit->s)))
             why = "edit names the section it changes";
         if (!why.empty())
             return false;
         p.edit = true;
-        p.section = lower(edit->s);
+        p.section = xr_lowered(edit->s);
         return true;
     }
 
@@ -231,13 +220,13 @@ bool plan_identity(const Value& a, const xr_string& module, const xr_string& fil
         const size_t dot = name.find_last_of('.');
         if (dot != xr_string::npos)
             name.erase(dot);
-        name = lower(name);
+        name = xr_lowered(name);
         for (char& c : name)
             if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
                 c = '_';
     }
     // the id matters where it is written, or where it makes the section
-    if ((id || !section) && !valid_id(name))
+    if ((id || !section) && !assetline::ValidId(name))
     {
         why = "the id is a-z, 0-9 and _, up to 48, not starting with a digit";
         return false;
@@ -247,7 +236,7 @@ bool plan_identity(const Value& a, const xr_string& module, const xr_string& fil
         why = "the section is a-z, 0-9, _, . and -, under 64 characters";
         return false;
     }
-    p.section = section ? lower(section->s) : module + "_" + name;
+    p.section = section ? xr_lowered(section->s) : module + "_" + name;
     if (!section_name(p.section))
     {
         why = "the section [" + p.section + "] is not a-z, 0-9, _, . and -, under 64 characters";
@@ -402,7 +391,7 @@ bool plan_sections(const Value& a, ItemPlan& p, xr_string& why)
             return false;
         }
         s.make = name != nullptr;
-        s.name = lower(name ? name->s : edit->s);
+        s.name = xr_lowered(name ? name->s : edit->s);
         if (s.make ? !section_name(s.name) : !plain_name(s.name))
         {
             why = "the section [" + s.name + "] is not a-z, 0-9, _, . and -, under 64 characters";
@@ -433,12 +422,12 @@ bool plan_scene(const Value& a, ItemPlan& p, Lists& out, xr_string& why)
         return false;
     }
     const Value* like = t ? t->get("like") : scene;
-    if (like && (like->type != Value::String || !plain_name(lower(like->s))))
+    if (like && (like->type != Value::String || !plain_name(xr_lowered(like->s))))
     {
         why = "scene.like names the item whose scene it takes";
         return false;
     }
-    const xr_string parents = like ? lower(like->s) : xr_string();
+    const xr_string parents = like ? xr_lowered(like->s) : xr_string();
     xr_vector<LtxDirective> hud_ops;
     xr_string hud_parents;
     const Value* hud = t ? t->get("hud") : nullptr;
@@ -497,12 +486,14 @@ bool plan_scene(const Value& a, ItemPlan& p, Lists& out, xr_string& why)
 
 namespace assetline
 {
-xr_string Lower(xr_string text)
+bool ValidId(const xr_string& id)
 {
-    for (char& c : text)
-        if (c >= 'A' && c <= 'Z')
-            c = char(c - 'A' + 'a');
-    return text;
+    if (id.empty() || id.size() > 48 || (id[0] >= '0' && id[0] <= '9'))
+        return false;
+    for (const char c : id)
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
+            return false;
+    return true;
 }
 
 bool PlainName(const xr_string& name)

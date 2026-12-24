@@ -13,7 +13,6 @@ public:
     void AppendMark(LPCSTR s_textures) override;
     void clear() override;
     bool empty() override;
-    wm_shader GenerateWallmark() override;
 
     ref_shader* dxGenerateWallmark();
 

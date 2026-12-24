@@ -88,7 +88,6 @@ public:
     // Geometry
     void add_Sphere(const Fsphere& V) override;
     void add_Box(const Fobb& V) override;
-    void add_Cylinder(const Fcylinder& V) override;
     void add_Shape(const SBoneShape& shape) override { add_Shape(shape, Fidentity); }
     void add_Shape(const SBoneShape& shape, const Fmatrix& offset) override;
     CPHElementShape* last_shape() { return m_shapes.empty() ? nullptr : m_shapes.back().get(); }
@@ -128,7 +127,6 @@ public:
     float getDensity() override { return m_mass.amount / getVolume(); }
     void setMassMC(float M, const Fvector& mass_center) override;
     void setDensityMC(float M, const Fvector& mass_center) override;
-    void set_local_mass_center(const Fvector& mc) override;
     void add_Mass(const SBoneShape& shape, const Fmatrix& offset, const Fvector& mass_center, float mass,
         CPHFracture* fracture = nullptr) override;
     void set_BoxMass(const Fobb& box, float mass) override;

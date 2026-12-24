@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "Url.h"
+#include "Text.h"
 
 #include <algorithm>
 #include <charconv>
@@ -24,15 +25,6 @@ bool host_number(std::string_view host)
     });
 }
 
-std::string lowered(std::string_view text)
-{
-    std::string out(text);
-    for (char& c : out)
-        if (c >= 'A' && c <= 'Z')
-            c = static_cast<char>(c - 'A' + 'a');
-    return out;
-}
-
 bool loopback(std::string_view text, Net::Url& url)
 {
     return Net::ParseUrl(text, url) && !url.Secure() && !url.user && url.Loopback();
@@ -48,7 +40,7 @@ bool Net::ParseUrl(std::string_view text, Url& url)
     const std::size_t colon = text.find("://");
     if (colon == std::string_view::npos)
         return false;
-    url.scheme = lowered(text.substr(0, colon));
+    url.scheme = Net::Lowered(text.substr(0, colon));
     if (url.scheme != "https" && url.scheme != "http")
         return false;
     url.port = url.Secure() ? 443 : 80;
@@ -67,7 +59,7 @@ bool Net::ParseUrl(std::string_view text, Url& url)
         const std::size_t close = authority.find(']');
         if (close == std::string_view::npos)
             return false;
-        url.host = lowered(authority.substr(1, close - 1));
+        url.host = Net::Lowered(authority.substr(1, close - 1));
         port = authority.substr(close + 1);
         if (!host_number(url.host))
             return false;
@@ -75,7 +67,7 @@ bool Net::ParseUrl(std::string_view text, Url& url)
     else
     {
         const std::size_t mark = std::min(authority.find(':'), authority.size());
-        url.host = lowered(authority.substr(0, mark));
+        url.host = Net::Lowered(authority.substr(0, mark));
         port = authority.substr(mark);
         if (!host_name(url.host))
             return false;

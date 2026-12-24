@@ -3,6 +3,7 @@
 
 #include "ContentChunks.h"
 
+#include "LittleEndian.h"
 #include "xrNet/Hash.h"
 
 #include <algorithm>
@@ -140,17 +141,6 @@ void put_u64(std::vector<std::uint8_t>& out, std::uint64_t value)
         out.push_back(static_cast<std::uint8_t>(value >> (index * 8)));
 }
 
-std::uint32_t get_u32(const std::uint8_t* data)
-{
-    return static_cast<std::uint32_t>(data[0]) | static_cast<std::uint32_t>(data[1]) << 8 |
-        static_cast<std::uint32_t>(data[2]) << 16 | static_cast<std::uint32_t>(data[3]) << 24;
-}
-
-std::uint64_t get_u64(const std::uint8_t* data)
-{
-    return static_cast<std::uint64_t>(get_u32(data)) | static_cast<std::uint64_t>(get_u32(data + 4)) << 32;
-}
-
 bool hex_to_bytes(std::string_view hex, std::uint8_t* out, std::size_t bytes)
 {
     if (hex.size() != bytes * 2)
@@ -251,12 +241,13 @@ bool ParseMap(const void* data, std::size_t size, Map& map, std::string& error)
         error = "the chunk map has an impossible size";
         return false;
     }
-    if (std::memcmp(bytes, Magic, 8) != 0 || get_u32(bytes + 8) != Version)
+    if (std::memcmp(bytes, Magic, 8) != 0 || LittleEndian::ReadU32(bytes + 8) != Version)
     {
         error = "the chunk map has an unknown format";
         return false;
     }
-    if (get_u32(bytes + 12) != MinimumChunk || get_u32(bytes + 16) != AverageChunk || get_u32(bytes + 20) != MaximumChunk)
+    if (LittleEndian::ReadU32(bytes + 12) != MinimumChunk || LittleEndian::ReadU32(bytes + 16) != AverageChunk ||
+        LittleEndian::ReadU32(bytes + 20) != MaximumChunk)
     {
         error = "the chunk map was cut with other chunk sizes";
         return false;
@@ -269,8 +260,8 @@ bool ParseMap(const void* data, std::size_t size, Map& map, std::string& error)
         parsed.targetHash.push_back(hex[bytes[24 + index] >> 4]);
         parsed.targetHash.push_back(hex[bytes[24 + index] & 0x0f]);
     }
-    parsed.targetSize = get_u64(bytes + 56);
-    const std::uint64_t count = get_u64(bytes + 64);
+    parsed.targetSize = LittleEndian::ReadU64(bytes + 56);
+    const std::uint64_t count = LittleEndian::ReadU64(bytes + 64);
     if (!parsed.targetSize || !count || count > (size - HeaderBytes) / RecordBytes ||
         HeaderBytes + count * RecordBytes != size)
     {
@@ -285,7 +276,7 @@ bool ParseMap(const void* data, std::size_t size, Map& map, std::string& error)
         const std::uint8_t* record = bytes + HeaderBytes + index * RecordBytes;
         Chunk& chunk = parsed.chunks[index];
         chunk.offset = offset;
-        chunk.length = get_u32(record);
+        chunk.length = LittleEndian::ReadU32(record);
         std::memcpy(chunk.key.data(), record + 4, KeyBytes);
         if (!chunk.length || chunk.length > MaximumChunk || chunk.length > parsed.targetSize - offset)
         {

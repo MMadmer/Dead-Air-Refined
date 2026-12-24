@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "xms_level_dress.h"
+#include "xrCommon/xr_fnv.h"
 #include "xrEngine/FireLight.h"
 
 #include "ParticlesObject.h"
@@ -176,9 +177,7 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
 
     for (const XMS::LevelTrodden& t : things.trodden)
     {
-        u32 seed = 2166136261U;
-        for (const char c : t.name)
-            seed = (seed ^ u8(c)) * 16777619U;
+        const u32 seed = xr_fnv32(t.name);
         m_trodden.push_back({t, seed ^ u32(s32(t.position.x * 37.f)) ^ (u32(s32(t.position.z * 53.f)) << 8)});
     }
 

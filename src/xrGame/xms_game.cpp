@@ -15,6 +15,7 @@
 #include "dialog_definitions.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
+#include "xrNet/Text.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
@@ -336,10 +337,7 @@ xr_vector<xr_string> NewGameModifierIds()
         at = end + 1;
         if (const size_t comment = line.find(';'); comment != std::string_view::npos)
             line = line.substr(0, comment);
-        while (!line.empty() && (line.front() == ' ' || line.front() == '\t'))
-            line.remove_prefix(1);
-        while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r'))
-            line.remove_suffix(1);
+        line = Net::Trim(line);
         if (line.empty())
             continue;
         if (line.front() == '[')
@@ -3741,16 +3739,9 @@ public:
 
     void Info(TInfo& I) override
     {
-        xr_string text = m_help;
-        // a word with no space may be a string table id, the way every caption of the game is
-        if (!text.empty() && text.size() <= 128 && text.find_first_of(" \t\n") == xr_string::npos &&
-            StringTable().has_translation(text.c_str()))
-        {
-            const shared_str translated = StringTable().translate(text.c_str());
-            text = translated.c_str() ? translated.c_str() : "";
-        }
-        else
-            text = console_text(text);
+        xr_string text;
+        if (!StringTable().TranslateIfId(m_help, text))
+            text = console_text(m_help);
         if (!m_args.empty())
             text += xr_string(text.empty() ? "" : "; ") + Name() + " " + console_text(m_args);
         text += (text.empty() ? "(module " : " (module ") + m_module + (m_cheat ? ", cheat: -dbg only)" : ")");

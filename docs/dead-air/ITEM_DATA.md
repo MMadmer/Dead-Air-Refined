@@ -96,7 +96,8 @@ The catalog is generated, and regenerating reproduces it byte for byte:
 
 ```
 python tools\items\make_item_catalog.py                     write configs\item_catalog.ltx
-python tools\items\make_item_catalog.py --check             check the inputs, and that the file is what they make
+python tools\items\make_item_catalog.py --check             check the inputs, that the code still names every key,
+                                                            and that the file is what the inputs make
 python tools\items\make_item_catalog.py --check --game <configs folder>
                                                             also: every family's `like` sections exist there
                                                             and are of the family's classes
@@ -114,11 +115,14 @@ item of keeps what the code says. So the flag never says more than the game's ow
 key that is required only under a condition (a launcher's class of grenades) is not marked.
 
 The inputs are in `tools\items\`: `item_keys.tsv` (every key the code reads, extracted from the
-engine and the scripts: scope, key, type, required, default, families, the source line),
+engine and the scripts: scope, key, type, required, default, families, the file that reads it, or
+the files its name is put together in),
 `item_classes.tsv` (the item classes and their family) and `item_catalog_notes.ltx` (what no
 extraction knows: the families, the groups, titles, help, units, which keys are common, and the
 corrections of the extraction). A key nobody wrote notes for is still in the catalog, with its
-type, families and required flag from the code. The check also refuses a type, a unit, a group or
+type, families and required flag from the code. The check looks each key up in the files said to
+read it, so a key that loses its reader leaves the catalog with it; only the scripts of the game's
+own archives (`archive/scripts/...`) are not in the repository and are not looked at. It also refuses a type, a unit, a group or
 a family that is not declared, a class in two families, a `required` naming no class, and any
 value the game's LTX reader would cut (a `;`) or misread.
 

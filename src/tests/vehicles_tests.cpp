@@ -5,7 +5,9 @@
 // vehicle goes over the ground by them is a matter of the physics suite.
 #include "physics_stage.h"
 
+#include "xrGame/seats/TurretDef.h"
 #include "xrGame/vehicles/ChassisDef.h"
+#include "xrGame/vehicles/VehicleText.h"
 
 #include "check.h"
 
@@ -195,6 +197,67 @@ TEST(vehicles, a_gearbox_by_hand)
         CHECK(train.gear() == 3);
         CHECK(train.runs() == (pedal < 1.f), "the pedal at %.1f", pedal);
     }
+}
+
+// A key is read where it stands: in the section of the configs before the model's, and nowhere when neither has it.
+TEST(vehicles, a_vehicle_is_written_of_in_two_places)
+{
+    tests::set_settings("[plain_car]\n"
+                        "[truck]\nchassis = truck_chassis\n"
+                        "[truck_chassis]\ndoors = door_left\ncamera_pos = 0, 1.5, 0.5\n"
+                        "[lost]\nchassis = nowhere\n");
+    Skeleton model;
+    model.user_data("[car_definition]\r\n"
+                    "doors = door_1, door_2\r\n"
+                    "exhausts = pipe\r\n"
+                    "time_to_explosion = 30\r\n");
+
+    const VehicleText plain(*pSettings, "plain_car", model.LL_UserData());
+    CHECK(plain.first().config == model.LL_UserData() && plain.first().section == "car_definition");
+    CHECK(!xr_strcmp(plain.read<pcstr>("doors", ""), "door_1, door_2"));
+    CHECK_NEAR(plain.read("time_to_explosion", 120.f), 30.f, 1e-6f);
+    CHECK(!plain.of("camera_pos").config);
+
+    const VehicleText truck(*pSettings, "truck", model.LL_UserData());
+    CHECK(truck.first().config == pSettings && truck.first().section == "truck_chassis");
+    CHECK(!xr_strcmp(truck.read<pcstr>("doors", ""), "door_left"));
+    CHECK(!xr_strcmp(truck.read<pcstr>("exhausts", ""), "pipe"));
+    CHECK_NEAR(truck.read("camera_pos", Fvector{}).y, 1.5f, 1e-6f);
+
+    // The model has no user data, and the section of the configs is not there: everything is as if it were not said.
+    CHECK_NEAR(VehicleText(*pSettings, "truck", nullptr).read("time_to_explosion", 120.f), 120.f, 1e-6f);
+    const VehicleText lost(*pSettings, "lost", nullptr);
+    CHECK(lost.first().section == "nowhere" && !lost.of("doors").config);
+    CHECK(!VehicleText(*pSettings, "plain_car", nullptr).first().config);
+}
+
+// A turret is made of three bones and a gun; with one of them missing there is no turret, and no stop.
+TEST(vehicles, a_section_says_what_a_turret_is)
+{
+    tests::set_settings("[pkt]\nammo_class = ammo_7_62\n"
+                        "[lantern]\n"
+                        "[roof]\nwpn_section = pkt\nrotate_x_bone = barrel\nrotate_y_bone = tower\nfire_bone = muzzle\n"
+                        "max_gun_speed = 2\n"
+                        "[bare]\nwpn_section = pkt\nrotate_y_bone = tower\nfire_bone = muzzle\n"
+                        "[lit]\nwpn_section = lantern\nrotate_x_bone = barrel\nrotate_y_bone = tower\nfire_bone = muzzle\n");
+    Skeleton model;
+    model.add("body", -1, vec(0.f, 0.f, 0.f), 1000.f, mCarBody);
+    model.add("tower", 0, vec(0.f, 1.f, 0.f), 50.f, mCarBody);
+    model.add("barrel", 1, vec(0.f, 0.f, 0.f), 10.f, mCarBody);
+    model.add("muzzle", 2, vec(0.f, 0.f, 1.f), 1.f, mCarBody);
+
+    const std::optional<TurretDef> roof = TurretDef::read(*pSettings, "roof", model);
+    CHECK(bool(roof));
+    if (roof)
+    {
+        CHECK(roof->gun == "pkt");
+        CHECK(roof->bones.heading == 1 && roof->bones.pitch == 2 && roof->bones.muzzle == 3);
+        CHECK_NEAR(roof->slew.slowest, 0.5f, 1e-6f);
+        CHECK_NEAR(roof->slew.fastest, 2.f, 1e-6f);
+    }
+    CHECK(!TurretDef::read(*pSettings, "bare", model));
+    CHECK(!TurretDef::read(*pSettings, "lit", model));
+    CHECK(!TurretDef::read(*pSettings, "nowhere", model));
 }
 
 TEST(vehicles, a_section_says_what_it_stands_on)

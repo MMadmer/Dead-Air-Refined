@@ -5,6 +5,7 @@
 #pragma once
 
 #include "xrCommon/xr_hash_map.h"
+#include "xrCommon/xr_string.h"
 #include "xrCore/xrstring.h"
 #include "xrCore/xr_token.h"
 
@@ -48,6 +49,19 @@ public:
     [[nodiscard]]
     bool has_translation(const STRING_ID& str_id) const;
 
+    // A caption an author wrote: an id, or the text itself. True with the translation when it reads like an id (no blanks,
+    // 128 characters at most) and the table has it. Any other text is not looked up, for that would keep it as an id.
+    bool TranslateIfId(const xr_string& text, xr_string& out) const;
+
+    // The translation as a format of its values, 1023 characters of the result at most.
+    [[nodiscard]]
+    xr_string Format(pcstr id, auto... values) const
+    {
+        string1024 text{};
+        xr_sprintf(text, sizeof(text), translate(id).c_str(), values...);
+        return text;
+    }
+
     void rescan();
 
     void ReloadLanguage();
@@ -56,6 +70,7 @@ public:
     static u32 Revision() { return revision; }
 
     shared_str GetCurrentLanguage() const;
+    bool IsRussian() const;
     shared_str GetCurrentFontPrefix() const;
     shared_str GetCurrency() const;
     xr_token* GetLanguagesToken() const;

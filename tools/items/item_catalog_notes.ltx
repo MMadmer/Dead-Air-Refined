@@ -169,7 +169,7 @@ match = *_protection, *_restore_speed, additional_inventory_weight*, power_loss,
 
 [group.weapon]
 title = Firing
-match = rpm*, hit_power*, hit_impulse*, hit_type, hit_type_2, fire_distance, bullet_speed*, fire_modes, preffered_fire_mode, ammo_class, ammo_mag_size, ammo_elapsed, ammo_limit, fire_dispersion_base*, use_aim_bullet, time_to_aim, air_resistance_factor, base_dispersioned_*, bullet_hit_*, magazined, bolt_action, always_load, tri_state_reload, tracers*, first_bullet_*, use_first_bullet, launch_speed, grenade_class, rocket_class, max_zoom_factor, material, splash*, spash*, auto_spawn_ammo, use_ammo_belt, cycle_down, weapon_remove_time
+match = rpm*, hit_power*, hit_impulse*, hit_type, hit_type_2, fire_distance, bullet_speed*, fire_modes, ammo_class, ammo_mag_size, ammo_elapsed, ammo_limit, fire_dispersion_base*, use_aim_bullet, time_to_aim, air_resistance_factor, base_dispersioned_*, bullet_hit_*, magazined, bolt_action, always_load, tri_state_reload, tracers*, first_bullet_*, use_first_bullet, launch_speed, grenade_class, rocket_class, max_zoom_factor, material, splash*, spash*, auto_spawn_ammo, use_ammo_belt, cycle_down
 
 [group.recoil]
 title = Recoil and Spread
@@ -225,7 +225,7 @@ match = *particles*, shell_point, wm_size
 
 [group.hud]
 title = First-Person View
-match = hands_*, item_position, item_orientation, aim_hud_offset_*, gl_hud_offset_*, grenade_*zoom*, fire_bone*, fire_point*, shell_bone, position, orientation, zoom_offset, _16x9*, zoom_rotate_*, inertion_*, pitch_offset_*, hud_ui_*, attach_place_idx, item_visual, hud, player_hud_section, strap_*, attach_*, hud_fov_*
+match = hands_*, item_position, item_orientation, aim_hud_offset_*, gl_hud_offset_*, grenade_*zoom*, fire_bone*, fire_point*, shell_bone, position, orientation, zoom_offset, zoom_rotate_*, inertion_*, pitch_offset_*, hud_ui_*, attach_place_idx, item_visual, hud, player_hud_section, strap_*, attach_*, hud_fov_*
 
 [group.motion]
 title = Motions
@@ -821,10 +821,6 @@ help = The speed of the bullet as it leaves the barrel.
 title = Fire Modes
 common = true
 help = The fire modes the weapon switches between: 1 single, a number a burst of that many, -1 automatic.
-
-[item.preffered_fire_mode]
-title = Preferred Fire Mode
-help = The fire mode the weapon starts in, as an index into fire_modes, the last when left out.
 
 [item.ammo_class]
 title = Ammunition
@@ -2052,11 +2048,11 @@ help = The least share of a bullet's hit that goes through armour it does not pi
 title = Sound Layer
 help = A sound that plays with the others of the section: snd_1_layer, snd_2_layer and so on.
 
-[model.color]
+[model.color_r2]
 title = Beam Colour
 help = The colour of the torch's beam, as r, g, b.
 
-[model.range]
+[model.range_r2]
 title = Beam Range
 unit = m
 help = How far the torch's beam reaches.

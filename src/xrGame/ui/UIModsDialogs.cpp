@@ -16,26 +16,6 @@ namespace
 {
 shared_str dialog_text(pcstr id) { return StringTable().translate(id); }
 
-CUIShape* dialog_shape(CUIXml& xml, pcstr path, CUIWindow* parent)
-{
-    auto* shape = xr_new<CUIShape>();
-    CUIXmlInit::InitWindow(xml, path, 0, shape);
-    UIShape::Read(xml, path, 0, shape->style);
-    shape->SetAutoDelete(true);
-    parent->AttachChild(shape);
-    return shape;
-}
-
-CUIShapeButton* dialog_button(CUIXml& xml, pcstr path, CUIWindow* parent)
-{
-    auto* button = xr_new<CUIShapeButton>();
-    CUIXmlInit::InitButton(xml, path, 0, button);
-    button->InitLooks(xml, path, 0);
-    button->SetAutoDelete(true);
-    parent->AttachChild(button);
-    return button;
-}
-
 // The edit boxes type Windows-1251; a review travels as UTF-8.
 xr_string dialog_utf8(pcstr text) { return PageToUtf8(text ? text : ""); }
 
@@ -58,15 +38,15 @@ CUIModsPrompt::CUIModsPrompt() : CUIDialogWnd(CUIModsPrompt::GetDebugType()) { m
 bool CUIModsPrompt::Init(CUIXml& xml)
 {
     CUIXmlInit::InitWindow(xml, "prompt", 0, this);
-    dialog_shape(xml, "prompt:shade", this);
-    m_shadow = dialog_shape(xml, "prompt:shadow", this);
-    m_frame = dialog_shape(xml, "prompt:frame", this);
+    UIHelper::CreateShape(xml, "prompt:shade", this);
+    m_shadow = UIHelper::CreateShape(xml, "prompt:shadow", this);
+    m_frame = UIHelper::CreateShape(xml, "prompt:frame", this);
     m_caption = UIHelper::CreateStatic(xml, "prompt:caption", this);
     m_text = UIHelper::CreateStatic(xml, "prompt:text", this);
-    m_inputBack = dialog_shape(xml, "prompt:input_back", this);
+    m_inputBack = UIHelper::CreateShape(xml, "prompt:input_back", this);
     m_input = UIHelper::CreateEditBox(xml, "prompt:input", this);
-    m_cancel = dialog_button(xml, "prompt:cancel", this);
-    m_accept = dialog_button(xml, "prompt:accept", this);
+    m_cancel = UIHelper::CreateShapeButton(xml, "prompt:cancel", this);
+    m_accept = UIHelper::CreateShapeButton(xml, "prompt:accept", this);
     std::copy(std::begin(m_accept->looks), std::end(m_accept->looks), m_acceptLooks);
     std::copy(std::begin(m_accept->textColors), std::end(m_accept->textColors), m_acceptText);
 
@@ -205,35 +185,35 @@ CUIModsReview::CUIModsReview() : CUIDialogWnd(CUIModsReview::GetDebugType()) { m
 bool CUIModsReview::Init(CUIXml& xml)
 {
     CUIXmlInit::InitWindow(xml, "review", 0, this);
-    dialog_shape(xml, "review:shade", this);
-    dialog_shape(xml, "review:shadow", this);
-    dialog_shape(xml, "review:frame", this);
+    UIHelper::CreateShape(xml, "review:shade", this);
+    UIHelper::CreateShape(xml, "review:shadow", this);
+    UIHelper::CreateShape(xml, "review:frame", this);
     m_caption = UIHelper::CreateStatic(xml, "review:caption", this);
     m_starsLabel = UIHelper::CreateStatic(xml, "review:stars_label", this);
     // five stars in a row from one template: the first one's place, then a step
     const float step = xml.ReadAttribFlt("review:star", 0, "step", 24.f);
     for (u32 star = 0; star != 5; ++star)
     {
-        m_stars[star] = dialog_button(xml, "review:star", this);
+        m_stars[star] = UIHelper::CreateShapeButton(xml, "review:star", this);
         Fvector2 position = m_stars[star]->GetWndPos();
         position.x += step * star;
         m_stars[star]->SetWndPos(position);
         Register(m_stars[star]);
     }
     UIHelper::CreateStatic(xml, "review:name_label", this);
-    dialog_shape(xml, "review:name_back", this);
+    UIHelper::CreateShape(xml, "review:name_back", this);
     m_name = UIHelper::CreateEditBox(xml, "review:name", this);
     UIHelper::CreateStatic(xml, "review:text_label", this);
-    dialog_shape(xml, "review:text_back", this);
+    UIHelper::CreateShape(xml, "review:text_back", this);
     m_text = UIHelper::CreateEditBox(xml, "review:text", this);
     m_counter = UIHelper::CreateStatic(xml, "review:counter", this);
     m_counterColor = m_counter->GetTextColor();
-    m_counterShortColor = UIShape::ParseColor(xml.ReadAttrib("review:counter", 0, "short", nullptr), m_counterColor);
+    m_counterShortColor = UIShape::ReadColor(xml, "review:counter", "short", m_counterColor);
     m_note = UIHelper::CreateStatic(xml, "review:note", this);
     m_status = UIHelper::CreateStatic(xml, "review:status", this);
-    m_errorColor = UIShape::ParseColor(xml.ReadAttrib("review:status", 0, "error", nullptr), 0xffdc645a);
-    m_cancel = dialog_button(xml, "review:cancel", this);
-    m_send = dialog_button(xml, "review:send", this);
+    m_errorColor = UIShape::ReadColor(xml, "review:status", "error", 0xffdc645a);
+    m_cancel = UIHelper::CreateShapeButton(xml, "review:cancel", this);
+    m_send = UIHelper::CreateShapeButton(xml, "review:send", this);
     m_name->SetNextFocusCapturer(m_text);
     m_text->SetNextFocusCapturer(m_name);
 

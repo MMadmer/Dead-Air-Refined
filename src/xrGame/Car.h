@@ -11,6 +11,7 @@
 
 #include "parts/object_kind.h"
 #include "seats/Seat.h"
+#include "seats/Turrets.h"
 #include "inventory_holder.h"
 #include "PHSkeleton.h"
 #include "DamagableItem.h"
@@ -27,7 +28,6 @@
 class CActor;
 class CInventory;
 class CSE_PHSkeleton;
-class CCarWeapon;
 // defs
 
 #ifdef DEBUG
@@ -38,7 +38,7 @@ class CCarWeapon;
 class CScriptEntityAction;
 class car_memory;
 
-class CCar : public WithParts<CEntity, Parts::Seats, Parts::Chassis>,
+class CCar : public WithParts<CEntity, Parts::Seats, Parts::Chassis, Parts::Turrets>,
              public CScriptEntity,
              public CPHUpdateObject,
              public SeatHost,
@@ -89,6 +89,7 @@ public:
     u16 m_driver_anim_type;
 
     bool b_exploded;
+    bool m_has_blast{}; // the model says how it explodes; without that a car that is destroyed stands there
 
     struct SWheel : public CDamagableHealthItem
     {
@@ -207,9 +208,7 @@ private:
     using inherited = CEntity;
 
 private:
-    CCarWeapon* m_car_weapon;
     bool m_carries{}; // somebody sits in it
-    bool m_trigger{}; // held by its gunner
 
     ////////////////////////////////////////////////////
     friend struct SWheel;
@@ -225,6 +224,8 @@ private:
     CCarLights m_lights;
 
     [[nodiscard]] Parts::Chassis& chassis() const { return *part<Parts::Chassis>(); }
+    // The first of its weapons, or null.
+    [[nodiscard]] TurretGun* turret() const { return part<Parts::Turrets>()->first(); }
 
 public:
     // The engine and the hand brake, for scripts.
@@ -237,6 +238,8 @@ public:
     float AntiGravityAccel();
     float GravityFactorImpulse();
     void ParseDefinitions();
+    // The user data of its model when that has the section, or null.
+    [[nodiscard]] CInifile* of_model(pcstr section) const;
     void CreateSkeleton(CSE_Abstract* po); // creates m_pPhysicsShell
     void Init();
 
@@ -303,8 +306,6 @@ public:
     void seat_taken(Seat& seat) override;
     void seat_left(Seat& seat, CEntityAlive& who) override;
     void operate(Seat& seat, const ControlIntent& intent) override;
-    bool gun(const Seat& seat, SeatGun& gun) const override;
-    bool gun_reaches(const Seat& seat, const Fvector& point) const override;
     bool goes_with_player() const override { return true; }
 
     bool is_Door(u16 id, xr_map<u16, SDoor>::iterator& i);
@@ -321,7 +322,6 @@ public:
     void UpdateCL() override;
 
     void shedule_Update(u32 dt) override;
-    void renderable_Drawn() override;
     bool bfAssignMovement(CScriptEntityAction* tpEntityAction) override;
     bool bfAssignObject(CScriptEntityAction* tpEntityAction) override;
 
@@ -336,9 +336,6 @@ public:
     void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos) override{};
     void ResetScriptData(void* P = nullptr) override;
 
-    void Action(u16 id, u32 flags) override;
-    void SetParam(int id, Fvector2 val) override;
-    void SetParam(int id, Fvector val) override;
     bool HasWeapon();
     bool WpnCanHit();
     float FireDirDiff();
@@ -374,13 +371,12 @@ protected:
 public:
     CCar();
     ~CCar() override;
-    bool AlwaysTheCrow() override;
 
 public:
     CEntity* cast_entity() override { return this; }
 private:
-    IC void fill_exhaust_vector(LPCSTR S, xr_vector<SExhaust>& exhausts);
-    IC void fill_doors_map(LPCSTR S, xr_map<u16, SDoor>& doors);
+    // The bones a key of its description lists.
+    [[nodiscard]] xr_vector<u16> bones_of(pcstr key) const;
 
     // Inventory for the car
     CInventory* inventory;

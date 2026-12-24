@@ -15,6 +15,7 @@
 #include "Inventory.h"
 #include "inventory_item.h"
 #include "InventoryOwner.h"
+#include "save_bytes.h"
 #include "Weapon.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
@@ -915,23 +916,6 @@ struct Record
 // Session registry (2.11): every NPC rolled this session or restored from AIT1, online or offline.
 xr_flat_hash_map<u16, Record> g_table;
 
-template <typename T>
-void write_le(xr_vector<u8>& out, T value)
-{
-    for (size_t index = 0; index < sizeof(T); ++index)
-        out.push_back(u8(value >> (index * 8)));
-}
-
-template <typename T>
-T read_le(const u8*& cursor)
-{
-    T value = 0;
-    for (size_t index = 0; index < sizeof(T); ++index)
-        value |= T(cursor[index]) << (index * 8);
-    cursor += sizeof(T);
-    return value;
-}
-
 u64 splitmix64(u64 value)
 {
     value += 0x9E3779B97F4A7C15ull;
@@ -1025,13 +1009,14 @@ bool save(xr_vector<u8>& payload)
 
     std::ranges::sort(ids);
     payload.reserve(count_size + ids.size() * record_size);
-    write_le<u32>(payload, u32(ids.size()));
+    SaveBytes::Writer out(payload);
+    out.write(u32(ids.size()));
     for (const u16 id : ids)
     {
         const auto& record = g_table[id];
-        write_le<u16>(payload, id);
-        write_le<u32>(payload, record.section_crc);
-        write_le<u8>(payload, record.flags);
+        out.write(id);
+        out.write(record.section_crc);
+        out.write(record.flags);
     }
     return true;
 }
@@ -1040,8 +1025,8 @@ bool stage(const xr_vector<u8>& payload)
 {
     if (payload.size() < count_size)
         return false;
-    const u8* cursor = payload.data();
-    const u32 count = read_le<u32>(cursor);
+    SaveBytes::Reader in(payload);
+    const u32 count = in.read<u32>();
     if (count > max_records || payload.size() != count_size + size_t(count) * record_size)
         return false;
 
@@ -1056,9 +1041,7 @@ bool stage(const xr_vector<u8>& payload)
     for (u32 index = 0; index < count; ++index)
     {
         Staged staged;
-        staged.id = read_le<u16>(cursor);
-        staged.record.section_crc = read_le<u32>(cursor);
-        staged.record.flags = read_le<u8>(cursor);
+        in.read(staged.id, staged.record.section_crc, staged.record.flags);
         if (staged.id == u16(-1) || !(staged.record.flags & flag_rolled) || (staged.record.flags & ~known_flags))
         {
             ++skipped;

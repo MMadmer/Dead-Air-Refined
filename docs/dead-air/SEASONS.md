@@ -12,7 +12,7 @@ picks. Two layers make up the look of a day:
   as stock models, terrain, the grass atlas, maps, ...) that the renderer prefers over the base textures. They are latched per texture category and change
   only at safe points, because a switch reloads textures.
 
-The legacy DA 1.0 season float (`environment_season`, Lua `level.get_season_k`/`set_season_k`, the
+The legacy DA 1.0 season float (Lua `level.get_season_k`/`set_season_k`, the
 `SEA1` save chunk) is a separate thing kept for mod compatibility; nothing here reads or writes it.
 
 ## Choosing

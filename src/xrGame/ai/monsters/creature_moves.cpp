@@ -110,7 +110,7 @@ bool CreatureMoves::read_jump(std::string_view what, std::string_view words, xr_
     else if (what == "up_at"sv)
     {
         jump.up_at = flt_max;
-        if (!off && !RowText::number_of(words, jump.up_at))
+        if (!off && !Net::ReadNumber(words, jump.up_at))
         {
             mistake = "a height in metres is wanted";
             return false;
@@ -138,7 +138,7 @@ bool CreatureMoves::read_turn_jump(std::string_view name, std::string_view words
         motion_and_then(RowText::next(words, ','), turn.right, turn.right_then);
 
         float degrees;
-        if (turn.right.empty() || !RowText::number_of(RowText::next(words, ','), degrees))
+        if (turn.right.empty() || !Net::ReadNumber(RowText::next(words, ','), degrees))
         {
             mistake = "a jump with a turn is a motion to the left, one to the right and the degrees it turns by";
             return false;
@@ -199,12 +199,12 @@ bool CreatureMoves::read_threat(std::string_view words, xr_string& mistake)
     if (words != RowText::off)
     {
         read.motion._set(RowText::next(words, ','));
-        if (read.motion.empty() || !RowText::number_of(RowText::next(words, ','), read.tells_at))
+        if (read.motion.empty() || !Net::ReadNumber(RowText::next(words, ','), read.tells_at))
         {
             mistake = "a threat is a motion and the seconds until it tells";
             return false;
         }
-        if (!words.empty() && (!RowText::number_of(words, read.chance) || read.chance < 0 || read.chance > 100))
+        if (!words.empty() && (!Net::ReadNumber(words, read.chance) || read.chance < 0 || read.chance > 100))
         {
             mistake = RowText::sentence("the chance is given in percent, not \"", words, "\"");
             return false;

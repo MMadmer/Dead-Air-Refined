@@ -14,8 +14,7 @@ they replace, their species and communities, their bends - and what both wear: t
 wind, the seasons, the flowers and the fruits.
 
 The Vulkan renderer draws these models. Until 1.7.0 the DirectX renderers grew their bushes at level load from
-architecture keys of the same data file (`da_shrub_gen.{h,cpp}`; this document as of 1.6.9 in the repository's
-history).
+architecture keys of the same data file (this document as of 1.6.9 in the repository's history).
 
 Data: `configs/dead_air_x64_shrubs.ltx` (written by `tools/shrubs/make_shrubs.py`, the generated tables in
 `SHRUB_DATA.md`); the season day `D`: `SEASONS.md`. The models are made by `tools/trees/speedtree/shrub_habits.py`

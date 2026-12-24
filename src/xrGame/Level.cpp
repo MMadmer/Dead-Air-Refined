@@ -275,9 +275,6 @@ void CLevel::OnViewed()
         Device.fTimeDeltaReal * 1000.f, Device.GetStats().RenderTotal.result);
 }
 
-// lua_gcstep stays accepted (user.ltx carries it, scripts may set it) but forces no step any more: the collector paces
-// itself (CScriptEngine::pace_garbage_collector), and the saved 100 would bring back the step it replaced.
-int psLUA_GCSTEP = 100;
 int psLUA_GCTIMEOUT = 1000;
 
 u32 ps_lua_gc_method = 1;

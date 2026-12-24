@@ -21,7 +21,6 @@ namespace
 {
 using Value = LuaValue;
 using assetline::Lists;
-using assetline::Lower;
 using assetline::Names;
 using assetline::NumberText;
 using assetline::PlainName;
@@ -51,7 +50,7 @@ bool rows_of(const Value& a, const char* key, const xr_vector<Value>*& out)
 xr_string section_of(const Value& row, const char* key)
 {
     const Value* v = row.type == Value::Table ? row.get(key) : nullptr;
-    const xr_string name = v && v->type == Value::String ? Lower(v->s) : xr_string();
+    const xr_string name = v && v->type == Value::String ? xr_lowered(v->s) : xr_string();
     return PlainName(name) ? name : xr_string();
 }
 
@@ -63,7 +62,7 @@ bool plan_trade(const Value& a, TablePlan& p, xr_string& why)
         why = "a trader file names the trader: trader";
         return false;
     }
-    const xr_string name = Lower(trader->s);
+    const xr_string name = xr_lowered(trader->s);
     const bool path = name.size() > 4 && name.compare(name.size() - 4, 4, ".ltx") == 0;
     const xr_string file = ConfigPath(path ? name : "misc\\trade\\" + name + ".ltx");
     if (file.empty() || file.find(':') != xr_string::npos || !PlainValue(file))
@@ -102,7 +101,7 @@ bool plan_trade(const Value& a, TablePlan& p, xr_string& why)
         const xr_string line = NumberText(count ? count->n : 1.0) + ", " + NumberText(chance ? chance->n : 1.0);
         for (const xr_string& s : supplies)
         {
-            const xr_string section = Lower(s);
+            const xr_string section = xr_lowered(s);
             if (!PlainName(section))
             {
                 why = "stock.supplies names a section no config can hold";
@@ -169,7 +168,7 @@ bool plan_loot(const Value& a, TablePlan& p, xr_string& why)
             }
             for (size_t i = 0; i < by->keys.size(); ++i)
             {
-                const xr_string who = Lower(by->keys[i]);
+                const xr_string who = xr_lowered(by->keys[i]);
                 if (!PlainName(who) || by->vals[i].type != Value::Number)
                 {
                     why = "drops.by is { <community or community_rank> = chance }";
@@ -212,7 +211,7 @@ bool plan_recipes(const Value& a, TablePlan& p, xr_string& why)
         r.count = count ? int(count->n) : 1;
         for (xr_string& part : r.parts)
         {
-            part = Lower(part);
+            part = xr_lowered(part);
             if (!PlainName(part))
             {
                 why = "a part of a recipe names a section no config can hold";

@@ -39,6 +39,12 @@ void CEnvironment::load()
     Publish();
 }
 
+void CEnvironment::LoadLevel(const shared_str& level)
+{
+    weather.LoadLevel(level);
+    water.LoadProfiles(level);
+}
+
 void CEnvironment::unload()
 {
     weather.Unload();

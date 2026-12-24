@@ -82,7 +82,7 @@ bool read_condition(std::string_view text, Condition& condition, xr_string& mist
         mistake = sentence("\"", name, "\" takes no value");
         return false;
     case Takes::number:
-        if (number_of(rest, condition.value))
+        if (Net::ReadNumber(rest, condition.value))
             return true;
         mistake = sentence("\"", name, "\" takes a number");
         return false;
@@ -109,7 +109,7 @@ bool read(const Row& row, Skill& skill, xr_string& mistake)
     skill.name = row.name;
 
     std::string_view rest = row.words ? row.words : "";
-    if (!number_of(next(rest, ','), skill.priority))
+    if (!Net::ReadNumber(next(rest, ','), skill.priority))
     {
         mistake = "a row begins with its priority, a whole number";
         return false;

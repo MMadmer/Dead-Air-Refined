@@ -56,7 +56,7 @@ public:
     }
     void number(uint64_t number) { value = Digest(&number, sizeof(number), value); }
 
-    uint64_t value = kDigestSeed;
+    uint64_t value = xr_fnv64_start;
 };
 
 // All that changes the result beside the sources and what a permutation says itself.
@@ -163,14 +163,6 @@ void Append(std::vector<uint8_t>& out, const T& value)
     out.insert(out.end(), bytes, bytes + sizeof(value));
 }
 } // namespace
-
-uint64_t Digest(const void* data, size_t size, uint64_t seed)
-{
-    uint64_t digest = seed;
-    for (const auto *byte = static_cast<const uint8_t*>(data), *end = byte + size; byte != end; ++byte)
-        digest = (digest ^ *byte) * 0x100000001B3ull;
-    return digest;
-}
 
 std::string SourcePath(std::string_view path)
 {

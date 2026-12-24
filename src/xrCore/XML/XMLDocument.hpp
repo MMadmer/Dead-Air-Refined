@@ -70,17 +70,11 @@ public:
     size_t GetNodesNum(pcstr path, const size_t index, pcstr tag_name) const;
     size_t GetNodesNum(CONST_XML_NODE node, pcstr tag_name, bool includingComments = true) const;
 
-    //проверка того, что аттрибуты у тегов уникальны
-    //(если не NULL, то уникальность нарушена и возврашается имя
-    //повторяющегося атрибута)
-    pcstr CheckUniqueAttrib(CONST_XML_NODE start_node, pcstr tag_name, pcstr attrib_name);
-
     //переместиться по XML дереву
     //путь задается в форме PARENT:CHILD:CHIDLS_CHILD
     // node_index - номер, если узлов с одним именем несколько
     XML_NODE NavigateToNode(pcstr path, const size_t node_index = 0) const;
     XML_NODE NavigateToNode(CONST_XML_NODE start_node, pcstr path, const size_t node_index = 0) const;
-    XML_NODE NavigateToNodeWithAttribute(pcstr tag_name, pcstr attrib_name, pcstr attrib_value) const;
 
     void SetLocalRoot(XML_NODE pLocalRoot) { m_pLocalRoot = pLocalRoot; }
     XML_NODE GetLocalRoot() const { return m_pLocalRoot; }
@@ -101,9 +95,6 @@ protected:
     XML_NODE m_root{};
     XML_NODE m_pLocalRoot{};
     bool m_bIgnoreMissingEndTagError{};
-
-    //буфферный вектор для проверки уникальность аттрибутов
-    xr_vector<shared_str> m_AttribValues;
 
 public:
     virtual shared_str correct_file_name(pcstr path, pcstr fn) { return fn; }

@@ -7,14 +7,13 @@
 #include "Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
-#include "CarWeapon.h"
 #include "Common/world/ControlIntent.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "entity_alive.h"
 #include "seats/SeatDrive.h"
-#include "seats/SeatGunner.h"
-#include "xrEngine/CameraBase.h"
+
+#include <cmath>
 
 // Who sits in the car, how he gets in and out, and what his controls reach.
 
@@ -28,7 +27,7 @@ constexpr u16 driver_motions = 3;
 void CCar::describe_seat(SeatDef& seat, const u16 index) const
 {
     IKinematics* const model = PKinematics(Visual());
-    CInifile& said = *model->LL_UserData();
+    const VehicleText& said = chassis().text();
 
     seat.placed = true;
     seat.hands_in_view = true;
@@ -36,13 +35,18 @@ void CCar::describe_seat(SeatDef& seat, const u16 index) const
     seat.cameras[SeatDef::First] = "car_firsteye_cam";
     seat.cameras[SeatDef::Chase] = "car_look_cam";
     seat.cameras[SeatDef::Free] = "car_free_cam";
-    seat.camera_pos = said.r_fvector3("car_definition", "camera_pos");
+    // Of a car that does not say it: over the middle, where the windows of a cabin are.
+    const Fbox& box = BoundingBox();
+    Fvector cabin = Fvector().add(box.vMin, box.vMax).mul(0.5f);
+    cabin.y = std::lerp(box.vMin.y, box.vMax.y, 0.75f);
+    seat.camera_pos = said.read("camera_pos", cabin);
     if (index)
         return;
 
     seat.role = SeatRole::Driver;
-    seat.shown = said.line_exist("car_definition", "driver_place");
-    seat.bone = seat.shown ? said.r_string("car_definition", "driver_place") : model->LL_BoneName_dbg(model->LL_GetBoneRoot());
+    const pcstr place = said.read<pcstr>("driver_place", nullptr);
+    seat.shown = place;
+    seat.bone = place ? place : model->LL_BoneName_dbg(model->LL_GetBoneRoot());
 
     string64 name;
     for (u16 i = 0; i < driver_motions; ++i)
@@ -188,9 +192,6 @@ void CCar::seat_taken(Seat& seat)
     if (!m_carries)
         shell.change_contact_rules([](SPHContactRules& rules) { rules.actor_obstacles = true; });
     m_carries = true;
-
-    if (seat.def().role == SeatRole::Gunner)
-        Action(CCarWeapon::eWpnActivate, 1);
 }
 
 void CCar::seat_left(Seat& seat, CEntityAlive& who)
@@ -204,50 +205,16 @@ void CCar::seat_left(Seat& seat, CEntityAlive& who)
 
     if (seat.def().role == SeatRole::Driver && !who.cast_actor())
         m_lights.TurnOffHeadLights();
-
-    if (seat.def().role == SeatRole::Gunner)
-    {
-        m_trigger = false;
-        Action(CCarWeapon::eWpnActivate, 0);
-    }
 }
 
 void CCar::operate(Seat& seat, const ControlIntent& intent)
 {
     SeatHost::operate(seat, intent);
-    switch (seat.def().role)
-    {
-    case SeatRole::Driver:
-        if (intent.is_pressed(ControlIntent::Lights))
-            m_lights.SwitchHeadLights();
-        // An NPC sets off with the doors shut.
-        if (intent.throttle > 0.f && !seat.occupant()->cast_actor())
-            shut_doors();
-        break;
-    case SeatRole::Gunner:
-    {
-        const Fvector way = seat.camera().pose.forward();
-        SetParam(CCarWeapon::eWpnDesiredDir, Fvector2{way.getH(), way.getP()});
-        if (const bool trigger = intent.is_held(ControlIntent::Fire); trigger != m_trigger)
-        {
-            m_trigger = trigger;
-            Action(CCarWeapon::eWpnFire, trigger);
-        }
-        break;
-    }
-    case SeatRole::Passenger: break;
-    }
-}
-
-bool CCar::gun(const Seat& seat, SeatGun& gun) const
-{
-    if (!m_car_weapon || seat.def().role != SeatRole::Gunner)
-        return false;
-    gun = m_car_weapon->seat_gun(seat.camera().pose.forward());
-    return true;
-}
-
-bool CCar::gun_reaches(const Seat& /*seat*/, const Fvector& point) const
-{
-    return m_car_weapon && m_car_weapon->can_reach(point);
+    if (seat.def().role != SeatRole::Driver)
+        return;
+    if (intent.is_pressed(ControlIntent::Lights))
+        m_lights.SwitchHeadLights();
+    // An NPC sets off with the doors shut.
+    if (intent.throttle > 0.f && !seat.occupant()->cast_actor())
+        shut_doors();
 }

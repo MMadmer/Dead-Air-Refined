@@ -51,7 +51,4 @@ public:
     virtual void transfer(Fmatrix& mXform, fvfVertexOut* vDest, u32 C, u16* iDest, u32 iOffset, float du, float dv);
     virtual ~CDetail();
 };
-
-// FNV-1a 64 of the content keys (DetailModel.cpp, DetailManager.cpp; tools/seasons/gen_season_data.py).
-u64 detail_key_fnv(const void* data, size_t size, u64 hash);
 } // namespace xray::render

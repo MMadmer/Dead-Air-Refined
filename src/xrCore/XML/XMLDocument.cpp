@@ -230,15 +230,6 @@ XML_NODE XMLDocument::NavigateToNode(pcstr path, const size_t node_index) const
     return NavigateToNode(GetLocalRoot() ? GetLocalRoot() : GetRoot(), path, node_index);
 }
 
-XML_NODE XMLDocument::NavigateToNodeWithAttribute(pcstr tag_name, pcstr attrib_name, pcstr attrib_value) const
-{
-    const XML_NODE root = GetLocalRoot() ? GetLocalRoot() : GetRoot();
-    for (XML_NODE node = root ? root->FirstChild(tag_name) : nullptr; node; node = node->NextSibling(tag_name))
-        if (0 == xr_strcmp(ReadAttrib(node, attrib_name, ""), attrib_value))
-            return node;
-    return nullptr;
-}
-
 pcstr XMLDocument::Read(pcstr path, const size_t index, pcstr default_str_val) const
 {
     CONST_XML_NODE node = NavigateToNode(path, index);
@@ -468,21 +459,5 @@ XML_NODE XMLDocument::SearchForAttribute(
         start_node = start_node->NextSibling(tag_name);
     }
 
-    return nullptr;
-}
-
-pcstr XMLDocument::CheckUniqueAttrib(CONST_XML_NODE start_node, pcstr tag_name, pcstr attrib_name)
-{
-    m_AttribValues.clear();
-    for (CONST_XML_NODE node = start_node ? start_node->FirstChild(tag_name) : nullptr; node;
-         node = node->NextSibling(tag_name))
-    {
-        const pcstr value = ReadAttrib(node, attrib_name, nullptr);
-        if (std::ranges::contains(m_AttribValues, shared_str{ value }))
-            return value;
-        m_AttribValues.emplace_back(value);
-    }
-
-    m_AttribValues.clear();
     return nullptr;
 }

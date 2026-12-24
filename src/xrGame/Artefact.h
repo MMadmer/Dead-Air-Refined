@@ -75,7 +75,6 @@ public:
     void ActivateArtefact();
     bool IsActivated() const { return !!m_activation; }
 
-    bool CanBeInvisible() const;
     void SwitchVisibility(bool seen);
     void FollowByPath(LPCSTR path_name, int start_idx, Fvector magic_force);
 

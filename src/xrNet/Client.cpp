@@ -2,26 +2,14 @@
 // Released under the MIT licence, see License.txt
 
 #include "Client.h"
+#include "Text.h"
 
 #include <algorithm>
-#include <charconv>
 #include <condition_variable>
 #include <mutex>
 
 namespace
 {
-bool same_name(std::string_view a, std::string_view b)
-{
-    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
-    return std::ranges::equal(a, b, {}, lower, lower);
-}
-
-bool number(std::string_view text, std::uint64_t& out)
-{
-    const auto [end, failure] = std::from_chars(text.data(), text.data() + text.size(), out);
-    return failure == std::errc{} && end == text.data() + text.size();
-}
-
 // `Content-Range: bytes <start>-<end>/<total>`. A server that answers from another offset, or about a resource of another length,
 // answers about another file.
 bool content_range(std::string_view value, std::uint64_t& start, std::uint64_t& total)
@@ -31,8 +19,8 @@ bool content_range(std::string_view value, std::uint64_t& start, std::uint64_t& 
     value.remove_prefix(6);
     const std::size_t dash = value.find('-');
     const std::size_t slash = value.find('/');
-    return dash < slash && slash != std::string_view::npos && number(value.substr(0, dash), start) &&
-        number(value.substr(slash + 1), total);
+    return dash < slash && slash != std::string_view::npos && Net::ReadNumber(value.substr(0, dash), start) &&
+        Net::ReadNumber(value.substr(slash + 1), total);
 }
 
 // A header is one line: whatever a value was made of, it adds no other.
@@ -84,7 +72,7 @@ const char* Net::Describe(Failure failure)
 std::string_view Net::Response::Header(std::string_view name) const
 {
     for (const Net::Header& header : headers)
-        if (same_name(header.name, name))
+        if (Net::SameWord(header.name, name))
             return header.value;
     return {};
 }
@@ -92,7 +80,7 @@ std::string_view Net::Response::Header(std::string_view name) const
 std::uint64_t Net::Response::ContentLength() const
 {
     std::uint64_t length = 0;
-    return number(Header("Content-Length"), length) ? length : 0;
+    return Net::ReadNumber(Header("Content-Length"), length) ? length : 0;
 }
 
 Net::Client::Client(ClientOptions options) : Client(std::move(options), nullptr) {}

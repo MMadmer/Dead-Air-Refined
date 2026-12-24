@@ -204,12 +204,6 @@ SenseState* state_of(const CAI_Stalker& npc)
     return state && !state->dead ? state->sense : nullptr;
 }
 
-int community_of(const CAI_Stalker& npc)
-{
-    const NpcState* state = npc.da_ai();
-    return state ? state->community : -1;
-}
-
 // An estimate already placed where the NPC believes it (no further random offset), on the level graph.
 Estimate estimate_at(const CAI_Stalker& npc, const CGameObject* target, const Fvector& position, float err,
     Source source, float confidence)

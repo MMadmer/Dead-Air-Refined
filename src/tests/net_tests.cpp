@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-// The network module without a network: addresses, encodings, hashes, signatures, JSON, and what the client makes of a server that
-// breaks off, forgets or refuses.
+// The network module without a network: addresses, encodings, texts, hashes, signatures, JSON, and what the client makes
+// of a server that breaks off, forgets or refuses.
 
 #include "net_server.h"
 
@@ -11,6 +11,7 @@
 #include "xrNet/Encoding.h"
 #include "xrNet/Hash.h"
 #include "xrNet/Json.h"
+#include "xrNet/Text.h"
 
 #include <algorithm>
 #include <charconv>
@@ -89,6 +90,24 @@ TEST(net, bytes_as_text)
     CHECK(Net::DecodeBase64Url("YT8-fv8=", back) && std::ranges::equal(back, bytes));
     CHECK(!Net::DecodeBase64Url("YT8+fv8", back) && !Net::DecodeBase64Url("YT8-fv9", back) && !Net::DecodeBase64Url("Y", back));
     CHECK(Net::EncodeForm("a b&\xd0\x9f-_.~") == "a%20b%26%D0%9F-_.~");
+}
+
+TEST(net, the_small_parts_of_a_text)
+{
+    CHECK(Net::Trim("\t a b \r") == "a b" && Net::Trim(" \t\r").empty() && Net::Trim("").empty());
+    // a second line is seen by whoever does not call a line break a blank
+    CHECK(Net::Trim(" a\n") == "a\n" && Net::Trim(" a\n", " \n") == "a");
+
+    CHECK(Net::Lowered("AZ@[\xC0\xDF") == "az@[\xC0\xDF");
+    CHECK(Net::SameWord("Content-Length", "content-lengtH") && !Net::SameWord("a", "ab") && !Net::SameWord("\xC0", "\xE0"));
+
+    std::uint64_t number = 7;
+    for (const std::string_view none : {"", " 1", "1 ", "+1", "-1", "0x1", "1.5", "18446744073709551616"})
+        CHECK(!Net::ReadNumber(none, number) && number == 7, "%.*s", static_cast<int>(none.size()), none.data());
+    CHECK(Net::ReadNumber("18446744073709551615", number) && number == 18446744073709551615u);
+    int signed_number = 0;
+    float fraction = 0.f;
+    CHECK(Net::ReadNumber("-12", signed_number) && signed_number == -12 && Net::ReadNumber("0.25", fraction) && fraction == 0.25f);
 }
 
 TEST(net, sha256_of_known_messages)

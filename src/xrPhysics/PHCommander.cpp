@@ -191,11 +191,6 @@ PHCALL_I CPHCommander::find_call(CPHReqComparerV* cmp_condition, CPHReqComparerV
     return std::find_if(m_calls.begin(), m_calls.end(), SFEqualPred(cmp_condition, cmp_action));
 }
 
-bool CPHCommander::has_call(CPHReqComparerV* cmp_condition, CPHReqComparerV* cmp_action)
-{
-    return find_call(cmp_condition, cmp_action) != m_calls.end();
-}
-
 void CPHCommander::remove_call(CPHReqComparerV* cmp_condition, CPHReqComparerV* cmp_action)
 {
     m_calls.erase(
