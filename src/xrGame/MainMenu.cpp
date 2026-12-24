@@ -500,7 +500,7 @@ void CMainMenu::ChooseScreen()
     choice = XmsScreens::Choose(g_pGameLevel ? XMS::ScreenPause : XMS::ScreenMenu, g_pGameLevel ? g_pGameLevel->name().c_str() : nullptr);
     g_ui_backdrop_replaced = choice.module != nullptr;
     Msg("* [screens] %s: %s.%s, %u track(s)%s", g_pGameLevel ? "pause" : "menu", choice.module ? choice.module->id.c_str() : "game",
-        choice.screen ? choice.screen->id.c_str() : "own", u32(choice.tracks.size()), choice.in_order ? ", in order" : "");
+        choice.screen ? choice.screen->id.c_str() : "own", u32(choice.music.tracks.size()), choice.music.in_order ? ", in order" : "");
     if (!choice.module)
     {
         XmsMenuWorld::Hide();

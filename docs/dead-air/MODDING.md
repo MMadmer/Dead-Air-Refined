@@ -4672,8 +4672,14 @@ reads is no day: such a screen is never shown, and the log names what it could n
 - A `music` list, `playlists`, `none` or `video` of the chosen screen is honoured unless a module holds the music
   with `only`.
 - `only` with no tracks for the surface is silence.
+- A loading screen nobody has music for leaves the menu's music playing until the level is there; `none`, `video` and
+  `only` with no tracks are silence.
 - A surface's music is the tracks whose `play` names it and the playlists whose `play` names it. It plays in order
   only while every playlist in it says `order = list` and no track joins it on its own; otherwise it is shuffled.
+
+One list of music plays at a time. A surface that asks for the list that plays already lets it go on; another list takes
+over by a short crossfade. A track of a list begins at the moment the one before it ends, and a track that repeats has no
+seam, so a pause between them is silence in the file.
 
 **Order across runs.** Every list of music - a surface's, a screen's own, a playlist on the radio - plays its tracks
 as the player hears them across runs of the game: shuffled, no track plays again before every other track of the

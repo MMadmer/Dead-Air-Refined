@@ -1,0 +1,102 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#pragma once
+
+#include "SoundFrame.h"
+#include "SoundStream.h"
+
+class SoundCache;
+class SoundEffects;
+
+// A voice: one source of OpenAL that plays one sound, from the decoded sample of a short one or from a stream. It
+// never begins or ends with a step in the wave: what is cut off fades out, what comes in halfway fades in. Of the
+// mixer's thread alone.
+class SoundVoice final : Noncopyable
+{
+public:
+    static constexpr float FADE = .03f; // seconds
+
+    // What is the same for every voice at the moment.
+    struct Tick
+    {
+        float dt{};
+        ALint64SOFT clock{}; // of the device
+        float volume{ 1.f };
+        float rolloff{ 1.f };
+        bool effects{};
+    };
+
+    SoundVoice(SoundCache& cache, SoundEffects& effects) : m_cache(cache), m_effects(effects) {}
+
+    bool create();
+    void destroy();
+
+    [[nodiscard]] u32 id() const { return m_state.id; }
+    [[nodiscard]] ALuint source() const { return m_source; }
+
+    // `due`: when it is to begin by the device's clock, 0 for as soon as its samples are there.
+    void start(const SoundVoiceState& state, ALint64SOFT due = 0);
+    void tell(const SoundVoiceState& state) { m_state = state; }
+    // Fades out and is free then.
+    void leave(float seconds = FADE);
+    // Fades back in unless it is free already.
+    void stay() { m_leaving = false; }
+    // The sound is over for the game: what the device has not played of it yet is still heard.
+    void finish();
+    // Is free at once.
+    void cut();
+
+    // Its first samples are there, and all it lacks is to be started.
+    [[nodiscard]] bool prepare();
+    [[nodiscard]] ALint64SOFT due() const { return m_due; }
+    void started(double now);
+
+    // Once a tick; false when it is free again.
+    [[nodiscard]] bool update(const Tick& tick);
+
+    [[nodiscard]] bool sounding() const { return m_sounding && !m_silent && !m_paused; }
+    // Changes from tick to tick, or waits for its samples.
+    [[nodiscard]] bool restless() const { return !m_sounding || (m_fade < 1.f && !m_paused); }
+    [[nodiscard]] bool leaving() const { return m_leaving; }
+    // How much of it there is still to be heard while it fades, 0 to 1.
+    [[nodiscard]] float fade() const { return m_fade; }
+    // For how long the sound has stood still although the game believes it goes on, in seconds since its start.
+    [[nodiscard]] float stood() const { return m_stood; }
+    // The stream it plays from, none while it plays a sample.
+    [[nodiscard]] SoundStream* stream() { return m_streamed ? &m_stream : nullptr; }
+
+private:
+    SoundCache& m_cache;
+    SoundEffects& m_effects;
+
+    ALuint m_source{};
+    SoundStream m_stream;
+    SoundVoiceState m_state;
+    CSoundRender_Source* m_sampled{}; // whose sample plays
+    double m_begins{};
+    ALint64SOFT m_due{};
+    float m_fade{ 1.f };
+    float m_fade_time{ FADE };
+    float m_stood{};
+
+    bool m_streamed{};
+    bool m_sounding{}; // the source runs, or would if there were samples
+    bool m_silent{};   // there are none
+    bool m_leaving{};
+    bool m_finishing{};
+    bool m_paused{};
+    bool m_pans{}; // the mixer takes one channel as two, balanced between them
+
+    // What the source was told last.
+    struct Parameters
+    {
+        Fvector position{};
+        float min_distance{}, max_distance{}, rolloff{};
+        float gain{}, pitch{}, pan{};
+        int occlusion{};
+        bool relative{}, direct{}, room{};
+    } m_told;
+
+    void set_parameters(const Tick& tick);
+};

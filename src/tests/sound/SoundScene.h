@@ -8,6 +8,7 @@
 #include "SoundMeter.h"
 
 class CInifile;
+class CSound_stats;
 
 namespace sound_check
 {
@@ -22,6 +23,8 @@ void use_sounds_of(const char* folder);
 
 // `output` overrides the scene's own when it is not empty: headphones, stereo, quad, 5.1 or 7.1.
 bool play(const char* scene, Recording& recording, Cost& cost, const std::string& output = {});
+// The same scene on the system's device and in its own time, mixed by the thread that mixes the game.
+bool listen(const char* scene, CSound_stats& stats);
 // What the scene expects of the recording and does not find, a line each.
 std::vector<std::string> unmet(const char* scene, const Recording& recording, const Measurement& measurement);
 } // namespace sound_check
