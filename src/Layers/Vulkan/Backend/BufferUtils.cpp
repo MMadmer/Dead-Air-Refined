@@ -296,7 +296,7 @@ void IndexStagingBuffer::CreateInPool(GeometryPool& pool, const u16* indices, u3
     if (allowReadBack)
     {
         m_HostBuffer = xr_alloc<u8>(m_Size);
-        CopyMemory(m_HostBuffer, indices, m_Size);
+        memcpy(m_HostBuffer, indices, m_Size);
     }
     m_Place = pool.take_indices(indices, count);
     m_DeviceBuffer = GeometryPool::buffer(m_Place);

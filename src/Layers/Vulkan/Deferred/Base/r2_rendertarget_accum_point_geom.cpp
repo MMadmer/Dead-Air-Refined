@@ -13,7 +13,7 @@ void CRenderTarget::accum_point_geom_create()
 
         g_accum_point_vb.Create(vCount * vSize);
         u8* pData = static_cast<u8*>(g_accum_point_vb.Map());
-        CopyMemory(pData, du_sphere_vertices, vCount * vSize);
+        memcpy(pData, du_sphere_vertices, vCount * vSize);
         g_accum_point_vb.Unmap(true); // upload vertex data
     }
 
@@ -23,7 +23,7 @@ void CRenderTarget::accum_point_geom_create()
 
         g_accum_point_ib.Create(iCount * 2);
         u8* pData = static_cast<u8*>(g_accum_point_ib.Map());
-        CopyMemory(pData, du_sphere_faces, iCount * 2);
+        memcpy(pData, du_sphere_faces, iCount * 2);
         g_accum_point_ib.Unmap(true); // upload index data
     }
 }

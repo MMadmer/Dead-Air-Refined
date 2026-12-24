@@ -575,7 +575,7 @@ public:
         const VkCommandBuffer cmd = setup();
         if (!alloc(setupArena, VkDeviceSize(rowBytes) * rows, 16, s))
             return false;
-        CopyMemory(s.data, pixels, size_t(rowBytes) * rows);
+        memcpy(s.data, pixels, size_t(rowBytes) * rows);
         VkBufferImageCopy region{};
         region.bufferOffset = s.offset;
         region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
@@ -701,7 +701,7 @@ public:
                 if (levels && make_texture(width, height, format, levels, out, opaque) &&
                     alloc(setupArena, offset - first, 16, s))
                 {
-                    CopyMemory(s.data, data + first, offset - first);
+                    memcpy(s.data, data + first, offset - first);
                     for (u32 i = 0; i < levels; ++i)
                         regions[i].bufferOffset += s.offset;
                     record_upload(cmd, out, s.buffer, regions, levels);
@@ -820,7 +820,7 @@ class VideoSource final : public Source, public IMFMediaEngineNotify
                 std::lock_guard guard(m_lock);
                 m_pixels.resize(size_t(w) * h * 4);
                 for (u32 y = 0; y < h; ++y)
-                    CopyMemory(m_pixels.data() + size_t(y) * w * 4, pixels + size_t(y) * stride, size_t(w) * 4);
+                    memcpy(m_pixels.data() + size_t(y) * w * 4, pixels + size_t(y) * stride, size_t(w) * 4);
                 m_w = w;
                 m_h = h;
                 m_fresh = true;
@@ -922,7 +922,7 @@ public:
                 !m_gpu.make_texture(m_w, m_h, VK_FORMAT_B8G8R8A8_UNORM, 1, m_frame, true))
                 return nullptr;
             if (u8* to = m_gpu.stream(m_frame, m_w, m_h, m_w))
-                CopyMemory(to, m_pixels.data(), m_pixels.size());
+                memcpy(to, m_pixels.data(), m_pixels.size());
         }
         return m_frame ? &m_frame : nullptr;
     }
@@ -952,7 +952,7 @@ public:
     {
         if (m_frame.view && m_gif->Update(time))
             if (u8* to = m_gpu.stream(m_frame, m_gif->Width(), m_gif->Height(), m_gif->Width()))
-                CopyMemory(to, m_gif->Pixels(), size_t(m_gif->Width()) * m_gif->Height() * 4);
+                memcpy(to, m_gif->Pixels(), size_t(m_gif->Width()) * m_gif->Height() * 4);
         return m_frame ? &m_frame : nullptr;
     }
 };
@@ -1030,7 +1030,7 @@ struct Program
     {
         for (const Var& var : vars)
             if (var.name == name && var.offset < globalsData.size())
-                CopyMemory(&globalsData[var.offset], &v, std::min<size_t>({ size_t(var.size), sizeof(v), globalsData.size() - var.offset }));
+                memcpy(&globalsData[var.offset], &v, std::min<size_t>({ size_t(var.size), sizeof(v), globalsData.size() - var.offset }));
     }
 };
 
@@ -1867,7 +1867,7 @@ private:
                 if (!m_gpu.alloc(*m_gpu.frameArena, slot.size, m_gpu.uniformAlign, s))
                     return;
                 if (slot.role == Program::Role::Globals)
-                    CopyMemory(s.data, p->globalsData.data(), std::min<size_t>(slot.size, p->globalsData.size()));
+                    memcpy(s.data, p->globalsData.data(), std::min<size_t>(slot.size, p->globalsData.size()));
                 else
                     memset(s.data, 0, slot.size);
                 buffers[n] = { s.buffer, s.offset, slot.size };

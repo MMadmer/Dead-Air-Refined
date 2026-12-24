@@ -496,7 +496,7 @@ public:
         cmd_list.o_hemi = 0.75f * LT.get_hemi();
         cmd_list.o_sun = 0.75f * LT.get_sun();
         cmd_list.o_wet = LT.get_wet();
-        CopyMemory(cmd_list.o_hemi_cube, LT.get_hemi_cube(), CROS_impl::NUM_FACES * sizeof(float));
+        memcpy(cmd_list.o_hemi_cube, LT.get_hemi_cube(), CROS_impl::NUM_FACES * sizeof(float));
     }
 
 public:

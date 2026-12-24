@@ -1127,7 +1127,7 @@ bool piece_parse_geom(PieceGeom& geom, bool fast, CRender::PieceTables& tables, 
     {
         VertexElement dcl[gvk::MAX_DECL_LENGTH + 1]{};
         const size_t avail = std::min<size_t>(decl_bytes, size_t(vb->elapsed()));
-        CopyMemory(dcl, vb->pointer(), avail);
+        memcpy(dcl, vb->pointer(), avail);
         const u32 length = GetDeclLength(dcl);
         if (length == 0 || (length + 1) * sizeof(VertexElement) > avail)
         {
@@ -1649,7 +1649,7 @@ IReader* CRender::PieceTextureRead(pcstr path) const
     if (!xms_read_physical(path, bytes))
         return nullptr;
     u8* data = xr_alloc<u8>(bytes.size());
-    CopyMemory(data, bytes.data(), bytes.size());
+    memcpy(data, bytes.data(), bytes.size());
     return xr_new<PieceFileReader>(data, bytes.size());
 }
 

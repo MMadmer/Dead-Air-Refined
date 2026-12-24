@@ -1654,7 +1654,7 @@ public:
             I.placement = pi;
             const Fmatrix& m = P.xf;
             const float rows[3][4] = {{m.i.x, m.j.x, m.k.x, m.c.x}, {m.i.y, m.j.y, m.k.y, m.c.y}, {m.i.z, m.j.z, m.k.z, m.c.z}};
-            CopyMemory(I.row, rows, sizeof(rows));
+            memcpy(I.row, rows, sizeof(rows));
             const float sc = std::cbrt(std::abs(det3(m)));
             I.scale = sc;
             I.hemi = P.hemi;

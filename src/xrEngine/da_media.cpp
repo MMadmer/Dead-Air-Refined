@@ -256,7 +256,7 @@ public:
     HRESULT STDMETHODCALLTYPE Read(void* pv, ULONG cb, ULONG* read) override
     {
         const u64 n = std::min<u64>(cb, m_pos < m_size ? m_size - m_pos : 0);
-        CopyMemory(pv, m_data + m_pos, size_t(n));
+        memcpy(pv, m_data + m_pos, size_t(n));
         m_pos += n;
         if (read)
             *read = ULONG(n);
@@ -395,7 +395,7 @@ class GifSource final : public CDaMediaSource
                     u8* dst = &m_canvas[(size_t(f.top + y) * m_width + f.left) * 4];
                     for (u32 x = 0; x < rw; ++x, src += 4, dst += 4)
                         if (src[3])
-                            CopyMemory(dst, src, 4);
+                            memcpy(dst, src, 4);
                 }
             }
         }

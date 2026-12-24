@@ -255,7 +255,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 
         u32  i_offset;
         u16* pib = RImplementation.Index.Lock(sizeof(accum_direct::facetable) / sizeof(u16), i_offset);
-        CopyMemory(pib, &accum_direct::facetable, sizeof(accum_direct::facetable));
+        memcpy(pib, &accum_direct::facetable, sizeof(accum_direct::facetable));
         RImplementation.Index.Unlock(sizeof(accum_direct::facetable) / sizeof(u16));
 
         // corners

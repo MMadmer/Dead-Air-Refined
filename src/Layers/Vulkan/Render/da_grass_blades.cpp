@@ -980,7 +980,7 @@ bool make_buffer(GpuBuffer& b, u32 bytes, UINT bind, UINT misc, const void* init
     if (init)
     {
         padded.assign(desc.ByteWidth, 0);
-        CopyMemory(padded.data(), init, bytes);
+        memcpy(padded.data(), init, bytes);
         data.pSysMem = padded.data();
     }
     if (FAILED(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
@@ -1130,10 +1130,10 @@ bool create_geometry()
     const u32 verts = 32 * 43;
     const xr_vector<float> zero(verts, 0.f);
     g.vb.Create(verts * sizeof(float));
-    CopyMemory(g.vb.Map(), zero.data(), verts * sizeof(float));
+    memcpy(g.vb.Map(), zero.data(), verts * sizeof(float));
     g.vb.Unmap(true);
     g.ib.Create(indices.size() * sizeof(u16));
-    CopyMemory(g.ib.Map(), indices.data(), indices.size() * sizeof(u16));
+    memcpy(g.ib.Map(), indices.data(), indices.size() * sizeof(u16));
     g.ib.Unmap(true);
     g.geom.create(decl, g.vb, g.ib);
     return bool(g.geom);
@@ -1552,11 +1552,11 @@ void fill_community(u32 c, Fvector4* r)
     for (u32 i = 0; i < C.count; ++i)
         words[i >> 2] |= u32(C.species[i]) << ((i & 3) * 8);
     words[2] = C.forbs;
-    CopyMemory(&words[3], &dense_max, sizeof(float));
-    CopyMemory(&r[3], words, sizeof(words));
+    memcpy(&words[3], &dense_max, sizeof(float));
+    memcpy(&r[3], words, sizeof(words));
     r[4].set(C.litter, C.litter_h[0], C.litter_h[1], C.litter_w);
     r[5].set(C.forb_patch, std::clamp(C.cover, 0.f, 1.f), sum_s, sum_a);
-    CopyMemory(&r[6], forb_ids, sizeof(forb_ids));
+    memcpy(&r[6], forb_ids, sizeof(forb_ids));
     for (u32 i = 0; i < 4; ++i)
     {
         r[7 + i].set(scattered[4 * i], scattered[4 * i + 1], scattered[4 * i + 2], scattered[4 * i + 3]);
@@ -1578,7 +1578,7 @@ void fill_tables(float day, float day_prev, float height, float grass_visible)
     u32 ids[dm_max_objects]{};
     for (u32 i = 0; i < dm_max_objects; ++i)
         ids[i] = g.id_profile[i];
-    CopyMemory(&g.tables[kTabIds], ids, sizeof(ids));
+    memcpy(&g.tables[kTabIds], ids, sizeof(ids));
 }
 
 // The canopy colour of species p at the day (linear): its live, thatch and dead shares.
