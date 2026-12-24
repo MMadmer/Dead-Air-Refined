@@ -391,20 +391,20 @@ save made by a stranger is trusted no further than the original game trusts one.
 ## Capture and commit
 
 A save is one moment of the world. It is taken at the start of a frame, whole, and no frame passes between two of its
-parts. The online objects bring their server objects up to date: with their states (`CLevel::StatesToServer`: places,
-health, the rounds of a box), which go once a second otherwise, with what the creatures said in their last run, and with
-what a save keeps of them (`CLevel::ClientSave`). An entity whose object is still to be made is written as it is. Then
-the scripts answer for `.scoc`, the objects of the simulation and its registries are written, and the extension's records
-are collected. What asks for a save out of the middle of a frame (the console, a script) gets it at the start of the next
-one.
+parts. The online objects bring their server objects up to date: with what the creatures said in their last run and the
+states of all objects (`CLevel::StatesToServer`: places, health, the rounds of a box), which go once a second otherwise,
+and with what a save keeps of them (`CLevel::ClientSave`). An entity whose object is still to be made is written as it
+is. Then the scripts answer for `.scoc`, the objects of the simulation and its registries are written, and the
+extension's records are collected. What asks for a save out of the middle of a frame (the console, a script) gets it at
+the start of the next one.
 
 - **The objects** (`ALifeObjectSnapshot`) are written by all threads at once, each object by its own C++ class, while
   the Lua machine rests. An object whose `STATE_Write` or `can_save` a script really overrides, and one that is a
   module's or carries a module's data, follows on the game thread in the order of the save. A Lua override that only
   forwards to the C++ class is none (`ScriptMethod`, `LUA_RUNTIME.md`). `.scop` holds the bytes that one thread writing
   one object after another makes. The suites of `GrizzlyTests` hold all of it: `world_records` the bytes of the objects
-  to the released engine's, `saved_objects` the records and components of `.scov`, `save_script` the storage of the
-  scripts, `script_method` what is called an override.
+  to the released engine's, `saved_objects` the records and components of `.scov`, `lua` the storage of the scripts,
+  `script_method` what is called an override.
 - **What is copied by the writer**: the order of the objects' records, the loaded save's unknown chunks (an immutable
   shared list) and the edits of a voxel terrain (an immutable field) are taken by reference and turned into bytes on the
   background writer, with the compression, the container's merge, the checksums, the files and the commit.
