@@ -11,6 +11,7 @@
 #include "MainMenu.h"
 #include "da_opt_bench.h"
 #include "debris.h"
+#include "level_air.h"
 #include "light_fixture.h"
 #include "movers.h"
 #include "mt_config.h"
@@ -121,6 +122,7 @@ constexpr System game_systems[]{
     {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},
 
     {"paths", Phase::End, [] { paths.deliver(Device.dwTimeGlobal); }, Data::Clock | Data::Objects, Data::Minds},
+    {"air", Phase::End, &LevelAir::update, Data::Objects, Data::Minds, "paths"},
     {"scripts' memory", Phase::End, &run_script_memory, Data::Clock, rules | Data::Picture},
     {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},
 };

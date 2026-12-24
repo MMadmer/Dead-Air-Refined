@@ -265,14 +265,14 @@ saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for
-flight, a graph of surfaces for crawlers, clearances for vehicles - answer the same queries with the same tickets and
-hand out `MotionTarget`s. **A flyer, a crawler and a driver are combinations of these parts**, described by a section.
+flight, a graph of surfaces for crawlers, clearances for vehicles - are asked by the same agents with the same tickets and
+answer with the same paths. **A flyer, a crawler and a driver are combinations of these parts**, described by a section.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 
 - `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by, how many nodes it may
   see - with the nodes of the way. The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph;
-  another space is another class, and what asks does not change.
+  another space with nodes is another class, and what asks does not change. The air has none and is asked otherwise (below).
 - `Nav::Profile` is what a creature is to the ways: its space and the kinds of links it goes by (`nav_links` of its
   section; none unless it says so).
 - `Nav::Service` holds the questions (`GameFrame::paths`). A creature has one `Nav::Agent` for each thing it asks for: it
@@ -291,6 +291,27 @@ hand out `MotionTarget`s. **A flyer, a crawler and a driver are combinations of 
 `CGroundRoute` puts these together for what walks: the nodes from the ground's space, the line over them from
 `CDetailPathBuilder`, both on the worker, both taken at once. The goal is read when the way is asked for, the wish when
 the work begins; what a script changes in them after that leaves the answer not actual, and the creature asks again.
+
+**The air** of a level (`Nav::AirSpace`) is a sparse tree of voxels, for a body of one size: a voxel is solid when the body
+in its middle touches something. It is made of columns of 64 voxels a side, from the ground to over the level's top, each
+with its tree of cubes of 64 children (`Nav::AirColumn`).
+
+- A voxel is 1 m, half of that on a level under 300 m, and larger for a large body, never more than its radius or half its
+  height. What lies below the lowest solid voxel is solid; round the level and over it the air is free.
+- A column is made when somebody first looks there: `LevelAir` (`src/xrGame/level_air.*`) takes what was asked for at the end
+  of the frame to the loaders' lane, where the level's collision is read, and adopts it on the game thread. A level nobody
+  flies over costs nothing, and nothing is kept on the disk. What a body flies through is what lets one through, water
+  and the walls of the player alone excepted. Where the ground changes, the columns there are made anew; until then they
+  are what they were.
+- `Nav::AirSearch` finds a way from cube to cube by the straightest line the air allows (Lazy Theta*), draws it tight and
+  rounds it for the body's turn. It works in slices and waits for the air it does not know. An end without room for the
+  body - a place on the ground - is reached from the nearest place that has it.
+- `Nav::aim_along` says where to steer to keep to a line, `Nav::evade` how to pass the others in the air. The body turns and
+  speeds up as it always did.
+
+`CFlightRoute` puts these together for what flies: the helicopter and the crows. While nothing stands between a flyer and
+its goal, while its way is not found yet and where there is none, it flies straight at the goal. The goal, the speeds and
+what scripts are told stay the flyer's own; nothing of a route is saved.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a

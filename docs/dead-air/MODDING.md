@@ -2628,7 +2628,9 @@ metres wide at the end). A `strength` of 1 lays the grass down and blows at 6 m/
 the script's own that tells its sources apart: a source that is not said for 0.15 s dies down. The game's
 own: every explosion; an anomaly of a section with `blowout_wind`, which draws the air in while it winds up
 (the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
-(`rotor_radius` of its section, 8.6 m by itself, 0 for none).
+(`rotor_radius` of its section, 8.6 m by itself, 0 for none). The same radius is the room a helicopter keeps to walls and
+to others in the air when it goes round what stands between it and the place it was sent to; with 0 it is half the width
+of its model.
 
 There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
 air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as

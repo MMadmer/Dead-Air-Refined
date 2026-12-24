@@ -58,6 +58,12 @@ float SHeliMovementState::GetAngSpeedHeading(float speed)
     // HeadingSpK*speed+HeadingSpB; old veersion
 }
 
+float SHeliMovementState::GetTurnRadius(const float speed)
+{
+    const float turn = GetAngSpeedHeading(speed);
+    return turn > EPS ? speed / turn : 0.f;
+}
+
 void SHeliMovementState::Update()
 {
     switch (type)
@@ -150,35 +156,6 @@ bool SHeliMovementState::AlreadyOnPoint()
     return res;
 }
 
-void SHeliMovementState::getPathAltitude(Fvector& point, float base_altitude)
-{
-    Fbox boundingVolume = Level().ObjectSpace.GetBoundingVolume();
-    Fvector boundSize;
-    boundingVolume.getsize(boundSize);
-
-    collide::rq_result cR;
-    Fvector down_dir;
-    down_dir.set(0.0f, -1.0f, 0.0f);
-
-    point.y = boundingVolume.vMax.y + EPS_L;
-    VERIFY(_valid(point));
-
-    Level().ObjectSpace.RayPick(point, down_dir, boundSize.y + 1.0f, collide::rqtStatic, cR, nullptr);
-
-    point.y = point.y - cR.range;
-
-    if (point.y + base_altitude < boundingVolume.vMax.y)
-        point.y += base_altitude;
-    else
-        point.y = boundingVolume.vMax.y - EPS_L;
-
-    VERIFY(_valid(point));
-
-    float minY = boundingVolume.vMin.y; //+(m_boundingVolume.vMax.y-m_boundingVolume.vMin.y)*m_heli->m_data.m_alt_korridor;
-    float maxY = boundingVolume.vMax.y + base_altitude;
-    clamp(point.y, minY, maxY);
-    VERIFY(_valid(point));
-}
 void SHeliMovementState::SetDestPosition(Fvector* pos)
 {
     desiredPoint = *pos;

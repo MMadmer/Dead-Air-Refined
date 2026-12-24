@@ -162,7 +162,7 @@ triangle whose chunk changed or left stays readable for 2.5 s; what keeps triang
 `MODEL::terrain_serial()`, as the physics does. The chunks' borders share their vertices, and a ray through one always hits.
 
 Where the ground changed, bodies, debris and cartridge cases that lay on it and creatures that stood on it are woken and
-find their place again.
+find their place again, and the air above it is made anew for those who fly (ENGINE_ARCHITECTURE.md, "The air").
 
 ## The AI map
 

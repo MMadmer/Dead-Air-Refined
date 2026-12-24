@@ -431,6 +431,8 @@ target_sources(xrGame PRIVATE
     fire_disp_controller.h
     flare.cpp
     flare.h
+    flight_route.cpp
+    flight_route.h
     FoodItem.cpp
     FoodItem.h
     FryupZone.cpp
@@ -600,6 +602,8 @@ target_sources(xrGame PRIVATE
     Level_Bullet_Manager.cpp
     Level_bullet_manager_firetrace.cpp
     Level_Bullet_Manager.h
+    level_air.cpp
+    level_air.h
     level_changer.cpp
     level_changer.h
     Level.cpp
