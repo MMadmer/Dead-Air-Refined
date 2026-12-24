@@ -130,11 +130,12 @@ bool SoundDevice::open_context()
 
     const bool complete = load(m_device, m_defer, "alDeferUpdatesSOFT") &&
         load(m_device, m_process, "alProcessUpdatesSOFT") && load(m_device, m_reopen, "alcReopenDeviceSOFT") &&
-        load(m_device, m_set_thread_context, "alcSetThreadContext") && alcIsExtensionPresent(m_device, "ALC_EXT_EFX") &&
+        load(m_device, m_get_clock, "alcGetInteger64vSOFT") && load(m_device, m_play_at, "alSourcePlayAtTimeSOFT") &&
+        load(m_device, m_get_offset, "alGetSourcedvSOFT") && alcIsExtensionPresent(m_device, "ALC_EXT_EFX") &&
         alIsExtensionPresent("AL_EXT_FLOAT32") && alIsExtensionPresent("AL_SOFT_direct_channels_remix");
     if (!complete)
     {
-        Msg("! SOUND: %s %s is no OpenAL Soft 1.21 or later", alGetString(AL_RENDERER), alGetString(AL_VERSION));
+        Msg("! SOUND: %s %s is no OpenAL Soft 1.23 or later", alGetString(AL_RENDERER), alGetString(AL_VERSION));
         close();
         return false;
     }
@@ -149,7 +150,6 @@ bool SoundDevice::open_context()
 
 void SoundDevice::close()
 {
-    m_job.wait();
     if (m_event_callback)
         m_event_callback(nullptr, nullptr);
     m_event_callback = nullptr;
@@ -213,20 +213,15 @@ bool SoundDevice::reopen(pcstr name, pcstr what)
 
 void SoundDevice::choose(pcstr name, Headphones headphones)
 {
-    VERIFY(!busy());
     m_headphones = headphones;
-    m_name = name;
-    m_job.start([this] {
-        if (system_name() == m_name)
-            m_name.clear();
-        if (m_name.empty() || !reopen(m_name.c_str(), "the output has changed"))
-            reopen(nullptr, m_name.empty() ? "the output has changed" : "the chosen device cannot be opened");
-    });
+    m_name = system_name() == name ? "" : name;
+    if (m_name.empty() || !reopen(m_name.c_str(), "the output has changed"))
+        reopen(nullptr, m_name.empty() ? "the output has changed" : "the chosen device cannot be opened");
 }
 
 bool SoundDevice::take_names(xr_vector<xr_string>& names)
 {
-    if (busy() || !m_names_changed)
+    if (!m_names_changed)
         return false;
     m_names_changed = false;
     names = std::move(m_names);
@@ -259,8 +254,6 @@ void SoundDevice::follow(bool lost)
 
 void SoundDevice::update(double now)
 {
-    if (busy())
-        return;
     bool lost = false;
     if (m_reports_loss && now >= m_next_check)
     {
@@ -270,24 +263,21 @@ void SoundDevice::update(double now)
         lost = !connected;
     }
     if (lost || m_device_added || m_default_changed)
-        m_job.start([this, lost] { follow(lost); });
+        follow(lost);
 }
 
 void SoundDevice::render(float* samples, u32 frames) { m_render(m_device, samples, ALCsizei(frames)); }
 
-ALCcontext* SoundDevice::open_thread_context() const
+ALint64SOFT SoundDevice::clock() const
 {
-    ALCcontext* context = alcCreateContext(m_device, nullptr);
-    if (context && !m_set_thread_context(context))
-    {
-        alcDestroyContext(context);
-        context = nullptr;
-    }
-    return context;
+    ALCint64SOFT time = 0;
+    m_get_clock(m_device, ALC_DEVICE_CLOCK_SOFT, 1, &time);
+    return time;
 }
 
-void SoundDevice::close_thread_context(ALCcontext* context) const
+ALint64SOFT SoundDevice::end_of(ALuint source, double seconds) const
 {
-    m_set_thread_context(nullptr);
-    alcDestroyContext(context);
+    ALdouble offset[2]{}; // in the queue, and when
+    m_get_offset(source, AL_SEC_OFFSET_CLOCK_SOFT, offset);
+    return ALint64SOFT((offset[1] + seconds - offset[0]) * 1e9);
 }

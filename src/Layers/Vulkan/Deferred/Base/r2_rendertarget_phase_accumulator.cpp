@@ -17,7 +17,6 @@ void CRenderTarget::phase_accumulator(CBackend& cmd_list)
 
         // clear
         u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
-        // dwLightMarkerID						= 5;					// start from 5, increment in 2 units
         reset_light_marker(cmd_list);
 
         //	Igor: AMD bug workaround. Should be fixed in 8.7 catalyst

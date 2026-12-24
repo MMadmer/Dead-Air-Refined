@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 
-
 #include "xrCore/Text/CodePage.h"
 #include "xrEngine/editor_helper.h"
 

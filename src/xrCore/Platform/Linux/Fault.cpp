@@ -19,7 +19,7 @@ namespace Platform
 {
 namespace
 {
-constexpr int kFaults[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE};
+constexpr int kFaults[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP};
 
 FaultHandlers s_handlers;
 
@@ -27,14 +27,17 @@ FaultHandlers s_handlers;
 constexpr size_t kReportStack = 256 * 1024;
 thread_local std::unique_ptr<u8[]> s_report_stack;
 
-// (SA_RESETHAND: when the handler returns, the instruction fails again and the system ends the program as it would have.)
-void faulted(int, siginfo_t* const info, void* const registers)
+// (SA_RESETHAND: when the handler returns, the instruction fails again and the system ends the program as it would have. A trap
+// is the one that has been executed: its signal is sent once more.)
+void faulted(const int signal, siginfo_t* const info, void* const registers)
 {
     static Fault fault;
     fault.info = *info;
     describe_thread(fault.thread, registers);
     if (s_handlers.fault)
         s_handlers.fault(fault);
+    if (signal == SIGTRAP)
+        raise(signal);
 }
 
 void aborted(int)
@@ -84,6 +87,11 @@ void looked_at(int, siginfo_t*, void* const registers)
     errno = error;
 }
 } // namespace
+
+Cause cause_of(const Fault& fault) noexcept
+{
+    return {static_cast<u32>(fault.info.si_signo), fault.info.si_signo == SIGTRAP};
+}
 
 void set_fault_handlers(const FaultHandlers* handlers)
 {

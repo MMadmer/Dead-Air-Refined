@@ -12,6 +12,13 @@ namespace Platform
 struct Fault;       // what failed, with the state of its thread
 struct ThreadState; // the registers of a thread
 
+struct Cause
+{
+    u32 code{};   // the system's number of it
+    bool asked{}; // the program stopped itself (DEBUG_BREAK), and has said why before
+};
+[[nodiscard]] Cause cause_of(const Fault& fault) noexcept;
+
 struct FaultHandlers
 {
     // A fault nobody caught, on the thread that made it. The program ends when it returns.

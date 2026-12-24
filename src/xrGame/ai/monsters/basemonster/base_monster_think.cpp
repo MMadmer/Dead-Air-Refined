@@ -2,7 +2,6 @@
 #include "base_monster.h"
 #include "ai/monsters/ai_monster_squad.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
-#include "xrEngine/profiler.h"
 #include "ai/monsters/state_manager.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "detail_path_manager.h"
@@ -12,8 +11,6 @@
 
 void CBaseMonster::Think()
 {
-    START_PROFILE("Base Monster/Think");
-
     if (!g_Alive() || getDestroy())
         return;
 
@@ -22,22 +19,14 @@ void CBaseMonster::Think()
     anim().ScheduledInit();
 
     // Обновить память
-    START_PROFILE("Base Monster/Think/Update Memory");
     UpdateMemory();
     update_enemy_accessible_and_at_home_info();
-    STOP_PROFILE;
 
     // Обновить сквад
-    START_PROFILE("Base Monster/Think/Update Squad");
     monster_squad().update(this);
-    STOP_PROFILE;
 
     // Запустить FSM
-    START_PROFILE("Base Monster/Think/FSM");
     update_fsm();
-    STOP_PROFILE;
-
-    STOP_PROFILE;
 }
 
 void CBaseMonster::update_fsm()
@@ -71,7 +60,7 @@ void CBaseMonster::post_fsm_update()
     if (is_state(state, eStateAttack) && control().path_builder().is_moving_on_path() &&
         control().path_builder().detail().try_get_direction(direction))
     {
-        Fvector const self_to_enemy = Fvector().sub(EnemyMan.get_enemy()->Position(), Position());
+        Fvector const self_to_enemy = Fvector().sub(EnemyMan.known_position(), Position());
         if (magnitude(self_to_enemy) > 3.f)
         {
             float dir_yaw = direction.getH();

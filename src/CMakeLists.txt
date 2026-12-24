@@ -4,7 +4,7 @@ if (WIN32)
 endif()
 
 # The modules that know no system but through xrCore/Platform are built on Linux too, with their tests.
-set(_modules xrCDB xrCore xrMaterialSystem)
+set(_modules xrAssets xrCDB xrCore xrMaterialSystem)
 foreach (_module IN LISTS _modules ITEMS xrContentSync xrVoxel)
     add_subdirectory(${_module})
 endforeach()

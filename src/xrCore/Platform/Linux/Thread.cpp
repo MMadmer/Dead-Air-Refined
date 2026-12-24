@@ -52,6 +52,13 @@ void set_thread_name(pcstr name)
     pthread_setname_np(pthread_self(), kept);
 }
 
+std::string thread_name()
+{
+    char name[16]{};
+    pthread_getname_np(pthread_self(), name, sizeof(name));
+    return name;
+}
+
 void set_thread_priority(const ThreadPriority priority)
 {
     // The system's levels go to a thread here, whatever POSIX says of a process. One above the usual needs a right the
@@ -140,8 +147,10 @@ Processors processors()
         if (!CPU_ISSET(i, &ours))
             continue;
         ++result.threads;
-        const std::pair core(told(i, "topology/physical_package_id"), told(i, "topology/core_id"));
-        cores.insert(core.second < 0 ? std::pair(-1l, long{i}) : core);
+        std::pair core(told(i, "topology/physical_package_id"), told(i, "topology/core_id"));
+        if (core.second < 0)
+            core = {-1, i};
+        cores.insert(core);
         const long clock = told(i, "cpufreq/cpuinfo_max_freq");
         // (The cores of one kind differ by a step or two of their best clocks.)
         if (clock > fastest + fastest / 10)

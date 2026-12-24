@@ -39,6 +39,9 @@ void debugger_print(pcstr text) noexcept;
 [[nodiscard]] u32 process_id() noexcept;
 // Waits for another program to end. True: it has ended, or there is none.
 bool wait_for_process(u32 id, u32 milliseconds);
+// Runs a command line through the system's interpreter, adds what it prints to `printed` and answers its exit code; -1 when it
+// could not start or did not end by itself.
+int run_command(const std::string& command, std::string& printed);
 // Ends the program where it stands: no destructor runs.
 [[noreturn]] void end_process(int code) noexcept;
 

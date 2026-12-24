@@ -107,8 +107,8 @@ const Item* weighted(const xr_vector<Item>& items)
 // a track a list holds twice - on its own and in a playlist - plays once a pass
 void add_track(XmsScreens::Choice& c, const TrackDecl& t)
 {
-    if (std::none_of(c.tracks.begin(), c.tracks.end(), [&](const XmsScreens::Track& x) { return x.name == t.name; }))
-        c.tracks.push_back({ t.name, t.weight, t.volume });
+    if (std::none_of(c.music.tracks.begin(), c.music.tracks.end(), [&](const SoundMusicTrack& x) { return x.name == t.name; }))
+        c.music.tracks.push_back({ t.name, t.weight, t.volume });
 }
 
 // A playlist's tracks join the list, which plays in order only while every playlist in it says so and no track
@@ -119,7 +119,7 @@ void add_playlist(XmsScreens::Choice& c, const ScreensRules& s, const PlaylistDe
         for (const TrackDecl& t : s.tracks)
             if (t.id == id)
                 add_track(c, t);
-    c.in_order = c.in_order && !p.shuffle;
+    c.music.in_order = c.music.in_order && !p.shuffle;
 }
 
 void music_for(XmsScreens::Choice& c, ScreenSurface surface)
@@ -127,35 +127,36 @@ void music_for(XmsScreens::Choice& c, ScreenSurface surface)
     static constexpr pcstr sides[ScreenSurfaceCount] = { "loading", "menu", "pause" };
     const u32 side = surface;
     c.game_music = surface != ScreenLoading;
-    c.tracks.clear();
-    c.in_order = true;
-    c.order_key = xr_string(sides[side]) + ":";
+    c.music.tracks.clear();
+    c.music.in_order = true;
+    c.music.order_key = xr_string(sides[side]) + ":";
     // what a module plays on the surface: its tracks that say so, shuffled, and its playlists that say so
     const auto surface_music = [&](const Module& m) {
-        const size_t before = c.tracks.size();
+        const size_t before = c.music.tracks.size();
         for (const TrackDecl& t : m.screens.tracks)
             if (t.play & (1u << surface))
             {
                 add_track(c, t);
-                c.in_order = false;
+                c.music.in_order = false;
             }
         for (const PlaylistDecl& p : m.screens.playlists)
             if (p.play & (1u << surface))
                 add_playlist(c, m.screens, p);
-        return c.tracks.size() > before;
+        return c.music.tracks.size() > before;
     };
     const auto done = [&] {
         // the game's own music has no order of a module's
-        if (c.game_music || c.tracks.empty())
-            c.in_order = false;
+        if (c.game_music || c.music.tracks.empty())
+            c.music.in_order = false;
     };
 
     const Module* only = claimant([&](const Module& m) { return m.screens.only_music[side]; });
     if (only)
     {
         c.game_music = false;
-        c.next_track = only->screens.next_track[side];
-        c.order_key += only->id;
+        c.music_claimed = true;
+        c.music.next_track = only->screens.next_track[side];
+        c.music.order_key += only->id;
         surface_music(*only);
         return done();
     }
@@ -167,9 +168,11 @@ void music_for(XmsScreens::Choice& c, ScreenSurface surface)
         {
         case ScreenDecl::MusicNone:
             c.game_music = false;
+            c.music_claimed = true;
             return done();
         case ScreenDecl::MusicVideo:
             c.game_music = false;
+            c.music_claimed = true;
             c.video_sound = true;
             return done();
         default: break;
@@ -178,15 +181,16 @@ void music_for(XmsScreens::Choice& c, ScreenSurface surface)
         if (d.music == ScreenDecl::MusicTracks || !d.playlists.empty())
         {
             c.game_music = false;
-            c.next_track = c.module->screens.next_track[side];
-            c.order_key += c.module->id + "." + d.id;
+            c.music_claimed = true;
+            c.music.next_track = c.module->screens.next_track[side];
+            c.music.order_key += c.module->id + "." + d.id;
             if (d.music == ScreenDecl::MusicTracks)
                 for (const xr_string& id : d.tracks)
                     for (const TrackDecl& t : c.module->screens.tracks)
                         if (t.id == id)
                         {
                             add_track(c, t);
-                            c.in_order = false;
+                            c.music.in_order = false;
                         }
             for (const xr_string& id : d.playlists)
                 for (const PlaylistDecl& p : c.module->screens.playlists)
@@ -196,10 +200,10 @@ void music_for(XmsScreens::Choice& c, ScreenSurface surface)
         }
     }
 
-    c.order_key += "*";
+    c.music.order_key += "*";
     for (const Module& m : Modules())
         if (!m.disabled && surface_music(m))
-            c.next_track |= m.screens.next_track[side];
+            c.music.next_track |= m.screens.next_track[side];
     done();
 }
 
@@ -404,7 +408,7 @@ void XmsScreens::Describe()
     {
         const Choice c = Choose(ScreenSurface(i), nullptr);
         Msg("* %s now: %s.%s, %u track(s)%s%s", names[i], c.module ? c.module->id.c_str() : "game", c.screen ? c.screen->id.c_str() : "own",
-            u32(c.tracks.size()), c.game_music ? " + the game's music" : "", c.video_sound ? " + the video's sound" : "");
+            u32(c.music.tracks.size()), c.game_music ? " + the game's music" : "", c.video_sound ? " + the video's sound" : "");
         if (!s_forced[i].empty())
             Msg("*   forced: %s", s_forced[i].c_str());
     }

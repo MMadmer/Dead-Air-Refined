@@ -19,6 +19,7 @@
 #include <poll.h>
 #include <pwd.h>
 #include <sys/syscall.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 // The linker's own: where the program begins and ends.
@@ -103,6 +104,18 @@ bool wait_for_process(const u32 id, const u32 milliseconds)
     } while (answer < 0 && errno == EINTR);
     close(process);
     return answer > 0;
+}
+
+int run_command(const std::string& command, std::string& printed)
+{
+    std::FILE* const pipe = popen((command + " 2>&1").c_str(), "re");
+    if (!pipe)
+        return -1;
+    char block[4096];
+    while (const size_t size = std::fread(block, 1, sizeof(block), pipe))
+        printed.append(block, size);
+    const int status = pclose(pipe);
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
 void end_process(const int code) noexcept { _exit(code); }

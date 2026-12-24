@@ -1,12 +1,9 @@
 #include "stdafx.h"
 
-
-#include "xrCore/Media/Image.hpp"
-#include "xrCore/Platform/System.h"
-#include "xrEngine/xrImage_Resampler.h"
-
 #include "Layers/Vulkan/Image/gvk_image.h"
 #include "Layers/Vulkan/Render/dxUIRender.h"
+#include "xrCore/Platform/File.h"
+#include "xrCore/Platform/System.h"
 
 #include <condition_variable>
 #include <deque>
@@ -15,346 +12,235 @@
 
 namespace xray::render
 {
-#define GAMESAVE_SIZE 128
-
 namespace
 {
 namespace img = gvk::image;
 
 // The image library's formats are the numbers of gvk::Format.
-inline img::Format to_image_format(gvk::Format format) { return static_cast<img::Format>(static_cast<u32>(format)); }
+img::Format to_image_format(gvk::Format format) { return static_cast<img::Format>(static_cast<u32>(format)); }
 
-// JPEG of a picture of any colour format. The encoder takes 8-bit colour; WIC converted any other format itself, a
-// float one from linear light, so a float picture goes to sRGB and the rest keep their values.
-img::Result encode_jpeg(const img::Image& image, const img::JpegOptions& options, std::vector<u8>& out)
+enum class PictureKind : u8
 {
-    const img::Result direct = img::write_jpeg(image.view(), options, out);
-    if (direct.status != img::Status::Unsupported)
-        return direct;
-    const bool floating = image.format == img::Format::R16G16B16A16_Float ||
-        image.format == img::Format::R32G32B32A32_Float || image.format == img::Format::R11G11B10_Float;
-    img::Image converted;
-    if (const img::Result result = img::convert_image(image.view(),
-            floating ? img::Format::R8G8B8A8_Unorm_Srgb : img::Format::R8G8B8A8_Unorm, converted);
-        !result)
-        return result;
-    return img::write_jpeg(converted.view(), options, out);
-}
-
-// The top level of a 2D texture read back at once (a multisampled one is resolved first).
-bool read_back_texture(gvk::Texture2D* sourceTexture, img::Image& out)
-{
-    gvk::Texture2DDesc sourceDescription;
-    sourceTexture->GetDesc(&sourceDescription);
-    gvk::Texture2DDesc stagingDescription = sourceDescription;
-    stagingDescription.MipLevels = 1;
-    stagingDescription.ArraySize = 1;
-    stagingDescription.SampleDesc.Count = 1;
-    stagingDescription.SampleDesc.Quality = 0;
-    stagingDescription.Usage = gvk::USAGE_STAGING;
-    stagingDescription.BindFlags = 0;
-    stagingDescription.CPUAccessFlags = gvk::CPU_ACCESS_READ;
-    stagingDescription.MiscFlags = 0;
-
-    gvk::Texture2D* staging = nullptr;
-    gvk::Texture2D* resolved = nullptr;
-    HRESULT result = HW.pDevice->CreateTexture2D(&stagingDescription, nullptr, &staging);
-    if (SUCCEEDED(result) && sourceDescription.SampleDesc.Count > 1)
-    {
-        gvk::Texture2DDesc resolvedDescription = stagingDescription;
-        resolvedDescription.Usage = gvk::USAGE_DEFAULT;
-        resolvedDescription.CPUAccessFlags = 0;
-        result = HW.pDevice->CreateTexture2D(&resolvedDescription, nullptr, &resolved);
-    }
-
-    bool copied = false;
-    if (SUCCEEDED(result))
-    {
-        gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
-        if (resolved)
-        {
-            context->ResolveSubresource(resolved, 0, sourceTexture, 0, sourceDescription.Format);
-            context->CopyResource(staging, resolved);
-        }
-        else
-            context->CopyResource(staging, sourceTexture);
-
-        gvk::MappedSubresource mapped;
-        if (SUCCEEDED(context->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
-        {
-            const img::ImageView view{ to_image_format(sourceDescription.Format), sourceDescription.Width,
-                sourceDescription.Height, mapped.RowPitch, static_cast<const u8*>(mapped.pData) };
-            copied = img::copy_image(view, out).ok();
-            context->Unmap(staging, 0);
-        }
-    }
-
-    _RELEASE(resolved);
-    _RELEASE(staging);
-    return copied;
-}
-
-struct GamesaveScreenshotJob
-{
-    img::Image image;
-    std::string name;
-    // Video-capture frames reuse the same async pipeline but save a full-size JPEG to an
-    // absolute path instead of the 128px BC1 gamesave thumbnail.
-    bool videoFrame{};
-    // A cine frame: near-lossless JPEG (quality 0.96, no chroma subsampling) for editing.
-    bool cine{};
+    Thumbnail, // of a save: DDS, 128 x 128, BC1
+    Photo,     // JPEG
+    Footage,   // JPEG for an editor of films: near-lossless, full chroma
+    Lossless,  // TGA
+    Square,    // a tile of a level's map or of a cube map: TGA, as wide as it is high
 };
 
-struct GamesaveGpuCapture
+img::Result encode(const img::ImageView& picture, PictureKind kind, std::vector<u8>& file)
 {
-    ~GamesaveGpuCapture()
+    switch (kind)
     {
-        _RELEASE(ready);
+    case PictureKind::Thumbnail:
+    {
+        constexpr u32 size = 128;
+        img::Image small, blocks;
+        if (const img::Result resized = img::resize_box(picture, size, size, small); !resized)
+            return resized;
+        if (const img::Result compressed = img::compress_bc1(small.view(), blocks); !compressed)
+            return compressed;
+        const img::DdsWriteInfo info{ blocks.format, img::Dimension::Tex2D, blocks.width, blocks.height };
+        return img::write_dds(info, { blocks.view() }, img::DdsHeaderStyle::LegacyOnly, file);
+    }
+    case PictureKind::Photo: return img::write_jpeg(picture, {}, file);
+    case PictureKind::Footage: return img::write_jpeg(picture, { 0.96f, true }, file);
+    case PictureKind::Lossless: return img::write_tga(picture, file);
+    case PictureKind::Square:
+    {
+        img::Image square;
+        if (const img::Result resized = img::resize_box(picture, picture.height, picture.height, square); !resized)
+            return resized;
+        return img::write_tga(square.view(), file);
+    }
+    }
+    NODEFAULT;
+}
+
+// A file whole or not at all; the picture of a save outlives a power cut like the save itself.
+void write_file(const std::string& path, PictureKind kind, const std::vector<u8>& bytes)
+{
+    const bool durable = kind == PictureKind::Thumbnail;
+    if (const std::error_code error = Platform::replace_file(path.c_str(), Platform::bytes_of(bytes), durable))
+        Msg("! '%s' is not written: %s", path.c_str(), Platform::error_text(error.value()).c_str());
+}
+
+struct Capture : Noncopyable
+{
+    ~Capture()
+    {
+        _RELEASE(copied);
         _RELEASE(staging);
     }
 
     gvk::Texture2D* staging{};
-    gvk::Query* ready{};
-    std::string name;
-    gvk::Format format{gvk::FORMAT_UNKNOWN};
-    u32 width{};
-    u32 height{};
-    bool videoFrame{};
-    bool cine{};
+    gvk::Query* copied{};
+    img::ImageView picture; // into the mapped staging texture, once the GPU has copied
+    std::string path;
+    PictureKind kind{};
 };
 
-class GamesaveScreenshotQueue
+// Pictures on their way to the disk. The GPU copies one between two frames, an encoder reads it straight out of the
+// mapped copy: the thread that draws touches no pixel and waits for neither. Only a recording makes it wait, once there
+// are too many pictures on their way (Limit): it may lose no frame.
+class ScreenshotQueue final : Noncopyable
 {
 public:
-    GamesaveScreenshotQueue() : worker(&GamesaveScreenshotQueue::run, this) {}
+    ScreenshotQueue() { SetEncoders(1); }
 
-    ~GamesaveScreenshotQueue()
+    ~ScreenshotQueue()
     {
+        Limit(0);
+        SetEncoders(0);
+    }
+
+    // Those over the count write what waits and are let go.
+    void SetEncoders(size_t count)
+    {
+        if (m_encoders.size() == count)
+            return;
         {
-            std::lock_guard lock(mutex);
-            stopping = true;
+            std::lock_guard lock(m_mutex);
+            m_encoders_wanted = count;
         }
-        condition.notify_all();
-        worker.join();
-        for (std::thread& extra : extraWorkers)
-            extra.join();
+        m_work.notify_all();
+        for (; m_encoders.size() > count; m_encoders.pop_back())
+            m_encoders.back().join();
+        while (m_encoders.size() < count)
+            m_encoders.emplace_back(&ScreenshotQueue::Encode, this, m_encoders.size());
     }
 
-    void enqueue(img::Image&& image, pcstr name, bool videoFrame = false, bool cine = false)
+    // The picture as it is now.
+    bool Take(gvk::Resource* source, PictureKind kind, pcstr path)
     {
-        {
-            std::lock_guard lock(mutex);
-            jobs.push_back({std::move(image), name, videoFrame, cine});
-        }
-        condition.notify_one();
-    }
-
-    // A cine capture encodes on several threads; the frame waits while too many frames are queued.
-    void ensure_workers(size_t count)
-    {
-        while (extraWorkers.size() + 1 < count)
-            extraWorkers.emplace_back(&GamesaveScreenshotQueue::run, this);
-    }
-
-    void wait_backlog(size_t most)
-    {
-        std::unique_lock lock(mutex);
-        drained.wait(lock, [&] { return jobs.size() + encoding <= most; });
-    }
-
-    bool enqueue_gpu_capture(gvk::Resource* source, pcstr name, bool videoFrame = false, bool cine = false)
-    {
-        gvk::Texture2D* sourceTexture = source->AsTexture2D();
-        if (!sourceTexture)
+        gvk::Texture2D* texture = source->AsTexture2D();
+        if (!texture)
             return false;
-        sourceTexture->AddRef();
 
-        gvk::Texture2DDesc sourceDescription;
-        sourceTexture->GetDesc(&sourceDescription);
+        gvk::Texture2DDesc desc;
+        texture->GetDesc(&desc);
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Usage = gvk::USAGE_STAGING;
+        desc.BindFlags = 0;
+        desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
+        desc.MiscFlags = 0;
 
-        auto capture = std::make_unique<GamesaveGpuCapture>();
-        capture->name = name;
-        capture->format = sourceDescription.Format;
-        capture->width = sourceDescription.Width;
-        capture->height = sourceDescription.Height;
-        capture->videoFrame = videoFrame;
-        capture->cine = cine;
+        auto capture = std::make_unique<Capture>();
+        capture->picture.format = to_image_format(desc.Format);
+        capture->picture.width = desc.Width;
+        capture->picture.height = desc.Height;
+        capture->path = path;
+        capture->kind = kind;
 
-        gvk::Texture2DDesc stagingDescription = sourceDescription;
-        stagingDescription.MipLevels = 1;
-        stagingDescription.ArraySize = 1;
-        stagingDescription.SampleDesc.Count = 1;
-        stagingDescription.SampleDesc.Quality = 0;
-        stagingDescription.Usage = gvk::USAGE_STAGING;
-        stagingDescription.BindFlags = 0;
-        stagingDescription.CPUAccessFlags = gvk::CPU_ACCESS_READ;
-        stagingDescription.MiscFlags = 0;
-
-        HRESULT result = HW.pDevice->CreateTexture2D(&stagingDescription, nullptr, &capture->staging);
-        gvk::Texture2D* resolvedTexture = nullptr;
-        if (SUCCEEDED(result) && sourceDescription.SampleDesc.Count > 1)
-        {
-            gvk::Texture2DDesc resolvedDescription = stagingDescription;
-            resolvedDescription.Usage = gvk::USAGE_DEFAULT;
-            resolvedDescription.CPUAccessFlags = 0;
-            result = HW.pDevice->CreateTexture2D(&resolvedDescription, nullptr, &resolvedTexture);
-        }
-
-        gvk::QueryDesc queryDescription{gvk::QUERY_EVENT, 0};
-        if (SUCCEEDED(result))
-            result = HW.pDevice->CreateQuery(&queryDescription, &capture->ready);
+        const gvk::QueryDesc event{ gvk::QUERY_EVENT, 0 };
+        if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &capture->staging)) ||
+            FAILED(HW.pDevice->CreateQuery(&event, &capture->copied)))
+            return false;
 
         gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
-        if (SUCCEEDED(result))
-        {
-            if (resolvedTexture)
-            {
-                context->ResolveSubresource(resolvedTexture, 0, sourceTexture, 0, sourceDescription.Format);
-                context->CopyResource(capture->staging, resolvedTexture);
-            }
-            else
-                context->CopyResource(capture->staging, sourceTexture);
-
-            // The event completes only after the staging copy reaches the GPU command stream.
-            context->End(capture->ready);
-            gpuCaptures.emplace_back(std::move(capture));
-        }
-
-        _RELEASE(resolvedTexture);
-        _RELEASE(sourceTexture);
-        return SUCCEEDED(result);
+        context->CopyResource(capture->staging, texture);
+        context->End(capture->copied);
+        m_copying.emplace_back(std::move(capture));
+        return true;
     }
 
-    void process_gpu_captures()
+    // Every frame: what the GPU has copied goes to the encoders, what they have written is let go.
+    void Update()
     {
-        if (gpuCaptures.empty())
-            return;
-
         gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
-        GamesaveGpuCapture& capture = *gpuCaptures.front();
-        const HRESULT state =
-            context->GetData(capture.ready, nullptr, 0, gvk::ASYNC_GETDATA_DONOTFLUSH);
-        if (state == S_FALSE)
-            return;
-        if (FAILED(state))
-        {
-            gpuCaptures.pop_front();
-            return;
-        }
+        while (!m_copying.empty() &&
+            context->GetData(m_copying.front()->copied, nullptr, 0, gvk::ASYNC_GETDATA_DONOTFLUSH) != S_FALSE)
+            HandOver(context);
 
-        complete_front_gpu_capture(context);
+        xr_vector<std::unique_ptr<Capture>> written;
+        std::lock_guard lock(m_mutex);
+        written.swap(m_written);
     }
 
-    void flush_gpu_captures()
+    // Waits until no more than so many pictures are on their way.
+    void Limit(size_t most)
     {
-        if (gpuCaptures.empty())
-            return;
-
-        gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
-        context->Flush();
-        while (!gpuCaptures.empty())
-            complete_front_gpu_capture(context);
+        if (m_copying.size() > most)
+        {
+            gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
+            context->Flush();
+            while (m_copying.size() > most)
+                HandOver(context);
+        }
+        const size_t with_encoders = most - m_copying.size();
+        std::unique_lock lock(m_mutex);
+        m_done.wait(lock, [&] { return m_copied.size() + m_encoding <= with_encoders; });
     }
 
 private:
-    void complete_front_gpu_capture(gvk::Context* context)
+    void HandOver(gvk::Context* context)
     {
-        GamesaveGpuCapture& capture = *gpuCaptures.front();
+        std::unique_ptr<Capture> capture = std::move(m_copying.front());
+        m_copying.pop_front();
 
         gvk::MappedSubresource mapped;
-        if (FAILED(context->Map(capture.staging, 0, gvk::MAP_READ, 0, &mapped)))
+        if (FAILED(context->Map(capture->staging, 0, gvk::MAP_READ, 0, &mapped)))
         {
-            gpuCaptures.pop_front();
+            Msg("! '%s' is not written: the picture cannot be read back", capture->path.c_str());
             return;
         }
-
-        img::Image image;
-        const img::ImageView view{ to_image_format(capture.format), capture.width, capture.height, mapped.RowPitch,
-            static_cast<const u8*>(mapped.pData) };
-        const bool copied = img::copy_image(view, image).ok();
-        context->Unmap(capture.staging, 0);
-
-        if (copied)
-            enqueue(std::move(image), capture.name.c_str(), capture.videoFrame, capture.cine);
-        gpuCaptures.pop_front();
-    }
-
-    static void write_file(const GamesaveScreenshotJob& job, const std::vector<u8>& bytes, const bool durable)
-    {
-        if (const std::error_code error = Platform::replace_file(job.name.c_str(), Platform::bytes_of(bytes), durable))
-            Msg("! '%s' is not written: %s", job.name.c_str(), Platform::error_text(error.value()).c_str());
-    }
-
-    static void execute(GamesaveScreenshotJob&& job)
-    {
-        if (job.videoFrame)
+        capture->picture.row_pitch = mapped.RowPitch;
+        capture->picture.pixels = static_cast<const u8*>(mapped.pData);
         {
-            // Full-size JPEG straight to the absolute path prepared by the capture tick.
-            // A cine frame: quality 0.96 with full chroma; the rest at the encoder's defaults.
-            const img::JpegOptions options = job.cine ? img::JpegOptions{ 0.96f, true } : img::JpegOptions{};
-            std::vector<u8> saved;
-            if (encode_jpeg(job.image, options, saved))
-                write_file(job, saved, false);
-            return;
+            std::lock_guard lock(m_mutex);
+            m_copied.emplace_back(std::move(capture));
         }
-
-        img::Image resized;
-        if (!img::resize_box(job.image.view(), GAMESAVE_SIZE, GAMESAVE_SIZE, resized))
-            return;
-
-        img::Image compressed;
-        if (!img::compress_bc1(resized.view(), compressed))
-            return;
-
-        const img::DdsWriteInfo info{ compressed.format, img::Dimension::Tex2D, compressed.width, compressed.height };
-        std::vector<u8> saved;
-        if (!img::write_dds(info, { compressed.view() }, img::DdsHeaderStyle::LegacyOnly, saved))
-            return;
-
-        write_file(job, saved, true);
+        m_work.notify_one();
     }
 
-    void run()
+    void Encode(size_t index)
     {
+        std::vector<u8> file;
+        std::unique_lock lock(m_mutex);
         for (;;)
         {
-            GamesaveScreenshotJob job;
-            {
-                std::unique_lock lock(mutex);
-                condition.wait(lock, [this] { return stopping || !jobs.empty(); });
-                if (jobs.empty())
-                    break;
-                job = std::move(jobs.front());
-                jobs.pop_front();
-                ++encoding;
-            }
-            execute(std::move(job));
-            {
-                std::lock_guard lock(mutex);
-                --encoding;
-            }
-            drained.notify_all();
+            m_work.wait(lock, [&] { return index >= m_encoders_wanted || !m_copied.empty(); });
+            if (m_copied.empty())
+                return;
+            std::unique_ptr<Capture> capture = std::move(m_copied.front());
+            m_copied.pop_front();
+            ++m_encoding;
+            lock.unlock();
+
+            if (const img::Result encoded = encode(capture->picture, capture->kind, file); !encoded)
+                Msg("! '%s' is not written: %s", capture->path.c_str(), encoded.reason);
+            else
+                write_file(capture->path, capture->kind, file);
+
+            lock.lock();
+            --m_encoding;
+            // The device's objects are released by the thread that draws.
+            m_written.emplace_back(std::move(capture));
+            m_done.notify_all();
         }
     }
 
-    std::mutex mutex;
-    std::condition_variable condition;
-    std::condition_variable drained;
-    std::deque<GamesaveScreenshotJob> jobs;
-    std::deque<std::unique_ptr<GamesaveGpuCapture>> gpuCaptures;
-    size_t encoding{};
-    std::thread worker;
-    xr_vector<std::thread> extraWorkers;
-    bool stopping{};
+    std::deque<std::unique_ptr<Capture>> m_copying; // the GPU has the copy to make; the drawing thread's alone
+
+    std::mutex m_mutex; // over what follows
+    std::condition_variable m_work;
+    std::condition_variable m_done;
+    std::deque<std::unique_ptr<Capture>> m_copied;
+    xr_vector<std::unique_ptr<Capture>> m_written;
+    size_t m_encoding{};
+    size_t m_encoders_wanted{};
+
+    xr_vector<std::thread> m_encoders;
 };
 
-std::unique_ptr<GamesaveScreenshotQueue> gamesaveScreenshotQueue;
+std::unique_ptr<ScreenshotQueue> s_screenshots;
 
-GamesaveScreenshotQueue& gamesave_screenshot_queue()
+ScreenshotQueue& screenshots()
 {
-    if (!gamesaveScreenshotQueue)
-        gamesaveScreenshotQueue = std::make_unique<GamesaveScreenshotQueue>();
-    return *gamesaveScreenshotQueue;
+    if (!s_screenshots)
+        s_screenshots = std::make_unique<ScreenshotQueue>();
+    return *s_screenshots;
 }
 }
 
@@ -362,127 +248,55 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
 {
     UIRenderImpl.Flush();
 
-    gvk::Resource* pSrcTexture;
-    Target->get_base_rt()->GetResource(&pSrcTexture);
+    gvk::Resource* source;
+    Target->get_base_rt()->GetResource(&source);
 
-    if (!pSrcTexture)
-    {
-        Log("! Failed to make a screenshot: couldn't obtain base RT resource");
-        return;
-    }
+    const auto take = [source](PictureKind kind, pcstr path) {
+        if (!screenshots().Take(source, kind, path))
+            Msg("! '%s' is not written: the picture cannot be copied", path);
+    };
 
-    if (mode == IRender::SM_FOR_GAMESAVE)
-    {
-        VERIFY(name);
-        if (!gamesave_screenshot_queue().enqueue_gpu_capture(pSrcTexture, name))
-            Log("! Failed to queue the gamesave screenshot");
-        _RELEASE(pSrcTexture);
-        return;
-    }
-
-    // Load source texture
-    img::Image image;
-    if (!read_back_texture(Target->rt_Base[HW.CurrentBackBuffer]->pSurface, image))
-    {
-        Log("! Failed to make a screenshot: couldn't capture texture");
-        _RELEASE(pSrcTexture);
-        return;
-    }
-
-    // Save
+    string_path file, path;
     switch (mode)
     {
-    case IRender::SM_FOR_GAMESAVE:
+    case SM_FOR_GAMESAVE:
+        VERIFY(name);
+        take(PictureKind::Thumbnail, name);
         break;
-    case IRender::SM_NORMAL:
+    case SM_NORMAL:
     {
-        string64 t_stemp;
-        string_path buf;
-        xr_sprintf(buf, "ss_%s_%s_(%s).jpg", Core.UserName, timestamp(t_stemp), g_pWorld ? g_pWorld->name().c_str() : "mainmenu");
-
-        std::vector<u8> saved;
-        const img::Result encoded = encode_jpeg(image, img::JpegOptions{}, saved);
-        if (encoded)
-        {
-            FS.update_path(buf, "$screenshots$", buf);
-            FS.replace_file(buf, saved.data(), saved.size(), false);
-        }
-        else
-            Msg("! Failed to make a screenshot: JPEG encoding of format %u failed (%s)", u32(image.format),
-                encoded.reason);
-
-        // hq
+        string64 stamp;
+        timestamp(stamp);
+        const pcstr place = g_pWorld ? g_pWorld->name().c_str() : "mainmenu";
+        xr_sprintf(file, "ss_%s_%s_(%s).jpg", Core.UserName, stamp, place);
+        take(PictureKind::Photo, FS.update_path(path, "$screenshots$", file));
         if (strstr(Core.Params, "-ss_tga"))
         {
-            xr_sprintf(buf, "ssq_%s_%s_(%s).tga", Core.UserName, timestamp(t_stemp), g_pWorld ? g_pWorld->name().c_str() : "mainmenu");
-
-            if (!img::write_tga(image.view(), saved))
-                goto _end_;
-
-            FS.update_path(buf, "$screenshots$", buf);
-            FS.replace_file(buf, saved.data(), saved.size(), false);
+            xr_sprintf(file, "ssq_%s_%s_(%s).tga", Core.UserName, stamp, place);
+            take(PictureKind::Lossless, FS.update_path(path, "$screenshots$", file));
         }
         break;
     }
-    case IRender::SM_FOR_LEVELMAP:
-    case IRender::SM_FOR_CUBEMAP:
-    {
-        string_path buf;
+    case SM_FOR_LEVELMAP:
+    case SM_FOR_CUBEMAP:
         VERIFY(name);
-        strconcat(sizeof(buf), buf, name, ".tga");
-
-        gvk::Texture2D* pTex = Target->t_ss_async;
-        HW.get_context(CHW::IMM_CTX_ID)->CopyResource(pTex, pSrcTexture);
-
-        gvk::MappedSubresource MappedData;
-        if (FAILED(HW.get_context(CHW::IMM_CTX_ID)->Map(pTex, 0, gvk::MAP_READ, 0, &MappedData)))
-        {
-            Log("! Failed to make a screenshot: couldn't map the capture texture");
-            goto _end_;
-        }
-        // Mapped rows are RowPitch apart (a readback may align them to 256 bytes): repack them
-        // tightly for the resampler. Swap r and b, but don't kill alpha
-        u32* pixels = (u32*)xr_malloc(Device.dwWidth * Device.dwHeight * 4);
-        for (u32 y = 0; y < Device.dwHeight; ++y)
-        {
-            const u32* source = (const u32*)((const u8*)MappedData.pData + size_t(y) * MappedData.RowPitch);
-            u32* target = pixels + size_t(y) * Device.dwWidth;
-            for (u32 x = 0; x < Device.dwWidth; ++x)
-            {
-                const u32 p = source[x];
-                target[x] = color_argb(color_get_A(p), color_get_B(p), color_get_G(p), color_get_R(p));
-            }
-        }
-        HW.get_context(CHW::IMM_CTX_ID)->Unmap(pTex, 0);
-        // save
-        u32* data = (u32*)xr_malloc(Device.dwHeight * Device.dwHeight * 4);
-        imf_Process(data, Device.dwHeight, Device.dwHeight, pixels, Device.dwWidth, Device.dwHeight, imf_lanczos3);
-        xr_free(pixels);
-
-        CMemoryWriter picture;
-        XRay::Media::Image img{ Device.dwHeight, Device.dwHeight, data, XRay::Media::ImageDataFormat::RGBA8 };
-        img.SaveTGA(picture, true);
-        FS.update_path(buf, "$screenshots$", buf);
-        picture.save_to(buf);
-        xr_free(data);
+        strconcat(file, name, ".tga");
+        take(PictureKind::Square, FS.update_path(path, "$screenshots$", file));
         break;
     }
-    } // switch (mode)
 
-_end_:
-    _RELEASE(pSrcTexture);
+    _RELEASE(source);
 }
 
-void CRender::ProcessGamesaveScreenshots()
+void CRender::ProcessScreenshots()
 {
-    if (gamesaveScreenshotQueue)
-        gamesaveScreenshotQueue->process_gpu_captures();
+    if (s_screenshots)
+        s_screenshots->Update();
 }
 
 // ---- Frame-sequence video capture (r__capture <seconds> <fps>). ----------------------------
 // Dev tool for analysing MOTION (wind, water flow, trampling) that single screenshots cannot
-// show. Rides the async gamesave queue: the GPU copy never stalls the frame, JPEG encoding
-// happens on the worker thread, and frames are paced on GAME time so the sequence is a valid
+// show. Rides the queue of the screenshots, and frames are paced on GAME time so the sequence is a valid
 // timeline even when disk writes momentarily slow the renderer.
 extern float ps_r__capture_stop_at;
 extern float ps_r__capture_fps;
@@ -507,25 +321,32 @@ void CRender::VideoCaptureTick()
     static string_path captureDir{};
     static float nextFrameTime{};
     static u32 frameIndex{};
+    static bool filming{}; // the recording under way is a film: the clock and the encoders are its own
 
     if (ps_r__capture_stop_at <= 0.f)
         return;
 
     // Cine: every frame is a video frame on the frame clock (g_frame_clock_dt) until the count is met.
     const bool cine = ps_r__capture_cine_frames > 0;
-    if (cine ? frameIndex >= ps_r__capture_cine_frames : video_capture_clock() >= ps_r__capture_stop_at)
+    const bool replaced = captureDir[0] && cine != filming; // by a recording of the other kind
+    if (replaced || (cine ? frameIndex >= ps_r__capture_cine_frames : video_capture_clock() >= ps_r__capture_stop_at))
     {
-        if (cine)
+        if (filming)
         {
-            gamesave_screenshot_queue().wait_backlog(0);
+            screenshots().Limit(0);
+            screenshots().SetEncoders(1);
             g_frame_clock_dt = 0.f;
-            ps_r__capture_cine_frames = 0;
+            filming = false;
         }
         Msg("* [capture] finished: %u frame(s) -> %s", frameIndex, captureDir);
-        ps_r__capture_stop_at = 0.f;
         captureDir[0] = 0;
         frameIndex = 0;
-        return;
+        if (!replaced)
+        {
+            ps_r__capture_stop_at = 0.f;
+            ps_r__capture_cine_frames = 0;
+            return;
+        }
     }
 
     if (!captureDir[0])
@@ -539,11 +360,14 @@ void CRender::VideoCaptureTick()
         nextFrameTime = video_capture_clock();
         frameIndex = 0;
         Msg("* [capture] recording to %s", captureDir);
+        filming = cine;
         if (cine)
-            gamesave_screenshot_queue().ensure_workers(std::clamp<size_t>(std::thread::hardware_concurrency() / 2, 2, 8));
+            screenshots().SetEncoders(std::clamp<size_t>(std::thread::hardware_concurrency() / 2, 2, 8));
     }
 
-    if (!cine)
+    if (cine)
+        g_frame_clock_dt = 1.f / ps_r__capture_fps;
+    else
     {
         if (video_capture_clock() < nextFrameTime)
             return;
@@ -561,23 +385,11 @@ void CRender::VideoCaptureTick()
 
     string_path frameName;
     xr_sprintf(frameName, "%sframe_%05u.jpg", captureDir, frameIndex);
-    if (gamesave_screenshot_queue().enqueue_gpu_capture(source, frameName, /*videoFrame=*/true, cine))
+    if (screenshots().Take(source, cine ? PictureKind::Footage : PictureKind::Photo, frameName))
         ++frameIndex;
     _RELEASE(source);
-    if (cine)
-    {
-        // No frame may be lost: read this one back now and keep the encoders' queue short.
-        gamesave_screenshot_queue().flush_gpu_captures();
-        gamesave_screenshot_queue().wait_backlog(16);
-    }
+    screenshots().Limit(16);
 }
 
-void flush_gamesave_screenshots()
-{
-    if (!gamesaveScreenshotQueue)
-        return;
-
-    gamesaveScreenshotQueue->flush_gpu_captures();
-    gamesaveScreenshotQueue.reset();
-}
+void flush_screenshots() { s_screenshots.reset(); }
 } // namespace xray::render

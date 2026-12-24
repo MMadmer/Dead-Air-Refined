@@ -1,7 +1,5 @@
 #include "StdAfx.h"
 #include "Level.h"
-#include "map_location.h"
-#include "map_manager.h"
 #include "map_spot.h"
 #include "UIMap.h"
 #include "UIMapWnd.h"
@@ -283,18 +281,6 @@ void CUIGlobalMap::Init_internal(const shared_str& name, const CInifile& pLtx, c
     SetMaxZoom(pLtx.r_float(m_name, "max_zoom"));
 }
 
-void CUIGlobalMap::Update()
-{
-    for (auto it = m_ChildWndList.begin(); m_ChildWndList.end() != it; ++it)
-    {
-        CUICustomMap* m = smart_cast<CUICustomMap*>(*it);
-        if (!m)
-            continue;
-        m->DetachAll();
-    }
-    inherited::Update();
-}
-
 void CUIGlobalMap::ClipByVisRect()
 {
     Frect r = GetWndRect();
@@ -381,33 +367,7 @@ CUILevelMap::CUILevelMap(CUIMapWnd* p)
 
 void CUILevelMap::Draw()
 {
-    if (MapWnd())
-    {
-        float gmz = MapWnd()->GlobalMap()->GetCurrentZoom().x;
-        for (auto it = m_ChildWndList.begin(); m_ChildWndList.end() != it; ++it)
-        {
-            CMapSpot* sp = smart_cast<CMapSpot*>((*it));
-            if (!sp)
-                continue;
-
-            if (sp->m_bScale)
-            {
-                Fvector2 sz = sp->m_originSize;
-                // XXX: try to remove if-else branches and use common code path
-                float k = gmz;
-
-                if (gmz > sp->m_scale_bounds.y)
-                    k = sp->m_scale_bounds.y;
-                else if (gmz < sp->m_scale_bounds.x)
-                    k = sp->m_scale_bounds.x;
-
-                sz.mul(k);
-                sp->SetWndSize(sz);
-            }
-            else if (sp->m_scale_bounds.x > 0.0f)
-                sp->SetVisible(sp->m_scale_bounds.x < gmz);
-        }
-    }
+    m_spots.Scale(MapWnd()->GlobalMap()->GetCurrentZoom().x);
     inherited::Draw();
 }
 
@@ -435,21 +395,12 @@ void CUILevelMap::Init_internal(const shared_str& name, const CInifile& pLtx, co
 
 void CUILevelMap::UpdateSpots()
 {
-    DetachAll();
-
-    Frect _r;
-    GetAbsoluteRect(_r);
-
-    if (FALSE == MapWnd()->ActiveMapRect().intersected(_r))
-        return;
-
-    vLocations& ls = Level().MapManager().Locations();
-    auto it = ls.begin();
-    auto it_e = ls.end();
-
-    for (u32 idx = 0; it != it_e; ++it, ++idx)
-        if ((*it).actual && MapName() == (*it).location->GetLevelName())
-            (*it).location->UpdateLevelMap(this);
+    Frect rect;
+    GetAbsoluteRect(rect);
+    if (MapWnd()->ActiveMapRect().intersected(rect))
+        m_spots.Update(MapWnd()->GlobalMap()->GetCurrentZoom().x);
+    else
+        m_spots.Clear();
 }
 
 Frect CUILevelMap::CalcWndRectOnGlobal()
@@ -464,7 +415,13 @@ Frect CUILevelMap::CalcWndRectOnGlobal()
     return res;
 }
 
-void CUILevelMap::Show(bool status) { inherited::Show(status); }
+void CUILevelMap::Show(bool status)
+{
+    if (!status)
+        m_spots.Clear();
+    inherited::Show(status);
+}
+
 void CUILevelMap::Update()
 {
     CUIGlobalMap* w = MapWnd()->GlobalMap();
@@ -549,13 +506,7 @@ void CUIMiniMap::Init_internal(const shared_str& name, const CInifile& pLtx, con
     CUIStatic::SetTextureColor(0x7fffffff);
 }
 
-void CUIMiniMap::UpdateSpots()
-{
-    DetachAll();
-    vLocations& ls = Level().MapManager().Locations();
-    for (auto it = ls.begin(); it != ls.end(); ++it)
-        (*it).location->UpdateMiniMap(this);
-}
+void CUIMiniMap::UpdateSpots() { m_spots.Update(); }
 
 void CUIMiniMap::Draw()
 {

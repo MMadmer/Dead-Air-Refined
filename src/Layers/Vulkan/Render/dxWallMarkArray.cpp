@@ -25,7 +25,7 @@ wm_shader dxWallMarkArray::GenerateWallmark()
 {
     wm_shader res;
     if (!m_CollideMarks.empty())
-        ((dxUIShader*)&*res)->hShader = m_CollideMarks[::Random.randI(0, m_CollideMarks.size())];
+        ((dxUIShader*)&*res)->Set(m_CollideMarks[::Random.randI(0, m_CollideMarks.size())]);
     return res;
 }
 

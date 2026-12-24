@@ -229,7 +229,7 @@ void xrDebug::Fatal(const ErrorLocation& loc, const char* format, ...)
 AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, long hresult, const char* arg1,
                    const char* arg2)
 {
-    return Fail(ignoreAlways, loc, expr, Platform::error_text(static_cast<int>(hresult)), arg1, arg2);
+    return Fail(ignoreAlways, loc, expr, ErrorToString(hresult), arg1, arg2);
 }
 
 AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, const char* expr, const char* desc, const char* arg1,
@@ -319,6 +319,42 @@ void xrDebug::DoExit(const std::string& message)
         windowHandler->OnFatalError();
 
     Platform::end_process(1);
+}
+
+namespace
+{
+struct RendererResult
+{
+    u32 code;
+    pcstr text;
+};
+
+// The renderer's own answers (Layers/Vulkan/Core/gvk_types.h), told alike on every system.
+constexpr RendererResult RENDERER_RESULTS[] =
+{
+    { 0x8007000E, "out of memory" },
+    { 0x887A0001, "an invalid rendering command" },
+    { 0x887A0002, "what was asked for does not exist" },
+    { 0x887A0003, "the buffer is too small" },
+    { 0x887A0004, "not supported by the graphics driver" },
+    { 0x887A0005, "the device was removed" },
+    { 0x887A0006, "the GPU stopped responding to commands" },
+    { 0x887A0007, "the GPU was reset" },
+    { 0x887A000A, "the GPU is still drawing" },
+    { 0x887A000B, "the statistics of the frames were interrupted" },
+    { 0x887A0020, "an internal graphics driver error" },
+};
+} // namespace
+
+pcstr xrDebug::ErrorToString(long code)
+{
+    for (const RendererResult& result : RENDERER_RESULTS)
+        if (result.code == u32(code))
+            return result.text;
+
+    thread_local std::string text;
+    text = Platform::error_text(static_cast<int>(code));
+    return text.c_str();
 }
 
 void out_of_memory_handler(size_t size)

@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -14,7 +15,7 @@
 #include <thread>
 #include <vector>
 
-// (The splash opens before the engine's core: nothing here takes the engine's allocator, log or file system.)
+// (The splash opens before the engine's core: nothing here takes the engine's allocator or file system.)
 
 namespace
 {
@@ -304,9 +305,9 @@ bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit)
         FreeLibrary(dwm);
     return true;
 }
-} // namespace
 
-void grizzly_splash_size(int& width, int& height)
+// The window's size for the desktop it opens on: a share of the display's height, 16:10.
+void splash_size(int& width, int& height)
 {
     const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
     const int screen_w = mode && mode->w > 0 ? mode->w : 1920;
@@ -316,11 +317,51 @@ void grizzly_splash_size(int& width, int& height)
     width = std::min(int(std::lround(height * 1.6)), int(screen_w * 0.9));
 }
 
-void grizzly_splash_run(SDL_Window* window, const std::atomic_bool& should_exit)
+struct
 {
-    if (run_gdi(window, should_exit))
+    SDL_Window* window{};
+    std::thread thread;
+    std::atomic_bool over{};
+} splash;
+
+void run_splash()
+{
+    if (run_gdi(splash.window, splash.over))
         return;
-    draw_cpu(window);
-    while (!should_exit.load(std::memory_order_acquire))
+    draw_cpu(splash.window);
+    while (!splash.over.load(std::memory_order_acquire))
         std::this_thread::sleep_for(std::chrono::milliseconds(30));
+}
+} // namespace
+
+void grizzly_splash_show(const bool topmost)
+{
+    SDL_WindowFlags flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN;
+    if (topmost)
+        flags |= SDL_WINDOW_ALWAYS_ON_TOP;
+
+    int width, height;
+    splash_size(width, height);
+    splash.window = SDL_CreateWindow("Grizzly", width, height, flags);
+    if (!splash.window)
+    {
+        Msg("~ Couldn't create the splash window: %s", SDL_GetError());
+        return;
+    }
+    SDL_SetWindowPosition(splash.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    SDL_ShowWindow(splash.window);
+
+    splash.over = false;
+    splash.thread = Threading::RunThread("Splash Thread", &run_splash);
+    SDL_PumpEvents();
+}
+
+void grizzly_splash_hide()
+{
+    if (!splash.window)
+        return;
+    splash.over.store(true, std::memory_order_release);
+    splash.thread.join();
+    SDL_DestroyWindow(splash.window);
+    splash.window = nullptr;
 }

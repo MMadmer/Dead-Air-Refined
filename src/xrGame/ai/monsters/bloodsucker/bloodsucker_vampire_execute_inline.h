@@ -35,11 +35,8 @@ void CStateBloodsuckerVampireExecuteAbstract::initialize()
     HUD().SetRenderable(false);
     if (Actor())
     {
-        NET_Packet P;
-        Actor()->u_EventGen(P, GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID());
-        P.w_u16(INV_STATE_BLOCK_ALL);
-        P.w_u8(u8(true));
-        Actor()->u_EventSend(P);
+        Level().Post(
+            { GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID(), GameEvent::SlotsBlock{ INV_STATE_BLOCK_ALL, true } });
 
         Actor()->set_inventory_disabled(true);
     }
@@ -81,9 +78,9 @@ void CStateBloodsuckerVampireExecuteAbstract::execute()
     case eActionCompleted: break;
     }
 
-    this->object->dir().face_target(this->object->EnemyMan.get_enemy());
+    this->object->dir().face_target(this->object->EnemyMan.known_position());
 
-    Fvector const enemy_to_self = this->object->EnemyMan.get_enemy()->Position() - this->object->Position();
+    Fvector const enemy_to_self = this->object->EnemyMan.known_position() - this->object->Position();
     float const dist_to_enemy = magnitude(enemy_to_self);
     float const vampire_dist = this->object->get_vampire_distance();
 
@@ -93,7 +90,7 @@ void CStateBloodsuckerVampireExecuteAbstract::execute()
         this->object->anim().accel_activate(eAT_Aggressive);
         this->object->anim().accel_set_braking(false);
 
-        u32 const target_vertex = this->object->EnemyMan.get_enemy()->ai_location().level_vertex_id();
+        u32 const target_vertex = this->object->EnemyMan.known_vertex();
         Fvector const target_pos = ai().level_graph().vertex_position(target_vertex);
 
         this->object->path().set_target_point(target_pos, target_vertex);
@@ -115,12 +112,7 @@ void CStateBloodsuckerVampireExecuteAbstract::show_hud()
     // state cleanup still has to run.
     if (!Actor())
         return;
-    NET_Packet P;
-
-    Actor()->u_EventGen(P, GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID());
-    P.w_u16(INV_STATE_BLOCK_ALL);
-    P.w_u8(u8(false));
-    Actor()->u_EventSend(P);
+    Level().Post({ GEG_PLAYER_WEAPON_HIDE_STATE, Actor()->ID(), GameEvent::SlotsBlock{ INV_STATE_BLOCK_ALL, false } });
 }
 
 TEMPLATE_SPECIALIZATION

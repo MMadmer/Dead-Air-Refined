@@ -20,7 +20,7 @@ void want_page(FontFaces& faces, FontFace& face, CodePage page)
 {
     for (u32 byte = 0x20; byte < 0x100; ++byte)
         faces.Want(face, CharacterOf(u8(byte), page));
-    faces.Update();
+    faces.Update(Device.dwFrame);
 }
 } // namespace
 
@@ -336,11 +336,10 @@ void CGameFont::Imprint(std::span<const CTextRun::Glyph> glyphs, const Line& lin
 void CGameFont::ImprintLetters(
     std::span<const CTextRun::Glyph> glyphs, float left, float top, float stretch, u32 high, u32 low) const
 {
-    m_faces->Update();
-    static xr_vector<xr_vector<UIVertex>> pages;
-    if (pages.size() < m_faces->Pages())
-        pages.resize(m_faces->Pages());
-
+    m_faces->Update(Device.dwFrame);
+    static xr_vector<UIVertex> corners;
+    corners.clear();
+    corners.reserve(glyphs.size() * 4);
     for (const CTextRun::Glyph& glyph : glyphs)
     {
         const char16_t character = m_unicode ? char16_t(glyph.code) : CharacterOf(u8(glyph.code), m_page);
@@ -352,18 +351,13 @@ void CGameFont::ImprintLetters(
         const float x1 = pen + letter->left * m_face.size, x2 = pen + letter->right * m_face.size;
         const float y1 = top + (m_face.baseline - letter->top * m_face.size) * stretch;
         const float y2 = top + (m_face.baseline - letter->bottom * m_face.size) * stretch;
-        xr_vector<UIVertex>& corners = pages[letter->page];
         corners.push_back({x1, y2, 0.f, low, letter->u1, letter->v2});
         corners.push_back({x1, y1, 0.f, high, letter->u1, letter->v1});
         corners.push_back({x2, y2, 0.f, low, letter->u2, letter->v2});
         corners.push_back({x2, y1, 0.f, high, letter->u2, letter->v1});
     }
-    for (u32 page = 0; page < pages.size(); ++page)
-        if (!pages[page].empty())
-        {
-            GEnv.UIRender->DrawQuads(m_faces->Page(page), pages[page], IUIRender::pttTL);
-            pages[page].clear();
-        }
+    if (!corners.empty())
+        GEnv.UIRender->DrawQuads(m_faces->Shader(), corners, IUIRender::pttTL);
 }
 
 void CGameFont::OnRender()

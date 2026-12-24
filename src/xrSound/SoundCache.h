@@ -6,6 +6,7 @@
 #include "SoundJob.h"
 
 #include "xrCommon/xr_vector.h"
+#include "xrCore/Platform/Thread.h"
 
 #include <AL/al.h>
 
@@ -18,20 +19,22 @@ struct SoundSample
     {
         Absent,
         Decoding,
+        Decoded, // and not given to OpenAL yet
         Ready,
         Failed,
     };
     std::atomic<u8> state{ Absent };
     SoundJob job;
+    xr_vector<s16> samples; // until OpenAL has them
     ALuint buffer{};
     u32 bytes{};
     u32 voices{}; // that play it or wait for it
-    u32 used{};   // the update it was last asked for in
+    u32 used{};   // the tick it was last asked for in
 };
 
 // The decoded short sounds: what is played again and again is decoded once, and what has not been played for longest
-// goes when there are more of them than the budget takes. A sound too long for it is streamed (SoundStream.h).
-// Whoever calls holds the lock of the voices.
+// goes when there are more of them than the budget takes. A sound too long for it is streamed (SoundStream.h). Of the
+// mixer's thread alone; only the decoding is done by tasks.
 class SoundCache final : Noncopyable
 {
 public:
@@ -43,6 +46,8 @@ public:
         u64 bytes{};
     };
 
+    // `decoded` is raised whenever a sound is.
+    explicit SoundCache(Platform::Signal& decoded) : m_decoded(decoded) {}
     ~SoundCache() { clear(); }
 
     [[nodiscard]] static bool takes(const CSoundRender_Source& source);
@@ -50,17 +55,20 @@ public:
     // For a voice that is to play it: the sample stays until the voice lets it go.
     void acquire(CSoundRender_Source& source);
     void release(CSoundRender_Source& source);
+    // Of what has been acquired.
+    [[nodiscard]] SoundSample::State state(CSoundRender_Source& source);
 
-    // Once an update.
+    // Once a tick.
     void update(u64 budget);
     void clear();
 
     [[nodiscard]] Counters counters() const;
 
 private:
+    Platform::Signal& m_decoded;
     xr_vector<CSoundRender_Source*> m_listed;
     std::atomic<u64> m_bytes{};
-    u32 m_update{};
+    u32 m_tick{};
     u32 m_hits{}, m_misses{}, m_evicted{};
 
     void decode(CSoundRender_Source& source);

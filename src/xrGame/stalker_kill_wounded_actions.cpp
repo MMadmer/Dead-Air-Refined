@@ -320,9 +320,7 @@ void CStalkerActionKillWounded::execute()
     // when it plays animation inside another object
     // therefore we should use this ugly workaround
     // and hit enemy virtually
-    NET_Packet P;
     SHit HS;
-    HS.GenHeader(GE_HIT, enemy->ID());
     HS.whoID = object().ID();
     HS.weaponID = weapon_to_kill(&object())->object().ID();
     HS.dir = Fvector().set(0.f, 0.f, 1.f);
@@ -331,8 +329,7 @@ void CStalkerActionKillWounded::execute()
     HS.p_in_bone_space = Fvector().set(0.f, 0.f, 0.f);
     HS.impulse = 1.f;
     HS.hit_type = ALife::eHitTypeWound;
-    HS.Write_Packet(P);
-    object().u_EventSend(P);
+    Level().Post(GameEvent::Hit(enemy->ID(), HS));
 }
 
 //////////////////////////////////////////////////////////////////////////

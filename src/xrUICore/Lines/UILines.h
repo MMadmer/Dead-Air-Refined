@@ -47,6 +47,8 @@ public:
     void Reset();
     void ParseText(bool force = false);
     float GetVisibleHeight();
+    // The text as ParseText broke it.
+    const xr_vector<CUILine>& Lines() const { return m_lines; }
     float GetIndentByAlign() const;
 
     Fvector2 m_TextOffset{};

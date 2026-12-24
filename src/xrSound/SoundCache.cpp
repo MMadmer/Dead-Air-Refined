@@ -30,7 +30,7 @@ bool SoundCache::takes(const CSoundRender_Source& source) { return source.length
 void SoundCache::acquire(CSoundRender_Source& source)
 {
     SoundSample& sample = source.sample;
-    sample.used = m_update;
+    sample.used = m_tick;
     ++sample.voices;
 
     if (sample.state.load(std::memory_order_relaxed) != SoundSample::Absent)
@@ -56,25 +56,35 @@ void SoundCache::decode(CSoundRender_Source& source)
     const u32 count = source.header().frames * source.header().channels;
     xr_vector<float> samples(count);
     SoundFile file;
-    if (!file.open(source.path()) || !file.read(samples.data(), source.header().frames))
+    const bool read = file.open(source.path()) && file.read(samples.data(), source.header().frames);
+    if (read)
     {
-        sample.state.store(SoundSample::Failed, std::memory_order_release);
-        return;
+        sample.samples.resize(count);
+        to_16_bits(samples, sample.samples.data());
+        sample.bytes = count * sizeof(s16);
+        m_bytes.fetch_add(sample.bytes, std::memory_order_relaxed);
     }
-    xr_vector<s16> narrow(count);
-    to_16_bits(samples, narrow.data());
+    sample.state.store(read ? SoundSample::Decoded : SoundSample::Failed, std::memory_order_release);
+    m_decoded.raise();
+}
 
-    sample.bytes = count * sizeof(s16);
+SoundSample::State SoundCache::state(CSoundRender_Source& source)
+{
+    SoundSample& sample = source.sample;
+    const auto state = SoundSample::State(sample.state.load(std::memory_order_acquire));
+    if (state != SoundSample::Decoded)
+        return state;
     alGenBuffers(1, &sample.buffer);
-    alBufferData(sample.buffer, source.header().channels == 1 ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16, narrow.data(),
-        ALsizei(sample.bytes), ALsizei(source.header().rate));
-    m_bytes.fetch_add(sample.bytes, std::memory_order_relaxed);
-    sample.state.store(SoundSample::Ready, std::memory_order_release);
+    alBufferData(sample.buffer, source.header().channels == 1 ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16,
+        sample.samples.data(), ALsizei(sample.bytes), ALsizei(source.header().rate));
+    sample.samples = {};
+    sample.state.store(SoundSample::Ready, std::memory_order_relaxed);
+    return SoundSample::Ready;
 }
 
 void SoundCache::update(u64 budget)
 {
-    ++m_update;
+    ++m_tick;
     // The oldest go until a tenth of the budget is free, not one at every update.
     u64 bytes = m_bytes.load(std::memory_order_relaxed);
     if (bytes <= budget)
@@ -98,6 +108,7 @@ void SoundCache::forget(CSoundRender_Source& source)
     if (sample.buffer)
         alDeleteBuffers(1, &sample.buffer);
     m_bytes.fetch_sub(sample.bytes, std::memory_order_relaxed);
+    sample.samples = {};
     sample.buffer = 0;
     sample.bytes = 0;
     sample.state.store(SoundSample::Absent, std::memory_order_release);

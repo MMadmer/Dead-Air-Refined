@@ -79,7 +79,12 @@ std::string error_text(const int code)
     std::string result(text, length);
     while (!result.empty() && static_cast<unsigned char>(result.back()) <= ' ')
         result.pop_back();
-    return result.empty() ? "error " + std::to_string(code) : result;
+    if (result.empty())
+    {
+        std::snprintf(text, std::size(text), "error 0x%08X", static_cast<unsigned>(code));
+        result = text;
+    }
+    return result;
 }
 
 int last_error() noexcept { return static_cast<int>(GetLastError()); }
@@ -97,6 +102,18 @@ bool wait_for_process(const u32 id, const u32 milliseconds)
     const bool ended = WaitForSingleObject(process, milliseconds) == WAIT_OBJECT_0;
     CloseHandle(process);
     return ended;
+}
+
+int run_command(const std::string& command, std::string& printed)
+{
+    // (The interpreter takes the outer quotes away.)
+    std::FILE* const pipe = _popen(("\"" + command + " 2>&1\"").c_str(), "rt");
+    if (!pipe)
+        return -1;
+    char block[4096];
+    while (const size_t size = std::fread(block, 1, sizeof(block), pipe))
+        printed.append(block, size);
+    return _pclose(pipe);
 }
 
 void end_process(const int code) noexcept

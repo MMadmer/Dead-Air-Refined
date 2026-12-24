@@ -112,7 +112,7 @@ Not all of it is a target. Most of it is not.
 
 - **not built** - `src/utils/` (its `CMakeLists.txt` adds exactly three
   subdirectories, `xrMiscMath` and this project's own `GrizzlyDelta` and `GrizzlyPack`; the rest,
-  including the 120k-line `mp_gpprof_server`, is never linked), `src/editors/`
+  including the 120k-line `mp_gpprof_server`, is never linked), the editors
   (never referenced by any `add_subdirectory`), and the GL renderer, whose
   sources were then retained outside the build. All of it is deleted since 1.7.0, and so are the multiplayer sources of the next row
   (what the single player shares with them stays).

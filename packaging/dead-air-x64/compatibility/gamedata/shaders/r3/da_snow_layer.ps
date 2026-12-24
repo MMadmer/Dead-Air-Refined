@@ -551,16 +551,17 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 {
 	const float4 P = DA_SN_LOAD(s_position, pos2d.xy);
 	const float4 C = DA_SN_LOAD(s_diffuse, pos2d.xy);
+	const float view_z = da_view_z(int2(pos2d.xy), P.z);
 	da_sn_layer_out o;
 	o.g1 = C;
 #ifdef GBUFFER_OPTIMIZATION
-	const float3 Pv = float3(P.z * (pos2d.xy * pos_decompression_params.zw - pos_decompression_params.xy), P.z);
+	const float3 Pv = view_z * float3(pos2d.xy * pos_decompression_params.zw - pos_decompression_params.xy, 1.0);
 	const float3 Nv = gbuf_unpack_normal(P.xy);
 	const float mtl = gbuf_unpack_mtl(P.w);
 	const float hemi_in = gbuf_unpack_hemi(P.w);
 	o.g0 = float4(P.xy, 0.0, P.w);
 #else
-	const float3 Pv = P.xyz;
+	const float3 Pv = P.xyz * (view_z / max(P.z, 1e-6));
 	const float4 Ne = DA_SN_LOAD(s_normal, pos2d.xy);
 	const float3 Nv = Ne.xyz;
 	const float hemi_in = Ne.w;

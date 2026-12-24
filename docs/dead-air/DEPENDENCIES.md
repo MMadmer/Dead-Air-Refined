@@ -8,18 +8,18 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | --- | --- | --- |
 | Dear ImGui | `v1.93.1-docking` (`144727fad`) | The docking branch's release tag. |
 | litehtml | `v0.10` (`9bc84b8b`) | Static HTML/CSS layout (BSD-3-Clause) for the menus' community panel; drawn by `src/xrGame/ui/CommunityHtmlCanvas.cpp` with Direct2D and DirectWrite. |
-| LuaJIT | `6d58017aca` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). The same changes are applied to a pristine upstream checkout by the canonical build wrapper. Linked into `xrEngine.exe`. |
-| Luabind | `81eb960` | Dead Air integration revision; its changes to the collector's work, the glue of a call and the size of a registration are in `LUA_RUNTIME.md`. The canonical build wrapper applies them to a checkout without them (`patches/luabind-*.patch`). |
+| LuaJIT | `6d58017aca` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). Linked into `xrEngine.exe`. |
+| Luabind | `81eb960` | Dead Air integration revision; its changes to the collector's work, the glue of a call and the size of a registration are in `LUA_RUNTIME.md`. |
 | mimalloc | `v3.7.2` (`d152301e37`) | Static allocator built from pinned source for each configuration. |
-| SDL3 | `3.4.22` (`release-3.4.22`) | Static, built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
-| xrLuaFix | `e0fadfd9d1` | Lua marshal compatibility is applied by the canonical build wrapper. |
+| SDL3 | `3.4.22` (`release-3.4.22`, `4efb4a0d95`) | Static, built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
+| xrLuaFix | `cc822d6b2f` | Its Lua marshal submodule (`5637dce753`) writes a callback of a save as source and names a function it cannot read. |
 | zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
 ## LuaJIT
 
 The engine runs upstream LuaJIT v2.1 with a short list of changes on top, each of them a separate
-commit on the `dependencies/luajit` branch. `patches/luajit-dead-air.patch` is the same list as one
-diff against the upstream revision named above, for a checkout that comes from upstream directly.
+commit on the `dependencies/luajit` branch. LuaJIT, Luabind, xrLuaFix and its Lua marshal are taken from the `dependencies/*`
+branches of this project's repository: a revision named here is pushed there before the commit that names it.
 
 LuaJIT is built without `LJ_GC64` (`LUAJIT_DISABLE_GC64`), and that is a compatibility decision, not
 an oversight. A save carries Lua closures as dumped bytecode, written either by the original x86
@@ -65,11 +65,10 @@ A line starting with `!` instead means that less than 512 MB could be reserved o
 allocation failed; the numbers tell a starved process (`reserved` small) from scripts that really
 used their memory up (`in use` close to `reserved`).
 
-`tools\qa\luajit-lowmem\Run-LuaJitLowMemQa.ps1` takes the address space below 2 GB away from a
-test process and runs a workload, an exhaustion and a two-thread case on top. With `-BaselineDll`
-it also shows that a DLL without the arena fails under the same conditions, and that both DLLs
-walk the tables of `table_order_fingerprint.lua` in the same order, which is the check to repeat
-after every LuaJIT update. `tools\qa\luajit-lowmem\Run-LowMemEngineBoot.ps1 -Rig <clone>` boots a
+`GrizzlyTests lua_memory` takes the address space below 2 GB away from its process and runs a
+workload, an exhaustion and a two-thread case on top. `GrizzlyTests lua` holds the order tables are
+walked in and the bytes `marshal` writes to their goldens, which is the check to repeat after every
+LuaJIT update. `tools\qa\luajit-lowmem\Run-LowMemEngineBoot.ps1 -Rig <clone>` boots a
 QA clone with bottom-up ASLR switched off for the engine process alone and waits for a loaded
 level; `qa_luajit_probe.script` adds a save for a second process to load.
 
@@ -115,8 +114,7 @@ OpenAL Soft.
 
 Added for 1.5.0 (DLSS, FSR and frame generation, see `VULKAN_RENDERER.md`, sections 5 and 7). All three are plain
 vendor drops under `Externals/`, not submodules; each folder's `README.md` records the source URL,
-the SHA-256 of every file and how to update it, and `tools/qa/sdk/Run-SdkSmoke.ps1` checks all
-three against the GPU of the machine after an update. The CMake targets live in
+the SHA-256 of every file and how to update it. The CMake targets live in
 `cmake/XRay.Dependencies.Windows.cmake`, and `xray_stage_windows_runtime` copies the runtime DLLs next to
 `xrEngine.exe`; every one of them is listed in `packaging/dead-air-x64/installer/runtime-files.txt`,
 so the installer ships them and the uninstaller removes them.
@@ -211,6 +209,9 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 ## Build policy
 
 - CMake presets and Ninja Multi-Config are the only supported build pipeline.
+- A build folder is configured and built in a console of the UTF-8 code page (`chcp 65001`), as the build scripts do. The
+  compiler names the headers it includes in the console's code page, and Ninja recognises those lines by their bytes: under
+  another code page nothing is rebuilt when a header changes.
 - Debug, Dev and Release builds use the same source graph. Release is linked with whole-program optimisation; Dev is
   the same code without it, for the turnaround of an edit.
 - The engine, the renderer and the game are one program: every module of `src` is a library of objects linked into
@@ -222,6 +223,9 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 - Temporary downloads remain outside tracked source. Bootstrapped local tools
   live under ignored `tools/third_party`; build and package output lives under
   ignored `build` and `artifacts`.
+- `tools/build/sweep.py` runs after every build of `build_x64.ps1`: objects no configuration makes any more, folders and
+  build files of configurations the presets no longer have and debug files without their program go, and a build folder
+  over 40 GB (`--cap-gb`) loses the configuration built longest ago.
 - The content bundle cache is not build output and the rule above does not apply
   to it. A published bundle can never be replaced, and a repack is not guaranteed
   to reproduce the published bytes, so losing the cache while a release is still

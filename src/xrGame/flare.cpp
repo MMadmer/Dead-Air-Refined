@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "flare.h"
 #include "player_hud.h"
-#include "xrEngine/LightAnimLibrary.h"
 
 void CFlare::Load(LPCSTR section)
 {
@@ -60,7 +59,6 @@ void CFlare::OnStateSwitch(u32 S, u32 oldState)
     break;
     case eFlareIdle:
     {
-        light_lanim = LALib.FindItem("flare_lanim_idle");
         SetPending(FALSE);
     }
     break;
@@ -98,12 +96,10 @@ void CFlare::OnAnimationEnd(u32 state)
 
 void CFlare::SwitchOn()
 {
-    static int lt = 1; // IRender_Light::POINT
-    static bool ls = true;
     light_render = GEnv.Render->light_create();
-    light_render->set_type((IRender_Light::LT)lt);
-    light_render->set_shadow(ls);
-    light_lanim = LALib.FindItem("flare_lanim_showing");
+    light_render->set_type(IRender_Light::POINT);
+    light_render->set_shadow(true);
+    light_render->set_color(1.f, 1.f, 1.f);
 
     light_render->set_active(true);
 
@@ -142,21 +138,7 @@ void CFlare::UpdateCL()
             DropFlare();
         }
 
-        int frame;
-        Fcolor fclr;
-
-        float fBrightness = 1.0f - powf(_c / m_work_time_sec, 4.0f);
-
         SetCondition(1.0f - _c / m_work_time_sec);
-
-        u32 clr = light_lanim->CalculateBGR(Device.fTimeGlobal, frame);
-
-        fclr.set((float)color_get_B(clr), (float)color_get_G(clr), (float)color_get_R(clr), 1.f);
-        fclr.mul_rgb(fBrightness / 255.f);
-
-        fclr.set(1, 1, 1, 1);
-
-        light_render->set_color(fclr);
 
         Fvector _fp;
         FirePoint(_fp);

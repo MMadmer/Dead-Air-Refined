@@ -60,7 +60,8 @@ void CStateGroupAttackAbstract::initialize()
         if (squad->get_index(this->object) == u8(-1))
         {
             squad->SetLeader(this->object);
-            monster_squad().get_squad(this->object)->set_squad_index(this->object->EnemyMan.get_enemy());
+            monster_squad().get_squad(this->object)->set_squad_index(
+                this->object->EnemyMan.get_enemy(), this->object->EnemyMan.known_position());
         }
 
         squad->UpdateGoal(this->object, goal);
@@ -108,14 +109,14 @@ void CStateGroupAttackAbstract::execute()
 
     bool const enemy_is_actor = !!smart_cast<CActor*>(enemy);
 
-    const Fvector3 enemy_pos = enemy->Position();
+    const Fvector3 enemy_pos = this->object->EnemyMan.known_position();
 
     const bool enemy_at_max_home = this->object->Home->at_home(enemy_pos);
     const bool enemy_at_mid_home = this->object->Home->at_mid_home(enemy_pos);
 
     if (enemy == this->object->EnemyMan.get_script_enemy())
     {
-        this->object->EnemyMan.add_enemy(enemy);
+        this->object->EnemyMemory.learn(*enemy, Perception::Source::script);
         this->object->EnemyMan.script_enemy();
 
         if (!this->object->EnemyMan.get_enemy())
@@ -249,7 +250,7 @@ void CStateGroupAttackAbstract::execute()
                     }
                     else
                     {
-                        if (this->object->Position().distance_to(enemy->Position()) > 17.f + m_delta_distance)
+                        if (this->object->Position().distance_to(enemy_pos) > 17.f + m_delta_distance)
                         {
                             this->select_state(eStateAttack_Steal);
                         }
@@ -368,7 +369,7 @@ void CStateGroupAttackAbstract::setup_substates()
         SStateDataMoveToPointEx data;
 
         data.vertex = 0;
-        data.point = this->object->EnemyMan.get_enemy()->Position();
+        data.point = this->object->EnemyMan.known_position();
         data.action.action = ACT_RUN;
         data.action.time_out = 0; // do not use time out
         data.completion_dist = 15.f + m_delta_distance; // get exactly to the point
@@ -389,7 +390,7 @@ void CStateGroupAttackAbstract::setup_substates()
         SStateDataMoveToPointEx data;
 
         data.vertex = 0;
-        data.point = this->object->EnemyMan.get_enemy()->Position();
+        data.point = this->object->EnemyMan.known_position();
         data.action.action = ACT_WALK_FWD;
         data.action.time_out = 0; // do not use time out
         data.completion_dist = 10.f + m_delta_distance; // get exactly to the point
@@ -410,7 +411,7 @@ void CStateGroupAttackAbstract::setup_substates()
         SStateDataMoveToPointEx data;
 
         data.vertex = 0;
-        data.point = this->object->EnemyMan.get_enemy()->Position();
+        data.point = this->object->EnemyMan.known_position();
         data.action.action = ACT_HOME_WALK_GROWL;
         data.action.time_out = 0; // do not use time out
 
@@ -437,7 +438,7 @@ void CStateGroupAttackAbstract::setup_substates()
     if (this->current_substate == eStateAttack_RunAway)
     {
         SStateHideFromPoint data;
-        data.point = this->object->EnemyMan.get_enemy()->Position();
+        data.point = this->object->EnemyMan.known_position();
         data.accelerated = true;
         data.braking = false;
         data.accel_type = eAT_Aggressive;
@@ -470,7 +471,8 @@ bool CStateGroupAttackAbstract::check_behinder()
         if (m_time_start_check_behinder == 0)
         {
             // - check if object is behind
-            if (!this->object->control().direction().is_face_target(this->object->EnemyMan.get_enemy(), ANGLE_START_CHECK_BEHINDER))
+            if (!this->object->control().direction().is_face_target(
+                    this->object->EnemyMan.known_position(), ANGLE_START_CHECK_BEHINDER))
             {
                 m_time_start_check_behinder = time();
             }

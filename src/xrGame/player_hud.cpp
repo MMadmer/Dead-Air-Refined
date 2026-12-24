@@ -8,13 +8,13 @@
 #include "ActorEffector.h"
 #include "WeaponMagazinedWGrenade.h" // XXX: move somewhere
 #include "GamePersistent.h"
+#include "xrAssets/Lane.h"
 #include "xrCore/Animation/Motion.hpp"
 
 player_hud* g_player_hud = nullptr;
-extern shared_str current_player_hud_sect;
+static shared_str current_player_hud_sect;
 extern xr_vector<shared_str> g_player_hud_extra_omf;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
-extern int g_player_hud_model_loading;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
 
 // Scene knobs (console, console_commands.cpp): the scene item seat corrections laid over the
@@ -29,7 +29,7 @@ int g_hud_scene_dbg = 0;
 int g_hud_cycle_match = 1;
 
 // Data-driven lists of extra hand-animation omfs. Loaded once; the render side appends them to
-// every hands model created while the loading flag is raised. The 3D PDA set comes from its own
+// every model of the hands (ModelUse::Hands). The 3D PDA set comes from its own
 // config, the animation module's per-model sets from [da_hud_animations] in system.ltx.
 static void fill_player_hud_extra_omf()
 {
@@ -212,11 +212,7 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
     if (!leading.blend || leading.blend->stop_at_end || leading.blend->motionID == M)
         return 0.f;
 
-    // a motion set built for another rig may have no track for some bones of this one
     const u16 n = ka.dcast_PKinematics()->LL_BoneCount();
-    for (u16 b = 0; b < n; ++b)
-        if (!ka.LL_GetMotion(M, b))
-            return 0.f;
     motion_pose fk(ka, M);
     const u32 count = fk.frames();
     if (count < 4)
@@ -499,12 +495,6 @@ void attachable_hud_item::setup_firedeps(firedeps& fd)
 }
 
 bool attachable_hud_item::need_renderable() const { return m_parent_hud_item->need_renderable(); }
-
-void attachable_hud_item::render(u32 context_id, IRenderable* root)
-{
-    GEnv.Render->add_Visual(context_id, root, m_model->dcast_RenderVisual(), m_item_transform);
-    m_parent_hud_item->render_hud_mode();
-}
 
 bool attachable_hud_item::render_item_ui_query() const { return m_parent_hud_item->render_item_3d_ui_query(); }
 void attachable_hud_item::render_item_ui() const { m_parent_hud_item->render_item_3d_ui(); }
@@ -939,12 +929,10 @@ void player_hud::load(const shared_str& player_hud_sect)
 
     const shared_str& model_name = pSettings->r_string(m_sect_name, "visual");
     fill_player_hud_extra_omf();
-    // Both copies are created under the loading flag: the extra motion sets must reach the
-    // left half as well, or a scene cycle exists on one hand only.
-    g_player_hud_model_loading = 1;
-    m_model = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str()));
-    m_model_2 = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str()));
-    g_player_hud_model_loading = 0;
+    // Both copies are hands: the extra motion sets must reach the left half as well, or a scene
+    // cycle exists on one hand only.
+    m_model = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str(), ModelUse::Hands));
+    m_model_2 = smart_cast<IKinematicsAnimated*>(GEnv.Render->model_Create(model_name.c_str(), ModelUse::Hands));
     // First-person cycles carry their own blend timing (a shot snaps in at once by design); the
     // world's minimum blend time stretched every shot cycle into a crossfade shorter than itself.
     if (m_model)
@@ -1067,29 +1055,21 @@ void player_hud::render_item_ui() const
         m_attached_items[1]->render_item_ui();
 }
 
-void player_hud::render_hud(u32 context_id, IRenderable* root)
+void player_hud::scene_parts(IRenderable& owner, SceneParts& hands) const
 {
-    attachable_hud_item* item0 = m_attached_items[0];
-    attachable_hud_item* item1 = m_attached_items[1];
+    const attachable_hud_item* item0 = m_attached_items[0];
+    const attachable_hud_item* item1 = m_attached_items[1];
 
     // A scene draws the hands by itself: it parks the weapon first and then asks for a cycle, so
     // "no item, nothing to draw" would leave a playing scene invisible.
     const bool scene = scene_active();
-
-    if (!item0 && !item1 && !scene)
-        return;
-
-    const bool b_r0 = item0 && item0->need_renderable();
-    const bool b_r1 = item1 && item1->need_renderable();
-
-    if (!b_r0 && !b_r1 && !scene)
+    if (!scene && !(item0 && item0->need_renderable()) && !(item1 && item1->need_renderable()))
         return;
 
     if (m_model)
-        GEnv.Render->add_Visual(context_id, root, m_model->dcast_RenderVisual(), m_transform);
-
+        hands.add(owner, m_model->dcast_RenderVisual(), m_transform, ScenePart::Hands);
     if (m_model_2)
-        GEnv.Render->add_Visual(context_id, root, m_model_2->dcast_RenderVisual(), m_transform_2);
+        hands.add(owner, m_model_2->dcast_RenderVisual(), m_transform_2, ScenePart::Hands);
 
     // A two-hand scene owns the hands whole: the weapon is put away logically but its hud item
     // stays attached, and drawing it would put the knife over the scene. A one-hand scene keeps
@@ -1097,52 +1077,16 @@ void player_hud::render_hud(u32 context_id, IRenderable* root)
     // about the scope zoom, not about a holstered item.
     if (!scene || m_scene_one_hand)
     {
-        if (item0)
-            item0->render(context_id, root);
-
-        if (item1)
-            item1->render(context_id, root);
+        for (const attachable_hud_item* item : { item0, item1 })
+        {
+            if (item && item->m_model)
+                hands.add(item->m_parent_hud_item->object(), item->m_model->dcast_RenderVisual(), item->m_item_transform,
+                    ScenePart::Hands);
+        }
     }
 
-    if (m_scene_item_visual && scene)
-        GEnv.Render->add_Visual(context_id, root, m_scene_item_visual, m_scene_item_transform);
-}
-
-void player_hud::render_shadow(u32 context_id, IRenderable* root)
-{
-    attachable_hud_item* item0 = m_attached_items[0];
-    attachable_hud_item* item1 = m_attached_items[1];
-    const bool scene = scene_active();
-
-    if (!item0 && !item1 && !scene)
-        return;
-
-    const bool b_r0 = item0 && item0->need_renderable();
-    const bool b_r1 = item1 && item1->need_renderable();
-
-    if (!b_r0 && !b_r1 && !scene)
-        return;
-
-    // Visuals only, with the same transforms the main pass uses. attachable_hud_item::render
-    // is deliberately not reused: it also runs render_hud_mode(), which registers the item's
-    // light, and that must happen once per frame, not once per pass.
-    if (m_model)
-        GEnv.Render->add_Visual(context_id, root, m_model->dcast_RenderVisual(), m_transform);
-
-    if (m_model_2)
-        GEnv.Render->add_Visual(context_id, root, m_model_2->dcast_RenderVisual(), m_transform_2);
-
-    if (!scene || m_scene_one_hand)
-    {
-        if (item0 && item0->m_model)
-            GEnv.Render->add_Visual(context_id, root, item0->m_model->dcast_RenderVisual(), item0->m_item_transform);
-
-        if (item1 && item1->m_model)
-            GEnv.Render->add_Visual(context_id, root, item1->m_model->dcast_RenderVisual(), item1->m_item_transform);
-    }
-
-    if (m_scene_item_visual && scene)
-        GEnv.Render->add_Visual(context_id, root, m_scene_item_visual, m_scene_item_transform);
+    if (scene)
+        hands.add(owner, m_scene_item_visual, m_scene_item_transform, ScenePart::Hands);
 }
 
 u32 player_hud::motion_length(const shared_str& anim_name, const shared_str& hud_name, const CMotionDef*& md)
@@ -1183,6 +1127,7 @@ u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float sp
 
 void player_hud::update(const Fmatrix& cam_trans)
 {
+    const Prof::Zone zone("hands");
     Fmatrix trans = cam_trans;
     // only while the first-person hud is what is seen: in third person or a vehicle the actor's
     // shadow and everything else stay as they are
@@ -1504,15 +1449,18 @@ void player_hud::scene_first_frame()
 // Is the visual this hud section names actually on disk? The model pool answers a miss with
 // a fatal, which is right for level geometry and wrong for an item: a mod that ships a knife
 // section without its hud model took the whole game down the moment the player drew it. The
-// search is the pool's own (Instance_Load): the name as given, then $level$, then
-// $game_meshes$, with .ogf appended when there is no extension.
+// search is the pool's own: the name as given, then $level$, then $game_meshes$, with .ogf
+// appended when there is no extension.
+static pcstr hud_visual(const shared_str& sect)
+{
+    if (pSettings->line_exist(sect, "item_visual"))
+        return pSettings->r_string(sect, "item_visual");
+    return pSettings->line_exist(sect, "visual") ? pSettings->r_string(sect, "visual") : nullptr;
+}
+
 static bool hud_visual_on_disk(const shared_str& sect)
 {
-    pcstr visual = nullptr;
-    if (pSettings->line_exist(sect, "item_visual"))
-        visual = pSettings->r_string(sect, "item_visual");
-    else if (pSettings->line_exist(sect, "visual"))
-        visual = pSettings->r_string(sect, "visual");
+    pcstr visual = hud_visual(sect);
     if (!visual || !visual[0])
         return false;
 
@@ -1524,6 +1472,20 @@ static bool hud_visual_on_disk(const shared_str& sect)
 
     string_path found;
     return FS.exist(visual) || FS.exist(found, "$level$", name) || FS.exist(found, "$game_meshes$", name);
+}
+
+void player_hud::announce_item(const shared_str& sect)
+{
+    if (hud_visual_on_disk(sect))
+        GEnv.Render->model_Announce(hud_visual(sect), {});
+}
+
+void player_hud::announce_hands(const shared_str& sect)
+{
+    if (!pSettings->section_exist(sect))
+        return;
+    fill_player_hud_extra_omf();
+    GEnv.Render->model_Announce(pSettings->r_string(sect, "visual"), {}, ModelUse::Hands);
 }
 
 u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, float speed, u32 target_ms, u32 start_ms)

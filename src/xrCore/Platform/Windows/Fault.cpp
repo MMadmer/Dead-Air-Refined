@@ -71,6 +71,12 @@ void pure_call()
 }
 } // namespace
 
+Cause cause_of(const Fault& fault) noexcept
+{
+    const DWORD code = exception_of(fault).ExceptionRecord->ExceptionCode;
+    return {code, code == EXCEPTION_BREAKPOINT};
+}
+
 void set_fault_handlers(const FaultHandlers* handlers)
 {
     if (handlers)

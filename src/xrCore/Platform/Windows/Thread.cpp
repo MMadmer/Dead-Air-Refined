@@ -19,6 +19,21 @@ void set_thread_name(pcstr name)
         SetThreadDescription(GetCurrentThread(), wide);
 }
 
+std::string thread_name()
+{
+    std::string name;
+    wchar_t* wide = nullptr;
+    if (FAILED(GetThreadDescription(GetCurrentThread(), &wide)))
+        return name;
+    if (const int size = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr); size > 1)
+    {
+        name.resize(size - 1);
+        WideCharToMultiByte(CP_UTF8, 0, wide, -1, name.data(), size, nullptr, nullptr);
+    }
+    LocalFree(wide);
+    return name;
+}
+
 void set_thread_priority(const ThreadPriority priority)
 {
     constexpr int levels[] = {THREAD_PRIORITY_LOWEST, THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_NORMAL,

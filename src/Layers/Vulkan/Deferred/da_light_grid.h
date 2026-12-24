@@ -25,8 +25,8 @@ struct DaLightGridFrame
 const DaLightGridFrame& da_light_grid_frame();
 
 // Gathers the lamps from the spatial database and bins them (immediate context, before the frame's lamps are lit).
-// `seen`: the packages the main view lights.
-void da_light_grid_build(CBackend& cmd_list, std::initializer_list<const light_Package*> seen);
+// `seen`: what the main view lights.
+void da_light_grid_build(CBackend& cmd_list, const light_Package& seen);
 // The records and the masks for a pass that binds by slots; null while there are none.
 gvk::ShaderResourceView* da_light_grid_lights();
 gvk::ShaderResourceView* da_light_grid_cells();

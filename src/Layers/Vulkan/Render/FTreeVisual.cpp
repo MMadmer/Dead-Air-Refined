@@ -298,6 +298,7 @@ void FTreeVisual::PrepareWind(const xr_vector<FTreeVisual*>& visuals)
 {
     const auto integrate = [&visuals](const TaskRange<size_t>& range)
     {
+        const Prof::Zone zone("trees: wind");
         for (size_t i = range.begin(); i != range.end(); ++i)
             visuals[i]->UpdateWindState();
     };

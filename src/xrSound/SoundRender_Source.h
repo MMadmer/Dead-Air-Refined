@@ -4,6 +4,8 @@
 #include "SoundCache.h"
 #include "SoundCatalog.h"
 
+#include <array>
+
 // The streamer mode's word on one source, asked the first time the mode is on when it starts (SoundRender_Rights.cpp)
 // and kept: a name is matched once.
 struct SoundStreamerWord
@@ -35,9 +37,34 @@ public:
 
     [[nodiscard]] const SoundHeader& header() const { return m_header; }
     [[nodiscard]] pcstr path() const { return m_path.c_str(); }
+    [[nodiscard]] double seconds() const { return double(m_header.frames) / m_header.rate; }
 
     [[nodiscard]] pcstr file_name() const override { return m_name.c_str(); }
-    [[nodiscard]] float length_sec() const override { return float(double(m_header.frames) / m_header.rate); }
+    [[nodiscard]] float length_sec() const override { return float(seconds()); }
     [[nodiscard]] u16 channels_num() const override { return u16(m_header.channels); }
     [[nodiscard]] u32 game_type() const override { return m_header.game_type; }
+};
+
+// What one playing plays: the sound and the tails attached to it, one after another. Every place in it is in seconds of
+// the sound itself, whatever speed it plays at.
+struct SoundChain
+{
+    static constexpr u32 MAX_PARTS = 3;
+
+    std::array<CSoundRender_Source*, MAX_PARTS> parts{};
+    u32 count{};
+
+    void add(CSoundRender_Source* source)
+    {
+        if (source && count < MAX_PARTS)
+            parts[count++] = source;
+    }
+
+    [[nodiscard]] double length() const
+    {
+        double seconds = 0.;
+        for (u32 i = 0; i < count; ++i)
+            seconds += parts[i]->seconds();
+        return seconds;
+    }
 };

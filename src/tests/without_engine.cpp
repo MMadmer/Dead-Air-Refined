@@ -6,3 +6,4 @@
 #include "Include/xrAPI/xrAPI.h"
 
 EngineGlobalEnvironment GEnv{};
+CInifile* pGameIni{};

@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "DiskFiles.h"
 #include "FileSystem.h"
 #include "xrCommon/xr_hash.h"
 #include "xrCore/xr_token.h"
@@ -1319,29 +1320,16 @@ void CInifile::xms_mark_item_section(pcstr S)
 void CInifile::xms_load_overlay(pcstr physical_path)
 {
     own_sections();
-    FILE* f = fopen(physical_path, "rb");
-    if (!f)
+    xr_string text;
+    if (ReadDiskFile(physical_path, text) != DiskRead::Done || text.empty())
         return;
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (len <= 0)
-    {
-        fclose(f);
-        return;
-    }
-    char* buffer = xr_alloc<char>(size_t(len) + 1);
-    const size_t got = fread(buffer, 1, size_t(len), f);
-    fclose(f);
-    buffer[got] = 0;
 
     const xr_string dir = xr_path_folder(physical_path);
-    IReader reader(buffer, got);
+    IReader reader(text.data(), text.size());
     xms_note_file(physical_path);
     XMS::PushLtxFile(physical_path);
     Load(&reader, dir.c_str());
     XMS::PopLtxFile();
-    xr_free(buffer);
 }
 
 // VFS flavour: overlay a file that lives inside the game archives (the physical-path

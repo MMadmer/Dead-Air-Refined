@@ -16,6 +16,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <memory>
 
 namespace AnimationBlend
 {
@@ -78,7 +79,22 @@ void LoadSettings(const CInifile* settings)
 }
 }
 
-motions_container* g_pMotionsContainer = nullptr;
+void CMotion::stand(const Fmatrix& pose, u32 frames)
+{
+    set_count(frames);
+    set_flags(flRKeyAbsent);
+    Fquaternion rotation;
+    rotation.set(pose);
+    const CKeyQR key{
+        s16(clampr(iFloor(rotation.x * KEY_Quant), -32767, 32767)),
+        s16(clampr(iFloor(rotation.y * KEY_Quant), -32767, 32767)),
+        s16(clampr(iFloor(rotation.z * KEY_Quant), -32767, 32767)),
+        s16(clampr(iFloor(rotation.w * KEY_Quant), -32767, 32767)),
+    };
+    _keysR.create(crc32(&key, sizeof(key)), 1, &key);
+    _initT.set(pose.c);
+    _sizeT.set(0.f, 0.f, 0.f);
+}
 
 u16 CPartition::part_id(const shared_str& name) const
 {
@@ -92,8 +108,17 @@ u16 CPartition::part_id(const shared_str& name) const
     return u16(-1);
 }
 
-void CPartition::load(IKinematics* V, pcstr model_name)
+void CPartition::load(IKinematics* V, pcstr model_name, const xr_vector<motion_part>& parts)
 {
+    R_ASSERT3(parts.size() <= MAX_PARTS, "Too many parts in the motions of", model_name);
+    for (size_t i = 0; i < parts.size(); ++i)
+    {
+        P[i].Name = parts[i].name;
+        for (const shared_str& bone : parts[i].bones)
+            if (const u16 id = V->LL_BoneID(bone); id != BI_NONE)
+                P[i].bones.push_back(id);
+    }
+
     string_path fn, fn_full;
     xr_strcpy(fn, sizeof(fn), model_name);
     if (strext(fn))
@@ -128,23 +153,29 @@ void CPartition::load(IKinematics* V, pcstr model_name)
             }
             else
             {
-                u32 bid = V->LL_BoneID(I.first.c_str());
-                P[i].bones.push_back(bid);
+                const u16 bid = V->LL_BoneID(I.first.c_str());
+                if (bid == BI_NONE)
+                    Msg("! %s: the model has no bone '%s'", fn, I.first.c_str());
+                else
+                    P[i].bones.push_back(bid);
             }
         }
     }
 }
 
-u16 find_bone_id(vecBones* bones, shared_str nm)
+namespace
 {
-    for (u16 i = 0; i < (u16)bones->size(); i++)
-        if (bones->at(i)->name == nm)
+u16 find_bone_id(const vecBones& bones, const shared_str& name)
+{
+    for (u16 i = 0; i < u16(bones.size()); i++)
+        if (bones[i]->name == name)
             return i;
     return BI_NONE;
 }
+}
 
 //-----------------------------------------------------------------------
-BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
+bool motions_value::load(pcstr N, IReader& data, const vecBones& bones)
 {
     const Hitches::Scope work(Hitches::Work::Motions, N);
     static const bool extraLog = strstr(Core.Params, "-extralog");
@@ -153,146 +184,103 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
 
     m_id = N;
 
-    bool bRes = true;
-    // Load definitions
-    // The model's bone of each track of the file: a file made for another rig names bones this one lacks.
-    xr_vector<u16> rm_bones;
-    IReader* MP = data->open_chunk(OGF_S_SMPARAMS);
-
-    if (MP)
-    {
-        const u16 vers = MP->r_u16();
-        u16 part_bone_cnt = 0;
-        string128 buf;
-        R_ASSERT3(vers <= xrOGF_SMParamsVersion, "Invalid OGF/OMF version:", N);
-
-        // partitions
-        u16 part_count;
-        part_count = MP->r_u16();
-
-        for (u16 part_i = 0; part_i < part_count; part_i++)
-        {
-            CPartDef& PART = m_partition[part_i];
-            MP->r_stringZ(buf, sizeof(buf));
-            PART.Name = xr_strlwr(buf);
-            const u16 named = MP->r_u16();
-            PART.bones.reserve(named);
-
-            for (u16 i = 0; i < named; ++i)
-            {
-                MP->r_stringZ(buf, sizeof(buf));
-                const u16 m_idx = u16(MP->r_u32());
-                const u16 bone_id = find_bone_id(bones, buf);
-                if (m_idx >= rm_bones.size())
-                    rm_bones.resize(m_idx + 1u, BI_NONE);
-                rm_bones[m_idx] = bone_id;
-                if (bone_id == BI_NONE)
-                    Msg("! %s: the model has no bone '%s', its tracks move nothing", N, buf);
-                else
-                    PART.bones.push_back(bone_id);
-            }
-            part_bone_cnt = u16(part_bone_cnt + named);
-        }
-
-        VERIFY3(part_bone_cnt == (u16)bones->size(), "Different bone count '%s'", N);
-        if (bRes)
-        {
-            // motion defs (cycle&fx)
-            const u16 mot_count = MP->r_u16();
-            m_mdefs.resize(mot_count);
-
-            for (u16 mot_i = 0; mot_i < mot_count; mot_i++)
-            {
-                MP->r_stringZ(buf, sizeof(buf));
-                shared_str nm = xr_strlwr(buf);
-                const u32 dwFlags = MP->r_u32();
-                CMotionDef& D = m_mdefs[mot_i];
-                D.Load(MP, dwFlags, vers);
-                //. m_mdefs.push_back (D);
-
-                if (dwFlags & esmFX)
-                    m_fx.insert(std::make_pair(nm, mot_i));
-                else
-                    m_cycle.insert(std::make_pair(nm, mot_i));
-
-                m_motion_map.insert(std::make_pair(nm, mot_i));
-            }
-        }
-        MP->close();
-    }
-    else
-    {
-        xrDebug::Fatal(DEBUG_INFO, "Old skinned model version unsupported! (%s)", N);
-    }
-    if (!bRes)
-        return false;
-
-    // Load animation
-    IReader* MS = data->open_chunk(OGF_S_MOTIONS);
-    if (!MS)
+    const auto close = [](IReader* chunk) { chunk->close(); };
+    const std::unique_ptr<IReader, decltype(close)> MP(data.open_chunk(OGF_S_SMPARAMS)), MS(data.open_chunk(OGF_S_MOTIONS));
+    if (!MP || !MS)
         return false;
 
     u32 dwCNT = 0;
     MS->r_chunk_safe(0, &dwCNT, sizeof(dwCNT));
     VERIFY(dwCNT < 0x3FFF); // MotionID 2 bit - slot, 14 bit - motion index
+    m_frames.resize(dwCNT);
 
-    // set per bone motion size
-    for (u32 i = 0; i < bones->size(); i++)
-        m_motions[bones->at(i)->name].resize(dwCNT);
+    // Each track of the file: its bone's tracks here, and that bone in the skeleton at hand, which may lack it.
+    xr_vector<MotionVec*> track_of;
+    xr_vector<u16> rm_bones;
+    string128 buf;
 
-    static const bool loop_log = strstr(Core.Params, "-anim_loop_log");
-    // The flags a motion plays with: a module's description of the model owning this file
-    // (<model>.ogf, <model>.omf) changes them later (CKinematicsAnimated::describe_motions).
-    xr_vector<pcstr> names(m_mdefs.size(), "?");
-    for (const auto& [motion_name, index] : m_motion_map)
-        if (index < names.size())
-            names[index] = motion_name.c_str();
+    const u16 vers = MP->r_u16();
+    R_ASSERT3(vers <= xrOGF_SMParamsVersion, "Invalid OGF/OMF version:", N);
+
+    // partitions
+    m_parts.resize(MP->r_u16());
+    for (motion_part& part : m_parts)
+    {
+        MP->r_stringZ(buf, sizeof(buf));
+        part.name = xr_strlwr(buf);
+        part.bones.resize(MP->r_u16());
+        for (shared_str& bone : part.bones)
+        {
+            MP->r_stringZ(buf, sizeof(buf));
+            bone = buf;
+            const u16 m_idx = u16(MP->r_u32());
+            if (m_idx >= rm_bones.size())
+            {
+                rm_bones.resize(m_idx + 1u, BI_NONE);
+                track_of.resize(m_idx + 1u);
+            }
+            rm_bones[m_idx] = find_bone_id(bones, bone);
+            if (rm_bones[m_idx] == BI_NONE)
+                Msg("! %s: the model has no bone '%s', its tracks move nothing", N, buf);
+            MotionVec& tracks = m_motions[bone];
+            tracks.resize(dwCNT);
+            track_of[m_idx] = &tracks;
+        }
+    }
+
+    // motion defs (cycle&fx)
+    const u16 mot_count = MP->r_u16();
+    m_mdefs.resize(mot_count);
+    xr_vector<shared_str> names(mot_count);
+    for (u16 mot_i = 0; mot_i < mot_count; mot_i++)
+    {
+        MP->r_stringZ(buf, sizeof(buf));
+        const shared_str nm = xr_strlwr(buf);
+        const u32 dwFlags = MP->r_u32();
+        m_mdefs[mot_i].Load(MP.get(), dwFlags, vers);
+        names[mot_i] = nm;
+        if (mot_i >= dwCNT)
+        {
+            Msg("! %s: the file has no tracks for its motion '%s'", N, nm.c_str());
+            continue;
+        }
+        (dwFlags & esmFX ? m_fx : m_cycle).emplace(nm, mot_i);
+        m_motion_map.emplace(nm, mot_i);
+    }
+
+    // A module's description of the model this file is the own one of (<model>.ogf, <model>.omf) sets the speed and the
+    // flags of its motions.
     xr_string stem = N;
     if (const size_t dot = stem.rfind('.'); dot != xr_string::npos)
         stem.erase(dot);
-    const XMS::Assets::Model* described = XMS::Assets::FindModel(stem.c_str());
-    const auto plays_with = [&](u16 index) {
-        u16 flags = m_mdefs[index].flags;
-        if (described)
-            for (const XMS::Assets::Animation& row : described->animations)
-                if (!xr_stricmp(row.name.c_str(), names[index]))
-                    flags = u16((flags | row.set) & ~row.clear);
-        return flags;
-    };
+    if (const XMS::Assets::Model* described = XMS::Assets::FindModel(stem.c_str()))
+    {
+        for (const XMS::Assets::Animation& row : described->animations)
+        {
+            for (u16 mot_i = 0; mot_i < mot_count; ++mot_i)
+            {
+                if (xr_stricmp(row.name.c_str(), names[mot_i].c_str()))
+                    continue;
+                CMotionDef& def = m_mdefs[mot_i];
+                if (row.has_speed)
+                    def.speed = def.Quantize(row.speed);
+                def.flags = u16((def.flags | row.set) & ~row.clear);
+            }
+        }
+    }
+
+    static const bool loop_log = strstr(Core.Params, "-anim_loop_log");
     xr_vector<anim_loop::RawTrack> raw;
     xr_vector<anim_loop::BuiltTrack> built;
-    xr_vector<u16> raw_bones;
     // the track of each track's parent bone, for a motion that has them all
     const u32 tracks = u32(rm_bones.size());
     xr_vector<u16> track_parents(tracks, u16(-1));
     for (u32 i = 0; i < tracks; ++i)
         for (u32 p = 0; p < tracks; ++p)
-            if (rm_bones[i] != BI_NONE && rm_bones[p] != BI_NONE && rm_bones[p] == bones->at(rm_bones[i])->GetParentID())
+            if (rm_bones[i] != BI_NONE && rm_bones[p] != BI_NONE && rm_bones[p] == bones[rm_bones[i]]->GetParentID())
                 track_parents[i] = u16(p);
 
-    // A bone the motion has no track for stands in its bind pose.
-    const auto stand = [&](u16 bone_id, u16 motion, u32 length) {
-        const CBoneData& bone = *bones->at(bone_id);
-        CMotion& fallback = m_motions[bone.name][motion];
-        fallback.set_count(length);
-        fallback.set_flags(flRKeyAbsent);
-
-        Fquaternion rotation;
-        rotation.set(bone.bind_transform);
-        CKeyQR rotationKey{
-            s16(clampr(iFloor(rotation.x * KEY_Quant), -32767, 32767)),
-            s16(clampr(iFloor(rotation.y * KEY_Quant), -32767, 32767)),
-            s16(clampr(iFloor(rotation.z * KEY_Quant), -32767, 32767)),
-            s16(clampr(iFloor(rotation.w * KEY_Quant), -32767, 32767)),
-        };
-        fallback._keysR.create(crc32(&rotationKey, sizeof(rotationKey)), 1, &rotationKey);
-        fallback._initT.set(bone.bind_transform.c);
-        fallback._sizeT.set(0.f, 0.f, 0.f);
-    };
-    xr_vector<u16> untracked;
-    for (u16 bone_id = 0; bone_id < u16(bones->size()); ++bone_id)
-        if (std::find(rm_bones.begin(), rm_bones.end(), bone_id) == rm_bones.end())
-            untracked.push_back(bone_id);
+    m_mdefs.resize(dwCNT);
 
     // load motions
     for (u16 m_idx = 0; m_idx < (u16)dwCNT; m_idx++)
@@ -308,17 +296,13 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
         VERIFY3(I->second == m_idx, "Invalid motion index:", mname);
 #endif
         const u32 dwLen = MS->r_u32();
+        m_frames[m_idx] = dwLen;
         // The motion's tracks are read first and created after: a cycle's seam may be rebuilt
         // (LoopSeam.h).
         raw.clear();
-        raw_bones.clear();
         bool legacy = false;
-        for (const u16 bone_id : untracked)
-            stand(bone_id, m_idx, dwLen);
         for (u32 i = 0; i < tracks; i++)
         {
-            const u16 bone_id = rm_bones[i];
-
             const bool missingTrack = MS->elapsed() < intptr_t(sizeof(u8));
             const u8 flags = missingTrack ? 0 : *static_cast<const u8*>(MS->pointer());
             size_t trackSize = sizeof(flags);
@@ -340,13 +324,16 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
                 Msg("* Legacy motion '%s' in '%s' stores %zu of %zu bone tracks; using bind pose for the remainder.",
                     mname, N, size_t(i), size_t(tracks));
                 for (u32 missing = i; missing < tracks; ++missing)
-                    if (rm_bones[missing] != BI_NONE)
-                        stand(rm_bones[missing], m_idx, dwLen);
+                {
+                    const u16 bone_id = rm_bones[missing];
+                    if (track_of[missing])
+                        (*track_of[missing])[m_idx].stand(
+                            bone_id == BI_NONE ? Fidentity : bones[bone_id]->bind_transform, dwLen);
+                }
                 break;
             }
 
             anim_loop::RawTrack& t = raw.emplace_back();
-            raw_bones.push_back(bone_id);
             t.flags = MS->r_u8();
             if (t.flags & flRKeyAbsent)
             {
@@ -378,21 +365,21 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
         anim_loop::Result closed;
         built.assign(raw.size(), {});
         if (!legacy && anim_loop::Enabled() && m_idx < m_mdefs.size())
-            closed = anim_loop::Close(raw, track_parents, dwLen, plays_with(m_idx), built);
+            closed = anim_loop::Close(raw, track_parents, dwLen, m_mdefs[m_idx].flags, built);
         const u32 count = dwLen;
         if (loop_log && (closed.rebuilt || closed.resting || closed.parted))
             Msg("* [anim-loop] %s [%s]: %u frame(s), %u channel(s) rebuilt, seam kink %.1f -> %.1f of the clip's own, "
-                "%u kinked channel(s) at rest on one side left%s", N, m_idx < names.size() ? names[m_idx] : "?", count,
+                "%u kinked channel(s) at rest on one side left%s", N, m_idx < names.size() ? names[m_idx].c_str() : "?", count,
                 closed.rebuilt, closed.worst_before, closed.worst_after, closed.resting,
                 closed.parted ? ", left as the file has it: the rebuild would part bones it holds together" : "");
 
         for (size_t i = 0; i < raw.size(); ++i)
         {
-            if (raw_bones[i] == BI_NONE)
+            if (!track_of[i])
                 continue;
             const anim_loop::RawTrack& t = raw[i];
             const anim_loop::BuiltTrack& b = built[i];
-            CMotion& M = m_motions[bones->at(raw_bones[i])->name][m_idx];
+            CMotion& M = (*track_of[i])[m_idx];
             M.set_count(count);
             u8 flags = t.flags;
             if (b.pos)
@@ -436,9 +423,8 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
             }
         }
     }
-    MS->close();
-
-    return bRes;
+    m_bytes = mem_usage();
+    return true;
 }
 
 MotionVec* motions_value::bone_motions(const shared_str& bone_name)
@@ -449,82 +435,16 @@ MotionVec* motions_value::bone_motions(const shared_str& bone_name)
 
     return &(*I).second;
 }
-//-----------------------------------
-motions_container::motions_container() {}
-motions_container::~motions_container()
-{
-    VERIFY(container.empty());
-    // Igor:
-    // s_bones_array_const = 0;
-}
 
-bool motions_container::has(shared_str key) { return (container.find(key) != container.end()); }
-motions_value* motions_container::dock(shared_str key, IReader* data, vecBones* bones)
+size_t motions_value::mem_usage() const
 {
-    motions_value* result = nullptr;
-    const auto I = container.find(key);
-    if (I != container.end())
-        result = I->second;
-    if (nullptr == result)
-    {
-        // loading motions
-        VERIFY(data);
-        result = xr_new<motions_value>();
-        result->m_dwReference = 0;
-        const BOOL bres = result->load(key.c_str(), data, bones);
-        if (bres)
-            container.insert(std::make_pair(key, result));
-        else
-            xr_delete(result);
-    }
-    return result;
-}
-void motions_container::clean(bool force_destroy)
-{
-    auto it = container.begin();
-    const auto _E = container.end();
-    if (force_destroy)
-    {
-        for (; it != _E; ++it)
-        {
-            motions_value* sv = it->second;
-            xr_delete(sv);
-        }
-        container.clear();
-    }
-    else
-    {
-        for (; it != _E;)
-        {
-            motions_value* sv = it->second;
-            if (0 == sv->m_dwReference)
-            {
-                const auto i_current = it;
-                const auto i_next = ++it;
-                xr_delete(sv);
-                container.erase(i_current);
-                it = i_next;
-            }
-            else
-            {
-                ++it;
-            }
-        }
-    }
-}
-void motions_container::dump()
-{
-    auto it = container.begin();
-    const auto _E = container.end();
-    Log("--- motion container --- begin:");
-    size_t sz = sizeof(*this);
-    for (u32 k = 0; it != _E; k++, ++it)
-    {
-        sz += it->second->mem_usage();
-        Msg("#%3d: [%3d/%5d Kb] - %s", k, it->second->m_dwReference, it->second->mem_usage() / 1024, it->first.c_str());
-    }
-    Msg("--- items: %zu, mem usage: %zu Kb ", container.size(), sz / 1024);
-    Log("--- motion container --- end.");
+    size_t bytes = sizeof(*this) + m_motion_map.size() * 6 + m_frames.size() * sizeof(u32);
+    for (const CMotionDef& def : m_mdefs)
+        bytes += def.mem_usage();
+    for (const auto& [bone, tracks] : m_motions)
+        for (const CMotion& track : tracks)
+            bytes += track.mem_usage();
+    return bytes;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -557,25 +477,6 @@ void CMotionDef::Load(IReader* MP, u32 fl, u16 version)
 }
 
 bool CMotionDef::StopAtEnd() { return !!(flags & esmStopAtEnd); }
-bool shared_motions::create(shared_str key, IReader* data, vecBones* bones)
-{
-    motions_value* v = g_pMotionsContainer->dock(key, data, bones);
-    if (nullptr != v)
-        v->m_dwReference++;
-    destroy();
-    p_ = v;
-    return (nullptr != v);
-}
-
-bool shared_motions::create(shared_motions const& rhs)
-{
-    motions_value* v = rhs.p_;
-    if (nullptr != v)
-        v->m_dwReference++;
-    destroy();
-    p_ = v;
-    return (nullptr != v);
-}
 
 const motion_marks::interval* motion_marks::pick_mark(const float& t) const
 {

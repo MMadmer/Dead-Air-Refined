@@ -769,7 +769,7 @@ Level level_of(float confidence, u8 current)
     return Level(result);
 }
 
-// Shift of the break thresholds in fractions of the squad (lore.md 8.3): positive = holds longer.
+// Shift of the break thresholds in fractions of the squad: positive = holds longer.
 float break_shift(const CAI_Stalker& npc, const MoraleState& s, const Profile& p, const CEntityAlive& enemy,
     bool leader_contact, int community)
 {

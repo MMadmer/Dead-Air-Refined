@@ -5,14 +5,11 @@
 #include "stdafx.h"
 #include "da_autolod.h"
 #include "da_mesh_simplify.h"
+#include "xrAssets/Lane.h"
 
 #include "xrCore/Platform/System.h"
 
 #include <atomic>
-#include <condition_variable>
-#include <deque>
-#include <mutex>
-#include <thread>
 
 namespace xray::render
 {
@@ -23,7 +20,7 @@ constexpr u32 kMaxLods = 4;
 struct DaAutoLod
 {
     std::atomic<int> refs{1};
-    std::atomic<int> state{0}; // 0 queued, 1 built, 2 on the GPU, -1 nothing to add
+    std::atomic<bool> ready{};
     // The source.
     xr_vector<float> pos, attr;
     xr_vector<u16> bones, idx;
@@ -63,13 +60,6 @@ constexpr float kFadeTime = 0.5f;
 
 struct State
 {
-    std::mutex mutex;
-    std::condition_variable wake;
-    std::deque<DaAutoLod*> queue;
-    xr_vector<std::thread> workers;
-    bool stop{};
-    std::mutex done_mutex;
-    xr_vector<DaAutoLod*> done;
     std::atomic<u32> built{0}, cached{0}, uploaded{0}, skipped{0};
     std::atomic<u64> tris_in{0}, tris_lods{0};
 };
@@ -214,49 +204,70 @@ void build(DaAutoLod& L)
     cache_write(L);
 }
 
-void worker()
+// A chain on its way over the lane.
+class Building final : public Assets::Work
 {
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-    for (;;)
-    {
-        DaAutoLod* L = nullptr;
-        {
-            std::unique_lock<std::mutex> lock(g.mutex);
-            g.wake.wait(lock, [] { return g.stop || !g.queue.empty(); });
-            if (g.stop)
-                return;
-            L = g.queue.front();
-            g.queue.pop_front();
-        }
-        // A chain whose models are all gone is not worth building.
-        if (L->refs.load() > 1)
-        {
-            build(*L);
-            ++g.built;
-            L->state = 1;
-            std::lock_guard<std::mutex> lock(g.done_mutex);
-            g.done.push_back(L);
-            continue;
-        }
-        da_autolod_release(L);
-    }
-}
+public:
+    explicit Building(DaAutoLod* lod) : m_lod(lod) { da_autolod_addref(lod); }
+    ~Building() override { da_autolod_release(m_lod); }
 
-void start_workers()
-{
-    if (!g.workers.empty())
-        return;
-    const u32 hw = std::thread::hardware_concurrency();
-    const u32 n = std::clamp(hw > 4 ? hw / 2 : 1u, 1u, 6u);
-    g.stop = false;
-    for (u32 i = 0; i < n; ++i)
-        g.workers.emplace_back(worker);
-}
+    void load() override
+    {
+        DaAutoLod& L = *m_lod;
+        // A chain whose models are all gone is not worth building.
+        if (L.refs.load() == 1)
+            return;
+        build(L);
+        ++g.built;
+        // The levels' indices as the chain's own index buffer, drawn over the model's vertex buffer.
+        if (L.lods > 1)
+        {
+            gvk::BufferDesc desc{};
+            desc.ByteWidth = u32(L.indices.size() * 2 + 3) & ~3u;
+            desc.Usage = gvk::USAGE_IMMUTABLE;
+            desc.BindFlags = gvk::BIND_INDEX_BUFFER;
+            L.indices.resize(desc.ByteWidth / 2, 0);
+            const gvk::SubresourceData data{L.indices.data(), 0, 0};
+            if (FAILED(HW.pDevice->CreateBuffer(&desc, &data, &L.ib)))
+                Msg("! [autolod] no buffer for a chain of %zu triangles", L.indices.size() / 3);
+        }
+        // Neither the source nor the chain is read again.
+        xr_release(L.indices, L.pos, L.attr, L.bones, L.idx);
+    }
+
+    bool finish() override
+    {
+        DaAutoLod& L = *m_lod;
+        if (!L.ib)
+            return true;
+        L.decl.push_back(gvk::DECL_END());
+        L.geom.create(L.decl.data(), L.vb, L.ib);
+        // The screen sizes: the full level 2, each next where its deviation is the pixel error's share of the reference
+        // view's half width (960 pixels), never above half the last one's.
+        L.size[0] = 2.f;
+        const float px = std::max(ps_r__autolod_px, 0.1f);
+        for (u32 i = 1; i < L.lods; ++i)
+        {
+            const float distance = L.deviation[i] * 960.f / px;
+            float s = 1.7778f * L.radius / std::max(0.01f, distance + L.radius);
+            if (s > L.size[i - 1])
+                s = L.size[i - 1] * 0.5f;
+            L.size[i] = s;
+            g.tris_lods += L.tris[i];
+        }
+        L.ready = true;
+        ++g.uploaded;
+        return true;
+    }
+
+private:
+    DaAutoLod* m_lod;
+};
 } // namespace
 
 DaAutoLod* da_autolod_request(const DaAutoLodSource& s)
 {
-    if (!ps_r__autolod || !s.positions || !s.attributes || !s.bones || !s.indices || !s.geom || !s.geom->dcl ||
+    if (!ps_r__autolod || !s.positions || !s.attributes || !s.bones || !s.indices ||
         s.index_count / 3 < u32(ps_r__autolod_min_tris) || s.vertex_count == 0)
     {
         ++g.skipped;
@@ -268,25 +279,23 @@ DaAutoLod* da_autolod_request(const DaAutoLodSource& s)
     L->attr.assign(s.attributes, s.attributes + size_t(s.vertex_count) * 11);
     L->bones.assign(s.bones, s.bones + s.vertex_count);
     L->idx.assign(s.indices, s.indices + s.index_count);
-    L->decl = s.geom->dcl->dcl_code;
-    L->vb = s.geom->vb;
-    L->vb->AddRef();
     L->radius = s.radius;
     u64 h = fnv64(&kAutoLodVersion, 4);
     h = fnv64(L->pos.data(), L->pos.size() * 4, h);
     h = fnv64(L->idx.data(), L->idx.size() * 2, h);
     h = fnv64(L->bones.data(), L->bones.size() * 2, h);
     L->hash = h;
-    g.tris_in += s.index_count / 3;
-    start_workers();
-    // The queue's own reference.
-    L->refs.fetch_add(1);
-    {
-        std::lock_guard<std::mutex> lock(g.mutex);
-        g.queue.push_back(L);
-    }
-    g.wake.notify_one();
     return L;
+}
+
+void da_autolod_start(DaAutoLod* L, const SGeometry& geometry)
+{
+    L->decl = geometry.dcl->dcl_code;
+    L->vb = geometry.vb;
+    L->vb->AddRef();
+    const size_t tris = L->idx.size() / 3;
+    g.tris_in += tris;
+    Assets::lane().add(std::make_unique<Building>(L), {Assets::Priority::Prefetch, float(tris)});
 }
 
 void da_autolod_addref(DaAutoLod* L)
@@ -301,60 +310,9 @@ void da_autolod_release(DaAutoLod* L)
         xr_delete(L);
 }
 
-void da_autolod_frame_begin()
-{
-    xr_vector<DaAutoLod*> done;
-    {
-        std::lock_guard<std::mutex> lock(g.done_mutex);
-        done.swap(g.done);
-    }
-    for (DaAutoLod* L : done)
-    {
-        // The levels' indices as the chain's own index buffer, drawn over the model's vertex buffer.
-        if (L->lods > 1 && L->refs.load() > 1)
-        {
-            gvk::BufferDesc desc{};
-            desc.ByteWidth = u32(L->indices.size() * 2 + 3) & ~3u;
-            desc.Usage = gvk::USAGE_IMMUTABLE;
-            desc.BindFlags = gvk::BIND_INDEX_BUFFER;
-            xr_vector<u16> padded = L->indices;
-            padded.resize(desc.ByteWidth / 2, 0);
-            gvk::SubresourceData data{padded.data(), 0, 0};
-            if (SUCCEEDED(HW.pDevice->CreateBuffer(&desc, &data, &L->ib)))
-            {
-                L->decl.push_back(gvk::DECL_END());
-                L->geom.create(L->decl.data(), L->vb, L->ib);
-                // The screen sizes: the full level 2, each next where its deviation is the pixel error's share of the
-                // reference view's half width (960 pixels), never above half the last one's.
-                L->size[0] = 2.f;
-                const float px = std::max(ps_r__autolod_px, 0.1f);
-                for (u32 i = 1; i < L->lods; ++i)
-                {
-                    const float distance = L->deviation[i] * 960.f / px;
-                    float s = 1.7778f * L->radius / std::max(0.01f, distance + L->radius);
-                    if (s > L->size[i - 1])
-                        s = L->size[i - 1] * 0.5f;
-                    L->size[i] = s;
-                }
-                for (u32 i = 1; i < L->lods; ++i)
-                    g.tris_lods += L->tris[i];
-                L->state = 2;
-                ++g.uploaded;
-            }
-            else
-                L->state = -1;
-        }
-        else
-            L->state = -1;
-        // Neither the source nor the chain is read again.
-        xr_release(L->indices, L->pos, L->attr, L->bones, L->idx);
-        da_autolod_release(L);
-    }
-}
-
 bool da_autolod_choose(DaAutoLod* L, CBackend& cmd, const Fsphere& sphere, DaAutoLodState& st, DaAutoLodDraw& out)
 {
-    if (!L || L->state.load() != 2 || !ps_r__autolod)
+    if (!L || !L->ready || !ps_r__autolod)
         return false;
     const Fmatrix& W = cmd.xforms.m_w;
     // The main view's passes by their projection (the camera's, its jitter aside); a shadow map's or the first-person
@@ -421,24 +379,5 @@ void da_autolod_stats()
         "%llu in their coarser levels",
         u32(g.built), u32(g.cached), u32(g.uploaded), u32(g.skipped), (unsigned long long)g.tris_in.load(),
         (unsigned long long)g.tris_lods.load());
-}
-
-void da_autolod_destroy()
-{
-    {
-        std::lock_guard<std::mutex> lock(g.mutex);
-        g.stop = true;
-    }
-    g.wake.notify_all();
-    for (std::thread& t : g.workers)
-        t.join();
-    g.workers.clear();
-    for (DaAutoLod* L : g.queue)
-        da_autolod_release(L);
-    g.queue.clear();
-    std::lock_guard<std::mutex> lock(g.done_mutex);
-    for (DaAutoLod* L : g.done)
-        da_autolod_release(L);
-    g.done.clear();
 }
 } // namespace xray::render

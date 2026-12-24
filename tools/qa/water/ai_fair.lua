@@ -1,4 +1,4 @@
--- R1 ai-fair (docs\dead-air\ai\PLAN.md 7.3): hive mind, voice / radio / HQ reach, hearing, night. The actor stands
+-- R1 ai-fair: hive mind, voice / radio / HQ reach, hearing, night. The actor stands
 -- still in god mode and never shoots; every NPC stays within 200 m of him (the ALife switch distance, C26).
 --
 --   tools\qa\Run-WaterQa.ps1 -Name ai-fair -Scenario ai_fair -Save fogqa -Seconds 150 `

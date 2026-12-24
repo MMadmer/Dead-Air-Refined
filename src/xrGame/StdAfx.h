@@ -66,7 +66,6 @@
 #include "xrGame/pda_space.h" // ~330
 #include "xrGame/PhraseDialogManager.h" // ~300
 #include "xrGame/script_entity.h" // ~290
-#include "xrEngine/Feel_Vision.h" // ~270
 #include "xrGame/CustomMonster.h" // ~265
 #include "xrUICore/ui_base.h" // ~260
 #include "xrPhysics/MathUtils.h" // ~260
@@ -151,7 +150,6 @@
 #include "xrGame/Inventory.h" // ~120
 #include "xrGame/MainMenu.h"
 #include "xrGame/map_location.h"
-#include "xrGame/map_location_defs.h"
 #include "xrGame/member_order.h"
 #include "xrGame/memory_manager.h"
 #include "xrGame/Missile.h"

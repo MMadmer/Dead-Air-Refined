@@ -3,10 +3,9 @@
 #include "xms_menu_world.h"
 #include "xrCore/FMesh.hpp"
 #include "xrEngine/XR_IOConsole.h"
-#include "xrEngine/x_ray.h"
+#include "xrEngine/Start/StartupProfile.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrEngine/profiler.h"
 #include "MainMenu.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_base_space.h"
@@ -102,7 +101,7 @@ void CGamePersistent::OnAppStart()
 {
     // load game materials
     GMLib.Load(); // XXX: not ready to be loaded in parallel. Crashes on Linux, rare crashes on Windows and bugs with water became mercury on Windows.
-    StartupProfileCheckpoint("Game materials loaded");
+    StartupProfileCheckpoint("the materials");
 
     // init game globals
     const auto& initializeGlobals = TaskScheduler->AddTask(init_game_globals);
@@ -111,13 +110,13 @@ void CGamePersistent::OnAppStart()
     GEnv.UI->Focus().RegisterDebuggable();
     m_pMainMenu = xr_new<CMainMenu>();
     m_pLoadingScreen = xr_new<UILoadingScreen>();
-    StartupProfileCheckpoint("Game UI and main menu created");
+    StartupProfileCheckpoint("the interface and the main menu");
 
     inherited::OnAppStart();
-    StartupProfileCheckpoint("Environment initialized");
+    StartupProfileCheckpoint("the weather");
 
     TaskScheduler->Wait(initializeGlobals);
-    StartupProfileCheckpoint("Game globals initialized");
+    StartupProfileCheckpoint("the game's globals");
 }
 
 void CGamePersistent::OnAppEnd()
@@ -432,9 +431,6 @@ void CGamePersistent::OnFrame()
     if (0 == Device.dwFrame % 200)
         CUITextureMaster::FreeCachedShaders();
 
-#ifdef DEBUG
-    ++m_frame_counter;
-#endif
     if (!m_intro_event.empty())
         m_intro_event();
     else if (!m_intro)
@@ -551,10 +547,6 @@ void CGamePersistent::UpdateAmbience()
         }
     }
 
-#ifdef DEBUG
-    if ((m_last_stats_frame + 1) < m_frame_counter)
-        profiler().clear();
-#endif
     UpdateDof();
 }
 
@@ -613,14 +605,6 @@ void CGamePersistent::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     IGame_Persistent::DumpStatistics(font, alert);
     if (physics_world())
         physics_world()->DumpStatistics(font, alert);
-
-#ifdef DEBUG
-    const Fvector2 prev = font.GetPosition();
-    font.OutSet(400, 120);
-    m_last_stats_frame = m_frame_counter;
-    profiler().show_stats(font, psAI_Flags.test(aiStats));
-    font.OutSet(prev.x, prev.y);
-#endif
 }
 
 static BOOL bRestorePause = FALSE;

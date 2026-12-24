@@ -9,12 +9,14 @@
 //         CHECK_NEAR(speed, 5.f, 0.1f, "slope %d", degrees);
 //     }
 //
-// Labels: a suite named "<area>_bench" runs only when it is asked for by name.
+// Several suites run each in a process of its own: a suite may start the file system, the settings, the console or Lua and
+// leave them as they are. A suite named "<area>_bench" runs only when it is asked for by name.
 #pragma once
 
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 
 namespace tests
@@ -40,16 +42,28 @@ const char* game_folder();
 const char* path_log();
 std::string golden_folder();
 bool recording();
-// A folder of this run alone, removed when the run ends.
-const std::string& scratch_folder();
-// Starts the engine's file system over the scratch folder: $fs_root$ is it, $app_data_root$ and $logs$ lie in it.
-void start_file_system();
-// Called when the run ends, before the scratch folder goes: a file of it that is still open would stay.
-void at_end(void (*run)());
 // Compares a text with the golden of that name, or writes it when recording.
 void golden(const char* name, const std::string& text);
-// Mounts the archives of --game over the scratch folder, read only: its levels are $game_data$\levels. False without a game.
-bool mount_game();
+// The same for a list that may grow, of lines "<name>\t<what holds of it>": every recorded line must still be there.
+void golden_list(const char* name, const std::string& text);
+
+// A folder of this run alone, removed when the run ends: as the engine names it, and for the standard library's functions.
+const std::string& scratch_folder();
+std::filesystem::path scratch_path();
+// Called when the run ends, before the scratch folder goes: a file of it that is still open would stay.
+void at_end(void (*run)());
+// Starts the engine's file system over the scratch folder: $fs_root$ is it, and everything else lies in it. Files a suite
+// needs there are written before.
+void start_file_system();
+// The evaluation functions ai() and a person's server object ask for, each without a variable and a pattern. They are files of
+// the scratch folder: made before the file system starts.
+void make_evaluation_functions();
+// The game's settings (pSettings, pSettingsGrizzly, pGameIni) made of this text.
+void set_settings(const std::string& text);
+// Mounts the archives of --game over the scratch folder, read only and without the game's loose files, modules and user
+// data. False, with the reason said, without a game. `original` mounts the configs, scripts and spawns Dead Air itself
+// shipped and nothing of ours: data that never changes, for goldens.
+bool mount_game(bool original = false);
 
 // A repeatable random sequence.
 struct Random

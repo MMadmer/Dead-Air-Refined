@@ -39,7 +39,7 @@ lines, with a list of old violations that may only shrink.
 |---|---|---|
 | base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log) | jobs, arenas, handles, clocks, random streams |
 | platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync` | the virtual file system, asynchronous reads, atomic writes |
-| services | `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel` | each knows its data, none knows the game |
+| services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel` | each knows its data, none knows the game |
 | scene | `xrCDB` (static collision, the spatial index, sectors), `src/Common/world` (the contracts of section 5) | where things are |
 | simulation | `xrPhysics`, `xrAnimation` (in `xrCore/Animation` until it is moved), `xrNav` / `xrAICore`, `xrParticles` | how things move |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
@@ -51,6 +51,21 @@ lines, with a list of old violations that may only shrink.
 The renderer's own layers, bottom to top: device and memory (`Core`), the backend that binds and draws (`Backend`), the
 scene (proxies, instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the
 frame (`Deferred`: the table of passes).
+
+### Start and end
+
+What the program is made of for the whole of its run is a table of services (`src/xrEngine/Start/EngineServices.cpp`):
+the name, the services it needs, how it starts and how it stops. Nothing else holds the order. A service starts when all
+it needs are up - on the primary thread in the order of the table, or beside it on a worker (`Lane::Beside`: the sound,
+the input devices, files that wait for the disk) - and the services stop on the primary thread in the reverse of the order
+they came up in, so what a service needs is there until it has stopped. A need that is no service and needs that go round
+in a circle end the start with the names (`src/xrEngine/Start/Services.h`); `src/tests/start_tests.cpp` holds the engine's
+own table to it.
+
+- A new part of that lifetime is a line of the table; one that waits for a disk, a device or the network starts beside.
+- A need says what is really used, not what happened to come first: a need too many makes the start longer.
+- The log says for every service how long it took and when it was up, and the same for the parts of the long ones
+  (`src/xrEngine/Start/StartupProfile.h`).
 
 ## 3. The frame
 
@@ -67,7 +82,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 
 | Phase | What happens |
 |---|---|
-| Input | the clock; devices are pumped to the last event; the player's command of the frame is made |
+| Input | the clock; devices are pumped to the last event; the player's command of the frame is made. A frame waits for the card ahead of all this, not in the middle, wherever that costs no frames (VULKAN_RENDERER.md, section 9) |
 | Time | the console, the streams' finished work, the weather snapshot |
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
 | Objects | the objects' frame update: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
@@ -111,6 +126,20 @@ all others.
 `dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
 took, since the last call.
 
+### What happens to an object
+
+An object of the level has two sides: the entity of the server, which the offline life and the save know, and the object
+itself. What happens to it is a `GameEvent` (`src/xrGame/game_event.h`): a type, whom it happens to and a payload of its
+own for each type. `Level().Post` changes the entity at once (`xrServer::Apply`: who holds what, who is dead, money) and
+leaves what the object has to hear for the next round of messages, where `CGameObject::OnEvent` gets it, in the order it
+was said. What the server refuses, no object hears.
+
+- **From the parallel run of the creatures** (`WorkQueue`, a key a creature) an event waits until all of them are done
+  and is applied then, in the order of the creatures and not of the threads: one thread changes the server's side.
+- **Packets stay where bytes are the contract**: the `STATE` and `UPDATE` of the server's entities with their Lua
+  overrides, spawns, the client data of a save, the change of a level that scripts read, and whatever a script sends.
+  An `M_EVENT` of a script is read into the same event at the door (`GameEvent::Read`).
+
 ## 4. Jobs
 
 `TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on
@@ -135,6 +164,12 @@ library's `rand` is used by nothing.
 - `ControlIntent` - what a player, an AI driver or a script wants of an object in this frame.
 - `ObjectHandle` - an object's id with the generation of that id, which is raised whenever an object leaves it.
 
+**The player's word** goes one way. `CInput` tells of the devices in the order they spoke, a turn of the mouse before the
+shot that followed it. `CLevel` finds the action of a key in the context of the moment (`ActionMap`: the whole game,
+aiming, driving) once, at the press; its holds and its release are of that action, and whoever was given the press is
+given the release. The actor keeps what is asked in a `PlayerCommand` until the next update of the body: on foot it is the
+bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no device.
+
 **One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
 object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the
@@ -155,10 +190,26 @@ turret's gunner sit in it the same way, and no code of the actor names a class o
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
 creature) that says where the muzzle is, how it moves and who answers for the shot.
 
+**A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
+light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
+and coloured in one pass of PostPhysics; an object neither reads a track nor moves a light in its own update.
+
+**A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
+level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
+PostPhysics lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
+materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
+the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+
+**What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
+and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
+looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
+How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
+
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.
-- **Assets are asked for by a handle** and arrive; a thing that is not there yet has a stand-in, never a wait.
+- **Assets are asked for by a handle** and arrive; a thing that is not there yet has a stand-in, never a wait
+  (`src/xrAssets`, `docs/dead-air/ASSETS.md`).
 - **What is derived is cooked** into one store beside the user's data, keyed by the content of its sources, and is made
   again when it is missing.
 - **The hot data of a system lies together**: structures of arrays, indices instead of pointers, no lookups by name.
@@ -175,6 +226,11 @@ creature) that says where the muzzle is, how it moves and who answers for the sh
 from the engine as released under `src/tests/golden`. What must not change - bytes of saves, the names Lua sees, console
 commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
 corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
+
+Where the time of a frame goes is read, not guessed: a scope names itself by a zone (`src/xrCore/Prof.h`), and the
+editor's Profiler window and `dar_trace` (`src/xrEngine/Profile`) show the zones of every thread and the passes of the card
+for a single frame. A new system, task or long function has its zone from the start (`DIAGNOSTIC_REPORTS.md`, "What a frame
+is made of").
 
 ## 8. Portability
 

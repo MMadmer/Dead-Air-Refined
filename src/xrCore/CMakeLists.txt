@@ -134,6 +134,8 @@ target_sources_grouped(
     Debug/CrashReport.h
     Hitches.cpp
     Hitches.h
+    Prof.cpp
+    Prof.h
     xrDebug.cpp
     xrDebug.h
     xrDebug_macros.h
@@ -392,14 +394,6 @@ target_sources_grouped(
     FixedVector.cpp
     FixedVector.h
     xrPool.h
-)
-
-target_sources_grouped(
-    TARGET xrCore
-    NAME "Media"
-    FILES
-    Media/Image.cpp
-    Media/Image.hpp
 )
 
 target_sources_grouped(

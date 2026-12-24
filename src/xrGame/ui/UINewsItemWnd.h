@@ -18,7 +18,7 @@ public:
     CUINewsItemWnd();
 
     void Init(CUIXml& uiXml, LPCSTR start_from);
-    void Setup(GAME_NEWS_DATA& news_data);
+    void Setup(const GAME_NEWS_DATA& news_data);
     void Update() override{};
 
     pcstr GetDebugType() override { return "CUINewsItemWnd"; }

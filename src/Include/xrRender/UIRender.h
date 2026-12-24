@@ -68,10 +68,11 @@ public:
         return false;
     }
 
-    // A square texture of empty RGBA texels for shaders to name ("$user$..."); one of that name is made anew.
-    virtual void MakePage(pcstr name, u32 side) = 0;
-    // Puts texels, R lowest, into a rectangle of it.
-    virtual void UpdatePage(pcstr name, const Irect& rect, std::span<const u32> texels) = 0;
+    // An array of square pages of RGBA texels, two or more, for shaders to name ("$user$..."). One of that name gets
+    // more of them and keeps what they hold; without the memory for it, and then false is the answer, it stays as it is.
+    virtual bool MakePages(pcstr name, u32 side, u32 count) = 0;
+    // Puts texels, R lowest, into a rectangle of a page.
+    virtual void UpdatePage(pcstr name, u32 page, const Irect& rect, std::span<const u32> texels) = 0;
 
     virtual pcstr UpdateShaderName(pcstr tex_name, pcstr sh_name) = 0;
 };

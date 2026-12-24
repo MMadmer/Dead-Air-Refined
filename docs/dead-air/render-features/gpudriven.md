@@ -56,13 +56,13 @@ Out of scope: grass (mesh.md), the far impostors (`FLOD`, drawn by the CPU), `tr
 | rain map | `r3_R_rain.cpp`: when its square is laid; the frames between draw the trees the walk noted |
 | shadowed light faces | `calc_lights` / `flush_lights` (`Deferred/Base/r2_R_lights.cpp`) |
 
-Every view walks the sector/portal graph (`build_subspace_static`, `Render/r__dsgraph_build.cpp`): for
-each visited sector and each portal-clipped frustum `add_static` recurses with `CFrustum::testSAABB`,
-HOM for the main view and the value filter `is_static_geometry_valuable` (sticky per context). Trees
-hang under `FLOD` nodes: below `r_ssaLOD_A` the impostor goes into `mapLOD`, above `r_ssaLOD_B` (or in
-a shadow phase) every child is added. `insert_static`: SSA = R/d^2 from the device camera in every view,
-discard below `r_ssaDISCARD`, the element by `rimp_select_sh_static` (HQ/LQ by `r_dtex_range`, shadow in
-SMAP), one item per pass.
+Every view walks the sector/portal graph (`build_subspace_static`, `Render/r__dsgraph_build.cpp`): of
+each visited sector `add_statics` takes the leaves within their draw distance that one of its
+portal-clipped frustums sees (`Render/StaticScene.h`, VULKAN_RENDERER.md section 18), with HOM for the
+main view. Trees hang under `FLOD` nodes, a leaf each: below `r_ssaLOD_A` the impostor goes into
+`mapLOD`, above `r_ssaLOD_B` (or in a shadow phase) every child with SSA = R/d^2 over `r_ssaDISCARD` is
+added. `insert_static`: the element by `rimp_select_sh_static` (HQ/LQ by `r_dtex_range`, shadow in SMAP),
+one item per pass.
 
 ### 2.3 Draw submission (CPU path)
 
@@ -84,7 +84,7 @@ motion vectors (`da_wind_prev_on`).
 
 ```
 level load   da_gpu_trees_level_load: the old cascades -> off; otherwise the switch applies
-Calculate()  da_gpu_trees_apply_switch (top): builds the registry the first time, moves the nodes;
+Calculate()  da_gpu_trees_apply_switch (top): builds the registry the first time;
              per view, build_subspace_static: portal walk as before, then the view's setup (3.5)
 Render()     da_gpu_trees_frame_begin, after GpuTimers.FrameBegin(): da_gd_tree_wind.cs over all roots (3.4)
 per view     render_graph(0) after its CPU passes: cull.cs -> args.cs -> scatter.cs (3.6), then per group
@@ -104,8 +104,7 @@ after a level load, after the overlay visuals and the plants' detaching, walking
 - **Root** (`TreeWindShared`): eligible only if all its visuals are, so a crown and its trunk never
   split between CPU and GPU wind; a rejected node takes its roots out, iterated to a fixed point.
 - **Node**: a child of a hierarchy, at any depth below the sector root, made of eligible trees only (an
-  `FLOD` family or a single tree). The hierarchies between it and the sector root are its ancestors
-  (their value filter gates it).
+  `FLOD` family or a single tree): a leaf of the views' static scene.
 - **Prototype**: (vertex buffer, index buffer, declaration, base vertex, base index, windows).
   **Kind**: (prototype, the GD passes of HQ/LQ/shadow x pass 0/1). **Bin**: (prototype, pass, LOD
   window). **Group**: (GD pass, vertex buffer, index buffer, declaration) = one indirect multi-draw;
@@ -115,10 +114,10 @@ after a level load, after the overlay visuals and the plants' detaching, walking
 - **GD pass**: a copy of the original `SPass` with the GD vertex shader and a constant table merged from
   it and the pixel shader, the original handlers copied by name, created through `_CreatePass`;
   **instanced declaration**: the tree declaration plus `GDREF` (`R32_UINT`, slot 1, per instance).
-- **Hierarchy surgery**: eligible nodes leave their hierarchy for a per-sector list
-  (`da_gpu_trees_sector`) while the registry draws them; every context's walk of a sector visits them
-  after its hierarchy under the root's tests. `r__gpu_driven 0` and the level's unload put them back (a
-  hierarchy changed meanwhile keeps the change and gets the nodes appended, with a log line).
+- **Where the views meet the nodes**: the static scene marks its leaves that are nodes
+  (`da_gpu_trees_node`, asked when it takes the trees in; the registry outdates it when it is built or
+  goes), and a view passes them by, lists them or draws them as its walk says (3.5). The hierarchies stay
+  as the level has them.
 - Log: `* [gd] trees: N instances, M roots, K nodes, P prototypes, k kinds, B bins, G groups, C cells,
   p passes; X visuals kept on the CPU (shader Y, mixed root Z; F mixed families); built in T ms`.
 
@@ -130,11 +129,10 @@ Raw buffers (`ByteAddressBuffer`); the static ones IMMUTABLE, the rewritten ones
 |---|---|---|
 | `gd_inst_draw` 96 B | world 3x4, c_scale, c_bias, sun scale/bias, root, flags (wind sample root, `rt_static`) | level load; flags when the ray tracing scene reclassifies |
 | `gd_inst_cull` 32 B | sphere, kind, `rt_static` | level load |
-| `gd_node` 64 B | box, instances, sphere, `lod_factor`, ancestor chain | level load |
+| `gd_node` 64 B | box, instances, sphere, `lod_factor` | level load |
 | `gd_root_static` 32 B | x, z, omega, height, foliage | level load |
 | `gd_root_state` 48 B | state, velocity, gust, deviation, previous values, frequency factor, frame of the last integration (0xFFFFFFFF unsettled) | wind pass, each frame |
 | `gd_kind`, `gd_bin` 32 B | window 0 record, refs region, window, first bin | level load |
-| `gd_filter`, `gd_ancestors`, `gd_valuable` | value-filter slots and stamps [slot][12 contexts] | cull |
 | statistics | 4 frames x 8 counters, staging rings | cull |
 | per context x12 | counts, entries (instance, bin, slot), records (one per bin, UAV + indirect arguments), refs (UAV + vertex buffer), the view list (>= 256 KB) | per view |
 
@@ -164,17 +162,17 @@ tables take float and int types; counts and offsets are exact as floats, frames 
 (`DaGpuTreeWalk`):
 
 1. **Shadow views** (sun cascades) - `skip`: the visible cells of the visited
-   sectors go into the view list with their sectors' frustums; the GPU tests the nodes. Shadow passes
-   never draw impostors.
-2. **Main view** - `main`: the CPU walks the nodes with `gd_node_main` (HOM, value filter, the `FLOD`
-   switch with the impostor into `mapLOD`; a node listed through another frustum is skipped as
-   `insert_static`'s marker does) and lists the nodes whose children draw. It visits nodes but never
-   children: no insert, sort, batching, wind preparation or draw per tree.
+   sectors go into the view list with their sectors' frustums and a bit per node within its draw distance
+   (`StaticScene::nodes_drawn`); the GPU tests the nodes. Shadow passes never draw impostors.
+2. **Main view** - `main`: `add_statics` decides the nodes like any other leaves (frustum, draw distance,
+   HOM, the `FLOD` switch with the impostor into `mapLOD`) and lists the ones whose children draw. It
+   visits nodes but never children: no insert, sort, batching, wind preparation or draw per tree. A node
+   does not fade across its distance.
 3. **Local light faces** (`o.local_light`, set by `calc_lights`) and `r__gpu_driven 2` - `cpu`: every
-   node goes through `add_static` as the hierarchy had it, and `render_graph` draws the registered trees
+   node is a leaf like the others, and `render_graph` draws the registered trees
    through `da_gpu_trees_draw_pass` (3.13).
 
-`da_gpu_trees_view_end` assembles the upload (planes, frustums, entries). A view list that does not fit
+`da_gpu_trees_view_end` assembles the upload (planes, frustums, entries, the nodes' distance bits). A view list that does not fit
 sends that view to the CPU cull (`! [gd] view list full ...`, once). A view whose static lists are empty
 gets an empty item list of one GD pass, so the callers still draw it.
 
@@ -185,10 +183,9 @@ per build (`da_gpu_trees_view_render`): the view list uploaded, the counts clear
 (`ClearUnorderedAccessViewUint`), then three compute passes of 64 threads; the `GdCull` GPU timer
 brackets them in the main view.
 
-1. `da_gd_tree_cull.cs` (flags: shadow, ray tracing skip of static roots, node list, value filter):
-   - Node (shadow views): `testSAABB` against the node's sector frustums (`da_gd_frustum.h`); the value
-     filter along its ancestor chain with the per-context stickiness of the CPU (`stamp + 1 >= frame`,
-     written when kept); the `FLOD` gate.
+1. `da_gd_tree_cull.cs` (flags: shadow, ray tracing skip of static roots, node list):
+   - Node (shadow views): `testSAABB` against the node's sector frustums (`da_gd_frustum.h`); its
+     bit of the draw distance the frame measured for every view; the `FLOD` gate.
    - Instance (every view): `R/d^2 > r_ssaDISCARD` from the device camera; the element NORMAL -> HQ
      when `d - R < r_dtex_range`, else LQ, SMAP -> shadow; the PM window `floor((1 - calcLOD(ssa)) *
      (W - 1) + 0.5)`; per pass of the element: its bin, `slot = InterlockedAdd(count[bin], 1)`, an entry
@@ -229,7 +226,7 @@ cmd_list.RenderIndirect(ctx.args, group.first_bin * 20, group.bin_count);
 ### 3.10 Parity rules
 
 1. Same instance set per view: main-view node decisions are the CPU's own; shadow views port the CPU
-   tests (device-camera SSA, value-filter stickiness per context, the `FLOD` gate).
+   tests (device-camera SSA, the `FLOD` gate) and read the CPU's draw distance.
 2. Same LOD window, element, passes and pass order.
 3. Same bend: the three vertex shaders keep calling `da_tree_bend` / `da_tree_bend_ex` with rows equal
    to `FillInstanceData`'s.
@@ -266,9 +263,8 @@ line). In mode 2 the wind comes from the CPU oscillators of every registered roo
 
 **Local light faces.** A point light's six shadowed faces as GD views each cost a cull over the cells
 of their sectors, the records of every bin and the barriers between the passes, for the few trees a
-face sees. `o.local_light` makes `da_gpu_trees_view_begin` answer `cpu`: the face walks the nodes the
-registry moved into its sectors' lists through `add_static`, so no tree is missing or drawn twice,
-`smapvis` retires occluded tree casters as on the CPU path, and `render_graph` draws the registered
+face sees. `o.local_light` makes `da_gpu_trees_view_begin` answer `cpu`: the face walks the nodes like
+any other leaves, `smapvis` retires occluded tree casters as on the CPU path, and `render_graph` draws the registered
 trees through `da_gpu_trees_draw_pass` with the frame's GPU wind state, so their shadows sway exactly
 as in the cascades. The rain map (`o.rain_map`) answers `cpu` as well: it is walked once for a square and keeps a
 list of its trees. The main view and the sun cascades keep the GPU cull.
@@ -278,10 +274,11 @@ list of its trees. The main view and the sun cascades keep the GPU cull.
 time (the trees: the render thread's tree batches against the cull passes; mesh grass: its render-thread
 time against GPU time, mesh.md), so they pay only while the CPU limits the frame. `da_offload.cpp`
 decides for both, once per frame:
-- CPU time: the main thread from the engine's `SimulationStart` marker to `OwnFrameLimit` (the parallel
-  sequence joined, before the engine's limiter), minus its waits on the GPU: the CPU/GPU sync point
-  (`q_sync_point`, waited before `GpuTimers.FrameBegin()`) and `Present` (the swap chain and the
-  layer's frame fence).
+- CPU time: the main thread from the engine's `FrameStart` marker to `OwnFrameLimit` (the parallel
+  sequence joined, before the engine's limiter), minus its waits on the GPU: the low latency mode's
+  sleep, the CPU/GPU sync point (`q_sync_point`, waited at the frame's start or before
+  `GpuTimers.FrameBegin()`) and `Present` (the swap chain and the layer's frame fence). The times come
+  from `da_frame_pace.cpp`.
 - GPU time: the GPU timers' `Frame` slot, capped by that frame's main-thread span.
 - Both smoothed over `r__offload_smooth` s (1). CPU > GPU x (1 + `r__offload_margin` (0.1)): CPU-bound ->
   the GPU paths; GPU > CPU x (1 + margin): GPU-bound -> the CPU paths; else hold. The verdict must hold
@@ -311,16 +308,16 @@ decides for both, once per frame:
 |---|---|
 | `Deferred/da_gpu_trees.h/.cpp` | registry, cells, GD passes and declarations, GPU buffers, view setup, cull and draw per view, wind dispatch, statistics |
 | `Deferred/da_offload.h/.cpp` | the auto choice of `r__gpu_driven` / `r__grass_mesh` |
-| `Render/r__dsgraph_structure.h` | `gd_view`, `gd_node_main`, `o.local_light` |
-| `Render/r__dsgraph_build.cpp` | `build_subspace_static`: view setup, the main view's node walk, the per-sector node lists |
+| `Render/r__dsgraph_structure.h` | `gd_view`, `gd_walk`, `o.local_light` |
+| `Render/r__dsgraph_build.cpp` | `build_subspace_static`: view setup; `add_statics`: the nodes by the view's walk |
 | `Render/r__dsgraph_render.cpp` | `render_graph(0)`: `da_gpu_trees_view_render` after the CPU passes; `da_gpu_trees_draw_pass`; the wind preparation skips registered trees |
 | `Render/FTreeVisual.h/.cpp` | read accessors (colours, windows, wind root); `SetupInstancedGlobals` |
 | `Render/da_veg.cpp`, `Render/da_reeds.cpp` | registry rebuilt when the plants or reeds detach or return models |
 | `Deferred/Base/r2_R_calculate.cpp`, `r2_R_render.cpp`, `r2_R_lights.cpp`, `r2_loader.cpp` | the switch, the wind dispatch, `o.local_light`, the sync point's wait, the level load |
-| `Render/RenderBase.cpp` | the frame markers for the auto choice |
+| `Render/RenderBase.cpp`, `Deferred/da_frame_pace.h/.cpp` | the frame's times for the auto choice |
 | `Render/R_Backend.h`, `R_Backend_Runtime.cpp` | `RenderIndirect`, `set_SecondStream` |
 | `Core/vk_native.cpp`, `Core/vk_context_state.cpp` | indexed indirect draws, argument-buffer barriers |
-| `Deferred/da_rt_scene.cpp` | reads the moved nodes (`da_gpu_trees_for_each_node`) and refreshes the `rt_static` flags |
+| `Deferred/da_rt_scene.cpp` | refreshes the nodes' `rt_static` flags |
 | `Backend/GpuTimers.cpp` | `GdCull` (`gd`) |
 | `Render/xrRender_console.cpp`, `Deferred/da_native_caps.cpp` | `r__gpu_driven`, `r__offload_*`; `r__caps` `gd` |
 

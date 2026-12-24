@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Layers/Vulkan/Render/RenderBase.h"
-#include "Layers/Vulkan/Render/r__occlusion.h"
 #include "Layers/Vulkan/Render/r__sync_point.h"
 
 #include "Layers/Vulkan/Render/PSLibrary.h"
@@ -12,9 +11,10 @@
 #include "Layers/Vulkan/Render/da_texture_stream.h"
 
 #include "Layers/Vulkan/Render/HOM.h"
+#include "Layers/Vulkan/Render/StaticScene.h"
+#include "Layers/Vulkan/Render/LampVisibility.h"
 #include "Layers/Vulkan/Render/DetailManager.h"
 #include "Layers/Vulkan/Render/ModelPool.h"
-#include "Layers/Vulkan/Render/WallmarksEngine.h"
 
 #include "SMAP_Allocator.h"
 #include "Layers/Vulkan/Render/Light_DB.h"
@@ -59,12 +59,14 @@ struct i_render_phase
 
         main_task = &TaskScheduler->CreateTask([this]
         {
+            const Prof::Zone zone("choose", name.c_str());
             calculate();
 
             if (o.mt_draw_enabled)
             {
                 draw_task = &TaskScheduler->AddTask(*main_task, [this]
                 {
+                    const Prof::Zone zone("draw", name.c_str());
                     render();
                 });
             }
@@ -313,8 +315,8 @@ public:
     xrXRC Sectors_xrc;
     CDB::MODEL* rmPortals;
     CHOM HOM;
+    StaticScene Statics;
     Task* ProcessHOMTask;
-    R_occlusion HWOCC;
 
     // Headlamp projector warmup. After a clean start the FIRST torch press lit nothing:
     // light::set_texture creates the projector shader for the texture name (light.cpp:86)
@@ -340,16 +342,13 @@ public:
     // and a deferred quit event races net_Stop into these
     CDetailManager* Details{};
     CModelPool* Models{};
-    CWallmarksEngine* Wallmarks{};
 
     CRenderTarget* Target; // Render-target
 
+    LampVisibility Lamps; // which lamps show; a lamp tells it that it goes, so it stands before whoever holds them
     CLight_DB Lights;
     CLight_Compute_XFORM_and_VIS LR;
     SMAP_Allocator LP_smap_pool;
-    light_Package LP_normal;
-    light_Package LP_pending;
-
 
     R_sync_point q_sync_point;
 
@@ -471,16 +470,6 @@ public:
     IndexStagingBuffer* getIB(int id, bool alternative = false);
     FSlideWindowItem* getSWI(int id);
 
-    // HW-occlusion culling
-    u32 occq_begin(u32& ID) { return HWOCC.occq_begin(ID); }
-    void occq_end(u32& ID) { HWOCC.occq_end(ID); }
-    bool occq_try_get(u32& ID, R_occlusion::occq_result& fragments)
-    {
-        return HWOCC.occq_try_get(ID, fragments);
-    }
-    auto occq_get(u32& ID) { return HWOCC.occq_get(ID); }
-    void occq_cancel(u32& ID) { HWOCC.occq_cancel(ID); }
-
     ICF void apply_object(CBackend& cmd_list, IRenderable* O)
     {
         cmd_list.o_wet = 0.f;
@@ -527,15 +516,12 @@ public:
     IRenderVisual* getVisual(int id) override;
 
     // Main
-    void add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m) override; // add visual leaf	(no culling performed at all)
     // wallmarks
-    void add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V);
+    void add_StaticWallmark(const ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V);
     void add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float s, CDB::TRI* T, Fvector* V) override;
     void add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V) override;
     void clear_static_wallmarks() override;
-    void add_SkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm);
-    void add_SkeletonWallmark(const Fmatrix* xf, CKinematics* obj, ref_shader& sh, const Fvector& start,
-                              const Fvector& dir, float size);
+    void remove_static_wallmarks(const Fbox& changed) override;
     void add_SkeletonWallmark(const Fmatrix* xf, IKinematics* obj, IWallMarkArray* pArray, const Fvector& start,
                               const Fvector& dir, float size) override;
 
@@ -549,26 +535,20 @@ public:
 
     // Lighting
     IRender_Light* light_create() override;
-    IRender_Glow* glow_create() override;
 
     // Models
     IRenderVisual* model_CreateParticles(LPCSTR name) override;
     IRender_DetailModel* model_CreateDM(IReader* F);
-    IRenderVisual* model_Create(LPCSTR name, IReader* data = nullptr) override;
-    IRenderVisual* model_CreateChild(LPCSTR name, IReader* data) override;
-    IRenderVisual* model_Duplicate(IRenderVisual* V) override;
+    IRenderVisual* model_Create(pcstr name, ModelUse use = ModelUse::World) override;
+    Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World) override;
     void model_Delete(IRenderVisual*& V, bool bDiscard) override;
     void model_Delete(IRender_DetailModel*& F);
-    void model_Logging(bool bEnable) override { Models->Logging(bEnable); }
     void models_Prefetch() override;
     void models_Clear(bool b_complete) override;
     // Before the renderer is created (a session_report from user.ltx) there are no models.
     size_t models_GetMemoryUsage() override { return Models ? Models->memory_usage() : 0; }
 
     // Occlusion culling
-    bool occ_visible(vis_data& V) override;
-    bool occ_visible(Fbox& B) override;
-    bool occ_visible(sPoly& P) override;
 
     // Main
     void OnCameraUpdated() override;
@@ -582,7 +562,7 @@ public:
     void CaptureMenuFrame() override;
     bool RenderUIPicture(const Irect& rect, const std::function<void()>& draw, xr_vector<u32>& rgba) override;
     void OnFrame() override;
-    void ProcessGamesaveScreenshots();
+    void ProcessScreenshots();
     void VideoCaptureTick();
 
     void BeforeWorldRender() override; //--#SM+#-- +SecondVP+ Procedure is called before world render and post-effects

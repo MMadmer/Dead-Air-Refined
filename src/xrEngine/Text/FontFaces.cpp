@@ -4,12 +4,17 @@
 #include "stdafx.h"
 #include "FontFaces.h"
 
-#include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/Threading/ThreadUtil.h"
 #include "Include/xrRender/UIRender.h"
+
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 
 namespace
 {
-constexpr u32 kPageSide = 1024; // xms_ui_text.ps knows it
+constexpr pcstr kPages = "$user$ui_text";
 
 xr_vector<u8> file_of_font(pcstr path)
 {
@@ -23,6 +28,77 @@ xr_vector<u8> file_of_font(pcstr path)
     return bytes;
 }
 } // namespace
+
+// The thread letters are drawn on, one after the other: a letter takes a millisecond, and no frame waits for one.
+class LetterBaker
+{
+    std::mutex m_lock;
+    std::condition_variable m_work;
+    xr_vector<LetterWish> m_waiting; // the last is the next
+    xr_vector<DrawnLetter> m_drawn;
+    bool m_stopping{};
+    std::atomic<bool> m_any_drawn{};
+    std::thread m_thread; // the last: it uses all of the above
+
+    void Run()
+    {
+        Platform::set_thread_priority(Platform::ThreadPriority::below_normal);
+        std::unique_lock lock(m_lock);
+        while (true)
+        {
+            m_work.wait(lock, [this] { return m_stopping || !m_waiting.empty(); });
+            if (m_stopping)
+                return;
+            DrawnLetter drawn{m_waiting.back(), {}};
+            m_waiting.pop_back();
+            lock.unlock();
+
+            const TrueTypeFont& font = drawn.wish.face->m_font;
+            GlyphOutline outline;
+            font.Outline(font.GlyphOf(drawn.wish.character), outline);
+            drawn.field = DrawGlyphField(outline);
+
+            lock.lock();
+            m_drawn.push_back(std::move(drawn));
+            m_any_drawn.store(true, std::memory_order_relaxed);
+        }
+    }
+
+public:
+    LetterBaker() : m_thread(Threading::RunThread("Letters", [this] { Run(); })) {}
+    ~LetterBaker()
+    {
+        {
+            std::lock_guard lock(m_lock);
+            m_stopping = true;
+        }
+        m_work.notify_one();
+        m_thread.join();
+    }
+
+    // `missed`: those of them, or of the ones asked for before, that go first.
+    void Ask(const xr_vector<LetterWish>& wanted, const xr_vector<LetterWish>& missed)
+    {
+        {
+            std::lock_guard lock(m_lock);
+            m_waiting.insert(m_waiting.begin(), wanted.rbegin(), wanted.rend());
+            for (auto wish = missed.rbegin(); wish != missed.rend(); ++wish)
+                if (const auto it = std::find(m_waiting.begin(), m_waiting.end(), *wish); it != m_waiting.end())
+                    std::rotate(it, it + 1, m_waiting.end());
+        }
+        m_work.notify_one();
+    }
+
+    void Take(xr_vector<DrawnLetter>& drawn)
+    {
+        if (!m_any_drawn.load(std::memory_order_relaxed))
+            return;
+        std::lock_guard lock(m_lock);
+        std::move(m_drawn.begin(), m_drawn.end(), std::back_inserter(drawn));
+        m_drawn.clear();
+        m_any_drawn.store(false, std::memory_order_relaxed);
+    }
+};
 
 FontFace::Letter& FontFace::At(char16_t character)
 {
@@ -62,17 +138,7 @@ FontFaces::FontFaces()
     }
 }
 
-FontFaces::~FontFaces()
-{
-    bool at_work;
-    {
-        ScopeLock lock(&m_lock);
-        m_waiting.clear();
-        at_work = m_chains != 0;
-    }
-    if (at_work)
-        TaskScheduler->Wait(*m_all);
-}
+FontFaces::~FontFaces() = default;
 
 FontFace* FontFaces::Open(pcstr name)
 {
@@ -94,9 +160,14 @@ FontFace* FontFaces::Open(pcstr name)
         Msg("! [fonts] %s cannot be read: %s", fn, reason);
         return nullptr;
     }
-    // The first page is made with its shader while fonts are loaded, not in the frame of the first letter.
-    if (m_pages.empty())
-        AddPage();
+    // While fonts are loaded, not in the frame of the first letter.
+    if (!m_baker)
+    {
+        if (GEnv.UIRender->MakePages(kPages, PageSide, PagesAtFirst))
+            m_layers = PagesAtFirst;
+        m_shader->create("xms_ui_text", kPages);
+        m_baker = std::make_unique<LetterBaker>();
+    }
     it->second = std::move(face);
     return it->second.get();
 }
@@ -126,101 +197,114 @@ void FontFaces::Want(FontFace& face, char16_t character)
     FontFace::Letter& letter = face.At(character);
     if (letter.state != FontFace::State::Unknown)
         return;
-    letter.state = face.m_font.GlyphOf(character) ? FontFace::State::Wanted : FontFace::State::Empty;
-    if (letter.state == FontFace::State::Wanted)
+    letter.state = face.m_font.GlyphOf(character) ? FontFace::State::Ahead : FontFace::State::Empty;
+    if (letter.state == FontFace::State::Ahead)
         m_wanted.push_back({&face, character});
 }
 
-void FontFaces::Start()
+void FontFaces::Miss(FontFace& face, char16_t character)
 {
+    Want(face, character);
+    FontFace::Letter& letter = face.At(character);
+    if (letter.state != FontFace::State::Ahead)
+        return;
+    letter.state = FontFace::State::Missed;
+    m_missed.push_back({&face, character});
+}
+
+void FontFaces::Update(u32 frame)
+{
+    m_frame = frame;
+    if (!m_baker)
+        return;
+
+    m_baker->Take(m_drawn);
+    if (!m_drawn.empty())
     {
-        ScopeLock lock(&m_lock);
-        m_waiting.insert(m_waiting.end(), m_wanted.rbegin(), m_wanted.rend());
+        const auto placed = std::find_if_not(m_drawn.begin(), m_drawn.end(), [this](const DrawnLetter& l) { return Place(l); });
+        m_drawn.erase(m_drawn.begin(), placed);
+    }
+    if (!m_wanted.empty() || !m_missed.empty())
+    {
+        m_baker->Ask(m_wanted, m_missed);
         m_wanted.clear();
-        if (m_chains)
-            return;
-        m_chains = std::max(u32(TaskScheduler->GetWorkersCount() / 4), 1u);
+        m_missed.clear();
     }
-    Task& all = TaskScheduler->CreateTask([] {});
-    m_all = &all;
-    for (u32 chains = m_chains; chains; --chains)
-        TaskScheduler->AddTask(all, [this, &all] { DrawNext(all); });
-    TaskScheduler->PushTask(all);
 }
 
-void FontFaces::DrawNext(Task& all)
+bool FontFaces::NextPage()
 {
-    Drawn drawn;
+    if (m_pages.size() == m_layers && m_layers && m_layers < PagesAtMost &&
+        GEnv.UIRender->MakePages(kPages, PageSide, m_layers * 2))
+        m_layers *= 2;
+    if (m_pages.size() < m_layers)
     {
-        ScopeLock lock(&m_lock);
-        if (m_waiting.empty())
+        m_filling = u32(m_pages.size());
+        m_pages.emplace_back().used = m_frame;
+        return true;
+    }
+
+    // The page no text has drawn from for longest is filled anew. One of this frame is not: what is drawn from it still
+    // stands in the renderer's list.
+    const auto oldest = std::min_element(
+        m_pages.begin(), m_pages.end(), [](const Page& a, const Page& b) { return a.used < b.used; });
+    if (oldest == m_pages.end() || oldest->used == m_frame)
+        return false;
+    for (const LetterWish& letter : oldest->letters)
+        letter.face->At(letter.character).state = FontFace::State::Unknown;
+    m_filling = u32(oldest - m_pages.begin());
+    oldest->letters.clear();
+    oldest->shelf_top = oldest->shelf_height = oldest->shelf_end = 0;
+    oldest->used = m_frame;
+    return true;
+}
+
+bool FontFaces::MakeRoom(const GlyphField& field)
+{
+    if (m_filling < m_pages.size())
+    {
+        // Shelves of letters; a new one where the row ends.
+        Page& page = m_pages[m_filling];
+        const bool row_ends = page.shelf_end + field.width > PageSide;
+        if (page.shelf_top + (row_ends ? page.shelf_height : 0) + field.height <= PageSide)
         {
-            --m_chains;
-            return;
+            if (row_ends)
+            {
+                page.shelf_top += page.shelf_height;
+                page.shelf_height = page.shelf_end = 0;
+            }
+            return true;
         }
-        drawn.wish = m_waiting.back();
-        m_waiting.pop_back();
     }
-    const TrueTypeFont& font = drawn.wish.face->m_font;
-    GlyphOutline outline;
-    font.Outline(font.GlyphOf(drawn.wish.character), outline);
-    drawn.field = DrawGlyphField(outline);
-    {
-        ScopeLock lock(&m_lock);
-        m_drawn.push_back(std::move(drawn));
-    }
-    m_any_drawn.store(true, std::memory_order_release);
-    TaskScheduler->AddTask(all, [this, &all] { DrawNext(all); });
+    return NextPage();
 }
 
-void FontFaces::Collect()
-{
-    xr_vector<Drawn> drawn;
-    m_any_drawn.store(false, std::memory_order_relaxed);
-    {
-        ScopeLock lock(&m_lock);
-        drawn.swap(m_drawn);
-    }
-    for (const Drawn& letter : drawn)
-        Place(letter);
-}
-
-void FontFaces::AddPage()
-{
-    SheetPage& page = m_pages.emplace_back();
-    xr_sprintf(page.texture, "$user$ui_text_%zu", m_pages.size() - 1);
-    GEnv.UIRender->MakePage(page.texture, kPageSide);
-    page.shader->create("xms_ui_text", page.texture);
-}
-
-void FontFaces::Place(const Drawn& drawn)
+bool FontFaces::Place(const DrawnLetter& drawn)
 {
     const GlyphField& field = drawn.field;
     FontFace::Letter& letter = drawn.wish.face->At(drawn.wish.character);
     if (!field.width)
     {
         letter.state = FontFace::State::Empty;
-        return;
+        return true;
     }
+    if (!MakeRoom(field))
+        return false;
 
-    // Shelves of letters, a texel between them; a new shelf where the row ends, a new page where the last one does.
-    if (SheetPage& last = m_pages.back(); last.shelf_end + field.width > kPageSide)
-    {
-        last.shelf_top += last.shelf_height;
-        last.shelf_height = last.shelf_end = 0;
-    }
-    if (m_pages.back().shelf_top + field.height > kPageSide)
-        AddPage();
-    SheetPage& page = m_pages.back();
+    Page& page = m_pages[m_filling];
     const Irect rect{int(page.shelf_end), int(page.shelf_top), int(page.shelf_end + field.width),
         int(page.shelf_top + field.height)};
-    page.shelf_end += field.width + 1;
-    page.shelf_height = std::max(page.shelf_height, field.height + 1);
-    GEnv.UIRender->UpdatePage(page.texture, rect, field.texels);
+    page.shelf_end += field.width;
+    page.shelf_height = std::max(page.shelf_height, field.height);
+    page.letters.push_back(drawn.wish);
+    GEnv.UIRender->UpdatePage(kPages, m_filling, rect, field.texels);
 
-    constexpr float texel = 1.f / float(kPageSide);
-    letter.picture = {field.left, field.top, field.right, field.bottom, float(rect.x1) * texel, float(rect.y1) * texel,
-        float(rect.x2) * texel, float(rect.y2) * texel, drawn.wish.face->Advance(drawn.wish.character),
-        u32(m_pages.size() - 1)};
+    constexpr float texel = 1.f / float(PageSide), half = 0.5f / float(GlyphField::TexelsAnEm);
+    const float first = float(m_filling);
+    letter.picture = {field.left + half, field.top - half, field.right - half, field.bottom + half,
+        first + (float(rect.x1) + 0.5f) * texel, (float(rect.y1) + 0.5f) * texel, first + (float(rect.x2) - 0.5f) * texel,
+        (float(rect.y2) - 0.5f) * texel, drawn.wish.face->Advance(drawn.wish.character)};
+    letter.page = u8(m_filling);
     letter.state = FontFace::State::Drawn;
+    return true;
 }

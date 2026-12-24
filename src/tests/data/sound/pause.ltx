@@ -1,0 +1,12 @@
+; Every sound stands still while the game is paused and goes on from there.
+[scene]
+seconds = 7
+pause   = 1, 2
+[sound]
+file = tone_long
+[expect]
+level.before = 0.5, 1.0, front left, -25, -24
+level.during = 1.1, 2.0, all, -120, -90
+level.after  = 2.1, 5.9, front left, -25, -24
+level.over   = 6.1, 7.0, all, -120, -90
+step         = 0.1, 6.9, all, 0, 0.02

@@ -1,15 +1,16 @@
 #include "StdAfx.h"
 #include "step_manager.h"
-#include "da_ai.h"
 #include "entity_alive.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "GamePersistent.h"
 #include "material_manager.h"
-#include "xrEngine/profiler.h"
 #include "IKLimbsController.h"
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
+#include "surface_fx.h"
+#include "surface_trace.h"
+#include "xrPhysics/ph_ice.h"
 #include "da_water_impact.h"
 #include "da_water_actor.h"
 
@@ -17,8 +18,6 @@
 BOOL debug_step_info = FALSE;
 BOOL debug_step_info_load = FALSE;
 #endif
-
-extern float psHUDStepSoundVolume;
 
 namespace
 {
@@ -33,6 +32,9 @@ constexpr float wake_depth_full = 0.30f;
 // frame it was teleported, and the jump is not a stride.
 constexpr float wake_speed_min = 0.15f;
 constexpr float wake_jump_max = 1.5f;
+
+// How far above and under the bone of a foot its surface is looked for: water stands over the sole.
+constexpr float foot_reach = 0.5f;
 } // namespace
 
 CStepManager::CStepManager() {}
@@ -174,15 +176,12 @@ void CStepManager::on_animation_start(MotionID motion_id, CBlend* blend)
 
 void CStepManager::update(bool b_hud_view)
 {
-    START_PROFILE("Step Manager")
-
     if (m_step_info.disable)
         return;
     if (!m_blend)
         return;
 
     float dist_sqr = m_object->Position().distance_to_sqr(Device.vCameraPosition);
-    bool b_play = dist_sqr < 400.0f; // 20m
 
     // Continuous wake: a foot pushing through water disturbs it for as long as it keeps
     // moving, so this is fed EVERY frame - env::Water::Wake refreshes the slot the emitter
@@ -198,9 +197,6 @@ void CStepManager::update(bool b_hud_view)
     float cycle_anim_time = get_blend_time() / step.cycles;
 
     // пройти по всем ногам и проверить время
-    SGameMtlPair* mtl_pair = nullptr;
-    bool material_picked = false;
-
     for (u32 i = 0; i < m_legs_count; i++)
     {
         // если событие уже обработано для этой ноги, то skip
@@ -212,82 +208,11 @@ void CStepManager::update(bool b_hud_view)
             u32(1000 * (cycle_anim_time * (m_step_info.cur_cycle - 1) + cycle_anim_time * step.step[i].time));
         if (offset_time <= cur_time)
         {
-            if (!material_picked)
-            {
-                mtl_pair = m_object->material().get_current_pair();
-
-                material_picked = true;
-            }
-
-            if (!mtl_pair)
-                break;
-
-            // The AI hears steps at any distance from the camera; the sound below plays only within 20 m of it.
             if (is_on_ground())
-                da_ai_sense_on_step(*m_object, m_step_info.params.step[i].power, mtl_pair);
-
-            // Играть звук
-            if (b_play && is_on_ground())
-                m_step_sound.play_next(mtl_pair, m_object, m_step_info.params.step[i].power, b_hud_view);
-
-            // Играть партиклы
-            if (b_play && !mtl_pair->CollideParticles.empty())
-            {
-                LPCSTR ps_name = mtl_pair->CollideParticles[::Random.randI(0, mtl_pair->CollideParticles.size())].c_str();
-
-                //отыграть партиклы столкновения материалов
-                CParticlesObject* ps = CParticlesObject::Create(ps_name, TRUE);
-
-                // вычислить позицию и направленность партикла
-                Fmatrix pos;
-
-                // установить направление
-                pos.k.set(Fvector().set(0.0f, 1.0f, 0.0f));
-                Fvector::generate_orthonormal_basis(pos.k, pos.j, pos.i);
-
-                // установить позицию
-                pos.c.set(get_foot_position(ELegType(i)));
-
-                ps->UpdateParent(pos, Fvector().set(0.f, 0.f, 0.f));
-                GamePersistent().ps_schedule_play(ps);
-            }
+                surface_fx::submit(foot_contact(ELegType(i), step.step[i].power, b_hud_view));
 
             // Play Camera FXs
             event_on_step();
-
-            // Ripples: a foot landing in water or in a rain puddle spreads a ring on it - the
-            // same ring a bullet makes (env::Water::Ring) - within the distance a ring
-            // can be seen from. The pair's ground material tells open water, the puddle mask
-            // tells the rain layer.
-            {
-                const auto& wcfg = da_water_impact_cfg();
-                if (wcfg.enabled && dist_sqr < wcfg.ring_distance * wcfg.ring_distance)
-                {
-                    const Fvector foot = get_foot_position(ELegType(i));
-                    Fvector surface;
-                    if (da_water_surface(foot, mtl_pair->GetMtl0(), 1.f, surface) ||
-                        da_water_surface(foot, mtl_pair->GetMtl1(), 1.f, surface))
-                    {
-                        g_pGamePersistent->Environment().water.Ring(surface, wcfg.ring_radius_step);
-
-                        // ...and the splash that goes with it, but only where the material
-                        // pair could not throw one itself. A step that landed on the water
-                        // material plays the pair's own hit_fx through CollideParticles above;
-                        // a step on a submerged bed reports the bed's pair, which knows nothing
-                        // about the water standing over it.
-                        const auto liquid = [](int idx) {
-                            if (idx < 0 || idx >= int(GMLib.CountMaterial()))
-                                return false;
-                            const SGameMtl* m = GMLib.GetMaterialByIdx(u16(idx));
-                            return m && m->Flags.test(SGameMtl::flLiquid);
-                        };
-                        const auto& acfg = da_water_actor_cfg();
-                        if (b_play && !liquid(mtl_pair->GetMtl0()) && !liquid(mtl_pair->GetMtl1()) &&
-                            surface.y - foot.y > acfg.step_splash_depth)
-                            da_water_splash(surface, acfg.ps_step);
-                    }
-                }
-            }
 
             // обновить поле handle
             m_step_info.activity[i].handled = true;
@@ -312,7 +237,6 @@ void CStepManager::update(bool b_hud_view)
             m_step_info.activity[i].cycle = m_step_info.cur_cycle;
         }
     }
-    STOP_PROFILE
 }
 
 void CStepManager::UpdateWaterWake(float dist_sqr)
@@ -440,32 +364,27 @@ void CStepManager::reload_foot_bones()
 }
 
 float CStepManager::get_blend_time() { return (m_blend->timeTotal / m_blend->speed); }
-void CStepManager::material_sound::play_next(
-    SGameMtlPair* mtl_pair, CEntityAlive* object, float volume, bool b_hud_mode)
+SurfaceContact CStepManager::foot_contact(ELegType leg, float power, bool own)
 {
-    if (mtl_pair->StepSounds.empty())
-        return;
+    CMaterialManager& material = m_object->material();
+    SurfaceContact contact;
+    contact.kind = SurfaceContact::Kind::Step;
+    contact.own = own;
+    contact.object = m_object->ID();
+    contact.material = material.self_material_idx();
+    contact.power = power;
+    contact.point = get_foot_position(leg);
 
-    Fvector sound_pos = object->Position();
-    sound_pos.y += 0.5;
-
-    if (last_mtl_pair != mtl_pair || m_last_step_sound_played == u8(-1))
+    Fvector from = contact.point;
+    from.y += foot_reach;
+    SurfaceHit hit;
+    if (trace_surface(SurfaceTrace::Foot, from, Fvector{0.f, -1.f, 0.f}, 2.f * foot_reach, m_object, hit))
     {
-        m_last_step_sound_played = u8(Random.randI(mtl_pair->StepSounds.size()));
-        last_mtl_pair = mtl_pair;
+        contact.surface = hit.object ? hit.material : ph_contact_material(hit.material, &hit.point.x, 0.f);
+        contact.point = hit.point;
+        contact.normal = hit.normal;
     }
     else
-    {
-        u8 new_played = u8((m_last_step_sound_played + 1 + Random.randI(mtl_pair->StepSounds.size() - 1)) %
-            mtl_pair->StepSounds.size());
-
-        m_last_step_sound_played = new_played;
-    }
-
-    float vol = (b_hud_mode) ? volume * psHUDStepSoundVolume : volume;
-    if (b_hud_mode)
-        sound_pos.set(0, 0, 0);
-
-    mtl_pair->StepSounds[m_last_step_sound_played].play_no_feedback(
-        object, b_hud_mode ? sm_2D : 0, 0, &sound_pos, &vol);
+        contact.surface = material.ground_material_idx(); // the foot hangs over an edge the body stands on
+    return contact;
 }

@@ -68,7 +68,7 @@ static void* __cdecl luabind_allocator(void* context, const void* pointer, size_
 {
     if (!size)
     {
-        void* non_const_pointer = const_cast<LPVOID>(pointer);
+        void* non_const_pointer = const_cast<void*>(pointer);
         xr_free(non_const_pointer);
         return nullptr;
     }
@@ -76,7 +76,7 @@ static void* __cdecl luabind_allocator(void* context, const void* pointer, size_
     {
         return xr_malloc(size);
     }
-    void* non_const_pointer = const_cast<LPVOID>(pointer);
+    void* non_const_pointer = const_cast<void*>(pointer);
     return xr_realloc(non_const_pointer, size);
 }
 
@@ -238,7 +238,7 @@ void CScriptEngine::log_value(lua_State* L, pcstr name, int depth)
     using namespace luabind::detail;
 
     string32 tab_buffer{};
-    FillMemory(tab_buffer, std::min(int(sizeof(tab_buffer) - 1), depth), '\t');
+    std::memset(tab_buffer, '\t', std::min(int(sizeof(tab_buffer) - 1), depth));
 
     string256 value{};
     char colon{ ':' };
@@ -366,7 +366,7 @@ lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName, LPCSTR caNameS
             scriptBuffer = (char*)xr_realloc(scriptBuffer, scriptBufferSize);
         }
         xr_strcpy(scriptBuffer, total_size, insert);
-        CopyMemory(scriptBuffer + str_len, caBuffer, tSize);
+        std::memcpy(scriptBuffer + str_len, caBuffer, tSize);
         l_iErrorCode = luaL_loadbuffer(L, scriptBuffer, tSize + str_len, caScriptName);
     }
     else

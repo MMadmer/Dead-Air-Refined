@@ -13,6 +13,7 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_cl_base.h"
 #include "da_pda3d.h"
+#include "player_hud.h"
 #include "ui/UIPdaWnd.h"
 #include "xrUICore/Static/UIStatic.h"
 #ifdef DEBUG
@@ -53,6 +54,7 @@ void CHUDManager::OnFrame()
     if (!b_online)
         return;
 
+    const Prof::Zone zone("windows");
     // 3D PDA screen state (interference/power/boot -> m_affects, face sub-rect) is a
     // once-per-frame service regardless of whether the presenter is up.
     da_pda3d::update();
@@ -63,37 +65,6 @@ void CHUDManager::OnFrame()
     m_pHUDTarget->CursorOnFrame();
 }
 //--------------------------------------------------------------------
-
-void CHUDManager::Render_First(u32 context_id)
-{
-    // Gates match Render_Actor_Body in the reference: this entry point no longer draws the
-    // weapon HUD, so the psHUD_Flags mask it used to share does not apply. HUD_WEAPON is not
-    // in the engine default mask and HUD_WEAPON_RT clears while leaning, which switched the
-    // body off on a stock profile; HUDview() adds focus and holder checks for the same reason.
-    if (!pUIGame)
-        return;
-    IGameObject* O = g_pGameLevel->CurrentViewEntity();
-    if (!O)
-        return;
-    CActor* A = smart_cast<CActor*>(O);
-    // The legs mesh stays off for the landing roll and while a script owns the camera (the ledge
-    // climb): the camera leaves the head, so the body would tumble or hang in the frame. The world
-    // shadow comes from the separate caster (render_shadow_caster) and keeps going - a shadow that
-    // is there beats a shadow that is right.
-    if (!A || !A->g_Alive() || A->active_cam() != eacFirstEye || (A->MovingState() & mcClimb) || A->IsFallRolling() ||
-        A->script_cam())
-        return;
-
-    // R1 keeps the actor hidden and renders only its shadow; newer renderers draw the first-person body.
-    {
-        const auto root = O->H_Root();
-        ScopeLock lock{ &render_lock };
-        const bool wasInvisible = root->renderable_Invisible();
-        root->renderable_Invisible(false);
-        A->renderable_RenderBody(context_id, root);
-        root->renderable_Invisible(wasInvisible);
-    }
-}
 
 bool need_render_hud()
 {
@@ -111,88 +82,41 @@ bool need_render_hud()
     return true;
 }
 
-void CHUDManager::Render_Last(u32 context_id)
+void CHUDManager::Tell_Scene(bool actor_shadow)
 {
-    if (!psHUD_Flags.is(HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2 | HUD_DRAW_RT2))
-        return;
-    if (!pUIGame)
-        return;
-
-    if (!need_render_hud())
+    m_body_parts.clear();
+    m_hands_parts.clear();
+    IGameObject* viewer = g_pGameLevel ? g_pGameLevel->CurrentViewEntity() : nullptr;
+    if (!viewer)
         return;
 
-    IGameObject* O = g_pGameLevel->CurrentViewEntity();
-    // hud itself
+    CActor* A = smart_cast<CActor*>(viewer);
+    if (A)
     {
-        const auto root = O->H_Root();
-        ScopeLock lock{ &render_lock };
-        root->renderable_HUD(true);
-        O->OnHUDDraw(context_id, this, root);
-        root->renderable_HUD(false);
+        // The legs mesh stays off for the landing roll and while a script owns the camera (the ledge
+        // climb): the camera leaves the head, so the body would tumble or hang in the frame. The world
+        // shadow comes from the separate caster (update_shadow_caster) and keeps going - a shadow that
+        // is there beats a shadow that is right.
+        if (pUIGame && A->g_Alive() && A->active_cam() == eacFirstEye && !(A->MovingState() & mcClimb) &&
+            !A->IsFallRolling() && !A->script_cam())
+            A->body_part(m_body_parts);
+        A->update_shadow_caster(actor_shadow);
     }
+
+    if (pUIGame && psHUD_Flags.is(HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2 | HUD_DRAW_RT2) && need_render_hud())
+        viewer->OnHUDDraw(m_hands_parts);
 }
 
-#include "player_hud.h"
-
-void CHUDManager::Render_Shadow(u32 context_id)
+std::span<const ScenePart> CHUDManager::Actor_Shadow_Parts() const
 {
-    if (!psHUD_Flags.is(HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2 | HUD_DRAW_RT2))
-        return;
-    if (!pUIGame)
-        return;
-    if (!need_render_hud())
-        return;
-    if (!g_player_hud)
-        return;
-
-    IGameObject* O = g_pGameLevel->CurrentViewEntity();
-    if (!O)
-        return;
-
-    // renderable_HUD deliberately stays false here: the caster has to enter the shadow graph
-    // as ordinary dynamic geometry, because mapHUD is drawn by the main pass only and anything
-    // parked there would never reach a shadow map. The same lock as the other two entry points
-    // keeps the HUD state consistent while the main pass builds its own graph in parallel.
-    const auto root = O->H_Root();
-    ScopeLock lock{ &render_lock };
-    g_player_hud->render_shadow(context_id, root);
+    const CActor* A = smart_cast<const CActor*>(g_pGameLevel->CurrentViewEntity());
+    return A ? A->shadow_parts() : std::span<const ScenePart>{};
 }
 
-// The actor is dropped from the spatial database while it is in first person, so its world
-// shadow has to be driven by hand: the caster is prepared here once per frame, and every
-// shadow-map pass asks for it separately.
-void CHUDManager::Update_Actor_Shadow(bool enabled)
+std::span<const ScenePart> CHUDManager::Actor_Shadow_Parts(const Fvector& source, bool carried_light) const
 {
-    if (!g_pGameLevel)
-        return;
-
-    CActor* A = smart_cast<CActor*>(g_pGameLevel->CurrentViewEntity());
-    if (!A)
-        return;
-
-    ScopeLock lock{ &render_lock };
-    A->update_shadow_caster(enabled);
-}
-
-void CHUDManager::Render_Actor_Shadow(u32 context_id, const Fvector& source, bool carried_light)
-{
-    if (!g_pGameLevel)
-        return;
-
-    CActor* A = smart_cast<CActor*>(g_pGameLevel->CurrentViewEntity());
-    if (!A)
-        return;
-
-    A->render_shadow_caster(context_id, A->H_Root(), source, carried_light);
-}
-
-void CHUDManager::Actor_Shadow_Casters(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out)
-{
-    out.clear();
-    if (!g_pGameLevel)
-        return;
-    if (CActor* A = smart_cast<CActor*>(g_pGameLevel->CurrentViewEntity()))
-        A->shadow_casters(out);
+    const CActor* A = smart_cast<const CActor*>(g_pGameLevel->CurrentViewEntity());
+    return A ? A->shadow_parts(source, carried_light) : std::span<const ScenePart>{};
 }
 
 bool CHUDManager::RenderActiveItemUIQuery()
@@ -272,6 +196,7 @@ extern bool bShowPauseString;
 //отрисовка элементов интерфейса
 void CHUDManager::RenderUI()
 {
+    const Prof::Zone zone("windows: draw");
     if (!psHUD_Flags.is(HUD_DRAW_RT2))
         return;
 
