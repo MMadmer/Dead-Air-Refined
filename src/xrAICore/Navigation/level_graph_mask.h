@@ -4,8 +4,7 @@
 // The nodes of a level a search may go over, a bit for each. Whoever closes some for a search opens them after it.
 #pragma once
 
-#include "xrCore/xrCore.h"
-#include "xrCommon/xr_vector.h"
+#include "xrAICore/Navigation/level_graph_node_set.h"
 
 #include <bit>
 
@@ -24,6 +23,14 @@ public:
     bool operator[](u32 id) const { return m_open[id / 64] & bit(id); }
     void open(u32 id) { m_open[id / 64] |= bit(id); }
     void close(u32 id) { m_open[id / 64] &= ~bit(id); }
+    void open(const CNodeSet& nodes)
+    {
+        nodes.for_words([this](u32 word, u64 bits) { m_open[word] |= bits; });
+    }
+    void close(const CNodeSet& nodes)
+    {
+        nodes.for_words([this](u32 word, u64 bits) { m_open[word] &= ~bits; });
+    }
 
     // Calls `found` with every closed node, in the order of their ids.
     template <typename F>

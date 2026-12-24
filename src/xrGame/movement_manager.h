@@ -221,7 +221,7 @@ public:
     virtual void on_travel_point_change(const u32& previous_travel_point_index);
     virtual void on_build_path() {}
     template <typename T>
-    IC bool accessible(T position_or_vertex_id, float radius = EPS_L) const;
+    IC bool accessible(T position_or_vertex_id) const;
 
     IC void extrapolate_path(bool value);
     IC bool extrapolate_path() const;

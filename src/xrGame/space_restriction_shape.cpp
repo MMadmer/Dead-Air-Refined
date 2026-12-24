@@ -6,30 +6,22 @@
 
 #include "space_restrictor.h"
 
-void CSpaceRestrictionShape::fill_shape(const Volume::Part& part) const
+const CRegionNodes& CSpaceRestrictionShape::nodes() const
 {
-    Fmatrix cube;
-    cube.mul_43(m_restrictor.XFORM(), part.cube());
-    Fbox box;
-    box.identity();
-    box.xform(cube);
-
-    const CLevelGraph& graph = ai().level_graph();
-    graph.iterate_vertices(box.vMin, box.vMax, [&](const CLevelGraph::CLevelVertex& vertex) {
-        const u32 node = graph.vertex_id(&vertex);
-        if (is_node_inside(*this, node, true) && !is_node_inside(*this, node, false))
-            m_border.push_back(node);
-    });
-}
-
-const xr_vector<u32>& CSpaceRestrictionShape::border() const
-{
-    std::call_once(m_border_is_known, [this] {
+    std::call_once(m_nodes_are_known, [this] {
+        const CLevelGraph& graph = ai().level_graph();
         for (const Volume::Part& part : static_cast<const CCF_Shape*>(m_restrictor.GetCForm())->volume().parts())
-            fill_shape(part);
-        sort_border(m_border);
+        {
+            Fmatrix cube;
+            cube.mul_43(m_restrictor.XFORM(), part.cube());
+            Fbox box;
+            box.identity();
+            box.xform(cube);
+            graph.iterate_vertices(box.vMin, box.vMax,
+                [&](const CLevelGraph::CLevelVertex& vertex) { m_nodes.take(*this, graph.vertex_id(&vertex)); });
+        }
     });
-    return m_border;
+    return m_nodes;
 }
 
 bool CSpaceRestrictionShape::inside(const Fsphere& ball) const { return m_restrictor.inside(ball); }

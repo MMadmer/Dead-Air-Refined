@@ -11,9 +11,6 @@
 class CSpaceRestrictionShape;
 class CSpaceRestrictor;
 
-// Over the shapes a restrictor prepares for CSpaceRestrictor::inside.
-std::recursive_mutex& space_restriction_lock();
-
 class CSpaceRestrictionManager
 {
     struct Combination : CSpaceRestriction
@@ -99,5 +96,7 @@ private:
     Combination* combination(RestrictorNames& out, RestrictorNames& in);
     void release(Combination* combination);
     void collect_garbage();
-    void on_restrictor_change(const shared_str& name, bool everybody_minds);
+    // Puts the restrictor of the name in the place of the one there is, or nothing.
+    void change_restrictor(const shared_str& name, std::unique_ptr<CSpaceRestrictionShape> restrictor);
+    void restrict_everybody();
 };

@@ -94,6 +94,7 @@ target_sources_grouped(
     Navigation/level_graph_cells.cpp
     Navigation/level_graph_cells.h
     Navigation/level_graph_mask.h
+    Navigation/level_graph_node_set.h
     Navigation/ground_pieces.cpp
     Navigation/ground_pieces.h
     Navigation/ground_space.cpp

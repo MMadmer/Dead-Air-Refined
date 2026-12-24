@@ -409,10 +409,14 @@ by itself in `move()`.
 - `Nav::Crossing` is a body's place on a link by the time since it began. The line of a way ends where a link begins; the
   body is led over it and asks for the line past it (`CMovementManager::begin_crossing`).
 - What the restrictors a creature minds come to is a `CRestrictionSnapshot`: the places and the nodes it may be at, the nodes
-  its ways may not go over, the nearest place it may be at. It is made whole by the first who asks and does not change, so
-  workers ask it without a lock. Creatures that mind the same restrictors share one. The game thread puts another in its
-  place, while no worker asks: when a creature's list changes, and when a restrictor comes, goes or becomes of another type.
-  While one of a list is not on the level, the list holds nobody (`CSpaceRestrictionManager`).
+  its ways may not go over, the nearest place it may be at. It is made whole once and does not change, so workers ask it
+  without a lock; the background begins it as soon as a creature minds the list, and who asks earlier makes it himself.
+  Creatures that mind the same restrictors share one. The game thread puts another in its place, while no worker asks: when
+  a creature's list changes, and when a restrictor comes, goes or becomes of another type. While one of a list is not on the
+  level, the list holds nobody (`CSpaceRestrictionManager`).
+- The nodes of a restrictor - those it touches, those it holds whole, those its edge goes through - are sets of bits
+  (`LevelGraph::CNodeSet`), read off its `Volume` once for all who mind it. Whether a node is open is a bit or two, and the
+  border of a way is closed and opened in the mask of a worker (`LevelGraph::CNodeMask`) by words of 64 nodes.
 
 `CGroundRoute` puts these together for what walks: the nodes from the ground's space, the line over them from
 `CDetailPathBuilder`, both on the worker, both taken at once. The goal is read when the way is asked for, the wish when

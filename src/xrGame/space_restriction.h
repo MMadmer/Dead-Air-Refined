@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Restrictors that are minded together, by their names.
+// Restrictors that are minded together: their names, those of them that are on the level and what they come to.
 #pragma once
 
 #include "space_restriction_snapshot.h"
+
+#include "xrCore/Threading/Task.hpp"
 
 #include <atomic>
 #include <memory>
@@ -17,15 +19,21 @@ public:
     // The lists of those that may not be left and of those that may not be entered.
     CSpaceRestriction(const CSpaceRestrictionManager& manager, const shared_str& out, const shared_str& in);
     CSpaceRestriction(const CSpaceRestriction&) = delete;
+    ~CSpaceRestriction() { forget(); }
 
     const shared_str& out_restrictions() const { return m_out_restrictions; }
     const shared_str& in_restrictions() const { return m_in_restrictions; }
 
-    // What they come to, found by the first who asks, on any thread. Nothing while one of them is not on the level: until
-    // then the others hold nobody either.
+    // What they come to, on any thread; who asks before it is made makes it. Nothing while one of them is not on the
+    // level: until then the others hold nobody either.
     const CRestrictionSnapshot* snapshot() const;
-    // One of the level's restrictors has come or gone. The game thread's, while no worker asks.
-    void on_restrictor_change(const shared_str& restrictor);
+    // Has it made in the background, for those who will ask. The game thread's.
+    void make_ahead();
+    bool minds(const shared_str& restrictor) const;
+    // Before one of its restrictors goes from the level or another comes in its place, and after that. The game thread's,
+    // while no worker asks.
+    void forget();
+    void meet();
 
 private:
     const CSpaceRestrictionManager& m_manager;
@@ -33,6 +41,11 @@ private:
     const shared_str m_in_restrictions;
     xr_vector<shared_str> m_out;
     xr_vector<shared_str> m_in;
+
+    bool m_all_there{};
+    xr_vector<const IRestrictor*> m_out_there;
+    xr_vector<const IRestrictor*> m_in_there;
+    TaskHandle m_ahead;
 
     mutable std::mutex m_making;
     mutable std::atomic<bool> m_is_known{};

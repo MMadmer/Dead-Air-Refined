@@ -13,26 +13,23 @@
 #include <algorithm>
 #include <memory>
 #include <set>
+#include <vector>
 
 namespace
 {
 class Ball final : public IRestrictor
 {
     Fsphere m_ball;
-    xr_vector<u32> m_border;
+    CRegionNodes m_nodes;
 
 public:
     Ball(const CLevelGraph& graph, const Fsphere& ball) : m_ball(ball)
     {
-        nav::for_nodes_of(graph, ball, [&](u32 node) {
-            if (!is_node_inside(*this, node, false))
-                m_border.push_back(node);
-        });
-        sort_border(m_border);
+        nav::for_nodes_of(graph, ball, [&](u32 node) { m_nodes.take(*this, node); });
     }
     bool inside(const Fsphere& ball) const override { return m_ball.intersect(ball); }
     Fsphere bounds() const override { return m_ball; }
-    const xr_vector<u32>& border() const override { return m_border; }
+    const CRegionNodes& nodes() const override { return m_nodes; }
 };
 
 struct Several
@@ -57,6 +54,51 @@ struct Several
     bool edge(u32 node) const { return touches(node) && !holds(node); }
 };
 } // namespace
+
+TEST(nav, a_set_of_nodes_is_a_set)
+{
+    tests::Random random{17};
+    for (int round = 0; round < 40; ++round)
+    {
+        // Patches of ground anywhere on a level, put in from any side.
+        constexpr u32 count = 200000;
+        LevelGraph::CNodeSet nodes, others;
+        std::set<u32> right, right_others;
+        CHECK(nodes.empty() && !nodes[0] && !nodes[count]);
+        for (int patch = 0; patch < 1 + round % 5; ++patch)
+        {
+            const bool of_others = random.below(2);
+            const u32 first = random.below(count - 3000);
+            for (int i = 0; i < 600; ++i)
+            {
+                const u32 node = first + random.below(3000);
+                (of_others ? others : nodes).add(node);
+                (of_others ? right_others : right).insert(node);
+            }
+        }
+
+        LevelGraph::CNodeMask mask;
+        mask.open_all(count);
+        mask.close(nodes);
+        std::vector<u32> closed;
+        mask.for_closed([&](u32 node) { closed.push_back(node); });
+        CHECK(std::ranges::equal(closed, right), "round %d: %zu closed, not %zu", round, closed.size(), right.size());
+        mask.open(nodes);
+        size_t left = 0;
+        mask.for_closed([&](u32) { ++left; });
+        CHECK(!left, "round %d: %zu left closed", round, left);
+
+        nodes.add(others);
+        right.merge(right_others);
+        std::vector<u32> all;
+        nodes.for_each([&](u32 node) { all.push_back(node); });
+        CHECK(std::ranges::equal(all, right), "round %d: %zu nodes, not %zu", round, all.size(), right.size());
+        size_t wrong = 0;
+        for (u32 node = 0; node < count; node += 1 + random.below(20))
+            wrong += nodes[node] != right.contains(node);
+        CHECK(!wrong, "round %d: %zu nodes", round, wrong);
+    }
+}
 
 TEST(nav, restrictions_hold_as_their_shapes_say)
 {
@@ -94,12 +136,13 @@ TEST(nav, restrictions_hold_as_their_shapes_say)
         for (u32 node = 0; node < count; ++node)
         {
             const bool allowed = (out.balls.empty() || out.holds(node)) && !in.touches(node);
-            wrong += limits.accessible(node, EPS_L) != allowed;
+            wrong += limits.accessible(node) != allowed;
             inside += allowed;
             if (out.balls.empty() ? in.edge(node) : (out.edge(node) && !in.holds(node)) || (in.edge(node) && out.touches(node)))
                 edge.insert(node);
         }
-        const xr_vector<u32>& border = limits.border();
+        std::vector<u32> border;
+        limits.border().for_each([&](u32 node) { border.push_back(node); });
         CHECK(!wrong, "round %d: %u nodes", round, wrong);
         CHECK(inside && !edge.empty(), "round %d: %u nodes inside, %u on the edge", round, inside, u32(edge.size()));
         CHECK(std::set<u32>(border.begin(), border.end()) == edge && border.size() == edge.size(), "round %d: %u nodes of the border, not %u",
@@ -131,7 +174,7 @@ TEST(nav, restrictions_hold_as_their_shapes_say)
             // Beside the border's node nearest to the place, which has an accessible one beside it.
             const auto beside = [&](u32 node, auto&& found) {
                 for (u8 side = 0; side < 4; ++side)
-                    if (const u32 next = graph.vertex(node)->link(side); graph.valid_vertex_id(next) && limits.accessible(next, EPS_L))
+                    if (const u32 next = graph.vertex(node)->link(side); graph.valid_vertex_id(next) && limits.accessible(next))
                         found(next);
             };
             float nearest = flt_max;
@@ -149,7 +192,7 @@ TEST(nav, restrictions_hold_as_their_shapes_say)
             for (const u32 from : border)
                 if (graph.vertex_position(from).distance_to_sqr(at) == nearest)
                     beside(from, [&](u32 next) { right |= next == node; });
-            wrong_ends += !right || !limits.accessible(node, EPS_L) || end.distance_to(graph.vertex_position(node)) > graph.header().cell_size();
+            wrong_ends += !right || !limits.accessible(node) || end.distance_to(graph.vertex_position(node)) > graph.header().cell_size();
         }
         CHECK(!wrong_places && !wrong_ends && asked, "round %d: %u places, %u of %u nearest ones", round, wrong_places, wrong_ends, asked);
     }

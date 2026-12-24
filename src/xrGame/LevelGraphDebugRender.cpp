@@ -491,16 +491,15 @@ void LevelGraphDebugRender::DrawRestrictions()
     LegacyRandom random;
     const float halfR = 0.05f;
     const float yOffset = 0.1;
-    Level().space_restriction_manager().for_each_border([&](const xr_vector<u32>& border) {
+    Level().space_restriction_manager().for_each_border([&](const LevelGraph::CNodeSet& border) {
         u8 b = u8(random.randI(255));
         u8 g = u8(random.randI(255));
         u8 r = u8(random.randI(255));
-        for (u32 vid : border)
-        {
+        border.for_each([&](const u32 vid) {
             Fvector temp = levelGraph->vertex_position(vid);
             temp.y += yOffset;
             debugRenderer.draw_aabb(temp, halfR, halfR, halfR, color_xrgb(r, g, b));
-        }
+        });
     });
 }
 

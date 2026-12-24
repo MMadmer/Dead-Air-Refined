@@ -24,12 +24,6 @@ bool is_named(const xr_vector<shared_str>& names, const shared_str& name)
 }
 } // namespace
 
-std::recursive_mutex& space_restriction_lock()
-{
-    static std::recursive_mutex lock;
-    return lock;
-}
-
 CSpaceRestrictionManager::CSpaceRestrictionManager() = default;
 CSpaceRestrictionManager::~CSpaceRestrictionManager() { clear(); }
 
@@ -59,7 +53,7 @@ void CSpaceRestrictionManager::register_restrictor(
     CSpaceRestrictor* restrictor, const RestrictionSpace::ERestrictorTypes& type)
 {
     const shared_str name = restrictor->cName();
-    m_restrictors[name] = std::make_unique<CSpaceRestrictionShape>(*restrictor);
+    change_restrictor(name, std::make_unique<CSpaceRestrictionShape>(*restrictor));
 
     bool everybody_minds = std::erase(m_default_out, name) + std::erase(m_default_in, name) != 0;
     if (type != RestrictionSpace::eDefaultRestrictorTypeNone)
@@ -68,24 +62,43 @@ void CSpaceRestrictionManager::register_restrictor(
         (type == RestrictionSpace::eDefaultRestrictorTypeOut ? m_default_out : m_default_in).push_back(name);
         everybody_minds = true;
     }
-    on_restrictor_change(name, everybody_minds);
+    if (everybody_minds)
+        restrict_everybody();
 }
 
 void CSpaceRestrictionManager::unregister_restrictor(CSpaceRestrictor* restrictor)
 {
     const shared_str name = restrictor->cName();
-    if (!m_restrictors.erase(name))
+    if (!m_restrictors.contains(name))
         return;
-    on_restrictor_change(name, std::erase(m_default_out, name) + std::erase(m_default_in, name) != 0);
+    change_restrictor(name, nullptr);
+    if (std::erase(m_default_out, name) + std::erase(m_default_in, name) != 0)
+        restrict_everybody();
 }
 
-void CSpaceRestrictionManager::on_restrictor_change(const shared_str& name, const bool everybody_minds)
+void CSpaceRestrictionManager::change_restrictor(
+    const shared_str& name, std::unique_ptr<CSpaceRestrictionShape> restrictor)
 {
     for (auto& [lists, combination] : m_combinations)
-        combination.on_restrictor_change(name);
-    if (everybody_minds)
-        for (Client* client : m_clients)
-            restrict(*client, client->m_base_out, client->m_base_in);
+        if (combination.minds(name))
+            combination.forget();
+    if (restrictor)
+        m_restrictors[name] = std::move(restrictor);
+    else
+        m_restrictors.erase(name);
+    for (auto& [lists, combination] : m_combinations)
+        if (combination.minds(name))
+        {
+            combination.meet();
+            if (combination.clients)
+                combination.make_ahead();
+        }
+}
+
+void CSpaceRestrictionManager::restrict_everybody()
+{
+    for (Client* client : m_clients)
+        restrict(*client, client->m_base_out, client->m_base_in);
 }
 
 shared_str CSpaceRestrictionManager::default_out_restrictions() const { return _ListToSequence(m_default_out); }
@@ -111,7 +124,10 @@ void CSpaceRestrictionManager::restrict(Client& client, const shared_str& out, c
 
     Combination* minded = combination(all_out, all_in);
     if (minded)
+    {
         ++minded->clients;
+        minded->make_ahead();
+    }
     release(client.m_restriction);
     client.m_restriction = minded;
     if (!client.m_manager)

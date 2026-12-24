@@ -6,18 +6,6 @@
 
 #include <algorithm>
 
-namespace
-{
-u32 place_of_node(const u32 node) { return ai().level_graph().vertex(node)->position().xz(); }
-} // namespace
-
-void sort_border(xr_vector<u32>& nodes)
-{
-    std::sort(nodes.begin(), nodes.end());
-    nodes.erase(std::unique(nodes.begin(), nodes.end()), nodes.end());
-    std::sort(nodes.begin(), nodes.end(), [](const u32 a, const u32 b) { return place_of_node(a) < place_of_node(b); });
-}
-
 // ---- Several restrictors as one ----
 
 CRestrictionSnapshot::Region::Region(const Restrictors restrictors) : m_restrictors(restrictors.begin(), restrictors.end())
@@ -26,7 +14,7 @@ CRestrictionSnapshot::Region::Region(const Restrictors restrictors) : m_restrict
         return;
     if (m_restrictors.size() == 1)
     {
-        m_border = m_restrictors.front()->border();
+        m_nodes = &m_restrictors.front()->nodes();
         return;
     }
 
@@ -46,11 +34,17 @@ CRestrictionSnapshot::Region::Region(const Restrictors restrictors) : m_restrict
     }
     m_bounds.R += EPS_L;
 
-    // The edge of one that lies within another is no edge.
     for (const IRestrictor* restrictor : m_restrictors)
-        m_border.insert(m_border.end(), restrictor->border().begin(), restrictor->border().end());
-    std::erase_if(m_border, [this](const u32 node) { return is_node_inside(*this, node, false); });
-    sort_border(m_border);
+    {
+        m_joined.touched.add(restrictor->nodes().touched);
+        m_joined.whole.add(restrictor->nodes().whole);
+    }
+    // The edge of one that lies within the others is no edge.
+    for (const IRestrictor* restrictor : m_restrictors)
+        restrictor->nodes().border.for_each([this](const u32 node) {
+            if (!m_joined.whole[node])
+                (is_node_inside(*this, node, false) ? m_joined.whole : m_joined.border).add(node);
+        });
 }
 
 bool CRestrictionSnapshot::Region::inside(const Fsphere& ball) const
@@ -60,27 +54,23 @@ bool CRestrictionSnapshot::Region::inside(const Fsphere& ball) const
     return std::ranges::any_of(m_restrictors, [&](const IRestrictor* restrictor) { return restrictor->inside(ball); });
 }
 
-bool CRestrictionSnapshot::Region::on_border(const u32 node) const
-{
-    const auto same_place = std::ranges::equal_range(m_border, place_of_node(node), {}, place_of_node);
-    return std::ranges::find(same_place, node) != same_place.end();
-}
-
 // ---- Those it may not leave and those it may not enter ----
 
 CRestrictionSnapshot::CRestrictionSnapshot(const Restrictors out, const Restrictors in) : m_out(out), m_in(in)
 {
     if (!m_out)
     {
-        m_border = m_in.border();
+        m_border = m_in.nodes().border;
         return;
     }
-    std::ranges::copy_if(m_out.border(), std::back_inserter(m_border),
-        [this](const u32 node) { return !m_in || !is_node_inside(m_in, node, false); });
-    std::ranges::copy_if(m_in.border(), std::back_inserter(m_border),
-        [this](const u32 node) { return is_node_inside(m_out, node, true); });
-    std::ranges::sort(m_border);
-    m_border.erase(std::unique(m_border.begin(), m_border.end()), m_border.end());
+    m_out.nodes().border.for_each([this](const u32 node) {
+        if (!m_in.nodes().whole[node])
+            m_border.add(node);
+    });
+    m_in.nodes().border.for_each([this](const u32 node) {
+        if (m_out.nodes().touched[node])
+            m_border.add(node);
+    });
 }
 
 bool CRestrictionSnapshot::accessible(const Fsphere& ball) const
@@ -94,28 +84,25 @@ bool CRestrictionSnapshot::accessible(const Fsphere& ball) const
     const u32 node = graph.vertex_id(ball.P);
     if (!graph.valid_vertex_id(node))
         return !m_out;
-    if (m_out.on_border(node) || m_in.on_border(node))
+    if (m_out.nodes().border[node] || m_in.nodes().border[node])
         return false;
     // The ground under the place as well.
     return !m_out || m_out.inside(Fsphere{{ball.P.x, graph.vertex_plane_y(node, ball.P.x, ball.P.z), ball.P.z}, EPS_L});
-}
-
-bool CRestrictionSnapshot::accessible(const u32 node, const float radius) const
-{
-    return (!m_out || is_node_inside(m_out, node, false, radius)) && (!m_in || !is_node_inside(m_in, node, true, radius));
 }
 
 const xr_vector<u32>& CRestrictionSnapshot::shore() const
 {
     std::call_once(m_shore_is_known, [this] {
         const CLevelGraph& graph = ai().level_graph();
-        std::ranges::copy_if(m_border, std::back_inserter(m_shore), [&](const u32 node) {
+        m_border.for_each([&](const u32 node) {
             CLevelGraph::const_iterator link, end;
             graph.begin(node, link, end);
             for (; link != end; ++link)
-                if (const u32 next = graph.value(node, link); graph.valid_vertex_id(next) && accessible(next, EPS_L))
-                    return true;
-            return false;
+                if (const u32 next = graph.value(node, link); graph.valid_vertex_id(next) && accessible(next))
+                {
+                    m_shore.push_back(node);
+                    return;
+                }
         });
     });
     return m_shore;
@@ -144,7 +131,7 @@ u32 CRestrictionSnapshot::accessible_nearest(const Fvector& position, Fvector& r
     for (; link != end; ++link)
     {
         const u32 node = graph.value(edge, link);
-        if (!graph.valid_vertex_id(node) || !accessible(node, EPS_L))
+        if (!graph.valid_vertex_id(node) || !accessible(node))
             continue;
         if (const float distance = graph.vertex_position(node).distance_to_sqr(position); distance < least)
         {

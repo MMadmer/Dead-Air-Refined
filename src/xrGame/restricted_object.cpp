@@ -81,26 +81,15 @@ u32 CRestrictedObject::accessible_nearest(const Fvector& position, Fvector& resu
 
 bool CRestrictedObject::accessible(const Fvector& position) const
 {
-    return (accessible(position, EPS_L));
-}
-
-bool CRestrictedObject::accessible(const Fvector& position, float radius) const
-{
     const CRestrictionSnapshot* limits = snapshot();
-    return !limits || limits->accessible(Fsphere{position, radius});
+    return !limits || limits->accessible(Fsphere{position, EPS_L});
 }
 
 bool CRestrictedObject::accessible(u32 level_vertex_id) const
 {
     VERIFY(ai().level_graph().valid_vertex_id(level_vertex_id));
-    return (accessible(level_vertex_id, EPS_L));
-}
-
-bool CRestrictedObject::accessible(u32 level_vertex_id, float radius) const
-{
-    VERIFY(ai().level_graph().valid_vertex_id(level_vertex_id));
     const CRestrictionSnapshot* limits = snapshot();
-    return !limits || limits->accessible(level_vertex_id, radius);
+    return !limits || limits->accessible(level_vertex_id);
 }
 
 // A creature that is already where it may not be finds its way out over the border.
@@ -110,7 +99,7 @@ void CRestrictedObject::close_border(const bool starts_within) const
     m_applied = true;
     m_closed = starts_within ? snapshot() : nullptr;
     if (m_closed)
-        ai().level_graph().set_mask(m_closed->border());
+        ai().level_graph().access_mask().close(m_closed->border());
 }
 
 void CRestrictedObject::add_border(u32 start_vertex_id, float) const { close_border(accessible(start_vertex_id)); }
@@ -125,7 +114,7 @@ void CRestrictedObject::remove_border() const
     VERIFY(m_applied);
     m_applied = false;
     if (m_closed)
-        ai().level_graph().clear_mask(m_closed->border());
+        ai().level_graph().access_mask().open(m_closed->border());
     m_closed = nullptr;
 }
 

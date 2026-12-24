@@ -16,12 +16,11 @@ public:
 
     bool inside(const Fsphere& ball) const override;
     Fsphere bounds() const override;
-    const xr_vector<u32>& border() const override;
+    // Found out by the first who asks.
+    const CRegionNodes& nodes() const override;
 
 private:
     const CSpaceRestrictor& m_restrictor;
-    mutable std::once_flag m_border_is_known;
-    mutable xr_vector<u32> m_border;
-
-    void fill_shape(const Volume::Part& part) const;
+    mutable std::once_flag m_nodes_are_known;
+    mutable CRegionNodes m_nodes;
 };
