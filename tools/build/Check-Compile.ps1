@@ -22,6 +22,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# The compiler names what it includes in the console's code page, and ninja knows those notes by their bytes: a tree is configured and
+# built under one code page. (chcp, because a program without a console has none to set until it starts another.)
+chcp.com 65001 | Out-Null
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 [Diagnostics.Process]::GetCurrentProcess().PriorityClass = "BelowNormal"
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\..")).Path
@@ -124,6 +127,12 @@ try {
     } | Select-Object -Unique)
     if ($headers) {
         Invoke-Locked {
+            # One that was made under another code page names no header, and ninja would keep it whatever changes: it is made again.
+            $precompiled = @($headers -match 'cmake_pch')
+            $listed = if ($precompiled) { ninja -C $buildDir -f "build-$Configuration.ninja" -t deps @precompiled 2>$null }
+            foreach ($line in $listed) {
+                if ($line -match '^(.+): #deps 0,') { Remove-Item -LiteralPath (Join-Path $buildDir $Matches[1]) -ErrorAction SilentlyContinue }
+            }
             $said = ninja -C $buildDir -f "build-$Configuration.ninja" -j $Jobs @headers 2>&1
             if ($LASTEXITCODE) {
                 Write-Output "FAIL what the files need first"

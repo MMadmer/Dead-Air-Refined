@@ -168,7 +168,7 @@ return_fire_m                   = 20
 ; [ai:core] end profile_default
 
 ; [ai:core] begin profiles
-; Military (lore.md 6.1, 8.2): drilled squads with an NCO chain, a radio for everyone, HQ relay, grenades.
+; Military: drilled squads with an NCO chain, a radio for everyone, HQ relay, grenades.
 ; Base = R2 sergeant; R1 private, R3 lieutenant, R4 captain / spetsnaz.
 [ai_profile_army]
 radio_chance                    = 1, 1, 1, 1 ; standard issue, unit net
@@ -289,7 +289,7 @@ search_style                    = none
 investigate                     = none
 return_fire_m                   = 0
 
-; Duty (lore.md 6.3): paramilitary charter, patient, holds ground, ambushes on the leader's command.
+; Duty: paramilitary charter, patient, holds ground, ambushes on the leader's command.
 ; Base = R2 sergeant; R1 private, R3 lieutenant, R4 captain.
 [ai_profile_dolg]
 radio_chance                    = 0.6, 0.9, 1, 1
@@ -394,7 +394,7 @@ break_ratio                     = 0.35
 search_s                        = 180
 bounding                        = 1
 
-; Mercenaries (lore.md 6.2): small professional cells, silent, radios vary per man, no HQ, flank by default.
+; Mercenaries: small professional cells, silent, radios vary per man, no HQ, flank by default.
 ; No novices spawn: the base (R2) also serves R1.
 [ai_profile_killer]
 radio_chance                    = 0.5, 0.5, 0.65, 0.85 ; equipment varies
@@ -475,7 +475,7 @@ break_ratio                     = 0.45
 search_s                        = 240
 bounding                        = 1
 
-; Clear Sky (lore.md 6.7): Zone-savvy guerrillas with an HQ, organised for radio, trained less than the army.
+; Clear Sky: Zone-savvy guerrillas with an HQ, organised for radio, trained less than the army.
 [ai_profile_csky]
 radio_chance                    = 0.5, 0.8, 1, 1
 radio_leader_bonus              = 0.3
@@ -577,7 +577,7 @@ search_s                        = 120
 fire_on_order                   = 1
 roles                           = opportunist, suppressor, flanker, grenadier, rearguard
 
-; Freedom (lore.md 6.4): bold, loose, individually brave; slow when idle in camp, sharp once the fight is on.
+; Freedom: bold, loose, individually brave; slow when idle in camp, sharp once the fight is on.
 [ai_profile_freedom]
 radio_chance                    = 0.15, 0.4, 0.8, 0.9
 radio_leader_bonus              = 0.3
@@ -676,7 +676,7 @@ break_cas                       = 0.65
 break_ratio                     = 0.45
 search_s                        = 120
 
-; Loners (lore.md 6.5): survival first. Rookies hide, shout and run; veterans are patient hunters with good ears.
+; Loners: survival first. Rookies hide, shout and run; veterans are patient hunters with good ears.
 [ai_profile_stalker]
 radio_chance                    = 0, 0.1, 0.3, 0.6
 radio_leader_bonus              = 0.2
@@ -787,7 +787,7 @@ roles                           = opportunist, suppressor, flanker, grenadier, r
 search_style                    = single
 investigate                     = single
 
-; Bandits (lore.md 6.6): predators, not soldiers; they push while winning (aggr_winning at winning_ratio) and
+; Bandits: predators, not soldiers; they push while winning (aggr_winning at winning_ratio) and
 ; scatter at real resistance or when the boss dies; no radio. A master is a gang boss who holds a strongpoint.
 [ai_profile_bandit]
 radio_chance                    = 0, 0, 0, 0
@@ -899,7 +899,7 @@ rout_style                      = orderly   ; falls back to a strongpoint
 roles                           = opportunist, suppressor, flanker, grenadier, rearguard
 return_fire_m                   = 15
 
-; Monolith (lore.md 6.8): fearless and relentless but not stupid; trades cover for aggression, never routs or
+; Monolith: fearless and relentless but not stupid; trades cover for aggression, never routs or
 ; surrenders (a retreat is a relocation), advances straight at a noise. Voice and radio only, no telepathy (C6).
 [ai_profile_monolith]
 radio_chance                    = 0, 0.7, 0.9, 1
@@ -1021,7 +1021,7 @@ grenade_issue                   = grenade_rgd5, 2, 0
 roles                           = opportunist, suppressor, grenadier
 return_fire_m                   = 0
 
-; Ecologists (lore.md 6.9): scientists never seek a fight - they break contact at once (break_cas 0), radio
+; Ecologists: scientists never seek a fight - they break contact at once (break_cas 0), radio
 ; for the guards and report. Base = scientists (R2); R3 = the blue-coverall field staff.
 [ai_profile_ecolog]
 radio_chance                    = 1, 1, 1, 1
@@ -1141,7 +1141,7 @@ detect_rate                     = 1.0
 [ai_profile_ecolog_guard_r4]
 detect_rate                     = 1.1
 
-; Zombified (lore.md 6.10): no cover, no comms, no flanking, no morale; drift toward noise and keep firing.
+; Zombified: no cover, no comms, no flanking, no morale; drift toward noise and keep firing.
 ; Their combat is a script scheme (C21); perception and knowledge rules still apply.
 [ai_profile_zombied]
 react_ms                        = 1500, 2500
@@ -1908,7 +1908,7 @@ SM_ZOMBI                        = 0.5       ; zombie
 SM_SNORK                        = 0.8
 SM_TUSHK                        = 0.2       ; tushkano
 
-; Modifiers on top of a profile (lore.md 8.3). Break shifts are fractions of the squad added to break_cas (a positive
+; Modifiers on top of a profile. Break shifts are fractions of the squad added to break_cas (a positive
 ; shift holds longer) and scale break_ratio by (1 - shift); the profile's leader_dead is such a shift too.
 [ai_modifiers]
 armour_break                    = -0.10, 0, 0.10, 0.10 ; none, light, heavy, exo

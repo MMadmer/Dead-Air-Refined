@@ -291,39 +291,90 @@ versions and compatibility pins are recorded in
 
 ## Project documentation
 
-- [`PROJECT_RULES.md`](PROJECT_RULES.md) — authoritative development, QA,
-  compatibility, commit, and release rules.
-- [`TEST_MATRIX.md`](docs/dead-air/TEST_MATRIX.md) — release validation matrix.
-- [`AUTO_UPDATE.md`](docs/dead-air/AUTO_UPDATE.md) — update archive and client
-  protocol.
-- [`CONTENT_BUNDLES.md`](docs/dead-air/CONTENT_BUNDLES.md) — content bundle,
-  manifest, delta, and repair contract.
-- [`DIAGNOSTIC_REPORTS.md`](docs/dead-air/DIAGNOSTIC_REPORTS.md) — diagnostic
-  archive format and privacy guarantees.
-- [`SAVE_COMPATIBILITY.md`](docs/dead-air/SAVE_COMPATIBILITY.md) — original-save
-  compatibility, extension chunks, and atomic transaction format.
-- [`DEPENDENCIES.md`](docs/dead-air/DEPENDENCIES.md) — dependency versions and
-  build policy.
-- [`MODDING.md`](docs/dead-air/MODDING.md) — the compatibility contract for
-  addons: XMS modules, content bundles and load order, loose particle
-  overrides.
-- [`NPC_AI.md`](docs/dead-air/NPC_AI.md) — the human NPC AI: senses,
-  knowledge, communication, tactics, morale, its data file and Lua API.
-- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and
-  placing, the device, the samples, the catalog and the check without a device.
+[`PROJECT_RULES.md`](PROJECT_RULES.md) holds the rules of development, testing, commits and releases;
+[`TEST_MATRIX.md`](docs/dead-air/TEST_MATRIX.md) how a change is proved. What was planned, tried and refused is in
+[`history`](docs/dead-air/history/README.md). `tools/check/docs.py` holds every document to the repository.
+
+**Contracts**
+
+- [`MODDING.md`](docs/dead-air/MODDING.md) — the compatibility contract for addons: XMS modules, content bundles and
+  load order, loose files.
+- [`XMS_ARCHITECTURE.md`](docs/dead-air/XMS_ARCHITECTURE.md) — the module system: layers, overlays, formats.
+- [`NQ_RUNTIME.md`](docs/dead-air/NQ_RUNTIME.md) — the quest graph runtime and its formats.
+- [`RADIO.md`](docs/dead-air/RADIO.md) — the radios' music and the streamer mode.
+- [`FONTS.md`](docs/dead-air/FONTS.md) — the fonts of the interface, their encodings and a module's own font.
+- [`TEXTURE_MAPS.md`](docs/dead-air/TEXTURE_MAPS.md) — the texture maps of a material.
+- [`SAVE_COMPATIBILITY.md`](docs/dead-air/SAVE_COMPATIBILITY.md) — original-save compatibility, extension chunks, the
+  atomic transaction format.
+- [`SAVE_SCRIPTS.md`](docs/dead-air/SAVE_SCRIPTS.md) — what the scripts save about a module.
+- [`MOD_UPDATES.md`](docs/dead-air/MOD_UPDATES.md) — module metadata and the frozen module release contract.
+- [`MOD_CATALOG.md`](docs/dead-air/MOD_CATALOG.md) — the catalog of the Mod Browser.
+- [`AUTO_UPDATE.md`](docs/dead-air/AUTO_UPDATE.md) — the update archive and the client protocol.
+- [`CONTENT_BUNDLES.md`](docs/dead-air/CONTENT_BUNDLES.md) — the content bundle, its manifest, delta and repair.
+- [`DIAGNOSTIC_REPORTS.md`](docs/dead-air/DIAGNOSTIC_REPORTS.md) — the diagnostic archive and its privacy.
+- [`DEPENDENCIES.md`](docs/dead-air/DEPENDENCIES.md) — dependency versions and build policy.
 - [`UPSTREAM.md`](docs/dead-air/UPSTREAM.md) — source lineage and attribution.
-- [`ENGINE_SURFACE.md`](docs/dead-air/ENGINE_SURFACE.md) — how much of the
-  engine is this project’s own, and the map of what is still stock.
-- [`BLOOM_MOTION_BLUR.md`](docs/dead-air/BLOOM_MOTION_BLUR.md) — the bloom
-  pyramid and the motion blur, their passes, knobs and costs.
-- [`VOLUMETRIC_LIGHT.md`](docs/dead-air/VOLUMETRIC_LIGHT.md) — the froxel
-  volume of the light in the air: the sun's, the torch's and the lamps'.
-- [`SPECULAR.md`](docs/dead-air/SPECULAR.md) — the specular model of the
-  stock materials and of the sky's reflection.
-- [`LIT_PARTICLES.md`](docs/dead-air/LIT_PARTICLES.md) — smoke, dust and
-  steam lit by the sun with its shadow, the sky and the local lights.
-- [`SSR.md`](docs/dead-air/SSR.md) — screen-space reflections of glossy
-  surfaces where ray tracing does not run.
+- [`ASSET_CREDITS.md`](docs/dead-air/ASSET_CREDITS.md) — whose the assets are and under what terms.
+
+**The engine**
+
+- [`ENGINE_ARCHITECTURE.md`](docs/dead-air/ENGINE_ARCHITECTURE.md) — the architecture every change follows.
+- [`ENGINE_SURFACE.md`](docs/dead-air/ENGINE_SURFACE.md) — what of the engine is this project's own and what is stock.
+- [`LUA_RUNTIME.md`](docs/dead-air/LUA_RUNTIME.md) — the collector, the JIT and the bindings.
+- [`OPTIMIZATION_PLAN.md`](docs/dead-air/OPTIMIZATION_PLAN.md) — what was made faster, how it was measured and what
+  was refused.
+- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and placing, the device, the samples, the catalog and
+  the check without a device.
+- [`DEBUG_MENU.md`](docs/dead-air/DEBUG_MENU.md) — the debug menu.
+
+**The game**
+
+- [`NPC_AI.md`](docs/dead-air/NPC_AI.md) — the human NPC AI: senses, knowledge, tactics, morale, its data and Lua API.
+- [`ITEM_DATA.md`](docs/dead-air/ITEM_DATA.md) — the keys of an item, by the code that reads them.
+- [`ANIMATIONS.md`](docs/dead-air/ANIMATIONS.md) — the hands' animations.
+- [`PDA_3D.md`](docs/dead-air/PDA_3D.md) — the PDA in the hands.
+
+**Rendering**
+
+- [`VULKAN_RENDERER.md`](docs/dead-air/VULKAN_RENDERER.md) — the renderer: settings, upscalers, frame generation,
+  streaming.
+- [`ARCHITECTURE.md`](docs/dead-air/vulkan-native/ARCHITECTURE.md) — its tree, layers and rules.
+- [`SHADERS.md`](docs/dead-air/vulkan-native/SHADERS.md) — its shaders.
+- [`IMAGES.md`](docs/dead-air/vulkan-native/IMAGES.md) — its image library.
+- [`MATH.md`](docs/dead-air/vulkan-native/MATH.md) — its four-wide mathematics.
+- [`PERF_DESIGN.md`](docs/dead-air/vulkan-native/PERF_DESIGN.md) — where the frame's time goes, what was gained and
+  what was refused.
+- [`DOOM_STUDY.md`](docs/dead-air/vulkan-native/DOOM_STUDY.md) — a frame of DOOM Eternal, read.
+- [`raytracing.md`](docs/dead-air/render-features/raytracing.md) — ray tracing.
+- [`gpudriven.md`](docs/dead-air/render-features/gpudriven.md) — vegetation driven by the graphics card.
+- [`mesh.md`](docs/dead-air/render-features/mesh.md) — mesh-shader grass.
+- [`async.md`](docs/dead-air/render-features/async.md) — asynchronous compute.
+- [`vrs.md`](docs/dead-air/render-features/vrs.md) — variable rate shading.
+- [`CLUSTERS.md`](docs/dead-air/CLUSTERS.md) — clusters and automatic levels of detail.
+- [`LIGHT_VOLUMES.md`](docs/dead-air/LIGHT_VOLUMES.md) — local lamps and their shadows.
+- [`FIRE_LIGHT.md`](docs/dead-air/FIRE_LIGHT.md) — the light of an open fire.
+- [`VOLUMETRIC_LIGHT.md`](docs/dead-air/VOLUMETRIC_LIGHT.md) — the froxel volume of the light in the air: the sun's, the torch's
+  and the lamps'.
+- [`SPECULAR.md`](docs/dead-air/SPECULAR.md) — the specular model of the stock materials.
+- [`SSR.md`](docs/dead-air/SSR.md) — screen-space reflections.
+- [`LIT_PARTICLES.md`](docs/dead-air/LIT_PARTICLES.md) — lit smoke, dust and steam.
+- [`BLOOM_MOTION_BLUR.md`](docs/dead-air/BLOOM_MOTION_BLUR.md) — bloom and motion blur.
+
+**Nature**
+
+- [`VOXEL_TERRAIN.md`](docs/dead-air/VOXEL_TERRAIN.md) — terrain that can be dug.
+- [`SEASONS.md`](docs/dead-air/SEASONS.md) — the seasons.
+- [`SEASON_DATA.md`](docs/dead-air/SEASON_DATA.md) — their data.
+- [`WEATHER.md`](docs/dead-air/WEATHER.md) — the climate.
+- [`SNOW.md`](docs/dead-air/SNOW.md) — snow, the renderer's side.
+- [`WINTER.md`](docs/dead-air/WINTER.md) — snow, the world's side.
+- [`GRASS.md`](docs/dead-air/GRASS.md) — blade grass.
+- [`TREES.md`](docs/dead-air/TREES.md) — trees.
+- [`TREE_DATA.md`](docs/dead-air/TREE_DATA.md) — their data.
+- [`TREES_TEXTURES.md`](docs/dead-air/TREES_TEXTURES.md) — their textures.
+- [`SHRUBS.md`](docs/dead-air/SHRUBS.md) — shrubs.
+- [`SHRUB_DATA.md`](docs/dead-air/SHRUB_DATA.md) — their data.
+- [`VEGETATION_GOT.md`](docs/dead-air/VEGETATION_GOT.md) — the vegetation of Ghost of Tsushima, read.
 
 ## Credits
 

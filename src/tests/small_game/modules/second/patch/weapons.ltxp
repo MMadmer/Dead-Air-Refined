@@ -1,0 +1,6 @@
+[wpn_ak]
+cost = 1700
+class = WP_SVD
+
+[wpn_absent]
+!cost

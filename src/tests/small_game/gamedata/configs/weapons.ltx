@@ -1,0 +1,34 @@
+[weapon_base]
+class = WP_AK74
+cost = 100
+ammo_class = ammo_a, ammo_b
+inv_weight = 3.5
+quest_item
+
+[wpn_ak]:weapon_base
+$spawn = "weapons\wpn_ak"
+hud = wpn_ak_hud
+cost = 1200
+inv_name = st_wpn_ak
+inv_grid_x = 0
+inv_grid_y = 0
+snd_shoot = weapons\ak\shoot
+
+[wpn_ak_scoped]:wpn_ak
+inv_weight = 3.9
+
+[wpn_ak_short]:wpn_ak
+ammo_class = ammo_a
+
+[wpn_ak_hud]
+item_visual = dynamics\ak_hud
+anm_show = ak_show
+anm_bore = ak_bore
+
+[ammo_a]
+class = AMMO_S
+cost = 10
+
+[ammo_b]
+class = AMMO_S
+cost = 12

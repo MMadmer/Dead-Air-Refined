@@ -1,0 +1,16 @@
+[module]
+id = qa.second
+name = The second module
+version = 2
+mode = plain, qa_first
+website = https://example.org/second
+
+[requires]
+qa.first = 1
+
+[provides_mode]
+id = qa_first
+title = The same mode
+
+[world]
+npc_quests = false

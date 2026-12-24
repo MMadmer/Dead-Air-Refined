@@ -1,0 +1,295 @@
+
+== system.ltx
+[ammo_a]
+  class = AMMO_S
+  cost = 10
+[ammo_b]
+  class = AMMO_S
+  cost = 12
+[bread]
+  class = II_FOOD
+  cost = 6
+  inv_weight = 0.4
+[first_new]
+  $spawn = "food\vodka"
+  class = II_FOOD
+  cost = 6
+  effect_alcohol = 0.5
+  inv_name = st_vodka
+  inv_weight = 0.4
+  note = made by a patch
+[first_section]
+  $spawn = "qa\first"
+  class = II_FOOD
+  cost = 8
+  inv_weight = 0.4
+  weight = 1
+[item_ea_qa.first_tea_hud]
+  item_visual = dynamics\tea_hud
+[item_ea_vodka_hud]
+  item_visual = dynamics\vodka_hud
+[online_offline_group]
+  class = ON_OFF_S
+[profiles]
+  files = base_profiles,npc_profile_qa.first
+  specific_characters_files = base_characters,character_desc_qa.first
+[qa.first_guide]
+  $spawn = "npc\qa.first\guide"
+  character_profile = qa.first_guide
+  class = AI_STL_S
+  community = army
+  spec_rank = novice
+  visual = actors\base
+  xms_trade = misc\trade\qa.first\guide.ltx
+[qa.first_guide_squad]
+  class = ON_OFF_S
+  faction = army
+  npc = qa.first_guide
+[qa.first_kind]
+  class = II_FOOD
+  cost = 6
+  inv_weight = 0.3
+[qa.first_roll]
+  class = II_FOOD
+  cost = 3
+  inv_weight = 0.3
+[qa.first_tea]
+  $spawn = "food\vodka"
+  class = II_BOTTL
+  cost = 12
+  description = qa.first_tea_descr
+  effect_alcohol = 0.5
+  hands_position = 0.5, -1, 2
+  icons_texture = ui\icon
+  inv_grid_height = 1
+  inv_grid_width = 1
+  inv_grid_x = 1
+  inv_grid_y = 2
+  inv_name = qa.first_tea_name
+  inv_name_short = qa.first_tea_name
+  inv_weight = 0.25
+  quest_item = false
+[stalker]
+  $spawn = "stalkers\stalker"
+  class = AI_STL_S
+  visual = actors\base
+[string_table]
+  font_prefix = <none>
+  language = rus
+[tea_sounds]
+  snd_drink = items\tea
+[vodka]
+  $spawn = "food\vodka"
+  class = II_BOTTL
+  cost = 30
+  effect_alcohol = 0.5
+  inv_name = st_vodka
+  inv_weight = 0.6
+[weapon_base]
+  ammo_class = ammo_a,ammo_b
+  class = WP_AK74
+  cost = 100
+  inv_weight = 3.5
+  quest_item = <none>
+[wpn_absent]
+[wpn_ak]
+  $spawn = "weapons\wpn_ak"
+  ammo_class = ammo_a,ammo_d,ammo_c
+  class = WP_SVD
+  cost = 1700
+  hud = wpn_ak_hud
+  inv_grid_x = 0
+  inv_grid_y = 0
+  inv_name = st_wpn_ak
+  inv_weight = 3
+  quest_item = <none>
+[wpn_ak_hud]
+  anm_reload = ak_reload
+  anm_show = ak_show
+  item_visual = dynamics\ak_hud
+[wpn_ak_scoped]
+  $spawn = "weapons\wpn_ak"
+  ammo_class = ammo_a,ammo_d,ammo_c
+  class = WP_SVD
+  cost = 1700
+  hud = wpn_ak_hud
+  inv_grid_x = 0
+  inv_grid_y = 0
+  inv_name = st_wpn_ak
+  inv_weight = 3.9
+  quest_item = <none>
+[wpn_ak_short]
+  $spawn = "weapons\wpn_ak"
+  ammo_class = ammo_b
+  class = WP_SVD
+  cost = 1700
+  hud = wpn_ak_hud
+  inv_grid_x = 0
+  inv_grid_y = 0
+  inv_name = st_wpn_ak
+  inv_weight = 3
+  quest_item = <none>
+[xms_craft]
+  000001 = stove, bread, 2, vodka, ammo_a
+
+== misc\trade\trade_military.ltx
+[food]
+  bread = 1
+  vodka = 1,0.8
+[supplies_1]
+  first_section = 1
+  qa.first_tea = 3, 0.5
+  wpn_ak = 2,0.5
+[trader]
+  buy_condition = weapons
+  buy_supplies = supplies_1
+[weapons]
+  wpn_ak = 1,0.5
+
+== misc\death_generic.ltx
+[item_count]
+  ammo_a = 10,20
+  bread = 1, 2
+  vodka = 0,1
+
+== misc\death_items_by_communities.ltx
+[army]
+  bread = 0.25
+  vodka = 0.2
+[bandit]
+  ammo_a = 0.5
+  bread = 0.75
+  vodka = 0.2
+[base]
+  bread = 0.25
+  vodka = 0.2
+
+== items\items\animations_settings.ltx
+[qa.first_tea]
+  anm = item_ea_qa.first_tea
+  helm = false
+  snd = items\tea
+  tm = 3000
+[vodka]
+  anm = item_ea_vodka
+  helm = true
+  snd = interface\vodka
+  tm = 5000
+
+== tuning.ltx
+[tuning]
+  speed = 3
+
+== ui\window.xml
+w
+  window x=0 y=0 width=1024 height=768
+    title x=11 : st_first
+    button name=ok x=30 y=700 width=100 height=30
+    button name=cancel x=120 y=700 width=100 height=30
+    button name=more x=230 y=700
+
+== made: configs/gameplay/character_desc_qa.first.xml
+<?xml version="1.0" encoding="windows-1251"?>
+
+<xml>
+\x09<specific_character id="qa.first_guide" no_random="1">
+\x09\x09<name>qa.first_guide_name</name>
+\x09\x09<bio>qa.first_guide_bio</bio>
+\x09\x09<icon>ui_guide</icon>
+\x09\x09<class>qa.first_guide</class>
+\x09\x09<community>army</community>
+\x09\x09<visual>actors\guide</visual>
+\x09\x09<rank>300</rank>
+\x09\x09<reputation>5</reputation>
+\x09\x09<money min="10" max="20" infinitive="0"/>
+\x09\x09<supplies>
+\x09\x09\x09[spawn] \n
+\x09\x09\x09bread \n
+\x09\x09\x09ammo_a \n
+\x09\x09</supplies>
+\x09\x09<start_dialog>guide_dialog</start_dialog>
+\x09</specific_character>
+</xml>
+
+== made: configs/gameplay/npc_profile_qa.first.xml
+<?xml version="1.0" encoding="windows-1251"?>
+
+<xml>
+\x09<character id="qa.first_guide">
+\x09\x09<class>qa.first_guide</class>
+\x09\x09<specific_character>qa.first_guide</specific_character>
+\x09</character>
+</xml>
+
+== made: configs/misc/trade/qa.first/guide.ltx
+[trader]
+buy_condition             = qa.first_guide_buy
+sell_condition            = qa.first_guide_sell
+buy_supplies              = qa.first_guide_stock
+buy_item_condition_factor = 0.5
+resupply_timeout          = 86400
+discounts                 = qa.first_guide_prices
+
+[qa.first_guide_prices]
+buy                       = 10
+sell                      = 1.5
+
+[qa.first_guide_sell]
+wpn_ak
+vodka = 1, 1
+
+[qa.first_guide_buy]
+wpn_ak = 1, 0.5
+vodka
+bread
+
+[qa.first_guide_stock]
+vodka = 4, 1
+
+== made: configs/text/eng/qa.first_items.xml
+<?xml version="1.0" encoding="windows-1251"?>
+
+<string_table>
+\x09<string id="qa.first_tea_name">
+\x09\x09<text>Tea</text>
+\x09</string>
+\x09<string id="qa.first_tea_descr">
+\x09\x09<text>A cup</text>
+\x09</string>
+</string_table>
+
+== made: configs/text/eng/qa.first_npc.xml
+<?xml version="1.0" encoding="windows-1251"?>
+
+<string_table>
+\x09<string id="qa.first_guide_name">
+\x09\x09<text>Guide</text>
+\x09</string>
+\x09<string id="qa.first_guide_bio">
+\x09\x09<text>Knows the way</text>
+\x09</string>
+</string_table>
+
+== made: configs/text/rus/qa.first_items.xml
+<?xml version="1.0" encoding="windows-1251"?>
+
+<string_table>
+\x09<string id="qa.first_tea_name">
+\x09\x09<text>Tea (rus)</text>
+\x09</string>
+\x09<string id="qa.first_tea_descr">
+\x09\x09<text>A cup</text>
+\x09</string>
+</string_table>
+
+== made: configs/text/rus/qa.first_npc.xml
+<?xml version="1.0" encoding="windows-1251"?>
+
+<string_table>
+\x09<string id="qa.first_guide_name">
+\x09\x09<text>Guide (rus)</text>
+\x09</string>
+\x09<string id="qa.first_guide_bio">
+\x09\x09<text>Knows the way</text>
+\x09</string>
+</string_table>

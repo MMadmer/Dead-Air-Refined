@@ -260,7 +260,7 @@ reach or inside the finer ring are not drawn (CPU), cells inside the finer ring 
 | High | 192 | 0.125 m to 12 m, 0.25 m to 24 m, 0.5 m to 48 m, 1 m to 96 m, 2 m to 192 m | 192 m |
 | Extreme | 256 | 0.125 m to 16 m, 0.25 m to 32 m, 0.5 m to 64 m, 1 m to 128 m, 2 m to 256 m | 256 m |
 
-Against the design (`RESEARCH_BRIEF.md` 0.2, after `snow_tech.md`: the L0 rings from 0.25 m to 24 m / 64 m on
+Against the design (the L0 rings from 0.25 m to 24 m / 64 m on
 Low / Default, from 0.125 m to 64 m / 128 m on High / Extreme, coarse 1-2 m rings out to the reach): the brief's
 "reach (fine rings)" is the reach of the whole doubling ring set from its finest spacing, about 128 cells per
 ring side. These rings are larger (128-256 cells), so at every distance the spacing is the design's or finer.

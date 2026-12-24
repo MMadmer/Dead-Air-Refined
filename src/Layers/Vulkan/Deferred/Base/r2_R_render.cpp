@@ -778,7 +778,7 @@ void CRender::BeforeWorldRender()
     UIRenderImpl.Flush();
 
     // 3D PDA: rasterize the PDA dialog into $user$ui before any world pass runs. This spot is
-    // deliberate (see docs/dead-air/pda-3d-port-plan.md §4.2): it is outside the parallel
+    // deliberate (docs/dead-air/PDA_3D.md): it is outside the parallel
     // context window (the UI locks the shared dynamic VB that r_sun/r_rain contexts also
     // lock), it does not freeze under the pause menu the way a pass inside Render() would,
     // and no scene target is bound yet.

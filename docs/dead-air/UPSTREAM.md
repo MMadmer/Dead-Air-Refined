@@ -115,8 +115,8 @@ rewritten, comments and diagnostics replaced; nothing was merged wholesale):
   and a miss-streak hysteresis extinguishes a light only after three
   consecutive negative queries; the reference's water stencil rework and
   its shadow-visibility begin(graph_id) removal are not applicable here;
-- temporal upscaler renderer — documented as an RFC only
-  (`docs/dead-air/TEMPORAL_UPSCALER_RFC.md`), no code adapted.
+- temporal upscaler renderer — read and refused, no code adapted
+  (`docs/dead-air/history/VULKAN_PROGRAM.md`).
 
 Additional adaptations recorded in the reference-integration final report are
 attributed the same way: design from the named reference commit,
