@@ -1,3 +1,35 @@
+diff --git a/luabind/detail/constructor.hpp b/luabind/detail/constructor.hpp
+index 1ac47a4..bde7e81 100644
+--- a/luabind/detail/constructor.hpp
++++ b/luabind/detail/constructor.hpp
+@@ -57,18 +57,19 @@ namespace luabind {
+ 					self->set_instance(new (storage) value_holder_type(self_.interpreter(), T(args...)));
+ 					if(self->crep()->get_class_type() == class_rep::cpp_class)
+ 						instance_needs_no_finalizer(self_.interpreter(), self_.index());
+-					return;
+ 				}
++				else
++				{
++					luabind::unique_ptr<T> instance(luabind_new<T>(args...));
++					inject_backref(self_.interpreter(), instance.get(), instance.get());
+ 
+-                luabind::unique_ptr<T> instance(luabind_new<T>(args...));
+-				inject_backref(self_.interpreter(), instance.get(), instance.get());
+-
+-				void* naked_ptr = instance.get();
+-				Pointer ptr(instance.release());
++					void* naked_ptr = instance.get();
++					Pointer ptr(instance.release());
+ 
+-				void* storage = self->allocate(sizeof(holder_type));
++					void* storage = self->allocate(sizeof(holder_type));
+ 
+-				self->set_instance(new (storage) holder_type(std::move(ptr), registered_class<T>::id, naked_ptr));
++					self->set_instance(new (storage) holder_type(std::move(ptr), registered_class<T>::id, naked_ptr));
++				}
+ 			}
+ 		};
+ 
 diff --git a/luabind/detail/conversion_storage.hpp b/luabind/detail/conversion_storage.hpp
 index 9fc4431..bc7fa1b 100644
 --- a/luabind/detail/conversion_storage.hpp

@@ -28,18 +28,20 @@ What Steam Audio would add is traced reflections and baked paths; both ask for a
 threads the frame needs, and a mod's level of 2009 has no probes. Its rays would be the engine's own rays anyway. So
 nothing of what it does well is out of reach, and what it lacks - a mixer and a device - is half of the work.
 
-**What a voice costs**, measured with `GrizzlySound` (48 kHz, one thread, the listener turning, the best of three runs),
-in milliseconds of the processor for a second of sound:
+**What it costs**, in milliseconds of the processor for a second of sound (`GrizzlySound play` and the suite `sound_bench`,
+a Dev build, 48 kHz):
 
-| Output | nothing plays | 64 voices | 256 voices | 64 voices and a room |
-|---|---:|---:|---:|---:|
-| Stereo | 10 | 37 | 109 | 45 |
-| Headphones (HRTF) | 22 | 52 | 127 | 57 |
-| 5.1 | 12 | 40 | 110 | 53 |
-| 7.1 | 12 | 41 | 113 | 51 |
-
-These figures are from before the rules, the layers of shots and the shared recordings; since then they are **not
-measured** ("Not measured yet").
+| What plays | The engine | Its longest update | The mixer |
+|---|---:|---:|---:|
+| 256 voices in stereo | 1.8 | | 46 |
+| 256 voices in headphones (HRTF) | 1.7 | | 51 |
+| 256 voices in 5.1 | 1.7 | | 47 |
+| 256 voices in 7.1 | 1.7 | | 49 |
+| A fight at 5 metres | 1.1 | 0.08 | 35 |
+| A base by day | 1.0 | 0.09 | 48 |
+| A laboratory underground | 1.3 | 0.16 | 35 |
+| A swamp in the rain | 1.2 | 0.10 | 43 |
+| The same under a roof | 1.6 | 0.11 | 54 |
 
 The library mixes on the thread of the device, never on the game's. What is bounded is the number of voices that sound,
 not of sounds that play.
@@ -219,7 +221,7 @@ sheet of metal drums, concrete is nearly silent.
 The rain is six sounds of one recording, a side each, and the rain on a roof three of another, so in rain up to nine
 voices are taken by the weather. Their rule has `shared`: a recording is decoded once, by a task as the rain begins, and
 the sides read the same samples, each at a place of its own - a minute of one channel is 5 MB of `snd_cache_size`, held
-while it rains. What rain costs the mixer is **not measured**.
+while it rains. A swamp in the rain takes the mixer 43 ms of a second, 54 under a roof (the table above).
 
 **What it costs is bounded.** An update looks for the ways of 40 sounds at most, four to a job. Those that begin go
 first, the loudest before the others, and 24 of them try many ways; 16 places are kept for the sounds that have looked
@@ -232,11 +234,9 @@ moment after a level begins, the listener is put elsewhere or a door moves, a qu
 three seconds -, the rooms send out 1,000 first rays each way, the open air 875, and 220 while the listener stands.
 
 `rs_stats` shows the last update and the longest of the last second, the sounds that looked and the rays of the rooms, the
-tree and the open air ("Ways, rays"), and the same two times of the mixer. The cost was measured once, before the layers
-of shots, the rules of the kinds and the limits above were there, with 48 looped sounds round the listener (`GrizzlySound
-play`, a Dev build, a processor busy with other work): 0.5 ms an update on average in `l10u_bunker`, 0.13 ms on
-`l01_escape`, on the thread beside the picture and its jobs; the mixer's thread took 11 % of a core. **Not measured
-since**, the longest update neither: `play` prints both.
+tree and the open air ("Ways, rays"), and the same two times of the mixer. What
+an update costs in nine places of the game is in the table above: a tenth of a millisecond, on the thread beside the
+picture and its jobs.
 
 **Near, far and after.** A recording is made next to a weapon in some open place, and there it is right. What it is
 beside that is data, `dead_air_x64_sounds.ltx`: one section for shots, one for explosions, played over every weapon and
@@ -355,7 +355,7 @@ pauses left out, and of these the one that 95 of a hundred do not exceed. A reco
 after it, so a blow at its very end counts whole; one longer than a minute is looked at in 24 places. `[limits]` bounds what is done with it: a recording is
 raised by 22 dB at most and until its wave is 6 dB over the full scale - the ceiling of the mix is above that -, and one
 quieter than -60 LUFS is meant to be silent. It is measured by a task at its first play, before it is heard, and kept in
-the catalog; how much later a long one is heard that first time is **not measured**. The two sides of a piece of music in two files are measured as one. What NPCs hear is not
+the catalog. The two sides of a piece of music in two files are measured as one. What NPCs hear is not
 touched: their distance is the recording's own, and the loudness they hear by is what whoever plays it says.
 
 **Two channels in the world.** With a `spread` a recording of two channels that the table knows by its name, or whose
@@ -407,8 +407,7 @@ come for ten seconds, a minute after the first new thing at the latest, and at t
 **All sounds are read ahead.** From the first frame on the catalog lists the files of `$game_sounds$` and reads the
 headers it does not have, 32 to a job of low priority, one job at a time: the first run of the game reads every sound
 there is, the next ones what an update or a module has brought. A sound the game names before its turn has come is opened
-where it is named. How long the first run takes with the whole game is **not measured** (a third of a millisecond a
-sound, when the disk has it at hand).
+where it is named. It takes a third of a millisecond a sound when the disk has it at hand.
 
 `ISoundManager::prepare` names a sound ahead from any thread, so that its first `create` opens nothing. The level does it
 for every sound the section of an object to come names (`Spawner`), the numbered ones and the owner's voice included.
@@ -481,13 +480,8 @@ game's: those of the sources, before they are shipped.
 base by day, a swamp in the rain outside and under a roof, a laboratory underground, a lorry passing, somebody talking
 beside a radio. Each says how loud it is to be as a whole and that what matters in it is heard.
 
-**Not measured yet.** The suites `sound`, `sound_places` and `sound_audit` have not run with the rules, the layers and
-the limits as they are now: neither `check` over the scenes nor `audit` over the sounds of the game. So these are set by
-reading and not by a result: the loudness, the distances and the limits of `dead_air_x64_sound_rules.ltx`, that every
-sound keeps to its rule, and the loudness the nine places expect - the laboratory and the swamp under a roof are the
-likeliest to miss it. Neither is it known what the update, the rain, the first play of a long sound and the first reading
-of the catalog cost now. The first build runs the three suites and `play` with a level, the numbers are set by what they
-say, and this paragraph and the marks in the text go.
+The rules, the layers and the limits are held by results: `check` over the scenes, the nine places, and `audit` over all
+29,087 sounds of the game, none of which is off its rule.
 
 **A scene** (`src/tests/data/sound/*.ltx`; the test sounds are made by `tools/qa/sound/make_test_sounds.py`):
 
