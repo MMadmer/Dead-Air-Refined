@@ -78,7 +78,8 @@ CCarWeapon::~CCarWeapon()
 void CCarWeapon::Load(LPCSTR section)
 {
     inheritedShooting::Load(section);
-    HUD_SOUND_ITEM::LoadSound(section, "snd_shoot", m_sndShot, SOUND_TYPE_WEAPON_SHOOTING);
+    m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, SOUND_TYPE_WEAPON_SHOOTING);
+    m_sounds.LoadAround(pSettings, section, "snd_shoot", "sndShot", "shot");
     m_Ammo->Load(pSettings->r_string(section, "ammo_class"), 0);
     if (m_bLightShotEnabled)
         inheritedShooting::Light_Create();
@@ -210,7 +211,7 @@ void CCarWeapon::OnShot()
     StartSmokeParticles(m_fire_pos, zero_vel);
     //	OnShellDrop				(m_fire_pos, zero_vel);
 
-    HUD_SOUND_ITEM::PlaySound(m_sndShot, m_fire_pos, m_object, false);
+    m_sounds.PlaySound("sndShot", m_fire_pos, m_object, false);
 }
 
 void CCarWeapon::Action(u16 id, u32 flags)

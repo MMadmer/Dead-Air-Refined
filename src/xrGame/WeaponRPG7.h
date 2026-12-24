@@ -16,6 +16,7 @@ public:
     void OnEvent(NET_Packet& P, u16 type) override;
     void ReloadMagazine() override;
     void Load(LPCSTR section) override;
+    pcstr shot_kind() const override { return "launch"; }
     void switch2_Fire() override;
     void FireTrace(const Fvector& P, const Fvector& D) override;
     void on_a_hud_attach() override;

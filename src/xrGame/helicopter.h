@@ -177,7 +177,7 @@ public:
     u32 m_time_between_rocket_attack;
     bool m_syncronize_rocket;
     float m_barrel_dir_tolerance;
-    HUD_SOUND_ITEM m_sndShot;
+    HUD_SOUND_COLLECTION_LAYERED m_sndShot;
     HUD_SOUND_ITEM m_sndShotRocket;
 
     Fvector m_fire_dir, m_fire_pos;

@@ -2,6 +2,8 @@
 
 #include "HudSound.h"
 
+#include <optional>
+
 float psHUDSoundVolume = 1.0f;
 float psHUDStepSoundVolume = 1.0f;
 
@@ -75,7 +77,8 @@ void HUD_SOUND_ITEM::DestroySound(HUD_SOUND_ITEM& hud_snd)
 }
 
 void HUD_SOUND_ITEM::PlaySound(
-    HUD_SOUND_ITEM& hud_snd, const Fvector& position, const IGameObject* parent, bool b_hud_mode, bool looped, u8 index)
+    HUD_SOUND_ITEM& hud_snd, const Fvector& position, const IGameObject* parent, bool b_hud_mode, bool looped, u8 index,
+    const CSoundLayers::Own& own)
 {
     if (hud_snd.sounds.empty())
         return;
@@ -108,7 +111,7 @@ void HUD_SOUND_ITEM::PlaySound(
     {
         Fvector pos = flags & sm_2D ? Fvector{} : position;
         hud_snd.m_activeSnd->snd.play_no_feedback(const_cast<IGameObject*>(parent),
-            flags, hud_snd.m_activeSnd->delay, &pos, nullptr, nullptr, nullptr, volume);
+            flags, hud_snd.m_activeSnd->delay, &pos, nullptr, nullptr, nullptr, volume * own.gain, own.part);
     }
 }
 
@@ -144,14 +147,15 @@ HUD_SOUND_ITEM* HUD_SOUND_COLLECTION::FindSoundItem(LPCSTR alias, bool b_assert)
 }
 
 void HUD_SOUND_COLLECTION::PlaySound(
-    LPCSTR alias, const Fvector& position, const IGameObject* parent, bool hud_mode, bool looped, u8 index)
+    LPCSTR alias, const Fvector& position, const IGameObject* parent, bool hud_mode, bool looped, u8 index,
+    const CSoundLayers::Own& own)
 {
     for (auto& sound_item : m_sound_items)
         if (sound_item.m_b_exclusive)
             HUD_SOUND_ITEM::StopSound(sound_item);
 
     if (const auto snd_item = FindSoundItem(alias, false))
-        HUD_SOUND_ITEM::PlaySound(*snd_item, position, parent, hud_mode, looped, index);
+        HUD_SOUND_ITEM::PlaySound(*snd_item, position, parent, hud_mode, looped, index, own);
 }
 
 void HUD_SOUND_COLLECTION::StopSound(LPCSTR alias)
@@ -213,9 +217,19 @@ void HUD_SOUND_COLLECTION_LAYERED::SetPosition(pcstr alias, const Fvector& pos)
 
 void HUD_SOUND_COLLECTION_LAYERED::PlaySound(pcstr alias, const Fvector& position, const IGameObject* parent, bool hud_mode, bool looped, u8 index)
 {
+    const bool around = m_around.layers && m_around.alias == alias;
+    const std::optional<CSoundLayers::Place> place = around ? std::make_optional<CSoundLayers::Place>(position) : std::nullopt;
+    const CSoundLayers::Own own = around ? m_around.layers->own(*place) : CSoundLayers::Own{};
+    float length = 0.f;
     for (auto& sound_item : m_sound_layered_items)
         if (sound_item.m_alias == alias)
-            sound_item.PlaySound(alias, position, parent, hud_mode, looped, index);
+        {
+            sound_item.PlaySound(alias, position, parent, hud_mode, looped, index, own);
+            if (const HUD_SOUND_ITEM* item = sound_item.FindSoundItem(alias, false); item && item->m_activeSnd)
+                length = std::max(length, item->m_activeSnd->snd.get_length_sec());
+        }
+    if (around)
+        m_around.layers->play(*place, position, hud_mode, length, m_around.echoed);
 }
 
 
@@ -258,5 +272,16 @@ void HUD_SOUND_COLLECTION_LAYERED::LoadSound(
         add(name, layer_line);
         xr_sprintf(layer_line, "snd_%d_layer", k);
     }
+}
+
+void HUD_SOUND_COLLECTION_LAYERED::LoadAround(
+    CInifile const* ini, pcstr section, pcstr line, pcstr alias, pcstr kind)
+{
+    // Whoever has made a sound of layers of his own has said all of it.
+    if (std::ranges::count(m_sound_layered_items, shared_str(alias), &HUD_SOUND_COLLECTION::m_alias) != 1)
+        return;
+    string256 own_line;
+    strconcat(own_line, line, "_layers");
+    m_around = { .alias = alias, .layers = CSoundLayers::get(READ_IF_EXISTS(ini, r_string, section, own_line, kind)) };
 }
 //-Alundaio

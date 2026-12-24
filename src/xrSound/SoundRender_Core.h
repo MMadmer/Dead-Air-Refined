@@ -3,6 +3,7 @@
 #include "SoundRender.h"
 #include "SoundCatalog.h"
 #include "SoundMixer.h"
+#include "SoundRoutes.h"
 #include "SoundSelection.h"
 #include "SoundSky.h"
 
@@ -58,6 +59,7 @@ private:
     std::atomic<float> m_world_volume{ 1.f };
     SoundAir m_air;
     SoundRooms m_rooms;
+    SoundRoutes m_routes;
     SoundSky m_sky;
     bool m_zone_stale{ true };
     double m_next_zone{};
@@ -120,6 +122,11 @@ public:
     const Fvector& listener_position() override { return m_listener.position; }
     [[nodiscard]] const SoundAir& air() const { return m_air; }
     [[nodiscard]] const SoundSky& sky() const { return m_sky; }
+    // Of the scene the listener is in; none of any other.
+    [[nodiscard]] const SoundRoutes* routes(const ISoundScene& scene) const
+    {
+        return &scene == DefaultSoundScene ? &m_routes : nullptr;
+    }
     const SoundRoof& roof() const override { return m_sky.roof(); }
     void env_apply() { m_zone_stale = true; }
     void level_changed();

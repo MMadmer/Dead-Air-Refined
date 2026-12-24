@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "xrCore/_vector3d.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -32,6 +34,30 @@ struct SoundBands
 [[nodiscard]] inline float gain_to_decibels(float gain) { return 20.f * std::log10(std::max(gain, 1e-6f)); }
 [[nodiscard]] inline float decibels_to_gain(float decibels) { return std::pow(10.f, decibels / 20.f); }
 [[nodiscard]] inline float decibels_to_energy(float decibels) { return std::pow(10.f, decibels / 10.f); }
+
+// What a bend takes (after Maekawa) by its detour in metres.
+[[nodiscard]] inline SoundBands bend_loss(float detour)
+{
+    constexpr SoundBands HALF_WAVES{ 1.46f, 7.3f, 29.f }; // in a metre
+    constexpr float STEEP = 5.f, MOST = 24.f;
+    return SoundBands::each([](float turns, float) { return std::min(10.f * std::log10(1.f + STEEP * turns), MOST); },
+        HALF_WAVES * std::max(detour, 0.f), {});
+}
+
+[[nodiscard]] inline SoundBands bend_loss(const Fvector& from, const Fvector& corner, const Fvector& to)
+{
+    return bend_loss(from.distance_to(corner) + corner.distance_to(to) - from.distance_to(to));
+}
+
+// The point of a line between its ends that is nearest to another one.
+[[nodiscard]] inline Fvector nearest_between(const Fvector& from, const Fvector& to, const Fvector& at)
+{
+    Fvector along, reach;
+    along.sub(to, from);
+    reach.sub(at, from);
+    const float share = reach.dotproduct(along) / std::max(along.square_magnitude(), EPS_S);
+    return Fvector(from).mad(along, std::clamp(share, 0.f, 1.f));
+}
 
 // What the one filter of a path to the listener is told: how much passes, and how much of it at 5 kHz.
 struct SoundTone

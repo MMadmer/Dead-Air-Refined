@@ -149,7 +149,7 @@ void CHelicopter::OnShot()
     StartSmokeParticles(fire_pos, zero_vel);
     OnShellDrop(fire_pos, zero_vel);
 
-    HUD_SOUND_ITEM::PlaySound(m_sndShot, fire_pos, this, false);
+    m_sndShot.PlaySound("sndShot", fire_pos, this, false);
 }
 
 void CHelicopter::MGunFireStart()

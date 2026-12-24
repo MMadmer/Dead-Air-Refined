@@ -355,7 +355,8 @@ float CSoundRender_Emitter::lateness() const
 void CSoundRender_Emitter::look(u32 tries)
 {
     m_since_look = 0.f;
-    m_path.look(scene->geometry(), { SoundRender->listener_position(), p_source.position, size() }, tries);
+    m_path.look(scene->geometry(), SoundRender->routes(*scene),
+        { SoundRender->listener_position(), p_source.position, size() }, tries);
 }
 
 void CSoundRender_Emitter::hear()

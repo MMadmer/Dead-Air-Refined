@@ -5,6 +5,7 @@
 
 #include "SoundGeometry.h"
 #include "SoundPath.h"
+#include "SoundRoutes.h"
 
 #include <numbers>
 
@@ -27,31 +28,18 @@ constexpr float WIDER[] = { 1.f, 1.15f, 1.5f }; // a way that has come to graze 
 constexpr int FIRST_DRAWS = 8; // of a new way, one at every other look
 constexpr float LEVEL_SHARE = .7f; // of the tries: doors, windows and corners lie at the sides more than above
 
-// How much a bend takes (after Maekawa) by the detour in half waves of each band, and the most it takes.
-constexpr SoundBands HALF_WAVES{ 1.46f, 7.3f, 29.f }; // in a metre
-constexpr float BEND_STEEP = 5.f, BEND_MOST = 24.f;
+// A way round by two corners that takes no more of the middle tones needs no better one through the rooms.
+constexpr float EASY = 12.f;
 
 // The least energy that counts: -90 dB.
 constexpr float SILENCE = 1e-9f;
-
-SoundBands bend_loss(float detour)
-{
-    return SoundBands::each([](float turns, float steep) {
-        return std::min(10.f * std::log10(1.f + steep * turns), BEND_MOST);
-    }, HALF_WAVES * detour, { BEND_STEEP, BEND_STEEP, BEND_STEEP });
-}
-
-SoundBands bend_loss(const Fvector& from, const Fvector& corner, const Fvector& to)
-{
-    return bend_loss(std::max(from.distance_to(corner) + corner.distance_to(to) - from.distance_to(to), 0.f));
-}
 
 // Of the whole way at least what its whole detour takes, however short the piece between its two bends is.
 SoundBands bends_loss(const Fvector& from, const Fvector& near_corner, const Fvector& far_corner, const Fvector& to)
 {
     const float detour = from.distance_to(near_corner) + near_corner.distance_to(far_corner) +
         far_corner.distance_to(to) - from.distance_to(to);
-    return SoundBands::each([](float a, float b) { return std::max(a, b); }, bend_loss(std::max(detour, 0.f)),
+    return SoundBands::each([](float a, float b) { return std::max(a, b); }, bend_loss(detour),
         bend_loss(from, near_corner, far_corner) + bend_loss(near_corner, far_corner, to));
 }
 
@@ -68,7 +56,7 @@ SoundBands loss_of(const SoundBands& energy)
 
 } // namespace
 
-void SoundPath::look(const SoundGeometry& geometry, const Ends& ends, u32 tries)
+void SoundPath::look(const SoundGeometry& geometry, const SoundRoutes* routes, const Ends& ends, u32 tries)
 {
     const bool first = !std::exchange(m_looked, true);
     Ends to = ends;
@@ -83,6 +71,7 @@ void SoundPath::look(const SoundGeometry& geometry, const Ends& ends, u32 tries)
         m_through = { 1.f, 1.f, 1.f };
         m_straight = 2.f;
         m_round.found = false;
+        m_rooms = {};
         return;
     }
     line.div(distance);
@@ -122,21 +111,39 @@ void SoundPath::look(const SoundGeometry& geometry, const Ends& ends, u32 tries)
     else
         m_round.found = false;
 
-    SoundBands round;
+    // By the ways it may come: the better of the two, they may be one.
+    const auto carries = [distance](const SoundBands& loss, float length) {
+        return energy_of(loss) * _sqr(distance / std::max(length, distance));
+    };
+    SoundBands round, rooms;
+    Fvector corner = m_round.near_corner;
     if (m_round.found)
+        round = carries(bends_loss(to.listener, m_round.near_corner, m_round.far_corner, to.source), m_round.length);
+    if (middle.blocked && routes && round.mid < decibels_to_energy(-EASY))
     {
-        const Fvector &a = to.listener, &b = m_round.near_corner, &c = m_round.far_corner, &d = to.source;
-        round = energy_of(bends_loss(a, b, c, d)) * _sqr(distance / std::max(m_round.length, distance));
+        if (const SoundRoutes::Way way = routes->find(geometry, to.listener, to.source); way.found)
+        {
+            rooms = carries(way.loss, way.length);
+            m_rooms_corner = way.corner;
+        }
+        m_rooms = m_rooms * keep + rooms * (1.f - keep);
+        if (m_rooms.low + m_rooms.mid > round.low + round.mid)
+        {
+            round = m_rooms;
+            corner = m_rooms_corner;
+        }
     }
+    else
+        m_rooms = {};
+
     m_aim = loss_of(m_through + round);
     m_turn_aim.set(0.f, 0.f, 0.f);
-    if (m_round.found)
+    if (const float comes = round.low + round.mid; comes > SILENCE)
     {
-        Fvector corner;
-        corner.sub(m_round.near_corner, to.listener).normalize_safe();
+        Fvector from;
+        from.sub(corner, to.listener).normalize_safe();
         // It is heard to be where most of it really comes from: that walls are kept from silencing it moves nothing.
-        const float comes = round.low + round.mid;
-        m_turn_aim.sub(corner, line).mul(comes / std::max(comes + m_straight, SILENCE));
+        m_turn_aim.sub(from, line).mul(comes / (comes + m_straight));
     }
 }
 
@@ -234,11 +241,7 @@ void SoundPath::draw_tighter(const SoundGeometry& geometry, const Ends& ends)
 
     // Each corner towards the straight line between what it lies between.
     const auto nearer = [&](const Fvector& before, Fvector& corner, const Fvector& after) {
-        Fvector along, reach;
-        along.sub(after, before);
-        reach.sub(corner, before);
-        const float share = std::clamp(reach.dotproduct(along) / std::max(along.square_magnitude(), EPS_S), 0.f, 1.f);
-        const Fvector drawn = between(corner, between(before, after, share), .5f);
+        const Fvector drawn = between(corner, nearest_between(before, after, corner), .5f);
         if (geometry.clear(before, drawn) && geometry.clear(drawn, after))
             corner = drawn;
     };

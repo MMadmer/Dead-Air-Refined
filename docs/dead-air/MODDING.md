@@ -2045,6 +2045,13 @@ rain, thunder) are heard by how open each side of the listener is: from the wind
 round in a field, and as before on a level without a sky. The rain on a roof (`ambient\rainonroof`) is
 heard under it by the roof's material and height.
 
+**Shots and explosions** have layers beside their own recording: a distant shot far away, the echo of
+the open country near by, both from `configs\dead_air_x64_sounds.ltx` (`[shot]`, `[explosion]`; the file
+says its keys). Every weapon without a silencer and every explosive has them without a line of its own. A
+weapon takes others with `snd_shoot_layers = <section of that file>` in its section, an explosive with
+`snd_explode_layers`; `off` takes none. A sound that is layers itself (`snd_shoot` naming a section with
+`snd_1_layer`, `snd_2_layer`, ...) has only its own.
+
 A sound past 10 m arrives by the speed of sound, so a script that delays a far explosion or thunder by
 hand no longer needs to. How far the NPCs hear it, and when, does not change.
 

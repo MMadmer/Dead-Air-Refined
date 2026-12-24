@@ -8,10 +8,11 @@
 #include "xrCore/_random.h"
 
 class SoundGeometry;
+class SoundRoutes;
 
 // The way of one sound to the listener: through what stands between them, and round it. It is looked for again and
 // again, a little each time: a way round that is found is kept while it is open and drawn tighter, and others are
-// tried beside it.
+// tried beside it; where there is no easy one, the ways through the rooms between are asked.
 class SoundPath
 {
 public:
@@ -28,7 +29,7 @@ public:
     static constexpr u32 TRIES = 6, FIRST_TRIES = 48; // ways round that one look tries
 
     [[nodiscard]] bool looked() const { return m_looked; }
-    void look(const SoundGeometry& geometry, const Ends& ends, u32 tries);
+    void look(const SoundGeometry& geometry, const SoundRoutes* routes, const Ends& ends, u32 tries);
     // Glides to what the last look found; to what the first one found it does not glide.
     void follow(float dt);
     // The next look is the first again.
@@ -52,6 +53,8 @@ private:
     SoundBands m_through; // the energy that comes straight, over the last looks
     float m_straight{}; // of it, what would come if the walls took all they take
     Round m_round;
+    SoundBands m_rooms; // the energy that comes through the rooms between, over the last looks
+    Fvector m_rooms_corner{};
 
     SoundBands m_aim, m_loss;       // decibels
     Fvector m_turn_aim{}, m_turn{}; // from where the sound is to where it is heard from, for a source a metre away

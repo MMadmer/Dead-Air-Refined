@@ -68,6 +68,7 @@ void CWeaponStatMgun::Load(cpcstr section)
     inheritedShooting::Load(section);
 
     m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, SOUND_TYPE_WEAPON_SHOOTING);
+    m_sounds.LoadAround(pSettings, section, "snd_shoot", "sndShot", "shot");
     m_Ammo->Load(pSettings->r_string(section, "ammo_class"), 0);
     camMaxAngle = pSettings->r_float(section, "cam_max_angle");
     camMaxAngle = _abs(deg2rad(camMaxAngle));

@@ -1,0 +1,60 @@
+; What a loud sound is heard as beside its own recording: what is left of it far away, and what the open country answers.
+; docs/dead-air/SOUND.md, "Near, far and after".
+;
+; A kind of sounds - [shot] of weapons without a silencer, [explosion] - says:
+;   goes    = metres its own recording is whole up to, metres it is silent from
+;   indoors = seconds of its own recording under a roof: the rest of it is the answer of the open place it was made in
+;   layers  = the sections of what is heard beside it
+; A weapon or an explosive names another kind by a line of its own section: snd_shoot_layers, snd_explode_layers = <section>
+; (off: none). A sound that is made of layers itself (snd_1_layer, ...) has none of these.
+;
+; A layer says:
+;   comes, goes  = metres: silent up to, whole from; whole up to, silent from
+;   range        = metres: as loud as recorded within, not heard beyond (left out: the recording's own)
+;   volume       = beside the recording's own
+;   echo         = on: the answer of open country - by how much of the sky is over the sound
+;   instead_of   = seconds: a recording of its own up to the first has all of the echo, one from the second on brings its own
+;   recording_<n> = name, the second it begins at, how many seconds of it; one of them is taken at a time
+
+[shot]
+goes    = 120, 400
+indoors = 0.6
+layers  = shot_echo, shot_far
+
+[shot_echo]
+echo        = on
+goes        = 70, 160
+volume      = 0.35
+instead_of  = 1.2, 2.4
+recording_1 = ambient\gunfire_1, 5.60, 1.5
+recording_2 = ambient\gunfire_2, 13.95, 1.7
+
+[shot_far]
+comes       = 80, 220
+range       = 50, 1000
+volume      = 0.7
+recording_1 = ambient\gunfire_lim_1, 3.80, 0.85
+recording_2 = ambient\gunfire_lim_2, 5.82, 1.10
+recording_3 = ambient\gunfire_lim_3, 8.27, 1.00
+recording_4 = ambient\gunfire_lim_3, 9.32, 1.06
+recording_5 = ambient\lar_ambients\lar_war\ambient_gunfire_5, 21.02, 2.3
+recording_6 = ambient\lar_ambients\lar_war\ambient_gunfire_14, 15.86, 1.6
+
+[explosion]
+goes    = 90, 300
+indoors = 1.2
+layers  = explosion_echo, explosion_far
+
+[explosion_echo]
+echo        = on
+goes        = 60, 150
+volume      = 0.5
+instead_of  = 2.5, 4.5
+recording_1 = ambient\lar_ambients\lar_war\ambient_gunfire_4, 0.35, 4.4
+recording_2 = ambient\rnd_outdoor\dist_explosion_1, 4.40, 6.0
+
+[explosion_far]
+comes       = 50, 160
+range       = 40, 1200
+recording_1 = ambient\rnd_outdoor\dist_explosion_1, 3.40, 9.0
+recording_2 = ambient\rnd_outdoor\dist_explosion_2, 1.55

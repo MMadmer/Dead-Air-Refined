@@ -81,6 +81,7 @@ void CWeaponMagazined::Load(LPCSTR section)
     //Alundaio: LAYERED_SND_SHOOT
     m_layered_sounds.LoadSound(section, "snd_shoot", "sndShot", false, m_eSoundShot);
     //-Alundaio
+    m_layered_sounds.LoadAround(pSettings, section, "snd_shoot", "sndShot", shot_kind());
 
     m_sounds.LoadSound(section, "snd_empty", "sndEmptyClick", true, m_eSoundEmptyClick);
     m_sounds.LoadSound(section, "snd_reload", "sndReload", true, m_eSoundReload);

@@ -151,6 +151,12 @@ a shorter one takes its place. Bends cost by their detour (Maekawa), the longer 
 sound is heard from where the way comes in, as far as more comes round than the walls really let through. A look of a new
 sound tries 48 ways, a later one 6.
 
+**Through the rooms between.** Where two corners are not enough or take too much, a tree of points answers that grows from
+the listener through doors, windows and along corridors, each point in plain sight of the one before (`SoundRoutes`): at
+most 256 points and 80 m of way, six new ones tried and eight old ones looked at in a frame, more after a door has moved.
+It goes along with the listener. The way from the point a sound sees is drawn tight, every bend of it counts, the
+sharpest whole and the others by a third, and the sound comes from the last door on it.
+
 **What moves.** The game tells the scene of the doors, cars and large things near the listener ten times a second
 (`ISoundScene::set_obstacles`, `sound_obstacles.cpp`), as boxes with a material; a door that shuts muffles, and the rooms
 are measured anew.
@@ -173,6 +179,15 @@ sheet of metal drums, concrete is nearly silent.
 **What it costs is bounded.** An update looks for the ways of 40 sounds at most, besides those that begin in it, four to
 a job; of these 24 try many ways. The rooms take 32 first rays a frame, the open air 14. How often a sound looks goes by
 its distance: every 0.08 s within 15 m, every 0.3 s far away. `rs_stats` counts both ("Ways, rays").
+
+**Near, far and after.** A recording is made next to a weapon in some open place, and there it is right. What it is
+beside that is data, `dead_air_x64_sounds.ltx`: one section for shots, one for explosions, played over every weapon and
+explosive of the game and of a module without a word of theirs (`SoundLayers.cpp`). Far away the own recording goes out
+and one that was made far away comes in; in the open the country answers, more the more of the sky is over the shot, and
+not where the recording brings an answer of its own; under a roof the recording ends before the answer of the open place
+it was made in, and the measured room answers. The layers are pieces of recordings the game has (`SoundPart`: where a
+piece begins, how long it is). A weapon that is made of layers itself (`snd_1_layer`) or names another section has said
+it all.
 
 What NPCs hear is none of this: they hear a sound when it is made, by the rules of `NPC_AI.md`.
 

@@ -41,6 +41,8 @@ target_sources_grouped(
     SoundPath.h
     SoundRender_Environment.cpp
     SoundRender_Environment.h
+    SoundRoutes.cpp
+    SoundRoutes.h
     SoundSky.cpp
     SoundSky.h
     SoundRoom.cpp

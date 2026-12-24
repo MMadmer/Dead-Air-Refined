@@ -193,6 +193,8 @@ protected:
 
     //Alundaio: LAYERED_SND_SHOOT
     HUD_SOUND_COLLECTION_LAYERED m_layered_sounds;
+    // The section of CSoundLayers its shots are of.
+    [[nodiscard]] virtual pcstr shot_kind() const { return "shot"; }
     //-Alundaio
 
 private:

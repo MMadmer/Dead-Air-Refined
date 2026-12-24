@@ -511,6 +511,8 @@ target_sources(xrGame PRIVATE
     HUDManager.h
     HudSound.cpp
     HudSound.h
+    SoundLayers.cpp
+    SoundLayers.h
     HUDTarget.cpp
     HUDTarget.h
     id_generator.h
@@ -621,10 +623,10 @@ target_sources(xrGame PRIVATE
     level_script.cpp
     level_sounds.cpp
     level_sounds.h
-    Level_start.cpp
-    location_manager.cpp
     sound_obstacles.cpp
     sound_obstacles.h
+    Level_start.cpp
+    location_manager.cpp
     location_manager.h
     location_manager_inline.h
     magic_box3.cpp

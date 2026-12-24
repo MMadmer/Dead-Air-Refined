@@ -57,7 +57,6 @@ CHelicopter::~CHelicopter()
         config->second.explosionSound.destroy();
     helicopterConfigs.erase(this);
 
-    HUD_SOUND_ITEM::DestroySound(m_sndShot);
     HUD_SOUND_ITEM::DestroySound(m_sndShotRocket);
 }
 
@@ -110,7 +109,8 @@ void CHelicopter::Load(LPCSTR section)
 
     // weapons
     CShootingObject::Load(section);
-    HUD_SOUND_ITEM::LoadSound(section, "snd_shoot", m_sndShot, SOUND_TYPE_WEAPON_SHOOTING);
+    m_sndShot.LoadSound(section, "snd_shoot", "sndShot", false, SOUND_TYPE_WEAPON_SHOOTING);
+    m_sndShot.LoadAround(pSettings, section, "snd_shoot", "sndShot", "shot");
     HUD_SOUND_ITEM::LoadSound(section, "snd_shoot_rocket", m_sndShotRocket, SOUND_TYPE_WEAPON_SHOOTING);
     CRocketLauncher::Load(section);
 

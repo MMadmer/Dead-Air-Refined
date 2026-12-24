@@ -233,9 +233,12 @@ void CSoundRender_Core::update(double real_dt)
             if (const float late = emitter->lateness(); late >= 1.f)
                 m_looks.push_back({ late, emitter });
         }
-    look_for_ways();
     if (auto* scene = static_cast<CSoundRender_Scene*>(DefaultSoundScene))
+    {
+        m_routes.update(scene->geometry(), m_listener.position);
         m_sky.update(scene->geometry(), m_listener.position, dt);
+    }
+    look_for_ways();
     m_claims.clear();
     for (CSoundRender_Scene* scene : m_scenes)
     {
@@ -366,13 +369,14 @@ void CSoundRender_Core::set_air(float temperature, float humidity)
 void CSoundRender_Core::level_changed()
 {
     m_rooms.reset();
+    m_routes.reset();
     m_sky.reset();
     m_zone_stale = true;
 }
 
 void CSoundRender_Core::update_rooms(float dt)
 {
-    m_counts._rays = m_sky.rays();
+    m_counts._rays = m_routes.rays() + m_sky.rays();
     if (!psSoundFlags.test(ss_EFX))
         return;
     auto* scene = static_cast<CSoundRender_Scene*>(DefaultSoundScene);
