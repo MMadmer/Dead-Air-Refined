@@ -929,10 +929,11 @@ function Invoke-EmptyModule {
     Assert-SaveExists -Save $SAVE_MID -Producer 'Main'
     Set-QaModule -Variant Empty
     # The save is mid-quest and the module loses its quests under it, so the runtime is supposed to
-    # fail the orphaned PDA task and say so (xms_nq_task.script:230-236). That one line is the
+    # drop the state of each and fail its orphaned PDA task, and to say so. Those lines are the
     # scenario working, not a defect; any other NQ diagnostic still fails the phase.
     Invoke-NqPhase -Name 'EmptyModule' -Phase 'p8' -LoadSave $SAVE_MID -AllowNoNqLines `
-        -ExpectedNqLines @('quest is no longer installed, its PDA task \S+ was closed') | Out-Null
+        -ExpectedNqLines @('quest is no longer installed, its PDA task \S+ was closed',
+            'the module no longer has this quest; its saved state is dropped') | Out-Null
     Set-QaModule -Variant Full
 }
 

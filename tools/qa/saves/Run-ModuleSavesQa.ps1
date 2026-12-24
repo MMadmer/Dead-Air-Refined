@@ -29,8 +29,8 @@
     e    A changed: an item's section gone, another's class changed - those dropped with their lines, the rest back.
     f    B off, xms_forget saves_qa_b, saved; B on: nothing of B comes back.
     i    no module: a new game's save holds no placeholder and no module chunk.
-    o    an older save: an engine from before this (-OlderRuntime: a folder with its runtime files; the installed
-         game's by default) saves a game with a module's spawn-layer box in .scop; loaded here
+    o    an older save: a release from before this (-OlderRuntime: its Update archive unpacked; tools\places.json,
+         old_release) saves a game with a module's spawn-layer box in .scop; loaded here
          without the module the box is kept and a placeholder holds its id; with the module it is back, once.
     h    the limits the log says: a new game in a module's own mode, with the module changing a stock box in place.
 #>
@@ -43,8 +43,8 @@ param(
     [string]$VidMode = '1024x768',
     [int]$TimeoutSeconds = 600,
     [switch]$RebuildRoot,
-    # (o): the folder the older game's runtime files are taken from - what it holds of them, the rest from the
-    # installed game. Left out: the installed game, while that is still a game from before module saves.
+    # (o): a release from before module saves, its Update archive unpacked. Without one the phase is not run, and the
+    # check says so.
     [string]$OlderRuntime,
     # (o) alone
     [switch]$OlderSaveOnly,
@@ -110,10 +110,9 @@ function Remove-Root {
 }
 
 function Update-Runtime {
-    param([string]$From = $BuildRoot)
     $manifest = @(Get-Content -LiteralPath $manifestPath | Where-Object { $_.Trim() -ne '' })
     foreach ($file in $manifest) {
-        $built = Join-Path $From $file
+        $built = Join-Path $BuildRoot $file
         $installed = Join-Path $GameRoot $file
         $source = if (Test-Path -LiteralPath $built) { $built } elseif (Test-Path -LiteralPath $installed) { $installed } else { throw "no runtime file: $file" }
         $target = Join-Path $qaRoot $file
@@ -122,6 +121,37 @@ function Update-Runtime {
     }
     Get-ChildItem -LiteralPath $GameRoot -File -Filter '*.dll' | Where-Object { $manifest -notcontains $_.Name } |
         ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $qaRoot $_.Name) -Force }
+}
+
+# The older release whole: its programs, its archive beside the original's, and of the loose files of today nothing but
+# the probe and the start of a new game.
+function Set-OlderGame {
+    param([string]$Release)
+    foreach ($name in 'gamedata', 'database') {
+        Move-Item -LiteralPath (Join-Path $qaRoot $name) -Destination (Join-Path $qaRoot "$name.today")
+        New-Item -ItemType Directory -Path (Join-Path $qaRoot $name) | Out-Null
+    }
+    foreach ($rel in 'scripts\saves_qa.script', 'configs\axr_options.ltx') {
+        New-Item -ItemType Directory -Path (Split-Path -Parent (Join-Path $qaGameData $rel)) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $qaRoot "gamedata.today\$rel") -Destination (Join-Path $qaGameData $rel)
+    }
+    Get-ChildItem -LiteralPath (Join-Path $GameRoot 'database') -File | Where-Object Name -NE 'xtra_dead_air_x64.xdb0' |
+        ForEach-Object { New-Item -ItemType HardLink -Path (Join-Path $qaRoot "database\$($_.Name)") -Target $_.FullName | Out-Null }
+    Copy-Item -Path (Join-Path $Release 'database\*') -Destination (Join-Path $qaRoot 'database') -Force
+    Copy-Item -Path (Join-Path $Release '*.dll'), (Join-Path $Release 'xrEngine.exe') -Destination $qaRoot -Force
+}
+
+function Set-TodaysGame {
+    param([string]$Release)
+    foreach ($name in 'gamedata', 'database') {
+        if (-not (Test-Path -LiteralPath (Join-Path $qaRoot "$name.today"))) { continue }
+        Remove-Item -LiteralPath (Join-Path $qaRoot $name) -Recurse -Force
+        Move-Item -LiteralPath (Join-Path $qaRoot "$name.today") -Destination (Join-Path $qaRoot $name)
+    }
+    foreach ($program in Get-ChildItem -LiteralPath $Release -File -Filter '*.dll') {
+        Remove-Item -LiteralPath (Join-Path $qaRoot $program.Name) -Force -ErrorAction SilentlyContinue
+    }
+    Update-Runtime
 }
 
 function New-Root {
@@ -340,8 +370,8 @@ Install-Modules
 $names = @('pistol_actor', 'box', 'pistol_box', 'npc', 'pistol_npc', 'guide', 'declared', 'weapon', 'gone', 'morph', 'knife_b', 'gauss_b', 'crate', 'msquad', 'msquad_member', 'gsquad', 'gsquad_member')
 $moduleOf = @{ pistol_actor = 'a'; pistol_box = 'a'; pistol_npc = 'a'; guide = 'a'; declared = 'a'; gone = 'a'; morph = 'a'; crate = 'a'; msquad = 'a'; msquad_member = 'a'; gsquad = 'a'; gsquad_member = 'a'; knife_b = 'b'; gauss_b = 'b'; box = ''; npc = ''; weapon = '' }
 
-if (-not $OlderRuntime) { $OlderRuntime = $GameRoot }
-$OlderRuntime = (Resolve-Path -LiteralPath $OlderRuntime).Path
+if (-not $OlderRuntime) { try { $OlderRuntime = & "$PSScriptRoot\..\..\place.ps1" old_release } catch { $OlderRuntime = '' } }
+if ($OlderRuntime) { $OlderRuntime = (Resolve-Path -LiteralPath $OlderRuntime).Path }
 
 if (-not $OlderSaveOnly) {
 Write-Host '== new: a game with both modules, saved'
@@ -525,16 +555,20 @@ Assert-That 'i: no module chunk' (-not @($i.scov.chunks | Where-Object { $_.type
 
 }
 
-Write-Host "== o: an older save - a module's spawn-layer object inside .scop, written by the engine of $OlderRuntime"
+if (-not $OlderRuntime) {
+    Write-Host '== o: NOT RUN - this machine has no release from before module saves (tools\places.json, old_release)'
+}
+else {
+Write-Host "== o: an older save - a module's spawn-layer object inside .scop, written by the game of $OlderRuntime"
 Get-ChildItem -LiteralPath $qaModules -Directory | Remove-Item -Recurse -Force
 Install-Module -Id 'saves_qa_o' -Files @{ 'spawn\saves_qa.xspawn' = $moduleA['spawn\saves_qa.xspawn'] }
-Update-Runtime -From $OlderRuntime
+Set-NewGame
+Set-Plan '{ phase = "plain", save = "saves_qa_o1" }'
+Set-OlderGame -Release $OlderRuntime
 try {
-    Set-NewGame
-    Set-Plan '{ phase = "plain", save = "saves_qa_o1" }'
     $log = Invoke-Engine -Phase 'o-old' -Start 'server(all/single/alife/new) client(localhost)' -WaitFor @('Game saves_qa_o1\S* is successfully saved')
 }
-finally { Update-Runtime }
+finally { Set-TodaysGame -Release $OlderRuntime }
 $o1 = Read-Save 'saves_qa_o1'
 $crates = @($o1.records | Where-Object { $_.section -eq 'inventory_box' -and $_.spawn_id -ge 32768 -and $_.spawn_id -ne 65535 })
 Assert-That 'o: the older save holds the spawn-layer box in .scop' ($crates.Count -eq 1) "$($crates.Count)"
@@ -550,6 +584,7 @@ if ($crates.Count -eq 1) {
     Set-Plan ("{ phase = `"check`", expect = " + $expect.Replace('WANT', 'present') + ' }')
     $log = Invoke-Engine -Phase 'o-back' -Start 'server(saves_qa_o2/single/alife/load) client(localhost)' -WaitFor @('SAVESQA done')
     Assert-That 'o: back with its id, not placed twice' ((Said $log 'check old crate') -eq 'present' -and -not ($log -match 'late spawn: \+')) (Said $log 'check old crate')
+}
 }
 
 if (-not $OlderSaveOnly) {

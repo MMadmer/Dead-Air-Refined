@@ -8,6 +8,7 @@
     "unpacked": ["the game's archives, unpacked into configs, xtra and dar2", "{game}/_work/da_unpack"],
     "textures": ["the game's textures as they came, unpacked into dar2 and stock", "{game}/_work/texaudit"],
     "old_saves": ["saves of the original game and of earlier releases: da111_latest, legacy098", null],
+    "old_release": ["a release from before module saves (1.6.3), its Update archive unpacked", null],
     "reports": ["diagnostic reports as the players sent them", "{game}/../BugReports"],
     "converter": ["AXRToolset's converter, which unpacks an archive", "{game}/tools/AXRToolset/bin/converter.exe"],
     "assets": ["the clone of the repository of the content", "{game}/../Dead-Air-Refined_Assets"],
