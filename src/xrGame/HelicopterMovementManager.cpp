@@ -7,394 +7,266 @@
 #include "game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 
-SHeliMovementState::~SHeliMovementState() {}
-void SHeliMovementState::net_Destroy()
-{
-    if (need_to_del_path && currPatrolPath)
-    {
-        CPatrolPath* tmp = const_cast<CPatrolPath*>(currPatrolPath);
-        xr_delete(tmp);
-    }
-}
+#include <algorithm>
 
 void SHeliMovementState::Load(LPCSTR section)
 {
-    float angularSpeedPitch = pSettings->r_float(section, "path_angular_sp_pitch");
-    AngSP = angularSpeedPitch;
-    float angularSpeedHeading = pSettings->r_float(section, "path_angular_sp_heading");
-    AngSH = angularSpeedHeading;
-    LinearAcc_fw = pSettings->r_float(section, "path_linear_acc_fw");
-    LinearAcc_bk = pSettings->r_float(section, "path_linear_acc_bk");
-    if (pSettings->line_exist(section, "flag_by_new_acc"))
-        isAdnAcc = pSettings->r_float(section, "flag_by_new_acc");
+    Nav::FlightModel& model = m_flight.body.model;
+    model.fastest = pSettings->r_float(section, "velocity");
+    model.thrust = pSettings->r_float(section, "path_linear_acc_fw");
+    model.brake = pSettings->r_float(section, "path_linear_acc_bk");
+    model.slow_down_at = pSettings->r_float(section, "magic_angle");
+
+    // The rates of a turn as it stands and at the speed of the section.
+    const float heading = pSettings->r_float(section, "path_angular_sp_heading");
+    const float heading_still = pSettings->r_float(section, "path_angular_sp_heading_0");
+    if (pSettings->read_if_exists<float>(section, "flag_by_new_acc", 0.f) == 0.f)
+        model.turn = {.still = heading_still, .by_speed = (heading - heading_still) / model.fastest};
     else
-        isAdnAcc = 0;
+        model.turn = {.still = heading,
+            .under = 2.f * heading_still - heading,
+            .under_by_speed = (heading_still - heading) / 2.f};
+    const float pitch = pSettings->r_float(section, "path_angular_sp_pitch");
+    const float pitch_still = pSettings->r_float(section, "path_angular_sp_pitch_0");
+    model.climb = {.still = pitch_still, .by_speed = (pitch - pitch_still) / model.fastest};
+
     onPointRangeDist = pSettings->r_float(section, "on_point_range_dist");
-    maxLinearSpeed = pSettings->r_float(section, "velocity");
-    min_altitude = pSettings->r_float(section, "min_altitude");
-
-    float y0 = pSettings->r_float(section, "path_angular_sp_pitch_0");
-    PitchSpB = y0;
-    PitchSpK = (angularSpeedPitch - PitchSpB) / maxLinearSpeed;
-
-    y0 = pSettings->r_float(section, "path_angular_sp_heading_0");
-    HeadingSpB = y0;
-    HeadingSpK = (angularSpeedHeading - HeadingSpB) / maxLinearSpeed;
-    safe_altitude_add = pSettings->r_float(section, "safe_altitude");
+    m_safe_altitude_add = pSettings->r_float(section, "safe_altitude");
 }
 
-float SHeliMovementState::GetAngSpeedPitch(float speed)
+void SHeliMovementState::reinit(const Fmatrix& place)
 {
-    return PitchSpK * speed + PitchSpB;
-}
+    type = eMovNone;
+    desiredPoint = place.c;
+    speedInDestPoint = 0.0f;
+    m_patrol = nullptr;
+    m_patrol_vertex = nullptr;
+    m_patrol_begins = 0;
+    m_patrol_name = "";
+    m_round_center.set(0.0f, 0.0f, 0.0f);
+    m_round_radius = 0.0f;
+    m_round_reverse = false;
 
-float SHeliMovementState::GetAngSpeedHeading(float speed)
-{
-    if (isAdnAcc == 0)
-        return HeadingSpK * speed + HeadingSpB;
-
-    else
-        return AngSH / (2 * HeadingSpB - AngSH + speed * (HeadingSpB - AngSH) / 2);
-    // HeadingSpK*speed+HeadingSpB; old veersion
-}
-
-float SHeliMovementState::GetTurnRadius(const float speed)
-{
-    const float turn = GetAngSpeedHeading(speed);
-    return turn > EPS ? speed / turn : 0.f;
+    float heading, pitch, bank;
+    place.getHPB(heading, pitch, bank);
+    m_flight.body.place(place.c, heading, pitch, 0.f);
 }
 
 void SHeliMovementState::Update()
 {
-    switch (type)
-    {
-    case eMovNone: break;
-    case eMovToPoint: UpdateMovToPoint(); break;
-    case eMovPatrolPath:
-    case eMovRoundPath: UpdatePatrolPath(); break;
-    case eMovLanding:
-    case eMovTakeOff: break;
-    default: NODEFAULT;
-    };
+    if (type != eMovNone && AlreadyOnPoint())
+        PassPoint();
+    if (type == eMovNone)
+        m_flight.rest();
+    else
+        m_flight.go_to({.place = desiredPoint, .end_speed = GetSpeedInDestPoint()});
 }
 
-void SHeliMovementState::reinit()
+float SHeliMovementState::GetDistanceToDestPosition() const
 {
-    type = eMovNone;
-    currPatrolPath = nullptr;
-    currPatrolVertex = nullptr;
-    patrol_begin_idx = 0;
-    patrol_path_name = "";
-    need_to_del_path = false;
-    curLinearSpeed = 0.0f;
-    curLinearAcc = 0.0f;
-    round_center.set(0.0f, 0.0f, 0.0f);
-    round_radius = 0.0f;
-    round_reverse = false;
-    desiredPoint = parent->XFORM().c;
-    currP = desiredPoint;
-    float bbb;
-    parent->XFORM().getHPB(currPathH, currPathP, bbb);
-
-    speedInDestPoint = 0.0f;
+    return desiredPoint.distance_to(m_flight.body.now().position);
 }
-float SHeliMovementState::GetDistanceToDestPosition() { return desiredPoint.distance_to(currP); }
-void SHeliMovementState::UpdatePatrolPath()
+
+bool SHeliMovementState::AlreadyOnPoint() const
 {
-    if (AlreadyOnPoint())
+    const float dist = GetDistanceToDestPosition();
+    if (dist >= onPointRangeDist)
+        return dist <= 0.1f;
+    // As near as it comes on the level.
+    const Nav::FlightState& now = m_flight.body.now();
+    const Fvector next =
+        Fvector().mad(now.position, Fvector().setHP(now.heading, 0.0f), now.speed * Nav::FlightBody::step_time);
+    return desiredPoint.distance_to(next) > dist;
+}
+
+void SHeliMovementState::PassPoint()
+{
+    const bool patrols = type == eMovPatrolPath, goes_round = type == eMovRoundPath;
+    const int point = patrols ? int(m_patrol_vertex->vertex_id()) : goes_round ? int(m_round_at) : -1;
+    const u32 orders = m_orders;
+    m_owner.callback(GameObject::eHelicopterOnPoint)(GetDistanceToDestPosition(), m_flight.body.now().position, point);
+    // The script has sent it elsewhere.
+    if (orders != m_orders)
+        return;
+
+    if (goes_round)
     {
-        float dist = GetDistanceToDestPosition();
-        parent->callback(GameObject::eHelicopterOnPoint)(
-            dist, currP, currPatrolVertex ? currPatrolVertex->vertex_id() : -1);
+        m_round_enters = false;
+        m_round_at = (m_round_at + 1) % u32(m_round.size());
+        desiredPoint = m_round[m_round_at];
+        return;
+    }
+    if (patrols)
+    {
         CPatrolPath::const_iterator b, e;
-        currPatrolPath->begin(currPatrolVertex, b, e);
+        m_patrol->begin(m_patrol_vertex, b, e);
         if (b != e)
         {
-            if (need_to_del_path &&
-                currPatrolVertex->data().flags()) // fake flags that signals entrypoint for round path
-                SetPointFlags(currPatrolVertex->vertex_id(), 0);
-
-            currPatrolVertex = currPatrolPath->vertex((*b).vertex_id());
-
-            Fvector p = currPatrolVertex->data().position();
-            desiredPoint = p;
-        }
-        else
-        {
-            type = eMovNone;
+            m_patrol_vertex = m_patrol->vertex((*b).vertex_id());
+            desiredPoint = m_patrol_vertex->data().position();
+            return;
         }
     }
+    type = eMovNone;
 }
 
-void SHeliMovementState::UpdateMovToPoint()
+void SHeliMovementState::SetDestPosition(const Fvector& pos)
 {
-    if (AlreadyOnPoint())
-    {
-        float dist = GetDistanceToDestPosition();
-        parent->callback(GameObject::eHelicopterOnPoint)(dist, currP, -1);
-        type = eMovNone;
-    }
-}
-extern float STEP;
-bool SHeliMovementState::AlreadyOnPoint()
-{
-    float dist = GetDistanceToDestPosition();
-    bool res = false;
-    if (dist <= 0.1f)
-        res = true;
-
-    if (dist < onPointRangeDist)
-    {
-        Fvector P1 = currP;
-        Fvector dir;
-        dir.setHP(currPathH, 0.0f);
-        P1.mad(dir, curLinearSpeed * STEP);
-        float new_dist = desiredPoint.distance_to(P1);
-        res = new_dist > dist;
-    }
-
-    return res;
-}
-
-void SHeliMovementState::SetDestPosition(Fvector* pos)
-{
-    desiredPoint = *pos;
+    ++m_orders;
+    desiredPoint = pos;
     type = eMovToPoint;
-
-    if (need_to_del_path && currPatrolPath)
-    {
-        CPatrolPath* tmp = const_cast<CPatrolPath*>(currPatrolPath);
-        xr_delete(tmp);
-        need_to_del_path = false;
-    }
 }
 
 void SHeliMovementState::goPatrolByPatrolPath(LPCSTR path_name, int start_idx)
 {
-    if (need_to_del_path && currPatrolPath)
-    {
-        CPatrolPath* tmp = const_cast<CPatrolPath*>(currPatrolPath);
-        xr_delete(tmp);
-    }
-
-    patrol_begin_idx = start_idx;
-    patrol_path_name = path_name;
-
-    currPatrolPath = ai().patrol_paths().path(patrol_path_name);
-    need_to_del_path = false;
-    currPatrolVertex = currPatrolPath->vertex(patrol_begin_idx);
-
-    desiredPoint = currPatrolVertex->data().position();
-
+    ++m_orders;
+    m_patrol_begins = start_idx;
+    m_patrol_name = path_name;
+    m_patrol = ai().patrol_paths().path(m_patrol_name);
+    m_patrol_vertex = m_patrol->vertex(m_patrol_begins);
+    desiredPoint = m_patrol_vertex->data().position();
     type = eMovPatrolPath;
+}
+
+void SHeliMovementState::goByRoundPath(const Fvector& center, float radius, bool clockwise)
+{
+    if (BuildRound(center, radius, type == eMovRoundPath ? !clockwise : clockwise))
+        ++m_orders;
+}
+
+bool SHeliMovementState::BuildRound(const Fvector& center, float radius, bool clockwise)
+{
+    const Nav::FlightBody& body = m_flight.body;
+    const float smallest = body.model.fastest * body.model.turn.at(body.model.fastest);
+    if (smallest > radius)
+    {
+        Msg("! Helicopter: cannot build round path R=%f. Min R=%f", radius, smallest);
+        return false;
+    }
+    m_round_center = center;
+    m_round_radius = radius;
+    m_round_reverse = !clockwise;
+
+    constexpr float between_points = 30.0f;
+    const float step = between_points / radius;
+    m_round.clear();
+    for (float heading = 0.0f; m_round.empty() || heading + step < PI_MUL_2 - EPS; heading += step)
+        m_round.push_back(Fvector().mad(center, Fvector().setHP(heading, 0.0f), radius));
+    if (clockwise)
+        std::reverse(m_round.begin() + 1, m_round.end());
+
+    // It begins at the nearest point it can still stop at.
+    const float stop_path = _sqr(m_flight.speed()) / (2.0f * std::max(body.model.brake, EPS_L));
+    float min_dist = flt_max;
+    m_round_at = 0;
+    for (u32 i = 0; i < m_round.size(); ++i)
+    {
+        const float dist = m_round[i].distance_to(body.now().position);
+        if (dist > stop_path && dist < min_dist)
+        {
+            min_dist = dist;
+            m_round_at = i;
+        }
+    }
+    m_round_enters = true;
+    desiredPoint = m_round[m_round_at];
+    type = eMovRoundPath;
+    return true;
+}
+
+float SHeliMovementState::GetSpeedInDestPoint() const
+{
+    return type == eMovRoundPath && m_round_enters ? 0.0f : speedInDestPoint;
+}
+
+float SHeliMovementState::GetSafeAltitude() const
+{
+    return Level().ObjectSpace.GetBoundingVolume().vMax.y + m_safe_altitude_add;
 }
 
 void SHeliMovementState::save(NET_Packet& output_packet)
 {
-    output_packet.w_s16((s16)type);
-    output_packet.w_u32(patrol_begin_idx);
-    output_packet.w_stringZ(patrol_path_name);
+    const Nav::FlightModel& model = m_flight.body.model;
+    const Nav::FlightState& now = m_flight.body.now();
 
-    output_packet.w_float(maxLinearSpeed);
-    output_packet.w_float(LinearAcc_fw);
-    output_packet.w_float(LinearAcc_bk);
+    output_packet.w_s16((s16)type);
+    output_packet.w_u32(m_patrol_begins);
+    output_packet.w_stringZ(m_patrol_name);
+
+    output_packet.w_float(model.fastest);
+    output_packet.w_float(model.thrust);
+    output_packet.w_float(model.brake);
 
     output_packet.w_float(speedInDestPoint);
 
     output_packet.w_vec3(desiredPoint);
 
-    output_packet.w_float(curLinearSpeed);
-    output_packet.w_float(curLinearAcc);
+    output_packet.w_float(now.speed);
+    output_packet.w_float(now.acceleration);
 
-    output_packet.w_vec3(currP);
+    output_packet.w_vec3(now.position);
 
-    output_packet.w_float(currPathH);
-    output_packet.w_float(currPathP);
+    output_packet.w_float(now.heading);
+    output_packet.w_float(now.pitch);
 
-    output_packet.w_vec3(round_center);
+    output_packet.w_vec3(m_round_center);
 
-    output_packet.w_float(round_radius);
+    output_packet.w_float(m_round_radius);
 
-    output_packet.w_u8(round_reverse ? 1 : 0);
+    output_packet.w_u8(m_round_reverse ? 1 : 0);
 
     output_packet.w_float(onPointRangeDist);
 
     if (type == eMovPatrolPath)
-    {
-        output_packet.w_s32(currPatrolVertex->vertex_id());
-    }
+        output_packet.w_s32(m_patrol_vertex->vertex_id());
 }
 
 void SHeliMovementState::load(IReader& input_packet)
 {
-    type = (EHeilMovementState)input_packet.r_s16();
-    patrol_begin_idx = input_packet.r_u32();
-    input_packet.r_stringZ(patrol_path_name);
+    Nav::FlightModel& model = m_flight.body.model;
+    Nav::FlightState& now = m_flight.body.state();
 
-    maxLinearSpeed = input_packet.r_float();
-    LinearAcc_fw = input_packet.r_float();
-    LinearAcc_bk = input_packet.r_float();
+    type = (EHeilMovementState)input_packet.r_s16();
+    m_patrol_begins = input_packet.r_u32();
+    input_packet.r_stringZ(m_patrol_name);
+
+    model.fastest = input_packet.r_float();
+    model.thrust = input_packet.r_float();
+    model.brake = input_packet.r_float();
 
     speedInDestPoint = input_packet.r_float();
 
     input_packet.r_fvector3(desiredPoint);
 
-    curLinearSpeed = input_packet.r_float();
-    curLinearAcc = input_packet.r_float();
+    now.speed = input_packet.r_float();
+    now.acceleration = input_packet.r_float();
 
-    input_packet.r_fvector3(currP);
+    input_packet.r_fvector3(now.position);
 
-    currPathH = input_packet.r_float();
-    currPathP = input_packet.r_float();
+    now.heading = input_packet.r_float();
+    now.pitch = input_packet.r_float();
 
-    input_packet.r_fvector3(round_center);
+    input_packet.r_fvector3(m_round_center);
 
-    round_radius = input_packet.r_float();
+    m_round_radius = input_packet.r_float();
 
-    round_reverse = !!input_packet.r_u8();
+    m_round_reverse = !!input_packet.r_u8();
 
     onPointRangeDist = input_packet.r_float();
 
     if (type == eMovPatrolPath)
     {
-        currPatrolPath = ai().patrol_paths().path(patrol_path_name);
-        int idx = input_packet.r_s32();
-        currPatrolVertex = currPatrolPath->vertex(idx);
+        m_patrol = ai().patrol_paths().path(m_patrol_name);
+        m_patrol_vertex = m_patrol->vertex(input_packet.r_s32());
     }
-    if (type == eMovRoundPath)
-    {
-        goByRoundPath(round_center, round_radius, !round_reverse);
-    }
+    if (type == eMovRoundPath && !BuildRound(m_round_center, m_round_radius, !m_round_reverse))
+        type = eMovNone;
 }
 
-float SHeliMovementState::GetSafeAltitude()
-{
-    Fbox boundingVolume = Level().ObjectSpace.GetBoundingVolume();
-    return boundingVolume.vMax.y + safe_altitude_add;
-}
-
-void SHeliMovementState::CreateRoundPoints(
-    Fvector center, float radius, float start_h, float end_h, xr_vector<STmpPt>& round_points)
-{
-    float height = center.y;
-
-    float round_len = 2 * PI * radius;
-    static float dist = 30.0f; // dist between points
-    float td = 2 * PI * dist / round_len;
-    float dir_h = 0.0f;
-
-    dir_h = start_h;
-    while (dir_h + td < end_h)
-    {
-        Fvector dir, new_pt;
-        dir.setHP(dir_h, 0.0f);
-        new_pt.mad(center, dir, radius);
-        new_pt.y = height;
-        round_points.push_back(STmpPt(new_pt, dir_h));
-        dir_h += td;
-    }
-}
-
-void SHeliMovementState::goByRoundPath(Fvector center_, float radius_, bool clockwise_)
-{
-    if (type == eMovRoundPath)
-        clockwise_ = !clockwise_;
-
-    float r_verify = maxLinearSpeed * GetAngSpeedHeading(maxLinearSpeed);
-    if (r_verify > radius_)
-    {
-        Msg("! Helicopter: cannot build round path R=%f. Min R=%f", radius_, r_verify);
-        return;
-    }
-
-    round_center = center_;
-    round_radius = radius_;
-    round_reverse = !clockwise_;
-
-    if (need_to_del_path && currPatrolPath)
-    {
-        CPatrolPath* tmp = const_cast<CPatrolPath*>(currPatrolPath);
-        xr_delete(tmp);
-    }
-    need_to_del_path = true;
-    u32 pt_idx = 0;
-    CPatrolPath* pp = xr_new<CPatrolPath>("heli_round_path");
-
-    float start_h = 0.0f;
-    float end_h = PI_MUL_2 - EPS;
-
-    xr_vector<STmpPt> round_points;
-    xr_vector<STmpPt>::iterator it, it_e;
-    CreateRoundPoints(center_, radius_, start_h, end_h, round_points);
-    if (clockwise_)
-        std::reverse(round_points.begin() + 1, round_points.end());
-
-    it = round_points.begin();
-    it_e = round_points.end();
-    for (; it != it_e; ++it, ++pt_idx)
-    {
-        string128 pt_name;
-        xr_sprintf(pt_name, "heli_round_path_pt_%d", pt_idx);
-        CPatrolPoint pt = CPatrolPoint(
-            (CLevelGraph*)nullptr, (CGameLevelCrossTable*)nullptr, (CGameGraph*)nullptr, pp, (*it).point, u32(-1), 0, pt_name);
-        pp->add_vertex(pt, pt_idx);
-        if (pt_idx)
-            pp->add_edge(pt_idx - 1, pt_idx, 1.f);
-    }
-    pp->add_edge(pt_idx - 1, 0, 1.f);
-
-    currPatrolPath = pp;
-
-    // find nearest point to start from...
-    u32 start_vertex_id = 0;
-    float min_dist = flt_max;
-    float stop_t = curLinearSpeed / LinearAcc_bk;
-    float stop_path = curLinearSpeed * stop_t - LinearAcc_bk * stop_t * stop_t / 2.0f;
-
-    CPatrolPath::const_vertex_iterator b = currPatrolPath->vertices().begin();
-    CPatrolPath::const_vertex_iterator e = currPatrolPath->vertices().end();
-    for (; b != e; ++b)
-    {
-        float d = (*b).second->data().position().distance_to(currP);
-        if ((d > stop_path) && (d < min_dist))
-        {
-            min_dist = d;
-            start_vertex_id = (*b).first;
-        }
-    }
-
-    SetPointFlags(start_vertex_id, 1);
-    currPatrolVertex = currPatrolPath->vertex(start_vertex_id);
-    desiredPoint = currPatrolVertex->data().position();
-
-    type = eMovRoundPath;
-}
-
-void SHeliMovementState::SetPointFlags(u32 idx, u32 new_flags)
-{
-    CPatrolPath* p = const_cast<CPatrolPath*>(currPatrolPath);
-    CPatrolPoint* pt_curr = &p->vertex(idx)->data();
-    CPatrolPoint* pt_new = xr_new<CPatrolPoint>((CLevelGraph*)nullptr, (CGameLevelCrossTable*)nullptr, (CGameGraph*)nullptr, currPatrolPath,
-        pt_curr->position(), u32(-1), new_flags, pt_curr->name());
-
-    p->vertex(idx)->data(*pt_new);
-}
-
-float SHeliMovementState::GetSpeedInDestPoint()
-{
-    if (need_to_del_path && currPatrolVertex && currPatrolVertex->data().flags())
-        return 0.0f;
-    else
-        return speedInDestPoint;
-}
-void SHeliMovementState::SetSpeedInDestPoint(float val) { speedInDestPoint = val; }
+// The way it goes, of one metre.
 Fvector CHelicopter::GetCurrVelocityVec()
 {
-    Fvector dir;
-    dir.setHP(m_movement.currPathH, m_movement.currPathP);
-    //	dir.sub				(m_movement.desiredPoint,m_movement.currP);
-    dir.normalize_safe();
-    return dir;
+    return m_flight.body.now().course().normalize_safe();
 }
 
 #ifdef DEBUG
