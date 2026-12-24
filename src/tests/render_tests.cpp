@@ -2,8 +2,8 @@
 // Released under the MIT licence, see License.txt
 
 // The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw,
-// the places in a buffer, the order of a mesh's triangles, the sight of a lamp and the places of a frame's targets in
-// memory.
+// the places in a buffer and on the pages of the lamps' shadows, the order of a mesh's triangles, the sight of a lamp and
+// the places of a frame's targets in memory.
 
 #include "xrCore/xrCore.h"
 #include "xrCore/BoneSet.h"
@@ -22,6 +22,7 @@
 #include "Layers/Vulkan/Render/RangeList.h"
 #include "Layers/Vulkan/Render/SectorVolume.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
+#include "Layers/Vulkan/Render/SquarePages.h"
 #include "Layers/Vulkan/Render/VertexCacheOrder.h"
 #include "Layers/Vulkan/Shader/gvk_shader.h"
 
@@ -363,6 +364,84 @@ TEST(render, places_of_a_buffer_never_lie_over_each_other)
     while (!places.empty())
         give(next(u32(places.size())));
     CHECK(free.parts() == 1 && free.take(kSize) == 0, "what was given back whole is one part again");
+}
+
+TEST(render, squares_of_a_page_never_lie_over_each_other)
+{
+    constexpr u32 kSide = 256, kSmallest = 8, kPages = 3;
+    using Pages = xray::render::SquarePages<kSide, kSmallest, kPages>;
+    static Pages pages;
+    Pages::Square square;
+    CHECK(!pages.take(kSmallest, square), "no page is open");
+    CHECK(Pages::side_for(3) == 8 && Pages::side_for(8) == 8 && Pages::side_for(97) == 128 && Pages::side_for(256) == 256);
+
+    pages.open(0);
+    pages.open(2);
+    constexpr u32 kCells = kSide / kSmallest;
+    std::vector<bool> taken(kPages * kCells * kCells);
+    const auto mark = [&](const Pages::Square& s, bool in_use) {
+        for (u32 y = s.y / kSmallest; y < u32(s.y + s.side) / kSmallest; ++y)
+        {
+            for (u32 x = s.x / kSmallest; x < u32(s.x + s.side) / kSmallest; ++x)
+            {
+                const size_t cell = (size_t(s.page) * kCells + y) * kCells + x;
+                CHECK(taken[cell] != in_use, "page %u, %u,%u, side %u", s.page, s.x, s.y, s.side);
+                taken[cell] = in_use;
+            }
+        }
+    };
+    // Whether a square of this side is free somewhere on a page, cell by cell.
+    const auto room = [&](u32 page, u32 side) {
+        const u32 cells = side / kSmallest;
+        for (u32 y = 0; y < kCells; y += cells)
+        {
+            for (u32 x = 0; x < kCells; x += cells)
+            {
+                bool all = true;
+                for (u32 i = 0; i < cells * cells && all; ++i)
+                    all = !taken[(size_t(page) * kCells + y + i / cells) * kCells + x + i % cells];
+                if (all)
+                    return true;
+            }
+        }
+        return false;
+    };
+
+    std::vector<Pages::Square> squares;
+    u32 seed = 4321;
+    const auto next = [&seed](u32 below) { return (seed = seed * 1664525u + 1013904223u) / 65536u % below; };
+    for (u32 step = 0; step < 3000; ++step)
+    {
+        if (!squares.empty() && next(5) < 2)
+        {
+            const u32 index = next(u32(squares.size()));
+            mark(squares[index], false);
+            pages.give(squares[index]);
+            squares[index] = squares.back();
+            squares.pop_back();
+            continue;
+        }
+        const u32 side = Pages::side_for(1 + next(next(4) ? 40 : kSide));
+        const u32 wanted = room(0, side) ? 0 : room(2, side) ? 2 : kPages;
+        const bool took = pages.take(side, square);
+        CHECK(took == (wanted < kPages), "step %u: side %u", step, side);
+        if (!took)
+            continue;
+        CHECK(square.page == wanted && square.side == side && square.x % side == 0 && square.y % side == 0,
+            "step %u: page %u, %u,%u, side %u of %u", step, square.page, square.x, square.y, square.side, side);
+        mark(square, true);
+        squares.push_back(square);
+    }
+    CHECK(!pages.is_empty(0));
+    for (const Pages::Square& s : squares)
+        pages.give(s);
+    CHECK(pages.is_empty(0) && pages.is_empty(2), "what was given back whole is a whole page again");
+
+    CHECK(pages.take(kSide, square) && square.page == 0 && pages.take(kSide, square) && square.page == 2 && !pages.take(kSmallest, square));
+    pages.close(2);
+    pages.open(2);
+    CHECK(pages.is_empty(2) && !pages.is_empty(0), "a page that was closed holds nothing");
+    CHECK(!pages.take(2 * kSide, square), "no square is larger than a page");
 }
 
 TEST(render, ranges_of_device_memory_never_lie_over_each_other)

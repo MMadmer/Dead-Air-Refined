@@ -147,8 +147,6 @@ void CRender::level_Load(xray::load::Graph& load)
 void CRender::ForgetLevel()
 {
     da_rain_wetness_on_level_load();
-    // The previous level's lamp slots (da_smap_cache.h).
-    da_smap_cache_reset();
     r_rain.forget();
     da_lv_reset();
     da_light_grid_reset();
@@ -311,6 +309,7 @@ void CRender::level_Unload()
     // First the GPU users of the level's geometry: ray tracing waits for its work and frees the scene.
     da_rt_level_unload();
     da_clusters_level_unload();
+    da_smap_cache_empty();
     Statics.clear();
 
     // Before anything else: the volumes hang off sector roots and must be detached while the visual
@@ -1898,7 +1897,7 @@ void CRender::NotifyPieces(bool before, bool visible)
     Statics.outdate();
     // The lamps' cached static slices and the rain's map hold the casters they drew, and their lists of a piece's
     // trees by pointer: every one is drawn again.
-    da_smap_cache_reset();
+    da_smap_cache_forget();
     r_rain.forget();
     // A change the camera can see: the temporal history starts over.
     if (!before && visible)

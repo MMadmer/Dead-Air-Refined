@@ -63,7 +63,7 @@ namespace xray::render
 #define     r2_RT_luminance_pool "$user$luminance"  // --- pool
 
 #define     r2_RT_smap_depth    "$user$smap_depth"  // --- directional
-#define     r2_RT_smap_cache    "$user$smap_cache"  // the lamps' static casters (da_smap_cache.cpp)
+#define     r2_RT_smap_cache    "$user$smap_cache"  // the lamps' static casters, a page each: with its number (da_smap_cache.cpp)
 #define     r2_RT_smap_rain     "$user$smap_rain"
 #define     r2_RT_smap_rain_static "$user$smap_rain_static" // what stands still of it (r3_R_rain.cpp)
 #define     r2_RT_smap_rain_cover "$user$smap_rain_cover" // with what moves over it, without the plants

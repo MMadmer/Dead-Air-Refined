@@ -298,6 +298,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/SceneOutput.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/SectorVolume.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/SkinVertex.h"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/SquarePages.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/StaticScene.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/StaticScene.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/VertexCacheOrder.h"
