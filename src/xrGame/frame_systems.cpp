@@ -73,12 +73,13 @@ constexpr System game_systems[]{
     {"game interface", Phase::Interface, &run_game_interface, Data::Clock | Data::Devices, rules},
     {"windows", Phase::Interface, [] { windows.Process(); }, Data::Clock | Data::Devices, rules},
 
-    {"offline life", Phase::Beside, [] { offline_life.run(); }, Data::Clock | Data::Objects, Data::Scripts | Data::Offline},
     {"sight", Phase::Beside, &run_sight, Data::Clock | Data::Weather | Data::Objects, Data::Poses | Data::Minds},
     {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects,
         Data::Carried | Data::Poses | Data::Minds | Data::Sounds},
     {"bullets", Phase::Beside, [] { bullets.run(); }, Data::Clock | Data::Objects, Data::Bullets | Data::Poses | Data::Sounds},
     {"level sounds", Phase::Beside, [] { level_sounds.run(); }, Data::Clock | Data::View, Data::Sounds},
+    // After the eyes and the paths: what its scripts change in a live creature is for the questions of the next frame.
+    {"offline life", Phase::Beside, [] { offline_life.run(); }, Data::Clock | Data::Objects, Data::Scripts | Data::Offline},
     {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},
 
     {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},
