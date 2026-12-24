@@ -15,7 +15,6 @@
 #include "script_entity.h"
 #include "PhysicsShellHolder.h"
 #include "helicopter.h"
-#include "holder_custom.h"
 #include "InventoryOwner.h"
 #include "movement_manager.h"
 #include "entity_alive.h"
@@ -222,16 +221,6 @@ CHangingLamp* CScriptGameObject::get_hanging_lamp()
         NODEFAULT;
     }
     return lamp;
-}
-
-CHolderCustom* CScriptGameObject::get_custom_holder()
-{
-    CHolderCustom* holder = smart_cast<CHolderCustom*>(&object());
-    if (!holder)
-    {
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : it is not a holder!");
-    }
-    return holder;
 }
 
 //////////////////////////////////////////////////////////////////////////

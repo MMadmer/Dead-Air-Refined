@@ -9,7 +9,8 @@
 #include "alife_space.h"
 #include "Hit.h"
 #include "PHDestroyable.h"
-#include "Car.h"
+#include "seats/Seat.h"
+#include "xrPhysics/PhysicsShell.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "CameraLook.h"
 #include "CameraFirstEye.h"
@@ -183,9 +184,6 @@ CActor::CActor() : CEntityAlive()
     m_fFeelGrenadeRadius = 10.0f;
     m_fFeelGrenadeTime = 1.0f;
 
-    m_holder = nullptr;
-    m_holderID = u16(-1);
-
 #ifdef DEBUG
     Device.overlays.Add(this, CRenderDevice::OverlayMarks);
 #endif
@@ -194,7 +192,6 @@ CActor::CActor() : CEntityAlive()
     inventory().SetBeltUseful(true);
 
     m_pPersonWeLookingAt = nullptr;
-    m_pVehicleWeLookingAt = nullptr;
     m_pObjectWeLookingAt = nullptr;
     m_bPickupMode = false;
 
@@ -203,9 +200,6 @@ CActor::CActor() : CEntityAlive()
     m_pUsableObject = nullptr;
 
     m_anims = xr_new<SActorMotions>();
-    //Alundaio: Needed for car
-    m_vehicle_anims = xr_new<SActorVehicleAnims>();
-    //-Alundaio
     m_entity_condition = nullptr;
     m_statistic_manager = nullptr;
     //-----------------------------------------------------------------------------------
@@ -250,9 +244,6 @@ CActor::~CActor()
     xr_delete(m_pPhysics_support);
 
     xr_delete(m_anims);
-    //Alundaio: For car
-    xr_delete(m_vehicle_anims);
-    //-Alundaio
 }
 
 void CActor::reinit()
@@ -866,7 +857,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         {
             CPHMovementControl* mc = character_physics_support()->movement();
             if (!m_movement.Rolls() && !fis_zero(mc->gcontact_HealthLost) && (GetWishfulBodyState() & mcJump) &&
-                !m_holder && Level().CurrentEntity() == this)
+                !sitting() && Level().CurrentEntity() == this)
             {
                 const float roll_loss =
                     m_landing_roll.HealthLost(mc->GetContactSpeed(), mc->GetMinCrashSpeed(), mc->GetMaxCrashSpeed());
@@ -912,7 +903,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
 void CActor::FollowBody()
 {
     // Who sits, climbs over, flies through walls or lies dead is placed by something else.
-    if (m_holder || !getEnabled() || !Ready() || !g_Alive() || Level().CurrentEntity() != this || m_movement.Carried())
+    if (sitting() || !getEnabled() || !Ready() || !g_Alive() || Level().CurrentEntity() != this || m_movement.Carried())
         return;
 
     CPHMovementControl* body = character_physics_support()->movement();
@@ -1163,7 +1154,7 @@ void CActor::UpdateCL()
 
     if (g_Alive() && Level().CurrentViewEntity() == this)
     {
-        if (CurrentGameUI() && !CurrentGameUI()->TopInputReceiver() && !m_holder)
+        if (CurrentGameUI() && !CurrentGameUI()->TopInputReceiver() && !sitting())
         {
             const bool allowed = psActorFlags.test(AF_MULTI_ITEM_PICKUP);
 
@@ -1196,8 +1187,7 @@ void CActor::UpdateCL()
             }
         }
     }
-    if (m_holder)
-        m_holder->UpdateEx(currentFOV());
+    sitting().follow();
 
     m_snd_noise -= 0.3f * Device.fTimeDelta;
 
@@ -1396,10 +1386,8 @@ void CActor::shedule_Update(u32 DT)
         }
     }
 
-    if (m_holder || !getEnabled() || !Ready())
+    if (!getEnabled() || !Ready())
     {
-        if (m_holder)
-            m_holder->Control(m_command.Intent());
         m_command.Answered();
         m_sDefaultObjAction = nullptr;
         inherited::shedule_Update(DT);
@@ -1414,19 +1402,24 @@ void CActor::shedule_Update(u32 DT)
     if (Level().CurrentEntity() == this)
     //------------------------------------------------
     {
-        if (m_command.Asked(kL_STRAFE) || m_command.Asked(kR_STRAFE))
-            m_movement.StopSprint();
-        const u32 wish = GetWishfulBodyState();
+        if (sitting())
+            sitting().control(m_command.Intent());
+        else
+        {
+            if (m_command.Asked(kL_STRAFE) || m_command.Asked(kR_STRAFE))
+                m_movement.StopSprint();
+            const u32 wish = GetWishfulBodyState();
 
-        PlanMovement(wish, NET_SavedAccel, NET_Jump, dt);
-        g_cl_Orientate(MovingState(), dt);
-        g_Orientate(MovingState(), dt);
-        RenewLookTurns();
+            PlanMovement(wish, NET_SavedAccel, NET_Jump, dt);
+            g_cl_Orientate(MovingState(), dt);
+            g_Orientate(MovingState(), dt);
+            RenewLookTurns();
 
-        g_Physics(NET_SavedAccel, NET_Jump, dt);
+            g_Physics(NET_SavedAccel, NET_Jump, dt);
 
-        SettleMovement(wish, dt);
-        g_SetAnimation(MovingState());
+            SettleMovement(wish, dt);
+            g_SetAnimation(MovingState());
+        }
 
         // Check for game-contacts
         Fvector C;
@@ -1459,13 +1452,16 @@ void CActor::shedule_Update(u32 DT)
     inherited::shedule_Update(DT);
 
     //эффектор включаемый при ходьбе
-    auto* bobbing = smart_cast<CEffectorBobbing*>(Cameras().GetCamEffector(eCEBobbing));
-    if (!bobbing)
+    if (!sitting())
     {
-        bobbing = xr_new<CEffectorBobbing>();
-        Cameras().AddCamEffector(bobbing);
+        auto* bobbing = smart_cast<CEffectorBobbing*>(Cameras().GetCamEffector(eCEBobbing));
+        if (!bobbing)
+        {
+            bobbing = xr_new<CEffectorBobbing>();
+            Cameras().AddCamEffector(bobbing);
+        }
+        bobbing->SetState(MovingState(), conditions().IsLimping(), IsZoomAimingMode());
     }
-    bobbing->SetState(MovingState(), conditions().IsLimping(), IsZoomAimingMode());
 
     //звук тяжелого дыхания при уталости и хромании
     if (this == Level().CurrentEntity())
@@ -1531,12 +1527,12 @@ void CActor::shedule_Update(u32 DT)
 
     //если в режиме HUD, то сама модель актера не рисуется
     if (!character_physics_support()->IsRemoved())
-        setVisible(!HUDview());
+        setVisible(IsBodySeen());
 
     //что актер видит перед собой
     const collide::rq_result RQ = HUD().GetCurrentRayQuery();
 
-    if (!input_external_handler_installed() && RQ.O && RQ.O->getVisible() && RQ.range < 2.0f)
+    if (!input_external_handler_installed() && !sitting() && RQ.O && RQ.O->getVisible() && RQ.range < 2.0f)
     {
         m_pObjectWeLookingAt = smart_cast<CGameObject*>(RQ.O);
 
@@ -1544,7 +1540,8 @@ void CActor::shedule_Update(u32 DT)
         m_pUsableObject = game_object;
         m_pInvBoxWeLookingAt = {smart_cast<CInventoryBox*>(game_object), game_object};
         m_pPersonWeLookingAt = {game_object->cast_inventory_owner(), game_object};
-        m_pVehicleWeLookingAt = {smart_cast<CHolderCustom*>(game_object), game_object};
+        const Parts::Seats* const seats = game_object->part<Parts::Seats>();
+        const Seat* const freeSeat = seats ? seats->first_free() : nullptr;
         CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(game_object);
         CPhysicsShellHolder* physicsObject = smart_cast<CPhysicsShellHolder*>(game_object);
 
@@ -1607,9 +1604,9 @@ void CActor::shedule_Update(u32 DT)
                     }
                 } // m_pPersonWeLookingAt
             }
-            else if (m_pVehicleWeLookingAt)
+            else if (freeSeat && seats->host().holds_together())
             {
-                m_sDefaultObjAction = m_pVehicleWeLookingAt->m_sUseAction ? m_pVehicleWeLookingAt->m_sUseAction : m_sCarCharacterUseAction;
+                m_sDefaultObjAction = freeSeat->def().hint.size() ? freeSeat->def().hint : m_sCarCharacterUseAction;
             }
             else if (m_pObjectWeLookingAt && m_pObjectWeLookingAt->cast_inventory_item() &&
                 m_pObjectWeLookingAt->cast_inventory_item()->CanTake())
@@ -1628,7 +1625,6 @@ void CActor::shedule_Update(u32 DT)
         m_sDefaultObjAction = nullptr;
         m_pUsableObject = nullptr;
         m_pObjectWeLookingAt = nullptr;
-        m_pVehicleWeLookingAt = nullptr;
         m_pInvBoxWeLookingAt = nullptr;
     }
 
@@ -1740,7 +1736,7 @@ void CActor::renderable_Parts(SceneParts& parts)
 bool CActor::renderable_ShadowGenerate()
 {
     // The hidden first-person body must not leave an orphaned world shadow.
-    if (m_holder || (Level().CurrentViewEntity() == this && HUDview()))
+    if (Level().CurrentViewEntity() == this && !IsBodySeen())
         return FALSE;
 
     return inherited::renderable_ShadowGenerate();

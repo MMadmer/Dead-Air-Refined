@@ -8,6 +8,7 @@
 #include "creature_pose.h"
 #include "script_entity.h"
 #include "ai/perception/eye.h"
+#include "seats/SeatGunner.h"
 #include "xrEngine/Feel_Sound.h"
 #include "xrEngine/Feel_Touch.h"
 #include "Include/xrRender/Kinematics.h"
@@ -188,6 +189,14 @@ public:
 
     // Moves the creature for the frame: where it stands after it is given back. Chooses its animation.
     virtual void UpdatePositionAnimation(Fvector& position);
+    // Something else moves and turns the body: an animation, or the object it sits on.
+    [[nodiscard]] bool body_carried() const { return animation_movement_controlled() || sitting(); }
+
+    [[nodiscard]] bool can_sit() const override;
+    void sat_down(Seat& seat) override;
+    void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
+    void seat_pose_changed(Seat& seat) override;
+    void OnChangeVisual() override;
     virtual CPhysicsShellHolder* cast_physics_shell_holder() { return this; }
     virtual CParticlesPlayer* cast_particles_player() { return this; }
     virtual CCustomMonster* cast_custom_monster() { return this; }
@@ -299,6 +308,19 @@ public:
     virtual void spatial_move();
     virtual Fvector predict_position(const float& time_to_check) const;
     virtual Fvector target_position() const;
+
+private:
+    SeatGunner m_seat_gunner;
+    bool m_seat_may_fire{};
+
+    void turn_with_body();
+    bool seat_target(Fvector& point) const;
+    [[nodiscard]] bool has_free_line(const SeatGun& gun, const Seat& seat) const;
+
+protected:
+    // Its turn and its frame in a seat, in place of what it thinks and walks by on its feet.
+    virtual void think_in_seat();
+    virtual void ride();
 
 protected:
     bool m_update_rotation_on_frame;

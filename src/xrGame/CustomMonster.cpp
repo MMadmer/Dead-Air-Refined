@@ -267,7 +267,9 @@ void CCustomMonster::shedule_Update(u32 DT)
     // here is monster AI call
     m_fTimeUpdateDelta = dt;
     Level().AIStats.Think.Begin();
-    if (GetScriptControl())
+    if (sitting())
+        think_in_seat();
+    else if (GetScriptControl())
         ProcessScripts();
     else
     {
@@ -278,7 +280,7 @@ void CCustomMonster::shedule_Update(u32 DT)
     Level().AIStats.Think.End();
 
     // Look and action streams
-    if (conditions().health() > 0)
+    if (conditions().health() > 0 && !sitting())
     {
         Exec_Action(dt);
         VERIFY(_valid(Position()));
@@ -310,7 +312,7 @@ void CCustomMonster::UpdateCL()
     //    only - the motor pool is 8 slots and the actor always keeps one);
     //  * takes the wind's push on the body (drag equation, see Actor.cpp) - friction hides
     //    it on the ground, an airborne body drifts with the gale.
-    if (g_Alive())
+    if (g_Alive() && !sitting())
     {
         const env::WindFrame& air = env::frame().wind;
         // Same footprint reasoning as the actor (see Actor.cpp): the shader's gaussian makes
@@ -350,7 +352,9 @@ void CCustomMonster::UpdateCL()
     m_dwCurrentTime = Device.dwTimeGlobal;
     m_pose.update(Level().timeServer());
 
-    if (g_Alive())
+    if (sitting())
+        ride();
+    else if (g_Alive())
     {
         Fvector position = Position();
         UpdatePositionAnimation(position);
@@ -446,7 +450,11 @@ Fmatrix CCustomMonster::eye_view()
     return full;
 }
 
-Perception::Watcher::Rays CCustomMonster::eye_rays() { return {memory().visual().transparency_threshold(), CDB::OPT_CULL}; }
+Perception::Watcher::Rays CCustomMonster::eye_rays()
+{
+    const Seat* const seat = sitting().seat();
+    return {memory().visual().transparency_threshold(), CDB::OPT_CULL, seat ? &seat->object() : nullptr};
+}
 
 void CCustomMonster::UpdateCamera()
 {

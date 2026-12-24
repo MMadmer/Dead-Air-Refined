@@ -46,6 +46,7 @@ target_sources(xrGame PRIVATE
     ActorBackpack.h
     ActorInput.cpp
     player/ActorClimb.cpp
+    player/ActorSeat.cpp
     player/CameraClearance.cpp
     player/CameraClearance.h
     player/Gait.cpp
@@ -67,18 +68,28 @@ target_sources(xrGame PRIVATE
     parts/object_parts.cpp
     parts/object_parts.h
     parts/part_kinds.cpp
+    seats/ExitSearch.cpp
+    seats/ExitSearch.h
+    seats/Seat.cpp
+    seats/Seat.h
+    seats/SeatDef.cpp
+    seats/SeatDef.h
+    seats/SeatGunner.cpp
+    seats/SeatGunner.h
+    seats/SeatOccupant.cpp
+    seats/SeatOccupant.h
+    seats/SeatScript.cpp
+    seats/SeatScript.h
     actor_input_handler.cpp
     actor_input_handler.h
     actor_memory.cpp
     actor_memory.h
-    ActorMountedWeapon.cpp
     Actor_Movement.cpp
     Actor_Network.cpp
     actor_script.cpp
     actor_statistic_defs.h
     actor_statistic_mgr.cpp
     actor_statistic_mgr.h
-    ActorVehicle.cpp
     Actor_Weapon.cpp
     AdvancedDetector.cpp
     AdvancedDetector.h
@@ -261,7 +272,7 @@ target_sources(xrGame PRIVATE
     CameraLook.cpp
     CameraLook.h
     CaptureBoneCallback.h
-    CarCameras.cpp
+    CarSeats.cpp
     Car.cpp
     CarDamageParticles.cpp
     CarDamageParticles.h
@@ -315,6 +326,7 @@ target_sources(xrGame PRIVATE
     CustomMonster.h
     CustomMonster_inline.h
     CustomMonster_VCPU.cpp
+    CustomMonsterSeat.cpp
     CustomOutfit_script.cpp
     CustomOutfit.cpp
     CustomOutfit.h
@@ -507,9 +519,6 @@ target_sources(xrGame PRIVATE
     hit_memory_manager_inline.h
     HolderEntityObject.cpp
     HolderEntityObject.h
-    holder_custom.cpp
-    holder_custom.h
-    holder_custom_script.cpp
     HUDCrosshair.cpp
     HUDCrosshair.h
     HudItem.cpp
@@ -1834,6 +1843,7 @@ target_sources(xrGame PRIVATE
     ai/stalker/ai_stalker_impl.h
     ai/stalker/ai_stalker_inline.h
     ai/stalker/ai_stalker_misc.cpp
+    ai/stalker/ai_stalker_seat.cpp
     ai/stalker/ai_stalker_script.cpp
     ai/stalker/ai_stalker_script_entity.cpp
     ai/stalker/ai_stalker_space.h

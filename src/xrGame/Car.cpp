@@ -11,8 +11,6 @@
 
 #include "PHDestroyable.h"
 
-#include "CameraLook.h"
-#include "CameraFirstEye.h"
 #include "Actor.h"
 #include "ActorEffector.h"
 #include <cmath>
@@ -31,24 +29,11 @@
 #include "xrPhysics/IPHWorld.h"
 BONE_P_MAP CCar::bone_map = BONE_P_MAP();
 
-CCar::CCar()
+CCar::CCar() : SeatHost(*part<Parts::Seats>())
 {
     m_memory = nullptr;
     m_driver_anim_type = 0;
     m_bone_steer = BI_NONE;
-    active_camera = nullptr;
-    camera[ectFirst] = xr_new<CCameraFirstEye>(this, CCameraBase::flRelativeLink | CCameraBase::flPositionRigid);
-    camera[ectFirst]->tag = ectFirst;
-    camera[ectFirst]->Load("car_firsteye_cam");
-
-    camera[ectChase] = xr_new<CCameraLook>(this, CCameraBase::flRelativeLink);
-    camera[ectChase]->tag = ectChase;
-    camera[ectChase]->Load("car_look_cam");
-
-    camera[ectFree] = xr_new<CCameraLook>(this);
-    camera[ectFree]->tag = ectFree;
-    camera[ectFree]->Load("car_free_cam");
-    OnCameraChange(ectFirst);
 
     m_repairing = false;
 
@@ -90,9 +75,6 @@ CCar::CCar()
 
 CCar::~CCar()
 {
-    xr_delete(camera[0]);
-    xr_delete(camera[1]);
-    xr_delete(camera[2]);
     xr_delete(m_car_sound);
     ClearExhausts();
     xr_delete(inventory);
@@ -213,7 +195,6 @@ void CCar::net_Destroy()
         m_pPhysicsShell->ZeroCallbacks();
         xr_delete(m_pPhysicsShell);
     }
-    CHolderCustom::detach_Actor();
     inventory->Clear();
     ClearExhausts();
     m_wheels_map.clear();
@@ -338,22 +319,12 @@ void CCar::shedule_Update(u32 dt)
 #endif
 }
 
-void CCar::UpdateEx(float fov)
+bool CCar::AlwaysTheCrow() { return (m_car_weapon && m_car_weapon->IsActive()); }
+void CCar::UpdateCL()
 {
 #ifdef DEBUG
     DbgUbdateCl();
 #endif
-
-    if (OwnerActor() && OwnerActor()->IsMyCamera())
-    {
-        cam_Update(Device.fTimeDelta, fov);
-        OwnerActor()->see_through(*Camera());
-    }
-}
-
-bool CCar::AlwaysTheCrow() { return (m_car_weapon && m_car_weapon->IsActive()); }
-void CCar::UpdateCL()
-{
     VisualUpdate();
     inherited::UpdateCL();
     CExplosive::UpdateCL();
@@ -365,9 +336,7 @@ void CCar::UpdateCL()
                 m_car_weapon->ViewCameraPos(), m_car_weapon->ViewCameraDir(), m_car_weapon->ViewCameraNorm());
     }
     ASCUpdate();
-    if (Owner())
-        return;
-    if (GetScriptControl())
+    if (GetScriptControl() && !occupant(SeatRole::Driver))
         ProcessScripts();
 }
 
@@ -383,14 +352,6 @@ void CCar::VisualUpdate()
     V.set(lin_vel);
 
     m_car_sound->Update();
-    if (Owner())
-    {
-        if (m_pPhysicsShell->isEnabled())
-        {
-            Owner()->XFORM().mul_43(XFORM(), m_driver_place);
-        }
-    }
-
     UpdateExhausts();
 }
 
@@ -488,52 +449,6 @@ void CCar::ApplyDamage(u16 level)
     case 3: m_fuel = 0.f;
     }
 }
-void CCar::detach_Actor()
-{
-    if (!Owner())
-        return;
-    Owner()->setVisible(true);
-    CHolderCustom::detach_Actor();
-    PPhysicsShell()->remove_ObjectContactCallback(ActorObstacleCallback);
-    NeutralDrive();
-    Unclutch();
-    ResetKeys();
-    m_current_rpm = m_min_rpm;
-    /// Break();
-    HandBreak();
-    processing_deactivate();
-#ifdef DEBUG
-    DBgClearPlots();
-#endif
-}
-
-bool CCar::attach_Actor(CGameObject* actor)
-{
-    if (Owner() || CPHDestroyable::Destroyed())
-        return false;
-    CHolderCustom::attach_Actor(actor);
-
-    IKinematics* K = smart_cast<IKinematics*>(Visual());
-    CInifile* ini = K->LL_UserData();
-    int id;
-    if (ini->line_exist("car_definition", "driver_place"))
-        id = K->LL_BoneID(ini->r_string("car_definition", "driver_place"));
-    else
-    {
-        Owner()->setVisible(false);
-        id = K->LL_GetBoneRoot();
-    }
-    CBoneInstance& instance = K->LL_GetBoneInstance(u16(id));
-    m_driver_place = instance.mTransform;
-    OnCameraChange(ectFirst);
-    PPhysicsShell()->Enable();
-    PPhysicsShell()->add_ObjectContactCallback(ActorObstacleCallback);
-    processing_activate();
-    ReleaseHandBreak();
-
-    return true;
-}
-
 bool CCar::is_Door(u16 id, xr_map<u16, SDoor>::iterator& i)
 {
     i = m_doors.find(id);
@@ -560,48 +475,6 @@ bool CCar::is_Door(u16 id)
     return true;
 }
 
-bool CCar::Enter(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos)
-{
-    xr_map<u16, SDoor>::iterator i, e;
-
-    i = m_doors.begin();
-    e = m_doors.end();
-    Fvector enter_pos;
-    enter_pos.add(pos, foot_pos);
-    enter_pos.mul(0.5f);
-    for (; i != e; ++i)
-    {
-        if (i->second.CanEnter(pos, dir, enter_pos))
-            return true;
-    }
-    return false;
-}
-
-void CCar::FindExit()
-{
-    if (!m_doors.empty())
-        m_doors.begin()->second.GetExitPosition(m_exit_position);
-    else
-        m_exit_position.set(Position());
-}
-
-bool CCar::Exit(const Fvector& pos, const Fvector& dir)
-{
-    xr_map<u16, SDoor>::iterator i, e;
-
-    i = m_doors.begin();
-    e = m_doors.end();
-    for (; i != e; ++i)
-    {
-        if (i->second.CanExit(pos, dir))
-        {
-            i->second.GetExitPosition(m_exit_position);
-            return true;
-        }
-    }
-    return false;
-}
-
 void CCar::ParseDefinitions()
 {
     bone_map.clear();
@@ -611,7 +484,6 @@ void CCar::ParseDefinitions()
     CInifile* ini = pKinematics->LL_UserData();
     R_ASSERT2(ini, "Car has no description !!! See ActorEditor Object - UserData");
     CExplosive::Load(ini, "explosion");
-    m_camera_position = ini->r_fvector3("car_definition", "camera_pos");
     ///////////////////////////car definition///////////////////////////////////////////////////
     fill_wheel_vector(ini->r_string("car_definition", "driving_wheels"), m_driving_wheels);
     fill_wheel_vector(ini->r_string("car_definition", "steering_wheels"), m_steering_wheels);
@@ -1239,43 +1111,6 @@ void CCar::ClearExhausts()
         i->Clear();
 }
 
-bool CCar::Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos)
-{
-    xr_map<u16, SDoor>::iterator i;
-
-    if (!Owner())
-    {
-        if (Enter(pos, dir, foot_pos))
-            return true;
-    }
-
-    RQR.r_clear();
-    collide::ray_defs Q(pos, dir, 3.f, CDB::OPT_CULL, collide::rqtObject); // CDB::OPT_ONLYFIRST CDB::OPT_ONLYNEAREST
-    VERIFY(!fis_zero(Q.dir.square_magnitude()));
-    if (g_pGameLevel->ObjectSpace.RayQuery(RQR, CForm, Q))
-    {
-        collide::rq_results& R = RQR;
-        int y = R.r_count();
-        for (int k = 0; k < y; ++k)
-        {
-            collide::rq_result* I = R.r_begin() + k;
-            if (is_Door((u16)I->element, i))
-            {
-                bool front = i->second.IsFront(pos, dir);
-                if ((Owner() && !front) || (!Owner() && front))
-                    i->second.Use();
-                if (i->second.state == SDoor::broken)
-                    break;
-                return false;
-            }
-        }
-    }
-
-    if (Owner())
-        return Exit(pos, dir);
-
-    return false;
-}
 bool CCar::DoorUse(u16 id)
 {
     xr_map<u16, SDoor>::iterator i;
@@ -1524,7 +1359,6 @@ void CCar::PhDataUpdate(float step)
 }
 
 bool CCar::UsedAI_Locations() { return (FALSE); }
-u16 CCar::DriverAnimationType() { return m_driver_anim_type; }
 void CCar::OnAfterExplosion() {}
 void CCar::OnBeforeExplosion() { setEnabled(FALSE); }
 void CCar::CarExplode()
@@ -1538,14 +1372,7 @@ void CCar::CarExplode()
     b_exploded = true;
     CExplosive::GenExplodeEvent(Position(), Fvector().set(0.f, 1.f, 0.f));
 
-    CActor* A = OwnerActor();
-    if (A)
-    {
-        FindExit();
-        A->detach_Vehicle();
-        if (A->g_Alive() <= 0.f)
-            A->character_physics_support()->movement()->DestroyCharacter();
-    }
+    seats().clear();
 
     if (CPHDestroyable::CanDestroy())
         CPHDestroyable::Destroy(ID(), "physic_destroyable_object");
@@ -1634,12 +1461,8 @@ IFactoryObject* CCar::_construct()
 
 u16 CCar::Initiator()
 {
-    if (g_Alive() && Owner())
-    {
-        return Owner()->ID();
-    }
-    else
-        return ID();
+    const CEntityAlive* const driver = occupant(SeatRole::Driver);
+    return g_Alive() && driver ? driver->ID() : ID();
 }
 
 float CCar::RefWheelMaxSpeed() const { return m_max_rpm / m_current_gear_ratio; }
@@ -1690,17 +1513,6 @@ void CCar::Die(IGameObject* who)
 {
     inherited::Die(who);
     CarExplode();
-}
-
-Fvector CCar::ExitVelocity()
-{
-    CPhysicsShell* P = PPhysicsShell();
-    if (!P || !P->isActive())
-        return Fvector().set(0, 0, 0);
-    CPhysicsElement* E = P->get_ElementByStoreOrder(0);
-    Fvector v = ExitPosition();
-    E->GetPointVel(v, v);
-    return v;
 }
 
 /***** added by Ray Twitty (aka Shadows) START *****/

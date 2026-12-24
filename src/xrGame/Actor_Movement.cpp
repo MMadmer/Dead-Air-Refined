@@ -63,7 +63,7 @@ MoveSense CActor::SenseMovement(u32 wish)
     case CPHMovementControl::peInAir: sense.support = SupportKind::None; break;
     }
     sense.alive = g_Alive();
-    sense.seated = m_holder;
+    sense.seated = bool(sitting());
     sense.bodiless = psActorFlags.test(AF_NO_CLIP);
     sense.wades = depth > water.ankle;
     sense.aims = IsZoomAimingMode();

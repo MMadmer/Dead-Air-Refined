@@ -236,7 +236,8 @@ void key_binding_registrator::script_register(lua_State* luaState)
                 value("kVEHICLE_GEAR_UP",           int(kVEHICLE_GEAR_UP)),
                 value("kVEHICLE_GEAR_DOWN",         int(kVEHICLE_GEAR_DOWN)),
                 value("kVEHICLE_ENGINE",            int(kVEHICLE_ENGINE)),
-                value("kVEHICLE_CAMERA",            int(kVEHICLE_CAMERA))
+                value("kVEHICLE_CAMERA",            int(kVEHICLE_CAMERA)),
+                value("kVEHICLE_NEXT_SEAT",         int(kVEHICLE_NEXT_SEAT))
             ],
 
         class_<KeyBindingRegistrator>("DIK_keys")

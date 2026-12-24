@@ -45,6 +45,7 @@ constexpr SeatKey seat_keys[]{
     {kCROUCH, ControlIntent::GearDown | ControlIntent::Crouch},
     {kSPRINT_TOGGLE, ControlIntent::Sprint},
     {kVEHICLE_CAMERA, ControlIntent::Camera},
+    {kVEHICLE_NEXT_SEAT, ControlIntent::NextSeat},
 };
 
 constexpr EGameActions seat_views[]{kCAM_1, kCAM_2, kCAM_3};

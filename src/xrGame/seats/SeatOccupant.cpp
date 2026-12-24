@@ -1,0 +1,210 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "StdAfx.h"
+#include "seats/SeatOccupant.h"
+
+#include "CharacterPhysicsSupport.h"
+#include "Level.h"
+#include "PHMovementControl.h"
+#include "entity_alive.h"
+#include "player/CameraClearance.h"
+#include "script_game_object.h"
+#include "seats/ExitSearch.h"
+#include "seats/Seat.h"
+#include "xrScriptEngine/script_callback_ex.h"
+
+namespace
+{
+// The room for a body among what stands on the level.
+class RoomForBody final : public ExitRoom
+{
+    static constexpr float skin = 0.02f; // the body may touch what it stands by
+    static constexpr float step = 0.15f; // over a threshold of the ground
+    static constexpr float aside = 0.6f; // so far a body goes out of what it would stand in
+    static constexpr float fall = 3.f; // the ground is looked for so deep under the point
+
+    const CEntityAlive& m_body;
+    Fvector m_half;
+    mutable CameraClearance m_things;
+
+    // The player is no obstacle to a camera, and that is what the clearance was made for.
+    bool meets_player(const Fvector& feet) const
+    {
+        const IGameObject* const player = Level().CurrentEntity();
+        if (!player || player == &m_body)
+            return false;
+        const Fvector between = Fvector(player->Position()).sub(feet);
+        return _sqr(between.x) + _sqr(between.z) < _sqr(m_half.x * 2.f) && _abs(between.y) < m_half.y * 2.f;
+    }
+
+public:
+    RoomForBody(const CEntityAlive& body, const float radius, const float height)
+        : m_body(body), m_half{radius - skin, height * 0.5f - skin, radius - skin}
+    {
+    }
+
+    bool stands(const Fvector& point, Fvector& feet) const override
+    {
+        const Fvector up{0.f, 1.f, 0.f};
+        BoxSweep::Box box{Fvector(point).mad(up, m_half.y + step), {{1.f, 0.f, 0.f}, up, {0.f, 0.f, 1.f}}, m_half};
+
+        const Fvector around = Fvector(m_half).add(aside);
+        Fbox region;
+        region.set(Fvector(box.centre).sub(around), Fvector(box.centre).add(around));
+        region.vMin.y -= fall;
+        m_things.gather(region, &m_body, false);
+
+        const Fvector wanted = box.centre;
+        m_things.get_out(box);
+        if (wanted.distance_to(box.centre) > aside || !m_things.is_free(box))
+            return false;
+        const float share = m_things.free_share(box, {0.f, -fall, 0.f});
+        if (share >= 1.f)
+            return false;
+        feet = box.centre;
+        feet.y -= fall * share + m_half.y;
+        return !meets_player(feet);
+    }
+
+    bool passes(const Fvector& from, const Fvector& to) const override
+    {
+        Fvector way = Fvector(to).sub(from);
+        const float length = way.magnitude();
+        return length < EPS_L ||
+            !Level().ObjectSpace.RayTest(from, way.div(length), length, collide::rqtStatic, nullptr, nullptr);
+    }
+};
+} // namespace
+
+bool SeatOccupant::carries(const CGameObject& object) const
+{
+    for (const CGameObject* under = &object; under;)
+    {
+        if (under == &m_body)
+            return true;
+        const CEntityAlive* const rider = const_cast<CGameObject*>(under)->cast_entity_alive();
+        under = rider && rider->sitting().seat() ? &rider->sitting().seat()->object() : nullptr;
+    }
+    return false;
+}
+
+void SeatOccupant::tell(const GameObject::ECallbackType callback, const CGameObject& object) const
+{
+    if (const auto& listener = m_body.callback(callback))
+        listener(object.lua_game_object());
+}
+
+SeatAnswer SeatOccupant::take(Seat& seat, const SeatManner manner)
+{
+    if (m_seat == &seat)
+        return SeatAnswer::Done;
+    if (m_leaves || seat.occupant() || !seat.host().holds_together() || !m_body.can_sit() || carries(seat.object()) ||
+        manner == SeatManner::Asked && seat.def().lock_enter)
+        return SeatAnswer::Refused;
+
+    const bool goes_over = m_seat && &m_seat->seats() == &seat.seats();
+    if (goes_over)
+        vacate();
+    else if (const SeatAnswer answer = leave(manner); answer != SeatAnswer::Done)
+        return answer;
+
+    m_seat = &seat;
+    seat.m_occupant = &m_body;
+    seat.look_ahead();
+    seat.object().processing_activate();
+    seat.host().seat_taken(seat);
+    m_body.sat_down(seat);
+    if (!goes_over)
+        tell(GameObject::eAttachVehicle, seat.object());
+    return SeatAnswer::Done;
+}
+
+SeatAnswer SeatOccupant::leave(const SeatManner manner, const std::span<const Fvector> exits)
+{
+    if (!m_seat || m_leaves)
+        return SeatAnswer::Done;
+    Seat& seat = *m_seat;
+    if (manner == SeatManner::Asked && seat.def().lock_exit)
+        return SeatAnswer::Refused;
+
+    Fvector feet;
+    if (!find_exit(seat, exits, feet))
+    {
+        if (manner == SeatManner::Asked)
+            return SeatAnswer::NoRoom;
+        feet = m_body.Position();
+    }
+    const Fvector velocity = seat.host().velocity_at(feet);
+
+    // The scripts are told while he answers for the seat still.
+    m_leaves = true;
+    vacate();
+    tell(GameObject::eDetachVehicle, seat.object());
+    m_leaves = false;
+    m_seat = nullptr;
+    m_body.got_up(seat, feet, velocity);
+    return SeatAnswer::Done;
+}
+
+void SeatOccupant::drop()
+{
+    if (m_seat)
+        vacate();
+    m_seat = nullptr;
+}
+
+void SeatOccupant::vacate()
+{
+    m_seat->m_occupant = nullptr;
+    m_order = {};
+    m_seat->host().seat_left(*m_seat, m_body);
+    m_seat->object().processing_deactivate();
+}
+
+bool SeatOccupant::find_exit(const Seat& seat, const std::span<const Fvector> asked, Fvector& feet) const
+{
+    const CGameObject& object = seat.object();
+    const Fbox& body = m_body.character_physics_support()->movement()->Boxes()[0];
+
+    ExitSearch search;
+    search.object = object.XFORM();
+    search.bounds = object.BoundingBox();
+    search.radius = std::max(body.vMax.x - body.vMin.x, body.vMax.z - body.vMin.z) * 0.5f;
+    search.middle = (body.vMax.y - body.vMin.y) * 0.5f;
+    m_body.Center(search.from);
+
+    xr_vector<Fvector> named(asked.begin(), asked.end());
+    for (const Fvector& exit : seat.def().exits)
+        search.object.transform_tiny(named.emplace_back(), exit);
+    // Who stayed where he stood gets up there.
+    if (!seat.def().placed)
+        named.push_back(m_body.Position());
+    search.named = named;
+    return search.find(RoomForBody(m_body, search.radius, search.middle * 2.f), feet);
+}
+
+void SeatOccupant::follow()
+{
+    if (!m_seat)
+        return;
+    // The object may be further down the list of this frame.
+    Level().Objects.SingleUpdate(&m_seat->object());
+    // Its turn may have thrown him off.
+    if (Fmatrix there; m_seat && m_seat->place(there))
+        m_body.XFORM().set(there);
+}
+
+ControlIntent SeatOccupant::take_order()
+{
+    const ControlIntent now = m_order;
+    m_order.pressed = m_order.released = 0;
+    m_order.look = {0.f, 0.f};
+    return now;
+}
+
+void SeatOccupant::control(const ControlIntent& intent) const
+{
+    if (m_seat)
+        m_seat->control(intent);
+}

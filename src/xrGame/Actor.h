@@ -49,8 +49,6 @@ class CBlend;
 class CWeaponList;
 class CEffectorBobbing;
 class CDaScriptCamEffector;
-class CHolderCustom;
-class CCar;
 struct SShootingEffector;
 
 struct SActorAdrenalineSaveState
@@ -68,7 +66,6 @@ class CHudItem;
 class CArtefact;
 
 struct SActorMotions;
-struct SActorVehicleAnims;
 class CActorCondition;
 class SndShockEffector;
 class CActorFollowerMngr;
@@ -115,7 +112,6 @@ public:
     virtual CCharacterPhysicsSupport* character_physics_support() { return m_pPhysics_support; }
     virtual CCharacterPhysicsSupport* character_physics_support() const { return m_pPhysics_support; }
     virtual CPHDestroyable* ph_destroyable();
-    CHolderCustom* Holder() const { return m_holder; }
 public:
     virtual void Load(LPCSTR section);
 
@@ -290,22 +286,27 @@ public:
     static void ForgetAdrenalineSaveState(const CSE_Abstract& serverObject);
     void ConsumeAdrenalineSaveState(u16 objectId);
 public:
-    void detach_Vehicle();
-    void steer_Vehicle(float angle);
-    void attach_Vehicle(CHolderCustom* vehicle);
-    bool use_HolderEx(CHolderCustom* object, bool bForce);
+    // A seat of an object (player/ActorSeat.cpp).
+    void sat_down(Seat& seat) override;
+    void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
+    void seat_view_changed(Seat& seat) override;
+    void seat_pose_changed(Seat& seat) override;
     virtual bool can_attach(const CInventoryItem* inventory_item) const;
 
 protected:
-    CHolderCustom* m_holder;
-    ObjectWatch m_holder_end; // he is out of it before it goes
-    u16 m_holderID;
-    void set_holder(CHolderCustom* holder);
-    void HolderGone(IGameObject*);
-    bool use_Holder(CHolderCustom* holder);
+    bool m_hands_taken{}; // the seat he is in leaves him no hand for a weapon
 
-    bool use_Vehicle(CHolderCustom* object);
-    void leave_vehicle(CCar* car);
+    // He asks for a seat of the object, or to be let out, looking where he looks.
+    void UseSeats(Parts::Seats& seats);
+    void LeaveSeat();
+    void FinishHandsState();
+    void TakeHands(bool take);
+    void LookFromSeat(Seat& seat, float fov);
+    void SitOnSaved(IGameObject* object);
+    [[nodiscard]] u16 SavedVehicle() const;
+    // Whether his body is drawn as others see it.
+    [[nodiscard]] bool IsBodySeen() const;
+
     void leave_holder();
     void ActorUse();
     void ActorCarry();
@@ -335,7 +336,6 @@ protected:
 
 public:
     SActorMotions* m_anims;
-    SActorVehicleAnims* m_vehicle_anims;
 
     BlendRef m_current_legs_blend;
     BlendRef m_current_torso_blend;
@@ -351,7 +351,6 @@ public:
     void RenewLookTurns(); // after whatever changes where the actor looks
 
     virtual const SRotation Orientation() const { return r_torso; };
-    void LookFromHolder(float yaw, float pitch);
     void g_SetAnimation(u32 mstate_rl);
     void g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso, MotionID& legs);
 
@@ -413,7 +412,6 @@ protected:
     ObjectRef<CGameObject> m_pUsableObject;
     // Person we're looking at
     ObjectRef<CInventoryOwner> m_pPersonWeLookingAt;
-    ObjectRef<CHolderCustom> m_pVehicleWeLookingAt;
     ObjectRef<CGameObject> m_pObjectWeLookingAt;
     ObjectRef<CInventoryBox> m_pInvBoxWeLookingAt;
 
@@ -817,7 +815,7 @@ public:
     }
 
 private:
-    ALife::_OBJECT_ID m_holder_id;
+    ALife::_OBJECT_ID m_saved_vehicle;
 
 public:
     virtual bool register_schedule() const { return false; }

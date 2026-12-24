@@ -97,7 +97,6 @@ class CScriptIniFile;
 class CPhysicsShell;
 class CHelicopter;
 class CHangingLamp;
-class CHolderCustom;
 struct ScriptCallbackInfo;
 struct STasks;
 class CCar;
@@ -672,8 +671,6 @@ public:
     CCar* get_car();
     // LAMP
     CHangingLamp* get_hanging_lamp();
-    CHolderCustom* get_custom_holder();
-    CHolderCustom* get_current_holder(); // actor only
 
     void start_particles(LPCSTR pname, LPCSTR bone);
     void stop_particles(LPCSTR pname, LPCSTR bone);
@@ -933,9 +930,6 @@ public:
     void MissileSetDestroyTime(u32 time);
 
     //Car
-    CScriptGameObject* GetAttachedVehicle();
-    void AttachVehicle(CScriptGameObject* veh, bool bForce = false);
-    void DetachVehicle(bool bForce = false);
 
     //Any class that is derived from CHudItem
     u32 PlayHudMotion(pcstr M, bool mixIn, u32 state);

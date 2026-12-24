@@ -23,7 +23,7 @@
 
 #include "ai_space.h"
 
-#include "holder_custom.h"
+#include "seats/Seat.h"
 #include "game_cl_base.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
@@ -434,10 +434,10 @@ void CGamePersistent::OnFrame()
                 CCameraBase* C = nullptr;
                 if (g_actor)
                 {
-                    if (!Actor()->Holder())
-                        C = Actor()->cam_Active();
+                    if (const Seat* const seat = Actor()->sitting().seat())
+                        C = &seat->camera();
                     else
-                        C = Actor()->Holder()->Camera();
+                        C = Actor()->cam_Active();
 
                     Actor()->see_through(*C);
 

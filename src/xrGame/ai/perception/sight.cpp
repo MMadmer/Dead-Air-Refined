@@ -72,9 +72,9 @@ float through_things(const Sight::World& world, const IGameObject* owner, const 
     ScratchVector<ISpatial*> met(scratch);
     thread_local collide::rq_results hits;
 
-    const auto form_of = [owner, target](ISpatial* thing, IGameObject*& object) -> ICollisionForm* {
+    const auto form_of = [owner, target, &rays](ISpatial* thing, IGameObject*& object) -> ICollisionForm* {
         object = thing->dcast_GameObject();
-        if (!object || object == owner || object == target)
+        if (!object || object == owner || object == target || object == rays.carrier)
             return nullptr;
         ICollisionForm* form = object->GetCForm();
         return form && form->Type() == cftObject ? form : nullptr;

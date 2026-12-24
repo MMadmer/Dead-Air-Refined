@@ -334,14 +334,15 @@ void CBaseMonster::UpdateCL()
 
     inherited::UpdateCL();
 
-    if (g_Alive())
+    if (g_Alive() && !sitting())
     {
         CStepManager::update(false);
 
         update_pos_by_grouping_behaviour();
     }
 
-    control().update_frame();
+    if (!sitting())
+        control().update_frame();
 
     m_pPhysics_support->in_UpdateCL();
 }
@@ -371,7 +372,8 @@ void CBaseMonster::shedule_Update(u32 dt)
     m_base_aura.update_schedule();
     m_radiation_aura.update_schedule();
 
-    control().update_schedule();
+    if (!sitting())
+        control().update_schedule();
 
     Morale.update_schedule(dt);
 
@@ -382,6 +384,13 @@ void CBaseMonster::shedule_Update(u32 dt)
 #ifdef DEBUG
     show_debug_info();
 #endif
+}
+
+void CBaseMonster::got_up(Seat& seat, const Fvector& feet, const Fvector& velocity)
+{
+    inherited::got_up(seat, feet, velocity);
+    // The motions it had before it sat down go on.
+    control().animation().restart();
 }
 
 //////////////////////////////////////////////////////////////////////

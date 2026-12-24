@@ -1106,6 +1106,7 @@ particle = anomaly\discharge
 | `discharge` | A hit with an impulse over the threshold does not push it: it answers with an effect. Glows where it appeared until somebody takes it. | `impulse_threshold` (10), `particle`, `spawn_particle` (`anomaly\galantine`) |
 | `leaping` | Such a hit, with somebody alive around, charges it: it leaps at one after another until the energy is spent, and nobody picks it up meanwhile. | `impulse_threshold` (10), `radius` (metres, 10), `strike_impulse` (15: the push of a leap and what it costs), `energy_max` (1500), `energy_decrease_speed` (a second, 1.1), `particle` |
 | `fragile` | Breaks to pieces of a hit of more than 0.1 and is gone. | `break_particles`, `break_sound` |
+| `seats` | Can be sat on, by the player and by an NPC. | below, "Seats" |
 
 - The keys stand in the object's own section, under the names they have always had there, and each may be
   left out. Two parts that read one key read the same line.
@@ -1118,6 +1119,84 @@ particle = anomaly\discharge
 
 A game that does this states `object-parts` in its version resources' `EngineAbilities`; an older one
 passes the key by.
+
+### Seats
+
+A seat is no privilege of a car. `object_parts = seats` lets the player and any NPC sit on any object of the
+level - a cart, an aircraft, a creature -; a car, a turret (`WP_STMGN`) and a holder object (`O_HLDR_S`) have the part
+without the key. An object has as many seats as it lists, each with a section of its own; without the list it has one,
+described by the object's own section:
+
+```ini
+[my_truck]:vehicle_kamaz
+seats = my_truck_driver, my_truck_mate, my_truck_gunner
+
+[my_truck_driver]                       ; what is not said is what the class and the model say
+
+[my_truck_mate]
+seat_bone = bone_cabin
+seat_offset = 0.7, 0.4, 0.1
+seat_pose = sit_idle_0, idle_0
+camera_first = car_firsteye_cam
+
+[my_truck_gunner]
+seat_role = gunner
+seat_offset = 0, 1.6, -1.2
+exit_points = 0, 0, -4
+```
+
+| Key | What it says |
+|---|---|
+| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. |
+| `seat_bone`, `seat_offset`, `seat_angle` | Where he sits: a bone of the model (left out: its origin), metres from it, and the heading, the pitch and the bank in degrees. Without any of the three he stays where he stands, as a turret's gunner does. |
+| `seat_shown` | `on`: the one who sits is seen from the outside. |
+| `seat_pose`, `seat_pose_left`, `seat_pose_right` | Motions of his body, a list each: the first one his model has is played, the other two while the controls are turned to that side. |
+| `allow_weapon` | `on`: his hands stay free for what they carry; otherwise it is put away. |
+| `lock_enter`, `lock_exit` | `on`: he does not get in, or out, until a script says so. |
+| `use_action_hint` | A string id: what the player is told when he looks at the object. |
+| `camera_first`, `camera_chase`, `camera_free` | The sections of the views: through his eyes, from behind the object, around it. A view that is not named is not offered; the first one is `actor_firsteye_cam` when nobody names it. |
+| `camera_bone`, `camera_pos`, `camera_angle` | The point the views are made around, in the frame of a bone or of the object, and a turn of the first view in radians. |
+| `exit_points` | Where he gets out: points in the frame of the object, three numbers each, the best first. `exit_pos` is one point, tried before them. |
+
+- **Getting in.** The player uses the object and takes the empty seat he looks at. In a seat, `vehicle_next_seat` (X, LB
+  of a gamepad) moves him to the next empty one and `vehicle_camera` to the next view.
+- **Getting out.** The points the seat names are tried first, then the places beside the object, his own side before the
+  others, then the top of it. A point counts when his body has room there, there is ground within three metres under it
+  and no wall between him and it. With no such point he stays in the seat, and the player is told so. An object that is
+  destroyed, or a creature that dies, lets everybody out wherever that is.
+- **An NPC in a seat** does not think of a walk: he sits, his own weapon put away whatever `allow_weapon` says, looks at
+  an enemy before him and does what the script orders. In a gunner's seat he turns the weapon to his enemy, or to where
+  he saw him last, and fires in bursts while he sees him and nobody he would not shoot at stands in the line. His model
+  needs a motion of `seat_pose`; without one a person stands idle in the seat and a creature keeps the motion it had. Who
+  is wounded, stands in a smart cover or is moved by an animation does not sit down. The seat of an NPC who has left the
+  level is his again when he comes back within four metres of it.
+- Who sits where is kept in the extension save (SAVE_COMPATIBILITY.md, component 3).
+
+Scripts:
+
+| Function of `game_object` | What it does |
+|---|---|
+| `attach_vehicle(object, force)`, `detach_vehicle(force)` | Into the first empty seat, the driver's before the others; out of the seat. Of anybody alive, not of the player alone. |
+| `take_seat(object, index, force)` | Into this seat; the first is 0. True when he sits in it. |
+| `leave_seat(force)` | Out of the seat. True when he is out. |
+| `seat_index()` | The number of the seat he is in, -1 when in none. |
+| `get_attached_vehicle()`, `get_current_holder()` | The object he sits on, and its `holder`. |
+| `seat_count()`, `seat_occupant(index)` | Of the object: how many seats it has, and who is in one (nil: nobody). |
+| `order_seat(order)` | What an NPC does in his seat until he is told otherwise. |
+
+`force` passes the locks; a script never asks for room. The callbacks are `callback.attach_vehicle` and
+`callback.detach_vehicle` of the one who sits. An order is a `seat_order`:
+
+```lua
+local order = seat_order()
+order.throttle = 1                      -- also brake, steer (-1 left, 1 right), lift, pitch, roll
+order:press(seat_order.engine)          -- once: engine, lights, gear_up, gear_down, next_seat
+order:hold(seat_order.fire)             -- until order:let_go(seat_order.fire): fire, handbrake
+npc:order_seat(order)
+```
+
+A game that does this states `seats` in its version resources' `EngineAbilities`; an older one has the seats of
+cars, turrets and holder objects alone, one each, for the player.
 
 ### A module's traders, loot and recipes
 
@@ -4526,8 +4605,8 @@ A gamepad works in the whole game without a word from a module. What a module ma
 
 **Actions.** Every action has a key, an alternative and a button of the gamepad (`bind`, `bind_sec`, `bind_gpad <action>
 <button>`; Options -> Controls lists all three). A button may have another action in another context: `key_bindings_context`
-holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he drives;
-`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE`, `_CAMERA`). Scripts get the plain action's keyboard key
+holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he sits in a seat;
+`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE` of the driver, `_CAMERA`, `_NEXT_SEAT` of everybody). Scripts get the plain action's keyboard key
 in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well. A button is down for
 the action it was pressed for until it is released, whatever the player does meanwhile. In a vehicle the left stick
 steers, and the triggers are the pedals.
