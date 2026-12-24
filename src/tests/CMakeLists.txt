@@ -35,6 +35,7 @@ else()
         kernel_tests.cpp
         layers_tests.cpp
         limbs_tests.cpp
+        log_tests.cpp
         luadata_tests.cpp
         modules_tests.cpp
         mover_tests.cpp

@@ -1813,7 +1813,7 @@ bool InitUploader::TakeFinishedPages()
 {
     const u64 done = m_timeline.Completed(m_device->vk);
     return std::erase_if(m_pagesInFlight, [&](UploadPage* page) {
-        if (page->frame > done)
+        if (page->writers || page->frame > done)
             return false;
         if (page->dedicated || m_freePages.size() >= kMaxFreeInitPages)
             DestroyPage(m_device, page);
@@ -1857,9 +1857,9 @@ VkCommandBuffer InitUploader::Recording()
     return m_cmd;
 }
 
-UploadAlloc InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
+InitUploader::Room InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
 {
-    UploadAlloc out{};
+    Room out;
     alignment = (std::max)(alignment, VkDeviceSize(16));
     if (size > kInitUploadPageSize)
     {
@@ -1873,6 +1873,8 @@ UploadAlloc InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
         out.buffer = page->buffer;
         out.cpu = page->memory.cpu;
         out.size = size;
+        out.page = page;
+        ++page->writers;
         return out;
     }
     VkDeviceSize start = m_page ? AlignUp(m_pageOffset, alignment) : 0;
@@ -1903,26 +1905,48 @@ UploadAlloc InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
     out.offset = start;
     out.cpu = m_page->memory.cpu + start;
     out.size = size;
+    out.page = m_page;
+    ++m_page->writers;
     m_pageOffset = start + size;
     return out;
+}
+
+void InitUploader::Written(const Room& room)
+{
+    // (A submission may have gone since the room was taken: the one that reads it is the next.)
+    room.page->frame = m_timeline.NextValue();
+    --room.page->writers;
 }
 
 void InitUploader::UploadBuffer(VkBuffer dst, VkDeviceSize dstOffset, const void* data, VkDeviceSize size)
 {
     if (!dst || !data || !size)
         return;
+    const auto dropped = [] {
+        static constexpr char kFormat[] = "! creation-time buffer upload dropped (out of memory)";
+        LogOnce(kFormat, kFormat);
+    };
+    Room staging;
+    {
+        std::lock_guard lock(m_lock);
+        staging = Staging(size, 16);
+    }
+    if (!staging.cpu)
+    {
+        dropped();
+        return;
+    }
+    std::memcpy(staging.cpu, data, size_t(size));
     bool flush = false;
     {
         std::lock_guard lock(m_lock);
-        const UploadAlloc staging = Staging(size, 16);
-        VkCommandBuffer cmd = staging.cpu ? Recording() : VK_NULL_HANDLE;
+        Written(staging);
+        VkCommandBuffer cmd = Recording();
         if (!cmd)
         {
-            static constexpr char kFormat[] = "! creation-time buffer upload dropped (out of memory)";
-            LogOnce(kFormat, kFormat);
+            dropped();
             return;
         }
-        std::memcpy(staging.cpu, data, size_t(size));
         VkBufferCopy region{staging.offset, dstOffset, size};
         g_vk.vkCmdCopyBuffer(cmd, staging.buffer, dst, 1, &region);
         m_pendingBytes += size;
@@ -1973,9 +1997,73 @@ void InitUploader::UploadTexture(Resource& texture, u32 firstSubresource, u32 co
     const FormatInfo& fmt = Format(texture.format);
     const u32 blockWidth = fmt.blockWidth;
     const u32 blockBytes = fmt.blockBytes ? fmt.blockBytes : 4;
+    struct Part
+    {
+        Room room;
+        VkBufferImageCopy region;
+        const u8* from;
+        VkDeviceSize fromRow, fromSlice;
+        VkDeviceSize row, slice;
+        u32 rows;
+    };
+    std::vector<Part> parts;
+    parts.reserve(count);
+    {
+        std::lock_guard lock(m_lock);
+        for (u32 i = 0; i < count; ++i)
+        {
+            const gvk::SubresourceData& sub = data[i];
+            if (!sub.pSysMem)
+                continue;
+            const u32 index = firstSubresource + i;
+            const u32 mip = index % texture.mipLevels;
+            const u32 layer = index / texture.mipLevels;
+            const u32 w = (std::max)(1u, texture.width >> mip);
+            const u32 h = (std::max)(1u, texture.height >> mip);
+            const u32 d = (std::max)(1u, texture.depth >> mip);
+            Part part{};
+            part.rows = (h + blockWidth - 1) / blockWidth;
+            part.row = VkDeviceSize((w + blockWidth - 1) / blockWidth) * blockBytes;
+            part.slice = part.row * part.rows;
+            part.from = static_cast<const u8*>(sub.pSysMem);
+            part.fromRow = sub.SysMemPitch ? sub.SysMemPitch : part.row;
+            part.fromSlice = sub.SysMemSlicePitch ? sub.SysMemSlicePitch : part.fromRow * part.rows;
+            // Offsets must be multiples of the texel block size and of 4.
+            part.room = Staging(part.slice * d, std::lcm(VkDeviceSize(blockBytes), VkDeviceSize(16)));
+            if (!part.room.cpu)
+            {
+                static constexpr char kFormat[] = "! creation-time texture upload dropped (out of memory)";
+                LogOnce(kFormat, kFormat);
+                continue;
+            }
+            part.region.bufferOffset = part.room.offset;
+            // Depth/stencil images take creation data for the depth aspect only (Direct3D 11 allows no more).
+            part.region.imageSubresource = {fmt.depth ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : texture.aspect, mip,
+                texture.dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 0u : layer, 1};
+            part.region.imageExtent = {w, h, d};
+            parts.push_back(part);
+        }
+    }
+    for (const Part& part : parts)
+    {
+        for (u32 z = 0; z < part.region.imageExtent.depth; ++z)
+        {
+            const u8* const from = part.from + part.fromSlice * z;
+            u8* const to = part.room.cpu + part.slice * z;
+            if (part.fromRow == part.row)
+            {
+                std::memcpy(to, from, size_t(part.slice));
+                continue;
+            }
+            for (u32 y = 0; y < part.rows; ++y)
+                std::memcpy(to + part.row * y, from + part.fromRow * y, size_t(part.row));
+        }
+    }
     bool flush = false;
     {
         std::lock_guard lock(m_lock);
+        for (const Part& part : parts)
+            Written(part.room);
         VkCommandBuffer cmd = Recording();
         if (!cmd)
             return;
@@ -1995,7 +2083,7 @@ void InitUploader::UploadTexture(Resource& texture, u32 firstSubresource, u32 co
         g_vk.vkCmdPipelineBarrier2(cmd, &dep);
 
         std::vector<VkBufferImageCopy> regions;
-        regions.reserve(count);
+        regions.reserve(parts.size());
         VkBuffer lastBuffer = VK_NULL_HANDLE;
         auto flushRegions = [&] {
             if (!regions.empty())
@@ -2003,60 +2091,15 @@ void InitUploader::UploadTexture(Resource& texture, u32 firstSubresource, u32 co
                     u32(regions.size()), regions.data());
             regions.clear();
         };
-        for (u32 i = 0; i < count; ++i)
+        for (const Part& part : parts)
         {
-            const gvk::SubresourceData& sub = data[i];
-            if (!sub.pSysMem)
-                continue;
-            const u32 index = firstSubresource + i;
-            const u32 mip = index % texture.mipLevels;
-            const u32 layer = index / texture.mipLevels;
-            const u32 w = (std::max)(1u, texture.width >> mip);
-            const u32 h = (std::max)(1u, texture.height >> mip);
-            const u32 d = (std::max)(1u, texture.depth >> mip);
-            const u32 blocksX = (w + blockWidth - 1) / blockWidth;
-            const u32 blocksY = (h + blockWidth - 1) / blockWidth;
-            const VkDeviceSize rowBytes = VkDeviceSize(blocksX) * blockBytes;
-            const VkDeviceSize sliceBytes = rowBytes * blocksY;
-            const VkDeviceSize total = sliceBytes * d;
-            // Offsets must be multiples of the texel block size and of 4.
-            const VkDeviceSize align = std::lcm(VkDeviceSize(blockBytes), VkDeviceSize(16));
-            const UploadAlloc staging = Staging(total, align);
-            if (!staging.cpu)
-            {
-                static constexpr char kFormat[] = "! creation-time texture upload dropped (out of memory)";
-                LogOnce(kFormat, kFormat);
-                continue;
-            }
-            const u8* src = static_cast<const u8*>(sub.pSysMem);
-            const VkDeviceSize srcRow = sub.SysMemPitch ? sub.SysMemPitch : rowBytes;
-            const VkDeviceSize srcSlice = sub.SysMemSlicePitch ? sub.SysMemSlicePitch : srcRow * blocksY;
-            for (u32 z = 0; z < d; ++z)
-            {
-                const u8* slice = src + srcSlice * z;
-                u8* out = staging.cpu + sliceBytes * z;
-                if (srcRow == rowBytes)
-                    std::memcpy(out, slice, size_t(sliceBytes));
-                else
-                {
-                    for (u32 y = 0; y < blocksY; ++y)
-                        std::memcpy(out + rowBytes * y, slice + srcRow * y, size_t(rowBytes));
-                }
-            }
-            if (staging.buffer != lastBuffer)
+            if (part.room.buffer != lastBuffer)
             {
                 flushRegions();
-                lastBuffer = staging.buffer;
+                lastBuffer = part.room.buffer;
             }
-            VkBufferImageCopy& region = regions.emplace_back();
-            region.bufferOffset = staging.offset;
-            region.bufferRowLength = 0;
-            region.bufferImageHeight = 0;
-            // Depth/stencil images take creation data for the depth aspect only (Direct3D 11 allows no more).
-            region.imageSubresource = {fmt.depth ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : texture.aspect, mip,
-                texture.dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 0u : layer, 1};
-            region.imageExtent = {w, h, d};
-            m_pendingBytes += total;
+            regions.push_back(part.region);
+            m_pendingBytes += part.room.size;
         }
         flushRegions();
 

@@ -10,6 +10,7 @@
 #include "Layers/Vulkan/Render/dxDebugRender.h"
 #include "Layers/Vulkan/Render/DrawUtilities.h"
 
+#include "Include/xrAPI/xrAPI.h"
 #include "Include/xrRender/xrRender.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/Debug/CrashReport.h"

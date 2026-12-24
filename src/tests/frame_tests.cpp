@@ -342,7 +342,7 @@ struct Sharer
 
     void work()
     {
-        WorkQueue::ForEachPart(threads.size(), [this](const size_t index) {
+        WorkQueue::ForEachPart("test", threads.size(), [this](const size_t index) {
             threads[index] = std::this_thread::get_id();
             std::lock_guard guard(lock);
             order.push_back(index);

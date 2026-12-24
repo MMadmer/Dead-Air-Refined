@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-#include "xrCore/Animation/BoneSet.h"
+#include "xrCore/BoneSet.h"
 #include "xrCore/Animation/ClipSet.h"
 
 // What a part of a skeleton is shown in when another motion takes the part over. Every joint goes on the way it went, slower

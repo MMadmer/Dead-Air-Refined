@@ -9,7 +9,6 @@ target_sources_grouped(
     Animation/Bone.cpp
     Animation/Bone.hpp
     Animation/BoneEditor.cpp
-    Animation/BoneSet.h
     Animation/BoneTree.cpp
     Animation/BoneTree.h
     Animation/ClipSet.cpp
@@ -34,6 +33,8 @@ target_sources_grouped(
     Animation/PoseLayers.h
     Animation/PosePhase.cpp
     Animation/PosePhase.h
+    Animation/PostProcess.cpp
+    Animation/PostProcess.hpp
     Animation/SkeletonMotions.cpp
     Animation/SkeletonMotions.hpp
 )
@@ -175,8 +176,10 @@ target_sources_grouped(
     TARGET xrCore
     NAME "FMesh"
     FILES
+    BoneSet.h
     FMesh.cpp
     FMesh.hpp
+    MotionFlags.h
 )
 
 target_sources_grouped(
@@ -201,6 +204,8 @@ target_sources_grouped(
     log.h
     NET_utils.cpp
     net_utils.h
+    ReadAhead.cpp
+    ReadAhead.h
     SettingsFile.cpp
     SettingsFile.h
     xr_ini.cpp
@@ -455,8 +460,6 @@ target_sources_grouped(
     TARGET xrCore
     NAME "PostProcess"
     FILES
-    PostProcess/PostProcess.cpp
-    PostProcess/PostProcess.hpp
     PostProcess/PPInfo.cpp
     PostProcess/PPInfo.hpp
 )

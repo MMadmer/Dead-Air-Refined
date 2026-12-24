@@ -1045,6 +1045,28 @@ size_t CLocatorAPI::file_list(FS_FileSet& dest, pcstr path, u32 flags /*= FS_Lis
     return dest.size();
 }
 
+CLocatorAPI::Place CLocatorAPI::place_of(const file& desc) const
+{
+    if (desc.vfs == VFS_STANDARD_FILE)
+    {
+        // A file of a module's overlay lies in the module's folder and not at the path it is known by.
+        const pcstr of_module = XMS::ResolvePhysical(desc.name);
+        return {.on_disk = of_module ? of_module : desc.name};
+    }
+    const archive& A = m_archives[desc.vfs];
+    if (desc.ptr > A.file.size() || desc.size_compressed > A.file.size() - desc.ptr)
+        return {};
+    return {.archived = {A.file.data() + desc.ptr, desc.size_compressed}, .packed = desc.size_real != desc.size_compressed};
+}
+
+CLocatorAPI::Place CLocatorAPI::place_of(pcstr name) const
+{
+    string_path known;
+    xr_strcpy(known, name);
+    const file* const desc = m_files->find(xr_strlwr(known));
+    return desc ? place_of(*desc) : Place{.on_disk = name};
+}
+
 IReader* CLocatorAPI::file_from_disk(pcstr fname, const file& desc)
 {
     if (desc.size_real < 16 * 1024)
@@ -1055,14 +1077,14 @@ IReader* CLocatorAPI::file_from_disk(pcstr fname, const file& desc)
 IReader* CLocatorAPI::file_from_archive(pcstr fname, const file& desc)
 {
     const archive& A = m_archives[desc.vfs];
-    if (desc.ptr > A.file.size() || desc.size_compressed > A.file.size() - desc.ptr)
+    const Place place = place_of(desc);
+    const u8* const source = place.archived.data();
+    if (!source)
     {
         Msg("! '%s' lies past the end of the archive '%s'", fname, A.path.c_str());
         return nullptr;
     }
-
-    const u8* const source = A.file.data() + desc.ptr;
-    if (desc.size_real == desc.size_compressed)
+    if (!place.packed)
         return xr_new<IReader>(const_cast<u8*>(source), desc.size_real);
 
     // No byte of a packed file stands for more than this.
@@ -1119,10 +1141,7 @@ IReader* CLocatorAPI::r_open(pcstr path, pcstr _fname)
     if (VFS_STANDARD_FILE != desc->vfs)
         return file_from_archive(fname, *desc);
 
-    // XMS overlay entries live under a module folder, not at the registered path
-    if (pcstr xms_phys = XMS::ResolvePhysical(desc->name))
-        xr_strcpy(fname, xms_phys);
-    return file_from_disk(fname, *desc);
+    return file_from_disk(place_of(*desc).on_disk, *desc);
 }
 
 void CLocatorAPI::r_close(IReader*& fs)

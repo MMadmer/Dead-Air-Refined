@@ -11,6 +11,7 @@
 #include "patrol_path_params.h"
 #include "patrol_path_storage.h"
 #include "AISpaceBase.hpp"
+#include "Include/xrAPI/xrAPI.h"
 
 #include "xrScriptEngine/script_engine.hpp"
 

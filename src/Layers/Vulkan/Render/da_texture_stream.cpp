@@ -280,6 +280,14 @@ Assets::Ticket place_request(CTexture* t, Ask ask, u32 level, Assets::Priority p
     t->m_request = made;
     // (A loader that takes it at once waits for the lock.)
     made->ticket = Assets::lane().add(std::make_unique<TextureWork>(std::move(job)), order);
+
+    u32 top = level;
+    if (ask == Ask::Level)
+        top = t->m_askedTop.load(std::memory_order_relaxed);
+    else if (ask == Ask::File && da_texture_streams(t->cName.c_str()))
+        top = std::max({da_texture_tail_top, t->m_askedTop.load(std::memory_order_relaxed),
+            t->m_residentTop.load(std::memory_order_relaxed)});
+    texture_read_ahead(t->cName, top);
     return stale;
 }
 

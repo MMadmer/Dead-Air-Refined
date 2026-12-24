@@ -786,45 +786,9 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
         else
             Msg("! error in model [%s]. Unable to load motion file '%s'.", N, _path);
     };
-    // A file, or all the files of a folder.
-    const auto load_named = [&](string_path& name)
-    {
-        if (!strstr(name, "\\*.omf"))
-        {
-            xr_strcat(name, ".omf");
-            loadOMF(name);
-            return;
-        }
-        FS_FileSet files;
-        FS.file_list(files, "$game_meshes$", FS_ListFiles, name);
-        FS.file_list(files, "$level$", FS_ListFiles, name);
-        for (const FS_File& file : files)
-            loadOMF(file.name.c_str());
-    };
 
     // Load animation
-    string_path named;
-    if (data->find_chunk(OGF_S_MOTION_REFS))
-    {
-        string_path items;
-        data->r_stringZ(items, sizeof(items));
-        const int count = _GetItemCount(items);
-        for (int i = 0; i < count; ++i)
-        {
-            _GetItem(items, i, named);
-            load_named(named);
-        }
-    }
-    else if (data->find_chunk(OGF_S_MOTION_REFS2))
-    {
-        const u32 count = data->r_u32();
-        for (u32 i = 0; i < count && data->elapsed() > 0; ++i)
-        {
-            data->r_stringZ(named, sizeof(named));
-            load_named(named);
-        }
-    }
-    else
+    if (!motion_sets::each_named(*data, loadOMF))
     {
         string_path nm;
         strconcat(sizeof(nm), nm, N, ".ogf");

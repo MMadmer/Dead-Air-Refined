@@ -115,7 +115,8 @@ xr_string text_of(const pcstr path)
 xr_string log_of(const Block& block, const pcstr path)
 {
     const LogEnd& log = block.log;
-    const u64 written = log.written.load(std::memory_order_acquire);
+    const u64 stop = log.written.load(std::memory_order_acquire);
+    const u64 written = stop - log.file_start.load(std::memory_order_acquire);
     std::vector<char> lines(std::size(log.bytes));
     std::memcpy(lines.data(), log.bytes, lines.size());
 
@@ -132,7 +133,7 @@ xr_string log_of(const Block& block, const pcstr path)
     const u64 lacking = std::min(written - file->size, kept);
     if (lacking < written - file->size)
         text += "[log data omitted]\n";
-    for (u64 at = written - lacking; at < written; ++at)
+    for (u64 at = stop - lacking; at < stop; ++at)
         text += lines[static_cast<size_t>(at % lines.size())];
     return std::move(text);
 }

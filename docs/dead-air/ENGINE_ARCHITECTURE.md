@@ -50,6 +50,10 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 | game | `xrServerEntities`, `xrGame` | rules, content, Lua |
 | program | `xr_3da`, `src/tests` | the entry points |
 
+`xrCore/xrCore.h` brings the base and nothing of the engine. Who asks the engine for its renderer, its sound or its scripts
+includes `Include/xrAPI/xrAPI.h`, where `GEnv` names them; `xrEngine/device.h` and `xrSound/Sound.h` do it for theirs.
+`xrCommon`, `Common` and `xrCore` are three folders of one module, and no two of its headers include each other.
+
 The renderer's own layers, bottom to top: device and memory (`Core`), the backend that binds and draws (`Backend`), the
 scene (proxies, instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the
 frame (`Deferred`: the table of passes).
@@ -93,6 +97,8 @@ needs, and that is the only order there is besides the main line's own. `CLevel:
 - A step that fails says so with `give_up`: what has not begun is passed over, and the last step, which comes after everything
   that runs beside the line too, takes the level down. Whoever leaves a loading half way (a disconnect, the end of the program)
   calls `drop` first: it waits for what is under way. `IRender::level_Unload` takes down whatever part of a level there is.
+- The level's own files are read ahead of the steps that take them, from the moment the level is known (ASSETS.md, "Reading
+  ahead").
 - Models of the objects that will stand round the player are announced to the loaders (ASSETS.md) once the level's shaders are
   there, and wait for the first updates of the level.
 - `-load_serial` does the same table on the main line's thread alone, in one order. A level that is wrong only without it has a

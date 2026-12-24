@@ -5,6 +5,7 @@
 
 #include "SoundScene.h"
 
+#include "Include/xrAPI/xrAPI.h"
 #include "Common/LevelStructure.hpp"
 #include "xrCDB/xrCDB.h"
 #include "xrCore/FTimer.h"

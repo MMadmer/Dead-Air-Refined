@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrCore/xr_types.h"
+#include "Include/xrAPI/xrAPI.h"
 #include "Common/world/ObjectHandle.h"
 #include "xrCore/_flags.h"
 #include "xrCore/xr_resource.h"

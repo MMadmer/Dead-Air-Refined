@@ -143,7 +143,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `env` | The weather: the mix of two cycles, sources of wind, the air under a roof and the water are held to their goldens; the sky waits for its pictures. | golden | 12 | `env/weather_mix.txt`, `env/wind_and_water.txt` |
 | `env_bench` | the times of `env` | bench | 1 | - |
 | `events` | The events of the level's objects: what a script writes into an M_EVENT packet is the event the engine posts itself, and what is said is heard in the order it was said. | unit | 7 | - |
-| `files` | The file system: archives and loose files are found as the released engine found them, and a file that is written is whole or the one of before. | golden | 6 | `files/list.txt` |
+| `files` | The file system: archives and loose files are found as the released engine found them, a file that is written is whole or the one of before, and what is read ahead of the loaders is followed from file to file and forgotten when names change. | golden | 8 | `files/list.txt` |
 | `frame` | The frame's schedule (xrEngine/Frame): the systems run by phase in the order of their table, the queues and the call lists hold when what they run changes them. | unit | 11 | - |
 | `fx` | Lights the objects carry: colour tracks keep the author's colours on every frame and are smooth between them, and a fixture shows what it was last told, whatever it was before. Contacts with surfaces: who gets a sound, dust, a mark. Debris: a body comes to rest on its side, stays out of what stands, and gives way to a man by its weight. | unit, gamedata | 18 | - |
 | `hazard` | The detectors' clicks and what an indicator shows, against release 1.6.8. | unit | 3 | - |
@@ -159,6 +159,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `layers` | What stands over the motions of a skeleton, without a skeleton: the order of the layers, their weights, their end. | unit | 4 | - |
 | `limbs` | The legs of anything, without a game: two bones that reach a place, a foot on a slope, a step, a wall and a ceiling, and the way of a foot between the motion and the ground. | unit | 15 | - |
 | `load` | The graph of a level's loading (xrEngine/Load/LoadGraph.h) without a game: the order of the main line, needs and marks, a loading given up or dropped, a table that cannot be run, the report. | unit | 8 | - |
+| `log` | The log: a line said by any thread is once and whole in the file, in the console's part and where the reporter reads it. | unit | 3 | - |
 | `lua` | What saves and scripts take for granted of the Lua runtime: the order in which pairs() walks a table (a script writes a save with one walk and reads it with another) and the bytes of marshal, which the .scoc of a save is made of. | golden, gamedata | 8 | `lua/marshal.txt`, `lua/table_order.txt` |
 | `lua_memory` | LuaJIT is built without LJ_GC64, so every object of a script lives below 2 GB, where archives mapped bottom-up may leave no room. It keeps an arena of its own there (docs/dead-air/DEPENDENCIES.md): here everything else below 2 GB is taken away and the scripts must go on. | unit | 3 | - |
 | `luadata` | The reader of what a module describes (xrCore/XMS/xms_luadata.h): characters, items and the descriptions of textures, sounds and models are read by it. | unit | 4 | - |

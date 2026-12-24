@@ -64,5 +64,11 @@ MemoryUse memory_use_of(const HANDLE process)
 AddressSpace address_space() { return address_space_of(GetCurrentProcess()); }
 MemoryUse memory_use() { return memory_use_of(GetCurrentProcess()); }
 
+size_t available_memory()
+{
+    MEMORYSTATUSEX status{sizeof(status)};
+    return GlobalMemoryStatusEx(&status) ? size_t(status.ullAvailPhys) : 0;
+}
+
 void trim_memory() { SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1)); }
 } // namespace Platform

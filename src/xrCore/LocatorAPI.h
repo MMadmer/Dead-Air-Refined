@@ -134,6 +134,19 @@ public:
 private:
     std::atomic<u32> m_files_added{0};
 
+public:
+    // Where the bytes of a file lie.
+    struct Place
+    {
+        Platform::Bytes archived; // in an archive, whose mapping stays until the file system goes
+        bool packed{}; // and there not as r_open gives them
+        pcstr on_disk{}; // the path of its own file, or none
+    };
+    // Of a file by the name r_open takes; one the file system does not know is looked for on the disk. From any thread.
+    [[nodiscard]] Place place_of(pcstr name) const;
+
+private:
+    [[nodiscard]] Place place_of(const file& desc) const;
     IReader* file_from_disk(pcstr fname, const file& desc);
     IReader* file_from_archive(pcstr fname, const file& desc);
 
