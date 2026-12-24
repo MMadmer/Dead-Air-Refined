@@ -148,10 +148,8 @@ system-type src/Layers/Vulkan/Core/vk_loader.cpp 1
 system-type src/Layers/Vulkan/Core/vk_native.cpp 1
 system-type src/Layers/Vulkan/Core/vk_swapchain.cpp 4
 system-type src/Layers/Vulkan/Core/vk_system.cpp 7
-system-type src/Layers/Vulkan/Deferred/da_ffx_vk.cpp 5
 system-type src/Layers/Vulkan/Deferred/da_streamline.cpp 5
 system-type src/Layers/Vulkan/Deferred/da_texload.cpp 2
-system-type src/Layers/Vulkan/Deferred/da_xess.cpp 3
 system-type src/Layers/Vulkan/Deferred/r4_shaders.cpp 3
 system-type src/Layers/Vulkan/Render/RenderBase.cpp 1
 system-type src/Layers/Vulkan/Render/ShaderResourceTraits.h 6
@@ -163,7 +161,7 @@ system-type src/xrEngine/da_media.cpp 14
 system-type src/xrEngine/device.cpp 3
 system-type src/xrEngine/discord_presence.cpp 8
 system-type src/xrEngine/embedded_resources_management.h 1
-system-type src/xrEngine/grizzly_splash.cpp 3
+system-type src/xrEngine/grizzly_splash.cpp 2
 system-type src/xrEngine/renderer_required.cpp 2
 system-type src/xrEngine/tntQAVI.cpp 4
 system-type src/xrGame/ui/CommunityHtmlCanvas.cpp 3

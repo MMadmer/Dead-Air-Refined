@@ -2,11 +2,12 @@
 // Released under the MIT licence, see License.txt
 
 // The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their
-// edges.
+// edges; and the libraries it loads by name.
 
 #include "xrCore/xrCore.h"
 #include "xrCore/Containers/FixedMap.h"
 #include "xrCore/FixedVector.h"
+#include "xrCore/Platform/Library.h"
 
 #include "check.h"
 
@@ -105,4 +106,22 @@ TEST(core, a_fixed_map_gives_back_all_it_made)
         CHECK(map.size() == 100);
     }
     CHECK(Counted::alive == 0, "%d are left", Counted::alive);
+}
+
+TEST(core, a_library_that_is_not_there_answers_nothing)
+{
+    const Platform::Library by_name("no_library_has_this_name.dll");
+    const Platform::Library beside = Platform::Library::beside_program("no_library_has_this_name.dll");
+    for (const Platform::Library* library : {&by_name, &beside})
+    {
+        CHECK(!*library);
+        CHECK(!library->find<void (*)()>("main"));
+        library->stay_loaded();
+        bool asked{};
+        const u32 redirected = library->redirect_calls("another.dll", [&](pcstr) -> void* {
+            asked = true;
+            return nullptr;
+        });
+        CHECK(!redirected && !asked);
+    }
 }
