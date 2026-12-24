@@ -43,7 +43,7 @@ MODULES = [
     ("tools", ["src/utils/*"]),
 ] + [(name, [f"src/{name}/*"]) for name in (
     "xrNet", "xrContentSync", "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices", "xrCDB",
-    "xrParticles", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xr_3da")]
+    "xrParticles", "xrNav", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xr_3da")]
 
 # From the module all stand on to the ones nothing stands on.
 ORDER = [
@@ -51,7 +51,7 @@ ORDER = [
     "xrCore", "Include",                                                                       # base and platform
     "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices",      # services
     "xrCDB", "world",                                                                          # scene
-    "animation", "xrParticles", "xrAICore", "xrPhysics",                                       # simulation
+    "animation", "xrParticles", "xrNav", "xrAICore", "xrPhysics",                              # simulation
     "xrEngine",                                                                                # kernel
     "weather",                                                                                 # world
     "renderer device", "renderer backend", "renderer scene", "renderer frame", "xrUICore",     # presentation
