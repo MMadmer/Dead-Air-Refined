@@ -16,7 +16,6 @@
 #include "xrMessages.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrScriptEngine/script_function.hpp"
-#include "xrScriptEngine/script_function.hpp"
 
 TradeSession::TradeSession(CInventoryOwner& trader, CInventoryOwner& customer)
     : m_trader(trader), m_customer(customer), m_usual_exponent(pSettings->r_float("trade", "buy_condition_koeff"))
