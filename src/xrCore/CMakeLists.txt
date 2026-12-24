@@ -289,6 +289,7 @@ if (WIN32)
         Platform/Windows/System.cpp
         Platform/Windows/Thread.cpp
         Platform/Windows/ThreadState.h
+        Platform/Windows/WideText.h
     )
 else()
     set(XRAY_PLATFORM_SOURCES

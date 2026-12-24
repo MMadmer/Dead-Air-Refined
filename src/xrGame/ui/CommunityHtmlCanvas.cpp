@@ -4,6 +4,8 @@
 #include "StdAfx.h"
 #include "CommunityHtmlCanvas.h"
 
+#include "xrCore/Platform/Windows/WideText.h"
+
 #include <d2d1.h>
 #include <dwrite.h>
 #include <wincodec.h>
@@ -17,28 +19,6 @@ void release(T*& p)
     if (p)
         p->Release();
     p = nullptr;
-}
-
-std::wstring widen(std::string_view utf8)
-{
-    if (utf8.empty())
-        return {};
-    const int length = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), nullptr, 0);
-    std::wstring out(size_t(std::max(length, 0)), L'\0');
-    if (length > 0)
-        MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), out.data(), length);
-    return out;
-}
-
-xr_string narrow(std::wstring_view wide)
-{
-    if (wide.empty())
-        return {};
-    const int length = WideCharToMultiByte(CP_UTF8, 0, wide.data(), int(wide.size()), nullptr, 0, nullptr, nullptr);
-    xr_string out(size_t(std::max(length, 0)), '\0');
-    if (length > 0)
-        WideCharToMultiByte(CP_UTF8, 0, wide.data(), int(wide.size()), out.data(), length, nullptr, nullptr);
-    return out;
 }
 
 D2D1_RECT_F rect(const litehtml::position& p) { return D2D1::RectF(p.x, p.y, p.x + p.width, p.y + p.height); }
@@ -266,7 +246,7 @@ litehtml::uint_ptr CommunityHtmlCanvas::create_font(const litehtml::font_descrip
             name.remove_prefix(1);
         while (!name.empty() && (name.back() == ' ' || name.back() == '"' || name.back() == '\''))
             name.remove_suffix(1);
-        const std::wstring wide = widen(name);
+        const std::wstring wide = Platform::Widen(name);
         UINT32 index = 0;
         BOOL exists = FALSE;
         if (!wide.empty() && SUCCEEDED(m_fonts->FindFamilyName(wide.c_str(), &index, &exists)) && exists &&
@@ -343,7 +323,7 @@ litehtml::pixel_t CommunityHtmlCanvas::text_width(const char* text, litehtml::ui
     auto* font = reinterpret_cast<Font*>(hFont);
     if (!font || !text || !*text)
         return 0;
-    const std::wstring wide = widen(text);
+    const std::wstring wide = Platform::Widen(text);
     IDWriteTextLayout* layout = nullptr;
     if (FAILED(m_dwrite->CreateTextLayout(wide.c_str(), UINT32(wide.size()), font->format, 1e6f, 1e6f, &layout)))
         return 0;
@@ -359,7 +339,7 @@ void CommunityHtmlCanvas::draw_text(litehtml::uint_ptr, const char* text, liteht
     auto* font = reinterpret_cast<Font*>(hFont);
     if (measure(pos) || !m_target || !font || !text || !*text)
         return;
-    const std::wstring wide = widen(text);
+    const std::wstring wide = Platform::Widen(text);
     IDWriteTextLayout* layout = nullptr;
     if (FAILED(m_dwrite->CreateTextLayout(wide.c_str(), UINT32(wide.size()), font->format, 1e6f, 1e6f, &layout)))
         return;
@@ -624,14 +604,14 @@ void CommunityHtmlCanvas::transform_text(litehtml::string& text, litehtml::text_
 {
     if (text.empty() || tt == litehtml::text_transform_none)
         return;
-    std::wstring wide = widen(text);
+    std::wstring wide = Platform::Widen(text);
     if (tt == litehtml::text_transform_capitalize)
         CharUpperBuffW(wide.data(), 1);
     else if (tt == litehtml::text_transform_uppercase)
         CharUpperBuffW(wide.data(), DWORD(wide.size()));
     else if (tt == litehtml::text_transform_lowercase)
         CharLowerBuffW(wide.data(), DWORD(wide.size()));
-    const xr_string out = narrow(wide);
+    const std::string out = Platform::Narrow(wide);
     text.assign(out.c_str(), out.size());
 }
 

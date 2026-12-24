@@ -4,6 +4,8 @@
 #include "Transport.h"
 #include "Url.h"
 
+#include "xrCore/Platform/Windows/WideText.h"
+
 #include <condition_variable>
 #include <mutex>
 
@@ -15,23 +17,6 @@
 namespace
 {
 constexpr DWORD PieceBytes = 256 * 1024;
-
-std::wstring widen(std::string_view text)
-{
-    const int size = static_cast<int>(text.size());
-    std::wstring out(static_cast<std::size_t>(MultiByteToWideChar(CP_UTF8, 0, text.data(), size, nullptr, 0)), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text.data(), size, out.data(), static_cast<int>(out.size()));
-    return out;
-}
-
-std::string narrow(std::wstring_view text)
-{
-    const int size = static_cast<int>(text.size());
-    std::string out(
-        static_cast<std::size_t>(WideCharToMultiByte(CP_UTF8, 0, text.data(), size, nullptr, 0, nullptr, nullptr)), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, text.data(), size, out.data(), static_cast<int>(out.size()), nullptr, nullptr);
-    return out;
-}
 
 void set_timeouts(HINTERNET handle, const Net::Timeouts& timeouts)
 {
@@ -93,9 +78,9 @@ public:
     Net::Failure Open(HINTERNET session, const Net::SessionOptions& options, const Net::Url& address, Net::Request request)
     {
         using Net::Failure;
-        m_connection = WinHttpConnect(session, widen(address.host).c_str(), address.port, 0);
+        m_connection = WinHttpConnect(session, Platform::Widen(address.host).c_str(), address.port, 0);
         m_request = m_connection ?
-            WinHttpOpenRequest(m_connection, widen(request.method).c_str(), widen(address.target).c_str(), nullptr,
+            WinHttpOpenRequest(m_connection, Platform::Widen(request.method).c_str(), Platform::Widen(address.target).c_str(), nullptr,
                 WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, address.Secure() ? WINHTTP_FLAG_SECURE : 0) :
             nullptr;
         if (!m_request)
@@ -116,7 +101,7 @@ public:
             return Failure::Request;
         for (const Net::Header& header : request.headers)
         {
-            const std::wstring line = widen(header.name + ": " + header.value);
+            const std::wstring line = Platform::Widen(header.name + ": " + header.value);
             if (!WinHttpAddRequestHeaders(m_request, line.c_str(), static_cast<DWORD>(line.size()),
                     WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE))
                 return Failure::Request;
@@ -195,7 +180,7 @@ private:
         if (raw.empty() || !WinHttpQueryHeaders(m_request, WINHTTP_QUERY_RAW_HEADERS_CRLF, WINHTTP_HEADER_NAME_BY_INDEX,
                 raw.data(), &bytes, WINHTTP_NO_HEADER_INDEX))
             return;
-        const std::string text = narrow(raw);
+        const std::string text = Platform::Narrow(raw);
         // The first line is the status.
         for (std::size_t end = text.find("\r\n"); end != std::string::npos;)
         {
@@ -216,7 +201,7 @@ private:
         WinHttpQueryOption(m_request, WINHTTP_OPTION_URL, nullptr, &bytes);
         std::wstring raw(bytes / sizeof(wchar_t), L'\0');
         if (!raw.empty() && WinHttpQueryOption(m_request, WINHTTP_OPTION_URL, raw.data(), &bytes))
-            url = narrow(raw.c_str());
+            url = Platform::Narrow(raw.c_str());
     }
 
     std::stop_token m_cancel;
@@ -230,7 +215,7 @@ class WinHttpTransport final : public Net::Transport
 public:
     explicit WinHttpTransport(const Net::SessionOptions& options) : m_options(options)
     {
-        m_session = WinHttpOpen(widen(options.agent).c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+        m_session = WinHttpOpen(Platform::Widen(options.agent).c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
             WINHTTP_NO_PROXY_BYPASS, WINHTTP_FLAG_ASYNC);
         if (m_session)
             set_timeouts(m_session, options.timeouts);

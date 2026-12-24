@@ -7,21 +7,12 @@
 #include "device.h"
 
 #include "xrCore/Platform/System.h"
+#include "xrCore/Platform/Windows/WideText.h"
 
 #include <setupapi.h>
 
 namespace
 {
-std::wstring widen(pcstr text)
-{
-    const int length = MultiByteToWideChar(CP_ACP, 0, text, -1, nullptr, 0);
-    if (length <= 1)
-        return {};
-    std::wstring wide(size_t(length - 1), L'\0');
-    MultiByteToWideChar(CP_ACP, 0, text, -1, wide.data(), length);
-    return wide;
-}
-
 // Every graphics card present, as Windows names it: a laptop's integrated and discrete GPU alike. Only devices on
 // the PCI bus count; the virtual displays of streaming and VR software are display adapters too.
 std::wstring graphics_cards()
@@ -77,13 +68,13 @@ void renderer_vulkan_required(pcstr details)
         card = ru ? L"не определена" : L"unknown";
     std::wstring text = ru ?
         std::wstring(L"Для Dead Air: Refined нужна видеокарта с поддержкой Vulkan 1.3.\n\n") +
-        (several ? L"Видеокарты: " : L"Видеокарта: ") + card + L"\nПодробности: " + widen(details) + L"\n\n"
+        (several ? L"Видеокарты: " : L"Видеокарта: ") + card + L"\nПодробности: " + Platform::Widen(details, CP_ACP) + L"\n\n"
         L"Обновите драйвер видеокарты с сайта её производителя и запустите игру снова.\n\n"
         L"Если игра не запускается и с новым драйвером, видеокарта не поддерживает Vulkan 1.3. Подходят NVIDIA "
         L"GeForce GTX 750 и новее, AMD Radeon RX 400 и новее, Intel HD Graphics 500 (Core 6-го поколения) и новее. "
         L"Через удалённый рабочий стол и в виртуальной машине Vulkan обычно недоступен." :
         std::wstring(L"Dead Air: Refined requires a graphics card that supports Vulkan 1.3.\n\n") +
-        (several ? L"Graphics cards: " : L"Graphics card: ") + card + L"\nDetails: " + widen(details) + L"\n\n"
+        (several ? L"Graphics cards: " : L"Graphics card: ") + card + L"\nDetails: " + Platform::Widen(details, CP_ACP) + L"\n\n"
         L"Update the graphics driver from the card maker's website and start the game again.\n\n"
         L"If the game does not start with the latest driver either, the card does not support Vulkan 1.3. "
         L"NVIDIA GeForce GTX 750 and newer, AMD Radeon RX 400 and newer, and Intel HD Graphics 500 (6th generation "
@@ -96,9 +87,9 @@ void renderer_files_damaged(pcstr details)
     Msg("! The renderer cannot start: %s", details);
     const bool ru = Platform::reads_russian();
     const std::wstring text = ru ?
-        L"Файлы игры повреждены, рендер не запускается.\n\nПодробности: " + widen(details) +
+        L"Файлы игры повреждены, рендер не запускается.\n\nПодробности: " + Platform::Widen(details, CP_ACP) +
         L"\n\nПереустановите игру." :
-        L"The game files are damaged, the renderer cannot start.\n\nDetails: " + widen(details) +
+        L"The game files are damaged, the renderer cannot start.\n\nDetails: " + Platform::Widen(details, CP_ACP) +
         L"\n\nReinstall the game.";
     show_and_exit(text.c_str());
 }

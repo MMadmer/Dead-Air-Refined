@@ -12,6 +12,7 @@
 #include "Common/Common.hpp"
 #include "xrCore/xrCore.h"
 #include "xrCore/Platform/File.h"
+#include "xrCore/Platform/Windows/WideText.h"
 #include "xrEngine/Engine.h"
 #include "xrEngine/da_loading_presenter.h"
 #include "xrEngine/da_watchdog.h"
@@ -54,15 +55,6 @@ void release(T*& p)
     if (p)
         p->Release();
     p = nullptr;
-}
-
-std::wstring widen(pcstr s)
-{
-    const int n = MultiByteToWideChar(CP_ACP, 0, s, -1, nullptr, 0);
-    std::wstring w(n > 0 ? size_t(n - 1) : 0, L'\0');
-    if (n > 1)
-        MultiByteToWideChar(CP_ACP, 0, s, -1, w.data(), n);
-    return w;
 }
 
 // The format a frame is drawn in: a 32-bit GDI bitmap's own layout.
@@ -883,7 +875,7 @@ public:
             return false;
 
         // A loose file plays from its path; one of an archive through a stream over the archive's bytes.
-        const std::wstring name = widen(fn);
+        const std::wstring name = Platform::Widen(fn, CP_ACP);
         BSTR url = SysAllocString(name.c_str());
         const CLocatorAPI::file* desc = FS.GetFileDesc(fn);
         if (desc && desc->vfs == std::numeric_limits<size_t>::max())

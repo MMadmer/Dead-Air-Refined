@@ -3,7 +3,7 @@
 
 #include "xrCore/Platform/Thread.h"
 
-#include <windows.h>
+#include "xrCore/Platform/Windows/WideText.h"
 
 #include <algorithm>
 #include <memory>
@@ -25,11 +25,7 @@ std::string thread_name()
     wchar_t* wide = nullptr;
     if (FAILED(GetThreadDescription(GetCurrentThread(), &wide)))
         return name;
-    if (const int size = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr); size > 1)
-    {
-        name.resize(size - 1);
-        WideCharToMultiByte(CP_UTF8, 0, wide, -1, name.data(), size, nullptr, nullptr);
-    }
+    name = Narrow(wide);
     LocalFree(wide);
     return name;
 }
