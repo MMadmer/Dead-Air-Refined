@@ -18,12 +18,10 @@ class CSavedGameWrapper
 public:
     using _TIME_ID = ALife::_TIME_ID;
     using _LEVEL_ID = GameGraph::_LEVEL_ID;
-    static constexpr size_t maxSourceSize = 512ull * 1024 * 1024;
 
     struct SaveMetadata
     {
         size_t sourceSize{};
-        size_t compressedSize{};
         u64 saveId{};
         bool protectedFormat{};
     };
@@ -65,12 +63,9 @@ public:
     CSavedGameWrapper(LPCSTR saved_game_name);
     static pcstr saved_game_full_name(pcstr saved_game_name, string_path& result, pcstr extension);
     static bool saved_game_exist(LPCSTR saved_game_name);
-    static bool valid_saved_game(IReader& stream);
     static bool valid_saved_game(LPCSTR saved_game_name);
-    static bool recover_interrupted_save_file_for_commit(LPCSTR main_name);
     static bool recover_interrupted_save(LPCSTR saved_game_name);
     static bool recover_interrupted_transactions();
-    static bool read_metadata(IReader& stream, SaveMetadata& metadata);
     static void begin_async_load(LPCSTR saved_game_name);
     static bool consume_async_load(
         LPCSTR saved_game_name, xr_vector<u8>& source_data, SaveMetadata& metadata);

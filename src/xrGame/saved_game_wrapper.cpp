@@ -18,7 +18,8 @@
 #include "alife_spawn_registry.h"
 #include "alife_storage_manager.h"
 #include "save_extension_container.h"
-#include "save_transaction_marker.h"
+#include "save_files.h"
+#include "saved_world.h"
 
 #include <algorithm>
 #include <array>
@@ -35,12 +36,6 @@ extern LPCSTR alife_section;
 
 namespace
 {
-constexpr u32 saveFooterMagic = 0x53343644;
-constexpr u32 saveFooterVersion = 1;
-constexpr u32 saveProtectedSourceFlag = 0x80000000;
-constexpr size_t saveFooterSize = sizeof(u32) * 5 + sizeof(u64);
-static_assert(CSavedGameWrapper::maxSourceSize <= std::numeric_limits<u32>::max());
-
 struct SaveFileIdentity
 {
     xr_string path;
@@ -115,7 +110,6 @@ using PreparedSavePtr = std::shared_ptr<PreparedSaveData>;
 
 std::mutex preparedSaveMutex;
 std::condition_variable preparedSaveCondition;
-std::mutex saveRecoveryMutex;
 std::shared_future<PreparedSavePtr> preparedSaveFuture;
 SaveFileIdentity preparedSaveIdentity;
 bool preparedSaveIdentityValid{};
@@ -128,349 +122,19 @@ struct PreparedLeaseState
     std::array<SaveSnapshotPtr, 3> companionGuards;
 };
 
-bool valid_saved_game_file(pcstr fileName)
-{
-    IReader* stream = FS.r_open(fileName);
-    if (!stream)
-        return false;
-
-    const bool valid = CSavedGameWrapper::valid_saved_game(*stream);
-    FS.r_close(stream);
-    return valid;
-}
-
-bool recovery_file_exists(pcstr path)
-{
-    return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
-}
-
-bool recovery_remove_file(pcstr path)
-{
-    if (DeleteFileA(path))
-        return true;
-    const DWORD error = GetLastError();
-    return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
-}
-
-bool recovery_replace_file(pcstr source, pcstr destination)
-{
-    return MoveFileExA(source, destination, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
-}
-
-bool recovery_flush_file(pcstr path)
-{
-    const HANDLE file = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return false;
-    const bool flushed = FlushFileBuffers(file) != FALSE;
-    CloseHandle(file);
-    return flushed;
-}
-
-bool recovery_copy_file(pcstr source, pcstr destination)
-{
-    return CopyFileA(source, destination, FALSE) != FALSE && recovery_flush_file(destination);
-}
-
-void refresh_recovered_save_index()
+void refresh_save_list()
 {
     FS.get_path("$game_saves$")->m_Flags.set(FS_Path::flNeedRescan, true);
     FS.rescan_pathes();
 }
 
-void make_companion_name(pcstr mainName, pcstr extensionName, string_path& result)
+// The file of a save's world: of this game, else of the older one.
+bool find_world(pcstr saved_game_name, string_path& file_name)
 {
-    xr_strcpy(result, mainName);
-    if (char* extension = strrchr(result, '.'))
-        xr_strcpy(extension, sizeof(result) - (extension - result), extensionName);
-}
-
-bool validate_recovery_set(pcstr mainName, pcstr customName, pcstr sidecarName,
-    bool& customExpected, bool& sidecarExpected)
-{
-    if (!valid_saved_game_file(mainName))
-        return false;
-
-    SaveExtensionContainer::FileSignature customSignature;
-    if (SaveExtensionContainer::read_file_signature(customName, customSignature) ==
-        SaveExtensionContainer::SignatureResult::Error)
-    {
-        return false;
-    }
-    customExpected = customSignature.present;
-    sidecarExpected = recovery_file_exists(sidecarName);
-    return true;
-}
-
-bool restore_backup_set(pcstr mainName)
-{
-    const std::string mainBackup = std::string(mainName) + ".bak";
-    if (!recovery_file_exists(mainBackup.c_str()))
-        return false;
-
-    string_path customName;
-    make_companion_name(mainName, ".scoc", customName);
-    const std::string customBackup = std::string(customName) + ".bak";
-    string_path sidecarName;
-    make_companion_name(mainName, SaveExtensionContainer::extension, sidecarName);
-    const std::string sidecarBackup = std::string(sidecarName) + ".bak";
-
-    bool customExpected = false;
-    bool sidecarExpected = false;
-    if (!validate_recovery_set(mainBackup.c_str(), customBackup.c_str(), sidecarBackup.c_str(),
-            customExpected, sidecarExpected))
-    {
-        return false;
-    }
-
-    const std::string mainRecovery = std::string(mainName) + ".recover";
-    const std::string customRecovery = std::string(customName) + ".recover";
-    const std::string sidecarRecovery = std::string(sidecarName) + ".recover";
-    if (!recovery_remove_file(mainRecovery.c_str()) || !recovery_remove_file(customRecovery.c_str()) ||
-        !recovery_remove_file(sidecarRecovery.c_str()) ||
-        !recovery_copy_file(mainBackup.c_str(), mainRecovery.c_str()) ||
-        (customExpected && !recovery_copy_file(customBackup.c_str(), customRecovery.c_str())) ||
-        (sidecarExpected && !recovery_copy_file(sidecarBackup.c_str(), sidecarRecovery.c_str())))
-    {
-        return false;
-    }
-
-    bool recoveredCustomExpected = false;
-    bool recoveredSidecarExpected = false;
-    if (!validate_recovery_set(mainRecovery.c_str(), customRecovery.c_str(), sidecarRecovery.c_str(),
-            recoveredCustomExpected, recoveredSidecarExpected) ||
-        recoveredCustomExpected != customExpected || recoveredSidecarExpected != sidecarExpected)
-    {
-        return false;
-    }
-
-    // Companion files are installed first; the main save remains the commit marker.
-    if ((customExpected && !recovery_replace_file(customRecovery.c_str(), customName)) ||
-        (!customExpected && !recovery_remove_file(customName)) ||
-        (sidecarExpected && !recovery_replace_file(sidecarRecovery.c_str(), sidecarName)) ||
-        (!sidecarExpected && !recovery_remove_file(sidecarName)) ||
-        !recovery_replace_file(mainRecovery.c_str(), mainName))
-    {
-        return false;
-    }
-    return valid_saved_game_file(mainName);
-}
-
-void make_transaction_file_names(pcstr mainName, const SaveTransactionMarker::State& marker,
-    std::string& mainTemp, std::string& customTemp, std::string& sidecarTemp,
-    string_path& customName, string_path& sidecarName)
-{
-    string32 saveIdText;
-    xr_sprintf(saveIdText, "%016llx", static_cast<unsigned long long>(marker.saveId));
-    mainTemp = std::string(mainName) + "." + saveIdText + ".tmp";
-    make_companion_name(mainName, ".scoc", customName);
-    customTemp = std::string(customName) + "." + saveIdText + ".tmp";
-    make_companion_name(mainName, SaveExtensionContainer::extension, sidecarName);
-    sidecarTemp = std::string(sidecarName) + "." + saveIdText + ".tmp";
-}
-
-void cleanup_transaction_temps(pcstr mainName, const SaveTransactionMarker::State& marker)
-{
-    std::string mainTemp;
-    std::string customTemp;
-    std::string sidecarTemp;
-    string_path customName;
-    string_path sidecarName;
-    make_transaction_file_names(
-        mainName, marker, mainTemp, customTemp, sidecarTemp, customName, sidecarName);
-    recovery_remove_file(mainTemp.c_str());
-    recovery_remove_file(customTemp.c_str());
-    recovery_remove_file(sidecarTemp.c_str());
-}
-
-bool recover_legacy_custom_capture(pcstr mainName, const SaveTransactionMarker::State& marker)
-{
-    string_path customName;
-    make_companion_name(mainName, ".scoc", customName);
-    string32 saveIdText;
-    xr_sprintf(saveIdText, "%016llx", static_cast<unsigned long long>(marker.saveId));
-    const std::string preservedName = std::string(customName) + "." + saveIdText + ".preserved";
-    bool customRestored = false;
-    if (marker.flags & SaveTransactionMarker::previousCustomPresent)
-    {
-        customRestored = recovery_file_exists(preservedName.c_str()) ?
-            recovery_replace_file(preservedName.c_str(), customName) : recovery_file_exists(customName);
-    }
-    else
-    {
-        customRestored = recovery_remove_file(customName);
-    }
-    if (!customRestored)
-        return false;
-
-    cleanup_transaction_temps(mainName, marker);
-    recovery_remove_file((std::string(customName) + ".tmp").c_str());
-    recovery_remove_file(preservedName.c_str());
-    return true;
-}
-
-bool restore_marked_backup_set(pcstr mainName, const SaveTransactionMarker::State& marker)
-{
-    if (!(marker.flags & SaveTransactionMarker::previousMainPresent))
-        return false;
-
-    string_path customName;
-    make_companion_name(mainName, ".scoc", customName);
-    string_path sidecarName;
-    make_companion_name(mainName, SaveExtensionContainer::extension, sidecarName);
-    const bool mainBackupPresent = recovery_file_exists((std::string(mainName) + ".bak").c_str());
-    const bool customBackupPresent = recovery_file_exists((std::string(customName) + ".bak").c_str());
-    const bool sidecarBackupPresent = recovery_file_exists((std::string(sidecarName) + ".bak").c_str());
-    if (!mainBackupPresent || customBackupPresent !=
-            !!(marker.flags & SaveTransactionMarker::previousCustomPresent) ||
-        sidecarBackupPresent != !!(marker.flags & SaveTransactionMarker::previousSidecarPresent))
-    {
-        return false;
-    }
-    return restore_backup_set(mainName);
-}
-
-bool choose_transaction_source(const std::string& tempName, pcstr finalName, std::string& source)
-{
-    if (recovery_file_exists(tempName.c_str()))
-    {
-        source = tempName;
-        return true;
-    }
-    if (!recovery_file_exists(finalName))
-        return false;
-    source = finalName;
-    return true;
-}
-
-bool finish_new_save_set(pcstr mainName, const SaveTransactionMarker::State& marker)
-{
-    if (marker.flags & (SaveTransactionMarker::previousMainPresent |
-            SaveTransactionMarker::legacyCustomCapture))
-        return false;
-
-    std::string mainTemp;
-    std::string customTemp;
-    std::string sidecarTemp;
-    string_path customName;
-    string_path sidecarName;
-    make_transaction_file_names(
-        mainName, marker, mainTemp, customTemp, sidecarTemp, customName, sidecarName);
-    if (!valid_saved_game_file(mainTemp.c_str()))
-        return false;
-
-    const bool customExpected = !!(marker.flags & SaveTransactionMarker::customDataExpected);
-    std::string customSource;
-    if (customExpected && !choose_transaction_source(customTemp, customName, customSource))
-        return false;
-    std::string sidecarSource;
-    if (!choose_transaction_source(sidecarTemp, sidecarName, sidecarSource))
-        return false;
-
-    SaveExtensionContainer::FileSignature mainSignature;
-    SaveExtensionContainer::FileSignature customSignature;
-    if (SaveExtensionContainer::read_file_signature(mainTemp.c_str(), mainSignature) !=
-            SaveExtensionContainer::SignatureResult::Valid ||
-        (customExpected && SaveExtensionContainer::read_file_signature(
-            customSource.c_str(), customSignature) != SaveExtensionContainer::SignatureResult::Valid))
-    {
-        return false;
-    }
-
-    SaveExtensionContainer::Container extensions;
-    if (SaveExtensionContainer::load(
-            sidecarSource.c_str(), mainSignature, customSignature, extensions) !=
-            SaveExtensionContainer::LoadResult::Valid || extensions.binding.saveId != marker.saveId ||
-        extensions.binding.scoc.present != customExpected)
-    {
-        return false;
-    }
-
-    const std::string mainRecovery = std::string(mainName) + ".recover";
-    const std::string customRecovery = std::string(customName) + ".recover";
-    const std::string sidecarRecovery = std::string(sidecarName) + ".recover";
-    if (!recovery_remove_file(mainRecovery.c_str()) || !recovery_remove_file(customRecovery.c_str()) ||
-        !recovery_remove_file(sidecarRecovery.c_str()) ||
-        !recovery_copy_file(mainTemp.c_str(), mainRecovery.c_str()) ||
-        (customExpected && !recovery_copy_file(customSource.c_str(), customRecovery.c_str())) ||
-        !recovery_copy_file(sidecarSource.c_str(), sidecarRecovery.c_str()))
-    {
-        return false;
-    }
-
-    SaveExtensionContainer::FileSignature recoveredMainSignature;
-    SaveExtensionContainer::FileSignature recoveredCustomSignature;
-    SaveExtensionContainer::Container recoveredExtensions;
-    if (!valid_saved_game_file(mainRecovery.c_str()) ||
-        SaveExtensionContainer::read_file_signature(mainRecovery.c_str(), recoveredMainSignature) !=
-            SaveExtensionContainer::SignatureResult::Valid || recoveredMainSignature != mainSignature ||
-        (customExpected &&
-            (SaveExtensionContainer::read_file_signature(customRecovery.c_str(), recoveredCustomSignature) !=
-                    SaveExtensionContainer::SignatureResult::Valid ||
-                recoveredCustomSignature != customSignature)) ||
-        SaveExtensionContainer::load(sidecarRecovery.c_str(), recoveredMainSignature,
-            recoveredCustomSignature, recoveredExtensions) != SaveExtensionContainer::LoadResult::Valid ||
-        recoveredExtensions.binding.saveId != marker.saveId)
-    {
-        return false;
-    }
-
-    if ((customExpected && !recovery_replace_file(customRecovery.c_str(), customName)) ||
-        (!customExpected && !recovery_remove_file(customName)) ||
-        !recovery_replace_file(sidecarRecovery.c_str(), sidecarName) ||
-        !recovery_replace_file(mainRecovery.c_str(), mainName))
-    {
-        return false;
-    }
-    return valid_saved_game_file(mainName);
-}
-
-bool recover_interrupted_transaction(pcstr mainName)
-{
-    const std::string markerName = std::string(mainName) + SaveTransactionMarker::suffix;
-    SaveTransactionMarker::State marker;
-    const SaveTransactionMarker::ReadResult markerResult =
-        SaveTransactionMarker::read(markerName.c_str(), marker);
-    if (markerResult == SaveTransactionMarker::ReadResult::Missing)
-        return false;
-    if (markerResult == SaveTransactionMarker::ReadResult::Invalid && valid_saved_game_file(mainName))
-    {
-        if (!recovery_remove_file(markerName.c_str()))
-            Msg("! Invalid save transaction marker could not be removed '%s'", markerName.c_str());
-        else
-            Msg("! Removed an incomplete save transaction marker '%s'", markerName.c_str());
-        return true;
-    }
-    if (markerResult != SaveTransactionMarker::ReadResult::Valid)
-    {
-        Msg("! Invalid or unreadable save transaction marker blocked recovery '%s'", markerName.c_str());
-        return false;
-    }
-
-    bool recovered = false;
-    if (marker.flags & SaveTransactionMarker::legacyCustomCapture)
-        recovered = recover_legacy_custom_capture(mainName, marker);
-    else
-        recovered = valid_saved_game_file(mainName);
-    if (!recovered && (marker.flags & SaveTransactionMarker::previousMainPresent))
-        recovered = restore_marked_backup_set(mainName, marker);
-    if (!recovered)
-        recovered = finish_new_save_set(mainName, marker);
-    if (!recovered)
-    {
-        Msg("! Could not recover interrupted save transaction '%s'", markerName.c_str());
-        return false;
-    }
-
-    cleanup_transaction_temps(mainName, marker);
-    if (!recovery_remove_file(markerName.c_str()))
-    {
-        Msg("! Save transaction marker could not be removed after recovery '%s'", markerName.c_str());
-        return true;
-    }
-    Msg("! Recovered interrupted save transaction for '%s'", mainName);
-    return true;
+    for (const pcstr extension : {SAVE_EXTENSION, SAVE_EXTENSION_LEGACY})
+        if (Platform::file_info(CSavedGameWrapper::saved_game_full_name(saved_game_name, file_name, extension)))
+            return true;
+    return false;
 }
 
 bool same_identity_metadata(const SaveFileIdentity& left, const SaveFileIdentity& right)
@@ -607,29 +271,16 @@ PreparedSavePtr decode_prepared_save(xr_string savedGameName, SaveSnapshotPtr sn
     if (!ensure_signature(*snapshot))
         return result;
     result->identity = snapshot->identity;
-    if (snapshot->identity.fileSize < 3 * sizeof(u32))
+    if (SavedWorld::Packed world;
+        SavedWorld::open({snapshot->data, static_cast<size_t>(snapshot->identity.fileSize)}, world))
     {
-        result->status = PreparedSaveData::Status::Invalid;
-        return result;
+        result->metadata = {world.size, world.saveId, world.protectedEnd};
+        result->source = std::make_unique_for_overwrite<u8[]>(world.size);
+        if (!SavedWorld::unpack(world, result->source.get()))
+            result->source.reset();
     }
-
-    IReader stream(const_cast<u8*>(snapshot->data), static_cast<size_t>(snapshot->identity.fileSize));
-    const u32 marker = stream.r_u32();
-    const u32 version = stream.r_u32();
-    if (marker != u32(-1) || version < ALIFE_VERSION ||
-        !CSavedGameWrapper::read_metadata(stream, result->metadata))
+    if (!result->source)
     {
-        result->status = PreparedSaveData::Status::Invalid;
-        return result;
-    }
-
-    stream.seek(3 * sizeof(u32));
-    result->source = std::make_unique_for_overwrite<u8[]>(result->metadata.sourceSize);
-    const size_t decodedSize = rtc_decompress(
-        result->source.get(), result->metadata.sourceSize, stream.pointer(), result->metadata.compressedSize);
-    if (decodedSize != result->metadata.sourceSize)
-    {
-        result->source.reset();
         result->status = PreparedSaveData::Status::Invalid;
         return result;
     }
@@ -756,48 +407,10 @@ bool CSavedGameWrapper::recover_interrupted_transactions()
     if (CALifeStorageManager::save_capture_active())
         return true;
     CALifeStorageManager::wait_for_pending_saves();
-    std::lock_guard lock(saveRecoveryMutex);
-    const std::filesystem::path saveDirectory(FS.get_path("$game_saves$")->m_Path);
-    std::error_code error;
-    if (!std::filesystem::exists(saveDirectory, error))
-        return !error;
-
-    const std::string scopMarkerSuffix = std::string(SAVE_EXTENSION) + SaveTransactionMarker::suffix;
-    const std::string legacyMarkerSuffix =
-        std::string(SAVE_EXTENSION_LEGACY) + SaveTransactionMarker::suffix;
-    bool recoveredAny = false;
-    bool allRecovered = true;
-    for (std::filesystem::directory_iterator item(saveDirectory, error), end;
-        !error && item != end; item.increment(error))
-    {
-        const std::string fileName = item->path().filename().string();
-        const size_t suffixSize = fileName.ends_with(scopMarkerSuffix) ? scopMarkerSuffix.size() :
-            fileName.ends_with(legacyMarkerSuffix) ? legacyMarkerSuffix.size() : 0;
-        if (!suffixSize)
-            continue;
-
-        std::string mainName = item->path().string();
-        mainName.resize(mainName.size() - xr_strlen(SaveTransactionMarker::suffix));
-        if (recover_interrupted_transaction(mainName.c_str()))
-            recoveredAny = true;
-        else
-            allRecovered = false;
-    }
-    if (error)
-        allRecovered = false;
-    if (recoveredAny)
-        refresh_recovered_save_index();
-    return allRecovered;
-}
-
-bool CSavedGameWrapper::recover_interrupted_save_file_for_commit(LPCSTR main_name)
-{
-    std::lock_guard lock(saveRecoveryMutex);
-    const std::string markerName = std::string(main_name) + SaveTransactionMarker::suffix;
-    SaveTransactionMarker::State marker;
-    if (SaveTransactionMarker::read(markerName.c_str(), marker) == SaveTransactionMarker::ReadResult::Missing)
-        return true;
-    return recover_interrupted_transaction(main_name);
+    const SaveFiles::Swept swept = SaveFiles::settle_folder(FS.get_path("$game_saves$")->m_Path);
+    if (swept.settled)
+        refresh_save_list();
+    return !swept.stuck;
 }
 
 bool CSavedGameWrapper::recover_interrupted_save(LPCSTR saved_game_name)
@@ -806,27 +419,19 @@ bool CSavedGameWrapper::recover_interrupted_save(LPCSTR saved_game_name)
         return true;
     CALifeStorageManager::wait_for_pending_saves();
 
-    string_path fileName;
-    string_path legacyName;
-    saved_game_full_name(saved_game_name, fileName, SAVE_EXTENSION);
-    saved_game_full_name(saved_game_name, legacyName, SAVE_EXTENSION_LEGACY);
-
-    bool recoveredAny = false;
-    std::lock_guard lock(saveRecoveryMutex);
-    for (pcstr mainName : {fileName, legacyName})
+    bool settled = false;
+    for (const pcstr extension : {SAVE_EXTENSION, SAVE_EXTENSION_LEGACY})
     {
-        const std::string markerName = std::string(mainName) + SaveTransactionMarker::suffix;
-        SaveTransactionMarker::State marker;
-        const SaveTransactionMarker::ReadResult markerResult =
-            SaveTransactionMarker::read(markerName.c_str(), marker);
-        if (markerResult == SaveTransactionMarker::ReadResult::Missing)
-            continue;
-        if (!recover_interrupted_transaction(mainName))
-            return false;
-        recoveredAny = true;
+        string_path file_name;
+        switch (SaveFiles::settle(SaveFiles::Names(saved_game_full_name(saved_game_name, file_name, extension))))
+        {
+        case SaveFiles::Settled::Nothing: break;
+        case SaveFiles::Settled::Stuck: return false;
+        default: settled = true;
+        }
     }
-    if (recoveredAny)
-        refresh_recovered_save_index();
+    if (settled)
+        refresh_save_list();
     return true;
 }
 
@@ -1024,121 +629,15 @@ bool CSavedGameWrapper::saved_game_exist(LPCSTR saved_game_name)
     return valid_saved_game(saved_game_name);
 }
 
-bool CSavedGameWrapper::valid_saved_game(IReader& stream)
-{
-    if (stream.length() < 3 * sizeof(u32))
-        return (false);
-
-    if (stream.r_u32() != u32(-1))
-        return (false);
-
-    if (stream.r_u32() < ALIFE_VERSION)
-        return (false);
-
-    SaveMetadata metadata;
-    if (!read_metadata(stream, metadata))
-        return false;
-
-    if (metadata.protectedFormat)
-        return true;
-
-    const size_t savedPosition = stream.tell();
-    stream.seek(3 * sizeof(u32));
-    void* sourceData = xr_malloc(metadata.sourceSize);
-    const size_t decodedSize =
-        rtc_decompress(sourceData, metadata.sourceSize, stream.pointer(), metadata.compressedSize);
-    xr_free(sourceData);
-    stream.seek(savedPosition);
-    return decodedSize == metadata.sourceSize;
-}
-
 bool CSavedGameWrapper::valid_saved_game(LPCSTR saved_game_name)
 {
-    const bool captureActive = CALifeStorageManager::save_capture_active();
-    if (!captureActive && !recover_interrupted_save(saved_game_name))
+    if (!recover_interrupted_save(saved_game_name))
         return false;
-
-    string_path fileName;
-    string_path legacyName;
-    saved_game_full_name(saved_game_name, fileName, SAVE_EXTENSION);
-    saved_game_full_name(saved_game_name, legacyName, SAVE_EXTENSION_LEGACY);
-    if (!recovery_file_exists(fileName) && !recovery_file_exists(legacyName))
-    {
-        if (captureActive)
-            return false;
-        bool recovered = false;
-        {
-            std::lock_guard lock(saveRecoveryMutex);
-            recovered = recover_interrupted_transaction(fileName);
-            if (!recovered)
-                recovered = recover_interrupted_transaction(legacyName);
-        }
-        if (recovered)
-            refresh_recovered_save_index();
-        if (!recovery_file_exists(fileName) && !recovery_file_exists(legacyName))
-            return false;
-    }
-
+    string_path file_name;
+    if (!find_world(saved_game_name, file_name))
+        return false;
     const PreparedSavePtr prepared = get_prepared_save_with_retry(saved_game_name);
     return prepared && prepared->status == PreparedSaveData::Status::Ready;
-}
-
-bool CSavedGameWrapper::read_metadata(IReader& stream, SaveMetadata& metadata)
-{
-    const size_t savedPosition = stream.tell();
-    const size_t streamLength = stream.length();
-    metadata = {};
-
-    if (streamLength < 3 * sizeof(u32))
-        return false;
-
-    stream.seek(2 * sizeof(u32));
-    const u32 sourceMarker = stream.r_u32();
-    const bool protectedHeader = (sourceMarker & saveProtectedSourceFlag) != 0;
-    const u32 sourceSize = sourceMarker & ~saveProtectedSourceFlag;
-    metadata.sourceSize = sourceSize;
-    metadata.compressedSize = streamLength - 3 * sizeof(u32);
-
-    if (streamLength >= 3 * sizeof(u32) + saveFooterSize)
-    {
-        stream.seek(streamLength - saveFooterSize);
-        const u32 magic = stream.r_u32();
-        if (magic == saveFooterMagic)
-        {
-            const u32 formatVersion = stream.r_u32();
-            metadata.saveId = stream.r_u64();
-            const u32 footerSourceSize = stream.r_u32();
-            const u32 footerCompressedSize = stream.r_u32();
-            const u32 footerChecksum = stream.r_u32();
-
-            metadata.protectedFormat = true;
-            metadata.compressedSize = streamLength - 3 * sizeof(u32) - saveFooterSize;
-
-            if (formatVersion != saveFooterVersion || footerSourceSize != sourceSize ||
-                footerCompressedSize != metadata.compressedSize)
-            {
-                stream.seek(savedPosition);
-                return false;
-            }
-
-            stream.seek(3 * sizeof(u32));
-            if (crc32(stream.pointer(), static_cast<u32>(metadata.compressedSize)) != footerChecksum)
-            {
-                stream.seek(savedPosition);
-                return false;
-            }
-        }
-    }
-
-    if (protectedHeader && !metadata.protectedFormat)
-    {
-        stream.seek(savedPosition);
-        return false;
-    }
-
-    stream.seek(savedPosition);
-    return metadata.compressedSize > 0 && metadata.sourceSize > 0 &&
-        metadata.sourceSize <= CSavedGameWrapper::maxSourceSize;
 }
 
 namespace

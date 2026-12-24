@@ -21,15 +21,6 @@ pwsh -NoProfile -File .\tools\qa\Run-SerializerCompatibilityQa.ps1 `
     -ResultRoot <new-or-empty-result-directory>
 ```
 
-The two pure Python models require no game process and write optional evidence
-files when an output path is supplied:
-
-```powershell
-python .\tools\qa\serializer-compat\transaction_fault_model.py <results.json>
-python .\tools\qa\serializer-compat\crash_state_model.py <crash-state-table.md>
-```
-
-The transaction model covers helper/serial fallback, missing companions,
-zero-byte custom data, copy fallback policy, prepared signatures, immediate I/O
-failures, and crash recovery. The checkpoint model separately validates the
-frozen companions-first/main-last recovery decisions at ten durable states.
+What a program that is cut off, a disk that refuses, or a released game leaves of a
+save, and how it is ended or taken back, is the suite `save_files` of `GrizzlyTests`:
+it runs the engine's own commit and stops it after every step.

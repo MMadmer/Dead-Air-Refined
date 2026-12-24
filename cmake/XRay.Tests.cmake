@@ -43,10 +43,6 @@ if (Python3_Interpreter_FOUND)
     grizzly_check(item_catalog LABELS scripts TIMEOUT 120 COMMAND "${Python3_EXECUTABLE}" tools/items/make_item_catalog.py --check)
     grizzly_check(mod_catalog LABELS scripts TIMEOUT 300 COMMAND "${Python3_EXECUTABLE}" tools/catalog/catalog.py selftest)
     grizzly_check(mod_catalog_workflow LABELS scripts TIMEOUT 900 COMMAND "${Python3_EXECUTABLE}" tools/catalog/test_accept.py)
-    grizzly_check(save_transaction LABELS scripts TIMEOUT 60
-        COMMAND "${Python3_EXECUTABLE}" tools/qa/serializer-compat/transaction_fault_model.py)
-    grizzly_check(save_crash_states LABELS scripts TIMEOUT 60
-        COMMAND "${Python3_EXECUTABLE}" tools/qa/serializer-compat/crash_state_model.py)
     set(_unpacked "${GRIZZLY_TESTS_UNPACKED}")
     if (NOT _unpacked)
         set(_unpacked none)

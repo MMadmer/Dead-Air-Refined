@@ -6,10 +6,15 @@
 
 #include "xrGame/StdAfx.h"
 
-#include "saved_game_wrapper.h"
 #include "save_components.h"
 #include "save_extension_chunk_ids.h"
 #include "save_extension_container.h"
+#include "saved_world.h"
+
+#include <algorithm>
+#include <array>
+#include <string>
+#include <vector>
 
 FUZZ(save_extension)
 {
@@ -75,19 +80,27 @@ SEEDS(save_components)
 
 FUZZ(save)
 {
-    fuzz::Stream file(bytes);
-    if (!CSavedGameWrapper::valid_saved_game(file))
+    std::array<u8, 200> start;
+    const size_t read = SavedWorld::unpack_start(bytes, start);
+    SavedWorld::Packed world;
+    if (!SavedWorld::open(bytes, world) || world.size > 1024 * 1024)
         return;
-    file.rewind();
-    CSavedGameWrapper::SaveMetadata metadata;
-    CSavedGameWrapper::read_metadata(file, metadata);
+    // Of a world that can be unpacked, its start is the same bytes.
+    std::vector<u8> whole(world.size);
+    if (SavedWorld::unpack(world, whole.data()) && !world.protectedEnd &&
+        (read != std::min(start.size(), whole.size()) || !std::equal(start.begin(), start.begin() + read, whole.begin())))
+        std::abort();
 }
 SEEDS(save)
 {
+    std::string world = "The world of a save: ";
+    for (u32 i = 0; i < 40; ++i)
+        world += "one object and another, " + std::to_string(i * i) + "; ";
+    std::vector<u8> packed(rtc_csize(u32(world.size())));
+    packed.resize(rtc_compress(packed.data(), packed.size(), world.data(), world.size()));
     CMemoryWriter file;
-    file.w_u32(u32(-1));
-    file.w_u32(6);
-    file.w_u32(0);
-    file.w_u32(0);
+    for (const u32 number : SavedWorld::header(u32(world.size())))
+        file.w_u32(number);
+    file.w(packed.data(), packed.size());
     seeds.add(file);
 }

@@ -415,27 +415,47 @@ the start of the next one.
 
 A save is committed as one group:
 
-1. Write and flush unique `.scop`, optional `.scoc`, and `.scov` temporary files.
-2. Copy and flush every component of the previous complete group to `.bak`.
-3. Write and flush `.scop.txn` with the transaction ID, expected companions,
-   and previous-component presence bits.
-4. Remove the old `.scop` commit marker.
-5. Install `.scoc` and `.scov`.
-6. Install `.scop` last.
-7. Remove the transaction marker.
+1. Write the new `.scop`, `.scoc` (when the scripts keep anything) and `.scov` beside the last ones, as drafts named
+   `<file>.<transaction id>.tmp`. The disk takes each while the next is made. Then see all of them on the disk.
+2. Write and flush `.scop.txn`: the transaction ID, which companions the new group has and which files the last one had.
+   A `.bak` whose file the last group lacks goes before that, so a backup is always of the last group.
+3. Rename the last `.scop` to `.bak`. From here on there is no save of this name until step 5.
+4. Rename the last `.scoc` and `.scov` to `.bak`, the new ones to their names.
+5. Rename the new `.scop` to its name. The new group stands.
+6. Remove the marker.
 
-Failure rolls the complete previous group back with companions first and
-`.scop` last. Startup and save-list enumeration wait for the writer, then use a
-valid transaction marker to recover an interrupted overwrite or finish a first
-save from its already-flushed unique temporary files. A missing main file is
+Nothing is copied and no file is written over: every step gives one file its name or takes a name away, and the next step
+is worked out from what lies on the disk. So a program that is cut off between any two steps, and one that is cut off again
+while it puts that right, both leave a group that can be ended or taken back (`save_files.h`):
+
+- the new `.scop` has its name and unpacks: the new group stands, the marker goes;
+- else the last group had a `.scop`: every file of it gets its name back, companions first, `.scop` last;
+- else there was no save of this name: the new group is ended when every part of it is whole and signed for the others,
+  and never was when not.
+
+A disk that refuses a step for good leads the same way back at once. A file that a scanner holds, or that is marked read
+only, is asked for again for a quarter of a second first. When neither way is open, the marker and every file stay as they
+are, the save is not offered, and the next start or the next save of that name tries again.
+
+A marker of a released game, whose last group was copied to `.bak` and not renamed, is ended by the same rules. The marker
+of this protocol says that its backups are the files themselves (flag `1 << 5`); a released game does not take such a group
+back: it refuses the save as long as its `.scop` is away, and drops the marker when it stands.
+
+The game settles the whole folder before it lists the saves, and a name before it loads or writes it. A missing main file is
 never resurrected from an unmarked stale `.bak`; this preserves deletions made
 by original 0.98b. If power is lost while the marker itself is being created,
 an incomplete marker is discarded only when the still-present main save passes
 the original validation; without a valid main save it remains a hard recovery
-failure. The older destructive Lua `before_save` path is guarded by the same
-durable marker. Its previous `.scoc` stays visible to the callback, the exact
-post-callback result (including an empty file or deletion) is staged in the
-unique transaction file, and the previous final is restored until commit.
+failure. Drafts without a marker belong to a save that was cut off before step 2, and go an hour after they were written.
+
+The older destructive Lua `before_save` path is guarded by the same durable marker. The last `.scoc` is copied to
+`.scoc.<transaction id>.preserved` before the marker is written and stays visible to the callback; the exact
+post-callback result (including an empty file or deletion) becomes the draft, and the last file has its name again before
+the capture goes on.
+
+The suite `save_files` of `GrizzlyTests` runs this commit and stops it after every step, and stops the settling after every
+step as well, for every kind of last group and new one, for files that are held or read only, and for what a released game
+leaves.
 
 `alife_storage_manager.CALifeStorageManager_capture_save(name)` is asked once for the
 scripts' part: `nil` means that `.scoc` is intentionally absent, any string
@@ -489,8 +509,7 @@ registration, the registries and `on_register`, each in the order of the records
 - **The spawn points are made again on every load**, a quickload among them: the entities of the scripts' classes end
   with the Lua machine, which starts anew, and the modules and the mode of the save change points and links in place.
 
-Engine-managed transaction targets and backups are made writable when an
-existing save group carries the Windows read-only attribute. A level transition
+A level transition
 whose conventional autosave still cannot be committed retries once with a
 unique destination name. If both commits fail, the transition remains latched
 instead of submitting the same failing save every frame.

@@ -813,12 +813,16 @@ target_sources(xrGame PRIVATE
     save_extension_container.h
     save_extension_gameplay.cpp
     save_extension_gameplay.h
+    save_files.cpp
+    save_files.h
     save_transaction_marker.cpp
     save_transaction_marker.h
     saved_game_wrapper.cpp
     saved_game_wrapper.h
     saved_game_wrapper_inline.h
     saved_game_wrapper_script.cpp
+    saved_world.cpp
+    saved_world.h
     script_abstract_action.h
     script_action_condition.h
     script_action_condition_inline.h
