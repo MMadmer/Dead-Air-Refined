@@ -1,0 +1,6 @@
+on_ground                            1.0000 +- 0.0000
+speed                                1.2000 +- 0.0240
+to_speed                             0.0667 +- 0.0500
+stopping_distance                    0.0210 +- 0.0500
+height                              -0.0014 +- 0.0200
+trace c19a4d5e0193beb9

@@ -84,6 +84,8 @@ extern int slower_than_ms;
 
 // Around what a frame does, on the thread that makes the frames.
 void frame_begins(u32 frame);
+// How long that thread has waited in this frame, in nanoseconds.
+s64 waited(For what);
 // The line about the frame if it was one to tell of, valid until the next.
 pcstr frame_ends(bool in_play);
 

@@ -2,7 +2,6 @@
 
 #include "xrEngine/CustomHUD.h"
 #include "xrCore/Threading/TaskManager.hpp"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
@@ -75,8 +74,6 @@ void CRender::Calculate()
     const Prof::Zone zone("what is seen");
     // The cluster hierarchy's frame (da_clusters.h): before any view culls - the sun's cascades may from the task run below.
     da_clusters_frame_prepare();
-    // A changed r__gpu_driven, before any view walks the graph.
-    da_gpu_trees_apply_switch();
     // A changed r__trees: the stock bushes and trees leave or rejoin their hierarchies before the views walk them.
     da_veg_apply_switch();
     // ... and r__reeds, the stock reeds.

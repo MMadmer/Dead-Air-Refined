@@ -9,7 +9,7 @@
 #include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/device.h"
 
-CPhysicsShellAnimator::CPhysicsShellAnimator(CPhysicsShell* _pPhysicsShell, CInifile const* ini, LPCSTR section)
+CPhysicsShellAnimator::CPhysicsShellAnimator(CPHShell* _pPhysicsShell, CInifile const* ini, LPCSTR section)
     : m_pPhysicsShell(_pPhysicsShell)
 {
     VERIFY(ini->section_exist(section));
@@ -33,7 +33,7 @@ CPhysicsShellAnimator::CPhysicsShellAnimator(CPhysicsShell* _pPhysicsShell, CIni
 
     for (u16 i = 0; i < m_pPhysicsShell->get_JointsNumber(); i++)
     {
-        ((CPHShell*)(m_pPhysicsShell))->DeleteJoint(i);
+        m_pPhysicsShell->DeleteJoint(i);
     }
 }
 
@@ -41,7 +41,7 @@ CPhysicsShellAnimator::~CPhysicsShellAnimator()
 {
     for (auto& it : m_bones_data)
     {
-        ((CPHShell*)(m_pPhysicsShell))->Island().DActiveIsland()->RemoveJoint(it.m_anim_fixed_dJointID);
+        m_pPhysicsShell->Island().DActiveIsland()->RemoveJoint(it.m_anim_fixed_dJointID);
         dJointDestroy(it.m_anim_fixed_dJointID);
     }
 }
@@ -63,7 +63,7 @@ void CPhysicsShellAnimator::CreateJoints(LPCSTR controled)
                 obj->ObjectNameVisual());
             continue;
         }
-        CPHElement* e = smart_cast<CPHElement*>(m_pPhysicsShell->get_Element(bid));
+        CPHElement* e = static_cast<CPHElement*>(m_pPhysicsShell->get_Element(bid));
         if (!e)
         {
             Msg("! shell_animation - controled bone %s has no physics collision! object: %s, model: %s", n,
@@ -78,10 +78,7 @@ void CPhysicsShellAnimator::CreateJoint(CPHElement* e)
     CPhysicsShellAnimatorBoneData PhysicsShellAnimatorBoneDataC;
     PhysicsShellAnimatorBoneDataC.m_element = e;
     PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID = dJointCreateFixed(nullptr, nullptr);
-    ((CPHShell*)(m_pPhysicsShell))
-        ->Island()
-        .DActiveIsland()
-        ->AddJoint(PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID);
+    m_pPhysicsShell->Island().DActiveIsland()->AddJoint(PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID);
     dJointAttach(
         PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID, PhysicsShellAnimatorBoneDataC.m_element->get_body(), nullptr);
     dJointSetFixed(PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID);

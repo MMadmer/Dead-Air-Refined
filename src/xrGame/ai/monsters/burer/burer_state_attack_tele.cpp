@@ -90,7 +90,7 @@ void CStateBurerAttackTele::deactivate()
     {
         for (u32 i = 0; i < object->CTelekinesis::get_objects_total_count(); i++)
         {
-            CPhysicsShellHolder* cur_object = object->CTelekinesis::get_object_by_index(i).get_object();
+            CPhysicsShellHolder* cur_object = object->CTelekinesis::get_object_by_index(i)->get_object();
             if (!cur_object || !cur_object->m_pPhysicsShell || !cur_object->m_pPhysicsShell->isActive())
             {
                 continue;
@@ -104,7 +104,7 @@ void CStateBurerAttackTele::deactivate()
 
     for (u32 i = 0; i < object->CTelekinesis::get_objects_total_count(); ++i)
     {
-        CPhysicsShellHolder* const cur_object = object->CTelekinesis::get_object_by_index(i).object;
+        CPhysicsShellHolder* const cur_object = object->CTelekinesis::get_object_by_index(i)->get_object();
         if (!cur_object || !cur_object->m_pPhysicsShell || !cur_object->m_pPhysicsShell->isActive())
         {
             continue;
@@ -230,12 +230,12 @@ void CStateBurerAttackTele::FireAllToEnemy()
 
     for (u32 i = 0; i < object->CTelekinesis::get_objects_total_count(); ++i)
     {
-        CTelekineticObject tele_object = object->CTelekinesis::get_object_by_index(i);
+        CTelekineticObject* const tele_object = object->CTelekinesis::get_object_by_index(i);
 
-        if (tele_object.get_state() != TS_Raise && tele_object.get_state() != TS_Keep)
+        if (tele_object->get_state() != TS_Raise && tele_object->get_state() != TS_Keep)
             continue;
 
-        CPhysicsShellHolder* const cur_object = tele_object.get_object();
+        CPhysicsShellHolder* const cur_object = tele_object->get_object();
         if (!cur_object)
             continue;
 
@@ -256,24 +256,23 @@ void CStateBurerAttackTele::ExecuteTeleContinue()
     if (!object->EnemyMan.see_enemy_now())
         return;
 
-    bool object_found = false;
-    CTelekineticObject tele_object;
+    CTelekineticObject* found = nullptr;
 
     for (u32 i = 0; i < object->CTelekinesis::get_objects_total_count(); ++i)
     {
-        tele_object = object->CTelekinesis::get_object_by_index(i);
+        CTelekineticObject* const tele_object = object->CTelekinesis::get_object_by_index(i);
 
-        if ((tele_object.get_state() == TS_Keep) && (tele_object.time_keep_started + 1500 < Device.dwTimeGlobal))
+        if ((tele_object->get_state() == TS_Keep) && (tele_object->time_keep_started + 1500 < Device.dwTimeGlobal))
         {
-            object_found = true;
+            found = tele_object;
             break;
         }
     }
 
-    if (object_found)
+    if (found)
     {
         m_action = ACTION_TELE_FIRE;
-        selected_object = tele_object.get_object();
+        selected_object = found->get_object();
     }
     else
     {

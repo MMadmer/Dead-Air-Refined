@@ -86,6 +86,14 @@ constexpr char nearest(char32_t c)
     }
 }
 
+// Where the cases of a letter stand side by side. 1: the upper one is even, 2: it is odd, 0: they stand elsewhere.
+constexpr int pair_of(const char16_t c)
+{
+    if (c >= 0x100 && c <= 0x137 && c != 0x130 && c != 0x131 || c >= 0x14A && c <= 0x177 || c == 0x490 || c == 0x491)
+        return 1;
+    return c >= 0x139 && c <= 0x148 || c >= 0x179 && c <= 0x17E ? 2 : 0;
+}
+
 void append_utf8(xr_string& to, char32_t c)
 {
     if (c < 0x80)
@@ -119,6 +127,42 @@ bool ByteOf(char32_t character, CodePage page, char& byte)
         return false;
     byte = char(0x80 + (it - half.begin()));
     return true;
+}
+
+char16_t LowerOf(const char16_t c)
+{
+    if (c >= 'A' && c <= 'Z' || c >= 0xC0 && c <= 0xDE && c != 0xD7 || c >= 0x410 && c <= 0x42F)
+        return c + 0x20;
+    if (c >= 0x400 && c <= 0x40F)
+        return c + 0x50;
+    if (c == 0x178)
+        return 0xFF;
+    const int pair = pair_of(c);
+    return pair && c % 2 == pair - 1 ? c + 1 : c;
+}
+
+char16_t UpperOf(const char16_t c)
+{
+    if (c >= 'a' && c <= 'z' || c >= 0xE0 && c <= 0xFE && c != 0xF7 || c >= 0x430 && c <= 0x44F)
+        return c - 0x20;
+    if (c >= 0x450 && c <= 0x45F)
+        return c - 0x50;
+    if (c == 0xFF)
+        return 0x178;
+    const int pair = pair_of(c);
+    return pair && c % 2 != pair - 1 ? c - 1 : c;
+}
+
+char LowerOf(const char byte, const CodePage page)
+{
+    char other;
+    return ByteOf(LowerOf(CharacterOf(u8(byte), page)), page, other) ? other : byte;
+}
+
+char UpperOf(const char byte, const CodePage page)
+{
+    char other;
+    return ByteOf(UpperOf(CharacterOf(u8(byte), page)), page, other) ? other : byte;
 }
 
 char32_t NextUtf8(std::string_view text, size_t& at)

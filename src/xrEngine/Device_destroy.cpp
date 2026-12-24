@@ -15,6 +15,9 @@ void CRenderDevice::Destroy()
     // What is still being loaded belongs to the renderer.
     Assets::lane().stop();
     Statistic->OnDeviceDestroy();
+    m_imgui_render->OnDeviceDestroy();
+    GEnv.RenderFactory->DestroyImGuiRender(m_imgui_render);
+    m_imgui_render = nullptr;
     GEnv.Render->OnDeviceDestroy(false);
     Memory.mem_compact();
     GEnv.Render->Destroy();

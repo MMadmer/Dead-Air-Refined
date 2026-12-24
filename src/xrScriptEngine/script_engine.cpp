@@ -68,7 +68,7 @@ static void* __cdecl luabind_allocator(void* context, const void* pointer, size_
 {
     if (!size)
     {
-        void* non_const_pointer = const_cast<LPVOID>(pointer);
+        void* non_const_pointer = const_cast<void*>(pointer);
         xr_free(non_const_pointer);
         return nullptr;
     }
@@ -76,7 +76,7 @@ static void* __cdecl luabind_allocator(void* context, const void* pointer, size_
     {
         return xr_malloc(size);
     }
-    void* non_const_pointer = const_cast<LPVOID>(pointer);
+    void* non_const_pointer = const_cast<void*>(pointer);
     return xr_realloc(non_const_pointer, size);
 }
 
@@ -105,6 +105,10 @@ bool RunJITCommand(lua_State* ls, const char* command)
     }
     return true;
 }
+
+// The first places of a machine's registry, taken before anything else has one: luaL_ref counts on from them.
+constexpr int place_of_engine = 1;
+constexpr int place_of_error_handler = 2;
 
 // Without LJ_GC64 all Lua memory comes from below 2 GB, out of an arena LuaJIT reserves when the
 // process starts. The numbers tell scripts that used their memory up from a process that never
@@ -138,6 +142,14 @@ void CScriptEngine::forget_functions()
     }
 }
 
+CScriptEngine& CScriptEngine::engine_of(lua_State* L)
+{
+    lua_rawgeti(L, LUA_REGISTRYINDEX, place_of_engine);
+    auto* const engine = static_cast<CScriptEngine*>(lua_touserdata(L, -1));
+    lua_pop(L, 1);
+    return *engine;
+}
+
 void CScriptEngine::reinit()
 {
     if (m_virtual_machine)
@@ -159,6 +171,11 @@ void CScriptEngine::reinit()
         LogLuaLowMemory(true);
         return;
     }
+    lua_pushlightuserdata(m_virtual_machine, this);
+    lua_rawseti(m_virtual_machine, LUA_REGISTRYINDEX, place_of_engine);
+    lua_pushcfunction(m_virtual_machine, &CScriptEngine::lua_pcall_failed);
+    lua_rawseti(m_virtual_machine, LUA_REGISTRYINDEX, place_of_error_handler);
+
     static std::once_flag lowMemoryReported;
     std::call_once(lowMemoryReported, [] { LogLuaLowMemory(false); });
     if (strstr(Core.Params, "-_g"))
@@ -238,7 +255,7 @@ void CScriptEngine::log_value(lua_State* L, pcstr name, int depth)
     using namespace luabind::detail;
 
     string32 tab_buffer{};
-    FillMemory(tab_buffer, std::min(int(sizeof(tab_buffer) - 1), depth), '\t');
+    std::memset(tab_buffer, '\t', std::min(int(sizeof(tab_buffer) - 1), depth));
 
     string256 value{};
     char colon{ ':' };
@@ -366,7 +383,7 @@ lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName, LPCSTR caNameS
             scriptBuffer = (char*)xr_realloc(scriptBuffer, scriptBufferSize);
         }
         xr_strcpy(scriptBuffer, total_size, insert);
-        CopyMemory(scriptBuffer + str_len, caBuffer, tSize);
+        std::memcpy(scriptBuffer + str_len, caBuffer, tSize);
         l_iErrorCode = luaL_loadbuffer(L, scriptBuffer, tSize + str_len, caScriptName);
     }
     else
@@ -478,40 +495,26 @@ bool CScriptEngine::namespace_loaded(LPCSTR name, bool remove_from_stack)
     return true;
 }
 
-bool CScriptEngine::object(LPCSTR identifier, int type)
+bool CScriptEngine::push_member(pcstr namespace_name, pcstr identifier, int type)
 {
-    [[maybe_unused]] int start = lua_gettop(lua());
-
-    lua_pushnil(lua());
-    while (lua_next(lua(), -2))
-    {
-        if (lua_type(lua(), -1) == type && !xr_strcmp(identifier, lua_tostring(lua(), -2)))
-        {
-            VERIFY(lua_gettop(lua()) >= 3);
-            lua_pop(lua(), 3);
-            VERIFY(lua_gettop(lua()) == start - 1);
-            return true;
-        }
-        lua_pop(lua(), 1);
-    }
-    VERIFY(lua_gettop(lua()) >= 1);
-    lua_pop(lua(), 1);
-    VERIFY(lua_gettop(lua()) == start - 1);
+    if (!namespace_loaded(namespace_name, false))
+        return false;
+    lua_State* L = lua();
+    lua_pushstring(L, identifier);
+    lua_rawget(L, -2);
+    lua_remove(L, -2);
+    if (lua_type(L, -1) == type)
+        return true;
+    lua_pop(L, 1);
     return false;
 }
 
-bool CScriptEngine::object(LPCSTR namespace_name, LPCSTR identifier, int type)
+bool CScriptEngine::object(pcstr namespace_name, pcstr identifier, int type)
 {
-    [[maybe_unused]] int start = lua_gettop(lua());
-
-    if (xr_strlen(namespace_name) && !namespace_loaded(namespace_name, false))
-    {
-        VERIFY(lua_gettop(lua()) == start);
+    if (!push_member(namespace_name, identifier, type))
         return false;
-    }
-    bool result = object(identifier, type);
-    VERIFY(lua_gettop(lua()) == start);
-    return result;
+    lua_pop(lua(), 1);
+    return true;
 }
 
 luabind::object CScriptEngine::name_space(LPCSTR namespace_name)
@@ -535,9 +538,6 @@ luabind::object CScriptEngine::name_space(LPCSTR namespace_name)
 
 bool CScriptEngine::print_output(lua_State* L, pcstr caScriptFileName, int errorCode, pcstr caErrorText)
 {
-    CScriptEngine* scriptEngine = s_instance;
-    VERIFY(scriptEngine);
-
     if (caErrorText)
     {
         const auto [logHeader, luaLogHeader] = get_message_headers(LuaMessageType::Error);
@@ -559,7 +559,7 @@ bool CScriptEngine::print_output(lua_State* L, pcstr caScriptFileName, int error
     else
     {
         if (!errorCode)
-            scriptEngine->script_log(LuaMessageType::Info, "Output from %s", caScriptFileName);
+            engine_of(L).script_log(LuaMessageType::Info, "Output from %s", caScriptFileName);
     }
 
     return true;
@@ -567,29 +567,27 @@ bool CScriptEngine::print_output(lua_State* L, pcstr caScriptFileName, int error
 
 void CScriptEngine::print_error(lua_State* L, int iErrorCode)
 {
-    CScriptEngine* scriptEngine = s_instance;
-    VERIFY(scriptEngine);
-
+    CScriptEngine& engine = engine_of(L);
     switch (iErrorCode)
     {
     case LUA_ERRRUN:
-        scriptEngine->script_log(LuaMessageType::Error, "SCRIPT RUNTIME ERROR");
+        engine.script_log(LuaMessageType::Error, "SCRIPT RUNTIME ERROR");
         break;
     case LUA_ERRMEM:
-        scriptEngine->script_log(LuaMessageType::Error, "SCRIPT ERROR (memory allocation)");
+        engine.script_log(LuaMessageType::Error, "SCRIPT ERROR (memory allocation)");
         LogLuaLowMemory(true);
         break;
     case LUA_ERRERR:
-        scriptEngine->script_log(LuaMessageType::Error, "SCRIPT ERROR (while running the error handler function)");
+        engine.script_log(LuaMessageType::Error, "SCRIPT ERROR (while running the error handler function)");
         break;
     case LUA_ERRFILE:
-        scriptEngine->script_log(LuaMessageType::Error, "SCRIPT ERROR (while running file)");
+        engine.script_log(LuaMessageType::Error, "SCRIPT ERROR (while running file)");
         break;
     case LUA_ERRSYNTAX:
-        scriptEngine->script_log(LuaMessageType::Error, "SCRIPT SYNTAX ERROR");
+        engine.script_log(LuaMessageType::Error, "SCRIPT SYNTAX ERROR");
         break;
     case LUA_YIELD:
-        scriptEngine->script_log(LuaMessageType::Info, "Thread is yielded");
+        engine.script_log(LuaMessageType::Info, "Thread is yielded");
         break;
     default: NODEFAULT;
     }
@@ -597,8 +595,6 @@ void CScriptEngine::print_error(lua_State* L, int iErrorCode)
 
 CScriptEngine::CScriptEngine()
 {
-    VERIFY(!s_instance);
-    s_instance = this;
     luabind::allocator = &luabind_allocator;
     luabind::allocator_context = nullptr;
     m_current_thread = nullptr;
@@ -628,7 +624,6 @@ CScriptEngine::~CScriptEngine()
         remove_script_process(m_script_processes.begin()->first);
     if (scriptBuffer)
         xr_free(scriptBuffer);
-    s_instance = nullptr;
 }
 
 void CScriptEngine::unload()
@@ -669,33 +664,16 @@ int CScriptEngine::lua_pcall_failed(lua_State* L)
 
 void CScriptEngine::setup_callbacks()
 {
-    // pushing a fresh C closure per protected call was 52% of all Lua garbage
-    // (720 GCfuncC per frame measured); cache the handler in the registry keyed by a
-    // static address - same function on the stack, contract unchanged, invisible to
-    // scripts, and a reinit() gets a fresh registry automatically
-    luabind::set_pcall_callback([](lua_State* L)
-    {
-        static const char pcall_key = 0; // the ADDRESS is the key, the value is not used
-        lua_pushlightuserdata(L, (void*)&pcall_key);
-        lua_rawget(L, LUA_REGISTRYINDEX);
-        if (lua_isfunction(L, -1))
-            return; // hot path
-        lua_pop(L, 1);
-        lua_pushcfunction(L, CScriptEngine::lua_pcall_failed);
-        lua_pushlightuserdata(L, (void*)&pcall_key);
-        lua_pushvalue(L, -2);
-        lua_rawset(L, LUA_REGISTRYINDEX); // pops key+copy, the handler stays on the stack
-    });
+    // One handler for the life of the machine: a closure made for every protected call would be half of the garbage
+    // the scripts leave.
+    luabind::set_pcall_callback([](lua_State* L) { lua_rawgeti(L, LUA_REGISTRYINDEX, place_of_error_handler); });
     lua_atpanic(lua(), CScriptEngine::lua_panic);
 }
 
 void CScriptEngine::lua_hook_call(lua_State* L, lua_Debug* dbg)
 {
-    CScriptEngine* scriptEngine = s_instance;
-    VERIFY(scriptEngine);
-
-    if (scriptEngine->m_profiler)
-        scriptEngine->m_profiler->OnLuaHookCall(L, dbg);
+    if (CScriptProfiler* profiler = engine_of(L).m_profiler)
+        profiler->OnLuaHookCall(L, dbg);
 }
 
 int CScriptEngine::auto_load(lua_State* L)
@@ -705,9 +683,7 @@ int CScriptEngine::auto_load(lua_State* L)
         lua_pushnil(L);
         return 1;
     }
-    CScriptEngine* scriptEngine = s_instance;
-    VERIFY(scriptEngine);
-    scriptEngine->process_file_if_exists(lua_tostring(L, 2), false);
+    engine_of(L).process_file_if_exists(lua_tostring(L, 2), false);
     lua_rawget(L, 1);
     return 1;
 }
@@ -939,10 +915,10 @@ bool CScriptEngine::function_object(LPCSTR function_to_call, luabind::object& ob
             *file_name = '.';
         }
     }
-    if (!this->object(name_space, function, type))
+    if (!push_member(name_space, function, type))
         return false;
-    luabind::object lua_namespace = this->name_space(name_space);
-    object = lua_namespace[function];
+    object = luabind::object(luabind::from_stack(lua(), -1));
+    lua_pop(lua(), 1);
     return true;
 }
 
@@ -1011,19 +987,23 @@ void CScriptEngine::collect_all_garbage()
 // every frame on top (lua_gcstep 100: 100 KB of debt against the 60 KB the lamp hall's scripts allocate) kept a cycle
 // running all the time - every live object marked over and over, 1.3 ms of the game thread a frame. The headroom is the
 // heap's size, 64 MB at least and 256 MB at most, and never more than half the low arena still free (without LJ_GC64 every
-// state lives in it). A script that sets its own pause keeps it: the pacing stops for the state. The steps of a frame
-// take a millisecond at most (luaJIT_gcframe): what is left of a cycle goes on in the next frames instead of landing in
+// state lives in it). A script that sets its own pause keeps it: the pacing stops for the state.
+//
+// A cycle gets a millisecond of a frame: of the time the frame waits anyway (luaJIT_gcspare), and what that lacks from the
+// allocations of the scripts (luaJIT_gcframe). What is left of it goes on in the next frames instead of landing in
 // whichever one the scripts allocated most in.
-constexpr int gc_frame_budget_usec = 1000;
+constexpr u32 gc_frame_budget_usec = 1000;
 
-void CScriptEngine::pace_garbage_collector()
+u32 CScriptEngine::pace_garbage_collector(u32 spare)
 {
     lua_State* L = lua();
     if (!L)
-        return;
-    luaJIT_gcframe(L, gc_frame_budget_usec);
+        return 0;
+    const u32 taken = u32(luaJIT_gcspare(L, int(std::min(spare, gc_frame_budget_usec))));
+    // A budget of nothing would be no budget: one step is left to the allocations.
+    luaJIT_gcframe(L, int(gc_frame_budget_usec - std::min(taken, gc_frame_budget_usec - 1)));
     if (m_gc_pace_off)
-        return;
+        return taken;
     constexpr size_t megabyte = 1024 * 1024;
     const size_t heap = std::max<size_t>(size_t(lua_gc(L, LUA_GCCOUNT, 0)) * 1024, megabyte);
     size_t headroom = std::clamp(heap, 64 * megabyte, 256 * megabyte);
@@ -1037,9 +1017,10 @@ void CScriptEngine::pace_garbage_collector()
         lua_gc(L, LUA_GCSETPAUSE, previous);
         m_gc_pace_off = true;
         Msg("* [lua] a script set the collector's pause to %d: the engine's pacing stands aside", previous);
-        return;
+        return taken;
     }
     m_gc_pace_set = pause;
+    return taken;
 }
 
 void CScriptEngine::on_error(lua_State*)

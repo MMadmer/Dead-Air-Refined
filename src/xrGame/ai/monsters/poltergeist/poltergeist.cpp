@@ -443,12 +443,6 @@ CMovementManager* CPoltergeist::create_movement_manager()
     return (m_movement_manager);
 }
 
-void CPoltergeist::net_Relcase(IGameObject* O)
-{
-    inherited::net_Relcase(O);
-    CTelekinesis::remove_links(O);
-}
-
 float CPoltergeist::get_detection_near_range_factor()
 {
     return override_if_debug("detection_near_range_factor", m_detection_near_range_factor);

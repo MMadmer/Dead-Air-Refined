@@ -2,6 +2,7 @@
 
 #include <ctime>
 #include "log.h"
+#include "xrCore/Platform/System.h"
 #include "xrCore/Threading/Lock.hpp"
 
 bool LogExecCB = true;
@@ -28,11 +29,11 @@ void AddOne(pcstr split)
 {
     ScopeLock scope{ &logCS };
 
-    // IsDebuggerPresent is a PEB flag read - cheap enough per line, and keeps attach-later working.
-    if (IsDebuggerPresent())
+    // Asked for every line: a debugger may come at any time.
+    if (Platform::debugger_present())
     {
-        OutputDebugString(split);
-        OutputDebugString("\n");
+        Platform::debugger_print(split);
+        Platform::debugger_print("\n");
     }
 
     // The console reads the tail of this buffer, not the whole session; left unbounded it grew by
@@ -97,7 +98,7 @@ void Log(pcstr s)
     AddOne(split);
 }
 
-void __cdecl Msg(pcstr format, ...)
+void Msg(pcstr format, ...)
 {
     va_list mark;
     string2048 buf;
@@ -217,7 +218,6 @@ void Log(pcstr msg, const Fmatrix& dop)
     Log(buf);
 }
 
-void LogWinErr(pcstr msg, long err_code) { Msg("%s: %s", msg, xrDebug::ErrorToString(err_code)); }
 LogCallback SetLogCB(const LogCallback& cb)
 {
     ScopeLock scope{ &logCS };
@@ -256,10 +256,8 @@ void CreateLog(bool nl)
     if (unique_logs)
     {
         string32 TimeBuf;
-        using namespace std::chrono;
-        const auto now = system_clock::now();
-        const auto time = system_clock::to_time_t(now);
-        std::strftime(TimeBuf, sizeof(TimeBuf), "%d-%m-%y_%H-%M-%S", std::localtime(&time));
+        const std::tm local = Platform::local_time(std::time(nullptr));
+        std::strftime(TimeBuf, sizeof(TimeBuf), "%d-%m-%y_%H-%M-%S", &local);
         strconcat(log_file_name, Core.ApplicationName, "_", Core.UserName, "_", TimeBuf, ".log");
     }
     else

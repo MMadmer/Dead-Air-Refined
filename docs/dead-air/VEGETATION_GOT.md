@@ -1,7 +1,7 @@
 # Ghost of Tsushima as the vegetation reference (1.6.3)
 
 Ghost of Tsushima (Sucker Punch; the Director's Cut on PC) draws dense grass, pampas, flowering meadows and wind-swept
-forests at a high frame rate. Besides DOOM Eternal (the GPU-driven geometry, `render-features/gpudriven.md`), it is the mod's
+forests at a high frame rate. Besides DOOM Eternal (`vulkan-native/DOOM_STUDY.md`), it is the mod's
 reference for everything the wind and the plants do. This file is what its renderer does with them, read from its data
 and its executable, what the mod took in 1.6.3 and what it did not, and why. The plants themselves: `GRASS.md`,
 `SHRUBS.md`, `TREES.md`; the wind: `WEATHER.md`.

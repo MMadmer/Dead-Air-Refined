@@ -9,10 +9,10 @@
 #include "Include/xrRender/xrRender.h"
 #include "xrEngine/Profile/ProfilerTool.h"
 #include "xrEngine/Profile/TuningTool.h"
+#include "xrCore/Platform/Shortcuts.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/XMS/xms_catalog.h"
 
-#include "AccessibilityShortcuts.hpp"
 #include "IGame_Persistent.h"
 #include "LightAnimLibrary.h"
 #include "XR_IOConsole.h"
@@ -28,7 +28,6 @@ namespace xray::start
 namespace
 {
 pcstr s_command_line = "";
-AccessibilityShortcuts s_shortcuts;
 DiscordPresence s_presence;
 
 bool asked_for(pcstr key) { return strstr(s_command_line, key); }
@@ -73,7 +72,7 @@ void remove_stale_caches()
     string_path app_data;
     FS.update_path(app_data, "$app_data_root$", "");
     Threading::SpawnThread("Stale caches", [folder = xr_string(app_data)] {
-        Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::lowest);
+        Platform::set_thread_priority(Platform::ThreadPriority::lowest);
         std::error_code error;
         for (pcstr name : {"shaders_cache_oxr", "shaders_cache_xfr", "cdb_cache"})
             std::filesystem::remove_all(std::filesystem::path(folder.c_str()) / name, error);
@@ -133,6 +132,8 @@ void start_game()
 
 void stop_game()
 {
+    // The program may be told to end in the middle of a level's loading.
+    g_pGamePersistent->Loading().drop();
     Device.PreCache(0, false);
     g_pGamePersistent->OnAppEnd();
     xr_delete(g_pGamePersistent);
@@ -152,7 +153,7 @@ constexpr Service services[]{
     {"renderer's adapters", {}, &xray::render::Prepare},
     {"crash handler", {}, [] { xrDebug::Initialize(s_command_line); }, &xrDebug::Finalize},
     {"SDL", {"crash handler"}, &start_sdl, &SDL_Quit},
-    {"accessibility shortcuts", {}, [] { s_shortcuts.Disable(); }, [] { s_shortcuts.Restore(); }},
+    {"accessibility shortcuts", {}, &Platform::quiet_accessibility_shortcuts, &Platform::restore_accessibility_shortcuts},
     {"splash", {"SDL"}, &start_splash, &grizzly_splash_hide},
     {"core", {"crash handler", "SDL"}, &start_core, [] { Core._destroy(); }},
     {"stale caches", {"core"}, &remove_stale_caches},
@@ -188,5 +189,5 @@ std::span<const Service> engine_services(pcstr command_line)
     return services;
 }
 
-void give_back_system_settings() { s_shortcuts.Restore(); }
+void give_back_system_settings() { Platform::restore_accessibility_shortcuts(); }
 } // namespace xray::start

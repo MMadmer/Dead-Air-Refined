@@ -9,7 +9,7 @@
 #include "da_watchdog.h"
 #include "xr_ioc_cmd.h"
 
-#include "CameraManager.h"
+#include "camera/CameraRig.h"
 #include "Environment.h"
 #include "IGame_Persistent.h"
 #include "da_season.h"

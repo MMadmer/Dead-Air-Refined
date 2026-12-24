@@ -10,7 +10,7 @@ class CEffectorFall : public CEffectorCam
 
 public:
     CEffectorFall(float power, float life_time = 1);
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
 };
 
 // The landing roll: one full forward turn of the view about the camera's right axis over the
@@ -23,7 +23,7 @@ class CEffectorFallRoll : public CEffectorCam
 
 public:
     CEffectorFallRoll(float duration);
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
 };
 
 class CEffectorDOF : public CEffectorCam
@@ -32,5 +32,5 @@ class CEffectorDOF : public CEffectorCam
 
 public:
     CEffectorDOF(const Fvector4& dof);
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
 };

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The Direct3D 11-path extensions of vk_api.h: indirect draws with a GPU count, mesh draws, variable rate
+// The Direct3D 11-path extensions of vk_api.h: indirect draws with a GPU count, variable rate
 // shading and the UAV overlap hint. Engine draws keep using the Direct3D 11 API; these change how they execute.
 #include "vk_layer.h"
 
@@ -54,48 +54,34 @@ void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT o
     Record(context, [=](Context* c) { c->IndirectCount(false, args, offset, maxCount, count, countOffset); });
 }
 
-bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z)
+void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, UINT count)
 {
-    const ContextRef ref = ResolveContext(context);
-    Device* d = ref.device;
-    if (!d || !d->caps.meshShaders || !x || !y || !z || d->meshRefused.load(std::memory_order_relaxed))
-        return false;
-    const auto draw = [x, y, z](Context* c) {
-        if (c->MeshDirect(x, y, z))
-            return true;
-        c->Owner()->meshRefused.store(true, std::memory_order_relaxed);
-        return false;
-    };
-    // Written ahead, the refusal reaches the caller with its next call: one frame late.
-    if (ref.front && d->Ahead())
+    struct Cmd final : StreamCommand
     {
-        ref.front->Stream()->Run([draw](Context& c) { draw(&c); });
-        return true;
-    }
-    Context* c = ref.front ? ref.front->Target() : ref.direct;
-    return c && draw(c);
-}
-
-bool DispatchMeshIndirect(gvk::Context* context, gvk::Buffer* args, UINT offset)
-{
-    const ContextRef ref = ResolveContext(context);
-    Device* d = ref.device;
-    if (!d || !d->caps.meshShaders || !args || !g_vk.vkCmdDrawMeshTasksIndirectEXT || d->meshRefused.load(std::memory_order_relaxed))
-        return false;
-    const auto draw = [args, offset](Context* c) {
-        if (c->MeshIndirect(args, offset))
-            return true;
-        c->Owner()->meshRefused.store(true, std::memory_order_relaxed);
-        return false;
+        UINT count;
+        DrawRange ranges[1];
+        static void Exec(Context& c, StreamCommand* self)
+        {
+            const auto* cmd = static_cast<Cmd*>(self);
+            c.IndexedRanges(cmd->ranges, cmd->count);
+        }
     };
-    // Written ahead, the refusal reaches the caller with its next call: one frame late.
-    if (ref.front && d->Ahead())
+    static_assert(sizeof(Cmd) + kMaxDrawRanges * sizeof(DrawRange) <= CommandStream::kChunkBytes);
+    if (!ranges || !count || count > kMaxDrawRanges)
+        return;
+    const ContextRef ref = ResolveContext(context);
+    if (ref.front && ref.device->Ahead())
     {
-        ref.front->Stream()->Run([draw](Context& c) { draw(&c); });
-        return true;
+        CommandStream* stream = ref.front->Stream();
+        const size_t bytes = sizeof(Cmd) + size_t(count - 1) * sizeof(DrawRange);
+        auto* cmd = new (stream->Reserve(bytes)) Cmd();
+        cmd->run = &Cmd::Exec;
+        cmd->count = count;
+        std::memcpy(cmd->ranges, ranges, count * sizeof(DrawRange));
+        stream->Commit(cmd, bytes);
     }
-    Context* c = ref.front ? ref.front->Target() : ref.direct;
-    return c && draw(c);
+    else if (Context* c = ref.front ? ref.front->Target() : ref.direct)
+        c->IndexedRanges(ranges, count);
 }
 
 bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs)

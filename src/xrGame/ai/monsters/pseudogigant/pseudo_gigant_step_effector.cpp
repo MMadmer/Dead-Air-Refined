@@ -11,7 +11,7 @@ CPseudogigantStepEffector::CPseudogigantStepEffector(float time, float amp, floa
     this->power = power;
 }
 
-bool CPseudogigantStepEffector::ProcessCam(SCamEffectorInfo& info)
+bool CPseudogigantStepEffector::ProcessCam(CameraPose& view)
 {
     fLifeTime -= Device.fTimeDelta;
     if (fLifeTime < 0)
@@ -19,14 +19,6 @@ bool CPseudogigantStepEffector::ProcessCam(SCamEffectorInfo& info)
 
     // процент оставшегося времени
     float time_left_perc = fLifeTime / total;
-
-    // Инициализация
-    Fmatrix Mdef;
-    Mdef.identity();
-    Mdef.j.set(info.n);
-    Mdef.k.set(info.d);
-    Mdef.i.crossproduct(info.n, info.d);
-    Mdef.c.set(info.p);
 
     float period_all = period_number * PI_MUL_2; // макс. значение цикла
     float k = 1 - time_left_perc + EPS_L + (1 - power);
@@ -38,14 +30,7 @@ bool CPseudogigantStepEffector::ProcessCam(SCamEffectorInfo& info)
     dangle.z = cur_amp / 4 * _sin(period_all / 4 * (1.0f - time_left_perc));
 
     // Установить углы смещения
-    Fmatrix R;
-    R.setHPB(dangle.x, dangle.y, dangle.z);
-
-    Fmatrix mR;
-    mR.mul(Mdef, R);
-
-    info.d.set(mR.k);
-    info.n.set(mR.j);
+    view.turn(dangle.x, dangle.y, dangle.z);
 
     return TRUE;
 }

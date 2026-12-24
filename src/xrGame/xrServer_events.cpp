@@ -325,8 +325,9 @@ void xrServer::Process_save(NET_Packet& P)
         const u16 size = P.r_u16();
         const u32 start = P.r_tell();
 
+        // One that waits for its object keeps what it has: the object of that id is the one it had before.
         CSE_Abstract* E = ID_to_entity(ID);
-        if (E)
+        if (E && !E->spawn_ticket)
             E->load(P);
         else
             P.r_advance(size);

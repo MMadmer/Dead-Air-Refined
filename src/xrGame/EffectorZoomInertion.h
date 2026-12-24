@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CameraEffector.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "WeaponMagazined.h"
 
 class CEffectorZoomInertion : public CEffectorCam
@@ -41,7 +41,7 @@ public:
     void Load();
     void SetParams(float disp);
 
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
     virtual void SetRndSeed(s32 Seed) { m_Random.seed(Seed); };
     virtual void Init(CWeaponMagazined* pWeapon);
 

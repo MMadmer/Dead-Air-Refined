@@ -7,6 +7,8 @@
 #include "xrCore/xrCore.h"
 #include "xrCore/Text/CodePage.h"
 
+#include <array>
+
 TEST(codepage, every_byte_comes_back)
 {
     xr_string all;
@@ -42,4 +44,33 @@ TEST(codepage, a_text_of_the_page_stays)
     // Cut in the middle of a character, a form longer than it needs, half of a pair.
     for (const std::string_view bad : {"\xD0", "a\xE2\x88", "\xC0\xAF", "\xE0\x80\x80", "\xED\xA0\x80", "\xF5\x80\x80\x80"})
         CHECK(std::string_view(Utf8ToPage(bad)) == bad);
+}
+
+// The pairs of cases as the invariant tables of Windows have them: upper and lower, for the bytes beyond ASCII.
+TEST(codepage, cases_of_the_letters)
+{
+    const std::string_view rows[] = {
+        "\x8A\x9A\x8C\x9C\x8D\x9D\x8E\x9E\x8F\x9F\xA3\xB3\xA5\xB9\xAA\xBA\xAF\xBF\xBC\xBE",
+        "\x80\x90\x81\x83\x8A\x9A\x8C\x9C\x8D\x9D\x8E\x9E\x8F\x9F\xA1\xA2\xA3\xBC\xA5\xB4\xA8\xB8\xAA\xBA\xAF\xBF\xB2\xB3\xBD\xBE\xD7\xF7\xDF\xFF",
+        "\x8A\x9A\x8C\x9C\x8E\x9E\x9F\xFF"};
+    const CodePage pages[] = {CodePage::CentralEuropean, CodePage::Cyrillic, CodePage::Western};
+    for (u32 i = 0; i < std::size(pages); ++i)
+    {
+        std::array<u8, 256> lower, upper;
+        for (u32 byte = 0; byte < 256; ++byte)
+            lower[byte] = upper[byte] = u8(byte);
+        const auto pair = [&](const u8 high, const u8 low) { lower[high] = low, upper[low] = high; };
+        for (u8 letter = 'A'; letter <= 'Z'; ++letter)
+            pair(letter, letter + 0x20);
+        for (u8 letter = 0xC0; letter <= 0xDE; ++letter)
+            if (letter != 0xD7)
+                pair(letter, letter + 0x20);
+        for (size_t at = 0; at < rows[i].size(); at += 2)
+            pair(rows[i][at], rows[i][at + 1]);
+        for (u32 byte = 0; byte < 256; ++byte)
+        {
+            CHECK(u8(LowerOf(char(byte), pages[i])) == lower[byte]);
+            CHECK(u8(UpperOf(char(byte), pages[i])) == upper[byte]);
+        }
+    }
 }

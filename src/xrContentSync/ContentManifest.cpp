@@ -284,7 +284,7 @@ bool Parse(std::string_view text, Manifest& manifest, std::string& error)
     return true;
 }
 
-bool ParseFile(const std::wstring& path, Manifest& manifest, std::string& error)
+bool ParseFile(const std::filesystem::path& path, Manifest& manifest, std::string& error)
 {
     std::ifstream input(path, std::ios::binary | std::ios::ate);
     if (!input)

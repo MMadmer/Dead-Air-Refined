@@ -177,16 +177,16 @@ float COMotion::GetLength(float* mn, float* mx) const
 }
 BOOL COMotion::ScaleKeys(float from_time, float to_time, float scale_factor) const
 {
-    BOOL bRes = TRUE;
+    BOOL bRes = true;
     for (size_t ch = 0; ch < ctMaxChannel; ch++)
-        if (FALSE == (bRes = envs[ch]->ScaleKeys(from_time, to_time, scale_factor, 1.f / fFPS)))
+        if (false == (bRes = envs[ch]->ScaleKeys(from_time, to_time, scale_factor, 1.f / fFPS)))
             break;
     return bRes;
 }
 BOOL COMotion::NormalizeKeys(float from_time, float to_time, float speed)
 {
     if (to_time < from_time)
-        return FALSE;
+        return false;
     CEnvelope* E = Envelope(ctPositionX);
     float new_tm = 0;
     float t0 = E->keys.front()->time;
@@ -229,7 +229,7 @@ BOOL COMotion::NormalizeKeys(float from_time, float to_time, float speed)
             (*k_it)->time = *f_it;
     }
 
-    return TRUE;
+    return true;
 }
 
 CSMotion::CSMotion() : CCustomMotion()

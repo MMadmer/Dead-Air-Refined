@@ -183,7 +183,7 @@ CCameraShotEffector::CCameraShotEffector(const CameraRecoil& cam_recoil) : CEffe
 }
 
 CCameraShotEffector::~CCameraShotEffector() {}
-bool CCameraShotEffector::ProcessCam(SCamEffectorInfo& info)
+bool CCameraShotEffector::ProcessCam(CameraPose& view)
 {
     if (m_pActor)
         m_recoil_coeff = m_pActor->m_fRecoilCoeff;

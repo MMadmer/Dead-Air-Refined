@@ -33,7 +33,8 @@ class CDemoPlay : public CEffectorCam
     void stat_Stop();
 
 public:
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
+    bool AbsolutePositioning() override { return true; }
 
     CDemoPlay(const char* name, float ms, u32 cycles, float life_time = 60 * 60 * 1000);
     ~CDemoPlay() override;

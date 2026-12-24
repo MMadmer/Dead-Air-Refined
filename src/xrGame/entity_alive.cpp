@@ -302,7 +302,8 @@ void CEntityAlive::Die(IGameObject* who)
     inherited::Die(who);
 
     const CGameObject* who_object = smart_cast<const CGameObject*>(who);
-    callback(GameObject::eDeath)(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
+    if (const auto& listener = callback(GameObject::eDeath))
+        listener(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
 
     if (!getDestroy())
     {

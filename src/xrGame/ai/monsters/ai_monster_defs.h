@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 
 using TTime = u32;
 

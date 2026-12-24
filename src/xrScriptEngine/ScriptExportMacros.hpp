@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "xrScriptEngine/script_method.hpp"
+#include "xrScriptEngine/script_call.hpp"
 
 #define MAKE_WRAPPER_NAME(cls) cls##_wrapper
 
@@ -63,7 +63,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 0, true)           \
         try                                                      \
         {                                                        \
-            return luabind::call_member<ret_type>(this, #v_func_name);    \
+            return call_script_method<#v_func_name, ret_type>(*this); \
         }                                                        \
         CAST_FAILED(v_func_name, ret_type)                       \
         catch (...) { return ((ret_type)(0)); }                  \
@@ -76,7 +76,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, true, p1)            \
         try                                                           \
         {                                                             \
-            return luabind::call_member<ret_type>(this, #v_func_name, p1);     \
+            return call_script_method<#v_func_name, ret_type>(*this, p1); \
         }                                                             \
         CAST_FAILED(v_func_name, ret_type)                            \
         catch (...) { return ((ret_type)(0)); }                       \
@@ -90,7 +90,7 @@
     virtual ret_type v_func_name(t1 p1) const                         \
     {                                                                 \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, true, p1)            \
-        return luabind::call_member<ret_type>(this, #v_func_name, p1); \
+        return call_script_method<#v_func_name, ret_type>(*this, p1); \
     }                                                                 \
     static ret_type v_func_name##_static(const inherited* ptr, t1 p1) \
     {                                                                 \
@@ -104,7 +104,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 0, false) \
         try                                        \
         {                                          \
-            luabind::call_member<void>(this, #v_func_name); \
+            call_script_method<#v_func_name>(*this); \
         }                                          \
         catch (...)                                \
         {                                          \
@@ -117,7 +117,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, false, p1) \
         try                                            \
         {                                              \
-            luabind::call_member<void>(this, #v_func_name, p1); \
+            call_script_method<#v_func_name>(*this, p1); \
         }                                              \
         catch (...)                                    \
         {                                              \
@@ -130,7 +130,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, false, p1, p2) \
         try                                                \
         {                                                  \
-            luabind::call_member<void>(this, #v_func_name, p1, p2); \
+            call_script_method<#v_func_name>(*this, p1, p2); \
         }                                                  \
         catch (...)                                        \
         {                                                  \
@@ -143,7 +143,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 3, false, p1, p2, p3)       \
         try                                                               \
         {                                                                 \
-            luabind::call_member<void>(this, #v_func_name, p1, p2, p3);            \
+            call_script_method<#v_func_name>(*this, p1, p2, p3);          \
         }                                                                 \
         catch (...)                                                       \
         {                                                                 \
@@ -160,7 +160,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 4, false, p1, p2, p3, p4)          \
         try                                                                      \
         {                                                                        \
-            luabind::call_member<void>(this, #v_func_name, p1, p2, p3, p4);               \
+            call_script_method<#v_func_name>(*this, p1, p2, p3, p4);             \
         }                                                                        \
         catch (...)                                                              \
         {                                                                        \
@@ -177,7 +177,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 0, true)        \
         try                                                   \
         {                                                     \
-            return luabind::call_member<ret_type>(this, #v_func_name); \
+            return call_script_method<#v_func_name, ret_type>(*this); \
         }                                                     \
         CAST_FAILED(v_func_name, ret_type)                    \
         catch (...) { return ((ret_type)(0)); }               \
@@ -189,7 +189,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, true, p1)        \
         try                                                       \
         {                                                         \
-            return luabind::call_member<ret_type>(this, #v_func_name, p1); \
+            return call_script_method<#v_func_name, ret_type>(*this, p1); \
         }                                                         \
         CAST_FAILED(v_func_name, ret_type)                        \
         catch (...) { return ((ret_type)(0)); }                   \
@@ -201,7 +201,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, true, p1, p2)         \
         try                                                            \
         {                                                              \
-            return luabind::call_member<ret_type>(this, #v_func_name, p1, p2);  \
+            return call_script_method<#v_func_name, ret_type>(*this, p1, p2); \
         }                                                              \
         CAST_FAILED(v_func_name, ret_type)                             \
         catch (...) { return ((ret_type)(0)); }                        \
@@ -217,7 +217,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 3, true, p1, p2, p3)            \
         try                                                                   \
         {                                                                     \
-            return luabind::call_member<ret_type>(this, #v_func_name, p1, p2, p3);     \
+            return call_script_method<#v_func_name, ret_type>(*this, p1, p2, p3); \
         }                                                                     \
         CAST_FAILED(v_func_name, ret_type)                                    \
         catch (...) { return ((ret_type)(0)); }                               \
@@ -233,7 +233,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 4, true, p1, p2, p3, p4)               \
         try                                                                          \
         {                                                                            \
-            return luabind::call_member<ret_type>(this, #v_func_name, p1, p2, p3, p4);        \
+            return call_script_method<#v_func_name, ret_type>(*this, p1, p2, p3, p4); \
         }                                                                            \
         CAST_FAILED(v_func_name, ret_type)                                           \
         catch (...) { return ((ret_type)(0)); }                                      \
@@ -254,7 +254,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, false, p1) \
         try                                                \
         {                                                  \
-            call<void>(#v_func_name, &p1);                 \
+            call_script_method<#v_func_name>(*this, &p1);  \
         }                                                  \
         catch (...)                                        \
         {                                                  \
@@ -267,7 +267,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, false, p1, p2) \
         try                                                    \
         {                                                      \
-            call<void>(#v_func_name, &p1, p2);                 \
+            call_script_method<#v_func_name>(*this, &p1, p2);  \
         }                                                      \
         catch (...)                                            \
         {                                                      \
@@ -280,7 +280,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, false, p1, p2) \
         try                                                    \
         {                                                      \
-            call<void>(#v_func_name, p1, &p2);                 \
+            call_script_method<#v_func_name>(*this, p1, &p2);  \
         }                                                      \
         catch (...)                                            \
         {                                                      \
@@ -293,7 +293,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 4, false, p1, p2, p3, p4)           \
         try                                                                       \
         {                                                                         \
-            call<void>(#v_func_name, &p1, p2, p3, p4);                            \
+            call_script_method<#v_func_name>(*this, &p1, p2, p3, p4);             \
         }                                                                         \
         catch (...)                                                               \
         {                                                                         \
@@ -310,7 +310,7 @@
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 3, false, p1, p2, p3)        \
         try                                                                \
         {                                                                  \
-            call<void>(#v_func_name, p1, p2, &p3);                         \
+            call_script_method<#v_func_name>(*this, p1, p2, &p3);          \
         }                                                                  \
         catch (...)                                                        \
         {                                                                  \

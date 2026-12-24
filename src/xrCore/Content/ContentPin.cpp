@@ -4,9 +4,8 @@
 #include "stdafx.h"
 
 #include "ContentPin.h"
+#include "xrCore/DiskFiles.h"
 #include "xrContentSync/ContentManifest.h"
-
-#include <filesystem>
 
 namespace
 {
@@ -70,7 +69,7 @@ void Load(pcstr fsRoot)
     xr_strcat(manifestPath, "content-manifest.txt");
 
     std::string error;
-    if (!ContentManifest::ParseFile(std::filesystem::path(manifestPath).wstring(), pin.manifest, error))
+    if (!ContentManifest::ParseFile(Platform::native_path(DiskName(manifestPath)), pin.manifest, error))
     {
         // Not fatal here. The gate then refuses every bundle, the game reports an incomplete
         // installation and offers repair - a far better outcome than mounting whatever happens

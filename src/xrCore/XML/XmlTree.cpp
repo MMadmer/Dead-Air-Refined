@@ -116,7 +116,7 @@ private:
     }
 
     bool StartsWith(std::string_view what) const { return 0 == strncmp(m_at, what.data(), what.size()); }
-    bool StartsWithNoCase(std::string_view what) const { return 0 == _strnicmp(m_at, what.data(), what.size()); }
+    bool StartsWithNoCase(std::string_view what) const { return 0 == xr_strnicmp(m_at, what.data(), what.size()); }
 
     bool SkipSpace()
     {
@@ -416,8 +416,8 @@ private:
 
         if (m_encoding == Encoding::Unknown)
         {
-            const bool utf8 = encoding.empty() || 0 == _strnicmp(encoding.c_str(), "utf-8", 5)
-                || 0 == _strnicmp(encoding.c_str(), "utf8", 4);
+            const bool utf8 = encoding.empty() || 0 == xr_strnicmp(encoding.c_str(), "utf-8", 5)
+                || 0 == xr_strnicmp(encoding.c_str(), "utf8", 4);
             m_encoding = utf8 ? Encoding::Utf8 : Encoding::Bytes;
         }
         return closed;

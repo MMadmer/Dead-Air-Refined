@@ -94,8 +94,8 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
         m_last_hit_time = Device.dwTimeGlobal;
     }
 
-    object().callback(GameObject::eHit)(m_object->lua_game_object(), amount, vLocalDir,
-        CGameObject::lua_game_object(who), element);
+    if (const auto& listener = object().callback(GameObject::eHit))
+        listener(m_object->lua_game_object(), amount, vLocalDir, CGameObject::lua_game_object(who), element);
 
     Fvector direction;
     m_object->XFORM().transform_dir(direction, vLocalDir);

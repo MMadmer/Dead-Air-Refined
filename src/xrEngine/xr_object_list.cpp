@@ -164,7 +164,7 @@ void CObjectList::SingleUpdate(IGameObject* O)
     O->SetUpdateFrame(Device.dwFrame);
 
     {
-        const Prof::Zone zone(typeid(*O));
+        const Prof::Zone zone(*O);
         O->UpdateCL();
     }
 

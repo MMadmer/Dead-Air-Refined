@@ -10,7 +10,6 @@
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "xrPhysics/ExtendedGeom.h"
 #include "xrPhysics/MathUtils.h"
 #include "CharacterPhysicsSupport.h"
 #include "Inventory.h"
@@ -573,6 +572,10 @@ void CMissile::activate_physic_shell()
     m_pPhysicsShell->SetAllGeomTraced();
     m_pPhysicsShell->add_ObjectContactCallback(ExitContactCallback);
     m_pPhysicsShell->set_CallbackData(smart_cast<CPhysicsShellHolder*>(entity_alive));
+    if (entity_alive)
+        m_thrower.set(entity_alive, MakeDelegate<&CMissile::ThrowerGone>(this));
+    else
+        m_thrower.clear();
     m_pPhysicsShell->SetAirResistance(0.f, 0.f);
     m_pPhysicsShell->set_DynamicScales(1.f, 1.f);
 
@@ -581,18 +584,16 @@ void CMissile::activate_physic_shell()
     kinematics->CalculateBones_Invalidate();
     kinematics->CalculateBones(TRUE);
 }
-void CMissile::net_Relcase(IGameObject* O)
+
+void CMissile::ThrowerGone(IGameObject* thrower)
 {
-    inherited::net_Relcase(O);
-    if (PPhysicsShell() && PPhysicsShell()->isActive())
-    {
-        if (O == smart_cast<IGameObject*>((CPhysicsShellHolder*)PPhysicsShell()->get_CallbackData()))
-        {
-            PPhysicsShell()->remove_ObjectContactCallback(ExitContactCallback);
-            PPhysicsShell()->set_CallbackData(nullptr);
-        }
-    }
+    CPhysicsShell* shell = PPhysicsShell();
+    if (!shell || !shell->isActive() || shell->get_CallbackData() != smart_cast<CPhysicsShellHolder*>(thrower))
+        return;
+    shell->remove_ObjectContactCallback(ExitContactCallback);
+    shell->set_CallbackData(nullptr);
 }
+
 void CMissile::create_physic_shell()
 {
     CInventoryItemObject::CreatePhysicsShell();
@@ -633,20 +634,8 @@ void CMissile::render_item_ui()
     g_MissileForceShape->Draw();
 }
 
-void CMissile::ExitContactCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+void CMissile::ExitContactCallback(bool& do_collide, SPHContact& contact)
 {
-    dxGeomUserData *gd1 = nullptr, *gd2 = nullptr;
-    if (bo1)
-    {
-        gd1 = PHRetrieveGeomUserData(c.geom.g1);
-        gd2 = PHRetrieveGeomUserData(c.geom.g2);
-    }
-    else
-    {
-        gd2 = PHRetrieveGeomUserData(c.geom.g1);
-        gd1 = PHRetrieveGeomUserData(c.geom.g2);
-    }
-    if (gd1 && gd2 && (CPhysicsShellHolder*)gd1->callback_data == gd2->ph_ref_object)
-        do_colide = false;
+    if (contact.other.shape && static_cast<CPhysicsShellHolder*>(contact.own.callback_data) == contact.other.holder)
+        do_collide = false;
 }

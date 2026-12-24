@@ -1546,7 +1546,7 @@ void lods_view(CBackend& cmd, const LodsAtlas& A, const LodsSlot& slot, const xr
     cmd.set_xform_project(vx.P);
     for (const LodsPart& part : S.parts)
     {
-        FTreeVisualInstancedDraw w;
+        VisualDraw w;
         const auto it = cards.find(part.card);
         if (it == cards.end() || !it->second || !part.visual->rm_geom || !part.visual->window(0, w))
             continue;
