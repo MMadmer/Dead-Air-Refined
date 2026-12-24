@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "PhysicsShellHolder.h"
 #include "telekinetic_object.h"
+#include "carried_sounds.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/MathUtils.h"
 #include "Level.h"
@@ -260,11 +261,8 @@ void CTelekineticObject::rotate()
 bool CTelekineticObject::can_activate(CPhysicsShellHolder* obj) { return (obj && obj->m_pPhysicsShell); }
 void CTelekineticObject::update_hold_sound()
 {
-    if (!sound_hold._handle())
+    if (!sound_hold._handle() || sound_hold._feedback())
         return;
-
-    if (sound_hold._feedback())
-        sound_hold.set_position(object->Position());
-    else
-        sound_hold.play_at_pos(object, object->Position());
+    sound_hold.play_at_pos(object, object->Position());
+    carry_sound(sound_hold, *object);
 }

@@ -60,8 +60,8 @@ class CLevelSoundManager
 
 public:
     CLevelSoundManager();
+    ~CLevelSoundManager();
     void Load();
-    void Unload();
     void Update();
     void SetVolume(float volume);
 };

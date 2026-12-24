@@ -5,6 +5,7 @@
 
 #include "SoundScene.h"
 
+#include "Common/LevelStructure.hpp"
 #include "xrCDB/xrCDB.h"
 #include "xrCore/FTimer.h"
 #include "xrCore/_fbox.h"
@@ -227,6 +228,52 @@ xr_unique_ptr<CDB::MODEL> walls(const CInifile& ini)
     return model;
 }
 
+// The walls of a level of the game as it is loaded, with the game's materials.
+xr_unique_ptr<CDB::MODEL> level_walls(pcstr level)
+{
+    string_path name;
+    IReader* file = FS.r_open("$game_levels$", strconcat(name, level, "\\level.cform"));
+    if (!file)
+    {
+        Msg("! there is no level '%s'", level);
+        return nullptr;
+    }
+    // Without the pairs of materials: their marks are the renderer's.
+    GMLib.Unload();
+    xr_map<u32, u16> materials;
+    if (IReader* library = FS.r_open("$game_data$", GAMEMTL_FILENAME))
+    {
+        u32 count;
+        if (IReader* all = library->open_chunk(GAMEMTLS_CHUNK_MTLS))
+        {
+            for (IReader* one = all->open_chunk_iterator(count); one; one = all->open_chunk_iterator(count, one))
+            {
+                SGameMtl material;
+                material.Load(*one);
+                materials.emplace(material.GetID(), u16(GMLib.CountMaterial()));
+                GMLib.Append(material);
+            }
+            all->close();
+        }
+        FS.r_close(library);
+    }
+    hdrCFORM header;
+    file->r(&header, sizeof(header));
+    const auto* corners = static_cast<const Fvector*>(file->pointer());
+    const auto* triangles = reinterpret_cast<const CDB::TRI*>(corners + header.vertcount);
+    xr_vector<Fvector> verts(corners, corners + header.vertcount);
+    xr_vector<CDB::TRI> faces(triangles, triangles + header.facecount);
+    FS.r_close(file);
+    for (CDB::TRI& face : faces)
+    {
+        const auto known = materials.find(face.material);
+        face.material = known != materials.end() ? known->second : u16(GAMEMTL_NONE_IDX);
+    }
+    auto model = xr_make_unique<CDB::MODEL>();
+    model->build(verts.data(), u32(verts.size()), faces.data(), u32(faces.size()));
+    return model;
+}
+
 // Doors: a box that is shut for a while.
 struct Door
 {
@@ -272,8 +319,13 @@ public:
 
     explicit Performance(const CInifile& ini) : m_music(ini)
     {
-        make_materials(ini);
-        m_walls = walls(ini);
+        if (ini.line_exist("scene", "level"))
+            m_walls = level_walls(ini.r_string("scene", "level"));
+        else
+        {
+            make_materials(ini);
+            m_walls = walls(ini);
+        }
         m_doors = doors(ini);
         ::Random.seed(1);
         psSoundFlags.set(ss_EFX, READ_IF_EXISTS(&ini, r_bool, "scene", "room", false));
@@ -409,12 +461,16 @@ bool play(const char* scene, Recording& recording, Cost& cost, const std::string
         const size_t frames = size_t(double(performance.seconds) * to.rate);
         recording.samples.resize(frames * recording.channels);
         CTimer timer;
+        u64 rays = 0;
         for (size_t mixed = 0; mixed < frames;)
         {
             performance.act();
             timer.Start();
             manager.StepOffline(performance.listener, performance.facing, { 0.f, 1.f, 0.f }, performance.took);
-            cost.engine_ms += timer.GetElapsed_sec() * 1000.;
+            const double engine_ms = timer.GetElapsed_sec() * 1000.;
+            cost.engine_ms += engine_ms;
+            if (performance.now > .5f)
+                cost.longest_ms = std::max(cost.longest_ms, engine_ms);
 
             performance.advance();
             const size_t next = std::min(size_t(double(performance.now) * to.rate), frames);
@@ -426,9 +482,11 @@ bool play(const char* scene, Recording& recording, Cost& cost, const std::string
             CSound_stats stats;
             GEnv.Sound->statistic(&stats, nullptr);
             cost.voices = std::max(cost.voices, stats._rendered);
+            rays += stats._rays;
         }
         cost.engine_ms /= performance.seconds;
         cost.mixer_ms /= performance.seconds;
+        cost.rays = unsigned(float(rays) / performance.seconds);
     }
     manager.Destroy();
     return ready;

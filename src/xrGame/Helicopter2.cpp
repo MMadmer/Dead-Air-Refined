@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "helicopter.h"
+#include "carried_sounds.h"
 
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
@@ -220,6 +221,7 @@ void CHelicopter::DieHelicopter()
 
     m_brokenSound.create(pSettings->r_string(cNameSect().c_str(), "broken_snd"), st_Effect, sg_SourceType);
     m_brokenSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
+    carry_sound(m_brokenSound, *this);
 
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     if (true /*!PPhysicsShell()*/)

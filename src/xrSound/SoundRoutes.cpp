@@ -8,6 +8,7 @@
 
 #include <array>
 #include <numbers>
+#include <tuple>
 
 namespace
 {
@@ -20,8 +21,11 @@ constexpr float LEVEL_RISE = .3f, STEEP_RISE = .9f; // rooms lie beside each oth
 constexpr u32 STEEP_ONE_IN = 4;
 
 // What an update does.
-constexpr u32 GROWS = 6, CHECKS = 8, CHECKS_OF_A_CHANGE = 48;
-constexpr u32 PARENTS = 3; // the points a new one is tried from
+constexpr u32 GROWS = 6, GROWS_OF_A_CHANGE = 32, CHECKS = 8, CHECKS_OF_A_CHANGE = 48;
+constexpr u32 UNKNOWN = 1200; // tries to go on after a change: of three rooms in a row they find the last one
+constexpr u32 CANDIDATES = 6;
+constexpr float METRES_A_TRY = 6.f;
+constexpr u32 PARENTS = 3; // the points with a shorter way that a new one may hang on, beside the one it was seen from
 
 constexpr float STEP = 1.f; // metres the listener goes between two places he is known at
 constexpr float JUMP = 4.f; // he was put there: nothing is known
@@ -62,6 +66,7 @@ void SoundRoutes::update(const SoundGeometry& geometry, const Fvector& listener)
         m_points.clear();
         m_points.push_back({ .at = listener });
         m_checked = m_to_check = 0;
+        m_to_grow = UNKNOWN;
     }
     if (m_points[ROOT].at.distance_to(listener) > STEP)
     {
@@ -75,12 +80,16 @@ void SoundRoutes::update(const SoundGeometry& geometry, const Fvector& listener)
     }
 
     if (const u32 state = geometry.state(); std::exchange(m_state, state) != state)
+    {
         m_to_check = u32(m_points.size());
-    const u32 checks = m_to_check ? CHECKS_OF_A_CHANGE : CHECKS;
+        m_to_grow = UNKNOWN;
+    }
+    const u32 checks = m_to_check ? CHECKS_OF_A_CHANGE : CHECKS, grows = m_to_grow ? GROWS_OF_A_CHANGE : GROWS;
     m_to_check -= std::min(m_to_check, checks);
+    m_to_grow -= std::min(m_to_grow, grows);
     check(geometry, checks);
     finish();
-    for (u32 i = 0; i < GROWS; ++i)
+    for (u32 i = 0; i < grows; ++i)
         grow(geometry);
     finish();
 }
@@ -109,10 +118,21 @@ void SoundRoutes::check(const SoundGeometry& geometry, u32 count)
 
 void SoundRoutes::grow(const SoundGeometry& geometry)
 {
-    // From one of them, the nearer to the listener of two, to somewhere in sight.
-    const auto any = [this] { return m_random.next() % u32(m_points.size()); };
-    const u32 a = any(), b = any();
-    const Fvector from = m_points[m_points[a].length < m_points[b].length ? a : b].at;
+    // From one of them to somewhere in sight: of a few the one least was tried from, sooner a near one.
+    u32 before = ROOT;
+    float least = flt_max;
+    for (u32 i = 0; i < CANDIDATES; ++i)
+    {
+        const u32 any = m_random.next() % u32(m_points.size());
+        const float tired = float(m_points[any].tries) + m_points[any].length / METRES_A_TRY;
+        if (tired < least)
+        {
+            least = tired;
+            before = any;
+        }
+    }
+    ++m_points[before].tries;
+    const Fvector from = m_points[before].at;
     const float angle = m_random.unit() * 2.f * std::numbers::pi_v<float>;
     const float rise = (m_random.unit() * 2.f - 1.f) * (m_random.next() % STEEP_ONE_IN ? LEVEL_RISE : STEEP_RISE);
     const float level = std::sqrt(1.f - rise * rise);
@@ -126,28 +146,28 @@ void SoundRoutes::grow(const SoundGeometry& geometry)
     const Fvector at = Fvector(from).mad(way, reach);
 
     // Beside one there is already another tells nothing.
-    Least<PARENTS> nearest;
+    float length = m_points[before].length + reach;
+    Least<PARENTS> shorter;
     for (u32 i = 0; i < m_points.size(); ++i)
     {
         const Point& point = m_points[i];
         const float distance = point.at.distance_to(at);
         if (distance < SPACING + SPACING_GROWS * point.length)
             return;
-        if (distance < LONGEST_STEP)
-            nearest.offer(point.length + distance, i);
+        if (i != before && distance < LONGEST_STEP && point.length + distance < length)
+            shorter.offer(point.length + distance, i);
     }
-    for (u32 i = 0; i < nearest.count; ++i)
+    for (u32 i = 0; i < shorter.count; ++i)
     {
-        const auto [length, before] = nearest.found[i];
-        if (length > FARTHEST_WAY)
-            return;
         ++m_rays;
-        if (geometry.clear(m_points[before].at, at))
+        if (geometry.clear(m_points[shorter.found[i].second].at, at))
         {
-            m_points.push_back({ .at = at, .length = length, .before = before });
-            return;
+            std::tie(length, before) = shorter.found[i];
+            break;
         }
     }
+    if (length <= FARTHEST_WAY)
+        m_points.push_back({ .at = at, .length = length, .before = before });
 }
 
 // After all it hangs on.

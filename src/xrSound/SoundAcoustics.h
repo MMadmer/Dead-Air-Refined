@@ -39,7 +39,7 @@ struct SoundBands
 [[nodiscard]] inline SoundBands bend_loss(float detour)
 {
     constexpr SoundBands HALF_WAVES{ 1.46f, 7.3f, 29.f }; // in a metre
-    constexpr float STEEP = 5.f, MOST = 24.f;
+    static constexpr float STEEP = 5.f, MOST = 24.f;
     return SoundBands::each([](float turns, float) { return std::min(10.f * std::log10(1.f + STEEP * turns), MOST); },
         HALF_WAVES * std::max(detour, 0.f), {});
 }

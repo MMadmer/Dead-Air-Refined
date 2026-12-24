@@ -19,7 +19,7 @@ the listener, how it goes around it, what room both are in. The other candidate 
 | 5.1, 7.1 | every speaker of the layout the system reports, 7.1.4 too, with the distances of the speakers and a bass split | panning or ambisonics decoded up to 7.1, by hand into a mixer that has to be there |
 | Device, following the system's, unplugged and back | in the library, the device changes without the sources noticing | none: a second library has to do it |
 | A voice, of one core | 0.04 %, on speakers and in headphones (below) | an effect object of its own fed blocks of one fixed size from a callback of ours: a further buffer of latency |
-| Occlusion and diffraction | the engine's: rays of its own collision tree, materials included, and the paths of the navigation graph | rays through callbacks into the engine's tree; paths over probes that are baked for a level beforehand |
+| Occlusion and diffraction | the engine's: rays of its own collision tree, materials included, and paths that grow through the level's openings while it is played | rays through callbacks into the engine's tree; paths over probes that are baked for a level beforehand |
 | Doors, voxel terrain that is dug, wrecks | what the engine's collision holds this frame | instances of rigid meshes only, built again from triangles for everything else |
 | Reflections | four reverbs at a time - the room of the listener and those of the loudest sounds in other rooms -, measured by rays from wall to wall | convolution traced in real time, on threads of its own |
 | Linux | the same library, on every system it knows | the same |
@@ -53,6 +53,7 @@ of the second on the mixer's, and the second alone speaks to OpenAL.
 | `CSoundRender_Scene` | `SoundRender_Scene.{h,cpp}` | the emitters of a level or of the menu, and its geometry |
 | `SoundGeometry` | `SoundGeometry.{h,cpp}` | the walls and what moves among them as a sound meets them: what each lets through, swallows and scatters |
 | `SoundPath` | `SoundPath.{h,cpp}` | the way of one sound: through the walls and round them |
+| `SoundRoutes` | `SoundRoutes.{h,cpp}` | the ways to the listener through rooms, doors and windows, for all sounds at once |
 | `SoundRooms` | `SoundRoom.{h,cpp}` | what a place answers to a sound, measured or authored, and which four are heard |
 | `SoundSky` | `SoundSky.{h,cpp}` | how much of the open air comes in to the listener from each side, and the roof over him |
 | `SoundBands`, `SoundAir` | `SoundAcoustics.h` | decibels in three bands, the air |
@@ -159,7 +160,9 @@ sharpest whole and the others by a third, and the sound comes from the last door
 
 **What moves.** The game tells the scene of the doors, cars and large things near the listener ten times a second
 (`ISoundScene::set_obstacles`, `sound_obstacles.cpp`), as boxes with a material; a door that shuts muffles, and the rooms
-are measured anew.
+are measured anew. A sound that goes with an object, or with a bone of it, is told so once where it starts
+(`carry_sound`, `carried_sounds.cpp`) and is moved every frame, however seldom its object thinks: what comes nearer in
+steps would howl.
 
 **Rooms.** Sixty-four rays leave a place in all directions and go from wall to wall up to eight times, losing what each
 material swallows and scattering as it says; out of when and from where the energy comes back - and of what goes out
@@ -177,8 +180,13 @@ from the middle of what is open there: the window, the door. The sounds of weath
 sheet of metal drums, concrete is nearly silent.
 
 **What it costs is bounded.** An update looks for the ways of 40 sounds at most, besides those that begin in it, four to
-a job; of these 24 try many ways. The rooms take 32 first rays a frame, the open air 14. How often a sound looks goes by
-its distance: every 0.08 s within 15 m, every 0.3 s far away. `rs_stats` counts both ("Ways, rays").
+a job; of these 24 try many ways. The rooms take 32 first rays a frame, the open air 14. The tree of ways through the rooms has
+256 points at most, tries to grow 6 times a frame and looks after 8 of its points; for a moment after a level begins, the
+listener is put elsewhere or a door moves, 32 times and 48. How often a sound looks goes by its distance: every 0.08 s
+within 15 m, every 0.3 s far away. `rs_stats` counts the sounds that looked and the rays of the rooms, the tree and the
+open air ("Ways, rays"). Measured with 48 looped sounds round the listener (`GrizzlySound play`, a Dev build, a processor
+busy with other work): 0.5 ms an update in `l10u_bunker`, 0.13 ms on `l01_escape`, on the thread beside the picture and
+its jobs; the mixer's thread took 11 % of a core.
 
 **Near, far and after.** A recording is made next to a weapon in some open place, and there it is right. What it is
 beside that is data, `dead_air_x64_sounds.ltx`: one section for shots, one for explosions, played over every weapon and
@@ -255,9 +263,11 @@ engine is proved.
     GrizzlySound play  src\tests\data\sound\wall.ltx --output 7.1 --wave <folder>
     GrizzlySound listen src\tests\data\sound\hitch_long.ltx
     GrizzlySound list  weapons\ --game "<game>\fsgame.ltx"
+    GrizzlySound play  <scene with a level>.ltx --game "<game>\fsgame.ltx"
 
 `GrizzlySound` (`src/utils/GrizzlySound`, `cmake --build ... --target GrizzlySound`) is a program of a few modules, a
-matter of seconds to build. `check` plays every scene twice, wants the same samples both times and what the scene expects;
+matter of seconds to build. `play` prints beside the measurement what the scene costs: the engine's updates, the longest
+of them, its rays, the mixer. `check` plays every scene twice, wants the same samples both times and what the scene expects;
 the suite `sound` of `GrizzlyTests` does the same (`src/tests/sound_tests.cpp`). `listen` plays scenes aloud: on the
 system's device, in their own time and with the mixer's thread, as the game does; with `ALSOFT_DRIVERS=null` in the
 environment nobody hears it and the thread is exercised all the same. `list` prints a row for every sound of a game with
@@ -267,7 +277,7 @@ its length, parameters, loudness and peak; it writes nothing into the game.
 
 | Section | Keys |
 |---|---|
-| `[scene]` | `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `room` on for the reverb and the muffling |
+| `[scene]` | `level` the collision and the materials of a level of the game (`--game`) in place of walls; `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `room` on for the reverb and the muffling |
 | `[listener]` | `position`, `velocity`, `direction`, `turn` in degrees a second to the right |
 | `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them |
 | `[music]` | `tracks`, `next_track`, `start`, `stop` |

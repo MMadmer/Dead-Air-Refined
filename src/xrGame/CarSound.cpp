@@ -6,6 +6,7 @@
 #include "Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
+#include "carried_sounds.h"
 #include "Include/xrRender/Kinematics.h"
 
 #include "xrPhysics/IPHWorld.h"
@@ -48,21 +49,18 @@ void CCar::SCarSound::Init()
     }
     eCarSound = sndOff;
 }
-void CCar::SCarSound::SetSoundPosition(ref_sound& snd)
+void CCar::SCarSound::Play(ref_sound& snd, u32 flags)
 {
     VERIFY(!physics_world()->Processing());
-    if (snd._feedback())
-    {
-        Fvector pos;
-        pcar->XFORM().transform_tiny(pos, relative_pos);
-        snd.set_position(pos);
-    }
+    Fvector pos;
+    pcar->XFORM().transform_tiny(pos, relative_pos);
+    snd.play_at_pos(pcar, pos, flags);
+    snd.set_size(1.f);
+    carry_sound(snd, *pcar, relative_pos);
 }
 void CCar::SCarSound::UpdateStarting()
 {
     VERIFY(!physics_world()->Processing());
-    SetSoundPosition(snd_engine_start);
-
     if (snd_engine._feedback())
     {
         UpdateDrive();
@@ -71,8 +69,7 @@ void CCar::SCarSound::UpdateStarting()
     {
         if (time_state_start + engine_start_delay < Device.dwTimeGlobal)
         {
-            snd_engine.play(pcar, sm_Looped);
-            snd_engine.set_size(1.f);
+            Play(snd_engine, sm_Looped);
             UpdateDrive();
         }
     }
@@ -83,13 +80,11 @@ void CCar::SCarSound::UpdateStarting()
 void CCar::SCarSound::UpdateStoping()
 {
     VERIFY(!physics_world()->Processing());
-    SetSoundPosition(snd_engine_stop);
     if (!snd_engine_stop._feedback())
         SwitchOff();
 }
 void CCar::SCarSound::UpdateStalling()
 {
-    SetSoundPosition(snd_engine_stop);
     if (!snd_engine_stop._feedback())
         SwitchOff();
 }
@@ -99,7 +94,6 @@ void CCar::SCarSound::UpdateDrive()
     float scale = 0.5f + 0.5f * pcar->m_current_rpm / pcar->m_torque_rpm;
     clamp(scale, 0.5f, 1.25f);
     snd_engine.set_frequency(scale);
-    SetSoundPosition(snd_engine);
 }
 void CCar::SCarSound::SwitchState(ESoundState new_state)
 {
@@ -143,8 +137,7 @@ void CCar::SCarSound::Start()
     if (eCarSound == sndOff)
         SwitchOn();
     SwitchState(sndStarting);
-    snd_engine_start.play(pcar);
-    SetSoundPosition(snd_engine_start);
+    Play(snd_engine_start);
 }
 
 void CCar::SCarSound::Stall()
@@ -154,8 +147,7 @@ void CCar::SCarSound::Stall()
         return;
     SwitchState(sndStalling);
     snd_engine.stop_deferred();
-    snd_engine_stop.play(pcar);
-    SetSoundPosition(snd_engine_stop);
+    Play(snd_engine_stop);
 }
 
 void CCar::SCarSound::Stop()
@@ -165,8 +157,7 @@ void CCar::SCarSound::Stop()
         return;
     SwitchState(sndStoping);
     snd_engine.stop_deferred();
-    snd_engine_stop.play(pcar);
-    SetSoundPosition(snd_engine_stop);
+    Play(snd_engine_stop);
 }
 
 void CCar::SCarSound::Drive()
@@ -176,15 +167,11 @@ void CCar::SCarSound::Drive()
         SwitchOn();
     SwitchState(sndDrive);
     if (!snd_engine._feedback())
-        snd_engine.play(pcar, sm_Looped);
-    SetSoundPosition(snd_engine);
+        Play(snd_engine, sm_Looped);
 }
 void CCar::SCarSound::TransmissionSwitch()
 {
     VERIFY(!physics_world()->Processing());
     if (snd_transmission._handle() && eCarSound != sndOff)
-    {
-        snd_transmission.play(pcar);
-        SetSoundPosition(snd_transmission);
-    }
+        Play(snd_transmission);
 }

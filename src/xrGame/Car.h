@@ -357,7 +357,7 @@ public:
         void UpdateStalling();
         void UpdateDrive();
         void SwitchState(ESoundState new_state);
-        void SetSoundPosition(ref_sound& snd);
+        void Play(ref_sound& snd, u32 flags = 0);
         void SwitchOff();
         void SwitchOn();
         void Init();

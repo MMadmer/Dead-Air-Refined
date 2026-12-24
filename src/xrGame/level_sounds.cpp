@@ -3,6 +3,7 @@
 
 #include "Level.h"
 #include "level_sounds.h"
+#include "carried_sounds.h"
 #include "xrCore/XMS/xms_level_things.h"
 
 //-----------------------------------------------------------------------------
@@ -242,13 +243,7 @@ void CLevelSoundManager::Load()
     }
 }
 
-void CLevelSoundManager::Unload()
-{
-    // static sounds
-    m_StaticSounds.clear();
-    // music
-    m_MusicTracks.clear();
-}
+CLevelSoundManager::~CLevelSoundManager() { carried_sounds::clear(); }
 
 void CLevelSoundManager::Update()
 {
@@ -257,6 +252,7 @@ void CLevelSoundManager::Update()
     if (Device.dwPrecacheFrame != 0)
         return;
     m_obstacles.Update();
+    carried_sounds::update();
     // static sounds
     u32 game_time = Level().GetGameDayTimeMS();
     u32 engine_time = Device.dwTimeGlobal;

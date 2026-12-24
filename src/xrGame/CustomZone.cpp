@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "CustomZone.h"
+#include "carried_sounds.h"
 #include "Hit.h"
 #include "PHDestroyable.h"
 #include "Actor.h"
@@ -723,9 +724,16 @@ float CCustomZone::Power(float dist, float nearest_shape_radius)
     return m_fMaxPower * RelativePower(dist, nearest_shape_radius);
 }
 
+void CCustomZone::PlayHere(ref_sound& sound, u32 flags)
+{
+    sound.play_at_pos(nullptr, Position(), flags);
+    if (Wanders())
+        carry_sound(sound, *this);
+}
+
 void CCustomZone::PlayIdleParticles(bool bIdleLight)
 {
-    m_idle_sound.play_at_pos(nullptr, Position(), sm_Looped);
+    PlayHere(m_idle_sound, sm_Looped);
     // A small zone hums whole, a wide field in its middle.
     m_idle_sound.set_size(std::min(Radius() * .5f, 5.f));
 
@@ -1120,7 +1128,7 @@ void CCustomZone::UpdateBlowout()
         StartBlowoutLight();
 
     if (m_dwBlowoutSoundTime >= (u32)m_iPreviousStateTime && m_dwBlowoutSoundTime < (u32)m_iStateTime)
-        m_blowout_sound.play_at_pos(nullptr, Position());
+        PlayHere(m_blowout_sound);
 
     if (m_zone_flags.test(eBlowoutWind) && m_dwBlowoutWindTimeStart >= (u32)m_iPreviousStateTime &&
         m_dwBlowoutWindTimeStart < (u32)m_iStateTime)
@@ -1429,7 +1437,7 @@ void CCustomZone::PlayAccumParticles()
     }
 
     if (m_accum_sound._handle())
-        m_accum_sound.play_at_pos(nullptr, Position());
+        PlayHere(m_accum_sound);
 }
 
 void CCustomZone::PlayAwakingParticles()
@@ -1443,7 +1451,7 @@ void CCustomZone::PlayAwakingParticles()
     }
 
     if (m_awaking_sound._handle())
-        m_awaking_sound.play_at_pos(nullptr, Position());
+        PlayHere(m_awaking_sound);
 }
 
 void CCustomZone::UpdateOnOffState()

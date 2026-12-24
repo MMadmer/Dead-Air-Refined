@@ -636,7 +636,9 @@ target_sources(xrGame PRIVATE
     level_sounds.cpp
     level_sounds.h
     sound_obstacles.cpp
+    carried_sounds.cpp
     sound_obstacles.h
+    carried_sounds.h
     Level_start.cpp
     location_manager.cpp
     location_manager.h

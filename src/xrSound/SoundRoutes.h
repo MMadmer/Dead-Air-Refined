@@ -40,6 +40,7 @@ private:
         float length{}; // of the way from it to the listener
         u32 before{};   // towards him
         u32 bends{};
+        u32 tries{}; // to go on from it
         bool leaf{}, gone{};
         bool left_behind{}; // by the listener: of no use when nothing hangs on it any more
     };
@@ -47,7 +48,7 @@ private:
     Pcg32 m_random{ 0x526f757465 };
     xr_vector<Point> m_points;
     xr_vector<u32> m_order; // for finish(), kept for its memory
-    u32 m_checked{}, m_state{}, m_to_check{}, m_rays{};
+    u32 m_checked{}, m_state{}, m_to_check{}, m_to_grow{}, m_rays{};
 
     void check(const SoundGeometry& geometry, u32 count);
     void grow(const SoundGeometry& geometry);
