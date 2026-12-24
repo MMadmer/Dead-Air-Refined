@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the pane its picture rests on, the
+// bones that carry it, whose place a new one takes and how an old one fades.
+
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Core/gvk_types.h"
 #include "Layers/Vulkan/Render/da_decal_marks.h"
@@ -77,6 +81,29 @@ TEST(decal, box_is_a_camera_on_the_surface)
         CHECK_NEAR(inward.dotproduct(normal), -1.f, 1e-4f, "the box looks into the surface");
         CHECK(box.z.magnitude() >= .05f - EPS && box.z.magnitude() <= _max(size, .05f) + EPS, "a box of %.3f is %.3f deep", size, box.z.magnitude());
     }
+}
+
+// A pane in the plane z = 0 that ends at x = 0, seen from the side of -z; there it is open, or a frame stands before it.
+TEST(decal, a_picture_rests_where_no_corner_hangs_over_an_edge)
+{
+    const auto rests = [](float x, bool frame) {
+        const DecalBox box = decal_box(Fvector().set(x, 1.f, 0.f), Fvector().set(0.f, 0.f, -1.f), .1f, .2f);
+        return decal_rests(box, [&](const Fvector& from, const Fvector& direction, float range) {
+            if (direction.z > .5f)
+            {
+                const float t = -from.z / direction.z;
+                return t >= 0.f && t <= range && from.x + direction.x * t < 0.f;
+            }
+            if (!frame || direction.x < EPS)
+                return false;
+            const float t = -from.x / direction.x, z = from.z + direction.z * t;
+            return t >= 0.f && t <= range && z > -.2f && z < 0.f;
+        });
+    };
+    CHECK(rests(-1.f, false), "in the middle of the pane");
+    CHECK(!rests(-.02f, false), "over the open edge");
+    CHECK(rests(-.02f, true), "beside the frame");
+    CHECK(!rests(1.f, false), "off the pane");
 }
 
 TEST(decal, a_box_goes_where_its_body_goes)

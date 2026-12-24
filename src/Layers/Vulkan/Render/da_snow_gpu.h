@@ -233,22 +233,17 @@ struct Compute
     void destroy() { shader = nullptr; }
 };
 
-// A dispatch with its SRVs at fixed registers and its UAVs from u0, everything unbound again after.
+// A dispatch with its SRVs at fixed registers and its UAVs from u0.
 inline void dispatch(CBackend& cmd, const Compute& pass, u32 gx, u32 gy, u32 gz,
     std::initializer_list<std::pair<u32, gvk::ShaderResourceView*>> srvs,
     std::initializer_list<gvk::UnorderedAccessView*> uavs, const std::function<void()>& constants)
 {
     if (!gx || !gy || !gz)
         return;
-    SPass& P = *pass.shader->E[0]->passes[0];
-    cmd.set_States(P.state);
-    cmd.set_CS(P.cs);
-    cmd.set_Constants(P.constants);
-    if (P.T)
-        cmd.set_Textures(P.T);
+    cmd.set_Shader(&*pass.shader);
     constants();
     for (const auto& [slot, srv] : srvs)
-        cmd.SRVSManager.SetCSResource(slot, srv);
+        cmd.set_Resource(gvk::Stage::CS, slot, srv);
     gvk::Context* context = HW.get_context(cmd.context_id);
     gvk::UnorderedAccessView* bound[4]{};
     const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
@@ -259,10 +254,6 @@ inline void dispatch(CBackend& cmd, const Compute& pass, u32 gx, u32 gy, u32 gz,
     cmd.Compute(gx, gy, gz);
     gvk::UnorderedAccessView* none[4]{};
     context->CSSetUnorderedAccessViews(0, count, none, initial);
-    for (const auto& [slot, srv] : srvs)
-        cmd.SRVSManager.SetCSResource(slot, nullptr);
-    cmd.clear_CS_resources();
-    cmd.SRVSManager.Apply(cmd.context_id);
 }
 
 inline int floor_div(int v, int d)

@@ -10,6 +10,8 @@ namespace PS
 {
 // 1 is whole. Over the last of r__particle_dist, `reach` times as far, an effect disappears, and past it costs nothing.
 float distance_fade(const Fvector& pos, float reach = 1.f);
+// Of a fire that holds a grid; no effect is seen from further.
+constexpr float farthest_reach = 1.2f;
 
 class CParticleEffect : public dxParticleCustom
 {

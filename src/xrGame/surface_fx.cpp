@@ -135,7 +135,7 @@ void play_knock(const SurfaceContact& contact, SGameMtlPair& pair)
     constexpr float loudest = 200.f, heaviest = 10000.f;
     float volume = contact.power * loudest / (_sqrt(heaviest) * default_l_limit - rules_of(contact.kind).sound);
     Fvector place = contact.point;
-    pair.CollideSounds[::Random.randI(int(pair.CollideSounds.size()))].play_no_feedback(nullptr, 0, 0, &place, &volume);
+    pair.next_collide_sound().play_no_feedback(nullptr, 0, 0, &place, &volume);
 }
 
 void play_own_voice(const SurfaceContact& contact, SGameMtlPair& pair)

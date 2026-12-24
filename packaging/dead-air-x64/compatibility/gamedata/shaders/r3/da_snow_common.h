@@ -39,8 +39,8 @@ Texture2D<float> s_water_class;
 uniform float4 da_sn_lvl;  // x lowest base y, y base range (m), zw unused
 uniform float4 da_sn_win;  // xy window centre (m), z valid half-size (m), w blend band to the level base (m)
 uniform float4 da_sn_win2; // x texels per side, y texels per metre, z QA view (r__dbg_snow), w unused
-uniform float4 da_water_map;  // xy the level's min xz, zw 1 / extent (zero without a field)
-uniform float4 da_water_map2; // x metres per texel, yz the level's y range, w 1 = the field is valid
+static const float4 da_water_map = da_frame.da_water_map;  // xy the level's min xz, zw 1 / extent (zero without a field)
+static const float4 da_water_map2 = da_frame.da_water_map2; // x metres per texel, yz the level's y range, w 1 = the field is valid
 
 // The frame's season scalars per class (x open, y under trees, z road, w drift), standard binders.
 uniform float4 da_snow_S;

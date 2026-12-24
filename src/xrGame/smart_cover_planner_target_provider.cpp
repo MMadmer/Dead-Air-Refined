@@ -65,7 +65,7 @@ target_fire::target_fire(animation_planner* object, LPCSTR name,
 
 void target_fire::initialize()
 {
-    if (this->m_object->m_object->agent_manager().enemy().enemies().size() > 1)
+    if (this->m_object->m_object->agent_manager().enemy().several_enemies())
         set_inertia_time(6000 + ::Random.randI(3000));
     else
         set_inertia_time(0);
@@ -85,7 +85,7 @@ void target_fire::execute()
 
     if (this->m_object->m_object->ready_to_kill())
     {
-        CWeapon* weapon = smart_cast<CWeapon*>(this->m_object->m_object->m_best_item_to_kill);
+        CWeapon* weapon = smart_cast<CWeapon*>(this->m_object->m_object->m_best_item_to_kill.get());
         if (weapon)
         {
             if (weapon->GetAmmoElapsed() <= weapon->GetAmmoMagSize() / 6)

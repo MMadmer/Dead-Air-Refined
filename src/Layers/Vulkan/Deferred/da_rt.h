@@ -93,7 +93,6 @@ bool da_rt_air_lamps_live();
 void da_rt_air_lamps_pass(const Fvector4& grid, const Fvector4& range, const Fvector4& ray, gvk::UnorderedAccessView* out);
 
 // What the rest of the frame has to do for it.
-bool da_rt_wants_scene_grab();
 bool da_rt_skip_static_casters(); // the near and middle cascades leave static casters to the rays
 // The moving objects (and the player's first-person shadow model) the sun's rays trace this frame: the near and middle
 // cascades leave them out (chosen in da_rt_frame_collect, before the cascades are drawn).

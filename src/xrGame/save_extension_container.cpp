@@ -4,9 +4,10 @@
 #include "StdAfx.h"
 #include "save_extension_container.h"
 
+#include "save_bytes.h"
+
 #include <array>
 #include <mutex>
-#include <type_traits>
 
 namespace SaveExtensionContainer
 {
@@ -19,42 +20,21 @@ constexpr u32 fixedChunkVersion = 2;
 constexpr u32 directoryVersion = 3;
 constexpr u16 legacyHelmetFilterChunkVersion = 1;
 constexpr size_t legacyHeaderSize = 48;
-constexpr size_t fixedChunkHeaderSize = sizeof(u32) + 2 * sizeof(u16) + sizeof(u32);
 constexpr size_t directoryHeaderSize = 88;
 constexpr size_t directoryEntrySize = 32;
+constexpr size_t directoryChecksumOffset = 80;
 constexpr size_t headerChecksumOffset = 84;
 constexpr u32 customDataPresent = 1u << 0;
 constexpr u32 supportedContainerFlags = customDataPresent;
 constexpr size_t maxContainerSize = 64ull * 1024 * 1024;
 constexpr size_t maxChunkSize = 16ull * 1024 * 1024;
 constexpr u32 maxChunkCount = 1024;
-constexpr size_t signatureBufferSize = 64 * 1024;
 
 std::mutex loadedChunksMutex;
 ChunkSnapshot loadedChunks = std::make_shared<const ChunkList>();
 
-template <typename T>
-bool read_value(std::span<const u8> contents, size_t& offset, T& value)
-{
-    static_assert(std::is_unsigned_v<T>);
-    if (offset > contents.size() || sizeof(value) > contents.size() - offset)
-        return false;
-
-    value = 0;
-    for (size_t index = 0; index < sizeof(value); ++index)
-        value |= static_cast<T>(contents[offset + index]) << (index * 8);
-    offset += sizeof(value);
-    return true;
-}
-
-template <typename T>
-void write_value(xr_vector<u8>& contents, size_t& offset, const T& value)
-{
-    static_assert(std::is_unsigned_v<T>);
-    for (size_t index = 0; index < sizeof(value); ++index)
-        contents[offset + index] = static_cast<u8>(value >> (index * 8));
-    offset += sizeof(value);
-}
+// Where the bytes of the next chunk begin.
+constexpr size_t aligned(size_t offset) { return (offset + 7) & ~size_t{7}; }
 
 bool range_fits(size_t offset, size_t size, size_t total)
 {
@@ -69,22 +49,18 @@ bool binding_matches(const Binding& stored, const FileSignature& actualScop, con
 u32 header_checksum(std::span<const u8> header)
 {
     xr_vector<u8> copy(header.begin(), header.end());
-    memset(copy.data() + headerChecksumOffset, 0, sizeof(u32));
+    SaveBytes::Writer(copy).write_at(headerChecksumOffset, u32{});
     return crc32(copy.data(), static_cast<u32>(copy.size()));
 }
 
 bool parse_legacy_binding(std::span<const u8> contents, Binding& binding, u32& version)
 {
-    size_t offset = 0;
+    SaveBytes::Reader reader(contents);
     u32 storedMagic = 0;
-    if (!read_value(contents, offset, storedMagic) || storedMagic != magic ||
-        !read_value(contents, offset, version) || !read_value(contents, offset, binding.saveId) ||
-        !read_value(contents, offset, binding.sourceSize) || !read_value(contents, offset, binding.compressedSize) ||
-        !read_value(contents, offset, binding.scop.size) || !read_value(contents, offset, binding.scop.checksum) ||
-        !read_value(contents, offset, binding.scoc.size) || !read_value(contents, offset, binding.scoc.checksum))
-    {
+    reader.read(storedMagic, version, binding.saveId, binding.sourceSize, binding.compressedSize, binding.scop.size,
+        binding.scop.checksum, binding.scoc.size, binding.scoc.checksum);
+    if (!reader.good() || storedMagic != magic)
         return false;
-    }
 
     binding.scop.present = true;
     binding.scoc.present = binding.scoc.size != 0 || binding.scoc.checksum != 0;
@@ -93,41 +69,30 @@ bool parse_legacy_binding(std::span<const u8> contents, Binding& binding, u32& v
 
 LoadResult parse_fixed_chunk(std::span<const u8> contents, Container& result)
 {
-    if (contents.size() < legacyHeaderSize + fixedChunkHeaderSize)
-        return LoadResult::Invalid;
-
-    size_t offset = legacyHeaderSize;
+    SaveBytes::Reader reader(contents.subspan(legacyHeaderSize));
     Chunk chunk;
     u16 count = 0;
     u32 expectedChecksum = 0;
-    if (!read_value(contents, offset, chunk.type) || chunk.type != legacyHelmetFilterChunkType ||
-        !read_value(contents, offset, chunk.version) || chunk.version != legacyHelmetFilterChunkVersion ||
-        !read_value(contents, offset, count) ||
-        !read_value(contents, offset, expectedChecksum))
-    {
-        return LoadResult::Invalid;
-    }
-
+    reader.read(chunk.type, chunk.version, count, expectedChecksum);
     constexpr size_t recordSize = 2 * sizeof(u16) + sizeof(u32);
-    const size_t payloadSize = static_cast<size_t>(count) * recordSize;
-    if (!range_fits(offset, payloadSize, contents.size()) || offset + payloadSize != contents.size() ||
-        crc32(contents.data() + offset, static_cast<u32>(payloadSize)) != expectedChecksum)
+    const std::span<const u8> records = reader.bytes(count * recordSize);
+    if (!reader.good() || !reader.finished() || chunk.type != legacyHelmetFilterChunkType ||
+        chunk.version != legacyHelmetFilterChunkVersion ||
+        crc32(records.data(), static_cast<u32>(records.size())) != expectedChecksum)
     {
         return LoadResult::Invalid;
     }
 
-    chunk.payload.resize(sizeof(u32) + payloadSize);
-    const u32 recordCount = count;
-    size_t payloadOffset = 0;
-    write_value(chunk.payload, payloadOffset, recordCount);
-    memcpy(chunk.payload.data() + sizeof(recordCount), contents.data() + offset, payloadSize);
+    SaveBytes::Writer payload(chunk.payload);
+    payload.write(u32{count});
+    payload.write(records);
     result.chunks.emplace_back(std::move(chunk));
     return LoadResult::Valid;
 }
 
 LoadResult parse_directory(std::span<const u8> contents, Container& result)
 {
-    size_t offset = legacyHeaderSize;
+    SaveBytes::Reader header(contents.subspan(legacyHeaderSize));
     u32 headerSize = 0;
     u32 flags = 0;
     u32 chunkCount = 0;
@@ -136,16 +101,9 @@ LoadResult parse_directory(std::span<const u8> contents, Container& result)
     u64 containerSize = 0;
     u32 expectedDirectoryChecksum = 0;
     u32 expectedHeaderChecksum = 0;
-    if (!read_value(contents, offset, headerSize) || !read_value(contents, offset, flags) ||
-        !read_value(contents, offset, chunkCount) || !read_value(contents, offset, entrySize) ||
-        !read_value(contents, offset, directoryOffset) || !read_value(contents, offset, containerSize) ||
-        !read_value(contents, offset, expectedDirectoryChecksum) ||
-        !read_value(contents, offset, expectedHeaderChecksum))
-    {
-        return LoadResult::Invalid;
-    }
-
-    if (headerSize != directoryHeaderSize || headerSize > contents.size() ||
+    header.read(headerSize, flags, chunkCount, entrySize, directoryOffset, containerSize, expectedDirectoryChecksum,
+        expectedHeaderChecksum);
+    if (!header.good() || headerSize != directoryHeaderSize ||
         flags & ~supportedContainerFlags || chunkCount > maxChunkCount || entrySize != directoryEntrySize ||
         containerSize != contents.size() || directoryOffset != directoryHeaderSize ||
         header_checksum(contents.first(headerSize)) != expectedHeaderChecksum)
@@ -172,17 +130,16 @@ LoadResult parse_directory(std::span<const u8> contents, Container& result)
 
     xr_vector<ParsedEntry> entries;
     entries.reserve(chunkCount);
-    offset = directoryStart;
+    SaveBytes::Reader directory(contents.subspan(directoryStart, directorySize));
     for (u32 i = 0; i < chunkCount; ++i)
     {
         ParsedEntry entry;
         u64 payloadOffset = 0;
         u64 payloadSize = 0;
         u32 reserved = 0;
-        if (!read_value(contents, offset, entry.chunk.type) || !read_value(contents, offset, entry.chunk.version) ||
-            !read_value(contents, offset, entry.chunk.flags) || !read_value(contents, offset, payloadOffset) ||
-            !read_value(contents, offset, payloadSize) || !read_value(contents, offset, entry.checksum) ||
-            !read_value(contents, offset, reserved) || !entry.chunk.type || !entry.chunk.version || reserved != 0 ||
+        directory.read(entry.chunk.type, entry.chunk.version, entry.chunk.flags, payloadOffset, payloadSize,
+            entry.checksum, reserved);
+        if (!directory.good() || !entry.chunk.type || !entry.chunk.version || reserved != 0 ||
             payloadSize > maxChunkSize || (payloadOffset & 7u) ||
             payloadOffset > std::numeric_limits<size_t>::max() || payloadSize > std::numeric_limits<size_t>::max())
         {
@@ -258,49 +215,6 @@ FileSignature make_signature(std::span<const u8> contents)
     return result;
 }
 
-SignatureResult read_file_signature(pcstr path, FileSignature& result)
-{
-    result = {};
-    const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
-        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-    {
-        const DWORD error = GetLastError();
-        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ?
-            SignatureResult::Missing : SignatureResult::Error;
-    }
-
-    LARGE_INTEGER size;
-    if (!GetFileSizeEx(file, &size) || size.QuadPart < 0 ||
-        static_cast<u64>(size.QuadPart) > std::numeric_limits<u32>::max())
-    {
-        CloseHandle(file);
-        return SignatureResult::Error;
-    }
-
-    std::array<u8, signatureBufferSize> buffer;
-    u64 remaining = static_cast<u64>(size.QuadPart);
-    u32 checksum = 0;
-    while (remaining)
-    {
-        const DWORD requested = static_cast<DWORD>(std::min<u64>(remaining, buffer.size()));
-        DWORD bytesRead = 0;
-        if (!ReadFile(file, buffer.data(), requested, &bytesRead, nullptr) || bytesRead != requested)
-        {
-            CloseHandle(file);
-            return SignatureResult::Error;
-        }
-        checksum = crc32(buffer.data(), bytesRead, checksum);
-        remaining -= bytesRead;
-    }
-    CloseHandle(file);
-
-    result.size = static_cast<u64>(size.QuadPart);
-    result.checksum = checksum;
-    result.present = true;
-    return SignatureResult::Valid;
-}
-
 LoadResult load_detached(std::span<const u8> contents, Container& result)
 {
     result = {};
@@ -336,11 +250,14 @@ bool read_save_id(pcstr path, u64& saveId)
     std::array<u8, 16> head{};
     const size_t got = fread(head.data(), 1, head.size(), file);
     fclose(file);
-    size_t offset = 0;
+    SaveBytes::Reader reader({head.data(), got});
     u32 storedMagic = 0, version = 0;
-    const std::span<const u8> contents(head.data(), got);
-    return read_value(contents, offset, storedMagic) && storedMagic == magic && read_value(contents, offset, version) &&
-        version >= legacyVersion && version <= directoryVersion && read_value(contents, offset, saveId);
+    u64 storedId = 0;
+    reader.read(storedMagic, version, storedId);
+    if (!reader.good() || storedMagic != magic || version < legacyVersion || version > directoryVersion)
+        return false;
+    saveId = storedId;
+    return true;
 }
 
 LoadResult load(std::span<const u8> contents,
@@ -356,44 +273,6 @@ LoadResult load(std::span<const u8> contents,
         result.skippedChunks = 0;
     }
     return parsed;
-}
-
-LoadResult load(pcstr path, const FileSignature& actualScop, const FileSignature& actualScoc, Container& result)
-{
-    result = {};
-    const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
-        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-    {
-        const DWORD error = GetLastError();
-        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ?
-            LoadResult::Missing : LoadResult::IoError;
-    }
-
-    LARGE_INTEGER fileSize;
-    if (!GetFileSizeEx(file, &fileSize) || fileSize.QuadPart < 0 ||
-        static_cast<u64>(fileSize.QuadPart) > maxContainerSize)
-    {
-        CloseHandle(file);
-        return LoadResult::Invalid;
-    }
-
-    xr_vector<u8> contents(static_cast<size_t>(fileSize.QuadPart));
-    size_t offset = 0;
-    while (offset != contents.size())
-    {
-        const DWORD requested = static_cast<DWORD>(std::min<size_t>(
-            contents.size() - offset, std::numeric_limits<DWORD>::max()));
-        DWORD bytesRead = 0;
-        if (!ReadFile(file, contents.data() + offset, requested, &bytesRead, nullptr) || bytesRead != requested)
-        {
-            CloseHandle(file);
-            return LoadResult::IoError;
-        }
-        offset += bytesRead;
-    }
-    CloseHandle(file);
-    return load(std::span<const u8>(contents.data(), contents.size()), actualScop, actualScoc, result);
 }
 
 bool build(const Binding& binding, const ChunkList& chunks, xr_vector<u8>& result)
@@ -433,7 +312,7 @@ bool build(const Binding& binding, const ChunkList& chunks, xr_vector<u8>& resul
     size_t containerSize = initialPayloadOffset;
     for (const Chunk* chunk : ordered)
     {
-        containerSize = (containerSize + 7) & ~size_t{7};
+        containerSize = aligned(containerSize);
         if (chunk->payload.size() > maxContainerSize - containerSize)
             return false;
         containerSize += chunk->payload.size();
@@ -441,53 +320,50 @@ bool build(const Binding& binding, const ChunkList& chunks, xr_vector<u8>& resul
     if (containerSize > maxContainerSize)
         return false;
 
-    result.assign(containerSize, 0);
-    size_t offset = 0;
-    write_value(result, offset, magic);
-    write_value(result, offset, directoryVersion);
-    write_value(result, offset, binding.saveId);
-    write_value(result, offset, binding.sourceSize);
-    write_value(result, offset, binding.compressedSize);
-    write_value(result, offset, binding.scop.size);
-    write_value(result, offset, binding.scop.checksum);
-    write_value(result, offset, binding.scoc.size);
-    write_value(result, offset, binding.scoc.checksum);
+    result.reserve(containerSize);
+    SaveBytes::Writer writer(result);
+    writer.write(magic);
+    writer.write(directoryVersion);
+    writer.write(binding.saveId);
+    writer.write(binding.sourceSize);
+    writer.write(binding.compressedSize);
+    writer.write(binding.scop.size);
+    writer.write(binding.scop.checksum);
+    writer.write(binding.scoc.size);
+    writer.write(binding.scoc.checksum);
 
-    write_value(result, offset, static_cast<u32>(directoryHeaderSize));
-    const u32 flags = binding.scoc.present ? customDataPresent : 0;
-    write_value(result, offset, flags);
-    write_value(result, offset, static_cast<u32>(ordered.size()));
-    write_value(result, offset, static_cast<u32>(directoryEntrySize));
-    write_value(result, offset, static_cast<u64>(directoryHeaderSize));
-    write_value(result, offset, static_cast<u64>(containerSize));
-    const size_t directoryChecksumOffset = offset;
-    write_value(result, offset, u32{});
-    write_value(result, offset, u32{});
+    writer.write(static_cast<u32>(directoryHeaderSize));
+    writer.write(binding.scoc.present ? customDataPresent : u32{});
+    writer.write(static_cast<u32>(ordered.size()));
+    writer.write(static_cast<u32>(directoryEntrySize));
+    writer.write(static_cast<u64>(directoryHeaderSize));
+    writer.write(static_cast<u64>(containerSize));
+    // The checksums of the directory and of this header follow what they are of.
+    writer.write(u32{});
+    writer.write(u32{});
 
     size_t payloadOffset = initialPayloadOffset;
     for (const Chunk* chunk : ordered)
     {
-        payloadOffset = (payloadOffset + 7) & ~size_t{7};
-        write_value(result, offset, chunk->type);
-        write_value(result, offset, chunk->version);
-        write_value(result, offset, chunk->flags);
-        write_value(result, offset, static_cast<u64>(payloadOffset));
-        write_value(result, offset, static_cast<u64>(chunk->payload.size()));
-        const u32 checksum = crc32(chunk->payload.data(), static_cast<u32>(chunk->payload.size()));
-        write_value(result, offset, checksum);
-        write_value(result, offset, u32{});
-
-        if (!chunk->payload.empty())
-            memcpy(result.data() + payloadOffset, chunk->payload.data(), chunk->payload.size());
+        payloadOffset = aligned(payloadOffset);
+        writer.write(chunk->type);
+        writer.write(chunk->version);
+        writer.write(chunk->flags);
+        writer.write(static_cast<u64>(payloadOffset));
+        writer.write(static_cast<u64>(chunk->payload.size()));
+        writer.write(crc32(chunk->payload.data(), static_cast<u32>(chunk->payload.size())));
+        writer.write(u32{});
         payloadOffset += chunk->payload.size();
     }
+    for (const Chunk* chunk : ordered)
+    {
+        result.resize(aligned(result.size()));
+        writer.write(chunk->payload);
+    }
 
-    const u32 directoryChecksum = crc32(result.data() + directoryHeaderSize, static_cast<u32>(directorySize));
-    size_t checksumOffset = directoryChecksumOffset;
-    write_value(result, checksumOffset, directoryChecksum);
-    const u32 checksum = header_checksum(std::span<const u8>(result.data(), directoryHeaderSize));
-    checksumOffset = headerChecksumOffset;
-    write_value(result, checksumOffset, checksum);
+    writer.write_at(directoryChecksumOffset,
+        crc32(result.data() + directoryHeaderSize, static_cast<u32>(directorySize)));
+    writer.write_at(headerChecksumOffset, header_checksum(std::span(result).first(directoryHeaderSize)));
     return true;
 }
 

@@ -36,7 +36,10 @@ struct FileInfo
     bool folder{};
 };
 
+// Of what a name leads to: nothing for a link that leads nowhere.
 [[nodiscard]] std::optional<FileInfo> file_info(pcstr path);
+// Whether the name is taken, by a link that leads nowhere as well. What cannot be told is taken.
+[[nodiscard]] bool name_exists(pcstr path);
 // The name for the standard library's own functions.
 [[nodiscard]] std::filesystem::path native_path(pcstr path);
 
@@ -66,12 +69,15 @@ struct FolderEntry
 
 // True when the folder is there afterwards; the one it lies in has to exist.
 bool make_folder(pcstr path);
+// A file that another program holds for a moment - a scanner, an indexer - is tried again for a quarter of a second, here, in
+// `rename` and in `flush_to_disk`. (Windows keeps a file marked read only, and refuses at once to give its name away.)
 bool remove_file(pcstr path);
 bool remove_empty_folder(pcstr path);
 // With everything in it, whatever is marked read only. A link in it, or `path` itself when it is one, goes as a link: what
 // it leads to stays.
 void remove_folder(pcstr path);
-// Gives a file or a folder another name on the same disk, in one step. With `replace` a file of that name gives way.
+// Gives a file or a folder another name on the same disk, in one step. With `replace` a file of that name gives way. It does
+// not wait for the disk: after a power cut the old name may be there again.
 [[nodiscard]] std::error_code rename(pcstr from, pcstr to, bool replace);
 [[nodiscard]] std::error_code set_modified(pcstr path, s64 seconds);
 
@@ -146,9 +152,18 @@ using Bytes = std::span<const u8>;
     return replace_file(native_path(path), bytes, durable);
 }
 
+// Asks for these parts of mapped files, all of them at once: they are read from the disk into the system's file cache, and
+// who touches them then waits for no disk. What is there already costs next to nothing, what has no room is left out. The
+// caller may wait for the disk.
+void fetch_mapped_pages(std::span<const Bytes> parts);
+
 // Lets the pages of a mapped file go out of the process; they stay in the system's file cache. A tenth of a second for every
 // gigabyte that was read. Addresses nothing lies at any more are passed over.
 void forget_mapped_pages(const u8* data, size_t size);
+
+// Has the system's file cache let go of a file nobody has open or mapped, so that who reads it next waits for the disk: a
+// measurement of a cold start begins with it.
+void forget_cached_file(pcstr path);
 
 // Puts a written file on the disk and waits for it.
 bool flush_to_disk(pcstr path);

@@ -20,6 +20,7 @@
 #include "game_object_space.h"
 #include "material_manager.h"
 #include "game_base_space.h"
+#include "seats/Seat.h"
 
 #define SMALL_ENTITY_RADIUS 0.6f
 #define BLOOD_MARKS_SECT "bloody_marks"
@@ -242,7 +243,15 @@ bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
     return (TRUE);
 }
 
-void CEntityAlive::net_Destroy() { inherited::net_Destroy(); }
+void CEntityAlive::net_Destroy()
+{
+    const Seat* const seat = m_sitting.seat();
+    m_sitting.drop();
+    inherited::net_Destroy();
+    // Once the level finds him by his id no more: he is awaited like anybody who is not there yet.
+    if (seat)
+        seat->seats().await(*seat, ID());
+}
 void CEntityAlive::HitImpulse(float /**amount**/, Fvector& /**vWorldDir**/, Fvector& /**vLocalDir**/)
 {
 }
@@ -293,8 +302,28 @@ void CEntityAlive::Hit(SHit* pHDS)
     }
 }
 
+bool CEntityAlive::can_sit() const { return character_physics_support() && g_Alive() && !m_pPhysicsShell; }
+
+void CEntityAlive::sat_down(Seat& /*seat*/)
+{
+    if (CPHMovementControl* const body = character_physics_support()->movement(); body->CharacterExist())
+        body->DestroyCharacter();
+}
+
+void CEntityAlive::got_up(Seat& /*seat*/, const Fvector& feet, const Fvector& velocity)
+{
+    XFORM().rotateY(-XFORM().k.getH());
+    XFORM().c = feet;
+
+    character_physics_support()->CreateCharacter();
+    CPHMovementControl& body = *character_physics_support()->movement();
+    body.ActivateBox(0);
+    body.SetVelocity(velocity);
+}
+
 void CEntityAlive::Die(IGameObject* who)
 {
+    m_sitting.leave(SeatManner::Forced);
     RELATION_REGISTRY().Action(smart_cast<CEntityAlive*>(who), this, RELATION_REGISTRY::KILL);
     inherited::Die(who);
 
@@ -362,34 +391,31 @@ void CEntityAlive::BloodyWallmarks(float P, const Fvector& dir, s16 element, con
 void CEntityAlive::PlaceBloodWallmark(const Fvector& dir, const Fvector& start_pos, float trace_dist,
     float wallmark_size, IWallMarkArray* pwallmarks_vector)
 {
+    CObjectSpace& space = Level().ObjectSpace;
     collide::rq_result result;
-    BOOL reach_wall =
-        Level().ObjectSpace.RayPick(start_pos, dir, trace_dist, collide::rqtBoth, result, this) && !result.O;
+    if (!space.RayPick(start_pos, dir, trace_dist, collide::rqtBoth, result, this))
+        return;
 
-    //если кровь долетела до статического объекта
-    if (reach_wall)
+    VERIFY(!pwallmarks_vector->empty());
+    const auto takes_blood = [](u16 material)
     {
-        CDB::TRI* pTri = Level().ObjectSpace.GetStaticTris() + result.element;
-        SGameMtl* pMaterial = GMLib.GetMaterialByIdx(pTri->material);
+        const SGameMtl* mtl = GMLib.GetMaterialByIdx(material);
+        return mtl && mtl->Flags.is(SGameMtl::flBloodmark);
+    };
 
-        if (pMaterial && pMaterial->Flags.is(SGameMtl::flBloodmark))
-        {
-            //вычислить нормаль к пораженной поверхности
-            Fvector* pVerts = Level().ObjectSpace.GetStaticVerts();
-
-            //вычислить точку попадания
-            Fvector end_point;
-            end_point.set(0, 0, 0);
-            end_point.mad(start_pos, dir, result.range);
-
-            VERIFY(!pwallmarks_vector->empty());
-            {
-                //добавить отметку на материале
-                // GlobalEnv.Render->add_StaticWallmark(wallmarkShader, end_point, wallmark_size, pTri, pVerts);
-                GEnv.Render->add_StaticWallmark(pwallmarks_vector, end_point, wallmark_size, pTri, pVerts);
-            }
-        }
+    // A thing takes the mark where its skin is, a creature takes none.
+    if (IGameObject* object = result.O)
+    {
+        IKinematics* model = object->cast_entity_alive() ? nullptr : PKinematics(object->Visual());
+        if (model && takes_blood(model->LL_GetData(u16(result.element)).game_mtl_idx))
+            GEnv.Render->add_SkeletonWallmark(&object->XFORM(), model, pwallmarks_vector, start_pos, dir, wallmark_size);
+        return;
     }
+
+    CDB::TRI* triangle = space.GetStaticTris() + result.element;
+    if (takes_blood(u16(triangle->material)))
+        GEnv.Render->add_StaticWallmark(pwallmarks_vector, Fvector().mad(start_pos, dir, result.range), wallmark_size,
+            triangle, space.GetStaticVerts());
 }
 
 void CEntityAlive::StartFireParticles(CWound* pWound)
@@ -637,15 +663,9 @@ void CEntityAlive::set_collision_hit_callback(ICollisionHitCallback* cc)
         cs->set_collision_hit_callback(cc);
 }
 
-void CEntityAlive::net_Relcase(IGameObject* object)
-{
-    inherited::net_Relcase(object);
-    conditions().remove_links(object);
-}
-
 Fvector CEntityAlive::predict_position(const float& time_to_check) const { return (Position()); }
 Fvector CEntityAlive::target_position() const { return (Position()); }
-void CEntityAlive::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CEntityAlive::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     bool b_animation_movement_controlled = animation_movement_controlled();
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);

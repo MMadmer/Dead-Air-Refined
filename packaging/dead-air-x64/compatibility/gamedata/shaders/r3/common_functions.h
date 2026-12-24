@@ -3,8 +3,9 @@
 #define	common_functions_h_included
 
 
-#include "da_light_units.h"
+#include "da_tone.h"
 #include "da_velocity.h"
+#include "shared\frame_constants.h"
 
 //	contrast function
 float Contrast(float Input, float ContrastPower)
@@ -17,72 +18,22 @@ float Contrast(float Input, float ContrastPower)
      return Output;
 }
 
-// Tonemap tinting arrives in da_tonemap_params (bound in r2.cpp). The SIGNATURE of tonemap()
-// must not change: archive shaders call it too, and a mismatch dies silently with a stub.
-// A zero constant (a shader where it is not bound) reproduces the old behaviour exactly: the
-// white point falls back to 1.7 and the luminance share stays zero.
-// y = white point, z = luminance-tonemap share, w = late-desaturation power.
-uniform float4 da_tonemap_params;
+// A lit colour as the scene keeps it: linear light at the frame's exposure (scale). The curves of the picture come at its
+// end (da_display.h). The clamp also takes out what is no number, which a floating point target would keep and every
+// filter after it would spread.
+float3 da_scene_light(float3 rgb, float scale) { return clamp(rgb * scale, 0.0f, DA_SCENE_PEAK); }
 
-// Colour grade (da_grade_params, bound in r2.cpp), applied to the tonemapped value, so it sees
-// display-range colour and never touches the HDR bloom source. x = saturation, y = an extra
-// saturation factor for green-dominant colour, z = the pull of green toward olive (a share of
-// the green channel handed to red), w = contrast around linear middle grey. A zero constant
-// leaves the frame as it was.
-uniform float4 da_grade_params;
-
-float3 da_grade( float3 c )
-{
-	[branch] if ( da_grade_params.x < 0.001f ) return c;
-	// how green the colour is: green above both other channels, as a share of green
-	const float g = saturate((c.g - max(c.r, c.b)) / max(c.g, 1e-4f));
-	// olive: foliage under a real camera sits toward yellow, not at the texture's pure green
-	c.r = lerp(c.r, c.g, da_grade_params.z * g);
-	const float l = dot(c, DA_LUMINANCE);
-	const float s = da_grade_params.x * lerp(1.0f, da_grade_params.y, g);
-	c = lerp(l.xxx, c, s);
-	// contrast around 0.18 linear, never below black
-	return max(0.0f, (c - 0.18f) * da_grade_params.w + 0.18f);
-}
-
+// The same for the shaders of the archive and of mods, which is why the signature must not change: high, the light over
+// def_hdr and no more than 1, went into a second target that the scene no longer has.
 void tonemap( out float4 low, out float4 high, float3 rgb, float scale)
 {
-	rgb		=	rgb*scale;
-
-	const float fWhiteIntensity = (da_tonemap_params.y > 0.01f) ? da_tonemap_params.y : 1.7;
-
-	const float fWhiteIntensitySQR = fWhiteIntensity*fWhiteIntensity;
-
-//	low		=	(rgb/(rgb + 1)).xyzz;
-	float3 tm	=	(rgb*(1+rgb/fWhiteIntensitySQR)) / (rgb+1);
-
-	// Luminance-preserving tonemap (r__tonemap_hue). Zero keeps the per-channel path.
-	// The per-channel curve pulls channels toward each other, so everything bright bleaches -
-	// sunlit foliage goes white. Here the curve is computed ONCE on luminance and the channels
-	// are rescaled by the new-to-old luminance ratio, so proportions survive any brightness.
-	[branch] if ( da_tonemap_params.z > 0.001f )
-	{
-		const float  l   = dot(rgb, DA_LUMINANCE);
-		const float  lt  = (l*(1+l/fWhiteIntensitySQR)) / (l+1);
-		float3 hue = rgb * (lt / max(l, 1e-4f));
-
-		// True overexposure still goes to white: without this the sun disc and speculars come
-		// out coloured and acid. The power (r__tonemap_desat) decides how late that starts.
-		hue = lerp(hue, lt.xxx, pow(saturate(lt), max(da_tonemap_params.w, 1.0f)));
-
-		tm = lerp(tm, hue, saturate(da_tonemap_params.z));
-	}
-
-	tm = da_grade(tm);
-
-	low		=	tm.xyzz;
-
-	high	=	rgb.xyzz/def_hdr;	// 8x dynamic range
+	low		=	da_scene_light(rgb, scale).xyzz;
+	high	=	saturate(rgb*scale/def_hdr).xyzz;
 }
 
 // Foliage albedo knobs (bound in r2.cpp): .x gloss multiplier shifted by one (0 = constant
 // not bound, keep stock), .z vibrance, .w debleach strength. Used by deffer_base_aref_*.
-uniform float4 da_foliage;
+static const float4 da_foliage = da_frame.da_foliage;
 
 // Kills BRIGHT AND COLOURLESS: a bleached branch has high luminance at near-zero saturation,
 // green needles have saturation and stay untouched - unlike a flat darkening that would

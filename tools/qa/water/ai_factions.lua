@@ -4,7 +4,7 @@
 -- (ai_ignore_actor 1). This run is also the performance pass (p_* counters, r__fps_log 5).
 --
 --   tools\qa\Run-WaterQa.ps1 -Name ai-factions -Scenario ai_factions -Save fogqa -Seconds 150 `
---       -ExtraArgs "-force_flushlog -always_active" -Out "D:\Games\Dead Air\_work\ai-npc\qa"
+--       -ExtraArgs "-force_flushlog -always_active" -Out (tools\place.ps1 runs 'ai-npc\qa')
 --
 -- Logged per side every 5 s: alive count, the combat sub-planner's action histogram, the share of samples in cover
 -- (toward the best enemy of any kind, and B4's fight share: toward a living member of the paired side, broken or

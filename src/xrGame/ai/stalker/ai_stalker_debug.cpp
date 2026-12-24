@@ -60,7 +60,7 @@
 #include "doors_actor.h"
 #include "xrEngine/GameFont.h"
 #include "object_handler_planner_impl.h"
-#include "ai/perception/sight.h"
+#include "ai/perception/transparency.h"
 
 CActor* g_debug_actor = nullptr;
 
@@ -313,9 +313,8 @@ void CAI_Stalker::debug_text()
         // hit
         DBG_OutText("%shit", indent);
         DBG_OutText("%s%sobjects     : %d", indent, indent, memory().hit().objects().size());
-        ALife::_OBJECT_ID object_id = memory().hit().last_hit_object_id();
-        DBG_OutText("%s%slast hit object id   : %d", indent, indent, object_id);
-        IGameObject* object = (object_id == ALife::_OBJECT_ID(-1)) ? nullptr : Level().Objects.net_Find(object_id);
+        const IGameObject* object = memory().hit().last_hit_object();
+        DBG_OutText("%s%slast hit object id   : %d", indent, indent, object ? object->ID() : ALife::_OBJECT_ID(-1));
         DBG_OutText("%s%slast hit object name : %s", indent, indent, object ? object->cName().c_str() : "");
         if (memory().hit().hit())
         {
@@ -343,11 +342,12 @@ void CAI_Stalker::debug_text()
     DBG_OutText("%s%sobjects     : %d", indent, indent, memory().enemy().objects().size());
     if (g_Alive())
     {
-        CEnemyManager::OBJECTS::const_iterator I = memory().enemy().objects().begin();
-        CEnemyManager::OBJECTS::const_iterator E = memory().enemy().objects().end();
-        for (; I != E; ++I)
-            DBG_OutText("%s%s%s%s : %s", indent, indent, indent, (*I)->cName().c_str(),
-                memory().visual().visible_now(*I) ? "visible" : "invisible");
+        for (const CEntityAlive* enemy : memory().enemy().objects())
+        {
+            if (enemy)
+                DBG_OutText("%s%s%s%s : %s", indent, indent, indent, enemy->cName().c_str(),
+                    memory().visual().visible_now(enemy) ? "visible" : "invisible");
+        }
     }
 
     if (memory().enemy().selected())
@@ -471,9 +471,9 @@ void CAI_Stalker::debug_text()
                     VPUSH(agent_manager().member().member(this).cover()->position()));
             }
 
-            if (agent_manager().member().member(this).member_death_reaction().m_processing)
-                DBG_OutText("%react on death : %s", indent,
-                    agent_manager().member().member(this).member_death_reaction().m_member->cName().c_str());
+            const CMemberOrder::CMemberDeathReaction& death = agent_manager().member().member(this).member_death_reaction();
+            if (death.m_processing && !death.lost())
+                DBG_OutText("%react on death : %s", indent, death.m_member->cName().c_str());
 
             if (agent_manager().member().member(this).grenade_reaction().m_processing)
                 DBG_OutText("%react on grenade : %s", indent,
@@ -826,6 +826,7 @@ void CAI_Stalker::debug_text()
     DBG_OutText("%ssight", indent);
 
     LPCSTR sight_type = "invalid";
+    sight().forget_lost();
     switch (sight().current_action().sight_type())
     {
     case SightManager::eSightTypeCurrentDirection:
@@ -1243,21 +1244,7 @@ static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsA
 {
     IKinematics* kinematics = smart_cast<IKinematics*>(kinematics_animated);
     u16 bone_count = kinematics->LL_BoneCount();
-    MotionID animation = kinematics_animated->LL_MotionID(animation_id);
-    VERIFY(animation.valid());
-
-    for (u16 i = 0; i < MAX_PARTS; ++i)
-    {
-        u32 const blend_count = kinematics_animated->LL_PartBlendsCount(i);
-        for (u32 j = 0; j < blend_count; ++j)
-        {
-            CBlend* const blend = kinematics_animated->LL_PartBlend(i, j);
-            CBlend* const new_blend = kinematics_animated->LL_PlayCycle(i, blend->motionID, TRUE, nullptr, nullptr, 1);
-            VERIFY(new_blend);
-            *new_blend = *blend;
-            new_blend->channel = 1;
-        }
-    }
+    kinematics_animated->UpdateTracks();
 
     animation_movement_controller const* controller = self.animation_movement();
     Fmatrix start_transform;
@@ -1272,12 +1259,9 @@ static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsA
     for (u16 i = 0; i < bone_count; ++i)
     {
         Fmatrix matrix;
-        kinematics->Bone_GetAnimPos(matrix, i, 1 << 1, true, layers);
+        kinematics->Bone_GetAnimPos(matrix, i, 1 << 0, true, layers);
         bones.push_back(local ? matrix : Fmatrix().mul_43(start_transform, matrix));
     }
-
-    for (u16 i = 0; i < MAX_PARTS; ++i)
-        kinematics_animated->LL_CloseCycle(i, 1 << 1);
 
     g_stalker_skeleton.assign(bones.begin(), bones.end());
 }

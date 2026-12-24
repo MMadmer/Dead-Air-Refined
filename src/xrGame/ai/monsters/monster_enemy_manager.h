@@ -8,8 +8,8 @@ class CMonsterEnemyManager
 {
     CBaseMonster* monster{};
 
-    const CEntityAlive* enemy{};
-    const CEntityAlive* prev_enemy{};
+    ObjectRef<const CEntityAlive> enemy;
+    ObjectRef<const CEntityAlive> prev_enemy;
 
     // The last word of the enemy and, for a mutant that goes by what it knows, where that word leads now.
     Perception::Belief m_belief;
@@ -24,8 +24,6 @@ class CMonsterEnemyManager
 
     // node, where monster saw enemy last time
     u32 my_vertex_enemy_last_seen{ u32(-1) };
-    // node, of enemy (its always valid unlike vertex)
-    u32 enemy_vertex_enemy_last_seen{ u32(-1) };
 
     u32 m_time_updated{};
     u32 m_time_start_see_enemy{};
@@ -79,18 +77,15 @@ public:
     void transfer_enemy(CBaseMonster* friend_monster);
 
     [[nodiscard]] u32 get_my_vertex_enemy_last_seen() const { return my_vertex_enemy_last_seen; }
-    [[nodiscard]] u32 get_enemy_vertex_enemy_last_seen() const { return enemy_vertex_enemy_last_seen; }
     [[nodiscard]] u32 see_enemy_duration() const;
 
 private:
-    const CEntityAlive* m_script_enemy{};
+    ObjectRef<const CEntityAlive> m_script_enemy;
 
 public:
     const CEntityAlive* get_script_enemy() const { return m_script_enemy; }
     void script_enemy();
     void script_enemy(const CEntityAlive& enemy);
-
-    void remove_links(const IGameObject* O);
 
 private:
     void recall();

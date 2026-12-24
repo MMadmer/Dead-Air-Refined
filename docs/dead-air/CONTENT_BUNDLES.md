@@ -43,7 +43,7 @@ Code, one implementation per job:
 
 | Component | Role |
 | --- | --- |
-| `src/xrContentSync/*` | The shared core: manifest parser, state files, resolver, downloader, commit, chunk maps, packs. A static library with no xrCore dependency, compiled into xrCore, into xrGame, and straight into `DeadAirUpdater.exe` by the packaging script. |
+| `src/xrContentSync/*` | The shared core: manifest parser, state files, resolver, downloader, commit, chunk maps, packs. A static library with no xrCore dependency, linked into the game and, built a second time for a program that runs alone (`cmake/XRay.Alone.cmake`), into `DeadAirUpdater.exe`. |
 | `src/xrNet/*` | What the core asks the network and the system for: requests, ranges, hashes. Compiled into the same places. |
 | `src/xrCore/Content/ContentPin.{h,cpp}` | The mount gate. Lives in xrCore because it runs inside `CLocatorAPI::_initialize`, before the game DLL exists. |
 | `src/xrServices/ContentService.{h,cpp}` | Verification, repair, the play gate's answer, the console commands. |
@@ -96,7 +96,7 @@ folder an ini file's `#include` is read from (`EFS_Utils::ExtractFilePath`), the
 folder - is split by `xr_split_folder` (`FileSystem.h`), not by `_splitpath`, which gives a folder
 over 256 characters back empty; the protected mode resolves its paths with `_fullpath`, not
 `GetFullPathNameA`, which stops at `MAX_PATH` even in a long-path aware program. Proven to the
-limit (`TEST_MATRIX.md`): a root of 330 characters with a space in its path, the config named
+limit (`TEST_RECORD.md`): a root of 330 characters with a space in its path, the config named
 quoted, every folder indexed in it over 256 characters, its longest path 519. Where a path of the
 file system becomes a wide name, the buffer is a `string_path` too: the console's cloud map and tree dumps name their files by their whole paths - a path
 that does not convert is a failed dump with its log line, never a file saved under another name.
@@ -873,8 +873,7 @@ its content digest and with it its published name.
 Files are compressed one by one, so a chunk map still finds what did not change: with one model of
 ten replaced, a client fetches 12.9 MB of a 104 MB bundle.
 
-`tools/package/build_dead_air_x64_installer.ps1` takes `-ContentManifest`, compiles the
-`xrContentSync` and `xrNet` sources straight into `DeadAirUpdater.exe`, copies that binary to
+`tools/package/build_dead_air_x64_installer.ps1` takes `-ContentManifest`, copies `DeadAirUpdater.exe` to
 `DeadAirContent.exe`, derives `ContentBytes` from the manifest's declared sizes plus 10 %, and
 hard-throws when the manifest is missing or declares no bundles. `SHA256SUMS.txt` covers the
 installer artefacts; it structurally cannot cover bundles, which are covered by the manifest
@@ -898,7 +897,7 @@ ships to nobody.
 tools\package\dead_air_x64_content_bundles.ps1 -SourceRoot <tree> -BundleCache <cache> `
     -OutputManifest <manifest> -PortVersion 1.4.1 -ReleaseTag content-1.4.1
 tools\package\deploy_dead_air_x64_content.ps1 -Manifest <manifest> -BundleCache <cache> `
-    -GameDir "D:\Games\Dead Air"
+    -GameDir (tools\place.ps1 game)
 ```
 
 The one rule it does not relax is the one that matters: nothing enters `database\` that has not
@@ -959,8 +958,8 @@ answer to a ranged request, a tampered cache file, commit, latch, and the rebuil
 maps with their fallbacks);
 `tools/qa/Test-ContentGate.ps1` boots the real engine on
 the QA rig for the gate cases — missing, truncated, corrupt index, flipped byte, stale and
-unrecognised leftovers, no manifest, leftover latch. `docs/dead-air/TEST_MATRIX.md` carries the
-release gates.
+unrecognised leftovers, no manifest, leftover latch. `docs/dead-air/TEST_MATRIX.md` lists them
+with their last passes.
 
 ## Invariants
 

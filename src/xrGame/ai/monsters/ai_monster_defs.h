@@ -2,6 +2,7 @@
 
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrEngine/camera/CameraRig.h"
+#include "xrEngine/ObjectRef.h"
 
 using TTime = u32;
 
@@ -10,7 +11,6 @@ using TTime = u32;
 #define COLOR_GREEN COLOR(0, 255, 0)
 #define COLOR_BLUE COLOR(0, 0, 255)
 
-class CBlend;
 
 // специальные параметры анимаций (animation spec params)
 #define ASP_MOVE_BKWD (1 << 0)
@@ -288,45 +288,6 @@ struct SAnimItem
     } fxs;
 };
 
-constexpr bool SKIP_IF_AGGRESSIVE = true;
-
-// описание перехода
-struct STransition
-{
-    struct
-    {
-        bool state_used;
-        EMotionAnim anim;
-        EPState state;
-    } from, target;
-
-    EMotionAnim anim_transition;
-    bool chain;
-    bool skip_if_aggressive;
-};
-
-// элемент движения
-struct SMotionItem
-{
-    EMotionAnim anim;
-    bool is_turn_params;
-
-    struct
-    {
-        EMotionAnim anim_left; // speed, r_speed got from turn_left member
-        EMotionAnim anim_right;
-        float min_angle;
-    } turn;
-};
-
-// подмена анимаций (если *flag == true, то необходимо заменить анимацию)
-struct SReplacedAnim
-{
-    EMotionAnim cur_anim;
-    EMotionAnim new_anim;
-    bool* flag;
-};
-
 // Определение времени аттаки по анимации
 struct SAttackAnimation
 {
@@ -386,7 +347,6 @@ private:
 
 public:
     shared_str name;
-    CBlend* blend;
 
     struct
     {
@@ -419,15 +379,6 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
-
-struct t_fx_index
-{
-    s8 front;
-    s8 back;
-};
-
-using SEQ_VECTOR = xr_vector<EMotionAnim>;
-using VELOCITY_CHAIN_VEC = xr_vector<SEQ_VECTOR>;
 
 struct SVelocity
 {
@@ -492,7 +443,7 @@ enum EAccelValue : u8
 
 struct SMonsterHit
 {
-    IGameObject* object;
+    ObjectRef<IGameObject> object;
     Fvector position;
     TTime time;
     EHitSide side;

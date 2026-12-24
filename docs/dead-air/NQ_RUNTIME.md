@@ -991,6 +991,12 @@ encoded for the one before it.
   change is taken after it.
 - `core.save_now()` encodes and hands over at once. Nothing in the runtime needs
   it; it is there for a script that wants to look at the encoded state.
+- The quests are encoded all together every time, the finished and the untouched
+  ones too. The blob is one table to every build that reads it, and `marshal`
+  counts the tables of the whole blob to say where one is met again: what was
+  encoded of a quest for one save cannot be put into the next. The cost grows
+  with the number of records, and the log of every save says what it was: `quests
+  of modules` in the line `* Game ... is taken in ...`.
 
 ### 11.3 Schema
 
@@ -1083,7 +1089,7 @@ mounted none of it runs.
 | `xms.module_applies` | `(id) → bool` | The engine's own `mode=` gate, so Lua and C++ agree on which modules apply. |
 | `xms.dialog_register` | `(dialog_id, init_func) → bool` | Registers a virtual dialog: an id the engine builds through the named Lua function instead of an XML file. |
 | `xms.dialog_unregister` | `(dialog_id)` | Removes it. |
-| `xms.dialog_invalidate` | `(dialog_id) → bool` | Drops the cached phrase graph so the next conversation rebuilds it. **Returns false while a talk window is open** (the open dialog holds pointers into that graph); the runtime retries on `actor_on_leave_dialog`. |
+| `xms.dialog_invalidate` | `(dialog_id) → bool` | Drops the cached phrase graph so the next conversation rebuilds it: of a registered dialog and of one of the game's XML files that has an `init_func`; a dialog with a `phrase_list` has nothing to rebuild. **Returns false while a talk window is open** (the open dialog holds pointers into that graph); the runtime retries on `actor_on_leave_dialog`. |
 | `xms.save_data` / `xms.load_data` | `("xms.nq", blob)` | The core pseudo-namespace, resolved before any module id. |
 | `xms.own_object` | `(id, module_id)` | Called for every NPC, squad (and each of its members), world object, anchor and laid-out item a quest or behaviour graph creates - not for what `item.give` hands the player - so it is saved with the module's data (SAVE_SCRIPTS.md). Feature-tested; absent, nothing is declared. |
 | `xms.patrol_point` | `(name, x, y, z) → bool` | **Grizzly.** Registers the one-point runtime patrol path `name` at the navmesh cell nearest to the position, or moves it there when it exists already. `name` must start with `xms_rt_`; a path the level shipped is never touched. `false` without a level graph, or when no walkable cell lies within 15 m. See section 15.4. |

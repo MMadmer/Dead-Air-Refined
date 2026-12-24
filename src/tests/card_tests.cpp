@@ -77,6 +77,16 @@ TEST(card, trail_keeps_the_last_scopes)
     CHECK(card.told() == "1the hang | short");
 }
 
+TEST(card, trail_marks_the_outer_scopes)
+{
+    Card card;
+    const std::uint32_t outer = card.trail.Take("the lights", ScopeTrail::kMarkedDepth - 1);
+    card.begin(outer);
+    CHECK(outer && !card.trail.Take("one lamp", ScopeTrail::kMarkedDepth));
+    CHECK(card.trail.Take("the next pass", 0) == outer + 1, "a scope without marks takes no place of the ring");
+    CHECK(card.told() == std::to_string(ScopeTrail::kMarkedDepth - 1) + "the lights | none");
+}
+
 TEST(card, trail_is_silent_without_marks)
 {
     ScopeTrail trail;

@@ -5,7 +5,7 @@
 #pragma once
 
 #include "state_choice.h"
-#include "pack.h"
+#include "brain_plan.h"
 
 // A species as data: the states it has and the skills it chooses between.
 struct BrainKind
@@ -13,6 +13,7 @@ struct BrainKind
     pcstr name;
     StateNode::Tree tree;
     std::span<const Skills::Row> rows;
+    bool jumps{}; // its states send the body to jump
 };
 
 class CMonsterBrain : public CStateChoice
@@ -21,16 +22,16 @@ class CMonsterBrain : public CStateChoice
 
     const BrainKind& m_kind;
     StateTree m_tree;
-    Pack::Roles m_roles;
+    std::shared_ptr<const BrainPlan> m_plan;
 
-    void load_roles(Skills::Overlay& overlay);
+    // Makes the states as well: what a choice may name is asked of them.
+    std::shared_ptr<const BrainPlan> read_plan(pcstr section, const shared_str& own);
 
 public:
     CMonsterBrain(CBaseMonster* monster, const BrainKind& kind) : inherited(monster), m_kind(kind) {}
 
     // Makes the states and reads the skills: those of the species, over them [brain_<species>], over them the section
     // the monster names in its key `brain`.
-    using inherited::load;
     void load(pcstr section);
 
     // Once a think of a living monster.
@@ -40,7 +41,7 @@ public:
     void execute_script_state();
 
     // How a pack that it leads shares out the ways to an enemy.
-    std::span<const Pack::Role> pack_roles() const { return m_roles.items(); }
+    std::span<const Pack::Role> pack_roles() const { return m_plan->roles.items(); }
 
     // What a skill may ask of the monster (skills.h).
     bool holds(const Skills::Condition& condition) override;
@@ -48,4 +49,5 @@ public:
 protected:
     std::string_view name() const override { return {}; }
     std::span<const Skills::Row> rows() const override { return m_kind.rows; }
+    void entered() override;
 };

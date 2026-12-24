@@ -88,7 +88,7 @@ void main( uint3 id : SV_DispatchThreadID )
 	case 3u:
 	{
 		const float4 r = dbg_refl.Load( int3( id.xy, 0 ) );
-		c = r.rgb * r.a;
+		c = r.rgb * r.a / ( 1.0f + r.rgb );
 		break;
 	}
 	case 5u:

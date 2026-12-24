@@ -23,11 +23,7 @@ private:
 
 public:
     stalker_movement_manager_obstacles(CAI_Stalker* object);
-    virtual void move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
-    virtual void remove_links(IGameObject* object);
-
-private:
-    using CMovementManager::move_along_path;
+    Fvector move_along_path(GroundDrive& drive, float time_delta) override;
 
 private:
     using AREA = obstacles_query::AREA;
@@ -43,7 +39,7 @@ private:
     bool apply_border(const obstacles_query& query);
     void remove_border(const obstacles_query& query);
     void rebuild_path();
-    void move_along_path_impl(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
+    Fvector move_past_obstacles(GroundDrive& drive, float time_delta);
 
 public:
     bool can_build_restricted_path(const obstacles_query& query);
@@ -63,7 +59,6 @@ public:
 private:
     bool m_old_way_leads_there; // it is worth going on by
     obstacles_query m_saved_current_iteration;
-    const CGameObject* m_last_query_object;
 
 private:
     CRestrictedObjectObstacle* m_restricted_object;

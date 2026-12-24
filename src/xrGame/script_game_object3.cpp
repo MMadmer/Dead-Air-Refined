@@ -22,6 +22,7 @@
 #include "Inventory.h"
 #include "da_artefact_container.h"
 #include "CustomZone.h"
+#include "triggers/LevelTriggers.h"
 #include "patrol_path_manager.h"
 #include "object_handler_planner.h"
 #include "object_handler_space.h"
@@ -42,7 +43,6 @@
 #include "space_restriction_manager.h"
 //Alundaio
 #include "Artefact.h"
-#include "holder_custom.h"
 #include "Actor.h"
 #include "CharacterPhysicsSupport.h"
 #include "player_hud.h"
@@ -127,6 +127,7 @@ const xr_vector<MemorySpace::CVisibleObject>& CScriptGameObject::memory_visible_
             LuaMessageType::Error, "CGameObject : cannot access class member memory_visible_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_visible_objects
     if (const auto* known = DaAi::Know::script_visible_objects(*monster))
         return *known;
@@ -143,6 +144,7 @@ const xr_vector<MemorySpace::CSoundObject>& CScriptGameObject::memory_sound_obje
             LuaMessageType::Error, "CGameObject : cannot access class member memory_sound_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_sound_objects
     if (const auto* known = DaAi::Know::script_sound_objects(*monster))
         return *known;
@@ -159,6 +161,7 @@ const xr_vector<MemorySpace::CHitObject>& CScriptGameObject::memory_hit_objects(
             LuaMessageType::Error, "CGameObject : cannot access class member memory_hit_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_hit_objects
     if (const auto* known = DaAi::Know::script_hit_objects(*monster))
         return *known;
@@ -546,8 +549,8 @@ void CScriptGameObject::set_dest_level_vertex_id(u32 level_vertex_id)
             GEnv.ScriptEngine->script_log(LuaMessageType::Error,
                 "! you are trying to setup destination for the stalker %s, which is not accessible by its restrictors "
                 "in[%s] out[%s]",
-                stalker->cName().c_str(), Level().space_restriction_manager().in_restrictions(stalker->ID()).c_str(),
-                Level().space_restriction_manager().out_restrictions(stalker->ID()).c_str());
+                stalker->cName().c_str(), stalker->movement().restrictions().in_restrictions().c_str(),
+                stalker->movement().restrictions().out_restrictions().c_str());
             return;
         }
         stalker->movement().set_level_dest_vertex(level_vertex_id);
@@ -902,15 +905,6 @@ void CScriptGameObject::set_sight(CScriptGameObject* object_to_look, bool torso_
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSightManager : cannot access class member set_sight!");
     else
         stalker->sight().setup(CSightAction(&object_to_look->object(), torso_look, fire_object, no_pitch));
-}
-
-void CScriptGameObject::set_sight(const CMemoryInfo* memory_object, bool torso_look)
-{
-    CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
-    if (!stalker)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSightManager : cannot access class member set_sight!");
-    else
-        stalker->sight().setup(memory_object, torso_look);
 }
 
 // CAI_Stalker
@@ -1431,40 +1425,6 @@ void CScriptGameObject::SetArtefactHitImmunity(ALife::EHitType hitType, float va
     artefact->SetArtefactHitImmunity(hitType, value);
 }
 
-void CScriptGameObject::AttachVehicle(CScriptGameObject* veh, bool bForce)
-{
-    if (CActor* actor = smart_cast<CActor*>(&object()))
-    {
-        if (CHolderCustom* vehicle = veh->object().cast_holder_custom())
-            actor->use_HolderEx(vehicle, bForce);
-    }
-}
-
-void CScriptGameObject::DetachVehicle(bool bForce)
-{
-    if (CActor* actor = smart_cast<CActor*>(&object()))
-    {
-        actor->use_HolderEx(nullptr, bForce);
-    }
-}
-
-CScriptGameObject* CScriptGameObject::GetAttachedVehicle()
-{
-    CActor* actor = smart_cast<CActor*>(&object());
-    if (!actor)
-        return nullptr;
-
-    CHolderCustom* H = actor->Holder();
-    if (!H)
-        return nullptr;
-
-    CGameObject* GO = smart_cast<CGameObject*>(H);
-    if (!GO)
-        return nullptr;
-
-    return GO->lua_game_object();
-}
-
 u32 CScriptGameObject::PlayHudMotion(pcstr M, bool mixIn, u32 state)
 {
     if (CWeapon* weapon = object().cast_weapon())
@@ -1665,18 +1625,22 @@ u8 CScriptGameObject::GetMaxUses()
 
 void CScriptGameObject::IterateFeelTouch(luabind::functor<void> functor)
 {
-    if (Feel::Touch* touch = smart_cast<Feel::Touch*>(&object()))
-    {
-        for (const auto& game_object : touch->feel_touch)
-        {
-            functor(game_object->ID());
-        }
-    }
+    const Feel::Touched* touched = nullptr;
+    if (const TriggerVolume* volume = object().cast_trigger_volume())
+        touched = &volume->visitors();
+    else if (const Feel::Touch* touch = smart_cast<Feel::Touch*>(&object()))
+        touched = &touch->feel_touch;
+    if (!touched)
+        return;
+    for (const IGameObject* game_object : *touched)
+        functor(game_object->ID());
 }
 
 void CScriptGameObject::SetSpatialType(u32 sptype)
 {
     object().spatial.type = sptype;
+    if (object().spatial_registered())
+        LevelTriggers::moved(object(), object().spatial.sphere);
 }
 
 u32 CScriptGameObject::GetSpatialType()
@@ -1699,6 +1663,8 @@ void CScriptGameObject::SetRestrictionType(u8 type)
         restr->m_space_restrictor_type = type;
         if (type != RestrictionSpace::eRestrictorTypeNone)
             Level().space_restriction_manager().register_restrictor(restr, RestrictionSpace::ERestrictorTypes(type));
+        else
+            Level().space_restriction_manager().unregister_restrictor(restr);
     }
 }
 

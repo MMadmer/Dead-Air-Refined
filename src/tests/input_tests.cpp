@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The keys, the mouse and the gamepad on their way to the game: nothing pressed or moved is lost, everything is told in its
+// order, and the last look at the devices takes motion alone.
+
 #include "xrCore/xrCore.h"
 
 #include "xrEngine/ActionMap.h"

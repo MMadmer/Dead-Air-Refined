@@ -7,6 +7,8 @@
 
 #include "vk_loader.h"
 
+#include "xrCore/Platform/Thread.h"
+
 #include <setupapi.h>
 
 #include <algorithm>
@@ -228,7 +230,7 @@ void StartAdapters()
 {
     g_list.reader = std::thread([]
     {
-        SetThreadDescription(GetCurrentThread(), L"Vulkan adapters");
+        Platform::set_thread_name("Vulkan adapters");
         Adapters();
     });
 }

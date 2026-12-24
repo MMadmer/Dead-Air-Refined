@@ -1,0 +1,36 @@
+; What is said of a sound by its whole name is above what whoever plays it has it for, and that above a part of its name.
+[scene]
+seconds = 5
+[mix]
+buses = quiet, quieter, quietest
+[bus_quiet]
+volume = -6
+[bus_quieter]
+volume = -12
+[bus_quietest]
+volume = -18
+[rule_own]
+bus = quiet
+[rule_use]
+bus = quieter
+[rule_kind]
+bus = quietest
+[names]
+tone = own
+no*  = kind
+[sound.own]
+file = tone
+rule = use
+[sound.use]
+file  = noise
+start = 1.5
+stop  = 2.7
+rule  = use
+[sound.kind]
+file  = noise
+start = 3
+stop  = 4.8
+[expect]
+level.own  = 0.2, 0.9, front left, -31, -30
+level.use  = 1.7, 2.6, front left, -39, -37
+level.kind = 3.2, 4.6, front left, -45, -43

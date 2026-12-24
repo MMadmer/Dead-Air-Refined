@@ -60,6 +60,7 @@ void CSoundLayers::load(const CInifile& ini, pcstr section)
     m_goes = ini.read_if_exists<Fvector2>(section, "goes", m_goes);
     m_indoors = ini.read_if_exists<float>(section, "indoors", 0.f);
 
+    pcstr rule = READ_IF_EXISTS(&ini, r_string, section, "rule", "");
     pcstr names = READ_IF_EXISTS(&ini, r_string, section, "layers", "");
     string256 name;
     for (int i = 0, count = _GetItemCount(names); i < count; ++i)
@@ -84,12 +85,12 @@ void CSoundLayers::load(const CInifile& ini, pcstr section)
             string256 item;
             pcstr value = ini.r_string(name, line);
             _GetItem(value, 0, item);
-            string_path file;
-            if (!FS.exist(file, "$game_sounds$", item, ".ogg"))
+            if (!GEnv.Sound->exists(item))
                 continue;
             Recording& recording = layer.recordings.emplace_back();
             // It is the weapon that the world hears, not what is left of it.
             recording.sound.create(item, st_Effect, sg_Undefined);
+            recording.sound.set_rule(rule);
             if (_GetItemCount(value) > 1)
                 recording.part.from = float(atof(_GetItem(value, 1, item)));
             if (_GetItemCount(value) > 2)
@@ -122,7 +123,7 @@ void CSoundLayers::play(const Place& place, const Fvector& at, bool in_hands, fl
                 continue;
             echoed = Device.fTimeGlobal;
         }
-        const Recording& recording = layer.recordings[::Random.randI(int(layer.recordings.size()))];
+        const Recording& recording = layer.recordings[layer.takes.next(u32(layer.recordings.size()))];
         Fvector position = at;
         Fvector2 range = layer.range;
         float frequency = ::Random.randF(1.f - DETUNED, 1.f + DETUNED);

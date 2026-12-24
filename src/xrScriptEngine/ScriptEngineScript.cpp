@@ -11,6 +11,7 @@
 #include "ScriptEngineScript.hpp"
 #include "script_engine.hpp"
 #include "script_profiler.hpp"
+#include "Include/xrAPI/xrAPI.h"
 
 void LuaLog(pcstr caMessage)
 {

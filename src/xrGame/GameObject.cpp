@@ -39,6 +39,8 @@
 #include "InventoryOwner.h"
 #include "Inventory.h"
 #include "HudItem.h"
+#include "triggers/LevelTriggers.h"
+#include "triggers/TriggerWorld.h"
 
 extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
@@ -149,8 +151,12 @@ void CGameObject::setEnabled(bool _enabled)
     if (_enabled)
     {
         Props.bEnabled = 1;
-        if (CForm)
+        if (CForm && !(spatial.type & STYPE_COLLIDEABLE))
+        {
             spatial.type |= STYPE_COLLIDEABLE;
+            if (spatial_registered())
+                LevelTriggers::moved(*this, spatial.sphere);
+        }
     }
     else
     {
@@ -303,6 +309,9 @@ void CGameObject::net_Destroy()
         smart_cast<IKinematics*>(Visual())->Callback(nullptr, nullptr);
     //
     VERIFY(getDestroy());
+    // The volume it watches is the collision form's.
+    if (TriggerVolume* volume = cast_trigger_volume())
+        volume->stop_watching();
     // Leave the spatial base before deleting the collision form: ray and sphere queries were
     // still finding this object in the window between the two, then touched the freed form.
     // spatial_unregister only detaches the spatial node, it never reads the form or visual.
@@ -822,12 +831,22 @@ void CGameObject::validate_ai_locations(bool decrement_reference)
 
 void CGameObject::spatial_register()
 {
+    // One that is to go is in no picture and in no query, however many frames its end is away.
+    if (getDestroy())
+        return;
     Center(spatial.sphere.P);
     spatial.sphere.R = Radius();
     SpatialBase::spatial_register();
+    LevelTriggers::moved(*this, spatial.sphere);
 }
 
-void CGameObject::spatial_unregister() { SpatialBase::spatial_unregister(); }
+void CGameObject::spatial_unregister()
+{
+    if (spatial_registered())
+        LevelTriggers::moved(*this, spatial.sphere);
+    SpatialBase::spatial_unregister();
+}
+
 void CGameObject::spatial_move()
 {
     if (H_Parent())
@@ -835,9 +854,12 @@ void CGameObject::spatial_move()
     else if (Visual())
         validate_ai_locations();
     //
+    const Fsphere from = spatial.sphere;
     Center(spatial.sphere.P);
     spatial.sphere.R = Radius();
     SpatialBase::spatial_move();
+    if (spatial_registered())
+        LevelTriggers::moved(*this, from);
 }
 
 void CGameObject::spatial_update(float eps_P, float eps_R)
@@ -991,6 +1013,7 @@ void CGameObject::setDestroy(bool _destroy)
     Props.bDestroy = _destroy ? 1 : 0;
     if (_destroy)
     {
+        spatial_unregister();
         g_pGameLevel->Objects.register_object_to_destroy(this);
 #ifdef DEBUG
         if (debug_destroy)
@@ -1019,17 +1042,6 @@ GameObjectSavedPosition CGameObject::ps_Element(u32 ID) const
     VERIFY(ID < ps_Size());
     return PositionStack[ID];
 }
-
-void CGameObject::u_EventGen(NET_Packet& P, u32 type, u32 dest)
-{
-    P.w_begin(M_EVENT);
-    P.w_u32(Level().timeServer());
-    P.w_u16(u16(type & 0xffff));
-    P.w_u16(u16(dest & 0xffff));
-}
-
-void CGameObject::u_EventSend(NET_Packet& P) { Level().Send(P); }
-#include "Bolt.h"
 
 bool CGameObject::UsedAI_Locations() { return (m_server_flags.test(CSE_ALifeObject::flUsedAI_Locations)); }
 bool CGameObject::TestServerFlag(u32 Flag) const { return (m_server_flags.test(Flag)); }
@@ -1177,11 +1189,6 @@ u32 CGameObject::ef_detector_type() const
     return (u32(-1));
 }
 
-void CGameObject::net_Relcase(IGameObject* O)
-{
-    scriptBinder.net_Relcase(O);
-}
-
 LPCSTR CGameObject::visual_name(CSE_Abstract* server_entity)
 {
     const CSE_Visual* visual = smart_cast<const CSE_Visual*>(server_entity);
@@ -1227,7 +1234,7 @@ float CGameObject::shedule_Scale() const
 }
 
 bool CGameObject::shedule_Needed() { return (!getDestroy()); }
-void CGameObject::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CGameObject::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     if (animation_movement_controlled())
     {

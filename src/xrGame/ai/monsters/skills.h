@@ -41,7 +41,6 @@ enum class Word : u8
     busy, // an animation of a scene or of its own plays
     drags, // it leaps to its prey to drag it away
     hides, // a psy dog is out of its copies
-    scans, // a burer looks round for what it has felt
     rest_ordered, // by the leader of the squad
     follow_ordered,
     role, // the leader gave it the role of that name in the attack
@@ -70,10 +69,11 @@ struct Skill
     bool until_done{};
     xr_vector<Condition> always;
     xr_vector<Condition> to_begin;
-    u32 done_at{};
 };
 
 using Row = RowText::Row;
+// The skills of one choice.
+using Table = RowText::Ranked<Skill>;
 
 // The rows a config gives a monster, "<choice>.<name>" for a choice below the first one.
 struct Overlay
@@ -103,18 +103,20 @@ protected:
     ~Chooser() = default;
 };
 
+// What one monster chooses by: skills it shares with others, and when it was last done with each.
 class Choice
 {
-    RowText::Ranked<Skill> m_skills;
+    std::span<const Skill> m_skills;
+    xr_vector<u32> m_done_at; // 0: not yet
 
 public:
-    void put(Skill&& skill) { m_skills.put(std::move(skill)); }
-    void remove(std::string_view name) { m_skills.remove(name); }
+    Choice() = default;
+    // The table outlives the choice.
+    explicit Choice(const Table& table) : m_skills(table.items()), m_done_at(m_skills.size()) {}
+
     void forget(); // when a skill was last done
 
     // The skill to go on with or to begin; null if no row holds. `last`: the state that ran last, or u32(-1).
     const Skill* choose(Chooser& chooser, u32 last, u32 now);
-
-    std::span<const Skill> skills() const { return m_skills.items(); }
 };
 } // namespace Skills

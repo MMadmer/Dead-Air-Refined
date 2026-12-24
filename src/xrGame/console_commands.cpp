@@ -2481,6 +2481,21 @@ public:
 
 #endif // DEBUG
 
+// Where the player's camera over the shoulder (-psp) stands. While he has none, what is set moves nothing.
+class CCC_ShoulderCameraOffset final : public CCC_Vector3
+{
+    Fvector m_without_camera{};
+
+public:
+    CCC_ShoulderCameraOffset(pcstr name)
+        : CCC_Vector3(name, &m_without_camera, Fvector().set(-1000, -1000, -1000), Fvector().set(1000, 1000, 1000)) {}
+    Fvector* GetValuePtr() const override
+    {
+        auto* camera = g_actor ? smart_cast<CCameraLook2*>(g_actor->cam_LookAt()) : nullptr;
+        return camera ? &camera->m_cam_offset : value;
+    }
+};
+
 class CCC_InvUpgradesHierarchy : public IConsole_Command
 {
 public:
@@ -3367,6 +3382,7 @@ public:
         // Zero cycles here means the item has nothing to play on this rig.
         if (g_player_hud)
         {
+            g_player_hud->pose();
             IKinematicsAnimated* rig = g_player_hud->hands_model();
             Msg("* [qa] hands: rig [%s], %u motion slot(s)", g_player_hud->section_name().c_str(),
                 rig ? u32(rig->LL_MotionsSlotCount()) : 0u);
@@ -3443,12 +3459,12 @@ public:
         const u16 bone = k->LL_BoneID(args);
         if (bone == BI_NONE)
             return;
+        g_player_hud->pose();
         float time = -1.f, total = 0.f, power = -1.f;
         const u32 blends = hands->LL_PartBlendsCount(0);
         for (u32 i = 0; i < blends; ++i)
-            if (const CBlend* b = hands->LL_PartBlend(0, i))
-                if (b->blendAmount > power)
-                    power = b->blendAmount, time = b->timeCurrent, total = b->timeTotal;
+            if (const BlendRef b = hands->LL_PartBlend(0, i); b && b->blendAmount > power)
+                power = b->blendAmount, time = b->timeCurrent, total = b->timeTotal;
         const Fvector& c = k->LL_GetTransform(bone).c;
         Msg("* [qa] bone %s %.6f %.6f %.6f t %.4f of %.4f frame %u dt %.4f blends %u", args, c.x, c.y, c.z, time, total,
             Device.dwFrame, Device.fTimeDelta, blends);
@@ -4271,8 +4287,7 @@ void CCC_RegisterCommands()
         CMD4(CCC_Integer, "r__npc_torch_shadow", &ps_r__npc_torch_shadow, 0, 1);
     }
 
-    CMD4(CCC_Vector3, "psp_cam_offset", &CCameraLook2::m_cam_offset, Fvector().set(-1000, -1000, -1000),
-        Fvector().set(1000, 1000, 1000));
+    CMD1(CCC_ShoulderCameraOffset, "psp_cam_offset");
 
     CMD1(CCC_InvUpgradesHierarchy, "inv_upgrades_hierarchy");
     CMD1(CCC_InvUpgradesCurItem, "inv_upgrades_cur_item");

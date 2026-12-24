@@ -4,8 +4,8 @@
 // Context, part 1: the Direct3D 11 binding API with Direct3D 11's hazard rules, and the preparation of draws and
 // dispatches - requirements batched into one barrier call, rendering begun lazily, the pipeline looked up
 // only when pipeline state changed, every dynamic state applied by group, per-stage descriptor sets with
-// dynamic constant buffer offsets (a renamed constant buffer costs an offset, not a descriptor write) and
-// identical sets reused within a frame.
+// dynamic constant buffer offsets (constants written again cost an offset, not a descriptor write) and
+// identical sets reused from frame to frame.
 #include "vk_layer.h"
 
 #include <algorithm>
@@ -59,9 +59,15 @@ inline bool Overlaps(const SubRange& a, const SubRange& b)
         a.firstLayer < b.firstLayer + b.layerCount && b.firstLayer < a.firstLayer + a.layerCount;
 }
 
-inline bool Aliases(View* v, Resource* target, const SubRange& range)
+inline bool Aliases(const View* a, const View* b)
 {
-    return v->resource == target && Overlaps(v->range, range);
+    return a->resource == b->resource && Overlaps(a->range, b->range);
+}
+
+// What a draw or a dispatch could write as well as read.
+bool CanBeOutput(const Resource* r)
+{
+    return (r->bindFlags & (gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL | gvk::BIND_UNORDERED_ACCESS)) != 0;
 }
 
 // A DSV writes unless both its planes are read-only (or the format has only the read-only one).
@@ -167,168 +173,30 @@ struct DepthDefaults
     VkStencilOpState face{VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_COMPARE_OP_ALWAYS, 0xFF, 0xFF, 0};
 };
 
-void SetConstantBuffers(Context& c, Stage stage, UINT start, UINT num, gvk::Buffer* const* buffers)
+// A stage whose shader stays keeps its set.
+void SetStage(Context& c, Stage stage, Shader* shader)
 {
-    if (!ClampRange(start, num, kMaxCBs, "constant buffer"))
-        return;
     StageBindings& sb = c.stages[u32(stage)];
-    for (UINT i = 0; i < num; ++i)
-    {
-        if (Assign(sb.cb[start + i], buffers ? buffers[i] : nullptr) && sb.shader &&
-            (sb.shader->iface.cbMask & (1u << (start + i))))
-            sb.dirty = true;
-    }
-}
-
-void SetShaderResources(Context& c, Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views)
-{
-    if (!ClampRange(start, num, kMaxSRVs, "shader resource"))
+    if (sb.shader == shader)
         return;
-    StageBindings& sb = c.stages[u32(stage)];
-    for (UINT i = 0; i < num; ++i)
-    {
-        gvk::ShaderResourceView* view = views ? views[i] : nullptr;
-        gvk::ShaderResourceView*& slot = sb.srv[start + i];
-        if (view == slot)
-            continue;
-        // Direct3D 11 binds null instead of an input that aliases a bound output.
-        if (view)
-        {
-            View* v = AsView(view);
-            if (c.IsBoundAsOutput(v->resource, v->range))
-                view = nullptr;
-        }
-        if (Assign(slot, view))
-        {
-            if (sb.shader && (sb.shader->iface.srvMask & (1u << (start + i))))
-            {
-                sb.dirty = true;
-                if (stage == Stage::CS)
-                    c.applied.computeHazardsDirty = true;
-                else
-                    c.applied.hazardsDirty = true;
-            }
-        }
-    }
-}
-
-void SetSamplers(Context& c, Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers)
-{
-    if (!ClampRange(start, num, kMaxSamplers, "sampler"))
-        return;
-    StageBindings& sb = c.stages[u32(stage)];
-    for (UINT i = 0; i < num; ++i)
-    {
-        if (Assign(sb.samplers[start + i], samplers ? samplers[i] : nullptr) && sb.shader &&
-            (sb.shader->iface.samplerMask & (1u << (start + i))))
-            sb.dirty = true;
-    }
-}
-
-void SetShader(Context& c, Stage stage, gvk::DeviceChild* shader, UINT numInstances)
-{
-    if (numInstances)
-        Once("shader class instances are not supported; ignored");
-    StageBindings& sb = c.stages[u32(stage)];
-    if (sb.shaderIface == shader)
-        return;
-    Shader* next = Shader::From(shader, stage);
-    sb.shader = next;
-    Assign(sb.shaderIface, shader);
+    sb.shader = shader;
     sb.dirty = true;
     sb.offsetsDirty = true;
-    if (stage == Stage::CS)
-    {
-        c.applied.computeHazardsDirty = true;
-        c.applied.computeSetBound = false;
-    }
-    else
-    {
-        c.applied.pipelineDirty = true;
-        c.applied.hazardsDirty = true;
-        if (stage == Stage::VS)
-            c.applied.vertexInputDirty = true;
-    }
+    c.applied.hazardsDirty = true;
+    c.applied.sharedDirty |= shader && shader->iface.sharedBlocks;
+    if (stage == Stage::VS)
+        c.applied.vertexInputDirty = true;
 }
 
+// The first `num` of a stage's slots, each AddRef'd.
 template <class T>
-void GetRange(T* const* src, u32 limit, UINT start, UINT num, T** out)
+void GetRange(T* const* src, UINT num, T** out)
 {
-    if (!out)
-        return;
     for (UINT i = 0; i < num; ++i)
     {
-        const u64 slot = u64(start) + i;
-        T* p = slot < limit ? src[slot] : nullptr;
-        if (p)
-            p->AddRef();
-        out[i] = p;
-    }
-}
-
-template <class Iface>
-void GetShader(const StageBindings& sb, Iface** shader, UINT* numInstances)
-{
-    if (shader)
-    {
-        *shader = static_cast<Iface*>(sb.shaderIface);
-        if (*shader)
-            (*shader)->AddRef();
-    }
-    if (numInstances)
-        *numInstances = 0;
-}
-
-template <class T>
-void GetInterface(T* src, T** out)
-{
-    if (!out)
-        return;
-    if (src)
-        src->AddRef();
-    *out = src;
-}
-
-void UnbindCsUavsOf(Context& c, Resource* resource, const SubRange& range)
-{
-    Resource* target = resource;
-    for (gvk::UnorderedAccessView*& slot : c.csUavs)
-    {
-        if (slot && Aliases(AsView(slot), target, range))
-        {
-            gvk::UnorderedAccessView* old = slot;
-            slot = nullptr;
-            old->Release();
-            c.stages[u32(Stage::CS)].dirty = true;
-            c.applied.computeHazardsDirty = true;
-        }
-    }
-}
-
-void UnbindGraphicsOutputsOf(Context& c, Resource* resource, const SubRange& range)
-{
-    Resource* target = resource;
-    for (gvk::RenderTargetView*& slot : c.rtvs)
-    {
-        if (slot && Aliases(AsView(slot), target, range))
-        {
-            gvk::RenderTargetView* old = slot;
-            slot = nullptr;
-            old->Release();
-            c.applied.pipelineDirty = true;
-            c.applied.hazardsDirty = true;
-        }
-    }
-    for (gvk::UnorderedAccessView*& slot : c.psUavs)
-    {
-        if (slot && Aliases(AsView(slot), target, range))
-        {
-            gvk::UnorderedAccessView* old = slot;
-            slot = nullptr;
-            old->Release();
-            c.stages[u32(Stage::PS)].dirty = true;
-            c.applied.hazardsDirty = true;
-        }
+        if (src[i])
+            src[i]->AddRef();
+        out[i] = src[i];
     }
 }
 
@@ -336,16 +204,16 @@ void UnbindGraphicsOutputsOf(Context& c, Resource* resource, const SubRange& ran
 
 struct SetWriter
 {
-    DescriptorData data[96];
+    DescriptorData data[kMaxSetItems];
     u32 count = 0;
     u32 offsets[kMaxCBs]{};
     u32 offsetCount = 0;
 };
 
-VkImageLayout SrvLayout(Context& c, Resource* r)
+VkImageLayout SrvLayout(const Context& c, Stage stage, const Resource* r)
 {
-    // A depth texture sampled while bound as a read-only DSV stays in the DSV's layout.
-    if (c.dsv && (r->aspect & VK_IMAGE_ASPECT_DEPTH_BIT))
+    // A depth texture a draw samples while it is its read-only depth target stays in that target's layout.
+    if (stage != Stage::CS && c.dsv && (r->aspect & VK_IMAGE_ASPECT_DEPTH_BIT))
     {
         View* d = AsView(c.dsv);
         if (d->resource == r)
@@ -354,9 +222,20 @@ VkImageLayout SrvLayout(Context& c, Resource* r)
     return Context::ReadLayout(r);
 }
 
-// Fills the descriptors of `layout` from the stage's bindings (the uav array for CS/PS outputs).
-void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, gvk::UnorderedAccessView* const* uavs, SetWriter& w)
+// The descriptor of a range of constants; a slot without one reads zeros.
+VkDescriptorBufferInfo ConstantRange(const Device* dev, const gvk::Constants& bound, VkDeviceSize offset)
 {
+    if (!bound.buffer)
+        return {dev->nulls.buffer, 0, 64 * 1024};
+    return {std::bit_cast<VkBuffer>(bound.buffer), offset, (std::min)(bound.bytes, dev->limits.maxUniformBufferRange)};
+}
+
+// Fills the descriptors of the stage's shader from its bindings.
+void FillSet(Context& c, Stage stage, SetWriter& w)
+{
+    const StageBindings& sb = c.stages[u32(stage)];
+    const SetLayout* layout = sb.shader->setLayout;
+    const auto output = [&](u32 slot) { return stage == Stage::CS && c.csUavs[slot] ? AsView(c.csUavs[slot]) : nullptr; };
     Device* dev = c.device();
     const bool ahead = c.Ahead();
     const NullResources& nulls = dev->nulls;
@@ -373,28 +252,14 @@ void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, gvk::Unorde
             const u32 slot = b.slot + e;
             switch (type)
             {
+            case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
             case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC:
             {
-                Resource* r = b.cls == kClassCB && sb.cb[slot] ? AsResource(sb.cb[slot]) : nullptr;
-                VkBuffer buffer = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE;
-                if (buffer)
-                {
-                    const VkDeviceSize range = (std::min)(VkDeviceSize(r->byteWidth), VkDeviceSize(dev->limits.maxUniformBufferRange));
-                    d.buffer = {buffer, 0, range};
-                    w.offsets[w.offsetCount++] = u32(r->BufferBase(ahead));
-                    sb.cbAppliedBuffer[slot] = buffer;
-                    sb.cbAppliedRange[slot] = range;
-                }
-                else
-                {
-                    d.buffer = {nulls.buffer, 0, 64 * 1024};
-                    w.offsets[w.offsetCount++] = 0;
-                    if (b.cls == kClassCB)
-                    {
-                        sb.cbAppliedBuffer[slot] = VK_NULL_HANDLE;
-                        sb.cbAppliedRange[slot] = 0;
-                    }
-                }
+                const bool dynamic = type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+                const gvk::Constants bound = b.cls == kClassCB ? sb.cb[slot] : gvk::Constants{};
+                d.buffer = ConstantRange(dev, bound, dynamic ? 0 : bound.offset);
+                if (dynamic)
+                    w.offsets[w.offsetCount++] = bound.offset;
                 break;
             }
             case VK_DESCRIPTOR_TYPE_SAMPLER:
@@ -408,10 +273,10 @@ void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, gvk::Unorde
             {
                 const bool storage = type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
                 View* v = nullptr;
-                if (!storage && b.cls == kClassSRV && sb.srv[slot])
-                    v = AsView(sb.srv[slot]);
-                else if (storage && b.cls == kClassUAV && uavs && uavs[slot])
-                    v = AsView(uavs[slot]);
+                if (!storage && b.cls == kClassSRV)
+                    v = c.InputView(stage, slot);
+                else if (storage && b.cls == kClassUAV)
+                    v = output(slot);
                 VkImageView view = VK_NULL_HANDLE;
                 if (v && v->resource->IsImage())
                 {
@@ -423,7 +288,7 @@ void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, gvk::Unorde
                 {
                     Resource* r = v->resource;
                     d.image.imageView = view;
-                    d.image.imageLayout = storage ? VK_IMAGE_LAYOUT_GENERAL : SrvLayout(c, r);
+                    d.image.imageLayout = storage ? VK_IMAGE_LAYOUT_GENERAL : SrvLayout(c, stage, r);
                 }
                 else
                 {
@@ -437,10 +302,10 @@ void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, gvk::Unorde
             {
                 const bool storage = type == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER;
                 View* v = nullptr;
-                if (!storage && b.cls == kClassSRV && sb.srv[slot])
-                    v = AsView(sb.srv[slot]);
-                else if (storage && b.cls == kClassUAV && uavs && uavs[slot])
-                    v = AsView(uavs[slot]);
+                if (!storage && b.cls == kClassSRV)
+                    v = c.InputView(stage, slot);
+                else if (storage && b.cls == kClassUAV)
+                    v = output(slot);
                 if (v && v->texelView)
                     d.texel = v->texelView;
                 else
@@ -450,10 +315,10 @@ void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, gvk::Unorde
             case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
             {
                 View* v = nullptr;
-                if (b.cls == kClassSRV && sb.srv[slot])
-                    v = AsView(sb.srv[slot]);
-                else if (b.cls == kClassUAV && uavs && uavs[slot])
-                    v = AsView(uavs[slot]);
+                if (b.cls == kClassSRV)
+                    v = c.InputView(stage, slot);
+                else if (b.cls == kClassUAV)
+                    v = output(slot);
                 if (v && v->resource->IsBuffer())
                 {
                     Resource* r = v->resource;
@@ -483,99 +348,108 @@ VkDescriptorSet WriteSet(Context& c, const SetLayout* layout, SetWriter& w)
     Device* dev = c.device();
     if (!layout->update)
         return dev->emptySet;
-    constexpr size_t kCachedSets = 16384;
-    const u64 epoch = dev->descriptorEpoch.load(std::memory_order_acquire);
-    if (epoch != c.setCacheEpoch || c.setCache.size() >= kCachedSets)
-        c.FlushSetCache(epoch);
-    const size_t bytes = w.count * sizeof(DescriptorData);
-    const u64 key = Hash64(w.data, bytes, layout->hash);
-    const auto known = c.setCache.find(key);
-    if (known != c.setCache.end())
+    const u64 frame = dev->frame.load(std::memory_order_acquire);
+    const u64 key = Hash64(w.data, w.count * sizeof(DescriptorData), layout->hash);
+    VkDescriptorSet set = VK_NULL_HANDLE;
+    try
     {
-        // Two contents may share a hash: the set is this one's when the descriptors are.
-        const Context::CachedSet& cached = known->second;
-        if (cached.layout == layout && cached.count == w.count && !std::memcmp(c.setContents.data() + cached.first, w.data, bytes))
-            return cached.set;
+        bool write = false;
+        set = c.writtenSets.Find(key, layout, w.data, w.count, frame, write);
+        if (set && !write)
+            return set;
+        if (!set && (set = c.descriptors.Allocate(layout)) != VK_NULL_HANDLE)
+            c.writtenSets.Add(set, key, layout, w.data, w.count, frame);
     }
-    const VkDescriptorSet set = c.descriptors.AllocatePersistent(layout);
+    catch (...)
+    {
+        // Not kept: the next draw with these bindings writes another.
+    }
     if (!set)
         return VK_NULL_HANDLE;
     g_vk.vkUpdateDescriptorSetWithTemplate(dev->vk, set, layout->update, w.data);
     c.Stat(Device::StatSets);
-    try
-    {
-        const u32 first = u32(c.setContents.size());
-        c.setContents.insert(c.setContents.end(), w.data, w.data + w.count);
-        c.setCache.insert_or_assign(key, Context::CachedSet{set, layout, first, w.count});
-    }
-    catch (...)
-    {
-        // Not cached: the next draw with these bindings writes another.
-    }
     return set;
 }
 
-// Whether a stage's constant buffers moved: a new buffer means a new set, a new offset only a rebind.
-void CheckConstantBuffers(StageBindings& sb, bool ahead)
+// The set of a stage stays and its constants moved inside their buffers. Answers whether an offset is another one.
+bool TakeOffsets(StageBindings& sb)
 {
-    if (!sb.shader || sb.dirty)
-        return;
-    for (u32 m = sb.shader->iface.cbMask; m; m &= m - 1)
+    u32 n = 0;
+    bool moved = false;
+    for (const SetBinding& b : sb.shader->setLayout->bindings)
     {
-        const u32 slot = u32(std::countr_zero(m));
-        Resource* r = sb.cb[slot] ? AsResource(sb.cb[slot]) : nullptr;
-        const VkBuffer buffer = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE;
-        if (buffer != sb.cbAppliedBuffer[slot])
+        if (VkTypeOf(b.type) != VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
+            continue;
+        for (u32 e = 0; e < b.count; ++e, ++n)
         {
-            sb.dirty = true;
-            return;
+            const u32 offset = b.cls == kClassCB ? sb.cb[b.slot + e].offset : 0;
+            moved |= offset != sb.dynamicOffsets[n];
+            sb.dynamicOffsets[n] = offset;
         }
     }
-    sb.offsetsDirty = true;
+    sb.offsetsDirty = false;
+    return moved;
 }
 } // namespace
 
-void Context::FlushSetCache(u64 epoch)
+// The set all the stages share. Every graphics layout begins with it, so it stays bound from pipeline to pipeline.
+bool Context::BindShared(const PipelineLayout* layout)
 {
-    setCacheEpoch = epoch;
-    if (setCache.empty())
-        return;
-    setCache.clear();
-    setContents.clear();
-    descriptors.RetirePersistent();
-    Stat(Device::StatSetFlushes);
-    // The bound sets came from those pools: the next draws write theirs again.
-    for (StageBindings& sb : stages)
-        sb.dirty = true;
-    applied.setsBound = false;
-    applied.computeSetBound = false;
-}
-
-const PipelineLayout* Context::GraphicsLayout(const SetLayout* const (&sets)[kGraphicsStages])
-{
-    uintptr_t h = 0;
-    for (const SetLayout* s : sets)
-        h = (h ^ uintptr_t(s)) * 0x9E3779B97F4A7C15ull;
-    LayoutSlot& slot = layoutSlots[(h >> 58) & 63];
-    if (slot.layout && std::equal(std::begin(sets), std::end(sets), std::begin(slot.sets)))
-        return slot.layout;
-    const PipelineLayout* layout = m_device->layouts.Graphics(sets);
-    if (layout)
+    gvk::Constants wanted[kSharedBlockCount];
+    std::copy(std::begin(applied.shared), std::end(applied.shared), std::begin(wanted));
+    bool read = false;
+    for (u32 i = 0; i < kGraphicsStages; ++i)
     {
-        std::copy(std::begin(sets), std::end(sets), std::begin(slot.sets));
-        slot.layout = layout;
+        const StageBindings& sb = stages[i];
+        for (u32 m = sb.shader ? sb.shader->iface.sharedBlocks : 0; m; m &= m - 1)
+        {
+            const u32 block = u32(std::countr_zero(m));
+            wanted[block] = sb.cb[sb.shader->iface.sharedSlots[block]];
+            read = true;
+        }
     }
-    return layout;
+    if (!read || (applied.sharedBound && std::equal(std::begin(wanted), std::end(wanted), std::begin(applied.shared))))
+    {
+        applied.sharedDirty = false;
+        return true;
+    }
+
+    SetWriter w;
+    bool another = !applied.sharedBound;
+    for (u32 i = 0; i < kSharedBlockCount; ++i)
+    {
+        DescriptorData& d = w.data[w.count++];
+        std::memset(&d, 0, sizeof(d));
+        d.buffer = ConstantRange(m_device, wanted[i], 0);
+        w.offsets[w.offsetCount++] = wanted[i].offset;
+        another |= wanted[i].buffer != applied.shared[i].buffer || wanted[i].bytes != applied.shared[i].bytes;
+    }
+    if (another)
+    {
+        const VkDescriptorSet set = WriteSet(*this, m_device->layouts.Shared(), w);
+        if (!set)
+            return false;
+        applied.sharedSet = set;
+    }
+    else
+        Stat(Device::StatOffsetsOnly);
+    g_vk.vkCmdBindDescriptorSets(m_cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout->layout, kSharedSet, 1, &applied.sharedSet,
+        w.offsetCount, w.offsets);
+    std::copy(std::begin(wanted), std::end(wanted), std::begin(applied.shared));
+    applied.sharedBound = true;
+    applied.sharedDirty = false;
+    return true;
 }
 
-VkPipeline Context::GraphicsPipeline(const GraphicsPipelineDesc& d, u64 hash, const PipelineLayout* layout)
+VkPipeline Context::GraphicsPipeline(const GraphicsPipelineDesc& d)
 {
+    const u64 hash = d.Hash();
     // An optimized pipeline that replaced a fast-linked one shows as a new generation.
     const u64 generation = m_device->pipelines.Generation();
     PipelineSlot& slot = pipelineSlots[(hash ^ (hash >> 29)) & 255];
     if (slot.pipeline && slot.hash == hash && slot.generation == generation)
         return slot.pipeline;
-    const VkPipeline pipeline = m_device->pipelines.Graphics(d, hash, layout);
+    const VkPipeline pipeline = m_device->pipelines.Graphics(d, hash);
     if (pipeline)
         slot = {hash, generation, pipeline};
     return pipeline;
@@ -601,70 +475,69 @@ VkImageLayout Context::TransferLayout(const Resource* r, bool dst)
 // Hazards
 // ================================================================================================
 
-void Context::UnbindSrvsOf(Resource* resource, const SubRange& range)
+View* Context::InputView(Stage stage, u32 slot) const
 {
-    Resource* target = resource;
-    for (u32 s = 0; s < kStageCount; ++s)
+    const StageBindings& sb = stages[u32(stage)];
+    if (!sb.srv[slot])
+        return nullptr;
+    View* v = AsView(sb.srv[slot]);
+    return (sb.srvOutputs >> slot & 1u) && Writes(stage, v) ? nullptr : v;
+}
+
+bool Context::Writes(Stage stage, const View* view) const
+{
+    if (stage == Stage::CS)
     {
-        StageBindings& sb = stages[s];
-        for (gvk::ShaderResourceView*& slot : sb.srv)
+        const Shader* cs = stages[u32(Stage::CS)].shader;
+        for (u32 m = cs ? cs->iface.uavMask : 0; m; m &= m - 1)
         {
-            if (slot && Aliases(AsView(slot), target, range))
+            gvk::UnorderedAccessView* uav = csUavs[std::countr_zero(m)];
+            if (uav && Aliases(AsView(uav), view))
+                return true;
+        }
+        return false;
+    }
+    for (gvk::RenderTargetView* rtv : rtvs)
+    {
+        if (rtv && Aliases(AsView(rtv), view))
+            return true;
+    }
+    return dsv && DsvWrites(AsView(dsv)) && Aliases(AsView(dsv), view);
+}
+
+void Context::TargetChanged(const View* target)
+{
+    for (StageBindings& sb : stages)
+    {
+        if (!sb.shader || &sb == &stages[u32(Stage::CS)])
+            continue;
+        for (u32 m = sb.srvOutputs & sb.shader->iface.srvMask; m; m &= m - 1)
+        {
+            if (AsView(sb.srv[std::countr_zero(m)])->resource == target->resource)
             {
-                gvk::ShaderResourceView* old = slot;
-                slot = nullptr;
-                old->Release();
                 sb.dirty = true;
+                break;
             }
         }
     }
-    applied.hazardsDirty = true;
-    applied.computeHazardsDirty = true;
-}
-
-bool Context::IsBoundAsOutput(Resource* resource, const SubRange& range) const
-{
-    Resource* target = resource;
-    const u32 n = (std::min)(numRTVs, kMaxRTVs);
-    for (u32 i = 0; i < n; ++i)
-    {
-        if (rtvs[i] && Aliases(AsView(rtvs[i]), target, range))
-            return true;
-    }
-    if (dsv)
-    {
-        View* v = AsView(dsv);
-        if (DsvWrites(v) && v->resource == target && Overlaps(v->range, range))
-            return true;
-    }
-    for (gvk::UnorderedAccessView* uav : psUavs)
-    {
-        if (uav && Aliases(AsView(uav), target, range))
-            return true;
-    }
-    for (gvk::UnorderedAccessView* uav : csUavs)
-    {
-        if (uav && Aliases(AsView(uav), target, range))
-            return true;
-    }
-    return false;
 }
 
 void Context::ReleaseBindings()
 {
     for (StageBindings& sb : stages)
     {
-        for (gvk::Buffer*& b : sb.cb)
-            Assign(b, static_cast<gvk::Buffer*>(nullptr));
+        std::fill(std::begin(sb.cb), std::end(sb.cb), gvk::Constants{});
         for (gvk::ShaderResourceView*& v : sb.srv)
             Assign(v, static_cast<gvk::ShaderResourceView*>(nullptr));
+        sb.srvOutputs = 0;
         for (gvk::SamplerState*& s : sb.samplers)
             Assign(s, static_cast<gvk::SamplerState*>(nullptr));
-        Assign(sb.shaderIface, static_cast<gvk::DeviceChild*>(nullptr));
         sb.shader = nullptr;
         sb.dirty = true;
         sb.offsetsDirty = true;
     }
+    Assign(program, static_cast<gvk::Program*>(nullptr));
+    Assign(computeShader, static_cast<gvk::ComputeShader*>(nullptr));
     Assign(inputLayout, static_cast<gvk::InputLayout*>(nullptr));
     for (VertexBufferBinding& vb : vbs)
     {
@@ -687,8 +560,6 @@ void Context::ReleaseBindings()
     numRTVs = 0;
     Assign(dsv, static_cast<gvk::DepthStencilView*>(nullptr));
     for (gvk::UnorderedAccessView*& u : csUavs)
-        Assign(u, static_cast<gvk::UnorderedAccessView*>(nullptr));
-    for (gvk::UnorderedAccessView*& u : psUavs)
         Assign(u, static_cast<gvk::UnorderedAccessView*>(nullptr));
     shadingRate = 0;
     shadingRateImage = false;
@@ -793,9 +664,9 @@ bool Context::PrepareDraw(bool indexed)
             for (u32 m = sb.shader->iface.srvMask; m; m &= m - 1)
             {
                 const u32 slot = u32(std::countr_zero(m));
-                if (!sb.srv[slot])
+                View* v = InputView(s, slot);
+                if (!v)
                     continue;
-                View* v = AsView(sb.srv[slot]);
                 Resource* r = v->resource;
                 if (r->IsBuffer())
                 {
@@ -803,23 +674,7 @@ bool Context::PrepareDraw(bool indexed)
                         RequireBuffer(r, mask, VK_ACCESS_2_SHADER_READ_BIT);
                 }
                 else
-                    RequireImage(r, v->range, SrvLayout(*this, r), mask, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-            }
-        }
-        if (Shader* ps = stages[u32(Stage::PS)].shader)
-        {
-            for (u32 m = ps->iface.uavMask; m; m &= m - 1)
-            {
-                const u32 slot = u32(std::countr_zero(m));
-                if (!psUavs[slot])
-                    continue;
-                View* v = AsView(psUavs[slot]);
-                Resource* r = v->resource;
-                constexpr VkAccessFlags2 rw = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
-                if (r->IsBuffer())
-                    RequireBuffer(r, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, rw);
-                else
-                    RequireImage(r, v->range, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, rw);
+                    RequireImage(r, v->range, SrvLayout(*this, s, r), mask, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
             }
         }
         for (const VertexBufferBinding& vb : vbs)
@@ -857,11 +712,7 @@ bool Context::PrepareDraw(bool indexed)
     if (applied.pipelineDirty || applied.pipelineGeneration != dev->pipelines.Generation())
     {
         GraphicsPipelineDesc d;
-        d.vs = vs;
-        d.hs = stages[u32(Stage::HS)].shader;
-        d.ds = stages[u32(Stage::DS)].shader;
-        d.gs = stages[u32(Stage::GS)].shader;
-        d.ps = stages[u32(Stage::PS)].shader;
+        static_cast<GraphicsStages&>(d) = static_cast<Program*>(program)->Stages();
         if (!dev->vertexInputDynamic)
             d.inputLayout = inputLayout ? static_cast<InputLayout*>(inputLayout) : nullptr;
         if (!dev->eds3Blend)
@@ -899,27 +750,15 @@ bool Context::PrepareDraw(bool indexed)
         }
         d.samples = dev->eds3Samples ? 1 : samples;
         d.shadingRate = m_renderingKey.rate != VK_NULL_HANDLE;
-        // The pipeline layout from the stages' set layouts.
-        const SetLayout* sets[kGraphicsStages]{};
-        const Stage order[kGraphicsStages] = {Stage::VS, Stage::PS, Stage::GS, Stage::HS, Stage::DS};
-        for (u32 i = 0; i < kGraphicsStages; ++i)
-        {
-            const Shader* s = stages[u32(order[i])].shader;
-            sets[i] = s ? s->setLayout : nullptr;
-        }
-        // The bound pipeline's own description (a rate image, the targets or a state object came back the same; the
-        // stages' set layouts follow their shaders): nothing to look up.
+        // The bound pipeline's own description (a rate image, the targets or a state object came back the same):
+        // nothing to look up.
         const u64 content = d.Content();
         if (applied.pipeline && applied.layout && d == applied.desc && content == applied.descContent &&
             applied.pipelineGeneration == dev->pipelines.Generation())
             applied.pipelineDirty = false;
         else
         {
-            const PipelineLayout* layout = GraphicsLayout(sets);
-            if (!layout)
-                return false;
-            const u64 hash = HashCombine(d.Hash(), layout->hash);
-            const VkPipeline pipeline = GraphicsPipeline(d, hash, layout);
+            const VkPipeline pipeline = GraphicsPipeline(d);
             if (!pipeline)
                 return false;
             if (pipeline != applied.pipeline)
@@ -928,13 +767,12 @@ bool Context::PrepareDraw(bool indexed)
                 Stat(Device::StatPipelineBinds);
                 applied.pipeline = pipeline;
             }
-            if (layout != applied.layout)
+            if (d.layout != applied.layout)
             {
-                applied.layout = layout;
+                applied.layout = d.layout;
                 applied.setsBound = false;
                 applied.bindlessBound = false;
             }
-            applied.pipelineHash = hash;
             applied.desc = d;
             applied.descContent = content;
             applied.pipelineGeneration = dev->pipelines.Generation();
@@ -1214,8 +1052,10 @@ bool Context::PrepareDraw(bool indexed)
         }
     }
 
-    // ---- descriptor sets: one bind call for every set that changed ----
+    // ---- descriptor sets: the shared one, then one bind call for every stage's that changed ----
     const PipelineLayout* layout = applied.layout;
+    if (applied.sharedDirty && !BindShared(layout))
+        return false;
     const Stage order[kGraphicsStages] = {Stage::VS, Stage::PS, Stage::GS, Stage::HS, Stage::DS};
     u32 lo = kGraphicsStages, hi = 0;
     for (u32 i = 0; i < layout->setCount; ++i)
@@ -1232,11 +1072,10 @@ bool Context::PrepareDraw(bool indexed)
             }
             continue;
         }
-        CheckConstantBuffers(sb, ahead);
         if (sb.dirty || !applied.setsBound)
         {
             SetWriter w;
-            FillSet(*this, sb, sb.shader->setLayout, order[i] == Stage::PS ? psUavs : nullptr, w);
+            FillSet(*this, order[i], w);
             const VkDescriptorSet set = WriteSet(*this, sb.shader->setLayout, w);
             if (!set)
                 return false;
@@ -1249,31 +1088,11 @@ bool Context::PrepareDraw(bool indexed)
             lo = (std::min)(lo, i);
             hi = (std::max)(hi, i + 1);
         }
-        else if (sb.offsetsDirty)
+        else if (sb.offsetsDirty && TakeOffsets(sb))
         {
-            // Same buffers, new versions: only the dynamic offsets change.
-            u32 n = 0;
-            bool moved = false;
-            for (const SetBinding& b : sb.shader->setLayout->bindings)
-            {
-                if (VkTypeOf(b.type) != VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
-                    continue;
-                for (u32 e = 0; e < b.count; ++e, ++n)
-                {
-                    const u32 slot = b.slot + e;
-                    Resource* r = b.cls == kClassCB && sb.cb[slot] ? AsResource(sb.cb[slot]) : nullptr;
-                    const u32 offset = r ? u32(r->BufferBase(ahead)) : 0;
-                    moved |= offset != sb.dynamicOffsets[n];
-                    sb.dynamicOffsets[n] = offset;
-                }
-            }
-            sb.offsetsDirty = false;
-            if (moved)
-            {
-                Stat(Device::StatOffsetsOnly);
-                lo = (std::min)(lo, i);
-                hi = (std::max)(hi, i + 1);
-            }
+            Stat(Device::StatOffsetsOnly);
+            lo = (std::min)(lo, i);
+            hi = (std::max)(hi, i + 1);
         }
     }
     if (lo < hi)
@@ -1288,7 +1107,7 @@ bool Context::PrepareDraw(bool indexed)
             std::memcpy(offsets + offsetCount, sb.dynamicOffsets, sizeof(u32) * sb.dynamicCount);
             offsetCount += sb.dynamicCount;
         }
-        g_vk.vkCmdBindDescriptorSets(m_cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout->layout, lo, hi - lo,
+        g_vk.vkCmdBindDescriptorSets(m_cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout->layout, kFirstStageSet + lo, hi - lo,
             applied.sets + lo, offsetCount, offsets);
         applied.setsBound = true;
     }
@@ -1299,13 +1118,6 @@ bool Context::PrepareDraw(bool indexed)
         applied.bindlessBound = true;
     }
 
-    // Draws with PS UAVs: the next draw or dispatch reads after them.
-    if (const Shader* ps = stages[u32(Stage::PS)].shader; ps && ps->iface.uavMask)
-    {
-        applied.uavWritten = true;
-        applied.hazardsDirty = true;
-        applied.computeHazardsDirty = true;
-    }
     Stat(Device::StatDraws);
     return true;
 }
@@ -1314,7 +1126,6 @@ bool Context::PrepareDispatch()
 {
     if (m_device->lost)
         return false;
-    const bool ahead = Ahead();
     ++workSinceSubmit;
     StageBindings& sb = stages[u32(Stage::CS)];
     Shader* cs = sb.shader;
@@ -1329,39 +1140,34 @@ bool Context::PrepareDispatch()
     EndRendering();
     FlushPassLoads();
 
-    if (applied.computeHazardsDirty)
+    for (u32 m = cs->iface.srvMask; m; m &= m - 1)
     {
-        for (u32 m = cs->iface.srvMask; m; m &= m - 1)
+        const u32 slot = u32(std::countr_zero(m));
+        View* v = InputView(Stage::CS, slot);
+        if (!v)
+            continue;
+        Resource* r = v->resource;
+        if (r->IsBuffer())
         {
-            const u32 slot = u32(std::countr_zero(m));
-            if (!sb.srv[slot])
-                continue;
-            View* v = AsView(sb.srv[slot]);
-            Resource* r = v->resource;
-            if (r->IsBuffer())
-            {
-                if (r->gpuWritten)
-                    RequireBuffer(r, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
-            }
-            else
-                RequireImage(r, v->range, ReadLayout(r), VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                    VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+            if (r->gpuWritten)
+                RequireBuffer(r, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
         }
-        for (u32 m = cs->iface.uavMask; m; m &= m - 1)
-        {
-            const u32 slot = u32(std::countr_zero(m));
-            if (!csUavs[slot])
-                continue;
-            View* v = AsView(csUavs[slot]);
-            Resource* r = v->resource;
-            constexpr VkAccessFlags2 rw = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
-            if (r->IsBuffer())
-                RequireBuffer(r, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, rw);
-            else
-                RequireImage(r, v->range, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, rw);
-        }
-        // Without UAVs nothing a later dispatch reads changed: the next one may skip this pass.
-        applied.computeHazardsDirty = cs->iface.uavMask != 0;
+        else
+            RequireImage(r, v->range, ReadLayout(r), VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    }
+    for (u32 m = cs->iface.uavMask; m; m &= m - 1)
+    {
+        const u32 slot = u32(std::countr_zero(m));
+        if (!csUavs[slot])
+            continue;
+        View* v = AsView(csUavs[slot]);
+        Resource* r = v->resource;
+        constexpr VkAccessFlags2 rw = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+        if (r->IsBuffer())
+            RequireBuffer(r, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, rw);
+        else
+            RequireImage(r, v->range, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, rw);
     }
     FlushBarriers();
 
@@ -1382,12 +1188,11 @@ bool Context::PrepareDispatch()
             applied.computePushDirty = true;
         }
     }
-    CheckConstantBuffers(sb, ahead);
     bool bind = !applied.computeSetBound;
     if (sb.dirty || !applied.computeSetBound)
     {
         SetWriter w;
-        FillSet(*this, sb, cs->setLayout, csUavs, w);
+        FillSet(*this, Stage::CS, w);
         const VkDescriptorSet set = WriteSet(*this, cs->setLayout, w);
         if (!set)
             return false;
@@ -1399,22 +1204,7 @@ bool Context::PrepareDispatch()
         bind = true;
     }
     else if (sb.offsetsDirty)
-    {
-        u32 n = 0;
-        for (const SetBinding& b : cs->setLayout->bindings)
-        {
-            if (VkTypeOf(b.type) != VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
-                continue;
-            for (u32 e = 0; e < b.count; ++e, ++n)
-            {
-                Resource* r = b.cls == kClassCB && sb.cb[b.slot + e] ? AsResource(sb.cb[b.slot + e]) : nullptr;
-                const u32 offset = r ? u32(r->BufferBase(ahead)) : 0;
-                bind |= offset != sb.dynamicOffsets[n];
-                sb.dynamicOffsets[n] = offset;
-            }
-        }
-        sb.offsetsDirty = false;
-    }
+        bind = TakeOffsets(sb);
     if (bind)
     {
         g_vk.vkCmdBindDescriptorSets(m_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, cs->computeLayout->layout, 0, 1, &sb.set,
@@ -1434,11 +1224,6 @@ bool Context::PrepareDispatch()
         g_vk.vkCmdPushConstants(m_cmd, cs->computeLayout->layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, cs->iface.pushConstants,
             computePush);
         applied.computePushDirty = false;
-    }
-    if (cs->iface.uavMask)
-    {
-        applied.uavWritten = true;
-        applied.hazardsDirty = true;
     }
     Stat(Device::StatDispatches);
     return true;
@@ -1606,76 +1391,112 @@ void Context::IASetPrimitiveTopology(gvk::PrimitiveTopology newTopology)
     topology = newTopology;
 }
 
-void Context::IAGetInputLayout(gvk::InputLayout** layout)
-{
-    GetInterface(inputLayout, layout);
-}
-
-void Context::IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets)
-{
-    for (UINT i = 0; i < num; ++i)
-    {
-        const u64 slot = u64(start) + i;
-        const VertexBufferBinding* vb = slot < kMaxVBs ? &vbs[slot] : nullptr;
-        if (buffers)
-        {
-            buffers[i] = vb ? vb->buffer : nullptr;
-            if (buffers[i])
-                buffers[i]->AddRef();
-        }
-        if (strides)
-            strides[i] = vb ? vb->stride : 0;
-        if (offsets)
-            offsets[i] = vb ? vb->offset : 0;
-    }
-}
-
-void Context::IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset)
-{
-    GetInterface(indexBuffer, buffer);
-    if (format)
-        *format = indexFormat;
-    if (offset)
-        *offset = indexOffset;
-}
-
-void Context::IAGetPrimitiveTopology(gvk::PrimitiveTopology* outTopology)
-{
-    if (outTopology)
-        *outTopology = topology;
-}
-
 // ================================================================================================
 // Shader stages
 // ================================================================================================
 
-void Context::VSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::VS, start, num, buffers); }
-void Context::HSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::HS, start, num, buffers); }
-void Context::DSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::DS, start, num, buffers); }
-void Context::GSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::GS, start, num, buffers); }
-void Context::PSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::PS, start, num, buffers); }
-void Context::CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::CS, start, num, buffers); }
+UINT64 Context::Frame()
+{
+    if (m_deferred && !holdsFrame)
+    {
+        m_device->HoldFrame();
+        holdsFrame = true;
+    }
+    return m_device->RecordFrame();
+}
 
-void Context::VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::VS, start, num, views); }
-void Context::HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::HS, start, num, views); }
-void Context::DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::DS, start, num, views); }
-void Context::GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::GS, start, num, views); }
-void Context::PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::PS, start, num, views); }
-void Context::CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::CS, start, num, views); }
+bool Context::WriteConstants(const void* data, UINT bytes, gvk::Constants& constants)
+{
+    return WriteFrameConstants(upload, Frame(), data, bytes, constants);
+}
 
-void Context::VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::VS, start, num, samplers); }
-void Context::HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::HS, start, num, samplers); }
-void Context::DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::DS, start, num, samplers); }
-void Context::GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::GS, start, num, samplers); }
-void Context::PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::PS, start, num, samplers); }
-void Context::CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::CS, start, num, samplers); }
+void Context::SetConstants(const gvk::ConstantBinding* bindings, UINT count)
+{
+    for (UINT i = 0; i < count; ++i)
+    {
+        const gvk::ConstantBinding& b = bindings[i];
+        if (b.slot >= kMaxCBs)
+        {
+            Once("constant buffer slot %u is beyond the layer limit %u; ignored", b.slot, kMaxCBs);
+            continue;
+        }
+        StageBindings& sb = stages[u32(b.stage)];
+        gvk::Constants& bound = sb.cb[b.slot];
+        const ShaderInterface* iface = sb.shader ? &sb.shader->iface : nullptr;
+        if (iface && (iface->sharedMask >> b.slot & 1u))
+            applied.sharedDirty |= b.constants != bound;
+        else if (iface && (iface->cbMask >> b.slot & 1u))
+        {
+            // A new range means a new set, a new offset only a rebind where it is given with the set.
+            const bool moved = b.constants.offset != bound.offset;
+            sb.dirty |= b.constants.buffer != bound.buffer || b.constants.bytes != bound.bytes ||
+                (moved && !(iface->dynamicMask >> b.slot & 1u));
+            sb.offsetsDirty |= moved;
+        }
+        bound = b.constants;
+    }
+}
 
-void Context::VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::VS, shader, numInst); }
-void Context::HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::HS, shader, numInst); }
-void Context::DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::DS, shader, numInst); }
-void Context::GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::GS, shader, numInst); }
-void Context::PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::PS, shader, numInst); }
-void Context::CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::CS, shader, numInst); }
+void Context::SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views)
+{
+    if (!ClampRange(start, num, kMaxSRVs, "shader resource"))
+        return;
+    StageBindings& sb = stages[u32(stage)];
+    for (UINT i = 0; i < num; ++i)
+    {
+        gvk::ShaderResourceView* view = views ? views[i] : nullptr;
+        if (!Assign(sb.srv[start + i], view))
+            continue;
+        const u32 bit = 1u << (start + i);
+        sb.srvOutputs &= ~bit;
+        if (view && CanBeOutput(AsView(view)->resource))
+            sb.srvOutputs |= bit;
+        if (sb.shader && (sb.shader->iface.srvMask & bit))
+        {
+            sb.dirty = true;
+            applied.hazardsDirty |= stage != Stage::CS;
+        }
+    }
+}
+
+void Context::SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers)
+{
+    if (!ClampRange(start, num, kMaxSamplers, "sampler"))
+        return;
+    StageBindings& sb = stages[u32(stage)];
+    for (UINT i = 0; i < num; ++i)
+    {
+        if (Assign(sb.samplers[start + i], samplers ? samplers[i] : nullptr) && sb.shader &&
+            (sb.shader->iface.samplerMask & (1u << (start + i))))
+            sb.dirty = true;
+    }
+}
+
+void Context::SetProgram(gvk::Program* next)
+{
+    if (next == program)
+        return;
+    const GraphicsStages s = next ? static_cast<Program*>(next)->Stages() : GraphicsStages{};
+    SetStage(*this, Stage::VS, s.vs);
+    SetStage(*this, Stage::HS, s.hs);
+    SetStage(*this, Stage::DS, s.ds);
+    SetStage(*this, Stage::GS, s.gs);
+    SetStage(*this, Stage::PS, s.ps);
+    applied.pipelineDirty = true;
+    // Last: the program there was holds the shaders compared above.
+    Assign(program, next);
+}
+
+void Context::CSSetShader(gvk::ComputeShader* shader)
+{
+    if (!Assign(computeShader, shader))
+        return;
+    StageBindings& sb = stages[u32(Stage::CS)];
+    sb.shader = static_cast<ComputeShader*>(shader);
+    sb.dirty = true;
+    sb.offsetsDirty = true;
+    applied.computeSetBound = false;
+}
 
 void Context::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
     const UINT* counts)
@@ -1701,41 +1522,9 @@ void Context::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAcce
     }
     for (UINT i = 0; i < num; ++i)
     {
-        gvk::UnorderedAccessView* uav = uavs ? uavs[i] : nullptr;
-        if (!Assign(csUavs[start + i], uav))
-            continue;
-        stages[u32(Stage::CS)].dirty = true;
-        applied.computeHazardsDirty = true;
-        if (uav)
-        {
-            // Direct3D 11 unbinds every input and graphics output that aliases a new compute output.
-            View* v = AsView(uav);
-            UnbindSrvsOf(v->resource, v->range);
-            UnbindGraphicsOutputsOf(*this, v->resource, v->range);
-            m_targetsDirty = true;
-        }
+        if (Assign(csUavs[start + i], uavs ? uavs[i] : nullptr))
+            stages[u32(Stage::CS)].dirty = true;
     }
-}
-
-void Context::VSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::VS)].cb, kMaxCBs, start, num, buffers); }
-void Context::CSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::CS)].cb, kMaxCBs, start, num, buffers); }
-
-void Context::PSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::PS)].srv, kMaxSRVs, start, num, views); }
-void Context::CSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::CS)].srv, kMaxSRVs, start, num, views); }
-
-void Context::PSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::PS)].samplers, kMaxSamplers, start, num, samplers); }
-void Context::CSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::CS)].samplers, kMaxSamplers, start, num, samplers); }
-
-void Context::VSGetShader(gvk::VertexShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::VS)], shader, numInst); }
-void Context::HSGetShader(gvk::HullShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::HS)], shader, numInst); }
-void Context::DSGetShader(gvk::DomainShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::DS)], shader, numInst); }
-void Context::GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::GS)], shader, numInst); }
-void Context::PSGetShader(gvk::PixelShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::PS)], shader, numInst); }
-void Context::CSGetShader(gvk::ComputeShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::CS)], shader, numInst); }
-
-void Context::CSGetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView** uavs)
-{
-    GetRange(csUavs, kMaxUAVs, start, num, uavs);
 }
 
 // ================================================================================================
@@ -1791,39 +1580,6 @@ void Context::RSSetScissorRects(UINT num, const gvk::Rect* rects)
     applied.viewportDirty = true;
 }
 
-void Context::RSGetState(gvk::RasterizerState** state)
-{
-    GetInterface(rasterState, state);
-}
-
-void Context::RSGetViewports(UINT* num, gvk::Viewport* outViewports)
-{
-    if (!num)
-        return;
-    if (outViewports)
-    {
-        for (UINT i = 0; i < *num; ++i)
-            outViewports[i] = i < numViewports ? viewports[i] : gvk::Viewport{};
-        *num = (std::min)(*num, numViewports);
-    }
-    else
-        *num = numViewports;
-}
-
-void Context::RSGetScissorRects(UINT* num, gvk::Rect* rects)
-{
-    if (!num)
-        return;
-    if (rects)
-    {
-        for (UINT i = 0; i < *num; ++i)
-            rects[i] = i < numScissors ? scissors[i] : gvk::Rect{};
-        *num = (std::min)(*num, numScissors);
-    }
-    else
-        *num = numScissors;
-}
-
 // ================================================================================================
 // Output merger
 // ================================================================================================
@@ -1837,29 +1593,19 @@ void BindTargets(Context& c, UINT num, gvk::RenderTargetView* const* newRtvs, gv
         Once("more render targets than allowed; clamped");
         num = kMaxRTVs;
     }
+    const auto replace = [&c](auto*& slot, auto* view) {
+        if (slot == view)
+            return false;
+        if (slot)
+            c.TargetChanged(AsView(slot));
+        if (view)
+            c.TargetChanged(AsView(view));
+        return Assign(slot, view);
+    };
     bool changed = false;
     for (u32 i = 0; i < kMaxRTVs; ++i)
-    {
-        gvk::RenderTargetView* rtv = i < num && newRtvs ? newRtvs[i] : nullptr;
-        if (!Assign(c.rtvs[i], rtv))
-            continue;
-        changed = true;
-        if (rtv)
-        {
-            View* v = AsView(rtv);
-            c.UnbindSrvsOf(v->resource, v->range);
-            UnbindCsUavsOf(c, v->resource, v->range);
-        }
-    }
-    if (Assign(c.dsv, newDsv))
-    {
-        changed = true;
-        if (newDsv && DsvWrites(AsView(newDsv)))
-        {
-            View* v = AsView(newDsv);
-            c.UnbindSrvsOf(v->resource, v->range);
-        }
-    }
+        changed |= replace(c.rtvs[i], i < num && newRtvs ? newRtvs[i] : nullptr);
+    changed |= replace(c.dsv, newDsv);
     if (c.numRTVs != num)
         changed = true;
     c.numRTVs = num;
@@ -2028,22 +1774,6 @@ void Context::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT ref)
     }
 }
 
-void Context::OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* mask)
-{
-    GetInterface(blendState, state);
-    if (factor)
-        std::memcpy(factor, blendFactor, sizeof(blendFactor));
-    if (mask)
-        *mask = sampleMask;
-}
-
-void Context::OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* ref)
-{
-    GetInterface(depthState, state);
-    if (ref)
-        *ref = stencilRef;
-}
-
 // ================================================================================================
 // Stream output, predication, context type
 // ================================================================================================
@@ -2060,24 +1790,14 @@ void Context::SaveSection(UINT srvs, UINT uavs)
     SavedSection& s = sections.emplace_back();
     s.srvCount = (std::min)(srvs, kMaxSRVs);
     s.uavCount = (std::min)(uavs, kMaxUAVs);
-    CSGetShader(&s.shader, nullptr, nullptr);
-    CSGetShaderResources(0, s.srvCount, s.srvs.data());
-    CSGetUnorderedAccessViews(0, s.uavCount, s.uavs.data());
-    CSGetConstantBuffers(0, 1, &s.constants);
-    CSGetSamplers(0, UINT(s.samplers.size()), s.samplers.data());
-    for (u32 i = 0; i < kMaxRTVs; ++i)
-    {
-        s.rtvs[i] = rtvs[i];
-        if (s.rtvs[i])
-            s.rtvs[i]->AddRef();
-    }
-    s.rtvCount = numRTVs;
-    s.dsv = dsv;
-    if (s.dsv)
-        s.dsv->AddRef();
-    s.rate = {rateImage, shadingRate, rateCombiner};
-    if (s.rate.image)
-        s.rate.image->AddRef();
+    const StageBindings& cs = stages[u32(Stage::CS)];
+    s.shader = computeShader;
+    if (s.shader)
+        s.shader->AddRef();
+    GetRange(cs.srv, s.srvCount, s.srvs.data());
+    GetRange(csUavs, s.uavCount, s.uavs.data());
+    s.constants = cs.cb[0];
+    GetRange(cs.samplers, UINT(s.samplers.size()), s.samplers.data());
 }
 
 void Context::RestoreSection()
@@ -2086,41 +1806,23 @@ void Context::RestoreSection()
         return;
     SavedSection s = sections.back();
     sections.pop_back();
-    // Outputs first: a view the section bound as an output may come back as an input.
     CSSetUnorderedAccessViews(0, s.uavCount, s.uavs.data(), nullptr);
-    CSSetShaderResources(0, s.srvCount, s.srvs.data());
-    CSSetConstantBuffers(0, 1, &s.constants);
-    CSSetSamplers(0, UINT(s.samplers.size()), s.samplers.data());
-    CSSetShader(s.shader, nullptr, 0);
-    // The pass the section interrupted goes on with its attachments and its rate.
-    bool changed = false;
-    BindTargets(*this, s.rtvCount, s.rtvs.data(), s.dsv, changed);
-    if (changed)
-    {
-        m_targetsDirty = true;
-        applied.pipelineDirty = true;
-        applied.hazardsDirty = true;
-        applied.depthDirty = true;
-        applied.blendDirty = true;
-        applied.multisampleDirty = true;
-    }
-    SetPassRate(s.rate);
+    SetShaderResources(Stage::CS, 0, s.srvCount, s.srvs.data());
+    const gvk::ConstantBinding constants{s.constants, 0, Stage::CS};
+    SetConstants(&constants, 1);
+    SetSamplers(Stage::CS, 0, UINT(s.samplers.size()), s.samplers.data());
+    CSSetShader(s.shader);
     const auto release = [](auto* object) {
         if (object)
             object->Release();
     };
     release(s.shader);
-    release(s.constants);
-    release(s.dsv);
-    release(s.rate.image);
     for (auto* view : s.srvs)
         release(view);
     for (auto* view : s.uavs)
         release(view);
     for (auto* sampler : s.samplers)
         release(sampler);
-    for (auto* view : s.rtvs)
-        release(view);
 }
 
 } // namespace gvk::impl

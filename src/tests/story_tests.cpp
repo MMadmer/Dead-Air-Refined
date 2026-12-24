@@ -111,35 +111,38 @@ TEST(story, a_question_leaves_no_string_behind)
 
 namespace
 {
-// Asks `questions` that cost `cost_us` each for `frames` of `frame_ms`: the places in the order they were asked, and the
-// longest one waited in milliseconds.
+// Asks `questions` that cost `cost_us` each for `frames` of `frame_ms` and holds what a frame asks to be the ones whose
+// turn it is. The longest one waited, in milliseconds.
 u32 LongestWait(const size_t questions, const s64 cost_us, const u32 frame_ms, const int frames)
 {
     TaskRound round;
     std::vector<u32> asked_at(questions, 0);
     u32 now = 0, longest = 0;
-    size_t expected = 0;
+    size_t next = 0;
+    const size_t round_frames = std::max(1u, TaskRound::LongestMs / frame_ms);
+    const size_t least = (questions + round_frames - 1) / round_frames;
     for (int frame = 0; frame < frames; ++frame)
     {
         now += frame_ms;
         s64 spent = 0;
-        size_t asked = 0;
+        std::vector<size_t> turns;
         round.BeginFrame(questions, frame_ms);
         for (size_t place = 0; place < questions; ++place)
         {
             if (!round.Takes(place, [&] { return spent; }))
                 continue;
-            CHECK(place == expected, "place %zu instead of %zu", place, expected);
-            expected = (place + 1) % questions;
+            // `next` and those after it, round the end of the list; the frame meets the ones past the end first
+            turns.push_back((place + questions - next) % questions);
             longest = std::max(longest, now - asked_at[place]);
             asked_at[place] = now;
             spent += cost_us;
-            ++asked;
         }
         round.EndFrame();
-        CHECK(asked > 0);
+        const size_t asked = turns.size();
+        std::ranges::sort(turns);
+        CHECK(asked > 0 && turns.back() == asked - 1, "%zu asked from %zu, and some are passed over", asked, next);
+        next = (next + asked) % questions;
         // no more than the budget and the question that crossed it, unless the round would take too long
-        const size_t least = (questions * frame_ms + TaskRound::LongestMs - 1) / TaskRound::LongestMs;
         CHECK(asked <= std::max<size_t>(least, size_t(TaskRound::BudgetUs / cost_us) + 1) || asked == questions);
     }
     return longest;
@@ -150,7 +153,7 @@ TEST(story, a_round_of_questions_asks_everybody_in_time)
 {
     // what fits a frame is asked in every one
     CHECK(LongestWait(20, 2, 10, 100) == 10);
-    // what does not is asked within the round and the frame it ends in
+    // what does not is asked within the round
     for (const u32 frame_ms : {4u, 8u, 16u, 33u, 120u})
     {
         for (const s64 cost_us : {5, 60, 400, 3000})
@@ -158,8 +161,8 @@ TEST(story, a_round_of_questions_asks_everybody_in_time)
             for (const size_t questions : {1u, 7u, 45u, 300u})
             {
                 const u32 wait = LongestWait(questions, cost_us, frame_ms, 400);
-                CHECK(wait <= TaskRound::LongestMs + 2 * frame_ms, "%zu questions of %lld us in frames of %u ms: %u ms", questions,
-                    static_cast<long long>(cost_us), frame_ms, wait);
+                CHECK(wait <= std::max(TaskRound::LongestMs, frame_ms), "%zu questions of %lld us in frames of %u ms: %u ms",
+                    questions, static_cast<long long>(cost_us), frame_ms, wait);
             }
         }
     }

@@ -50,6 +50,11 @@ KeyLanes load(const BoneKey& a, const BoneKey& b, const BoneKey& c, const BoneKe
     return key;
 }
 
+KeyLanes load(const BoneKey* keys, const u16* bones)
+{
+    return load(keys[bones[0]], keys[bones[1]], keys[bones[2]], keys[bones[3]]);
+}
+
 void store(KeyLanes key, BoneKey (&to)[lanes])
 {
     TurnLanes& turn = key.turn;
@@ -91,7 +96,7 @@ void sample(const MotionMix& mix, const PlayedMotion& motion, const BoneSet& bon
     }
     for (const Layer& layer : mix.layers)
     {
-        if (layer.kind == LayerKind::MotionTurn && layer.motion == motion.blend && bones.test(layer.bone))
+        if (layer.kind == LayerKind::MotionTurn && motion.blend && layer.motion == motion.blend && bones.test(layer.bone))
             keys[layer.bone].Q.set(layer.value);
     }
 }
@@ -109,21 +114,32 @@ bool mix_channel(const MotionMix& mix, const u32 channel, const BoneSet& bones, 
     if (count > 2)
         std::sort(playing, playing + count, [](const auto* a, const auto* b) { return a->weight > b->weight; });
 
+    const bool carried = channel == 0 && mix.carried.from;
     float total = 0.f;
+    if (carried)
+    {
+        total = mix.carried.weight;
+        const Between between(mix.carried.way);
+        for (u32 four = 0; four < mixed.fours; ++four)
+        {
+            const u16* const of = mixed.bones + four * lanes;
+            pose[four] = between(load(mix.carried.from, of), load(mix.carried.rest, of));
+        }
+    }
     for (u32 i = 0; i < count; ++i)
     {
         BoneKey keys[ClipSet::key_count];
         sample(mix, *playing[i], bones, mixed, keys);
         total += playing[i]->weight;
-        const Between between(i && !fis_zero(total) ? clampr(playing[i]->weight / total, 0.f, 1.f) : 0.f);
+        const bool over = carried || i;
+        const Between between(over && !fis_zero(total) ? clampr(playing[i]->weight / total, 0.f, 1.f) : 0.f);
         for (u32 four = 0; four < mixed.fours; ++four)
         {
-            const u16* const of = mixed.bones + four * lanes;
-            const KeyLanes key = load(keys[of[0]], keys[of[1]], keys[of[2]], keys[of[3]]);
-            pose[four] = i ? between(pose[four], key) : key;
+            const KeyLanes key = load(keys, mixed.bones + four * lanes);
+            pose[four] = over ? between(pose[four], key) : key;
         }
     }
-    return count != 0;
+    return carried || count;
 }
 
 // The change by a share of its angle and its way.
@@ -194,5 +210,20 @@ void mix(const MotionMix& mix, const BoneSet& bones, Fmatrix* places)
     }
     for (u32 four = 0; four < mixed.fours; ++four)
         write(pose[four], mixed.bones + four * lanes, places);
+}
+
+void mix_first(const MotionMix& mix, const BoneSet& bones, BoneKey* keys)
+{
+    const Mixed mixed(bones);
+    Pose pose;
+    if (!mix_channel(mix, 0, bones, mixed, pose))
+        return;
+    for (u32 four = 0; four < mixed.fours; ++four)
+    {
+        BoneKey of_four[lanes];
+        store(pose[four], of_four);
+        for (u32 i = 0; i < lanes; ++i)
+            keys[mixed.bones[four * lanes + i]] = of_four[i];
+    }
 }
 } // namespace poses

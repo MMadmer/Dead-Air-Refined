@@ -8,7 +8,7 @@
 
 #include "StdAfx.h"
 #include "base_monster.h"
-#include "ai/monsters/corpse_cover.h"
+#include "cover_evaluators.h"
 #include "cover_manager.h"
 #include "cover_point.h"
 #include "ai_space.h"
@@ -29,18 +29,6 @@ void CBaseMonster::LookPosition(Fvector to_point, float angular_speed)
 //////////////////////////////////////////////////////////////////////////
 // Covers
 //////////////////////////////////////////////////////////////////////////
-
-bool CBaseMonster::GetCorpseCover(Fvector& position, u32& vertex_id)
-{
-    m_corpse_cover_evaluator->setup(10.f, 50.f);
-    const CCoverPoint* point = ai().cover_manager().best_cover(Position(), 30.f, *m_corpse_cover_evaluator);
-    if (!point)
-        return false;
-
-    position = point->m_position;
-    vertex_id = point->m_level_vertex_id;
-    return true;
-}
 
 bool CBaseMonster::GetCoverFromEnemy(const Fvector& enemy_pos, Fvector& position, u32& vertex_id)
 {

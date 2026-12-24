@@ -4,7 +4,7 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Level.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrScriptEngine/script_callback_ex.h"
@@ -13,25 +13,10 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrUICore/ui_base.h"
-#include "xrCommon/xr_hash_map.h"
 
 #ifdef DEBUG
 #include "xrEngine/GameFont.h"
 #endif
-
-// 50fps fixed
-float STEP = 0.02f;
-
-namespace
-{
-// Runtime-only configuration keeps helicopter serialization and ABI unchanged.
-struct HelicopterConfig
-{
-    ref_sound explosionSound;
-};
-
-xr_flat_hash_map<const CHelicopter*, HelicopterConfig> helicopterConfigs;
-}
 
 CHelicopter::CHelicopter()
 {
@@ -40,18 +25,11 @@ CHelicopter::CHelicopter()
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
         self->GetSpatialData().type |= STYPE_VISIBLEFORAI;
-
-    m_movement.parent = this;
-    m_body.parent = this;
 }
 
 CHelicopter::~CHelicopter()
 {
-    const auto config = helicopterConfigs.find(this);
-    if (config != helicopterConfigs.end())
-        config->second.explosionSound.destroy();
-    helicopterConfigs.erase(this);
-
+    m_explosionSound.destroy();
     HUD_SOUND_ITEM::DestroySound(m_sndShotRocket);
 }
 
@@ -79,8 +57,8 @@ IFactoryObject* CHelicopter::_construct()
 void CHelicopter::reinit()
 {
     inherited::reinit();
-    m_movement.reinit();
-    m_body.reinit();
+    m_movement.reinit(XFORM());
+    m_body.reinit(XFORM());
     m_enemy.reinit();
 };
 
@@ -105,7 +83,7 @@ void CHelicopter::Load(LPCSTR section)
     m_trail_dispersion = pSettings->line_exist(section, "fire_dispersion_null") ?
         deg2rad(pSettings->r_float(section, "fire_dispersion_null")) :
         m_stats.dispersion;
-    HUD_SOUND_ITEM::LoadSound(section, "snd_shoot_rocket", m_sndShotRocket, SOUND_TYPE_WEAPON_SHOOTING);
+    HUD_SOUND_ITEM::LoadSound(section, "snd_shoot_rocket", m_sndShotRocket, HudSoundUse(SOUND_TYPE_WEAPON_SHOOTING, "launch"));
     CRocketLauncher::Load(section);
 
     UseFireTrail(m_enemy.bUseFireTrail);
@@ -124,11 +102,8 @@ void CHelicopter::Load(LPCSTR section)
 
     m_smoke_particle = pSettings->r_string(section, "smoke_particle");
 
-    HelicopterConfig& config = helicopterConfigs[this];
-    config.explosionSound.destroy();
-    config.explosionSound.create(pSettings->r_string(section, "explode_sound"), st_Effect, sg_SourceType);
-
-    m_magic_angle = pSettings->r_float(section, "magic_angle");
+    m_explosionSound.destroy();
+    m_explosionSound.create(pSettings->r_string(section, "explode_sound"), st_Effect, sg_SourceType);
 }
 
 void CHelicopter::reload(LPCSTR section) { inherited::reload(section); }
@@ -197,9 +172,10 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
         K->CalculateBones(TRUE);
     }
 
-    m_engineSound.create(heli->engine_sound.c_str(), st_Effect, sg_SourceType);
-    m_engineSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
+    m_engineSound.create(heli->engine_sound.c_str());
+    m_engine_numbers = FlightNumbers(m_engineSound);
     m_engineSound.set_size(Radius() * .5f); // of the rotor
+    m_engineSound.start(nullptr, XFORM().c);
     carry_sound(m_engineSound, *this);
 
     if (m_gun_def->flashes)
@@ -208,12 +184,9 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     setVisible(TRUE);
     setEnabled(TRUE);
 
-    m_stepRemains = 0.0f;
-    m_stepped = false;
-
     const Fbox& box = BoundingBox();
-    m_air_body.radius = m_rotor_radius > 0.f ? m_rotor_radius : (box.vMax.x - box.vMin.x) / 2.f;
-    m_air_body.half_height = (box.vMax.y - box.vMin.y) / 2.f;
+    m_flight.begin({m_rotor_radius > 0.f ? m_rotor_radius : (box.vMax.x - box.vMin.x) / 2.f, (box.vMax.y - box.vMin.y) / 2.f},
+        true);
 
     if (g_Alive())
         processing_activate();
@@ -237,13 +210,11 @@ void CHelicopter::net_Destroy()
     CPHDestroyable::RespawnInit();
     m_engineSound.stop();
     m_brokenSound.stop();
-    const auto config = helicopterConfigs.find(this);
-    if (config != helicopterConfigs.end() && config->second.explosionSound._feedback())
-        config->second.explosionSound.stop();
+    if (m_explosionSound._feedback())
+        m_explosionSound.stop();
     CParticlesObject::Destroy(m_pParticle);
     m_searchlight.destroy();
-    m_route.land();
-    m_movement.net_Destroy();
+    m_flight.end();
 #ifdef DEBUG
     Device.overlays.Remove(this);
 #endif
@@ -251,9 +222,7 @@ void CHelicopter::net_Destroy()
 
 void CHelicopter::PlayExplosionSound()
 {
-    const auto config = helicopterConfigs.find(this);
-    VERIFY(config != helicopterConfigs.end());
-    config->second.explosionSound.play_at_pos(nullptr, XFORM().c);
+    m_explosionSound.play_at_pos(nullptr, XFORM().c);
 }
 
 void CHelicopter::SpawnInitPhysics(CSE_Abstract* D)
@@ -274,109 +243,13 @@ void CHelicopter::net_Save(NET_Packet& P)
     CPHSkeleton::SaveNetState(P);
 }
 
-float GetCurrAcc(float V0, float V1, float dist, float a0, float a1);
-
-CFlightRoute::Place CHelicopter::FlightPlace() const
-{
-    return {m_movement.currP, Fvector().setHP(m_movement.currPathH, m_movement.currPathP).mul(m_movement.curLinearSpeed)};
-}
-
-void CHelicopter::MoveStep()
-{
-    Fvector dir, pathDir;
-    float desired_H = m_movement.currPathH;
-    float desired_P;
-    if (m_movement.type != eMovNone)
-    {
-        const Nav::Aim aim =
-            m_route.aim(FlightPlace(), m_movement.desiredPoint, m_movement.GetTurnRadius(m_movement.curLinearSpeed));
-        float dist = aim.left;
-
-        dir.sub(aim.place, m_movement.currP);
-        dir.normalize_safe();
-        pathDir = dir;
-        dir.getHP(desired_H, desired_P);
-        float speed_ = std::min(m_movement.GetSpeedInDestPoint(), GetMaxVelocity());
-
-        if (m_movement.curLinearSpeed > GetMaxVelocity() || angle_difference(m_movement.currPathH, desired_H) > m_magic_angle)
-            m_movement.curLinearAcc = -m_movement.LinearAcc_bk;
-        else
-            m_movement.curLinearAcc = GetCurrAcc(
-                m_movement.curLinearSpeed, speed_, dist * 0.95f, m_movement.LinearAcc_fw, -m_movement.LinearAcc_bk);
-
-        angle_lerp(m_movement.currPathH, desired_H, m_movement.GetAngSpeedHeading(m_movement.curLinearSpeed), STEP);
-        angle_lerp(m_movement.currPathP, desired_P, m_movement.GetAngSpeedPitch(m_movement.curLinearSpeed), STEP);
-
-        dir.setHP(m_movement.currPathH, m_movement.currPathP);
-
-        float vp = m_movement.curLinearSpeed * STEP + (m_movement.curLinearAcc * STEP * STEP) / 2.0f;
-        m_movement.currP.mad(dir, vp);
-        m_movement.curLinearSpeed += m_movement.curLinearAcc * STEP;
-        static bool aaa = false;
-        if (aaa)
-            Log("1-m_movement.curLinearSpeed=", m_movement.curLinearSpeed);
-        clamp(m_movement.curLinearSpeed, 0.0f, 1000.0f);
-        if (aaa)
-            Log("2-m_movement.curLinearSpeed=", m_movement.curLinearSpeed);
-    }
-    else
-    { // go stopping
-        if (!fis_zero(m_movement.curLinearSpeed))
-        {
-            m_movement.curLinearAcc = -m_movement.LinearAcc_bk;
-
-            float vp = m_movement.curLinearSpeed * STEP + (m_movement.curLinearAcc * STEP * STEP) / 2.0f;
-            dir.setHP(m_movement.currPathH, m_movement.currPathP);
-            dir.normalize_safe();
-            m_movement.currP.mad(dir, vp);
-            m_movement.curLinearSpeed += m_movement.curLinearAcc * STEP;
-            clamp(m_movement.curLinearSpeed, 0.0f, 1000.0f);
-        }
-        else
-        {
-            m_movement.curLinearAcc = 0.0f;
-            m_movement.curLinearSpeed = 0.0f;
-        }
-    };
-
-    if (m_body.b_looking_at_point)
-    {
-        Fvector desired_dir;
-        desired_dir.sub(m_body.looking_point, m_movement.currP).normalize_safe();
-
-        float center_desired_H, tmp_P;
-        desired_dir.getHP(center_desired_H, tmp_P);
-        angle_lerp(
-            m_body.currBodyHPB.x, center_desired_H, m_movement.GetAngSpeedHeading(m_movement.curLinearSpeed), STEP);
-    }
-    else
-    {
-        angle_lerp(
-            m_body.currBodyHPB.x, m_movement.currPathH, m_movement.GetAngSpeedHeading(m_movement.curLinearSpeed), STEP);
-    }
-
-    float needBodyP = -m_body.model_pitch_k * m_movement.curLinearSpeed;
-    if (m_movement.curLinearAcc < 0)
-        needBodyP *= -1;
-    angle_lerp(m_body.currBodyHPB.y, needBodyP, m_body.model_angSpeedPitch, STEP);
-
-    float sign;
-    Fvector cp;
-    cp.crossproduct(pathDir, dir);
-    (cp.y > 0.0) ? sign = 1.0f : sign = -1.0f;
-    float ang_diff = angle_difference(m_movement.currPathH, desired_H);
-
-    float needBodyB = -ang_diff * sign * m_body.model_bank_k * m_movement.curLinearSpeed;
-    angle_lerp(m_body.currBodyHPB.z, needBodyB, m_body.model_angSpeedBank, STEP);
-}
-
 void CHelicopter::UpdateCL()
 {
     inherited::UpdateCL();
     CExplosive::UpdateCL();
     if (PPhysicsShell() && (state() == CHelicopter::eDead))
     {
-        m_route.land();
+        m_flight.end();
         PPhysicsShell()->InterpolateGlobalTransform(&XFORM());
 
         IKinematics* K = smart_cast<IKinematics*>(Visual());
@@ -390,26 +263,16 @@ void CHelicopter::UpdateCL()
         PPhysicsShell()->SetTransform(XFORM());
 
     m_movement.Update();
-    m_route.fly(*this, m_air_body, FlightPlace(), m_movement.type != eMovNone ? &m_movement.desiredPoint : nullptr,
-        m_movement.GetTurnRadius(GetMaxVelocity()));
-
-    m_stepRemains += Device.fTimeDelta;
-    while (m_stepRemains > STEP)
+    if (m_body.b_looking_at_point)
+        m_flight.look = m_body.looking_point;
+    else
+        m_flight.look.reset();
+    m_flight.turn(*this);
+    m_flight.move(Device.fTimeDelta);
+    if (m_flight.body.goes())
     {
-        m_previous_position = m_movement.currP;
-        m_previous_hpb = m_body.currBodyHPB;
-        MoveStep();
-        m_stepRemains -= STEP;
-        m_stepped = true;
-    }
-    if (m_stepped)
-    {
-        const float part = m_stepRemains / STEP;
-        const auto between = [part](float from, float to) { return from + angle_normalize_signed(to - from) * part; };
-        const Fvector& hpb = m_body.currBodyHPB;
-        XFORM().setHPB(between(m_previous_hpb.x, hpb.x), between(m_previous_hpb.y, hpb.y), between(m_previous_hpb.z, hpb.z));
-        Fvector position;
-        position.lerp(m_previous_position, m_movement.currP, part);
+        const auto [position, hpb] = m_flight.pose();
+        XFORM().setHPB(hpb.x, hpb.y, hpb.z);
         XFORM().translate_over(position);
     }
 
@@ -420,10 +283,12 @@ void CHelicopter::UpdateCL()
         F->SetAligment(CGameFont::alCenter);
         F->OutSetI(0.f, -0.8f);
         F->SetColor(0xffffffff);
-        F->OutNext("Heli: speed=%4.4f acc=%4.4f dist=%4.4f", m_movement.curLinearSpeed, m_movement.curLinearAcc,
+        F->OutNext("Heli: speed=%4.4f acc=%4.4f dist=%4.4f", m_flight.speed(), m_flight.body.now().acceleration,
             m_movement.GetDistanceToDestPosition());
     }
 #endif
+
+    m_engine_numbers.tell(m_engineSound, m_flight);
 
     m_enemy.Update();
     // weapon

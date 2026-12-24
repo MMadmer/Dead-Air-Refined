@@ -9,9 +9,13 @@
 #include "ModelRest.h"
 #include "xrAssets/Lane.h"
 #include "xrAssets/Store.h"
+#include "xrCommon/xr_hash.h"
 #include "xrCommon/xr_unordered_map.h"
 #include "xrEngine/PictureSettings.h"
 #include "xrEngine/Render.h"
+
+#include <memory>
+#include <span>
 
 namespace xray::render
 {
@@ -30,6 +34,8 @@ struct ModelBase
     std::atomic<u32> users{};
     // Nothing is left of the rest. The game thread says so.
     std::atomic<bool> whole{};
+    // It was kept past the end of a level, which took its textures. The game thread says so and asks for them again.
+    std::atomic<bool> cold{};
     bool of_level{};
     size_t system{}, video{};
     // The game thread's: instances nobody has now.
@@ -59,9 +65,9 @@ public:
     static dxRender_Visual* LoadLod(pcstr name);
 
     // The game thread's. A model nobody announced is read here and now.
-    dxRender_Visual* Create(pcstr name, ModelUse use = ModelUse::World);
+    dxRender_Visual* Create(pcstr name, std::span<const shared_str> motions = {});
     // From any thread (IRender::model_Announce).
-    Assets::Ticket Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World);
+    Assets::Ticket Announce(pcstr name, const Assets::Order& order, std::span<const shared_str> motions = {});
 
     dxRender_Visual* CreatePE(PS::CPEDef* source);
     dxRender_Visual* CreatePG(PS::CPGDef* source);
@@ -76,6 +82,8 @@ public:
     void OnFrame();
     void OnLevelLoad();
     void OnLevelUnload();
+    // The game's content is another one: the models are looked for again.
+    void ForgetNames();
 
     void dump();
     void report();
@@ -84,21 +92,30 @@ public:
 private:
     struct Named
     {
-        Named(pcstr given, ModelUse use);
+        explicit Named(pcstr given, std::span<const shared_str> motions = {});
 
         xr_string name; // lower case, without an extension
         xr_string file; // empty when there is none
         shared_str key;
-        ModelUse use;
+        xr_vector<shared_str> motions; // those the game adds
         bool of_level{};
     };
     class Coming;
+
+    // What a name means here, from any thread. It is found out once for a level: the file system is asked up to three times
+    // for it.
+    std::shared_ptr<const Named> named(pcstr given, std::span<const shared_str> motions = {});
 
     static ModelBase* read(const Named& model);
     ModelBase* take(const Named& model);
     void drop_idle();
     void make_room(u32 keep_ms);
     void let_go(dxRender_Visual* V, bool discard);
+
+    using Names = xr_unordered_map<xr_string, std::shared_ptr<const Named>, xr_string_hash, std::equal_to<>>;
+    std::mutex m_names_lock;
+    Names m_names; // of the models without motions of the game's
+    xr_string m_names_level; // the folder of the level they are of
 
     Assets::Store<ModelBase, ModelTraits> m_bases;
     xr_vector<ModelBase*> m_kept;

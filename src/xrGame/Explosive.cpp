@@ -117,8 +117,8 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
     m_fFragmentSpeed = ini->r_float(section, "fragment_speed");
 
 	//Alundaio: LAYERED_SND_SHOOT
-	m_layered_sounds.LoadSound(ini, section, "snd_explode", "sndExplode", false, m_eSoundExplode);
-    m_layered_sounds.LoadAround(ini, section, "snd_explode", "sndExplode", "explosion");
+	m_layered_sounds.LoadSound(ini, section, "snd_explode", "sndExplode", false, HudSoundUse(m_eSoundExplode, "explosion"));
+    m_layered_sounds.LoadAround(ini, section, "snd_explode", "sndExplode");
 
     m_fExplodeDurationMax = ini->r_float(section, "explode_duration");
 

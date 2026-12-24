@@ -1,0 +1,13 @@
+{
+"rule": "Where a button of a PDA interface puts its icon and its caption, in units of the canvas from the button's corner: [left, top, right, bottom]. `icon` is the icon's size, left out without one; `caption` says there is one.",
+"cases": [
+{"size": [100, 40], "icon": 24, "caption": false, "align": "l", "valign": "c", "icon_at": [38, 8, 62, 32]},
+{"size": [100, 40], "icon": 24, "caption": true, "align": "l", "valign": "c", "icon_at": [12, 8, 36, 32], "caption_at": [44, 0, 88, 40]},
+{"size": [100, 40], "icon": 24, "caption": true, "align": "c", "valign": "c", "icon_at": [12, 8, 36, 32], "caption_at": [44, 0, 100, 40]},
+{"size": [100, 80], "icon": 24, "caption": true, "align": "c", "valign": "t", "icon_at": [38, 18, 62, 42], "caption_at": [0, 42, 100, 80], "stacked": true},
+{"size": [100, 80], "icon": 24, "caption": true, "align": "l", "valign": "t", "icon_at": [12, 28, 36, 52], "caption_at": [44, 0, 88, 80]},
+{"size": [100, 20], "icon": 64, "caption": true, "align": "r", "valign": "c", "icon_at": [12, 0, 32, 20], "caption_at": [40, 0, 88, 20]},
+{"size": [100, 40], "caption": true, "align": "l", "valign": "c", "caption_at": [12, 0, 88, 40]},
+{"size": [100, 40], "caption": true, "align": "c", "valign": "b", "caption_at": [0, 0, 100, 40]}
+]
+}

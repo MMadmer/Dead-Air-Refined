@@ -86,7 +86,7 @@ public:
         version.header.pNext = &backend.header;
         version.version = FFX_UPSCALER_VERSION;
 
-        // The exposed scene before the display's curve (CRenderTarget::kSceneFormat) with standard, finite depth; the
+        // The exposed scene's linear light (CRenderTarget::kSceneFormat) with standard, finite depth; the
         // maximum render size is the display, so the quality can change without a new context.
         ffxCreateContextDescUpscale desc{};
         desc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;

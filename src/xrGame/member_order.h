@@ -12,6 +12,7 @@
 #include "stalker_decision_space.h"
 #include "xrAICore/Navigation/graph_engine_space.h"
 #include "xrAICore/Components/condition_state.h"
+#include "xrEngine/ObjectRef.h"
 
 class CAI_Stalker;
 class CCoverPoint;
@@ -23,34 +24,38 @@ class CMemberOrder
 public:
     struct CMemberDeathReaction
     {
-        CAI_Stalker* m_member;
+        ObjectRef<CAI_Stalker> m_member;
         u32 m_time;
         bool m_processing;
 
         IC CMemberDeathReaction() { clear(); }
         IC void clear()
         {
-            m_member = 0;
+            m_member = nullptr;
             m_time = 0;
             m_processing = false;
         }
+        bool lost() const { return m_member.lost(); }
     };
 
     struct CGrenadeReaction
     {
-        const CExplosive* m_grenade;
-        const CGameObject* m_game_object;
+        ObjectRef<const CExplosive> m_grenade;
+        ObjectRef<const CGameObject> m_game_object;
+        ObjectRef<const IGameObject> m_thrower;
         u32 m_time;
         bool m_processing;
 
         IC CGrenadeReaction() { clear(); }
         IC void clear()
         {
-            m_grenade = 0;
-            m_game_object = 0;
+            m_grenade = nullptr;
+            m_game_object = nullptr;
+            m_thrower = nullptr;
             m_time = 0;
             m_processing = false;
         }
+        bool lost() const { return m_game_object.lost() || m_thrower.lost(); }
     };
 
 protected:
@@ -75,6 +80,8 @@ public:
     IC const CCoverPoint* cover() const;
     IC CMemberDeathReaction& member_death_reaction();
     IC CGrenadeReaction& grenade_reaction();
+    // A reaction ends with whom it is about: a member, a grenade or the one who threw it.
+    void forget_lost();
     IC xr_vector<u32>& enemies();
     IC void cover(const CCoverPoint* object_cover) const;
     IC void probability(float probability);

@@ -46,24 +46,24 @@
 
 Texture2D s_puddle_fill;
 
-uniform float4 rain_params;
+static const float4 rain_params = da_frame.rain_params;
 
 // [DA_PORT] Вид воды, правится в игре консолью: x — зеркальность лужи (r__puddles_gloss),
 // y — во сколько раз лужа темнее земли, z — глянец просто мокрой земли, w — сила ряби.
-uniform float4 da_puddle_look;
+static const float4 da_puddle_look = da_frame.da_puddle_look;
 
 // [DA_PORT] x — дальность, за которой луж нет (r__puddles_dist, метры). Отдельной константой, потому
 // что в da_puddle_look все четыре слота заняты.
-uniform float4 da_puddle_look2;
+static const float4 da_puddle_look2 = da_frame.da_puddle_look2;
 
 // [DA_PORT] x — ширина каймы вокруг воды (r__puddles_rim_width). Отдельной константой: в look2
 // свободен был лишь один слот, а каймe нужно два — сила и ширина. Остальное свободно.
-uniform float4 da_puddle_look3;
+static const float4 da_puddle_look3 = da_frame.da_puddle_look3;
 
 // Ветер и пробег ряби: xy — мировое XZ-направление ветра, умноженное на силу (env::WindFrame::norm),
 // z — накопленный ВЕТРОВОЙ пробег узора ряби, w — накопленный ДОЖДЕВОЙ пробег (оба в единицах
 // q-пространства, копятся на CPU — env::Wind). Биндер cl_da_puddle_wind.
-uniform float4 da_puddle_wind;
+static const float4 da_puddle_wind = da_frame.da_puddle_wind;
 
 // Водяные импакты (env::Water::Ring): константы и сами кольца живут в da_water_rings.h,
 // общем с открытой водой (water.ps) — кольцо есть кольцо на любой воде. Здесь остаётся только

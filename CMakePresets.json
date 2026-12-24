@@ -62,7 +62,8 @@
       "targets": [
         "xr_3da",
         "GrizzlyDelta",
-        "GrizzlyPack"
+        "GrizzlyPack",
+        "GrizzlyShaders"
       ]
     },
     {
@@ -72,7 +73,8 @@
       "targets": [
         "xr_3da",
         "GrizzlyDelta",
-        "GrizzlyPack"
+        "GrizzlyPack",
+        "GrizzlyShaders"
       ]
     },
     {
@@ -81,8 +83,11 @@
       "configuration": "Release",
       "targets": [
         "xr_3da",
+        "DeadAirUpdater",
+        "DeadAirLauncher",
         "GrizzlyDelta",
-        "GrizzlyPack"
+        "GrizzlyPack",
+        "GrizzlyShaders"
       ]
     },
     {
@@ -160,6 +165,30 @@
       "output": { "outputOnFailure": true },
       "execution": { "noTestsAction": "error", "jobs": 4 },
       "filter": { "include": { "label": "unit|golden" }, "exclude": { "label": "bench" } }
+    },
+    {
+      "name": "linux-x64-debug",
+      "configurePreset": "linux-x64",
+      "configuration": "Debug",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error", "jobs": 4 },
+      "filter": { "exclude": { "label": "bench" } }
+    },
+    {
+      "name": "linux-x64-dev",
+      "configurePreset": "linux-x64",
+      "configuration": "Dev",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error", "jobs": 4 },
+      "filter": { "exclude": { "label": "bench" } }
+    },
+    {
+      "name": "linux-x64-release",
+      "configurePreset": "linux-x64",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error", "jobs": 4 },
+      "filter": { "exclude": { "label": "bench" } }
     }
   ]
 }

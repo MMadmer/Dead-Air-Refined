@@ -70,18 +70,41 @@ struct resptrcode_geom : public resptr_base<SGeometry>
 using ref_geom = resptr_core<SGeometry, resptrcode_geom>;
 
 //////////////////////////////////////////////////////////////////////////
+// The shaders of the graphics stages, once for every set of them: passes that differ in their states, constants or
+// textures alone share it.
+struct SProgram : public xr_resource_flagged
+{
+    gvk::Program* sh{}; // null without a vertex shader
+    ref_vs vs;
+    ref_ps ps;
+    ref_gs gs;
+    ref_hs hs;
+    ref_ds ds;
+    bool tessellated{};
+
+    SProgram() = default;
+    ~SProgram();
+
+    bool equal(const SProgram& other) const;
+    // Lets go of the shaders, for a program that is being put together.
+    void clear();
+};
+using ref_program = resptr_core<SProgram, resptr_base<SProgram>>;
+
+//////////////////////////////////////////////////////////////////////////
+// All that a pass binds, found when it is made: the program with the layout of its sets and the hash its pipelines are
+// looked up by, the blocks and the slots of the constants, the slots of the textures. What the shaders declare is met by
+// name there, the shaders of a mod like the others, and setting the pass looks nothing up.
 struct SPass : public xr_resource_flagged
 {
     ref_state state; // Generic state, like Z-Buffering, samplers, etc
-    ref_ps ps;
-    ref_vs vs;
-    ref_gs gs; // may be NULL = don't use geometry shader at all
-    ref_hs hs; // may be NULL = don't use hull shader at all
-    ref_ds ds; // may be NULL = don't use domain shader at all
-    ref_cs cs; // may be NULL = don't use compute shader at all
+    ref_program program;
+    ref_cs cs; // a compute pass's alone: it runs instead of the program
     ref_ctable constants; // may be NULL
 
     ref_texture_list T;
+
+    bool compute() const { return !!cs; }
 
     SPass() = default;
     ~SPass();
@@ -115,6 +138,8 @@ using ref_selement = resptr_core<ShaderElement, resptr_base<ShaderElement>>;
 struct Shader : public xr_resource_flagged
 {
     ref_selement E[6]; // 0=deffer, 1=norm_lod1(normal), 2=psm, 3=ssm, 4=dsm
+    // How many textures had been unloaded when all of its own were last found loaded (da_texture_stream_there).
+    mutable u32 whole_at{};
     Shader() = default;
     ~Shader();
     BOOL equal(Shader* S);
@@ -129,6 +154,28 @@ struct resptrcode_shader : public resptr_base<Shader>
 };
 
 using ref_shader = resptr_core<Shader, resptrcode_shader>;
+
+// Every texture the passes bind, as often as they do.
+template <typename Each>
+void each_texture(const ShaderElement& element, Each&& each)
+{
+    for (const ref_pass& pass : element.passes)
+    {
+        if (!pass || !pass->T)
+            continue;
+        for (const auto& [stage, texture] : *pass->T)
+            if (texture)
+                each(*texture);
+    }
+}
+
+template <typename Each>
+void each_texture(const Shader& shader, Each&& each)
+{
+    for (const ref_selement& element : shader.E)
+        if (element)
+            each_texture(*element, each);
+}
 
 enum SE_R1
 {

@@ -18,6 +18,7 @@
 #include "xrAICore/Navigation/game_level_cross_table.h"
 
 #include "GameUI.h"
+#include "triggers/LevelTriggers.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xms_world.h"
 
@@ -39,9 +40,6 @@ bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
     m_entrance_time = 0;
     m_b_enabled = true;
     m_invite_str = DEF_INVITATION;
-    CCF_Shape* l_pShape = xr_new<CCF_Shape>(this);
-    SetCForm(l_pShape);
-
     CSE_Abstract* l_tpAbstract = (CSE_Abstract*)(DC);
     CSE_ALifeLevelChanger* l_tpALifeLevelChanger = smart_cast<CSE_ALifeLevelChanger*>(l_tpAbstract);
     R_ASSERT(l_tpALifeLevelChanger);
@@ -74,33 +72,11 @@ bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
         }
     }
 
-    feel_touch_clear();
-
-    for (auto& S : l_tpALifeLevelChanger->shapes)
-    {
-        switch (S.type)
-        {
-        case 0:
-        {
-            l_pShape->add_sphere(S.data.sphere);
-            break;
-        }
-        case 1:
-        {
-            l_pShape->add_box(S.data.box);
-            break;
-        }
-        }
-    }
+    SetCForm(xr_new<CCF_Shape>(this, l_tpALifeLevelChanger->volume()));
 
     BOOL bOk = inherited::net_Spawn(DC);
     if (bOk)
-    {
-        l_pShape->ComputeBounds();
-        Fvector P;
-        XFORM().transform_tiny(P, GetCForm()->getSphere().P);
         setEnabled(TRUE);
-    }
     g_lchangers.push_back(this);
     // the mode's world closes what it closes (XMS world rules); a world that says
     // nothing about transitions leaves the changer alone
@@ -111,23 +87,13 @@ bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
 void CLevelChanger::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
-
-    const Fsphere& s = GetCForm()->getSphere();
-    Fvector P;
-    XFORM().transform_tiny(P, s.P);
-    feel_touch_update(P, s.R);
-
+    LevelTriggers::look(*this);
     update_actor_invitation();
 }
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
-void CLevelChanger::feel_touch_new(IGameObject* tpObject)
+void CLevelChanger::entered(IGameObject*)
 {
-    CActor* l_tpActor = smart_cast<CActor*>(tpObject);
-    VERIFY(l_tpActor);
-    if (!l_tpActor->g_Alive())
-        return;
-
     if (m_bSilentMode)
     {
         if (m_b_enabled)
@@ -168,18 +134,17 @@ bool CLevelChanger::get_reject_pos(Fvector& p, Fvector& r)
     return false;
 }
 
-bool CLevelChanger::feel_touch_contact(IGameObject* object)
+bool CLevelChanger::takes(IGameObject* thing)
 {
-    bool bRes = (((CCF_Shape*)GetCForm())->Contact(object));
-    bRes = bRes && smart_cast<CActor*>(object) && smart_cast<CActor*>(object)->g_Alive();
-    return bRes;
+    const CActor* actor = smart_cast<CActor*>(thing);
+    return actor && actor->g_Alive();
 }
 
 void CLevelChanger::update_actor_invitation()
 {
     if (m_bSilentMode)
         return;
-    for (IGameObject* object : feel_touch)
+    for (IGameObject* object : visitors())
     {
         CActor* l_tpActor = smart_cast<CActor*>(object);
         VERIFY(l_tpActor);

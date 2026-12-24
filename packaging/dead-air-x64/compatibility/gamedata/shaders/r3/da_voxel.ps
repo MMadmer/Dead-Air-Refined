@@ -31,15 +31,15 @@ Texture2D<float>	da_voxel_top	: register(t2);	// its height, of 65535 parts
 DA_RAW(da_voxel_mats, t3);
 [[vk::binding(0, 7)]] Texture2D		da_voxel_tex[];
 
-uniform float4	da_macro_var;		// the far ground's large patches (deffer_impl_flat.ps)
-uniform float4	da_macro_var2;
+static const float4 da_macro_var = da_frame.da_macro_var;		// the far ground's large patches (deffer_impl_flat.ps)
+static const float4 da_macro_var2 = da_frame.da_macro_var2;
 
 // The season's colour of the ground under the grass and its shade (deffer_impl_flat.ps has the whole story).
-uniform float4	da_gcover_xf;
-uniform float4	da_gtint;
-uniform float4	da_gtint2;
-uniform float4	da_gcanopy[16];
-uniform float4	da_gcanopy_ref[16];
+static const float4 da_gcover_xf = da_frame.da_gcover_xf;
+static const float4 da_gtint = da_frame.da_gtint;
+static const float4 da_gtint2 = da_frame.da_gtint2;
+#define da_gcanopy da_frame.da_gcanopy
+#define da_gcanopy_ref da_frame.da_gcanopy_ref
 uniform float4	da_gtuft;
 Texture2D			s_grass_cover;
 Texture2D<float4>	s_grass_clumps;

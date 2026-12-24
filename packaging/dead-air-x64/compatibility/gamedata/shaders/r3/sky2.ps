@@ -12,16 +12,10 @@ struct v2p
 	float3	dir		: TEXCOORD0;
 	float	scale	: TEXCOORD1;
 };
-struct _out
-{
-	float4	low		: SV_Target0;
-	float4	high	: SV_Target1;
-};
-
 TextureCube	s_sky0;
 TextureCube	s_sky1;
 
-_out main(v2p I)
+float4 main(v2p I) : SV_Target
 {
 	const float3	dir	= normalize(I.dir);
 	float3	light0, light1;
@@ -32,8 +26,7 @@ _out main(v2p I)
 	const float3	factor	= I.factor + da_flash_glow(dir) * I.scale;
 	const float3	sky	= factor * tex * 0.33f;
 
-	_out	o;
-	o.low			= sky.xyzz;
-	o.high			= o.low / def_hdr;
-	return	o;
+	// The cube is a picture of the sky as a display shows it; the scene is linear light (da_tone.h). The alpha, the share
+	// of the sky, is the clear's (CBlender_skybox).
+	return float4(da_scene_from_display(sky), 1.0f);
 }

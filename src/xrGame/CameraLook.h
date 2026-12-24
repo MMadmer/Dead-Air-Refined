@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrEngine/CameraBase.h"
+#include "xrEngine/ObjectRef.h"
 #include "xrCore/_quaternion.h"
 #include "player/CameraClearance.h"
 
@@ -35,10 +36,10 @@ protected:
 class CCameraLook2 : public CCameraLook
 {
 public:
-    static Fvector m_cam_offset;
+    Fvector m_cam_offset{}; // from the point it looks past, turned by the yaw of the view
 
 protected:
-    IGameObject* m_locked_enemy{};
+    ObjectRef<IGameObject> m_locked_enemy;
     Fvector2 m_autoaim_inertion_yaw{};
     Fvector2 m_autoaim_inertion_pitch{};
     void UpdateAutoAim();

@@ -1,12 +1,10 @@
 #include "StdAfx.h"
 #include "monster_corpse_manager.h"
 #include "basemonster/base_monster.h"
-#include "xrAICore/Navigation/ai_object_location.h"
 
-CMonsterCorpseManager::CMonsterCorpseManager(): vertex(0), time_last_seen(0)
+CMonsterCorpseManager::CMonsterCorpseManager()
 {
     monster = nullptr;
-    corpse = nullptr;
     forced = false;
 }
 
@@ -32,21 +30,17 @@ void CMonsterCorpseManager::recall()
 {
     const Perception::Belief* belief = monster->CorpseMemory.nearest();
     corpse = belief ? MonsterBeliefs::creature(*belief) : nullptr;
-    if (corpse && const_cast<CEntityAlive*>(corpse)->is_locked_corpse())
+    if (corpse && const_cast<CEntityAlive*>(corpse.get())->is_locked_corpse())
         corpse = nullptr;
     if (!corpse)
         return;
     position = belief->e.pos;
-    vertex = belief->e.vertex;
-    time_last_seen = belief->e.t_observed;
 }
 
 void CMonsterCorpseManager::force_corpse(const CEntityAlive* corpse)
 {
     this->corpse = corpse;
     position = corpse->Position();
-    vertex = corpse->ai_location().level_vertex_id();
-    time_last_seen = Device.dwTimeGlobal;
 
     forced = true;
 }
@@ -61,13 +55,4 @@ void CMonsterCorpseManager::reinit()
 {
     corpse = nullptr;
     forced = false;
-    time_last_seen = 0;
-}
-
-void CMonsterCorpseManager::remove_links(const IGameObject* O)
-{
-    if (corpse == O)
-    {
-        corpse = nullptr;
-    }
 }

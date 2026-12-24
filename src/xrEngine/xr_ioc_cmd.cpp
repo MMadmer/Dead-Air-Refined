@@ -113,6 +113,8 @@ extern xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 const xr_token vid_bpp_token[] = {{"16", 16}, {"32", 32}, {nullptr, 0}};
 const xr_token snd_headphones_token[] = {
     {"headphones_auto", 0}, {"headphones_on", 1}, {"headphones_off", 2}, {nullptr, 0}};
+const xr_token snd_dynamic_range_token[] = {
+    {"range_auto", 0}, {"range_headphones", 1}, {"range_speakers", 2}, {"range_night", 3}, {nullptr, 0}};
 const xr_token gamepad_gyro_tokens[] = {
     {"off", GyroOff}, {"gyro_aiming", GyroAiming}, {"gyro_always", GyroAlways}, {nullptr, 0}};
 const xr_token gamepad_glyph_tokens[] = {
@@ -724,19 +726,6 @@ float ps_r__color_base_b = 0.5f;
 float ps_r__color_add_r = 0.f;
 float ps_r__color_add_g = 0.f;
 float ps_r__color_add_b = 0.f;
-// Extra motion files mixed into the PLAYER HANDS model on load. The 3D PDA hand set ships as
-// its own .omf, while the DA hands models enumerate their weapon omfs explicitly (no wildcard
-// ref) - so the render-side loader appends this list, but only to a model asked for as the hands
-// (ModelUse::Hands). The list itself is data-driven: player_hud fills it from
-// dead_air_x64_pda3d.ltx before the first hands are asked for, and it stays so.
-xr_vector<shared_str> g_player_hud_extra_omf;
-// Per-rig-family overrides: when the hands model path contains `first`, the extra list is
-// replaced by the matching `second` files (exo rigs carry a different bind pose, so the
-// same animations exist retargeted per family). Data-driven from [player_hud_extra_omf_variants].
-xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
-// Per hands model: `model file stem = omf path or dir\*.omf glob`, appended IN ADDITION to the
-// lists above. Data-driven from [da_hud_animations] in system.ltx (the animation module).
-xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
 // 3D PDA screen state, published by the game each frame and bound to the pda screen shader:
 // affects = (interference level, phase driver, brightness, boot flag) - the m_affects
 // contract of the Gunslinger original; rect = the PDA face sub-rect inside $user$ui in UV
@@ -1030,8 +1019,13 @@ void CCC_Register()
     // Sound
     CMD2(CCC_Float, "snd_volume_eff", &psSoundVEffects);
     CMD2(CCC_Float, "snd_volume_music", &psSoundVMusic);
+    CMD2(CCC_Float, "snd_volume_voices", &psSoundVVoices);
+    CMD2(CCC_Float, "snd_volume_ambience", &psSoundVAmbience);
+    CMD2(CCC_Float, "snd_volume_interface", &psSoundVInterface);
+    CMD2(CCC_Float, "snd_volume_radio", &psSoundVRadio);
     CMD1(CCC_SND_Restart, "snd_restart");
     CMD3(CCC_Token, "snd_headphones", &psSoundHeadphones, snd_headphones_token);
+    CMD3(CCC_Token, "snd_dynamic_range", &psSoundRange, snd_dynamic_range_token);
     CMD3(CCC_Mask, "snd_efx", &psSoundFlags, ss_EFX);
     CMD4(CCC_RuntimeInteger, "snd_geom_reverb", &psSoundGeomReverb, 0, 2);
     CMD4(CCC_RuntimeFloat, "snd_occlusion_hf", &psSoundOcclusionHF, 0.f, 6000.f);

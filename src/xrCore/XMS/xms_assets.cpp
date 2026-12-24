@@ -7,7 +7,7 @@
 #include "xms_core.h"
 #include "xms_luadata.h"
 #include "xrCore/DiskFiles.h"
-#include "xrCore/Animation/Motion.hpp"
+#include "xrCore/MotionFlags.h"
 
 namespace XMS::Assets
 {
@@ -15,15 +15,17 @@ namespace
 {
 // Version 1 is the only one of each kind so far: the chains are empty, and a step for version v
 // goes at index v - 1 when version v + 1 comes.
-constexpr int kTextureVersion = 1, kSoundVersion = 1, kModelVersion = 1;
+constexpr int kTextureVersion = 1, kSoundVersion = 1, kSoundEventVersion = 1, kModelVersion = 1;
 const LuaDataStep* const kTextureSteps = nullptr;
 const LuaDataStep* const kSoundSteps = nullptr;
+const LuaDataStep* const kSoundEventSteps = nullptr;
 const LuaDataStep* const kModelSteps = nullptr;
 
 struct Registry
 {
     xr_map<xr_string, Texture> textures;
     xr_map<xr_string, Sound> sounds;
+    xr_map<xr_string, SoundEvent> sound_events;
     xr_map<xr_string, Model> models;
 };
 
@@ -48,6 +50,15 @@ xr_string without_extension(const xr_string& path)
     const size_t dot = path.find_last_of('.');
     const size_t slash = path.find_last_of('\\');
     return dot != xr_string::npos && (slash == xr_string::npos || dot > slash) ? path.substr(0, dot) : path;
+}
+
+// The name of a sound: an extension that was written along is no part of it.
+xr_string sound_name(const xr_string& text)
+{
+    xr_string name = normal(text);
+    if (name.size() > 4 && name.ends_with(".ogg"))
+        name.resize(name.size() - 4);
+    return name;
 }
 
 // ---- the kinds ------------------------------------------------------------------
@@ -137,9 +148,125 @@ void parse_sound(const LuaValue& v, Sound& s)
     }
     // the streamer mode's: a key added within version 1, false and none when left out
     s.copyrighted = v.flag("copyrighted", false);
-    s.streamer = normal(v.text("streamer"));
-    if (s.streamer.size() > 4 && s.streamer.ends_with(".ogg"))
-        s.streamer.resize(s.streamer.size() - 4);
+    s.streamer = sound_name(v.text("streamer"));
+    // added within version 1 too
+    s.rule = normal(v.text("rule"));
+    s.bus = normal(v.text("bus"));
+}
+
+// A finite number of a list, else `fallback`.
+float number_at(const LuaValue& list, size_t index, float fallback)
+{
+    if (index >= list.arr.size() || list.arr[index].type != LuaValue::Number)
+        return fallback;
+    const float value = float(list.arr[index].n);
+    return std::isfinite(value) ? value : fallback;
+}
+
+float finite_number(const LuaValue& v, pcstr key, float fallback)
+{
+    const float value = float(v.number(key, fallback));
+    return std::isfinite(value) ? value : fallback;
+}
+
+// `one` by itself, or every table of a list of them.
+template <class Take>
+void each_table(const LuaValue* one, Take take)
+{
+    if (!one || one->type != LuaValue::Table)
+        return;
+    if (one->get("by"))
+        take(*one);
+    else
+        for (const LuaValue& row : one->arr)
+            if (row.type == LuaValue::Table && row.get("by"))
+                take(row);
+}
+
+void parse_curves(const LuaValue* v, float& plain, xr_vector<SoundEvent::Curve>& curves)
+{
+    if (v && v->type == LuaValue::Number && std::isfinite(float(v->n)))
+        plain = std::max(float(v->n), 0.f);
+    each_table(v, [&](const LuaValue& row) {
+        SoundEvent::Curve curve{normal(row.text("by"))};
+        for (const LuaValue& point : row.arr)
+            if (point.type == LuaValue::Table && point.arr.size() >= 2)
+                curve.points.push_back({number_at(point, 0, 0.f), std::max(number_at(point, 1, 1.f), 0.f)});
+        std::ranges::stable_sort(curve.points, {}, [](const Fvector2& p) { return p.x; });
+        if (!curve.by.empty() && !curve.points.empty())
+            curves.push_back(std::move(curve));
+    });
+}
+
+void parse_shape(const LuaValue& v, SoundEvent::Shape& shape)
+{
+    each_table(v.get("fade"), [&](const LuaValue& row) {
+        SoundEvent::Fade fade{normal(row.text("by"))};
+        if (const LuaValue* from = row.get("from"); from && from->type == LuaValue::Table)
+            fade.in = {number_at(*from, 0, -flt_max), number_at(*from, 1, -flt_max)};
+        if (const LuaValue* to = row.get("to"); to && to->type == LuaValue::Table)
+            fade.out = {number_at(*to, 0, flt_max), number_at(*to, 1, flt_max)};
+        if (!fade.by.empty())
+            shape.fades.push_back(std::move(fade));
+    });
+    parse_curves(v.get("gain"), shape.gain, shape.gains);
+    parse_curves(v.get("pitch"), shape.pitch, shape.pitches);
+}
+
+void parse_sound_event(const LuaValue& v, SoundEvent& e)
+{
+    e.bus = normal(v.text("bus"));
+    e.ai_distance = finite_number(v, "ai_distance", e.ai_distance);
+    e.min_distance = finite_number(v, "min_distance", e.min_distance);
+    e.max_distance = finite_number(v, "max_distance", e.max_distance);
+    e.settles = finite_number(v, "settles", e.settles);
+    if (const LuaValue* settles = v.get("settles"); settles && settles->type == LuaValue::Table)
+        for (const xr_string& number : settles->keys)
+            e.settle[normal(number)] = finite_number(*settles, number.c_str(), e.settles);
+
+    if (const LuaValue* layers = v.get("layers"))
+        for (const LuaValue& row : layers->arr)
+        {
+            SoundEvent::Layer layer;
+            if (row.type == LuaValue::Table)
+                layer.sound = sound_name(row.text("sound"));
+            if (layer.sound.empty())
+            {
+                Msg("! %s: a layer names no sound", e.file.c_str());
+                continue;
+            }
+            parse_shape(row, layer.shape);
+            layer.random_start = row.text("start") == "random";
+            e.layers.push_back(std::move(layer));
+        }
+
+    if (const LuaValue* moments = v.get("moments"))
+        for (const LuaValue& row : moments->arr)
+        {
+            SoundEvent::Moment moment;
+            if (row.type == LuaValue::Table)
+            {
+                moment.when = normal(row.text("when"));
+                if (xr_string sound = sound_name(row.text("sound")); !sound.empty())
+                    moment.sounds.push_back(std::move(sound));
+                if (const LuaValue* sounds = row.get("sounds"))
+                    for (const LuaValue& sound : sounds->arr)
+                        if (sound.type == LuaValue::String && !sound.s.empty())
+                            moment.sounds.push_back(sound_name(sound.s));
+            }
+            if (moment.when.empty() || moment.sounds.empty())
+            {
+                Msg("! %s: a moment names no sound or does not say when it is", e.file.c_str());
+                continue;
+            }
+            parse_shape(row, moment.shape);
+            if (const LuaValue* vary = row.get("vary"); vary && vary->type == LuaValue::Table)
+            {
+                moment.vary_pitch = std::clamp(finite_number(*vary, "pitch", 0.f), 0.f, .5f);
+                moment.vary_level = std::clamp(finite_number(*vary, "level", 0.f), 0.f, 24.f);
+            }
+            e.moments.push_back(std::move(moment));
+        }
 }
 
 void parse_model(const LuaValue& v, Model& m)
@@ -205,6 +332,21 @@ void parse_model(const LuaValue& v, Model& m)
     }
 }
 
+// The table of the description in the file `path`; false, with a line of the log about `label`, when it is none.
+bool read_description(const xr_string& path, const xr_string& label, pcstr header, int version,
+    const LuaDataStep* steps, LuaValue& value)
+{
+    xr_string text, error;
+    if (ReadDiskFile(path.c_str(), text) != DiskRead::Done)
+        error = "cannot be read";
+    else if (!ReadLuaData(text.c_str(), text.size(), value, error) || value.type != LuaValue::Table)
+        error = error.empty() ? "a description returns one table" : error;
+    else if (UpgradeLuaData(value, header, version, steps, true, error))
+        return true;
+    Msg("! %s: %s", label.c_str(), error.c_str());
+    return false;
+}
+
 // Reads every description of one kind in one module into `into`; the number read.
 template <class T, class Parse>
 u32 read_kind(const Module& m, pcstr folder, pcstr mask, pcstr header, int version, const LuaDataStep* steps,
@@ -217,23 +359,9 @@ u32 read_kind(const Module& m, pcstr folder, pcstr mask, pcstr header, int versi
     for (const xr_string& rel : files)
     {
         const xr_string label = m.id + "\\gamedata\\" + folder + "\\" + rel;
-        xr_string text, error;
         LuaValue value;
-        if (ReadDiskFile((dir + rel).c_str(), text) != DiskRead::Done)
-        {
-            Msg("! %s: cannot be read", label.c_str());
+        if (!read_description(dir + rel, label, header, version, steps, value))
             continue;
-        }
-        if (!ReadLuaData(text.c_str(), text.size(), value, error) || value.type != LuaValue::Table)
-        {
-            Msg("! %s: %s", label.c_str(), error.empty() ? "a description returns one table" : error.c_str());
-            continue;
-        }
-        if (!UpgradeLuaData(value, header, version, steps, true, error))
-        {
-            Msg("! %s: %s", label.c_str(), error.c_str());
-            continue;
-        }
         xr_string name = normal(value.text("name"));
         if (name.empty())
             name = normal(without_extension(rel));
@@ -267,16 +395,30 @@ void Build()
         const u32 count = read_kind(m, "textures", "*.texasset", "tex", kTextureVersion, kTextureSteps, r.textures,
                               parse_texture) +
             read_kind(m, "sounds", "*.sndasset", "snd", kSoundVersion, kSoundSteps, r.sounds, parse_sound) +
+            read_kind(m, "sounds", "*.sndevent", "sndevent", kSoundEventVersion, kSoundEventSteps, r.sound_events,
+                parse_sound_event) +
             read_kind(m, "meshes", "*.meshasset", "mesh", kModelVersion, kModelSteps, r.models, parse_model);
         described_by += count ? 1 : 0;
     }
     if (described_by)
-        Msg("* [assets] %zu texture(s), %zu sound(s), %zu model(s) described by %u module(s)", r.textures.size(),
-            r.sounds.size(), r.models.size(), described_by);
+        Msg("* [assets] %zu texture(s), %zu sound(s), %zu sound event(s), %zu model(s) described by %u module(s)",
+            r.textures.size(), r.sounds.size(), r.sound_events.size(), r.models.size(), described_by);
+}
+
+bool ReadSoundEvent(pcstr path, SoundEvent& event)
+{
+    LuaValue value;
+    if (!read_description(path, path, "sndevent", kSoundEventVersion, kSoundEventSteps, value))
+        return false;
+    event = {};
+    event.file = path;
+    parse_sound_event(value, event);
+    return true;
 }
 
 const Texture* FindTexture(pcstr name) { return find(registry().textures, name); }
 const Sound* FindSound(pcstr name) { return find(registry().sounds, name); }
+const SoundEvent* FindSoundEvent(pcstr name) { return find(registry().sound_events, name); }
 const Model* FindModel(pcstr name) { return find(registry().models, name); }
 const xr_map<xr_string, Texture>& Textures() { return registry().textures; }
 const xr_map<xr_string, Sound>& Sounds() { return registry().sounds; }

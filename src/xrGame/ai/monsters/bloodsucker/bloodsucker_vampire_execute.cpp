@@ -1,7 +1,9 @@
 #include "StdAfx.h"
 #include "ai/monsters/bloodsucker/bloodsucker_vampire_execute.h"
 #include "ai/monsters/state_monster.h"
-#include "bloodsucker.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/parts/vampirism.h"
+#include "ai/monsters/parts/veil.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
@@ -13,7 +15,7 @@ static constexpr float vampire_from = 0.5f; // m
 static constexpr float vampire_until = 1.f; // m
 
 CStateBloodsuckerVampireExecute::CStateBloodsuckerVampireExecute(CBaseMonster* monster)
-    : inherited(monster), object(static_cast<CAI_Bloodsucker*>(monster))
+    : inherited(monster), object(monster), m_vampirism(*monster->part<Vampirism>())
 {
 }
 
@@ -21,17 +23,17 @@ void CStateBloodsuckerVampireExecute::initialize()
 {
     inherited::initialize();
 
-    object->CControlledActor::install();
+    m_vampirism.prey().install();
 
     look_head();
 
     m_action = eActionPrepare;
     time_vampire_started = 0;
 
-    object->set_visibility_state(CAI_Bloodsucker::full_visibility);
+    if (Veil* const veil = object->part<Veil>())
+        veil->set(Veil::State::Seen);
 
-    object->m_hits_before_vampire = 0;
-    object->m_sufficient_hits_before_vampire_random = Random.randI(-1, 2);
+    m_vampirism.seize();
 
     HUD().SetRenderable(false);
     if (Actor())
@@ -47,9 +49,9 @@ void CStateBloodsuckerVampireExecute::initialize()
 
 void CStateBloodsuckerVampireExecute::execute()
 {
-    if (!object->CControlledActor::is_turning() && !m_effector_activated)
+    if (!m_vampirism.prey().is_turning() && !m_effector_activated)
     {
-        object->ActivateVampireEffector();
+        m_vampirism.show_picture();
         m_effector_activated = true;
     }
 
@@ -82,7 +84,7 @@ void CStateBloodsuckerVampireExecute::execute()
 
     Fvector const enemy_to_self = object->EnemyMan.known_position() - object->Position();
     float const dist_to_enemy = magnitude(enemy_to_self);
-    float const vampire_dist = object->get_vampire_distance();
+    float const vampire_dist = m_vampirism.distance();
 
     if (angle_between_vectors(object->Direction(), enemy_to_self) < deg2rad(20.f) && dist_to_enemy > vampire_dist)
     {
@@ -122,8 +124,8 @@ void CStateBloodsuckerVampireExecute::cleanup()
     if (object->com_man().ta_is_active())
         object->com_man().ta_deactivate();
 
-    if (object->CControlledActor::is_controlling())
-        object->CControlledActor::release();
+    if (m_vampirism.prey().is_controlling())
+        m_vampirism.prey().release();
 
     show_hud();
 }
@@ -144,7 +146,7 @@ bool CStateBloodsuckerVampireExecute::check_start_conditions()
 {
     const CEntityAlive* enemy = object->EnemyMan.get_enemy();
 
-    if (!object->done_enough_hits_before_vampire())
+    if (!m_vampirism.wants())
         return false;
 
     u32 const vertex_id = ai().level_graph().check_position_in_direction(
@@ -158,13 +160,10 @@ bool CStateBloodsuckerVampireExecute::check_start_conditions()
     if (!object->control().direction().is_face_target(enemy, PI_DIV_2))
         return false;
 
-    if (!object->WantVampire())
-        return false;
-
     if (!smart_cast<CActor const*>(enemy))
         return false;
 
-    if (object->CControlledActor::is_controlling())
+    if (m_vampirism.prey().is_controlling())
         return false;
 
     const CActor* actor = smart_cast<const CActor*>(enemy);
@@ -181,10 +180,8 @@ bool CStateBloodsuckerVampireExecute::check_completion() { return (m_action == e
 
 void CStateBloodsuckerVampireExecute::execute_vampire_prepare()
 {
-    object->com_man().ta_activate(object->anim_triple_vampire);
+    m_vampirism.grasp();
     time_vampire_started = Device.dwTimeGlobal;
-
-    object->sound().play(CAI_Bloodsucker::eVampireGrasp);
 }
 
 void CStateBloodsuckerVampireExecute::execute_vampire_continue()
@@ -199,7 +196,7 @@ void CStateBloodsuckerVampireExecute::execute_vampire_continue()
         return;
     }
 
-    object->sound().play(CAI_Bloodsucker::eVampireSucking);
+    m_vampirism.suck();
 
     if (time_vampire_started + vampire_hold_time < Device.dwTimeGlobal)
     {
@@ -207,20 +204,9 @@ void CStateBloodsuckerVampireExecute::execute_vampire_continue()
     }
 }
 
-void CStateBloodsuckerVampireExecute::execute_vampire_hit()
-{
-    object->com_man().ta_pointbreak();
-    object->sound().play(CAI_Bloodsucker::eVampireHit);
-    object->SatisfyVampire();
-}
+void CStateBloodsuckerVampireExecute::execute_vampire_hit() { m_vampirism.bite(); }
 
 void CStateBloodsuckerVampireExecute::look_head()
 {
-    IKinematics* pK = smart_cast<IKinematics*>(object->Visual());
-    Fmatrix bone_transform = pK->LL_GetTransform(pK->LL_BoneID("bip01_head"));
-
-    Fmatrix global_transform;
-    global_transform.mul_43(object->XFORM(), bone_transform);
-
-    object->CControlledActor::look_point(global_transform.c);
+    m_vampirism.prey().look_point(get_head_position(object));
 }

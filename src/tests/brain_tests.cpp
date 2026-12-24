@@ -24,7 +24,7 @@ constexpr u32 nothing = u32(-1);
 
 struct Facts
 {
-    bool controlled, enemy, actor, hides, afraid, hit, hit_lately, interesting, dangerous, corpse, busy, drags, scans;
+    bool controlled, enemy, actor, hides, afraid, hit, hit_lately, interesting, dangerous, corpse, busy, drags;
     bool begins; // the state asked for can begin
     bool done; // the state that ran last is complete
     u32 last; // the state that ran last
@@ -53,7 +53,6 @@ struct Mind final : Skills::Chooser
         case Word::corpse: return facts.corpse;
         case Word::busy: return facts.busy;
         case Word::drags: return facts.drags;
-        case Word::scans: return facts.scans;
         default: CHECK(!"a word no species asks for at its root"); return false;
         }
     }
@@ -61,17 +60,17 @@ struct Mind final : Skills::Chooser
     bool done() override { return facts.done; }
 };
 
-Skills::Choice choice_of(BrainRows::Rows rows)
+Skills::Table table_of(BrainRows::Rows rows)
 {
-    Skills::Choice choice;
+    Skills::Table table;
     for (const Skills::Row& row : rows)
     {
         Skills::Skill skill;
         xr_string mistake;
         CHECK(Skills::read(row, skill, mistake), "%s = %s: %s", row.name, row.words, mistake.c_str());
-        choice.put(std::move(skill));
+        table.put(std::move(skill));
     }
-    return choice;
+    return table;
 }
 
 bool goes_on(const Facts& f, u32 state) { return f.last == state ? !f.done : f.begins; }
@@ -158,7 +157,7 @@ u32 burer(const Facts& f)
         return eStateHitted;
     if (const auto heard = hears(f, true))
         return *heard;
-    return f.scans ? u32(eStateBurerScanning) : eats_or_rests(f);
+    return eats_or_rests(f);
 }
 
 u32 zombie(const Facts& f)
@@ -204,15 +203,16 @@ u32 dog(const Facts& f)
 
 void compare(pcstr species, BrainRows::Rows rows, u32 (*rules)(const Facts&))
 {
-    Skills::Choice choice = choice_of(rows);
+    const Skills::Table table = table_of(rows);
+    Skills::Choice choice(table);
     u32 wrong = 0;
     for (const u32 last : {nothing, u32(eStateRest), u32(eStateEat), u32(eStateVampire_Execute)})
     {
-        for (u32 bits = 0; bits < 1u << 15; ++bits)
+        for (u32 bits = 0; bits < 1u << 14; ++bits)
         {
             const auto bit = [bits](u32 i) { return (bits >> i & 1) != 0; };
             const Facts facts{bit(0), bit(1), bit(2), bit(3), bit(4), bit(5), bit(6), bit(7), bit(8), bit(9), bit(10),
-                bit(11), bit(12), bit(13), bit(14), last};
+                bit(11), bit(12), bit(13), last};
             Mind mind(facts);
             const Skills::Skill* const skill = choice.choose(mind, last, 1000);
             const u32 state = skill ? skill->state : nothing;
@@ -299,6 +299,7 @@ TEST(brains, attack_chooses_by_its_rules)
     static constexpr Word words[] = {
         Word::enemy_unseen, Word::enemy_is_actor, Word::despondent, Word::attacks_on_move, Word::runs_attack};
 
+    const Skills::Table table = table_of(BrainRows::attack);
     u32 wrong = 0;
     for (const u32 last : {nothing, u32(eStateAttack_MoveToHomePoint), u32(eStateAttack_Steal), u32(eStateAttackCamp),
              u32(eStateAttack_FindEnemy), u32(eStateAttack_RunAway), u32(eStateAttack_RunAttack),
@@ -343,7 +344,7 @@ TEST(brains, attack_chooses_by_its_rules)
                 return on(eStateAttack_Melee) ? eStateAttack_Melee : eStateAttack_Run;
             };
 
-            Skills::Choice choice = choice_of(BrainRows::attack);
+            Skills::Choice choice(table);
             const Skills::Skill* const skill = choice.choose(mind, last, 100000);
             if ((!skill || skill->state != rules()) && !wrong++)
                 tests::fail(__FILE__, __LINE__, "attack", "facts %x after %s: %s instead of %s", bits, state_name(last),
@@ -361,7 +362,8 @@ TEST(brains, rest_chooses_by_its_rules)
     u32 wrong = 0;
     for (const bool flies : {false, true})
     {
-        Skills::Choice choice = choice_of(flies ? BrainRows::poltergeist_rest : BrainRows::rest);
+        const Skills::Table table = table_of(flies ? BrainRows::poltergeist_rest : BrainRows::rest);
+        Skills::Choice choice(table);
         for (const u32 last : {nothing, states[0], states[1], states[2], u32(eStateRest_Idle)})
         {
             for (u32 bits = 0; bits < 1u << 7; ++bits)
@@ -402,7 +404,8 @@ TEST(brains, rest_chooses_by_its_rules)
 TEST(brains, a_skill_rests_when_it_is_done)
 {
     const Skills::Row rows[] = {{"flee", "10, Panic, until_done, enemy, rested:10000"}, {"rest", "0, Rest"}};
-    Skills::Choice choice = choice_of(rows);
+    const Skills::Table table = table_of(rows);
+    Skills::Choice choice(table), other(table);
     Below mind;
     mind.true_words.insert(Word::enemy);
     mind.begins.insert(eStatePanic);
@@ -419,6 +422,8 @@ TEST(brains, a_skill_rests_when_it_is_done)
     mind.complete = true;
     CHECK(chosen(eStatePanic, 3000) == eStateRest);
     CHECK(chosen(eStateRest, 13000) == eStateRest);
+    const Skills::Skill* const others = other.choose(mind, eStateRest, 13000);
+    CHECK(others && others->state == eStatePanic, "who shares the skills does not share the rest");
     CHECK(chosen(eStateRest, 13001) == eStatePanic);
 
     CHECK(chosen(eStatePanic, 14000) == eStateRest);
@@ -428,8 +433,8 @@ TEST(brains, a_skill_rests_when_it_is_done)
 
 TEST(brains, rows_lie_over_rows)
 {
-    Skills::Choice choice = choice_of(BrainRows::boar);
-    const size_t count = choice.skills().size();
+    Skills::Table table = table_of(BrainRows::boar);
+    const size_t count = table.items().size();
 
     Skills::Skill skill;
     xr_string mistake;
@@ -440,22 +445,22 @@ TEST(brains, rows_lie_over_rows)
     Skills::Skill same;
     CHECK(Skills::read({"panic", "650,Panic,enemy,health_below:0.25,!controlled"}, same, mistake));
     CHECK(same.priority == skill.priority && same.state == skill.state && same.always.size() == 3);
-    choice.put(std::move(skill));
-    CHECK(choice.skills().size() == count);
+    table.put(std::move(skill));
+    CHECK(table.items().size() == count);
 
     // In the place its priority gives it, behind the attack.
     size_t panic = 0, attack = 0;
-    for (size_t i = 0; i < choice.skills().size(); ++i)
+    for (size_t i = 0; i < table.items().size(); ++i)
     {
-        if (!xr_strcmp(choice.skills()[i].name, "panic"))
+        if (!xr_strcmp(table.items()[i].name, "panic"))
             panic = i;
-        if (!xr_strcmp(choice.skills()[i].name, "attack"))
+        if (!xr_strcmp(table.items()[i].name, "attack"))
             attack = i;
     }
     CHECK(panic == attack + 1);
 
-    choice.remove("panic");
-    CHECK(choice.skills().size() == count - 1);
+    table.remove("panic");
+    CHECK(table.items().size() == count - 1);
 }
 
 TEST(brains, a_wrong_row_says_what_is_wrong)

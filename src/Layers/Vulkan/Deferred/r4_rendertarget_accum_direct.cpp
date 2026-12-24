@@ -70,7 +70,7 @@ struct CascadeSeam
 static void da_set_sun_blend(CBackend& cmd_list, u32 sub_phase, const CascadeSeam& seam, const Fmatrix& texel_adjust)
 {
     const bool next = seam.on && sub_phase != SE_SUN_FAR, prev = seam.on && sub_phase != SE_SUN_NEAR;
-    const auto map = [&](pcstr name, u32 cascade) {
+    const auto map = [&](ConstantName name, u32 cascade) {
         Fmatrix xf, m;
         xf.mul(texel_adjust, RImplementation.r_sun.m_sun_cascades[cascade].xform);
         m.mul(xf, Device.mInvView);

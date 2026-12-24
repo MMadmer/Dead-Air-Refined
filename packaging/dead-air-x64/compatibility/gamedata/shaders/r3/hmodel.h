@@ -18,7 +18,7 @@ TextureCube		sky_s0;
 TextureCube		sky_s1;
 
 uniform float4	env_color;        // color.w  = lerp factor
-uniform float3x4	m_v2w;
+static const float3x4 m_v2w = da_view.m_v2w;
 
 // DOOM's analytic environment BRDF of the last hmodel_parts, spec_e = A (1 - f0) + B f0: combine_1.ps takes it per
 // channel for a metal's coloured f0 (da_pbr.h).

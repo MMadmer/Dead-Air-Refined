@@ -9,7 +9,7 @@
 #include "xrCore/Animation/Motion.hpp"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "xrCore/FMesh.hpp"
-#include "xrCore/PostProcess/PostProcess.hpp"
+#include "xrCore/Animation/PostProcess.hpp"
 
 namespace
 {

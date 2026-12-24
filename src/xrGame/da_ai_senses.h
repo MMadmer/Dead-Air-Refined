@@ -278,10 +278,9 @@ inline u32 ray_flags() { return feature(Feature::full_los) ? u32(CDB::OPT_FULL_T
 // CObjectSpace::RayPick with ray_flags(), for an existing ray.
 bool ray_pick(const Fvector& start, const Fvector& dir, float range, collide::rq_target target,
     collide::rq_result& result, IGameObject* ignore);
-// Full-test ray under the ray budget; false when blocked or when the budget defers it. vis receives the vision
-// transparency product along the ray (0 = blocked or deferred).
-bool los(const Fvector& from, const Fvector& to, const IGameObject* ignore, float* vis = nullptr);
-// The vision transparency product of the same ray outside the budget (Lua level.ai_line_vis): a line is clear above
+// Whether an eye would see through the level along the line, under the ray budget: false too when the budget defers it.
+bool los(const Fvector& from, const Fvector& to);
+// The share of the light an eye would get along the same line, outside the budget (Lua level.ai_line_vis); 0 for less than
 // [ai_awareness] opaque_below.
 float line_vis(const Fvector& from, const Fvector& to);
 

@@ -35,9 +35,6 @@ class CGameFont;
 class CUIXmlInitBase
 {
 public:
-    CUIXmlInitBase();
-    virtual ~CUIXmlInitBase() = default;
-
     static bool InitWindow(CUIXml& xml_doc, pcstr path, int index, CUIWindow* pWnd, bool fatal = true);
     static bool InitFrameWindow(CUIXml& xml_doc, pcstr path, int index, CUIFrameWindow* pWnd, bool fatal = true);
     static bool InitFrameLine(CUIXml& xml_doc, pcstr path, int index, CUIFrameLineWnd* pWnd, bool fatal = true);

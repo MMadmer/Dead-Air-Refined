@@ -21,8 +21,6 @@ VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
 template <class F>
 void DeferAction(Device* device, F&& action)
 {
-    // Resource storage and views: what a descriptor set names.
-    device->DescriptorTargetGone();
     device->releaser.Defer(std::function<void()>(std::forward<F>(action)));
 }
 
@@ -214,7 +212,6 @@ void ReleaseResourceStorage(Device* device, Resource& r)
     const VkBuffer linear = r.linear;
     const Allocation memory = r.memory;
     const Allocation linearMemory = r.linearMemory;
-    const bool ownsImage = image != VK_NULL_HANDLE;
     if (r.counted)
         device->Uncounted(r);
     const VkImageView rateView = r.rateView;
@@ -225,19 +222,14 @@ void ReleaseResourceStorage(Device* device, Resource& r)
     r.linear = VK_NULL_HANDLE;
     r.memory = {};
     r.linearMemory = {};
-    if (!ownsImage && !buffer && !linear && !memory.Valid() && !linearMemory.Valid() && !rateView && !nativeView)
+    if (!image && !buffer && !linear && !memory.Valid() && !linearMemory.Valid() && !rateView && !nativeView)
         return;
-    DeferAction(device, [device, image, buffer, linear, memory, linearMemory, ownsImage, rateView, nativeView] {
-        if (rateView)
-            g_vk.vkDestroyImageView(device->vk, rateView, nullptr);
-        if (nativeView)
-            g_vk.vkDestroyImageView(device->vk, nativeView, nullptr);
-        if (ownsImage)
-            g_vk.vkDestroyImage(device->vk, image, nullptr);
-        if (buffer)
-            g_vk.vkDestroyBuffer(device->vk, buffer, nullptr);
-        if (linear)
-            g_vk.vkDestroyBuffer(device->vk, linear, nullptr);
+    DeferAction(device, [device, image, buffer, linear, memory, linearMemory, rateView, nativeView] {
+        device->DestroyLate(rateView);
+        device->DestroyLate(nativeView);
+        device->DestroyLate(image);
+        device->DestroyLate(buffer);
+        device->DestroyLate(linear);
         device->memory.Free(memory);
         device->memory.Free(linearMemory);
     });
@@ -249,8 +241,6 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
     if (!desc.ByteWidth)
         return E_INVALIDARG;
     if (desc.Usage == gvk::USAGE_IMMUTABLE && (!data || !data->pSysMem))
-        return E_INVALIDARG;
-    if ((desc.BindFlags & gvk::BIND_CONSTANT_BUFFER) && desc.ByteWidth > gvk::REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16)
         return E_INVALIDARG;
     if (desc.BindFlags & gvk::BIND_STREAM_OUTPUT)
     {
@@ -266,19 +256,10 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
         desc.MiscFlags);
     b->byteWidth = desc.ByteWidth;
 
-    // Dynamic buffers live in upload memory, version by version; so do constant buffers the engine updates
-    // with UpdateSubresource (no copy, no split of the rendering).
-    b->renamed = desc.Usage == gvk::USAGE_DEFAULT && desc.BindFlags == gvk::BIND_CONSTANT_BUFFER;
-    if (desc.Usage == gvk::USAGE_DYNAMIC || b->renamed)
+    // Dynamic buffers live in upload memory, version by version.
+    if (desc.Usage == gvk::USAGE_DYNAMIC)
     {
-        if (b->renamed)
-            b->shadow.assign(desc.ByteWidth, 0);
         if (data && data->pSysMem)
-        {
-            if (b->renamed)
-                std::memcpy(b->shadow.data(), data->pSysMem, desc.ByteWidth);
-        }
-        if ((data && data->pSysMem) || b->renamed)
         {
             UploadAlloc alloc{};
             if (!device->creationHeap || !device->creationHeap->Allocate(desc.ByteWidth, alloc, nullptr))
@@ -286,7 +267,7 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
                 b->Release();
                 return E_OUTOFMEMORY;
             }
-            std::memcpy(alloc.cpu, b->renamed ? b->shadow.data() : data->pSysMem, desc.ByteWidth);
+            std::memcpy(alloc.cpu, data->pSysMem, desc.ByteWidth);
             b->current.alloc = alloc;
             b->current.heap = device->creationHeap;
             b->current.version = 1;
@@ -303,8 +284,6 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
         info.usage |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     if (desc.BindFlags & gvk::BIND_INDEX_BUFFER)
         info.usage |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
-    if (desc.BindFlags & gvk::BIND_CONSTANT_BUFFER)
-        info.usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
     if (desc.BindFlags & gvk::BIND_SHADER_RESOURCE)
         info.usage |= VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
     if (desc.BindFlags & gvk::BIND_UNORDERED_ACCESS)
@@ -985,11 +964,9 @@ void View::ReleaseViews(Device* device)
     {
         DeferAction(device, [device, views = std::move(views), texel, counterBuffer, counterAlloc] {
             for (VkImageView v : views)
-                g_vk.vkDestroyImageView(device->vk, v, nullptr);
-            if (texel)
-                g_vk.vkDestroyBufferView(device->vk, texel, nullptr);
-            if (counterBuffer)
-                g_vk.vkDestroyBuffer(device->vk, counterBuffer, nullptr);
+                device->DestroyLate(v);
+            device->DestroyLate(texel);
+            device->DestroyLate(counterBuffer);
             device->memory.Free(counterAlloc);
         });
     }
@@ -1626,31 +1603,10 @@ void UnorderedAccessView::Destroy()
 
 Shader::~Shader() = default;
 
-void Shader::ReleaseObjects(Device* device)
-{
-    const VkShaderModule m = module;
-    const VkPipeline p = computePipeline;
-    module = VK_NULL_HANDLE;
-    computePipeline = VK_NULL_HANDLE;
-    // Graphics pipelines built from this shader stay in the pipeline cache until the device goes (other
-    // shader objects with the same code reuse them); the module itself is only needed at creation.
-    device->pipelines.Forget(this);
-    if (m || p)
-    {
-        device->releaser.Defer([device, m, p] {
-            if (m)
-                g_vk.vkDestroyShaderModule(device->vk, m, nullptr);
-            if (p)
-                g_vk.vkDestroyPipeline(device->vk, p, nullptr);
-        });
-    }
-}
-
 template <class Iface, Stage S>
 void ShaderObject<Iface, S>::Destroy()
 {
     WithdrawShader(this);
-    ReleaseObjects(DeviceChild<Iface>::m_device);
     delete this;
 }
 
@@ -1661,20 +1617,40 @@ template class ShaderObject<gvk::GeometryShader, Stage::GS>;
 template class ShaderObject<gvk::PixelShader, Stage::PS>;
 template class ShaderObject<gvk::ComputeShader, Stage::CS>;
 
-Shader* Shader::From(gvk::DeviceChild* shader, Stage stage)
+bool Program::Make(const gvk::ProgramDesc& desc)
 {
-    if (!shader)
-        return nullptr;
-    switch (stage)
-    {
-    case Stage::VS: return static_cast<VertexShader*>(static_cast<gvk::VertexShader*>(shader));
-    case Stage::HS: return static_cast<HullShader*>(static_cast<gvk::HullShader*>(shader));
-    case Stage::DS: return static_cast<DomainShader*>(static_cast<gvk::DomainShader*>(shader));
-    case Stage::GS: return static_cast<GeometryShader*>(static_cast<gvk::GeometryShader*>(shader));
-    case Stage::PS: return static_cast<PixelShader*>(static_cast<gvk::PixelShader*>(shader));
-    case Stage::CS: return static_cast<ComputeShader*>(static_cast<gvk::ComputeShader*>(shader));
-    default: return nullptr;
-    }
+    if (!desc.vs)
+        return false;
+    m_desc = desc;
+    const auto hold = [](gvk::DeviceChild* shader) {
+        if (shader)
+            shader->AddRef();
+    };
+    hold(desc.vs);
+    hold(desc.ps);
+    hold(desc.gs);
+    hold(desc.hs);
+    hold(desc.ds);
+    m_stages.vs = static_cast<VertexShader*>(desc.vs);
+    m_stages.ps = static_cast<PixelShader*>(desc.ps);
+    m_stages.gs = static_cast<GeometryShader*>(desc.gs);
+    m_stages.hs = static_cast<HullShader*>(desc.hs);
+    m_stages.ds = static_cast<DomainShader*>(desc.ds);
+    return m_stages.Resolve(m_device->layouts);
+}
+
+void Program::Destroy()
+{
+    const auto release = [](gvk::DeviceChild* shader) {
+        if (shader)
+            shader->Release();
+    };
+    release(m_desc.vs);
+    release(m_desc.ps);
+    release(m_desc.gs);
+    release(m_desc.hs);
+    release(m_desc.ds);
+    delete this;
 }
 
 VkShaderStageFlagBits VkStageOf(Stage stage)
@@ -1778,6 +1754,8 @@ void CommandList::Destroy()
         buffers.clear();
     }
     DropListVersions(renames, retired);
+    if (holdsFrame)
+        m_device->LetFrameGo();
     // Its staging copies never ran: the references taken when they were recorded go too.
     ReleaseStagingReferences(pendingReadback);
     for (Query* q : endedQueries)

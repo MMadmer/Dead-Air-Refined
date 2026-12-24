@@ -55,15 +55,15 @@ bool CWeaponMagazined::ReadSounds(const std::span<const SoundLine> lines, const 
         if (test || (!here && (!own || line.optional)))
             continue;
 
-        const int type = line.noise | m_sound_kind;
+        const HudSoundUse use(line.noise | m_sound_kind, line.shot ? shot_rule() : line.rule);
         if (line.layered)
-            m_layered_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, type);
+            m_layered_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, use);
         else
-            m_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, type);
-        // An upgrade's shot is of the weapon's kind unless it names one.
-        if (line.loud)
+            m_sounds.LoadSound(section.c_str(), line.key, line.alias, line.exclusive, use);
+        // An upgrade's shot is heard with what the weapon's is unless it names something else.
+        if (line.shot)
             m_layered_sounds.LoadAround(pSettings, section.c_str(), line.key, line.alias,
-                pSettings->read_if_exists<pcstr>(m_weapon_def->section, "snd_shoot_layers", shot_kind()));
+                pSettings->read_if_exists<pcstr>(m_weapon_def->section, "snd_shoot_layers", nullptr));
     }
     return names;
 }
@@ -71,20 +71,29 @@ bool CWeaponMagazined::ReadSounds(const std::span<const SoundLine> lines, const 
 bool CWeaponMagazined::TakeSounds(const shared_str& section, const bool test)
 {
     static constexpr SoundLine lines[] = {
-        {"snd_draw", "sndShow", SOUND_TYPE_ITEM_TAKING},
-        {"snd_holster", "sndHide", SOUND_TYPE_ITEM_HIDING},
+        {"snd_draw", "sndShow", SOUND_TYPE_ITEM_TAKING, "draw"},
+        {"snd_holster", "sndHide", SOUND_TYPE_ITEM_HIDING, "holster"},
         {.key = "snd_shoot", .alias = "sndShot", .noise = SOUND_TYPE_WEAPON_SHOOTING, .exclusive = false, .layered = true,
-            .loud = true},
-        {"snd_empty", "sndEmptyClick", SOUND_TYPE_WEAPON_EMPTY_CLICKING},
-        {"snd_reload", "sndReload", SOUND_TYPE_WEAPON_RECHARGING},
-        {.key = "snd_pump", .alias = "sndPump", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true, .exclusive = false},
-        {.key = "snd_fire_mode", .alias = "sndFireMode", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true},
-        {.key = "snd_reload_empty", .alias = "sndReloadEmpty", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true},
-        {.key = "snd_reload_misfire", .alias = "sndReloadMisfire", .noise = SOUND_TYPE_WEAPON_RECHARGING, .optional = true},
-        {.key = "snd_silncer_shot", .alias = "sndSilencerShot", .noise = SOUND_TYPE_WEAPON_SHOOTING, .optional = true,
-            .exclusive = false, .layered = true},
+            .shot = true},
+        {"snd_empty", "sndEmptyClick", SOUND_TYPE_WEAPON_EMPTY_CLICKING, "click"},
+        {"snd_reload", "sndReload", SOUND_TYPE_WEAPON_RECHARGING, "reload"},
+        {.key = "snd_pump", .alias = "sndPump", .noise = SOUND_TYPE_WEAPON_RECHARGING, .rule = "reload", .optional = true,
+            .exclusive = false},
+        {.key = "snd_fire_mode", .alias = "sndFireMode", .noise = SOUND_TYPE_WEAPON_RECHARGING, .rule = "handling",
+            .optional = true},
+        {.key = "snd_reload_empty", .alias = "sndReloadEmpty", .noise = SOUND_TYPE_WEAPON_RECHARGING, .rule = "reload",
+            .optional = true},
+        {.key = "snd_reload_misfire", .alias = "sndReloadMisfire", .noise = SOUND_TYPE_WEAPON_RECHARGING,
+            .rule = "reload", .optional = true},
+        {.key = "snd_silncer_shot", .alias = "sndSilencerShot", .noise = SOUND_TYPE_WEAPON_SHOOTING,
+            .rule = "shot_suppressed", .optional = true, .exclusive = false, .layered = true},
     };
     return ReadSounds(lines, section, test);
+}
+
+pcstr CWeaponMagazined::shot_rule() const
+{
+    return m_weapon_def->fit.silencer.status == ALife::eAddonPermanent ? "shot_suppressed" : "shot";
 }
 
 void CWeaponMagazined::Load(LPCSTR section)
@@ -181,7 +190,7 @@ bool CWeaponMagazined::TryReload()
                 listener(lua_game_object(), AC);
         }
 
-        m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[m_ammoType]);
+        CWeaponAmmo* ammo = GetAmmoForReload(m_ammoTypes[m_ammoType]);
 
         if (IsMisfire() && iAmmoElapsed)
         {
@@ -190,7 +199,7 @@ bool CWeaponMagazined::TryReload()
             return true;
         }
 
-        if (m_pCurrentAmmo || unlimited_ammo())
+        if (ammo || unlimited_ammo())
         {
             SetPending(true);
             SwitchState(eReload);
@@ -199,8 +208,8 @@ bool CWeaponMagazined::TryReload()
         else
             for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
             {
-                m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[i]);
-                if (m_pCurrentAmmo)
+                ammo = GetAmmoForReload(m_ammoTypes[i]);
+                if (ammo)
                 {
                     m_set_next_ammoType_on_reload = i;
                     SetPending(true);
@@ -344,11 +353,6 @@ void CWeaponMagazined::ReloadMagazine()
         return;
     }
 
-    if (!m_ammo_type_locked)
-    {
-        m_pCurrentAmmo = nullptr;
-    }
-
     if (!m_pInventory)
         return;
 
@@ -358,6 +362,7 @@ void CWeaponMagazined::ReloadMagazine()
         m_set_next_ammoType_on_reload = undefined_ammo_type;
     }
 
+    CWeaponAmmo* ammo = nullptr;
     if (!unlimited_ammo())
     {
         if (m_ammoTypes.size() <= m_ammoType)
@@ -369,15 +374,15 @@ void CWeaponMagazined::ReloadMagazine()
             return;
 
         //попытаться найти в инвентаре патроны текущего типа
-        m_pCurrentAmmo = GetAmmoForReload(tmp_sect_name);
+        ammo = GetAmmoForReload(tmp_sect_name);
 
-        if (!m_pCurrentAmmo && !m_ammo_type_locked)
+        if (!ammo && !m_ammo_type_locked)
         {
             for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
             {
                 //проверить патроны всех подходящих типов
-                m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[i]);
-                if (m_pCurrentAmmo)
+                ammo = GetAmmoForReload(m_ammoTypes[i]);
+                if (ammo)
                 {
                     m_ammoType = i;
                     break;
@@ -387,7 +392,7 @@ void CWeaponMagazined::ReloadMagazine()
     }
 
     //нет патронов для перезарядки
-    if (!m_pCurrentAmmo && !unlimited_ammo())
+    if (!ammo && !unlimited_ammo())
         return;
 
     u32 condition_type = GetConditionType() & ~eWeaponConditionMagazineRemoved;
@@ -397,7 +402,7 @@ void CWeaponMagazined::ReloadMagazine()
 
     //разрядить магазин, если загружаем патронами другого типа
     if (!m_ammo_type_locked && !m_magazine.empty() &&
-        (!m_pCurrentAmmo || xr_strcmp(m_pCurrentAmmo->cNameSect(), m_magazine.back().m_ammoSect.c_str())))
+        (!ammo || xr_strcmp(ammo->cNameSect(), m_magazine.back().m_ammoSect.c_str())))
         UnloadMagazine();
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
@@ -409,7 +414,7 @@ void CWeaponMagazined::ReloadMagazine()
     {
         if (!unlimited_ammo())
         {
-            if (!m_pCurrentAmmo->Get(l_cartridge))
+            if (!ammo->Get(l_cartridge))
                 break;
         }
         ++iAmmoElapsed;
@@ -422,8 +427,8 @@ void CWeaponMagazined::ReloadMagazine()
     SetConditionType(GetConditionType() & ~eWeaponConditionMagazineRemoved);
 
     //выкинуть коробку патронов, если она пустая
-    if (m_pCurrentAmmo && !m_pCurrentAmmo->m_boxCurr)
-        m_pCurrentAmmo->SetDropManual(true);
+    if (ammo && !ammo->m_boxCurr)
+        ammo->SetDropManual(true);
 
     if (GetAmmoMagSize() > iAmmoElapsed)
     {
@@ -494,7 +499,7 @@ void CWeaponMagazined::UpdateCL()
         }
     }
 
-    m_sounds.SetPosition(get_LastFP());
+    follow_hands();
 }
 
 float CWeaponMagazined::IntervalAfterShot()

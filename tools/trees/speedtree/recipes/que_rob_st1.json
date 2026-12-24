@@ -7,7 +7,7 @@
  },
  "materials": {
   "Bark": {
-   "from": "C:/Program Files/SpeedTree/SpeedTree Modeler v10.2.0/samples/Games/Broadleaf/Oak_English_Cluster_Leaf.spm::Oak_bark",
+   "from": "{speedtree}/samples/Games/Broadleaf/Oak_English_Cluster_Leaf.spm::Oak_bark",
    "SeasonCurve": [
     [
      0,
@@ -26,7 +26,7 @@
    }
   },
   "Leaf": {
-   "from": "C:/Program Files/SpeedTree/SpeedTree Modeler v10.2.0/samples/Games/Broadleaf/Oak_English_Cluster_Leaf.spm::Front_01_Summer",
+   "from": "{speedtree}/samples/Games/Broadleaf/Oak_English_Cluster_Leaf.spm::Front_01_Summer",
    "SeasonCurve": [
     [
      0,

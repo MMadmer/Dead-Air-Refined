@@ -53,40 +53,6 @@ void xrServer::BringOnline(CSE_Abstract& entity)
     Announce(entity, false);
 }
 
-void xrServer::Perform_reject(CSE_Abstract* what, CSE_Abstract* from)
-{
-    R_ASSERT(what && from);
-    R_ASSERT(what->ID_Parent == from->ID);
-
-    if (Reject(from->ID, what->ID))
-        Tell(GameEvent{ GE_OWNERSHIP_REJECT, from->ID, GameEvent::Release{ what->ID, true } });
-}
-
-void xrServer::Perform_destroy(CSE_Abstract* object)
-{
-    R_ASSERT(object);
-    R_ASSERT(object->ID_Parent == 0xffff);
-
-    while (!object->children.empty())
-    {
-        CSE_Abstract* child = ID_to_entity(object->children.back());
-        if (!child)
-        {
-            Msg("! [%s] lists a child [%d] that does not exist, skipped", object->name_replace(), object->children.back());
-            object->children.pop_back();
-            continue;
-        }
-        Perform_reject(child, object);
-        Perform_destroy(child);
-    }
-
-    const u16 object_id = object->ID;
-    const bool has_object = !object->spawn_ticket;
-    entity_Destroy(object);
-    if (has_object)
-        Tell(GameEvent{ GE_DESTROY, object_id });
-}
-
 void xrServer::SLS_Default()
 {
     if (game->has_simulator())
@@ -123,7 +89,7 @@ void xrServer::SLS_Clear()
             [](const auto& entry) { return entry.second->ID_Parent == 0xffff; });
         if (root != entities.end())
         {
-            Perform_destroy(root->second);
+            Destroy(*root->second, false);
             continue;
         }
 

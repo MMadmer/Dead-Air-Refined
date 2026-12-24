@@ -272,6 +272,8 @@ The full binary contract and evolution rules are described in
   add a number.
 - The order of the modules and the names that have one place are held by `tools/check/layers.py`; its list of
   debts only shrinks.
+- `python tools/check.py` passes before every commit: it runs the checks whose files changed
+  (`docs/dead-air/TESTING.md`). A new check is a section of `tools/check/checks.ini`, never a sentence in a document.
 
 ## 7. Optimization
 
@@ -310,10 +312,12 @@ The full binary contract and evolution rules are described in
 - The Release program is laid out by a profile of the game at work, `build\profile\xrEngine.pgd`, made anew before a
   release by `tools\build\train_profile.ps1` (a link with counters, two runs on the hidden desktop, the merge: about
   ten minutes; it needs the QA rig). Every Release link uses the profile that is there, and a tree without one links as
-  the compiler guesses it.
+  the compiler guesses it. The repository holds its hash, `tools\build\profile.txt`, and the packaging makes a release
+  with that profile alone.
 - For small local source edits default to the incremental build. A clean build
   is mandatory after changing CMake, the toolchain, dependencies, generated
   files, or on suspicion of stale artifacts.
+- `tools\build\toolset.txt` names the MSVC toolset, for this machine and for the runners; a new one is a change of its own.
 - After a clean or a successful incremental build, run another incremental
   build and confirm no work or errors remain.
 - Deploy the full list from
@@ -355,6 +359,8 @@ The full binary contract and evolution rules are described in
 
 ## 9. Runtime QA
 
+- The checks that start the game are run by `python tools/check.py --level game` or by name, one after another; what follows
+  is for them and for every other start.
 - Test the `xrEngine.exe` from the configured main game root, not a separate
   harness or a random binary copy.
 - A probe boots only a QA clone that nobody else launches. It rewrites that
@@ -493,8 +499,8 @@ The full binary contract and evolution rules are described in
   refuses a manifest that is missing or declares no bundles, and the installer
   script refuses to compile without one, because a Setup that installs no
   content is exactly the optional-content build section 4 forbids.
-- Before publishing verify a clean HEAD, the binary version, the package
-  contents, hashes, install/update, and save-file preservation. Install means
+- Before publishing verify a clean HEAD, `python tools/check.py --level full`, the checks of `--level game` whose part
+  changed, the binary version, the package contents, hashes, install/update, and save-file preservation. Install means
   `tools\qa\Test-InstallerContentFetch.ps1` and a silent `Setup.exe` over a
   pristine copy of the original game against the real host, followed by a
   boot to a level; a mock-driven pass alone is not an installer verdict.
@@ -588,7 +594,9 @@ drive. Do not install both. Existing saves are preserved.
   that means for a first-time installation is required.
 - `docs/dead-air` holds contracts (what a module, a save, a script or a player
   may rely on), how each subsystem is built (one document per subsystem, with
-  what was refused for it and why) and the release validation matrix.
+  what was refused for it and why), how a change is proved (`TESTING.md`) and the matrix of the checks, which is written by
+  `python tools/check.py --matrix` alone. What a run found or measured is told in the subsystem's document or in
+  `docs/dead-air/TEST_RECORD.md`.
 - Finished plans, temporary iteration reports, local absolute paths, old
   binary hashes, and already closed task lists do not remain working
   documentation. What was refused, and why, goes into the subsystem's document

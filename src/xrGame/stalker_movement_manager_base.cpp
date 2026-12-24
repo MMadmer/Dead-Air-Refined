@@ -56,8 +56,7 @@ public:
 }; // struct sight_manager_enable_guard
 
 stalker_movement_manager_base::stalker_movement_manager_base(CAI_Stalker* object)
-    : inherited(object), m_last_query_position({ flt_max, flt_max, flt_max }),
-      m_last_query_object_position({ flt_max, flt_max, flt_max }), m_last_query_distance(flt_max)
+    : inherited(object)
 {
     VERIFY(object);
     m_object = object;
@@ -623,42 +622,13 @@ void stalker_movement_manager_base::setup_speed_from_animation(const float& spee
 
 void stalker_movement_manager_base::on_build_path()
 {
-    m_last_query_object = nullptr;
-    m_last_query_position = Fvector().set(flt_max, flt_max, flt_max);
-    m_last_query_object_position = Fvector().set(flt_max, flt_max, flt_max);
-    m_last_query_result = false;
-    m_last_query_distance = flt_max;
+    m_object_on_the_way = false;
 }
 
 bool stalker_movement_manager_base::is_object_on_the_way(const CGameObject* object, const float& distance)
 {
     update_object_on_the_way(object, distance);
-
-    if (m_last_query_object != object)
-    {
-        update_object_on_the_way(object, distance);
-        return (m_last_query_result);
-    }
-
-    if (distance - EPS_L > m_last_query_distance)
-    {
-        update_object_on_the_way(object, distance);
-        return (m_last_query_result);
-    }
-
-    if (!m_last_query_position.similar(this->object().Position()))
-    {
-        update_object_on_the_way(object, distance);
-        return (m_last_query_result);
-    }
-
-    if (!m_last_query_object_position.similar(object->Position()))
-    {
-        update_object_on_the_way(object, distance);
-        return (m_last_query_result);
-    }
-
-    return (m_last_query_result);
+    return (m_object_on_the_way);
 }
 
 IC float distance_to_line(const Fvector& p0, const Fvector& p1, const Fvector& p2)
@@ -703,11 +673,7 @@ void stalker_movement_manager_base::update_object_on_the_way(const CGameObject* 
     if (detail().curr_travel_point_index() >= detail().path().size() - 1)
         return;
 
-    m_last_query_object = object;
-    m_last_query_position = this->object().Position();
-    m_last_query_object_position = object->Position();
-    m_last_query_result = false;
-    m_last_query_distance = distance;
+    m_object_on_the_way = false;
 
     Fvector position = object->Position();
     float current_distance = 0.f;
@@ -717,7 +683,7 @@ void stalker_movement_manager_base::update_object_on_the_way(const CGameObject* 
     {
         if (distance_to_line((*(I - 1)).position, (*I).position, position) < 1.f)
         {
-            m_last_query_result = true;
+            m_object_on_the_way = true;
             return;
         }
 
@@ -791,5 +757,3 @@ void stalker_movement_manager_base::set_level_dest_vertex(u32 const& level_verte
     inherited::set_level_dest_vertex(level_vertex_id);
     m_target.cover_id("");
 }
-
-void stalker_movement_manager_base::remove_links(IGameObject* object) { m_last_query_object = nullptr; }

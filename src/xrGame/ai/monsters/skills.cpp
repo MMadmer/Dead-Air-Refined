@@ -49,7 +49,6 @@ constexpr Known known_words[] = {
     {"busy", Word::busy},
     {"drags", Word::drags},
     {"hides", Word::hides},
-    {"scans", Word::scans},
     {"rest_ordered", Word::rest_ordered},
     {"follow_ordered", Word::follow_ordered},
     {"role", Word::role, Takes::name},
@@ -153,23 +152,21 @@ bool read(const Row& row, Skill& skill, xr_string& mistake)
     return true;
 }
 
-void Choice::forget()
-{
-    for (Skill& skill : m_skills.items())
-        skill.done_at = 0;
-}
+void Choice::forget() { std::ranges::fill(m_done_at, 0); }
 
 const Skill* Choice::choose(Chooser& chooser, u32 last, u32 now)
 {
-    for (Skill& skill : m_skills.items())
+    for (size_t i = 0; i < m_skills.size(); ++i)
     {
+        const Skill& skill = m_skills[i];
+        u32& done_at = m_done_at[i];
         const auto met = [&](const Condition& condition) {
             bool holds;
             switch (condition.word)
             {
             case Word::opening: holds = last == u32(-1); break;
             case Word::after: holds = last == condition.state; break;
-            case Word::rested: holds = !skill.done_at || skill.done_at + u32(condition.value) < now; break;
+            case Word::rested: holds = !done_at || done_at + u32(condition.value) < now; break;
             default: holds = chooser.holds(condition); break;
             }
             return holds == condition.wanted;
@@ -184,7 +181,7 @@ const Skill* Choice::choose(Chooser& chooser, u32 last, u32 now)
         {
             if (!chooser.done())
                 return &skill;
-            skill.done_at = now;
+            done_at = now;
         }
         else if (std::ranges::all_of(skill.to_begin, met) && chooser.can_begin(skill.state))
             return &skill;

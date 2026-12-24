@@ -19,7 +19,7 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "movement_manager.h"
 #include "location_manager.h"
-#include "xrServerEntities/ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "sound_player.h"
 #include "ai/monsters/rats/ai_rat_impl.h"
 #include "ai_space.h"
@@ -34,7 +34,7 @@
 
 using namespace RatSpace;
 
-CAI_Rat::CAI_Rat() : m_behaviour_manager(nullptr)
+CAI_Rat::CAI_Rat()
 {
     init();
 }
@@ -46,7 +46,6 @@ void CAI_Rat::init()
     m_hit_direction.set(0, 0, 1);
     m_hit_time = 0;
     m_tpCurrentGlobalAnimation.invalidate();
-    m_tpCurrentGlobalBlend = nullptr;
     m_bActionStarted = false;
     m_bFiring = false;
     m_previous_query_time = 0;

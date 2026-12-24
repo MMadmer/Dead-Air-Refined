@@ -134,7 +134,6 @@ protected:
     virtual void get_xform(Fmatrix& form) const { form.set(XFORM()); }
     virtual bool collide_fluids() const { return true; }
 public:
-    void NetRelcase(IPhysicsShellHolder* O) override {}
 
     CPHCharacterBase();
     ~CPHCharacterBase() override;

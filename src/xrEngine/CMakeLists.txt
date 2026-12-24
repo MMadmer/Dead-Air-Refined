@@ -321,6 +321,7 @@ target_sources_grouped(
     IGame_ObjectPool.h
     IGame_Persistent.cpp
     IGame_Persistent.h
+    FrameShare.h
     IdMarks.h
     ObjectRef.cpp
     ObjectRef.h
@@ -440,6 +441,8 @@ target_sources_grouped(
     FILES
     tntQAVI.cpp
     tntQAVI.h
+    VideoTexels.cpp
+    VideoTexels.h
     xrTheora_Stream.cpp
     xrTheora_Stream.h
     xrTheora_Surface.cpp

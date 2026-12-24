@@ -3,18 +3,17 @@
 #include "da_light_units.h"
 #include "da_bloom.h"
 
-// The bloom's bright pass at half the render size (da_bloom.h). The light is the exposed HDR of combine_1's second
-// target (rt_Generic) plus what the forward passes added to the scene after it (fire, muzzle flashes, glowing particles,
-// reflections): the finished scene against the opaque grab, both taken back through combine_1's tone curve. DOOM
-// Eternal's soft knee keeps what is bright, and its temporal stabilisation (the previous level reprojected and
-// clamped to this frame's neighbourhood) stops a glint that the jitter moves by a pixel from blinking the halo.
+// The bloom's bright pass at half the render size (da_bloom.h). Its light is the finished scene (rt_Generic_0): the
+// opaque one as da_scene_measured weighs it, through what the forward passes laid over it, plus what they added - fire,
+// muzzle flashes, glowing particles, reflections. DOOM Eternal's soft knee keeps what is bright, and its temporal
+// stabilisation (the previous level reprojected and clamped to this frame's neighbourhood) stops a glint that the jitter
+// moves by a pixel from blinking the halo.
 
-Texture2D s_scene;			// rt_Generic_0 with the forward passes
-Texture2D s_da_opaque;		// the scene as combine_1 left it
+Texture2D s_da_opaque;		// the scene as combine_1 left it, alpha: the share of the sky
 Texture2D s_bloom_hist;		// the previous frame's result
 Texture2D s_da_taa_velocity;	// NDC(current) - NDC(previous), y up
 
-// x, y: one source texel in uv; z: 1 when the opaque grab is this frame's; w: combine_1's white point.
+// x, y: one source texel in uv.
 uniform float4 da_bloom_src;
 // x: threshold, y: knee width, z: 1 when the history and the motion vectors are this frame's, w: render width.
 uniform float4 da_bloom_knee;
@@ -31,33 +30,13 @@ struct out_bloom
 	float4 hist : SV_Target1;
 };
 
-// combine_1's curve (common_functions.h tonemap), x (1 + x / W^2) / (1 + x), solved for x. The scene holds 1 at most,
-// where x is W.
-float3 da_bloom_uncurve(float3 t)
-{
-	const float w2 = da_bloom_src.w * da_bloom_src.w;
-	const float3 b = 1.0f - t;
-	return 0.5f * w2 * (sqrt(b * b + 4.0f * t / w2) - b);
-}
-
-// The light behind a toned colour. The curve runs on the luminance and keeps the hue, by the share of
-// da_tonemap_params.z; the grade is left as it is, because what the forward passes draw is mostly not graded.
-float3 da_bloom_untonemap(float3 t)
-{
-	const float l = dot(t, DA_LUMINANCE);
-	return lerp(da_bloom_uncurve(t), t * (da_bloom_uncurve(l.xxx).x / max(l, 1e-4f)), saturate(da_tonemap_params.z));
-}
-
 float3 da_bloom_light(float2 uv)
 {
-	float3 c = s_image.SampleLevel(smp_rtlinear, uv, 0).rgb * def_hdr;
-	[branch] if (da_bloom_src.z > 0.5f)
-	{
-		const float3 now = da_bloom_untonemap(s_scene.SampleLevel(smp_rtlinear, uv, 0).rgb);
-		const float3 before = da_bloom_untonemap(s_da_opaque.SampleLevel(smp_rtlinear, uv, 0).rgb);
-		c += max(now - before, 0.0f);
-	}
-	return c;
+	const float3 scene = s_image.SampleLevel(smp_rtlinear, uv, 0).rgb;
+	const float4 opaque = s_da_opaque.SampleLevel(smp_rtlinear, uv, 0);
+	// Smoke before a lamp takes its glow by as much as it takes its light.
+	const float3 left = min(scene / max(opaque.rgb, 1e-4f), 1.0f);
+	return min(da_scene_measured(opaque) * left + max(scene - opaque.rgb, 0.0f), def_hdr);
 }
 
 float3 da_bloom_knee_of(float3 c)

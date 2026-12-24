@@ -7,6 +7,8 @@
 
 #include "light_fixture.h"
 #include "physic_item.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrSound/SoundEvent.h"
 #include "xrPhysics/PHUpdateObject.h"
 
 class CRocketLauncher;
@@ -58,9 +60,6 @@ public:
     //	Rocket Properties
     //////////////////////////////////////////////////////////////////////////
 public:
-#ifdef DEBUG
-    CGameObject* owner() { return m_pOwner; }
-#endif
     virtual void StartEngine();
     virtual void StopEngine();
     virtual void UpdateEngine();
@@ -75,7 +74,7 @@ public:
 
 protected:
     //указатель на владельца RocketLauncher - который стреляет ракету
-    CGameObject* m_pOwner;
+    ObjectRef<CGameObject> m_pOwner;
 
     SRoketContact m_contact;
     //параметры которые задаются RocketLauncher-ом перед пуском
@@ -122,7 +121,8 @@ protected:
     LightFixture m_trail_light;
     Fcolor m_TrailLightColor;
     float m_fTrailLightRange;
-    ref_sound m_flyingSound;
+    SoundEvent m_flyingSound;
+    u32 m_flying_speed{ SoundEvent::NONE }, m_flying_load{ SoundEvent::NONE };
 
 protected:
     virtual void StartLights();
@@ -150,6 +150,8 @@ protected:
     virtual void StopEngineParticles();
     virtual void StartFlyParticles();
     virtual void StopFlyParticles();
+    // How fast it goes and whether its engine burns.
+    void TellFlyingSound();
 
     virtual void UpdateParticles();
 #ifdef DEBUG

@@ -9,7 +9,7 @@
 #include "xrEngine/ObjectRef.h"
 #include "Cartridge.h"
 #include "inventory_item.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "xrPhysics/DamageSource.h"
 #include "BlastWave.h"
 #include "ParticlesObject.h"

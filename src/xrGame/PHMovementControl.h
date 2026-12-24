@@ -5,6 +5,7 @@
 #include "xrPhysics/MovementBoxDynamicActivate.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/Environment.h"
+#include "xrEngine/ObjectRef.h"
 
 namespace ALife
 {
@@ -99,6 +100,7 @@ public:
     bool isOutBorder() { return in_dead_area_count > 0; }
     void setOutBorder() { in_dead_area_count = 1; }
 private:
+    void CapturedGone(IGameObject* object);
     void TraceBorder(const Fvector& previous_position);
     void CheckEnvironment(const Fvector& V);
     void UpdateWaterState();
@@ -106,6 +108,7 @@ private:
     CharacterType eCharacterType;
     CPHCharacter* m_character;
     IPHCapture* m_capture;
+    ObjectWatch m_captured; // what goes is let go of first
 
     float m_fGroundDelayFactor;
     BOOL bIsAffectedByGravity;
@@ -334,7 +337,6 @@ public:
     ~CPHMovementControl(void);
 
     CPHCharacter* character() { return m_character; };
-    void NetRelcase(IGameObject* O);
 
 private:
     void actor_calculate(Fvector& vAccel, const Fvector& camDir, float ang_speed, float jump, float dt, bool bLight);

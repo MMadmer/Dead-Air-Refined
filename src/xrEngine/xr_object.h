@@ -49,10 +49,9 @@ class CWeapon;
 class CExplosive;
 class CSpaceRestrictor;
 class CAttachableItem;
-class CHolderCustom;
 class CBaseMonster;
 class CShellLauncher; //--#SM+#--
-class CBlend;
+class BlendRef;
 struct SHit;
 class CScriptGameObject;
 class CAI_ObjectLocation;
@@ -201,7 +200,6 @@ public:
     virtual CExplosive* cast_explosive() = 0;
     virtual CSpaceRestrictor* cast_restrictor() = 0;
     virtual CAttachableItem* cast_attachable_item() = 0;
-    virtual CHolderCustom* cast_holder_custom() = 0;
     virtual CBaseMonster* cast_base_monster() = 0;
     virtual CShellLauncher* cast_shell_launcher() = 0; //--#SM+#--
     virtual bool feel_touch_on_contact(IGameObject* obj) = 0;
@@ -213,12 +211,6 @@ public:
     virtual void net_Export(NET_Packet& packet) = 0; // export to server
     virtual bool net_Spawn(CSE_Abstract* entity) = 0;
     virtual void net_Destroy() = 0;
-    // Told of every object that is about to go, while it is whole. What only remembers another object keeps an
-    // ObjectRef, and what has to react to the end of one keeps an ObjectWatch (ObjectRef.h): neither needs this.
-    virtual void net_Relcase(IGameObject* obj) = 0;
-    // Whether net_Relcase does anything. A class that overrides it answers true; who answers false is not told, nor
-    // asked again until CObjectList::o_listen.
-    virtual bool hears_farewells() = 0;
     virtual void save(NET_Packet& packet) = 0;
     virtual void load(IReader& reader) = 0;
     virtual void Hit(SHit* hit) = 0;
@@ -229,7 +221,7 @@ public:
     virtual bool NeedToDestroyObject() const = 0;
     virtual void DestroyObject() = 0;
     // animation_movement_controller
-    virtual void create_anim_mov_ctrl(CBlend* blend, Fmatrix* startPos, bool localAnimation) = 0;
+    virtual void create_anim_mov_ctrl(const BlendRef& blend, Fmatrix* startPos, bool localAnimation) = 0;
     virtual void destroy_anim_mov_ctrl() = 0;
     virtual void update_animation_movement_controller() = 0;
     virtual bool animation_movement_controlled() const = 0;

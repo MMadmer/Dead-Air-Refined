@@ -1,7 +1,9 @@
 #pragma hlsl 2021
 	Texture2D 			s_distort;
 
-uniform float4		screen_res;
+#include "shared\frame_constants.h"
+
+static const float4 screen_res = da_frame.screen_res;
 uniform float4 		e_barrier;	// x=norm(.8f), y=depth(.1f), z=clr
 uniform float4 		e_weights;	// x=norm, y=depth, z=clr
 uniform float4 		e_kernel;	// x=norm, y=depth, z=clr
@@ -27,24 +29,26 @@ uniform float4 		e_kernel;	// x=norm, y=depth, z=clr
 
 // Contrast-adaptive sharpening after the native temporal pass, the way DOOM Eternal sharpens its TAA (AMD's RCAS):
 // the cross of four neighbours lifts the pixel's detail by a negative lobe, limited so the result never leaves the
-// neighbourhood's range (no halo, no ringing) - smaller where the contrast already is. The frame here is before the
-// tone curve, so the range's ceiling is the neighbourhood's own peak, not 1. strength 0..1 of the largest lobe.
-float3 da_rcas(float2 uv, float3 c, float strength)
+// neighbourhood's range (no halo, no ringing) - smaller where the contrast already is. The frame here is linear light,
+// so it runs on the folded colours (da_tone.h), all of them under 1. strength 0..1 of the largest lobe.
+float3 da_rcas_tap(float2 uv) { return da_scene_fold(s_image.SampleLevel(smp_nofilter, uv, 0).rgb); }
+
+float3 da_rcas(float2 uv, float3 scene, float strength)
 {
 	const float2 step = screen_res.zw;
-	const float3 n = s_image.SampleLevel(smp_nofilter, uv + float2(0.0f, -step.y), 0).rgb;
-	const float3 s = s_image.SampleLevel(smp_nofilter, uv + float2(0.0f, step.y), 0).rgb;
-	const float3 w = s_image.SampleLevel(smp_nofilter, uv + float2(-step.x, 0.0f), 0).rgb;
-	const float3 e = s_image.SampleLevel(smp_nofilter, uv + float2(step.x, 0.0f), 0).rgb;
+	const float3 c = da_scene_fold(scene);
+	const float3 n = da_rcas_tap(uv + float2(0.0f, -step.y));
+	const float3 s = da_rcas_tap(uv + float2(0.0f, step.y));
+	const float3 w = da_rcas_tap(uv + float2(-step.x, 0.0f));
+	const float3 e = da_rcas_tap(uv + float2(step.x, 0.0f));
 	const float3 lo = min(c, min(min(n, s), min(w, e)));
 	const float3 hi = max(c, max(max(n, s), max(w, e)));
-	const float peak = max(max(hi.r, max(hi.g, hi.b)), 1.0f);
-	// The most negative lobe that keeps each channel above the low and below the ceiling.
+	// The most negative lobe that keeps each channel above the low and below 1.
 	const float3 to_lo = -lo / max(4.0f * hi, 1e-4f);
-	const float3 to_hi = (peak - hi) / min(4.0f * lo - 4.0f * peak, -1e-4f);
+	const float3 to_hi = (1.0f - hi) / min(4.0f * lo - 4.0f, -1e-4f);
 	const float3 lobes = max(to_lo, to_hi);
 	const float lobe = clamp(max(lobes.r, max(lobes.g, lobes.b)), -0.1875f, 0.0f) * strength;
-	return max((lobe * (n + s + w + e) + c) / (4.0f * lobe + 1.0f), 0.0f);
+	return da_scene_unfold(saturate((lobe * (n + s + w + e) + c) / (4.0f * lobe + 1.0f)));
 }
 
 #include "lumasharpen.h"
@@ -113,6 +117,7 @@ c2_out main( v2p_aa_AA I )
 
 	center = da_nv_uv(center);
 
+	// Linear light until da_display: everything that filters the scene mixes light, not a picture's codes.
 	float3 sceneColor = da_display_scene(s_image.Sample(smp_rtlinear, center).rgb);
 	sceneColor = da_mblur_gather( s_image, center, sceneColor, I.Tex0 * da_mblur_size.xy );
 	float3 img = sceneColor;
@@ -133,10 +138,11 @@ c2_out main( v2p_aa_AA I )
 		// The sun's net on the bed, before the column takes its toll of it - what water.ps
 		// does to the refracted background while the eye is still above the surface.
 		img *= lerp( 1.0f, da_uw_caustics_scene( float3( uw_ray, 1.0f ) * depth ), uw );
-		img = da_uw_medium( img, uw_dist, uw, uw_tier );
-		glow = da_uw_medium( glow, uw_dist, uw, uw_tier );
+		const float3 uw_scatter = da_uw_scatter( uw_dist, uw_tier );
+		img = da_uw_medium( img, da_scene_from_display( uw_scatter ), uw_dist, uw );
+		glow = da_uw_medium( glow, uw_scatter, uw_dist, uw );
 #ifdef USE_DISTORT
-		bloom.rgb = da_uw_medium( bloom.rgb, uw_dist, uw, uw_tier );
+		bloom.rgb = da_uw_medium( bloom.rgb, uw_scatter, uw_dist, uw );
 #endif
 		sceneColor = img;
 	}

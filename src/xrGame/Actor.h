@@ -1,7 +1,9 @@
 #pragma once
 
+#include "xrEngine/ObjectRef.h"
 #include "xrEngine/Feel_Touch.h"
 #include "xrEngine/Feel_Sound.h"
+#include "xrCore/AnyButLast.h"
 #include "xrEngine/IInputReceiver.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Actor_Flags.h"
@@ -32,7 +34,6 @@ struct InfoDefinition;
 struct GAME_NEWS_DATA;
 class CActorCondition;
 class CCustomOutfit;
-class CKnownContactsRegistryWrapper;
 class CEncyclopediaRegistryWrapper;
 class CGameTaskRegistryWrapper;
 class CGameNewsRegistryWrapper;
@@ -48,8 +49,6 @@ class CBlend;
 class CWeaponList;
 class CEffectorBobbing;
 class CDaScriptCamEffector;
-class CHolderCustom;
-class CCar;
 struct SShootingEffector;
 
 struct SActorAdrenalineSaveState
@@ -67,7 +66,6 @@ class CHudItem;
 class CArtefact;
 
 struct SActorMotions;
-struct SActorVehicleAnims;
 class CActorCondition;
 class SndShockEffector;
 class CActorFollowerMngr;
@@ -114,7 +112,6 @@ public:
     virtual CCharacterPhysicsSupport* character_physics_support() { return m_pPhysics_support; }
     virtual CCharacterPhysicsSupport* character_physics_support() const { return m_pPhysics_support; }
     virtual CPHDestroyable* ph_destroyable();
-    CHolderCustom* Holder() const { return m_holder; }
 public:
     virtual void Load(LPCSTR section);
 
@@ -254,6 +251,7 @@ protected:
     // media
     SndShockEffector* m_sndShockEffector;
     xr_vector<ref_sound> sndHit[ALife::eHitTypeMax];
+    AnyButLast m_hit_takes[ALife::eHitTypeMax];
     ref_sound sndDie[SND_DIE_COUNT];
 
     float m_fCamHeightFactor;
@@ -288,20 +286,27 @@ public:
     static void ForgetAdrenalineSaveState(const CSE_Abstract& serverObject);
     void ConsumeAdrenalineSaveState(u16 objectId);
 public:
-    void detach_Vehicle();
-    void lose_holder();
-    void steer_Vehicle(float angle);
-    void attach_Vehicle(CHolderCustom* vehicle);
-    bool use_HolderEx(CHolderCustom* object, bool bForce);
+    // A seat of an object (player/ActorSeat.cpp).
+    void sat_down(Seat& seat) override;
+    void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
+    void seat_view_changed(Seat& seat) override;
+    void seat_pose_changed(Seat& seat) override;
     virtual bool can_attach(const CInventoryItem* inventory_item) const;
 
 protected:
-    CHolderCustom* m_holder;
-    u16 m_holderID;
-    bool use_Holder(CHolderCustom* holder);
+    bool m_hands_taken{}; // the seat he is in leaves him no hand for a weapon
 
-    bool use_Vehicle(CHolderCustom* object);
-    void leave_vehicle(CCar* car);
+    // He asks for a seat of the object, or to be let out, looking where he looks.
+    void UseSeats(Parts::Seats& seats);
+    void LeaveSeat();
+    void FinishHandsState();
+    void TakeHands(bool take);
+    void LookFromSeat(Seat& seat, float fov);
+    void SitOnSaved(IGameObject* object);
+    [[nodiscard]] u16 SavedVehicle() const;
+    // Whether his body is drawn as others see it.
+    [[nodiscard]] bool IsBodySeen() const;
+
     void leave_holder();
     void ActorUse();
     void ActorCarry();
@@ -331,11 +336,9 @@ protected:
 
 public:
     SActorMotions* m_anims;
-    SActorVehicleAnims* m_vehicle_anims;
 
-    CBlend* m_current_legs_blend;
-    CBlend* m_current_torso_blend;
-    CBlend* m_current_jump_blend;
+    BlendRef m_current_legs_blend;
+    BlendRef m_current_torso_blend;
     MotionID m_current_legs;
     MotionID m_current_torso;
     MotionID m_current_head;
@@ -348,7 +351,6 @@ public:
     void RenewLookTurns(); // after whatever changes where the actor looks
 
     virtual const SRotation Orientation() const { return r_torso; };
-    void LookFromHolder(float yaw, float pitch);
     void g_SetAnimation(u32 mstate_rl);
     void g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso, MotionID& legs);
 
@@ -366,6 +368,7 @@ public:
     void see_through(const CCameraBase& camera);
     IC CCameraBase* cam_Active() { return cameras[cam_active]; }
     IC CCameraBase* cam_FirstEye() { return cameras[eacFirstEye]; }
+    IC CCameraBase* cam_LookAt() { return cameras[eacLookAt]; }
 
     // Script-owned camera (the ledge climb, scenes): the one there is, and the one there is or a new one.
     CDaScriptCamEffector* script_cam();
@@ -405,12 +408,13 @@ public:
     pcstr GetDefaultActionForObject() const { return m_sDefaultObjAction.c_str(); }
 
 protected:
-    CGameObject* m_pUsableObject;
+    // One object under several types: the Use key may come before the next look, and then all of them are empty if it
+    // is gone.
+    ObjectRef<CGameObject> m_pUsableObject;
     // Person we're looking at
-    CInventoryOwner* m_pPersonWeLookingAt;
-    CHolderCustom* m_pVehicleWeLookingAt;
-    CGameObject* m_pObjectWeLookingAt;
-    CInventoryBox* m_pInvBoxWeLookingAt;
+    ObjectRef<CInventoryOwner> m_pPersonWeLookingAt;
+    ObjectRef<CGameObject> m_pObjectWeLookingAt;
+    ObjectRef<CInventoryBox> m_pInvBoxWeLookingAt;
 
     // Tip for action for object we're looking at
     shared_str m_sDefaultObjAction;
@@ -653,7 +657,6 @@ public:
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Export(NET_Packet& P); // export to server
     virtual void net_Destroy();
-    virtual void net_Relcase(IGameObject* O); //
     virtual void on_requested_spawn(IGameObject* object);
     // object serialization
     virtual void save(NET_Packet& output_packet);
@@ -813,7 +816,7 @@ public:
     }
 
 private:
-    ALife::_OBJECT_ID m_holder_id;
+    ALife::_OBJECT_ID m_saved_vehicle;
 
 public:
     virtual bool register_schedule() const { return false; }

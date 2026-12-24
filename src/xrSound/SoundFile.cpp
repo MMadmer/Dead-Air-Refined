@@ -26,6 +26,8 @@ constexpr ov_callbacks CALLBACKS = {
     nullptr,
     [](void* source) -> long { return long(static_cast<IReader*>(source)->tell()); },
 };
+
+constexpr float AFTER_CUT = 64.f; // frames a recording comes in over behind what is cut of it, and goes out before
 } // namespace
 
 bool SoundFile::open(pcstr path)
@@ -63,6 +65,7 @@ void SoundFile::close()
         return;
     ov_clear(&m_vorbis);
     FS.r_close(m_reader);
+    m_cut = {};
 }
 
 std::span<const u8> SoundFile::comment() const
@@ -82,6 +85,8 @@ void SoundFile::seek(u32 frame)
 u32 SoundFile::read(float* samples, u32 count)
 {
     u32 done = 0;
+    float* const start = samples;
+    const u32 first = u32(std::max(ov_pcm_tell(&m_vorbis), ogg_int64_t(0)));
     // A file may go on as another stream of fewer channels: the last one it has stands for those it lacks.
     const auto present = [this] { return u32(std::max(ov_info(&m_vorbis, -1)->channels, 1)); };
     while (done < count)
@@ -96,8 +101,26 @@ u32 SoundFile::read(float* samples, u32 count)
         const u32 last = present() - 1;
         for (long i = 0; i < got; ++i)
             for (u32 channel = 0; channel < m_channels; ++channel)
-                *samples++ = std::clamp(channels[std::min(channel, last)][i], -1.f, 1.f);
+                *samples++ = channels[std::min(channel, last)][i];
         done += u32(got);
     }
+    if (m_cut != SoundCut())
+        silence_ends(start, first, done);
     return done;
+}
+
+void SoundFile::silence_ends(float* samples, u32 first, u32 count) const
+{
+    const auto scale = [&](u32 from, u32 until, auto&& share) {
+        for (u32 frame = std::max(from, first); frame < std::min(until, first + count); ++frame)
+            for (u32 channel = 0; channel < m_channels; ++channel)
+                samples[size_t(frame - first) * m_channels + channel] *= std::clamp(share(float(frame)), 0.f, 1.f);
+    };
+    if (m_cut.head)
+        scale(0, m_cut.head + u32(AFTER_CUT),
+            [head = float(m_cut.head)](float frame) { return (frame - head) / AFTER_CUT; });
+    if (m_cut.tail)
+        scale(m_frames - std::min(m_cut.tail + u32(AFTER_CUT), m_frames), m_frames,
+            [end = float(m_frames - std::min(u32(m_cut.tail), m_frames))](
+                float frame) { return (end - 1.f - frame) / AFTER_CUT; });
 }

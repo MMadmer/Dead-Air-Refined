@@ -5,6 +5,7 @@
 
 #include "SoundCache.h"
 #include "SoundDevice.h"
+#include "SoundMix.h"
 #include "SoundMusic.h"
 #include "SoundRender_Effects.h"
 
@@ -14,6 +15,7 @@
 
 #include <chrono>
 #include <limits>
+#include <optional>
 #include <thread>
 
 // The mixer's side of the sound engine, on a thread of its own: the device, the voices, their samples and streams, the
@@ -41,6 +43,7 @@ public:
         float busy{};  // milliseconds of the last tick
         float longest{}; // of a tick in the last second
         SoundCache::Counters cache;
+        SoundMix::Meters mix;
     };
 
     struct Report
@@ -49,6 +52,8 @@ public:
         Counters counters;
     };
 
+    // The table is read before the opening.
+    explicit SoundMixer(const SoundMixTable& table) : m_table(table) {}
     ~SoundMixer() { close(); }
 
     bool open(pcstr device, SoundDevice::Headphones headphones);
@@ -89,6 +94,8 @@ private:
         Resume,
     };
 
+    const SoundMixTable& m_table;
+    std::optional<SoundMix> m_mix;
     SoundDevice m_device;
     SoundEffects m_effects;
     Platform::Signal m_wake;
@@ -138,6 +145,7 @@ private:
 
     [[nodiscard]] bool take_orders();
     void place_voices(double now);
+    void mix_buses(const SoundVoice::Tick& tick);
     void follow_clock(double now, float dt);
     void start_ready(double now);
     void feed(bool& more);

@@ -100,14 +100,11 @@ void da_water_ripple_reset()
 }
 
 // One compute pass of the solver: the element's shader and input, the given scratch as its
-// output, then everything unbound again so the next pass can swap the two.
-static void da_ripple_compute(CBackend& cmd_list, SPass& P, gvk::UnorderedAccessView* out, u32 groups_x,
+// output.
+static void da_ripple_compute(CBackend& cmd_list, ref_selement& element, gvk::UnorderedAccessView* out, u32 groups_x,
     u32 groups_y, const std::function<void()>& constants)
 {
-    cmd_list.set_States(P.state);
-    cmd_list.set_CS(P.cs);
-    cmd_list.set_Constants(P.constants);
-    cmd_list.set_Textures(P.T);
+    cmd_list.set_Element(element);
     constants();
     u32 initial = 1;
     auto* ctx = HW.get_context(cmd_list.context_id);
@@ -115,7 +112,6 @@ static void da_ripple_compute(CBackend& cmd_list, SPass& P, gvk::UnorderedAccess
     cmd_list.Compute(groups_x, groups_y, 1);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    cmd_list.clear_CS_resources();
 }
 
 // The fixed step, and the losses and constants every step of the solver shares.
@@ -353,8 +349,7 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
     cmd_list.set_c("da_ripple_sim3", step.edge, step.texel_m, 0.f, 0.f);
     cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-    // The scratch just drawn into is the compute passes' input and, two passes on, their
-    // output: a target still bound as a render target cannot be bound as either.
+    // The pass ends here: the scratch just drawn into is the compute passes' input and, two passes on, their output.
     cmd_list.set_RT(nullptr, 0);
     cmd_list.set_RT(nullptr, 1);
     cmd_list.set_RT(nullptr, 2);
@@ -365,12 +360,12 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
     const float scale_inv = 1.f / float(texels);
     const float k_per_index = PI_MUL_2 / step.win;
     const auto fft = [&](u32 element, gvk::UnorderedAccessView* out, float axis, float inverse, float scale) {
-        da_ripple_compute(cmd_list, *s_water_ripple_fft->E[element]->passes[0], out, texels, 1,
+        da_ripple_compute(cmd_list, s_water_ripple_fft->E[element], out, texels, 1,
             [&] { cmd_list.set_c("da_fft_ctl", axis, inverse, scale, 0.f); });
     };
     fft(0, rt_WaterRippleFFT[1]->pUAView, 0.f, 0.f, 1.f);
     fft(1, rt_WaterRippleFFT[0]->pUAView, 1.f, 0.f, 1.f);
-    da_ripple_compute(cmd_list, *s_water_ripple_prop->E[0]->passes[0], rt_WaterRippleFFT[1]->pUAView, groups_prop,
+    da_ripple_compute(cmd_list, s_water_ripple_prop->E[0], rt_WaterRippleFFT[1]->pUAView, groups_prop,
         groups_prop, [&] {
             cmd_list.set_c("da_ripple_disp", k_per_index, step.depth, ripple_dt, float(texels));
             cmd_list.set_c("da_ripple_disp2", ripple_tension, ripple_viscosity, ripple_loss_flat, 0.f);

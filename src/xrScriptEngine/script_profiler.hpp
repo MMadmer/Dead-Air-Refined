@@ -6,6 +6,8 @@
 #include "ScriptExporter.hpp"
 #include "script_profiler_portions.hpp"
 
+class CScriptEngine;
+
 enum class CScriptProfilerType : u32
 {
     None = 0,

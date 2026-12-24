@@ -51,6 +51,7 @@ UINT xrRender_vulkan_disabled_features()
         {"-vk_no_multidraw", gvk::NativeFeatureMultiDraw},
         {"-vk_no_d24", gvk::NativeFeatureDepth24},
         {"-vk_no_rt", gvk::NativeFeatureRayQuery},
+        {"-vk_no_marks", gvk::NativeFeatureMarks},
     };
     UINT bits = 0;
     for (const Switch& s : switches)
@@ -71,6 +72,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     presentTestState = PresentTestState::None;
     deviceRemovedReported = false;
     pipelineJournalSent = false;
+    m_window = sdlWnd;
 
     const auto& adapters = gvk::Adapters();
     Valid = !adapters.empty();
@@ -154,17 +156,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
 
     if (SUCCEEDED(R))
     {
-        gvk::FeatureDataOptions options;
-        pDevice->CheckFeatureSupport(gvk::FEATURE_OPTIONS, &options, sizeof(options));
-
-        gvk::FeatureDataDoubles doubles;
-        pDevice->CheckFeatureSupport(gvk::FEATURE_DOUBLES, &doubles, sizeof(doubles));
-
-        // Shader options of every compile: part of each shader's name, and so of the shader pack's keys.
-        DoublePrecisionFloatShaderOps = doubles.DoublePrecisionFloatShaderOps;
-        SAD4ShaderInstructions = options.SAD4ShaderInstructions;
-        ExtendedDoublesShaderInstructions = options.ExtendedDoublesShaderInstructions;
-
         // The device's native capabilities, then the shader compiler that depends on them; the caps are
         // read again for the shader model the loaded compiler targets.
         if (ThisInstanceIsGlobal())
@@ -263,6 +254,62 @@ bool CHW::UpdateChainDesc()
     return true;
 }
 
+// The output the settings and the display allow; the chain is made for it next.
+void CHW::ChooseOutput()
+{
+    const auto wanted = display_output::Kind(ps_r__hdr_output);
+    m_display = display_output::Read(m_window);
+    m_outputDue = false;
+    m_output = display_output::Choose(wanted, m_display, ps_r__framegen >= 2);
+    if (wanted == display_output::Kind::SDR || !ThisInstanceIsGlobal())
+        return;
+    if (!m_display.hdr)
+        Msg("~ [hdr] %s is chosen and the display is not in its HDR mode: it is given sRGB", display_output::Name(wanted));
+    else if (m_output != wanted)
+        Msg("~ [hdr] DLSS frame generation takes no %s: the display is given %s", display_output::Name(wanted),
+            display_output::Name(m_output));
+}
+
+HRESULT CHW::ResizeChain(u32 width, u32 height)
+{
+    return m_pSwapChain->ResizeBuffers(
+        m_ChainDesc.BufferCount, width, height, display_output::ChainFormat(m_output), m_ChainDesc.Flags);
+}
+
+// The chain is made: a surface without the colours of an HDR output is given sRGB.
+HRESULT CHW::SettleOutput()
+{
+    HRESULT hr = S_OK;
+    if (!gvk::CarriesOutput(m_pSwapChain))
+    {
+        Msg("! [hdr] the window's surface takes no %s: it is given sRGB", display_output::Name(m_output));
+        m_output = display_output::Kind::SDR;
+        hr = ResizeChain(m_ChainDesc.BufferDesc.Width, m_ChainDesc.BufferDesc.Height);
+    }
+    else if (OutputIsHdr())
+    {
+        const display_output::Levels levels = OutputLevels();
+        Msg("* [hdr] %s: white at %.0f nits, up to %.0f nits (the display states %.0f and %.0f)", display_output::Name(m_output),
+            levels.paper_nits, levels.peak_nits, m_display.white_nits, m_display.peak_nits);
+    }
+    Caps.fTarget = TextureUtils::ConvertTextureFormat(display_output::ChainFormat(m_output));
+    return hr;
+}
+
+display_output::Levels CHW::OutputLevels() const
+{
+    return display_output::ChooseLevels(ps_r__hdr_paper_white, ps_r__hdr_peak, m_display);
+}
+
+void CHW::OnDisplayChanged()
+{
+    const bool hdr = m_display.hdr;
+    m_display = display_output::Read(m_window);
+    if (m_display.hdr != hdr)
+        m_outputDue =
+            display_output::Choose(display_output::Kind(ps_r__hdr_output), m_display, ps_r__framegen >= 2) != m_output;
+}
+
 bool CHW::CreateSwapChain2(HWND hwnd)
 {
 
@@ -272,15 +319,8 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     // Back buffer
     desc.Width = Device.dwWidth;
     desc.Height = Device.dwHeight;
-
-    constexpr gvk::Format formats[] =
-    {
-        gvk::FORMAT_R8G8B8A8_UNORM,
-    };
-
-    // Select back-buffer format
-    desc.Format = SelectFormat(gvk::FORMAT_SUPPORT_DISPLAY, formats);
-    Caps.fTarget = TextureUtils::ConvertTextureFormat(desc.Format);
+    ChooseOutput();
+    desc.Format = display_output::ChainFormat(m_output);
 
     // Buffering. Only buffer 0 is ever rendered into; the flip model needs a second one to hand
     // to the display while the game draws, and the swap chain rotates them internally.
@@ -308,7 +348,7 @@ bool CHW::CreateSwapChain2(HWND hwnd)
         return false;
     m_pSwapChain = swapchain;
 
-    if (!UpdateChainDesc())
+    if (!UpdateChainDesc() || FAILED(SettleOutput()))
     {
         _RELEASE(m_pSwapChain);
         return false;
@@ -334,12 +374,7 @@ void CHW::DestroyDevice()
     }
 
     if (ThisInstanceIsGlobal()) // only if we are global HW
-    {
-        RSManager.ClearStateArray();
-        DSSManager.ClearStateArray();
-        BSManager.ClearStateArray();
         SSManager.ClearStateArray();
-    }
     _SHOW_REF("refCount:m_pSwapChain", m_pSwapChain);
     _RELEASE(m_pSwapChain);
 
@@ -362,14 +397,14 @@ void CHW::Reset()
     SetBackgroundPreviewEnabled(false);
     ReleaseBackgroundPreviewResources();
 
-    gvk::SwapChainDesc& cd = m_ChainDesc;
     gvk::ModeDesc& desc = m_ChainDesc.BufferDesc;
     desc.Width = Device.dwWidth;
     desc.Height = Device.dwHeight;
 
     CHK_DX(m_pSwapChain->ResizeTarget(&desc));
-    CHK_DX(m_pSwapChain->ResizeBuffers(
-        cd.BufferCount, desc.Width, desc.Height, desc.Format, cd.Flags));
+    ChooseOutput();
+    CHK_DX(ResizeChain(desc.Width, desc.Height));
+    CHK_DX(SettleOutput());
 
     UpdateChainDesc();
 }
@@ -446,8 +481,6 @@ void CHW::Present()
     gvk::SetSubmitThread(pDevice, ps_r__submit_thread != 0);
     gvk::SetAdaptiveVsync(m_pSwapChain, adaptive);
 
-    UpdateBackgroundPreview();
-
     // Without vsync a flip chain still waits for the next refresh unless it is told tearing is acceptable,
     // which is what "vsync off" asks for.
     const UINT presentFlags = bUseVSync ? 0 : gvk::PRESENT_ALLOW_TEARING;
@@ -515,6 +548,10 @@ DeviceState CHW::GetDeviceState()
             return DeviceState::Lost;
         }
     }
+
+    // The targets, the last pass and the captures are made for one output.
+    if (m_outputDue || !gvk::CarriesOutput(m_pSwapChain))
+        return DeviceState::NeedReset;
 
     return DeviceState::Normal;
 }
@@ -608,15 +645,15 @@ void CHW::RestoreWindowProc()
     previousWindowProc = nullptr;
 }
 
-void CHW::UpdateBackgroundPreview()
+bool CHW::BackgroundPreviewDue()
 {
     if (!outputWindow)
-        return;
+        return false;
 
     const bool enabled = !g_pause_in_background && IsIconic(outputWindow);
     SetBackgroundPreviewEnabled(enabled);
     if (!enabled)
-        return;
+        return false;
 
     gvk::Context* context = get_context(CHW::IMM_CTX_ID);
     if (backgroundPreviewCopyPending)
@@ -664,22 +701,18 @@ void CHW::UpdateBackgroundPreview()
     }
 
     const u64 now = GetTickCount64();
-    if (backgroundPreviewCopyPending || now > backgroundPreviewRequestedUntil ||
-        now - backgroundPreviewLastCapture < 33)
-        return;
+    return !backgroundPreviewCopyPending && now <= backgroundPreviewRequestedUntil && now - backgroundPreviewLastCapture >= 33;
+}
 
-    gvk::Texture2D* backBuffer{};
-    if (FAILED(m_pSwapChain->GetBuffer(CurrentBackBuffer, &backBuffer)))
+void CHW::TakeBackgroundPreview(gvk::Texture2D* picture)
+{
+    if (!EnsureBackgroundPreviewResources(picture))
         return;
-
-    if (EnsureBackgroundPreviewResources(backBuffer))
-    {
-        context->CopyResource(backgroundPreviewStaging, backBuffer);
-        context->End(backgroundPreviewReady);
-        backgroundPreviewCopyPending = true;
-        backgroundPreviewLastCapture = now;
-    }
-    _RELEASE(backBuffer);
+    gvk::Context* context = get_context(CHW::IMM_CTX_ID);
+    context->CopyResource(backgroundPreviewStaging, picture);
+    context->End(backgroundPreviewReady);
+    backgroundPreviewCopyPending = true;
+    backgroundPreviewLastCapture = GetTickCount64();
 }
 
 void CHW::SetBackgroundPreviewEnabled(const bool enabled)

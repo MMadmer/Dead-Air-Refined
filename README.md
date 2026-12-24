@@ -250,9 +250,9 @@ tools\build\build_x64.ps1
 ```
 
 That is the whole procedure for a fresh clone. The wrapper initializes any
-missing Git submodule, applies the required dependency patches from `patches`,
-enters the MSVC x64 developer environment, and runs the canonical `windows-x64`
-CMake preset with Ninja Multi-Config. Binaries land in `bin\x64\<configuration>`.
+missing Git submodule, enters the environment of the MSVC toolset that
+`tools\build\toolset.txt` names, and runs the canonical `windows-x64` CMake preset
+with Ninja Multi-Config. Binaries land in `bin\x64\<configuration>`.
 
 `-Configuration` selects `Debug`, `Dev` or `Release` (the default).
 `-Clean` discards the build and output directories first; it
@@ -261,7 +261,9 @@ an ordinary rebuild is incremental and a repeated run does no work.
 
 A Release build uses the profile of the game at work when the tree has one (`build\profile\xrEngine.pgd`, made by
 `tools\build\train_profile.ps1` on a machine with the game installed). Without it the program is the same, only laid
-out as the compiler guesses.
+out as the compiler guesses; a release is packaged only with the profile whose hash `tools\build\profile.txt` names.
+
+`python tools/check.py` proves a change: every check of the repository, of which it runs those whose files changed.
 
 A release is built in two steps, content first, because the installer refuses to
 be built without a content manifest:
@@ -270,7 +272,7 @@ be built without a content manifest:
 tools\package\dead_air_x64_content_bundles.ps1 -SourceRoot <authored gamedata> `
     -BundleCache <bundle cache> -OutputManifest <manifest> `
     -PortVersion 1.5.0 -ReleaseTag <content tag>
-tools\package\build_dead_air_x64_installer.ps1 -PortVersion 1.5.0 `
+tools\package\build_dead_air_x64_installer.ps1 `
     -ContentManifest <manifest>
 ```
 
@@ -291,7 +293,8 @@ versions and compatibility pins are recorded in
 ## Project documentation
 
 [`PROJECT_RULES.md`](PROJECT_RULES.md) holds the rules of development, testing, commits and releases;
-[`TEST_MATRIX.md`](docs/dead-air/TEST_MATRIX.md) how a change is proved. What was planned, tried and refused is in
+[`TESTING.md`](docs/dead-air/TESTING.md) how a change is proved, and [`TEST_MATRIX.md`](docs/dead-air/TEST_MATRIX.md) by which
+checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person judges. What was planned, tried and refused is in
 [`history`](docs/dead-air/history/README.md). `tools/check/docs.py` holds every document to the repository.
 
 **Contracts**
@@ -324,8 +327,8 @@ versions and compatibility pins are recorded in
 - [`LUA_RUNTIME.md`](docs/dead-air/LUA_RUNTIME.md) — the collector, the JIT and the bindings.
 - [`OPTIMIZATION_PLAN.md`](docs/dead-air/OPTIMIZATION_PLAN.md) — what was made faster, how it was measured and what
   was refused.
-- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and placing, the device, the samples, the catalog and
-  the check without a device.
+- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and placing, the rules of every kind of sounds, the device,
+  the samples, the catalog and the check without a device.
 - [`DEBUG_MENU.md`](docs/dead-air/DEBUG_MENU.md) — the debug menu.
 
 **The game**
@@ -355,6 +358,7 @@ versions and compatibility pins are recorded in
   and the lamps'.
 - [`SPECULAR.md`](docs/dead-air/SPECULAR.md) — the specular model of the stock materials.
 - [`SSR.md`](docs/dead-air/SSR.md) — screen-space reflections.
+- [`OUTPUT_TRANSFORM.md`](docs/dead-air/OUTPUT_TRANSFORM.md) — the scene's linear light and the picture made of it.
 - [`LIT_PARTICLES.md`](docs/dead-air/LIT_PARTICLES.md) — lit smoke, dust and steam.
 - [`BLOOM_MOTION_BLUR.md`](docs/dead-air/BLOOM_MOTION_BLUR.md) — bloom and motion blur.
 

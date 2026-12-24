@@ -50,6 +50,7 @@ BlastBody::BlastBody(const Fmatrix& place, const Fvector& centre, const Fvector&
 {
     Fmatrix box = place;
     place.transform_tiny(box.c, centre);
+    m_middle = box.c;
     m_to_box.invert(box);
 
     m_faces.set(half.y * half.z, half.x * half.z, half.x * half.y);
@@ -99,6 +100,16 @@ bool BlastBody::contains(const Fvector& point) const
     Fvector at;
     m_to_box.transform_tiny(at, point);
     return _abs(at.x) <= m_half.x && _abs(at.y) <= m_half.y && _abs(at.z) <= m_half.z;
+}
+
+Fvector BlastBody::nearest(const Fvector& point) const
+{
+    Fvector at;
+    m_to_box.transform_tiny(at, point);
+    return Fvector(m_middle)
+        .mad(m_axes[0], std::clamp(at.x, -m_half.x, m_half.x))
+        .mad(m_axes[1], std::clamp(at.y, -m_half.y, m_half.y))
+        .mad(m_axes[2], std::clamp(at.z, -m_half.z, m_half.z));
 }
 
 float BlastBody::shown(const Fvector& direction) const

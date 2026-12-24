@@ -37,10 +37,8 @@ struct ImGuiVkTexture
 
 struct ImGuiVk
 {
-    gvk::VertexShader* vs{};
-    gvk::PixelShader* ps{};
+    gvk::Program* program{};
     gvk::InputLayout* layout{};
-    gvk::Buffer* constants{};
     gvk::Buffer* vertices{};
     gvk::Buffer* indices{};
     int vertex_capacity{};
@@ -62,8 +60,8 @@ void imgui_release(T*& object)
 }
 
 void imgui_reset_state(const ImDrawList*, const ImDrawCmd*) {} // an identifier: Render re-applies its state
-void imgui_sampler_linear(const ImDrawList*, const ImDrawCmd*) { g_imgui.drawing->PSSetSamplers(0, 1, &g_imgui.linear); }
-void imgui_sampler_nearest(const ImDrawList*, const ImDrawCmd*) { g_imgui.drawing->PSSetSamplers(0, 1, &g_imgui.nearest); }
+void imgui_sampler_linear(const ImDrawList*, const ImDrawCmd*) { g_imgui.drawing->SetSamplers(gvk::Stage::PS, 0, 1, &g_imgui.linear); }
+void imgui_sampler_nearest(const ImDrawList*, const ImDrawCmd*) { g_imgui.drawing->SetSamplers(gvk::Stage::PS, 0, 1, &g_imgui.nearest); }
 
 bool imgui_shader(pcstr name, pcstr source, pcstr target, xr_vector<u8>& code)
 {
@@ -79,9 +77,16 @@ bool imgui_create_objects()
 {
     gvk::Device* device = HW.pDevice;
     xr_vector<u8> vs, ps;
-    if (!imgui_shader("imgui_vs.hlsl", imgui_vs, "vs_6_0", vs) || !imgui_shader("imgui_ps.hlsl", imgui_ps, "ps_6_0", ps) ||
-        FAILED(device->CreateVertexShader(vs.data(), vs.size(), nullptr, &g_imgui.vs)) ||
-        FAILED(device->CreatePixelShader(ps.data(), ps.size(), nullptr, &g_imgui.ps)))
+    gvk::ProgramDesc shaders;
+    const bool made = imgui_shader("imgui_vs.hlsl", imgui_vs, "vs_6_0", vs) &&
+        imgui_shader("imgui_ps.hlsl", imgui_ps, "ps_6_0", ps) &&
+        SUCCEEDED(device->CreateVertexShader(vs.data(), vs.size(), nullptr, &shaders.vs)) &&
+        SUCCEEDED(device->CreatePixelShader(ps.data(), ps.size(), nullptr, &shaders.ps)) &&
+        SUCCEEDED(device->CreateProgram(shaders, &g_imgui.program));
+    // The program holds them.
+    imgui_release(shaders.vs);
+    imgui_release(shaders.ps);
+    if (!made)
     {
         Msg("! [imgui] the Vulkan renderer's ImGui shaders could not be made");
         return false;
@@ -92,13 +97,6 @@ bool imgui_create_objects()
         {"COLOR", 0, gvk::FORMAT_R8G8B8A8_UNORM, 0, UINT(offsetof(ImDrawVert, col)), gvk::INPUT_PER_VERTEX_DATA, 0},
     };
     device->CreateInputLayout(elements, UINT(std::size(elements)), vs.data(), vs.size(), &g_imgui.layout);
-
-    gvk::BufferDesc cb{};
-    cb.ByteWidth = sizeof(float) * 16;
-    cb.Usage = gvk::USAGE_DYNAMIC;
-    cb.BindFlags = gvk::BIND_CONSTANT_BUFFER;
-    cb.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
-    device->CreateBuffer(&cb, nullptr, &g_imgui.constants);
 
     gvk::BlendDesc blend{};
     gvk::RenderTargetBlendDesc& rt = blend.RenderTarget[0];
@@ -134,8 +132,7 @@ bool imgui_create_objects()
     device->CreateSamplerState(&sampler, &g_imgui.linear);
     sampler.Filter = gvk::FILTER_MIN_MAG_MIP_POINT;
     device->CreateSamplerState(&sampler, &g_imgui.nearest);
-    return g_imgui.layout && g_imgui.constants && g_imgui.blend && g_imgui.raster && g_imgui.depth && g_imgui.linear &&
-        g_imgui.nearest;
+    return g_imgui.layout && g_imgui.blend && g_imgui.raster && g_imgui.depth && g_imgui.linear && g_imgui.nearest;
 }
 
 void imgui_destroy_texture(ImTextureData* tex)
@@ -168,10 +165,8 @@ void imgui_destroy_objects()
     imgui_release(g_imgui.blend);
     imgui_release(g_imgui.indices);
     imgui_release(g_imgui.vertices);
-    imgui_release(g_imgui.constants);
     imgui_release(g_imgui.layout);
-    imgui_release(g_imgui.ps);
-    imgui_release(g_imgui.vs);
+    imgui_release(g_imgui.program);
     g_imgui.vertex_capacity = g_imgui.index_capacity = 0;
 }
 
@@ -219,32 +214,24 @@ void imgui_setup_state(const ImDrawData* data, gvk::Context* context)
     const gvk::Viewport viewport{0.f, 0.f, data->DisplaySize.x * data->FramebufferScale.x,
         data->DisplaySize.y * data->FramebufferScale.y, 0.f, 1.f};
     context->RSSetViewports(1, &viewport);
-    gvk::MappedSubresource mapped{};
-    if (SUCCEEDED(context->Map(g_imgui.constants, 0, gvk::MAP_WRITE_DISCARD, 0, &mapped)))
-    {
-        const float L = data->DisplayPos.x, R = data->DisplayPos.x + data->DisplaySize.x;
-        const float T = data->DisplayPos.y, B = data->DisplayPos.y + data->DisplaySize.y;
-        const float projection[4][4] = {
-            {2.f / (R - L), 0.f, 0.f, 0.f},
-            {0.f, 2.f / (T - B), 0.f, 0.f},
-            {0.f, 0.f, 0.5f, 0.f},
-            {(R + L) / (L - R), (T + B) / (B - T), 0.5f, 1.f},
-        };
-        std::memcpy(mapped.pData, projection, sizeof(projection));
-        context->Unmap(g_imgui.constants, 0);
-    }
+    const float L = data->DisplayPos.x, R = data->DisplayPos.x + data->DisplaySize.x;
+    const float T = data->DisplayPos.y, B = data->DisplayPos.y + data->DisplaySize.y;
+    const float projection[4][4] = {
+        {2.f / (R - L), 0.f, 0.f, 0.f},
+        {0.f, 2.f / (T - B), 0.f, 0.f},
+        {0.f, 0.f, 0.5f, 0.f},
+        {(R + L) / (L - R), (T + B) / (B - T), 0.5f, 1.f},
+    };
+    gvk::ConstantBinding constants;
+    context->WriteConstants(projection, sizeof(projection), constants.constants);
     const UINT stride = sizeof(ImDrawVert), offset = 0;
     context->IASetInputLayout(g_imgui.layout);
     context->IASetVertexBuffers(0, 1, &g_imgui.vertices, &stride, &offset);
     context->IASetIndexBuffer(g_imgui.indices, sizeof(ImDrawIdx) == 2 ? gvk::FORMAT_R16_UINT : gvk::FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->VSSetShader(g_imgui.vs, nullptr, 0);
-    context->VSSetConstantBuffers(0, 1, &g_imgui.constants);
-    context->PSSetShader(g_imgui.ps, nullptr, 0);
-    context->PSSetSamplers(0, 1, &g_imgui.linear);
-    context->GSSetShader(nullptr, nullptr, 0);
-    context->HSSetShader(nullptr, nullptr, 0);
-    context->DSSetShader(nullptr, nullptr, 0);
+    context->SetProgram(g_imgui.program);
+    context->SetConstants(&constants, 1);
+    context->SetSamplers(gvk::Stage::PS, 0, 1, &g_imgui.linear);
     const float factor[4]{};
     context->OMSetBlendState(g_imgui.blend, factor, 0xffffffff);
     context->OMSetDepthStencilState(g_imgui.depth, 0);
@@ -267,7 +254,7 @@ bool imgui_grow(gvk::Buffer*& buffer, int& capacity, int needed, int spare, UINT
 
 void imgui_render(ImDrawData* data)
 {
-    if (data->DisplaySize.x <= 0.f || data->DisplaySize.y <= 0.f || !g_imgui.vs)
+    if (data->DisplaySize.x <= 0.f || data->DisplaySize.y <= 0.f || !g_imgui.program)
         return;
     if (data->Textures)
     {
@@ -303,53 +290,6 @@ void imgui_render(ImDrawData* data)
     context->Unmap(g_imgui.vertices, 0);
     context->Unmap(g_imgui.indices, 0);
 
-    // The engine's state comes back as it was: its backend caches what it set on the context.
-    struct Saved
-    {
-        UINT scissor_count = gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-        UINT viewport_count = gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-        gvk::Rect scissors[gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
-        gvk::Viewport viewports[gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
-        gvk::RasterizerState* raster{};
-        gvk::BlendState* blend{};
-        FLOAT factor[4]{};
-        UINT mask{};
-        UINT stencil_ref{};
-        gvk::DepthStencilState* depth{};
-        gvk::ShaderResourceView* srv{};
-        gvk::SamplerState* sampler{};
-        gvk::PixelShader* ps{};
-        gvk::VertexShader* vs{};
-        gvk::GeometryShader* gs{};
-        gvk::HullShader* hs{};
-        gvk::DomainShader* ds{};
-        gvk::Buffer* vs_cb{};
-        gvk::PrimitiveTopology topology{};
-        gvk::Buffer* ib{};
-        gvk::Format ib_format{};
-        UINT ib_offset{};
-        gvk::Buffer* vb{};
-        UINT vb_stride{}, vb_offset{};
-        gvk::InputLayout* layout{};
-    } old;
-    context->RSGetScissorRects(&old.scissor_count, old.scissors);
-    context->RSGetViewports(&old.viewport_count, old.viewports);
-    context->RSGetState(&old.raster);
-    context->OMGetBlendState(&old.blend, old.factor, &old.mask);
-    context->OMGetDepthStencilState(&old.depth, &old.stencil_ref);
-    context->PSGetShaderResources(0, 1, &old.srv);
-    context->PSGetSamplers(0, 1, &old.sampler);
-    context->PSGetShader(&old.ps, nullptr, nullptr);
-    context->VSGetShader(&old.vs, nullptr, nullptr);
-    context->GSGetShader(&old.gs, nullptr, nullptr);
-    context->HSGetShader(&old.hs, nullptr, nullptr);
-    context->DSGetShader(&old.ds, nullptr, nullptr);
-    context->VSGetConstantBuffers(0, 1, &old.vs_cb);
-    context->IAGetPrimitiveTopology(&old.topology);
-    context->IAGetIndexBuffer(&old.ib, &old.ib_format, &old.ib_offset);
-    context->IAGetVertexBuffers(0, 1, &old.vb, &old.vb_stride, &old.vb_offset);
-    context->IAGetInputLayout(&old.layout);
-
     imgui_setup_state(data, context);
     g_imgui.drawing = context;
     int idx_offset = 0, vtx_offset = 0;
@@ -373,7 +313,7 @@ void imgui_render(ImDrawData* data)
             const gvk::Rect scissor{LONG(lo.x), LONG(lo.y), LONG(hi.x), LONG(hi.y)};
             context->RSSetScissorRects(1, &scissor);
             auto* srv = reinterpret_cast<gvk::ShaderResourceView*>(cmd.GetTexID());
-            context->PSSetShaderResources(0, 1, &srv);
+            context->SetShaderResources(gvk::Stage::PS, 0, 1, &srv);
             context->DrawIndexed(cmd.ElemCount, cmd.IdxOffset + idx_offset, INT(cmd.VtxOffset + vtx_offset));
         }
         idx_offset += list->IdxBuffer.Size;
@@ -381,37 +321,8 @@ void imgui_render(ImDrawData* data)
     }
     g_imgui.drawing = nullptr;
 
-    context->RSSetScissorRects(old.scissor_count, old.scissors);
-    context->RSSetViewports(old.viewport_count, old.viewports);
-    context->RSSetState(old.raster);
-    context->OMSetBlendState(old.blend, old.factor, old.mask);
-    context->OMSetDepthStencilState(old.depth, old.stencil_ref);
-    context->PSSetShaderResources(0, 1, &old.srv);
-    context->PSSetSamplers(0, 1, &old.sampler);
-    context->PSSetShader(old.ps, nullptr, 0);
-    context->VSSetShader(old.vs, nullptr, 0);
-    context->GSSetShader(old.gs, nullptr, 0);
-    context->HSSetShader(old.hs, nullptr, 0);
-    context->DSSetShader(old.ds, nullptr, 0);
-    context->VSSetConstantBuffers(0, 1, &old.vs_cb);
-    context->IASetPrimitiveTopology(old.topology);
-    context->IASetIndexBuffer(old.ib, old.ib_format, old.ib_offset);
-    context->IASetVertexBuffers(0, 1, &old.vb, &old.vb_stride, &old.vb_offset);
-    context->IASetInputLayout(old.layout);
-    imgui_release(old.raster);
-    imgui_release(old.blend);
-    imgui_release(old.depth);
-    imgui_release(old.srv);
-    imgui_release(old.sampler);
-    imgui_release(old.ps);
-    imgui_release(old.vs);
-    imgui_release(old.gs);
-    imgui_release(old.hs);
-    imgui_release(old.ds);
-    imgui_release(old.vs_cb);
-    imgui_release(old.ib);
-    imgui_release(old.vb);
-    imgui_release(old.layout);
+    // The backend sets everything anew from here: what it knows of the context is not there any more.
+    RCache.Invalidate();
 }
 } // namespace
 
@@ -429,7 +340,7 @@ void dxImGuiRender::SetState(ImDrawData* data)
 
 void dxImGuiRender::Frame()
 {
-    if (!g_imgui.vs)
+    if (!g_imgui.program)
         imgui_create_objects();
 }
 

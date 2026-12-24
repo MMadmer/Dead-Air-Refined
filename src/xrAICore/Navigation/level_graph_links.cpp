@@ -67,7 +67,8 @@ void CLevelGraph::set_links(xr_vector<LevelGraph::SLink> links)
     m_links.build(std::move(links), header().vertex_count());
 }
 
-// The links the modules lay over the level. A link begins and ends on the floor under its places.
+// The links the modules lay over the level. A link begins and ends on the floor under its places; one to take off by may
+// have an end in the air and is nothing to who walks then.
 void CLevelGraph::xms_read_links(pcstr level_name)
 {
     constexpr float over_floor = 1.f;
@@ -85,6 +86,8 @@ void CLevelGraph::xms_read_links(pcstr level_name)
         const u32 from = floor_under(link.position), to = floor_under(link.to);
         if (!valid_vertex_id(from) || !valid_vertex_id(to) || from == to)
         {
+            if (link.kind == XMS::ELevelLink::Takeoff)
+                continue;
             Msg("! [level links] %s: [link:%s] %s, left out", level_name, link.name.c_str(),
                 from == to && valid_vertex_id(from) ? "begins and ends in one place" :
                     valid_vertex_id(from)           ? "ends where nobody can stand" :

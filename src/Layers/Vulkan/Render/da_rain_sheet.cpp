@@ -392,12 +392,7 @@ void da_rain_sheet_run(CBackend& cmd)
     ctx->UpdateSubresource(s.args.buf, 0, &abox, args, 0, 0);
     ctx->UpdateSubresource(s.buckets.buf, 0, &bbox, buckets, 0, 0);
 
-    SPass& S = *s.compute->E[0]->passes[0];
-    cmd.set_States(S.state);
-    cmd.set_CS(S.cs);
-    cmd.set_Constants(S.constants);
-    if (S.T)
-        cmd.set_Textures(S.T);
+    cmd.set_Shader(s.compute);
     cmd.set_c("da_rs_eye", eye.x, eye.y, eye.z, R);
     cmd.set_c("da_rs_first", float(amount.first[0]), float(amount.first[1]), float(amount.first[2]), float(amount.first[3]));
     for (u32 c = 0; c < fallClasses; ++c)
@@ -418,15 +413,12 @@ void da_rain_sheet_run(CBackend& cmd)
     const float texels = float(RImplementation.o.rain_smapsize);
     cmd.set_c("da_rs_map", square.middle.x, square.middle.z, 0.5f / square.half, square.middle.y + render_rain::above);
     cmd.set_c("da_rs_map2", texels, render_rain::depth, 2.f * square.half / texels, 0.f);
-    cmd.SRVSManager.SetCSResource(0, s.buckets.srv);
+    cmd.set_Resource(gvk::Stage::CS, 0, s.buckets.srv);
     gvk::UnorderedAccessView *uavs[2]{s.args.uav, s.rows.uav}, *none[2]{};
     const UINT initial[2]{~0u, ~0u};
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
     cmd.Compute((amount.first[fallCrown] + 63) / 64, 1, 1);
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
-    cmd.SRVSManager.SetCSResource(0, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    cmd.clear_CS_resources();
     s.frame = Device.dwFrame;
 }
 
@@ -451,15 +443,12 @@ void da_rain_sheet_draw(CBackend& cmd)
             cmd.set_c("da_rs_right", Device.vCameraRight.x, Device.vCameraRight.y, Device.vCameraRight.z, 0.f);
             cmd.set_c("da_rs_top", Device.vCameraTop.x, Device.vCameraTop.y, Device.vCameraTop.z, 0.f);
         }
-        cmd.SRVSManager.SetVSResource(0, s.rows.srv);
+        cmd.set_Resource(gvk::Stage::VS, 0, s.rows.srv);
         if (d == drawCrowns)
-            cmd.SRVSManager.SetVSResource(1, s.mesh.srv);
+            cmd.set_Resource(gvk::Stage::VS, 1, s.mesh.srv);
         cmd.set_Geometry(s.geom);
         ctx->IASetIndexBuffer(s.indices, gvk::FORMAT_R32_UINT, 0);
         cmd.RenderIndirect(s.args.buf, d * 20, 1);
     }
-    for (const u32 slot : {0u, 1u})
-        cmd.SRVSManager.SetVSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
 }
 } // namespace xray::render

@@ -11,7 +11,6 @@
 #include "PHMovementControl.h"
 #include "detail_path_manager.h"
 #include "CustomMonster.h"
-#include "ground_mover.h"
 #include "level_path_manager.h"
 
 #include "xrPhysics/IPHWorld.h"
@@ -28,7 +27,7 @@ float CMovementManager::speed(CPHMovementControl* movement_control) const
     return (m_speed);
 }
 
-bool CMovementManager::move_along_path() const
+bool CMovementManager::goes_along_path() const
 {
     if (m_crossing)
         return (false);
@@ -75,7 +74,7 @@ void CMovementManager::begin_crossing()
     detail().lead_to(end, way[foot + 1]);
 }
 
-Fvector CMovementManager::cross(CGroundMover& mover, const float time_delta)
+std::optional<CMovementManager::Crossed> CMovementManager::cross(const float time_delta)
 {
     const Fvector& from = object().Position();
     if (from.distance_to_sqr(m_crossing->at(m_crossing_time)) > 1.f)
@@ -83,12 +82,12 @@ Fvector CMovementManager::cross(CGroundMover& mover, const float time_delta)
         // Somebody has put it elsewhere.
         m_crossing.reset();
         m_path_actuality = false;
-        return from;
+        return {};
     }
     if (m_crossing->may_wait() && fis_zero(old_desirable_speed()))
     {
         m_speed = 0.f;
-        return from;
+        return {};
     }
 
     m_crossing_time += time_delta;
@@ -100,63 +99,5 @@ Fvector CMovementManager::cross(CGroundMover& mover, const float time_delta)
         m_crossing.reset();
         m_path_state = ePathStateBuildDetailPath;
     }
-    return mover.carry(place, velocity);
-}
-
-void CMovementManager::walk_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
-{
-    VERIFY(movement_control);
-
-    dest_position = object().Position();
-    CGroundMover mover(object(), *movement_control, detail().path(), detail().m_current_travel_point, m_nearest_objects);
-
-    if (m_crossing)
-    {
-        if (movement_control->CharacterExist() && time_delta >= EPS)
-            dest_position = cross(mover, time_delta);
-        return;
-    }
-
-    if (!move_along_path())
-    {
-        m_speed = 0.f;
-        dest_position = mover.stand();
-        return;
-    }
-
-    if (!movement_control->CharacterExist())
-        return;
-
-    if (time_delta < EPS)
-        return;
-
-    const float desirable_speed = old_desirable_speed();
-    const float desirable_dist = desirable_speed * time_delta;
-
-    const u32 previous_travel_point = detail().m_current_travel_point;
-    u32 travel_point = previous_travel_point;
-    const Nav::Step step = Nav::advance(detail().path(), object().Position(), travel_point, desirable_dist);
-    if (previous_travel_point != travel_point)
-        on_travel_point_change(previous_travel_point);
-    detail().m_current_travel_point = travel_point;
-
-    if (step.length < EPS_L)
-    {
-        dest_position = step.position;
-        if (travel_point + 1 < detail().path().size())
-            ++detail().m_current_travel_point;
-        m_speed = 0.f;
-        return;
-    }
-
-    dest_position = mover.move(step, Nav::target_of(step, detail().path(), travel_point, desirable_speed), time_delta);
-
-    const float real_dist = step.motion().magnitude() + desirable_dist - step.rest;
-    m_speed = 0.5f * desirable_speed + 0.5f * (real_dist / time_delta);
-
-    if (detail().completed(dest_position, true) && !movement_control->PhysicsOnlyMode())
-    {
-        movement_control->SetVelocity({0.f, 0.f, 0.f});
-        m_speed = 0.f;
-    }
+    return Crossed{place, velocity};
 }

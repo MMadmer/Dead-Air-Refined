@@ -11,10 +11,10 @@ import tempfile
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import TREE16, WORK, install, retired, texconv  # noqa: E402
+from common import STOCK, TREE16, WORK, install, retired, texconv  # noqa: E402
 
 FOLDER = {'winter': 'winter', 'spring_early': 'spring_early', 'spring_mid': 'spring_mid', 'spring_late': 'spring_late', 'summer': 'summer'}
-STOCK_TREES = r"D:/Games/Dead Air/_work/texaudit/stock/textures/trees"
+STOCK_TREES = os.path.join(STOCK, 'textures', 'trees')
 
 
 def dds_fmt(p):

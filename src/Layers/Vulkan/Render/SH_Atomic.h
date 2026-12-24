@@ -102,7 +102,7 @@ struct SDeclaration : public xr_resource_flagged
     //	Maps input signature to input layout
     // One cache per draw context: a shared tree is rebuilt on insert while other worker
     // backends may be walking it, so the first decl+shader pair after a level load could
-    // crash a worker thread. Same split as v_constant_buffer and pZRT.
+    // crash a worker thread. Same split as pZRT.
     xr_map<const xr_vector<u8>*, gvk::InputLayout*> vs_to_layout[R__NUM_CONTEXTS];
     xr_vector<gvk::InputElementDesc> dx11_dcl_code;
 

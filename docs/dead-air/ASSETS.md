@@ -19,18 +19,25 @@ another piece of work. The order of the work:
 | Priority | Meaning |
 |---|---|
 | Blocking | the game stands until it comes |
+| Missing | its place in the picture is empty: a piece of the level, a model without its textures |
 | Visible | it is in the picture, something stands in for it |
-| Announced | it will be needed in a moment: a spawn, a weapon in the inventory |
+| Announced | it will be needed in a moment: a spawn, a weapon in the inventory; or it gives memory back |
 | Prefetch | it may be needed |
+| Derived | it is made of what is there already, and that may take long |
 
 A level that loads announces the models of what stands round the player (ENGINE_ARCHITECTURE.md, "Loading a level").
 
-Within a priority the greater `need` goes first, then the older request. A need only moves forward: whoever asks for the same
-thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner (`drop_of`) or with the
-level (`drop_level`); what a loader holds at that moment is let go of when it comes.
+Within a priority the greater `need` goes first, then the older request, whatever happened to either meanwhile. Whoever
+shares a priority shares the scale of its need: of what is missing the pixels it takes on the screen, of what is announced
+the metres to it, less than nothing; of what is derived its triangles, less than nothing. A need only moves forward:
+whoever asks for the same thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner
+(`drop_of`) or with the level (`drop_level`); what a loader holds at that moment is let go of when it comes.
 
 At most half as many pieces as the machine has threads are loaded at once, from two to six; in play two. What is only
-prefetched never has the last of these places, and its jobs are of normal priority: they give way to the game's own threads.
+prefetched never has the last of these places. A loader gives way to nobody, whatever it loads: the game thread may come to
+wait for any of it. What is derived takes none of the loaders' places and holds nothing of theirs back: it is made beside
+them, by jobs of low priority, half as many as the machine has threads and in play a quarter of those. So nothing that takes
+long belongs among the rest, and what has been made once is looked up in the store of cooked data by a loader.
 The frame finishes what came in the system `assets` (`src/xrEngine/Frame/FrameSystems.cpp`): a millisecond of a frame in play,
 a tenth of a second behind the loading screen.
 
@@ -45,12 +52,54 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
 
 | Work | Where | Until it is there |
 |---|---|---|
-| a texture's first file, its levels, the next season's file | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
+| a texture's first file, its levels, the next season's file; a level less, which goes first when the video memory is short | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
 | a model: its file, its motions, its buffers, then its shaders and geometries one by one | `Render/ModelPool.cpp` | whoever creates it before it has come waits (below) |
 | the automatic levels of detail of a model (CLUSTERS.md) | `Render/da_autolod.cpp` | the full mesh is drawn |
 | the clusters of a level, in shares (CLUSTERS.md) | `Render/da_clusters.cpp` | the level is drawn whole |
 | a piece of a level: its files, their checks, its buffers | `Deferred/Base/r2_loader.cpp`, XMS_ARCHITECTURE.md 8.3 | it is loaded before it can be seen |
 | a column of the level's air, out of its collision | `xrGame/level_air.cpp`, ENGINE_ARCHITECTURE.md "The air" | who flies there flies straight |
+| a tile of the level's surfaces, out of its collision | `xrGame/level_surfaces.cpp`, ENGINE_ARCHITECTURE.md "The surfaces" | who looks for a way over them waits for it |
+
+## Reading ahead
+
+Every file is read in one way: `r_open` gives a view of the archive's mapping, of the file's own, or an unpacked copy, and the
+bytes come from the disk as somebody touches them, one page after another. `ReadAhead` (`xrCore/ReadAhead.h`) has them there
+before: who knows what will be read in a moment leaves a wish, and a job of the background asks the system for the parts of all
+the files at once (`Platform::fetch_mapped_pages`), which keeps every channel of a drive busy instead of one. They lie in
+the system's file cache then, where the loader finds them.
+
+- **A wish is a function the job calls**: it looks up the names, so it costs the one who leaves it nothing, on the game
+  thread too. It names whole files or their first bytes; once those are there it may read them and name more - the levels of a
+  texture its header places, the motions a model names. A file that lies packed in an archive comes whole and is not looked into.
+- **The most urgent wish is met first**: a wish has the place and the need of the work it is for, by the order of the lane,
+  and up to 64 are met together, fewer if they name 16 MB. Who knows many files at once leaves a wish for each, so that a
+  texture on the screen waits for some of them and not for all.
+- **Work of the lane leaves its wish by `Lane::read_ahead`**, after it was added: the wish goes by its ticket. Once a loader
+  has taken the work it reads the files itself, and nothing is looked up or opened for it a second time.
+- **Nothing rests on it.** A wish that comes too late, a file that is not there, a machine with less than 512 MB of memory to
+  spare: the file is read as it is opened. No answer, no handle and no error comes back.
+- **What the names mean changes under a `ReadAhead::Pause`** beside the lane's: it forgets what was wished for, waits for
+  the one wish or the step of 16 MB under way and lets nothing begin.
+- **What it brings is measured** by the suite `files_bench` of the unit tests: two loaders over 400 files, in an archive and
+  loose, with and without the wishes, once from the disk (`Platform::forget_cached_file`) and once from the memory. A wish for
+  a loose file opens it a second time, which is what the last of these numbers shows; run it where a virus scanner looks at
+  every open too.
+
+| Who wishes | For what |
+|---|---|
+| a texture's request (`texture_read_ahead`) | the header, then the levels the load will copy |
+| `IRender::model_Announce` | the model, then the files of motions it names that are not in the memory |
+| who comes online (`Spawner`) | the recordings his section and his voice name, after everything that will be seen; their sources are prepared, not read |
+| `IGame_Persistent::Level_Set` | `level` and every `level.*` of the level, which its loading takes one after another, before all else |
+
+New work of the lane that reads files leaves its wish right after it is added.
+
+There is no second way of reading beside the mappings. A direct read into the memory of an upload would need every level
+of a texture to lie at a multiple of its blocks' size from a sector of the disk, and in an archive the files follow one
+another without gaps; and a chain that was given back and is wanted again would come from the disk, where the cache still
+holds it. What is left is the copy, and nobody waits for that: `InitUploader` (`src/Layers/Vulkan/Core/vk_infra.cpp`) takes
+room under its lock, copies outside of it and records under it again, so neither another loader nor the frame that submits
+stands behind a page that is still on the disk.
 
 ## The stores
 
@@ -82,8 +131,10 @@ folder may be deleted at any time, and what is missing is made again.
   that nobody asked for the longest go, an eighth of the room at once. The time of a file is the day of its last use. What
   the run itself has used stays, and once that fills the room nothing more is kept: a level larger than the store does not
   write itself anew at every load.
-- `find` and `keep` go to the disk and hash all they are given: they are called by loaders, jobs and the steps of a level's
-  loading, from any thread, never by a frame.
+- `find` and `keep` go to the disk and hash all they are given: they are called from any thread, never by a frame. `find` is a
+  loader's, a job's or a step's of a level's loading. `keep` is derived work (above): whoever made a piece on the way to
+  something else gives it away when it has done with it - the plants' meshes once they are on the GPU, the snow's field once
+  the level has it - and the first load of a level does not wait for what only the next one gains by.
 
 | Piece | Where it is made | Made of |
 |---|---|---|
@@ -118,15 +169,20 @@ its instances: copies that share its buffers, its bones and its motions and have
 - **Who announces**: an entity the level is to make an object of (`Spawner`), an item the player gets - the model his
   hands would hold, an outfit's models and its hands -, the casings of the weapons, the models of the item pictures, the
   objects of `-prefetch`.
-- **The hands of the player are a model of their own** (`ModelUse::Hands`): the same file with the motions the game adds
-  to it, under a key of its own.
+- **The game may add files of motions to those a model names**, with the request for it. It is then a model of its own,
+  under a key of its own. The hands of the player are asked for so, and which files they get only the game knows
+  (`hands_motions`, `src/xrGame/da_hud_hands.h`). A model does without an added file that is not there; the log says so.
 - **References** are the instances in the game, the work on its way and the models the game's settings keep
   (`prefetch_visuals_<game type>` with `-prefetch`). An instance that is let go of is kept for the next who asks, four of a model
   at most.
 - **What goes, and when.** A model without references stays, from level to level too. Every two seconds the pool looks
   whether all models weigh more than their room, 1 GB in memory and on the card together, and lets go of those unused for a
   minute, the longest first; a level's end does the same without the minute. The sets of motions have a room of 512 MB. A model that
-  lies in a level's own folder goes with the level. When a setting of the picture has changed, the next level reads its
+  lies in a level's own folder goes with the level. The textures of the models that stay go with it all the same: the first
+  who announces or creates such a model on the next level asks for them again, as for those of a new one
+  (`CResourceManager::AskForTextures`, which the particle effects use too: they are kept from level to level).
+  Whatever else is drawn with a shader of an earlier level has its textures asked for when it is gathered, and is drawn from
+  the frame they have come. When a setting of the picture has changed, the next level reads its
   models again, for a shader is made for the settings of its time.
 - A model without its file, or without a motion file it names, is a message when it is announced and the end of the game
   when it is created. The model it names for far away is no more than a message.
@@ -148,6 +204,10 @@ file share it (`Render/MotionSets.h`).
 - **What belongs to a model is the model's** (`CKinematicsAnimated::Rig`): of every set which track moves which bone, the
   parts its cycles play on, from its first set or from its own `<model>.ltx`, and the pose it is bound in. A bone that a set
   or a motion does not tell stands as it is bound.
+- **A set that fits a model in part is told in the log** when the model is read: the set, the model, how many bones have no
+  track and the first of them. A model of the world plays it. The hands and what they hold (`LL_KeepAuthoredBlends`) do not
+  play a cycle that leaves out the root or a bone of its part: they keep the motion they have, for a limb that falls back to
+  where it is bound is seen at once there.
 - **A damaged file is told in the log, by its name and the motion's**, and what can be read of it plays: a motion without
   keys leaves the model as it is bound, tracks of bones the model has not move nothing. A model has 256 bones at most; one
   whose bones do not make a tree, or an animated one without a motion, is refused like any other model that does not load.

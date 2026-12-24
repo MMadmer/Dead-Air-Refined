@@ -1,0 +1,30 @@
+#pragma hlsl 2021
+#include "common.h"
+#include "MrProperCommon.h"
+
+// The sun shafts over the scene. Their mix is a screen and a soft light, which are defined for a picture within 0..1:
+// they run on the toned scene, and what they add there goes to the scene as the light the tone curve makes it of. A
+// pixel past the picture's white takes nothing, as white takes nothing from either.
+
+uniform float4 sun_shafts_intensity;
+
+// The brightening half of the soft light: b is a half or more here.
+float3 shafts_soft_light(float3 a, float3 b) { return sqrt(a) * (2.0f * b - 1.0f) + 2.0f * a * (1.0f - b); }
+
+float4 main(AntiAliasingStruct INStruct) : SV_Target
+{
+	const float2 uv = INStruct.texCoord0.xy;
+	const float4 scene = sScene.SampleLevel(smp_nofilter, uv, 0);
+#ifdef USE_SSHAFTS
+	const float4 shafts = sSunShafts.SampleLevel(smp_nofilter, uv, 0);
+	const float share = saturate(1.00001f - shafts.w) * SSParamsDISPLAY.y * 2.0f;
+	const float3 tint = normalize(Vibrance(L_hemi_color.rgb, 2.0f));
+
+	const float3 base = saturate(da_tone(scene.rgb));
+	float3 lit = base + shafts.xyz * tint * (sun_shafts_intensity.x * 4.0f * SSParamsDISPLAY.x) * (1.0f - base);
+	lit = shafts_soft_light(max(lit, 0.0f), tint * (share * 0.5f) + 0.5f);
+	return float4(scene.rgb + max(da_untone(lit) - da_untone(base), 0.0f), scene.a);
+#else
+	return scene;
+#endif
+}

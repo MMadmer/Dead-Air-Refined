@@ -143,6 +143,8 @@ What a script pays for a call into the engine is luabind's glue around the C++ f
   function at any time - in the object, in a class of its own or in the C++ class - is called as before, and so is every
   function that does anything else than hand its arguments on. The question may be asked on any thread while the virtual
   machine rests, which is how a save writes the world on all of them (`SAVE_COMPATIBILITY.md`, "Capture and commit").
+  What it has learned of a machine - the names as that machine keeps them, its classes, the ones a script has written
+  into - lives in the registry of the machine and ends with it: the renderer runs a machine of its own beside the game's.
   (The suite `script_method` of `src/tests` holds the cases.)
 
 ## Calls into the scripts

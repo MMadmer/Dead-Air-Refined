@@ -1,6 +1,9 @@
 #pragma hlsl 2021
 #ifndef OGSE_REFLECTIONS_H
 #define OGSE_REFLECTIONS_H
+
+#include "shared\frame_constants.h"
+
 // [DA_PORT] Water/puddle SSR. The ray-march is ported from IX-Ray 1.6 (STCoP)
 // gamedata/shaders/d3d11/reflections.hlsli (FastViewReflectionsSSR + BinaryRefinementHUD):
 // the ray start and end are projected to screen space, the stride is clipped to the screen
@@ -55,7 +58,7 @@
 #define SSR_THICKNESS_REL	0.01	// relative |dz|/z acceptance of the refined hit
 #define SSR_Z_NEAR_LIMIT	0.2		// metres: never march the ray closer to the camera than this
 
-uniform float4		screen_res;
+static const float4 screen_res = da_frame.screen_res;
 
 static const float2 resolution = screen_res.xy;
 static const float2 inv_resolution = screen_res.zw;
@@ -197,8 +200,9 @@ float4 get_reflection (float3 screen_pixel_pos, float3 next_screen_pixel_pos, fl
 
 	if (hit.z > 0.5)
 	{
-		// s_image = rt_SSR, the frame grabbed before water is drawn (see effects_water.s)
-		final_color.xyz = s_image.SampleLevel( smp_rtlinear, hit.xy, 0 ).xyz;
+		// s_image = rt_SSR, the frame grabbed before water is drawn (see effects_water.s): the scene's
+		// light, given to the water as the display's colour the rest of its light is in
+		final_color.xyz = da_scene_to_display( s_image.SampleLevel( smp_rtlinear, hit.xy, 0 ).xyz );
 		// screen-edge fade kept byte-for-byte from the old march: fold the lower half so
 		// only the top and the sides fade, then distance-to-centre^6 is the envmap weight
 		float2 tmp = hit.xy;

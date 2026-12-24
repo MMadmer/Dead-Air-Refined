@@ -127,7 +127,7 @@ bool CStateMonsterAttackMoveToHomePoint::check_start_conditions()
     if (!object->at_home())
         return true;
 
-    if (!object->run_home_point_when_enemy_inaccessible())
+    if (object->kind().traits.stands_ground)
         return false;
 
     if (!object->enemy_accessible())
@@ -141,7 +141,7 @@ bool CStateMonsterAttackMoveToHomePoint::check_completion()
     if (!object->at_home())
         return false;
 
-    if (object->run_home_point_when_enemy_inaccessible())
+    if (!object->kind().traits.stands_ground)
     {
         if (!object->enemy_accessible())
             return false;

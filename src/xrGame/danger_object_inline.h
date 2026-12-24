@@ -25,17 +25,8 @@ IC u32 CDangerObject::time() const { return (m_time); }
 IC CDangerObject::EDangerType CDangerObject::type() const { return (m_type); }
 IC CDangerObject::EDangerPerceiveType CDangerObject::perceive_type() const { return (m_perceive_type); }
 IC const IGameObject* CDangerObject::dependent_object() const { return (m_dependent_object); }
-IC void CDangerObject::clear_dependent_object() { m_dependent_object = 0; }
 IC bool CDangerObject::operator==(const CDangerObject& object) const
 {
-    if (!m_object && object.object())
-        return (false);
-
-    if (m_object && !object.object())
-        return (false);
-
-    if (m_object && (m_object->ID() != object.object()->ID()))
-        return (false);
-
-    return ((type() == object.type()) && (perceive_type() == object.perceive_type()));
+    return m_object.handle() == object.m_object.handle() && type() == object.type() &&
+        perceive_type() == object.perceive_type();
 }

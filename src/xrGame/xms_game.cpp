@@ -8,8 +8,10 @@
 #include "xms_world.h"
 #include "xms_pda.h"
 #include "xms_screens.h"
+#include "xms_sound_event.h"
 #include "save_extension_gameplay.h"
 #include "save_extension_chunk_ids.h"
+#include "save_files.h"
 #include "dialog_definitions.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
@@ -23,6 +25,7 @@
 #include "alife_spawn_registry.h"
 #include "alife_object_registry.h"
 #include "alife_graph_registry.h"
+#include "server_entity_loading.h"
 #include "xrServer.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
@@ -1418,22 +1421,28 @@ bool record_frames(const ObjectRecord& record)
     return true;
 }
 
-pcstr restore_refusal(const CALifeObjectRegistry& registry, const ObjectRecord& record)
+// Why a record gives no object, whatever the world is; null when it does.
+pcstr record_refusal(const ObjectRecord& record)
 {
     if (!pSettings->section_exist(record.section) || !pSettings->line_exist(record.section, "class"))
         return "its section is gone from the module";
     if (pSettings->r_clsid(record.section, "class") != record.clsid)
         return "its section's class is not the one it was written for";
-    if (record.parent != kNoObject)
-    {
-        CSE_ALifeDynamicObject* parent = registry.object(record.parent, true);
-        if (!parent)
-            return "its owner is gone";
-        if (xr_strcmp(parent->s_name.c_str(), record.parent_section))
-            return "its owner is no longer what it was";
-    }
     if (!record_frames(record))
         return "its record is malformed";
+    return nullptr;
+}
+
+// The same by who holds the object, once the records before its own are back in the world.
+pcstr owner_refusal(const CALifeObjectRegistry& registry, const ObjectRecord& record)
+{
+    if (record.parent == kNoObject)
+        return nullptr;
+    const CSE_ALifeDynamicObject* parent = registry.object(record.parent, true);
+    if (!parent)
+        return "its owner is gone";
+    if (xr_strcmp(parent->s_name.c_str(), record.parent_section))
+        return "its owner is no longer what it was";
     return nullptr;
 }
 
@@ -2035,58 +2044,31 @@ void ResolveLineage(std::span<const u8> scop_source, pcstr sidecar_path, std::sp
 
     // another save of the folder: a game that saved this world under a name of its own; the
     // newest first, by their first 16 bytes alone
-    string_path folder, mask;
+    string_path folder;
     FS.update_path(folder, "$game_saves$", "");
-    strconcat(sizeof(mask), mask, folder, "*", SaveExtensionContainer::extension);
-    struct Candidate
+    std::vector<Platform::FolderEntry> others = Platform::folder_entries(folder);
+    std::erase_if(others, [&](const Platform::FolderEntry& entry) {
+        return entry.folder || !entry.name.ends_with(SaveExtensionContainer::extension) ||
+            0 == xr_stricmp((folder + entry.name).c_str(), sidecar_path);
+    });
+    std::ranges::sort(others, std::greater{}, &Platform::FolderEntry::modified);
+    for (const Platform::FolderEntry& other : others)
     {
-        xr_string path;
-        __time64_t written;
-    };
-    xr_vector<Candidate> candidates;
-    _finddata64i32_t entry;
-    const intptr_t handle = _findfirst64i32(mask, &entry);
-    if (handle != -1)
-    {
-        do
-        {
-            if (!(entry.attrib & _A_SUBDIR))
-                candidates.push_back({xr_string(folder) + entry.name, entry.time_write});
-        } while (_findnext64i32(handle, &entry) == 0);
-        _findclose(handle);
-    }
-    std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) { return a.written > b.written; });
-    for (const Candidate& candidate : candidates)
-    {
-        if (0 == _stricmp(candidate.path.c_str(), sidecar_path))
-            continue;
+        const std::string path = folder + other.name;
         u64 save_id = 0;
-        if (!SaveExtensionContainer::read_save_id(candidate.path.c_str(), save_id) || save_id != lineage)
-            continue;
-        FILE* file = fopen(candidate.path.c_str(), "rb");
-        if (!file)
-            continue;
         xr_vector<u8> contents;
-        fseek(file, 0, SEEK_END);
-        const long length = ftell(file);
-        fseek(file, 0, SEEK_SET);
-        if (length > 0 && length <= 64l * 1024 * 1024)
+        if (SaveExtensionContainer::read_save_id(path.c_str(), save_id) && save_id == lineage &&
+            SaveFiles::read(path, contents) == SaveFiles::Read::Done &&
+            SaveExtensionContainer::load_detached(contents, container) == SaveExtensionContainer::LoadResult::Valid)
         {
-            contents.resize(size_t(length));
-            contents.resize(fread(contents.data(), 1, contents.size(), file));
-        }
-        fclose(file);
-        if (SaveExtensionContainer::load_detached({contents.data(), contents.size()}, container) ==
-            SaveExtensionContainer::LoadResult::Valid)
-        {
-            take(container.chunks, candidate.path.c_str());
+            take(container.chunks, path.c_str());
             return;
         }
     }
     s.lineage_lost = true;
     Msg("! XMS: the module content of this save could not be found - lineage %016llx was looked for in [%s] and in "
         "%u other save(s) of [%s]; its placeholders are removed", static_cast<unsigned long long>(lineage),
-        sidecar_path, u32(candidates.size()), folder);
+        sidecar_path, u32(others.size()), folder);
 }
 
 void OnSnapshotLoaded(const SaveExtensionContainer::ChunkList& chunks)
@@ -2149,6 +2131,7 @@ void OnObjectsLoaded(CALifeObjectRegistry& registry)
         CSE_ALifeDynamicObject* object{};
         shared_str module;
         bool anchor{};
+        bool claimed{}; // by the record that comes in its place
     };
     xr_vector<Found> found;
     xr_unordered_map<u16, size_t> by_id;
@@ -2192,25 +2175,46 @@ void OnObjectsLoaded(CALifeObjectRegistry& registry)
         if (module->ns != u16(chunk.type & 0xFFFF))
             s.stale_chunks.push_back(chunk.type);
         u32 restored = 0, dropped = 0;
+        struct Returning
+        {
+            const ObjectRecord* record;
+            Found* placeholder;
+            pcstr refusal; // null: the next object of the loading is its
+        };
+        xr_vector<Returning> returning;
+        returning.reserve(family.records.size());
+        ServerEntityLoading loading;
         for (const ObjectRecord& record : family.records)
         {
             const auto at = by_id.find(record.id);
-            if (at == by_id.end() || !found[at->second].object)
+            Found* const placeholder = at != by_id.end() ? &found[at->second] : nullptr;
+            if (!placeholder || !placeholder->object || placeholder->claimed)
             {
                 ++dropped;
                 Msg("! XMS: [%s] object %u [%s] dropped: its placeholder is not in the save any more",
                     module->id.c_str(), u32(record.id), record.section);
                 continue;
             }
-            Found& placeholder = found[at->second];
-            pcstr why = restore_refusal(registry, record);
+            placeholder->claimed = true;
+            const pcstr refusal = record_refusal(record);
+            returning.push_back({&record, placeholder, refusal});
+            if (refusal)
+                continue;
+            IReader reader(const_cast<u8*>(record.state), record.size);
+            loading.add(reader, reader);
+        }
+        loading.run();
+
+        u32 next = 0;
+        for (const auto& [of, placeholder, refusal] : returning)
+        {
+            const ObjectRecord& record = *of;
+            pcstr why = refusal ? refusal : owner_refusal(registry, record);
             string256 model_why;
-            remove_loaded(registry, placeholder.object);
-            CSE_ALifeDynamicObject* object = nullptr;
+            remove_loaded(registry, placeholder->object);
+            CSE_ALifeDynamicObject* const object = refusal ? nullptr : CALifeObjectRegistry::take_object(loading, next++);
             if (!why)
             {
-                IReader reader(const_cast<u8*>(record.state), int(record.size));
-                object = CALifeObjectRegistry::get_object(reader);
                 if (!object || object->ID != record.id)
                     why = "its record does not read back";
                 else if (model_missing(*object, model_why))
@@ -3245,12 +3249,20 @@ end
 
 -- The streamer mode and the radio's music of the modules (docs/dead-air/MODDING.md, "Streamer mode",
 -- "Screens and music"; docs/dead-air/RADIO.md); feature-test with xms.sound_api.
-xms.sound_api = 1
+xms.sound_api = 2
 xms.streamer_mode = xms_native_streamer_mode           -- () -> true while snd_streamer_mode is on
 xms.sound_copyrighted = xms_native_sound_copyrighted   -- (sound name) -> true when it is copyrighted
 xms.sound_replacement = xms_native_sound_replacement   -- (sound name) -> what plays in its place in the mode | nil
 xms.radio = xms_native_radio                           -- () -> { only, tracks = {...}, playlists = {...} }
 xms.music_next = xms_native_music_next                 -- (key, { { name, weight }, ... }, in_order) -> row | nil
+-- (name of a sound event or a sound, object [, offset [, bone]]) -> a sound that goes with the object and follows the
+-- numbers it is told, nil when there is none of that name: MODDING.md, "A sound event"
+function xms.sound_event(name, object, offset, bone)
+    if not object or not xms_native_sound_event_exists(name) then return nil end
+    local event = xms_sound_event(name, object)
+    if offset or bone then event:hang(offset or vector():set(0, 0, 0), bone or "") end
+    return event
+end
 
 -- Console commands of the modules (docs/dead-air/MODDING.md, "Console commands"); feature-test
 -- with xms.commands_api. mod.ltx [commands] name = <script>.<function>: the engine calls
@@ -3531,6 +3543,7 @@ void xms_registrator::script_register(lua_State* luaState)
     ];
     XmsWorld::ScriptRegister(luaState);
     XmsPda::ScriptRegister(luaState);
+    XmsSoundEvent::script_register(luaState);
 
     // defer the bootstrap to the end of CScriptEngine::init - the base Lua
     // libraries are not open yet while export_all is running

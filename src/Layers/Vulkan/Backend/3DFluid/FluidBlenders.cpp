@@ -9,7 +9,7 @@ namespace xray::render
 namespace
 {
 // Volume texture width
-class cl_textureWidth : public R_constant_setup
+class cl_textureWidth : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -20,7 +20,7 @@ class cl_textureWidth : public R_constant_setup
 static cl_textureWidth binder_textureWidth;
 
 // Volume texture height
-class cl_textureHeight : public R_constant_setup
+class cl_textureHeight : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -31,7 +31,7 @@ class cl_textureHeight : public R_constant_setup
 static cl_textureHeight binder_textureHeight;
 
 // Volume texture depth
-class cl_textureDepth : public R_constant_setup
+class cl_textureDepth : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -41,7 +41,7 @@ class cl_textureDepth : public R_constant_setup
 };
 static cl_textureDepth binder_textureDepth;
 
-class cl_gridDim : public R_constant_setup
+class cl_gridDim : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -53,7 +53,7 @@ class cl_gridDim : public R_constant_setup
 };
 static cl_gridDim binder_gridDim;
 
-class cl_recGridDim : public R_constant_setup
+class cl_recGridDim : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -65,7 +65,7 @@ class cl_recGridDim : public R_constant_setup
 };
 static cl_recGridDim binder_recGridDim;
 
-class cl_maxDim : public R_constant_setup
+class cl_maxDim : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {

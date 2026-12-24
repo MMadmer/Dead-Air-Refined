@@ -61,6 +61,8 @@ struct RELATION_REGISTRY
 
     // The mark on the map of a person of such a relation.
     static const shared_str& GetSpotName(ALife::ERelationType relation);
+    // And of a dead one, whatever the relation was.
+    static const shared_str& GetDeadSpotName();
 
     // The fights of a level that ends.
     static void ForgetLevel();

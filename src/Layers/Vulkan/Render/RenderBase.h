@@ -51,6 +51,7 @@ public:
     void OnFrameMarker(FrameMarker marker) override;
     bool OwnFrameLimit(u32 fpsLimit) override;
     u32 VsyncFrameLimit() const override;
+    void OnDisplayChanged() override;
 
     xrImTextureData GetImGuiTextureId(pcstr texture_name) override;
 

@@ -165,11 +165,6 @@ void stalker_movement_manager_smart_cover::on_animation_end()
     enter_smart_cover();
 }
 
-void stalker_movement_manager_smart_cover::on_frame(CPHMovementControl* movement_control, Fvector& dest_position)
-{
-    inherited::on_frame(movement_control, dest_position);
-}
-
 extern float g_smart_cover_animation_speed_factor;
 
 void stalker_movement_manager_smart_cover::modify_animation(CBlend* blend)
@@ -517,15 +512,4 @@ bool stalker_movement_manager_smart_cover::in_smart_cover() const
         return (true);
 
     return (false);
-}
-
-void stalker_movement_manager_smart_cover::remove_links(IGameObject* object)
-{
-    inherited::remove_links(object);
-
-    if (m_target.cover_fire_object() == object)
-        m_target.cover_fire_object(nullptr);
-
-    if (m_current.cover_fire_object() == object)
-        m_current.cover_fire_object(nullptr);
 }

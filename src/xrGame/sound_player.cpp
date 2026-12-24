@@ -11,6 +11,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "ai/stalker/ai_stalker_space.h"
 #include "ai_space.h"
+#include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
@@ -192,7 +193,7 @@ void CSoundPlayer::play(
     **/
     sound_single.m_sound->clone((*I).second.second->random(id), st_Effect, sg_SourceType);
 
-    sound_single.m_sound->_get()->g_object = m_object;
+    sound_single.m_sound->_get()->g_object = handle_of(m_object);
     sound_single.m_sound->_get()->g_userdata = (*I).second.first.m_data;
     VERIFY(sound_single.m_sound->_handle());
 
@@ -228,16 +229,15 @@ IC Fvector CSoundPlayer::compute_sound_point(const CSoundSingle& sound)
 }
 
 CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& params)
-    : m_last_sound_id(u32(-1))
 {
     m_sounds.clear();
     for (int j = 0, N = _GetItemCount(params.m_sound_prefix.c_str()); j < N; ++j)
     {
-        string_path fn, s, temp;
+        string_path s, temp;
         pstr S = (pstr)&s;
         _GetItem(params.m_sound_prefix.c_str(), j, temp);
         strconcat(sizeof(s), S, params.m_sound_player_prefix.c_str(), temp);
-        if (FS.exist(fn, "$game_sounds$", S, ".ogg"))
+        if (GEnv.Sound->exists(S))
         {
             ref_sound* temp = add(params.m_type, S);
             if (temp)
@@ -247,7 +247,7 @@ CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& p
         {
             string256 name;
             xr_sprintf(name, "%s%d", S, i);
-            if (FS.exist(fn, "$game_sounds$", name, ".ogg"))
+            if (GEnv.Sound->exists(name))
             {
                 ref_sound* temp = add(params.m_type, name);
                 if (temp)
@@ -281,22 +281,9 @@ const ref_sound& CSoundPlayer::CSoundCollection::random(u32 id)
 
     if (id != u32(-1) && id < m_sounds.size())
     {
-        m_last_sound_id = id;
+        m_takes.played(id);
         return (*m_sounds[id]);
     }
 
-    if (m_sounds.size() <= 2)
-    {
-        m_last_sound_id = Random.randI(s32(m_sounds.size()));
-        return (*m_sounds[m_last_sound_id]);
-    }
-
-    u32 result;
-    do
-    {
-        result = Random.randI(s32(m_sounds.size()));
-    } while (result == m_last_sound_id);
-
-    m_last_sound_id = result;
-    return *m_sounds[result];
+    return *m_sounds[m_takes.next(u32(m_sounds.size()))];
 }

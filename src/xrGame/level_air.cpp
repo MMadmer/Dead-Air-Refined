@@ -5,10 +5,10 @@
 #include "level_air.h"
 
 #include "Level.h"
+#include "level_faces.h"
 
 #include "xrAssets/Lane.h"
-#include "xrCDB/xrCDB.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "xrCore/XMS/xms_level_things.h"
 
 #include <cmath>
 #include <memory>
@@ -20,6 +20,13 @@ namespace
 xr_vector<std::unique_ptr<Nav::AirSpace>> spaces;
 xr_vector<const CFlightRoute*> in_flight;
 xr_vector<u32> wanted;
+
+struct KnownPerch
+{
+    Perch perch;
+    bool taken{};
+};
+xr_vector<KnownPerch> known_perches;
 
 class ColumnWork final : public Assets::Work
 {
@@ -33,24 +40,8 @@ public:
 
     void load() override
     {
-        const Fbox box = m_space.box_of(m_column);
-        Fvector centre, half;
-        box.getcenter(centre);
-        box.getradius(half);
-        CDB::COLLIDER around;
-        around.box_query(0, &m_level, centre, half);
-
-        // A body flies through what lets one through. It does not dive, and a wall that stops nobody but the player is none.
-        xr_vector<Nav::AirTriangle> triangles;
-        triangles.reserve(around.r_count());
-        for (const CDB::RESULT& face : *around.r_get())
-        {
-            const Flags32& flags = GMLib.GetMaterialByIdx(u16(face.material))->Flags;
-            if (flags.test(SGameMtl::flActorObstacle) || (flags.test(SGameMtl::flPassable) && !flags.test(SGameMtl::flLiquid)))
-                continue;
-            triangles.push_back({face.verts[0], face.verts[1], face.verts[2]});
-        }
-        m_air = m_space.make(m_column, triangles);
+        // What flies does not dive.
+        m_air = m_space.make(m_column, LevelFaces::in(m_level, m_space.box_of(m_column), LevelFaces::Water::Stops));
     }
 
     bool finish() override
@@ -91,6 +82,7 @@ void update()
 
 void unload()
 {
+    known_perches.clear();
     if (spaces.empty())
         return;
     Assets::lane().drop_of(&spaces);
@@ -107,4 +99,32 @@ void unload()
 void take_off(const CFlightRoute& flight) { in_flight.push_back(&flight); }
 void land(const CFlightRoute& flight) { std::erase(in_flight, &flight); }
 std::span<const CFlightRoute* const> flights() { return in_flight; }
+
+void set_perches(const std::span<const XMS::LevelLink> links)
+{
+    known_perches.clear();
+    for (const XMS::LevelLink& link : links)
+        if (link.kind == XMS::ELevelLink::Takeoff && link.both)
+            known_perches.push_back({{link.position, link.to}});
+}
+
+u32 take_perch(const Fvector& about, const float within)
+{
+    u32 found = NoPerch, met = 0;
+    for (u32 id = 0; id < known_perches.size(); ++id)
+        if (!known_perches[id].taken && known_perches[id].perch.seat.distance_to(about) <= within && !::Random.randI(++met))
+            found = id;
+    if (found != NoPerch)
+        known_perches[found].taken = true;
+    return found;
+}
+
+const Perch& perch(const u32 id) { return known_perches[id].perch; }
+
+void leave_perch(const u32 id)
+{
+    // Who sat there may outlive the level.
+    if (id < known_perches.size())
+        known_perches[id].taken = false;
+}
 } // namespace LevelAir

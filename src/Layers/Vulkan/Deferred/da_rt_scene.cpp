@@ -263,9 +263,9 @@ ref_texture da_rt_albedo(ShaderElement* element)
 
 bool da_rt_alpha_tested(ShaderElement* element)
 {
-    if (!element || element->passes.empty() || !element->passes[0]->ps)
+    if (!element || element->passes.empty() || !element->passes[0]->program->ps)
         return false;
-    pcstr name = element->passes[0]->ps->cName.c_str();
+    pcstr name = element->passes[0]->program->ps->cName.c_str();
     return name && strstr(name, "aref");
 }
 

@@ -23,12 +23,6 @@ struct SDeclaration;
 void ConvertVertexDeclaration(const VertexElement* dxdecl, SDeclaration* decl);
 void ConvertVertexDeclaration(const xr_vector<VertexElement>& declIn, xr_vector<InputElementDesc>& declOut);
 
-
-namespace BufferUtils
-{
-HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize);
-};
-
 /**
  * Staging buffer abstraction provides a convenient way to upload vertex or index data into GPU memory.
  * It uses intermediate heap storage to handle host data which can be discarded or preserved for future

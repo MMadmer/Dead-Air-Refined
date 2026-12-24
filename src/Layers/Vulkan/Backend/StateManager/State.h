@@ -16,7 +16,9 @@ public:
     static CRenderState* Create(SimulatorStates& state_code);
 
     //	DX9 unified interface
-    HRESULT Apply(CBackend& cmd_list);
+    void Apply(CBackend& cmd_list);
+    // What a dispatch reads of it: the samplers of the compute stage.
+    void ApplyCompute(CBackend& cmd_list);
     void Release();
 
     void UpdateStencilRef(u32 Ref) { m_uiStencilRef = Ref; }
@@ -34,12 +36,7 @@ private:
     gvk::DepthStencilState* m_pDepthStencilState{ nullptr }; //	Weak link
     gvk::BlendState* m_pBlendState{ nullptr }; //	Weak link
 
-    tSamplerHArray m_VSSamplers;
-    tSamplerHArray m_PSSamplers;
-    tSamplerHArray m_GSSamplers;
-    tSamplerHArray m_CSSamplers;
-    tSamplerHArray m_HSSamplers;
-    tSamplerHArray m_DSSamplers;
+    tSamplerHArray m_samplers[u32(gvk::Stage::Count)];
 
     u32 m_uiStencilRef{ u32(-1) };
     u32 m_uiAlphaRef{ 0 };

@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 class CScriptGameObject;
 

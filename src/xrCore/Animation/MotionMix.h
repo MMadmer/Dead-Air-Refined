@@ -3,6 +3,7 @@
 #pragma once
 
 #include "Include/xrRender/KinematicAnimatedDefs.h"
+#include "xrCore/Animation/CarriedPose.h"
 #include "xrCore/Animation/ClipSet.h"
 #include "xrCore/Animation/PoseLayers.h"
 
@@ -18,7 +19,7 @@ constexpr bool channel_adds(const u32 channel) { return channel >= 2; }
 
 struct PlayedMotion
 {
-    const CBlend* blend{}; // the one that plays it, for the layers that turn a motion
+    BlendRef blend; // the one that plays it, for the layers that turn a motion
     const ClipSet* clips{};
     const u16* bones{}; // of every track of the file, as ClipSet::sample takes them
     u16 clip{};
@@ -34,8 +35,12 @@ struct MotionMix
     std::span<const float, MAX_CHANNELS> channel_shares;
     const BoneKey* bound{}; // every bone as the model is bound: where a motion does not tell it
     std::span<const Layer> layers; // those that turn a motion count
+    CarriedPose carried; // among the motions of the first channel, before any of them
 };
 
 // The places about their parents of bones that take part in the same motions. Without a motion a bone stands on its parent.
 void mix(const MotionMix& mix, const BoneSet& bones, Fmatrix* places);
+
+// What the first channel alone makes of the bones. The keys stay as they are when nothing plays on it.
+void mix_first(const MotionMix& mix, const BoneSet& bones, BoneKey* keys);
 } // namespace poses

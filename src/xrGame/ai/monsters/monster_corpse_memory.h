@@ -3,7 +3,6 @@
 #include "monster_beliefs.h"
 
 class CBaseMonster;
-class IGameObject;
 
 // The bodies a mutant knows of and may eat.
 class CMonsterCorpseMemory
@@ -23,5 +22,4 @@ public:
     [[nodiscard]] bool is_valid_corpse(const CEntityAlive* corpse) const;
 
     void clear() { m_beliefs.clear(); }
-    void remove_links(const IGameObject* object);
 };

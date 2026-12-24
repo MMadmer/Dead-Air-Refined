@@ -9,31 +9,12 @@
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "Actor.h"
-#include "CameraLook.h"
-#include "CameraFirstEye.h"
 #include "script_entity_action.h"
 #include "Common/world/ControlIntent.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "CarWeapon.h"
-
-EKeyContext CCar::KeyContext() const { return EKeyContext::Vehicle; }
-
-void CCar::Control(const ControlIntent& intent)
-{
-    if (intent.view && intent.view <= std::size(camera))
-        OnCameraChange(intent.view - 1);
-    else if (intent.is_pressed(ControlIntent::Camera))
-        OnCameraChange((active_camera->tag + 1) % int(std::size(camera)));
-    TurnCamera(intent);
-
-    if (intent.is_pressed(ControlIntent::Engine))
-        SwitchEngine();
-    if (intent.is_pressed(ControlIntent::Lights))
-        m_lights.SwitchHeadLights();
-    Operate(intent);
-}
 
 void CCar::Operate(const ControlIntent& intent)
 {
@@ -65,10 +46,7 @@ void CCar::Operate(const ControlIntent& intent)
     if (!fsimilar(m_wheel, intent.steer))
     {
         m_wheel = intent.steer;
-        const eStateSteer side = e_state_steer;
         Steer(m_wheel);
-        if (side != e_state_steer && OwnerActor())
-            OwnerActor()->steer_Vehicle(m_wheel);
     }
 }
 

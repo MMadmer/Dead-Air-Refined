@@ -31,7 +31,7 @@ function Test-PathWithin {
 }
 
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$gameRoot = (Resolve-Path (Join-Path $repositoryRoot '..')).Path
+$gameRoot = (Resolve-Path (& "$PSScriptRoot\..\place.ps1" game)).Path
 $engine = Join-Path $gameRoot 'xrEngine.exe'
 $helper = Join-Path $repositoryRoot 'tools\qa\Start-DetachedHiddenDesktopProcess.ps1'
 $qaDataRoot = Join-Path $PSScriptRoot 'serializer-compat'
@@ -331,6 +331,9 @@ function Invoke-HiddenSuite {
         }
         $logDestination = Join-Path $SuiteResult 'engine.log'
         Copy-Item -LiteralPath $log.FullName -Destination $logDestination -Force
+        # How long the frame of each save stood still (docs/dead-air/SAVE_COMPATIBILITY.md, "Capture and commit").
+        Select-String -LiteralPath $logDestination -Pattern '^\* Game .+ is taken in ' |
+            ForEach-Object { Write-Host "  $($_.Line)" }
         return $logDestination
     }
     finally {

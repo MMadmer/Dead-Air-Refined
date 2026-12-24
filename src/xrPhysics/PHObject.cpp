@@ -61,7 +61,7 @@ void CPHObject::CollideDynamics()
     auto i = result.begin(), e = result.end();
     for (; i != e; ++i)
     {
-        CPHObject* obj2 = smart_cast<CPHObject*>(*i);
+        CPHObject* obj2 = (*i)->dcast_PHObject();
         VERIFY(obj2);
         if (obj2 == this || !obj2->m_flags.test(st_dirty))
             continue;
@@ -76,7 +76,7 @@ void CPHObject::reinit_single()
     auto i = result.begin(), e = result.end();
     for (; i != e; ++i)
     {
-        CPHObject* obj = smart_cast<CPHObject*>(*i);
+        CPHObject* obj = (*i)->dcast_PHObject();
         VERIFY(obj);
         obj->IslandReinit();
     }

@@ -25,9 +25,9 @@ uniform float4 da_cloud_cam_r;
 uniform float4 da_cloud_cam_u;
 uniform float4 da_cloud_cam_d;
 // The line of a discharge's channel in the deck (da_flash.h has its light): its start, its bend and its end.
-uniform float4 da_flash_a;
-uniform float4 da_flash_m;
-uniform float4 da_flash_b;
+static const float4 da_flash_a = da_frame.da_flash_a;
+static const float4 da_flash_m = da_frame.da_flash_m;
+static const float4 da_flash_b = da_frame.da_flash_b;
 
 float3 da_cloud_view_ray(float2 uv)
 {

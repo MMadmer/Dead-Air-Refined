@@ -1,0 +1,51 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "ai/monsters/parts/shield.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "GamePersistent.h"
+#include "Hit.h"
+#include "Inventory.h"
+#include "ParticlesObject.h"
+#include "Weapon.h"
+
+void Shield::load(pcstr section)
+{
+    m_numbers.rest = pSettings->read_if_exists<u32>(section, "shield_cooldown", 4000);
+    m_numbers.lasts = pSettings->read_if_exists<u32>(section, "shield_time", 3000);
+    m_numbers.glow = pSettings->read_if_exists<pcstr>(section, "shield_keep_particle", nullptr);
+    m_numbers.glow_period = pSettings->read_if_exists<u32>(section, "shield_keep_particle_period", 1000);
+    m_numbers.sparkle = pSettings->r_string(section, "Particle_Shield");
+}
+
+bool Shield::takes(const SHit& hit)
+{
+    // The pellets of one shot sparkle once.
+    const bool first = Device.dwFrame != m_hit_frame;
+    m_hit_frame = Device.dwFrame;
+    if (!m_up)
+        return true;
+
+    if (first && hit.hit_type == ALife::eHitTypeFireWound)
+    {
+        Fmatrix place;
+        CParticlesPlayer::MakeXFORM(&body, hit.bone(), hit.dir, hit.p_in_bone_space, place);
+        CParticlesObject* const particles = CParticlesObject::Create(m_numbers.sparkle, TRUE);
+        particles->UpdateParent(place, zero_vel);
+        GamePersistent().ps_schedule_play(particles);
+    }
+    return false;
+}
+
+bool Shield::is_needless() const
+{
+    const CEntityAlive* const enemy = body.EnemyMan.get_enemy();
+    if (!enemy)
+        return true;
+
+    // Who hides his weapon is not trusted: he would only have to take it out again.
+    const CInventoryOwner* const owner = smart_cast<const CInventoryOwner*>(enemy);
+    const CWeapon* const weapon = owner ? smart_cast<CWeapon*>(owner->inventory().ActiveItem()) : nullptr;
+    return weapon && weapon->GetState() == CWeapon::eReload;
+}

@@ -415,12 +415,13 @@ public:
             get_right_left_p(nodes, D);
     }
 
-    void get_any_p(xr_vector<value_type*, xr_allocator<value_type*>>& D)
+    template <typename List>
+    void get_any_p(List& D)
     {
         if (empty())
             return;
         D.resize(size());
-        value_type** _it = &D.front();
+        value_type** _it = D.data();
         value_type* _end = end();
         for (value_type* cur = begin(); cur != _end; ++cur, ++_it)
             *_it = cur;

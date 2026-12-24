@@ -1,0 +1,20 @@
+; What is stopped on a bus with a slow end goes out for as long as the bus says.
+[scene]
+seconds = 3
+[mix]
+buses = score
+[bus_score]
+fade_out = 1
+[rule_tune]
+bus = score
+[names]
+tone_long = tune
+[sound]
+file  = tone_long
+stop  = 1
+fades = on
+[expect]
+level.plays = 0.2, 0.95, front left, -25, -24
+level.half  = 1.47, 1.53, front left, -29, -26
+level.over  = 2.2, 3.0, all, -200, -90
+step        = 0.1, 2.9, all, 0, 0.02

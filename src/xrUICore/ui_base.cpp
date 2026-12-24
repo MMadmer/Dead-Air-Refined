@@ -224,6 +224,8 @@ void UICore::OnDeviceReset()
 
 void UICore::OnUIReset()
 {
+    // The windows are told of a reset after this object, so they are made of files that are read anew.
+    CUIXml::ForgetLayouts();
     UITheme::Reset();
     CUIXmlInitBase::DeleteColorDefs();
     CUITextureMaster::FreeTexInfo();
@@ -239,6 +241,7 @@ UICore::~UICore()
     xr_delete(m_pUICursor);
     CUIXmlInitBase::DeleteColorDefs();
     CUITextureMaster::FreeTexInfo();
+    CUIXml::ForgetLayouts();
 }
 
 ui_shader& UICore::ShapeShader()

@@ -116,4 +116,6 @@ public:
 
     // Draws the shape by the wish; `corridor` holds the nodes from the first to the last.
     void build(CRestrictedObject* restricted_object, std::span<const u32> corridor);
+    // Straight from node to node, whatever lies between them, at the fastest of the wished speeds.
+    void build_straight(u32 from, u32 to);
 };

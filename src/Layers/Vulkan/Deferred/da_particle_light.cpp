@@ -20,18 +20,17 @@ namespace
 // The last frame a lit particle was drawn on: only the lit particles' shaders take this binder.
 u32 g_seen = 0;
 
-class cl_da_particle_light : public R_constant_setup
+class cl_da_particle_light : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         g_seen = Device.dwFrame;
-        cmd_list.set_c(C, ps_r__particle_light ? 1.f : 0.f, da_froxel_frame().frame == Device.dwFrame ? 1.f : 0.f, 0.f,
-            ps_r__tonemap_white > 0.01f ? ps_r__tonemap_white : 1.7f);
+        cmd_list.set_c(C, ps_r__particle_light ? 1.f : 0.f, da_froxel_frame().frame == Device.dwFrame ? 1.f : 0.f, 0.f, 0.f);
     }
 } binder_da_particle_light;
 
 // The QA views' switch for every particle; unlike da_particle_light it keeps no froxel volume alive.
-class cl_da_particle_qa : public R_constant_setup
+class cl_da_particle_qa : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, float(ps_r__particle_light), 0.f, 0.f, 0.f); }
 } binder_da_particle_qa;
@@ -39,7 +38,7 @@ class cl_da_particle_qa : public R_constant_setup
 // The scene's own light terms as combine_1 takes them (r4_rendertarget_phase_combine.cpp): the sun light's colour with a
 // lightning flash in it, the sky's tint (2 x env_color x the hemi scale, w the weathers' blend) and the ambient (2 x
 // ambient x its scale).
-class cl_da_particle_sun : public R_constant_setup
+class cl_da_particle_sun : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -52,7 +51,7 @@ class cl_da_particle_sun : public R_constant_setup
     }
 } binder_da_particle_sun;
 
-class cl_da_particle_env : public R_constant_setup
+class cl_da_particle_env : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -62,7 +61,7 @@ class cl_da_particle_env : public R_constant_setup
     }
 } binder_da_particle_env;
 
-class cl_da_particle_amb : public R_constant_setup
+class cl_da_particle_amb : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
@@ -75,17 +74,17 @@ class cl_da_particle_amb : public R_constant_setup
 } binder_da_particle_amb;
 
 // The froxel volume's mapping, for the vertex shader that reads it (the volume's own passes set it themselves).
-class cl_da_froxel_grid : public R_constant_setup
+class cl_da_froxel_grid : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_froxel_frame().grid); }
 } binder_da_froxel_grid;
 
-class cl_da_froxel_range : public R_constant_setup
+class cl_da_froxel_range : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_froxel_frame().range); }
 } binder_da_froxel_range;
 
-class cl_da_froxel_ray : public R_constant_setup
+class cl_da_froxel_ray : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_froxel_frame().ray); }
 } binder_da_froxel_ray;

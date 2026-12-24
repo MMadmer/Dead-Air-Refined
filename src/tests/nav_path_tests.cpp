@@ -161,6 +161,26 @@ TEST(nav, a_target_carries_the_way_up_of_its_point)
     CHECK(point == 2 && same(target.point, path.back().position) && target.last);
 }
 
+TEST(nav, a_body_leans_from_one_way_up_to_the_next)
+{
+    const Fvector wall{-1.f, 0.f, 0.f};
+    const std::vector<Nav::PathPoint> path{{{0.f, 0.f, 0.f}, 0, 0}, {{2.f, 0.f, 0.f}, 0, 0},
+        {{2.f, 2.f, 0.f}, 0, 0, wall, Locomotion::Surface}, {{2.f, 0.f, 0.f}, 0, 0, {1.f, 0.f, 0.f}, Locomotion::Forced}};
+    CHECK(Nav::up_at(path, 0, {1.f, 0.f, 0.f}).similar({0.f, 1.f, 0.f}));
+    CHECK(Nav::up_at(path, 1, path[1].position).similar({0.f, 1.f, 0.f}));
+    CHECK(Nav::up_at(path, 1, {2.f, 1.f, 0.f}).similar({-_sqrt(.5f), _sqrt(.5f), 0.f}));
+    CHECK(Nav::up_at(path, 1, {2.f, 9.f, 0.f}).similar(wall), "past the point it is that of the point");
+    CHECK(Nav::up_at(path, 2, {2.f, 1.f, 0.f}).similar({1.f, 0.f, 0.f}), "from one to its opposite there is no way between");
+    CHECK(Nav::up_at(path, 3, {}).similar({1.f, 0.f, 0.f}), "nothing follows the last");
+
+    u32 point = 0;
+    const auto mode_after = [&](const float distance) {
+        point = 0;
+        return Nav::target_of(Nav::advance(path, path.front().position, point, distance), path, point, 1.f).mode;
+    };
+    CHECK(mode_after(1.f) == Locomotion::Walk && mode_after(3.f) == Locomotion::Surface && mode_after(5.f) == Locomotion::Forced);
+}
+
 TEST(nav, the_way_ahead_ends_with_the_path)
 {
     const std::vector<Nav::PathPoint> path{{{0.f, 0.f, 0.f}, 0, 0}, {{2.f, 0.f, 0.f}, 0, 0}, {{2.f, 0.f, 3.f}, 0, 0}};

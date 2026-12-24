@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The loader every kind of asset goes through (xrAssets): what is needed sooner comes first, a ticket names one work, a frame
+// finishes what it has time for, and a store keeps what is used and lets go of the rest.
+
 #include "xrCore/xrCore.h"
 #include "xrAssets/Lane.h"
 #include "xrAssets/Store.h"
@@ -118,11 +122,46 @@ TEST(assets, what_is_needed_sooner_is_loaded_first)
     lane.add(std::make_unique<Letter>(told, 'V'), order(Priority::Visible, 20.f));
     lane.add(std::make_unique<Letter>(told, 'w'), order(Priority::Visible, 10.f));
     lane.add(std::make_unique<Letter>(told, 'a'), order(Priority::Announced));
+    lane.add(std::make_unique<Letter>(told, 'm'), order(Priority::Missing));
     lane.add(std::make_unique<Letter>(told, 'b'), order(Priority::Blocking));
     lane.start(1);
     drain(lane);
-    CHECK(told.loaded == "bVvwap", "loaded as %s", told.loaded.c_str());
-    CHECK(told.finished.size() == 6 && told.gone.size() == 6);
+    CHECK(told.loaded == "bmVvwap", "loaded as %s", told.loaded.c_str());
+    CHECK(told.finished.size() == 7 && told.gone.size() == 7);
+}
+
+TEST(assets, what_a_loader_has_begun_is_not_read_ahead)
+{
+    Told told;
+    Lane lane;
+    std::atomic<int> looked_up{};
+    std::atomic<bool> held{}, go{};
+    const auto wish = [&looked_up](ReadAhead::Batch&) { ++looked_up; };
+    // The job stays at the first wish until it is let go, the others wait for it.
+    ReadAhead::add({}, [&](ReadAhead::Batch&) {
+        held = true;
+        while (!go)
+            std::this_thread::yield();
+    });
+    while (!held)
+        std::this_thread::yield();
+
+    const Ticket taken = lane.add(std::make_unique<Letter>(told, 't'), order(Priority::Missing));
+    const Ticket waits = lane.add(std::make_unique<Letter>(told, 'w'), order(Priority::Visible));
+    lane.read_ahead(taken, wish);
+    lane.read_ahead(waits, wish);
+    lane.finish_now(taken);
+    lane.read_ahead(taken, wish);
+    lane.read_ahead({}, wish);
+    std::atomic<bool> last{};
+    ReadAhead::add({u32(Priority::Derived)}, [&last](ReadAhead::Batch&) { last = true; });
+    go = true;
+    const tests::Stopwatch watch;
+    while (!last && watch.ms() < 10000.)
+        std::this_thread::yield();
+    const ReadAhead::Pause end;
+    CHECK(last && looked_up == 1, "%d", looked_up.load());
+    lane.finish_now(waits);
 }
 
 TEST(assets, a_need_moves_forward_and_never_back)
@@ -279,7 +318,7 @@ TEST(assets, many_threads_ask_and_drop)
     constexpr u32 THREADS = 4, EACH = 5000;
     {
         Lane lane;
-        lane.start(4);
+        lane.start(4, 2);
         lane.all_at_work(true);
         std::atomic<u32> asking{THREADS};
         std::vector<std::thread> threads;
@@ -291,7 +330,7 @@ TEST(assets, many_threads_ask_and_drop)
                     std::vector<Ticket> mine;
                     for (u32 i = 0; i < EACH; ++i)
                     {
-                        mine.push_back(lane.add(std::make_unique<Counted>(counts), order(Priority(random.below(4)), random(0.f, 9.f))));
+                        mine.push_back(lane.add(std::make_unique<Counted>(counts), order(Priority(random.below(6)), random(0.f, 9.f))));
                         const Ticket one = mine[random.below(u32(mine.size()))];
                         if (random.below(4) == 0)
                             lane.drop(one);
@@ -341,6 +380,99 @@ TEST(assets, what_may_be_needed_leaves_a_loader_for_what_is)
     drain(lane);
     CHECK(told.finished.size() == 4, "%s", told.finished.c_str());
     lane.stop();
+}
+
+TEST(assets, what_becomes_urgent_finds_a_loader)
+{
+    Told told;
+    Lane lane;
+    std::atomic<bool> begun{}, go{};
+    lane.add(std::make_unique<Letter>(told, 'l', 1,
+                 [&] {
+                     begun = true;
+                     const tests::Stopwatch held;
+                     while (!go && held.ms() < 10000.)
+                         sleep_ms(1);
+                 }),
+        order(Priority::Prefetch, 9.f));
+    lane.start(2);
+    const tests::Stopwatch watch;
+    while (!begun && watch.ms() < 10000.)
+        sleep_ms(1);
+    // Only prefetched, it waits for the loader of the other; seen, it is loaded beside it.
+    const Ticket second = lane.add(std::make_unique<Letter>(told, 's'), order(Priority::Prefetch));
+    sleep_ms(20);
+    CHECK(lane.figures().queued == 1);
+    CHECK(lane.raise(second, order(Priority::Visible)));
+    while (lane.pending(second) && watch.ms() < 10000.)
+    {
+        lane.pump(1000);
+        sleep_ms(1);
+    }
+    CHECK(told.finished == "s", "%s", told.finished.c_str());
+    go = true;
+    drain(lane);
+    CHECK(told.finished == "sl", "%s", told.finished.c_str());
+}
+
+TEST(assets, of_one_need_the_older_stays_the_first)
+{
+    Told told;
+    Lane lane;
+    int owner = 0;
+    for (char name = 'a'; name < 'd'; ++name)
+        lane.add(std::make_unique<Letter>(told, name, 2), {.priority = Priority::Visible, .owner = &owner});
+    lane.start(1);
+    const tests::Stopwatch watch;
+    while (lane.figures().loaded < 3 && watch.ms() < 10000.)
+        sleep_ms(1);
+    // A frame without time does one step; the next one goes on where it was left.
+    for (int frame = 0; frame < 6; ++frame)
+        lane.pump(0);
+    CHECK(told.finished == "aabbcc", "finished as %s", told.finished.c_str());
+
+    // A request that moves forward keeps its age as well.
+    lane.stop();
+    told.loaded.clear();
+    const Ticket old = lane.add(std::make_unique<Letter>(told, 'o'), order(Priority::Announced));
+    lane.add(std::make_unique<Letter>(told, 'n'), order(Priority::Visible));
+    lane.raise(old, order(Priority::Visible));
+    lane.start(1);
+    drain(lane);
+    CHECK(told.loaded == "on", "loaded as %s", told.loaded.c_str());
+}
+
+TEST(assets, what_is_derived_holds_nothing_back)
+{
+    Told told;
+    Lane lane;
+    std::atomic<bool> open{};
+    std::atomic<u32> at_work{}, most{};
+    const auto long_one = [&] {
+        most = std::max(most.load(), ++at_work);
+        const tests::Stopwatch held;
+        while (!open && held.ms() < 10000.)
+            sleep_ms(1);
+        --at_work;
+    };
+    for (char name = 'a'; name < 'm'; ++name)
+        lane.add(std::make_unique<Letter>(told, name, 1, long_one), order(Priority::Derived, 1000.f));
+    lane.start(1, 1);
+    const tests::Stopwatch watch;
+    while (!at_work && watch.ms() < 10000.)
+        sleep_ms(1);
+    CHECK(at_work == 1);
+    // The least of what is loaded comes past all of it, by the only loader there is.
+    const Ticket step_down = lane.add(std::make_unique<Letter>(told, 'z'), order(Priority::Prefetch));
+    while (lane.pending(step_down) && watch.ms() < 10000.)
+    {
+        lane.pump(1000);
+        sleep_ms(1);
+    }
+    CHECK(told.finished == "z", "%s", told.finished.c_str());
+    open = true;
+    drain(lane);
+    CHECK(told.finished.size() == 13 && most == 1, "%zu finished, %u at once", told.finished.size(), most.load());
 }
 
 TEST(assets, a_pause_waits_for_the_loaders_and_holds_them)

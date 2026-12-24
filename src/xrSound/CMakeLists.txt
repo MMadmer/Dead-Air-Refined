@@ -15,11 +15,21 @@ target_sources_grouped(
     TARGET xrSound
     NAME "Core"
     FILES
+    SoundEvent.cpp
+    SoundEvent.h
+    SoundMixTable.cpp
+    SoundMixTable.h
+    SoundNames.cpp
+    SoundNames.h
     SoundRender_Core.cpp
     SoundRender_Core.h
     SoundRender_Rights.cpp
+    SoundRules.cpp
+    SoundRules.h
     SoundSelection.cpp
     SoundSelection.h
+    SoundTable.h
+    SoundTypes.h
 )
 
 target_sources_grouped(
@@ -67,7 +77,11 @@ target_sources_grouped(
     SoundCatalog.h
     SoundFile.cpp
     SoundFile.h
+    SoundFindings.cpp
+    SoundFindings.h
     SoundJob.h
+    SoundLevels.cpp
+    SoundLevels.h
     SoundRender_Source.cpp
     SoundRender_Source.h
 )
@@ -79,6 +93,8 @@ target_sources_grouped(
     SoundDevice.cpp
     SoundDevice.h
     SoundFrame.h
+    SoundMix.cpp
+    SoundMix.h
     SoundMixer.cpp
     SoundMixer.h
     SoundMusic.cpp

@@ -3,6 +3,7 @@
 #include "inventory_item_object.h"
 #include "HudSound.h"
 #include "light_fixture.h"
+#include "xrEngine/ObjectRef.h"
 
 class CLAItem;
 class CNightVisionEffector;
@@ -57,6 +58,8 @@ private:
     void SwitchLamp(bool light_on);
     void ApplyColor();
     void ApplySecondColor();
+    // The lights take their place anew when they are next placed.
+    void AimAnew();
     const Aim& TakeAim();
     // At so much from the lamp along its own axes.
     Fmatrix PlaceAt(const Fvector& offset);
@@ -151,7 +154,7 @@ private:
 
 class CNightVisionEffector
 {
-    CActor* m_pActor;
+    ObjectRef<CActor> m_pActor;
     HUD_SOUND_COLLECTION m_sounds;
 
 public:

@@ -367,6 +367,16 @@ void CameraClearance::get_out(BoxSweep::Box& box) const
     }
 }
 
+bool CameraClearance::is_free(const BoxSweep::Box& box) const
+{
+    bool free = true;
+    each_near(bounds_of(box), [&](const BoxSweep::Body& body) {
+        Fvector way;
+        free &= !BoxSweep::way_out(box, body, way) || way.magnitude() <= clearance_gap;
+    });
+    return free;
+}
+
 bool CameraClearance::stands_to(const BoxSweep::Box& box, const Person& person, const Fvector& forward,
     const Fvector& up, Fvector& between, float& least)
 {

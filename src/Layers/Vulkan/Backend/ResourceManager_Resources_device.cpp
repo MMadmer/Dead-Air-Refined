@@ -13,21 +13,42 @@
 namespace xray::render
 {
 //--------------------------------------------------------------------------------------------------------------
+SProgram* CResourceManager::_CreateProgram(const SProgram& proto)
+{
+    const void* const parts[] = {proto.vs._get(), proto.ps._get(), proto.gs._get(), proto.hs._get(), proto.ds._get()};
+    const u64 content = xr_hash_bytes(parts, sizeof(parts));
+    if (SProgram* program = v_programs.find(content, [&](const SProgram& other) { return other.equal(proto); }))
+        return program;
+
+    SProgram* program = xr_new<SProgram>();
+    program->vs = proto.vs;
+    program->ps = proto.ps;
+    program->gs = proto.gs;
+    program->hs = proto.hs;
+    program->ds = proto.ds;
+
+    // A stage without a shader is none at all or the shader "null".
+    const auto shader = [](const auto& stage) { return stage ? stage->sh : nullptr; };
+    const gvk::ProgramDesc desc{shader(proto.vs), shader(proto.ps), shader(proto.gs), shader(proto.hs), shader(proto.ds)};
+    program->tessellated = desc.hs || desc.ds;
+    if (desc.vs)
+        CHK_DX(HW.pDevice->CreateProgram(desc, &program->sh));
+
+    return v_programs.add(content, program);
+}
+
+//--------------------------------------------------------------------------------------------------------------
 SPass* CResourceManager::_CreatePass(const SPass& proto)
 {
-    const void* const parts[] = {proto.state._get(), proto.ps._get(), proto.vs._get(), proto.gs._get(), proto.hs._get(),
-        proto.ds._get(), proto.cs._get(), proto.constants._get(), proto.T._get()};
+    const void* const parts[] = {proto.state._get(), proto.program._get(), proto.cs._get(), proto.constants._get(),
+        proto.T._get()};
     const u64 content = xr_hash_bytes(parts, sizeof(parts));
     if (SPass* pass = v_passes.find(content, [&](const SPass& other) { return other.equal(proto); }))
         return pass;
 
     SPass* P = xr_new<SPass>();
     P->state = proto.state;
-    P->ps = proto.ps;
-    P->vs = proto.vs;
-    P->gs = proto.gs;
-    P->hs = proto.hs;
-    P->ds = proto.ds;
+    P->program = proto.program;
     P->cs = proto.cs;
     P->constants = proto.constants;
     P->T = proto.T;
@@ -109,11 +130,11 @@ SDeclaration* CResourceManager::_CreateDecl(const gvk::VertexElement* dcl)
 }
 
 //--------------------------------------------------------------------------------------------------------------
-CConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, const gvk::shader::ConstantBuffer& table, u32 kind)
+CConstantBuffer* CResourceManager::_CreateConstantBuffer(const gvk::shader::ConstantBuffer& table, u32 kind)
 {
-    CConstantBuffer* pTempBuffer = xr_new<CConstantBuffer>(context_id, table, kind);
+    CConstantBuffer* pTempBuffer = xr_new<CConstantBuffer>(table, kind);
 
-    for (CConstantBuffer* buf : v_constant_buffer[context_id])
+    for (CConstantBuffer* buf : v_constant_buffer)
     {
         if (pTempBuffer->Similar(*buf))
         {
@@ -123,15 +144,15 @@ CConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, const g
     }
 
     pTempBuffer->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-    v_constant_buffer[context_id].emplace_back(pTempBuffer);
+    v_constant_buffer.emplace_back(pTempBuffer);
     return pTempBuffer;
 }
 
-void CResourceManager::_DeleteConstantBuffer(u32 context_id, const CConstantBuffer* pBuffer)
+void CResourceManager::_DeleteConstantBuffer(const CConstantBuffer* pBuffer)
 {
     if (0 == (pBuffer->dwFlags & xr_resource_flagged::RF_REGISTERED))
         return;
-    if (reclaim(v_constant_buffer[context_id], pBuffer))
+    if (reclaim(v_constant_buffer, pBuffer))
         return;
     Msg("! ERROR: Failed to find compiled constant buffer");
 }

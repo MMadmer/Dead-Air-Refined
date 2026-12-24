@@ -44,7 +44,7 @@ The server's address is not only the build's own (`BugReportConfig::Host`,
 branch `remote` of the repository (`src/xrServices/RemoteConfig.cpp`, published by
 `tools/remote/remote_config.py`) and its `report_host` and `report_path`, when
 well formed, override the build's. The document is encrypted on GitHub and in
-`appdataemote`, and the copy the last start kept serves while GitHub is out of
+`appdata\remote`, and the copy the last start kept serves while GitHub is out of
 reach, so a server that moves keeps the reports of released builds coming. The
 log names the server each availability check asked: `[bug report] <host><path>`.
 
@@ -58,7 +58,7 @@ A failure that finds none running starts one.
 
 - **The shared block** (`Report/Block.h`) is memory both see. The game writes into it while it runs what a report will
   have to say of it: the renderer, the place, the activity, the load and the memory's sums, the folders and files a report
-  is made of, the archives mounted and the bundles refused, and the last 256 KB of the log, which the file may lack.
+  is made of, the archives mounted and the bundles refused, and the last 256 KB of the log.
   Nothing of it is worked out in a program that has failed. The form is private to one build and may change with any.
 - **A question** is a number, the kind and, of a failure, the thread, its registers and the exception. The thread that
   asks allocates nothing and takes no lock on the way, and waits for the answer, 60 seconds at most: the path of the report
@@ -125,10 +125,36 @@ the first try failed (`lock_waits`, `src/xrCore/Threading/Lock.hpp`), and a lock
 through code of no module, the scripts' machine code, is taken up again at the first address above that a call returns
 to.
 
+When no reporter runs or it does not answer, there is no report, and the watchdog tells the log itself
+(`! [watchdog] no frame for 15 s: the game has stopped. No diagnostic report ...`): how long no frame has come, and what
+the main thread is at with its stack, read in the game's own process (`LogStackTrace`).
+
 A graphics card that keeps the game waiting for ten seconds, or is lost, leaves an account of its own in the log
 (`! the passes the card began and did not finish`, `! the driver's account of the fault`; `vulkan-native/ARCHITECTURE.md`
 section 5.5), written before the game ends. It names passes and buffers of the engine, addresses of the card's memory and
 the driver's codes: nothing of the player, and no attachment the hub does not know.
+
+## The log
+
+A message costs the thread that says it the formatting, a lock held for a copy and that copy (`src/xrCore/log.cpp`): no
+file, no memory of the heap, no console. The suite `log_bench` of the unit tests measures it, alone and among others.
+
+- **The ring** is the last 256 KB of the log in the block the reporter sees (`CrashReporter::LogMemory`). Every byte lies
+  at its number since the start of the program modulo the size, and the file is the same stream from `file_start` on. So
+  the reporter adds exactly what the file lacks: no end of the program costs a line. Whoever finds the ring full of text
+  nobody has taken yet takes it into the memory the console and the file are fed from, and goes on.
+- **The file** is written by a thread of the log's own, at once after a rest and every 20 ms while there is something to
+  say. It works before the scheduler starts, after it has stopped and while every other thread hangs. What it has written
+  belongs to the system and outlives the program; `FlushLog` writes the rest on the calling thread and waits for no disk.
+  `-force_flushlog` does so for every message, for tools that read the log while the game runs.
+- **The console** shows the last 40000 lines, taken from the ring when it asks.
+- **A line begins with its own text**: `!` and `~` are marks people and tools look for. When it was said and by whom stands
+  in a line of its own before it, `[time] 83.214 s, Primary thread 5312`: the seconds since the start, the name of the
+  thread and its number. The line comes when a tenth of a second has passed since the last one or another thread speaks, so
+  what follows is of that thread and at most a tenth of a second later. A mark in every line would cost each of them the
+  same and hide the text people and tools look for.
+- `<name>.log` is the log of this run, `.bkp` that of the last one, `.bkp2` to `.bkp5` those before it. `-unique_logs`
+  gives every run a name of its own, `-nolog` writes no file.
 
 ## Slow frames
 

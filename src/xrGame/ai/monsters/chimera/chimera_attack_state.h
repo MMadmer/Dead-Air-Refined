@@ -2,13 +2,23 @@
 
 #include "ai/monsters/state.h"
 
-class CChimera;
+struct ChimeraAttackDef
+{
+    float attack_radius;
+    TTime prepare_jump_timeout;
+    TTime attack_jump_timeout;
+    TTime stealth_timeout;
+    u32 num_attack_jumps;
+    u32 num_prepare_jumps;
+
+    ChimeraAttackDef(const CInifile& ini, const shared_str& section);
+};
 
 class ChimeraAttackState : public CState
 {
     using inherited = CState;
 
-    CChimera* const object;
+    const ChimeraAttackDef& m_def;
 
 public:
     explicit ChimeraAttackState(CBaseMonster* monster);
@@ -35,7 +45,6 @@ private:
 
     void set_turn_animation();
 
-    float get_attack_radius() const;
     float calculate_min_run_distance() const;
 
     CControl_Com* m_capturer{};
@@ -70,9 +79,6 @@ private:
 
     bool m_allow_jump{};
 
-    Fvector m_predicted_target{};
-    Fvector m_prepare_target{};
-    u32 m_prepare_vertex{};
     bool m_attack_jump{};
 
     float m_min_run_distance{};

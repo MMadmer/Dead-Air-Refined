@@ -46,6 +46,7 @@ protected:
     void spatial_register() override;
     CPHObject* SelfPointer() { return this; }
 public:
+    CPHObject* dcast_PHObject() final { return this; }
     void IslandReinit() { m_island.Unmerge(); }
     void IslandStep(dReal step) { m_island.Step(step); }
     void MergeIsland(CPHObject* obj) { m_island.Merge(&obj->m_island); }

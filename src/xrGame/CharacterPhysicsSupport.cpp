@@ -120,7 +120,7 @@ void CCharacterPhysicsSupport::in_Load(LPCSTR section)
     CPHDestroyable::Load(section);
 }
 
-void CCharacterPhysicsSupport::run_interactive(CBlend* B)
+void CCharacterPhysicsSupport::run_interactive(const BlendRef& B)
 {
     VERIFY(!m_interactive_animation);
     m_interactive_animation = xr_new<interactive_animation>(&m_EntityAlife, B);
@@ -132,7 +132,7 @@ void CCharacterPhysicsSupport::update_interactive_anims()
         return;
     VERIFY(m_EntityAlife.cast_stalker());
     CAI_Stalker* stalker = m_EntityAlife.cast_stalker();
-    CBlend* b = stalker->animation().global().blend();
+    const BlendRef b = stalker->animation().global().blend();
     if (b && !m_interactive_animation && stalker->animation().global().callback_on_collision())
         run_interactive(b);
     if (m_interactive_animation && !m_interactive_animation->update(m_EntityAlife.XFORM()))
@@ -406,6 +406,7 @@ const u32 hit_valide_time = 1000;
 void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
 {
     m_sv_hit = H;
+    m_sv_hit_by = H.who;
     m_hit_valide_time = Device.dwTimeGlobal + hit_valide_time;
     if (esRemoved == m_eState)
         return;
@@ -528,11 +529,11 @@ void CCharacterPhysicsSupport::in_UpdateCL()
         update_interactive_anims();
 
         // Nobody sees the feet of a creature farther than ph_ik_dist metres. The actor's are near whatever the
-        // camera does.
+        // camera does. Who sits in a seat stands on nothing.
         extern float g_ph_ik_dist;
         const bool near_enough = m_eType == etActor || g_ph_ik_dist <= 0.f ||
             Device.vCameraPosition.distance_to_sqr(m_EntityAlife.Position()) <= g_ph_ik_dist * g_ph_ik_dist;
-        ik_controller()->Update(near_enough);
+        ik_controller()->Update(near_enough && !m_EntityAlife.sitting());
     }
 
 #ifdef DEBUG
@@ -691,7 +692,7 @@ void CCharacterPhysicsSupport::ActivateShell(IGameObject* who)
 }
 bool CCharacterPhysicsSupport::has_shell_collision_place(const CPhysicsShellHolder* obj) const
 {
-    return m_active_item_obj && obj == m_active_item_obj;
+    return obj && m_active_item_obj == obj;
 }
 void CCharacterPhysicsSupport::on_child_shell_activate(CPhysicsShellHolder* obj)
 {
@@ -823,8 +824,9 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     IKinematics* K = smart_cast<IKinematics*>(m_EntityAlife.Visual());
     // animation movement controller issues
     bool anim_mov_ctrl = m_EntityAlife.animation_movement_controlled();
-    // The root does not move by the long motion it is in.
+    // The root does not move by the long motion it is in until the shell stands. A death motion moves it after that.
     const poses::Layer still_root{.bone = K->LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace};
+    poses::LayerId held_root{};
     Fmatrix start_xform;
     start_xform.identity();
     if (anim_mov_ctrl)
@@ -832,7 +834,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
         m_EntityAlife.animation_movement()->ObjStartXform(start_xform);
 
         m_EntityAlife.destroy_anim_mov_ctrl();
-        K->AddLayer(still_root);
+        held_root = K->AddLayer(still_root);
     }
     //
     u16 anim_root = K->LL_GetBoneRoot();
@@ -847,14 +849,10 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     if (!m_physics_skeleton)
         CreateSkeleton(m_physics_skeleton);
 
-    if (m_eType == etActor)
+    if (m_eType == etActor && m_eState == esRemoved)
     {
-        CActor* A = smart_cast<CActor*>(&m_EntityAlife);
-        R_ASSERT2(A, "not an actor has actor type");
-        if (A->Holder())
-            return;
-        if (m_eState == esRemoved)
-            return;
+        K->RemoveLayer(held_root);
+        return;
     }
 
     //////////////////////this needs to evaluate object box//////////////////////////////////////////////////////
@@ -865,7 +863,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     for (u16 I = 0; I < K->LL_BoneCount(); ++I)
         K->LL_GetBoneInstance(I).unlink_body();
     if (anim_mov_ctrl)
-        K->AddLayer(still_root);
+        held_root = K->AddLayer(still_root);
     K->CalculateBones_Invalidate();
     K->CalculateBones(TRUE);
     if (m_eType != etBitting)
@@ -873,7 +871,10 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     ////////////////////////////////////////////////////////////////////////////
 
     if (m_pPhysicsShell)
+    {
+        K->RemoveLayer(held_root);
         return;
+    }
 
     m_PhysicMovementControl->GetCharacterVelocity(velocity);
 
@@ -911,6 +912,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
 
     m_pPhysicsShell->SetIgnoreSmall();
     AddActiveWeaponCollision();
+    K->RemoveLayer(held_root);
 }
 void CCharacterPhysicsSupport::EndActivateFreeShell(
     IGameObject* who, const Fvector& inital_entity_position, const Fvector& dp, const Fvector& velocity)
@@ -1050,14 +1052,6 @@ void CCharacterPhysicsSupport::DestroyIKController()
     xr_delete(m_ik_controller);
 }
 
-void CCharacterPhysicsSupport::in_NetRelcase(IGameObject* O)
-{
-    m_PhysicMovementControl->NetRelcase(O);
-
-    if (m_sv_hit.is_valide() && m_sv_hit.initiator() == O)
-        m_sv_hit = SHit();
-}
-
 void CCharacterPhysicsSupport::set_collision_hit_callback(ICollisionHitCallback* cc)
 {
     xr_delete(m_collision_hit_callback);
@@ -1093,7 +1087,7 @@ bool CCharacterPhysicsSupport::can_drop_active_weapon()
 
 void CCharacterPhysicsSupport::in_Die()
 {
-    if (m_hit_valide_time < Device.dwTimeGlobal || !m_sv_hit.is_valide())
+    if (m_hit_valide_time < Device.dwTimeGlobal || !m_sv_hit.is_valide() || m_sv_hit_by != m_sv_hit.who)
     {
         ActivateShell(nullptr);
         m_PhysicMovementControl->DestroyCharacter();

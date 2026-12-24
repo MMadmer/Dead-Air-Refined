@@ -1077,6 +1077,7 @@ void CPHMovementControl::PHCaptureObject(CPhysicsShellHolder* object, CPHCapture
         return;
 
     m_capture = phcapture_create(m_character, object, static_cast<NearestToPointCallback*>(cb));
+    m_captured.set(object, MakeDelegate<&CPHMovementControl::CapturedGone>(this));
 
     // m_capture=new CPHCapture(m_character,
     //							 object,
@@ -1097,6 +1098,7 @@ void CPHMovementControl::PHCaptureObject(CPhysicsShellHolder* object, u16 elemen
     //	element
     //	);
     m_capture = phcapture_create(m_character, object, element);
+    m_captured.set(object, MakeDelegate<&CPHMovementControl::CapturedGone>(this));
 }
 
 Fvector CPHMovementControl::PHCaptureGetNearestElemPos(const CPhysicsShellHolder* object)
@@ -1708,15 +1710,8 @@ void CPHMovementControl::BlockDamageSet(u64 steps_num)
     UpdateCollisionDamage(); // reset all saved values
 }
 
-void CPHMovementControl::NetRelcase(IGameObject* O)
+void CPHMovementControl::CapturedGone(IGameObject* object)
 {
-    CPhysicsShellHolder* sh = smart_cast<CPhysicsShellHolder*>(O);
-    if (!sh)
-        return;
-    IPHCapture* c = PHCapture();
-    if (c)
-        c->RemoveConnection(sh);
-
-    if (m_character)
-        m_character->NetRelcase(sh);
+    if (m_capture)
+        m_capture->RemoveConnection(smart_cast<CPhysicsShellHolder*>(object));
 }

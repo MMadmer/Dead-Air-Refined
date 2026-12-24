@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The view of an actor (xrEngine/camera): a pose and the matrix of it, dampers that do not see the frame rate, effects over it,
+// another camera come to without a jump, and the box that keeps it out of walls.
+
 #include "xrCore/xrCore.h"
 
 #include "Common/math/BoxSweep.h"

@@ -6,6 +6,7 @@
 #include "Report.h"
 
 #include "xrCore/Platform/System.h"
+#include "xrCore/Platform/WideText.h"
 
 #include <algorithm>
 #include <array>
@@ -15,14 +16,6 @@ namespace Report
 {
 namespace
 {
-xr_string narrow(const UINT page, const std::wstring_view text)
-{
-    const int size = static_cast<int>(text.size());
-    xr_string result(WideCharToMultiByte(page, 0, text.data(), size, nullptr, 0, nullptr, nullptr), '\0');
-    WideCharToMultiByte(page, 0, text.data(), size, result.data(), static_cast<int>(result.size()), nullptr, nullptr);
-    return result;
-}
-
 void replace_case_insensitive(xr_string& text, std::string_view value, std::string_view replacement)
 {
     if (value.empty())
@@ -182,15 +175,12 @@ void sanitize_line(xr_string& line, bool redactSecrets)
 }
 } // namespace
 
-xr_string utf8_of(const std::wstring_view text) { return narrow(CP_UTF8, text); }
-xr_string ansi_of(const std::wstring_view text) { return narrow(CP_ACP, text); }
+xr_string utf8_of(const std::wstring_view text) { return xr_string(std::string_view(Platform::Narrow(text))); }
+xr_string ansi_of(const std::wstring_view text) { return xr_string(std::string_view(Platform::NarrowAnsi(text))); }
 
 xr_string utf8_of_ansi(const std::string_view text)
 {
-    const int size = static_cast<int>(text.size());
-    std::wstring wide(MultiByteToWideChar(CP_ACP, 0, text.data(), size, nullptr, 0), L'\0');
-    MultiByteToWideChar(CP_ACP, 0, text.data(), size, wide.data(), static_cast<int>(wide.size()));
-    return utf8_of(wide);
+    return utf8_of(Platform::WidenAnsi(text));
 }
 
 Sanitizer::Sanitizer(const Places& places)

@@ -124,7 +124,6 @@ void CAI_Stalker::reinit()
     m_best_found_item_to_kill = nullptr;
     m_best_found_ammo = nullptr;
     m_item_actuality = false;
-    m_sell_info_actuality = false;
 
     m_ce_close = xr_new<CCoverEvaluatorCloseToEnemy>(&movement().restrictions());
     m_ce_far = xr_new<CCoverEvaluatorFarFromEnemy>(&movement().restrictions());
@@ -682,7 +681,7 @@ void CAI_Stalker::update_object_handler()
     }
 }
 
-void CAI_Stalker::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CAI_Stalker::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);
 }
@@ -766,7 +765,8 @@ void CAI_Stalker::UpdateCL()
 
         Exec_Look(client_update_fdelta());
 
-        CStepManager::update(false);
+        if (!sitting())
+            CStepManager::update(false);
 
         if (weapon_shot_effector().IsActive())
             weapon_shot_effector().Update();
@@ -820,7 +820,9 @@ void CAI_Stalker::shedule_Update(u32 DT)
         VERIFY(_valid(Position()));
         m_fTimeUpdateDelta = dt;
         Level().AIStats.Think.Begin();
-        if (GetScriptControl())
+        if (sitting())
+            think_in_seat();
+        else if (GetScriptControl())
             ProcessScripts();
         else
 #ifdef DEBUG
@@ -896,39 +898,6 @@ void CAI_Stalker::SelectAnimation(const Fvector& view, const Fvector& move, floa
 
 const SRotation CAI_Stalker::Orientation() const { return (movement().m_head.current); }
 const MonsterSpace::SBoneRotation& CAI_Stalker::head_orientation() const { return (movement().head_orientation()); }
-void CAI_Stalker::net_Relcase(IGameObject* O)
-{
-    inherited::net_Relcase(O);
-
-    sight().remove_links(O);
-    movement().remove_links(O);
-
-    // check_throw_trajectory raypicks through this pointer frames after it was stored - and it must
-    // be cleared even for a dead stalker, so it sits above the g_Alive early-out.
-    if (m_throw_ignore_object == O)
-        m_throw_ignore_object = nullptr;
-
-    if (!g_Alive())
-        return;
-
-    // the best-item pointers are raw; a destroyed item left them dangling, and the
-    // script-hook branch dereferences them before the actuality check
-    {
-        const auto matches = [O](const CInventoryItem* item) { return item && (&item->object() == O); };
-
-        if (matches(m_best_item_to_kill))
-            m_best_item_to_kill = nullptr;
-        if (matches(m_best_ammo))
-            m_best_ammo = nullptr;
-        if (matches(m_best_found_item_to_kill))
-            m_best_found_item_to_kill = nullptr;
-        if (matches(m_best_found_ammo))
-            m_best_found_ammo = nullptr;
-    }
-
-    m_pPhysics_support->in_NetRelcase(O);
-}
-
 CMovementManager* CAI_Stalker::create_movement_manager()
 {
     return (m_movement_manager = xr_new<stalker_movement_manager_smart_cover>(this));

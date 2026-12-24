@@ -25,9 +25,10 @@ param(
     [switch]$Final
 )
 
-# While many trees are worked on at once, compilers wait for the end of a lane's work (goes away with the lanes).
+# While many trees are worked on at once, compilers wait for the end of a lane's work (goes away with the lanes). Nothing was
+# read then, and the exit code says so: 3 is neither a file that compiles nor one that does not.
 $closed = Join-Path $PSScriptRoot "..\..\..\checks.closed"
-if (Test-Path -LiteralPath $closed) { Get-Content -LiteralPath $closed; exit 0 }
+if (Test-Path -LiteralPath $closed) { Get-Content -LiteralPath $closed; exit 3 }
 
 $ErrorActionPreference = "Stop"
 # The compiler names what it includes in the console's code page, and ninja knows those notes by their bytes: a tree is configured and
@@ -65,13 +66,14 @@ if (-not $File) { Write-Output "nothing to check"; exit 0 }
 # until Visual Studio changes.
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-$devCmd = "$vs\Common7\Tools\VsDevCmd.bat"
+$prompt = & "$PSScriptRoot\developer_prompt.ps1"
+$toolset = $prompt -replace '.*='
 $stamp = (Get-Item "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt").LastWriteTime.Ticks
-$kept = Join-Path ([IO.Path]::GetTempPath()) "grizzly-vs-env-$stamp.txt"
+$kept = Join-Path ([IO.Path]::GetTempPath()) "grizzly-vs-env-$toolset-$stamp.txt"
 if (-not (Test-Path -LiteralPath $kept)) {
     $before = @{}
     Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
-    $set = cmd /d /s /c "chcp 65001 >nul && call `"$devCmd`" -arch=x64 -host_arch=x64 >nul 2>nul && set" |
+    $set = cmd /d /s /c "chcp 65001 >nul && $prompt >nul 2>nul && set" |
         Where-Object { $_ -match '^([^=]+)=(.*)$' -and $before[$Matches[1]] -cne $Matches[2] } |
         ForEach-Object { if ($_ -match '^PATH=') { $_.Replace($env:PATH, '%PATH%') } else { $_ } }
     [IO.File]::WriteAllLines("$kept.$PID", [string[]]$set)

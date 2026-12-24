@@ -82,5 +82,7 @@ float4 main(v2p I) : SV_Target
     // Our additions over the original: the vs hands us a facing fade in c0 (the LCD dims at
     // grazing angles instead of glowing edge-on), and m_affects.z is a brightness knob.
     screen.rgb *= m_affects.z * (0.35f + 0.65f * saturate(I.c0.w));
-    return screen;
+
+    // The interface's colours are a display's, the scene is linear light (da_tone.h).
+    return float4(da_scene_from_display(screen.rgb), 1);
 }

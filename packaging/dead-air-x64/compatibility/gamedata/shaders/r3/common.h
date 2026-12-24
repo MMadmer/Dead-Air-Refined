@@ -10,6 +10,7 @@
 #include "common_samplers.h"
 #include "common_cbuffers.h"
 #include "common_functions.h"
+#include "shared\frame_constants.h"
 
 uniform Texture2D 		s_dirt;
 uniform Texture2D 		s_raindrops;
@@ -22,7 +23,7 @@ uniform float4		aberration;
 uniform float4		lensdirt;
 uniform float4		lenswater;
 
-uniform float4		temp;
+static const float4 temp = da_frame.temp;
 
 #define USE_SUNMASK                		//- shader defined
 

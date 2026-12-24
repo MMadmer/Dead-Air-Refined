@@ -12,14 +12,14 @@ param(
     [string]$Pre = '',
     [int]$Seconds = 240,
     [string]$Bin = '',
-    [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
-    [string]$Out = 'D:\Games\Dead Air\_work\stand\qa'
+    [string]$Rig = (& "$PSScriptRoot\..\..\place.ps1" rig),
+    [string]$Out = (& "$PSScriptRoot\..\..\place.ps1" runs 'stand\qa')
 )
 
 $ErrorActionPreference = 'Stop'
 $stand = Join-Path $PSScriptRoot '..\stand\Invoke-Stand.ps1'
 $gate = Join-Path $PSScriptRoot '..\..\vulkan_native\modules_gate.py'
-$log = Join-Path $Rig 'appdata\logs\grizzly_admin.log'
+$log = Join-Path $Rig 'appdata\logs' (& "$PSScriptRoot\..\..\place.ps1" log_name)
 $commands = 'rs_always_active on'
 if ($Pre) { $commands = "$commands;$Pre" }
 $marker = '\[qa\] FPS '

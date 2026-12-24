@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "Weapon.h"
+#include "frame_systems.h"
 #include "game_cl_base.h"
 #include "ParticlesObject.h"
 #include "entity_alive.h"
@@ -147,7 +148,6 @@ CWeapon::CWeapon()
     m_zoom_params.m_pVision = nullptr;
     m_zoom_params.m_pNight_vision = nullptr;
 
-    m_pCurrentAmmo = nullptr;
 
     m_pFlameParticles2 = nullptr;
 
@@ -185,7 +185,31 @@ void CWeapon::UpdateXForm()
         return;
 
     dwXF_Frame = Device.dwFrame;
+    put_in_hands(true);
+}
 
+void CWeapon::follow_hands()
+{
+    if (!H_Parent())
+    {
+        m_sounds.SetPosition(get_LastFP());
+        return;
+    }
+    if (!GetHUDmode() && Device.dwFrame != dwXF_Frame)
+        put_in_hands(false);
+    GameFrame::carried.add<&CWeapon::settle_in_hands>(this);
+}
+
+void CWeapon::settle_in_hands()
+{
+    // In the first-person hands its muzzle is on their model.
+    if (!GetHUDmode())
+        UpdateXForm();
+    m_sounds.SetPosition(get_LastFP());
+}
+
+void CWeapon::put_in_hands(const bool pose_now)
+{
     if (!H_Parent())
         return;
 
@@ -216,7 +240,10 @@ void CWeapon::UpdateXForm()
     if ((HandDependence() == hd1Hand) || (GetState() == eReload) || (!E->g_Alive()))
         boneL = boneR2;
 
-    V->CalculateBones();
+    if (pose_now)
+        V->CalculateBones();
+    else
+        V->AskPose();
     Fmatrix& mL = V->LL_GetTransform(u16(boneL));
     Fmatrix& mR = V->LL_GetTransform(u16(boneR));
     // Calculate
@@ -250,8 +277,6 @@ void CWeapon::UpdateFireDependencies_internal()
     {
         dwFP_Frame = Device.dwFrame;
 
-        UpdateXForm();
-
         if (GetHUDmode())
         {
             HudItemData()->setup_firedeps(m_current_firedeps);
@@ -260,6 +285,7 @@ void CWeapon::UpdateFireDependencies_internal()
         else
         {
             // 3rd person or no parent
+            UpdateXForm();
             Fmatrix& parent = XFORM();
 
             parent.transform_tiny(m_current_firedeps.vLastFP, m_weapon_def->fire_point);
@@ -397,6 +423,7 @@ bool CWeapon::net_Spawn(CSE_Abstract* DC)
 
 void CWeapon::net_Destroy()
 {
+    GameFrame::carried.cancel<&CWeapon::settle_in_hands>(this);
     ResetScopeDofRadius();
 
     ParkFoulingState();
@@ -1688,16 +1715,14 @@ CInventoryItem* CWeapon::can_kill(CInventory* inventory) const
     return (nullptr);
 }
 
-const CInventoryItem* CWeapon::can_kill(const xr_vector<const CGameObject*>& items) const
+const CInventoryItem* CWeapon::can_kill(const xr_vector<ObjectRef<const CGameObject>>& items) const
 {
     if (m_ammoTypes.empty())
         return (this);
 
-    xr_vector<const CGameObject*>::const_iterator I = items.begin();
-    xr_vector<const CGameObject*>::const_iterator E = items.end();
-    for (; I != E; ++I)
+    for (const CGameObject* item : items)
     {
-        const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(*I);
+        const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(item);
         if (!inventory_item)
             continue;
 

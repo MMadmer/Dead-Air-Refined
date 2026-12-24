@@ -64,8 +64,8 @@ All functions return `Result` (`Status`, message) or `bool`; no exceptions leave
   conversion only when exactly one side is sRGB; snorm to unorm is `v * 0.5 + 0.5`; float saturates; a red-only
   source repeats red, an alpha-only source fills the colour of an opaque target.
 - `resize_box` is an exact area average in float. DirectXTex's own box filter needs an exact 2x ratio and WIC's
-  Fant filter is not reproducible bit for bit; the thumbnail therefore differs from the old output by rounding only
-  (measured against WIC, documented in the check).
+  Fant filter is not reproducible bit for bit; the result therefore differs from WIC's by rounding only (measured,
+  documented in the check). The picture of a save takes the same average on the graphics card (`da_save_picture.cs`).
 - `generate_mips_point` reproduces `TEX_FILTER_POINT | TEX_FILTER_FORCE_NON_WIC` exactly (16.16 source index, each
   level from the previous one).
 - `compress_bc1` uses `stb_dxt` at high quality, alpha forced opaque, edge pixels replicated into the 4x4 padding.

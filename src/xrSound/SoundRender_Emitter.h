@@ -23,7 +23,6 @@ public:
     bool b2D{};
     bool bIgnoringTimeFactor{};
     bool open_air{}; // sounds all over the open air, not at one place in it
-    bool to_a_point{}; // whatever its channels
     float pitch_shift{ 1.f }; // of what comes nearer or goes away
 
     u32 place{ NO_PLACE }; // of its voice among the voices, which the core gives and takes
@@ -57,6 +56,14 @@ private:
     float m_distance{};   // to the listener
     float m_away{};       // metres a second it goes away from him
     SoundPath m_path;
+    const SoundRule* m_rule{};
+    float m_level{ 1.f }; // what the rule makes of the recording,
+    bool m_levelled{};    // once that is known
+    u8 m_bus{};
+    const SoundPlace* m_on_body{}; // of the player's own, while it is flat
+    ObjectHandle m_whose;          // whoever it plays or played for: a name, nothing more
+    float m_detuned{ 1.f };        // this playing against the recording
+    bool m_was_heard{};
     float m_voiced{}; // for how long it has had its voice, in seconds
     float m_stood{};  // of what the voice has told, already taken off
     double m_place{}; // in the sound, in seconds of the sound itself; below zero it is still to begin
@@ -66,9 +73,13 @@ private:
     double m_from{};      // where it begins,
     double m_until{};     // and ends, when that is before its own end
     bool m_cut{};         // it has come there
+    bool m_placed{ true }; // is where it is told to be
     SoundChain m_chain;
 
-    [[nodiscard]] float slider() const;
+    void find_level();
+    // Of the recording, by its own volume and by its owner's.
+    [[nodiscard]] float own_volume() const { return p_source.base_volume * p_source.volume * m_level; }
+    [[nodiscard]] float slider() const; // what the player's volumes and the table make of its bus
     [[nodiscard]] float size() const;
     // What the distance leaves of it, and what of that its way does.
     [[nodiscard]] float carried() const;
@@ -78,11 +89,13 @@ private:
     // Seconds it is on its way to the listener.
     [[nodiscard]] float travel(const SoundAir& air) const;
     [[nodiscard]] float time_factor() const { return bIgnoringTimeFactor ? 1.f : psSoundTimeFactor; }
-    [[nodiscard]] double speed() const { return std::clamp(p_source.freq * pitch_shift, EPS_L, 100.f); }
+    [[nodiscard]] double speed() const { return std::clamp(p_source.freq * m_detuned * pitch_shift, EPS_L, 100.f); }
     [[nodiscard]] bool short_one() const;
     [[nodiscard]] bool arrives() const;
     [[nodiscard]] bool beyond() const;
     [[nodiscard]] bool muffled() const;
+    void place_channels();
+    void vary();
     void begin(const SoundAir& air);
     void move(float dt, const SoundAir& air);
     [[nodiscard]] bool advance(float dt);
@@ -99,15 +112,25 @@ public:
     [[nodiscard]] const SoundChain& chain() const { return m_chain; }
     [[nodiscard]] bool isPlaying() const { return m_state != stStopped; }
     [[nodiscard]] bool has_voice() const { return place != NO_PLACE; }
-    // The room is heard on what sounds in the world, a weapon in the player's hands among it; music and the interface
-    // are in no room.
-    [[nodiscard]] bool in_room() const { return !b2D || (owner_data->g_object && owner_data->s_type != st_Music); }
+    [[nodiscard]] u8 bus() const { return m_bus; }
+    // As loud as it is on its bus.
+    [[nodiscard]] float heard_volume() const { return smooth_volume * m_level * slider(); }
+    // Two that play for the same one, one after the other: a radio and its next track.
+    [[nodiscard]] bool goes_on_from(const CSoundRender_Emitter& other) const
+    {
+        return m_bus == other.m_bus && m_whose == other.m_whose && b2D == other.b2D && (m_whose || b2D);
+    }
+    [[nodiscard]] bool was_heard() const { return m_was_heard; }
     // It came to its end by itself: the voice still has the last of it to play.
     [[nodiscard]] bool ended() const { return !isPlaying() && m_place >= m_length; }
     // Seconds for which the listener still hears what has been stopped.
     [[nodiscard]] float lag(const SoundAir& air) const;
 
-    void start(const ref_sound& owner, u32 flags, float delay);
+    // `named` is the sound it is by its name, whatever plays in its place.
+    void start(const ref_sound& owner, const CSoundRender_Source& named, u32 flags, float delay);
+    // Whether it is somewhere in the world. Two channels are nowhere unless they are told to be a point there or their
+    // kind has a place.
+    void settle(bool two_channels, u32 flags, const Fvector* at);
     // Before its first update.
     void set_part(const SoundPart& part);
     void attach(CSoundRender_Source* tail);
@@ -128,7 +151,7 @@ public:
     void miss() { m_missed = m_missed || (short_one() && !m_paused); }
     // The voice begins, or begins anew, as playing `id`.
     [[nodiscard]] bool voice_begins() const { return !has_voice() || m_restart; }
-    void begin_voice(u32 id, double now);
+    void begin_voice(u32 id, double now, float fade_in);
     void tell_voice(SoundRooms& rooms, const SoundAir& air);
     void tell_held() { voice.held = m_paused; }
 
@@ -141,6 +164,11 @@ public:
     void set_volume(float vol) override;
     void set_priority(float p) override { priority_scale = p; }
     void set_size(float radius) override { m_size = _valid(radius) ? std::max(radius, 0.f) : -1.f; }
+    void set_ai_hearing(float metres, float volume) override
+    {
+        p_source.max_ai_distance = _valid(metres) ? std::max(metres, 0.f) : 0.f;
+        p_source.ai_volume = _valid(volume) ? std::max(volume, 0.f) : 0.f;
+    }
     void set_time(float t) override;
     void stop(bool isDeffered) override;
     void set_ignore_time_factor(bool ignore) override { bIgnoringTimeFactor = ignore; }

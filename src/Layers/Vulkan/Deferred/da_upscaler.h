@@ -14,7 +14,7 @@ namespace xray::render
 // the device layer.
 struct UpscaleFrame
 {
-    gvk::Resource* color{};    // render size, RGBA8, tonemapped (LDR), jittered
+    gvk::Resource* color{};    // render size, RGBA16F, linear light at the frame's exposure, jittered
     gvk::Resource* depth{};    // render size, R24G8 typeless, standard Z (0 = near), jittered
     gvk::Resource* velocity{}; // render size, R16G16F: NDC(current) - NDC(previous), unjittered, y up; may be null
     gvk::Resource* reactive{}; // render size, R8: 0 = opaque, towards 1 = transparent/particles

@@ -3,6 +3,7 @@
 #include "xrCore/xr_resource.h"
 
 #include "Layers/Vulkan/Backend/ConstantBuffer.h"
+#include "Layers/Vulkan/Backend/ConstantNames.h"
 
 namespace gvk::shader
 {
@@ -62,23 +63,11 @@ enum
     RC_dest_geometry_cb_index_shift = 8,
 };
 
-enum // Constant buffer index masks
-{
-    CB_BufferIndexMask = 0xF, // Buffer index == 0..14
-
-    CB_BufferTypeMask = 0x70,
-    CB_BufferPixelShader = 0x10,
-    CB_BufferVertexShader = 0x20,
-    CB_BufferGeometryShader = 0x30,
-    CB_BufferHullShader = 0x40,
-    CB_BufferDomainShader = 0x50,
-    CB_BufferComputeShader = 0x60,
-};
-
 struct R_constant_load
 {
     u16 index; // linear index (pixel)
     u16 cls; // element class
+    u16 member{}; // of its buffer, the top-level ones counted
 
     R_constant_load() : index(u16(-1)), cls(u16(-1)) {};
 
@@ -91,6 +80,7 @@ struct R_constant_load
 struct R_constant : public xr_resource
 {
     shared_str name; // HLSL-name
+    ConstantName key; // the same as a number
     u16 type; // float=0/integer=1/boolean=2
     u32 destination; // pixel/vertex/(or both)/sampler
 
@@ -104,7 +94,8 @@ struct R_constant : public xr_resource
     R_constant_load samp;
     R_constant_setup* handler;
 
-    R_constant() : type(u16(-1)), destination(0), handler(nullptr){};
+    explicit R_constant(const shared_str& _name)
+        : name(_name), key(ConstantName::of(_name.c_str())), type(u16(-1)), destination(0), handler(nullptr){};
 
     R_constant_load& get_load(u32 destination)
     {
@@ -121,6 +112,22 @@ struct R_constant : public xr_resource
         default: FATAL("invalid enumeration for shader");
         }
         return fake;
+    }
+
+    // fn(stage, slot, load) for each stage that reads it from a buffer.
+    template <typename Fn>
+    ICF void each_place(Fn&& fn)
+    {
+        const auto apply = [&](u32 bit, gvk::Stage stage, u32 shift, R_constant_load& L) {
+            if (destination & bit)
+                fn(stage, destination >> shift & 0xF, L);
+        };
+        apply(RC_dest_pixel, gvk::Stage::PS, RC_dest_pixel_cb_index_shift, ps);
+        apply(RC_dest_vertex, gvk::Stage::VS, RC_dest_vertex_cb_index_shift, vs);
+        apply(RC_dest_geometry, gvk::Stage::GS, RC_dest_geometry_cb_index_shift, gs);
+        apply(RC_dest_hull, gvk::Stage::HS, RC_dest_hull_cb_index_shift, hs);
+        apply(RC_dest_domain, gvk::Stage::DS, RC_dest_domain_cb_index_shift, ds);
+        apply(RC_dest_compute, gvk::Stage::CS, RC_dest_compute_cb_index_shift, cs);
     }
 
     BOOL equal(R_constant& C)
@@ -140,13 +147,40 @@ struct R_constant : public xr_resource
 };
 using ref_constant = resptr_core<R_constant, resptr_base<R_constant>>;
 
-// Automatic constant setup
+// Gives a constant its value by itself, in every table that names it. A table that gives the constant another setup than
+// the rest gives it one of the rate Draw.
 class XR_NOVTABLE R_constant_setup
 {
 public:
-    R_constant_setup() = default;
+    const ConstantRate rate;
+
     virtual void setup(CBackend& cmd_list, R_constant* C) = 0;
     virtual ~R_constant_setup() = default;
+
+protected:
+    explicit R_constant_setup(ConstantRate of) : rate(of) {}
+};
+
+// The value is the frame's: what it is made from is settled before the frame is drawn, and where it is not,
+// ConstantEpoch::frame_changed() follows the change.
+class XR_NOVTABLE R_frame_setup : public R_constant_setup
+{
+protected:
+    R_frame_setup() : R_constant_setup(ConstantRate::Frame) {}
+};
+
+// The value follows the view and the projection set in the context, and the frame.
+class XR_NOVTABLE R_view_setup : public R_constant_setup
+{
+protected:
+    R_view_setup() : R_constant_setup(ConstantRate::View) {}
+};
+
+// The value may be another one at every pass, or the setup only tells the backend where the draws write it.
+class XR_NOVTABLE R_draw_setup : public R_constant_setup
+{
+protected:
+    R_draw_setup() : R_constant_setup(ConstantRate::Draw) {}
 };
 
 class R_constant_table : public xr_resource_flagged
@@ -155,68 +189,65 @@ public:
     using c_table = xr_vector<ref_constant>;
     c_table table;
 
-    using cb_table_record = std::pair<u32, ref_cbuffer>;
-    using cb_table = xr_vector<cb_table_record>;
-    cb_table m_CBTable[R__NUM_CONTEXTS];
-
-    static constexpr u32 ConstantBufferCount = 14;
-
-    // One shader stage's constant-buffer bindings. `count` is one past the highest slot
-    // that is actually bound - a shader binds one or two of the fourteen the API allows,
-    // and set_Constants walked all fourteen per stage on every constant-table switch.
-    struct cb_stage_binding
+    struct cb_table_record
     {
-        CConstantBuffer* buffers[ConstantBufferCount]{};
-        u32 count{};
+        ConstantLayout::Slot at;
+        ref_cbuffer buffer;
     };
+    xr_vector<cb_table_record> m_CBTable;
 
-    struct cb_binding_layout
+    // The constants with a setup of one rate, and the members they are in: a bit each, buffer after buffer in the order of
+    // the layout's.
+    struct Setups
     {
-        cb_stage_binding pixel, vertex, geometry, hull, domain, compute;
+        xr_vector<R_constant*> constants;
+        xr_vector<u64> members;
     };
 
 private:
+    ConstantNames m_names;
     R_constant* m_base_constant{};
-    xr_vector<R_constant*> m_handlers;
+    Setups m_setups[u32(ConstantRate::Draw) + 1];
 
     void fatal(LPCSTR s);
     void refresh_cached_lookups();
 
-    cb_binding_layout m_CBBindings[R__NUM_CONTEXTS]{};
+    ConstantLayout m_layout;
+    xr_vector<CConstantBuffer*> m_buffers; // in the order of the layout's
 
     void rebuildConstantBufferBindings();
     BOOL parseConstants(const gvk::shader::ConstantBuffer& buffer, u32 destination);
     BOOL parseResources(const gvk::shader::Reflection& reflection, u32 destination);
 
 public:
+    // Another one for every table of the resource manager: an address can come back with another table.
+    u32 id{};
+
     R_constant_table() = default;
     ~R_constant_table();
 
-    // Two answers set_Constants used to work out from scratch on every constant-table
-    // switch, which is the hottest state change the backend has: "s_base" by name (a
-    // string search through the table) and which constants carry a setup handler (a walk
-    // of the whole table, one refcounted handle per entry, to read a field that is almost
-    // always null). Both depend only on the table.
+    // What a switch of the table needs, the hottest change of state the backend has: both answers depend on the table
+    // alone.
     R_constant* get_base_constant() const { return m_base_constant; }
-    const xr_vector<R_constant*>& get_handlers() const { return m_handlers; }
+    const Setups& get_setups(ConstantRate rate) const { return m_setups[u32(rate)]; }
 
-    // Rebuilt wherever the table changes: clear(), parse(), merge() and r_Constant() are
-    // all of them, and all of them run while shaders load. Filling these on first use
-    // instead would fill them from several render tasks at once - the sun cascades run
-    // set_Constants on task workers against one shared table.
-    void refresh_handlers();
+    // Once the table is whole, while shaders load: several tasks draw with one table.
+    void collect_setups();
 
     void clear();
     // The reflection of a container v2 (gvk_shader.h).
     BOOL parse(const gvk::shader::Reflection& reflection, u32 destination);
     void merge(R_constant_table* C);
-    const cb_binding_layout& getConstantBufferBindings(u32 contextId) const
+    const ConstantLayout& get_layout() const { return m_layout; }
+    CConstantBuffer* get_buffer(u32 i) const { return m_buffers[i]; }
+    // By its text, while shaders load.
+    ref_constant get(pcstr name, u16 type = u16(-1)) const;
+    // By its name, while a frame is drawn. Null: the shaders of the pass do not read it.
+    ICF R_constant* find(ConstantName name) const
     {
-        VERIFY(contextId < R__NUM_CONTEXTS);
-        return m_CBBindings[contextId];
+        const u32 i = m_names.find(name, [&](u32 at) { return table[at]->key; });
+        return i == ConstantNames::kNone ? nullptr : table[i]._get();
     }
-    ref_constant get(pcstr name, u16 type = u16(-1)) const; // slow search
-    ref_constant get(const shared_str& name, u16 type = u16(-1)) const; // fast search
 
     BOOL equal(R_constant_table& C);
     BOOL equal(R_constant_table* C) { return equal(*C); }

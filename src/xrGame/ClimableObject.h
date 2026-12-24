@@ -31,7 +31,6 @@ public:
     void Center(Fvector& C) const override;
     float Radius() const override;
     ////////////////////////////////////////////////////////////////////
-    IPhysicsShellHolder* cast_IPhysicsShellHolder() override { return this; }
 #ifdef DEBUG
     void OnRender() override;
 #endif

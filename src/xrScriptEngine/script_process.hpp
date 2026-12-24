@@ -10,6 +10,7 @@
 
 #include "xrScriptEngine.hpp"
 
+class CScriptEngine;
 class CScriptThread;
 
 class CScriptProcess

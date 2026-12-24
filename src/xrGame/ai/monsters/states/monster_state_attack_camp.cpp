@@ -62,7 +62,7 @@ bool CStateMonsterAttackCamp::check_completion()
 
 bool CStateMonsterAttackCamp::check_start_conditions()
 {
-    if (!object->ability_distant_feel())
+    if (!object->kind().traits.lies_in_wait)
         return false;
 
     // check enemy

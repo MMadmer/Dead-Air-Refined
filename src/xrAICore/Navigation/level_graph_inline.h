@@ -297,7 +297,7 @@ IC void CLevelGraph::begin(const u32 vertex_id, const_iterator& _begin, const_it
 IC u32 CLevelGraph::value(const CLevelVertex& vertex, const_iterator i) const { return (vertex.link(i)); }
 IC u32 CLevelGraph::value(const CLevelVertex* vertex, const_iterator i) const { return (value(*vertex, i)); }
 IC u32 CLevelGraph::value(const u32 vertex_id, const_iterator i) const { return (value(vertex(vertex_id), i)); }
-IC xr_vector<bool>& CLevelGraph::access_mask() const
+IC LevelGraph::CNodeMask& CLevelGraph::access_mask() const
 {
     // Threads outside the scheduler share the main thread's mask, as they share its graph engine.
     const size_t worker = TaskManager::GetCurrentWorkerID();
@@ -305,9 +305,9 @@ IC xr_vector<bool>& CLevelGraph::access_mask() const
         return m_access_masks.front();
 
     // Each slot is touched only by its own thread, so the lazy fill needs no lock.
-    xr_vector<bool>& mask = m_access_masks[worker];
+    LevelGraph::CNodeMask& mask = m_access_masks[worker];
     if (mask.empty())
-        mask.assign(header().vertex_count(), true);
+        mask.open_all(header().vertex_count());
     return mask;
 }
 
@@ -527,6 +527,7 @@ IC void CLevelGraph::assign_y_values(xr_vector<T>& path)
 }
 
 IC u32 CLevelGraph::row_length() const { return (m_row_length); }
+IC u32 CLevelGraph::column_length() const { return m_column_length; }
 IC bool CLevelGraph::valid_vertex_position(const Fvector& position) const
 {
     const auto& box = header().box();
@@ -585,14 +586,14 @@ IC void CLevelGraph::set_mask(u32 vertex_id)
     set_mask_no_check(vertex_id);
 }
 
-IC void CLevelGraph::set_mask_no_check(u32 vertex_id) { access_mask()[vertex_id] = false; }
+IC void CLevelGraph::set_mask_no_check(u32 vertex_id) { access_mask().close(vertex_id); }
 IC void CLevelGraph::clear_mask(u32 vertex_id)
 {
     VERIFY(!access_mask()[vertex_id]);
     clear_mask_no_check(vertex_id);
 }
 
-IC void CLevelGraph::clear_mask_no_check(u32 vertex_id) { access_mask()[vertex_id] = true; }
+IC void CLevelGraph::clear_mask_no_check(u32 vertex_id) { access_mask().open(vertex_id); }
 IC int CLevelGraph::cell_along(float at, float low) const
 {
     constexpr float far_off = 1e6f;

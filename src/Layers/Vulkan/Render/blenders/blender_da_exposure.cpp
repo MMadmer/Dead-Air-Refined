@@ -16,7 +16,9 @@ void CBlender_da_exposure::Compile(CBlender_Compile& C)
     {
     case da_exposure_e_meter:
         C.r_ComputePass("da_exposure_meter");
-        C.r_dx11Texture("s_image", r2_RT_generic);
+        C.r_dx11Texture("s_image", r2_RT_SSR);
+        C.r_dx11Texture("s_vollight", r2_RT_generic2);
+        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
         C.r_dx11Sampler("smp_rtlinear");
         break;
     case da_exposure_e_adapt:

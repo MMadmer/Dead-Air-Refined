@@ -5,10 +5,12 @@
 #include "Layers/Vulkan/Module/stdafx.h"
 
 #include "Layers/Vulkan/Render/SkeletonAnimated.h"
+#include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "xrCore/Animation/PosePhase.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrGame/da_hud_hands.h"
 
 #include "check.h"
 
@@ -20,7 +22,9 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <span>
 #include <sstream>
+#include <utility>
 #include <vector>
 
 using Skeleton = xray::render::CKinematicsAnimated;
@@ -67,8 +71,9 @@ void step_frame(u32 ms = frame_ms)
     Device.fTimeGlobal = float(Device.dwTimeGlobal) / 1000.f;
 }
 
-// The model's file without what needs a device: the meshes, the texture, the level of detail.
-std::unique_ptr<Skeleton> load_original(const char* name)
+// The model's file without what needs a device: the meshes, the texture, the level of detail. Named as another model, it
+// takes the parts of its motions from that one's settings.
+std::unique_ptr<Skeleton> load_original(const char* name, const char* named, std::span<const shared_str> motions)
 {
     string_path file;
     if (!FS.exist(file, "$game_meshes$", name, ".ogf"))
@@ -97,7 +102,7 @@ std::unique_ptr<Skeleton> load_original(const char* name)
     if (header.type != MT_SKELETON_ANIM)
         return nullptr;
     auto model = std::make_unique<Skeleton>();
-    model->Load(name, &reader, 0);
+    model->Load(named, &reader, 0, motions);
     return model;
 }
 
@@ -105,7 +110,9 @@ struct Model
 {
     std::unique_ptr<Skeleton> original, instance;
 
-    explicit Model(const char* name) : original(load_original(name))
+    explicit Model(const char* name) : Model(name, name) {}
+    Model(const char* name, const char* named, std::span<const shared_str> motions = {})
+        : original(load_original(name, named, motions))
     {
         if (!original)
             return;
@@ -207,7 +214,22 @@ void near_golden(const char* name, const std::string& text, double tolerance)
 } // namespace
 
 // Every pose here is what the released engine shows: one motion alone, two motions while one gives way to the other, and
-// a motion with an effect over it.
+// a motion with an effect over it. Two cycles go on together as those of the hands do, at the rates of the world.
+void play_together(Skeleton& model, const MotionID id, const BOOL mix)
+{
+    CMotionDef& motion = *model.LL_GetMotionDef(id);
+    float least = AnimationBlend::g_min_time;
+    if (motion.StopAtEnd() && motion.Speed() > EPS_S)
+    {
+        const float length = float(model.LL_MotionFrames(id)) * SAMPLE_SPF - (SAMPLE_SPF + EPS);
+        if (const float plays = length / motion.Speed(); plays > EPS_S)
+            least = std::min(least, plays);
+    }
+    model.LL_KeepAuthoredBlends();
+    model.LL_PlayCycle(motion.bone_or_part, id, mix, AnimationBlend::ApplyMinimumTime(motion.Accrue(), least),
+        AnimationBlend::ApplyMinimumTime(motion.Falloff(), least), motion.Speed(), motion.StopAtEnd(), nullptr, nullptr);
+}
+
 namespace
 {
 // What a file says of itself, right or not.
@@ -376,9 +398,9 @@ TEST(animation, every_motion_moves_the_bones_of_its_part)
             for (const auto& [motion, id] : model.motions(fx))
             {
                 CHECK(model->LL_MotionFrames(id), "%s: %s", name, motion.c_str());
-                xr_vector<Fmatrix> places;
+                xr_vector<Fmatrix> places(model->LL_BoneCount());
                 model->LL_MotionPose(id, 0.f, places);
-                CHECK(places.size() == model->LL_BoneCount() && std::ranges::all_of(places, [](const Fmatrix& m) { return _valid(m); }),
+                CHECK(std::ranges::all_of(places, [](const Fmatrix& m) { return _valid(m); }),
                     "%s: %s", name, motion.c_str());
             }
     }
@@ -401,12 +423,12 @@ TEST(animation, poses_of_the_game)
             model->Spawn();
             step_frame(1000);
             model->UpdateTracks();
-            model->PlayCycle(cycles[i].second, FALSE);
+            play_together(*model.instance, cycles[i].second, FALSE);
             for (u32 frame = 1; frame <= 60; ++frame)
             {
                 step_frame();
                 if (frame == 30)
-                    model->PlayCycle(cycles[(i + 1) % cycles.size()].second, TRUE);
+                    play_together(*model.instance, cycles[(i + 1) % cycles.size()].second, TRUE);
                 if (frame == 45 && !effects.empty())
                     model->PlayFX(effects[i % effects.size()].second, 1.f);
                 model->UpdateTracks();
@@ -461,7 +483,7 @@ TEST(animation, timing_of_the_game)
                 if (ended)
                     end_frame = frame;
             }
-            const CBlend* blend = nullptr;
+            BlendRef blend;
             for (u32 part = 0; part < MAX_PARTS && !blend; ++part)
                 blend = model->LL_PartBlend(part, 0);
             snprintf(text, sizeof(text), " length %.4f ends %u calls %u time %.4f amount %.4f\n",
@@ -606,6 +628,18 @@ TEST(animation, a_pose_stands_still_while_it_is_read)
     CHECK(made == 2, "the jobs of the reading pose what was drawn, %d", made.load());
     CHECK(pose() != read);
     CHECK_NEAR(model->LL_GetTransform(last).i.magnitude(), 0.f, 0.f);
+    phase.release();
+
+    step_frame();
+    phase.publish();
+    CHECK(made == 2, "nobody drew it and nobody asked for it, %d", made.load());
+    phase.release();
+
+    step_frame();
+    model->AskPose();
+    CHECK(made == 2, "asking poses nothing at once, %d", made.load());
+    phase.publish();
+    CHECK(made == 3, "the jobs pose what was asked for ahead, %d", made.load());
     phase.release();
 }
 
@@ -887,27 +921,36 @@ TEST(animation, a_bone_lets_the_weakest_motion_go)
     Skeleton& model = *posed.model.instance;
     const u16 root = model.LL_GetBoneRoot();
     const auto cycles = pick(posed.model.motions(false), 24);
-    std::vector<CBlend*> playing;
+    std::vector<BlendRef> playing;
     u16 part = 0;
     while (part < MAX_PARTS && std::ranges::find(model.partitions().part(part).bones, u32(root)) == model.partitions().part(part).bones.end())
         ++part;
     CHECK(part < MAX_PARTS);
     for (u32 i = 0; i < MAX_BLENDED + 4; ++i)
     {
-        CBlend* const blend = model.LL_PlayCycle(part, cycles[i].second, TRUE, nullptr, nullptr, 1);
+        const BlendRef blend = model.LL_PlayCycle(part, cycles[i].second, TRUE, nullptr, nullptr, 1);
         CHECK(blend);
         if (!blend)
             return;
         blend->blendAmount = 0.1f + 0.01f * float(i);
         playing.push_back(blend);
     }
-    Fmatrix place;
+    const std::vector<Fmatrix> all = places(model);
+    const auto shown = [&](CBlend& motion) {
+        const float amount = std::exchange(motion.blendAmount, 0.f);
+        const std::vector<Fmatrix> without = places(model);
+        motion.blendAmount = amount;
+        for (size_t bone = 0; bone < all.size(); ++bone)
+            if (apart(all[bone], without[bone]) > 1e-6f)
+                return true;
+        return false;
+    };
+    const size_t let_go = 4 + model.LL_PartBlendsCount(part) - playing.size();
     for (u32 i = 0; i < playing.size(); ++i)
-        CHECK(model.LL_MotionPlace(*playing[i], root, place) == (i >= 4 + model.LL_PartBlendsCount(part) - playing.size()), "motion %u", i);
-    // The pose still stands, and once they are gone it is the one there was.
-    places(model);
+        CHECK(shown(*playing[i]) == (i >= let_go), "motion %u", i);
+    // Once they are gone the pose is the one there was.
     model.LL_CloseCycle(part, 1 << 1);
-    CHECK(!model.LL_MotionPlace(*playing.back(), root, place));
+    check_places(places(model), posed.bare, "nothing over the cycle");
 }
 
 // An effect moves its bone and what hangs on it until it is over.
@@ -922,20 +965,338 @@ TEST(animation, an_effect_moves_what_hangs_on_its_bone)
     Skeleton& model = *posed.model.instance;
     const auto effects = posed.model.motions(true);
     CHECK(!effects.empty());
-    CBlend* const effect = effects.empty() ?
-        nullptr :
-        model.LL_PlayFX(posed.spine, effects.begin()->second, 100.f, 100.f, 1.f, 1.f);
+    if (effects.empty())
+        return;
+    const BlendRef effect = model.LL_PlayFX(posed.spine, effects.begin()->second, 100.f, 100.f, 1.f, 1.f);
     CHECK(effect);
     if (!effect)
         return;
-    Fmatrix place;
-    CHECK(model.LL_MotionPlace(*effect, posed.spine, place) && model.LL_MotionPlace(*effect, posed.head, place));
-    CHECK(!model.LL_MotionPlace(*effect, model.LL_GetBoneRoot(), place));
-    // One step brings it to its whole, the next takes it away.
-    model.LL_UpdateFxTracks(1.f);
-    CHECK(model.LL_MotionPlace(*effect, posed.head, place));
-    model.LL_UpdateFxTracks(1.f);
-    CHECK(!model.LL_MotionPlace(*effect, posed.head, place));
+    // One step brings it to its whole, the next takes it away; the cycle under it stands.
+    for (u32 part = 0; part < MAX_PARTS; ++part)
+        if (const BlendRef cycle = model.LL_PartBlend(part, 0))
+            cycle->playing = false;
+    model.LL_AdvanceTracks(1.f);
+    CHECK(effect);
+    effect->timeCurrent = effect->timeTotal * 0.5f;
+    const std::vector<Fmatrix> moved = places(model);
+    const u16 root = model.LL_GetBoneRoot();
+    CHECK(apart(moved[root], posed.bare[root]) < 1e-6f);
+    CHECK(apart(moved[posed.spine], posed.bare[posed.spine]) > 1e-4f && apart(moved[posed.head], posed.bare[posed.head]) > 1e-4f);
+    model.LL_AdvanceTracks(1.f);
+    CHECK(!effect);
+    check_places(places(model), posed.bare, "the effect is over");
+}
+
+// A motion ends by fading away, by a cut, by being closed and with its skeleton, and everyone who holds it sees it.
+TEST(animation, who_holds_a_motion_sees_its_end)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    struct Told : IBlendDestroyCallback
+    {
+        std::vector<BlendRef> gone;
+        void BlendDestroy(const BlendRef& motion) override
+        {
+            CHECK(!motion);
+            gone.push_back(motion);
+        }
+    } told;
+    const auto cycles = pick(posed.model.motions(false), 5);
+    const auto play = [&](const size_t which, const BOOL mix) {
+        return model.LL_PlayCycle(0, cycles[which].second, mix, 2.f, 2.f, 1.f, FALSE, nullptr, nullptr);
+    };
+
+    const BlendRef first = play(4, FALSE);
+    model.SetBlendDestroyCallback(&told);
+    const BlendRef second = play(0, TRUE);
+    CHECK(first && second && first != second && told.gone.empty());
+    model.LL_AdvanceTracks(0.4f);
+    CHECK(first && told.gone.empty());
+    model.LL_AdvanceTracks(0.2f);
+    CHECK(!first && second && told.gone == std::vector{first});
+    const BlendRef third = play(1, FALSE);
+    CHECK(!second && third && told.gone == (std::vector{first, second}));
+    model.LL_CloseCycle(0, 1 << 0);
+    CHECK(!third && told.gone == (std::vector{first, second, third}));
+
+    // Whoever hears of an end may play the next motion at once, and that one goes on.
+    struct Next
+    {
+        Skeleton& model;
+        MotionID id;
+        u32 calls{};
+        BlendRef plays{};
+    } next{model, cycles[3].second};
+    const BlendRef once = model.LL_PlayCycle(0, cycles[2].second, FALSE, 0.f, 0.f, 1.f, TRUE, [](CBlend* over) {
+        Next& next = *static_cast<Next*>(over->CallbackParam);
+        ++next.calls;
+        next.plays = next.model.LL_PlayCycle(0, next.id, FALSE, 0.f, 0.f, 1.f, FALSE, nullptr, nullptr);
+    }, &next);
+    CHECK(once && !next.calls);
+    model.LL_AdvanceTracks(once->timeTotal);
+    CHECK(next.calls == 1 && !once && next.plays && next.plays->timeCurrent == 0.f && told.gone.back() == once);
+    model.LL_AdvanceTracks(0.1f);
+    CHECK(next.calls == 1 && next.plays && next.plays->timeCurrent > 0.f);
+
+    // There is no number of motions a skeleton stops at.
+    std::vector<BlendRef> many;
+    for (int i = 0; i < 300; ++i)
+        many.push_back(model.LL_PlayCycle(0, cycles[4].second, TRUE, nullptr, nullptr, 1));
+    CHECK(std::ranges::all_of(many, [](const BlendRef& motion) { return bool(motion); }));
+    model.LL_CloseCycle(0, 1 << 1);
+    CHECK(std::ranges::none_of(many, [](const BlendRef& motion) { return bool(motion); }) && next.plays);
+    model.SetBlendDestroyCallback(nullptr);
+
+    model.Depart();
+    CHECK(!next.plays && !model.LL_PartBlendsCount(0));
+    model.Spawn();
+}
+
+// A skeleton in which nothing moves is not posed again as time goes by, and whatever is changed in it is seen at once.
+TEST(animation, a_pose_nothing_changed_in_stands)
+{
+    if (!mount())
+        return;
+    Model weapon("dynamics\\weapons\\wpn_ak74\\wpn_ak74_hud");
+    CHECK(weapon);
+    if (!weapon)
+        return;
+    Skeleton& model = *weapon.instance;
+    const u16 root = model.LL_GetBoneRoot(), last = u16(model.LL_BoneCount() - 1);
+    const auto cycles = weapon.motions(false);
+    const auto still = std::ranges::find_if(cycles, [&](const auto& cycle) { return model.LL_MotionFrames(cycle.second) == 1; });
+    const auto moving = std::ranges::find_if(cycles, [&](const auto& cycle) { return model.LL_MotionFrames(cycle.second) > 20; });
+    CHECK(moving != cycles.end() && last != root);
+    if (moving == cycles.end() || last == root)
+        return;
+
+    // Whether the pose of the next frame is made anew: a mark on a bone does not outlive that.
+    const auto made = [&](const auto& change) {
+        model.CalculateBones(TRUE);
+        const Fmatrix place = model.LL_GetTransform(last);
+        model.LL_GetTransform(last).c.x += 100.f;
+        step_frame();
+        change();
+        model.CalculateBones(TRUE);
+        const bool marked = model.LL_GetTransform(last).c.x > place.c.x + 50.f;
+        if (marked)
+            model.LL_GetTransform(last) = place;
+        return !marked;
+    };
+    const auto nothing = [] {};
+
+    model.CalculateBones(TRUE);
+    CHECK(!made(nothing), "a model without a motion");
+    poses::LayerId layer{};
+    CHECK(made([&] { layer = model.AddLayer({.bone = root, .kind = poses::LayerKind::ModelTurn, .value = Fmatrix().rotateY(0.3f)}); }));
+    CHECK(!made(nothing), "a layer that stays as it is");
+    CHECK(!made([&] { model.SetLayer(layer, Fmatrix().rotateY(0.3f)); }), "a layer given the value it has");
+    CHECK(made([&] { model.SetLayer(layer, Fmatrix().rotateY(0.4f)); }));
+    CHECK(made([&] { model.RemoveLayer(layer); }));
+    CHECK(made([&] { model.LL_SetBoneVisible(root, TRUE, FALSE); }));
+    CHECK(!made(nothing));
+    CHECK(made([&] { model.CalculateBones_Invalidate(); }), "what the skeleton is asked to make again");
+    CHECK(made([&] {
+        model.PlaceBones();
+        model.LL_GetTransform(last).c.x += 100.f;
+    }), "bones that were put past the pose");
+    CHECK(!made(nothing));
+
+    model.PlayCycle(moving->second, FALSE);
+    CHECK(made(nothing) && made(nothing), "a motion that goes on");
+    for (u16 part = 0; part < MAX_PARTS; ++part)
+    {
+        if (const BlendRef motion = model.LL_PartBlend(part, 0))
+            motion->playing = false;
+    }
+    CHECK(!made(nothing), "a motion that waits");
+    if (still != cycles.end())
+    {
+        model.PlayCycle(still->second, FALSE);
+        CHECK(made(nothing) && !made(nothing), "%s has one frame", still->first.c_str());
+    }
+
+    // With a callback, or after a skeleton it follows, nobody can tell.
+    static int calls;
+    calls = 0;
+    model.Callback([](IKinematics*) { ++calls; }, nullptr);
+    CHECK(made(nothing) && made(nothing) && calls > 1);
+    model.Callback(nullptr, nullptr);
+}
+
+// The first moment of a motion nothing hides is in the pose of the frame it began in, though that was made already.
+TEST(animation, a_cut_is_seen_at_once)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    const auto shown = [&] {
+        model.CalculateBones(TRUE);
+        std::vector<Fmatrix> all;
+        for (u16 bone = 0; bone < model.LL_BoneCount(); ++bone)
+            all.push_back(model.LL_GetTransform(bone));
+        return all;
+    };
+    const std::vector<Fmatrix> before = shown();
+    model.PlayCycle(pick(posed.model.motions(false), 5)[4].second, TRUE);
+    check_places(shown(), before, "a motion that comes in over another one");
+    model.PlayCycle(pick(posed.model.motions(false), 5)[0].second, FALSE);
+    const std::vector<Fmatrix> after = shown();
+    check_places(after, places(model), "a cut");
+    float moved = 0.f;
+    for (size_t bone = 0; bone < after.size(); ++bone)
+        moved = std::max(moved, apart(after[bone], before[bone]));
+    CHECK(moved > 1e-3f);
+}
+
+// A cycle takes a person over from what is shown, whatever that is, and the pose does not jump. Once it is in, it alone is
+// seen.
+TEST(animation, a_cycle_comes_in_over_what_is_shown)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    const auto cycles = pick(posed.model.motions(false), 12);
+    const auto play = [&](const size_t which, const BOOL mix) {
+        model.LL_PlayCycle(BI_NONE, cycles[which % cycles.size()].second, mix, 4.f, 4.f, 1.f, FALSE, nullptr, nullptr);
+    };
+    const auto step = [&](const int frames) {
+        for (int frame = 0; frame < frames; ++frame)
+        {
+            step_frame();
+            model.UpdateTracks();
+        }
+    };
+    const auto fastest = [](const std::vector<Fmatrix>& from, const std::vector<Fmatrix>& to) {
+        float most = 0.f;
+        for (size_t bone = 0; bone < from.size(); ++bone)
+            most = std::max(most, apart(from[bone], to[bone]));
+        return most;
+    };
+    for (size_t i = 0; i < cycles.size(); ++i)
+    {
+        play(i, FALSE);
+        step(30);
+        const std::vector<Fmatrix> before = places(model);
+        step(1);
+        const std::vector<Fmatrix> shown = places(model);
+        play(i + 1, TRUE);
+        check_places(places(model), shown, "the moment another cycle begins");
+        step(1);
+        const float goes = fastest(shown, places(model)), went = fastest(before, shown);
+        CHECK(goes < 2.f * went + 0.08f, "%s: a joint goes %g in a frame after %g", cycles[i].first.c_str(), goes, went);
+
+        // Again and again before any of them is in.
+        for (size_t next = 0; next < 20; ++next)
+        {
+            step(1 + int(next % 5));
+            const std::vector<Fmatrix> then = places(model);
+            play(i + 2 + next, TRUE);
+            check_places(places(model), then, "the moment a cycle is interrupted");
+        }
+        play(i + 1, TRUE);
+        step(40);
+        CHECK(model.LL_PartBlendsCount(0) == 1);
+        const std::vector<Fmatrix> after = places(model);
+        const float at = model.LL_PartBlend(0, 0)->timeCurrent;
+        play(i + 1, FALSE);
+        for (u16 part = 0; part < MAX_PARTS; ++part)
+        {
+            if (const BlendRef motion = model.LL_PartBlend(part, 0))
+                motion->timeCurrent = at;
+        }
+        check_places(after, places(model), "a cycle that is in");
+    }
+}
+
+// What a motion is at a moment of its own time is asked of the motion, and whatever plays stays as it is.
+TEST(animation, a_motion_is_read_at_any_time)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    const u16 root = model.LL_GetBoneRoot();
+    for (const auto& [name, id] : pick(posed.model.motions(false), 6))
+    {
+        const float length = float(model.LL_MotionFrames(id)) * SAMPLE_SPF;
+        for (const float at : {0.f, 0.4f, 0.97f})
+        {
+            Fmatrix place;
+            xr_vector<Fmatrix> pose(model.LL_BoneCount()), part(model.LL_BoneCount());
+            model.LL_MotionPlace(id, length * at, root, place);
+            model.LL_MotionPose(id, length * at, pose);
+            CHECK(apart(place, pose[root]) < 1e-5f, "%s at %g", name.c_str(), at);
+            // The parts it does not play on stand as the model is bound, each about its parent.
+            model.LL_MotionPose(id, length * at, part, 0);
+            const auto& moved = model.partitions().part(0).bones;
+            for (u16 bone = 0; bone < model.LL_BoneCount(); ++bone)
+            {
+                const u16 parent = model.GetBoneData(bone).GetParentID();
+                const auto about_parent = [&](const xr_vector<Fmatrix>& all) {
+                    return parent == BI_NONE ? all[bone] : Fmatrix().mul_43(Fmatrix().invert(all[parent]), all[bone]);
+                };
+                const bool plays = std::ranges::find(moved, u32(bone)) != moved.end();
+                const Fmatrix must = plays ? about_parent(pose) : model.LL_GetData(bone).bind_transform;
+                CHECK(apart(about_parent(part), must) < 1e-3f, "%s joint %u", name.c_str(), bone);
+            }
+        }
+    }
+    check_places(places(model), posed.bare, "questions");
+}
+
+// Who holds the motions of a skeleton is their clock: it sees where they bring the body before they go there.
+TEST(animation, held_motions_go_as_they_are_told)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    model.PlayCycle(pick(posed.model.motions(false), 5)[3].second, TRUE);
+    model.LL_HoldTracks(true);
+    const std::vector<Fmatrix> now = places(model);
+    for (int frame = 0; frame < 4; ++frame)
+        step_frame();
+    check_places(places(model), now, "held motions");
+
+    constexpr float seconds = 0.21f;
+    model.PlaceBones(seconds);
+    std::vector<Fmatrix> ahead;
+    for (u16 bone = 0; bone < model.LL_BoneCount(); ++bone)
+        ahead.push_back(model.LL_GetTransform(bone));
+    check_places(places(model), now, "a look ahead");
+    model.LL_AdvanceTracks(seconds);
+    const std::vector<Fmatrix> then = places(model);
+    check_places(then, ahead, "the way that was looked at");
+
+    // Let go, they come to the moment of the frame from where they were brought.
+    model.LL_HoldTracks(false);
+    check_places(places(model), then, "the same moment");
+    step_frame();
+    float moved = 0.f;
+    const std::vector<Fmatrix> next = places(model);
+    for (size_t bone = 0; bone < next.size(); ++bone)
+        moved = _max(moved, apart(next[bone], then[bone]));
+    CHECK(moved > 1e-5f);
 }
 
 // A skeleton stands as another one does wherever a bone of theirs has the same name.
@@ -951,4 +1312,282 @@ TEST(animation, a_skeleton_follows_another_by_names)
     shadow->FollowPose(posed.model.instance.get());
     check_places(places(*shadow.instance), posed.bare, "the source's pose");
     shadow->FollowPose(nullptr);
+}
+
+namespace
+{
+constexpr const char* player_hands = "dynamics\\weapons\\wpn_hand\\wpn_hand_loner_novice";
+
+// The hands of the first-person view and, for each of the two, a model that plays its motions whole.
+struct BothHands
+{
+    Model model, left_motions, whole[2];
+    hud_hands hands;
+
+    explicit BothHands(const char* named)
+        : model(player_hands, named), left_motions(player_hands, named),
+          whole{{player_hands, named}, {player_hands, named}}
+    {
+        if (!*this)
+            return;
+        hands.take(player_hands, model.instance.get(), left_motions.instance.get());
+        for (Model& one : whole)
+            one->LL_KeepAuthoredBlends();
+    }
+    explicit operator bool() const { return model && left_motions && whole[0] && whole[1]; }
+
+    std::vector<std::pair<std::string, MotionID>> cycles(size_t count) const
+    {
+        auto all = model.motions(false);
+        std::erase_if(all, [&](const auto& cycle) {
+            return model->LL_MotionFrames(cycle.second) < 20 || model->LL_GetMotionDef(cycle.second)->StopAtEnd();
+        });
+        return pick(all, count);
+    }
+    void play(u8 hand, const MotionID& motion, bool mix)
+    {
+        hands.play(hand, motion, mix, 1.f, 0.f);
+        for (const u8 one : {hud_hands::right, hud_hands::left})
+        {
+            for (u16 part = 0; (hand == one || hand == hud_hands::both) && part < whole[one]->partitions().count(); ++part)
+                play_hud_cycle("whole", *whole[one].instance, part, motion, mix, 1.f);
+        }
+    }
+    void go(int frames)
+    {
+        for (int frame = 0; frame < frames; ++frame)
+        {
+            step_frame();
+            hands.advance();
+            for (Model& one : whole)
+                one->UpdateTracks();
+        }
+    }
+    bool of_left_arm(u16 bone) const
+    {
+        const u16 shoulder = model->LL_BoneID("l_clavicle");
+        while (bone != BI_NONE && bone != shoulder)
+            bone = model->GetBoneData(bone).GetParentID();
+        return bone == shoulder;
+    }
+    // Every bone stands where the model that plays its hand's motions has it, in the space of that hand.
+    void check(const Fmatrix& right, const Fmatrix& left, const char* what)
+    {
+        hands.stand(right, left);
+        hands.pose();
+        const std::vector<Fmatrix> must[2]{places(*whole[0].instance), places(*whole[1].instance)};
+        for (u16 bone = 0; bone < model->LL_BoneCount(); ++bone)
+        {
+            const u8 hand = of_left_arm(bone) ? hud_hands::left : hud_hands::right;
+            const Fmatrix is = Fmatrix().mul_43(right, model->LL_GetTransform(bone));
+            const float off = apart(is, Fmatrix().mul_43(hands.place(hand), must[hand][bone]));
+            CHECK(off < 3e-4f, "%s: joint %u is %g away", what, u32(bone), off);
+        }
+        const u16 grip = model->LL_BoneID("lead_gun");
+        for (const u8 hand : {hud_hands::right, hud_hands::left})
+        {
+            const Fmatrix place = Fmatrix().mul_43(hands.place(hand), must[hand][grip]);
+            CHECK(apart(hands.bone_place(hand, grip), place) < 3e-4f, "%s: the grip of hand %u", what, u32(hand));
+        }
+    }
+};
+
+Fmatrix stands(float heading, float pitch, const Fvector& at, bool mirrored = false)
+{
+    Fmatrix place;
+    place.setHPB(heading, pitch, 0.1f);
+    if (mirrored)
+        place.i.invert();
+    place.translate_over(at);
+    return place;
+}
+} // namespace
+
+// Which files of motions the game adds to a model of hands: those for all or, in their place, those for its rig, and then
+// those for the model itself.
+TEST(animation, the_game_adds_motions_to_its_hands)
+{
+    const auto read = [](std::string text) {
+        IReader reader(text.data(), text.size());
+        return std::make_unique<CInifile>(&reader, "");
+    };
+    const auto pda = read("[player_hud_extra_omf]\r\npda = hands\\pda.omf\r\n"
+                          "[player_hud_extra_omf_variants]\r\nhand_exo = hands\\pda_exo.omf\r\n");
+    const auto settings = read("[da_hud_animations]\r\nhand_novice = hands\\scenes.omf\r\n"
+                               "hand_exo_light = hands\\scenes_exo.omf\r\n");
+    const hands_motion_files files(*settings, pda.get());
+    const auto are = [](const xr_vector<shared_str>& is, std::initializer_list<const char*> must) {
+        return std::ranges::equal(is, must, [](const shared_str& a, const char* b) { return !xr_strcmp(a.c_str(), b); });
+    };
+    CHECK(are(files.of("weapons\\hand_novice"), {"hands\\pda.omf", "hands\\scenes.omf"}));
+    CHECK(are(files.of("Weapons\\Hand_Novice.ogf"), {"hands\\pda.omf", "hands\\scenes.omf"}));
+    CHECK(are(files.of("weapons\\hand_novice_2"), {"hands\\pda.omf"}));
+    CHECK(are(files.of("hand_exo_light"), {"hands\\pda_exo.omf", "hands\\scenes_exo.omf"}));
+    CHECK(are(files.of("weapons\\hand_exo"), {"hands\\pda_exo.omf"}));
+    CHECK(are(hands_motion_files(*settings, nullptr).of("weapons\\hand_novice"), {"hands\\scenes.omf"}));
+    CHECK(hands_motion_files(*settings, nullptr).of("weapons\\hand_exo").empty());
+}
+
+// The motions given with a request for a model come after its own and are found before them. One without its file is left
+// out.
+TEST(animation, added_motions_come_after_the_models_own)
+{
+    if (!mount())
+        return;
+    Model hands(player_hands);
+    CHECK(hands);
+    if (!hands)
+        return;
+    const u16 own = hands->LL_MotionsSlotCount();
+    const shared_str again = hands->LL_MotionsSlot(0).id();
+    const shared_str added[] = {again, "no\\such\\motions.omf"};
+    const Model with(player_hands, player_hands, added);
+    CHECK(with && with->LL_MotionsSlotCount() == own + 1);
+    if (!with)
+        return;
+    CHECK(with->LL_MotionsSlot(own).id() == again);
+    for (const auto& [name, index] : *hands->LL_MotionsSlot(0).cycle())
+        CHECK(with->ID_Cycle_Safe(name).slot == own, "%s", name.c_str());
+}
+
+// Motions of another skeleton leave bones where they are bound. The hands keep the motion they have instead.
+TEST(animation, the_hands_do_without_a_motion_that_leaves_bones_out)
+{
+    if (!mount())
+        return;
+    const Model person("actors\\stalker_neutral\\stalker_neutral_1");
+    CHECK(person);
+    if (!person)
+        return;
+    const shared_str added[] = {person->LL_MotionsSlot(0).id()};
+    const Model hands(player_hands, player_hands, added);
+    CHECK(hands && hands->LL_MotionsSlotCount() > 1);
+    if (!hands || hands->LL_MotionsSlotCount() < 2)
+        return;
+    const u16 arm = hands->LL_BoneID("l_upperarm"); // a bone people have under another name
+    u16 part = 0;
+    while (part < hands->partitions().count() && !std::ranges::contains(hands->partitions().part(part).bones, u32(arm)))
+        ++part;
+    CHECK(arm != BI_NONE && part < hands->partitions().count());
+    if (part >= hands->partitions().count())
+        return;
+    const u16 last = hands->LL_MotionsSlotCount() - 1;
+    MotionID own, foreign;
+    own.set(0, hands->LL_MotionsSlot(0).cycle()->begin()->second);
+    foreign.set(last, hands->LL_MotionsSlot(last).cycle()->begin()->second);
+    const auto plays = [&](const MotionID& motion) {
+        return hands->LL_PartBlendsCount(part) == 1 && hands->LL_PartBlend(part, 0)->motionID == motion;
+    };
+
+    CHECK(hands->PlayCycle(part, foreign, FALSE) && plays(foreign), "a model of the world");
+    hands->LL_KeepAuthoredBlends();
+    CHECK(hands->PlayCycle(part, own, FALSE) && plays(own));
+    CHECK(!hands->PlayCycle(part, foreign, FALSE) && plays(own), "they keep what they have");
+}
+
+// Two hands of one model play motions of their own in spaces of their own, whether or not the motions have a part for each.
+TEST(animation, each_arm_follows_its_own_hand)
+{
+    if (!mount())
+        return;
+    for (const char* named : {player_hands, "hands\\without\\settings"})
+    {
+        BothHands test(named);
+        CHECK(test);
+        if (!test)
+            return;
+        CHECK((test.model->partitions().count() == 1) == (named != player_hands));
+        const auto cycles = test.cycles(3);
+        CHECK(cycles.size() == 3);
+        if (cycles.size() < 3)
+            return;
+        const auto check = [&](const char* what) {
+            for (const bool mirrored : {false, true})
+            {
+                const Fmatrix right = stands(0.7f, -0.2f, {112.f, 3.f, -87.f}, mirrored);
+                test.check(right, stands(0.75f, -0.1f, {112.1f, 2.95f, -86.9f}, mirrored), what);
+                test.check(right, right, what);
+            }
+        };
+        test.play(hud_hands::right, cycles[0].second, false);
+        test.play(hud_hands::left, cycles[1].second, false);
+        check("the first moment");
+        test.go(12);
+        check("on the way");
+        test.play(hud_hands::left, cycles[2].second, true);
+        test.go(4);
+        check("one cycle after another on the left");
+        test.play(hud_hands::right, cycles[1].second, true);
+        test.go(4);
+        check("one cycle after another on the right");
+        test.play(hud_hands::both, cycles[0].second, true);
+        test.go(4);
+        check("one cycle on both hands after theirs");
+        test.play(hud_hands::both, cycles[2].second, false);
+        check("one cycle on both hands");
+        test.go(12);
+        check("one cycle on both hands, on the way");
+    }
+}
+
+// Where a cycle is to start is told by the hand it is for, not by what the other one does or where it stands.
+TEST(animation, a_hand_begins_a_cycle_where_it_is)
+{
+    if (!mount())
+        return;
+    BothHands split(player_hands), right(player_hands), left(player_hands);
+    CHECK(split && right && left);
+    if (!split || !right || !left)
+        return;
+    const auto cycles = split.cycles(8);
+    CHECK(cycles.size() == 8);
+    if (cycles.size() < 8)
+        return;
+    for (const u8 hand : {hud_hands::right, hud_hands::left})
+    {
+        split.play(hand, cycles[hand].second, false);
+        right.play(hand, cycles[0].second, false);
+        left.play(hand, cycles[1].second, false);
+    }
+    const Fmatrix here = stands(0.7f, -0.2f, {12.f, 3.f, -8.f}), there = stands(0.6f, -0.1f, {12.1f, 3.f, -8.f});
+    for (int frame = 0; frame < 25; ++frame)
+    {
+        step_frame();
+        split.hands.stand(here, there);
+        right.hands.stand(here, here);
+        left.hands.stand(there, there);
+        for (BothHands* test : {&split, &right, &left})
+            test->hands.pose();
+    }
+    float latest = 0.f;
+    size_t elsewhere = 0;
+    for (size_t next = 2; next < cycles.size(); ++next)
+    {
+        const MotionID motion = cycles[next].second;
+        const float as_right = right.hands.cycle_start(hud_hands::right, motion, 1.f);
+        const float as_left = left.hands.cycle_start(hud_hands::left, motion, 1.f);
+        CHECK_NEAR(split.hands.cycle_start(hud_hands::right, motion, 1.f), as_right, 1e-6f);
+        elsewhere += std::fabs(split.hands.cycle_start(hud_hands::left, motion, 1.f) - as_left) > 0.034f;
+        latest = std::max({latest, as_right, as_left});
+    }
+    CHECK(latest > 0.f, "every cycle began at its first frame");
+    // A clip that comes round twice within itself is met at either time.
+    CHECK(elsewhere <= 1, "%zu cycles began elsewhere on the left hand", elsewhere);
+
+    // The item of the left hand is put away: the hand joins the right one at the moment of its motion.
+    split.hands.follow_right();
+    for (int frame = 0; frame < 250; ++frame)
+    {
+        step_frame();
+        split.hands.advance();
+        right.hands.advance();
+    }
+    split.hands.stand(here, here);
+    split.hands.pose();
+    right.hands.pose();
+    for (u16 bone = 0; bone < split.model->LL_BoneCount(); ++bone)
+    {
+        const float off = apart(split.model->LL_GetTransform(bone), right.model->LL_GetTransform(bone));
+        CHECK(off < 1e-4f, "joint %u is %g away", u32(bone), off);
+    }
 }

@@ -80,9 +80,9 @@ static_assert(sizeof(DaRtView) == 400);
 
 struct DaRtShade
 {
-    Fvector4 sun_color, env_color, ambient, fog_params, fog_color, fog, fog2, sky_tint, rain2, tonemap, grade;
+    Fvector4 sun_color, env_color, ambient, fog_params, fog_color, fog, fog2, sky_tint, rain2;
 };
-static_assert(sizeof(DaRtShade) == 176);
+static_assert(sizeof(DaRtShade) == 144);
 
 // What the rays' hits take of the frame's lamps (rt/rt_material.hlsli RtLights) beside the world light grid's buffers.
 struct DaRtLightBlock
@@ -316,8 +316,6 @@ DaRtShade da_rt_shade()
     s.sky_tint.set(weather.sky_color.x * sky_k, weather.sky_color.y * sky_k, weather.sky_color.z * sky_k, overcast);
     const SPrecipState& precipitation = env::frame().precipitation;
     s.rain2.set(precipitation.rain_mmh, precipitation.extinction, 0.f, 0.f);
-    s.tonemap.set(0.f, ps_r__tonemap_white, ps_r__tonemap_hue, ps_r__tonemap_desat);
-    s.grade.set(ps_r__grade_sat, ps_r__grade_green, ps_r__grade_olive, ps_r__grade_contrast);
     return s;
 }
 
@@ -422,7 +420,7 @@ gvk::ShaderResourceView* da_rt_guide(DaRtSection& section, DaRtTargets& rt)
     if (rt.guide_frame == Device.dwFrame)
         return da_rt_srv(rt.guide);
     if (!rt.guide)
-        rt.guide.create("$user$rt_guide", rt.width, rt.height, FMT_G32R32UI, 1, 1, Flags32{CRT::CreateUAV});
+        rt.guide.create("$user$rt_guide", rt.width, rt.height, FMT_G32R32UI, 1, Flags32{CRT::CreateUAV});
     if (!rt.guide || !rt.guide->pUAView || !g_rt_passes.guide)
         return nullptr;
     CRenderTarget& t = *RImplementation.Target;

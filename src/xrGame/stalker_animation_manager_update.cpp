@@ -107,7 +107,7 @@ IC void CStalkerAnimationManager::play_global_impl(const MotionID& animation, bo
         m_script_bone_part_mask, true);
 
     if (m_global_modifier)
-        m_global_modifier(global().blend());
+        m_global_modifier(global().blend().get());
 
     head().animation(assign_head_animation());
     head().play(m_skeleton_animated, head_play_callback, false, false);

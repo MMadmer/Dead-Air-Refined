@@ -10,7 +10,6 @@
 #include "PHMovementControl.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
-#include "ai/monsters/corpse_cover.h"
 #include "cover_evaluators.h"
 #include "seniority_hierarchy_holder.h"
 #include "team_hierarchy_holder.h"
@@ -27,6 +26,7 @@
 #include "Level.h"
 #include "ai/monsters/monster_brain.h"
 #include "ai/monsters/controlled_entity.h"
+#include "ai/monsters/creature_kind.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_direction_base.h"
 #include "ai/monsters/control_movement_base.h"
@@ -55,8 +55,9 @@
 #pragma warning(disable : 4355)
 #pragma warning(push)
 
-CBaseMonster::CBaseMonster()
-    : m_psy_aura(this, "psy"), m_radiation_aura(this, "radiation"), m_fire_aura(this, "fire"), m_base_aura(this, "base")
+CBaseMonster::CBaseMonster(pcstr species)
+    : m_species(species), m_psy_aura(this, "psy"), m_radiation_aura(this, "radiation"), m_fire_aura(this, "fire"),
+      m_base_aura(this, "base")
 {
     m_pPhysics_support = xr_new<CCharacterPhysicsSupport>(CCharacterPhysicsSupport::etBitting, this);
 
@@ -66,7 +67,6 @@ CBaseMonster::CBaseMonster()
 
     m_control_manager = xr_new<CControl_Manager>(this);
 
-    EnemyMemory.init_external(this, 20000);
     SoundMemory.init_external(this, 20000);
     CorpseMemory.init_external(this, 20000);
     HitMemory.init_external(this, 50000);
@@ -78,8 +78,6 @@ CBaseMonster::CBaseMonster()
 
     MeleeChecker.init_external(this);
     Morale.init_external(this);
-
-    m_controlled = nullptr;
 
     control().add(&m_com_manager, ControlCom::eControlCustom);
 
@@ -93,7 +91,6 @@ CBaseMonster::CBaseMonster()
 
     com_man().add_ability(ControlCom::eComCriticalWound);
 
-    EatedCorpse = nullptr;
 
     m_steer_manager = nullptr;
     m_grouping_behaviour = nullptr;
@@ -117,7 +114,6 @@ CBaseMonster::~CBaseMonster()
     xr_delete(m_anti_aim);
     xr_delete(m_steer_manager);
     xr_delete(m_pPhysics_support);
-    xr_delete(m_corpse_cover_evaluator);
     xr_delete(m_enemy_cover_evaluator);
     xr_delete(m_cover_evaluator_close_point);
 
@@ -140,9 +136,7 @@ void CBaseMonster::update_pos_by_grouping_behaviour()
         return;
     }
 
-    Fvector acc = get_steer_manager()->calc_acceleration();
-
-    acc.y = 0; // remove vertical component
+    const Fvector acc = drive().frame().flat(get_steer_manager()->calc_acceleration());
 
     if (!m_last_grouping_behaviour_update_tick)
     {
@@ -328,6 +322,9 @@ void CBaseMonster::UpdateCL()
 #endif
 
     const AiTrace::Update update(ID(), AiTrace::Work::Frame);
+    for (const auto& part : m_parts)
+        part->begin_frame();
+
     if (EatedCorpse && !CorpseMemory.is_valid_corpse(EatedCorpse))
     {
         EatedCorpse = nullptr;
@@ -335,16 +332,20 @@ void CBaseMonster::UpdateCL()
 
     inherited::UpdateCL();
 
-    if (g_Alive())
+    if (g_Alive() && !sitting())
     {
         CStepManager::update(false);
 
         update_pos_by_grouping_behaviour();
     }
 
-    control().update_frame();
+    if (!sitting())
+        control().update_frame();
 
     m_pPhysics_support->in_UpdateCL();
+
+    for (const auto& part : m_parts)
+        part->update_frame();
 }
 
 void CBaseMonster::shedule_Update(u32 dt)
@@ -372,7 +373,8 @@ void CBaseMonster::shedule_Update(u32 dt)
     m_base_aura.update_schedule();
     m_radiation_aura.update_schedule();
 
-    control().update_schedule();
+    if (!sitting())
+        control().update_schedule();
 
     Morale.update_schedule(dt);
 
@@ -380,9 +382,19 @@ void CBaseMonster::shedule_Update(u32 dt)
 
     m_pPhysics_support->in_shedule_Update(dt);
 
+    for (const auto& part : m_parts)
+        part->update();
+
 #ifdef DEBUG
     show_debug_info();
 #endif
+}
+
+void CBaseMonster::got_up(Seat& seat, const Fvector& feet, const Fvector& velocity)
+{
+    inherited::got_up(seat, feet, velocity);
+    // The motion it had before it sat down plays again.
+    control().animation().restart(0.f);
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -391,6 +403,9 @@ void CBaseMonster::shedule_Update(u32 dt)
 
 void CBaseMonster::Die(IGameObject* who)
 {
+    for (const auto& part : m_parts)
+        part->begin_death();
+
     if (Brain)
         Brain->critical_finalize();
 
@@ -415,9 +430,25 @@ void CBaseMonster::Die(IGameObject* who)
 
     if (m_controlled)
         m_controlled->on_die();
+
+    for (const auto& part : m_parts)
+        part->on_death();
 }
 
 void CBaseMonster::Hit(SHit* pHDS)
+{
+    for (const auto& part : m_parts)
+        part->begin_hit(*pHDS);
+
+    if (!std::ranges::all_of(m_parts, [pHDS](const auto& part) { return part->takes(*pHDS); }))
+        return;
+
+    take_hit(pHDS);
+    for (const auto& part : m_parts)
+        part->on_hit(*pHDS);
+}
+
+void CBaseMonster::take_hit(SHit* pHDS)
 {
     if (ignore_collision_hit && (pHDS->hit_type == ALife::eHitTypeStrike))
         return;
@@ -582,6 +613,8 @@ void CBaseMonster::TranslateActionToPathParams()
     u32 des_mask = 0;
 
     EAction action = anim().m_tAction;
+    if (action == ACT_RUN && kind().traits.walks_only)
+        action = ACT_WALK_FWD;
     switch (action)
     {
     case ACT_STAND_IDLE:
@@ -681,12 +714,6 @@ void CBaseMonster::TranslateActionToPathParams()
     }
 }
 
-u32 CBaseMonster::get_attack_rebuild_time()
-{
-    float dist = EnemyMan.known_position().distance_to(Position());
-    return (100 + u32(20.f * dist));
-}
-
 void CBaseMonster::on_kill_enemy(const CEntity* obj)
 {
     const CEntityAlive* entity = smart_cast<const CEntityAlive*>(obj);
@@ -731,27 +758,6 @@ IFactoryObject* CBaseMonster::_construct()
     return (this);
 }
 
-void CBaseMonster::net_Relcase(IGameObject* O)
-{
-    inherited::net_Relcase(O);
-
-    com_man().remove_links(O);
-
-    // TODO: do not clear, remove only object O
-    if (g_Alive())
-    {
-        EnemyMemory.remove_links(O);
-        SoundMemory.remove_links(O);
-        HitMemory.remove_hit_info(O);
-
-        EnemyMan.remove_links(O);
-        CorpseMan.remove_links(O);
-
-    }
-    CorpseMemory.remove_links(O);
-    m_pPhysics_support->in_NetRelcase(O);
-}
-
 void CBaseMonster::create_base_controls()
 {
     m_anim_base = xr_new<CControlAnimationBase>();
@@ -791,22 +797,7 @@ void CBaseMonster::on_restrictions_change()
 void CBaseMonster::load_effector(LPCSTR section, LPCSTR line, SAttackEffector& effector)
 {
     LPCSTR ppi_section = pSettings->r_string(section, line);
-    effector.ppi.duality.h = pSettings->r_float(ppi_section, "duality_h");
-    effector.ppi.duality.v = pSettings->r_float(ppi_section, "duality_v");
-    effector.ppi.gray = pSettings->r_float(ppi_section, "gray");
-    effector.ppi.blur = pSettings->r_float(ppi_section, "blur");
-    effector.ppi.noise.intensity = pSettings->r_float(ppi_section, "noise_intensity");
-    effector.ppi.noise.grain = pSettings->r_float(ppi_section, "noise_grain");
-    effector.ppi.noise.fps = pSettings->r_float(ppi_section, "noise_fps");
-    VERIFY(!fis_zero(effector.ppi.noise.fps));
-
-    sscanf(pSettings->r_string(ppi_section, "color_base"), "%f,%f,%f", &effector.ppi.color_base.r,
-        &effector.ppi.color_base.g, &effector.ppi.color_base.b);
-    sscanf(pSettings->r_string(ppi_section, "color_gray"), "%f,%f,%f", &effector.ppi.color_gray.r,
-        &effector.ppi.color_gray.g, &effector.ppi.color_gray.b);
-    sscanf(pSettings->r_string(ppi_section, "color_add"), "%f,%f,%f", &effector.ppi.color_add.r,
-        &effector.ppi.color_add.g, &effector.ppi.color_add.b);
-
+    effector.ppi = read_picture(ppi_section);
     effector.time = pSettings->r_float(ppi_section, "time");
     effector.time_attack = pSettings->r_float(ppi_section, "time_attack");
     effector.time_release = pSettings->r_float(ppi_section, "time_release");
@@ -815,36 +806,6 @@ void CBaseMonster::load_effector(LPCSTR section, LPCSTR line, SAttackEffector& e
     effector.ce_amplitude = pSettings->r_float(ppi_section, "ce_amplitude");
     effector.ce_period_number = pSettings->r_float(ppi_section, "ce_period_number");
     effector.ce_power = pSettings->r_float(ppi_section, "ce_power");
-}
-
-bool CBaseMonster::check_start_conditions(ControlCom::EControlType type)
-{
-    if (!Brain->check_control_start_conditions(type))
-    {
-        return false;
-    }
-
-    if (type == ControlCom::eControlRotationJump)
-    {
-        EMonsterState state = Brain->get_state_type();
-
-        if (!is_state(state, eStateAttack_Run) && !is_state(state, eStateAttack_RunAttack))
-        {
-            return false;
-        }
-    }
-    if (type == ControlCom::eControlMeleeJump)
-    {
-        EMonsterState state = Brain->get_state_type();
-
-        if (!is_state(state, eStateAttack_Run) && !is_state(state, eStateAttack_Melee) &&
-            !is_state(state, eStateAttack_RunAttack))
-        {
-            return false;
-        }
-    }
-
-    return true;
 }
 
 void CBaseMonster::OnEvent(const GameEvent& event)

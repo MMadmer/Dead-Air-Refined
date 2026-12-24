@@ -3,8 +3,6 @@
 
 #include "xrCore/Debug/CrashReport.h"
 
-#include "ThreadState.h"
-
 #include "xrCore/Debug/StackTrace.h"
 #include "xrCore/Platform/Thread.h"
 #include "xrCore/log.h"
@@ -25,7 +23,11 @@ void SetGpuMemoryProvider(CrashGpuMemoryProvider) {}
 void OnFilesystemInitialized() {}
 void SetUserConfig(pcstr) {}
 void SetLogFile(pcstr) {}
-void NoteLogLine(pcstr) {}
+LogEnd& LogMemory()
+{
+    static constinit LogEnd s_end{};
+    return s_end;
+}
 void SetContent(pcstr, bool) {}
 void NoteArchive(pcstr, u64, u32) {}
 void NoteSkippedBundle(pcstr) {}
@@ -42,16 +44,7 @@ bool WriteCrash(Platform::Fault&, bool) { return false; }
 bool WriteHang(const u32 thread, const u64 silent_ms)
 {
     Msg("! [watchdog] no frame for %llu s: the game has stopped (every thread's stack below)", silent_ms / 1000);
-    const auto tell = [](const u32 id, std::string name)
-    {
-        Platform::look_at_thread(id, [](const Platform::ThreadState& state, const u64 instruction, void* const title)
-        {
-            Msg("! [watchdog] %s at 0x%016llx:", static_cast<const std::string*>(title)->c_str(), instruction);
-            for (const xr_string& frame : BuildStackTrace(state, 64))
-                Log(frame.c_str());
-        }, &name);
-    };
-    tell(thread, "main thread");
+    LogStackTrace(thread, "[watchdog] main thread");
     const u32 self = Platform::thread_id();
     std::error_code error;
     for (const auto& task : std::filesystem::directory_iterator("/proc/self/task", error))
@@ -60,7 +53,7 @@ bool WriteHang(const u32 thread, const u64 silent_ms)
         std::string name;
         std::getline(std::ifstream(task.path() / "comm"), name);
         if (id != thread && id != self)
-            tell(id, "thread \"" + name + '"');
+            LogStackTrace(id, ("[watchdog] thread \"" + name + '"').c_str());
     }
     return true;
 }

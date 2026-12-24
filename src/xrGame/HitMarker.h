@@ -6,6 +6,7 @@
 #include "xrUICore/ui_defs.h"
 #include "Common/Noncopyable.hpp"
 #include "xrCommon/xr_deque.h"
+#include "xrEngine/ObjectRef.h"
 
 class IUIShader;
 class CUIStaticItem;
@@ -28,9 +29,7 @@ struct SHitMark
 
 struct SGrenadeMark
 {
-    CGrenade* p_grenade;
-    bool removed_grenade;
-
+    ObjectRef<CGrenade> m_grenade; // empty once it has exploded or is gone: the mark fades
     CUIStaticItem* m_UIStaticItem;
     float m_LastTime;
     float m_Angle;
@@ -67,8 +66,6 @@ public:
 
     void InitShader(LPCSTR tex_name);
     void InitShader_Grenade(LPCSTR tex_name);
-
-    void net_Relcase(IGameObject* obj);
 };
 
 #endif // __XR_HITMARKER_H__

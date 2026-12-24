@@ -44,6 +44,15 @@
 	<string id="ui_mm_da_low_latency">
 		<text>Low latency</text>
 	</string>
+	<string id="ui_mm_da_hdr">
+		<text>HDR output</text>
+	</string>
+	<string id="ui_mm_da_hdr_paper_white">
+		<text>HDR white level</text>
+	</string>
+	<string id="ui_mm_da_hdr_peak">
+		<text>HDR peak brightness</text>
+	</string>
 	<string id="ui_mm_da_upscale_sharpness">
 		<text>FSR/DLSS sharpness</text>
 	</string>
@@ -241,6 +250,30 @@
 	</string>
 	<string id="st_da_x64_video_hint_low_latency_unsupported">
 		<text>The GPU or its driver does not support the low latency mode.</text>
+	</string>
+	<string id="st_opt_st_hdr_off">
+		<text>Off</text>
+	</string>
+	<string id="st_opt_st_hdr_hdr10">
+		<text>HDR10</text>
+	</string>
+	<string id="st_opt_st_hdr_scrgb">
+		<text>scRGB</text>
+	</string>
+	<string id="st_da_x64_video_hint_hdr">
+		<text>High dynamic range for a display in HDR mode: the sun, fire and highlights are brighter than white. HDR10 suits most displays; scRGB hands the picture to Windows at full precision. NVIDIA DLSS frame generation always uses HDR10. Screenshots stay in the standard range.</text>
+	</string>
+	<string id="st_da_x64_video_hint_hdr_unsupported">
+		<text>The display is not in HDR mode. If it supports HDR, turn it on in Windows (Settings - System - Display).</text>
+	</string>
+	<string id="st_da_x64_video_hint_hdr_paper_white">
+		<text>How bright the interface and plain white in the picture are, in nits. 0: as Windows shows standard content.</text>
+	</string>
+	<string id="st_da_x64_video_hint_hdr_peak">
+		<text>The brightest light in the picture, in nits: the display's peak brightness. 0: as the display reports it.</text>
+	</string>
+	<string id="st_da_x64_video_hint_hdr_level_off">
+		<text>Works while the HDR output is on.</text>
 	</string>
 	<string id="st_da_x64_video_hint_preset">
 		<text>Overall graphics quality: draw and shadow distances, grass, reflections and effects. Anti-aliasing is a setting of its own. Higher is heavier on the GPU. The two highest presets shade flat and dark areas at a reduced rate.</text>

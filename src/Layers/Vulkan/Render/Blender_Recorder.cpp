@@ -5,6 +5,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
+#include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Blender_Recorder.h"
 #include "Blender.h"
@@ -139,42 +140,53 @@ void CBlender_Compile::PassBegin()
     PassSET_Blend(false, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO, false, 0);
 }
 
+void CBlender_Compile::SetSceneOutput()
+{
+    if (m_takes_share)
+        r_Constant("da_scene_out", scene_output::share_setup());
+}
+
 void CBlender_Compile::PassEnd()
 {
     // Create pass
-    if (!dest.vs) // XXX: remove
+    if (!program.vs) // XXX: remove
     {
-        dest.vs = RImplementation.Resources->_CreateVS("null");
+        program.vs = RImplementation.Resources->_CreateVS("null");
     }
 
-    if (!dest.ps) // XXX: remove
+    if (!program.ps) // XXX: remove
     {
-        dest.ps = RImplementation.Resources->_CreatePS("null");
+        program.ps = RImplementation.Resources->_CreatePS("null");
     }
 
+    add_pass();
+}
+
+void CBlender_Compile::add_pass()
+{
     SetMapping();
+    SetSceneOutput();
     dest.state = RImplementation.Resources->_CreateState(RS.GetContainer());
+    dest.program = RImplementation.Resources->_CreateProgram(program);
     dest.constants = RImplementation.Resources->_CreateConstantTable(ctable);
     dest.T = RImplementation.Resources->_CreateTextureList(passTextures);
-
-    ref_pass _pass_ = RImplementation.Resources->_CreatePass(dest);
-    SH->passes.push_back(_pass_);
+    SH->passes.push_back(RImplementation.Resources->_CreatePass(dest));
 }
 
 void CBlender_Compile::PassSET_Shaders(pcstr _vs, pcstr _ps, pcstr _gs /*= nullptr*/, pcstr _hs /*= nullptr*/, pcstr _ds /*= nullptr*/)
 {
     {
-        dest.ps = RImplementation.Resources->_CreatePS(_ps);
-        dest.vs = RImplementation.Resources->_CreateVS(_vs);
-        dest.gs = RImplementation.Resources->_CreateGS(_gs);
-        dest.hs = RImplementation.Resources->_CreateHS(_hs);
-        dest.ds = RImplementation.Resources->_CreateDS(_ds);
-        dest.cs = RImplementation.Resources->_CreateCS("null");
-        ctable.merge(&dest.ps->constants);
-        ctable.merge(&dest.vs->constants);
-        ctable.merge(&dest.gs->constants);
-        ctable.merge(&dest.hs->constants);
-        ctable.merge(&dest.ds->constants);
+        program.ps = RImplementation.Resources->_CreatePS(_ps);
+        program.vs = RImplementation.Resources->_CreateVS(_vs);
+        program.gs = RImplementation.Resources->_CreateGS(_gs);
+        program.hs = RImplementation.Resources->_CreateHS(_hs);
+        program.ds = RImplementation.Resources->_CreateDS(_ds);
+        dest.cs = nullptr;
+        ctable.merge(&program.ps->constants);
+        ctable.merge(&program.vs->constants);
+        ctable.merge(&program.gs->constants);
+        ctable.merge(&program.hs->constants);
+        ctable.merge(&program.ds->constants);
     }
 }
 
@@ -193,6 +205,7 @@ void CBlender_Compile::PassSET_ablend_mode(BOOL bABlend, u32 abSRC, u32 abDST)
     RS.SetRS(gvk::RS_ALPHABLENDENABLE, BC(bABlend));
     RS.SetRS(gvk::RS_SRCBLEND, bABlend ? abSRC : gvk::LEGACY_BLEND_ONE);
     RS.SetRS(gvk::RS_DESTBLEND, bABlend ? abDST : gvk::LEGACY_BLEND_ZERO);
+    m_takes_share = bABlend && scene_output::takes_share(abSRC, abDST);
 
     //	Since in our engine gvk::RS_SEPARATEALPHABLENDENABLE state is
     //	always set to false and blend functions for color and alpha are

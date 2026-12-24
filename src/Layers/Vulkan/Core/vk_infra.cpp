@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // Infrastructure of xrVulkan: logging, hashing, formats, the hazard state machine, the timeline, deferred
-// release, the memory suballocator, upload pages, dynamic buffer heaps, creation-time uploads, descriptor
+// release, the memory suballocator, frame memory, dynamic buffer heaps, creation-time uploads, descriptor
 // set layouts and pools, null resources and query pools.
 #include "vk_layer.h"
 
@@ -21,9 +21,8 @@ namespace
 {
 constexpr u64 kMB = 1ull << 20;
 constexpr u64 kInitAutoFlushBytes = 64 * kMB;   // pending creation-time copies before a forced submit
-constexpr size_t kMaxFreeUploadPages = 64;      // pooled frame pages kept after a spike (512 MB)
 constexpr size_t kMaxFreeInitPages = 4;
-constexpr u64 kIdlePageFrames = 600;            // an upload page nobody has asked for this long goes back to the driver
+constexpr u64 kIdleBlockFrames = 600;           // upload memory nobody has asked for this long goes back to the driver
 constexpr u64 kDynamicGrowthWarning = 1024 * kMB;
 constexpr VkDeviceSize kLargeGranularity = 64 * 1024;
 constexpr size_t kMaxFreeLarge = 32;
@@ -755,7 +754,6 @@ bool MemoryAllocator::Init(Device* device)
 {
     m_device = device;
     g_vk.vkGetPhysicalDeviceMemoryProperties(device->physical, &m_props);
-    m_bufferImageGranularity = (std::max)(VkDeviceSize(1), device->limits.bufferImageGranularity);
 
     auto find = [&](VkMemoryPropertyFlags required, VkMemoryPropertyFlags preferred, VkMemoryPropertyFlags avoid) {
         u32 best = ~0u;
@@ -840,6 +838,7 @@ void MemoryAllocator::Shutdown()
             g_vk.vkFreeMemory(m_device->vk, block.memory, nullptr);
     }
     m_blocks.clear();
+    m_pools.clear();
 }
 
 u32 MemoryAllocator::TypeFor(MemoryClass cls, u32 typeBits) const
@@ -868,60 +867,73 @@ u32 MemoryAllocator::TypeFor(MemoryClass cls, u32 typeBits) const
     return best;
 }
 
-bool MemoryAllocator::AllocateDedicated(const VkMemoryRequirements& req, u32 type, VkImage image, VkBuffer buffer,
-    Allocation& out)
+bool MemoryAllocator::FromDriver(VkDeviceSize size, u32 type, float priority, const void* next, VkDeviceMemory& memory,
+    u8*& cpu)
 {
+    const u32 heap = HeapOf(type);
+    if (m_heapFull[heap].load(std::memory_order_relaxed))
+        return false;
     VkMemoryAllocateInfo info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    info.allocationSize = req.size;
+    info.allocationSize = size;
     info.memoryTypeIndex = type;
-    VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
-    dedicated.image = image;
-    dedicated.buffer = buffer;
-    if (image || buffer)
-        info.pNext = &dedicated;
     // Every buffer has a device address: any memory a buffer may be bound to needs the flag.
     VkMemoryAllocateFlagsInfo flagsInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
     flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-    flagsInfo.pNext = info.pNext;
+    flagsInfo.pNext = next;
     info.pNext = &flagsInfo;
-    VkMemoryPriorityAllocateInfoEXT priority{VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT};
+    VkMemoryPriorityAllocateInfoEXT priorityInfo{VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT};
     if (m_device->memoryPriority)
     {
-        // Render targets and other dedicated images stay resident first (DOOM's top priority bucket).
-        priority.priority = image ? 1.0f : 0.5f;
-        priority.pNext = info.pNext;
-        info.pNext = &priority;
+        priorityInfo.priority = priority;
+        priorityInfo.pNext = info.pNext;
+        info.pNext = &priorityInfo;
     }
-    const u32 heap = m_props.memoryTypes[type].heapIndex;
-    if (m_heapFull[heap].load(std::memory_order_relaxed))
-        return false;
-    VkDeviceMemory memory = VK_NULL_HANDLE;
-    const VkResult result = g_vk.vkAllocateMemory(m_device->vk, &info, nullptr, &memory);
-    if (result != VK_SUCCESS)
+    if (const VkResult result = g_vk.vkAllocateMemory(m_device->vk, &info, nullptr, &memory); result != VK_SUCCESS)
     {
         static constexpr char kFormat[] = "! vkAllocateMemory (%llu MB, type %u) failed: %s";
-        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(req.size >> 20), type, ResultText(result));
+        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(size >> 20), type, ResultText(result));
         if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY)
             m_heapFull[heap].store(true, std::memory_order_relaxed);
         return false;
     }
-    out = {};
-    out.memory = memory;
-    out.offset = 0;
-    out.size = req.size;
-    out.type = type;
-    out.block = ~0u;
+    cpu = nullptr;
     if (m_props.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)
     {
-        void* cpu = nullptr;
-        if (g_vk.vkMapMemory(m_device->vk, memory, 0, VK_WHOLE_SIZE, 0, &cpu) != VK_SUCCESS)
+        void* mapped = nullptr;
+        if (g_vk.vkMapMemory(m_device->vk, memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS)
         {
             g_vk.vkFreeMemory(m_device->vk, memory, nullptr);
             return false;
         }
-        out.cpu = static_cast<u8*>(cpu);
+        cpu = static_cast<u8*>(mapped);
     }
-    m_heapUse[heap].fetch_add(req.size, std::memory_order_relaxed);
+    m_heapUse[heap].fetch_add(size, std::memory_order_relaxed);
+    return true;
+}
+
+void MemoryAllocator::ToDriver(VkDeviceMemory memory, VkDeviceSize size, u32 type)
+{
+    const u32 heap = HeapOf(type);
+    g_vk.vkFreeMemory(m_device->vk, memory, nullptr);
+    m_heapUse[heap].fetch_sub(size, std::memory_order_relaxed);
+    m_heapFull[heap].store(false, std::memory_order_relaxed);
+}
+
+bool MemoryAllocator::AllocateDedicated(const VkMemoryRequirements& req, u32 type, VkImage image, VkBuffer buffer,
+    Allocation& out)
+{
+    VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
+    dedicated.image = image;
+    dedicated.buffer = buffer;
+    out = {};
+    // Render targets and other dedicated images stay resident first (DOOM's top priority bucket).
+    if (!FromDriver(req.size, type, image ? 1.0f : 0.5f, image || buffer ? &dedicated : nullptr, out.memory, out.cpu))
+    {
+        out = {};
+        return false;
+    }
+    out.size = req.size;
+    out.type = type;
     return true;
 }
 
@@ -981,218 +993,127 @@ bool MemoryAllocator::Allocate(const VkMemoryRequirements& req, MemoryClass cls,
     return true;
 }
 
-bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& wanted, u32 type, bool dedicated, VkImage image,
+MemoryAllocator::Pool& MemoryAllocator::PoolOf(u32 type, u32 kind)
+{
+    for (const auto& pool : m_pools)
+        if (pool->type == type && pool->kind == kind)
+            return *pool;
+    Pool& pool = *m_pools.emplace_back(std::make_unique<Pool>());
+    pool.type = type;
+    pool.kind = kind;
+    return pool;
+}
+
+bool MemoryAllocator::PlaceIn(Pool& pool, VkDeviceSize size, VkDeviceSize alignment, Allocation& out)
+{
+    MemoryRanges::Place place;
+    if (!pool.ranges.Take(size, alignment, place))
+        return false;
+    Block& block = m_blocks[place.block];
+    block.used += size;
+    out = {};
+    out.memory = block.memory;
+    out.offset = place.offset;
+    out.size = size;
+    out.cpu = block.cpu ? block.cpu + place.offset : nullptr;
+    out.type = pool.type;
+    out.block = place.block;
+    out.range = place.range;
+    return true;
+}
+
+bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& req, u32 type, bool dedicated, VkImage image,
     VkBuffer buffer, Allocation& out)
 {
-    const bool big = wanted.size >= kDedicatedThreshold;
-    if (dedicated || big)
-        return AllocateDedicated(wanted, type, dedicated ? image : VK_NULL_HANDLE, dedicated ? buffer : VK_NULL_HANDLE, out);
-    // One size from the free ranges to the release: a range given back is the range that was taken.
-    VkMemoryRequirements req = wanted;
-    req.size = AlignUp(req.size, 16);
+    if (dedicated || req.size >= kDedicatedThreshold)
+        return AllocateDedicated(req, type, dedicated ? image : VK_NULL_HANDLE, dedicated ? buffer : VK_NULL_HANDLE, out);
+    const VkDeviceSize size = MemoryRanges::Rounded(req.size);
 
     // Buffers and images share no block: bufferImageGranularity never matters (DOOM aligns to it instead).
     const bool linear = buffer != VK_NULL_HANDLE;
-    const bool isSmall = req.size <= kSmallAllocation;
+    const bool isSmall = size <= kSmallAllocation;
     const u32 kind = (linear ? 1u : 0u) | (isSmall ? 2u : 0u) | (!linear && t_streamed ? 4u : 0u);
     const bool move = !linear && t_streamed == 2;
-    const VkDeviceSize heapSize = m_props.memoryHeaps[m_props.memoryTypes[type].heapIndex].size;
-    // The streamed chains come and go in a few blocks' worth: small blocks empty, and go back to the driver, sooner.
-    VkDeviceSize blockSize = isSmall || (kind & 4u) ? kSmallBlockSize : (heapSize < 4096 * kMB ? kSmallHeapBlockSize : kBlockSize);
-    blockSize = (std::max)(blockSize, AlignUp(req.size, 64 * 1024));
-    const VkDeviceSize alignment = (std::max)(req.alignment, VkDeviceSize(16));
 
-    std::lock_guard lock(m_lock);
-    // The best fit among the blocks of the kind: the smallest free range that holds the request leaves the large ones
-    // whole for the large requests to come.
-    u32 bestBlock = ~0u;
-    size_t bestRange = 0;
-    VkDeviceSize bestSpare = ~VkDeviceSize(0);
-    for (u32 b = 0; b < m_blocks.size() && bestSpare; ++b)
+    std::unique_lock lock(m_lock);
+    Pool& pool = PoolOf(type, kind);
+    for (;;)
     {
-        const Block& block = m_blocks[b];
-        if (!block.memory || block.type != type || block.kind != kind || block.evacuate)
-            continue;
-        for (size_t i = 0; i < block.free.size(); ++i)
-        {
-            const auto& [offset, size] = block.free[i];
-            const VkDeviceSize start = AlignUp(offset, alignment);
-            if (start + req.size > offset + size)
-                continue;
-            const VkDeviceSize spare = offset + size - start - req.size;
-            if (spare < bestSpare)
-            {
-                bestSpare = spare;
-                bestBlock = b;
-                bestRange = i;
-                if (!spare)
-                    break;
-            }
-        }
-    }
-    if (bestBlock != ~0u)
-    {
-        const u32 b = bestBlock;
-        Block& block = m_blocks[b];
-        {
-            const size_t i = bestRange;
-            auto& [offset, size] = block.free[i];
-            const VkDeviceSize start = AlignUp(offset, alignment);
-            const VkDeviceSize end = start + req.size;
-            const VkDeviceSize tail = offset + size - end;
-            const VkDeviceSize head = start - offset;
-            if (head && tail)
-            {
-                size = head;
-                block.free.insert(block.free.begin() + i + 1, {end, tail});
-            }
-            else if (head)
-                size = head;
-            else if (tail)
-            {
-                offset = end;
-                size = tail;
-            }
-            else
-                block.free.erase(block.free.begin() + i);
-            out = {};
-            out.memory = block.memory;
-            out.offset = start;
-            out.size = req.size;
-            out.cpu = block.cpu ? block.cpu + start : nullptr;
-            out.type = type;
-            out.block = b;
-            block.used += req.size;
+        if (PlaceIn(pool, size, req.alignment, out))
             return true;
-        }
-    }
-
-    // A new block; a move takes only the room there is.
-    if (move)
-        return false;
-    VkMemoryAllocateInfo info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    info.allocationSize = blockSize;
-    info.memoryTypeIndex = type;
-    VkMemoryAllocateFlagsInfo flagsInfo{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
-    flagsInfo.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-    info.pNext = &flagsInfo;
-    VkMemoryPriorityAllocateInfoEXT priority{VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT};
-    if (m_device->memoryPriority)
-    {
-        // Small allocations (constants, descriptors-sized data) always get the top bucket (DOOM).
-        priority.priority = isSmall ? 1.0f : 0.5f;
-        priority.pNext = info.pNext;
-        info.pNext = &priority;
-    }
-    const u32 heap = m_props.memoryTypes[type].heapIndex;
-    if (m_heapFull[heap].load(std::memory_order_relaxed))
-        return false;
-    VkDeviceMemory memory = VK_NULL_HANDLE;
-    const VkResult result = g_vk.vkAllocateMemory(m_device->vk, &info, nullptr, &memory);
-    if (result != VK_SUCCESS)
-    {
-        static constexpr char kFormat[] = "! vkAllocateMemory (block %llu MB, type %u) failed: %s";
-        LogOnce(kFormat, kFormat, static_cast<unsigned long long>(blockSize >> 20), type, ResultText(result));
-        if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY)
-            m_heapFull[heap].store(true, std::memory_order_relaxed);
-        return false;
-    }
-    Block block;
-    block.memory = memory;
-    block.size = blockSize;
-    block.type = type;
-    block.kind = kind;
-    if (m_props.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)
-    {
-        void* cpu = nullptr;
-        if (g_vk.vkMapMemory(m_device->vk, memory, 0, VK_WHOLE_SIZE, 0, &cpu) != VK_SUCCESS)
-        {
-            g_vk.vkFreeMemory(m_device->vk, memory, nullptr);
+        // A move takes only the room there is.
+        if (move)
             return false;
-        }
-        block.cpu = static_cast<u8*>(cpu);
-    }
-    if (req.size < blockSize)
-        block.free.push_back({req.size, blockSize - req.size});
-    block.used = req.size;
-    m_heapUse[heap].fetch_add(blockSize, std::memory_order_relaxed);
-    u32 index = ~0u;
-    for (u32 b = 0; b < m_blocks.size(); ++b)
-    {
-        if (!m_blocks[b].memory)
-        {
-            index = b;
+        if (!pool.growing)
             break;
-        }
+        m_grown.wait(lock);
     }
-    if (index == ~0u)
+    pool.growing = true;
+    lock.unlock();
+
+    const VkDeviceSize heapSize = m_props.memoryHeaps[HeapOf(type)].size;
+    // The streamed chains come and go in a few blocks' worth: small blocks empty, and go back to the driver, sooner.
+    const VkDeviceSize usual = isSmall || (kind & 4u) ? kSmallBlockSize : (heapSize < 4096 * kMB ? kSmallHeapBlockSize : kBlockSize);
+    Block block;
+    block.size = (std::max)(usual, AlignUp(size, 64 * 1024));
+    // Small allocations (constants, descriptors-sized data) always get the top bucket (DOOM).
+    const bool grown = FromDriver(block.size, type, isSmall ? 1.0f : 0.5f, nullptr, block.memory, block.cpu);
+
+    lock.lock();
+    pool.growing = false;
+    if (grown)
     {
-        index = u32(m_blocks.size());
-        m_blocks.push_back(std::move(block));
+        const auto hole = std::find_if(m_blocks.begin(), m_blocks.end(), [](const Block& b) { return !b.memory; });
+        const u32 index = u32(hole - m_blocks.begin());
+        block.pool = u32(std::find_if(m_pools.begin(), m_pools.end(), [&](const auto& p) { return p.get() == &pool; }) - m_pools.begin());
+        block.first = pool.ranges.Add(index, block.size);
+        ++pool.blocks;
+        if (hole == m_blocks.end())
+            m_blocks.push_back(block);
+        else
+            *hole = block;
     }
-    else
-        m_blocks[index] = std::move(block);
-    out = {};
-    out.memory = memory;
-    out.offset = 0;
-    out.size = req.size;
-    out.cpu = m_blocks[index].cpu;
-    out.type = type;
-    out.block = index;
-    return true;
+    const bool placed = grown && PlaceIn(pool, size, req.alignment, out);
+    lock.unlock();
+    m_grown.notify_all();
+    return placed;
 }
 
 void MemoryAllocator::Free(const Allocation& allocation)
 {
     if (!allocation.memory)
         return;
-    const u32 heap = m_props.memoryTypes[allocation.type].heapIndex;
     if (allocation.block == ~0u)
     {
-        g_vk.vkFreeMemory(m_device->vk, allocation.memory, nullptr);
-        m_heapUse[heap].fetch_sub(allocation.size, std::memory_order_relaxed);
-        m_heapFull[heap].store(false, std::memory_order_relaxed);
+        ToDriver(allocation.memory, allocation.size, allocation.type);
         return;
     }
-    std::lock_guard lock(m_lock);
-    if (allocation.block >= m_blocks.size())
-        return;
-    Block& block = m_blocks[allocation.block];
-    if (block.memory != allocation.memory)
-        return;
-    // Insert sorted and coalesce with the neighbours.
-    auto& free = block.free;
-    const VkDeviceSize start = allocation.offset;
-    const VkDeviceSize size = allocation.size;
-    auto it = std::lower_bound(free.begin(), free.end(), start,
-        [](const std::pair<VkDeviceSize, VkDeviceSize>& range, VkDeviceSize value) { return range.first < value; });
-    it = free.insert(it, {start, size});
-    if (it + 1 != free.end() && it->first + it->second == (it + 1)->first)
+    Block empty;
     {
-        it->second += (it + 1)->second;
-        free.erase(it + 1);
-    }
-    if (it != free.begin() && (it - 1)->first + (it - 1)->second == it->first)
-    {
-        (it - 1)->second += it->second;
-        free.erase(it);
-    }
-    block.used -= (std::min)(block.used, allocation.size);
-    // An empty block goes back to the driver unless it is the last of its kind (no churn at level loads).
-    if (!block.used && free.size() == 1 && free[0].first == 0 && free[0].second == block.size)
-    {
-        block.evacuate = false;
-        u32 sameKind = 0;
-        for (const Block& other : m_blocks)
-            sameKind += other.memory && other.type == block.type && other.kind == block.kind;
-        if (sameKind > 1)
+        std::lock_guard lock(m_lock);
+        if (allocation.block >= m_blocks.size())
+            return;
+        Block& block = m_blocks[allocation.block];
+        if (block.memory != allocation.memory)
+            return;
+        Pool& pool = *m_pools[block.pool];
+        block.used -= allocation.size;
+        if (!pool.ranges.Give(allocation.range))
+            return;
+        if (block.evacuate)
         {
-            g_vk.vkFreeMemory(m_device->vk, block.memory, nullptr);
-            m_heapUse[heap].fetch_sub(block.size, std::memory_order_relaxed);
-            m_heapFull[heap].store(false, std::memory_order_relaxed);
-            block = Block{};
+            block.evacuate = false;
+            pool.ranges.Open(block.first);
         }
+        // An empty block goes back to the driver unless it is the last of its pool (no churn at level loads).
+        if (pool.blocks == 1)
+            return;
+        pool.ranges.Remove(block.first);
+        --pool.blocks;
+        empty = block;
+        block = {};
     }
+    ToDriver(empty.memory, empty.size, allocation.type);
 }
 
 u64 MemoryAllocator::BytesInUse(u32 heap) const
@@ -1205,18 +1126,18 @@ void MemoryAllocator::CensusKinds(u32 (&count)[8], u64 (&size)[8], u64 (&used)[8
     std::lock_guard lock(m_lock);
     for (const Block& block : m_blocks)
     {
-        if (!block.memory || !(m_props.memoryHeaps[m_props.memoryTypes[block.type].heapIndex].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT))
+        if (!block.memory || !IsLocal(m_pools[block.pool]->type))
             continue;
-        ++count[block.kind & 7];
-        size[block.kind & 7] += block.size;
-        used[block.kind & 7] += block.used;
+        const u32 kind = m_pools[block.pool]->kind;
+        ++count[kind];
+        size[kind] += block.size;
+        used[kind] += block.used;
     }
 }
 
 bool MemoryAllocator::StreamedBlock(const Block& b) const
 {
-    return b.memory && b.kind == 4u &&
-        (m_props.memoryHeaps[m_props.memoryTypes[b.type].heapIndex].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT);
+    return b.memory && m_pools[b.pool]->kind == 4u && IsLocal(m_pools[b.pool]->type);
 }
 
 u64 MemoryAllocator::StreamedEvacuation()
@@ -1236,6 +1157,7 @@ u64 MemoryAllocator::StreamedEvacuation()
         if (++m_evacuateRounds <= kRounds)
             return u64(b.memory);
         b.evacuate = false;
+        m_pools[b.pool]->ranges.Open(b.first);
         m_evacuateRefused.push_back(b.memory);
         break;
     }
@@ -1282,16 +1204,18 @@ bool MemoryAllocator::StartStreamedEvacuation(u64 block, const u64* sizes, u32 c
     // fit, at the coarsest alignment an image asks for.
     std::vector<u64> order(sizes, sizes + count);
     u64 total = 0;
-    for (const u64 s : order)
-        total += s;
+    for (u64& s : order)
+        total += s = MemoryRanges::Rounded(s);
     bool fits = total >= from->used;
     if (fits)
     {
         std::sort(order.begin(), order.end(), std::greater<>());
         std::vector<std::pair<VkDeviceSize, VkDeviceSize>> holes;
-        for (const Block& b : m_blocks)
-            if (StreamedBlock(b) && &b != from && !b.evacuate && b.type == from->type)
-                holes.insert(holes.end(), b.free.begin(), b.free.end());
+        const u32 own = u32(from - m_blocks.data());
+        m_pools[from->pool]->ranges.EachFree([&](u32 b, VkDeviceSize offset, VkDeviceSize size) {
+            if (b != own)
+                holes.emplace_back(offset, size);
+        });
         for (const u64 s : order)
         {
             size_t pick = holes.size();
@@ -1322,6 +1246,7 @@ bool MemoryAllocator::StartStreamedEvacuation(u64 block, const u64* sizes, u32 c
         return false;
     }
     from->evacuate = true;
+    m_pools[from->pool]->ranges.Close(from->first);
     m_evacuating = from->memory;
     m_evacuateRounds = 0;
     return true;
@@ -1340,12 +1265,11 @@ void MemoryAllocator::Census(u64& blocks, u64& used, u64& own) const
 {
     blocks = used = 0;
     u64 heaps = 0;
-    const auto local = [this](u32 heap) { return (m_props.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0; };
     {
         std::lock_guard lock(m_lock);
         for (const Block& block : m_blocks)
         {
-            if (block.memory && local(m_props.memoryTypes[block.type].heapIndex))
+            if (block.memory && IsLocal(m_pools[block.pool]->type))
             {
                 blocks += block.size;
                 used += block.used;
@@ -1353,7 +1277,7 @@ void MemoryAllocator::Census(u64& blocks, u64& used, u64& own) const
         }
     }
     for (u32 heap = 0; heap < m_props.memoryHeapCount; ++heap)
-        heaps += local(heap) ? BytesInUse(heap) : 0;
+        heaps += m_props.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT ? BytesInUse(heap) : 0;
     own = heaps > blocks ? heaps - blocks : 0;
 }
 
@@ -1408,19 +1332,20 @@ bool CreateHostBuffer(Device* device, MemoryClass cls, VkDeviceSize size, VkBuff
     return true;
 }
 
+// The card must be done with the buffer.
 void DestroyHostBuffer(Device* device, VkBuffer buffer, const Allocation& memory)
 {
     device->HostUncounted(buffer);
-    g_vk.vkDestroyBuffer(device->vk, buffer, nullptr);
+    device->DestroyLate(buffer);
     device->memory.Free(memory);
 }
 
-UploadPage* CreatePage(Device* device, MemoryClass cls, VkDeviceSize size)
+UploadPage* CreatePage(Device* device, VkDeviceSize size)
 {
     auto* page = new (std::nothrow) UploadPage();
     if (!page)
         return nullptr;
-    if (!CreateHostBuffer(device, cls, size, kUploadUsage, page->buffer, page->memory))
+    if (!CreateHostBuffer(device, MemoryClass::Staging, size, kUploadUsage, page->buffer, page->memory))
     {
         delete page;
         return nullptr;
@@ -1433,67 +1358,77 @@ void DestroyPage(Device* device, UploadPage* page)
 {
     if (!page)
         return;
-    device->DescriptorTargetGone();
     DestroyHostBuffer(device, page->buffer, page->memory);
     delete page;
 }
 } // namespace
 
-bool UploadPagePool::Init(Device* device, MemoryClass cls)
+bool UploadPool::AddBlock(VkDeviceSize size)
 {
-    m_device = device;
-    m_class = cls;
+    size_t index = 0;
+    while (index < m_blocks.size() && m_blocks[index].buffer)
+        ++index;
+    if (index == m_blocks.size())
+        m_blocks.emplace_back();
+    Block block;
+    if (!CreateHostBuffer(m_device, MemoryClass::Upload, size, kUploadUsage, block.buffer, block.memory))
+        return false;
+    block.size = size;
+    block.first = m_ranges.Add(u32(index), size);
+    m_blocks[index] = block;
     return true;
 }
 
-void UploadPagePool::Shutdown()
+void UploadPool::DropBlock(Block& block)
 {
-    std::lock_guard lock(m_lock);
-    for (UploadPage* page : m_free)
-        DestroyPage(m_device, page);
-    for (UploadPage* page : m_used)
-        DestroyPage(m_device, page);
-    m_free.clear();
-    m_used.clear();
-    m_frameValues.clear();
+    m_ranges.Remove(block.first);
+    DestroyHostBuffer(m_device, block.buffer, block.memory);
+    block = {};
 }
 
-UploadPage* UploadPagePool::Acquire(VkDeviceSize minSize, u64 frame)
+void UploadPool::Shutdown()
 {
     std::lock_guard lock(m_lock);
-    const bool dedicated = minSize > kUploadPageSize;
-    UploadPage* page = nullptr;
-    if (!dedicated)
+    for (Block& block : m_blocks)
     {
-        // The last page freed: the ones at the front stay idle and are given back (Recycle).
-        if (!m_free.empty())
-        {
-            page = m_free.back();
-            m_free.pop_back();
-        }
+        if (!block.buffer)
+            continue;
+        DestroyHostBuffer(m_device, block.buffer, block.memory);
     }
-    if (!page)
-    {
-        page = CreatePage(m_device, m_class, dedicated ? AlignUp(minSize, kLargeGranularity) : kUploadPageSize);
-        if (!page)
-            return nullptr;
-        page->dedicated = dedicated;
-    }
-    page->frame = frame;
-    m_bytesInUse.fetch_add(page->size, std::memory_order_relaxed);
+    m_blocks.clear();
+    m_ranges = {};
+    m_pieces.clear();
+    m_frameValues.clear();
+    m_bytesInUse = 0;
+}
+
+bool UploadPool::Take(VkDeviceSize size, u64 frame, UploadAlloc& out)
+{
+    out = {};
     try
     {
-        m_used.push_back(page);
+        std::lock_guard lock(m_lock);
+        size = MemoryRanges::Rounded((std::max)(size, VkDeviceSize(kUploadPieceSize)));
+        if (m_pieces.size() == m_pieces.capacity())
+            m_pieces.reserve((std::max)(m_pieces.size() * 2, size_t(64)));
+        MemoryRanges::Place place;
+        if (!m_ranges.Take(size, 0, place) &&
+            (!AddBlock((std::max)(AlignUp(size, kLargeGranularity), VkDeviceSize(kUploadBlockSize))) || !m_ranges.Take(size, 0, place)))
+            return false;
+        m_pieces.push_back({frame, place.range, place.block, size});
+        Block& block = m_blocks[place.block];
+        block.idle = false;
+        m_bytesInUse.fetch_add(size, std::memory_order_relaxed);
+        out = {block.buffer, place.offset, block.memory.cpu + place.offset, size};
+        return true;
     }
-    catch (...)
+    catch (const std::bad_alloc&)
     {
-        DestroyPage(m_device, page);
-        return nullptr;
+        return false;
     }
-    return page;
 }
 
-void UploadPagePool::EndFrame(u64 frame, u64 timelineValue)
+void UploadPool::EndFrame(u64 frame, u64 timelineValue)
 {
     std::lock_guard lock(m_lock);
     try
@@ -1505,13 +1440,11 @@ void UploadPagePool::EndFrame(u64 frame, u64 timelineValue)
     }
 }
 
-void UploadPagePool::Recycle()
+void UploadPool::Recycle()
 {
     std::lock_guard lock(m_lock);
-    if (m_used.empty())
-        return;
     const u64 completed = m_device->timeline.Completed(m_device->vk);
-    // The newest frame whose last submission completed: its pages and every older one are free.
+    // The newest frame whose last submission completed: its pieces and every older one are free.
     u64 doneFrame = 0;
     size_t drop = 0;
     for (size_t i = 0; i < m_frameValues.size(); ++i)
@@ -1524,66 +1457,52 @@ void UploadPagePool::Recycle()
     m_frameValues.erase(m_frameValues.begin(), m_frameValues.begin() + drop);
     if (!doneFrame)
         return;
-    size_t keep = 0;
-    for (size_t i = 0; i < m_used.size(); ++i)
-    {
-        UploadPage* page = m_used[i];
-        if (page->frame <= doneFrame)
-        {
-            m_bytesInUse.fetch_sub(page->size, std::memory_order_relaxed);
-            if (page->dedicated || m_free.size() >= kMaxFreeUploadPages)
-                DestroyPage(m_device, page);
-            else
-                m_free.push_back(page);
-        }
-        else
-            m_used[keep++] = page;
-    }
-    m_used.resize(keep);
+    std::erase_if(m_pieces, [&](const Piece& piece) {
+        if (piece.frame > doneFrame)
+            return false;
+        m_bytesInUse.fetch_sub(piece.size, std::memory_order_relaxed);
+        Block& block = m_blocks[piece.block];
+        block.idle = m_ranges.Give(piece.range);
+        block.idleSince = doneFrame;
+        return true;
+    });
     // One a frame: what a load took and the game does not need comes back over the seconds after it.
-    if (!m_free.empty() && m_free.front()->frame + kIdlePageFrames < doneFrame)
+    for (Block& block : m_blocks)
     {
-        DestroyPage(m_device, m_free.front());
-        m_free.erase(m_free.begin());
+        if (!block.buffer || !block.idle || block.idleSince + kIdleBlockFrames >= doneFrame)
+            continue;
+        DropBlock(block);
+        break;
     }
 }
 
 UploadAlloc UploadAllocator::Allocate(VkDeviceSize size, VkDeviceSize alignment, u64 frame)
 {
-    UploadAlloc out{};
     if (!m_pool || !size)
-        return out;
+        return {};
     alignment = (std::max)(alignment, VkDeviceSize(16));
     if (m_frame != frame)
     {
-        // Pages of a frame are tagged with it; a new frame starts a new page.
-        m_page = nullptr;
+        // A piece is tagged with its frame; a new frame starts a new one.
+        m_piece = {};
+        m_used = 0;
         m_frame = frame;
     }
-    VkDeviceSize start = m_page ? AlignUp(m_offset, alignment) : 0;
-    if (!m_page || start + size > m_page->size)
+    VkDeviceSize start = AlignUp(m_piece.offset + m_used, alignment);
+    if (!m_piece.buffer || start + size > m_piece.offset + m_piece.size)
     {
-        UploadPage* page = m_pool->Acquire(size, frame);
-        if (!page)
-            return out;
-        if (page->dedicated)
-        {
-            out.buffer = page->buffer;
-            out.offset = 0;
-            out.cpu = page->memory.cpu;
-            out.size = size;
-            return out;
-        }
-        m_page = page;
-        m_offset = 0;
-        start = 0;
+        // A piece begins at a multiple of the grain; another alignment needs room before it.
+        UploadAlloc piece;
+        if (!m_pool->Take(size + (MemoryRanges::kGrain % alignment ? alignment : 0), frame, piece))
+            return {};
+        start = AlignUp(piece.offset, alignment);
+        // The rest of the piece at hand is kept when it is the larger one.
+        if (m_piece.buffer && m_piece.size - m_used > piece.offset + piece.size - (start + size))
+            return {piece.buffer, start, piece.cpu + (start - piece.offset), size};
+        m_piece = piece;
     }
-    out.buffer = m_page->buffer;
-    out.offset = start;
-    out.cpu = m_page->memory.cpu + start;
-    out.size = size;
-    m_offset = start + size;
-    return out;
+    m_used = start + size - m_piece.offset;
+    return {m_piece.buffer, start, m_piece.cpu + (start - m_piece.offset), size};
 }
 
 // ---- dynamic buffer heaps -----------------------------------------------------------------------
@@ -1591,7 +1510,6 @@ UploadAlloc UploadAllocator::Allocate(VkDeviceSize size, VkDeviceSize alignment,
 DynamicHeap::~DynamicHeap()
 {
     Device* device = m_device;
-    device->DescriptorTargetGone();
     for (Block& block : m_blocks)
     {
         const Block copy = block;
@@ -1638,7 +1556,6 @@ void DynamicHeap::DropBlock(VkBuffer buffer)
         if (m_blocks[i].buffer != buffer)
             continue;
         // Only reclaimed (GPU-idle) blocks get here.
-        m_device->DescriptorTargetGone();
         DestroyHostBuffer(m_device, m_blocks[i].buffer, m_blocks[i].memory);
         m_bytes -= m_blocks[i].size;
         m_blocks.erase(m_blocks.begin() + i);
@@ -1715,9 +1632,9 @@ bool DynamicHeap::Allocate(VkDeviceSize size, UploadAlloc& out, const UploadAllo
             else
             {
                 const VkDeviceSize classSize = 256ull << cls;
-                if (!m_page.buffer || m_pageUsed + classSize > kUploadPageSize)
+                if (!m_page.buffer || m_pageUsed + classSize > kDynamicPageSize)
                 {
-                    if (!CreateBlock(kUploadPageSize, m_page))
+                    if (!CreateBlock(kDynamicPageSize, m_page))
                         return false;
                     m_pageUsed = 0;
                 }
@@ -1795,7 +1712,6 @@ bool DynamicHeap::Orphan()
     // The memory goes after the GPU: only buffers of the dead context still name its blocks, and nothing
     // draws with them any more. The object itself stays until their versions are retired.
     Device* device = m_device;
-    device->DescriptorTargetGone();
     for (Block& block : m_blocks)
     {
         const Block copy = block;
@@ -1884,7 +1800,7 @@ void InitUploader::Recycle()
         return;
     if (TakeFinishedPages())
         m_idleFrames = 0;
-    else if (++m_idleFrames > kIdlePageFrames)
+    else if (++m_idleFrames > kIdleBlockFrames)
     {
         for (UploadPage* page : m_freePages)
             DestroyPage(m_device, page);
@@ -1897,7 +1813,7 @@ bool InitUploader::TakeFinishedPages()
 {
     const u64 done = m_timeline.Completed(m_device->vk);
     return std::erase_if(m_pagesInFlight, [&](UploadPage* page) {
-        if (page->frame > done)
+        if (page->writers || page->frame > done)
             return false;
         if (page->dedicated || m_freePages.size() >= kMaxFreeInitPages)
             DestroyPage(m_device, page);
@@ -1941,14 +1857,14 @@ VkCommandBuffer InitUploader::Recording()
     return m_cmd;
 }
 
-UploadAlloc InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
+InitUploader::Room InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
 {
-    UploadAlloc out{};
+    Room out;
     alignment = (std::max)(alignment, VkDeviceSize(16));
     if (size > kInitUploadPageSize)
     {
         // One page for the whole request; it lives until the submission that reads it completes.
-        UploadPage* page = CreatePage(m_device, MemoryClass::Staging, AlignUp(size, kLargeGranularity));
+        UploadPage* page = CreatePage(m_device, AlignUp(size, kLargeGranularity));
         if (!page)
             return out;
         page->dedicated = true;
@@ -1957,6 +1873,8 @@ UploadAlloc InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
         out.buffer = page->buffer;
         out.cpu = page->memory.cpu;
         out.size = size;
+        out.page = page;
+        ++page->writers;
         return out;
     }
     VkDeviceSize start = m_page ? AlignUp(m_pageOffset, alignment) : 0;
@@ -1977,7 +1895,7 @@ UploadAlloc InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
             m_freePages.pop_back();
         }
         else
-            m_page = CreatePage(m_device, MemoryClass::Staging, kInitUploadPageSize);
+            m_page = CreatePage(m_device, kInitUploadPageSize);
         if (!m_page)
             return out;
         m_pageOffset = 0;
@@ -1987,26 +1905,48 @@ UploadAlloc InitUploader::Staging(VkDeviceSize size, VkDeviceSize alignment)
     out.offset = start;
     out.cpu = m_page->memory.cpu + start;
     out.size = size;
+    out.page = m_page;
+    ++m_page->writers;
     m_pageOffset = start + size;
     return out;
+}
+
+void InitUploader::Written(const Room& room)
+{
+    // (A submission may have gone since the room was taken: the one that reads it is the next.)
+    room.page->frame = m_timeline.NextValue();
+    --room.page->writers;
 }
 
 void InitUploader::UploadBuffer(VkBuffer dst, VkDeviceSize dstOffset, const void* data, VkDeviceSize size)
 {
     if (!dst || !data || !size)
         return;
+    const auto dropped = [] {
+        static constexpr char kFormat[] = "! creation-time buffer upload dropped (out of memory)";
+        LogOnce(kFormat, kFormat);
+    };
+    Room staging;
+    {
+        std::lock_guard lock(m_lock);
+        staging = Staging(size, 16);
+    }
+    if (!staging.cpu)
+    {
+        dropped();
+        return;
+    }
+    std::memcpy(staging.cpu, data, size_t(size));
     bool flush = false;
     {
         std::lock_guard lock(m_lock);
-        const UploadAlloc staging = Staging(size, 16);
-        VkCommandBuffer cmd = staging.cpu ? Recording() : VK_NULL_HANDLE;
+        Written(staging);
+        VkCommandBuffer cmd = Recording();
         if (!cmd)
         {
-            static constexpr char kFormat[] = "! creation-time buffer upload dropped (out of memory)";
-            LogOnce(kFormat, kFormat);
+            dropped();
             return;
         }
-        std::memcpy(staging.cpu, data, size_t(size));
         VkBufferCopy region{staging.offset, dstOffset, size};
         g_vk.vkCmdCopyBuffer(cmd, staging.buffer, dst, 1, &region);
         m_pendingBytes += size;
@@ -2057,9 +1997,73 @@ void InitUploader::UploadTexture(Resource& texture, u32 firstSubresource, u32 co
     const FormatInfo& fmt = Format(texture.format);
     const u32 blockWidth = fmt.blockWidth;
     const u32 blockBytes = fmt.blockBytes ? fmt.blockBytes : 4;
+    struct Part
+    {
+        Room room;
+        VkBufferImageCopy region;
+        const u8* from;
+        VkDeviceSize fromRow, fromSlice;
+        VkDeviceSize row, slice;
+        u32 rows;
+    };
+    std::vector<Part> parts;
+    parts.reserve(count);
+    {
+        std::lock_guard lock(m_lock);
+        for (u32 i = 0; i < count; ++i)
+        {
+            const gvk::SubresourceData& sub = data[i];
+            if (!sub.pSysMem)
+                continue;
+            const u32 index = firstSubresource + i;
+            const u32 mip = index % texture.mipLevels;
+            const u32 layer = index / texture.mipLevels;
+            const u32 w = (std::max)(1u, texture.width >> mip);
+            const u32 h = (std::max)(1u, texture.height >> mip);
+            const u32 d = (std::max)(1u, texture.depth >> mip);
+            Part part{};
+            part.rows = (h + blockWidth - 1) / blockWidth;
+            part.row = VkDeviceSize((w + blockWidth - 1) / blockWidth) * blockBytes;
+            part.slice = part.row * part.rows;
+            part.from = static_cast<const u8*>(sub.pSysMem);
+            part.fromRow = sub.SysMemPitch ? sub.SysMemPitch : part.row;
+            part.fromSlice = sub.SysMemSlicePitch ? sub.SysMemSlicePitch : part.fromRow * part.rows;
+            // Offsets must be multiples of the texel block size and of 4.
+            part.room = Staging(part.slice * d, std::lcm(VkDeviceSize(blockBytes), VkDeviceSize(16)));
+            if (!part.room.cpu)
+            {
+                static constexpr char kFormat[] = "! creation-time texture upload dropped (out of memory)";
+                LogOnce(kFormat, kFormat);
+                continue;
+            }
+            part.region.bufferOffset = part.room.offset;
+            // Depth/stencil images take creation data for the depth aspect only (Direct3D 11 allows no more).
+            part.region.imageSubresource = {fmt.depth ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : texture.aspect, mip,
+                texture.dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 0u : layer, 1};
+            part.region.imageExtent = {w, h, d};
+            parts.push_back(part);
+        }
+    }
+    for (const Part& part : parts)
+    {
+        for (u32 z = 0; z < part.region.imageExtent.depth; ++z)
+        {
+            const u8* const from = part.from + part.fromSlice * z;
+            u8* const to = part.room.cpu + part.slice * z;
+            if (part.fromRow == part.row)
+            {
+                std::memcpy(to, from, size_t(part.slice));
+                continue;
+            }
+            for (u32 y = 0; y < part.rows; ++y)
+                std::memcpy(to + part.row * y, from + part.fromRow * y, size_t(part.row));
+        }
+    }
     bool flush = false;
     {
         std::lock_guard lock(m_lock);
+        for (const Part& part : parts)
+            Written(part.room);
         VkCommandBuffer cmd = Recording();
         if (!cmd)
             return;
@@ -2079,7 +2083,7 @@ void InitUploader::UploadTexture(Resource& texture, u32 firstSubresource, u32 co
         g_vk.vkCmdPipelineBarrier2(cmd, &dep);
 
         std::vector<VkBufferImageCopy> regions;
-        regions.reserve(count);
+        regions.reserve(parts.size());
         VkBuffer lastBuffer = VK_NULL_HANDLE;
         auto flushRegions = [&] {
             if (!regions.empty())
@@ -2087,60 +2091,15 @@ void InitUploader::UploadTexture(Resource& texture, u32 firstSubresource, u32 co
                     u32(regions.size()), regions.data());
             regions.clear();
         };
-        for (u32 i = 0; i < count; ++i)
+        for (const Part& part : parts)
         {
-            const gvk::SubresourceData& sub = data[i];
-            if (!sub.pSysMem)
-                continue;
-            const u32 index = firstSubresource + i;
-            const u32 mip = index % texture.mipLevels;
-            const u32 layer = index / texture.mipLevels;
-            const u32 w = (std::max)(1u, texture.width >> mip);
-            const u32 h = (std::max)(1u, texture.height >> mip);
-            const u32 d = (std::max)(1u, texture.depth >> mip);
-            const u32 blocksX = (w + blockWidth - 1) / blockWidth;
-            const u32 blocksY = (h + blockWidth - 1) / blockWidth;
-            const VkDeviceSize rowBytes = VkDeviceSize(blocksX) * blockBytes;
-            const VkDeviceSize sliceBytes = rowBytes * blocksY;
-            const VkDeviceSize total = sliceBytes * d;
-            // Offsets must be multiples of the texel block size and of 4.
-            const VkDeviceSize align = std::lcm(VkDeviceSize(blockBytes), VkDeviceSize(16));
-            const UploadAlloc staging = Staging(total, align);
-            if (!staging.cpu)
-            {
-                static constexpr char kFormat[] = "! creation-time texture upload dropped (out of memory)";
-                LogOnce(kFormat, kFormat);
-                continue;
-            }
-            const u8* src = static_cast<const u8*>(sub.pSysMem);
-            const VkDeviceSize srcRow = sub.SysMemPitch ? sub.SysMemPitch : rowBytes;
-            const VkDeviceSize srcSlice = sub.SysMemSlicePitch ? sub.SysMemSlicePitch : srcRow * blocksY;
-            for (u32 z = 0; z < d; ++z)
-            {
-                const u8* slice = src + srcSlice * z;
-                u8* out = staging.cpu + sliceBytes * z;
-                if (srcRow == rowBytes)
-                    std::memcpy(out, slice, size_t(sliceBytes));
-                else
-                {
-                    for (u32 y = 0; y < blocksY; ++y)
-                        std::memcpy(out + rowBytes * y, slice + srcRow * y, size_t(rowBytes));
-                }
-            }
-            if (staging.buffer != lastBuffer)
+            if (part.room.buffer != lastBuffer)
             {
                 flushRegions();
-                lastBuffer = staging.buffer;
+                lastBuffer = part.room.buffer;
             }
-            VkBufferImageCopy& region = regions.emplace_back();
-            region.bufferOffset = staging.offset;
-            region.bufferRowLength = 0;
-            region.bufferImageHeight = 0;
-            // Depth/stencil images take creation data for the depth aspect only (Direct3D 11 allows no more).
-            region.imageSubresource = {fmt.depth ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : texture.aspect, mip,
-                texture.dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 0u : layer, 1};
-            region.imageExtent = {w, h, d};
-            m_pendingBytes += total;
+            regions.push_back(part.region);
+            m_pendingBytes += part.room.size;
         }
         flushRegions();
 
@@ -2258,7 +2217,15 @@ bool LayoutCache::Init(Device* device)
 {
     m_device = device;
     m_empty = Set(Stage::VS, {});
-    return m_empty != nullptr;
+    std::vector<SetBinding> shared(kSharedBlockCount);
+    for (u32 i = 0; i < kSharedBlockCount; ++i)
+    {
+        shared[i].binding = u8(i);
+        shared[i].type = u8(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC);
+        shared[i].viewType = 0xFF;
+    }
+    m_shared = Make(VK_SHADER_STAGE_ALL_GRAPHICS, shared, false);
+    return m_empty && m_shared;
 }
 
 void LayoutCache::Shutdown()
@@ -2278,13 +2245,22 @@ void LayoutCache::Shutdown()
     }
     m_layouts.clear();
     m_sets.clear();
-    m_empty = nullptr;
+    m_empty = m_shared = nullptr;
 }
 
 const SetLayout* LayoutCache::Set(Stage stage, const std::vector<SetBinding>& bindings, bool bindless)
 {
-    // The stage is part of the key: stageFlags are part of the layout.
-    const u64 hash = Hash64(bindings.data(), bindings.size() * sizeof(SetBinding), (bindless ? 0xb1du : 0x5e7u) + u64(stage));
+    return Make(stage == Stage::CS ? VK_SHADER_STAGE_COMPUTE_BIT :
+            stage == Stage::VS ? VK_SHADER_STAGE_VERTEX_BIT :
+            stage == Stage::GS ? VK_SHADER_STAGE_GEOMETRY_BIT :
+            stage == Stage::HS ? VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT :
+            stage == Stage::DS ? VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT : VK_SHADER_STAGE_FRAGMENT_BIT,
+        bindings, bindless);
+}
+
+const SetLayout* LayoutCache::Make(VkShaderStageFlags stages, const std::vector<SetBinding>& bindings, bool bindless)
+{
+    const u64 hash = Hash64(bindings.data(), bindings.size() * sizeof(SetBinding), u64(stages) << 1 | u64(bindless));
     std::lock_guard lock(m_lock);
     if (const auto it = m_sets.find(hash); it != m_sets.end())
         return it->second;
@@ -2295,33 +2271,27 @@ const SetLayout* LayoutCache::Set(Stage stage, const std::vector<SetBinding>& bi
     set->bindings = bindings;
     set->bindless = bindless;
     set->hash = hash;
-    const VkShaderStageFlags stageFlags = stage == Stage::CS ? VK_SHADER_STAGE_COMPUTE_BIT :
-        stage == Stage::VS ? VK_SHADER_STAGE_VERTEX_BIT :
-        stage == Stage::GS ? VK_SHADER_STAGE_GEOMETRY_BIT :
-        stage == Stage::HS ? VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT :
-        stage == Stage::DS ? VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT : VK_SHADER_STAGE_FRAGMENT_BIT;
 
     std::vector<VkDescriptorSetLayoutBinding> vkBindings;
     std::vector<VkDescriptorUpdateTemplateEntry> entries;
     vkBindings.reserve(bindings.size());
     entries.reserve(bindings.size());
-    for (size_t i = 0; i < bindings.size(); ++i)
+    size_t items = 0;
+    for (const SetBinding& b : bindings)
     {
-        const SetBinding& b = bindings[i];
         VkDescriptorSetLayoutBinding& vb = vkBindings.emplace_back();
         vb.binding = b.binding;
         vb.descriptorType = VkTypeOf(b.type);
-        vb.descriptorCount = 1;
-        vb.stageFlags = stageFlags;
+        vb.descriptorCount = b.count;
+        vb.stageFlags = stages;
         VkDescriptorUpdateTemplateEntry& e = entries.emplace_back();
         e.dstBinding = b.binding;
         e.dstArrayElement = 0;
-        e.descriptorCount = 1;
+        e.descriptorCount = b.count;
         e.descriptorType = vb.descriptorType;
-        e.offset = i * sizeof(DescriptorData);
+        e.offset = items * sizeof(DescriptorData);
         e.stride = sizeof(DescriptorData);
-        if (vb.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
-            ++set->dynamicCount;
+        items += b.count;
     }
     VkDescriptorSetLayoutCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     info.bindingCount = u32(vkBindings.size());
@@ -2376,11 +2346,12 @@ const PipelineLayout* LayoutCache::Graphics(const SetLayout* const (&sets)[kGrap
     if (!layout)
         return nullptr;
     VkDescriptorSetLayout handles[kGraphicsBindlessSet + 1];
+    handles[kSharedSet] = m_shared->layout;
     for (u32 i = 0; i < kGraphicsStages; ++i)
     {
         // A library's layout leaves the other part's sets null (independent sets).
         layout->sets[i] = sets[i] ? sets[i] : (partial ? nullptr : m_empty);
-        handles[i] = layout->sets[i] ? layout->sets[i]->layout : VK_NULL_HANDLE;
+        handles[kFirstStageSet + i] = layout->sets[i] ? layout->sets[i]->layout : VK_NULL_HANDLE;
         layout->bindless |= layout->sets[i] && layout->sets[i]->bindless;
     }
     // Trailing empty sets are left out (fewer sets to bind).
@@ -2393,7 +2364,7 @@ const PipelineLayout* LayoutCache::Graphics(const SetLayout* const (&sets)[kGrap
     // With pipeline libraries every graphics layout has independent sets: library and linked layouts must agree.
     if (m_device->caps.pipelineLibrary)
         info.flags = VK_PIPELINE_LAYOUT_CREATE_INDEPENDENT_SETS_BIT_EXT;
-    info.setLayoutCount = count;
+    info.setLayoutCount = kFirstStageSet + count;
     if (layout->bindless)
     {
         handles[kGraphicsBindlessSet] = m_device->bindless.layout;
@@ -2463,62 +2434,12 @@ const PipelineLayout* LayoutCache::Compute(const SetLayout* set, bool bindless, 
     return layout;
 }
 
-void DescriptorAllocator::Init(Device* device)
-{
-    m_device = device;
-}
-
 void DescriptorAllocator::Shutdown()
 {
-    if (!m_device)
-        return;
-    for (Slot& slot : m_slots)
-    {
-        for (VkDescriptorPool pool : slot.pools)
-        {
-            Device* device = m_device;
-            device->releaser.Defer([device, pool] { g_vk.vkDestroyDescriptorPool(device->vk, pool, nullptr); });
-        }
-        slot.pools.clear();
-    }
-    RetirePersistent();
-    for (const RetiredPool& r : m_retired)
-    {
-        Device* device = m_device;
-        const VkDescriptorPool pool = r.pool;
-        device->releaser.Defer([device, pool] { g_vk.vkDestroyDescriptorPool(device->vk, pool, nullptr); });
-    }
-    m_retired.clear();
+    for (const VkDescriptorPool pool : m_pools)
+        m_device->releaser.Defer([device = m_device, pool] { g_vk.vkDestroyDescriptorPool(device->vk, pool, nullptr); });
+    m_pools.clear();
     m_device = nullptr;
-}
-
-void DescriptorAllocator::RetirePersistent()
-{
-    if (!m_device)
-        return;
-    // Recorded frames may still bind their sets: the pools wait until those completed.
-    const u64 frame = m_device->RecordFrame();
-    for (VkDescriptorPool pool : m_persistent.pools)
-    {
-        try
-        {
-            m_retired.push_back({pool, frame});
-        }
-        catch (...)
-        {
-            Device* device = m_device;
-            device->releaser.Defer([device, pool] { g_vk.vkDestroyDescriptorPool(device->vk, pool, nullptr); });
-        }
-    }
-    m_persistent.pools.clear();
-    m_persistent.current = 0;
-}
-
-VkDescriptorSet DescriptorAllocator::AllocatePersistent(const SetLayout* layout)
-{
-    if (!m_device || !layout)
-        return VK_NULL_HANDLE;
-    return AllocateFrom(m_persistent, layout, true);
 }
 
 VkDescriptorPool DescriptorAllocator::NewPool()
@@ -2551,66 +2472,71 @@ VkDescriptorPool DescriptorAllocator::NewPool()
     return pool;
 }
 
-VkDescriptorSet DescriptorAllocator::Allocate(const SetLayout* layout, u64 frame)
+VkDescriptorSet DescriptorAllocator::Allocate(const SetLayout* layout)
 {
     if (!m_device || !layout)
         return VK_NULL_HANDLE;
-    Slot& slot = m_slots[frame % (kFramesInFlight + 1)];
-    if (slot.frame != frame)
-    {
-        // This slot last served frame - (kFramesInFlight + 1), which EndFrame made sure completed.
-        for (VkDescriptorPool pool : slot.pools)
-            g_vk.vkResetDescriptorPool(m_device->vk, pool, 0);
-        slot.current = 0;
-        slot.frame = frame;
-    }
-    return AllocateFrom(slot, layout);
-}
-
-VkDescriptorSet DescriptorAllocator::AllocateFrom(Slot& slot, const SetLayout* layout, bool reuse)
-{
     VkDescriptorSetAllocateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
     info.descriptorSetCount = 1;
     info.pSetLayouts = &layout->layout;
-    for (;;)
+    for (bool fresh = false;; fresh = true)
     {
-        if (slot.current >= slot.pools.size())
+        if (fresh || m_pools.empty())
         {
-            // EndFrame(F) waits for F - kFramesInFlight: a pool retired in frame R is idle from R + N + 1.
-            VkDescriptorPool pool = VK_NULL_HANDLE;
-            const u64 frame = m_device->RecordFrame();
-            if (reuse && !m_retired.empty() && m_retired.front().frame + kFramesInFlight + 1 <= frame)
-            {
-                pool = m_retired.front().pool;
-                m_retired.erase(m_retired.begin());
-                g_vk.vkResetDescriptorPool(m_device->vk, pool, 0);
-            }
-            else
-                pool = NewPool();
+            const VkDescriptorPool pool = NewPool();
             if (!pool)
                 return VK_NULL_HANDLE;
-            try
-            {
-                slot.pools.push_back(pool);
-            }
-            catch (...)
-            {
-                g_vk.vkDestroyDescriptorPool(m_device->vk, pool, nullptr);
-                return VK_NULL_HANDLE;
-            }
+            m_pools.push_back(pool);
+            fresh = true;
         }
-        info.descriptorPool = slot.pools[slot.current];
+        info.descriptorPool = m_pools.back();
         VkDescriptorSet set = VK_NULL_HANDLE;
         const VkResult result = g_vk.vkAllocateDescriptorSets(m_device->vk, &info, &set);
         if (result == VK_SUCCESS)
             return set;
-        if (result != VK_ERROR_OUT_OF_POOL_MEMORY && result != VK_ERROR_FRAGMENTED_POOL)
+        if (fresh || (result != VK_ERROR_OUT_OF_POOL_MEMORY && result != VK_ERROR_FRAGMENTED_POOL))
         {
             static constexpr char kFormat[] = "! vkAllocateDescriptorSets failed: %s";
             LogOnce(kFormat, kFormat, ResultText(result));
             return VK_NULL_HANDLE;
         }
-        ++slot.current;
+    }
+}
+
+void LateHandles::Put(Kind kind, u64 handle, u64 frame)
+{
+    if (!handle)
+        return;
+    const std::lock_guard lock(m_lock);
+    try
+    {
+        m_entries.push_back({handle, frame, kind});
+    }
+    catch (...)
+    {
+        // It stays with the device: destroyed now, a set could name its successor.
+    }
+}
+
+void LateHandles::Collect(VkDevice device, u64 frame, bool all)
+{
+    const std::lock_guard lock(m_lock);
+    // A level that went leaves thousands of them: a frame destroys a share.
+    size_t left = all ? m_entries.size() : (std::max)(size_t(256), m_entries.size() / 64);
+    for (; left && !m_entries.empty() && (all || m_entries.front().frame + kHandleFrames <= frame); --left, m_entries.pop_front())
+    {
+        const Entry& e = m_entries.front();
+        switch (e.kind)
+        {
+        case Kind::Image: g_vk.vkDestroyImage(device, VkImage(e.handle), nullptr); break;
+        case Kind::View: g_vk.vkDestroyImageView(device, VkImageView(e.handle), nullptr); break;
+        case Kind::Buffer: g_vk.vkDestroyBuffer(device, VkBuffer(e.handle), nullptr); break;
+        case Kind::TexelView: g_vk.vkDestroyBufferView(device, VkBufferView(e.handle), nullptr); break;
+        case Kind::Sampler: g_vk.vkDestroySampler(device, VkSampler(e.handle), nullptr); break;
+        case Kind::Accel:
+            g_vk.vkDestroyAccelerationStructureKHR(device, VkAccelerationStructureKHR(e.handle), nullptr);
+            break;
+        }
     }
 }
 

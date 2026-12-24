@@ -2,14 +2,18 @@
 
 #include "SoundRender_Core.h"
 #include "SoundRender_Environment.h"
+#include "SoundRules.h"
 
 u32 snd_device_id = 0;
+u32 psSoundRange = 0;
 
 ISoundScene* DefaultSoundScene{};
 
 namespace
 {
 constexpr pcstr SYSTEM_DEVICE = "system_default";
+constexpr pcstr MIX_CONFIG = "dead_air_x64_sound_mix.ltx";
+constexpr pcstr RULES_CONFIG = "dead_air_x64_sound_rules.ltx";
 
 // A character in the code page of the game's texts (Windows-1251), 0 when it has none.
 char menu_char(u32 code)
@@ -67,6 +71,29 @@ xr_string menu_name(std::string_view utf8)
     return name.empty() ? "Audio device" : name;
 }
 } // namespace
+
+CSoundManager::CSoundManager() : mix(xr_make_unique<SoundMixTable>()), rules(xr_make_unique<SoundRules>()) {}
+CSoundManager::~CSoundManager() = default;
+
+void CSoundManager::ReadTables()
+{
+    const auto config = [](pcstr name) {
+        string_path path;
+        const bool there = FS.exist(path, "$game_config$", name);
+        if (!there)
+            Msg("! SOUND: there is no table %s", name);
+        // One that is not there is empty.
+        return xr_make_unique<CInifile>(path, true, there);
+    };
+    ReadTables(*config(MIX_CONFIG), *config(RULES_CONFIG));
+}
+
+// (The sound engine holds on to the tables themselves, not to what is in them.)
+void CSoundManager::ReadTables(const CInifile& mixing, const CInifile& kinds)
+{
+    *mix = SoundMixTable(mixing);
+    *rules = SoundRules(kinds, *mix);
+}
 
 void CSoundManager::AddDevice(const xr_string& menuName, const xr_string& name)
 {

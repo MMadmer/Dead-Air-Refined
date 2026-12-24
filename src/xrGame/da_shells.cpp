@@ -191,9 +191,9 @@ void load()
             {
                 for (int variant = 1; variant <= 8; ++variant)
                 {
-                    string_path file, probe;
+                    string_path file;
                     xr_sprintf(file, "%s%s_%d", prefix.c_str(), surface_names[s], variant);
-                    if (!FS.exist(probe, "$game_sounds$", file, ".ogg"))
+                    if (!GEnv.Sound->exists(file))
                         break;
                     // two voices per variant: a burst throws cases faster than one rings out
                     for (int voice = 0; voice < 2; ++voice)

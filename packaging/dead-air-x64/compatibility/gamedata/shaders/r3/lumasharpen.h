@@ -22,17 +22,21 @@
   /                          Main code                          /
   '-----------------------------------------------------------*/
 
+// The colours are the scene's linear light: the sharpening runs on them folded (da_tone.h), as on a toned picture.
+float3 lumasharpen_tap(float2 uv) { return da_scene_fold(s_image.SampleLevel(smp_nofilter, uv, 0).rgb); }
+
 float3 LumaSharpenPass(float3 inputcolor, float3 originalColor, float2 tex, float sharp_strength)
 {
-  float3 ori = originalColor;
+  inputcolor = da_scene_fold(inputcolor);
+  float3 ori = da_scene_fold(originalColor);
 
   // -- Combining the strength and luma multipliers --
 	float3 sharp_strength_luma = (CoefLuma * sharp_strength); //I'll be combining even more multipliers with it later on
 
-    float3 blur_ori = s_image.SampleLevel(smp_nofilter, float3(tex + float2(px,-py) * 0.5 * offset_bias,0),0).rgb; // South East
-    blur_ori += s_image.SampleLevel(smp_nofilter, float3(tex + float2(-px,-py) * 0.5 * offset_bias,0),0).rgb;  // South West
-    blur_ori += s_image.SampleLevel(smp_nofilter, float3(tex + float2(px,py) * 0.5 * offset_bias,0),0).rgb; // North East
-    blur_ori += s_image.SampleLevel(smp_nofilter, float3(tex + float2(-px,py) * 0.5 * offset_bias,0),0).rgb; // North West
+    float3 blur_ori = lumasharpen_tap(tex + float2(px,-py) * 0.5 * offset_bias); // South East
+    blur_ori += lumasharpen_tap(tex + float2(-px,-py) * 0.5 * offset_bias);  // South West
+    blur_ori += lumasharpen_tap(tex + float2(px,py) * 0.5 * offset_bias); // North East
+    blur_ori += lumasharpen_tap(tex + float2(-px,py) * 0.5 * offset_bias); // North West
 
     blur_ori *= 0.25;  // ( /= 4) Divide by the number of texture fetches
 
@@ -62,6 +66,6 @@ float3 LumaSharpenPass(float3 inputcolor, float3 originalColor, float2 tex, floa
     inputcolor.rgb = saturate(0.5 + (sharp_luma * 4)).rrr;
   #endif
 
-  return saturate(inputcolor);
+  return da_scene_unfold(saturate(inputcolor));
 
 }

@@ -10,7 +10,6 @@
 
 #include "danger_explosive.h"
 
-class IGameObject;
 class CAgentManager;
 class CMemberOrder;
 
@@ -18,7 +17,7 @@ class CAgentExplosiveManager
 {
 public:
     using EXPLOSIVES = xr_vector<CDangerExplosive>;
-    using TO_BE_DESTROYED = xr_vector<u16>;
+    using TO_BE_DESTROYED = xr_vector<ObjectHandle>;
 
 private:
     CAgentManager* m_object;
@@ -32,7 +31,6 @@ protected:
 
 public:
     IC CAgentExplosiveManager(CAgentManager* object);
-    void remove_links(IGameObject* object);
     void register_explosive(const CExplosive* explosive, const CGameObject* game_object);
     void react_on_explosives();
     void update();

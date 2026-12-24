@@ -41,11 +41,7 @@ void accumulate_backend_stats(CBackend::_stats& destination, const CBackend::_st
     destination.compute.groups_x += source.compute.groups_x;
     destination.compute.groups_y += source.compute.groups_y;
     destination.compute.groups_z += source.compute.groups_z;
-    destination.vs += source.vs;
-    destination.ps += source.ps;
-    destination.gs += source.gs;
-    destination.hs += source.hs;
-    destination.ds += source.ds;
+    destination.programs += source.programs;
     destination.cs += source.cs;
     destination.pp += source.pp;
     destination.decl += source.decl;
@@ -292,15 +288,19 @@ void CRenderBase::Clear()
 void CRenderBase::End()
 {
     UIRenderImpl.Flush();
-    get_imm_context().cmd_list.OnFrameEnd();
-
-    // we're done with rendering
-    cleanup_contexts();
-
     {
         CGpuTimerScope gpu_present_prep(CGpuTimers::PresentPrep);
+        gvk::Texture2D* preview = HW.BackgroundPreviewDue() ? RImplementation.Target->sdr_picture()->pSurface : nullptr;
+        RImplementation.Target->phase_output();
+        get_imm_context().cmd_list.OnFrameEnd();
+
+        // we're done with rendering
+        cleanup_contexts();
+
         // the game's frame under the pause menu ($user$game_frame), as it is about to be shown
         da_menu_frame_capture();
+        if (preview)
+            HW.TakeBackgroundPreview(preview);
         // A frame nothing prepared (menu, loading screen) is shown without a generated one.
         da_framegen_present();
     }
@@ -328,6 +328,8 @@ bool CRenderBase::OwnFrameLimit(u32 /*fpsLimit*/)
 }
 
 u32 CRenderBase::VsyncFrameLimit() const { return da_streamline_vsync_limit(); }
+
+void CRenderBase::OnDisplayChanged() { HW.OnDisplayChanged(); }
 
 void CRenderBase::ResourcesDestroyNecessaryTextures()
 {
@@ -433,8 +435,7 @@ void CRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("- Groups:     %d/%d/%d", rcstats.compute.groups_x, rcstats.compute.groups_y, rcstats.compute.groups_z);
     font.OutNext("S/T/C:        %d/%d/%d", rcstats.states, rcstats.textures, rcstats.constants);
     font.OutNext("RT/ZB/PP:     %d/%d/%d", rcstats.target_rt, rcstats.target_zb, rcstats.pp);
-    font.OutNext("PS/VS/GS:     %d/%d/%d", rcstats.ps, rcstats.vs, rcstats.gs);
-    font.OutNext("HS/DS/CS:     %d/%d/%d", rcstats.hs, rcstats.ds, rcstats.cs);
+    font.OutNext("Programs/CS:  %d/%d", rcstats.programs, rcstats.cs);
     font.OutNext("DECL/VB/IB:   %d/%d/%d", rcstats.decl, rcstats.vb, rcstats.ib);
     font.OutNext("XForms:       %d", rcstats.xforms);
     font.OutNext("Static:       %3.1f/%d", rcstats.r.s_static.verts / 1024.f, rcstats.r.s_static.dips);

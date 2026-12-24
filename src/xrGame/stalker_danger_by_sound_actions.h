@@ -11,38 +11,6 @@
 #include "stalker_combat_actions.h"
 
 //////////////////////////////////////////////////////////////////////////
-// CStalkerActionDangerBySoundListenTo
-//////////////////////////////////////////////////////////////////////////
-
-class CStalkerActionDangerBySoundListenTo : public CStalkerActionCombatBase
-{
-protected:
-    using inherited = CStalkerActionCombatBase;
-
-public:
-    CStalkerActionDangerBySoundListenTo(CAI_Stalker* object, LPCSTR action_name = "");
-    void initialize() override;
-    void execute() override;
-    void finalize() override;
-};
-
-//////////////////////////////////////////////////////////////////////////
-// CStalkerActionDangerBySoundCheck
-//////////////////////////////////////////////////////////////////////////
-
-class CStalkerActionDangerBySoundCheck : public CStalkerActionCombatBase
-{
-protected:
-    using inherited = CStalkerActionCombatBase;
-
-public:
-    CStalkerActionDangerBySoundCheck(CAI_Stalker* object, LPCSTR action_name = "");
-    void initialize() override;
-    void execute() override;
-    void finalize() override;
-};
-
-//////////////////////////////////////////////////////////////////////////
 // CStalkerActionDangerBySoundTakeCover
 //////////////////////////////////////////////////////////////////////////
 
@@ -53,38 +21,6 @@ protected:
 
 public:
     CStalkerActionDangerBySoundTakeCover(CAI_Stalker* object, LPCSTR action_name = "");
-    void initialize() override;
-    void execute() override;
-    void finalize() override;
-};
-
-//////////////////////////////////////////////////////////////////////////
-// CStalkerActionDangerBySoundLookOut
-//////////////////////////////////////////////////////////////////////////
-
-class CStalkerActionDangerBySoundLookOut : public CStalkerActionCombatBase
-{
-protected:
-    using inherited = CStalkerActionCombatBase;
-
-public:
-    CStalkerActionDangerBySoundLookOut(CAI_Stalker* object, LPCSTR action_name = "");
-    void initialize() override;
-    void execute() override;
-    void finalize() override;
-};
-
-//////////////////////////////////////////////////////////////////////////
-// CStalkerActionDangerBySoundLookAround
-//////////////////////////////////////////////////////////////////////////
-
-class CStalkerActionDangerBySoundLookAround : public CStalkerActionCombatBase
-{
-protected:
-    using inherited = CStalkerActionCombatBase;
-
-public:
-    CStalkerActionDangerBySoundLookAround(CAI_Stalker* object, LPCSTR action_name = "");
     void initialize() override;
     void execute() override;
     void finalize() override;

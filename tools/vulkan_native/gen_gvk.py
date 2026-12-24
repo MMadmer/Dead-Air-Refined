@@ -625,6 +625,7 @@ INTERFACES = [
     ("GeometryShader", "DeviceChild", [], [], []),
     ("PixelShader", "DeviceChild", [], [], []),
     ("ComputeShader", "DeviceChild", [], [], []),
+    ("Program", "DeviceChild", [], [], []),
     ("Asynchronous", "DeviceChild", [], [], []),
     ("Query", "Asynchronous", ["ID3D11Query"], ["GetDesc"], []),
     ("CommandList", "DeviceChild", [], [], []),
@@ -633,21 +634,33 @@ INTERFACES = [
       "// passes the account of a hanging card names. A name lives as long as the program.",
       "virtual void BeginEvent(const char* name) = 0;", "virtual void EndEvent() = 0;"]),
     ("Context", "DeviceChild", ["ID3D11DeviceContext", "ID3D11DeviceContext1"],
-     ["VSSetConstantBuffers", "PSSetShaderResources", "PSSetShader", "PSSetSamplers", "VSSetShader", "DrawIndexed", "Draw",
-      "Map", "Unmap", "PSSetConstantBuffers", "IASetInputLayout", "IASetVertexBuffers", "IASetIndexBuffer",
-      "DrawIndexedInstanced", "GSSetConstantBuffers", "GSSetShader", "IASetPrimitiveTopology", "VSSetShaderResources",
-      "VSSetSamplers", "Begin", "End", "GetData", "GSSetShaderResources", "GSSetSamplers", "OMSetRenderTargets",
-      "OMSetBlendState", "OMSetDepthStencilState", "Dispatch", "DispatchIndirect", "RSSetState", "RSSetViewports",
-      "RSSetScissorRects", "CopySubresourceRegion", "CopyResource", "UpdateSubresource", "ClearRenderTargetView",
-      "ClearUnorderedAccessViewUint", "ClearUnorderedAccessViewFloat", "ClearDepthStencilView", "ResolveSubresource",
-      "ExecuteCommandList", "HSSetShaderResources", "HSSetShader", "HSSetSamplers", "HSSetConstantBuffers",
-      "DSSetShaderResources", "DSSetShader", "DSSetSamplers", "DSSetConstantBuffers", "CSSetShaderResources",
-      "CSSetUnorderedAccessViews", "CSSetShader", "CSSetSamplers", "CSSetConstantBuffers", "VSGetConstantBuffers",
-      "PSGetShaderResources", "PSGetShader", "PSGetSamplers", "VSGetShader", "IAGetInputLayout", "IAGetVertexBuffers",
-      "IAGetIndexBuffer", "GSGetShader", "IAGetPrimitiveTopology", "OMGetBlendState", "OMGetDepthStencilState",
-      "RSGetState", "RSGetViewports", "RSGetScissorRects", "HSGetShader", "DSGetShader", "ClearState", "Flush",
-      "GetType", "FinishCommandList"],
-     ["// The context's debug events (no reference is added; null when the context has none).",
+     ["DrawIndexed", "Draw", "Map", "Unmap",
+      "IASetInputLayout", "IASetVertexBuffers", "IASetIndexBuffer", "DrawIndexedInstanced",
+      "IASetPrimitiveTopology", "Begin", "End", "GetData", "OMSetBlendState", "OMSetDepthStencilState", "Dispatch",
+      "DispatchIndirect", "RSSetState", "RSSetViewports", "RSSetScissorRects", "CopySubresourceRegion", "CopyResource",
+      "UpdateSubresource", "ClearUnorderedAccessViewUint", "ClearUnorderedAccessViewFloat", "ResolveSubresource",
+      "ExecuteCommandList", "CSSetUnorderedAccessViews", "ClearState",
+      "Flush", "GetType", "FinishCommandList"],
+     ["// The frame whose memory the work recorded from here on uses. It moves at a present; in a long run without one, in this",
+      "// call and in the ones that upload data (WriteConstants does not move it).",
+      "virtual UINT64 Frame() = 0;",
+      "// Copies `bytes` of data into the frame's memory. False when there is none.",
+      "virtual bool WriteConstants(const void* data, UINT bytes, gvk::Constants& constants) = 0;",
+      "virtual void SetConstants(const gvk::ConstantBinding* bindings, UINT count) = 0;",
+      "// A view stays in its slot until another takes it. A draw or a dispatch that writes the resource itself reads it as null.",
+      "virtual void SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views) = 0;",
+      "virtual void SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers) = 0;",
+      "// The shaders of the draws that follow; null takes them away.",
+      "virtual void SetProgram(gvk::Program* program) = 0;",
+      "virtual void CSSetShader(gvk::ComputeShader* pComputeShader) = 0;",
+      "// Ends the open pass and makes `desc` the attachments of the draws that follow.",
+      "virtual void BeginPass(const gvk::PassDesc& desc) = 0;",
+      "// Ends the open pass: its clears are carried out and its attachments unbound, so they can be read.",
+      "virtual void EndPass() = 0;",
+      "// Clears a view at once; a view that is an attachment of the open pass is cleared in its pass.",
+      "virtual void ClearView(gvk::RenderTargetView* pRenderTargetView, const FLOAT ColorRGBA[4]) = 0;",
+      "virtual void ClearView(gvk::DepthStencilView* pDepthStencilView, UINT ClearFlags, FLOAT Depth, UINT8 Stencil) = 0;",
+      "// The context's debug events (no reference is added; null when the context has none).",
       "virtual UserDefinedAnnotation* Annotation() = 0;"]),
     ("Device", "Object", ["ID3D11Device"],
      ["CreateBuffer", "CreateTexture1D", "CreateTexture2D", "CreateTexture3D", "CreateShaderResourceView",
@@ -655,7 +668,9 @@ INTERFACES = [
       "CreateVertexShader", "CreateGeometryShader", "CreatePixelShader", "CreateHullShader", "CreateDomainShader",
       "CreateComputeShader", "CreateBlendState", "CreateDepthStencilState", "CreateRasterizerState",
       "CreateSamplerState", "CreateQuery", "CreateDeferredContext", "CheckFormatSupport", "CheckFeatureSupport",
-      "GetDeviceRemovedReason"], []),
+      "GetDeviceRemovedReason"],
+     ["// The program holds its shaders. Refused without a vertex shader.",
+      "virtual HRESULT CreateProgram(const gvk::ProgramDesc& desc, gvk::Program** program) = 0;"]),
     ("SwapChain", "Object", ["IDXGISwapChain", "IDXGISwapChain1"],
      ["Present", "GetDesc", "ResizeBuffers", "ResizeTarget",
       "GetDesc1"],
@@ -663,9 +678,8 @@ INTERFACES = [
       "virtual HRESULT GetBuffer(UINT Buffer, gvk::Texture2D** ppSurface) = 0;"]),
 ]
 # Interfaces the renderer names in signatures without calling a method of theirs.
-OPAQUE = ["ClassLinkage", "ClassInstance", "Output"]
-SDK_INTERFACE_NAMES = {"ID3D11ClassLinkage": "ClassLinkage", "ID3D11ClassInstance": "ClassInstance",
-                       "IDXGIOutput": "Output", "IDXGISurface": "Texture2D"}
+OPAQUE = ["ClassLinkage", "Output"]
+SDK_INTERFACE_NAMES = {"ID3D11ClassLinkage": "ClassLinkage", "IDXGIOutput": "Output", "IDXGISurface": "Texture2D"}
 
 
 def interface_name(sdk_name):
@@ -703,7 +717,8 @@ def write_interfaces(model):
 
     lines = HEADER + ["//", "// The object interfaces of the core: each with the methods the renderer calls.",
                       "// Written by tools/vulkan_native/gen_gvk.py; signatures and orders are the Windows SDK's.",
-                      "#pragma once", "", '#include "gvk_vertex.h"', "", "namespace gvk", "{"]
+                      "#pragma once", "", '#include "gvk_constants.h"', '#include "gvk_vertex.h"', "",
+                      "namespace gvk", "{"]
     lines += ["class %s;" % name for name, *_ in INTERFACES] + ["class %s;" % n for n in OPAQUE] + [""]
     lines += ["// The root of the core's objects: a count of references kept in the object; the last Release destroys it.",
               "class Object", "{", "public:", "    virtual ULONG AddRef() = 0;", "    virtual ULONG Release() = 0;", "",

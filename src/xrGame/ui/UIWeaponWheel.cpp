@@ -142,7 +142,7 @@ void CUIWeaponWheel::Fill()
     {
         CInventoryItem* item = ItemOf(*actor, s_places[i]);
         CUICellItem*& cell = m_cell[i];
-        if ((cell ? cell->m_pData : nullptr) == item)
+        if (cell ? item && cell->item() == item : !item)
             continue;
         if (cell)
             DetachChild(cell);

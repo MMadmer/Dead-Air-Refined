@@ -44,6 +44,15 @@
 	<string id="ui_mm_da_low_latency">
 		<text>Снижение задержки</text>
 	</string>
+	<string id="ui_mm_da_hdr">
+		<text>Вывод HDR</text>
+	</string>
+	<string id="ui_mm_da_hdr_paper_white">
+		<text>Яркость белого в HDR</text>
+	</string>
+	<string id="ui_mm_da_hdr_peak">
+		<text>Пиковая яркость HDR</text>
+	</string>
 	<string id="ui_mm_da_upscale_sharpness">
 		<text>Резкость FSR/DLSS</text>
 	</string>
@@ -241,6 +250,30 @@
 	</string>
 	<string id="st_da_x64_video_hint_low_latency_unsupported">
 		<text>Видеокарта или её драйвер не поддерживают снижение задержки.</text>
+	</string>
+	<string id="st_opt_st_hdr_off">
+		<text>Выключен</text>
+	</string>
+	<string id="st_opt_st_hdr_hdr10">
+		<text>HDR10</text>
+	</string>
+	<string id="st_opt_st_hdr_scrgb">
+		<text>scRGB</text>
+	</string>
+	<string id="st_da_x64_video_hint_hdr">
+		<text>Расширенный динамический диапазон для монитора в режиме HDR: солнце, огонь и блики ярче белого. HDR10 подходит большинству мониторов, scRGB передаёт изображение в Windows без потери точности. С генерацией кадров NVIDIA DLSS всегда используется HDR10. Снимки экрана остаются в обычном диапазоне.</text>
+	</string>
+	<string id="st_da_x64_video_hint_hdr_unsupported">
+		<text>Монитор не в режиме HDR. Если он поддерживает HDR, включите его в Windows (Параметры - Система - Дисплей).</text>
+	</string>
+	<string id="st_da_x64_video_hint_hdr_paper_white">
+		<text>Яркость интерфейса и обычного белого в изображении, в нитах. 0: как Windows показывает обычное изображение.</text>
+	</string>
+	<string id="st_da_x64_video_hint_hdr_peak">
+		<text>Самый яркий свет в изображении, в нитах: пиковая яркость монитора. 0: по данным монитора.</text>
+	</string>
+	<string id="st_da_x64_video_hint_hdr_level_off">
+		<text>Действует, когда включён вывод HDR.</text>
 	</string>
 	<string id="st_da_x64_video_hint_preset">
 		<text>Качество графики целиком: дальности прорисовки и теней, трава, отражения и эффекты. Сглаживание выбирается отдельно. Чем выше, тем тяжелее для видеокарты. Два старших пресета затеняют ровные и тёмные участки в пониженном разрешении.</text>

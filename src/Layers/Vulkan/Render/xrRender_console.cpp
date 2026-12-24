@@ -391,7 +391,7 @@ int ps_r__grass_shadow_dist = 40;
 // raises it on low tiers (fewer shaded foliage pixels).
 int ps_r__aref_quality = 128;
 // SMAA 1x in the FXAA slot of phase_combine (see phase_smaa): morphological AA over the
-// tonemapped LDR frame, three fullscreen passes + two RGBA8 targets. Follows r__aa; the
+// scene's linear frame, three fullscreen passes + two RGBA8 targets. Follows r__aa; the
 // console command overrides for the session only and supersedes r2_fxaa while on.
 int ps_r__smaa = 0;
 // Temporal AA on top of SMAA (phase_taa): a jittered projection resolved against the history,
@@ -489,6 +489,17 @@ const xr_token qframegen_token[] =
     { "st_fg_dlss_x6", 6 },
     { nullptr, 0 }
 };
+// The display's output (Backend/DisplayOutput.h).
+u32 ps_r__hdr_output = 0;
+const xr_token qhdr_output_token[] =
+{
+    { "st_hdr_off", 0 },
+    { "st_hdr_hdr10", 1 },
+    { "st_hdr_scrgb", 2 },
+    { nullptr, 0 }
+};
+float ps_r__hdr_paper_white = 0.f;
+float ps_r__hdr_peak = 0.f;
 // The low latency mode (da_low_latency.cpp).
 u32 ps_r__low_latency = 1;
 const xr_token qlow_latency_token[] =
@@ -695,9 +706,6 @@ float ps_r__ssaHZBvsTEX = 96.f; // RO
 int ps_r__tf_Anisotropic = 16;
 float ps_r__tf_Mipbias = 0.0f;
 
-// Read by nothing: a level's own models always go with it (ModelPool.h). The command stays for the configs that have it.
-int ps_r__clear_models_on_unload = 1;
-
 // The r1_ settings. r1_dlights_clip, r1_glows_per_frame and r1_dynamic_lights are written by the presets and read by
 // nothing.
 Flags32 ps_r1_flags = {R1FLAG_DLIGHTS};
@@ -903,21 +911,6 @@ public:
 };
 #endif
 
-class CCC_ClearModelsOnUnload final : public CCC_Integer
-{
-public:
-    CCC_ClearModelsOnUnload(pcstr name, int* target, int minimum, int maximum)
-        : CCC_Integer(name, target, minimum, maximum)
-    {
-    }
-
-    void Execute(pcstr args) override
-    {
-        CCC_Integer::Execute(args);
-        *value = 1;
-    }
-};
-
 // Runtime-only experiment control: never persisted, so the parity default survives restarts.
 class CCC_RuntimeInteger final : public CCC_Integer
 {
@@ -1029,13 +1022,13 @@ public:
         // snprintf: a status that grew past TStatus is cut and reported once, never a crash.
         const int length = std::snprintf(S, sizeof(TStatus),
             "dlss=%d;dlssg=%d;dlssg_max=%u;dlssg_next=%d;fsr=%d;fsrfg=%d;xess=%d;hags=%d;lowlat=%u;rt=%d;rt_tier=%u;"
-            "vrs_tier=%u;vrs_tile=%u;vrs=%d;sm=%u;wave=%u;fp16=%d;acq=%d;dxc=%d",
+            "vrs_tier=%u;vrs_tile=%u;vrs=%d;sm=%u;wave=%u;fp16=%d;acq=%d;dxc=%d;hdr=%d",
             caps.dlss ? 1 : 0, caps.dlssg ? 1 : 0, caps.dlssg_max,
             caps.dlssg_next ? 1 : 0, caps.fsr ? 1 : 0,
             caps.fsrfg ? 1 : 0, caps.xess ? 1 : 0, caps.hags ? 1 : 0, caps.lowlat,
             caps.rt ? 1 : 0, caps.rt_tier, caps.vrs_tier, caps.vrs_tile,
             caps.vrs ? 1 : 0, caps.sm, caps.wave, caps.fp16 ? 1 : 0,
-            caps.acq ? 1 : 0, caps.dxc ? 1 : 0);
+            caps.acq ? 1 : 0, caps.dxc ? 1 : 0, HW.WindowDisplay().hdr ? 1 : 0);
         static bool reported = false;
         if (length >= int(sizeof(TStatus)) && !reported)
         {
@@ -1968,7 +1961,7 @@ void xrRender_initconsole()
     CMD2(CCC_tf_MipBias, "r1_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
     CMD2(CCC_tf_MipBias, "r2_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
 
-    CMD4(CCC_ClearModelsOnUnload, "r__clear_models_on_unload", &ps_r__clear_models_on_unload, 0, 1);
+    CMD1(CCC_Retired, "r__clear_models_on_unload");
     CMD4(CCC_RuntimeInteger, "r__light_shadow_budget", &ps_r__light_shadow_budget, 0, 64);
     CMD4(CCC_RuntimeInteger, "r__light_shadow_cache", &ps_r__light_shadow_cache, 0, 2); // QA: 2 logs the faces' modes
     CMD4(CCC_RuntimeInteger, "r__gtao_slices", &ps_r__gtao_slices, 1, 4);
@@ -2214,6 +2207,9 @@ void xrRender_initconsole()
     }
     CMD3(CCC_Token, "r__dlss_model", &ps_r__dlss_model, qdlss_model_token);
     CMD3(CCC_Token, "r__framegen", &ps_r__framegen, qframegen_token);
+    CMD3(CCC_Token, "r__hdr_output", &ps_r__hdr_output, qhdr_output_token);
+    CMD4(CCC_Float, "r__hdr_paper_white", &ps_r__hdr_paper_white, 0.f, 500.f);
+    CMD4(CCC_Float, "r__hdr_peak", &ps_r__hdr_peak, 0.f, 4000.f);
     CMD3(CCC_Token, "r__low_latency", &ps_r__low_latency, qlow_latency_token);
     CMD4(CCC_Float, "r__upscale_sharpness", &ps_r__upscale_sharpness, 0.f, 1.f);
     CMD1(CCC_RenderCaps, "r__caps");

@@ -12,6 +12,7 @@
 #include "da_shells.h"
 #include "debris.h"
 #include "level_air.h"
+#include "level_surfaces.h"
 #include "save_extension_chunk_ids.h"
 #include "xrEngine/VoxelTerrainEdits.h"
 #include "xrPhysics/IPHWorld.h"
@@ -91,7 +92,7 @@ void OnLevelLoaded()
     // The save's own chunks hold the edits of every other level.
     for (auto& [name, level] : s_saved)
         level.edits = {};
-    Nav::Process(flt_max);
+    Nav::Finish();
 }
 
 void OnLevelUnload()
@@ -106,6 +107,7 @@ void OnChanged(const Fbox& box)
     const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
     Nav::Queue(box, s_loading);
     LevelAir::changed(box);
+    LevelSurfaces::changed(box);
     if (s_loading)
         return;
     GEnv.Render->remove_static_wallmarks(box);

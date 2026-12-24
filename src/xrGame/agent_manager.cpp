@@ -57,17 +57,6 @@ void CAgentManager::remove_components()
     xr_delete(m_brain);
 }
 
-void CAgentManager::remove_links(IGameObject* object)
-{
-    corpse().remove_links(object);
-    enemy().remove_links(object);
-    explosive().remove_links(object);
-    location().remove_links(object);
-    member().remove_links(object);
-    memory().remove_links(object);
-    brain().remove_links(object);
-}
-
 void CAgentManager::update_impl()
 {
     VERIFY(!member().members().empty());

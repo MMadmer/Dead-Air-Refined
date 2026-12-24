@@ -10,7 +10,7 @@
 #include <array>
 
 class CActor;
-class CZoneList;
+class ZonesInReach;
 
 // The hazards round the actor as his instruments tell them: how strong each influence is where he stands, whether his
 // protection holds, and the clicks of the detectors. The interface shows it, the danger's sound and scripts read it.
@@ -50,7 +50,7 @@ public:
 private:
     using Powers = std::array<float, ALife::infl_max_count>;
 
-    std::unique_ptr<CZoneList> m_zones;
+    std::unique_ptr<ZonesInReach> m_zones;
     Powers m_reach{}; // metres from a zone's edge
     float m_farthest_reach{};
     std::array<float, SHOWN> m_threshold{};

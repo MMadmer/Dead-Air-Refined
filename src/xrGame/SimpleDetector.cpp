@@ -5,74 +5,18 @@
 #include "xrEngine/LightAnimLibrary.h"
 #include "player_hud.h"
 
-CSimpleDetector::CSimpleDetector() { m_artefacts.m_af_rank = 1; }
-CSimpleDetector::~CSimpleDetector() {}
 void CSimpleDetector::CreateUI()
 {
-    R_ASSERT(!m_ui);
-    m_ui = xr_new<CUIArtefactDetectorSimple>();
+    m_ui.reset(xr_new<CUIArtefactDetectorSimple>());
     ui().construct(this);
 }
 
-CUIArtefactDetectorSimple& CSimpleDetector::ui() { return *((CUIArtefactDetectorSimple*)m_ui); }
+CUIArtefactDetectorSimple& CSimpleDetector::ui() { return static_cast<CUIArtefactDetectorSimple&>(*m_ui); }
+
 void CSimpleDetector::UpdateAf()
 {
-    if (m_artefacts.m_ItemInfos.size() == 0)
-        return;
-
-    CAfList::ItemsMapIt it_b = m_artefacts.m_ItemInfos.begin();
-    CAfList::ItemsMapIt it_e = m_artefacts.m_ItemInfos.end();
-    CAfList::ItemsMapIt it = it_b;
-    float min_dist = flt_max;
-
-    Fvector detector_pos = Position();
-
-    for (; it_b != it_e; ++it_b) // only nearest
-    {
-        CArtefact* pAf = it_b->first;
-        if (pAf->H_Parent())
-            continue;
-
-        float d = detector_pos.distance_to(pAf->Position());
-        if (d < min_dist)
-        {
-            min_dist = d;
-            it = it_b;
-        }
-        if (pAf->CanBeInvisible())
-        {
-            if (d < m_fAfVisRadius)
-                pAf->SwitchVisibility(true);
-        }
-    }
-
-    ITEM_INFO& af_info = it->second;
-
-    ITEM_TYPE* item_type = af_info.curr_ref;
-
-    float dist = min_dist;
-
-    float fRelPow = (dist / m_fAfDetectRadius);
-    clamp(fRelPow, 0.f, 1.f);
-
-    //определить текущую частоту срабатывания сигнала
-    af_info.cur_period = item_type->freq.x + (item_type->freq.y - item_type->freq.x) * (fRelPow * fRelPow);
-
-    float min_snd_freq = 0.9f;
-    float max_snd_freq = 1.4f;
-
-    float snd_freq = min_snd_freq + (max_snd_freq - min_snd_freq) * (1.0f - fRelPow);
-
-    if (af_info.snd_time > af_info.cur_period)
-    {
-        af_info.snd_time = 0;
-        HUD_SOUND_ITEM::PlaySound(item_type->detect_snds, Fvector().set(0, 0, 0), this, true, false);
-        ui().Flash(true, fRelPow);
-        if (item_type->detect_snds.m_activeSnd)
-            item_type->detect_snds.m_activeSnd->snd.set_frequency(snd_freq);
-    }
-    else
-        af_info.snd_time += Device.fTimeDelta;
+    if (const NearestArtefact nearest = ListenForArtefacts(); nearest.signalled)
+        ui().Flash(true, nearest.share);
 }
 
 void CUIArtefactDetectorSimple::construct(CSimpleDetector* p)

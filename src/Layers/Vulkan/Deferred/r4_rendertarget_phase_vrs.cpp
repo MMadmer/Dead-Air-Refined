@@ -117,9 +117,8 @@ DaVrsTargets* da_vrs_state()
     return target ? target->m_da_vrs : nullptr;
 }
 
-// Neither the depth nor the frame may stay bound for output while a compute pass reads it. The
-// backend's cache records the unbinding, the context's pass ends now (a pending change would only
-// reach it at the next draw).
+// The pass before ends here: what follows is compute work. The backend's cache records it, the
+// context's pass ends now (a pending change would only reach it at the next draw).
 void da_vrs_unbind_targets(CBackend& cmd_list)
 {
     for (u32 i = 0; i < 4; ++i)
@@ -139,11 +138,7 @@ void da_vrs_point_alias(DaVrsTargets& s, gvk::Texture2D* surface)
 void da_vrs_compute(CBackend& cmd_list, ref_shader& shader, gvk::UnorderedAccessView* u0,
     gvk::UnorderedAccessView* u1, u32 groups_x, u32 groups_y, const std::function<void()>& constants)
 {
-    SPass& P = *shader->E[0]->passes[0];
-    cmd_list.set_States(P.state);
-    cmd_list.set_CS(P.cs);
-    cmd_list.set_Constants(P.constants);
-    cmd_list.set_Textures(P.T);
+    cmd_list.set_Shader(shader);
     constants();
     auto* ctx = HW.get_context(cmd_list.context_id);
     gvk::UnorderedAccessView* uavs[2] = {u0, u1};
@@ -152,7 +147,6 @@ void da_vrs_compute(CBackend& cmd_list, ref_shader& shader, gvk::UnorderedAccess
     cmd_list.Compute(groups_x, groups_y, 1);
     gvk::UnorderedAccessView* none[2] = {};
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
-    cmd_list.clear_CS_resources();
 }
 
 // The mode this frame runs at, before the history check: r__vrs_force as aggressive, an aggressive
@@ -167,8 +161,6 @@ int da_vrs_effective_mode()
         mode = 1;
     return mode;
 }
-
-bool da_vrs_menu_pp() { return g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query(); }
 
 void da_vrs_print_stats(DaVrsTargets& s, gvk::Context* ctx, u32 slot)
 {
@@ -401,31 +393,25 @@ void da_vrs_rate_pass(CBackend& cmd_list)
     DaVrsTargets* s = da_vrs_state();
     if (!s)
         return;
-    int mode = 0;
-    gvk::Texture2D* image = nullptr;
-    if (!da_vrs_menu_pp())
+    int mode = da_vrs_effective_mode();
+    if (mode != s->logged_mode)
     {
-        mode = da_vrs_effective_mode();
-        if (mode != s->logged_mode)
-        {
-            Msg("* [vrs] mode %d (preset %d, override %d, force %d)", mode, ps_r__vrs, ps_r__vrs_override, ps_r__vrs_force);
-            s->logged_mode = mode;
-        }
-        // Targets of another render size than the frame's (a size change the targets have not
-        // followed yet) must not reach a pass: the frame shades 1x1 until they are recreated.
-        if (mode && (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight))
-        {
-            if (!s->size_logged)
-            {
-                Msg("~ [vrs] render size %ux%u, targets %ux%u: off until they are recreated", Device.dwRenderWidth,
-                    Device.dwRenderHeight, s->width, s->height);
-                s->size_logged = true;
-            }
-            mode = 0;
-        }
-        if (mode)
-            image = da_vrs_build_image(*s, cmd_list, mode);
+        Msg("* [vrs] mode %d (preset %d, override %d, force %d)", mode, ps_r__vrs, ps_r__vrs_override, ps_r__vrs_force);
+        s->logged_mode = mode;
     }
+    // Targets of another render size than the frame's (a size change the targets have not
+    // followed yet) must not reach a pass: the frame shades 1x1 until they are recreated.
+    if (mode && (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight))
+    {
+        if (!s->size_logged)
+        {
+            Msg("~ [vrs] render size %ux%u, targets %ux%u: off until they are recreated", Device.dwRenderWidth,
+                Device.dwRenderHeight, s->width, s->height);
+            s->size_logged = true;
+        }
+        mode = 0;
+    }
+    gvk::Texture2D* image = mode ? da_vrs_build_image(*s, cmd_list, mode) : nullptr;
     s->frame_mode = mode;
     s->frame_image = image;
     s->state_frame.store(Device.dwFrame, std::memory_order_release);
@@ -436,7 +422,7 @@ namespace
 void da_vrs_luma(CBackend& cmd_list, bool upscaled)
 {
     DaVrsTargets* s = da_vrs_state();
-    if (!s || da_upscaler_active() != upscaled || da_vrs_menu_pp() || !da_vrs_effective_mode())
+    if (!s || da_upscaler_active() != upscaled || !da_vrs_effective_mode())
         return;
     if (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight)
         return;
@@ -467,7 +453,7 @@ void da_vrs_debug_pass(CBackend& cmd_list)
         return;
     DaVrsTargets* s = da_vrs_state();
     gvk::Texture2D* image = da_vrs_frame_image();
-    if (!s || !s->s_debug || !image || da_vrs_menu_pp())
+    if (!s || !s->s_debug || !image)
         return;
     PIX_EVENT(phase_vrs_debug);
     // The frame's rates; the next rate pass reads the same image as its previous one.

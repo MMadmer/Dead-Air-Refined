@@ -1,7 +1,9 @@
 #include "StdAfx.h"
 #include "ai/monsters/burer/burer_state_attack_shield.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/burer/burer.h"
+#include "ai/monsters/parts/shield.h"
+
+CStateBurerShield::CStateBurerShield(CBaseMonster* monster) : inherited(monster), m_shield(monster->part<Shield>()) {}
 
 void CStateBurerShield::initialize()
 {
@@ -20,18 +22,18 @@ void CStateBurerShield::execute()
     if (!m_started) // && xr_current_time() > m_last_shield_started + TTime(m_shield_start_anim_length_sec*1000) )
     {
         m_started = true;
-        object->ActivateShield();
+        m_shield->set(true);
     }
 
-    if (m_started && object->m_shield_keep_particle && xr_current_time() > m_next_particle_allowed)
+    if (m_started && m_shield->numbers().glow && xr_current_time() > m_next_particle_allowed)
     {
         object->CParticlesPlayer::StartParticles(
-            object->m_shield_keep_particle, Fvector().set(0, 1, 0), object->ID(), -1, true);
+            m_shield->numbers().glow, Fvector().set(0, 1, 0), object->ID(), -1, true);
 
-        m_next_particle_allowed = xr_current_time() + object->m_shield_keep_particle_period;
+        m_next_particle_allowed = xr_current_time() + m_shield->numbers().glow_period;
     }
 
-    object->face_enemy();
+    face_enemy();
     object->set_action(ACT_STAND_IDLE);
 
     object->anim().set_override_animation(m_started ? eAnimShieldContinue : eAnimShieldStart);
@@ -40,20 +42,22 @@ void CStateBurerShield::execute()
 void CStateBurerShield::finalize()
 {
     inherited::finalize();
-    object->DeactivateShield();
+    m_shield->set(false);
     object->set_script_capture(true);
 }
 
 void CStateBurerShield::critical_finalize()
 {
     inherited::critical_finalize();
-    object->DeactivateShield();
+    m_shield->set(false);
     object->set_script_capture(false);
 }
 
 bool CStateBurerShield::check_start_conditions()
 {
-    if (xr_current_time() < m_last_shield_started + object->m_shield_time + object->m_shield_cooldown)
+    if (!m_shield)
+        return false;
+    if (xr_current_time() < m_last_shield_started + m_shield->numbers().lasts + m_shield->numbers().rest)
         return false;
 
     if (!object->EnemyMan.enemy_see_me_now())
@@ -64,8 +68,8 @@ bool CStateBurerShield::check_start_conditions()
 
 bool CStateBurerShield::check_completion()
 {
-    if (xr_current_time() > m_last_shield_started + object->m_shield_time)
+    if (xr_current_time() > m_last_shield_started + m_shield->numbers().lasts)
         return true;
 
-    return object->CanDeactivateShieldEarly();
+    return m_shield->is_needless();
 }

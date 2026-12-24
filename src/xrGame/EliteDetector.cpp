@@ -7,40 +7,29 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "ui/ArtefactDetectorUI.h"
 
-constexpr cpcstr AF_SIGN = "af_sign";
+static const shared_str& artefact_sign()
+{
+    static const shared_str sign = "af_sign";
+    return sign;
+}
 
-CEliteDetector::CEliteDetector() { m_artefacts.m_af_rank = 3; }
-CEliteDetector::~CEliteDetector() {}
 void CEliteDetector::CreateUI()
 {
-    R_ASSERT(!m_ui);
-    m_ui = xr_new<CUIArtefactDetectorElite>();
+    m_ui.reset(xr_new<CUIArtefactDetectorElite>());
     ui().construct(this);
 }
 
-CUIArtefactDetectorElite& CEliteDetector::ui() { return *((CUIArtefactDetectorElite*)m_ui); }
+CUIArtefactDetectorElite& CEliteDetector::ui() { return static_cast<CUIArtefactDetectorElite&>(*m_ui); }
+
+shared_str CEliteDetector::SignOf(const CArtefact&) const { return artefact_sign(); }
+
 void CEliteDetector::UpdateAf()
 {
     ui().Clear();
-    if (m_artefacts.m_ItemInfos.size() == 0)
-        return;
-
-    Fvector detector_pos = Position();
-    for (const auto& itemInfo : m_artefacts.m_ItemInfos)
+    EachArtefact([this](const ArtefactsInReach::Found& found, float)
     {
-        auto pAf = itemInfo.first;
-        if (pAf->H_Parent())
-            continue;
-
-        ui().RegisterItemToDraw(pAf->Position(), AF_SIGN);
-
-        if (pAf->CanBeInvisible())
-        {
-            float d = detector_pos.distance_to(pAf->Position());
-            if (d < m_fAfVisRadius)
-                pAf->SwitchVisibility(true);
-        }
-    }
+        ui().RegisterItemToDraw(found.thing->Position(), SignOf(*found.thing));
+    });
 }
 
 bool CEliteDetector::render_item_3d_ui_query() { return IsWorking(); }
@@ -111,8 +100,8 @@ void CUIArtefactDetectorElite::construct(CEliteDetector* p)
     else
     {
         CUIStatic* S = xr_new<CUIStatic>("Palette");
-        m_palette[AF_SIGN] = S;
-        CUIXmlInit::InitStatic(uiXml, AF_SIGN, 0, S);
+        m_palette[artefact_sign()] = S;
+        CUIXmlInit::InitStatic(uiXml, artefact_sign().c_str(), 0, S);
         S->SetAutoDelete(true);
         m_wrk_area->AttachChild(S);
         S->SetCustomDraw(true);
@@ -170,7 +159,7 @@ void CUIArtefactDetectorElite::Draw()
         Fvector p = (*it).pos;
         Fvector pt3d;
         M.transform_tiny(pt3d, p);
-        float kz = wrk_sz.y / m_parent->m_fAfDetectRadius;
+        float kz = wrk_sz.y / m_parent->Reach();
         pt3d.x *= kz;
         pt3d.z *= kz;
 
@@ -207,63 +196,34 @@ void CUIArtefactDetectorElite::GetUILocatorMatrix(Fmatrix& _m)
 void CUIArtefactDetectorElite::Clear() { m_items_to_draw.clear(); }
 void CUIArtefactDetectorElite::RegisterItemToDraw(const Fvector& p, const shared_str& palette_idx)
 {
-    xr_map<shared_str, CUIStatic*>::iterator it = m_palette.find(palette_idx);
-    if (it == m_palette.end())
-    {
-        Msg("! RegisterItemToDraw. static not found for [%s]", palette_idx.c_str());
-        return;
-    }
-    CUIStatic* S = m_palette[palette_idx];
-    SDrawOneItem itm(S, p);
-    m_items_to_draw.push_back(itm);
+    const auto [sign, unknown] = m_palette.try_emplace(palette_idx, nullptr);
+    if (unknown)
+        Msg("! Detector '%s' has no picture for [%s]", m_parent->cNameSect().c_str(), palette_idx.c_str());
+    if (sign->second)
+        m_items_to_draw.emplace_back(sign->second, p);
 }
 
-CScientificDetector::CScientificDetector() { m_artefacts.m_af_rank = 3; }
-CScientificDetector::~CScientificDetector() { m_zones.destroy(); }
 void CScientificDetector::Load(LPCSTR section)
 {
     inherited::Load(section);
     m_zones.load(section, "zone");
 }
 
-void CScientificDetector::UpfateWork()
+shared_str CScientificDetector::SignOf(const CArtefact& artefact) const { return artefact.cNameSect(); }
+
+void CScientificDetector::UpdateAf()
 {
-    ui().Clear();
-
-    Fvector detector_pos = Position();
-
-    for (const auto& [artefact, _] : m_artefacts.m_ItemInfos)
-    {
-        if (artefact->H_Parent())
-            continue;
-
-        ui().RegisterItemToDraw(artefact->Position(), artefact->cNameSect());
-
-        if (artefact->CanBeInvisible())
-        {
-            float d = detector_pos.distance_to(artefact->Position());
-            if (d < m_fAfVisRadius)
-                artefact->SwitchVisibility(true);
-        }
-    }
-
-    for (const auto& [zone, _] : m_zones.m_ItemInfos)
-    {
-        ui().RegisterItemToDraw(zone->Position(), zone->cNameSect());
-    }
-
-    m_ui->update();
+    inherited::UpdateAf();
+    for (const ZonesInReach::Found& found : m_zones)
+        ui().RegisterItemToDraw(found.thing->Position(), found.thing->cNameSect());
 }
 
 void CScientificDetector::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
 
-    if (!H_Parent())
-        return;
-    Fvector P;
-    P.set(H_Parent()->Position());
-    m_zones.feel_touch_update(P, m_fAfDetectRadius);
+    if (IsWorking())
+        m_zones.look_around(H_Parent()->Position(), Reach());
 }
 
 void CScientificDetector::OnH_B_Independent(bool just_before_destroy)

@@ -116,13 +116,6 @@ struct Answer
     char told[256 * 1024]; // for the log
 };
 
-// The end of the log, which the file lacks as long as the stream has not written it.
-struct LogEnd
-{
-    std::atomic<u64> written; // bytes since the start
-    char bytes[256 * 1024];
-};
-
 struct Block
 {
     std::atomic<u32> context_version; // odd while the context is written
@@ -130,7 +123,7 @@ struct Block
     CrashGpuMemory gpu_memory;
     Places places;
     Content content;
-    LogEnd log;
+    LogEnd log; // the file lacks what the game had no time to write
     u64 session_start; // GetTickCount64
 
     // One question at a time. The answer is there when it has the number of the question.

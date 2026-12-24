@@ -547,11 +547,12 @@ public:
 
     // Models
     IRenderVisual* model_CreateParticles(LPCSTR name) override;
-    IRenderVisual* model_Create(pcstr name, ModelUse use = ModelUse::World) override;
-    Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World) override;
+    IRenderVisual* model_Create(pcstr name, std::span<const shared_str> motions = {}) override;
+    Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, std::span<const shared_str> motions = {}) override;
     void model_Delete(IRenderVisual*& V, bool bDiscard) override;
     void models_Prefetch() override;
     void models_Clear(bool b_complete) override;
+    void OnAssetsChanged() override;
     // Before the renderer is created (a session_report from user.ltx) there are no models.
     size_t models_GetMemoryUsage() override { return Models ? Models->memory_usage() : 0; }
 
@@ -560,6 +561,7 @@ public:
     // Main
     void OnCameraUpdated() override;
     void OnParticlesUpdated() override { Quads.Write(); }
+    float ParticlesReach() const override;
 
     void Calculate() override;
     void Render() override;

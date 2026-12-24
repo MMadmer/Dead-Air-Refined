@@ -326,8 +326,6 @@ void CFluidRenderer::CreateRayDataResources(int width, int height)
 
 void CFluidRenderer::Draw(const CFluidData& FluidData)
 {
-    static shared_str strDiffuseLight("DiffuseLight");
-
     //	We don't need ZB anyway
     RCache.set_ZB(nullptr);
 
@@ -391,7 +389,7 @@ void CFluidRenderer::Draw(const CFluidData& FluidData)
     // Render to the back buffer sampling from the raycast texture that we just created
     //  If and edge was detected at the current pixel we will raycast again to avoid
     //  smoke aliasing artifacts at scene edges
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]);
 
     if (bRenderDaFire)
         RCache.set_Element(m_RendererTechnique[RS_QuadRaycastCopyDaFire]);
@@ -403,7 +401,7 @@ void CFluidRenderer::Draw(const CFluidData& FluidData)
     RImplementation.rmNormal(RCache);
 
     PrepareCBuffer(FluidData, Device.dwRenderWidth, Device.dwRenderHeight);
-    RCache.set_c(strDiffuseLight, LightData.m_vLightIntencity.x, LightData.m_vLightIntencity.y,
+    RCache.set_c("DiffuseLight", LightData.m_vLightIntencity.x, LightData.m_vLightIntencity.y,
         LightData.m_vLightIntencity.z, 1.0f);
     if (bRenderDaFire)
         SetDaFireConstants(VolumeSettings.m_DaFire, LightData);
@@ -500,23 +498,14 @@ bool CFluidRenderer::ComputeScreenRects(const CFluidData& FluidData)
 //	swallows, and the light the fire throws back into its own smoke.
 void CFluidRenderer::SetDaFireConstants(const CFluidData::DaFireParams& p, const FogLighting& light)
 {
-    static shared_str strA("da_fr_a");
-    static shared_str strB("da_fr_b");
-    static shared_str strC("da_fr_c");
-    static shared_str strD("da_fr_d");
-    static shared_str strE("da_fr_e");
-    static shared_str strF("da_fr_f");
-    static shared_str strG("da_fr_g");
-    static shared_str strH("da_fr_h");
-
-    RCache.set_c(strA, p.m_fEmission, p.m_fAbsorb, p.m_fAlbedo, p.m_fEmber);
-    RCache.set_c(strB, p.m_vFireLight.x, p.m_vFireLight.y, p.m_vFireLight.z, p.m_fCoreT);
-    RCache.set_c(strC, p.m_fSmokeGain, p.m_fHotAbsorb, p.m_fTime, p.m_fFade);
-    RCache.set_c(strD, p.m_vSunStep.x, p.m_vSunStep.y, p.m_vSunStep.z, p.m_fShadow);
-    RCache.set_c(strE, p.m_vSunColor.x, p.m_vSunColor.y, p.m_vSunColor.z, p.m_fEmisPow);
-    RCache.set_c(strF, p.m_fEdgeFade, float(m_iRenderTextureWidth), float(m_iRenderTextureHeight), 0.f);
-    RCache.set_c(strG, p.m_fRenderTime, p.m_fCellMetres, p.m_fDetail, p.m_fDetailTile);
-    RCache.set_c(strH, p.m_fCeiling, p.m_fDetailRise, p.m_fSootGlow, p.m_fBurnScale);
+    RCache.set_c("da_fr_a", p.m_fEmission, p.m_fAbsorb, p.m_fAlbedo, p.m_fEmber);
+    RCache.set_c("da_fr_b", p.m_vFireLight.x, p.m_vFireLight.y, p.m_vFireLight.z, p.m_fCoreT);
+    RCache.set_c("da_fr_c", p.m_fSmokeGain, p.m_fHotAbsorb, p.m_fTime, p.m_fFade);
+    RCache.set_c("da_fr_d", p.m_vSunStep.x, p.m_vSunStep.y, p.m_vSunStep.z, p.m_fShadow);
+    RCache.set_c("da_fr_e", p.m_vSunColor.x, p.m_vSunColor.y, p.m_vSunColor.z, p.m_fEmisPow);
+    RCache.set_c("da_fr_f", p.m_fEdgeFade, float(m_iRenderTextureWidth), float(m_iRenderTextureHeight), 0.f);
+    RCache.set_c("da_fr_g", p.m_fRenderTime, p.m_fCellMetres, p.m_fDetail, p.m_fDetailTile);
+    RCache.set_c("da_fr_h", p.m_fCeiling, p.m_fDetailRise, p.m_fSootGlow, p.m_fBurnScale);
     (void)light;
 }
 
@@ -669,21 +658,12 @@ void CFluidRenderer::CalculateLighting(const CFluidData& FluidData, FogLighting&
 
 void CFluidRenderer::PrepareCBuffer(const CFluidData &FluidData, u32 RTWidth, u32 RTHeight)
 {
-    static shared_str strZNear("ZNear");
-    static shared_str strZFar("ZFar");
-    static shared_str strGridScaleFactor("gridScaleFactor");
-    static shared_str strEyeOnGrid("eyeOnGrid");
-    static shared_str strWorldViewProjection("WorldViewProjection");
-    static shared_str strInvWorldViewProjection("InvWorldViewProjection");
-    static shared_str strRTWidth("RTWidth");
-    static shared_str strRTHeight("RTHeight");
-
     const Fmatrix& transform = FluidData.GetTransform();
     RCache.set_xform_world(transform);
 
     // The near and far planes are used to unproject the scene's z-buffer values
-    RCache.set_c(strZNear, VIEWPORT_NEAR);
-    RCache.set_c(strZFar, env::frame().weather.far_plane);
+    RCache.set_c("ZNear", VIEWPORT_NEAR);
+    RCache.set_c("ZFar", env::frame().weather.far_plane);
 
     const Mat4 gridWorld = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&transform));
     const Mat4 View      = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&RCache.xforms.m_v));
@@ -692,7 +672,7 @@ void CFluidRenderer::PrepareCBuffer(const CFluidData &FluidData, u32 RTWidth, u3
     // The length of one of the axis of the worldView matrix is the length of longest side of the box
     //  in view space. This is used to convert the length of a ray from view space to grid space.
     float worldScale = GetX(Length3(WorldView.r[0]));
-    RCache.set_c(strGridScaleFactor, worldScale);
+    RCache.set_c("gridScaleFactor", worldScale);
 
     // We prepend the current world matrix with this other matrix which adds an offset (-0.5, -0.5, -0.5)
     //  and scale factors to account for unequal number of voxels on different sides of the volume box.
@@ -707,7 +687,7 @@ void CFluidRenderer::PrepareCBuffer(const CFluidData &FluidData, u32 RTWidth, u3
     {
         Fmatrix temp;
         StoreFloat4x4(reinterpret_cast<Float4x4*>(&temp), WorldViewProjection);
-        RCache.set_c(strWorldViewProjection, temp);
+        RCache.set_c("WorldViewProjection", temp);
     }
 
     // invWorldViewProjection is used to transform positions in the "near" plane into grid space
@@ -715,7 +695,7 @@ void CFluidRenderer::PrepareCBuffer(const CFluidData &FluidData, u32 RTWidth, u3
         Fmatrix temp;
         const Mat4 InvWorldViewProjection = Inverse(nullptr, WorldViewProjection);
         StoreFloat4x4(reinterpret_cast<Float4x4*>(&temp), InvWorldViewProjection);
-        RCache.set_c(strInvWorldViewProjection, temp);
+        RCache.set_c("InvWorldViewProjection", temp);
     }
 
     {
@@ -726,10 +706,10 @@ void CFluidRenderer::PrepareCBuffer(const CFluidData &FluidData, u32 RTWidth, u3
         const Vec4 EyeInGridSpace = Transform3(Set(0, 0, 0, 0), WorldViewInv);
         Fvector4 temp;
         StoreFloat4(reinterpret_cast<Float4*>(&temp), EyeInGridSpace);
-        RCache.set_c(strEyeOnGrid, temp);
+        RCache.set_c("eyeOnGrid", temp);
     }
 
-    RCache.set_c(strRTWidth, (float)RTWidth);
-    RCache.set_c(strRTHeight, (float)RTHeight);
+    RCache.set_c("RTWidth", (float)RTWidth);
+    RCache.set_c("RTHeight", (float)RTHeight);
 }
 } // namespace xray::render

@@ -21,7 +21,7 @@ xrEngine.exe -i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flush
 
 with the working directory set to the QA root. The `fsltx` is the bare file name on purpose: the
 QA root path contains a space, and pasting it into a command line is what produced
-`Cannot open file "D:\Games\Dead"` in earlier attempts.
+`Cannot open file "<the path up to its first space>"` in earlier attempts.
 
 `-i` is what makes the talk window drivable at all. Without it the engine constructs `CInput` in
 exclusive mode (`x_ray.cpp`: `captureInput = !strstr(Core.Params, "-i")`), SDL runs the mouse in
@@ -34,7 +34,7 @@ Useful parameters:
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `-SaveName` | `admin - autosave` | save group copied out of the player's `savedgames`; every derived save is written inside the QA root |
+| `-SaveName` | `<user> - autosave` | save group copied out of the player's `savedgames`; every derived save is written inside the QA root |
 | `-ResultLabel` | timestamp | subdirectory of `tools\qa\nq\results` |
 | `-Scenario` | `All` | `Scout`, `Main`, `Reload`, `Dialog`, `LevelChange`, `ModuleRemoved`, `ChangedGraph`, `EmptyModule`, `Control`, `World`, `WorldControl`, `Pda`, `PdaControl`, `Commands`; `PdaModule` runs alone |
 | `-PdaModuleDir`, `-PdaMode`, `-PdaQuest`, `-PdaRef`, `-PdaStart` | - / - / - / `parcel` / `_rookie_village` | `-Scenario PdaModule`: a module folder the editor built, the mode its new game runs in and the start location (a section of `plugins\faction_start_locations.ltx`, as a stalker; all answered in `[character_creation]` like the new-game screen, cleared afterwards; `''` stays on `fake_start`, whose map is a placeholder), and the quest and ref an accepted order must create with a map spot |
@@ -54,7 +54,7 @@ begin mid-quest.
 
 ## What the QA root looks like
 
-`D:\Games\Dead Air\_qa\nq` is built next to the installed game and never touches it:
+`<game>\_qa\nq` is built next to the installed game and never touches it:
 
 * every file of `packaging\dead-air-x64\installer\runtime-files.txt` from `bin\x64\Release` (the NQ
   engine changes are not deployed to the player's installation, so the acceptance test runs the

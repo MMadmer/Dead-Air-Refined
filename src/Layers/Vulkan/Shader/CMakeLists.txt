@@ -2,8 +2,8 @@
 # Released under the MIT licence, see License.txt
 #
 # xrVulkanShader: the shader front of the Vulkan renderer - HLSL to SPIR-V through DXC, the reflection of SPIR-V
-# modules and container v2 (docs/dead-air/vulkan-native/SHADERS.md). dxcompiler.dll is loaded at run time; no
-# Direct3D header is used.
+# modules, container v2, and the permutations of a shader with their options, keys and pack
+# (docs/dead-air/vulkan-native/SHADERS.md). dxcompiler.dll is loaded at run time; no Direct3D header is used.
 add_library(xrVulkanShader STATIC)
 
 target_sources(xrVulkanShader PRIVATE
@@ -13,6 +13,13 @@ target_sources(xrVulkanShader PRIVATE
     gvk_shader_container.h
     gvk_shader_container.cpp
     gvk_shader_compile.cpp
+    gvk_shader_display.h
+    gvk_shader_display.cpp
+    gvk_shader_permutation.h
+    gvk_shader_permutation.cpp
+    gvk_shader_options.h
+    gvk_shader_options.inl
+    gvk_shader_options.cpp
 )
 
 target_include_directories(xrVulkanShader

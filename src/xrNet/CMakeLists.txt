@@ -1,7 +1,7 @@
 # The one network module: HTTP requests over the system's transport, addresses, hashes, signatures and JSON.
 #
-# It depends on the standard library and the system alone: the game, the content system, the build's tools and the standalone
-# updater, which tools/package/build_updater.ps1 compiles from these sources, all ask through it.
+# It depends on the standard library and the system alone: the game, the content system, the build's tools and the updater,
+# which runs without the game's files, all ask through it.
 add_library(xrNet STATIC)
 
 target_sources(xrNet PRIVATE

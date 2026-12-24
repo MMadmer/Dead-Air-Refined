@@ -79,8 +79,6 @@ constexpr StateName names_of_states[] = {
     {eStateHearInterestingSound_MoveToDest, "HearInterestingSound_MoveToDest"},
     {eStateHearInterestingSound_LookAround, "HearInterestingSound_LookAround"},
     {eStateControlled, "Controlled"},
-    {eStateControlled_Follow, "Controlled_Follow"},
-    {eStateControlled_Attack, "Controlled_Attack"},
     {eStateControlled_Follow_Wait, "Controlled_Follow_Wait"},
     {eStateControlled_Follow_WalkToObject, "Controlled_Follow_WalkToObject"},
     {eStateThreaten, "Threaten"},
@@ -100,7 +98,6 @@ constexpr StateName names_of_states[] = {
     {eStateSquad_RestFollow_Idle, "Squad_RestFollow_Idle"},
     {eStateSquad_RestFollow_WalkToPoint, "Squad_RestFollow_WalkToPoint"},
     {eStateCustom, "Custom"},
-    {eStateBurerScanning, "BurerScanning"},
     {eStateCustomMoveToRestrictor, "CustomMoveToRestrictor"},
     {eStateSmartTerrainTask, "SmartTerrainTask"},
     {eStateSmartTerrainTaskGamePathWalk, "SmartTerrainTaskGamePathWalk"},
@@ -154,10 +151,16 @@ void CState::reinit()
     reset();
 }
 
-void CState::load(Skills::Overlay& overlay)
+void CState::read_skills(Skills::Overlay& overlay, xr_vector<Skills::Table>& tables) const
 {
     for (const StateChild& child : m_children)
-        child.state->load(overlay);
+        child.state->read_skills(overlay, tables);
+}
+
+void CState::take_skills(std::span<const Skills::Table>& tables)
+{
+    for (const StateChild& child : m_children)
+        child.state->take_skills(tables);
 }
 
 void CState::initialize()

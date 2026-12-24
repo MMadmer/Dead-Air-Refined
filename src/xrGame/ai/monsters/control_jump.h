@@ -1,10 +1,11 @@
 #pragma once
 #include "control_combase.h"
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "xrEngine/ObjectRef.h"
 
 struct SControlJumpData : public ControlCom::IComData
 {
-    IGameObject* target_object;
+    ObjectRef<IGameObject> target_object;
     Fvector target_position;
     float force_factor;
 
@@ -119,7 +120,6 @@ public:
     float get_max_distance() const { return m_max_distance; }
     float get_min_distance() const { return m_min_distance; }
     SControlJumpData& setup_data() { return m_data; }
-    void remove_links(IGameObject* object);
 
 private:
     void calculate_jump_time(Fvector const& target, bool check_force_factor);

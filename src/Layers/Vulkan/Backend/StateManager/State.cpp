@@ -1,7 +1,6 @@
 #include "stdafx.h"
 #include "State.h"
-
-#include "StateCache.h"
+#include "Layers/Vulkan/Backend/StateUtils.h"
 
 namespace xray::render
 {
@@ -22,29 +21,25 @@ CRenderState* CRenderState::Create(SimulatorStates& state_code)
 
     state_code.UpdateState(*pState);
 
-    // TODO: possibly lock on state managers access
-
-    pState->m_pRasterizerState   = RSManager.GetState(state_code);
-    pState->m_pDepthStencilState = DSSManager.GetState(state_code);
-    pState->m_pBlendState        = BSManager.GetState(state_code);
+    const auto described = [&state_code](auto desc) {
+        StateUtils::ResetDescription(desc);
+        state_code.UpdateDesc(desc);
+        return desc;
+    };
+    pState->m_pRasterizerState = StateUtils::MakeState(described(gvk::RasterizerDesc{}));
+    pState->m_pDepthStencilState = StateUtils::MakeState(described(gvk::DepthStencilDesc{}));
+    pState->m_pBlendState = StateUtils::MakeState(described(gvk::BlendDesc{}));
 
     //	Create samplers here
-    {
-        InitSamplers(pState->m_VSSamplers, state_code, CTexture::rstVertex);
-        InitSamplers(pState->m_PSSamplers, state_code, CTexture::rstPixel);
-        InitSamplers(pState->m_GSSamplers, state_code, CTexture::rstGeometry);
-        InitSamplers(pState->m_HSSamplers, state_code, CTexture::rstHull);
-        InitSamplers(pState->m_DSSamplers, state_code, CTexture::rstDomain);
-        InitSamplers(pState->m_CSSamplers, state_code, CTexture::rstCompute);
-    }
+    for (const u32 first : {CTexture::rstPixel, CTexture::rstVertex, CTexture::rstGeometry, CTexture::rstHull,
+             CTexture::rstDomain, CTexture::rstCompute})
+        InitSamplers(pState->m_samplers[u32(CTexture::slot_of(first).stage)], state_code, first);
 
     return pState;
 }
 
-HRESULT CRenderState::Apply(CBackend& cmd_list)
+void CRenderState::Apply(CBackend& cmd_list)
 {
-    const auto context_id = cmd_list.context_id;
-
     VERIFY(m_pRasterizerState);
     cmd_list.StateManager.SetRasterizerState(m_pRasterizerState);
     VERIFY(m_pDepthStencilState);
@@ -55,14 +50,13 @@ HRESULT CRenderState::Apply(CBackend& cmd_list)
     cmd_list.StateManager.SetBlendState(m_pBlendState);
     cmd_list.StateManager.SetAlphaRef(m_uiAlphaRef);
 
-    SSManager.GSApplySamplers(context_id, m_GSSamplers);
-    SSManager.VSApplySamplers(context_id, m_VSSamplers);
-    SSManager.PSApplySamplers(context_id, m_PSSamplers);
-    SSManager.HSApplySamplers(context_id, m_HSSamplers);
-    SSManager.DSApplySamplers(context_id, m_DSSamplers);
-    SSManager.CSApplySamplers(context_id, m_CSSamplers);
+    for (const gvk::Stage stage : {gvk::Stage::VS, gvk::Stage::PS, gvk::Stage::GS, gvk::Stage::HS, gvk::Stage::DS})
+        cmd_list.set_Samplers(stage, m_samplers[u32(stage)]);
+}
 
-    return S_OK;
+void CRenderState::ApplyCompute(CBackend& cmd_list)
+{
+    cmd_list.set_Samplers(gvk::Stage::CS, m_samplers[u32(gvk::Stage::CS)]);
 }
 
 void CRenderState::Release()

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "SoundFrame.h"
+#include "SoundMix.h"
 #include "SoundStream.h"
 
 class SoundCache;
@@ -22,7 +23,7 @@ public:
     {
         float dt{};
         ALint64SOFT clock{}; // of the device
-        float volume{ 1.f };
+        float volume{ 1.f }; // beside those of the buses
         bool effects{};
     };
 
@@ -51,15 +52,17 @@ public:
     [[nodiscard]] ALint64SOFT due() const { return m_due; }
     void started(double now);
 
+    // Once a tick, before the mix knows its gains: tells it what the voice is about to sound like.
+    void measure(SoundMix& mix, SoundRanges range, const Tick& tick);
     // Once a tick; false when it is free again.
-    [[nodiscard]] bool update(const Tick& tick);
+    [[nodiscard]] bool update(const Tick& tick, const SoundMix::Gains& buses);
 
     [[nodiscard]] bool sounding() const { return m_sounding && !m_silent && !m_paused; }
     // Changes from tick to tick, or waits for its samples.
     [[nodiscard]] bool restless() const { return !m_sounding || (m_fade < 1.f && !m_paused); }
     [[nodiscard]] bool leaving() const { return m_leaving; }
-    // How much of it there is still to be heard while it fades, 0 to 1.
-    [[nodiscard]] float fade() const { return m_fade; }
+    // How much of it there is still to be heard while it fades, 0 to 1. Two that cross are as loud together as either.
+    [[nodiscard]] float fade() const { return m_fade_time > FADE ? std::sin(m_fade * PI_DIV_2) : m_fade; }
     // For how long the sound has stood still although the game believes it goes on, in seconds since its start.
     [[nodiscard]] float stood() const { return m_stood; }
     // The stream it plays from, none while it plays a sample.
@@ -73,10 +76,13 @@ private:
     SoundStream m_stream;
     SoundVoiceState m_state;
     CSoundRender_Source* m_sampled{}; // whose sample plays
+    SoundSample::State m_sample{};    // how far that one is, the same for the whole of a tick
     double m_begins{};
     ALint64SOFT m_due{};
-    float m_fade{ 1.f };
-    float m_fade_time{ FADE };
+    float m_fade{ 1.f }; // how far it is in,
+    float m_fade_time{ FADE }; // of so many seconds
+    float m_level{}; // what its rule makes of the recording; zero until that is known
+    float m_range{ 1.f }; // what the dynamic range makes of it
     float m_lag{};
     float m_stood{};
 
@@ -92,11 +98,13 @@ private:
     struct Parameters
     {
         Fvector position{};
-        float size{}, gain{}, pitch{}, pan{};
+        float size{}, gain{}, pitch{}, pan{}, turn{};
         SoundTone direct;
         std::array<SoundEffects::Send, SoundEffects::SENDS> sends;
         bool relative{}, unfiltered{};
     } m_told;
 
-    void set_parameters(const Tick& tick);
+    void find_level();
+    void fade_over(float seconds);
+    void set_parameters(const Tick& tick, const SoundMix::Gains& buses);
 };

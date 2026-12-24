@@ -1,5 +1,5 @@
 #pragma once
-#include "xrCore/PostProcess/PostProcess.hpp"
+#include "xrCore/Animation/PostProcess.hpp"
 #include "xrEngine/EffectorPP.h"
 #include "xrEngine/NightVision.h"
 

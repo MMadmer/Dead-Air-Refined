@@ -22,14 +22,14 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _ps, bool bFog, BOOL bZtest, BO
 
     // Create shaders
     {
-        dest.ps = RImplementation.Resources->_CreatePS(_ps);
-        dest.vs = RImplementation.Resources->_CreateVS(_vs);
-        dest.gs = RImplementation.Resources->_CreateGS("null");
-        dest.hs = RImplementation.Resources->_CreateHS("null");
-        dest.ds = RImplementation.Resources->_CreateDS("null");
-        dest.cs = RImplementation.Resources->_CreateCS("null");
-        ctable.merge(&dest.ps->constants);
-        ctable.merge(&dest.vs->constants);
+        program.ps = RImplementation.Resources->_CreatePS(_ps);
+        program.vs = RImplementation.Resources->_CreateVS(_vs);
+        program.gs = RImplementation.Resources->_CreateGS("null");
+        program.hs = RImplementation.Resources->_CreateHS("null");
+        program.ds = RImplementation.Resources->_CreateDS("null");
+        dest.cs = nullptr;
+        ctable.merge(&program.ps->constants);
+        ctable.merge(&program.vs->constants);
     }
 }
 
@@ -38,12 +38,7 @@ void CBlender_Compile::r_Constant(LPCSTR name, R_constant_setup* s)
     R_ASSERT(s);
     ref_constant C = ctable.get(name);
     if (C)
-    {
         C->handler = s;
-        // The only writer of a handler outside parse/merge, and the table caches which
-        // of its constants have one.
-        ctable.refresh_handlers();
-    }
 }
 
 void CBlender_Compile::r_ColorWriteEnable(bool cR, bool cG, bool cB, bool cA)
@@ -154,12 +149,5 @@ void CBlender_Compile::r_Sampler_clw(LPCSTR name, LPCSTR texture)
         RS.SetSAMP(s, gvk::SAMP_ADDRESSW, gvk::TADDRESS_WRAP);
 }
 
-void CBlender_Compile::r_End()
-{
-    SetMapping();
-    dest.constants = RImplementation.Resources->_CreateConstantTable(ctable);
-    dest.state = RImplementation.Resources->_CreateState(RS.GetContainer());
-    dest.T = RImplementation.Resources->_CreateTextureList(passTextures);
-    SH->passes.push_back(RImplementation.Resources->_CreatePass(dest));
-}
+void CBlender_Compile::r_End() { add_pass(); }
 } // namespace xray::render

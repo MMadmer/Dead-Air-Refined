@@ -3,6 +3,7 @@
 
 #include "pch.hpp"
 #include "script_function.hpp"
+#include "Include/xrAPI/xrAPI.h"
 
 CScriptFunctionHandle::~CScriptFunctionHandle() { detach(); }
 

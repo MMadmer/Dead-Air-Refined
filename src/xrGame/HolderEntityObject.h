@@ -1,65 +1,24 @@
 #pragma once
 
-#include "holder_custom.h"
 #include "PhysicsShellHolder.h"
+#include "parts/object_kind.h"
+#include "seats/Seat.h"
 
-class CCameraBase;
-
-class CHolderEntityObject final : public CPhysicsShellHolder, public CHolderCustom
+// A thing that stands where it was put and somebody sits on: a chair, a bench, a post to look from. What there is to say
+// of its seats its section says.
+class CHolderEntityObject final : public WithParts<CPhysicsShellHolder, Parts::Seats>, public SeatHost
 {
-    using inheritedPH = CPhysicsShellHolder;
-    using inheritedHolder = CHolderCustom;
-
-private:
-    CCameraBase* camera;
+    using inherited = CPhysicsShellHolder;
 
 public:
-    //casts
-    CHolderCustom* cast_holder_custom() override { return this; }
-
-public:
-    //general
     CHolderEntityObject();
-    ~CHolderEntityObject() override;
-
-    void Load(pcstr section) override;
 
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
-    void net_Export(NET_Packet& P) override; // export to server
-
-    void UpdateCL() override;
-
     void Hit(SHit* pHDS) override;
 
-private:
-    //shooting
-    Fvector3 m_camera_position{};
-    Fvector3 m_exit_position{};
-    Fvector3 m_camera_angle{};
-
-    Fvector2 m_lim_x_rot{}, m_lim_y_rot{}; //in bone space
-    bool m_bAllowWeapon;
-
-public:
-    //HolderCustom
-    bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) override { return !Owner(); };
-    void Control(const ControlIntent& intent) override { TurnCamera(intent); }
-    CInventory* GetInventory() override { return nullptr; };
-    void cam_Update(float dt, float fov = 90.0f) override;
-
-
-    void attach_actor_script(bool bForce = false);
-    void detach_actor_script(bool bForce = false);
-
-    bool attach_Actor(CGameObject* actor) override;
-    void detach_Actor() override;
-    bool allowWeapon() const override { return m_bAllowWeapon; };
-    bool HUDView() const override { return true; };
-    Fvector ExitPosition() override { return m_exit_position; };
-
-    CCameraBase* Camera() override { return camera; };
-
-    void Action(u16 id, u32 flags) override;
-    void SetParam(int id, Fvector2 val) override;
+    // SeatHost
+    void describe_seat(SeatDef& seat, u16 index) const override;
+    void seat_taken(Seat& seat) override;
+    void seat_left(Seat& seat, CEntityAlive& who) override;
 };

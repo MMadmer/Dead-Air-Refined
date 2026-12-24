@@ -1,12 +1,14 @@
 #pragma once
 #include "burer_state.h"
 
+class GraviWave;
+
 class CStateBurerAttackGravi : public CBurerState
 {
     using inherited = CBurerState;
 
 public:
-    using inherited::inherited;
+    explicit CStateBurerAttackGravi(CBaseMonster* monster);
 
     void initialize() override;
     void execute() override;
@@ -16,6 +18,9 @@ public:
     bool check_completion() override;
 
 private:
+    // Nothing for a creature without one: it never comes to this state.
+    GraviWave* const m_wave;
+
     enum
     {
         ACTION_GRAVI_STARTED,

@@ -5,7 +5,7 @@
 [CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(Mandatory, ValueFromRemainingArguments)][string[]]$Names,
-    [string]$Dir = 'D:\Games\Dead Air\_work\stand\qa'
+    [string]$Dir = (& "$PSScriptRoot\..\..\place.ps1" runs 'stand\qa')
 )
 . (Join-Path $PSScriptRoot 'StandRunStats.ps1')
 $all = foreach ($n in $Names | ForEach-Object { $_ -split ',' } | Where-Object { $_ }) { Get-StandRunStats (Join-Path $Dir $n) }

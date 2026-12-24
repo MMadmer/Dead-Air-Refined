@@ -129,8 +129,8 @@ bool less_tree_draw(const TreeBatchItem& left, const TreeBatchItem& right)
 
 bool get_tree_instance_constants(CBackend& cmd_list, R_constant*& instance_data, R_constant*& instance_control)
 {
-    instance_data = cmd_list.get_c("tree_instance_data")._get();
-    instance_control = cmd_list.get_c("tree_instance_control")._get();
+    instance_data = cmd_list.get_c("tree_instance_data");
+    instance_control = cmd_list.get_c("tree_instance_control");
     if (!instance_data || !instance_control)
         return false;
     if (!(instance_data->destination & RC_dest_vertex) || !(instance_control->destination & RC_dest_vertex))
@@ -202,9 +202,8 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
     if (segments.empty())
         return false;
 
-    static const shared_str instance_data_name = "tree_instance_data";
     void* validated_vertex_data{};
-    cmd_list.get_ConstantDirect(instance_data_name,
+    cmd_list.get_ConstantDirect("tree_instance_data",
         TreeInstanceBatchCapacity * sizeof(FTreeVisualInstanceData), &validated_vertex_data, nullptr, nullptr);
     if (!validated_vertex_data)
         return false;
@@ -224,7 +223,7 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
         }
 
         void* vertex_data{};
-        cmd_list.get_ConstantDirect(instance_data_name,
+        cmd_list.get_ConstantDirect("tree_instance_data",
             page_instance_count * sizeof(FTreeVisualInstanceData), &vertex_data, nullptr, nullptr);
         if (!vertex_data)
             return false;
@@ -599,9 +598,9 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
         u32 pass_index;
         size_t weight;
     };
-    static xr_vector<Job> jobs;
-    static xr_vector<mapNormal_T::value_type*> list;
-    jobs.clear();
+    const ScratchScope scratch;
+    ScratchVector<Job> jobs(scratch);
+    ScratchVector<mapNormal_T::value_type*> list(scratch);
     size_t total = 0;
     for (u32 iPass = 0; iPass < SHADER_PASSES_MAX; ++iPass)
     {
@@ -798,7 +797,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 {
                     const ScratchScope scratch;
                     ScratchVector<_NormalItem> trees(scratch);
-                    std::erase_if(items, [](const _NormalItem& item) {
+                    std::erase_if(items, [&trees](const _NormalItem& item) {
                         const bool tree = item.pVisual->Type == MT_TREE_ST || item.pVisual->Type == MT_TREE_PM;
                         if (tree)
                             trees.push_back(item);

@@ -3,13 +3,13 @@
 # build\profile\xrEngine.pgd. The next Release build links with it; a tree without a profile builds all the same.
 #
 # The profile stays right while the code changes: a function changed since is optimised without one. It is made anew before
-# a release. Takes about ten minutes.
+# a release. Takes about ten minutes. What the repository holds of it is its hash, in profile.txt: commit it with the release.
 [CmdletBinding()]
 param(
     # Saves of the rig, one run each.
     [string[]]$Saves = @('qa_qs4', 'qa_pedro'),
     [int]$Seconds = 600,
-    [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" rig),
     # The counted program is there already: only play and merge.
     [switch]$NoBuild
 )
@@ -24,7 +24,8 @@ if (-not $NoBuild) {
 }
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-$msvc = & $vswhere -latest -products * -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\pgomgr.exe' | Sort-Object | Select-Object -Last 1
+$toolset = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'toolset.txt') -TotalCount 1).Trim()
+$msvc = & $vswhere -latest -products * -find "VC\Tools\MSVC\$toolset*\bin\Hostx64\x64\pgomgr.exe" | Sort-Object | Select-Object -Last 1
 $tools = Split-Path $msvc
 
 $runtime = Join-Path $Rig 'pgort140.dll'
@@ -54,6 +55,11 @@ try {
     $summary | Select-Object -First 40
     New-Item -ItemType Directory -Force -Path (Split-Path $profile) | Out-Null
     Copy-Item -LiteralPath $merged -Destination $profile -Force
+    $named = Join-Path $PSScriptRoot 'profile.txt'
+    $lines = @(Get-Content -LiteralPath $named | Where-Object { $_.StartsWith('#') }) + @(
+        "sha256 = $((Get-FileHash -LiteralPath $profile -Algorithm SHA256).Hash.ToLowerInvariant())"
+        "made = $(Get-Date -Format 'yyyy-MM-dd')")
+    Set-Content -LiteralPath $named -Value $lines -Encoding ascii
 } finally {
     Remove-Item -LiteralPath $runtime -Force -ErrorAction SilentlyContinue
 }

@@ -44,29 +44,6 @@ ref_constant R_constant_table::get(pcstr S, u16 type /*= u16(-1)*/) const
     return *it;
 }
 
-ref_constant R_constant_table::get(const shared_str& S, u16 type /*= u16(-1)*/) const
-{
-    // linear search, but only ptr-compare
-    if (type == u16(-1))
-    {
-        for (const ref_constant& C : table)
-        {
-            if (C->name.equal(S))
-                return C;
-        }
-    }
-    else
-    {
-        for (const ref_constant& C : table)
-        {
-            if (C->name.equal(S) && C->type == type)
-                return C;
-        }
-    }
-
-    return nullptr;
-}
-
 void R_constant_table::merge(R_constant_table* T)
 {
     if (!T)
@@ -81,8 +58,7 @@ void R_constant_table::merge(R_constant_table* T)
         ref_constant C = get(src->name.c_str());
         if (!C)
         {
-            C = xr_new<R_constant>(); //.g_constant_allocator.create();
-            C->name = src->name;
+            C = xr_new<R_constant>(src->name); //.g_constant_allocator.create();
             C->destination = src->destination;
             C->type = src->type;
             C->ps = src->ps;
@@ -99,10 +75,7 @@ void R_constant_table::merge(R_constant_table* T)
         {
             C->destination |= src->destination;
             VERIFY(C->type == src->type);
-            R_constant_load& sL = src->get_load(src->destination);
-            R_constant_load& dL = C->get_load(src->destination);
-            dL.index = sL.index;
-            dL.cls = sL.cls;
+            C->get_load(src->destination) = src->get_load(src->destination);
         }
     }
 
@@ -119,12 +92,7 @@ void R_constant_table::merge(R_constant_table* T)
     }
 
     //	TODO: Implement merge with validity check
-    for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-    {
-        m_CBTable[id].reserve(m_CBTable[id].size() + T->m_CBTable[id].size());
-        for (u32 i = 0; i < T->m_CBTable[id].size(); ++i)
-            m_CBTable[id].push_back((T->m_CBTable[id])[i]);
-    }
+    m_CBTable.insert(m_CBTable.end(), T->m_CBTable.begin(), T->m_CBTable.end());
     rebuildConstantBufferBindings();
     refresh_cached_lookups();
 }
@@ -136,59 +104,55 @@ void R_constant_table::clear()
         table[it] = nullptr; //.g_constant_allocator.destroy(table[it]);
     table.clear();
     refresh_cached_lookups();
-    for (int id = 0; id < R__NUM_CONTEXTS; ++id)
-    {
-        m_CBTable[id].clear();
-    }
+    m_CBTable.clear();
     rebuildConstantBufferBindings();
 }
 
-void R_constant_table::refresh_handlers()
+void R_constant_table::collect_setups()
 {
-    m_handlers.clear();
+    u32 first[ConstantLayout::kBuffers + 1]{};
+    for (size_t i = 0; i < m_buffers.size(); ++i)
+        first[i + 1] = first[i] + ConstantValues::member_words(m_buffers[i]->Members());
+    for (Setups& setups : m_setups)
+    {
+        setups.constants.clear();
+        setups.members.assign(first[m_buffers.size()], 0);
+    }
+
     for (const ref_constant& C : table)
     {
-        if (C->handler)
-            m_handlers.push_back(C._get());
+        if (!C->handler)
+            continue;
+        Setups& setups = m_setups[u32(C->handler->rate)];
+        setups.constants.push_back(C._get());
+        C->each_place([&](gvk::Stage stage, u32 slot, const R_constant_load& L) {
+            const u8 buffer = m_layout.index[u32(stage)][slot];
+            if (buffer != ConstantLayout::kNone)
+                setups.members[first[buffer] + L.member / 64] |= u64(1) << L.member % 64;
+        });
     }
 }
 
 void R_constant_table::refresh_cached_lookups()
 {
-    m_base_constant = get("s_base")._get();
-    refresh_handlers();
+    m_names.build(u32(table.size()), [&](u32 i) { return table[i]->key; }, [&](u32 kept, u32 other) {
+        if (xr_strcmp(table[kept]->name, table[other]->name))
+            fatal(make_string("two constants with one number: '%s', '%s'", table[kept]->name.c_str(),
+                table[other]->name.c_str()).c_str());
+    });
+    m_base_constant = find("s_base");
 }
 
 void R_constant_table::rebuildConstantBufferBindings()
 {
-    for (u32 contextId = 0; contextId < R__NUM_CONTEXTS; ++contextId)
+    CConstantBuffer* bound[ConstantLayout::kStages][ConstantLayout::kSlots]{};
+    for (const cb_table_record& record : m_CBTable)
     {
-        cb_binding_layout& bindings = m_CBBindings[contextId];
-        bindings = {};
-
-        for (const cb_table_record& record : m_CBTable[contextId])
-        {
-            const u32 index = record.first & CB_BufferIndexMask;
-            CConstantBuffer* buffer = record.second._get();
-            VERIFY(index < ConstantBufferCount);
-            VERIFY(buffer);
-
-            cb_stage_binding* stage;
-            switch (record.first & CB_BufferTypeMask)
-            {
-            case CB_BufferPixelShader: stage = &bindings.pixel; break;
-            case CB_BufferVertexShader: stage = &bindings.vertex; break;
-            case CB_BufferGeometryShader: stage = &bindings.geometry; break;
-            case CB_BufferHullShader: stage = &bindings.hull; break;
-            case CB_BufferDomainShader: stage = &bindings.domain; break;
-            case CB_BufferComputeShader: stage = &bindings.compute; break;
-            default: NODEFAULT;
-            }
-
-            stage->buffers[index] = buffer;
-            stage->count = _max(stage->count, index + 1);
-        }
+        VERIFY(record.at.slot < ConstantLayout::kSlots);
+        bound[u32(record.at.stage)][record.at.slot] = record.buffer._get();
     }
+    m_buffers = m_layout.build(bound);
+    R_ASSERT2(m_buffers.size() < ConstantLayout::kBuffers, "too many constant buffers in one pass");
 }
 
 BOOL R_constant_table::equal(R_constant_table& C)
@@ -202,6 +166,7 @@ BOOL R_constant_table::equal(R_constant_table& C)
             return FALSE;
     }
 
-    return TRUE;
+    // Buffers of one name and layout are one object: constants of the same names and places may lie in others.
+    return m_buffers == C.m_buffers && 0 == memcmp(m_layout.index, C.m_layout.index, sizeof(m_layout.index));
 }
 } // namespace xray::render

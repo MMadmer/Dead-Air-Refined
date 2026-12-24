@@ -34,7 +34,7 @@ public:
         CloudsMarch, // the volumetric march at half resolution
         Combine, // combine + post-processing + AA
         // Parts of Combine
-        CombineAO, // ambient occlusion (GTAO/HDAO/SSAO)
+        CombineAO, // ambient occlusion: the traced one or GTAO with its filter
         CombineForward, // forward geometry: water, particles, sorted, volumetric light
         CombineBloom,
         CombineAA, // SMAA/FXAA/TAA
@@ -110,14 +110,13 @@ public:
         FwdLevel, // forward geometry of second priority: water, glass, the faded portals
         FwdSorted, // strictly sorted geometry: particles, sorted glass
         FwdRain, // rain and thunderbolts
-        FwdPPUI, // the post-process UI
         FwdVolumetric, // the volumetric light's composite
         FrameGen, // frame generation's hudless copy and preparation
         Skinning, // the skeletons' vertices (Render/Skinning.cpp), every flush of the frame
         HzbBuild, // the depth pyramid's builds (da_hzb.cpp), every one of the frame, inside the slots that ask for them
         After, // outside the frame: from the end of CRender::Render to the present (the UI above all)
         AfterHzb, // the temporal state and the depth pyramid kept for the next frame
-        PresentPrep, // the pause menu's capture and frame generation's present
+        PresentPrep, // an HDR output's last pass, the captures of the finished picture, frame generation's present
         // The ray tracing slots' dispatches (Deferred/da_rt_passes.cpp, da_rt_scene.cpp), inside their parents.
         RtSceneBlas, // the moving objects' new structures and the characters' refits
         RtSceneTlas, // the top level

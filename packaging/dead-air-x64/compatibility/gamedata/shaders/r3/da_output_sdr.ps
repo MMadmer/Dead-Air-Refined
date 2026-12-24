@@ -1,0 +1,17 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The finished picture of an HDR output as an sRGB display shows it: what is brighter than the paper white is white. For
+// the screenshots, the saves' pictures, the videos and the taskbar's preview (CRenderTarget::sdr_picture).
+#include "common.h"
+#include "da_output.h"
+
+Texture2D<float2> s_blue_noise;
+
+float4 main(float2 tc : TEXCOORD0, float4 pos : SV_Position) : SV_Target
+{
+	const float3 code = saturate(s_image.Load(int3(pos.xy, 0)).rgb);
+	const float2 noise = s_blue_noise.Load(int3(uint2(pos.xy) & 127u, 0));
+	return float4(da_output_dither(code, noise, 1.0f / 255.0f), 1.0f);
+}

@@ -35,8 +35,6 @@ public:
 
     float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion = 0.2f) override;
 
-    void object_relcase(IGameObject* obj) override;
-
 public:
     // Tells the world of the sounds it hears and returns how many they were.
     size_t update();
@@ -48,7 +46,7 @@ public:
 
 private:
     void play_at(ref_sound& S, IGameObject* O, const Fvector* pos, u32 flags, float delay);
-    CSoundRender_Emitter* i_play(ref_sound& S, u32 flags, float delay);
+    CSoundRender_Emitter* i_play(ref_sound& S, const CSound_source& named, u32 flags, float delay);
 
     xr_vector<CSoundRender_Emitter*> s_emitters;
     // Of the update that is under way.

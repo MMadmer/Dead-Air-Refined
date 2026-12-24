@@ -103,7 +103,18 @@ The parts of the layer that are already native and proven:
   submission that used them last.
 - A state-keyed pipeline cache with a persisted `VkPipelineCache`, a recorded pipeline list
   replayed at load by jobs of the background, fast-linked pipelines replaced by optimised ones.
-- Dynamic and renamed buffers out of per-context heaps, uploads through a staging ring.
+- Dynamic buffers out of per-context heaps, constants out of the frame's memory, uploads through a staging ring.
+- Every setup of a constant (`R_constant_setup`) states its rate: the frame's, the view's or the draw's. A buffer of a
+  context takes the frame's and the view's values once in their epoch (`ConstantEpoch`), whatever number of tables name
+  it; a value set by hand over such a constant is given back by the setup at the next table. What the frame's constants
+  are made from is settled before the frame begins, and `ConstantEpoch::frame_changed()` follows a change within it.
+- The constants of the shaders lie by that rate (SHADERS.md, 1.1): one block of the frame and one of the view for all of
+  the game's shaders, the blocks of a draw, and a shader's own uniforms for what its pass sets.
+- A pass is its plan, made when its shader is made (`SPass`): the state objects, the program (`SProgram` over
+  `gvk::Program`: the shaders of the draw with the layout of their sets and the hash their pipelines are looked up by),
+  the blocks and slots of its constants, the slots of its textures. What a shader declares is met by name there and
+  nowhere else, so the shaders of a mod bind as the game's do. `CBackend::set_Pass` compares and binds what is ready; a
+  compute pass (`SPass::compute`) goes the same way and leaves the program and the states of the draws alone.
 
 ### 5.2 Step A: the interface under its own names (done)
 
@@ -142,12 +153,13 @@ Zero change of behaviour; the proof was frame parity.
 ### 5.3 Step B: the parts that become Vulkan-shaped
 
 Each is a task of its own with a measurement before and after; none is taken on faith. The passes and the
-rate image are done (B1); the pipeline states were not taken, their premise did not hold (B2, `docs/dead-air/history/VULKAN_PROGRAM.md`).
+rate image are done (B1); whole pipeline states were not taken, their premise did not hold (B2,
+`docs/dead-air/history/VULKAN_PROGRAM.md`): what a pass fixes is its program, and the state objects stay apart.
 
 | Part | Direct3D 11 form before | Form after | Why |
 |---|---|---|---|
 | Passes | `OMSetRenderTargets` + `Clear*`, the core guesses load and store operations and queues clears | `Context::BeginPass(desc)` / `EndPass()` with the attachments, load, store and clear values said by the caller | the guess is the source of the pending-clear and hazard code; a pass said outright is a rendering begun once |
-| Pipelines | four state objects, shaders and a layout hashed at every draw | a pipeline state made once per shader pass (`gvk::PipelineState`), the cache keyed by it, the pass's formats and the topology | the per-draw hash and the state diff go |
+| Pipelines | four state objects, shaders and a layout hashed at every draw | a program made once per set of shaders (`gvk::Program`) that has the layout and the hash of its stages; the state objects, the formats and the topology are hashed over it when one of them changes | a change of the pass works out neither a layout nor what the shaders are |
 | Textures of a pass | slot by slot, diffed per draw | a binding table made once per shader pass, dynamic slots apart | fewer descriptor writes |
 | Rate image | a renderer-wide state that must be reset by hand | an attachment of the pass, like colour and depth | the fire defect of 2026-12-08 cannot recur |
 
@@ -198,12 +210,18 @@ first call that answers `VK_ERROR_DEVICE_LOST` (`Device::ReportLost`) writes the
 (`Device::WaitFor`) writes the first two parts of it once, while the card may still go on.
 
 - **The queues**: how many submissions of the frames and of the uploads finished.
-- **The passes** the card began and did not finish, and the last one it finished. Every scope of
+- **The passes** the card began and did not finish, and the last one it finished. A scope of
   `gvk::UserDefinedAnnotation` - `PIX_EVENT` and `CGpuTimerScope` - has a number; the card writes it where the scope
   begins (top of the pipe) and where all of it is done (bottom of the pipe) into coherent system memory
   (`VK_AMD_buffer_marker`, which NVIDIA offers too), and `xraccount::ScopeTrail` keeps the names of the last 4096. A
-  scope of a list that never ran has no mark and is not named. A name is a literal: it goes through the command
-  stream as a pointer.
+  scope that never ran has no mark and is not named. A name is a literal: it goes through the command stream as a
+  pointer.
+- **Which scopes**: those of the frame's own list, four deep (`ScopeTrail::kMarkedDepth`): a pass and its parts, down to
+  one cascade of the sun. A list recorded on the side - a lamp's shadow map, a cascade's casters - has no marks: it runs
+  inside a scope of the frame that has, `SHADOWED_LIGHTS` or the cascade's. So the number of marks does not grow with
+  the lamps. A marked scope costs two writes of the card and two entries of the command stream; the other scopes cost
+  neither. **`-vk_no_marks`** leaves the marks out: that is how their price is measured, with `r__gpu_log` and the time
+  of the recording thread on one saved place with the weather held still, runs with the key and without it in turn.
 - **The driver's account** (`VK_EXT_device_fault`): its description, the addresses of the fault with the precision
   they are known to, its codes. The driver's own dump is not asked for.
 - **What an address is**: the buffer that stands there, and the last one that stood there with the number of frames
@@ -232,8 +250,8 @@ kept and how an address is matched is `Core/device_account.h`, tested without a 
   group size, the abilities a module asks for. The constant tables of the render code are built
   from it; `ID3D12ShaderReflection` and the alias layer over it are gone.
 - **Container v2**: header, stage, entry, reflection block, SPIR-V. Cache directory of its own.
-- **The pack.** The shipped pack of the Vulkan renderer holds container v2 under the first
-  container's folder name (`r6_spirv`), made by the shader sweep (`tools/package/build_shader_pack.ps1`).
+- **The pack.** Every permutation the list of options declares (`Shader/gvk_shader_options.inl`), compiled
+  without a game by `GrizzlyShaders` and named by what the shader reads (`SHADERS.md` section 6).
 - **Gate.** For every shader of the pack the project's reflection of the stored SPIR-V equals
   the reflection the present container was built from: names, registers, offsets, sizes.
 
@@ -307,8 +325,8 @@ FidelityFX and XeSS stay: each is used through its Vulkan interface.
 
 ## 10. Gates
 
-Gate 1 is run by `tools/check/layers.py` with every test run, gates 2 and 3 by `tools/vulkan_native/gates.py`; a wave is done
-when its gates pass.
+Gate 1 is the check `layers` of `tools/check.py`, gates 2 and 3 `no_directx`, gate 4 `no_directx_running`; a wave is done when
+its gates pass.
 
 1. **Names.** No DirectX identifier in the code of `src`, comments apart: `ID3D*`, `IDXGI*`, `D3D11_*`, `D3D10_*`,
    `D3D12_*`, `D3D_*`, `DXGI_*`, `D3DX*`, `D3DFMT_*`, `D3DDECL*`, `DirectX*`, `NvAPI_*`, `IWIC*`, `ComPtr`, `__uuidof`,

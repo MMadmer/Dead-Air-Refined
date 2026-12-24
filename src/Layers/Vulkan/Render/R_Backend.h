@@ -14,8 +14,8 @@
 
 #include "Layers/Vulkan/Deferred/R_Backend_LOD.h"
 #include "Layers/Vulkan/Backend/StateManager/StateManager.h"
-#include "Layers/Vulkan/Backend/StateManager/ShaderResourceStateCache.h"
-#include "Layers/Vulkan/Backend/StateManager/StateCache.h"
+#include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
+#include "Layers/Vulkan/Backend/SlotBindings.h"
 
 #include "FVF.h"
 
@@ -52,44 +52,16 @@ struct R_statistics
 class CBackend
 {
 public:
-    enum
-    {
-        MaxCBuffers = 14
-    };
-
-public:
     R_xforms xforms;
     R_hemi hemi;
     R_tree tree;
     R_LOD LOD;
     R_draws draws;
 
-    ref_cbuffer m_aVertexConstants[MaxCBuffers];
-    ref_cbuffer m_aPixelConstants[MaxCBuffers];
-
-    ref_cbuffer m_aGeometryConstants[MaxCBuffers];
-    ref_cbuffer m_aComputeConstants[MaxCBuffers];
-
-    ref_cbuffer m_aHullConstants[MaxCBuffers];
-    ref_cbuffer m_aDomainConstants[MaxCBuffers];
-
-    // One past the highest slot each array has ever had bound. The desired layout knows
-    // its own extent; this is what the previous table left behind and still has to be
-    // unbound, so the union of the two is all set_Constants needs to walk.
-    u32 m_aVertexConstantsCount{};
-    u32 m_aPixelConstantsCount{};
-    u32 m_aGeometryConstantsCount{};
-    u32 m_aComputeConstantsCount{};
-    u32 m_aHullConstantsCount{};
-    u32 m_aDomainConstantsCount{};
-
     gvk::PrimitiveTopology m_PrimitiveTopology;
     gvk::InputLayout* m_pInputLayout;
     SDeclaration* m_pInputLayoutDecl;
     const xr_vector<u8>* m_pInputLayoutSignature;
-    u32 texture_slice_epoch{};
-    u32 dummy1; // Padding to avoid warning
-    u32 dummy2; // Padding to avoid warning
 private:
     // The pass of the draws that follow: four colour targets, the depth and the rate.
     gvk::PassDesc m_pass;
@@ -103,70 +75,40 @@ private:
     IndexBufferHandle ib;
     u32 vb_stride;
 
-    // Pixel/Vertex constants
-    alignas(16) R_constants constants;
+    R_constants constants;
     R_constant_table* ctable;
+    u32 ctable_id;
     R_constant* lmaterial_base_constant;
+    // The state of this context's view for the constants that follow it, and the frame's when it was numbered; 0: another
+    // view was set since.
+    u64 view_epoch{};
+    u64 view_frame{};
 
-    // Shaders/State
-    CRenderState* state;
-    gvk::PixelShader* ps;
-    gvk::VertexShader* vs;
-    gvk::GeometryShader* gs;
-    gvk::HullShader* hs;
-    gvk::DomainShader* ds;
-    gvk::ComputeShader* cs;
+    // The program of the draws; null: they have no vertex shader and draw nothing.
+    gvk::Program* program{};
+    gvk::ComputeShader* cs{};
 
-    // The vertex shader name is needed in RELEASE too: a failed input-layout creation
-    // makes an object invisible silently, and without the culprit's name the failure has
-    // to be hunted by elimination. Costs one pointer assignment per shader change.
+    // The vertex shader of the program: an object whose input layout could not be made is not drawn, and the name says
+    // which one it is.
     LPCSTR vs_name{ nullptr };
 
-#ifdef DEBUG
-    LPCSTR ps_name;
-    LPCSTR gs_name;
-    LPCSTR hs_name;
-    LPCSTR ds_name;
-    LPCSTR cs_name;
-#endif // DEBUG
-
-    u32 stencil_enable;
-    u32 stencil_func;
-    u32 stencil_ref;
-    u32 stencil_mask;
-    u32 stencil_writemask;
-    u32 stencil_fail;
-    u32 stencil_pass;
-    u32 stencil_zfail;
-    u32 colorwrite_mask;
-    u32 fill_mode;
-    u32 cull_mode;
-    u32 z_enable;
-    u32 z_func;
-    u32 alpha_ref;
-    mutable RenderViewport viewport_cache{};
-    mutable bool viewport_valid{};
+    RenderViewport viewport_cache{};
+    bool viewport_valid{};
     Irect scissor_cache{};
     bool scissor_enabled{};
     bool scissor_valid{};
 
-    // Lists
+    // The texture list the slots follow and the state of the textures' views it was bound in (CTexture::view_epoch).
+    // Null once a slot was set by hand.
     STextureList* T;
+    u32 texture_view_epoch{};
 
-    // Lists-expanded
-    CTexture* textures_ps[CTexture::mtMaxPixelShaderTextures]; // stages
-    //CTexture* textures_vs[5]; // dmap + 4 vs
-    CTexture* textures_vs[CTexture::mtMaxVertexShaderTextures]; // vs
-    CTexture* textures_gs[CTexture::mtMaxGeometryShaderTextures]; // 4 vs
-    s8 last_texture_ps;
-    s8 last_texture_vs;
-    s8 last_texture_gs;
-    CTexture* textures_hs[CTexture::mtMaxHullShaderTextures]; // 4 vs
-    CTexture* textures_ds[CTexture::mtMaxDomainShaderTextures]; // 4 vs
-    CTexture* textures_cs[CTexture::mtMaxComputeShaderTextures]; // 4 vs
-    s8 last_texture_hs;
-    s8 last_texture_ds;
-    s8 last_texture_cs;
+    // What the stages read, and the texture whose list filled a slot: null when it was set by hand. A list that does not
+    // name a texture's slot lets it go.
+    SlotBindings<gvk::ShaderResourceView, 32> resources;
+    SlotBindings<gvk::SamplerState, gvk::COMMONSHADER_SAMPLER_SLOT_COUNT> samplers;
+    CTexture* textures[u32(gvk::Stage::Count)][decltype(resources)::kSlots]{};
+    u32 textures_bound[u32(gvk::Stage::Count)]{};
 
 public:
     struct _stats
@@ -184,11 +126,7 @@ public:
             u32 groups_y;
             u32 groups_z;
         } compute;
-        u32 vs;
-        u32 ps;
-        u32 gs;
-        u32 hs;
-        u32 ds;
+        u32 programs;
         u32 cs;
         u32 pp;
         u32 decl;
@@ -208,26 +146,11 @@ public:
     bool detailRendering{};
 
 public:
-    CTexture* get_ActiveTexture(u32 stage)
+    CTexture* get_ActiveTexture(u32 id)
     {
-        if (stage < CTexture::rstVertex)
-            return textures_ps[stage];
-
-        if (stage < CTexture::rstGeometry)
-            return textures_vs[stage - CTexture::rstVertex];
-        if (stage < CTexture::rstHull)
-            return textures_gs[stage - CTexture::rstGeometry];
-
-        if (stage < CTexture::rstDomain)
-            return textures_hs[stage - CTexture::rstHull];
-
-        if (stage < CTexture::rstCompute)
-            return textures_ds[stage - CTexture::rstDomain];
-
-        if (stage < CTexture::rstInvalid)
-            return textures_cs[stage - CTexture::rstCompute];
-        VERIFY(!"Invalid texture stage");
-        return nullptr;
+        const CTexture::Slot at = CTexture::slot_of(id);
+        VERIFY(at.index < resources.kSlots);
+        return textures[u32(at.stage)][at.index];
     }
 
     float o_hemi;
@@ -238,7 +161,7 @@ public:
 
     void apply_lmaterial();
 
-    IC void get_ConstantDirect(const shared_str& n, size_t DataSize, void** pVData, void** pGData, void** pPData);
+    IC void get_ConstantDirect(ConstantName name, size_t DataSize, void** pVData, void** pGData, void** pPData);
 
     void Invalidate();
 
@@ -246,6 +169,7 @@ public:
     IC void set_xform_world(const Fmatrix& M);
     IC void set_xform_view(const Fmatrix& M);
     IC void set_xform_project(const Fmatrix& M);
+    void view_changed() { view_epoch = 0; }
     IC const Fmatrix& get_xform_world();
     IC const Fmatrix& get_xform_view();
     IC const Fmatrix& get_xform_project();
@@ -256,6 +180,8 @@ public:
     IC void set_pass_targets(const ref_rt& mrt0, const ref_rt& mrt1, const ref_rt& mrt2, const ref_rt& zb);
 
     IC void set_RT(gvk::RenderTargetView* RT, u32 ID = 0);
+    // Hears that the first target is another one, while anybody needs to (SceneOutput.cpp).
+    static inline void (*first_target_changed)(CBackend& cmd_list) = nullptr;
     IC void set_ZB(gvk::DepthStencilView* ZB);
     IC void get_ZB_dimensions(gvk::DepthStencilView* ZB, u32& width, u32& height);
     IC gvk::RenderTargetView* get_RT(u32 ID = 0);
@@ -266,32 +192,24 @@ public:
     IC void ClearZB(gvk::DepthStencilView* zb, float depth);
     IC void ClearZB(gvk::DepthStencilView* zb, float depth, u8 stencil);
 
-    IC bool ClearRTRect(gvk::RenderTargetView* rt, const Fcolor& color, size_t numRects, const Irect* rects);
-    IC bool ClearZBRect(gvk::DepthStencilView* zb, float depth, size_t numRects, const Irect* rects);
-
     ICF void ClearRT(ref_rt& rt, const Fcolor& color) { ClearRT(rt->pRT, color); }
-    ICF bool ClearRTRect(ref_rt& rt, const Fcolor& color, size_t numRects, const Irect* rects)
-    {
-        return ClearRTRect(rt->pRT, color, numRects, rects);
-    }
 
     ICF void ClearZB(ref_rt& zb, float depth) { ClearZB(zb->pZRT[context_id], depth); }
     ICF void ClearZB(ref_rt& zb, float depth, u8 stencil) { ClearZB(zb->pZRT[context_id], depth, stencil); }
-    ICF bool ClearZBRect(ref_rt& zb, float depth, size_t numRects, const Irect* rects)
-    {
-        return ClearZBRect(zb->pZRT[context_id], depth, numRects, rects);
-    }
 
     IC void set_Constants(R_constant_table* C);
     void set_Constants(ref_ctable& C) { set_Constants(&*C); }
 
     void set_Textures(STextureList* T);
-    // The texture has another image now: every slot that holds it binds it anew.
-    void forget_texture(const CTexture* texture);
     void set_Textures(ref_texture_list& T) { set_Textures(&*T); }
-    void clear_CS_resources();
+    // The views and the samplers stay in their slots from draw to draw and from pass to pass. Nothing has to be let go
+    // of before it is written: what writes a resource reads it as null there, and the next work reads it again.
+    void set_Resource(gvk::Stage stage, u32 slot, gvk::ShaderResourceView* view);
+    void set_Resources(gvk::Stage stage, u32 first, u32 count, gvk::ShaderResourceView* const* views);
+    // The slots past the array, and those of an invalid handle, read the context's default sampler.
+    void set_Samplers(gvk::Stage stage, const CSamplerStateCache::HArray& handles);
 
-
+    // Everything the pass binds. A compute pass leaves the program and the states of the draws as they are.
     IC void set_Pass(SPass* P);
     void set_Pass(ref_pass& P) { set_Pass(&*P); }
 
@@ -301,43 +219,19 @@ public:
     ICF void set_Shader(Shader* S, u32 pass = 0);
     void set_Shader(ref_shader& S, u32 pass = 0) { set_Shader(&*S, pass); }
 
-    ICF void set_States(SState* _state);
-    ICF void set_States(ref_state& _state) { set_States(&*_state); }
-
     ICF void set_Format(SDeclaration* _decl);
 
 private:
-    ICF void set_PS(gvk::PixelShader* _ps, LPCSTR _n = nullptr);
-    // True once after Invalidate for this stage bit: the set binds even when the cache matches.
-    ICF bool stage_forced(u8 stage);
-
-    ICF void set_PS(ref_ps& _ps) { set_PS(_ps->sh, _ps->cName.c_str()); }
-
-    ICF void set_GS(ref_gs& _gs) { set_GS(_gs->sh, _gs->cName.c_str()); }
-
-    ICF void set_GS(gvk::GeometryShader* _gs, LPCSTR _n = nullptr);
-
-    ICF void set_HS(gvk::HullShader* _hs, LPCSTR _n = nullptr);
-    ICF void set_HS(ref_hs& _hs) { set_HS(_hs->sh, _hs->cName.c_str()); }
-
-    ICF void set_DS(gvk::DomainShader* _ds, LPCSTR _n = nullptr);
-    ICF void set_DS(ref_ds& _ds) { set_DS(_ds->sh, _ds->cName.c_str()); }
-
-    ICF void set_VS(ref_vs& _vs);
-
-    ICF void set_VS(SVS* _vs);
-
-    ICF void set_VS(gvk::VertexShader* _vs, LPCSTR _n = nullptr);
+    IC void set_Program(const SProgram& P);
+    ICF void set_CS(const SCS& shader);
 
 public:
-    ICF void set_CS(gvk::ComputeShader* _cs, LPCSTR _n = nullptr);
-    ICF void set_CS(ref_cs& _cs) { set_CS(_cs->sh, _cs->cName.c_str()); }
     ICF void Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 ThreadGroupCountZ);
     // A dispatch whose group counts a compute pass wrote (three u32 at offset in args).
     ICF void ComputeIndirect(gvk::Buffer* args, u32 offset);
 
 public:
-    ICF bool is_TessEnabled();
+    ICF bool is_TessEnabled() const { return m_tessellated; }
     ICF bool vs_position_only() const { return m_bVSPositionOnly; }
 
     ICF void set_Vertices(VertexBufferHandle _vb, u32 _vb_stride);
@@ -349,43 +243,21 @@ public:
                         u32 _zfail = gvk::LEGACY_STENCILOP_KEEP);
     IC void set_Z(u32 _enable);
     IC void set_ZFunc(u32 _func);
-    IC void set_AlphaRef(u32 _value);
     IC void set_ColorWriteEnable(
         u32 _mask = gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE |
             gvk::COLORWRITEENABLE_ALPHA);
     IC void set_ColorWriteEnable(u32 _rt, u32 _mask);
     IC void set_CullMode(u32 _mode);
-    u32 get_CullMode() { return cull_mode; }
     // The other winding faces front from here on, every pass's own cull mode kept: a world matrix with a negative
     // determinant turns its triangles over.
     IC void set_WindingFlip(bool flip);
     IC void set_FillMode(u32 _mode);
     IC void set_Scissor(const Irect* rect = nullptr);
-    IC void SetViewport(const RenderViewport& viewport) const;
-
-    IC void SetTextureFactor(u32 factor) const;
-    IC void SetAmbient(u32 ambient) const;
-
-    // Which table set_Constants last bound. A caller that resolves the same handful of
-    // constants for every element can tell from this when its answers went stale.
-    ICF const R_constant_table* get_ctable() const { return ctable; }
+    IC void SetViewport(const RenderViewport& viewport);
 
     // constants
-    ICF ref_constant get_c(LPCSTR n)
-    {
-        if (ctable)
-            return ctable->get(n);
-        return nullptr;
-    }
+    ICF R_constant* get_c(ConstantName name) const { return ctable ? ctable->find(name) : nullptr; }
 
-    ICF ref_constant get_c(const shared_str& n)
-    {
-        if (ctable)
-            return ctable->get(n);
-        return nullptr;
-    }
-
-    // constants - direct (fast)
     template<typename... Args>
     ICF void set_c(R_constant* C, Args&&... args)
     {
@@ -404,38 +276,17 @@ public:
         constants.seta(C, std::forward<Args>(args)...);
     }
 
-    // constants - raw string (slow)
+    // By name; a constant the shaders of the pass do not read is no work.
     template<typename... Args>
-    ICF void set_c(cpcstr name, Args&&... args)
+    ICF void set_c(ConstantName name, Args&&... args)
     {
-        if (!ctable)
-            return;
-        set_c(ctable->get(name)._get(), std::forward<Args>(args)...);
+        set_c(get_c(name), std::forward<Args>(args)...);
     }
 
     template<typename... Args>
-    ICF void set_ca(cpcstr name, Args&&... args)
+    ICF void set_ca(ConstantName name, Args&&... args)
     {
-        if (!ctable)
-            return;
-        set_ca(ctable->get(name)._get(), std::forward<Args>(args)...);
-    }
-
-    // constants - shared_str (average)
-    template<typename... Args>
-    ICF void set_c(const shared_str& name, Args&& ... args)
-    {
-        if (!ctable)
-            return;
-        set_c(ctable->get(name)._get(), std::forward<Args>(args)...);
-    }
-
-    template<typename... Args>
-    ICF void set_ca(const shared_str& name, Args&& ... args)
-    {
-        if (!ctable)
-            return;
-        set_ca(ctable->get(name)._get(), std::forward<Args>(args)...);
+        set_ca(get_c(name), std::forward<Args>(args)...);
     }
 
     // Rendering
@@ -521,7 +372,6 @@ public:
         , hemi(*this)
         , LOD(*this)
         , draws(*this)
-        , constants(*this)
         , StateManager(*this)
     {
         Invalidate();
@@ -555,22 +405,24 @@ private:
     void ApplyPrimitieTopology(gvk::PrimitiveTopology Topology);
     // The draws that waited (R_draws), as one call.
     friend class R_draws;
+    // What changed of the views, the samplers and the constants reaches the context right before the work that reads it.
+    ICF void commit_bindings(gvk::Context& context);
     void RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertices, u32 triangles);
-    bool UpdateConstantBuffers(ref_cbuffer current[MaxCBuffers], u32& currentCount,
-        const R_constant_table::cb_stage_binding& desired, u32& uiMin, u32& uiMax);
 
 private:
     const xr_vector<u8>* m_pInputSignature{ nullptr };
     bool m_bVSPositionOnly{ false };
+    bool m_tessellated{};
     gvk::Buffer* m_secondStream{};
     u32 m_secondStride{};
     gvk::Texture2D* m_shadingRateImage{};
     u8 m_shadingRateBase{};
     u8 m_shadingRateCombiner{};
     bool m_shadingRateValid{};
-    // Shader stages Invalidate left unknown: another backend (a pooled one recording on the immediate
-    // context) may have bound anything there, and the next set of a stage must reach the context.
-    u8 m_stagesUnknown{};
+    // False since Invalidate: another backend (a pooled one recording on the immediate context) may have bound another
+    // one, and the next one set reaches the context.
+    bool m_programKnown{};
+    bool m_computeKnown{};
     // The context pAnnotation marks: a pooled backend recording on the immediate context re-points it.
     u32 m_annotationContext{ u32(-1) };
     void rebind_annotation();
@@ -583,7 +435,6 @@ private:
 
 public:
     CStateManager StateManager;
-    CShaderResourceStateCache SRVSManager;
 };
 #pragma warning(pop)
 

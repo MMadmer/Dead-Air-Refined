@@ -55,7 +55,7 @@ struct CDangerLocationPredicate
     IC CDangerLocationPredicate(const Fvector& position) { m_position = position; }
     IC bool operator()(const CAgentLocationManager::CDangerLocationPtr& location) const
     {
-        return (*location == m_position);
+        return (!location->lost() && *location == m_position);
     }
 };
 
@@ -105,6 +105,8 @@ bool CAgentLocationManager::suitable(CAI_Stalker* object, const CCoverPoint* loc
         CAgentEnemyManager::ENEMIES::const_iterator E = this->object().enemy().enemies().end();
         for (; I != E; ++I)
         {
+            if ((*I).m_object.lost())
+                continue;
             // F2: a stalker keeps its cover away from the enemies it knows of, at their believed positions.
             Fvector enemy_position = (*I).m_enemy_position;
             if (bool known{}; DaAi::Tactics::cover_enemy_position(*object, (*I).m_object, known, enemy_position) &&
@@ -192,7 +194,7 @@ float CAgentLocationManager::danger(const CCoverPoint* cover, CAI_Stalker* membe
     LOCATIONS::const_iterator E = m_danger_locations.end();
     for (; I != E; ++I)
     {
-        if (Device.dwTimeGlobal > (*I)->m_level_time + (*I)->m_interval)
+        if ((*I)->lost() || Device.dwTimeGlobal > (*I)->m_level_time + (*I)->m_interval)
             continue;
 
         if (!(*I)->mask().test(mask))
@@ -208,10 +210,8 @@ float CAgentLocationManager::danger(const CCoverPoint* cover, CAI_Stalker* membe
     return (result);
 }
 
-void CAgentLocationManager::update() { remove_old_danger_covers(); }
-void CAgentLocationManager::remove_links(IGameObject* object)
+void CAgentLocationManager::update()
 {
-    m_danger_locations.erase(
-        std::remove_if(m_danger_locations.begin(), m_danger_locations.end(), CRemoveDangerObject(object)),
-        m_danger_locations.end());
+    std::erase_if(m_danger_locations, [](const CDangerLocationPtr& location) { return location->lost(); });
+    remove_old_danger_covers();
 }

@@ -1,9 +1,13 @@
 #include "StdAfx.h"
 #include "ai/monsters/burer/burer_state_attack_run_around.h"
 #include "ai/monsters/state_monster.h"
-#include "ai/monsters/burer/burer.h"
 
 static constexpr float run_around_step = 10.f; // m
+
+CStateBurerAttackRunAround::CStateBurerAttackRunAround(CBaseMonster* monster)
+    : inherited(monster), m_longest(pSettings->read_if_exists<u32>(monster->cNameSect(), "max_runaway_time", 5000))
+{
+}
 
 void CStateBurerAttackRunAround::initialize()
 {
@@ -63,7 +67,7 @@ void CStateBurerAttackRunAround::execute()
 bool CStateBurerAttackRunAround::check_start_conditions() { return true; }
 bool CStateBurerAttackRunAround::check_completion()
 {
-    if ((time_started + object->m_max_runaway_time < Device.dwTimeGlobal) ||
+    if ((time_started + m_longest < Device.dwTimeGlobal) ||
         (object->control().path_builder().is_moving_on_path() && object->control().path_builder().is_path_end(2.f)))
     {
         object->dir().face_target(object->EnemyMan.known_position());

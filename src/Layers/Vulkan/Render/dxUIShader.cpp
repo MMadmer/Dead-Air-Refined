@@ -8,11 +8,12 @@ namespace
 // The vertex shaders of the interface that put a corner where it is given and nowhere else.
 bool keeps_corners(const SPass& pass)
 {
-    if ((pass.gs && pass.gs->sh) || (pass.hs && pass.hs->sh) || (pass.ds && pass.ds->sh) || !pass.vs || !pass.vs->source)
+    const SProgram& program = *pass.program;
+    if ((program.gs && program.gs->sh) || program.tessellated || !program.vs || !program.vs->source)
         return false;
     for (const pcstr name : {"stub_notransform_t", "stub_notransform_t_m2", "stub_notransform_t_m4", "hud_crosshair",
              "xms_ui_shape"})
-        if (!xr_strcmp(pass.vs->source, name))
+        if (!xr_strcmp(program.vs->source, name))
             return true;
     return false;
 }
@@ -32,18 +33,6 @@ CTexture* picture_of(const SPass& pass)
 }
 } // namespace
 
-const shared_str& ui_rect_name()
-{
-    static const shared_str name("xms_ui_rect");
-    return name;
-}
-
-const shared_str& ui_uv_name()
-{
-    static const shared_str name("xms_ui_uv");
-    return name;
-}
-
 void dxUIShader::Set(const ref_shader& shader)
 {
     m_shader = shader;
@@ -54,7 +43,7 @@ void dxUIShader::Set(const ref_shader& shader)
     const SPass& pass = *m_shader->E[0]->passes[0];
     m_picture = picture_of(pass);
     m_in_place = keeps_corners(pass);
-    m_windowed = pass.constants && (pass.constants->get(ui_rect_name()) || pass.constants->get(ui_uv_name()));
+    m_windowed = pass.constants && (pass.constants->find(kUiRect) || pass.constants->find(kUiUv));
 }
 
 void dxUIShader::Copy(IUIShader& _in) { *this = *((dxUIShader*)&_in); }

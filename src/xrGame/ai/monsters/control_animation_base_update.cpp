@@ -6,6 +6,7 @@
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
 #include "detail_path_manager.h"
+#include "flight.h"
 #include "monster_velocity_space.h"
 #include "ai/monsters/control_path_builder_base.h"
 
@@ -85,7 +86,7 @@ void CControlAnimationBase::set_override_animation(pcstr name)
         }
     }
 
-    NODEFAULT;
+    Msg("! [%s] the creature has no motion \"%s\"", m_object->cNameSect().c_str(), name);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -108,7 +109,7 @@ void CControlAnimationBase::SelectAnimation()
         action = m_object->control().path_builder().waits() ? ACT_STAND_IDLE : GetActionFromPath();
     }
 
-    cur_anim_info().set_motion(m_tMotions[action].anim);
+    cur_anim_info().set_motion(motion_of(action));
 
     m_object->CheckSpecParams(spec_params);
 
@@ -124,6 +125,11 @@ void CControlAnimationBase::SelectAnimation()
 
 void CControlAnimationBase::SetTurnAnimation()
 {
+    // Those are turns on its feet.
+    const CFlight* const flight = m_object->drive().flight();
+    if (flight && !flight->sits())
+        return;
+
     float yaw_current, yaw_target;
     m_man->direction().get_heading(yaw_current, yaw_target);
     float delta_yaw = angle_difference(yaw_target, yaw_current);

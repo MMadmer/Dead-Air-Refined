@@ -1,75 +1,33 @@
 #pragma once
-#include "controller/controller.h"
 
-class CEntity;
+class CBaseMonster;
+class MindControl;
 
-enum ETask
+// A monster that another can take (parts/mind_control.h), and whose it is.
+class CControlledEntity
 {
-    eTaskFollow = u32(0),
-    eTaskAttack,
-    eTaskNone = u32(-1)
-};
-
-struct SControlledInfo
-{
-    ETask m_task;
-    const CEntity* m_object;
-    Fvector m_position;
-    u32 m_node;
-    float m_radius;
-};
-
-class XR_NOVTABLE CControlledEntityBase
-{
-public:
-    virtual bool is_under_control() = 0;
-
-    virtual void set_data(const SControlledInfo& info) = 0;
-    virtual SControlledInfo& get_data() = 0;
-    virtual CController* get_controller() = 0;
-
-    virtual void set_task_follow(const CEntity* e) = 0;
-    virtual void set_task_attack(const CEntity* e) = 0;
-
-    virtual void set_under_control(CController* controller) = 0;
-    virtual void free_from_control() = 0;
-
-    virtual void on_reinit() = 0;
-    virtual void on_die() = 0;
-    virtual void on_destroy() = 0;
-};
-
-template <typename _Object>
-class CControlledEntity : public CControlledEntityBase
-{
-    SControlledInfo m_data;
-
-    struct SGroupID
+    struct Group
     {
-        int team_id;
-        int squad_id;
-        int group_id;
-    } saved_id;
+        int team;
+        int squad;
+        int group;
+    };
 
-    _Object* m_object;
-    CController* m_controller;
+    CBaseMonster& m_object;
+    MindControl* m_control{};
+    Group m_own{};
 
 public:
-    bool is_under_control() override { return (m_controller != nullptr); }
-    void set_data(const SControlledInfo& info) override { m_data = info; }
-    SControlledInfo& get_data() override { return m_data; }
-    void set_task_follow(const CEntity* e) override;
-    void set_task_attack(const CEntity* e) override;
+    explicit CControlledEntity(CBaseMonster& object) : m_object(object) {}
 
-    void set_under_control(CController* controller) override;
-    void free_from_control() override;
+    bool is_under_control() const { return m_control; }
+    // Of one that is.
+    const CBaseMonster& master() const;
 
-    void on_reinit() override;
-    void on_die() override;
-    void on_destroy() override;
+    void take(MindControl& control);
+    void free();
 
-    void init_external(_Object* obj) { m_object = obj; }
-    CController* get_controller() override { return m_controller; }
+    void on_reinit() { m_control = nullptr; }
+    void on_die();
+    void on_destroy();
 };
-
-#include "controlled_entity_inline.h"

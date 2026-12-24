@@ -38,8 +38,6 @@
 #include "PHMovementControl.h"
 #include "date_time.h"
 #include "CharacterPhysicsSupport.h"
-#include "ai/monsters/snork/snork.h"
-#include "ai/monsters/burer/burer.h"
 #include "GamePersistent.h"
 #include "Actor.h"
 #include "alife_simulator.h"
@@ -116,6 +114,13 @@ void CCustomMonster::Load(LPCSTR section)
 
     memory().Load(section);
     movement().Load(section);
+
+    for (const CreatureDrives::Kind* const kind : drive_kinds())
+    {
+        m_drives.push_back(kind->make(*this));
+        m_drives.back()->load(section);
+    }
+    m_drive = m_drives.front().get();
     //////////////////////////////////////////////////////////////////////////
 
     ///////////
@@ -158,7 +163,6 @@ void CCustomMonster::reinit()
 
     m_dwLastUpdateTime = 0xffffffff;
     m_tEyeShift.set(0, 0, 0);
-    m_fEyeShiftYaw = 0.f;
 
     //////////////////////////////////////////////////////////////////////////
     // Critical Wounds
@@ -175,6 +179,26 @@ void CCustomMonster::reinit()
     //////////////////////////////////////////////////////////////////////////
     m_update_rotation_on_frame = true;
     m_movement_enabled_before_animation_controller = true;
+
+    m_drive = m_drives.front().get();
+    for (const auto& drive : m_drives)
+        drive->reinit();
+}
+
+std::span<const CreatureDrives::Kind* const> CCustomMonster::drive_kinds() const
+{
+    static const CreatureDrives::Kind* const walks[] = {CreatureDrives::find("walk")};
+    return walks;
+}
+
+void CCustomMonster::move_by(CreatureDrive& drive)
+{
+    if (m_drive == &drive)
+        return;
+    m_drive->leave();
+    m_drive = &drive;
+    m_drive->enter();
+    movement().on_carried_away();
 }
 
 void CCustomMonster::reload(LPCSTR section)
@@ -192,22 +216,6 @@ void CCustomMonster::reload(LPCSTR section)
     m_fog_density_factor = READ_IF_EXISTS(pSettings, r_float, section, "fog_density_factor", .05f);
 
     m_panic_threshold = pSettings->r_float(section, "panic_threshold");
-}
-
-void CCustomMonster::mk_orientation(Fvector& dir, Fmatrix& mR)
-{
-    // orient only in XZ plane
-    dir.y = 0;
-    float len = dir.magnitude();
-    if (len > EPS_S)
-    {
-        // normalize
-        dir.x /= len;
-        dir.z /= len;
-        Fvector up;
-        up.set(0, 1, 0);
-        mR.rotation(dir, up);
-    }
 }
 
 void CCustomMonster::net_Export(NET_Packet& P) // export to server
@@ -267,7 +275,9 @@ void CCustomMonster::shedule_Update(u32 DT)
     // here is monster AI call
     m_fTimeUpdateDelta = dt;
     Level().AIStats.Think.Begin();
-    if (GetScriptControl())
+    if (sitting())
+        think_in_seat();
+    else if (GetScriptControl())
         ProcessScripts();
     else
     {
@@ -278,10 +288,11 @@ void CCustomMonster::shedule_Update(u32 DT)
     Level().AIStats.Think.End();
 
     // Look and action streams
-    if (conditions().health() > 0)
+    if (conditions().health() > 0 && !sitting())
     {
         Exec_Action(dt);
         VERIFY(_valid(Position()));
+        drive().update();
     }
     m_pose.add(Level().timeServer(), movement().m_body.current.yaw, movement().m_body.current.pitch);
 }
@@ -305,17 +316,12 @@ void CCustomMonster::UpdateCL()
     m_client_update_delta = (u32)std::min(Device.dwTimeGlobal - m_last_client_update_time, u32(100));
     m_last_client_update_time = Device.dwTimeGlobal;
 
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
-
     // Every live NPC - stalkers AND mutants alike (this is their common ancestor):
     //  * tramples the grass around its feet through the wind-motor system (near the camera
     //    only - the motor pool is 8 slots and the actor always keeps one);
     //  * takes the wind's push on the body (drag equation, see Actor.cpp) - friction hides
     //    it on the ground, an airborne body drifts with the gale.
-    if (g_Alive())
+    if (g_Alive() && !sitting())
     {
         const env::WindFrame& air = env::frame().wind;
         // Same footprint reasoning as the actor (see Actor.cpp): the shader's gaussian makes
@@ -343,11 +349,6 @@ void CCustomMonster::UpdateCL()
 
     inherited::UpdateCL();
 
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
-
     CScriptEntity::process_sound_callbacks();
 
     if (g_mt_config.test(mtSoundPlayer))
@@ -360,28 +361,21 @@ void CCustomMonster::UpdateCL()
     m_dwCurrentTime = Device.dwTimeGlobal;
     m_pose.update(Level().timeServer());
 
-    if (g_Alive())
+    if (sitting())
+        ride();
+    else if (g_Alive())
     {
         Fvector position = Position();
         UpdatePositionAnimation(position);
 
-        if (!animation_movement_controlled() && m_update_rotation_on_frame)
-            XFORM().rotateY(m_pose.yaw());
         if (!animation_movement_controlled())
-            XFORM().translate_over(position);
-
-        if (!animation_movement_controlled() && m_update_rotation_on_frame)
         {
-            Fmatrix M;
-            M.setHPB(0.0f, -m_pose.pitch(), 0.0f);
-            XFORM().mulB_43(M);
+            if (m_update_rotation_on_frame)
+                drive().stand(position, m_pose.yaw(), m_pose.pitch());
+            else
+                drive().stand(position);
         }
     }
-
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
 
 #ifdef DEBUG
     if (IsMyCamera())
@@ -389,16 +383,11 @@ void CCustomMonster::UpdateCL()
 #endif // DEBUG
 
     update_animation_movement_controller();
-
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
 }
 
 void CCustomMonster::UpdatePositionAnimation(Fvector& position)
 {
-    movement().on_frame(character_physics_support()->movement(), position);
+    position = drive().move(client_update_fdelta());
 
     if (!bfScriptAnimation())
         SelectAnimation(XFORM().k, movement().detail().direction(), movement().speed());
@@ -420,10 +409,9 @@ Fvector CCustomMonster::eye_place()
     const MonsterSpace::SBoneRotation& rotation = head_orientation();
 
     VERIFY(_valid(rotation.current.yaw));
-    VERIFY(_valid(m_fEyeShiftYaw));
     VERIFY(_valid(rotation.current.pitch));
 
-    eye_matrix.setHPB(-rotation.current.yaw + m_fEyeShiftYaw, -rotation.current.pitch, 0);
+    eye_matrix = drive().looking(rotation.current.yaw, rotation.current.pitch);
     eye_matrix.c.add(X.c, m_tEyeShift);
 
     VERIFY(_valid(eye_matrix));
@@ -466,7 +454,11 @@ Fmatrix CCustomMonster::eye_view()
     return full;
 }
 
-Perception::Watcher::Rays CCustomMonster::eye_rays() { return {memory().visual().transparency_threshold(), CDB::OPT_CULL}; }
+Perception::Watcher::Rays CCustomMonster::eye_rays()
+{
+    const Seat* const seat = sitting().seat();
+    return {memory().visual().transparency_threshold(), CDB::OPT_CULL, seat ? &seat->object() : nullptr};
+}
 
 void CCustomMonster::UpdateCamera()
 {
@@ -487,6 +479,7 @@ void CCustomMonster::Die(IGameObject* who)
 {
     inherited::Die(who);
     movement().on_death();
+    drive().gone();
     SetActorVisibility(ID(), 0.f);
 }
 
@@ -577,6 +570,7 @@ void CCustomMonster::Hit(SHit* pHDS)
 
 void CCustomMonster::net_Destroy()
 {
+    drive().gone();
     inherited::net_Destroy();
     CScriptEntity::net_Destroy();
     sound().unload();
@@ -732,12 +726,6 @@ IFactoryObject* CCustomMonster::_construct()
     CScriptEntity::_construct();
 
     return (this);
-}
-
-void CCustomMonster::net_Relcase(IGameObject* object)
-{
-    inherited::net_Relcase(object);
-    memory().remove_links(object);
 }
 
 void CCustomMonster::set_fov(float new_fov)
@@ -1029,7 +1017,7 @@ Fvector CCustomMonster::predict_position(const float& time_to_check) const
 }
 
 Fvector CCustomMonster::target_position() const { return (movement().target_position()); }
-void CCustomMonster::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CCustomMonster::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     bool already_initialized = animation_movement_controlled();
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);
@@ -1062,7 +1050,7 @@ void CCustomMonster::destroy_anim_mov_ctrl()
 void CCustomMonster::ForceTransform(const Fmatrix& m)
 {
     character_physics_support()->ForceTransform(m);
-    const float block_damage_time_seconds = 2.f;
+    drive().placed();
 }
 
 Fvector CCustomMonster::spatial_sector_point()

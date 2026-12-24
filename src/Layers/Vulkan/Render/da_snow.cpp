@@ -1109,7 +1109,7 @@ void set_common(CBackend& cmd)
     cmd.set_c("da_sn_win2", win2);
 }
 
-void set_map(CBackend& cmd, pcstr name, const Map& m) { cmd.set_c(name, m.xf()); }
+void set_map(CBackend& cmd, ConstantName name, const Map& m) { cmd.set_c(name, m.xf()); }
 
 void clear_map(CBackend& cmd, const Map& m, const Rect& r, bool untouched)
 {
@@ -1542,8 +1542,12 @@ void da_snow_frame_publish()
 
 void da_snow_frame_prepare(CBackend& cmd_list)
 {
-    // A frame the camera update did not reach publishes here (a no-op otherwise).
-    da_snow_frame_publish();
+    // A frame the camera update did not reach publishes here.
+    if (g.publish_frame != Device.dwFrame)
+    {
+        da_snow_frame_publish();
+        ConstantEpoch::frame_changed();
+    }
     if (!g.depth_on || !g.frame)
         return;
     const SSnowFrame& fr = *g.frame;
@@ -1595,9 +1599,9 @@ void da_snow_render_grid(CBackend& cmd_list)
     set_common(cmd_list);
     const Preset& p = k_presets[g.preset];
     cmd_list.set_c("da_sn_grid", p.reach, 0.1f * p.reach, k_grid_min, k_grid_bias);
-    R_constant* rings = cmd_list.get_c("da_sn_rings")._get();
-    R_constant* holes = cmd_list.get_c("da_sn_holes")._get();
-    R_constant* tiles = cmd_list.get_c("da_sn_tiles")._get();
+    R_constant* rings = cmd_list.get_c("da_sn_rings");
+    R_constant* holes = cmd_list.get_c("da_sn_holes");
+    R_constant* tiles = cmd_list.get_c("da_sn_tiles");
     for (u32 k = 0; k < k_max_rings; ++k)
     {
         cmd_list.set_ca(rings, k, grid.rings[k]);
@@ -1642,9 +1646,9 @@ void da_snow_render_cascade(CBackend& cmd_list, u32 cascade, const Fmatrix& vp)
     set_common(cmd_list);
     const Preset& p = k_presets[g.preset];
     cmd_list.set_c("da_sn_grid", p.reach, 0.1f * p.reach, k_grid_min, 0.f);
-    R_constant* rings = cmd_list.get_c("da_sn_rings")._get();
-    R_constant* holes = cmd_list.get_c("da_sn_holes")._get();
-    R_constant* tiles = cmd_list.get_c("da_sn_tiles")._get();
+    R_constant* rings = cmd_list.get_c("da_sn_rings");
+    R_constant* holes = cmd_list.get_c("da_sn_holes");
+    R_constant* tiles = cmd_list.get_c("da_sn_tiles");
     for (u32 k = 0; k < k_max_rings; ++k)
     {
         cmd_list.set_ca(rings, k, grid.rings[k]);

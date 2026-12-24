@@ -33,9 +33,6 @@ void SStaticSound::Play(u32 flags)
     m_Source.play_at_pos(nullptr, m_Position, flags);
     m_Source.set_volume(m_Volume);
     m_Source.set_frequency(m_Freq);
-    // How far a level's author let its full loudness reach says how large the thing is: a stream, a turbine, a drop.
-    if (const CSound_params* params = m_Source.get_params())
-        m_Source.set_size(std::min(params->min_distance * .25f, 8.f));
 }
 
 void SStaticSound::Update(u32 game_time, u32 global_time)
@@ -194,9 +191,7 @@ void CLevelSoundManager::Load()
         for (const XMS::LevelSound& s : things.sounds)
         {
             // a sound the game has not is left out: creating it would stop the game
-            string_path found;
-            xr_string file = s.name + ".ogg";
-            if (!FS.exist(found, "$game_sounds$", file.c_str()))
+            if (!GEnv.Sound->exists(s.name.c_str()))
             {
                 Msg("! [level things] the sound '%s' is no sound of the game: left out", s.name.c_str());
                 continue;
@@ -217,6 +212,7 @@ void CLevelSoundManager::Load()
 
     // music
     m_CurrentTrack = -1;
+    m_LastTrack = u32(-1);
 
     CInifile& gameLtx = *pGameIni;
 
@@ -278,10 +274,14 @@ void CLevelSoundManager::Update()
                 if (T.in(game_time))
                     indices.push_back(k);
             }
+            // Any but the one that has just been heard.
+            if (indices.size() > 1)
+                std::erase(indices, m_LastTrack);
             if (!indices.empty())
             {
                 u32 idx = Random.randI(indices.size());
-                m_CurrentTrack = indices[idx];
+                m_LastTrack = indices[idx];
+                m_CurrentTrack = int(m_LastTrack);
                 SMusicTrack& T = m_MusicTracks[m_CurrentTrack];
                 T.Play();
                 T.SetVolume(m_CurrentVolume);

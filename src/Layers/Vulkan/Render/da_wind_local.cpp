@@ -318,26 +318,19 @@ void da_wind_local_run(CBackend& cmd)
     const float dt = std::max(Device.fTimeDelta, 0.f);
     const float e = expf(-decay * dt), c = _cos(omega * dt), s = _sin(omega * dt);
 
-    SPass& S = *v.shader->E[0]->passes[0];
-    cmd.set_States(S.state);
-    cmd.set_CS(S.cs);
-    cmd.set_Constants(S.constants);
+    cmd.set_Shader(v.shader);
     cmd.set_c("da_wl_spring", e * (c + decay / omega * s), e * s / omega, -e * s * (omega * omega + decay * decay) / omega,
         e * (c - decay / omega * s));
     cmd.set_c("da_wl_layout", float(kBricksAt), float(kItemsAt), dt > 1e-5f ? 1.f / dt : 0.f, 0.f);
-    cmd.SRVSManager.SetCSResource(0, v.data.srv);
+    cmd.set_Resource(gvk::Stage::CS, 0, v.data.srv);
     for (u32 level = 0; level < kSprings; ++level)
-        cmd.SRVSManager.SetCSResource(1 + level, v.named[level][1]->get_SRView());
+        cmd.set_Resource(gvk::Stage::CS, 1 + level, v.named[level][1]->get_SRView());
     gvk::UnorderedAccessView* uavs[volCount]{v.uav[volNear][v.cur], v.uav[volFar][v.cur], v.uav[volAir][0]};
     gvk::UnorderedAccessView* none[volCount]{};
     const UINT initial[volCount]{~0u, ~0u, ~0u};
     ctx->CSSetUnorderedAccessViews(0, volCount, uavs, initial);
     cmd.Compute(u32(v.bricks.size() / 4), 1, 1);
     ctx->CSSetUnorderedAccessViews(0, volCount, none, initial);
-    for (u32 slot = 0; slot < 1 + kSprings; ++slot)
-        cmd.SRVSManager.SetCSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    cmd.clear_CS_resources();
 }
 
 void da_wind_local_destroy()

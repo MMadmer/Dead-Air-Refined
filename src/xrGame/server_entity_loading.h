@@ -19,11 +19,11 @@ class CSE_Abstract;
 class ServerEntityLoading
 {
 public:
-    // How much of a record is the entity's class's. A class that reads past the end of a packet reads zeros there.
+    // How much of a record is the entity's class's: a packet the class reads past the end of was written by another one.
     enum class Fit : u8
     {
         Whole,
-        Spawn,   // the update is another class's
+        Spawn,   // the update is another class's, or none
         Nothing, // the spawn data is
     };
 
@@ -63,7 +63,8 @@ public:
 
     [[nodiscard]] u32 count() const { return u32(m_records.size()); }
     [[nodiscard]] const shared_str& section(u32 index) const { return m_kinds[m_records[index].kind].section; }
-    // The entity of a record, null when the game does not know its section. Once each, from the first to the last.
+    // The entity of a record, null when the game does not know its section or the record is none: its section is the empty
+    // one then. Once each, from the first to the last.
     [[nodiscard]] CSE_Abstract* take(u32 index);
     [[nodiscard]] Fit fit(u32 index) const { return m_records[index].fit; } // of a taken one
     // Another entity of the record, with its spawn data alone.

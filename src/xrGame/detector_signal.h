@@ -1,0 +1,40 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// When a detector sounds for a thing in its reach, and how high.
+#pragma once
+
+namespace detector
+{
+// The signals for one thing in reach.
+struct SignalClock
+{
+    float period{}; // s
+    float since{};
+
+    // Whether the next signal is given now; `seconds` have passed since the last question.
+    bool due(const float seconds)
+    {
+        if (since <= period)
+        {
+            since += seconds;
+            return false;
+        }
+        since = 0.f;
+        return true;
+    }
+};
+
+struct Tone
+{
+    float period; // s
+    float pitch;
+};
+
+// The nearer the thing, the more often the detector sounds and the higher. `shortest` and `longest` are the periods at the
+// thing and at the end of the reach; `share` is how far it is, 0..1 of the reach.
+constexpr Tone tone_at(const float shortest, const float longest, const float share)
+{
+    return {shortest + (longest - shortest) * share * share, 1.4f - 0.5f * share};
+}
+} // namespace detector

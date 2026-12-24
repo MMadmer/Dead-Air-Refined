@@ -2,7 +2,6 @@
 #include "ai/monsters/poltergeist/poltergeist_state_attack_hidden.h"
 #include "ai/monsters/state_monster.h"
 #include "ai/monsters/states/monster_state_home_point_attack.h"
-#include "poltergeist.h"
 #include "sound_player.h"
 #include "xrCore/_vector3d_ext.h"
 
@@ -15,8 +14,11 @@ std::span<const StateNode> CStatePoltergeistAttackHidden::tree()
 }
 
 CStatePoltergeistAttackHidden::CStatePoltergeistAttackHidden(CBaseMonster* monster)
-    : inherited(monster), object(static_cast<CPoltergeist*>(monster))
+    : inherited(monster)
 {
+    const pcstr section = monster->cNameSect().c_str();
+    m_fly_radius = pSettings->read_if_exists<float>(section, "detection_fly_around_distance", 15.f);
+    m_fly_side_time = pSettings->read_if_exists<float>(section, "detection_fly_around_change_direction_time", 7.f);
 }
 
 void CStatePoltergeistAttackHidden::initialize()
@@ -35,7 +37,7 @@ void CStatePoltergeistAttackHidden::select_target_for_move()
 
     Fvector const self2enemy = enemy_pos - self_pos;
 
-    float const fly_radius = object->get_fly_around_distance() * m_fly_radius_factor;
+    float const fly_radius = m_fly_radius * m_fly_radius_factor;
 
     Fvector const enemy_dir = normalize(enemy->Direction());
     Fvector const front_point = enemy_pos + (enemy_dir * fly_radius);
@@ -50,7 +52,7 @@ void CStatePoltergeistAttackHidden::select_target_for_move()
         }
 
         m_fly_left = left_side;
-        m_fly_side_select_tick = xr_current_time() + (u32)(1000 * object->get_fly_around_change_direction_time());
+        m_fly_side_select_tick = xr_current_time() + u32(1000 * m_fly_side_time);
     }
 
     Fvector const enemy2self = -fly_radius * normalize(self2enemy);

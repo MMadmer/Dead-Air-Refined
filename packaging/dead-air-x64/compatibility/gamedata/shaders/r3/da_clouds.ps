@@ -13,7 +13,7 @@
 //   2/3 - the volumetric march (da_clouds_march.ps) upsampled from half resolution.
 Texture2D s_cloud_map;
 Texture2D s_clouds;
-uniform float4 da_cloud_debug; // x: 0 off, 1 transmittance, 2 raw colour
+static const float4 da_cloud_debug = da_frame.da_cloud_debug; // x: 0 off, 1 transmittance, 2 raw colour
 
 struct v2p
 {
@@ -35,7 +35,8 @@ float4 main(v2p I, float4 pos2d : SV_Position) : SV_Target
 	// dull grey day. Fair weather keeps its sky; the heavier the overcast (the rain closes it,
 	// da_cloud_params.x), the darker. The share comes with the haze's sky tint (r2.cpp, da_sky_overcast),
 	// which takes it off its own colour: a fogged silhouette converges to this darkened sky, not the bright one.
-	const float overcast = da_sky_tint.w;
+	// It is a share of the displayed sky, and in the scene's linear light the same darkening is steeper.
+	const float overcast = 1.0f - pow(1.0f - saturate(da_sky_tint.w), 1.25f);
 	[branch] if (horizon <= 0.0f || da_cloud_params.x <= 0.001f)
 		return float4(0, 0, 0, 1.0f - overcast);
 
@@ -101,12 +102,13 @@ float4 main(v2p I, float4 pos2d : SV_Position) : SV_Target
 	[branch] if (da_cloud_debug.x > 0.5f)
 	{
 		[branch] if (da_cloud_debug.x < 1.5f)
-			return float4(T.xxx * scale, 0.0f);
-		return float4(col * scale, 0.0f);
+			return float4(da_scene_from_display(T.xxx * scale), 0.0f);
+		return float4(da_scene_from_display(col * scale), 0.0f);
 	}
-	col *= scale * horizon;
+	// The deck is lit in the units of the sky's cube, a display's (sky2.ps); the scene is linear light (da_tone.h). The
+	// colour is premultiplied: what is converted is the cloud's own.
+	const float cover = max(1.0f - T, 1e-3f);
+	col = da_scene_from_display(col * scale / cover) * (cover * horizon);
 	T = lerp(1.0f - overcast, T, horizon);
-	// Output dithering against 8-bit banding on a half-sky gradient.
-	col += (da_cl_hash(pos2d.xy) - 0.5f) * (1.0f / 255.0f);
-	return float4(col, T);
+	return float4(col, saturate(T));
 }

@@ -33,7 +33,6 @@ public:
     virtual void step(float seconds) = 0;
     virtual void SetPhysicsRefObject(IPhysicsShellHolder* ref_object) = 0;
     virtual IPhysicsShellHolder* PhysicsRefObject() = 0;
-    virtual void NetRelcase(IPhysicsShellHolder* O) = 0;
     virtual CPHActorCharacter* CastActorCharacter() = 0;
 
     // Body.

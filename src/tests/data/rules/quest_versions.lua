@@ -1,0 +1,21 @@
+-- What a graph of an older version is once it is read: `from` is lifted to `to`, step by step, and nothing else of it changes.
+return {
+	{ says = "a plain signal of version 1 is every module's",
+		from = { nq = 1, id = "q", nodes = { { id = "a", kind = "trigger.when", cond = { { kind = "event.signal", params = { name = "done" } } } } } },
+		to = { nq = 2, id = "q", nodes = { { id = "a", kind = "trigger.when", cond = { { kind = "event.signal", params = { name = "*.done" } } } } } } },
+	{ says = "a dotted signal stays as it is",
+		from = { nq = 1, id = "q", nodes = { { id = "a", kind = "trigger.when", cond = { { kind = "event.signal", params = { name = "mod_b.done" } } } } } },
+		to = { nq = 2, id = "q", nodes = { { id = "a", kind = "trigger.when", cond = { { kind = "event.signal", params = { name = "mod_b.done" } } } } } } },
+	{ says = "a signal under a group of conditions is reached",
+		from = { nq = 1, id = "q", nodes = { { id = "a", kind = "trigger.when", cond = { { any = { { kind = "event.signal", params = { name = "x" } } } } } } } },
+		to = { nq = 2, id = "q", nodes = { { id = "a", kind = "trigger.when", cond = { { any = { { kind = "event.signal", params = { name = "*.x" } } } } } } } } },
+	{ says = "what a graph sends does not change",
+		from = { nq = 1, id = "q", nodes = { { id = "a", kind = "flow.step", on_enter = { { kind = "signal.send", params = { name = "done" } } } } } },
+		to = { nq = 2, id = "q", nodes = { { id = "a", kind = "flow.step", on_enter = { { kind = "signal.send", params = { name = "done" } } } } } } },
+	{ says = "a behaviour graph counts the same versions under beh",
+		from = { beh = 1, id = "b", nodes = { { id = "a", kind = "wait.until", cond = { { kind = "event.signal", params = { name = "go" } } } } } },
+		to = { beh = 2, id = "b", nodes = { { id = "a", kind = "wait.until", cond = { { kind = "event.signal", params = { name = "*.go" } } } } } } },
+	{ says = "a graph of the newest version is read as it is",
+		from = { nq = 2, id = "q", nodes = { { id = "a", kind = "trigger.when", cond = { { kind = "event.signal", params = { name = "done" } } } } } },
+		to = { nq = 2, id = "q", nodes = { { id = "a", kind = "trigger.when", cond = { { kind = "event.signal", params = { name = "done" } } } } } } },
+}

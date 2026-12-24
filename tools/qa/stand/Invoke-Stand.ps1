@@ -7,7 +7,7 @@
 #   tools\qa\stand\Invoke-Stand.ps1 -Name core-g0-pedro-a -ExtraArgs '-always_active' -Tga `
 #       -Bin <baseline>\bin -Overlay <baseline>\gamedata
 #
-# Runs land in D:\Games\Dead Air\_work\stand\qa\<Name>. Every run re-copies the
+# Runs land in <runs>\stand\qa\<Name> (tools\places.py). Every run re-copies the
 # runtime DLLs, so a fallback test that renamed one in the rig is undone by the next run.
 [CmdletBinding()]
 param(
@@ -37,8 +37,8 @@ param(
     [switch]$ClearShaderCache,
     # Grab the window on the scenario's "[qa] SHOT <n>" lines into <run>\window (UI scenarios).
     [switch]$WindowShots,
-    [string]$Out = 'D:\Games\Dead Air\_work\stand\qa',
-    [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag'
+    [string]$Out = (& "$PSScriptRoot\..\..\place.ps1" runs 'stand\qa'),
+    [string]$Rig = (& "$PSScriptRoot\..\..\place.ps1" rig)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -99,7 +99,7 @@ try {
         Wait-Process -Id $engine.ProcessId -Timeout 15 -ErrorAction SilentlyContinue
     }
     # The log and the program of a run that has just ended stay held for a moment.
-    foreach ($held in 'appdata\logs\grizzly_admin.log', 'xrEngine.exe') {
+    foreach ($held in "appdata\logs\$(& "$PSScriptRoot\..\..\place.ps1" log_name)", 'xrEngine.exe') {
         $held = Join-Path $Rig $held
         for ($i = 0; $i -lt 30 -and (Test-Path -LiteralPath $held); $i++) {
             try { [IO.File]::Open($held, 'Open', 'ReadWrite', 'None').Dispose(); break } catch { Start-Sleep -Seconds 2 }

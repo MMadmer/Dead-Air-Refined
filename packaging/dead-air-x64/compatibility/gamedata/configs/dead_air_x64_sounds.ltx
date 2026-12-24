@@ -1,10 +1,12 @@
 ; What a loud sound is heard as beside its own recording: what is left of it far away, and what the open country answers.
 ; docs/dead-air/SOUND.md, "Near, far and after".
 ;
-; A kind of sounds - [shot] of weapons without a silencer, [explosion] - says:
+; Which of them a sound has its rule names: layers = <section> (dead_air_x64_sound_rules.ltx). A kind of sounds - [shot] of
+; weapons without a silencer, [explosion] - says:
 ;   goes    = metres its own recording is whole up to, metres it is silent from
 ;   indoors = seconds of its own recording under a roof: the rest of it is the answer of the open place it was made in
 ;   layers  = the sections of what is heard beside it
+;   rule    = the rule they are heard by (dead_air_x64_sound_rules.ltx), whatever their recordings' is
 ; A weapon or an explosive names another kind by a line of its own section: snd_shoot_layers, snd_explode_layers = <section>
 ; (off: none). A sound that is made of layers itself (snd_1_layer, ...) has none of these.
 ;
@@ -20,6 +22,7 @@
 goes    = 120, 400
 indoors = 0.6
 layers  = shot_echo, shot_far
+rule    = layer
 
 [shot_echo]
 echo        = on
@@ -44,6 +47,7 @@ recording_6 = ambient\lar_ambients\lar_war\ambient_gunfire_14, 15.86, 1.6
 goes    = 90, 300
 indoors = 1.2
 layers  = explosion_echo, explosion_far
+rule    = layer
 
 [explosion_echo]
 echo        = on

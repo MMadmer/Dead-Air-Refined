@@ -12,6 +12,7 @@
 #include "Inventory.h"
 #include "relation_rules.h"
 #include "upgrade_rules.h"
+#include "ai/monsters/brain_plan.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrScriptEngine/script_protect.hpp"
 #include "xrScriptEngine/Functor.hpp"
@@ -70,6 +71,7 @@ CScriptIniFile* reload_system_ini()
     CInventory::RereadRules();
     read_relation_rules();
     read_upgrade_graph();
+    forget_brain_plans();
     return (CScriptIniFile*)pSettings;
 }
 //Alundaio: END
