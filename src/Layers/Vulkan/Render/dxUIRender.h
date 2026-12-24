@@ -5,6 +5,8 @@
 
 namespace xray::render
 {
+class dxUIShader;
+
 class dxUIRender : public IUIRender
 {
 public:
@@ -49,9 +51,8 @@ private:
         u32 count{};
     };
 
-    void DrawVertices(const ref_shader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type);
-    void Record(const ref_shader& shader, UIDrawList::Key key, const UIDrawList::Bounds& bounds, u32 first, u32 count);
-    void Study(const ref_shader& shader);
+    void DrawVertices(const dxUIShader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type);
+    void Record(const dxUIShader& shader, UIDrawList::Key key, const UIDrawList::Bounds& bounds, u32 first, u32 count);
     void DrawRun(const UIDrawList::Run& run);
 
     ref_geom hGeom_TL;
@@ -68,10 +69,6 @@ private:
 
     Irect m_scissor{};
     bool m_clipped{};
-
-    ref_shader m_studied; // the shader the two answers below are about
-    bool m_in_place{};    // it draws nowhere but between the corners it is given
-    bool m_windowed{};    // it asks for the rectangle of the window it draws
 };
 
 extern dxUIRender UIRenderImpl;
