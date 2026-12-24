@@ -207,13 +207,20 @@ Resource* Resource::From(gvk::Resource* resource)
 
 void ReleaseResourceStorage(Device* device, Resource& r)
 {
+    if (r.counted)
+        device->Uncounted(r);
+    TransientHeap* const heap = r.heap;
+    if (heap)
+    {
+        heap->Leave(r);
+        r.heap = nullptr;
+        r.memory = {};
+    }
     const VkImage image = r.image;
     const VkBuffer buffer = r.buffer;
     const VkBuffer linear = r.linear;
     const Allocation memory = r.memory;
     const Allocation linearMemory = r.linearMemory;
-    if (r.counted)
-        device->Uncounted(r);
     const VkImageView rateView = r.rateView;
     const VkImageView nativeView = r.nativeView;
     r.rateView = r.nativeView = VK_NULL_HANDLE;
@@ -222,9 +229,9 @@ void ReleaseResourceStorage(Device* device, Resource& r)
     r.linear = VK_NULL_HANDLE;
     r.memory = {};
     r.linearMemory = {};
-    if (!image && !buffer && !linear && !memory.Valid() && !linearMemory.Valid() && !rateView && !nativeView)
+    if (!image && !buffer && !linear && !memory.Valid() && !linearMemory.Valid() && !rateView && !nativeView && !heap)
         return;
-    DeferAction(device, [device, image, buffer, linear, memory, linearMemory, rateView, nativeView] {
+    DeferAction(device, [device, image, buffer, linear, memory, linearMemory, rateView, nativeView, heap] {
         device->DestroyLate(rateView);
         device->DestroyLate(nativeView);
         device->DestroyLate(image);
@@ -232,6 +239,8 @@ void ReleaseResourceStorage(Device* device, Resource& r)
         device->DestroyLate(linear);
         device->memory.Free(memory);
         device->memory.Free(linearMemory);
+        if (heap)
+            heap->Release();
     });
 }
 
@@ -367,9 +376,86 @@ void Buffer::OnDebugName(const char* name)
         m_device->Name(VK_OBJECT_TYPE_BUFFER, u64(buffer), name);
 }
 
+namespace
+{
+// How the image of a texture is made. `families` holds the queue families the description points to.
+VkImageCreateInfo ImageInfoOf(Device* device, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth, u32 mips,
+    u32 arraySize, gvk::Format format, u32 samples, UINT bind, UINT misc, bool initialData, u32 (&families)[3])
+{
+    VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    info.imageType = dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? VK_IMAGE_TYPE_1D :
+        dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
+    info.format = ImageFormat(format, bind);
+    info.extent = {width, dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? 1u : height,
+        dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? depth : 1u};
+    info.mipLevels = mips;
+    info.arrayLayers = dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 1u : arraySize;
+    info.samples = VkSampleCountFlagBits(samples);
+    info.tiling = VK_IMAGE_TILING_OPTIMAL;
+    info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    const bool depthImage = (AspectOf(info.format) & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
+    if ((misc & gvk::RESOURCE_MISC_TEXTURECUBE) && arraySize >= 6)
+        info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
+    if (dim == gvk::RESOURCE_DIMENSION_TEXTURE3D && (bind & (gvk::BIND_RENDER_TARGET | gvk::BIND_UNORDERED_ACCESS)))
+        info.flags |= VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT;
+    // Typeless colour textures take views of other formats of their class.
+    if (IsTypeless(format) && !depthImage)
+        info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT;
+    info.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    if ((bind & gvk::BIND_SHADER_RESOURCE) || !depthImage)
+        info.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
+    if (bind & gvk::BIND_RENDER_TARGET)
+        info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    if (bind & gvk::BIND_DEPTH_STENCIL)
+        info.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    if (bind & gvk::BIND_UNORDERED_ACCESS)
+    {
+        info.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
+        // sRGB formats cannot be storage images: their UNORM twin is (the UAV views it so).
+        if (Format(format).srgb)
+            info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT;
+    }
+    // The engine's shading rate image (R8_UINT, one texel per tile) is used as the rate attachment.
+    if (device->caps.shadingRate && format == gvk::FORMAT_R8_UINT && (bind & gvk::BIND_UNORDERED_ACCESS) &&
+        dim == gvk::RESOURCE_DIMENSION_TEXTURE2D && samples == 1)
+        info.usage |= VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
+    if (samples > 1)
+        info.usage &= ~VkImageUsageFlags(VK_IMAGE_USAGE_STORAGE_BIT);
+
+    const u32 familyCount = SharingFamilies(device, (bind & gvk::BIND_UNORDERED_ACCESS) != 0, initialData && !depthImage,
+        families);
+    if (familyCount > 1)
+    {
+        info.sharingMode = VK_SHARING_MODE_CONCURRENT;
+        info.queueFamilyIndexCount = familyCount;
+        info.pQueueFamilyIndices = families;
+    }
+    return info;
+}
+} // namespace
+
+bool NeedsOf(Device* device, const gvk::Texture2DDesc& desc, VkMemoryRequirements& needs, bool& alone)
+{
+    if (!desc.Width || !desc.Height || !desc.MipLevels || !desc.ArraySize || desc.Usage != gvk::USAGE_DEFAULT ||
+        Format(desc.Format).format == VK_FORMAT_UNDEFINED)
+        return false;
+    u32 families[3];
+    const VkImageCreateInfo info = ImageInfoOf(device, gvk::RESOURCE_DIMENSION_TEXTURE2D, desc.Width, desc.Height, 1,
+        desc.MipLevels, desc.ArraySize, desc.Format, (std::max)(1u, desc.SampleDesc.Count), desc.BindFlags, desc.MiscFlags,
+        false, families);
+    VkDeviceImageMemoryRequirements image{VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS};
+    image.pCreateInfo = &info;
+    VkMemoryDedicatedRequirements dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS};
+    VkMemoryRequirements2 out{VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, &dedicated};
+    g_vk.vkGetDeviceImageMemoryRequirements(device->vk, &image, &out);
+    needs = out.memoryRequirements;
+    alone = dedicated.requiresDedicatedAllocation != VK_FALSE;
+    return true;
+}
+
 HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
     u32 mips, u32 arraySize, gvk::Format format, u32 samples, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
-    const gvk::SubresourceData* data)
+    const gvk::SubresourceData* data, TransientHeap* heap, VkDeviceSize offset)
 {
     if (!width || !height || !depth || !arraySize)
         return E_INVALIDARG;
@@ -418,59 +504,12 @@ HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32
         return S_OK;
     }
 
-    VkImageCreateInfo& info = r.imageInfo;
-    info = VkImageCreateInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-    info.imageType = dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? VK_IMAGE_TYPE_1D :
-        dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
-    info.format = ImageFormat(format, bind);
-    info.extent = {width, dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? 1u : height,
-        dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? depth : 1u};
-    info.mipLevels = r.mipLevels;
-    info.arrayLayers = dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 1u : arraySize;
-    info.samples = VkSampleCountFlagBits(r.samples);
-    info.tiling = VK_IMAGE_TILING_OPTIMAL;
-    info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    r.aspect = AspectOf(info.format);
-    const bool depthImage = (r.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
-    if ((misc & gvk::RESOURCE_MISC_TEXTURECUBE) && arraySize >= 6)
-        info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
-    if (dim == gvk::RESOURCE_DIMENSION_TEXTURE3D && (bind & (gvk::BIND_RENDER_TARGET | gvk::BIND_UNORDERED_ACCESS)))
-        info.flags |= VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT;
-    // Typeless colour textures take views of other formats of their class.
-    if (IsTypeless(format) && !depthImage)
-        info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT;
-    info.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    if ((bind & gvk::BIND_SHADER_RESOURCE) || !depthImage)
-        info.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
-    if (bind & gvk::BIND_RENDER_TARGET)
-        info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    if (bind & gvk::BIND_DEPTH_STENCIL)
-        info.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-    if (bind & gvk::BIND_UNORDERED_ACCESS)
-    {
-        info.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
-        // sRGB formats cannot be storage images: their UNORM twin is (the UAV views it so).
-        if (fmt.srgb)
-            info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT;
-    }
-    // The engine's shading rate image (R8_UINT, one texel per tile) is used as the rate attachment.
-    if (device->caps.shadingRate && format == gvk::FORMAT_R8_UINT && (bind & gvk::BIND_UNORDERED_ACCESS) &&
-        dim == gvk::RESOURCE_DIMENSION_TEXTURE2D && r.samples == 1)
-        info.usage |= VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
-    if (r.samples > 1)
-        info.usage &= ~VkImageUsageFlags(VK_IMAGE_USAGE_STORAGE_BIT);
-
     const bool initialData = data && data->pSysMem;
     u32 families[3];
-    const bool async = (bind & gvk::BIND_UNORDERED_ACCESS) != 0;
-    const bool viaTransfer = initialData && !depthImage;
-    const u32 familyCount = SharingFamilies(device, async, viaTransfer, families);
-    if (familyCount > 1)
-    {
-        info.sharingMode = VK_SHARING_MODE_CONCURRENT;
-        info.queueFamilyIndexCount = familyCount;
-        info.pQueueFamilyIndices = families;
-    }
+    const VkImageCreateInfo& info = r.imageInfo = ImageInfoOf(device, dim, width, height, depth, r.mipLevels, arraySize, format,
+        r.samples, bind, misc, initialData, families);
+    r.aspect = AspectOf(info.format);
+    const bool viaTransfer = initialData && !(r.aspect & VK_IMAGE_ASPECT_DEPTH_BIT);
     VkResult result = g_vk.vkCreateImage(device->vk, &info, nullptr, &r.image);
     if (result != VK_SUCCESS)
     {
@@ -486,20 +525,27 @@ HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32
     g_vk.vkGetImageMemoryRequirements2(device->vk, &reqInfo, &req2);
     const bool attachment = (bind & (gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL)) != 0;
     // Render targets get their own allocation where the driver wants it (better compression on NVIDIA).
-    const bool dedicated = dedicatedReq.requiresDedicatedAllocation ||
-        (dedicatedReq.prefersDedicatedAllocation && attachment) || req2.memoryRequirements.size >= kDedicatedThreshold;
-    if (!device->memory.Allocate(req2.memoryRequirements, MemoryClass::Device, dedicated, r.image, VK_NULL_HANDLE, r.memory) ||
-        g_vk.vkBindImageMemory(device->vk, r.image, r.memory.memory, r.memory.offset) != VK_SUCCESS)
+    const bool dedicated = !heap && (dedicatedReq.requiresDedicatedAllocation ||
+        (dedicatedReq.prefersDedicatedAllocation && attachment) || req2.memoryRequirements.size >= kDedicatedThreshold);
+    const bool placed = heap ? heap->Place(r, req2.memoryRequirements, offset) :
+        device->memory.Allocate(req2.memoryRequirements, MemoryClass::Device, dedicated, r.image, VK_NULL_HANDLE, r.memory);
+    if (!placed || g_vk.vkBindImageMemory(device->vk, r.image, r.memory.memory, r.memory.offset) != VK_SUCCESS)
         return E_OUTOFMEMORY;
     device->Counted(r);
     // -vkstats: the targets with what may cost them compression (mutable formats, storage, concurrent sharing).
     if (device->stats && attachment)
     {
-        Log("* target %ux%u format %u (vk %u) mips %u layers %u: usage 0x%X%s%s%s%s", width, height, unsigned(format),
+        Log("* target %ux%u format %u (vk %u) mips %u layers %u: usage 0x%X%s%s%s%s%s", width, height, unsigned(format),
             unsigned(info.format), info.mipLevels, info.arrayLayers, info.usage,
             (info.flags & VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT) ? ", mutable" : "",
             (info.usage & VK_IMAGE_USAGE_STORAGE_BIT) ? ", storage" : "",
-            info.sharingMode == VK_SHARING_MODE_CONCURRENT ? ", concurrent" : "", dedicated ? ", dedicated" : "");
+            info.sharingMode == VK_SHARING_MODE_CONCURRENT ? ", concurrent" : "", dedicated ? ", dedicated" : "",
+            heap ? ", in turns" : "");
+    }
+    if (heap)
+    {
+        r.states.assign(1, ImageState{});
+        return S_OK;
     }
 
     // Initial layout and contents.
@@ -575,7 +621,8 @@ void Texture1D::OnDebugName(const char* name)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }
 
-HRESULT Texture2D::Create(Device* device, const gvk::Texture2DDesc& desc, const gvk::SubresourceData* data, Texture2D** out)
+HRESULT Texture2D::Create(Device* device, const gvk::Texture2DDesc& desc, const gvk::SubresourceData* data, Texture2D** out,
+    TransientHeap* heap, VkDeviceSize offset)
 {
     *out = nullptr;
     Texture2D* t = new (std::nothrow) Texture2D(device);
@@ -584,7 +631,7 @@ HRESULT Texture2D::Create(Device* device, const gvk::Texture2DDesc& desc, const 
     t->m_desc = desc;
     const HRESULT hr = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE2D, desc.Width, desc.Height, 1,
         desc.MipLevels, desc.ArraySize, desc.Format, desc.SampleDesc.Count, desc.Usage, desc.BindFlags,
-        desc.CPUAccessFlags, desc.MiscFlags, data);
+        desc.CPUAccessFlags, desc.MiscFlags, data, heap, offset);
     if (FAILED(hr))
     {
         t->Release();

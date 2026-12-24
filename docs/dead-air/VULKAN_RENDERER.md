@@ -195,6 +195,12 @@ renderers are removed. The documents of its features are in `render-features/`.
   staging copies) lies in host-visible buffers of 32 MB that every context shares: it takes a piece of 512 KB or more,
   tagged with the frame, and fills it from the start. The buffers stay from frame to frame, so a descriptor set that
   names one does too; one nothing has used for 600 frames goes back to the driver. What holds the memory is section 13.
+- **Memory shared by turns (`vk_transient.cpp`, `CreateTransientHeap`).** Textures the renderer places over one another
+  in one allocation. One takes its bytes by being used while it does not hold them, in the order of the commands:
+  whoever held some of them loses its contents, and the new holder's first barrier goes from no layout and waits for
+  the last work on those bytes. What is bound of a texture that lost its bytes reads as zeros, and the log names once a
+  texture that is read out of its turn. A texture gives its share back when the card is done with it, the memory goes
+  with the last of them.
 - **Native API (`vk_api.h`).** Indirect draws with a GPU count, variable rate shading,
   persistent staging pointers, video memory budget, and the image/command buffer
   handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).

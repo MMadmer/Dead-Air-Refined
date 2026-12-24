@@ -13,6 +13,7 @@
 //   vk_device.cpp          Device (gvk::Device), instance/device creation, frames, state object caches,
 //                          input layouts, shaders, the creation part of vk_api.h
 //   vk_objects.cpp         resources, views, queries, command lists
+//   vk_transient.cpp       memory that several images share by turns
 //   vk_context_state.cpp   Context: binding API, Get* API, hazards, draw/dispatch preparation, draws
 //   vk_context_ops.cpp     Context: command buffers, barriers and layouts, rendering, Map/Unmap, copies,
 //                          clears, resolves, queries, ClearState, Flush, command list execution
@@ -292,6 +293,8 @@ public:
     u32 TypeFor(MemoryClass cls, u32 typeBits) const;
     bool Allocate(const VkMemoryRequirements& req, MemoryClass cls, bool dedicated, VkImage image, VkBuffer buffer,
         Allocation& out);
+    // Memory of the driver for a TransientHeap, resident as a render target is.
+    bool AllocateShared(VkDeviceSize size, u32 typeBits, Allocation& out);
     void Free(const Allocation& allocation); // call through DeferredReleaser when the GPU may still use it
     u64 BytesInUse(u32 heap) const;
     // What the renderer holds in system memory for the card to read or to write.
@@ -795,6 +798,48 @@ struct DynamicVersion
 };
 void RetireDynamicVersion(Resource* resource);
 
+// Memory that several images share by turns: the targets of a frame, each needed by a few passes only (vk_transient.cpp).
+// Which image lies where is the renderer's plan (CreateTransientTexture). An image that is used while it does not hold
+// its bytes takes them: every image that held some of them loses its contents, and the first barrier of the new holder,
+// from no layout, waits for the last work on them. Its contents are undefined until it is written whole or cleared.
+// Living references: the creator's, and one for each image until the card is done with it.
+class TransientHeap
+{
+public:
+    static TransientHeap* Create(Device* device, VkDeviceSize size, u32 typeBits);
+    void Release();
+    // Gives the image its place. False when its needs do not fit there.
+    bool Place(Resource& image, const VkMemoryRequirements& needs, VkDeviceSize offset);
+    // The recording thread's: the image takes its bytes.
+    void Take(Resource& image);
+    // The image goes. What it did to its bytes is still waited for by the next holder.
+    void Leave(Resource& image);
+    Device* Owner() const { return m_device; }
+    // For the census: the memory, the images in it and what they would take each on its own.
+    void Census(u64& size, u32& images, u64& together);
+
+private:
+    // Bytes, who holds them - or nobody any more - and the last work on them, which the next holder waits for.
+    struct Span
+    {
+        VkDeviceSize begin = 0, end = 0;
+        Resource* image = nullptr;
+        VkPipelineStageFlags2 stages = VK_PIPELINE_STAGE_2_NONE;
+        VkAccessFlags2 writes = VK_ACCESS_2_NONE;
+    };
+    TransientHeap(Device* device, const Allocation& memory);
+    ~TransientHeap();
+    static void Vacate(Span& span);
+    Device* m_device;
+    Allocation m_memory;
+    std::atomic<u32> m_refs{1};
+    std::mutex m_lock;
+    std::vector<Span> m_spans; // disjoint
+    size_t m_placed = 0;       // images ever placed: their ends bound the number of the spans
+    u32 m_images = 0;
+    u64 m_together = 0;
+};
+
 class Resource
 {
 public:
@@ -830,6 +875,12 @@ public:
     ImageState bufferState;
 
     Allocation memory;
+    // An image whose memory is a share of a TransientHeap: whether it holds its bytes, and since which frame. The
+    // immediate context's, as `states` is.
+    TransientHeap* heap = nullptr;
+    u64 heldSince = 0;
+    bool held = false;
+    bool told = false; // the log heard that it was read out of its turn
 
     // Dynamic buffers (USAGE_DYNAMIC): current version; `current.version` changes on every DISCARD.
     DynamicVersion current;
@@ -913,7 +964,9 @@ private:
 class Texture2D final : public DeviceChild<gvk::Texture2D>, public Resource
 {
 public:
-    static HRESULT Create(Device* device, const gvk::Texture2DDesc& desc, const gvk::SubresourceData* data, Texture2D** out);
+    // With a heap the texture lies in it, at `offset`.
+    static HRESULT Create(Device* device, const gvk::Texture2DDesc& desc, const gvk::SubresourceData* data, Texture2D** out,
+        TransientHeap* heap = nullptr, VkDeviceSize offset = 0);
     // Wraps a swap chain image (image set) or makes the back buffer proxy (image null).
     static Texture2D* CreateForSwapChain(Device* device, VkImage image, const gvk::Texture2DDesc& desc);
     void GetType(gvk::ResourceDimension* dim) override { *dim = gvk::RESOURCE_DIMENSION_TEXTURE2D; }
@@ -944,10 +997,13 @@ private:
     gvk::Texture3DDesc m_desc{};
 };
 
-// Creates the image of a texture (all three dimensions) and fills it (vk_objects.cpp).
+// Creates the image of a texture (all three dimensions) and fills it (vk_objects.cpp). One placed in a heap holds nothing
+// before it takes its memory.
 HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
     u32 mips, u32 arraySize, gvk::Format format, u32 samples, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
-    const gvk::SubresourceData* data);
+    const gvk::SubresourceData* data, TransientHeap* heap = nullptr, VkDeviceSize offset = 0);
+// What the image of such a texture asks of memory, and whether it takes none but its own (vk_objects.cpp).
+bool NeedsOf(Device* device, const gvk::Texture2DDesc& desc, VkMemoryRequirements& needs, bool& alone);
 void ReleaseResourceStorage(Device* device, Resource& r);
 // The program and offset of the code that created an unnamed resource ("xrEngine.exe+0x1A2B3C", resolved offline with
 // its symbols; vk_native.cpp).
@@ -1621,6 +1677,10 @@ public:
     bool Writes(Stage stage, const View* view) const;
     // A target comes or goes: what the graphics stages read of its resource, and in which layout, follows.
     void TargetChanged(const View* target);
+    // An image takes its share of a TransientHeap for an access. What the stages read of such images follows.
+    void TakeMemory(Resource* resource, VkAccessFlags2 access);
+    // An image whose bytes another one holds: nothing of it can be read.
+    bool Homeless(Resource* resource) const;
     void IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset);
     void IndexedRanges(const DrawRange* ranges, UINT count);
     void ReleaseBindings();
@@ -2141,6 +2201,7 @@ public:
     phmap::flat_hash_set<Resource*> census;
     void Counted(Resource& r);
     void Uncounted(Resource& r);
+    std::vector<TransientHeap*> transientHeaps; // under censusLock
     // For the account of a fault (vk_diagnostics.cpp), under censusLock as well: the pages and blocks the processor writes
     // for the card, and the buffers given back last.
     struct HostBuffer

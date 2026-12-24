@@ -424,6 +424,8 @@ void StateTracker::Require(Resource* r, const SubRange& range, VkImageLayout lay
     Local* local = nullptr;
     if (!m_deferred)
     {
+        if (r->heap && !r->held)
+            m_context->TakeMemory(r, access);
         if (r->states.empty())
             r->states.assign(1, ImageState{});
         if (r->uniform && whole)
@@ -2765,9 +2767,9 @@ void Context::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
             // What the list left behind is what the immediate context tracks from now on.
             for (const CommandList::Requirement& req : cl->requirements)
             {
-                if (!req.written)
-                    continue;
                 Resource* r = req.resource;
+                if (!req.written || (r->heap && !r->held))
+                    continue;
                 if (r->IsBuffer())
                     r->bufferState = req.last;
                 else if (req.subresource == ~0u)

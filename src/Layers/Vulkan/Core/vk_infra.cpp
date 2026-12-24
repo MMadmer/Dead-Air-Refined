@@ -993,6 +993,22 @@ bool MemoryAllocator::Allocate(const VkMemoryRequirements& req, MemoryClass cls,
     return true;
 }
 
+bool MemoryAllocator::AllocateShared(VkDeviceSize size, u32 typeBits, Allocation& out)
+{
+    // Without the room in video memory it lies in system memory, as Allocate does it.
+    for (const u32 type : {TypeFor(MemoryClass::Device, typeBits), SystemTypeFor(typeBits)})
+    {
+        out = {};
+        if (type == ~0u || !FromDriver(size, type, 1.0f, nullptr, out.memory, out.cpu))
+            continue;
+        out.size = size;
+        out.type = type;
+        return true;
+    }
+    out = {};
+    return false;
+}
+
 MemoryAllocator::Pool& MemoryAllocator::PoolOf(u32 type, u32 kind)
 {
     for (const auto& pool : m_pools)
