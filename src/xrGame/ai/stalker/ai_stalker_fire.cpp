@@ -322,7 +322,6 @@ void CAI_Stalker::OnItemTake(CInventoryItem* inventory_item)
     CObjectHandler::OnItemTake(inventory_item);
     m_item_actuality = false;
     m_best_item_frame = u32(-1);
-    m_sell_info_actuality = false;
 }
 
 void CAI_Stalker::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy)
@@ -331,7 +330,6 @@ void CAI_Stalker::OnItemDrop(CInventoryItem* inventory_item, bool just_before_de
 
     m_item_actuality = false;
     m_best_item_frame = u32(-1);
-    m_sell_info_actuality = false;
 
     if (!g_Alive())
         return;

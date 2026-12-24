@@ -324,11 +324,9 @@ private:
     };
 
 private:
-    CGameObject* m_trader_game_object;
-    CInventoryOwner* m_current_trader;
+    // Filled and read within one can_sell(), empty between.
     xr_vector<CTradeItem> m_temp_items;
     u32 m_total_money;
-    bool m_sell_info_actuality;
     bool m_can_select_weapon;
 
 public:

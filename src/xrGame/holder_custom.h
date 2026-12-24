@@ -1,5 +1,7 @@
 #pragma once
 
+#include "xrEngine/ObjectRef.h"
+
 class CInventory;
 class CGameObject;
 class CCameraBase;
@@ -10,8 +12,8 @@ enum class EKeyContext;
 class CHolderCustom
 {
 private:
-    CGameObject* m_owner;
-    CActor* m_ownerActor;
+    ObjectRef<CGameObject> m_owner;
+    ObjectRef<CActor> m_ownerActor;
 
 protected:
     CGameObject* Owner() { return m_owner; }
@@ -29,16 +31,12 @@ public:
     shared_str m_sUseAction;
 
 public:
-    CHolderCustom()
-    {
-        m_owner = nullptr;
-        m_ownerActor = nullptr;
-    }
+    CHolderCustom() = default;
     virtual ~CHolderCustom() { ; }
     // The view from the seat, asked for by the one in it once the seat has been updated.
     virtual void UpdateEx(float fov){};
     virtual CHolderCustom* cast_holder_custom() { return this; }
-    bool Engaged() { return m_owner != nullptr; }
+    bool Engaged() { return static_cast<bool>(m_owner); }
 
     // What the one in the seat wants of it in this frame.
     virtual void Control(const ControlIntent& intent) = 0;
