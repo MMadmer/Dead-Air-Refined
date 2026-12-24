@@ -4,6 +4,7 @@
 #include "ShootingObject.h"
 #include "PhysicsShellHolder.h"
 #include "HudSound.h"
+#include "mounted_turn.h"
 class CCartridge;
 class CCameraBase;
 
@@ -18,11 +19,6 @@ private:
 
 private:
     CCameraBase* camera;
-    //
-    static void BoneCallbackX(CBoneInstance* B);
-    static void BoneCallbackY(CBoneInstance* B);
-    void SetBoneCallbacks();
-    void ResetBoneCallbacks();
 
     HUD_SOUND_COLLECTION m_sounds;
 
@@ -47,6 +43,7 @@ public:
     // shooting
 private:
     u16 m_rotate_x_bone, m_rotate_y_bone, m_fire_bone, m_camera_bone;
+    MountedTurn m_turn;
     float m_tgt_x_rot, m_tgt_y_rot, m_cur_x_rot, m_cur_y_rot, m_bind_x_rot, m_bind_y_rot;
     Fvector m_bind_x, m_bind_y;
     Fvector m_fire_dir, m_fire_pos;

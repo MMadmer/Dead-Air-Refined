@@ -37,7 +37,6 @@ void ConfigureActorCameraYawRotation(float speedDegreesPerSecond, float duration
 void ConfigureActorCameraPitchRotation(float speedDegreesPerSecond, float durationSeconds);
 // refs
 class CCameraBase;
-class CBoneInstance;
 class CBlend;
 class CWeaponList;
 class CEffectorBobbing;
@@ -121,11 +120,6 @@ public:
 
     // First-person world shadow. The visible model is a legs-only mesh, so the caster is a
     // separate full-body copy driven by the very same skeleton.
-    struct shadow_bone
-    {
-        IKinematics* source;
-        u16 source_id;
-    };
     void update_shadow_caster(bool enabled);
     void render_shadow_caster(u32 context_id, IRenderable* root, const Fvector& source, bool carried_light);
     // The first-person shadow's casters for the ray traced sun shadow (empty while it has none).
@@ -303,6 +297,12 @@ protected:
     void ActorUse();
     void ActorCarry();
 
+    enum class LookTurns : u8
+    {
+        Torso, // the spine and the head share the turn away from the legs
+        Head, // a driver turns the head alone
+    };
+
 protected:
     BOOL m_bAnimTorsoPlayed;
     static void AnimTorsoPlayCallBack(CBlend* B);
@@ -317,6 +317,8 @@ protected:
     float r_model_yaw_dest;
     float r_model_yaw; // orientation of model
     float r_model_yaw_delta; // effect on multiple "strafe"+"something"
+    poses::LayerId m_look_turns[4]{}; // the spine from below, then the head
+    LookTurns m_look_turns_kind{};
 
 public:
     SActorMotions* m_anims;
@@ -333,17 +335,11 @@ public:
     float m_legs_cycle_phase;
     u32 m_legs_cycle_phase_time;
 
-    // callback на анимации модели актера
-    void SetCallbacks();
-    void ResetCallbacks();
-    static void Spin0Callback(CBoneInstance*);
-    static void Spin1Callback(CBoneInstance*);
-    static void ShoulderCallback(CBoneInstance*);
-    static void HeadCallback(CBoneInstance*);
-    static void VehicleHeadCallback(CBoneInstance*);
+    void DeclareLookTurns(LookTurns turns);
+    void RenewLookTurns(); // after whatever changes where the actor looks
 
     virtual const SRotation Orientation() const { return r_torso; };
-    SRotation& Orientation() { return r_torso; };
+    void LookFromHolder(float yaw, float pitch);
     void g_SetAnimation(u32 mstate_rl);
     void g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso, MotionID& legs);
 
@@ -734,7 +730,6 @@ protected:
     IRenderVisual* m_shadow_caster{};
     shared_str m_shadow_caster_name;
     bool m_shadow_ready{}; // the first-person shadow was prepared this frame
-    xr_vector<shadow_bone> m_shadow_bones;
     xr_vector<shadow_item> m_shadow_items;
 
     shared_str shadow_caster_visual() const;

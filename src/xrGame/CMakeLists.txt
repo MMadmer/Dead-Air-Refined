@@ -672,6 +672,7 @@ target_sources(xrGame PRIVATE
     MosquitoBald.cpp
     MosquitoBald.h
     MosquitoBald_script.cpp
+    mounted_turn.h
     movement_manager.cpp
     movement_manager_game.cpp
     movement_manager.h
@@ -1162,7 +1163,7 @@ target_sources(xrGame PRIVATE
     stalker_alife_planner.h
     stalker_alife_task_actions.cpp
     stalker_alife_task_actions.h
-    stalker_animation_callbacks.cpp
+    stalker_animation_bones.cpp
     stalker_animation_data.cpp
     stalker_animation_data.h
     stalker_animation_data_storage.cpp

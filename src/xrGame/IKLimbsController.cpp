@@ -207,9 +207,9 @@ void CIKLimbsController::ShiftObject(const SCalculateData cd[max_size])
     const u16 bones_count = skeleton_animated->LL_BoneCount();
     for (u16 i = 0; i < bones_count; ++i)
     {
-        // A hidden bone has no place, and one that its callback alone places stays where that holds it.
+        // A hidden bone has no place, and one that its body alone places stays where that holds it.
         CBoneInstance& bi = skeleton_animated->LL_GetBoneInstance(i);
-        if (!skeleton_animated->LL_GetBoneVisible(i) || (bi.callback() && bi.callback_overwrite()))
+        if (!skeleton_animated->LL_GetBoneVisible(i) || bi.body_hides_motions())
             continue;
         bi.mTransform.c.y += y_shift;
     }
@@ -235,15 +235,6 @@ void CIKLimbsController::Calculate()
         LimbCalculate(cd[i - b]);
     }
 
-    IKinematics* K = m_object->Visual()->dcast_PKinematics();
-    u16 root = K->LL_GetBoneRoot();
-    CBoneInstance& root_bi = K->LL_GetBoneInstance(root);
-
-    BOOL sv_root_cb_ovwr = root_bi.callback_overwrite();
-    BoneCallback sv_root_cb = root_bi.callback();
-
-    root_bi.set_callback(root_bi.callback_type(), nullptr, root_bi.callback_param(), TRUE);
-
     if (ik_shift_object) //&& ! m_object->animation_movement_controlled( )
     {
         ShiftObject(cd);
@@ -261,7 +252,7 @@ void CIKLimbsController::Calculate()
         if (ph_dbg_draw_mask1.test(phDbgDrawIKPredict))
         {
             u16 ref_bone_id = cd[j].m_limb->dbg_ref_bone_id();
-            Fmatrix m = Fmatrix().mul(obj, K->LL_GetTransform(ref_bone_id));
+            Fmatrix m = Fmatrix().mul(obj, m_object->Visual()->dcast_PKinematics()->LL_GetTransform(ref_bone_id));
             Fvector toe;
             cd[j].m_limb->dbg_ik_foot().ToePosition(toe);
             m.transform_tiny(toe);
@@ -270,8 +261,6 @@ void CIKLimbsController::Calculate()
 #endif
     }
     ObjectShift(0, cd);
-
-    root_bi.set_callback(root_bi.callback_type(), sv_root_cb, root_bi.callback_param(), sv_root_cb_ovwr);
 }
 
 void CIKLimbsController::Destroy(CGameObject* O)

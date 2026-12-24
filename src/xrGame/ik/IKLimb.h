@@ -87,9 +87,9 @@ private:
     void DBGDrawSetNewGoal(SCalculateData& cd, const SIKCollideData& cld);
 #endif
 private:
-    static void BonesCallback0(CBoneInstance* B);
-    static void BonesCallback1(CBoneInstance* B);
-    static void BonesCallback2(CBoneInstance* B);
+    static void TurnHip(CBoneInstance& B, SCalculateData& D);
+    static void TurnKnee(CBoneInstance& B, SCalculateData& D);
+    static void TurnFoot(CBoneInstance& B, SCalculateData& D);
 
 private:
     Limb m_limb;

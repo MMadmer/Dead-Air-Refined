@@ -74,40 +74,21 @@ bool CAI_Trader::bfAssignSound(CScriptEntityAction* tpEntityAction)
 //////////////////////////////////////////////////////////////////////////
 // Look At Actor
 //////////////////////////////////////////////////////////////////////////
-void CAI_Trader::BoneCallback(CBoneInstance* B)
+void CAI_Trader::LookAtActor()
 {
-    CAI_Trader* this_class = static_cast<CAI_Trader*>(B->callback_param());
+    Fmatrix turn = Fidentity;
+    const IGameObject* actor = Level().CurrentEntity();
+    if (actor && actor->Position().distance_to(Position()) <= 20.f)
+    {
+        float yaw, pitch;
+        Fvector().sub(actor->Position(), Position()).getHP(yaw, pitch);
 
-    this_class->LookAtActor(B);
-    R_ASSERT2(_valid(B->mTransform), "CAI_Trader::BoneCallback");
-}
-
-void CAI_Trader::LookAtActor(CBoneInstance* B)
-{
-    Fvector dir{};
-    Fvector actor_pos = Level().CurrentEntity()->Position();
-    Fvector this_pos = Position();
-
-    if (actor_pos.distance_to(this_pos) > 20.f)
-        return;
-
-    dir.sub(actor_pos, this_pos);
-
-    float yaw, pitch;
-    dir.getHP(yaw, pitch);
-
-    float h, p, b;
-    XFORM().getHPB(h, p, b);
-    float cur_yaw = h;
-    float dy = _abs(angle_normalize_signed(yaw - cur_yaw));
-    clamp(dy, 0.f, 1.f);
-
-    if (angle_normalize_signed(yaw - cur_yaw) > 0)
-        dy *= -1.f;
-
-    Fmatrix M;
-    M.setHPB(0.f, -dy, 0.f);
-    B->mTransform.mulB_43(M);
+        float h, p, b;
+        XFORM().getHPB(h, p, b);
+        const float aside = angle_normalize_signed(yaw - h);
+        turn.setHPB(0.f, std::clamp(aside, -1.f, 1.f), 0.f);
+    }
+    smart_cast<IKinematics*>(Visual())->SetLayer(m_head_turn, turn);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -130,10 +111,8 @@ bool CAI_Trader::net_Spawn(CSE_Abstract* DC)
 
     set_money(l_tpTrader->m_dwMoney, false);
 
-    // Установка callback на кости
-    CBoneInstance* bone_head = &smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(
-        smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head"));
-    bone_head->set_callback(bctCustom, BoneCallback, this);
+    IKinematics* model = smart_cast<IKinematics*>(Visual());
+    m_head_turn = model->AddLayer({.bone = model->LL_BoneID("bip01_head"), .kind = poses::LayerKind::BoneTurn});
 
     shedule.t_min = 100;
     shedule.t_max = 2500;
@@ -267,6 +246,7 @@ void CAI_Trader::UpdateCL()
 
     if (!GetScriptControl() && !bfScriptAnimation())
         animation().update_frame();
+    LookAtActor();
 }
 
 bool CAI_Trader::UsedAI_Locations() { return (TRUE); }

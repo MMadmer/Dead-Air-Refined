@@ -255,11 +255,11 @@ void CPHShell::applyImpulseTrace(const Fvector& pos, const Fvector& dir, float v
     if (!isActive())
         return;
     VERIFY(m_pKinematics);
-    CBoneInstance& instance = m_pKinematics->LL_GetBoneInstance(id);
-    if (instance.callback_type() != bctPhysics || !instance.callback_param())
+    IBoneBody* body = m_pKinematics->LL_GetBoneInstance(id).body();
+    if (!body)
         return;
 
-    ((CPhysicsElement*)instance.callback_param())->applyImpulseTrace(pos, dir, val, id);
+    static_cast<CPhysicsElement*>(body)->applyImpulseTrace(pos, dir, val, id);
     EnableObject(nullptr);
 }
 
@@ -298,11 +298,9 @@ CPhysicsElement* CPHShell::get_Element(u16 bone_id)
 {
     if (m_pKinematics && isActive())
     {
-        CBoneInstance& instance = m_pKinematics->LL_GetBoneInstance(bone_id);
-        if (instance.callback() == BonesCallback || instance.callback() == StataticRootBonesCallBack)
-        {
-            return (instance.callback_type() == bctPhysics) ? (CPhysicsElement*)instance.callback_param() : nullptr;
-        }
+        const CBoneInstance& instance = m_pKinematics->LL_GetBoneInstance(bone_id);
+        if (instance.body_moves_it())
+            return static_cast<CPhysicsElement*>(instance.body());
     }
 
     for (auto& it : elements)
@@ -345,25 +343,6 @@ void CPHShell::update_root_transforms()
         return;
     }
 
-}
-
-void CPHShell::BonesCallback(CBoneInstance* B)
-{
-    /// CPHElement*  E           = smart_cast<CPHElement*>   (static_cast<CPhysicsBase*>(B->Callback_Param));
-
-    CPHElement* E = cast_PHElement(B->callback_param());
-
-    //}
-    E->BonesCallBack(B);
-    VERIFY2(_valid(B->mTransform), "CPHShell:: BonesCallback");
-}
-
-void CPHShell::StataticRootBonesCallBack(CBoneInstance* B)
-{
-    /// CPHElement*  E           = smart_cast<CPHElement*>   (static_cast<CPhysicsBase*>(B->Callback_Param));
-
-    CPHElement* E = cast_PHElement(B->callback_param());
-    E->StataticRootBonesCallBack(B);
 }
 
 void CPHShell::SetTransform(const Fmatrix& m0, motion_history_state history_state)
@@ -655,7 +634,6 @@ void CPHShell::AddElementRecursive(
                 mtlIndex = GMLib.GetMaterialIdx(bone_data.GetMaterialName().c_str());
             E->SetMaterial(mtlIndex);
             E->set_ParentElement(root_e);
-            /// B.set_callback(BonesCallback1,E);
             if (!no_physics_shape(bone_data.get_shape()))
             {
                 E->add_Shape(bone_data.get_shape());
@@ -780,14 +758,13 @@ void CPHShell::ResetCallbacksRecursive(u16 id, u16 element)
     {
         if ((no_physics_shape(bone_data.get_shape()) || joint_data.type == jtRigid) && element != u16(-1))
         {
-            B.set_callback(bctPhysics, nullptr, cast_PhysicsElement(elements[element]));
+            B.link_body(elements[element], BodyLink::Carried);
         }
         else
         {
             element++;
             R_ASSERT2(element < elements.size(), "Out of elements!!");
-            B.set_callback(bctPhysics, BonesCallback, cast_PhysicsElement(elements[element]));
-            B.set_callback_overwrite(TRUE);
+            B.link_body(elements[element], BodyLink::Driving);
         }
     }
 
@@ -801,13 +778,9 @@ void CPHShell::EnabledCallbacks(BOOL val)
     if (val)
     {
         SetCallbacks();
-        // set callback overwrite in used bones
-
+        // The elements stand where the bones are already.
         for (auto& it : elements)
-        {
-            CBoneInstance& B = m_pKinematics->LL_GetBoneInstance(it->m_SelfID);
-            B.set_callback_overwrite(true);
-        }
+            m_pKinematics->LL_GetBoneInstance(it->m_SelfID).link_body(it, BodyLink::Driving);
     }
     else
         ZeroCallbacks();
@@ -829,8 +802,8 @@ CPHElement* get_physics_parent(IKinematics& k, u16 id)
     {
         CBoneInstance& B = k.LL_GetBoneInstance(u16(id));
         const IBoneData& bone_data = k.GetBoneData(u16(id));
-        if (B.callback_type() == bctPhysics && B.callback_param())
-            return cast_PHElement(B.callback_param());
+        if (B.body())
+            return cast_PHElement(static_cast<CPhysicsElement*>(B.body()));
 
         if (k.LL_GetBoneRoot() == id)
             return nullptr;
@@ -841,7 +814,6 @@ CPHElement* get_physics_parent(IKinematics& k, u16 id)
             return nullptr;
     }
 }
-static u16 element_position_in_set_calbacks = u16(-1);
 void CPHShell::SetCallbacks()
 {
     struct set_bone_callback
@@ -857,42 +829,16 @@ void CPHShell::SetCallbacks()
         void operator()(u16 id) const
         {
             CBoneInstance& bi = K.LL_GetBoneInstance(id);
-            if (!bi.callback() || bi.callback_type() != bctPhysics)
+            if (!bi.body_moves_it())
             {
                 CPHElement* root_e = get_physics_parent(K, id);
                 if (root_e && K.LL_GetBoneVisible(id))
-                    bi.set_callback(bctPhysics, nullptr, cast_PhysicsElement(root_e));
+                    bi.link_body(root_e, BodyLink::Carried);
             }
         }
     };
     for_each_bone_id(*PKinematics(), set_bone_reference(*PKinematics()));
 
-}
-
-void CPHShell::SetCallbacksRecursive(u16 id, u16 element)
-{
-    VERIFY(false);
-    CBoneInstance& B = m_pKinematics->LL_GetBoneInstance(u16(id));
-    const IBoneData& bone_data = m_pKinematics->GetBoneData(u16(id));
-    const SJointIKData& joint_data = bone_data.get_IK_data();
-    if (m_pKinematics->LL_GetBoneVisible(id))
-    {
-        if ((no_physics_shape(bone_data.get_shape()) || joint_data.type == jtRigid) && element != u16(-1))
-        {
-            B.set_callback(bctPhysics, nullptr, cast_PhysicsElement(elements[element]));
-        }
-        else
-        {
-            element_position_in_set_calbacks++;
-            element = element_position_in_set_calbacks;
-            R_ASSERT2(element < elements.size(), "Out of elements!!");
-            B.set_callback(bctPhysics, BonesCallback, cast_PhysicsElement(elements[element]));
-        }
-    }
-
-    u16 num_children = bone_data.GetNumChildren();
-    for (u16 i = 0; i < num_children; ++i)
-        SetCallbacksRecursive(bone_data.GetChild(i).GetSelfID(), element);
 }
 
 void CPHShell::ZeroCallbacks()
@@ -902,12 +848,8 @@ void CPHShell::ZeroCallbacks()
 }
 void CPHShell::ZeroCallbacksRecursive(u16 id)
 {
-    CBoneInstance& B = m_pKinematics->LL_GetBoneInstance(u16(id));
     const IBoneData& bone_data = m_pKinematics->GetBoneData(u16(id));
-    if (B.callback_type() == bctPhysics)
-    {
-        B.reset_callback();
-    }
+    m_pKinematics->LL_GetBoneInstance(id).unlink_body();
     u16 num_children = bone_data.GetNumChildren();
     for (u16 i = 0; i < num_children; ++i)
         ZeroCallbacksRecursive(bone_data.GetChild(i).GetSelfID());
@@ -1375,14 +1317,6 @@ void* CPHShell::get_CallbackData()
 {
     VERIFY(isActive());
     return elements.front()->get_CallbackData();
-}
-
-void CPHShell::SetBonesCallbacksOverwrite(bool v)
-{
-    auto i = elements.begin();
-    auto e = elements.end();
-    for (; i != e; ++i)
-        (*i)->SetBoneCallbackOverwrite(v);
 }
 
 void CPHShell::ToAnimBonesPositions(motion_history_state history_state)

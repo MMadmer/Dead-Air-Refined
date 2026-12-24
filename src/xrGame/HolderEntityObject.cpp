@@ -11,14 +11,6 @@
 
 #include "xrPhysics/PhysicsShell.h"
 
-void CHolderEntityObject::BoneCallbackX(CBoneInstance* B)
-{
-}
-
-void CHolderEntityObject::BoneCallbackY(CBoneInstance* B)
-{
-}
-
 CHolderEntityObject::CHolderEntityObject()
     : camera(xr_new<CCameraFirstEye>(this, CCameraBase::flRelativeLink | CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid))
 {
@@ -28,16 +20,6 @@ CHolderEntityObject::CHolderEntityObject()
 CHolderEntityObject::~CHolderEntityObject()
 {
     xr_delete(camera);
-}
-
-void CHolderEntityObject::SetBoneCallbacks()
-{
-    m_pPhysicsShell->EnabledCallbacks(false);
-}
-
-void CHolderEntityObject::ResetBoneCallbacks()
-{
-    m_pPhysicsShell->EnabledCallbacks(true);
 }
 
 void CHolderEntityObject::Load(LPCSTR section)
@@ -117,8 +99,7 @@ void CHolderEntityObject::cam_Update(float dt, float fov)
     if (OwnerActor())
     {
         // rotate head
-        OwnerActor()->Orientation().yaw = -Camera()->yaw;
-        OwnerActor()->Orientation().pitch = -Camera()->pitch;
+        OwnerActor()->LookFromHolder(-Camera()->yaw, -Camera()->pitch);
     }
 
     Camera()->f_fov = fov;
@@ -144,14 +125,14 @@ void CHolderEntityObject::SetParam(int id, Fvector2 val)
 bool CHolderEntityObject::attach_Actor(CGameObject* actor)
 {
     inheritedHolder::attach_Actor(actor);
-    SetBoneCallbacks();
+    m_pPhysicsShell->EnabledCallbacks(false);
     return true;
 }
 
 void CHolderEntityObject::detach_Actor()
 {
     inheritedHolder::detach_Actor();
-    ResetBoneCallbacks();
+    m_pPhysicsShell->EnabledCallbacks(true);
 }
 
 void CHolderEntityObject::OnMouseMove(int dx, int dy)

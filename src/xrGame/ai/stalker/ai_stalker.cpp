@@ -782,6 +782,8 @@ void CAI_Stalker::UpdateCL()
         if (weapon_shot_effector().IsActive())
             weapon_shot_effector().Update();
         STOP_PROFILE
+
+        animation().renew_bone_turns();
     }
 #ifdef DEBUG
     debug_text();

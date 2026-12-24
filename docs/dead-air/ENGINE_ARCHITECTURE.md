@@ -144,6 +144,14 @@ turret's gunner sit in it the same way, and no code of the actor names a class o
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
 creature) that says where the muzzle is, how it moves and who answers for the shot.
 
+**A bone is moved by what is declared on it**, never by a function of its own. The motions give its place; over them
+stand the layers of the model (`poses::Layer`, `src/xrCore/Animation/PoseLayers.h`): a place in the model or in the
+parent, then a turn about the axes of the model, then one about the bone's own, each with a weight that is constant or
+follows a motion. Who declares a layer (`IKinematics::AddLayer`) renews its value when that changes, on the primary
+thread; the pose reads values alone, so it is made by a job and any number of times alike. The body of the physics comes
+last: `CBoneInstance::link_body` says whether the bone carries the body or the body moves the bone. A question about a
+pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers and touches nothing.
+
 ## 6. Data
 
 - **Definitions are built once** from configs into immutable typed tables; a frame reads no config.

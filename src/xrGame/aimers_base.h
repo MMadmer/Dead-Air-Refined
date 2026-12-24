@@ -9,6 +9,7 @@
 #ifndef AIMERS_BASE_H_INCLUDED
 #define AIMERS_BASE_H_INCLUDED
 
+#include "xrCore/Animation/PoseLayers.h"
 #include "Include/xrRender/animation_motion.h"
 #include "animation_movement_controller.h"
 #include "Common/Noncopyable.hpp"
@@ -16,7 +17,6 @@
 class CGameObject;
 class IKinematics;
 class IKinematicsAnimated;
-class CBoneInstance;
 
 namespace aimers
 {
@@ -33,7 +33,8 @@ protected:
         Fvector const& bone_position, Fvector const& object_position, Fvector object_direction, Fmatrix& result);
     void aim_at_direction(
         Fvector const& bone_position, Fvector const& object_position, Fvector const& object_direction, Fmatrix& result);
-    static void callback(CBoneInstance* bone);
+    // The bones asked for after this are turned by the solution of this one.
+    void turn_bone(u16 bone, Fmatrix const& turn);
 
 protected:
     Fmatrix m_start_transform;
@@ -43,6 +44,9 @@ protected:
     Fvector const& m_target;
     MotionID m_animation_id;
     bool m_animation_start;
+
+private:
+    xr_vector<poses::Layer> m_layers;
 }; // class position_bone_aimer
 
 } // namespace aimers

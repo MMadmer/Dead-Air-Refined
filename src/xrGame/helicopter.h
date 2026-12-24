@@ -11,6 +11,7 @@
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "PHDestroyable.h"
 #include "Explosive.h"
+#include "mounted_turn.h"
 
 class CScriptGameObject;
 class CLAItem;
@@ -189,6 +190,7 @@ public:
     Fvector2 m_lim_x_rot, m_lim_y_rot;
     Fvector2 m_tgt_rot;
     Fvector2 m_cur_rot;
+    MountedTurn m_mgun_turn;
     Fvector2 m_bind_rot;
     Fvector m_bind_x, m_bind_y;
     bool m_allow_fire;
@@ -201,8 +203,6 @@ public:
     float flag_by_fire;
     Fmatrix m_left_rocket_bone_xform, m_right_rocket_bone_xform;
 
-    static void BoneMGunCallbackX(CBoneInstance* B);
-    static void BoneMGunCallbackY(CBoneInstance* B);
     void startRocket(u16 idx);
 
     // CShootingObject

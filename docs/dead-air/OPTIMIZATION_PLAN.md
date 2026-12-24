@@ -629,7 +629,7 @@ GPU as the limit that shows as waiting, not as frames: 48.7 FPS without these th
   runs Lua on a worker in that same window.
 - *The vegetation's lamp shadows* (`da_veg_lights_prepare`, 0.15 ms). Measured through the same sinks as the frame walk
   they took the game thread 0.3 ms: a few lamps do not pay for the sinks and the merge.
-- *The foot probes of the NPCs' IK* (`CIKLimb::Update`, 0.2 ms). Their result is read by the bone callbacks during the
+- *The foot probes of the NPCs' IK* (`CIKLimb::Update`, 0.2 ms). Their result is read as the pose is made, during the
   render, so a worker would either race them or plant the feet a frame late, and it would call `PickBone` beside bones
   being calculated.
 - *The bones' global lock* and *`Feel::Touch`.* The lock also serializes the physics callbacks; the touch callbacks go

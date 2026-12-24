@@ -4,6 +4,7 @@
 
 #include "RenderVisual.h"
 #include "Include/xrRender/KinematicsAddBoneTransform.hpp" //--#SM+#--
+#include "xrCore/Animation/PoseLayers.h"
 
 using UpdateCallback = void (*)(IKinematics* P);
 
@@ -32,7 +33,10 @@ public:
 
 public:
     virtual void Bone_Calculate(CBoneData* bd, Fmatrix* parent) = 0;
-    virtual void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool ignore_callbacks) = 0;
+    // The place the motions of these channels give the bone now. What stands over them counts too: all that is declared,
+    // or, on the bare motions, these layers alone.
+    virtual void Bone_GetAnimPos(
+        Fmatrix& pos, u16 id, u8 channel_mask, bool bare, std::span<const poses::Layer> over = {}) = 0;
 
     virtual bool PickBone(const Fmatrix& parent_xform, pick_result& r, float dist, const Fvector& start,
         const Fvector& dir, u16 bone_id) = 0;
@@ -83,8 +87,19 @@ public:
     // The pose of this moment. It is asked for exactly by who draws it: then the next frame has it made ahead by jobs.
     virtual void CalculateBones(BOOL bForceExact = FALSE) = 0;
     virtual void CalculateBones_Invalidate() = 0;
-    // The bones take their places from another skeleton, which is posed first whenever this one is.
+    // The bones take their places from the bones of the same names of another skeleton, which is posed first whenever
+    // this one is.
     virtual void FollowPose(IKinematics* source) = 0;
+    // The bones no body moves stand as they are until they are let go.
+    virtual void HoldPose(bool hold) = 0;
+
+    // What stands over the motions, see PoseLayers.h.
+    virtual poses::LayerId AddLayer(const poses::Layer& layer) = 0;
+    virtual void SetLayer(poses::LayerId id, const Fmatrix& value) = 0;
+    virtual void WeighLayer(poses::LayerId id, poses::LayerWeight by, const CBlend* motion) = 0;
+    virtual void RemoveLayer(poses::LayerId& id) = 0;
+    virtual void ClearLayers() = 0;
+
     virtual void Callback(UpdateCallback C, void* Param) = 0;
 
     //	Callback: data manipulation

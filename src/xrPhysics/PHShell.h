@@ -42,18 +42,9 @@ public:
     void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val, const u16 id) override;
     void applyHit(const Fvector& pos, const Fvector& dir, float val, const u16 id, ALife::EHitType hit_type) override;
 
-    static void BonesCallback(CBoneInstance* B);
-    static void StataticRootBonesCallBack(CBoneInstance* B);
-    BoneCallbackFun* GetBonesCallback() override { return BonesCallback; }
-    BoneCallbackFun* GetStaticObjectBonesCallback() override
-    {
-        VERIFY(false);
-        return StataticRootBonesCallBack;
-    }
     void add_Element(CPhysicsElement* E) override;
     void ToAnimBonesPositions(motion_history_state history_state) override;
     bool AnimToVelocityState(float dt, float l_limit, float a_limit) override;
-    void SetBonesCallbacksOverwrite(bool v) override;
     void SetPhObjectInElements();
     void EnableObject(CPHObject* obj) override;
     virtual void DisableObject();
@@ -275,7 +266,6 @@ private:
     void BonesBindCalculate(u16 id_from = 0);
     void BonesBindCalculateRecursive(Fmatrix parent, u16 id);
     void ZeroCallbacksRecursive(u16 id);
-    void SetCallbacksRecursive(u16 id, u16 element);
     void ResetCallbacksRecursive(u16 id, u16 element);
     void SetJointRootGeom(CPhysicsElement* root_e, CPhysicsJoint* J);
     void ReanableObject();

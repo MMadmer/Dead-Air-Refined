@@ -10,22 +10,6 @@
 #include "xrEngine/xr_level_controller.h"
 #include "game_object_space.h"
 
-void CCarWeapon::BoneCallbackX(CBoneInstance* B)
-{
-    CCarWeapon* P = static_cast<CCarWeapon*>(B->callback_param());
-    Fmatrix rX;
-    rX.rotateX(P->m_cur_x_rot);
-    B->mTransform.mulB_43(rX);
-}
-
-void CCarWeapon::BoneCallbackY(CBoneInstance* B)
-{
-    CCarWeapon* P = static_cast<CCarWeapon*>(B->callback_param());
-    Fmatrix rY;
-    rY.rotateY(P->m_cur_y_rot);
-    B->mTransform.mulB_43(rY);
-}
-
 CCarWeapon::CCarWeapon(CPhysicsShellHolder* obj)
 {
     m_bActive = false;
@@ -61,7 +45,14 @@ CCarWeapon::CCarWeapon(CPhysicsShellHolder* obj)
     m_object->XFORM().transform_dir(m_destEnemyDir);
 
     Load(pUserData->r_string("mounted_weapon_definition", "wpn_section"));
-    SetBoneCallbacks();
+    // The barrel is aimed, whatever the bodies of its bones do.
+    for (const u16 bone : {m_rotate_x_bone, m_rotate_y_bone})
+    {
+        CBoneInstance& aimed = K->LL_GetBoneInstance(bone);
+        aimed.link_body(aimed.body(), BodyLink::Carried);
+    }
+    m_turn.declare(*K, m_rotate_x_bone, m_rotate_y_bone);
+    m_turn.turn(*K, m_cur_x_rot, m_cur_y_rot);
     m_object->processing_activate();
 
     m_weapon_h = matrices[m_rotate_y_bone].c.y;
@@ -120,24 +111,6 @@ void CCarWeapon::UpdateFire()
 }
 
 void CCarWeapon::Render_internal() { RenderLight(); }
-void CCarWeapon::SetBoneCallbacks()
-{
-
-    CBoneInstance& biX = smart_cast<IKinematics*>(m_object->Visual())->LL_GetBoneInstance(m_rotate_x_bone);
-    biX.set_callback(bctCustom, BoneCallbackX, this);
-    CBoneInstance& biY = smart_cast<IKinematics*>(m_object->Visual())->LL_GetBoneInstance(m_rotate_y_bone);
-    biY.set_callback(bctCustom, BoneCallbackY, this);
-}
-
-void CCarWeapon::ResetBoneCallbacks()
-{
-    CBoneInstance& biX = smart_cast<IKinematics*>(m_object->Visual())->LL_GetBoneInstance(m_rotate_x_bone);
-    biX.reset_callback();
-    CBoneInstance& biY = smart_cast<IKinematics*>(m_object->Visual())->LL_GetBoneInstance(m_rotate_y_bone);
-    biY.reset_callback();
-
-}
-
 void CCarWeapon::UpdateBarrelDir()
 {
     IKinematics* K = smart_cast<IKinematics*>(m_object->Visual());
@@ -171,6 +144,7 @@ void CCarWeapon::UpdateBarrelDir()
 
     m_cur_x_rot = angle_inertion_var(m_cur_x_rot, m_tgt_x_rot, m_min_gun_speed, m_max_gun_speed, PI, Device.fTimeDelta);
     m_cur_y_rot = angle_inertion_var(m_cur_y_rot, m_tgt_y_rot, m_min_gun_speed, m_max_gun_speed, PI, Device.fTimeDelta);
+    m_turn.turn(*K, m_cur_x_rot, m_cur_y_rot);
     static float dir_eps = deg2rad(5.0f);
     if (!fsimilar(m_cur_x_rot, m_tgt_x_rot, dir_eps) || !fsimilar(m_cur_y_rot, m_tgt_y_rot, dir_eps))
         m_allow_fire = FALSE;

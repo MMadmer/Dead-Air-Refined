@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrCore/_flags.h"
+#include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/IPhysicsShell.h"
 
 #include "PHDefs.h"
@@ -128,7 +129,7 @@ public:
 
 // ABSTRACT:
 // Element is fully Rigid and consists of one or more forms, such as sphere, box, cylinder, etc.
-class CPhysicsElement : public CPhysicsBase, public IPhysicsElement
+class CPhysicsElement : public CPhysicsBase, public IPhysicsElement, public IBoneBody
 {
 public:
     u16 m_SelfID;
@@ -346,8 +347,6 @@ public:
     virtual void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val, const u16 id) = 0;
     virtual void applyHit(
         const Fvector& pos, const Fvector& dir, float val, const u16 id, ALife::EHitType hit_type) = 0;
-    virtual BoneCallbackFun* GetBonesCallback() = 0;
-    virtual BoneCallbackFun* GetStaticObjectBonesCallback() = 0;
     virtual void Update() = 0;
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void get_LinearVel(Fvector& velocity) const = 0;
@@ -405,7 +404,6 @@ public:
     virtual void EnabledCallbacks(BOOL val) = 0;
     virtual void ToAnimBonesPositions(motion_history_state history_state) = 0;
     virtual bool AnimToVelocityState(float dt, float l_limit, float a_limit) = 0;
-    virtual void SetBonesCallbacksOverwrite(bool v) = 0;
     virtual Fmatrix& ObjectInRoot() = 0;
     virtual void ObjectToRootForm(const Fmatrix& form) = 0;
     virtual void SetPrefereExactIntegration() = 0;

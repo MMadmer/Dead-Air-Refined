@@ -689,25 +689,6 @@ float CIKLimb::get_time_to_step_begin(const CBlend& B) const
         return phInfinity;
 }
 
-struct ssaved_callback : private Noncopyable
-{
-    ssaved_callback(CBoneInstance& bi)
-        : callback(bi.callback()), callback_param(bi.callback_param()),
-          callback_overwrite(bi.callback_overwrite()), callback_type(bi.callback_type()), _bi(bi)
-    {
-    }
-    void restore() { _bi.set_callback(callback_type, callback, callback_param, callback_overwrite); }
-    const BoneCallback callback;
-    void* callback_param;
-    const BOOL callback_overwrite;
-    const u32 callback_type;
-    CBoneInstance& _bi;
-};
-static void get_matrix(CBoneInstance* P)
-{
-    VERIFY(_valid(P->mTransform));
-    *((Fmatrix*)P->callback_param()) = P->mTransform;
-}
 u16 CIKLimb::foot_matrix_predict(Fmatrix& foot, Fmatrix& toe, float time, IKinematicsAnimated* K) const
 {
     u32 blends_count = K->LL_PartBlendsCount(0);
@@ -726,21 +707,9 @@ u16 CIKLimb::foot_matrix_predict(Fmatrix& foot, Fmatrix& toe, float time, IKinem
             B.blendAmount = 0;
     }
 
-    CBoneInstance& bi2 = Kinematics()->LL_GetBoneInstance(m_bones[2]);
-    CBoneInstance& bi3 = Kinematics()->LL_GetBoneInstance(m_bones[3]);
-    ssaved_callback cb2(bi2);
-    ssaved_callback cb3(bi3);
-    Fmatrix m_b2, m_b3;
-    bi2.set_callback(bctCustom, get_matrix, &m_b2, FALSE);
-    bi3.set_callback(bctCustom, get_matrix, &m_b3, FALSE);
-
-    Kinematics()->Bone_GetAnimPos(foot, m_bones[3], u8(-1), false);
-    u16 ref_b = m_foot.get_ref_bone(m_b2, m_b3);
-    foot = m_b2;
-    toe = m_b3;
-
-    cb2.restore();
-    cb3.restore();
+    Kinematics()->Bone_GetAnimPos(foot, m_bones[2], u8(-1), false);
+    Kinematics()->Bone_GetAnimPos(toe, m_bones[3], u8(-1), false);
+    const u16 ref_b = m_foot.get_ref_bone(foot, toe);
 
     for (u32 i = 0; i < blends_count; ++i)
         *K->LL_PartBlend(0, i) = saved_blends[i];
@@ -848,24 +817,32 @@ Matrix& CIKLimb::Goal(Matrix& gl, const Fmatrix& xm, const SCalculateData& cd)
     return gl;
 }
 
+static void carry_children(IKinematics& K, const u16 bone, const u16 but, const Fmatrix& by)
+{
+    const IBoneData& data = K.GetBoneData(bone);
+    for (u16 i = 0; i < data.GetNumChildren(); ++i)
+    {
+        const u16 child = data.GetChild(i).GetSelfID();
+        if (child == but || !K.LL_GetBoneVisible(child) || K.LL_GetBoneInstance(child).body_moves_it())
+            continue;
+        K.LL_GetTransform(child).mulA_43(by);
+        carry_children(K, child, BI_NONE, by);
+    }
+}
+
 void CIKLimb::CalculateBones(SCalculateData& cd)
 {
     VERIFY(cd.m_angles);
     IKinematics* K = cd.m_limb->Kinematics();
-    ssaved_callback sv0(K->LL_GetBoneInstance(m_bones[0]));
-    ssaved_callback sv1(K->LL_GetBoneInstance(m_bones[1]));
-    ssaved_callback sv2(K->LL_GetBoneInstance(m_bones[2]));
-
-    K->LL_GetBoneInstance(m_bones[0]).set_callback(bctCustom, BonesCallback0, &cd, TRUE);
-    K->LL_GetBoneInstance(m_bones[1]).set_callback(bctCustom, BonesCallback1, &cd, TRUE);
-    K->LL_GetBoneInstance(m_bones[2]).set_callback(bctCustom, BonesCallback2, &cd, TRUE);
-
-    CBoneData& BD = K->LL_GetData(m_bones[0]);
-    K->Bone_Calculate(&BD, &K->LL_GetTransform(BD.GetParentID()));
-
-    sv0.restore();
-    sv1.restore();
-    sv2.restore();
+    const auto turn = [&](const u16 joint, void (*by)(CBoneInstance&, SCalculateData&)) {
+        Fmatrix& place = K->LL_GetTransform(m_bones[joint]);
+        const Fmatrix back = Fmatrix().invert(place);
+        by(K->LL_GetBoneInstance(m_bones[joint]), cd);
+        carry_children(*K, m_bones[joint], joint < 2 ? m_bones[joint + 1] : BI_NONE, Fmatrix().mul_43(place, back));
+    };
+    turn(0, TurnHip);
+    turn(1, TurnKnee);
+    turn(2, TurnFoot);
 }
 
 void DBG_DrawRotationLimitsY(const Fmatrix& start, float ang, float l, float h)
@@ -924,69 +901,63 @@ IC void CIKLimb::get_start(Fmatrix& start, SCalculateData& D, u16 bone)
     start.mul_43(L.Kinematics()->LL_GetTransform(BD.GetParentID()), BD.bind_transform);
 }
 
-void CIKLimb::BonesCallback0(CBoneInstance* B)
+void CIKLimb::TurnHip(CBoneInstance& B, SCalculateData& D)
 {
-    SCalculateData* D = (SCalculateData*)B->callback_param();
-    VERIFY(D);
-    float const* x = D->m_angles;
+    float const* x = D.m_angles;
     Fmatrix bm;
     ang_evaluate(bm, x);
     Fmatrix start;
-    get_start(start, *D, 0);
-    B->mTransform.mul_43(start, bm);
+    get_start(start, D, 0);
+    B.mTransform.mul_43(start, bm);
 
 #ifdef DEBUG
-    CIKLimb& L = *D->m_limb;
+    CIKLimb& L = *D.m_limb;
     if (ph_dbg_draw_mask1.test(phDbgDrawIKLimits))
-        DBG_DrawRotation3(Fmatrix().mul_43(*D->m_obj, start), x, L.m_limb.jt_limits, 0, 1, 2);
+        DBG_DrawRotation3(Fmatrix().mul_43(*D.m_obj, start), x, L.m_limb.jt_limits, 0, 1, 2);
     if (ph_dbg_draw_mask.test(phDbgDrawIKGoal))
     {
-        DBG_DrawMatrix(Fmatrix().mul_43(*D->m_obj, start), 1.f);
-        DBG_DrawMatrix(Fmatrix().mul_43(*D->m_obj, Fmatrix().mul_43(start, bm)), 0.75f);
+        DBG_DrawMatrix(Fmatrix().mul_43(*D.m_obj, start), 1.f);
+        DBG_DrawMatrix(Fmatrix().mul_43(*D.m_obj, Fmatrix().mul_43(start, bm)), 0.75f);
     }
 #endif
-    VERIFY2(_valid(B->mTransform), "CIKLimb::BonesCallback0");
+    VERIFY2(_valid(B.mTransform), "CIKLimb::TurnHip");
 }
-void CIKLimb::BonesCallback1(CBoneInstance* B)
+void CIKLimb::TurnKnee(CBoneInstance& B, SCalculateData& D)
 {
-    SCalculateData* D = (SCalculateData*)B->callback_param();
-
-    float const* x = D->m_angles;
+    float const* x = D.m_angles;
     Fmatrix bm;
     bm.rotateY(x[3]);
 
     Fmatrix start;
-    get_start(start, *D, 1);
-    B->mTransform.mul_43(start, bm);
-    VERIFY2(_valid(B->mTransform), "CIKLimb::BonesCallback1");
+    get_start(start, D, 1);
+    B.mTransform.mul_43(start, bm);
+    VERIFY2(_valid(B.mTransform), "CIKLimb::TurnKnee");
 }
-void CIKLimb::BonesCallback2(CBoneInstance* B)
+void CIKLimb::TurnFoot(CBoneInstance& B, SCalculateData& D)
 {
-    SCalculateData* D = (SCalculateData*)B->callback_param();
-
-    float const* x = D->m_angles;
+    float const* x = D.m_angles;
     Fmatrix bm;
     ang_evaluate(bm, x + 4);
 
     Fmatrix start;
-    get_start(start, *D, 2);
+    get_start(start, D, 2);
 
-    VERIFY2(_valid(bm), "CIKLimb::BonesCallback2");
-    VERIFY2(_valid(start), "CIKLimb::BonesCallback2");
+    VERIFY2(_valid(bm), "CIKLimb::TurnFoot");
+    VERIFY2(_valid(start), "CIKLimb::TurnFoot");
 
-    B->mTransform.mul_43(start, bm);
+    B.mTransform.mul_43(start, bm);
 
 #ifdef DEBUG
-    CIKLimb& L = *D->m_limb;
+    CIKLimb& L = *D.m_limb;
     if (ph_dbg_draw_mask1.test(phDbgDrawIKLimits))
     {
-        DBG_DrawRotation3(Fmatrix().mul_43(*D->m_obj, start), x, L.m_limb.jt_limits, 4, 5, 6);
+        DBG_DrawRotation3(Fmatrix().mul_43(*D.m_obj, start), x, L.m_limb.jt_limits, 4, 5, 6);
     }
     if (ph_dbg_draw_mask.test(phDbgDrawIKGoal))
     {
-        DBG_DrawMatrix(Fmatrix().mul_43(*D->m_obj, Fmatrix().mul_43(start, bm)), 0.3f);
-        DBG_DrawMatrix(Fmatrix().mul_43(*D->m_obj, start), 0.3f);
+        DBG_DrawMatrix(Fmatrix().mul_43(*D.m_obj, Fmatrix().mul_43(start, bm)), 0.3f);
+        DBG_DrawMatrix(Fmatrix().mul_43(*D.m_obj, start), 0.3f);
     }
 #endif
-    VERIFY2(_valid(B->mTransform), "CIKLimb::BonesCallback2");
+    VERIFY2(_valid(B.mTransform), "CIKLimb::TurnFoot");
 }

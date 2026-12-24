@@ -59,7 +59,7 @@ IC void CStalkerAnimationManager::update_tracks()
 
 IC void CStalkerAnimationManager::play_script_impl()
 {
-    clear_unsafe_callbacks();
+    settle_bone_turns();
     global().reset();
     torso().reset();
     legs().reset();
@@ -120,12 +120,14 @@ bool CStalkerAnimationManager::play_global()
     const MotionID& global_animation = assign_global_animation(animation_movement_controller);
     if (!global_animation)
     {
-        clear_unsafe_callbacks();
+        settle_bone_turns();
         global().reset();
         return (false);
     }
 
     play_global_impl(global_animation, animation_movement_controller);
+    if (m_bone_turns_weigh_by != poses::LayerWeight::Constant)
+        renew_bone_turns();
 
     return (true);
 }

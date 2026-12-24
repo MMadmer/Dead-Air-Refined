@@ -13,11 +13,6 @@ class CHolderEntityObject final : public CPhysicsShellHolder, public CHolderCust
 private:
     CCameraBase* camera;
 
-    static void BoneCallbackX(CBoneInstance* B);
-    static void BoneCallbackY(CBoneInstance* B);
-    void SetBoneCallbacks();
-    void ResetBoneCallbacks();
-
 public:
     //casts
     CHolderCustom* cast_holder_custom() override { return this; }

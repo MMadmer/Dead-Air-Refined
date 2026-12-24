@@ -179,7 +179,7 @@ void CPHElement::Deactivate()
     IKinematics* K = m_shell->PKinematics();
     if (K)
     {
-        if (K->LL_GetBoneInstance(m_SelfID).callback_type() == bctPhysics)
+        if (K->LL_GetBoneInstance(m_SelfID).body())
             ClearBoneCallback();
     }
 }
@@ -279,12 +279,12 @@ void CPHElement::SetBoneCallback()
 {
     IKinematics* K = m_shell->PKinematics();
     VERIFY(K);
-    K->LL_GetBoneInstance(m_SelfID).set_callback(bctPhysics, m_shell->GetBonesCallback(), cast_PhysicsElement(this));
+    K->LL_GetBoneInstance(m_SelfID).link_body(this, BodyLink::Settling);
 }
 void CPHElement::ClearBoneCallback()
 {
     IKinematics* K = m_shell->PKinematics();
-    K->LL_GetBoneInstance(m_SelfID).reset_callback();
+    K->LL_GetBoneInstance(m_SelfID).unlink_body();
 }
 
 void CPHElement::Activate(const Fmatrix& transform, const Fvector& lin_vel, const Fvector& ang_vel, bool disable)
@@ -776,53 +776,6 @@ void CPHElement::RunSimulation(const Fmatrix& start_from)
     }
 }
 
-void CPHElement::StataticRootBonesCallBack(CBoneInstance* B)
-{
-    VERIFY(false);
-    Fmatrix parent;
-    VERIFY2(isActive(), "the element is not active");
-    VERIFY(_valid(m_shell->mXFORM));
-    VERIFY_RMATRIX(B->mTransform);
-    VERIFY(valid_pos(B->mTransform.c, phBoundaries));
-    if (m_flags.test(flActivating))
-    {
-        VERIFY(!ph_world->Processing());
-        VERIFY(_valid(B->mTransform));
-        VERIFY(!m_shell->dSpace()->lock_count);
-        mXFORM.set(B->mTransform);
-        Fmatrix global_transform;
-        // if(m_parent_element)
-        global_transform.mul_43(m_shell->mXFORM, mXFORM);
-        SetTransform(global_transform, mh_unspecified);
-
-        FillInterpolation();
-        m_flags.set(flActivating, FALSE);
-        if (!m_parent_element)
-        {
-            m_shell->m_object_in_root.set(mXFORM);
-            m_shell->m_object_in_root.invert();
-            m_shell->SetNotActivating();
-        }
-        B->set_callback_overwrite(TRUE);
-        VERIFY_RMATRIX(B->mTransform);
-        VERIFY(valid_pos(B->mTransform.c, phBoundaries));
-        // return;
-    }
-
-    VERIFY_RMATRIX(B->mTransform);
-    VERIFY(valid_pos(B->mTransform.c, phBoundaries));
-
-    {
-        parent.invert(m_shell->mXFORM);
-        B->mTransform.mul_43(parent, mXFORM);
-    }
-    VERIFY_RMATRIX(B->mTransform);
-    VERIFY(valid_pos(B->mTransform.c, phBoundaries));
-    VERIFY2(_valid(B->mTransform), "Bones callback returns bad matrix");
-
-    //}
-}
-
 // void CPHElement::BoneGlPos(Fmatrix &m, const CBoneInstance* B) const
 void CPHElement::BoneGlPos(Fmatrix& m, const Fmatrix& BoneTransform) const
 {
@@ -835,7 +788,7 @@ void CPHElement::GetAnimBonePos(Fmatrix& bp)
     VERIFY(m_shell->PKinematics());
     IKinematics* pK = m_shell->PKinematics();
     CBoneInstance* BI = &pK->LL_GetBoneInstance(m_SelfID);
-    if (!BI->callback()) //.
+    if (!BI->body_moves_it())
     {
         bp.set(BI->mTransform);
         return;
@@ -914,44 +867,36 @@ void CPHElement::ToBonePos(const CBoneInstance* B, motion_history_state history_
     ToBonePos(B->mTransform, history_state);
 }
 
-void CPHElement::SetBoneCallbackOverwrite(bool v)
-{
-    VERIFY(m_shell);
-    VERIFY(m_shell->PKinematics());
-    m_shell->PKinematics()->LL_GetBoneInstance(m_SelfID).set_callback_overwrite(v);
-}
-
-void CPHElement::BonesCallBack(CBoneInstance* B)
+void CPHElement::pose_bone(Fmatrix& place)
 {
     VERIFY(isActive());
     VERIFY(_valid(m_shell->mXFORM));
-    VERIFY_RMATRIX(B->mTransform);
-    VERIFY_BOUNDARIES2(B->mTransform.c, phBoundaries, PhysicsRefObject(), "BonesCallBack incoming bone position");
+    VERIFY_RMATRIX(place);
+    VERIFY_BOUNDARIES2(place.c, phBoundaries, PhysicsRefObject(), "pose_bone incoming bone position");
 
     if (m_flags.test(flActivating))
     {
         // Skeletons are posed side by side, and the world their bodies are placed in is one.
         static Lock placing;
         ScopeLock lock(&placing);
-        ActivatingPos(B->mTransform);
-        B->set_callback_overwrite(TRUE);
+        ActivatingPos(place);
     }
 
-    VERIFY_RMATRIX(B->mTransform);
-    VERIFY(valid_pos(B->mTransform.c, phBoundaries));
+    VERIFY_RMATRIX(place);
+    VERIFY(valid_pos(place.c, phBoundaries));
 
     // Both source matrices come from ODE and can carry NaN/Inf after a solver failure. The
     // VERIFYs below vanish in Release, while the renderer keeps a live R_ASSERT2(_valid(...))
     // on the resulting bone matrix, so a solver glitch used to kill the game. Compute into a
     // local and publish only a valid result: on failure the bone keeps its previous pose.
-    Fmatrix candidate = B->mTransform;
+    Fmatrix candidate = place;
     CalculateBoneTransform(candidate);
 
     if (!_valid(candidate))
     {
         // Identity only when the stored pose is broken too, otherwise keep the last valid one.
-        if (!_valid(B->mTransform))
-            B->mTransform = Fidentity;
+        if (!_valid(place))
+            place = Fidentity;
 
         ++m_invalid_pose_contained;
 
@@ -973,11 +918,10 @@ void CPHElement::BonesCallBack(CBoneInstance* B)
         return;
     }
 
-    B->mTransform = candidate;
+    place = candidate;
 
-    VERIFY_RMATRIX(B->mTransform);
-    VERIFY(valid_pos(B->mTransform.c, phBoundaries));
-    VERIFY2(_valid(B->mTransform), "Bones callback returns bad matrix");
+    VERIFY_RMATRIX(place);
+    VERIFY(valid_pos(place.c, phBoundaries));
 }
 
 void CPHElement::set_PhysicsRefObject(IPhysicsShellHolder* ref_object)

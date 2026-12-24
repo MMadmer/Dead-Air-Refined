@@ -210,10 +210,8 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
         }
     }
 
-    CBoneInstance& biX = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(m_rotate_x_bone);
-    biX.set_callback(bctCustom, BoneMGunCallbackX, this);
-    CBoneInstance& biY = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(m_rotate_y_bone);
-    biY.set_callback(bctCustom, BoneMGunCallbackY, this);
+    m_mgun_turn.declare(*K, m_rotate_x_bone, m_rotate_y_bone);
+    m_mgun_turn.turn(*K, m_cur_rot.x, m_cur_rot.y);
     CBoneData& bdX = K->LL_GetData(m_rotate_x_bone);
     VERIFY(bdX.IK_data.type == jtJoint);
     m_lim_x_rot.set(bdX.IK_data.limits[0].limit.x, bdX.IK_data.limits[0].limit.y);

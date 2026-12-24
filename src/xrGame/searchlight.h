@@ -1,15 +1,13 @@
 #pragma once
 
 #include "script_object.h"
+#include "mounted_turn.h"
 
 class CLAItem;
 
 class CProjector : public CScriptObject
 {
     using inherited = CScriptObject;
-
-    friend void BoneCallbackX(CBoneInstance* B);
-    friend void BoneCallbackY(CBoneInstance* B);
 
     float fBrightness;
     CLAItem* lanim;
@@ -52,8 +50,8 @@ private:
     void TurnOff();
 
     // Rotation routines
-    static void BoneCallbackX(CBoneInstance* B);
-    static void BoneCallbackY(CBoneInstance* B);
+    MountedTurn m_turn;
+    void Aim();
 
     void SetTarget(const Fvector& target_pos);
 };

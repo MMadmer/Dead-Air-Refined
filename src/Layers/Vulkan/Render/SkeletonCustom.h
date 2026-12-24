@@ -111,13 +111,11 @@ public:
     BOOL dbg_single_use_marker;
 #endif
     void Bone_Calculate(CBoneData* bd, Fmatrix* parent) override;
-    void CLBone(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0));
+    void Bone_GetAnimPos(
+        Fmatrix& pos, u16 id, u8 channel_mask, bool bare, std::span<const poses::Layer> over = {}) override;
 
-    void BoneChain_Calculate(const CBoneData* bd, CBoneInstance& bi, u8 channel_mask, bool ignore_callbacks);
-    void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool ignore_callbacks) override;
-
-    virtual void BuildBoneMatrix(
-        const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0));
+    virtual void BuildBoneMatrix(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel,
+        std::span<const poses::Layer> layers);
     virtual void OnCalculateBones() {}
 
     virtual void CalculateBonesAdditionalTransforms(
@@ -151,7 +149,10 @@ protected:
     std::atomic<u32> m_pose_epoch{1};
     std::atomic<u32> m_pose_reading{}; // the last reading the pose stands still in
     bool m_pose_in_progress{};
+    bool m_pose_held{};
     IKinematics* m_pose_source{};
+    xr_vector<u16> m_source_bones; // of every bone the one it follows, or none
+    poses::LayerStack m_layers;
 
     // From the model's space as it is bound to the model's space as it is posed, a matrix a bone: what is drawn.
     xr_vector<Fmatrix> m_palette;
@@ -175,8 +176,19 @@ protected:
     void LL_Validate();
 
 private:
+    // What a bone is made of: the motions of these channels and what is declared over them, or the bare motions under a
+    // list of layers.
+    struct BoneSources
+    {
+        u8 channels{u8(-1)};
+        bool bare{};
+        std::span<const poses::Layer> over;
+    };
+
     bool pose_is_current() const;
     bool renew_pose();
+    void place_bone(const CBoneData& data, CBoneInstance& bone, const Fmatrix& parent, const BoneSources& sources);
+    void place_chain(const CBoneData& data, CBoneInstance& bone, const BoneSources& sources);
     void build_palette();
     void build_bounds();
     void take_bounds();
@@ -280,7 +292,13 @@ public:
     // Main functionality
     void CalculateBones(BOOL bForceExact = FALSE) override; // Recalculate skeleton
     void CalculateBones_Invalidate() override;
-    void FollowPose(IKinematics* source) override { m_pose_source = source; }
+    void FollowPose(IKinematics* source) override;
+    void HoldPose(bool hold) override;
+    poses::LayerId AddLayer(const poses::Layer& layer) override;
+    void SetLayer(poses::LayerId id, const Fmatrix& value) override;
+    void WeighLayer(poses::LayerId id, poses::LayerWeight by, const CBlend* motion) override;
+    void RemoveLayer(poses::LayerId& id) override;
+    void ClearLayers() override;
     void Callback(UpdateCallback C, void* Param) override
     {
         Update_Callback = C;

@@ -5,22 +5,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 
-void CHelicopter::BoneMGunCallbackX(CBoneInstance* B)
-{
-    CHelicopter* P = static_cast<CHelicopter*>(B->callback_param());
-    Fmatrix rX;
-    rX.rotateX(P->m_cur_rot.x);
-    B->mTransform.mulB_43(rX);
-}
-
-void CHelicopter::BoneMGunCallbackY(CBoneInstance* B)
-{
-    CHelicopter* P = static_cast<CHelicopter*>(B->callback_param());
-    Fmatrix rY;
-    rY.rotateY(P->m_cur_rot.y);
-    B->mTransform.mulB_43(rY);
-}
-
 void CHelicopter::OnEvent(NET_Packet& P, u16 type)
 {
     inherited::OnEvent(P, type);
@@ -208,6 +192,7 @@ void CHelicopter::UpdateWeapons()
     // lerp angle
     angle_lerp(m_cur_rot.x, m_tgt_rot.x, PI, Device.fTimeDelta);
     angle_lerp(m_cur_rot.y, m_tgt_rot.y, PI, Device.fTimeDelta);
+    m_mgun_turn.turn(*Visual()->dcast_PKinematics(), m_cur_rot.x, m_cur_rot.y);
 
     if (isOnAttack())
     {

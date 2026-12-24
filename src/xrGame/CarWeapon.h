@@ -1,17 +1,15 @@
 #pragma once
 #include "ShootingObject.h"
 #include "HudSound.h"
+#include "mounted_turn.h"
 
 class CPhysicsShellHolder;
-class CBoneInstance;
 
 class CCarWeapon : public CShootingObject
 {
 protected:
     using inheritedShooting = CShootingObject;
 
-    void SetBoneCallbacks();
-    void ResetBoneCallbacks();
     void FireStart() override;
     void FireEnd() override;
     virtual void UpdateFire();
@@ -37,8 +35,6 @@ public:
     };
     CCarWeapon(CPhysicsShellHolder* obj);
     ~CCarWeapon() override;
-    static void BoneCallbackX(CBoneInstance* B);
-    static void BoneCallbackY(CBoneInstance* B);
     void Load(LPCSTR section);
     void UpdateCL();
     void Action(u16 id, u32 flags);
@@ -56,6 +52,7 @@ public:
 
 private:
     u16 m_rotate_x_bone, m_rotate_y_bone, m_fire_bone, m_camera_bone;
+    MountedTurn m_turn;
     float m_tgt_x_rot, m_tgt_y_rot, m_cur_x_rot, m_cur_y_rot, m_bind_x_rot, m_bind_y_rot;
     Fvector m_bind_x, m_bind_y;
     Fvector m_fire_dir, m_fire_pos, m_fire_norm;

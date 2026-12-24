@@ -39,8 +39,16 @@ void CPHStaticGeomShell::Deactivate()
     destroy();
 }
 
+void CPHStaticGeomShell::hold_pose_of(IKinematics* model)
+{
+    if (m_held_model)
+        m_held_model->HoldPose(false);
+    m_held_model = model;
+    if (m_held_model)
+        m_held_model->HoldPose(true);
+}
+
 CPHStaticGeomShell::CPHStaticGeomShell() { spatial.type |= STYPE_PHYSIC; }
-void cb(CBoneInstance* B) {}
 void P_BuildStaticGeomShell(CPHStaticGeomShell* pUnbrokenObject, IPhysicsShellHolder* obj,
     ObjectContactCallbackFun* object_contact_callback, const Fobb& b)
 {
@@ -72,10 +80,7 @@ IPHStaticGeomShell* P_BuildStaticGeomShell(IPhysicsShellHolder* obj, ObjectConta
     CPHStaticGeomShell* pUnbrokenObject = P_BuildStaticGeomShell(obj, object_contact_callback, b);
 
     K->CalculateBones(TRUE);
-    for (u16 k = 0; k < K->LL_BoneCount(); k++)
-    {
-        K->LL_GetBoneInstance(k).set_callback(bctPhysics, cb, K->LL_GetBoneInstance(k).callback_param(), TRUE);
-    }
+    pUnbrokenObject->hold_pose_of(K);
     return pUnbrokenObject;
 }
 
@@ -84,6 +89,7 @@ void DestroyStaticGeomShell(IPHStaticGeomShell*& UnbrokenObject)
     if (!UnbrokenObject)
         return;
     CPHStaticGeomShell* gs = static_cast<CPHStaticGeomShell*>(UnbrokenObject);
+    gs->hold_pose_of(nullptr);
     gs->Deactivate();
     xr_delete(gs);
     UnbrokenObject = nullptr;

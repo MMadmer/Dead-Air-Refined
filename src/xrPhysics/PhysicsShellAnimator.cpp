@@ -108,14 +108,13 @@ void CPhysicsShellAnimator::OnFrame()
         dJointSetFixedQuaternionPos(data.m_anim_fixed_dJointID, target_obj_quat_dQuaternionS, &mc.x);
     };
 
-    // Preserve progressive callback removal on the first frame for unordered mod bone lists.
+    // The bones are let go one by one on the first frame: a mod may list them in any order.
     if (!m_callbacks_reset)
     {
         for (const auto& it : m_bones_data)
         {
             CBoneInstance& B = kinematics->LL_GetBoneInstance(it.m_element->m_SelfID);
-#pragma todo("reset callback?")
-            B.set_callback(B.callback_type(), nullptr, B.callback_param(), false);
+            B.link_body(B.body(), BodyLink::Carried);
             kinematics->CalculateBones_Invalidate();
             kinematics->CalculateBones(true);
             apply_target(it);

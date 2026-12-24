@@ -12,22 +12,6 @@
 #include "game_object_space.h"
 #include "Level.h"
 
-void CWeaponStatMgun::BoneCallbackX(CBoneInstance* B)
-{
-    CWeaponStatMgun* P = static_cast<CWeaponStatMgun*>(B->callback_param());
-    Fmatrix rX;
-    rX.rotateX(P->m_cur_x_rot);
-    B->mTransform.mulB_43(rX);
-}
-
-void CWeaponStatMgun::BoneCallbackY(CBoneInstance* B)
-{
-    CWeaponStatMgun* P = static_cast<CWeaponStatMgun*>(B->callback_param());
-    Fmatrix rY;
-    rY.rotateY(P->m_cur_y_rot);
-    B->mTransform.mulB_43(rY);
-}
-
 CWeaponStatMgun::CWeaponStatMgun()
 {
     m_Ammo = xr_new<CCartridge>();
@@ -40,26 +24,6 @@ CWeaponStatMgun::~CWeaponStatMgun()
 {
     delete_data(m_Ammo);
     xr_delete(camera);
-}
-
-void CWeaponStatMgun::SetBoneCallbacks()
-{
-    m_pPhysicsShell->EnabledCallbacks(FALSE);
-
-    CBoneInstance& biX = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(m_rotate_x_bone);
-    biX.set_callback(bctCustom, BoneCallbackX, this);
-    CBoneInstance& biY = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(m_rotate_y_bone);
-    biY.set_callback(bctCustom, BoneCallbackY, this);
-}
-
-void CWeaponStatMgun::ResetBoneCallbacks()
-{
-    CBoneInstance& biX = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(m_rotate_x_bone);
-    biX.reset_callback();
-    CBoneInstance& biY = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(m_rotate_y_bone);
-    biY.reset_callback();
-
-    m_pPhysicsShell->EnabledCallbacks(TRUE);
 }
 
 void CWeaponStatMgun::Load(cpcstr section)
@@ -213,6 +177,7 @@ void CWeaponStatMgun::UpdateBarrelDir()
 
     m_cur_x_rot = angle_inertion_var(m_cur_x_rot, m_tgt_x_rot, 0.5f, 3.5f, PI_DIV_6, Device.fTimeDelta);
     m_cur_y_rot = angle_inertion_var(m_cur_y_rot, m_tgt_y_rot, 0.5f, 3.5f, PI_DIV_6, Device.fTimeDelta);
+    m_turn.turn(*Visual()->dcast_PKinematics(), m_cur_x_rot, m_cur_y_rot);
 }
 
 void CWeaponStatMgun::cam_Update(float dt, float fov)
@@ -239,8 +204,7 @@ void CWeaponStatMgun::cam_Update(float dt, float fov)
     if (OwnerActor())
     {
         // rotate head
-        OwnerActor()->Orientation().yaw = -Camera()->yaw;
-        OwnerActor()->Orientation().pitch = -Camera()->pitch;
+        OwnerActor()->LookFromHolder(-Camera()->yaw, -Camera()->pitch);
     }
 
     Camera()->Update(P, Da);
@@ -283,7 +247,11 @@ void CWeaponStatMgun::SetParam(int id, Fvector2 val)
 bool CWeaponStatMgun::attach_Actor(CGameObject* actor)
 {
     inheritedHolder::attach_Actor(actor);
-    SetBoneCallbacks();
+    // The barrel is aimed by the hands, not by its bodies.
+    m_pPhysicsShell->EnabledCallbacks(FALSE);
+    IKinematics& model = *Visual()->dcast_PKinematics();
+    m_turn.declare(model, m_rotate_x_bone, m_rotate_y_bone);
+    m_turn.turn(model, m_cur_x_rot, m_cur_y_rot);
     FireEnd();
     return true;
 }
@@ -291,6 +259,7 @@ bool CWeaponStatMgun::attach_Actor(CGameObject* actor)
 void CWeaponStatMgun::detach_Actor()
 {
     inheritedHolder::detach_Actor();
-    ResetBoneCallbacks();
+    m_turn.release(*Visual()->dcast_PKinematics());
+    m_pPhysicsShell->EnabledCallbacks(TRUE);
     FireEnd();
 }

@@ -559,6 +559,7 @@ void CKinematicsAnimated::DestroyCycle(CBlend& B)
 {
     if (GetBlendDestroyCallback())
         GetBlendDestroyCallback()->BlendDestroy(B);
+    m_layers.forget(B);
     B.set_free_state();
     const CPartDef& P = m_Partition->part(B.bone_or_part);
     for (u32 i = 0; i < P.bones.size(); i++)
@@ -654,6 +655,7 @@ void CKinematicsAnimated::LL_UpdateFxTracks(float dt)
             {
                 // destroy fx
                 // B.blend = CBlend::eFREE_SLOT;
+                m_layers.forget(B);
                 B.set_free_state();
                 Bone_Motion_Stop((*bones)[B.bone_or_part], *I);
                 blend_fx.erase(I);
@@ -1113,15 +1115,27 @@ void CKinematicsAnimated::LL_AddTransformToBone(KinematicsABT::additional_bone_t
 void CKinematicsAnimated::LL_ClearAdditionalTransform(u16 bone_id) { inherited::LL_ClearAdditionalTransform(bone_id); }
 
 void CKinematicsAnimated::BuildBoneMatrix(
-    const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 channel_mask /*= (1<<0)*/)
+    const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 channel_mask, std::span<const poses::Layer> layers)
 {
     SKeyTable keys;
     LL_BuldBoneMatrixDequatize(bd, channel_mask, keys);
+    for (const poses::Layer& layer : layers)
+    {
+        if (layer.kind != poses::LayerKind::MotionTurn || layer.bone != bd->GetSelfID())
+            continue;
+        for (u16 channel = 0; channel < MAX_CHANNELS; ++channel)
+        {
+            for (int i = 0; i < keys.chanel_blend_conts[channel]; ++i)
+            {
+                if (keys.blends[channel][i] == layer.motion)
+                    keys.keys[channel][i].Q.set(layer.value);
+            }
+        }
+    }
 
     LL_BoneMatrixBuild(bi, parent, keys);
 
     CalculateBonesAdditionalTransforms(bd, bi, parent, channel_mask); //--#SM+#--
-
 }
 
 void CKinematicsAnimated::OnCalculateBones() { UpdateTracks(); }

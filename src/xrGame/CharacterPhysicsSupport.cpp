@@ -768,11 +768,10 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
 }
 void CCharacterPhysicsSupport::bone_fix_clear()
 {
-    xr_vector<anim_bone_fix *>::iterator i = m_weapon_bone_fixes.begin(), e = m_weapon_bone_fixes.end();
-    for (; i != e; ++i)
+    if (IKinematics* K = smart_cast<IKinematics*>(m_EntityAlife.Visual()))
     {
-        (*i)->deinit();
-        xr_delete(*i);
+        for (weapon_bone_fix& fix : m_weapon_bone_fixes)
+            K->RemoveLayer(fix.layer);
     }
     m_weapon_bone_fixes.clear();
 }
@@ -784,14 +783,15 @@ void CCharacterPhysicsSupport::bone_chain_disable(u16 bone, u16 r_bone, IKinemat
 
     while (bid != r_bone && bid != K.LL_GetBoneRoot())
     {
-        CBoneData& bd = K.LL_GetData(bid);
-        if (K.LL_GetBoneInstance(bid).callback() != anim_bone_fix::callback)
+        const u16 parent = K.LL_GetData(bid).GetParentID();
+        if (std::ranges::find(m_weapon_bone_fixes, bid, &weapon_bone_fix::bone) == m_weapon_bone_fixes.end())
         {
-            m_weapon_bone_fixes.push_back(xr_new<anim_bone_fix>());
-            m_weapon_bone_fixes.back()->fix(bid, K);
+            Fmatrix in_parent;
+            in_parent.mul_43(Fmatrix().invert(K.LL_GetTransform(parent)), K.LL_GetTransform(bid));
+            m_weapon_bone_fixes.push_back(
+                {bid, K.AddLayer({.bone = bid, .kind = poses::LayerKind::ParentPlace, .value = in_parent})});
         }
-        bid = bd.GetParentID();
-
+        bid = parent;
     }
 }
 
@@ -864,7 +864,8 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     IKinematics* K = smart_cast<IKinematics*>(m_EntityAlife.Visual());
     // animation movement controller issues
     bool anim_mov_ctrl = m_EntityAlife.animation_movement_controlled();
-    CBoneInstance& BR = K->LL_GetBoneInstance(K->LL_GetBoneRoot());
+    // The root does not move by the long motion it is in.
+    const poses::Layer still_root{.bone = K->LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace};
     Fmatrix start_xform;
     start_xform.identity();
     if (anim_mov_ctrl)
@@ -872,7 +873,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
         m_EntityAlife.animation_movement()->ObjStartXform(start_xform);
 
         m_EntityAlife.destroy_anim_mov_ctrl();
-        BR.set_callback_overwrite(TRUE);
+        K->AddLayer(still_root);
     }
     //
     u16 anim_root = K->LL_GetBoneRoot();
@@ -901,12 +902,11 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     if (m_eType != etBitting)
         K->LL_SetBoneRoot(anim_root);
 
-    for (u16 I = K->LL_BoneCount() - 1; I != u16(-1); --I)
-        K->LL_GetBoneInstance(I).reset_callback();
-    //
-    if (anim_mov_ctrl) // we do not whant to move by long animation in root
-        BR.set_callback_overwrite(TRUE);
-    //
+    K->ClearLayers();
+    for (u16 I = 0; I < K->LL_BoneCount(); ++I)
+        K->LL_GetBoneInstance(I).unlink_body();
+    if (anim_mov_ctrl)
+        K->AddLayer(still_root);
     K->CalculateBones_Invalidate();
     K->CalculateBones(TRUE);
     if (m_eType != etBitting)
@@ -932,10 +932,6 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     m_pPhysicsShell->RunSimulation();
     m_pPhysicsShell->mXFORM.set(mXFORM);
     m_pPhysicsShell->SetCallbacks();
-    //
-
-    if (anim_mov_ctrl) // we do not whant to move by long animation in root
-        BR.set_callback_overwrite(TRUE);
 
     if (!DoCharacterShellCollide())
         m_pPhysicsShell->DisableCharacterCollision();
