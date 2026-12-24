@@ -1,0 +1,114 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "pch_script.h"
+
+#include "trade_session.h"
+#include "trade_terms.h"
+
+#include "Actor.h"
+#include "Inventory.h"
+#include "InventoryOwner.h"
+#include "Level.h"
+#include "ai/trader/ai_trader.h"
+#include "game_object_space.h"
+#include "relation_registry.h"
+#include "script_game_object.h"
+#include "specific_character.h"
+#include "xrMessages.h"
+#include "xrScriptEngine/script_callback_ex.h"
+
+TradeSession::TradeSession(CInventoryOwner& trader, CInventoryOwner& customer)
+    : m_trader(trader), m_customer(customer), m_usual_exponent(pSettings->r_float("trade", "buy_condition_koeff"))
+{
+    GEnv.ScriptEngine->functor("trade_manager.get_extra_factor", m_ask_extra);
+    GEnv.ScriptEngine->functor("trade_manager.get_sell_discount", m_ask_discount[0]);
+    GEnv.ScriptEngine->functor("trade_manager.get_buy_discount", m_ask_discount[1]);
+}
+
+TradeSession::~TradeSession() = default;
+
+float TradeSession::extra_of(CInventoryItem& item, float cost)
+{
+    if (!m_ask_extra)
+        return 1.0f;
+
+    const u16 id = item.object().ID();
+    if (const auto known = m_answers.find(id);
+        known != m_answers.end() && known->second.cost == cost && known->second.condition == item.GetCondition())
+        return known->second.extra;
+
+    float extra = m_ask_extra(item.object().lua_game_object(), m_trader.SpecificCharacter().barter_mode());
+    if (!std::isfinite(extra) || extra < 0.0f)
+    {
+        GEnv.ScriptEngine->script_log(
+            LuaMessageType::Error, "trade_manager.get_extra_factor of [%s] is no share of a price: %f", item.object().cNameSect().c_str(), extra);
+        extra = 1.0f;
+    }
+    m_answers.insert_or_assign(id, Answer{cost, item.GetCondition(), extra});
+    return extra;
+}
+
+std::optional<float> TradeSession::discount(bool buying)
+{
+    if (!m_discounts[buying] && m_ask_discount[buying])
+    {
+        const float share = m_ask_discount[buying](m_trader.object_id());
+        m_discounts[buying] = share;
+    }
+    return m_discounts[buying];
+}
+
+u32 TradeSession::price(CInventoryItem& item, bool buying)
+{
+    const TradeTerms& terms = m_trader.trade_terms();
+    const TradeFactors* factors = terms.find(buying, item.object().cNameSect());
+    if (!factors)
+        return 0;
+    const float share = attitude_share(*factors, RELATION_REGISTRY::GetAttitude(&m_trader, &m_customer));
+    if (share == 0.0f)
+        return 0;
+
+    const float cost = float(item.Cost());
+    const float worn =
+        item.GetDrainCondition() ? 1.0f : condition_share(item.GetCondition(), terms.exponent(buying, m_usual_exponent));
+    return trade_price(cost, worn, share, extra_of(item, cost), discount(buying));
+}
+
+pcstr TradeSession::refusal(const CInventoryItem& item) const
+{
+    const TradeTerms& terms = m_trader.trade_terms();
+    const bool is_customers = item.m_pInventory && item.m_pInventory->GetOwner() == &m_customer;
+    if (!item.CanTrade() || (is_customers && !terms.find(true, item.object().cNameSect())))
+        return "st_no_trade_tip_1";
+    return item.GetCondition() < terms.least_condition ? "st_no_trade_tip_2" : nullptr;
+}
+
+void TradeSession::announce(u32 money_got, u32 money_given) const
+{
+    if (CAI_Trader* trader = smart_cast<CAI_Trader*>(&m_trader))
+        trader->callback(GameObject::eTradePerformTradeOperation)(money_got, money_given);
+}
+
+void TradeSession::transfer(CInventoryItem& item, bool buying, bool free)
+{
+    const u32 money = free ? 0 : price(item, buying);
+    CInventoryOwner& seller = buying ? m_customer : m_trader;
+    CInventoryOwner& buyer = buying ? m_trader : m_customer;
+    seller.on_before_sell(&item);
+    buyer.on_before_buy(&item);
+
+    const u16 id = item.object().ID();
+    Level().Post({GE_TRADE_SELL, seller.object_id(), GameEvent::Release{id}});
+    seller.set_money(seller.get_money() + money, false);
+    Level().Post({GE_TRADE_BUY, buyer.object_id(), GameEvent::Object{id}});
+    buyer.set_money(buyer.get_money() - money, false);
+
+    Actor()->callback(GameObject::eTradeSellBuyItem)(
+        item.object().lua_game_object(), buying, money, m_trader.cast_game_object()->lua_game_object());
+}
+
+void TradeSession::close_deal()
+{
+    for (CInventoryOwner* side : {&m_trader, &m_customer})
+        side->set_money(side->get_money(), true);
+}

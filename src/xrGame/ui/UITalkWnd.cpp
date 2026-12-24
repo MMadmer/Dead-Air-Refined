@@ -2,7 +2,6 @@
 #include "UITalkWnd.h"
 #include "UITalkDialogWnd.h"
 #include "Actor.h"
-#include "trade.h"
 #include "GameUI.h"
 #include "PDA.h"
 #include "xrServerEntities/character_info.h"

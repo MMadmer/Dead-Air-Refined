@@ -18,7 +18,6 @@
 #include "Silencer.h"
 #include "Scope.h"
 #include "GrenadeLauncher.h"
-#include "trade_parameters.h"
 #include "ActorHelmet.h"
 #include "ActorBackpack.h"
 #include "CustomOutfit.h"
@@ -37,7 +36,7 @@
 #include "UIMessageBoxEx.h"
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
 #include "UIMainIngameWnd.h"
-#include "trade.h"
+#include "trade_session.h"
 
 void CUIActorMenu::SetActor(CInventoryOwner* io)
 {
@@ -485,43 +484,7 @@ void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
             if (GetMenuMode() != mmTrade)
                 item_price = current_item->Cost();
             else
-            {
-                CInventoryOwner* item_owner = smart_cast<CInventoryOwner*>(current_item->m_pInventory->GetOwner());
-
-                if (item_owner && item_owner == m_pActorInvOwner)
-                    item_price = m_partner_trade->GetItemPrice(current_item, true);
-                else
-                    item_price = m_partner_trade->GetItemPrice(current_item, false);
-
-                CWeaponAmmo* ammo = smart_cast<CWeaponAmmo*>(current_item);
-                if (ammo)
-                {
-                    for (u32 j = 0; j < itm->ChildsCount(); ++j)
-                    {
-                        u32 tmp_price = 0;
-                        PIItem jitem = (PIItem)itm->Child(j)->m_pData;
-                        CInventoryOwner* ammo_owner = smart_cast<CInventoryOwner*>(jitem->m_pInventory->GetOwner());
-                        if (ammo_owner && ammo_owner == m_pActorInvOwner)
-                            tmp_price = m_partner_trade->GetItemPrice(jitem, true);
-                        else
-                            tmp_price = m_partner_trade->GetItemPrice(jitem, false);
-
-                        item_price += tmp_price;
-                    }
-                }
-                if (!current_item->CanTrade() || (!m_pPartnerInvOwner->trade_parameters().enabled(
-                    CTradeParameters::action_buy(nullptr), current_item->object().cNameSect()) &&
-                    item_owner && item_owner == m_pActorInvOwner))
-                {
-                    item_price = u32(-1);
-                    trade_tip = "st_no_trade_tip_1";
-                }
-                else if (current_item->GetCondition() < m_pPartnerInvOwner->trade_parameters().buy_item_condition_factor)
-                {
-                    item_price = u32(-1);
-                    trade_tip = "st_no_trade_tip_2";
-                }
-            }
+                item_price = TradePriceOf(*itm, trade_tip);
         }
         info->InitItem(itm, compare_item, item_price, trade_tip);
     }
@@ -553,38 +516,9 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
 
     if (GetMenuMode() == mmTrade)
     {
-        CInventoryOwner* item_owner = smart_cast<CInventoryOwner*>(current_item->m_pInventory->GetOwner());
-        u32 item_price = u32(-1);
-        if (item_owner && item_owner == m_pActorInvOwner)
-            item_price = m_partner_trade->GetItemPrice(current_item, true);
-        else
-            item_price = m_partner_trade->GetItemPrice(current_item, false);
-
-        CWeaponAmmo* ammo = smart_cast<CWeaponAmmo*>(current_item);
-        if (ammo)
-        {
-            for (u32 j = 0; j < cell_item->ChildsCount(); ++j)
-            {
-                u32 tmp_price = 0;
-                PIItem jitem = (PIItem)cell_item->Child(j)->m_pData;
-                CInventoryOwner* ammo_owner = smart_cast<CInventoryOwner*>(jitem->m_pInventory->GetOwner());
-                if (ammo_owner && ammo_owner == m_pActorInvOwner)
-                    tmp_price = m_partner_trade->GetItemPrice(jitem, true);
-                else
-                    tmp_price = m_partner_trade->GetItemPrice(jitem, false);
-
-                item_price += tmp_price;
-            }
-        }
-
-        if (!current_item->CanTrade() || (!m_pPartnerInvOwner->trade_parameters().enabled(
-                                              CTradeParameters::action_buy(nullptr), current_item->object().cNameSect()) &&
-                                             item_owner && item_owner == m_pActorInvOwner))
-            m_ItemInfo->InitItem(cell_item, compare_item, u32(-1), "st_no_trade_tip_1");
-        else if (current_item->GetCondition() < m_pPartnerInvOwner->trade_parameters().buy_item_condition_factor)
-            m_ItemInfo->InitItem(cell_item, compare_item, u32(-1), "st_no_trade_tip_2");
-        else
-            m_ItemInfo->InitItem(cell_item, compare_item, item_price);
+        pcstr refusal = nullptr;
+        const u32 item_price = TradePriceOf(*cell_item, refusal);
+        m_ItemInfo->InitItem(cell_item, compare_item, item_price, refusal);
     }
     else
         m_ItemInfo->InitItem(cell_item, compare_item, u32(-1));

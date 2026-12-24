@@ -39,7 +39,6 @@
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "Bolt.h"
-#include "trade.h"
 #include "Inventory.h"
 
 #include "Level.h"

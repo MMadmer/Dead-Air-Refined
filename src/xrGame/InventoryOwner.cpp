@@ -3,7 +3,6 @@
 #include "entity_alive.h"
 #include "PDA.h"
 #include "Actor.h"
-#include "trade.h"
 #include "Inventory.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "character_info.h"
@@ -21,8 +20,6 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "game_object_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "trade_parameters.h"
-#include "purchase_list.h"
 #include "alife_object_registry.h"
 #include "CustomOutfit.h"
 #include "Bolt.h"
@@ -50,11 +47,8 @@ IFactoryObject* CInventoryOwner::_construct()
 CInventoryOwner::~CInventoryOwner()
 {
     xr_delete(m_inventory);
-    xr_delete(m_pTrade);
     xr_delete(m_pCharacterInfo);
     xr_delete(m_known_info_registry);
-    xr_delete(m_trade_parameters);
-    xr_delete(m_purchase_list);
 }
 
 void CInventoryOwner::Load(LPCSTR section)
@@ -88,19 +82,12 @@ void CInventoryOwner::reinit()
 // call this after CGameObject::net_Spawn
 bool CInventoryOwner::net_Spawn(CSE_Abstract* DC)
 {
-    if (!m_pTrade)
-        m_pTrade = xr_new<CTrade>(this);
-
-    if (m_trade_parameters)
-        xr_delete(m_trade_parameters);
-
-    m_trade_parameters = xr_new<CTradeParameters>(trade_section());
-
     //получить указатель на объект, InventoryOwner
     // m_inventory->setSlotsBlocked(false);
     CGameObject* pThis = smart_cast<CGameObject*>(this);
     if (!pThis)
         return FALSE;
+    m_trade_terms = TradeTerms(pSettings->read_if_exists<pcstr>(pThis->cNameSect(), "trade_section", "trade"));
     CSE_Abstract* E = (CSE_Abstract*)(DC);
 
     CSE_ALifeTraderAbstract* pTrader = nullptr;
@@ -168,10 +155,6 @@ void CInventoryOwner::UpdateInventoryOwner(u32 deltaT)
 {
     inventory().Update();
 
-    if (m_pTrade)
-    {
-        m_pTrade->UpdateTrade();
-    }
     if (IsTrading())
     {
         //если мы умерли, то нет "trade"
@@ -200,11 +183,6 @@ void CInventoryOwner::UpdateInventoryOwner(u32 deltaT)
 
 //достать PDA из специального слота инвентаря
 CPda* CInventoryOwner::GetPDA() const { return (CPda*)(m_inventory->ItemFromSlot(PDA_SLOT)); }
-CTrade* CInventoryOwner::GetTrade()
-{
-    R_ASSERT2(m_pTrade, "trade for object does not init yet");
-    return m_pTrade;
-}
 
 //состояние диалога
 
@@ -477,27 +455,27 @@ void CInventoryOwner::on_weapon_shot_update() {}
 void CInventoryOwner::on_weapon_shot_stop() {}
 void CInventoryOwner::on_weapon_shot_remove(CWeapon* weapon) {}
 void CInventoryOwner::on_weapon_hide(CWeapon* weapon) {}
-LPCSTR CInventoryOwner::trade_section() const
+
+void CInventoryOwner::buy_supplies(const CInifile& ini, const shared_str& section)
 {
-    const CGameObject* game_object = smart_cast<const CGameObject*>(this);
-    VERIFY(game_object);
-    return (READ_IF_EXISTS(pSettings, r_string, game_object->cNameSect(), "trade_section", "trade"));
-}
+    sell_useless_items();
 
-float CInventoryOwner::deficit_factor(const shared_str& section) const
-{
-    if (!m_purchase_list)
-        return (1.f);
+    const CGameObject& object = *cast_game_object();
+    for (const CInifile::Item& line : ini.r_section(section).Data)
+    {
+        if (line.second.empty() || !pSettings->section_exist(line.first))
+            continue;
 
-    return (m_purchase_list->deficit(section));
-}
-
-void CInventoryOwner::buy_supplies(CInifile& ini_file, LPCSTR section)
-{
-    if (!m_purchase_list)
-        m_purchase_list = xr_new<CPurchaseList>();
-
-    m_purchase_list->process(ini_file, section, *this);
+        string256 number;
+        const int count = atoi(_GetItem(line.second.c_str(), 0, number));
+        const bool is_likely_said = _GetItemCount(line.second.c_str()) >= 2;
+        const float probability = is_likely_said ? float(atof(_GetItem(line.second.c_str(), 1, number))) : 1.0f;
+        for (int i = 0; i < count; ++i)
+        {
+            if (Random.randF() <= probability)
+                Level().spawn_item(line.first.c_str(), object.Position(), object.ai_location().level_vertex_id(), object.ID(), false);
+        }
+    }
 }
 
 void CInventoryOwner::sell_useless_items()
@@ -528,7 +506,7 @@ void CInventoryOwner::sell_useless_items()
 
 bool CInventoryOwner::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const
 {
-    return (trade_parameters().enabled(CTradeParameters::action_sell(nullptr), item->object().cNameSect()));
+    return trade_terms().find(false, item->object().cNameSect());
 }
 
 void CInventoryOwner::set_money(u32 amount, bool bSendEvent)

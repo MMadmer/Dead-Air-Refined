@@ -567,7 +567,6 @@ target_sources(xrGame PRIVATE
     InventoryOwner.cpp
     InventoryOwner.h
     inventory_owner_info.cpp
-    inventory_owner_inline.h
     inventory_quickswitch.cpp
     item_brief.h
     item_def.cpp
@@ -794,9 +793,6 @@ target_sources(xrGame PRIVATE
     property_storage.h
     property_storage_inline.h
     property_storage_script.cpp
-    purchase_list.cpp
-    purchase_list.h
-    purchase_list_inline.h
     quadtree.h
     quadtree_inline.h
     queued_async_method.h
@@ -1314,20 +1310,10 @@ target_sources(xrGame PRIVATE
     TorridZone.h
     Tracer.cpp
     Tracer.h
-    trade2.cpp
-    trade_action_parameters.h
-    trade_action_parameters_inline.h
-    trade_bool_parameters.h
-    trade_bool_parameters_inline.h
-    trade.cpp
-    trade_factor_parameters.h
-    trade_factor_parameters_inline.h
-    trade_factors.h
-    trade_factors_inline.h
-    trade.h
-    trade_parameters.cpp
-    trade_parameters.h
-    trade_parameters_inline.h
+    trade_session.cpp
+    trade_session.h
+    trade_terms.cpp
+    trade_terms.h
     trajectories.cpp
     trajectories.h
     UIDialogHolder.cpp

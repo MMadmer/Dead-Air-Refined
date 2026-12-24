@@ -27,9 +27,6 @@ class CAI_Trader : public CEntityAlive, public CInventoryOwner, public CScriptEn
 protected:
     using inherited = CEntityAlive;
 
-private:
-    bool m_busy_now;
-
 public:
     CAI_Trader();
     ~CAI_Trader() override;
@@ -85,9 +82,6 @@ public:
 
     void LookAtActor(CBoneInstance* B);
 
-    void OnStartTrade();
-    void OnStopTrade();
-
     //игровое имя
     LPCSTR Name() const override { return CInventoryOwner::Name(); }
     bool can_attach(const CInventoryItem* inventory_item) const override;
@@ -98,16 +92,6 @@ public:
 
     ALife::ERelationType tfGetRelationType(const CEntityAlive* tpEntityAlive) const override;
 
-    //////////////////////////////////////////////////////////////////////////
-    //генерируемые задания
-public:
-    //проверяет список артефактов в заказах
-    virtual u32 ArtefactPrice(CArtefact* pArtefact);
-    //продажа артефакта, с последуещим изменением списка заказов  (true - если артефакт был в списке)
-    virtual bool BuyArtefact(CArtefact* pArtefact);
-
-public:
-    IC bool busy_now() const { return (m_busy_now); }
 private:
     CSoundPlayer* m_sound_player;
 

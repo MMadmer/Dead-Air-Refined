@@ -35,7 +35,7 @@
 #include "detail_path_manager_space.h"
 #include "level_debug.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "trade_parameters.h"
+#include "trade_terms.h"
 #include "script_ini_file.h"
 #include "sound_player.h"
 #include "stalker_decision_space.h"
@@ -1142,151 +1142,96 @@ void CScriptGameObject::make_object_visible_somewhen(CScriptGameObject* object)
     stalker->memory().make_object_visible_somewhen(entity_alive);
 }
 
+namespace
+{
+CInventoryOwner* trading_one(CScriptGameObject& object, pcstr member)
+{
+    CInventoryOwner* owner = smart_cast<CInventoryOwner*>(&object.object());
+    if (!owner)
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CInventoryOwner : cannot access class member %s!", member);
+    return owner;
+}
+
+// The list a section says. A section that is not there leaves the list as it is.
+void read_trade_list(TradeList::Ref& list, const CScriptIniFile* ini, pcstr section)
+{
+    if (ini->section_exist(section))
+        list = TradeList::of(ini->r_section(section).Data);
+    else
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "trade: cannot find section %s in %s", section, ini->fname());
+}
+
+void set_trade_exponent(std::optional<float>& exponent, float value, pcstr member)
+{
+    if (std::isfinite(value))
+        exponent = value;
+    else
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CInventoryOwner : %s must be finite!", member);
+}
+} // namespace
+
 void CScriptGameObject::sell_condition(CScriptIniFile* ini_file, LPCSTR section)
 {
-    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
-    if (!inventory_owner)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CInventoryOwner : cannot access class member sell_condition!");
-        return;
-    }
-
-    inventory_owner->trade_parameters().process(CTradeParameters::action_sell(nullptr), *ini_file, section);
+    if (CInventoryOwner* owner = trading_one(*this, "sell_condition"))
+        read_trade_list(owner->trade_terms().sells, ini_file, section);
 }
 
 void CScriptGameObject::sell_condition(float friend_factor, float enemy_factor)
 {
-    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
-    if (!inventory_owner)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CInventoryOwner : cannot access class member sell_condition!");
-        return;
-    }
-
-    inventory_owner->trade_parameters().default_factors(
-        CTradeParameters::action_sell(nullptr), CTradeFactors(friend_factor, enemy_factor));
+    if (CInventoryOwner* owner = trading_one(*this, "sell_condition"))
+        owner->trade_terms().sells_for = {friend_factor, enemy_factor};
 }
 
 void CScriptGameObject::buy_condition(CScriptIniFile* ini_file, LPCSTR section)
 {
-    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
-    if (!inventory_owner)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CInventoryOwner : cannot access class member buy_condition!");
-        return;
-    }
-
-    inventory_owner->trade_parameters().process(CTradeParameters::action_buy(nullptr), *ini_file, section);
+    if (CInventoryOwner* owner = trading_one(*this, "buy_condition"))
+        read_trade_list(owner->trade_terms().buys, ini_file, section);
 }
 
 void CScriptGameObject::buy_condition(float friend_factor, float enemy_factor)
 {
-    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
-    if (!inventory_owner)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CInventoryOwner : cannot access class member buy_condition!");
-        return;
-    }
-
-    inventory_owner->trade_parameters().default_factors(
-        CTradeParameters::action_buy(nullptr), CTradeFactors(friend_factor, enemy_factor));
+    if (CInventoryOwner* owner = trading_one(*this, "buy_condition"))
+        owner->trade_terms().buys_for = {friend_factor, enemy_factor};
 }
 
 void CScriptGameObject::show_condition(CScriptIniFile* ini_file, LPCSTR section)
 {
-    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
-    if (!inventory_owner)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CInventoryOwner : cannot access class member show_condition!");
-        return;
-    }
-
-    inventory_owner->trade_parameters().process(CTradeParameters::action_show(nullptr), *ini_file, section);
+    if (CInventoryOwner* owner = trading_one(*this, "show_condition"))
+        read_trade_list(owner->trade_terms().shows, ini_file, section);
 }
 
 void CScriptGameObject::buy_supplies(CScriptIniFile* ini_file, LPCSTR section)
 {
-    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
-    if (!inventory_owner)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CInventoryOwner : cannot access class member buy_condition!");
-        return;
-    }
-
-    inventory_owner->buy_supplies(*ini_file, section);
+    if (CInventoryOwner* owner = trading_one(*this, "buy_supplies"))
+        owner->buy_supplies(*ini_file, section);
 }
 
 void CScriptGameObject::buy_item_condition_factor(float factor)
 {
-    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
-    if (!inventory_owner)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CInventoryOwner : cannot access class member buy_item_condition_factor!");
-        return;
-    }
-
-    inventory_owner->trade_parameters().buy_item_condition_factor = factor;
+    if (CInventoryOwner* owner = trading_one(*this, "buy_item_condition_factor"))
+        owner->trade_terms().least_condition = factor;
 }
 
 void CScriptGameObject::buy_item_exponent(float factor)
 {
-    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
-    if (!inventory_owner)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CInventoryOwner : cannot access class member buy_item_exponent!");
-        return;
-    }
-
-    inventory_owner->trade_parameters().set_buy_item_exponent(factor);
+    if (CInventoryOwner* owner = trading_one(*this, "buy_item_exponent"))
+        set_trade_exponent(owner->trade_terms().buys_exponent, factor, "buy_item_exponent");
 }
 
 void CScriptGameObject::sell_item_exponent(float factor)
 {
-    CInventoryOwner* inventory_owner = smart_cast<CInventoryOwner*>(&object());
-    if (!inventory_owner)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "CInventoryOwner : cannot access class member sell_item_exponent!");
-        return;
-    }
-
-    inventory_owner->trade_parameters().set_sell_item_exponent(factor);
+    if (CInventoryOwner* owner = trading_one(*this, "sell_item_exponent"))
+        set_trade_exponent(owner->trade_terms().sells_exponent, factor, "sell_item_exponent");
 }
 
-void sell_condition(CScriptIniFile* ini_file, LPCSTR section)
-{
-    default_trade_parameters().process(CTradeParameters::action_sell(nullptr), *ini_file, section);
-}
+void sell_condition(CScriptIniFile* ini_file, LPCSTR section) { read_trade_list(everybodys_trade().sells, ini_file, section); }
+void buy_condition(CScriptIniFile* ini_file, LPCSTR section) { read_trade_list(everybodys_trade().buys, ini_file, section); }
+void show_condition(CScriptIniFile* ini_file, LPCSTR section) { read_trade_list(everybodys_trade().shows, ini_file, section); }
 
-void sell_condition(float friend_factor, float enemy_factor)
-{
-    default_trade_parameters().default_factors(
-        CTradeParameters::action_sell(nullptr), CTradeFactors(friend_factor, enemy_factor));
-}
-
-void buy_condition(CScriptIniFile* ini_file, LPCSTR section)
-{
-    default_trade_parameters().process(CTradeParameters::action_buy(nullptr), *ini_file, section);
-}
-
-void buy_condition(float friend_factor, float enemy_factor)
-{
-    default_trade_parameters().default_factors(
-        CTradeParameters::action_buy(nullptr), CTradeFactors(friend_factor, enemy_factor));
-}
-
-void show_condition(CScriptIniFile* ini_file, LPCSTR section)
-{
-    default_trade_parameters().process(CTradeParameters::action_show(nullptr), *ini_file, section);
-}
+// Everybody's shares take no part in a price: each one has those of his section or of his script. The calls stay for the
+// scripts that make them.
+void sell_condition(float, float) {}
+void buy_condition(float, float) {}
 
 LPCSTR CScriptGameObject::sound_prefix() const
 {
