@@ -81,6 +81,9 @@ void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_User
 void CBaseMonster::HitEntity(
     const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type, bool draw_hit_marks)
 {
+    for (const auto& part : m_parts)
+        part->on_blow(impulse);
+
     if (!g_Alive())
         return;
     if (!pEntity || pEntity->getDestroy())

@@ -6,6 +6,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "Include/xrRender/Kinematics.h"
 #include "basemonster/base_monster.h"
+#include "xrCore/PostProcess/PPInfo.hpp"
 // проверить, находится ли объект entity на ноде
 // возвращает позицию объекта, если он находится на ноде, или центр его ноды
 Fvector get_valid_position(const CEntity* entity, const Fvector& actual_position)
@@ -59,4 +60,27 @@ Fvector get_head_position(IGameObject* object)
     }
 
     return get_bone_position(object, bone_name);
+}
+
+SPPInfo read_picture(pcstr section)
+{
+    const auto color = [section](pcstr line, SPPInfo::SColor& value)
+    {
+        sscanf(pSettings->r_string(section, line), "%f,%f,%f", &value.r, &value.g, &value.b);
+    };
+
+    SPPInfo picture;
+    picture.duality.h = pSettings->r_float(section, "duality_h");
+    picture.duality.v = pSettings->r_float(section, "duality_v");
+    picture.gray = pSettings->r_float(section, "gray");
+    picture.blur = pSettings->r_float(section, "blur");
+    picture.noise.intensity = pSettings->r_float(section, "noise_intensity");
+    picture.noise.grain = pSettings->r_float(section, "noise_grain");
+    picture.noise.fps = pSettings->r_float(section, "noise_fps");
+    VERIFY(!fis_zero(picture.noise.fps));
+
+    color("color_base", picture.color_base);
+    color("color_gray", picture.color_gray);
+    color("color_add", picture.color_add);
+    return picture;
 }

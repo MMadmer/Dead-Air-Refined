@@ -268,7 +268,7 @@ public:
     void poltergeist_set_actor_ignore(bool ignore);
     bool poltergeist_get_actor_ignore();
 
-    // CAI_Bloodsucker
+    // What a part of a monster does
     void force_visibility_state(int state);
     int get_visibility_state();
 

@@ -1568,8 +1568,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/creature_traits.h
     ai/monsters/energy_holder.cpp
     ai/monsters/energy_holder.h
-    ai/monsters/invisibility.cpp
-    ai/monsters/invisibility.h
     ai/monsters/melee_checker.cpp
     ai/monsters/melee_checker.h
     ai/monsters/melee_checker_inline.h
@@ -1642,17 +1640,10 @@ target_sources(xrGame PRIVATE
     ai/monsters/basemonster/base_monster_script.cpp
     ai/monsters/basemonster/base_monster_startup.cpp
     ai/monsters/basemonster/base_monster_think.cpp
-    ai/monsters/bloodsucker/bloodsucker_alien.cpp
-    ai/monsters/bloodsucker/bloodsucker_alien.h
-    ai/monsters/bloodsucker/bloodsucker.cpp
-    ai/monsters/bloodsucker/bloodsucker.h
     ai/monsters/bloodsucker/bloodsucker_brain.cpp
     ai/monsters/bloodsucker/bloodsucker_brain.h
-    ai/monsters/bloodsucker/bloodsucker_script.cpp
     ai/monsters/bloodsucker/bloodsucker_state_capture_jump.cpp
     ai/monsters/bloodsucker/bloodsucker_state_capture_jump.h
-    ai/monsters/bloodsucker/bloodsucker_vampire_effector.cpp
-    ai/monsters/bloodsucker/bloodsucker_vampire_effector.h
     ai/monsters/bloodsucker/bloodsucker_vampire_execute.cpp
     ai/monsters/bloodsucker/bloodsucker_vampire_execute.h
     ai/monsters/burer/burer.cpp
@@ -1722,6 +1713,11 @@ target_sources(xrGame PRIVATE
     ai/monsters/group_states/group_state_rest_idle.h
     ai/monsters/group_states/group_state_squad_move_to_radius.cpp
     ai/monsters/group_states/group_state_squad_move_to_radius.h
+    ai/monsters/parts/alien_view.cpp
+    ai/monsters/parts/alien_view.h
+    ai/monsters/parts/carry_off.cpp
+    ai/monsters/parts/carry_off.h
+    ai/monsters/parts/critical_blows.h
     ai/monsters/parts/fake_death.cpp
     ai/monsters/parts/fake_death.h
     ai/monsters/parts/heavy_step.cpp
@@ -1730,6 +1726,10 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/pack_scenes.h
     ai/monsters/parts/stomp.cpp
     ai/monsters/parts/stomp.h
+    ai/monsters/parts/vampirism.cpp
+    ai/monsters/parts/vampirism.h
+    ai/monsters/parts/veil.cpp
+    ai/monsters/parts/veil.h
     ai/monsters/poltergeist/poltergeist_ability.cpp
     ai/monsters/poltergeist/poltergeist.cpp
     ai/monsters/poltergeist/poltergeist_brain.cpp

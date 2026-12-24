@@ -83,9 +83,10 @@ RowText::Reading CreatureTraits::read(const RowText::Row& row, xr_string& mistak
         return RowText::Reading::Taken;
     }
 
-    if (name == "repath"sv)
+    const bool of_memory = name == "remembers"sv;
+    if (of_memory || name == "repath"sv)
     {
-        if (RowText::number_of(words, repath))
+        if (of_memory ? RowText::number_of(words, remembers) : RowText::number_of(words, repath))
             return RowText::Reading::Taken;
         mistake = RowText::sentence("a number of milliseconds is wanted, not \"", words, "\"");
         return RowText::Reading::Mistaken;

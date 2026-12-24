@@ -276,7 +276,8 @@ motions (`motion_set.h`), its leaps and its answers to events (`creature_moves.h
 over them; the class of a species is what the factory and the scripts name, with no behaviour of its own unless it is
 the only one that needs it. A new thing a creature can do is a `CreaturePart` (`creature_part.h`): a class of its own
 that takes its numbers from the section, listed in `creature_part.cpp` and given to any creature by a row
-`part.<name>`. Whoever asks a creature about itself reads its kind or `part<Part>()`, never its class.
+`part.<name>`. A mind that lives by a part - the bloodsucker's by `Vampirism` - asks for it and not for a class, and the
+script calls that lead one (`script_game_object_use2.cpp`) find it in any creature. Whoever asks a creature about itself reads its kind or `part<Part>()`, never its class.
 
 **What carries the body** is its `CreatureDrive` (`src/xrGame/creature_drive.h`, the drives themselves in `drives/`):
 one class for each way of moving, listed in `creature_drive.cpp` and named by the row `drive` of the kind. It moves the

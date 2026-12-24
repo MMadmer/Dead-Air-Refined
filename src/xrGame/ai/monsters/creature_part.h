@@ -27,10 +27,19 @@ public:
 
     // As often as the creature thinks.
     virtual void update() {}
+    // Before the creature moves in a frame, and after it.
+    virtual void begin_frame() {}
     virtual void update_frame() {}
 
-    // The creature has taken the hit.
+    // Whether a hit does it anything, and that the creature has taken it.
+    virtual bool may_be_hit(const SHit& /*hit*/) const { return true; }
     virtual void on_hit(const SHit& /*hit*/) {}
+    virtual void on_death() {}
+
+    // The creature strikes with such an impulse.
+    virtual void on_blow(float& /*impulse*/) {}
+    // It has struck its enemy as it ran.
+    virtual void on_run_hit() {}
     virtual void on_step() {}
     // The threat of the creature tells.
     virtual void on_threat() {}
@@ -38,6 +47,14 @@ public:
     // Whether a move of the creature may begin, and that it has begun.
     virtual bool may_start(ControlCom::EControlType /*move*/) { return true; }
     virtual void on_start(ControlCom::EControlType /*move*/) {}
+
+    // Whether the eyes of others find it, and whether there is a picture of it at all.
+    virtual bool seen() const { return true; }
+    virtual bool drawn() const { return true; }
+
+protected:
+    // The sound that a line of the creature's section names, at its head; none without the line.
+    void add_sound(pcstr line, u32 priority, u32 channels, u32 id) const;
 };
 
 namespace CreatureParts

@@ -266,7 +266,6 @@ public:
     void update_sound_player();
     virtual void on_restrictions_change();
 
-    virtual bool should_wait_to_use_corspe_visual() { return true; }
     virtual LPCSTR visual_name(CSE_Abstract* server_entity);
 
 public:

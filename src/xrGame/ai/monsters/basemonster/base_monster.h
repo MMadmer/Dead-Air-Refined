@@ -79,7 +79,7 @@ public:
     CInventoryOwner* cast_inventory_owner() override { return nullptr; }
 
 public:
-    using CCustomMonster::renderable_Parts;
+    void renderable_Parts(SceneParts& parts) override;
     bool renderable_ShadowReceive() override { return TRUE; }
     void Die(IGameObject* who) override;
     void HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element) override;
@@ -174,7 +174,7 @@ public:
     bool m_script_processing_active;
     bool m_script_state_must_execute;
 
-    virtual void jump(const Fvector& position, float factor);
+    void jump(const Fvector& position, float factor);
     bool m_skip_transfer_enemy;
     IC void skip_transfer_enemy(bool value) { m_skip_transfer_enemy = value; }
     IC int Rank() { return m_rank; }
@@ -481,7 +481,7 @@ public:
 
 public:
     bool is_jumping();
-    virtual bool can_be_seen() const { return true; }
+    bool can_be_seen() const;
 #ifdef DEBUG
     bool is_paused() const;
 #endif
@@ -595,7 +595,7 @@ public:
     pcstr get_head_bone_name() const { return m_head_bone_name; }
     shared_str get_section() const { return m_section; }
     anti_aim_ability* get_anti_aim() { return m_anti_aim; }
-    virtual void on_attack_on_run_hit() {}
+    void on_attack_on_run_hit();
 private:
     void update_eyes_visibility();
     float get_screen_space_coverage_diagonal();

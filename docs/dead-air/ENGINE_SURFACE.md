@@ -156,9 +156,9 @@ the roles to their rules.
 
 What a monster is made of is rows too: its motions, leaps, senses, habits, mind and
 parts (`creature_kind.h`, the species in `creature_rows.cpp`; MODDING.md, "What a
-mutant is made of"; `src/tests/creature_kind_tests.cpp`). Eleven of the species are
-a line each in `species.h`; the bloodsucker, the burer, the controller, the
-poltergeist and the psy dog keep classes for what only they do.
+mutant is made of"; `src/tests/creature_kind_tests.cpp`). Twelve of the species are
+a line each in `species.h`; the burer, the controller, the poltergeist and the
+psy dog keep classes for what only they do.
 
 ### 2. Physics - `xrPhysics`, 20005 LOC stock, 66% untouched
 

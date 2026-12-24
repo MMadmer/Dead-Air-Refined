@@ -4,7 +4,6 @@
 
 #include "ai/monsters/brains.h"
 #include "ai/monsters/brain_rows.h"
-#include "ai/monsters/bloodsucker/bloodsucker.h"
 #include "ai/monsters/bloodsucker/bloodsucker_brain.h"
 #include "ai/monsters/burer/burer.h"
 #include "ai/monsters/burer/burer_brain.h"
@@ -14,6 +13,7 @@
 #include "ai/monsters/creature_kind.h"
 #include "ai/monsters/dog/dog_brain.h"
 #include "ai/monsters/parts/pack_scenes.h"
+#include "ai/monsters/parts/vampirism.h"
 #include "ai/monsters/poltergeist/poltergeist.h"
 #include "ai/monsters/poltergeist/poltergeist_brain.h"
 #include "ai/monsters/pseudodog/psy_dog.h"
@@ -130,6 +130,11 @@ CMonsterBrain* own_brain(CBaseMonster& monster)
     return creature ? xr_new<Brain>(creature) : nullptr;
 }
 
+CMonsterBrain* bloodsucker_brain(CBaseMonster& monster)
+{
+    return monster.part<Vampirism>() ? xr_new<CBloodsuckerBrain>(&monster) : nullptr;
+}
+
 CMonsterBrain* dog_brain(CBaseMonster& monster)
 {
     PackScenes* const scenes = monster.part<PackScenes>();
@@ -137,7 +142,7 @@ CMonsterBrain* dog_brain(CBaseMonster& monster)
 }
 
 constexpr OwnMind own_minds[] = {
-    {"bloodsucker", own_brain<CBloodsuckerBrain, CAI_Bloodsucker>},
+    {"bloodsucker", bloodsucker_brain},
     {"burer", own_brain<CBurerBrain, CBurer>},
     {"controller", own_brain<CControllerBrain, CController>},
     {"dog", dog_brain},

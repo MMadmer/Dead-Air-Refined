@@ -68,7 +68,6 @@ CBaseMonster::CBaseMonster(pcstr species)
 
     m_control_manager = xr_new<CControl_Manager>(this);
 
-    EnemyMemory.init_external(this, 20000);
     SoundMemory.init_external(this, 20000);
     CorpseMemory.init_external(this, 20000);
     HitMemory.init_external(this, 50000);
@@ -326,6 +325,9 @@ void CBaseMonster::UpdateCL()
 #endif
 
     const AiTrace::Update update(ID(), AiTrace::Work::Frame);
+    for (const auto& part : m_parts)
+        part->begin_frame();
+
     if (EatedCorpse && !CorpseMemory.is_valid_corpse(EatedCorpse))
     {
         EatedCorpse = nullptr;
@@ -419,10 +421,16 @@ void CBaseMonster::Die(IGameObject* who)
 
     if (m_controlled)
         m_controlled->on_die();
+
+    for (const auto& part : m_parts)
+        part->on_death();
 }
 
 void CBaseMonster::Hit(SHit* pHDS)
 {
+    if (!std::ranges::all_of(m_parts, [pHDS](const auto& part) { return part->may_be_hit(*pHDS); }))
+        return;
+
     take_hit(pHDS);
     for (const auto& part : m_parts)
         part->on_hit(*pHDS);
@@ -798,22 +806,7 @@ void CBaseMonster::on_restrictions_change()
 void CBaseMonster::load_effector(LPCSTR section, LPCSTR line, SAttackEffector& effector)
 {
     LPCSTR ppi_section = pSettings->r_string(section, line);
-    effector.ppi.duality.h = pSettings->r_float(ppi_section, "duality_h");
-    effector.ppi.duality.v = pSettings->r_float(ppi_section, "duality_v");
-    effector.ppi.gray = pSettings->r_float(ppi_section, "gray");
-    effector.ppi.blur = pSettings->r_float(ppi_section, "blur");
-    effector.ppi.noise.intensity = pSettings->r_float(ppi_section, "noise_intensity");
-    effector.ppi.noise.grain = pSettings->r_float(ppi_section, "noise_grain");
-    effector.ppi.noise.fps = pSettings->r_float(ppi_section, "noise_fps");
-    VERIFY(!fis_zero(effector.ppi.noise.fps));
-
-    sscanf(pSettings->r_string(ppi_section, "color_base"), "%f,%f,%f", &effector.ppi.color_base.r,
-        &effector.ppi.color_base.g, &effector.ppi.color_base.b);
-    sscanf(pSettings->r_string(ppi_section, "color_gray"), "%f,%f,%f", &effector.ppi.color_gray.r,
-        &effector.ppi.color_gray.g, &effector.ppi.color_gray.b);
-    sscanf(pSettings->r_string(ppi_section, "color_add"), "%f,%f,%f", &effector.ppi.color_add.r,
-        &effector.ppi.color_add.g, &effector.ppi.color_add.b);
-
+    effector.ppi = read_picture(ppi_section);
     effector.time = pSettings->r_float(ppi_section, "time");
     effector.time_attack = pSettings->r_float(ppi_section, "time_attack");
     effector.time_release = pSettings->r_float(ppi_section, "time_release");

@@ -51,6 +51,7 @@ void CBaseMonster::Load(LPCSTR section)
 {
     m_section = section;
     m_kind = &creature_kind(m_species, m_section);
+    EnemyMemory.init_external(this, m_kind->traits.remembers);
     // load parameters from ".ltx" file
     inherited::Load(section);
 

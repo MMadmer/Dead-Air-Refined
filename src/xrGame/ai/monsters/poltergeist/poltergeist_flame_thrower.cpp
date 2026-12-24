@@ -46,22 +46,7 @@ void CPolterFlame::load(LPCSTR section)
 
     // load scan effector
     LPCSTR ppi_section = pSettings->r_string(section, "flame_scan_effector_section");
-    m_scan_effector_info.duality.h = pSettings->r_float(ppi_section, "duality_h");
-    m_scan_effector_info.duality.v = pSettings->r_float(ppi_section, "duality_v");
-    m_scan_effector_info.gray = pSettings->r_float(ppi_section, "gray");
-    m_scan_effector_info.blur = pSettings->r_float(ppi_section, "blur");
-    m_scan_effector_info.noise.intensity = pSettings->r_float(ppi_section, "noise_intensity");
-    m_scan_effector_info.noise.grain = pSettings->r_float(ppi_section, "noise_grain");
-    m_scan_effector_info.noise.fps = pSettings->r_float(ppi_section, "noise_fps");
-    VERIFY(!fis_zero(m_scan_effector_info.noise.fps));
-
-    sscanf(pSettings->r_string(ppi_section, "color_base"), "%f,%f,%f", &m_scan_effector_info.color_base.r,
-        &m_scan_effector_info.color_base.g, &m_scan_effector_info.color_base.b);
-    sscanf(pSettings->r_string(ppi_section, "color_gray"), "%f,%f,%f", &m_scan_effector_info.color_gray.r,
-        &m_scan_effector_info.color_gray.g, &m_scan_effector_info.color_gray.b);
-    sscanf(pSettings->r_string(ppi_section, "color_add"), "%f,%f,%f", &m_scan_effector_info.color_add.r,
-        &m_scan_effector_info.color_add.g, &m_scan_effector_info.color_add.b);
-
+    m_scan_effector_info = read_picture(ppi_section);
     m_scan_effector_time = pSettings->r_float(ppi_section, "time");
     m_scan_effector_time_attack = pSettings->r_float(ppi_section, "time_attack");
     m_scan_effector_time_release = pSettings->r_float(ppi_section, "time_release");

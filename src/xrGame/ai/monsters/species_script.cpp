@@ -3,6 +3,7 @@
 #include "pch_script.h"
 
 #include "ai/monsters/species.h"
+#include "ai/monsters/parts/veil.h"
 
 namespace
 {
@@ -18,6 +19,24 @@ void export_species(lua_State* luaState, pcstr name)
     ];
 }
 } // namespace
+
+void CAI_Bloodsucker::force_visibility_state(int state)
+{
+    if (Veil* const veil = part<Veil>())
+        veil->force(Veil::State(state));
+}
+
+void CAI_Bloodsucker::script_register(lua_State* luaState)
+{
+    using namespace luabind;
+
+    module(luaState)
+    [
+        class_<CAI_Bloodsucker, CGameObject>("CAI_Bloodsucker")
+            .def(constructor<>())
+            .def("force_visibility_state", &CAI_Bloodsucker::force_visibility_state)
+    ];
+}
 
 void CAI_Boar::script_register(lua_State* luaState) { export_species<CAI_Boar>(luaState, "CAI_Boar"); }
 void CCat::script_register(lua_State* luaState) { export_species<CCat>(luaState, "CCat"); }

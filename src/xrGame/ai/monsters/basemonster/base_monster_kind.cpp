@@ -94,6 +94,23 @@ void CBaseMonster::on_threaten_execute()
         part->on_threat();
 }
 
+void CBaseMonster::on_attack_on_run_hit()
+{
+    for (const auto& part : m_parts)
+        part->on_run_hit();
+}
+
+bool CBaseMonster::can_be_seen() const
+{
+    return std::ranges::all_of(m_parts, [](const auto& part) { return part->seen(); });
+}
+
+void CBaseMonster::renderable_Parts(SceneParts& parts)
+{
+    if (std::ranges::all_of(m_parts, [](const auto& part) { return part->drawn(); }))
+        inherited::renderable_Parts(parts);
+}
+
 void CBaseMonster::event_on_step()
 {
     for (const auto& part : m_parts)

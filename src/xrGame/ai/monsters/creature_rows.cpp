@@ -72,6 +72,14 @@ constexpr Row bloodsucker_rows[] = {
     {"drags_corpses", "on"},
     {"keeps_level", "on"},
     {"aimed_at_centre", "on"},
+    {"jump.on_order", "on"},
+    {"remembers", "40000"},
+    {"part.critical_blows", "on"},
+    {"part.vampirism", "on"},
+    {"part.alien_view", "on"},
+    {"part.carry_off", "on"},
+    // The veil changes the model, so the motions of the others are found before it.
+    {"part.veil", "on"},
     {"mind", "bloodsucker"},
 };
 

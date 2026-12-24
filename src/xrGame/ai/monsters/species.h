@@ -7,6 +7,17 @@
 
 #include "ai/monsters/basemonster/base_monster.h"
 
+class CAI_Bloodsucker final : public CBaseMonster
+{
+public:
+    CAI_Bloodsucker() : CBaseMonster("bloodsucker") {}
+
+    void force_visibility_state(int state);
+
+private:
+    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+};
+
 class CAI_Boar final : public CBaseMonster
 {
 public:

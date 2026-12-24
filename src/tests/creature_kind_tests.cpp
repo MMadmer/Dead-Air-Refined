@@ -140,9 +140,22 @@ TEST(creature_kind, every_species_has_a_mind_and_what_the_mind_needs)
         const pcstr name = species.name.data();
         CHECK(!whole.traits.mind.empty(), "%s", name);
         CHECK(!same(whole.traits.mind, "dog") || whole.has("pack_scenes"), "%s", name);
+        CHECK(!same(whole.traits.mind, "bloodsucker") || whole.has("vampirism"), "%s", name);
         CHECK(!same(whole.traits.mind, "chimera") || !whole.moves.jump.fly.empty(), "%s", name);
         CHECK(whole.traits.sight && whole.traits.hearing && whole.traits.scent, "%s", name);
     }
+}
+
+TEST(creature_kind, a_bloodsucker_is_a_preset_of_parts)
+{
+    const Species bloodsucker("bloodsucker");
+    const auto& parts = bloodsucker.traits.parts;
+    for (const std::string_view name : {"vampirism", "alien_view", "carry_off", "critical_blows", "veil"})
+        CHECK(std::ranges::find(parts, name, &CreatureParts::Kind::name) != parts.end(), "%s", name.data());
+    // The veil changes the model the others have found their motions in.
+    CHECK(!parts.empty() && parts.back()->name == "veil");
+    CHECK(bloodsucker.traits.remembers == 40000 && Species("boar").traits.remembers == 20000);
+    CHECK(bloodsucker.moves.jump.on_order && bloodsucker.moves.jump.fly.empty());
 }
 
 TEST(creature_kind, a_species_is_like_another_but_for_its_rows)
@@ -242,6 +255,7 @@ TEST(creature_kind, a_mistake_in_a_move_or_a_habit_changes_nothing)
         {"drive", ""},
         {"sense.sight", "sharp"},
         {"repath", "soon"},
+        {"remembers", "long"},
         {"strength", "-1"},
         {"snow", "0.2, 0.4"},
     };

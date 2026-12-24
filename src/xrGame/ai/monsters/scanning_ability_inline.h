@@ -31,22 +31,7 @@ void CScanningAbilityAbstract::load(LPCSTR section)
 
     // load scan effector
     LPCSTR ppi_section = pSettings->r_string(section, "scan_effector_section");
-    m_effector_info.duality.h = pSettings->r_float(ppi_section, "duality_h");
-    m_effector_info.duality.v = pSettings->r_float(ppi_section, "duality_v");
-    m_effector_info.gray = pSettings->r_float(ppi_section, "gray");
-    m_effector_info.blur = pSettings->r_float(ppi_section, "blur");
-    m_effector_info.noise.intensity = pSettings->r_float(ppi_section, "noise_intensity");
-    m_effector_info.noise.grain = pSettings->r_float(ppi_section, "noise_grain");
-    m_effector_info.noise.fps = pSettings->r_float(ppi_section, "noise_fps");
-    VERIFY(!fis_zero(m_effector_info.noise.fps));
-
-    sscanf(pSettings->r_string(ppi_section, "color_base"), "%f,%f,%f", &m_effector_info.color_base.r,
-        &m_effector_info.color_base.g, &m_effector_info.color_base.b);
-    sscanf(pSettings->r_string(ppi_section, "color_gray"), "%f,%f,%f", &m_effector_info.color_gray.r,
-        &m_effector_info.color_gray.g, &m_effector_info.color_gray.b);
-    sscanf(pSettings->r_string(ppi_section, "color_add"), "%f,%f,%f", &m_effector_info.color_add.r,
-        &m_effector_info.color_add.g, &m_effector_info.color_add.b);
-
+    m_effector_info = read_picture(ppi_section);
     m_effector_time = pSettings->r_float(ppi_section, "time");
     m_effector_time_attack = pSettings->r_float(ppi_section, "time_attack");
     m_effector_time_release = pSettings->r_float(ppi_section, "time_release");

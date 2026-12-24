@@ -19,6 +19,7 @@
 //   guards_home     = on: an enemy at hand rouses its pack to defend the home
 //   strength        = <number>: how strong people take it to be, instead of the strength of its class
 //   snow            = <what it leaves in the snow: da_snow_profile.h>, instead of what its class leaves
+//   remembers       = <ms>: so long it knows of an enemy it hears nothing more of
 //   repath          = <ms>: for each metre to its enemy it goes by a found way so much longer
 #pragma once
 
@@ -49,6 +50,7 @@ struct CreatureTraits
 
     std::optional<float> strength;
     std::optional<SnowProfile> snow;
+    u32 remembers{20000}; // ms
     float repath{20.f}; // ms
 
     RowText::Reading read(const RowText::Row& row, xr_string& mistake);

@@ -1,15 +1,22 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #include "StdAfx.h"
-#include "bloodsucker_alien.h"
-#include "bloodsucker.h"
-#include "Level.h"
+
+#include "ai/monsters/parts/alien_view.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "Common/math/Damp.h"
 #include "Actor.h"
 #include "ActorEffector.h"
-#include "Common/math/Damp.h"
-#include "Inventory.h"
 #include "HudItem.h"
+#include "Inventory.h"
+#include "Level.h"
+#include "sound_player.h"
 #include "xrEngine/CustomHUD.h"
 
-#define EFFECTOR_ID_GEN(type) (type(u32(u64(this) & u32(-1))))
+namespace
+{
+constexpr u32 sound_of_view = MonsterSound::eMonsterSoundCustom | 7;
+}
 
 ////////////////////////////////////////////////////////////////////////////////////
 // CAlienEffectorPP
@@ -87,18 +94,18 @@ private:
     Fvector dangle_target;
     Fvector dangle_current;
 
-    CAI_Bloodsucker* monster;
+    CBaseMonster* monster;
 
     float m_current_fov;
     Fmatrix m_prev_eye_matrix;
     float m_inertion;
 
 public:
-    CAlienEffector(ECamEffectorType type, CAI_Bloodsucker* obj);
+    CAlienEffector(ECamEffectorType type, CBaseMonster* obj);
     bool ProcessCam(CameraPose& view) override;
 };
 
-CAlienEffector::CAlienEffector(ECamEffectorType type, CAI_Bloodsucker* obj) : inherited(type, flt_max)
+CAlienEffector::CAlienEffector(ECamEffectorType type, CBaseMonster* obj) : inherited(type, flt_max)
 {
     dangle_target.set(angle_normalize(Random.randFs(DELTA_ANGLE_X)), angle_normalize(Random.randFs(DELTA_ANGLE_Y)),
         angle_normalize(Random.randFs(DELTA_ANGLE_Z)));
@@ -166,89 +173,78 @@ bool CAlienEffector::ProcessCam(CameraPose& view)
     return TRUE;
 }
 
-///////////////////////////////////////////////////////////////////////////////////////////
-//
-///////////////////////////////////////////////////////////////////////////////////////////
+void AlienView::load(pcstr section) { m_picture = read_picture(pSettings->r_string(section, "vampire_effector")); }
 
-CBloodsuckerAlien::CBloodsuckerAlien() { m_object = nullptr; }
-CBloodsuckerAlien::~CBloodsuckerAlien() {}
-void CBloodsuckerAlien::init_external(CAI_Bloodsucker* obj) { m_object = obj; }
-void CBloodsuckerAlien::reinit()
+void AlienView::reload()
 {
-    m_active = false;
-    m_crosshair_show = false;
+    add_sound("Sound_Alien", MonsterSound::eCriticalPriority, u32(MonsterSound::eCaptureAllChannels), sound_of_view);
 }
 
-void CBloodsuckerAlien::activate()
+void AlienView::reinit()
 {
-    if (m_active)
-        return;
+    m_player.reinit();
+    m_open = false;
+    m_crosshair = false;
+}
 
-    // The actor can be gone while a bloodsucker is still being updated (death, level change).
-    if (!Actor())
-        return;
-    m_object->CControlledActor::install(Actor());
-    m_object->CControlledActor::dont_need_turn();
+void AlienView::update()
+{
+    if (m_open)
+        body.sound().play(sound_of_view);
+}
 
-    if (!m_object->EnemyMan.get_enemy())
-        m_object->EnemyMemory.learn(*Actor(), Perception::Source::script);
+void AlienView::open()
+{
+    // The actor can be gone while the creature is still being updated (death, level change).
+    if (m_open || !Actor())
+        return;
+    m_player.install(Actor());
+    m_player.dont_need_turn();
+
+    if (!body.EnemyMan.get_enemy())
+        body.EnemyMemory.learn(*Actor(), Perception::Source::script);
 
     Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, true);
 
-    // hide crosshair
-    m_crosshair_show = !!psHUD_Flags.is(HUD_CROSSHAIR_RT);
-    if (m_crosshair_show)
+    m_crosshair = !!psHUD_Flags.is(HUD_CROSSHAIR_RT);
+    if (m_crosshair)
         psHUD_Flags.set(HUD_CROSSHAIR_RT, FALSE);
 
-    // Start effector
-#pragma warning(push)
-#pragma warning(disable : 4826) // XXX: Do something with that cheap ID generation, remove warning
-    m_effector_pp = xr_new<CAlienEffectorPP>(m_object->pp_vampire_effector, EFFECTOR_ID_GEN(EEffectorPPType));
-    Actor()->Cameras().AddPPEffector(m_effector_pp);
+    CameraRig& cameras = Actor()->Cameras();
+    m_picture_id = cameras.RequestPPEffectorId();
+    m_effector_pp = xr_new<CAlienEffectorPP>(m_picture, m_picture_id);
+    cameras.AddPPEffector(m_effector_pp);
 
-    m_effector = xr_new<CAlienEffector>(EFFECTOR_ID_GEN(ECamEffectorType), m_object);
-    Actor()->Cameras().AddCamEffector(m_effector);
-#pragma warning(pop)
+    m_camera_id = cameras.RequestCamEffectorId();
+    cameras.AddCamEffector(xr_new<CAlienEffector>(m_camera_id, &body));
 
-    // make invisible
-    m_object->state_invisible = true;
-    m_object->setVisible(false);
-
-    m_active = true;
+    body.state_invisible = true;
+    body.setVisible(false);
+    m_open = true;
 }
 
-void CBloodsuckerAlien::deactivate()
+void AlienView::close()
 {
-    if (!m_active)
+    if (!m_open)
         return;
 
-    m_object->CControlledActor::release();
-
-    // deactivate() also runs from the bloodsucker's own destruction, and the actor may already be
-    // gone by then; the bookkeeping below still has to complete.
-    if (Actor())
-        Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, false);
-    if (m_crosshair_show)
+    if (m_player.is_controlling())
+        m_player.release();
+    if (m_crosshair)
         psHUD_Flags.set(HUD_CROSSHAIR_RT, TRUE);
 
-#pragma warning(push)
-#pragma warning(disable : 4826) // XXX: Do something with that cheap ID generation, remove warning
-    // Stop camera effector
+    // Without the actor the rest is still to be done.
     if (Actor())
-        Actor()->Cameras().RemoveCamEffector(EFFECTOR_ID_GEN(ECamEffectorType));
-    m_effector = nullptr;
-
-    // Stop postprocess effector
-    if (Actor())
-        Actor()->Cameras().RemovePPEffector(EFFECTOR_ID_GEN(EEffectorPPType));
+    {
+        Actor()->SetWeaponHideState(INV_STATE_BLOCK_ALL, false);
+        Actor()->Cameras().RemoveCamEffector(m_camera_id);
+        Actor()->Cameras().RemovePPEffector(m_picture_id);
+    }
     if (m_effector_pp)
         m_effector_pp->Destroy();
     m_effector_pp = nullptr;
-#pragma warning(pop)
 
-    m_active = false;
-
-    // make visible
-    m_object->state_invisible = false;
-    m_object->setVisible(true);
+    m_open = false;
+    body.state_invisible = false;
+    body.setVisible(true);
 }

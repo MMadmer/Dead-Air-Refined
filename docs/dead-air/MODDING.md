@@ -5160,11 +5160,11 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `threaten` = `<motion>, <seconds until it tells>[, <percent>]` | threatens its enemy; with a chance, once in an attack |
 | `on.<event>` = `once <place>` or `hold <place>[, last]` | its answer to `drag_corpse`, `check_corpse`, `back_attack`, `psi_attack`, `threaten`, `scared`, `smelling` |
 
-**Senses, habits, mind and parts.** All of them are `on` or `off` but `mind`, `drive` and the last three.
+**Senses, habits, mind and parts.** All of them are `on` or `off` but `mind`, `drive` and the last four.
 
 | Row | Says |
 |---|---|
-| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `chimera` a jump; `bloodsucker`, `burer`, `controller`, `poltergeist` and `psy_dog` the class of that species - gives way to `cat`, the plainest, and the log says so |
+| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `chimera` a jump; `burer`, `controller`, `poltergeist` and `psy_dog` the class of that species - gives way to `cat`, the plainest, and the log says so |
 | `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist has both: it hovers while it is hidden |
 | `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
 | `drags_corpses` | takes a corpse to a quiet place before it eats |
@@ -5177,9 +5177,15 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `part.fake_death` | falls as if dead when shot, and gets up again: `FakeDeathCount`, `StartFakeDeathHealthThreshold`, the motions `fake_death_<0..3>_<0..2>` |
 | `part.heavy_step` | the ground shakes as it walks: `step_effector_time`, `step_effector_amplitude`, `step_effector_period_number` |
 | `part.stomp` | its threat is a blow at the ground: `HugeKick_...`, `sound_threaten_hit`, `sound_threaten_start`, `threaten_effector` |
+| `part.veil` | hides from its enemy: farther than `partial_visibility_radius` it is not to be seen at all, nearer it wears the model `Predator_Visual`, within `full_visibility_radius` it is itself (metres; each look holds for `visibility_state_change_min_delay` ms at least): `Velocity_Invisible_Linear`, `Velocity_Invisible_Angular`, `Particle_Invisible`, `Sound_Invisibility_Change_State`. A script leads it by `force_visibility_state`, `get_visibility_state`, `set_vis_state` and `set_invisible` |
+| `part.vampirism` | having struck the player often enough on the run, seizes him and drinks (the state `Vampire_Execute` of the mind `bloodsucker`): `Vampire_Want_Speed`, `Vampire_GainHealth`, `Vampire_Distance`, `Vampire_Sufficient_Hits`, `vampire_effector`, `Sound_Vampire_Grasp`, `Sound_Vampire_Sucking`, `Sound_Vampire_Hit`, the motions `vampire_<0..2>` |
+| `part.critical_blows` | with the chance `critical_hit_chance` (0.25) a blow of it throws ten times as hard |
+| `part.carry_off` | sent by the script's `bloodsucker_drag_jump`, takes a body in its jaws and leaps away with it (the mind `bloodsucker`), by the motions `boloto_attack_link_bone` and `boloto_jump_...` unless it has a leap of its own; `off_collision` lets it pass through bodies |
+| `part.alien_view` | the script's `set_alien_control` shows the player the world by its eyes: `vampire_effector`, `Sound_Alien` |
 | `part.pack_scenes` | sits, sniffs, digs and howls as a dog does; the section may name the motions: `scene_howl = <motion>` |
 | `strength` = `<number>` | how strong people take it to be when they weigh a fight (a man in light armour with a rifle is 1), instead of the strength `[ai_morale_monsters]` gives its class |
 | `snow` = `<foot radius>, <body radius>, <belly height>[, <reach>[, <pack>]]` or `none` | what it leaves in the snow, instead of what `[snow_deformers]` gives its class: metres and kg/m3 |
+| `remembers` = `<ms>` | so long it knows of an enemy it hears nothing more of (20000) |
 | `repath` = `<ms>` | for each metre to its enemy it goes by a found way so much longer |
 
 ## Night vision

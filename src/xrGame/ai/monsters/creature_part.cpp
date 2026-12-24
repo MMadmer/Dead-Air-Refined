@@ -3,10 +3,27 @@
 #include "StdAfx.h"
 
 #include "ai/monsters/creature_part.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/parts/alien_view.h"
+#include "ai/monsters/parts/carry_off.h"
+#include "ai/monsters/parts/critical_blows.h"
 #include "ai/monsters/parts/fake_death.h"
 #include "ai/monsters/parts/heavy_step.h"
 #include "ai/monsters/parts/pack_scenes.h"
 #include "ai/monsters/parts/stomp.h"
+#include "ai/monsters/parts/vampirism.h"
+#include "ai/monsters/parts/veil.h"
+#include "sound_player.h"
+
+void CreaturePart::add_sound(pcstr line, u32 priority, u32 channels, u32 id) const
+{
+    const pcstr section = body.cNameSect().c_str();
+    if (pSettings->line_exist(section, line))
+    {
+        body.sound().add(pSettings->r_string(section, line), DEFAULT_SAMPLE_COUNT, SOUND_TYPE_MONSTER_ATTACKING,
+            priority, channels, id, body.get_head_bone_name());
+    }
+}
 
 namespace CreatureParts
 {
@@ -19,10 +36,15 @@ xr_unique_ptr<CreaturePart> make(CBaseMonster& body)
 }
 
 constexpr Kind kinds[] = {
+    {"alien_view", make<AlienView>},
+    {"carry_off", make<CarryOff>},
+    {"critical_blows", make<CriticalBlows>},
     {"fake_death", make<FakeDeath>},
     {"heavy_step", make<HeavyStep>},
     {"pack_scenes", make<PackScenes>},
     {"stomp", make<Stomp>},
+    {"vampirism", make<Vampirism>},
+    {"veil", make<Veil>},
 };
 } // namespace
 
