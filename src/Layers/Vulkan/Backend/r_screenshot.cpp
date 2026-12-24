@@ -364,7 +364,9 @@ void CRender::VideoCaptureTick()
             screenshots().SetEncoders(std::clamp<size_t>(std::thread::hardware_concurrency() / 2, 2, 8));
     }
 
-    if (!cine)
+    if (cine)
+        g_frame_clock_dt = 1.f / ps_r__capture_fps;
+    else
     {
         if (video_capture_clock() < nextFrameTime)
             return;
