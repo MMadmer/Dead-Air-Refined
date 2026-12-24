@@ -1042,6 +1042,39 @@ return {
 A game that does this states `item-assets` in its version resources' `EngineAbilities`; an older
 one never looks for the files.
 
+### Parts of an object
+
+What a thing does by itself on the ground is no privilege of the four artefacts that used to do it.
+A section of any object names what it does, beside what its class does:
+
+```ini
+[my_restless_stone]:af_base
+object_parts = levitation, discharge
+jump_height = 0.6
+impulse_threshold = 5
+particle = anomaly\discharge
+```
+
+| Part | What it does | Its keys |
+|---|---|---|
+| `rolling` | Rolls about: every so often, four times out of ten, a push along the ground. | `time_to_update` (ms, 1000), `impulse_min` (45), `impulse_max` (90) |
+| `levitation` | Is pushed up while something is closer under it than `jump_height`. | `jump_height` (metres, 0: does nothing) |
+| `discharge` | A hit with an impulse over the threshold does not push it: it answers with an effect. Glows where it appeared until somebody takes it. | `impulse_threshold` (10), `particle`, `spawn_particle` (`anomaly\galantine`) |
+| `leaping` | Such a hit, with somebody alive around, charges it: it leaps at one after another until the energy is spent, and nobody picks it up meanwhile. | `impulse_threshold` (10), `radius` (metres, 10), `strike_impulse` (15: the push of a leap and what it costs), `energy_max` (1500), `energy_decrease_speed` (a second, 1.1), `particle` |
+| `fragile` | Breaks to pieces of a hit of more than 0.1 and is gone. | `break_particles`, `break_sound` |
+
+- The keys stand in the object's own section, under the names they have always had there, and each may be
+  left out. Two parts that read one key read the same line.
+- The artefact classes have theirs without the key: `AF_MBALL` rolls, `AF_GRAVI` and `ARTEFACT` levitate,
+  `AF_BGRAV` and `AF_NEEDL` levitate and discharge, `AF_BAST` leaps. A name such a class has already is
+  not taken twice.
+- The body is what they push: a part does nothing for an object that is carried, or that has none.
+- A name that is no part is said in the log and left out: `! [<section>] object_parts: there is no part
+  '<name>', the object is made without it`.
+
+A game that does this states `object-parts` in its version resources' `EngineAbilities`; an older one
+passes the key by.
+
 ### A module's traders, loot and recipes
 
 **A file says what its thing is and nothing of another thing.** Who sells an item is the trader's

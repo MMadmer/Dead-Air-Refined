@@ -55,18 +55,7 @@
 
 #include "helicopter.h"
 
-#include "MercuryBall.h"
-#include "BlackDrops.h"
-#include "BlackGraviArtifact.h"
-#include "BastArtifact.h"
-#include "DummyArtifact.h"
-#include "ZudaArtifact.h"
-#include "ThornArtifact.h"
-#include "FadedBall.h"
-#include "ElectricBall.h"
-#include "RustyHairArtifact.h"
-#include "GalantineArtifact.h"
-#include "GraviArtifact.h"
+#include "artefact_kinds.h"
 
 #include "WeaponFN2000.h"
 #include "WeaponAK74.h"

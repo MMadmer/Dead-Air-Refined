@@ -49,6 +49,15 @@ target_sources(xrGame PRIVATE
     player/CameraClearance.h
     player/PlayerCommand.cpp
     player/PlayerCommand.h
+    parts/artefact_parts.cpp
+    parts/artefact_parts.h
+    parts/fragile_part.cpp
+    parts/fragile_part.h
+    parts/object_kind.h
+    parts/object_kind_script.h
+    parts/object_parts.cpp
+    parts/object_parts.h
+    parts/part_kinds.cpp
     actor_input_handler.cpp
     actor_input_handler.h
     actor_memory.cpp
@@ -220,6 +229,7 @@ target_sources(xrGame PRIVATE
     antirad.h
     artefact_activation.cpp
     artefact_activation.h
+    artefact_kinds.h
     Artefact.cpp
     Artefact.h
     artefact_script.cpp
@@ -230,12 +240,6 @@ target_sources(xrGame PRIVATE
     attachment_owner.h
     base_client_classes_script.cpp
     base_client_classes_wrappers.h
-    BastArtifact.cpp
-    BastArtifact.h
-    BlackDrops.cpp
-    BlackDrops.h
-    BlackGraviArtifact.cpp
-    BlackGraviArtifact.h
     BlastWave.cpp
     BlastWave.h
     Bolt.cpp
@@ -371,8 +375,6 @@ target_sources(xrGame PRIVATE
     doors.h
     doors_manager.cpp
     doors_manager.h
-    DummyArtifact.cpp
-    DummyArtifact.h
     dynamic_obstacles_avoider.cpp
     dynamic_obstacles_avoider.h
     eatable_item.cpp
@@ -397,8 +399,6 @@ target_sources(xrGame PRIVATE
     ef_storage.h
     ef_storage_inline.h
     ef_storage_script.cpp
-    ElectricBall.cpp
-    ElectricBall.h
     EliteDetector.cpp
     EliteDetector.h
     encyclopedia_article.cpp
@@ -424,8 +424,6 @@ target_sources(xrGame PRIVATE
     ExplosiveRocket.h
     ExplosiveScript.cpp
     F1.h
-    FadedBall.cpp
-    FadedBall.h
     firedeps.h
     fire_disp_controller.cpp
     fire_disp_controller.h
@@ -436,8 +434,6 @@ target_sources(xrGame PRIVATE
     FryupZone.cpp
     FryupZone.h
     fs_registrator_script.cpp
-    GalantineArtifact.cpp
-    GalantineArtifact.h
     game_base_kill_type.h
     game_cl_base.cpp
     game_cl_base.h
@@ -462,8 +458,6 @@ target_sources(xrGame PRIVATE
     GameTask_script.cpp
     GlobalFeelTouch.cpp
     GlobalFeelTouch.hpp
-    GraviArtifact.cpp
-    GraviArtifact.h
     GraviZone.cpp
     GraviZone.h
     Grenade.cpp
@@ -677,8 +671,6 @@ target_sources(xrGame PRIVATE
     memory_space.h
     memory_space_impl.h
     memory_space_script.cpp
-    MercuryBall.cpp
-    MercuryBall.h
     MilitaryOutfit.cpp
     MilitaryOutfit.h
     Mincer.cpp
@@ -715,8 +707,6 @@ target_sources(xrGame PRIVATE
     moving_objects_inline.h
     moving_objects_static.cpp
     mt_config.h
-    Needles.cpp
-    Needles.h
     NoGravityZone.cpp
     NoGravityZone.h
     object_actions.cpp
@@ -854,8 +844,6 @@ target_sources(xrGame PRIVATE
     RGD5.h
     RocketLauncher.cpp
     RocketLauncher.h
-    RustyHairArtifact.cpp
-    RustyHairArtifact.h
     safe_map_iterator.h
     safe_map_iterator_inline.h
     save_components.cpp
@@ -1330,8 +1318,6 @@ target_sources(xrGame PRIVATE
     team_hierarchy_holder_inline.h
     TeleWhirlwind.cpp
     TeleWhirlwind.h
-    ThornArtifact.cpp
-    ThornArtifact.h
     Torch.cpp
     Torch.h
     torch_script.cpp
@@ -1467,8 +1453,6 @@ target_sources(xrGame PRIVATE
     zone_effector.h
     ZoneVisual.cpp
     ZoneVisual.h
-    ZudaArtifact.cpp
-    ZudaArtifact.h
     ai/ai_monsters_anims.h
     ai/ai_monsters_misc.cpp
     ai/ai_monsters_misc.h

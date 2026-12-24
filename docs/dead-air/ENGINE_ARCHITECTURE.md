@@ -221,6 +221,28 @@ than memory, and the entity's `UPDATE_Read` reads it there and has to read all o
 second (`CLevel::StatesOfFrameToServer`), so a frame has a small and even share of the objects. A save and the way to
 another level take the states of all of them first (`StatesToServer`), because they have to be of one moment.
 
+### Parts of an object
+
+What an object can do beside what its class is, is a part: an `ObjectPart` (`src/xrGame/parts/object_parts.h`), a small
+class that knows the object as a `CGameObject`, has keys of its own in the object's section and is asked for by its type,
+`object.part<Parts::Leaping>()`. A new ability is a part and never a class between two others; two abilities of one thing
+are two parts.
+
+- **Where parts come from.** The class gives them (`WithParts<CArtefact, Parts::Rolling>`), or the section names them
+  (`object_parts`, the table is `parts/part_kinds.cpp`), any object of the level alike. An object has one part of a kind,
+  in the order they were given, and has them before it is loaded.
+- **The moments** a part may have a word at: `load`, `spawned` and `leaving`, `frame`, `think` (the object's turn in the
+  scheduler), `hit` (on its way to the object, which gets what the parts leave of it), `event`, `body_made`,
+  `can_be_taken`. What a part does not override is known when it is compiled (`ObjectPartKind::moments`), and an object
+  none of whose parts has a word at a moment spends one test on it; an object without parts has a null pointer.
+- **A part owns what it makes** and lets go of it in `leaving`; others it remembers by `ObjectRef`. What it calls into a
+  body's contacts creates and destroys nothing. What of it a save has to keep goes into the extension save as a component
+  (`save_components.h`).
+- **A kind is a name, not a class.** The class ids and the scripts know most things by names that differ in nothing or in
+  their parts: `using CMercuryBall = ObjectKind<WithParts<CArtefact, Parts::Rolling>, "CMercuryBall">;` (`artefact_kinds.h`)
+  is a type of its own, as a class of Lua has to be, registered by `register_kinds` with its bases. A file for a kind that
+  does nothing of its own is not written.
+
 ## 4. Jobs
 
 `TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on

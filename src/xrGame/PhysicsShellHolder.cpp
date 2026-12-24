@@ -234,6 +234,8 @@ void CPhysicsShellHolder::activate_physic_shell()
     CPhysicsShellHolder* P = smart_cast<CPhysicsShellHolder*>(H_Parent());
     if (P)
         P->on_child_shell_activate(this);
+    if (ObjectParts* const own = parts())
+        own->body_made(*m_pPhysicsShell);
 }
 
 void CPhysicsShellHolder::setup_physic_shell()
@@ -247,6 +249,8 @@ void CPhysicsShellHolder::setup_physic_shell()
     ApplySpawnIniToPhysicShell(spawn_ini(), PPhysicsShell(), false);
     correct_spawn_pos();
     m_pPhysicsShell->GetGlobalTransformDynamic(&XFORM());
+    if (ObjectParts* const own = parts())
+        own->body_made(*m_pPhysicsShell);
 }
 
 void CPhysicsShellHolder::deactivate_physics_shell() { destroy_physics_shell(m_pPhysicsShell); }

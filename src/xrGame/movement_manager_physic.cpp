@@ -70,7 +70,7 @@ void CMovementManager::apply_collision_hit(CPHMovementControl* movement_control)
 
         SHit HDS = SHit(movement_control->gcontact_HealthLost, dir, di->DamageInitiator(),
             movement_control->ContactBone(), di->HitPos(), 0.f, di->HitType(), 0.0f, false);
-        object().Hit(&HDS);
+        object().TakeHit(HDS);
     }
 }
 
