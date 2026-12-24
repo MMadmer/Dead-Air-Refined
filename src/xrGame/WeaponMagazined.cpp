@@ -490,7 +490,10 @@ void CWeaponMagazined::UpdateCL()
         }
     }
 
-    m_sounds.SetPosition(get_LastFP());
+    // The first-person hands are posed at once, and what was just taken into them gets its place by this question.
+    if (GetHUDmode())
+        m_sounds.SetPosition(get_LastFP());
+    follow_hands();
 }
 
 float CWeaponMagazined::IntervalAfterShot()

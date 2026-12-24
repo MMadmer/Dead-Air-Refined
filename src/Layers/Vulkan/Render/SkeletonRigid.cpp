@@ -116,9 +116,8 @@ void CKinematics::CalculateBones(BOOL bForceExact)
         return;
     }
 
-    // What follows another skeleton is posed after it, so not by the jobs at the start of the reading.
-    if (bForceExact && !m_pose_source)
-        phase.ask(*this);
+    if (bForceExact)
+        AskPose();
     if (m_pose_reading.load(std::memory_order_acquire) == reading)
         return;
     ScopeLock lock(&m_pose_lock);
@@ -126,6 +125,13 @@ void CKinematics::CalculateBones(BOOL bForceExact)
         return;
     if (pose_to_read(reading))
         phase.settle_later(*this);
+}
+
+void CKinematics::AskPose()
+{
+    // What follows another skeleton is posed after it, so not by the jobs at the start of the reading.
+    if (!m_pose_source)
+        poses::phase().ask(*this);
 }
 
 void CKinematics::pose_advance()

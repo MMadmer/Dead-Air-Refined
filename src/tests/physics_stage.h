@@ -135,6 +135,7 @@ public:
     u32 LL_GetBonesVisibleStamp() const override { return m_visible_stamp; }
     void CalculateBones(BOOL) override {}
     void CalculateBones_Invalidate() override {}
+    void AskPose() override {}
     void FollowPose(IKinematics*) override {}
     void HoldPose(bool) override {}
     // No motion plays here, so nothing stands over the motions.

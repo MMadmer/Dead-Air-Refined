@@ -30,6 +30,7 @@ Perception::Sight sight;
 WorkQueue creatures{WorkQueue::Order::ByKey};
 WorkQueue bullets{WorkQueue::Order::OneByOne};
 WorkQueue level_sounds{WorkQueue::Order::OneByOne};
+WorkQueue carried{WorkQueue::Order::OneByOne};
 
 Nav::Service paths{{
     .start = [](Nav::Agent& agent, const void* creature) { creatures.add<&Nav::Agent::work>(&agent, creature); },
@@ -135,6 +136,7 @@ constexpr System game_systems[]{
     {"windows", Phase::Interface, [] { windows.Process(); }, Data::Clock | Data::Devices, rules},
 
     {"hands", Phase::Pose, &run_hands, Data::Clock | Data::Objects | Data::View, Data::Carried | Data::Poses},
+    {"carried", Phase::Pose, [] { carried.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Carried | Data::Sounds, "poses"},
 
     {"sight", Phase::Beside, &run_sight, Data::Clock | Data::Weather | Data::Objects | Data::Poses, Data::Minds},
     {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects | Data::Poses,
@@ -155,7 +157,7 @@ constexpr System game_systems[]{
 
 constexpr Overlap game_overlaps[]{
     {"picture", "creatures", Data::Carried,
-        "the hands change what an item does; its place is computed once a frame from the same bones, for the picture and for a shot"},
+        "the hands change what an item does; its place is computed once a frame from the same bones, a firearm's ahead of both"},
 };
 } // namespace
 } // namespace GameFrame
