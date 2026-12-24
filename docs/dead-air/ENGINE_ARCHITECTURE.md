@@ -529,6 +529,14 @@ own is a `Guest`, told once a frame when the hands become his or are taken. Nobo
 and nobody waits for somebody else by a clock. What the hands show need not be an item: they know it as an `InHands`, and
 a device of the player's own (`PdaInHands`) is put there without an object, a slot or a script.
 
+**What the player means by his look is found once a frame** (`InteractionFocus`, `src/xrGame/player/`), right after his
+camera: one ray of the crosshair, which the depth of field, the weapon in front of a wall and the scripts read as well; the
+object it lies on, if that is near enough for what it offers; and the item his hands would take - the one pointed at, else
+the nearest to the look within reach that nothing hides, and it stays the one until another is clearly nearer
+(`FocusScore.h`). An object says itself what it offers and in which words (`CGameObject::interaction`): the text of a script
+goes before its own. The tip and the icon on the screen, the Use key and the carrying of things ask the focus alone, so what
+is shown is what is done; one press takes one item.
+
 **The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
 moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;
 the system "hands" at the start of the phase Pose places and poses them, then what hangs on them: the item of a scene, the

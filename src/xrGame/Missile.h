@@ -24,6 +24,7 @@ public:
 
     virtual void reinit();
     virtual CMissile* cast_missile() { return this; }
+    bool IsTakenByReach() const override { return CanTake() && Useful(); }
     virtual void Load(LPCSTR section);
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Destroy();

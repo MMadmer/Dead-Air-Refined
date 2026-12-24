@@ -228,14 +228,6 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
     CPhraseDialogManager::UpdateAvailableDialogs(partner);
 }
 
-void CActor::TryToTalk()
-{
-    if (!IsTalking())
-    {
-        RunTalkDialog(m_pPersonWeLookingAt, false);
-    }
-}
-
 void CActor::RunTalkDialog(CInventoryOwner* talk_partner, bool disable_break)
 {
     //предложить поговорить с нами

@@ -23,6 +23,8 @@
 #include "xrEngine/IPhysicsShell.h"
 #ifdef DEBUG
 #include "xrEngine/ObjectDump.h"
+
+#include <algorithm>
 #endif
 
 CPhysicsShellHolder::CPhysicsShellHolder()
@@ -534,32 +536,47 @@ void CPhysicsShellHolder::BonceDamagerCallback(float& damage_factor)
         damage_factor = phs->BonceDamageFactor();
 }
 
-bool CPhysicsShellHolder::ActorCanCapture() const
+namespace
 {
-    constexpr LPCSTR captureSection = "ph_capture_visuals";
-    LPCSTR visualName = cNameVisual().c_str();
-    if (!visualName || !visualName[0] || !pSettings->section_exist(captureSection))
+// A model is listed by its name or by a folder it lies in.
+bool is_look_carried(const shared_str& look)
+{
+    constexpr pcstr carried = "ph_capture_visuals";
+    if (look.empty() || !pSettings->section_exist(carried))
         return false;
 
-    string_path visualPath;
-    xr_strcpy(visualPath, visualName);
-    for (LPSTR character = visualPath; *character; ++character)
+    string_path path;
+    xr_strcpy(path, look.c_str());
+    std::replace(path, path + xr_strlen(path), '/', '\\');
+    while (!pSettings->line_exist(carried, path))
     {
-        if (*character == '/')
-            *character = '\\';
-    }
-
-    while (true)
-    {
-        if (pSettings->line_exist(captureSection, visualPath))
-            return true;
-
-        LPSTR separator = strrchr(visualPath, '\\');
-        if (!separator)
+        char* const folder = strrchr(path, '\\');
+        if (!folder)
             return false;
-
-        *separator = '\0';
+        *folder = '\0';
     }
+    return true;
+}
+} // namespace
+
+bool CPhysicsShellHolder::CanBeCarried() const
+{
+    if (!m_pPhysicsShell || !m_pPhysicsShell->isActive())
+        return false;
+    if (m_judged_look != cNameVisual())
+    {
+        m_judged_look = cNameVisual();
+        m_look_carried = is_look_carried(m_judged_look);
+    }
+    if (!m_look_carried)
+        return false;
+
+    for (u16 element = 0; element < m_pPhysicsShell->get_ElementsNumber(); ++element)
+    {
+        if (m_pPhysicsShell->get_ElementByStoreOrder(element)->isFixed())
+            return false;
+    }
+    return true;
 }
 
 #ifdef DEBUG

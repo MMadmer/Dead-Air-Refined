@@ -1,8 +1,8 @@
 #include "StdAfx.h"
 #include "HUDTarget.h"
-#include "xrMaterialSystem/GameMtlLib.h"
+#include "HUDManager.h"
 
-#include "xrEngine/Environment.h"
+#include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/GameFont.h"
 #include "Entity.h"
@@ -25,15 +25,9 @@
 namespace detail::hud_target
 {
 static constexpr auto C_DEFAULT = color_rgba(0xff, 0xff, 0xff, 0x80);
-static constexpr auto NEAR_LIM = 0.5f;
 
 static constexpr auto SHOW_INFO_SPEED = 0.5f;
 static constexpr auto HIDE_INFO_SPEED = 10.f;
-
-static constexpr float recon_mindist = 2.f;
-static constexpr float recon_maxdist = 50.f;
-static constexpr float recon_minspeed = 0.5f;
-static constexpr float recon_maxspeed = 10.f;
 
 static constexpr u32 C_ON_ENEMY   = color_rgba(0xff, 0, 0, 0x80);
 static constexpr u32 C_ON_NEUTRAL = color_rgba(0xff, 0xff, 0x80, 0x80);
@@ -43,10 +37,6 @@ static constexpr u32 C_ON_FRIEND  = color_rgba(0, 0xff, 0, 0x80);
 CHUDTarget::CHUDTarget()
 {
     fuzzyShowInfo = 0.f;
-    PP.RQ.range = 0.f;
-
-    PP.RQ.set(nullptr, 0.f, -1);
-
     Load();
     m_bShowCrosshair = false;
 }
@@ -54,60 +44,6 @@ CHUDTarget::CHUDTarget()
 CHUDTarget::~CHUDTarget() {}
 void CHUDTarget::Load() { HUDCrosshair.Load(); }
 void CHUDTarget::ShowCrosshair(bool b) { m_bShowCrosshair = b; }
-//. fVisTransparencyFactor
-float fCurrentPickPower;
-ICF static bool pick_trace_callback(collide::rq_result& result, LPVOID params)
-{
-    SPickParam* pp = (SPickParam*)params;
-    ++pp->pass;
-
-    if (result.O)
-    {
-        pp->RQ = result;
-        return FALSE;
-    }
-    else
-    {
-        //получить треугольник и узнать его материал
-        CDB::TRI* T = Level().ObjectSpace.GetStaticTris() + result.element;
-
-        SGameMtl* mtl = GMLib.GetMaterialByIdx(T->material);
-        pp->power *= mtl ? mtl->fVisTransparencyFactor : 0.f;
-        if (pp->power > 0.34f)
-        {
-            return TRUE;
-        }
-    }
-    pp->RQ = result;
-    return FALSE;
-}
-
-void CHUDTarget::CursorOnFrame()
-{
-    Fvector p1, dir;
-
-    p1 = Device.vCameraPosition;
-    dir = Device.vCameraDirection;
-
-    // Render cursor
-    if (Level().CurrentEntity())
-    {
-        PP.RQ.O = nullptr;
-        PP.RQ.range = env::frame().weather.far_plane * 0.99f;
-        PP.RQ.element = -1;
-
-        collide::ray_defs RD(p1, dir, PP.RQ.range, CDB::OPT_CULL, collide::rqtBoth);
-        RQR.r_clear();
-        VERIFY(!fis_zero(RD.dir.square_magnitude()));
-
-        PP.power = 1.0f;
-        PP.pass = 0;
-
-        if (Level().ObjectSpace.RayQuery(RQR, RD, pick_trace_callback, &PP, nullptr, Level().CurrentEntity()))
-            clamp(PP.RQ.range, ::detail::hud_target::NEAR_LIM, PP.RQ.range);
-        m_pointed = PP.RQ.O;
-    }
-}
 
 extern std::atomic<bool> g_bRendering;
 void CHUDTarget::Render()
@@ -128,6 +64,7 @@ void CHUDTarget::Render()
     if (!E)
         return;
 
+    const collide::rq_result seen = HUD().GetCurrentRayQuery();
     // Render cursor
     u32 C = C_DEFAULT;
 
@@ -140,7 +77,7 @@ void CHUDTarget::Render()
 
     if (psHUD_Flags.test(HUD_INFO))
     {
-        IGameObject* const pointed = m_pointed;
+        IGameObject* const pointed = seen.O;
         bool const is_poltergeist = pointed && !!smart_cast<CPoltergeist*>(pointed);
         const CEntityAlive* pointedEntity = smart_cast<CEntityAlive*>(pointed);
         const bool isGhost = pointedEntity && pointedEntity->IsGhost();
@@ -180,7 +117,7 @@ void CHUDTarget::Render()
 
                 fuzzyShowInfo += SHOW_INFO_SPEED * Device.fTimeDelta;
             }
-            else if (l_pI && our_inv_owner && PP.RQ.range < 2.0f * 2.0f)
+            else if (l_pI && our_inv_owner && seen.range < 2.0f * 2.0f)
             {
                 if (fuzzyShowInfo > 0.5f && l_pI->NameItem())
                 {
@@ -201,11 +138,7 @@ void CHUDTarget::Render()
     {
         F->OutSetI(0.f, 0.05f);
         F->SetColor(C);
-#ifdef DEBUG
-        F->OutNext("%4.1f - %4.2f - %d", PP.RQ.range, PP.power, PP.pass);
-#else
-        F->OutNext("%4.1f", PP.RQ.range);
-#endif
+        F->OutNext("%4.1f", seen.range);
     }
 
     if (m_bShowCrosshair)

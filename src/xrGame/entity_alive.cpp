@@ -21,6 +21,8 @@
 #include "material_manager.h"
 #include "game_base_space.h"
 #include "seats/Seat.h"
+#include "Actor.h"
+#include "player/Interaction.h"
 
 #define SMALL_ENTITY_RADIUS 0.6f
 #define BLOOD_MARKS_SECT "bloody_marks"
@@ -678,6 +680,28 @@ void CEntityAlive::set_collision_hit_callback(ICollisionHitCallback* cc)
     CCharacterPhysicsSupport* cs = character_physics_support();
     if (cs)
         cs->set_collision_hit_callback(cc);
+}
+
+Interaction CEntityAlive::own_interaction(CActor& player)
+{
+    static const shared_str talk = "character_use", search = "dead_character_use",
+                            search_or_drag = "dead_character_use_or_drag", closed = "dead_character_dont_use";
+    CInventoryOwner* const person = cast_inventory_owner();
+    if (g_Alive())
+    {
+        if (!person)
+            return inherited::own_interaction(player);
+        return {Interaction::Kind::Talk, person->IsTalkEnabled() ? talk : shared_str{}};
+    }
+
+    Interaction offer{Interaction::Kind::Body};
+    if (person && person->deadbody_closed_status())
+        offer.tip = closed;
+    else if (CanBeCarried() && !player.AreHandsBusy())
+        offer.tip = search_or_drag;
+    else if (person)
+        offer.tip = search;
+    return offer;
 }
 
 Fvector CEntityAlive::predict_position(const float& time_to_check) const { return (Position()); }

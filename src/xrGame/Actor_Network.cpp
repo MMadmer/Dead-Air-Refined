@@ -481,15 +481,6 @@ void CActor::OnRender_Network()
     //-----------------------------------------------------------------------------------------------------
     if (g_Alive())
     {
-        if (dbg_net_Draw_Flags.test(dbg_draw_autopickupbox))
-        {
-            Fvector bc;
-            bc.add(Position(), m_AutoPickUp_AABB_Offset);
-            Fvector bd = m_AutoPickUp_AABB;
-
-            Level().debug_renderer().draw_aabb(bc, bd.x, bd.y, bd.z, color_rgba(0, 255, 0, 255));
-        };
-
         IKinematics* V = smart_cast<IKinematics*>(Visual());
         if (dbg_net_Draw_Flags.test(dbg_draw_actor_alive) && V)
         {

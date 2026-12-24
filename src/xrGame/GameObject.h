@@ -45,6 +45,8 @@ class CAttachableItem;
 class animation_movement_controller;
 class BlendRef;
 class ai_obstacle;
+class CActor;
+struct Interaction;
 
 class IKinematics;
 
@@ -346,11 +348,14 @@ public:
     //можно ли использовать объект стандартным (не скриптовым) образом
     virtual bool nonscript_usable() override;
     virtual void set_nonscript_usable(bool usable) override;
+    // What it offers a player who looks at it. The words of a script go before its own.
+    [[nodiscard]] Interaction interaction(CActor& player);
     virtual CScriptBinderObject* GetScriptBinderObject() override { return scriptBinder.object(); }
     virtual void SetScriptBinderObject(CScriptBinderObject* object) override { scriptBinder.set_object(object); }
     [[nodiscard]] CScriptBinder& script_binder() { return scriptBinder; }
 
 protected:
+    [[nodiscard]] virtual Interaction own_interaction(CActor& player);
     virtual void spawn_supplies();
     // For the constructor of a class whose objects always have the part.
     template <typename Part>

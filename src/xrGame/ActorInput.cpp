@@ -10,6 +10,7 @@
 
 #include "Hit.h"
 #include "PHDestroyable.h"
+#include "player/Interaction.h"
 #include "seats/Seat.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "GameUI.h"
@@ -29,7 +30,6 @@
 #include "flare.h"
 #include "CustomDetector.h"
 #include "clsid_game.h"
-#include "HUDManager.h"
 #include "HudItem.h"
 #include "Weapon.h"
 #include "GamePersistent.h"
@@ -422,89 +422,56 @@ void CActor::ActorUse()
 
     if (Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
     {
-        const collide::rq_result rayQuery = HUD().GetCurrentRayQuery();
-        CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
-        bool canCapture = object && object->ActorCanCapture() && object->m_pPhysicsShell &&
-            object->m_pPhysicsShell->isActive();
-        if (canCapture)
-        {
-            const u16 elementCount = object->m_pPhysicsShell->get_ElementsNumber();
-            for (u16 index = 0; index < elementCount; ++index)
-            {
-                if (object->m_pPhysicsShell->get_ElementByStoreOrder(index)->isFixed())
-                {
-                    canCapture = false;
-                    break;
-                }
-            }
-        }
-
         // Dragging and opening corpse UI in one use action leaves the corpse owned by two systems.
-        if (canCapture)
-        {
-            movement->PHCaptureObject(object, static_cast<u16>(rayQuery.element));
+        if (CarryPointed())
             return;
-        }
     }
 
-    if (m_pUsableObject && m_pObjectWeLookingAt && !m_pObjectWeLookingAt->cast_inventory_item())
-    {
-        m_pUsableObject->use(this);
-    }
+    if (CGameObject* const object = m_focus.Object(); object && !object->cast_inventory_item())
+        object->use(this);
 
-    if (m_pInvBoxWeLookingAt && m_pInvBoxWeLookingAt->nonscript_usable())
-    {
-        CGameUI* gameUi = CurrentGameUI();
-        if (gameUi) // single
-        {
-            if (!m_pInvBoxWeLookingAt->closed())
-            {
-                gameUi->StartCarBody(this, m_pInvBoxWeLookingAt);
-            }
-        }
+    // Its scripts have had their say: it may be another thing by now, or none.
+    CGameObject* const object = m_focus.Object();
+    CGameUI* const ui = CurrentGameUI();
+    if (!object || !object->nonscript_usable())
         return;
-    }
-
-    if (!m_pUsableObject || m_pUsableObject->nonscript_usable())
+    switch (object->interaction(*this).kind)
     {
-        if (m_pPersonWeLookingAt)
-        {
-            CEntityAlive* pEntityAliveWeLookingAt = smart_cast<CEntityAlive*>(m_pPersonWeLookingAt.get());
-
-            VERIFY(pEntityAliveWeLookingAt);
-
-            if (pEntityAliveWeLookingAt->g_Alive())
-            {
-                TryToTalk();
-            }
-            else
-            {
-                //только если находимся в режиме single
-                CGameUI* gameUi = CurrentGameUI();
-                if (gameUi)
-                {
-                    if (!m_pPersonWeLookingAt->deadbody_closed_status())
-                    {
-                        if (pEntityAliveWeLookingAt->AlreadyDie() &&
-                            pEntityAliveWeLookingAt->GetLevelDeathTime() + 3000 < Device.dwTimeGlobal)
-                            // 99.9% dead
-                            gameUi->StartCarBody(this, m_pPersonWeLookingAt);
-                    }
-                }
-            }
-        }
-
-        if (!Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
-        {
-            const collide::rq_result rayQuery = HUD().GetCurrentRayQuery();
-            const CGameObject* object = smart_cast<CGameObject*>(rayQuery.O);
-            if (object && object->part<Parts::Seats>())
-            {
-                Level().Post({ GEG_PLAYER_ATTACH_HOLDER, ID(), GameEvent::Object{ object->ID() } });
-                return;
-            }
-        }
+    case Interaction::Kind::Box:
+        if (CInventoryBox* const box = smart_cast<CInventoryBox*>(object); ui && !box->closed())
+            ui->StartCarBody(this, box);
+        break;
+    case Interaction::Kind::Talk:
+        if (!IsTalking())
+            RunTalkDialog(object->cast_inventory_owner(), false);
+        break;
+    case Interaction::Kind::Body:
+    {
+        constexpr u32 certainly_dead_ms = 3000;
+        CInventoryOwner* const person = object->cast_inventory_owner();
+        const CEntityAlive* const body = object->cast_entity_alive();
+        if (ui && person && !person->deadbody_closed_status() && body->AlreadyDie() &&
+            body->GetLevelDeathTime() + certainly_dead_ms < Device.dwTimeGlobal)
+            ui->StartCarBody(this, person);
+        break;
     }
+    case Interaction::Kind::Seat:
+        if (!Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
+            Level().Post({ GEG_PLAYER_ATTACH_HOLDER, ID(), GameEvent::Object{ object->ID() } });
+        break;
+    case Interaction::Kind::Item:
+    case Interaction::Kind::None: break;
+    }
+}
+
+bool CActor::CarryPointed()
+{
+    const collide::rq_result pointed = m_focus.Ray();
+    CPhysicsShellHolder* const object = smart_cast<CPhysicsShellHolder*>(pointed.O);
+    if (!object || !object->CanBeCarried())
+        return false;
+    character_physics_support()->movement()->PHCaptureObject(object, static_cast<u16>(pointed.element));
+    return true;
 }
 
 void CActor::ActorCarry()
@@ -519,22 +486,9 @@ void CActor::ActorCarry()
     if (AreHandsBusy())
         return;
 
-    if (m_pUsableObject && !m_pUsableObject->nonscript_usable())
+    if (CGameObject* const object = m_focus.Object(); object && !object->nonscript_usable())
         return;
-
-    const collide::rq_result rayQuery = HUD().GetCurrentRayQuery();
-    CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
-    if (!object || !object->ActorCanCapture() || !object->m_pPhysicsShell || !object->m_pPhysicsShell->isActive())
-        return;
-
-    const u16 elementCount = object->m_pPhysicsShell->get_ElementsNumber();
-    for (u16 index = 0; index < elementCount; ++index)
-    {
-        if (object->m_pPhysicsShell->get_ElementByStoreOrder(index)->isFixed())
-            return;
-    }
-
-    movement->PHCaptureObject(object, static_cast<u16>(rayQuery.element));
+    CarryPointed();
 }
 
 BOOL CActor::HUDview() const

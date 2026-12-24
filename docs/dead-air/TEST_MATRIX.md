@@ -142,6 +142,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `env_bench` | the times of `env` | bench | 1 | - |
 | `events` | The events of the level's objects: what a script writes into an M_EVENT packet is the event the engine posts itself, and what is said is heard in the order it was said. | unit | 7 | - |
 | `files` | The file system: archives and loose files are found as the released engine found them, a file that is written is whole or the one of before, and what is read ahead of the loaders is followed from file to file and forgotten when names change. | golden | 8 | `files/list.txt` |
+| `focus_score` | Which of the items lying about the player means (xrGame/player/FocusScore.h): the one nearest to the line of his look within reach, the same one for as long as nothing is clearly nearer, and the next one when something hides it. | unit | 4 | - |
 | `frame` | The frame's schedule (xrEngine/Frame): the systems run by phase in the order of their table, the queues and the call lists hold when what they run changes them. | unit | 11 | - |
 | `fx` | Lights the objects carry: colour tracks keep the author's colours on every frame and are smooth between them, and a fixture shows what it was last told, whatever it was before. Contacts with surfaces: who gets a sound, dust, a mark. Debris: a body comes to rest on its side, stays out of what stands, and gives way to a man by its weight. | unit, gamedata | 18 | - |
 | `hands` | The hands of the first-person view, without a player: how they come after the view. | unit | 3 | - |

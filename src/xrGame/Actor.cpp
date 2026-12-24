@@ -191,13 +191,9 @@ CActor::CActor() : CEntityAlive()
     //разрешить использование пояса в inventory
     inventory().SetBeltUseful(true);
 
-    m_pPersonWeLookingAt = nullptr;
-    m_pObjectWeLookingAt = nullptr;
     m_bPickupMode = false;
 
     SetZoomAimingMode(false);
-
-    m_pUsableObject = nullptr;
 
     m_anims = xr_new<SActorMotions>();
     m_entity_condition = nullptr;
@@ -258,7 +254,7 @@ void CActor::reinit()
     character_physics_support()->in_Init();
     material().reinit();
 
-    m_pUsableObject = nullptr;
+    m_focus.Clear();
     memory().reinit();
 
     set_input_external_handler(nullptr);
@@ -419,18 +415,6 @@ void CActor::Load(LPCSTR section)
     SetDefaultVisualOutfit(default_outfit);
 
     //-----------------------------------------
-    m_AutoPickUp_AABB =
-        READ_IF_EXISTS(pSettings, r_fvector3, section, "AutoPickUp_AABB", Fvector().set(0.02f, 0.02f, 0.02f));
-    m_AutoPickUp_AABB_Offset =
-        READ_IF_EXISTS(pSettings, r_fvector3, section, "AutoPickUp_AABB_offs", Fvector().set(0, 0, 0));
-
-    m_sCharacterUseAction = "character_use";
-    m_sDeadCharacterUseAction = "dead_character_use";
-    m_sDeadCharacterUseOrDragAction = "dead_character_use_or_drag";
-    m_sDeadCharacterDontUseAction = "dead_character_dont_use";
-    m_sCarCharacterUseAction = "car_character_use";
-    m_sInventoryItemUseAction = "inventory_item_use";
-    m_sInventoryBoxUseAction = "inventory_box_use";
     //---------------------------------------------------------------------
 }
 
@@ -1196,11 +1180,6 @@ void CActor::UpdateCL()
     inherited::UpdateCL();
     m_pPhysics_support->in_UpdateCL();
 
-    if (g_Alive())
-        PickupModeUpdate();
-
-    PickupModeUpdate_COD();
-
     UpdateGamepad(Device.fTimeDelta); // before the aiming of the last frame is forgotten
 
     SetZoomAimingMode(false);
@@ -1210,6 +1189,9 @@ void CActor::UpdateCL()
 
     if (Level().CurrentViewEntity() == this)
         Device.OnCameraUpdated();
+
+    m_focus.Update(m_bPickupMode ? m_fPickupInfoRadius : 0.f);
+    TakeFocusedItem();
 
     if (Level().CurrentViewEntity() == this)
         m_hazards->Update(*this);
@@ -1419,7 +1401,6 @@ void CActor::shedule_Update(u32 DT)
     if (!getEnabled() || !Ready())
     {
         m_command.Answered();
-        m_sDefaultObjAction = nullptr;
         inherited::shedule_Update(DT);
         return;
     }
@@ -1559,95 +1540,11 @@ void CActor::shedule_Update(u32 DT)
     if (!character_physics_support()->IsRemoved())
         setVisible(IsBodySeen());
 
-    //что актер видит перед собой
-    const collide::rq_result RQ = HUD().GetCurrentRayQuery();
-
-    if (!input_external_handler_installed() && !sitting() && RQ.O && RQ.O->getVisible() && RQ.range < 2.0f)
-    {
-        m_pObjectWeLookingAt = smart_cast<CGameObject*>(RQ.O);
-
-        CGameObject* game_object = smart_cast<CGameObject*>(RQ.O);
-        m_pUsableObject = game_object;
-        m_pInvBoxWeLookingAt = {smart_cast<CInventoryBox*>(game_object), game_object};
-        m_pPersonWeLookingAt = {game_object->cast_inventory_owner(), game_object};
-        const Parts::Seats* const seats = game_object->part<Parts::Seats>();
-        const Seat* const freeSeat = seats ? seats->first_free() : nullptr;
-        CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(game_object);
-        CPhysicsShellHolder* physicsObject = smart_cast<CPhysicsShellHolder*>(game_object);
-
-        if (m_pUsableObject && m_pUsableObject->tip_text())
-        {
-            m_sDefaultObjAction = StringTable().translate(m_pUsableObject->tip_text());
-        }
-        else
-        {
-            if (m_pPersonWeLookingAt && pEntityAlive->g_Alive() && m_pPersonWeLookingAt->IsTalkEnabled())
-            {
-                m_sDefaultObjAction = m_sCharacterUseAction;
-            }
-            else if (pEntityAlive && !pEntityAlive->g_Alive())
-            {
-                if (m_pPersonWeLookingAt && m_pPersonWeLookingAt->deadbody_closed_status())
-                {
-                    m_sDefaultObjAction = m_sDeadCharacterDontUseAction;
-                }
-                else
-                {
-                    bool canDrag = physicsObject && physicsObject->ActorCanCapture() &&
-                        physicsObject->m_pPhysicsShell && physicsObject->m_pPhysicsShell->isActive();
-                    if (canDrag)
-                    {
-                        const u16 elementCount = physicsObject->m_pPhysicsShell->get_ElementsNumber();
-                        for (u16 index = 0; index < elementCount; ++index)
-                        {
-                            if (physicsObject->m_pPhysicsShell->get_ElementByStoreOrder(index)->isFixed())
-                            {
-                                canDrag = false;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (canDrag && !AreHandsBusy())
-                    {
-                        m_sDefaultObjAction = m_sDeadCharacterUseOrDragAction;
-                    }
-                    else if (pEntityAlive->cast_inventory_owner())
-                    {
-                        m_sDefaultObjAction = m_sDeadCharacterUseAction;
-                    }
-                } // m_pPersonWeLookingAt
-            }
-            else if (freeSeat && seats->host().holds_together())
-            {
-                m_sDefaultObjAction = freeSeat->def().hint.size() ? freeSeat->def().hint : m_sCarCharacterUseAction;
-            }
-            else if (m_pObjectWeLookingAt && m_pObjectWeLookingAt->cast_inventory_item() &&
-                m_pObjectWeLookingAt->cast_inventory_item()->CanTake())
-            {
-                m_sDefaultObjAction = m_sInventoryItemUseAction;
-            }
-            else
-            {
-                m_sDefaultObjAction = nullptr;
-            }
-        }
-    }
-    else
-    {
-        m_pPersonWeLookingAt = nullptr;
-        m_sDefaultObjAction = nullptr;
-        m_pUsableObject = nullptr;
-        m_pObjectWeLookingAt = nullptr;
-        m_pInvBoxWeLookingAt = nullptr;
-    }
-
     //	UpdateSleep									();
 
     //для свойст артефактов, находящихся на поясе
     UpdateArtefactsOnBeltAndOutfit();
     m_pPhysics_support->in_shedule_Update(DT);
-    Check_for_AutoPickUp();
 };
 #include "debug_renderer.h"
 // ---- landing roll -------------------------------------------------------------------------

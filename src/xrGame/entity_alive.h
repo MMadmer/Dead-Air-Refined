@@ -10,6 +10,7 @@ class CWound;
 class CCharacterPhysicsSupport;
 class CMaterialManager;
 class CVisualMemoryManager;
+
 class CEntityAlive : public CEntity
 {
 protected:
@@ -172,6 +173,8 @@ public:
     }
 
 protected:
+    [[nodiscard]] Interaction own_interaction(CActor& player) override;
+
     u32 m_ef_creature_type;
     u32 m_ef_weapon_type;
     u32 m_ef_detector_type;

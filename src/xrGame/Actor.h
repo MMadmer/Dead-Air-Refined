@@ -27,6 +27,7 @@
 #include "player/Gait.h"
 #include "player/HandsHold.h"
 #include "player/LandingRoll.h"
+#include "player/InteractionFocus.h"
 #include "player/PdaInHands.h"
 #include "player/PlayerMovement.h"
 
@@ -188,7 +189,6 @@ public:
     // PhraseDialogManager
     virtual void ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog);
     virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner);
-    virtual void TryToTalk();
     bool OnDialogSoundHandlerStart(CInventoryOwner* inv_owner, LPCSTR phrase);
     bool OnDialogSoundHandlerStop(CInventoryOwner* inv_owner);
 
@@ -316,6 +316,8 @@ protected:
     void leave_holder();
     void ActorUse();
     void ActorCarry();
+    // Takes hold of what the crosshair points at; false: it is not carried.
+    bool CarryPointed();
 
     enum class LookTurns : u8
     {
@@ -408,30 +410,11 @@ public:
     virtual bool feel_touch_contact(IGameObject* O);
     virtual bool feel_touch_on_contact(IGameObject* O);
 
-    CGameObject* ObjectWeLookingAt() { return m_pObjectWeLookingAt; }
-    CInventoryOwner* PersonWeLookingAt() { return m_pPersonWeLookingAt; }
-    pcstr GetDefaultActionForObject() const { return m_sDefaultObjAction.c_str(); }
+    // What he looks at and what his hands would take.
+    [[nodiscard]] const InteractionFocus& focus() const { return m_focus; }
 
 protected:
-    // One object under several types: the Use key may come before the next look, and then all of them are empty if it
-    // is gone.
-    ObjectRef<CGameObject> m_pUsableObject;
-    // Person we're looking at
-    ObjectRef<CInventoryOwner> m_pPersonWeLookingAt;
-    ObjectRef<CGameObject> m_pObjectWeLookingAt;
-    ObjectRef<CInventoryBox> m_pInvBoxWeLookingAt;
-
-    // Tip for action for object we're looking at
-    shared_str m_sDefaultObjAction;
-    shared_str m_sCharacterUseAction;
-    shared_str m_sDeadCharacterUseAction;
-    shared_str m_sDeadCharacterUseOrDragAction;
-    shared_str m_sDeadCharacterDontUseAction;
-    shared_str m_sCarCharacterUseAction;
-    shared_str m_sInventoryItemUseAction;
-    shared_str m_sInventoryBoxUseAction;
-
-    //	shared_str				m_quick_use_slots[4];
+    InteractionFocus m_focus{*this};
     //режим подбирания предметов
     bool m_bPickupMode;
     //расстояние (в метрах) на котором актер чувствует гранату (любую)
@@ -441,9 +424,9 @@ protected:
     float m_fPickupInfoRadius;
 
     void PickUp(u16 id);
-    void PickupModeUpdate();
-    void PickupInfoDraw(IGameObject* object);
-    void PickupModeUpdate_COD();
+    // Takes the item of the focus while the Use key asks for one.
+    void TakeFocusedItem();
+    static void DrawItemName(CInventoryItem& item);
 
     //////////////////////////////////////////////////////////////////////////
     // Motions (передвижения актрера)
@@ -723,11 +706,6 @@ protected:
 #ifdef DEBUG
     friend class CLevelGraph;
 #endif
-    Fvector m_AutoPickUp_AABB;
-    Fvector m_AutoPickUp_AABB_Offset;
-
-    void Check_for_AutoPickUp();
-
 private: // IPhysicsShellHolder
     void HideAllWeapons(bool hide) override;
 
@@ -794,11 +772,6 @@ public:
 
     virtual bool BonePassBullet(int boneID);
     virtual void On_B_NotCurrentEntity();
-
-private:
-    collide::rq_results RQR;
-    BOOL CanPickItem(const CFrustum& frustum, const Fvector& from, IGameObject* item);
-    xr_vector<ISpatial*> ISpatialResult;
 
 private:
     CLocationManager* m_location_manager;
