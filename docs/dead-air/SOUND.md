@@ -401,6 +401,8 @@ engine is proved.
     GrizzlySound listen src\tests\data\sound\hitch_long.ltx
     GrizzlySound list  weapons\ --game "<game>\fsgame.ltx"
     GrizzlySound play  <scene with a level>.ltx --game "<game>\fsgame.ltx"
+    GrizzlySound check tools\qa\sound\scenes --game "<game>\fsgame.ltx" --tables <folder of the two tables>
+    GrizzlySound audit weapons\ --game "<game>\fsgame.ltx" --tables <folder of the two tables>
 
 `GrizzlySound` (`src/utils/GrizzlySound`, `cmake --build ... --target GrizzlySound`) is a program of a few modules, a
 matter of seconds to build. `play` prints beside the measurement what the scene costs: the engine's updates, the longest
@@ -409,6 +411,17 @@ the suite `sound` of `GrizzlyTests` does the same (`src/tests/sound_tests.cpp`).
 system's device, in their own time and with the mixer's thread, as the game does; with `ALSOFT_DRIVERS=null` in the
 environment nobody hears it and the thread is exercised all the same. `list` prints a row for every sound of a game with
 its length, parameters, loudness and peak; it writes nothing into the game.
+
+`audit` plays every sound of a game, or those with a part of the name, through the engine in an open place: beside the
+listener, at the least distance its rule leaves it, and at three quarters of the greatest. A row each: the rule, what the
+recording has, what is done with it, what is heard at the three places, and what is wrong - not to be played, off its
+rule by more than 3 dB, louder at its distance than beside it, as loud far away. How many of every rule are off is said
+at the end, and the exit code is 1 when any is. `--tables` takes the tables of a folder in place of the installed
+game's: those of the sources, before they are shipped.
+
+`tools/qa/sound/scenes` holds nine places of the game with its own sounds and tables: a fight at 5, 50 and 300 metres, a
+base by day, a swamp in the rain outside and under a roof, a laboratory underground, a lorry passing, somebody talking
+beside a radio. Each says how loud it is to be as a whole and that what matters in it is heard.
 
 **A scene** (`src/tests/data/sound/*.ltx`; the test sounds are made by `tools/qa/sound/make_test_sounds.py`):
 
