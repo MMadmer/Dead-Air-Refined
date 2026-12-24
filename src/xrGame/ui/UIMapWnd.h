@@ -2,6 +2,7 @@
 
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
+#include "xrGame/map_location.h"
 
 class CUICustomMap;
 class CUIGlobalMap;
@@ -14,7 +15,6 @@ class CUIStatic;
 class CUI3tButton;
 class CUILevelMap;
 class CUIMapLocationHint;
-class CMapLocation;
 class CMapSpot;
 class CGameTask;
 class SGameTaskObjective;
@@ -47,7 +47,7 @@ private:
     CMapActionPlanner* m_ActionPlanner;
     CUIFrameLineWnd* m_UIMainMapHeader;
     CUIMapLocationHint* m_map_location_hint;
-    CMapLocation* m_cur_location;
+    MapLocationId m_cur_location;
 
 #ifdef DEBUG
 #endif // DEBUG
@@ -154,8 +154,6 @@ public:
     void SetTargetMap(CUICustomMap* m, const Fvector2& pos, bool bZoomIn = false);
     void SetTargetMap(const shared_str& name, const Fvector2& pos, bool bZoomIn = false);
     void SetTargetMap(const shared_str& name, bool bZoomIn = false);
-
-    void MapLocationRelcase(CMapLocation* ml);
 
     Frect ActiveMapRect()
     {

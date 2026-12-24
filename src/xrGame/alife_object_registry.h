@@ -9,11 +9,8 @@
 #pragma once
 
 #include "xrServer_Objects_ALife.h"
-#include "xrEngine/profiler.h"
 
 #include <array>
-
-class CMemoryWriter;
 
 enum class ESaveExtensionObjectType : u8
 {
@@ -28,29 +25,6 @@ class CALifeObjectRegistry
 {
 public:
     using OBJECT_REGISTRY = xr_map<ALife::_OBJECT_ID, CSE_ALifeDynamicObject*>;
-    struct SaveObjectProfile
-    {
-        u64 spawnCycles{};
-        u64 spawnCopyCycles{};
-        u64 updateCycles{};
-        u64 updateCopyCycles{};
-    };
-
-    struct SaveState
-    {
-        xr_vector<ALife::_OBJECT_ID> pendingObjects;
-        xr_vector<ALife::_OBJECT_ID> traversalObjects;
-        xr_vector<u8> visitedObjects;
-        u32 nextObjectIndex{};
-        u32 rootScanPosition{};
-        u32 objectCount{};
-        u32 countPosition{};
-        SaveObjectProfile heaviestObjectProfile;
-        u64 heaviestObjectCycles{};
-        ALife::_OBJECT_ID heaviestObjectId{};
-        u8 planningPhase{};
-        bool open{};
-    };
 
 protected:
     OBJECT_REGISTRY m_objects;
@@ -65,12 +39,6 @@ protected:
         m_saveExtensionObjectTypes{};
 
 private:
-    void save(IWriter& memory_stream, CSE_ALifeDynamicObject* object, u32& object_count, NET_Packet& packet);
-    u32 save_object(
-        IWriter& memory_stream, CSE_ALifeDynamicObject* object, u32& object_count, NET_Packet& packet);
-    u32 save_object(
-        CMemoryWriter& memory_stream, CSE_ALifeDynamicObject* object, u32& object_count,
-        NET_Packet& packet, SaveObjectProfile* profile = nullptr);
     static CSE_ALifeDynamicObject* get_object(IReader& file_stream, NET_Packet& packet);
     void index_save_extension_object(CSE_ALifeDynamicObject* object);
 
@@ -81,11 +49,10 @@ public:
     CALifeObjectRegistry(LPCSTR section);
     virtual ~CALifeObjectRegistry();
     virtual void save(IWriter& memory_stream);
-    void begin_save(IWriter& memory_stream, SaveState& state);
-    bool continue_save(IWriter& memory_stream, SaveState& state, float budgetMilliseconds);
-    bool continue_save(
-        IWriter& memory_stream, SaveState& state, float budgetMilliseconds, NET_Packet& packet);
-    void load(IReader& file_stream);
+    // Answers how many of the saved objects it left out.
+    u32 load(IReader& file_stream);
+    // Destroys what is held by an object that is not here, with all it holds itself; answers how many there were.
+    u32 remove_orphans();
     CSE_ALifeDynamicObject* next_save_extension_object(
         ESaveExtensionObjectType type, u32& nextObjectId) const;
     IC void add(CSE_ALifeDynamicObject* object);

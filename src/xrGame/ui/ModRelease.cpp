@@ -8,8 +8,6 @@
 
 #include "xrContentSync/ContentHash.h"
 
-#include <zlib.h>
-
 #include <array>
 #include <charconv>
 #include <cstring>
@@ -421,6 +419,14 @@ bool ModRelease::ParseDescriptor(std::string_view text, Descriptor& out, xr_stri
                     mod_parse_asset(mod_trim(value.substr(0, comma)), value.substr(comma + 1), ".files", out.index);
                 malformed |= !indexed;
             }
+            else if (key == "update_pack")
+            {
+                // It only makes a download smaller: one that says nothing useful is no pack.
+                const size_t comma = value.find(',');
+                if (comma == std::string_view::npos ||
+                    !mod_parse_asset(mod_trim(value.substr(0, comma)), value.substr(comma + 1), ".pack", out.updatePack))
+                    out.updatePack = {};
+            }
         }
         else if (section == "packages")
         {
@@ -586,153 +592,6 @@ bool ModRelease::ParseFileIndex(std::string_view text, const Descriptor& descrip
         error = "file index does not match the totals of its descriptor";
         return false;
     }
-    return true;
-}
-
-struct ModRelease::FileSink::Impl
-{
-    HANDLE file{INVALID_HANDLE_VALUE};
-    std::filesystem::path path;
-    ContentHash::Stream digest;
-    z_stream stream{};
-    bool inflating{};
-    bool ended{};
-    xr_string sha256;
-    u64 size{};
-    u64 written{};
-    u64 packedLeft{};
-    std::vector<u8> buffer;
-};
-
-ModRelease::FileSink::FileSink() : m_impl(std::make_unique<Impl>()) {}
-
-ModRelease::FileSink::~FileSink() { Discard(); }
-
-void ModRelease::FileSink::Discard()
-{
-    Impl& impl = *m_impl;
-    if (impl.inflating)
-        inflateEnd(&impl.stream);
-    impl.inflating = false;
-    if (impl.file != INVALID_HANDLE_VALUE)
-    {
-        CloseHandle(impl.file);
-        DeleteFileW(impl.path.c_str());
-    }
-    impl.file = INVALID_HANDLE_VALUE;
-}
-
-bool ModRelease::FileSink::Open(const std::filesystem::path& target, const FileEntry& entry, xr_string& error)
-{
-    Discard();
-    Impl& impl = *m_impl;
-    impl.path = target;
-    impl.sha256 = entry.sha256;
-    impl.size = entry.size;
-    impl.written = 0;
-    impl.packedLeft = entry.packed;
-    impl.ended = !entry.deflated;
-
-    std::error_code directoryError;
-    std::filesystem::create_directories(target.parent_path(), directoryError);
-    impl.digest = ContentHash::Stream();
-    if (directoryError || !impl.digest.Open())
-    {
-        error = "could not create a folder of the module";
-        return false;
-    }
-    if (entry.deflated)
-    {
-        impl.stream = {};
-        // raw deflate, as a ZIP entry stores it
-        if (inflateInit2(&impl.stream, -MAX_WBITS) != Z_OK)
-        {
-            error = "could not start unpacking";
-            return false;
-        }
-        impl.inflating = true;
-        impl.buffer.resize(256 * 1024);
-    }
-
-    impl.file = CreateFileW(target.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
-        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (impl.file == INVALID_HANDLE_VALUE)
-    {
-        error = GetLastError() == ERROR_FILE_EXISTS ? "the release names a path twice" : "could not create a module file";
-        return false;
-    }
-    return true;
-}
-
-bool ModRelease::FileSink::Append(const void* data, size_t size, xr_string& error)
-{
-    Impl& impl = *m_impl;
-    const auto write = [&](const void* bytes, size_t count)
-    {
-        DWORD written = 0;
-        impl.written += count;
-        return impl.written <= impl.size && impl.digest.Append(bytes, count) &&
-            WriteFile(impl.file, bytes, static_cast<DWORD>(count), &written, nullptr) && written == count;
-    };
-
-    if (size > impl.packedLeft)
-    {
-        error = "a file is larger than the index declares";
-        return false;
-    }
-    impl.packedLeft -= size;
-
-    if (!impl.inflating)
-    {
-        if (write(data, size))
-            return true;
-        error = "could not write a module file";
-        return false;
-    }
-
-    impl.stream.next_in = const_cast<Bytef*>(static_cast<const Bytef*>(data));
-    impl.stream.avail_in = static_cast<uInt>(size);
-    while (impl.stream.avail_in && !impl.ended)
-    {
-        impl.stream.next_out = impl.buffer.data();
-        impl.stream.avail_out = static_cast<uInt>(impl.buffer.size());
-        const int result = inflate(&impl.stream, Z_NO_FLUSH);
-        if (result != Z_OK && result != Z_STREAM_END)
-        {
-            error = "a file of the package is damaged";
-            return false;
-        }
-        if (!write(impl.buffer.data(), impl.buffer.size() - impl.stream.avail_out))
-        {
-            error = impl.written > impl.size ? "a file is larger than the index declares" : "could not write a module file";
-            return false;
-        }
-        impl.ended = result == Z_STREAM_END;
-    }
-    if (impl.stream.avail_in)
-    {
-        error = "a file of the package is damaged";
-        return false;
-    }
-    return true;
-}
-
-bool ModRelease::FileSink::Finish(xr_string& error)
-{
-    Impl& impl = *m_impl;
-    const bool whole = impl.file != INVALID_HANDLE_VALUE && !impl.packedLeft && impl.ended && impl.written == impl.size &&
-        impl.digest.Finish() == impl.sha256.c_str();
-    if (!whole)
-    {
-        error = "a file does not match the index";
-        Discard();
-        return false;
-    }
-    if (impl.inflating)
-        inflateEnd(&impl.stream);
-    impl.inflating = false;
-    CloseHandle(impl.file);
-    impl.file = INVALID_HANDLE_VALUE;
     return true;
 }
 

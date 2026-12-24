@@ -8,7 +8,6 @@
 
 #include "StdAfx.h"
 #include "alife_spawn_registry.h"
-#include "Random.hpp"
 
 IC bool CALifeSpawnRegistry::enabled_spawn(CSE_Abstract& abstract) const
 {
@@ -81,7 +80,7 @@ void CALifeSpawnRegistry::fill_new_spawns_single(
     for (; I != E; ++I)
         accumulator += (*I).weight();
 
-    float probability = randF(accumulator);
+    float probability = Random.randF(accumulator);
     float group_probability = 1.f;
 
     if (probability >= accumulator * group_probability)
@@ -122,7 +121,7 @@ void CALifeSpawnRegistry::fill_new_spawns(
     SPAWN_GRAPH::const_iterator I = vertex->edges().begin();
     SPAWN_GRAPH::const_iterator E = vertex->edges().end();
     for (; I != E; ++I)
-        if (randF(1.f) < (*I).weight())
+        if (Random.randF() < (*I).weight())
             fill_new_spawns(m_spawns.vertex((*I).vertex_id()), spawns, game_time, objects);
 }
 

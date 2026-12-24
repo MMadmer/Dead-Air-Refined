@@ -19,7 +19,7 @@ struct v2p
 	// The model distortion's vertex shaders (particle_hard.ps) write neither.
 #ifndef DA_PARTICLE_HARD
 	float3 light : TEXCOORD2;	// the light the particle receives (da_particle_light.h)
-	float3 tc2 : TEXCOORD3;	// the flipbook's next frame and the blend toward it (ParticleEffect.cpp)
+	float3 tc2 : TEXCOORD3;	// the flipbook's next frame and the blend toward it (da_particle_quads.cs)
 #endif
 };
 

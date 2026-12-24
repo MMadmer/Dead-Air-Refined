@@ -235,8 +235,10 @@ void Sight::look(Asked& asked) const
     for (ISpatial* thing : met)
         if (IGameObject* object = thing->dcast_GameObject(); object && object != eye.m_owner)
             eye.m_met.push_back(object);
-    std::sort(eye.m_met.begin(), eye.m_met.end(), [](const IGameObject* a, const IGameObject* b) { return a->ID() < b->ID(); });
-    eye.m_met.erase(std::unique(eye.m_met.begin(), eye.m_met.end()), eye.m_met.end());
+    const auto id_of = [](const ObjectRef<IGameObject>& object) { return object.handle().id; };
+    std::ranges::sort(eye.m_met, {}, id_of);
+    const auto repeated = std::ranges::unique(eye.m_met, {}, id_of);
+    eye.m_met.erase(repeated.begin(), repeated.end());
 }
 
 void Sight::choose(Asked& asked)
@@ -245,7 +247,7 @@ void Sight::choose(Asked& asked)
     if (asked.looks)
     {
         eye.m_kin.clear();
-        std::erase_if(eye.m_met, [&eye](IGameObject* object) {
+        std::erase_if(eye.m_met, [&eye](const ObjectRef<IGameObject>& object) {
             const Notice notice = eye.m_watcher.eye_notices(*object);
             if (notice == Notice::Kin)
                 eye.m_kin.push_back(object);

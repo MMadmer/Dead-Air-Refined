@@ -277,6 +277,12 @@ Kept here so the next person does not spend the same day on them.
   issuing `_mm_prefetch` on both index arrays, by analogy with the BVH win. Measured **+13%** on
   the path bench: a search's working set is already resident, so the extra `get_value` pass cost
   more than the misses it hid. Reverted along with the `prefetch_vertex` hook it needed.
+- **Freeing the plain searches of the range of their buckets.** A search spreads its buckets to
+  twice its first estimate, so a goal farther than about 1000 m no longer puts every node into the
+  last bucket: 26-28% less time for ways of 1000-2000 m on Zaton, the same answers and visited
+  nodes. The price is one test per opened node. Shorter ways take 0-3% more than before the change,
+  within what the layout of the code moves; the test placed in the branch that only the first node
+  takes, and the search called from one place instead of two, measured no better.
 
 ## What is left
 
@@ -604,7 +610,7 @@ old and new builds alternated on one save measure the same (50.17 against 50.19 
 - **The grass's compute groups** and **the ray tracing's moving objects** are built on workers from `Calculate`.
 - **The main view's moving objects** record on deferred contexts from 64 draws up, split by object (a model's parts
   share its previous pose). Under that the lists cost more than they save: 30 draws took the game thread 0.4 ms instead
-  of 0.2 ms. Particles stay on the immediate context, they map the shared vertex stream.
+  of 0.2 ms. Particles stay on the immediate context: their few draws are sorted.
   `r__mt_dynamic 0` is the switch. The context pool grew to twelve for it.
 - **The task manager** wakes a worker only when one sleeps (`SetEvent` was a system call per task) and pauses in its
   spin.

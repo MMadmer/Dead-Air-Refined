@@ -13,13 +13,11 @@
 #include "hit_memory_manager.h"
 #include "ef_storage.h"
 #include "ef_pattern.h"
-#include "autosave_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "Level.h"
 #include "script_game_object.h"
 #include "ai_space.h"
-#include "xrEngine/profiler.h"
 #include "Actor.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
@@ -64,7 +62,6 @@ CEnemyManager::CEnemyManager(CCustomMonster* object)
     m_object = object;
     m_ignore_monster_threshold = 1.f;
     m_max_ignore_distance = 0.f;
-    m_ready_to_save = true;
     m_last_enemy_time = 0;
     m_last_enemy_change = 0;
     m_stalker = smart_cast<CAI_Stalker*>(object);
@@ -111,9 +108,6 @@ float CEnemyManager::evaluate(const CEntityAlive* object) const
     //%s",Device.dwTimeGlobal,*m_object->cName(),*object->cName());
 
     bool actor = (!!smart_cast<CActor const*>(object));
-    if (actor)
-        m_ready_to_save = false;
-
     const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(object);
     bool wounded = stalker ? stalker->wounded(&m_object->movement().restrictions()) : false;
     if (wounded)
@@ -179,18 +173,6 @@ void CEnemyManager::reload(LPCSTR section)
     m_last_enemy = nullptr;
     m_last_enemy_change = 0;
     m_useful_callback.clear();
-    VERIFY(m_ready_to_save);
-}
-
-void CEnemyManager::set_ready_to_save()
-{
-    if (m_ready_to_save)
-        return;
-
-    //	Msg							("%6d %s DEcreased enemy counter for player (%d ->
-    //%d)",Device.dwTimeGlobal,*m_object->cName(),Level().autosave_manager().not_ready_count(),Level().autosave_manager().not_ready_count()-1);
-    Level().autosave_manager().dec_not_ready();
-    m_ready_to_save = true;
 }
 
 void CEnemyManager::remove_links(IGameObject* object)
@@ -401,17 +383,6 @@ void CEnemyManager::try_change_enemy()
 
 void CEnemyManager::update()
 {
-    START_PROFILE("Memory Manager/enemies::update")
-
-    if (!m_ready_to_save)
-    {
-        //		Msg						("%6d %s DEcreased enemy counter for player (%d ->
-        //%d)",Device.dwTimeGlobal,*m_object->cName(),Level().autosave_manager().not_ready_count(),Level().autosave_manager().not_ready_count()-1);
-        Level().autosave_manager().dec_not_ready();
-    }
-
-    m_ready_to_save = true;
-
     try_change_enemy();
 
     if (selected())
@@ -419,13 +390,4 @@ void CEnemyManager::update()
         m_last_enemy_time = Device.dwTimeGlobal;
         m_last_enemy = selected();
     }
-
-    if (!m_ready_to_save)
-    {
-        //		Msg						("%6d %s INcreased enemy counter for player (%d ->
-        //%d)",Device.dwTimeGlobal,*m_object->cName(),Level().autosave_manager().not_ready_count(),Level().autosave_manager().not_ready_count()+1);
-        Level().autosave_manager().inc_not_ready();
-    }
-
-    STOP_PROFILE
 }

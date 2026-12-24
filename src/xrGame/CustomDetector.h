@@ -73,7 +73,7 @@ public:
     void clear()
     {
         m_ItemInfos.clear();
-        Feel::Touch::feel_touch.clear();
+        feel_touch_clear();
     }
     virtual void load(LPCSTR sect, LPCSTR prefix)
     {
@@ -208,6 +208,5 @@ protected:
     bool feel_touch_contact(IGameObject* O) override;
 
 public:
-    CZoneList();
     ~CZoneList() override;
-}; // class CZoneList
+};

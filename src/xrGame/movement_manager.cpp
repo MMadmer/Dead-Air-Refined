@@ -21,7 +21,6 @@
 #include "location_manager.h"
 #include "level_path_builder.h"
 #include "detail_path_builder.h"
-#include "xrEngine/profiler.h"
 #include "mt_config.h"
 
 // Lain: added
@@ -138,8 +137,6 @@ void CMovementManager::update_path()
     if (!enabled() || wait_for_distributed_computation())
         return;
 
-    START_PROFILE("Build Path::update")
-
     if (!game_path().evaluator())
         game_path().set_evaluator(base_game_params());
 
@@ -223,8 +220,6 @@ void CMovementManager::update_path()
     }
 
     m_build_at_once = false;
-
-    STOP_PROFILE
 }
 
 bool CMovementManager::actual_all() const

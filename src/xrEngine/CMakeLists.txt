@@ -92,7 +92,6 @@ target_sources_grouped(
     EngineAPI.h
     EventAPI.cpp
     EventAPI.h
-    mailSlot.cpp
 )
 
 target_sources_grouped(
@@ -180,6 +179,8 @@ target_sources_grouped(
     Environment_editor.cpp
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
+    env/Openness.cpp
+    env/Openness.h
     env/Sky.cpp
     env/Sky.h
     env/Visor.h
@@ -192,6 +193,8 @@ target_sources_grouped(
     env/WeatherKeys.h
     env/Wind.cpp
     env/Wind.h
+    env/WindSources.cpp
+    env/WindSources.h
     xrHemisphere.cpp
     xrHemisphere.h
 )
@@ -265,9 +268,9 @@ target_sources_grouped(
     IGame_ObjectPool.h
     IGame_Persistent.cpp
     IGame_Persistent.h
-    pure_relcase.cpp
-    pure_relcase.h
     IdMarks.h
+    ObjectRef.cpp
+    ObjectRef.h
     xr_object.h
     xr_object_list.cpp
     xr_object_list.h
@@ -289,20 +292,10 @@ target_sources_grouped(
     defines.cpp
     defines.h
     embedded_resources_management.h
-    mp_logging.h
     stdafx.cpp
     stdafx.h
     x_ray.cpp
     x_ray.h
-)
-
-target_sources_grouped(
-    TARGET xrEngine
-    NAME "General\\Profiler"
-    FILES
-    profiler.cpp
-    profiler.h
-    profiler_inline.h
 )
 
 target_sources_grouped(
@@ -397,8 +390,6 @@ target_sources_grouped(
     FILES
     tntQAVI.cpp
     tntQAVI.h
-    xrImage_Resampler.cpp
-    xrImage_Resampler.h
     xrTheora_Stream.cpp
     xrTheora_Stream.h
     xrTheora_Surface.cpp

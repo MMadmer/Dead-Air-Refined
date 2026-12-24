@@ -69,6 +69,7 @@ public:
     void Delete(dxRender_Visual*& V, BOOL bDiscard = FALSE);
     void Discard(dxRender_Visual*& V, BOOL b_complete);
     void DeleteInternal(dxRender_Visual*& V, BOOL bDiscard = FALSE);
+    void DeleteLater(dxRender_Visual*& V); // from any thread: goes with the next DeleteQueue
     void DeleteQueue();
 
     void Logging(BOOL bEnable) { bLogging = bEnable; }

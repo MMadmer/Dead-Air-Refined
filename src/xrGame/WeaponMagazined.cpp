@@ -378,8 +378,6 @@ bool CWeaponMagazined::HaveAmmoInMagazine() const
 
 void CWeaponMagazined::ReloadMagazine()
 {
-    m_ammo_revision = 0;
-
     if (IsMisfire())
     {
         if (!m_magazine_flags.test(mfBoltAction) &&
@@ -1625,98 +1623,32 @@ void CWeaponMagazined::net_Export(NET_Packet& P)
     P.w_u8(u8(m_iCurFireMode & 0x00ff));
 }
 
-bool CWeaponMagazined::GetBriefInfo(II_BriefInfo& info)
+ItemBrief CWeaponMagazined::Brief() const
 {
+    ItemBrief brief;
     // An item on its way out of the inventory (released, or taken by a script) has none any more.
     if (!m_pInventory)
-        return false;
-    string32 int_str;
+        return brief;
 
-    const int ae = GetAmmoElapsed();
-    xr_sprintf(int_str, "%d", ae);
-    info.cur_ammo = int_str;
+    brief.rounds = GetAmmoElapsed();
+    brief.icon = m_ammoTypes[brief.rounds && !m_magazine.empty() ? m_magazine.back().m_LocalAmmoType : m_ammoType];
+    brief.total = unlimited_ammo() ? ItemBrief::UNLIMITED : GetSuitableAmmoTotal() - brief.rounds;
+    brief.kinds = CarriedOf(m_ammoTypes);
+    brief.kind = m_ammoType;
 
     if (HasFireModes())
-    {
-        if (m_iQueueSize == WEAPON_ININITE_QUEUE)
-        {
-            info.fire_mode = "A";
-        }
-        else
-        {
-            xr_sprintf(int_str, "%d", m_iQueueSize);
-            info.fire_mode = int_str;
-        }
-    }
-    else
-        info.fire_mode = "";
+        brief.burst = m_iQueueSize == WEAPON_ININITE_QUEUE ? ItemBrief::UNLIMITED : m_iQueueSize;
+    brief.jammed = HasConditionType(eWeaponConditionChamberCycle) || bMisfire;
+    return brief;
+}
 
-    if (HasConditionType(eWeaponConditionChamberCycle) || bMisfire)
-        info.fire_mode = "X";
-
-    if (m_pInventory->Revision() == m_ammo_revision)
-    {
-        return false;
-    }
-    GetSuitableAmmoTotal(); // update m_ammo_revision
-
-    info.grenade = "";
-
-    const u32 at_size = m_ammoTypes.size();
-    if (unlimited_ammo() || at_size == 0)
-    {
-        info.fmj_ammo._set("--");
-        info.ap_ammo._set("--");
-        info.third_ammo._set("--"); //Alundaio
-        info.total_ammo = "--";
-    }
-    else
-    {
-        // GetSuitableAmmoTotal(); //mp = all type
-        //Alundaio: Added third ammo type and cleanup
-        info.fmj_ammo._set("");
-        info.ap_ammo._set("");
-        info.third_ammo._set("");
-
-        int total = 0;
-        if (at_size >= 1)
-        {
-            const int fmj = GetAmmoCount(0);
-            xr_sprintf(int_str, "%d", fmj);
-            info.fmj_ammo._set(int_str);
-            total += fmj;
-        }
-        if (at_size >= 2)
-        {
-            const int ap = GetAmmoCount(1);
-            xr_sprintf(int_str, "%d", ap);
-            info.ap_ammo._set(int_str);
-            total += ap;
-        }
-        if (at_size >= 3)
-        {
-            const int third = GetAmmoCount(2);
-            xr_sprintf(int_str, "%d", third);
-            info.third_ammo._set(int_str);
-            total += third;
-        }
-
-        xr_sprintf(int_str, "%d", total);
-        info.total_ammo = int_str;
-        //-Alundaio
-    }
-
-    if (ae != 0 && m_magazine.size() != 0)
-    {
-        info.icon = m_ammoTypes[m_magazine.back().m_LocalAmmoType];
-        info.name = item_defs()[info.icon].name_short();
-    }
-    else
-    {
-        info.icon = m_ammoTypes[m_ammoType];
-        info.name = item_defs()[info.icon].name_short();
-    }
-    return true;
+ItemBrief::Kinds CWeaponMagazined::CarriedOf(const xr_vector<shared_str>& ammunition) const
+{
+    ItemBrief::Kinds carried{ ItemBrief::NONE, ItemBrief::NONE, ItemBrief::NONE };
+    const bool unlimited = unlimited_ammo();
+    for (size_t kind = 0; kind < std::min(carried.size(), ammunition.size()); ++kind)
+        carried[kind] = unlimited ? ItemBrief::UNLIMITED : GetAmmoCount_forType(ammunition[kind]);
+    return carried;
 }
 
 bool CWeaponMagazined::install_upgrade_impl(LPCSTR section, bool test)

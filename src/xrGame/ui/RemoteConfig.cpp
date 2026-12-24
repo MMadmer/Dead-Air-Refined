@@ -147,20 +147,6 @@ bool read_cache(pcstr path, xr_string& file)
     return ok;
 }
 
-// through a file of its own and a rename: a crash on the way leaves the old copy whole
-bool write_cache(pcstr path, const xr_string& file)
-{
-    string_path part;
-    xr_sprintf(part, "%s.part", path);
-    const HANDLE handle = CreateFileA(part, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-    if (handle == INVALID_HANDLE_VALUE)
-        return false;
-    DWORD written = 0;
-    const bool ok = WriteFile(handle, file.data(), DWORD(file.size()), &written, nullptr) && written == file.size();
-    CloseHandle(handle);
-    return ok && MoveFileExA(part, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-}
-
 void take(Document document, xr_string file, xr_string text)
 {
     State& s = state();
@@ -289,7 +275,7 @@ void fetch_all()
                 Msg("! [remote] %s: GitHub's copy does not open, the kept one serves", name);
                 continue;
             }
-            if (!write_cache(cache, file))
+            if (Platform::replace_file(cache, Platform::bytes_of(file), false))
                 Msg("! [remote] %s: could not keep the new copy", name);
             Msg("* [remote] %s: a newer copy from GitHub, %u byte(s)", name, u32(text.size()));
             take(document, std::move(file), std::move(text));

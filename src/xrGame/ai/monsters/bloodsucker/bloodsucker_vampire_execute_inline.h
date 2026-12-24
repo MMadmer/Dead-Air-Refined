@@ -30,7 +30,7 @@ void CStateBloodsuckerVampireExecuteAbstract::initialize()
     this->object->set_visibility_state(CAI_Bloodsucker::full_visibility);
 
     this->object->m_hits_before_vampire = 0;
-    this->object->m_sufficient_hits_before_vampire_random = -1 + (rand() % 3);
+    this->object->m_sufficient_hits_before_vampire_random = Random.randI(-1, 2);
 
     HUD().SetRenderable(false);
     if (Actor())

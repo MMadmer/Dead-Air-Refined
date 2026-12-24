@@ -297,11 +297,15 @@ struct _vector3
     // Safe-Normalize
     SelfRef normalize_safe(const Self& v);
 
-    SelfRef random_dir(CRandom& R = ::Random);
-    SelfRef random_dir(const Self& ConeAxis, float ConeAngle, CRandom& R = ::Random);
+    template <class Source = ThreadRandom>
+    SelfRef random_dir(Source& R = ::Random);
+    template <class Source = ThreadRandom>
+    SelfRef random_dir(const Self& ConeAxis, float ConeAngle, Source& R = ::Random);
 
-    SelfRef random_point(const Self& BoxSize, CRandom& R = ::Random);
-    SelfRef random_point(T r, CRandom& R = ::Random);
+    template <class Source = ThreadRandom>
+    SelfRef random_point(const Self& BoxSize, Source& R = ::Random);
+    template <class Source = ThreadRandom>
+    SelfRef random_point(T r, Source& R = ::Random);
 
     // DotProduct
     ICF T dotproduct(const Self& v) const // v1*v2

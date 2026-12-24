@@ -22,7 +22,6 @@
 #include "GameUI.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "xrEngine/profiler.h"
 #include "ActorEffector.h"
 #include "xrEngine/CameraBase.h"
 
@@ -119,8 +118,6 @@ void CBaseMonster::HitEntity(
 
         if (pEntityNC == Actor() && draw_hit_marks)
         {
-            START_PROFILE("BaseMonster/Animation/HitEntity");
-
             const bool compat = false;
             StaticDrawableWrapper* s = CurrentGameUI()->AddCustomStatic("monster_claws", false, compat ? 3.0f : -1.0f);
 
@@ -134,8 +131,6 @@ void CBaseMonster::HitEntity(
             wnd_pos.y -= 400.0f * _cos(d);
             wnd_pos.x -= 500.0f * _sin(d);
             s->wnd()->SetWndPos(wnd_pos);
-
-            STOP_PROFILE;
 
             // SetAttackEffector			();
 

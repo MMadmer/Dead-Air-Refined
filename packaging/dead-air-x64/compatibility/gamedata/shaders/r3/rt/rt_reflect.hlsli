@@ -7,12 +7,14 @@
 // ray. The includer declares `view` (RtView), `refl` (x TMax, y cone spread per metre, z screen-edge margin in pixels,
 // w off-screen sun rays), `refl_mask` (x instance mask, y most screen-space steps) and `rf_depth` (the depth buffer),
 // and with RF_CLOUDS `clouds` (RtClouds) and `rf_clouds` (the cloud map): the sun at a hit then passes the deck; with
-// RF_LIGHTS `lights` (RtLights) and the world cache of the traced light as the raw output: an off-screen hit then takes
-// the lamps' light (one shadow ray) and the light the cache holds around it.
+// RF_LIGHTS `lights` (RtLights), the world light grid's buffers (t14, t15) and the world cache of the traced light as the
+// raw output: an off-screen hit then takes the lamps' light (one shadow ray) and the light the cache holds around it.
 
 #include "rt_material.hlsli"
 #ifdef RF_LIGHTS
 #include "rt_cache.hlsli"
+#define DA_LIGHT_GRID_NATIVE
+#include "da_light_grid.h"
 #endif
 
 // The world between the hit and the sun (the off-screen hit's shadow), and the clouds' shadow over it.
@@ -43,7 +45,7 @@ float rf_sun_visibility( float3 p, float3 n, float cone )
 
 #ifdef RF_LIGHTS
 // One shadow ray toward a lamp: 1 where it reaches it (its own fixture is not in the way).
-float rf_lamp_visible( float3 p, float3 n, RtLight L, float cone )
+float rf_lamp_visible( float3 p, float3 n, DaGridLight L, float cone )
 {
 	const float3 to_lamp = L.pos.xyz - p;
 	const float dist = length( to_lamp );
@@ -53,7 +55,7 @@ float rf_lamp_visible( float3 p, float3 n, RtLight L, float cone )
 	ray.TMin = 0.02f;
 	ray.TMax = max( dist - 0.15f, 0.03f );
 	RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
-	q.TraceRayInline( rt_scene, RAY_FLAG_NONE, rt_lamp_carried( L ) ? RT_RAYS_SHADOW_LAMP_CARRIED : RT_RAYS_SHADOW, ray );
+	q.TraceRayInline( rt_scene, RAY_FLAG_NONE, ( L.info.x & DA_LIGHT_CARRIED ) ? RT_RAYS_SHADOW_LAMP_CARRIED : RT_RAYS_SHADOW, ray );
 	while ( q.Proceed() )
 	{
 		if ( q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE &&
@@ -64,61 +66,69 @@ float rf_lamp_visible( float3 p, float3 n, RtLight L, float cone )
 	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? 0.0f : 1.0f;
 }
 
-// The lamps' light at an off-screen hit: every lamp's unshadowed light, one of them chosen by its share (u in [0, 1))
-// for a shadow ray that stands for all - unbiased over the frames the temporal passes average.
-float3 rf_hit_lamps( float3 p, float3 n, float cone, float u )
+// The diffuse light a lamp gives a point with no shadow, as the light volumes give it (lmodel.h plight_local).
+float3 rf_lamp_light( DaGridLight L, float3 p, float3 n )
 {
-	const uint count = min( lights.count.x, 32u );
-	[branch] if ( count == 0u )
+	const float3 to_lamp = L.pos.xyz - p;
+	const float facing = dot( n, to_lamp );
+	[branch] if ( facing <= 0.0f )
 		return 0.0f;
+	return L.color.rgb * ( da_grid_light_at( L, to_lamp, lights.falloff ) * DA_LIGHT_DIFFUSE * facing *
+		rsqrt( max( dot( to_lamp, to_lamp ), 1e-6f ) ) );
+}
+
+// The lamps' light at an off-screen hit: of the lamps that reach its cell one drawn by its share of their unshadowed
+// light (a reservoir of one, u in [0, 1) rescaled at each step) and its light over that share, unbiased over the frames
+// the temporal passes average. Its shadow ray is saved where the lamps bring less than 3 % of `lit_luma`, the light
+// already there: the estimate is then taken unshadowed.
+float3 rf_hit_lamps( float3 p, float3 n, float cone, float u, float lit_luma )
+{
 	float total = 0.0f;
-	float3 sum = 0.0f;
-	[loop] for ( uint i = 0u; i < count; ++i )
+	float3 chosen_c = 0.0f;
+	float chosen_w = 0.0f;
+	uint chosen = 0u;
+	DaLightWalk walk = da_light_walk( da_grid_cell( p, lights.inner, lights.outer ) );
+	uint i;
+	[loop] while ( da_light_next( walk, i ) )
 	{
-		const float3 c = rt_lamp_light( lights.light[ i ], p, n, lights.falloff );
-		sum += c;
-		total += dot( c, DA_LUMINANCE );
+		const float3 c = rf_lamp_light( s_da_lights[ i ], p, n );
+		const float w = dot( c, DA_LUMINANCE );
+		[branch] if ( w <= 0.0f )
+			continue;
+		total += w;
+		const float share = w / total;
+		[flatten] if ( u < share )
+		{
+			chosen = i;
+			chosen_c = c;
+			chosen_w = w;
+			u /= share;
+		}
+		else
+			u = ( u - share ) / ( 1.0f - share );
 	}
 	[branch] if ( total <= 1e-5f )
 		return 0.0f;
-	const float pick = u * total;
-	float run = 0.0f;
-	uint chosen = 0u;
-	float3 chosen_c = 0.0f;
-	float chosen_w = 0.0f;
-	[loop] for ( uint j = 0u; j < count; ++j )
-	{
-		const float3 c = rt_lamp_light( lights.light[ j ], p, n, lights.falloff );
-		const float w = dot( c, DA_LUMINANCE );
-		[branch] if ( w > 0.0f )
-		{
-			chosen = j;
-			chosen_c = c;
-			chosen_w = w;
-			run += w;
-			[branch] if ( run >= pick )
-				break;
-		}
-	}
-	const float visible = rf_lamp_visible( p, n, lights.light[ chosen ], cone );
-	// The chosen lamp's light over its probability (its share of the total).
+	const float visible = total < 0.03f * lit_luma ? 1.0f : rf_lamp_visible( p, n, s_da_lights[ chosen ], cone );
 	return visible * chosen_c * ( total / max( chosen_w, 1e-6f ) );
 }
 
 // The lamps' light at an off-screen hit for a pass with no temporal accumulation (the water's mirror): the first
-// `traced` lamps that light it (the list is the brightest first) each by its own shadow ray, the rest unshadowed - no
+// `traced` lamps that light it (the grid gives the strongest first) each by its own shadow ray, the rest unshadowed - no
 // frame-to-frame noise.
 float3 rf_hit_lamps_each( float3 p, float3 n, float cone, uint traced )
 {
-	const uint count = min( lights.count.x, 32u );
 	float3 sum = 0.0f;
 	uint rays = 0u;
-	[loop] for ( uint i = 0u; i < count; ++i )
+	DaLightWalk walk = da_light_walk( da_grid_cell( p, lights.inner, lights.outer ) );
+	uint i;
+	[loop] while ( da_light_next( walk, i ) )
 	{
-		float3 c = rt_lamp_light( lights.light[ i ], p, n, lights.falloff );
+		const DaGridLight L = s_da_lights[ i ];
+		float3 c = rf_lamp_light( L, p, n );
 		[branch] if ( any( c > 0.0f ) && rays < traced )
 		{
-			c *= rf_lamp_visible( p, n, lights.light[ i ], cone );
+			c *= rf_lamp_visible( p, n, L, cone );
 			++rays;
 		}
 		sum += c;
@@ -129,7 +139,7 @@ float3 rf_hit_lamps_each( float3 p, float3 n, float cone, uint traced )
 // The light around an off-screen hit the world cache holds (a 0: none, or the cache is not live).
 float4 rf_hit_around( float3 p, float3 n )
 {
-	[branch] if ( lights.count.y == 0u )
+	[branch] if ( lights.cache.x == 0u )
 		return 0.0f;
 	return rt_cache_read( p, n, view.camera.xyz );
 }

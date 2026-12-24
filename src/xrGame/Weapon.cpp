@@ -212,9 +212,6 @@ CWeapon::CWeapon()
     m_Offset.identity();
     m_StrapOffset.identity();
 
-    m_iAmmoCurrentTotal = 0;
-    m_ammo_revision = 0;
-
     iAmmoElapsed = -1;
     iMagazineSize = -1;
     m_ammoType = 0;
@@ -913,116 +910,74 @@ void CWeapon::load(IReader& input_packet)
     }
 }
 
-void CWeapon::CollectExtendedSaveState(xr_vector<SWeaponExtendedSaveState>& result)
+void CWeapon::CollectExtendedSaveState(
+    xr_vector<SWeaponExtendedSaveState>& records, xr_vector<SWeaponFoulingSaveState>& foulingRecords)
 {
-    SWeaponExtendedSaveCaptureState state;
-    BeginExtendedSaveCapture(state);
-    while (!ContinueExtendedSaveCapture(state, flt_max))
-    {
-    }
-    result = std::move(state.records);
-}
-
-void CWeapon::BeginExtendedSaveCapture(SWeaponExtendedSaveCaptureState& state)
-{
-    state = {};
-    state.initialized = true;
-    state.completed = !ai().get_alife();
-}
-
-bool CWeapon::ContinueExtendedSaveCapture(
-    SWeaponExtendedSaveCaptureState& state, float budgetMilliseconds)
-{
-    if (!state.initialized)
-        return false;
-    if (state.completed)
-        return true;
-    if (!(budgetMilliseconds > 0.f))
-        return false;
+    records.clear();
+    foulingRecords.clear();
     if (!ai().get_alife())
-    {
-        state.records.clear();
-        state.completed = true;
-        return true;
-    }
+        return;
 
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    CTimer budgetTimer;
-    if (!unlimitedBudget)
-        budgetTimer.Start();
-
-    u32 batchObjects = 0;
-    while (CSE_ALifeDynamicObject* object = ai().alife().objects().next_save_extension_object(
-        ESaveExtensionObjectType::Weapon, state.nextObjectId))
+    u32 nextId = 0;
+    while (CSE_ALifeDynamicObject* object =
+               ai().alife().objects().next_save_extension_object(ESaveExtensionObjectType::Weapon, nextId))
     {
         CSE_ALifeItemWeapon* serverEntity = static_cast<CSE_ALifeItemWeapon*>(object);
         const u16 objectId = serverEntity->ID;
+        if (objectId == u16(-1))
+            continue;
 
-        if (objectId != u16(-1))
+        const u32 sectionChecksum = weapon_section_checksum(serverEntity->s_name.c_str());
+        u32 extendedMask = serverEntity->m_condition_type & u32(eWeaponConditionSidecarSaveMask);
+
+        const auto staged = stagedWeaponExtendedStates.find(objectId);
+        if (staged != stagedWeaponExtendedStates.end())
         {
-            const u32 sectionChecksum = weapon_section_checksum(serverEntity->s_name.c_str());
-            u32 extendedMask = serverEntity->m_condition_type & u32(eWeaponConditionSidecarSaveMask);
-
-            const auto staged = stagedWeaponExtendedStates.find(objectId);
-            if (staged != stagedWeaponExtendedStates.end())
+            if (staged->second.sectionChecksum == sectionChecksum)
             {
-                if (staged->second.sectionChecksum == sectionChecksum)
-                {
-                    // Keep legacy duplicates until the offline object is spawned and can migrate them safely.
-                    extendedMask = staged->second.extendedMask;
-                    serverEntity->m_condition_type |=
-                        staged->second.extendedMask & u32(eWeaponConditionLegacySaveMask);
-                }
-                else
-                    stagedWeaponExtendedStates.erase(staged);
+                // Keep legacy duplicates until the offline object is spawned and can migrate them safely.
+                extendedMask = staged->second.extendedMask;
+                serverEntity->m_condition_type |=
+                    staged->second.extendedMask & u32(eWeaponConditionLegacySaveMask);
             }
-
-            const auto live = liveWeaponExtendedStates.find(objectId);
-            if (live != liveWeaponExtendedStates.end() && live->second.weapon &&
-                live->second.serverEntity == serverEntity && live->second.sectionChecksum == sectionChecksum &&
-                live->second.weapon->ID() == objectId)
-            {
-                extendedMask = live->second.weapon->GetConditionType() & u32(eWeaponConditionSidecarSaveMask);
-                serverEntity->m_condition_type =
-                    (serverEntity->m_condition_type & ~u32(eWeaponConditionSidecarSaveMask)) | extendedMask;
-            }
-
-            if (extendedMask)
-                state.records.push_back({ objectId, 0, sectionChecksum, extendedMask });
-
-            // WFL1 rides the same pass: the live weapon while it is online, the parked record
-            // otherwise. Same order as the WEX1 records, since it is the same walk.
-            SWeaponFoulingSaveState fouling;
-            if (live != liveWeaponExtendedStates.end() && live->second.weapon &&
-                live->second.serverEntity == serverEntity && live->second.sectionChecksum == sectionChecksum &&
-                live->second.weapon->ID() == objectId)
-            {
-                live->second.weapon->PackFoulingState(fouling);
-            }
-            else if (const auto parked = weaponFoulingStates.find(objectId);
-                     parked != weaponFoulingStates.end() && parked->second.sectionChecksum == sectionChecksum)
-            {
-                fouling = parked->second;
-            }
-            if (!weapon_fouling_record_empty(fouling))
-            {
-                fouling.objectId = objectId;
-                fouling.reserved = 0;
-                fouling.sectionChecksum = sectionChecksum;
-                state.foulingRecords.push_back(fouling);
-            }
+            else
+                stagedWeaponExtendedStates.erase(staged);
         }
 
-        if (!unlimitedBudget && ++batchObjects == 16)
+        const auto live = liveWeaponExtendedStates.find(objectId);
+        if (live != liveWeaponExtendedStates.end() && live->second.weapon &&
+            live->second.serverEntity == serverEntity && live->second.sectionChecksum == sectionChecksum &&
+            live->second.weapon->ID() == objectId)
         {
-            batchObjects = 0;
-            if (budgetTimer.GetElapsed_sec() * 1000.f >= budgetMilliseconds)
-                return false;
+            extendedMask = live->second.weapon->GetConditionType() & u32(eWeaponConditionSidecarSaveMask);
+            serverEntity->m_condition_type =
+                (serverEntity->m_condition_type & ~u32(eWeaponConditionSidecarSaveMask)) | extendedMask;
+        }
+
+        if (extendedMask)
+            records.push_back({ objectId, 0, sectionChecksum, extendedMask });
+
+        // The live weapon while it is online, the parked record otherwise.
+        SWeaponFoulingSaveState fouling;
+        if (live != liveWeaponExtendedStates.end() && live->second.weapon &&
+            live->second.serverEntity == serverEntity && live->second.sectionChecksum == sectionChecksum &&
+            live->second.weapon->ID() == objectId)
+        {
+            live->second.weapon->PackFoulingState(fouling);
+        }
+        else if (const auto parked = weaponFoulingStates.find(objectId);
+                 parked != weaponFoulingStates.end() && parked->second.sectionChecksum == sectionChecksum)
+        {
+            fouling = parked->second;
+        }
+        if (!weapon_fouling_record_empty(fouling))
+        {
+            fouling.objectId = objectId;
+            fouling.reserved = 0;
+            fouling.sectionChecksum = sectionChecksum;
+            foulingRecords.push_back(fouling);
         }
     }
-
-    state.completed = true;
-    return true;
 }
 
 bool CWeapon::EncodeExtendedSaveState(
@@ -1332,7 +1287,6 @@ void CWeapon::OnActiveItem()
 {
     //. from Activate
     UpdateAddonsVisibility();
-    m_ammo_revision = 0;
 
     //. Show
     SwitchState(eShowing);
@@ -1343,8 +1297,6 @@ void CWeapon::OnActiveItem()
 
 void CWeapon::OnHiddenItem()
 {
-    m_ammo_revision = 0;
-
     SwitchState(eHiding);
 
     OnZoomOut();
@@ -1651,32 +1603,19 @@ void CWeapon::SpawnAmmo(u32 boxCurr, LPCSTR ammoSect, u32 ParentID)
 
 int CWeapon::GetSuitableAmmoTotal(bool use_item_to_spawn) const
 {
-    int ae_count = iAmmoElapsed;
+    int total = iAmmoElapsed;
     if (!m_pInventory)
-    {
-        return ae_count;
-    }
+        return total;
 
-    //чтоб не делать лишних пересчетов
-    if (m_pInventory->Revision() == m_ammo_revision)
-    {
-        return ae_count + m_iAmmoCurrentTotal;
-    }
-    m_ammo_revision = m_pInventory->Revision();
+    for (const shared_str& type : m_ammoTypes)
+        total += GetAmmoCount_forType(type);
 
-    m_iAmmoCurrentTotal = 0;
-    for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
+    if (use_item_to_spawn)
     {
-        m_iAmmoCurrentTotal += GetAmmoCount_forType(m_ammoTypes[i]);
-
-        if (!use_item_to_spawn)
-        {
-            continue;
-        }
         if (const CInventoryOwner* owner = inventory_owner(); owner && owner->item_to_spawn())
-            m_iAmmoCurrentTotal += owner->ammo_in_box_to_spawn();
+            total += int(m_ammoTypes.size()) * owner->ammo_in_box_to_spawn();
     }
-    return ae_count + m_iAmmoCurrentTotal;
+    return total;
 }
 
 int CWeapon::GetAmmoCount(u8 ammo_type) const
@@ -1689,16 +1628,7 @@ int CWeapon::GetAmmoCount(u8 ammo_type) const
 
 int CWeapon::GetAmmoCount_forType(shared_str const& ammo_type) const
 {
-    int res = 0;
-
-    const auto count = [&res](const CInventoryItem* item) {
-        if (const auto* box = smart_cast<const CWeaponAmmo*>(item))
-            res += box->m_boxCurr;
-    };
-    m_pInventory->m_belt.for_each(ammo_type, count);
-    if (!UsesAmmoBelt())
-        m_pInventory->m_ruck.for_each(ammo_type, count);
-    return res;
+    return m_pInventory->Rounds(ammo_type, UsesAmmoBelt());
 }
 
 bool CWeapon::UsesAmmoBelt() const
@@ -2550,7 +2480,7 @@ void CWeapon::render_item_ui()
     ZoomTexture()->Draw();
 }
 
-bool CWeapon::unlimited_ammo()
+bool CWeapon::unlimited_ammo() const
 {
     CInventoryOwner* owner = inventory_owner();
     return owner && owner->unlimited_ammo() && m_DefaultCartridge.m_flags.test(CCartridge::cfCanBeUnlimited);
@@ -2628,7 +2558,6 @@ const float& CWeapon::hit_probability() const
 void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 {
     inherited::OnStateSwitch(S, oldState);
-    m_ammo_revision = 0;
 
     if (S == eReload)
     {

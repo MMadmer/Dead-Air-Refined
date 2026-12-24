@@ -20,9 +20,10 @@ class CScriptParticlesCustom : public CParticlesObject
     ~CScriptParticlesCustom() override;
     CScriptParticles* m_owner;
 
+    void Simulate(u32 dt) override;
+
 public:
     CScriptParticlesCustom(CScriptParticles* owner, LPCSTR caParticlesName);
-    void shedule_Update(u32 dt) override;
 
     void LoadPath(LPCSTR caPathName);
     void StartPath(bool looped);

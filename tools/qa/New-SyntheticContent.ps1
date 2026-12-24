@@ -1,6 +1,6 @@
 # A small synthetic content set for the content-flow and installer tests: a real build by the
 # shipping bundle builder (not layout mode), so the manifest, the names and the bundles are
-# exactly what a release produces - only smaller (about 21 MB over four bundles). Prints the
+# exactly what a release produces - only smaller (about 24 MB over four bundles). Prints the
 # asset root and the manifest path.
 [CmdletBinding()]
 param(
@@ -35,7 +35,9 @@ foreach ($dir in @("textures\synth_a", "textures\synth_b", "meshes\synth", "soun
     New-Item -ItemType Directory -Force -Path $path | Out-Null
     for ($i = 0; $i -lt $FilesPerDir; $i++) {
         $random.NextBytes($buffer)
-        [IO.File]::WriteAllBytes((Join-Path $path ("asset{0:D2}.dds" -f $i)), $buffer)
+        # Every second one as text, which packs to three quarters: a pack has something to save.
+        $data = $i % 2 ? [Text.Encoding]::ASCII.GetBytes([Convert]::ToBase64String($buffer)) : $buffer
+        [IO.File]::WriteAllBytes((Join-Path $path ("asset{0:D2}.dds" -f $i)), $data)
     }
 }
 

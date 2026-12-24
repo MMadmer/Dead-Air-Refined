@@ -8,7 +8,6 @@
 
 #pragma once
 
-#include "xrEngine/profiler.h"
 
 #define TEMPLATE_SPECIALIZATION \
     template <typename _Graph, typename _VertexEvaluator, typename _vertex_id_type\
@@ -82,8 +81,6 @@ IC void CSelectorTemplate::select_location(const _vertex_id_type start_vertex_id
 TEMPLATE_SPECIALIZATION
 IC void CSelectorTemplate::perform_search(const _vertex_id_type vertex_id)
 {
-    START_PROFILE("Build Path/Selector Path");
-
     VERIFY(m_evaluator && m_graph);
 
     _vertex_id_type start_vertex_id = vertex_id;
@@ -100,8 +97,6 @@ IC void CSelectorTemplate::perform_search(const _vertex_id_type vertex_id)
         m_selected_vertex_id = m_evaluator->selected_vertex_id();
 
     after_search();
-
-    STOP_PROFILE
 }
 
 TEMPLATE_SPECIALIZATION

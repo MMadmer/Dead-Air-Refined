@@ -26,7 +26,6 @@ constexpr size_t count_size = sizeof(u32);
 constexpr size_t record_size = 2 * sizeof(u16) + sizeof(u32) + 4 * sizeof(float) + sizeof(u32) + 2 * sizeof(u8) +
     sizeof(u16);
 constexpr u32 max_records = u32(u16(-1)) * 16;
-constexpr u32 portion = 16; // NPCs encoded between two budget checks
 constexpr float max_error = 10000.f;
 
 struct Record
@@ -128,61 +127,31 @@ bool valid(const Record& record)
 }
 } // namespace
 
-void save_begin(ChunkCapture& state)
+bool save(xr_vector<u8>& payload)
 {
-    state = {};
-    state.begun = true;
+    payload.clear();
+    xr_vector<const NpcState*> people;
     for (const CAI_Stalker* npc : online_npcs())
     {
-        const NpcState* npc_state = npc ? DaAi::npc(*npc) : nullptr;
-        if (npc_state && !npc_state->dead && npc_state->know && !npc_state->know->beliefs.empty())
-            state.ids.push_back(npc->ID());
+        const NpcState* state = npc ? DaAi::npc(*npc) : nullptr;
+        if (state && !state->dead && state->owner && state->know && !state->know->beliefs.empty())
+            people.push_back(state);
     }
-    std::sort(state.ids.begin(), state.ids.end());
-}
-
-bool save_continue(ChunkCapture& state, float budget_ms)
-{
-    if (!state.begun)
-        save_begin(state);
-    if (!(budget_ms > 0.f))
-        return false;
-
-    if (state.payload.empty())
-    {
-        state.payload.reserve(count_size + state.ids.size() * 4 * record_size);
-        write_le<u32>(state.payload, 0);
-    }
+    std::ranges::sort(people, {}, [](const NpcState* state) { return state->owner->ID(); });
 
     const SaveParams params = save_params();
-    const bool unlimited = budget_ms == flt_max;
-    CTimer timer;
-    timer.Start();
-    u32 batch = 0;
-    while (state.index < state.ids.size())
-    {
-        // NPCs that went offline or died since the capture began are skipped.
-        const NpcState* npc_state = DaAi::npc(state.ids[state.index++]);
-        if (npc_state && !npc_state->dead && npc_state->know && npc_state->owner)
-            encode_npc(*npc_state->owner, *npc_state->know, params, state.payload);
+    payload.reserve(count_size + people.size() * 4 * record_size);
+    write_le<u32>(payload, 0);
+    for (const NpcState* state : people)
+        encode_npc(*state->owner, *state->know, params, payload);
 
-        if (!unlimited && ++batch == portion)
-        {
-            batch = 0;
-            if (timer.GetElapsed_sec() * 1000.f >= budget_ms)
-                return false;
-        }
-    }
-
-    const u32 count = u32((state.payload.size() - count_size) / record_size);
+    const u32 count = u32((payload.size() - count_size) / record_size);
     if (count > max_records)
-    {
-        state.failed = true;
-        return true;
-    }
-    for (size_t index = 0; index < count_size; ++index)
-        state.payload[index] = u8(count >> (index * 8));
-    state.present = count > 0;
+        return false;
+    if (!count)
+        payload.clear();
+    for (size_t index = 0; index < payload.size() && index < count_size; ++index)
+        payload[index] = u8(count >> (index * 8));
     return true;
 }
 

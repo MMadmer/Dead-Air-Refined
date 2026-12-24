@@ -3,7 +3,14 @@
 include("${CMAKE_SOURCE_DIR}/cmake/XRay.Program.cmake")
 
 file(GLOB _tests CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_tests.cpp")
-add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h main.cpp ${_tests})
+add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h main.cpp ${_tests}
+    sound/SoundMeter.cpp sound/SoundMeter.h sound/SoundScene.cpp sound/SoundScene.h)
 target_include_directories(GrizzlyTests PRIVATE "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities")
 target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES})
 target_compile_definitions(GrizzlyTests PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
+
+# These see a module from inside: its headers, its definitions.
+set_source_files_properties(animation_tests.cpp PROPERTIES
+    INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:xrRender,INCLUDE_DIRECTORIES>"
+    COMPILE_DEFINITIONS "$<TARGET_PROPERTY:xrRender,COMPILE_DEFINITIONS>"
+)

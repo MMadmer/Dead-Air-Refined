@@ -191,7 +191,6 @@ public:
 
     // Moves the creature for the frame: where it stands after it is given back. Chooses its animation.
     virtual void UpdatePositionAnimation(Fvector& position);
-    virtual void set_ready_to_save();
     virtual CPhysicsShellHolder* cast_physics_shell_holder() { return this; }
     virtual CParticlesPlayer* cast_particles_player() { return this; }
     virtual CCustomMonster* cast_custom_monster() { return this; }

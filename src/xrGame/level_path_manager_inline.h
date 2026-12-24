@@ -8,7 +8,6 @@
 
 #pragma once
 
-#include "xrEngine/profiler.h"
 
 #define TEMPLATE_SPECIALIZATION \
     template <typename _VertexEvaluator, typename _vertex_id_type, typename _index_type>
@@ -30,8 +29,6 @@ IC bool CLevelManagerTemplate::actual() const
 TEMPLATE_SPECIALIZATION
 IC void CLevelManagerTemplate::build_path(const _vertex_id_type start_vertex_id, const _vertex_id_type dest_vertex_id)
 {
-    START_PROFILE("Build Path/Level Path");
-
     // An end off the level's graph (an NPC standing off it, a target a script set off it) fails the search like any
     // other: thrown on the parallel path worker, it took the game down (the Army Warehouses' reports, 1.6.1-1.6.2).
     if (!ai().level_graph().valid_vertex_id(start_vertex_id) || !ai().level_graph().valid_vertex_id(dest_vertex_id))
@@ -57,8 +54,6 @@ IC void CLevelManagerTemplate::build_path(const _vertex_id_type start_vertex_id,
             dest_vertex_id, VPUSH(ai().level_graph().vertex_position(dest_vertex_id)));
     }
 #endif
-
-    STOP_PROFILE;
 }
 
 TEMPLATE_SPECIALIZATION

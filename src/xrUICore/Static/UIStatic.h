@@ -92,7 +92,7 @@ public:
     void TextureOff() { m_bTextureEnable = false; }
     // own
     void SetXformLightAnim(LPCSTR lanim, bool bCyclic);
-    void ResetXformAnimation();
+    void ResetXformAnimation(u32 since = Device.dwTimeContinual);
 
     virtual void DrawTexture();
     virtual void DrawText();

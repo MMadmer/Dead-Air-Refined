@@ -249,6 +249,8 @@ The characters, the player and every moving object are in every effect, the sun'
     against the crowns, mask `FOLIAGE`, 40 m) lets 30 % through. A miss below the horizon is the far ground under a
     drop: no sky share.
   - Hit: its albedo times the direct light on it (3.15), plus the world cache's light there.
+  - A hit the screen does not show sends, in every eighth visit of a pixel, one more ray of its own: its light goes into
+    the world cache at the hit (3.15).
   Output: radiance and the sky share.
 - **Temporal** (`rt/rt_gi_temporal.hlsl`): rebuilds full resolution from the 2x2 pattern, reprojects the history with
   the velocity, clips it against the 3x3 neighbourhood (2.5 sigmas), `gi_frames` frames of history, a pixel next to its
@@ -265,8 +267,7 @@ atlas packing; the mask target exists while `r__rt_shadows` is on and the tier t
 - **Choice**: the owners (a point lamp's six faces go together) sorted by the distance from the camera to their sphere,
   `lamps_max` of them (Medium 8, High 16, Ultra 32), shadowed or not. A lamp keeps its map when the procedural shrubs
   cast into it (`da_veg_light_casts`) or its sphere reaches past the characters the scene traces round the camera
-  (`skinned_radius`). A face with a volumetric beam (the torch's, with the volumetric lights on) stays in the atlas for
-  the beam's march, its surfaces lit through the traced mask all the same.
+  (`skinned_radius`). A lamp's light in the air is traced on its own (3.18) and holds no map.
 - **Trace** (`rt/rt_light_shadow.hlsl`, render resolution, after the G-buffer, every lamp in one dispatch
   `da_rt_lamps_pass`): two bits a lamp in one `R32G32_UINT` texel (`$user$rt_lamps`) - the count of its rays that
   reached the pixel, the volume dividing by the rays (`da_lv_axes[0].w`) -, 30 MB at 2560x1440. A ray from every pixel
@@ -317,27 +318,38 @@ most of the time.)
 - **The bounced light is the direct light's** (`rt/rt_gi.hlsl`): a ray's hit sends back its albedo times the direct
   light on it - where the screen shows it, this frame's accumulator (every lamp with its shadow and projector, the sun
   with its cascades) and the G-buffer's albedo; off screen, the sun by its own shadow ray (cosine, LIGHT_MUL1, the
-  clouds' shadow, the crowns' card test) and the frame's lamps - plus the bounced light the world cache holds at the hit;
+  clouds' shadow, the crowns' card test) and the lamps round it - plus the bounced light the world cache holds at the hit;
   the two blend over the band at the screen's border, and the albedo is kept below 0.9 (through the cache every bounce
   feeds the next).
-- **Every lamp is a light the rays' hits take** (`da_rt_lamps_select`, both light packages of the frame merged): the
-  `kRtHitLights` (32) brightest lamps around the camera, shadowed or not, in the constants of the GI, the glossy and the
-  water reflections (`RtLights`, `rt_material.hlsli`). The GI's off-screen hit takes the lamps in one pass
-  (`gi_hit_lamps`: a lamp chosen by its share as a single-sample reservoir, its light over its share) and traces the
-  shadow ray only where the lamps bring at least 3 % of the sun's and the bounced light already at the hit; its triangle
-  is fetched once, a wall seen through its back is rejected by the interpolated normal before anything else is read, and
-  the hit's albedo is read only where the screen does not show the hit. The reflections sum the lamps' unshadowed light
-  (`rt_lamp_light`) and trace one shadow ray toward a lamp chosen by its share (`rf_hit_lamps`); the water's, which have
-  no temporal pass, trace the first four lamps each (`rf_hit_lamps_each`).
+- **Every lamp is a light the rays' hits take**, on the screen or behind the camera: an off-screen hit walks the lamps
+  that reach its cell of the world light grid (`LIGHT_VOLUMES.md`, section 8; its buffers are t14 and t15 of the GI, the
+  glossy and the water reflections, its levels in `RtLights`). `rf_hit_lamps` takes them in one pass: a lamp drawn by its
+  share of their unshadowed light (a single-sample reservoir), its light over its share, one shadow ray; the GI saves that
+  ray where the lamps bring less than 3 % of the sun's and the bounced light already at the hit. The water's reflections,
+  which have no temporal pass, trace the four strongest lamps each and take the rest unshadowed (`rf_hit_lamps_each`). In
+  the GI the hit's triangle is fetched once, a wall seen through its back is rejected by the interpolated normal before
+  anything else is read, and the hit's albedo is read only where the screen does not show the hit.
 - **The world cache of the traced light** (`rt/rt_cache.hlsli`, `rt/rt_gi_cache.hlsl`, 16 MB, every tier but Low): cells
   of 25 cm within 16 m of the camera, doubling with each doubling of the distance, by the axis the normal faces, two
-  cells a key; the GI temporal pass adds the settled world pixels' bounced light to their key's cell in integers (about 64
-  pixels a cell and a frame: near the camera a share of the pixels that see it), and the resolve blends the frame's mean
-  in, 15 % new a frame. A cell is one key's in a frame, taken by a compare-exchange, so two keys never mix and every pixel
-  of a key counts; a key keeps its cell while it is written, another takes only a free cell or one unwritten for 60
-  frames, and a cell unwritten for 300 is let go; a hit of the GI
-  and of the reflections adds the cell's light (further bounces, and the light behind the camera). Cleared when made,
-  for every new scene (`da_rt_scene_epoch`), after a pause of the GI and on a cut (`da_history_reset`).
+  cells a key. A cell holds the bounced light that arrives there; a hit of the GI and of the reflections adds it to what
+  lights the hit, and so the light bounces again.
+  - **What the screen shows** writes its settled light: the GI temporal pass adds the world pixels' bounced light (about 64
+    pixels a cell and a frame: near the camera a share of the pixels that see it), each as eight samples.
+  - **What it does not show** is written by the rays: of the traced pixels one in eight a frame, in turn, sends one ray more
+    from its last hit, cosine-weighted about the hit's normal and shaded like any other, and adds what it brings to the
+    hit's cell as one sample (a ray to the sky adds none: the stock ambient has the sky). The light behind the camera
+    and round the corner is what is there, not what was last looked at, and a turn of the head finds it settled. A hit the
+    screen shows costs no such ray.
+  - **The adding** is in integers. A cell is one key's in a frame, taken by a compare-exchange, so two keys never mix and every
+    sample of a key counts; a key keeps its cell while it is written, another takes only a free cell or one unwritten for
+    60 frames, and a cell unwritten for 300 is let go.
+  - **The resolve** takes the frame's mean in by its share of the samples: a running mean of 63 of them, of which a frame
+    replaces 15 % at most; a reader takes a cell of fewer than eight samples by their share of eight. A cell met by a ray now and then averages them over seconds; one the screen fills takes 90 % of
+    a change of light in 15 frames.
+  - Cleared when made, for every new scene (`da_rt_scene_epoch`), after a pause of the GI and on a cut
+    (`da_history_reset`).
+  - `python tools\qa\render\radiance_cache.py` plays the adding in random orders in a table too small for its keys (no key's
+    light in another's cell) and the resolve over single rays (their mean kept, ten times calmer).
 - **Every lamp casts a traced shadow** within `lamps_max` (3.12), the ones the stock lit unshadowed too.
 - **The first-person hands and what they hold** are in the traced light (`rt_hud_world`: the G-buffer's z through the
   HUD projection, `RtView.hud`): their GI, their glossy reflections (traced only, no screen march), their sun shadow and
@@ -387,6 +399,15 @@ cosine hemisphere's visibility after 8 visits of one ray: 0.086 for a pixel by i
 gave 0.087 and 0.020: the filters' small kernels average the lattice better, so there is no such texture. Every pass has a
 stream of its own (`RT_STREAM_*`), so two passes never trace one pattern.
 
+### 3.18 The lamps in the air
+
+While the traced shadows are live and the volumetric lights on, the lamps light the air by rays
+(`rt/rt_air_lamps.hlsl`, `da_rt_air_lamps_pass`, from `phase_froxel_apply` after the last lamp; `VOLUMETRIC_LIGHT.md`,
+section 4). For every froxel of the lamps' volume that takes a sample this frame - half of them in turn -: the cells of the
+world light grid (`LIGHT_VOLUMES.md`, section 8) its stretch of the view ray crosses, of their lamps the ones the camera sees
+light by, a sample inside the stretch each one lights, one lamp drawn by its share of the light, and one ray from its sample
+to it that stops short of the fixture as the surfaces' does (`da_rt_lamp_fixture`). The atlas batches leave the air alone then (`da_lv_draw` returns no lamps for it).
+
 ## 4. Integration points (`src/Layers/Vulkan`)
 
 | File | Part |
@@ -415,7 +436,7 @@ stream of its own (`RT_STREAM_*`), so two passes never trace one pattern.
 | Command | Type | Values | Notes |
 |---|---|---|---|
 | `r__rt_reflections` | integer 0/1 | default 0 | applied at `vid_restart` |
-| `r__rt_shadows` | integer 0/1 | default 0 | applied at `vid_restart`; the lamp shadows of 3.12 come with it |
+| `r__rt_shadows` | integer 0/1 | default 0 | applied at `vid_restart`; the lamp shadows of 3.12 and the lamps in the air (3.18) come with it |
 | `r__rtao` | integer 0/1 | default 0 | applied at `vid_restart` |
 | `r__rt_gi` | integer 0/1 | default 0 | applied at `vid_restart`, global illumination (3.11) |
 | `r__rt_quality` | token | `st_rt_low` 0, `st_rt_medium` 1, `st_rt_high` 2, `st_rt_ultra` 3; default medium | applied at `vid_restart` |

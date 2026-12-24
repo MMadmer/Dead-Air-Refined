@@ -168,7 +168,7 @@ bool ChimeraAttackState<Object>::select_target_for_move()
         {
             Fvector const self2behind = behind_point - self_pos;
             bool left_side = self2enemy.x * self2behind.z - self2enemy.z * self2behind.x > 0.f;
-            if (!(rand() % 2))
+            if (Random.randI(2))
             {
                 left_side ^= true;
             }
@@ -252,10 +252,7 @@ bool ChimeraAttackState<Object>::select_target_for_jump(enum_action const action
     m_attack_jump = false;
 
     VERIFY(self2enemy_mag < m_min_run_distance);
-    // A radius of 3 or less made this rand() % 0 - a hardware fault, and the radius is config.
-    float const radius_span_f = get_attack_radius() - 3.f;
-    u32 const radius_span = radius_span_f >= 1.f ? u32(radius_span_f) : 1;
-    float const attack_radius = 3 + float(rand() % radius_span);
+    float const attack_radius = 3 + float(Random.randI(s32(get_attack_radius() - 3.f)));
 
     Fvector const enemy_dir = normalize(enemy->Direction());
     Fvector const behind_point = enemy_pos - (enemy_dir * attack_radius);
@@ -271,7 +268,7 @@ bool ChimeraAttackState<Object>::select_target_for_jump(enum_action const action
     {
         if (!(index % 2))
         {
-            left_side_first = !(rand() % 2);
+            left_side_first = Random.randI(2);
         }
 
         bool const left_side = (!(index % 2)) ^ left_side_first;

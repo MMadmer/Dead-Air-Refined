@@ -18,24 +18,12 @@ return function()
         flush1()
     end
 
-    storage.CALifeStorageManager_capture_prepare_begin = function(fname)
-        marker("QA_SERIALIZER_COMPAT_ENCODE_BEGIN", normalize_save_name(fname))
-        return true
-    end
-    storage.CALifeStorageManager_capture_prepare_step = function(item_budget)
-        return true
-    end
-    storage.CALifeStorageManager_capture_encode_begin = nil
-    storage.CALifeStorageManager_capture_encode_step = nil
-    storage.CALifeStorageManager_capture_encode_result = nil
-    storage.CALifeStorageManager_capture_encode_size = nil
-    storage.CALifeStorageManager_capture_encode = function()
+    storage.CALifeStorageManager_capture_save = function(fname)
         encode_called = true
+        marker("QA_SERIALIZER_COMPAT_ENCODE_BEGIN", normalize_save_name(fname))
         marker("QA_SERIALIZER_COMPAT_ENCODE_FALSE")
         return false
     end
-    storage.CALifeStorageManager_capture_prepare = nil
-    storage.CALifeStorageManager_capture_save = nil
     storage.CALifeStorageManager_before_save = function(fname)
         marker("QA_SERIALIZER_COMPAT_ERROR", "unexpected_legacy_fallback=" .. normalize_save_name(fname))
         unexpected_callback = true

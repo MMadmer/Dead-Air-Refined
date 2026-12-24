@@ -12,6 +12,7 @@
 // journal of another build of the layer, damaged or foreign, builds nothing. A pipeline the prewarm built enters the
 // journal's ageing only when a context draws with it (PipelineCache::Graphics).
 #include "vk_layer.h"
+#include "xrCore/Platform/File.h"
 
 #include <algorithm>
 #include <chrono>
@@ -202,23 +203,6 @@ bool ReadBytes(const std::wstring& path, std::vector<u8>& out)
     }
     std::fclose(file);
     return ok;
-}
-
-// Aside and renamed over the old one: a crash never leaves a torn journal.
-bool WriteBytes(const std::wstring& path, const std::vector<u8>& data)
-{
-    const std::wstring temp = path + L".tmp";
-    FILE* file = nullptr;
-    if (_wfopen_s(&file, temp.c_str(), L"wb") || !file)
-        return false;
-    const bool ok = std::fwrite(data.data(), 1, data.size(), file) == data.size();
-    std::fclose(file);
-    if (!ok || !MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
-    {
-        DeleteFileW(temp.c_str());
-        return false;
-    }
-    return true;
 }
 
 struct Reader
@@ -545,9 +529,9 @@ void PipelineCache::SaveJournal()
             j->dirty = false;
             data = Serialize(j->entries, j->generation);
         }
-        if (!WriteBytes(j->path, data))
+        if (const std::error_code error = Platform::replace_file(std::filesystem::path(j->path), Platform::bytes_of(data), false))
         {
-            Log("~ pipeline journal could not be written (error %lu)", GetLastError());
+            Log("~ pipeline journal could not be written (error %d)", error.value());
             std::lock_guard lock(j->lock);
             j->dirty = true;
         }

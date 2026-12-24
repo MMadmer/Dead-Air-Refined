@@ -175,8 +175,8 @@ const xr_vector<MemorySpace::CHitObject>* script_hit_objects(CCustomMonster& mon
 const xr_vector<MemorySpace::CNotYetVisibleObject>* script_not_yet_visible_objects(CCustomMonster& monster);
 
 // .scov chunk AIK1 (da_ai_know_save.cpp)
-void save_begin(ChunkCapture& state);
-bool save_continue(ChunkCapture& state, float budget_ms);
+// Nothing to keep leaves it empty; false when there is more than a chunk may hold.
+[[nodiscard]] bool save(xr_vector<u8>& payload);
 bool stage(const xr_vector<u8>& payload);
 void clear_staged();
 void forget_saved(u16 object_id);

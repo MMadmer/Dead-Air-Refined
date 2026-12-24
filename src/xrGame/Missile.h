@@ -28,6 +28,8 @@ public:
     virtual void Load(LPCSTR section);
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Destroy();
+    virtual void net_Relcase(IGameObject* O);
+    bool hears_farewells() override { return true; }
 
     virtual void UpdateCL();
     virtual void shedule_Update(u32 dt);
@@ -47,7 +49,6 @@ public:
 
     virtual void State(u32 state, u32 oldState);
     virtual void OnStateSwitch(u32 S, u32 oldState);
-    virtual bool GetBriefInfo(II_BriefInfo& info);
 
 protected:
     virtual void UpdateFireDependencies_internal();
@@ -57,9 +58,6 @@ protected:
 
     virtual void OnActiveItem();
     virtual void OnHiddenItem();
-
-    //для сети
-    virtual void net_Relcase(IGameObject* O);
 
 protected:
     //время нахождения в текущем состоянии

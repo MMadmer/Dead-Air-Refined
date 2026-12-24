@@ -76,7 +76,7 @@ void CEnvironment::QaRainReport() const
 {
     if (eff_Rain)
         eff_Rain->QaReport();
-    // The sheet's wind (dxRainRender.cpp) and what the footprints and the shots' wakes would add to it.
+    // The sheet's wind (da_rain_sheet.cpp) and what the footprints and the shots' wakes would add to it.
     const Fvector& eye = Device.vCameraPosition;
     const Fvector sheet = wind.State().At(eye, 6.f, false), all = wind.State().At(eye, 6.f);
     Msg("[qa] rain wind at the eye %.2f %.2f m/s, with the footprints and the shots %.2f %.2f", sheet.x, sheet.z, all.x, all.z);
@@ -150,6 +150,9 @@ void CEnvironment::Publish()
     next.wind = wind.State();
     next.water = water.State();
     next.precipitation = da_precip();
+    if (g_pWorld)
+        openness.Follow(g_pWorld->Terrain);
+    next.openness = openness.State();
     next.visor = visor;
     env::publish();
 }
@@ -200,6 +203,5 @@ void CEnvironment::RenderLast()
 {
     if (!g_pWorld)
         return;
-    eff_Rain->Render();
     eff_Thunderbolt->Render();
 }

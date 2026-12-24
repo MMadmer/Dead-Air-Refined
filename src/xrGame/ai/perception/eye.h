@@ -5,7 +5,7 @@
 // and the owner reads what was found in its next update on the thread of the game.
 #pragma once
 
-#include "xrEngine/pure_relcase.h"
+#include "xrEngine/ObjectRef.h"
 #include "xrCore/xrCore.h"
 #include "xrCommon/xr_vector.h"
 
@@ -48,9 +48,8 @@ public:
     [[nodiscard]] virtual const IGameObject* eye_keeps_on() { return nullptr; }
 };
 
-class Eye final : private pure_relcase
+class Eye final
 {
-    friend class pure_relcase;
     friend class Sight;
 
 public:
@@ -66,7 +65,7 @@ public:
 
     struct Target
     {
-        IGameObject* object;
+        ObjectRef<IGameObject> object; // empty once it is gone; the next look takes the target out
         u16 id;
         u16 bone; // the looked at one; no_bone: a point of the box around the object
         bool aimed; // the point is of this body
@@ -78,7 +77,7 @@ public:
     };
 
     Eye(IGameObject* owner, Watcher& watcher);
-    ~Eye() override;
+    ~Eye();
     Eye(const Eye&) = delete;
     Eye& operator=(const Eye&) = delete;
 
@@ -94,7 +93,7 @@ public:
     [[nodiscard]] float share(const IGameObject* object) const;
 
     // The kin the last look met. Whoever has learnt from them takes them out.
-    xr_vector<IGameObject*>& kin() { return m_kin; }
+    xr_vector<ObjectRef<IGameObject>>& kin() { return m_kin; }
 
 private:
     IGameObject* const m_owner;
@@ -102,13 +101,12 @@ private:
     Sight* m_asked{}; // waits there
 
     xr_vector<Target> m_targets;
-    xr_vector<IGameObject*> m_met; // by the last look
-    xr_vector<IGameObject*> m_kin;
+    xr_vector<ObjectRef<IGameObject>> m_met; // by the last look, in the order of the numbers
+    xr_vector<ObjectRef<IGameObject>> m_kin;
 
     u32 m_turn{}; // of the rays, for the random sequence
     bool m_rays_next{};
 
     void take_met();
-    void forget(IGameObject* object);
 };
 } // namespace Perception

@@ -33,7 +33,6 @@
 #include "seniority_hierarchy_holder.h"
 #include "space_restrictor.h"
 #include "client_spawn_manager.h"
-#include "autosave_manager.h"
 #include "ClimableObject.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "mt_config.h"
@@ -47,7 +46,6 @@
 #include "Actor.h"
 #include "player_hud.h"
 #include "ui/UIGameTutorial.h"
-#include "CustomDetector.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/console_vars.h"
@@ -78,7 +76,6 @@ CLevel::CLevel()
     m_level_sound_manager = xr_new<CLevelSoundManager>();
     m_space_restriction_manager = xr_new<CSpaceRestrictionManager>();
     m_client_spawn_manager = xr_new<CClientSpawnManager>();
-    m_autosave_manager = xr_new<CAutosaveManager>();
 #ifdef DEBUG
     m_debug_renderer = xr_new<CDebugRenderer>();
     levelGraphDebugRender = xr_new<LevelGraphDebugRender>();
@@ -99,8 +96,6 @@ CLevel::~CLevel()
     GamepadFeel::Rest();
     xr_delete(g_player_hud);
     xr_delete(pHUD);
-    delete_data(hud_zones_list);
-    hud_zones_list = nullptr;
     Msg("- Destroying level");
     Engine.Event.Handler_Detach(eEntitySpawn, this);
     Engine.Event.Handler_Detach(eDemoPlay, this);
@@ -127,7 +122,6 @@ CLevel::~CLevel()
     xr_delete(m_space_restriction_manager);
     xr_delete(m_seniority_hierarchy_holder);
     xr_delete(m_client_spawn_manager);
-    xr_delete(m_autosave_manager);
 #ifdef DEBUG
     xr_delete(levelGraphDebugRender);
     xr_delete(m_debug_renderer);
@@ -155,6 +149,7 @@ CLevel::~CLevel()
     if (g_pGamePersistent)
     {
         g_pGamePersistent->Environment().water.Reset();
+        g_pGamePersistent->Environment().openness.Reset();
         g_pGamePersistent->Environment().Publish();
         da_snow_field_reset();
     }
@@ -526,28 +521,3 @@ void CLevel::OnAlifeSimulatorLoaded()
     GameTaskManager().ResetStorage();
 }
 
-CZoneList* CLevel::create_hud_zones_list()
-{
-    hud_zones_list = xr_new<CZoneList>();
-    hud_zones_list->clear();
-    return hud_zones_list;
-}
-
-bool CZoneList::feel_touch_contact(IGameObject* O)
-{
-    TypesMapIt it = m_TypesMap.find(O->cNameSect());
-    bool res = (it != m_TypesMap.end());
-    CCustomZone* pZone = smart_cast<CCustomZone*>(O);
-    if (pZone && !pZone->IsEnabled())
-    {
-        res = false;
-    }
-    return res;
-}
-
-CZoneList::CZoneList() {}
-CZoneList::~CZoneList()
-{
-    clear();
-    destroy();
-}
