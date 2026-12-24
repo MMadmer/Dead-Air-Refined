@@ -16,6 +16,7 @@
 #include "light_fixture.h"
 #include "movers.h"
 #include "mt_config.h"
+#include "player_hud.h"
 #include "surface_fx.h"
 
 #include "ai/perception/transparency.h"
@@ -77,6 +78,12 @@ void run_game_interface()
         HUD().UpdateGameUI();
 }
 
+void run_hands()
+{
+    if (g_player_hud)
+        g_player_hud->pose();
+}
+
 void run_sight()
 {
     if (!g_pGameLevel)
@@ -126,6 +133,8 @@ constexpr System game_systems[]{
     {"main menu", Phase::Interface, &run_main_menu, Data::Clock | Data::Devices, rules | Data::View | Data::Picture},
     {"game interface", Phase::Interface, &run_game_interface, Data::Clock | Data::Devices, rules},
     {"windows", Phase::Interface, [] { windows.Process(); }, Data::Clock | Data::Devices, rules},
+
+    {"hands", Phase::Pose, &run_hands, Data::Clock | Data::Objects | Data::View, Data::Carried | Data::Poses},
 
     {"sight", Phase::Beside, &run_sight, Data::Clock | Data::Weather | Data::Objects | Data::Poses, Data::Minds},
     {"creatures", Phase::Beside, [] { creatures.run(); }, Data::Clock | Data::Objects | Data::Poses,

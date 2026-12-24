@@ -148,3 +148,44 @@ TEST(layers, a_motion_weighs_a_layer)
     const Fmatrix half = Fmatrix().rotateY(0.5f), is = place_of(stack, 6);
     CHECK(is.i.distance_to(half.i) < 3e-3f && is.k.distance_to(half.k) < 3e-3f);
 }
+
+// The number a pose is known by changes with everything the layers do to it, and with nothing else.
+TEST(layers, tell_what_they_do_to_a_pose)
+{
+    poses::LayerStack stack;
+    const auto told = [&stack] {
+        poses::PoseStamp stamp;
+        stack.tell(stamp);
+        return stamp.value();
+    };
+    const u64 none = told();
+    CHECK(none && none == told());
+    const BlendRef turned = motion(0.f, 1.f), another = motion(0.f, 1.f);
+    poses::LayerId id = stack.add({.bone = 2, .kind = poses::LayerKind::MotionTurn, .motion = turned, .value = at_x(1.f)}, bones);
+    const u64 one = told();
+    CHECK(one != none && one == told());
+
+    stack.set(id, at_x(1.f));
+    CHECK(told() == one);
+    stack.set(id, at_x(1.0001f));
+    CHECK(told() != one);
+    stack.set(id, at_x(1.f));
+    stack.weigh(id, poses::LayerWeight::Constant, another);
+    CHECK(told() != one, "the layer turns another motion");
+    stack.weigh(id, poses::LayerWeight::RisesWithMotion, turned);
+    const u64 begun = told();
+    turned->timeCurrent = 0.5f;
+    CHECK(told() != begun, "the layer weighs more");
+    stack.remove(id);
+    CHECK(told() == none);
+
+    // A motion that takes the place of an ended one is another one.
+    poses::PoseStamp before, after;
+    before.add(another);
+    another.give_back();
+    const BlendRef next = motion(0.f, 1.f);
+    after.add(next);
+    CHECK(before.value() != after.value());
+    next.give_back();
+    turned.give_back();
+}

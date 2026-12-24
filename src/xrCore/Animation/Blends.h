@@ -4,6 +4,8 @@
 
 #include "xrCore/xrCore.h"
 
+#include <utility>
+
 class CBlend;
 
 // A motion that plays on a skeleton, as everyone holds it but for the time of one call. The skeleton ends its motions when
@@ -17,6 +19,8 @@ public:
     explicit operator bool() const { return get() != nullptr; }
     // Whether it is the same motion, be it over or not.
     bool operator==(const BlendRef&) const = default;
+    // The place it lives in and which of those that lived there it is: together never those of another motion.
+    std::pair<const void*, u32> number() const { return {m_slot, m_life}; }
 
     // For the skeleton that plays it: a motion yet to be told what it is, and the end of it for everyone.
     static BlendRef take();

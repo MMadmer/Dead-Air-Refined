@@ -33,6 +33,7 @@ target_sources_grouped(
     Animation/PoseLayers.h
     Animation/PosePhase.cpp
     Animation/PosePhase.h
+    Animation/PoseStamp.h
     Animation/PostProcess.cpp
     Animation/PostProcess.hpp
     Animation/SkeletonMotions.cpp

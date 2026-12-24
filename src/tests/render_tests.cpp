@@ -12,7 +12,7 @@
 #include "Layers/Vulkan/Core/descriptor_sets.h"
 #include "Layers/Vulkan/Core/memory_ranges.h"
 #include "Layers/Vulkan/Core/state_words.h"
-#include "Layers/Vulkan/Render/BoneSet.h"
+#include "xrCore/BoneSet.h"
 #include "Layers/Vulkan/Render/DrawRecord.h"
 #include "Layers/Vulkan/Render/LampSight.h"
 #include "Layers/Vulkan/Render/LeafGroup.h"

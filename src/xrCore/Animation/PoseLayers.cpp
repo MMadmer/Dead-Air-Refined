@@ -90,6 +90,19 @@ void LayerStack::clear()
     m_ids.clear();
 }
 
+void LayerStack::tell(PoseStamp& stamp) const
+{
+    for (const Layer& layer : m_layers)
+    {
+        stamp.add(layer.bone);
+        stamp.add(u8(layer.kind));
+        stamp.add(layer.share());
+        stamp.add(layer.value);
+        if (layer.kind == LayerKind::MotionTurn)
+            stamp.add(layer.motion);
+    }
+}
+
 void LayerStack::index()
 {
     size_t at = 0;

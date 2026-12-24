@@ -421,6 +421,9 @@ BlendRef CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bM
     blendFalloff = cut ? AnimationBlend::CutRate : AnimationBlend::ApplyMinimumTime(blendFalloff, effective_minimum_time);
 
     ScopeLock lock(&m_pose_lock);
+    // Nothing on the part hides the first moment of it.
+    if (!bMixing || std::ranges::none_of(m_cycles[part], [channel](const BlendRef& other) { return other->channel == channel; }))
+        CalculateBones_Invalidate();
     // Process old cycles and create _new_
     if (channel == 0)
     {
@@ -925,6 +928,36 @@ void CKinematicsAnimated::motion_places(const BoneSet& moved, const BoneSources&
         mix.carried = {};
         if (!asked.empty())
             poses::mix(mix, asked, places);
+    }
+}
+
+void CKinematicsAnimated::tell_motions(poses::PoseStamp& stamp) const
+{
+    for (const float share : m_channel_shares)
+        stamp.add(share);
+    for (u16 part = 0; part < MAX_PARTS; ++part)
+    {
+        if (const poses::GivingWay& pose = m_giving_way[part])
+        {
+            stamp.add(part);
+            stamp.add(pose.way());
+            stamp.add(pose.weight());
+        }
+    }
+    for (const Area& area : m_areas)
+    {
+        stamp.add(area.bones);
+        for (const BlendRef& motion : area.motions)
+        {
+            const poses::PlayedMotion plays = played(motion, 0.f);
+            const ClipSet::Moment moment = plays.clips->at(plays.clip, plays.seconds);
+            stamp.add(motion);
+            stamp.add(plays.weight);
+            stamp.add(moment.frame);
+            // A motion of one frame is the same at any moment.
+            if (moment.next != moment.frame)
+                stamp.add(moment.share);
+        }
     }
 }
 
