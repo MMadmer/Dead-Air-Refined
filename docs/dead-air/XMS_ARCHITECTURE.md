@@ -534,7 +534,10 @@ Four independent pieces:
 **Rendering** — done, `CRender::LoadOverlayVisuals/UnloadOverlayVisuals` (`r2_loader.cpp`), by the
 `Load3DFluid` precedent. The `m_overlay_visuals` registry holds {root, visual} pairs: `level_Unload`
 detaches the child before freeing, so the visual graph's destruction order does not matter. Overlays
-do **not** enter `Visuals` — there is one owner, and it is the registry.
+do **not** enter `Visuals` — there is one owner, and it is the registry. Before a visual is made it is
+checked the way a piece's is (8.3, "Its own tables"; `VisualCheck.h`), against the level's tables: it may
+bring its vertices and its parts, and every id and range it names besides has to be there. One that fails
+is left out with a `! XMS:` line.
 
 **Arbitrating the sector's `vis.box`**: child culling goes by the root's box
 (`r__dsgraph_build.cpp:608`), and the box grows only when the overlay actually sticks out of it

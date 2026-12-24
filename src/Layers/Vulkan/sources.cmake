@@ -302,6 +302,8 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/StaticScene.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/StaticScene.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/VertexCacheOrder.h"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/VisualCheck.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/VisualCheck.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/Skinning.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/stats_manager.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/tss_def.cpp"

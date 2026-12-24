@@ -39,6 +39,7 @@ namespace xray::render
 {
 class CRenderTarget;
 class dxRender_Visual;
+struct VisualTables;
 
 // TODO: move it into separate file.
 struct i_render_phase
@@ -381,7 +382,8 @@ private:
 
     void LoadOverlayVisuals();
     void UnloadOverlayVisuals();
-    bool AttachOverlayVisual(const XMS::Module& module, pcstr level_name, pcstr rel_file, int forced_sector);
+    bool AttachOverlayVisual(
+        const XMS::Module& module, pcstr level_name, pcstr rel_file, int forced_sector, const VisualTables& level);
     u32 HideOverlayGeometry(const Fbox& region, bool overlap, int forced_sector);
 
     // XMS visual overlays: module-supplied world-space .ogf parented to a sector root.
