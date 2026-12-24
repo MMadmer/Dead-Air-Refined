@@ -1,50 +1,75 @@
 #pragma once
 
-#include "ik/IKLimb.h"
-#include "pose_extrapolation.h"
-#include "ik_object_shift.h"
-class IKinematicsAnimated;
-class CGameObject;
-class CBlend;
-struct SIKCrlCalcData;
+#include "xrCore/Animation/Limbs.h"
 
+#include "ik_anim_state.h"
+#include "limb_ground.h"
+
+class CBlend;
+class CBoneData;
+class CGameObject;
+class IKinematics;
+
+// The legs of a creature on the ground: as many as its model names, along whatever its body calls up. What lies under
+// the feet is asked as the object is updated; the legs bend as the pose is made, by whoever makes it.
 class CIKLimbsController
 {
-private:
-    static const u16 max_size = 4;
-
 public:
-    CIKLimbsController();
     void Create(CGameObject* O);
     void Destroy(CGameObject* O);
 
-public:
     void PlayLegs(CBlend* b);
     void Update(bool collide_limbs);
-    float Shift() { return _object_shift.shift(); }
-private:
-    void Calculate();
-    void LimbCalculate(SCalculateData& cd);
-    void ShiftObject(const SCalculateData cd[max_size]);
-    float StaticObjectShift(const SCalculateData cd[max_size]);
-    float LegLengthShiftLimit(float current_shift, const SCalculateData cd[max_size]);
-    bool PredictObjectShift(const SCalculateData cd[max_size]);
-    void ObjectShift(float static_shift, const SCalculateData cd[max_size]);
-    void LimbUpdate(CIKLimb& L);
-    void LimbSetup();
 
 private:
+    enum part
+    {
+        part_thigh,
+        part_calf,
+        part_foot,
+        part_toe,
+        parts,
+    };
+
+    struct limb
+    {
+        u16 number; // of its marks in a motion
+        u16 bones[parts]; // without a toe of its own the foot stands for it
+        xr_vector<u16> carried[parts]; // the bones that go with each
+        limbs::Shape shape;
+        Fvector tip; // of the sole, in the space of the toe
+        Fvector heel, side; // and in the one of the foot
+
+        ik_anim_state marks;
+        // By the motions, in the space of the model.
+        Fmatrix ankle{Fidentity}, toe_bone{Fidentity};
+        limb_ground below, ahead;
+        limbs::Contact contact;
+        limbs::Foot foot;
+        // The next step.
+        bool lands;
+        float lands_in;
+        limbs::Span landing;
+        // How far the ground is over the one of the motion: here, and on the way through the air to the next step.
+        float ground_height, ground_within;
+        limbs::Drift rise;
+    };
+
+    bool find_limb(IKinematics& K, u16 number, limb& found) const;
+    void measure_sole(IKinematics& K, limb& leg, bool by_toe, Fvector normal, Fvector direction) const;
+    limbs::Footing footing(const limb& leg, const Fmatrix& ankle) const;
+    void look_at_ground(IKinematics& K, limb& leg, const Fvector& up);
+    bool seen_lately() const;
+    void Calculate(IKinematics& K);
+
     static void IKVisualCallback(IKinematics* K);
 
-private:
-    CBlend* m_legs_blend;
-    CGameObject* m_object;
-    xr_vector<CIKLimb> _bone_chains;
-    object_shift _object_shift;
-    extrapolation::points _pose_extrapolation;
-
-#ifdef DEBUG
-    LPCSTR anim_name;
-    LPCSTR anim_set_name;
-#endif
+    CGameObject* m_object{};
+    CBlend* m_legs_blend{};
+    xr_vector<limb> m_limbs;
+    xr_vector<limbs::Span> m_spans;
+    xr_vector<Fmatrix> m_goals;
+    limbs::Course m_course;
+    limbs::Drift m_body; // how far along its up the body is moved
+    float m_posed_at{-FLT_MAX};
 };

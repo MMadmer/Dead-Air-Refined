@@ -285,7 +285,7 @@ void CKinematics::ClearLayers()
 }
 
 void CKinematics::BuildBoneMatrix(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 channel_mask,
-    std::span<const poses::Layer> /*layers*/)
+    std::span<const poses::Layer> /*layers*/, float /*ahead*/)
 {
     bi.mTransform.mul_43(*parent, bd->bind_transform);
     CalculateBonesAdditionalTransforms(bd, bi, parent, channel_mask); //--#SM+#--
@@ -332,7 +332,7 @@ void CKinematics::place_bone(
         const std::span<const poses::Layer> layers = sources.bare ? sources.over : m_layers.of(id);
         if (!poses::cover(layers, id))
         {
-            BuildBoneMatrix(&data, bone, &parent, sources.channels, layers);
+            BuildBoneMatrix(&data, bone, &parent, sources.channels, layers, sources.ahead);
             R_ASSERT2(_valid(bone.mTransform), "anim kils bone matrix");
         }
         poses::apply(layers, id, parent, bone.mTransform);
@@ -349,13 +349,13 @@ void CKinematics::place_bone(
 }
 
 void CKinematics::Bone_GetAnimPos(
-    Fmatrix& pos, u16 id, u8 mask_channel, bool bare, std::span<const poses::Layer> over)
+    Fmatrix& pos, u16 id, u8 mask_channel, bool bare, std::span<const poses::Layer> over, float ahead)
 {
     R_ASSERT(id < LL_BoneCount());
     // Sight asks this from a worker while the picture poses the same skeleton.
     ScopeLock lock(&m_pose_lock);
     CBoneInstance bone = LL_GetBoneInstance(id);
-    place_chain(LL_GetData(id), bone, {mask_channel, bare, over});
+    place_chain(LL_GetData(id), bone, {mask_channel, bare, over, ahead});
     pos.set(bone.mTransform);
 }
 

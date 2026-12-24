@@ -33,10 +33,10 @@ public:
 
 public:
     virtual void Bone_Calculate(CBoneData* bd, Fmatrix* parent) = 0;
-    // The place the motions of these channels give the bone now. What stands over them counts too: all that is declared,
-    // or, on the bare motions, these layers alone.
-    virtual void Bone_GetAnimPos(
-        Fmatrix& pos, u16 id, u8 channel_mask, bool bare, std::span<const poses::Layer> over = {}) = 0;
+    // The place the motions of these channels give the bone now, or will give it so many seconds ahead if they go on as
+    // they do. What stands over them counts too: all that is declared, or, on the bare motions, these layers alone.
+    virtual void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool bare,
+        std::span<const poses::Layer> over = {}, float ahead = 0.f) = 0;
 
     virtual bool PickBone(const Fmatrix& parent_xform, pick_result& r, float dist, const Fvector& start,
         const Fvector& dir, u16 bone_id) = 0;

@@ -56,11 +56,12 @@ private:
 public:
     // Calculation
 private:
-    void LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys) override;
+    void LL_BuldBoneMatrixDequatize(
+        const CBoneData* bd, u8 channel_mask, SKeyTable& keys, float ahead = 0.f) override;
     void LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* parent, const SKeyTable& keys) override;
     void BuildBoneMatrix(
         const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel,
-        std::span<const poses::Layer> layers) override;
+        std::span<const poses::Layer> layers, float ahead) override;
 
 public:
     void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) override; //--#SM+#--

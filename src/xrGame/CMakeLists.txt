@@ -513,24 +513,8 @@ target_sources(xrGame PRIVATE
     id_generator.h
     ik_anim_state.cpp
     ik_anim_state.h
-    ik_calculate_data.cpp
-    ik_calculate_data.h
-    ik_calculate_state.h
-    ik_collide_data.h
-    ik_dbg_matrix.cpp
-    ik_dbg_matrix.h
-    ik_foot_collider.cpp
-    ik_foot_collider.h
-    IKFoot.cpp
-    IKFoot.h
-    IKFoot_inl.h
     IKLimbsController.cpp
     IKLimbsController.h
-    ik_limb_state.cpp
-    ik_limb_state.h
-    ik_limb_state_predict.h
-    ik_object_shift.cpp
-    ik_object_shift.h
     imotion_position.cpp
     imotion_position.h
     imotion_velocity.cpp
@@ -618,6 +602,8 @@ target_sources(xrGame PRIVATE
     level_sounds.cpp
     level_sounds.h
     Level_start.cpp
+    limb_ground.cpp
+    limb_ground.h
     location_manager.cpp
     location_manager.h
     location_manager_inline.h
@@ -780,8 +766,6 @@ target_sources(xrGame PRIVATE
     player_hud.h
     player_hud_tune.cpp
     player_hud_tune.h
-    pose_extrapolation.cpp
-    pose_extrapolation.h
     poses_blending.cpp
     poses_blending.h
     PostprocessAnimator.cpp
@@ -1880,24 +1864,6 @@ target_sources(xrGame PRIVATE
     ai/trader/ai_trader_script.cpp
     ai/trader/trader_animation.cpp
     ai/trader/trader_animation.h
-    ik/aint.cxx
-    ik/aint.h
-    ik/Dof7control.cpp
-    ik/Dof7control.h
-    ik/eqn.cxx
-    ik/eqn.h
-    ik/eulersolver.cxx
-    ik/eulersolver.h
-    ik/IKLimb.cpp
-    ik/IKLimb.h
-    ik/jtlimits.cxx
-    ik/jtlimits.h
-    ik/limb.cxx
-    ik/limb.h
-    ik/math3d.cpp
-    ik/math3d.h
-    ik/mathTrig.cpp
-    ik/mathTrig.h
     ui/ArtefactDetectorUI.cpp
     ui/ArtefactDetectorUI.h
     ui/FactionState.cpp

@@ -159,9 +159,9 @@ static bool get_animation_root_position(Fmatrix& pos, IKinematics* K, IKinematic
         return false;
     }
 
-    float sv_amount = control_blend->blendAmount;
-    control_blend->blendAmount = 1.f;
+    // A motion that is alone is taken whole.
     keys.blends[0][0] = control_blend;
+    keys.amounts[0][0] = 1.f;
     keys.chanel_blend_conts[0] = 1;
     keys.keys[0][0] = *key;
 
@@ -172,7 +172,6 @@ static bool get_animation_root_position(Fmatrix& pos, IKinematics* K, IKinematic
 
     KA->LL_BoneMatrixBuild(BI, &Fidentity, keys);
     pos.set(BI.mTransform);
-    control_blend->blendAmount = sv_amount;
     return true;
 }
 bool animation_movement_controller::animation_root_position(Fmatrix& pos)

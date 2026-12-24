@@ -111,11 +111,11 @@ public:
     BOOL dbg_single_use_marker;
 #endif
     void Bone_Calculate(CBoneData* bd, Fmatrix* parent) override;
-    void Bone_GetAnimPos(
-        Fmatrix& pos, u16 id, u8 channel_mask, bool bare, std::span<const poses::Layer> over = {}) override;
+    void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool bare, std::span<const poses::Layer> over = {},
+        float ahead = 0.f) override;
 
     virtual void BuildBoneMatrix(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel,
-        std::span<const poses::Layer> layers);
+        std::span<const poses::Layer> layers, float ahead);
     virtual void OnCalculateBones() {}
 
     virtual void CalculateBonesAdditionalTransforms(
@@ -177,12 +177,13 @@ protected:
 
 private:
     // What a bone is made of: the motions of these channels and what is declared over them, or the bare motions under a
-    // list of layers.
+    // list of layers. The motions are taken so many seconds ahead of where they are.
     struct BoneSources
     {
         u8 channels{u8(-1)};
         bool bare{};
         std::span<const poses::Layer> over;
+        float ahead{};
     };
 
     bool pose_is_current() const;

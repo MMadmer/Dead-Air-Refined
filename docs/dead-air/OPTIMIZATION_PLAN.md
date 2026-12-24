@@ -202,9 +202,10 @@ oracle, fire and wind probes, foot IK, the character controller.
 
 ## Stage 6 - foot IK
 
-4792 lines, 100% untouched, per visible NPC per frame. `IKLimb.cpp` (1262),
-`math3d.cpp` (1017), `Dof7control.cpp` (725). The existing `ph_ik_dist` gate
-skips the work at range; this stage makes the work itself cheaper.
+Done: the 4792 lines of `xrGame/ik` are replaced by a solver in closed form
+(`xrCore/Animation/Limbs.h`). What is left of its cost is the rays under the
+feet, three for a foot and three for its next step, asked anew only when the
+foot has moved; the `ph_ik_dist` gate skips them at range.
 
 ## Explicitly not targets
 
@@ -629,9 +630,9 @@ GPU as the limit that shows as waiting, not as frames: 48.7 FPS without these th
   runs Lua on a worker in that same window.
 - *The vegetation's lamp shadows* (`da_veg_lights_prepare`, 0.15 ms). Measured through the same sinks as the frame walk
   they took the game thread 0.3 ms: a few lamps do not pay for the sinks and the merge.
-- *The foot probes of the NPCs' IK* (`CIKLimb::Update`, 0.2 ms). Their result is read as the pose is made, during the
-  render, so a worker would either race them or plant the feet a frame late, and it would call `PickBone` beside bones
-  being calculated.
+- *The foot probes of the NPCs' IK* (`CIKLimbsController::Update`). Their result is read as the pose is made, during
+  the render, so a worker would either race them or plant the feet a frame late, and it would call `PickBone` beside
+  bones being calculated.
 - *The bones' global lock* and *`Feel::Touch`.* The lock also serializes the physics callbacks; the touch callbacks go
   into game logic and scripts.
 - *A render thread overlapping the next simulation.* It would draw objects scripts are free to delete.

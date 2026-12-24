@@ -3723,6 +3723,33 @@ hands stay empty the one thing nobody could see was WHICH gate was holding; now 
 never starts one, and asserts that everything comes back.
 
 
+## Legs on the ground
+
+A creature whose model says `[ik]` in its user data puts its feet on what is under them: any number of limbs, along
+whatever the creature calls up. A stalker and the actor do it with their two legs and need no section.
+
+```ini
+[ik]
+num_limbs = 4
+
+[ik_limb0]
+bones = bip01_l_thigh, bip01_l_calf, bip01_l_foot, bip01_l_toe0
+foot_normal = 1, 0, 0
+foot_direction = 0, 0, 1
+align_toe = off
+```
+
+- `bones` - the hip, the knee, the ankle and the toe. A model without the toe's bone leaves the last name out, and the
+  ankle's bone stands for it. How far the knee bends is told by the limits of its joint.
+- `foot_normal` leads out of the sole, `foot_direction` to the toe, in the axes of the ankle's bone, or of the toe's
+  with `align_toe = on`. The values above are the defaults.
+- A limb whose bones the model has not is left out, and the log says so.
+
+When a foot stands is the motion's to say: a motion with step marks has one list of intervals per limb, in the order of
+the sections. While an interval runs, the foot stays where it came down and lies on the ground's slope (30 degrees at
+most); between them it goes to where the next one begins, and the body sinks or rises by up to half a metre for the
+feet to reach. A motion without marks is played as it is.
+
 ## A motion id belongs to a rig
 
 A player's crash report from 1.4.0 (access violation in `xrGame.dll`, `l01_escape`) ends on one

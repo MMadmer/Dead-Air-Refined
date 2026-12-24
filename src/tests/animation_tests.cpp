@@ -617,6 +617,38 @@ TEST(animation, layers_stand_over_the_motions)
     check_places(places(model), posed.bare, "nothing declared");
 }
 
+// A question about the pose to come is answered as the pose comes, and changes nothing of the one there is.
+TEST(animation, a_pose_is_known_ahead)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    // In the middle of the way from one motion to another.
+    model.PlayCycle(pick(posed.model.motions(false), 5)[3].second, TRUE);
+    step_frame();
+    model.UpdateTracks();
+    const std::vector<Fmatrix> now = places(model);
+    std::vector<Fmatrix> ahead(4);
+    const u16 bones[] = {model.LL_GetBoneRoot(), posed.spine, posed.head, model.LL_BoneID("bip01_l_foot")};
+    constexpr int frames = 12;
+    const float seconds = float(frames) * Device.fTimeDelta;
+    for (int i = 0; i < 4; ++i)
+        model.Bone_GetAnimPos(ahead[i], bones[i], u8(-1), false, {}, seconds);
+    check_places(places(model), now, "a question");
+    for (int frame = 0; frame < frames; ++frame)
+    {
+        step_frame();
+        model.UpdateTracks();
+    }
+    const std::vector<Fmatrix> then = places(model);
+    for (int i = 0; i < 4; ++i)
+        CHECK(apart(ahead[i], then[bones[i]]) < 1e-3f, "joint %u is %g away in %g s", bones[i], apart(ahead[i], then[bones[i]]), seconds);
+}
+
 // The body of a bone takes it from the motions by a share, and first hears where they have it.
 TEST(animation, a_body_moves_its_bone)
 {

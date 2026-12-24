@@ -150,7 +150,13 @@ parent, then a turn about the axes of the model, then one about the bone's own, 
 follows a motion. Who declares a layer (`IKinematics::AddLayer`) renews its value when that changes, on the primary
 thread; the pose reads values alone, so it is made by a job and any number of times alike. The body of the physics comes
 last: `CBoneInstance::link_body` says whether the bone carries the body or the body moves the bone. A question about a
-pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers and touches nothing.
+pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers, or asks for a moment to come, and touches
+nothing.
+
+**A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
+solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
+floor, a slope or a wall. What lies under the feet is asked once a frame on the primary thread and becomes a contact, a
+point and a normal; the pose is made from the contacts alone. A new creature brings contacts, not a solver.
 
 ## 6. Data
 
