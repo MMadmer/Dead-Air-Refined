@@ -55,10 +55,7 @@ void SArtefactActivation::Start()
 
     m_af->processing_activate();
 
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GE_OWNERSHIP_REJECT, m_af->H_Parent()->ID());
-    P.w_u16(m_af->ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GE_OWNERSHIP_REJECT, m_af->H_Parent()->ID(), GameEvent::Release{ m_af->ID() } });
     m_light->set_active(true);
     ChangeEffects();
     m_in_process = true;

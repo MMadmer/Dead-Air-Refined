@@ -5,12 +5,10 @@
 
 // The exact cut of a level's static triangles by a region of overlay.cut
 // (docs/dead-air/XMS_ARCHITECTURE.md 8.4). Pure and free of the engine's types on purpose: the
-// collision and the visuals call the same function, the authoring tool implements the same
-// algorithm for its preview, and tools/qa/cuts checks it without the game.
+// collision and the visuals call the same function, and an authoring tool implements the same
+// algorithm for its preview.
 
-#ifndef XMS_CUT_STANDALONE
 #include "xrCore/xrCore.h"
-#endif
 
 namespace XMS::Cut
 {

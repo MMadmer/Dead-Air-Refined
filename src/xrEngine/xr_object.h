@@ -134,7 +134,6 @@ public:
     virtual const Fvector& Position() const = 0;
     virtual float Radius() const = 0;
     virtual const Fbox& BoundingBox() const = 0;
-    virtual IRender_Sector::sector_id_t Sector() = 0;
     virtual IRender_ObjectSpecific* ROS() = 0;
     // Accessors and converters
     virtual IRenderVisual* Visual() const = 0;
@@ -172,7 +171,8 @@ public:
     virtual void ForceTransform(const Fmatrix& m) = 0;
     virtual void ForceTransformAndDirection(const Fmatrix& m) = 0;
     // HUD
-    virtual void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) = 0;
+    // The eyes are its own: adds the hands it sees and what they hold.
+    virtual void OnHUDDraw(SceneParts& hands) = 0;
     virtual void OnRenderHUD(IGameObject* pCurViewEntity) = 0; //--#SM+#--
     virtual void OnOwnedCameraMove(CCameraBase* pCam, float fOldYaw, float fOldPitch) = 0; //--#SM+#--
     // Active/non active
@@ -183,8 +183,6 @@ public:
     virtual void On_SetEntity() = 0;
     virtual void On_LostEntity() = 0;
     virtual bool register_schedule() const = 0;
-    virtual Fvector get_new_local_point_on_mesh(u16& boneId) const = 0;
-    virtual Fvector get_last_local_point_on_mesh(const Fvector& lastPoint, u16 boneId) const = 0;
     // CGameObject
     // functions used for avoiding most of the smart_cast
     virtual CAttachmentOwner* cast_attachment_owner() = 0;
@@ -209,9 +207,6 @@ public:
     virtual CBaseMonster* cast_base_monster() = 0;
     virtual CShellLauncher* cast_shell_launcher() = 0; //--#SM+#--
     virtual bool feel_touch_on_contact(IGameObject* obj) = 0;
-    // Utilities
-    // XXX: move out
-    // static void u_EventGen(NET_Packet& P, u32 type, u32 dest);
     // Methods
     // object serialization
     virtual void net_Save(NET_Packet& packet) = 0;
@@ -228,7 +223,6 @@ public:
     virtual bool hears_farewells() = 0;
     virtual void save(NET_Packet& packet) = 0;
     virtual void load(IReader& reader) = 0;
-    virtual void OnEvent(NET_Packet& packet, u16 type) = 0;
     virtual void Hit(SHit* hit) = 0;
     virtual bool BonePassBullet(int boneId) = 0;
     // игровое имя объекта
@@ -280,7 +274,9 @@ public:
     virtual bool natural_detector() const = 0;
     virtual bool use_center_to_aim() const = 0;
     virtual void MoveTo(const Fvector& pos) = 0;
-    virtual CScriptCallbackExVoid& callback(GameObject::ECallbackType type) const = 0;
+    // What a script set for it, or a callback that calls nobody.
+    virtual const CScriptCallbackExVoid& callback(GameObject::ECallbackType type) const = 0;
+    virtual CScriptCallbackExVoid& callback_slot(GameObject::ECallbackType type) = 0;
     virtual pcstr visual_name(CSE_Abstract* entity) = 0;
     virtual void On_B_NotCurrentEntity() = 0;
     virtual bool is_ai_obstacle() const = 0;

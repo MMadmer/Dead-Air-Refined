@@ -29,7 +29,8 @@ void key_binding_registrator::script_register(lua_State* luaState)
                 value("ui",                         int(EKeyContext::UI)),
                 value("pda",                        int(EKeyContext::PDA)),
                 value("talk",                       int(EKeyContext::Talk)),
-                value("aim",                        int(EKeyContext::Aim))
+                value("aim",                        int(EKeyContext::Aim)),
+                value("vehicle",                    int(EKeyContext::Vehicle))
             ],
 
         class_<EnumGameActions>("key_bindings")
@@ -228,7 +229,14 @@ void key_binding_registrator::script_register(lua_State* luaState)
                 value("kAIM_ZOOM_OUT",              int(kAIM_ZOOM_OUT)),
                 value("kAIM_FIREMODE",              int(kAIM_FIREMODE)),
                 value("kAIM_WPN_FUNC",              int(kAIM_WPN_FUNC)),
-                value("kAIM_WPN_NEXT",              int(kAIM_WPN_NEXT))
+                value("kAIM_WPN_NEXT",              int(kAIM_WPN_NEXT)),
+
+                value("kVEHICLE_THROTTLE",          int(kVEHICLE_THROTTLE)),
+                value("kVEHICLE_BRAKE",             int(kVEHICLE_BRAKE)),
+                value("kVEHICLE_GEAR_UP",           int(kVEHICLE_GEAR_UP)),
+                value("kVEHICLE_GEAR_DOWN",         int(kVEHICLE_GEAR_DOWN)),
+                value("kVEHICLE_ENGINE",            int(kVEHICLE_ENGINE)),
+                value("kVEHICLE_CAMERA",            int(kVEHICLE_CAMERA))
             ],
 
         class_<KeyBindingRegistrator>("DIK_keys")

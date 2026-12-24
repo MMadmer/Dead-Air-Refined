@@ -169,7 +169,7 @@ gvk::ShaderResourceView* da_light_grid_cells()
     return g_light_grid.cells_named ? g_light_grid.cells_named->get_SRView() : nullptr;
 }
 
-void da_light_grid_build(CBackend& cmd_list, std::initializer_list<const light_Package*> seen)
+void da_light_grid_build(CBackend& cmd_list, const light_Package& seen)
 {
     LightGrid& g = g_light_grid;
     if (!g_pGamePersistent || !grid_ready(g))
@@ -178,16 +178,10 @@ void da_light_grid_build(CBackend& cmd_list, std::initializer_list<const light_P
     // The lamps the main view lights; a point lamp's faces stand for it.
     static xr_vector<const light*> lit;
     lit.clear();
-    for (const light_Package* package : seen)
+    for (const xr_vector<light*>* list : {&seen.v_point, &seen.v_spot, &seen.v_shadowed})
     {
-        for (const xr_vector<light*>* list : {&package->v_point, &package->v_spot, &package->v_shadowed})
-        {
-            for (const light* L : *list)
-            {
-                if (L->vis.visible)
-                    lit.push_back(L->omnipart_owner ? L->omnipart_owner : L);
-            }
-        }
+        for (const light* L : *list)
+            lit.push_back(L->omnipart_owner ? L->omnipart_owner : L);
     }
     std::sort(lit.begin(), lit.end(), std::less<>());
 

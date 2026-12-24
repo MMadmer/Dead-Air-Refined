@@ -45,10 +45,22 @@ static_assert(sizeof(TRI) == 16, "TRI always should be 16 bytes on any architect
 using build_callback = void(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, void* params);
 using remapping_materials_callback = void(TRI* T, u32 Tcnt, xr_map<u16, shared_str>& gameMtls);
 
+// A triangle a ray meets, as ray_visit hands it over.
+struct RAY_HIT
+{
+    Fvector verts[3];
+    u32 id;
+    u32 material;
+    float range;
+};
+// False: enough, the query ends.
+using ray_visitor = bool(void* context, const RAY_HIT& hit);
+
 // Model definition
 class MODEL : Noncopyable
 {
     friend class COLLIDER;
+    friend void ray_visit(u32, const MODEL&, const Fvector&, const Fvector&, float, ray_visitor*, void*);
 
     Tree tree;
 
@@ -148,6 +160,11 @@ public:
     ICF void r_clear() { rd.clear(); };
     ICF void r_clear_compact() { rd.clear(); };
 };
+
+// Every triangle the ray meets, in no order: for a question that can be answered before the last of them. Keeps nothing
+// and allocates nothing. Of the modes OPT_CULL counts.
+void ray_visit(u32 ray_mode, const MODEL& model, const Fvector& start, const Fvector& dir, float range, ray_visitor* visitor,
+    void* context);
 
 //
 class Collector

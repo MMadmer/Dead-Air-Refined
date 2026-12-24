@@ -10,7 +10,6 @@
 #include "danger_manager.h"
 #include "CustomMonster.h"
 #include "memory_space.h"
-#include "xrEngine/profiler.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
 #include "Actor.h"
@@ -85,7 +84,6 @@ void CDangerManager::reinit()
 void CDangerManager::reload(LPCSTR section) {}
 void CDangerManager::update()
 {
-    START_PROFILE("Memory Manager/dangers::update")
     m_objects.erase(
         std::remove_if(m_objects.begin(), m_objects.end(), CRemoveByTimePredicate(time_line(), this)), m_objects.end());
 
@@ -108,8 +106,6 @@ void CDangerManager::update()
         AiTrace::put(AiTrace::Event::Danger, m_object->ID(), m_selected->type(),
             source ? source->ID() : AiTrace::none, m_selected->time());
     }
-
-    STOP_PROFILE
 }
 
 void CDangerManager::remove(const CDangerObject& object)

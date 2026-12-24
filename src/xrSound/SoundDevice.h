@@ -3,8 +3,7 @@
 
 #pragma once
 
-#include "SoundJob.h"
-
+#include "Common/Noncopyable.hpp"
 #include "xrCommon/xr_string.h"
 #include "xrCommon/xr_vector.h"
 
@@ -13,6 +12,7 @@
 #include <AL/alext.h>
 
 #include <array>
+#include <atomic>
 
 #ifdef DEBUG
 #define A_CHK(expr)                                             \
@@ -33,8 +33,8 @@
 
 // The output of the sound engine: a device of the system and the context the sources live in. It survives what
 // happens to the device - unplugged, back again, another one made the system's - and takes a change of its settings
-// while it plays; the system takes its time over either, so both are done in the background. Offline there is no
-// device: the mixer is asked for its samples (docs/dead-air/SOUND.md).
+// while it plays; the system takes its time over either. Offline there is no device: the mixer is asked for its samples
+// (docs/dead-air/SOUND.md). Once open, of the mixer's thread alone.
 class SoundDevice final : Noncopyable
 {
 public:
@@ -46,7 +46,7 @@ public:
         Off,
     };
 
-    static constexpr ALCint MONO_SOURCES = 256;
+    static constexpr ALCint MONO_SOURCES = 272;
     static constexpr ALCint STEREO_SOURCES = 16;
     static constexpr ALCint SENDS = 2;
 
@@ -67,12 +67,10 @@ public:
     [[nodiscard]] bool is_open() const { return m_context; }
     [[nodiscard]] bool is_offline() const { return m_render; }
 
-    // Once a frame; `now` in seconds of the player's time.
+    // Once a tick; `now` in seconds.
     void update(double now);
-    // Another device or other settings of it take over in the background; until they have, the device is busy and
-    // takes no other choice.
+    // Another device or other settings of it take over.
     void choose(pcstr name, Headphones headphones);
-    [[nodiscard]] bool busy() const { return m_job.busy(); }
     // The names of the devices, once after a new one has come.
     [[nodiscard]] bool take_names(xr_vector<xr_string>& names);
 
@@ -83,12 +81,12 @@ public:
     void begin_changes() const { m_defer(); }
     void end_changes() const { m_process(); }
 
-    // A second context on the same output, for a thread that plays by itself: current on the calling thread alone,
-    // with a listener of its own.
-    [[nodiscard]] ALCcontext* open_thread_context() const;
-    void close_thread_context(ALCcontext* context) const;
-
-    [[nodiscard]] ALCdevice* handle() const { return m_device; }
+    // How much the device has played, in nanoseconds.
+    [[nodiscard]] ALint64SOFT clock() const;
+    // At a time of that clock, to the sample.
+    void play_at(ALuint source, ALint64SOFT time) const { m_play_at(source, time); }
+    // When the `seconds` of the queue of a source that plays will have been heard, by that clock.
+    [[nodiscard]] ALint64SOFT end_of(ALuint source, double seconds) const;
 
 private:
     using Attributes = std::array<ALCint, 24>;
@@ -106,14 +104,15 @@ private:
     LPALCREOPENDEVICESOFT m_reopen{};
     LPALCRENDERSAMPLESSOFT m_render{};
     LPALCEVENTCALLBACKSOFT m_event_callback{};
-    PFNALCSETTHREADCONTEXTPROC m_set_thread_context{};
+    LPALCGETINTEGER64VSOFT m_get_clock{};
+    LPALSOURCEPLAYATTIMESOFT m_play_at{};
+    LPALGETSOURCEDVSOFT m_get_offset{};
 
     std::atomic_bool m_default_changed{}, m_device_added{}; // raised on a thread of the system
     bool m_reports_loss{}, m_lost{}, m_substitute{};
     double m_next_check{};
     xr_vector<xr_string> m_names;
     bool m_names_changed{};
-    SoundJob m_job; // whose the name, the settings and the names are while it runs
 
     [[nodiscard]] Attributes attributes() const;
     bool open_context();

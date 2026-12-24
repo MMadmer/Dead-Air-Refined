@@ -303,10 +303,10 @@ void CSightAction::on_frame()
 
 void CSightAction::predict_object_position(bool use_exact_position)
 {
-    m_object->feel_vision_get(objects);
     // Being in the vision list is not being seen: until its own vision confirms the target, the NPC aims at its
     // belief.
-    if (std::find(objects.begin(), objects.end(), m_object_to_look) == objects.end() ||
+    const Perception::Eye::Target* const target = m_object->eye().target(m_object_to_look);
+    if (!target || !target->seen ||
         (DaAi::Know::active(*m_object) && !DaAi::Know::sees_now(*m_object, m_object_to_look)))
     {
         m_vector3d = m_object->sight().object_position();
@@ -314,7 +314,7 @@ void CSightAction::predict_object_position(bool use_exact_position)
     }
 
     if (use_exact_position)
-        m_vector3d = m_object->feel_vision_get_vispoint(const_cast<CGameObject*>(m_object_to_look));
+        m_vector3d = target->point;
     else
         m_vector3d = m_object->sight().object_position();
 

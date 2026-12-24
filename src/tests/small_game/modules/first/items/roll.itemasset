@@ -1,0 +1,1 @@
+return { item = 1, id = "roll", base = "qa.first_kind", set = { cost = 3 } }

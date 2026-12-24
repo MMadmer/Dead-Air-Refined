@@ -102,7 +102,6 @@ bool da_loading_presenter_shown()
 
 void da_loading_presenter_shutdown()
 {
-    da_thread_music_shutdown();
     std::lock_guard guard(presenter_lock);
     if (presenter)
     {

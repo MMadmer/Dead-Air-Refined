@@ -11,13 +11,13 @@
 #define VISION_CLIENT_H
 
 #include "xrEngine/ISheduled.h"
-#include "xrEngine/Feel_Vision.h"
+#include "ai/perception/eye.h"
 
 class IGameObject;
 class CEntity;
 class CVisualMemoryManager;
 
-class vision_client : public ScheduledBase, public Feel::Vision
+class vision_client : public ScheduledBase, public Perception::Watcher
 {
 private:
     using inherited = ScheduledBase;
@@ -26,17 +26,16 @@ private:
     CEntity* m_object;
     CVisualMemoryManager* m_visual;
 
-private:
-    u32 m_state;
-    u32 m_time_stamp;
-    Fvector m_position;
+    Perception::Eye m_eye;
+    // The camera the eye looks through, as it was when it was last asked for.
+    struct View
+    {
+        Fvector position, direction, normal;
+        float field_of_view, aspect_ratio, near_plane, far_plane;
+    } m_view{};
 
 private:
     IC const CEntity& object() const;
-
-private:
-    void eye_pp_s01();
-    void eye_pp_s2();
 
 public:
     vision_client(CEntity* object, const u32& update_interval);
@@ -48,10 +47,14 @@ public:
     bool shedule_Needed() override;
 
 public:
-    float feel_vision_mtl_transp(IGameObject* object, u32 element) override;
+    bool eye_open() const override;
+    Fvector eye_place() override;
+    Fmatrix eye_view() override;
+    Rays eye_rays() override;
+
+    Perception::Eye& eye() { return m_eye; }
 
 public:
-    bool feel_vision_isRelevant(IGameObject* object) override = 0;
     virtual void camera(Fvector& position, Fvector& direction, Fvector& normal, float& field_of_view,
         float& aspect_ratio, float& near_plane, float& far_plane) = 0;
 

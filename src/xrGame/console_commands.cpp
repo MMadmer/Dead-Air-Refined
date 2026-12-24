@@ -469,12 +469,7 @@ public:
             if (id1 < 2.0f)
                 Msg("Invalid online distance! (%.4f)", id1);
             else
-            {
-                NET_Packet P;
-                P.w_begin(M_SWITCH_DISTANCE);
-                P.w_float(id1);
-                Level().Send(P);
-            }
+                Level().Server->GetGameState()->alife().set_switch_distance(id1);
         }
         else
             Log("! ALife simulator has not been started yet");
@@ -797,13 +792,8 @@ public:
             updateName = true;
         }
 
-        NET_Packet net_packet;
-        net_packet.w_begin(M_SAVE_GAME);
-        net_packet.w_stringZ(S);
-        net_packet.w_u8(u8(updateName));
-        // Legacy packets end after updateName; the reader defaults a missing presentation byte to true.
-        net_packet.w_u8(u8(m_showStatus));
-        Level().Send(net_packet);
+        if (ai().get_alife())
+            Level().Server->GetGameState()->alife().request_save(S, updateName, m_showStatus);
 #ifdef DEBUG
         Msg("Game save overhead  : %f milliseconds", timer.GetElapsed_sec() * 1000.f);
 #endif
@@ -875,10 +865,7 @@ public:
         if (Device.Paused())
             Device.Pause(FALSE, TRUE, TRUE, "CCC_ALifeLoadFrom");
 
-        NET_Packet net_packet;
-        net_packet.w_begin(M_LOAD_GAME);
-        net_packet.w_stringZ(saved_game);
-        Level().Send(net_packet);
+        Level().Server->LoadGame(saved_game);
     }
 
     void fill_tips(vecTips& tips, u32 mode) override

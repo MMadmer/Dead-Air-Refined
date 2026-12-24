@@ -89,6 +89,11 @@ void CBaseMonster::Load(LPCSTR section)
     m_feel_enemy_who_made_sound_max_distance = READ_IF_EXISTS(pSettings, r_float, section,
         "feel_enemy_who_made_sound_max_distance", ::detail::base_monster::feel_enemy_who_made_sound_max_distance);
 
+    const pcstr knowledge = READ_IF_EXISTS(pSettings, r_string, section, "knowledge", "omniscient");
+    m_omniscient = xr_strcmp(knowledge, "belief") != 0;
+    if (m_omniscient && xr_strcmp(knowledge, "omniscient") != 0)
+        Msg("! [%s] knowledge = %s: it is either omniscient or belief", section, knowledge);
+
     //------------------------------------
     // Steering Behaviour
     //------------------------------------

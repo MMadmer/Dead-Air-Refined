@@ -1,0 +1,1 @@
+return { recipes = { { makes = "bread", count = 2, at = "stove", parts = { "vodka", "ammo_a" } } } }

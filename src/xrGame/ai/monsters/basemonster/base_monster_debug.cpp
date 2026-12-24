@@ -708,7 +708,7 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
     // Enemies
     //-----------------------------------------------
     TextTree& enemies_s = general_s.find_or_add("Enemies");
-    enemies_s.add_text(EnemyMemory.get_enemies_count());
+    enemies_s.add_text(EnemyMemory.count());
 
     if (actor)
     {
@@ -728,11 +728,10 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
     }
 
     int index = 1;
-    for (ENEMIES_MAP::const_iterator i = EnemyMemory.get_memory().begin(), e = EnemyMemory.get_memory().end(); i != e;
-         ++i)
+    for (const Perception::Belief& belief : EnemyMemory.beliefs())
     {
-        const CEntityAlive* p_enemy = (*i).first;
-        if (p_enemy != EnemyMan.get_enemy())
+        const CEntityAlive* p_enemy = MonsterBeliefs::creature(belief);
+        if (p_enemy && p_enemy != EnemyMan.get_enemy())
         {
             TextTree& enemy_s = enemies_s.add_line(make_xrstr("Enemy %i", index++));
             ::detail::add_enemy_debug_info(enemy_s, this, p_enemy);

@@ -73,10 +73,7 @@ void CUIActorMenu::DeInitInventoryMode()
 
 void CUIActorMenu::SendEvent_ActivateSlot(u16 slot, u16 recipient)
 {
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GEG_PLAYER_ACTIVATE_SLOT, recipient);
-    P.w_u16(slot);
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ACTIVATE_SLOT, recipient, GameEvent::Slot{ slot } });
     clear_highlight_lists();
 }
 
@@ -85,11 +82,8 @@ void CUIActorMenu::SendEvent_Item2Slot(PIItem pItem, u16 recipient, u16 slot_id)
     if (pItem->parent_id() != recipient)
         move_item_from_to(pItem->parent_id(), recipient, pItem->object_id());
 
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2SLOT, pItem->object().H_Parent()->ID());
-    P.w_u16(pItem->object().ID());
-    P.w_u16(slot_id);
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ITEM2SLOT, pItem->object().H_Parent()->ID(),
+        GameEvent::ItemToSlot{ pItem->object().ID(), slot_id } });
 
     PlaySnd(eItemToSlot);
     clear_highlight_lists();
@@ -100,10 +94,7 @@ void CUIActorMenu::SendEvent_Item2Belt(PIItem pItem, u16 recipient)
     if (pItem->parent_id() != recipient)
         move_item_from_to(pItem->parent_id(), recipient, pItem->object_id());
 
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2BELT, pItem->object().H_Parent()->ID());
-    P.w_u16(pItem->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ITEM2BELT, pItem->object().H_Parent()->ID(), GameEvent::Object{ pItem->object().ID() } });
 
     PlaySnd(eItemToBelt);
     clear_highlight_lists();
@@ -114,10 +105,7 @@ void CUIActorMenu::SendEvent_Item2Ruck(PIItem pItem, u16 recipient)
     if (pItem->parent_id() != recipient)
         move_item_from_to(pItem->parent_id(), recipient, pItem->object_id());
 
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GEG_PLAYER_ITEM2RUCK, pItem->object().H_Parent()->ID());
-    P.w_u16(pItem->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ITEM2RUCK, pItem->object().H_Parent()->ID(), GameEvent::Object{ pItem->object().ID() } });
 
     PlaySnd(eItemToRuck);
     clear_highlight_lists();
@@ -128,20 +116,14 @@ void CUIActorMenu::SendEvent_Item_Eat(PIItem pItem, u16 recipient)
     if (pItem->parent_id() != recipient)
         move_item_from_to(pItem->parent_id(), recipient, pItem->object_id());
 
-    NET_Packet P;
-    CGameObject::u_EventGen(P, GEG_PLAYER_ITEM_EAT, recipient);
-    P.w_u16(pItem->object().ID());
-    CGameObject::u_EventSend(P);
+    Level().Post({ GEG_PLAYER_ITEM_EAT, recipient, GameEvent::Object{ pItem->object().ID() } });
     clear_highlight_lists();
 };
 
 void CUIActorMenu::SendEvent_Item_Drop(PIItem pItem, u16 recipient)
 {
     R_ASSERT(pItem->parent_id() == recipient);
-    NET_Packet P;
-    pItem->object().u_EventGen(P, GE_OWNERSHIP_REJECT, pItem->parent_id());
-    P.w_u16(pItem->object().ID());
-    pItem->object().u_EventSend(P);
+    Level().Post({ GE_OWNERSHIP_REJECT, pItem->parent_id(), GameEvent::Release{ pItem->object().ID() } });
     PlaySnd(eDropItem);
     clear_highlight_lists();
 }

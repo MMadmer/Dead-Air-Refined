@@ -54,27 +54,9 @@ bool CRender::sun_cascades_this_frame() const
     return u_diffuse2s(c.x * ps_r2_sun_lumscale, c.y * ps_r2_sun_lumscale, c.z * ps_r2_sun_lumscale) > EPS;
 }
 
-void flush_gamesave_screenshots();
+void flush_screenshots();
 
 CRender RImplementation;
-
-//////////////////////////////////////////////////////////////////////////
-class CGlow : public IRender_Glow
-{
-public:
-    bool bActive;
-
-public:
-    CGlow() : bActive(false) {}
-    void set_active(bool b) override { bActive = b; }
-    bool get_active() override { return bActive; }
-    void set_position(const Fvector& P) override {}
-    void set_direction(const Fvector& D) override {}
-    void set_radius(float R) override {}
-    void set_texture(LPCSTR name) override {}
-    void set_color(const Fcolor& C) override {}
-    void set_color(float r, float g, float b) override {}
-};
 
 float r_dtex_range = 50.f;
 //////////////////////////////////////////////////////////////////////////
@@ -806,7 +788,7 @@ void CRender::create()
     Models = xr_new<CModelPool>();
     PSLibrary.OnCreate();
     Quads.Create();
-    HWOCC.occq_create(occq_size);
+    Lamps.create();
 
     rmNormal(RCache);
     q_sync_point.Create();
@@ -821,11 +803,11 @@ void CRender::CaptureMenuFrame() { da_menu_frame_request(); }
 
 void CRender::destroy()
 {
-    flush_gamesave_screenshots();
+    flush_screenshots();
     da_texture_stream_shutdown();
     FluidManager.Destroy();
     q_sync_point.Destroy();
-    HWOCC.occq_destroy();
+    Lamps.destroy();
     // (Before the model pool: the pictures under way hold models of it.)
     da_item_pictures_destroy();
     xr_delete(Models);
@@ -892,16 +874,16 @@ void CRender::reset_begin()
     // no back buffer view is left, so frame generation may rebuild the swap chain here, before
     // HW.Reset resizes it and reset_end wraps its buffers again.
     da_framegen_switch();
-    HWOCC.occq_destroy();
+    Lamps.destroy();
     q_sync_point.Destroy();
 }
 
 void CRender::reset_end()
 {
     q_sync_point.Create();
-    HWOCC.occq_create(occq_size);
 
     create_main_target();
+    Lamps.create();
     GpuTimers.OnDeviceCreate();
 
     //AVO: let's reload details while changed details options on vid_restart
@@ -961,7 +943,7 @@ void CRender::OnFrame()
     // The whole mip chains loaded since are swapped in, those idle for long give way to their tails.
     da_texture_stream_frame();
 
-    ProcessGamesaveScreenshots();
+    ProcessScreenshots();
     VideoCaptureTick();
 
     Models->DeleteQueue();
@@ -1082,35 +1064,7 @@ FSlideWindowItem* CRender::getSWI(int id)
 }
 
 IRender_Light* CRender::light_create() { return Lights.Create(); }
-IRender_Glow* CRender::glow_create() { return xr_new<CGlow>(); }
-bool CRender::occ_visible(vis_data& P) { return HOM.visible(P); }
-bool CRender::occ_visible(sPoly& P) { return HOM.visible(P); }
-bool CRender::occ_visible(Fbox& P) { return HOM.visible(P); }
-void CRender::add_Visual(u32 context_id, IRenderable* root, IRenderVisual* V, Fmatrix& m)
-{
-    // TODO: this whole function should be replaced by a list of renderables+xforms returned from `renderable_Render` call
-    auto& dsgraph = get_context(context_id);
-    if (dsgraph.o.rt_skip_traced && da_rt_traced_visual(V))
-        return;
-    if (dsgraph.o.mirror_actor && root)
-    {
-        // A reflection through the plane of the root's right axis: on the body (the root's own xform) it is a mirror
-        // of its local x, and the weapon and gear move to the other hand with it.
-        const Fmatrix& base = root->GetRenderData().xform;
-        Fvector n = base.i;
-        n.normalize_safe();
-        const float plane = base.c.dotproduct(n);
-        Fmatrix mirrored = m;
-        mirrored.i.mad(n, -2.f * mirrored.i.dotproduct(n));
-        mirrored.j.mad(n, -2.f * mirrored.j.dotproduct(n));
-        mirrored.k.mad(n, -2.f * mirrored.k.dotproduct(n));
-        mirrored.c.mad(n, -2.f * (mirrored.c.dotproduct(n) - plane));
-        dsgraph.add_leafs_dynamic(root, (dxRender_Visual*)V, mirrored);
-        return;
-    }
-    dsgraph.add_leafs_dynamic(root, (dxRender_Visual*)V, m);
-}
-void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
+void CRender::add_StaticWallmark(const ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
 {
     VERIFY2(T, "Invalid static wallmark triangle");
     if (T->suppress_wm)
@@ -1132,7 +1086,7 @@ void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float
 void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
 {
     dxUIShader* pShader = (dxUIShader*)&*S;
-    add_StaticWallmark(pShader->hShader, P, s, T, V);
+    add_StaticWallmark(pShader->Get(), P, s, T, V);
 }
 
 void CRender::clear_static_wallmarks()

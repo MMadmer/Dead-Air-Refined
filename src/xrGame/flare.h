@@ -1,6 +1,5 @@
 #pragma once
 
-class CLAItem;
 class CParticlesObject;
 
 #include "hud_item_object.h"
@@ -18,7 +17,6 @@ private:
         eFlareDropping
     };
 
-    CLAItem* light_lanim;
     ref_light light_render;
     CParticlesObject* m_pFlareParticles;
     float m_work_time_sec;

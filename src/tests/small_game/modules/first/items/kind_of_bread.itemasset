@@ -1,0 +1,1 @@
+return { item = 1, id = "kind", base = "bread", abstract = true, set = { inv_weight = 0.3 } }

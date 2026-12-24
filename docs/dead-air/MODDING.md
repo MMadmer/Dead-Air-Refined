@@ -39,7 +39,8 @@ Spawn ids: every module holds a range of ids for the objects its spawn layers ad
                      ;   fixed_bones, shapes, smart_cover (an animpoint's
                      ;   description), a hanging lamp's light (lamp_flags,
                      ;   lamp_color, lamp_light = brightness,range,cone,size,
-                     ;   lamp_bones = main,ambient, lamp_ambient, lamp_glow,
+                     ;   lamp_bones = main,ambient, lamp_ambient, lamp_glow
+                     ;   (kept with the lamp, drawn by nothing),
                      ;   lamp_volumetric, lamp_animator, lamp_texture,
                      ;   lamp_health), custom_data, story_id
                      ; add-ops reach EXISTING playthroughs too: a loaded save
@@ -1578,7 +1579,7 @@ Rules and limits:
 - Visibility affects the first-person model only. The world model is untouched, which
   matches the reference implementation.
 - Bones are returned to the model default when the weapon leaves the player's hands,
-  so a weapon that shares its `hud_section` with another one never inherits its state.
+  so a weapon that shares its HUD section with another one never inherits its state.
 
 ## Weapon misfire ceiling
 
@@ -1923,13 +1924,12 @@ Whatever still crosses a draw distance in the main view - that cut, the screen-s
 statics and of characters - appears and vanishes over `r__fade_time` (0.35 s; 0 is the old pop) as
 a dithered share of its pixels: interleaved gradient noise turning with the frame, which TAA and
 the upscalers resolve into a partial coverage (DOOM's stochastic alpha test of its hair; its LODs
-switch outright). The verdict has the cut's dead band (15 % of the distance), and an object that
-enters the view - turning round, out from behind a hill - is drawn at once: only a crossing seen
-happening fades. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
-keep the plain verdict. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
-logs the verdicts. The old depth prefill (`r2_zfill`, off by default) is gone: it drew the scene
-through the shadow-map shaders ahead of the G-buffer and left the world white as snow, and its
-depth would have shown the dither's dropped pixels as holes.
+switch outright). The verdict has the cut's dead band (15 % of the distance). A static crosses its
+distance by where the camera stands, looked at or not, and one met half way through is drawn half way
+through; a moving object that enters the view - turning round, out from behind a hill - is drawn at
+once. The static G-buffer shaders take the share from `da_fade` (`da_fade.h`); shadows
+keep the plain verdict, the same one in every view. QA: `r__fade_qa 0.5` forces half on every object, `r__fade_stats <frames>`
+logs how many are drawn whole and how many fading.
 
 ## Lamp shadow cache
 
@@ -2055,6 +2055,22 @@ it. `snd_explode` of a car or a helicopter is read from the model's own `[explos
 `ricochet_sounds` of `[bullet_manager]`, a list of names; without the key the game plays its own six
 (`dead_air_x64\ricochet`), an empty one turns them off.
 
+## What a broken thing falls into
+
+A prop, a car or a helicopter whose model has a `[destroyed]` section falls into the models listed there, thrown by
+`[impulse_transition_to_parts]` of the same model.
+
+- **A part is debris** when its model has one bone with a shape and a mass of 80 kg at most, and no user data. Debris
+  is seen and heard, tumbles, lies on the level and on objects, is pushed aside by whoever walks into it and by blasts -
+  and is no object: no id, no script callback, nothing in a save; bullets, hands and bodies pass through it. It lies for
+  `[autoremove_parts] time` seconds, or without the section for as long as there is room: `r__debris` (set by the
+  quality preset) is how many pieces the game keeps, and past it the farthest resting one fades away.
+- **Any other part is an object** of the section `physic_destroyable_object`, as it has always been: a heavy one,
+  one of several bones, one whose model carries user data. So a light part that a script, a quest or the player's hands
+  need gets user data in its model - any section will do.
+- What a whirlwind tears apart and what is left of a creature are objects whatever their models say.
+- A pane (`breakable_object`) leaves the level in the moment it breaks; its shards are debris for `remove_time` seconds.
+
 ## Weapons and bullets: what the numbers mean
 
 - `rpm`, `rpm_mode_2`, `rpm_actor` of a weapon are the rounds a minute it fires, at any frame rate. Several rounds of one
@@ -2179,7 +2195,8 @@ replaces a particle's horizontal velocity, so a long-lived sprite that was never
 travel - a campfire flame, a muzzle flash, a ring on water - would leave its source and sail
 off with the weather. An effect no key matches takes no wind at all; the longest matching key
 decides (`anomaly` at 0 beats `smoke` at 1 inside an anomaly's smoke), and an exact effect
-name wins over every substring. The share scales the wind the particles relax toward.
+name wins over every substring. The share scales the wind the particles relax toward, that of the local
+sources among it ("Wind").
 
 ### Shader fire
 
@@ -2522,7 +2539,7 @@ env:wind_speed()                      -- m/s at 10 m, gusts included
 env:wind_direction()                  -- heading, radians
 env:wind_gust()                       -- 0..1 gustiness envelope
 env:wind_at(pos)                      -- vector, m/s, 1.5 m above the ground at pos
-env:wind_at_height(pos, h)            -- the same at a height of your choice
+env:wind_at_height(pos, h)            -- the same at a height of your choice; both whatever stands about the place
 env:wind_exposure(pos)                -- 0 under a roof, 0.35 in the lee of a wall, 1 in the open
 env:wind_blast(pos, radius, strength) -- a burst (an explosion): grass, particles and bodies feel it
 env:wind_press(pos, radius, strength) -- a body in the grass; over a radius of 1.5 m a push of the air; called while it lasts
@@ -2543,22 +2560,30 @@ own: every explosion; an anomaly of a section with `blowout_wind`, which draws t
 (the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
 (`rotor_radius` of its section, 8.6 m by itself, 0 for none).
 
-There may be hundreds: a frame carries the 512 nearest to the camera. Whoever asks for the air of a place
-(`WindFrame::At`: bodies, particles, flames, smoke, sounds) gets it from an index of the ground by cells
-of 8 m; the plants read it from two volumes round the camera that a compute pass keeps
-(`da_wind_local.cpp`: cells of half a metre to 28 m, of two metres to 118 m, a spring of nine radians a
-second in each), one lookup however many sources there are. Only the bricks a source reaches are worked, and
-with no source about nothing is.
+There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
+air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
+far as it reaches there and the local sources from an index of the ground by cells of 8 m. A source moves the
+air on its own side of a roof: a grenade in a house blows about what is in the house. The sprites of an effect
+with a wind share (`[particle_wind]`) drift in one wind, asked a few times a second; near a source each of
+them asks for the air at its own place, and is lifted and pressed down besides. On the graphics card a compute
+pass keeps three volumes round the camera (`da_wind_local.cpp`), one lookup however many sources there are:
+two for the plants (`da_wind_local.h`: cells of half a metre to 28 m, of two metres to 118 m, a spring of nine
+radians a second in each) and one with the air itself (`da_wind_air.h`: cells of a metre, two in height, to
+59 m) for the haze (`VOLUMETRIC_LIGHT.md`), the rain and the snow (`WEATHER.md`). These know no roofs. Only the
+bricks a source reaches are worked, and with no source about nothing is.
+`tools/qa/render/wind_volume.py` shows the volumes shape by shape and times the pass, without the game.
 
 How open a place is to the sky and to the wind is a lookup (`env/Openness.h`), as cheap for a hundred
 askers a frame as for one: maps made of the level's static collision as it loads - the topmost solid
 surface at every half metre (a metre and more on a level wider than a kilometre), and per block of
-two by two what stands there and holds the wind - with the voxel terrain as it stands now beside them.
+two by two what stands there and holds the wind, with the ground kept apart from what hangs clear of it - with
+the voxel terrain as it stands now beside them.
 `env::frame().UnderSky(pos)` says whether the rain falls on a place, `env::frame().WindExposure(pos)`
 how much of the wind reaches it: nothing under a roof, a part at an eave, 0.35 close behind a wall or a
 bank and more of it with the distance (from five heights of the obstacle to fifteen), 0.45 under a tree. A crown of
 leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
-bridge upwind shelters nobody at the ground. The bodies, the grenades, the bullets, the particles, the
+bridge upwind shelters nobody at the ground. `src/tests/openness_tests.cpp` holds the maps to rays cast into the
+levels of a game (`GrizzlyTests --game <folder> openness`). The bodies, the grenades, the bullets, the particles, the
 flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the
@@ -4205,8 +4230,11 @@ A gamepad works in the whole game without a word from a module. What a module ma
 
 **Actions.** Every action has a key, an alternative and a button of the gamepad (`bind`, `bind_sec`, `bind_gpad <action>
 <button>`; Options -> Controls lists all three). A button may have another action in another context: `key_bindings_context`
-holds `ui`, `pda`, `talk` and `aim` (while the player aims; its actions are `kAIM_*`). Scripts get the plain action's
-keyboard key in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well.
+holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he drives;
+`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE`, `_CAMERA`). Scripts get the plain action's keyboard key
+in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well. A button is down for
+the action it was pressed for until it is released, whatever the player does meanwhile. In a vehicle the left stick
+steers, and the triggers are the pedals.
 `bind_to_dik(action, 2)` is the button bound to an action, `dik_to_bind(key, context)` the action of a button.
 
 **Windows.** The left stick and the touchpad move the cursor, the directional pad steps to the nearest thing that can be
@@ -4696,8 +4724,14 @@ reads is no day: such a screen is never shown, and the log names what it could n
 - A `music` list, `playlists`, `none` or `video` of the chosen screen is honoured unless a module holds the music
   with `only`.
 - `only` with no tracks for the surface is silence.
+- A loading screen nobody has music for leaves the menu's music playing until the level is there; `none`, `video` and
+  `only` with no tracks are silence.
 - A surface's music is the tracks whose `play` names it and the playlists whose `play` names it. It plays in order
   only while every playlist in it says `order = list` and no track joins it on its own; otherwise it is shuffled.
+
+One list of music plays at a time. A surface that asks for the list that plays already lets it go on; another list takes
+over by a short crossfade. A track of a list begins at the moment the one before it ends, and a track that repeats has no
+seam, so a pause between them is silence in the file.
 
 **Order across runs.** Every list of music - a surface's, a screen's own, a playlist on the radio - plays its tracks
 as the player hears them across runs of the game: shuffled, no track plays again before every other track of the
@@ -4792,7 +4826,7 @@ on the loading screen, anywhere.
 
 ## NPC AI: what scripts and configs see now
 
-Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants are unchanged. Every public name and call
+Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before. Every public name and call
 form stays, but several existing calls now answer from the NPC's own knowledge instead of the truth. A script that
 relied on the old answers keeps running and gets honest ones.
 
@@ -4807,7 +4841,12 @@ stock pool is read for a stalker's decision any more.
 **`make_object_visible_somewhen(obj)` on a stalker is a rumour**: the object's position at that moment plus a 25 m
 error (`[ai_errors] script`), source `script`, never a sighting. The NPC can search and look there; it cannot shoot or
 throw at it. To hand an NPC an honest report with an error you choose, use `npc:ai_inform(obj, pos, err, source)`
-(a `seen` or `none` source becomes `script`). Monsters keep the stock behaviour.
+(a `seen` source becomes `script`). For a mutant it is what the mutant will take for the last word of him, if its own is
+older; `make_object_visible_somewhen` on a mutant is as it was.
+
+**What a mutant knows.** `ai_belief_source/error/age/position(obj)` answer for a mutant too. A creature's section may say
+how it hunts: `knowledge = omniscient` (the default: an enemy it knows of is chased where he is, seen or not) or
+`knowledge = belief` (it goes where it last saw him, heard him or was told of him, so he can break away behind a corner).
 
 **`visual_memory_manager.get_visible_value`** keeps its arguments, and our overlay copy keeps DA's formula without the
 direction-less torch and lighter bonus (the engine's light sense replaces it) and with a positive denominator in fog.

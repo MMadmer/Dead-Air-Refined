@@ -406,7 +406,6 @@ void CRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     }
     font.OutNext("Calc:         %2.2fms, %2.1f%%", BasicStats.Culling.result, PPP(BasicStats.Culling.result));
     font.OutNext("Primitives:   %2.2fms, %2.1f%%", BasicStats.Primitives.result, PPP(BasicStats.Primitives.result));
-    font.OutNext("Wait-L:       %2.2fms, %2.1f%%", BasicStats.Wait.result, PPP(BasicStats.Wait.result));
     font.OutNext("Wait-S:       %2.2fms, %2.1f%%", BasicStats.WaitS.result, PPP(BasicStats.WaitS.result));
     font.OutNext("DT_Vis/Cnt:   %2.2fms/%d", BasicStats.DetailVisibility.result, BasicStats.DetailCount);
     font.OutNext("DT_Render:    %2.2fms", BasicStats.DetailRender.result);
@@ -420,10 +419,8 @@ void CRenderBase::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("P_calc:       %2.2fms", BasicStats.Projectors.result);
     font.OutNext("S_calc:       %2.2fms", BasicStats.ShadowsCalc.result);
     font.OutNext("S_render:     %2.2fms, %d", BasicStats.ShadowsRender.result, BasicStats.ShadowsRender.count);
-    u32 occQs = BasicStats.OcclusionQueries ? BasicStats.OcclusionQueries : 1;
-    font.OutNext("Occ-query:    %03.1f", 100.f * f32(BasicStats.OcclusionCulled) / occQs);
-    font.OutNext("- queries:    %u", BasicStats.OcclusionQueries);
-    font.OutNext("- culled:     %u", BasicStats.OcclusionCulled);
+    font.OutNext("Lamps tested: %u", BasicStats.LampsTested);
+    font.OutNext("- hidden:     %u", BasicStats.LampsHidden);
 #undef PPP
     font.OutSkip();
     const auto& rcstats = combinedStats;

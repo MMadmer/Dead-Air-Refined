@@ -49,7 +49,7 @@ public:
     virtual void Load(LPCSTR section);
     virtual void reinit();
     virtual void reload(LPCSTR section);
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    virtual void OnEvent(const GameEvent& event);
 
     // serialization
     virtual void save(NET_Packet& output_packet);
@@ -199,7 +199,7 @@ protected:
     xr_string m_game_name;
 
 public:
-    void renderable_Render(u32 context_id, IRenderable* root) override;
+    void renderable_Parts(SceneParts& parts) override;
     void OnItemTake(CInventoryItem* inventory_item) override;
 
     void OnItemBelt(CInventoryItem* inventory_item, const SInvItemPlace& previous_place) override;

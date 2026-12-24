@@ -1,13 +1,13 @@
 -- NQ runtime headless tests (test tooling, not shipped). Run:
 --   python tools\nq\run_lua.py tools\nq\test_examples.lua [-v]
--- Drives the three reference quests of the editor repo (docs\nq\examples) plus the broken
+-- Drives the three example quests of the in-game check (tools\qa\nq\module) plus the broken
 -- fixtures through the mock engine and asserts the state machine, persistence and validation.
 
 local HERE = string.match(arg[0], "^(.*)[\\/][^\\/]+$") or "."
 local REPO = HERE .. "\\..\\.."
 local SCRIPTS = REPO .. "\\packaging\\dead-air-x64\\compatibility\\gamedata\\scripts"
 local CONFIG = REPO .. "\\packaging\\dead-air-x64\\compatibility\\gamedata\\configs"
-local EXAMPLES = assert(os.getenv("NQ_EXAMPLES"), "run this through run_lua.py, or set NQ_EXAMPLES")
+local EXAMPLES = REPO .. "\\tools\\qa\\nq\\module\\quests"
 local FIXTURES = HERE .. "\\fixtures"
 local verbose = arg[1] == "-v"
 
@@ -36,7 +36,8 @@ local function fail_dump()
 end
 
 local MODS = {
-	{ id = "mod_a", root = EXAMPLES },
+	{ id = "mod_a", root = EXAMPLES,
+		files = { ["linear_fetch.nqasset"] = true, ["parallel_triggers.nqasset"] = true, ["dialog_branching.nqasset"] = true } },
 	{ id = "mod_b", root = FIXTURES .. "\\mod_b" },
 }
 
@@ -1188,7 +1189,7 @@ check(conv == "?" and lost == 1, "a character with no cp1251 equivalent becomes 
 
 -- The whole load path: a reference quest's title and a topic text must reach the runtime as cp1251,
 -- with no UTF-8 lead byte left anywhere. Earlier sections replaced mod_a with inline assets, so the
--- reference quests are reloaded from docs\nq\examples first.
+-- example quests are loaded again first.
 setup()
 mock.first_update()
 local qd = xms_nq.quest_def("mod_a.dialog_branching")

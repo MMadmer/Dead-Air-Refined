@@ -1,0 +1,7 @@
+return {
+  snd = 1,
+  min_distance = 2, max_distance = 40, volume = 0.75, ai_distance = 12,
+  type = { "world_object", "item_using" },
+  copyrighted = true,
+  streamer = [[doors\creak_free.ogg]],
+}

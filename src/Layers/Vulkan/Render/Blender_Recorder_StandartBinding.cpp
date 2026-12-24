@@ -746,6 +746,11 @@ static class cl_da_wind_local_prev : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_wind_local_place(true)); }
 } binder_da_wind_local_prev;
+// Where the volume of the moved air stands (da_wind_air.h).
+static class cl_da_wind_air : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_wind_air_place()); }
+} binder_da_wind_air;
 
 // Water impact spots for the puddle shader - same packing and the same PRE-transpose
 // requirement as the wind motors above.
@@ -843,7 +848,7 @@ static class cl_da_water_wave1 : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override { set_rows(cmd_list, C, env::frame().water.wave[1]); }
 } binder_da_water_wave1;
 
-// The baked water field (DESIGN2.md section 1). map carries the XZ mapping a shader needs to
+// The baked water field. map carries the XZ mapping a shader needs to
 // address it - uv = (wp.xz - map.xy) * map.zw - and map2 the scale and the "this level has a
 // field at all" flag. An invalid field publishes zeros rather than the sentinel corners of an
 // invalidated box, so a shader that forgets to test map2.w reads the origin and not 1e30.
@@ -1275,6 +1280,7 @@ void CBlender_Compile::SetMapping()
     r_Constant("da_wm_info_prev", &binder_da_wm_info_prev);
     r_Constant("da_wind_local", &binder_da_wind_local);
     r_Constant("da_wind_local_prev", &binder_da_wind_local_prev);
+    r_Constant("da_wind_air", &binder_da_wind_air);
     r_Constant("da_rt", &binder_da_rt);
     r_Constant("da_rt_gi", &binder_da_rt_gi);
     r_Constant("da_wh_pos0", &binder_da_wh_pos0);

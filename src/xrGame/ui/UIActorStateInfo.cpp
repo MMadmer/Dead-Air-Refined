@@ -17,7 +17,7 @@
 #include "Common/object_broker.h"
 #include "UIHelper.h"
 #include "xrUICore/arrow/ui_arrow.h"
-#include "UIHudStatesWnd.h"
+#include "hazard_sense.h"
 #include "Level.h"
 #include "location_manager.h"
 #include "player_hud.h"
@@ -309,9 +309,8 @@ void ui_actor_state_wnd::UpdateActorInfo(CInventoryOwner* owner)
 
     // -----------------------------------------------------------------------------------
     m_state[stt_main]->set_progress_shape(conditions.GetRadiation());
+    m_state[stt_main]->set_arrow(actor->hazards().Radiation());
     // -----------------------------------------------------------------------------------
-
-    UpdateHitZone();
 }
 
 void ui_actor_state_wnd::update_round_states(EStateType stt_type, float initial, float max_power)
@@ -326,20 +325,6 @@ void ui_actor_state_wnd::update_round_states(EStateType stt_type, float initial,
         state->set_arrow(arrow); // 0..1
         state->set_text(arrow); // 0..1
     }
-}
-
-void ui_actor_state_wnd::UpdateHitZone()
-{
-    CUIHudStatesWnd* wnd = CurrentGameUI()->UIMainIngameWnd->get_hud_states(); //некрасиво слишком
-    VERIFY(wnd);
-    if (!wnd)
-    {
-        return;
-    }
-    wnd->UpdateZones();
-    if (m_state[stt_main])
-        m_state[stt_main]->set_arrow(wnd->get_main_sensor_value());
-
 }
 
 void ui_actor_state_wnd::Draw()

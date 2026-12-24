@@ -59,6 +59,7 @@
 #include "doors_actor.h"
 #include "xrEngine/GameFont.h"
 #include "object_handler_planner_impl.h"
+#include "ai/perception/sight.h"
 
 CActor* g_debug_actor = nullptr;
 
@@ -351,21 +352,13 @@ void CAI_Stalker::debug_text()
     {
         DBG_OutText("%s%sselected", indent, indent);
 
-        float fuzzy = 0.f;
-        xr_vector<feel_visible_Item>::iterator I = feel_visible.begin(), E = feel_visible.end();
-        for (; I != E; ++I)
-            if (I->O == memory().enemy().selected())
-            {
-                fuzzy = I->fuzzy;
-                break;
-            }
+        const bool in_sight = eye().sees(memory().enemy().selected());
 
         if (g_Alive())
         {
-            if (true || !g_mt_config.test(mtAiVision))
-                VERIFY(!memory().visual().visible_now(memory().enemy().selected()) || (fuzzy > 0.f));
-            DBG_OutText("%s%s%svisible   : %s %f", indent, indent, indent,
-                memory().visual().visible_now(memory().enemy().selected()) ? "+" : "-", fuzzy);
+            VERIFY(!memory().visual().visible_now(memory().enemy().selected()) || in_sight);
+            DBG_OutText("%s%s%svisible   : %s %s", indent, indent, indent,
+                memory().visual().visible_now(memory().enemy().selected()) ? "+" : "-", in_sight ? "+" : "-");
         }
         DBG_OutText("%s%s%sobject    : %s", indent, indent, indent, memory().enemy().selected()->cName().c_str());
         if (g_Alive())
@@ -946,9 +939,9 @@ void CAI_Stalker::debug_text()
     }
 }
 
-void CAI_Stalker::OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root)
+void CAI_Stalker::OnHUDDraw(SceneParts& hands)
 {
-    inherited::OnHUDDraw(context_id, hud, root);
+    inherited::OnHUDDraw(hands);
     m_dbg_hud_draw = true;
 }
 
@@ -1022,7 +1015,7 @@ bool _ray_query_callback(collide::rq_result& result, LPVOID params)
     ray_query_param* param = (ray_query_param*)params;
     param->m_points->push_back(Fvector().mad(param->m_start_position, param->m_direction, result.range));
 
-    float power = param->m_holder->feel_vision_mtl_transp(result.O, result.element);
+    float power = Perception::transparency(result.O, result.element);
     param->m_power *= power;
     if (param->m_power > param->m_power_threshold)
         return (true);
@@ -1052,28 +1045,12 @@ void draw_visiblity_rays(CCustomMonster* self, const IGameObject* object, collid
 {
     using namespace ::detail::stalker::debug;
 
-    using feel_visible_Item = Feel::Vision::feel_visible_Item;
-    using VISIBLE_ITEMS = xr_vector<feel_visible_Item>;
-
-    feel_visible_Item* item = nullptr;
-    {
-        VISIBLE_ITEMS::iterator I = self->feel_visible.begin();
-        VISIBLE_ITEMS::iterator E = self->feel_visible.end();
-        for (; I != E; ++I)
-        {
-            if ((*I).O == object)
-            {
-                item = &*I;
-                break;
-            }
-        }
-    }
-
-    if (!item)
+    const Perception::Eye::Target* target = self->eye().target(object);
+    if (!target)
         return;
 
     Fvector start_position = self->eye_matrix.c;
-    Fvector dest_position = item->cp_LAST;
+    Fvector dest_position = target->point;
     Fvector direction = Fvector().sub(dest_position, start_position);
     float distance = direction.magnitude();
     direction.normalize();
@@ -1595,14 +1572,9 @@ void CAI_Stalker::OnRender()
         if (!memory().enemy().selected() || !memory().visual().visible_now(memory().enemy().selected()))
             return;
 
-        xr_vector<IGameObject*> objects;
-        feel_vision_get(objects);
-        if (std::find(objects.begin(), objects.end(), memory().enemy().selected()) != objects.end())
-        {
-            Fvector position = feel_vision_get_vispoint(const_cast<CEntityAlive*>(memory().enemy().selected()));
-            Level().debug_renderer().draw_aabb(position, .05f, .05f, .05f, color_xrgb(0 * 255, 255, 0 * 255));
-            return;
-        }
+        const Perception::Eye::Target* target = eye().target(memory().enemy().selected());
+        if (target && target->seen)
+            Level().debug_renderer().draw_aabb(target->point, .05f, .05f, .05f, color_xrgb(0 * 255, 255, 0 * 255));
 
         return;
     }

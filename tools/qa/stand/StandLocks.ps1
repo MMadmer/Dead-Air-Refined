@@ -1,4 +1,4 @@
-# Shared locks of the stand (PLAN.md 0.3-0.5): one ninja build and one stand run at
+# Shared locks of the stand: one ninja build and one stand run at
 # a time. Dot-source it:
 #
 #   . tools\qa\stand\StandLocks.ps1

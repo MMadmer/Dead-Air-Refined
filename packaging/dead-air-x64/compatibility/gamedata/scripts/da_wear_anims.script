@@ -1,7 +1,7 @@
 -- [DA_PORT] Анимации надевания брони, шлема и рюкзака.
 --
 -- Механика своя. Готовые наборы под это есть (Headgear Animations, FDDA Redone Outfit), но оба
--- помечены Proprietary; письма авторам отправлены, разбор в da_port/docs/anim_permission_letters.md.
+-- помечены Proprietary; письма авторам отправлены.
 -- До ответа играем движениями из FDDA 0.9b (Public Domain), а разделы вынесены в
 -- items_anm_da_wear.ltx - когда разрешение придёт, менять надо будет только их.
 --
