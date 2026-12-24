@@ -475,12 +475,6 @@ void CPHShell::SmoothElementsInertia(float k)
     }
 }
 
-void CPHShell::setEquelInertiaForEls(const dMass& M)
-{
-    for (auto& it : elements)
-        it->setInertia(M);
-}
-
 static BONE_P_MAP* spGetingMap = nullptr;
 void CPHShell::build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map)
 {
@@ -1234,10 +1228,6 @@ void CPHShell::add_BoneContactCallback(u16 bone_id, ObjectContactCallbackFun* ca
         }
 }
 
-void CPHShell::PureStep(float step)
-{
-    CPHObject::step(step);
-}
 void CPHShell::CollideAll()
 {
     CPHObject::Collide();

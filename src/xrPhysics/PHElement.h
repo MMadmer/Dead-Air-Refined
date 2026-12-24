@@ -123,7 +123,6 @@ public: //
     void setMassMC(float M, const Fvector& mass_center) override; // aux
     void setDensityMC(float M, const Fvector& mass_center) override; // aux
     void set_local_mass_center(const Fvector& mc) override;
-    void setInertia(const dMass& M); // aux
     void add_Mass(const SBoneShape& shape, const Fmatrix& offset, const Fvector& mass_center, float mass,
         CPHFracture* fracture = nullptr) override; // aux
     void set_BoxMass(const Fobb& box, float mass) override; // aux
