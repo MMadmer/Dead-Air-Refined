@@ -1,373 +1,153 @@
 #pragma once
 
 #include "space_restrictor.h"
-#include "xrEngine/Feel_Touch.h"
-#include "light_fixture.h"
 
-class CActor;
-class CLAItem;
+#include "anomaly/Archetype.h"
+#include "anomaly/Kernels.h"
+#include "anomaly/Show.h"
+
+#include "xrEngine/Feel_Touch.h"
+
 class CArtefact;
-class CParticlesObject;
 class CZoneEffector;
 
-#define SMALL_OBJECT_RADIUS 0.6f
-
-//информация о объекте, находящемся в зоне
-struct SZoneObjectInfo
-{
-    SZoneObjectInfo() : f_time_affected(Device.fTimeGlobal)
-    {
-    }
-    CGameObject* object{};
-    bool small_object{};
-    bool nonalive_object{};
-    //игнорирование объекта в зоне
-    bool zone_ignore{};
-    //присоединенные партиклы
-    xr_vector<CParticlesObject*> particles_vector;
-    //время прибывания в зоне
-    u32 dw_time_in_zone{};
-    float f_time_affected;
-
-    bool operator==(const CGameObject* O) const { return object == O; }
-};
-
+// An anomaly on the level. What it is comes from its section, once for all of a kind (anomaly::Archetype); what it does to
+// the objects inside is its kernel, which its class names; how it is seen and heard is its show. Here is the object itself:
+// who is inside, the phase of its life, and the ties to the level.
+//
+// Near the camera it lives every frame, further off with its schedule: the phases, the steps of its forces and the moments
+// of its show come out the same.
 class CCustomZone : public CSpaceRestrictor, public Feel::Touch
 {
     using inherited = CSpaceRestrictor;
 
 public:
-    CZoneEffector* m_actor_effector;
+    using Contact = anomaly::Contact;
+    using Phase = anomaly::Phase;
 
-    CCustomZone();
+    explicit CCustomZone(anomaly::Force force = anomaly::Force::none);
     ~CCustomZone() override;
 
-    bool net_Spawn(CSE_Abstract* DC) override;
-    void net_Export(NET_Packet& P) override;
     void Load(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
 
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;
 
     void UpdateCL() override;
-    virtual void UpdateWorkload(u32 dt);
     void shedule_Update(u32 dt) override;
-    virtual void enter_Zone(SZoneObjectInfo& io);
-    virtual void exit_Zone(SZoneObjectInfo& io);
+    bool register_schedule() const override { return true; }
+    bool AlwaysTheCrow() override;
+
     void feel_touch_new(IGameObject* O) override;
     void feel_touch_delete(IGameObject* O) override;
     bool feel_touch_contact(IGameObject* O) override;
     bool feel_touch_on_contact(IGameObject* O) override;
 
-    float effective_radius(float nearest_shape_radius);
     void OnEvent(const GameEvent& event) override;
-
-    float GetMaxPower() { return m_fMaxPower; }
-    void SetMaxPower(float p) { m_fMaxPower = p; }
-    //вычисление силы хита в зависимости от расстояния до центра зоны
-    //относительный размер силы (от 0 до 1)
-    float RelativePower(float dist, float nearest_shape_radius);
-    //абсолютный размер
-    float Power(float dist, float nearest_shape_radius);
-
-    CCustomZone* cast_custom_zone() override { return this; }
-    //различные состояния в которых может находиться зона
-    enum EZoneState
-    {
-        eZoneStateIdle = 0, //состояние зоны, когда внутри нее нет активных объектов
-        eZoneStateAwaking, //пробуждение зоны (объект попал в зону)
-        eZoneStateBlowout, //выброс
-        eZoneStateAccumulate, //накапливание энергии, после выброса
-        eZoneStateDisabled,
-        eZoneStateMax
-    };
-
-    IC ALife::EHitType GetHitType() { return m_eHitTypeBlowout; }
-protected:
-    enum EZoneFlags
-    {
-        eIgnoreNonAlive = (1 << 0),
-        eIgnoreSmall = (1 << 1),
-        eIgnoreArtefact = (1 << 2),
-        eZoneIsActive = (1 << 3),
-        eBlowoutWind = (1 << 4),
-        eBlowoutLight = (1 << 5),
-        eIdleLight = (1 << 6),
-        eUseOnOffTime = (1 << 8),
-        eIdleLightVolumetric = (1 << 9),
-        eIdleLightShadow = (1 << 10),
-        eAlwaysFastmode = (1 << 11),
-        eFastMode = (1 << 12),
-        eIdleObjectParticlesDontStop = (1 << 13),
-        eAffectPickDOF = (1 << 14),
-        eBoltEntranceParticles = (1 << 16),
-        eUseSecondaryHit = (1 << 17),
-        eVisibleByDetector = (1 << 18),
-        eSpawnBlowoutArtefacts = (1 << 19),
-        eIgnoreAlive = (1 << 20),
-        eIgnoreBig = (1 << 21),
-        //  The idle light flickers as an open fire's does (xrEngine/FireLight.h).
-        eIdleLightFlicker = (1 << 22),
-    };
-
-    u32 m_owner_id;
-    ObjectWatch m_owner; // by his id: he may come after the zone
-    void OwnerGone(IGameObject*) { m_owner_id = u32(-1); }
-    u32 m_ttl;
-    Flags32 m_zone_flags;
-    bool m_useExtraLight;
-
-    //максимальная сила заряда зоны
-    float m_fMaxPower;
-    //сила постоянного небольшого демеджа (для огненных и ядовитых мин)
-    float m_fSecondaryHitPower;
-
-    //линейный коэффициент затухания в зависимости от расстояния
-    float m_fAttenuation;
-    //процент удара зоны, который пойдет на физический импульс
-    float m_fHitImpulseScale;
-    //размер радиуса в процентах от оригинального,
-    //где действует зона
-    float m_fEffectiveRadius;
-
-    //тип наносимого хита
-    ALife::EHitType m_eHitTypeBlowout;
-
-    EZoneState m_eZoneState;
-
-    //текущее время пребывания зоны в определенном состоянии
-    int m_iStateTime;
-    int m_iPreviousStateTime;
-
-    u32 m_TimeToDisable;
-    u32 m_TimeToEnable;
-    u32 m_TimeShift;
-    u32 m_StartTime;
-
-    //массив с временами, сколько каждое состояние должно
-    //длиться (если 0, то мгновенно -1 - бесконечность,
-    //-2 - вообще не должно вызываться)
-    using StateTimeSVec = svector<int, eZoneStateMax>;
-    StateTimeSVec m_StateTime;
-
-    virtual void SwitchZoneState(EZoneState new_state);
-    virtual void OnStateSwitch(EZoneState new_state);
-    virtual void CheckForAwaking();
-    //обработка зоны в различных состояниях
-    virtual bool IdleState();
-    virtual bool AwakingState();
-    virtual bool BlowoutState();
-    virtual bool AccumulateState();
-
-    virtual void UpdateSecondaryHit(){};
-
-    virtual bool Enable();
-    virtual bool Disable();
-    void UpdateOnOffState();
-    virtual void GoEnabledState();
-    virtual void GoDisabledState();
-
-public:
-    bool IsEnabled() { return m_eZoneState != eZoneStateDisabled; };
-    void ZoneEnable();
-    void ZoneDisable();
-    EZoneState ZoneState() { return m_eZoneState; }
-
-protected:
-    //воздействие зоной на объект
-    virtual void Affect(SZoneObjectInfo* O) {}
-    //воздействовать на все объекты в зоне
-    void AffectObjects();
-
-    u32 m_dwAffectFrameNum;
-
-    // What a zone does to a body continuously runs in steps of a sixtieth of a second, whatever the frame rate: the
-    // numbers of the sections are per step.
-    static constexpr float affect_step_ms = 1000.f / 60.f;
-    static constexpr u32 affect_steps_max = 6;
-    float m_affect_time_ms{}; // time not yet made into steps
-    u32 m_affect_steps{};     // whole steps of this update
-    float m_affect_share{};   // the length of this update in steps
-    u32 m_workload_dt{};      // the length of this update, ms
-
-    //параметры для выброса, с какой задержкой
-    //включать эффекты и логику
-    u32 m_dwBlowoutParticlesTime;
-    u32 m_dwBlowoutLightTime;
-    u32 m_dwBlowoutSoundTime;
-    u32 m_dwBlowoutExplosionTime;
-    void UpdateBlowout();
-
-    //ветер
-    u32 m_dwBlowoutWindTimeStart;
-    u32 m_dwBlowoutWindTimePeak;
-    u32 m_dwBlowoutWindTimeEnd;
-    //сила ветра (увеличение текущего) (0,1) когда в аномалию попадает актер
-    float m_fBlowoutWindPowerMax;
-
-    //время, через которое, зона перестает реагировать
-    //на объект мертвый объект (-1 если не указано)
-    int m_iDisableHitTime;
-    //тоже самое но для маленьких объектов
-    int m_iDisableHitTimeSmall;
-    int m_iDisableIdleTime;
-
-    ////////////////////////////////
-    // имена партиклов зоны
-    //обычное состояние зоны
-    shared_str m_sIdleParticles;
-    //выброс зоны
-    shared_str m_sBlowoutParticles;
-    BOOL m_bBlowoutOnce;
-    shared_str m_sAccumParticles;
-    shared_str m_sAwakingParticles;
-
-    //появление большого и мальнекого объекта в зоне
-    shared_str m_sEntranceParticlesSmall;
-    shared_str m_sEntranceParticlesBig;
-    //поражение большого и мальнекого объекта в зоне
-    shared_str m_sHitParticlesSmall;
-    shared_str m_sHitParticlesBig;
-    //нахождение большого и мальнекого объекта в зоне
-    shared_str m_sIdleObjectParticlesSmall;
-    shared_str m_sIdleObjectParticlesBig;
-    shared_str m_sBoltEntranceParticles;
-
-    ref_sound m_idle_sound;
-    ref_sound m_awaking_sound;
-    ref_sound m_accum_sound;
-    ref_sound m_blowout_sound;
-    ref_sound m_hit_sound;
-    ref_sound m_entrance_sound;
-
-    //объект партиклов обычного состояния зоны
-    CParticlesObject* m_pIdleParticles;
-
-    //////////////////////////////
-    //подсветка аномалии
-
-    //подсветка idle состояния
-    LightFixture m_idle_light;
-    float m_fIdleLightRange;
-    float m_fIdleLightRangeDelta;
-    float m_fIdleLightHeight;
-    //  The fuel bed's diameter of a flickering light, m: it sets how fast the flame puffs.
-    float m_fIdleLightFireSize{0.6f};
-    const CLAItem* m_pIdleLAnim;
-
-    void StartIdleLight();
-    void StopIdleLight();
-    void UpdateIdleLight();
-    //  How the idle light flickers at this moment, `k` of its full strength (0..1).
-    void SetIdleLight(float k, float range_delta);
-
-    //подсветка выброса
-    ref_light m_pLight;
-    float m_fLightRange;
-    Fcolor m_LightColor;
-    float m_fLightTime;
-    float m_fLightTimeLeft;
-    float m_fLightHeight;
-    bool m_fLightShadow;
-    bool m_fLightVolumetric;
-    float m_fLightVolumetricQuality;
-    float m_fLightVolumetricIntensity;
-    float m_fLightVolumetricDistance;
-
-    void StartBlowoutLight();
-    void StopBlowoutLight();
-    void UpdateBlowoutLight();
-
-    //список партиклов для объетов внутри зоны
-    using OBJECT_INFO_VEC = xr_vector<SZoneObjectInfo>;
-    OBJECT_INFO_VEC m_ObjectInfoMap;
-
-    void CreateHit(u16 id_to, u16 id_from, const Fvector& hit_dir, float hit_power, s16 bone_id,
-        const Fvector& pos_in_bone, float hit_impulse, ALife::EHitType hit_type);
-
+    // A bullet.
     void Hit(SHit* pHDS) override;
 
-    //для визуализации зоны
-    virtual void PlayIdleParticles(bool bIdleLight = true);
-    // A sound of the zone itself; it goes with one that wanders.
-    void PlayHere(ref_sound& sound, u32 flags = 0);
-    virtual bool Wanders() const { return false; }
-    virtual void StopIdleParticles(bool bIdleLight = true);
-    void PlayAccumParticles();
-    void PlayAwakingParticles();
-    void PlayBlowoutParticles();
-    void PlayEntranceParticles(CGameObject* pObject);
-    void PlayBulletParticles(Fvector& pos);
-    void PlayBoltEntranceParticles();
-
-    void PlayHitParticles(CGameObject* pObject);
-
-    void PlayObjectIdleParticles(CGameObject* pObject);
-    void StopObjectIdleParticles(CGameObject* pObject);
-
+    CCustomZone* cast_custom_zone() override { return this; }
     bool IsVisibleForZones() override { return false; }
+    u32 ef_anomaly_type() const override { return kind().anomaly_type; }
+    u32 ef_weapon_type() const override { return kind().weapon_type; }
 
-    //обновление, если зона передвигается
-    virtual void OnMove();
-    Fvector m_vPrevPos;
-    u32 m_dwLastTimeMoved;
+    virtual void ZoneEnable() { change(Phase::Idle); }
+    virtual void ZoneDisable() { change(Phase::Disabled); }
+    bool IsEnabled() const { return m_life.phase() != Phase::Disabled; }
+    const anomaly::Clock& Life() const { return m_life; }
 
-    //////////////////////////////////////////////////////////////////////////
-    // список артефактов
-protected:
-    //рождение артефакта в зоне, во время ее срабатывания
-    //и присоединение его к зоне
-    void BornArtefact();
-    //выброс артефактов из зоны
-    void ThrowOutArtefact(CArtefact* pArtefact);
+    const anomaly::Archetype& kind() const { return *m_kind; }
+    ALife::EHitType GetHitType() const { return kind().hit_type; }
+    // Whether creatures have a reason to keep out of it.
+    bool HarmsCreatures() const { return m_kernel->harms_creatures(); }
+    // Whether they feel it when they are told to (g_ai_die_in_anomaly).
+    virtual bool FeltByCreatures() const { return HarmsCreatures(); }
 
-    void PrefetchArtefacts() const;
-    void SpawnArtefact() const;
-
-protected:
-    xr_vector<ObjectRef<CArtefact>> m_SpawnedArtefacts;
-
-    //вероятность того, что артефакт засповниться при единичном
-    //срабатывании аномалии
-    float m_fArtefactSpawnProbability;
-    //величина импульса выкидывания артефакта из зоны
-    float m_fThrowOutPower;
-    //высота над центром зоны, где будет появляться артефакт
-    float m_fArtefactSpawnHeight;
-
-    //имя партиклов, которые проигрываются во время и на месте рождения артефакта
-    shared_str m_sArtefactSpawnParticles;
-    //звук рождения артефакта
-    ref_sound m_ArtefactBornSound;
-
-    struct ARTEFACT_SPAWN
+    float GetMaxPower() const { return m_power; }
+    void SetMaxPower(float power) { m_power = power; }
+    // The share of its power at a distance from the middle of a shape of the radius, and the power itself.
+    float Strength(float distance, float radius) const
     {
-        shared_str section;
-        float      probability;
-    };
+        return anomaly::strength_at(distance, radius * kind().reach, kind().attenuation);
+    }
+    float Power(float distance, float radius) const { return m_power * Strength(distance, radius); }
+    // The power one standing there would meet.
+    float PowerAt(const Fvector& point) const { return m_kernel->power_at(point); }
+    // To the middle of the nearest of its shapes, whose radius that is.
+    void CalcDistanceTo(const Fvector& P, float& dist, float& radius) const;
+    // Of its bounding sphere.
+    Fvector Middle() const;
 
-    xr_vector<ARTEFACT_SPAWN> m_ArtefactSpawn;
-
-    //расстояние от зоны до текущего актера
-    float m_fDistanceToCurEntity;
+    // For its kernel.
+    xr_vector<Contact>& Contacts() { return m_contacts; }
+    // A blow for the body's whole mass; one that is felt leaves a mark and a sound.
+    void Strike(Contact& contact, const Fvector& direction, float power);
+    void HitBody(Contact& contact, const Fvector& direction, float power);
+    void HitBody(CGameObject& object, const Fvector& direction, float power, float impulse, ALife::EHitType type,
+        u16 bone = 0);
 
 protected:
-    u32 m_ef_anomaly_type;
-    u32 m_ef_weapon_type;
+    // `dt`: ms since the last time.
+    virtual void live(u32 dt);
+    // Whether it has anything to do in every frame while the camera is near.
+    virtual bool restless() const { return IsEnabled(); }
+    // One that moves by itself takes its new place.
+    virtual void wander(u32 /*dt*/) {}
+    // It was enabled or disabled.
+    virtual void turned(bool /*on*/) {}
+    virtual anomaly::Living living() const;
+    void change(Phase phase);
 
-public:
-    void CalcDistanceTo(const Fvector& P, float& dist, float& radius);
-    u32 ef_anomaly_type() const override;
-    u32 ef_weapon_type() const override;
-    bool register_schedule() const override { return true; }
-    // optimization FAST/SLOW mode
-public:
-    bool AlwaysTheCrow() override;
-    void o_switch_2_fast();
-    void o_switch_2_slow();
+    bool near_camera() const { return m_near; }
 
-    // Lain: added
+    anomaly::Show m_show;
+    std::unique_ptr<anomaly::Kernel> m_kernel;
+
 private:
-    virtual bool light_in_slow_mode() { return true; }
+    void live_on();
+    void become(Phase phase);
+    void set_near(bool on);
+    void refresh_show();
+    void follow_hours();
+    void feel_contacts(u32 dt);
+    void release_contacts();
+    void enter(Contact& contact);
+    void leave(Contact& contact);
+    void show_entrance(Contact& contact);
+    void show_bolt();
+    void unmark(Contact& contact);
+    void update_screen_effect();
+
+    void bear_artefact();
+    void throw_out(CArtefact& artefact);
+
+    const anomaly::Archetype* m_kind{};
+    anomaly::Clock m_life;
+    anomaly::Steps m_steps;
+    u32 m_lived{}; // until then, on the clock of the game
+    float m_power{ 100.f };
+
+    xr_vector<Contact> m_contacts;
+    bool m_stirred{}; // it answers somebody inside
+
+    bool m_near{ true };
+    bool m_always_near{};
+
+    // On and off by turns, ms; one that has no hours is always on.
+    struct
+    {
+        u32 on{}, off{}, shift{};
+        u32 since{};
+    } m_hours;
+
+    u32 m_owner_id{ u32(-1) }; // of who laid it: its blows are his
+    ObjectWatch m_owner; // by his id: he may come after the zone
+    void OwnerGone(IGameObject*) { m_owner_id = u32(-1); }
+
+    std::unique_ptr<CZoneEffector> m_screen_effect;
+    ref_sound m_entrance_sound, m_strike_sound, m_birth_sound;
+    xr_vector<ObjectRef<CArtefact>> m_artefacts; // it holds, to throw out
 };

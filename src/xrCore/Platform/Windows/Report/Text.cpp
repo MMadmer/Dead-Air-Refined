@@ -6,7 +6,7 @@
 #include "Report.h"
 
 #include "xrCore/Platform/System.h"
-#include "xrCore/Platform/Windows/WideText.h"
+#include "xrCore/Platform/WideText.h"
 
 #include <algorithm>
 #include <array>
@@ -176,11 +176,11 @@ void sanitize_line(xr_string& line, bool redactSecrets)
 } // namespace
 
 xr_string utf8_of(const std::wstring_view text) { return xr_string(std::string_view(Platform::Narrow(text))); }
-xr_string ansi_of(const std::wstring_view text) { return xr_string(std::string_view(Platform::Narrow(text, CP_ACP))); }
+xr_string ansi_of(const std::wstring_view text) { return xr_string(std::string_view(Platform::NarrowAnsi(text))); }
 
 xr_string utf8_of_ansi(const std::string_view text)
 {
-    return utf8_of(Platform::Widen(text, CP_ACP));
+    return utf8_of(Platform::WidenAnsi(text));
 }
 
 Sanitizer::Sanitizer(const Places& places)

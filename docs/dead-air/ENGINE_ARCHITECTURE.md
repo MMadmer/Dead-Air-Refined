@@ -598,6 +598,37 @@ goes along its arc as far as there is room, and no roll is asked beyond that; a 
 looks past, closer at once and away again smoothly. What a body walks through does not stop a camera, and no camera
 comes so near to a person that it sees into him.
 
+**The region a thing takes** - a trigger, an anomaly, a restrictor, a passage to another level, a smart cover - is a
+`Volume` (`src/Common/math/Volume.h`): balls and boxes in the space of its object, made once from what the level says
+and never changed, so any thread asks it without a lock and an object that moves has nothing to rebuild. It answers how
+far its surface is from a point and which part is the nearest, whether a sphere touches it, where a ray meets it and
+what holds the whole; the object's collision form (`CCF_Shape`) takes places of the world into its space. Nobody builds
+planes, corners or distances of a shape of his own.
+
+**An anomaly** is its section, a clock, a kernel and a show (`src/xrGame/anomaly`). The section is read once for all of
+its kind (`anomaly::Archetype`). The clock (`Cycle.h`) leads it through its phases - idle, awaking, blowout, accumulate,
+disabled - and hands every update the slice of a phase it covers: what a phase ran over is the next one's, and a moment
+inside a phase comes in exactly one slice, however long the frame was. The kernel (`Kernels.h`) is what it does to the
+bodies inside; a class of the object factory names one and has no update of its own. Its numbers are for a sixtieth of a
+second: a hit is given in every whole step, a pull by the share of one, so a frame rate changes neither. A dose goes by
+portions of a tenth of a second. The show (`Show.h`) is a list of emitters - particles, a sound, a light, a flash, wind,
+a blast, a motion of the model -, each with its phases and moments; a new way to see or hear an anomaly is an emitter
+and not a branch in its update. An anomaly lives in every frame while the camera is within 50 m of it (a fire's light:
+150 m) and with its schedule further off, by the same clock.
+
+**An artefact** is its section (`ArtefactDef`), the numbers scripts gave it in place of the section's
+(`artefact_overrides.h`: a mask and values, the record the extension save keeps by the artefact's id while it is not on
+the level) and its parts: what it does on the ground (`parts/artefact_parts.h`), how it keeps out of sight and is led
+along a path (`Parts::Hiding`). On its way to an anomaly it has an `ArtefactActivation`: stages with a light, a sound,
+particles and a motion each, by the clock of the game. One that lies further than 50 m from the camera takes a turn or
+two a second and its restless parts rest.
+
+**A detector** is its section too (`DetectorDef`), a list of what is in its reach and a screen. The list
+(`detect_list.h`) is a sphere asked of the space of objects with the detector's turn: the kinds of things the section
+names, each with its sound and periods; the hazards of the interface listen by the same list. Every frame there is one
+pass over what was found, which also brings out the artefacts that hide; when a signal comes and how high it is is said
+by `detector_signal.h`. A new detector is a class that shows what the pass gives it, and has no search of its own.
+
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, where it stands (a bone, the object itself, or a place the owner works out when it is asked), a colour or a track,
 a light round it - and switches it on and off. What burns is placed and coloured in one pass of Camera, once everything
@@ -605,8 +636,8 @@ stands; an object neither reads a track nor moves a light in its own update. Wha
 its colour, its range and its place differ from the described ones at this moment. The bones of an owner are not computed
 for a light that falls on nothing in the picture. The torch, the lamps, the zones' glow, the trails of artefacts and
 rockets, the flare and the devices in the hands are fixtures. Outside stay the flashes, which last a moment at a point
-and fade by a curve of their own - a shot (`CShootingObject`), an explosion (`CExplosive`), a zone's discharge
-(`CCustomZone::m_pLight`) -, the lights a module adds to a level (`xms_level_dress`), which belong to no object, and the
+and fade by a curve of their own - a shot (`CShootingObject`), an explosion (`CExplosive`), an anomaly's discharge
+(`anomaly::FlashEmitter`) -, the lights a module adds to a level (`xms_level_dress`), which belong to no object, and the
 light of the loading screen's first frames.
 
 **A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the

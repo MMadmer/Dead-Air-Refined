@@ -8,7 +8,7 @@
 int g_dar_community_links = 1;
 
 #include "CommunityHtmlCanvas.h"
-#include "xrCore/Platform/Windows/WideText.h"
+#include "xrCore/Platform/WideText.h"
 #include "xrEngine/da_media.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Static/UIStaticItem.h"

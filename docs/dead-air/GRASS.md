@@ -649,8 +649,8 @@ heading, sheltering by the baked hemi), the 8 wind motors (boots, bullets) and t
 (blasts, anomalies, rotors, scripts: MODDING.md), plus the push field of every creature and settled object, plus a
 lean downhill. Trails of NPCs, mutants and the player press the grass through the push field. An anomaly whose
 section blows air (`blowout_wind`: the springboard, the gravitational ones) draws the air in while it winds up
-(`CBaseGraviZone::MoveAir`) and throws it out from its discharge like a blast, at three times its radius (3..12 m) and
-twice its `blowout_wind_power` (`CCustomZone::UpdateBlowout`): stock only nudged the global wind factor, which the wind
+(`Whirl::move_air`) and throws it out from its discharge like a blast, at three times its radius (3..12 m) and
+twice its `blowout_wind_power` (`anomaly::BlastEmitter`): stock only nudged the global wind factor, which the wind
 field overwrites every frame.
 
 The wave is the gusts and lulls of the moment, not a harmonic: the tuft's lean is its mean (0.42 + 0.38 x the wind)

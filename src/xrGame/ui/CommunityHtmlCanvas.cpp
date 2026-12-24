@@ -4,7 +4,7 @@
 #include "StdAfx.h"
 #include "CommunityHtmlCanvas.h"
 
-#include "xrCore/Platform/Windows/WideText.h"
+#include "xrCore/Platform/WideText.h"
 
 #include <d2d1.h>
 #include <dwrite.h>

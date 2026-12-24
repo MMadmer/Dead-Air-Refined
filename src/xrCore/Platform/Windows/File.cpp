@@ -2,8 +2,9 @@
 // Released under the MIT licence, see License.txt
 
 #include "xrCore/Platform/File.h"
+#include "xrCore/Platform/WideText.h"
 
-#include "xrCore/Platform/Windows/WideText.h"
+#include <windows.h>
 #include <io.h>
 #include <share.h>
 #include <sys/stat.h>
@@ -204,14 +205,14 @@ std::optional<FileInfo> file_info(pcstr path)
     return file && GetFileInformationByHandle(file, &target) ? std::optional(told(target)) : std::nullopt;
 }
 
-std::filesystem::path native_path(pcstr path) { return Widen(path, CP_ACP); }
+std::filesystem::path native_path(pcstr path) { return WidenAnsi(path); }
 
 std::vector<FolderEntry> folder_entries(pcstr folder)
 {
     std::vector<FolderEntry> entries;
     const std::string_view path = folder;
     const std::string base = path.empty() || path.ends_with('\\') || path.ends_with('/') ? folder : std::string(path) + '\\';
-    visit(Widen(path, CP_ACP), [&](const WIN32_FIND_DATAW& entry) {
+    visit(WidenAnsi(path), [&](const WIN32_FIND_DATAW& entry) {
         std::string name = narrow(entry.cFileName);
         if (name.empty())
             return;
@@ -249,7 +250,7 @@ bool make_folder(pcstr path)
 bool remove_file(pcstr path) { return DeleteFileA(path) != FALSE; }
 bool remove_empty_folder(pcstr path) { return RemoveDirectoryA(path) != FALSE; }
 
-void remove_folder(pcstr path) { remove_tree(Widen(path, CP_ACP)); }
+void remove_folder(pcstr path) { remove_tree(WidenAnsi(path)); }
 
 std::error_code rename(pcstr from, pcstr to, const bool replace)
 {

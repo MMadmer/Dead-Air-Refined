@@ -39,9 +39,6 @@ bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
     m_entrance_time = 0;
     m_b_enabled = true;
     m_invite_str = DEF_INVITATION;
-    CCF_Shape* l_pShape = xr_new<CCF_Shape>(this);
-    SetCForm(l_pShape);
-
     CSE_Abstract* l_tpAbstract = (CSE_Abstract*)(DC);
     CSE_ALifeLevelChanger* l_tpALifeLevelChanger = smart_cast<CSE_ALifeLevelChanger*>(l_tpAbstract);
     R_ASSERT(l_tpALifeLevelChanger);
@@ -76,31 +73,11 @@ bool CLevelChanger::net_Spawn(CSE_Abstract* DC)
 
     feel_touch_clear();
 
-    for (auto& S : l_tpALifeLevelChanger->shapes)
-    {
-        switch (S.type)
-        {
-        case 0:
-        {
-            l_pShape->add_sphere(S.data.sphere);
-            break;
-        }
-        case 1:
-        {
-            l_pShape->add_box(S.data.box);
-            break;
-        }
-        }
-    }
+    SetCForm(xr_new<CCF_Shape>(this, l_tpALifeLevelChanger->volume()));
 
     BOOL bOk = inherited::net_Spawn(DC);
     if (bOk)
-    {
-        l_pShape->ComputeBounds();
-        Fvector P;
-        XFORM().transform_tiny(P, GetCForm()->getSphere().P);
         setEnabled(TRUE);
-    }
     g_lchangers.push_back(this);
     // the mode's world closes what it closes (XMS world rules); a world that says
     // nothing about transitions leaves the changer alone

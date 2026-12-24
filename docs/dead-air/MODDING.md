@@ -2364,6 +2364,83 @@ A prop, a car or a helicopter whose model has a `[destroyed]` section falls into
 - What a whirlwind tears apart and what is left of a creature are objects whatever their models say.
 - A pane (`breakable_object`) leaves the level in the moment it breaks; its shards are debris for `remove_time` seconds.
 
+## Anomalies: what one is seen and heard by
+
+The keys of an anomaly's section mean what they always did. Beside them the section may name any number of emitters, each
+a section of its own; several anomalies may name one.
+
+```ini
+[zone_mosquito_bald_loud]:zone_mosquito_bald
+emitters = emitter_dust, emitter_second_flash
+
+[emitter_dust]
+kind     = particles
+particles = anomaly2\gravity_idle00
+phases   = accumulate
+from     = 200                 ; ms from the beginning of the phase
+till     = 1200
+offset   = 0, 0.5, 0           ; m from the anomaly's middle, along the axes of the world
+
+[emitter_second_flash]
+kind     = flash
+phases   = blowout
+from     = 450
+light_color = 0.6, 0.8, 1
+light_range = 12
+light_time  = 0.3
+```
+
+| Key | Value | What it means |
+|---|---|---|
+| `kind` | `particles`, `sound`, `light`, `flash`, `wind`, `blast` | |
+| `phases` | words of `idle`, `awaking`, `blowout`, `accumulate`, `disabled` | when it lives; without the key in every phase but `disabled` |
+| `from` | ms, 0 | the moment of the phase it is set off at |
+| `till` | ms, `-1` for no end | of `particles`, `sound` and `light`: it lasts from `from` to this moment of the phase. Particles and a sound without the key are played once |
+| `offset` | three numbers, m | |
+| `particles`, `sound` | a name | of an effect or a group; of a sound without the extension |
+| `light_anim` or `light_color`, `light_range`, `light_range_delta`, `light_shadow`, `light_volumetric`, `light_flicker`, `light_fire_size` | as the `idle_light_*` keys of an anomaly | of `light` |
+| `light_color`, `light_range`, `light_time` (s), `light_shadow`, `light_volumetric` | as the keys of a blowout's light | of `flash` |
+| `wind_power`, `wind_rise`, `wind_fall` | a share; ms, 300 each | of `wind`: the wind of the place rises and falls round the anomaly |
+| `wind_power` | a share | of `blast`: a ring of air pushed out of it |
+
+An emitter with a mistake is left out, and the log names it. A phase shorter than `from` ends before the emitter begins.
+
+- **A phase is as long as its section says at any frame rate**, and what is timed inside it happens in every cycle.
+- **Particles that last are there while they can be seen**: past `r__particle_dist` (a fifth further, as for a fire) they
+  are let go of and begun again when the player comes back.
+- **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled.
+
+## Artefacts and detectors: what their sections say
+
+Every key below may be left out; without it the thing lacks what the key gives. (The inventory's pictures of an artefact's properties still read `*_restore_speed` and
+`hit_absorbation_sect`.)
+
+| Key of an artefact | What it is |
+|---|---|
+| `af_rank` | the detectors of this rank and above find it: 1 the simple one, 2 the advanced, 3 the elite and the scientific |
+| `particles` | shown all the time it lies on the ground |
+| `lights_enabled`, `trail_light_color`, `trail_light_range`, `idle_light_shadow` | its glow: `r,g,b` from 0 to 1, metres, whether things cast shadows in it |
+| `can_be_controlled` | `true`: it can keep out of sight and be led along a path by scripts. With an `af_rank` it hides by itself, 5 s after a detector showed it |
+| `det_show_particles`, `particles_bone`, `det_show_snd` | what is seen and heard when such one comes out; now and then the particles alone give it away to a player further than 40 m |
+| `artefact_activation_seq` | the section with its way to an anomaly: `starting`, `flying`, `idle_before_spawning`, `spawning`, each `seconds, "sound", r, g, b, light range, "particles", motion` |
+
+What it becomes is a line of `[artefact_spawn_zones]`: `<artefact> = <anomaly>, radius, power`; an artefact without a line
+is not activated.
+
+| Key of a detector | What it is |
+|---|---|
+| `af_radius` | how far it finds artefacts, metres |
+| `af_vis_radius` | an artefact that hides comes out nearer than this, metres |
+| `af_class_1`, `af_freq_1`, `af_sound_1_` and so on | a section of artefacts it answers for, the seconds between two signals at the artefact and at the end of the reach, the sound |
+| `zone_class_1`, `zone_freq_1`, `zone_sound_1_` and so on | the same for anomalies: the scientific detector, and the section `all_zone_detector` for the clicks of the interface |
+| `light_enabled` | it is a lamp too; the `light_*` keys that describe it are needed then |
+| `light_enable_from_idle`, `light_disable_from_idle` | the lamp is lit once the item is up and goes out as it begins to go down (`true`, as for every lamp without the keys), or burns through both motions (`false`) |
+| `light_hud_only` | the lamp does not burn while the item lies on the ground |
+| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. Without the key it is so for `device_flashlight` and the sections that begin with `device_glowstick` |
+| `particles`, `particles_bone`, `particles_enabled`, `hud_particles_enabled` | particles at a bone of its model on the ground and at the first fire point of its model in the hands |
+
+A detector answers for artefacts that lie about, not for those somebody carries.
+
 ## Doors, gates, lifts and platforms
 
 The game knows a physics object (`O_PHYS_S` and what derives from it) as a thing that moves by the object's own model; no

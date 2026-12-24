@@ -38,7 +38,6 @@ constexpr size_t helmetRecordSize = 2 * sizeof(u16) + sizeof(u32);
 constexpr size_t artefactRecordSize = 2 * sizeof(u16) + 2 * sizeof(u32) +
     artefactOverrideValueCount * sizeof(float);
 constexpr u32 maxObjectRecords = std::numeric_limits<u16>::max();
-constexpr u32 artefactKnownMask = (1u << artefactOverrideValueCount) - 1u;
 
 // An id is somebody else's after that many others, whenever the game is saved and loaded in between.
 constexpr size_t maxGivenBackIds = 4096;
@@ -268,29 +267,15 @@ bool decode_helmet_chunk(const xr_vector<u8>& payload, xr_vector<SHelmetFilterSa
     return true;
 }
 
-bool artefact_record_valid(const SArtefactOverrideSaveState& record)
-{
-    const u32 knownMask = record.changedMask & artefactKnownMask;
-    if (record.objectId == u16(-1) || !knownMask)
-        return false;
-
-    for (u32 index = 0; index < artefactOverrideValueCount; ++index)
-    {
-        if ((knownMask & (1u << index)) && !std::isfinite(record.values[index]))
-            return false;
-    }
-    return true;
-}
-
 bool encode_artefact_record(const SArtefactOverrideSaveState& record, u8*& cursor)
 {
-    if (!artefact_record_valid(record))
+    if (!record.valid())
         return false;
 
     write_value(cursor, record.objectId);
     write_value(cursor, u16{});
     write_value(cursor, record.sectionChecksum);
-    write_value(cursor, record.changedMask & artefactKnownMask);
+    write_value(cursor, record.changedMask & SArtefactOverrideSaveState::known_mask);
     for (const float value : record.values)
         write_value(cursor, value);
     return true;
@@ -316,8 +301,8 @@ bool decode_artefact_chunk(const xr_vector<u8>& payload, xr_vector<SArtefactOver
         read_value(cursor, record.changedMask);
         for (float& value : record.values)
             read_value(cursor, value);
-        record.changedMask &= artefactKnownMask;
-        if (reserved || !artefact_record_valid(record))
+        record.changedMask &= SArtefactOverrideSaveState::known_mask;
+        if (reserved || !record.valid())
         {
             ++skipped;
             continue;

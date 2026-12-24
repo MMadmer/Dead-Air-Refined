@@ -12,7 +12,7 @@
 #include "Common/Common.hpp"
 #include "xrCore/xrCore.h"
 #include "xrCore/Platform/File.h"
-#include "xrCore/Platform/Windows/WideText.h"
+#include "xrCore/Platform/WideText.h"
 #include "xrEngine/Engine.h"
 #include "xrEngine/da_loading_presenter.h"
 #include "xrEngine/da_watchdog.h"
@@ -875,7 +875,7 @@ public:
             return false;
 
         // A loose file plays from its path; one of an archive through a stream over the archive's bytes.
-        const std::wstring name = Platform::Widen(fn, CP_ACP);
+        const std::wstring name = Platform::WidenAnsi(fn);
         BSTR url = SysAllocString(name.c_str());
         const CLocatorAPI::file* desc = FS.GetFileDesc(fn);
         if (desc && desc->vfs == std::numeric_limits<size_t>::max())

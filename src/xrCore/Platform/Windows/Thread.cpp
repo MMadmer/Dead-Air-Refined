@@ -2,9 +2,9 @@
 // Released under the MIT licence, see License.txt
 
 #include "xrCore/Platform/Thread.h"
+#include "xrCore/Platform/WideText.h"
 
-#include "xrCore/Platform/Windows/WideText.h"
-
+#include <windows.h>
 #include <algorithm>
 #include <memory>
 

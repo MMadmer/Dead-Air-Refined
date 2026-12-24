@@ -13,7 +13,7 @@
 
 #include <dxcapi.h>
 
-#include "xrCore/Platform/Windows/WideText.h"
+#include "xrCore/Platform/WideText.h"
 
 #include "gvk_shader.h"
 #include "gvk_spirv_reflect.h"

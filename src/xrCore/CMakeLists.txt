@@ -264,6 +264,7 @@ target_sources_grouped(
     Platform/Shortcuts.h
     Platform/System.h
     Platform/Thread.h
+    Platform/WideText.h
 )
 
 # The system's side of it. A file of its own each: the system's headers and macros stay in it.
@@ -289,7 +290,7 @@ if (WIN32)
         Platform/Windows/System.cpp
         Platform/Windows/Thread.cpp
         Platform/Windows/ThreadState.h
-        Platform/Windows/WideText.h
+        Platform/Windows/WideText.cpp
     )
 else()
     set(XRAY_PLATFORM_SOURCES

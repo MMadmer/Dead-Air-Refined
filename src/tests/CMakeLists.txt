@@ -46,6 +46,7 @@ else()
         scratch_tests.cpp
         spatial_tests.cpp
         strings_tests.cpp
+        volume_tests.cpp
         xms_tests.cpp
     )
     set_property(GLOBAL PROPERTY GRIZZLY_TESTS_SUITES ${_tests})

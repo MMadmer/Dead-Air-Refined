@@ -9,6 +9,7 @@
 #include "xrEngine/da_snow_field.h"
 
 #include "Layers/Vulkan/Render/FBasicVisual.h"
+#include "Layers/Vulkan/Render/ParticleEffect.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
 #include "Layers/Vulkan/Render/Skinning.h"
 #include "Layers/Vulkan/Render/da_decals.h"
@@ -887,6 +888,8 @@ void CRender::OnCameraUpdated()
         Details->DispatchMTCalc();
     }
 }
+
+float CRender::ParticlesReach() const { return float(ps_r__particle_dist) * PS::farthest_reach; }
 
 void CRender::OnFrame()
 {
