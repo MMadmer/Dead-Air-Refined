@@ -294,6 +294,13 @@ WeaponUpgradeDef::WeaponUpgradeDef(const CInifile& ini, const shared_str& sectio
         m_fit.silenced_flame.size() || m_fit.silenced_smoke.size();
 }
 
+const ScopeMount* WeaponFit::scope_place(const size_t chosen) const
+{
+    // The scope an upgrade builds in has the last place, whatever was chosen before.
+    const size_t place = scope == ALife::eAddonPermanent && !scopes.empty() ? scopes.size() - 1 : chosen;
+    return place < scopes.size() ? scopes[place] : nullptr;
+}
+
 void WeaponUpgradeDef::apply(WeaponFit& fit) const
 {
     const auto take = [](auto& value, const auto& said) {
