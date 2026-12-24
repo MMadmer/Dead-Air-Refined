@@ -474,6 +474,8 @@ target_sources(xrGame PRIVATE
     debris_body.h
     surface_fx.cpp
     surface_fx.h
+    surface_route.cpp
+    surface_route.h
     surface_trace.cpp
     surface_trace.h
     walkers.cpp
@@ -572,6 +574,10 @@ target_sources(xrGame PRIVATE
     Level.cpp
     level_debug.cpp
     level_debug.h
+    level_faces.cpp
+    level_faces.h
+    level_surfaces.cpp
+    level_surfaces.h
     LevelGraphDebugRender.cpp
     LevelGraphDebugRender.hpp
     Level.h

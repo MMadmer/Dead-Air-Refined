@@ -358,6 +358,13 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
   not, or the creature climbs by choice, the surfaces along the ground are looked at too. A place above the ground belongs to
   the node under it, and one the creature may not be at closes what is over it. The line is straight wherever an even
   surface is whole around it, and the body leans over an edge.
+- `LevelSurfaces` (`src/xrGame/level_surfaces.*`) keeps a space for each size of body and has its tiles made on the loaders'
+  lane, like the columns of the air. What a body goes through is no surface, water among it; where the ground changes, the
+  tiles there are made anew.
+
+`CSurfaceRoute` puts these together for what climbs: it is told where the creature is and where it goes, asks as the others
+do, under the creature's restrictions, and answers with the `MotionTarget` of a step. What holds a body on a wall is the
+body's own matter; nothing of a route is saved.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a

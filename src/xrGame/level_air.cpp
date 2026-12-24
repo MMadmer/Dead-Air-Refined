@@ -5,10 +5,9 @@
 #include "level_air.h"
 
 #include "Level.h"
+#include "level_faces.h"
 
 #include "xrAssets/Lane.h"
-#include "xrCDB/xrCDB.h"
-#include "xrMaterialSystem/GameMtlLib.h"
 
 #include <cmath>
 #include <memory>
@@ -33,24 +32,8 @@ public:
 
     void load() override
     {
-        const Fbox box = m_space.box_of(m_column);
-        Fvector centre, half;
-        box.getcenter(centre);
-        box.getradius(half);
-        CDB::COLLIDER around;
-        around.box_query(0, &m_level, centre, half);
-
-        // A body flies through what lets one through. It does not dive, and a wall that stops nobody but the player is none.
-        xr_vector<Nav::AirTriangle> triangles;
-        triangles.reserve(around.r_count());
-        for (const CDB::RESULT& face : *around.r_get())
-        {
-            const Flags32& flags = GMLib.GetMaterialByIdx(u16(face.material))->Flags;
-            if (flags.test(SGameMtl::flActorObstacle) || (flags.test(SGameMtl::flPassable) && !flags.test(SGameMtl::flLiquid)))
-                continue;
-            triangles.push_back({face.verts[0], face.verts[1], face.verts[2]});
-        }
-        m_air = m_space.make(m_column, triangles);
+        // What flies does not dive.
+        m_air = m_space.make(m_column, LevelFaces::in(m_level, m_space.box_of(m_column), LevelFaces::Water::Stops));
     }
 
     bool finish() override
