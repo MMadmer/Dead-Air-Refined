@@ -798,7 +798,8 @@ pcstr CScriptGameObject::get_smart_cover_description() const
             LuaMessageType::Error, "smart_cover::object : cannot access class member get_smart_cover_description!");
         return nullptr;
     }
-    return smart_cover_object->get_cover().get_description()->table_id().c_str();
+    smart_cover::cover const* const cover = smart_cover_object->get_cover();
+    return cover ? cover->get_description()->table_id().c_str() : nullptr;
 }
 
 void CScriptGameObject::PhantomSetEnemy(CScriptGameObject* enemy)

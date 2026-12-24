@@ -1115,6 +1115,8 @@ target_sources(xrGame PRIVATE
     smart_cover_description_inline.h
     smart_cover_detail.cpp
     smart_cover_detail.h
+    smart_cover_entry.cpp
+    smart_cover_entry.h
     smart_cover_evaluators.cpp
     smart_cover_evaluators.h
     smart_cover.h

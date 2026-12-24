@@ -47,7 +47,6 @@ target_sources_grouped(
     FILES
     pch.cpp
     pch.hpp
-    xrScriptEngine.cpp
     xrScriptEngine.hpp
 )
 

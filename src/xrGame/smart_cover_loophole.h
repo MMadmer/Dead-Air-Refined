@@ -11,7 +11,6 @@
 
 #include "Common/Noncopyable.hpp"
 #include "smart_cover_detail.h"
-#include "xrScriptEngine/script_space_forward.hpp"
 #include "xrCommon/xr_flat_map.h"
 #include "xrAICore/Navigation/graph_abstract.h"
 #include "smart_cover_action.h"
@@ -43,16 +42,18 @@ private:
     Fvector m_danger_fov_direction;
     Fvector m_enter_direction;
     shared_str m_id;
-    float m_fov;
-    float m_danger_fov;
-    float m_range;
-    bool m_enterable;
-    bool m_usable;
-    bool m_exitable;
+    float m_fov{};
+    float m_danger_fov{};
+    float m_range{};
+    bool m_enterable{};
+    bool m_usable{};
+    bool m_exitable{};
 
 public:
-    loophole(luabind::adl::object const& description);
+    loophole(shared_str const& id);
     ~loophole();
+    // Whether the table says all a loophole cannot do without; the log names what it does not say.
+    bool load(detail::entry const& source);
     IC shared_str const& id() const;
     IC float const& range() const;
     IC float const& fov() const;
@@ -67,14 +68,13 @@ public:
     IC bool const& usable() const;
     IC bool const& exitable() const;
     IC void exitable(bool value);
-    Animations const& action_animations(shared_str const& action_id, shared_str const& animation_id) const;
-    TransitionData const& transition_animations(shared_str const& action_from, shared_str const& action_to) const;
+    // Null when the description has none, never an empty list.
+    Animations const* action_animations(shared_str const& action_id, shared_str const& animation_id) const;
+    TransitionData const* transition_animations(shared_str const& action_from, shared_str const& action_to) const;
     IC bool is_action_available(shared_str const& action_id) const;
-    void exit_position(Fvector& position) const;
 
 private:
-    void add_action(LPCSTR type, luabind::adl::object const& table);
-    void fill_transitions(luabind::adl::object const& transitions_table);
+    void load_transitions(detail::entry const& source);
 };
 
 } // namespace smart_cover
