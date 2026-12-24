@@ -25,7 +25,7 @@ IC bool CRestrictedObject::actual() const { return (m_actual); }
 #ifdef DEBUG
 IC void CRestrictedObject::initialize()
 {
-    if (m_applied)
+    if (applied())
         remove_border();
 }
 #endif // DEBUG

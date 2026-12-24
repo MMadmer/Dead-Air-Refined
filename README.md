@@ -7,18 +7,19 @@ installation, diagnostics, bug reporting, and automatic updates.
 
 Current release: **1.6.8**
 
-Required game: **Dead Air 0.98b or Dead Air Revolution II**
+Game: **Dead Air 0.98b or Dead Air Revolution II**; without one the installer
+downloads Dead Air 0.98b itself
 
 Supported platform: **Windows x64**
 
 Graphics: **a GPU with Vulkan 1.3 and a current driver** (see
 [System requirements](#system-requirements))
 
-The release is distributed as a patch for an existing game installation. The
-base game's content is not included. Refined's own assets are not inside the
-download either: they are published separately as versioned, hash-named bundles
-and fetched during installation, so an installation always holds exactly the
-content its version declares.
+The installer lays Refined over an existing game, or makes a whole installation
+in an empty folder: the files of Dead Air 0.98b, byte for byte, and Refined over
+them. Neither they nor Refined's own assets are inside the installer: they are
+published separately and fetched during installation, so an installation always
+holds exactly the content its version declares.
 
 ## Project lineage
 
@@ -88,8 +89,9 @@ upstream, and where the untouched code that actually runs is.
 - Versioned content bundles pinned to the game version and verified by hash at
   every start: an installation is either complete or reported as broken, with a
   repair that re-fetches exactly what is missing.
-- Patch installer that fetches and verifies the release's content before it
-  changes anything, and restores the original 32-bit runtime during removal.
+- One installer for an existing game and for an empty folder. It fetches and
+  verifies everything before it changes anything, and restores the original
+  32-bit runtime during removal.
 
 Development and validation rules are defined in
 [`PROJECT_RULES.md`](PROJECT_RULES.md). Technical specifications are available
@@ -112,10 +114,10 @@ graphics card and asks for a driver update from the card maker's website.
 ## Installation
 
 Download only one release asset. Most users need
-`Dead-Air-Refined-1.5.0-Setup.exe`; it supports both first-time installation
+`Dead-Air-Refined-<version>-Setup.exe`; it supports both first-time installation
 and manual upgrades from an earlier Refined version, and it is the only asset
 that installs content on a machine that has none. Use
-`Dead-Air-Refined-1.5.0-Update.zip` when you prefer to upgrade an
+`Dead-Air-Refined-<version>-Update.zip` when you prefer to upgrade an
 existing Refined installation by hand: extract it into the game root and
 replace the existing files. It carries the runtime and the content manifest but
 not the content itself, so it can upgrade an installation that already has its
@@ -125,15 +127,16 @@ is ready to play.
 The built-in updater downloads the patch archive on its own. You do not need
 more than one file.
 
-1. Install Dead Air 0.98b or Dead Air Revolution II.
-2. Close the game and any tools that may keep its files open.
-3. Download `Dead-Air-Refined-1.5.0-Setup.exe` from the latest release.
-4. Select the root game directory containing `xrEngine.exe`, `fsgame.ltx`, and
-   the `database` directory.
-5. Let the content download finish. It runs before anything on disk is
+1. Close the game and any tools that may keep its files open.
+2. Download `Dead-Air-Refined-<version>-Setup.exe` from the latest release.
+3. Select the root directory of Dead Air 0.98b or Dead Air Revolution II, the
+   one containing `xrEngine.exe`, `fsgame.ltx`, and the `database` directory.
+   Without either of them select an empty folder: the installer downloads the
+   game itself as well.
+4. Let the content download finish. It runs before anything on disk is
    changed, so cancelling it leaves the installation exactly as it was, and
    what was already downloaded is kept and reused on the next attempt.
-6. Complete the wizard and start the game normally.
+5. Complete the wizard and start the game normally.
 
 The installer updates both an original 32-bit installation and an earlier
 Dead Air: Refined installation. An installation consists of three parts:
@@ -148,7 +151,7 @@ Dead Air: Refined installation. An installation consists of three parts:
 Those are the only places inside the game folder the installer writes; outside
 it, it creates Start-menu shortcuts, an optional desktop shortcut, and the
 standard Windows uninstall entry, all of which the uninstaller removes. The
-game's own archives are never replaced, and `gamedata`, `appdata`, saves,
+archives of a game that was there are never replaced, and `gamedata`, `appdata`, saves,
 `MODS`, and JSGME state are left alone.
 
 If content ever goes missing or is damaged, the game reports the installation
@@ -183,6 +186,9 @@ original 32-bit runtime when its backup is present. It also removes the content
 the installation downloaded: the bundles its manifest names, any bundle-shaped
 file left over from an earlier revision, and the download cache. Anything it
 cannot delete is reported by name instead of being quietly left behind.
+
+An installation that downloaded the game itself removes the game's files too; a
+game that was there before Refined stays.
 
 Rolling back to an earlier Refined version is not offered. User saves,
 configuration files, `gamedata`, `MODS`, and JSGME state are not removed.
@@ -327,8 +333,8 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`LUA_RUNTIME.md`](docs/dead-air/LUA_RUNTIME.md) — the collector, the JIT and the bindings.
 - [`OPTIMIZATION_PLAN.md`](docs/dead-air/OPTIMIZATION_PLAN.md) — what was made faster, how it was measured and what
   was refused.
-- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and placing, the device, the samples, the catalog and
-  the check without a device.
+- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and placing, the rules of every kind of sounds, the device,
+  the samples, the catalog and the check without a device.
 - [`DEBUG_MENU.md`](docs/dead-air/DEBUG_MENU.md) — the debug menu.
 
 **The game**

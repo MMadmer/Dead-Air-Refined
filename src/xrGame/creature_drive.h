@@ -13,6 +13,7 @@
 #include <string_view>
 
 class CCustomMonster;
+class CFlight;
 
 class XR_NOVTABLE CreatureDrive
 {
@@ -32,6 +33,10 @@ public:
     virtual void leave() {}
     // Somebody else has put the body where it is.
     virtual void placed() {}
+    // The body is dead or leaves the level: nothing carries it any more.
+    virtual void gone() {}
+    // At a scheduled turn of the creature.
+    virtual void update() {}
 
     // A frame of the way: the place of the body then.
     virtual Fvector move(float dt) = 0;
@@ -47,6 +52,10 @@ public:
     [[nodiscard]] virtual BodyFrame frame() const;
     // How fast the body really goes its way; nothing where that is what it is asked for.
     [[nodiscard]] virtual std::optional<float> speed() const { return {}; }
+    // The yaw the body has by the way it goes; nothing where it is turned as it is asked.
+    [[nodiscard]] virtual std::optional<float> yaw() const { return {}; }
+    // Of who goes through the air: the ways of the ground are nothing to him.
+    [[nodiscard]] virtual const CFlight* flight() const { return nullptr; }
 };
 
 namespace CreatureDrives

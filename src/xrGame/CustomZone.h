@@ -5,8 +5,7 @@
 #include "anomaly/Archetype.h"
 #include "anomaly/Kernels.h"
 #include "anomaly/Show.h"
-
-#include "xrEngine/Feel_Touch.h"
+#include "triggers/TriggerWorld.h"
 
 class CArtefact;
 class CZoneEffector;
@@ -17,7 +16,7 @@ class CZoneEffector;
 //
 // Near the camera it lives every frame, further off with its schedule: the phases, the steps of its forces and the moments
 // of its show come out the same.
-class CCustomZone : public CSpaceRestrictor, public Feel::Touch
+class CCustomZone : public CSpaceRestrictor, public TriggerVolume
 {
     using inherited = CSpaceRestrictor;
 
@@ -40,9 +39,6 @@ public:
     bool register_schedule() const override { return true; }
     bool AlwaysTheCrow() override;
 
-    void feel_touch_new(IGameObject* O) override;
-    void feel_touch_delete(IGameObject* O) override;
-    bool feel_touch_contact(IGameObject* O) override;
     bool feel_touch_on_contact(IGameObject* O) override;
 
     void OnEvent(const GameEvent& event) override;
@@ -50,6 +46,7 @@ public:
     void Hit(SHit* pHDS) override;
 
     CCustomZone* cast_custom_zone() override { return this; }
+    TriggerVolume* cast_trigger_volume() override { return this; }
     bool IsVisibleForZones() override { return false; }
     u32 ef_anomaly_type() const override { return kind().anomaly_type; }
     u32 ef_weapon_type() const override { return kind().weapon_type; }
@@ -101,6 +98,10 @@ protected:
     virtual anomaly::Living living() const;
     void change(Phase phase);
 
+    bool takes(IGameObject* thing) override;
+    void entered(IGameObject* thing) override;
+    void left(IGameObject* thing) override;
+
     bool near_camera() const { return m_near; }
 
     anomaly::Show m_show;
@@ -108,11 +109,12 @@ protected:
 
 private:
     void live_on();
+    void go_on_to(Phase phase);
     void become(Phase phase);
     void set_near(bool on);
     void refresh_show();
     void follow_hours();
-    void feel_contacts(u32 dt);
+    void attend(u32 dt);
     void release_contacts();
     void enter(Contact& contact);
     void leave(Contact& contact);
@@ -126,12 +128,14 @@ private:
 
     const anomaly::Archetype* m_kind{};
     anomaly::Clock m_life;
+    std::optional<Phase> m_asked; // the last phase it was told to go to, until the word comes
     anomaly::Steps m_steps;
     u32 m_lived{}; // until then, on the clock of the game
     float m_power{ 100.f };
 
     xr_vector<Contact> m_contacts;
     bool m_stirred{}; // it answers somebody inside
+    bool m_called{}; // it answers somebody who came since its last turn, whether he is inside still or not
 
     bool m_near{ true };
     bool m_always_near{};

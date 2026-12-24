@@ -50,7 +50,8 @@
 
 // What every renderer of this engine has: the macros stay for the shaders of mods that ask for them. The sun's cascades are
 // one array view of s_smap (shadow.h), the normal and the material word lie in the position target (gbuffer_pack.h), the
-// ambient occlusion is a pass of its own that combine_1 samples.
+// ambient occlusion is a pass of its own that combine_1 samples. The original's combine_1.ps, which does not, computes its
+// own in ssao.ps, and that file does nothing without a quality.
 GVK_CONSTANT(FP16_FILTER, "1")
 GVK_CONSTANT(FP16_BLEND, "1")
 GVK_CONSTANT(USE_HWSMAP, "1")
@@ -58,9 +59,11 @@ GVK_CONSTANT(USE_HWSMAP_PCF, "1")
 GVK_CONSTANT(USE_BRANCHING, "1")
 GVK_CONSTANT(USE_VTF, "1")
 GVK_CONSTANT(SM_5, "1")
+GVK_CONSTANT(SAD4_SUPPORTED, "1")
 GVK_CONSTANT(SMAP_ARRAY, "1")
 GVK_CONSTANT(GBUFFER_OPTIMIZATION, "1")
 GVK_CONSTANT(USE_GTAO, "1")
+GVK_CONSTANT(SSAO_QUALITY, "3")
 
 GVK_SETTING(SoftWater, "", "USE_SOFT_WATER=1")
 GVK_SETTING(SoftParticles, "", "USE_SOFT_PARTICLES=1")

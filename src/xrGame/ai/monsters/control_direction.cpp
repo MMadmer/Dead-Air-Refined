@@ -73,6 +73,8 @@ void CControlDirection::update_frame()
     {
         event_data.angle |= SRotationEventData::eHeading;
     }
+    if (const std::optional<float> yaw = m_object->drive().yaw())
+        m_heading.current_angle = angle_normalize(*yaw);
 
     // update pitch
     velocity_lerp(
@@ -107,7 +109,7 @@ void CControlDirection::update_frame()
 
 void CControlDirection::pitch_correction()
 {
-    if (m_object->kind().traits.keeps_level)
+    if (m_object->kind().traits.keeps_level || m_object->drive().flight())
         return;
 
     // extended feature to pitch by path (wall climbing)

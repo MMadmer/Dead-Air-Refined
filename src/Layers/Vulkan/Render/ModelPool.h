@@ -15,6 +15,7 @@
 #include "xrEngine/Render.h"
 
 #include <memory>
+#include <span>
 
 namespace xray::render
 {
@@ -64,9 +65,9 @@ public:
     static dxRender_Visual* LoadLod(pcstr name);
 
     // The game thread's. A model nobody announced is read here and now.
-    dxRender_Visual* Create(pcstr name, ModelUse use = ModelUse::World);
+    dxRender_Visual* Create(pcstr name, std::span<const shared_str> motions = {});
     // From any thread (IRender::model_Announce).
-    Assets::Ticket Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World);
+    Assets::Ticket Announce(pcstr name, const Assets::Order& order, std::span<const shared_str> motions = {});
 
     dxRender_Visual* CreatePE(PS::CPEDef* source);
     dxRender_Visual* CreatePG(PS::CPGDef* source);
@@ -91,19 +92,19 @@ public:
 private:
     struct Named
     {
-        Named(pcstr given, ModelUse use);
+        explicit Named(pcstr given, std::span<const shared_str> motions = {});
 
         xr_string name; // lower case, without an extension
         xr_string file; // empty when there is none
         shared_str key;
-        ModelUse use;
+        xr_vector<shared_str> motions; // those the game adds
         bool of_level{};
     };
     class Coming;
 
     // What a name means here, from any thread. It is found out once for a level: the file system is asked up to three times
     // for it.
-    std::shared_ptr<const Named> named(pcstr given, ModelUse use);
+    std::shared_ptr<const Named> named(pcstr given, std::span<const shared_str> motions = {});
 
     static ModelBase* read(const Named& model);
     ModelBase* take(const Named& model);
@@ -113,7 +114,7 @@ private:
 
     using Names = xr_unordered_map<xr_string, std::shared_ptr<const Named>, xr_string_hash, std::equal_to<>>;
     std::mutex m_names_lock;
-    Names m_names[2]; // by use
+    Names m_names; // of the models without motions of the game's
     xr_string m_names_level; // the folder of the level they are of
 
     Assets::Store<ModelBase, ModelTraits> m_bases;

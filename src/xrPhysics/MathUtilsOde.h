@@ -232,8 +232,4 @@ IC void dVectorInterpolate(float* res, const float* from, const float* to, float
     dVectorInterpolate(res, tov, k);
 }
 
-float E_NL(dBodyID b1, dBodyID b2, const dReal* norm);
-
-float E_NlS(dBodyID body, const dReal* norm, float norm_sign); // if body c.geom.g1 norm_sign + else -
-
 #pragma warning(pop)

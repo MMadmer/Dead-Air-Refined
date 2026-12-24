@@ -125,6 +125,10 @@ the first try failed (`lock_waits`, `src/xrCore/Threading/Lock.hpp`), and a lock
 through code of no module, the scripts' machine code, is taken up again at the first address above that a call returns
 to.
 
+When no reporter runs or it does not answer, there is no report, and the watchdog tells the log itself
+(`! [watchdog] no frame for 15 s: the game has stopped. No diagnostic report ...`): how long no frame has come, and what
+the main thread is at with its stack, read in the game's own process (`LogStackTrace`).
+
 A graphics card that keeps the game waiting for ten seconds, or is lost, leaves an account of its own in the log
 (`! the passes the card began and did not finish`, `! the driver's account of the fault`; `vulkan-native/ARCHITECTURE.md`
 section 5.5), written before the game ends. It names passes and buffers of the engine, addresses of the card's memory and

@@ -39,8 +39,9 @@
 #include "InventoryOwner.h"
 #include "Inventory.h"
 #include "HudItem.h"
+#include "triggers/LevelTriggers.h"
+#include "triggers/TriggerWorld.h"
 
-extern MagicBox3 MagicMinBox(int iQuantity, const Fvector* akPoint);
 
 #ifdef DEBUG
 #include "debug_renderer.h"
@@ -149,8 +150,12 @@ void CGameObject::setEnabled(bool _enabled)
     if (_enabled)
     {
         Props.bEnabled = 1;
-        if (CForm)
+        if (CForm && !(spatial.type & STYPE_COLLIDEABLE))
+        {
             spatial.type |= STYPE_COLLIDEABLE;
+            if (spatial_registered())
+                LevelTriggers::moved(*this, spatial.sphere);
+        }
     }
     else
     {
@@ -303,6 +308,9 @@ void CGameObject::net_Destroy()
         smart_cast<IKinematics*>(Visual())->Callback(nullptr, nullptr);
     //
     VERIFY(getDestroy());
+    // The volume it watches is the collision form's.
+    if (TriggerVolume* volume = cast_trigger_volume())
+        volume->stop_watching();
     // Leave the spatial base before deleting the collision form: ray and sphere queries were
     // still finding this object in the window between the two, then touched the freed form.
     // spatial_unregister only detaches the spatial node, it never reads the form or visual.
@@ -828,9 +836,16 @@ void CGameObject::spatial_register()
     Center(spatial.sphere.P);
     spatial.sphere.R = Radius();
     SpatialBase::spatial_register();
+    LevelTriggers::moved(*this, spatial.sphere);
 }
 
-void CGameObject::spatial_unregister() { SpatialBase::spatial_unregister(); }
+void CGameObject::spatial_unregister()
+{
+    if (spatial_registered())
+        LevelTriggers::moved(*this, spatial.sphere);
+    SpatialBase::spatial_unregister();
+}
+
 void CGameObject::spatial_move()
 {
     if (H_Parent())
@@ -838,9 +853,12 @@ void CGameObject::spatial_move()
     else if (Visual())
         validate_ai_locations();
     //
+    const Fsphere from = spatial.sphere;
     Center(spatial.sphere.P);
     spatial.sphere.R = Radius();
     SpatialBase::spatial_move();
+    if (spatial_registered())
+        LevelTriggers::moved(*this, from);
 }
 
 void CGameObject::spatial_update(float eps_P, float eps_R)

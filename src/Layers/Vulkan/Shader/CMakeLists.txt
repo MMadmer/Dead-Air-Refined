@@ -13,6 +13,8 @@ target_sources(xrVulkanShader PRIVATE
     gvk_shader_container.h
     gvk_shader_container.cpp
     gvk_shader_compile.cpp
+    gvk_shader_display.h
+    gvk_shader_display.cpp
     gvk_shader_permutation.h
     gvk_shader_permutation.cpp
     gvk_shader_options.h
@@ -23,6 +25,8 @@ target_sources(xrVulkanShader PRIVATE
 target_include_directories(xrVulkanShader
     PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
+    PRIVATE
+    "${CMAKE_SOURCE_DIR}/src"
 )
 
 target_compile_features(xrVulkanShader PUBLIC cxx_std_23)

@@ -4,6 +4,7 @@
 #include "saved_world.h"
 
 #include "alife_space.h"
+#include "save_bytes.h"
 #include "xrCore/Compression/rt_compressor_prefix.h"
 #include "xrCore/net_utils.h"
 
@@ -21,13 +22,7 @@ constexpr u32 kEndMark = 0x53343644;
 constexpr u32 kEndVersion = 1;
 constexpr size_t kEndSize = 5 * sizeof(u32) + sizeof(u64);
 
-template <typename T>
-T number_at(const std::span<const u8> file, const size_t offset)
-{
-    T value;
-    std::memcpy(&value, file.data() + offset, sizeof(value));
-    return value;
-}
+using SaveBytes::number_at;
 
 bool begins_a_save(const std::span<const u8> file)
 {

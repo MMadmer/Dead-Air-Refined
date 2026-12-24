@@ -11,6 +11,7 @@
 #include "monster_event_manager.h"
 #include "control_jump.h"
 #include "sound_player.h"
+#include "flight.h"
 #include "material_manager.h"
 #include "Actor.h"
 
@@ -314,8 +315,13 @@ void CControlAnimationBase::CheckReplacedAnim()
 
 bool CControlAnimationBase::replaces(MotionSet::When when) const
 {
+    const CFlight* const flight = m_object->drive().flight();
     switch (when)
     {
+    case MotionSet::When::Swoops: return flight && flight->attacks();
+    case MotionSet::When::Sits: return flight && flight->sits();
+    case MotionSet::When::Glides: return flight && flight->glides();
+    case MotionSet::When::Flies: return flight && !flight->sits();
     case MotionSet::When::Damaged: return m_object->m_bDamaged;
     case MotionSet::When::TurnsLeft: return m_object->m_bRunTurnLeft;
     case MotionSet::When::TurnsRight: return m_object->m_bRunTurnRight;

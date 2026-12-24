@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
 #
-# The release's compiled shaders and its journal of pipelines, staged in artifacts\shader_pack;
-# New-DeadAirCompatibilityArchive packs them as gamedata\shaders_cache_pack.
+# The release's compiled shaders and its journal of pipelines, staged in artifacts\shader_pack\r6;
+# New-DeadAirCompatibilityArchive packs them as gamedata\shaders_cache_pack\r6.
 #
 # The shaders are compiled without the game: GrizzlyShaders takes every permutation of the list of options
 # (src\Layers\Vulkan\Shader\gvk_shader_options.inl) for every kind of graphics card. Then the QA rig runs every quality
@@ -24,12 +24,8 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "dead_air_x64_shaders.ps1")
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\..")).Path
 $pack = Get-ShaderPack -RepositoryRoot $repo
-$journal = Join-Path $pack "r6\pipelines.journal"
+$journal = Join-Path $pack "pipelines.journal"
 
-# Only r6 is a pack's: what another layout left would go into the archive.
-if (Test-Path -LiteralPath $pack) {
-    Get-ChildItem -LiteralPath $pack | Where-Object Name -ne "r6" | Remove-Item -Recurse -Force
-}
 Write-Host "== shaders"
 if ((Invoke-GrizzlyShaders -Mode pack -RepositoryRoot $repo) -ne 0) { throw "the shader pack was not built" }
 if ($NoSweep) { return }
@@ -42,6 +38,7 @@ foreach ($old in $cache, $staged) {
 }
 # Beside the game's files the pack stands before the one of the rig's archives, which are the live install's. A file
 # that is no journal takes the place of the last ones: the game would merge them into the one of this sweep.
+New-Item -ItemType Directory -Path $staged | Out-Null
 Copy-Item -LiteralPath $pack -Destination $staged -Recurse
 Set-Content -LiteralPath (Join-Path $staged "r6\pipelines.journal") -Value "none"
 try {

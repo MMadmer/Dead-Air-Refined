@@ -21,7 +21,6 @@
 #include "ai/monsters/monster_aura.h"
 
 class CCharacterPhysicsSupport;
-class CMonsterCorpseCoverEvaluator;
 class CCoverEvaluatorFarFromEnemy;
 class CCoverEvaluatorCloseToEnemy;
 class CMonsterEventManager;
@@ -123,8 +122,6 @@ public:
     void OnEvent(const GameEvent& event) override;
     u16 PHGetSyncItemsNumber() override { return inherited::PHGetSyncItemsNumber(); }
     CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
-    void PHUnFreeze() override { return inherited::PHUnFreeze(); }
-    void PHFreeze() override { return inherited::PHFreeze(); }
     bool UsedAI_Locations() override { return inherited::UsedAI_Locations(); }
     const SRotation Orientation() const override { return inherited::Orientation(); }
     void on_restrictions_change() override;
@@ -225,7 +222,6 @@ public:
     void UpdateMemory();
 
     // Cover
-    bool GetCorpseCover(Fvector& position, u32& vertex_id);
     bool GetCoverFromEnemy(const Fvector& enemy_pos, Fvector& position, u32& vertex_id);
     bool GetCoverFromPoint(
         const Fvector& pos, Fvector& position, u32& vertex_id, float min_dist, float max_dist, float radius);
@@ -258,7 +254,6 @@ public:
 
     CCharacterPhysicsSupport* m_pPhysics_support;
 
-    CMonsterCorpseCoverEvaluator* m_corpse_cover_evaluator;
     CCoverEvaluatorFarFromEnemy* m_enemy_cover_evaluator;
     CCoverEvaluatorCloseToEnemy* m_cover_evaluator_close_point;
 

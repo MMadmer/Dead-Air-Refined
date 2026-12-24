@@ -10,7 +10,6 @@
 #include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/blenders/blender_da_local_exposure.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/NightVision.h"
 
 namespace xray::render
@@ -35,8 +34,7 @@ void CRenderTarget::phase_da_local_exposure()
 {
     // The night vision's tube limits the picture itself: its level takes the local exposure away.
     m_da_lexp_strength = ps_r__local_exposure * (1.f - g_night_vision.Current().level);
-    if (m_da_lexp_strength < 0.01f || !rt_da_lexp_mean || !rt_da_lexp_mean->pRT || !s_da_lexp ||
-        (g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query()))
+    if (m_da_lexp_strength < 0.01f || !rt_da_lexp_mean || !rt_da_lexp_mean->pRT || !s_da_lexp)
     {
         m_da_lexp_strength = 0.f;
         return;

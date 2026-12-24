@@ -82,6 +82,10 @@ target_sources(xrGame PRIVATE
     seats/SeatOccupant.h
     seats/SeatScript.cpp
     seats/SeatScript.h
+    triggers/LevelTriggers.cpp
+    triggers/LevelTriggers.h
+    triggers/TriggerWorld.cpp
+    triggers/TriggerWorld.h
     actor_input_handler.cpp
     actor_input_handler.h
     actor_memory.cpp
@@ -308,8 +312,6 @@ target_sources(xrGame PRIVATE
     ClimableObject.h
     console_commands.cpp
     console_commands_ui.cpp
-    ContextMenu.cpp
-    ContextMenu.h
     control_action.h
     control_action_inline.h
     cover_evaluators.cpp
@@ -400,6 +402,8 @@ target_sources(xrGame PRIVATE
     doors.h
     doors_manager.cpp
     doors_manager.h
+    drives/fly_drive.cpp
+    drives/fly_drive.h
     drives/ground_drive.cpp
     drives/ground_drive.h
     drives/hover_drive.cpp
@@ -457,6 +461,8 @@ target_sources(xrGame PRIVATE
     fire_disp_controller.h
     flare.cpp
     flare.h
+    flight.cpp
+    flight.h
     flight_route.cpp
     flight_route.h
     fs_registrator_script.cpp
@@ -604,6 +610,8 @@ target_sources(xrGame PRIVATE
     level_debug.h
     level_faces.cpp
     level_faces.h
+    level_roads.cpp
+    level_roads.h
     level_surfaces.cpp
     level_surfaces.h
     LevelGraphDebugRender.cpp
@@ -789,8 +797,6 @@ target_sources(xrGame PRIVATE
     PostprocessAnimator.h
     pp_effector_custom.cpp
     pp_effector_custom.h
-    pp_effector_distance.cpp
-    pp_effector_distance.h
     property_evaluator_const.h
     property_evaluator.h
     property_evaluator_inline.h
@@ -826,10 +832,16 @@ target_sources(xrGame PRIVATE
     restricted_object_inline.h
     restricted_object_obstacle.cpp
     restricted_object_obstacle.h
+    drive_route.cpp
+    drive_route.h
+    level_floor.h
+    road_user.cpp
+    road_user.h
     RocketLauncher.cpp
     RocketLauncher.h
     safe_map_iterator.h
     safe_map_iterator_inline.h
+    save_bytes.h
     save_catalog.cpp
     save_catalog.h
     save_components.cpp
@@ -1155,29 +1167,14 @@ target_sources(xrGame PRIVATE
     sound_player.h
     sound_player_inline.h
     sound_user_data_visitor.h
-    space_restriction_abstract.h
-    space_restriction_abstract_inline.h
-    space_restriction_base.cpp
-    space_restriction_base.h
-    space_restriction_base_inline.h
-    space_restriction_bridge.cpp
-    space_restriction_bridge.h
-    space_restriction_bridge_inline.h
-    space_restriction_composition.cpp
-    space_restriction_composition.h
-    space_restriction_composition_inline.h
     space_restriction.cpp
     space_restriction.h
-    space_restriction_holder.cpp
-    space_restriction_holder.h
-    space_restriction_holder_inline.h
-    space_restriction_inline.h
     space_restriction_manager.cpp
     space_restriction_manager.h
-    space_restriction_manager_inline.h
     space_restriction_shape.cpp
     space_restriction_shape.h
-    space_restriction_shape_inline.h
+    space_restriction_snapshot.cpp
+    space_restriction_snapshot.h
     space_restrictor.cpp
     space_restrictor.h
     space_restrictor_inline.h
@@ -1505,8 +1502,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/control_threaten.cpp
     ai/monsters/control_threaten.h
     ai/monsters/controlled_entity.cpp
-    ai/monsters/corpse_cover.cpp
-    ai/monsters/corpse_cover.h
     ai/monsters/creature_kind.cpp
     ai/monsters/creature_kind.h
     ai/monsters/creature_moves.cpp
@@ -1678,6 +1673,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/shield.h
     ai/monsters/parts/stomp.cpp
     ai/monsters/parts/stomp.h
+    ai/monsters/parts/swoop.cpp
+    ai/monsters/parts/swoop.h
     ai/monsters/parts/telekinesis_part.cpp
     ai/monsters/parts/telekinesis_part.h
     ai/monsters/parts/unseen.cpp
@@ -1686,6 +1683,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/vampirism.h
     ai/monsters/parts/veil.cpp
     ai/monsters/parts/veil.h
+    ai/monsters/parts/wings.cpp
+    ai/monsters/parts/wings.h
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.cpp
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.h
     ai/monsters/poltergeist/poltergeist_state_rest.h
@@ -1840,8 +1839,6 @@ target_sources(xrGame PRIVATE
     ui/MMSound.cpp
     ui/MMSound.h
     ui/PdaButton.h
-    ui/TeamInfo.cpp
-    ui/TeamInfo.h
     ui/UIAchievements.cpp
     ui/UIAchievements.h
     ui/UIActorInfo.cpp
@@ -1972,8 +1969,6 @@ target_sources(xrGame PRIVATE
     ui/UISecondTaskWnd.h
     ui/UISleepStatic.cpp
     ui/UISleepStatic.h
-    ui/UIStatix.cpp
-    ui/UIStatix.h
     ui/UITalkDialogWnd.cpp
     ui/UITalkDialogWnd.h
     ui/UITalkWnd.cpp
@@ -1990,8 +1985,6 @@ target_sources(xrGame PRIVATE
     ui/UIWarState.h
     ui/UIWeightBar.cpp
     ui/UIWeightBar.h
-    ui/UIWheelMenu.cpp
-    ui/UIWheelMenu.h
     ui/UIWpnParams.cpp
     ui/UIWpnParams.h
     ui/UIXmlInit.cpp

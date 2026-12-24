@@ -49,6 +49,18 @@ SEEDS(content_manifest)
         "\t10\ta.delta\tcontent-1.6.8\n");
 }
 
+FUZZ(game_files)
+{
+    ContentManifest::Manifest manifest;
+    std::string error;
+    ContentManifest::AddGame(fuzz::text(bytes), manifest, error);
+}
+SEEDS(game_files)
+{
+    seeds.add("schema=" + std::string(ContentManifest::SchemaGame) + "\ngame=0.98b\nrelease=game-0.98b\n[files]\n" + hash +
+        "\t100\tdatabase/levels.xdb0\n" + hash + "\t5\tfsgame.ltx\n");
+}
+
 FUZZ(chunk_map)
 {
     ContentChunks::Map map;

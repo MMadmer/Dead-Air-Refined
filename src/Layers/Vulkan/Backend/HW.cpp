@@ -51,6 +51,7 @@ UINT xrRender_vulkan_disabled_features()
         {"-vk_no_multidraw", gvk::NativeFeatureMultiDraw},
         {"-vk_no_d24", gvk::NativeFeatureDepth24},
         {"-vk_no_rt", gvk::NativeFeatureRayQuery},
+        {"-vk_no_marks", gvk::NativeFeatureMarks},
     };
     UINT bits = 0;
     for (const Switch& s : switches)
@@ -155,17 +156,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
 
     if (SUCCEEDED(R))
     {
-        gvk::FeatureDataOptions options;
-        pDevice->CheckFeatureSupport(gvk::FEATURE_OPTIONS, &options, sizeof(options));
-
-        gvk::FeatureDataDoubles doubles;
-        pDevice->CheckFeatureSupport(gvk::FEATURE_DOUBLES, &doubles, sizeof(doubles));
-
-        // Shader options of every compile: part of each shader's name, and so of the shader pack's keys.
-        DoublePrecisionFloatShaderOps = doubles.DoublePrecisionFloatShaderOps;
-        SAD4ShaderInstructions = options.SAD4ShaderInstructions;
-        ExtendedDoublesShaderInstructions = options.ExtendedDoublesShaderInstructions;
-
         // The device's native capabilities, then the shader compiler that depends on them; the caps are
         // read again for the shader model the loaded compiler targets.
         if (ThisInstanceIsGlobal())

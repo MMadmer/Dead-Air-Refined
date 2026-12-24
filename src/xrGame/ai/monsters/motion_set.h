@@ -56,8 +56,13 @@ public:
         bool chain; // and another pass may follow it
     };
 
+    // The more particular first: the first that is so has its way.
     enum class When : u8
     {
+        Swoops,
+        Sits,
+        Glides,
+        Flies,
         Damaged,
         TurnsLeft,
         TurnsRight,
@@ -96,7 +101,7 @@ public:
 private:
     std::array<xr_vector<Motion>, eAnimCount> m_motions;
     std::array<EMotionAnim, action_count> m_actions;
-    xr_vector<Replacement> m_replacements; // by the reason, damage first
+    xr_vector<Replacement> m_replacements; // by the reason
     xr_vector<Pass> m_passes; // the more exact first
     xr_vector<SpeedUp> m_speed_ups;
     SAnimItem::Effects m_effects;

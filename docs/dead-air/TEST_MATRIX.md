@@ -17,7 +17,7 @@ game, `game` starts the real game on the hidden desktop.
 | `documents` | Every path and document named in a document, the source or the game's data exists, README.md leads to every document, the commands and abilities the contracts name are in the source, DEPENDENCIES.md names the pinned revisions. | `python tools/check/docs.py` | - | quick | with every change |
 | `registry` | Every check of the tools has its place in this list, what the list names exists, every suite says what it holds, and TEST_MATRIX.md is what they make. | `python tools/check/registry.py` | - | quick | with every change |
 | `contracts` | What programs that make modules rely on holds (tools/check/contracts.ini): the abilities and the C interface of the voxel ground only grow, every version once written is read, the files, options and lines of the log they go by are there, a rule they implement too has one list of cases, and a copy they carry is a file this repository has had. | `python tools/check/contracts.py` | - | quick | with every change |
-| `compile` | Every changed file compiles by itself without a warning, and clang-tidy (src/.clang-tidy) finds nothing on the lines that differ from the branch point. | `pwsh tools/build/Check-Compile.ps1 -Changed -Analyze` | PowerShell 7, Visual Studio with C++ | full | - |
+| `compile` | Every changed file compiles by itself without a warning, and clang-tidy (src/.clang-tidy) finds nothing on the lines that differ from the branch point. | `pwsh tools/build/Check-Compile.ps1 -Changed -Analyze` | PowerShell 7, Visual Studio with C++, the history of the repository | full | - |
 | `submodules` | Whoever clones the repository gets every pinned revision: the server of each submodule has it, and no patch waits to be committed to one. | `python tools/check/submodules.py` | the network | full | - |
 
 ### Engine
@@ -26,11 +26,13 @@ game, `game` starts the real game on the hidden desktop.
 | --- | --- | --- | --- | --- | --- |
 | `suites` | The engine's objects without a window, a renderer or a game: the table of the suites below. What must not change is equal to its golden. | `ctest --preset {preset}` | GrizzlyTests | quick | with every change |
 | `sound_scenes` | Every scene of src/tests/data/sound, played twice by the engine's own emitters, voices and mixer into a recording, gives the same samples and the loudness, levels, balance, starts and steps the scene names. | `{bin}/GrizzlySound check src/tests/data/sound` | GrizzlySound | quick | with every change |
+| `sound_places` | Nine places of the game with its own sounds and its own tables - a fight at 5, 50 and 300 metres, a base by day, a swamp in the rain outside and under a roof, a laboratory underground, a lorry passing, somebody talking beside a radio - are as loud as a scene is meant to be, under the ceiling, and what matters in each is heard over the rest. | `{bin}/GrizzlySound check tools/qa/sound/scenes --game {game}/fsgame.ltx --tables packaging/dead-air-x64/compatibility/gamedata/configs` | GrizzlySound, game | quick | with every change |
+| `sound_audit` | Every sound of the game can be played, is as loud beside the listener as the rule of its kind has it, no louder at its distance, and quieter far away. | `{bin}/GrizzlySound audit --game {game}/fsgame.ltx --tables packaging/dead-air-x64/compatibility/gamedata/configs` | GrizzlySound, game | full | - |
 | `suites_asan` | The same suites under AddressSanitizer: none of them leaves its memory. | `ctest --preset windows-x64-asan` | the tests under AddressSanitizer | full | - |
 | `fuzz` | No reader of foreign files leaves its memory, asks for gigabytes or never ends in a minute of search under AddressSanitizer. | `python tools/qa/fuzz.py` | the tests under AddressSanitizer | full | - |
 | `fuzz_game` | The same for the readers that need the whole engine. | `python tools/qa/fuzz.py --program GrizzlyFuzzGame` | the tests under AddressSanitizer | full | - |
 | `benches` | The measured loops run to their end and say their times; the numbers are read, not judged. | `ctest --preset windows-x64-bench` | GrizzlyTests of Release | full | - |
-| `low_memory` | The game starts and loads a level when Windows hands out addresses from the bottom, where LuaJIT's own arena has to hold its place. | `pwsh tools/qa/luajit-lowmem/Run-LowMemEngineBoot.ps1 -Rig {rig}` | PowerShell 7, the game of Release, rig | game | - |
+| `low_memory` | The game starts and loads a level when Windows hands out addresses from the bottom, where LuaJIT's own arena has to hold its place. | `pwsh tools/qa/luajit-lowmem/Run-LowMemEngineBoot.ps1 -Rig {rig}` | PowerShell 7, the game of Release, Visual Studio with C++, rig | game | - |
 
 ### Scripts
 
@@ -56,7 +58,7 @@ game, `game` starts the real game on the hidden desktop.
 | `module_items` | Items, traders, loot, recipes and patches of any config that a module brings are in the game as written, and a game without modules reads the configs it always read. | `pwsh tools/qa/items/Run-ItemsQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 | `module_quests` | Quests, behaviour graphs, orders, world rules, console commands and PDA layouts of modules in the real game, scenario by scenario. | `pwsh tools/qa/nq/Run-NqQa.ps1 -Scenario All -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 | `module_screens` | Screens, music and what a module only describes: its characters, its mode, its PDA spots. | `pwsh tools/qa/screens/Run-ScreensQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
-| `module_pieces` | A piece cut out of Cordon and put back by a module gives the picture of the level itself, is let go of and read again, survives a save on either side, and a damaged one is refused. | `pwsh tools/qa/pieces/Run-PiecesQa.ps1 -Box -460,-40,-355,410,80,675 -Away -25,300,5200 -AllowTrees -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
+| `module_pieces` | A piece cut out of Cordon and put back by a module gives the picture of the level itself, is let go of and read again, survives a save on either side, and a damaged one is refused. | `pwsh tools/qa/pieces/Run-PiecesQa.ps1 -Box -460,-40,-355,410,80,675 -Away -25,300,5200 -AllowTrees -GameRoot {game}` | PowerShell 7, the game of Release, Python's numpy, Python's Pillow, game | game | - |
 | `module_updates` | Modules update inside the game from a mock of GitHub that throttles and drops every connection: only what differs is fetched, a locked folder waits, a cut swap is completed. | `pwsh tools/qa/mods/Run-ModsQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 | `mod_browser` | The mod catalog inside the game: what it installs and refuses, protected mode, the network's mark, reviews, a forged and an older index, withdrawals. | `pwsh tools/qa/mods/Run-ModsQa.ps1 -Scenario Catalog -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 
@@ -65,7 +67,7 @@ game, `game` starts the real game on the hidden desktop.
 | Check | Holds | Command | Needs | Level | On record |
 | --- | --- | --- | --- | --- | --- |
 | `module_saves` | What a module brings stays out of the base game's save format: with the module everything comes back, without it the world loads, and the base game's reader finds nothing it does not know. | `pwsh tools/qa/saves/Run-ModuleSavesQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
-| `old_saves` | Saves of the original game and of earlier releases load, are written again and load; a damaged extension is refused before the world is touched. | `pwsh tools/qa/Run-SerializerCompatibilityQa.ps1 -FixtureRoot {old_saves} -ResultRoot {runs}/serializer` | PowerShell 7, old_saves | game | - |
+| `old_saves` | Saves of the original game and of earlier releases load, are written again and load; a damaged extension is refused before the world is touched. | `pwsh tools/qa/Run-SerializerCompatibilityQa.ps1 -FixtureRoot {old_saves} -ResultRoot {runs}/serializer` | PowerShell 7, the game of Release, old_saves, game | game | - |
 
 ### Shaders
 
@@ -73,6 +75,7 @@ game, `game` starts the real game on the hidden desktop.
 | --- | --- | --- | --- | --- | --- |
 | `shaders` | Every shader the renderer can ask for, in every permutation of the presets, compiles. | `python tools/qa/Check-DxcShaders.py --unpack {unpacked}` | Windows, unpacked | full | - |
 | `shader_linkage` | Every combination of stages the renderer builds links: no stage reads what the one before it does not write. | `python tools/qa/Check-ShaderLinkage.py --unpack {unpacked}` | Windows, unpacked | full | - |
+| `shader_commands` | The shader checks compile what the renderer compiles: the same command for every permutation a release brings. | `python tools/qa/Check-ShaderCommands.py` | GrizzlyShaders of Release | quick | with every change |
 | `lamp_air` | The volume of the lamps' light in the air adds what its slices add, and a beam that carries a picture keeps its light. | `python tools/qa/render/lamp_air.py` | Python's numpy | quick | with every change |
 | `radiance_cache` | The world cache of the traced light settles at its mean, follows a change and holds its integers. | `python tools/qa/render/radiance_cache.py` | Python's numpy | quick | with every change |
 | `ray_sequence` | The sample points of the averaging passes do not repeat and spread better than white noise. | `python tools/qa/render/ray_sequence.py` | Python's numpy | quick | with every change |
@@ -92,12 +95,12 @@ game, `game` starts the real game on the hidden desktop.
 | Check | Holds | Command | Needs | Level | On record |
 | --- | --- | --- | --- | --- | --- |
 | `update_packs` | An update of the game or of a module fetches only what differs, is killed at any moment and goes on, and ends with the files of the release to the byte. | `python tools/qa/test_update_pack.py --tool {bin}/GrizzlyDelta.exe` | Windows, GrizzlyDelta, DeadAirUpdater of Release, Go, Python's zstandard | full | - |
-| `update_patch` | A patch leaves the installation the full archive would leave, and is refused over a file somebody changed. | `pwsh tools/qa/Test-UpdatePatchFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, 7-Zip | full | - |
-| `update_in_game` | The game finds an update, fetches the differing bytes, hands over to the updater and starts again as the new version. | `pwsh tools/qa/Test-UpdateDelta.ps1 -Updater bin/x64/Release/DeadAirUpdater.exe` | PowerShell 7, the game of Release, DeadAirUpdater of Release, Go, game | game | - |
-| `content_fetch` | Content is fetched through a server that ignores ranges, drops the connection or answers late, goes on where it stopped, and only whole files are committed. | `pwsh tools/qa/Test-ContentFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, Go | full | - |
+| `update_patch` | A patch leaves the installation the full archive would leave, and is refused over a file somebody changed. | `pwsh tools/qa/Test-UpdatePatchFlow.ps1` | PowerShell 7, Windows, Visual Studio with C++, DeadAirUpdater of Release, 7-Zip | full | - |
+| `update_in_game` | The game finds an update, fetches the differing bytes, hands over to the updater and starts again as the new version. | `pwsh tools/qa/Test-UpdateDelta.ps1 -Updater bin/x64/Release/DeadAirUpdater.exe` | PowerShell 7, the game of Release, DeadAirUpdater of Release, GrizzlyDelta of Release, Go, Visual Studio with C++, 7-Zip, Python's zstandard, game | game | - |
+| `content_fetch` | Content is fetched through a server that ignores ranges, drops the connection or answers late, goes on where it stopped, and only whole files are committed. | `pwsh tools/qa/Test-ContentFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, GrizzlyDelta of Release, GrizzlyPack of Release, Go, Python's zstandard, converter | full | - |
 | `content_size` | The bundles of five gigabytes of content are cut the way the design says. | `pwsh tools/qa/Test-ContentScale.ps1 -ConverterPath {converter}` | PowerShell 7, converter | full | - |
-| `content_setup` | The Setup wizard fetches content through its own window's loop: a slow fetch lives, one left by an earlier attempt is stopped, and two never run side by side. | `pwsh tools/qa/Test-InstallerContentFetch.ps1` | PowerShell 7, Windows, the game of Release, DeadAirUpdater of Release, the network, converter, editor | full | - |
-| `content_gate` | The game loads no level over content that is missing, damaged or of another version, says so and repairs it. | `pwsh tools/qa/Test-ContentGate.ps1 -Rig {rig}` | PowerShell 7, the game of Release, rig | game | - |
+| `content_setup` | The Setup wizard fetches content through its own window's loop: a slow fetch lives, one left by an earlier attempt is stopped, and two never run side by side. An empty folder gets the whole game, and its removal leaves the saves. | `pwsh tools/qa/Test-InstallerContentFetch.ps1` | PowerShell 7, Windows, the game of Release, DeadAirUpdater of Release, the uninstaller of Release, GrizzlyDelta of Release, GrizzlyPack of Release, Python's zstandard, the network, converter, editor | full | - |
+| `content_gate` | The game loads no level over content that is missing, damaged or of another version, says so and repairs it. | `pwsh tools/qa/Test-ContentGate.ps1 -Rig {rig}` | PowerShell 7, the game of Release, rig, game | game | - |
 
 ## Suites of GrizzlyTests
 
@@ -107,15 +110,15 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | Suite | Holds | Labels | Tests | Goldens |
 | --- | --- | --- | --- | --- |
 | `alife` | The pace of the offline world: the same at any frame rate, owed when a pass is cut short, never more than a round; the time a pass of it takes; and which objects the player's distance brings online and sends away. | unit | 4 | - |
-| `animation` | Skeletons under test: the game's own models without their meshes, posed by their own motions. | golden, gamedata | 25 | `animation_poses.txt`, `animation_timing.txt` |
-| `anomaly` | The phases of an anomaly, its moments, forces and doses: the same by the time at any frame rate; and how a section makes one. | unit | 10 | - |
+| `animation` | Skeletons under test: the game's own models without their meshes, posed by their own motions. | golden, gamedata | 27 | `animation_poses.txt`, `animation_timing.txt` |
+| `anomaly` | The phases of an anomaly, its moments, forces and doses: the same by the time at any frame rate; and how a section makes one. | unit | 11 | - |
 | `artefact` | Artefacts and detectors: what a section says of an artefact, the overrides scripts leave for one, a detector's signal and lamp. | unit | 4 | - |
 | `assets` | The loader every kind of asset goes through (xrAssets): what is needed sooner comes first, a ticket names one work, a frame finishes what it has time for, and a store keeps what is used and lets go of the rest. | unit | 15 | - |
 | `belief` | What a creature takes to be so (src/xrGame/ai/perception/beliefs.h): which of two estimates is kept and how one ages. | unit | 7 | - |
 | `bindings` | Everything the engine gives to scripts, by the names and the kinds of values Lua sees: a script written for any earlier version calls these. What a C++ type is called and how a value reaches the engine is no part of it. | golden | 2 | `bindings/class_ids.txt`, `bindings/scripts.txt` |
 | `brains` | How a mutant chooses what to do (src/xrGame/ai/monsters/skills.h): the rows of every species against its rules written out as code, over all the facts they ask for. | unit | 7 | - |
 | `camera` | The view of an actor (xrEngine/camera): a pose and the matrix of it, dampers that do not see the frame rate, effects over it, another camera come to without a jump, and the box that keeps it out of walls. | unit | 16 | - |
-| `card` | What is kept for the account of a card that hangs or is lost, with this program as the card. | unit | 5 | - |
+| `card` | What is kept for the account of a card that hangs or is lost, with this program as the card. | unit | 6 | - |
 | `clips` | The store of the keys of motions and the mix of them, over made up clips: no game is needed. | unit | 7 | - |
 | `clips_bench` | the times of `clips` | bench | 1 | - |
 | `clock` | The clock shaders and animations read (xrCore/FrameClock.h): waves and milliseconds stay exact after a day of play. | unit | 3 | - |
@@ -125,7 +128,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `combat` | The goldens are of release 1.6.8: its dispersion, its flight, what its bullets lost at faces and in walls, and the shots its weapons fired at different frame rates. | golden | 11 | `combat/dispersion.txt`, `combat/flight.txt`, `combat/impact.txt`, `combat/rate_of_fire.txt`, `combat/rates.txt`, `combat/strike.txt`, `combat/wall.txt` |
 | `combat_behind` | What a bullet finds behind a face of a level, and what the bullets and the blasts of a fight cost over one. | unit | 3 | - |
 | `combat_bench` | the times of `combat` | bench | 3 | - |
-| `combat_blast` | The blast against the release 1.6.8, which looked at a thing along five random rays, three things a frame. | unit | 6 | - |
+| `combat_blast` | The blast against the release 1.6.8, which looked at a thing along five random rays, three things a frame. | unit | 7 | - |
 | `combat_damage` | The damage of release 1.6.8, branch by branch as its Hit functions had it, against combat::through_* and combat::harm. A number that content or a script reads may not change in its last bit. | unit | 6 | - |
 | `combat_mount` | What the stationary gun, the car and the helicopter of release 1.6.8 worked out is written here as they had it, and the one turret is held to it. | unit | 7 | - |
 | `combat_state` | The timeline of a state of an item in the hands, what a hud section says of it, and the presses kept for it. | unit | 11 | - |
@@ -135,10 +138,10 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `cooked` | The store of cooked data (xrAssets/Cooked.h): a piece is the one that was given or none at all, whatever happened to its file, and the folder stays within its room. | unit | 6 | - |
 | `core` | The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their edges. | unit | 5 | - |
 | `corpus` | Every reader of foreign files (fuzz/fuzz.h) reads its seeds, small whole files, and what once broke it (corpus/<target>). | unit | 1 | - |
-| `crash` | This program starts itself to die in every way a game does, and reads what its reporter made of it. | unit | 9 | - |
+| `crash` | This program starts itself to die in every way a game does, and reads what its reporter made of it. | unit | 10 | - |
 | `creature` | The heading and the pitch a creature is drawn with between its updates. | golden | 1 | `creature/drawn_turn.txt` |
 | `creature_kind` | What a creature is, as rows (src/xrGame/ai/monsters/creature_kind.h): the ones of the engine are read whole, and what they lead to is there to be played. | unit | 18 | - |
-| `decal` | Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the bones that carry it, whose place a new one takes and how an old one fades. | unit | 6 | - |
+| `decal` | Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the pane its picture rests on, the bones that carry it, whose place a new one takes and how an old one fades. | unit | 7 | - |
 | `definitions` | What configs\gameplay says of infos, articles, dialogs, persons and tasks. The original game's files are told whole: their golden is the word of the released engine, against which this file compiles as well. | golden, gamedata | 5 | - |
 | `detector` | Artefacts and detectors: what a section says of an artefact, the overrides scripts leave for one, a detector's signal and lamp. | unit | 4 | - |
 | `entities` | The packets of every class of server entity: what a save, all.spawn and a module's spawn layer hold of an object. Each class is made from settings of its own, its fields get values no two of which are alike, and the bytes are the golden. | golden | 2 | `entities/packets.txt` |
@@ -147,6 +150,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `events` | The events of the level's objects: what a script writes into an M_EVENT packet is the event the engine posts itself, and what is said is heard in the order it was said. | unit | 7 | - |
 | `files` | The file system: archives and loose files are found as the released engine found them, a file that is written is whole or the one of before, and what is read ahead of the loaders is followed from file to file and forgotten when names change. | golden | 12 | `files/list.txt` |
 | `files_bench` | the times of `files` | bench | 1 | - |
+| `film` | The videos the system decodes (xrCore/Platform/VideoFile.h, xrEngine/da_media.h): the picture and the sound of data/video/film.mp4, a second long - red over blue for its first half, green for the other, a tone on the left. | unit | 4 | - |
 | `frame` | The frame's schedule (xrEngine/Frame): the systems run by phase in the order of their table, the queues and the call lists hold when what they run changes them. | unit | 11 | - |
 | `fx` | Lights the objects carry: colour tracks keep the author's colours on every frame and are smooth between them, and a fixture shows what it was last told, whatever it was before. Contacts with surfaces: who gets a sound, dust, a mark. Debris: a body comes to rest on its side, stays out of what stands, and gives way to a man by its weight. | unit, gamedata | 18 | - |
 | `hands` | The hands of the first-person view, without a player: how they come after the view. | unit | 3 | - |
@@ -156,6 +160,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `image` | The grid of lights over the picture (Deferred/da_light_grid_math.h): no cell misses a lamp that lights a point of it. | unit | 3 | - |
 | `ini` | The reader of configs (xrCore, CInifile): sections, their parents and their keys are what the released engine read of the same files. | golden | 2 | `ini/resolved.txt` |
 | `input` | The keys, the mouse and the gamepad on their way to the game: nothing pressed or moved is lost, everything is told in its order, and the last look at the devices takes motion alone. | unit | 12 | - |
+| `interface` | What the windows of the interface are made of: the layouts they share, the pictures the XML describes, the frames of the animated ones, the colours. No screen is asked. | unit | 6 | - |
 | `items` | The definitions of items (xrGame/item_def.h) and the lists that hold them (item_list.h): each is what its section says, and every list answers as a walk over it would. | unit | 6 | - |
 | `items_bench` | the times of `items` | bench | 1 | - |
 | `jobs` | The scheduler: tasks of the frame, jobs of the background, what follows what, and who runs it. | unit | 16 | - |
@@ -172,25 +177,31 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `map` | The spots of the map (xrGame/map_location_list.h): the list against a plain one, names given once, the layout a save has. | unit | 4 | - |
 | `modules` | What a module says of the game's configs, read without a game: the directives of a .ltxp with its #file lines (xrCore/XMS/xms_ltxp.h), the rule a change follows into the sections that inherit it (xms_inherit.h), what an .itemasset and the traders, loot tables and recipes ask of the configs (xms_items.h, xms_tables.h) and who keeps a name of the whole game two owners take (xms_names.h). | unit | 21 | - |
 | `mover` | Doors, lifts and whatever moves by a curve (Common/world/Mover.h): where a leaf is and will be, its speed at the corners, and patience with who stands in the way. | unit | 7 | - |
-| `nav` | How a body follows a path (xrNav/Path.h). The questions of the way (xrNav/Service.h): what becomes of one that is asked anew, given up, failed or left behind. Navigation over levels of the game (--game): lookups of nodes, searches, detail paths and covers against answers recorded from the engine of the release 1.6.8. A golden holds for the very level.ai it was recorded from. And over levels made here: what the game's own have none of. | unit, golden, gamedata | 29 | 24 of `nav/` |
+| `nav` | How a body follows a path (xrNav/Path.h). Where a creature may be by the restrictors it minds: the answers of a snapshot against the rules read node by node. The questions of the way (xrNav/Service.h): what becomes of one that is asked anew, given up, failed or left behind. Navigation over levels of the game (--game): lookups of nodes, searches, detail paths and covers against answers recorded from the engine of the release 1.6.8. A golden holds for the very level.ai it was recorded from. And over levels made here: what the game's own have none of. | unit, golden, gamedata | 34 | 24 of `nav/` |
 | `nav_air` | The air of a level (xrNav/Air*.h): what is solid in it, what a line meets, the ways through it and how a flyer keeps to them. The levels are boxes. | unit | 12 | - |
 | `nav_air_bench` | the times of `nav_air` | bench | 1 | - |
-| `nav_bench` | the times of `nav` | bench | 2 | - |
+| `nav_avoidance` | How those who fly, crawl and drive pass each other (xrNav/Avoidance.h): nobody touches anybody, and everybody comes to where it goes. | unit | 5 | - |
+| `nav_bench` | the times of `nav` | bench | 3 | - |
+| `nav_flight` | The body in the air (xrNav/FlightBody.h) and the figures it flies (xrNav/FlightFigures.h). What the helicopter of release 1.6.8 did in a step is written here as it had it, and the body is held to it. | unit | 10 | - |
+| `nav_road` | The ways of vehicles (xrNav/Turns.h, RoadSpace.h, RoadSearch.h, RoadPilot.h): the arcs between two places, the room a level has for a body, the ways through it and the driver that keeps to them. The levels are made of blocks, or the game's. | unit, gamedata | 12 | - |
 | `nav_surface` | The surfaces of a level (xrNav/Surface*.h): where a body can cling, how it gets from one surface to another and the ways over them. Some of the levels are made of boxes, the others are the game's. | unit, gamedata | 16 | - |
 | `net` | The network module without a network: addresses, encodings, hashes, signatures, JSON, and what the client makes of a server that breaks off, forgets or refuses. | unit | 18 | - |
 | `object_callbacks` | What the scripts listen to on one object: who is told, in what order, and what a handler may change while it runs. | unit | 3 | - |
 | `object_parts` | The parts an object is put together of: which moments reach a part and in what order, what a section can name, and the kinds that class ids and scripts know by names of their own. | unit | 7 | - |
 | `objects` | Names of an object that outlive it (xrEngine/ObjectRef.h): handles, references, marks and watches, while objects come and go and other threads read. | unit | 9 | - |
+| `obstacle` | The box a creature walks round a body by (src/xrGame/min_obb.cpp, asked by ai_obstacle.cpp). | unit | 2 | - |
+| `occlusion` | The picture of the occluders (docs/dead-air/VULKAN_RENDERER.md, "Occluders") against rays through every triangle: nothing that can be seen is called hidden, and a wall hides what stands behind it. The bench draws a town and asks about boxes in it; it compiles against the released engine as well, for the numbers of its raster. | unit | 7 | - |
+| `occlusion_bench` | the times of `occlusion` | bench | 1 | - |
 | `openness` | The maps of openness (env/Openness.h) over levels of the game, held to rays cast into the same collision from the places people walk. | unit, gamedata | 1 | - |
-| `output` | The way of a pixel to the display: which shaders are taken into the linear scene and how, the kind and the levels of the output, the curve of the highlights. | unit | 7 | - |
+| `output` | The way of a pixel to the display: which shaders are taken into the linear scene and how, the kind and the levels of the output, the curve of the highlights. | unit | 9 | - |
 | `pace` | The late start of a frame (Deferred/LateStart.h): input read after the wait is younger, and no frame is lost by it. | unit | 2 | - |
 | `pack` | How a pack orders itself (src/xrGame/ai/monsters/pack.h): the same leader, numbers and ways whatever order its members joined in, and the built-in roles against their rule written out as code. | unit | 5 | - |
 | `packet` | NET_Packet: the bytes of every value, which saves and the scripts of old mods hold, what a copy carries and what the end of a packet means. | unit | 6 | - |
 | `particles` | Effects play as they were authored: every action and every shape of a domain, run over the same random numbers, ends with the particles the engine of 1.6 ended with (golden/particles.txt). | golden | 6 | `particles.txt` |
 | `perception` | What an eye finds (src/xrGame/ai/perception): how much of the light gets through a level, and where on a body it looks. | unit | 6 | - |
 | `perception_bench` | the times of `perception` | bench | 1 | - |
-| `physics` | The scenes the physics is held to (physics_stage.h): what a body, a ragdoll, a door, a car and a character do, in numbers. A speed is held to 2 %, the height of a jump to 2 cm, a place where something comes to rest to what the eye tells apart. | unit | 43 | 60 of `physics/` |
-| `pieces` | Which piece of a level the camera comes to first (docs/dead-air/XMS_ARCHITECTURE.md 8.3, "Streaming"). | unit | 4 | - |
+| `physics` | The scenes the physics is held to (physics_stage.h): what a body, a ragdoll, a door, a car and a character do, in numbers. A speed is held to 2 %, the height of a jump to 2 cm, a place where something comes to rest to what the eye tells apart. | unit | 43 | 61 of `physics/` |
+| `pieces` | How near the camera comes while something loads: the pieces of a level (docs/dead-air/XMS_ARCHITECTURE.md 8.3, "Streaming") and the levels of the textures (docs/dead-air/VULKAN_RENDERER.md, "Texture streaming"). | unit | 5 | - |
 | `planner` | The action planner over evaluators of both kinds: which evaluators an update asks and in what order, what it makes of no answer, of an answer that is no boolean and of an error, and what it decides. | golden | 1 | `planner/decisions.txt` |
 | `planner_bench` | the times of `planner` | bench | 1 | - |
 | `planner_errors` | The action planner over evaluators of both kinds: which evaluators an update asks and in what order, what it makes of no answer, of an answer that is no boolean and of an error, and what it decides. | golden | 1 | `planner/decisions.txt` |
@@ -199,9 +210,9 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `random` | Random numbers and the tables of noise: sequences by a seed are those of the released engine, ranges are even, and every thread has a stream of its own. | golden | 6 | `random/noise.txt`, `random/sequences.txt` |
 | `readers` | The readers of packed data, of lines and of chunks: the same bytes in, the same out as of the released engine, for a file that was cut off as well. | golden | 3 | `readers/chunks.txt`, `readers/lines.txt`, `readers/lzh.txt` |
 | `relations` | Who is whose friend: the lists of the original game's configs, what they make of two people, what is remembered of deeds and how a save holds it. | golden, gamedata | 5 | `relations/original.txt`, `relations/save.txt` |
-| `render` | The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw, the places in a buffer, the sight of a lamp and the places of a frame's targets in memory. | unit | 27 | - |
+| `render` | The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw, the places in a buffer, the order of a mesh's triangles, the sight of a lamp and the places of a frame's targets in memory. | unit | 29 | - |
 | `rules` | The rules of a module's formats that more than one program implements, each held to the cases of src/tests/data/rules: the pages a module may name, the order of its files, what of its code works with the network, the names of overlay.things, fog profiles, patches and the inheritance they follow, the exact cut of a triangle, the buttons of a PDA interface. | unit | 8 | - |
-| `save_files` | The files of a save (docs/dead-air/SAVE_COMPATIBILITY.md, "Capture and commit"): a new set takes the place of the last one whole or not at all, wherever the program is cut off and whatever the disk refuses, and what a released game has left half done is ended as well. | unit | 10 | - |
+| `save_files` | The files of a save (docs/dead-air/SAVE_COMPATIBILITY.md, "Capture and commit"): a new set takes the place of the last one whole or not at all, wherever the program is cut off and whatever the disk refuses, and what a released game has left half done is ended as well. | unit | 11 | - |
 | `save_parts` | The parts of a save (docs/dead-air/SAVE_COMPATIBILITY.md is the contract; the original game reads what .scop holds): each is made of a known state, its bytes are the golden, and a part that is read is written the same. | golden | 8 | `save_parts/extension.txt`, `save_parts/world.txt` |
 | `saved_objects` | What becomes of an object between a save and a load: its state beside the base game's record, its body on another place, and those an object that is gone has left behind. | golden | 6 | `saved_objects/records.txt` |
 | `saves` | Whole saves (docs/dead-air/SAVE_COMPATIBILITY.md): what a load says of one that is damaged or whose files are of different saves, and what a save and a load cost by their stages. With --game the saves of that installation take part. They are only read: what is damaged is a copy in the scratch folder. | unit, gamedata | 4 | - |
@@ -214,10 +225,11 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `script_method_bench` | the times of `script_method` | bench | 1 | - |
 | `seats` | Seats: how a section says one, where a person gets out, and how a gunner turns a mounted weapon and fires it. | unit | 10 | - |
 | `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
-| `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 11 | - |
-| `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 14 | - |
-| `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 15 | - |
+| `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 12 | - |
+| `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 26 | - |
+| `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 23 | - |
 | `sound_bench` | the times of `sound` | bench | 1 | - |
+| `sound_feed` | The sound of a film on its way through the mixer (xrSound/SoundFeed.h, SoundFilms.h), without a device: what is fed is what is heard, in two channels, on the bus of the music; how far the listener has come is told; what goes fades out. | unit | 6 | - |
 | `spare_time` | What a frame has to spare: told by what the frames before it waited, never more than they did. | unit | 2 | - |
 | `spatial` | The octree of the level's objects (xrCDB/ISpatial.h): its answers are those of the released engine, in one order, while other threads ask and things move. | golden | 7 | `spatial_answers.txt` |
 | `spatial_bench` | the times of `spatial` | bench | 1 | - |
@@ -229,10 +241,13 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `text` | The outlines of TrueType fonts, the pictures letters are drawn from and the pages these lie on (xrEngine/Text). | unit | 5 | - |
 | `text_bench` | the times of `text` | bench | 1 | - |
 | `trade` | What things cost with those who trade: the lists of the original game's configs, and how a price is counted from them. | golden, gamedata | 3 | `trade/original.txt`, `trade/price.txt` |
+| `trigger` | Who is inside of the volumes that listen (xrGame/triggers/TriggerWorld.h): the order they hear of it in, what a frame is too long for, things and volumes that go, and a crowd against asking everybody about everything. | unit | 10 | - |
+| `trigger_bench` | the times of `trigger` | bench | 1 | - |
 | `ui` | The texts of the interface (xrUICore/Lines) with the engine's fonts: where they break and where their letters stand on screens of different sizes. Up to 1440 lines a font is the picture of its letters, above that their outlines. The drawing list of the interface (Render/ui_draw_list.h) and the texts it shows: runs join only where the picture stays the same, a text is read in its encoding, a key has its sign. | unit | 10 | - |
 | `ui_bench` | the times of `ui` | bench | 1 | - |
-| `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 21 | - |
+| `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 23 | - |
 | `upgrades` | The upgrades of items as the configs describe them: what an item can have, in which order, and what is said of a config that is wrong. The golden is what the upgrade manager of version 1.7.0 made of the configs Dead Air itself shipped. | golden, gamedata | 3 | `upgrades/original.txt` |
+| `video` | The texels of a video's frame (xrEngine/VideoTexels.h): each is made of the samples over it, and nothing past the picture is written or read. | unit | 3 | - |
 | `volume` | The volume of a trigger, an anomaly or a restrictor against slow answers: its surface sampled, a ray walked, and the six planes of a box as release 1.6.8 built them. | unit | 4 | - |
 | `weapon_def` | The definitions of weapons and rounds (xrGame/weapon_def.h, ammo_def.h): each number is what its section says, upgrades change them in turn, and those of the original game are read. | unit, gamedata | 11 | - |
 | `world` | The small types the world and the program speak through: a body's frame, a file's place in an archive, the settings of the picture. | unit | 3 | - |
@@ -282,7 +297,7 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/render/Run-RenderQa.ps1` | Runs the render QA sweep described in PROJECT_RULES.md section 8.1 |
 | `tools/qa/render/gpu_compute.py` | Runs a compute shader of the game on the graphics card without the game |
 | `tools/qa/saves/scop_records.py` | What a save group holds, read the way the base game's reader takes it: the ALife object records of a .scop (id, parent, section, name, and for a placeholder its custom data, flags and shapes) and the chunk types of a .scov |
-| `tools/qa/shader_options.py` | The macros of the renderer's shaders and the permutations a release brings compiled, read from the one list of them (src/Layers/Vulkan/Shader/gvk_shader_options.inl): what the shader checks compile is what the renderer and the release's pack are made of |
+| `tools/qa/shader_options.py` | What the renderer's shaders are compiled with, read from its own sources (src/Layers/Vulkan/Shader): the macros and the quality presets of gvk_shader_options.inl, the arguments of the compiler |
 | `tools/qa/sound/Run-SoundQa.ps1` | Loose particle effects with their action lists, the streamer mode and the radio's music of modules, in the real game (MODDING.md "Loose particle overrides", "Streamer mode", "Screens and music") |
 | `tools/qa/sound/make_test_sounds.py` | The test signals of the sound engine's offline check (docs/dead-air/SOUND.md), written to src/tests/data/sound |
 | `tools/qa/sound/pe_actions.py` | The action lists loose .pe files carry in [actions], summed the way the game's load summary sums them |
@@ -294,7 +309,7 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/stand/Measure-StandThreads.ps1` | Samples the CPU time of the rig's xrEngine.exe once a second until it exits (or -MaxSeconds pass): the whole process and every thread |
 | `tools/qa/stand/Measure-StandVram.ps1` | Samples the dedicated and shared GPU memory of the rig's xrEngine.exe every 2 s until it exits (or -MaxSeconds pass) and writes the peaks, the last value and the samples |
 | `tools/qa/stand/Show-StandRuns.ps1` | One line per stand run |
-| `tools/qa/stand/StandLocks.ps1` | Shared locks of the stand: one ninja build and one stand run at a time |
+| `tools/qa/stand/StandLocks.ps1` | Shared locks of the machine: one ninja build and one stand run at a time |
 | `tools/qa/stand/StandRunStats.ps1` | Reads a stand run folder (Invoke-Stand / Invoke-StandPerf) |
 | `tools/qa/texture-audit/texture_colour_stats.py` | Per-texture colour statistics for a tree of DDS files (DXT1/3/5, uncompressed). usage: tex_stats.py <root> <out.csv> |
 | `tools/qa/trees/tree_model_report.py` | Tables the cost and the pictures of tree_look runs (tools/qa/water/tree_look.lua) |

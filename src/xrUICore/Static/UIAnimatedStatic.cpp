@@ -3,83 +3,44 @@
 //	Created by Roman E. Marchenko, vortex@gsc-game.kiev.ua
 //	Copyright 2004. GSC Game World
 //	---------------------------------------------------------------------------
-//  Статик для отображения анимированной иконки
+//  A static that shows an animated picture
 //=============================================================================
 
 #include "pch.hpp"
 #include "UIAnimatedStatic.h"
 
-//////////////////////////////////////////////////////////////////////////
-
-CUIAnimatedStatic::CUIAnimatedStatic() : CUIStatic("CUIAnimatedStatic")
+void CUIAnimatedStatic::SetFrames(const CUIFrames& frames)
 {
+    m_frames = frames;
+    m_elapsed = 0;
+    Show(0);
 }
 
-//////////////////////////////////////////////////////////////////////////
+void CUIAnimatedStatic::Play()
+{
+    m_playing = true;
+    m_updated = Device.dwTimeContinual;
+}
 
 void CUIAnimatedStatic::Update()
 {
-    if (!m_bPlaying)
+    if (!m_playing)
         return;
 
-    static u32 oneFrameDuration = 0;
-
-    // Пересчитаем пааметры анимации
-    if (m_bParamsChanged && 0 != m_uFrameCount)
+    m_elapsed += Device.dwTimeContinual - m_updated;
+    m_updated = Device.dwTimeContinual;
+    if (m_elapsed > m_frames.duration)
     {
-        // Пересчитаем время одного кадра
-        oneFrameDuration = iCeil(m_uAnimationDuration / static_cast<float>(m_uFrameCount));
-
-        SetFrame(0);
-
-        m_bParamsChanged = false;
+        m_elapsed = 0;
+        m_playing = m_cyclic;
     }
 
-    // Прибавляем время кадра
-    m_uTimeElapsed += Device.dwTimeContinual - m_prevTime;
-    m_prevTime = Device.dwTimeContinual;
-
-    // Если анимация закончилась
-    if (m_uTimeElapsed > m_uAnimationDuration)
-    {
-        Rewind(0);
-        if (!m_bCyclic)
-            Stop();
-    }
-
-    // Теперь вычисляем кадры в зависимости от времени
-    u32 curFrame = m_uTimeElapsed / oneFrameDuration;
-
-    if (curFrame != m_uCurFrame)
-    {
-        m_uCurFrame = curFrame;
-        SetFrame(m_uCurFrame);
-    }
+    if (const u32 frame = m_frames.At(m_elapsed); frame != m_frame)
+        Show(frame);
 }
 
-//////////////////////////////////////////////////////////////////////////
-
-void CUIAnimatedStatic::SetFrame(const u32 frameNum)
+void CUIAnimatedStatic::Show(u32 frame)
 {
-    const int currRow = frameNum / m_uAnimRows;
-    const int currCol = frameNum % m_uAnimCols;
-    Frect texture_rect;
-
-    texture_rect.lt.set(m_pos.x + currCol * m_uFrameWidth, m_pos.y + currRow * m_uFrameHeight);
-    texture_rect.rb.set(m_uFrameWidth, m_uFrameHeight);
-    texture_rect.rb.add(texture_rect.lt);
-    GetUIStaticItem().SetTextureRect(texture_rect);
-}
-
-void CUIAnimatedStatic::SetAnimPos(float pos)
-{
-    R_ASSERT(pos >= 0 && pos <= 1);
-
-    u32 curFrame = u32(m_uFrameCount * pos);
-
-    if (curFrame != m_uCurFrame)
-    {
-        m_uCurFrame = curFrame;
-        SetFrame(m_uCurFrame);
-    }
+    m_frame = frame;
+    GetUIStaticItem().SetTextureRect(m_frames.Rect(frame));
 }

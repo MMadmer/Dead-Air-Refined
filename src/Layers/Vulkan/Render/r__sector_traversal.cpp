@@ -15,9 +15,6 @@ void CPortalTraverser::traverse(IRender_Sector* start, CFrustum& F, Fvector& vBa
     VERIFY(context_id < R__NUM_CONTEXTS);
     i_context = context_id;
 
-    Fmatrix m_viewport_01 = {1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, -1.f / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-        1.f / 2.f + 0 + 0, 1.f / 2.f + 0 + 0, 0.0f, 1.0f};
-
     if (options & VQ_FADE)
     {
         f_portals.clear();
@@ -29,7 +26,7 @@ void CPortalTraverser::traverse(IRender_Sector* start, CFrustum& F, Fvector& vBa
     i_options = options;
     i_vBase = vBase;
     i_mXFORM = mXFORM;
-    i_mXFORM_01.mul(m_viewport_01, mXFORM);
+    i_mXFORM_01 = screen_of(mXFORM);
     i_start = (CSector*)start;
     r_sectors.clear();
     _scissor scissor;

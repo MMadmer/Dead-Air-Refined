@@ -1,25 +1,20 @@
 #include "StdAfx.h"
+
 #include "PHFracture.h"
-#include "Physics.h"
+
 #include "PHElement.h"
 #include "PHShell.h"
+#include "PHWorld.h"
+#include "Solver/SolverWorld.h"
 #include "console_vars.h"
 
 #include "Include/xrRender/Kinematics.h"
-#include "ph_valid_ode.h"
 #include "xrCore/Animation/Bone.hpp"
 
-#include "ode/ode/src/joint.h"
+extern CPHWorld* ph_world;
 
-extern class CPHWorld* ph_world;
 static const float torque_factor = 10000000.f;
-CPHFracturesHolder::CPHFracturesHolder() { m_has_breaks = false; }
-CPHFracturesHolder::~CPHFracturesHolder()
-{
-    m_has_breaks = false;
-    m_fractures.clear();
-    m_impacts.clear();
-}
+
 void CPHFracturesHolder::ApplyImpactsToElement(CPHElement* E)
 {
     auto i = m_impacts.begin(), e = m_impacts.end();
@@ -37,6 +32,7 @@ element_fracture CPHFracturesHolder::SplitFromEnd(CPHElement* element, u16 fract
     u16 geom_num = fract_i->m_start_geom_num;
     u16 end_geom_num = fract_i->m_end_geom_num;
     SubFractureMass(fracture);
+    const float density = element->getDensity();
 
     CPHElement* new_element = cast_PHElement(P_create_Element());
     new_element->m_SelfID = fract_i->m_bone_id;
@@ -52,15 +48,9 @@ element_fracture CPHFracturesHolder::SplitFromEnd(CPHElement* element, u16 fract
     shift_pivot.invert();
     shift_pivot.mulB_43(old_bi.mTransform);
     /////////////////////////////////////////////
-    float density = element->getDensity();
     new_element->SetShell(element->PHShell());
-    Fmatrix current_transtform;
-    element->GetGlobalTransformDynamic(&current_transtform);
-    InitNewElement(new_element, shift_pivot, density);
-    Fmatrix shell_form;
-    element->PHShell()->GetGlobalTransformDynamic(&shell_form);
-    current_transtform.mulA_43(shell_form);
-    new_element->SetTransform(current_transtform, mh_unspecified);
+    const Fmatrix place = Fmatrix().mul_43(element->stands_at(), Fmatrix().invert(shift_pivot));
+    new_element->InitFromParts(shift_pivot, density, place);
 
     ApplyImpactsToElement(new_element);
 
@@ -68,9 +58,9 @@ element_fracture CPHFracturesHolder::SplitFromEnd(CPHElement* element, u16 fract
 
     if (m_fractures.size() - fracture > 0)
     {
-        if (!new_element->m_fratures_holder) // create fractures holder if it was not created before
+        if (!new_element->m_fractures_holder) // create fractures holder if it was not created before
         {
-            new_element->m_fratures_holder = xr_new<CPHFracturesHolder>();
+            new_element->m_fractures_holder = xr_new<CPHFracturesHolder>();
         }
         PassEndFractures(fracture, new_element);
     }
@@ -117,7 +107,7 @@ void CPHFracturesHolder::PassEndFractures(u16 from, CPHElement* dest)
 
     if (i_from + 1 != i_to) // insure it!!
     {
-        CPHFracturesHolder*& dest_fract_holder = dest->m_fratures_holder;
+        CPHFracturesHolder*& dest_fract_holder = dest->m_fractures_holder;
         if (!dest_fract_holder)
             dest_fract_holder = xr_new<CPHFracturesHolder>();
         // pass fractures not including end fracture
@@ -140,37 +130,35 @@ void CPHFracturesHolder::SplitProcess(CPHElement* element, ELEMENT_PAIR_VECTOR& 
     }
 }
 
-void CPHFracturesHolder::InitNewElement(CPHElement* element, const Fmatrix& shift_pivot, float density)
+void CPHFracturesHolder::find_holds(CPHElement& element)
 {
-    element->CreateSimulBase();
-    element->ReInitDynamics(shift_pivot, density);
-    VERIFY(dBodyStateValide(element->get_body()));
-}
-
-void CPHFracturesHolder::PhTune(dBodyID body)
-{
-    // The load of a contact goes to the storage of the step, that of a shell's joint to the joint. What is neither, the
-    // joint of a capture, reports to its owner.
-    int num = dBodyGetNumJoints(body);
-    for (int i = 0; i < num; ++i)
+    m_holds.clear();
+    const Solver::BodyId body = element.body();
+    for (const Solver::Touch& touch : ph_world->Bodies().touches())
     {
-        dJointID joint = dBodyGetJoint(body, i);
-
-        if (dJointGetType(joint) == dJointTypeContact)
-        {
-            dJointSetFeedback(joint, ContactFeedBacks.add());
-        }
-        else if (CPHJoint* ph_joint = static_cast<CPHJoint*>(dJointGetData(joint)))
-            ph_joint->ReportLoad();
+        const bool first = touch.first.body == body;
+        if (!touch.held || (!first && touch.second.body != body))
+            continue;
+        const CPHElementShape* const shape = element.ShapeByBoneID(first ? touch.first.bone : touch.second.bone);
+        m_holds.push_back({touch.point, shape ? shape->number() : u16(-1)});
+    }
+    // The joint of a capture is not among them: which of the parts it holds is not known.
+    for (CPHJoint* joint : element.PHShell()->Joints())
+    {
+        const bool first = joint->PFirstElement() == &element;
+        if (!first && joint->PSecondElement() != &element)
+            continue;
+        SPHHold hold{{}, first && joint->RootShape() ? joint->RootShape()->number() : u16(-1)};
+        joint->PSecondElement()->InterpolateGlobalPosition(&hold.point);
+        m_holds.push_back(hold);
     }
 }
+
 bool CPHFracturesHolder::PhDataUpdate(CPHElement* element)
 {
-    FRACTURE_I i = m_fractures.begin(), e = m_fractures.end();
-    for (; i != e; ++i)
-    {
-        m_has_breaks = i->Update(element) || m_has_breaks;
-    }
+    find_holds(*element);
+    for (CPHFracture& fracture : m_fractures)
+        m_has_breaks = fracture.Update(*element, m_holds, m_impacts) || m_has_breaks;
     if (!m_has_breaks)
         m_impacts.clear();
     return m_has_breaks;
@@ -190,7 +178,7 @@ CPHFracture& CPHFracturesHolder::Fracture(u16 num)
     R_ASSERT2(num < m_fractures.size(), "out of range!");
     return m_fractures[num];
 }
-void CPHFracturesHolder::DistributeAdditionalMass(u16 geom_num, const dMass& m)
+void CPHFracturesHolder::DistributeAdditionalMass(const Solver::Mass& m)
 {
     FRACTURE_I f_i = m_fractures.begin(), f_e = m_fractures.end();
     for (; f_i != f_e; ++f_i)
@@ -210,8 +198,8 @@ void CPHFracturesHolder::SubFractureMass(u16 fracture_num)
     FRACTURE_I fracture = f_i + fracture_num;
     u16 start_geom = fracture->m_start_geom_num;
     u16 end_geom = fracture->m_end_geom_num;
-    dMass& second_mass = fracture->m_secondM;
-    dMass& first_mass = fracture->m_firstM;
+    const Solver::Mass& second_mass = fracture->m_secondM;
+    const Solver::Mass& first_mass = fracture->m_firstM;
     for (; f_i != f_e; ++f_i)
     {
         if (f_i == fracture)
@@ -245,216 +233,64 @@ CPHFracture::CPHFracture()
 {
     m_start_geom_num = u16(-1);
     m_end_geom_num = u16(-1);
-    m_breaked = false;
 }
 
-bool CPHFracture::Update(CPHElement* element)
+bool CPHFracture::Update(const CPHElement& element, const xr_vector<SPHHold>& holds, const PH_IMPACT_STORAGE& impacts)
 {
-    ////itterate through impacts & calculate
-    dBodyID body = element->get_body();
-    CPHFracturesHolder* holder = element->FracturesHolder();
-    PH_IMPACT_STORAGE& impacts = holder->Impacts();
-
-    Fvector second_part_force, first_part_force, second_part_torque, first_part_torque;
-    second_part_force.set(0.f, 0.f, 0.f);
-    first_part_force.set(0.f, 0.f, 0.f);
-    second_part_torque.set(0.f, 0.f, 0.f);
-    first_part_torque.set(0.f, 0.f, 0.f);
-
-    const Fvector& body_global_pos = *(const Fvector*)dBodyGetPosition(body);
-    // from the body's mass centre to those of the parts, in the world's axes
-    Fvector body_to_first, body_to_second;
-    dMULTIPLY0_331((float*)&body_to_first, body->posr.R, m_firstM.c);
-    dMULTIPLY0_331((float*)&body_to_second, body->posr.R, m_secondM.c);
-    int num = dBodyGetNumJoints(body);
-    for (int i = 0; i < num; i++)
+    struct Part
     {
-        bool applied_to_second = false;
-        dJointID joint = dBodyGetJoint(body, i);
-        dxJoint* b_joint = (dxJoint*)joint;
-        bool b_body_second = (b_joint->node[1].body == body);
-        Fvector joint_position;
-        if (dJointGetType(joint) == dJointTypeContact)
-        {
-            dxJointContact* c_joint = (dxJointContact*)joint;
-            dGeomID first_geom = c_joint->contact.geom.g1;
-            dGeomID second_geom = c_joint->contact.geom.g2;
-            joint_position.set(*(Fvector*)c_joint->contact.geom.pos);
-            if (dGeomGetClass(first_geom) == dGeomTransformClass)
-            {
-                first_geom = dGeomTransformGetGeom(first_geom);
-            }
-            if (dGeomGetClass(second_geom) == dGeomTransformClass)
-            {
-                second_geom = dGeomTransformGetGeom(second_geom);
-            }
-            dxGeomUserData* UserData;
-            UserData = dGeomGetUserData(first_geom);
-            if (UserData)
-            {
-                u16 el_position = UserData->element_position;
-                // define if the contact applied to second part;
-                if (el_position < element->numberOfGeoms() && el_position >= m_start_geom_num &&
-                    el_position < m_end_geom_num && first_geom == element->Geom(el_position)->geometry())
-                    applied_to_second = true;
-            }
-            UserData = dGeomGetUserData(second_geom);
-            if (UserData)
-            {
-                u16 el_position = UserData->element_position;
-                if (el_position < element->numberOfGeoms() && el_position >= m_start_geom_num &&
-                    el_position < m_end_geom_num && second_geom == element->Geom(el_position)->geometry())
-                    applied_to_second = true;
-            }
-        }
-        else
-        {
-            CPHJoint* J = (CPHJoint*)dJointGetData(joint);
-            if (!J)
-                continue; // the joint of a capture: which of the parts it holds is not known
-            J->PSecondElement()->InterpolateGlobalPosition(&joint_position);
-            CODEGeom* root_geom = J->RootGeom();
-            if (root_geom)
-            {
-                u16 el_position = root_geom->element_position();
-                if (element == J->PFirst_element() && el_position < element->numberOfGeoms() &&
-                    el_position >= m_start_geom_num && el_position < m_end_geom_num)
-                    applied_to_second = true;
-            }
-        }
-        const dJointFeedback* feedback = dJointGetFeedback(joint);
-        VERIFY2(feedback, "Feedback was not set!!!");
-        // accomulate forces applied by joints to first and second parts
-        Fvector body_to_joint;
-        body_to_joint.sub(joint_position, body_global_pos);
-        if (applied_to_second)
-        {
-            Fvector shoulder;
-            shoulder.sub(body_to_joint, body_to_second);
-            if (b_body_second)
-            {
-                Fvector joint_force;
-                joint_force.set(*(const Fvector*)feedback->f2);
-                second_part_force.add(joint_force);
-                Fvector torque;
-                torque.crossproduct(shoulder, joint_force);
-                second_part_torque.add(torque);
-            }
-            else
-            {
-                Fvector joint_force;
-                joint_force.set(*(const Fvector*)feedback->f1);
-                second_part_force.add(joint_force);
+        Fvector center;
+        Fvector force{}, torque{}; // about its own center
 
-                Fvector torque;
-                torque.crossproduct(shoulder, joint_force);
-                second_part_torque.add(torque);
-            }
-        }
-        else
+        void bear(const Fvector& at, const Fvector& by)
         {
-            Fvector shoulder;
-            shoulder.sub(body_to_joint, body_to_first);
-            if (b_body_second)
-            {
-                Fvector joint_force;
-                joint_force.set(*(const Fvector*)feedback->f2);
-                first_part_force.add(joint_force);
-                Fvector torque;
-                torque.crossproduct(shoulder, joint_force);
-                first_part_torque.add(torque);
-            }
-            else
-            {
-                Fvector joint_force;
-                joint_force.set(*(const Fvector*)feedback->f1);
-                first_part_force.add(joint_force);
-                Fvector torque;
-                torque.crossproduct(shoulder, joint_force);
-                first_part_torque.add(torque);
-            }
+            force.add(by);
+            torque.add(Fvector().crossproduct(Fvector().sub(at, center), by));
         }
+    };
+    // Everything is along the axes of the body and from the frame its parts are in.
+    Part first{m_firstM.center}, second{m_secondM.center};
+    const Solver::Mass& whole = element.Mass();
+    const Fmatrix to_body = Fmatrix().invert(element.stands_at());
+
+    // Every point the body is held at bears all of its load: the strengths of the game's models are set by this rule.
+    Fvector load;
+    to_body.transform_dir(load, ph_world->Bodies().load(element.body()).force);
+    for (const SPHHold& hold : holds)
+    {
+        Fvector at;
+        to_body.transform_tiny(at, hold.point);
+        (in_second(hold.shape) ? second : first).bear(at, load);
     }
-
     for (const SPHImpact& impact : impacts)
     {
-        const bool to_second = impact.geom >= m_start_geom_num && impact.geom < m_end_geom_num;
-        Fvector shoulder;
-        dMULTIPLY0_331((float*)&shoulder, body->posr.R, (const float*)&impact.point);
-        shoulder.sub(to_second ? body_to_second : body_to_first);
         Fvector force;
-        force.mul(impact.force, ph_console::phRigidBreakWeaponFactor);
-        Fvector torque;
-        torque.crossproduct(shoulder, force);
-        (to_second ? second_part_force : first_part_force).add(force);
-        (to_second ? second_part_torque : first_part_torque).add(torque);
+        to_body.transform_dir(force, impact.force);
+        force.mul(ph_console::phRigidBreakWeaponFactor);
+        (in_second(impact.geom) ? second : first).bear(Fvector().add(impact.point, whole.center), force);
     }
-    first_part_force.y -= ph_world->Gravity() * m_firstM.mass;
-    second_part_force.y -= ph_world->Gravity() * m_secondM.mass;
-    dMatrix3 glI1, glI2, glInvI, tmp;
+    Fvector weight;
+    to_body.transform_dir(weight, {0.f, -ph_world->Gravity(), 0.f});
+    first.force.mad(weight, m_firstM.amount);
+    second.force.mad(weight, m_secondM.amount);
 
-    // compute inertia tensors in global frame
-    dMULTIPLY2_333(tmp, body->invI, body->posr.R);
-    dMULTIPLY0_333(glInvI, body->posr.R, tmp);
-
-    dMULTIPLY2_333(tmp, m_firstM.I, body->posr.R);
-    dMULTIPLY0_333(glI1, body->posr.R, tmp);
-
-    dMULTIPLY2_333(tmp, m_secondM.I, body->posr.R);
-    dMULTIPLY0_333(glI2, body->posr.R, tmp);
-    // both parts have equal start angular vel same as have body so we ignore it
-
-    // compute breaking torque
-    /// break_torque=glI2*glInvI*first_part_torque-glI1*glInvI*second_part_torque+crossproduct(second_in_bone,second_part_force)-crossproduct(first_in_bone,first_part_force)
-    Fvector break_torque, vtemp;
-
-    Fvector angular_accel;
-    dMULTIPLY0_331((float*)&angular_accel, glInvI, (float*)&first_part_torque);
-    dMULTIPLY0_331((float*)&break_torque, glI2, (float*)&angular_accel);
-    dMULTIPLY0_331((float*)&angular_accel, glInvI, (float*)&second_part_torque);
-    dMULTIPLY0_331((float*)&vtemp, glI1, (float*)&angular_accel);
-    break_torque.sub(vtemp);
-
+    // The parts turn as one, so the velocity they turn with is left out: what one of them needs to follow the other is
+    // what the fracture bears. Their inertia is about the center the body turns about.
+    const Fvector break_torque =
+        Fvector().sub(m_secondM.about(whole.center).torque_for(whole.turned_by(first.torque)),
+            m_firstM.about(whole.center).torque_for(whole.turned_by(second.torque)));
     if (break_torque.magnitude() * ph_console::phBreakCommonFactor > m_break_torque * torque_factor)
     {
         m_breaked = true;
         return m_breaked;
     }
 
-    Fvector break_force; //=1/(m1+m2)*(F1*m2-F2*m1)+r2xT2/(r2^2)-r1xT1/(r1^2)
-    break_force.set(first_part_force);
-    break_force.mul(m_secondM.mass);
-    vtemp.set(second_part_force);
-    vtemp.mul(m_firstM.mass);
-    break_force.sub(vtemp);
-    break_force.mul(1.f / element->getMass()); // element->getMass()//body->mass.mass
-
-    float bfm = break_force.magnitude() * ph_console::phBreakCommonFactor;
-
-    if (m_break_force < bfm)
+    // 1 / (m1 + m2) * (F1 * m2 - F2 * m1)
+    const Fvector break_force = Fvector()
+                                    .mul(first.force, m_secondM.amount)
+                                    .mad(second.force, -m_firstM.amount)
+                                    .mul(1.f / whole.amount);
+    if (m_break_force < break_force.magnitude() * ph_console::phBreakCommonFactor)
         m_breaked = true;
     return m_breaked;
-}
-
-void CPHFracture::SetMassParts(const dMass& first, const dMass& second)
-{
-    m_firstM = first;
-    m_secondM = second;
-}
-
-void CPHFracture::MassAddToFirst(const dMass& m) { dMassAdd(&m_firstM, &m); }
-void CPHFracture::MassAddToSecond(const dMass& m) { dMassAdd(&m_secondM, &m); }
-void CPHFracture::MassSubFromFirst(const dMass& m) { dMassSub(&m_firstM, &m); }
-void CPHFracture::MassSubFromSecond(const dMass& m) { dMassSub(&m_secondM, &m); }
-void CPHFracture::MassSetFirst(const dMass& m) { m_firstM = m; }
-void CPHFracture::MassSetSecond(const dMass& m) { m_secondM = m; }
-void CPHFracture::MassUnsplitFromFirstToSecond(const dMass& m)
-{
-    dMassSub(&m_firstM, &m);
-    dMassAdd(&m_secondM, &m);
-}
-void CPHFracture::MassSetZerro()
-{
-    dMassSetZero(&m_firstM);
-    dMassSetZero(&m_secondM);
 }

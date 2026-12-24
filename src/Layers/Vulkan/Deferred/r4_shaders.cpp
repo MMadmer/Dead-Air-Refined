@@ -1,10 +1,10 @@
 #include "stdafx.h"
 #include "r2.h"
-#include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Render/ShaderResourceTraits.h"
 #include "da_dxc.h"
 #include "xrEngine/da_watchdog.h"
 
+#include "gvk_shader_display.h"
 #include "gvk_shader_options.h"
 
 namespace xray::render
@@ -125,8 +125,8 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
 static HRESULT make_shader(const gs::Permutation& permutation, bool disasm, void*& result)
 {
     const gs::PermutationKey key = da_dxc_key(permutation);
-    // Refused this session (DXC or the layer): no cache probe, no recompile.
-    if (da_dxc_refused(key))
+    // Refused by DXC, by the layer or by the release's pack: no cache probe, no compile.
+    if (da_dxc_refused(permutation, key))
         return E_FAIL;
 
     // The layer reports refused pipelines by this name.
@@ -180,8 +180,8 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     permutation.path = gs::SourcePath(std::string(name, strcspn(name, "(")) + "." + std::string(pTarget, 2));
     permutation.source = {static_cast<pcstr>(fs->pointer()), size_t(fs->length())};
     // A shader that writes a display's colour is compiled, and known by its text, with the way into the linear scene.
-    xr_string wrapped;
-    if (pTarget[0] == 'p' && scene_output::wrap(permutation.source, wrapped))
+    std::string wrapped;
+    if (pTarget[0] == 'p' && gs::TakeIntoScene(permutation.source, wrapped))
         permutation.source = wrapped;
     permutation.entry = pFunctionName;
     permutation.target = pTarget;

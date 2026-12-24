@@ -427,6 +427,7 @@ with `r__gpu_log` 0 only `frame` and the passes ahead of the anatomy are timed. 
 | `-vkstats` | the layer's work counters per frame and per engine scope (`PIX_EVENT`, `CGpuTimerScope`), target creation flags, and the GPU's working time against its idle time between submissions (timestamps at the start and the end of every submission) |
 | `-vklabels` | debug labels for capture tools |
 | `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_rt`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
+| `-vk_no_marks` | the card marks no passes: the account of a hang does not name the pass it stands in, and the marks' price can be measured (`vulkan-native/ARCHITECTURE.md`, 5.5) |
 | `-dxc_plain`, `-dxc_debug` | engine shaders without the wave and 16-bit paths; with debug information (section 3) |
 | `-no_streamline` | Streamline is not started: no DLSS, DLSS frame generation or Reflex |
 | `-vsync_strict` | every vsync'd present waits for the previous one (for pacing comparisons) |
@@ -706,6 +707,9 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   side is at most 128 texels, a few kilobytes - and a pass that binds it asks for the chain its nearest draw needs. As
   the scene is gathered, every object drawn tells its textures its size on the screen (its bounding sphere over its
   distance) and they want the mip that gives it four texels a pixel (the room an atlas or a stretched mapping needs);
+  while the camera moves the distance is the least on the way it goes until a level asked for now has come
+  (`CameraApproach`: one speed and one mean time of a load for all), so what a driver comes to is sharp when he is there -
+  not while the memory is short, not after a jump of the camera, and nothing for whoever stands;
   a pass with no gathered object behind it (a particle, a decal, a pass of its own) wants the whole chain. The loaders
   (ASSETS.md) load the chains asked for from the same files (any format the loader reads), the ones with the most missing
   texels on the screen first, and the main thread swaps them in between frames, a few frames' worth at a time; until then the texture draws with the mips it has - a blur for a
@@ -925,6 +929,30 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   again, and a leaf that stayed keeps its verdict and its passage. A skeleton or a particle system in a sector's tree is
   not static and is left out with a line in the log.
 
+### 18.1 Occluders
+
+A level's `level.hom` is a rough mesh of its walls and ground (HOM). Every frame a job draws it as the player sees it into a
+picture of depth (`Render/OcclusionBuffer.h`, held by `CHOM`), and the main view, the portals, the grass, the reeds and the
+plants ask whether a box or an opening is hidden behind it.
+
+- **The picture** is 256x144 floats, whatever the screen, in tiles of 8x8 with the farthest depth of each. It belongs to its
+  object. The questions change nothing and take no lock: any number of threads may ask once the frame's job is done.
+- **A pixel is filled whole or not at all.** One triangle has all of it, or several have it together: from the one under the
+  middle of the pixel the way goes over every edge inside the pixel to the triangle that runs along that edge, and all of
+  them have to be there. The edge of an occluder never covers more than it does, a gap narrower than a pixel stays open, and
+  a seam inside a wall is no gap. The pixel holds the farthest depth its triangles have in it.
+- **A question** takes every pixel its rectangle touches and is refused only when all of them are nearer than the nearest
+  point asked about. What lies off the screen counts as its border; what reaches the near plane is seen.
+- **Two occluders are one surface** where they share an edge: corners nearer than a centimetre to each other are joined at the
+  load. A triangle whose `flags` are zero hides only from its front.
+- **The work**: the triangles are set up in doubles, in parallel; those that are drawn are sorted from the nearest on and
+  dealt to the rows of tiles; every row is a job, and what a triangle fills alone goes four pixels at a time.
+- **A broken file** - one that cannot be opened, has no chunk 1 or whose chunk is no whole number of records of 40 bytes -
+  hides nothing, and the log says which. `-no_hom` leaves the file out. `rs_occ_draw` and `rs_hom_depth_draw` (debug
+  builds) show the mesh and the tiles.
+- The suite `occlusion` holds the picture to rays through every triangle; `occlusion_bench` prints the time of a picture and
+  of a question.
+
 ## 19. The surface of a pixel
 
 - **The normal** is octahedral in the two half floats of the position target's xy (`gbuffer_pack.h`,
@@ -939,7 +967,10 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   detail of the occlusion and the contact shadows; from 32 m it is the hardware depth, within the stored value's own
   step, so a pass without the copy errs no more than the target did. `gbuffer_load_*` return positions made of it, and
   the marches (contact shadows, GTAO, the screen and water reflections, the snow layer) compare against the same
-  function on both sides. `s_position.z` stays written for a mod's own shaders.
+  function on both sides. `s_position.z` stays written for a mod's own shaders. The price is not measured: beyond 16 m
+  every read is one more fetch and a position made anew, for each lamp whose volume covers the pixel and for each sample of
+  GTAO. The slots are `light_vol` and `ao` (6.3); the pair is one build with a loose `da_depth.h` whose `DA_DEPTH_NEAR` lies
+  beyond the far plane, on an open level at night with many lamps.
 - **`s_depth_copy`**, the depth buffer as the G-buffer left it, is bound by the recorder (`CBlender_Compile::SetMapping`)
   to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
   projection for it.
@@ -958,16 +989,24 @@ the copy of its depth, before the wet and the snow passes.
 - **What it lies on.** A mark of the level lies in the world. A mark on a body - a door, a crate, a car, a creature -
   keeps its box in the pose the skin was made in, with the strongest bones of the face the shot met; each frame the
   bones' blended matrix and the body's own transform carry it. It is drawn in the frames its visual is, and goes with
-  it. `r__wallmarks_on_skeleton` lets creatures take bullet marks; things always take them.
+  it. `r__wallmarks_on_skeleton` lets creatures take bullet marks; things always take them, blood and scorch with them.
 - **What takes it.** The stencil says what a pixel shows (`uber_deffer.h`): 1 the level, 3 a model, 5 grass, the lights'
   markers from 7. The level's marks are drawn on 1, a body's on 3, grass takes none, the first-person hands none by their
   slice of the depth. A mark never climbs from the ground onto the body lying on it.
+- **Panes.** The glass of a window is drawn in the forward pass and is not in the G-buffer. A mark made on one is drawn a
+  second time, as the middle plane of its box (`da_decal_pane.ps`): against the scene's depth, into the albedo of what is
+  seen through the pane, wherever the G-buffer holds nothing in the box, and seen from the side it was made on. Over the
+  sky it shows nothing, and it leaves the normal and the gloss alone. Of a body the face the shot met says whether it is a
+  pane, by its shader (`iPriority` of the forward pass). The level keeps no geometry on the processor, so there it is the
+  bounds of the forward pass's visuals that hold the point, asked when the mark is first drawn. The plane is not drawn when
+  a corner of the picture would hang over an open edge (`decal_rests`); beside a frame, which hides that corner, it is.
 - **The pixel** (`da_decal.h`). The place comes from the depth buffer, the normal from the nearer neighbour along each
   axis, the picture's footprint from the plane of the two, so no edge of the geometry shows in the mark and the picture is
   filtered at a grazing angle. A surface turned more than 70 degrees from the mark's begins to lose it and at 81 has
   none; the last quarter of the depth fades too.
 - **The draws.** One instanced draw of boxes per picture, surface and side of the near plane, twice: the albedo under the
-  blend of the mark's own shader, then the normal and the gloss (MODDING.md, "Decals with normal and gloss").
+  blend of the mark's own shader, then the normal and the gloss (MODDING.md, "Decals with normal and gloss"). The marks on
+  panes are one draw more per picture.
 - **The shader of a mark** gives its first texture and its blend; its programs are not run. A mark that multiplies fades to
   the colour that changes nothing, one laid over by its alpha fades its alpha, and a shader without a blend lies over by
   its alpha.

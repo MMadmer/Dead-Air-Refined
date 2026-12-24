@@ -4,15 +4,14 @@
 // The loading screen's presenter through Vulkan (xrEngine/da_loading_presenter.h): a thread, a popup window over the
 // game's client area, a queue of the renderer's device and a command pool of its own. A frame is drawn into an image, read back and given to
 // the window through GDI: the game's swap chain stays the only one of the device (show_frame).
-// Layers are made on the processor and drawn as textured quads; a video is taken from the
-// Media Foundation media engine in system memory (a WIC bitmap) and plays its sound through the engine; a mod's shader
-// is compiled to SPIR-V by the shader library (gvk_shader.h). Any failure leaves the backend unusable or the layer
-// skipped, and the game draws the loading screen itself between its steps.
+// Layers are made on the processor and drawn as textured quads; a video is a film of the engine's, its sound in the
+// engine's mixer (xrEngine/da_media.h); a mod's shader is compiled to SPIR-V by the shader library (gvk_shader.h). Any
+// failure leaves the backend unusable or the layer skipped, and the game draws the loading screen itself between its
+// steps.
 
 #include "Common/Common.hpp"
 #include "xrCore/xrCore.h"
 #include "xrCore/Platform/File.h"
-#include "xrCore/Platform/WideText.h"
 #include "xrEngine/Engine.h"
 #include "xrEngine/da_loading_presenter.h"
 #include "xrEngine/da_watchdog.h"
@@ -25,12 +24,6 @@
 #include "gvk_shader.h"
 
 #include <dwmapi.h>
-#include <oleauto.h>
-// The Media Foundation GUIDs this file names are defined here: nothing links a Media Foundation library, its functions
-// are taken from mfplat.dll where the system has it (a Windows N without its Media Feature Pack has not).
-#include <initguid.h>
-#include <mfmediaengine.h>
-#include <wincodec.h>
 
 #include <atomic>
 #include <cmath>
@@ -49,22 +42,9 @@ namespace gs = gvk::shader;
 using impl::Api;
 using impl::ResultText;
 
-template <class T>
-void release(T*& p)
-{
-    if (p)
-        p->Release();
-    p = nullptr;
-}
-
 // The format a frame is drawn in: a 32-bit GDI bitmap's own layout.
 constexpr VkFormat kFrameFormat = VK_FORMAT_B8G8R8A8_UNORM;
 constexpr auto kFramePeriod = std::chrono::microseconds(16'667);
-// The frame's format code the media engine is asked for (B8G8R8A8_UNORM in the graphics infrastructure's list).
-constexpr UINT32 kVideoOutputBgra = 87;
-// WIC's factory and its 32-bit BGRA format: their definitions live in a library nothing here links.
-constexpr GUID kWicFactory = { 0xcacaf262, 0x9370, 0x4615, { 0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a } };
-constexpr GUID kWicBgra = { 0x6fddc324, 0x4e03, 0x4bfe, { 0xb1, 0x85, 0x3d, 0x77, 0x76, 0x8d, 0xc9, 0x0f } };
 
 // ---- the device's own shaders --------------------------------------------------------------------------------
 
@@ -713,238 +693,38 @@ private:
 
 // ---- what moves: a video with its sound, a GIF, a Theora video ---------------------------------------------
 
-// Media Foundation's functions the presenter calls.
-struct MediaFoundation
-{
-    using Startup = HRESULT(STDAPICALLTYPE*)(ULONG, DWORD);
-    using Shutdown = HRESULT(STDAPICALLTYPE*)();
-    using CreateAttributes = HRESULT(STDAPICALLTYPE*)(IMFAttributes**, UINT32);
-    using CreateStream = HRESULT(STDAPICALLTYPE*)(IStream*, IMFByteStream**);
-    // MF_VERSION of the Windows 7 SDK and later, MFSTARTUP_LITE
-    static constexpr ULONG kVersion = 0x00020070;
-    static constexpr DWORD kLite = 1;
-
-    Startup startup{};
-    Shutdown shutdown{};
-    CreateAttributes createAttributes{};
-    CreateStream createStream{};
-
-    bool load()
-    {
-        const HMODULE module = LoadLibraryExW(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!module)
-            return false;
-        startup = reinterpret_cast<Startup>(GetProcAddress(module, "MFStartup"));
-        shutdown = reinterpret_cast<Shutdown>(GetProcAddress(module, "MFShutdown"));
-        createAttributes = reinterpret_cast<CreateAttributes>(GetProcAddress(module, "MFCreateAttributes"));
-        createStream = reinterpret_cast<CreateStream>(GetProcAddress(module, "MFCreateMFByteStreamOnStream"));
-        return startup && shutdown && createAttributes && createStream;
-    }
-} mf;
-
 struct Source
 {
     virtual ~Source() = default;
     // Brings the frame to the time (da_media_time), recording an upload into the frame when it changed; the texture,
     // or null while there is none yet.
     virtual const Texture* frame(u32 time) = 0;
-    virtual void volume(float) {}
 };
 
-// A video through the Media Foundation media engine: decoded in system memory, its sound played by the engine itself,
-// looped. Its frames are taken into a WIC bitmap on a thread of the video's own: the first transfer starts the
-// engine's colour converter and costs over half a second, and a decoder may stall on a frame at any time - the
-// presenter's thread only uploads the newest frame taken.
-class VideoSource final : public Source, public IMFMediaEngineNotify
+// A GIF or a film of da_media.cpp, its frames uploaded as they change.
+class MediaSource final : public Source
 {
-    std::atomic<ULONG> m_refs{ 1 };
-    IMFMediaEngine* m_engine{};
-    IWICImagingFactory* m_wic;
-    IWICBitmap* m_bitmap{};
-    Texture m_frame;
-    Gpu& m_gpu;
-    xr_string m_name;
-    std::thread m_taker;
-    std::atomic<bool> m_quit{};
-    // The engine serialises its calls, a volume set during a transfer waits for it: the taker sets it.
-    std::atomic<float> m_volume{};
-    float m_set{ -1.f };
-    // the newest frame taken, tight BGRA rows, and whether the presenter has it yet
-    std::mutex m_lock;
-    xr_vector<u8> m_pixels;
-    u32 m_w{}, m_h{};
-    bool m_fresh{};
-
-    void take()
-    {
-        const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
-        while (!m_quit.load(std::memory_order_relaxed))
-        {
-            if (const float v = m_volume.load(std::memory_order_relaxed); v != m_set)
-                m_engine->SetVolume(m_set = v);
-            LONGLONG pts;
-            DWORD w = 0, h = 0;
-            if (m_engine->OnVideoStreamTick(&pts) != S_OK || FAILED(m_engine->GetNativeVideoSize(&w, &h)) || !w || !h)
-            {
-                std::this_thread::sleep_for(std::chrono::milliseconds(4));
-                continue;
-            }
-            UINT bw = 0, bh = 0;
-            if (m_bitmap && (FAILED(m_bitmap->GetSize(&bw, &bh)) || bw != w || bh != h))
-                release(m_bitmap);
-            if (!m_bitmap && FAILED(m_wic->CreateBitmap(w, h, kWicBgra, WICBitmapCacheOnLoad, &m_bitmap)))
-            {
-                release(m_bitmap);
-                break;
-            }
-            const MFVideoNormalizedRect src{ 0.f, 0.f, 1.f, 1.f };
-            const RECT dst{ 0, 0, LONG(w), LONG(h) };
-            const MFARGB border{ 0, 0, 0, 255 };
-            if (FAILED(m_engine->TransferVideoFrame(m_bitmap, &src, &dst, &border)))
-                continue;
-            const WICRect all{ 0, 0, INT(w), INT(h) };
-            IWICBitmapLock* lock = nullptr;
-            UINT stride = 0, bytes = 0;
-            BYTE* pixels = nullptr;
-            if (SUCCEEDED(m_bitmap->Lock(&all, WICBitmapLockRead, &lock)) && SUCCEEDED(lock->GetStride(&stride)) &&
-                SUCCEEDED(lock->GetDataPointer(&bytes, &pixels)) && pixels && stride >= w * 4 && bytes >= stride * (h - 1) + w * 4)
-            {
-                std::lock_guard guard(m_lock);
-                m_pixels.resize(size_t(w) * h * 4);
-                for (u32 y = 0; y < h; ++y)
-                    memcpy(m_pixels.data() + size_t(y) * w * 4, pixels + size_t(y) * stride, size_t(w) * 4);
-                m_w = w;
-                m_h = h;
-                m_fresh = true;
-            }
-            release(lock);
-        }
-        release(m_bitmap);
-        if (com)
-            CoUninitialize();
-    }
-
-public:
-    VideoSource(Gpu& gpu, IWICImagingFactory* wic) : m_wic(wic), m_gpu(gpu) {}
-    ~VideoSource() override
-    {
-        m_quit.store(true);
-        if (m_taker.joinable())
-            m_taker.join();
-        if (m_engine)
-            m_engine->Shutdown();
-        release(m_engine);
-        m_gpu.retire(m_frame);
-    }
-
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override
-    {
-        if (riid == __uuidof(IUnknown) || riid == __uuidof(IMFMediaEngineNotify))
-        {
-            *out = static_cast<IMFMediaEngineNotify*>(this);
-            AddRef();
-            return S_OK;
-        }
-        *out = nullptr;
-        return E_NOINTERFACE;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_refs; }
-    // (Owned by the presenter; the engine's references come and go with it.)
-    ULONG STDMETHODCALLTYPE Release() override { return --m_refs; }
-    HRESULT STDMETHODCALLTYPE EventNotify(DWORD event, DWORD_PTR, DWORD) override
-    {
-        if (event == MF_MEDIA_ENGINE_EVENT_ERROR)
-            Msg("! [loading] %s: the video cannot be played", m_name.c_str());
-        return S_OK;
-    }
-
-    bool open(pcstr fn, float vol)
-    {
-        m_name = fn;
-        IMFMediaEngineClassFactory* factory = nullptr;
-        IMFAttributes* attributes = nullptr;
-        // No device manager: the engine serves frames decoded in system memory.
-        bool ok = SUCCEEDED(CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) &&
-            SUCCEEDED(mf.createAttributes(&attributes, 2)) &&
-            SUCCEEDED(attributes->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, static_cast<IMFMediaEngineNotify*>(this))) &&
-            SUCCEEDED(attributes->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, kVideoOutputBgra)) &&
-            SUCCEEDED(factory->CreateInstance(0, attributes, &m_engine));
-        release(attributes);
-        release(factory);
-        if (!ok)
-            return false;
-
-        // A loose file plays from its path; one of an archive through a stream over the archive's bytes.
-        const std::wstring name = Platform::WidenAnsi(fn);
-        BSTR url = SysAllocString(name.c_str());
-        const CLocatorAPI::file* desc = FS.GetFileDesc(fn);
-        if (desc && desc->vfs == std::numeric_limits<size_t>::max())
-            ok = SUCCEEDED(m_engine->SetSource(url));
-        else
-        {
-            IMFMediaEngineEx* ex = nullptr;
-            IMFByteStream* bytes = nullptr;
-            IStream* stream = da_media_open_stream(fn);
-            ok = stream && SUCCEEDED(m_engine->QueryInterface(IID_PPV_ARGS(&ex))) &&
-                SUCCEEDED(mf.createStream(stream, &bytes)) && SUCCEEDED(ex->SetSourceFromByteStream(bytes, url));
-            release(bytes);
-            release(ex);
-            if (stream)
-                stream->Release();
-        }
-        SysFreeString(url);
-        if (!ok)
-            return false;
-        m_engine->SetLoop(TRUE);
-        m_engine->SetVolume(m_set = vol);
-        m_volume.store(vol);
-        if (FAILED(m_engine->Play()))
-            return false;
-        m_taker = std::thread([this] { take(); });
-        return true;
-    }
-
-    const Texture* frame(u32) override
-    {
-        std::lock_guard guard(m_lock);
-        if (m_fresh)
-        {
-            m_fresh = false;
-            if ((m_frame.width != m_w || m_frame.height != m_h || !m_frame.image) &&
-                !m_gpu.make_texture(m_w, m_h, VK_FORMAT_B8G8R8A8_UNORM, 1, m_frame, true))
-                return nullptr;
-            if (u8* to = m_gpu.stream(m_frame, m_w, m_h, m_w))
-                memcpy(to, m_pixels.data(), m_pixels.size());
-        }
-        return m_frame ? &m_frame : nullptr;
-    }
-
-    void volume(float v) override { m_volume.store(v, std::memory_order_relaxed); }
-};
-
-// a GIF of da_media.cpp, its frames uploaded as they change
-class GifSource final : public Source
-{
-    CDaMediaSource* m_gif;
+    CDaMediaSource* m_media;
     Texture m_frame;
     Gpu& m_gpu;
 
 public:
-    GifSource(Gpu& gpu, CDaMediaSource* gif) : m_gif(gif), m_gpu(gpu)
-    {
-        if (gpu.make_texture(gif->Width(), gif->Height(), VK_FORMAT_R8G8B8A8_UNORM, 1, m_frame))
-            gpu.upload_now(m_frame, gif->Pixels(), gif->Width() * 4, gif->Height());
-    }
-    ~GifSource() override
+    MediaSource(Gpu& gpu, CDaMediaSource* media) : m_media(media), m_gpu(gpu) {}
+    ~MediaSource() override
     {
         m_gpu.retire(m_frame);
-        xr_delete(m_gif);
+        xr_delete(m_media);
     }
     const Texture* frame(u32 time) override
     {
-        if (m_frame.view && m_gif->Update(time))
-            if (u8* to = m_gpu.stream(m_frame, m_gif->Width(), m_gif->Height(), m_gif->Width()))
-                memcpy(to, m_gif->Pixels(), size_t(m_gif->Width()) * m_gif->Height() * 4);
+        const bool changed = m_media->Update(time);
+        // A film tells its size with its first picture.
+        const u32 w = m_media->Width(), h = m_media->Height();
+        if (!w || (!m_frame.image && !m_gpu.make_texture(w, h, VK_FORMAT_R8G8B8A8_UNORM, 1, m_frame)))
+            return nullptr;
+        if (changed || !m_frame)
+            if (u8* to = m_gpu.stream(m_frame, w, h, w))
+                memcpy(to, m_media->Pixels(), size_t(w) * h * 4);
         return m_frame ? &m_frame : nullptr;
     }
 };
@@ -973,10 +753,7 @@ public:
         {
             const u32 w = m_theora->Width(true), h = m_theora->Height(true);
             if (u8* to = m_gpu.stream(m_frame, w, h, m_frame.width))
-            {
-                int pos = 0;
-                m_theora->DecompressFrame(reinterpret_cast<u32*>(to), m_frame.width - w, pos);
-            }
+                m_theora->DecompressFrame(reinterpret_cast<u32*>(to), m_frame.width);
         }
         return m_frame ? &m_frame : nullptr;
     }
@@ -1036,7 +813,6 @@ struct LayerState
     Texture image; // a Shader layer's own texture where it is a picture
     std::unique_ptr<Program> program;
     const Texture* frame{}; // the source's frame of this pass
-    bool silent{};
 };
 
 struct Frame
@@ -1089,9 +865,6 @@ private:
     std::vector<gs::Signature> m_vsOutputs;
     std::unique_ptr<Program> m_picture;
     Texture m_blank;
-    IWICImagingFactory* m_wic{};
-    bool m_mf{};
-    bool m_com{};
     HWND m_window{};
     bool m_cloaked{};
     RECT m_rect{};
@@ -1108,15 +881,13 @@ private:
     u32 m_frameCount{}, m_lastFrame{}, m_longest{}, m_slow{}, m_firstFrame{};
     // what the frames took, from the first command to the window, in microseconds
     u64 m_spent{};
-    // a video's sound fading out after the window went
-    u32 m_fadeFrom{};
     // loading_screen_capture: frames of its own saved four times a second, for the QA of what the game cannot
     // capture (its r__capture takes its own frames)
     u32 m_captured{}, m_capturedAt{};
 
 public:
-    // The thread makes its window, its pipelines and Media Foundation by itself: the game waits for none of it, and
-    // draws its loading screen itself until the presenter is ready.
+    // The thread makes its window and its pipelines by itself: the game waits for none of it, and draws its loading
+    // screen itself until the presenter is ready.
     void start()
     {
         aliveAt.store(GetTickCount64());
@@ -1306,19 +1077,7 @@ private:
     {
         // A loading keeps every core busy: the screen's thread comes before its workers.
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-        m_com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
-        if (!init_window() || !init_vulkan())
-            return false;
-
-        // Media Foundation where the system has it (a Windows N without its Media Feature Pack has not), with WIC to
-        // take its frames: a video shows as its first frame drawn by the game then.
-        if (mf.load() && SUCCEEDED(mf.startup(MediaFoundation::kVersion, MediaFoundation::kLite)))
-        {
-            m_mf = true;
-            if (FAILED(CoCreateInstance(kWicFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&m_wic))))
-                m_wic = nullptr;
-        }
-        return true;
+        return init_window() && init_vulkan();
     }
 
     void shutdown()
@@ -1354,13 +1113,6 @@ private:
         if (m_window)
             DestroyWindow(m_window);
         m_window = nullptr;
-        release(m_wic);
-        if (m_mf)
-            mf.shutdown();
-        m_mf = false;
-        if (m_com)
-            CoUninitialize();
-        m_com = false;
     }
 
     VkSampler make_sampler(VkFilter filter, VkSamplerAddressMode address)
@@ -1655,8 +1407,6 @@ private:
 
     // ---- the layers ---------------------------------------------------------------------------------------
 
-    float volume() const { return da_loading_presenter_volume(); }
-
     void clear_layers()
     {
         for (auto& [id, state] : m_layers)
@@ -1677,24 +1427,18 @@ private:
         state.revision = ~0u;
     }
 
-    std::unique_ptr<Source> open_source(pcstr texture, float vol)
+    std::unique_ptr<Source> open_source(pcstr texture, bool silent)
     {
         string_path fn;
         switch (da_media_resolve(texture, fn))
         {
         case DaMediaKind::Video:
-        {
-            if (!m_mf || !m_wic)
-                return nullptr;
-            auto video = std::make_unique<VideoSource>(m_gpu, m_wic);
-            if (video->open(fn, vol))
-                return video;
-            Msg("! [loading] %s: Media Foundation cannot play this video", fn);
+            if (CDaMediaSource* film = CDaMediaSource::OpenFilm(fn, silent))
+                return std::make_unique<MediaSource>(m_gpu, film);
             return nullptr;
-        }
         case DaMediaKind::Gif:
             if (CDaMediaSource* gif = CDaMediaSource::Open(DaMediaKind::Gif, fn))
-                return std::make_unique<GifSource>(m_gpu, gif);
+                return std::make_unique<MediaSource>(m_gpu, gif);
             return nullptr;
         case DaMediaKind::Theora:
         {
@@ -1777,7 +1521,6 @@ private:
             return;
         const bool sameItem = state.revision != ~0u;
         state.revision = layer.revision;
-        state.silent = layer.silent;
         const u32 w = u32(std::max(layer.rect.right - layer.rect.left, 0)), h = u32(std::max(layer.rect.bottom - layer.rect.top, 0));
         if (layer.pixels && w && h && layer.pixels->size() >= size_t(w) * h &&
             m_gpu.make_texture(w, h, VK_FORMAT_R8G8B8A8_UNORM, 1, state.picture))
@@ -1795,7 +1538,7 @@ private:
         // a video, a GIF, a shader are made once per item: a new picture of the same item is its fallback
         if (!sameItem && (layer.kind == DaLoadingLayer::Kind::Media || layer.kind == DaLoadingLayer::Kind::Shader))
         {
-            state.source = open_source(layer.texture.c_str(), layer.silent ? 0.f : volume());
+            state.source = open_source(layer.texture.c_str(), layer.silent);
             if (layer.kind == DaLoadingLayer::Kind::Shader)
             {
                 state.program = build(layer.shader.c_str());
@@ -2116,11 +1859,6 @@ private:
         if (capture_due(time))
             capture_write(time);
 
-        const float vol = volume();
-        for (auto& [id, state] : m_layers)
-            if (state.source)
-                state.source->volume(state.silent ? 0.f : vol);
-
         // the game is loading, not frozen: the main thread is busy behind this screen
         da_watchdog_beat();
 
@@ -2199,7 +1937,7 @@ private:
             bool shown;
             {
                 std::unique_lock guard(lock);
-                const bool active = (m_shown || m_fadeFrom) && !dead.load();
+                const bool active = m_shown && !dead.load();
                 wake.wait_until(guard, active ? m_nextFrame : std::chrono::steady_clock::now() + std::chrono::milliseconds(50),
                     [&] { return quit || (!dead.load() && (want != m_shown || sceneVersion != m_version)); });
                 if (quit)
@@ -2220,10 +1958,7 @@ private:
 
             if (shown && !m_shown)
             {
-                // a loading of its own: nothing of the one before
                 m_shown = true;
-                m_fadeFrom = 0;
-                clear_layers();
                 m_opened = m_easedAt = now;
                 m_eased = progress.load(std::memory_order_relaxed);
                 m_frameCount = m_longest = m_slow = m_firstFrame = 0;
@@ -2236,7 +1971,9 @@ private:
                 Msg("* [loading] its own thread drew %u frame(s), the first %u ms after it was asked for; the longest wait "
                     "between two %u ms, %u over 50 ms; a frame took %.1f ms", m_frameCount, m_firstFrame, m_longest, m_slow,
                     double(m_spent) / 1000.0 / std::max(m_frameCount, 1u));
-                m_fadeFrom = now;
+                clear_layers();
+                m_scene.clear();
+                m_gpu.idle();
             }
 
             if (m_shown)
@@ -2249,23 +1986,6 @@ private:
                     render(da_media_time());
                 else
                     std::this_thread::sleep_for(std::chrono::milliseconds(16));
-            }
-            else if (m_fadeFrom)
-            {
-                // the sound of a video goes out in a quarter of a second, then the loading's layers go
-                const float k = 1.f - std::min(float(now - m_fadeFrom) / 250.f, 1.f);
-                for (auto& [id, state] : m_layers)
-                    if (state.source)
-                        state.source->volume(state.silent ? 0.f : volume() * k);
-                if (k <= 0.f)
-                {
-                    m_fadeFrom = 0;
-                    clear_layers();
-                    m_scene.clear();
-                    m_gpu.idle();
-                }
-                else
-                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
             }
 
             if (m_gpu.lost)

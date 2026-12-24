@@ -3,9 +3,7 @@
 #include "StdAfx.h"
 
 #include "drives/hover_drive.h"
-#include "CharacterPhysicsSupport.h"
 #include "CustomMonster.h"
-#include "PHMovementControl.h"
 #include "ai/monsters/ai_monster_utils.h"
 #include "detail_path_manager.h"
 #include "movement_manager.h"
@@ -30,13 +28,6 @@ void HoverDrive::reinit()
     rise_from_here();
     m_height_ahead = height_at_first;
     sink();
-}
-
-void HoverDrive::leave_physics()
-{
-    CPHMovementControl& control = *body.character_physics_support()->movement();
-    if (control.CharacterExist())
-        control.DestroyCharacter();
 }
 
 void HoverDrive::rise_from_here()

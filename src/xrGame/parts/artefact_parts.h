@@ -8,7 +8,7 @@
 
 class CEntityAlive;
 class CParticlesObject;
-struct SPHContact;
+struct SPHContactEvent;
 
 // What a restless thing does while it lies on the ground.
 namespace Parts
@@ -87,7 +87,7 @@ class Leaping final : public ObjectPart
 
     void look_around();
     void choose_victim();
-    static void on_contact(bool& do_collide, SPHContact& contact);
+    static void on_contact(const SPHContactEvent& contact);
 
 public:
     static constexpr pcstr part_name = "leaping";

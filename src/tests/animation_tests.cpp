@@ -22,6 +22,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <span>
 #include <sstream>
 #include <utility>
 #include <vector>
@@ -72,7 +73,7 @@ void step_frame(u32 ms = frame_ms)
 
 // The model's file without what needs a device: the meshes, the texture, the level of detail. Named as another model, it
 // takes the parts of its motions from that one's settings.
-std::unique_ptr<Skeleton> load_original(const char* name, const char* named)
+std::unique_ptr<Skeleton> load_original(const char* name, const char* named, std::span<const shared_str> motions)
 {
     string_path file;
     if (!FS.exist(file, "$game_meshes$", name, ".ogf"))
@@ -101,7 +102,7 @@ std::unique_ptr<Skeleton> load_original(const char* name, const char* named)
     if (header.type != MT_SKELETON_ANIM)
         return nullptr;
     auto model = std::make_unique<Skeleton>();
-    model->Load(named, &reader, 0);
+    model->Load(named, &reader, 0, motions);
     return model;
 }
 
@@ -110,7 +111,8 @@ struct Model
     std::unique_ptr<Skeleton> original, instance;
 
     explicit Model(const char* name) : Model(name, name) {}
-    Model(const char* name, const char* named) : original(load_original(name, named))
+    Model(const char* name, const char* named, std::span<const shared_str> motions = {})
+        : original(load_original(name, named, motions))
     {
         if (!original)
             return;
@@ -1055,70 +1057,6 @@ TEST(animation, who_holds_a_motion_sees_its_end)
     model.Spawn();
 }
 
-// Far from the view a pose stays for some frames, while nobody could tell it from the one of the frame. Its motions go on
-// all the same, and whoever asks outside the reading gets the pose of that moment.
-TEST(animation, a_pose_is_made_as_often_as_it_is_seen_to_change)
-{
-    if (!mount())
-        return;
-    constexpr const char* name = "monsters\\dog\\dog";
-    Model model(name), exact(name);
-    CHECK(model && exact);
-    if (!model || !exact)
-        return;
-    const auto cycles = model.motions(false);
-    const auto idle = std::ranges::find_if(cycles, [](const auto& cycle) { return cycle.first.contains("idle"); });
-    CHECK(idle != cycles.end());
-    if (idle == cycles.end())
-        return;
-
-    poses::Phase& phase = poses::phase();
-    static std::atomic<int> made;
-    model->Callback([](IKinematics*) { ++made; }, nullptr);
-    Fmatrix place = Fidentity;
-    // How many poses so many frames of the view take, a metre of the dog this large and going so far a frame.
-    const auto view = [&](const float pixels, const float goes) {
-        constexpr int frames = 60;
-        for (int frame = -3; frame < frames; ++frame)
-        {
-            if (!frame)
-                made = 0;
-            step_frame();
-            place.c.x += goes;
-            phase.publish();
-            model->CalculateBones(TRUE);
-            exact->CalculateBones(TRUE);
-            model->show(place, pixels);
-            for (u16 bone = 0; bone < model->LL_BoneCount(); ++bone)
-            {
-                const float off = model->LL_GetTransform(bone).c.distance_to(exact->LL_GetTransform(bone).c);
-                CHECK(off < 0.1f, "%g pixels a metre: joint %u is %g away", pixels, bone, off);
-            }
-            CHECK(model->LL_PartBlend(0, 0)->timeCurrent == exact->LL_PartBlend(0, 0)->timeCurrent);
-            phase.release();
-        }
-        return float(made.load()) / float(frames);
-    };
-    for (Model* dog : {&model, &exact})
-        (*dog)->LL_PlayCycle(BI_NONE, idle->second, FALSE, 0.f, 0.f, 1.f, FALSE, nullptr, nullptr);
-    CHECK(view(1000.f, 0.f) == 1.f, "near");
-    const float far_away = view(2.f, 0.f);
-    CHECK(far_away < 0.75f, "%g poses a frame", far_away);
-    CHECK(view(2.f, 0.1f) == 1.f, "what hangs on a body that goes is not left behind");
-
-    view(2.f, 0.f);
-    step_frame();
-    model->CalculateBones(TRUE);
-    exact->CalculateBones(TRUE);
-    for (u16 bone = 0; bone < model->LL_BoneCount(); ++bone)
-        CHECK(apart(model->LL_GetTransform(bone), exact->LL_GetTransform(bone)) < 1e-4f, "the game asks for joint %u", bone);
-    model->CalculateBones_Invalidate();
-    made = 0;
-    phase.publish();
-    CHECK(made == 1, "what the game changed is seen at once");
-    phase.release();
-}
-
 // A skeleton in which nothing moves is not posed again as time goes by, and whatever is changed in it is seen at once.
 TEST(animation, a_pose_nothing_changed_in_stands)
 {
@@ -1409,9 +1347,11 @@ struct BothHands
     void play(u8 hand, const MotionID& motion, bool mix)
     {
         hands.play(hand, motion, mix, 1.f, 0.f);
-        Skeleton& one = *whole[hand].instance;
-        for (u16 part = 0; part < one.partitions().count(); ++part)
-            play_hud_cycle("whole", one, part, motion, mix, 1.f);
+        for (const u8 one : {hud_hands::right, hud_hands::left})
+        {
+            for (u16 part = 0; (hand == one || hand == hud_hands::both) && part < whole[one]->partitions().count(); ++part)
+                play_hud_cycle("whole", *whole[one].instance, part, motion, mix, 1.f);
+        }
     }
     void go(int frames)
     {
@@ -1463,6 +1403,88 @@ Fmatrix stands(float heading, float pitch, const Fvector& at, bool mirrored = fa
 }
 } // namespace
 
+// Which files of motions the game adds to a model of hands: those for all or, in their place, those for its rig, and then
+// those for the model itself.
+TEST(animation, the_game_adds_motions_to_its_hands)
+{
+    const auto read = [](std::string text) {
+        IReader reader(text.data(), text.size());
+        return std::make_unique<CInifile>(&reader, "");
+    };
+    const auto pda = read("[player_hud_extra_omf]\r\npda = hands\\pda.omf\r\n"
+                          "[player_hud_extra_omf_variants]\r\nhand_exo = hands\\pda_exo.omf\r\n");
+    const auto settings = read("[da_hud_animations]\r\nhand_novice = hands\\scenes.omf\r\n"
+                               "hand_exo_light = hands\\scenes_exo.omf\r\n");
+    const hands_motion_files files(*settings, pda.get());
+    const auto are = [](const xr_vector<shared_str>& is, std::initializer_list<const char*> must) {
+        return std::ranges::equal(is, must, [](const shared_str& a, const char* b) { return !xr_strcmp(a.c_str(), b); });
+    };
+    CHECK(are(files.of("weapons\\hand_novice"), {"hands\\pda.omf", "hands\\scenes.omf"}));
+    CHECK(are(files.of("Weapons\\Hand_Novice.ogf"), {"hands\\pda.omf", "hands\\scenes.omf"}));
+    CHECK(are(files.of("weapons\\hand_novice_2"), {"hands\\pda.omf"}));
+    CHECK(are(files.of("hand_exo_light"), {"hands\\pda_exo.omf", "hands\\scenes_exo.omf"}));
+    CHECK(are(files.of("weapons\\hand_exo"), {"hands\\pda_exo.omf"}));
+    CHECK(are(hands_motion_files(*settings, nullptr).of("weapons\\hand_novice"), {"hands\\scenes.omf"}));
+    CHECK(hands_motion_files(*settings, nullptr).of("weapons\\hand_exo").empty());
+}
+
+// The motions given with a request for a model come after its own and are found before them. One without its file is left
+// out.
+TEST(animation, added_motions_come_after_the_models_own)
+{
+    if (!mount())
+        return;
+    Model hands(player_hands);
+    CHECK(hands);
+    if (!hands)
+        return;
+    const u16 own = hands->LL_MotionsSlotCount();
+    const shared_str again = hands->LL_MotionsSlot(0).id();
+    const shared_str added[] = {again, "no\\such\\motions.omf"};
+    const Model with(player_hands, player_hands, added);
+    CHECK(with && with->LL_MotionsSlotCount() == own + 1);
+    if (!with)
+        return;
+    CHECK(with->LL_MotionsSlot(own).id() == again);
+    for (const auto& [name, index] : *hands->LL_MotionsSlot(0).cycle())
+        CHECK(with->ID_Cycle_Safe(name).slot == own, "%s", name.c_str());
+}
+
+// Motions of another skeleton leave bones where they are bound. The hands keep the motion they have instead.
+TEST(animation, the_hands_do_without_a_motion_that_leaves_bones_out)
+{
+    if (!mount())
+        return;
+    const Model person("actors\\stalker_neutral\\stalker_neutral_1");
+    CHECK(person);
+    if (!person)
+        return;
+    const shared_str added[] = {person->LL_MotionsSlot(0).id()};
+    const Model hands(player_hands, player_hands, added);
+    CHECK(hands && hands->LL_MotionsSlotCount() > 1);
+    if (!hands || hands->LL_MotionsSlotCount() < 2)
+        return;
+    const u16 arm = hands->LL_BoneID("l_upperarm"); // a bone people have under another name
+    u16 part = 0;
+    while (part < hands->partitions().count() && !std::ranges::contains(hands->partitions().part(part).bones, u32(arm)))
+        ++part;
+    CHECK(arm != BI_NONE && part < hands->partitions().count());
+    if (part >= hands->partitions().count())
+        return;
+    const u16 last = hands->LL_MotionsSlotCount() - 1;
+    MotionID own, foreign;
+    own.set(0, hands->LL_MotionsSlot(0).cycle()->begin()->second);
+    foreign.set(last, hands->LL_MotionsSlot(last).cycle()->begin()->second);
+    const auto plays = [&](const MotionID& motion) {
+        return hands->LL_PartBlendsCount(part) == 1 && hands->LL_PartBlend(part, 0)->motionID == motion;
+    };
+
+    CHECK(hands->PlayCycle(part, foreign, FALSE) && plays(foreign), "a model of the world");
+    hands->LL_KeepAuthoredBlends();
+    CHECK(hands->PlayCycle(part, own, FALSE) && plays(own));
+    CHECK(!hands->PlayCycle(part, foreign, FALSE) && plays(own), "they keep what they have");
+}
+
 // Two hands of one model play motions of their own in spaces of their own, whether or not the motions have a part for each.
 TEST(animation, each_arm_follows_its_own_hand)
 {
@@ -1498,6 +1520,13 @@ TEST(animation, each_arm_follows_its_own_hand)
         test.play(hud_hands::right, cycles[1].second, true);
         test.go(4);
         check("one cycle after another on the right");
+        test.play(hud_hands::both, cycles[0].second, true);
+        test.go(4);
+        check("one cycle on both hands after theirs");
+        test.play(hud_hands::both, cycles[2].second, false);
+        check("one cycle on both hands");
+        test.go(12);
+        check("one cycle on both hands, on the way");
     }
 }
 

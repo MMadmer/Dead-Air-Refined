@@ -198,6 +198,7 @@ void CCustomMonster::move_by(CreatureDrive& drive)
     m_drive->leave();
     m_drive = &drive;
     m_drive->enter();
+    movement().on_carried_away();
 }
 
 void CCustomMonster::reload(LPCSTR section)
@@ -291,6 +292,7 @@ void CCustomMonster::shedule_Update(u32 DT)
     {
         Exec_Action(dt);
         VERIFY(_valid(Position()));
+        drive().update();
     }
     m_pose.add(Level().timeServer(), movement().m_body.current.yaw, movement().m_body.current.pitch);
 }
@@ -321,7 +323,6 @@ void CCustomMonster::UpdateCL()
     //    it on the ground, an airborne body drifts with the gale.
     if (g_Alive() && !sitting())
     {
-        const env::WindFrame& air = env::frame().wind;
         // Same footprint reasoning as the actor (see Actor.cpp): the shader's gaussian makes
         // the visible bend roughly 1.5 * 0.55 * radius, so this is a body, not a clearing.
         // A touch wider than the actor's - this covers boars and bloodsuckers too.
@@ -331,17 +332,11 @@ void CCustomMonster::UpdateCL()
         // Feet and body on the snow and in the grass (stamps for the trail and push maps).
         da_snow_deform_entity(*this);
 
-        const float exposure = air.SpeedMs() > 3.f ? env::frame().WindExposure(Position()) : 0.f;
-        if (exposure > 0.f && character_physics_support() && character_physics_support()->movement())
+        if (character_physics_support() && character_physics_support()->movement())
         {
-            Fvector wind_v = air.At(Position(), 1.0f);
-            const float w_ms = wind_v.magnitude() * exposure;
-            if (w_ms > 4.f)
-            {
-                wind_v.normalize_safe();
-                wind_v.mul(0.46f * w_ms * w_ms);
-                character_physics_support()->movement()->ApplySteadyForce(wind_v);
-            }
+            const Fvector wind = env::frame().WindAt(Position(), 1.0f);
+            if (const float speed = wind.magnitude(); speed > 4.f)
+                character_physics_support()->movement()->ApplySteadyForce(Fvector().mul(wind, 0.46f * speed));
         }
     }
 
@@ -477,6 +472,7 @@ void CCustomMonster::Die(IGameObject* who)
 {
     inherited::Die(who);
     movement().on_death();
+    drive().gone();
     SetActorVisibility(ID(), 0.f);
 }
 
@@ -567,6 +563,7 @@ void CCustomMonster::Hit(SHit* pHDS)
 
 void CCustomMonster::net_Destroy()
 {
+    drive().gone();
     inherited::net_Destroy();
     CScriptEntity::net_Destroy();
     sound().unload();

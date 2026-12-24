@@ -743,7 +743,7 @@ void prefetch_content(const std::stop_token& stop, const std::filesystem::path& 
 
     std::error_code createError;
     std::filesystem::create_directories(paths.Cache(), createError);
-    const std::filesystem::path pending = paths.Cache() / L"pending-manifest.txt";
+    const std::filesystem::path pending = paths.PendingManifest();
 
     std::string error;
     if (!download_manifest(stop, manifestAsset, pending, error))

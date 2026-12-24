@@ -7,6 +7,7 @@
 #include "xrScriptEngine/script_process.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 #include "Level.h"
+#include "level_air.h"
 #include "voxel_terrain_game.h"
 #include "game_cl_base.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -422,7 +423,7 @@ void bake_puddle_fill(
 // wave attenuation to the wade state reads this instead of asking the collision again, so it is
 // worth a few dozen milliseconds once per level. Runs after measure_water_body has found the
 // bodies, whose measured depth is the fallback where the detail grid has no ground.
-void bake_water_field(CObjectSpace& space, env::WaterMap& map)
+void bake_water_field(CObjectSpace& space, const env::OpennessFrame& openness, env::WaterMap& map)
 {
     CDB::MODEL* model = space.GetStaticModel();
     const CDB::TRI* tris = space.GetStaticTris();
@@ -684,7 +685,7 @@ void bake_water_field(CObjectSpace& space, env::WaterMap& map)
         return false;
     };
     const auto enclosed = [&](const Fvector& p) {
-        if (!solid_hit(p, Fvector{0.f, 1.f, 0.f}, 8.f))
+        if (openness.Sky(p) > 0.5f)
             return false;
         constexpr Fvector sides[4] = {{1.f, 0.f, 0.f}, {-1.f, 0.f, 0.f}, {0.f, 0.f, 1.f}, {0.f, 0.f, -1.f}};
         int walls = 0;
@@ -919,20 +920,16 @@ void measure_water_body(CObjectSpace& space, xr_vector<env::WaterBody>& bodies)
 // nobody asks for what it makes before the player is there.
 void da_bake_world_fields(CObjectSpace& space)
 {
-    // The level before is gone with its water and its snow while this one's are made.
     CEnvironment& environment = g_pGamePersistent->Environment();
-    env::Water& water = environment.water;
-    water.Reset();
     environment.openness.Load(*space.GetStaticModel(), space.GetBoundingVolume());
-    da_snow_field_reset();
     env::WaterMap map;
     measure_water_body(space, map.bodies);
     // Unconditionally, and not only where the sweep above found water. The field's water
     // channels come out empty on a dry level - which is correct, and every consumer gates on
     // coverage rather than on the map existing - but the puddle fill it bakes alongside them is
     // terrain concavity, and that is worth having on the levels that are nothing but terrain.
-    bake_water_field(space, map);
-    water.SetMap(std::move(map));
+    bake_water_field(space, environment.openness.State(), map);
+    environment.water.SetMap(std::move(map));
     // The season's snow: 1 m fields of ground, top and classes and this level's LUT, after the water it reads.
     da_snow_bake_level();
 }
@@ -1002,6 +999,7 @@ void CLevel::LoadThings()
     XMS::ReadLevelThings(things);
     m_ModuleDress = xr_new<XmsLevelDress>();
     m_ModuleDress->Load(things);
+    LevelAir::set_perches(things.links);
 
     // loading static sounds
     VERIFY(m_level_sound_manager);

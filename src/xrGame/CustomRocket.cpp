@@ -117,11 +117,12 @@ void CCustomRocket::activate_physic_shell()
     XFORM().set(m_pPhysicsShell->mXFORM);
     Position().set(m_pPhysicsShell->mXFORM.c);
     m_pPhysicsShell->set_PhysicsRefObject(this);
-    m_pPhysicsShell->set_ObjectContactCallback(ObjectContactCallback);
+    m_pPhysicsShell->change_contact_rules([](SPHContactRules& rules) { rules.ghost = true; });
+    m_pPhysicsShell->add_ContactEvent(on_contact);
     m_pPhysicsShell->set_ContactCallback(nullptr);
     m_pPhysicsShell->SetAirResistance(0.f, 0.f);
     m_pPhysicsShell->set_DynamicScales(1.f, 1.f);
-    m_pPhysicsShell->SetAllGeomTraced();
+    m_pPhysicsShell->SetThrown();
 }
 
 void CCustomRocket::create_physic_shell()
@@ -167,9 +168,8 @@ void CCustomRocket::create_physic_shell()
 // Rocket specific functions
 //////////////////////////////////////////////////////////////////////////
 
-void CCustomRocket::ObjectContactCallback(bool& do_collide, SPHContact& contact)
+void CCustomRocket::on_contact(const SPHContactEvent& contact)
 {
-    do_collide = false;
     if (contact.other.material->Flags.is(SGameMtl::flPassable))
         return;
 
@@ -181,32 +181,12 @@ void CCustomRocket::ObjectContactCallback(bool& do_collide, SPHContact& contact)
     if (struck && rocket->m_pOwner == struck)
         return;
 
-    Fvector position = rocket->Position();
-    contact.OwnLastPosition(position);
-
-    // A rocket that is behind a triangle already is brought back to it along its way.
-    Fvector velocity;
-    rocket->PHGetLinearVell(velocity);
-    Fvector plane_normal;
-    float distance;
-    bool corrected = false;
-    if (velocity.square_magnitude() > EPS && contact.PassedPlane(plane_normal, distance))
-    {
-        velocity.normalize();
-        const float cosine = velocity.dotproduct(plane_normal);
-        VERIFY(_valid(distance));
-        if (!fis_zero(cosine))
-        {
-            position.mad(velocity, -distance / cosine * 1.1f);
-            corrected = true;
-        }
-    }
 #ifdef DEBUG
     if (ph_dbg_draw_mask.test(phDbgDrawExplosionPos))
-        DBG_DrawPoint(position, 0.05f, color_xrgb(255, 255, (!corrected) * 255));
+        DBG_DrawPoint(contact.own_middle, 0.05f, color_xrgb(255, 255, 0));
 #endif
 
-    rocket->Contact(position, contact.normal);
+    rocket->Contact(contact.own_middle, contact.normal);
 
     CPhysicsShell* shell = rocket->m_pPhysicsShell;
     R_ASSERT(shell);
@@ -284,7 +264,8 @@ void CCustomRocket::PlayContact()
     {
         m_pPhysicsShell->set_LinearVel(zero_vel);
         m_pPhysicsShell->set_AngularVel(zero_vel);
-        m_pPhysicsShell->set_ObjectContactCallback(nullptr);
+        m_pPhysicsShell->change_contact_rules([](SPHContactRules& rules) { rules.ghost = false; });
+        m_pPhysicsShell->remove_ContactEvent(on_contact);
         m_pPhysicsShell->Disable();
     }
 
@@ -461,13 +442,10 @@ void CCustomRocket::PhTune(float step)
     // a fast rocket - matching how these behave for real.
     if (m_pPhysicsShell && m_pPhysicsShell->isActive())
     {
-        const env::WindFrame& air = env::frame().wind;
-        // Sampled where the grenade IS, at its height: a blast ring from a neighbouring
-        // explosion pushes it too, and the exposure of the spot (a doorway, a trench) scales
-        // it the same way it scales the bullets fired from there.
-        Fvector wind = air.At(Position(), 1.5f);
-        const float exposure = env::frame().WindExposure(Position());
-        wind.mul(exposure);
+        // Sampled where the grenade IS, at its height, as a bullet fired from there has it: a
+        // blast ring from a neighbouring explosion pushes it too, and a doorway or a trench
+        // keeps the weather's wind off it.
+        Fvector wind = env::frame().AirAt(Position(), 1.5f);
         const float w = wind.magnitude();
         if (w > 0.5f)
         {

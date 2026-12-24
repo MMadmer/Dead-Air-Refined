@@ -36,9 +36,9 @@ void CWeaponKnife::Load(LPCSTR section)
     // verify class
     inherited::Load(section);
 
-    m_sounds.LoadSound(section, "snd_draw", "sndShow", true, SOUND_TYPE_WEAPON_RECHARGING);
-    m_sounds.LoadSound(section, "snd_holster", "sndHide", true, SOUND_TYPE_WEAPON_RECHARGING);
-    m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, SOUND_TYPE_WEAPON_SHOOTING);
+    m_sounds.LoadSound(section, "snd_draw", "sndShow", true, HudSoundUse(SOUND_TYPE_WEAPON_RECHARGING, "draw"));
+    m_sounds.LoadSound(section, "snd_holster", "sndHide", true, HudSoundUse(SOUND_TYPE_WEAPON_RECHARGING, "holster"));
+    m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, HudSoundUse(SOUND_TYPE_WEAPON_SHOOTING, "blade"));
 
     m_knife = &def_of<KnifeDef>(section);
     m_blow = &m_knife->light;

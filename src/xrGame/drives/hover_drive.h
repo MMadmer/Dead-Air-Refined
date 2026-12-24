@@ -25,7 +25,6 @@ class HoverDrive final : public GroundDrive
     [[nodiscard]] Fvector place() const { return {m_ground.x, m_ground.y + m_height, m_ground.z}; }
     void go(float dt);
     void change_height(float dt);
-    void leave_physics();
     void rise_from_here();
     // Low over the ground, from where it rises anew.
     void sink();

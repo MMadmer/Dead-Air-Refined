@@ -33,6 +33,11 @@ std::uint64_t file_size_or_zero(const std::filesystem::path& path)
 
 namespace ContentResolver
 {
+std::filesystem::path Installed(const ContentPaths::Layout& paths, const ContentManifest::Bundle& bundle)
+{
+    return bundle.OfGame() ? paths.root / bundle.place : paths.Database() / bundle.name;
+}
+
 bool Resolve(const ContentManifest::Manifest& manifest, const ContentPaths::Layout& paths,
     const Options& options, Plan& plan, std::string& error)
 {
@@ -54,8 +59,13 @@ bool Resolve(const ContentManifest::Manifest& manifest, const ContentPaths::Layo
             return false;
         }
 
-        const std::filesystem::path installed = database / bundle.name;
+        const std::filesystem::path installed = Installed(paths, bundle);
         const std::uint64_t size = file_size_or_zero(installed);
+        if (size && bundle.OfGame() && !options.checkGame)
+        {
+            plan.satisfied.push_back(bundle);
+            continue;
+        }
 
         Fault fault = Fault::Missing;
         if (size == bundle.size)

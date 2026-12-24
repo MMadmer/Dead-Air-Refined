@@ -14,6 +14,8 @@ IC void CBackend::set_RT(gvk::RenderTargetView* RT, u32 ID)
         if (m_passOpen)
             end_pass();
         m_bChangedRTorZB = true;
+        if (!ID && first_target_changed)
+            first_target_changed(*this);
     }
 }
 

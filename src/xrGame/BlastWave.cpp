@@ -109,9 +109,10 @@ void CBlastWave::Load()
         shared = m_marks = std::make_shared<const Marks>();
 }
 
-void CBlastWave::Start(const IGameObject& what_explodes, const combat::BlastSource& source, const float radius)
+void CBlastWave::Start(IGameObject& what_explodes, const combat::BlastSource& source, const float radius)
 {
     Cancel();
+    m_exploding = &what_explodes;
     m_source = source;
     m_radius = radius;
 
@@ -147,6 +148,7 @@ void CBlastWave::Cancel()
     GameFrame::bullets.cancel<&CBlastWave::Measure>(this);
     m_victims.clear();
     m_scorched.clear();
+    m_scorched_things.clear();
     m_measured = false;
 }
 
@@ -165,15 +167,17 @@ void CBlastWave::Measure()
         victim.share = combat::blast_share(m_source, m_radius, victim.body, passage);
     });
     std::ranges::sort(m_victims, std::greater{}, &Victim::share);
-    MeasureMarks();
+    if (m_marks && m_marks->most && !m_marks->pictures->empty())
+    {
+        MeasureLevelMarks();
+        MeasureThingMarks();
+    }
     m_measured = true;
 }
 
 // The nearest faces of the level the blast stands over and sees.
-void CBlastWave::MeasureMarks()
+void CBlastWave::MeasureLevelMarks()
 {
-    if (!m_marks || !m_marks->most || m_marks->pictures->empty())
-        return;
     const Fvector& centre = m_source.centre;
     CObjectSpace& space = Level().ObjectSpace;
     CDB::COLLIDER around;
@@ -204,12 +208,51 @@ void CBlastWave::MeasureMarks()
     m_scorched.resize(seen);
 }
 
+// Everything the blast sees as near as it scorches, creatures aside: at the nearest place of its box, or, where nothing of
+// it is met on that way, on the way to its middle.
+void CBlastWave::MeasureThingMarks()
+{
+    const Fvector& centre = m_source.centre;
+    for (const Victim& victim : m_victims)
+    {
+        CPhysicsShellHolder* thing = victim.object;
+        const Fvector nearest = victim.body.nearest(centre);
+        if (!thing || thing->cast_entity_alive() || centre.distance_to(nearest) > m_marks->reach)
+            continue;
+        for (const Fvector& place : {nearest, victim.body.middle()})
+        {
+            Fvector way = Fvector().sub(place, centre);
+            if (way.magnitude() <= EPS_L)
+                continue;
+            way.normalize();
+            collide::rq_result met;
+            if (Level().ObjectSpace.RayPick(centre, way, m_marks->reach, collide::rqtBoth, met, m_exploding) && met.O == thing)
+            {
+                m_scorched_things.emplace_back(victim.object, way);
+                break;
+            }
+        }
+    }
+}
+
 void CBlastWave::LeaveMarks()
 {
-    if (!m_measured || m_scorched.empty())
+    if (!m_measured)
+        return;
+    size_t most = marks_per_frame;
+    for (; most && !m_scorched_things.empty(); m_scorched_things.pop_back(), --most)
+    {
+        const ScorchedThing& place = m_scorched_things.back();
+        CPhysicsShellHolder* thing = place.object;
+        if (thing && !thing->getDestroy() && thing->Visual())
+            GEnv.Render->add_SkeletonWallmark(&thing->XFORM(), PKinematics(thing->Visual()), &*m_marks->pictures,
+                m_source.centre, place.way, std::min(m_marks->size, thing->Radius()));
+    }
+
+    if (m_scorched.empty())
         return;
     CObjectSpace& space = Level().ObjectSpace;
-    const size_t left = m_scorched.size() - std::min(m_scorched.size(), marks_per_frame);
+    const size_t left = m_scorched.size() - std::min(m_scorched.size(), most);
     for (size_t i = left; i < m_scorched.size(); ++i)
         GEnv.Render->add_StaticWallmark(&*m_marks->pictures, m_scorched[i].point, m_marks->size,
             space.GetStaticTris() + m_scorched[i].triangle, space.GetStaticVerts());

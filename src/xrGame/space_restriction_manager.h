@@ -1,81 +1,110 @@
-////////////////////////////////////////////////////////////////////////////
-//	Module 		: space_restriction_manager.h
-//	Created 	: 17.08.2004
-//  Modified 	: 27.08.2004
-//	Author		: Dmitriy Iassenev
-//	Description : Space restriction manager
-////////////////////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The restrictors of the level by their names, and which of them every creature minds. The game thread changes it while no
+// worker asks; what the creatures ask is a snapshot (space_restriction_snapshot.h). What a frame changes comes to the
+// creatures at once, ahead of the search for their ways (settle).
 #pragma once
 
-#include "space_restriction_holder.h"
-#include "alife_space.h"
+#include "xrServerEntities/restriction_space.h"
 #include "space_restriction.h"
 
-namespace RestrictionSpace
+class CSpaceRestrictionShape;
+class CSpaceRestrictor;
+
+class CSpaceRestrictionManager
 {
-struct CTimeIntrusiveBase;
-};
+    struct Combination : CSpaceRestriction
+    {
+        using CSpaceRestriction::CSpaceRestriction;
 
-template <typename _1, typename _2>
-class intrusive_ptr;
-
-class CSpaceRestrictionManager : public CSpaceRestrictionHolder
-{
-    friend class LevelGraphDebugRender;
-    struct CClientRestriction;
-
-protected:
-    using CRestrictionPtr = intrusive_ptr<CSpaceRestriction, RestrictionSpace::CTimeIntrusiveBase>;
-    using SPACE_RESTRICTIONS = xr_map<shared_str, CSpaceRestriction*>;
-    using CLIENT_RESTRICTIONS = xr_map<ALife::_OBJECT_ID, CClientRestriction>;
-
-private:
-protected:
-    SPACE_RESTRICTIONS m_space_restrictions;
-    CLIENT_RESTRICTIONS* m_clients;
+        u32 clients{};
+        u32 left_at{}; // when nobody minded it any more
+    };
 
 public:
-    using CSpaceRestrictionHolder::restriction;
+    // What one creature minds.
+    class Client
+    {
+    public:
+        Client() = default;
+        Client(const Client&) = delete;
+        ~Client()
+        {
+            if (m_manager)
+                m_manager->unrestrict(*this);
+        }
 
-protected:
-    void join_restrictions(shared_str& restrictions, shared_str update);
-    void difference_restrictions(shared_str& restrictions, shared_str update);
-    CRestrictionPtr restriction(ALife::_OBJECT_ID id);
-    CRestrictionPtr restriction(shared_str out_restrictors, shared_str in_restrictors);
-    void collect_garbage();
-    void on_default_restrictions_changed() override;
+        // Nothing: it may go everywhere. While workers ask, it stays what it is.
+        const CRestrictionSnapshot* snapshot() const { return m_restriction ? m_restriction->snapshot() : nullptr; }
 
-public:
+        // The lists with the restrictors everybody minds, and without them.
+        shared_str out_restrictions() const { return m_restriction ? m_restriction->out_restrictions() : shared_str(""); }
+        shared_str in_restrictions() const { return m_restriction ? m_restriction->in_restrictions() : shared_str(""); }
+        const shared_str& base_out_restrictions() const { return m_base_out; }
+        const shared_str& base_in_restrictions() const { return m_base_in; }
+
+    private:
+        friend class CSpaceRestrictionManager;
+
+        CSpaceRestrictionManager* m_manager{};
+        Combination* m_restriction{};
+        shared_str m_base_out;
+        shared_str m_base_in;
+    };
+
     CSpaceRestrictionManager();
-    ~CSpaceRestrictionManager() override;
-    void restrict(ALife::_OBJECT_ID id, shared_str out_restrictors, shared_str in_restrictors);
-    void unrestrict(ALife::_OBJECT_ID id);
-    void add_restrictions(ALife::_OBJECT_ID id, shared_str out_restrictions, shared_str in_restrictions);
-    void remove_restrictions(ALife::_OBJECT_ID id, shared_str out_restrictions, shared_str in_restrictions);
-    void change_restrictions(ALife::_OBJECT_ID id, shared_str add_out_restrictions, shared_str add_in_restrictions,
-        shared_str remove_out_restrictions, shared_str remove_in_restrictions);
+    ~CSpaceRestrictionManager();
+    CSpaceRestrictionManager(const CSpaceRestrictionManager&) = delete;
+
+    // A restrictor of the level; said again, it is one of another type.
+    void register_restrictor(CSpaceRestrictor* restrictor, const RestrictionSpace::ERestrictorTypes& type);
+    void unregister_restrictor(CSpaceRestrictor* restrictor);
+    // Null while none of the name is on the level.
+    const IRestrictor* restrictor(const shared_str& name) const;
+
+    void restrict(Client& client, const shared_str& out, const shared_str& in);
+    void add_restrictions(Client& client, const shared_str& out, const shared_str& in);
+    void remove_restrictions(Client& client, const shared_str& out, const shared_str& in);
+    void unrestrict(Client& client);
+    // The changes since the last time: the restrictors everybody minds are put into everybody's lists, and what is minded
+    // and not known yet is begun in the background.
+    void settle();
     void clear();
 
-    template <typename T1, typename T2>
-    IC void add_border(ALife::_OBJECT_ID id, T1 p1, T2 p2);
-    void remove_border(ALife::_OBJECT_ID id);
+    // The lists everybody minds.
+    shared_str default_out_restrictions() const;
+    shared_str default_in_restrictions() const;
 
-    shared_str in_restrictions(ALife::_OBJECT_ID id);
-    shared_str out_restrictions(ALife::_OBJECT_ID id);
-
-    shared_str base_in_restrictions(ALife::_OBJECT_ID id);
-    shared_str base_out_restrictions(ALife::_OBJECT_ID id);
-
-    bool accessible(ALife::_OBJECT_ID id, const Fsphere& sphere);
-    bool accessible(ALife::_OBJECT_ID id, u32 level_vertex_id, float radius);
-    u32 accessible_nearest(ALife::_OBJECT_ID id, const Fvector& position, Fvector& result);
-
-    bool restriction_presented(shared_str restrictions, shared_str restriction) const;
+    static bool restriction_presented(const shared_str& restrictions, const shared_str& restriction);
 
 #ifdef DEBUG
-    IC const SPACE_RESTRICTIONS& restrictions() const;
+    template <typename F>
+    void for_each_border(const F& draw) const
+    {
+        for (const auto& [lists, combination] : m_combinations)
+            if (const CRestrictionSnapshot* snapshot = combination.clients ? combination.snapshot() : nullptr)
+                draw(snapshot->border());
+    }
 #endif
-};
 
-#include "space_restriction_manager_inline.h"
+private:
+    using RestrictorNames = xr_vector<shared_str>;
+
+    xr_map<shared_str, std::unique_ptr<CSpaceRestrictionShape>> m_restrictors;
+    RestrictorNames m_default_out;
+    RestrictorNames m_default_in;
+    xr_map<std::pair<shared_str, shared_str>, Combination> m_combinations;
+    xr_vector<Client*> m_clients;
+    // Since the last settle().
+    bool m_defaults_changed{};
+    bool m_changed{};
+
+    Combination* combination(RestrictorNames& out, RestrictorNames& in);
+    // Finds what the creature minds by its own lists and those of everybody.
+    void compose(Client& client);
+    void release(Combination* combination);
+    void collect_garbage(bool defaults_changed);
+    // Puts the restrictor of the name in the place of the one there is, or nothing.
+    void change_restrictor(const shared_str& name, std::unique_ptr<CSpaceRestrictionShape> restrictor);
+};

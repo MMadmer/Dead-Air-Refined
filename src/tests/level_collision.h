@@ -8,8 +8,10 @@
 #include "xrCDB/xrCDB.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
+#include <array>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace tests
 {
@@ -83,5 +85,20 @@ struct LevelCollision
     }
 
     u32 flags_of(const u32 material) const { return material < flags.size() ? flags[material] : 0; }
+
+    // As LevelFaces reads them for who goes through water.
+    std::vector<std::array<Fvector, 3>> faces_in(const Fbox& box) const
+    {
+        Fvector centre, half;
+        box.getcenter(centre);
+        box.getradius(half);
+        CDB::COLLIDER around;
+        around.box_query(0, &model, centre, half);
+        std::vector<std::array<Fvector, 3>> faces;
+        for (const CDB::RESULT& face : *around.r_get())
+            if (!(flags_of(face.material) & (SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flActorObstacle)))
+                faces.push_back({face.verts[0], face.verts[1], face.verts[2]});
+        return faces;
+    }
 };
 } // namespace tests

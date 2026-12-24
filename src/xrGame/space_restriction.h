@@ -1,86 +1,56 @@
-////////////////////////////////////////////////////////////////////////////
-//	Module 		: space_restriction.h
-//	Created 	: 17.08.2004
-//  Modified 	: 27.08.2004
-//	Author		: Dmitriy Iassenev
-//	Description : Space restriction
-////////////////////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// Restrictors that are minded together: their names, those of them that are on the level and what they come to.
 #pragma once
 
-#include "restriction_space.h"
-#include "space_restriction_holder.h"
-#include "space_restriction_bridge.h"
-#include "space_restriction_abstract.h"
+#include "space_restriction_snapshot.h"
 
+#include "xrCore/Threading/Task.hpp"
+
+#include <atomic>
+#include <memory>
 
 class CSpaceRestrictionManager;
 
-class CSpaceRestriction : public RestrictionSpace::CTimeIntrusiveBase, public CSpaceRestrictionAbstract
+class CSpaceRestriction
 {
-private:
-    using inherited = CSpaceRestrictionAbstract;
-
-    friend struct CRemoveMergedFreeInRestrictions;
-    friend class LevelGraphDebugRender;
-
-private:
-    using CBaseRestrictionPtr = SpaceRestrictionHolder::CBaseRestrictionPtr;
-
-private:
-    struct CFreeInRestriction
-    {
-        CBaseRestrictionPtr m_restriction;
-        bool m_enabled;
-
-        CFreeInRestriction(CBaseRestrictionPtr restriction, bool enabled)
-            : m_restriction(restriction), m_enabled(enabled) {}
-    };
-
-private:
-    using RESTRICTIONS = xr_vector<CBaseRestrictionPtr>;
-    using FREE_IN_RESTRICTIONS = xr_vector<CFreeInRestriction>;
-
-protected:
-    bool m_applied;
-    shared_str m_out_restrictions;
-    shared_str m_in_restrictions;
-    xr_vector<u32> m_temp;
-    CSpaceRestrictionManager* m_space_restriction_manager;
-    CBaseRestrictionPtr m_out_space_restriction;
-    CBaseRestrictionPtr m_in_space_restriction;
-
-private:
-    IC bool intersects(CBaseRestrictionPtr bridge);
-    IC bool intersects(
-        SpaceRestrictionHolder::CBaseRestrictionPtr bridge0, SpaceRestrictionHolder::CBaseRestrictionPtr bridge1);
-    CBaseRestrictionPtr merge(CBaseRestrictionPtr bridge, const RESTRICTIONS& temp_restrictions) const;
-    void merge_in_out_restrictions();
-    void merge_free_in_retrictions();
-
-protected:
-    IC bool initialized() const;
-    bool affect(CBaseRestrictionPtr bridge, const Fsphere& sphere) const;
-    bool affect(CBaseRestrictionPtr bridge, u32 start_vertex_id, float radius) const;
-    bool affect(CBaseRestrictionPtr bridge, const Fvector& start_position, const Fvector& dest_position) const;
-    bool affect(CBaseRestrictionPtr bridge, u32 start_vertex_id, u32 dest_vertex_id) const;
-
 public:
-    CSpaceRestriction(
-        CSpaceRestrictionManager* space_restriction_manager, shared_str out_restrictions, shared_str in_restrictions);
-    void initialize() override;
-    void remove_border();
-    template <typename T1, typename T2>
-    IC void add_border(T1 p1, T2 p2);
-    u32 accessible_nearest(const Fvector& position, Fvector& result);
-    bool accessible(const Fsphere& sphere);
-    bool accessible(u32 level_vertex_id, float radius);
-    IC shared_str out_restrictions() const;
-    IC shared_str in_restrictions() const;
-    IC bool applied() const;
-    IC bool inside(const Fsphere& sphere);
-    IC bool inside(u32 level_vertex_id, bool partially_inside);
-    shared_str name() const override;
-};
+    // The lists of those that may not be left and of those that may not be entered.
+    CSpaceRestriction(const CSpaceRestrictionManager& manager, const shared_str& out, const shared_str& in);
+    CSpaceRestriction(const CSpaceRestriction&) = delete;
+    ~CSpaceRestriction() { forget(); }
 
-#include "space_restriction_inline.h"
+    const shared_str& out_restrictions() const { return m_out_restrictions; }
+    const shared_str& in_restrictions() const { return m_in_restrictions; }
+
+    // What they come to, on any thread; who asks before it is made makes it or waits for whoever does. Nothing while one of
+    // them is not on the level: until then the others hold nobody either.
+    const CRestrictionSnapshot* snapshot() const;
+    // Has it made in the background, for those who will ask. The game thread's.
+    void make_ahead();
+    bool is_being_made() const;
+    bool minds(const shared_str& restrictor) const;
+    // Before one of its restrictors goes from the level or another comes in its place, and after that. The game thread's,
+    // while no worker asks.
+    void forget();
+    void meet();
+
+private:
+    const CSpaceRestrictionManager& m_manager;
+    const shared_str m_out_restrictions;
+    const shared_str m_in_restrictions;
+    xr_vector<shared_str> m_out;
+    xr_vector<shared_str> m_in;
+
+    bool m_all_there{};
+    xr_vector<const IRestrictor*> m_out_there;
+    xr_vector<const IRestrictor*> m_in_there;
+    TaskHandle m_ahead;
+
+    mutable std::mutex m_making;
+    mutable std::atomic<bool> m_is_known{};
+    mutable std::unique_ptr<const CRestrictionSnapshot> m_snapshot;
+
+    bool find(const xr_vector<shared_str>& names, xr_vector<const IRestrictor*>& restrictors) const;
+};

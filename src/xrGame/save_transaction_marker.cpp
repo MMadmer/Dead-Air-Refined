@@ -4,10 +4,8 @@
 #include "StdAfx.h"
 #include "save_transaction_marker.h"
 
+#include "save_bytes.h"
 #include "xrCore/DiskFiles.h"
-
-#include <span>
-#include <type_traits>
 
 namespace SaveTransactionMarker
 {
@@ -20,62 +18,34 @@ constexpr u32 supportedFlags = customDataExpected | previousMainPresent |
 constexpr size_t markerSize = 4 * sizeof(u32) + sizeof(u64);
 constexpr size_t checksumOffset = 3 * sizeof(u32) + sizeof(u64);
 
-template <typename T>
-void write_value(xr_vector<u8>& contents, size_t& offset, T value)
-{
-    static_assert(std::is_unsigned_v<T>);
-    for (size_t index = 0; index < sizeof(value); ++index)
-        contents[offset + index] = static_cast<u8>(value >> (index * 8));
-    offset += sizeof(value);
-}
-
-template <typename T>
-bool read_value(std::span<const u8> contents, size_t& offset, T& value)
-{
-    static_assert(std::is_unsigned_v<T>);
-    if (offset > contents.size() || sizeof(value) > contents.size() - offset)
-        return false;
-
-    value = 0;
-    for (size_t index = 0; index < sizeof(value); ++index)
-        value |= static_cast<T>(contents[offset + index]) << (index * 8);
-    offset += sizeof(value);
-    return true;
-}
-
 ReadResult parse(std::span<const u8> contents, State& state)
 {
     state = {};
-    if (contents.size() != markerSize)
-        return ReadResult::Invalid;
-
-    size_t offset = 0;
+    SaveBytes::Reader reader(contents);
     u32 storedMagic = 0;
     u32 storedVersion = 0;
     u32 storedChecksum = 0;
-    if (!read_value(contents, offset, storedMagic) || !read_value(contents, offset, storedVersion) ||
-        !read_value(contents, offset, state.saveId) || !read_value(contents, offset, state.flags) ||
-        !read_value(contents, offset, storedChecksum) || storedMagic != magic || storedVersion != version ||
-        !state.saveId || (state.flags & ~supportedFlags) ||
+    State stored;
+    reader.read(storedMagic, storedVersion, stored.saveId, stored.flags, storedChecksum);
+    if (!reader.good() || !reader.finished() || storedMagic != magic || storedVersion != version || !stored.saveId ||
+        (stored.flags & ~supportedFlags) ||
         crc32(contents.data(), static_cast<u32>(checksumOffset)) != storedChecksum)
-    {
-        state = {};
         return ReadResult::Invalid;
-    }
+    state = stored;
     return ReadResult::Valid;
 }
 }
 
 void build(const State& state, xr_vector<u8>& result)
 {
-    result.assign(markerSize, 0);
-    size_t offset = 0;
-    write_value(result, offset, magic);
-    write_value(result, offset, version);
-    write_value(result, offset, state.saveId);
-    write_value(result, offset, state.flags & supportedFlags);
-    const u32 checksum = crc32(result.data(), static_cast<u32>(checksumOffset));
-    write_value(result, offset, checksum);
+    result.clear();
+    result.reserve(markerSize);
+    SaveBytes::Writer writer(result);
+    writer.write(magic);
+    writer.write(version);
+    writer.write(state.saveId);
+    writer.write(state.flags & supportedFlags);
+    writer.write(crc32(result.data(), static_cast<u32>(checksumOffset)));
 }
 
 ReadResult read(pcstr path, State& state)

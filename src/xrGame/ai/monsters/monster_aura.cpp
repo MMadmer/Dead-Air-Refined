@@ -63,7 +63,8 @@ float monster_aura::calculate() const
         return (linear_factor > epsilon) || (quadratic_factor > epsilon) ? max_power : 0;
     }
 
-    float const power = linear_factor / distance + quadratic_factor / distance * distance;
+    // What the sections call the quadratic factor is power that does not fall with the distance.
+    float const power = linear_factor / distance + quadratic_factor;
 
     return (power < max_power) ? power : max_power;
 }

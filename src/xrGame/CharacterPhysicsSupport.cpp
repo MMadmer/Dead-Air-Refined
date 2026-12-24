@@ -12,7 +12,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/IActivationShape.h"
 
-#include "xrEngine/IPhysicsGeometry.h"
+#include "xrPhysics/IPhysicsGeometry.h"
 #include "xrPhysics/IPHCapture.h"
 
 #include "xrPhysics/IPHWorld.h"
@@ -722,12 +722,12 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
     Fmatrix m1_to_e = Fmatrix().mul_43(Fmatrix().invert(m1), me);
 
     Fmatrix m0e = Fmatrix().mul_43(m0, m1_to_e);
-    root->SetTransform(m0e, mh_unspecified);
+    root->SetTransform(m0e);
 
     m_weapon_attach_bone->drop_geometry(m_weapon_geometry);
 
     Fvector a_vel, l_vel;
-    const Fvector& mc = root->mass_Center();
+    const Fvector mc = root->mass_Center();
     m_weapon_attach_bone->GetPointVel(l_vel, mc);
     m_weapon_attach_bone->get_AngularVel(a_vel);
 
@@ -824,8 +824,9 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     IKinematics* K = smart_cast<IKinematics*>(m_EntityAlife.Visual());
     // animation movement controller issues
     bool anim_mov_ctrl = m_EntityAlife.animation_movement_controlled();
-    // The root does not move by the long motion it is in.
+    // The root does not move by the long motion it is in until the shell stands. A death motion moves it after that.
     const poses::Layer still_root{.bone = K->LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace};
+    poses::LayerId held_root{};
     Fmatrix start_xform;
     start_xform.identity();
     if (anim_mov_ctrl)
@@ -833,7 +834,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
         m_EntityAlife.animation_movement()->ObjStartXform(start_xform);
 
         m_EntityAlife.destroy_anim_mov_ctrl();
-        K->AddLayer(still_root);
+        held_root = K->AddLayer(still_root);
     }
     //
     u16 anim_root = K->LL_GetBoneRoot();
@@ -849,7 +850,10 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
         CreateSkeleton(m_physics_skeleton);
 
     if (m_eType == etActor && m_eState == esRemoved)
+    {
+        K->RemoveLayer(held_root);
         return;
+    }
 
     //////////////////////this needs to evaluate object box//////////////////////////////////////////////////////
     if (m_eType != etBitting)
@@ -859,7 +863,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     for (u16 I = 0; I < K->LL_BoneCount(); ++I)
         K->LL_GetBoneInstance(I).unlink_body();
     if (anim_mov_ctrl)
-        K->AddLayer(still_root);
+        held_root = K->AddLayer(still_root);
     K->CalculateBones_Invalidate();
     K->CalculateBones(TRUE);
     if (m_eType != etBitting)
@@ -867,7 +871,10 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     ////////////////////////////////////////////////////////////////////////////
 
     if (m_pPhysicsShell)
+    {
+        K->RemoveLayer(held_root);
         return;
+    }
 
     m_PhysicMovementControl->GetCharacterVelocity(velocity);
 
@@ -903,9 +910,9 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     m_eState = esDead;
     m_flags.set(fl_skeleton_in_shell, TRUE);
 
-    m_pPhysicsShell->SetPrefereExactIntegration(); // use exact integration for ragdolls in single
     m_pPhysicsShell->SetIgnoreSmall();
     AddActiveWeaponCollision();
+    K->RemoveLayer(held_root);
 }
 void CCharacterPhysicsSupport::EndActivateFreeShell(
     IGameObject* who, const Fvector& inital_entity_position, const Fvector& dp, const Fvector& velocity)
@@ -1054,28 +1061,8 @@ ICollisionHitCallback* CCharacterPhysicsSupport::get_collision_hit_callback() { 
 void CCharacterPhysicsSupport::FlyTo(const Fvector& disp)
 {
     R_ASSERT(m_pPhysicsShell);
-    float ammount = disp.magnitude();
-    if (fis_zero(ammount, EPS_L))
-        return;
-    physics_world()->Freeze();
-    bool g = m_pPhysicsShell->get_ApplyByGravity();
-    m_pPhysicsShell->set_ApplyByGravity(false);
-    m_pPhysicsShell->add_ObjectContactCallback(StaticEnvironmentCB);
-    m_pPhysicsShell->UnFreeze();
-    Fvector vel;
-    vel.set(disp);
-    const u16 steps_num = 10;
-    const float fsteps_num = steps_num;
-    vel.mul(1.f / fsteps_num / fixed_step);
-
-    for (u16 i = 0; steps_num > i; ++i)
-    {
-        m_pPhysicsShell->set_LinearVel(vel);
-        physics_world()->Step();
-    }
-    m_pPhysicsShell->set_ApplyByGravity(g);
-    m_pPhysicsShell->remove_ObjectContactCallback(StaticEnvironmentCB);
-    physics_world()->UnFreeze();
+    if (!fis_zero(disp.magnitude(), EPS_L))
+        m_pPhysicsShell->TransformPosition(Fmatrix().translate(m_pPhysicsShell->free_way(disp)));
 }
 
 void CCharacterPhysicsSupport::on_create_anim_mov_ctrl()

@@ -184,6 +184,19 @@ TEST(combat_blast, a_flat_thing_has_a_side)
     CHECK_NEAR(sheet.shown(Fvector().set(1.f, 0.f, 0.f)), 0.f, 1e-6f);
 }
 
+TEST(combat_blast, a_body_has_a_nearest_place)
+{
+    Fmatrix place;
+    place.setHPB(PI_DIV_2, 0.f, 0.f);
+    place.c.set(10.f, 0.f, 0.f);
+    // Turned by a quarter: its long side goes along the world's x.
+    const combat::BlastBody car(place, Fvector().set(0.f, .7f, 0.f), Fvector().set(.9f, .7f, 2.f));
+    CHECK_NEAR(car.middle().distance_to(Fvector().set(10.f, .7f, 0.f)), 0.f, 1e-4f);
+    CHECK_NEAR(car.nearest(Fvector().set(9.f, .1f, 1.2f)).distance_to(Fvector().set(9.f, .1f, .9f)), 0.f, 1e-4f, "beside it");
+    CHECK_NEAR(car.nearest(Fvector().set(7.f, 3.f, -4.f)).distance_to(Fvector().set(8.f, 1.4f, -.9f)), 0.f, 1e-4f, "past a corner");
+    CHECK_NEAR(car.nearest(Fvector().set(10.5f, .5f, .2f)).distance_to(Fvector().set(10.5f, .5f, .2f)), 0.f, 1e-4f, "inside");
+}
+
 TEST(combat_blast, a_mark_stands_under_the_blast)
 {
     const Fvector floor[3] = {{0.f, 0.f, 0.f}, {0.f, 0.f, 4.f}, {4.f, 0.f, 0.f}};

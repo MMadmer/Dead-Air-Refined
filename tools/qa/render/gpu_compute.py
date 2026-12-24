@@ -327,11 +327,11 @@ class Image:
 class Compiler:
     """The engine's shaders of a tree, by the engine's arguments; what a shader does not read is left out of it."""
 
-    def __init__(self, unpack=linkage.find("unpacked"), loose=linkage.DEFAULT_LOOSE):
-        linkage.LIBRARY_ARGS = [a for a in linkage.LIBRARY_ARGS if a != "-fspv-preserve-bindings"]
-        tree = linkage.Tree(unpack, loose)
+    def __init__(self, unpack=None, loose=linkage.DEFAULT_LOOSE):
+        tree = linkage.Tree(unpack or linkage.find("unpacked"), loose)
+        dxc = linkage.Dxc(tree, library=tuple(a for a in linkage.LIBRARY_ARGS if a != "-fspv-preserve-bindings"))
         self.modules = {}
-        self.builder = linkage.Builder(linkage.Dxc(tree), tree, linkage.session_model("6_6"), 0, self.modules.__setitem__)
+        self.builder = linkage.Builder(dxc, tree, linkage.session_model("6_6"), 0, self.modules.__setitem__)
 
     def compile(self, name, defines=()):
         built = self.builder.build("cs", name, tuple(defines))

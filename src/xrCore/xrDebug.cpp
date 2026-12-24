@@ -16,6 +16,16 @@
 #include <cstdio>
 #include <cstdlib>
 
+bool LogStackTrace(const u32 thread, pcstr title)
+{
+    return Platform::look_at_thread(thread, [](const Platform::ThreadState& state, const u64 instruction, void* const said)
+    {
+        Msg("! %s at 0x%016llx:", static_cast<pcstr>(said), instruction);
+        for (const xr_string& frame : BuildStackTrace(state, 64))
+            Log(frame.c_str());
+    }, const_cast<char*>(title));
+}
+
 // Nobody sits before a test or a script's run: a box would stand there for good. GRIZZLY_UNATTENDED says so, and the
 // programs that such a run starts inherit it.
 bool xrDebug::Unattended()

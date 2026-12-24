@@ -149,7 +149,9 @@ void parse_sound(const LuaValue& v, Sound& s)
     // the streamer mode's: a key added within version 1, false and none when left out
     s.copyrighted = v.flag("copyrighted", false);
     s.streamer = sound_name(v.text("streamer"));
-    s.bus = normal(v.text("bus")); // added within version 1 too
+    // added within version 1 too
+    s.rule = normal(v.text("rule"));
+    s.bus = normal(v.text("bus"));
 }
 
 // A finite number of a list, else `fallback`.
@@ -234,7 +236,7 @@ void parse_sound_event(const LuaValue& v, SoundEvent& e)
                 continue;
             }
             parse_shape(row, layer.shape);
-            layer.random_start = row.text("start") == "random";
+            layer.random_start = normal(row.text("start")) == "random";
             e.layers.push_back(std::move(layer));
         }
 

@@ -15,10 +15,6 @@
 
 namespace xray::render
 {
-// Accumulated ground wetness, published by the rain_params binder (r2.cpp). Gates the
-// scene grab below together with the water-reflection knob.
-extern float g_da_rain_wetness;
-
 float hclip(float v, float dim) { return 2.f * v / dim - 1.f; }
 
 void CRenderTarget::phase_fxaa()
@@ -170,7 +166,8 @@ void CRenderTarget::phase_combine()
     phase_ssr(RCache);
     da_rt_debug_pass();
 
-    // low/hi RTs (and the linear colour the next frame's glossy reflections reuse)
+    // The scene and, as the third target, the linear colour the next frame's glossy reflections reuse. The second one is
+    // not bound: a mod's combine_1.ps may write the original's high there.
     {
         CGpuTimerScope gpu_clear(CGpuTimers::CombineClear);
         static const ref_rt none;
@@ -178,25 +175,20 @@ void CRenderTarget::phase_combine()
         const ref_rt* gloss_scene = da_rt_gloss_scene_target();
         if (!gloss_scene)
             gloss_scene = ssr_scene_target();
-        u_setrt(RCache, rt_Generic_0, rt_Generic, gloss_scene ? *gloss_scene : none, rt_Render_Depth);
-        // Clear to zero
-        RCache.ClearRT(rt_Generic_0, {});
-        RCache.ClearRT(rt_Generic, {});
+        u_setrt(RCache, rt_Generic_0, none, gloss_scene ? *gloss_scene : none, rt_Render_Depth);
+        // The alpha is the share of the sky in a pixel (da_scene_measured, da_tone.h): the sky and its clouds leave it,
+        // combine_1 multiplies it by what its fog lets through.
+        RCache.ClearRT(rt_Generic_0, {0.f, 0.f, 0.f, 1.f});
         if (gloss_scene)
             RCache.ClearRT((*gloss_scene)->pRT, {});
     }
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
 
-    BOOL split_the_scene_to_minimize_wait = FALSE;
-    if (ps_r2_ls_flags.test(R2FLAG_EXP_SPLIT_SCENE))
-        split_the_scene_to_minimize_wait = TRUE;
-
-    // From the sky to the volumetric light, what is drawn is the scene's linear light.
-    std::optional<scene_output::Stage> linear_scene(RCache);
+    // From the sky to the volumetric light, what is drawn into the scene is linear light.
+    std::optional<scene_output::Stage> linear_scene(std::in_place, RCache, rt_Generic_0->pRT);
 
     // draw skybox
-    if (true)
     {
         CGpuTimerScope gpu_clouds(CGpuTimers::Clouds);
         g_pGamePersistent->Environment().RenderSky();
@@ -298,31 +290,11 @@ void CRenderTarget::phase_combine()
         RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 
-    // Scene-grab for water screen-space reflections. The water shader ray-marches the lit
-    // frame through s_image, but water is drawn by the forward pass below straight INTO
-    // rt_Generic_0 - a render target cannot be sampled while it is bound, so the shader reads
-    // a copy taken just before the water goes in. Without this, s_image keeps whatever texture
-    // the previous pass left in the slot.
-    // Water needs it whatever the reflection knob says: the surface composites its own
-    // background, so s_image is the REFRACTED scene behind the water and not only the mirror.
-    // Gated on the level actually having liquid collision - most of the Zone has none, and that
-    // is where the saving is.
-    // Skipped when nothing else will read it this frame either: water reflections off (Minimum
-    // preset) and the puddle pass either off or dry. A stale copy is fine then - no shader
-    // samples it. Level 1 of the puddle reflection reads no scene (sky only); the grab is for
-    // the march.
-    const bool puddles_read_grab = ps_r__puddles && ps_r__puddles_refl >= 2 &&
-        ps_r__puddles_refl_power > 0.f && g_da_rain_wetness >= 0.01f;
-    // The upscaler's reactive mask is this grab against the finished scene, water or not. Native TAA
-    // weighs its history by the same mask (smoke, fire, glass and rain carry no motion vectors).
-    const bool upscaling = da_upscaler_active();
-    const bool taa_reactive = !upscaling && ps_r__taa && s_taa && s_upscale && rt_Reactive;
-    // The bloom takes what the forward passes add to the scene from the same grab.
-    const bool opaque_grab = rt_SSR && (env::frame().water.map->HasWater() || ps_r_water_reflection > 0 || puddles_read_grab ||
-        upscaling || taa_reactive || da_rt_wants_scene_grab() || da_bloom_wanted());
-    if (opaque_grab)
+    // The scene as combine_1 left it, in a copy a shader can read while the passes below draw into the scene: the water
+    // refracts and mirrors it, the puddles and the traced reflections take what they show from it, the exposure is
+    // measured from it, and the bloom and the reactive mask tell from it what the forward passes did to the scene.
     {
-        PIX_EVENT(scene_grab_for_SSLR);
+        PIX_EVENT(opaque_scene_grab);
         CGpuTimerScope gpu_grab(CGpuTimers::CombineGrab);
         // The layer does not copy from a target that is bound: the next pass binds its own.
         for (u32 slot = 0; slot < 3; ++slot)
@@ -377,38 +349,41 @@ void CRenderTarget::phase_combine()
     phase_sky_velocity();
     phase_water_velocity();
 
-    // Everything the upscaler cannot track with motion vectors is on the scene by now (the
-    // forward passes and the volumetric light); what follows is screen-space post.
-    if (upscaling || (taa_reactive && rt_SSR))
+    // Everything the motion vectors do not follow is on the scene by now (the forward passes and the volumetric light);
+    // what follows is screen-space post. The upscaler and the native TAA weigh their history by the mask of it.
+    const bool upscaling = da_upscaler_active();
+    m_taa_reactive = !upscaling && ps_r__taa && s_taa && s_upscale && rt_Reactive;
+    if (upscaling || m_taa_reactive)
         phase_reactive();
     GpuTimers.End(CGpuTimers::CombineVelocity);
-    m_taa_reactive = taa_reactive && rt_SSR;
 
     RCache.set_Stencil(FALSE);
 
+    auto& dsgraph = RImplementation.get_imm_context();
+    const bool distort = RImplementation.o.distortion_enabled && !(dsgraph.mapDistort.empty() && dsgraph.mapHUDDistort.empty());
+    // The pass that ends the scene (blender_combine.cpp); over rt_Upscaled while an upscaler runs.
+    ShaderElement& final_pass = *(upscaling ? s_combine_display : s_combine)
+        ->E[(ps_r2_ls_flags.test(R2FLAG_AA) ? 1 : 2) + (distort ? 2 : 0)];
+
     GpuTimers.Begin(CGpuTimers::CombineBloom);
-    phase_exposure();
-    phase_da_bloom(opaque_grab);
+    // The engine's final pass reads the meter's picture under a distortion alone, a mod's may read it always.
+    const ref_ctable& final_reads = final_pass.passes[0]->constants;
+    phase_exposure(final_reads && final_reads->find("s_bloom"));
+    phase_da_bloom();
     phase_da_local_exposure();
     GpuTimers.End(CGpuTimers::CombineBloom);
 
     // Distortion filter
-    auto& dsgraph = RImplementation.get_imm_context();
-    BOOL bDistort = RImplementation.o.distortion_enabled; // This can be modified
+    if (distort)
     {
-        if (dsgraph.mapDistort.empty() && dsgraph.mapHUDDistort.empty())
-            bDistort = FALSE;
-        if (bDistort)
-        {
-            PIX_EVENT(render_distort_objects);
-            CGpuTimerScope gpu_distort(CGpuTimers::CombineDistort);
-            u_setrt(RCache, rt_Generic_1, nullptr, nullptr, rt_Render_Depth); // Now RT is a distortion mask
-            RCache.ClearRT(rt_Generic_1, color_rgba(127, 127, 0, 127));
-            RCache.set_CullMode(CULL_CCW);
-            RCache.set_Stencil(FALSE);
-            RCache.set_ColorWriteEnable();
-            dsgraph.render_distort();
-        }
+        PIX_EVENT(render_distort_objects);
+        CGpuTimerScope gpu_distort(CGpuTimers::CombineDistort);
+        u_setrt(RCache, rt_Generic_1, nullptr, nullptr, rt_Render_Depth); // Now RT is a distortion mask
+        RCache.ClearRT(rt_Generic_1, color_rgba(127, 127, 0, 127));
+        RCache.set_CullMode(CULL_CCW);
+        RCache.set_Stencil(FALSE);
+        RCache.set_ColorWriteEnable();
+        dsgraph.render_distort();
     }
 
     RCache.set_Stencil(FALSE);
@@ -485,7 +460,6 @@ void CRenderTarget::phase_combine()
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
 
-    if (true)
     {
         PIX_EVENT(combine_2);
 
@@ -554,12 +528,7 @@ void CRenderTarget::phase_combine()
         vDofKernel.mul(ps_r2_dof_kernel_size);
 
         // Draw COLOR
-        // The same elements over rt_Upscaled while an upscaler runs (blender_combine.cpp).
-        const ref_shader& combine = upscaling ? s_combine_display : s_combine;
-        if (ps_r2_ls_flags.test(R2FLAG_AA))
-            RCache.set_Element(combine->E[bDistort ? 3 : 1]);
-        else
-            RCache.set_Element(combine->E[bDistort ? 4 : 2]);
+        RCache.set_Element(&final_pass);
         RCache.set_c("e_barrier", ps_r2_aa_barier.x, ps_r2_aa_barier.y, ps_r2_aa_barier.z, 0.f);
         RCache.set_c("e_weights", ps_r2_aa_weight.x, ps_r2_aa_weight.y, ps_r2_aa_weight.z, 0.f);
         RCache.set_c("e_kernel", ps_r2_aa_kernel, ps_r2_aa_kernel, ps_r2_aa_kernel, 0.f);
@@ -656,42 +625,37 @@ void CRenderTarget::phase_combine()
         saved_dbg_planes = dbg_planes;
     else
         dbg_planes = saved_dbg_planes;
-    if (true)
-        for (u32 it = 0; it < dbg_planes.size(); it++)
-        {
-            Fplane& P = dbg_planes[it];
-            Fvector zero;
-            zero.mul(P.n, P.d);
+    for (const Fplane& P : dbg_planes)
+    {
+        Fvector zero;
+        zero.mul(P.n, P.d);
 
-            Fvector L_dir, L_up = P.n, L_right;
-            L_dir.set(0, 0, 1);
-            if (_abs(L_up.dotproduct(L_dir)) > .99f)
-                L_dir.set(1, 0, 0);
-            L_right.crossproduct(L_up, L_dir);
-            L_right.normalize();
-            L_dir.crossproduct(L_right, L_up);
-            L_dir.normalize();
+        Fvector L_dir, L_up = P.n, L_right;
+        L_dir.set(0, 0, 1);
+        if (_abs(L_up.dotproduct(L_dir)) > .99f)
+            L_dir.set(1, 0, 0);
+        L_right.crossproduct(L_up, L_dir);
+        L_right.normalize();
+        L_dir.crossproduct(L_right, L_up);
+        L_dir.normalize();
 
-            Fvector p0, p1, p2, p3;
-            float sz = 100.f;
-            p0.mad(zero, L_right, sz).mad(L_dir, sz);
-            p1.mad(zero, L_right, sz).mad(L_dir, -sz);
-            p2.mad(zero, L_right, -sz).mad(L_dir, -sz);
-            p3.mad(zero, L_right, -sz).mad(L_dir, +sz);
-            RCache.dbg_DrawTRI(Fidentity, p0, p1, p2, 0xffffffff);
-            RCache.dbg_DrawTRI(Fidentity, p2, p3, p0, 0xffffffff);
-        }
+        Fvector p0, p1, p2, p3;
+        float sz = 100.f;
+        p0.mad(zero, L_right, sz).mad(L_dir, sz);
+        p1.mad(zero, L_right, sz).mad(L_dir, -sz);
+        p2.mad(zero, L_right, -sz).mad(L_dir, -sz);
+        p3.mad(zero, L_right, -sz).mad(L_dir, +sz);
+        RCache.dbg_DrawTRI(Fidentity, p0, p1, p2, 0xffffffff);
+        RCache.dbg_DrawTRI(Fidentity, p2, p3, p0, 0xffffffff);
+    }
 
     static xr_vector<dbg_line_t> saved_dbg_lines;
     if (bDebug)
         saved_dbg_lines = dbg_lines;
     else
         dbg_lines = saved_dbg_lines;
-    if (true)
-        for (u32 it = 0; it < dbg_lines.size(); it++)
-        {
-            RCache.dbg_DrawLINE(Fidentity, dbg_lines[it].P0, dbg_lines[it].P1, dbg_lines[it].color);
-        }
+    for (dbg_line_t& line : dbg_lines)
+        RCache.dbg_DrawLINE(Fidentity, line.P0, line.P1, line.color);
 #endif
 
 // ********************* Debug
@@ -734,10 +698,7 @@ void CRenderTarget::phase_combine_volumetric()
     u32 Offset = 0;
 
     //	TODO: Remove half pixel offset here
-    u_setrt(RCache, rt_Generic_0, rt_Generic, nullptr, rt_Render_Depth);
-
-    //	Sets limits to both render targets
-    RCache.set_ColorWriteEnable(gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
+    u_setrt(RCache, rt_Generic_0, nullptr, nullptr, rt_Render_Depth);
     {
         // Fill VB
         float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
@@ -761,6 +722,5 @@ void CRenderTarget::phase_combine_volumetric()
         RCache.set_Geometry(g_combine);
         RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
-    RCache.set_ColorWriteEnable();
 }
 } // namespace xray::render

@@ -19,7 +19,6 @@ struct xrMemoryStatistics
 class xrMemory
 {
 public:
-    static constexpr size_t SMALL_SIZE_MAX = 128 * sizeof(void*);
     static constexpr size_t EMERGENCY_RESERVE_SIZE = 32 * 1024 * 1024;
 
 public:
@@ -42,9 +41,6 @@ public:
     void mem_free(void* ptr);
     void mem_free(void* ptr, size_t alignment);
 
-    void* small_alloc(size_t size) noexcept;
-    void  small_free (void* ptr) noexcept;
-
 private:
     bool recover_allocation_failure() noexcept;
 
@@ -53,31 +49,6 @@ private:
 };
 
 extern xrMemory Memory;
-
-class small_buffer final
-{
-    void* m_ptr;
-    bool m_small;
-
-public:
-    small_buffer(size_t size)
-        : m_ptr(size <= xrMemory::SMALL_SIZE_MAX ? Memory.small_alloc(size) : Memory.mem_alloc(size)),
-          m_small(size <= xrMemory::SMALL_SIZE_MAX) {}
-
-    ~small_buffer()
-    {
-        if (m_small)
-            Memory.small_free(m_ptr);
-        else
-            Memory.mem_free(m_ptr);
-    }
-
-    small_buffer(const small_buffer&) = delete;
-    small_buffer& operator=(const small_buffer&) = delete;
-
-    [[nodiscard]]
-    void* get() const { return m_ptr; }
-};
 
 // Global C++ new/delete overrides.
 [[nodiscard]] void* operator new(size_t size);

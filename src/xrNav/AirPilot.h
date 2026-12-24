@@ -6,18 +6,11 @@
 #pragma once
 
 #include "AirSpace.h"
+#include "Avoidance.h"
 #include "Path.h"
 
 namespace Nav
 {
-struct Flyer
-{
-    Fvector position;
-    Fvector velocity;
-    float radius;
-    bool yields{true}; // it gives way as well
-};
-
 struct Aim
 {
     Fvector place;
@@ -30,5 +23,5 @@ Aim aim_along(const AirSpace& space, PathView line, const Fvector& from, u32& po
 
 // The place to steer at instead of `aim`, as far away, so as to meet none of the others in the next seconds. The aim
 // itself when nobody is in the way.
-Fvector evade(const AirSpace& space, const Flyer& self, const Fvector& aim, std::span<const Flyer> others);
+Fvector evade(const AirSpace& space, const Traveller& self, const Fvector& aim, std::span<const Traveller> others);
 } // namespace Nav

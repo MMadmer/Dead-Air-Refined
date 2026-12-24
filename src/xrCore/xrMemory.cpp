@@ -7,14 +7,10 @@
 #if defined(USE_MIMALLOC)
     #include "mimalloc.h"
 
-    static_assert(xrMemory::SMALL_SIZE_MAX <= MI_SMALL_SIZE_MAX, "Please, adjust SMALL_SIZE_ALLOC_MAX");
-
     #define xr_internal_malloc(size) mi_malloc(size)
     #define xr_internal_malloc_aligned(size, alignment) mi_malloc_aligned(size, alignment)
     #define xr_internal_malloc_nothrow(size) mi_malloc(size)
     #define xr_internal_malloc_nothrow_aligned(size, alignment) mi_malloc_aligned(size, alignment)
-    #define xr_internal_small_alloc(size) mi_malloc_small(size)
-    #define xr_internal_small_free(ptr) mi_free(ptr)
 
     #define xr_internal_realloc(ptr, size) mi_realloc(ptr, size)
     #define xr_internal_realloc_aligned(ptr, size, alignment) mi_realloc_aligned(ptr, size, alignment)
@@ -36,8 +32,6 @@
     #define xr_internal_malloc_aligned(size, alignment) malloc(size + xr_reserved_tail)
     #define xr_internal_malloc_nothrow(size) malloc(size + xr_reserved_tail)
     #define xr_internal_malloc_nothrow_aligned(size, alignment) malloc(size + xr_reserved_tail)
-    #define xr_internal_small_alloc(size) malloc(size + xr_reserved_tail)
-    #define xr_internal_small_free(ptr) free(ptr)
 
     #define xr_internal_realloc(ptr, size) realloc(ptr, size + xr_reserved_tail)
     #define xr_internal_realloc_aligned(ptr, size, alignment) realloc(ptr, size + xr_reserved_tail)
@@ -194,17 +188,6 @@ void* xrMemory::mem_alloc(size_t size, size_t alignment, const std::nothrow_t&) 
         result = xr_internal_malloc_nothrow_aligned(size, alignment);
     }
     return result;
-}
-
-void* xrMemory::small_alloc(size_t size) noexcept
-{
-    const auto result = xr_internal_small_alloc(size);
-    return result;
-}
-
-void xrMemory::small_free(void* ptr) noexcept
-{
-    xr_internal_small_free(ptr);
 }
 
 void* xrMemory::mem_realloc(void* ptr, size_t size)

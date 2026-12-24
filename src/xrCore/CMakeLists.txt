@@ -262,6 +262,7 @@ target_sources_grouped(
     Platform/Shortcuts.h
     Platform/System.h
     Platform/Thread.h
+    Platform/VideoFile.h
     Platform/WideText.h
 )
 
@@ -288,6 +289,7 @@ if (WIN32)
         Platform/Windows/System.cpp
         Platform/Windows/Thread.cpp
         Platform/Windows/ThreadState.h
+        Platform/Windows/VideoFile.cpp
         Platform/Windows/WideText.cpp
     )
 else()
@@ -305,6 +307,7 @@ else()
         Platform/Linux/System.cpp
         Platform/Linux/Thread.cpp
         Platform/Linux/ThreadState.h
+        Platform/Linux/VideoFile.cpp
     )
 endif()
 target_sources_grouped(TARGET xrCore NAME "Platform\\System" FILES ${XRAY_PLATFORM_SOURCES})

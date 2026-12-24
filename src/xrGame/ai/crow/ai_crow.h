@@ -7,7 +7,7 @@
 #define __XRAY_AI_CROW__
 
 #include "entity_alive.h"
-#include "flight_route.h"
+#include "flight.h"
 #include "xrCore/AnyButLast.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 
@@ -24,7 +24,8 @@ class CAI_Crow : public CEntity
         eDeathFall = 0,
         eDeathDead,
         eFlyIdle,
-        eFlyUp
+        eFlyUp,
+        eSit
     };
 
     // constants and types
@@ -43,7 +44,8 @@ class CAI_Crow : public CEntity
         using MotionSVec = svector<MotionID, MAX_ANIM_COUNT>;
         MotionSVec m_Animations;
         const MotionID& GetRandom() { return m_Animations[Random.randI(0, m_Animations.size())]; }
-        void Load(IKinematicsAnimated* visual, cpcstr prefix, cpcstr prefix2);
+        // Answers whether the model has any of them.
+        bool Load(IKinematicsAnimated* visual, cpcstr prefix, cpcstr prefix2);
     };
 
     struct SSound
@@ -64,6 +66,7 @@ protected:
     {
         SAnim m_idle;
         SAnim m_fly;
+        SAnim m_sit;
         SAnim m_death;
         SAnim m_death_idle;
         SAnim m_death_dead;
@@ -75,21 +78,11 @@ protected:
     };
     SCrowSounds m_Sounds;
 
-    Fvector vOldPosition;
     ECrowStates st_current, st_target;
-    // parameters block
-    Fvector vGoalDir;
-    Fvector vCurrentDir;
-    Fvector vHPB;
-    float fDHeading;
 
     // constants
     float fGoalChangeDeltaMin;
     float fGoalChangeDeltaMax;
-    float fSpeedMin;
-    float fSpeedMax;
-    float fASpeedMin;
-    float fASpeedMax;
     float fMinHeight;
     float fMaxHeight;
     Fvector vVarGoal;
@@ -102,20 +95,25 @@ protected:
     float fGoalChangeTime;
     float fIdleSoundTime;
 
-    CFlightRoute m_route;
-    CFlightRoute::Place FlightPlace() const;
-    float TurnRadius() const;
+    CFlight m_flight;
+    // Of the player it looks for a perch, and it flies off when he comes so near.
+    float m_perch_range{};
+    float m_startled_at{};
+    float m_perch_time{}; // it stays there for
 
-    //
     bool bPlayDeathIdle;
 
     void switch2_FlyUp();
     void switch2_FlyIdle();
+    void switch2_Sit();
     void switch2_DeathFall();
     void switch2_DeathDead();
 
     void state_DeathFall();
     void state_Flying(float dt);
+    bool flies() const { return st_current != eDeathFall && st_current != eDeathDead; }
+    void choose_goal(float dt);
+    ECrowStates motion_of_flight() const;
 
     void CreateSkeleton();
 

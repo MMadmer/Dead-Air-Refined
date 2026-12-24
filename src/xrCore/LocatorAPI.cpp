@@ -329,9 +329,12 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
         SaveVfsIndexCache(cachePath, A, chunkSize, chunkCrc, entries);
     }
 
+    // One string for every entry: an archive holds tens of thousands of them.
+    xr_string full = fs_entry_point;
     for (const VfsIndexEntry& entry : entries)
     {
-        const xr_string full = fs_entry_point + entry.name.data();
+        full.resize(fs_entry_point.size());
+        full += entry.name;
         if (full.size() >= sizeof(string_path))
         {
             Msg("! '%s': the name of a file is too long: %s", A.path.c_str(), entry.name.data());
@@ -341,6 +344,7 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
     }
     if (cache)
         r_close(cache);
+    m_configs_mounted.fetch_add(1, std::memory_order_relaxed);
 } //-V773
 
 void CLocatorAPI::archive::open()
@@ -532,6 +536,7 @@ void CLocatorAPI::unload_archive(CLocatorAPI::archive& A)
             m_files->remove(*entry);
     }
     A.close();
+    m_configs_mounted.fetch_add(1, std::memory_order_relaxed);
 }
 
 bool ignore_name(const char* _name)
@@ -1399,6 +1404,13 @@ void CLocatorAPI::rescan_path(pcstr full_path, bool bRecurse)
     Recurse(full_path);
     // re-assert module overlays that the erase pass above dropped
     XMS::OnRescanPath(full_path);
+
+    if (FS_Path* configs = nullptr; get_path("$game_config$", &configs))
+    {
+        const std::string_view scanned{full_path}, folder{configs->m_Path};
+        if (scanned.starts_with(folder) || folder.starts_with(scanned))
+            m_configs_mounted.fetch_add(1, std::memory_order_relaxed);
+    }
 }
 
 void CLocatorAPI::rescan_pathes()

@@ -47,12 +47,12 @@ struct da_frame_constants
 	// da_dither.h
 	float4 da_dither;
 
-	// common_functions.h
-	float4 da_foliage;
-
 	// da_tone.h
 	float4 da_tonemap_params;
 	float4 da_grade_params;
+
+	// common_functions.h
+	float4 da_foliage;
 
 	// da_output.h
 	float4 da_output;
@@ -99,6 +99,9 @@ struct da_frame_constants
 
 	// da_light_falloff.h
 	float4 da_light_falloff;
+
+	// da_output.h
+	float4 da_output;
 
 	// da_particle_light.h
 	float4 da_particle_env;

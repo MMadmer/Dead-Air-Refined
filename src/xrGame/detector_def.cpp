@@ -19,10 +19,6 @@ DetectorDef::DetectorDef(const CInifile& ini, const shared_str& section)
     lamp.lit_once_up = lamp.out_on_the_way_down = lamp.on;
     read(lamp.lit_once_up, "light_enable_from_idle");
     read(lamp.out_on_the_way_down, "light_disable_from_idle");
-
-    // The game's own lamps are known by their names: their sections come from before the key.
-    const std::string_view name = read.section();
-    lamp.by_torch = name == "device_flashlight" || name.starts_with("device_glowstick");
     read(lamp.by_torch, "light_by_torch");
 
     const pcstr hud = read.text("hud");

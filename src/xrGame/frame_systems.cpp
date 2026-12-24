@@ -12,14 +12,17 @@
 #include "da_opt_bench.h"
 #include "debris.h"
 #include "level_air.h"
+#include "level_roads.h"
 #include "level_surfaces.h"
 #include "light_fixture.h"
 #include "movers.h"
 #include "mt_config.h"
 #include "player_hud.h"
+#include "space_restriction_manager.h"
 #include "surface_fx.h"
 
 #include "ai/perception/transparency.h"
+#include "triggers/LevelTriggers.h"
 
 #include "xrEngine/EngineAPI.h"
 #include "xrPhysics/IPHWorld.h"
@@ -79,6 +82,13 @@ void run_game_interface()
         HUD().UpdateGameUI();
 }
 
+// Whoever came or went in this frame has, and nobody looks for a way before Beside.
+void run_restrictors()
+{
+    if (g_pGameLevel && g_pGameLevel->bReady)
+        Level().space_restriction_manager().settle();
+}
+
 void run_hands()
 {
     if (g_player_hud)
@@ -117,6 +127,8 @@ constexpr u32 rules = Data::Scripts | Data::Offline | Data::Objects | Data::Carr
     Data::Map | Data::Sounds | Data::Windows;
 
 constexpr System game_systems[]{
+    {"triggers", Phase::Schedule, &LevelTriggers::update, Data::Clock | Data::Weather | Data::Devices,
+        rules | Data::Bodies | Data::View | Data::Picture, "scheduler"},
     {"ambience", Phase::Schedule, &run_ambience, Data::Clock | Data::Objects | Data::View, Data::Weather | Data::Sounds | Data::Picture,
         "scheduler"},
 
@@ -133,6 +145,7 @@ constexpr System game_systems[]{
     {"game interface", Phase::Interface, &run_game_interface, Data::Clock | Data::Devices, rules},
     {"windows", Phase::Interface, [] { windows.Process(); }, Data::Clock | Data::Devices, rules},
 
+    {"restrictors", Phase::Pose, &run_restrictors, Data::Clock | Data::Objects, Data::Minds},
     {"hands", Phase::Pose, &run_hands, Data::Clock | Data::Objects | Data::View, Data::Carried | Data::Poses},
     {"carried", Phase::Pose, [] { carried.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Carried | Data::Sounds, "poses"},
     {"light fixtures", Phase::Pose, &LightFixture::update_all, Data::Clock | Data::Objects | Data::Carried | Data::View,
@@ -151,6 +164,7 @@ constexpr System game_systems[]{
     {"paths", Phase::End, [] { paths.deliver(Device.dwTimeGlobal); }, Data::Clock | Data::Objects, Data::Minds},
     {"air", Phase::End, &LevelAir::update, Data::Objects, Data::Minds, "paths"},
     {"surfaces", Phase::End, &LevelSurfaces::update, Data::Objects, Data::Minds, "paths"},
+    {"roads", Phase::End, &LevelRoads::update, Data::Objects, Data::Minds, "paths"},
     {"scripts' memory", Phase::End, &run_script_memory, Data::Clock, rules | Data::Picture},
     {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},
 };

@@ -3,17 +3,17 @@
 
 class XR_NOVTABLE IPHStaticGeomShell
 {
-protected:
+public:
     virtual ~IPHStaticGeomShell() = 0;
-
 };
 
 inline IPHStaticGeomShell::~IPHStaticGeomShell() = default;
 
 class IPhysicsShellHolder;
 class IClimableObject;
-IPHStaticGeomShell* P_BuildStaticGeomShell(
-    IPhysicsShellHolder* obj, ObjectContactCallbackFun* object_contact_callback);
+// The box of the object's model stands where the object does until it is destroyed; the listener hears of what meets
+// it, and the holder is notified after that. The model keeps its pose meanwhile.
+IPHStaticGeomShell* P_BuildStaticGeomShell(IPhysicsShellHolder* obj, ContactEventFun* listener);
 IPHStaticGeomShell* P_BuildLeaderGeomShell(
-    IClimableObject* obj, ObjectContactCallbackFun* callback, const Fobb& b);
+    IClimableObject& ladder, IPhysicsShellHolder& holder, ObjectContactCallbackFun* callback, const Fobb& b);
 void DestroyStaticGeomShell(IPHStaticGeomShell*& p);

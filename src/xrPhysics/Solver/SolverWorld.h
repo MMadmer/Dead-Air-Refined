@@ -6,7 +6,8 @@
 
 #pragma once
 
-#include "SolverBody.h"
+#include "SolverJoint.h"
+#include "SolverTouch.h"
 
 #include <memory>
 
@@ -34,6 +35,11 @@ public:
 
     // One step of `fixed_step`.
     void step();
+    // What bodies whose rules say so met in the last step, in an order that is the same on any number of threads.
+    std::span<const Touch> touches() const;
+    // The bodies that woke or fell asleep in the last step, or were made to since the one before it; in the order of
+    // their ids, those that are still there.
+    std::span<const BodyId> changed_rest() const;
 
     // Down, in m/s2.
     void set_gravity(float gravity);
@@ -47,19 +53,66 @@ public:
     // Where a led body is after the next step. One nobody leads stands.
     void lead(BodyId id, const Fmatrix& place);
 
+    Fvector middle(BodyId id) const; // the center of mass
     Fvector velocity(BodyId id) const; // of the center of mass
     Fvector turning(BodyId id) const;
+    Fvector velocity_at(BodyId id, const Fvector& point) const;
     void set_velocity(BodyId id, const Fvector& velocity, const Fvector& turning);
     // An impulse in N s at a point of the world.
     void push(BodyId id, const Fvector& impulse, const Fvector& at);
 
+    // What the next step moves a free body by, and spends: N at the center of mass and N m. The air and the ground add
+    // theirs when a step is over.
+    Fvector force(BodyId id) const;
+    Fvector torque(BodyId id) const;
+    void set_force(BodyId id, const Fvector& force, const Fvector& torque);
+    void add_force(BodyId id, const Fvector& force, const Fvector& torque = {});
+
+    // How deep the body is now in what it meets, whether that holds it or not; the bodies of its own owner aside.
+    float sunk(BodyId id) const;
+    // Where bodies that keep together get when they are moved by so much from where they are: they stop at what holds
+    // them and slide along it. The answer is the way that is free; nothing is moved.
+    Fvector free_way(std::span<const BodyId> ids, const Fvector& way) const;
+
+    // Other forms in the body's own frame, which stays where it is, and every point of it keeps its velocity.
+    void reshape(BodyId id, std::span<const Part> parts, const Mass& mass);
+
+    void* owner(BodyId id) const;
     void set_motion(BodyId id, Motion motion);
+    void set_falls(BodyId id, bool falls);
+    void set_rest(BodyId id, const SAllDDOParams& limits);
     void set_classes(BodyId id, CLClassBits classes, CGID group);
+    const SPHContactRules& rules(BodyId id) const;
+    void set_rules(BodyId id, const SPHContactRules& rules);
     void set_air(BodyId id, const Air& air);
+
+    // Joints of a body are taken away before it is. What they hold together meets all the same: the bodies of one thing
+    // pass each other by their rules.
+    JointId join(const JointDesc& desc);
+    void unjoin(JointId id);
+    // The joint holds the second body to this one from now on, where it is; the pose its angles are counted from stays.
+    void rejoin(JointId id, BodyId first);
+    void set_limits(JointId id, u32 axis, const JointLimits& limits);
+    void set_drive(JointId id, u32 axis, const JointDrive& drive);
+    void set_spring(JointId id, const JointSpring& spring); // of a wheel
+    // Of the second body against the first one, in the units of JointLimits.
+    float position(JointId id, u32 axis) const;
+    float speed(JointId id, u32 axis) const;
+    // In the world: where the first body is held, and an axis of the joint.
+    Fvector point(JointId id) const;
+    Fvector direction(JointId id, u32 axis) const;
+    // What a ball or a hinge held the second body by in the last step, N.
+    Fvector hold(JointId id) const;
+
+    // Of the last step; nothing for a body that slept through it, stands or is led.
+    const Load& load(BodyId id) const;
 
     // False for a body at rest: it costs nothing until something touches it.
     bool awake(BodyId id) const;
     u32 awake_count() const;
+    // At once and for as long as it takes to rest anew; at once and until something touches it.
+    void wake(BodyId id);
+    void put_to_rest(BodyId id);
 
 private:
     struct Inside;

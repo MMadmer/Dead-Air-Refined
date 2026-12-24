@@ -50,7 +50,8 @@ static_assert(std::size(action_names) == MotionSet::action_count);
 constexpr std::string_view pose_names[] = {"standing", "sitting", "lying", "upright"};
 
 // By MotionSet::When.
-constexpr std::string_view when_names[] = {"damaged", "turn_left", "turn_right"};
+constexpr std::string_view when_names[] = {
+    "swoops", "sits", "glides", "flies", "damaged", "turn_left", "turn_right"};
 
 struct Gait
 {
@@ -243,7 +244,8 @@ bool MotionSet::read_replacement(std::string_view what, std::string_view words, 
     const std::string_view when = RowText::next(what, '.');
     if (!word_of(when_names, when, replacement.when))
     {
-        mistake = RowText::sentence("a motion is replaced when damaged, turn_left or turn_right, never \"", when, "\"");
+        mistake = RowText::sentence(
+            "a motion is replaced when swoops, sits, glides, flies, damaged, turn_left or turn_right, never \"", when, "\"");
         return false;
     }
     if (!place_of(what, replacement.from, mistake))

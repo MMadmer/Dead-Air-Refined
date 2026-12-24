@@ -197,7 +197,6 @@ void read_sound_files(pcstr section, pcstr key, xr_vector<shared_str>& files)
     const pcstr value = read_string(section, key);
     if (!value)
         return;
-    string_path path;
     string256 name;
     string256 variant;
     for (int index = 0, items = _GetItemCount(value); index < items; ++index)
@@ -205,12 +204,12 @@ void read_sound_files(pcstr section, pcstr key, xr_vector<shared_str>& files)
         _GetItem(value, index, name);
         if (!name[0])
             continue;
-        if (FS.exist(path, "$game_sounds$", name, ".ogg"))
+        if (GEnv.Sound->exists(name))
             files.emplace_back(name);
         for (int suffix = 0; suffix < max_variants; ++suffix)
         {
             xr_sprintf(variant, "%s%d", name, suffix);
-            if (FS.exist(path, "$game_sounds$", variant, ".ogg"))
+            if (GEnv.Sound->exists(variant))
                 files.emplace_back(variant);
         }
     }

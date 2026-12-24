@@ -115,7 +115,8 @@ xr_string da_dxc_first_error(const std::string& messages)
     return first.empty() ? xr_string("compilation failed") : first;
 }
 
-// Shaders DXC or the device refused this session: they are not compiled again and report no second error line.
+// Shaders DXC or the device refused this session, and those the release's pack knows not to compile: they are not
+// compiled again and report no second error line.
 std::mutex g_refusals_lock;
 xr_vector<u64> g_refusals;
 
@@ -163,11 +164,12 @@ bool da_dxc_cache_read(const gs::Permutation& permutation, const gs::Permutation
     return ok;
 }
 
-// The release's pack. A module whose bytes are not the ones the index names is not taken.
+// The release's pack; da_dxc_refused() has answered for what it knows not to compile. A module whose bytes are not the ones
+// the index names is not taken.
 bool da_dxc_pack_read(const gs::PermutationKey& key, xr_vector<u8>& object)
 {
     const gs::PackEntry* entry = g_dxc.pack.find(key.whole());
-    if (!entry || !entry->module)
+    if (!entry)
         return false;
     string_path relative, file;
     strconcat(sizeof(relative), relative, k_pack_root, gs::PackModule(entry->module).c_str());
@@ -427,6 +429,8 @@ bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode)
     permutation.source = text;
 
     const gs::PermutationKey key = gs::KeyOf(g_dxc.session, g_sources, permutation);
+    if (da_dxc_refused(permutation, key))
+        return false;
     if (da_dxc_cache_read(permutation, key, bytecode))
     {
         ++g_stats.native_cached;
@@ -445,6 +449,7 @@ bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode)
     if (!ok)
     {
         ++g_stats.native_failed;
+        da_dxc_note_refusal(key);
         Msg("! [dxc] native %s %s: %s", permutation.path.c_str(), request.target, error.c_str());
         return false;
     }
@@ -506,10 +511,20 @@ bool da_dxc_compile_engine(const gs::Permutation& permutation, xr_vector<u8>& ob
     return ok;
 }
 
-bool da_dxc_refused(const gs::PermutationKey& key)
+bool da_dxc_refused(const gs::Permutation& permutation, const gs::PermutationKey& key)
 {
+    const u64 whole = key.whole();
     std::lock_guard lock(g_refusals_lock);
-    return std::find(g_refusals.begin(), g_refusals.end(), key.whole()) != g_refusals.end();
+    if (std::find(g_refusals.begin(), g_refusals.end(), whole) != g_refusals.end())
+        return true;
+    const gs::PackEntry* entry = g_dxc.pack.find(whole);
+    if (!entry || entry->module)
+        return false;
+    g_refusals.push_back(whole);
+    ++(permutation.native ? g_stats.native_failed : g_stats.failed);
+    Msg("! [dxc] %s: the release's pack says that it does not compile, -no_shader_pack names the error",
+        da_dxc_name(permutation, key).c_str());
+    return true;
 }
 
 void da_dxc_note_refusal(const gs::PermutationKey& key)

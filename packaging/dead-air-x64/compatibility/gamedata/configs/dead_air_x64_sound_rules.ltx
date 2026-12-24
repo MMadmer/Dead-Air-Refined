@@ -1,0 +1,850 @@
+; How every sound is heard, by what it is and what it is used for. docs/dead-air/SOUND.md, "The rules". Read once, when
+; the game starts. The files stay as they are: what a recording needs is said here.
+;
+; Whose a sound is, the first that says so:
+;   its description (a sound asset's rule = "<name>") or a line of [names] with its whole name;
+;   what it is used for: a weapon's shot, reload, draw, an explosion;
+;   the closest line of [names], where * is any run of characters;
+;   the closest of [types], the type it plays with;
+;   the closest line of [otherwise].
+; So a sound that nobody has listed here follows the rule of its kind.
+;
+; A rule says, and what it leaves out is as the recording has it:
+;   loudness     = LUFS a recording is brought to, its own volume included, and by how many decibels it may differ
+;   min_distance = metres it is as loud as that up to, and
+;   max_distance = metres it is not heard from: the recording's own ones, held between the two
+;   falloff      = how fast it gets quieter past the first of them, 1 is a point in the open (left out: 0.75)
+;   size         = the radius of what it comes from, as a share of min_distance and at most in metres (0.05, 0.5)
+;   spread       = metres between its two channels in the world (left out: two channels are in no place there)
+;   occlusion    = how much of what stands in its way counts, 0 to 1 (left out: 1)
+;   priority     = against others as loud when there are more of them than can be heard (left out: 1)
+;   layers       = the section of dead_air_x64_sounds.ltx with what is heard beside it, for a sound of an item
+;   bus, place   = of dead_air_x64_sound_mix.ltx: the bus, and where on the player it is when he makes it himself
+;                  (left out: in his head)
+; The distance creatures hear a sound at is the recording's own and is not touched.
+
+[limits]
+raise   = 22  ; decibels a recording is raised by at most,
+highest = 6   ; decibels over the full scale its wave may reach by that,
+silence = -60 ; LUFS: a quieter one is meant to be silent
+
+; Voices
+
+[rule_voice]
+bus          = voices
+loudness     = -11, 3
+min_distance = 1.5, 3
+max_distance = 40, 100
+priority     = 1.5
+spread       = 0.2
+
+[rule_voice_fight]
+bus          = voices
+loudness     = -9, 3
+min_distance = 3, 8
+max_distance = 100, 200
+priority     = 1.5
+spread       = 0.2
+
+[rule_voice_hurt]
+bus          = voices
+loudness     = -12, 4
+min_distance = 2, 5
+max_distance = 50, 150
+priority     = 1.3
+spread       = 0.2
+
+; What somebody says to himself, coughs and hums.
+[rule_voice_idle]
+bus          = voices
+loudness     = -15, 6
+min_distance = 1, 2
+max_distance = 30, 60
+spread       = 0.2
+
+[rule_voice_sleep]
+bus          = voices
+loudness     = -20, 5
+min_distance = 1, 2
+max_distance = 15, 50
+priority     = 0.8
+spread       = 0.2
+
+[rule_voice_breath]
+bus          = voices
+loudness     = -26, 8
+min_distance = 1, 2
+max_distance = 15, 50
+priority     = 0.8
+spread       = 0.2
+
+; What is told for the story carries as far as its author wants it to.
+[rule_voice_story]
+bus          = voices
+loudness     = -12, 3
+min_distance = 1.5, 60
+max_distance = 10, 400
+priority     = 3
+spread       = 0.3
+
+[rule_voice_record]
+bus          = voices
+loudness     = -13, 3
+min_distance = 2, 4
+max_distance = 20, 100
+priority     = 3
+spread       = 0.2
+
+[rule_radio]
+bus          = radio
+loudness     = -17, 4
+min_distance = 2, 4
+max_distance = 24, 60
+spread       = 0.3
+
+; Creatures
+
+[rule_creature]
+bus          = creatures
+loudness     = -12, 5
+min_distance = 1, 15
+max_distance = 50, 700
+priority     = 1.3
+spread       = 0.5
+
+; A creature that eats, sniffs and hides.
+[rule_creature_quiet]
+bus          = creatures
+loudness     = -22, 6
+min_distance = 0.5, 2
+max_distance = 20, 60
+spread       = 0.3
+
+[rule_creature_giant]
+bus          = creatures
+loudness     = -6, 4
+min_distance = 4, 15
+max_distance = 100, 500
+size         = 0.1, 1.5
+priority     = 1.5
+spread       = 1.5
+
+; What a mind does to another is heard in the head of whoever it is done to, both sides of it as they are.
+[rule_creature_psi]
+bus      = inner
+loudness = -13, 8
+priority = 2
+
+[rule_creature_step]
+bus          = surfaces
+place        = feet
+loudness     = -28, 7
+min_distance = 0.5, 3
+max_distance = 30, 80
+priority     = 1.2
+spread       = 0.3
+
+; Of one that weighs next to nothing.
+[rule_small_step]
+bus          = surfaces
+place        = feet
+loudness     = -40, 5
+min_distance = 0.5, 1
+max_distance = 10, 30
+spread       = 0.1
+
+[rule_giant_step]
+bus          = surfaces
+place        = feet
+loudness     = -12, 6
+min_distance = 4, 8
+max_distance = 100, 300
+priority     = 1.3
+spread       = 1
+
+[rule_creature_body]
+bus          = surfaces
+loudness     = -20, 5
+min_distance = 0.75, 2
+max_distance = 30, 80
+spread       = 0.3
+
+; Surfaces
+
+[rule_step]
+bus          = surfaces
+place        = feet
+loudness     = -32, 7
+min_distance = 1, 3
+max_distance = 30, 60
+priority     = 1.2
+spread       = 0.3
+
+[rule_step_player]
+bus          = surfaces
+place        = feet
+loudness     = -36, 7
+min_distance = 1, 3
+max_distance = 30, 60
+
+; A foot in water and in a bush.
+[rule_splash]
+bus          = surfaces
+place        = feet
+loudness     = -25, 5
+min_distance = 1, 3
+max_distance = 30, 60
+priority     = 1.2
+spread       = 0.3
+
+[rule_impact]
+bus          = surfaces
+loudness     = -16, 4
+min_distance = 1, 3
+max_distance = 40, 200
+spread       = 0.2
+
+[rule_collision]
+bus          = surfaces
+loudness     = -16, 5
+min_distance = 2, 4
+max_distance = 15, 60
+spread       = 0.3
+
+[rule_ice]
+bus          = surfaces
+loudness     = -26, 5
+min_distance = 1, 3
+max_distance = 40, 80
+spread       = 0.3
+
+[rule_whine]
+bus          = surfaces
+loudness     = -17, 6
+min_distance = 1.5, 3
+max_distance = 40, 100
+spread       = 0.2
+
+[rule_shell]
+bus          = surfaces
+loudness     = -26, 7
+min_distance = 0.5, 1
+max_distance = 15, 25
+priority     = 0.6
+
+; Weapons
+
+[rule_shot]
+bus          = weapons
+place        = hands
+loudness     = -6, 4
+min_distance = 8, 10
+max_distance = 300, 900
+priority     = 1.3
+spread       = 0.5
+layers       = shot
+
+[rule_shot_suppressed]
+bus          = weapons
+place        = hands
+loudness     = -12, 5
+min_distance = 2, 4
+max_distance = 50, 150
+priority     = 1.2
+spread       = 0.4
+
+; A shot whose recording has no more to give: its wave is at the top already.
+[rule_shot_thin]
+bus          = weapons
+place        = hands
+loudness     = -10, 4
+min_distance = 5, 10
+max_distance = 300, 900
+priority     = 1.3
+spread       = 0.5
+layers       = shot
+
+[rule_launch]
+bus          = weapons
+place        = hands
+loudness     = -8, 3
+min_distance = 3, 10
+max_distance = 100, 500
+priority     = 1.2
+spread       = 0.5
+
+[rule_explosion]
+bus          = weapons
+loudness     = -3, 4
+min_distance = 15, 40
+max_distance = 400, 900
+size         = 0.1, 3
+priority     = 2
+spread       = 3
+layers       = explosion
+
+; Smoke, and a mine that is set.
+[rule_hiss]
+bus          = weapons
+loudness     = -13, 3
+min_distance = 3, 10
+max_distance = 50, 150
+spread       = 1
+
+; Of dead_air_x64_sounds.ltx: made of recordings that were cut and set beside one another as they are.
+[rule_layer]
+bus      = weapons
+priority = 0.8
+spread   = 5
+
+[rule_rocket]
+bus          = weapons
+loudness     = -12, 3
+min_distance = 3, 10
+max_distance = 100, 300
+priority     = 1.3
+spread       = 0.3
+
+[rule_reload]
+bus          = weapons
+place        = hands
+loudness     = -16, 4
+min_distance = 0.5, 1.5
+max_distance = 15, 50
+spread       = 0.3
+
+[rule_click]
+bus          = weapons
+place        = hands
+loudness     = -20, 4
+min_distance = 0.5, 1
+max_distance = 7, 20
+spread       = 0.1
+
+[rule_draw]
+bus          = weapons
+place        = hands
+loudness     = -26, 6
+min_distance = 0.5, 1
+max_distance = 7, 25
+spread       = 0.3
+
+[rule_holster]
+bus          = weapons
+place        = hands
+loudness     = -28, 6
+min_distance = 0.5, 1
+max_distance = 7, 25
+spread       = 0.3
+
+[rule_handling]
+bus          = weapons
+place        = hands
+loudness     = -25, 6
+min_distance = 0.5, 1.5
+max_distance = 7, 30
+spread       = 0.2
+
+[rule_blade]
+bus          = weapons
+place        = hands
+loudness     = -22, 4
+min_distance = 0.5, 1.5
+max_distance = 10, 30
+spread       = 0.3
+
+; The player
+
+[rule_pain]
+bus          = body
+loudness     = -13, 4
+min_distance = 1, 3
+max_distance = 10, 50
+priority     = 2
+
+[rule_breath]
+bus          = body
+loudness     = -25, 5
+min_distance = 1, 2
+max_distance = 10, 30
+
+[rule_wear]
+bus          = body
+loudness     = -23, 4
+min_distance = 0.5, 1
+max_distance = 10, 20
+
+[rule_detector]
+bus          = body
+place        = hands
+loudness     = -25, 4
+min_distance = 0.5, 1.5
+max_distance = 5, 20
+spread       = 0.1
+
+[rule_item]
+bus          = body
+place        = hands
+loudness     = -22, 5
+min_distance = 0.5, 1.5
+max_distance = 5, 30
+
+; What he eats, drinks and binds himself with, from the inventory.
+[rule_use]
+bus          = interface
+loudness     = -22, 5
+min_distance = 1, 2
+max_distance = 5, 30
+
+[rule_inner]
+bus      = inner
+loudness = -13, 6
+priority = 2
+
+[rule_interface]
+bus      = interface
+loudness = -18, 5
+priority = 2
+
+; Places
+
+; What lies under all of a place, played without one.
+[rule_bed]
+bus       = ambience
+loudness  = -34, 8
+occlusion = 0
+
+[rule_ambience]
+bus          = ambience
+loudness     = -18, 7
+min_distance = 2, 30
+max_distance = 30, 400
+size         = 0.25, 8
+priority     = 0.7
+spread       = 3
+
+; A lamp, a fly, a pan on the fire: heard by who stands beside it.
+[rule_murmur]
+bus          = ambience
+loudness     = -33, 6
+min_distance = 1, 3
+max_distance = 10, 40
+priority     = 0.6
+spread       = 0.5
+
+; Far fighting and what else is meant to be hardly heard.
+[rule_faint]
+bus          = ambience
+loudness     = -31, 6
+min_distance = 10, 40
+max_distance = 150, 400
+size         = 0.25, 8
+priority     = 0.5
+spread       = 6
+
+[rule_outdoors]
+bus          = ambience
+loudness     = -22, 7
+min_distance = 10, 30
+max_distance = 150, 500
+size         = 0.25, 8
+priority     = 0.7
+spread       = 6
+
+[rule_underground]
+bus          = ambience
+loudness     = -16, 5
+min_distance = 5, 30
+max_distance = 60, 400
+size         = 0.25, 8
+priority     = 0.7
+spread       = 4
+
+[rule_thunder]
+bus          = ambience
+loudness     = -8, 5
+min_distance = 100, 250
+max_distance = 900, 1500
+size         = 0.25, 60
+falloff      = 0.5
+priority     = 1.2
+spread       = 100
+
+[rule_storm]
+bus          = ambience
+loudness     = -13, 5
+min_distance = 30, 250
+max_distance = 400, 1500
+size         = 0.25, 60
+falloff      = 0.5
+spread       = 100
+
+[rule_wind]
+bus          = ambience
+loudness     = -23, 5
+min_distance = 1, 20
+max_distance = 20, 300
+size         = 0.25, 8
+priority     = 0.7
+spread       = 6
+
+[rule_foliage]
+bus      = ambience
+loudness = -24, 5
+priority = 0.6
+
+[rule_rain]
+bus       = ambience
+loudness  = -28, 2
+occlusion = 0
+
+[rule_blowout]
+bus          = ambience
+loudness     = -10, 4
+min_distance = 30, 200
+max_distance = 300, 1500
+priority     = 2
+occlusion    = 0.5
+
+; What a blowout goes on over.
+[rule_blowout_bed]
+bus       = ambience
+loudness  = -19, 5
+priority  = 2
+occlusion = 0
+
+; Things of the world
+
+[rule_world]
+bus          = world
+loudness     = -16, 8
+min_distance = 1, 20
+max_distance = 20, 400
+size         = 0.25, 3
+spread       = 1
+
+[rule_machine]
+bus          = world
+loudness     = -17, 6
+min_distance = 1.5, 10
+max_distance = 20, 150
+size         = 0.25, 2
+spread       = 1
+
+[rule_anomaly]
+bus          = world
+loudness     = -13, 6
+min_distance = 2, 10
+max_distance = 30, 120
+size         = 0.25, 3
+priority     = 1.2
+spread       = 2
+
+[rule_anomaly_idle]
+bus          = world
+loudness     = -17, 6
+min_distance = 2, 10
+max_distance = 20, 100
+size         = 0.25, 3
+spread       = 2
+
+[rule_acid]
+bus          = world
+loudness     = -30, 4
+min_distance = 2, 5
+max_distance = 20, 40
+size         = 0.25, 3
+spread       = 1
+
+[rule_campfire_music]
+bus          = world
+loudness     = -15, 4
+min_distance = 1.5, 3
+max_distance = 24, 60
+spread       = 0.4
+
+[rule_vehicle]
+bus          = vehicles
+loudness     = -13, 4
+min_distance = 4, 20
+max_distance = 80, 300
+size         = 0.1, 1
+priority     = 1.2
+spread       = 1.5
+
+[rule_helicopter]
+bus          = vehicles
+loudness     = -4, 5
+min_distance = 10, 30
+max_distance = 300, 600
+size         = 0.25, 4
+priority     = 1.5
+spread       = 4
+
+; Music has its loudness from its makers, and what is far from it is brought near. What the scripts of the game play as a
+; sound is music too.
+
+[rule_score]
+bus      = score
+loudness = -15, 5
+priority = 2
+
+; Whose a sound is by its name: the line that gives the most of it.
+[names]
+characters_voice\*                              = voice
+characters_voice\*\fight\*                      = voice_fight
+characters_voice\*\fight\death*                 = voice_hurt
+characters_voice\*\fight\hit*                   = voice_hurt
+characters_voice\*\help\wounded*                = voice_hurt
+characters_voice\*\states\idle*                 = voice_idle
+characters_voice\*\states\breath*               = voice_breath
+characters_voice\*\states\sleep*                = voice_sleep
+characters_voice\*\music\*                      = campfire_music
+characters_voice\dialogs\*                      = voice_story
+characters_voice\scenario\*                     = voice_story
+characters_voice\scenario\*music_objects*       = campfire_music
+dar2_quest_record\*                             = voice_record
+dar2_quest_das\*                                = voice_record
+das_record\*                                    = voice_record
+dar2_metro\*                                    = voice_record
+ambient\megaphones\*                            = voice_story
+ambient\special\*_radio_*                       = radio
+
+radio\*                                         = radio
+music\radio\*                                   = radio
+radio\dar2_guitar\*                             = campfire_music
+radio\dar2_harmonica\*                          = campfire_music
+music\guitar_*                                  = campfire_music
+music\harmonica_*                               = campfire_music
+music\*                                         = score
+soundtrack\*                                    = score
+video\*                                         = score
+
+monsters\*                                      = creature
+monsters\giant\*                                = creature_giant
+monsters\*\eat*                                 = creature_quiet
+monsters\*_eat*                                 = creature_quiet
+monsters\*chew*                                 = creature_quiet
+monsters\*hidden*                               = creature_quiet
+monsters\*steal*                                = creature_quiet
+monsters\*tunnel*                               = creature_quiet
+monsters\*step*                                 = creature_step
+monsters\controller\*presence*                  = creature_psi
+monsters\controller\*final_hit*                 = creature_psi
+monsters\controller\*first_hit*                 = creature_psi
+monsters\controller\*psy_*                      = creature_psi
+monsters\controller\*tube*                      = creature_psi
+monsters\controller\*whoosh*                    = creature_psi
+monsters\human\*                                = voice
+monsters\human\combat\*                         = voice_fight
+monsters\stalker\*                              = voice
+monsters\stalker\*death*                        = voice_hurt
+monsters\stalker\hiccup\*                       = voice_idle
+monsters\stalker\humming\*                      = voice_idle
+monsters\stalker\*wound*                        = voice_hurt
+
+material\*                                      = collision
+material\actor\*                                = step_player
+material\human\*                                = step
+material\actor\*water*                          = splash
+material\actor\*bushes*                         = splash
+material\human\*water*                          = splash
+material\human\*bushes*                         = splash
+material\hoof\*                                 = step
+material\monsters\*                             = creature_step
+material\monsters\giant*                        = giant_step
+material\monsters\tushkano*                     = small_step
+material\medium\*paw*                           = creature_step
+material\monsters\*add_impact*                  = creature_body
+material\bullet\*                               = impact
+material\knife\*                                = impact
+wepl\hit_effect\*                               = impact
+dead_air_x64\ricochet\*                         = whine
+weapons\whine*                                  = whine
+dead_air_x64\shells\*                           = shell
+dead_air_x64\ice\*                              = ice
+dead_air_x64\*_rustle                           = foliage
+
+weapons\*                                       = handling
+weapons\*shot*                                  = shot
+weapons\*shoot*                                 = shot
+weapons\*_fire*                                 = shot
+weapons\*_test*                                 = shot
+weapons\*_alt*                                  = shot
+weapons\m60\m60_5                               = shot
+weapons\m60\m60_6                               = shot
+weapons\thompson\thompson_2                     = shot
+weapons\thompson\thompson_3                     = shot
+weapons\357\swm_*                               = shot
+weapons\*sil*                                   = shot_suppressed
+weapons\*suppressed*                            = shot_suppressed
+weapons\*shot_sil*                              = shot_suppressed
+weapons\*shoot_sil*                             = shot_suppressed
+weapons\*sil_shot*                              = shot_suppressed
+weapons\*fire_mode*                             = handling
+weapons\dynamo_hand\*                           = handling
+weapons\9a91\9a91_shoot3                        = shot_thin
+weapons\g36c\g36c_shoot                         = shot_thin
+weapons\mp5\mp5_m2_shot                         = shot_thin
+weapons\n_mp5_shot                              = shot_thin
+weapons\scar\scar_shoot2                        = shot_thin
+weapons\sig550\sig550_shoot                     = shot_thin
+weapons\sig550\sig550_shot_sniper               = shot_thin
+weapons\vihr\vihr_shoot                         = shot_thin
+weapons\*grenshoot*                             = launch
+weapons\*rocket_shoot*                          = launch
+weapons\*grenade_launch                         = launch
+weapons\*reload*                                = reload
+weapons\*grenload*                              = reload
+weapons\*pump*                                  = reload
+weapons\*open*                                  = reload
+weapons\*cloth*                                 = holster
+weapons\*close*                                 = reload
+weapons\*add_*                                  = reload
+weapons\*empty*                                 = click
+weapons\gen_empty                               = click
+weapons\*trigger*                               = click
+weapons\*draw*                                  = draw
+weapons\*deploy*                                = draw
+weapons\*holster*                               = holster
+weapons\*explo*                                 = explosion
+weapons\explo\*                                 = explosion
+weapons\mine_*                                  = explosion
+weapons\mine_on                                 = hiss
+weapons\explo\smoke_01                          = hiss
+weapons\explo\smoke_02                          = hiss
+weapons\explo\smoke_03                          = hiss
+weapons\explo\smoke_04                          = hiss
+weapons\grenade1                                = explosion
+weapons\grenade_gd05                            = explosion
+weapons\rocket_fly*                             = rocket
+weapons\rpg7\rocket_*                           = rocket
+weapons\foto\fotik                              = item
+weapons\foto\fotik_zoom                         = item
+weapons\knife*                                  = blade
+darius\grenades\*                               = explosion
+darius\grenades\missile_fly*                    = rocket
+darius\grenades\grenade_launch*                 = launch
+
+actor\*                                         = pain
+actor\breath*                                   = breath
+actor\gas_*                                     = breath
+actor\run_*                                     = breath
+actor\*gasmask*                                 = wear
+actor\*equip*                                   = wear
+actor\*sleep*                                   = breath
+affects\*                                       = inner
+heart\*                                         = inner
+detectors\*                                     = detector
+device\*                                        = machine
+device\pda\*                                    = interface
+device\flashlight*                              = handling
+device\gaslight*                                = handling
+device\glowstick*                               = handling
+interface\*                                     = interface
+interface\inv_*                                 = use
+interface\item_usage\*                          = use
+items\*                                         = item
+
+ambient\*                                       = ambience
+ambient\background\*                            = bed
+ambient\*\rain*                                 = rain
+ambient\blowout\*                               = blowout
+ambient\blowout_*                               = blowout
+ambient\blowout\blowout_amb*                    = blowout_bed
+ambient\blowout\blowout_bkgrnd*                 = blowout_bed
+ambient\blowout\blowout_outro*                  = blowout_bed
+ambient\blowout\blowout_wind*                   = blowout_bed
+ambient\outdoors\*                              = outdoors
+ambient\rnd_outdoor*                            = outdoors
+ambient\rnd_outdoor\ambient_night_5             = faint
+ambient\rnd_outdoor\rnd_shooting_*              = faint
+ambient\lar_ambients\lar_war\ambient_gunfire_13 = faint
+ambient\tuman\fog_ambient_gunfire_*             = faint
+ambient\ugrnd\ugrnd_drip_*                      = faint
+ambient\bar\frying_*                            = murmur
+ambient\pc_*                                    = murmur
+ambient\new_flies*                              = murmur
+nature\new_flies*                               = murmur
+ambient\*lamp_*                                 = murmur
+ambient\fire2_extinguished                      = murmur
+ambient\tuman\*                                 = outdoors
+ambient\lar_nature\*                            = outdoors
+ambient\ugrnd\*                                 = underground
+ambient\underground\*                           = underground
+ambient\x16\*                                   = underground
+ambient\x18\*                                   = underground
+ambient\rain*                                   = rain
+ambient\*wind*                                  = wind
+ambient\transformer*                            = machine
+ambient\cooling*                                = machine
+nature\*                                        = outdoors
+nature\*wind*                                   = wind
+nature\*thunder*                                = thunder
+nature\*storm_*                                 = storm
+nature\thunder_new_3                            = storm
+nature\pre_storm_new_1                          = wind
+
+anomaly\*                                       = anomaly
+anomaly\*idle*                                  = anomaly_idle
+anomaly\acid*                                   = acid
+anomaly\psy_voices*                             = creature_psi
+car\*                                           = vehicle
+vehicles\*                                      = vehicle
+vehicles\helicopter\*                           = helicopter
+dar2\*                                          = world
+
+; By the type it plays with, for what no line above names: the one that says the most of it.
+[types]
+weapon                  = handling
+weapon_shooting         = shot
+weapon_recharging       = reload
+weapon_empty_clicking   = click
+weapon_bullet_hit       = impact
+item                    = item
+monster                 = creature
+monster_talking         = voice
+monster_step            = creature_step
+anomaly                 = anomaly
+world_object_exploding  = explosion
+world_object_colliding  = collision
+world_object_breaking   = collision
+world_ambient           = ambience
+
+; What neither its name nor its type tells of.
+[otherwise]
+* = world
+
+; Seconds at the beginning and at the end of a recording that are no part of it: a burst left there by whoever cut it.
+; (One of full scale beside silence is found without a line here.)
+[cuts]
+characters_voice\*\reactions\s_story\belief_1    = 0.0051, 0
+characters_voice\*\states\s_story\story2_part_4  = 0.0015, 0
+ambient\lar_ambients\metro_horror\walkie_talkie_m9 = 0, 0.003
+ambient\lar_nature\metro_horror\walkie_talkie_m9 = 0, 0.003
+ambient\outdoors\dist_wind_3                    = 0, 0.001
+ambient\blowout\blowout_ambient_rumble_02       = 0, 0.003
+vehicles\helicopter\damage_4                    = 0, 0.0022
+vehicles\helicopter\see_enemy_6                 = 0, 0.0022
+weapons\k98\kar98k_reload_end                   = 0, 0.0022
+weapons\rpg7\rpg7_draw                          = 0, 0.0015
+
+; What is played for a recording the game names and does not have. A star at the end of both is the same.
+[instead]
+weapons\$no_sound                               = $no_sound
+weapons\explo\rgd5_explosion_01                 = weapons\explo\rgd5_01
+weapons\explo\rgd5_explosion_02                 = weapons\explo\rgd5_02
+weapons\explo\rgd5_explosion_03                 = weapons\explo\rgd5_03
+weapons\m92\beretta_shot_sil                    = weapons\beretta\beretta_shot_sil
+weapons\silencers\silencer_9x19                 = weapons\generic\pistol_silencer_shot
+weapons\toz34_shoot_both                        = weapons\toz34\toz34_shoot_both
+mutant_sounds\*                                 = $no_sound
+anomaly2\teleport_out_00                        = anomaly\teleport_work_1
+monsters\bdog_growl_*                           = monsters\dog\bdog_growl_*
+monsters\poltergeist\voice_*                    = monsters\poltergeist\distant\dist_*
+monsters\human\combat\ukr\attack\ukr1_attack*   = monsters\human\combat\ukr\ukr1_attack*
+monsters\human\combat\ukr\alarm\ukr1_*          = monsters\human\combat\ukr\ukr1_*
+monsters\human\combat\ukr\backup\ukr1_otstup*   = monsters\human\combat\ukr\ukr1_otstup*
+monsters\human\combat\ukr\detour\ukr1_detour*   = monsters\human\combat\ukr\ukr1_talk*
+monsters\human\combat\ukr\search\ukr1_finding*  = monsters\human\combat\ukr\ukr1_finding*
+monsters\stalker\copy\default\surrender\em1_surrender* = monsters\stalker\surrender\em1_surrender*

@@ -166,6 +166,14 @@ void CEnvironment::Publish()
     env::publish();
 }
 
+void CEnvironment::ForgetWorld()
+{
+    water.Reset();
+    openness.Reset();
+    da_snow_field_reset();
+    Publish();
+}
+
 void CEnvironment::OnFrame()
 {
     if (!g_pWorld)

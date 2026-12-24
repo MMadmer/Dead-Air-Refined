@@ -155,13 +155,6 @@ bool CCar::net_Spawn(CSE_Abstract* DC)
     return (CScriptEntity::net_Spawn(DC) && R);
 }
 
-void CCar::ActorObstacleCallback(bool& do_collide, SPHContact& contact)
-{
-    if (contact.own.material->Flags.test(SGameMtl::flActorObstacle) ||
-        contact.other.material->Flags.test(SGameMtl::flActorObstacle))
-        do_collide = true;
-}
-
 void CCar::SpawnInitPhysics(CSE_Abstract* D)
 {
     CSE_PHSkeleton* so = smart_cast<CSE_PHSkeleton*>(D);
@@ -173,7 +166,6 @@ void CCar::SpawnInitPhysics(CSE_Abstract* D)
     K->CalculateBones(TRUE);
     Init(); // inits m_driving_wheels,m_steering_wheels,m_breaking_wheels values using recieved in ParceDefinitions &
     // from bone_map
-    // PPhysicsShell()->add_ObjectContactCallback(ActorObstacleCallback);
     SetDefaultNetState(so);
     CPHUpdateObject::Activate();
 }
@@ -593,8 +585,6 @@ void CCar::CreateSkeleton(CSE_Abstract* po)
     phys_shell_verify_object_model(*this);
 
     m_pPhysicsShell = P_build_Shell(this, false, &bone_map);
-    if (!bone_map.empty())
-        m_pPhysicsShell->SetPrefereExactIntegration();
 
     ApplySpawnIniToPhysicShell(&po->spawn_ini(), m_pPhysicsShell, false);
     ApplySpawnIniToPhysicShell(pK->LL_UserData(), m_pPhysicsShell, false);

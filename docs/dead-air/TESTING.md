@@ -20,7 +20,8 @@ A check is a section of `tools/check/checks.ini`: what is true when it passes, t
 is given and the files it depends on. The runner
 
 - skips a quick check that passed on the very same files, and says of which commit;
-- names a check this machine cannot run with the reason, and does not call that a failure;
+- names a check this machine cannot run with the reason, and does not call that a failure. A check that found nothing to look at
+  ends with the exit code 77 and is named the same way: only what was looked at is a pass;
 - ends a check past its limit together with everything it started;
 - runs the checks beside each other, and those that need the machine for themselves one after another at the end. A check that starts
   the game takes the stand's lock (`tools/qa/stand/StandLocks.ps1`), so two sessions never meet on the graphics card;
@@ -124,6 +125,10 @@ The game runs on a desktop of its own (`tools/qa/Start-HiddenDesktopProcess.ps1`
 | Sanitizer | every night | the suites and the fuzzers under AddressSanitizer |
 | Debug | every week | the suites with every assertion of the engine |
 | Release | a tag, or by hand | the game in Release without a profile, and the suites again. Nothing is published |
+
+A runner builds from a clone, and a clone takes the submodules from the servers: a pinned revision that is on no server, or a file
+left in `patches/`, stops every job that builds. The check `submodules` (DEPENDENCIES.md) names both. Until it passes and one run of
+the workflow has passed after it, the runners prove nothing.
 
 A rule of the branch `main` on GitHub that asks for the first three makes them binding. No runner has the game: what reads one is
 skipped there and proven on the author's machine. What a runner says is had here by the same line of the workflow, before anything

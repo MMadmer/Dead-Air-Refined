@@ -69,19 +69,25 @@ public:
     explicit Labels(FrontContext* owner) : m_owner(owner) {}
     void BeginEvent(const char* name) override
     {
-        if (Wanted())
+        if (Wanted(m_open++))
             m_owner->m_stream->Run([name](Context& c) { c.PushLabel(name); });
     }
     void EndEvent() override
     {
-        if (Wanted())
+        if (m_open && Wanted(--m_open))
             m_owner->m_stream->Run([](Context& c) { c.PopLabel(); });
     }
 
 private:
-    // Labels for capture tools, the scopes of -vkstats and the marks of a hanging card's account; nothing else reads them.
-    bool Wanted() const { return m_owner->m_device->labels || m_owner->m_device->stats || m_owner->m_device->trail.On(); }
+    // Labels for capture tools and the scopes of -vkstats are of every scope, the marks for a hanging card's account of
+    // the outer ones; nothing else reads them.
+    bool Wanted(const u32 depth) const
+    {
+        const Device& device = *m_owner->m_device;
+        return device.labels || device.stats || (device.trail.On() && depth < xraccount::ScopeTrail::kMarkedDepth);
+    }
     FrontContext* m_owner;
+    u32 m_open = 0;
 };
 
 // ---- lifetime -----------------------------------------------------------------------------------

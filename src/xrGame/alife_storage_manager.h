@@ -39,8 +39,8 @@ private:
 
     // Takes the oldest of the saves asked for, if there is one; false when that failed.
     bool take_requested_save();
-    bool take_save(LPCSTR save_name, bool update_name, bool show_status);
-    bool capture_world(AsyncSaveJob& job);
+    bool take_save(LPCSTR save_name, bool update_name, bool show_status, const CTimer& capture);
+    bool capture_world(AsyncSaveJob& job, const CTimer& capture);
     void load(void* buffer, const u32& buffer_size, LPCSTR file_name, u64 save_id,
         bool custom_present, std::span<const u8> custom_data,
         bool custom_backup_present, std::span<const u8> custom_backup_data);

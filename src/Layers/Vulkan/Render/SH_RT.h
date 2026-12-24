@@ -39,7 +39,7 @@ public:
 
     CRT() = default;
     ~CRT();
-    void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {},
+    void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num = 1, Flags32 flags = {},
         const TargetPlace& place = {});
     void destroy();
     void reset_begin();
@@ -66,7 +66,6 @@ public:
     u32 dwWidth{};
     u32 dwHeight{};
     gvk::LegacyFormat fmt{};
-    u32 sampleCount{};
     u32 n_slices{};
 
     u64 _order{};
@@ -74,11 +73,7 @@ public:
 
 struct resptrcode_crt : public resptr_base<CRT>
 {
-    void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount = 1, Flags32 flags = {})
-    {
-        create(Name, w, h, f, SampleCount, 1, flags);
-    }
-    void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount, u32 slices_num, Flags32 flags);
+    void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num = 1, Flags32 flags = {});
     // A target of a part of the frame, in the memory such targets share; none where the renderer has no use for it.
     void create(const FrameMemory& memory, FrameTarget target);
     void destroy() { _set(nullptr); }

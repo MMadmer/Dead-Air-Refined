@@ -5,7 +5,8 @@
 // The lamps of one shadow atlas batch in the air (da_froxel.h; docs/dead-air/VOLUMETRIC_LIGHT.md, section 4), while their
 // maps are in the atlas: what each lights a froxel with - its reach, cone, projector or torch beam and shadow -, times the
 // lamp's own strength in the air, into the lamps' volume. The volumes' records are read (da_light_volumes.h). A group first
-// takes the lamps that reach the sphere about its froxels.
+// takes the records that reach the sphere about its froxels, a bit each: none is left out however many there are, and
+// their light is summed in their order.
 
 #include "common.h"
 #define DA_FROXEL_NO_SAMPLE
@@ -24,9 +25,8 @@ uniform float4 da_froxel_batch;	// x: the batch's first record, y: its records, 
 uniform float4 da_froxel_box;	// xyz: the first froxel of the box the batch's lamps reach, a group's corner
 
 #define DA_AIR_GROUP		4u
-#define DA_AIR_GROUP_LAMPS	48u
-groupshared uint gs_count;
-groupshared uint gs_lamps[DA_AIR_GROUP_LAMPS];
+#define DA_AIR_WORDS		64u		// the bits of a frame's records (da_light_volumes.cpp kMaxLights), a word a thread
+groupshared uint gs_lamps[DA_AIR_WORDS];
 
 // Whether a lamp may light a point of the sphere.
 bool da_air_touches(uint a, float3 centre, float radius)
@@ -39,7 +39,18 @@ bool da_air_touches(uint a, float3 centre, float radius)
 	const float reach = rsqrt(air.y) + radius;
 	[branch] if (d2 >= reach * reach)
 		return false;
-	[branch] if ((DA_LOAD4(da_lv_lights, a + 48u).x & 15u) != DA_LV_SPOT)
+	const uint info = DA_LOAD4(da_lv_lights, a + 48u).x;
+	[branch] if ((info & 15u) == DA_LV_FACE)
+	{
+		// The four planes about a cube face stand at 45 degrees to its axis.
+		const uint face = info >> 4, axis = face >> 1;
+		const float3 w = float3(dot(d, da_lv_axes[0].xyz), dot(d, da_lv_axes[1].xyz), dot(d, da_lv_axes[2].xyz));
+		const float3 b = abs(w);
+		const float ahead = (face & 1u) != 0u ? -w[axis] : w[axis];
+		const float across = axis == 0u ? max(b.y, b.z) : axis == 1u ? max(b.x, b.z) : max(b.x, b.y);
+		return across - ahead <= radius * 1.4142136f;
+	}
+	[branch] if ((info & 15u) != DA_LV_SPOT)
 		return true;
 	const float4 dir = asfloat(DA_LOAD4(da_lv_lights, a + 32u));
 	const float along = dot(d, dir.xyz);
@@ -93,8 +104,7 @@ float3 da_air_lamp(uint a, float3 v, float2 slice, float u)
 void main(uint3 group : SV_GroupID, uint3 local : SV_GroupThreadID, uint index : SV_GroupIndex)
 {
 	const uint3 corner = uint3(da_froxel_box.xyz) + group * DA_AIR_GROUP;
-	[branch] if (index == 0u)
-		gs_count = 0u;
+	gs_lamps[index] = 0u;
 	GroupMemoryBarrierWithGroupSync();
 
 	const float2 uv0 = float2(corner.xy) / da_froxel_grid.xy, uv1 = float2(corner.xy + DA_AIR_GROUP) / da_froxel_grid.xy;
@@ -110,20 +120,13 @@ void main(uint3 group : SV_GroupID, uint3 local : SV_GroupThreadID, uint index :
 	const uint first = uint(da_froxel_batch.x), count = uint(da_froxel_batch.y);
 	[loop] for (uint i = index; i < count; i += DA_AIR_GROUP * DA_AIR_GROUP * DA_AIR_GROUP)
 	{
-		const uint a = (first + i) * DA_LV_STRIDE;
-		[branch] if (da_air_touches(a, centre, sqrt(radius2)))
-		{
-			uint slot;
-			InterlockedAdd(gs_count, 1u, slot);
-			[branch] if (slot < DA_AIR_GROUP_LAMPS)
-				gs_lamps[slot] = a;
-		}
+		[branch] if (da_air_touches((first + i) * DA_LV_STRIDE, centre, sqrt(radius2)))
+			InterlockedOr(gs_lamps[i >> 5], 1u << (i & 31u));
 	}
 	GroupMemoryBarrierWithGroupSync();
 
 	const uint3 id = corner + local;
-	const uint lamps = min(gs_count, DA_AIR_GROUP_LAMPS);
-	[branch] if (lamps == 0u || any(id >= uint3(da_froxel_grid.xyz)))
+	[branch] if (any(id >= uint3(da_froxel_grid.xyz)))
 		return;
 	const uint2 pixel = id.xy + id.z * uint2(5u, 3u);
 	const uint frame = uint(da_froxel_batch.z);
@@ -132,8 +135,11 @@ void main(uint3 group : SV_GroupID, uint3 local : SV_GroupThreadID, uint index :
 	const float3 v = da_froxel_view(uv, 1.0f);
 	const float2 slice = float2(da_froxel_depth(float(id.z)), da_froxel_depth(float(id.z + 1u)));
 	float3 sum = 0.0f;
-	[loop] for (uint n = 0u; n < lamps; ++n)
-		sum += da_air_lamp(gs_lamps[n], v, slice, u);
+	[loop] for (uint n = 0u; n < (count + 31u) >> 5; ++n)
+	{
+		[loop] for (uint bits = gs_lamps[n]; bits != 0u; bits &= bits - 1u)
+			sum += da_air_lamp((first + (n << 5) + firstbitlow(bits)) * DA_LV_STRIDE, v, slice, u);
+	}
 	[branch] if (any(sum > 0.0f))
 	{
 		const float4 air = u_froxel_lamps[id];

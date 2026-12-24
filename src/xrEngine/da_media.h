@@ -4,9 +4,9 @@
 #pragma once
 
 // Textures that move by themselves. Besides the engine's own Theora video (.ogm), AVI and frame sequence
-// (.seq), a texture name can stand for an animated GIF or a video Media Foundation plays (MP4, WebM, WMV):
+// (.seq), a texture name can stand for an animated GIF or a video the system decodes (MP4, WebM, WMV):
 // the renderer's texture loader asks da_media_resolve which file a name means and, for a GIF or a video,
-// uploads the frame a CDaMediaSource hands it. Both loop and are silent.
+// uploads the frame a CDaMediaSource hands it. Both loop and are silent; what is heard is a film.
 
 enum class DaMediaKind
 {
@@ -50,6 +50,10 @@ public:
     // A GIF or a video of the file system's path `fn`; nullptr when it cannot be played (said in the
     // log).
     static CDaMediaSource* Open(DaMediaKind kind, pcstr fn);
+    // A video with its sound: the engine's mixer plays it on the bus of the music, the picture goes by it, and it fades
+    // out in a quarter of a second once the film is deleted. Nothing is waited for: Width() is 0 until the Update that
+    // brings the first picture, and stays so when the video cannot be played (said in the log).
+    static CDaMediaSource* OpenFilm(pcstr fn, bool silent);
 
     u32 Width() const { return m_width; }
     u32 Height() const { return m_height; }
@@ -67,11 +71,6 @@ protected:
     const u8* m_pixels{};
     bool m_started{};
 };
-
-// A read-only COM stream over a file of the file system, an archive's included: Media Foundation reads a video
-// through it. The stream owns the file; the last reference closes it.
-struct IStream;
-IStream* da_media_open_stream(pcstr fn);
 
 // What the interface's own shaders know besides their textures (a menu's or the loading screen's
 // background drawn by a mod's shader): the renderer gives these to the constants of the same names of

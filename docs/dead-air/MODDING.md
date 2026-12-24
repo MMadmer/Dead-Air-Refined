@@ -158,10 +158,11 @@ states `level-cuts` and `ai-edits` in its version resources' `EngineAbilities`;
 an older game ignores both files and loads the level uncut.
 
 `levels/<level>/overlay.things` (text) puts sounds, particle effects, lights,
-environment modifiers, glows, fog volumes, sound environments and trodden snow of the
-module on a level beside the level's own - blocks of `[sound:<name>]`, `[particles:<name>]`,
+environment modifiers, glows, fog volumes, sound environments, trodden snow, ways over a gap,
+models and cameras of the module on a level beside the level's own - blocks of `[sound:<name>]`, `[particles:<name>]`,
 `[light:<name>]`, `[env:<name>]`, `[glow:<name>]`, `[fog:<name>]`,
-`[sound_env:<name>]` and `[trodden:<name>]` with `key = value` lines (`XMS_ARCHITECTURE.md`, 8.5). Nothing
+`[sound_env:<name>]`, `[trodden:<name>]`, `[link:<name>]`, `[model:<name>]` and
+`[camera:<name>]` with `key = value` lines (`XMS_ARCHITECTURE.md`, 8.5). Nothing
 of the level is replaced, and no save holds them: they are made as the level loads.
 A level of the module's own uses the same file for its glows, its sound
 environments and its spot lights. A game that does this states `level-things`; an
@@ -169,7 +170,7 @@ older game ignores the file.
 
 **Ways over a gap.** The AI map joins a node to its neighbours alone. `[link:<name>]` in
 `overlay.things` joins two places it does not - `position` and `to`, both within a metre of the
-floor; `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
+floor (but those of a `takeoff`, below); `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
 walking it is worth (left out: its length); `both = true` for the way back:
 
 ```
@@ -187,6 +188,24 @@ of the game's through a patch. The creature walks to the near end, is led over -
 a drop are thrown, a ladder and a `climb` go up the wall and over its edge, a door and a
 `takeoff` go straight - and walks on from the far end; its animation stays the one of its
 walk or run. A game that does this states `level-links`.
+
+A `takeoff` may lead into the air: its ends need no floor under them, and who walks passes it by.
+With `both = true` it is a **perch**: `position` is where a bird sits - a roof's ridge, a wire, a
+branch -, `to` the free place in the air it comes down from and leaves to, two or three metres
+off and somewhat higher:
+
+```
+[link:crow_on_the_pole]
+position = 31.2, 9.45, -12.0
+to       = 33.0, 11.5, -10.5
+kind     = takeoff
+both     = true
+```
+
+A crow sits there when its model has the motion `sit_idle` (or `norm_sit_idle`, or several,
+`sit_idle_0`...); the crows of the game have none and fly as they did. It looks for a free perch
+within `perch_range` metres of the player (60), stays for half a minute and more, and flies off
+when he comes nearer than `perch_startle_distance` (12). A perch holds one at a time.
 
 The `.ogf` must be baked in **world space** (the authoring tool's OGF export does that)
 and static — skeletons and dynamics are rejected with a log line. Every module
@@ -1330,14 +1349,24 @@ piece's own texture (`<name>@piece<n>`) is described as its texture is.
 | Key | Takes | Means |
 |---|---|---|
 | `min_distance`, `max_distance` | metres | where it starts to fade and where it is gone |
-| `volume` | number, `1` | its base volume |
+| `volume` | number, `1` | how loud it is, on top of what its rule makes of the recording |
 | `ai_distance` | metres | how far the AI hears it |
 | `type` | a word or a list of words, ORed | the game's sound type: `weapon_shooting`, `item_picking_up`, `monster_step`, `world_ambient`, `anomaly_idle`, ... - the names of `src/xrSound/SoundTypes.h` without `SOUND_TYPE_`, in lower case; the parts (`weapon`, `shooting`, ...) as well; `no_sound` is none |
 | `copyrighted` | boolean, `false` | it is not played while the [streamer mode](#streamer-mode) is on |
 | `streamer` | a sound name | what plays in its place then: a sound that exists and is not copyrighted itself; left out, nothing does |
-| `bus` | a bus of the mix: `voices`, `radio`, `interface`, `weapons`, `body`, `inner`, `creatures`, `surfaces`, `ambience`, `score`, `vehicles`, `world` | which volume of the player it follows and what it steps back for (SOUND.md, *The mix*); left out, its name and type tell |
+| `rule` | a rule of `configs\dead_air_x64_sound_rules.ltx`: `voice`, `shot`, `reload`, `creature`, `step`, `machine`, `ambience`, `interface`, ... | what kind of a sound it is: how loud, from how far, how wide, on which bus (SOUND.md, *The rules*); left out, its use, name and type tell |
+| `bus` | a bus of the mix: `voices`, `radio`, `interface`, `weapons`, `body`, `inner`, `creatures`, `surfaces`, `ambience`, `score`, `vehicles`, `world` | which volume of the player it follows and what it steps back for (SOUND.md, *The mix*); left out, its rule tells |
 
-`copyrighted`, `streamer` and `bus` are keys added within version 1: a description that has them is still
+**Every sound follows the rule of its kind**, described or not: a shot is as loud as a shot and heard as far, a voice as a
+voice. A plain `.ogg` of a mod needs nothing for it - what it is used for, its name (`weapons\...`, `monsters\...`,
+`characters_voice\...`) and its type tell the kind. A sound that is meant to be another kind says `rule`; one that is meant
+to be louder or quieter than its kind says `volume`, and the distances it says are taken as they are. A `volume` or a
+distance that only repeats what the `.ogg` says of itself - an imported file described in full - is no such word: the rule
+holds it like that of a plain `.ogg`. Where whoever built the module wrote the description's values into the file, the
+Vorbis comment `RECORDED=<min_distance> <max_distance> <volume>` says what stood there before, and an empty `RECORDED=`
+that nothing did.
+
+`copyrighted`, `streamer`, `rule` and `bus` are keys added within version 1: a description that has them is still
 `snd = 1`, and an older game passes them by.
 
 #### A sound event
@@ -1401,7 +1430,7 @@ config, model or script: it ships an event under the name the thing has.
 | The thing | Where its loop is named | Numbers | Moments |
 |---|---|---|---|
 | A car | `snd_name` of `[car_sound]` in the model's user data | `rpm` in turns a minute; `load` 0..1, what the engine gives of what it could at these turns; `speed` in m/s; `slip` in m/s, how much faster or slower the driving wheels roll than the car goes; `gear`, 0 is the reverse | `start`, `stop`, `gear`; one the event lacks is the recording the user data names (`engine_start`, `engine_stop`, `transmission_switch`) |
-| A helicopter | `engine_sound` of the spawned object | `speed` and `climb` in m/s, `load` 0..1, the share of its greatest acceleration | - |
+| A helicopter | `engine_sound` of the spawned object | `speed` and `climb` in m/s, `load` 0..1, the share of its greatest acceleration over the last moments | - |
 | A rocket, a grenade in flight | `snd_fly_sound` of its section | `speed` in m/s, `load` 1 while its engine burns, else 0 | - |
 | Anything else | a script: `xms.sound_event` (below) | those the event names | those the event names |
 
@@ -2024,6 +2053,17 @@ The renderer runs the `shaders\r3` files with one extra define, `SMAP_ARRAY`: th
 sun's shadow map is a `Texture2DArray`, so a shader that samples `s_smap` goes through `SMAP_TC(uv)`
 from `shadow.h` instead of a bare `float2`.
 
+- **Always defined**, for shaders that ask: `SM_5`, `FP16_FILTER`, `FP16_BLEND`, `USE_HWSMAP`, `USE_HWSMAP_PCF`,
+  `USE_BRANCHING`, `USE_VTF`, `SAD4_SUPPORTED`, `GBUFFER_OPTIMIZATION`, `USE_GTAO`, `SSAO_QUALITY` 3. **Never defined**, as what
+  they stood for is gone: `USE_MSAA` with its kin, `USE_HBAO`, `HDAO`, `USE_SSAO_BLUR`, `SM_4_1`, `USE_TSHADOWS`, `DOUBLE_PRECISION`,
+  `EXTENDED_DOUBLES`. A shader takes its branch without them.
+- **Ambient occlusion.** The engine makes it before the combine, ray traced or GTAO by the player's settings, and
+  `combine_1.ps` reads the finished one: `Texture2D<float> s_occ`, `s_occ.Load(int3(pixel, 0))`, 1 where nothing is
+  occluded. A `combine_1.ps` made from the original's (`#include "ssao.ps"`, `calc_ssao`) still computes that shader's own,
+  whatever the settings say; with `s_occ` in its place it takes the player's choice and costs one read.
+- **The scene has one target.** The second output of `tonemap()`, `high`, was the original's bright pass. A shader may go on
+  writing it to `SV_Target1`; nothing is bound there. The bloom and the exposure read the scene itself.
+
 ### The compiler: DXC to SPIR-V
 
 Every engine shader, a loose override of a mod included, is compiled by Microsoft's DXC into SPIR-V
@@ -2271,7 +2311,8 @@ a config or a material pair names textures, `effects\wallmark` draws them. Of a 
 renderer takes the first texture and the blend: a mod that gives `effects_wallmark.s` another blend
 has it, a pixel shader of its own in it is not run. The marks lie on what is drawn, so a mark needs
 no bias; a model shader of a mod's own (`.s`) takes a body's marks when it states the stencil
-reference 3, as the game's do.
+reference 3, as the game's do. A blended surface - a shader sorted into the forward pass, as glass is -
+takes its marks as flat pictures over what is seen through it, without the normal and the gloss below.
 
 After the albedo each picture is drawn again into the G-buffer's normal and gloss
 (`da_decal_surface.ps`), after DOOM Eternal's decals with normal and gloss. No mark has a normal map,
@@ -2409,7 +2450,10 @@ An emitter with a mistake is left out, and the log names it. A phase shorter tha
 - **A phase is as long as its section says at any frame rate**, and what is timed inside it happens in every cycle.
 - **Particles that last are there while they can be seen**: past `r__particle_dist` (a fifth further, as for a fire) they
   are let go of and begun again when the player comes back.
-- **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled.
+- **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled. What it was
+  told last holds: no phase that ends meanwhile brings it back.
+- **`disabled_particles` and `disabled_sound` are its going out**: played once at that moment, not over what is out already
+  and not after a load.
 
 ## Artefacts and detectors: what their sections say
 
@@ -2437,7 +2481,7 @@ is not activated.
 | `light_enabled` | it is a lamp too; the `light_*` keys that describe it are needed then |
 | `light_enable_from_idle`, `light_disable_from_idle` | the lamp is lit once the item is up and goes out as it begins to go down (`true`, as for every lamp without the keys), or burns through both motions (`false`) |
 | `light_hud_only` | the lamp does not burn while the item lies on the ground |
-| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. Without the key it is so for `device_flashlight` and the sections that begin with `device_glowstick` |
+| `light_by_torch` | while the torch its owner wears burns, the lamp stays dark and the torch shines in its place, as scripts dress it. The game's flashlight and glowsticks have the key from `configs\dead_air_x64_lamps.ltx`, and so has every section that inherits one of them |
 | `particles`, `particles_bone`, `particles_enabled`, `hud_particles_enabled` | particles at a bone of its model on the ground and at the first fire point of its model in the hands |
 
 A detector answers for artefacts that lie about, not for those somebody carries.
@@ -2496,7 +2540,9 @@ What follows from it:
   At the distance `d` from it a thing in the open takes `r*r / (2*d*d + r*r)` of them - all in the middle, a third at
   `blast_r` - by the side it shows to the blast. What stands between lets `1 - k_shoot` (fShootFactor) of its material
   through. A creature is looked at in its largest bones, any other thing in points of its box, and the mean is what it takes.
-  `[explosion_marks]` is one section for all that explodes.
+  `[explosion_marks]` is one section for all that explodes: within `dist` of it a blast scorches up to `max_count` places
+  of the level and every thing it sees - a door, a crate, a car - once, creatures aside.
+- Blood (`[bloody_marks]`) lies on the level and on things whose material takes it (flBloodmark), never on creatures.
 
 ## Colour grade and foliage saturation
 
@@ -2847,7 +2893,10 @@ discharges stay in the cloud, anywhere in the sky, and live 0.6-1.8 s with two t
 - **On the world** a discharge is a light beside the sun: a channel lights from its own side, with the shadows of
   what stands within 80 m of the camera, and the clouds it lights add a share from their half of the sky. The sun
   keeps its direction, its shadows and its shafts. The strength is `sun_color` of `[environment]` in
-  `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`.
+  `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`. Its shadow map is drawn once, in
+  the frame a discharge begins; the map exists from the beginning of a storm until a
+  minute after it. What that frame costs is not measured: `flash_map` of `r__gpu_log 1` and the profiler's zones of
+  `flash_render` say it.
 - **In the sky** it is local: the deck shines along a bent line a few kilometres long, falling off over some
   1.5 km of cloud, the dome in a glow sixteen degrees wide about the discharge and by a sixth of its share
   elsewhere. Whatever shows the sky shows the glow with it: the haze, the water, glossy surfaces and glass.
@@ -2966,9 +3015,14 @@ own: every explosion; an anomaly of a section with `blowout_wind`, which draws t
 to others in the air when it goes round what stands between it and the place it was sent to; with 0 it is half the width
 of its model.
 
-There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
-air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
-far as it reaches there and the local sources from an index of the ground by cells of 16 m. A source moves the
+An ambient effect with `wind_blast_strength` (`effects.ltx`) moves the air of the whole level towards
+`wind_blast_longitude` while it lasts: it rises over `wind_blast_in_time`, falls over `wind_blast_out_time`, and
+a strength of 1, the most there is, adds 6 m/s and the full gustiness. More than 1 counts as 1.
+
+There may be hundreds of sources: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
+air of a place (`EnvironmentFrame::AirAt`: things, grenades, bullets, flames and their smoke) gets the weather's wind as
+far as it reaches there and the local sources from an index of the ground by cells of 16 m. The player and the
+creatures ask for the same without what walkers and shots stir (`WindAt`), or their own steps would blow on them. A source moves the
 air on its own side of a roof: a grenade in a house blows about what is in the house. The sprites of an effect
 with a wind share (`[particle_wind]`) drift in one wind, asked a few times a second; near a source each of
 them asks for the air at its own place, and is lifted and pressed down besides. On the graphics card a compute
@@ -2990,7 +3044,11 @@ bank and more of it with the distance (from five heights of the obstacle to fift
 leaves - any passable material that is no water - is no roof: the rain falls through it. The deck of a
 bridge upwind shelters nobody at the ground. `src/tests/openness_tests.cpp` holds the maps to rays cast into the
 levels of a game (`GrizzlyTests --game <folder> openness`). The bodies, the grenades, the bullets, the particles, the
-flames, the campfires under the rain and the puddles all ask it; moving objects shelter nobody.
+flames, the campfires under the rain, the puddles and the ice (water under a roof never freezes) all ask it; moving
+objects shelter nobody. The maps are made at every loading, beside its main line; `* [openness]` in the log says how long
+that took. The snow's bake draws the same triangles by the same rules (`env/TopRaster.h`) over a grid of its own, a metre
+to the texel: it asks for the material of the topmost face, for water and for whatever stands in the snow, which nobody
+in the wind needs, and it comes out of the store of cooked data on every loading but the first.
 
 Diagnostics: `weather_list` logs every weather cycle and effect the environment loaded (the
 names `set_weather` accepts live in packed configs), `wind_dbg 1` logs the state once a second (with one watched tree's oscillator),
@@ -4240,8 +4298,8 @@ line of log and then the stack:
 slot, resolved by name once and kept; the model it was resolved against is not part of it. So the
 moment the hands model is replaced - an outfit with its own `player_hud_section`, and up to 1.6.7
 the 3D PDA with its own rig - every id anything is still holding means something else, or nothing
-at all. The ordinary rig here carries 80 motion slots (its own plus the addon OMFs
-`fill_player_hud_extra_omf` appends), the PDA's carried 44, and slot 64 is past the end of it.
+at all. The ordinary rig here carries 80 motion slots (its own plus the OMFs the game adds,
+`hands_motions`), the PDA's carried 44, and slot 64 is past the end of it.
 Since 1.6.8 the PDA plays on the outfit's own hands; an outfit swap is the case left.
 
 The guard on `LL_GetMotionDef` names the caller and refuses the read, which is the log line above.
@@ -4566,6 +4624,9 @@ a disc at the middle of the right edge, an arc running round it while the game s
 with a tick or red with a cross; `dar_save_indicator_demo <saving|done|failed>` shows it without a save) are drawn
 this way; item icons
 and portraits stay textures.
+
+A layout is read once, with the `.xmlp` patches of the modules, and shared by all the windows made of it. A file edited
+while the game runs is read after `ui_restart` in the console.
 
 **A node takes a skin** with a `shape` attribute naming a look of the theme, a `<shape>` child, or
 both (the child's attributes go over the named look):
@@ -5010,7 +5071,7 @@ the thread draws those pictures and everything that moves itself:
 | On the screen | Drawn by the thread as |
 | --- | --- |
 | a static's texture, a skin, a text | the game's picture of it, pixel for pixel |
-| a video (`.mp4`, `.webm`, `.wmv`) | a video of its own through the Media Foundation media engine, decoded on the GPU, its sound played at the music's volume and faded out as the screen goes |
+| a video (`.mp4`, `.webm`, `.wmv`) | the same file, decoded by a thread of its own; its sound goes through the engine's mixer like the music - on the player's device, at his volume of the music - and fades out as the screen goes, and the picture goes by it |
 | a GIF, a Theora video (`.ogm`) | the same file, decoded by the thread |
 | a static with `shader="..."` | the mod's own shader: the `.s` file names the pixel shader, its blend and further textures (`.dds`), and the `.ps` is compiled with the game's include files; it gets `s_base` (the static's texture, its video or GIF too) and the constants above (`xms_ui_time`, `xms_ui_rect`, `xms_ui_uv`, `xms_ui_progress`, `screen_res`, `timers`) |
 | the bar's fill, the per cent | the fill cut and tinted by the progress the way the bar does it (a whole fill: as a static of its own above), the per cent as the game draws each value |
@@ -5499,7 +5560,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `motion.<place>` = `<name>[, <gait>][, <pose>][, <number>][, fx][, optional]` | the motions of the model that begin with the name, or the one of that number; how fast it goes meanwhile: `still`, `turn`, `walk`, `run`, `steal`, `drag`, `walk_damaged`, `run_damaged`, `walk_smelling`, `walk_growl`, `run_attack` or a key `Velocity_...` of the section; in what pose: `standing` (when not said), `sitting`, `lying`, `upright`; whether a hit shakes it. Several are parted by `\|` |
 | `effects` = `<front>, <back>, <left>, <right>` | what a hit from that side plays on such a motion |
 | `action.<action>` = `<place>` | what is played for an action of the mind |
-| `replace.<damaged\|turn_left\|turn_right>.<place>` = `<place>` | what is played instead when it is hurt, or turns as it goes |
+| `replace.<when>.<place>` = `<place>` | what is played instead when it is hurt (`damaged`) or turns as it goes (`turn_left`, `turn_right`). One that flies: `flies` in the air, `glides` there with its wings at rest, `sits` where it has settled, `swoops` in an attack out of the air; these go before the others |
 | `pass.<from>.<to>` = `<place>[, chain]` | what is played in between; from and to are places or poses |
 | `speed_up.<place>` = `<place>` | the motion it speeds up from |
 
@@ -5521,7 +5582,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | Row | Says |
 |---|---|
 | `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump - gives way to `cat`, the plainest, and the log says so |
-| `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist hovers |
+| `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist hovers. `fly` goes through the air ("One that flies" below) |
 | `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
 | `drags_corpses` | takes a corpse to a quiet place before it eats |
 | `lies_in_wait` | may wait for an enemy in cover |
@@ -5533,6 +5594,8 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `part.fake_death` | falls as if dead when shot, and gets up again: `FakeDeathCount`, `StartFakeDeathHealthThreshold`, the motions `fake_death_<0..3>_<0..2>` |
 | `part.heavy_step` | the ground shakes as it walks: `step_effector_time`, `step_effector_amplitude`, `step_effector_period_number` |
 | `part.stomp` | its threat is a blow at the ground: `HugeKick_...`, `sound_threaten_hit`, `sound_threaten_start`, `threaten_effector` |
+| `part.wings` | swerves in the air as it is shot at. With `drive = walk, fly` it lives on the ground and takes wing for a place `wings_from` metres away (25) or farther, and for one no way of the ground leads to; near its end it comes down |
+| `part.swoop` | falls out of the air on an enemy it sees ("One that flies" below) |
 | `part.veil` | hides from its enemy: farther than `partial_visibility_radius` it is not to be seen at all, nearer it wears the model `Predator_Visual`, within `full_visibility_radius` it is itself (metres; each look holds for `visibility_state_change_min_delay` ms at least): `Velocity_Invisible_Linear`, `Velocity_Invisible_Angular`, `Particle_Invisible`, `Sound_Invisibility_Change_State`. A script leads it by `force_visibility_state`, `get_visibility_state`, `set_vis_state` and `set_invisible` |
 | `part.vampirism` | having struck the player often enough on the run, seizes him and drinks (the state `Vampire_Execute` of the mind `bloodsucker`): `Vampire_Want_Speed`, `Vampire_GainHealth`, `Vampire_Distance`, `Vampire_Sufficient_Hits`, `vampire_effector`, `Sound_Vampire_Grasp`, `Sound_Vampire_Sucking`, `Sound_Vampire_Hit`, the motions `vampire_<0..2>` |
 | `part.critical_blows` | with the chance `critical_hit_chance` (0.25) a blow of it throws ten times as hard |
@@ -5558,6 +5621,43 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `snow` = `<foot radius>, <body radius>, <belly height>[, <reach>[, <pack>]]` or `none` | what it leaves in the snow, instead of what `[snow_deformers]` gives its class: metres and kg/m3 |
 | `remembers` = `<ms>` | so long it knows of an enemy it hears nothing more of (20000) |
 | `repath` = `<ms>` | for each metre to its enemy it goes by a found way so much longer |
+
+**One that flies.** With `drive = fly` a mutant goes where its mind sends it straight through the air: round what
+stands there and past the others in it, high on its way and low at the end of it, where it fights as it would on foot.
+Its states, its senses and its speeds stay what they are - a run is flown at the speed of its run -, a restrictor binds
+the places it goes to and not what it flies over, and its leaps need the ground.
+
+```ini
+[my_harpy]:m_dog_e
+creature = dog
+drive = walk, fly
+part.wings = on
+part.swoop = on
+motion.misc_action_00 = fly_, run
+motion.misc_action_01 = fly_, still
+motion.upper_walk_fwd = glide_, run
+replace.flies.run = misc_action_00
+replace.flies.stand_idle = misc_action_01
+replace.glides.run = upper_walk_fwd
+fly_speed = 14
+swoop_distance = 12, 45
+swoop_delay = 6000, 12000
+swoop_damage = 0.4
+```
+
+| Key of the section | Says |
+|---|---|
+| `fly_speed` | its fastest on the level, m/s (10); it falls on an enemy half as fast again |
+| `fly_slowest_speed` | m/s (0: it can hang in one place); with it, it circles where another would hang |
+| `fly_thrust` | how hard it speeds up and slows down, m/s2 (8) |
+| `fly_turn` | how fast it turns, radians a second (2.5); at speed no faster than its lean and its wings bear |
+| `fly_height`, `fly_low_height` | metres over the ground on its way (6) and at the end of it (1.2) |
+| `fly_sound` | a sound event that plays while it is in the air; its numbers are `speed` and `climb` (m/s) and `load`, the effort, from 0 to 1 |
+| `perch_range` | metres (0: never): with nothing to do for a while it sits down on a free perch of the level so near ("Ways over a gap") and flies up as soon as it is to go somewhere |
+| `swoop_distance`, `swoop_delay` | how far the enemy is for an attack (`<least>, <most>`, metres) and the time from one to the next (`<least>, <most>`, ms) |
+| `swoop_damage`, `swoop_impulse` | the power of the blow, as in the rows of its attack motions; how hard it throws (100) |
+| `swoop_height`, `swoop_angle`, `swoop_reach` | over the enemy as it begins, metres (12); of the dive, degrees (40); how near it strikes, metres (2) |
+| `sound_swoop` | its cry as it begins |
 
 ## Night vision
 

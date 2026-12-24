@@ -12,5 +12,5 @@ protected:
 
 inline ICollisionDamageReceiver::~ICollisionDamageReceiver() = default;
 
-void DamageReceiverCollisionCallback(bool& do_collide, SPHContact& contact);
-void BreakableObjectCollisionCallback(bool& do_collide, SPHContact& contact);
+void DamageReceiverCollisionCallback(const SPHContactEvent& contact);
+void BreakableObjectCollisionCallback(const SPHContactEvent& contact);

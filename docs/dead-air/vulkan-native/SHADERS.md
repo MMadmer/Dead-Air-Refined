@@ -207,14 +207,17 @@ byte and every header field changed with a valid checksum is refused.
 settings with their values, the console's switches, what a pass adds to files of its own, what a native pass is
 compiled with, the properties of the graphics card, and the quality presets. The renderer takes its macros from it
 (`AddConstants`, `AddOption`, `AddNumber`), so a value the list does not hold cannot be compiled by a setting;
-`GrizzlyShaders` compiles the pack by it, and `tools/qa/shader_options.py` reads it for `Check-DxcShaders.py` and
-`Check-ShaderLinkage.py`. A macro a blender adds (`addShaderOption`) or a native pass defines gets its line there: the
+`GrizzlyShaders` compiles the pack by it, and `tools/qa/shader_options.py` reads it, with the arguments of the compiler,
+for `Check-DxcShaders.py` and `Check-ShaderLinkage.py`, which compile without a build. What those two make of it is held to
+the library: `GrizzlyShaders list` prints the compiler's command for every permutation (`PermutationCommand`), and
+`Check-ShaderCommands.py` fails on one the scripts would run otherwise. A macro a blender adds (`addShaderOption`) or a native pass defines gets its line there: the
 linkage check fails on a pass whose shader reads a macro the list does not give it.
 
 **What a release brings** (`DeclaredPermutations`): of an engine shader every quality preset, each of them with every
 setting changed alone to each of its values, in every value of what its passes add and for every kind of graphics card;
 of a native pass every value of its options for every kind of card. Only the options the source or a file it includes
-names make permutations. What a player composes of several changed settings is compiled on his computer, once.
+names make permutations. A pixel shader that writes a display's colour is compiled, here as in the renderer, with the way
+into the linear scene around it (`TakeIntoScene`, OUTPUT_TRANSFORM.md section 3): its key is of that text. What a player composes of several changed settings is compiled on his computer, once.
 
 **The key** (`KeyOf`): the entry, the target, the flags and those macros the sources name (`name`), and the text of the
 sources, the compiler's version and its arguments (`source`). A macro nothing reads is no part of it: a setting makes
@@ -227,9 +230,10 @@ cache does not grow with the edits.
 
 **The pack**: `gamedata\shaders_cache_pack\r6\shaders.index` - the magic `GZSP`, the version, the count, then pairs of
 a key (both halves digested) and a module, sorted by the key - and `modules\<digest>.gzv`, a container for all the
-permutations that give the same bytes. Module 0 is a permutation that does not compile. A mod's shader has another
-`source`, so the pack never answers for it. The renderer looks into the player's cache, then into the pack, then
-compiles; `-no_shader_pack` leaves the pack out, and the line `[dxc] shaders:` of the log counts all three.
+permutations that give the same bytes. Module 0 is a permutation that does not compile: the renderer refuses it at once
+with one line in the log and never runs the compiler over it. A mod's shader has another `source`, so the pack never
+answers for it. The renderer looks into the player's cache, then into the pack, then compiles; `-no_shader_pack` leaves
+the pack out, and the line `[dxc] shaders:` of the log counts all three.
 
 `tools/package/build_shader_pack.ps1` makes the pack: `GrizzlyShaders pack` compiles the list without a game, the QA
 rig then runs the presets over it for the journal of pipelines (`VULKAN_RENDERER.md`), and a shader the game had to

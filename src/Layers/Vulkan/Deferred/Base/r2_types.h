@@ -16,7 +16,7 @@ namespace xray::render
 #define     r2_RT_albedo        "$user$albedo"      // MRT
 
 // other
-#define     r2_RT_SSR           "$user$ssr"         // --- scene grab for water SSLR
+#define     r2_RT_SSR           "$user$ssr"         // --- the scene as combine_1 left it
 #define     r2_RT_accum         "$user$accum"       // --- 16 bit fp or 16 bit fx
 
 #define     r2_T_envs0          "$user$env_s0"

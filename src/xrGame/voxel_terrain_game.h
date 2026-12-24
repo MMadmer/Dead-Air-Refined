@@ -25,6 +25,8 @@ void Reset();
 void Queue(const Fbox& box, bool edited_only);
 // True when nothing is left to do.
 bool Process(float budget_milliseconds);
+// All that is left, as the level is loaded.
+void Finish();
 } // namespace Nav
 
 // ---- the extension save (chunks 0x5658'0000 | n, one per level) ----

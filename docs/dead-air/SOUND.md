@@ -60,20 +60,23 @@ of the second on the mixer's, and the second alone speaks to OpenAL.
 | `SoundSelection` | `SoundSelection.{h,cpp}` | which of the sounds that ask for a voice get one |
 | The streamer mode | `SoundRender_Rights.cpp` | which sounds may play in a broadcast |
 | `SoundEvent` | `SoundEvent.{h,cpp}` | a sound made of several that follow the numbers and the moments of a thing |
-| `SoundMixTable` | `SoundMixTable.{h,cpp}` | the table of the mix: which bus a sound is on, the player's volumes, where on him his own sounds are |
+| `SoundMixTable` | `SoundMixTable.{h,cpp}` | the table of the mix: the buses, the player's volumes, where on him his own sounds are |
+| `SoundRules` | `SoundRules.{h,cpp}` | the table of the rules: how every kind of sounds is heard, and which kind a sound is of |
 
 | The mixer's side | Files | What it does |
 |---|---|---|
 | `SoundMixer` | `SoundMixer.{h,cpp}` | the thread `Sound`: takes the game's frames, gives sounds their voices, keeps the streams full |
 | `SoundVoice` | `SoundVoice.{h,cpp}` | one source of OpenAL: starts, fades, pauses, what the source is told |
 | `SoundMusic` | `SoundMusic.{h,cpp}` | the music of the menu and of the loading screens |
+| `SoundFilms`, `SoundFeed` | `SoundFilms.{h,cpp}`, `SoundFeed.{h,cpp}` | the sound of films, which is decoded beside their pictures and fed to the mixer |
 | `SoundMix` | `SoundMix.{h,cpp}` | what the buses make of the sounds on them: volumes, who steps back for whom, the ceiling |
 | `SoundLevels` | `SoundLevels.{h,cpp}` | how loud a sound is, fiftieth by fiftieth of a second, measured as it is decoded |
 | `SoundCache`, `SoundStream` | | the samples of a voice: a short sound decoded whole and shared, a long one in blocks |
 | `SoundEffects` | `SoundRender_Effects.{h,cpp}` | four reverbs and the filters of a voice (EFX) |
 | `SoundDevice` | `SoundDevice.{h,cpp}` | the output: opened with explicit settings, follows the system's device, comes back to the chosen one, offline a mixer that is asked for its samples |
 
-`SoundCatalog` and `SoundFile` serve both: what a file says of itself, kept between runs; the Vorbis reader.
+`SoundCatalog`, `SoundFindings` and `SoundFile` serve both: what a file says of itself and what is found in its samples,
+kept between runs; the Vorbis reader.
 
 **Between the two** goes one thing, `SoundFrame`: where the listener is, the room, the volumes of the buses, the dynamic range, and for every voice what it
 plays and how it is to be heard: on which bus, from where, how large, how loud, with which highs, and how much of it which room gets. It is a whole picture, not a list of changes: the latest one counts, a missed one is
@@ -122,18 +125,27 @@ through the load of a level unless a module's loading screen has its own. The ne
 sample the last one ends at. A pause of the game that is older than the music does not hold it. It is on
 the bus `music`.
 
+**A film** of a loading screen (`xrEngine/da_media.h`, `CDaMediaSource::OpenFilm`) is heard like the music: on the same
+bus, from no place, through the same device, dynamic range and ceiling, held when the music is. Its own thread decodes
+the picture and the sound (`xrCore/Platform/VideoFile.h`) and puts the samples into a `SoundFeed`
+(`ISoundManager::play_film`), a second of them at most, brought to two channels; the mixer takes them from there block by
+block and says how far the listener has come, with the time the device itself takes. The picture goes by that and by no
+clock of its own, so it waits when the sound does. A loop is as long as the file says, for both. When the film goes, its
+sound fades out in a quarter of a second from what is decoded already. Four films are heard at once, a fifth is silent.
+
 ## From the sound to the listener
 
 Everything here is worked out by the engine and told to the library as numbers of a source; the library's own model of
 distance is off. Losses are decibels in three bands (250 Hz, 1250 Hz, 5 kHz), and a voice is told a gain and a gain of
 the highs that say the same.
 
-**Distance.** A sound has its full volume up to the least distance of its file, falls as it always did past it
-(`rolloff`), and goes out over the last tenth of the greatest distance instead of being cut there.
+**Distance.** A sound has its full volume up to the least distance of its file, gets quieter past it as fast as its rule
+says (`falloff`), and goes out over the last tenth of the greatest distance instead of being cut there. Its rule holds
+both distances between bounds ("The rules").
 
-**Size.** What sounds is a ball, not a point: the owner says its radius (`ref_sound::set_size`), else it is a twentieth of
-the least distance and no more than half a metre. Near it the sound comes from a broad side, inside it from everywhere,
-and nothing that goes past the ear jumps from one to the other.
+**Size.** What sounds is a ball, not a point: the owner says its radius (`ref_sound::set_size`), else its rule does: a
+share of the least distance, a twentieth and no more than half a metre where it says nothing. Near it the sound comes
+from a broad side, inside it from everywhere, and nothing that goes past the ear jumps from one to the other.
 
 **The air** swallows by ISO 9613-1, the highs first: at 100 m and 15 degrees 5 kHz loses 3 dB, at 500 m it is gone. Its
 temperature and humidity are the weather's (`ISoundManager::set_air`). **A sound is on its way**: past 10 m it begins
@@ -199,8 +211,8 @@ explosive of the game and of a module without a word of theirs (`SoundLayers.cpp
 and one that was made far away comes in; in the open the country answers, more the more of the sky is over the shot, and
 not where the recording brings an answer of its own; under a roof the recording ends before the answer of the open place
 it was made in, and the measured room answers. The layers are pieces of recordings the game has (`SoundPart`: where a
-piece begins, how long it is). A weapon that is made of layers itself (`snd_1_layer`) or names another section has said
-it all.
+piece begins, how long it is). Which section it is the rule of the sound says (`layers`): a shot through a silencer has
+none. A weapon that is made of layers itself (`snd_1_layer`) or names another section has said it all.
 
 What NPCs hear is none of this: they hear a sound when it is made, by the rules of `NPC_AI.md`.
 
@@ -214,14 +226,12 @@ walks on), `inner` (what is in his head), `creatures`, `surfaces`, `ambience`, `
 sound), `vehicles`, `world` for the rest, or `music`. All but the last belong to `effects`. Sixteen at most, each after
 the one it belongs to. Which one a sound is on is said, the first that says anything winning, by
 
-1. whoever plays it (`ref_sound::set_bus`; the layers of a shot by the `bus` of their kind),
+1. whoever plays it (`ref_sound::set_bus`),
 2. the module's description of the sound (`bus = "voices"` in its `.sndasset`),
-3. the bus whose `names` are the closest to its name: the mask with the most letters of its own,
-4. the bus whose `types` are the closest to the type the NPCs know it by,
-5. `rest`.
+3. its rule ("The rules").
 
-A sound of type `st_Music` is always on a bus of the music, any other never. What stands in for a copyrighted sound is
-on that sound's bus. So the sounds of an old mod, whose names and types are the game's or none, find their bus unasked.
+A sound of type `st_Music` is always on a bus of the music, any other never; without a word of anybody it is on
+`effects`. What stands in for a copyrighted sound is on that sound's bus.
 
 **A volume** is the product of the table's (`volume`, decibels), the player's for this bus (`slider`) and those of the
 bus it belongs to. `snd_volume_eff` and `snd_volume_music` stand at the two roots, so with the new volumes at their full,
@@ -232,7 +242,8 @@ the playing and is the same at every run of a scene. A looped sound does not var
 
 **What steps back for what.** While the buses of `by` are heard - their sounds added up, by the loudness the ear gives
 them (ITU-R BS.1770) -, those of `of` go down: from the loudness `from` on, all the way at `full`, by `amount`. Speech
-takes 4 dB off music, radio and ambience, shots 6 dB off ambience and radio.
+takes 4 dB off music, radio and ambience, and 5 dB more off a radio when somebody talks close by; shots take 6 dB off
+ambience and radio.
 
 **The mixer hears ahead.** The levels of a sound are measured when it is decoded - loudness and true peak, between the
 samples too, in slices of a fiftieth of a second -, so 30 ms before a shot is heard the mix knows what it will be. What
@@ -247,11 +258,12 @@ and quiet within it stays. `range_headphones` leaves it whole, `range_speakers` 
 and keeps the peaks 9 dB down; `range_auto` is headphones or speakers as the output is. Music has its range from its
 makers and is held by the ceiling alone.
 
-**What has no place in the world.** Two channels are played untouched, each to its own speaker. One channel that somebody
-plays has a place on the player himself (`[place_*]`): what he holds is in front of him below his eyes and turns with
-them, his steps are at his feet and turn with his body, and both go through the filters of the head in headphones like
-anything else that has a place. What the table gives no place - the interface, breath, a heart, music - stays in the
-head, in the middle or on the side its position names. No place changes how loud a sound is.
+**What has no place in the world.** Two channels that are in no place are played untouched, each to its own speaker. One
+channel that somebody plays has a place on the player himself, which its rule names (`[place_*]`): what he holds is in
+front of him below his eyes and turns with them, his steps are at his feet and turn with his body, and both go through
+the filters of the head in headphones like anything else that has a place. What its rule gives no place - the interface,
+breath, a heart, music - stays in the head, in the middle or on the side its position names. No place changes how loud a
+sound is.
 
 **No recording twice in a row.** Wherever the engine has several recordings of one sound - shots, hits, collisions,
 ricochets, replies, the weather's random sounds, the music of a level - the next one is any but the last (`AnyButLast`).
@@ -271,8 +283,64 @@ loud as either (radio, music of a level, music of the scripts).
 
 `rs_stats` shows the loudness of every bus, how far it steps back and what the ceiling holds back.
 
+## The rules
+
+The sounds of the game come from many hands: two shots recorded alike differ by 10 dB, a whisper carries as far as a
+shout, a click sits at the end of a file. `configs\dead_air_x64_sound_rules.ltx` says once how each kind is heard; no
+file is changed. It is read with the mix, and a module adds to it by a patch (`#file dead_air_x64_sound_rules.ltx`). The
+words are explained in the file.
+
+**Whose a sound is** is said, the first that says anything winning, by
+
+1. the sound itself: `rule` in the module's description of it, or a line of `[names]` with its whole name,
+2. what it is used for (`ref_sound::set_rule`): the engine says it of a weapon's shot, reload, draw, holster and switches,
+   of a blade, a launcher and an explosion, whatever the files are called,
+3. the closest line of `[names]`: the mask with the most letters of its own,
+4. the closest line of `[types]`: the type the NPCs know it by,
+5. the closest line of `[otherwise]`, which ends in `*`.
+
+So a sound of an old mod, whose name, type or use is the game's, follows the rule of its kind, and its author has done
+nothing for it.
+
+**What a rule says.** What it leaves out is as the recording has it.
+
+| Key | |
+|---|---|
+| `loudness` | LUFS where the sound is loud, its own volume included, and how far off it may be: a recording within that is not touched, any other is brought to the nearer edge |
+| `min_distance`, `max_distance` | the bounds the recording's own distances are held between; one a module's description gives is taken as it is, unless it only repeats the recording |
+| `falloff` | how fast it gets quieter past the first of them; 1 is a point in the open, 0.75 without a word |
+| `size` | the radius of what it comes from: a share of the least distance, and the most in metres |
+| `spread` | metres between its two channels in the world; without it two channels are in no place there |
+| `occlusion` | how much of what stands in its way counts |
+| `priority` | against others as loud when there are more than there are voices |
+| `layers` | the section of `dead_air_x64_sounds.ltx` that is heard beside it |
+| `bus`, `place` | in the mix |
+
+**How loud a recording is** (`SoundFindings`): the energy of every 400 ms of it as the ear takes it (ITU-R BS.1770), the
+pauses left out, and of these the one that 95 of a hundred do not exceed. A shorter sound is as loud as with silence
+after it; one longer than ten seconds is looked at in 24 places. `[limits]` bounds what is done with it: a recording is
+raised by 22 dB at most and until its wave is 6 dB over the full scale - the ceiling of the mix is above that -, and one
+quieter than -60 LUFS is meant to be silent. It is measured by a task at its first play, before it is heard, and kept in
+the catalog. The two sides of a piece of music in two files are measured as one. What NPCs hear is not
+touched: their distance is the recording's own, and the loudness they hear by is what whoever plays it says.
+
+**Two channels in the world.** With a `spread` a recording of two channels stands where it is played: its channels as
+far apart as the rule says, across the way to it, so it is wide near by and a point far away, and turns as the listener
+does. The angles are `AL_STEREO_ANGLES`, and the radius of the source is what opens the pair by as much. Beds, the
+interface and music have no spread and stay in the head, as does what is played without a position.
+
+**What is wrong with single files** is in the same table. `[cuts]`: seconds at the beginning and at the end that are no
+part of the sound - an editor's click, a voice that is somebody else's; they are silence, and the length stays.
+`[instead]`: a sound the game names and does not have, and the one that plays in its place; `$no_sound` for none.
+`ISoundManager::exists` answers for both. What a machine can tell needs no line: samples over the full scale in the first
+or last 256 frames beside a wave that is nothing like them are silenced by themselves.
+
 ## The samples
 
+- **No sound begins or ends with a step.** A recording cut in the middle of its wave clicks: the step at its first and at
+  its last sample is let go over 96 frames. Where a loop begins again or a tail follows its sound, the wave goes on from
+  where it was and comes to where it should be within 10 ms, unless it fits as it is. A short loop that does not is
+  streamed.
 - **A sound of 3 seconds or less is decoded whole, once**, by a task, into 16 bits with a dither - scaled down when its
   wave goes over the full scale, and the voice up by as much -, and every voice that
   plays it uses that one buffer; the mixer loops it by itself, to the sample. `snd_cache_size` (96 MB, 64 to 512) bounds
@@ -283,14 +351,15 @@ loud as either (radio, music of a level, music of the scripts).
 - **Nothing is decoded ahead of the first play.** A short sound takes a worker a few milliseconds, less than a frame,
   and a level names several thousand sounds of which an hour of play uses some hundreds: decoding at the name would cost
   more memory than the budget holds and evict what is played.
-- Channels: one is a sound in the world, two are a flat one - its position is ignored unless the sound is played as one
-  point (`sm_Point`). More are refused by name in the
-  log, as are a file without length and one that is no Vorbis.
+- Channels: one is a sound in the world; two are one there when its rule has a `spread`, or when the sound is played as
+  one point (`sm_Point`), and else its position is ignored. More are refused by name in the log, as are a file without
+  length and one that is no Vorbis.
 
 ## The catalog
 
 `<app data>\cache\sounds.bin` keeps what is told by a sound's header - rate, channels, length, the distances, the volume,
-the type and the range of the NPCs' hearing from the comment -, by the file's name, checksum, size and time. A header
+the type and the range of the NPCs' hearing from the comment -, and what was found in its samples when it first played -
+loudness, peak, the steps and what is broken at its ends -, by the file's name, checksum, size and time. A header
 takes a third of a millisecond to read and a level names thousands of sounds; with the catalog a sound is named without
 being opened, and a start of the game opens only what is new. The file is derived: deleted, it is
 made again; another version of the format or a wrong checksum is no file. It is written by a task when nothing new has
@@ -303,7 +372,8 @@ for every sound the section of an object to come names (`Spawner`), the numbered
 A module's description of a sound (`.sndasset`) is laid over what the catalog answers, so it is never kept in it.
 
 **The parameters in the comment**: a version (1 to 3), the least distance (full volume up to it), the greatest (silent
-past it), the volume, the type for the NPCs, how far they hear it. `level` files of the same name win over the game's.
+past it), the volume, the type for the NPCs, how far they hear it. All but the last two go through the sound's rule.
+`level` files of the same name win over the game's.
 
 ## The device and its options
 
@@ -340,6 +410,8 @@ engine is proved.
     GrizzlySound listen src\tests\data\sound\hitch_long.ltx
     GrizzlySound list  weapons\ --game "<game>\fsgame.ltx"
     GrizzlySound play  <scene with a level>.ltx --game "<game>\fsgame.ltx"
+    GrizzlySound check tools\qa\sound\scenes --game "<game>\fsgame.ltx" --tables <folder of the two tables>
+    GrizzlySound audit weapons\ --game "<game>\fsgame.ltx" --tables <folder of the two tables>
 
 `GrizzlySound` (`src/utils/GrizzlySound`, `cmake --build ... --target GrizzlySound`) is a program of a few modules, a
 matter of seconds to build. `play` prints beside the measurement what the scene costs: the engine's updates, the longest
@@ -349,15 +421,27 @@ system's device, in their own time and with the mixer's thread, as the game does
 environment nobody hears it and the thread is exercised all the same. `list` prints a row for every sound of a game with
 its length, parameters, loudness and peak; it writes nothing into the game.
 
+`audit` plays every sound of a game, or those with a part of the name, through the engine in an open place: beside the
+listener, at the least distance its rule leaves it, and at three quarters of the greatest. A row each: the rule, what the
+recording has, what is done with it, what is heard at the three places, and what is wrong - not to be played, off its
+rule by more than 3 dB, louder at its distance than beside it, as loud far away. How many of every rule are off is said
+at the end, and the exit code is 1 when any is. `--tables` takes the tables of a folder in place of the installed
+game's: those of the sources, before they are shipped.
+
+`tools/qa/sound/scenes` holds nine places of the game with its own sounds and tables: a fight at 5, 50 and 300 metres, a
+base by day, a swamp in the rain outside and under a roof, a laboratory underground, a lorry passing, somebody talking
+beside a radio. Each says how loud it is to be as a whole and that what matters in it is heard.
+
 **A scene** (`src/tests/data/sound/*.ltx`; the test sounds are made by `tools/qa/sound/make_test_sounds.py`):
 
 | Section | Keys |
 |---|---|
-| `[scene]` | `level` the collision and the materials of a level of the game (`--game`) in place of walls; `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `room` on for the reverb and the muffling; `range` auto, headphones, speakers or night |
+| `[scene]` | `level` the collision and the materials of a level of the game (`--game`) in place of walls; `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `game_tables` on: the game's tables of the mix and of the rules in place of the scene's own; `room` on for the reverb and the muffling; `range` auto, headphones, speakers or night |
 | `[listener]` | `position`, `velocity`, `direction`, `turn` in degrees a second to the right |
-| `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them; `owned` on: somebody plays it; `bus` whoever plays it puts it on |
+| `[sound]`, `[sound.<name>]` | `file`, `tail`; `start`, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them; `owned` on: somebody plays it; `bus`, `rule` that whoever plays it gives it |
 | `[event.<name>]` | a sound event: `file`, a `.sndevent` among the test sounds; `position`, `velocity`, `size`, `volume`; `start`, `stop`, `fades`; `number.<name>` = when, how much, when, how much, ..., straight in between; `moment.<name>` = when, when, ... |
 | `[mix]`, `[bus_*]`, `[duck_*]`, `[range_*]`, `[place_*]` | the table of the mix, as in the game's file; without them everything is on the effects or the music |
+| `[limits]`, `[rule_*]`, `[names]`, `[types]`, `[otherwise]`, `[cuts]`, `[instead]` | the table of the rules, the same way; without them every sound is as it was recorded |
 | `[music]` | `tracks`, `next_track`, `start`, `stop` |
 | `[wall]`, `[wall.<name>]` | `from`, `to`: two corners of a solid box; `material` |
 | `[door.<name>]` | the same, of what moves: `shut` = from, to in seconds |

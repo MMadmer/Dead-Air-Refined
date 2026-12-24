@@ -185,7 +185,6 @@ constexpr PassUse kUses[] = {
     {FramePass::ScreenReflections, Need, RtSun},
 
     {FramePass::Combine, Make, Generic0},
-    {FramePass::Combine, Make, Generic},
     {FramePass::Combine, Need, Color},
     {FramePass::Combine, Need, Accumulator},
     {FramePass::Combine, Need, Occlusion},
@@ -203,7 +202,6 @@ constexpr PassUse kUses[] = {
     {FramePass::Reflections, Need, Generic0},
 
     {FramePass::Forward, Need, Generic0},
-    {FramePass::Forward, Need, Generic},
     {FramePass::Forward, Need, Generic2},
     {FramePass::Forward, Need, SceneGrab},
     {FramePass::Forward, Need, RtReflectionsAsked},
@@ -213,7 +211,9 @@ constexpr PassUse kUses[] = {
     {FramePass::Reactive, Need, Generic0},
     {FramePass::Reactive, Need, SceneGrab},
 
-    {FramePass::Exposure, Need, Generic},
+    // The opaque scene and the air's light over it.
+    {FramePass::Exposure, Need, SceneGrab},
+    {FramePass::Exposure, Need, Generic2},
 
     {FramePass::Bloom, Make, Bloom0},
     {FramePass::Bloom, Make, Bloom1},
@@ -228,7 +228,6 @@ constexpr PassUse kUses[] = {
     {FramePass::Bloom, Make, BloomTemp4},
     {FramePass::Bloom, Make, BloomTemp5},
     {FramePass::Bloom, Need, Generic0},
-    {FramePass::Bloom, Need, Generic},
     {FramePass::Bloom, Need, SceneGrab},
 
     {FramePass::LocalExposure, Make, LocalExposure},
@@ -237,11 +236,13 @@ constexpr PassUse kUses[] = {
 
     {FramePass::Distortion, Make, Generic1},
 
+    {FramePass::AntiAliasing, Make, Generic},
     {FramePass::AntiAliasing, Make, SmaaEdges},
     {FramePass::AntiAliasing, Make, SmaaBlend},
     {FramePass::AntiAliasing, Need, Generic0},
     {FramePass::AntiAliasing, Need, Reactive},
 
+    {FramePass::SunShafts, Make, Generic},
     {FramePass::SunShafts, Make, SunShaftsMask},
     {FramePass::SunShafts, Make, SunShaftsMaskSmoothed},
     {FramePass::SunShafts, Make, SunShaftsPass0},

@@ -15,6 +15,10 @@ if (WIN32)
         INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:xrRender,INCLUDE_DIRECTORIES>"
         COMPILE_DEFINITIONS "$<TARGET_PROPERTY:xrRender,COMPILE_DEFINITIONS>"
     )
+    set_source_files_properties(sound_feed_tests.cpp PROPERTIES
+        INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:xrSound,INCLUDE_DIRECTORIES>"
+        COMPILE_DEFINITIONS "$<TARGET_PROPERTY:xrSound,COMPILE_DEFINITIONS>"
+    )
 else()
     # The suites of the modules that are built here.
     set(_tests
@@ -46,11 +50,12 @@ else()
         scratch_tests.cpp
         spatial_tests.cpp
         strings_tests.cpp
+        video_tests.cpp
         volume_tests.cpp
         xms_tests.cpp
     )
     set_property(GLOBAL PROPERTY GRIZZLY_TESTS_SUITES ${_tests})
-    list(APPEND _tests without_engine.cpp ../xrEngine/perlin.cpp ../xrParticles/noise.cpp)
+    list(APPEND _tests without_engine.cpp ../xrEngine/perlin.cpp ../xrEngine/VideoTexels.cpp ../xrParticles/noise.cpp)
 endif()
 add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h rule_cases.h main.cpp ${_tests})
 target_include_directories(GrizzlyTests PRIVATE

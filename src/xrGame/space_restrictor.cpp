@@ -65,15 +65,11 @@ bool CSpaceRestrictor::net_Spawn(CSE_Abstract* data)
 
 void CSpaceRestrictor::net_Destroy()
 {
+    // Those who mind it read its form until they have let go of it.
+    if (ai().get_level_graph() && m_space_restrictor_type != RestrictionSpace::eRestrictorTypeNone)
+        Level().space_restriction_manager().unregister_restrictor(this);
+
     inherited::net_Destroy();
-
-    if (!ai().get_level_graph())
-        return;
-
-    if (RestrictionSpace::ERestrictorTypes(m_space_restrictor_type) == RestrictionSpace::eRestrictorTypeNone)
-        return;
-
-    Level().space_restriction_manager().unregister_restrictor(this);
 }
 
 bool CSpaceRestrictor::inside(const Fsphere& sphere) const

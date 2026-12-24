@@ -13,6 +13,7 @@
 #include "PhysicsShellHolder.h"
 #include "entity_alive.h"
 #include "section_defs.h"
+#include "triggers/LevelTriggers.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "zone_effector.h"
 
@@ -113,11 +114,14 @@ void CCustomZone::save(NET_Packet& output_packet)
     output_packet.w_u8(u8(m_life.phase()));
 }
 
-// Whatever it was doing, one that is not disabled begins anew.
+// Whatever it was doing, one that is not disabled begins anew. One that is was so before: nothing goes out now.
 void CCustomZone::load(IReader& input_packet)
 {
     inherited::load(input_packet);
-    m_life.enter(Phase(input_packet.r_u8()) == Phase::Disabled ? Phase::Disabled : Phase::Idle, kind().lengths);
+    if (Phase(input_packet.r_u8()) == Phase::Disabled)
+        m_life.rest_in(Phase::Disabled);
+    else
+        m_life.enter(Phase::Idle, kind().lengths);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -132,12 +136,12 @@ void CCustomZone::UpdateCL()
 
 void CCustomZone::shedule_Update(u32 dt)
 {
-    m_stirred = false;
+    m_stirred = std::exchange(m_called, false);
     if (IsEnabled())
     {
-        feel_contacts(dt);
+        attend(dt);
         if (m_life.phase() == Phase::Idle && m_kernel->wakes(m_stirred))
-            change(Phase::Awaking);
+            go_on_to(Phase::Awaking);
         inherited::shedule_Update(dt);
     }
     m_kernel->think();
@@ -176,7 +180,7 @@ void CCustomZone::live(u32 dt)
     update_screen_effect();
 
     if (slice.last)
-        change(next_phase(slice.phase, m_stirred));
+        go_on_to(next_phase(slice.phase, m_stirred));
     // One that bursts once has no strength to gather.
     if (kind.once && slice.phase == Phase::Accumulate)
         ZoneDisable();
@@ -188,14 +192,27 @@ anomaly::Living CCustomZone::living() const
     return { now, now };
 }
 
+// The word comes with the next round of messages: until then it lives on in the phase it is in.
 void CCustomZone::change(Phase phase)
 {
+    m_asked = phase;
     Level().Post({ GE_ZONE_STATE_CHANGE, ID(), GameEvent::ZoneState{ u8(phase) } });
+}
+
+// Its own course gives way to what it was told: one that was put out does not go on with its next phase.
+void CCustomZone::go_on_to(Phase phase)
+{
+    if (!m_asked)
+        change(phase);
 }
 
 void CCustomZone::become(Phase phase)
 {
+    if (m_asked == phase)
+        m_asked.reset();
     const Phase before = m_life.phase();
+    if (phase == Phase::Disabled && before == phase)
+        return;
     m_life.enter(phase, kind().lengths);
     m_kernel->changed(before, phase);
 
@@ -261,17 +278,16 @@ void CCustomZone::update_screen_effect()
 //////////////////////////////////////////////////////////////////////////
 // Who is inside
 
-bool CCustomZone::feel_touch_contact(IGameObject* O)
+bool CCustomZone::takes(IGameObject* thing)
 {
-    // A smart_cast is made for pairs whose source is CGameObject; any other is a dynamic one.
-    CGameObject* object = smart_cast<CGameObject*>(O);
+    CGameObject* object = smart_cast<CGameObject*>(thing);
     if (!object || object == this || !m_kernel->takes(*object))
         return false;
     if (object->cast_custom_zone() || smart_cast<CBreakableObject*>(object) || !smart_cast<IKinematics*>(object->Visual()))
         return false;
     if (!object->IsVisibleForZones() || object->IsGhost())
         return false;
-    return shape_of(*this).Contact(object) && object->feel_touch_on_contact(this);
+    return object->feel_touch_on_contact(this);
 }
 
 bool CCustomZone::feel_touch_on_contact(IGameObject* O)
@@ -279,9 +295,9 @@ bool CCustomZone::feel_touch_on_contact(IGameObject* O)
     return (spatial.type & STYPE_VISIBLEFORAI) && inherited::feel_touch_on_contact(O);
 }
 
-void CCustomZone::feel_touch_new(IGameObject* O)
+void CCustomZone::entered(IGameObject* thing)
 {
-    CGameObject* object = smart_cast<CGameObject*>(O);
+    CGameObject* object = smart_cast<CGameObject*>(thing);
     Contact contact;
     contact.object = object;
     contact.body = smart_cast<CPhysicsShellHolder*>(object);
@@ -294,23 +310,23 @@ void CCustomZone::feel_touch_new(IGameObject* O)
     contact.ignored = (contact.small ? kind.ignores_small : kind.ignores_big) ||
         (contact.dead ? kind.ignores_dead : kind.ignores_alive) ||
         (kind.ignores_artefacts && smart_cast<CArtefact*>(object));
+    m_called |= !contact.ignored;
 
     enter(m_contacts.emplace_back(contact));
 }
 
-void CCustomZone::feel_touch_delete(IGameObject* O)
+void CCustomZone::left(IGameObject* thing)
 {
-    const auto contact = std::ranges::find_if(m_contacts, [&](const Contact& known) { return known.object == O; });
+    const auto contact = std::ranges::find_if(m_contacts, [&](const Contact& known) { return known.object == thing; });
     if (contact == m_contacts.end())
         return;
     leave(*contact);
     m_contacts.erase(contact);
 }
 
-void CCustomZone::feel_contacts(u32 dt)
+void CCustomZone::attend(u32 dt)
 {
-    Fvector middle = Middle();
-    feel_touch_update(middle, GetCForm()->getSphere().R);
+    LevelTriggers::look(*this);
 
     const anomaly::Archetype& kind = this->kind();
     for (Contact& contact : m_contacts)
@@ -332,7 +348,8 @@ void CCustomZone::release_contacts()
     for (Contact& contact : m_contacts)
         leave(contact);
     m_contacts.clear();
-    feel_touch_clear();
+    m_called = false;
+    stop_watching();
 }
 
 void CCustomZone::enter(Contact& contact)
@@ -406,9 +423,10 @@ void CCustomZone::show_bolt()
         const float pitch = PI_DIV_2 / count;
         for (float i = 0.f; i < count; ++i)
         {
+            const float turned = ::Random.randF(heading / 2.f, heading) * i;
+            const float raised = ::Random.randF(pitch / 2.f, pitch) * i;
             Fvector outward;
-            outward.setHP(::Random.randF(heading / 2.f, heading) * i, ::Random.randF(pitch / 2.f, pitch) * i);
-            outward.mul(radius);
+            outward.setHP(turned, raised).mul(radius);
             Fmatrix place;
             place.identity();
             place.k.normalize(outward);

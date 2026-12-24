@@ -127,8 +127,7 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
         for (const XMS::LevelSound& s : things.sounds)
         {
             // a sound the game has not is left out: creating it would stop the game
-            string_path found;
-            if (!FS.exist(found, "$game_sounds$", (s.name + ".ogg").c_str()))
+            if (!GEnv.Sound->exists(s.name.c_str()))
             {
                 Msg("! [level things] the sound '%s' is no sound of the game: left out", s.name.c_str());
                 continue;

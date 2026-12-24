@@ -262,7 +262,7 @@ CRenderTarget::CRenderTarget()
             rt_Render_Depth = rt_Base_Depth;
 
         rt_Position.create(r2_RT_P, w, h, gvk::FMT_A16B16G16R16F, 1);
-        // Scene-grab target for water SSLR ("$user$ssr", bound to s_image by effects_water.s).
+        // The scene as combine_1 left it ("$user$ssr"; effects_water.s binds it to s_image).
         rt_SSR.create(*frame_memory, FrameTarget::SceneGrab);
         // The baked water map is the answer to "is there water at this XZ, at what height, over
         // what bed, how far is the bank" that the surface, the underwater pass, the caustics and
@@ -387,7 +387,7 @@ CRenderTarget::CRenderTarget()
         // Create gvk::FMT_D24X8 depth-stencil surface if HW smap is not supported,
         // otherwise - create texture with specified HW_smap_FORMAT
         const auto num_slices = R__NUM_SUN_CASCADES;
-        rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, 1, num_slices, flags);
+        rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, num_slices, flags);
         // The lamp shadow cache's atlas, in the live map's format so a slot copies into it texel for texel: two
         // 4096 pages, a hundred and twenty-eight 512 faces, 128 MB.
         // Its shader ships with the content: an archive older than the binaries has none, and the lamps keep the
@@ -414,14 +414,8 @@ CRenderTarget::CRenderTarget()
         da_lv_reset();
         da_light_grid_reset();
         FS.r_close(smap_cache_ps);
-        rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
-        rt_smap_rain_static.create(r2_RT_smap_rain_static, options.rain_smapsize, options.rain_smapsize, depth_format);
-        rt_smap_rain_cover.create(r2_RT_smap_rain_cover, options.rain_smapsize, options.rain_smapsize, depth_format);
-        RImplementation.r_rain.forget();
+        // The maps of the rain and of a discharge are made by the weather that needs them (render_rain, render_flash).
         {
-            constexpr u32 flash_smapsize = 1024;
-            rt_smap_flash.create(r2_RT_smap_flash, flash_smapsize, flash_smapsize, depth_format);
-            RImplementation.r_flash.forget();
             CBlender_da_flash b_flash;
             s_flash.create(&b_flash, "null");
         }

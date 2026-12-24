@@ -19,10 +19,6 @@ class CPatrolPath;
 enum ESoundTypes : u32;
 class rat_state_manager;
 
-namespace steering_behaviour
-{
-class manager;
-} // namespace steering_behaviour
 class CAI_Rat : public CCustomMonster, public CEatableItem
 {
 private:
@@ -379,8 +375,6 @@ public:
     ///////////////////////////////////////////////////////////////////////
     u16 PHGetSyncItemsNumber() override { return inherited::PHGetSyncItemsNumber(); }
     CPHSynchronize* PHGetSyncItem(u16 item) override { return inherited::PHGetSyncItem(item); }
-    void PHUnFreeze() override { return inherited::PHUnFreeze(); }
-    void PHFreeze() override { return inherited::PHFreeze(); }
 ///////////////////////////////////////////////////////////////////////
 #ifdef DEBUG
     void OnRender() override;
@@ -412,8 +406,6 @@ public:
 #ifdef _DEBUG
     void draw_way();
 #endif
-private:
-    steering_behaviour::manager* m_behaviour_manager;
 
 protected:
     bool use_parent_ai_locations() const override { return CAttachableItem::use_parent_ai_locations(); }
