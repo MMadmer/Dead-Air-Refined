@@ -331,8 +331,9 @@ public:
         min.set(_min);
         max.set(_max);
     };
-    const Fvector GetValue() const { return *value; }
-    Fvector* GetValuePtr() const { return value; }
+    const Fvector GetValue() const { return *GetValuePtr(); }
+    // Asked anew every time: what holds the value may come and go.
+    virtual Fvector* GetValuePtr() const { return value; }
     void Execute(pcstr args) override
     {
         Fvector v;
@@ -354,18 +355,23 @@ public:
             InvalidSyntax();
             return;
         }
-        value->set(v);
+        GetValuePtr()->set(v);
     }
-    void GetStatus(TStatus& S) override { xr_sprintf(S, sizeof(S), "(%f, %f, %f)", value->x, value->y, value->z); }
+    void GetStatus(TStatus& S) override
+    {
+        const Fvector v = GetValue();
+        xr_sprintf(S, sizeof(S), "(%f, %f, %f)", v.x, v.y, v.z);
+    }
     void Info(TInfo& I) override
     {
         xr_sprintf(I, sizeof(I), "vector3 in range [%e,%e,%e]-[%e,%e,%e]", min.x, min.y, min.z, max.x, max.y, max.z);
     }
     void fill_tips(vecTips& tips, u32 mode) override
     {
+        const Fvector v = GetValue();
         TStatus str;
-        xr_sprintf(str, sizeof(str), "(%e, %e, %e) (current) [(%e,%e,%e)-(%e,%e,%e)]", value->x, value->y, value->z,
-            min.x, min.y, min.z, max.x, max.y, max.z);
+        xr_sprintf(str, sizeof(str), "(%e, %e, %e) (current) [(%e,%e,%e)-(%e,%e,%e)]", v.x, v.y, v.z, min.x, min.y,
+            min.z, max.x, max.y, max.z);
         tips.push_back(str);
         IConsole_Command::fill_tips(tips, mode);
     }

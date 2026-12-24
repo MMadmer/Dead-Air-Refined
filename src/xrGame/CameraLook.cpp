@@ -79,8 +79,6 @@ void CCameraLook::OnActivate(CCameraBase* old_cam)
         yaw += PI_MUL_2;
 }
 
-Fvector CCameraLook2::m_cam_offset;
-
 void CCameraLook2::Update(const Fvector& point, Fvector&)
 {
     bool keyPressed = false;
