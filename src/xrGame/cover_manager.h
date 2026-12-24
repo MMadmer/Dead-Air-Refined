@@ -8,7 +8,6 @@
 
 #pragma once
 
-#include "xrEngine/profiler.h"
 #include "cover_tree.h"
 
 class CCoverPoint;

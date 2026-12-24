@@ -18,7 +18,7 @@ using Hitches::For;
 using Hitches::Work;
 
 constexpr std::array<pcstr, size_t(Work::Count)> WORK_NAMES{"model", "motions", "texture", "sound", "particles", "pipeline",
-    "script", "spawn", "destroy", "file"};
+    "script", "spawn", "destroy", "save", "file"};
 
 constexpr u64 KEPT = 4096;
 constexpr size_t NAME_WORDS = 9;

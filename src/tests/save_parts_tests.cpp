@@ -308,15 +308,17 @@ TEST(save_parts, what_is_kept_beside_the_objects)
 {
     using namespace SaveExtensionGameplay;
     constexpr u32 section = 0x1a2b3c4d;
-    const xr_vector<SWeaponExtendedSaveState> weapons = {{0x0102, 0, section, u32(eWeaponConditionExtendedSaveMask)}, {0x0203, 0, ~section, u32(eWeaponConditionChamberCycle)}};
-    const xr_vector<SWeaponFoulingSaveState> fouling = {{0x0102, 0, section, 1, 2, 3, 4}, {0x0203, 0, ~section, 0, 0, 0xffff, 0}};
-    const xr_vector<SActorAdrenalineSaveState> actors = {{section, 12.5f, 0}};
-    const xr_vector<SHelmetFilterSaveState> helmets = {{0x0304, 0, section}, {0x0305, 600, ~section}};
+    ObjectRecords records;
+    records.weapons = {{0x0102, 0, section, u32(eWeaponConditionExtendedSaveMask)}, {0x0203, 0, ~section, u32(eWeaponConditionChamberCycle)}};
+    records.fouling = {{0x0102, 0, section, 1, 2, 3, 4}, {0x0203, 0, ~section, 0, 0, 0xffff, 0}};
+    records.actors = {{section, 12.5f, 0}};
+    records.helmets = {{0x0304, 0, section}, {0x0305, 600, ~section}};
     SArtefactOverrideSaveState artefact{.sectionChecksum = section, .changedMask = 0b1000000000000101, .objectId = 0x0405};
     for (u32 i = 0; i < artefactOverrideValueCount; ++i)
         artefact.values[i] = 0.5f * float(i) - 1.f;
+    records.artefacts = {artefact};
     ChunkMutationList written;
-    CHECK(write_records(written, weapons, fouling, actors, helmets, {artefact}), "the records are written");
+    CHECK(encode(records, written), "the records are written");
 
     std::string text;
     for (const ChunkMutation& change : written)
@@ -330,12 +332,12 @@ TEST(save_parts, what_is_kept_beside_the_objects)
     CHECK(chunk && CWeapon::DecodeExtendedSaveState(chunk->payload, read) && read.size() == 2 && read[1].sectionChecksum == ~section, "the weapons are read");
 
     // The records of the NPCs are written of living ones; what is read of them has one size.
-    const auto records = [](size_t size, u8 fill) {
+    const auto payload_of = [](size_t size, u8 fill) {
         xr_vector<u8> payload(4 + size, fill);
         payload[0] = 1, payload[1] = payload[2] = payload[3] = 0;
         return payload;
     };
-    CHECK(DaAi::Know::stage(records(32, 1)) && !DaAi::Know::stage(records(31, 1)) && !DaAi::Know::stage(records(33, 1)), "a belief is 32 bytes");
-    CHECK(DaAi::Traits::stage(records(7, 1)) && !DaAi::Traits::stage(records(6, 1)) && !DaAi::Traits::stage(records(8, 1)), "a trait is 7 bytes");
+    CHECK(DaAi::Know::stage(payload_of(32, 1)) && !DaAi::Know::stage(payload_of(31, 1)) && !DaAi::Know::stage(payload_of(33, 1)), "a belief is 32 bytes");
+    CHECK(DaAi::Traits::stage(payload_of(7, 1)) && !DaAi::Traits::stage(payload_of(6, 1)) && !DaAi::Traits::stage(payload_of(8, 1)), "a trait is 7 bytes");
     clear_state();
 }

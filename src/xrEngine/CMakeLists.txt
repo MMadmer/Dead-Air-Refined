@@ -92,7 +92,6 @@ target_sources_grouped(
     EngineAPI.h
     EventAPI.cpp
     EventAPI.h
-    mailSlot.cpp
 )
 
 target_sources_grouped(
@@ -221,8 +220,6 @@ target_sources_grouped(
     Feel_Sound.h
     Feel_Touch.cpp
     Feel_Touch.h
-    Feel_Vision.cpp
-    Feel_Vision.h
 )
 
 target_sources_grouped(
@@ -295,20 +292,10 @@ target_sources_grouped(
     defines.cpp
     defines.h
     embedded_resources_management.h
-    mp_logging.h
     stdafx.cpp
     stdafx.h
     x_ray.cpp
     x_ray.h
-)
-
-target_sources_grouped(
-    TARGET xrEngine
-    NAME "General\\Profiler"
-    FILES
-    profiler.cpp
-    profiler.h
-    profiler_inline.h
 )
 
 target_sources_grouped(
@@ -403,8 +390,6 @@ target_sources_grouped(
     FILES
     tntQAVI.cpp
     tntQAVI.h
-    xrImage_Resampler.cpp
-    xrImage_Resampler.h
     xrTheora_Stream.cpp
     xrTheora_Stream.h
     xrTheora_Surface.cpp

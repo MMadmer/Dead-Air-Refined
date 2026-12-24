@@ -56,8 +56,7 @@ void anti_aim_ability::load_from_ini(CInifile const* ini, pcstr const section)
 void anti_aim_ability::on_monster_death() { do_deactivate(); }
 bool anti_aim_ability::can_detect()
 {
-    CEntityAlive const* enemy = m_object->EnemyMan.get_enemy();
-    Fvector const self2enemy = enemy->Position() - m_object->Position();
+    Fvector const self2enemy = m_object->EnemyMan.known_position() - m_object->Position();
     Fvector const self_dir = m_object->Direction();
     float angle = angle_between_vectors(self2enemy, self_dir);
 

@@ -32,7 +32,6 @@
 #include "xrPhysics/IActivationShape.h"
 #include "xrPhysics/IPHWorld.h"
 #include "game_base_space.h"
-#include "xrEngine/profiler.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrCDB/xr_collide_defs.h"
@@ -321,9 +320,7 @@ void CExplosive::Explode()
     ////////////////////////////////
     //---------------------------------------------------------------------
     GetExplosionBox(m_vExplodeSize);
-    START_PROFILE("explosive/activate explosion box")
     ActivateExplosionBox(m_vExplodeSize, m_vExplodePos);
-    STOP_PROFILE
     m_wave.Start(*cast_game_object(), ExplosionSource(), m_fBlastRadius);
 //---------------------------------------------------------------------
 #ifdef DEBUG

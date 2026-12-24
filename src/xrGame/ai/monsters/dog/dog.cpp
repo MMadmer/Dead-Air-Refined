@@ -344,7 +344,7 @@ void CAI_Dog::HitEntityInJump(const CEntity* pEntity)
 // Lain: added
 u32 CAI_Dog::get_attack_rebuild_time()
 {
-    float dist = EnemyMan.get_enemy()->Position().distance_to(Position());
+    float dist = EnemyMan.known_position().distance_to(Position());
     return 100 + u32(25 * dist);
 }
 
@@ -360,6 +360,12 @@ bool CAI_Dog::can_use_agressive_jump(const IGameObject* enemy)
     }
 
     return enemy->Position().y - Position().y > delta_y;
+}
+
+void CAI_Dog::on_enemy_at_hand()
+{
+    if (CMonsterSquad* squad = monster_squad().get_squad(this))
+        squad->set_home_in_danger();
 }
 
 #ifdef _DEBUG

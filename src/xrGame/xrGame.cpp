@@ -7,7 +7,6 @@
 #include "xms_game.h"
 
 #include "xrEngine/xr_level_controller.h"
-#include "xrEngine/profiler.h"
 
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrUICore/ui_styles.h"
@@ -42,9 +41,6 @@ void Initialize()
     CCC_RegisterInput(); // XXX: Move to xrEngine
     // last: every stock command exists now, so a module's command can only take a free name
     XmsGame::RegisterModuleCommands();
-#ifdef DEBUG
-    g_profiler = xr_new<CProfiler>();
-#endif
 
     ImGui::SetAllocatorFunctions(
         [](size_t size, void* /*user_data*/)
@@ -65,10 +61,6 @@ void Finalize()
     xr_delete(UIStyles);
     StringTable().Destroy();
     CCC_DeregisterInput(); // XXX: Remove if possible
-
-#ifdef DEBUG
-    xr_delete(g_profiler);
-#endif
 }
 
 IGame_Persistent* CreatePersistent()
