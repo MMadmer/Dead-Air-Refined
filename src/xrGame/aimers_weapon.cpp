@@ -40,14 +40,8 @@ weapon::weapon(CGameObject* object, LPCSTR animation_id, bool animation_start, F
     bone_0.setXYZ(angles);
     VERIFY(_valid(bone_0));
 
-    CBoneInstance& bone = m_kinematics.LL_GetBoneInstance(m_bones_ids[bone_id0]);
-    BoneCallback const& old_callback = bone.callback();
-    void* old_callback_param = bone.callback_param();
-    bone.set_callback(bctCustom, &callback, &bone_0);
-
+    turn_bone(m_bones_ids[bone_id0], bone_0);
     compute_bone(bone_id1);
-
-    bone.set_callback(bctCustom, old_callback, old_callback_param);
 }
 
 void weapon::compute_bone(u32 const bone_id)

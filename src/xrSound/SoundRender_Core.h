@@ -100,6 +100,11 @@ public:
 
     void _restart() override;
 
+    void prepare(pcstr name) override
+    {
+        if (bPresent)
+            i_create_source(name);
+    }
     CSound* create(pcstr fName, esound_type sound_type, u32 game_type) override;
     void attach_tail(CSound& S, pcstr fName) override;
     void destroy(CSound& S) override;

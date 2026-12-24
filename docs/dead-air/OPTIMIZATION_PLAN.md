@@ -73,9 +73,15 @@ something 2% faster. Before a single optimization lands:
   many of those gave up at the limit. `GrizzlyTests --game <folder> --path-log
   <file> nav_bench.replay` asks them again on one thread and on all of them: the
   same answers, and what they cost.
-- Both are deterministic given the same level and seed, print one machine-
-  readable line each, and exist only to be run from the QA rig.
-- `tools/qa/optimization/Run-OptBench.ps1` boots the rig on a save, runs both,
+- `dar_bench_step` - puts the key of a step forward into the queue of the devices
+  while the player stands still, and counts the frames until his body and the eye
+  have moved. The frame that hears the key is 1. Both answers are one number, 1 or
+  2 at 60 frames a second: what is shown stands up to one step of the physics
+  (10 ms) behind.
+- `dar_bench_cdb` and `dar_bench_path` are deterministic given the same level and
+  seed. Every bench prints machine-readable lines marked `[optbench]` and exists
+  only to be run from the QA rig.
+- `tools/qa/optimization/Run-OptBench.ps1` boots the rig on a save, runs them,
   and writes the numbers next to the results of the previous run.
 
 Baseline captured **before** any change, from the current binaries.
@@ -202,9 +208,11 @@ oracle, fire and wind probes, foot IK, the character controller.
 
 ## Stage 6 - foot IK
 
-4792 lines, 100% untouched, per visible NPC per frame. `IKLimb.cpp` (1262),
-`math3d.cpp` (1017), `Dof7control.cpp` (725). The existing `ph_ik_dist` gate
-skips the work at range; this stage makes the work itself cheaper.
+Done: the 4792 lines of `xrGame/ik` are replaced by a solver in closed form
+(`xrCore/Animation/Limbs.h`). What is left of its cost is the rays under the
+feet, three for a foot and three for its next step, asked anew only when the
+foot has moved, by the jobs that make the poses; the `ph_ik_dist` gate skips
+them at range, and a creature nobody poses casts none.
 
 ## Explicitly not targets
 
@@ -294,9 +302,6 @@ Honestly stated, because the alternative is pretending 286k lines were all revie
   plan opens by warning against. `CControl_Manager`'s dispatch was read and is not the problem:
   `m_active_elems` holds at most a couple of dozen pointers and the cost is inside the virtual
   `update_frame`/`update_schedule` bodies.
-- **Stage 6, foot IK.** Read, not changed. `IKLimb`/`math3d`/`Dof7control` are already tight
-  about their square roots - each one is used once - so there is no free win of the kind the
-  other stages had, and anything beyond that is a solver rewrite.
 - **The GOAP solver.** Read. It enumerates every operator for every expanded vertex by design,
   and the world state is a sorted vector walked by merge. No redundancy to remove without
   changing the algorithm.
@@ -636,9 +641,6 @@ GPU as the limit that shows as waiting, not as frames: 48.7 FPS without these th
   runs Lua on a worker in that same window.
 - *The vegetation's lamp shadows* (`da_veg_lights_prepare`, 0.15 ms). Measured through the same sinks as the frame walk
   they took the game thread 0.3 ms: a few lamps do not pay for the sinks and the merge.
-- *The foot probes of the NPCs' IK* (`CIKLimb::Update`, 0.2 ms). Their result is read by the bone callbacks during the
-  render, so a worker would either race them or plant the feet a frame late, and it would call `PickBone` beside bones
-  being calculated.
 - *The bones' global lock* and *`Feel::Touch`.* The lock also serializes the physics callbacks; the touch callbacks go
   into game logic and scripts.
 - *A render thread overlapping the next simulation.* It would draw objects scripts are free to delete.

@@ -162,7 +162,7 @@ sharpest whole and the others by a third, and the sound comes from the last door
 (`ISoundScene::set_obstacles`, `sound_obstacles.cpp`), as boxes with a material; a door that shuts muffles, and the rooms
 are measured anew. A sound that goes with an object, or with a bone of it, is told so once where it starts
 (`carry_sound`, `carried_sounds.cpp`) and is moved every frame, however seldom its object thinks: what comes nearer in
-steps would howl.
+steps would howl. The voices of creatures go with their own frame (`CSoundPlayer`).
 
 **Rooms.** Sixty-four rays leave a place in all directions and go from wall to wall up to eight times, losing what each
 material swallows and scattering as it says; out of when and from where the energy comes back - and of what goes out
@@ -180,10 +180,9 @@ from the middle of what is open there: the window, the door. The sounds of weath
 sheet of metal drums, concrete is nearly silent.
 
 **What it costs is bounded.** An update looks for the ways of 40 sounds at most, besides those that begin in it, four to
-a job; of these 24 try many ways. The rooms take 32 first rays a frame, the open air 14. The tree of ways through the rooms has
-256 points at most, tries to grow 6 times a frame and looks after 8 of its points; for a moment after a level begins, the
-listener is put elsewhere or a door moves, 32 times and 48. How often a sound looks goes by its distance: every 0.08 s
-within 15 m, every 0.3 s far away. `rs_stats` counts the sounds that looked and the rays of the rooms, the tree and the
+a job; of these 24 try many ways. The rooms take 32 first rays a frame, the open air 14. For a moment after a level begins, the listener
+is put elsewhere or a door moves, the tree of ways through the rooms tries 32 new points a frame and looks at 48 old ones.
+How often a sound looks goes by its distance: every 0.08 s within 15 m, every 0.3 s far away. `rs_stats` counts the sounds that looked and the rays of the rooms, the tree and the
 open air ("Ways, rays"). Measured with 48 looped sounds round the listener (`GrizzlySound play`, a Dev build, a processor
 busy with other work): 0.5 ms an update in `l10u_bunker`, 0.13 ms on `l01_escape`, on the thread beside the picture and
 its jobs; the mixer's thread took 11 % of a core.
@@ -223,6 +222,9 @@ being opened, and a start of the game opens only what is new. The file is derive
 made again; another version of the format or a wrong checksum is no file. It is written by a task when nothing new has
 come for ten seconds, and at the end. There is no search of all sounds in the background: each is read when the game
 first names it, and most never are.
+
+`ISoundManager::prepare` names a sound ahead from any thread, so that its first `create` opens nothing. The level does it
+for every sound the section of an object to come names (`Spawner`), the numbered ones and the owner's voice included.
 
 A module's description of a sound (`.sndasset`) is laid over what the catalog answers, so it is never kept in it.
 

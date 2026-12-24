@@ -115,18 +115,19 @@ class Pass:
         """One frame of the sources; the milliseconds of the pass and its number of bricks."""
         rows = np.asarray(rows, np.float32).reshape(-1, 12)
         reach = np.array([bound(s) for s in rows])
-        bricks, items = [], []
+        bricks, items = np.zeros((0, 4), np.int64), np.zeros(0, np.int64)
         for volume in volumes:
             side = CELL[volume] * BRICK
             half = TEXELS[volume] // BRICK // 2
-            for place in np.ndindex(*(2 * half)):
-                b = np.array(place) - half
-                gap = np.maximum(np.maximum(b * side - rows[:, :3], rows[:, :3] - (b + 1) * side), 0.0)
-                near = np.flatnonzero((gap * gap).sum(1) < reach * reach)
-                if len(near):
-                    bricks.append((int(b[0]) & 0xFFFF | (int(b[2]) & 0xFFFF) << 16,
-                                   int(b[1]) & 0xFFFF | volume << 16 | fresh << 18, len(items), len(near)))
-                    items.extend(near)
+            place = np.stack(np.meshgrid(*(np.arange(-h, h) for h in half), indexing="ij"), -1).reshape(-1, 1, 3)
+            gap = np.maximum(np.maximum(place * side - rows[:, :3], rows[:, :3] - (place + 1) * side), 0.0)
+            near = (gap * gap).sum(-1) < reach * reach
+            count = near.sum(1)
+            word = place[:, 0] & 0xFFFF
+            made = np.stack((word[:, 0] | word[:, 2] << 16, word[:, 1] | volume << 16 | fresh << 18,
+                             len(items) + np.cumsum(count) - count, count), -1)
+            bricks = np.concatenate((bricks, made[count > 0]))
+            items = np.concatenate((items, np.nonzero(near)[1]))
         assert len(items) <= ITEMS and len(rows) <= ROWS
         raw = self.data.array
         raw[:rows.nbytes] = np.frombuffer(rows.tobytes(), np.uint8)

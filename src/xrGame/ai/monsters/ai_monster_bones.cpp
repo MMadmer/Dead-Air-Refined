@@ -6,7 +6,7 @@
 //****************************************************************************************************
 // class bonesBone
 //****************************************************************************************************
-void bonesBone::Set(CBoneInstance* b, u8 a, float ty, float cy, float r_s)
+void bonesBone::Set(u16 b, u8 a, float ty, float cy, float r_s)
 {
     bone = b;
     axis = a;
@@ -41,7 +41,7 @@ void bonesBone::Turn(u32 dt)
         params.cur_yaw += ((params.target_yaw > params.cur_yaw) ? dy : -dy);
 }
 
-void bonesBone::Apply()
+Fmatrix bonesBone::Rotation() const
 {
     float x = 0.f, y = 0.f, z = 0.f;
 
@@ -52,10 +52,7 @@ void bonesBone::Apply()
     if ((axis & AXIS_Z) == AXIS_Z)
         z = params.cur_yaw;
 
-    // создать матрицу вращения и умножить на mTransform боны
-    Fmatrix M;
-    M.setHPB(-y, -x, -z);
-    bone->mTransform.mulB_43(M);
+    return Fmatrix().setHPB(-y, -x, -z);
 }
 
 //****************************************************************************************************
@@ -72,7 +69,7 @@ void bonesManipulation::Reset()
     time_last_delta = 1;
 }
 
-void bonesManipulation::AddBone(CBoneInstance* bone, u8 axis_used)
+void bonesManipulation::AddBone(u16 bone, u8 axis_used)
 {
     bonesBone tempB;
 
@@ -81,7 +78,7 @@ void bonesManipulation::AddBone(CBoneInstance* bone, u8 axis_used)
     m_Bones.push_back(tempB);
 }
 
-void bonesManipulation::SetMotion(CBoneInstance* bone, u8 axis, float target_yaw, float r_speed, u32 t)
+void bonesManipulation::SetMotion(u16 bone, u8 axis, float target_yaw, float r_speed, u32 t)
 {
     int index = -1;
     // найти бону bone в m_Bones
@@ -106,7 +103,7 @@ void bonesManipulation::SetMotion(CBoneInstance* bone, u8 axis, float target_yaw
     time_started = 0;
 }
 
-void bonesManipulation::Update(CBoneInstance* bone, u32 cur_time)
+void bonesManipulation::Update(u32 cur_time)
 {
     // провести обработку всех костей
     bool bones_were_turned = false;
@@ -126,8 +123,7 @@ void bonesManipulation::Update(CBoneInstance* bone, u32 cur_time)
     {
         if (m_Bones[i].NeedTurn())
         {
-            if (m_Bones[i].bone == bone)
-                m_Bones[i].Turn(dt);
+            m_Bones[i].Turn(dt);
             bones_were_turned = true;
         }
     }
@@ -166,16 +162,18 @@ void bonesManipulation::Update(CBoneInstance* bone, u32 cur_time)
             bActive = false;
         }
     }
-
-    // Установить параметры из m_Bones
-    for (u32 i = 0; i < m_Bones.size(); ++i)
-    {
-        if (m_Bones[i].bone == bone)
-            m_Bones[i].Apply();
-    }
 }
 
-bonesAxis& bonesManipulation::GetBoneParams(CBoneInstance* bone, u8 axis_used)
+Fmatrix bonesManipulation::Rotation(u16 bone) const
+{
+    Fmatrix turn = Fidentity;
+    for (const bonesBone& axis : m_Bones)
+        if (axis.bone == bone)
+            turn.mulB_43(axis.Rotation());
+    return turn;
+}
+
+bonesAxis& bonesManipulation::GetBoneParams(u16 bone, u8 axis_used)
 {
     // найти бону bone в m_Bones
     for (u32 i = 0; i < m_Bones.size(); ++i)

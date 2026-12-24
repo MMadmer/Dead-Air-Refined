@@ -19,27 +19,33 @@ void CControllerDirection::reinit()
     m_head_look_point.set(0.f, 0.f, 0.f);
 }
 
-void CControllerDirection::bone_callback(CBoneInstance* B)
+void CControllerDirection::update_frame()
 {
-    CControllerDirection* this_class = static_cast<CControllerDirection*>(B->callback_param());
-    this_class->m_bones.Update(B, time());
+    inherited::update_frame();
+
+    m_bones.Update(time());
+    IKinematics* kinematics = smart_cast<IKinematics*>(m_controller->Visual());
+    kinematics->SetLayer(m_spine_turn, m_bones.Rotation(m_bone_spine));
+    kinematics->SetLayer(m_head_turn, m_bones.Rotation(m_bone_head));
 }
 
 void CControllerDirection::assign_bones()
 {
-    // Установка callback на кости
     IKinematics* kinematics = smart_cast<IKinematics*>(m_controller->Visual());
 
-    m_bone_spine = &kinematics->LL_GetBoneInstance(kinematics->LL_BoneID("bip01_spine"));
-    m_bone_head = &kinematics->LL_GetBoneInstance(kinematics->LL_BoneID("bip01_head"));
+    m_bone_spine = kinematics->LL_BoneID("bip01_spine");
+    m_bone_head = kinematics->LL_BoneID("bip01_head");
 
+    kinematics->RemoveLayer(m_spine_turn);
+    kinematics->RemoveLayer(m_head_turn);
     if (!m_controller->PPhysicsShell())
-    { //нельзя ставить колбеки, если создан физ шел - у него стоят свои колбеки!!!
-        m_bone_spine->set_callback(bctCustom, bone_callback, this);
-        m_bone_head->set_callback(bctCustom, bone_callback, this);
+    {
+        m_spine_turn = kinematics->AddLayer({.bone = m_bone_spine, .kind = poses::LayerKind::BoneTurn});
+        m_head_turn = kinematics->AddLayer({.bone = m_bone_head, .kind = poses::LayerKind::BoneTurn});
     }
 
     // Bones settings
+    m_bones = {};
     m_bones.Reset();
     m_bones.AddBone(m_bone_spine, AXIS_X);
     m_bones.AddBone(m_bone_spine, AXIS_Y);

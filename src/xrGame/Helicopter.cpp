@@ -98,7 +98,7 @@ void CHelicopter::Load(LPCSTR section)
     CHitImmunity::LoadImmunities(pSettings->r_string(section, "immunities_sect"), pSettings);
 
     // weapons
-    LoadGun(section);
+    LoadGun(section, m_mount);
     m_fire_time = pSettings->read_if_exists<float>(section, "fire_time", -1.f);
     m_no_fire_time = pSettings->read_if_exists<float>(section, "no_fire_time", -1.f);
     m_fire_trace_width = pSettings->read_if_exists<float>(section, "fire_trace_width", 0.f);

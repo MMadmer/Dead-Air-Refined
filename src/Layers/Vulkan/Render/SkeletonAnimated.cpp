@@ -522,6 +522,7 @@ void CKinematicsAnimated::DestroyCycle(CBlend& B)
 {
     if (GetBlendDestroyCallback())
         GetBlendDestroyCallback()->BlendDestroy(B);
+    m_layers.forget(B);
     B.set_free_state();
     const CPartDef& P = m_rig->parts.part(B.bone_or_part);
     for (u32 i = 0; i < P.bones.size(); i++)
@@ -617,6 +618,7 @@ void CKinematicsAnimated::LL_UpdateFxTracks(float dt)
             {
                 // destroy fx
                 // B.blend = CBlend::eFREE_SLOT;
+                m_layers.forget(B);
                 B.set_free_state();
                 Bone_Motion_Stop((*bones)[B.bone_or_part], *I);
                 blend_fx.erase(I);
@@ -954,22 +956,31 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
 
 }
 
-void CKinematicsAnimated::LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys)
+void CKinematicsAnimated::LL_BuldBoneMatrixDequatize(
+    const CBoneData* bd, u8 channel_mask, SKeyTable& keys, float ahead)
 {
     u16 SelfID = bd->GetSelfID();
     CBlendInstance& BLEND_INST = LL_GetBlendInstance(SelfID);
     CKey BK[MAX_CHANNELS][MAX_BLENDED]; // base keys
 
-    for (auto &it : BLEND_INST.blend_vector())
+    CBlend later;
+    for (CBlend* blend : BLEND_INST.blend_vector())
     {
-        CBlend* B = it;
+        const CBlend* B = blend;
+        if (ahead > 0.f)
+        {
+            later.set(*blend);
+            later.update(ahead, nullptr);
+            B = &later;
+        }
         const u8 channel = B->channel;
         if (!(channel_mask & (1 << channel)))
             continue;
 
         int& b_count = keys.chanel_blend_conts[channel];
         CKey* D = &keys.keys[channel][b_count];
-        keys.blends[channel][b_count] = B;
+        keys.blends[channel][b_count] = blend;
+        keys.amounts[channel][b_count] = B->blendAmount;
         CMotion& M = *LL_GetMotion(B->motionID, SelfID);
         Dequantize(*D, *B, M);
 
@@ -1000,7 +1011,7 @@ void CKinematicsAnimated::LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* p
     CKey Result;
     if (!(keys.chanel_blend_conts[1] | keys.chanel_blend_conts[2] | keys.chanel_blend_conts[3]))
     {
-        MixInterlerp(Result, keys.keys[0], keys.blends[0], keys.chanel_blend_conts[0]);
+        MixInterlerp(Result, keys.keys[0], keys.blends[0], keys.amounts[0], keys.chanel_blend_conts[0]);
         VERIFY(_valid(Result.T));
         VERIFY(_valid(Result.Q));
     }
@@ -1017,8 +1028,8 @@ void CKinematicsAnimated::LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* p
                 continue;
             // data for channel mix cycle based on ch_count
             channels.get_def(j, BC[ch_count]);
-            process_single_channel(
-                channel_keys[ch_count], BC[ch_count], keys.keys[j], keys.blends[j], keys.chanel_blend_conts[j]);
+            process_single_channel(channel_keys[ch_count], BC[ch_count], keys.keys[j], keys.blends[j], keys.amounts[j],
+                keys.chanel_blend_conts[j]);
             ++ch_count;
         }
         // Mix channels
@@ -1045,25 +1056,27 @@ void CKinematicsAnimated::LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* p
 #endif
 }
 
-// Добавить скриптовое смещение для кости --#SM+#--
-void CKinematicsAnimated::LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset)
-{
-    inherited::LL_AddTransformToBone(offset);
-}
-
-// Обнулить скриптовое смещение для конкретной кости или всех сразу (bone_id = BI_NONE) --#SM+#--
-void CKinematicsAnimated::LL_ClearAdditionalTransform(u16 bone_id) { inherited::LL_ClearAdditionalTransform(bone_id); }
-
 void CKinematicsAnimated::BuildBoneMatrix(
-    const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 channel_mask /*= (1<<0)*/)
+    const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 channel_mask, std::span<const poses::Layer> layers,
+    float ahead)
 {
     SKeyTable keys;
-    LL_BuldBoneMatrixDequatize(bd, channel_mask, keys);
+    LL_BuldBoneMatrixDequatize(bd, channel_mask, keys, ahead);
+    for (const poses::Layer& layer : layers)
+    {
+        if (layer.kind != poses::LayerKind::MotionTurn || layer.bone != bd->GetSelfID())
+            continue;
+        for (u16 channel = 0; channel < MAX_CHANNELS; ++channel)
+        {
+            for (int i = 0; i < keys.chanel_blend_conts[channel]; ++i)
+            {
+                if (keys.blends[channel][i] == layer.motion)
+                    keys.keys[channel][i].Q.set(layer.value);
+            }
+        }
+    }
 
     LL_BoneMatrixBuild(bi, parent, keys);
-
-    CalculateBonesAdditionalTransforms(bd, bi, parent, channel_mask); //--#SM+#--
-
 }
 
 void CKinematicsAnimated::OnCalculateBones() { UpdateTracks(); }

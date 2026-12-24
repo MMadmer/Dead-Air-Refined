@@ -16,7 +16,6 @@
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/PHScriptCall.h"
 #include "xrPhysics/PHSimpleCalls.h"
-#include "doors_manager.h"
 
 void CScriptGameObject::SetTipText(LPCSTR tip_text) { object().set_tip_text(tip_text); }
 void CScriptGameObject::SetTipTextDefault() { object().set_tip_text_default(); }
@@ -33,18 +32,12 @@ Fvector CScriptGameObject::GetCurrentDirection()
     return obj->GetCurrentDirection();
 }
 
-CScriptGameObject::CScriptGameObject(CGameObject* game_object) : m_game_object(game_object), m_door(nullptr)
+CScriptGameObject::CScriptGameObject(CGameObject* game_object) : m_game_object(game_object)
 {
     R_ASSERT2(m_game_object, "Null actual object passed!");
 }
 
-CScriptGameObject::~CScriptGameObject()
-{
-    if (!m_door)
-        return;
-
-    unregister_door();
-}
+CScriptGameObject::~CScriptGameObject() = default;
 
 namespace
 {
@@ -61,11 +54,6 @@ void CScriptGameObject::Retire(CScriptGameObject*& handle)
 {
     if (!handle)
         return;
-    if (handle->m_door)
-    {
-        handle->unregister_door();
-        handle->m_door = nullptr;
-    }
     handle->m_game_object = nullptr;
     g_retired_handles.push_back({handle, Device.dwTimeGlobal});
     handle = nullptr;

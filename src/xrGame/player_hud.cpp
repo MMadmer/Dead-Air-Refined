@@ -812,13 +812,8 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
 
         R_ASSERT3(M2.valid(), "model has no motion [idle] ", m_visual_name.c_str());
 
-        if (!m_monolithic)
-        {
-            const u16 root_id = m_model->LL_GetBoneRoot();
-            CBoneInstance& root_binst = m_model->LL_GetBoneInstance(root_id);
-            root_binst.set_callback_overwrite(TRUE);
-            root_binst.mTransform.identity();
-        }
+        if (!m_monolithic && !m_still_root)
+            m_still_root = m_model->AddLayer({.bone = m_model->LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace});
 
         // the item model keeps in step with the hands, a cycle of its own only, wrapped over its own
         // length; a monolithic one is its own hands
@@ -1572,12 +1567,11 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
         if (mid.valid())
         {
             IKinematics* k_item = m_scene_item_model->dcast_PKinematics();
-            if (k_item && m_scene_item_root_lock)
+            k_item->RemoveLayer(m_scene_item_still_root);
+            if (m_scene_item_root_lock)
             {
-                const u16 root_id = k_item->LL_GetBoneRoot();
-                CBoneInstance& root = k_item->LL_GetBoneInstance(root_id);
-                root.set_callback_overwrite(TRUE);
-                root.mTransform.identity();
+                m_scene_item_still_root =
+                    k_item->AddLayer({.bone = k_item->LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace});
             }
 
             const u16 pc = m_scene_item_model->partitions().count();
@@ -1636,6 +1630,7 @@ void player_hud::scene_item_release()
     IRenderVisual* v = m_scene_item_visual;
     m_scene_item_visual = nullptr;
     m_scene_item_model = nullptr;
+    m_scene_item_still_root = 0;
     GEnv.Render->model_Delete(v);
 }
 

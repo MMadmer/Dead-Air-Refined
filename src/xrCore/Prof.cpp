@@ -69,6 +69,9 @@ struct Writer
             return;
         ScopeLock lock(&s_lock);
         ring->taken = false;
+        // The ring may already be another thread's when a destructor of this one still has a zone.
+        ring = nullptr;
+        refused = true;
     }
 };
 

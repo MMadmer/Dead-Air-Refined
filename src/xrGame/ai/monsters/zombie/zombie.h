@@ -1,7 +1,6 @@
 #pragma once
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/controlled_entity.h"
-#include "ai/monsters/ai_monster_bones.h"
 #include "ai/monsters/anim_triple.h"
 
 #define FAKE_DEATH_TYPES_COUNT 4
@@ -10,8 +9,6 @@ class CZombie : public CBaseMonster, public CControlledEntity<CZombie>
 {
     using inherited = CBaseMonster;
     using CControlled = CControlledEntity<CZombie>;
-
-    bonesManipulation Bones;
 
 public:
     CZombie();
@@ -27,13 +24,8 @@ public:
     bool ability_pitch_correction() override { return false; }
     void shedule_Update(u32 dt) override;
 
-    static void BoneCallback(CBoneInstance* B);
-    void vfAssignBones();
-
     bool use_center_to_aim() const override { return true; }
     pcstr get_monster_class_name() override { return "zombie"; }
-    CBoneInstance* bone_spine;
-    CBoneInstance* bone_head;
 
     SAnimationTripleData anim_triple_death[FAKE_DEATH_TYPES_COUNT];
     u8 active_triple_idx;
