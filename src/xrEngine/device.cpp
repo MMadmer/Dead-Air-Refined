@@ -204,6 +204,12 @@ bool CRenderDevice::BeforeFrame()
 
     if (g_pGamePersistent && g_pGamePersistent->Loading().active())
     {
+        // The end of the program does not wait for the end of a loading.
+        if (Engine.Event.Peek("KERNEL:quit"))
+        {
+            Engine.Event.OnFrame();
+            return false;
+        }
         g_pGamePersistent->LoadAdvance();
         g_pGamePersistent->LoadDraw();
         return false;

@@ -496,7 +496,7 @@ void da_ai_on_death(CAI_Stalker& npc, IGameObject* who)
     Registry::died(npc);
 }
 
-void da_ai_level_unload()
+void da_ai_forget()
 {
     // Per-NPC and per-squad lane state goes first, the lanes' level-wide state after it. The trait table is a
     // session registry and stays.

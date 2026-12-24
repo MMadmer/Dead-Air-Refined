@@ -239,11 +239,7 @@ void CLevelSoundManager::Load()
     }
 }
 
-CLevelSoundManager::~CLevelSoundManager()
-{
-    carried_sounds::clear();
-    CSoundLayers::forget();
-}
+CLevelSoundManager::~CLevelSoundManager() { CSoundLayers::forget(); }
 
 void CLevelSoundManager::Update()
 {

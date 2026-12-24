@@ -16,6 +16,8 @@ void SetSDLSettings(pcstr title)
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
     SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "0");
     SDL_SetHint(SDL_HINT_APP_NAME, title);
+    // The window that is closed asks the game to end: the level goes first, then the program.
+    SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
 }
 } // namespace
 

@@ -105,5 +105,6 @@ u32 plan(const SurfaceContact* contacts, u32 count, const Fvector& eye, u32 (*fl
 // A step is always taken: creatures hear it at any distance. Of the others only what will get an answer is.
 void submit(const SurfaceContact& contact);
 void play();
-void level_unload();
+// The contacts go with the objects of their game.
+void forget();
 } // namespace surface_fx

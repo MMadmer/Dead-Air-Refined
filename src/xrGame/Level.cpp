@@ -1,7 +1,6 @@
 #include "pch_script.h"
 #include "xrEngine/FDemoRecord.h"
 #include "ai_trace.h"
-#include "da_ai.h"
 #include "frame_systems.h"
 #include "xms_level_dress.h"
 #include "xrEngine/FDemoPlay.h"
@@ -16,8 +15,6 @@
 #include "script_game_object.h"
 #include "da_shells.h"
 #include "debris.h"
-#include "presence.h"
-#include "surface_fx.h"
 #include "da_gamepad_feedback.h"
 #include "HUDManager.h"
 #include "xrServer.h"
@@ -46,8 +43,6 @@
 #include "xrEngine/camera/CameraRig.h"
 #include "level_sounds.h"
 #include "Car.h"
-#include "trade_terms.h"
-#include "relation_registry.h"
 #include "MainMenu.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "Actor.h"
@@ -102,7 +97,6 @@ CLevel::CLevel()
 CLevel::~CLevel()
 {
     AiTrace::on_level_unload();
-    da_ai_level_unload();
     VoxelGame::OnLevelUnload();
     LevelAir::unload();
     LevelSurfaces::unload();
@@ -153,12 +147,6 @@ CLevel::~CLevel()
     xr_delete(m_map_spots);
     xr_delete(m_map_manager);
     delete_data(m_game_task_manager);
-    // here we clean default trade params
-    // because they should be new for each saved/loaded game
-    // and I didn't find better place to put this code in
-    // XXX nitrocaster: find better place for this clean()
-    forget_everybodys_trade();
-    RELATION_REGISTRY::ForgetLevel();
     if (g_tutorial && g_tutorial->m_pStoredInputReceiver == this)
         g_tutorial->m_pStoredInputReceiver = nullptr;
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)
@@ -166,8 +154,6 @@ CLevel::~CLevel()
     CScriptGameObject::ReleaseRetired(true);
     da_shells::level_unload();
     debris::level_unload();
-    surface_fx::level_unload();
-    presence::level_unload();
 }
 
 void CLevel::PrefetchSound(LPCSTR name)

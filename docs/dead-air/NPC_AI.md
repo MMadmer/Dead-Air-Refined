@@ -537,7 +537,8 @@ Other hooks: `da_ai_spawn` (end of `net_Spawn`, alive only: state, profile, radi
 actually applied, after the Lua before-hit callback), `da_ai_update_cl` (the fire gate, decided on the main thread
 before the object handler is queued: with `mt_object_handler` the object handlers of different stalkers run in
 parallel, so nothing they reach may run Lua or touch another NPC's state), weapon shot, reload and fire-loop hooks,
-steps, torch switches, the bullet near-miss queue, and `da_ai_level_unload` at the start of `~CLevel`.
+steps, torch switches, the bullet near-miss queue, and `da_ai_forget` when the objects of a game go
+(`CLevel::remove_objects`: the end of the level, and a saved game loaded over it).
 
 State: `CAI_Stalker` holds one `DaAi::NpcState*` (profile, sim squad id, band, radio trait and one pointer per part:
 knowledge, senses, comms, tactics, morale, search). Squads are keyed by the sim squad id (`m_group_id`; an NPC without

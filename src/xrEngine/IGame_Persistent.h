@@ -150,6 +150,8 @@ public:
     virtual void PreStart(pcstr op);
     virtual void Start(pcstr op);
     virtual void Disconnect();
+    // The level goes, whole or half loaded, with what still loads of it. False when there is none.
+    bool LeaveLevel();
 
     // A window over the main menu asks, every frame it is up, for the level under it blurred
     // (shaders\r3\da_menu_blur.h); a frame that did not ask leaves it sharp.

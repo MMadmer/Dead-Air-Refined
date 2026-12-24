@@ -58,7 +58,8 @@ namespace presence
 {
 void tell(const Presence& body);
 void answer();
-void level_unload();
+// The bodies go with the objects of their game.
+void forget();
 
 // Of a move in so many seconds: how fast it was, and none when nothing on foot goes so far - it was put there.
 Fvector velocity_of(const Fvector& from, const Fvector& to, float seconds, float fastest);

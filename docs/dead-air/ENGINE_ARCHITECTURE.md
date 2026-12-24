@@ -73,6 +73,10 @@ own table to it.
 - A need says what is really used, not what happened to come first: a need too many makes the start longer.
 - The log says for every service how long it took and when it was up, and the same for the parts of the long ones
   (`src/xrEngine/Start/StartupProfile.h`).
+- Whatever closes the game - the window's cross, the taskbar, Alt+F4, `quit` - asks for `KERNEL:disconnect` and
+  `KERNEL:quit`: the level goes, then the loop ends. A loading serves them between two of its steps. A signal or the loss of
+  the display ends the loop at once, so the game's own service leaves a level that is still there as it stops. Both go by
+  `IGame_Persistent::LeaveLevel`.
 
 ### Loading a level
 
@@ -97,9 +101,15 @@ needs, and that is the only order there is besides the main line's own. `CLevel:
   the window's messages are taken. After a step with a `rest` the program goes once round its loop.
 - A step that fails says so with `give_up`: what has not begun is passed over, and the last step, which comes after everything
   that runs beside the line too, takes the level down. Whoever leaves a loading half way (a disconnect, the end of the program)
-  calls `drop` first: it waits for what is under way. `IRender::level_Unload` takes down whatever part of a level there is.
+  does it by `LeaveLevel`, which calls `drop` first: it waits for what is under way. `IRender::level_Unload` takes down
+  whatever part of a level there is.
 - The level's own files are read ahead of the steps that take them, from the moment the level is known (ASSETS.md, "Reading
   ahead").
+- A saved game of the level that runs is loaded over it: its objects go (`CLevel::remove_objects`), the level stays. What a
+  game leaves beside its objects - what the creatures knew, the fights, the trade, the bodies in the world, debris, cartridge
+  cases, carried sounds, broken ice, trails in the snow - goes at the same moment (`forget_game` in
+  `src/xrGame/Level_network.cpp`), and so at the end of a level too. State kept outside an object by its number belongs there:
+  the next game gives the numbers again.
 - Models of the objects that will stand round the player are announced to the loaders (ASSETS.md) once the level's shaders are
   there, and wait for the first updates of the level.
 - `-load_serial` does the same table on the main line's thread alone, in one order. A level that is wrong only without it has a

@@ -558,10 +558,15 @@ void update()
     std::erase_if(pieces, [](const auto& piece) { return piece->gone(); });
 }
 
-void level_unload()
+void forget()
 {
     pieces.clear();
-    parts.clear();
     bodies = first_to_move = 0;
+}
+
+void level_unload()
+{
+    forget();
+    parts.clear();
 }
 } // namespace debris

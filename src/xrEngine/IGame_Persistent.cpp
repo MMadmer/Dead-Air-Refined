@@ -245,25 +245,13 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
     }
     else if (E == eDisconnect)
     {
-        if (pInput != nullptr == Engine.Event.Peek("KERNEL:quit"))
+        if (pInput && Engine.Event.Peek("KERNEL:quit"))
             pInput->GrabInput(false);
 
-        // What still loads beside the main line reads the level and the game.
-        m_loading.drop();
-        if (g_pGameLevel)
+        if (LeaveLevel() && !Engine.Event.Peek("KERNEL:quit") && !Engine.Event.Peek("KERNEL:start"))
         {
-            const bool show = Console->bVisible;
-            Console->Hide();
-            g_pGameLevel->net_Stop();
-            DestroyLevel(g_pGameLevel);
-            if (show)
-                Console->Show();
-
-            if ((false == Engine.Event.Peek("KERNEL:quit")) && (false == Engine.Event.Peek("KERNEL:start")))
-            {
-                Console->Execute("main_menu off");
-                Console->Execute("main_menu on");
-            }
+            Console->Execute("main_menu off");
+            Console->Execute("main_menu on");
         }
         Disconnect();
     }
@@ -297,6 +285,22 @@ void IGame_Persistent::Start(pcstr op)
         UpdateGameType();
 
     VERIFY(ps_destroy.empty());
+}
+
+bool IGame_Persistent::LeaveLevel()
+{
+    // What still loads beside the main line reads the level and the game.
+    m_loading.drop();
+    if (!g_pGameLevel)
+        return false;
+
+    const bool show = Console->bVisible;
+    Console->Hide();
+    g_pGameLevel->net_Stop();
+    DestroyLevel(g_pGameLevel);
+    if (show)
+        Console->Show();
+    return true;
 }
 
 void IGame_Persistent::Disconnect()

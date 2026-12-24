@@ -37,5 +37,7 @@ void blast(const Fvector& centre, float radius, float impulse);
 void ground_changed(const Fbox& box);
 
 void update();
+// The pieces go with the objects of the game they come from; what is known of the parts stays with the level.
+void forget();
 void level_unload();
 } // namespace debris

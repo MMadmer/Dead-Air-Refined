@@ -347,7 +347,7 @@ void answer()
     wet_visor();
 }
 
-void level_unload()
+void forget()
 {
     told.clear();
     for (const auto& body : bodies)

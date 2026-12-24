@@ -62,7 +62,7 @@ const xr_vector<SDaIceHole>& da_ice_holes();
 constexpr u32 da_ice_holes_max = 96;
 constexpr u32 da_ice_holes_gpu = da_ice_holes_max;
 u32 da_ice_holes_near(const Fvector& eye, Fvector4 (&out)[da_ice_holes_gpu]);
-// A level load clears them (the holes of another level, or of a load, are not this one's).
+// The holes belong to the game they were broken in: they go with its objects (CLevel::remove_objects).
 void da_ice_reset();
 // xrEngine only: the refreeze of the frame (Frame/FrameSystems.cpp).
 void da_ice_frame();
