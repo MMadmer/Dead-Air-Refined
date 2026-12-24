@@ -769,9 +769,9 @@ void CUIModsWnd::Update()
 {
     inherited::Update();
 
-    // the console's commands wait for a window that draws; "wait <ms>" holds the rest
+    // the console's commands wait for a window that draws; "wait <ms>" holds the rest, the menu's pause or not
     xr_vector<xr_string>& queue = mods_queue();
-    while (!queue.empty() && Device.dwTimeGlobal >= m_queueResume)
+    while (!queue.empty() && Device.dwTimeContinual >= m_queueResume)
     {
         const xr_string command = queue.front();
         queue.erase(queue.begin());
@@ -1680,7 +1680,7 @@ void CUIModsWnd::RunCommand(const xr_string& command)
     else if (verb == "state")
         LogState();
     else if (verb == "wait")
-        m_queueResume = Device.dwTimeGlobal + static_cast<u32>(std::max(0, atoi(rest.c_str())));
+        m_queueResume = Device.dwTimeContinual + static_cast<u32>(std::max(0, atoi(rest.c_str())));
     else if (verb == "mark")
         Msg("* [mods-ui] mark %s", rest.c_str());
     else

@@ -12,6 +12,7 @@ namespace xray::render
 {
 void da_streamline_init(const gvk::AdapterDesc&) {}
 void da_streamline_vk_requirements(gvk::ExternalRequirements&) {}
+void da_streamline_vk_instance_created() {}
 void da_streamline_vk_device_created(const gvk::NativeDeviceInfo&) {}
 void* da_streamline_vk_device_proc(const char*) { return nullptr; }
 void da_streamline_shutdown() {}

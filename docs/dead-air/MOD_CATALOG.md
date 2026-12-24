@@ -462,7 +462,6 @@ shader `.s` files are Lua too).
 | `string.buffer` | its buffers hand out raw pointers a script reads and writes by index |
 | `package.loadlib`, the C and all-in-one searchers, `package.cpath` | native modules |
 | `package.searchpath` | asks the disk about any path, a network one included |
-| `login_manager:forgot_password` | it opens a page; a script opens none |
 | `os.execute`, `io.popen`, `os.tmpname`, `os.getenv`, `io.tmpfile` | programs, the world outside |
 | `string.dump` | bytecode |
 | `jit.util` | engine internals |
@@ -514,8 +513,9 @@ keeps the origin of the one that ran it.
 A link the game opens for a script or a server - in any mode - is a web address and
 nothing else (`http://` or `https://`, a host, plain ASCII, none of the characters that
 end an argument of a command line), handed to the shell as an address. It never goes
-through a command interpreter: `login_manager:forgot_password` once did, and whatever
-followed the address was a program started in the player's name.
+through a command interpreter. `login_manager:forgot_password` once did, and whatever
+followed the address was a program started in the player's name; the login of a
+multiplayer service is gone, and the name is kept and does nothing.
 
 ### 9.3 Paths
 

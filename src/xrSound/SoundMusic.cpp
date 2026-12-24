@@ -162,6 +162,7 @@ const SoundMusicQueue::Track* SoundMusic::next_track()
 void SoundMusic::begin(Deck& deck, const SoundMusicQueue::Track& track, double now, ALint64SOFT due)
 {
     const bool looped = !m_queue.next_track || m_queue.tracks.size() == 1;
+    Msg("* [screens] music: %s", track.sounds[0]->file_name());
     deck.volume = track.volume;
     for (u32 i = 0; i < track.sounds.size() && track.sounds[i]; ++i)
     {

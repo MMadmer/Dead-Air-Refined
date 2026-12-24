@@ -284,7 +284,7 @@ Assert-That 'mixing leaves other modules a chance on the loading screen' ($log -
 Write-Host '== B: a real loading with every kind of layer'
 $log = Invoke-Engine -Phase 'loading' -Commands @('xms_screens_force loading screens_a.night', 'loading_screen_capture 12') -Start 'server(all/single/alife/new) client(localhost)' `
     -WaitFor @('\[screens\] loading: screens_a\.night', '\[loading\] its own thread drew')
-Assert-That 'the screen tied to a track plays it' ($log -match '\[screens\] music: xms_screens\\screens_a\\rain\.ogg')
+Assert-That 'the screen tied to a track plays it' ($log -match '\[screens\] music: xms_screens\\screens_a\\rain')
 Assert-That 'no layer was refused' (-not ($log -match '! \[screens\]|! \[loading\]'))
 $frames = @(Get-ChildItem -LiteralPath (Join-Path $qaAppData 'screenshots') -Directory -Filter 'loading_*' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 |
     ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -File })

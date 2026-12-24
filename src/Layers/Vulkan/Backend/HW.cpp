@@ -140,6 +140,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         if (ThisInstanceIsGlobal())
         {
             info.externalRequirements = &da_vk_requirements;
+            info.instanceCreated = &da_streamline_vk_instance_created;
             info.deviceExtensions = &da_xess_vk_device_extensions;
             info.deviceFeatures = &da_xess_vk_device_features;
             info.deviceCreated = &da_streamline_vk_device_created;

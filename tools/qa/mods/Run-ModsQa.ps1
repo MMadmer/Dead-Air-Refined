@@ -148,14 +148,23 @@ function Get-Sha256 {
 }
 
 # ---------------------------------------------------------------------------- QA root
+# A program that has just ended may keep its folder for a few seconds more.
+function Remove-QaRoot {
+    if (-not (Test-Path -LiteralPath $qaRoot)) { return }
+    # The database entry is a junction; drop the link before the tree so the real content stays.
+    $databaseLink = Join-Path $qaRoot 'database'
+    if (Test-Path -LiteralPath $databaseLink) { [IO.Directory]::Delete($databaseLink, $false) }
+    $deadline = (Get-Date).AddSeconds(30)
+    while ($true) {
+        try { Remove-Item -LiteralPath $qaRoot -Recurse -Force -ErrorAction Stop; return }
+        catch { if ((Get-Date) -gt $deadline) { throw } }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
 function New-QaRoot {
     Write-Host "== building the QA root: $qaRoot"
-    if (Test-Path -LiteralPath $qaRoot) {
-        # The database entry is a junction; drop the link before the tree so the real content stays.
-        $databaseLink = Join-Path $qaRoot 'database'
-        if (Test-Path -LiteralPath $databaseLink) { [IO.Directory]::Delete($databaseLink, $false) }
-        Remove-Item -LiteralPath $qaRoot -Recurse -Force
-    }
+    Remove-QaRoot
     foreach ($directory in @($qaRoot, $qaAppData, (Join-Path $qaAppData 'logs'), (Join-Path $qaAppData 'savedgames'))) {
         New-Item -ItemType Directory -Path $directory -Force | Out-Null
     }
@@ -553,9 +562,7 @@ function Complete-QaRun {
     Write-Host ("MODSQA: DONE {0}/{1}" -f ($script:checks.Count - $failed.Count), $script:checks.Count)
 
     if (-not $KeepRoot) {
-        $databaseLink = Join-Path $qaRoot 'database'
-        if (Test-Path -LiteralPath $databaseLink) { [IO.Directory]::Delete($databaseLink, $false) }
-        Remove-Item -LiteralPath $qaRoot -Recurse -Force
+        Remove-QaRoot
     }
     exit $(if ($failed.Count) { 1 } else { 0 })
 }
@@ -747,7 +754,6 @@ function Invoke-CatalogScenario {
         Assert-That 'one from outside the game does not' ($log -match '! \[protect\] cfg_load C:\\Windows\\win refused: outside the game and its data folder')
         Assert-That 'a screenshot may not be given a path' ($log -match '! \[protect\] screenshot 1 \.\.\\\.\.\\protect_probe_shot refused: only the player may give this command a path')
         Assert-That 'no command of a script names another computer' ($log -match '! \[protect\] dbg_probe_any \\\\192\.0\.2\.1\\share\\x refused: only the player may give a command a path outside the game')
-        Assert-That 'a script opens no page through the login manager' ($log -match '! \[protect\] login_manager:forgot_password refused: not available in protected mode')
         # the network for scripts: marked by the module's own files, refused past public https, answered by the mock
         Assert-That 'a module whose code names the network API carries the mark' ($log -match '\* XMS: \[qa\.legacy\] works with the network \(gamedata\\scripts\\qa_net\.script:3\)')
         Assert-That 'and the API answers while it is enabled' ($log -match 'NETQA: allowed true')

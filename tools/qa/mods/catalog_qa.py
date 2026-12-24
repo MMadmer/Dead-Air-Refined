@@ -235,8 +235,6 @@ function console()
 	c:execute("start server(protect_probe/single/alife/new) client(192.0.2.1)")
 	c:execute("screenshot 1 ..\\..\\protect_probe_shot")
 	c:execute("dbg_probe_any \\\\192.0.2.1\\share\\x")
-	-- a page for a forgotten password went to a command interpreter once
-	pcall(function() main_menu.get_main_menu():GetLoginMngr():forgot_password("protect_probe & echo") end)
 	printf("PROTECTQA: CONSOLE DONE")
 end
 

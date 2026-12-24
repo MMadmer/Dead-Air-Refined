@@ -847,7 +847,7 @@ void CUIDebugMenuWnd::FillCard()
         m_buttons[i]->Show(picked && !card.buttons[i].empty());
         m_buttons[i]->SetText(card.buttons[i].c_str());
     }
-    m_status->SetText(Device.dwTimeGlobal < tab.statusUntil ? tab.status.c_str() : "");
+    m_status->SetText(Device.dwTimeContinual < tab.statusUntil ? tab.status.c_str() : "");
 }
 
 void CUIDebugMenuWnd::SetChoice(int choice)
@@ -872,7 +872,7 @@ void CUIDebugMenuWnd::SetStatus(const xr_string& text)
 {
     Tab& tab = *Current();
     tab.status = text;
-    tab.statusUntil = Device.dwTimeGlobal + 4000;
+    tab.statusUntil = Device.dwTimeContinual + 4000;
     m_status->SetText(text.c_str());
 }
 
@@ -978,7 +978,7 @@ void CUIDebugMenuWnd::Update()
     m_searchHint->Show(!m_search->GetText()[0]);
     if (tab->card.count && m_countText != m_countEdit->GetText() && !m_countEdit->IsInputFocused())
         SetCount(atoi(m_countEdit->GetText()));
-    if (!tab->status.empty() && Device.dwTimeGlobal >= tab->statusUntil)
+    if (!tab->status.empty() && Device.dwTimeContinual >= tab->statusUntil)
     {
         tab->status.clear();
         m_status->SetText("");

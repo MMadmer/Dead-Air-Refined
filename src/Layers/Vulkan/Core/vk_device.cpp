@@ -1421,6 +1421,8 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
         return gvk::Result::Unsupported;
     }
     g_vk.LoadInstance(instance);
+    if (info.instanceCreated)
+        info.instanceCreated();
     if (!layers.empty() && g_vk.vkCreateDebugUtilsMessengerEXT)
     {
         VkDebugUtilsMessengerCreateInfoEXT m{VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT};

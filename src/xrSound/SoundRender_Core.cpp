@@ -689,9 +689,15 @@ void CSoundRender_Core::give_music()
             track.sounds = { streamer_choice(i_create_source((name + "_l").c_str())),
                 streamer_choice(i_create_source((name + "_r").c_str())) };
         else
+        {
             Msg("! SOUND: there is no music '%s'", name.c_str());
-        if (!track.sounds[0])
             continue;
+        }
+        if (!track.sounds[0])
+        {
+            Msg("* [screens] music: %s is copyrighted - passed over", name.c_str());
+            continue;
+        }
         queue.tracks.push_back(track);
         queue.order.push_back({ name, track_asked.weight });
     }

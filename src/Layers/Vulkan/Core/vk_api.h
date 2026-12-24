@@ -108,9 +108,10 @@ struct DeviceCreateInfo
     // The immediate context records on a thread of its own: the caller's calls become commands of a stream
     // (vk_stream.h) and the caller goes on at once. Off: the caller's thread records (-vk_no_rthread).
     bool recordingThread = true;
-    // An SDK sharing the device: asked for its requirements before the instance exists, told the native
-    // objects right after the device does (null = none).
+    // An SDK sharing the device: asked for its requirements before the instance exists, told when it does, given the
+    // native objects right after the device exists (null = none).
     void (*externalRequirements)(ExternalRequirements& out) = nullptr;
+    void (*instanceCreated)() = nullptr;
     void (*deviceCreated)(const NativeDeviceInfo& device) = nullptr;
     // The SDK's own entry points the layer calls instead of the driver's (by name, asked after deviceCreated):
     // the swap chain calls, so it sees every present, and image creation, so it knows the images it is

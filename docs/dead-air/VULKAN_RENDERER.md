@@ -44,6 +44,10 @@ renderers are removed. The documents of its features are in `render-features/`.
     looking for updates of themselves. What the instance and the device need from it - the extensions, the features, the
     queues - is remembered beside the pipeline cache (`streamline.ltx`, by the adapter, the driver and the DLLs), so the
     device is made without waiting; only the first start after a change of one of them waits.
+    `slInit` makes instances of its own to ask about the adapters. It is called once the game's instance exists, and its
+    instances get no implicit layer but NVIDIA's (`VK_LOADER_LAYERS_DISABLE`): an overlay's layer (RTSS, OBS) locks itself
+    and calls the loader while the game's swap chain is made, the loader locks itself and calls the layer while an
+    instance is made, and the two threads waited for each other for ever.
 - **Frame generation**: AMD FSR frame generation through the same SDK and NVIDIA DLSS frame generation (2x to 6x)
   through Streamline (section 7).
 - **The FOV is vertical.** `Device.fFOV` is the vertical angle (`build_projection_HAT`, `_22 = cot(fov/2)`); it goes to

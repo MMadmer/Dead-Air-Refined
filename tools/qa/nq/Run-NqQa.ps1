@@ -272,7 +272,7 @@ function Assert-QaGameDataShape {
             ForEach-Object { $_.FullName.Substring($base.Length).TrimStart('\') })
     }
     $expected = [Collections.Generic.HashSet[string]]::new(
-        [string[]](& $emptyIn $Reference), [StringComparer]::OrdinalIgnoreCase)
+        [string[]]@(& $emptyIn $Reference), [StringComparer]::OrdinalIgnoreCase)
     $invented = @((& $emptyIn $Root) | Where-Object { -not $expected.Contains($_) })
     if ($invented.Count) {
         throw ("The mirrored gamedata invented {0} empty director{1} the player's install does not have: {2}" -f

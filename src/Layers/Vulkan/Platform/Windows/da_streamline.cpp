@@ -37,6 +37,7 @@ struct streamline_state
     // slInit runs on a thread of its own; everything below is that thread's until sl_settle has waited for it.
     std::thread start;
     std::atomic<bool> started{};
+    std::atomic<bool> mayInit{}; // the game's instance exists, or nobody makes one until slInit is over
     gvk::NativeDeviceInfo native; // the device made meanwhile
     bool nativeKnown{};
 
@@ -644,6 +645,30 @@ streamline_facts sl_requirements()
 
 streamline_facts g_sl_answers; // of this start, from its thread
 
+// The instances slInit makes to ask about the adapters get no overlay (RTSS, OBS, Steam): such a layer locks itself
+// and calls the loader while a swap chain is made, the loader locks itself and calls the layer while an instance is
+// made, and the two threads would wait for each other for ever. The game's own instance keeps every layer.
+class plain_instances
+{
+    struct variable
+    {
+        pcstr name;
+        std::optional<xr_string> before;
+
+        variable(pcstr name, pcstr value) : name(name)
+        {
+            char text[2048];
+            if (const DWORD length = GetEnvironmentVariableA(name, text, DWORD(std::size(text)));
+                length && length < std::size(text))
+                before = text;
+            SetEnvironmentVariableA(name, before ? (*before + "," + value).c_str() : value);
+        }
+        ~variable() { SetEnvironmentVariableA(name, before ? before->c_str() : nullptr); }
+    };
+    variable without{ "VK_LOADER_LAYERS_DISABLE", "~implicit~" };
+    variable but{ "VK_LOADER_LAYERS_ALLOW", "VK_LAYER_NV_*" };
+};
+
 void sl_start()
 {
     if (!sl_load())
@@ -680,7 +705,12 @@ void sl_start()
     prefs.projectId = da_sl_project_id;
     prefs.renderAPI = sl::RenderAPI::eVulkan;
 
-    const sl::Result result = slInit(prefs, sl::kSDKVersion);
+    sl::Result result;
+    {
+        g_sl.mayInit.wait(false);
+        const plain_instances plain;
+        result = slInit(prefs, sl::kSDKVersion);
+    }
     if (result != sl::Result::eOk)
     {
         Msg("! [Streamline] slInit failed (%s): DLSS and Reflex are off", sl_result_text(result));
@@ -728,6 +758,7 @@ bool sl_wait()
         return false;
     CTimer waited;
     waited.Start();
+    da_streamline_vk_instance_created();
     g_sl.start.join();
     if (const u64 ms = waited.GetElapsed_ms())
         Msg("* [Streamline] waited %llu ms for its start", ms);
@@ -787,6 +818,7 @@ void da_streamline_init(const gvk::AdapterDesc& desc)
         int(g_sl.hags), int(ps_r__framegen >= 2));
     g_sl_facts.read();
     g_sl.started = false;
+    g_sl.mayInit = false;
     g_sl.start = Threading::RunThread("Streamline start", []
     {
         sl_start();
@@ -819,6 +851,12 @@ void da_streamline_vk_requirements(gvk::ExternalRequirements& out)
     out.graphicsQueues += facts.graphicsQueues;
     out.computeQueues += facts.computeQueues;
     out.opticalFlowQueues += facts.opticalFlowQueues;
+}
+
+void da_streamline_vk_instance_created()
+{
+    g_sl.mayInit = true;
+    g_sl.mayInit.notify_all();
 }
 
 void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device)
