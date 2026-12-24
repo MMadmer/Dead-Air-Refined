@@ -70,9 +70,6 @@ class Model:
             m = re.match(r"alias of (\w+)$", row.get("why") or "")
             if src not in self.sdk and m:
                 src = m.group(1)
-            if src not in self.sdk and re.match(r"DXGI_(?:ERROR|STATUS)_", src):
-                # Result codes of winerror.h.
-                self.sdk[src] = {"kind": "define", "value": "_HRESULT_TYPEDEF_", "file": "winerror.h"}
             if src not in self.short:
                 self.short[src] = target[len("gvk::"):]
                 kinds[src] = row["kind"]
@@ -326,9 +323,7 @@ def write(model, values):
             continue
         kind, value = values[c]
         written = model.sdk[c]["value"]
-        if "_HRESULT_TYPEDEF_" in written or "MAKE_HRESULT" in written or c in ("D3D_OK",) or short.startswith(("ERR_", "STATUS_")):
-            line = "inline constexpr HRESULT %s = static_cast<HRESULT>(0x%08X);" % (short, int(value) & 0xFFFFFFFF)
-        elif kind == "float":
+        if kind == "float":
             line = "inline constexpr float %s = %sf;" % (short, value if "." in value or "e" in value else value + ".0")
         else:
             ctype = {"int": "int", "enum": "int", "uint": "unsigned", "long": "long", "ulong": "unsigned long"}[kind]
@@ -675,7 +670,7 @@ INTERFACES = [
      ["Present", "GetDesc", "ResizeBuffers", "ResizeTarget",
       "GetDesc1"],
      ["// A buffer of the chain (0: the current back buffer), with a reference added.",
-      "virtual HRESULT GetBuffer(UINT Buffer, gvk::Texture2D** ppSurface) = 0;"]),
+      "virtual gvk::Result GetBuffer(UINT Buffer, gvk::Texture2D** ppSurface) = 0;"]),
 ]
 # Interfaces the renderer names in signatures without calling a method of theirs.
 OPAQUE = ["ClassLinkage", "Output"]
@@ -713,11 +708,14 @@ def write_interfaces(model):
         return ", ".join(out)
 
     def ret(r):
+        if r == "HRESULT":
+            return "gvk::Result"
         return "gvk::" + model.gvk_name(r) if (r in model.enums or r in model.structs) else r
 
     lines = HEADER + ["//", "// The object interfaces of the core: each with the methods the renderer calls.",
-                      "// Written by tools/vulkan_native/gen_gvk.py; signatures and orders are the Windows SDK's.",
-                      "#pragma once", "", '#include "gvk_constants.h"', '#include "gvk_vertex.h"', "",
+                      "// Written by tools/vulkan_native/gen_gvk.py; signatures and orders are the Windows SDK's,",
+                      "// what a call answers is gvk_result.h's.",
+                      "#pragma once", "", '#include "gvk_constants.h"', '#include "gvk_result.h"', '#include "gvk_vertex.h"', "",
                       "namespace gvk", "{"]
     lines += ["class %s;" % name for name, *_ in INTERFACES] + ["class %s;" % n for n in OPAQUE] + [""]
     lines += ["// The root of the core's objects: a count of references kept in the object; the last Release destroys it.",

@@ -9,15 +9,6 @@ xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 
 namespace
 {
-// The rate as Windows, the menu and user.ltx write it: whole, a television's (59.94, 119.88) rounded down, which keeps
-// it apart from the plain one beside it.
-u32 WholeRate(const float rate)
-{
-    const float whole = std::round(rate);
-    const bool television = rate < whole && std::abs(rate * 1.001f - whole) < 0.01f;
-    return static_cast<u32>(television ? whole - 1.f : whole);
-}
-
 const SDL_DisplayMode& CurrentModeOf(const u32 monitor)
 {
     const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(CRenderDevice::DisplayOfMonitor(monitor));
@@ -52,6 +43,13 @@ bool ClosestMode(SDL_DisplayMode& mode)
     return true;
 }
 } // namespace
+
+u32 CRenderDevice::WholeRate(const float rate)
+{
+    const float whole = std::round(rate);
+    const bool television = rate < whole && std::abs(rate * 1.001f - whole) < 0.01f;
+    return static_cast<u32>(television ? whole - 1.f : whole);
+}
 
 u32 CRenderDevice::MonitorCount()
 {
@@ -89,7 +87,7 @@ void FillResolutionsForMonitor(const u32 monitor)
     for (int i = modeCount - 1; i >= 0; --i)
     {
         string256 buf;
-        xr_sprintf(buf, "%dx%d (%uHz)", modes[i]->w, modes[i]->h, WholeRate(modes[i]->refresh_rate));
+        xr_sprintf(buf, "%dx%d (%uHz)", modes[i]->w, modes[i]->h, CRenderDevice::WholeRate(modes[i]->refresh_rate));
         if (tokens.empty() || xr_strcmp(tokens.back().name, buf) != 0)
             tokens.emplace_back(xr_strdup(buf), i);
     }
@@ -286,7 +284,7 @@ void CRenderDevice::SelectResolution(const bool windowed)
         const SDL_DisplayMode& current = CurrentModeOf(psDeviceMode.Monitor);
         psDeviceMode.Width = current.w;
         psDeviceMode.Height = current.h;
-        psDeviceMode.RefreshRate = WholeRate(current.refresh_rate);
+        psDeviceMode.RefreshRate = CRenderDevice::WholeRate(current.refresh_rate);
     }
     else if (!windowed) // check if safe for fullscreen
     {
@@ -296,7 +294,7 @@ void CRenderDevice::SelectResolution(const bool windowed)
 
         psDeviceMode.Width = closest.w;
         psDeviceMode.Height = closest.h;
-        psDeviceMode.RefreshRate = WholeRate(closest.refresh_rate);
+        psDeviceMode.RefreshRate = CRenderDevice::WholeRate(closest.refresh_rate);
     }
 
     // The render size belongs to the renderer (an upscaler shrinks it at every reset); only a new

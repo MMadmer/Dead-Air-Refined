@@ -96,7 +96,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     // The device and its immediate context come from the Vulkan layer (gvk).
     // -vkdebug: validation layer (needs the Vulkan SDK), -vksync: synchronization validation as well,
     // -vkstats: the layer's work counters, -vklabels: debug labels for capture tools.
-    HRESULT R;
+    gvk::Result created;
     auto& pContext = d3d_contexts_pool[CHW::IMM_CTX_ID];
     {
         // The driver's pipeline binaries persist next to the shader cache.
@@ -111,6 +111,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         info.validation = !!strstr(Core.Params, "-vkdebug");
         info.syncValidation = !!strstr(Core.Params, "-vksync");
         info.stats = !!strstr(Core.Params, "-vkstats");
+        info.strictVsync = !!strstr(Core.Params, "-vsync_strict");
         info.labels = !!strstr(Core.Params, "-vklabels");
         info.pipelineCachePath = ThisInstanceIsGlobal() ? pipelineCacheW : nullptr;
         info.log = [](const char* line) { Msg("%s", line); };
@@ -149,12 +150,12 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             // The loading screen's presenter draws its window with this device (gvk_loading.cpp).
             info.loadingQueue = true;
         }
-        R = gvk::CreateDevice(info, &pDevice, &pContext, &FeatureLevel);
+        created = gvk::CreateDevice(info, &pDevice, &pContext, &FeatureLevel);
         if (ThisInstanceIsGlobal() && !ps_r__xess)
             da_xess_unload();
     }
 
-    if (SUCCEEDED(R))
+    if (gvk::Succeeded(created))
     {
         // The device's native capabilities, then the shader compiler that depends on them; the caps are
         // read again for the shader model the loaded compiler targets.
@@ -168,19 +169,19 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             {
                 _RELEASE(pContext);
                 _RELEASE(pDevice);
-                R = E_FAIL;
+                created = gvk::Result::Failed;
             }
         }
     }
 
-    if (FAILED(R))
+    if (gvk::Failed(created))
     {
         Valid = false;
         if (!ThisInstanceIsGlobal())
             return;
         // The adapter passed the probe and still failed.
         string128 details;
-        xr_sprintf(details, "the Vulkan device could not be created (0x%08x)", u32(R));
+        xr_sprintf(details, "the Vulkan device could not be created: %s", gvk::Text(created));
         renderer_vulkan_required(details);
     }
 
@@ -192,8 +193,8 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     {
         for (int id = 0; id < R__NUM_PARALLEL_CONTEXTS; ++id)
         {
-            R = pDevice->CreateDeferredContext(0, &d3d_contexts_pool[id]);
-            VERIFY(SUCCEEDED(R));
+            created = pDevice->CreateDeferredContext(0, &d3d_contexts_pool[id]);
+            VERIFY(gvk::Succeeded(created));
         }
     }
 
@@ -245,7 +246,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
 
 bool CHW::UpdateChainDesc()
 {
-    if (!m_pSwapChain || FAILED(m_pSwapChain->GetDesc(&m_ChainDesc)))
+    if (!m_pSwapChain || gvk::Failed(m_pSwapChain->GetDesc(&m_ChainDesc)))
         return false;
 
     if (ThisInstanceIsGlobal())
@@ -254,11 +255,19 @@ bool CHW::UpdateChainDesc()
     return true;
 }
 
+// What the window's display says now; the chain's presents follow its refresh rate.
+void CHW::ReadDisplay()
+{
+    m_display = display_output::Read(m_window);
+    if (m_pSwapChain)
+        gvk::SetRefreshRate(m_pSwapChain, m_display.refresh_rate);
+}
+
 // The output the settings and the display allow; the chain is made for it next.
 void CHW::ChooseOutput()
 {
     const auto wanted = display_output::Kind(ps_r__hdr_output);
-    m_display = display_output::Read(m_window);
+    ReadDisplay();
     m_outputDue = false;
     m_output = display_output::Choose(wanted, m_display, ps_r__framegen >= 2);
     if (wanted == display_output::Kind::SDR || !ThisInstanceIsGlobal())
@@ -270,21 +279,21 @@ void CHW::ChooseOutput()
             display_output::Name(m_output));
 }
 
-HRESULT CHW::ResizeChain(u32 width, u32 height)
+gvk::Result CHW::ResizeChain(u32 width, u32 height)
 {
     return m_pSwapChain->ResizeBuffers(
         m_ChainDesc.BufferCount, width, height, display_output::ChainFormat(m_output), m_ChainDesc.Flags);
 }
 
 // The chain is made: a surface without the colours of an HDR output is given sRGB.
-HRESULT CHW::SettleOutput()
+gvk::Result CHW::SettleOutput()
 {
-    HRESULT hr = S_OK;
+    gvk::Result settled = gvk::Result::Ok;
     if (!gvk::CarriesOutput(m_pSwapChain))
     {
         Msg("! [hdr] the window's surface takes no %s: it is given sRGB", display_output::Name(m_output));
         m_output = display_output::Kind::SDR;
-        hr = ResizeChain(m_ChainDesc.BufferDesc.Width, m_ChainDesc.BufferDesc.Height);
+        settled = ResizeChain(m_ChainDesc.BufferDesc.Width, m_ChainDesc.BufferDesc.Height);
     }
     else if (OutputIsHdr())
     {
@@ -293,7 +302,7 @@ HRESULT CHW::SettleOutput()
             levels.paper_nits, levels.peak_nits, m_display.white_nits, m_display.peak_nits);
     }
     Caps.fTarget = TextureUtils::ConvertTextureFormat(display_output::ChainFormat(m_output));
-    return hr;
+    return settled;
 }
 
 display_output::Levels CHW::OutputLevels() const
@@ -304,7 +313,7 @@ display_output::Levels CHW::OutputLevels() const
 void CHW::OnDisplayChanged()
 {
     const bool hdr = m_display.hdr;
-    m_display = display_output::Read(m_window);
+    ReadDisplay();
     if (m_display.hdr != hdr)
         m_outputDue =
             display_output::Choose(display_output::Kind(ps_r__hdr_output), m_display, ps_r__framegen >= 2) != m_output;
@@ -344,11 +353,12 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     desc.Flags = gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING;
 
     gvk::SwapChain* swapchain{};
-    if (FAILED(gvk::CreateSwapChainForHwnd(pDevice, hwnd, &desc, &swapchain)))
+    if (gvk::Failed(gvk::CreateSwapChainForHwnd(pDevice, hwnd, &desc, &swapchain)))
         return false;
     m_pSwapChain = swapchain;
+    gvk::SetRefreshRate(m_pSwapChain, m_display.refresh_rate);
 
-    if (!UpdateChainDesc() || FAILED(SettleOutput()))
+    if (!UpdateChainDesc() || gvk::Failed(SettleOutput()))
     {
         _RELEASE(m_pSwapChain);
         return false;
@@ -413,7 +423,7 @@ bool CHW::CheckFormatSupport(const gvk::Format format, const u32 feature) const
 {
     u32 supports;
 
-    if (SUCCEEDED(pDevice->CheckFormatSupport(format, &supports)))
+    if (gvk::Succeeded(pDevice->CheckFormatSupport(format, &supports)))
     {
         if (supports & feature)
             return true;
@@ -487,12 +497,12 @@ void CHW::Present()
 
     switch (m_pSwapChain->Present(bUseVSync ? 1 : 0, presentFlags))
     {
-    case gvk::STATUS_OCCLUDED:
+    case gvk::Result::Occluded:
         if (g_pause_in_background)
             presentTestState = PresentTestState::Occluded;
         break;
 
-    case gvk::ERR_DEVICE_REMOVED:
+    case gvk::Result::DeviceLost:
         presentTestState = PresentTestState::DeviceRemoved;
         break;
     }
@@ -514,11 +524,9 @@ DeviceState CHW::GetDeviceState()
 
         // The passes the card stood in and what the driver says of the fault are in the log already
         // (gvk::impl::Device::ReportLost).
-        const HRESULT reason = pDevice ? pDevice->GetDeviceRemovedReason() : E_FAIL;
-        FATAL_F("Rendering device lost: %s (reason 0x%08X).\n"
-                "This also happens when the graphics driver is updated or the GPU is removed.\n"
-                "Please, restart the game.",
-            xrDebug::ErrorToString(reason), u32(reason));
+        FATAL("Rendering device lost.\n"
+              "This also happens when the graphics driver is updated or the GPU is removed.\n"
+              "Please, restart the game.");
         return DeviceState::Lost;
     }
 
@@ -532,15 +540,15 @@ DeviceState CHW::GetDeviceState()
 
         switch (m_pSwapChain->Present(0, gvk::PRESENT_TEST))
         {
-        case S_OK:
+        case gvk::Result::Ok:
             presentTestState = PresentTestState::None;
             break;
 
-        case gvk::STATUS_OCCLUDED:
+        case gvk::Result::Occluded:
             // Do not render until we become visible again
             return DeviceState::Lost;
 
-        case gvk::ERR_DEVICE_REMOVED:
+        case gvk::Result::DeviceLost:
             // Reported by the latched path above on the next poll, which names the real
             // reason. Returning Normal here would have sent the frame loop on to render against
             // a device that is already gone.
@@ -582,14 +590,14 @@ bool CHW::HandleDwmMessage(const UINT message, const LPARAM lParam, LRESULT& res
     if (!backgroundPreviewBitmap)
         return false;
 
-    HRESULT status{};
+    bool shown{};
     if (message == WM_DWMSENDICONICTHUMBNAIL)
     {
         const auto thumbnail = CreateScaledBackgroundPreview(HIWORD(lParam), LOWORD(lParam));
         if (!thumbnail)
             return false;
 
-        status = DwmSetIconicThumbnail(outputWindow, thumbnail, 0);
+        shown = DwmSetIconicThumbnail(outputWindow, thumbnail, 0) >= 0;
         DeleteObject(thumbnail);
     }
     else
@@ -606,12 +614,12 @@ bool CHW::HandleDwmMessage(const UINT message, const LPARAM lParam, LRESULT& res
         if (!preview)
             return false;
 
-        status = DwmSetIconicLivePreviewBitmap(outputWindow, preview, nullptr, DWM_SIT_DISPLAYFRAME);
+        shown = DwmSetIconicLivePreviewBitmap(outputWindow, preview, nullptr, DWM_SIT_DISPLAYFRAME) >= 0;
         if (preview != backgroundPreviewBitmap)
             DeleteObject(preview);
     }
 
-    if (FAILED(status))
+    if (!shown)
         return false;
 
     result = 0;
@@ -659,12 +667,12 @@ bool CHW::BackgroundPreviewDue()
     if (backgroundPreviewCopyPending)
     {
         // Never stall the render thread for a taskbar preview readback.
-        const HRESULT copyState = context->GetData(
+        const gvk::Result copyState = context->GetData(
             backgroundPreviewReady, nullptr, 0, gvk::ASYNC_GETDATA_DONOTFLUSH);
-        if (copyState == S_OK)
+        if (copyState == gvk::Result::Ok)
         {
             gvk::MappedSubresource mapped{};
-            if (SUCCEEDED(context->Map(backgroundPreviewStaging, 0, gvk::MAP_READ, 0, &mapped)))
+            if (gvk::Succeeded(context->Map(backgroundPreviewStaging, 0, gvk::MAP_READ, 0, &mapped)))
             {
                 auto* destination = static_cast<u8*>(backgroundPreviewBits);
                 for (u32 row = 0; row < backgroundPreviewHeight; ++row)
@@ -696,7 +704,7 @@ bool CHW::BackgroundPreviewDue()
             }
             backgroundPreviewCopyPending = false;
         }
-        else if (FAILED(copyState))
+        else if (gvk::Failed(copyState))
             backgroundPreviewCopyPending = false;
     }
 
@@ -762,11 +770,11 @@ bool CHW::EnsureBackgroundPreviewResources(gvk::Texture2D* source)
     stagingDescription.BindFlags = 0;
     stagingDescription.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     stagingDescription.MiscFlags = 0;
-    if (FAILED(pDevice->CreateTexture2D(&stagingDescription, nullptr, &backgroundPreviewStaging)))
+    if (gvk::Failed(pDevice->CreateTexture2D(&stagingDescription, nullptr, &backgroundPreviewStaging)))
         return false;
 
     gvk::QueryDesc queryDescription{gvk::QUERY_EVENT, 0};
-    if (FAILED(pDevice->CreateQuery(&queryDescription, &backgroundPreviewReady)))
+    if (gvk::Failed(pDevice->CreateQuery(&queryDescription, &backgroundPreviewReady)))
     {
         ReleaseBackgroundPreviewResources();
         return false;

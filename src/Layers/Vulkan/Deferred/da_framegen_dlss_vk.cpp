@@ -99,23 +99,6 @@ public:
 };
 dlssg_vk_swapchain_provider g_dlssg_vk_swapchain;
 
-// The refresh rate of the display the game window is on; 0 = unknown.
-u32 display_refresh_rate()
-{
-    gvk::SwapChainDesc chain{};
-    if (!HW.m_pSwapChain || FAILED(HW.m_pSwapChain->GetDesc(&chain)))
-        return 0;
-    MONITORINFOEXW monitor{};
-    monitor.cbSize = sizeof(monitor);
-    DEVMODEW mode{};
-    mode.dmSize = sizeof(mode);
-    if (!GetMonitorInfoW(MonitorFromWindow(chain.OutputWindow, MONITOR_DEFAULTTONEAREST), &monitor) ||
-        !EnumDisplaySettingsW(monitor.szDevice, ENUM_CURRENT_SETTINGS, &mode))
-        return 0;
-    // 0 and 1 stand for the hardware's default.
-    return mode.dmDisplayFrequency > 1 ? mode.dmDisplayFrequency : 0;
-}
-
 class dlssg_vk_framegen final : public IFrameGen
 {
     u32 m_generated{ 1 };
@@ -222,7 +205,7 @@ public:
         m_recorded = {};
         m_active = false;
         m_initialised = true;
-        const u32 refreshRate = display_refresh_rate();
+        const u32 refreshRate = CRenderDevice::WholeRate(HW.WindowDisplay().refresh_rate); // 0: unknown
         da_streamline_dlssg_pacing(true, refreshRate);
         gvk::RunNative(Immediate(), [this](gvk::Context*) {
             std::lock_guard serial(da_streamline_serial());

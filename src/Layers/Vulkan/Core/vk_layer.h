@@ -882,7 +882,7 @@ public:
 class Buffer final : public DeviceChild<gvk::Buffer>, public Resource
 {
 public:
-    static HRESULT Create(Device* device, const gvk::BufferDesc& desc, const gvk::SubresourceData* data, Buffer** out);
+    static gvk::Result Create(Device* device, const gvk::BufferDesc& desc, const gvk::SubresourceData* data, Buffer** out);
     void GetType(gvk::ResourceDimension* dim) override { *dim = gvk::RESOURCE_DIMENSION_BUFFER; }
     gvk::Texture2D* AsTexture2D() override { return nullptr; }
     void GetDesc(gvk::BufferDesc* desc) override { *desc = m_desc; }
@@ -898,7 +898,7 @@ private:
 class Texture1D final : public DeviceChild<gvk::Texture1D>, public Resource
 {
 public:
-    static HRESULT Create(Device* device, const gvk::Texture1DDesc& desc, const gvk::SubresourceData* data, Texture1D** out);
+    static gvk::Result Create(Device* device, const gvk::Texture1DDesc& desc, const gvk::SubresourceData* data, Texture1D** out);
     void GetType(gvk::ResourceDimension* dim) override { *dim = gvk::RESOURCE_DIMENSION_TEXTURE1D; }
     gvk::Texture2D* AsTexture2D() override { return nullptr; }
     void GetDesc(gvk::Texture1DDesc* desc) override { *desc = m_desc; }
@@ -913,7 +913,7 @@ private:
 class Texture2D final : public DeviceChild<gvk::Texture2D>, public Resource
 {
 public:
-    static HRESULT Create(Device* device, const gvk::Texture2DDesc& desc, const gvk::SubresourceData* data, Texture2D** out);
+    static gvk::Result Create(Device* device, const gvk::Texture2DDesc& desc, const gvk::SubresourceData* data, Texture2D** out);
     // Wraps a swap chain image (image set) or makes the back buffer proxy (image null).
     static Texture2D* CreateForSwapChain(Device* device, VkImage image, const gvk::Texture2DDesc& desc);
     void GetType(gvk::ResourceDimension* dim) override { *dim = gvk::RESOURCE_DIMENSION_TEXTURE2D; }
@@ -932,7 +932,7 @@ private:
 class Texture3D final : public DeviceChild<gvk::Texture3D>, public Resource
 {
 public:
-    static HRESULT Create(Device* device, const gvk::Texture3DDesc& desc, const gvk::SubresourceData* data, Texture3D** out);
+    static gvk::Result Create(Device* device, const gvk::Texture3DDesc& desc, const gvk::SubresourceData* data, Texture3D** out);
     void GetType(gvk::ResourceDimension* dim) override { *dim = gvk::RESOURCE_DIMENSION_TEXTURE3D; }
     gvk::Texture2D* AsTexture2D() override { return nullptr; }
     void GetDesc(gvk::Texture3DDesc* desc) override { *desc = m_desc; }
@@ -945,7 +945,7 @@ private:
 };
 
 // Creates the image of a texture (all three dimensions) and fills it (vk_objects.cpp).
-HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
+gvk::Result InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
     u32 mips, u32 arraySize, gvk::Format format, u32 samples, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
     const gvk::SubresourceData* data);
 void ReleaseResourceStorage(Device* device, Resource& r);
@@ -1016,7 +1016,7 @@ public:
 class ShaderResourceView final : public DeviceChild<gvk::ShaderResourceView>, public View
 {
 public:
-    static HRESULT Create(Device* device, gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, ShaderResourceView** out);
+    static gvk::Result Create(Device* device, gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, ShaderResourceView** out);
     void GetResource(gvk::Resource** resource) override;
     void GetDesc(gvk::ShaderResourceViewDesc* desc) override { *desc = m_desc; }
 
@@ -1029,7 +1029,7 @@ private:
 class RenderTargetView final : public DeviceChild<gvk::RenderTargetView>, public View
 {
 public:
-    static HRESULT Create(Device* device, gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, RenderTargetView** out);
+    static gvk::Result Create(Device* device, gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, RenderTargetView** out);
     void GetResource(gvk::Resource** resource) override;
     void GetDesc(gvk::RenderTargetViewDesc* desc) override { *desc = m_desc; }
 
@@ -1042,7 +1042,7 @@ private:
 class DepthStencilView final : public DeviceChild<gvk::DepthStencilView>, public View
 {
 public:
-    static HRESULT Create(Device* device, gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, DepthStencilView** out);
+    static gvk::Result Create(Device* device, gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, DepthStencilView** out);
     void GetResource(gvk::Resource** resource) override;
     void GetDesc(gvk::DepthStencilViewDesc* desc) override { *desc = m_desc; }
 
@@ -1055,7 +1055,7 @@ private:
 class UnorderedAccessView final : public DeviceChild<gvk::UnorderedAccessView>, public View
 {
 public:
-    static HRESULT Create(Device* device, gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, UnorderedAccessView** out);
+    static gvk::Result Create(Device* device, gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, UnorderedAccessView** out);
     void GetResource(gvk::Resource** resource) override;
     void GetDesc(gvk::UnorderedAccessViewDesc* desc) override { *desc = m_desc; }
     UINT uavFlags = 0;
@@ -1362,7 +1362,7 @@ private:
 class Query final : public DeviceChild<gvk::Query>
 {
 public:
-    static HRESULT Create(Device* device, const gvk::QueryDesc& desc, Query** out);
+    static gvk::Result Create(Device* device, const gvk::QueryDesc& desc, Query** out);
     UINT GetDataSize();
     void GetDesc(gvk::QueryDesc* desc) override { *desc = m_desc; }
 
@@ -1388,8 +1388,8 @@ private:
     void Destroy() override;
 };
 
-// GetData of a query whose End reached a submission: S_FALSE while the GPU has not passed it.
-HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size);
+// GetData of a query whose End reached a submission: gvk::Result::NotReady while the GPU has not passed it.
+gvk::Result ReadQueryResult(Device* device, Query* q, void* data, UINT size);
 
 // Recorded work of a deferred context (FinishCommandList).
 class CommandList final : public DeviceChild<gvk::CommandList>
@@ -1560,11 +1560,11 @@ public:
     void CSSetShader(gvk::ComputeShader* shader) override;
     gvk::DeviceContextType GetType() override;
 
-    HRESULT Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
+    gvk::Result Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
     void Unmap(gvk::Resource* resource, UINT subresource) override;
     void Begin(gvk::Asynchronous* async) override;
     void End(gvk::Asynchronous* async) override;
-    HRESULT GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
+    gvk::Result GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
     void CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
         gvk::Resource* src, UINT srcSub, const gvk::Box* box) override;
     void CopyResource(gvk::Resource* dst, gvk::Resource* src) override;
@@ -1578,7 +1578,7 @@ public:
     void ExecuteCommandList(gvk::CommandList* list, BOOL restoreState) override;
     void ClearState() override;
     void Flush() override;
-    HRESULT FinishCommandList(BOOL restoreState, gvk::CommandList** list) override;
+    gvk::Result FinishCommandList(BOOL restoreState, gvk::CommandList** list) override;
     gvk::UserDefinedAnnotation* Annotation() override;
 
     // ---- internal ----
@@ -1891,37 +1891,37 @@ public:
     ULONG AddRef() override;
     ULONG Release() override;
 
-    HRESULT CreateBuffer(const gvk::BufferDesc* desc, const gvk::SubresourceData* data, gvk::Buffer** buffer) override;
-    HRESULT CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::SubresourceData* data, gvk::Texture1D** texture) override;
-    HRESULT CreateTexture2D(const gvk::Texture2DDesc* desc, const gvk::SubresourceData* data, gvk::Texture2D** texture) override;
-    HRESULT CreateTexture3D(const gvk::Texture3DDesc* desc, const gvk::SubresourceData* data, gvk::Texture3D** texture) override;
-    HRESULT CreateShaderResourceView(gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, gvk::ShaderResourceView** view) override;
-    HRESULT CreateUnorderedAccessView(gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, gvk::UnorderedAccessView** view) override;
-    HRESULT CreateRenderTargetView(gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, gvk::RenderTargetView** view) override;
-    HRESULT CreateDepthStencilView(gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, gvk::DepthStencilView** view) override;
-    HRESULT CreateInputLayout(const gvk::InputElementDesc* elements, UINT count, const void* bytecode, SIZE_T size, gvk::InputLayout** layout) override;
-    HRESULT CreateVertexShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader) override;
-    HRESULT CreateGeometryShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader) override;
-    HRESULT CreatePixelShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader) override;
-    HRESULT CreateHullShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::HullShader** shader) override;
-    HRESULT CreateDomainShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader) override;
-    HRESULT CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader) override;
-    HRESULT CreateProgram(const gvk::ProgramDesc& desc, gvk::Program** program) override;
-    HRESULT CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** state) override;
-    HRESULT CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::DepthStencilState** state) override;
-    HRESULT CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::RasterizerState** state) override;
-    HRESULT CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerState** state) override;
-    HRESULT CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query) override;
-    HRESULT CreateDeferredContext(UINT flags, gvk::Context** context) override;
-    HRESULT CheckFormatSupport(gvk::Format format, UINT* support) override;
-    HRESULT CheckFeatureSupport(gvk::Feature feature, void* data, UINT size) override;
+    gvk::Result CreateBuffer(const gvk::BufferDesc* desc, const gvk::SubresourceData* data, gvk::Buffer** buffer) override;
+    gvk::Result CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::SubresourceData* data, gvk::Texture1D** texture) override;
+    gvk::Result CreateTexture2D(const gvk::Texture2DDesc* desc, const gvk::SubresourceData* data, gvk::Texture2D** texture) override;
+    gvk::Result CreateTexture3D(const gvk::Texture3DDesc* desc, const gvk::SubresourceData* data, gvk::Texture3D** texture) override;
+    gvk::Result CreateShaderResourceView(gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, gvk::ShaderResourceView** view) override;
+    gvk::Result CreateUnorderedAccessView(gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, gvk::UnorderedAccessView** view) override;
+    gvk::Result CreateRenderTargetView(gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, gvk::RenderTargetView** view) override;
+    gvk::Result CreateDepthStencilView(gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, gvk::DepthStencilView** view) override;
+    gvk::Result CreateInputLayout(const gvk::InputElementDesc* elements, UINT count, const void* bytecode, SIZE_T size, gvk::InputLayout** layout) override;
+    gvk::Result CreateVertexShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader) override;
+    gvk::Result CreateGeometryShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader) override;
+    gvk::Result CreatePixelShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader) override;
+    gvk::Result CreateHullShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::HullShader** shader) override;
+    gvk::Result CreateDomainShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader) override;
+    gvk::Result CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader) override;
+    gvk::Result CreateProgram(const gvk::ProgramDesc& desc, gvk::Program** program) override;
+    gvk::Result CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** state) override;
+    gvk::Result CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::DepthStencilState** state) override;
+    gvk::Result CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::RasterizerState** state) override;
+    gvk::Result CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerState** state) override;
+    gvk::Result CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query) override;
+    gvk::Result CreateDeferredContext(UINT flags, gvk::Context** context) override;
+    gvk::Result CheckFormatSupport(gvk::Format format, UINT* support) override;
+    gvk::Result CheckFeatureSupport(gvk::Feature feature, void* data, UINT size) override;
     gvk::FeatureLevel GetFeatureLevel() { return gvk::FEATURE_LEVEL_11_1; }
-    HRESULT GetDeviceRemovedReason() override;
+    gvk::Result GetDeviceRemovedReason() override;
     void GetImmediateContext(gvk::Context** context);
 
     // ---- internal ----
     static Device* From(gvk::Device* device) { return static_cast<Device*>(device); }
-    HRESULT Init(const DeviceCreateInfo& info);
+    gvk::Result Init(const DeviceCreateInfo& info);
     void Shutdown();
 
     VkInstance instance = VK_NULL_HANDLE;
@@ -2174,20 +2174,20 @@ class SwapChain final : public gvk::SwapChain
 public:
     ULONG AddRef() override;
     ULONG Release() override;
-    HRESULT Present(UINT syncInterval, UINT flags) override;
-    HRESULT GetBuffer(UINT buffer, gvk::Texture2D** surface) override;
-    HRESULT GetDesc(gvk::SwapChainDesc* desc) override;
-    HRESULT ResizeBuffers(UINT count, UINT width, UINT height, gvk::Format format, UINT flags) override;
-    HRESULT ResizeTarget(const gvk::ModeDesc* params) override;
-    HRESULT GetDesc1(gvk::SwapChainDesc1* desc) override;
+    gvk::Result Present(UINT syncInterval, UINT flags) override;
+    gvk::Result GetBuffer(UINT buffer, gvk::Texture2D** surface) override;
+    gvk::Result GetDesc(gvk::SwapChainDesc* desc) override;
+    gvk::Result ResizeBuffers(UINT count, UINT width, UINT height, gvk::Format format, UINT flags) override;
+    gvk::Result ResizeTarget(const gvk::ModeDesc* params) override;
+    gvk::Result GetDesc1(gvk::SwapChainDesc1* desc) override;
 
     // The only stage that waits for an acquired image: Present's copy of the back buffer into it.
     static constexpr VkPipelineStageFlags2 kAcquireStages = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-    static HRESULT Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc, SwapChain** out);
+    static gvk::Result Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc, SwapChain** out);
     // The submit thread's half of Present.
     void PresentFromThread(const SubmitJob& job);
     // The frame's end: on the recording thread when there is one.
-    HRESULT PresentNow(UINT syncInterval, UINT flags);
+    gvk::Result PresentNow(UINT syncInterval, UINT flags);
     Device* Owner() const { return m_device; }
 
 private:
@@ -2198,10 +2198,11 @@ private:
         if (m_presentPending.load(std::memory_order_acquire))
             m_device->submitter.Drain();
     }
-    HRESULT CreateNative(UINT syncInterval);
+    gvk::Result CreateNative(UINT syncInterval);
     friend bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive);
     friend void SetNextPresentId(gvk::SwapChain* chain, UINT64 id);
     friend void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
+    friend void SetRefreshRate(gvk::SwapChain* chain, float hertz);
     friend bool CarriesOutput(gvk::SwapChain* chain);
     friend UINT SwapChainGeneration(gvk::SwapChain* chain);
     friend bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
@@ -2210,7 +2211,7 @@ private:
     // `last`: the chain's provider makes none after it.
     void DestroyNative(bool last = false);
     bool CreateSurface();
-    HRESULT CreateBackBuffer();
+    gvk::Result CreateBackBuffer();
     bool Acquire();
     std::atomic<ULONG> m_refs{1};
     Device* m_device = nullptr;        // AddRef'd
@@ -2240,6 +2241,7 @@ private:
     u64 m_requestedPresentId = 0; // SetNextPresentId
     u64 m_chainFirstId = 1; // the first present id of the current VkSwapchainKHR
     xrpacing::PresentClock m_clock;
+    std::atomic<float> m_refreshRate{};
     // Acquire semaphores rotate per frame; each image has the semaphore its present waits for.
     VkSemaphore m_acquire[kFramesInFlight + 1]{};
     u32 m_acquireIndex = 0;
@@ -2251,7 +2253,7 @@ private:
     std::atomic<UINT> m_generation{0}; // chains made so far
     std::atomic<bool> m_presentPending{false};
     // What the last Present that ran on the recording thread answered (the writer returns it a frame late).
-    std::atomic<HRESULT> m_lastResult{S_OK};
+    std::atomic<gvk::Result> m_lastResult{gvk::Result::Ok};
     PresentMarker m_marker = nullptr;
     void* m_markerToken = nullptr;
 };

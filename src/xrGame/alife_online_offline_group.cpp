@@ -18,6 +18,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "alife_monster_movement_manager.h"
 #include "alife_monster_detail_path_manager.h"
+#include "xrCore/Memory/Scratch.h"
 
 extern void setup_location_types_line(GameGraph::TERRAIN_VECTOR& m_vertex_types, LPCSTR string);
 
@@ -345,23 +346,18 @@ void CSE_ALifeOnlineOfflineGroup::on_after_game_load()
     if (m_members.empty())
         return;
 
-    ALife::_OBJECT_ID* temp = (ALife::_OBJECT_ID*)xr_alloca(m_members.size() * sizeof(ALife::_OBJECT_ID));
-    ALife::_OBJECT_ID *i = temp, *e = temp + m_members.size();
-
+    const ScratchScope scratch;
+    ScratchVector<ALife::_OBJECT_ID> ids(scratch, m_members.size());
+    for (const auto& [id, member] : m_members)
     {
-        MEMBERS::const_iterator I = m_members.begin();
-        MEMBERS::const_iterator E = m_members.end();
-        for (; I != E; ++I, ++i)
-        {
-            VERIFY(!(*I).second);
-            *i = (*I).first;
-        }
+        VERIFY(!member);
+        ids.push_back(id);
     }
 
     m_members.clear();
 
-    for (i = temp; i != e; ++i)
-        register_member(*i);
+    for (const ALife::_OBJECT_ID id : ids)
+        register_member(id);
 }
 
 ALife::_OBJECT_ID CSE_ALifeOnlineOfflineGroup::commander_id()

@@ -75,7 +75,7 @@ public:
     virtual u16 LL_GetBoneRoot() = 0;
     virtual void LL_SetBoneRoot(u16 bone_id) = 0;
 
-    virtual BOOL LL_GetBoneVisible(u16 bone_id) = 0;
+    virtual BOOL LL_GetBoneVisible(u16 bone_id) const = 0;
     virtual void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) = 0;
     virtual const BoneSet& LL_GetBonesVisible() const = 0;
     virtual void LL_SetBonesVisible(const BoneSet& shown) = 0;

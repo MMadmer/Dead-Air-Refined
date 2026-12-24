@@ -3,7 +3,6 @@
 
 #include "stdafx.h"
 #include "XR_IOConsole.h"
-#include "line_edit_control.h"
 
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
@@ -241,18 +240,7 @@ void CConsole::OnFrame()
             else
             {
                 shared_str const& str = m_tips[m_select_tip].text;
-                if (m_tips_mode == 1)
-                {
-                    pstr buf;
-                    STRCONCAT(buf, str.c_str(), " ");
-                    xr_strcpy(m_edit_string, buf);
-                }
-                else if (m_tips_mode == 2)
-                {
-                    pstr buf;
-                    STRCONCAT(buf, m_cur_cmd.c_str(), " ", str.c_str());
-                    xr_strcpy(m_edit_string, buf);
-                }
+                take_tip(str.c_str());
                 reset_selected_tip();
 
                 if (ImGuiInputTextState* state = ImGui::GetInputTextState(ImGui::GetItemID()))
@@ -333,20 +321,7 @@ void CConsole::OnFrame()
 
                     ImGui::PushStyleColor(ImGuiCol_Header, reinterpret_cast<const ImVec4&>(tips_select_color));
                     if (ImGui::Selectable(text, i == m_select_tip))
-                    {
-                        if (m_tips_mode == 1)
-                        {
-                            pstr buf;
-                            STRCONCAT(buf, text, " ");
-                            xr_strcpy(m_edit_string, buf);
-                        }
-                        else if (m_tips_mode == 2)
-                        {
-                            pstr buf;
-                            STRCONCAT(buf, m_cur_cmd.c_str(), " ", text);
-                            xr_strcpy(m_edit_string, buf);
-                        }
-                    }
+                        take_tip(text);
                     ImGui::PopStyleColor();
 
                     if (itm_scroll_to != m_select_tip && i == m_select_tip)
@@ -410,26 +385,20 @@ void CConsole::IR_OnTextInput(pcstr text)
 
 void CConsole::ExecuteCommand(pcstr cmd_str, bool record_cmd)
 {
-    u32 str_size = xr_strlen(cmd_str);
-    pstr edt = (pstr)xr_alloca((str_size + 1) * sizeof(char));
-    pstr first = (pstr)xr_alloca((str_size + 1) * sizeof(char));
-    pstr last = (pstr)xr_alloca((str_size + 1) * sizeof(char));
-
-    xr_strcpy(edt, str_size + 1, cmd_str);
-    edt[str_size] = 0;
+    xr_string line = cmd_str;
 
     reset_cmd_history_idx();
     reset_selected_tip();
 
-    _Trim(edt);
-    if (edt[0] == 0)
+    _Trim(line);
+    if (line.empty())
     {
         return;
     }
     // protected mode (MOD_CATALOG 9.2): what the player did not type is checked, cfg_load's lines too
-    if (xr_string why; !XMS::Protect::AllowConsole(edt, why))
+    if (xr_string why; !XMS::Protect::AllowConsole(line.c_str(), why))
     {
-        ScriptProtect::Refused(GEnv.ScriptEngine ? GEnv.ScriptEngine->lua() : nullptr, edt, why.c_str());
+        ScriptProtect::Refused(GEnv.ScriptEngine ? GEnv.ScriptEngine->lua() : nullptr, line.c_str(), why.c_str());
         return;
     }
     if (record_cmd)
@@ -438,17 +407,24 @@ void CConsole::ExecuteCommand(pcstr cmd_str, bool record_cmd)
         c[0] = mark2;
         c[1] = 0;
 
-        if (!m_last_cmd.c_str() || xr_strcmp(m_last_cmd, edt) != 0)
+        if (!m_last_cmd.c_str() || xr_strcmp(m_last_cmd.c_str(), line.c_str()) != 0)
         {
-            Log(c, edt);
-            add_cmd_history(edt);
-            m_last_cmd = edt;
+            Log(c, line.c_str());
+            add_cmd_history(line.c_str());
+            m_last_cmd = line.c_str();
         }
     }
-    text_editor::split_cmd(first, last, edt);
+
+    // the name, and what stands behind it
+    xr_string arguments;
+    if (const size_t space = line.find(' '); space != xr_string::npos)
+    {
+        arguments = line.substr(space + 1);
+        line.resize(space);
+    }
 
     // search
-    const auto it = Commands.find(first);
+    const auto it = Commands.find(line.c_str());
     if (it != Commands.end())
     {
         IConsole_Command* cc = it->second;
@@ -456,13 +432,13 @@ void CConsole::ExecuteCommand(pcstr cmd_str, bool record_cmd)
         {
             if (cc->bLowerCaseArgs)
             {
-                xr_strlwr(last);
+                xr_strlwr(arguments.data());
             }
-            if (last[0] == 0)
+            if (arguments.empty())
             {
                 if (cc->bEmptyArgsHandled)
                 {
-                    cc->Execute(last);
+                    cc->Execute(arguments.c_str());
                 }
                 else
                 {
@@ -473,10 +449,10 @@ void CConsole::ExecuteCommand(pcstr cmd_str, bool record_cmd)
             }
             else
             {
-                cc->Execute(last);
+                cc->Execute(arguments.c_str());
                 if (record_cmd)
                 {
-                    cc->add_to_LRU((pcstr)last);
+                    cc->add_to_LRU(arguments.c_str());
                 }
             }
         }
@@ -487,7 +463,7 @@ void CConsole::ExecuteCommand(pcstr cmd_str, bool record_cmd)
     }
     else
     {
-        Log("! Unknown command: ", first);
+        Log("! Unknown command: ", line.c_str());
     }
 
     if (record_cmd)
@@ -545,82 +521,30 @@ void CConsole::SelectCommand()
 void CConsole::Execute(pcstr cmd) { ExecuteCommand(cmd, false); }
 void CConsole::ExecuteScript(pcstr str)
 {
-    u32 str_size = xr_strlen(str);
-    pstr buf = (pstr)xr_alloca((str_size + 10) * sizeof(char));
-    xr_strcpy(buf, str_size + 10, "cfg_load ");
-    xr_strcat(buf, str_size + 10, str);
-    Execute(buf);
+    Execute((xr_string("cfg_load ") + str).c_str());
 }
 
 // -------------------------------------------------------------------------------------------------
 
 IConsole_Command* CConsole::find_next_cmd(pcstr in_str, shared_str& out_str)
 {
-    pcstr radmin_cmd_name = "ra ";
-    bool b_ra = (in_str == strstr(in_str, radmin_cmd_name));
-    u32 offset = (b_ra) ? xr_strlen(radmin_cmd_name) : 0;
+    constexpr std::string_view radmin_cmd_name = "ra ";
+    const std::string_view text = in_str;
+    const bool b_ra = text.starts_with(radmin_cmd_name);
 
-    pstr t2;
-    STRCONCAT(t2, in_str + offset, " ");
+    xr_string sought(b_ra ? text.substr(radmin_cmd_name.size()) : text);
+    sought += ' ';
 
-    const auto it = Commands.lower_bound(t2);
+    const auto it = Commands.lower_bound(sought.c_str());
     if (it != Commands.end())
     {
         IConsole_Command* cc = it->second;
-        pcstr name_cmd = cc->Name();
-        u32 name_cmd_size = xr_strlen(name_cmd);
-        pstr new_str = (pstr)xr_alloca((offset + name_cmd_size + 2) * sizeof(char));
-
-        xr_strcpy(new_str, offset + name_cmd_size + 2, (b_ra) ? radmin_cmd_name : "");
-        xr_strcat(new_str, offset + name_cmd_size + 2, name_cmd);
-
-        out_str._set((pcstr)new_str);
+        xr_string name(b_ra ? radmin_cmd_name : std::string_view());
+        name += cc->Name();
+        out_str._set(name.c_str());
         return cc;
     }
     return nullptr;
-}
-
-bool CConsole::add_next_cmds(pcstr in_str, vecTipsEx& out_v)
-{
-    u32 cur_count = out_v.size();
-    if (cur_count >= MAX_TIPS_COUNT)
-    {
-        return false;
-    }
-
-    pstr t2;
-    STRCONCAT(t2, in_str, " ");
-
-    shared_str temp;
-    IConsole_Command* cc = find_next_cmd(t2, temp);
-    if (!cc || temp.size() == 0)
-    {
-        return false;
-    }
-
-    bool res = false;
-    for (u32 i = cur_count; i < MAX_TIPS_COUNT * 2; ++i) // fake=protect
-    {
-        temp._set(cc->Name());
-        bool dup = (std::find(out_v.begin(), out_v.end(), temp) != out_v.end());
-        if (!dup)
-        {
-            out_v.emplace_back(temp);
-            res = true;
-        }
-        if (out_v.size() >= MAX_TIPS_COUNT)
-        {
-            break; // for
-        }
-        pstr t3;
-        STRCONCAT(t3, out_v.back().text.c_str(), " ");
-        cc = find_next_cmd(t3, temp);
-        if (!cc)
-        {
-            break; // for
-        }
-    } // for
-    return res;
 }
 
 bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
@@ -686,6 +610,14 @@ bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
     return res;
 }
 
+void CConsole::take_tip(pcstr tip)
+{
+    if (m_tips_mode == 1)
+        xr_sprintf(m_edit_string, "%s ", tip);
+    else if (m_tips_mode == 2)
+        xr_sprintf(m_edit_string, "%s %s", m_cur_cmd.c_str(), tip);
+}
+
 void CConsole::update_tips()
 {
     m_temp_tips.clear();
@@ -712,11 +644,10 @@ void CConsole::update_tips()
     }
     m_prev_length_str = cur_length;
 
-    pstr first = (pstr)xr_alloca((cur_length + 1) * sizeof(char));
-    pstr last = (pstr)xr_alloca((cur_length + 1) * sizeof(char));
-    text_editor::split_cmd(first, last, cur);
-
-    u32 first_lenght = xr_strlen(first);
+    char first[CONSOLE_BUF_SIZE];
+    const u32 first_lenght = u32(strcspn(cur, " "));
+    memcpy(first, cur, first_lenght);
+    first[first_lenght] = 0;
 
     if ((first_lenght > 2) && (first_lenght + 1 <= cur_length)) // param
     {
@@ -732,6 +663,7 @@ void CConsole::update_tips()
             {
                 IConsole_Command* cc = it->second;
 
+                pcstr last = cur + first_lenght + 1;
                 u32 mode = 0;
                 if ((first_lenght + 2 <= cur_length) && (cur[first_lenght] == ' ') && (cur[first_lenght + 1] == ' '))
                 {

@@ -84,7 +84,7 @@ void CFluidData::CreateRTTextureAndViews(int rtIndex, gvk::Texture3DDesc TexDesc
 
     CHK_DX(HW.pDevice->CreateRenderTargetView(m_pRTTextures[rtIndex], &DescRT, &m_pRenderTargetViews[rtIndex]));
     // Without the view the manager keeps the draw path for this volume.
-    if (FAILED(HW.pDevice->CreateUnorderedAccessView(m_pRTTextures[rtIndex], nullptr, &m_pUAViews[rtIndex])))
+    if (gvk::Failed(HW.pDevice->CreateUnorderedAccessView(m_pRTTextures[rtIndex], nullptr, &m_pUAViews[rtIndex])))
         m_pUAViews[rtIndex] = nullptr;
 
     // Clear to zero

@@ -220,20 +220,14 @@ void da_framegen_switch()
 
     // Nothing holds a back buffer view here: the target is gone and its surfaces are released.
     // A chain the provider could not make is the layer's own again: the old backend's is gone.
-    const HRESULT hr = gvk::SetSwapChainProvider(HW.m_pSwapChain, next ? next->Provider() : nullptr) ? S_OK : E_FAIL;
-    const bool refused = false;
-    if (FAILED(hr))
+    if (!gvk::SetSwapChainProvider(HW.m_pSwapChain, next ? next->Provider() : nullptr))
     {
-        Msg("! [framegen] the swap chain for [%s] could not be made (0x%08X)%s", next ? next->Name() : "plain",
-            u32(hr), refused ? ", the back buffer is still referenced" : ", presenting through a plain one");
+        Msg("! [framegen] the swap chain for [%s] could not be made, presenting through a plain one", next ? next->Name() : "plain");
         xr_delete(next);
         if (token)
             fg.failed_token = token;
-        if (!refused)
-        {
-            xr_delete(fg.backend);
-            fg.registered = nullptr;
-        }
+        xr_delete(fg.backend);
+        fg.registered = nullptr;
         return;
     }
 

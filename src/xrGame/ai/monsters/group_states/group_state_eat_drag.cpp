@@ -5,6 +5,7 @@
 #include "CaptureBoneCallback.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Common/Noncopyable.hpp"
+#include "xrCore/Memory/Scratch.h"
 
 void CStateGroupDrag::initialize()
 {
@@ -21,16 +22,14 @@ void CStateGroupDrag::initialize()
     }
     pcstr const bones = ini->r_string("capture_used_bones", "bones");
 
-    int bone_number = _GetItemCount(bones);
-    u16* vbones = (u16*)xr_alloca(bone_number * sizeof(u16));
-    u16* I = vbones;
-    u16* E = vbones + bone_number;
-    for (; I != E; ++I)
+    const int bone_number = _GetItemCount(bones);
+    const ScratchScope scratch;
+    ScratchVector<u16> vbones(scratch, bone_number);
+    for (int i = 0; i < bone_number; ++i)
     {
         string32 sbone;
-        _GetItem(bones, int(I - vbones), sbone);
-        *I = K->LL_BoneID(sbone);
-        VERIFY(*I != BI_NONE);
+        vbones.push_back(K->LL_BoneID(_GetItem(bones, i, sbone)));
+        VERIFY(vbones.back() != BI_NONE);
     }
     struct callback : public CPHCaptureBoneCallback
     {
@@ -62,7 +61,7 @@ void CStateGroupDrag::initialize()
             }
             return false;
         }
-    } cb(K, vbones, bone_number);
+    } cb(K, vbones.data(), bone_number);
 
     object->character_physics_support()->movement()->PHCaptureObject(
         const_cast<CEntityAlive*>(object->EatedCorpse.get()), &cb);

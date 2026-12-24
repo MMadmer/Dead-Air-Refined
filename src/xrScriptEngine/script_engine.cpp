@@ -337,9 +337,8 @@ bool CScriptEngine::parse_namespace(pcstr caNamespaceName, pstr b, size_t b_size
 {
     *b = 0;
     *c = 0;
-    pstr S2;
-    STRCONCAT(S2, caNamespaceName);
-    pstr S = S2;
+    xr_string names = caNamespaceName;
+    pstr S = names.data();
     for (int i = 0;; i++)
     {
         if (!xr_strlen(S))

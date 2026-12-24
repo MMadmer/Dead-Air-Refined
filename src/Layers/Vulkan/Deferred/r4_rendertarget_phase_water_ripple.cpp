@@ -397,7 +397,7 @@ static void da_water_ripple_stats_one(pcstr name, const ref_rt& rt, pcstr dump =
     desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     desc.MiscFlags = 0;
     gvk::Texture2D* staging = nullptr;
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &staging)) || !staging)
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &staging)) || !staging)
     {
         Msg("* [ripple] %s: no staging copy", name);
         return;
@@ -405,7 +405,7 @@ static void da_water_ripple_stats_one(pcstr name, const ref_rt& rt, pcstr dump =
     auto* ctx = HW.get_context(RCache.context_id);
     ctx->CopyResource(staging, rt->pSurface);
     gvk::MappedSubresource mapped;
-    if (SUCCEEDED(ctx->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
+    if (gvk::Succeeded(ctx->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
     {
         double sum2 = 0.0;
         float max_h = 0.f, max_v = 0.f;

@@ -56,8 +56,8 @@ struct ParticleQuads::Gpu
             view.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
             view.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
             view.Buffer.NumElements = desc.ByteWidth / 4;
-            if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &vertices)) || !vertices ||
-                FAILED(HW.pDevice->CreateUnorderedAccessView(vertices, &view, &vertices_uav)))
+            if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &vertices)) || !vertices ||
+                gvk::Failed(HW.pDevice->CreateUnorderedAccessView(vertices, &view, &vertices_uav)))
             {
                 drop_vertices();
                 return false;

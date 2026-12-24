@@ -709,15 +709,15 @@ void PipelineCache::PrewarmOne(u64 key)
                 // The input signature is the vertex shader's container.
                 const Shader* vs = refs[0].shader;
                 made = !vs->signature.empty() &&
-                    SUCCEEDED(m_device->CreateInputLayout(elements.data(), UINT(elements.size()), vs->signature.data(),
+                    gvk::Succeeded(m_device->CreateInputLayout(elements.data(), UINT(elements.size()), vs->signature.data(),
                         vs->signature.size(), &layout.object)) &&
                     static_cast<InputLayout*>(layout.object)->hash == f.layoutHash;
             }
             if (made && (f.objects & kHasBlend))
-                made = SUCCEEDED(m_device->CreateBlendState(&f.blend, &blend.object)) &&
+                made = gvk::Succeeded(m_device->CreateBlendState(&f.blend, &blend.object)) &&
                     static_cast<BlendState*>(blend.object)->hash == f.blendHash;
             if (made && (f.objects & kHasRaster))
-                made = SUCCEEDED(m_device->CreateRasterizerState(&f.raster, &raster.object)) &&
+                made = gvk::Succeeded(m_device->CreateRasterizerState(&f.raster, &raster.object)) &&
                     static_cast<RasterizerState*>(raster.object)->hash == f.rasterHash;
             GraphicsPipelineDesc d;
             d.vs = refs[0].shader;

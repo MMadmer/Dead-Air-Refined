@@ -117,8 +117,8 @@ bool allocate(WindVolumes& v)
         for (u32 copy = 0; copy < 2 && names[level][copy]; ++copy)
         {
             desc.Height = u32(kVolume[level].bricks_y) * 4;
-            made = made && SUCCEEDED(HW.pDevice->CreateTexture3D(&desc, nullptr, &v.tex[level][copy])) &&
-                SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(v.tex[level][copy], nullptr, &v.uav[level][copy]));
+            made = made && gvk::Succeeded(HW.pDevice->CreateTexture3D(&desc, nullptr, &v.tex[level][copy])) &&
+                gvk::Succeeded(HW.pDevice->CreateUnorderedAccessView(v.tex[level][copy], nullptr, &v.uav[level][copy]));
             v.named[level][copy] = RImplementation.Resources->_CreateTexture(names[level][copy]);
         }
     if (!made)

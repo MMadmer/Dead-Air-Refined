@@ -312,13 +312,10 @@ void UIBoosterInfoItem::SetValue(float value)
     else
         xr_sprintf(buf, "%.0f", value);
 
-    pstr str;
+    xr_string text = buf;
     if (m_unit_str.size())
-        STRCONCAT(str, buf, " ", m_unit_str.c_str());
-    else
-        STRCONCAT(str, buf);
-
-    m_value->SetText(str);
+        text.append(" ").append(m_unit_str.c_str());
+    m_value->SetText(text.c_str());
 
     bool positive = (value >= 0.0f);
     m_value->SetTextColor(color_rgba(170, 170, 170, 255));

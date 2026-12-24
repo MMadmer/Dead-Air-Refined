@@ -311,7 +311,7 @@ void CTexture::apply_media(CBackend& cmd_list, u32 dwStage)
     {
         gvk::Texture2D* T2D = (gvk::Texture2D*)pSurface;
         gvk::MappedSubresource mapData;
-        if (SUCCEEDED(HW.get_context(cmd_list.context_id)->Map(T2D, 0, gvk::MAP_WRITE_DISCARD, 0, &mapData)))
+        if (gvk::Succeeded(HW.get_context(cmd_list.context_id)->Map(T2D, 0, gvk::MAP_WRITE_DISCARD, 0, &mapData)))
         {
             const size_t row = size_t(pMedia->Width()) * 4;
             const u8* src = pMedia->Pixels();
@@ -602,7 +602,7 @@ bool CTexture::load_media(DaMediaKind kind, pcstr fn)
     desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
     gvk::SubresourceData first{ pMedia->Pixels(), desc.Width * 4, 0 };
     gvk::Texture2D* texture = nullptr;
-    if (FAILED(HW.pDevice->CreateTexture2D(&desc, &first, &texture)))
+    if (gvk::Failed(HW.pDevice->CreateTexture2D(&desc, &first, &texture)))
     {
         Msg("! [media] %s: no %ux%u texture for it", fn, desc.Width, desc.Height);
         xr_delete(pMedia);
@@ -683,13 +683,13 @@ void CTexture::Load()
             desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
             desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
-            HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
+            gvk::Result made = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
 
             pSurface = pTexture;
-            if (FAILED(hrr))
+            if (gvk::Failed(made))
             {
                 FATAL("Invalid video stream");
-                R_CHK(hrr);
+                R_CHK(made);
                 xr_delete(pTheora);
                 pSurface = nullptr;
                 m_pSRView = nullptr;
@@ -728,13 +728,13 @@ void CTexture::Load()
             desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
             desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
-            HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
+            gvk::Result made = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
 
             pSurface = pTexture;
-            if (FAILED(hrr))
+            if (gvk::Failed(made))
             {
                 FATAL("Invalid video stream");
-                R_CHK(hrr);
+                R_CHK(made);
                 xr_delete(pAVI);
                 pSurface = nullptr;
                 m_pSRView = nullptr;

@@ -26,6 +26,7 @@
 #include <dwmapi.h>
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <functional>
@@ -285,7 +286,7 @@ public:
     {
         if (abandoned && abandoned->load())
             for (;;)
-                Sleep(INFINITE);
+                std::this_thread::sleep_for(std::chrono::hours(1));
     }
 
     // ---- objects retired while the queue may still read them ----
