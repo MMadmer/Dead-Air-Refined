@@ -115,7 +115,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `bindings` | Everything the engine gives to scripts, by the names and the kinds of values Lua sees: a script written for any earlier version calls these. What a C++ type is called and how a value reaches the engine is no part of it. | golden | 2 | `bindings/class_ids.txt`, `bindings/scripts.txt` |
 | `brains` | How a mutant chooses what to do (src/xrGame/ai/monsters/skills.h): the rows of every species against its rules written out as code, over all the facts they ask for. | unit | 7 | - |
 | `camera` | The view of an actor (xrEngine/camera): a pose and the matrix of it, dampers that do not see the frame rate, effects over it, another camera come to without a jump, and the box that keeps it out of walls. | unit | 16 | - |
-| `card` | What is kept for the account of a card that hangs or is lost, with this program as the card. | unit | 5 | - |
+| `card` | What is kept for the account of a card that hangs or is lost, with this program as the card. | unit | 6 | - |
 | `clips` | The store of the keys of motions and the mix of them, over made up clips: no game is needed. | unit | 7 | - |
 | `clips_bench` | the times of `clips` | bench | 1 | - |
 | `clock` | The clock shaders and animations read (xrCore/FrameClock.h): waves and milliseconds stay exact after a day of play. | unit | 3 | - |
@@ -135,7 +135,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `cooked` | The store of cooked data (xrAssets/Cooked.h): a piece is the one that was given or none at all, whatever happened to its file, and the folder stays within its room. | unit | 6 | - |
 | `core` | The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their edges. | unit | 5 | - |
 | `corpus` | Every reader of foreign files (fuzz/fuzz.h) reads its seeds, small whole files, and what once broke it (corpus/<target>). | unit | 1 | - |
-| `crash` | This program starts itself to die in every way a game does, and reads what its reporter made of it. | unit | 9 | - |
+| `crash` | This program starts itself to die in every way a game does, and reads what its reporter made of it. | unit | 10 | - |
 | `creature` | The heading and the pitch a creature is drawn with between its updates. | golden | 1 | `creature/drawn_turn.txt` |
 | `creature_kind` | What a creature is, as rows (src/xrGame/ai/monsters/creature_kind.h): the ones of the engine are read whole, and what they lead to is there to be played. | unit | 18 | - |
 | `decal` | Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the pane its picture rests on, the bones that carry it, whose place a new one takes and how an old one fades. | unit | 7 | - |
@@ -201,7 +201,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `relations` | Who is whose friend: the lists of the original game's configs, what they make of two people, what is remembered of deeds and how a save holds it. | golden, gamedata | 5 | `relations/original.txt`, `relations/save.txt` |
 | `render` | The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw, the places in a buffer and the sight of a lamp. | unit | 25 | - |
 | `rules` | The rules of a module's formats that more than one program implements, each held to the cases of src/tests/data/rules: the pages a module may name, the order of its files, what of its code works with the network, the names of overlay.things, fog profiles, patches and the inheritance they follow, the exact cut of a triangle, the buttons of a PDA interface. | unit | 8 | - |
-| `save_files` | The files of a save (docs/dead-air/SAVE_COMPATIBILITY.md, "Capture and commit"): a new set takes the place of the last one whole or not at all, wherever the program is cut off and whatever the disk refuses, and what a released game has left half done is ended as well. | unit | 10 | - |
+| `save_files` | The files of a save (docs/dead-air/SAVE_COMPATIBILITY.md, "Capture and commit"): a new set takes the place of the last one whole or not at all, wherever the program is cut off and whatever the disk refuses, and what a released game has left half done is ended as well. | unit | 11 | - |
 | `save_parts` | The parts of a save (docs/dead-air/SAVE_COMPATIBILITY.md is the contract; the original game reads what .scop holds): each is made of a known state, its bytes are the golden, and a part that is read is written the same. | golden | 8 | `save_parts/extension.txt`, `save_parts/world.txt` |
 | `saved_objects` | What becomes of an object between a save and a load: its state beside the base game's record, its body on another place, and those an object that is gone has left behind. | golden | 6 | `saved_objects/records.txt` |
 | `saves` | Whole saves (docs/dead-air/SAVE_COMPATIBILITY.md): what a load says of one that is damaged or whose files are of different saves, and what a save and a load cost by their stages. With --game the saves of that installation take part. They are only read: what is damaged is a copy in the scratch folder. | unit, gamedata | 4 | - |

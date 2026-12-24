@@ -37,4 +37,8 @@ void set_fault_handlers(const FaultHandlers* handlers);
 void prepare_thread();
 // Takes back what prepare_thread did.
 void leave_thread();
+
+// Shows what another thread is at: it stands still while its registers are copied, `look` is called when it runs again.
+// False when it cannot be looked at.
+bool look_at_thread(u32 id, void (*look)(const ThreadState& state, u64 instruction, void* context), void* context);
 } // namespace Platform

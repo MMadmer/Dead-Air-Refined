@@ -2,6 +2,8 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 #include "xrCore/Debug/CrashReport.h"
+#include "xrCore/Debug/StackTrace.h"
+#include "xrCore/Platform/Fault.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/Platform/Thread.h"
 #include "xrCore/Threading/Lock.hpp"
@@ -257,6 +259,37 @@ TEST(crash, a_freeze_says_who_waits_for_whom)
     const size_t waits = log.find("waits for a lock of thread");
     CHECK(waits != log.npos && log.find("\"Holder\"", waits) < log.find('\n', waits));
     CHECK(says(log, "the main thread"));
+}
+
+// What the log is told of a freeze when no reporter runs.
+TEST(crash, another_thread_is_looked_at_and_goes_on)
+{
+    std::atomic<u32> number{};
+    std::atomic<bool> over{};
+    std::thread held([&]
+    {
+        number = Platform::thread_id();
+        while (!over)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    });
+    while (!number)
+        std::this_thread::yield();
+
+    struct Seen
+    {
+        u64 instruction{};
+        size_t frames{};
+    } seen;
+    CHECK(Platform::look_at_thread(number, [](const Platform::ThreadState& state, const u64 instruction, void* to)
+    {
+        *static_cast<Seen*>(to) = {instruction, BuildStackTrace(state, 64).size()};
+    }, &seen));
+    CHECK(seen.instruction && seen.frames > 1, "%zu frames", seen.frames);
+    CHECK(LogStackTrace(number, "[test] a thread that sleeps"));
+    over = true;
+    held.join();
+    CHECK(!Platform::look_at_thread(Platform::thread_id(), [](const Platform::ThreadState&, u64, void*) {}, nullptr),
+        "a thread does not stop itself");
 }
 
 TEST(crash, a_running_game_is_reported_and_goes_on)

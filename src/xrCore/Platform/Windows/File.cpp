@@ -134,9 +134,9 @@ bool holds(const std::wstring& name, std::span<const Bytes> parts)
 
 bool nothing_there(const DWORD error) { return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND; }
 
-// Scanners and indexers hold a file they have just seen for some milliseconds. Tries again for a quarter of a second to get a
-// name. Access is also denied where nobody may write, and a wait changes nothing there: only a file of that name, which may
-// be held or about to go, is waited for then.
+// Scanners and indexers hold a file they have just seen for some milliseconds. Tries again for a quarter of a second, and
+// leaves the last error behind. Access is also denied where a wait changes nothing - in a folder nobody may write, by a file
+// marked read only, by a folder of that name: only another file of that name, held or about to go, is waited for then.
 template <typename Try>
 bool insist(const std::wstring& name, Try&& attempt)
 {
@@ -149,7 +149,8 @@ bool insist(const std::wstring& name, Try&& attempt)
         if (error == ERROR_ACCESS_DENIED)
         {
             const DWORD attributes = GetFileAttributesW(name.c_str());
-            held = attributes == INVALID_FILE_ATTRIBUTES ? !nothing_there(GetLastError()) : !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+            held = attributes == INVALID_FILE_ATTRIBUTES ? !nothing_there(GetLastError()) :
+                                                           !(attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY));
         }
         if (!held || pause > 128)
         {
@@ -262,7 +263,8 @@ bool make_folder(pcstr path)
     return there && there->folder;
 }
 
-bool remove_file(pcstr path) { return DeleteFileA(path) != FALSE; }
+bool remove_file(pcstr path) { return insist(WidenAnsi(path), [&] { return DeleteFileA(path) != FALSE; }); }
+
 bool remove_empty_folder(pcstr path) { return RemoveDirectoryA(path) != FALSE; }
 
 void remove_folder(pcstr path) { remove_tree(WidenAnsi(path)); }
@@ -418,7 +420,14 @@ void forget_cached_file(pcstr path)
 
 bool flush_to_disk(pcstr path)
 {
-    const FileHandle file(CreateFileA(path, GENERIC_WRITE, SHARE_ALL, nullptr, OPEN_EXISTING, 0, nullptr));
-    return file && FlushFileBuffers(file);
+    HANDLE opened = INVALID_HANDLE_VALUE;
+    const auto open = [&] {
+        opened = CreateFileA(path, GENERIC_WRITE, SHARE_ALL, nullptr, OPEN_EXISTING, 0, nullptr);
+        return opened != INVALID_HANDLE_VALUE;
+    };
+    if (!insist(WidenAnsi(path), open))
+        return false;
+    const FileHandle file(opened);
+    return FlushFileBuffers(file) != FALSE;
 }
 } // namespace Platform

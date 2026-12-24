@@ -196,9 +196,9 @@ spawn id, no client data, `flSwitchOnline`, `flVisibleForMap` and `flInteractive
 cleared and `flCanSave` set, standing at the object's game vertex when that is a
 vertex of the base graph (else at the actor's), on that vertex's own level vertex,
 named `xms_ph_<lineage>_<id>` and with `[xms_placeholder] module = <id>` as its
-custom data. The capture keeps its 3 ms budget and its eight-object batches; a
-placeholder costs one more packet per module object. A placeholder is no content:
-it gives the id a holder, nothing else.
+custom data. A module's object is asked for on the game thread, within the frame of the
+save, after the threads have written the game's own; its placeholder is one more packet
+of it. A placeholder is no content: it gives the id a holder, nothing else.
 
 What the base game's reader does with a placeholder was checked in the readers this
 tree keeps of it: `CALifeObjectRegistry::get_object` creates it from a section the
@@ -415,10 +415,20 @@ the start of the next one.
   background writer, with the compression, the container's merge, the checksums, the files and the commit.
 - A capture that fails anywhere leaves the previous group as it is.
 
+**The frame of a save is to stand still for 16 ms at most**, on a machine the game recommends and in a world of tens of
+thousands of objects. The log says it of every save, from the moment the save begins to hold the frame up:
+`* Game <name> is taken in <ms>: the level, scripts, quests of modules, <n> objects (<n> by scripts and modules), the rest`.
+The game check `old_saves` prints these lines, and `GrizzlyTests --game <a game's folder> world_records_bench` measures
+the largest part alone, the objects, on recorded worlds; its file compiles against the released engine as well, which
+needs 190 to 210 ms for 43,000 to 49,000 objects. What passes the bound is looked for in this order: the objects the
+scripts are asked for (the smart covers first, 1,723 in the largest world looked at: their `STATE_Write` adds the states
+of the loopholes), then the scripts' own part.
+
 A save is committed as one group:
 
 1. Write the new `.scop`, `.scoc` (when the scripts keep anything) and `.scov` beside the last ones, as drafts named
-   `<file>.<transaction id>.tmp`. The disk takes each while the next is made. Then see all of them on the disk.
+   `<file>.<transaction id>.tmp`. The disk takes each while the next is made. Then see all of them on the disk. Nothing is
+   written under a name of another form first: what a program that is cut off leaves is known by its name.
 2. Write and flush `.scop.txn`: the transaction ID, which companions the new group has and which files the last one had.
    A `.bak` whose file the last group lacks goes before that, so a backup is always of the last group.
 3. Rename the last `.scop` to `.bak`. From here on there is no save of this name until step 5.
@@ -435,9 +445,9 @@ while it puts that right, both leave a group that can be ended or taken back (`s
 - else there was no save of this name: the new group is ended when every part of it is whole and signed for the others,
   and never was when not.
 
-A disk that refuses a step for good leads the same way back at once. A file that a scanner holds, or that is marked read
-only, is asked for again for a quarter of a second first. When neither way is open, the marker and every file stay as they
-are, the save is not loaded, and the next start, load or save of that name tries again.
+A disk that refuses a step for good leads the same way back at once. A file that a scanner holds is asked for again for a
+quarter of a second first, and one that is marked read only loses the mark. When neither way is open, the marker and
+every file stay as they are, the save is not loaded, and the next start, load or save of that name tries again.
 
 A marker of a released game, whose last group was copied to `.bak` and not renamed, is ended by the same rules. The marker
 of this protocol says that its backups are the files themselves (flag `1 << 5`); a released game does not take such a group

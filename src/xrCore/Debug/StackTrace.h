@@ -16,3 +16,6 @@ size_t StackTraceHash();
 
 xr_vector<xr_string> BuildStackTrace(const Platform::Fault& fault, u16 maxFramesCount);
 xr_vector<xr_string> BuildStackTrace(const Platform::ThreadState& thread, u16 maxFramesCount);
+
+// Tells the log what another thread is at. False, and nothing told, when it cannot be looked at.
+bool LogStackTrace(u32 thread, pcstr title);

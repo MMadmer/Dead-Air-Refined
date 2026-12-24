@@ -32,15 +32,12 @@ std::mutex s_reading_graph;
 std::string s_graph_name;
 GraphPtr s_graph;
 
-GraphPtr graph_of(const std::string& spawn)
+GraphPtr graph_of(const std::string& spawn, const pcstr path)
 {
     const std::lock_guard reading(s_reading_graph);
     if (s_graph && s_graph_name == spawn)
         return s_graph;
 
-    string_path path;
-    if (!FS.exist(path, "$game_spawn$", spawn.c_str(), ".spawn"))
-        return nullptr;
     IReader* const file = FS.r_open(path);
     if (!file)
         return nullptr;
@@ -74,11 +71,11 @@ struct Entry
     Line line;
 };
 
-// None and `refused`: the file is held by another program now.
+// None and `refused`: a save gets its names now, or another program holds the file.
 std::optional<SavedWorld::Start> read_start(const std::string& path, bool& refused)
 {
-    const SaveFiles::Still still;
-    const Platform::FileMapping file(path.c_str());
+    const SaveFiles::Still still(std::try_to_lock);
+    const Platform::FileMapping file = still ? Platform::FileMapping(path.c_str()) : Platform::FileMapping();
     refused = !file;
     return SavedWorld::read_start({file.data(), file.size()});
 }
@@ -94,8 +91,12 @@ public:
     void load() override
     {
         m_start = read_start(m_path, m_refused);
-        if (m_start && m_start->spawn != m_running)
-            m_graph = graph_of(m_start->spawn);
+        if (!m_start || m_start->spawn == m_running)
+            return;
+        string_path path;
+        m_has_graph = FS.exist(path, "$game_spawn$", m_start->spawn.c_str(), ".spawn");
+        if (m_has_graph)
+            m_graph = graph_of(m_start->spawn, path);
     }
 
     bool finish() override
@@ -115,12 +116,11 @@ public:
             line.known = true;
             line.time = m_start->time;
             line.health = actor->get_health();
-            const bool runs = m_start->spawn == running_spawn();
-            if (!runs && !m_graph)
-                m_graph = graph_of(m_start->spawn);
-            const CGameGraph* const graph = runs ? &ai().game_graph() : m_graph.get();
-            // The levels of a module are in the graph of a running game alone.
-            if (!graph || !find_level(*graph, actor->m_tGraphID))
+            const CGameGraph* const graph = m_start->spawn == running_spawn() ? &ai().game_graph() : m_graph.get();
+            const bool found = graph && find_level(*graph, actor->m_tGraphID);
+            // The levels of a module are in the graph of a running game alone, and a graph that has gone with its game is
+            // read by the next work. Where there is no spawn file another look finds nothing.
+            if (!found && m_has_graph)
                 m_entry->size = kUnread;
         }
         if (object)
@@ -145,6 +145,7 @@ private:
     std::shared_ptr<Entry> m_entry;
     std::optional<SavedWorld::Start> m_start;
     GraphPtr m_graph;
+    bool m_has_graph{true};
     bool m_refused{};
 };
 

@@ -420,6 +420,7 @@ with `r__gpu_log` 0 only `frame` and the passes ahead of the anatomy are timed. 
 | `-vkstats` | the layer's work counters per frame and per engine scope (`PIX_EVENT`, `CGpuTimerScope`), target creation flags, and the GPU's working time against its idle time between submissions (timestamps at the start and the end of every submission) |
 | `-vklabels` | debug labels for capture tools |
 | `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_rt`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
+| `-vk_no_marks` | the card marks no passes: the account of a hang does not name the pass it stands in, and the marks' price can be measured (`vulkan-native/ARCHITECTURE.md`, 5.5) |
 | `-dxc_plain`, `-dxc_debug` | engine shaders without the wave and 16-bit paths; with debug information (section 3) |
 | `-no_streamline` | Streamline is not started: no DLSS, DLSS frame generation or Reflex |
 | `-vsync_strict` | every vsync'd present waits for the previous one (for pacing comparisons) |
