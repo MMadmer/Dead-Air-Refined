@@ -14,6 +14,7 @@
 
 #include <array>
 #include <atomic>
+#include <memory>
 #include <span>
 
 constexpr pcstr SNDENV_FILENAME = "sEnvironment.xr";
@@ -32,6 +33,7 @@ class CSound_stats_ext;
 struct xr_token;
 class IReader;
 class CInifile;
+class SoundFeed;
 class SoundMixTable;
 class SoundRules;
 template <class T>
@@ -317,6 +319,10 @@ public:
     virtual void stop_music(const void* owner) = 0;
     // What plays or is just fading out goes on, for the new owner. Silence stays silence.
     virtual void keep_music(const void* owner) = 0;
+
+    // From any thread: the sound of a film whose samples somebody else decodes (SoundFeed.h). It is heard as the music is,
+    // from no place in the world, until it is told to leave. None without a device, or while enough films are heard.
+    [[nodiscard]] virtual std::shared_ptr<SoundFeed> play_film(u32 rate, u32 channels, u32 speakers) = 0;
 
     // Once a frame on the main thread: where the player listens from.
     virtual void listen(const Fvector& P, const Fvector& D, const Fvector& N) = 0;

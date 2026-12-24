@@ -92,6 +92,10 @@ target_sources_grouped(
     FILES
     SoundDevice.cpp
     SoundDevice.h
+    SoundFeed.cpp
+    SoundFeed.h
+    SoundFilms.cpp
+    SoundFilms.h
     SoundFrame.h
     SoundMix.cpp
     SoundMix.h

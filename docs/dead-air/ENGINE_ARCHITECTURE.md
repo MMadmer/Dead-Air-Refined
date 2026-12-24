@@ -865,10 +865,10 @@ is made of").
 What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, the processor's
 topology, signals and waits on addresses, pages of memory, files and mapped files, atomic renames, processes, the programs
 it starts and the names it shares with them, what tells one computer from another, faults and the stacks of threads, the
-local time, libraries loaded by name) and of SDL (windows, input, display modes, the
+local time, libraries loaded by name, the videos the system decodes) and of SDL (windows, input, display modes, the
 clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
 all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
-`.cpp` of that layer, of the renderer's swapchain, or of a service that has no other form (Media Foundation, the
+`.cpp` of that layer, of the renderer's swapchain, or of a service that has no other form (the pictures of a GIF, the
 installer, and `xrServices/KeyStore.cpp`: the secrets Windows keeps for the user and the key it signs a review with).
 `Common.hpp` and `xrCore.h` bring none: a module that still speaks to Windows itself (the engine, the renderer, the
 program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.

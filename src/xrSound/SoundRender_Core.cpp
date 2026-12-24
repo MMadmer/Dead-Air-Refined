@@ -547,6 +547,14 @@ void CSoundRender_Core::keep_music(const void* owner)
     m_mixer.resume_music();
 }
 
+std::shared_ptr<SoundFeed> CSoundRender_Core::play_film(u32 rate, u32 channels, u32 speakers)
+{
+    if (!bPresent)
+        return nullptr;
+    auto feed = std::make_shared<SoundFeed>(rate, channels, speakers);
+    return m_mixer.play_film(feed) ? feed : nullptr;
+}
+
 // With the streamer mode on, a copyrighted track gives way to its replacement or is passed over; nothing left is
 // silence.
 void CSoundRender_Core::give_music()

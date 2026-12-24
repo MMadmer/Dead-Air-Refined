@@ -95,5 +95,3 @@ public:
 
 using DaLoadingBackendFactory = DaLoadingBackend* (*)();
 void da_loading_presenter_register(DaLoadingBackendFactory factory);
-// The music's volume a video of the screen plays at, 0..1.
-float da_loading_presenter_volume();
