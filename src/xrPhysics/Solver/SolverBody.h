@@ -78,5 +78,6 @@ struct BodyDesc
     SAllDDOParams rest{worldDisablingParams.objects_params};
     bool falls{true}; // has weight
     bool ray_motion{}; // passes over ground that slows down, but for a liquid
+    void* owner{}; // whose it is; for the caller alone
 };
 } // namespace Solver

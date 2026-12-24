@@ -15,10 +15,11 @@ namespace Solver
 struct Record
 {
     explicit Record(const BodyDesc& desc)
-        : rules(desc.rules), air(desc.air), rest(desc.rest), ray_motion(desc.ray_motion)
+        : owner(desc.owner), rules(desc.rules), air(desc.air), rest(desc.rest), ray_motion(desc.ray_motion)
     {
     }
 
+    void* owner;
     SPHContactRules rules;
     Air air;
     RestTest rest;

@@ -37,6 +37,9 @@ public:
     void step();
     // What bodies whose rules say so met in the last step, in an order that is the same on any number of threads.
     std::span<const Touch> touches() const;
+    // The bodies that woke or fell asleep in the last step, or were made to since the one before it; in the order of
+    // their ids, those that are still there.
+    std::span<const BodyId> changed_rest() const;
 
     // Down, in m/s2.
     void set_gravity(float gravity);
@@ -50,13 +53,28 @@ public:
     // Where a led body is after the next step. One nobody leads stands.
     void lead(BodyId id, const Fmatrix& place);
 
+    Fvector middle(BodyId id) const; // the center of mass
     Fvector velocity(BodyId id) const; // of the center of mass
     Fvector turning(BodyId id) const;
+    Fvector velocity_at(BodyId id, const Fvector& point) const;
     void set_velocity(BodyId id, const Fvector& velocity, const Fvector& turning);
     // An impulse in N s at a point of the world.
     void push(BodyId id, const Fvector& impulse, const Fvector& at);
 
+    // What the next step moves a free body by, and spends: N at the center of mass and N m. The air and the ground add
+    // theirs when a step is over.
+    Fvector force(BodyId id) const;
+    Fvector torque(BodyId id) const;
+    void set_force(BodyId id, const Fvector& force, const Fvector& torque);
+    void add_force(BodyId id, const Fvector& force, const Fvector& torque = {});
+
+    // Other forms in the body's own frame, which stays where it is, and every point of it keeps its velocity.
+    void reshape(BodyId id, std::span<const Part> parts, const Mass& mass);
+
+    void* owner(BodyId id) const;
     void set_motion(BodyId id, Motion motion);
+    void set_falls(BodyId id, bool falls);
+    void set_rest(BodyId id, const SAllDDOParams& limits);
     void set_classes(BodyId id, CLClassBits classes, CGID group);
     const SPHContactRules& rules(BodyId id) const;
     void set_rules(BodyId id, const SPHContactRules& rules);
@@ -83,6 +101,9 @@ public:
     // False for a body at rest: it costs nothing until something touches it.
     bool awake(BodyId id) const;
     u32 awake_count() const;
+    // At once and for as long as it takes to rest anew; at once and until something touches it.
+    void wake(BodyId id);
+    void put_to_rest(BodyId id);
 
 private:
     struct Inside;

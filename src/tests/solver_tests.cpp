@@ -10,6 +10,7 @@
 #include "xrCDB/xrCDB.h"
 #include "xrPhysics/Solver/SolverWorld.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <functional>
@@ -593,6 +594,86 @@ TEST(solver, an_obstacle_for_the_actor_holds_what_is_told_so)
         CHECK_NEAR(arena.at(box).y, 0.25f, 0.01f);
     }
     bush.Flags.set(SGameMtl::flActorObstacle, false);
+}
+
+TEST(solver, says_who_woke_and_who_fell_asleep)
+{
+    const Arena arena(wide_floor());
+    int whose = 0;
+    const Part crate = box_part(vec(0.25f, 0.25f, 0.25f), mWoodBox);
+    const BodyId lower = arena.add(crate, 20.f, vec(0.f, 0.25f, 0.f), [&](BodyDesc& desc) { desc.owner = &whose; });
+    const BodyId upper = arena.add(crate, 20.f, vec(0.f, 0.75f, 0.f));
+    CHECK(arena.world->owner(lower) == &whose && !arena.world->owner(upper));
+    const auto told = [&](BodyId id) {
+        const std::span<const BodyId> changed = arena.world->changed_rest();
+        return std::ranges::find(changed, id) != changed.end();
+    };
+    int fell_asleep = 0;
+    arena.run(3.f, [&] { fell_asleep += told(upper) && !arena.world->awake(upper); });
+    CHECK(fell_asleep == 1);
+    CHECK(arena.world->changed_rest().empty());
+
+    // The one below goes, the one above is told of; the one that is gone is not.
+    arena.world->remove(lower);
+    arena.world->step();
+    CHECK(told(upper) && !told(lower) && arena.world->awake(upper));
+    arena.run(3.f);
+    arena.world->wake(upper);
+    arena.world->step();
+    CHECK(told(upper) && arena.world->awake(upper));
+    arena.world->put_to_rest(upper);
+    CHECK(!arena.world->awake(upper));
+    arena.world->step();
+    CHECK(told(upper) && !arena.world->awake(upper));
+}
+
+TEST(solver, forces_act_for_a_step)
+{
+    const Arena arena(wide_floor());
+    const BodyId crate = arena.add(box_part(vec(0.25f, 0.25f, 0.25f), mWoodBox), 20.f, vec(0.f, 5.f, 0.f));
+    arena.world->set_falls(crate, false);
+    arena.world->add_force(crate, vec(20.f, 0.f, 0.f));
+    arena.world->add_force(crate, vec(20.f, 0.f, 0.f), vec(0.f, 1.f, 0.f));
+    CHECK_NEAR(arena.world->force(crate).x, 40.f, 1e-3f);
+    CHECK_NEAR(arena.world->torque(crate).y, 1.f, 1e-3f);
+    arena.world->set_force(crate, vec(200.f, 0.f, 0.f), {});
+    arena.world->step();
+    CHECK_NEAR(arena.world->velocity(crate).x, 200.f / 20.f * fixed_step / default_l_scale, 1e-3f);
+    CHECK(arena.world->turning(crate).y == 0.f);
+    CHECK(_abs(arena.world->force(crate).x) < 0.1f); // the air alone
+    CHECK(arena.world->load(crate).force.magnitude() < 0.1f); // what the caller did is not borne
+}
+
+TEST(solver, a_body_loses_a_part)
+{
+    const Arena arena(wide_floor());
+    // A bar of two halves, held by its left end.
+    const std::array<Part, 2> halves{box_part(vec(0.5f, 0.05f, 0.05f), mWoodBox, vec(0.5f, 0.f, 0.f)),
+        box_part(vec(0.5f, 0.05f, 0.05f), mWoodBox, vec(1.5f, 0.f, 0.f))};
+    const BodyId bar = arena.add(halves[0], 10.f, vec(0.f, 3.f, 0.f), [&](BodyDesc& desc) {
+        desc.parts = halves;
+        desc.mass = Mass::of(halves, 10.f);
+        desc.falls = false;
+    });
+    CHECK_NEAR(arena.world->middle(bar).x, 1.f, 1e-4f);
+    Solver::JointDesc desc;
+    desc.second = bar;
+    desc.at = vec(0.f, 3.f, 0.f);
+    desc.axes.fill({Solver::JointLimits::none(), {}});
+    const Solver::JointId held = arena.world->join(desc);
+    arena.world->set_velocity(bar, vec(0.f, 0.f, -2.f), vec(0.f, 2.f, 0.f));
+    CHECK_NEAR(arena.world->velocity_at(bar, vec(0.f, 3.f, 0.f)).magnitude(), 0.f, 1e-3f);
+
+    arena.world->reshape(bar, {halves.data(), 1}, Mass::of(halves[0], 5.f));
+    CHECK_NEAR(arena.at(bar).x, 0.f, 1e-4f);
+    CHECK_NEAR(arena.world->middle(bar).x, 0.5f, 1e-4f);
+    CHECK_NEAR(arena.world->velocity(bar).z, -1.f, 1e-3f);
+    CHECK_NEAR(arena.world->velocity_at(bar, vec(2.f, 3.f, 0.f)).z, -4.f, 1e-3f);
+    arena.run(1.f, [&] {
+        CHECK(arena.at(bar).distance_to(vec(0.f, 3.f, 0.f)) < 0.01f);
+        CHECK(arena.world->point(held).distance_to(vec(0.f, 3.f, 0.f)) < 1e-3f);
+    });
+    CHECK(arena.world->turning(bar).y > 0.5f);
 }
 
 TEST(solver, a_hinge_keeps_a_leaf_between_its_stops)

@@ -473,7 +473,8 @@ both.
 - **The air and the ground** hold a body back by forces found after a step, which act in the next one: the scale, the
   resistance and the limits of `Air`, the flotation of a ground that slows down.
 - **Rest** (`SolverRest.h`): a body rests by its own `disable` limits; a group of bodies that touch sleeps once all of them
-  rest, costs nothing then, and wakes by a touch, a push, a change of the ground or of what it lies on.
+  rest, costs nothing then, and wakes by a touch, a push, a change of the ground or of what it lies on. After a step the
+  world names those that woke and those that fell asleep.
 - **The steps** run as jobs of the engine, all of them done when `step` returns. The same calls give the same bits on any
   number of threads (`src/tests/solver_tests.cpp`), and Jolt is built to round alike under every compiler.
 

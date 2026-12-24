@@ -90,22 +90,42 @@ private:
     static inline u32 s_worlds = 0;
 };
 
-// Told by the jobs of a step too. A body another one woke begins to rest anew, and one that sleeps bears nothing.
+// Told by the jobs of a step too, one at a time: the library holds the lock of its active bodies meanwhile. A body
+// another one woke begins to rest anew, and one that sleeps bears nothing.
 class Waking final : public JPH::BodyActivationListener
 {
 public:
-    void OnBodyActivated(const JPH::BodyID&, JPH::uint64 record) override
+    void OnBodyActivated(const JPH::BodyID& id, JPH::uint64 record) override
     {
         reinterpret_cast<Record*>(record)->stirred = true;
+        m_changed.push_back(id);
     }
-    void OnBodyDeactivated(const JPH::BodyID&, JPH::uint64 record) override
+    void OnBodyDeactivated(const JPH::BodyID& id, JPH::uint64 record) override
     {
         Record& asleep = *reinterpret_cast<Record*>(record);
         asleep.ground = {};
         asleep.load = {};
         asleep.before = {};
         asleep.held_at = 0;
+        m_changed.push_back(id);
     }
+
+    void end_step(const JPH::BodyLockInterface& bodies)
+    {
+        std::ranges::sort(m_changed, {}, &JPH::BodyID::GetIndexAndSequenceNumber);
+        const auto same = std::ranges::unique(m_changed);
+        m_changed.erase(same.begin(), same.end());
+        m_told.clear();
+        for (const JPH::BodyID& id : m_changed)
+            if (bodies.TryGetBody(id))
+                m_told.push_back(BodyId(id.GetIndexAndSequenceNumber()));
+        m_changed.clear();
+    }
+    std::span<const BodyId> told() const { return m_told; }
+
+private:
+    xr_vector<JPH::BodyID> m_changed;
+    xr_vector<BodyId> m_told;
 };
 
 JPH::PhysicsSettings solver_settings()
@@ -413,9 +433,11 @@ void World::step()
         end_load(body, record, gravity);
         slow_and_rest(body, record);
     });
+    in.waking.end_step(in.system.GetBodyLockInterfaceNoLock());
 }
 
 std::span<const Touch> World::touches() const { return m_inside->contacts.touches(); }
+std::span<const BodyId> World::changed_rest() const { return m_inside->waking.told(); }
 
 void World::set_gravity(float gravity)
 {
@@ -450,8 +472,13 @@ void World::lead(BodyId id, const Fmatrix& place)
     m_inside->bodies().MoveKinematic(body.GetID(), to_jolt(place.c), turn_of(place.i, place.j, place.k), fixed_step);
 }
 
+Fvector World::middle(BodyId id) const { return to_engine(m_inside->body(id).GetCenterOfMassPosition()); }
 Fvector World::velocity(BodyId id) const { return to_engine(m_inside->body(id).GetLinearVelocity()); }
 Fvector World::turning(BodyId id) const { return to_engine(m_inside->body(id).GetAngularVelocity()); }
+Fvector World::velocity_at(BodyId id, const Fvector& point) const
+{
+    return to_engine(m_inside->body(id).GetPointVelocity(to_jolt(point)));
+}
 
 void World::set_velocity(BodyId id, const Fvector& velocity, const Fvector& turning)
 {
@@ -469,6 +496,70 @@ void World::push(BodyId id, const Fvector& impulse, const Fvector& at)
     if (!body.IsDynamic())
         return;
     body.AddImpulse(to_jolt(impulse), to_jolt(at));
+    m_inside->stir(body);
+}
+
+Fvector World::force(BodyId id) const
+{
+    const JPH::Body& body = m_inside->body(id);
+    return body.IsDynamic() ? to_engine(body.GetAccumulatedForce()) : Fvector{};
+}
+
+Fvector World::torque(BodyId id) const
+{
+    const JPH::Body& body = m_inside->body(id);
+    return body.IsDynamic() ? to_engine(body.GetAccumulatedTorque()) : Fvector{};
+}
+
+void World::set_force(BodyId id, const Fvector& force, const Fvector& torque)
+{
+    JPH::Body& body = m_inside->body(id);
+    if (!body.IsDynamic())
+        return;
+    body.ResetForce();
+    body.ResetTorque();
+    add_force(id, force, torque);
+}
+
+void World::add_force(BodyId id, const Fvector& force, const Fvector& torque)
+{
+    JPH::Body& body = m_inside->body(id);
+    if (!body.IsDynamic())
+        return;
+    body.AddForce(to_jolt(force));
+    body.AddTorque(to_jolt(torque));
+    m_inside->stir(body);
+}
+
+void World::reshape(BodyId id, std::span<const Part> parts, const Mass& mass)
+{
+    Inside& in = *m_inside;
+    JPH::Body& body = in.body(id);
+    const JPH::AABox left = body.GetWorldSpaceBounds();
+    const JPH::Vec3 moved = to_jolt(mass.center) - body.GetShape()->GetCenterOfMass();
+    if (!body.IsStatic())
+        body.SetLinearVelocityClamped(body.GetPointVelocityCOM(body.GetRotation() * moved));
+    in.bodies().SetShape(body.GetID(), shape_of(parts, mass.center), false, JPH::EActivation::DontActivate);
+    body.GetMotionPropertiesUnchecked()->SetMassProperties(JPH::EAllowedDOFs::All, mass_properties(mass));
+    body.SetUseManifoldReduction(all_alike(parts));
+    in.joints.center_moved(body.GetID(), moved);
+    in.stir(body);
+    in.stir_in(left);
+}
+
+void* World::owner(BodyId id) const { return record_of(m_inside->body(id))->owner; }
+
+void World::set_falls(BodyId id, bool falls)
+{
+    JPH::Body& body = m_inside->body(id);
+    body.GetMotionPropertiesUnchecked()->SetGravityFactor(falls ? 1.f : 0.f);
+    m_inside->stir(body);
+}
+
+void World::set_rest(BodyId id, const SAllDDOParams& limits)
+{
+    JPH::Body& body = m_inside->body(id);
+    record_of(body)->rest = RestTest(limits);
     m_inside->stir(body);
 }
 
@@ -565,4 +656,6 @@ const Load& World::load(BodyId id) const { return record_of(m_inside->body(id))-
 
 bool World::awake(BodyId id) const { return m_inside->body(id).IsActive(); }
 u32 World::awake_count() const { return m_inside->system.GetNumActiveBodies(JPH::EBodyType::RigidBody); }
+void World::wake(BodyId id) { m_inside->stir(m_inside->body(id)); }
+void World::put_to_rest(BodyId id) { m_inside->bodies().DeactivateBody(body_id(id)); }
 } // namespace Solver
