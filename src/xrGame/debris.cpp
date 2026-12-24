@@ -100,7 +100,7 @@ bool model_there(const shared_str& name, pcstr path)
 // A broken model: its bones follow the bodies, the rest of it stays in the pose it was made in.
 class Pieces final : public SpatialBase, public RenderableBase
 {
-    xr_vector<Fmatrix> m_pose;
+    xr_vector<poses::LayerId> m_places; // of every bone
     bool m_of_level; // a model of the level goes with it, the game's own waits for the next one
     float m_shown{1.f};
 
@@ -129,15 +129,18 @@ public:
             gone_at = born + broken.lifetime + fade_time;
 
         IKinematics& bones = *PKinematics(renderable.visual);
-        bones.LL_GetBindTransform(m_pose);
+        xr_vector<Fmatrix> pose;
+        bones.LL_GetBindTransform(pose);
+        m_places.reserve(pose.size());
         for (u16 bone = 0; bone < bones.LL_BoneCount(); ++bone)
         {
+            m_places.push_back(bones.AddLayer({.bone = bone, .kind = poses::LayerKind::ModelPlace, .value = pose[bone]}));
             const CBoneData& data = bones.LL_GetData(bone);
             Fmatrix box, in_model, place;
             Fvector half;
             if (!bones.LL_GetBoneVisible(bone) || !box_of(data.shape, box, half))
                 continue;
-            in_model.mul_43(m_pose[bone], box);
+            in_model.mul_43(pose[bone], box);
             place.mul_43(renderable.xform, in_model);
             Fragment& fragment = fragments.emplace_back();
             fragment.body = Body(place, half, _max(data.mass * broken.mass_scale, 0.001f));
@@ -145,21 +148,12 @@ public:
             fragment.bone = bone;
             fragment.material = data.game_mtl_idx;
         }
-        for (u16 bone = 0; bone < bones.LL_BoneCount(); ++bone)
-        {
-            bones.LL_GetBoneInstance(bone).set_callback(bctCustom,
-                [](CBoneInstance* instance) { instance->mTransform = *static_cast<const Fmatrix*>(instance->callback_param()); },
-                &m_pose[bone], TRUE);
-        }
     }
 
     ~Pieces() override
     {
         if (spatial_registered())
             spatial_unregister();
-        IKinematics& bones = *PKinematics(renderable.visual);
-        for (u16 bone = 0; bone < bones.LL_BoneCount(); ++bone)
-            bones.LL_GetBoneInstance(bone).reset_callback();
         show(1.f);
         GEnv.Render->model_Delete(renderable.visual, m_of_level);
     }
@@ -187,15 +181,16 @@ public:
     {
         Fmatrix to_model;
         to_model.invert(renderable.xform);
+        IKinematics& bones = *PKinematics(renderable.visual);
         Fvector centre{};
         for (const Fragment& fragment : fragments)
         {
-            Fmatrix in_model;
+            Fmatrix in_model, place;
             in_model.mul_43(to_model, fragment.body.place);
-            m_pose[fragment.bone].mul_43(in_model, fragment.to_bone);
+            place.mul_43(in_model, fragment.to_bone);
+            bones.SetLayer(m_places[fragment.bone], place);
             centre.add(fragment.body.place.c);
         }
-        IKinematics& bones = *PKinematics(renderable.visual);
         bones.CalculateBones_Invalidate();
         bones.CalculateBones(TRUE);
 

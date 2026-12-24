@@ -13,7 +13,7 @@ public:
     virtual void OnFrame(u32 dt) = 0;
 
     virtual void Play() = 0;
-    virtual void Stop(BOOL bDefferedStop = TRUE) = 0;
+    virtual void Stop(BOOL bDefferedStop = true) = 0;
     virtual BOOL IsPlaying() = 0;
 
     virtual u32 ParticlesCount() = 0;

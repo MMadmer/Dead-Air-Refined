@@ -40,9 +40,6 @@ public:
     void rescan_path_cb();
 };
 
-struct _finddata64i32_t;
-#define _FINDDATA_T _finddata64i32_t
-
 struct FS_File
 {
     enum
@@ -59,8 +56,6 @@ struct FS_File
 public:
     FS_File() : attrib(0), time_write(0), size(0) {}
     FS_File(const xr_string& nm);
-    FS_File(const _FINDDATA_T& f);
-    FS_File(const xr_string& nm, const _FINDDATA_T& f);
     FS_File(const xr_string& nm, long sz, time_t modif, unsigned attr);
     bool operator<(const FS_File& other) const { return xr_strcmp(name.c_str(), other.name.c_str()) < 0; }
 };

@@ -257,7 +257,7 @@ static HRESULT compile_dxc(pcstr name, pcstr extension, pcstr sh_name, IReader* 
     return hr;
 }
 
-HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
+bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     pcstr pTarget, u32 Flags, void*& result)
 {
     // A cold cache compiles for a long while on the main thread (a renderer restart, the first start): it is alive.
@@ -546,8 +546,6 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     options.finish();
     sh_name.finish();
 
-    HRESULT _result = E_FAIL;
-
     char extension[3];
     strncpy_s(extension, pTarget, 2);
 
@@ -574,9 +572,9 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     if (!da_dxc_active())
     {
         Msg("! %s: the Vulkan renderer compiles shaders only through DXC, which is not available", filename);
-        return E_FAIL;
+        return false;
     }
-    return compile_dxc(name, extension, sh_name.c_str(), fs, fileCrc, pFunctionName, pTarget, options.data(), o.disasm,
-        result);
+    return SUCCEEDED(compile_dxc(name, extension, sh_name.c_str(), fs, fileCrc, pFunctionName, pTarget, options.data(),
+        o.disasm, result));
 }
 } // namespace xray::render

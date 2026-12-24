@@ -268,9 +268,7 @@ bool native_copy_file(pcstr source, pcstr destination)
 void refresh_save_index()
 {
     FS.get_path("$game_saves$")->m_Flags.set(FS_Path::flNeedRescan, true);
-    FS.m_Flags.set(CLocatorAPI::flNeedCheck, true);
     FS.rescan_pathes();
-    FS.m_Flags.set(CLocatorAPI::flNeedCheck, false);
 }
 
 void make_companion_save_name(pcstr scopName, pcstr extensionName, string_path& companionName)
@@ -1137,8 +1135,10 @@ bool CALifeStorageManager::take_requested_save()
     const SaveRequest request = std::move(m_save_requests.front());
     m_save_requests.pop_front();
     {
-        // What the level's objects know of themselves reaches their server objects first.
+        // What the level's objects know of themselves reaches their server objects first. (Their states go once a second
+        // otherwise: a box of rounds would be saved as full as it was before the magazine was filled from it.)
         const Hitches::Scope work(Hitches::Work::Save, "the objects of the level");
+        Level().StatesToServer();
         Level().ClientSave();
     }
     return take_save(request.name.c_str(), request.update_name, request.show_status);

@@ -318,6 +318,8 @@ versions and compatibility pins are recorded in
 **The engine**
 
 - [`ENGINE_ARCHITECTURE.md`](docs/dead-air/ENGINE_ARCHITECTURE.md) — the architecture every change follows.
+- [`ASSETS.md`](docs/dead-air/ASSETS.md) — how the game's data is read beside the picture: the lane of loaders, the stores of models and
+  motions.
 - [`ENGINE_SURFACE.md`](docs/dead-air/ENGINE_SURFACE.md) — what of the engine is this project's own and what is stock.
 - [`LUA_RUNTIME.md`](docs/dead-air/LUA_RUNTIME.md) — the collector, the JIT and the bindings.
 - [`OPTIMIZATION_PLAN.md`](docs/dead-air/OPTIMIZATION_PLAN.md) — what was made faster, how it was measured and what

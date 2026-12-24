@@ -6,15 +6,13 @@
 // are in; the chunks an edit touches change together, in one frame.
 #include "vox_core.h"
 
+#include "xrCore/Platform/Thread.h"
+
 #include <condition_variable>
 #include <iterator>
 #include <mutex>
 #include <thread>
 #include <unordered_map>
-
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
 
 namespace vox
 {
@@ -97,8 +95,8 @@ struct vox_stream
 
     void run()
     {
-        SetThreadDescription(GetCurrentThread(), L"voxel mesher");
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+        Platform::set_thread_name("voxel mesher");
+        Platform::set_thread_priority(Platform::ThreadPriority::below_normal);
         std::unique_lock guard(lock);
         for (;;)
         {

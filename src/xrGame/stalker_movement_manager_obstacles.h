@@ -18,6 +18,7 @@ namespace doors
 {
 class actor;
 } // namespace doors
+struct Mover;
 
 class CRestrictedObjectObstacle;
 
@@ -32,8 +33,8 @@ public:
     virtual void move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
     virtual void remove_links(IGameObject* object);
     virtual void Load(LPCSTR section);
-    float is_going_through(
-        Fmatrix const& matrix, Fvector const& vector, Fvector2 const& height_span, float max_distance) const;
+    // Whether the way ahead, within this distance, leads a body this thick into a leaf of a mover that stands at this phase.
+    bool is_going_into(Mover const& mover, float phase, float max_distance, float body) const;
     void on_death();
 
 private:
@@ -57,6 +58,9 @@ private:
     void process_query_impl();
     void process_query(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
     void move_along_path_impl(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta);
+    template <typename Visitor>
+    bool look_along_path(float max_distance, Visitor const& visitor) const;
+    bool waits_for_mover(float time_delta);
 
 public:
     bool can_build_restricted_path(const obstacles_query& query);
@@ -103,6 +107,7 @@ private:
     u32 m_last_fail_time;
     xr_vector<u32> m_temp_path;
     bool m_failed_to_build_path;
+    float m_waited{}; // seconds, for a mover on its way
 }; // class stalker_movement_manager_obstacles
 
 #include "stalker_movement_manager_obstacles_inline.h"
