@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The octree of the level's objects (xrCDB/ISpatial.h): its answers are those of the released engine, in one order, while other
+// threads ask and things move.
+
 #include "xrCore/xrCore.h"
 
 #include "xrCDB/Frustum.h"

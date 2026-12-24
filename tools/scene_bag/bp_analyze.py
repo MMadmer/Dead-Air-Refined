@@ -4,13 +4,18 @@ sampled per frame (zipper slider path in the bag frame). Saves bp_orig.blend and
     blender -b --factory-startup? no: needs the X-Ray addon -> blender -b --python bp_analyze.py"""
 import json
 import os
+import sys
 
 import bpy
 from mathutils import Vector
 
-GD = r"D:\Games\Dead-Air-Refined_Assets\source\gamedata"
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from places import find  # noqa: E402
+
+GD = str(find('assets', 'source', 'gamedata'))
 BP = os.path.join(GD, r"meshes\dynamics\weapons\wpn_eat\backpack")
-OUT = os.path.dirname(os.path.abspath(__file__))
+OUT = HERE
 
 prefs = bpy.context.preferences.addons['io_scene_xray'].preferences
 prefs.gamedata_folder = GD + '\\'

@@ -530,8 +530,8 @@ and the compatibility archive, comes from the same build (`src/utils/GrizzlyPack
 
 `tools/package/publish_dead_air_x64_content.ps1` uploads what that manifest
 names. `-Manifest` and `-BundleCache` are mandatory; `-AssetsRepo` defaults to
-`MMadmer/Dead-Air-Refined_Assets`, `-AssetsClone` to
-`D:\Games\Dead-Air-Refined_Assets`, and `-DryRun` reports what would be uploaded
+`MMadmer/Dead-Air-Refined_Assets`, `-AssetsClone` to the clone this machine
+keeps (`tools/places.py`, `assets`), and `-DryRun` reports what would be uploaded
 and touches nothing. Every bundle goes up with its chunk map and its pack under the same tag; the
 manifest names neither, so the script checks before anything is uploaded that a
 map describes its bundle - hash and size in its header - and that a pack makes it. Every check
@@ -543,7 +543,8 @@ published at a different size. It writes the release
 ledger into `index\` in the assets clone but does not commit it, and it never
 touches the game release.
 
-QA scripts, all under `tools/qa`:
+QA scripts, all under `tools/qa`; those that are checks run by `python tools/check.py` under the names `update_*` and `content_*`
+(`TEST_MATRIX.md`):
 
 - `Test-UpdatePatchFlow.ps1` exercises the applier end to end on a synthetic
   installation;
@@ -629,8 +630,7 @@ purpose.
    bundles are covered by the per-bundle SHA-256 in the content manifest and by
    the hash check step 5 runs before it uploads anything, and structurally
    cannot be in it.
-4. QA: `test_update_pack.py`, `Test-ContentFlow.ps1`, `Test-ContentGate.ps1`,
-   `Test-UpdatePatchFlow.ps1`, `Test-InstallerContentFetch.ps1`, a probe
+4. QA: `python tools/check.py --level game --build` - what did not change since it passed is not run again -, a probe
    against the real host if the downloader changed, and - for every release -
    a silent `Setup.exe` over a pristine copy of the original game against the
    real host, followed by a boot to a level. The Setup first published for

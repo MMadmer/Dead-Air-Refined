@@ -2,7 +2,7 @@
 -- still in god mode and never shoots; every NPC stays within 200 m of him (the ALife switch distance, C26).
 --
 --   tools\qa\Run-WaterQa.ps1 -Name ai-fair -Scenario ai_fair -Save fogqa -Seconds 150 `
---       -ExtraArgs "-force_flushlog -always_active" -Out "D:\Games\Dead Air\_work\ai-npc\qa"
+--       -ExtraArgs "-force_flushlog -always_active" -Out (tools\place.ps1 runs 'ai-npc\qa')
 --
 -- Timeline (s after the first actor update): 0 the level's own creatures within 300 m go offline for the run (again
 -- every 0.5 s for whatever walks in); 1 layout and spawn; 5 the actor's scripted hit on A1; 20 on C1; 35-60 steps and

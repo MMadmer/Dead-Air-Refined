@@ -1,0 +1,21 @@
+{
+    "game": ["the installed game: a folder with database and fsgame.ltx; only read, but for a deploy", null],
+    "rig": ["the stand: the game of its own that the runs start on the hidden desktop", "{game}/_qa/lightdiag"],
+    "update_rig": ["the installation the update's check builds for itself", "{game}/_qa/updelta"],
+    "runs": ["what runs leave behind: logs, pictures, numbers", "{game}/_work"],
+    "locks": ["the locks of the stand and of the build, one folder for every tree of this machine", "{temp}/grizzly-locks"],
+    "log_name": ["how the engine calls its log, in appdata/logs of a game", "grizzly_{user}.log"],
+    "unpacked": ["the game's archives, unpacked into configs, xtra and dar2", "{game}/_work/da_unpack"],
+    "textures": ["the game's textures as they came, unpacked into dar2 and stock", "{game}/_work/texaudit"],
+    "old_saves": ["saves of the original game and of earlier releases: da111_latest, legacy098", null],
+    "reports": ["diagnostic reports as the players sent them", "{game}/../BugReports"],
+    "converter": ["AXRToolset's converter, which unpacks an archive", "{game}/tools/AXRToolset/bin/converter.exe"],
+    "assets": ["the clone of the repository of the content", "{game}/../Dead-Air-Refined_Assets"],
+    "editor": ["the program that builds modules, for a command line", "{game}/../XFined-Editor/Bin/x64/Release/Grizzly-Cmd.exe"],
+    "sdk": ["the X-Ray SDK of Call of Pripyat", "{game}/../X-Ray CoP SDK"],
+    "asset_work": ["the scratch of the asset pipeline", "{repo}/_work/asset_pipeline"],
+    "asset_tools": ["the programs of the asset pipeline: texconv and the upscaler", "{game}/../../Tools/asset-pipeline"],
+    "blender": ["Blender", "C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe"],
+    "speedtree": ["SpeedTree Modeler", "C:/Program Files/SpeedTree/SpeedTree Modeler v10.2.0"],
+    "speedtree_spm": ["the reader and writer of SpeedTree's recipes", "C:/tools/speedtree-mcp/repo/local/spm.py"]
+}

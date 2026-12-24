@@ -6,7 +6,10 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TREE = r"D:\Games\Dead-Air-Refined_Assets\source\gamedata"
+sys.path.insert(0, os.path.join(HERE, '..'))
+from places import find  # noqa: E402
+
+TREE = str(find('assets', 'source', 'gamedata'))
 VARIANTS = ['default', 'kit_hunt', 'backpack_light', 'backpack_heavy', 'backpack_travel', 'backpack_stalker',
             ]
 GONE = ['meshes/dynamics/weapons/wpn_eat/backpack/wpn_backpack_act_hud.ogf',
@@ -19,7 +22,7 @@ GONE = ['meshes/dynamics/weapons/wpn_eat/backpack/wpn_backpack_act_hud.ogf',
         'textures/act/dar_bag_exobackpack_bump.dds', 'textures/act/dar_bag_exobackpack_bump#.dds',
         'textures/act/dar_bag_exobackpack_bump.thm']
 STALE = ['gamedata/configs/items/items/items_anm_backpack.ltx', 'gamedata/configs/items/items/ea_addon_backpack.ltx']
-INSTALLS = [r"D:\Games\Dead Air"]
+INSTALLS = [str(find('game'))]
 
 apply = len(sys.argv) > 1 and sys.argv[1] == 'apply'
 for v in VARIANTS:

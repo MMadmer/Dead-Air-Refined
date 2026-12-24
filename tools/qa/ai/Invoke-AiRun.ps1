@@ -1,4 +1,4 @@
-# One stand run of the human NPC AI (TEST_MATRIX.md "NPC AI"). Stages every engine binary of the rig that differs
+# One stand run of the human NPC AI (docs/dead-air/TEST_RECORD.md, "NPC AI"). Stages every engine binary of the rig that differs
 # from bin\x64\Release under ninja.lock, then under stand.lock syncs the whole compatibility overlay into the rig (the
 # AI's Lua side lives there, not only its configs) and runs Run-WaterQa.ps1 with the shader cache kept. The run folder
 # gets the log, the probe's lines and run.txt (command, staged binaries, their SHA-256).
@@ -21,8 +21,8 @@ param(
     [string]$Globals = '',
     [string[]]$PreCommands = @(),
     [string]$ExtraArgs = '-force_flushlog -always_active',
-    [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
-    [string]$Out = 'D:\Games\Dead Air\_work\ai-npc\qa',
+    [string]$Rig = (& "$PSScriptRoot\..\..\place.ps1" rig),
+    [string]$Out = (& "$PSScriptRoot\..\..\place.ps1" runs 'ai-npc\qa'),
     [switch]$NewGame
 )
 
@@ -92,7 +92,7 @@ try {
             Remove-Item -LiteralPath $optionsBackup -Force -ErrorAction SilentlyContinue
         }
         New-Item -ItemType Directory -Force -Path $dest | Out-Null
-        Copy-Item (Join-Path $Rig 'appdata\logs\grizzly_admin.log') (Join-Path $dest 'log.txt') -Force
+        Copy-Item (Join-Path $Rig 'appdata\logs' (& "$PSScriptRoot\..\..\place.ps1" log_name)) (Join-Path $dest 'log.txt') -Force
     } else {
         & (Join-Path $repo 'tools\qa\Run-WaterQa.ps1') -Name $Name -Scenario $Scenario -Save $Save -Seconds $Seconds `
             -KeepShaderCache -ExtraArgs $ExtraArgs -PreCommands $PreCommands -Globals $Globals -Overlay $overlay `

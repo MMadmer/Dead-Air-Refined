@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the bones that carry it, whose place a
+// new one takes and how an old one fades.
+
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Core/gvk_types.h"
 #include "Layers/Vulkan/Render/da_decal_marks.h"

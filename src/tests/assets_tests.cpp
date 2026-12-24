@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The loader every kind of asset goes through (xrAssets): what is needed sooner comes first, a ticket names one work, a frame
+// finishes what it has time for, and a store keeps what is used and lets go of the rest.
+
 #include "xrCore/xrCore.h"
 #include "xrAssets/Lane.h"
 #include "xrAssets/Store.h"

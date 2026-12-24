@@ -4,16 +4,13 @@
 #   . tools\qa\stand\StandLocks.ps1
 #   Invoke-Ninja 'xr_3da'
 #
-# The lock directory is the one the session's scratchpad locked.ps1 uses, so older helpers and other
-# agents stay mutually excluded. $env:STAND_LOCK_DIR overrides it. Lock order: ninja.lock before
+# Every tree of the machine takes the locks of one folder (tools\places.py, "locks"). Lock order: ninja.lock before
 # stand.lock, never the other way round.
-$script:StandLockDir = if ($env:STAND_LOCK_DIR) { $env:STAND_LOCK_DIR } else {
-    'C:\Users\admin\AppData\Local\Temp\claude\D--Games-Dead-Air-DeadAir-x64\663ffd4e-302f-4d92-9244-b15c665cf3ee\scratchpad'
-}
+$script:StandLockDir = (& "$PSScriptRoot\..\..\place.ps1" locks)
 $script:StandRepo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
 
 # A lock file carries its holder (pid, process start, tag). A holder that died leaves its lock behind;
-# such a lock is taken over. Empty files (the older locked.ps1) are never judged stale.
+# such a lock is taken over. An empty one is never judged stale: its holder is writing it.
 function Test-StandLockStale([string]$path) {
     $text = Get-Content -LiteralPath $path -Raw -ErrorAction SilentlyContinue
     if (-not $text -or $text -notmatch 'pid=(\d+) start=(\d+)') { return $false }
@@ -76,14 +73,11 @@ function Exit-Lock([string]$path) {
 
 # Runs a command line inside the Visual Studio x64 developer environment; returns its exit code.
 function Invoke-VsCommand([string]$command, [string]$workDir = $script:StandRepo) {
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if (-not $vs) { throw 'A Visual Studio installation with the x64 C++ toolchain is required.' }
-    $devCmd = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+    $prompt = & "$PSScriptRoot\..\..\build\developer_prompt.ps1"
     $bat = Join-Path $env:TEMP ('standvs-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.cmd')
     # UTF-8 console first: cl prints its localized /showIncludes lines in the console code page, and
     # under 866 (the Bash tool) ninja matches none of them and records no header dependencies.
-    Set-Content -LiteralPath $bat -Encoding ASCII -Value "@chcp 65001 >nul`r`n@call `"$devCmd`" -arch=x64 -host_arch=x64 >nul`r`n@cd /d `"$workDir`"`r`n$command"
+    Set-Content -LiteralPath $bat -Encoding ASCII -Value "@chcp 65001 >nul`r`n@$prompt >nul`r`n@cd /d `"$workDir`"`r`n$command"
     try {
         & cmd.exe /d /c "`"$bat`"" 2>&1 | ForEach-Object { Write-Host "$_" }
         return $LASTEXITCODE

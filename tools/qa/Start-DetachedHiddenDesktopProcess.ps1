@@ -1,3 +1,4 @@
+# Starts a program on a hidden desktop and comes back at once: a launcher of its own waits for the end of it.
 param(
     [Parameter(Mandatory)]
     [string]$FilePath,

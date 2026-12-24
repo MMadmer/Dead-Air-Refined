@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// Doors, lifts and whatever moves by a curve (Common/world/Mover.h): where a leaf is and will be, its speed at the corners, and
+// patience with who stands in the way.
+
 #include "xrCore/xrCore.h"
 
 #include "Common/world/Mover.h"

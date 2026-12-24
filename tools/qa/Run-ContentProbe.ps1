@@ -3,7 +3,7 @@
 # FS init, the mount gate, ContentService::Initialize - rather than a unit harness.
 [CmdletBinding()]
 param(
-    [string]$Rig = "D:\Games\Dead Air\_qa\lightdiag",
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" rig),
     [string]$Label = "probe",
     [string[]]$Commands = @(),
     # When set, the probe does NOT append `quit`: the engine keeps running and is then killed.
@@ -28,14 +28,14 @@ param(
     [string]$DesktopName = "DeadAirQA",
     # The settings every run starts from: the player's own file, read and never written. What a run measures or
     # shows is what the player's game draws.
-    [string]$Settings = "D:\Games\Dead Air\appdata\user.ltx"
+    [string]$Settings = (& "$PSScriptRoot\..\place.ps1" game 'appdata\user.ltx')
 )
 
 $ErrorActionPreference = "Stop"
 
 $matched = $false
 $userLtx = Join-Path $Rig "appdata\user.ltx"
-$log = Join-Path $Rig "appdata\logs\grizzly_admin.log"
+$log = Join-Path $Rig 'appdata\logs' (& "$PSScriptRoot\..\place.ps1" log_name)
 
 # The player's settings but for the window: the stand's is a plain one of the same size on the hidden desktop.
 $window = @("rs_fullscreen off", "vid_window_mode st_opt_windowed", "rs_v_sync off", "rs_always_active on")

@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The readers of packed data, of lines and of chunks: the same bytes in, the same out as of the released engine, for a file that
+// was cut off as well.
+
 #include "xrCore/xrCore.h"
 #include "xrCore/lzhuf.h"
 

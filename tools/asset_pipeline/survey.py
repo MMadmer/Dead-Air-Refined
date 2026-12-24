@@ -10,8 +10,8 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import BORROWED  # noqa: E402
-ORIG = [r"D:/Games/Dead Air/_work/texaudit/dar2", r"D:/Games/Dead Air/_work/texaudit/stock"]
+from common import BORROWED, ORIG  # noqa: E402
+
 TWOK = 'briks crete detail door floor glas glass grnd mtl prop roof ston tile veh wall water wind wood'.split()
 
 

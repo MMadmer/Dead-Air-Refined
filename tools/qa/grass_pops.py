@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
 #
-# What of the grass steps in or out as one walks (docs/dead-air/TEST_MATRIX.md): the frames of a still camera while only
+# What of the grass steps in or out as one walks: the frames of a still camera while only
 # the point the blades' density and levels of detail are worked out from goes forward (shadow_motion.lua,
 # qa_motion_cmd = "r__dbg_grass_eye"). Every change is the grass's own; a pop is five pixels and more that change by more
 # than 18 of 255 in one step.

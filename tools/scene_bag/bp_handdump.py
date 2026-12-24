@@ -8,9 +8,12 @@ import bpy
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from places import find  # noqa: E402
+
 a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 hands = a[0] if a else 'wpn_hand_00'
-sys.argv = [sys.argv[0], '--', os.path.join(r"D:\Games\Dead-Air-Refined_Assets\source\gamedata",
+sys.argv = [sys.argv[0], '--', os.path.join(find('assets', 'source', 'gamedata'),
             r"meshes\dynamics\weapons\wpn_eat\backpack\wpn_backpack_act_hud_anm.omf").replace('_anm.omf', '.ogf'),
             '_dump', hands]
 src = open(os.path.join(HERE, 'bp_scene.py'), encoding='utf-8').read()

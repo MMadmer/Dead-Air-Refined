@@ -585,6 +585,9 @@ from the engine as released under `src/tests/golden`. What must not change - byt
 commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
 corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
 
+`python tools/check.py` runs the suites with every other check of the repository, on this machine and on the runners alike:
+what there is stands in `TEST_MATRIX.md`, how to add to it in `TESTING.md`.
+
 The physics has such a corpus (`physics`, `src/tests/physics_tests.cpp` over `physics_stage.h`): a scene builds its ground,
 materials, bodies and characters in code, runs the world by frames and names what it measured, each number with the
 tolerance it is held to. The last line of a record, `trace`, is a hash of every state of the scene: it stays the same as
@@ -595,7 +598,7 @@ A file may come from anywhere: an old mod, a module, a download that was cut. It
 file claims, not for what it holds: `IReader::fits(count, record)` and `IReader::whole` (`src/xrCore/FS.h`) say how many
 records are there. A reader clamps, leaves out what cannot be and says so in the log; it does not begin to refuse what was
 read before. A new reader comes with a target of the fuzzer (`src/tests/fuzz/fuzz.h`), and an input that broke one stays in
-`src/tests/corpus`, which every build of the tests reads (`TEST_MATRIX.md`, "Files from anywhere").
+`src/tests/corpus`, which every build of the tests reads (`TESTING.md`, "Files from anywhere").
 
 Where the time of a frame goes is read, not guessed: a scope names itself by a zone (`src/xrCore/Prof.h`), and the
 editor's Profiler window and `dar_trace` (`src/xrEngine/Profile`) show the zones of every thread and the passes of the card

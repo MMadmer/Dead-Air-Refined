@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording.
+
 #include "xrCore/xrCore.h"
 
 #include "check.h"

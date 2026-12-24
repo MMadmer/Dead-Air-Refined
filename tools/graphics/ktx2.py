@@ -5,7 +5,7 @@
     python tools/graphics/ktx2.py make <picture> <out.ktx2> --map color|normal|rma|mask [--cutout]
         A PNG, JPEG, TGA or BMP compressed with its whole mip chain: a colour map to BC7 tagged sRGB (--cutout keeps
         the alpha test's coverage at 0.5 in every mip), a normal map to BC5, a roughness-metalness-occlusion-height
-        map to BC7, a single-channel mask to BC4. The encoder is texconv (DAR_ASSET_TOOLS, as the asset pipeline's).
+        map to BC7, a single-channel mask to BC4. The encoder is texconv (tools/places.py, "asset_tools").
     python tools/graphics/ktx2.py wrap <in.dds> <out.ktx2> [--srgb]
         A DDS file's pixels as they are, in a KTX2 file: BC1-BC5, BC7 and 32-bit RGBA; --srgb tags a colour map's
         format as sRGB (the bytes do not change).
@@ -22,8 +22,11 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from places import find  # noqa: E402
+
 IDENTIFIER = b'\xabKTX 20\xbb\r\n\x1a\n'
-TOOLS = os.environ.get('DAR_ASSET_TOOLS', r'D:/Tools/asset-pipeline')
+TOOLS = str(find('asset_tools'))
 TEXCONV = os.path.join(TOOLS, 'dxtex-build', 'bin', 'texconv.exe')
 
 # VkFormat -> (name, block width, block bytes, colour model, samples, sRGB twin)
@@ -196,7 +199,7 @@ def wrap(source, target, srgb):
 
 def make(source, target, kind, cutout):
     if not os.path.isfile(TEXCONV):
-        raise Fail(f'texconv is not at {TEXCONV} (DAR_ASSET_TOOLS names its folder)')
+        raise Fail(f'texconv is not at {TEXCONV} (tools/local.json, "asset_tools")')
     fmt, colour = MAPS[kind]
     args = [TEXCONV, '-nologo', '-y', '-dx10', '-f', fmt, '-m', '0', '--ignore-srgb']
     if fmt == 'BC7_UNORM':

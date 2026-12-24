@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The file system: archives and loose files are found as the released engine found them, and a file that is written is whole or
+// the one of before.
+
 #include "xrCore/xrCore.h"
 #include "xrCore/FS_internal.h"
 #include "xrCore/Platform/System.h"
