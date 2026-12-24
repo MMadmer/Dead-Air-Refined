@@ -65,7 +65,7 @@ void SoundCache::decode(CSoundRender_Source& source)
         m_bytes.fetch_add(sample.bytes, std::memory_order_relaxed);
     }
     sample.state.store(read ? SoundSample::Decoded : SoundSample::Failed, std::memory_order_release);
-    m_decoded.Set();
+    m_decoded.raise();
 }
 
 SoundSample::State SoundCache::state(CSoundRender_Source& source)

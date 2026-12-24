@@ -5,7 +5,6 @@
 
 #pragma warning(push)
 #pragma warning(disable : 4995)
-#include <io.h>
 #pragma warning(pop)
 #include "Common/Util.hpp"
 #include "LocatorAPI_defs.h"
@@ -101,9 +100,6 @@ private:
 
     class FileIndex;
 
-    using FFVec = xr_vector<_finddata_t>;
-    FFVec rec_files;
-
     int m_iLockRescan;
     void check_pathes();
 
@@ -117,7 +113,7 @@ private:
     // `size` is what the directory scan reported, threaded through so the content gate can
     // refuse a truncated bundle before the file is opened and mapped.
     void ProcessArchive(pcstr path, size_t size);
-    void ProcessOne(pcstr path, const _finddata_t& entry);
+    void ProcessOne(pcstr path, const Platform::FolderEntry& entry);
     bool Recurse(pcstr path);
 
     file* find_file(pcstr name);
@@ -127,7 +123,6 @@ public:
     {
         flNeedRescan = (1 << 0),
         flReady = (1 << 2),
-        flNeedCheck = (1 << 8),
     };
     Flags32 m_Flags;
     std::atomic<u32> dwOpenCounter;

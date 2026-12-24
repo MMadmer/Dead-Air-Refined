@@ -24,11 +24,12 @@ $zstd = Get-ChildItem -Path (Join-Path $root "Externals\zstd\common"), (Join-Pat
 
 # Third-party C is compiled without /WX: its warnings are not ours to fix, and the files are pinned.
 $own = "/O2 /EHsc /std:c++23 /utf-8 /W4 /WX /DZLIB_WINAPI /I src /I Externals\zlib /I Externals\zstd"
+$system = "/D_WIN32_WINNT=0x0A00 /DNOMINMAX /DWIN32_LEAN_AND_MEAN"
 $groups = [ordered]@{
     zlib = "/O2 /W3 /TC /DZLIB_WINAPI /D_CRT_SECURE_NO_WARNINGS /I Externals\zlib", $zlib
     zstd = "/O2 /W3 /TC /DZSTD_DISABLE_ASM=1 /DZSTD_LEGACY_SUPPORT=0 /DXXH_NAMESPACE=ZSTD_ /D_CRT_SECURE_NO_WARNINGS /I Externals\zstd", $zstd
-    net = $own, $net
-    sync = $own, $sync
+    net = "$own $system", $net
+    sync = "$own $system", $sync
     main = $own, @("packaging\dead-air-x64\installer\DeadAirUpdater.cpp")
 }
 

@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "xrCore/xrCore.h"
 
 #include "noise.h"
 
