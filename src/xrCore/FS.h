@@ -15,14 +15,14 @@
 #include "xrCommon/math_funcs.h"
 #include "xrCommon/xr_stack.h"
 
+#include <algorithm>
 #include <cstring>
+#include <string_view>
 
 #define CFS_CompressMark (1ul << 31ul)
 #define CFS_HeaderChunkID (666)
 
 void VerifyPath(pcstr path);
-void ReportReaderAdvanceOverflow(size_t position, size_t requested, size_t size);
-
 
 //------------------------------------------------------------------------------------
 // Write
@@ -182,251 +182,166 @@ public:
 // Read
 //------------------------------------------------------------------------------------
 
-// Uncomment following line to try other implementations in FS_impl.h
-
-template <typename implementation_type>
-class IReaderBase
-
+// A stream of bytes in memory. It never leaves them: what is asked for past the end is read as zeroes, the stream stays
+// at its end, and the log tells of the first time.
+class IReader
 {
+protected:
+    char* data{};
+    size_t Pos{}; // never past Size
+    size_t Size{};
+    size_t iterpos{}; // of a chunk opened by the iterator: where the next one begins in its parent
+
 public:
-    IC IReaderBase() : m_last_pos(0) {}
-    virtual ~IReaderBase() = default;
-    IC implementation_type& impl() { return *(implementation_type*)this; }
-    IC const implementation_type& impl() const { return *(implementation_type*)this; }
+    IReader() = default;
+    IReader(void* _data, size_t _size, size_t _iterpos = 0) : data(static_cast<char*>(_data)), Size(_size), iterpos(_iterpos) {}
+    virtual ~IReader() = default;
 
-    IC bool eof() const { return impl().elapsed() <= 0; };
-    virtual void r(void* p, size_t cnt) { impl().r(p, cnt); }
+    [[nodiscard]] bool eof() const { return Pos >= Size; }
+    [[nodiscard]] intptr_t elapsed() const { return static_cast<intptr_t>(Size - Pos); }
+    [[nodiscard]] size_t tell() const { return Pos; }
+    [[nodiscard]] size_t length() const { return Size; }
+    [[nodiscard]] void* pointer() const { return data + Pos; }
+    [[nodiscard]] void* begin() const { return data; }
+    [[nodiscard]] void* end() const { return data + Size; }
 
-    IC Fvector r_vec3()
+    void seek(size_t ptr)
+    {
+        if (ptr > Size) [[unlikely]]
+            return stop_at_end("seek", ptr);
+        Pos = ptr;
+    }
+    // Back when `cnt` is negative.
+    void advance(ptrdiff_t cnt)
+    {
+        const size_t to = Pos + static_cast<size_t>(cnt);
+        if (to > Size) [[unlikely]]
+            return stop_at_end("advance", static_cast<size_t>(cnt));
+        Pos = to;
+    }
+    void rewind() { Pos = 0; }
+
+    void r(void* p, size_t cnt)
+    {
+        if (cnt > Size - Pos) [[unlikely]]
+            return r_past_end(p, cnt);
+        std::memcpy(p, data + Pos, cnt);
+        Pos += cnt;
+    }
+    // The next bytes in place, null when there are fewer of them.
+    [[nodiscard]] const void* r_view(size_t cnt)
+    {
+        if (cnt > Size - Pos)
+            return nullptr;
+        const void* const view = data + Pos;
+        Pos += cnt;
+        return view;
+    }
+    // The bytes ahead, the stream left where it is; zeroes past the end.
+    void peek(void* p, size_t cnt) const
+    {
+        const size_t there = std::min(cnt, Size - Pos);
+        std::memcpy(p, data + Pos, there);
+        std::memset(static_cast<u8*>(p) + there, 0, cnt - there);
+    }
+
+    Fvector r_vec3()
     {
         Fvector tmp;
         r(&tmp, 3 * sizeof(float));
         return tmp;
-    };
-    IC Fvector4 r_vec4()
+    }
+    Fvector4 r_vec4()
     {
         Fvector4 tmp;
         r(&tmp, 4 * sizeof(float));
         return tmp;
-    };
-    IC u64 r_u64()
-    {
-        u64 tmp;
-        r(&tmp, sizeof(tmp));
-        return tmp;
-    };
-    IC u32 r_u32()
-    {
-        u32 tmp;
-        r(&tmp, sizeof(tmp));
-        return tmp;
-    };
-    IC u16 r_u16()
-    {
-        u16 tmp;
-        r(&tmp, sizeof(tmp));
-        return tmp;
-    };
-    IC u8 r_u8()
-    {
-        u8 tmp;
-        r(&tmp, sizeof(tmp));
-        return tmp;
-    };
-    IC s64 r_s64()
-    {
-        s64 tmp;
-        r(&tmp, sizeof(tmp));
-        return tmp;
-    };
-    IC s32 r_s32()
-    {
-        s32 tmp;
-        r(&tmp, sizeof(tmp));
-        return tmp;
-    };
-    IC s16 r_s16()
-    {
-        s16 tmp;
-        r(&tmp, sizeof(tmp));
-        return tmp;
-    };
-    IC s8 r_s8()
-    {
-        s8 tmp;
-        r(&tmp, sizeof(tmp));
-        return tmp;
-    };
-    IC float r_float()
-    {
-        float tmp;
-        r(&tmp, sizeof(tmp));
-        return tmp;
-    };
-    IC void r_fvector4(Fvector4& v) { r(&v, sizeof(Fvector4)); }
-    IC void r_fvector3(Fvector3& v) { r(&v, sizeof(Fvector3)); }
-    IC void r_fvector2(Fvector2& v) { r(&v, sizeof(Fvector2)); }
-    IC void r_ivector4(Ivector4& v) { r(&v, sizeof(Ivector4)); }
-    IC void r_ivector4(Ivector3& v) { r(&v, sizeof(Ivector3)); }
-    IC void r_ivector4(Ivector2& v) { r(&v, sizeof(Ivector2)); }
-    IC void r_fcolor(Fcolor& v) { r(&v, sizeof(Fcolor)); }
-    IC float r_float_q16(float min, float max)
+    }
+    u64 r_u64() { return r_value<u64>(); }
+    u32 r_u32() { return r_value<u32>(); }
+    u16 r_u16() { return r_value<u16>(); }
+    u8 r_u8() { return r_value<u8>(); }
+    s64 r_s64() { return r_value<s64>(); }
+    s32 r_s32() { return r_value<s32>(); }
+    s16 r_s16() { return r_value<s16>(); }
+    s8 r_s8() { return r_value<s8>(); }
+    float r_float() { return r_value<float>(); }
+    void r_fvector4(Fvector4& v) { r(&v, sizeof(Fvector4)); }
+    void r_fvector3(Fvector3& v) { r(&v, sizeof(Fvector3)); }
+    void r_fvector2(Fvector2& v) { r(&v, sizeof(Fvector2)); }
+    void r_ivector4(Ivector4& v) { r(&v, sizeof(Ivector4)); }
+    void r_ivector4(Ivector3& v) { r(&v, sizeof(Ivector3)); }
+    void r_ivector4(Ivector2& v) { r(&v, sizeof(Ivector2)); }
+    void r_fcolor(Fcolor& v) { r(&v, sizeof(Fcolor)); }
+    float r_float_q16(float min, float max)
     {
         u16 val = r_u16();
         float A = (float(val) * (max - min)) / 65535.f + min; // floating-point-error possible
         VERIFY((A >= min - EPS_S) && (A <= max + EPS_S));
         return A;
     }
-    IC float r_float_q8(float min, float max)
+    float r_float_q8(float min, float max)
     {
         u8 val = r_u8();
         float A = (float(val) / 255.0001f) * (max - min) + min; // floating-point-error possible
         VERIFY((A >= min) && (A <= max));
         return A;
     }
-    IC float r_angle16() { return r_float_q16(0, PI_MUL_2); }
-    IC float r_angle8() { return r_float_q8(0, PI_MUL_2); }
-    IC void r_dir(Fvector& A)
+    float r_angle16() { return r_float_q16(0, PI_MUL_2); }
+    float r_angle8() { return r_float_q8(0, PI_MUL_2); }
+    void r_dir(Fvector& A)
     {
         u16 t = r_u16();
         pvDecompress(A, t);
     }
-    IC void r_sdir(Fvector& A)
+    void r_sdir(Fvector& A)
     {
         u16 t = r_u16();
         float s = r_float();
         pvDecompress(A, t);
         A.mul(s);
     }
-    // Set file pointer to start of chunk data (0 for root chunk)
-    IC void rewind() { impl().seek(0); }
-    size_t find_chunk(u32 ID, bool* bCompressed);
 
-    IC bool r_chunk(u32 ID, void* dest) // чтение XR Chunk'ов (4b-ID,4b-size,??b-data)
-    {
-        const size_t dwSize = ((implementation_type*)this)->find_chunk(ID);
-        if (dwSize != 0)
-        {
-            r(dest, dwSize);
-            return true;
-        }
-        return false;
-    }
-
-    IC bool r_chunk_safe(u32 ID, void* dest, size_t dest_size) // чтение XR Chunk'ов (4b-ID,4b-size,??b-data)
-    {
-        const size_t dwSize = ((implementation_type*)this)->find_chunk(ID);
-        if (dwSize != 0)
-        {
-            R_ASSERT(dwSize == dest_size);
-            r(dest, dwSize);
-            return true;
-        }
-        return false;
-    }
-
-private:
-    size_t m_last_pos;
-};
-
-#   include "FS_impl.h"
-
-class IReader : public IReaderBase<IReader>
-{
-protected:
-    char* data;
-    size_t Pos;
-    size_t Size;
-    size_t iterpos;
-
-public:
-    IC IReader()
-        : data(nullptr), Pos(0),
-          Size(0), iterpos(0) {}
-
-    IC IReader(void* _data, size_t _size, size_t _iterpos = 0)
-    {
-        data = (char*)_data;
-        Size = _size;
-        Pos = 0;
-        iterpos = _iterpos;
-    }
-
-protected:
-    IC u32 correction(u32 p) const
-    {
-        if (p % 16)
-        {
-            return ((p % 16) + 1) * 16 - p;
-        }
-        return 0;
-    }
-
-    size_t advance_term_string();
-
-public:
-    IC intptr_t elapsed() const { return Size - Pos; }
-    IC size_t tell() const { return Pos; }
-    IC void seek(size_t ptr)
-    {
-        Pos = ptr;
-        VERIFY(Pos <= Size);
-    }
-    IC size_t length() const { return Size; }
-    IC void* pointer() const { return &(data[Pos]); }
-    IC void* begin() const { return data; }
-    IC void* end() const { return data + Size; }
-    IC void advance(size_t cnt)
-    {
-        if (Pos > Size || cnt > Size - Pos)
-            ReportReaderAdvanceOverflow(Pos, cnt, Size);
-        Pos += cnt;
-        VERIFY(Pos <= Size);
-    }
-
-public:
-    void r(void* p, size_t cnt) override;
-
+    // A line of text. One longer than the buffer is cut to it and told in the log.
     void r_string(char* dest, size_t tgt_sz);
     void r_string(xr_string& dest);
+    // As r_string, but a line that does not fit leaves `dest` as it is and is `false`.
+    [[nodiscard]] bool try_r_string(char* dest, size_t tgt_sz);
 
-    void skip_stringZ();
-
+    // A string up to its zero, or up to the end of the stream when it has none.
     void r_stringZ(char* dest, size_t tgt_sz);
     void r_stringZ(shared_str& dest);
     void r_stringZ(xr_string& dest);
+    void skip_stringZ();
 
-    // Same as r_string but with the difference that it returns 'false' if the read string is longer than 'tgt_sz' and
-    // 'true' if it is shorter
-    [[nodiscard]]
-    bool try_r_string(char* dest, size_t tgt_sz);
+    // Chunks: u32 id, u32 size, bytes.
+    // The size of the chunk, the stream at its bytes; 0 when there is none.
+    size_t find_chunk(u32 ID, bool* bCompressed = nullptr);
+    // Exactly `dest_size` bytes: what the chunk lacks of them is zeroes, what it has beyond them is left.
+    bool r_chunk_safe(u32 ID, void* dest, size_t dest_size);
+    [[nodiscard]] IReader* open_chunk(u32 ID);
+    // Closes `previous` and opens the chunk after it (the first one after none); null after the last.
+    IReader* open_chunk_iterator(u32& ID, IReader* previous = nullptr);
 
-public:
     void close();
 
-public:
-    // поиск XR Chunk'ов - возврат - размер или 0
-    IReader* open_chunk(u32 ID);
-
-    // iterators
-    IReader* open_chunk_iterator(u32& ID, IReader* previous = nullptr); // NULL=first
-
-    size_t find_chunk(u32 ID, bool* bCompressed = nullptr);
-
 private:
-    using inherited = IReaderBase<IReader>;
-};
+    size_t m_next_chunk{}; // the one after the chunk found last: most readers ask for them in order
+    bool m_overrun_told{};
 
-template class IReaderBase<IReader>;
+    template <typename T>
+    T r_value()
+    {
+        T value;
+        r(&value, sizeof(value));
+        return value;
+    }
 
-class CVirtualFileRW final : public IReader
-{
-private:
-    void *hSrcFile, *hSrcMap;
-
-public:
-    CVirtualFileRW(pcstr cFileName);
-    ~CVirtualFileRW() override;
+    void r_past_end(void* p, size_t cnt);
+    void stop_at_end(pcstr action, size_t cnt);
+    void tell_overrun(pcstr action, size_t cnt);
+    [[nodiscard]] std::string_view line();
+    [[nodiscard]] std::string_view zero_terminated();
 };
 
 #endif // fsH

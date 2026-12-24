@@ -6,7 +6,6 @@
 #include "xrEngine/Start/StartupProfile.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Include/xrRender/Kinematics.h"
-#include "xrEngine/profiler.h"
 #include "MainMenu.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "game_base_space.h"
@@ -432,9 +431,6 @@ void CGamePersistent::OnFrame()
     if (0 == Device.dwFrame % 200)
         CUITextureMaster::FreeCachedShaders();
 
-#ifdef DEBUG
-    ++m_frame_counter;
-#endif
     if (!m_intro_event.empty())
         m_intro_event();
     else if (!m_intro)
@@ -551,10 +547,6 @@ void CGamePersistent::UpdateAmbience()
         }
     }
 
-#ifdef DEBUG
-    if ((m_last_stats_frame + 1) < m_frame_counter)
-        profiler().clear();
-#endif
     UpdateDof();
 }
 
@@ -613,14 +605,6 @@ void CGamePersistent::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     IGame_Persistent::DumpStatistics(font, alert);
     if (physics_world())
         physics_world()->DumpStatistics(font, alert);
-
-#ifdef DEBUG
-    const Fvector2 prev = font.GetPosition();
-    font.OutSet(400, 120);
-    m_last_stats_frame = m_frame_counter;
-    profiler().show_stats(font, psAI_Flags.test(aiStats));
-    font.OutSet(prev.x, prev.y);
-#endif
 }
 
 static BOOL bRestorePause = FALSE;

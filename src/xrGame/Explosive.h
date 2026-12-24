@@ -9,18 +9,13 @@
 #include "inventory_item.h"
 #include "ai_sounds.h"
 #include "xrPhysics/DamageSource.h"
-#include "wallmark_manager.h"
+#include "BlastWave.h"
 #include "ParticlesObject.h"
-#include "xrCDB/xr_collide_defs.h"
 
 class IRender_Light;
-using BLASTED_OBJECTS_V = xr_vector<CPhysicsShellHolder*>;
 
 class CExplosive : public IDamageSource
 {
-private:
-    collide::rq_results rq_storage;
-
 public:
     CExplosive();
     ~CExplosive() override;
@@ -34,9 +29,6 @@ public:
     virtual void Explode();
     virtual void ExplodeParams(const Fvector& pos, const Fvector& dir);
 
-    static float ExplosionEffect(collide::rq_results& storage, CExplosive* exp_obj, CPhysicsShellHolder* blasted_obj,
-        const Fvector& expl_centre, const float expl_radius);
-
     virtual void OnEvent(NET_Packet& P, u16 type); //{inherited::OnEvent( P, type);}
     virtual void OnAfterExplosion();
     virtual void OnBeforeExplosion();
@@ -45,7 +37,6 @@ public:
     void SetInitiator(u16 id) override { SetCurrentParentID(id); }
     u16 Initiator() override;
 
-    virtual void UpdateExplosionPos() {}
     virtual void GetExplVelocity(Fvector& v);
     virtual void GetExplPosition(Fvector& p);
     virtual void GetExplDirection(Fvector& d);
@@ -54,7 +45,8 @@ public:
     virtual CGameObject* cast_game_object() = 0;
     virtual CExplosive* cast_explosive() { return this; }
     IDamageSource* cast_IDamageSource() override { return this; }
-    virtual void GetRayExplosionSourcePos(Fvector& pos);
+    // What the wave starts from.
+    virtual combat::BlastSource ExplosionSource();
     virtual void GetExplosionBox(Fvector& size);
     virtual void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos);
     void SetExplosionSize(const Fvector& new_size);
@@ -66,13 +58,7 @@ protected:
 public:
     bool IsExploding() { return !!m_explosion_flags.test(flExploding); }
 private:
-    void PositionUpdate();
-    static void GetRaySourcePos(CExplosive* exp_obj, const Fvector& expl_centre, Fvector& p);
-
-    void ExplodeWaveProcessObject(collide::rq_results& storage, CPhysicsShellHolder* sh);
-    void ExplodeWaveProcess();
-    static float TestPassEffect(const Fvector& source_p, const Fvector& dir, float range, float ef_radius,
-        collide::rq_results& storage, IGameObject* blasted_obj);
+    void StrikeByWave(const CBlastWave::Victim& victim);
     void LightCreate();
     void LightDestroy();
 
@@ -82,7 +68,6 @@ protected:
     HUD_SOUND_COLLECTION_LAYERED m_layered_sounds;
     //-Alundaio
 
-    CWalmarkManager m_wallmark_manager;
     // ID персонажа который иницировал действие
     u16 m_iCurrentParentID;
 
@@ -108,8 +93,7 @@ protected:
     //фактор подпроса предмета вверх взрывной волной
     float m_fUpThrowFactor;
 
-    //список пораженных объектов
-    BLASTED_OBJECTS_V m_blasted_objects;
+    CBlastWave m_wave;
 
     //текущая продолжительность взрыва
     float m_fExplodeDuration;
@@ -168,5 +152,3 @@ protected:
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
-
-void random_point_in_object_box(Fvector& out_pos, IGameObject* obj);

@@ -22,10 +22,7 @@ namespace
 constexpr float wind_tick = 1.f / 60.f;
 // Metres per second of air by one unit of a source's amplitude: a grenade that flattens the grass sends a can rolling.
 constexpr float motor_push = 6.f;
-// How fast the ring of a blast runs, m/s. The real front is too fast to be seen; the shader rebuilds each plant's
-// spring-back behind the ring from the same number (r3\da_wind_motors.h).
-constexpr float blast_speed = 22.f;
-// The walkers may hold this many of the slots: the rest is always there for a blast or a shot.
+// The walkers may hold this many of the slots: the rest is always there for the shots.
 constexpr u32 max_presses = 6;
 
 // Smooth value noise over an integer lattice, 0..1.
@@ -42,41 +39,14 @@ float value_noise(float x)
     return h(i) * (1.f - s) + h(i + 1.f) * s;
 }
 
-bool occluded(const Fvector& start, const Fvector& direction, float range)
-{
-    // The first blocker is enough. (RayTest is no substitute: it takes back faces, which RayPick rejects.)
-    static thread_local CDB::COLLIDER collider;
-    collider.ray_query(CDB::OPT_ONLYFIRST | CDB::OPT_CULL, g_pWorld->ObjectSpace.GetStaticModel(), start, direction, range);
-    if (!collider.r_count())
-        return false;
-    if (collider.r_begin()->range < range)
-        return true;
-    // RayPick excludes the exact far end: a hit there must not hide a nearer one.
-    collide::rq_result hit;
-    return g_pWorld->ObjectSpace.RayPick(start, direction, range, collide::rqtStatic, hit, nullptr);
-}
-
 struct MotorRow
 {
     const float* pos;
     const float* par;
     bool shot() const { return par[3] > 0.5f; }
-    bool blast() const { return par[3] < -0.5f; }
     bool live() const { return pos[3] > 0.f && _abs(par[0]) > 0.001f; }
 };
 MotorRow row_of(const WindFrame& wind, u32 i) { return {wind.motor_pos[i / 4].m[i % 4], wind.motor_par[i / 4].m[i % 4]}; }
-
-// The share of a blast's strength left at a distance: 1/R from a quarter of its reach, nothing at the reach.
-float blast_falloff(float reach, float dist)
-{
-    return std::min(1.1f, (0.25f * reach) / std::max(dist, 0.5f)) * clampr((reach - dist) / (0.30f * reach), 0.f, 1.f);
-}
-// The spring-back of what the ring has passed, by the way it has run since.
-float blast_spring(float behind)
-{
-    const float tau = behind * (1.f / blast_speed);
-    return expf(-tau * 3.5f) * cosf(tau * 9.f);
-}
 } // namespace
 
 //--------------------------------------------------------------------------------------------------------------------
@@ -87,14 +57,14 @@ float WindFrame::GustAt(float x, float z) const { return da_wind_field_gust(x, z
 float WindFrame::DeviationAt(float x, float z) const { return da_wind_field_dev(x, z, field_ofs.x, field_ofs.y); }
 float WindFrame::FieldAt(float x, float z) const { return da_wind_field_amp(GustAt(x, z)); }
 
-Fvector WindFrame::MotorsPushAt(const Fvector& p, bool local) const
+Fvector WindFrame::TouchPushAt(const Fvector& p) const
 {
-    // The shader's da_wind_motors_bend with its direction: a ring pushes out from its centre, a shot drags along itself.
+    // The shader's da_wind_motors_bend with its direction: a walker pushes out from himself, a shot drags along its way.
     Fvector out{0.f, 0.f, 0.f};
     for (u32 i = 0; i < motors; ++i)
     {
         const MotorRow m = row_of(*this, i);
-        if (!m.live() || (!local && !m.blast()))
+        if (!m.live())
             continue;
         float dx = p.x - m.pos[0];
         float dz = p.z - m.pos[2];
@@ -117,20 +87,18 @@ Fvector WindFrame::MotorsPushAt(const Fvector& p, bool local) const
         const float dist = _sqrt(dx * dx + dz * dz);
         if (dist > m.pos[3] + m.par[2] * 2.f || dist < 0.001f)
             continue;
-        const float amp = m.blast() ? m.par[0] * blast_falloff(m.pos[3], dist) : m.par[0];
-        const float t = (dist - m.par[1]) / m.par[2];
-        const float w = m.blast() && dist < m.par[1] ? blast_spring(m.par[1] - dist) : expf(-t * t);
-        const float k = w * amp * motor_push / dist;
+        const float t = dist / m.par[2];
+        const float k = expf(-t * t) * m.par[0] * motor_push / dist;
         out.x += dx * k;
         out.z += dz * k;
     }
     return out;
 }
 
-float WindFrame::MotorsShakeAt(const Fvector& p) const
+float WindFrame::ShakeAt(const Fvector& p) const
 {
     // The shader's gates of height and distance kept, so what is heard is what is seen to bend.
-    float total = 0.f;
+    float total = sources.PushAt(p).magnitude();
     for (u32 i = 0; i < motors; ++i)
     {
         const MotorRow m = row_of(*this, i);
@@ -152,43 +120,23 @@ float WindFrame::MotorsShakeAt(const Fvector& p) const
         const float dist = _sqrt(dx * dx + dz * dz);
         if (dist > m.pos[3] + m.par[2] * 2.f)
             continue;
-        const float amp = m.blast() ? _abs(m.par[0]) * blast_falloff(m.pos[3], dist) : _abs(m.par[0]);
-        const float t = (dist - m.par[1]) / m.par[2];
-        total += amp * (m.blast() && dist < m.par[1] ? _abs(blast_spring(m.par[1] - dist)) : expf(-t * t));
+        const float t = dist / m.par[2];
+        total += _abs(m.par[0]) * expf(-t * t);
     }
     return total;
 }
 
-Fvector WindFrame::At(const Fvector& pos, float height_above_ground, bool local) const
+Fvector WindFrame::At(const Fvector& pos, float height_above_ground, bool touch) const
 {
     const float heading = dir + da_wind_dev_angle(DeviationAt(pos.x, pos.z), norm);
     const float speed = SpeedMs() * FieldAt(pos.x, pos.z) * da_wind_profile(height_above_ground, roughness);
     Fvector v;
     v.set(_sin(heading) * speed, 0.f, _cos(heading) * speed);
     v.mad(surge, motor_push);
-    v.add(MotorsPushAt(pos, local));
+    v.mad(sources.PushAt(pos), motor_push);
+    if (touch)
+        v.add(TouchPushAt(pos));
     return v;
-}
-
-float WindFrame::Exposure(const Fvector& pos) const
-{
-    if (!g_pWorld)
-        return 0.f;
-    Fvector start = pos;
-    start.y += 0.8f; // over the caller's own capsule and the ground
-    if (occluded(start, {0.f, 1.f, 0.f}, 35.f))
-        return 0.f;
-    // The air comes from where the wind blows from.
-    return occluded(start, {-_sin(dir), 0.f, -_cos(dir)}, 12.f) ? 0.35f : 1.f;
-}
-
-bool Sheltered(const Fvector& pos)
-{
-    if (!g_pWorld)
-        return true;
-    Fvector start = pos;
-    start.y += 0.6f; // over the caller's own capsule and the ground
-    return occluded(start, {0.f, 1.f, 0.f}, 35.f);
 }
 
 //--------------------------------------------------------------------------------------------------------------------
@@ -489,6 +437,19 @@ Wind::Motor* Wind::OldestMotor(Kind kind)
 
 void Wind::Press(const Fvector& pos, float radius, float strength, bool player)
 {
+    // Wider than any body: the wash of something great, which the plants' field carries.
+    if (radius > 1.5f)
+    {
+        WindSource push;
+        push.shape = WindSource::Shape::push;
+        push.pos = pos;
+        push.radius = radius;
+        push.strength = strength;
+        push.rise = push.fall = 0.25f;
+        m_sources.Hold(0, push);
+        return;
+    }
+
     // One source for each walker: the one it stands on already, a free one while the walkers hold no more than their
     // share, else another walker's - one that only springs back first, then the farthest from the camera. Nearer by a
     // metre and a half at least, or two as far as each other would swap it every frame; the player takes any, and nobody
@@ -544,29 +505,16 @@ void Wind::Press(const Fvector& pos, float radius, float strength, bool player)
 
 void Wind::Impulse(const Fvector& pos, float radius, float strength)
 {
-    // A blast takes a free source, a shot's, an older blast's, a walker's - who claims another the next frame.
-    Motor* slot = FreeMotor();
-    if (!slot)
-        slot = OldestMotor(Kind::shot);
-    if (!slot)
-        slot = OldestMotor(Kind::impulse);
-    if (!slot)
-        slot = OldestMotor(Kind::press);
-    if (!slot)
-        return;
-
-    slot->used = true;
-    slot->kind = Kind::impulse;
-    slot->pos = pos;
-    // The ring reaches as far as the charge kills: the cube root law of blasts by the author's own number.
-    slot->radius = clampr(radius, 3.f, 20.f);
-    slot->slope = 0.f;
-    slot->strength = strength;
-    slot->touched = Device.fTimeGlobal;
-    slot->released = 0.f;
+    WindSource blast;
+    blast.shape = WindSource::Shape::blast;
+    blast.pos = pos;
+    // The front reaches as far as the charge kills: the cube root law of blasts by the author's own number.
+    blast.radius = clampr(radius, 3.f, 20.f);
+    blast.strength = strength;
+    m_sources.Submit(blast);
 
     if (ps_e_wind_dbg)
-        Msg("* [wind] blast motor: ring=%.0f s=%.2f at (%.0f, %.0f, %.0f)", slot->radius, strength, pos.x, pos.y, pos.z);
+        Msg("* [wind] blast: reach=%.0f s=%.2f at (%.0f, %.0f, %.0f)", blast.radius, strength, pos.x, pos.y, pos.z);
 }
 
 void Wind::Shot(const Fvector& pos, const Fvector& dir, float length, float strength)
@@ -581,7 +529,7 @@ void Wind::Shot(const Fvector& pos, const Fvector& dir, float length, float stre
     flat.y /= flat_len;
 
     // A burst keeps one source: the next shot from the same place the same way renews it. A new one takes a free source
-    // or the oldest shot's, never a blast's: a grenade's fragments fly the frame its ring is born.
+    // or the oldest shot's.
     Motor* slot = nullptr;
     for (Motor& m : m_motors)
         if (m.used && m.kind == Kind::shot && m.pos.distance_to_sqr(pos) < 4.f && (m.dir.x * flat.x + m.dir.y * flat.y) > 0.9f)
@@ -627,24 +575,14 @@ void Wind::Surge(const WindSurge& surge)
 void Wind::PackMotors()
 {
     const float time = Device.fTimeGlobal;
+    m_sources.Pack(time, Device.vCameraPosition, m_now.sources);
     u32 row = 0;
     for (u32 i = 0; i < WindFrame::max_motors; ++i)
     {
         Motor& m = m_motors[i];
         const bool shot = m.kind == Kind::shot;
-        float amp = 0.f, ring = 0.f, ring_width = 0.f;
-        if (m.used && m.kind == Kind::impulse)
-        {
-            // The strength is the peak's: the shader takes its share by each root's own distance, so the source lives
-            // until the last plant the ring reached has settled.
-            const float age = time - m.touched;
-            ring = blast_speed * age;
-            ring_width = 1.0f + age * 1.5f;
-            amp = m.strength;
-            if (age > m.radius / blast_speed + 0.85f)
-                m.used = false;
-        }
-        else if (m.used && shot)
+        float amp = 0.f, width = 0.f;
+        if (m.used && shot)
         {
             amp = m.strength * expf(-(time - m.touched) * 6.5f);
             if (amp < 0.02f)
@@ -655,7 +593,7 @@ void Wind::PackMotors()
             if (m.released == 0.f && time - m.touched > 0.15f)
                 m.released = time;
             amp = m.strength;
-            ring_width = m.radius * 0.55f;
+            width = m.radius * 0.55f;
             if (m.released != 0.f)
             {
                 // The grass springs back over its rest and settles.
@@ -679,9 +617,9 @@ void Wind::PackMotors()
         pos[2] = m.pos.z;
         pos[3] = m.radius;
         par[0] = amp;
-        par[1] = shot ? m.dir.x : ring;
-        par[2] = shot ? m.dir.y : std::max(ring_width, 0.05f);
-        par[3] = shot ? 1.f + m.slope : (m.kind == Kind::impulse ? -1.f : 0.f);
+        par[1] = shot ? m.dir.x : 0.f;
+        par[2] = shot ? m.dir.y : std::max(width, 0.05f);
+        par[3] = shot ? 1.f + m.slope : 0.f;
     }
     m_now.motors = row;
     // A row past the live ones has no radius and no amplitude: the shaders of a fixed loop read it as empty.
@@ -718,9 +656,9 @@ void Wind::Debug()
         next_dump = time + 2.f;
         const WindFrame& w = m_now;
         Msg("* [wind] vel=%.1f base=%.2f norm=%.2f (%.1f m/s) var=%.2f gust=%.2f ev=%.2f dir=%.0f deg "
-            "aloft=%.1f m/s @%.0f deg | motors=%u rain=%.2f | t=%.1f",
+            "aloft=%.1f m/s @%.0f deg | touches=%u sources=%u rain=%.2f | t=%.1f",
             m_drive.velocity, w.base, w.norm, w.SpeedMs(), w.var, w.gust, w.gust_event, rad2deg(w.dir), w.aloft_ms,
-            rad2deg(w.dir_aloft), w.motors, m_drive.rain_density, w.time);
+            rad2deg(w.dir_aloft), w.motors, u32(w.sources.rows.size()), m_drive.rain_density, w.time);
     }
 }
 } // namespace env

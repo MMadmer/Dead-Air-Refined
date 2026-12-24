@@ -15,10 +15,11 @@
 // `content-cache\<sha256>` only after its hash matches. Nothing partial can ever acquire a
 // bundle name, which is what makes the mount gate's job possible.
 //
-// A bundle whose slot the installation already holds in another revision is rebuilt rather than
-// downloaded: its chunk map (ContentChunks.h) says which runs are already on disk, and only the
-// rest is fetched, by range, out of the published bundle. The rebuild writes the same part file
-// in the same order, so resume and verification are the ones above.
+// A bundle is laid down in chunks: the ones another revision of its slot holds are copied off the
+// disk, the rest is fetched by range, packed, out of the bundle's pack (UpdatePack.h) - or, for a
+// bundle published without one, as it is out of the bundle, by its chunk map (ContentChunks.h).
+// Every way writes the same part file in the same order, so resume and verification are the ones
+// above.
 
 #include "ContentManifest.h"
 #include "ContentPaths.h"
@@ -35,7 +36,7 @@ struct Progress
 {
     std::uint64_t done{};
     std::uint64_t total{};
-    // Still working out what to fetch: chunk maps, and the revisions already on disk being cut.
+    // Still working out what to fetch: chunk tables, and the revisions already on disk being cut.
     bool planning{};
 };
 

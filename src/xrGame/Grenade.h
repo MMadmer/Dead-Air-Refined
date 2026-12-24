@@ -45,7 +45,7 @@ public:
     void PutNextToSlot();
 
     void DeactivateItem() override;
-    bool GetBriefInfo(II_BriefInfo& info) override;
+    ItemBrief Brief() const override;
 
     void SendHiddenItem() override; // same as OnHiddenItem but for client... (sends message to a server)...
 protected:

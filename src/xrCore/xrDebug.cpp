@@ -10,6 +10,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -17,8 +18,6 @@
 #   include <dbghelp.h>
 #   include <direct.h>
 #   include <new.h> // for _set_new_mode
-
-#   include "Debug/dxerr.h"
 
 constexpr SDL_MessageBoxButtonData buttons[] =
 {
@@ -157,60 +156,93 @@ static pcstr source_path_for_report(pcstr path)
 }
 
 
+namespace
+{
+// A report is written while the program fails: into a place of a fixed size, where what does not fit is cut.
+class ReportText
+{
+    pstr m_end;
+    size_t m_left;
+
+public:
+    ReportText(pstr buffer, size_t size) : m_end(buffer), m_left(size) { *buffer = 0; }
+
+    void add(pcstr format, ...)
+    {
+        va_list args;
+        va_start(args, format);
+        const int length = std::vsnprintf(m_end, m_left, format, args);
+        va_end(args);
+        if (length <= 0)
+            return;
+        const size_t written = std::min<size_t>(length, m_left - 1);
+        m_end += written;
+        m_left -= written;
+    }
+};
+
+constexpr char AssertionButtonsHelp[] =
+    "\r\n"
+    "Press CANCEL to abort execution\r\n"
+    "Press TRY AGAIN to continue execution\r\n"
+    "Press CONTINUE to continue execution and ignore all the errors of this type\r\n"
+    "\r\n";
+}
+
 void xrDebug::GatherInfo(char* assertionInfo, size_t bufferSize, const ErrorLocation& loc, const char* expr,
                          const char* desc, const char* arg1, const char* arg2)
 {
-    char* buffer = assertionInfo;
     if (!expr)
         expr = "<no expression>";
-    bool extendedDesc = desc && strchr(desc, '\n');
+    const bool extendedDesc = desc && strchr(desc, '\n');
     pcstr prefix = "[error] ";
-    const char* oneAboveBuffer = assertionInfo + bufferSize;
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "\nFATAL ERROR\n\n");
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sExpression    : %s\n", prefix, expr);
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sFunction      : %s\n", prefix, loc.Function);
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sFile          : %s\n", prefix,
-        source_path_for_report(loc.File));
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sLine          : %d\n", prefix, loc.Line);
+    ReportText report(assertionInfo, bufferSize);
+    report.add("\nFATAL ERROR\n\n");
+    report.add("%sExpression    : %s\n", prefix, expr);
+    report.add("%sFunction      : %s\n", prefix, loc.Function);
+    report.add("%sFile          : %s\n", prefix, source_path_for_report(loc.File));
+    report.add("%sLine          : %d\n", prefix, loc.Line);
     if (extendedDesc)
     {
-        buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "\n%s\n", desc);
+        report.add("\n%s\n", desc);
         if (arg1)
         {
-            buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%s\n", arg1);
+            report.add("%s\n", arg1);
             if (arg2)
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%s\n", arg2);
+                report.add("%s\n", arg2);
         }
     }
     else
     {
-        buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sDescription   : %s\n", prefix, desc);
+        report.add("%sDescription   : %s\n", prefix, desc);
         if (arg1)
         {
             if (arg2)
             {
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sArgument 0    : %s\n", prefix, arg1);
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sArgument 1    : %s\n", prefix, arg2);
+                report.add("%sArgument 0    : %s\n", prefix, arg1);
+                report.add("%sArgument 1    : %s\n", prefix, arg2);
             }
             else
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sArguments     : %s\n", prefix, arg1);
+                report.add("%sArguments     : %s\n", prefix, arg1);
         }
     }
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "\n");
+    report.add("\n");
 
     Log(assertionInfo);
     FlushLog();
 
-    buffer = assertionInfo;
-    if (DebuggerIsPresent() || !strstr(GetCommandLine(), "-no_call_stack_assert"))
+    if (DebuggerIsPresent() || strstr(GetCommandLine(), "-no_call_stack_assert"))
         return;
 
     Log("stack trace:\n");
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "stack trace:\n\n");
+    report.add("stack trace:\n\n");
 
     xr_vector<xr_string> stackTrace = BuildStackTrace();
     for (size_t i = 2; i < stackTrace.size(); i++)
+    {
         Msg("%s", stackTrace[i].c_str());
+        report.add("%s\n", stackTrace[i].c_str());
+    }
 
     FlushLog();
     os_clipboard::copy_to_clipboard(assertionInfo);
@@ -243,17 +275,10 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
 
     ErrorAfterDialog = true;
     string4096 assertionInfo;
-    GatherInfo(assertionInfo, sizeof(assertionInfo), loc, expr, desc, arg1, arg2);
+    GatherInfo(assertionInfo, sizeof(assertionInfo) - sizeof(AssertionButtonsHelp), loc, expr, desc, arg1, arg2);
 
     if (ShowErrorMessage)
-    {
-        xr_strcat(assertionInfo,
-            "\r\n"
-            "Press CANCEL to abort execution\r\n"
-            "Press TRY AGAIN to continue execution\r\n"
-            "Press CONTINUE to continue execution and ignore all the errors of this type\r\n"
-            "\r\n");
-    }
+        xr_strcat(assertionInfo, AssertionButtonsHelp);
 
     FlushLog();
 
@@ -280,7 +305,8 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
             break;
 
         case AssertionResult::undefined:
-            xr_strcat(assertionInfo, SDL_GetError());
+            Msg("! The error's window did not open: %s", ErrorToString(GetLastError()));
+            FlushLog();
             [[fallthrough]];
         case AssertionResult::abort:
             [[fallthrough]];
@@ -331,17 +357,45 @@ void xrDebug::DoExit(const std::string& message)
         windowHandler->OnErrorDialog(false);
 }
 
+namespace
+{
+struct RendererResult
+{
+    u32 code;
+    pcstr text;
+};
+
+// The renderer's own answers (Layers/Vulkan/Core/gvk_types.h), told alike on every system.
+constexpr RendererResult RENDERER_RESULTS[] =
+{
+    { 0x8007000E, "out of memory" },
+    { 0x887A0001, "an invalid rendering command" },
+    { 0x887A0002, "what was asked for does not exist" },
+    { 0x887A0003, "the buffer is too small" },
+    { 0x887A0004, "not supported by the graphics driver" },
+    { 0x887A0005, "the device was removed" },
+    { 0x887A0006, "the GPU stopped responding to commands" },
+    { 0x887A0007, "the GPU was reset" },
+    { 0x887A000A, "the GPU is still drawing" },
+    { 0x887A000B, "the statistics of the frames were interrupted" },
+    { 0x887A0020, "an internal graphics driver error" },
+};
+} // namespace
+
 pcstr xrDebug::ErrorToString(long code)
 {
-    const char* result = nullptr;
-    static string1024 descStorage;
-    DXGetErrorDescription(code, descStorage, sizeof(descStorage));
-    if (!result)
-    {
-        FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, code, 0, descStorage, sizeof(descStorage) - 1, nullptr);
-        result = descStorage;
-    }
-    return result;
+    for (const RendererResult& result : RENDERER_RESULTS)
+        if (result.code == u32(code))
+            return result.text;
+
+    thread_local string1024 text;
+    DWORD length = FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0, text,
+        sizeof(text), nullptr);
+    while (length && isspace(u8(text[length - 1])))
+        text[--length] = 0;
+    if (!length)
+        xr_sprintf(text, "error 0x%08X", u32(code));
+    return text;
 }
 
 int out_of_memory_handler(size_t size)
@@ -521,6 +575,10 @@ static void invalid_parameter_handler(const wchar_t* expression, const wchar_t* 
 
 void xrDebug::OnThreadSpawn()
 {
+    // What a thread that ran out of its stack has left to write its report on.
+    ULONG reportStack = 128 * 1024;
+    SetThreadStackGuarantee(&reportStack);
+
 #ifndef __SANITIZE_ADDRESS__
     std::signal(SIGINT,  nullptr);
     std::signal(SIGILL,  +[](int signal) { handler_base("illegal instruction"); });

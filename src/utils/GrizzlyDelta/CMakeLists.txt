@@ -1,8 +1,8 @@
-# A release-time tool, never shipped to a player: it cuts the chunk map published beside a content
-# bundle, with xrContentSync's chunker, so the builder and every client cut at the same places.
+# A release-time tool, never shipped to a player: it cuts chunk maps, compares two builds of a program and checks an
+# update pack with xrContentSync's own code, so the builder and every client cut and read alike.
 add_executable(GrizzlyDelta)
 
-target_sources(GrizzlyDelta PRIVATE GrizzlyDelta.cpp)
+target_sources(GrizzlyDelta PRIVATE GrizzlyDelta.cpp ImageDiff.cpp ImageDiff.h)
 
 target_link_libraries(GrizzlyDelta PRIVATE xrContentSync bcrypt)
 

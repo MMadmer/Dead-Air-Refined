@@ -38,6 +38,7 @@ extern "C"
 #include "xrContentSync/ContentPaths.h"
 #include "xrContentSync/ContentResolver.h"
 #include "xrContentSync/ContentState.h"
+#include "xrContentSync/UpdateJournal.h"
 
 #pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "shell32.lib")
@@ -66,6 +67,7 @@ enum class Mode
 {
     Apply,
     Finish,
+    Recover,
     ContentPlan,
     ContentFetch,
     ContentCommit
@@ -202,6 +204,8 @@ std::optional<Arguments> parse_arguments()
     // old-shaped command line behaves bit for bit as it always has.
     if (has_flag(arguments, L"--finish"))
         result.mode = Mode::Finish;
+    else if (has_flag(arguments, L"--recover"))
+        result.mode = Mode::Recover;
     else if (has_flag(arguments, L"--content-plan"))
         result.mode = Mode::ContentPlan;
     else if (has_flag(arguments, L"--content-fetch"))
@@ -247,6 +251,17 @@ std::optional<Arguments> parse_arguments()
             return std::nullopt;
         }
         result.cache = *cache;
+    }
+    else if (result.mode == Mode::Recover)
+    {
+        const auto gameDirectory = value_after(arguments, L"--game-dir");
+        if (!gameDirectory)
+        {
+            LocalFree(raw);
+            return std::nullopt;
+        }
+        result.gameDirectory = *gameDirectory;
+        result.cache = result.restartCommand.parent_path();
     }
     else
     {
@@ -686,8 +701,11 @@ std::optional<std::filesystem::path> create_backup(const std::filesystem::path& 
         }
         const std::filesystem::path destination = files / relative;
         std::filesystem::create_directories(destination.parent_path(), error);
-        if (error || !std::filesystem::copy_file(source, destination,
-                std::filesystem::copy_options::overwrite_existing, error) || error)
+        // Files are replaced by a rename, so a link keeps the old one for nothing. The service
+        // folder is copied: the maintenance installer writes into its files where they lie.
+        const bool service = lower_key(relative).starts_with(L".dead-air-x64");
+        if (error || ((service || !CreateHardLinkW(destination.c_str(), source.c_str(), nullptr)) &&
+                !CopyFileW(source.c_str(), destination.c_str(), FALSE)))
         {
             return std::nullopt;
         }
@@ -705,6 +723,16 @@ std::optional<std::filesystem::path> create_backup(const std::filesystem::path& 
     return backup;
 }
 
+bool flush_file(const std::filesystem::path& path)
+{
+    const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    const bool flushed = FlushFileBuffers(file);
+    CloseHandle(file);
+    return flushed;
+}
+
 bool copy_atomically(const std::filesystem::path& source, const std::filesystem::path& destination)
 {
     std::error_code error;
@@ -713,29 +741,77 @@ bool copy_atomically(const std::filesystem::path& source, const std::filesystem:
         return false;
     const std::filesystem::path temporary = destination.wstring() + L".dar-update";
     DeleteFileW(temporary.c_str());
-    if (!CopyFileW(source.c_str(), temporary.c_str(), FALSE))
-        return false;
-    if (!MoveFileExW(temporary.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+    if (!CopyFileW(source.c_str(), temporary.c_str(), FALSE) || !flush_file(temporary))
     {
         DeleteFileW(temporary.c_str());
         return false;
     }
+    // A scanner that is still reading the old file or the new one lets go in a moment.
+    for (unsigned attempt = 0; !MoveFileExW(temporary.c_str(), destination.c_str(),
+             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH); ++attempt)
+    {
+        const DWORD reason = GetLastError();
+        if (attempt == 20 || (reason != ERROR_SHARING_VIOLATION && reason != ERROR_ACCESS_DENIED))
+        {
+            DeleteFileW(temporary.c_str());
+            return false;
+        }
+        Sleep(250);
+    }
     return true;
+}
+
+// Deletes a file of the installation and the folders it was the last one in.
+void remove_managed(const std::filesystem::path& gameDirectory, const std::filesystem::path& relative)
+{
+    DeleteFileW((gameDirectory / relative).c_str());
+    for (std::filesystem::path folder = relative.parent_path(); !folder.empty(); folder = folder.parent_path())
+        if (!RemoveDirectoryW((gameDirectory / folder).c_str()))
+            break;
 }
 
 bool restore_backup(const std::filesystem::path& gameDirectory, const std::filesystem::path& backup,
     const std::vector<std::filesystem::path>& scope)
 {
-    for (const auto& relative : scope)
-        DeleteFileW((gameDirectory / relative).c_str());
+    // Each file goes from the new one to the old one in one rename, so a restore that is cut off is
+    // simply done again.
+    std::set<std::wstring, std::less<>> present;
     for (const auto& relative : read_paths(backup / L"present-files.txt"))
     {
-        if (!copy_atomically(backup / L"files" / relative, gameDirectory / relative))
+        present.insert(lower_key(relative));
+        const std::filesystem::path kept = backup / L"files" / relative;
+        std::error_code error;
+        if (!std::filesystem::equivalent(kept, gameDirectory / relative, error) &&
+            !copy_atomically(kept, gameDirectory / relative))
             return false;
     }
+    for (const auto& relative : scope)
+        if (!present.contains(lower_key(relative)))
+            remove_managed(gameDirectory, relative);
     const std::filesystem::path control = gameDirectory / L".dead-air-x64";
-    return copy_atomically(backup / L"managed-files.txt", control / L"managed-files.txt") &&
-        copy_atomically(backup / L"port-version.txt", control / L"port-version.txt");
+    if (!copy_atomically(backup / L"managed-files.txt", control / L"managed-files.txt") ||
+        !copy_atomically(backup / L"port-version.txt", control / L"port-version.txt"))
+        return false;
+    UpdateJournal::End(gameDirectory);
+    return true;
+}
+
+// Puts back what an update that was cut off had changed. True when nothing is left to put back.
+bool recover_update(const std::filesystem::path& gameDirectory)
+{
+    if (!UpdateJournal::Unfinished(gameDirectory))
+        return true;
+    const std::filesystem::path backup = UpdateJournal::Backup(gameDirectory);
+    if (backup.empty())
+    {
+        UpdateJournal::End(gameDirectory);
+        return true;
+    }
+    if (!restore_backup(gameDirectory, backup, read_paths(backup / L"restore-scope.txt")))
+        return false;
+    std::error_code ignored;
+    std::filesystem::remove_all(backup, ignored);
+    return true;
 }
 
 bool apply_payload(const std::filesystem::path& gameDirectory, const std::filesystem::path& stage,
@@ -757,7 +833,7 @@ bool apply_payload(const std::filesystem::path& gameDirectory, const std::filesy
         if (std::ranges::none_of(manifest.files, [&](const PayloadFile& incoming)
             { return lower_key(incoming.relativePath) == oldKey; }))
         {
-            DeleteFileW((gameDirectory / oldFile).c_str());
+            remove_managed(gameDirectory, oldFile);
         }
     }
     return true;
@@ -1208,10 +1284,21 @@ bool start_finish_process(const std::filesystem::path& gameDirectory, const std:
     return true;
 }
 
+int recover(const Arguments& arguments)
+{
+    if (!wait_for_process(arguments.waitPid))
+        return 10;
+    if (!recover_update(arguments.gameDirectory))
+        return 28;
+    return start_finish_process(arguments.gameDirectory, arguments.cache, arguments.restartCommand) ? 0 : 19;
+}
+
 int apply_update(const Arguments& arguments)
 {
     if (!wait_for_process(arguments.waitPid))
         return 10;
+    if (!recover_update(arguments.gameDirectory))
+        return 28;
     if (!std::filesystem::is_directory(arguments.gameDirectory) ||
         !std::filesystem::is_regular_file(arguments.archive) || !hash_matches(arguments.archive, arguments.digest))
     {
@@ -1269,13 +1356,18 @@ int apply_update(const Arguments& arguments)
 
     std::vector<std::filesystem::path> scope;
     const auto backup = create_backup(arguments.gameDirectory, incoming, scope);
-    if (!backup)
+    if (!backup || !UpdateJournal::Begin(arguments.gameDirectory, *backup))
         return 15;
-    if (!apply_payload(arguments.gameDirectory, stage, *manifest, scope, extracted))
+    // A file that would not go back keeps the snapshot and the journal: the next start tries again.
+    const auto roll_back = [&](int code)
     {
-        restore_backup(arguments.gameDirectory, *backup, scope);
-        return 16;
-    }
+        std::error_code ignored;
+        if (restore_backup(arguments.gameDirectory, *backup, scope))
+            std::filesystem::remove_all(*backup, ignored);
+        return code;
+    };
+    if (!apply_payload(arguments.gameDirectory, stage, *manifest, scope, extracted))
+        return roll_back(16);
 
     // Run the installer outside its destination so Inno Setup can safely refresh its uninstall
     // data. A patch only carries it when it changed, so fall back to the copy just applied -
@@ -1288,25 +1380,18 @@ int apply_update(const Arguments& arguments)
         ? stagedMaintenance
         : arguments.gameDirectory / L".dead-air-x64" / L"Dead-Air-Refined-Maintenance.exe";
     if (!copy_atomically(maintenanceSource, maintenance))
-    {
-        restore_backup(arguments.gameDirectory, *backup, scope);
-        return 25;
-    }
+        return roll_back(25);
     const std::filesystem::path maintenanceLog = cache / L"maintenance.log";
     const std::wstring maintenanceArguments = L"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /BACKUP=no /TARGET=" +
         quote_argument(arguments.gameDirectory.wstring()) + L" /LOG=" + quote_argument(maintenanceLog.wstring());
     if (!run_and_wait(maintenance, maintenanceArguments, arguments.gameDirectory))
-    {
-        restore_backup(arguments.gameDirectory, *backup, scope);
-        return 17;
-    }
+        return roll_back(17);
 
     // Inno Setup may remove payload files that are absent from its maintenance-only file table.
     if (!synchronize_payload(arguments.gameDirectory, stage, *backup / L"files", *manifest, extracted))
-    {
-        restore_backup(arguments.gameDirectory, *backup, scope);
-        return 18;
-    }
+        return roll_back(18);
+
+    UpdateJournal::End(arguments.gameDirectory);
 
     // The payload is in place, which means the manifest under .dead-air-x64 is now the TARGET
     // version's. Committing content here is a fallback, not a dependency: the game normally
@@ -1360,9 +1445,14 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int)
         return 1;
     }
 
+    // The game asks for this name before it starts an updater of its own.
+    const bool changes = arguments->mode == Mode::Apply || arguments->mode == Mode::Recover;
+    const HANDLE working = changes ? CreateMutexW(nullptr, FALSE, UpdateJournal::MutexName) : nullptr;
+
     int result = 0;
     switch (arguments->mode)
     {
+    case Mode::Recover: result = recover(*arguments); break;
     case Mode::Finish: result = finish_update(*arguments); break;
     case Mode::ContentPlan: result = content_plan(*arguments); break;
     case Mode::ContentFetch: result = content_fetch(*arguments); break;
@@ -1373,11 +1463,13 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int)
     // Only the update flow talks to the player through a dialog. A modal box under a silent
     // install or a silent fetch is an invisible hang, not an error message, so the content
     // modes report through their result file and their exit code alone.
-    if (result && (arguments->mode == Mode::Apply || arguments->mode == Mode::Finish))
+    if (result && (changes || arguments->mode == Mode::Finish))
     {
         wchar_t message[256]{};
         swprintf_s(message, L"Не удалось завершить обновление. Код ошибки: %d.", result);
         MessageBoxW(nullptr, message, L"Dead Air: Refined", MB_OK | MB_ICONERROR);
     }
+    if (working)
+        CloseHandle(working);
     return result;
 }

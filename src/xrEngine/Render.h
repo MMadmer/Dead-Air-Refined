@@ -159,7 +159,6 @@ public:
     struct RenderStatistics
     {
         CStatTimer Culling; // portal traversal, frustum culling, entities "renderable_Render"
-        CStatTimer Animation; // skeleton calculation
         CStatTimer Primitives; // actual primitive rendering
         CStatTimer Wait; // ...waiting something back (queries results, etc.)
         CStatTimer WaitS; // ...frame-limit sync
@@ -184,7 +183,6 @@ public:
         void FrameStart()
         {
             Culling.FrameStart();
-            Animation.FrameStart();
             Primitives.FrameStart();
             Wait.FrameStart();
             WaitS.FrameStart();
@@ -210,7 +208,6 @@ public:
         void FrameEnd()
         {
             Culling.FrameEnd();
-            Animation.FrameEnd();
             Primitives.FrameEnd();
             Wait.FrameEnd();
             WaitS.FrameEnd();

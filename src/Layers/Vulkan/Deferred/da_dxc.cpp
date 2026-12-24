@@ -319,16 +319,14 @@ bool da_dxc_cache_read(pcstr file, u32 source_crc, xr_vector<u8>& object)
 
 void da_dxc_cache_write(pcstr file, u32 source_crc, const xr_vector<u8>& object)
 {
-    IWriter* writer = FS.w_open(file);
-    if (!writer)
-        return;
-    writer->w_u32(k_cache_magic);
-    writer->w_u32(source_crc);
-    writer->w_u32(u32(object.size()));
-    writer->w_u32(0);
-    writer->w_u32(crc32(object.data(), u32(object.size())));
-    writer->w(object.data(), object.size());
-    FS.w_close(writer);
+    CMemoryWriter writer;
+    writer.w_u32(k_cache_magic);
+    writer.w_u32(source_crc);
+    writer.w_u32(u32(object.size()));
+    writer.w_u32(0);
+    writer.w_u32(crc32(object.data(), u32(object.size())));
+    writer.w(object.data(), object.size());
+    writer.save_to(file);
 }
 
 // The first container's cache is never read again: removed at start.

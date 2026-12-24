@@ -240,6 +240,6 @@ void main( uint3 id : SV_DispatchThreadID )
 		const float pick = half_res ? da_sample1( id.xy / 2u, view.scene.w >> 2, 0u, 1u, RT_STREAM_CACHE ) :
 			da_sample1( id.xy, view.scene.w, 0u, 1u, RT_STREAM_CACHE );
 		[branch] if ( pick * pixels < RT_CACHE_SAMPLES )
-			rt_cache_add( p, normalize( rt_dir_to_world( s.n_view, view ) ), view.camera.xyz, result.rgb );
+			rt_cache_add( p, normalize( rt_dir_to_world( s.n_view, view ) ), view.camera.xyz, result.rgb, RT_CACHE_SETTLED );
 	}
 }

@@ -11,13 +11,11 @@
 #include "xms_game.h"
 #include "Common/object_broker.h"
 #include "ai_space.h"
-#include "ai_trace.h"
 #include "xrAICore/Navigation/game_graph.h"
 
 CALifeSpawnRegistry::CALifeSpawnRegistry(LPCSTR section)
 {
     m_spawn_name = "";
-    seed(AiTrace::seed());
 }
 
 CALifeSpawnRegistry::~CALifeSpawnRegistry()

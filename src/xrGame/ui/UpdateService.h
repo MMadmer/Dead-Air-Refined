@@ -20,13 +20,11 @@ enum class State : u8
 };
 
 // What the offer is going to pull. A delta is the files of the full archive this installation
-// does not hold, fetched by range whatever version it is on (UpdateDelta.h); a patch is the
-// published archive of what differs from the previous release, kept for the releases that still
-// carry one. The applier reconstructs the rest of either from the installation.
+// does not hold, made the cheapest way whatever version it is on (EngineUpdate.h). The applier
+// takes the rest from the installation.
 enum class Payload : u8
 {
     Full,
-    Patch,
     Delta
 };
 

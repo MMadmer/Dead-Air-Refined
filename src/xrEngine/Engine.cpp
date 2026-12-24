@@ -13,14 +13,8 @@ CEngine Engine;
 CEngine::CEngine() {}
 CEngine::~CEngine() {}
 
-extern void msCreate(pcstr name);
-
 void CEngine::Initialize()
 {
-#ifdef DEBUG
-    msCreate("game");
-#endif
-
     eQuit = Event.Handler_Attach("KERNEL:quit", this);
 
     // the game's systems come first in every phase

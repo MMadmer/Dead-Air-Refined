@@ -28,19 +28,20 @@
 //-------------------------------------------------------------------------------------------------
 void CPerlinNoise1D::init()
 {
+    LegacyRandom random(mSeed);
     int k;
     size_t i, j;
 
     for (i = 0; i < B; i++)
     {
         p[i] = i;
-        g1[i] = (float)((rand() % (B + B)) - B) / B;
+        g1[i] = (float)((random.next() % (B + B)) - B) / B;
     }
 
     while (--i)
     {
         k = p[i];
-        p[i] = p[j = rand() % B];
+        p[i] = p[j = random.next() % B];
         p[j] = k;
     }
 
@@ -60,7 +61,6 @@ float CPerlinNoise1D::noise(float arg)
 
     if (!mReady)
     {
-        srand(mSeed);
         mReady = true;
         init();
     }
@@ -116,6 +116,7 @@ float CPerlinNoise1D::GetContinious(float v)
 //-------------------------------------------------------------------------------------------------
 void CPerlinNoise2D::init()
 {
+    LegacyRandom random(mSeed);
     int k;
     size_t i, j;
 
@@ -123,14 +124,14 @@ void CPerlinNoise2D::init()
     {
         p[i] = i;
         for (j = 0; j < 2; j++)
-            g2[i][j] = (float)((rand() % (B + B)) - B) / B;
+            g2[i][j] = (float)((random.next() % (B + B)) - B) / B;
         normalize(g2[i]);
     }
 
     while (--i)
     {
         k = p[i];
-        p[i] = p[j = rand() % B];
+        p[i] = p[j = random.next() % B];
         p[j] = k;
     }
 
@@ -150,7 +151,6 @@ float CPerlinNoise2D::noise(const Fvector2& vec)
 
     if (!mReady)
     {
-        srand(mSeed);
         mReady = true;
         init();
     }
@@ -218,6 +218,7 @@ float CPerlinNoise2D::Get(float x, float y)
 //-------------------------------------------------------------------------------------------------
 void CPerlinNoise3D::init()
 {
+    LegacyRandom random(mSeed);
     int k;
     size_t i, j;
 
@@ -225,14 +226,14 @@ void CPerlinNoise3D::init()
     {
         p[i] = i;
         for (j = 0; j < 3; j++)
-            g3[i][j] = (float)((rand() % (B + B)) - B) / B;
+            g3[i][j] = (float)((random.next() % (B + B)) - B) / B;
         normalize(g3[i]);
     }
 
     while (--i)
     {
         k = p[i];
-        p[i] = p[j = rand() % B];
+        p[i] = p[j = random.next() % B];
         p[j] = k;
     }
 
@@ -252,7 +253,6 @@ float CPerlinNoise3D::noise(const Fvector3& vec)
 
     if (!mReady)
     {
-        srand(mSeed);
         mReady = true;
         init();
     }
