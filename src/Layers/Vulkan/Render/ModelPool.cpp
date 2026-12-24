@@ -81,13 +81,22 @@ dxRender_Visual* load_file(pcstr name, pcstr file, u32 flags)
     return visual;
 }
 
-void weigh(dxRender_Visual* visual, ModelBase& base)
+// The visual, its parts and the model it draws far away.
+template <typename Each>
+void each_visual(dxRender_Visual* visual, Each&& each)
 {
+    each(visual);
     if (auto* parts = smart_cast<FHierrarhyVisual*>(visual))
     {
         for (dxRender_Visual* part : parts->children)
-            weigh(part, base);
+            each_visual(part, each);
     }
+    if (CKinematics* skeleton = PCKinematics(visual); skeleton && skeleton->m_lod)
+        each_visual(skeleton->m_lod, each);
+}
+
+void weigh(dxRender_Visual* visual, ModelBase& base)
+{
     if (auto* mesh = smart_cast<Fvisual*>(visual))
     {
         if (mesh->p_rm_Vertices)
@@ -104,11 +113,19 @@ void weigh(dxRender_Visual* visual, ModelBase& base)
     if (const CSkeletonX* skin = skeleton_part(visual))
         base.system += skin->mem_usage();
     if (CKinematics* skeleton = PCKinematics(visual))
-    {
         base.system += skeleton->mem_usage(false);
-        if (skeleton->m_lod)
-            weigh(skeleton->m_lod, base);
-    }
+}
+
+// The textures of a whole model that an earlier level took with it. It is drawn from the frame they have come.
+void warm(ModelBase& base)
+{
+    if (!base.cold.load(std::memory_order_relaxed))
+        return;
+    base.cold = false;
+    each_visual(base.visual, [](const dxRender_Visual* visual) {
+        if (visual->shader)
+            RImplementation.Resources->AskForTextures(*visual->shader);
+    });
 }
 
 // Beside what it shares with its model.
@@ -141,31 +158,37 @@ void ModelTraits::destroy(ModelBase* base)
 class CModelPool::Coming final : public Assets::Work
 {
 public:
-    Coming(CModelPool& pool, Named model) : m_pool(pool), m_model(std::move(model)) {}
+    Coming(CModelPool& pool, std::shared_ptr<const Named> model) : m_pool(pool), m_model(std::move(model)) {}
     ~Coming() override
     {
         if (m_base)
             m_base->users.fetch_sub(1, std::memory_order_release);
     }
 
-    void load() override { m_base = m_pool.take(m_model); }
+    void load() override { m_base = m_pool.take(*m_model); }
     bool finish() override
     {
         if (m_base->whole)
+        {
+            warm(*m_base);
             return true;
+        }
         if (!m_base->rest.failure().empty())
         {
             Msg("! %s", m_base->rest.failure().c_str());
             return true;
         }
-        const Hitches::Scope work(Hitches::Work::Model, m_model.name.c_str());
-        m_base->whole = m_base->rest.step();
-        return m_base->whole;
+        const Hitches::Scope work(Hitches::Work::Model, m_model->name.c_str());
+        if (!m_base->rest.step())
+            return false;
+        m_base->whole = true;
+        warm(*m_base);
+        return true;
     }
 
 private:
     CModelPool& m_pool;
-    Named m_model;
+    std::shared_ptr<const Named> m_model;
     ModelBase* m_base{};
 };
 
@@ -186,6 +209,39 @@ CModelPool::Named::Named(pcstr given, ModelUse as) : use(as)
     // Two levels may have different models of one name, and the hands are not the same model without their motions.
     const xr_string& known_by = of_level ? file : name;
     key = use == ModelUse::Hands ? ("hands:" + known_by).c_str() : known_by.c_str();
+}
+
+std::shared_ptr<const CModelPool::Named> CModelPool::named(pcstr given, ModelUse use)
+{
+    Names& names = m_names[size_t(use)];
+    {
+        const pcstr level = FS.get_path("$level$")->m_Add;
+        const std::string_view folder = level ? level : "";
+        const std::lock_guard guard(m_names_lock);
+        if (m_names_level != folder)
+        {
+            for (Names& all : m_names)
+                all.clear();
+            m_names_level = folder;
+        }
+        if (const auto it = names.find(std::string_view(given)); it != names.end())
+            return it->second;
+    }
+    auto found = std::make_shared<const Named>(given, use);
+    // One without a file is said so each time.
+    if (!found->file.empty())
+    {
+        const std::lock_guard guard(m_names_lock);
+        names.try_emplace(given, found);
+    }
+    return found;
+}
+
+void CModelPool::ForgetNames()
+{
+    const std::lock_guard guard(m_names_lock);
+    for (Names& all : m_names)
+        all.clear();
 }
 
 CModelPool::~CModelPool()
@@ -259,7 +315,7 @@ ModelBase* CModelPool::read(const Named& model)
     else
     {
         base->visual = load_file(model.name.c_str(), model.file.c_str(), model.use == ModelUse::Hands ? VLOAD_HANDS : 0);
-        weigh(base->visual, *base);
+        each_visual(base->visual, [base](dxRender_Visual* visual) { weigh(visual, *base); });
     }
     return base;
 }
@@ -271,17 +327,18 @@ ModelBase* CModelPool::take(const Named& model)
 
 dxRender_Visual* CModelPool::Create(pcstr name, ModelUse use)
 {
-    const Named model(name, use);
-    ModelBase* const base = take(model);
+    const std::shared_ptr<const Named> model = named(name, use);
+    ModelBase* const base = take(*model);
     if (!base->whole)
     {
         if (!base->rest.failure().empty())
             xrDebug::Fatal(DEBUG_INFO, "%s", base->rest.failure().c_str());
-        const Hitches::Scope work(Hitches::Work::Model, model.name.c_str());
+        const Hitches::Scope work(Hitches::Work::Model, model->name.c_str());
         while (!base->rest.step())
             ;
         base->whole = true;
     }
+    warm(*base);
     if (base->idle.empty())
     {
         dxRender_Visual* const instance = Instance_Duplicate(base->visual);
@@ -296,16 +353,16 @@ dxRender_Visual* CModelPool::Create(pcstr name, ModelUse use)
 
 Assets::Ticket CModelPool::Announce(pcstr name, const Assets::Order& order, ModelUse use)
 {
-    Named model(name, use);
-    if (ModelBase* base = m_bases.find(model.key))
+    std::shared_ptr<const Named> model = named(name, use);
+    if (ModelBase* base = m_bases.find(model->key))
     {
-        const bool whole = base->whole;
+        const bool there = base->whole && !base->cold;
         base->users.fetch_sub(1, std::memory_order_release);
-        if (whole)
+        if (there)
             return {};
     }
     const std::lock_guard guard(m_asked_lock);
-    Assets::Ticket& ticket = m_asked[model.key];
+    Assets::Ticket& ticket = m_asked[model->key];
     if (!Assets::lane().raise(ticket, order))
         ticket = Assets::lane().add(std::make_unique<Coming>(*this, std::move(model)), order);
     return ticket;
@@ -370,7 +427,7 @@ void CModelPool::Prefetch()
     Assets::lane().finish_all_of(this);
     for (const CInifile::Item& item : sect.Data)
     {
-        if (ModelBase* base = m_bases.find(Named(item.first.c_str(), ModelUse::World).key))
+        if (ModelBase* base = m_bases.find(named(item.first.c_str(), ModelUse::World)->key))
             m_kept.push_back(base);
     }
 }
@@ -412,7 +469,7 @@ void CModelPool::make_room(u32 keep_ms)
 {
     const u32 now = Device.dwTimeContinual;
     if (m_bases.sweep(now, MODEL_ROOM, keep_ms))
-        Assets::lane().add(std::make_unique<SkinsGo>(), {Assets::Priority::Prefetch});
+        Assets::lane().add(std::make_unique<SkinsGo>(), {Assets::Priority::Announced});
     motion_sets::sweep(now, MOTION_ROOM, keep_ms);
     m_room_made_ms = now;
 
@@ -439,6 +496,7 @@ void CModelPool::OnLevelUnload()
     // The first call finds what is unused now, the second lets go of it.
     make_room(0);
     make_room(0);
+    m_bases.for_each([](const shared_str&, ModelBase& base) { base.cold = true; });
 }
 
 // A particle group spawns its child effects from OnFrame, which the parallel graph-build

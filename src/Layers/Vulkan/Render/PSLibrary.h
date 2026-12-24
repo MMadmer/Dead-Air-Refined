@@ -33,6 +33,8 @@ public:
 public:
     void OnCreate();
     void OnDestroy();
+    // The effects are kept from level to level, and each level plays them.
+    void OnLevelLoad() const;
 
     PS::CPEDef* FindPED(LPCSTR name);
     PS::PEDIt FindPEDIt(LPCSTR name);

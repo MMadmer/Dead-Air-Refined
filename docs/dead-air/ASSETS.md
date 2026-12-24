@@ -51,7 +51,7 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
 
 | Work | Where | Until it is there |
 |---|---|---|
-| a texture's first file, its levels, the next season's file | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
+| a texture's first file, its levels, the next season's file; a level less, which goes first when the video memory is short | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
 | a model: its file, its motions, its buffers, then its shaders and geometries one by one | `Render/ModelPool.cpp` | whoever creates it before it has come waits (below) |
 | the automatic levels of detail of a model (CLUSTERS.md) | `Render/da_autolod.cpp` | the full mesh is drawn |
 | the clusters of a level, in shares (CLUSTERS.md) | `Render/da_clusters.cpp` | the level is drawn whole |
@@ -132,7 +132,11 @@ its instances: copies that share its buffers, its bones and its motions and have
 - **What goes, and when.** A model without references stays, from level to level too. Every two seconds the pool looks
   whether all models weigh more than their room, 1 GB in memory and on the card together, and lets go of those unused for a
   minute, the longest first; a level's end does the same without the minute. The sets of motions have a room of 512 MB. A model that
-  lies in a level's own folder goes with the level. When a setting of the picture has changed, the next level reads its
+  lies in a level's own folder goes with the level. The textures of the models that stay go with it all the same: the first
+  who announces or creates such a model on the next level asks for them again, as for those of a new one
+  (`CResourceManager::AskForTextures`, which the particle effects use too: they are kept from level to level).
+  Whatever else is drawn with a shader of an earlier level has its textures asked for when it is gathered, and is drawn from
+  the frame they have come. When a setting of the picture has changed, the next level reads its
   models again, for a shader is made for the settings of its time.
 - A model without its file, or without a motion file it names, is a message when it is announced and the end of the game
   when it is created. The model it names for far away is no more than a message.

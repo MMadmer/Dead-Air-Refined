@@ -661,7 +661,8 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   load leaves the texture with the mips it has. A level no draw
   needed for 20 seconds steps one level down, a chain no pass bound for two minutes gives way to the tail at once
   (the tail stays beside every chain); while the video memory is within 1 GB of its budget those waits are 5 and 15
-  seconds, the longest idle first, until 1.5 GB is free. The precache's frames ask for what the first view needs and
+  seconds, the longest idle first, until 1.5 GB is free, and what gives memory back goes before every chain that would take
+  more of it. The precache's frames ask for what the first view needs and
   the loading screen waits for it. A texture of the traced scene's tables keeps at least its 512-texel mip
   (`CTexture::stream_floor`): a texture only the rays see asks for that much. A stock tree a SpeedTree model replaces keeps
   its tail; the trees' bake reads its whole chain for that frame alone (`CTexture::Ready`) and the stream takes it
@@ -674,8 +675,9 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
     all of it has come (`da_texture_stream_join`).
   - In play the textures of a model that is loaded, or of a piece of the level that streams in, are asked for with it
     (`TexturesAhead`). It is drawn from the first frame all of them are there, never with some of them missing
-    (`da_texture_stream_there`, as the scene is gathered); a model that is seen meanwhile raises its files before all others and
-    has them come with the level it needs.
+    (`da_texture_stream_there`, as the scene is gathered); a model that is seen meanwhile raises its files before all others, by
+    its size on the screen, and has them come with the level it needs. The same gathering asks for a texture that nobody has
+    asked for since its level ended.
   - What somebody will need in a while - the next sky and its clouds, half a minute before their hour (`env::Sky`) - is
     announced; until it is there its owner draws something else.
   - A pass that binds a texture whose file has not come loads it there and then (`CTexture::apply_load`): the hands, the
