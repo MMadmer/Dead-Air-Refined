@@ -79,14 +79,15 @@ folder may be deleted at any time, and what is missing is made again.
   checksums tell. When the disk refuses, the run goes on without the store.
 - **It is bounded**: 3 GB, or a quarter of what the disk has free with the store on it when that is less. Past it the pieces
   that nobody asked for the longest go, an eighth of the room at once. The time of a file is the day of its last use.
-- `find` and `keep` go to the disk and hash all they are given: they are called by loaders and jobs, from any thread, never
-  by a frame.
+- `find` and `keep` go to the disk and hash all they are given: they are called by loaders, jobs and the steps of a level's
+  loading, from any thread, never by a frame.
 
 | Piece | Where it is made | Made of |
 |---|---|---|
 | `autolod`: the automatic levels of detail of a mesh | `Render/da_autolod.cpp` | its vertices and triangles |
 | `clusters`: the hierarchies of a share of a level's visuals | `Render/da_clusters.cpp` | `level.geom`, `level.geomx`, the ranges of the visuals |
 | `plant`: a tree's or a bush's mesh, its measures, its collision | `Render/da_trees.cpp` | its `.st9`, the look of its species |
+| `snow`: the snow field of a level | `xrGame/da_snow_bake.cpp` | the level's collision, `level.details`, AI nodes and trees, `[snow_bake]`, the season's keys |
 
 What is not cooked: the tree of a level's collision, which all cores build in less time than its file would take to
 read from a slow disk; compiled shaders and pipelines, the indices of the archives and of the sounds and the string tables,
