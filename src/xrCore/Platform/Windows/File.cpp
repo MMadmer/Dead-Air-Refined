@@ -417,6 +417,12 @@ void forget_mapped_pages(const u8* data, const size_t size)
         VirtualUnlock(const_cast<u8*>(data) + at, std::min(step, size - at));
 }
 
+void forget_cached_file(pcstr path)
+{
+    // The system empties the cache of a file that is opened to be read past it.
+    const FileHandle file(CreateFileA(path, GENERIC_READ, SHARE_ALL, nullptr, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, nullptr));
+}
+
 bool flush_to_disk(pcstr path)
 {
     const FileHandle file(CreateFileA(path, GENERIC_WRITE, SHARE_ALL, nullptr, OPEN_EXISTING, 0, nullptr));

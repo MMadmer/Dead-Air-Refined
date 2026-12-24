@@ -180,12 +180,12 @@ TEST(files, nothing_is_read_ahead_while_the_names_change)
     std::atomic<int> met{0};
     const auto wish = [&met](ReadAhead::Batch&) { ++met; };
     for (int i = 0; i < 2000; ++i)
-        ReadAhead::add(wish);
+        ReadAhead::add({}, wish);
     int before;
     {
         const ReadAhead::Pause pause;
         before = met;
-        ReadAhead::add(wish);
+        ReadAhead::add({}, wish);
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
         CHECK(met == before);
     }
@@ -194,6 +194,55 @@ TEST(files, nothing_is_read_ahead_while_the_names_change)
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     const ReadAhead::Pause end;
     CHECK(met == before + 1);
+}
+
+TEST(files, a_pause_does_not_wait_for_all_that_is_met_together)
+{
+    constexpr int wishes = 64;
+    std::atomic<int> met{};
+    for (int i = 0; i < wishes; ++i)
+    {
+        ReadAhead::add({}, [&met](ReadAhead::Batch&) {
+            ++met;
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        });
+    }
+    while (!met)
+        std::this_thread::yield();
+    const ReadAhead::Pause pause;
+    CHECK(met < wishes / 2, "%d of %d", met.load(), wishes);
+}
+
+TEST(files, the_most_urgent_wish_is_met_first)
+{
+    std::atomic<bool> held{}, go{};
+    std::atomic<int> left{};
+    std::string met;
+    ReadAhead::add({}, [&](ReadAhead::Batch&) {
+        held = true;
+        while (!go)
+            std::this_thread::yield();
+    });
+    while (!held)
+        std::this_thread::yield();
+    const auto wish = [&](const char name, const ReadAhead::Rank& rank) {
+        ++left;
+        ReadAhead::add(rank, [&, name](ReadAhead::Batch&) {
+            met += name;
+            --left;
+        });
+    };
+    wish('d', {3, 1.f});
+    wish('e', {3, 1.f});
+    wish('c', {3, 2.f});
+    wish('b', {2, 0.f});
+    wish('a', {1, -5.f});
+    go = true;
+    const tests::Stopwatch watch;
+    while (left && watch.ms() < 10000.)
+        std::this_thread::yield();
+    const ReadAhead::Pause end;
+    CHECK(met == "abcde", "%s", met.c_str());
 }
 
 TEST(files, a_file_is_replaced_whole)
@@ -340,5 +389,88 @@ TEST(files, a_config_is_saved_over_the_one_of_before)
         config.w_string("section", "key", value);
         CHECK(config.save_as());
         CHECK(!xr_strcmp(CInifile(path.c_str()).r_string("section", "key"), value));
+    }
+}
+
+// What the wishes bring two loaders that take one file after another, as they do beside a game in play: once with nothing of
+// the files in the memory, and once with all of it there, where a wish is a second look-up and, of a loose file, a second
+// open.
+TEST(files_bench, read_ahead)
+{
+    constexpr size_t files = 400, size = 200 * 1024;
+    std::vector<Packed> data(files);
+    tests::Random random;
+    for (size_t i = 0; i < files; ++i)
+    {
+        data[i].name = std::format("{}.bin", i);
+        data[i].text.resize(size);
+        for (char& byte : data[i].text)
+            byte = char(random.below(256));
+    }
+
+    for (const bool archived : {true, false})
+    {
+        for (const bool wished : {false, true})
+        {
+            const Disk disk;
+            const std::string root = disk.root + "\\packs\\";
+            std::vector<std::string> names, stored;
+            if (archived)
+            {
+                stored.push_back(root + "all.xdb0");
+                write_archive(stored.back(), "packed\\", data);
+            }
+            for (const Packed& file : data)
+            {
+                names.push_back((archived ? disk.root + "\\packed\\" : root) + file.name);
+                if (archived)
+                    continue;
+                stored.push_back(names.back());
+                write_file(names.back(), file.text.data(), file.text.size());
+            }
+            for (const std::string& file : stored)
+            {
+                Platform::flush_to_disk(file.c_str());
+                Platform::forget_cached_file(file.c_str());
+            }
+            FS.append_path("$packs$", root.c_str(), nullptr, true);
+
+            const auto read = [&] {
+                const tests::Stopwatch watch;
+                if (wished)
+                    for (const std::string& name : names)
+                        ReadAhead::add({}, [&name](ReadAhead::Batch& batch) { batch.file(name.c_str()); });
+                std::atomic<size_t> next{};
+                std::atomic<u32> touched{};
+                {
+                    std::vector<std::jthread> loaders;
+                    for (int i = 0; i < 2; ++i)
+                    {
+                        loaders.emplace_back([&] {
+                            u32 sum{};
+                            for (size_t at; (at = next++) < names.size();)
+                            {
+                                IReader* const file = FS.r_open(names[at].c_str());
+                                if (!file)
+                                    continue;
+                                const u8* const bytes = static_cast<const u8*>(file->pointer());
+                                for (size_t byte = 0; byte < size_t(file->length()); byte += 4096)
+                                    sum += bytes[byte];
+                                FS.r_close(file);
+                            }
+                            touched += sum;
+                        });
+                    }
+                }
+                const double ms = watch.ms();
+                CHECK(touched);
+                // (The names go with this run.)
+                const ReadAhead::Pause rest;
+                return ms;
+            };
+            const double cold = read(), warm = read();
+            printf("    %zu files of %zu KB, %s, %s: %.1f ms from the disk, %.1f from the memory\n", files, size / 1024,
+                archived ? "in an archive" : "loose", wished ? "read ahead" : "read as they are opened", cold, warm);
+        }
     }
 }

@@ -355,6 +355,12 @@ void fetch_mapped_pages(const std::span<const Bytes> parts)
 // The first ones to go when memory is wanted. (Not MADV_DONTNEED: it empties what may lie at the addresses by now.)
 void forget_mapped_pages(const u8* data, const size_t size) { advise({data, size}, MADV_COLD); }
 
+void forget_cached_file(pcstr path)
+{
+    if (const FileHandle file(open(name_on_disk(path).c_str(), O_RDONLY | O_CLOEXEC)); file)
+        posix_fadvise(file, 0, 0, POSIX_FADV_DONTNEED);
+}
+
 bool flush_to_disk(pcstr path)
 {
     const FileHandle file(open(name_on_disk(path).c_str(), O_RDONLY | O_CLOEXEC));

@@ -120,6 +120,12 @@ Lane::Slot* Lane::slot_of(Ticket ticket)
     return &m_slots[ticket.place];
 }
 
+const Lane::Slot* Lane::queued(Ticket ticket)
+{
+    const Slot* const slot = slot_of(ticket);
+    return slot && slot->state == State::Queued ? slot : nullptr;
+}
+
 void Lane::enqueue(Heap& heap, u32 place, State state)
 {
     Slot& slot = m_slots[place];
@@ -255,6 +261,26 @@ bool Lane::pending(Ticket ticket) const
     const Guard guard(m_lock);
     const Slot* const slot = const_cast<Lane*>(this)->slot_of(ticket);
     return slot && !slot->dropped;
+}
+
+void Lane::read_ahead(Ticket ticket, ReadAhead::Wish wish)
+{
+    ReadAhead::Rank rank;
+    {
+        const Guard guard(m_lock);
+        const Slot* const slot = queued(ticket);
+        if (!slot)
+            return;
+        rank = {u32(slot->order.priority), slot->order.need};
+    }
+    ReadAhead::add(rank, [this, ticket, wish = std::move(wish)](ReadAhead::Batch& batch) {
+        {
+            const Guard guard(m_lock);
+            if (!queued(ticket))
+                return;
+        }
+        wish(batch);
+    });
 }
 
 template <typename Which>

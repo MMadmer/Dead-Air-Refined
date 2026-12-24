@@ -159,6 +159,10 @@ void fetch_mapped_pages(std::span<const Bytes> parts);
 // gigabyte that was read. Addresses nothing lies at any more are passed over.
 void forget_mapped_pages(const u8* data, size_t size);
 
+// Has the system's file cache let go of a file nobody has open or mapped, so that who reads it next waits for the disk: a
+// measurement of a cold start begins with it.
+void forget_cached_file(pcstr path);
+
 // Puts a written file on the disk and waits for it.
 bool flush_to_disk(pcstr path);
 // Asks for the same. A thread of its own waits for the disk, the caller does not.
