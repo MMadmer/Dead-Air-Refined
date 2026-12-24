@@ -56,8 +56,8 @@ public:
     const xr_vector<RoadPoint>& line() const { return m_line; }
     // The line ends at the goal; else there is a section after it.
     bool is_whole() const { return m_whole; }
-    // Those of the space it was found in.
-    u32 changes() const { return m_changes; }
+    // The changes of the space it was found with.
+    u32 since() const { return m_since; }
 
 private:
     enum class Stage : u8
@@ -98,7 +98,7 @@ private:
     Vehicle m_vehicle{};
     xr_vector<RoadObstacle> m_obstacles;
     Stage m_stage{};
-    u32 m_changes{};
+    u32 m_since{}; // the changes of the space the ground gone over was looked at with
     u32 m_looked{}; // at nodes and poses in this slice
 
     // the ends
@@ -136,6 +136,8 @@ private:
     xr_vector<RoadPoint> m_line;
     bool m_whole{};
 
+    // No more room than what stands on the road leaves at a place.
+    float room_beside_obstacles(const Fvector& place, float room) const;
     // Metres to what stops the vehicle from the middle of a node and from any place on it; nothing while that is not known.
     std::optional<float> room_of(u32 node);
     std::optional<float> room_at(u32 node, float x, float z);
@@ -151,6 +153,8 @@ private:
     bool around(u32 node, float needed, const Next& next);
 
     void start();
+    // The ground the way was looked for over is still what it was.
+    bool is_same() const;
     Outcome settle_ends();
     Outcome search_nodes();
     Outcome measure_section();

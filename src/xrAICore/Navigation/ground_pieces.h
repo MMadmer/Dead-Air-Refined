@@ -9,22 +9,20 @@
 #pragma once
 
 #include "xrAICore/Navigation/level_graph_mask.h"
-#include "xrCore/Threading/Lock.hpp"
-
-#include <atomic>
 
 class CLevelGraph;
 
 namespace LevelGraph
 {
-// A way over the pieces, as legs a search by nodes takes one after another: a leg stays in clusters that hold fewer nodes
-// than the search may see. The last node of a leg leads straight to the first one of the next.
+// A way over the pieces, as legs a search by nodes takes one after another: a leg stays in clusters a slice of the search
+// can see whole. The last node of a leg leads straight to the first one of the next.
 struct SLongWay
 {
     struct SLeg
     {
         u32 from, to;
         u32 first, end; // of its clusters
+        u32 nodes; // of them all
     };
     xr_vector<SLeg> legs;
     xr_vector<u32> clusters;
@@ -35,14 +33,10 @@ class CPieces
     static constexpr u32 ClusterCells = 32;
     static constexpr u16 Nowhere = u16(-1); // the piece of a node nobody can stand on
 
-    struct SCrossing
-    {
-        u32 from, to;
-        u16 piece; // of `from`
-    };
     struct SCluster
     {
         u32 nodes{}, pieces{};
+        u32 version{}; // of the pieces when it or one beside it was made
         bool changed{};
         xr_vector<SCrossing> crossings; // by the piece they lead from
     };
@@ -55,8 +49,7 @@ class CPieces
     xr_vector<u32> m_first; // the pieces of the clusters before this one; one more entry than there are clusters
     xr_vector<u32> m_islands; // of every piece: equal where neighbours lead from one to the other, whichever way
     xr_vector<u32> m_changed;
-    std::atomic<bool> m_stale{};
-    Lock m_lock;
+    u32 m_version{};
 
     template <typename F>
     void for_nodes(u32 cluster, const F& found) const;
@@ -70,11 +63,22 @@ class CPieces
     void join(u32 cluster);
     void count_islands();
 
+    // ---- What closed nodes make of a cluster ----
+
+    template <typename Open>
+    std::unique_ptr<const SClusterCut> cut(u32 cluster, const Open& open) const;
+    u32 place_in(const SClusterCut& cut, u32 vertex_id) const;
+    // Of a border: null where it closes nothing, and the level's own crossings where it is not near. The first who asks
+    // for a cluster cuts it, with the border's lock held.
+    void open_cuts(const CBorder& border) const;
+    const SClusterCut* cut_by(const CBorder& border, u32 cluster) const;
+    const xr_vector<SCrossing>& crossings_by(const CBorder& border, u32 cluster) const;
+
 public:
     void build(const CLevelGraph& graph);
-    // A link of the node is another one now. The main thread's, between the searches.
+    // A link of the node is another one now.
     void change(u32 vertex_id);
-    // Takes in what changed. Whoever searches does it first.
+    // Takes in what changed. The main thread's, after the changes and before the next search.
     void refresh();
 
     u32 cluster_count() const { return u32(m_clusters.size()); }

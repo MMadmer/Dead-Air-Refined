@@ -142,7 +142,7 @@ TEST(nav, restrictions_hold_as_their_shapes_say)
                 edge.insert(node);
         }
         std::vector<u32> border;
-        limits.border().for_each([&](u32 node) { border.push_back(node); });
+        limits.border().nodes().for_each([&](u32 node) { border.push_back(node); });
         CHECK(!wrong, "round %d: %u nodes", round, wrong);
         CHECK(inside && !edge.empty(), "round %d: %u nodes inside, %u on the edge", round, inside, u32(edge.size()));
         CHECK(std::set<u32>(border.begin(), border.end()) == edge && border.size() == edge.size(), "round %d: %u nodes of the border, not %u",

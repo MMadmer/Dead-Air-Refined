@@ -4,9 +4,57 @@
 
 #include "road_user.h"
 
+#include "entity_alive.h"
+
+#include "xrEngine/IGame_Persistent.h"
+
+#include <algorithm>
+#include <cmath>
+
 namespace
 {
 xr_vector<const CRoadUser*> road_users;
+xr_vector<ISpatial*> things_near;
+
+// A body from above is a rectangle along the side it is longest by, and that a row of balls.
+void add_balls_of(CPhysicsShellHolder& body, const float step, xr_vector<Nav::Traveller>& bodies)
+{
+    Fvector middle, half;
+    body.BoundingBox().get_CD(middle, half);
+    const Fmatrix& place = body.XFORM();
+    place.transform_tiny(middle);
+    const Fvector sides[3]{Fvector().mul(place.i, half.x), Fvector().mul(place.j, half.y), Fvector().mul(place.k, half.z)};
+
+    float half_height = 0.f, longest = EPS;
+    Fvector along{1.f, 0.f, 0.f};
+    for (const Fvector& side : sides)
+    {
+        half_height += _abs(side.y);
+        if (const float length = std::hypot(side.x, side.z); length > longest)
+        {
+            longest = length;
+            along.set(side.x / length, 0.f, side.z / length);
+        }
+    }
+    if (2.f * half_height < step)
+        return;
+    float half_length = 0.f, half_width = EPS;
+    for (const Fvector& side : sides)
+    {
+        half_length += _abs(side.x * along.x + side.z * along.z);
+        half_width += _abs(side.x * along.z - side.z * along.x);
+    }
+
+    constexpr u32 most = 8;
+    const u32 count = u32(std::clamp(std::ceil(half_length / half_width), 1.f, float(most)));
+    const float part = half_length / float(count);
+    Nav::Traveller ball{
+        .position = {middle.x, middle.y - half_height, middle.z}, .radius = std::max(half_width, part), .yields = false};
+    body.PHGetLinearVell(ball.velocity);
+    ball.position.mad(along, part - half_length);
+    for (u32 i = 0; i < count; ++i, ball.position.mad(along, 2.f * part))
+        bodies.push_back(ball);
+}
 } // namespace
 
 void CRoadUser::is_at(const std::span<const Nav::Traveller> body, const Fvector& up)
@@ -52,18 +100,20 @@ void CRoadUser::mind_others(
     }
 }
 
-void CRoadUser::others_around(const Fvector& place, const float distance, xr_vector<Nav::Traveller>& others) const
+void bodies_in(const Fbox& box, const CGameObject& self, const float step, xr_vector<Nav::Traveller>& bodies)
 {
-    others.clear();
-    for (const CRoadUser* user : road_users)
+    Fvector middle, half;
+    box.get_CD(middle, half);
+    bodies.clear();
+    things_near.clear();
+    g_pGamePersistent->SpatialSpace.q_box(things_near, STYPE_COLLIDEABLE, middle, half);
+    for (ISpatial* thing : things_near)
     {
-        if (user == this || user->m_up.y <= .5f)
+        auto* body = smart_cast<CPhysicsShellHolder*>(thing->dcast_GameObject());
+        if (!body || body == &self || body->getDestroy() || body->H_Parent() || !body->Visual())
             continue;
-        for (Nav::Traveller other : user->m_body)
-        {
-            other.position.mad(other.velocity, Device.fTimeGlobal - user->m_time);
-            if (other.position.distance_to(place) < distance + other.radius)
-                others.push_back(other);
-        }
+        if (const auto* creature = smart_cast<CEntityAlive*>(body); creature && creature->sitting())
+            continue;
+        add_balls_of(*body, step, bodies);
     }
 }

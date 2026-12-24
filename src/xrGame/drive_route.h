@@ -8,8 +8,8 @@
 #include "level_floor.h"
 #include "road_user.h"
 
+#include "xrNav/Pursuit.h"
 #include "xrNav/RoadPilot.h"
-#include "xrNav/Service.h"
 
 #include <optional>
 
@@ -26,13 +26,13 @@ public:
         Fvector ahead;
     };
 
-    // The restrictions are those of the driver, or null when it has none; they outlive the route.
-    CDriveRoute(const CRestrictedObject* restrictions, const Nav::Vehicle& vehicle);
+    // What is driven, and the restrictions of the driver, or null when it has none. Both outlive the route.
+    CDriveRoute(const CGameObject& body, const CRestrictedObject* restrictions, const Nav::Vehicle& vehicle);
 
-    // On its way from here on. Said again as long as it goes: the next section of the way is looked for as it comes near the
-    // end of the one it is on, and the whole of it anew when the goal has moved, the ground has changed, the vehicle is
-    // off its way or something stands on it. A direction there is asked for only when it matters.
-    void go(const CGameObject& object, const Place& place, const Fvector& goal, const std::optional<Fvector>& ahead_there);
+    // The driver is on its way from here on. Said again as long as it goes: the next section of the way is looked for as it
+    // comes near the end of the one it is on, and the whole of it anew when the goal has moved, the ground has changed, the
+    // vehicle is off its way or something stands on it. A direction there is asked for only when it matters.
+    void go(const CGameObject& driver, const Place& place, const Fvector& goal, const std::optional<Fvector>& ahead_there);
     void stop();
 
     // What is known of the way.
@@ -43,11 +43,12 @@ public:
     bool is_there() const { return m_is_there; }
 
     // What the driver does now, no faster than so: the speed along the vehicle, less than zero backwards, and where its
-    // wheel stands, as ControlIntent says it. It stands on the brake where no way is known and gives way to the others who
-    // drive or crawl. The primary thread's, once a frame.
+    // wheel stands, as ControlIntent says it. It stands on the brake where no way is known and before whoever is on its
+    // line. The primary thread's, once a frame.
     ControlIntent drive(const Place& place, float speed, float steer, float fastest);
 
 private:
+    const CGameObject& m_body;
     const CRestrictedObject* const m_restrictions;
     const Nav::Vehicle m_vehicle;
     const Nav::VehicleBalls m_balls;
@@ -55,17 +56,16 @@ private:
 
     // the question
     const Nav::RoadSpace* m_space{};
+    Nav::Pursuit m_pursuit;
     Place m_from{};
-    Fvector m_goal{};
     std::optional<Fvector> m_ahead_there;
-    std::optional<u32> m_asked_at;
     bool m_further{}; // it is the next section that is asked for
-    xr_vector<Nav::RoadObstacle> m_standing; // others who do not move
+    xr_vector<Nav::RoadObstacle> m_standing; // what is near and does not move
 
     // the answer
     xr_vector<Nav::RoadPoint> m_line;
     u32 m_point{}; // the last one it has passed
-    u32 m_changes{}; // of the ground the line was found over
+    u32 m_since{}; // the changes of the ground the line was found with
     float m_aside{}; // from the line
     bool m_whole{};
     bool m_ends_here{}; // the next section was not found
@@ -80,8 +80,10 @@ private:
     xr_vector<Nav::Traveller> m_others;
     std::optional<u32> m_waits_since; // for others to go
 
-    bool holds() const;
+    // The ground along the line is what it was, the vehicle is by it, and it leads on.
+    bool holds();
     bool waits_too_long() const;
+    void see_standing(const Fvector& place);
     float left_on_line() const;
     void appear(const Place& place, float speed);
     // How fast it may go along its line for the others.

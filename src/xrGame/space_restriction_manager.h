@@ -84,7 +84,7 @@ public:
     {
         for (const auto& [lists, combination] : m_combinations)
             if (const CRestrictionSnapshot* snapshot = combination.clients ? combination.snapshot() : nullptr)
-                draw(snapshot->border());
+                draw(snapshot->border().nodes());
     }
 #endif
 
@@ -94,7 +94,7 @@ private:
     xr_map<shared_str, std::unique_ptr<CSpaceRestrictionShape>> m_restrictors;
     RestrictorNames m_default_out;
     RestrictorNames m_default_in;
-    xr_map<std::pair<shared_str, shared_str>, Combination> m_combinations;
+    xr_map<std::pair<RestrictorNames, RestrictorNames>, Combination> m_combinations; // by the names in the order of their pointers
     xr_vector<Client*> m_clients;
     // Since the last settle().
     bool m_defaults_changed{};

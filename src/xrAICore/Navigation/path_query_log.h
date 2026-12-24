@@ -1,30 +1,41 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The searches for a path over the AI map as a game asked for them. While the log is on they are taken down with their
-// answers; saved, they are asked again of changed code, which has to answer the same (GrizzlyTests, nav_bench.replay).
+// The searches for a way over the ground of a level as a game asked for them. While the log is on they are taken down
+// whole, over all the slices of a long one, with their answers; saved, they are asked again of changed code, which has to
+// answer the same (GrizzlyTests, nav_bench.replay).
 #pragma once
 
-#include "xrAICore/Navigation/graph_engine_space.h"
+#include "xrNav/Space.h"
 
 #include <atomic>
-#include <type_traits>
 
 class CLevelGraph;
 
 namespace PathQueryLog
 {
+enum class Answer : u16
+{
+    Found,
+    Apart, // the pieces of the ground say that nothing leads there
+    NoWay, // everything that is to be reached was seen
+    NoPlan, // no way over the pieces with what is closed
+    GivenUp, // it might see no more nodes, or was led astray too often
+};
+
 // As it stands in the file.
 struct Query
 {
     u32 start, goal;
     u32 closed; // the hash of the nodes the search might not use, 0 when it might use all
-    u32 path; // the hash of the answer, 0 when there was none
-    u32 visited;
+    u32 path; // the hash of the way, 0 when there was none
+    u32 visited; // by all its parts
     u32 microseconds;
-    float range;
-    u16 visited_limit;
+    u16 visited_limit; // of a search at once, 0 of one for a whole way
     u16 links; // the kinds of links it went by
+    Answer answer;
+    u8 slices;
+    bool moved; // the creature had gone on or other nodes were closed before it ended: asked again, it is another one
 };
 static_assert(sizeof(Query) == 32);
 
@@ -32,7 +43,7 @@ static_assert(sizeof(Query) == 32);
 struct Header
 {
     static constexpr u32 Magic = 0x51504147; // GAPQ
-    static constexpr u32 Version = 1;
+    static constexpr u32 Version = 2;
 
     u32 magic, version;
     u32 vertex_count;
@@ -52,30 +63,32 @@ void start(pcstr level_name);
 void stop();
 
 u32 hash_of(const xr_vector<u32>& ids); // never 0
-// The path is null when there was none.
-void add(const CLevelGraph& graph, Query query, const xr_vector<u32>* path);
 
-// Runs a search, and takes it down when the log is on and it is one for a path over the AI map.
-template <typename Graph, typename Parameters, typename Storage, typename Run>
-bool watch(const Graph& graph, u32 start, u32 goal, const xr_vector<u32>* path, const Parameters& parameters, const Storage& storage, Run&& run)
+// A search as it is taken down. While the log is off it costs nothing.
+class Record
 {
-    using namespace GraphEngineSpace;
-    constexpr bool linked = std::is_same_v<Parameters, CLinkedPathParameters>;
-    if constexpr (std::is_same_v<Graph, CLevelGraph> && (linked || std::is_same_v<Parameters, CBaseParameters>))
+    Query m_query{};
+    bool m_on{};
+
+    // Returns when the slice begins.
+    u64 begin_slice(const CLevelGraph& graph, u32 from);
+    void end_slice(u64 begun);
+
+public:
+    // `visits` is what a search at once may see, 0 for one for a whole way.
+    void begin(const Nav::Query& query, u32 visits);
+    template <typename F>
+    Nav::Outcome slice(const CLevelGraph& graph, u32 from, const F& run)
     {
-        if (is_on() && path)
-        {
-            CTimer timer;
-            timer.Start();
-            const bool found = run();
-            Query query{start, goal, 0, 0, storage.get_visited_node_count(), u32(timer.GetElapsed_ns() / 1000), parameters.max_range,
-                u16(_min(parameters.max_visited_node_count, u32(u16(-1)))), 0};
-            if constexpr (linked)
-                query.links = u16(parameters.link_mask);
-            add(graph, query, found ? path : nullptr);
-            return found;
-        }
+        if (!m_on)
+            return run();
+        const u64 begun = begin_slice(graph, from);
+        const Nav::Outcome outcome = run();
+        end_slice(begun);
+        return outcome;
     }
-    return run();
-}
+    void saw(u32 nodes) { m_query.visited += nodes; }
+    // The path is null when there was none.
+    void end(const CLevelGraph& graph, Answer answer, const xr_vector<u32>* path);
+};
 } // namespace PathQueryLog

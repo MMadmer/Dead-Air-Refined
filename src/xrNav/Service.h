@@ -91,6 +91,7 @@ private:
     u32 enter(Agent& agent);
     void leave(u32 slot);
     bool ask(u32 slot, const void* key, u32 now);
+    void open(u32 slot, const void* key, Outcome so_far);
     void give_up(u32 slot);
 };
 
@@ -104,8 +105,13 @@ public:
 
     // False when it is not heard: it rests after its failures. `key` is the creature.
     bool ask(const void* key, u32 now) { return m_service.ask(m_slot, key, now); }
+    // The first slice was done past the service, on the game thread: the workers go on from there, whatever it failed at
+    // before.
+    void carry_on(const void* key) { m_service.open(m_slot, key, Outcome::More); }
     void give_up() { m_service.give_up(m_slot); }
     bool waits() const;
+    // Slices of the work are done and more are to come.
+    bool is_under_way() const;
     // The ticket of the last question.
     Ticket ticket() const { return {m_slot, m_service.m_slots[m_slot].generation}; }
 

@@ -70,16 +70,19 @@ Outline cut_to(const Outline& outline, const float x, const float z, const float
 {
     return cut(cut(cut(cut(outline, 0, x, 1.f), 0, x + side, -1.f), 2, z, 1.f), 2, z + side, -1.f);
 }
+
+std::array<s32, 2> road_tiles(const Fbox& level, const float cell)
+{
+    const float side = float(RoadSpace::Side) * cell;
+    return {s32((level.vMax.x - level.vMin.x + cell / 2.f) / side) + 1, s32((level.vMax.z - level.vMin.z + cell / 2.f) / side) + 1};
+}
 } // namespace
 
 RoadSpace::RoadSpace(const Fbox& level, const float cell, const u32 nodes, const RoadBody& body)
     : m_body(body), m_cell(cell), m_corner{level.vMin.x, level.vMin.z}, m_lowest(level.vMin.y - Below),
-      m_highest(level.vMax.y + body.height + Below), m_rooms(nodes, Unknown)
+      m_highest(level.vMax.y + body.height + Below), m_size(road_tiles(level, cell)), m_tiles(u32(m_size[0] * m_size[1]), AnyRoom),
+      m_rooms(nodes, Unknown)
 {
-    const float side = float(Side) * cell;
-    m_size[0] = s32((level.vMax.x - level.vMin.x + cell / 2.f) / side) + 1;
-    m_size[1] = s32((level.vMax.z - level.vMin.z + cell / 2.f) / side) + 1;
-    m_tiles = std::make_unique<Tile[]>(size_t(m_size[0]) * size_t(m_size[1]));
 }
 
 u32 RoadSpace::tile_at(const Fvector& place) const
@@ -88,27 +91,6 @@ u32 RoadSpace::tile_at(const Fvector& place) const
         return std::clamp(s32(std::floor((at / m_cell + .5f) / float(Side))), 0, count - 1);
     };
     return u32(along(place.z - m_corner.y, m_size[1]) * m_size[0] + along(place.x - m_corner.x, m_size[0]));
-}
-
-void RoadSpace::want(const Tile& tile) const
-{
-    if (!tile.being_made && !tile.wanted.exchange(true, std::memory_order_relaxed))
-        m_wanted.store(true, std::memory_order_relaxed);
-}
-
-void RoadSpace::take_wanted(xr_vector<u32>& tiles)
-{
-    tiles.clear();
-    if (!m_wanted.exchange(false, std::memory_order_relaxed))
-        return;
-    for (u32 i = 0; i < u32(m_size[0] * m_size[1]); ++i)
-    {
-        Tile& tile = m_tiles[i];
-        if (tile.being_made || !tile.wanted.exchange(false, std::memory_order_relaxed))
-            continue;
-        tile.being_made = true;
-        tiles.push_back(i);
-    }
 }
 
 Fbox RoadSpace::box_of(const u32 tile) const
@@ -120,37 +102,36 @@ Fbox RoadSpace::box_of(const u32 tile) const
     return Fbox().set(x - around, m_lowest, z - around, x + side + around, m_highest, z + side + around);
 }
 
-void RoadSpace::adopt(const u32 index, const Rooms& rooms)
+void RoadSpace::adopt(const u32 tile, const Rooms& rooms)
 {
-    Tile& tile = m_tiles[index];
-    if (tile.known)
-        ++m_changes;
-    else
-        ++m_known;
     for (const auto& [node, room] : rooms)
         m_rooms[node] = room;
-    tile.known = true;
-    tile.being_made = false;
-    // It has changed while it was being made.
-    if (tile.wanted.load(std::memory_order_relaxed))
-        m_wanted.store(true, std::memory_order_relaxed);
+    m_tiles.adopt(tile, {}, 0);
+}
+
+template <typename Visit>
+bool RoadSpace::all_in(const Fbox2& box, const Visit& visit) const
+{
+    const u32 low = tile_at({box.min.x, 0.f, box.min.y}), high = tile_at({box.max.x, 0.f, box.max.y});
+    const u32 row = u32(m_size[0]);
+    for (u32 z = low / row; z <= high / row; ++z)
+        for (u32 x = low % row; x <= high % row; ++x)
+            if (!visit(z * row + x))
+                return false;
+    return true;
+}
+
+bool RoadSpace::is_same(const Fbox2& box, const u32 since) const
+{
+    return all_in(box, [&](const u32 tile) { return m_tiles.is_same(tile, since); });
 }
 
 void RoadSpace::changed(const Fbox2& box)
 {
-    const float around = Widest + m_cell;
-    const u32 low = tile_at({box.min.x - around, 0.f, box.min.y - around});
-    const u32 high = tile_at({box.max.x + around, 0.f, box.max.y + around});
-    const u32 row = u32(m_size[0]);
-    for (u32 z = low / row; z <= high / row; ++z)
-        for (u32 x = low % row; x <= high % row; ++x)
-        {
-            const Tile& tile = m_tiles[z * row + x];
-            if (!tile.known && !tile.being_made)
-                continue;
-            tile.wanted.store(true, std::memory_order_relaxed);
-            m_wanted.store(true, std::memory_order_relaxed);
-        }
+    all_in(Fbox2(box).grow(Widest + m_cell), [&](const u32 tile) {
+        m_tiles.changed(tile);
+        return true;
+    });
 }
 
 RoadSpace::Rooms RoadSpace::make(

@@ -24,11 +24,11 @@ struct BoxedAir
     std::vector<AirTriangle> faces;
     std::unique_ptr<AirSpace> space;
 
-    BoxedAir(const Fvector& low, const Fvector& high, const Nav::AirBody& body)
+    BoxedAir(const Fvector& low, const Fvector& high, const Nav::AirBody& body, const size_t room = Nav::AnyRoom)
     {
         Fbox level;
         level.set(low, high);
-        space = std::make_unique<AirSpace>(level, body);
+        space = std::make_unique<AirSpace>(level, body, room);
         box({low.x, low.y, low.z}, {high.x, 0.f, high.z}); // the ground
     }
 
@@ -354,6 +354,29 @@ TEST(nav_air, changed_ground_is_looked_at_again)
     CHECK(air.space->changes() > 0 && air.space->known() == known);
     CHECK(air.space->look(from, to) == Sight::Blocked);
     CHECK(!air.make());
+    CHECK(!air.space->is_same(changed, 0));
+    changed.set(from, Fvector{-20.f, 8.f, 13.5f});
+    CHECK(air.space->is_same(changed, 0), "who flies elsewhere hears nothing of it");
+}
+
+TEST(nav_air, what_nobody_flies_through_goes)
+{
+    BoxedAir roomy(Low, High, Bird), air(Low, High, Bird, 1);
+    for (BoxedAir* level : {&roomy, &air})
+        put_wall(*level, false);
+    const Fvector from{-60.f, 7.f, -10.f}, to{60.f, 7.f, 20.f};
+    xr_vector<Nav::PathPoint> line, there;
+    // A way needs more than there is room for: it is found all the same.
+    CHECK(roomy.find(from, to, line) == Outcome::Found && roomy.is_clear(line));
+    CHECK(air.find(from, to, there) == Outcome::Found && roomy.is_clear(there));
+    const u32 known = roomy.space->known();
+    for (const float z : {-70.f, 8.f, 70.f})
+        for (u32 i = 0; i < 2; ++i)
+        {
+            air.make();
+            air.look({-70.f, 60.f, z}, {-60.f, 60.f, z});
+        }
+    CHECK(air.space->known() < 4 && air.space->known() < known, "%u of %u", air.space->known(), known);
 }
 
 TEST(nav_air, a_body_keeps_to_its_line)

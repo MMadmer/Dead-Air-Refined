@@ -386,25 +386,32 @@ a space of its own finds its way by itself in `move()`.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 
-- `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by, how many nodes it may
-  see - with the nodes of the way. The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph;
-  another space with nodes is another class, and what asks does not change. The air and the surfaces are made as somebody
-  goes there and are asked otherwise (below).
-- **There is a way over the ground exactly when nodes lead there**, however far. A way is searched node by node; past the
-  nodes one search may see (`Nav::Query::AllowedVisits`) it is planned over the level's pieces (`LevelGraph::CPieces`): the
-  nodes of a cluster of 32 x 32 cells that reach each other inside of it, with the crossings between them. The plan is cut
-  into legs of clusters a search does see whole, and each is searched node by node. What is closed to the one who asks,
-  the links it goes by and steps that lead one way count in the plan as they do in a search. A goal on another island than
-  the start is refused without a search. The pieces are made as the level loads; where links change, the clusters there
-  are made anew before the next search.
+- `Nav::Space` answers a `Nav::Query` - from a node to a node, the kinds of links it may go by - with the nodes of the way.
+  The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph; another space with nodes is another
+  class, and what asks does not change. The air and the surfaces are made as somebody goes there and are asked otherwise
+  (below).
+- **No frame waits for a long way.** A creature's way is a `Nav::Search`: it sees `Nav::Search::Slice` nodes in a frame, about
+  two milliseconds of a worker, and goes on in the next one. Meanwhile the creature walks on by what it has, and the way it
+  gets begins where it has come to. Only who needs a short answer at once asks the space itself and says how many nodes that
+  may take.
+- **There is a way over the ground exactly when nodes lead there**, however far. The first slice looks node by node, and most
+  ways end there. A farther goal is planned for over the level's pieces (`LevelGraph::CPieces`): the nodes of a cluster of
+  32 x 32 cells that reach each other inside of it, with the crossings between them. The plan is cut into legs of clusters a
+  slice does see whole, and each is searched node by node, from the last one to the first (`CGroundSearch`). What is closed
+  to the one who asks, the links it goes by and steps that lead one way count in the plan as they do in a search. A goal on
+  another island than the start is refused without a search. The pieces are made as the level loads; where links change, the
+  game thread makes the clusters there anew with the change itself (`CLevelGraph::refresh_pieces`), so no search waits for it.
+- What closed nodes make of a cluster is found once for those that are closed to one search after another - the border of
+  what a creature minds (`LevelGraph::CBorder`) - and anew for each plan only where nodes are closed to that search alone, such
+  as an obstacle's.
 - `Nav::Profile` is what a creature is to the ways: its space and the kinds of links it goes by (`nav_links` of its
   section; none unless it says so).
 - `Nav::Service` holds the questions (`GameFrame::paths`). A creature has one `Nav::Agent` for each thing it asks for: it
   asks on the game thread and gets a ticket, `solve` runs on a worker beside the picture - in slices over several frames
   when it is long -, and `answer` comes on the game thread in the phase End, in the order of asking. So nothing a
   creature goes by changes while somebody reads it, nobody waits, and a question asked anew or given up is answered to
-  nobody. An agent's `Patience` says how long who found no way is not heard. What must have its way in this very call
-  solves it itself and tells the service how it ended.
+  nobody. An agent's `Patience` says how long who found no way is not heard. What must have its way in this very call does
+  the first part of the work itself: a short way is there, a long one is gone on with by the workers (`Agent::carry_on`).
 - A path is `Nav::PathPoint`s: a place, its node, the speed's index, the up of a body there and how it is come to: on foot,
   over a surface, by letting go. `Nav::advance` goes along it by a distance, `Nav::ahead` looks where a distance leads,
   `Nav::target_of` makes the `MotionTarget` of a step, `Nav::up_at` says how a body leans between two points.
@@ -413,13 +420,14 @@ a space of its own finds its way by itself in `move()`.
 - `Nav::Crossing` is a body's place on a link by the time since it began. The line of a way ends where a link begins; the
   body is led over it and asks for the line past it (`CMovementManager::begin_crossing`).
 - What the restrictors a creature minds come to is a `CRestrictionSnapshot`: the places and the nodes it may be at, the nodes
-  its ways may not go over, the nearest place it may be at. It is made whole once and does not change, so once it is made
-  workers ask it without a lock; whoever asks before that makes it, and whoever asks while it is made waits for it.
-  Creatures that mind the same restrictors share one. The game thread puts another in its place, while no worker asks: a
-  creature's own list as it changes, and what everybody minds once a frame, in Pose - however many restrictors came or went,
-  the lists are put together once and the background is given what they come to (`CSpaceRestrictionManager::settle`). As a
-  level is left nothing is put together any more. While one of a list is not on the level, the list holds nobody. In a
-  profile it is `restrictors: made` and `restrictors: waited for`.
+  its ways may not go over, the nearest place it may be at. It is made once and does not change, so once it is made
+  workers ask it without a lock; whoever asks before that makes it, and whoever asks while it is made waits for it. The same
+  goes for the two things a snapshot finds out for the first who needs them: which nodes of the border lie beside open ones,
+  and what the border makes of a cluster of the ground. Creatures that mind the same restrictors share one. The game thread
+  puts another in its place, while no worker asks: a creature's own list as it changes, and what everybody minds once a
+  frame, in Pose - however many restrictors came or went, the lists are put together once and the background is given what
+  they come to (`CSpaceRestrictionManager::settle`). As a level is left nothing is put together any more. While one of a
+  list is not on the level, the list holds nobody. In a profile it is `restrictors: made` and `restrictors: waited for`.
 - The nodes of a restrictor - those it touches, those it holds whole, those its edge goes through - are sets of bits
   (`LevelGraph::CNodeSet`), read off its `Volume` once for all who mind it. Whether a node is open is a bit or two, and the
   border of a way is closed and opened in the mask of a worker (`LevelGraph::CNodeMask`) by words of 64 nodes.
@@ -434,11 +442,8 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
 
 - A voxel is 1 m, half of that on a level under 300 m, and larger for a large body, never more than its radius or half its
   height. What lies below the lowest solid voxel is solid; round the level and over it the air is free.
-- A column is made when somebody first looks there: `LevelAir` (`src/xrGame/level_air.*`) takes what was asked for at the end
-  of the frame to the loaders' lane, where the level's collision is read, and adopts it on the game thread. A level nobody
-  flies over costs nothing, and nothing is kept on the disk. What a body flies through is what lets one through, water
-  and the walls of the player alone excepted. Where the ground changes, the columns there are made anew; until then they
-  are what they were.
+- `LevelAir` (`src/xrGame/level_air.*`) has the columns made out of the level's collision. What a body flies through is what
+  lets one through, water and the walls of the player alone excepted.
 - `Nav::AirSearch` finds a way from cube to cube by the straightest line the air allows (Lazy Theta*), draws it tight and
   rounds it for the body's turn. It works in slices and waits for the air it does not know. An end without room for the
   body - a place on the ground - is reached from the nearest place that has it.
@@ -467,8 +472,7 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
   in the 26 cells around it to which the ball gets without losing the surface: straight - over even ground, a gap narrower
   than half the body, through the corner of a room - or over a bend: round the edge of a wall or a roof, round a sheet
   without thickness, onto a step. It also knows what is under it, no deeper than 6 m, for who lets go.
-- They are kept in tiles of 32 cells a side (`Nav::SurfaceTile`), made when somebody first looks there. Those nobody has
-  looked at for the longest go when they outgrow their room. Two tiles come to the same on both sides of their border.
+- They are kept in tiles of 32 cells a side (`Nav::SurfaceTile`). Two tiles come to the same on both sides of their border.
 - The ground stays the level's graph. `Nav::SurfaceFloor` is that graph to a crawler: a surfel that stands on a node of it is
   where one leaves the ground or comes back to it, and over the ground itself nobody goes from surfel to surfel.
 - `Nav::SurfaceSearch` finds a way over both by what a creature likes (`Nav::SurfaceTaste`: what a metre of wall or of
@@ -476,9 +480,8 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
   not, or the creature climbs by choice, the surfaces along the ground are looked at too. A place above the ground belongs to
   the node under it, and one the creature may not be at closes what is over it. The line is straight wherever an even
   surface is whole around it, and the body leans over an edge.
-- `LevelSurfaces` (`src/xrGame/level_surfaces.*`) keeps a space for each size of body and has its tiles made on the loaders'
-  lane, like the columns of the air. What a body goes through is no surface, water among it; where the ground changes, the
-  tiles there are made anew.
+- `LevelSurfaces` (`src/xrGame/level_surfaces.*`) keeps a space for each size of body. What a body goes through is no
+  surface, water among it.
 
 `CSurfaceRoute` puts these together for what climbs: it is told where the creature is and where it goes, asks as the others
 do, under the creature's restrictions, and answers with the `MotionTarget` of a step. What holds a body on a wall is the
@@ -489,9 +492,9 @@ the distance to the nearest thing that stops a body of one height, a byte a node
 wall, what hangs lower than its top, a step higher than its wheels take, ground too steep for it and the graph's own edge.
 A narrow vehicle and a wide one ask the same space for the room they need.
 
-- It is kept in tiles of 32 nodes a side, made when somebody first looks there, out of the nodes and the collision.
-  `LevelRoads` (`src/xrGame/level_roads.*`) keeps a space for each height of body, and has the tiles made anew where the
-  graph changes. Storeys are apart: room is measured from node to node as they are linked.
+- It is kept in tiles of 32 nodes a side, made out of the nodes and the collision. `LevelRoads`
+  (`src/xrGame/level_roads.*`) keeps a space for each height of body. Storeys are apart: room is measured from node to node
+  as they are linked.
 - `Nav::Vehicle` is what the search and the driver know of a vehicle: its size, its axles, its tightest arc, how fast its
   wheels turn, how it gains and loses speed. Its place is the middle of its rear axle, which never goes sideways.
 - `Nav::RoadSearch` looks for a way in two parts. The first goes over the nodes with room for the width, to the goal however
@@ -507,13 +510,29 @@ A narrow vehicle and a wide one ask the same space for the room they need.
 under the driver's restrictions, has the next section found before the last one ends, and answers with the `ControlIntent` of
 a frame. Nothing of it is saved, and it knows no class of vehicle.
 
+**The air, the surfaces and the roads are kept one way.** A level nobody asks about costs nothing, and nothing of them is
+kept on the disk.
+
+- `Nav::TileStore` holds what is known of a level in tiles. One is made when somebody first looks there, and made anew where
+  the level changes; until then it is what it was. Every tile knows when it became another: a search and a line remember what
+  they were found with and ask the tiles they go by, so a change stops only those whose way lies there. The tiles nobody
+  has looked at for the longest go when they outgrow their room, 24 MB for the air or the surfaces of one body; those a
+  question looked at in the last round stay whatever they take. The roads are a byte a node and all stay.
+- `CLevelTiles` (`src/xrGame/level_tiles.h`) is their owner in the game. At the end of the frame it hands what was asked for,
+  the longest waiting first and no more than some tiles in a frame, to the loaders' lane, where the level's collision is
+  read, and it adopts them on the game thread. The nodes of a road's tile are read on the game thread, where digging changes
+  them.
+- `Nav::Pursuit` says when a way is looked for again: at once for another place, now and then for one that moves a little or
+  a way that is good no longer, and not while the last question is being worked at.
+
 **Those who meet pass each other** by `Nav::Avoidance` (ORCA): the velocity nearest to the wanted one that keeps clear of the
 others for some seconds, each side giving way by half. Flyers look for it in space, who is on a surface along the surface.
 It is the same for everybody, needs no word between them, and where they stand in each other's way alike they go round by the
 right. What stands still is no part of it: whoever asks looks along the velocity it was given and holds it back that way.
-Crawlers and vehicles know of each other by `CRoadUser`, flyers by `LevelAir::flights`. A vehicle cannot step aside: who
-crawls goes round it, and its driver brakes for whoever is on its line and plans a way round one who stays there. People and beasts on foot mind each
-other by rules of their own (`moving_objects.h`), which are not these.
+Crawlers know of each other and of the vehicles by `CRoadUser`, flyers by `LevelAir::flights`. A vehicle cannot step aside:
+who crawls goes round it, and its driver brakes for every body that is on its line or comes onto it - people, beasts, other
+vehicles, what stands or lies about and is higher than a step (`bodies_in`) - and plans a way round what stays there. People
+and beasts on foot mind each other by rules of their own (`moving_objects.h`), which are not these.
 
 **A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
 to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`src/xrGame/seats`). The

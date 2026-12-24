@@ -21,60 +21,68 @@ constexpr float SameGoal = 1.f; // metres
 constexpr float OffLine = 1.f;
 constexpr float NextSectionAt = 25.f; // from the end of the line
 constexpr float SeesStanding = 80.f;
+constexpr float SeesOver = 6.f; // and under the place it is at
 constexpr float StandsStill = .2f; // metres a second
+// The search looks at each of them wherever it looks for room.
+constexpr size_t MostStanding = 48;
 } // namespace
 
-CDriveRoute::CDriveRoute(const CRestrictedObject* restrictions, const Nav::Vehicle& vehicle)
-    : Agent(GameFrame::paths, NoRoadRests), m_restrictions(restrictions), m_vehicle(vehicle), m_balls(balls_of(vehicle))
+CDriveRoute::CDriveRoute(const CGameObject& body, const CRestrictedObject* restrictions, const Nav::Vehicle& vehicle)
+    : Agent(GameFrame::paths, NoRoadRests), m_body(body), m_restrictions(restrictions), m_vehicle(vehicle),
+      m_balls(balls_of(vehicle)), m_pursuit(LookAgainForRoad)
 {
 }
 
 void CDriveRoute::go(
-    const CGameObject& object, const Place& place, const Fvector& goal, const std::optional<Fvector>& ahead_there)
+    const CGameObject& driver, const Place& place, const Fvector& goal, const std::optional<Fvector>& ahead_there)
 {
+    using enum Nav::Pursuit::Look;
     const u32 now = Device.dwTimeGlobal;
-    const float moved = m_goal.distance_to(goal);
-    bool further = false;
-    // A goal that goes on, as one that is followed does, is still reached by the way to where it was: a search for it is let
-    // finish, or none ever would.
-    if (!m_asked_at || moved > std::max(SameGoal, place.position.distance_to(goal) / 4.f))
-        forget_failures();
-    else if (waits())
-        return;
-    else if (moved <= SameGoal && holds() && !waits_too_long())
-    {
-        if (m_whole || left_on_line() > NextSectionAt)
-            return;
-        further = true;
-    }
-    else if (now - *m_asked_at < LookAgainForRoad)
+    const Nav::Pursuit::Look look = m_pursuit.look(
+        *this, place.position, goal, SameGoal, now, [this] { return holds() && !waits_too_long(); });
+    const bool further = look == Holds && !m_whole && left_on_line() <= NextSectionAt;
+    if (look == Waits || (look == Holds && !further))
         return;
 
     m_space = &LevelRoads::of(m_vehicle.body);
-    m_asked_at = now;
     m_further = further;
     if (further)
+    {
+        m_pursuit.asks(m_pursuit.goal(), now);
         m_from.position = m_line.back().place();
+    }
     else
     {
+        m_pursuit.asks(goal, now);
         m_from = place;
-        m_goal = goal;
         m_ahead_there = ahead_there;
         m_is_there = false;
         m_waits_since.reset();
-        m_standing.clear();
-        m_among_others.others_around(place.position, SeesStanding, m_others);
-        for (const Nav::Traveller& other : m_others)
-            if (other.velocity.square_magnitude() < _sqr(StandsStill))
-                m_standing.push_back({other.position, other.radius});
+        see_standing(place.position);
     }
-    ask(&object, now);
+    ask(&driver, now);
+}
+
+void CDriveRoute::see_standing(const Fvector& place)
+{
+    Fbox around;
+    around.set(place, place);
+    bodies_in(around.grow({SeesStanding, SeesOver, SeesStanding}), m_body, m_vehicle.body.step, m_others);
+    m_standing.clear();
+    for (const Nav::Traveller& other : m_others)
+        if (other.velocity.square_magnitude() < _sqr(StandsStill))
+            m_standing.push_back({other.position, other.radius});
+    if (m_standing.size() <= MostStanding)
+        return;
+    std::ranges::nth_element(m_standing, m_standing.begin() + MostStanding, {},
+        [&](const Nav::RoadObstacle& standing) { return standing.place.distance_to_sqr(place); });
+    m_standing.resize(MostStanding);
 }
 
 void CDriveRoute::stop()
 {
     give_up();
-    m_asked_at.reset();
+    m_pursuit.ends();
     m_line.clear();
     m_point = 0;
     m_aside = 0.f;
@@ -83,11 +91,19 @@ void CDriveRoute::stop()
     m_waits_since.reset();
 }
 
-// The ground is the one the line was found over, the vehicle is by it, and it leads on.
-bool CDriveRoute::holds() const
+bool CDriveRoute::holds()
 {
-    return !m_line.empty() && !m_ends_here && m_changes == m_space->changes() && std::abs(m_aside) < OffLine &&
-        (m_whole || size_t(m_point) + 1 < m_line.size());
+    const auto are_same = [this] {
+        for (size_t i = m_point; i < m_line.size(); ++i)
+        {
+            const Fvector2 place{m_line[i].pose.x, m_line[i].pose.z};
+            if (!m_space->is_same(Fbox2().set(place, place).grow(m_vehicle.length), m_since))
+                return false;
+        }
+        return true;
+    };
+    return !m_line.empty() && !m_ends_here && std::abs(m_aside) < OffLine && (m_whole || size_t(m_point) + 1 < m_line.size()) &&
+        Nav::still_holds(m_space->changes(), m_since, are_same);
 }
 
 bool CDriveRoute::waits_too_long() const { return m_waits_since && Device.dwTimeGlobal - *m_waits_since > WaitsForOthers; }
@@ -113,10 +129,25 @@ float CDriveRoute::pace_among_others(const Place& place, const float pace)
 {
     constexpr float looks_ahead = 3.f, gap = .3f; // seconds, metres
     constexpr float least = 6.f; // metres it looks along its line at least
+    if (m_line.empty())
+        return pace;
     const float brakes = 2.f * m_vehicle.slows_down;
     const float sees = std::max(pace * looks_ahead, least);
-    m_among_others.others_around(place.position, sees * 2.f + m_vehicle.length, m_others);
-    if (m_others.empty() || m_line.empty())
+    Fbox line;
+    line.set(place.position, place.position);
+    float seen = 0.f;
+    for (size_t i = size_t(m_point) + 1; i < m_line.size() && seen < sees; ++i)
+    {
+        line.modify(m_line[i].place());
+        seen += m_line[i].pose.distance_to(m_line[i - 1].pose);
+    }
+    line.grow(m_vehicle.length);
+    bodies_in(Fbox(line).grow(sees), m_body, m_vehicle.body.step, m_others);
+    // Those who do not come to the line meanwhile.
+    std::erase_if(m_others, [&](const Nav::Traveller& other) {
+        return !Fbox(line).grow(other.radius + other.velocity.magnitude() * looks_ahead).contains(other.position);
+    });
+    if (m_others.empty())
         return pace;
 
     // Whether it would come nearer to one of them than it is now, when both go on, and touch it.
@@ -175,14 +206,14 @@ Nav::Outcome CDriveRoute::solve(const bool begins)
     if (begins && m_further)
         m_search.go_further();
     else if (begins)
-        m_search.begin(*m_space, m_floor, m_vehicle, m_from.position, Nav::heading_of(m_from.ahead), m_goal,
+        m_search.begin(*m_space, m_floor, m_vehicle, m_from.position, Nav::heading_of(m_from.ahead), m_pursuit.goal(),
             m_ahead_there ? std::optional(Nav::heading_of(*m_ahead_there)) : std::nullopt, m_standing);
 
     // The border is this worker's, and the next slice may be another one's.
     const u32 from = m_restrictions ? m_floor.node_under(m_from.position) : Nav::Floor::None;
     if (from == Nav::Floor::None)
         return m_search.go_on();
-    const u32 to = m_floor.node_under(m_goal);
+    const u32 to = m_floor.node_under(m_pursuit.goal());
     m_restrictions->add_border(from, to != Nav::Floor::None ? to : from);
     const Nav::Outcome outcome = m_search.go_on();
     m_restrictions->remove_border();
@@ -203,7 +234,7 @@ void CDriveRoute::answer(const Nav::Outcome outcome)
     m_whole = found && m_search.is_whole();
     // When the ground has changed since, what was found before is of the old one: the way holds no longer.
     if (!m_further)
-        m_changes = m_search.changes();
+        m_since = m_search.since();
     if (!found)
         return;
     // A section begins with the point the one before it ends at.

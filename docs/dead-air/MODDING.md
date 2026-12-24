@@ -939,7 +939,9 @@ k = 1
   does.
 - The game's own overlays (`dead_air_x64_ai.ltx`, `dead_air_x64_pda3d_items.ltx`,
   `dead_air_x64_animations.ltx`) are in before the module stage: a module patches and inherits
-  their sections like any other of the game's.
+  their sections like any other of the game's. So are the keys the game sets on its own sections
+  (`dead_air_x64_aim_zoom.ltx`, `dead_air_x64_lamps.ltx`): a `#file` naming either is a patch of
+  those sections.
 
 A game that does this states `config-file-patches` in its version resources' `EngineAbilities`;
 an older one reads every `#file` line as a line it ignores and applies what follows to the system

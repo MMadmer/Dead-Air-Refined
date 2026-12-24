@@ -7,6 +7,7 @@
 #include "space_restriction_shape.h"
 #include "space_restrictor.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace
@@ -192,11 +193,10 @@ CSpaceRestrictionManager::Combination* CSpaceRestrictionManager::combination(Res
 {
     if (out.empty() && in.empty())
         return nullptr;
-    const auto by_text = [](const shared_str& a, const shared_str& b) { return xr_strcmp(a, b) < 0; };
-    std::sort(out.begin(), out.end(), by_text);
-    std::sort(in.begin(), in.end(), by_text);
-    const std::pair lists{_ListToSequence(out), _ListToSequence(in)};
-    return &m_combinations.try_emplace(lists, *this, lists.first, lists.second).first->second;
+    std::sort(out.begin(), out.end());
+    std::sort(in.begin(), in.end());
+    const std::pair names{std::move(out), std::move(in)};
+    return &m_combinations.try_emplace(names, *this, names.first, names.second).first->second;
 }
 
 void CSpaceRestrictionManager::release(Combination* combination)

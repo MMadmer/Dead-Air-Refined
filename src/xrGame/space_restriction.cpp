@@ -9,13 +9,20 @@
 #include "xrCore/Prof.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
+#include <algorithm>
 #include <utility>
 
-CSpaceRestriction::CSpaceRestriction(const CSpaceRestrictionManager& manager, const shared_str& out, const shared_str& in)
-    : m_manager(manager), m_out_restrictions(out), m_in_restrictions(in)
+static xr_vector<shared_str> in_order(xr_vector<shared_str> names)
 {
-    _SequenceToList(m_out, out.c_str());
-    _SequenceToList(m_in, in.c_str());
+    std::ranges::sort(names, [](const shared_str& a, const shared_str& b) { return xr_strcmp(a, b) < 0; });
+    return names;
+}
+
+CSpaceRestriction::CSpaceRestriction(
+    const CSpaceRestrictionManager& manager, xr_vector<shared_str> out, xr_vector<shared_str> in)
+    : m_manager(manager), m_out(in_order(std::move(out))), m_in(in_order(std::move(in))), m_out_restrictions(_ListToSequence(m_out)),
+      m_in_restrictions(_ListToSequence(m_in))
+{
     meet();
 }
 
