@@ -76,6 +76,11 @@ bool CAI_Stalker::bfAssignWatch(CScriptEntityAction* tpEntityAction)
     {
     case CScriptWatchAction::eGoalTypeObject:
     {
+        if (l_tWatchAction.m_tpObjectToWatch.lost())
+        {
+            l_tWatchAction.m_bCompleted = true;
+            return (false);
+        }
         if (!xr_strlen(l_tWatchAction.m_bone_to_watch))
             l_tWatchAction.m_tpObjectToWatch->Center(l_tWatchAction.m_tWatchVector);
         else
@@ -123,7 +128,7 @@ bool CAI_Stalker::bfAssignWatch(CScriptEntityAction* tpEntityAction)
 bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
 {
     CScriptObjectAction& l_tObjectAction = tpEntityAction->m_tObjectAction;
-    CInventoryItem* l_tpInventoryItem = smart_cast<CInventoryItem*>(l_tObjectAction.m_tpObject);
+    CInventoryItem* l_tpInventoryItem = smart_cast<CInventoryItem*>(l_tObjectAction.m_tpObject.get());
 
     if (!inherited::bfAssignObject(tpEntityAction) || !l_tObjectAction.m_tpObject || !l_tpInventoryItem)
     {
@@ -218,7 +223,7 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
     }
     case eObjectActionActivate:
     {
-        CTorch* torch = smart_cast<CTorch*>(l_tObjectAction.m_tpObject);
+        CTorch* torch = smart_cast<CTorch*>(l_tObjectAction.m_tpObject.get());
         if (torch)
         {
             torch->Switch(true);
@@ -231,7 +236,7 @@ bool CAI_Stalker::bfAssignObject(CScriptEntityAction* tpEntityAction)
     }
     case eObjectActionDeactivate:
     {
-        CTorch* torch = smart_cast<CTorch*>(l_tObjectAction.m_tpObject);
+        CTorch* torch = smart_cast<CTorch*>(l_tObjectAction.m_tpObject.get());
         if (torch)
         {
             torch->Switch(false);

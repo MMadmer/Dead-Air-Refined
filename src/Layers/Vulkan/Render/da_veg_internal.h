@@ -450,9 +450,8 @@ u32 lights_offered();
 u32 lights_near();
 u32 stale_passes();
 // A mesh draw: the shader's element and the vegetation's constants and buffers of pass `pass` (the instance records, the
-// tables, the bushes' axes and bends); mesh_end unbinds them and the meshes' own slots 7 .. 9.
+// tables, the bushes' axes and bends); the meshes' own buffers go to slots 7 .. 10.
 void mesh_begin(CBackend& cmd, const ref_shader& shader, u32 pass, const Fvector& sun, float texel);
-void mesh_end(CBackend& cmd);
 // The SpeedTree models' shaders (r3\da_tree_mesh_*.vs over the vegetation's pixel shaders; the far levels' foliage
 // without its flutter) and the view's cut (r3\da_tree_mesh_cut.cs, none without it); false: a draw's is missing.
 struct MeshShaders

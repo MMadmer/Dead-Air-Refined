@@ -32,18 +32,6 @@ CTexture* picture_of(const SPass& pass)
 }
 } // namespace
 
-const shared_str& ui_rect_name()
-{
-    static const shared_str name("xms_ui_rect");
-    return name;
-}
-
-const shared_str& ui_uv_name()
-{
-    static const shared_str name("xms_ui_uv");
-    return name;
-}
-
 void dxUIShader::Set(const ref_shader& shader)
 {
     m_shader = shader;
@@ -54,7 +42,7 @@ void dxUIShader::Set(const ref_shader& shader)
     const SPass& pass = *m_shader->E[0]->passes[0];
     m_picture = picture_of(pass);
     m_in_place = keeps_corners(pass);
-    m_windowed = pass.constants && (pass.constants->get(ui_rect_name()) || pass.constants->get(ui_uv_name()));
+    m_windowed = pass.constants && (pass.constants->find(kUiRect) || pass.constants->find(kUiUv));
 }
 
 void dxUIShader::Copy(IUIShader& _in) { *this = *((dxUIShader*)&_in); }

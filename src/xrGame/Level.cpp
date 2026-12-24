@@ -50,6 +50,7 @@
 #include "Actor.h"
 #include "player_hud.h"
 #include "ui/UIGameTutorial.h"
+#include "ui/UIMapSpots.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/console_vars.h"
@@ -71,10 +72,12 @@ extern CUISequencer* g_tutorial2;
 
 CLevel::CLevel()
 {
+    Objects.o_farewell(&CScriptBinder::tell_of_farewells);
     eDemoPlay = Engine.Event.Handler_Attach("LEVEL:PlayDEMO", this);
     eEntitySpawn = Engine.Event.Handler_Attach("LEVEL:spawn", this);
     m_pBulletManager = xr_new<CBulletManager>();
     m_map_manager = xr_new<CMapManager>();
+    m_map_spots = xr_new<MapSpotsFile>(*m_map_manager);
     m_game_task_manager = xr_new<CGameTaskManager>();
     m_seniority_hierarchy_holder = xr_new<CSeniorityHierarchyHolder>();
     m_level_sound_manager = xr_new<CLevelSoundManager>();
@@ -142,6 +145,7 @@ CLevel::~CLevel()
 #ifdef DEBUG
     xr_delete(m_level_debug);
 #endif
+    xr_delete(m_map_spots);
     xr_delete(m_map_manager);
     delete_data(m_game_task_manager);
     // here we clean default trade params

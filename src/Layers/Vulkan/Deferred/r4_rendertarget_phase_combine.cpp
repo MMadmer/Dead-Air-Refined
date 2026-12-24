@@ -67,7 +67,7 @@ void CRenderTarget::phase_sunshafts()
     const Fvector2 p0 = { .5f * inverseWidth, .5f * inverseHeight };
     const Fvector2 p1 = { (width + .5f) * inverseWidth, (height + .5f) * inverseHeight };
 
-    const auto renderPass = [&](const ref_rt& target, ref_selement element, pcstr constant = nullptr,
+    const auto renderPass = [&](const ref_rt& target, ref_selement element, ConstantName constant = {},
                                 float x = 0.f, float y = 0.f, float z = 0.f)
     {
         u_setrt(RCache, target, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));

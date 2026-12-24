@@ -636,7 +636,7 @@ bool CUIActorMenu::FindCellCenter(pcstr section, Fvector2& at)
         for (CUIWindow* w : list->GetContainer()->GetChildWndList())
         {
             CUICellItem* cell = static_cast<CUICellItem*>(w);
-            const PIItem item = static_cast<PIItem>(cell->m_pData);
+            const PIItem item = cell->item();
             if (!cell->IsShown() || !item || item->object().cNameSect() != section)
                 continue;
             Frect rect;
@@ -677,7 +677,7 @@ CUICellItem* CUIActorMenu::CellOfItem(u16 id)
 {
     const auto holds = [id](CUICellItem* cell)
     {
-        const PIItem item = static_cast<PIItem>(cell->m_pData);
+        const PIItem item = cell->item();
         return item && item->object_id() == id;
     };
     for (CUIDragDropListEx* list : m_pLists)
@@ -721,7 +721,7 @@ bool CUIActorMenu::TryHoverHotkey(CUICellItem* itm)
         m_hover_refused = u16(-1);
         return false;
     }
-    if (!itm || !itm->m_pData || CUIDragDropListEx::m_drag_item || m_UIPropertiesBox->IsShown() || OverHotkeysPanel() ||
+    if (!itm || !itm->item() || CUIDragDropListEx::m_drag_item || m_UIPropertiesBox->IsShown() || OverHotkeysPanel() ||
         GridsCovered())
     {
         return false;
@@ -732,7 +732,7 @@ bool CUIActorMenu::TryHoverHotkey(CUICellItem* itm)
     if (list == iActorSlot || list == iActorBelt || list == iQuickSlot)
         return false;
     // an item the window refused stays where it is until the cursor is over another
-    const u16 id = static_cast<PIItem>(itm->m_pData)->object_id();
+    const u16 id = itm->item()->object_id();
     if (id == m_hover_refused)
         return false;
     m_hover_refused = u16(-1);
@@ -776,13 +776,13 @@ bool CUIActorMenu::RunWindowAction(const shared_str& action, CUICellItem* cell)
             Msg("! [ui] inventory hotkey: no function [%s]", action.c_str() + 7);
             return false;
         }
-        const PIItem item = cell ? static_cast<PIItem>(cell->m_pData) : nullptr;
+        const PIItem item = cell ? cell->item() : nullptr;
         function(item ? item->object().lua_game_object() : nullptr, window_name(HotkeyWindow()));
         return true;
     }
 
     // an item's
-    if (!cell || !cell->m_pData)
+    if (!cell || !cell->item())
         return false;
     if (action == "move")
         return MoveCell(cell, true);
@@ -801,7 +801,7 @@ bool CUIActorMenu::RunWindowAction(const shared_str& action, CUICellItem* cell)
     }
     if (action == "use")
     {
-        const PIItem item = static_cast<PIItem>(cell->m_pData);
+        const PIItem item = cell->item();
         if (item->parent_id() != m_pActorInvOwner->object_id() || m_currMenuMode == mmUpgrade)
             return false;
         SetCurrentItem(cell);
@@ -833,7 +833,7 @@ bool CUIActorMenu::MoveToOtherSide(CUICellItem* itm, bool equip)
                 return false;
             if (TryActiveSlot(itm))
                 return true;
-            const PIItem item = static_cast<PIItem>(itm->m_pData);
+            const PIItem item = itm->item();
             CInventory& inventory = m_pActorInvOwner->inventory();
             if (!inventory.SlotIsPersistent(item->BaseSlot()) && inventory.ItemFromSlot(item->BaseSlot()) == item)
                 return ToBag(itm, false);
@@ -895,7 +895,7 @@ CGameObject* CUIActorMenu::PaneOwner(EInventoryPane pane)
 {
     switch (pane)
     {
-    case EInventoryPane::Actor: return smart_cast<CGameObject*>(m_pActorInvOwner);
+    case EInventoryPane::Actor: return smart_cast<CGameObject*>(m_pActorInvOwner.get());
     case EInventoryPane::Loot:
         if (m_pPartnerInvOwner)
             return m_pPartnerInvOwner->deadbody_can_take_status() ? smart_cast<CGameObject*>(m_pPartnerInvOwner) : nullptr;
@@ -907,7 +907,7 @@ CGameObject* CUIActorMenu::PaneOwner(EInventoryPane pane)
 bool CUIActorMenu::SplitCell(CUICellItem* cell)
 {
     EInventoryPane pane;
-    const PIItem item = static_cast<PIItem>(cell->m_pData);
+    const PIItem item = cell->item();
     if (!PaneOfList(cell->OwnerList(), pane) || item->IsQuestItem() || m_pending_sort.active || m_currMenuMode == mmUpgrade)
         return false;
 
@@ -1002,7 +1002,7 @@ bool CUIActorMenu::SplitCell(CUICellItem* cell)
 
 bool CUIActorMenu::DropCell(CUICellItem* cell, bool whole_stack)
 {
-    const PIItem item = static_cast<PIItem>(cell->m_pData);
+    const PIItem item = cell->item();
     if (item->IsQuestItem() || item->parent_id() != m_pActorInvOwner->object_id() || m_currMenuMode == mmUpgrade)
         return false;
     InfoCurItem(nullptr);
@@ -1026,7 +1026,7 @@ bool CUIActorMenu::IsPicked(CUICellItem* cell) const
         return false;
     const auto picked = [this](const CUICellItem* c)
     {
-        const PIItem item = static_cast<PIItem>(c->m_pData);
+        const PIItem item = c->item();
         return item && std::find(m_picks.begin(), m_picks.end(), item->object_id()) != m_picks.end();
     };
     if (picked(cell))
@@ -1045,19 +1045,19 @@ u8 CUIActorMenu::CellPickState(CUICellItem* cell)
         return 0;
     if (IsPicked(cell))
         return CUIDragDropListEx::cellPicked;
-    const PIItem item = static_cast<PIItem>(cell->m_pData);
+    const PIItem item = cell->item();
     return item && u8(item_compare::kind_of(*item)) != m_pick_kind ? CUIDragDropListEx::cellDimmed : 0;
 }
 
 void CUIActorMenu::TogglePick(CUICellItem* cell)
 {
-    const PIItem item = static_cast<PIItem>(cell->m_pData);
+    const PIItem item = cell->item();
     if (IsPicked(cell))
     {
         // the cell's items leave the comparison, a pile's grouped ones too
         const auto drop = [this](CUICellItem* c)
         {
-            if (const PIItem it = static_cast<PIItem>(c->m_pData))
+            if (const PIItem it = c->item())
                 m_picks.erase(std::remove(m_picks.begin(), m_picks.end(), it->object_id()), m_picks.end());
         };
         drop(cell);
@@ -1141,7 +1141,7 @@ void CUIActorMenu::UpdatePristineInfo(CUICellItem* cell_item)
     m_pristine_shown = false;
     if (!m_ItemInfoPristine || !cell_item || !inventory_hotkeys::holding("pristine", HotkeyWindow()))
         return;
-    const PIItem item = static_cast<PIItem>(cell_item->m_pData);
+    const PIItem item = cell_item->item();
     if (!item || !item->IsUsingCondition())
         return;
 

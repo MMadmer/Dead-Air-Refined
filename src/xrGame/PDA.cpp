@@ -70,13 +70,13 @@ void CPda::shedule_Update(u32 dt)
 
 void CPda::UpdateActiveContacts()
 {
-    m_active_contacts.clear();
+    m_active_contacts = 0;
     for (IGameObject* object : feel_touch)
     {
         CEntityAlive* pEA = smart_cast<CEntityAlive*>(object);
         if (!!pEA->g_Alive() && !pEA->cast_base_monster())
         {
-            m_active_contacts.push_back(object);
+            ++m_active_contacts;
         }
     }
 }
@@ -158,7 +158,7 @@ void CPda::OnH_B_Independent(bool just_before_destroy)
             feel_touch_delete(contact);
     }
     feel_touch_clear();
-    m_active_contacts.clear();
+    m_active_contacts = 0;
 
     inherited::OnH_B_Independent(just_before_destroy);
 
@@ -172,20 +172,6 @@ CInventoryOwner* CPda::GetOriginalOwner()
     CInventoryOwner* pInvOwner = smart_cast<CInventoryOwner*>(pObject);
 
     return pInvOwner;
-}
-
-void CPda::ActivePDAContacts(xr_vector<CPda*>& res)
-{
-    res.clear();
-    xr_vector<IGameObject*>::iterator it = m_active_contacts.begin();
-    xr_vector<IGameObject*>::iterator it_e = m_active_contacts.end();
-
-    for (; it != it_e; ++it)
-    {
-        CPda* p = GetPdaFromOwner(*it);
-        if (p)
-            res.push_back(p);
-    }
 }
 
 void CPda::save(NET_Packet& output_packet)
@@ -202,7 +188,6 @@ void CPda::load(IReader& input_packet)
 
 IGameObject* CPda::GetOwnerObject() { return Level().Objects.net_Find(GetOriginalOwnerID()); }
 
-CPda* CPda::GetPdaFromOwner(IGameObject* owner) { return smart_cast<CInventoryOwner*>(owner)->GetPDA(); }
 void CPda::PlayScriptFunction()
 {
     if (xr_strcmp(m_functor_str, ""))

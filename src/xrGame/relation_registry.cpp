@@ -182,6 +182,12 @@ const shared_str& RELATION_REGISTRY::GetSpotName(ALife::ERelationType relation)
     }
 }
 
+const shared_str& RELATION_REGISTRY::GetDeadSpotName()
+{
+    static const shared_str dead = "deadbody_location";
+    return dead;
+}
+
 void RELATION_REGISTRY::Action(CEntityAlive* from, CEntityAlive* to, ERelationAction action)
 {
     CInventoryOwner* doer = smart_cast<CInventoryOwner*>(from);

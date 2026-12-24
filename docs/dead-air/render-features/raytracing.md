@@ -457,7 +457,7 @@ unavailable, saved values are switched off at start with one log line.
 | build scratch / uncompacted | at most 64 MB scratch per batch | first frame of the level |
 | moving-object scratch | 32 MB | level |
 | geometry / instance / material tables | raw buffers by device address | level |
-| frame data (instances, per-frame tables, bone palettes) | the context's upload pages by address | frame |
+| frame data (instances, per-frame tables, bone palettes) | the context's frame memory by address | frame |
 | `rt_rt_sun_raw`, `rt_rt_sun_hist[2]`, `rt_rt_sun` | RG16F, RGBA16F x2, R8; render size | renderer |
 | `rt_rt_ao_half`, `rt_rt_ao_hist[2]`, `rt_gtao`, `rt_ssao_temp` | RG16F, RGBA16F x2 at the AO resolution; existing | renderer |
 | `rt_rt_refl_req`, `rt_rt_refl` | RGBA16F x2, render size | renderer |

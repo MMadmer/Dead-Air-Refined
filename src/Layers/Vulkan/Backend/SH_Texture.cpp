@@ -7,7 +7,6 @@
 #include "xrEngine/xrTheora_Surface.h"
 #include "xrEngine/da_media.h"
 
-#include "StateManager/ShaderResourceStateCache.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Render/da_texture_stream.h"
 #include "Layers/Vulkan/Core/vk_api.h"
@@ -21,7 +20,7 @@ namespace xray::render
 {
 namespace
 {
-std::atomic<u32> textureSliceEpoch{ 1 };
+std::atomic<u32> textureViewEpoch{ 1 };
 std::atomic<u32> liveTextures{ 0 };
 }
 
@@ -69,6 +68,7 @@ void CTexture::release_alt_surface()
 
 void CTexture::release_surface_views()
 {
+    textureViewEpoch.fetch_add(1, std::memory_order_relaxed);
     bool aliasesOwnedView = m_pSRView && m_pSRView == srv_all;
     if (!aliasesOwnedView && m_pSRView)
     {
@@ -284,32 +284,8 @@ void CTexture::Apply(CBackend& cmd_list, u32 dwStage) const
             stream_ask(want);
     }
 
-    if (dwStage < rstVertex) //	Pixel shader stage resources
-    {
-        cmd_list.SRVSManager.SetPSResource(dwStage, m_pSRView);
-    }
-    else if (dwStage < rstGeometry) //	Vertex shader stage resources
-    {
-        cmd_list.SRVSManager.SetVSResource(dwStage - rstVertex, m_pSRView);
-    }
-    else if (dwStage < rstHull) //	Geometry shader stage resources
-    {
-        cmd_list.SRVSManager.SetGSResource(dwStage - rstGeometry, m_pSRView);
-    }
-    else if (dwStage < rstDomain) //	Geometry shader stage resources
-    {
-        cmd_list.SRVSManager.SetHSResource(dwStage - rstHull, m_pSRView);
-    }
-    else if (dwStage < rstCompute) //	Geometry shader stage resources
-    {
-        cmd_list.SRVSManager.SetDSResource(dwStage - rstDomain, m_pSRView);
-    }
-    else if (dwStage < rstInvalid) //	Geometry shader stage resources
-    {
-        cmd_list.SRVSManager.SetCSResource(dwStage - rstCompute, m_pSRView);
-    }
-    else
-        VERIFY("Invalid stage");
+    const Slot at = slot_of(dwStage);
+    cmd_list.set_Resource(at.stage, at.index, m_pSRView);
 }
 
 void CTexture::apply_theora(CBackend& cmd_list, u32 dwStage)
@@ -500,6 +476,7 @@ void CTexture::stream_swap(gvk::Resource* surface, gvk::ShaderResourceView* view
     old_view = m_pSRView;
     pSurface = surface;
     m_pSRView = view;
+    textureViewEpoch.fetch_add(1, std::memory_order_relaxed);
     desc_cache = nullptr;
     m_streamSince = Device.dwTimeGlobal;
     m_needMs.store(Device.dwTimeGlobal, std::memory_order_relaxed);
@@ -523,6 +500,7 @@ void CTexture::season_adopt(gvk::Resource* base, gvk::ShaderResourceView* base_v
     old_tail = m_tail;
     old_tail_view = m_tailView;
     flags.MemoryUsage = mem;
+    textureViewEpoch.fetch_add(1, std::memory_order_relaxed);
     if (tail)
     {
         // As Load holds it: the tail twice when it is bound too.
@@ -597,10 +575,10 @@ void CTexture::set_slice(int slice)
 
     m_pSRView = sliceView;
     curr_slice = slice;
-    textureSliceEpoch.fetch_add(1, std::memory_order_relaxed);
+    textureViewEpoch.fetch_add(1, std::memory_order_relaxed);
 }
 
-u32 CTexture::get_slice_epoch() { return textureSliceEpoch.load(std::memory_order_relaxed); }
+u32 CTexture::view_epoch() { return textureViewEpoch.load(std::memory_order_relaxed); }
 
 void CTexture::Preload()
 {

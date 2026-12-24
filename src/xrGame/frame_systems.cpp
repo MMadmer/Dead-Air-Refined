@@ -17,6 +17,8 @@
 #include "mt_config.h"
 #include "surface_fx.h"
 
+#include "ai/perception/transparency.h"
+
 #include "xrEngine/EngineAPI.h"
 #include "xrPhysics/IPHWorld.h"
 
@@ -74,7 +76,17 @@ void run_game_interface()
         HUD().UpdateGameUI();
 }
 
-void run_sight() { sight.run(!g_mt_config.test(mtAiVision)); }
+void run_sight()
+{
+    if (!g_pGameLevel)
+        return;
+    CLevel& level = Level();
+    level.AIStats.Vis.Begin();
+    sight.run({*level.ObjectSpace.GetStaticModel(), GamePersistent().SpatialSpace, &Perception::material_transparency,
+                  level.AIStats.VisQuery, level.AIStats.VisRayTests},
+        !g_mt_config.test(mtAiVision));
+    level.AIStats.Vis.End();
+}
 
 void run_bullets() { bullets.run(!g_mt_config.test(mtBullets)); }
 

@@ -9,7 +9,6 @@
 #include "xrCore/Hitches.h"
 #include "xrCore/net_utils.h"
 
-#include "CustomHUD.h"
 #include "GameFont.h"
 #include "PerformanceAlert.hpp"
 
@@ -60,11 +59,11 @@ IGameObject* CObjectList::FindObjectByName(shared_str name)
 {
     std::shared_lock lock(objectStateMutex);
     for (auto& it : objects_active)
-        if (it->cName().equal(name))
+        if (!it->getDestroy() && it->cName().equal(name))
             return it;
 
     for (auto& it : objects_sleeping)
-        if (it->cName().equal(name))
+        if (!it->getDestroy() && it->cName().equal(name))
             return it;
 
     return nullptr;
@@ -234,29 +233,6 @@ void CObjectList::UpdateLast()
     DestroyDue();
 }
 
-void CObjectList::tell_listeners()
-{
-    const auto tell = [this](IGameObject* listener)
-    {
-        for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
-            listener->net_Relcase(*destroyed);
-    };
-
-    m_listeners.each([this, &tell](const size_t id)
-    {
-        IGameObject* listener = net_Find(u16(id));
-        if (listener && listener->hears_farewells())
-            tell(listener);
-        else
-            m_listeners.unmark(id);
-    });
-
-    // One whose id another object has by now is in no table, and still goes through its own end after the others'.
-    for (IGameObject* destroyed : m_destroying)
-        if (net_Find(destroyed->ID()) != destroyed && destroyed->hears_farewells())
-            tell(destroyed);
-}
-
 void CObjectList::ProcessDestroyQueue()
 {
     DestroyFirst(destroy_queue.size());
@@ -264,12 +240,10 @@ void CObjectList::ProcessDestroyQueue()
 
 void CObjectList::DestroyDue()
 {
-    constexpr float frame_share = 0.002f; // seconds
-
     if (destroy_queue.empty())
         return;
 
-    size_t count = std::clamp<size_t>(size_t(frame_share / m_destroy_cost), 1, destroy_queue.size());
+    size_t count = m_destroy_share.of(destroy_queue.size());
     // Those one of them still holds stand right behind it, and go with it.
     while (count < destroy_queue.size() && destroy_queue[count]->H_Parent())
         ++count;
@@ -277,7 +251,7 @@ void CObjectList::DestroyDue()
     CTimer clock;
     clock.Start();
     DestroyFirst(count);
-    m_destroy_cost = std::max(clock.GetElapsed_sec() / float(count), 1.e-6f);
+    m_destroy_share.took(clock.GetElapsed_sec(), count);
 }
 
 void CObjectList::DestroyFirst(const size_t count)
@@ -296,24 +270,12 @@ void CObjectList::DestroyFirst(const size_t count)
         destroy_queue.erase(destroy_queue.begin(), last);
     }
 
-    // Process shared links once before individual objects handle the destruction batch.
-    if (g_pGamePersistent)
-        g_pGamePersistent->OnObjectsRelcaseBatch(m_destroying);
-
-    tell_listeners();
-
-    if (g_pGamePersistent)
-        g_pGamePersistent->OnObjectsRelcaseBatchComplete();
-
-    for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
-        g_pGameLevel->Sound->object_relcase(*destroyed);
+    if (m_farewell)
+        m_farewell(m_destroying);
 
     for (IGameObject* destroyed : m_destroying)
         if (net_Find(destroyed->ID()) == destroyed)
             g_objects.tell(destroyed->ID(), destroyed);
-
-    for (IGameObject* destroyed : m_destroying)
-        g_pGameLevel->pHUD->net_Relcase(destroyed);
 
     for (auto destroyed = m_destroying.rbegin(); destroyed != m_destroying.rend(); ++destroyed)
     {
@@ -342,8 +304,7 @@ void CObjectList::net_Register(IGameObject* O)
     if (IGameObject* other = net_Find(id); other && other != O)
         g_objects.tell(id, other);
     g_objects.enter(id, O);
-
-    m_listeners.mark(id); // the next destruction asks whether it is one
+    m_registered.mark(id);
 }
 
 void CObjectList::net_Unregister(IGameObject* O)
@@ -354,7 +315,7 @@ void CObjectList::net_Unregister(IGameObject* O)
     {
         g_objects.leave(O->ID());
         m_crows.unmark(O->ID());
-        m_listeners.unmark(O->ID());
+        m_registered.unmark(O->ID());
     }
 }
 

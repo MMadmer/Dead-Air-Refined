@@ -286,7 +286,7 @@ void CBurer::UpdateGraviObject()
         return;
     }
 
-    if (!m_gravi_object.enemy || (m_gravi_object.enemy && m_gravi_object.enemy->getDestroy()))
+    if (!m_gravi_object.enemy || m_gravi_object.enemy->getDestroy())
     {
         m_gravi_object.deactivate();
         return;
@@ -323,7 +323,7 @@ void CBurer::UpdateGraviObject()
     collide::rq_result l_rq;
     if (Level().ObjectSpace.RayPick(new_pos, dir, trace_dist, collide::rqtBoth, l_rq, nullptr))
     {
-        const IGameObject* enemy = smart_cast<const IGameObject*>(m_gravi_object.enemy);
+        const IGameObject* enemy = m_gravi_object.enemy.get();
         if ((l_rq.O == enemy) && (l_rq.range < trace_dist))
         {
             // check for visibility
@@ -461,14 +461,6 @@ void CBurer::Die(IGameObject* who)
     }
 
     CTelekinesis::Deactivate();
-}
-
-void CBurer::net_Relcase(IGameObject* O)
-{
-    inherited::net_Relcase(O);
-
-    if (m_gravi_object.enemy == O)
-        m_gravi_object.deactivate();
 }
 
 #ifdef DEBUG

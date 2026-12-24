@@ -39,10 +39,10 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 
 | Layer | Modules | Holds |
 |---|---|---|
-| base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log), `src/Include` (the faces the renderer shows to those below it) | jobs, arenas, handles, clocks, random streams |
+| base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log), `src/Include` (the faces the renderer shows to those below it), `src/Common/world` (the contracts of section 5) | jobs, arenas, handles, clocks, random streams |
 | platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
 | services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
-| scene | `xrCDB` (static collision, the spatial index, sectors), `src/Common/world` (the contracts of section 5) | where things are |
+| scene | `xrCDB` (static collision, the spatial index, sectors) | where things are |
 | simulation | `xrPhysics`, `xrAnimation` (in `xrCore/Animation` until it is moved), `xrNav` / `xrAICore`, `xrParticles` | how things move |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
 | world | `xrEngine/env`, seasons, snow, ice, voxel terrain, media | weather and surfaces; published as one snapshot a frame |
@@ -207,22 +207,29 @@ to the entity after `alife():create` is in the object, and what the spawn repair
   What comes online by itself waits: an object with everything it holds is one unit and is made whole; the nearest unit
   goes first, a squad is as near as its nearest member and goes one after another, and ten milliseconds of waiting count
   for a metre. A frame has 2 ms for them and makes one unit at least.
-- **The assets are asked for with the notice**: the entity's model and every sound its section names, in the voice of
-  its owner. A unit is passed over until they are there, 250 ms at most.
+- **The assets are asked for with the notice** of one that waits, and of everything a level begins with, which is made
+  one after another: the entity's model and every sound its section names, in the voice of its owner. A unit is passed
+  over until they are there, 250 ms at most. What is made at once in the middle of a level reads its own; two who want
+  one sound at the same time read it once (`CSoundRender_Core::i_create_source`).
 - **Between the two** the entity is online and `level.object_by_id` answers nil. On the server's side it can be taken,
   given and let go of, and its object is made with the owner it has by then. An event for one that waits makes its whole
   unit first, so whoever is spoken to hears it. One that is released goes at once, and the level hears nothing of it.
 - **While `net_Spawn` runs** the entity stays: one that its own spawn releases is deleted when the spawn is over
   (`xrServer::Held`). A `net_Spawn` reads the entity and writes into it only what is true of it from then on.
 
+An entity leaves one way (`xrServer::Destroy`), whether for good or only the level when the simulator takes it offline:
+what it holds goes before it, and of each the level hears that its holder let go of it and that it is to go.
+
 An object that is told to go (`setDestroy`) goes in its turn too: a frame takes as many as fit into 2 ms by what the last
-ones took, one at least, and those who hold others by pointers hear of all of them in one round (`net_Relcase`). Until
-then it is on the level, is not updated and is passed by. All of them go at once when the id of one comes back to the
-level and when the level ends.
+ones took, one at least (`FrameShare`). The scripts' binders hear of all of them in one round, then whoever watches one
+of them, and all are whole still. Until then the object is there for those who point at it and for nobody else: it is
+not updated, it left the spatial index in the moment it was told - so no picture, no ray and no query has it -, and the
+look-ups of the scripts (`level`, `iterate_*`) answer nothing for it. All of them go at once when the id of one comes
+back to the level and when the level ends.
 
 **An entity hears of its object once a second**: `net_Export` writes the object's state into a packet that is no more
-than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. Every id has its own moment of the
-second (`CLevel::StatesOfFrameToServer`), so a frame has a small and even share of the objects. A save and the way to
+than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. The objects take turns by their ids
+(`CLevel::StatesOfFrameToServer`): a frame has as many of them as its share of the second is. A save and the way to
 another level take the states of all of them first (`StatesToServer`), because they have to be of one moment.
 
 ### Parts of an object
@@ -325,13 +332,15 @@ half a second. The ledge itself is found by `LedgeSearch`, by rays against the l
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
 object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the
 watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
-the object still whole. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
-it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
-keeps references and watches instead overrides neither. Of the engine's own only the creatures are left there
-(`CEntityAlive` and what is made of it, and a car with a memory), because what they remember of others
-(`CMemoryManager`, the enemies, the corpses, the groups) is made of pointers: whoever makes it of references takes them
-off, and nothing new joins them. The binders stay: `net_Relcase` of a Lua class is a promise to mods. Handles are never
-saved.
+the object still whole. A module that stands below the table keeps the handle and is told whom to ask about it: a sound
+knows whose it is by `SoundOwners`. **A list of what is remembered of others** (`CMemoryManager`: what a creature saw,
+heard, was hit by and fears; what a mutant holds of enemies and bodies; `CAgentManager`: the enemies, the fallen and the
+grenades of a group) is a list of references: its owner takes the lost ones out at the start of a turn, before a save
+and before a script reads it (`erase_lost`), and whoever reads it in between passes over an empty one. An object goes
+only when the objects' phase ends, so nothing is lost in the middle of a turn. No class of the engine hears of the
+end of an object it did not ask about. Scripts do: `net_Relcase` of a binder's Lua class is a promise to mods, called
+for every object that goes, and only the binders whose class defines it are gone through
+(`CScriptBinder::tell_of_farewells`, which the level hands to `CObjectList::o_farewell`). Handles are never saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for
@@ -587,6 +596,9 @@ from the engine as released under `src/tests/golden`. What must not change - byt
 commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
 corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
 
+`python tools/check.py` runs the suites with every other check of the repository, on this machine and on the runners alike:
+what there is stands in `TEST_MATRIX.md`, how to add to it in `TESTING.md`.
+
 The physics has such a corpus (`physics`, `src/tests/physics_tests.cpp` over `physics_stage.h`): a scene builds its ground,
 materials, bodies and characters in code, runs the world by frames and names what it measured, each number with the
 tolerance it is held to. The last line of a record, `trace`, is a hash of every state of the scene: it stays the same as
@@ -597,7 +609,7 @@ A file may come from anywhere: an old mod, a module, a download that was cut. It
 file claims, not for what it holds: `IReader::fits(count, record)` and `IReader::whole` (`src/xrCore/FS.h`) say how many
 records are there. A reader clamps, leaves out what cannot be and says so in the log; it does not begin to refuse what was
 read before. A new reader comes with a target of the fuzzer (`src/tests/fuzz/fuzz.h`), and an input that broke one stays in
-`src/tests/corpus`, which every build of the tests reads (`TEST_MATRIX.md`, "Files from anywhere").
+`src/tests/corpus`, which every build of the tests reads (`TESTING.md`, "Files from anywhere").
 
 Where the time of a frame goes is read, not guessed: a scope names itself by a zone (`src/xrCore/Prof.h`), and the
 editor's Profiler window and `dar_trace` (`src/xrEngine/Profile`) show the zones of every thread and the passes of the card

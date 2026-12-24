@@ -67,5 +67,3 @@ void CAgentManagerPlanner::add_actions()
     add_effect(action, ePropertyDanger, false);
     add_operator(eOperatorReactOnDanger, action);
 }
-
-void CAgentManagerPlanner::remove_links(IGameObject* object) {}

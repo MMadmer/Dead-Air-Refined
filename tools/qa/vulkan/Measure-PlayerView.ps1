@@ -23,8 +23,8 @@ param(
     [string]$Extra = '',
     # Lua assignments for the scenario beside its timings (qa_render_cmds = {...}: console commands once the level stands).
     [string]$Set = '',
-    [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
-    [string]$Out = 'D:\Games\Dead Air\_work\stand\qa'
+    [string]$Rig = (& "$PSScriptRoot\..\..\place.ps1" rig),
+    [string]$Out = (& "$PSScriptRoot\..\..\place.ps1" runs 'stand\qa')
 )
 
 $ErrorActionPreference = 'Stop'

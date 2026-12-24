@@ -19,16 +19,10 @@ public:
     ~CSamplerStateCache();
 
     void ClearStateArray();
-    void ResetContext(u32 contextId);
 
     SHandle GetState(gvk::SamplerDesc& desc);
-
-    void VSApplySamplers(u32 context_id, HArray& samplers);
-    void PSApplySamplers(u32 context_id, HArray& samplers);
-    void GSApplySamplers(u32 context_id, HArray& samplers);
-    void HSApplySamplers(u32 context_id, HArray& samplers);
-    void DSApplySamplers(u32 context_id, HArray& samplers);
-    void CSApplySamplers(u32 context_id, HArray& samplers);
+    // The sampler the context's draws take for the handle; null for an invalid one.
+    gvk::SamplerState* state(u32 contextId, SHandle handle) const;
 
     void SetMaxAnisotropy(u32 uiMaxAniso);
     void SetMipLODBias(float uiMipLODBias);
@@ -41,23 +35,11 @@ public:
     void UseSceneBias(u32 contextId, bool use);
 
 private:
-    enum class ShaderStage : u32
-    {
-        Vertex,
-        Pixel,
-        Geometry,
-        Hull,
-        Domain,
-        Compute,
-        Count
-    };
-
     using IDeviceState = gvk::SamplerState;
     using StateDecs = gvk::SamplerDesc;
 
     struct StateRecord
     {
-        u32 m_crc;
         IDeviceState* m_pState;
         StateDecs m_desc;
         IDeviceState* m_pSceneState; // the scene variant (SetSceneMipBias), null without one
@@ -66,14 +48,6 @@ private:
 private:
     void CreateState(StateDecs desc, IDeviceState** ppIState);
     void CreateSceneState(StateRecord& rec);
-    SHandle FindState(const StateDecs& desc, u32 StateCRC);
-
-    u32 PrepareSamplerStates(
-        u32 contextId, ShaderStage stage, const HArray& samplers,
-        gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT]);
-    bool IsAlreadyBound(u32 contextId, ShaderStage stage, const HArray& samplers) const;
-    void MarkBound(u32 contextId, ShaderStage stage, const HArray& samplers);
-    void InvalidateBoundArrays();
 
     //	Private data
 private:
@@ -85,8 +59,6 @@ private:
     float m_fSceneMipBias{};
     u32 m_uiSceneMinAniso{};
     bool m_bSceneBias[R__NUM_CONTEXTS]{};
-    u8 m_boundSamplerCounts[R__NUM_CONTEXTS][static_cast<u32>(ShaderStage::Count)]{};
-    const HArray* m_boundSamplerArrays[R__NUM_CONTEXTS][static_cast<u32>(ShaderStage::Count)]{};
 };
 
 extern CSamplerStateCache SSManager;

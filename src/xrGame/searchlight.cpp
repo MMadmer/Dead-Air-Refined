@@ -82,6 +82,12 @@ bool CProjector::bfAssignWatch(CScriptEntityAction* tpEntityAction)
 
     CScriptWatchAction& l_tWatchAction = tpEntityAction->m_tWatchAction;
 
+    if (l_tWatchAction.m_tpObjectToWatch.lost())
+    {
+        l_tWatchAction.m_bCompleted = true;
+        return false;
+    }
+
     (!l_tWatchAction.m_tpObjectToWatch) ? SetTarget(l_tWatchAction.m_tTargetPoint) :
                                           SetTarget(l_tWatchAction.m_tpObjectToWatch->Position());
 

@@ -329,7 +329,6 @@ target_sources(xrGame PRIVATE
     danger_cover_location.cpp
     danger_cover_location.h
     danger_cover_location_inline.h
-    danger_explosive.cpp
     danger_explosive.h
     danger_explosive_inline.h
     danger_location.cpp
@@ -721,7 +720,6 @@ target_sources(xrGame PRIVATE
     patrol_path_manager_inline.h
     PDA.cpp
     PDA.h
-    PdaMsg.h
     pda_space.h
     PHCollisionDamageReceiver.cpp
     PHCollisionDamageReceiver.h
@@ -1423,6 +1421,7 @@ target_sources(xrGame PRIVATE
     ai/monsters/anomaly_detector.h
     ai/monsters/anti_aim_ability.cpp
     ai/monsters/anti_aim_ability.h
+    ai/monsters/brain_plan.h
     ai/monsters/brain_rows.cpp
     ai/monsters/brain_rows.h
     ai/monsters/brains.cpp
@@ -1693,7 +1692,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/snork/snork.h
     ai/monsters/snork/snork_brain.cpp
     ai/monsters/snork/snork_brain.h
-    ai/monsters/snork/snork_jump.h
     ai/monsters/snork/snork_script.cpp
     ai/monsters/states/monster_state_attack.cpp
     ai/monsters/states/monster_state_attack_camp.cpp
@@ -1804,6 +1802,8 @@ target_sources(xrGame PRIVATE
     ai/perception/eye.h
     ai/perception/sight.cpp
     ai/perception/sight.h
+    ai/perception/transparency.cpp
+    ai/perception/transparency.h
     ai/phantom/phantom.cpp
     ai/phantom/phantom.h
     ai/stalker/ai_stalker_cover.cpp

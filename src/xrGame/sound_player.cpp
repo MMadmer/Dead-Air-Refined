@@ -11,6 +11,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "ai/stalker/ai_stalker_space.h"
 #include "ai_space.h"
+#include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "Include/xrRender/Kinematics.h"
@@ -192,7 +193,7 @@ void CSoundPlayer::play(
     **/
     sound_single.m_sound->clone((*I).second.second->random(id), st_Effect, sg_SourceType);
 
-    sound_single.m_sound->_get()->g_object = m_object;
+    sound_single.m_sound->_get()->g_object = handle_of(m_object);
     sound_single.m_sound->_get()->g_userdata = (*I).second.first.m_data;
     VERIFY(sound_single.m_sound->_handle());
 

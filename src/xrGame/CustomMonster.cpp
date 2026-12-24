@@ -714,12 +714,6 @@ IFactoryObject* CCustomMonster::_construct()
     return (this);
 }
 
-void CCustomMonster::net_Relcase(IGameObject* object)
-{
-    inherited::net_Relcase(object);
-    memory().remove_links(object);
-}
-
 void CCustomMonster::set_fov(float new_fov)
 {
     VERIFY(new_fov > 0.f);

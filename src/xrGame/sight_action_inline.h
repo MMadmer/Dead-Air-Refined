@@ -23,17 +23,6 @@ IC CSightAction::CSightAction(const ESightType& sight_type, const Fvector& vecto
 {
 }
 
-IC CSightAction::CSightAction(const CGameObject* object_to_look, bool torso_look, bool fire_object, bool no_pitch)
-    : m_sight_type(fire_object ? SightManager::eSightTypeFireObject : SightManager::eSightTypeObject),
-      m_torso_look(torso_look), m_no_pitch(no_pitch), m_object_to_look(object_to_look)
-{
-}
-
-IC CSightAction::CSightAction(const CMemoryInfo* memory_object, bool torso_look)
-    : m_sight_type(SightManager::eSightTypeObject), m_torso_look(torso_look), m_memory_object(memory_object)
-{
-}
-
 IC CSightAction::CSightAction(const ESightType& sight_type, const Fvector* vector3d)
     : m_sight_type(sight_type)
 {
@@ -81,8 +70,6 @@ IC bool CSightAction::operator==(const CSightAction& sight_action) const
 }
 
 IC void CSightAction::set_vector3d(const Fvector& vector3d) { m_vector3d = vector3d; }
-IC void CSightAction::set_object_to_look(const CGameObject* object_to_look) { m_object_to_look = object_to_look; }
-IC void CSightAction::set_memory_object(const CMemoryInfo* memory_object) { m_memory_object = memory_object; }
 IC CSightAction::ESightType CSightAction::sight_type() const { return (m_sight_type); }
 IC const CGameObject* CSightAction::object_to_look() const { return (m_object_to_look); }
 IC const Fvector& CSightAction::vector3d() const { return (m_vector3d); }

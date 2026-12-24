@@ -117,7 +117,7 @@ void CAI_Stalker::react_on_grenades()
     if (Device.dwTimeGlobal < reaction.m_time + GRENADE_INTERVAL)
         return;
 
-    const CMissile* missile = smart_cast<const CMissile*>(reaction.m_grenade);
+    const CMissile* missile = smart_cast<const CMissile*>(reaction.m_grenade.get());
 
     if (missile && agent_manager().member().group_behaviour())
     {
@@ -190,7 +190,7 @@ void CAI_Stalker::process_enemies()
         if (!(*I).visible(mask))
             continue;
 
-        const CAI_Stalker* member = smart_cast<const CAI_Stalker*>((*I).m_object);
+        const CAI_Stalker* member = smart_cast<const CAI_Stalker*>((*I).m_object.get());
         if (!member)
             continue;
 

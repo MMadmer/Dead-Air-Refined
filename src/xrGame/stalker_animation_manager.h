@@ -66,10 +66,6 @@ private:
     IKinematicsAnimated* m_skeleton_animated;
 
 private:
-    CWeapon* m_weapon;
-    CMissile* m_missile;
-
-private:
     bool m_call_script_callback{ false };
     bool m_call_global_callback{ false };
     bool m_start_new_script_animation{};
@@ -99,14 +95,12 @@ private:
     poses::LayerWeight m_bone_turns_weigh_by{};
 
 private:
-    IC bool strapped() const;
+    IC bool strapped(CWeapon& weapon) const;
 
 public:
     IC bool standing() const;
 
 private:
-    IC void fill_object_info();
-    IC u32 object_slot() const;
     IC EBodyState body_state() const;
 
 private:
@@ -116,8 +110,8 @@ private:
     MotionID aim_animation(const u32& slot, const xr_vector<CAniVector>& animation, const u32& index) const;
     MotionID no_object_animation(const EBodyState& body_state) const;
     MotionID unknown_object_animation(u32 slot, const EBodyState& body_state) const;
-    MotionID weapon_animation(u32 slot, const EBodyState& body_state);
-    MotionID missile_animation(u32 slot, const EBodyState& body_state);
+    MotionID weapon_animation(CWeapon& weapon, const EBodyState& body_state);
+    MotionID missile_animation(CMissile& missile, const EBodyState& body_state);
 
 private:
     IC float legs_switch_factor() const;

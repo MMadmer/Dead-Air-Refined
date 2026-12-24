@@ -13,10 +13,13 @@ from mathutils import Matrix
 from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from places import find  # noqa: E402
+
 sys.argv += ['--'] if '--' not in sys.argv else []
 args = sys.argv[sys.argv.index('--') + 1:]
 hands = args[0] if args else 'wpn_hand_00'
-sys.argv = [sys.argv[0], '--', os.path.join(r"D:\Games\Dead-Air-Refined_Assets\source\gamedata",
+sys.argv = [sys.argv[0], '--', os.path.join(find('assets', 'source', 'gamedata'),
             r"meshes\dynamics\weapons\wpn_eat\backpack\wpn_backpack_act_hud.ogf"), '_contact', hands]
 # reuse the scene builder up to the render loop
 src = open(os.path.join(HERE, 'bp_scene.py'), encoding='utf-8').read()

@@ -3,15 +3,17 @@ param(
     [ValidateSet("Debug", "Dev", "Release")]
     [string]$Configuration = "Release",
     [switch]$Clean,
-    # One target of the tree in place of the preset's.
-    [string]$Target
+    # Targets of the tree in place of the preset's.
+    [string[]]$Target,
+    # Another preset of the same name for the tree and for its build (windows-x64-asan), in place of the configuration.
+    [string]$Preset
 )
 
 $ErrorActionPreference = "Stop"
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\..")).Path
-$vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-$outputDirectory = Join-Path $repositoryRoot "bin\x64\$Configuration"
-$buildDirectory = Join-Path $repositoryRoot "build\ninja-x64"
+$tree = if ($Preset) { $Preset } else { "windows-x64" }
+$build = if ($Preset) { $Preset } else { "windows-x64-$($Configuration.ToLowerInvariant())" }
+$removed = if ($Preset -eq "windows-x64-asan") { @("build\asan") } else { @("build\ninja-x64", "bin\x64\$Configuration") }
 
 function Remove-BuildDirectory {
     param(
@@ -28,10 +30,6 @@ function Remove-BuildDirectory {
     if (Test-Path -LiteralPath $fullPath) {
         Remove-Item -LiteralPath $fullPath -Recurse -Force
     }
-}
-
-if (-not (Test-Path -LiteralPath $vswhere)) {
-    throw "Visual Studio Installer could not be found."
 }
 
 # A fresh clone has no submodule content.
@@ -68,13 +66,7 @@ foreach ($submodule in @("Externals\SDL", "Externals\mimalloc",
 }
 
 if ($Clean) {
-    Remove-BuildDirectory -Path $buildDirectory
-    Remove-BuildDirectory -Path $outputDirectory
-}
-
-$visualStudio = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-if (-not $visualStudio) {
-    throw "A Visual Studio installation with the x64 C++ toolchain is required."
+    $removed | ForEach-Object { Remove-BuildDirectory -Path (Join-Path $repositoryRoot $_) }
 }
 
 # Resources are compiled through cmcldeps, which the CMake of an MSYS2 shell comes without.
@@ -84,11 +76,12 @@ if ($cmake) {
     $env:PATH = "$(Split-Path $cmake.Source);$env:PATH"
 }
 
-$developerPrompt = Join-Path $visualStudio "Common7\Tools\VsDevCmd.bat"
+$developerPrompt = & (Join-Path $PSScriptRoot "developer_prompt.ps1")
 # (The compiler names what it includes in the console's code page, and ninja knows those notes by their bytes: one code page, always.)
-$command = "chcp 65001 >nul && call `"$developerPrompt`" -arch=x64 -host_arch=x64 && cmake --preset windows-x64 && cmake --build --preset windows-x64-$($Configuration.ToLowerInvariant())"
+$command = "chcp 65001 >nul && $developerPrompt && cmake --preset $tree && cmake --build --preset $build"
 if ($Target) {
-    $command += " --target $Target"
+    # (A comma that came through -File is a part of the word.)
+    $command += " --target $(($Target -join " ") -replace ",", " ")"
 }
 
 Push-Location $repositoryRoot

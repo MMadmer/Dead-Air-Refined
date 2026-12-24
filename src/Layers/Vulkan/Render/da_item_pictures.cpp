@@ -105,7 +105,6 @@ struct Module
     u32 drawn_ms{};
     ref_shader resolve;
     ref_geom quad;
-    ref_texture_list no_textures;
 };
 Module g;
 
@@ -357,8 +356,6 @@ bool make_scratch(u32 w, u32 h)
     }
     if (!g.resolve)
     {
-        STextureList none;
-        g.no_textures = ref_texture_list(RImplementation.Resources->_CreateTextureList(none));
         CBlender_da_item_picture blender;
         g.resolve.create(&blender, "da_item_picture");
         g.quad.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
@@ -394,19 +391,6 @@ void set_material(CBackend& cmd)
     cmd.o_wet = 0.f;
     std::fill(std::begin(cmd.o_hemi_cube), std::end(cmd.o_hemi_cube), 1.f);
     cmd.apply_lmaterial();
-}
-
-// The G-buffer out of the resource slots: the next picture binds it as targets, and the device then drops the views
-// without the state cache knowing.
-void unbind(CBackend& cmd)
-{
-    cmd.set_Textures(g.no_textures);
-    for (u32 slot = 0; slot < 4; ++slot)
-    {
-        cmd.SRVSManager.SetPSResource(slot, nullptr);
-        cmd.SRVSManager.SetVSResource(slot, nullptr);
-    }
-    cmd.SRVSManager.Apply(cmd.context_id);
 }
 
 bool draw(const Key& key, Picture& p, const xr_vector<dxRender_Visual*>& parts)
@@ -463,7 +447,6 @@ bool draw(const Key& key, Picture& p, const xr_vector<dxRender_Visual*>& parts)
     RImplementation.Vertex.Unlock(4, g.quad->vb_stride);
     cmd.set_Geometry(g.quad);
     cmd.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
-    unbind(cmd);
     g.drawn_ms = Device.dwTimeContinual;
     return true;
 }
@@ -609,6 +592,5 @@ void da_item_pictures_destroy()
     release_scratch();
     g.resolve.destroy();
     g.quad.destroy();
-    g.no_textures = {};
 }
 } // namespace xray::render

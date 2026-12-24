@@ -53,6 +53,8 @@ void CMonsterSoundMemory::HearSound(const SoundElem& s)
     if ((s.type == MONSTER_WALKING) && !s.who)
         return;
 
+    forget_lost();
+
     // поиск в массиве звука
     xr_vector<SoundElem>::iterator it;
 
@@ -122,7 +124,7 @@ struct pred_remove_nonactual_sounds
     bool operator()(const SoundElem& x)
     {
         // удалить звуки от объектов, перешедших в оффлайн
-        if (x.who && x.who->getDestroy())
+        if (x.who.lost() || (x.who && x.who->getDestroy()))
             return true;
 
         // удалить 'старые' звуки
@@ -132,7 +134,7 @@ struct pred_remove_nonactual_sounds
         // удалить звуки от неживых объектов
         if (x.who)
         {
-            const CEntityAlive* pE = smart_cast<const CEntityAlive*>(x.who);
+            const CEntityAlive* pE = smart_cast<const CEntityAlive*>(x.who.get());
             if (pE && !pE->g_Alive())
                 return true;
         }
@@ -174,21 +176,4 @@ bool CMonsterSoundMemory::get_sound_from_object(const IGameObject* obj, SoundEle
     return false;
 }
 
-struct pred_remove_relcase
-{
-    IGameObject* obj;
-    pred_remove_relcase(IGameObject* o) { obj = o; }
-    bool operator()(const SoundElem& x) const
-    {
-        if (x.who == obj)
-            return true;
-
-        return false;
-    }
-};
-
-void CMonsterSoundMemory::remove_links(IGameObject* O)
-{
-    // удаление устаревших звуков
-    Sounds.erase(std::remove_if(Sounds.begin(), Sounds.end(), pred_remove_relcase(O)), Sounds.end());
-}
+void CMonsterSoundMemory::forget_lost() { erase_lost(Sounds, &SoundElem::who); }

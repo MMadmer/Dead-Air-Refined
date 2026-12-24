@@ -181,7 +181,7 @@ bool CWeaponMagazined::TryReload()
                 listener(lua_game_object(), AC);
         }
 
-        m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[m_ammoType]);
+        CWeaponAmmo* ammo = GetAmmoForReload(m_ammoTypes[m_ammoType]);
 
         if (IsMisfire() && iAmmoElapsed)
         {
@@ -190,7 +190,7 @@ bool CWeaponMagazined::TryReload()
             return true;
         }
 
-        if (m_pCurrentAmmo || unlimited_ammo())
+        if (ammo || unlimited_ammo())
         {
             SetPending(true);
             SwitchState(eReload);
@@ -199,8 +199,8 @@ bool CWeaponMagazined::TryReload()
         else
             for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
             {
-                m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[i]);
-                if (m_pCurrentAmmo)
+                ammo = GetAmmoForReload(m_ammoTypes[i]);
+                if (ammo)
                 {
                     m_set_next_ammoType_on_reload = i;
                     SetPending(true);
@@ -344,11 +344,6 @@ void CWeaponMagazined::ReloadMagazine()
         return;
     }
 
-    if (!m_ammo_type_locked)
-    {
-        m_pCurrentAmmo = nullptr;
-    }
-
     if (!m_pInventory)
         return;
 
@@ -358,6 +353,7 @@ void CWeaponMagazined::ReloadMagazine()
         m_set_next_ammoType_on_reload = undefined_ammo_type;
     }
 
+    CWeaponAmmo* ammo = nullptr;
     if (!unlimited_ammo())
     {
         if (m_ammoTypes.size() <= m_ammoType)
@@ -369,15 +365,15 @@ void CWeaponMagazined::ReloadMagazine()
             return;
 
         //попытаться найти в инвентаре патроны текущего типа
-        m_pCurrentAmmo = GetAmmoForReload(tmp_sect_name);
+        ammo = GetAmmoForReload(tmp_sect_name);
 
-        if (!m_pCurrentAmmo && !m_ammo_type_locked)
+        if (!ammo && !m_ammo_type_locked)
         {
             for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
             {
                 //проверить патроны всех подходящих типов
-                m_pCurrentAmmo = GetAmmoForReload(m_ammoTypes[i]);
-                if (m_pCurrentAmmo)
+                ammo = GetAmmoForReload(m_ammoTypes[i]);
+                if (ammo)
                 {
                     m_ammoType = i;
                     break;
@@ -387,7 +383,7 @@ void CWeaponMagazined::ReloadMagazine()
     }
 
     //нет патронов для перезарядки
-    if (!m_pCurrentAmmo && !unlimited_ammo())
+    if (!ammo && !unlimited_ammo())
         return;
 
     u32 condition_type = GetConditionType() & ~eWeaponConditionMagazineRemoved;
@@ -397,7 +393,7 @@ void CWeaponMagazined::ReloadMagazine()
 
     //разрядить магазин, если загружаем патронами другого типа
     if (!m_ammo_type_locked && !m_magazine.empty() &&
-        (!m_pCurrentAmmo || xr_strcmp(m_pCurrentAmmo->cNameSect(), m_magazine.back().m_ammoSect.c_str())))
+        (!ammo || xr_strcmp(ammo->cNameSect(), m_magazine.back().m_ammoSect.c_str())))
         UnloadMagazine();
 
     VERIFY((u32)iAmmoElapsed == m_magazine.size());
@@ -409,7 +405,7 @@ void CWeaponMagazined::ReloadMagazine()
     {
         if (!unlimited_ammo())
         {
-            if (!m_pCurrentAmmo->Get(l_cartridge))
+            if (!ammo->Get(l_cartridge))
                 break;
         }
         ++iAmmoElapsed;
@@ -422,8 +418,8 @@ void CWeaponMagazined::ReloadMagazine()
     SetConditionType(GetConditionType() & ~eWeaponConditionMagazineRemoved);
 
     //выкинуть коробку патронов, если она пустая
-    if (m_pCurrentAmmo && !m_pCurrentAmmo->m_boxCurr)
-        m_pCurrentAmmo->SetDropManual(true);
+    if (ammo && !ammo->m_boxCurr)
+        ammo->SetDropManual(true);
 
     if (GetAmmoMagSize() > iAmmoElapsed)
     {

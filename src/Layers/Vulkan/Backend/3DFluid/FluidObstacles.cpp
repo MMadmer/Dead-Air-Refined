@@ -92,8 +92,6 @@ void CFluidObstacles::ProcessObstacles(const CFluidData& FluidData, float timest
 
 void CFluidObstacles::RenderStaticOOBB(const Fmatrix& Transform)
 {
-    static shared_str strOOBBClipPlane("OOBBClipPlane");
-
     PIX_EVENT(RenderObstacle);
 
     //  Shader must be already set up!
@@ -107,7 +105,7 @@ void CFluidObstacles::RenderStaticOOBB(const Fmatrix& Transform)
         Fvector4 TransformedPlane;
         ClipTransform.transform(TransformedPlane, UnitClipPlanes[i]);
         TransformedPlane.normalize_as_plane();
-        RCache.set_ca(strOOBBClipPlane, i, TransformedPlane);
+        RCache.set_ca("OOBBClipPlane", i, TransformedPlane);
     }
 
     m_pGrid->DrawSlices();
@@ -131,9 +129,6 @@ void CFluidObstacles::ProcessStaticObstacles(const CFluidData& FluidData, const 
 void CFluidObstacles::ProcessDynamicObstacles(
     const CFluidData& FluidData, const Fmatrix& WorldToFluid, float timestep)
 {
-    static shared_str strWorldToLocal("WorldToLocal");
-    static shared_str strLocalToWorld("LocalToWorld");
-
     m_lstRenderables.clear();
     m_lstShells.clear();
     m_lstElements.clear();
@@ -184,8 +179,8 @@ void CFluidObstacles::ProcessDynamicObstacles(
     Fmatrix FluidToWorld;
     FluidToWorld.invert(WorldToFluid);
 
-    RCache.set_c(strWorldToLocal, WorldToFluid);
-    RCache.set_c(strLocalToWorld, FluidToWorld);
+    RCache.set_c("WorldToLocal", WorldToFluid);
+    RCache.set_c("LocalToWorld", FluidToWorld);
 
     for (const IPhysicsShell* shell : m_lstShells)
     {
@@ -213,10 +208,6 @@ void CFluidObstacles::RenderPhysicsShell(const IPhysicsShell* pShell, const Fmat
 void CFluidObstacles::RenderPhysicsElement(
     const IPhysicsElement& Element, const Fmatrix& WorldToFluid, float timestep)
 {
-    static shared_str strMassCenter("MassCenter");
-    static shared_str strOOBBWorldAngularVelocity("OOBBWorldAngularVelocity");
-    static shared_str strOOBBWorldTranslationVelocity("OOBBWorldTranslationVelocity");
-
     //  Shader must be already set up!
     const Fvector3& MassCenter3 = Element.mass_Center();
     Fvector3 AngularVelocity3;
@@ -250,9 +241,9 @@ void CFluidObstacles::RenderPhysicsElement(
     //  Emphasize velocity influence on the fog
     // TranslationVelocity.mul( 2.0f );
 
-    RCache.set_c(strMassCenter, MassCenter);
-    RCache.set_c(strOOBBWorldAngularVelocity, AngularVelocity);
-    RCache.set_c(strOOBBWorldTranslationVelocity, TranslationVelocity);
+    RCache.set_c("MassCenter", MassCenter);
+    RCache.set_c("OOBBWorldAngularVelocity", AngularVelocity);
+    RCache.set_c("OOBBWorldTranslationVelocity", TranslationVelocity);
 
     int iShapeNum = Element.numberOfGeoms();
 
@@ -266,8 +257,6 @@ void CFluidObstacles::RenderPhysicsElement(
 void CFluidObstacles::RenderDynamicOOBB(
     const IPhysicsGeometry& Geometry, const Fmatrix& WorldToFluid, float /*timestep*/)
 {
-    static shared_str strOOBBClipPlane("OOBBClipPlane");
-
     PIX_EVENT(RenderDynamicObstacle);
 
     //  dsdad;
@@ -295,7 +284,7 @@ void CFluidObstacles::RenderDynamicOOBB(
         Fvector4 TransformedPlane;
         ClipTransform.transform(TransformedPlane, UpdatedPlane);
         TransformedPlane.normalize_as_plane();
-        RCache.set_ca(strOOBBClipPlane, i, TransformedPlane);
+        RCache.set_ca("OOBBClipPlane", i, TransformedPlane);
     }
 
     m_pGrid->DrawSlices();

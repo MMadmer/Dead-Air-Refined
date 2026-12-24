@@ -1,4 +1,4 @@
--- A report's save left to run (docs/dead-air/TEST_MATRIX.md): the save loads, the game runs unattended for a while with
+-- A report's save left to run: the save loads, the game runs unattended for a while with
 -- the AI and the simulation going, then the scenario ends - a crash on the way is the finding.
 --   qa_soak_ms = 90000     how long the level runs after the first frames
 --   qa_soak_inventory = false   run it with the inventory open (the actor menu's per-frame work)

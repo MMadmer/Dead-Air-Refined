@@ -22,7 +22,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 OUT_ROOT = os.path.join(REPO, "packaging", "dead-air-x64", "compatibility", "gamedata")
 # The sheet itself is content: it goes to the asset source (Dead-Air-Refined_Assets), the ids stay in the overlay.
-ASSETS = os.environ.get("DAR_ASSETS_GAMEDATA", os.path.join(REPO, "..", "..", "Dead-Air-Refined_Assets", "source", "gamedata"))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+from places import find  # noqa: E402
+
+ASSETS = str(find("assets", "source", "gamedata"))
 SHEET = 512
 CELL = 64
 SS = 4  # supersampling

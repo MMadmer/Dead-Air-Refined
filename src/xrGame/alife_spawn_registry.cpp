@@ -137,17 +137,35 @@ void CALifeSpawnRegistry::load(IReader& file_stream, xrGUID* save_guid)
     Msg("* %d spawn points are successfully loaded", m_spawns.vertex_count());
 }
 
-// A chunk of a spawn point, its bytes left where they are.
-static IReader chunk_in_place(IReader& stream, const u32 id)
+namespace
 {
-    bool compressed = false;
-    const size_t size = stream.find_chunk(id, &compressed);
-    R_ASSERT2(size && !compressed, "The spawn file is damaged: a spawn point lacks a part of its record");
-    return IReader(stream.pointer(), size);
+// The bytes of the packed chunks, which stay when the readers that unpacked them are closed.
+using UnpackedChunks = xr_vector<xr_vector<u8>>;
+
+xr_vector<u8>& keep_unpacked(const IReader& chunk, UnpackedChunks& unpacked)
+{
+    const u8* const bytes = static_cast<const u8*>(chunk.pointer());
+    return unpacked.emplace_back(bytes, bytes + chunk.elapsed());
 }
+
+// A chunk of a spawn point. The bytes of one that is not packed are left where they are.
+IReader spawn_point_chunk(IReader& stream, const u32 id, UnpackedChunks& unpacked)
+{
+    bool packed = false;
+    const size_t size = stream.find_chunk(id, &packed);
+    R_ASSERT2(size, "The spawn file is damaged: a spawn point lacks a part of its record");
+    if (!packed)
+        return IReader(stream.pointer(), size);
+    IReader* const chunk = stream.open_chunk(id);
+    xr_vector<u8>& kept = keep_unpacked(*chunk, unpacked);
+    chunk->close();
+    return IReader(kept.data(), kept.size());
+}
+} // namespace
 
 void CALifeSpawnRegistry::load_spawns(IReader& stream)
 {
+    UnpackedChunks unpacked;
     ServerEntityLoading loading;
     xr_vector<ALife::_SPAWN_ID> ids;
 
@@ -157,10 +175,16 @@ void CALifeSpawnRegistry::load_spawns(IReader& stream)
     u32 number;
     for (IReader* point = points->open_chunk_iterator(number); point; point = points->open_chunk_iterator(number, point))
     {
-        ids.push_back(chunk_in_place(*point, 0).r_u16());
-        IReader entity = chunk_in_place(*point, 1);
-        IReader spawn = chunk_in_place(entity, 0);
-        IReader update = chunk_in_place(entity, 1);
+        void* bytes = point->pointer();
+        const size_t size = point->elapsed();
+        // The iterator closes the point at its next step.
+        if (number & CFS_CompressMark)
+            bytes = keep_unpacked(*point, unpacked).data();
+        IReader record(bytes, size);
+        ids.push_back(spawn_point_chunk(record, 0, unpacked).r_u16());
+        IReader entity = spawn_point_chunk(record, 1, unpacked);
+        IReader spawn = spawn_point_chunk(entity, 0, unpacked);
+        IReader update = spawn_point_chunk(entity, 1, unpacked);
         loading.add(spawn, update);
     }
 

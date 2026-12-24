@@ -32,6 +32,7 @@ extern float g_fov;
 
 class CBulletManager;
 class CMapManager;
+class MapSpotsFile;
 
 class CLevel : public IGame_Level
 {
@@ -119,7 +120,8 @@ private:
     void ApplyHeld(); // to the entities of the server, on the primary thread
     Spawner* m_spawner{};
     u32 m_states_time{};
-    u16 m_states_id{};
+    u32 m_states_due{}; // objects x milliseconds, less than one object of a period
+    u16 m_states_last{}; // the id of whose state was heard last
 
     shared_str m_name;
     shared_str m_caServerOptions;
@@ -289,10 +291,13 @@ public:
 
 protected:
     CMapManager* m_map_manager = nullptr;
+    MapSpotsFile* m_map_spots = nullptr;
     CGameTaskManager* m_game_task_manager = nullptr;
 
 public:
     CMapManager& MapManager() const { return *m_map_manager; }
+    // What the marks of the maps look like.
+    MapSpotsFile& MapSpots() const { return *m_map_spots; }
     CGameTaskManager& GameTaskManager() const { return *m_game_task_manager; }
     void OnAlifeSimulatorLoaded();
     void OnAlifeSimulatorUnLoaded();

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
+// Whom a script of a module may ask over the network (xrGame/xms_net.h): public servers, judged by the address as it is parsed.
+
 #include "xrCore/xrCore.h"
 #include "xrGame/xms_net.h"
 

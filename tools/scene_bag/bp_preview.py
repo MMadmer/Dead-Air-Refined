@@ -11,11 +11,14 @@ import bpy
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from places import find  # noqa: E402
+
 a = sys.argv[sys.argv.index('--') + 1:]
 NAME = a[0]
 FRAME = int(a[1]) if len(a) > 1 else 0
 OUT = os.path.join(HERE, 'out', NAME)
-GD = r"D:\Games\Dead-Air-Refined_Assets\source\gamedata"
+GD = str(find('assets', 'source', 'gamedata'))
 BPDIR = os.path.join(GD, r"meshes\dynamics\weapons\wpn_eat\backpack")
 
 prefs = bpy.context.preferences.addons['io_scene_xray'].preferences

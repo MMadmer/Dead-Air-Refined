@@ -1,3 +1,4 @@
+# Lists the windows of a program on a hidden desktop: title, class, place, whether it answers.
 param(
     [Parameter(Mandatory)]
     [string]$DesktopName,

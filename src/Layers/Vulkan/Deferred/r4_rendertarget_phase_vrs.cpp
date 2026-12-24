@@ -117,9 +117,8 @@ DaVrsTargets* da_vrs_state()
     return target ? target->m_da_vrs : nullptr;
 }
 
-// Neither the depth nor the frame may stay bound for output while a compute pass reads it. The
-// backend's cache records the unbinding, the context's pass ends now (a pending change would only
-// reach it at the next draw).
+// The pass before ends here: what follows is compute work. The backend's cache records it, the
+// context's pass ends now (a pending change would only reach it at the next draw).
 void da_vrs_unbind_targets(CBackend& cmd_list)
 {
     for (u32 i = 0; i < 4; ++i)
@@ -152,7 +151,6 @@ void da_vrs_compute(CBackend& cmd_list, ref_shader& shader, gvk::UnorderedAccess
     cmd_list.Compute(groups_x, groups_y, 1);
     gvk::UnorderedAccessView* none[2] = {};
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
-    cmd_list.clear_CS_resources();
 }
 
 // The mode this frame runs at, before the history check: r__vrs_force as aggressive, an aggressive

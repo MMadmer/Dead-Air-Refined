@@ -10,6 +10,8 @@
 #ifndef STALKER_MOVEMENT_PARAMS_H_INCLUDED
 #define STALKER_MOVEMENT_PARAMS_H_INCLUDED
 
+#include "xrEngine/ObjectRef.h"
+
 namespace MonsterSpace
 {
 enum EBodyState : u32;
@@ -78,7 +80,7 @@ public:
     loophole_type const* cover_loophole() const;
 
 public:
-    IC void cover_fire_object(CGameObject const* object);
+    void cover_fire_object(CGameObject const* object);
     IC CGameObject const* cover_fire_object() const;
 
 public:
@@ -111,7 +113,7 @@ private:
     shared_str m_cover_loophole_id{ "" };
     loophole_type const* m_cover_loophole{};
 
-    CGameObject const* m_cover_fire_object{};
+    ObjectRef<CGameObject const> m_cover_fire_object;
     Fvector m_cover_fire_position_impl{ flt_max, flt_max, flt_max };
     Fvector const* m_cover_fire_position{};
 

@@ -43,13 +43,6 @@ template <typename T>
 IC CMemoryObject<T>::CMemoryObject()
 {
     m_squad_mask.one();
-    m_object = 0;
-}
-
-template <typename T>
-IC bool CMemoryObject<T>::operator==(u16 id) const
-{
-    return (object_id(m_object) == id);
 }
 
 template <typename T>
@@ -62,10 +55,4 @@ IC void CMemoryObject<T>::fill(const T* game_object, const T* self, const squad_
     m_self_params.fill(self);
     m_squad_mask.assign(mask);
     SMemoryObject::fill();
-}
-
-template <typename T>
-IC u16 object_id(const T* object)
-{
-    return (object ? u16(object->ID()) : u16(0xffff));
 }

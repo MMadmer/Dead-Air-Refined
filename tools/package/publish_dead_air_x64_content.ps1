@@ -24,7 +24,7 @@ param(
     [string]$AssetsRepo = "MMadmer/Dead-Air-Refined_Assets",
     # Local clone of the assets repository. The ledger is written here; commits are the
     # operator's to make.
-    [string]$AssetsClone = "D:\Games\Dead-Air-Refined_Assets",
+    [string]$AssetsClone = (& "$PSScriptRoot\..\place.ps1" assets),
     # Proves the packs; built by the ordinary engine build.
     [string]$DeltaTool = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\GrizzlyDelta.exe"),
     # Report what would happen and change nothing.

@@ -12,6 +12,7 @@
 #include "IGame_Level.h"
 #include "XR_IOConsole.h"
 #include "Render.h"
+#include "ObjectRef.h"
 #include "PS_instance.h"
 #include "CustomHUD.h"
 #include "da_media.h"
@@ -48,6 +49,7 @@ IGame_Persistent::IGame_Persistent()
 
     m_pGShaderConstants = xr_new<ShadersExternalData>(); //--#SM+#--
 
+    GEnv.Sound->set_owners({&handle_of, [](const ObjectHandle object) { return g_objects.holds(object); }});
     m_pSound = GEnv.Sound->create_scene();
     DefaultSoundScene = m_pSound;
 }

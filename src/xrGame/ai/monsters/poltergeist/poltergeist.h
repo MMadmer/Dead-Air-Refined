@@ -228,7 +228,7 @@ class CPolterFlame : public CPolterSpecialAbility
 public:
     struct SFlameElement
     {
-        const IGameObject* target_object;
+        ObjectRef<const IGameObject> target_object;
         Fvector position;
         Fvector target_dir;
         u32 time_started;

@@ -22,7 +22,7 @@ class CDangerManager
 public:
     using OBJECTS = xr_vector<CDangerObject>;
     using DANGERS = OBJECTS;
-    using IGNORED = xr_vector<ALife::_OBJECT_ID>;
+    using IGNORED = xr_vector<ObjectHandle>;
 
 public:
     using CVisibleObject = MemorySpace::CVisibleObject;
@@ -50,7 +50,8 @@ public:
     virtual float evaluate(const CDangerObject& object) const;
     virtual float do_evaluate(const CDangerObject& object) const;
     void remove(const CDangerObject& object);
-    void remove_links(const IGameObject* object);
+    // Takes out the dangers of objects that are gone.
+    void forget_lost();
     IC void reset();
 
 public:

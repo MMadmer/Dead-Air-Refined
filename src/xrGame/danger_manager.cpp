@@ -18,14 +18,6 @@
 #include "da_ai_knowledge.h"
 #include "ai_trace.h"
 
-struct CDangerPredicate
-{
-    const IGameObject* m_object;
-
-    IC CDangerPredicate(const IGameObject* object) { m_object = object; }
-    IC bool operator()(const CDangerObject& object) const { return (m_object == object.object()); }
-};
-
 struct CFindPredicate
 {
     const CDangerObject* m_object;
@@ -84,6 +76,8 @@ void CDangerManager::reinit()
 void CDangerManager::reload(LPCSTR section) {}
 void CDangerManager::update()
 {
+    forget_lost();
+
     m_objects.erase(
         std::remove_if(m_objects.begin(), m_objects.end(), CRemoveByTimePredicate(time_line(), this)), m_objects.end());
 
@@ -116,34 +110,17 @@ void CDangerManager::remove(const CDangerObject& object)
     update();
 }
 
-void CDangerManager::remove_links(const IGameObject* object)
+void CDangerManager::forget_lost()
 {
-    if (m_selected && (m_selected->object() == object))
-        m_selected = nullptr;
+    std::erase_if(m_ignored, [](const ObjectHandle object) { return !g_objects.holds(object); });
 
-    m_objects.erase(std::remove_if(m_objects.begin(), m_objects.end(), CDangerPredicate(object)), m_objects.end());
-    // The erase shifts the entries: a selection left past the end would read a destroyed entry until the next update.
-    if (m_selected && m_selected >= m_objects.data() + m_objects.size())
-        m_selected = nullptr;
-
+    const auto lost = [](const CDangerObject& danger) { return danger.lost(); };
+    if (m_selected)
     {
-        OBJECTS::iterator I = m_objects.begin();
-        OBJECTS::iterator E = m_objects.end();
-        for (; I != E; ++I)
-        {
-            if (!(*I).dependent_object())
-                continue;
-
-            if ((*I).dependent_object() != object)
-                continue;
-
-            (*I).clear_dependent_object();
-        }
+        const auto place = m_objects.begin() + (m_selected - m_objects.data());
+        m_selected = lost(*place) ? nullptr : m_selected - std::count_if(m_objects.begin(), place, lost);
     }
-
-    IGNORED::iterator I = std::find(m_ignored.begin(), m_ignored.end(), object->ID());
-    if (I != m_ignored.end())
-        m_ignored.erase(I);
+    std::erase_if(m_objects, lost);
 }
 
 bool CDangerManager::useful(const CDangerObject& object) const
@@ -154,7 +131,7 @@ bool CDangerManager::useful(const CDangerObject& object) const
 
     if (object.object() && !object.dependent_object())
     {
-        IGNORED::const_iterator I = std::find(m_ignored.begin(), m_ignored.end(), object.object()->ID());
+        IGNORED::const_iterator I = std::find(m_ignored.begin(), m_ignored.end(), handle_of(object.object()));
         if (I != m_ignored.end())
             return (false);
     }
@@ -227,7 +204,7 @@ void CDangerManager::add(const CVisibleObject& object)
     if (!object.m_object || !object.m_enabled || object.m_object->getDestroy())
         return;
 
-    const CEntityAlive* obj = smart_cast<const CEntityAlive*>(object.m_object);
+    const CEntityAlive* obj = smart_cast<const CEntityAlive*>(object.m_object.get());
     if (obj && !obj->g_Alive() && (obj->killer_id() != ALife::_OBJECT_ID(-1)))
     {
         add(CDangerObject(obj, obj->Position(), object.m_level_time, CDangerObject::eDangerTypeFreshEntityCorpse,
@@ -243,7 +220,7 @@ void CDangerManager::add(const CSoundObject& object)
     if (!object.m_enabled || (object.m_object && object.m_object->getDestroy()))
         return;
 
-    const CEntityAlive* obj = smart_cast<const CEntityAlive*>(object.m_object);
+    const CEntityAlive* obj = smart_cast<const CEntityAlive*>(object.m_object.get());
 
     if ((object.m_sound_type & SOUND_TYPE_BULLET_HIT) == SOUND_TYPE_BULLET_HIT)
     {
@@ -264,7 +241,7 @@ void CDangerManager::add(const CSoundObject& object)
         bool do_add = true;
         if (object.m_object)
         {
-            const CActor* actor = smart_cast<const CActor*>(object.m_object);
+            const CActor* actor = smart_cast<const CActor*>(object.m_object.get());
             if (actor && !m_object->is_relation_enemy(actor))
                 do_add = false;
         }
@@ -300,7 +277,7 @@ void CDangerManager::add(const CHitObject& object)
     if (object.m_object->ID() == m_object->ID())
         return;
 
-    const CEntityAlive* obj = smart_cast<const CEntityAlive*>(object.m_object);
+    const CEntityAlive* obj = smart_cast<const CEntityAlive*>(object.m_object.get());
     // A non-CEntityAlive hitter (physics debris) fails the cast, and obj is dereferenced right away.
     if (!obj)
         return;
@@ -339,12 +316,28 @@ void CDangerManager::add(const CDangerObject& object)
 void CDangerManager::ignore(const CGameObject* object)
 {
     VERIFY(object);
-    IGNORED::const_iterator I = std::find(m_ignored.begin(), m_ignored.end(), object->ID());
+    const ObjectHandle handle = handle_of(object);
+    IGNORED::const_iterator I = std::find(m_ignored.begin(), m_ignored.end(), handle);
     if (I != m_ignored.end())
         return;
 
-    m_ignored.push_back(object->ID());
+    m_ignored.push_back(handle);
 }
 
-void CDangerManager::save(NET_Packet& packet) const { save_data(m_ignored, packet); }
-void CDangerManager::load(IReader& packet) { load_data(m_ignored, packet); }
+void CDangerManager::save(NET_Packet& packet) const
+{
+    xr_vector<ALife::_OBJECT_ID> ids;
+    ids.reserve(m_ignored.size());
+    for (const ObjectHandle object : m_ignored)
+        ids.push_back(object.id);
+    save_data(ids, packet);
+}
+
+void CDangerManager::load(IReader& packet)
+{
+    xr_vector<ALife::_OBJECT_ID> ids;
+    load_data(ids, packet);
+    m_ignored.clear();
+    for (const ALife::_OBJECT_ID id : ids)
+        m_ignored.push_back(g_objects.expected(id));
+}

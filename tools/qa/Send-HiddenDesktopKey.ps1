@@ -1,3 +1,4 @@
+# Presses a key in a program's window on a hidden desktop.
 param(
     [Parameter(Mandatory)]
     [string]$DesktopName,

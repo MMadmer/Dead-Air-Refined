@@ -4,7 +4,6 @@
 #pragma once
 
 #include "known_infos.h"
-#include "PdaMsg.h"
 #include "encyclopedia_article_defs.h"
 #include "character_info_defs.h"
 #include "relations.h"
@@ -16,7 +15,6 @@
 
 // What the simulation remembers by the id of whom it is about.
 using CInfoPortionRegistry = CALifeAbstractRegistry<u16, KnownInfos>; // the infos everybody knows
-using CKnownContactsRegistry = CALifeAbstractRegistry<u16, TALK_CONTACT_VECTOR>; // whom the actor talked to
 using CEncyclopediaRegistry = CALifeAbstractRegistry<u16, ARTICLE_VECTOR>; // the articles the actor knows
 using CGameNewsRegistry = CALifeAbstractRegistry<u16, NewsLog>; // the news the actor received
 using CSpecificCharacterRegistry = CALifeAbstractRegistry<shared_str, int>; // the characters that are in use
@@ -39,8 +37,8 @@ struct CALifeRegistrySet : Registries...
 
 // The order of the list is the order of the registries in a save.
 using CALifeRegistries =
-    CALifeRegistrySet<CInfoPortionRegistry, Relations, CKnownContactsRegistry, CEncyclopediaRegistry,
-        CGameNewsRegistry, CSpecificCharacterRegistry, CMapLocationRegistry, CGameTaskRegistry, CActorStatisticRegistry>;
+    CALifeRegistrySet<CInfoPortionRegistry, Relations, CEncyclopediaRegistry, CGameNewsRegistry,
+        CSpecificCharacterRegistry, CMapLocationRegistry, CGameTaskRegistry, CActorStatisticRegistry>;
 
 class CALifeObjectRegistry;
 

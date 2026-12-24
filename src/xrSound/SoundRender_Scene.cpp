@@ -140,7 +140,7 @@ void CSoundRender_Scene::play_at(ref_sound& S, IGameObject* O, const Fvector* po
     bool flat = flat_one(*S._handle());
     if (psSoundStreamerMode && !SoundRender->streamer_admits(S, flat))
         return;
-    S->g_object = O;
+    S->g_object = SoundRender->owner(O);
     if (S._feedback())
         ((CSoundRender_Emitter*)S._feedback())->rewind();
     else
@@ -173,7 +173,7 @@ void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flag
     S->s_type = orig->s_type;
     S->g_type = orig->g_type;
     S->bus = orig->bus != SoundMixTable::NONE ? orig->bus : ((CSoundRender_Source*)orig->handle)->bus();
-    S->g_object = O;
+    S->g_object = SoundRender->owner(O);
     if (handle == orig->handle)
         S->tails = orig->tails;
 
@@ -211,20 +211,6 @@ size_t CSoundRender_Scene::update()
     const size_t told = s_events.size();
     s_events.clear();
     return told;
-}
-
-void CSoundRender_Scene::object_relcase(IGameObject* obj)
-{
-    if (obj)
-    {
-        for (const auto& emit : s_emitters)
-        {
-            if (emit)
-                if (emit->owner_data)
-                    if (obj == emit->owner_data->g_object)
-                        emit->owner_data->g_object = nullptr;
-        }
-    }
 }
 
 float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion)

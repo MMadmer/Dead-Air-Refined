@@ -241,7 +241,8 @@ void CControl_Manager::capture(CControl_Com* com, ControlCom::EControlType type)
     VERIFY(!capturer || is_base(capturer));
 #endif
 
-    AiTrace::put(AiTrace::Event::Capture, m_object->ID(), type, com_type(com));
+    if (AiTrace::tracing())
+        AiTrace::put(AiTrace::Event::Capture, m_object->ID(), type, com_type(com));
     if (target->is_active())
     {
         target->ced()->on_release();
@@ -286,7 +287,8 @@ void CControl_Manager::release(CControl_Com* com, ControlCom::EControlType type)
     VERIFY(capturer == com);
 #endif
 
-    AiTrace::put(AiTrace::Event::Release, m_object->ID(), type, com_type(com));
+    if (AiTrace::tracing())
+        AiTrace::put(AiTrace::Event::Release, m_object->ID(), type, com_type(com));
     // select new capture if there is a base controller
     if (CControl_Com* base = m_base_elems[type])
     {

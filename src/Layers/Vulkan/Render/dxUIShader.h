@@ -36,6 +36,5 @@ private:
 };
 
 // The rectangle of the window a shader draws, and of the picture in it, for shaders that name them.
-const shared_str& ui_rect_name();
-const shared_str& ui_uv_name();
+inline constexpr ConstantName kUiRect{"xms_ui_rect"}, kUiUv{"xms_ui_uv"};
 } // namespace xray::render

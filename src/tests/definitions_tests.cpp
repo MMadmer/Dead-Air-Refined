@@ -12,6 +12,7 @@
 #include "encyclopedia_article.h"
 #include "factions.h"
 #include "task_definitions.h"
+#include "xrScriptEngine/script_engine.hpp"
 #else
 // The game's headers name their neighbours by the file alone.
 #pragma include_alias("InfoPortionDefs.h", "xrServerEntities/InfoPortionDefs.h")
@@ -180,7 +181,9 @@ void start()
         </phrase>
     </phrase_list>
 </dialog>
-<dialog id="made">
+<dialog id="made" priority="2">
+    <caption>made_caption</caption>
+    <has_info>met</has_info>
     <init_func>quest.make</init_func>
 </dialog>
 </game_dialogs>
@@ -629,6 +632,62 @@ TEST(definitions, a_dialog_is_read_with_its_phrases)
     CHECK(asked && !asked->IsDummy() && asked->script_text == "quest.answer");
     CHECK(first && first->next.size() == 2 && first->next[0] == yes && first->next[1] == asked, "one that is not there is no answer");
     CHECK(asked && asked->next.size() == 1 && asked->next[0] == first, "a talk may come back");
+    forget_dialogs();
+}
+
+namespace
+{
+// The scripts' engine with a function that makes dialogs and says how often it has.
+struct DialogScripts
+{
+    DialogScripts()
+    {
+        GEnv.ScriptEngine = xr_new<CScriptEngine>();
+        GEnv.ScriptEngine->init(&CDialogScriptHelper::script_register, false);
+        lua_State* L = GEnv.ScriptEngine->lua();
+        const bool loaded = luaL_dostring(L, "quest = { times = 0 }\n"
+                                             "function quest.make(dialog)\n"
+                                             "    quest.times = quest.times + 1\n"
+                                             "    dialog:AddPhrase('made ' .. quest.times, '0', '', 0)\n"
+                                             "end\n") == 0;
+        CHECK(loaded, "%s", loaded ? "" : lua_tostring(L, -1));
+    }
+    ~DialogScripts() { xr_delete(GEnv.ScriptEngine); }
+};
+
+std::string first_text_of(const std::shared_ptr<const DialogDefinition>& dialog)
+{
+    const CPhrase* first = dialog ? dialog->phrases.find("0") : nullptr;
+    return first ? of(first->text) : "no phrase";
+}
+} // namespace
+
+// Of the files or virtual, a dialog that a function makes is made once and anew after the scripts have said so, and what
+// its file says of it holds every time.
+TEST(definitions, a_dialog_is_made_anew_when_the_scripts_say_so)
+{
+    start();
+    tests::set_settings("[dialogs]\nfiles = small_dialogs\n");
+    read_dialogs();
+    {
+        const DialogScripts scripts;
+        const auto first = find_dialog("made");
+        CHECK(first_text_of(first) == "made 1", "%s", first_text_of(first).c_str());
+        CHECK(find_dialog("made") == first, "it is made once");
+
+        CHECK(invalidate_dialog("made"));
+        const auto second = find_dialog("made");
+        CHECK(first_text_of(second) == "made 2", "%s", first_text_of(second).c_str());
+        CHECK(second && second->phrases.size() == 1 && second->caption == "made_caption" && second->priority == 2);
+        CHECK(second && script_of(second->script).has == Strings{"met"});
+        CHECK(first_text_of(first) == "made 1", "whoever has the one before keeps it whole");
+
+        CHECK(register_dialog("virtual", "quest.make") && first_text_of(find_dialog("virtual")) == "made 3");
+        CHECK(invalidate_dialog("virtual") && first_text_of(find_dialog("virtual")) == "made 4");
+
+        const auto talk = find_dialog("talk");
+        CHECK(invalidate_dialog("talk") && find_dialog("talk") == talk, "its file has the phrases");
+    }
     forget_dialogs();
 }
 

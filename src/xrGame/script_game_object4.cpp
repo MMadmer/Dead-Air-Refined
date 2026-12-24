@@ -234,6 +234,7 @@ CSightParams CScriptGameObject::sight_params()
         return (result);
     }
 
+    stalker->sight().forget_lost();
     const CSightControlAction& action = stalker->sight().current_action();
     CSightParams result;
     result.m_sight_type = action.sight_type();

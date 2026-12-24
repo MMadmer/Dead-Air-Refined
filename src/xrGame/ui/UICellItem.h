@@ -1,9 +1,11 @@
 #pragma once
 
+#include "xrEngine/ObjectRef.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "UIDialogWnd.h"
 #include "UIItemPicture.h"
 
+class CInventoryItem;
 class CUIDragItem;
 class CUIDragDropListEx;
 class CUICellItem;
@@ -56,6 +58,7 @@ private:
 
 protected:
     xr_vector<CUICellItem*> m_childs;
+    ObjectRef<CInventoryItem> m_item;
 
     CUIDragDropListEx* m_pParentList;
     CUIProgressBar* m_pConditionState;
@@ -78,6 +81,11 @@ public:
     virtual void Draw();
     virtual void Update();
     virtual void OnAfterChild(CUIDragDropListEx* parent_list){};
+
+    // The item the cell shows: none in a cell of its own kind, and none any more once the item is gone. Whoever owns the
+    // cell takes it away then.
+    [[nodiscard]] CInventoryItem* item() const { return m_item; }
+    [[nodiscard]] bool outlived_its_item() const { return m_item.lost(); }
 
     u32 ChildsCount();
     void PushChild(CUICellItem*);
@@ -103,7 +111,6 @@ public:
 
 public:
     static CUICellItem* m_mouse_selected_item;
-    void* m_pData;
     int m_index;
     u32 m_drawn_frame;
     bool m_b_destroy_childs;

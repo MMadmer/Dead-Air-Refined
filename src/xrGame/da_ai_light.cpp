@@ -256,13 +256,13 @@ bool process_flash(CAI_Stalker& npc, SenseState& state, SenseState::Stimulus& st
         if (!rays || !RayBudget::left())
             return false;
         --rays;
-        stimulus.muzzle_hidden = !los(eye, stimulus.position, &npc);
+        stimulus.muzzle_hidden = !los(eye, stimulus.position);
     }
     if (stimulus.muzzle_hidden)
     {
         if (!rays || !RayBudget::left())
             return false;
-        if (!los(eye, stimulus.head, &npc))
+        if (!los(eye, stimulus.head))
         {
             stat_add(Stat::s_flash_x_los, 1.f, community);
             return true;
@@ -370,7 +370,7 @@ void scan_lamps(CAI_Stalker& npc, SenseState& state, u32 ray_cap)
             continue;
         }
         ++traced;
-        if (los(eye, item.position, &npc))
+        if (los(eye, item.position))
         {
             notice(npc, state, *item.carrier, c.flashlight.at(eye.distance_to(item.position)), item.glow);
             item.done = true;
@@ -412,7 +412,7 @@ void scan_lamps(CAI_Stalker& npc, SenseState& state, u32 ray_cap)
         Fvector target;
         target.lerp(lamp.spot, eye, _min(.3f / spot_distance, 1.f));
         ++traced;
-        if (!los(eye, target, &npc))
+        if (!los(eye, target))
             continue;
         const float err = c.flashlight.at(spot_distance) + c.spot_err_k * item.position.distance_to(lamp.spot);
         notice(npc, state, *item.carrier, err, 1.f - err / 60.f);

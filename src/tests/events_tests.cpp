@@ -9,7 +9,9 @@
 
 #include "check.h"
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -152,6 +154,17 @@ TEST(events, the_place_of_a_speaker_goes_before_the_moment)
     queue.Push(slot(3), 1);
     queue.Push(slot(2), 0);
     CHECK(heard(queue) == "12356");
+
+    std::vector<u32> spoken;
+    for (u32 round = 0; round < 3; ++round) // the memory of a round serves the ones after it
+    {
+        spoken.clear();
+        for (u32 i = 0; i < 90; ++i)
+            queue.Push(slot(u16(i)), 2 - i % 3);
+        queue.Drain([&](const GameEvent& event) { spoken.push_back(event.as<GameEvent::Slot>().slot); });
+        CHECK(spoken.size() == 90);
+        CHECK(std::ranges::is_sorted(spoken, {}, [](u32 i) { return std::pair(2 - i % 3, i); }));
+    }
 }
 
 TEST(events, what_is_said_in_answer_waits_for_the_next_time)

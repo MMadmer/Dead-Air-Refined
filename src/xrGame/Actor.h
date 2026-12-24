@@ -1,5 +1,6 @@
 #pragma once
 
+#include "xrEngine/ObjectRef.h"
 #include "xrEngine/Feel_Touch.h"
 #include "xrEngine/Feel_Sound.h"
 #include "xrCore/AnyButLast.h"
@@ -33,7 +34,6 @@ struct InfoDefinition;
 struct GAME_NEWS_DATA;
 class CActorCondition;
 class CCustomOutfit;
-class CKnownContactsRegistryWrapper;
 class CEncyclopediaRegistryWrapper;
 class CGameTaskRegistryWrapper;
 class CGameNewsRegistryWrapper;
@@ -291,7 +291,6 @@ public:
     void ConsumeAdrenalineSaveState(u16 objectId);
 public:
     void detach_Vehicle();
-    void lose_holder();
     void steer_Vehicle(float angle);
     void attach_Vehicle(CHolderCustom* vehicle);
     bool use_HolderEx(CHolderCustom* object, bool bForce);
@@ -299,7 +298,10 @@ public:
 
 protected:
     CHolderCustom* m_holder;
+    ObjectWatch m_holder_end; // he is out of it before it goes
     u16 m_holderID;
+    void set_holder(CHolderCustom* holder);
+    void HolderGone(IGameObject*);
     bool use_Holder(CHolderCustom* holder);
 
     bool use_Vehicle(CHolderCustom* object);
@@ -406,12 +408,14 @@ public:
     pcstr GetDefaultActionForObject() const { return m_sDefaultObjAction.c_str(); }
 
 protected:
-    CGameObject* m_pUsableObject;
+    // One object under several types: the Use key may come before the next look, and then all of them are empty if it
+    // is gone.
+    ObjectRef<CGameObject> m_pUsableObject;
     // Person we're looking at
-    CInventoryOwner* m_pPersonWeLookingAt;
-    CHolderCustom* m_pVehicleWeLookingAt;
-    CGameObject* m_pObjectWeLookingAt;
-    CInventoryBox* m_pInvBoxWeLookingAt;
+    ObjectRef<CInventoryOwner> m_pPersonWeLookingAt;
+    ObjectRef<CHolderCustom> m_pVehicleWeLookingAt;
+    ObjectRef<CGameObject> m_pObjectWeLookingAt;
+    ObjectRef<CInventoryBox> m_pInvBoxWeLookingAt;
 
     // Tip for action for object we're looking at
     shared_str m_sDefaultObjAction;
@@ -654,7 +658,6 @@ public:
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Export(NET_Packet& P); // export to server
     virtual void net_Destroy();
-    virtual void net_Relcase(IGameObject* O); //
     virtual void on_requested_spawn(IGameObject* object);
     // object serialization
     virtual void save(NET_Packet& output_packet);

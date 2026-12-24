@@ -47,7 +47,7 @@ void CUIOutfitDragDropList::SetOutfit(CUICellItem* itm)
     {
         if (itm)
         {
-            PIItem _iitem = (PIItem)itm->m_pData;
+            PIItem _iitem = itm->item();
             CCustomOutfit* pOutfit = smart_cast<CCustomOutfit*>(_iitem);
             VERIFY(pOutfit);
             m_background->InitTexture(pOutfit->GetFullIconName().c_str());

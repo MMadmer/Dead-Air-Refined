@@ -20,7 +20,7 @@ param(
     # directories and a long tail of small ones - and a uniform split would flatter the policy.
     [int]$Directories = 60,
     [string]$WorkRoot,
-    [string]$ConverterPath = "D:\Games\Dead Air\tools\AXRToolset\bin\converter.exe"
+    [string]$ConverterPath = (& "$PSScriptRoot\..\place.ps1" converter)
 )
 
 $ErrorActionPreference = "Stop"

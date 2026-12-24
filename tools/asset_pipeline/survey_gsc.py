@@ -7,17 +7,10 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
 
-RAW = r"D:/Games/X-Ray CoP SDK/editors/rawdata/textures"
-SDK_DDS = r"D:/Games/X-Ray CoP SDK/editors/gamedata/textures"
-ORIG = [r"D:/Games/Dead Air/_work/texaudit/dar2", r"D:/Games/Dead Air/_work/texaudit/stock"]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common import GSC_RAW as RAW, find, orig_path  # noqa: E402
 
-
-def orig_path(rel):
-    for r in ORIG:
-        p = os.path.join(r, rel)
-        if os.path.isfile(p):
-            return p
-    return None
+SDK_DDS = str(find('sdk', 'editors', 'gamedata', 'textures'))
 
 
 def check(rec):

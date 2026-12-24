@@ -170,8 +170,6 @@ public:
     virtual u32 ef_detector_type() const;
 
     virtual CVisualMemoryManager* visual_memory() const { return (0); }
-    virtual void net_Relcase(IGameObject* O);
-    bool hears_farewells() override { return true; }
 
     virtual Fvector predict_position(const float& time_to_check) const;
     virtual Fvector target_position() const;

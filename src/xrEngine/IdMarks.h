@@ -36,6 +36,31 @@ public:
                 function(i * Bits + size_t(std::countr_zero(word)));
     }
 
+    // The marks that follow an id, round and round the ids: `count` of them, none of them twice. Answers the last one
+    // met, where the next walk goes on.
+    template <typename Function>
+    [[nodiscard]] size_t follow(size_t last, size_t count, Function&& function) const
+    {
+        const size_t first = last / Bits;
+        const u64 behind = ~u64(0) << (last % Bits) << 1;
+        // the word the walk begins in is met again at its end, for what is not behind the id
+        for (size_t i = 0; i <= m_words.size() && count; ++i)
+        {
+            const size_t place = (first + i) % m_words.size();
+            u64 word = m_words[place].load(std::memory_order_relaxed);
+            if (!i)
+                word &= behind;
+            else if (i == m_words.size())
+                word &= ~behind;
+            for (; word && count; word &= word - 1, --count)
+            {
+                last = place * Bits + size_t(std::countr_zero(word));
+                function(last);
+            }
+        }
+        return last;
+    }
+
     template <typename Function>
     void take(Function&& each)
     {

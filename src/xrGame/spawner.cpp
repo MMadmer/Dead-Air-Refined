@@ -120,7 +120,10 @@ void Spawner::Announced(const SpawnNotice& spawn)
         return;
     if (spawn.at_once || Device.dwPrecacheFrame)
     {
-        Ask(*entity, 0.f);
+        // A level begins with hundreds that are made one after another, and the asset lane reads ahead of them. There is
+        // nothing to read ahead of in one that is made in this very round.
+        if (Device.dwPrecacheFrame)
+            Ask(*entity, 0.f);
         m_arrivals.push_back(spawn);
     }
     else

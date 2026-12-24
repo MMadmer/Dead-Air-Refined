@@ -2,64 +2,26 @@
 
 namespace xray::render
 {
+// The constants of a backend, found by R_constant.
 class R_constants
 {
+    ConstantCache m_cache;
+
 public:
-    enum BufferType
+    // The table of the pass; null: a pass without constants.
+    void set_table(const R_constant_table* table, u32 context_id)
     {
-        BT_PixelBuffer,
-        BT_VertexBuffer,
-        BT_GeometryBuffer,
-        BT_ComputeBuffer,
-        BT_HullBuffer,
-        BT_DomainBuffer
-    };
-
-    explicit R_constants(CBackend& cmd_list_in) : cmd_list(cmd_list_in) { dirty_buffers.reserve(16); }
-    void flush_cache();
-    void discard_pending();
-    void queue_for_flush(CConstantBuffer& Buffer)
-    {
-        if (!Buffer.NeedsFlush())
-            return;
-
-        // Dedupe against the list itself, not the buffer's queued flag: the flag can desync
-        // from the actual list (a dirty buffer stuck flagged but listed nowhere is never
-        // flushed again, and every draw using it then reads stale GPU constants — observed
-        // as all local lights blacking out at high fps once the camera goes still).
-        if (std::find(dirty_buffers.begin(), dirty_buffers.end(), &Buffer) == dirty_buffers.end())
-            dirty_buffers.push_back(&Buffer);
+        m_cache.use(table ? &table->get_layout() : nullptr,
+            [&](u32 i) { return &table->get_buffer(i)->Values(context_id); });
     }
+    void forget() { m_cache.forget(); }
+    ICF void flush(gvk::Context& context) { m_cache.flush(context); }
 
-public:
     // fp, non-array versions
     template <typename... Args>
-    ICF void set(R_constant* C, Args&&... args)
+    ICF void set(R_constant* C, const Args&... args)
     {
-        if (C->destination & RC_dest_pixel)
-        {
-            set<BT_PixelBuffer>(C, C->ps, std::forward<Args>(args)...);
-        } // a_pixel.b_dirty=TRUE;		}
-        if (C->destination & RC_dest_vertex)
-        {
-            set<BT_VertexBuffer>(C, C->vs, std::forward<Args>(args)...);
-        } //  a_vertex.b_dirty=TRUE;		}
-        if (C->destination & RC_dest_geometry)
-        {
-            set<BT_GeometryBuffer>(C, C->gs, std::forward<Args>(args)...);
-        } //  a_vertex.b_dirty=TRUE;		}
-        if (C->destination & RC_dest_hull)
-        {
-            set<BT_HullBuffer>(C, C->hs, std::forward<Args>(args)...);
-        } //  a_vertex.b_dirty=TRUE;		}
-        if (C->destination & RC_dest_domain)
-        {
-            set<BT_DomainBuffer>(C, C->ds, std::forward<Args>(args)...);
-        } //  a_vertex.b_dirty=TRUE;		}
-        if (C->destination & RC_dest_compute)
-        {
-            set<BT_ComputeBuffer>(C, C->cs, std::forward<Args>(args)...);
-        } //  a_vertex.b_dirty=TRUE;		}
+        each_stage(*C, [&](ConstantValues& values, R_constant_load& L) { CConstantBuffer::set(values, C, L, args...); });
     }
 
     // scalars, non-array versions
@@ -72,32 +34,9 @@ public:
 
     // fp, array versions
     template <typename... Args>
-    ICF void seta(R_constant* C, u32 e, Args&& ... args)
+    ICF void seta(R_constant* C, u32 e, const Args&... args)
     {
-        if (C->destination & RC_dest_pixel)
-        {
-            seta<BT_PixelBuffer>(C, C->ps, e, std::forward<Args>(args)...);
-        } //  a_pixel.b_dirty=TRUE;	}
-        if (C->destination & RC_dest_vertex)
-        {
-            seta<BT_VertexBuffer>(C, C->vs, e, std::forward<Args>(args)...);
-        } //  a_vertex.b_dirty=TRUE;	}
-        if (C->destination & RC_dest_geometry)
-        {
-            seta<BT_GeometryBuffer>(C, C->gs, e, std::forward<Args>(args)...);
-        } //  a_vertex.b_dirty=TRUE;	}
-        if (C->destination & RC_dest_hull)
-        {
-            seta<BT_HullBuffer>(C, C->hs, e, std::forward<Args>(args)...);
-        } //  a_vertex.b_dirty=TRUE;		}
-        if (C->destination & RC_dest_domain)
-        {
-            seta<BT_DomainBuffer>(C, C->ds, e, std::forward<Args>(args)...);
-        } //  a_vertex.b_dirty=TRUE;		}
-        if (C->destination & RC_dest_compute)
-        {
-            seta<BT_ComputeBuffer>(C, C->cs, e, std::forward<Args>(args)...);
-        } //  a_vertex.b_dirty=TRUE;		}
+        each_stage(*C, [&](ConstantValues& values, R_constant_load& L) { CConstantBuffer::seta(values, C, L, e, args...); });
     }
 
     // scalars, array versions
@@ -108,82 +47,38 @@ public:
         seta(C, e, data);
     }
 
-    //
-    ICF void flush()
-    {
-        flush_cache();
-    }
-
+    // Where a stage does not read the constant, or it is shorter than DataSize, the answer is null.
     ICF void access_direct(R_constant* C, size_t DataSize, void** ppVData, void** ppGData, void** ppPData)
     {
-        if (ppPData)
-        {
-            if (C->destination & RC_dest_pixel)
-            {
-                access_direct<BT_PixelBuffer>(C, C->ps, ppPData, DataSize);
-            }
-            else
-                *ppPData = 0;
-        }
-
-        if (ppVData)
-        {
-            if (C->destination & RC_dest_vertex)
-            {
-                access_direct<BT_VertexBuffer>(C, C->vs, ppVData, DataSize);
-            }
-            else
-                *ppVData = 0;
-        }
-
-        if (ppGData)
-        {
-            if (C->destination & RC_dest_geometry)
-            {
-                access_direct<BT_GeometryBuffer>(C, C->gs, ppGData, DataSize);
-            }
-            else
-                *ppGData = 0;
-        }
+        const auto access = [&](void** data, u32 destination, gvk::Stage stage, u32 shift, const R_constant_load& L) {
+            if (!data)
+                return;
+            *data = nullptr;
+            if (C->destination & destination)
+                m_cache.change(stage, C->destination >> shift & 0xF,
+                    [&](ConstantValues& values) { *data = values.access(L.index, DataSize); });
+        };
+        access(ppPData, RC_dest_pixel, gvk::Stage::PS, RC_dest_pixel_cb_index_shift, C->ps);
+        access(ppVData, RC_dest_vertex, gvk::Stage::VS, RC_dest_vertex_cb_index_shift, C->vs);
+        access(ppGData, RC_dest_geometry, gvk::Stage::GS, RC_dest_geometry_cb_index_shift, C->gs);
     }
 
 private:
-    template<BufferType BType, typename... Args>
-    void set(R_constant* C, R_constant_load& L, Args&&... args)
+    // fn(values, L) for each stage that reads the constant.
+    template <typename Fn>
+    ICF void each_stage(R_constant& C, Fn&& fn)
     {
-        CConstantBuffer& Buffer = GetCBuffer<BType>(C);
-        Buffer.set(C, L, std::forward<Args>(args)...);
-        queue_for_flush(Buffer);
+        const u32 destination = C.destination;
+        const auto apply = [&](u32 bit, gvk::Stage stage, u32 shift, R_constant_load& L) {
+            if (destination & bit)
+                m_cache.change(stage, destination >> shift & 0xF, [&](ConstantValues& values) { fn(values, L); });
+        };
+        apply(RC_dest_pixel, gvk::Stage::PS, RC_dest_pixel_cb_index_shift, C.ps);
+        apply(RC_dest_vertex, gvk::Stage::VS, RC_dest_vertex_cb_index_shift, C.vs);
+        apply(RC_dest_geometry, gvk::Stage::GS, RC_dest_geometry_cb_index_shift, C.gs);
+        apply(RC_dest_hull, gvk::Stage::HS, RC_dest_hull_cb_index_shift, C.hs);
+        apply(RC_dest_domain, gvk::Stage::DS, RC_dest_domain_cb_index_shift, C.ds);
+        apply(RC_dest_compute, gvk::Stage::CS, RC_dest_compute_cb_index_shift, C.cs);
     }
-
-    template<BufferType BType, typename... Args>
-    void seta(R_constant* C, R_constant_load& L, u32 e, Args&&... args)
-    {
-        CConstantBuffer& Buffer = GetCBuffer<BType>(C);
-        Buffer.seta(C, L, e, std::forward<Args>(args)...);
-        queue_for_flush(Buffer);
-    }
-
-    template<BufferType BType>
-    void access_direct(R_constant* C, R_constant_load& L, void** ppData, size_t DataSize)
-    {
-        CConstantBuffer& Buffer = GetCBuffer<BType>(C);
-        *ppData = Buffer.AccessDirect(L, DataSize);
-        if (*ppData)
-            queue_for_flush(Buffer);
-    }
-
-    template<BufferType BType>
-    CConstantBuffer& GetCBuffer(R_constant* C) const = delete; // no implicit specialization
-
-    CBackend& cmd_list;
-    xr_vector<CConstantBuffer*> dirty_buffers;
 };
-
-template<> CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_PixelBuffer>(R_constant* C) const;
-template<> CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_VertexBuffer>(R_constant* C) const;
-template<> CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_GeometryBuffer>(R_constant* C) const;
-template<> CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_ComputeBuffer>(R_constant* C) const;
-template<> CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_HullBuffer>(R_constant* C) const;
-template<> CConstantBuffer& R_constants::GetCBuffer<R_constants::BT_DomainBuffer>(R_constant* C) const;
 } // namespace xray::render

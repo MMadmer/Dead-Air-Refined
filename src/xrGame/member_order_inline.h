@@ -34,7 +34,5 @@ IC u32 CMemberOrder::selected_enemy() const { return (m_selected_enemy); }
 IC void CMemberOrder::selected_enemy(u32 selected_enemy) { m_selected_enemy = selected_enemy; }
 IC void CMemberOrder::cover(const CCoverPoint* object_cover) const { m_cover = object_cover; }
 IC const CCoverPoint* CMemberOrder::cover() const { return (m_cover); }
-IC CMemberOrder::CMemberDeathReaction& CMemberOrder::member_death_reaction() { return (m_member_death_reaction); }
-IC CMemberOrder::CGrenadeReaction& CMemberOrder::grenade_reaction() { return (m_grenade_reaction); }
 IC bool CMemberOrder::detour() const { return (m_detour); }
 IC void CMemberOrder::detour(const bool& value) { m_detour = value; }
