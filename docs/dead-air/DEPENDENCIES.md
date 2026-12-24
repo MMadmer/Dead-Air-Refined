@@ -228,6 +228,8 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 ## Build policy
 
 - CMake presets and Ninja Multi-Config are the only supported build pipeline.
+- The MSVC toolset is the one `tools/build/toolset.txt` names, here and on the runners: every script that starts the compiler
+  asks `tools/build/developer_prompt.ps1` for its environment.
 - A build folder is configured and built in a console of the UTF-8 code page (`chcp 65001`), as the build scripts do. The
   compiler names the headers it includes in the console's code page, and Ninja recognises those lines by their bytes: under
   another code page nothing is rebuilt when a header changes.

@@ -141,7 +141,8 @@ class Run:
 
     def build(self, checks):
         """Makes the programs the checks lack."""
-        lacks = {name for check in checks for name in check.things if needs.NEEDS[name].program and needs.NEEDS[name].lacking(self.options.config)}
+        lacks = {name for check in checks for name in check.things
+                 if needs.NEEDS[name].made_here() and needs.NEEDS[name].lacking(self.options.config)}
         log = LEFT / "build.log"
         for made, commands in needs.orders([name for name in needs.NEEDS if name in lacks], self.options.config):
             names = ", ".join(need.says for need in made)

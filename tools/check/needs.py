@@ -34,11 +34,15 @@ class Need:
     def path(self, config):
         return ROOT / self.program.format(bin=folder(self.config or config)) if self.program else None
 
+    def made_here(self):
+        """Whether it is a program this system builds."""
+        return bool(self.program) and (WINDOWS or self.linux)
+
     def lacking(self, config):
         """Why a check that needs this cannot run, or None."""
         if self.where:
             return self.where()
-        if not (WINDOWS or self.linux):
+        if not self.made_here():
             return f"built only on Windows: {self.says}"
         path = self.path(config)
         if not path.is_file():
