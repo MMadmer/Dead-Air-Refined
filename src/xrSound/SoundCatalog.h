@@ -31,13 +31,15 @@ struct SoundHeader
 class SoundCatalog final : Noncopyable
 {
 public:
-    // Without a path nothing is kept on the disk.
-    void open(pcstr path);
+    // `path` is where it is kept between two runs, `folder` that of the sounds that are read before the game names them;
+    // without the one nothing is kept, without the other nothing is read ahead.
+    void open(pcstr path, pcstr folder);
     // `file` is the whole path of a sound; false when there is no such sound or it cannot be played.
     bool describe(pcstr file, SoundHeader& header, std::optional<SoundFindings>* findings = nullptr);
     // What has been found in a sound that is described already.
     void learn(pcstr file, const SoundFindings& findings);
-    // Writes what is new, in the background; `now` in seconds. What was learnt last waits a little for more.
+    // The next few of the sounds nobody has named yet are read, and what is new is written, both in the background; `now`
+    // in seconds. What was learnt last waits a little for more.
     void update(double now);
     void close();
 
@@ -51,18 +53,37 @@ private:
         SoundHeader header;
         SoundFindings findings;
         u32 examined{}; // whether there are any
+
+        [[nodiscard]] bool same_file(const Entry& other) const
+        {
+            return name == other.name && checksum == other.checksum && size == other.size && time == other.time;
+        }
     };
 
     static constexpr u32 MAGIC = 0x43534247; // GBSC
     static constexpr u32 VERSION = 3;
-    static constexpr double QUIET = 10.;
+    static constexpr double QUIET = 10., LONGEST_WAIT = 60.; // seconds
+    static constexpr u32 READ_AT_ONCE = 32;
 
     xr_flat_hash_map<u64, Entry> m_entries;
     mutable Lock m_lock;
     xr_string m_path;
     u32 m_unsaved{}, m_seen_unsaved{};
-    double m_save_at{};
+    double m_new_since{}, m_save_at{};
     SoundJob m_saving;
 
+    // Of the job that reads ahead, and of update() while there is none.
+    xr_string m_folder;
+    xr_vector<pcstr> m_files;
+    size_t m_next_file{};
+    u32 m_files_added{};
+    SoundJob m_reading;
+
+    // Whether there is an entry of the very file; `entry`, told by its name, checksum, size and time, becomes that one.
+    [[nodiscard]] bool known(Entry& entry) const;
+    // Opens the file and keeps what its header says.
+    bool read(pcstr path, Entry& entry);
+    void read_ahead();
+    void save_in_time(double now);
     void save();
 };

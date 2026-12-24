@@ -21,7 +21,9 @@ IGameObject* create_prefab_instance(pcstr name)
 
     const auto cls = pSettings->r_clsid(name, "class");
     auto* object = smart_cast<IGameObject*>(xrGame::CreateObject(cls));
-    CHECK_OR_EXIT(object, make_string("Cannot create game object for prefab section '%s'.", name));
+    CHECK_OR_EXIT(object,
+        make_string("Cannot create game object for prefab section '%s' of the class '%s'.", name,
+            pSettings->r_string(name, "class")));
     return object;
 }
 }

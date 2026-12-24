@@ -51,9 +51,8 @@ void carried_sounds::update()
 {
     ScopeLock lock(&g_carried_lock);
     std::erase_if(g_carried, [](const CarriedSound& carried) {
-        // One that nobody else holds ends here; one whose object is gone sounds on where that was.
-        const bool held = carried.sound._feedback() && carried.sound._get()->ref_count > 1;
-        IGameObject* bearer = held ? Level().Objects.net_Find(carried.bearer) : nullptr;
+        // One whose object is gone sounds on where that was.
+        IGameObject* bearer = carried.sound._feedback() ? Level().Objects.net_Find(carried.bearer) : nullptr;
         if (!bearer)
             return true;
         carried.sound.set_position(carried_place(*bearer, carried.offset, carried.bone));

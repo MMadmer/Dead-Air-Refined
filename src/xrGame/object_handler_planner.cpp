@@ -17,7 +17,7 @@
 #include "object_handler_planner_impl.h"
 #include "WeaponMagazined.h"
 #include "Missile.h"
-#include "ai_monster_space.h"
+#include "xrScriptEngine/script_engine.hpp"
 
 using namespace ObjectHandlerSpace;
 
@@ -43,11 +43,15 @@ IC ObjectHandlerSpace::EWorldProperties CObjectHandlerPlanner::object_property(
     case MonsterSpace::eObjectActionAimForceFull1: return (ObjectHandlerSpace::eWorldPropertyAimForceFull1);
     case MonsterSpace::eObjectActionAimForceFull2: return (ObjectHandlerSpace::eWorldPropertyAimForceFull2);
     case MonsterSpace::eObjectActionUse: return (ObjectHandlerSpace::eWorldPropertyUsed);
-    default: NODEFAULT;
+    // the only goals that ask for a full magazine
+    case MonsterSpace::eObjectActionReload1: return (ObjectHandlerSpace::eWorldPropertyAimForceFull1);
+    case MonsterSpace::eObjectActionReload2: return (ObjectHandlerSpace::eWorldPropertyAimForceFull2);
+    default:
+        GEnv.ScriptEngine->script_log(LuaMessageType::Error,
+            "[%s] : the object handler has no goal for the action %u, the item is held idle",
+            object().cName().c_str(), u32(object_action));
+        return (ObjectHandlerSpace::eWorldPropertyIdle);
     }
-#ifdef DEBUG
-    return (ObjectHandlerSpace::eWorldPropertyDummy);
-#endif
 }
 
 void CObjectHandlerPlanner::set_goal(MonsterSpace::EObjectAction object_action, CGameObject* game_object,

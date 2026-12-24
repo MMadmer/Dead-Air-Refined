@@ -153,17 +153,16 @@ CSoundRender_Source* CSoundRender_Core::streamer_choice(CSoundRender_Source* own
     return state == SoundStreamerWord::Copyrighted ? word.instead.load(std::memory_order_relaxed) : own;
 }
 
-// Before a sound starts while the mode is on: false when it may not; a copyrighted one with a replacement gets the
-// replacement in its place, with the caller's parameters, until it stops (the emitter gives the sound back).
+// Before a sound that does not play starts while the mode is on: false when it may not; a copyrighted one with a
+// replacement gets the replacement in its place, with the caller's parameters, until it stops (the emitter gives the
+// sound back).
 bool CSoundRender_Core::streamer_admits(ref_sound& S)
 {
     auto* own = static_cast<CSoundRender_Source*>(S->handle);
     CSoundRender_Source* choice = streamer_choice(own);
     if (choice == own)
         return true;
-    // still playing: the mode came on since the last update
-    if (S->feedback)
-        S->feedback->stop(false);
+    VERIFY(!S->feedback);
     if (!choice)
         return false;
     S->own_handle = own;
@@ -181,6 +180,6 @@ void CSoundRender_Core::streamer_stop_copyrighted()
             const auto parts = std::span(chain.parts).first(chain.count);
             if (emitter->isPlaying() &&
                 std::ranges::any_of(parts, [this](CSoundRender_Source* part) { return streamer_choice(part) != part; }))
-                emitter->stop(false);
+                emitter->end();
         }
 }

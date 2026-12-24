@@ -5,6 +5,7 @@
 
 #include "Sound.h"
 #include "SoundAcoustics.h"
+#include "SoundPace.h"
 
 #include "xrCore/_random.h"
 
@@ -49,6 +50,10 @@ private:
     Pcg32 m_random{ 0x536b79 };
     u32 m_done{}, m_rays{};
     bool m_known{};
+    SoundPace m_pace;
+    // Where the listener stood when he moved last, the level as it was then, and the rays until all is asked from there.
+    Fvector m_at{};
+    u32 m_state{}, m_to_ask{};
     std::array<Part, PARTS> m_parts, m_aim, m_sum;
     SoundBands m_all;
     SoundRoof m_roof, m_roof_aim, m_roof_sum;

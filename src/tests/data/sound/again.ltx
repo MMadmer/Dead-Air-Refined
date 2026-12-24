@@ -1,0 +1,17 @@
+; A short sound that found no voice is played again when there is one: it is heard then, as loud as it was told to be.
+[scene]
+seconds = 3
+voices  = 1
+[sound.loud]
+file = tone
+stop = 0.7
+[sound.quiet]
+file   = tone
+volume = 0.3
+start  = 0.2
+again  = 0.9
+[expect]
+level.loud   = 0.3, 0.65, front left, -25, -24
+level.missed = 0.76, 0.88, all, -200, -90
+level.again  = 1.1, 1.8, front left, -36, -34
+level.over   = 2.0, 3.0, all, -200, -90

@@ -669,8 +669,8 @@ void CUIMainIngameWnd::UpdateQuickSlots()
     for (const auto& slot : m_quick_slots_texts)
     {
         xr_sprintf(tmp, "quick_use_str_%d", i);
-        pcstr str = StringTable().translate(tmp).c_str();
-        strncpy_s(tmp, sizeof(tmp), str, 3);
+        const shared_str str = StringTable().translate(tmp);
+        strncpy_s(tmp, sizeof(tmp), str.c_str(), 3);
         if (tmp[2] == ',')
             tmp[2] = '\0';
         slot->SetTextST(state.gamepad ? "" : tmp);

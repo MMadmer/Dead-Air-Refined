@@ -10,6 +10,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/MathUtils.h"
 #include "game_object_space.h"
+#include "saved_value.h"
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 bool CCar::DoorHit(float P, s16 element, ALife::EHitType hit_type)
 {
@@ -602,7 +603,7 @@ void CCar::SDoor::SaveNetState(NET_Packet& P)
 
 void CCar::SDoor::RestoreNetState(const CSE_ALifeCar::SDoorState& a_state)
 {
-    eState lstate = eState(a_state.open_state);
+    const eState lstate = saved_value("the door of a car", a_state.open_state, broken, closed);
     if (lstate == closed)
         ClosingToClosed();
     state = lstate;

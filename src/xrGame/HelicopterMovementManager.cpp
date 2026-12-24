@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "helicopter.h"
 #include "Level.h"
+#include "saved_value.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "script_game_object.h"
@@ -226,7 +227,7 @@ void SHeliMovementState::load(IReader& input_packet)
     Nav::FlightModel& model = m_flight.body.model;
     Nav::FlightState& now = m_flight.body.state();
 
-    type = (EHeilMovementState)input_packet.r_s16();
+    type = saved_value("the movement of a helicopter", input_packet.r_s16(), eMovTakeOff, eMovNone);
     m_patrol_begins = input_packet.r_u32();
     input_packet.r_stringZ(m_patrol_name);
 

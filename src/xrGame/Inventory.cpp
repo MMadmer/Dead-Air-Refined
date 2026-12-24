@@ -205,8 +205,8 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
         pIItem->object().processing_deactivate();
     }
     break;
-    default: NODEFAULT;
-    };
+    default: Msg("! CInventory::Drop item [%s] has no place", pIItem->object().cName().c_str());
+    }
     if (!m_all.erase(pIItem))
         Msg("! CInventory::Drop item not found in inventory!!!");
 

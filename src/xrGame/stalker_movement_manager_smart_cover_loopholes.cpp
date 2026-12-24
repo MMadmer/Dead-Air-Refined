@@ -34,10 +34,8 @@ using smart_cover::loophole;
 using MemorySpace::CMemoryInfo;
 
 float stalker_movement_manager_smart_cover::enter_path(LoopholePath* result, Fvector const& position,
-    u32 const level_vertex_id, smart_cover::cover const& cover, shared_str const& target_loophole_id)
+    u32 const level_vertex_id, smart_cover::cover const& cover, loophole_type const& target_loophole)
 {
-    VERIFY(cover.get_description()->get_loophole(target_loophole_id));
-
     float value = flt_max;
 
     using Loopholes = smart_cover::cover::Loopholes;
@@ -50,12 +48,12 @@ float stalker_movement_manager_smart_cover::enter_path(LoopholePath* result, Fve
         if (!(*i)->enterable())
             continue;
 
-        loophole_path(cover, (*i)->id(), target_loophole_id, m_temp_loophole_path);
-        VERIFY(!m_temp_loophole_path.empty());
-        shared_str const& loophole_id = m_temp_loophole_path.front();
-        smart_cover::loophole const& loophole = this->loophole(cover, loophole_id);
-        float new_value = cover.fov_position(loophole).distance_to(position);
-        new_value += ai().graph_engine().string_algorithm().data_storage().get_best().g();
+        const auto way = loophole_path(cover, (*i)->id(), target_loophole.id(), m_temp_loophole_path);
+        if (!way)
+            continue;
+
+        float new_value = cover.fov_position(**i).distance_to(position);
+        new_value += *way;
         if (new_value >= value)
             continue;
 
@@ -65,8 +63,13 @@ float stalker_movement_manager_smart_cover::enter_path(LoopholePath* result, Fve
             result->swap(m_temp_loophole_path);
     }
 
-    VERIFY(value < flt_max);
-    VERIFY(!result || !result->empty());
+    // No way leads in: the loophole is walked up to.
+    if (value == flt_max)
+    {
+        value = cover.fov_position(target_loophole).distance_to(position);
+        if (result)
+            result->assign(1, target_loophole.id());
+    }
 
     if (result)
         result->insert(result->begin(), smart_cover::transform_vertex("", true));
@@ -81,21 +84,17 @@ void stalker_movement_manager_smart_cover::build_enter_path()
 
     m_path.clear();
 
-    shared_str target_loophole_id =
-        smart_cover::transform_vertex(m_target.cover_loophole() ? m_target.cover_loophole()->id() : "", false);
+    VERIFY(m_target.cover_loophole());
     Fvector const& position = object().Position();
-    enter_path(&m_path, position, object().ai_location().level_vertex_id(), target_cover, target_loophole_id);
+    enter_path(
+        &m_path, position, object().ai_location().level_vertex_id(), target_cover, *m_target.cover_loophole());
+    set_transition(action(target_cover, m_path[0], m_path[1]));
+}
 
-    if (m_path.size() > 1)
-    {
-        m_current_transition = &action(target_cover, m_path[0], m_path[1]);
-        m_current_transition_animation = &m_current_transition->animation();
-    }
-    else
-    {
-        m_current_transition = nullptr;
-        m_current_transition_animation = nullptr;
-    }
+void stalker_movement_manager_smart_cover::set_transition(transition_action const* transition)
+{
+    m_current_transition = transition;
+    m_current_transition_animation = transition ? &transition->animation() : nullptr;
 }
 
 float stalker_movement_manager_smart_cover::exit_path_weight(u32 const& source_node, Fvector const& source_position,
@@ -145,15 +144,19 @@ bool stalker_movement_manager_smart_cover::test_pick(Fvector source, Fvector des
     return (range == distance);
 }
 
-stalker_movement_manager_smart_cover::transition_action const& stalker_movement_manager_smart_cover::nearest_action(
-    smart_cover::cover const& cover, shared_str const& loophole_id0, shared_str const& loophole_id1,
+stalker_movement_manager_smart_cover::transition_action const* stalker_movement_manager_smart_cover::nearest_action(
+    smart_cover::cover const& cover, loophole_type const& loophole, shared_str const& loophole_id1,
     Fvector const& position, Fvector& result_position, u32& result_vertex_id, EBodyState* target_body_state) const
 {
     using edge_type = smart_cover::description::TransitionGraph::CEdge;
     using ActionsList = smart_cover::description::ActionsList;
 
-    edge_type const* edge = cover.get_description()->transitions().edge(loophole_id0, loophole_id1);
-    VERIFY(edge);
+    result_position = cover.fov_position(loophole);
+    result_vertex_id = cover.level_vertex_id(loophole);
+
+    edge_type const* edge = cover.get_description()->transitions().edge(loophole.id(), loophole_id1);
+    if (!edge)
+        return (nullptr);
     ActionsList const& actions = edge->data();
 
     transition_action const* result = nullptr;
@@ -209,17 +212,10 @@ stalker_movement_manager_smart_cover::transition_action const& stalker_movement_
         }
     }
 
-    VERIFY2(
-        result, make_string("cover[%s][%s], loophole[%s -> %s], body_state[%s] [%f][%f][%f]", cover.id().c_str(),
-                    cover.get_description()->table_id().c_str(), loophole_id0.c_str(), loophole_id1.c_str(),
-                    !target_body_state ? "" : (*target_body_state == eBodyStateStand ?
-                                                      "stand" :
-                                                      (*target_body_state == eBodyStateCrouch ? "crouch" : "invalid!")),
-                    VPUSH(position)));
-    return (*result);
+    return (result);
 }
 
-stalker_movement_manager_smart_cover::transition_action const& stalker_movement_manager_smart_cover::action(
+stalker_movement_manager_smart_cover::transition_action const* stalker_movement_manager_smart_cover::action(
     smart_cover::cover const& cover, shared_str const& loophole_id0, shared_str const& loophole_id1) const
 {
     using edge_type = smart_cover::description::TransitionGraph::CEdge;
@@ -227,7 +223,8 @@ stalker_movement_manager_smart_cover::transition_action const& stalker_movement_
     using action = smart_cover::transitions::action;
 
     edge_type const* edge = cover.get_description()->transitions().edge(loophole_id0, loophole_id1);
-    VERIFY(edge);
+    if (!edge)
+        return (nullptr);
     ActionsList const& actions = edge->data();
 
     struct applicable
@@ -236,8 +233,7 @@ stalker_movement_manager_smart_cover::transition_action const& stalker_movement_
     };
 
     ActionsList::const_iterator i = std::find_if(actions.begin(), actions.end(), &applicable::predicate);
-    VERIFY(i != actions.end());
-    return (**i);
+    return (i != actions.end() ? *i : nullptr);
 }
 
 void stalker_movement_manager_smart_cover::build_exit_path()
@@ -262,10 +258,11 @@ void stalker_movement_manager_smart_cover::build_exit_path()
             continue;
 
         shared_str const& exitable_loophole_id = (*I)->id();
-        loophole_path(cur_cover, cur_loophole.id(), exitable_loophole_id, m_temp_loophole_path);
-        VERIFY(!m_temp_loophole_path.empty());
+        const auto way = loophole_path(cur_cover, cur_loophole.id(), exitable_loophole_id, m_temp_loophole_path);
+        if (!way)
+            continue;
 
-        float new_value = ai().graph_engine().string_algorithm().data_storage().get_best().g();
+        float new_value = *way;
         float exit_edge = cur_cover.get_description()
                               ->transitions()
                               .edge(exitable_loophole_id, smart_cover::transform_vertex("", false))
@@ -278,9 +275,8 @@ void stalker_movement_manager_smart_cover::build_exit_path()
 
         Fvector exit_position;
         u32 exit_vertex_id;
-        //		transition_action const&	action =
-        nearest_action(cur_cover, exitable_loophole_id, smart_cover::transform_vertex("", false), target_position,
-            exit_position, exit_vertex_id, &m_target.m_body_state);
+        nearest_action(cur_cover, **I, smart_cover::transform_vertex("", false), target_position, exit_position,
+            exit_vertex_id, &m_target.m_body_state);
 
         new_value += exit_path_weight(exit_vertex_id, exit_position, targe_vertex_id, target_position);
 
@@ -291,20 +287,12 @@ void stalker_movement_manager_smart_cover::build_exit_path()
         m_path.swap(m_temp_loophole_path);
     }
 
-    VERIFY(!m_path.empty());
+    // No way leads out: the loophole is walked out of.
+    if (m_path.empty())
+        m_path.push_back(cur_loophole.id());
 
     m_path.push_back(smart_cover::transform_vertex("", false));
-
-    if (m_path.size() > 1)
-    {
-        m_current_transition = &action(*m_current.cover(), m_path[0], m_path[1]);
-        m_current_transition_animation = &m_current_transition->animation();
-    }
-    else
-    {
-        m_current_transition = nullptr;
-        m_current_transition_animation = nullptr;
-    }
+    set_transition(action(cur_cover, m_path[0], m_path[1]));
 }
 
 void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
@@ -340,10 +328,11 @@ void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
             continue;
 
         shared_str const& exitable_loophole_id = (*I)->id();
-        loophole_path(current_cover, current_loophole.id(), exitable_loophole_id, exit_path);
-        VERIFY(!exit_path.empty());
+        const auto way = loophole_path(current_cover, current_loophole.id(), exitable_loophole_id, exit_path);
+        if (!way)
+            continue;
 
-        float new_value = ai().graph_engine().string_algorithm().data_storage().get_best().g();
+        float new_value = *way;
         float exit_edge = current_cover.get_description()
                               ->transitions()
                               .edge(exitable_loophole_id, smart_cover::transform_vertex("", false))
@@ -353,35 +342,24 @@ void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
         Fvector exit_position;
         u32 exit_vertex_id;
         EBodyState exit_body_state = eBodyStateStand;
-        smart_cover::transitions::action const& current_action = nearest_action(current_cover, exitable_loophole_id,
+        smart_cover::transitions::action const* current_action = nearest_action(current_cover, **I,
             smart_cover::transform_vertex("", false), target_position, exit_position, exit_vertex_id, &exit_body_state);
 
-        new_value += enter_path(nullptr, exit_position, exit_vertex_id, target_cover,
-            (target_loophole.enterable() ? target_loophole : nearest_enterable_loophole()).id());
+        new_value += enter_path(nullptr, exit_position, exit_vertex_id, target_cover, target_loophole);
 
         if (new_value >= value)
             continue;
 
-        selected_action = &current_action;
+        selected_action = current_action;
         value = new_value;
         m_path.swap(exit_path);
     }
 
-    VERIFY(!m_path.empty());
+    if (m_path.empty())
+        m_path.push_back(current_loophole.id());
 
     m_path.push_back(smart_cover::transform_vertex("", false));
-
-    if (m_path.size() > 1)
-    {
-        VERIFY(selected_action);
-        m_current_transition = selected_action;
-        m_current_transition_animation = &m_current_transition->animation();
-    }
-    else
-    {
-        m_current_transition = nullptr;
-        m_current_transition_animation = nullptr;
-    }
+    set_transition(selected_action);
 }
 
 void stalker_movement_manager_smart_cover::actualize_path()
@@ -394,7 +372,7 @@ void stalker_movement_manager_smart_cover::actualize_path()
         return;
     }
 
-    if (!m_target.cover())
+    if (!target_loophole_known())
     {
         build_exit_path();
         return;
@@ -410,26 +388,13 @@ void stalker_movement_manager_smart_cover::actualize_path()
     shared_str current_loophole_id =
         smart_cover::transform_vertex(m_current.cover_loophole() ? m_current.cover_loophole()->id() : "", true);
 
-    shared_str target_loophole_id;
-    if (m_current.cover() == m_target.cover())
-        target_loophole_id = m_target.cover_loophole_id();
-    else
-        target_loophole_id = "";
+    shared_str target_loophole_id = m_target.cover_loophole_id();
 
-    loophole_path(*m_current.cover(), current_loophole_id, target_loophole_id, m_path);
+    // Where no transition leads the NPC walks.
+    if (!loophole_path(*m_current.cover(), current_loophole_id, target_loophole_id, m_path))
+        m_path.assign({ current_loophole_id, target_loophole_id });
 
-    VERIFY(!m_path.empty());
-
-    if (m_path.size() > 1)
-    {
-        m_current_transition = &action(*m_current.cover(), m_path[0], m_path[1]);
-        m_current_transition_animation = &m_current_transition->animation();
-    }
-    else
-    {
-        m_current_transition = nullptr;
-        m_current_transition_animation = nullptr;
-    }
+    set_transition(m_path.size() > 1 ? action(*m_current.cover(), m_path[0], m_path[1]) : nullptr);
 }
 
 void stalker_movement_manager_smart_cover::try_actualize_path()
@@ -448,8 +413,9 @@ void stalker_movement_manager_smart_cover::try_actualize_path()
         return;
     }
 
-    shared_str target_loophole_id = smart_cover::transform_vertex(
-        (m_target.cover() == m_current.cover()) ? m_target.cover_loophole()->id() : "", false);
+    smart_cover::loophole const* const target_loophole =
+        m_target.cover() == m_current.cover() ? m_target.cover_loophole() : nullptr;
+    shared_str target_loophole_id = smart_cover::transform_vertex(target_loophole ? target_loophole->id() : "", false);
     if (m_path.back() == target_loophole_id)
         return;
 
@@ -469,7 +435,8 @@ loophole const& stalker_movement_manager_smart_cover::nearest_enterable_loophole
     VERIFY(m_path.size() > 1);
     VERIFY(m_path[0]._get() == smart_cover::transform_vertex("", true)._get());
 
-    return (loophole(*m_target.cover(), m_path[1]));
+    loophole_type const* const entrance = m_target.cover()->get_description()->get_loophole(m_path[1]);
+    return (entrance ? *entrance : *m_target.cover_loophole());
 }
 
 shared_str const& stalker_movement_manager_smart_cover::next_loophole_id()
@@ -554,8 +521,8 @@ void stalker_movement_manager_smart_cover::non_animated_change_loophole()
             object().sight().setup(CSightAction(SightManager::eSightTypePathDirection));
         else
         {
-            loophole_type const& loophole = this->loophole(cover, loophole_id);
-            Fvector direction = cover.enter_direction(loophole);
+            loophole_type const* const loophole = cover.get_description()->get_loophole(loophole_id);
+            Fvector direction = cover.enter_direction(loophole ? *loophole : *m_current.cover_loophole());
             object().sight().setup(CSightAction(SightManager::eSightTypeDirection, direction, true));
         }
     }
@@ -595,34 +562,21 @@ void stalker_movement_manager_smart_cover::setup_movement_params()
     if (exit_loophole(loophole_id))
         return;
 
-    m_current.m_body_state = current_transition_animation().body_state();
+    if (m_current_transition_animation)
+        m_current.m_body_state = m_current_transition_animation->body_state();
 
-    loophole_type const& loophole = this->loophole(cover, loophole_id);
+    loophole_type const* const loophole = cover.get_description()->get_loophole(loophole_id);
+    if (!loophole)
+        return;
 
-    u32 level_vertex_id = cover.level_vertex_id(loophole);
+    u32 level_vertex_id = cover.level_vertex_id(*loophole);
     VERIFY(restrictions().accessible(level_vertex_id));
 
-    Fvector position = cover.fov_position(loophole);
+    Fvector position = cover.fov_position(*loophole);
     VERIFY(restrictions().accessible(position));
 
     CMovementManager::set_level_dest_vertex(level_vertex_id);
     m_current.desired_position(&position);
-}
-
-loophole const& stalker_movement_manager_smart_cover::loophole(
-    smart_cover::cover const& cover, shared_str const& loophole_id) const
-{
-    const auto predicate = [loophole_id](const smart_cover::loophole* loophole)
-    {
-        return (loophole->id()._get() == loophole_id._get());
-    };
-
-    const auto& loopholes = cover.get_description()->loopholes();
-    const auto  i = std::find_if(loopholes.begin(), loopholes.end(), predicate);
-
-    VERIFY2(i != loopholes.end(),
-        make_string("loophole [%s] not present in smart_cover [%s]", loophole_id.c_str(), cover.id().c_str()));
-    return (**i);
 }
 
 float const& stalker_movement_manager_smart_cover::idle_min_time() const

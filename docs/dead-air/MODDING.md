@@ -2349,7 +2349,7 @@ The level's authored sound zones (`level.snd_env`, the names of `sEnvironment.xr
 Outside them, and in a zone with the room off (`identity`, `open_space`: the rookie village lies in
 one), the room is measured: rays go from the listener from wall to wall of the level's collision, and
 the materials say what each surface swallows. A cellar rings, a carpeted room does not, a yard answers
-from its walls, the open field is dry. A zone with a room of its own or a script's `set_user_env`
+from its walls, the open field is dry. A zone with a room of its own
 still wins. A sound in another room is heard with that room's reverb as well.
 
 A sound behind a wall loses what the wall is made of and how thick it is; the same sound is heard

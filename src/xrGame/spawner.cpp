@@ -17,21 +17,12 @@ constexpr float FRAME_SHARE = 0.002f; // seconds a frame gives to those who come
 // Whatever a section names that is a sound, or the first part of the names of numbered ones.
 class SectionSounds final : public Assets::Work
 {
-    static constexpr int NUMBERS = 100;
+    static constexpr u32 NUMBERS = 100;
 
     shared_str m_section;
     shared_str m_voice; // the folder of the owner's voice
     float m_need;
     xr_vector<xr_string> m_files; // the recordings that were found
-
-    bool prepare(pcstr name)
-    {
-        if (!GEnv.Sound->exists(name))
-            return false;
-        GEnv.Sound->prepare(name);
-        m_files.emplace_back(path);
-        return true;
-    }
 
 public:
     SectionSounds(const shared_str& section, const shared_str& voice, const float need)
@@ -57,14 +48,9 @@ public:
 
                 string_path sound;
                 xr_sprintf(sound, "%s%.*s", m_voice.size() ? m_voice.c_str() : "", int(name.size()), name.data());
-                prepare(sound);
-                bool numbered = false;
-                for (int number = 0; number < NUMBERS && (numbered || number < 2); ++number)
-                {
-                    xr_sprintf(sound, "%s%.*s%d", m_voice.size() ? m_voice.c_str() : "", int(name.size()), name.data(),
-                        number);
-                    numbered = prepare(sound) || numbered;
-                }
+                for (const xr_string& one : GEnv.Sound->series(sound, NUMBERS))
+                    if (const pcstr file = GEnv.Sound->prepare(one.c_str()))
+                        m_files.emplace_back(file);
             }
         }
         // Prepared, a sound is known but not read. Which of them will be heard nobody knows, so they come after what will be

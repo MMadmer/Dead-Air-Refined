@@ -5,6 +5,7 @@
 #include "SoundCatalog.h"
 #include "SoundRules.h"
 
+#include <algorithm>
 #include <array>
 
 namespace XMS::Assets
@@ -67,6 +68,8 @@ public:
     // Whose kind it is: what is said of this very sound, else what whoever plays it has it for (`used`, NONE without a
     // word of his), else what is said of names like it, else the type it plays with tells.
     [[nodiscard]] u8 rule(u8 used, u32 type) const;
+    // The table or its description knows the very recording, or names like it: not only what it is used for.
+    [[nodiscard]] bool known() const { return m_own_rule != SoundRules::NONE || m_rule != SoundRules::NONE; }
     [[nodiscard]] float min_distance(const SoundRule& rule) const
     {
         return m_own_min ? m_header.min_distance : rule.whole.hold(m_header.min_distance);
@@ -104,11 +107,21 @@ struct SoundChain
 
     std::array<CSoundRender_Source*, MAX_PARTS> parts{};
     u32 count{};
+    CSoundRender_Source* first{}; // that was ever in it: the others were made to follow it and are as much louder
 
     void add(CSoundRender_Source* source)
     {
-        if (source && count < MAX_PARTS)
-            parts[count++] = source;
+        if (!source || count == MAX_PARTS)
+            return;
+        parts[count++] = source;
+        if (!first)
+            first = source;
+    }
+
+    void drop_front()
+    {
+        std::shift_left(parts.begin(), parts.begin() + count, 1);
+        parts[--count] = nullptr;
     }
 
     [[nodiscard]] double length() const

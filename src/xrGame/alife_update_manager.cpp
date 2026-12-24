@@ -734,6 +734,6 @@ void CALifeUpdateManager::remove_all_restrictions(
         creature->m_dynamic_in_restrictions.clear();
         break;
     }
-    default: NODEFAULT;
+    default: Msg("! Invalid restriction type!"); break;
     }
 }

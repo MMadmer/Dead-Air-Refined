@@ -2,6 +2,8 @@
 #include "ConstantBuffer.h"
 #include "gvk_shader.h"
 
+#include <mutex>
+
 namespace xray::render
 {
 CConstantBuffer::~CConstantBuffer()
@@ -38,6 +40,18 @@ ConstantValues& CConstantBuffer::CreateValues(u32 contextId)
     static const bool compare = !strstr(Core.Params, "-cb_nocache");
     m_values[contextId] = xr_new<ConstantValues>(m_uiBufferSize, Members(), compare);
     return *m_values[contextId];
+}
+
+void CConstantBuffer::RefuseMatrix(const R_constant& constant)
+{
+    static std::mutex guard;
+    static xr_set<shared_str> said;
+    {
+        const std::lock_guard lock(guard);
+        if (!said.insert(constant.name).second)
+            return;
+    }
+    Msg("! The constant [%s] is a matrix, a shader declares it as something else", constant.name.c_str());
 }
 
 bool CConstantBuffer::Similar(const CConstantBuffer& _in) const

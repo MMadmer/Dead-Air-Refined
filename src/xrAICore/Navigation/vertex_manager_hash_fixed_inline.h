@@ -103,13 +103,9 @@ inline CHashFixedVertexManagerT::Vertex& CHashFixedVertexManager::get_node(const
 {
     VERIFY(is_visited(vertex_id));
     IndexVertex* vertex = m_hash[hash_index(vertex_id)];
-    for (; vertex; vertex = vertex->m_next)
-    {
-        if (vertex->m_vertex->index() == vertex_id)
-            return *vertex->m_vertex;
-    }
-    NODEFAULT;
-    return *vertex->m_vertex; //-V522
+    while (vertex->m_vertex->index() != vertex_id)
+        vertex = vertex->m_next;
+    return *vertex->m_vertex;
 }
 
 TEMPLATE_SPECIALIZATION

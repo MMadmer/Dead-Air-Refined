@@ -588,7 +588,7 @@ void CScriptEngine::print_error(lua_State* L, int iErrorCode)
     case LUA_YIELD:
         engine.script_log(LuaMessageType::Info, "Thread is yielded");
         break;
-    default: NODEFAULT;
+    default: engine.script_log(LuaMessageType::Error, "SCRIPT ERROR %d", iErrorCode);
     }
 }
 

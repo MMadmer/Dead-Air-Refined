@@ -40,13 +40,6 @@ bool CCF_DynamicMesh::_RayQuery(const collide::ray_defs& Q, collide::rq_results&
             }
             return !res;
         }
-
-    private:
-        spick& operator=(spick&)
-        {
-            NODEFAULT;
-            return *this;
-        }
     } pick((collide::ray_defs&)(Q), (const IGameObject&)(*owner), (IKinematics&)(*K));
 
     auto& r_results = R.r_results();

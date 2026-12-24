@@ -45,10 +45,10 @@ public:
     loophole const* get_loophole(shared_str const& loophole_id) const;
 
 private:
-    void load_loopholes(shared_str const& table_id);
-    void load_transitions(shared_str const& table_id);
+    void load_loopholes(detail::entry const& source);
+    void load_transitions(detail::entry const& source);
+    void load_actions(detail::entry const& source, ActionsList& result);
     void process_loopholes();
-    void load_actions(luabind::adl::object const& table, ActionsList& result);
 };
 
 } // namespace smart_cover
