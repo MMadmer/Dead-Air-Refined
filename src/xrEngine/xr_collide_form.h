@@ -178,18 +178,10 @@ public:
     bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R) override;
 
     const Volume& volume() const { return m_volume; }
-    // A point of the world in the space of the volume: objects turn and move, and never stretch.
-    Fvector to_volume(const Fvector& point) const
-    {
-        const Fmatrix& place = owner->XFORM();
-        Fvector way;
-        way.sub(point, place.c);
-        return { way.dotproduct(place.i), way.dotproduct(place.j), way.dotproduct(place.k) };
-    }
+    // A point of the world in the space of the volume.
+    Fvector to_volume(const Fvector& point) const { return Volume::to_space_of(owner->XFORM(), point); }
     // The sphere is of the world.
     bool touches(const Fsphere& sphere) const { return m_volume.touches({ to_volume(sphere.P), sphere.R }); }
-    // Whether the sphere round the object touches the volume.
-    bool Contact(IGameObject* O) const;
 };
 
 #endif //__XR_COLLIDE_FORM_H__

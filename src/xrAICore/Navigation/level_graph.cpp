@@ -85,7 +85,7 @@ void CLevelGraph::Initialize(const char* filePath)
         "The AI map's bounds are broken.", filePath);
     // A thread of the scheduler has a mask of its own by its number; the first is the main thread's.
     m_access_masks.resize(TaskScheduler ? TaskScheduler->GetThreadsCount() : 1);
-    m_access_masks.front().assign(header().vertex_count(), true);
+    m_access_masks.front().open_all(header().vertex_count());
     unpack_xz(vertex_position(box.vMax), m_max_x, m_max_z);
     if (const u32 lost = m_cells.build(m_nodes->begin(), header().vertex_count(), m_column_length * m_row_length))
         Msg("! [ai map] %s: %u node(s) lie outside of the level's grid, nothing will find them", filePath, lost);
@@ -93,6 +93,13 @@ void CLevelGraph::Initialize(const char* filePath)
         xms_apply_ai_edits(level_name, ai_edits);
     if (level_name[0])
         xms_read_links(level_name);
+    build_pieces();
+}
+
+const LevelGraph::CPieces& CLevelGraph::pieces() const
+{
+    m_pieces.refresh();
+    return m_pieces;
 }
 
 // ".../levels/<name>/level.ai" -> the level's folder name

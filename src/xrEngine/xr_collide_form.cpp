@@ -324,21 +324,3 @@ bool CCF_Shape::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
     }
     return met;
 }
-
-bool CCF_Shape::Contact(IGameObject* O) const
-{
-    Fsphere sphere;
-    if (O->Visual())
-    {
-        O->Center(sphere.P);
-        sphere.R = O->Radius();
-    }
-    else if (O->GetCForm())
-    {
-        sphere = O->GetCForm()->getSphere();
-        O->XFORM().transform_tiny(sphere.P);
-    }
-    else
-        return false;
-    return touches(sphere);
-}

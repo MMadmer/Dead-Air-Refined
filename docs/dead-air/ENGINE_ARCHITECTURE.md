@@ -129,7 +129,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 |---|---|
 | Input | the clock; devices are pumped to the last event; the player's command of the frame is made. A frame waits for the card ahead of all this, not in the middle, wherever that costs no frames (VULKAN_RENDERER.md, section 9) |
 | Time | the console, the streams' finished work, the weather snapshot |
-| Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
+| Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents; then the zones hear who came and who left |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
@@ -386,6 +386,13 @@ by itself in `move()`.
   see - with the nodes of the way. The ground of a level is `CGroundSpace` (`ai().ground()`), over the level's graph;
   another space with nodes is another class, and what asks does not change. The air and the surfaces are made as somebody
   goes there and are asked otherwise (below).
+- **There is a way over the ground exactly when nodes lead there**, however far. A way is searched node by node; past the
+  nodes one search may see (`Nav::Query::AllowedVisits`) it is planned over the level's pieces (`LevelGraph::CPieces`): the
+  nodes of a cluster of 32 x 32 cells that reach each other inside of it, with the crossings between them. The plan is cut
+  into legs of clusters a search does see whole, and each is searched node by node. What is closed to the one who asks,
+  the links it goes by and steps that lead one way count in the plan as they do in a search. A goal on another island than
+  the start is refused without a search. The pieces are made as the level loads; where links change, the clusters there
+  are made anew before the next search.
 - `Nav::Profile` is what a creature is to the ways: its space and the kinds of links it goes by (`nav_links` of its
   section; none unless it says so).
 - `Nav::Service` holds the questions (`GameFrame::paths`). A creature has one `Nav::Agent` for each thing it asks for: it
@@ -401,6 +408,15 @@ by itself in `move()`.
   a path and moving a body know nothing of each other.
 - `Nav::Crossing` is a body's place on a link by the time since it began. The line of a way ends where a link begins; the
   body is led over it and asks for the line past it (`CMovementManager::begin_crossing`).
+- What the restrictors a creature minds come to is a `CRestrictionSnapshot`: the places and the nodes it may be at, the nodes
+  its ways may not go over, the nearest place it may be at. It is made whole once and does not change, so workers ask it
+  without a lock; the background begins it as soon as a creature minds the list, and who asks earlier makes it himself.
+  Creatures that mind the same restrictors share one. The game thread puts another in its place, while no worker asks: when
+  a creature's list changes, and when a restrictor comes, goes or becomes of another type. While one of a list is not on the
+  level, the list holds nobody (`CSpaceRestrictionManager`).
+- The nodes of a restrictor - those it touches, those it holds whole, those its edge goes through - are sets of bits
+  (`LevelGraph::CNodeSet`), read off its `Volume` once for all who mind it. Whether a node is open is a bit or two, and the
+  border of a way is closed and opened in the mask of a worker (`LevelGraph::CNodeMask`) by words of 64 nodes.
 
 `CGroundRoute` puts these together for what walks: the nodes from the ground's space, the line over them from
 `CDetailPathBuilder`, both on the worker, both taken at once. The goal is read when the way is asked for, the wish when
@@ -626,6 +642,26 @@ and never changed, so any thread asks it without a lock and an object that moves
 far its surface is from a point and which part is the nearest, whether a sphere touches it, where a ray meets it and
 what holds the whole; the object's collision form (`CCF_Shape`) takes places of the world into its space. Nobody builds
 planes, corners or distances of a shape of his own.
+
+**Who is inside** of an anomaly, a script zone or a passage to another level is known to one place
+(`src/xrGame/triggers`). Such an object is a `TriggerVolume` (`CGameObject::cast_trigger_volume`): it says whom it takes
+and is told who came and who left; it searches for nobody. Every move the spatial index hears of goes to the
+`TriggerWorld` as well, which tries the thing against the boxes of all the volumes and then against the volumes
+themselves; a volume at rest costs its turn a look at the few it knows, and only one that is new or has moved asks the
+index for what is around it.
+
+- **When.** Once a frame, after the turns of the scheduler (`LevelTriggers::update`), so a thing is met in the frame it
+  comes in and not with the next turn of the zone. The zone's own turn decides what it does to those inside, and asks
+  again whether it still takes them: who has died or cannot be met any more is out of it then.
+- **Order.** By the ids of the volumes; each hears first of all who came, then of all who left, by the ids of the things.
+  What it answers with - a move, a spawn, another place for itself - is told of in the next frame.
+- **Between two frames.** Who went through a volume within one frame came and left. A step longer than 4 m is no way: the
+  thing was put there, and nothing between hears of it.
+- **Beginning and end.** A volume listens from the first turn of its object on, when its scripts are there, and is told
+  of all it stands among; after a load too, for nobody inside is saved. A thing that is destroyed leaves first, whole
+  still. A zone that is switched off or destroyed stops listening and is told of nobody.
+
+A restrictor listens to nobody: it is asked, by those who look for a way.
 
 **An anomaly** is its section, a clock, a kernel and a show (`src/xrGame/anomaly`). The section is read once for all of
 its kind (`anomaly::Archetype`). The clock (`Cycle.h`) leads it through its phases - idle, awaking, blowout, accumulate,

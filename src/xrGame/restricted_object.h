@@ -9,6 +9,7 @@
 #pragma once
 
 #include "alife_space.h"
+#include "space_restriction_manager.h"
 
 class CSE_Abstract;
 class CCustomMonster;
@@ -30,9 +31,12 @@ private:
 
 private:
     CCustomMonster* m_object;
-    mutable bool m_applied;
-    mutable bool m_removed;
+    CSpaceRestrictionManager::Client m_client;
+    mutable bool m_applied{}; // between a border added and removed
+    mutable const CRestrictionSnapshot* m_closed{}; // whose border that is
     bool m_actual;
+
+    void close_border(bool starts_within) const;
 
 protected:
     template <typename P, bool value>
@@ -54,11 +58,11 @@ public:
     virtual void remove_border() const;
 
 public:
+    // Null when the creature may go everywhere. While workers ask, it stays what it is.
+    const CRestrictionSnapshot* snapshot() const { return m_client.snapshot(); }
     u32 accessible_nearest(const Fvector& position, Fvector& result) const;
     bool accessible(const Fvector& position) const;
-    bool accessible(const Fvector& position, float radius) const;
     bool accessible(u32 level_vertex_id) const;
-    bool accessible(u32 level_vertex_id, float radius) const;
     void add_restrictions(
         const xr_vector<ALife::_OBJECT_ID>& out_restrictions, const xr_vector<ALife::_OBJECT_ID>& in_restrictions);
     void remove_restrictions(

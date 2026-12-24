@@ -23,6 +23,7 @@ void CLevelGraph::set_vertex_link(u32 id, u32 side, u32 to)
     VERIFY(m_spares && valid_vertex_id(id) && side < 4);
     NodeCompressed& node = m_nodes->begin()[id];
     node.link(u8(side), valid_vertex_id(to) ? to : NodeCompressed::LINK_MASK);
+    m_pieces.change(id);
 }
 
 void CLevelGraph::set_vertex_cover(u32 id, const u8 (&high)[4], const u8 (&low)[4])

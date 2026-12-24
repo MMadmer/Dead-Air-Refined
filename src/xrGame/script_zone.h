@@ -9,32 +9,32 @@
 #pragma once
 
 #include "space_restrictor.h"
-#include "xrEngine/Feel_Touch.h"
+#include "triggers/TriggerWorld.h"
 #include "xrScriptEngine/script_space_forward.hpp"
 
 class CScriptGameObject;
 
-class CScriptZone : public CSpaceRestrictor, public Feel::Touch
+class CScriptZone : public CSpaceRestrictor, public TriggerVolume
 {
 public:
     using inherited = CSpaceRestrictor;
 
-    CScriptZone();
-    ~CScriptZone() override;
-    void reinit() override;
-    bool net_Spawn(CSE_Abstract* DC) override;
-    void net_Destroy() override;
     void shedule_Update(u32 dt) override;
-    void feel_touch_new(IGameObject* O) override;
-    void feel_touch_delete(IGameObject* O) override;
-    bool feel_touch_contact(IGameObject* O) override;
     bool active_contact(u16 id) const;
     bool IsVisibleForZones() override { return false; }
     bool register_schedule() const override { return true; }
+    TriggerVolume* cast_trigger_volume() override { return this; }
 #ifdef DEBUG
     void OnRender() override;
 #endif
 
+protected:
+    bool takes(IGameObject*) override { return true; }
+    void entered(IGameObject* thing) override;
+    void left(IGameObject* thing) override;
+
 private:
+    void tell(GameObject::ECallbackType event, IGameObject* thing);
+
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
 };

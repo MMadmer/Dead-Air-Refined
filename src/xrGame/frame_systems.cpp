@@ -20,6 +20,7 @@
 #include "surface_fx.h"
 
 #include "ai/perception/transparency.h"
+#include "triggers/LevelTriggers.h"
 
 #include "xrEngine/EngineAPI.h"
 #include "xrPhysics/IPHWorld.h"
@@ -117,6 +118,8 @@ constexpr u32 rules = Data::Scripts | Data::Offline | Data::Objects | Data::Carr
     Data::Map | Data::Sounds | Data::Windows;
 
 constexpr System game_systems[]{
+    {"triggers", Phase::Schedule, &LevelTriggers::update, Data::Clock | Data::Weather | Data::Devices,
+        rules | Data::Bodies | Data::View | Data::Picture, "scheduler"},
     {"ambience", Phase::Schedule, &run_ambience, Data::Clock | Data::Objects | Data::View, Data::Weather | Data::Sounds | Data::Picture,
         "scheduler"},
 

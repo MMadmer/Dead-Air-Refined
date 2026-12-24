@@ -9,10 +9,10 @@
 #pragma once
 
 #include "GameObject.h"
-#include "xrEngine/Feel_Touch.h"
+#include "triggers/TriggerWorld.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 
-class CLevelChanger : public CGameObject, public Feel::Touch
+class CLevelChanger : public CGameObject, public TriggerVolume
 {
 private:
     using inherited = CGameObject;
@@ -30,6 +30,12 @@ private:
     bool m_bSilentMode;
     bool get_reject_pos(Fvector& p, Fvector& r);
 
+protected:
+    // The living player alone.
+    bool takes(IGameObject* thing) override;
+    void entered(IGameObject* thing) override;
+    void left(IGameObject*) override {}
+
 public:
     ~CLevelChanger() override;
     bool net_Spawn(CSE_Abstract* DC) override;
@@ -37,9 +43,8 @@ public:
     void Center(Fvector& C) const override;
     float Radius() const override;
     void shedule_Update(u32 dt) override;
-    void feel_touch_new(IGameObject* O) override;
-    bool feel_touch_contact(IGameObject* O) override;
 
+    TriggerVolume* cast_trigger_volume() override { return this; }
     bool IsVisibleForZones() override { return false; }
     void EnableLevelChanger(bool b) { m_b_enabled = b; }
     bool IsLevelChangerEnabled() const { return m_b_enabled; }

@@ -12,6 +12,8 @@
 #include "xrAICore/Navigation/level_graph_space.h"
 #include "xrAICore/Navigation/level_graph_cells.h"
 #include "xrAICore/Navigation/level_graph_links.h"
+#include "xrAICore/Navigation/level_graph_mask.h"
+#include "xrAICore/Navigation/ground_pieces.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "xrAICore/Navigation/level_graph_manager.h"
 #include "xrCore/_plane.h"
@@ -68,7 +70,7 @@ private:
     // One mask per task worker, filled on first use. Path builds of different objects run at once,
     // and each masks its own borders around its own search: a shared mask let them clear each
     // other's bits and see each other's borders.
-    mutable xr_vector<xr_vector<bool>> m_access_masks;
+    mutable xr_vector<LevelGraph::CNodeMask> m_access_masks;
     GameGraph::_LEVEL_ID m_level_id; // unique level identifier
     u32 m_row_length;
     u32 m_column_length;
@@ -76,6 +78,7 @@ private:
     u32 m_max_z;
     LevelGraph::CCellIndex m_cells;
     LevelGraph::CLinks m_links;
+    mutable LevelGraph::CPieces m_pieces;
 
 public:
     mutable CStatTimer NodeTime;
@@ -100,6 +103,12 @@ public:
     void set_links(xr_vector<LevelGraph::SLink> links);
     // Where in a way the ground under `begin` ends: its last node, or the one a link leads on from.
     u32 stretch_end(std::span<const u32> way, u32 begin, u32 links) const;
+
+    // What the ways too long to be found node by node are found over, as the nodes are now.
+    const LevelGraph::CPieces& pieces() const;
+    // Makes them anew with the help of the other threads, when most of the level changed. The main thread's, between the
+    // path searches.
+    void build_pieces() { m_pieces.build(*this); }
 
     using const_iterator = u32;
     using const_spawn_iterator = u32;
@@ -127,7 +136,7 @@ public:
 
     IC bool is_accessible(const u32 vertex_id) const;
     // The calling worker's mask of the vertices a path may use: a search looks it up once.
-    IC xr_vector<bool>& access_mask() const;
+    IC LevelGraph::CNodeMask& access_mask() const;
     IC void level_id(const GameGraph::_LEVEL_ID& level_id);
     IC u32 max_x() const;
     IC u32 max_z() const;
@@ -179,6 +188,7 @@ public:
     IC bool inside(const u32 vertex_id, const Fvector& position, const float epsilon) const;
     IC void project_point(const Fplane& plane, Fvector& point) const;
     IC u32 row_length() const;
+    IC u32 column_length() const;
     float distance(const Fvector& position, const CLevelVertex* vertex) const;
     float distance(const Fvector& position, const u32 vertex_id) const;
     float distance(const u32 vertex_id, const Fvector& position) const;
