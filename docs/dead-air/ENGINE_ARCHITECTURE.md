@@ -379,7 +379,8 @@ asks the drive it has now and goes over to another with `move_by()`. `WalkDrive`
 ways of the ground, `HoverDrive` a body over them; both are `GroundDrive`s, which means that the movement manager finds
 the way and keeps it, while the drive alone knows what following it takes. `FlyDrive` is one whose `CFlight` finds the
 way: of the ground it takes the end alone (`CreatureDrive::finds_own_way()`, asked by `CGroundRoute`), and a part may lead its
-flyer for a while - `Swoop` an attack, `Wings` a landing, after which the creature goes over to its feet. A drive with
+flyer for a while - `Swoop` an attack, `Wings` a landing, after which the creature goes over to its feet. `ClimbDrive`
+takes the end alone too and goes there over walls and ceilings (below). A drive with
 a space of its own finds its way by itself in `move()`; when nothing leads to a node (`leads_nowhere()`) the brain hears
 of it as of a way over the ground that is not there.
 
@@ -392,6 +393,14 @@ over frames adds it. No code of a creature calls `getH()` of a direction of the 
 
 **A leap** is a `Nav::Leap` (`src/xrNav/Leap.h`): thrown from a surface to a surface, "up" turning evenly from the one to
 the other. `CreatureDrive::leap_to()` answers the least one the body can do from where it is, or none; `leap()` throws it.
+
+**A body on a wall** is a `Nav::ClimbBody` (`src/xrNav/ClimbBody.h`): a place, its "up" and how it got there in the frame,
+held by a surface or in the air on a leap. It knows no game, so a crawler is proven on a level drawn in a test
+(`src/tests/climb_tests.cpp`). `ClimbDrive` gives it the steps of its `CSurfaceRoute` and asks `Nav::Foothold` the rest of
+the level's collision: what is the nearest surface with room for it, whether one bears it still, what is under it, whether
+a leap is clear. It lets go where its way drops, where nothing bears it any more and as it dies. The surface it is on
+is found again wherever the body is put - by a load, a script, the end of a scene -, so a save knows nothing of it. Its
+kind is `SupportKind::Surface`, and what is of the ground alone - snow, grass, prints, a run straight ahead - asks for that.
 
 **A way** is asked for and answered (`src/xrNav`, a module that knows no game):
 
@@ -489,7 +498,7 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
 
 `CSurfaceRoute` puts these together for what climbs: it is told where the creature is and where it goes, asks as the others
 do, under the creature's restrictions, and answers with the `MotionTarget` of a step. What holds a body on a wall is the
-body's own matter; nothing of a route is saved.
+drive's matter (`ClimbDrive`, above); nothing of a route is saved.
 
 **The roads** of a level are where its ground has room for a vehicle (`Nav::RoadSpace`): for every node of the level's graph
 the distance to the nearest thing that stops a body of one height, a byte a node, no farther than 4 m. What stops it is a

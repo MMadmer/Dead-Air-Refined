@@ -7,6 +7,7 @@
 #include "CustomMonster.h"
 #include "PHMovementControl.h"
 #include "detail_path_manager.h"
+#include "drives/climb_drive.h"
 #include "drives/fly_drive.h"
 #include "drives/hover_drive.h"
 #include "drives/walk_drive.h"
@@ -54,11 +55,11 @@ BodyFrame CreatureDrive::frame() const
 
 bool CreatureDrive::goes_to(Fvector& direction) const { return body.movement().detail().try_get_direction(direction); }
 
-std::optional<Nav::Leap> CreatureDrive::leap_to(const Fvector& target) const
+std::optional<Nav::Leap> CreatureDrive::leap_to(const Fvector& target, const float times) const
 {
     const Fvector& here = body.Position();
     const float gravity = physics_world()->Gravity();
-    return Nav::Leap({here}, {target}, gravity, ThrowMinVelTime(Fvector().sub(target, here), gravity));
+    return Nav::Leap({here}, {target}, gravity, ThrowMinVelTime(Fvector().sub(target, here), gravity) / times);
 }
 
 void CreatureDrive::leap(const Nav::Leap& leap)
@@ -80,6 +81,7 @@ constexpr Kind kinds[] = {
     {"walk", make<WalkDrive>},
     {"hover", make<HoverDrive>},
     {"fly", make<FlyDrive>},
+    {"climb", make<ClimbDrive>},
 };
 } // namespace
 

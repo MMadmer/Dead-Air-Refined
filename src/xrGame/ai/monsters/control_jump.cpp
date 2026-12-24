@@ -422,11 +422,9 @@ Fvector CControlJump::get_target(IGameObject* obj)
 
 std::optional<Nav::Leap> CControlJump::leap_to(Fvector const& target, bool const check_force_factor)
 {
-    const std::optional<Nav::Leap> least = m_object->drive().leap_to(target);
-    if (!least)
-        return {};
     // выполнить прыжок в соответствии с делителем времени
-    return least->hastened(check_force_factor && m_data.force_factor > 0 ? m_data.force_factor : m_jump_factor);
+    return m_object->drive().leap_to(
+        target, check_force_factor && m_data.force_factor > 0 ? m_data.force_factor : m_jump_factor);
 }
 
 void CControlJump::on_event(ControlCom::EEventType type, ControlCom::IEventData* data)
@@ -654,7 +652,7 @@ bool CControlJump::can_jump(Fvector const& target, bool const aggressive_jump)
     if (way.y > m_max_height || (!hangs && -way.y > m_max_height))
         return false;
 
-    if (!m_object->drive().leap_to(target_position))
+    if (!leap_to(target_position, false))
         return false;
 
     // проверка prepare

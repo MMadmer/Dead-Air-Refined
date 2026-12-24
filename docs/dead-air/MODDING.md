@@ -5540,7 +5540,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `motion.<place>` = `<name>[, <gait>][, <pose>][, <number>][, fx][, optional]` | the motions of the model that begin with the name, or the one of that number; how fast it goes meanwhile: `still`, `turn`, `walk`, `run`, `steal`, `drag`, `walk_damaged`, `run_damaged`, `walk_smelling`, `walk_growl`, `run_attack` or a key `Velocity_...` of the section; in what pose: `standing` (when not said), `sitting`, `lying`, `upright`; whether a hit shakes it. Several are parted by `\|` |
 | `effects` = `<front>, <back>, <left>, <right>` | what a hit from that side plays on such a motion |
 | `action.<action>` = `<place>` | what is played for an action of the mind |
-| `replace.<when>.<place>` = `<place>` | what is played instead when it is hurt (`damaged`) or turns as it goes (`turn_left`, `turn_right`). One that flies: `flies` in the air, `glides` there with its wings at rest, `sits` where it has settled, `swoops` in an attack out of the air; these go before the others |
+| `replace.<when>.<place>` = `<place>` | what is played instead when it is hurt (`damaged`) or turns as it goes (`turn_left`, `turn_right`). One that flies: `flies` in the air, `glides` there with its wings at rest, `sits` where it has settled, `swoops` in an attack out of the air. One that climbs: `climbs` on a wall or a ceiling, `falls` in the air. These go before the others |
 | `pass.<from>.<to>` = `<place>[, chain]` | what is played in between; from and to are places or poses |
 | `speed_up.<place>` = `<place>` | the motion it speeds up from |
 
@@ -5562,7 +5562,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | Row | Says |
 |---|---|
 | `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump - gives way to `cat`, the plainest, and the log says so |
-| `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist hovers. `fly` goes through the air ("One that flies" below) |
+| `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist hovers. `climb` goes over walls and ceilings ("One that climbs" below), `fly` through the air ("One that flies" below) |
 | `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
 | `drags_corpses` | takes a corpse to a quiet place before it eats |
 | `lies_in_wait` | may wait for an enemy in cover |
@@ -5601,6 +5601,33 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `snow` = `<foot radius>, <body radius>, <belly height>[, <reach>[, <pack>]]` or `none` | what it leaves in the snow, instead of what `[snow_deformers]` gives its class: metres and kg/m3 |
 | `remembers` = `<ms>` | so long it knows of an enemy it hears nothing more of (20000) |
 | `repath` = `<ms>` | for each metre to its enemy it goes by a found way so much longer |
+
+**One that climbs.** With `drive = climb` a mutant goes over walls and ceilings as others do over the ground. Its mind
+sends it where it would send any other, and when no way of the ground leads there it finds one up a wall, over a roof or
+along a ceiling, round the edges between them. What bears it is level ground to it: it turns, strikes, leaps and stands on
+its feet by the surface it is on, sees and is hurt as ever. Off a ceiling it lets go and falls on its feet, and so it does
+when what it held on to is gone; killed there, it falls. A restrictor closes to it what is above the ground it closes.
+Water and what a body goes through bear nobody.
+
+```ini
+[my_crawler]:m_tushkano_e
+creature = tushkano
+drive = climb
+motion.jump_glide = fall_, still
+replace.falls.stand_idle = jump_glide
+climb_radius = 0.4
+climb_by_choice = true
+climb_leap = 6
+```
+
+| Key of the section | Says |
+|---|---|
+| `climb_radius` | metres: the ball it goes over the level as (half of the height of its box `ph_box0`), from 0.15 to 1.5. Those of about one size share their ways, so few sizes on a level cost less than many |
+| `climb_wall`, `climb_ceiling` | what a metre of a wall (1.2) and of a ceiling (1.5) is worth to it against one on the ground: the more, the farther round it goes to keep off them |
+| `climb_edge` | metres a turn round a right angle is worth (0.5) |
+| `climb_drop` | the deepest it lets itself fall on its way, metres (4; 6 at most; 0: never) |
+| `climb_by_choice` | `true`: it leaves the ground also where the ground leads to where it goes |
+| `climb_leap` | metres: it leaps so far from one surface to another to cut its way short (0: never). The leaps of its attacks do not depend on the key |
 
 **One that flies.** With `drive = fly` a mutant goes where its mind sends it straight through the air: round what
 stands there and past the others in it, high on its way and low at the end of it, where it fights as it would on foot.

@@ -123,6 +123,10 @@ void CControlPathBuilder::on_build_path() { m_man->notify(ControlCom::eventPathB
 //////////////////////////////////////////////////////////////////////////
 bool CControlPathBuilder::build_special(const Fvector& target, u32 node, u32 vel_mask)
 {
+    // A run straight ahead is one over the ground.
+    if (const CreatureDrive& drive = object().drive(); drive.finds_own_way() && drive.frame().support != SupportKind::Ground)
+        return false;
+
     if (!accessible(target))
         return false;
 

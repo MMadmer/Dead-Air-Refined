@@ -23,6 +23,8 @@ public:
     void put(const SurfacePlace& place);
 
     const SurfacePlace& now() const { return m_now; }
+    // Where a surface bears it next: where it lands, or where it is.
+    const SurfacePlace& lands() const { return m_leap ? m_leap->to() : m_now; }
     const Fvector& velocity() const { return m_velocity; }
     bool in_air() const { return m_leap.has_value(); }
     // How far its level has turned under it in the last frame, as a heading grows (BodyLevel.h).

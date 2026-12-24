@@ -44,6 +44,8 @@ public:
 
     // Empty while no way is known and where there is none.
     Nav::PathView line() const { return m_line; }
+    // What is still before it.
+    Nav::PathView ahead() const { return line().subspan(std::min(size_t(m_point) + 1, m_line.size())); }
     // The last question was answered, and nothing leads there.
     bool leads_nowhere() const { return m_nowhere && !waits(); }
     // Where a step of so many metres from a place leads along the way: the place, its "up" and by which means it is come

@@ -71,8 +71,8 @@ public:
     // Of who goes through the air.
     [[nodiscard]] virtual const CFlight* flight() const { return nullptr; }
 
-    // The least leap to a place. Nothing when the body cannot leap there from where it is.
-    [[nodiscard]] virtual std::optional<Nav::Leap> leap_to(const Fvector& target) const;
+    // The least leap to a place, so many times as fast. Nothing when the body cannot leap there from where it is.
+    [[nodiscard]] virtual std::optional<Nav::Leap> leap_to(const Fvector& target, float times) const;
     virtual void leap(const Nav::Leap& leap);
 };
 
