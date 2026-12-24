@@ -128,9 +128,13 @@ xr_string Graph::start()
     if (xr_string round = circle(); !round.empty())
         return round;
 
-    std::lock_guard guard(m_lock);
-    m_active = true;
-    send_beside();
+    xr_vector<u16> next;
+    {
+        std::lock_guard guard(m_lock);
+        m_active = true;
+        next = take_ready();
+    }
+    send(next);
     return {};
 }
 
@@ -143,12 +147,13 @@ bool Graph::ready(const u16 index) const
         std::ranges::all_of(m_entries, [](const Entry& entry) { return entry.step.lane != Lane::Beside || entry.stage == Stage::Done; });
 }
 
-// The lock is the caller's.
-void Graph::send_beside()
+// The steps beside the main line that may begin, under way from now on: send() follows. The lock is the caller's.
+xr_vector<u16> Graph::take_ready()
 {
+    xr_vector<u16> steps;
     // A machine of one processor thread has nobody beside the main line: await() does those steps.
     if (m_given_up || !TaskScheduler || TaskScheduler->GetWorkersCount() < 2)
-        return;
+        return steps;
     for (u16 i = 0; i < m_entries.size(); ++i)
     {
         Entry& entry = m_entries[i];
@@ -156,8 +161,16 @@ void Graph::send_beside()
             continue;
         entry.stage = Stage::UnderWay;
         ++m_under_way;
-        TaskScheduler->AddTask([this, i] { perform(i); });
+        steps.push_back(i);
     }
+    return steps;
+}
+
+// Without the lock: a pool whose queue is full does the step right here.
+void Graph::send(const xr_vector<u16>& steps)
+{
+    for (const u16 i : steps)
+        TaskScheduler->AddTask([this, i] { perform(i); });
 }
 
 // On the thread of its lane. The work may drop the table the step is of: nothing of the step is touched then.
@@ -184,14 +197,19 @@ void Graph::perform(const u16 index)
     if (table != m_table)
         return;
 
-    std::lock_guard guard(m_lock);
-    Entry& entry = m_entries[index];
-    entry.till = microseconds_now();
-    entry.stage = Stage::Done;
-    if (entry.step.lane == Lane::Beside)
-        --m_under_way;
-    send_beside();
-    m_changed.notify_all();
+    xr_vector<u16> next;
+    {
+        std::lock_guard guard(m_lock);
+        Entry& entry = m_entries[index];
+        entry.till = microseconds_now();
+        entry.stage = Stage::Done;
+        if (entry.step.lane == Lane::Beside)
+            --m_under_way;
+        next = take_ready();
+        m_changed.notify_all();
+    }
+    // (With nothing to send the graph may be gone already.)
+    send(next);
 }
 
 // Returns when the step of the main line may begin.
@@ -256,16 +274,20 @@ void Graph::reach(pcstr mark)
 {
     if (!m_active)
         return;
-    std::lock_guard guard(m_lock);
-    const u16 index = named(mark);
-    if (index == NONE || m_entries[index].stage != Stage::Waiting)
-        return;
-    Entry& entry = m_entries[index];
-    VERIFY(entry.step.lane == Lane::Mark);
-    entry.by = m_line[m_at];
-    entry.till = microseconds_now();
-    entry.stage = Stage::Done;
-    send_beside();
+    xr_vector<u16> next;
+    {
+        std::lock_guard guard(m_lock);
+        const u16 index = named(mark);
+        if (index == NONE || m_entries[index].stage != Stage::Waiting)
+            return;
+        Entry& entry = m_entries[index];
+        VERIFY(entry.step.lane == Lane::Mark);
+        entry.by = m_line[m_at];
+        entry.till = microseconds_now();
+        entry.stage = Stage::Done;
+        next = take_ready();
+    }
+    send(next);
 }
 
 bool Graph::reached(pcstr mark) const
