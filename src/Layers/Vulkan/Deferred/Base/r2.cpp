@@ -610,7 +610,6 @@ static class cl_alpha_ref : public R_draw_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        // TODO: OGL: Implement AlphaRef.
         cmd_list.StateManager.BindAlphaRef(C);
     }
 } binder_alpha_ref;
@@ -748,7 +747,6 @@ void CRender::create()
     rmNormal(RCache);
     q_sync_point.Create();
 
-    //	TODO: OGL: Implement FluidManager.
     //	Taller than it is wide: a campfire needs a metre of flame and a couple more of plume.
     FluidManager.Initialize(64, 96, 64);
     FluidManager.SetScreenSize(Device.dwRenderWidth, Device.dwRenderHeight);

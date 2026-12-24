@@ -211,8 +211,9 @@ constexpr PassUse kUses[] = {
     {FramePass::Reactive, Need, Generic0},
     {FramePass::Reactive, Need, SceneGrab},
 
-    {FramePass::Exposure, Need, Generic2},
+    // The opaque scene and the air's light over it.
     {FramePass::Exposure, Need, SceneGrab},
+    {FramePass::Exposure, Need, Generic2},
 
     {FramePass::Bloom, Make, Bloom0},
     {FramePass::Bloom, Make, Bloom1},
@@ -235,7 +236,6 @@ constexpr PassUse kUses[] = {
 
     {FramePass::Distortion, Make, Generic1},
 
-    // Each of these passes draws the scene into the other target, and the two exchange their images.
     {FramePass::AntiAliasing, Make, Generic},
     {FramePass::AntiAliasing, Make, SmaaEdges},
     {FramePass::AntiAliasing, Make, SmaaBlend},
@@ -246,10 +246,14 @@ constexpr PassUse kUses[] = {
     {FramePass::SunShafts, Make, SunShaftsMask},
     {FramePass::SunShafts, Make, SunShaftsMaskSmoothed},
     {FramePass::SunShafts, Make, SunShaftsPass0},
+    // Each pass that draws the scene anew exchanges the images of the two (CRenderTarget::exchange_scene): from here on
+    // it lies in either of them.
     {FramePass::SunShafts, Need, Generic0},
+    {FramePass::SunShafts, Need, Generic},
 
     {FramePass::Upscale, Make, Upscaled},
     {FramePass::Upscale, Need, Generic0},
+    {FramePass::Upscale, Need, Generic},
     {FramePass::Upscale, Need, Reactive},
 
     {FramePass::MotionBlur, Make, BlurMotion},
@@ -260,6 +264,7 @@ constexpr PassUse kUses[] = {
     {FramePass::Display, Make, PostDisplay},
     {FramePass::Display, Make, Color, FrameUpscale | FrameHdr},
     {FramePass::Display, Need, Generic0, FrameUpscale},
+    {FramePass::Display, Need, Generic, FrameUpscale},
     {FramePass::Display, Need, Upscaled},
     {FramePass::Display, Need, Generic1},
     {FramePass::Display, Need, Bloom0},
@@ -288,26 +293,6 @@ constexpr u64 kLargestHeap = 256ull << 20;
 
 static bool there(const TargetSpec& spec, u32 options) { return !spec.needs || spec.needs & options; }
 
-static u32 life(FrameTarget target, u32 options)
-{
-    if (!there(kTargets[u32(target)], options))
-        return 0;
-    u32 passes = 0, last = 0;
-    for (const PassUse& use : kUses)
-    {
-        if (use.target != target || use.without & options)
-            continue;
-        const u32 pass = u32(use.pass);
-        if (use.use == Make)
-            passes |= 1u << pass;
-        else if (!passes)
-            return (1u << u32(FramePass::Count)) - 1;
-        else
-            passes |= (2u << pass) - (1u << last);
-        last = pass;
-    }
-    return passes;
-}
 } // namespace frame_tables
 
 pcstr frame_target_name(FrameTarget target) { return frame_tables::kTargets[u32(target)].name; }
@@ -351,10 +336,23 @@ bool frame_target_shape(FrameTarget target, const FrameSetup& setup, FrameShape&
 
 u32 frame_target_life(FrameTarget target, u32 options)
 {
-    // The two exchange their images (CRT::swap_surface): each lives as long as either of them.
-    if (target == FrameTarget::Generic0 || target == FrameTarget::Generic)
-        return frame_tables::life(FrameTarget::Generic0, options) | frame_tables::life(FrameTarget::Generic, options);
-    return frame_tables::life(target, options);
+    if (!frame_tables::there(frame_tables::kTargets[u32(target)], options))
+        return 0;
+    u32 passes = 0, last = 0;
+    for (const frame_tables::PassUse& use : frame_tables::kUses)
+    {
+        if (use.target != target || use.without & options)
+            continue;
+        const u32 pass = u32(use.pass);
+        if (use.use == frame_tables::Make)
+            passes |= 1u << pass;
+        else if (!passes)
+            return (1u << u32(FramePass::Count)) - 1;
+        else
+            passes |= (2u << pass) - (1u << last);
+        last = pass;
+    }
+    return passes;
 }
 
 FramePlan plan_frame_memory(u32 options, const FrameNeeds (&needs)[frame_target_count])

@@ -67,7 +67,7 @@ bool FrameMemory::place(FrameTarget target, FrameShape& shape, TargetPlace& plac
     const FramePlace& planned = m_plan.places[u32(target)];
     place = {};
     if (planned.heap != FramePlace::own)
-        place = {m_heaps[planned.heap], planned.offset};
+        place = {m_heaps[planned.heap], planned.offset, frame_target_life(target, m_setup.options)};
     return frame_target_shape(target, m_setup, shape);
 }
 
@@ -106,5 +106,10 @@ void FrameMemory::report() const
                 double(place.offset) / mb, place.heap, passes);
         }
     }
+}
+
+void enter_frame_pass(FramePass pass)
+{
+    gvk::SetFramePass(HW.get_context(CHW::IMM_CTX_ID), u32(pass), pass == FramePass::Count ? nullptr : frame_pass_name(pass));
 }
 } // namespace xray::render

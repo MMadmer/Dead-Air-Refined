@@ -1968,8 +1968,7 @@ void dump_texture(CBackend& cmd, gvk::Texture2D* source, pcstr name)
     stagingDesc.MiscFlags = 0;
     gvk::Texture2D* staging = nullptr;
     xr_vector<img::Image> images;
-    bool captured =
-        desc.SampleDesc.Count == 1 && gvk::Succeeded(HW.pDevice->CreateTexture2D(&stagingDesc, nullptr, &staging));
+    bool captured = gvk::Succeeded(HW.pDevice->CreateTexture2D(&stagingDesc, nullptr, &staging));
     if (captured)
     {
         gvk::Context* context = HW.get_context(cmd.context_id);

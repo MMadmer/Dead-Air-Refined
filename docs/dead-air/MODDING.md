@@ -2240,9 +2240,13 @@ logs how many are drawn whole and how many fading.
 
 A shadowed lamp face used to walk the level and draw every static caster in its frustum each frame
 (`r2_R_lights.cpp`). Now a face whose transform and size have held for two frames keeps its static
-casters' depth in an atlas (`da_smap_cache.cpp`, after DOOM Eternal's cached shadow slices): two
-4096 pages in the live map's format, 128 MB, slots handed out smallest face first and given back
-least recently used. The frame copies the slot into the face's rect of the live map texel for
+casters' depth in an atlas (`da_smap_cache.cpp`, after DOOM Eternal's cached shadow slices): pages of
+2048x2048 in the live map's format, 16 MB each, slots handed out smallest face first. A page is there
+while it is needed: a still face without room asks for the next one, a background job makes it and the
+face is drawn the stock way until it is ready; there are eight at most (128 MB), and with all of them
+full the slots go to the least recently used. A page none of whose faces has been drawn for twenty
+seconds is given back, all of them with the level (`SquarePages.h` places the slots, the first page
+with room first, so the last ones empty). The frame copies the slot into the face's rect of the live map texel for
 texel (`da_smap_cache.ps`, depth from the shader) and draws only what moves on top: characters,
 physics objects, the swaying trees (the fill notes them, so a cached face skips the static walk),
 grass and shrubs; translucent casters stay live. The face sizes of the lamps step along 32, 48, 64
@@ -2251,7 +2255,8 @@ lamp or the torch never settles and keeps the stock face. The fill takes every s
 the frustum, none dropped for its distance to the camera. The picture is the same with and without
 it (the user's `light_test` hall at night: 0.2 % of the pixels apart, the lamps' flicker); the game
 thread there went 31.7-32.9 to 34.2 FPS on Vulkan, with 90 of
-its 101 faces cached. `r__light_shadow_cache` (1; 0 the stock faces, QA: 2 logs the faces' modes).
+its 101 faces cached. `r__light_shadow_cache` (1; 0 the stock faces, QA: 2 logs the faces' modes and the
+pages).
 
 ## Lamp lighting: instanced volumes, faces recorded in parallel
 

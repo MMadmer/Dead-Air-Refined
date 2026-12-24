@@ -336,7 +336,6 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     BackBufferCount = 1;
     desc.BufferUsage = gvk::USAGE_RENDER_TARGET_OUTPUT;
 
-    // Multisample
     desc.SampleDesc.Count = 1;
     desc.SampleDesc.Quality = 0;
 

@@ -725,7 +725,7 @@ bool ps_r2_advanced_pp = true; // advanced post process and effects
 float ps_r2_ssaLOD_A = 64.f;
 float ps_r2_ssaLOD_B = 48.f;
 
-Flags32 ps_r2_ls_flags = {R2FLAG_SUN | R2FLAG_EXP_SPLIT_SCENE | R2FLAG_EXP_MT_CALC |
+Flags32 ps_r2_ls_flags = {R2FLAG_SUN | R2FLAG_EXP_MT_CALC |
     R3FLAG_DYN_WET_SURF | R3FLAG_VOLUMETRIC_SMOKE
     | R2FLAG_DETAIL_BUMP | R2FLAG_DOF | R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER |
     R2FLAG_STEEP_PARALLAX | R2FLAG_SUN_FOCUS | R2FLAG_SUN_TSM | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS};
@@ -1709,7 +1709,6 @@ public:
     CCC_memory_stats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
     void Execute(LPCSTR /*args*/) override
     {
-        // TODO: OGL: Implement memory usage statistics.
         u32 m_base = 0;
         u32 c_base = 0;
         u32 m_lmaps = 0;

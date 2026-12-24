@@ -199,8 +199,8 @@ renderers are removed. The documents of its features are in `render-features/`.
   in one allocation. One takes its bytes by being used while it does not hold them, in the order of the commands:
   whoever held some of them loses its contents, and the new holder's first barrier goes from no layout and waits for
   the last work on those bytes. What is bound of a texture that lost its bytes reads as zeros, and the log names once a
-  texture that is read out of its turn. A texture gives its share back when the card is done with it, the memory goes
-  with the last of them.
+  texture that is read out of its turn, or used in a pass of the frame (`SetFramePass`) that its place was not planned
+  for. A texture gives its share back when the card is done with it, the memory goes with the last of them.
 - **Native API (`vk_api.h`).** Indirect draws with a GPU count, variable rate shading,
   persistent staging pointers, video memory budget, and the image/command buffer
   handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).
@@ -762,19 +762,28 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   which target. The life of a target follows from the table: from a pass that makes its contents to the last one that
   needs them. The renderer lays targets whose lives never meet over one another in heaps of 256 MB at most
   (`plan_frame_memory`) and makes each in its place (`ref_rt::create(memory, target)`); which of them holds the bytes
-  follows from their use (section 2, "Memory shared by turns").
-  - A new target of a frame is a line of the table and its uses; a pass that comes to read a target earlier or later than
-    the table says is a change of its uses. Of a target read outside its life the shader gets zeros, and the log says
-    `is read after another target took the memory they share`.
+  follows from their use (section 2, "Memory shared by turns"), and so do the barriers.
+  - The frame says which pass it is in (`enter_frame_pass`): `CRender::Render` to the lamps, from there
+    `CRenderTarget::phase_combine`, whose steps are a table in the order of the passes, one for each, held to it when it
+    compiles.
+  - A new target of a frame is a line of the table and its uses; a pass that comes to use a target earlier or later than
+    the table says is a change of its uses. The log names once a target used in a pass outside its life (`is used in the
+    pass 'Bloom', which its place in memory was not planned for`), whether or not its bytes were taken by then; of one
+    that lost them the shader gets zeros (`is read after another target took the memory they share`).
+  - The scene has two targets: a pass that draws it anew draws into the second, and the two exchange their images
+    (`CRenderTarget::exchange_scene`). The next frame puts them back before it draws the scene (`restore_scene`), so the
+    second one's memory is free until the antialiasing.
   - What the next frame reads is not in the table and keeps memory of its own: the histories, the exposure, the motion
     vectors, the G-buffer's position, the depth, the shadow maps, the traced light's world cache, the targets of the swap
     chain and of the interface.
   - A pass the options switch on and off counts as one that runs; an upscaler, an HDR output and the traced effects are what
     the renderer is made with.
-  - The plan of all targets in the table, against a memory of its own for each: 114 MB against 328 at 1707x960 upscaled
-    to 2560x1440 with every traced effect, 250 against 639 at 2560x1440 with them, 95 against 211 at 1920x1080 without.
+  - The plan of all targets in the table, against a memory of its own for each: 104 MB against 333 at 1707x960 upscaled
+    to 2560x1440 with every traced effect, 222 against 649 at 2560x1440 with them, 95 against 227 at 1920x1080 without.
     The log states the renderer's own at its start (`* [targets]`), `r__vram_census` every target with its place and its passes.
 - **What does not need its memory gives it back or never takes it**:
+  - the native TAA's history is there while it runs (`CRenderTarget::taa_follow`): 25 MB at 1707x960, 56 at 2560x1440, that
+    a frame with an upscaler or without TAA does not hold;
   - the traced lamps' visibility is two bits a lamp in one texel (raytracing.md 3.12): 30 MB at 2560x1440 instead of 120;
   - the screen-space reflections' scene and history go after 60 frames in which the traced reflections answered, and come
     back the frame they are wanted (some 90 MB at 1440p);
@@ -934,7 +943,8 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
 
 A level's `level.hom` is a rough mesh of its walls and ground (HOM). Every frame a job draws it as the player sees it into a
 picture of depth (`Render/OcclusionBuffer.h`, held by `CHOM`), and the main view, the portals, the grass, the reeds and the
-plants ask whether a box or an opening is hidden behind it.
+plants ask whether a box or an opening is hidden behind it. The occluders are rougher than the walls they stand for, so a
+portal's opening is asked for with 1/128 of the screen round it.
 
 - **The picture** is 256x144 floats, whatever the screen, in tiles of 8x8 with the farthest depth of each. It belongs to its
   object. The questions change nothing and take no lock: any number of threads may ask once the frame's job is done.

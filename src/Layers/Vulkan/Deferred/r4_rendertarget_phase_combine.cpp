@@ -3,6 +3,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/NightVision.h"
 #include "Layers/Vulkan/Render/dxEnvironmentRender.h"
+#include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/SceneOutput.h"
 #include "Layers/Vulkan/Render/xms_glows.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -11,11 +12,75 @@
 
 #include <optional>
 
-#define STENCIL_CULL 0
-
 namespace xray::render
 {
-float hclip(float v, float dim) { return 2.f * v / dim - 1.f; }
+namespace
+{
+// The corner of a full-screen quad of the scene's filters (g_aa_AA): its texture coordinates and its neighbours'.
+struct FilterVertex
+{
+    Fvector4 p;
+    Fvector2 uv0;
+    Fvector2 uv1;
+    Fvector2 uv2;
+    Fvector2 uv3;
+    Fvector2 uv4;
+    Fvector4 uv5;
+    Fvector4 uv6;
+
+    void set(float x, float y, float u, float v, float du, float dv)
+    {
+        p.set(x, y, EPS, 1.f);
+        uv0.set(u, v);
+        uv1.set(u - du, v - dv);
+        uv2.set(u + du, v + dv);
+        uv3.set(u + du, v - dv);
+        uv4.set(u - du, v + dv);
+        uv5.set(u - du, v, v, u + du);
+        uv6.set(u, v - dv, v + dv, u);
+    }
+};
+
+// Over a target of `size` pixels, with the coordinates p0 in its first corner and p1 in the last. The place in the buffer.
+u32 filter_quad(const ref_geom& geom, const Fvector2& size, const Fvector2& p0, const Fvector2& p1, float du, float dv)
+{
+    u32 offset = 0;
+    auto* vertex = static_cast<FilterVertex*>(RImplementation.Vertex.Lock(4, geom->vb_stride, offset));
+    vertex++->set(EPS, size.y + EPS, p0.x, p1.y, du, dv);
+    vertex++->set(EPS, EPS, p0.x, p0.y, du, dv);
+    vertex++->set(size.x + EPS, size.y + EPS, p1.x, p1.y, du, dv);
+    vertex->set(size.x + EPS, EPS, p1.x, p0.y, du, dv);
+    RImplementation.Vertex.Unlock(4, geom->vb_stride);
+    return offset;
+}
+} // namespace
+
+// What the passes of the frame's end hand on to one another.
+struct CRenderTarget::FrameEnd
+{
+    // From the sky to the volumetric light, what is drawn into the scene is linear light.
+    std::optional<scene_output::Stage> linear_scene;
+    // This frame's view space to the previous frame's clip space: TAA's reprojection without motion vectors, and the
+    // camera's motion for the motion blur.
+    Fmatrix previous;
+    ShaderElement* final_pass = nullptr; // that ends the scene (blender_combine.cpp)
+    bool upscaling = da_upscaler_active();
+    bool distort = false; // something in sight bends the picture
+    bool taa_ran = false; // the native temporal pass resolved this frame (combine_2 sharpens after it)
+    bool post_process = false; // an effector has something to change in the finished picture
+};
+
+void CRenderTarget::exchange_scene()
+{
+    rt_Generic_0->swap_surface(RCache, *rt_Generic);
+    m_scene_exchanged = !m_scene_exchanged;
+}
+
+void CRenderTarget::restore_scene()
+{
+    if (m_scene_exchanged)
+        exchange_scene();
+}
 
 void CRenderTarget::phase_fxaa()
 {
@@ -39,24 +104,12 @@ void CRenderTarget::phase_fxaa()
     RCache.set_Element(s_fxaa->E[0]);
     RCache.set_Geometry(g_fxaa);
     RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
-    rt_Generic_0->swap_surface(RCache, *rt_Generic);
+    exchange_scene();
 }
 
 void CRenderTarget::phase_sunshafts()
 {
     PIX_EVENT(phase_sunshafts);
-
-    struct v_aa
-    {
-        Fvector4 p;
-        Fvector2 uv0;
-        Fvector2 uv1;
-        Fvector2 uv2;
-        Fvector2 uv3;
-        Fvector2 uv4;
-        Fvector4 uv5;
-        Fvector4 uv6;
-    };
 
     const float width = static_cast<float>(Device.dwRenderWidth);
     const float height = static_cast<float>(Device.dwRenderHeight);
@@ -72,45 +125,7 @@ void CRenderTarget::phase_sunshafts()
         RCache.set_CullMode(CULL_NONE);
         RCache.set_Stencil(FALSE);
 
-        u32 offset = 0;
-        auto* vertex = static_cast<v_aa*>(RImplementation.Vertex.Lock(4, g_aa_AA->vb_stride, offset));
-        vertex->p.set(EPS, height + EPS, EPS, 1.f);
-        vertex->uv0.set(p0.x, p1.y);
-        vertex->uv1.set(p0.x - inverseWidth, p1.y - inverseHeight);
-        vertex->uv2.set(p0.x + inverseWidth, p1.y + inverseHeight);
-        vertex->uv3.set(p0.x + inverseWidth, p1.y - inverseHeight);
-        vertex->uv4.set(p0.x - inverseWidth, p1.y + inverseHeight);
-        vertex->uv5.set(p0.x - inverseWidth, p1.y, p1.y, p0.x + inverseWidth);
-        vertex->uv6.set(p0.x, p1.y - inverseHeight, p1.y + inverseHeight, p0.x);
-        ++vertex;
-        vertex->p.set(EPS, EPS, EPS, 1.f);
-        vertex->uv0.set(p0.x, p0.y);
-        vertex->uv1.set(p0.x - inverseWidth, p0.y - inverseHeight);
-        vertex->uv2.set(p0.x + inverseWidth, p0.y + inverseHeight);
-        vertex->uv3.set(p0.x + inverseWidth, p0.y - inverseHeight);
-        vertex->uv4.set(p0.x - inverseWidth, p0.y + inverseHeight);
-        vertex->uv5.set(p0.x - inverseWidth, p0.y, p0.y, p0.x + inverseWidth);
-        vertex->uv6.set(p0.x, p0.y - inverseHeight, p0.y + inverseHeight, p0.x);
-        ++vertex;
-        vertex->p.set(width + EPS, height + EPS, EPS, 1.f);
-        vertex->uv0.set(p1.x, p1.y);
-        vertex->uv1.set(p1.x - inverseWidth, p1.y - inverseHeight);
-        vertex->uv2.set(p1.x + inverseWidth, p1.y + inverseHeight);
-        vertex->uv3.set(p1.x + inverseWidth, p1.y - inverseHeight);
-        vertex->uv4.set(p1.x - inverseWidth, p1.y + inverseHeight);
-        vertex->uv5.set(p1.x - inverseWidth, p1.y, p1.y, p1.x + inverseWidth);
-        vertex->uv6.set(p1.x, p1.y - inverseHeight, p1.y + inverseHeight, p1.x);
-        ++vertex;
-        vertex->p.set(width + EPS, EPS, EPS, 1.f);
-        vertex->uv0.set(p1.x, p0.y);
-        vertex->uv1.set(p1.x - inverseWidth, p0.y - inverseHeight);
-        vertex->uv2.set(p1.x + inverseWidth, p0.y + inverseHeight);
-        vertex->uv3.set(p1.x + inverseWidth, p0.y - inverseHeight);
-        vertex->uv4.set(p1.x - inverseWidth, p0.y + inverseHeight);
-        vertex->uv5.set(p1.x - inverseWidth, p0.y, p0.y, p1.x + inverseWidth);
-        vertex->uv6.set(p1.x, p0.y - inverseHeight, p0.y + inverseHeight, p1.x);
-        RImplementation.Vertex.Unlock(4, g_aa_AA->vb_stride);
-
+        const u32 offset = filter_quad(g_aa_AA, {width, height}, p0, p1, inverseWidth, inverseHeight);
         RCache.set_Element(element);
         if (constant)
             RCache.set_c(constant, x, y, z, 0.f);
@@ -128,25 +143,12 @@ void CRenderTarget::phase_sunshafts()
         renderPass(rt_SunShaftsMaskSmoothed, s_sunshafts->E[3], "SSParams", ps_r2_sss_phase2, ps_r2_sss_radius);
     }
     renderPass(rt_Generic, s_sunshafts->E[4], "SSParamsDISPLAY", ps_r2_sss_intensity, ps_r2_sss_blend);
-    rt_Generic_0->swap_surface(RCache, *rt_Generic);
+    exchange_scene();
 }
 
-void CRenderTarget::phase_combine()
+// The ambient occlusion: ray traced, else the screen's, else none.
+void CRenderTarget::pass_occlusion()
 {
-    PIX_EVENT(phase_combine);
-
-    //	TODO: Remove half pixel offset
-    u32 Offset = 0;
-    Fvector2 p0, p1;
-
-    //*** exposure-pipeline
-    {
-        t_LUM_src->surface_set(rt_LUM_pool[0]->pSurface);
-        t_LUM_dest->surface_set(rt_LUM_pool[1]->pSurface);
-    }
-
-    // The ambient occlusion: ray traced, else the screen's, else none.
-    GpuTimers.Begin(CGpuTimers::CombineAO);
     bool occlusion = da_rt_ao_pass(RCache);
     if (!occlusion && ps_r_ssao_mode != ssao_mode_off)
     {
@@ -156,15 +158,13 @@ void CRenderTarget::phase_combine()
         occlusion = true;
     }
     t_ao->surface_set(occlusion ? static_cast<gvk::Resource*>(rt_ssao_temp->pSurface) : m_ao_none);
-    GpuTimers.End(CGpuTimers::CombineAO);
+}
 
-    // The ray traced light of the surroundings, which combine_1 reads in place of the sky's cube times the hemisphere.
-    da_rt_gi_pass(RCache);
-    // The glossy surfaces' ray traced reflections, which combine_1 reads in place of the sky's cube.
-    da_rt_gloss_pass(RCache);
-    // Without them, what the screen shows of the world (r4_rendertarget_phase_ssr.cpp).
-    phase_ssr(RCache);
-    da_rt_debug_pass();
+// The sky, the clouds and what the lamps lit.
+void CRenderTarget::pass_combine(FrameEnd& end)
+{
+    // The passes below exchange the images of the scene's two targets: it begins in its own.
+    restore_scene();
 
     // The scene and, as the third target, the linear colour the next frame's glossy reflections reuse. The second one is
     // not bound: a mod's combine_1.ps may write the original's high there.
@@ -185,8 +185,7 @@ void CRenderTarget::phase_combine()
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
 
-    // From the sky to the volumetric light, what is drawn into the scene is linear light.
-    std::optional<scene_output::Stage> linear_scene(std::in_place, RCache, rt_Generic_0->pRT);
+    end.linear_scene.emplace(RCache, rt_Generic_0->pRT);
 
     // draw skybox
     {
@@ -196,23 +195,17 @@ void CRenderTarget::phase_combine()
         // The deck: a full-screen pass over the sky pixels, in place of the stock cloud dome
         // (whose cap never reached the zenith). See r4_rendertarget_phase_clouds.cpp.
         phase_clouds_composite();
-
-        //	Moved to shader!
-        // RCache.set_Z(TRUE);
     }
 
     RCache.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00); // stencil should be >= 1
 
-    // This frame's view space to the previous frame's clip space: TAA's reprojection without motion vectors, and the
-    // camera's motion for the motion blur.
-    Fmatrix m_previous;
     {
         // (new-camera) -> (world) -> (old_viewproj)
         const bool historyValid = m_mblur_history_valid && m_mblur_frame + 1 == Device.dwFrame && !da_history_reset();
         if (historyValid)
-            m_previous.mul(m_mblur_viewproj, Device.mInvView);
+            end.previous.mul(m_mblur_viewproj, Device.mInvView);
         else
-            m_previous.set(Device.mProject);
+            end.previous.set(Device.mProject);
 
         m_mblur_viewproj.set(Device.mFullTransform);
         m_mblur_frame = Device.dwFrame;
@@ -258,11 +251,11 @@ void CRenderTarget::phase_combine()
             sundir.set(L_dir.x, L_dir.y, L_dir.z, 0);
         }
 
-        // Fill VB
         float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
         float scale_Y = float(Device.dwRenderHeight) / float(TEX_jitter);
 
         // Fill vertex buffer
+        u32 Offset = 0;
         FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
         pv->set(-1, 1, 0, 1, 0, 0, scale_Y);
         pv++;
@@ -276,7 +269,6 @@ void CRenderTarget::phase_combine()
 
         // Draw
         RCache.set_Element(s_combine->E[0]);
-        // RCache.set_Geometry			(g_combine_VP		);
         RCache.set_Geometry(g_combine);
 
         RCache.set_c("L_ambient", ambclr);
@@ -289,42 +281,42 @@ void CRenderTarget::phase_combine()
 
         RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
+}
 
-    // The scene as combine_1 left it, in a copy a shader can read while the passes below draw into the scene: the water
-    // refracts and mirrors it, the puddles and the traced reflections take what they show from it, the exposure is
-    // measured from it, and the bloom and the reactive mask tell from it what the forward passes did to the scene.
-    {
-        PIX_EVENT(opaque_scene_grab);
-        CGpuTimerScope gpu_grab(CGpuTimers::CombineGrab);
-        // The layer does not copy from a target that is bound: the next pass binds its own.
-        for (u32 slot = 0; slot < 3; ++slot)
-            RCache.set_RT(nullptr, slot);
+// The scene as combine_1 left it, in a copy a shader can read while the passes below draw into the scene: the water
+// refracts and mirrors it, the puddles and the traced reflections take what they show from it, the exposure is
+// measured from it, and the bloom and the reactive mask tell from it what the forward passes did to the scene.
+void CRenderTarget::pass_grab()
+{
+    PIX_EVENT(opaque_scene_grab);
+    // The layer does not copy from a target that is bound: the next pass binds its own.
+    for (u32 slot = 0; slot < 3; ++slot)
+        RCache.set_RT(nullptr, slot);
 
-        HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_SSR->pSurface, rt_Generic_0->pSurface);
-    }
+    HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_SSR->pSurface, rt_Generic_0->pSurface);
+}
 
+void CRenderTarget::pass_reflections()
+{
     // Ray traced reflections, from the same frame copy, before anything reads them.
     da_rt_reflections_pass(RCache);
 
     // Puddle reflections - here and only here: the frame copy is taken (that is what gets
     // reflected) and water is not drawn yet (or puddles would reflect water that then gets
     // drawn over them).
-    {
-        da_vrs_scope vrs(RCache, VrsPass::PuddleRefl);
-        CGpuTimerScope gpu_puddles(CGpuTimers::CombinePuddles);
-        phase_da_puddle_refl();
-    }
+    da_vrs_scope vrs(RCache, VrsPass::PuddleRefl);
+    CGpuTimerScope gpu_puddles(CGpuTimers::CombinePuddles);
+    phase_da_puddle_refl();
+}
 
-    // Forward rendering
-    GpuTimers.Begin(CGpuTimers::CombineForward);
+void CRenderTarget::pass_forward(FrameEnd& end)
+{
     {
         PIX_EVENT(Forward_rendering);
         u_setrt(RCache, rt_Generic_0, nullptr, nullptr, rt_Render_Depth);
         RCache.set_CullMode(CULL_CCW);
         RCache.set_Stencil(FALSE);
         RCache.set_ColorWriteEnable();
-        //	TODO: CHeck this!
-        // g_pGamePersistent->Environment().RenderClouds	();
         // The water's motion vectors are drawn after this pass, which consumes its draw lists.
         phase_water_velocity_collect();
         {
@@ -333,94 +325,88 @@ void CRenderTarget::phase_combine()
         }
     }
 
-    //	Igor: for volumetric lights
-    //	combine light volume here
+    // The volumetric light goes over all of it.
     if (m_bHasActiveVolumetric)
     {
         da_vrs_scope vrs(RCache, VrsPass::VolumetricCombine);
         CGpuTimerScope gpu_volumetric(CGpuTimers::FwdVolumetric);
         phase_combine_volumetric();
     }
-    linear_scene.reset();
-    GpuTimers.End(CGpuTimers::CombineForward);
+    end.linear_scene.reset();
+}
 
+void CRenderTarget::pass_reactive(FrameEnd& end)
+{
     // The motion vectors the G-buffer does not carry: the sky, then the water surface over it.
-    GpuTimers.Begin(CGpuTimers::CombineVelocity);
     phase_sky_velocity();
     phase_water_velocity();
 
     // Everything the motion vectors do not follow is on the scene by now (the forward passes and the volumetric light);
     // what follows is screen-space post. The upscaler and the native TAA weigh their history by the mask of it.
-    const bool upscaling = da_upscaler_active();
-    m_taa_reactive = !upscaling && ps_r__taa && s_taa && s_upscale && rt_Reactive;
-    if (upscaling || m_taa_reactive)
+    m_taa_reactive = taa_ready() && s_upscale && rt_Reactive;
+    if (end.upscaling || m_taa_reactive)
         phase_reactive();
-    GpuTimers.End(CGpuTimers::CombineVelocity);
+}
 
+void CRenderTarget::pass_exposure(FrameEnd& end)
+{
     RCache.set_Stencil(FALSE);
 
     auto& dsgraph = RImplementation.get_imm_context();
-    const bool distort = RImplementation.o.distortion_enabled && !(dsgraph.mapDistort.empty() && dsgraph.mapHUDDistort.empty());
-    // The pass that ends the scene (blender_combine.cpp); over rt_Upscaled while an upscaler runs.
-    ShaderElement& final_pass = *(upscaling ? s_combine_display : s_combine)
-        ->E[(ps_r2_ls_flags.test(R2FLAG_AA) ? 1 : 2) + (distort ? 2 : 0)];
+    end.distort = RImplementation.o.distortion_enabled && !(dsgraph.mapDistort.empty() && dsgraph.mapHUDDistort.empty());
+    // Over rt_Upscaled while an upscaler runs.
+    const ref_shader& combine = end.upscaling ? s_combine_display : s_combine;
+    end.final_pass = &*combine->E[(ps_r2_ls_flags.test(R2FLAG_AA) ? 1 : 2) + (end.distort ? 2 : 0)];
 
-    GpuTimers.Begin(CGpuTimers::CombineBloom);
     // The engine's final pass reads the meter's picture under a distortion alone, a mod's may read it always.
-    const ref_ctable& final_reads = final_pass.passes[0]->constants;
+    const ref_ctable& final_reads = end.final_pass->passes[0]->constants;
     phase_exposure(final_reads && final_reads->find("s_bloom"));
-    phase_da_bloom();
-    phase_da_local_exposure();
-    GpuTimers.End(CGpuTimers::CombineBloom);
+}
 
-    // Distortion filter
-    if (distort)
-    {
-        PIX_EVENT(render_distort_objects);
-        CGpuTimerScope gpu_distort(CGpuTimers::CombineDistort);
-        u_setrt(RCache, rt_Generic_1, nullptr, nullptr, rt_Render_Depth); // Now RT is a distortion mask
-        RCache.ClearRT(rt_Generic_1, color_rgba(127, 127, 0, 127));
-        RCache.set_CullMode(CULL_CCW);
-        RCache.set_Stencil(FALSE);
-        RCache.set_ColorWriteEnable();
-        dsgraph.render_distort();
-    }
-
+void CRenderTarget::pass_distortion(const FrameEnd& end)
+{
+    if (!end.distort)
+        return;
+    PIX_EVENT(render_distort_objects);
+    CGpuTimerScope gpu_distort(CGpuTimers::CombineDistort);
+    u_setrt(RCache, rt_Generic_1, nullptr, nullptr, rt_Render_Depth); // Now RT is a distortion mask
+    RCache.ClearRT(rt_Generic_1, color_rgba(127, 127, 0, 127));
+    RCache.set_CullMode(CULL_CCW);
     RCache.set_Stencil(FALSE);
+    RCache.set_ColorWriteEnable();
+    RImplementation.get_imm_context().render_distort();
+}
 
-    // An upscaler is the anti-aliasing while it runs: nothing spatial goes before it, and there
-    // is exactly one temporal filter.
-    GpuTimers.Begin(CGpuTimers::CombineAA);
-    bool taa_ran = false; // the native temporal pass resolved this frame (combine_2 sharpens after it)
-    if (!upscaling)
-    {
-        // TAA stacks on top of the spatial pass: SMAA removes staircases, this resolves the
-        // jittered frames. The history pair is checked: CRT::create leaves the surface empty on a
-        // format the device rejects, and the pass then simply does not run.
-        const bool taa = ps_r__taa && s_taa && rt_taa_history && rt_taa_history->pRT &&
-            rt_taa_resolve && rt_taa_resolve->pRT;
+// An upscaler is the anti-aliasing while it runs: nothing spatial goes before it, and there is exactly one temporal
+// filter.
+void CRenderTarget::pass_antialiasing(FrameEnd& end)
+{
+    RCache.set_Stencil(FALSE);
+    if (end.upscaling)
+        return;
+    // SMAA supersedes FXAA when both are enabled - one AA pass per frame.
+    if (ps_r__smaa)
+        phase_smaa();
+    else if (ps_r2_fxaa)
+        phase_fxaa();
 
-        // SMAA supersedes FXAA when both are enabled - one AA pass per frame.
-        if (ps_r__smaa)
-            phase_smaa();
-        else if (ps_r2_fxaa)
-            phase_fxaa();
+    // TAA stacks on top of the spatial pass: SMAA removes staircases, this resolves the jittered frames.
+    end.taa_ran = taa_ready();
+    if (end.taa_ran)
+        phase_taa(end.previous);
+}
 
-        if (taa)
-            phase_taa(m_previous);
-        taa_ran = taa;
-    }
-    GpuTimers.End(CGpuTimers::CombineAA);
-    GpuTimers.Begin(CGpuTimers::CombinePost);
+void CRenderTarget::pass_sunshafts()
+{
+    // Off, its shaders would be a copy of the scene, which rt_Generic_0 holds already.
+    if (!RImplementation.o.advancedpp || !ps_r2_sss_enable)
+        return;
+    CGpuTimerScope gpu(CGpuTimers::PostShafts);
+    phase_sunshafts();
+}
 
-    // Off, the five passes still ran with shaders compiled down to a copy of the scene - a full
-    // frame of fill paid for nothing. The copy they ended in is what rt_Generic_0 already holds.
-    if (RImplementation.o.advancedpp && ps_r2_sss_enable)
-    {
-        CGpuTimerScope gpu(CGpuTimers::PostShafts);
-        phase_sunshafts();
-    }
-
+void CRenderTarget::pass_upscale(const FrameEnd& end)
+{
     // The finished render-size frame gives the next frame's shading rates their luminance; nothing
     // after this point shades at a reduced rate.
     da_vrs_luma_pass(RCache);
@@ -429,7 +415,7 @@ void CRenderTarget::phase_combine()
     // The upscale slot (da_upscaler.h): the render-size scene into the display-size output, the
     // depth after it; from here on everything runs at the display size. Without an upscaler the
     // frame never leaves the one size and this is not reached.
-    if (upscaling)
+    if (end.upscaling)
     {
         CGpuTimerScope gpu(CGpuTimers::PostUpscale);
         phase_upscale();
@@ -439,23 +425,27 @@ void CRenderTarget::phase_combine()
     else if (da_temporal_active())
         RCache.set_xform_project(Device.mProject);
     da_vrs_luma_upscaled_pass(RCache);
+}
 
-    // The motion blur's tiles, for combine_2's gather.
-    {
-        CGpuTimerScope gpu(CGpuTimers::PostMblur);
-        phase_da_mblur(m_previous);
-    }
-    GpuTimers.Begin(CGpuTimers::PostFinal);
+// The motion blur's tiles, for combine_2's gather.
+void CRenderTarget::pass_motion_blur(const FrameEnd& end)
+{
+    CGpuTimerScope gpu(CGpuTimers::PostMblur);
+    phase_da_mblur(end.previous);
+}
 
-    // Combine everything + perform AA: into the back buffer itself, or into the image phase_pp reads while an effector
-    // has something to change in it. At the display size either way: over an upscaler's output the G-buffer, the bloom
-    // and the distortion mask are read by uv, and the viewport has to follow the size.
-    const bool post_process = u_need_PP();
-    if (post_process)
+// Combine everything + perform AA: into the back buffer itself, or into the image phase_pp reads while an effector
+// has something to change in it. At the display size either way: over an upscaler's output the G-buffer, the bloom
+// and the distortion mask are read by uv, and the viewport has to follow the size.
+void CRenderTarget::pass_display(FrameEnd& end)
+{
+    CGpuTimerScope gpu(CGpuTimers::PostFinal);
+    end.post_process = u_need_PP();
+    if (end.post_process)
         u_setrt(RCache, rt_PostDisplay ? rt_PostDisplay : rt_Color, nullptr, nullptr, rt_Base_Depth);
     else
         u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
-    if (upscaling)
+    if (end.upscaling)
         RImplementation.rmNormal(RCache);
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
@@ -463,64 +453,9 @@ void CRenderTarget::phase_combine()
     {
         PIX_EVENT(combine_2);
 
-        struct v_aa
-        {
-            Fvector4 p;
-            Fvector2 uv0;
-            Fvector2 uv1;
-            Fvector2 uv2;
-            Fvector2 uv3;
-            Fvector2 uv4;
-            Fvector4 uv5;
-            Fvector4 uv6;
-        };
-
-        float _w = float(Device.dwWidth);
-        float _h = float(Device.dwHeight);
-        float ddw = 1.f / _w;
-        float ddh = 1.f / _h;
-        p0.set(.5f / _w, .5f / _h);
-        p1.set((_w + .5f) / _w, (_h + .5f) / _h);
-
-        // Fill vertex buffer
-        v_aa* pv = (v_aa*)RImplementation.Vertex.Lock(4, g_aa_AA->vb_stride, Offset);
-        pv->p.set(EPS, float(_h + EPS), EPS, 1.f);
-        pv->uv0.set(p0.x, p1.y);
-        pv->uv1.set(p0.x - ddw, p1.y - ddh);
-        pv->uv2.set(p0.x + ddw, p1.y + ddh);
-        pv->uv3.set(p0.x + ddw, p1.y - ddh);
-        pv->uv4.set(p0.x - ddw, p1.y + ddh);
-        pv->uv5.set(p0.x - ddw, p1.y, p1.y, p0.x + ddw);
-        pv->uv6.set(p0.x, p1.y - ddh, p1.y + ddh, p0.x);
-        pv++;
-        pv->p.set(EPS, EPS, EPS, 1.f);
-        pv->uv0.set(p0.x, p0.y);
-        pv->uv1.set(p0.x - ddw, p0.y - ddh);
-        pv->uv2.set(p0.x + ddw, p0.y + ddh);
-        pv->uv3.set(p0.x + ddw, p0.y - ddh);
-        pv->uv4.set(p0.x - ddw, p0.y + ddh);
-        pv->uv5.set(p0.x - ddw, p0.y, p0.y, p0.x + ddw);
-        pv->uv6.set(p0.x, p0.y - ddh, p0.y + ddh, p0.x);
-        pv++;
-        pv->p.set(float(_w + EPS), float(_h + EPS), EPS, 1.f);
-        pv->uv0.set(p1.x, p1.y);
-        pv->uv1.set(p1.x - ddw, p1.y - ddh);
-        pv->uv2.set(p1.x + ddw, p1.y + ddh);
-        pv->uv3.set(p1.x + ddw, p1.y - ddh);
-        pv->uv4.set(p1.x - ddw, p1.y + ddh);
-        pv->uv5.set(p1.x - ddw, p1.y, p1.y, p1.x + ddw);
-        pv->uv6.set(p1.x, p1.y - ddh, p1.y + ddh, p1.x);
-        pv++;
-        pv->p.set(float(_w + EPS), EPS, EPS, 1.f);
-        pv->uv0.set(p1.x, p0.y);
-        pv->uv1.set(p1.x - ddw, p0.y - ddh);
-        pv->uv2.set(p1.x + ddw, p0.y + ddh);
-        pv->uv3.set(p1.x + ddw, p0.y - ddh);
-        pv->uv4.set(p1.x - ddw, p0.y + ddh);
-        pv->uv5.set(p1.x - ddw, p0.y, p0.y, p1.x + ddw);
-        pv->uv6.set(p1.x, p0.y - ddh, p0.y + ddh, p1.x);
-        pv++;
-        RImplementation.Vertex.Unlock(4, g_aa_AA->vb_stride);
+        const float w = float(Device.dwWidth), h = float(Device.dwHeight);
+        const u32 offset = filter_quad(
+            g_aa_AA, {w, h}, {.5f / w, .5f / h}, {(w + .5f) / w, (h + .5f) / h}, 1.f / w, 1.f / h);
 
         //	Set up variable
         Fvector2 vDofKernel;
@@ -528,7 +463,7 @@ void CRenderTarget::phase_combine()
         vDofKernel.mul(ps_r2_dof_kernel_size);
 
         // Draw COLOR
-        RCache.set_Element(&final_pass);
+        RCache.set_Element(end.final_pass);
         RCache.set_c("e_barrier", ps_r2_aa_barier.x, ps_r2_aa_barier.y, ps_r2_aa_barier.z, 0.f);
         RCache.set_c("e_weights", ps_r2_aa_weight.x, ps_r2_aa_weight.y, ps_r2_aa_weight.z, 0.f);
         RCache.set_c("e_kernel", ps_r2_aa_kernel, ps_r2_aa_kernel, ps_r2_aa_kernel, 0.f);
@@ -550,8 +485,8 @@ void CRenderTarget::phase_combine()
         // preset happened to buy.
         if (rt_VisorDrops && visor_glass)
         {
-            const float w = float(rt_VisorDrops->dwWidth), h = float(rt_VisorDrops->dwHeight);
-            RCache.set_c("da_visor", 1.f, visor_width_m * 1000.f / w, 1.f / w, 1.f / h);
+            const float texels_x = float(rt_VisorDrops->dwWidth), texels_y = float(rt_VisorDrops->dwHeight);
+            RCache.set_c("da_visor", 1.f, visor_width_m * 1000.f / texels_x, 1.f / texels_x, 1.f / texels_y);
             // The projection's scales, so a refracted DIRECTION can be turned back into a place
             // on the screen: that is what makes a drop invert the world instead of magnifying it.
             RCache.set_c("da_visor2", Device.mProject._11, Device.mProject._22, 1.f, 0.f);
@@ -560,7 +495,7 @@ void CRenderTarget::phase_combine()
             RCache.set_c("da_visor", 0.f, 1.f, 1.f, 1.f);
         // y: the contrast-adaptive sharpening after the native TAA, at the upscalers' strength (they sharpen on their
         // own); not over the motion blur, whose streaks it would cut.
-        RCache.set_c("lumasharpen", ps_r2_lumasharpen, taa_ran && !m_da_mblur_ran ? ps_r__upscale_sharpness : 0.f, 0.f, 0.f);
+        RCache.set_c("lumasharpen", ps_r2_lumasharpen, end.taa_ran && !m_da_mblur_ran ? ps_r__upscale_sharpness : 0.f, 0.f, 0.f);
         // The menu's bloom slider scales the pyramid (0.7 is its default).
         RCache.set_c("da_bloom_params", m_da_bloom_ran ? ps_r__bloom * ps_r2_ls_bloom_kernel_scale / 0.7f : 0.f, 0.f,
             0.f, 0.f);
@@ -577,12 +512,11 @@ void CRenderTarget::phase_combine()
         Fvector3 dof;
         g_pGamePersistent->GetCurrentDof(dof);
         RCache.set_c("dof_params", dof.x, dof.y, dof.z, ps_r2_dof_sky);
-        //.		RCache.set_c				("dof_params",	ps_r2_dof.x, ps_r2_dof.y, ps_r2_dof.z, ps_r2_dof_sky);
         RCache.set_c("dof_kernel", vDofKernel.x, vDofKernel.y, ps_r2_dof_kernel_size,
             g_pGamePersistent->GetScopeDofRadius());
 
         RCache.set_Geometry(g_aa_AA);
-        RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     }
     RCache.set_Stencil(FALSE);
 
@@ -594,29 +528,98 @@ void CRenderTarget::phase_combine()
         xms_glows_render();
         g_pGamePersistent->Environment().RenderFlares(); // lens-flares
     }
-    GpuTimers.End(CGpuTimers::PostFinal);
+}
 
-    if (post_process)
+void CRenderTarget::pass_post_process(const FrameEnd& end)
+{
+    if (end.post_process)
     {
         PIX_EVENT(phase_pp);
         CGpuTimerScope gpu(CGpuTimers::PostPP);
         phase_pp();
     }
-    // QA: the shading rates over the finished frame (r__vrs_debug).
+    // QA: the shading rates over the finished frame (r__vrs_debug), the motion vectors (r__motion_vectors).
     da_vrs_debug_pass(RCache);
-    GpuTimers.End(CGpuTimers::CombinePost);
-
-    // QA: the motion vectors over the finished frame (r__motion_vectors).
     if (ps_r__motion_vectors)
         phase_velocity_debug();
+}
 
-    //	Re-adapt luminance
-    RCache.set_Stencil(FALSE);
+void CRenderTarget::phase_combine()
+{
+    PIX_EVENT(phase_combine);
 
-    //*** exposure-pipeline-clear
+    // Neighbours of one timer are measured together.
+    struct Step
     {
-        std::swap(rt_LUM_pool[0], rt_LUM_pool[1]);
+        FramePass pass;
+        CGpuTimers::Slot timer;
+        void (*run)(CRenderTarget& target, FrameEnd& end);
+    };
+    using enum FramePass;
+    constexpr CGpuTimers::Slot none = CGpuTimers::Count;
+    static constexpr Step steps[] = {
+        // What combine_1 reads.
+        {Occlusion, CGpuTimers::CombineAO, [](CRenderTarget& target, FrameEnd&) { target.pass_occlusion(); }},
+        // The ray traced light of the surroundings, in place of the sky's cube times the hemisphere.
+        {GlobalIllumination, none, [](CRenderTarget&, FrameEnd&) { da_rt_gi_pass(RCache); }},
+        // The glossy surfaces' ray traced reflections, in place of the sky's cube.
+        {Gloss, none, [](CRenderTarget&, FrameEnd&) { da_rt_gloss_pass(RCache); }},
+        // Without them, what the screen shows of the world.
+        {ScreenReflections, none,
+            [](CRenderTarget& target, FrameEnd&) {
+                target.phase_ssr(RCache);
+                da_rt_debug_pass();
+            }},
+        {Combine, none, [](CRenderTarget& target, FrameEnd& end) { target.pass_combine(end); }},
+        {Grab, CGpuTimers::CombineGrab, [](CRenderTarget& target, FrameEnd&) { target.pass_grab(); }},
+        {Reflections, none, [](CRenderTarget& target, FrameEnd&) { target.pass_reflections(); }},
+        {Forward, CGpuTimers::CombineForward, [](CRenderTarget& target, FrameEnd& end) { target.pass_forward(end); }},
+        {Reactive, CGpuTimers::CombineVelocity, [](CRenderTarget& target, FrameEnd& end) { target.pass_reactive(end); }},
+        {Exposure, CGpuTimers::CombineBloom, [](CRenderTarget& target, FrameEnd& end) { target.pass_exposure(end); }},
+        {Bloom, CGpuTimers::CombineBloom, [](CRenderTarget& target, FrameEnd&) { target.phase_da_bloom(); }},
+        {LocalExposure, CGpuTimers::CombineBloom, [](CRenderTarget& target, FrameEnd&) { target.phase_da_local_exposure(); }},
+        {Distortion, none, [](CRenderTarget& target, FrameEnd& end) { target.pass_distortion(end); }},
+        {AntiAliasing, CGpuTimers::CombineAA, [](CRenderTarget& target, FrameEnd& end) { target.pass_antialiasing(end); }},
+        {SunShafts, CGpuTimers::CombinePost, [](CRenderTarget& target, FrameEnd&) { target.pass_sunshafts(); }},
+        {Upscale, CGpuTimers::CombinePost, [](CRenderTarget& target, FrameEnd& end) { target.pass_upscale(end); }},
+        {MotionBlur, CGpuTimers::CombinePost, [](CRenderTarget& target, FrameEnd& end) { target.pass_motion_blur(end); }},
+        {Display, CGpuTimers::CombinePost, [](CRenderTarget& target, FrameEnd& end) { target.pass_display(end); }},
+        {PostProcess, CGpuTimers::CombinePost, [](CRenderTarget& target, FrameEnd& end) { target.pass_post_process(end); }},
+    };
+    // The order the targets' lives are planned by (FrameTargets.cpp), no pass left out.
+    static_assert([] {
+        for (u32 i = 0; i < std::size(steps); ++i)
+        {
+            if (u32(steps[i].pass) != u32(Occlusion) + i)
+                return false;
+        }
+        return u32(Occlusion) + std::size(steps) == u32(Menu);
+    }());
+
+    t_LUM_src->surface_set(rt_LUM_pool[0]->pSurface);
+    t_LUM_dest->surface_set(rt_LUM_pool[1]->pSurface);
+
+    FrameEnd end;
+    CGpuTimers::Slot timer = none;
+    for (const Step& step : steps)
+    {
+        if (step.timer != timer)
+        {
+            if (timer != none)
+                GpuTimers.End(timer);
+            timer = step.timer;
+            if (timer != none)
+                GpuTimers.Begin(timer);
+        }
+        enter_frame_pass(step.pass);
+        step.run(*this, end);
     }
+    GpuTimers.End(timer);
+    enter_frame_pass(FramePass::Count);
+
+    // The luminance the frame has measured is the one the next frame starts from.
+    std::swap(rt_LUM_pool[0], rt_LUM_pool[1]);
+    RCache.set_Stencil(FALSE);
 
 #ifdef DEBUG
     RCache.set_CullMode(CULL_CCW);
@@ -718,7 +721,6 @@ void CRenderTarget::phase_combine_volumetric()
 
         // Draw
         RCache.set_Element(s_combine_volumetric->E[0]);
-        // RCache.set_Geometry			(g_combine_VP		);
         RCache.set_Geometry(g_combine);
         RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }

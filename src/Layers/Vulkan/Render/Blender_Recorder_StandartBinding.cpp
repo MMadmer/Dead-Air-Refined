@@ -1310,7 +1310,6 @@ void CBlender_Compile::SetMapping()
     r_Constant("lens_var", &binder_lens_var);
 
     // detail
-    // if (bDetail  && detail_scaler)
     // Igor: bDetail can be overridden by no_detail_texture option.
     // But shader can be deatiled implicitly, so try to set this parameter
     // anyway.

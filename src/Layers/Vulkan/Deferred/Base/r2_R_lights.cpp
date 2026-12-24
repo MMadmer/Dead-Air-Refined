@@ -28,6 +28,8 @@ constexpr float kLampSlopeBiasClamp = 0.0005f;
 void CRender::render_lights(light_Package& LP)
 {
     //////////////////////////////////////////////////////////////////////////
+    da_smap_cache_frame();
+
     // Refactor order based on ability to pack shadow-maps
     // 1. calculate area + sort in descending order
     for (light* L : LP.v_shadowed)

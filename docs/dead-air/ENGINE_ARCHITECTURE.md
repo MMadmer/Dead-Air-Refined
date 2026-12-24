@@ -56,7 +56,7 @@ includes `Include/xrAPI/xrAPI.h`, where `GEnv` names them; `xrEngine/device.h` a
 
 The renderer's own layers, bottom to top: device and memory (`Core`), the backend that binds and draws (`Backend`), the
 scene (proxies, instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the
-frame (`Deferred`: the table of passes).
+frame (`Deferred`: its passes in their order, declared with the targets each makes and needs in `Render/FrameTargets.cpp`).
 
 ### Start and end
 

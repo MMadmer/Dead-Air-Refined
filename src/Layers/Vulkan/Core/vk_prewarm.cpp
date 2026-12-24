@@ -28,7 +28,7 @@ namespace gvk::impl
 namespace
 {
 constexpr u32 kJournalMagic = 0x4A505256; // "VRPJ"
-constexpr u32 kJournalVersion = 2;
+constexpr u32 kJournalVersion = 3;
 constexpr size_t kMaxJournalBytes = 64ull << 20;
 // Pipelines no context drew for this many sessions are left out of the next save.
 constexpr u32 kMaxAge = 48;
@@ -58,7 +58,6 @@ struct Fixed
     u32 numRTVs;
     VkFormat rtvFormats[kMaxRTVs];
     VkFormat depthFormat, stencilFormat;
-    u32 samples;
     u32 alphaToCoverage;
     u32 shadingRate;
     u32 stamp; // the session a context last drew with it; 0 = only the release's journal has it
@@ -95,7 +94,7 @@ std::mutex g_nameLock;
 u32 KeyFeatures(const Device* d)
 {
     const bool flags[] = {d->vertexInputDynamic, d->eds3Blend, d->eds3Polygon, d->eds3DepthClamp, d->eds3SampleMask,
-        d->eds3AlphaToCoverage, d->eds3Samples, d->patchControlPointsDynamic, d->topologyUnrestricted};
+        d->eds3AlphaToCoverage, d->patchControlPointsDynamic, d->topologyUnrestricted};
     u32 bits = 0;
     for (u32 i = 0; i < std::size(flags); ++i)
         bits |= u32(flags[i]) << i;
@@ -125,7 +124,7 @@ bool Plausible(const Fixed& f)
     if (topology != VK_PRIMITIVE_TOPOLOGY_POINT_LIST && topology != VK_PRIMITIVE_TOPOLOGY_LINE_LIST &&
         topology != VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST && topology != VK_PRIMITIVE_TOPOLOGY_PATCH_LIST)
         return false;
-    if (f.numRTVs > kMaxRTVs || f.patchPoints > 32 || !f.samples || f.samples > 16 || (f.samples & (f.samples - 1)))
+    if (f.numRTVs > kMaxRTVs || f.patchPoints > 32)
         return false;
     for (const VkFormat format : f.rtvFormats)
     {
@@ -497,7 +496,6 @@ void PipelineCache::Record(const GraphicsPipelineDesc& desc, u64 hash)
         std::copy(std::begin(desc.rtvFormats), std::end(desc.rtvFormats), f.rtvFormats);
         f.depthFormat = desc.depthFormat;
         f.stencilFormat = desc.stencilFormat;
-        f.samples = desc.samples;
         f.alphaToCoverage = desc.alphaToCoverage;
         f.shadingRate = desc.shadingRate;
         f.stamp = j->generation;
@@ -735,7 +733,6 @@ void PipelineCache::PrewarmOne(u64 key)
             std::copy(std::begin(f.rtvFormats), std::end(f.rtvFormats), d.rtvFormats);
             d.depthFormat = f.depthFormat;
             d.stencilFormat = f.stencilFormat;
-            d.samples = f.samples;
             d.alphaToCoverage = f.alphaToCoverage != 0;
             d.shadingRate = f.shadingRate != 0;
             // The same key or nothing: another build of the layer keys its pipelines otherwise.

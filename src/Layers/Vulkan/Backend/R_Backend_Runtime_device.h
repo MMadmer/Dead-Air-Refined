@@ -295,7 +295,6 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV
     gvk::PrimitiveTopology Topology = TranslateTopology(T);
     u32 iIndexCount = GetIndexCount(T, PC);
 
-//!!! HACK !!!
     if (m_tessellated)
     {
         R_ASSERT(Topology == gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -308,17 +307,6 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV
 
     ApplyPrimitieTopology(Topology);
 
-    // CHK_DX(HW.pDevice->DrawIndexedPrimitive(T,baseV, startV, countV,startI,PC));
-    // gvk::PrimitiveType Type,
-    // INT BaseVertexIndex,
-    // UINT MinIndex,
-    // UINT NumVertices,
-    // UINT StartIndex,
-    // UINT PriResmitiveCount
-
-    // UINT IndexCount,
-    // UINT StartIndexLocation,
-    // INT BaseVertexLocation
     ApplyRTandZB();
     if (!ApplyVertexLayout())
         return;

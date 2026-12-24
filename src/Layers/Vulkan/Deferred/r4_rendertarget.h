@@ -82,9 +82,8 @@ public:
     // SMAA working targets (edge mask / blend weights)
     ref_rt rt_smaa_edges;
     ref_rt rt_smaa_blend;
-    // Camera-TAA history: the previous resolved frame, folded under 1 (da_scene_fold), 16-bit. rt_taa_resolve is the
-    // second target of the resolve pass (the history cannot be read and written at once)
-    // and is copied into rt_taa_history right after it - same format, so CopyResource works.
+    // The native TAA's history: the previous resolved frame, folded under 1 (da_scene_fold), 16-bit. The resolve reads
+    // one of the two and writes the other. They are there while it runs (taa_follow).
     ref_rt rt_taa_history;
     ref_rt rt_taa_resolve;
     // Upscaling (da_upscaler.h). rt_Render_Depth is the scene depth at render size: the base depth itself unless an
@@ -128,14 +127,6 @@ public:
     // smap
     ref_rt rt_smap_surf; // 32bit,		color
     ref_rt rt_smap_depth; // 24(32) bit,	depth
-    ref_rt rt_smap_cache; // the lamps' static casters kept between frames (da_smap_cache.cpp)
-    ref_shader s_smap_cache;
-    // The cache's quad, its own vertices: the lamps' faces record it on worker threads (r2_R_lights.cpp), where the
-    // shared dynamic stream cannot be locked.
-    VertexStagingBuffer g_smap_cache_vb;
-    ref_geom g_smap_cache_quad;
-    // The cache's quad over the viewport: xy the slot's corner, z the face size, w 1 = clear (da_smap_cache.cpp).
-    void phase_smap_cache_quad(CBackend& cmd_list, float x, float y, float size, float clear);
     ref_rt rt_smap_rain;
     ref_rt rt_smap_rain_static, rt_smap_rain_cover;
     ref_rt rt_smap_flash;
@@ -314,8 +305,7 @@ private:
     bool m_da_mblur_ran{}; // the motion blur's tiles are this frame's: combine_2 gathers along them
     Fmatrix m_da_mblur_prev{}; // this frame's view space to the previous frame's clip space
 
-    // The frame the motion vectors were cleared and bound on (phase_scene_begin runs twice in a
-    // split scene: only the first call clears).
+    // The frame the motion vectors were cleared and bound on.
     u32 m_velocity_frame{ u32(-1) };
     // r__motion_vectors: made on first use, only when the shader ships with the content.
     ref_shader s_velocity_debug;
@@ -323,6 +313,7 @@ private:
     // The TAA history targets take turns: true = the last resolve wrote rt_taa_resolve, which is
     // this frame's history, and this frame writes rt_taa_history.
     bool m_taa_history_in_resolve{};
+    bool m_scene_exchanged{}; // rt_Generic_0 has rt_Generic's image, and the other way round
 
 public:
     CRenderTarget();
@@ -449,6 +440,9 @@ public:
     void phase_fxaa();
     void phase_smaa();
     void phase_taa(const Fmatrix& reproject);
+    // Whether the native TAA runs this frame: its history comes and goes with it.
+    bool taa_follow(bool wanted);
+    bool taa_ready() const { return rt_taa_history && rt_taa_history->pRT && rt_taa_resolve && rt_taa_resolve->pRT; }
     void phase_sunshafts();
     void phase_da_puddle_refl(); // world reflections in rain puddles
     void phase_water_ripple(); // fixed steps of the interaction ripple field
@@ -459,7 +453,27 @@ public:
     void phase_clouds_composite();
     // The depth the G-buffer left, copied into $user$depth_copy.
     void copy_depth(CBackend& cmd_list);
+    // The frame after the lamps: its passes in the order of FramePass, and what they hand on to one another.
     void phase_combine();
+    struct FrameEnd;
+    void pass_occlusion();
+    void pass_combine(FrameEnd& end);
+    void pass_grab();
+    void pass_reflections();
+    void pass_forward(FrameEnd& end);
+    void pass_reactive(FrameEnd& end);
+    void pass_exposure(FrameEnd& end);
+    void pass_distortion(const FrameEnd& end);
+    void pass_antialiasing(FrameEnd& end);
+    void pass_sunshafts();
+    void pass_upscale(const FrameEnd& end);
+    void pass_motion_blur(const FrameEnd& end);
+    void pass_display(FrameEnd& end);
+    void pass_post_process(const FrameEnd& end);
+    // A pass has drawn the scene anew into rt_Generic: the two targets of the scene exchange their images.
+    void exchange_scene();
+    // Each has its own image again, whose place in memory is planned for what is drawn into it first (FrameTargets.cpp).
+    void restore_scene();
     void phase_combine_volumetric();
     void phase_pp();
     // The picture as the display takes it (r4_rendertarget_phase_output.cpp): into the swap chain's buffer at the frame's

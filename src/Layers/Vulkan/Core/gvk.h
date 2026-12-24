@@ -411,7 +411,6 @@ public:
     virtual void ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* pUnorderedAccessView, const UINT Values[4]) = 0;
     virtual void ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* pUnorderedAccessView, const FLOAT Values[4]) = 0;
     virtual void ClearView(gvk::DepthStencilView* pDepthStencilView, UINT ClearFlags, FLOAT Depth, UINT8 Stencil) = 0;
-    virtual void ResolveSubresource(gvk::Resource* pDstResource, UINT DstSubresource, gvk::Resource* pSrcResource, UINT SrcSubresource, gvk::Format Format) = 0;
     virtual void ExecuteCommandList(gvk::CommandList* pCommandList, BOOL RestoreContextState) = 0;
     virtual void CSSetUnorderedAccessViews(UINT StartSlot, UINT NumUAVs, gvk::UnorderedAccessView* const* ppUnorderedAccessViews, const UINT* pUAVInitialCounts) = 0;
     virtual void CSSetShader(gvk::ComputeShader* pComputeShader) = 0;
@@ -453,7 +452,6 @@ public:
     virtual gvk::Result CreateQuery(const gvk::QueryDesc* pQueryDesc, gvk::Query** ppQuery) = 0;
     virtual gvk::Result CreateDeferredContext(UINT ContextFlags, gvk::Context** ppDeferredContext) = 0;
     virtual gvk::Result CheckFormatSupport(gvk::Format Format, UINT* pFormatSupport) = 0;
-    virtual gvk::Result CheckFeatureSupport(gvk::Feature Feature, void* pFeatureSupportData, UINT FeatureSupportDataSize) = 0;
     virtual gvk::Result GetDeviceRemovedReason() = 0;
 
 protected:

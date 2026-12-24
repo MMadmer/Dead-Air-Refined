@@ -13,7 +13,6 @@
 #    include "Layers/Vulkan/Render/blenders/blender_hud_shadow.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_flash.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_upscale.h"
-#    include "Layers/Vulkan/Render/blenders/blender_da_smap_cache.h"
 #    include "Layers/Vulkan/Deferred/da_smap_cache.h"
 #    include "Layers/Vulkan/Deferred/da_light_grid.h"
 #    include "Layers/Vulkan/Deferred/da_light_volumes.h"
@@ -340,10 +339,6 @@ CRenderTarget::CRenderTarget()
         rt_SunShaftsPass0.create(*frame_memory, FrameTarget::SunShaftsPass0);
         rt_smaa_edges.create(*frame_memory, FrameTarget::SmaaEdges);
         rt_smaa_blend.create(*frame_memory, FrameTarget::SmaaBlend);
-        // The TAA's history pair, 16-bit: the resolve takes 0.06 of a new frame, and a history of ten bits rounds away
-        // every correction under 8/1023, so it never converges back to the sharp frame once the camera stops.
-        rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A16B16G16R16, 1);
-        rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A16B16G16R16, 1);
         // The reactive mask at render size: the upscalers read it, and native TAA too (the pixels the
         // forward passes painted over the opaque scene take the current frame's weight).
         rt_Reactive.create(*frame_memory, FrameTarget::Reactive);
@@ -375,45 +370,13 @@ CRenderTarget::CRenderTarget()
     {
         const u32 smapsize = options.smapsize;
 
-        gvk::LegacyFormat depth_format = gvk::FMT_D24X8;
-        gvk::LegacyFormat surf_format = gvk::FMT_R32F;
+        const gvk::LegacyFormat depth_format = options.smap_format;
 
-        Flags32 flags{};
-        depth_format = options.smap_format;
-        surf_format = gvk::FMT_R5G6B5;
-
-        // TODO: OGL: Don't create a color buffer for the shadow map.
-
-        // Create gvk::FMT_D24X8 depth-stencil surface if HW smap is not supported,
-        // otherwise - create texture with specified HW_smap_FORMAT
-        const auto num_slices = R__NUM_SUN_CASCADES;
-        rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, num_slices, flags);
-        // The lamp shadow cache's atlas, in the live map's format so a slot copies into it texel for texel: two
-        // 4096 pages, a hundred and twenty-eight 512 faces, 128 MB.
-        // Its shader ships with the content: an archive older than the binaries has none, and the lamps keep the
-        // stock faces then.
-        IReader* smap_cache_ps = open_shader("da_smap_cache.ps");
-        if (smap_cache_ps)
-        {
-            rt_smap_cache.create(r2_RT_smap_cache, 8192, 4096, depth_format);
-            CBlender_da_smap_cache b_smap_cache;
-            s_smap_cache.create(&b_smap_cache, "r2" DELIMITER "da_smap_cache");
-            FVF::TL quad[4];
-            quad[0].set(-1.f, 1.f, 0.f, 1.f, 0u, 0.f, 0.f);
-            quad[1].set(-1.f, -1.f, 0.f, 0.f, 0u, 0.f, 0.f);
-            quad[2].set(1.f, 1.f, 1.f, 1.f, 0u, 0.f, 0.f);
-            quad[3].set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f);
-            g_smap_cache_vb.Create(sizeof(quad));
-            memcpy(g_smap_cache_vb.Map(), quad, sizeof(quad));
-            g_smap_cache_vb.Unmap(true);
-            g_smap_cache_quad.create(FVF::F_TL, g_smap_cache_vb, RImplementation.QuadIB);
-        }
-        // A new atlas holds nothing the lamps' slots name.
-        da_smap_cache_reset();
+        rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, R__NUM_SUN_CASCADES);
+        da_smap_cache_create(*rt_smap_depth);
         // The light volumes' buffer and shader are made again at the next draw.
         da_lv_reset();
         da_light_grid_reset();
-        FS.r_close(smap_cache_ps);
         // The maps of the rain and of a discharge are made by the weather that needs them (render_rain, render_flash).
         {
             CBlender_da_flash b_flash;
@@ -624,9 +587,7 @@ CRenderTarget::~CRenderTarget()
     accum_spot_geom_destroy();
     accum_omnip_geom_destroy();
     accum_point_geom_destroy();
-    g_smap_cache_quad.destroy();
-    if (g_smap_cache_vb)
-        g_smap_cache_vb.Release();
+    da_smap_cache_destroy();
 }
 
 void CRenderTarget::reset_light_marker(CBackend& cmd_list, bool bResetStencil)

@@ -33,12 +33,8 @@ void CRenderTarget::phase_scene_begin()
     if (velocity)
     {
         u_setrt(RCache, rt_Position, rt_Color, rt_Velocity, rt_Render_Depth);
-        // Once a frame: a split scene begins twice and its second part adds to the first.
-        if (m_velocity_frame != Device.dwFrame)
-        {
-            RCache.ClearRT(rt_Velocity, {});
-            m_velocity_frame = Device.dwFrame;
-        }
+        RCache.ClearRT(rt_Velocity, {});
+        m_velocity_frame = Device.dwFrame;
     }
     else
         u_setrt(RCache, rt_Position, rt_Color, rt_Render_Depth);
@@ -50,8 +46,6 @@ void CRenderTarget::phase_scene_begin()
         TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
 
     // Misc		- draw only front-faces
-    //	TODO: siable two-sided stencil here
-    // CHK_DX(HW.pDevice->SetRenderState	( gvk::RS_TWOSIDEDSTENCILMODE,FALSE				));
     RCache.set_CullMode(CULL_CCW);
     RCache.set_ColorWriteEnable();
 }

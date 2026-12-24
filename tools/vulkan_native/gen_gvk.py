@@ -32,6 +32,8 @@ SYSTEM = {"DXGI_ADAPTER_DESC1", "DXGI_OUTPUT_DESC", "DXGI_GAMMA_CONTROL", "DXGI_
 WINDOWS_TYPES = {"UINT", "INT", "FLOAT", "BOOL", "BYTE", "WORD", "DWORD", "LONG", "ULONG", "UINT8", "UINT16", "UINT64",
                  "INT64", "SIZE_T", "LPCSTR", "LPCWSTR", "LPSTR", "HANDLE", "HWND", "HMONITOR", "RECT", "LUID", "GUID",
                  "LARGE_INTEGER", "WCHAR", "CHAR", "void", "HRESULT", "USHORT", "UCHAR"}
+# An image of the core has one sample: the fields of the SDK's view descriptions for more are left out.
+MULTISAMPLED = re.compile(r"^.*\bD3D11_TEX2DMS_\w+.*\n?", re.M)
 
 
 def pascal(s):
@@ -57,6 +59,9 @@ def strip_prefix(n):
 class Model:
     def __init__(self, sdk_path):
         self.sdk = pickle.load(open(sdk_path, "rb"))
+        for d in self.sdk.values():
+            if d["kind"] == "struct":
+                d["body"] = MULTISAMPLED.sub("", d["body"])
         data = json.load(open(TABLE, encoding="utf-8"))
         self.rows = dict(data["names"])
         self.rows.update(data.get("overrides", {}))
@@ -633,7 +638,7 @@ INTERFACES = [
       "IASetInputLayout", "IASetVertexBuffers", "IASetIndexBuffer", "DrawIndexedInstanced",
       "IASetPrimitiveTopology", "Begin", "End", "GetData", "OMSetBlendState", "OMSetDepthStencilState", "Dispatch",
       "DispatchIndirect", "RSSetState", "RSSetViewports", "RSSetScissorRects", "CopySubresourceRegion", "CopyResource",
-      "UpdateSubresource", "ClearUnorderedAccessViewUint", "ClearUnorderedAccessViewFloat", "ResolveSubresource",
+      "UpdateSubresource", "ClearUnorderedAccessViewUint", "ClearUnorderedAccessViewFloat",
       "ExecuteCommandList", "CSSetUnorderedAccessViews", "ClearState",
       "Flush", "GetType", "FinishCommandList"],
      ["// The frame whose memory the work recorded from here on uses. It moves at a present; in a long run without one, in this",
@@ -662,7 +667,7 @@ INTERFACES = [
       "CreateUnorderedAccessView", "CreateRenderTargetView", "CreateDepthStencilView", "CreateInputLayout",
       "CreateVertexShader", "CreateGeometryShader", "CreatePixelShader", "CreateHullShader", "CreateDomainShader",
       "CreateComputeShader", "CreateBlendState", "CreateDepthStencilState", "CreateRasterizerState",
-      "CreateSamplerState", "CreateQuery", "CreateDeferredContext", "CheckFormatSupport", "CheckFeatureSupport",
+      "CreateSamplerState", "CreateQuery", "CreateDeferredContext", "CheckFormatSupport",
       "GetDeviceRemovedReason"],
      ["// The program holds its shaders. Refused without a vertex shader.",
       "virtual HRESULT CreateProgram(const gvk::ProgramDesc& desc, gvk::Program** program) = 0;"]),

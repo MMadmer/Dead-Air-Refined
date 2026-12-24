@@ -113,8 +113,6 @@ void FragmentStates(Device* d, DynamicStates& s)
         s.Add(VK_DYNAMIC_STATE_SAMPLE_MASK_EXT);
     if (d->eds3AlphaToCoverage)
         s.Add(VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT);
-    if (d->eds3Samples)
-        s.Add(VK_DYNAMIC_STATE_RASTERIZATION_SAMPLES_EXT);
 }
 
 void OutputStates(Device* d, DynamicStates& s)
@@ -130,8 +128,6 @@ void OutputStates(Device* d, DynamicStates& s)
         s.Add(VK_DYNAMIC_STATE_SAMPLE_MASK_EXT);
     if (d->eds3AlphaToCoverage)
         s.Add(VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT);
-    if (d->eds3Samples)
-        s.Add(VK_DYNAMIC_STATE_RASTERIZATION_SAMPLES_EXT);
 }
 
 void AllStates(Device* d, DynamicStates& s)
@@ -327,7 +323,7 @@ bool GraphicsPipelineDesc::operator==(const GraphicsPipelineDesc& o) const
         !std::memcmp(vbStrides, o.vbStrides, sizeof(vbStrides)) && blend == o.blend && raster == o.raster &&
         sampleMask == o.sampleMask && topologyClass == o.topologyClass && patchPoints == o.patchPoints &&
         numRTVs == o.numRTVs && !std::memcmp(rtvFormats, o.rtvFormats, sizeof(rtvFormats)) &&
-        depthFormat == o.depthFormat && stencilFormat == o.stencilFormat && samples == o.samples &&
+        depthFormat == o.depthFormat && stencilFormat == o.stencilFormat &&
         alphaToCoverage == o.alphaToCoverage && shadingRate == o.shadingRate;
 }
 
@@ -344,7 +340,7 @@ u64 GraphicsPipelineDesc::Hash() const
     h = HashCombine(h, blend ? blend->hash : 0);
     h = HashCombine(h, raster ? raster->hash : 0);
     const u32 fields[] = {sampleMask, u32(topologyClass), patchPoints, numRTVs, u32(depthFormat), u32(stencilFormat),
-        samples, u32(alphaToCoverage), u32(shadingRate)};
+        u32(alphaToCoverage), u32(shadingRate)};
     h = Hash64(fields, sizeof(fields), h);
     return Hash64(rtvFormats, sizeof(VkFormat) * numRTVs, h);
 }
@@ -620,7 +616,7 @@ VkPipeline PipelineCache::CreateGraphics(const GraphicsPipelineDesc& d)
         rs.pNext = &clip;
     }
     VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
-    ms.rasterizationSamples = dev->eds3Samples ? VK_SAMPLE_COUNT_1_BIT : VkSampleCountFlagBits((std::max)(1u, d.samples));
+    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     ms.sampleShadingEnable = d.ps && d.ps->iface.sampleShading && dev->shaderFeatures.sampleRate ? VK_TRUE : VK_FALSE;
     ms.minSampleShading = 1.f;
     const VkSampleMask sampleMask[2] = {d.sampleMask, d.sampleMask};
@@ -795,8 +791,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash)
     const Shader* fragmentProducer = d.ps ? ProducerOf(d, d.ps) : nullptr;
     u64 fsKey = HashCombine(0xf5u, d.ps ? d.ps->hash : 0);
     {
-        const u32 f[4] = {dev->eds3Samples ? 0u : d.samples, dev->eds3SampleMask ? 0u : d.sampleMask,
-            dev->eds3AlphaToCoverage ? 0u : u32(d.alphaToCoverage), rate};
+        const u32 f[3] = {dev->eds3SampleMask ? 0u : d.sampleMask, dev->eds3AlphaToCoverage ? 0u : u32(d.alphaToCoverage), rate};
         fsKey = Hash64(f, sizeof(f), fsKey);
         fsKey = HashCombine(fsKey, SignatureHash(fragmentProducer));
     }
@@ -806,7 +801,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash)
             return VK_NULL_HANDLE;
         const PipelineLayout* partial = PartialLayout(d.layout, false);
         VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
-        ms.rasterizationSamples = dev->eds3Samples ? VK_SAMPLE_COUNT_1_BIT : VkSampleCountFlagBits((std::max)(1u, d.samples));
+        ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
         ms.sampleShadingEnable = d.ps && d.ps->iface.sampleShading && dev->shaderFeatures.sampleRate ? VK_TRUE : VK_FALSE;
         ms.minSampleShading = 1.f;
         const VkSampleMask mask[2] = {d.sampleMask, d.sampleMask};
@@ -836,9 +831,8 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash)
     // Fragment output: attachment formats and the blend state where it is not dynamic.
     u64 foKey = 0xf0u;
     {
-        const u32 f[8] = {d.numRTVs, u32(d.depthFormat), u32(d.stencilFormat), dev->eds3Samples ? 0u : d.samples,
-            dev->eds3SampleMask ? 0u : d.sampleMask, dev->eds3AlphaToCoverage ? 0u : u32(d.alphaToCoverage), rate,
-            u32(d.ps && d.ps->iface.sampleShading)};
+        const u32 f[7] = {d.numRTVs, u32(d.depthFormat), u32(d.stencilFormat), dev->eds3SampleMask ? 0u : d.sampleMask,
+            dev->eds3AlphaToCoverage ? 0u : u32(d.alphaToCoverage), rate, u32(d.ps && d.ps->iface.sampleShading)};
         foKey = Hash64(f, sizeof(f), foKey);
         foKey = Hash64(d.rtvFormats, sizeof(VkFormat) * d.numRTVs, foKey);
         if (!dev->eds3Blend)
@@ -846,7 +840,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash)
     }
     const VkPipeline output = Library(m_output, foKey, [&]() -> VkPipeline {
         VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
-        ms.rasterizationSamples = dev->eds3Samples ? VK_SAMPLE_COUNT_1_BIT : VkSampleCountFlagBits((std::max)(1u, d.samples));
+        ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
         ms.sampleShadingEnable = d.ps && d.ps->iface.sampleShading && dev->shaderFeatures.sampleRate ? VK_TRUE : VK_FALSE;
         ms.minSampleShading = 1.f;
         const VkSampleMask mask[2] = {d.sampleMask, d.sampleMask};
