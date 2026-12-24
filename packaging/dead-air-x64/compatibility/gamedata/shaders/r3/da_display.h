@@ -25,9 +25,6 @@ uniform float4 da_gamma;
 // 128x128, two independent tiles of blue noise (gtao_noise.h).
 Texture2D<float2> s_blue_noise;
 
-// The scene as the final pass reads it: an upscaler's reconstruction overshoots the range both ways.
-float3 da_display_scene(float3 c) { return clamp(c, 0.0f, DA_SCENE_PEAK); }
-
 // The scene's light toned and graded, before the film curve.
 float3 da_display_toned(float3 scene) { return min(da_scene_to_display(scene), DA_TONED_CEILING); }
 
