@@ -3,12 +3,11 @@
 //
 // The exposure meter (docs/dead-air/BLOOM_MOTION_BLUR.md, "The exposure meter"): the exposed light of the sky and
 // combine_1 reduced to a 256x256 picture and the mean luminance of its blocks, the next frame's exposure made of that
-// mean, and the picture blurred for the distortions that blur what is behind them.
+// mean, and the picture blurred on the frames whose final pass shows it: distortions that blur what is behind them.
 
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Render/blenders/blender_da_exposure.h"
-#include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/NightVision.h"
 
 namespace xray::render
@@ -59,7 +58,7 @@ void CRenderTarget::da_exposure_create()
     u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
 }
 
-void CRenderTarget::phase_exposure()
+void CRenderTarget::phase_exposure(bool blurred)
 {
     PIX_EVENT(phase_exposure);
 
@@ -101,10 +100,7 @@ void CRenderTarget::phase_exposure()
         m_nv_gain = gain;
     });
 
-    // A menu over the world shows no glow of it.
-    if (g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query())
-        RCache.ClearRT(rt_Bloom_1, {});
-    else
+    if (blurred)
     {
         const auto blur = [&](u32 element, const ref_rt& target, float sigma, bool vertical) {
             dispatch(element, target, ref_rt{}, kBlocks, [sigma, vertical] {

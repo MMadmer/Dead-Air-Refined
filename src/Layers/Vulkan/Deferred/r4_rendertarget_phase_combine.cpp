@@ -386,29 +386,31 @@ void CRenderTarget::phase_combine()
 
     RCache.set_Stencil(FALSE);
 
+    auto& dsgraph = RImplementation.get_imm_context();
+    const bool distort = RImplementation.o.distortion_enabled && !(dsgraph.mapDistort.empty() && dsgraph.mapHUDDistort.empty());
+    // The pass that ends the scene (blender_combine.cpp); over rt_Upscaled while an upscaler runs.
+    ShaderElement& final_pass = *(upscaling ? s_combine_display : s_combine)
+        ->E[(ps_r2_ls_flags.test(R2FLAG_AA) ? 1 : 2) + (distort ? 2 : 0)];
+
     GpuTimers.Begin(CGpuTimers::CombineBloom);
-    phase_exposure();
+    // The engine's final pass reads the meter's picture under a distortion alone, a mod's may read it always.
+    const ref_ctable& final_reads = final_pass.passes[0]->constants;
+    phase_exposure(final_reads && final_reads->find("s_bloom"));
     phase_da_bloom(opaque_grab);
     phase_da_local_exposure();
     GpuTimers.End(CGpuTimers::CombineBloom);
 
     // Distortion filter
-    auto& dsgraph = RImplementation.get_imm_context();
-    BOOL bDistort = RImplementation.o.distortion_enabled; // This can be modified
+    if (distort)
     {
-        if (dsgraph.mapDistort.empty() && dsgraph.mapHUDDistort.empty())
-            bDistort = FALSE;
-        if (bDistort)
-        {
-            PIX_EVENT(render_distort_objects);
-            CGpuTimerScope gpu_distort(CGpuTimers::CombineDistort);
-            u_setrt(RCache, rt_Generic_1, nullptr, nullptr, rt_Render_Depth); // Now RT is a distortion mask
-            RCache.ClearRT(rt_Generic_1, color_rgba(127, 127, 0, 127));
-            RCache.set_CullMode(CULL_CCW);
-            RCache.set_Stencil(FALSE);
-            RCache.set_ColorWriteEnable();
-            dsgraph.render_distort();
-        }
+        PIX_EVENT(render_distort_objects);
+        CGpuTimerScope gpu_distort(CGpuTimers::CombineDistort);
+        u_setrt(RCache, rt_Generic_1, nullptr, nullptr, rt_Render_Depth); // Now RT is a distortion mask
+        RCache.ClearRT(rt_Generic_1, color_rgba(127, 127, 0, 127));
+        RCache.set_CullMode(CULL_CCW);
+        RCache.set_Stencil(FALSE);
+        RCache.set_ColorWriteEnable();
+        dsgraph.render_distort();
     }
 
     RCache.set_Stencil(FALSE);
@@ -554,12 +556,7 @@ void CRenderTarget::phase_combine()
         vDofKernel.mul(ps_r2_dof_kernel_size);
 
         // Draw COLOR
-        // The same elements over rt_Upscaled while an upscaler runs (blender_combine.cpp).
-        const ref_shader& combine = upscaling ? s_combine_display : s_combine;
-        if (ps_r2_ls_flags.test(R2FLAG_AA))
-            RCache.set_Element(combine->E[bDistort ? 3 : 1]);
-        else
-            RCache.set_Element(combine->E[bDistort ? 4 : 2]);
+        RCache.set_Element(&final_pass);
         RCache.set_c("e_barrier", ps_r2_aa_barier.x, ps_r2_aa_barier.y, ps_r2_aa_barier.z, 0.f);
         RCache.set_c("e_weights", ps_r2_aa_weight.x, ps_r2_aa_weight.y, ps_r2_aa_weight.z, 0.f);
         RCache.set_c("e_kernel", ps_r2_aa_kernel, ps_r2_aa_kernel, ps_r2_aa_kernel, 0.f);

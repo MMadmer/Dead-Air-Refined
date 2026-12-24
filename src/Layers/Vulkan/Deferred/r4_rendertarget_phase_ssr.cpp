@@ -14,7 +14,6 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "xrEngine/IGame_Persistent.h"
 
 namespace xray::render
 {
@@ -87,10 +86,7 @@ bool ready(DaSsr& s)
     return allocate(s);
 }
 
-bool wanted(const DaSsr& s)
-{
-    return ps_r__ssr && s.shader && !(g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query());
-}
+bool wanted(const DaSsr& s) { return ps_r__ssr && s.shader; }
 } // namespace
 
 void CRenderTarget::ssr_create()

@@ -96,8 +96,8 @@ public:
     // The motion vectors (shaders/r3/da_velocity.h): NDC(current) - NDC(previous), unjittered,
     // y up, RG16F at render size. MRT 2 of the G-buffer on the frames that want them.
     ref_rt rt_Velocity;
-    // The exposure meter (r4_rendertarget_phase_exposure.cpp): the exposed light at 256x256, blurred for the distortions
-    // that blur, the blur's second target, and the mean luminance of the picture's blocks.
+    // The exposure meter (r4_rendertarget_phase_exposure.cpp): the exposed light at 256x256, blurred while a distortion
+    // that blurs is in the frame, the blur's second target, and the mean luminance of the picture's blocks.
     ref_rt rt_Bloom_1;
     ref_rt rt_Bloom_2;
     ref_rt rt_da_meter;
@@ -428,7 +428,7 @@ public:
     void accum_reflected(CBackend& cmd_list, light* L);
 
     void da_exposure_create();
-    void phase_exposure();
+    void phase_exposure(bool blurred); // blurred: the final pass reads the meter's picture
     void da_bloom_create();
     bool da_bloom_wanted() const; // the pyramid runs this frame (it wants the opaque scene grab)
     void phase_da_bloom(bool opaque_grab);

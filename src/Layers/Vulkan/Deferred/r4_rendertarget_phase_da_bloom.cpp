@@ -8,7 +8,6 @@
 
 #include "Layers/Vulkan/Render/blenders/blender_da_bloom.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "xrEngine/IGame_Persistent.h"
 
 namespace xray::render
 {
@@ -46,7 +45,7 @@ void CRenderTarget::da_bloom_create()
 bool CRenderTarget::da_bloom_wanted() const
 {
     return ps_r__bloom > 0.f && rt_da_bloom[0] && rt_da_bloom[0]->pRT && rt_da_bloom_hist[1] &&
-        rt_da_bloom_hist[1]->pRT && s_da_bloom[0] && !(g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query());
+        rt_da_bloom_hist[1]->pRT && s_da_bloom[0];
 }
 
 void CRenderTarget::phase_da_bloom(bool opaque_grab)

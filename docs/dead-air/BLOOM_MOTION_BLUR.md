@@ -60,8 +60,8 @@ neighbourhood does not move returns at once).
 
 ## 3. The exposure meter
 
-`r4_rendertarget_phase_exposure.cpp`, `blender_da_exposure.h`, `da_exposure_*.cs`: three compute shaders after the forward
-passes, before the bloom.
+`r4_rendertarget_phase_exposure.cpp`, `blender_da_exposure.h`, `da_exposure_*.cs`: two compute shaders after the forward
+passes, before the bloom, and a third on the frames that show its result.
 
 - **Source:** the second output of combine_1's and the sky's `tonemap()`, the exposed light over seven, held to 1, in
   `rt_Generic`, which the anti-aliasing takes over later in the frame, so it costs no memory. The
@@ -72,7 +72,8 @@ passes, before the bloom.
   `x / (luminance * y + z)` by this frame's share, `r2_tonemap_*` as ever, times the night vision's gain, held to 0.7 .. 20.
 - **The distortion's glow** (`da_exposure_blur.cs`): the picture blurred by a separable Gaussian (`r2_ls_bloom_kernel_g`,
   the gain is fixed, so the bloom slider moves neither it nor the exposure). combine_2 shows it through a distortion
-  that blurs what is behind it. The texture is `$user$bloom1`.
+  that blurs what is behind it. The texture is `$user$bloom1`. It is blurred on the frames whose final pass reads it: the
+  engine's reads it only while something in the frame distorts, a mod's `combine_2_naa.ps` whenever it names `s_bloom`.
 
 Against the original raster chain, which read an eight-bit source through an eight-bit picture (synthetic frames,
 computed): the exposure of a day, a dusk and a wall in the face differs by less than 0.5 %, of a night by 2.8 % and of a
