@@ -45,9 +45,9 @@ class = Z_MBALD
 class = AI_PHANT
 ef_creature_type = 0
 [a_thing]
-class = O_PHYS_S
+class = O_PHYSIC
 [a_cover]
-class = SMRT_C_S
+class = SMRTCOVR
 enter_min_enemy_distance = 1
 exit_min_enemy_distance = 1
 is_combat_cover = true
