@@ -12,6 +12,7 @@
 #include "da_opt_bench.h"
 #include "debris.h"
 #include "level_air.h"
+#include "level_roads.h"
 #include "level_surfaces.h"
 #include "light_fixture.h"
 #include "movers.h"
@@ -154,6 +155,7 @@ constexpr System game_systems[]{
     {"paths", Phase::End, [] { paths.deliver(Device.dwTimeGlobal); }, Data::Clock | Data::Objects, Data::Minds},
     {"air", Phase::End, &LevelAir::update, Data::Objects, Data::Minds, "paths"},
     {"surfaces", Phase::End, &LevelSurfaces::update, Data::Objects, Data::Minds, "paths"},
+    {"roads", Phase::End, &LevelRoads::update, Data::Objects, Data::Minds, "paths"},
     {"scripts' memory", Phase::End, &run_script_memory, Data::Clock, rules | Data::Picture},
     {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},
 };

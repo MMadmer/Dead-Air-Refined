@@ -610,6 +610,8 @@ target_sources(xrGame PRIVATE
     level_debug.h
     level_faces.cpp
     level_faces.h
+    level_roads.cpp
+    level_roads.h
     level_surfaces.cpp
     level_surfaces.h
     LevelGraphDebugRender.cpp
@@ -830,6 +832,11 @@ target_sources(xrGame PRIVATE
     restricted_object_inline.h
     restricted_object_obstacle.cpp
     restricted_object_obstacle.h
+    drive_route.cpp
+    drive_route.h
+    level_floor.h
+    road_user.cpp
+    road_user.h
     RocketLauncher.cpp
     RocketLauncher.h
     safe_map_iterator.h
