@@ -23,6 +23,7 @@
 
 #include "sound_collection_storage.h"
 #include "relation_registry.h"
+#include "upgrade_rules.h"
 
 
 using STORY_PAIRS = xr_vector<std::pair<shared_str, int>>;
@@ -73,6 +74,7 @@ void init_game_globals()
     CHARACTER_RANK::InitInternal();
     CHARACTER_REPUTATION::InitInternal();
     MONSTER_COMMUNITY::InitInternal();
+    read_upgrade_graph();
 
     warmup_character_descriptions();
 }

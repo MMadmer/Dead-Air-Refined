@@ -10,6 +10,7 @@
 
 #include "script_ini_file.h"
 #include "Inventory.h"
+#include "upgrade_rules.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrScriptEngine/script_protect.hpp"
 #include "xrScriptEngine/Functor.hpp"
@@ -66,6 +67,7 @@ CScriptIniFile* reload_system_ini()
     pSettings = xr_new<CInifile>(fname);
     item_defs().reread();
     CInventory::RereadRules();
+    read_upgrade_graph();
     return (CScriptIniFile*)pSettings;
 }
 //Alundaio: END

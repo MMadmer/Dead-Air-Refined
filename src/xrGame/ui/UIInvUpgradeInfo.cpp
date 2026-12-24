@@ -16,8 +16,8 @@
 
 #include "UIInvUpgradeProperty.h"
 
-#include "inventory_upgrade.h"
-#include "inventory_upgrade_property.h"
+#include "upgrade_rules.h"
+#include "xrScriptEngine/script_function.hpp"
 #include "UIHelper.h"
 
 UIInvUpgradeInfo::UIInvUpgradeInfo() : CUIWindow(UIInvUpgradeInfo::GetDebugType()) {}
@@ -67,85 +67,59 @@ bool UIInvUpgradeInfo::init_upgrade(Upgrade_type* upgr, CInventoryItem* inv_item
     m_name->Show(true);
     m_desc->Show(true);
 
-    m_name->SetText(m_upgrade->name());
-    m_desc->SetText(m_upgrade->description_text());
+    m_name->SetText(StringTable().translate(m_upgrade->name).c_str());
+    m_desc->SetText(StringTable().translate(m_upgrade->description).c_str());
 
-    if (m_upgrade->is_known())
+    if (m_upgrade->known)
     {
         m_prereq->Show(true);
         m_properties_wnd->Show(true);
         if (m_cost)
         {
-            luabind::functor<LPCSTR> cost_func;
-            pcstr cost_func_str = "inventory_upgrades.get_upgrade_cost";
-            R_ASSERT2(GEnv.ScriptEngine->functor(cost_func_str, cost_func), "Failed to get cost");
-            m_cost->SetText(cost_func(m_upgrade->section()));
+            static CScriptFunction<pcstr> cost("inventory_upgrades.get_upgrade_cost");
+            m_cost->SetText(cost.find() ? cost(m_upgrade->section.c_str()) : "");
             m_cost->Show(true);
         }
 
         m_prereq->SetText(nullptr);
         m_prereq->SetTextColor(color_rgba(255, 90, 90, 255));
 
-        string512 str_res{};
-        auto set_result_string = [&](pcstr desc, bool add = false)
-        {
-            if (add)
-            {
-                xr_sprintf(str_res, "%s\\n - %s", str_res,
-                    StringTable().translate(desc).c_str());
-            }
-            else
-            {
-                xr_sprintf(str_res, "%s:\\n - %s",
-                    StringTable().translate("st_upgr_disable").c_str(),
-                    StringTable().translate(desc).c_str());
-            }
-        };
+        std::string reasons;
+        const auto add_reason = [&](pcstr reason) { reasons += std::format("\\n - {}", StringTable().translate(reason).c_str()); };
 
-        const auto upg_res = m_upgrade->can_install(*inv_item, false);
-        switch (upg_res)
+        const auto state = upgrades::state(*inv_item, *m_upgrade);
+        switch (state)
         {
-        case inventory::upgrade::result_e_installed:
+        case upgrades::State::Installed:
             m_prereq->SetTextColor(color_rgba(117, 255, 123, 255));
             m_prereq->SetTextST("st_upgr_installed");
             break;
 
-        case inventory::upgrade::result_e_unknown:
-            set_result_string("st_upgr_unknown");
+        case upgrades::State::Unknown:
+            add_reason("st_upgr_unknown");
             if (m_cost)
                 m_cost->Show(false);
             break;
 
-        case inventory::upgrade::result_e_group:
-            set_result_string("st_upgr_group");
+        case upgrades::State::Taken:
+            add_reason("st_upgr_group");
             break;
 
-        case inventory::upgrade::result_e_cant_do:
-            set_result_string("st_upgr_cant_do");
+        case upgrades::State::Refused:
+            add_reason("st_upgr_cant_do");
             break;
 
-        default:
-        {
-            switch (upg_res)
-            {
-            case inventory::upgrade::result_ok:
-            case inventory::upgrade::result_e_precondition_money:
-            case inventory::upgrade::result_e_precondition_quest:
+        case upgrades::State::Closed:
+        case upgrades::State::Quest:
+            reasons = std::format("\\n{}", upgrades::prerequisites(*m_upgrade));
+            if (state == upgrades::State::Closed)
+                add_reason("st_upgr_parents");
+            break;
 
-                if (upg_res != inventory::upgrade::result_e_precondition_quest)
-                    break;
-                [[fallthrough]];
-
-            default:
-                strconcat(str_res, StringTable().translate("st_upgr_disable").c_str(), ":\\n", m_upgrade->get_prerequisites());
-
-                if (upg_res == inventory::upgrade::result_e_parents)
-                    set_result_string("st_upgr_parents", true);
-            }
+        case upgrades::State::Free: break;
         }
-        } // switch (upg_res)
-        if (str_res[0])
-            m_prereq->SetText(str_res);
+        if (!reasons.empty())
+            m_prereq->SetText(std::format("{}:{}", StringTable().translate("st_upgr_disable").c_str(), reasons).c_str());
     }
     else
     {

@@ -16,16 +16,6 @@
 extern const LPCSTR g_inventory_upgrade_xml;
 #define MAX_UI_UPGRADE_CELLS 25
 
-namespace inventory
-{
-namespace upgrade
-{
-class Manager;
-class Upgrade;
-class Property;
-}
-} // namespace upgrade, inventory
-
 class UIUpgrade;
 class CInventoryItem;
 class CUIItemInfo;
@@ -37,9 +27,7 @@ class CUIInventoryUpgradeWnd final : public CUIWindow
 private:
     using inherited = CUIWindow;
 
-    using Manager_type = inventory::upgrade::Manager;
-    using Upgrade_type = inventory::upgrade::Upgrade;
-    using Property_type = inventory::upgrade::Property;
+    using Upgrade_type = const UpgradeGraph::Upgrade;
     using UI_Upgrades_type = xr_vector<UIUpgrade*>;
 
 private: // sub-classes
@@ -72,14 +60,14 @@ public:
     void Reset() override;
     void UpdateAllUpgrades();
 
-    bool DBClickOnUIUpgrade(Upgrade_type const* upgr);
+    bool DBClickOnUIUpgrade(Upgrade_type* upgr);
     void AskUsing(LPCSTR text, LPCSTR upgrade_name);
     void OnMesBoxYes();
 
-    void HighlightHierarchy(shared_str const& upgrade_id);
+    void HighlightHierarchy(Upgrade_type& upgrade);
     void ResetHighlight();
     void set_info_cur_upgrade(Upgrade_type* upgrade);
-    UIUpgrade* FindUIUpgrade(Upgrade_type const* upgr);
+    UIUpgrade* FindUIUpgrade(Upgrade_type* upgr);
 
 private:
     void LoadCellsBacks(CUIXml& uiXml);
@@ -91,7 +79,6 @@ private:
     void LoadSchemes(CUIXml& uiXml);
     void SetCurScheme(const shared_str& id);
     bool install_item(CInventoryItem& inv_item, bool can_upgrade);
-    Manager_type& get_manager();
 
 public:
     CUI3tButton* m_btn_repair{};
@@ -110,6 +97,7 @@ protected:
 
     SCHEMES m_schemes;
     Scheme* m_current_scheme{};
+    std::shared_ptr<const UpgradeGraph> m_graph; // the cells point into it
     pcstr m_cur_upgrade_id{};
     CUIWindow* m_scheme_wnd{};
 

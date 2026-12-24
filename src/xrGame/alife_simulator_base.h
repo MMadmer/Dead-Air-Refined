@@ -30,14 +30,6 @@ class CSE_ALifeDynamicObject;
 class CSE_ALifeGroupAbstract;
 class CSE_ALifeCreatureAbstract;
 
-namespace inventory
-{
-namespace upgrade
-{
-class Manager;
-}
-} // namespace upgrade, inventory
-
 class CALifeSimulatorBase;
 namespace XmsGame
 {
@@ -64,7 +56,6 @@ protected:
     CALifeSmartTerrainRegistry* m_smart_terrains;
     CALifeGroupRegistry* m_groups;
     CALifeRegistryContainer* m_registry_container;
-    inventory::upgrade::Manager* m_upgrade_manager;
     bool m_initialized;
     shared_str* m_server_command_line;
     bool m_can_register_objects;
@@ -87,7 +78,6 @@ public:
     CALifeScheduleRegistry& scheduled();
     CALifeTimeManager& time_manager();
     CALifeRegistryContainer& registry() const;
-    inventory::upgrade::Manager& inventory_upgrade_manager() const;
 
 public:
     CALifeSimulatorBase(xrServer* server, LPCSTR section);

@@ -15,9 +15,7 @@
 #include "UIXmlInit.h"
 
 #include "ai_space.h"
-#include "alife_simulator.h"
-#include "inventory_upgrade_manager.h"
-#include "inventory_upgrade.h"
+#include "upgrade_rules.h"
 
 #include "UIInventoryUpgradeWnd.h"
 
@@ -53,20 +51,13 @@ UIUpgrade::UIUpgrade(CUIInventoryUpgradeWnd* parent_wnd, bool cellBorder)
 }
 
 UIUpgrade::~UIUpgrade() { xr_delete(m_point); }
-void UIUpgrade::init_upgrade(LPCSTR upgrade_id, CInventoryItem& item)
+void UIUpgrade::init_upgrade(Upgrade_type* upgrade, CInventoryItem& item)
 {
-    VERIFY(upgrade_id && xr_strcmp(upgrade_id, ""));
-    m_upgrade_id = upgrade_id;
+    m_upgrade = upgrade;
+    m_highlight = false;
 
     m_prev_state = STATE_COUNT; // no defined
     update_item(&item);
-}
-
-UIUpgrade::Upgrade_type* UIUpgrade::get_upgrade()
-{
-    Upgrade_type* res = ai().alife().inventory_upgrade_manager().get_upgrade(m_upgrade_id);
-    VERIFY(res);
-    return res;
 }
 
 void UIUpgrade::Reset()
@@ -180,7 +171,7 @@ void UIUpgrade::set_texture(Layer layer, LPCSTR texture)
 
 void UIUpgrade::Draw()
 {
-    if (get_upgrade())
+    if (m_upgrade)
         inherited::Draw();
 }
 
@@ -196,9 +187,9 @@ void UIUpgrade::Update()
     }
 
     if (m_ink)
-        m_ink->Show(get_upgrade()->get_highlight());
+        m_ink->Show(m_highlight);
     if (m_point)
-        m_point->Show(get_upgrade()->get_highlight());
+        m_point->Show(m_highlight);
 }
 
 void UIUpgrade::update_upgrade_state()
@@ -307,8 +298,8 @@ void UIUpgrade::OnClick()
     if (m_state == STATE_ENABLED || m_state == STATE_FOCUSED || m_state == STATE_TOUCHED)
     {
         m_parent_wnd->AskUsing(
-            make_string("%s %s", StringTable().translate("st_upgrade_install").c_str(), get_upgrade()->name()).c_str(),
-            get_upgrade()->id_str());
+            make_string("%s %s", StringTable().translate("st_upgrade_install").c_str(), StringTable().translate(m_upgrade->name).c_str()).c_str(),
+            m_upgrade->id.c_str());
     }
     m_parent_wnd->set_info_cur_upgrade(nullptr);
     highlight_relation(true);
@@ -338,14 +329,14 @@ void UIUpgrade::on_over_window()
     }
 
     m_button_state = BUTTON_FOCUSED;
-    m_parent_wnd->set_info_cur_upgrade(get_upgrade());
+    m_parent_wnd->set_info_cur_upgrade(m_upgrade);
 }
 
 void UIUpgrade::highlight_relation(bool enable)
 {
     if (enable)
     {
-        m_parent_wnd->HighlightHierarchy(get_upgrade()->id());
+        m_parent_wnd->HighlightHierarchy(*m_upgrade);
         return;
     }
     m_parent_wnd->ResetHighlight();
@@ -353,47 +344,44 @@ void UIUpgrade::highlight_relation(bool enable)
 
 void UIUpgrade::update_item(CInventoryItem* inv_item)
 {
-    if (!inv_item)
+    if (!inv_item || !m_upgrade)
     {
         return;
     }
-    VERIFY(get_upgrade());
     VERIFY(inv_item->m_section_id.size());
 
-    inventory::upgrade::UpgradeStateResult res = get_upgrade()->can_install(*inv_item, false);
 
     m_item->SetTextureColor(color_rgba(100, 100, 100, 255));
-    switch (res)
+    switch (upgrades::state(*inv_item, *m_upgrade))
     {
-    case inventory::upgrade::result_ok:
+    case upgrades::State::Free:
         m_item->SetTextureColor(color_rgba(255, 255, 255, 255));
         m_state = STATE_ENABLED;
         m_state_lock = false;
         break;
-    case inventory::upgrade::result_e_unknown:
+    case upgrades::State::Unknown:
         m_state = STATE_UNKNOWN;
         m_state_lock = true;
         break;
-    case inventory::upgrade::result_e_installed: // has_upgrade
+    case upgrades::State::Installed:
         m_item->SetTextureColor(color_rgba(255, 255, 255, 255));
         m_state = STATE_SELECTED;
         m_state_lock = true;
         break;
-    case inventory::upgrade::result_e_parents:
+    case upgrades::State::Closed:
         m_state = STATE_DISABLED_PARENT;
         m_state_lock = false;
         break;
-    case inventory::upgrade::result_e_group:
+    case upgrades::State::Taken:
         m_item->SetTextureColor(color_rgba(255, 255, 255, 255));
         m_state = STATE_DISABLED_GROUP;
         m_state_lock = true;
         break;
-    case inventory::upgrade::result_e_precondition_money:
-    case inventory::upgrade::result_e_cant_do:
+    case upgrades::State::Refused:
         m_state = STATE_DISABLED_PREC_MONEY;
         m_state_lock = false;
         break;
-    case inventory::upgrade::result_e_precondition_quest:
+    case upgrades::State::Quest:
         m_state = STATE_DISABLED_PREC_QUEST;
         m_state_lock = false;
         break;

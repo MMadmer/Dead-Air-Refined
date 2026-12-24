@@ -20,7 +20,6 @@
 #include "alife_registry_container.h"
 #include "xrServer.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "inventory_upgrade_manager.h"
 #include "Level.h"
 #include "save_extension_gameplay.h"
 #include "ai_trace.h"
@@ -45,7 +44,6 @@ CALifeSimulatorBase::CALifeSimulatorBase(xrServer* server, LPCSTR section)
     m_smart_terrains = nullptr;
     m_groups = nullptr;
     m_registry_container = nullptr;
-    m_upgrade_manager = nullptr;
 
     AiTrace::on_world();
     m_can_register_objects = true;
@@ -67,7 +65,6 @@ void CALifeSimulatorBase::unload()
     xr_delete(m_smart_terrains);
     xr_delete(m_groups);
     xr_delete(m_registry_container);
-    xr_delete(m_upgrade_manager);
     m_initialized = false;
 
     if (g_pGameLevel)
@@ -86,7 +83,6 @@ void CALifeSimulatorBase::reload(LPCSTR section)
     m_smart_terrains = xr_new<CALifeSmartTerrainRegistry>();
     m_groups = xr_new<CALifeGroupRegistry>();
     m_registry_container = xr_new<CALifeRegistryContainer>();
-    m_upgrade_manager = xr_new<inventory::upgrade::Manager>();
     m_initialized = true;
 }
 

@@ -13,15 +13,7 @@
 
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
-
-namespace inventory
-{
-namespace upgrade
-{
-class Upgrade;
-class Property;
-}
-} // namespace upgrade, inventory
+#include "upgrade_graph.h"
 
 class CUIStatic;
 class CUIInventoryUpgradeWnd;
@@ -31,8 +23,7 @@ class CUIUpgradePoint;
 class UIUpgrade final : public CUIWindow
 {
 private:
-    using Upgrade_type = inventory::upgrade::Upgrade;
-    using Property_type = inventory::upgrade::Property;
+    using Upgrade_type = const UpgradeGraph::Upgrade;
     using inherited = CUIWindow;
 
 public:
@@ -80,7 +71,8 @@ private:
 
     CUIStatic* m_item;
     CUIStatic* m_color;
-    shared_str m_upgrade_id;
+    Upgrade_type* m_upgrade{}; // none in a cell that the item leaves empty
+    bool m_highlight{};
 
 protected:
     Ivector2 m_scheme_index;
@@ -96,7 +88,7 @@ public:
     UIUpgrade(CUIInventoryUpgradeWnd* parent_wnd, bool cellBorder);
     ~UIUpgrade() override;
 
-    void init_upgrade(LPCSTR upgrade_id, CInventoryItem& item);
+    void init_upgrade(Upgrade_type* upgrade, CInventoryItem& item);
 
     void load_from_xml(CUIXml& ui_xml, int i_column, int i_cell, Frect const* t_cell_border, Frect const& t_cell_item);
     void set_texture(Layer layer, LPCSTR texture);
@@ -119,11 +111,12 @@ public:
     void on_over_window();
 
     void highlight_relation(bool enable);
+    void set_highlight(bool value) { m_highlight = value; }
 
     IC ButtonState get_button_state() const { return m_button_state; }
     void set_button_state(ButtonState state) { m_button_state = state; }
     IC Ivector2 const& get_scheme_index() const { return m_scheme_index; }
-    Upgrade_type* get_upgrade();
+    Upgrade_type* get_upgrade() const { return m_upgrade; }
     CUIInventoryUpgradeWnd* get_upgrade_window() { return m_parent_wnd; }
     void attach_point(CUIUpgradePoint* point);
 

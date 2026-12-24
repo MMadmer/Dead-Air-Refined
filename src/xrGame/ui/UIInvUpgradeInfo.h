@@ -11,14 +11,7 @@
 
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
-
-namespace inventory
-{
-namespace upgrade
-{
-class Upgrade;
-}
-} // namespace upgrade, inventory
+#include "upgrade_graph.h"
 
 class CUIStatic;
 class CUIFrameWindow;
@@ -29,7 +22,7 @@ class UIInvUpgradeInfo final : public CUIWindow
 {
 private:
     using inherited = CUIWindow;
-    using Upgrade_type = inventory::upgrade::Upgrade;
+    using Upgrade_type = const UpgradeGraph::Upgrade;
 
 public:
     UIInvUpgradeInfo();
@@ -37,7 +30,7 @@ public:
     void init_from_xml(LPCSTR xml_name);
     bool init_upgrade(Upgrade_type* upgr, CInventoryItem* inv_item);
     bool is_upgrade() const { return m_upgrade != nullptr; }
-    IC Upgrade_type const* get_upgrade() const { return m_upgrade; }
+    IC Upgrade_type* get_upgrade() const { return m_upgrade; }
     void Draw() override;
 
     pcstr GetDebugType() override { return "UIInvUpgradeInfo"; }

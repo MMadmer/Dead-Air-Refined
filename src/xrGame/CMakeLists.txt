@@ -578,24 +578,6 @@ target_sources(xrGame PRIVATE
     inventory_owner_info.cpp
     inventory_owner_inline.h
     inventory_quickswitch.cpp
-    inventory_upgrade_base.cpp
-    inventory_upgrade_base.h
-    inventory_upgrade_base_inline.h
-    inventory_upgrade.cpp
-    inventory_upgrade_group.cpp
-    inventory_upgrade_group.h
-    inventory_upgrade_group_inline.h
-    inventory_upgrade.h
-    inventory_upgrade_inline.h
-    inventory_upgrade_manager.cpp
-    inventory_upgrade_manager.h
-    inventory_upgrade_manager_inline.h
-    inventory_upgrade_property.cpp
-    inventory_upgrade_property.h
-    inventory_upgrade_property_inline.h
-    inventory_upgrade_root.cpp
-    inventory_upgrade_root.h
-    inventory_upgrade_root_inline.h
     item_brief.h
     item_def.cpp
     item_def.h
@@ -1353,6 +1335,10 @@ target_sources(xrGame PRIVATE
     UITimeDilator.h
     UIZoneMap.cpp
     UIZoneMap.h
+    upgrade_graph.cpp
+    upgrade_graph.h
+    upgrade_rules.cpp
+    upgrade_rules.h
     vision_client.cpp
     vision_client.h
     vision_client_inline.h

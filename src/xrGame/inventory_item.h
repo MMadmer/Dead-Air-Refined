@@ -267,23 +267,20 @@ protected:
 
 public:
     IC bool has_any_upgrades() { return (m_upgrades.size() != 0); }
-    bool has_upgrade(const shared_str& upgrade_id);
-    bool has_upgrade_group(const shared_str& upgrade_group_id);
-    bool has_upgrade_group_by_upgrade_id(const shared_str& upgrade_id);
+    bool has_upgrade(const shared_str& upgrade_id) const;
+    bool has_upgrade_group(const shared_str& upgrade_group_id) const;
+    bool has_upgrade_group_by_upgrade_id(const shared_str& upgrade_id) const;
     void add_upgrade(const shared_str& upgrade_id, bool loading);
     bool get_upgrades_str(string2048& res) const;
     Upgrades_type get_upgrades() { return m_upgrades; } //Alundaio
 
     bool equal_upgrades(Upgrades_type const& other_upgrades) const;
 
+    // Whether the section has something for the item; changes nothing.
     bool verify_upgrade(LPCSTR section);
     bool install_upgrade(LPCSTR section);
     void pre_install_upgrade();
     void pre_install_upgrade(LPCSTR section);
-
-#ifdef DEBUG
-    void log_upgrades();
-#endif // DEBUG
 
     IC Upgrades_type const& upgardes() const;
 

@@ -6,6 +6,7 @@
 #include "xrUICore/Hint/UIHint.h"
 #include "UIActorMenuTools.h"
 #include "UICellItem.h"
+#include "upgrade_graph.h"
 
 class CUICharacterInfo;
 class CUIDragDropListEx;
@@ -36,14 +37,6 @@ class CUIItemCompareWnd;
 struct SInventoryHotkey;
 enum class EHotkeyTrigger : u8;
 
-namespace inventory
-{
-namespace upgrade
-{
-class Upgrade;
-}
-} // namespace upgrade, inventory
-
 enum EDDListType
 {
     iInvalid,
@@ -72,7 +65,7 @@ enum EMenuMode
 class CUIActorMenu final : public CUIDialogWnd, public CUIWndCallback
 {
     using inherited = CUIDialogWnd;
-    using Upgrade_type = inventory::upgrade::Upgrade;
+    using Upgrade_type = const UpgradeGraph::Upgrade;
 
 protected:
     enum eActorMenuSndAction
