@@ -22,9 +22,56 @@
 
 #include <cstring>
 #include <format>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <utility>
+
+namespace
+{
+// The game's settings for as long as it lives.
+class Settings
+{
+    IReader source;
+    CInifile settings{&source};
+    const CInifile* const used{std::exchange(pSettings, &settings)};
+
+public:
+    explicit Settings(std::string_view text) : source(const_cast<char*>(text.data()), text.size()) {}
+    ~Settings() { pSettings = used; }
+};
+
+constexpr u16 NobodysObject = 0xffff;
+
+// A world of bare zones, each with its id and its owner's.
+class World
+{
+    const Settings settings{"[a_zone]\r\nclass = SPACE_RS\r\n"};
+
+public:
+    CALifeObjectRegistry objects{""};
+
+    World(std::initializer_list<std::pair<u16, u16>> zones)
+    {
+        for (const auto& [id, parent] : zones)
+        {
+            CSE_ALifeDynamicObject* object = xr_new<CSE_ALifeSpaceRestrictor>("a_zone");
+            object->ID = id;
+            object->ID_Parent = parent;
+            objects.add(object);
+        }
+    }
+    ~World()
+    {
+        for (const auto& [id, object] : objects.objects())
+        {
+            CSE_Abstract* entity = object;
+            F_entity_Destroy(entity);
+        }
+        objects.objects().clear();
+    }
+};
+} // namespace
 
 // The records of the kinds of objects, as the released engine writes them.
 TEST(saved_objects, the_records_beside_the_objects)
@@ -71,7 +118,7 @@ TEST(saved_objects, the_records_beside_the_objects)
 }
 
 // What an object keeps beside the base game's record is its own while it is there, waits for it while it is away, and
-// is taken by no other object. What this build cannot read stays as it was.
+// is taken by no other object. What this build cannot read stays as it was, what the world does not hold is not saved.
 TEST(saved_objects, a_component_belongs_to_its_object)
 {
     using namespace SaveComponents;
@@ -86,9 +133,10 @@ TEST(saved_objects, a_component_belongs_to_its_object)
                 fuel = value;
         }
     };
-    const auto save = [] {
+    const World world{{7, NobodysObject}, {9, NobodysObject}};
+    const auto save = [&world] {
         SaveExtensionGameplay::ChunkMutationList mutations;
-        SaveComponents::capture(mutations);
+        SaveComponents::capture(world.objects, mutations);
         SaveExtensionContainer::ChunkList chunks;
         CHECK(SaveExtensionGameplay::apply_mutations(chunks, std::move(mutations)));
         return chunks;
@@ -99,9 +147,10 @@ TEST(saved_objects, a_component_belongs_to_its_object)
 
     SaveExtensionContainer::ChunkList chunks;
     {
-        Tank first, second;
+        Tank first, second, strange;
         attach(Vehicle, 7, "vehicle_niva", first);
         attach(Vehicle, 9, "vehicle_btr", second);
+        attach(Vehicle, 11, "vehicle_btr", strange);
         CHECK(first.fuel == 40.f);
         first.fuel = 12.5f;
         second.fuel = 3.f;
@@ -112,6 +161,7 @@ TEST(saved_objects, a_component_belongs_to_its_object)
         detach(second);
     }
     CHECK(chunks.size() == 1 && chunks.front().type == (SaveExtensionChunkIds::ComponentFamily | 1));
+    CHECK(chunks.front().payload.front() == 2);
     CHECK(save().front().payload.size() < chunks.front().payload.size());
 
     clear();
@@ -194,18 +244,6 @@ TEST(saved_objects, a_body_is_moved_as_a_whole)
 
 namespace
 {
-// The game's settings for as long as it lives.
-class Settings
-{
-    IReader source;
-    CInifile settings{&source};
-    const CInifile* const used{std::exchange(pSettings, &settings)};
-
-public:
-    explicit Settings(std::string_view text) : source(const_cast<char*>(text.data()), text.size()) {}
-    ~Settings() { pSettings = used; }
-};
-
 // The record of a fresh object that is made in memory full of a byte.
 template <typename Object>
 std::string fresh_record(pcstr section, int byte)
@@ -241,25 +279,10 @@ TEST(saved_objects, a_fresh_object_owes_nothing_to_the_memory)
 // What an object that is not in the save held goes with all it held itself; the rest stays.
 TEST(saved_objects, the_held_of_a_lost_object_go_with_it)
 {
-    const Settings settings("[a_zone]\r\nclass = SPACE_RS\r\n");
-    constexpr u16 none = 0xffff;
-    CALifeObjectRegistry registry("");
-    for (const auto& [id, parent] : {std::pair<u16, u16>{1, none}, {2, 1}, {3, 99}, {4, 5}, {5, 3}, {6, 2}, {7, 99}})
-    {
-        CSE_ALifeDynamicObject* object = xr_new<CSE_ALifeSpaceRestrictor>("a_zone");
-        object->ID = id;
-        object->ID_Parent = parent;
-        registry.add(object);
-    }
-    CHECK(registry.remove_orphans() == 4);
-    CHECK(registry.remove_orphans() == 0);
-    CHECK(registry.objects().size() == 3);
+    World world{{1, NobodysObject}, {2, 1}, {3, 99}, {4, 5}, {5, 3}, {6, 2}, {7, 99}};
+    CHECK(world.objects.remove_orphans() == 4);
+    CHECK(world.objects.remove_orphans() == 0);
+    CHECK(world.objects.objects().size() == 3);
     for (const u16 id : {1, 2, 6})
-        CHECK(registry.object(id, true));
-    for (const auto& [id, object] : registry.objects())
-    {
-        CSE_Abstract* entity = object;
-        F_entity_Destroy(entity);
-    }
-    registry.objects().clear();
+        CHECK(world.objects.object(id, true));
 }

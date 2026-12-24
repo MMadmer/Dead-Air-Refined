@@ -348,7 +348,7 @@ bool encode(const ObjectRecords& records, ChunkMutationList& mutations)
         add_records(mutations, artefactOverrideChunkType, records.artefacts, artefactRecordSize, encode_artefact_record);
 }
 
-bool capture(ChunkMutationList& mutations)
+bool capture(const CALifeObjectRegistry& world, ChunkMutationList& mutations)
 {
     ObjectRecords records;
     CWeapon::CollectExtendedSaveState(records.weapons, records.fouling);
@@ -379,7 +379,7 @@ bool capture(ChunkMutationList& mutations)
     add_mutation(mutations, SaveExtensionChunkIds::AiTraits, std::move(traits), traitsPresent);
 
     VoxelGame::CaptureSaved(mutations);
-    SaveComponents::capture(mutations);
+    SaveComponents::capture(world, mutations);
     return true;
 }
 
