@@ -188,6 +188,7 @@ void CPHMovementControl::Calculate(
         m_character->Jump(vAccel);
 
     m_character->GetSavedVelocity(vVelocity);
+    vVelocity.sub(m_character->SupportVelocity());
     fActualVelocity = vVelocity.magnitude();
     gcontact_Was = m_character->ContactWas();
 
@@ -1659,6 +1660,8 @@ void CPHMovementControl::GetSmoothedVelocity(Fvector& v)
     else
         v.set(0, 0, 0);
 }
+
+float CPHMovementControl::SupportTurn() const { return m_character ? m_character->SupportTurn() : 0.f; }
 
 void CPHMovementControl::SetPLastMaterialIDX(u16* p)
 {

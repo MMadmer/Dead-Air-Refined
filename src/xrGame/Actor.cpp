@@ -1592,6 +1592,7 @@ void CActor::shedule_Update(u32 DT)
         g_cl_CheckControls(mstate_wishful, NET_SavedAccel, NET_Jump, dt);
         g_cl_Orientate(mstate_real, dt);
         g_Orientate(mstate_real, dt);
+        RenewLookTurns();
 
         g_Physics(NET_SavedAccel, NET_Jump, dt);
 

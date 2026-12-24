@@ -7,7 +7,6 @@
 #include "Common/Noncopyable.hpp"
 #include "PhysicsShellHolder.h"
 #include "game_object_space.h"
-#include "animation_utils.h"
 #include "xrCore/buffer_vector.h"
 #ifdef DEBUG
 #include "PHDebug.h"
@@ -31,9 +30,9 @@ static float depth = 0;
 }
 
 imotion_position::imotion_position()
-    : interactive_motion(), time_to_end(0.f), saved_visual_callback(nullptr), blend(nullptr), shell_motion_has_history(false){
-
-                                                                                  };
+    : interactive_motion(), time_to_end(0.f), blend(nullptr), shell_motion_has_history(false)
+{
+}
 
 [[maybe_unused]]
 static void interactive_motion_diag(LPCSTR message, const CBlend& b, CPhysicsShell* s, float time_left)
@@ -98,29 +97,12 @@ static std::string collide_diag()
 #endif
 }
 
-void disable_bone_calculation(IKinematics& K, bool v)
-{
-    u16 bn = K.LL_BoneCount();
-    for (u16 i = 1; i < bn; ++i) // ommit real root
-    {
-        CBoneInstance& bi = K.LL_GetBoneInstance(i);
-        if (bi.callback_param())
-            continue;
-#ifdef DEBUG
-        if (v && bi.callback_overwrite() == BOOL(v))
-            Msg("! bone callback_overwrite may have different states");
-#endif
-        bi.set_callback_overwrite(v);
-    }
-}
 void imotion_position::state_start()
 {
     VERIFY(shell);
     inherited::state_start();
 
     IKinematics* K = shell->PKinematics();
-    saved_visual_callback = K->GetUpdateCallback();
-    K->SetUpdateCallback(nullptr);
     IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(shell->PKinematics());
     VERIFY(KA);
     KA->SetUpdateTracksCalback(&update_callback);
@@ -165,11 +147,15 @@ void imotion_position::state_start()
     obj->processing_activate();
     shell->Disable();
     shell->EnabledCallbacks(FALSE);
-    init_bones();
+    // The motion turns the root by the angle it is played at. The root of the model, which is not the root of the shell.
+    Fquaternion turn;
+    turn.rotation(Fvector().set(0, 1, 0), angle);
+    m_root_turn = K->AddLayer({.bone = 0, .kind = poses::LayerKind::MotionTurn, .motion = blend,
+        .value = Fmatrix().rotation(turn)});
 
     shell->mXFORM.set(obj->XFORM());
     disable_update(true);
-    disable_bone_calculation(*K, true);
+    K->HoldPose(true);
     collide_not_move(*KA);
     if (flags.test(fl_switch_dm_toragdoll))
     {
@@ -204,34 +190,6 @@ static void dbg_draw_state_end(CPhysicsShell* shell)
 }
 #endif
 
-static xr_vector<anim_bone_fix*> saved_fixes;
-static void save_fixes(IKinematics* K)
-{
-    VERIFY(K);
-    saved_fixes.clear();
-    u16 nbb = K->LL_BoneCount();
-    for (u16 i = 0; i < nbb; ++i)
-    {
-        CBoneInstance& bi = K->LL_GetBoneInstance(i);
-        if (bi.callback() == anim_bone_fix::callback)
-        {
-            VERIFY(bi.callback_param());
-            anim_bone_fix* fix = (anim_bone_fix*)bi.callback_param();
-            VERIFY(fix->bone == &bi);
-            saved_fixes.push_back(fix);
-        }
-    }
-}
-static void restore_fixes()
-{
-    struct refix
-    {
-        void operator()(anim_bone_fix* fix) { fix->refix(); }
-    } rf;
-
-    std::for_each(saved_fixes.begin(), saved_fixes.end(), rf);
-    saved_fixes.clear();
-}
 void imotion_position::state_end()
 {
     VERIFY(shell);
@@ -252,17 +210,9 @@ void imotion_position::state_end()
     shell->remove_ObjectContactCallback(get_depth);
     IKinematics* K = shell->PKinematics();
     disable_update(false);
-    disable_bone_calculation(*K, false);
-    K->SetUpdateCallback(saved_visual_callback);
-    deinit_bones();
-
-    save_fixes(K);
-
+    K->HoldPose(false);
+    K->RemoveLayer(m_root_turn);
     shell->EnabledCallbacks(TRUE);
-
-    restore_fixes();
-
-    VERIFY(K);
 
     IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(shell->PKinematics());
     VERIFY(KA);
@@ -310,18 +260,18 @@ void imotion_position::force_calculate_bones(IKinematicsAnimated& KA)
     IKinematics* K = shell->PKinematics();
     VERIFY(K);
     VERIFY(K == smart_cast<IKinematics*>(&KA));
-    disable_bone_calculation(*K, false);
+    K->HoldPose(false);
 
     K->Bone_Calculate(&K->LL_GetData(0), &Fidentity);
 
-    if (saved_visual_callback)
+    if (UpdateCallback told = K->GetUpdateCallback())
     {
         u16 sv_root = K->LL_GetBoneRoot();
         K->LL_SetBoneRoot(0);
-        saved_visual_callback(K);
+        told(K);
         K->LL_SetBoneRoot(sv_root);
     }
-    disable_bone_calculation(*K, true);
+    K->HoldPose(true);
 }
 float imotion_position::advance_animation(float dt, IKinematicsAnimated& KA)
 {
@@ -606,64 +556,4 @@ bool imotion_position::tracks_update::operator()(float dt, IKinematicsAnimated& 
     VERIFY(motion && &(motion->update_callback) == this);
     motion->move(dt, k);
     return true;
-}
-
-void imotion_position::init_bones()
-{
-    set_root_callback();
-}
-
-void imotion_position::deinit_bones()
-{
-    remove_root_callback();
-}
-
-void imotion_position::set_root_callback()
-{
-    VERIFY(shell);
-    IKinematics* K = shell->PKinematics();
-    VERIFY(K);
-    CBoneInstance& bi = K->LL_GetBoneInstance(0);
-    VERIFY(!bi.callback());
-    bi.set_callback(bctCustom, rootbone_callback, this, true); // root may be not "0" !
-}
-
-void imotion_position::remove_root_callback()
-{
-    VERIFY(shell);
-    IKinematics* K = shell->PKinematics();
-    VERIFY(K);
-    CBoneInstance& bi = K->LL_GetBoneInstance(0);
-    VERIFY(bi.callback() == rootbone_callback);
-    VERIFY(bi.callback_param() == (void*)this);
-    bi.reset_callback();
-}
-
-void imotion_position::rootbone_callback(CBoneInstance* BI)
-{
-    imotion_position* im = (imotion_position*)BI->callback_param();
-    VERIFY(im);
-    if (!im->update_callback.update)
-        return;
-    VERIFY(im->shell);
-    IKinematics* K = im->shell->PKinematics();
-    VERIFY(K);
-    IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(K);
-    VERIFY(KA);
-    SKeyTable keys;
-    KA->LL_BuldBoneMatrixDequatize(&K->LL_GetData(0), u8(-1), keys);
-
-    CKey* key = nullptr;
-    for (int i = 0; i < keys.chanel_blend_conts[0]; ++i)
-    {
-        if (keys.blends[0][i] == im->blend)
-            key = &keys.keys[0][i];
-    }
-    if (key)
-    {
-        key->Q.rotation(Fvector().set(0, 1, 0), im->angle);
-    }
-    KA->LL_BoneMatrixBuild(*BI, &Fidentity, keys);
-
-    R_ASSERT2(_valid(BI->mTransform), "imotion_position::rootbone_callback");
 }

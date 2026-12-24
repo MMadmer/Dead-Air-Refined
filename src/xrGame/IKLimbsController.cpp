@@ -2,309 +2,223 @@
 
 #include "IKLimbsController.h"
 
-#include "ik/IKLimb.h"
-#include "PhysicsShellHolder.h"
-
-#include "ik_anim_state.h"
-#include "xrPhysics/MathUtils.h"
-#include "Include/xrRender/RenderVisual.h"
-#include "Include/xrRender/Kinematics.h"
-
 #include "CharacterPhysicsSupport.h"
+#include "PhysicsShellHolder.h"
+#include "Include/xrRender/Kinematics.h"
+#include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCore/Animation/Motion.hpp"
+#include "xrEngine/EnnumerateVertices.h"
+
 #ifdef DEBUG
 #include "PHDebug.h"
-#endif // DEBUG
-
-CIKLimbsController::CIKLimbsController()
-#ifdef DEBUG
-    : m_legs_blend(nullptr), m_object(nullptr), anim_name(nullptr), anim_set_name(nullptr) {}
-#else
-    : m_legs_blend(nullptr), m_object(nullptr) {}
 #endif
+
+namespace
+{
+// The feet of a creature that was not drawn for longer begin anew.
+constexpr float limbs_unseen = 0.25f;
+constexpr float limbs_body_speed = 0.2f; // of the body on its way to where all feet reach the ground, m/s
+constexpr float limbs_look_ahead = 1.5f; // seconds
+constexpr float limbs_settle = 0.2f; // of a foot whose next step is not known, seconds
+constexpr float limbs_rise = 0.5f; // of such a foot with the ground under it, metres
+constexpr float limbs_knee_range = 2.f * PI / 3.f; // of a joint without limits
+
+const char* const limbs_of_a_biped[] = {
+    "bip01_l_thigh,bip01_l_calf,bip01_l_foot,bip01_l_toe0",
+    "bip01_r_thigh,bip01_r_calf,bip01_r_foot,bip01_r_toe0",
+};
+
+class farthest_vertex final : public SEnumVerticesCallback
+{
+public:
+    farthest_vertex(const Fmatrix& to_space, const Fvector& start, const Fvector& along)
+        : point(start), m_to_space(to_space), m_along(along) {}
+
+    void operator()(const Fvector& vertex) override
+    {
+        Fvector p;
+        m_to_space.transform_tiny(p, vertex);
+        if (p.dotproduct(m_along) > point.dotproduct(m_along))
+            point = p;
+    }
+
+    Fvector point;
+
+private:
+    Fmatrix m_to_space;
+    Fvector m_along;
+};
+
+void collect_bones(const CBoneData& bone, const u16 stop, xr_vector<u16>& into)
+{
+    for (const CBoneData* child : bone.children)
+    {
+        if (child->GetSelfID() == stop)
+            continue;
+        into.push_back(child->GetSelfID());
+        collect_bones(*child, stop, into);
+    }
+}
+
+// The knee's range is told by its joint, on the axis next to the hinge.
+float knee_range(const CBoneData& calf, const Fvector& hinge)
+{
+    const int axis = _abs(hinge.x) > _abs(hinge.y) ? (_abs(hinge.x) > _abs(hinge.z) ? 0 : 2) :
+                                                     (_abs(hinge.y) > _abs(hinge.z) ? 1 : 2);
+    const Fvector2& limit = calf.IK_data.limits[axis].limit;
+    const float range = std::max(_abs(limit.x), _abs(limit.y));
+    return range > EPS_L ? range : limbs_knee_range;
+}
+
+void drop_free(CBlend*& blend)
+{
+    if (blend && blend->blend_state() == CBlend::eFREE_SLOT)
+        blend = nullptr;
+}
+
+// Neither hidden nor held by a body of the physics.
+bool moves_freely(IKinematics& K, const u16 bone)
+{
+    return K.LL_GetBoneVisible(bone) && !K.LL_GetBoneInstance(bone).body_hides_motions();
+}
+
+Fmatrix in_world(const CGameObject& object, const Fmatrix& place) { return Fmatrix().mul_43(object.XFORM(), place); }
+
+Fvector up_of(const CGameObject& object) { return Fvector().normalize(object.XFORM().j); }
+
+// How far the ground under a point is over the floor its body stands on.
+float ground_over_floor(const limbs::Contact& ground, const Fvector& point, const Fvector& floor, const Fvector& up)
+{
+    const float over_ground =
+        Fvector().sub(point, ground.point).dotproduct(ground.normal) / std::max(ground.normal.dotproduct(up), 0.5f);
+    return std::clamp(Fvector().sub(point, floor).dotproduct(up) - over_ground, -limbs_rise, limbs_rise);
+}
+} // namespace
 
 void CIKLimbsController::Create(CGameObject* O)
 {
     VERIFY(O);
-    m_legs_blend = nullptr;
-
-    IKinematics* K = smart_cast<IKinematics*>(O->Visual());
     m_object = O;
+    m_legs_blend = nullptr;
+    IKinematics* K = smart_cast<IKinematics*>(O->Visual());
     VERIFY(K);
-    u16 sz = 2;
-    if (K->LL_UserData() && K->LL_UserData()->section_exist("ik"))
-        sz = K->LL_UserData()->r_u16("ik", "num_limbs");
-    if (sz > max_size)
+
+    CInifile* settings = K->LL_UserData();
+    const bool described = settings && settings->section_exist("ik");
+    const u16 count = described ? settings->r_u16("ik", "num_limbs") : u16(std::size(limbs_of_a_biped));
+    if (described && settings->line_exist("ik", "step_height"))
+        m_step_height = settings->r_float("ik", "step_height");
+    for (u16 number = 0; number < count; ++number)
     {
-        Msg("! %s: [ik] num_limbs = %u, and %u limbs at most reach for the ground", O->cNameVisual().c_str(), sz, max_size);
-        sz = max_size;
+        if (limb found{}; find_limb(*K, number, found))
+            m_limbs.push_back(std::move(found));
     }
+    m_goals.resize(m_limbs.size(), Fidentity);
+    m_spans.reserve(m_limbs.size());
 
-    _bone_chains.reserve(sz);
-    for (u16 i = 0; sz > i; ++i)
-        LimbSetup();
-
-    bool already_has_callbacks = !O->visual_callbacks().empty();
+    // The legs bend before whatever else is hung on the pose sees it.
     O->add_visual_callback(IKVisualCallback);
-    if (already_has_callbacks)
-        std::swap(*(O->visual_callbacks().begin()), *(O->visual_callbacks().end() - 1));
-    _pose_extrapolation.init(O->XFORM());
+    std::swap(O->visual_callbacks().front(), O->visual_callbacks().back());
 }
 
-void CIKLimbsController::LimbSetup()
+bool CIKLimbsController::find_limb(IKinematics& K, const u16 number, limb& found) const
 {
-    _bone_chains.push_back(CIKLimb());
-
-    IKinematicsAnimated* skeleton_animated = m_object->Visual()->dcast_PKinematicsAnimated();
-
-    _bone_chains.back().Create((u16)_bone_chains.size() - 1, skeleton_animated, true);
-}
-
-void CIKLimbsController::LimbCalculate(SCalculateData& cd)
-{
-    cd.do_collide = m_legs_blend &&
-        !cd.m_limb->KinematicsAnimated()->LL_GetMotionDef(m_legs_blend->motionID)->marks.empty(); // m_legs_blend->;
-    cd.m_limb->ApplyState(cd);
-}
-
-void CIKLimbsController::LimbUpdate(CIKLimb& L)
-{
-    [[maybe_unused]] auto skeleton_animated = m_object->Visual()->dcast_PKinematicsAnimated();
-    VERIFY(skeleton_animated);
-    L.Update(m_object, m_legs_blend, _pose_extrapolation);
-}
-
-IC void update_blend(CBlend*& b)
-{
-    if (b && CBlend::eFREE_SLOT == b->blend_state())
-        b = nullptr;
-}
-
-float CIKLimbsController::LegLengthShiftLimit(float current_shift, const SCalculateData cd[max_size])
-{
-    float shift_down = -phInfinity;
-    const u16 sz = (u16)_bone_chains.size();
-    for (u16 j = 0; sz > j; ++j)
-        if (cd[j].state.foot_step)
-        {
-            float s_down = cd[j].m_limb->ObjShiftDown(current_shift, cd[j]);
-            if (shift_down < s_down)
-                shift_down = s_down;
-        }
-    return shift_down;
-}
-static const float static_shift_object_speed = .2f;
-float CIKLimbsController::StaticObjectShift(const SCalculateData cd[max_size])
-{
-    const float current_shift = _object_shift.shift();
-
-    u16 cnt = 0;
-    float shift_up = 0;
-    const u16 sz = (u16)_bone_chains.size();
-    for (u16 j = 0; sz > j; ++j)
-        if (cd[j].state.foot_step)
-        {
-            float s_up = cd[j].cl_shift.y + current_shift;
-            if (0.f < s_up)
-            {
-                shift_up += s_up;
-                ++cnt;
-            }
-        }
-    if (0 < cnt)
-        shift_up /= cnt;
-    float shift_down = LegLengthShiftLimit(current_shift, cd);
-    float shift = 0;
-    if (shift_down > 0.f)
-        shift = -shift_down;
-    else if (-shift_down < shift_up)
-        shift = -shift_down;
-    else
-        shift = shift_up;
-    VERIFY(_valid(shift));
-    _object_shift.set_taget(shift, _abs(current_shift - shift) / static_shift_object_speed);
-    return shift;
-}
-
-static float doun_shift_to_correct = 0.3f;
-
-bool CIKLimbsController::PredictObjectShift(const SCalculateData cd[max_size])
-{
-    float predict_time_shift_down = FLT_MAX;
-    float predict_time_shift_up = FLT_MAX;
-    float predict_shift_down = 0.f;
-    bool shift_down = false;
-    bool shift_up = false;
-    const u16 sz = (u16)_bone_chains.size();
-    float current_shift = _object_shift.shift();
-    for (u16 j = 0; sz > j; ++j)
-        if (!cd[j].state.foot_step)
-        {
-            float time = cd[j].m_limb->time_to_footstep();
-
-            float lshift = cd[j].m_limb->footstep_shift();
-            if (lshift < 0.f)
-            {
-                if (time < predict_time_shift_down)
-                {
-                    predict_time_shift_down = time;
-                    predict_shift_down = lshift;
-                    shift_down = true;
-                }
-            }
-            else if (current_shift < -doun_shift_to_correct && time < predict_time_shift_up)
-            {
-                predict_time_shift_up = time;
-
-                shift_up = true;
-            }
-        }
-    float predict_shift = 0;
-    float predict_time_shift = FLT_MAX;
-
-    if (shift_down)
+    CInifile* settings = K.LL_UserData();
+    string64 section;
+    xr_sprintf(section, "ik_limb%u", number);
+    const bool described = settings && settings->section_exist("ik") && settings->section_exist(section);
+    if (!described && number >= std::size(limbs_of_a_biped))
     {
-        predict_shift = predict_shift_down;
-        predict_time_shift = predict_time_shift_down;
-    }
-    else if (shift_up)
-    {
-        predict_shift = 0;
-        predict_time_shift = predict_time_shift_up;
-    }
-    else
+        Msg("! %s: [ik] num_limbs counts a limb of [%s], and there is none", m_object->cNameVisual().c_str(), section);
         return false;
+    }
 
-    if (predict_time_shift < EPS_S)
-        predict_time_shift = Device.fTimeDelta;
-    _object_shift.set_taget(predict_shift, predict_time_shift);
+    const char* names = described ? settings->r_string(section, "bones") : limbs_of_a_biped[number];
+    for (int i = 0; i < parts; ++i)
+    {
+        string128 name;
+        found.bones[i] = K.LL_BoneID(_GetItem(names, i, name));
+    }
+    if (found.bones[part_toe] == BI_NONE)
+        found.bones[part_toe] = found.bones[part_foot];
+    if (std::find(found.bones, found.bones + parts, BI_NONE) != found.bones + parts)
+    {
+        if (described)
+            Msg("! %s: [%s] names bones the model has not", m_object->cNameVisual().c_str(), section);
+        return false;
+    }
+
+    found.number = number;
+    for (int i = 0; i < parts; ++i)
+    {
+        const u16 next = i + 1 < parts ? found.bones[i + 1] : BI_NONE;
+        if (next != found.bones[i])
+            collect_bones(K.LL_GetData(found.bones[i]), next, found.carried[i]);
+    }
+
+    xr_vector<Fmatrix> binds;
+    K.LL_GetBindTransform(binds);
+    const limbs::Joints bind{
+        binds[found.bones[part_thigh]], binds[found.bones[part_calf]], binds[found.bones[part_foot]]};
+    Fvector hinge = limbs::shape_of(bind, 0.f).hinge;
+    bind.hip.transform_dir(hinge);
+    Fmatrix().invert(bind.knee).transform_dir(hinge);
+    found.shape = limbs::shape_of(bind, knee_range(K.LL_GetData(found.bones[part_calf]), hinge));
+
+    Fvector normal{1.f, 0.f, 0.f}, direction{0.f, 0.f, 1.f};
+    bool by_toe = false;
+    if (described)
+    {
+        by_toe = settings->line_exist(section, "align_toe") && settings->r_bool(section, "align_toe");
+        if (settings->line_exist(section, "foot_normal"))
+            normal = settings->r_fvector3(section, "foot_normal");
+        if (settings->line_exist(section, "foot_direction"))
+            direction = settings->r_fvector3(section, "foot_direction");
+    }
+    measure_sole(K, found, by_toe, normal, direction);
     return true;
 }
 
-void CIKLimbsController::ObjectShift(float static_shift, const SCalculateData cd[max_size])
+// The normal leads out of the sole and the direction to the toe, in the space of the toe or of the foot.
+void CIKLimbsController::measure_sole(
+    IKinematics& K, limb& leg, const bool by_toe, Fvector normal, Fvector direction) const
 {
-    u16 cnt_in_step = 0;
-    const u16 sz = (u16)_bone_chains.size();
-    for (u16 j = 0; sz > j; ++j)
-        if (cd[j].m_limb->foot_step())
-            ++cnt_in_step;
-
-    [[maybe_unused]] auto sh = smart_cast<CPhysicsShellHolder*>(m_object);
-    VERIFY(sh);
-    _object_shift.freeze(!!Device.Paused()); // ch->is_interactive_motion() ||
-
-    if (cnt_in_step != sz && PredictObjectShift(cd)) // cnt_in_step > 0 &&
-        return;
-    StaticObjectShift(cd);
-}
-
-void CIKLimbsController::ShiftObject(const SCalculateData cd[max_size])
-{
-    IKinematics* skeleton_animated = m_object->Visual()->dcast_PKinematics();
-    VERIFY(skeleton_animated);
-
-    const float y_shift = _object_shift.shift();
-    const u16 bones_count = skeleton_animated->LL_BoneCount();
-    for (u16 i = 0; i < bones_count; ++i)
+    const u16 foot_bone = leg.bones[part_foot], toe_bone = leg.bones[part_toe];
+    xr_vector<Fmatrix> binds;
+    K.LL_GetBindTransform(binds);
+    const Fmatrix to_foot = Fmatrix().invert(binds[foot_bone]);
+    const Fmatrix toe_in_foot = Fmatrix().mul_43(to_foot, binds[toe_bone]);
+    if (by_toe)
     {
-        // A hidden bone has no place, and one that its callback alone places stays where that holds it.
-        CBoneInstance& bi = skeleton_animated->LL_GetBoneInstance(i);
-        if (!skeleton_animated->LL_GetBoneVisible(i) || (bi.callback() && bi.callback_overwrite()))
-            continue;
-        bi.mTransform.c.y += y_shift;
+        toe_in_foot.transform_dir(normal);
+        toe_in_foot.transform_dir(direction);
     }
-}
+    normal.normalize_safe();
+    direction.normalize_safe();
 
-int ik_shift_object = 1;
-void CIKLimbsController::Calculate()
-{
-    update_blend(m_legs_blend);
-
-    Fmatrix& obj = m_object->XFORM();
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(phDbgDrawIKSHiftObject))
-        _object_shift.dbg_draw(obj, _pose_extrapolation, Fvector().set(0, 2.5f, 0));
-#endif
-
-    SCalculateData cd[max_size];
-
-    xr_vector<CIKLimb>::iterator i, b = _bone_chains.begin(), e = _bone_chains.end();
-    for (i = b; e != i; ++i)
+    const auto farthest = [&](const u16 bone, const Fvector& start, Fvector along)
     {
-        cd[i - b] = SCalculateData(*i, obj);
-        LimbCalculate(cd[i - b]);
-    }
+        farthest_vertex vertex(to_foot, start, along.normalize_safe());
+        K.EnumBoneVertices(vertex, bone);
+        return vertex.point;
+    };
+    const Fvector none{0.f, 0.f, 0.f};
+    Fvector tip = farthest(toe_bone, toe_in_foot.c, Fvector().add(normal, direction));
+    const Fvector sole = farthest(foot_bone, none, normal);
+    tip.mad(normal, std::max(0.f, Fvector().sub(sole, tip).dotproduct(normal)));
+    leg.heel = farthest(foot_bone, none, Fvector().sub(normal, direction));
+    // The heel's edge is round.
+    leg.heel.mad(direction, 0.2f * Fvector().sub(tip, leg.heel).dotproduct(direction));
 
-    IKinematics* K = m_object->Visual()->dcast_PKinematics();
-    u16 root = K->LL_GetBoneRoot();
-    CBoneInstance& root_bi = K->LL_GetBoneInstance(root);
-
-    BOOL sv_root_cb_ovwr = root_bi.callback_overwrite();
-    BoneCallback sv_root_cb = root_bi.callback();
-
-    root_bi.set_callback(root_bi.callback_type(), nullptr, root_bi.callback_param(), TRUE);
-
-    if (ik_shift_object) //&& ! m_object->animation_movement_controlled( )
-    {
-        ShiftObject(cd);
-    }
-
-    const u16 sz = (u16)_bone_chains.size();
-    for (u16 j = 0; sz > j; ++j)
-        cd[j].m_limb->SetGoal(cd[j]);
-
-    for (u16 j = 0; sz > j; ++j)
-    {
-        cd[j].m_limb->SolveBones(cd[j]);
-
-#ifdef DEBUG
-        if (ph_dbg_draw_mask1.test(phDbgDrawIKPredict))
-        {
-            u16 ref_bone_id = cd[j].m_limb->dbg_ref_bone_id();
-            Fmatrix m = Fmatrix().mul(obj, K->LL_GetTransform(ref_bone_id));
-            Fvector toe;
-            cd[j].m_limb->dbg_ik_foot().ToePosition(toe);
-            m.transform_tiny(toe);
-            DBG_DrawLine(toe, Fvector().add(toe, Fvector().set(0, -_object_shift.shift(), 0)), color_xrgb(255, 0, 0));
-        }
-#endif
-    }
-    ObjectShift(0, cd);
-
-    root_bi.set_callback(root_bi.callback_type(), sv_root_cb, root_bi.callback_param(), sv_root_cb_ovwr);
+    leg.side.lerp(tip, leg.heel, 0.5f);
+    leg.side.mad(Fvector().crossproduct(normal, direction), 0.4f * tip.distance_to(leg.heel));
+    Fmatrix().invert(toe_in_foot).transform_tiny(leg.tip, tip);
 }
 
 void CIKLimbsController::Destroy(CGameObject* O)
 {
-#ifdef _DEBUG
-    CPhysicsShellHolder* Sh = smart_cast<CPhysicsShellHolder*>(O);
-    VERIFY(Sh);
-    CIKLimbsController* ik = Sh->character_ik_controller();
-    VERIFY(ik);
-    VERIFY(ik == this);
-#endif
-
     O->remove_visual_callback(IKVisualCallback);
-    xr_vector<CIKLimb>::iterator i = _bone_chains.begin(), e = _bone_chains.end();
-    for (; e != i; ++i)
-        i->Destroy();
-    _bone_chains.clear();
-}
-
-void CIKLimbsController::IKVisualCallback(IKinematics* K)
-{
-
-#ifdef DEBUG
-    if (ph_dbg_draw_mask1.test(phDbgIKOff))
-        return;
-#endif
-
-    CGameObject* O = ((CGameObject*)K->GetUpdateCallbackParam());
-    CPhysicsShellHolder* Sh = smart_cast<CPhysicsShellHolder*>(O);
-    VERIFY(Sh);
-    CIKLimbsController* ik = Sh->character_ik_controller();
-    VERIFY(ik);
-    ik->Calculate();
+    m_limbs.clear();
 }
 
 void CIKLimbsController::PlayLegs(CBlend* b)
@@ -313,36 +227,248 @@ void CIKLimbsController::PlayLegs(CBlend* b)
 #ifdef DEBUG
     IKinematicsAnimated* skeleton_animated = m_object->Visual()->dcast_PKinematicsAnimated();
     VERIFY(skeleton_animated);
-    anim_name = skeleton_animated->LL_MotionDefName_dbg(b->motionID).first;
-    anim_set_name = skeleton_animated->LL_MotionDefName_dbg(b->motionID).second;
-
-    CMotionDef& MD = *skeleton_animated->LL_GetMotionDef(b->motionID);
+    const CMotionDef& MD = *skeleton_animated->LL_GetMotionDef(b->motionID);
     if (MD.marks.empty() && (MD.flags & esmUseFootSteps))
-        Msg("! No foot stseps for animation: animation name: %s, animation set: %s ", anim_name, anim_set_name);
+    {
+        const auto name = skeleton_animated->LL_MotionDefName_dbg(b->motionID);
+        Msg("! No foot stseps for animation: animation name: %s, animation set: %s ", name.first, name.second);
+    }
 #endif
 }
-void CIKLimbsController::Update(bool collide_limbs)
+
+bool CIKLimbsController::walks(IKinematics& K, const limb& leg)
+{
+    return std::all_of(leg.bones, leg.bones + parts, [&K](const u16 bone) { return moves_freely(K, bone); });
+}
+
+// The foot with its ankle there, as the motions have it.
+limbs::Footing CIKLimbsController::footing(const limb& leg, const Fmatrix& ankle) const
+{
+    limbs::Footing foot{.ankle = ankle};
+    Fmatrix().mul_43(Fmatrix().invert(leg.ankle), leg.toe_bone).transform_tiny(foot.toe, leg.tip);
+    ankle.transform_tiny(foot.toe);
+    ankle.transform_tiny(foot.heel, leg.heel);
+    ankle.transform_tiny(foot.side, leg.side);
+    return foot;
+}
+
+// What is under the foot, where a foot in the air will come down, and what that will ask of the body.
+void CIKLimbsController::look_under(IKinematics& K, limb& leg, const Fvector& up, const bool marked)
+{
+    const auto height = [&up](const limbs::Footing& foot, const Fvector& stands) {
+        return Fvector().sub(stands, foot.ankle.c).dotproduct(up);
+    };
+    const limbs::Footing now = footing(leg, in_world(*m_object, leg.ankle));
+    leg.contact = leg.below.under(now, up, *m_object);
+    if (leg.contact.touched)
+    {
+        leg.ground_height = leg.steps ? height(now, limbs::lay(now, leg.contact, up, limbs::Lay::Stand).c) :
+                                        ground_over_floor(leg.contact, now.ankle.c, m_object->XFORM().c, up);
+    }
+    if (leg.steps || !marked)
+        return;
+
+    float time;
+    if (!ik_anim_state::time_step_begin(K.dcast_PKinematicsAnimated(), *m_legs_blend, leg.number, time) ||
+        time > limbs_look_ahead)
+        return;
+
+    Fmatrix hip, ankle;
+    K.Bone_GetAnimPos(hip, leg.bones[part_thigh], u8(-1), false, {}, time);
+    K.Bone_GetAnimPos(ankle, leg.bones[part_foot], u8(-1), false, {}, time);
+    const Fmatrix place = m_course.after(time);
+    hip.mulA_43(place);
+    ankle.mulA_43(place);
+    const limbs::Footing foot = footing(leg, ankle);
+    const limbs::Contact& ground = leg.ahead.under(foot, up, *m_object);
+    if (!ground.touched)
+        return;
+    const Fvector lands = limbs::lay(foot, ground, up, limbs::Lay::Stand).c;
+    leg.lands = true;
+    leg.lands_in = time;
+    leg.landing = limbs::span_of(hip.c, lands, up, limbs::reach_of(leg.shape, hip.c.distance_to(ankle.c)));
+    leg.ground_height = height(foot, lands);
+    leg.ground_within = time;
+}
+
+// Where the marks of the motion have the feet, and what is there.
+void CIKLimbsController::look_at_ground(IKinematics& K, const Fvector& up)
+{
+    IKinematicsAnimated* KA = K.dcast_PKinematicsAnimated();
+    const bool marked = m_legs_blend && !KA->LL_GetMotionDef(m_legs_blend->motionID)->marks.empty();
+    const bool by_height = !marked && m_step_height > -FLT_MAX;
+    for (limb& leg : m_limbs)
+    {
+        leg.marks.update(KA, m_legs_blend, leg.number);
+        leg.steps = leg.marks.step();
+        leg.glued = leg.marks.glue();
+        leg.contact = {};
+        leg.lands = false;
+        leg.ground_height = 0.f;
+        leg.ground_within = limbs_settle;
+        if (!walks(K, leg))
+            continue;
+        if (by_height)
+        {
+            const limbs::Footing foot = footing(leg, leg.ankle);
+            leg.steps = leg.glued = std::min({foot.toe.y, foot.heel.y, foot.side.y}) <= m_step_height;
+        }
+        if (m_near_enough && (marked || by_height))
+            look_under(K, leg, up, marked);
+    }
+}
+
+void CIKLimbsController::Update(const bool near_enough)
+{
+    m_near_enough = near_enough;
+    // Whoever plays motions relies on the tracks of every frame, near or far.
+    IKinematicsAnimated* KA = m_object->Visual()->dcast_PKinematicsAnimated();
+    VERIFY(KA);
+    KA->UpdateTracks();
+#ifdef DEBUG
+    if (ph_dbg_draw_mask1.test(phDbgIKOff))
+        return;
+    for (size_t i = 0; i < m_limbs.size(); ++i)
+    {
+        if (ph_dbg_draw_mask.test(phDbgDrawIKGoal))
+            DBG_DrawMatrix(in_world(*m_object, m_goals[i]), 0.2f);
+        const limbs::Contact& contact = m_limbs[i].contact;
+        if (ph_dbg_draw_mask1.test(phDbgDrawIKCollision) && contact.touched)
+            DBG_DrawLine(contact.point, Fvector().mad(contact.point, contact.normal, 0.2f), color_xrgb(255, 0, 0));
+    }
+#endif
+}
+
+void CIKLimbsController::Calculate(IKinematics& K)
+{
+    drop_free(m_legs_blend);
+    const float now = Device.fTimeGlobal;
+    const bool first_of_frame = now != m_posed_at;
+    const bool anew = now - m_posed_at > limbs_unseen + Device.fTimeDelta;
+    const float passed = anew ? 0.f : now - m_posed_at;
+    m_posed_at = now;
+
+    for (limb& leg : m_limbs)
+    {
+        if (anew)
+            leg.foot.forget();
+        if (!walks(K, leg))
+            continue;
+        leg.ankle = K.LL_GetTransform(leg.bones[part_foot]);
+        leg.toe_bone = K.LL_GetTransform(leg.bones[part_toe]);
+    }
+
+    const Fvector up = up_of(*m_object);
+    if (first_of_frame)
+    {
+        if (anew)
+            m_course.reset(m_object->XFORM(), now);
+        else
+            m_course.follow(m_object->XFORM(), now);
+        look_at_ground(K, up);
+    }
+
+    const Fmatrix to_model = Fmatrix().invert(m_object->XFORM());
+    m_spans.clear();
+    for (size_t i = 0; i < m_limbs.size(); ++i)
+    {
+        limb& leg = m_limbs[i];
+        if (!walks(K, leg))
+            continue;
+        if (anew)
+            leg.rise.put(leg.ground_height);
+        else
+            leg.rise.follow(leg.ground_height, leg.ground_within, passed);
+        Fmatrix ankle = in_world(*m_object, leg.ankle);
+        ankle.c.mad(up, leg.rise.now());
+        const Fmatrix goal = leg.foot.place({.motion = footing(leg, ankle), .contact = leg.contact, .up = up,
+            .step = leg.steps, .glue = leg.glued, .passed = passed});
+        m_goals[i].mul_43(to_model, goal);
+        if (leg.foot.stands())
+        {
+            const Fvector& hip = K.LL_GetTransform(leg.bones[part_thigh]).c;
+            m_spans.push_back(limbs::span_of(
+                hip, m_goals[i].c, {0.f, 1.f, 0.f}, limbs::reach_of(leg.shape, hip.distance_to(leg.ankle.c))));
+        }
+    }
+
+    // The body goes where the feet on the ground let it, and ahead of a step down in time for it.
+    const bool stands = !m_spans.empty();
+    const float held = limbs::body_offset(m_spans);
+    float lands_in = FLT_MAX;
+    for (const limb& leg : m_limbs)
+    {
+        if (!leg.lands || leg.foot.stands())
+            continue;
+        m_spans.push_back(leg.landing);
+        lands_in = std::min(lands_in, leg.lands_in);
+    }
+    const float wanted = limbs::body_offset(m_spans);
+    if (anew)
+        m_body.put(held);
+    else if (lands_in < FLT_MAX && (!stands || wanted < held))
+        m_body.follow(wanted, lands_in, passed);
+    else
+        m_body.follow(held, _abs(held - m_body.now()) / limbs_body_speed, passed);
+
+    if (const float offset = m_body.now(); _abs(offset) > EPS)
+    {
+        for (u16 bone = 0, count = K.LL_BoneCount(); bone < count; ++bone)
+        {
+            if (moves_freely(K, bone))
+                K.LL_GetTransform(bone).c.y += offset;
+        }
+    }
+
+    for (size_t i = 0; i < m_limbs.size(); ++i)
+    {
+        const limb& leg = m_limbs[i];
+        if (!walks(K, leg))
+            continue;
+        Fmatrix* const bones[] = {&K.LL_GetTransform(leg.bones[part_thigh]), &K.LL_GetTransform(leg.bones[part_calf]),
+            &K.LL_GetTransform(leg.bones[part_foot]), &K.LL_GetTransform(leg.bones[part_toe])};
+        const Fmatrix before[] = {*bones[part_thigh], *bones[part_calf], *bones[part_foot], *bones[part_toe]};
+        const Fmatrix& goal = m_goals[i];
+        const Fmatrix& ankle = before[part_foot];
+        if (!ankle.c.similar(goal.c, EPS) || !ankle.i.similar(goal.i, EPS) || !ankle.j.similar(goal.j, EPS))
+        {
+            limbs::Joints joints{before[part_thigh], before[part_calf], before[part_foot]};
+            limbs::reach(joints, leg.shape, goal);
+            *bones[part_thigh] = joints.hip;
+            *bones[part_calf] = joints.knee;
+            *bones[part_foot] = joints.ankle;
+        }
+        if (leg.bones[part_toe] != leg.bones[part_foot])
+        {
+            limbs::Contact ground = leg.contact;
+            to_model.transform_tiny(ground.point);
+            to_model.transform_dir(ground.normal);
+            const Fmatrix toe_in_foot = Fmatrix().mul_43(Fmatrix().invert(before[part_foot]), before[part_toe]);
+            bones[part_toe]->mul_43(*bones[part_foot], toe_in_foot);
+            limbs::clear_toe(*bones[part_toe], leg.tip, ground);
+        }
+        for (int own = 0; own < parts; ++own)
+        {
+            if (leg.carried[own].empty())
+                continue;
+            const Fmatrix by = Fmatrix().mul_43(*bones[own], Fmatrix().invert(before[own]));
+            for (const u16 bone : leg.carried[own])
+            {
+                if (moves_freely(K, bone))
+                    K.LL_GetTransform(bone).mulA_43(by);
+            }
+        }
+    }
+}
+
+void CIKLimbsController::IKVisualCallback(IKinematics* K)
 {
 #ifdef DEBUG
     if (ph_dbg_draw_mask1.test(phDbgIKOff))
         return;
 #endif
-    IKinematicsAnimated* skeleton_animated = m_object->Visual()->dcast_PKinematicsAnimated();
-    VERIFY(skeleton_animated);
-
-    skeleton_animated->UpdateTracks();
-    update_blend(m_legs_blend);
-
-    _pose_extrapolation.update(m_object->XFORM());
-
-    // track/blend/extrapolation bookkeeping above must run every frame: other systems
-    // rely on it (see stalker animation manager update_tracks gating); only the foot
-    // ground probing below may be skipped for characters too far for it to be seen
-    if (!collide_limbs)
-        return;
-
-    xr_vector<CIKLimb>::iterator i = _bone_chains.begin(), e = _bone_chains.end();
-    for (; e != i; ++i)
-        LimbUpdate(*i);
-
+    CGameObject* object = static_cast<CGameObject*>(K->GetUpdateCallbackParam());
+    CPhysicsShellHolder* holder = smart_cast<CPhysicsShellHolder*>(object);
+    VERIFY(holder && holder->character_ik_controller());
+    holder->character_ik_controller()->Calculate(*K);
 }

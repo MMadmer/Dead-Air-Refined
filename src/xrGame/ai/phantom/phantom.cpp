@@ -67,8 +67,6 @@ bool CPhantom::net_Spawn(CSE_Abstract* DC)
         u32 cnt = _GetItemCount(visuals);
         string256 tmp;
         OBJ->set_visual(_GetItem(visuals, Random.randI(cnt), tmp));
-        // inform server
-        Level().Post({ GE_CHANGE_VISUAL, OBJ->ID, GameEvent::Name{ tmp } });
     }
 
     SwitchToState(stBirth); // initial state (changed on load method in inherited::)

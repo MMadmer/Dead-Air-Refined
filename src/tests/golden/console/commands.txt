@@ -187,8 +187,8 @@ mt_map	on	'on/off' or '1/0'
 mt_object_handler	on	'on/off' or '1/0'
 mt_script_gc	on	'on/off' or '1/0'
 mt_sound_player	on	'on/off' or '1/0'
-net_dbg_dump_export_obj	0	integer value in range [0,1]
-net_dbg_dump_import_obj	0	integer value in range [0,1]
+net_dbg_dump_export_obj		has no effect
+net_dbg_dump_import_obj		has no effect
 nq		NQ quest-graph runtime console; `nq help` lists subcommands
 pda3d_dbg	0	integer value in range [0,2]
 ph_frequency	100.	float value in range [50.000,200.000]

@@ -187,4 +187,6 @@ std::span<const Service> engine_services(pcstr command_line)
     s_command_line = command_line;
     return services;
 }
+
+void give_back_system_settings() { s_shortcuts.Restore(); }
 } // namespace xray::start

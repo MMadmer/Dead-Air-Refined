@@ -42,8 +42,6 @@ private:
     // biped hack
     void shell_setup();
 
-    // BoneCallbackFun bone_instance.set_callback(bctPhysics,
-    //
 protected:
     void switch_to_free();
 

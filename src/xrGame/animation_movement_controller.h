@@ -23,11 +23,11 @@ private:
     IKinematics* m_pKinematicsC;
     IKinematicsAnimated* m_pKinematicsA;
     CBlend* m_control_blend;
+    poses::LayerId m_still_root{}; // the object moves in place of the root
     bool inital_position_blending{ true };
     bool stopped{};
     float blend_linear_speed{};
     float blend_angular_speed{};
-    static void RootBoneCallback(CBoneInstance* B);
     void deinitialize();
     void BlendDestroy(CBlend& blend) override;
 

@@ -87,7 +87,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
-| PostPhysics | interpolated poses are published, the player's place first of all; debris takes its steps |
+| PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the first-person hands, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
@@ -148,8 +148,39 @@ was said. What the server refuses, no object hears.
 - **From the parallel run of the creatures** (`WorkQueue`, a key a creature) an event waits until all of them are done
   and is applied then, in the order of the creatures and not of the threads: one thread changes the server's side.
 - **Packets stay where bytes are the contract**: the `STATE` and `UPDATE` of the server's entities with their Lua
-  overrides, spawns, the client data of a save, the change of a level that scripts read, and whatever a script sends.
-  An `M_EVENT` of a script is read into the same event at the door (`GameEvent::Read`).
+  overrides, the spawn an object of the level or a script asks for, the client data of a save, the change of a level
+  that scripts read, and whatever a script sends. An `M_EVENT` of a script is read into the same event at the door
+  (`GameEvent::Read`).
+
+An object is made from the entity itself: `net_Spawn` gets the server's entity and no copy of it, so what a script does
+to the entity after `alife():create` is in the object, and what the spawn repairs of it is what the save keeps.
+
+- **An announcement, not a packet.** `xrServer::Announce` gives the entity a ticket (`CSE_Abstract::spawn_ticket`) and
+  the level a `SpawnNotice` with the id and the ticket. The level makes the object of it after the object of whoever
+  holds the entity. An entity that went offline or was destroyed meanwhile, or that was announced again, has another
+  ticket, and the notice is passed over.
+- **Whose turn it is** (`Spawner`, `SpawnQueue`). What a script or an object of the level asks for, the player and
+  everything a level begins with are made in the round of messages that brings the notice, in the order of the notices.
+  What comes online by itself waits: an object with everything it holds is one unit and is made whole; the nearest unit
+  goes first, a squad is as near as its nearest member and goes one after another, and ten milliseconds of waiting count
+  for a metre. A frame has 2 ms for them and makes one unit at least.
+- **The assets are asked for with the notice**: the entity's model and every sound its section names, in the voice of
+  its owner. A unit is passed over until they are there, 250 ms at most.
+- **Between the two** the entity is online and `level.object_by_id` answers nil. On the server's side it can be taken,
+  given and let go of, and its object is made with the owner it has by then. An event for one that waits makes its whole
+  unit first, so whoever is spoken to hears it. One that is released goes at once, and the level hears nothing of it.
+- **While `net_Spawn` runs** the entity stays: one that its own spawn releases is deleted when the spawn is over
+  (`xrServer::Held`). A `net_Spawn` reads the entity and writes into it only what is true of it from then on.
+
+An object that is told to go (`setDestroy`) goes in its turn too: a frame takes as many as fit into 2 ms by what the last
+ones took, one at least, and those who hold others by pointers hear of all of them in one round (`net_Relcase`). Until
+then it is on the level, is not updated and is passed by. All of them go at once when the id of one comes back to the
+level and when the level ends.
+
+**An entity hears of its object once a second**: `net_Export` writes the object's state into a packet that is no more
+than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. Every id has its own moment of the
+second (`CLevel::StatesOfFrameToServer`), so a frame has a small and even share of the objects. A save and the way to
+another level take the states of all of them first (`StatesToServer`), because they have to be of one moment.
 
 ## 4. Jobs
 
@@ -201,15 +232,33 @@ turret's gunner sit in it the same way, and no code of the actor names a class o
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
 creature) that says where the muzzle is, how it moves and who answers for the shot. The core is `combat::WeaponCore`: the
 shots due in a frame leave each along the line of its own moment. The mount is `combat::IWeaponMount`: `CHandsMount` of who
-carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a gun that is part of a model, `CTurretMount` of a gun on two
-hinges. Every gun of the last kind is a `CMountedGun` with one solver (`combat::Turret`), which works in the space of what the
-gun stands on: a platform may lean, and the speed of its muzzle goes with the bullet.
+carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a bone of a model, `CTurretMount` of a bone on two hinges. A gun
+that is part of a model is a `CMountedGun` on either of the last two: a creature's needs the bone alone, the stationary gun,
+the car's and the helicopter's have a turret with one solver (`combat::Turret`), which works in the space of what the gun
+stands on. A platform may lean, and the speed of its muzzle goes with the bullet.
 
 What a weapon is comes from definitions, each section read once (`weapon_def.h`, `ammo_def.h`, a table per kind in
 `section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
 values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
 `combat/WeaponStats.cpp`.
+
+**A bone is moved by what is declared on it**, never by a function of its own. The motions give its place; over them
+stand the layers of the model (`poses::Layer`, `src/xrCore/Animation/PoseLayers.h`): a place in the model or in the
+parent, then a turn about the axes of the model, then one about the bone's own, each with a weight that is constant or
+follows a motion. Who declares a layer (`IKinematics::AddLayer`) renews its value when that changes, on the primary
+thread; the pose reads values alone, so it is made by a job and any number of times alike. The body of the physics comes
+last: `CBoneInstance::link_body` says whether the bone carries the body or the body moves the bone. A question about a
+pose that is not shown (`Bone_GetAnimPos`) brings its own list of layers, or asks for a moment to come, and touches
+nothing.
+
+**A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
+solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
+floor, a slope or a wall. What lies under the feet is asked with the first pose of a frame, by whoever makes it - in a
+frame that is drawn a job of the phase Pose -, and becomes a contact, a point and a normal; the solver knows contacts
+alone. So a creature nobody poses asks for no ground, and a foot meets the ground of this very frame. Its rays leave
+every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
+creature brings bones and contacts, not a solver.
 
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
@@ -225,6 +274,19 @@ the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surfac
 and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
 looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
 How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
+
+**What goes a way of its own and carries or blocks others** - a door, a gate, a lift, a platform - is a `Mover`
+(`src/Common/world/Mover.h`): its leaves, each a box on a hinge, a slide or the keys of an animation, over one phase from
+0 to 1. It answers where a leaf is and will be, and where somebody who walks a segment in a given time meets it. Whoever
+moves it - a script, a motor, an animation - goes on doing so; one pass of PostPhysics (`src/xrGame/movers.h`) reads the
+phase and its rate off the bodies, and only what moves costs anything.
+A door is a mover that creatures open and shut on their way (`src/xrGame/doors_*.h`): the doors keep who holds them, the
+shapes and the times are the mover's. A person who would be met by a moving one waits for it.
+
+**A character's movement is reckoned against what bears it.** The body under its feet - led by an animation, or four
+times its weight - is its support (`CPHCharacter::SupportVelocity`, `SupportTurn`): it goes along with it, its walk, its
+jump, its fall and its blows are measured against it, and in the air it keeps the velocity of what it has left. An
+animation leads its bodies step by step of the physics, so that they have the velocity they are seen to have.
 
 ## 6. Data
 

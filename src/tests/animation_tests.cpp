@@ -15,6 +15,7 @@
 #include <charconv>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -468,7 +469,7 @@ TEST(animation, a_drawn_skeleton_is_posed_ahead)
     {
         poses::Phase& phase;
         Counted* takes_away{};
-        int advanced{}, made{}, settled{};
+        int advanced{}, made{}, bound{}, settled{};
 
         explicit Counted(poses::Phase& owner) : phase(owner) {}
         void pose_advance() override
@@ -478,6 +479,7 @@ TEST(animation, a_drawn_skeleton_is_posed_ahead)
                 phase.forget(*takes_away);
         }
         void pose_make() override { ++made; }
+        void pose_bound() override { ++bound; }
         void pose_settle() override { ++settled; }
     };
 
@@ -503,7 +505,7 @@ TEST(animation, a_drawn_skeleton_is_posed_ahead)
 
     phase.publish();
     CHECK(phase.reading() && phase.reading() != first);
-    CHECK(drawn.advanced == 1 && drawn.made == 1);
+    CHECK(drawn.advanced == 1 && drawn.made == 1 && drawn.bound == 1);
     CHECK(!gone.advanced && !gone.made && !idle.made);
     CHECK(!taken.advanced && !taken.made, "the end of a motion took this one away");
     phase.release();
@@ -613,4 +615,225 @@ TEST(animation, the_end_of_a_motion_is_told_once)
         CHECK(!in_reading);
         CHECK(ahead ? in_publish == parts : after == parts, "in time %u, after %u", in_publish, after);
     }
+}
+
+namespace
+{
+std::vector<Fmatrix> places(Skeleton& model)
+{
+    model.CalculateBones_Invalidate();
+    model.CalculateBones(TRUE);
+    std::vector<Fmatrix> all(model.LL_BoneCount());
+    for (u16 bone = 0; bone < model.LL_BoneCount(); ++bone)
+        all[bone] = model.LL_GetTransform(bone);
+    return all;
+}
+
+float apart(const Fmatrix& a, const Fmatrix& b)
+{
+    float most = 0.f;
+    for (const auto axis : {&Fmatrix::i, &Fmatrix::j, &Fmatrix::k, &Fmatrix::c})
+        most = std::max(most, (a.*axis).distance_to(b.*axis));
+    return most;
+}
+
+// Where every bone stands when one of them is put elsewhere and carries what hangs on it.
+std::vector<Fmatrix> carried(Skeleton& model, std::vector<Fmatrix> all, u16 moved, const Fmatrix& place)
+{
+    const Fmatrix by = Fmatrix().mul_43(place, Fmatrix().invert(all[moved]));
+    const std::function<void(const IBoneData&)> carry = [&](const IBoneData& bone) {
+        all[bone.GetSelfID()].mulA_43(by);
+        for (u16 child = 0; child < bone.GetNumChildren(); ++child)
+            carry(bone.GetChild(child));
+    };
+    carry(model.GetBoneData(moved));
+    return all;
+}
+
+void check_places(const std::vector<Fmatrix>& is, const std::vector<Fmatrix>& must, const char* what)
+{
+    for (size_t bone = 0; bone < is.size(); ++bone)
+        CHECK(apart(is[bone], must[bone]) < 1e-4f, "%s: joint %zu is %g away", what, bone, apart(is[bone], must[bone]));
+}
+
+// A person in the middle of a motion.
+struct Posed
+{
+    Model model{"actors\\stalker_neutral\\stalker_neutral_1"};
+    u16 spine{}, head{};
+    std::vector<Fmatrix> bare;
+
+    Posed()
+    {
+        if (!model)
+            return;
+        model->PlayCycle(pick(model.motions(false), 5)[2].second, FALSE);
+        for (int frame = 0; frame < 20; ++frame)
+        {
+            step_frame();
+            model->UpdateTracks();
+        }
+        spine = model->LL_BoneID("bip01_spine1");
+        head = model->LL_BoneID("bip01_head");
+        bare = places(*model.instance);
+    }
+    explicit operator bool() const { return model && spine != BI_NONE && head != BI_NONE; }
+};
+} // namespace
+
+// What the game declares over the motions turns a bone where it stands and carries the bones below.
+TEST(animation, layers_stand_over_the_motions)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    const u16 spine = posed.spine;
+    const Fmatrix turn = Fmatrix().setHPB(0.4f, -0.3f, 0.2f);
+    const Fmatrix lean = Fmatrix().setHPB(-0.1f, 0.5f, 0.3f);
+    const Fmatrix stands = posed.bare[spine];
+    const auto at = [](const Fmatrix& place, const Fvector& position) {
+        Fmatrix moved = place;
+        moved.c = position;
+        return moved;
+    };
+
+    poses::LayerId about_bone = model.AddLayer({.bone = spine, .kind = poses::LayerKind::BoneTurn, .value = turn});
+    CHECK(about_bone);
+    const Fmatrix turned = at(Fmatrix().mul_43(stands, turn), stands.c);
+    check_places(places(model), carried(model, posed.bare, spine, turned), "about the bone's axes");
+
+    // The turn about the model's axes comes first, whatever was declared before.
+    poses::LayerId about_model = model.AddLayer({.bone = spine, .kind = poses::LayerKind::ModelTurn, .value = lean});
+    const Fmatrix both = at(Fmatrix().mul_43(Fmatrix().mul_43(lean, stands), turn), stands.c);
+    check_places(places(model), carried(model, posed.bare, spine, both), "about both");
+
+    model.SetLayer(about_model, Fidentity);
+    check_places(places(model), carried(model, posed.bare, spine, turned), "a renewed value");
+    model.RemoveLayer(about_model);
+    CHECK(!about_model);
+
+    Fmatrix put = lean;
+    put.c.set(0.3f, 1.4f, -0.2f);
+    poses::LayerId place = model.AddLayer({.bone = posed.head, .kind = poses::LayerKind::ModelPlace, .value = put});
+    CHECK(apart(places(model)[posed.head], put) < 1e-4f);
+    model.RemoveLayer(place);
+    place = model.AddLayer({.bone = posed.head, .kind = poses::LayerKind::ParentPlace, .value = put});
+    const u16 neck = model.GetBoneData(posed.head).GetParentID();
+    const auto with_head = places(model);
+    CHECK(apart(with_head[posed.head], Fmatrix().mul_43(with_head[neck], put)) < 1e-4f);
+
+    // A question about the motions alone sees no layer, and the layers it brings are seen by nobody else.
+    Fmatrix asked;
+    model.Bone_GetAnimPos(asked, spine, u8(-1), true);
+    CHECK(apart(asked, stands) < 1e-4f);
+    const poses::Layer over[] = {{.bone = spine, .kind = poses::LayerKind::BoneTurn, .value = lean}};
+    model.Bone_GetAnimPos(asked, spine, u8(-1), true, over);
+    CHECK(apart(asked, at(Fmatrix().mul_43(stands, lean), stands.c)) < 1e-4f);
+    model.Bone_GetAnimPos(asked, spine, u8(-1), false);
+    CHECK(apart(asked, turned) < 1e-4f);
+
+    CHECK(!model.AddLayer({.bone = model.LL_BoneCount()}) && !model.AddLayer({.bone = BI_NONE}));
+    model.RemoveLayer(about_bone);
+    model.ClearLayers();
+    check_places(places(model), posed.bare, "nothing declared");
+}
+
+// A question about the pose to come is answered as the pose comes, and changes nothing of the one there is.
+TEST(animation, a_pose_is_known_ahead)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    // In the middle of the way from one motion to another.
+    model.PlayCycle(pick(posed.model.motions(false), 5)[3].second, TRUE);
+    step_frame();
+    model.UpdateTracks();
+    const std::vector<Fmatrix> now = places(model);
+    std::vector<Fmatrix> ahead(4);
+    const u16 bones[] = {model.LL_GetBoneRoot(), posed.spine, posed.head, model.LL_BoneID("bip01_l_foot")};
+    constexpr int frames = 12;
+    const float seconds = float(frames) * Device.fTimeDelta;
+    for (int i = 0; i < 4; ++i)
+        model.Bone_GetAnimPos(ahead[i], bones[i], u8(-1), false, {}, seconds);
+    check_places(places(model), now, "a question");
+    for (int frame = 0; frame < frames; ++frame)
+    {
+        step_frame();
+        model.UpdateTracks();
+    }
+    const std::vector<Fmatrix> then = places(model);
+    for (int i = 0; i < 4; ++i)
+        CHECK(apart(ahead[i], then[bones[i]]) < 1e-3f, "joint %u is %g away in %g s", bones[i], apart(ahead[i], then[bones[i]]), seconds);
+}
+
+// The body of a bone takes it from the motions by a share, and first hears where they have it.
+TEST(animation, a_body_moves_its_bone)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    struct Body final : IBoneBody
+    {
+        Fmatrix told{Fidentity}, stands{Fidentity};
+        void pose_bone(Fmatrix& place) override
+        {
+            told = place;
+            place = stands;
+        }
+    } body;
+    Skeleton& model = *posed.model.instance;
+    CBoneInstance& head = model.LL_GetBoneInstance(posed.head);
+    body.stands = posed.bare[posed.head];
+    body.stands.c.y -= 1.f;
+
+    head.link_body(&body, BodyLink::Settling);
+    CHECK(head.body_moves_it() && !head.body_hides_motions());
+    CHECK(apart(places(model)[posed.head], body.stands) < 1e-4f);
+    CHECK(apart(body.told, posed.bare[posed.head]) < 1e-4f);
+    CHECK(head.body_link() == BodyLink::Driving && head.body_hides_motions());
+
+    head.link_body(&body, BodyLink::Driving, 0.25f);
+    CHECK_NEAR(places(model)[posed.head].c.y, posed.bare[posed.head].c.y - 0.25f, 1e-4f);
+
+    head.link_body(&body, BodyLink::Carried);
+    CHECK(head.body() == &body && !head.body_moves_it());
+    check_places(places(model), posed.bare, "the bone carries the body");
+
+    // A pose that is held stands still, but for what a body moves.
+    head.link_body(&body, BodyLink::Driving);
+    model.HoldPose(true);
+    for (int frame = 0; frame < 5; ++frame)
+        step_frame();
+    const auto held = places(model);
+    CHECK(apart(held[posed.spine], posed.bare[posed.spine]) < 1e-6f);
+    CHECK(apart(held[posed.head], body.stands) < 1e-4f);
+    model.HoldPose(false);
+    head.unlink_body();
+    CHECK(apart(places(model)[posed.spine], posed.bare[posed.spine]) > 1e-4f, "the motions go on");
+}
+
+// A skeleton stands as another one does wherever a bone of theirs has the same name.
+TEST(animation, a_skeleton_follows_another_by_names)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    Model shadow("actors\\stalker_neutral\\stalker_neutral_1");
+    CHECK(posed && shadow);
+    if (!posed || !shadow)
+        return;
+    shadow->FollowPose(posed.model.instance.get());
+    check_places(places(*shadow.instance), posed.bare, "the source's pose");
+    shadow->FollowPose(nullptr);
 }

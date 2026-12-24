@@ -310,9 +310,13 @@ void CALifeSimulator__release(CALifeSimulator* self, CSE_Abstract* object, bool)
         return;
     }
 
-    IGameObject* onlineObject = Level().Objects.net_Find(object->ID);
-    if (!onlineObject || onlineObject->getDestroy())
-        return;
+    // One the level has not made an object of yet goes without having had any.
+    if (!object->spawn_ticket)
+    {
+        IGameObject* onlineObject = Level().Objects.net_Find(object->ID);
+        if (!onlineObject || onlineObject->getDestroy())
+            return;
+    }
 
     Level().Post({ GE_DESTROY, object->ID });
 }

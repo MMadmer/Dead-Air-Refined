@@ -40,6 +40,8 @@ private:
     void process_doors(float average_speed, doors_type& processed_doors, temp_doors_type const& new_doors,
         door_state start_state, door_state stop_state);
     void revert_states(doors_type& doors, door_state const state);
+    // Whether the way of the stalker leads its body into a leaf of the door that stands open, shut or between the two.
+    bool goes_into(door const& door, float phase, float max_distance, float body) const;
 
 private:
     doors_type m_open_doors;
