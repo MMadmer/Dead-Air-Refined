@@ -16,9 +16,4 @@ extern Flags32 g_mt_config;
 #define mtSoundPlayer (1 << 3)
 #define mtAiVision (1 << 4)
 #define mtBullets (1 << 5)
-#define mtLUA_GC (1 << 6)
 #define mtLevelSounds (1 << 7)
-// The offline life and the map are updated on the main thread: the one runs the scripts of the game, the locations of
-// the other are widgets. The console still takes the names.
-#define mtALife (1 << 8)
-#define mtMap (1 << 9)

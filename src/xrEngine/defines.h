@@ -16,7 +16,6 @@ enum
     rsAlwaysActive          = (1ul << 0ul),
     rsClearBB               = (1ul << 1ul),
     rsVSync                 = (1ul << 2ul),
-    rsWireframe             = (1ul << 3ul),
 
     rsConstantFPS           = (1ul << 4ul),
     rsDisableObjectsAsCrows = (1ul << 5ul),

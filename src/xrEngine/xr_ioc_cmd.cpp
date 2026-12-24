@@ -715,7 +715,6 @@ extern Flags32 psEnvFlags;
 
 extern int g_ErrorLineCount;
 
-int ps_r__Supersample = 1;
 int ps_r__WallmarksOnSkeleton = 0;
 // Colour correction sliders (Options -> Video). 0.5 on every channel is a neutral white
 // balance: whites stay white and the scene takes its colour from the light and the sky. The
@@ -932,10 +931,10 @@ void CCC_Register()
     CMD3(CCC_Mask, "rs_render_statics", &psDeviceFlags, rsDrawStatic);
     CMD3(CCC_Mask, "rs_render_dynamics", &psDeviceFlags, rsDrawDynamic);
     CMD3(CCC_Mask, "rs_render_particles", &psDeviceFlags, rsDrawParticles);
-    CMD3(CCC_Mask, "rs_wireframe", &psDeviceFlags, rsWireframe);
+    CMD1(CCC_Retired, "rs_wireframe");
 
     // Render device states
-    CMD4(CCC_Integer, "r__supersample", &ps_r__Supersample, 1, 4);
+    CMD4(CCC_RetiredInteger, "r__supersample", 1, 1, 8);
     CMD4(CCC_Integer, "r__wallmarks_on_skeleton", &ps_r__WallmarksOnSkeleton, 0, 1);
     CMD4(CCC_Float, "r__color_base_r", &ps_r__color_base_r, 0.3f, 0.8f);
     CMD4(CCC_Float, "r__color_base_g", &ps_r__color_base_g, 0.3f, 0.8f);
@@ -1089,8 +1088,7 @@ void CCC_Register()
 #endif
 
     CMD1(CCC_ExclusiveMode, "input_exclusive_mode");
-    extern int g_svDedicateServerUpdateReate;
-    CMD4(CCC_Integer, "sv_dedicated_server_update_rate", &g_svDedicateServerUpdateReate, 1, 1000);
+    CMD4(CCC_RetiredInteger, "sv_dedicated_server_update_rate", 100, 1, 1000);
 
     CMD1(CCC_HideConsole, "hide");
 

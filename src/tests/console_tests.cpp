@@ -95,6 +95,14 @@ TEST(console, retired)
     CHECK(status_after("r2_ssao_mode", "disabled") == "disabled");
     CHECK(status_after("r2_ssao_mode", "hbao") == "gtao");
     CHECK(status_after("r2_ssao_hdao", "on").empty());
+
+    // A number keeps what stands within its bounds, for a slider or a script over it.
+    float least = 0.f, most = 0.f;
+    CHECK(status_after("r2_sun_far", "120") == "120.");
+    CHECK(Console->GetFloat("r2_sun_far", least, most) == 120.f);
+    CHECK(least == 51.f && most == 500.f);
+    CHECK(status_after("r2_sun_far", "100") == "100.");
+    CHECK(status_after("lua_gcstep", "0") == "100");
 }
 
 TEST(console, actions)

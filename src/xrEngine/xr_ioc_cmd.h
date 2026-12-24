@@ -475,6 +475,21 @@ public:
     }
 };
 
+// A number of older configurations that nothing reads: it is taken and kept within its bounds, for the sliders of mods
+// that stand over it, and is not saved.
+template <class Command, typename Number>
+class CCC_RetiredNumber final : public Command
+{
+    Number m_value;
+
+public:
+    CCC_RetiredNumber(pcstr name, Number value, Number min, Number max) : Command(name, &m_value, min, max), m_value(value) {}
+    void Info(IConsole_Command::TInfo& I) override { xr_strcpy(I, "has no effect"); }
+    void Save(IWriter*) override {}
+};
+using CCC_RetiredFloat = CCC_RetiredNumber<CCC_Float, float>;
+using CCC_RetiredInteger = CCC_RetiredNumber<CCC_Integer, int>;
+
 class CCC_String : public IConsole_Command
 {
 protected:

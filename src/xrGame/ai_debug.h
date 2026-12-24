@@ -14,7 +14,6 @@
 
 #ifdef DEBUG
 #define aiDebug (1 << 0)
-#define aiBrain (1 << 1)
 #define aiMotion (1 << 2)
 #define aiFrustum (1 << 3)
 #define aiFuncs (1 << 4)
@@ -22,7 +21,6 @@
 #define aiAnimation (1 << 9)
 #define aiVision (1 << 10)
 #define aiMonsterDebug (1 << 11)
-#define aiStats (1 << 12)
 #define aiDestroy (1 << 13)
 #define aiSerialize (1 << 14)
 #define aiDialogs (1 << 15)
