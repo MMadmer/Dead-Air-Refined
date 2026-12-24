@@ -56,7 +56,7 @@ void CActor::attach_Vehicle(CHolderCustom* vehicle)
     pK->LL_GetBoneInstance(u16(head_bone)).set_callback(bctPhysics, VehicleHeadCallback, this);
 
     character_physics_support()->movement()->DestroyCharacter();
-    mstate_wishful = 0;
+    EndMovement();
     m_holderID = car->ID();
 
     SetWeaponHideState(INV_STATE_CAR, true);
@@ -95,6 +95,7 @@ void CActor::detach_Vehicle()
     r_torso.yaw = r_model_yaw;
     r_model_yaw_dest = r_model_yaw;
     m_holder = nullptr;
+    ForgetMovement();
     SetCallbacks();
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(Visual());
     R_ASSERT(V);

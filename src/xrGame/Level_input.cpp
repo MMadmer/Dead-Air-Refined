@@ -17,6 +17,7 @@
 
 #include "Actor.h"
 #include "HudItem.h"
+#include "holder_custom.h"
 #include "GameUI.h"
 #include "ui/UIDialogWnd.h"
 #include "xrEngine/xr_input.h"
@@ -70,38 +71,59 @@ bool is_action_disabled(EGameActions action)
 
 bool is_gamepad_button(int key) { return key > XR_CONTROLLER_BUTTON_INVALID && key < XR_CONTROLLER_BUTTON_MAX; }
 
-// What each button of the gamepad was pressed for: its release and its hold are of the same action, though the player
-// has stopped aiming since.
-EGameActions s_gamepad_actions[XR_CONTROLLER_BUTTON_MAX - XR_CONTROLLER_BUTTON_INVALID];
-bool s_gamepad_aim[XR_CONTROLLER_BUTTON_MAX - XR_CONTROLLER_BUTTON_INVALID];
-
-// While the player aims, a gamepad's buttons have actions of their own (EKeyContext::Aim), a rebindable set.
-void press_gamepad_button(int key)
+// What a key, a button or a trigger is down for. Its hold and its release are of the action it was pressed for,
+// whatever the player does since, and who was given the press is given the release.
+struct KeyUse
 {
-    const int index = key - XR_CONTROLLER_BUTTON_INVALID;
-    CActor* actor = smart_cast<CActor*>(Level().CurrentEntity());
-    const bool aiming = actor && actor->IsZoomAimingMode() && !actor->Holder() && CurrentGameUI() &&
-        !CurrentGameUI()->TopInputReceiver();
-    const EGameActions aim = aiming ? GetBindedAction(key, EKeyContext::Aim) : kNOTBINDED;
-    s_gamepad_aim[index] = aim != kNOTBINDED;
-    s_gamepad_actions[index] = aim != kNOTBINDED ? PlainAction(aim) : GetBindedAction(key);
-}
-
-struct SKey
-{
-    EGameActions action;
-    int script; // what the scripts are told was pressed: for them the aiming set is the keyboard's key of the action
-    bool aim;
+    EGameActions action{ kNOTBINDED };
+    bool down{};
+    bool own{}; // the context's own action, not the one the key has in the whole game
+    bool given{}; // to the entity
 };
+KeyUse s_keys[XR_CONTROLLER_AXIS_MAX];
 
-SKey what_key(int key)
+IInputReceiver* input_entity() { return smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(Level().CurrentEntity())); }
+
+// A press the entity was given ends there, whoever has the input by then: otherwise it would go on firing.
+void let_go(int key)
 {
-    if (!is_gamepad_button(key))
-        return { GetBindedAction(key), key, false };
-    const int index = key - XR_CONTROLLER_BUTTON_INVALID;
-    const EGameActions action = s_gamepad_actions[index];
-    return { action, s_gamepad_aim[index] ? GetActionDik(action, 0) : key, s_gamepad_aim[index] };
+    const KeyUse use = std::exchange(s_keys[key], {});
+    if (!use.given)
+        return;
+    if (IInputReceiver* entity = input_entity())
+        entity->IR_OnKeyboardRelease(use.action);
 }
+
+// While the player aims or drives, a key may have an action of its own.
+EKeyContext key_context()
+{
+    const CActor* actor = smart_cast<CActor*>(Level().CurrentEntity());
+    if (!actor || !CurrentGameUI() || CurrentGameUI()->TopInputReceiver())
+        return EKeyContext::Undefined;
+    if (const CHolderCustom* seat = actor->Holder())
+        return seat->KeyContext();
+    return actor->IsZoomAimingMode() ? EKeyContext::Aim : EKeyContext::Undefined;
+}
+
+void press_key(int key)
+{
+    let_go(key);
+    const EKeyContext context = key_context();
+    const EGameActions own = context == EKeyContext::Undefined ? kNOTBINDED : GetBindedAction(key, context);
+    const bool is_own = own != kNOTBINDED;
+    s_keys[key] = { is_own ? PlainAction(own) : GetBindedAction(key), true, is_own };
+}
+
+// A key that went down before anybody listened is resolved as it is first held.
+KeyUse& use_of(int key)
+{
+    if (!s_keys[key].down)
+        press_key(key);
+    return s_keys[key];
+}
+
+// The key the scripts are told of: they know nothing of the contexts and hear the keyboard's key of the action.
+int script_key(int key, const KeyUse& use) { return use.own ? GetActionDik(use.action, 0) : key; }
 
 CUIWeaponWheel* open_wheel()
 {
@@ -153,12 +175,8 @@ void CLevel::IR_OnMouseWheel(float x, float y)
             return;
     }
 
-    if (CurrentEntity())
-    {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
-        if (IR)
-            IR->IR_OnMouseWheel(x, y);
-    }
+    if (IInputReceiver* entity = input_entity())
+        entity->IR_OnMouseWheel(x, y);
 }
 
 void CLevel::IR_OnMousePress(int btn) { IR_OnKeyboardPress(btn); }
@@ -202,12 +220,8 @@ void CLevel::IR_OnMouseMove(float dx, float dy)
             return;
     }
 
-    if (CurrentEntity())
-    {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
-        if (IR)
-            IR->IR_OnMouseMove(dx, dy);
-    }
+    if (IInputReceiver* entity = input_entity())
+        entity->IR_OnMouseMove(dx, dy);
 }
 
 // Обработка нажатия клавиш
@@ -229,9 +243,10 @@ void CLevel::IR_OnKeyboardPress(int key)
 
     bool b_ui_exist = !!CurrentGameUI();
 
-    if (is_gamepad_button(key))
-        press_gamepad_button(key);
-    const auto [_curr, script_key, aim_key] = what_key(key);
+    press_key(key);
+    const KeyUse use = s_keys[key];
+    const EGameActions _curr = use.action;
+    const int told_key = script_key(key, use);
     if (ui_takes_all_input())
     {
         if (_curr == kSCREENSHOT)
@@ -253,9 +268,9 @@ void CLevel::IR_OnKeyboardPress(int key)
     }
 
     /* avo: script callback */
-    if (!g_bDisableAllInput && !actionDisabled && g_actor && script_key)
+    if (!g_bDisableAllInput && !actionDisabled && g_actor && told_key)
     {
-        g_actor->callback(GameObject::eKeyPress)(script_key);
+        g_actor->callback(GameObject::eKeyPress)(told_key);
     }
 
     if (_curr == kPAUSE)
@@ -329,8 +344,8 @@ void CLevel::IR_OnKeyboardPress(int key)
     if (!bReady || !b_ui_exist)
         return;
 
-    // no window is open while the player aims, and the button's other action is not asked for
-    if (b_ui_exist && !aim_key && CurrentGameUI()->IR_UIOnKeyboardPress(key))
+    // no window is open in a context of the game, and the key's other action is not asked for
+    if (!use.own && CurrentGameUI()->IR_UIOnKeyboardPress(key))
         return;
 
     if (!psActorFlags.test(AF_NO_CLIP))
@@ -361,7 +376,7 @@ void CLevel::IR_OnKeyboardPress(int key)
     luabind::functor<bool> funct;
     if (GEnv.ScriptEngine->functor("level_input.on_key_press", funct))
     {
-        if (funct(script_key, _curr))
+        if (funct(told_key, _curr))
             return;
     }
 
@@ -549,11 +564,10 @@ void CLevel::IR_OnKeyboardPress(int key)
     if (g_dar_debug_menu && g_consoleBindCmds.execute(key))
         return;
 
-    if (CurrentEntity())
+    if (IInputReceiver* entity = input_entity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
-        if (IR)
-            IR->IR_OnKeyboardPress(_curr);
+        s_keys[key].given = true;
+        entity->IR_OnKeyboardPress(_curr);
     }
 
 #ifdef _DEBUG
@@ -569,40 +583,27 @@ void CLevel::IR_OnKeyboardPress(int key)
 
 void CLevel::IR_OnKeyboardRelease(int key)
 {
-    const auto [action, script_key, aim_key] = what_key(key);
-    if (action == kWEAPON_WHEEL && CurrentGameUI() && CurrentGameUI()->WeaponWheel())
+    const KeyUse use = use_of(key);
+    if (use.action == kWEAPON_WHEEL && CurrentGameUI() && CurrentGameUI()->WeaponWheel())
         CurrentGameUI()->WeaponWheel()->Release();
 
-    if (!bReady || g_bDisableAllInput || is_action_disabled(action))
-        return;
-
-    /* avo: script callback */
-    if (g_actor && script_key)
+    if (bReady && !g_bDisableAllInput && !is_action_disabled(use.action))
     {
-        g_actor->callback(GameObject::eKeyRelease)(script_key);
-    }
+        /* avo: script callback */
+        const int told_key = script_key(key, use);
+        if (g_actor && told_key)
+            g_actor->callback(GameObject::eKeyRelease)(told_key);
 
-    if (CurrentGameUI() && !aim_key && CurrentGameUI()->IR_UIOnKeyboardRelease(key))
-        return;
-
-    if (!psActorFlags.test(AF_NO_CLIP))
-    {
-        if (Device.Paused())
-            return;
+        if (CurrentGameUI() && !use.own)
+            CurrentGameUI()->IR_UIOnKeyboardRelease(key);
     }
-
-    if (CurrentEntity())
-    {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
-        if (IR)
-            IR->IR_OnKeyboardRelease(action);
-    }
+    let_go(key);
 }
 
 void CLevel::IR_OnKeyboardHold(int key)
 {
-    const auto [action, script_key, aim_key] = what_key(key);
-    if (g_bDisableAllInput || is_action_disabled(action))
+    const KeyUse use = use_of(key);
+    if (g_bDisableAllInput || is_action_disabled(use.action))
         return;
 
     if (ui_takes_all_input())
@@ -612,9 +613,10 @@ void CLevel::IR_OnKeyboardHold(int key)
     }
 
     /* avo: script callback */
-    if (g_actor && script_key)
+    const int told_key = script_key(key, use);
+    if (g_actor && told_key)
     {
-        g_actor->callback(GameObject::eKeyHold)(script_key);
+        g_actor->callback(GameObject::eKeyHold)(told_key);
     }
 
 #ifdef DEBUG
@@ -646,7 +648,7 @@ void CLevel::IR_OnKeyboardHold(int key)
 
 #endif // DEBUG
 
-    if (CurrentGameUI() && !aim_key && CurrentGameUI()->IR_UIOnKeyboardHold(key))
+    if (CurrentGameUI() && !use.own && CurrentGameUI()->IR_UIOnKeyboardHold(key))
         return;
 
     if (!psActorFlags.test(AF_NO_CLIP))
@@ -655,12 +657,8 @@ void CLevel::IR_OnKeyboardHold(int key)
             return;
     }
 
-    if (CurrentEntity())
-    {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
-        if (IR)
-            IR->IR_OnKeyboardHold(action);
-    }
+    if (IInputReceiver* entity = input_entity())
+        entity->IR_OnKeyboardHold(use.action);
 }
 
 void CLevel::IR_OnTextInput(pcstr text)
@@ -671,12 +669,8 @@ void CLevel::IR_OnTextInput(pcstr text)
     if (CurrentGameUI() && CurrentGameUI()->IR_UIOnTextInput(text))
         return;
 
-    if (CurrentEntity())
-    {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
-        if (IR)
-            IR->IR_OnTextInput(text);
-    }
+    if (IInputReceiver* entity = input_entity())
+        entity->IR_OnTextInput(text);
 }
 
 void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
@@ -684,13 +678,15 @@ void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
     if (g_bDisableAllInput)
         return;
 
-    if (key > XR_CONTROLLER_BUTTON_INVALID && key < XR_CONTROLLER_BUTTON_MAX)
+    if (is_gamepad_button(key))
     {
         IR_OnKeyboardPress(key);
         return;
     }
 
-    if (is_action_disabled(GetBindedAction(key)))
+    press_key(key);
+    const KeyUse use = s_keys[key];
+    if (is_action_disabled(use.action))
         return;
 
     if (ui_takes_all_input())
@@ -705,20 +701,19 @@ void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
         g_actor->callback(GameObject::eControllerPress)(key, state);
     }
 
-    if (CurrentGameUI() && CurrentGameUI()->IR_UIOnControllerPress(key, state))
+    if (CurrentGameUI() && !use.own && CurrentGameUI()->IR_UIOnControllerPress(key, state))
         return;
 
     if (CUIWeaponWheel* wheel = open_wheel())
     {
-        const EGameActions action = GetBindedAction(key);
-        if (action == kLOOK_AROUND)
+        if (use.action == kLOOK_AROUND)
         {
             wheel->Point(state);
             return;
         }
-        if (action != kMOVE_AROUND)
+        if (use.action != kMOVE_AROUND)
         {
-            action == kWPN_FIRE ? wheel->Release() : wheel->Cancel();
+            use.action == kWPN_FIRE ? wheel->Release() : wheel->Cancel();
             return;
         }
     }
@@ -729,11 +724,10 @@ void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
             return;
     }
 
-    if (CurrentEntity())
+    if (IInputReceiver* entity = input_entity())
     {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
-        if (IR)
-            IR->IR_OnControllerPress(GetBindedAction(key), state);
+        s_keys[key].given = true;
+        entity->IR_OnControllerPress(use.action, state);
     }
 }
 
@@ -752,39 +746,23 @@ void CLevel::IR_OnControllerLost()
 
 void CLevel::IR_OnControllerRelease(int key, const ControllerAxisState& state)
 {
-    if (g_bDisableAllInput)
-        return;
-
-    if (key > XR_CONTROLLER_BUTTON_INVALID && key < XR_CONTROLLER_BUTTON_MAX)
+    if (is_gamepad_button(key))
     {
         IR_OnKeyboardRelease(key);
         return;
     }
 
-    if (is_action_disabled(GetBindedAction(key)))
-        return;
-
-    /* avo: script callback */
-    if (g_actor)
+    const KeyUse use = use_of(key);
+    if (!g_bDisableAllInput && !is_action_disabled(use.action))
     {
-        g_actor->callback(GameObject::eControllerRelease)(key, state);
-    }
+        /* avo: script callback */
+        if (g_actor)
+            g_actor->callback(GameObject::eControllerRelease)(key, state);
 
-    if (CurrentGameUI() && CurrentGameUI()->IR_UIOnControllerRelease(key, state))
-        return;
-
-    if (!psActorFlags.test(AF_NO_CLIP))
-    {
-        if (Device.Paused())
-            return;
+        if (CurrentGameUI() && !use.own)
+            CurrentGameUI()->IR_UIOnControllerRelease(key, state);
     }
-
-    if (CurrentEntity())
-    {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
-        if (IR)
-            IR->IR_OnControllerRelease(GetBindedAction(key), state);
-    }
+    let_go(key);
 }
 
 void CLevel::IR_OnControllerHold(int key, const ControllerAxisState& state)
@@ -792,13 +770,14 @@ void CLevel::IR_OnControllerHold(int key, const ControllerAxisState& state)
     if (g_bDisableAllInput)
         return;
 
-    if (key > XR_CONTROLLER_BUTTON_INVALID && key < XR_CONTROLLER_BUTTON_MAX)
+    if (is_gamepad_button(key))
     {
         IR_OnKeyboardHold(key);
         return;
     }
 
-    if (is_action_disabled(GetBindedAction(key)))
+    const KeyUse use = use_of(key);
+    if (is_action_disabled(use.action))
         return;
 
     if (ui_takes_all_input())
@@ -813,21 +792,15 @@ void CLevel::IR_OnControllerHold(int key, const ControllerAxisState& state)
         g_actor->callback(GameObject::eControllerHold)(key, state);
     }
 
-    if (CurrentGameUI() && CurrentGameUI()->IR_UIOnControllerHold(key, state))
+    if (CurrentGameUI() && !use.own && CurrentGameUI()->IR_UIOnControllerHold(key, state))
         return;
 
     if (CUIWeaponWheel* wheel = open_wheel())
     {
-        const EGameActions action = GetBindedAction(key);
-        if (action == kLOOK_AROUND)
-        {
+        if (use.action == kLOOK_AROUND)
             wheel->Point(state);
+        if (use.action != kMOVE_AROUND)
             return;
-        }
-        if (action != kMOVE_AROUND)
-        {
-            return;
-        }
     }
 
     if (!psActorFlags.test(AF_NO_CLIP))
@@ -836,12 +809,8 @@ void CLevel::IR_OnControllerHold(int key, const ControllerAxisState& state)
             return;
     }
 
-    if (CurrentEntity())
-    {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
-        if (IR)
-            IR->IR_OnControllerHold(GetBindedAction(key), state);
-    }
+    if (IInputReceiver* entity = input_entity())
+        entity->IR_OnControllerHold(use.action, state);
 }
 
 void CLevel::IR_OnControllerAttitudeChange(Fvector change)
@@ -860,12 +829,8 @@ void CLevel::IR_OnControllerAttitudeChange(Fvector change)
             return;
     }
 
-    if (CurrentEntity())
-    {
-        IInputReceiver* IR = smart_cast<IInputReceiver*>(smart_cast<CGameObject*>(CurrentEntity()));
-        if (IR)
-            IR->IR_OnControllerAttitudeChange(change);
-    }
+    if (IInputReceiver* entity = input_entity())
+        entity->IR_OnControllerAttitudeChange(change);
 }
 
 void CLevel::IR_OnActivate()
@@ -876,9 +841,15 @@ void CLevel::IR_OnActivate()
     if (!pInput)
         return;
 
+    for (int i = 0; i < XR_CONTROLLER_AXIS_MAX; i++)
+    {
+        if (s_keys[i].down && !IR_GetKeyState(i))
+            let_go(i);
+    }
+
     for (int i = 0; i < CInput::COUNT_KB_BUTTONS; i++)
     {
-        if (IR_GetKeyState(i))
+        if (IR_GetKeyState(i) && !s_keys[i].given)
         {
             EGameActions action = GetBindedAction(i);
             switch (action)
@@ -907,4 +878,10 @@ void CLevel::IR_OnDeactivate()
 {
     if (CGameUI* ui = CurrentGameUI())
         ui->MarkForemost(false);
+
+    // The player's hands are elsewhere while the world goes on. In a pause a key may as well be down to its end.
+    if (Device.Paused())
+        return;
+    for (int i = 0; i < XR_CONTROLLER_AXIS_MAX; i++)
+        let_go(i);
 }

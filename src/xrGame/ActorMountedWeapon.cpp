@@ -28,6 +28,7 @@ bool CActor::use_HolderEx(CHolderCustom* object, bool bForce)
 
                 character_physics_support()->movement()->CreateCharacter();
                 m_holder = nullptr;
+                ForgetMovement();
             }
         }
         return true;
@@ -49,6 +50,7 @@ bool CActor::use_HolderEx(CHolderCustom* object, bool bForce)
                 character_physics_support()->movement()->DestroyCharacter();
 
                 m_holder = object;
+                EndMovement();
                 if (pCamBobbing)
                 {
                     Cameras().RemoveCamEffector(eCEBobbing);

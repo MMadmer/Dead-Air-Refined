@@ -8,6 +8,7 @@
 #include "actor_defs.h"
 #include "fire_disp_controller.h"
 #include "da_aim_assist.h"
+#include "player/PlayerCommand.h"
 #include "xrEngine/xr_input.h"
 #include "entity_alive.h"
 #include "game_news.h"
@@ -105,7 +106,7 @@ public:
     virtual CCharacterPhysicsSupport* character_physics_support() { return m_pPhysics_support; }
     virtual CCharacterPhysicsSupport* character_physics_support() const { return m_pPhysics_support; }
     virtual CPHDestroyable* ph_destroyable();
-    CHolderCustom* Holder() { return m_holder; }
+    CHolderCustom* Holder() const { return m_holder; }
 public:
     virtual void Load(LPCSTR section);
 
@@ -471,7 +472,7 @@ public:
     void SetBodyState(const u32 state) { mstate_real = state; }
 
     [[nodiscard]]
-    u32 GetWishfulBodyState() const { return mstate_wishful; }
+    u32 GetWishfulBodyState() const;
     void SetWishfulBodyState(const u32 state) { mstate_wishful = state; }
 
 protected:
@@ -564,8 +565,6 @@ public:
     // User input/output
     //////////////////////////////////////////////////////////////////////////
 public:
-    // A turn of the view, right and down.
-    void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
     virtual void IR_OnMouseMove(float x, float y);
     virtual void IR_OnMouseWheel(float x, float y);
 
@@ -574,7 +573,6 @@ public:
     virtual void IR_OnKeyboardHold(int dik);
 
     void IR_OnControllerPress(int dik, const ControllerAxisState& state) override;
-    void IR_OnControllerRelease(int dik, const ControllerAxisState& state) override;
     void IR_OnControllerHold(int dik, const ControllerAxisState& state) override;
 
     void IR_OnControllerAttitudeChange(Fvector change) override;
@@ -582,15 +580,31 @@ public:
     virtual float GetLookFactor();
 
 private:
-    void GamepadLook(const ControllerAxisState& stick);
-    void GamepadMove(const ControllerAxisState& stick);
+    // Whether the body takes the player's word for it now.
+    bool Heeds(EGameActions action);
+    void PressAction(EGameActions action, float depth);
+    void HoldAction(EGameActions action, float depth);
+    // A stick of the gamepad; false for any other action.
+    bool HoldStick(EGameActions action, const ControllerAxisState& stick);
+
+    // Every turn of the view comes here, in radians: the player's own, or the seat's.
+    void TurnView(float right, float down);
+    // The share of the full field of view in sight, which a turn is made smaller by.
+    float LookZoom();
+    // Nothing is asked for any more, whatever is still down.
+    void ForgetMovement();
+    // The body goes from its feet to a seat.
+    void EndMovement();
+    // Without a body, along the view; `way` is to the right, up and forward.
+    void Fly(const Fvector& way);
+
     float GamepadPace() const;
     void UpdateGamepad(float dt);
 
+    PlayerCommand m_command;
     CGamepadLook m_gamepad_look;
     CAimAssist m_aim_assist;
-    ControllerAxisState m_move_stick{};
-    float m_look_stick{};
+    float m_look_push{}, m_walk_push{}; // of the sticks in this frame, 0..1
     bool m_gamepad_low_crouch{};
 
     struct controller_feedback
@@ -783,8 +797,6 @@ public:
     void StartKick();
     void EndKick();
     [[nodiscard]] bool IsKickActive() const;
-
-    void NoClipFly(int cmd);
 
 public:
     virtual void on_weapon_shot_start(CWeapon* weapon);

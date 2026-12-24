@@ -4154,8 +4154,11 @@ A gamepad works in the whole game without a word from a module. What a module ma
 
 **Actions.** Every action has a key, an alternative and a button of the gamepad (`bind`, `bind_sec`, `bind_gpad <action>
 <button>`; Options -> Controls lists all three). A button may have another action in another context: `key_bindings_context`
-holds `ui`, `pda`, `talk` and `aim` (while the player aims; its actions are `kAIM_*`). Scripts get the plain action's
-keyboard key in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well.
+holds `ui`, `pda`, `talk`, `aim` (while the player aims; its actions are `kAIM_*`) and `vehicle` (while he drives;
+`kVEHICLE_THROTTLE`, `_BRAKE`, `_GEAR_UP`, `_GEAR_DOWN`, `_ENGINE`, `_CAMERA`). Scripts get the plain action's keyboard key
+in `on_key_press` when a button does the same thing, so what listens to keys hears a gamepad as well. A button is down for
+the action it was pressed for until it is released, whatever the player does meanwhile. In a vehicle the left stick
+steers, and the triggers are the pedals.
 `bind_to_dik(action, 2)` is the button bound to an action, `dik_to_bind(key, context)` the action of a button.
 
 **Windows.** The left stick and the touchpad move the cursor, the directional pad steps to the nearest thing that can be

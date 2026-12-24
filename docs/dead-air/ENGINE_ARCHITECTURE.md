@@ -124,6 +124,12 @@ Lua runs on the thread that owns it.
 - `ControlIntent` - what a player, an AI driver or a script wants of an object in this frame.
 - `ObjectHandle` - an object's id with the generation of that id, which is raised whenever an object leaves it.
 
+**The player's word** goes one way. `CInput` tells of the devices in the order they spoke, a turn of the mouse before the
+shot that followed it. `CLevel` finds the action of a key in the context of the moment (`ActionMap`: the whole game,
+aiming, driving) once, at the press; its holds and its release are of that action, and whoever was given the press is
+given the release. The actor keeps what is asked in a `PlayerCommand` until the next update of the body: on foot it is the
+bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no device.
+
 **One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
 object's class or a part of it. **What has to react to an end** keeps an `ObjectWatch` with whom to call: only the

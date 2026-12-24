@@ -219,8 +219,9 @@ void CActor::g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Ju
         vControlAccel.x += -1;
     if (mstate_wf & mcRStrafe)
         vControlAccel.x += 1;
-    if ((mstate_wf & mcAnyMove) && m_move_stick.magnitude > EPS && !m_fall_roll.active)
-        vControlAccel.set(m_move_stick.x, 0.f, -m_move_stick.y);
+    if (const ControllerAxisState& stick = m_command.Stick();
+        (mstate_wf & mcAnyMove) && stick.magnitude > EPS && !m_fall_roll.active)
+        vControlAccel.set(stick.x, 0.f, -stick.y);
 
     CPHMovementControl::EEnvironment curr_env = character_physics_support()->movement()->Environment();
     if (curr_env == CPHMovementControl::peOnGround || curr_env == CPHMovementControl::peAtWall)

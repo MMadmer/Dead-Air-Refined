@@ -345,6 +345,7 @@ void CActor::net_Relcase(IGameObject* O)
     {
         m_holder->detach_Actor();
         m_holder = nullptr;
+        ForgetMovement();
     }
     inherited::net_Relcase(O);
 
