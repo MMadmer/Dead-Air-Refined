@@ -46,7 +46,6 @@ public:
     // Where it has the bone about its parent: the way of the root of the model is the way of the body.
     virtual void LL_MotionPlace(MotionID id, float seconds, u16 bone, Fmatrix& place) = 0;
 
-    virtual IBlendDestroyCallback* GetBlendDestroyCallback() = 0;
     virtual void SetBlendDestroyCallback(IBlendDestroyCallback* cb) = 0;
 
     // Low level interface
@@ -89,8 +88,6 @@ public:
 
     virtual BlendRef PlayFX(pcstr N, float power_scale) = 0;
     virtual BlendRef PlayFX(MotionID M, float power_scale) = 0;
-
-    virtual BlendRef PlayFX_Safe(cpcstr N, float power_scale) = 0;
 
     virtual const CPartition& partitions() const = 0;
 

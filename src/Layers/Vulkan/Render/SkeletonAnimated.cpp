@@ -522,14 +522,6 @@ BlendRef CKinematicsAnimated::PlayFX(LPCSTR N, float power_scale)
     return PlayFX(motion_ID, power_scale);
 }
 
-BlendRef CKinematicsAnimated::PlayFX_Safe(cpcstr N, float power_scale)
-{
-    MotionID motion_ID = ID_FX_Safe(N);
-    if (motion_ID.valid())
-        return PlayFX(motion_ID, power_scale);
-    return {};
-}
-
 // u16 part,u8 channel, MotionID motion_ID, BOOL  bMixing, float blendAccrue, float blendFalloff, float Speed, BOOL
 // noloop, PlayCallback callback(), LPVOID CallbackParam)
 
@@ -1003,6 +995,5 @@ void CKinematicsAnimated::LL_MotionPlace(const MotionID id, const float seconds,
 }
 
 void CKinematicsAnimated::OnCalculateBones() { UpdateTracks(); }
-IBlendDestroyCallback* CKinematicsAnimated::GetBlendDestroyCallback() { return m_blend_destroy_callback; }
 void CKinematicsAnimated::SetBlendDestroyCallback(IBlendDestroyCallback* cb) { m_blend_destroy_callback = cb; }
 } // namespace xray::render

@@ -128,7 +128,6 @@ public:
     void LL_MotionPose(MotionID id, float seconds, std::span<Fmatrix> places, u16 partition = BI_NONE,
         std::span<const poses::Layer> over = {}) override;
     void LL_MotionPlace(MotionID id, float seconds, u16 bone, Fmatrix& place) override;
-    IBlendDestroyCallback* GetBlendDestroyCallback() override;
     void SetBlendDestroyCallback(IBlendDestroyCallback* cb) override;
     // Low level interface
     MotionID LL_MotionID(LPCSTR B) override;
@@ -164,8 +163,6 @@ public:
 
     BlendRef PlayFX(LPCSTR N, float power_scale) override;
     BlendRef PlayFX(MotionID M, float power_scale) override;
-
-    BlendRef PlayFX_Safe(cpcstr N, float power_scale) override;
 
     const CPartition& partitions() const override { return m_rig->parts; }
     // General "Visual" stuff
