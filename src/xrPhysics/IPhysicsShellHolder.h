@@ -56,11 +56,8 @@ public:
     virtual IPHCapture* PHCapture() = 0;
     virtual bool IsInventoryItem() = 0;
     virtual bool IsActor() = 0;
-    virtual bool IsStalker() = 0;
     virtual bool IsCollideWithBullets() = 0; //--#SM+#--
-    virtual bool IsCollideWithActorCamera() = 0; //--#SM+#--
     virtual void HideAllWeapons(bool v) = 0; //(SetWeaponHideState(INV_STATE_BLOCK_ALL,true))
-    virtual void MovementCollisionEnable(bool enable) = 0;
     virtual CPHSoundPlayer* ObjectPhSoundPlayer() = 0;
     virtual ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver() = 0;
     virtual void BonceDamagerCallback(float& damage_factor) = 0;

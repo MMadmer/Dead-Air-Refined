@@ -57,9 +57,6 @@ float4 da_decal_sample( DaDecal d, float2 shift )
 bool da_decal( v2p_decal I, out DaDecal d )
 {
 	d = (DaDecal)0;
-#ifdef USE_MSAA
-	return false;	// a multisampled depth has no copy
-#else
 	const int2 pixel = int2( I.hpos.xy );
 	const float depth = s_depth_copy.Load( int3( pixel, 0 ) ).x;
 	if ( da_first_person_depth( depth ) )
@@ -101,7 +98,6 @@ bool da_decal( v2p_decal I, out DaDecal d )
 	d.cover = da_decal_cover( t, I ) * strength;
 	d.mark = float4( lerp( t.rgb, I.x.www, ( 1.0f - strength ) * I.y.w ), t.a * lerp( 1.0f, strength, I.z.w ) );
 	return true;
-#endif
 }
 
 #endif // DA_DECAL_H

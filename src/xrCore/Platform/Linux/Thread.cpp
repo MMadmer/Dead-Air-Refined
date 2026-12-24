@@ -67,8 +67,8 @@ void set_thread_priority(const ThreadPriority priority)
     (void)setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), levels[static_cast<int>(priority)]);
 }
 
-// The scheduler judges a thread by its load, and nothing it takes holds one back.
-void keep_thread_fast() {}
+// The scheduler judges a thread by its load and its level, and takes no other word for it.
+void set_thread_pace(ThreadPace) {}
 
 u32 thread_id() noexcept
 {

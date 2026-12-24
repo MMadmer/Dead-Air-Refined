@@ -305,11 +305,6 @@ void CCustomMonster::UpdateCL()
     m_client_update_delta = (u32)std::min(Device.dwTimeGlobal - m_last_client_update_time, u32(100));
     m_last_client_update_time = Device.dwTimeGlobal;
 
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
-
     // Every live NPC - stalkers AND mutants alike (this is their common ancestor):
     //  * tramples the grass around its feet through the wind-motor system (near the camera
     //    only - the motor pool is 8 slots and the actor always keeps one);
@@ -343,11 +338,6 @@ void CCustomMonster::UpdateCL()
 
     inherited::UpdateCL();
 
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
-
     CScriptEntity::process_sound_callbacks();
 
     if (g_mt_config.test(mtSoundPlayer))
@@ -379,21 +369,11 @@ void CCustomMonster::UpdateCL()
     }
 
 #ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
-
-#ifdef DEBUG
     if (IsMyCamera())
         UpdateCamera();
 #endif // DEBUG
 
     update_animation_movement_controller();
-
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
 }
 
 void CCustomMonster::UpdatePositionAnimation(Fvector& position)
@@ -474,13 +454,19 @@ void CCustomMonster::UpdateCamera()
     if (g_Alive())
         update_range_fov(
             new_range, new_fov, memory().visual().current_state().m_max_view_distance * eye_range, eye_fov);
-    g_pGameLevel->Cameras().Update(eye_matrix.c, eye_matrix.k, eye_matrix.j, new_fov, .75f, new_range, 0);
+    CameraPose view;
+    view.place(eye_matrix);
+    view.fov = new_fov;
+    view.aspect = .75f;
+    view.far_plane = new_range;
+    g_pGameLevel->Cameras().update(view, this, ViewOf::Another, Rigid::Nothing);
 }
 
 void CCustomMonster::HitSignal(float /**perc**/, Fvector& /**vLocalDir**/, IGameObject* /**who**/) {}
 void CCustomMonster::Die(IGameObject* who)
 {
     inherited::Die(who);
+    movement().on_death();
     SetActorVisibility(ID(), 0.f);
 }
 
@@ -1023,7 +1009,7 @@ Fvector CCustomMonster::predict_position(const float& time_to_check) const
 }
 
 Fvector CCustomMonster::target_position() const { return (movement().target_position()); }
-void CCustomMonster::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CCustomMonster::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     bool already_initialized = animation_movement_controlled();
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);

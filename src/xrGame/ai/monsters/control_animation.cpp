@@ -21,8 +21,6 @@ void CControlAnimation::reinit()
     m_global_animation_end = false;
     m_legs_animation_end = false;
     m_torso_animation_end = false;
-
-    m_freeze = false;
 }
 
 void CControlAnimation::reset_data()
@@ -35,9 +33,6 @@ void CControlAnimation::reset_data()
 
 void CControlAnimation::update_frame()
 {
-    if (m_freeze)
-        return;
-
     // move to schedule update
     m_skeleton_animated->UpdateTracks();
 
@@ -206,78 +201,34 @@ void CControlAnimation::check_callbacks()
     }
 }
 
-void CControlAnimation::restart(SAnimationPart& part, PlayCallback callback)
+void CControlAnimation::restart(SAnimationPart& part, const float from, PlayCallback callback)
 {
-    VERIFY(part.get_motion().valid());
-    VERIFY(part.blend);
+    if (!part.get_motion().valid() || !part.actual)
+        return;
 
     CMotionDef* motion_def = m_skeleton_animated->LL_GetMotionDef(part.get_motion());
     u16 bone_or_part = motion_def ? motion_def->bone_or_part : u16(-1);
     if (bone_or_part == u16(-1))
         bone_or_part = m_skeleton_animated->LL_PartID("default");
 
-    // save
-    float time_saved = part.blend->timeCurrent;
-
-    // start
     part.blend = m_skeleton_animated->LL_PlayCycle(bone_or_part, part.get_motion(), TRUE, callback, this);
-
-    // restore
-    part.blend->timeCurrent = time_saved;
+    if (part.blend)
+        part.blend->timeCurrent = from;
 }
 
-void CControlAnimation::restart()
+CControlAnimation::Moments CControlAnimation::moments() const
+{
+    const auto of = [](const SAnimationPart& part) { return part.blend ? part.blend->timeCurrent : 0.f; };
+    return {of(m_data.global), of(m_data.legs), of(m_data.torso)};
+}
+
+void CControlAnimation::restart(const Moments& from)
 {
     m_skeleton_animated = smart_cast<IKinematicsAnimated*>(m_object->Visual());
 
-    if (m_data.global.blend)
-        restart(m_data.global, global_animation_end_callback);
-    if (m_data.legs.blend)
-        restart(m_data.legs, legs_animation_end_callback);
-    if (m_data.torso.blend)
-        restart(m_data.torso, torso_animation_end_callback);
-}
-void CControlAnimation::freeze()
-{
-    if (m_freeze)
-        return;
-    m_freeze = true;
-
-    if (m_data.global.blend)
-    {
-        m_saved_global_speed = m_data.global.blend->speed;
-        m_data.global.blend->speed = 0.f;
-    }
-    if (m_data.legs.blend)
-    {
-        m_saved_legs_speed = m_data.legs.blend->speed;
-        m_data.legs.blend->speed = 0.f;
-    }
-    if (m_data.torso.blend)
-    {
-        m_saved_torso_speed = m_data.torso.blend->speed;
-        m_data.torso.blend->speed = 0.f;
-    }
-}
-
-void CControlAnimation::unfreeze()
-{
-    if (!m_freeze)
-        return;
-    m_freeze = false;
-
-    if (m_data.global.blend)
-    {
-        m_data.global.blend->speed = m_saved_global_speed;
-    }
-    if (m_data.legs.blend)
-    {
-        m_data.legs.blend->speed = m_saved_legs_speed;
-    }
-    if (m_data.torso.blend)
-    {
-        m_data.torso.blend->speed = m_saved_torso_speed;
-    }
+    restart(m_data.global, from.global, global_animation_end_callback);
+    restart(m_data.legs, from.legs, legs_animation_end_callback);
+    restart(m_data.torso, from.torso, torso_animation_end_callback);
 }
 
 // get motion time, when just MotionID available
@@ -285,10 +236,5 @@ float CControlAnimation::motion_time(MotionID motion_id, IRenderVisual* visual)
 {
     IKinematicsAnimated* skeleton_animated = smart_cast<IKinematicsAnimated*>(visual);
     VERIFY(skeleton_animated);
-    CMotionDef* motion_def = skeleton_animated->LL_GetMotionDef(motion_id);
-    if (!motion_def)
-        return 0.f;
-    CMotion* motion = skeleton_animated->LL_GetRootMotion(motion_id);
-    VERIFY(motion);
-    return (motion->GetLength() / motion_def->Speed());
+    return skeleton_animated->get_animation_length(motion_id);
 }

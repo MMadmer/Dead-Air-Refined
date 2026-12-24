@@ -4,12 +4,22 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Animation"
     FILES
+    Animation/Blends.cpp
+    Animation/Blends.h
     Animation/Bone.cpp
     Animation/Bone.hpp
     Animation/BoneEditor.cpp
+    Animation/BoneSet.h
+    Animation/BoneTree.cpp
+    Animation/BoneTree.h
+    Animation/ClipSet.cpp
+    Animation/ClipSet.h
     Animation/Envelope.cpp
     Animation/Envelope.hpp
     Animation/interp.cpp
+    Animation/CarriedPose.cpp
+    Animation/CarriedPose.h
+    Animation/KeyLanes.h
     Animation/Motion.cpp
     Animation/Motion.hpp
     Animation/AnimationBlendSettings.hpp
@@ -18,6 +28,8 @@ target_sources_grouped(
     Animation/Limbs.h
     Animation/LoopSeam.cpp
     Animation/LoopSeam.h
+    Animation/MotionMix.cpp
+    Animation/MotionMix.h
     Animation/PoseLayers.cpp
     Animation/PoseLayers.h
     Animation/PosePhase.cpp
@@ -242,6 +254,8 @@ target_sources_grouped(
     Platform/File.h
     Platform/Library.h
     Platform/Memory.h
+    Platform/Program.h
+    Platform/Shortcuts.h
     Platform/System.h
     Platform/Thread.h
 )
@@ -255,6 +269,16 @@ if (WIN32)
         Platform/Windows/Headers.h
         Platform/Windows/Library.cpp
         Platform/Windows/Memory.cpp
+        Platform/Windows/ProcessMemory.h
+        Platform/Windows/Program.cpp
+        Platform/Windows/Report/Block.h
+        Platform/Windows/Report/Dump.cpp
+        Platform/Windows/Report/Manifest.cpp
+        Platform/Windows/Report/Report.h
+        Platform/Windows/Report/Reporter.cpp
+        Platform/Windows/Report/Text.cpp
+        Platform/Windows/Report/Threads.cpp
+        Platform/Windows/Shortcuts.cpp
         Platform/Windows/StackTrace.cpp
         Platform/Windows/System.cpp
         Platform/Windows/Thread.cpp
@@ -269,6 +293,8 @@ else()
         Platform/Linux/Memory.cpp
         Platform/Linux/Names.cpp
         Platform/Linux/Names.h
+        Platform/Linux/Program.cpp
+        Platform/Linux/Shortcuts.cpp
         Platform/Linux/StackTrace.cpp
         Platform/Linux/System.cpp
         Platform/Linux/Thread.cpp
@@ -337,6 +363,7 @@ target_sources_grouped(
     _plane2.h
     _quaternion.h
     _random.h
+    AnyButLast.h
     _rect.h
     _sphere.cpp
     _sphere.h
@@ -401,6 +428,8 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Memory"
     FILES
+    Memory/Scratch.cpp
+    Memory/Scratch.h
     Memory/xalloc.h
     xrMemory.cpp
     xrMemory.h

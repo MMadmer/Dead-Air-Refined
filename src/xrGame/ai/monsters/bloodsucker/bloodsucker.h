@@ -63,8 +63,6 @@ public:
     // Vampire
     //--------------------------------------------------------------------
 public:
-    u32 m_vampire_min_delay;
-    static u32 m_time_last_vampire;
     SAnimationTripleData anim_triple_vampire;
 
     SPPInfo pp_vampire_effector;
@@ -73,12 +71,8 @@ public:
     bool WantVampire();
     void SatisfyVampire();
 
-    u32 get_last_critical_hit_tick() { return m_last_critical_hit_tick; }
-    void clear_last_critical_hit_tick() { m_last_critical_hit_tick = 0; }
 private:
-    TTime m_last_critical_hit_tick;
     float m_critical_hit_chance; // 0..1
-    float m_critical_hit_camera_effector_angle;
 
     float m_vampire_want_value;
     float m_vampire_want_speed; // load from ltx
@@ -97,7 +91,6 @@ private:
     //--------------------------------------------------------------------
 public:
     CBloodsuckerAlien m_alien_control;
-    u32 m_time_lunge;
 
     void set_alien_control(bool val);
 
@@ -115,8 +108,6 @@ public:
 
     void predator_start();
     void predator_stop();
-    void predator_freeze();
-    void predator_unfreeze();
     void set_vis();
     void set_invis();
     void jump(const Fvector& position, float factor) override;
@@ -189,15 +180,10 @@ private:
     visibility_t m_force_visibility_state;
     TTime m_visibility_state_last_changed_time;
 
-    TTime m_runaway_invisible_time;
-
 public:
     float get_full_visibility_radius();
     float get_partial_visibility_radius();
-    float get_no_visibility_radius();
     TTime get_visibility_state_change_min_delay();
-    void start_runaway_invisible() { m_runaway_invisible_time = Device.dwTimeGlobal; }
-    void clear_runaway_invisible() { m_runaway_invisible_time = 0; }
     bool can_be_seen() const override { return get_visibility_state() == full_visibility; }
     visibility_t get_visibility_state() const;
     void set_visibility_state(visibility_t new_state);

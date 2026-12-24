@@ -158,6 +158,7 @@ meanwhile a save asks the state itself, afterwards the record waits for the obje
 | `c` | Component | Version | Bytes |
 | ---: | --- | ---: | --- |
 | 1 | Vehicle | 1 | `f32` fuel, litres in the tank. Without a record the tank is full. |
+| 2 | Shown bones | 1 | 3 x `u64`: which of the bones 64-255 the model shows; the first 64 are in the base game's record. Only an object whose skeleton is longer than 64 bones has one; without it such a bone is shown as its nearest parent among the first 64 is. |
 
 ## What a module brings
 
@@ -324,7 +325,7 @@ objects in one save fit one chunk: 65,535 records and 16 MiB; over that the save
 the previous group stays.
 
 What stands in for the base game in the proof (`tools\qa\saves\Run-ModuleSavesQa.ps1`,
-`TEST_MATRIX.md`): the base 0.98b is not on this machine, so its reading of a `.scop` is
+the check `module_saves`): the base 0.98b is not on this machine, so its reading of a `.scop` is
 `scop_records.py` (the records as the base reader takes them) and Refined with `-no_xms`,
 and its saving of a world is that world saved by Refined with `-no_xms` and the `.scop`
 copied under another name without its `.scov`.
@@ -391,20 +392,21 @@ save made by a stranger is trusted no further than the original game trusts one.
 ## Capture and commit
 
 A save is one moment of the world. It is taken at the start of a frame, whole, and no frame passes between two of its
-parts. The online objects bring their server objects up to date: with their states (`CLevel::StatesToServer`: places,
-health, the rounds of a box), which go once a second otherwise, with what the creatures said in their last run, and with
-what a save keeps of them (`CLevel::ClientSave`). An entity whose object is still to be made is written as it is. Then
-the scripts answer for `.scoc`, the objects of the simulation and its registries are written, and the extension's records
-are collected. What asks for a save out of the middle of a frame (the console, a script) gets it at the start of the next
-one.
+parts. The online objects bring their server objects up to date: with what the creatures said in their last run and the
+states of all objects (`CLevel::StatesToServer`: places, health, the rounds of a box), which go once a second otherwise,
+and with what a save keeps of them (`CLevel::ClientSave`). An entity whose object is still to be made is written as it
+is. Then the scripts answer for `.scoc`, the objects of the simulation and its registries are written, and the
+extension's records are collected. What asks for a save out of the middle of a frame (the console, a script) gets it at
+the start of the next one.
 
 - **The objects** (`ALifeObjectSnapshot`) are written by all threads at once, each object by its own C++ class, while
   the Lua machine rests. An object whose `STATE_Write` or `can_save` a script really overrides, and one that is a
   module's or carries a module's data, follows on the game thread in the order of the save. A Lua override that only
   forwards to the C++ class is none (`ScriptMethod`, `LUA_RUNTIME.md`). `.scop` holds the bytes that one thread writing
   one object after another makes. The suites of `GrizzlyTests` hold all of it: `world_records` the bytes of the objects
-  to the released engine's, `saved_objects` the records and components of `.scov`, `save_script` the storage of the
-  scripts, `script_method` what is called an override.
+  to the released engine's and the world read at once to the one read object by object, `saved_objects` the records and
+  components of `.scov`, `lua` the storage of the scripts,
+  `script_method` what is called an override.
 - **What is copied by the writer**: the order of the objects' records, the loaded save's unknown chunks (an immutable
   shared list) and the edits of a voxel terrain (an immutable field) are taken by reference and turned into bytes on the
   background writer, with the compression, the container's merge, the checksums, the files and the commit.
@@ -469,6 +471,22 @@ directly with the native and Lua readers for that lifetime, so `.scoc`,
 `.scoc.bak`, and `.scov` cannot drift away from the verified group. Existing
 public vector-based helpers remain available and copy the source before
 releasing the same lease.
+
+The world is made again on the game thread, behind the loading screen, and the log tells what each stage took ("The world
+is loaded in"). The scripts take their `.scoc`, then come the spawn file's points with the game graph, the objects, their
+registration, the registries and `on_register`, each in the order of the records.
+
+- **The entities of the objects and of the spawn points** (`ServerEntityLoading`) are made first, all of them, in the
+  order of the records: a class of the scripts runs its `__init`, which sees no object of the save yet. What the game
+  makes of a section is found out once. Then the records that nothing but a C++ class reads are read by all threads at
+  once, while the Lua machine rests. An entity whose `STATE_Read` a script really overrides, and one who trades (his
+  character may be drawn by chance), is read on the game thread in its turn: the registry holds the objects before it,
+  whole, and none of those after it.
+- **A record its class reads past the end of** was written by another class. An object whose update alone does not fit
+  is made from its spawn data; one whose spawn data does not fit, and one of a section the game does not know, is left
+  out with what it held. The log names each.
+- **The spawn points are made again on every load**, a quickload among them: the entities of the scripts' classes end
+  with the Lua machine, which starts anew, and the modules and the mode of the save change points and links in place.
 
 Engine-managed transaction targets and backups are made writable when an
 existing save group carries the Windows read-only attribute. A level transition

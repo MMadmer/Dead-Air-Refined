@@ -1,15 +1,9 @@
 #pragma once
 
 #include "SoundFrame.h"
+#include "SoundPath.h"
 #include "SoundRender.h"
 #include "SoundSelection.h"
-
-// The triangle that muffled a sound last: the first to be asked the next time.
-struct SoundOccluder
-{
-    Fvector verts[3]{};
-    u32 ground{}; // CDB::MODEL::terrain_serial() the triangle is of
-};
 
 // One playing of a sound: how far it is in the sound, how loud the listener would hear it and when the world does,
 // whether it has a voice at the moment or not. It is changed from anywhere in the frame and told to the mixer by the
@@ -24,11 +18,13 @@ public:
 
     CSound_params p_source{};
     float priority_scale{ 1.f };
-    float smooth_volume{ 1.f };
-    float occluder_volume{ 1.f };
+    float smooth_volume{ 1.f }; // at the source
     float fade_volume{ 1.f };
     bool b2D{};
     bool bIgnoringTimeFactor{};
+    bool open_air{}; // sounds all over the open air, not at one place in it
+    bool to_a_point{}; // whatever its channels
+    float pitch_shift{ 1.f }; // of what comes nearer or goes away
 
     u32 place{ NO_PLACE }; // of its voice among the voices, which the core gives and takes
     SoundVoiceState voice;
@@ -49,53 +45,94 @@ private:
     bool m_restart{};  // the voice plays what is no longer to be heard
     bool m_missed{};   // had no voice when it mattered
     bool m_unheard{};  // lost its voice for being too quiet
+    bool m_moving{};   // this update has taken it on
     int m_paused{};
     u32 m_number{};
+    float m_dt{}; // seconds of this update
     float m_delay{};
     float m_to_event{};
-    float m_to_ray{};
-    float m_let_through{ 1.f }; // by the walls, as the last ray found it
+    float m_to_fade{}; // of a sound told to stop: until the listener hears of it
+    float m_since_look{};
+    float m_size{ -1.f }; // below zero while nobody has told it
+    float m_distance{};   // to the listener
+    float m_away{};       // metres a second it goes away from him
+    SoundPath m_path;
+    u8 m_bus{};
+    const SoundPlace* m_on_body{}; // of the player's own, while it is flat
+    const IGameObject* m_whose{};  // whoever it plays or played for: a name, nothing more
+    float m_detuned{ 1.f };        // this playing against the recording
+    bool m_was_heard{};
     float m_voiced{}; // for how long it has had its voice, in seconds
     float m_stood{};  // of what the voice has told, already taken off
     double m_place{}; // in the sound, in seconds of the sound itself; below zero it is still to begin
     double m_length{};
     double m_played{}; // seconds since the start, whatever the speed
     double m_seek{ -1. }; // where it is to go on from, none below zero
+    double m_from{};      // where it begins,
+    double m_until{};     // and ends, when that is before its own end
+    bool m_cut{};         // it has come there
     SoundChain m_chain;
-    SoundOccluder m_occluder;
 
-    [[nodiscard]] float slider() const;
-    [[nodiscard]] float attenuation() const;
-    [[nodiscard]] float occlusion(float dt);
+    [[nodiscard]] float slider() const; // what the player's volumes and the table make of its bus
+    [[nodiscard]] float size() const;
+    // What the distance leaves of it, and what of that its way does.
+    [[nodiscard]] float carried() const;
+    [[nodiscard]] SoundBands lost_on_the_way() const;
+    [[nodiscard]] float loudness() const;
+    [[nodiscard]] Fvector way() const; // from the listener to it
+    // Seconds it is on its way to the listener.
+    [[nodiscard]] float travel(const SoundAir& air) const;
     [[nodiscard]] float time_factor() const { return bIgnoringTimeFactor ? 1.f : psSoundTimeFactor; }
-    [[nodiscard]] double speed() const { return std::clamp(p_source.freq, EPS_L, 100.f); }
+    [[nodiscard]] double speed() const { return std::clamp(p_source.freq * m_detuned * pitch_shift, EPS_L, 100.f); }
     [[nodiscard]] bool short_one() const;
-    void begin();
+    [[nodiscard]] bool arrives() const;
+    [[nodiscard]] bool beyond() const;
+    [[nodiscard]] bool muffled() const;
+    void vary();
+    void begin(const SoundAir& air);
+    void move(float dt, const SoundAir& air);
     [[nodiscard]] bool advance(float dt);
     [[nodiscard]] bool listen(float dt);
     void propagate();
+    [[nodiscard]] bool heard_by_the_world() const;
     void release_owner();
 
 public:
-    explicit CSoundRender_Emitter(CSoundRender_Scene* scene, u32 number) : scene(scene), m_number(number) {}
+    explicit CSoundRender_Emitter(CSoundRender_Scene* scene, u32 number)
+        : scene(scene), m_number(number), m_path(number) {}
 
     [[nodiscard]] CSoundRender_Source* source() const { return (CSoundRender_Source*)owner_data->handle; }
     [[nodiscard]] const SoundChain& chain() const { return m_chain; }
     [[nodiscard]] bool isPlaying() const { return m_state != stStopped; }
     [[nodiscard]] bool has_voice() const { return place != NO_PLACE; }
-    // The room is heard on what sounds in the world, a weapon in the player's hands among it; music and the interface
-    // are in no room.
-    [[nodiscard]] bool in_room() const { return !b2D || (owner_data->g_object && owner_data->s_type != st_Music); }
+    [[nodiscard]] u8 bus() const { return m_bus; }
+    // As loud as it is on its bus.
+    [[nodiscard]] float heard_volume() const { return smooth_volume * slider(); }
+    // Two that play for the same one, one after the other: a radio and its next track.
+    [[nodiscard]] bool goes_on_from(const CSoundRender_Emitter& other) const
+    {
+        return m_bus == other.m_bus && m_whose == other.m_whose && b2D == other.b2D && (m_whose || b2D);
+    }
+    [[nodiscard]] bool was_heard() const { return m_was_heard; }
     // It came to its end by itself: the voice still has the last of it to play.
     [[nodiscard]] bool ended() const { return !isPlaying() && m_place >= m_length; }
+    // Seconds for which the listener still hears what has been stopped.
+    [[nodiscard]] float lag(const SoundAir& air) const;
 
     void start(const ref_sound& owner, u32 flags, float delay);
+    // Before its first update.
+    void set_part(const SoundPart& part);
     void attach(CSoundRender_Source* tail);
     void rewind();
     void pause(bool paused, int id);
 
-    // Once a frame, with what its voice has told of how long it stood.
-    void update(float real_dt, float stood);
+    // Once a frame: it moves on, with what its voice has told of how long it stood,
+    void update(float real_dt, float stood, const SoundAir& air);
+    // then those that are late look for their ways to the listener, side by side,
+    [[nodiscard]] float lateness() const; // against how often they are to: 1 is due, nothing for who needs none
+    void look(u32 tries);
+    // and what of it he hears is known.
+    void hear();
     // Loud enough to be heard, and worth it.
     [[nodiscard]] bool wants_voice() const { return m_audible && !m_missed; }
     [[nodiscard]] SoundSelection::Claim claim();
@@ -103,8 +140,9 @@ public:
     void miss() { m_missed = m_missed || (short_one() && !m_paused); }
     // The voice begins, or begins anew, as playing `id`.
     [[nodiscard]] bool voice_begins() const { return !has_voice() || m_restart; }
-    void begin_voice(u32 id, double now);
-    void tell_voice();
+    void begin_voice(u32 id, double now, float fade_in);
+    void tell_voice(SoundRooms& rooms, const SoundAir& air);
+    void tell_held() { voice.held = m_paused; }
 
     bool is_2D() override { return b2D; }
     void switch_to_2D() override;
@@ -114,6 +152,12 @@ public:
     void set_range(float min, float max) override;
     void set_volume(float vol) override;
     void set_priority(float p) override { priority_scale = p; }
+    void set_size(float radius) override { m_size = _valid(radius) ? std::max(radius, 0.f) : -1.f; }
+    void set_ai_hearing(float metres, float volume) override
+    {
+        p_source.max_ai_distance = _valid(metres) ? std::max(metres, 0.f) : 0.f;
+        p_source.ai_volume = _valid(volume) ? std::max(volume, 0.f) : 0.f;
+    }
     void set_time(float t) override;
     void stop(bool isDeffered) override;
     void set_ignore_time_factor(bool ignore) override { bIgnoringTimeFactor = ignore; }

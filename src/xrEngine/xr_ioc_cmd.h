@@ -67,6 +67,7 @@ public:
     pcstr Name() { return cName; }
     void InvalidSyntax();
     virtual void Execute(pcstr args) = 0;
+    // Asked at any time, in the main menu too: a text is always written, an empty one where there is no value.
     virtual void GetStatus(TStatus& S) { S[0] = 0; }
     virtual void Info(TInfo& I) { xr_strcpy(I, "(no arguments)"); }
     virtual void Save(IWriter* F)
@@ -83,6 +84,16 @@ public:
     void add_LRU_to_tips(vecTips& tips);
 
 }; // class IConsole_Command
+
+// A command of older configurations that has nothing left to set: it is taken and changes nothing.
+class CCC_Retired final : public IConsole_Command
+{
+public:
+    CCC_Retired(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override {}
+    void Info(TInfo& I) override { xr_strcpy(I, "has no effect"); }
+    void Save(IWriter*) override {}
+};
 
 class CCC_Mask : public IConsole_Command
 {
@@ -238,6 +249,34 @@ public:
             tok++;
         }
     }
+};
+
+// A choice of older configurations that has one value left: every word it knew is taken and changes nothing, a menu's
+// list offers the one that stands.
+class CCC_RetiredToken final : public CCC_Token
+{
+    const xr_token* m_known;
+    xr_token m_choice[2]{};
+    u32 m_value;
+
+public:
+    CCC_RetiredToken(pcstr name, const xr_token* known, u32 value) : CCC_Token(name, &m_value, m_choice), m_known(known), m_value(value)
+    {
+        while (u32(known->id) != value)
+            ++known;
+        m_choice[0] = *known;
+    }
+    void Execute(pcstr args) override
+    {
+        for (const xr_token* token = m_known; token->name; ++token)
+        {
+            if (!xr_stricmp(token->name, args))
+                return;
+        }
+        InvalidSyntax();
+    }
+    void Info(TInfo& I) override { xr_strcpy(I, "has no effect"); }
+    void Save(IWriter*) override {}
 };
 
 class CCC_Float : public IConsole_Command

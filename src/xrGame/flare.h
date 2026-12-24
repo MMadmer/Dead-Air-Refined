@@ -3,6 +3,7 @@
 class CParticlesObject;
 
 #include "hud_item_object.h"
+#include "light_fixture.h"
 
 class CFlare : public CHudItemObject
 {
@@ -17,12 +18,13 @@ private:
         eFlareDropping
     };
 
-    ref_light light_render;
+    LightFixture m_light;
     CParticlesObject* m_pFlareParticles;
     float m_work_time_sec;
     void SwitchOn();
     void SwitchOff();
     void FirePoint(Fvector&);
+    Fmatrix LightPlace();
     void ParticlesMatrix(Fmatrix&);
 
 public:

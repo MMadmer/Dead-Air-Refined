@@ -249,9 +249,8 @@ void CPHDestroyable::Load(CInifile* ini, LPCSTR section)
                 m_destroyed_obj_visual_names.push_back(I.first);
         }
     }
-    // The models are read with the thing itself, not in the moment it breaks.
     for (const shared_str& model : m_destroyed_obj_visual_names)
-        debris::takes_part(model);
+        debris::announce_part(model);
 }
 void CPHDestroyable::Load(LPCSTR section)
 {

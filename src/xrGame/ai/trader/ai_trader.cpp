@@ -8,7 +8,6 @@
 
 #include "pch_script.h"
 #include "ai_trader.h"
-#include "trade.h"
 #include "script_entity_action.h"
 #include "script_game_object.h"
 #include "Inventory.h"
@@ -50,8 +49,6 @@ void CAI_Trader::reinit()
     CInventoryOwner::reinit();
     sound().reinit();
     animation().reinit();
-
-    m_busy_now = false;
 }
 
 void CAI_Trader::reload(LPCSTR section)
@@ -233,18 +230,6 @@ void CAI_Trader::UpdateCL()
 }
 
 bool CAI_Trader::UsedAI_Locations() { return (TRUE); }
-void CAI_Trader::OnStartTrade()
-{
-    m_busy_now = true;
-    callback(GameObject::eTradeStart)();
-}
-
-void CAI_Trader::OnStopTrade()
-{
-    m_busy_now = false;
-    callback(GameObject::eTradeStop)();
-}
-
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 bool CAI_Trader::can_attach(const CInventoryItem* inventory_item) const { return false; }
@@ -264,15 +249,6 @@ void CAI_Trader::load(IReader& input_packet)
 {
     inherited::load(input_packet);
     CInventoryOwner::load(input_packet);
-}
-
-//проверяет список артефактов в заказах
-u32 CAI_Trader::ArtefactPrice(CArtefact* pArtefact) { return pArtefact->Cost(); }
-//продажа артефакта, с последуещим изменением списка заказов (true - если артефакт был в списке)
-bool CAI_Trader::BuyArtefact(CArtefact* pArtefact)
-{
-    VERIFY(pArtefact);
-    return false;
 }
 
 ALife::ERelationType CAI_Trader::tfGetRelationType(const CEntityAlive* tpEntityAlive) const

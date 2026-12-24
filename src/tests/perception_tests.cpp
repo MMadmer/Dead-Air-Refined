@@ -6,6 +6,7 @@
 #include "xrEngine/stdafx.h"
 
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Threading/TaskManager.hpp"
 #include "xrGame/ai/perception/sight.h"
 
 #include "check.h"
@@ -215,4 +216,120 @@ TEST(perception, a_large_bone_is_looked_at_more)
 
     RandomStream first = random_of(12, 7), again = random_of(12, 7);
     CHECK(first.randI(30000) == again.randI(30000), "the same eye and turn, the same throw");
+}
+
+// Uneven ground, houses, and crowns that let half of the light through; eyes and bodies a man's height above the ground.
+TEST(perception_bench, rays)
+{
+    constexpr u32 side = 400;
+    constexpr float cell = 1.f, half = side * cell * .5f;
+    constexpr u32 eyes = 100, bodies = 200;
+    tests::Random random{11};
+    std::vector<Fvector> verts;
+    std::vector<CDB::TRI> tris;
+    const auto add = [&](u32 a, u32 b, u32 c, u32 material) {
+        CDB::TRI tri{};
+        tri.verts[0] = a;
+        tri.verts[1] = b;
+        tri.verts[2] = c;
+        tri.material = u16(material);
+        tris.push_back(tri);
+    };
+    const auto height = [](float x, float z) { return 2.f * _sin(x * .05f) * _cos(z * .04f); };
+
+    for (u32 z = 0; z <= side; ++z)
+        for (u32 x = 0; x <= side; ++x)
+        {
+            const float at_x = x * cell - half, at_z = z * cell - half;
+            verts.push_back({at_x, height(at_x, at_z), at_z});
+        }
+    for (u32 z = 0; z < side; ++z)
+        for (u32 x = 0; x < side; ++x)
+        {
+            const u32 corner = z * (side + 1) + x;
+            add(corner, corner + side + 1, corner + side + 2, brick);
+            add(corner, corner + side + 2, corner + 1, brick);
+        }
+    for (u32 house = 0; house < 60; ++house)
+    {
+        const float x = random(-half, half), z = random(-half, half), width = random(4.f, 12.f), depth = random(4.f, 12.f);
+        const u32 first = u32(verts.size());
+        for (const float y : {height(x, z) - 3.f, height(x, z) + 6.f})
+            verts.insert(verts.end(), {{x, y, z}, {x + width, y, z}, {x + width, y, z + depth}, {x, y, z + depth}});
+        for (u32 wall = 0; wall < 4; ++wall)
+        {
+            const u32 next = (wall + 1) % 4;
+            add(first + wall, first + next, first + next + 4, brick);
+            add(first + wall, first + next + 4, first + wall + 4, brick);
+        }
+    }
+    for (u32 leaf = 0; leaf < 150000; ++leaf)
+    {
+        const float x = random(-half, half), z = random(-half, half);
+        const Fvector middle{x, height(x, z) + random(1.f, 8.f), z};
+        for (u32 corner = 0; corner < 3; ++corner)
+            verts.push_back(Fvector().add(middle, Fvector{random(-.4f, .4f), random(-.4f, .4f), random(-.4f, .4f)}));
+        add(u32(verts.size()) - 3, u32(verts.size()) - 2, u32(verts.size()) - 1, leaves);
+    }
+    CDB::MODEL model;
+    model.build(verts.data(), u32(verts.size()), tris.data(), u32(tris.size()));
+
+    const auto places = [&](u32 count) {
+        std::vector<Fvector> found;
+        while (found.size() < count)
+        {
+            const float x = random(-75.f, 75.f), z = random(-75.f, 75.f);
+            found.push_back({x, height(x, z) + 1.6f, z});
+        }
+        return found;
+    };
+    const std::vector<Fvector> from = places(eyes), to = places(bodies);
+
+    std::vector<Eye::Wall> walls;
+    std::vector<u32> seen(eyes);
+    const auto look = [&](size_t eye) {
+        u32 sights = 0;
+        for (u32 body = 0; body < bodies; ++body)
+        {
+            Fvector dir;
+            dir.sub(to[body], from[eye]);
+            const float range = dir.magnitude();
+            const Watcher::Rays rays{.05f, CDB::OPT_CULL};
+            Eye::Wall& wall = walls[eye * bodies + body];
+            sights += through_level(model, from[eye], dir.div(range), range, rays, &test_through, wall) > 0.f;
+        }
+        seen[eye] = sights;
+    };
+    const auto time = [&](const char* name, bool remembered, auto&& pass) {
+        double best = 1e9;
+        walls.assign(eyes * bodies, {});
+        for (u32 turn = 0; turn < 7; ++turn)
+        {
+            if (!remembered)
+                walls.assign(eyes * bodies, {});
+            const tests::Stopwatch watch;
+            pass();
+            best = std::min(best, watch.ms());
+        }
+        printf("    %-32s %6.2f us a ray, %7.2f ms for all\n", name, best * 1e3 / (eyes * bodies), best);
+    };
+    const auto alone = [&] {
+        for (u32 eye = 0; eye < eyes; ++eye)
+            look(eye);
+    };
+    const auto together = [&] { TaskScheduler->ForEachIndex("eyes", eyes, look); };
+
+    time("one thread, no wall known", false, alone);
+    const std::vector<u32> expected = seen;
+    time("one thread, the walls remembered", true, alone);
+    CHECK(seen == expected, "a remembered wall changes no answer");
+    time("all threads, no wall known", false, together);
+    CHECK(seen == expected, "nor do the threads");
+    time("all threads, walls remembered", true, together);
+    CHECK(seen == expected);
+
+    u32 sights = 0;
+    for (const u32 count : seen)
+        sights += count;
+    printf("    %u triangles, %u eyes, %u bodies, %u sights\n", u32(tris.size()), eyes, bodies, sights);
 }

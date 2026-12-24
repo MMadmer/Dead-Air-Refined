@@ -17,7 +17,7 @@ class CIKLimbsController;
 class interactive_motion;
 class interactive_animation;
 class physics_shell_animated;
-class CODEGeom;
+class IPhysicsGeometry;
 class CPhysicsElement;
 class activating_character_delay;
 
@@ -79,7 +79,7 @@ private:
     interactive_animation* m_interactive_animation{};
     physics_shell_animated* m_physics_shell_animated{};
     activating_character_delay* m_collision_activating_delay{};
-    xr_vector<CODEGeom*> m_weapon_geoms;
+    xr_vector<IPhysicsGeometry*> m_weapon_geometry;
     // The bones between the weapon and the body that carries it do not move.
     struct weapon_bone_fix
     {
@@ -141,7 +141,7 @@ public:
     void PHGetLinearVell(Fvector& velocity);
     ICollisionHitCallback* get_collision_hit_callback();
     void set_collision_hit_callback(ICollisionHitCallback* cc);
-    void run_interactive(CBlend* B);
+    void run_interactive(const BlendRef& B);
     void update_interactive_anims();
     IC physics_shell_animated* animation_collision() { return m_physics_shell_animated; }
     IC const physics_shell_animated* animation_collision() const { return m_physics_shell_animated; }

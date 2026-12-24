@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "poltergeist.h"
+#include "carried_sounds.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Level.h"
 #include "material_manager.h"
@@ -33,12 +34,10 @@ void CPolterSpecialAbility::load(LPCSTR section)
 
 void CPolterSpecialAbility::update_schedule()
 {
-    if (m_object->g_Alive())
+    if (m_object->g_Alive() && !m_sound_base._feedback())
     {
-        if (!m_sound_base._feedback())
-            m_sound_base.play_at_pos(m_object, m_object->Position());
-        else
-            m_sound_base.set_position(m_object->Position());
+        m_sound_base.play_at_pos(m_object, m_object->Position());
+        carry_sound(m_sound_base, *m_object);
     }
 }
 
@@ -158,7 +157,7 @@ void CPoltergeist::StrangeSounds(const Fvector& position)
                 if (!mtl_pair->CollideSounds.empty())
                 {
                     VERIFY2(!mtl_pair->CollideSounds.empty(), mtl_pair->dbg_Name());
-                    ref_sound& randSound = mtl_pair->CollideSounds[Random.randI(mtl_pair->CollideSounds.size())];
+                    ref_sound& randSound = mtl_pair->next_collide_sound();
                     m_strange_sound.clone(randSound, st_Effect, sg_SourceType);
                     Fvector pos;
                     pos.mad(position, dir, ((l_rq.range - 0.1f > 0) ? l_rq.range - 0.1f : l_rq.range));

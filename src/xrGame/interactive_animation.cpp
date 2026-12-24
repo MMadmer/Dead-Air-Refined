@@ -3,7 +3,6 @@
 #include "interactive_animation.h"
 
 #include "xrPhysics/PhysicsShell.h"
-#include "xrPhysics/ExtendedGeom.h"
 #include "xrPhysics/MathUtils.h"
 
 #include "Include/xrRender/KinematicsAnimated.h"
@@ -13,7 +12,7 @@ namespace detail::interactive_animation
 static float depth = 0;
 }
 
-interactive_animation::interactive_animation(CPhysicsShellHolder* O, CBlend* b)
+interactive_animation::interactive_animation(CPhysicsShellHolder* O, const BlendRef& b)
     : physics_shell_animated(O, false), blend(b)
 {
 }
@@ -39,29 +38,23 @@ bool interactive_animation::update(const Fmatrix& xrorm)
     if (blend->playing && collide())
     {
         if (blend->Callback)
-            blend->Callback(blend);
-        blend->blendPower *= 0.5f;
-        blend->playing = false;
+            blend->Callback(blend.get());
+        // Whoever heard of it may have ended the motion.
+        if (blend)
+        {
+            blend->blendPower *= 0.5f;
+            blend->playing = false;
+        }
     }
-    if (!blend->playing)
-    {
-        blend = nullptr;
-        return false;
-    }
-    return true;
+    return blend && blend->playing;
 }
 
-void interactive_animation::contact_callback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+void interactive_animation::contact_callback(bool& /**do_collide**/, SPHContact& contact)
 {
     using namespace ::detail::interactive_animation;
 
-    dxGeomUserData* gd1 = nullptr, * gd2 = nullptr;
-    get_user_data(gd1, gd2, bo1, c.geom);
-    VERIFY(gd1);
-    if (gd2 && gd2->ph_ref_object == gd1->ph_ref_object)
-        return;
-    save_max(depth, c.geom.depth);
+    if (!contact.other.shape || contact.other.holder != contact.own.holder)
+        save_max(depth, contact.depth);
 }
 
 void interactive_animation::create_shell(CPhysicsShellHolder* O)

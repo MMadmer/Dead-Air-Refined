@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "dog.h"
-#include "dog_state_manager.h"
+#include "dog_brain.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_movement_base.h"
@@ -15,10 +15,11 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "Actor.h"
+#include "alife_simulator.h"
 
 CAI_Dog::CAI_Dog()
 {
-    StateMan = xr_new<CStateManagerDog>(this);
+    Brain.reset(xr_new<CDogBrain>(this));
 
     min_move_dist = u32(5);
     max_move_dist = u32(7);
@@ -31,7 +32,7 @@ CAI_Dog::CAI_Dog()
     com_man().add_ability(ControlCom::eControlRotationJump);
 }
 
-CAI_Dog::~CAI_Dog() { xr_delete(StateMan); }
+CAI_Dog::~CAI_Dog() = default;
 void CAI_Dog::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -178,7 +179,7 @@ void CAI_Dog::UpdateCL()
     if (b_anim_end)
     {
         b_anim_end = false;
-        StateMan->update();
+        Brain->update();
     }
 }
 

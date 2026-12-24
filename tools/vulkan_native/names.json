@@ -3017,17 +3017,9 @@
    "gvk": "gvk::USAGE_STAGING",
    "alias_of": "D3D11_USAGE_STAGING"
   },
-  "DXGI_ERROR_DEVICE_HUNG": {
-   "kind": "constant",
-   "gvk": "gvk::ERR_DEVICE_HUNG"
-  },
   "DXGI_ERROR_DEVICE_REMOVED": {
    "kind": "constant",
    "gvk": "gvk::ERR_DEVICE_REMOVED"
-  },
-  "DXGI_ERROR_DEVICE_RESET": {
-   "kind": "constant",
-   "gvk": "gvk::ERR_DEVICE_RESET"
   },
   "DXGI_ERROR_DRIVER_INTERNAL_ERROR": {
    "kind": "constant",

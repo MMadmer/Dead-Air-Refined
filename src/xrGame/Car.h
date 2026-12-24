@@ -22,13 +22,12 @@
 #include "PHDestroyable.h"
 #include "DelayedActionFuse.h"
 #include "save_components.h"
+#include "xrSound/SoundEvent.h"
 // refs
 class CActor;
 class CInventory;
 class CSE_PHSkeleton;
 class CCarWeapon;
-struct dxGeomUserData;
-struct dSurfaceParameters;
 // defs
 
 #ifdef DEBUG
@@ -85,8 +84,7 @@ private:
     bool CanRemoveObject() override;
     ////////////////////////////////////////////////////////////////////////
     static BONE_P_MAP bone_map; // interface for PhysicsShell
-    static void ActorObstacleCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+    static void ActorObstacleCallback(bool& do_collide, SPHContact& contact);
     void PhDataUpdate(float step) override;
     void PhTune(float step) override;
     /////////////////////////////////////////////////////////////////////////
@@ -168,10 +166,7 @@ public:
             SWheelCollisionParams();
         } collision_params;
 
-        IC static void applywheelCollisionParams(
-            const dxGeomUserData* ud, bool& do_colide, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
-        static void WheellCollisionCallback(
-            bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+        static void WheellCollisionCallback(bool& do_collide, SPHContact& contact);
 
         void Init(); // asumptions: bone_map is 1. ini parsed 2. filled in 3. bone_id is set
         void Load(LPCSTR section);
@@ -337,10 +332,11 @@ public:
 
     struct SCarSound
     {
-        ref_sound snd_engine;
-        ref_sound snd_engine_start;
-        ref_sound snd_engine_stop;
-        ref_sound snd_transmission;
+        SoundEvent engine;
+        // Its numbers and moments.
+        u32 rpm{ SoundEvent::NONE }, load{ SoundEvent::NONE }, speed{ SoundEvent::NONE }, slip{ SoundEvent::NONE },
+            gear{ SoundEvent::NONE };
+        u32 starts{ SoundEvent::NONE }, stops{ SoundEvent::NONE }, shifts{ SoundEvent::NONE };
 
         enum ESoundState
         {
@@ -355,8 +351,10 @@ public:
         void UpdateStoping();
         void UpdateStalling();
         void UpdateDrive();
+        void TellEngine();
         void SwitchState(ESoundState new_state);
-        void SetSoundPosition(ref_sound& snd);
+        void StartEngine();
+        float Play(u32 moment);
         void SwitchOff();
         void SwitchOn();
         void Init();
@@ -370,8 +368,8 @@ public:
         SCarSound(CCar* car);
         ~SCarSound();
         Fvector relative_pos;
-        float volume;
-        u32 engine_start_delay; // snd_engine starts after engine_start_delay ms by snd_engine_start
+        float engine_start_share; // of the sound of its start, after which the engine itself is heard
+        u32 engine_start_delay; // the same in ms
         u32 time_state_start;
         CCar* pcar;
     } * m_car_sound;
@@ -403,7 +401,7 @@ private:
     xr_map<u16, SDoor> m_doors;
     xr_vector<SDoor*> m_doors_update;
     xr_vector<Fvector> m_gear_ratious;
-    Fmatrix m_driver_place;
+    Fmatrix m_driver_place{Fidentity};
     float m_current_gear_ratio;
 
     /////////////////////////////////////////////////////////////
@@ -582,7 +580,7 @@ public:
     void net_Export(NET_Packet& P) override; // export to server
     bool UsedAI_Locations() override;
     void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return true; }
+    bool hears_farewells() override { return m_memory || inherited::hears_farewells(); }
 
     // Input
     void Control(const ControlIntent& intent) override;

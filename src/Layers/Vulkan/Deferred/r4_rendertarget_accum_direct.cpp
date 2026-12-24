@@ -61,13 +61,13 @@ static void da_set_sun_shadow_consts(CBackend& cmd_list, u32 /*sub_phase*/)
 // The seams between the cascades (r3\da_sun_seam.h): over the outer band of the near and the middle map the light goes
 // over into the next map's. Every cascade is rendered before any is accumulated: the pass that hands over draws its
 // share of the band after its own pixels and leaves the band unmarked in the stencil, the next one adds the rest.
-struct SunSeam
+struct CascadeSeam
 {
     bool on{}; // the frame has seams
     bool band{}; // this draw is the band's alone
 };
 
-static void da_set_sun_blend(CBackend& cmd_list, u32 sub_phase, const SunSeam& seam, const Fmatrix& texel_adjust)
+static void da_set_sun_blend(CBackend& cmd_list, u32 sub_phase, const CascadeSeam& seam, const Fmatrix& texel_adjust)
 {
     const bool next = seam.on && sub_phase != SE_SUN_FAR, prev = seam.on && sub_phase != SE_SUN_NEAR;
     const auto map = [&](ConstantName name, u32 cascade) {
@@ -81,11 +81,6 @@ static void da_set_sun_blend(CBackend& cmd_list, u32 sub_phase, const SunSeam& s
     if (prev)
         map("m_shadow_prev", sub_phase == SE_SUN_FAR ? 1 : 0);
     cmd_list.set_c("da_sun_blend", ps_r__sun_cascade_blend, seam.band ? 1.f : 0.f, next ? 1.f : 0.f, prev ? 1.f : 0.f);
-}
-
-bool CRenderTarget::gvk_sun_early() const
-{
-    return s_gvk_sun && rt_gvk_sun_mm && rt_gvk_sun_tile;
 }
 
 // The exact early-out of the sun's filter (shadow.h gvk_sun_uniform): the depth range of every 8x8 block of the
@@ -108,7 +103,7 @@ void CRenderTarget::gvk_sun_minmax(CBackend& cmd_list, u32 cascade)
 
     cmd_list.set_pass_targets(rt_gvk_sun_tile, nullptr, nullptr, nullptr);
     cmd_list.set_Geometry(g_combine);
-    cmd_list.set_Element(s_gvk_sun->E[2]);
+    cmd_list.set_Element(s_gvk_sun->E[SunBlocks]);
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_Stencil(FALSE);
     cmd_list.set_Z(FALSE);
@@ -119,7 +114,7 @@ void CRenderTarget::gvk_sun_minmax(CBackend& cmd_list, u32 cascade)
 
     cmd_list.set_pass_targets(rt_gvk_sun_mm, nullptr, nullptr, nullptr);
     cmd_list.SetViewport({0u, cascade * blocks, blocks, blocks, 0.f, 1.f});
-    cmd_list.set_Element(s_gvk_sun->E[3]);
+    cmd_list.set_Element(s_gvk_sun->E[SunBlocksSpread]);
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_Stencil(FALSE);
     cmd_list.set_Z(FALSE);
@@ -133,17 +128,11 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 {
     phase_accumulator(cmd_list);
 
-    //	choose correct element for the sun shader
-    u32 uiElementIndex = sub_phase;
-    // The early-out's elements (r2_rendertarget.cpp, CBlender_gvk_sun): the same passes over accum_sun_all*.ps.
-    const bool gvk = gvk_sun_early();
-    const u32 gvk_element = sub_phase == SE_SUN_FAR ? 1 : 0;
-    // The seam apart (CBlender_gvk_sun_split): a near or middle cascade's, while bit 7 of the stencil is free over the
-    // light's marker (the sun's is the frame's first).
-    const bool gvk_apart = gvk && s_gvk_sun_split && !RImplementation.o.msaa && dwLightMarkerID < 0x80;
-    const bool gvk_split = gvk_apart && sub_phase != SE_SUN_FAR;
-    SunSeam seam{gvk_apart && ps_r__sun_cascade_blend > 0.f};
-    const bool gvk_seam = gvk_split && seam.on;
+    // The seam of a near or middle cascade is a pass of its own over bit 7 of the stencil, which is free: the sun's
+    // marker is the frame's first.
+    VERIFY(dwLightMarkerID < 0x80);
+    CascadeSeam seam{ps_r__sun_cascade_blend > 0.f};
+    const bool seam_apart = seam.on && sub_phase != SE_SUN_FAR;
 
     //	TODO: Remove half pixe offset
     // *** assume accumulator setted up ***
@@ -190,31 +179,12 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         float intensity = 0.3f * fuckingsun->color.r + 0.48f * fuckingsun->color.g + 0.22f * fuckingsun->color.b;
         Fvector dir = L_dir;
         dir.normalize().mul(-_sqrt(intensity + EPS));
-        cmd_list.set_Element(s_accum_mask->E[SE_MASK_DIRECT]); // masker
+        cmd_list.set_Element(s_accum_mask->E[0]); // masker
         cmd_list.set_c("Ldynamic_dir", dir.x, dir.y, dir.z, 0.f);
 
-        if (!RImplementation.o.msaa)
-        {
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-        }
-        else
-        {
-            // per pixel rendering // checked Holger
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0x81, 0x7f,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-
-            // per sample rendering
-            cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_DIRECT]); // masker
-            cmd_list.set_CullMode(CULL_NONE);
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                    gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        }
+        cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
+            gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 
     // recalculate d_Z, to perform depth-clipping
@@ -285,7 +255,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 
         u32  i_offset;
         u16* pib = RImplementation.Index.Lock(sizeof(accum_direct::facetable) / sizeof(u16), i_offset);
-        CopyMemory(pib, &accum_direct::facetable, sizeof(accum_direct::facetable));
+        memcpy(pib, &accum_direct::facetable, sizeof(accum_direct::facetable));
         RImplementation.Index.Unlock(sizeof(accum_direct::facetable) / sizeof(u16));
 
         // corners
@@ -310,16 +280,13 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 
         // setup
         // An element of the pass and its constants (the seam apart draws two).
-        const auto bind = [&](ref_selement& element)
+        const auto bind = [&](SunElement element)
         {
-            cmd_list.set_Element(element);
+            cmd_list.set_Element(s_gvk_sun->E[element]);
             // STRICTLY after set_Element - see da_set_sun_shadow_consts.
             da_set_sun_shadow_consts(cmd_list, sub_phase);
-            if (gvk)
-            {
-                const u32 blocks = rt_gvk_sun_tile->dwWidth;
-                cmd_list.set_c("gvk_sun_mm", float(sub_phase * blocks), float(blocks), 0.f, 0.f);
-            }
+            const u32 blocks = rt_gvk_sun_tile->dwWidth;
+            cmd_list.set_c("gvk_sun_mm", float(sub_phase * blocks), float(blocks), 0.f, 0.f);
             cmd_list.set_c("m_texgen", m_Texgen);
             cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
             {
@@ -337,25 +304,9 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             cmd_list.set_c("m_shadow", m_shadow);
             cmd_list.set_c("m_sunmask", m_clouds_shadow);
             da_set_sun_blend(cmd_list, sub_phase, seam, m_TexelAdjust);
-
-            // Pass view vector projected in shadow space to far pixel shader
-            // Needed for shadow fading.
-            if (sub_phase == SE_SUN_FAR)
-            {
-                Fvector3 view_viewspace;
-                view_viewspace.set(0, 0, 1);
-
-                m_shadow.transform_dir(view_viewspace);
-                Fvector4 view_projlightspace;
-                view_projlightspace.set(view_viewspace.x, view_viewspace.y, 0, 0);
-                view_projlightspace.normalize();
-
-                cmd_list.set_c("view_shadow_proj", view_projlightspace);
-            }
         };
         // (Without a seam the pass has no discard to take apart: the light's element alone, under its early tests.)
-        bind(gvk_seam ? s_gvk_sun_split->E[1] :
-            (gvk_split ? s_gvk_sun_split->E[0] : (gvk ? s_gvk_sun->E[gvk_element] : s_accum_direct->E[uiElementIndex])));
+        bind(seam_apart ? SunSeam : sub_phase == SE_SUN_FAR ? SunFar : SunLight);
 
         // Enable Z function only for near and middle cascades, the far one is restricted by only stencil.
         if ((SE_SUN_NEAR == sub_phase || SE_SUN_MIDDLE == sub_phase))
@@ -375,10 +326,9 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         }
 
         // setup stencil
-        if (!RImplementation.o.msaa)
         {
             da_vrs_scope vrs(cmd_list, VrsPass::SunLight);
-            if (gvk_seam)
+            if (seam_apart)
             {
                 // The seam's pass: the pixels the cascade keeps take bit 7 over the marker, the ones it leaves to the
                 // next cascade stay at the bare marker, as the single pass's discard left them.
@@ -387,7 +337,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                     gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
                 cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
                 // The light of the marked pixels alone; they return to the geometry's bit, as the single pass leaves them.
-                bind(s_gvk_sun_split->E[0]);
+                bind(SunLight);
                 cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
                 cmd_list.set_ColorWriteEnable();
                 cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask, gvk::LEGACY_STENCILOP_KEEP,
@@ -395,7 +345,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                 cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
                 // The band's share of this map: what is left at the bare marker inside it, and stays so for the next one.
                 seam.band = true;
-                bind(s_gvk_sun_split->E[0]);
+                bind(SunLight);
                 cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
                 cmd_list.set_ColorWriteEnable();
                 cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
@@ -407,30 +357,6 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                     gvk::LEGACY_STENCILOP_KEEP, st_pass, gvk::LEGACY_STENCILOP_KEEP);
                 cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
             }
-        }
-        else
-        {
-            // per pixel
-            // cmd_list.set_Stencil	(TRUE,gvk::CMP_EQUAL,dwLightMarkerID,0xff,0x00);
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0xff, st_mask,
-                gvk::LEGACY_STENCILOP_KEEP, st_pass, gvk::LEGACY_STENCILOP_KEEP);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
-
-            // per sample
-            cmd_list.set_Element(s_accum_direct_msaa[0]->E[uiElementIndex]);
-
-            if ((SE_SUN_NEAR == sub_phase || SE_SUN_MIDDLE == sub_phase))
-                cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
-            else if (!ps_r2_ls_flags_ext.is(R2FLAGEXT_SUN_ZCULLING))
-                cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
-            else
-                cmd_list.set_ZFunc(gvk::CMP_LESS);
-
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask,
-                gvk::LEGACY_STENCILOP_KEEP, st_pass, gvk::LEGACY_STENCILOP_KEEP);
-            cmd_list.set_CullMode(CULL_NONE);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
-            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
         }
 
         // The sunlit air, once every cascade is in its slice (r4_rendertarget_phase_froxels.cpp).

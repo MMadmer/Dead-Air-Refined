@@ -5,7 +5,6 @@
 #include "stdafx.h"
 #include "MotionSets.h"
 
-#include "xrAssets/Lane.h"
 #include "xrAssets/Store.h"
 
 namespace xray::render::motion_sets
@@ -33,12 +32,6 @@ motions_value* read(const shared_str& name, IReader& data, const vecBones& bones
         xr_delete(set);
     return set;
 }
-
-// The keys of the sets that went, which are shared by their content.
-class KeysGo final : public Assets::Work
-{
-    void load() override { g_pSharedMemoryContainer->clean(); }
-};
 } // namespace
 
 shared_motions of_file(const shared_str& name, pcstr file, const vecBones& bones)
@@ -60,8 +53,7 @@ shared_motions of_model(const shared_str& name, IReader& model, const vecBones& 
 
 void sweep(u32 now_ms, size_t room, u32 keep_ms)
 {
-    if (sets().sweep(now_ms, room, keep_ms))
-        Assets::lane().add(std::make_unique<KeysGo>(), {Assets::Priority::Prefetch});
+    sets().sweep(now_ms, room, keep_ms);
 }
 
 void clear()

@@ -4,11 +4,11 @@
 #include "Layers/Vulkan/Render/dxUIRender.h"
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/System.h"
+#include "xrCore/Threading/TaskManager.hpp"
 
 #include <condition_variable>
 #include <deque>
 #include <mutex>
-#include <thread>
 
 namespace xray::render
 {
@@ -80,34 +80,21 @@ struct Capture : Noncopyable
     PictureKind kind{};
 };
 
-// Pictures on their way to the disk. The GPU copies one between two frames, an encoder reads it straight out of the
-// mapped copy: the thread that draws touches no pixel and waits for neither. Only a recording makes it wait, once there
+// Pictures on their way to the disk. The GPU copies one between two frames, a job encodes it straight out of the mapped
+// copy: the thread that draws touches no pixel and waits for neither. Only a recording makes it wait, once there
 // are too many pictures on their way (Limit): it may lose no frame.
 class ScreenshotQueue final : Noncopyable
 {
 public:
-    ScreenshotQueue() { SetEncoders(1); }
+    ScreenshotQueue() = default;
+    ~ScreenshotQueue() { Limit(0); }
 
-    ~ScreenshotQueue()
-    {
-        Limit(0);
-        SetEncoders(0);
-    }
-
-    // Those over the count write what waits and are let go.
+    // So many are encoded at once.
     void SetEncoders(size_t count)
     {
-        if (m_encoders.size() == count)
-            return;
-        {
-            std::lock_guard lock(m_mutex);
-            m_encoders_wanted = count;
-        }
-        m_work.notify_all();
-        for (; m_encoders.size() > count; m_encoders.pop_back())
-            m_encoders.back().join();
-        while (m_encoders.size() < count)
-            m_encoders.emplace_back(&ScreenshotQueue::Encode, this, m_encoders.size());
+        std::lock_guard lock(m_mutex);
+        m_encoders = count;
+        Send();
     }
 
     // The picture as it is now.
@@ -145,7 +132,7 @@ public:
         return true;
     }
 
-    // Every frame: what the GPU has copied goes to the encoders, what they have written is let go.
+    // Every frame: what the GPU has copied is encoded, what is written is let go.
     void Update()
     {
         gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
@@ -187,51 +174,46 @@ private:
         }
         capture->picture.row_pitch = mapped.RowPitch;
         capture->picture.pixels = static_cast<const u8*>(mapped.pData);
-        {
-            std::lock_guard lock(m_mutex);
-            m_copied.emplace_back(std::move(capture));
-        }
-        m_work.notify_one();
+        std::lock_guard lock(m_mutex);
+        m_copied.emplace_back(std::move(capture));
+        Send();
     }
 
-    void Encode(size_t index)
+    // The lock is held.
+    void Send()
+    {
+        for (; !m_copied.empty() && m_encoding < m_encoders; ++m_encoding)
+        {
+            TaskScheduler->AddJob(JobPriority::High, "screenshot",
+                [this, capture = std::move(m_copied.front())]() mutable { Encode(std::move(capture)); });
+            m_copied.pop_front();
+        }
+    }
+
+    void Encode(std::unique_ptr<Capture> capture)
     {
         std::vector<u8> file;
-        std::unique_lock lock(m_mutex);
-        for (;;)
-        {
-            m_work.wait(lock, [&] { return index >= m_encoders_wanted || !m_copied.empty(); });
-            if (m_copied.empty())
-                return;
-            std::unique_ptr<Capture> capture = std::move(m_copied.front());
-            m_copied.pop_front();
-            ++m_encoding;
-            lock.unlock();
+        if (const img::Result encoded = encode(capture->picture, capture->kind, file); !encoded)
+            Msg("! '%s' is not written: %s", capture->path.c_str(), encoded.reason);
+        else
+            write_file(capture->path, capture->kind, file);
 
-            if (const img::Result encoded = encode(capture->picture, capture->kind, file); !encoded)
-                Msg("! '%s' is not written: %s", capture->path.c_str(), encoded.reason);
-            else
-                write_file(capture->path, capture->kind, file);
-
-            lock.lock();
-            --m_encoding;
-            // The device's objects are released by the thread that draws.
-            m_written.emplace_back(std::move(capture));
-            m_done.notify_all();
-        }
+        std::lock_guard lock(m_mutex);
+        --m_encoding;
+        // The device's objects are released by the thread that draws.
+        m_written.emplace_back(std::move(capture));
+        Send();
+        m_done.notify_all();
     }
 
     std::deque<std::unique_ptr<Capture>> m_copying; // the GPU has the copy to make; the drawing thread's alone
 
     std::mutex m_mutex; // over what follows
-    std::condition_variable m_work;
     std::condition_variable m_done;
     std::deque<std::unique_ptr<Capture>> m_copied;
     xr_vector<std::unique_ptr<Capture>> m_written;
     size_t m_encoding{};
-    size_t m_encoders_wanted{};
-
-    xr_vector<std::thread> m_encoders;
+    size_t m_encoders{ 1 };
 };
 
 std::unique_ptr<ScreenshotQueue> s_screenshots;
@@ -362,7 +344,7 @@ void CRender::VideoCaptureTick()
         Msg("* [capture] recording to %s", captureDir);
         filming = cine;
         if (cine)
-            screenshots().SetEncoders(std::clamp<size_t>(std::thread::hardware_concurrency() / 2, 2, 8));
+            screenshots().SetEncoders(std::clamp<size_t>(TaskScheduler->GetWorkersCount() / 2, 2, 8));
     }
 
     if (cine)

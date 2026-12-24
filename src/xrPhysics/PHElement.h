@@ -56,7 +56,8 @@ class CPHElement : public CPhysicsElement,
         flWasEnabledBeforeFreeze = 1 << 3,
         flEnabledOnStep = 1 << 4,
         flFixed = 1 << 5,
-        flAnimated = 1 << 6
+        flAnimated = 1 << 6,
+        flStands = 1 << 7 // the body sleeps and mXFORM is where it stands
     };
 private:
     ////////////////////////////////////////////Interpolation/////////////////////////////////////////////////////////////////////////////////////
@@ -83,11 +84,13 @@ public:
     void add_Cylinder(const Fcylinder& V) override; // aux
     void add_Shape(const SBoneShape& shape) override; // aux
     void add_Shape(const SBoneShape& shape, const Fmatrix& offset) override; // aux
-    CODEGeom* last_geom() override { return CPHGeometryOwner::last_geom(); }
-    CODEGeom* geometry(u16 i) override { return CPHGeometryOwner::Geom(i); }
+    CODEGeom* last_geom() { return CPHGeometryOwner::last_geom(); }
+    CODEGeom* geometry(u16 i) { return CPHGeometryOwner::Geom(i); }
     const IPhysicsGeometry* geometry(u16 i) const override { return CPHGeometryOwner::Geom(i); };
-    void add_geom(CODEGeom* g) override;
-    void remove_geom(CODEGeom* g) override;
+    void add_geom(CODEGeom* g);
+    void remove_geom(CODEGeom* g);
+    void take_geometry(CPhysicsElement& from, xr_vector<IPhysicsGeometry*>& taken) override;
+    void drop_geometry(xr_vector<IPhysicsGeometry*>& taken) override;
     bool has_geoms() override { return CPHGeometryOwner::has_geoms(); }
     void set_ContactCallback(ContactCallbackFun* callback) override; // aux (may not be)
     void set_ObjectContactCallback(ObjectContactCallbackFun* callback) override; // called anywhere ph state influent
@@ -121,13 +124,12 @@ public: //
     void setMassMC(float M, const Fvector& mass_center) override; // aux
     void setDensityMC(float M, const Fvector& mass_center) override; // aux
     void set_local_mass_center(const Fvector& mc) override;
-    void setInertia(const dMass& M) override; // aux
     void add_Mass(const SBoneShape& shape, const Fmatrix& offset, const Fvector& mass_center, float mass,
         CPHFracture* fracture = nullptr) override; // aux
     void set_BoxMass(const Fobb& box, float mass) override; // aux
     void setMass(float M) override; // aux
     float getMass() override { return m_mass.mass; } // aux
-    dMass* getMassTensor() override; // aux
+    dMass* getMassTensor(); // aux
     void ReAdjustMassPositions(const Fmatrix& shift_pivot, float density); // aux
     void ResetMass(float density); // aux
     void CutVelocity(float l_limit, float a_limit);
@@ -221,6 +223,8 @@ public: //
     void cv2obj_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) override; //
     void cv2bone_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) override; //
     void InterpolateGlobalTransform(Fmatrix* m) override; // called UpdateCL vis influent
+    // mXFORM by the body, unless nothing moved it since.
+    void follow_body();
     void InterpolateGlobalPosition(Fvector* v) override; // aux
     void GetGlobalTransformDynamic(Fmatrix* m) const override; // aux
     IC void InverceLocalForm(Fmatrix&);

@@ -10,7 +10,6 @@
 #include "alife_update_manager.h"
 #include "alife_simulator_header.h"
 #include "alife_time_manager.h"
-#include "frame_systems.h"
 #include "alife_graph_registry.h"
 #include "alife_schedule_registry.h"
 #include "alife_spawn_registry.h"
@@ -20,7 +19,6 @@
 #include "Level.h"
 #include "xrAICore/Navigation/graph_engine.h"
 #include "restriction_space.h"
-#include "mt_config.h"
 #include "xms_game.h"
 #include "alife_storage_manager.h"
 #include "saved_game_wrapper.h"
@@ -114,28 +112,6 @@ public:
 };
 } // namespace
 
-class CSwitchPredicate
-{
-private:
-    CALifeSwitchManager* m_switch_manager;
-
-public:
-    IC CSwitchPredicate(CALifeSwitchManager* switch_manager) { m_switch_manager = switch_manager; }
-    IC bool operator()(CALifeLevelRegistry::_iterator& i, u64 cycle_count, bool) const
-    {
-        if ((*i).second->m_switch_counter == cycle_count)
-            return (false);
-
-        (*i).second->m_switch_counter = cycle_count;
-        return (true);
-    }
-
-    IC void operator()(CALifeLevelRegistry::_iterator& i, u64 cycle_count) const
-    {
-        m_switch_manager->switch_object((*i).second);
-    }
-};
-
 CALifeUpdateManager::CALifeUpdateManager(xrServer* server, LPCSTR section)
     : CALifeSimulatorBase(server, section), CALifeSwitchManager(server, section),
       CALifeSurgeManager(server, section), CALifeStorageManager(server, section)
@@ -148,13 +124,11 @@ CALifeUpdateManager::CALifeUpdateManager(xrServer* server, LPCSTR section)
     m_update_monster_factor = pSettings->r_float(section, "update_monster_factor");
     m_objects_per_update = pSettings->r_u32(section, "objects_per_update");
     m_changing_level = false;
-    m_first_time = true;
 }
 
 CALifeUpdateManager::~CALifeUpdateManager()
 {
     shedule_unregister();
-    GameFrame::offline_life.cancel<&CALifeUpdateManager::update>(this);
 }
 
 float CALifeUpdateManager::shedule_Scale() const
@@ -166,7 +140,8 @@ void CALifeUpdateManager::update_switch()
 {
     init_ef_storage();
 
-    graph().level().update(CSwitchPredicate(this), Device.dwPrecacheFrame > 0);
+    graph().level().update([this](CSE_ALifeDynamicObject* object) { switch_object(object); },
+        graph().actor()->o_Position, online_distance(), offline_distance(), Device.dwPrecacheFrame > 0);
     // Safe point: the registry traversal has finished, releases cannot break its iterator.
     flush_pending_release();
 }
@@ -189,18 +164,8 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
 {
     ScheduledBase::shedule_Update(dt);
 
-    if (!initialized())
-        return;
-
-    if (!m_first_time && g_mt_config.test(mtALife))
-    {
-        GameFrame::offline_life.add<&CALifeUpdateManager::update>(this);
-        return;
-    }
-
-    m_first_time = false;
-
-    update();
+    if (initialized())
+        update();
 }
 
 void CALifeUpdateManager::set_process_time(int microseconds)
@@ -208,7 +173,7 @@ void CALifeUpdateManager::set_process_time(int microseconds)
     const float processTimeSeconds =
         float(microseconds) * (1.f - update_monster_factor()) / 1000000.f;
     graph().set_process_time(processTimeSeconds);
-    // What the offline world updates beyond objects_per_update, to keep its pace in a long frame.
+    // Of a pass over the offline world; what is owed stretches it (CALifePace).
     scheduled().set_process_time(float(microseconds) / 1000000.f);
 }
 

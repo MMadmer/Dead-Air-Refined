@@ -9,6 +9,7 @@
 #include "check.h"
 #include "nav_level.h"
 
+#include "xrGame/detail_path_builder.h"
 #include "xrGame/detail_path_manager.h"
 
 #include <atomic>
@@ -160,7 +161,16 @@ class DetailPath final : public CDetailPathManager
 {
 public:
     DetailPath() : CDetailPathManager(nullptr) { reinit(); }
-    using CDetailPathManager::build_path;
+
+    void set_start_position(const Fvector& position) { m_start_position = position; }
+    void set_start_direction(const Fvector& direction) { m_start_direction = direction; }
+    void build_path(const xr_vector<u32>& corridor)
+    {
+        CDetailPathBuilder builder;
+        builder.wish() = wish();
+        builder.build(nullptr, corridor);
+        adopt(builder.shape(), false, true);
+    }
 };
 
 enum : u32
@@ -205,12 +215,16 @@ std::string detail_paths(nav::Level& level, u32 velocities, u32 desirable, bool 
                 detail.set_use_dest_orientation(turn_at_the_end);
                 detail.set_dest_direction(Fvector().setHP(end_yaw, 0.f));
                 detail.set_state_patrol_path(i % 3 == 0);
-                detail.build_path(path, u32(path.size() - 1));
+                detail.build_path(path);
                 hash.add(detail.failed());
                 built += !detail.failed();
                 points += detail.path().size();
                 for (const DetailPathManager::STravelPathPoint& point : detail.path())
-                    hash.add(&point, sizeof(point));
+                {
+                    hash.add(&point.position, sizeof(point.position));
+                    hash.add(point.vertex_id);
+                    hash.add(point.velocity);
+                }
             }
             text += std::format("{} #{:02} built {} points {} {}\n", nav::Distances[which].name, first / 20, built, points, hash.text());
         }
@@ -269,7 +283,7 @@ TEST(nav, the_order_of_velocities_changes_no_detail_path)
             detail.set_dest_position(graph.vertex_position(path.back()));
             detail.set_use_dest_orientation(true);
             detail.set_dest_direction(end);
-            detail.build_path(path, u32(path.size() - 1));
+            detail.build_path(path);
             return detail.failed() ? xr_vector<STravelPathPoint>() : detail.path();
         };
         const xr_vector<STravelPathPoint> one = build(1, 2, 4), other = build(4, 2, 1);
@@ -615,8 +629,7 @@ TEST(nav, a_path_goes_by_the_links_its_search_names)
     };
     const auto find = [&](u32 from, u32 to, u32 mask, xr_vector<u32>& path) {
         path.clear();
-        const GraphEngineSpace::CLinkedPathParameters parameters(mask);
-        return ai().graph_engine().search(graph, from, to, &path, parameters);
+        return ai().ground().search({from, to, mask}, path);
     };
     // A cell with a node on both floors that lead somewhere, and one far from it.
     u32 foot = u32(-1), top = u32(-1), away = u32(-1), aloft = u32(-1);
@@ -661,6 +674,11 @@ TEST(nav, a_path_goes_by_the_links_its_search_names)
         CHECK(link && link->kind == ELink::Ladder && path[i - 1] == foot && path[i] == top);
     }
     CHECK(taken == 1, "%u", taken);
+    // The ground ends where the link begins; past it the way goes on to its last node.
+    const u32 first = graph.stretch_end(path, 0, link_mask(ELink::Ladder));
+    CHECK(path[first] == foot && path[first + 1] == top);
+    CHECK(graph.stretch_end(path, first + 1, link_mask(ELink::Ladder)) == path.size() - 1);
+    CHECK(graph.stretch_end(plain, 0, ~0u) == plain.size() - 1);
     const LevelGraph::SLink* cheapest = graph.links().between(foot, top, ~0u);
     CHECK(cheapest && cheapest->kind == ELink::Climb);
 
@@ -714,7 +732,7 @@ TEST(nav, a_saved_log_of_paths_is_answered_the_same)
     for (size_t i = 0; i < log.queries.size(); ++i)
         ask(i);
     CHECK(!other, "%u other answers", other.load());
-    TaskScheduler->ForEachIndex(log.queries.size(), ask);
+    TaskScheduler->ForEachIndex("paths", log.queries.size(), ask);
     CHECK(!other, "%u other answers with the workers", other.load());
 }
 
@@ -756,7 +774,7 @@ TEST(nav_bench, replay)
         for (size_t i = 0; i < count; ++i)
             ask(i);
     });
-    report("all workers", [&] { TaskScheduler->ForEachIndex(count, ask); });
+    report("all workers", [&] { TaskScheduler->ForEachIndex("paths", count, ask); });
 }
 
 TEST(nav_bench, lookups_paths_and_covers)

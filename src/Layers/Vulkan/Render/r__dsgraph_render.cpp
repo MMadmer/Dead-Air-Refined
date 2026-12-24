@@ -9,6 +9,7 @@
 #include "FTreeVisual.h"
 #include "SkeletonCustom.h"
 #include "FLOD.h"
+#include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "da_temporal.h"
 #include "da_clusters.h"
@@ -58,13 +59,6 @@ struct TreeBatchSegment
 {
     size_t begin{};
     u32 count{};
-};
-
-struct TreeBatchScratch
-{
-    xr_vector<TreeBatchItem> items;
-    xr_vector<TreeBatchSegment> segments;
-    xr_vector<u8> batched_items;
 };
 
 // The share of its pixels a visual draws this frame: what the main view's walk gave it (r__dsgraph_build.cpp).
@@ -161,11 +155,8 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
     if (items.size() < 2)
         return false;
 
-    static thread_local TreeBatchScratch scratch;
-    xr_vector<TreeBatchItem>& tree_items = scratch.items;
-    tree_items.clear();
-    if (tree_items.capacity() < items.size())
-        tree_items.reserve(items.size());
+    const ScratchScope scratch;
+    ScratchVector<TreeBatchItem> tree_items(scratch, items.size());
     for (size_t index = 0; index < items.size(); ++index)
     {
         const _NormalItem& item = items[index];
@@ -186,8 +177,7 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
 
     std::sort(tree_items.begin(), tree_items.end(), less_tree_draw);
 
-    xr_vector<TreeBatchSegment>& segments = scratch.segments;
-    segments.clear();
+    ScratchVector<TreeBatchSegment> segments(scratch);
     for (size_t group_begin = 0; group_begin < tree_items.size();)
     {
         size_t group_end = group_begin + 1;
@@ -218,8 +208,8 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
     if (!validated_vertex_data)
         return false;
 
-    xr_vector<u8>& batched_items = scratch.batched_items;
-    batched_items.assign(items.size(), false);
+    ScratchVector<bool> batched_items(scratch);
+    batched_items.resize(items.size());
     FTreeVisual::SetupInstancedGlobals(cmd_list);
 
     for (size_t page_begin = 0; page_begin < segments.size();)
@@ -295,7 +285,6 @@ void sort_pass_items(PassList& passes)
 {
     const auto sort_range = [&passes](const TaskRange<size_t>& range)
     {
-        const Prof::Zone zone("draws: sort");
         for (size_t i = range.begin(); i != range.end(); ++i)
         {
             auto& items = passes[i]->second;
@@ -308,10 +297,8 @@ void sort_pass_items(PassList& passes)
         item_count += pass->second.size();
     // Each pass owns a separate item array. Sorting touches no visuals or render context;
     // all sorts finish before any draw or list compaction begins.
-    if (passes.size() >= 4 && item_count >= 2048 && TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
-        xr_parallel_for(TaskRange<size_t>(0, passes.size(), 1), sort_range);
-    else
-        sort_range(TaskRange<size_t>(0, passes.size(), 1));
+    const bool parallel = passes.size() >= 4 && item_count >= 2048;
+    xr_parallel_for("draws: sort", TaskRange<size_t>(0, passes.size(), parallel ? 1 : passes.size()), sort_range);
 }
 
 // Sorting by SSA and changes minimizations
@@ -517,8 +504,7 @@ bool R_dsgraph_structure::render_matrix_parallel(bool fade)
 
         matrix_prepare();
         gvk::CommandList* lists[kMatrixChunks]{};
-        xr_parallel_for(TaskRange<u32>(0, chunks, 1), [&](const TaskRange<u32>& range) {
-            const Prof::Zone zone("draws: objects");
+        xr_parallel_for("draws: objects", TaskRange<u32>(0, chunks, 1), [&](const TaskRange<u32>& range) {
             for (u32 k = range.begin(); k != range.end(); ++k)
             {
                 CBackend& cmd = RImplementation.get_context(contexts[k]).cmd_list;
@@ -692,7 +678,6 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
     gvk::CommandList* lists[kStaticChunks + kMatrixChunks]{};
     const auto record = [&](const TaskRange<u32>& range)
     {
-        const Prof::Zone zone("draws: level");
         for (u32 t = range.begin(); t != range.end(); ++t)
         {
             CBackend& cmd = RImplementation.get_context(contexts[t]).cmd_list;
@@ -715,7 +700,7 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
             lists[t] = cmd.finish();
         }
     };
-    xr_parallel_for(TaskRange<u32>(0, chunks + matrix_chunks, 1), record);
+    xr_parallel_for("draws: level", TaskRange<u32>(0, chunks + matrix_chunks, 1), record);
 
     for (u32 k = 0; k < chunks; ++k)
         CBackend::execute(lists[k]);
@@ -810,8 +795,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
                 // slot; the swaying trees stay for the live map's call.
                 if (o.smap_draw == 1)
                 {
-                    static thread_local mapNormalDirect trees;
-                    trees.clear();
+                    const ScratchScope scratch;
+                    ScratchVector<_NormalItem> trees(scratch);
                     std::erase_if(items, [](const _NormalItem& item) {
                         const bool tree = item.pVisual->Type == MT_TREE_ST || item.pVisual->Type == MT_TREE_PM;
                         if (tree)
@@ -1025,15 +1010,9 @@ void R_dsgraph_structure::render_hud_ui()
     const ref_rt rt_null;
     cmd_list.set_RT(nullptr, 1);
     cmd_list.set_RT(nullptr, 2);
-    auto zb = RImplementation.Target->rt_Base_Depth;
-
-    // The scene depth: separate from the base depth under MSAA and while an upscaler runs.
-    if (RImplementation.o.msaa || RImplementation.Target->rt_MSAADepth != RImplementation.Target->rt_Base_Depth)
-        zb = RImplementation.Target->rt_MSAADepth;
-
     RImplementation.Target->u_setrt(cmd_list,
         RImplementation.Target->rt_Color,
-        rt_null, rt_null, zb);
+        rt_null, rt_null, RImplementation.Target->rt_Render_Depth);
 
     levelHud->RenderActiveItemUI();
     UIRenderImpl.Flush();

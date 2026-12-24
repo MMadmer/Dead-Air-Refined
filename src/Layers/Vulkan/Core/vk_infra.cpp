@@ -1328,7 +1328,16 @@ bool CreateHostBuffer(Device* device, MemoryClass cls, VkDeviceSize size, VkBuff
         memory = {};
         return false;
     }
+    device->HostCounted(buffer, size);
     return true;
+}
+
+// The card must be done with the buffer.
+void DestroyHostBuffer(Device* device, VkBuffer buffer, const Allocation& memory)
+{
+    device->HostUncounted(buffer);
+    device->DestroyLate(buffer);
+    device->memory.Free(memory);
 }
 
 UploadPage* CreatePage(Device* device, VkDeviceSize size)
@@ -1349,8 +1358,7 @@ void DestroyPage(Device* device, UploadPage* page)
 {
     if (!page)
         return;
-    device->DestroyLate(page->buffer);
-    device->memory.Free(page->memory);
+    DestroyHostBuffer(device, page->buffer, page->memory);
     delete page;
 }
 } // namespace
@@ -1374,8 +1382,7 @@ bool UploadPool::AddBlock(VkDeviceSize size)
 void UploadPool::DropBlock(Block& block)
 {
     m_ranges.Remove(block.first);
-    m_device->DestroyLate(block.buffer);
-    m_device->memory.Free(block.memory);
+    DestroyHostBuffer(m_device, block.buffer, block.memory);
     block = {};
 }
 
@@ -1386,8 +1393,7 @@ void UploadPool::Shutdown()
     {
         if (!block.buffer)
             continue;
-        m_device->DestroyLate(block.buffer);
-        m_device->memory.Free(block.memory);
+        DestroyHostBuffer(m_device, block.buffer, block.memory);
     }
     m_blocks.clear();
     m_ranges = {};
@@ -1507,10 +1513,7 @@ DynamicHeap::~DynamicHeap()
     for (Block& block : m_blocks)
     {
         const Block copy = block;
-        device->releaser.Defer([device, copy] {
-            device->DestroyLate(copy.buffer);
-            device->memory.Free(copy.memory);
-        });
+        device->releaser.Defer([device, copy] { DestroyHostBuffer(device, copy.buffer, copy.memory); });
     }
 }
 
@@ -1534,8 +1537,7 @@ bool DynamicHeap::CreateBlock(VkDeviceSize size, Block& out)
     }
     catch (...)
     {
-        g_vk.vkDestroyBuffer(m_device->vk, out.buffer, nullptr);
-        m_device->memory.Free(out.memory);
+        DestroyHostBuffer(m_device, out.buffer, out.memory);
         return false;
     }
     m_bytes += size;
@@ -1554,8 +1556,7 @@ void DynamicHeap::DropBlock(VkBuffer buffer)
         if (m_blocks[i].buffer != buffer)
             continue;
         // Only reclaimed (GPU-idle) blocks get here.
-        m_device->DestroyLate(m_blocks[i].buffer);
-        m_device->memory.Free(m_blocks[i].memory);
+        DestroyHostBuffer(m_device, m_blocks[i].buffer, m_blocks[i].memory);
         m_bytes -= m_blocks[i].size;
         m_blocks.erase(m_blocks.begin() + i);
         return;
@@ -1714,10 +1715,7 @@ bool DynamicHeap::Orphan()
     for (Block& block : m_blocks)
     {
         const Block copy = block;
-        device->releaser.Defer([device, copy] {
-            device->DestroyLate(copy.buffer);
-            device->memory.Free(copy.memory);
-        });
+        device->releaser.Defer([device, copy] { DestroyHostBuffer(device, copy.buffer, copy.memory); });
     }
     m_blocks.clear();
     for (std::vector<UploadAlloc>& list : m_free)

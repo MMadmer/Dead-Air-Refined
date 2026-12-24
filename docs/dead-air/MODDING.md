@@ -167,6 +167,27 @@ A level of the module's own uses the same file for its glows, its sound
 environments and its spot lights. A game that does this states `level-things`; an
 older game ignores the file.
 
+**Ways over a gap.** The AI map joins a node to its neighbours alone. `[link:<name>]` in
+`overlay.things` joins two places it does not - `position` and `to`, both within a metre of the
+floor; `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
+walking it is worth (left out: its length); `both = true` for the way back:
+
+```
+[link:attic]
+position = 12.4, 0.1, -30.2
+to       = 12.9, 3.3, -31.0
+kind     = ladder
+both     = true
+```
+
+A creature goes by the kinds its own section names and by no other: `nav_links = jump, ladder`
+in the section of a monster or a stalker. Without the line it finds the paths it always
+found, so nothing of the game changes until a section says so - the module's own creature, or one
+of the game's through a patch. The creature walks to the near end, is led over - a jump and
+a drop are thrown, a ladder and a `climb` go up the wall and over its edge, a door and a
+`takeoff` go straight - and walks on from the far end; its animation stays the one of its
+walk or run. A game that does this states `level-links`.
+
 The `.ogf` must be baked in **world space** (the authoring tool's OGF export does that)
 and static — skeletons and dynamics are rejected with a log line. Every module
 contributes its own registry; these files live outside `gamedata/` on purpose,
@@ -1000,6 +1021,29 @@ return {
   cycle again. A cycle that takes over from another one starts at the frame whose pose and motion
   are nearest the hands as they are, for every section, nothing to add (`hud_cycle_match 0` turns
   it off, `2` logs each choice).
+- **The moments of a motion**: when, within a motion of an item in the hands, the thing it is for
+  happens, and from when on the player may cut the rest of it short. `marks_<motion>` of the HUD
+  section speaks of the motion `anm_<motion>`; the numbers are parts of its length, 0 to 1:
+
+  ```ini
+  [ak74_hud]
+  marks_reload        = act 0.62, sprint 0.65, fire 0.8
+  marks_add_cartridge = act 0.5, fire 0.55
+  ```
+
+  - `act` - the rounds are in the magazine, a shell is in, the blade strikes, the grenade leaves the
+    hand. A reload interrupted after it keeps the rounds. Named more than once, a blade strikes and a
+    shell goes in as many times; a magazine is filled and a grenade is thrown by the first.
+  - `fire`, `aim`, `reload`, `sprint` - from here on that action of the player ends the motion at once
+    and goes ahead. An act that has not come yet comes first.
+  - `length <seconds>` - how long the state lasts when the hands have no such motion; left out, 0.1 s.
+
+  A motion that names no act has it at its end, and one that names no window runs to its end, so a
+  section without these keys plays as it always did; the length of a motion never changes. The same
+  words may name marks of the motion itself in its `.omf`, for a motion the section says nothing of.
+  In the swing of a knife and the throw of a grenade a mark by any other name is an act too.
+- **A key pressed a moment early**: fire, aim or reload pressed within 150 ms before the item is free
+  is acted on as soon as it is. Nothing to add.
 - **Left-handed**: the Game tab's Left-handed option (`hud_left_handed`) mirrors the whole hud: the
   hands, the weapon in the left hand, the detector and other items in the right, shells, throws,
   lean and the actor's shadow with them. The 3D PDA's screen and every hud UI canvas (an item's
@@ -1041,6 +1085,39 @@ return {
 
 A game that does this states `item-assets` in its version resources' `EngineAbilities`; an older
 one never looks for the files.
+
+### Parts of an object
+
+What a thing does by itself on the ground is no privilege of the four artefacts that used to do it.
+A section of any object names what it does, beside what its class does:
+
+```ini
+[my_restless_stone]:af_base
+object_parts = levitation, discharge
+jump_height = 0.6
+impulse_threshold = 5
+particle = anomaly\discharge
+```
+
+| Part | What it does | Its keys |
+|---|---|---|
+| `rolling` | Rolls about: every so often, four times out of ten, a push along the ground. | `time_to_update` (ms, 1000), `impulse_min` (45), `impulse_max` (90) |
+| `levitation` | Is pushed up while something is closer under it than `jump_height`. | `jump_height` (metres, 0: does nothing) |
+| `discharge` | A hit with an impulse over the threshold does not push it: it answers with an effect. Glows where it appeared until somebody takes it. | `impulse_threshold` (10), `particle`, `spawn_particle` (`anomaly\galantine`) |
+| `leaping` | Such a hit, with somebody alive around, charges it: it leaps at one after another until the energy is spent, and nobody picks it up meanwhile. | `impulse_threshold` (10), `radius` (metres, 10), `strike_impulse` (15: the push of a leap and what it costs), `energy_max` (1500), `energy_decrease_speed` (a second, 1.1), `particle` |
+| `fragile` | Breaks to pieces of a hit of more than 0.1 and is gone. | `break_particles`, `break_sound` |
+
+- The keys stand in the object's own section, under the names they have always had there, and each may be
+  left out. Two parts that read one key read the same line.
+- The artefact classes have theirs without the key: `AF_MBALL` rolls, `AF_GRAVI` and `ARTEFACT` levitate,
+  `AF_BGRAV` and `AF_NEEDL` levitate and discharge, `AF_BAST` leaps. A name such a class has already is
+  not taken twice.
+- The body is what they push: a part does nothing for an object that is carried, or that has none.
+- A name that is no part is said in the log and left out: `! [<section>] object_parts: there is no part
+  '<name>', the object is made without it`.
+
+A game that does this states `object-parts` in its version resources' `EngineAbilities`; an older one
+passes the key by.
 
 ### A module's traders, loot and recipes
 
@@ -1120,6 +1197,7 @@ reads and acts on, the way it reads a character. The description says what a `.t
 |---|---|---|---|
 | Texture | `gamedata\textures\**\<name>.texasset` | `tex = 1` | `<name>.dds` |
 | Sound | `gamedata\sounds\**\<name>.sndasset` | `snd = 1` | `<name>.ogg` |
+| Sound event | `gamedata\sounds\**\<name>.sndevent` | `sndevent = 1` | nothing: it names the sounds it is made of |
 | Model | `gamedata\meshes\**\<name>.meshasset` | `mesh = 1` | `<name>.ogf` |
 
 ```lua
@@ -1141,11 +1219,11 @@ return {
   `textures`, `sounds` or `meshes` without the extension; case and slashes do not matter. Every
   enabled module's descriptions are read once, as the modules are mounted, whatever its mode; a later
   module wins over an earlier one for the same name. The log says, when there is any:
-  `* [assets] <t> texture(s), <s> sound(s), <m> model(s) described by <k> module(s)`.
+  `* [assets] <t> texture(s), <s> sound(s), <e> sound event(s), <m> model(s) described by <k> module(s)`.
 - **A key left out keeps what the game's file says**: a `.thm`, the `.ogg`'s comment, the `.ogf`. A
   texture, a sound or a model without a description - and every old mod's `.thm`, plain `.ogg` and
   plain `.ogf` - behaves exactly as before.
-- **The version rule** holds for every reader of a module's assets - these three, the characters
+- **The version rule** holds for every reader of a module's assets - these four, the characters
   (`npc`), the items (`item`) and the PDA layouts (`pda`); the quests and behaviour graphs have theirs
   (`ASSET_MIGRATE` in `xms_nq_load.script`). A header above the version the game reads is left out
   with one line, `! <module>\<file>: made for a newer game (version N, this game reads up to M)`; an
@@ -1175,12 +1253,110 @@ piece's own texture (`<name>@piece<n>`) is described as its texture is.
 | `min_distance`, `max_distance` | metres | where it starts to fade and where it is gone |
 | `volume` | number, `1` | its base volume |
 | `ai_distance` | metres | how far the AI hears it |
-| `type` | a word or a list of words, ORed | the game's sound type: `weapon_shooting`, `item_picking_up`, `monster_step`, `world_ambient`, `anomaly_idle`, ... - the names of `ai_sounds.h` without `SOUND_TYPE_`, in lower case; the parts (`weapon`, `shooting`, ...) as well; `no_sound` is none |
+| `type` | a word or a list of words, ORed | the game's sound type: `weapon_shooting`, `item_picking_up`, `monster_step`, `world_ambient`, `anomaly_idle`, ... - the names of `src/xrSound/SoundTypes.h` without `SOUND_TYPE_`, in lower case; the parts (`weapon`, `shooting`, ...) as well; `no_sound` is none |
 | `copyrighted` | boolean, `false` | it is not played while the [streamer mode](#streamer-mode) is on |
 | `streamer` | a sound name | what plays in its place then: a sound that exists and is not copyrighted itself; left out, nothing does |
+| `bus` | a bus of the mix: `voices`, `radio`, `interface`, `weapons`, `body`, `inner`, `creatures`, `surfaces`, `ambience`, `score`, `vehicles`, `world` | which volume of the player it follows and what it steps back for (SOUND.md, *The mix*); left out, its name and type tell |
 
-`copyrighted` and `streamer` are keys added within version 1: a description that has them is still
+`copyrighted`, `streamer` and `bus` are keys added within version 1: a description that has them is still
 `snd = 1`, and an older game passes them by.
+
+#### A sound event
+
+**A sound event** (`sndevent`) is the sound of a thing that changes while it sounds: loops laid over one another by
+the thing's numbers - an engine's turns, its load, its speed - and sounds of its moments, a start or a change of gear.
+
+```lua
+return {
+  sndevent = 1,
+  bus = "vehicles",
+  layers = {
+    { sound = [[my_mod\uaz\idle]],
+      fade = { by = "rpm", to = { 1100, 1700 } },
+      pitch = { by = "rpm", { 800, 1 }, { 1700, 1.6 } } },
+    { sound = [[my_mod\uaz\pull]],
+      fade = { { by = "rpm", from = { 1100, 1700 } }, { by = "load", from = { 0.1, 0.6 } } },
+      pitch = { by = "rpm", { 1100, 0.7 }, { 4500, 1.8 } } },
+    { sound = [[my_mod\uaz\coast]],
+      fade = { { by = "rpm", from = { 1100, 1700 } }, { by = "load", to = { 0.1, 0.6 } } },
+      pitch = { by = "rpm", { 1100, 0.7 }, { 4500, 1.8 } } },
+    { sound = [[my_mod\uaz\tyres]], start = "random",
+      gain = { by = "speed", { 0, 0 }, { 5, 0.3 }, { 20, 1 } } },
+  },
+  moments = {
+    { when = "gear", sounds = { [[my_mod\uaz\gear_1]], [[my_mod\uaz\gear_2]], [[my_mod\uaz\gear_3]] },
+      vary = { pitch = 0.04, level = 2 } },
+  },
+}
+```
+
+| Key | Takes | Means |
+|---|---|---|
+| `bus` | a bus of the mix | of all its sounds; left out, each finds its own as any sound does |
+| `min_distance`, `max_distance` | metres | of all its sounds, in place of their own |
+| `ai_distance` | metres | how far the creatures hear its loops, however loud each is; left out, the farthest of them. Its moments are heard as their sounds say |
+| `settles` | seconds, `0.05`; or a table of them by number, `{ rpm = 0.1, load = 0.25 }` | a number goes most of the way (63 %) to a new value in this time; `0` follows at once |
+| `layers` | a list, 8 at most | loops that all play from the start to the stop |
+| `layers[].sound` | a sound's name | it goes round and round |
+| `layers[].start` | `"random"` | begins somewhere inside the loop: two of the same thing side by side do not sound as one |
+| `moments` | a list | sounds played once |
+| `moments[].when` | the moment's name | several entries of one moment sound together |
+| `moments[].sound`, `.sounds` | a name, a list of names | one of them, never the one of the last time |
+| `moments[].vary` | `{ pitch = 0.04, level = 2 }` | each playing differs by up to this share of its speed either way (0.5 at most) and is up to so many decibels quieter (24 at most) |
+
+A layer and a moment both take:
+
+| Key | Takes | Means |
+|---|---|---|
+| `fade` | `{ by = "rpm", from = { a, b }, to = { c, d } }`, or a list of them | comes in while the number goes from `a` to `b`, goes out while it goes from `c` to `d`; `from` or `to` may be left out. Two layers that share a stretch - one's `to`, the other's `from` - are together as loud all the way across |
+| `gain` | a number, a curve, or a list of curves | how loud, `1` as recorded |
+| `pitch` | the same | how fast, `1` as recorded |
+
+A curve is `{ by = "rpm", { 800, 0.9 }, { 4500, 1.8 } }`: straight between its points, beyond them the outermost value.
+Everything a layer says is multiplied together.
+
+**Who plays it.** An event has its name among the sounds. A thing of the game that names a loop plays the event of that
+name when there is one, else the `.ogg`, as before. So a module gives an engine a new sound without changing the thing's
+config, model or script: it ships an event under the name the thing has.
+
+| The thing | Where its loop is named | Numbers | Moments |
+|---|---|---|---|
+| A car | `snd_name` of `[car_sound]` in the model's user data | `rpm` in turns a minute; `load` 0..1, what the engine gives of what it could at these turns; `speed` in m/s; `slip` in m/s, how much faster or slower the driving wheels roll than the car goes; `gear`, 0 is the reverse | `start`, `stop`, `gear`; one the event lacks is the recording the user data names (`engine_start`, `engine_stop`, `transmission_switch`) |
+| A helicopter | `engine_sound` of the spawned object | `speed` and `climb` in m/s, `load` 0..1, the share of its greatest acceleration | - |
+| A rocket, a grenade in flight | `snd_fly_sound` of its section | `speed` in m/s, `load` 1 while its engine burns, else 0 | - |
+| Anything else | a script: `xms.sound_event` (below) | those the event names | those the event names |
+
+**From a script.** `xms.sound_event(name, object [, offset [, bone]])` gives an object of the level an event, or a plain
+sound as a loop; nil when there is neither. It goes with the object, `offset` metres from its place or from the bone,
+and lasts as long as the script holds it: a binder keeps it in itself and stops it in `net_destroy`.
+
+```lua
+function generator:net_spawn(server_object)
+    if not object_binder.net_spawn(self, server_object) then return false end
+    self.sound = xms.sound_event([[my_mod\generator]], self.object)
+    if self.sound then
+        self.sound:set("load", 0)
+        self.sound:moment("start")
+        self.sound:start()
+    end
+    return true
+end
+```
+
+| Method | Does |
+|---|---|
+| `start()` | begins the loops at the numbers told so far; false when the object is not on the level or nothing plays |
+| `stop()` | they go out |
+| `playing()` | whether they play |
+| `set(number, value)` | tells a number; one the event does not follow is passed by |
+| `moment(name)` | plays the moment's sound; how many seconds it lasts, 0 without one |
+| `set_volume(volume)` | of all of it, `1` as described |
+| `set_size(metres)` | the radius of what sounds, from the next start on |
+| `hang(offset, bone)` | moves it on the object, from the next start on; `""` is no bone |
+
+A game that plays events states `sound-events` in its version resources' `EngineAbilities`; in a script,
+`xms.sound_api` is 2 or more. An older game never looks for the files: what the module names there as a thing's loop
+should be an `.ogg` too, or the thing is silent.
 
 **A model** (`mesh`) is applied when the model is loaded the first time; every instance of it
 shares the result.
@@ -1571,9 +1747,7 @@ Rules and limits:
 - Bone names are matched case-insensitively; they are lowercased on both sides.
 - A name absent from the current visual is skipped silently. Nothing is logged, so
   a typo looks exactly like the key doing nothing.
-- Only the first 64 bones of a visual can be addressed. The engine's visibility mask
-  is 64 bits wide; bones past that index are skipped instead of corrupting a
-  neighbour.
+- Any bone of a visual can be named; a visual has up to 256 of them.
 - The keys apply only while `scope_status` is attachable. A weapon with a permanent
   scope, or one whose scope was promoted to permanent by an upgrade, ignores them.
 - Visibility affects the first-person model only. The world model is untouched, which
@@ -1784,8 +1958,9 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
   Direct3D's packing and an explicit `register()` keeps its slot. The warnings FXC never printed
   (implicit conversions, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
 - Extra macros: `GRIZZLY_DXC=1`, `GRIZZLY_VULKAN=1`, `GRIZZLY_SPIRV=1`, `GRIZZLY_SM=66`,
-  `GRIZZLY_WAVE_LANES=<n>` only where the GPU has wave operations, `GRIZZLY_MIN16=1` only where it
-  honours 16-bit minimum precision. Put Shader Model 6 code behind them.
+  `GRIZZLY_WAVE_LANES=<n>` only where the GPU has wave operations. Put Shader Model 6 code behind
+  them. `min16float` needs no macro: it is `RelaxedPrecision`, which every GPU takes; a branch of a
+  shader kept for `GRIZZLY_MIN16` is not taken, its full-precision one is.
 - DXC refuses what FXC let through:
   - a second `SV_Position` input (a `float4 pos2d : SV_Position` parameter next to an input struct
     that already has one): read the struct's;
@@ -1856,6 +2031,20 @@ tracing quality) is shown on every GPU and active where hardware ray tracing is;
 touches it. Variable rate shading rides the quality presets (High and Extreme). A script reads what the session can run from
 `get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `sm`, `dlss`, `fsr`,
 `xess`, ...; the keys are listed in `VULKAN_RENDERER.md` section 6).
+
+### The sky
+
+A weather's keys name their pictures as they always did, and a picture is drawn as it was painted at the hour it is of. Over
+that hour's sun the engine turns it to where the sun stands and tints it for the sun's height (WEATHER.md, "The sky"). A
+picture without a sun in it, and a weather effect's, stay as they are; with `dynamic_sun_dir = false` in the `[environment]`
+section, where the sun stands as the keys say, every picture does.
+
+- `$user$sky0`, `$user$sky1`, `$user$env_s0` and `$user$env_s1` are the sky of the moment: both names of a pair are one cube,
+  already mixed, and a shader that mixes the two by the weather's weight gets the same. They have mips: `SampleLevel` with a
+  higher level reads a blurred sky.
+- A dome of a mod's own (`sky2.ps`) that samples `s_sky0` and `s_sky1` gets the pictures as they were painted. To show the sky
+  the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look into picture
+  `i` for a direction of the world and what its colour is multiplied by.
 
 ## How far things are drawn
 
@@ -1971,6 +2160,17 @@ the first) say how fast the beam catches up, and higher values hold it closer to
 `torch_offset` and `omni_offset` place the lights. The torches of other characters shine along
 their heads as before.
 
+## Lamps with `use_extra_light`
+
+A hanging lamp whose section says `use_extra_light = true` (and that has no ambient light of its own) shines with a cone
+half as wide and, from the third step of the lighting quality on, with a second, round light of three times its range and
+0.35 of its brightness, which stands for the light the walls throw back; `use_extra_shadow = true` gives that one a shadow.
+The beam itself has a fifth of the lamp's brightness at every quality when the lamp is of one colour, and all of it when
+the lamp has a `color_animator`: that is how such lamps have always been lit, and levels are lit by it.
+
+A zone's idle light with `use_extra_light = true` has the same round light, and its own keeps 0.7 of the colour while that
+one burns.
+
 ## Lamp falloff
 
 The local lights fell off by the stock window `saturate(1 - d^2/R^2)`: no hot spot, a pool of
@@ -2014,7 +2214,7 @@ a moving occluder leaves no trail, dropped where the stored depth is not the dep
 (3 %), blended in at 0.12; a cut or a missed frame starts it over. The filter writes
 `$user$gtao_cur`, the temporal pass `$user$ssao_temp` (what `combine_1` samples) and the history pair. The slices follow the preset - 1 on Low (the cheap
 tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now runs from Low up
-(Minimum keeps AO off, Default left the stock SSAO): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
+(Minimum keeps AO off): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
 `r__gtao_slices`, `r__gtao_temporal` (1), `r__gtao_blend` (0.12), re-applied by the preset sync.
 
 ## Sound: the room from the geometry, muffling through walls
@@ -2022,26 +2222,40 @@ tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now ru
 The sound engine itself - what mixes and places a sound, the device, the memory, the console's options, what a sound's
 file says - is `SOUND.md`.
 
-The level's authored sound zones (`level.snd_env`, the names of `sEnvironment.xr`) cover few places,
-and outside them - or in a zone with the room off, `identity` and `open_space` (the rookie
-village lies in one) - the stock reverb was off. There the listener now probes the static collision
-model five times a second while moving (`CSoundRender_Scene::probe_environment`): about 27
-directions from straight up to just below the horizon, 50 m each. A hit above is a cover, a hit
-around counts only on a surface steeper than a slope (ground seen at a grazing angle is no wall),
-and a passable material (a crown, a bush, an invisible wall - the flag the rain goes by) is none.
-Cover, walls, the share of the openings and the mean path to a surface become the reverb (OpenAL EFX):
-room level, Sabine decay with the openings as absorbers (0.2-4 s), early reflections from the
-nearest surface and their delay, size and diffusion. The hall of `light_test` comes out at a
-1.7 s tail, a house of the rookie village at 1.2 s, its square at a faint 0.5-0.8 s slapback, the
-open air dry. A zone with a room of its own or a script's `set_user_env` still wins; the
-environment glides to the target over a second as before.
+The level's authored sound zones (`level.snd_env`, the names of `sEnvironment.xr`) cover few places.
+Outside them, and in a zone with the room off (`identity`, `open_space`: the rookie village lies in
+one), the room is measured: rays go from the listener from wall to wall of the level's collision, and
+the materials say what each surface swallows. A cellar rings, a carpeted room does not, a yard answers
+from its walls, the open field is dry. A zone with a room of its own or a script's `set_user_env`
+still wins. A sound in another room is heard with that room's reverb as well.
 
-A sound the stock occlusion ray finds behind the geometry (`[sound] occlusion_scale`, the gain it
-keeps; passable materials no longer count) now also loses its highs: a low-pass filter on the source, up to 2000 mB at 5 kHz with the lows
-left to the stock gain, so the room send dulls too. World ambients and 2D sounds stay clear.
-`snd_geom_reverb` (1; 0 off, 2 logs the probes and the first muffled sounds), `snd_occlusion_hf`
-(2000), session only. Both need `snd_efx`. The room is heard on what sounds in the world and on the
-player's own weapon and body, never on music, the interface or any other flat sound.
+A sound behind a wall loses what the wall is made of and how thick it is; the same sound is heard
+round a corner or through an open door if there is a way, and from there. Doors, cars and large
+physical objects stand in the way like walls. `[sound] occlusion_scale` bounds what walls take (the
+gain a sound keeps behind a thin one; the thickest take two and a half times its decibels),
+`snd_occlusion_hf` (2000 mB at 5 kHz) the highs beside. A material is known by its name: one the
+engine's table does not list lets through what its sound occlusion factor states. Passable materials -
+crowns, bushes, invisible walls - never count.
+
+**What is heard all round** - a sound whose file states the type `world_ambient`, and every flat
+(2D) one - goes through walls as before. The sounds of the weather (`[ambient]` channels and effects,
+rain, thunder) are heard by how open each side of the listener is: from the window in a house, all
+round in a field, and as before on a level without a sky. The rain on a roof (`ambient\rainonroof`) is
+heard under it by the roof's material and height.
+
+**Shots and explosions** have layers beside their own recording: a distant shot far away, the echo of
+the open country near by, both from `configs\dead_air_x64_sounds.ltx` (`[shot]`, `[explosion]`; the file
+says its keys). Every weapon without a silencer and every explosive has them without a line of its own. A
+weapon takes others with `snd_shoot_layers = <section of that file>` in its section, an explosive with
+`snd_explode_layers`; `off` takes none. A sound that is layers itself (`snd_shoot` naming a section with
+`snd_1_layer`, `snd_2_layer`, ...) has only its own.
+
+A sound past 10 m arrives by the speed of sound, so a script that delays a far explosion or thunder by
+hand no longer needs to. How far the NPCs hear it, and when, does not change.
+
+`snd_geom_reverb` (1; 0 off, 2 logs the rooms that are measured) is for the session. The rooms need
+`snd_efx`. The room is heard on what sounds in the world and on the player's own weapon and body,
+never on music, the interface or any other flat sound.
 
 **A sound of the level** (`level.snd_static`, the sounds a module adds) is muffled while a wall
 stands between it and the listener, whatever type its file states. **The volume of a sound line**
@@ -2086,7 +2300,11 @@ What follows from it:
   1.4 seconds before they reach it, for a door that takes longer as much sooner as it takes, up to 4 seconds. Who goes
   through the doorway asks for the door to be opened, who only passes where the open leaf would stand for it to be shut.
   The door itself is moved by its script in `use_callback`, as before.
-- **People wait** for a leaf, a gate or a platform on its way that would meet them within a second and a half.
+- **Other creatures do so with `can_open_doors = true`** in their section; without it (the default) a shut door is a wall
+  to them, as before. The script of the door gets the creature in `use_callback` as the one who uses it: a script that
+  takes its user for a person has to ask who it is before a creature that opens doors meets it.
+- **People and creatures wait** for a leaf, a gate or a platform on its way that would meet them within a second and a half,
+  for six seconds at most.
 - **Whoever stands on a platform goes along with it**, turns with it, walks and jumps relative to it and keeps its speed
   when jumping off: the player, people, creatures. So does whoever stands on a thing at least four times as heavy, the
   roof of a car included.
@@ -2451,34 +2669,39 @@ volume, so the shadow the deck casts on the ground (and the break in the sun sha
 shadow of the cloud that shows, and the lens flare and the sun sprite fade by the column
 between the camera and the sun (read back from the map one frame late).
 
-Lightning lights the deck locally: the discharge is a bent channel inside the slab - a line
-a few kilometres long from where the line of sight through the bolt enters the deck (just
-inside the base for a visible bolt, so the glow sits on the channel's top; in the body of
-the slab for sheet lightning), its heading, length and bend rolled per discharge - lit like
-a capsule, falling off over a few hundred metres from the line and scattered by the cloud
-around it. The flash's share of the fog and sun colours is taken back out of the deck's own
-light, and the deck keeps the sun's real direction while the engine lends sun_dir to the
-bolt - so the clouds along the channel go white and the far deck stays as it was, instead of
-every cloud brightening with the fog. The sky dome behind the deck gets the same treatment:
-the compatibility archive carries `sky2.vs`/`sky2.ps`, which take the flash's uniform share
-of the sky colour (thunderbolt.ltx `sky_color`) back out and light the dome in a glow
-around the bolt, sixteen degrees wide, with a sixth of the stock share left everywhere else.
-The bolt's own direction is read before the effect inverts it to stand in for the sun -
-reading the inverted one had put the glow twelve kilometres away on the far side of the sky,
-a broad far brightening instead of a burst around the channel. The effect applies nothing
-on the frame it goes idle: the stock code still added the last flash colour after switching
-state, so for one frame the sun colour carried a full-strength flash that the deck had no
-record of - the whole deck lit by a noon sun, smeared over the next ten frames by the
-temporal blend. The sun shafts (`sunshaftsgeneration.ps` in the compatibility archive) take
-the sun's own direction, not the bolt's, so a discharge no longer sweeps the frame with rays
-from its screen position. The glow's falloff is a Lorentzian core with an exponential skirt
-(1.5 km), so a flash lights a few kilometres of deck around the channel and nothing beyond.
-Strikes cluster around a storm-cell heading that wanders from bolt to bolt (the stock effect
-kept every bolt in one narrow sector opposite the sun); two in five discharges stay inside
-the cloud with no channel drawn - sheet lightning, anywhere in the sky, living 0.6-1.8 s
-with two to five pulses of flicker, the flash of the scene following the same envelope. The
-deck's sun light also follows the weather's authored sun strength now: under a thunder
-cycle's near-black sun the clouds are lit by the sky alone.
+A storm that goes over the level - its phases, a front that closes the deck from one side, its wind, rain and lightning
+- is a timeline in the file of a weather effect (WEATHER.md, "Timelines"). A shader that reads the coverage takes
+`da_cloud_cover(xz)` of `da_clouds.h`, which has the front in it.
+
+Lightning is a discharge of its own beside the weather. As one begins it is rolled whole from the dice of its
+storm, which the weather's clock seeds, so the same storm comes again: where it is, the strokes of its light, its
+channel and its thunder (`src/xrEngine/env/Lightning.h`). The configs keep their meaning: `thunderbolt_period`,
+`thunderbolt_duration` and the collection of a weather's key, and in `thunderbolts.ltx` a bolt's colour animation,
+sound and gradients. Strikes stand about the heading of a storm cell that wanders from bolt to bolt; two in five
+discharges stay in the cloud, anywhere in the sky, and live 0.6-1.8 s with two to five pulses of flicker.
+
+- **The channel** is drawn from the record: a jagged trunk from the cloud to the ground with up to five branches,
+  which comes down until the first stroke and then lights whole. The bolt's gradients glow at its top and its
+  middle. `lightning_model` is not read.
+- **The light of a channel** jumps at two to four strokes that stand where the colour animation is bright and dies
+  away after each; over the whole life it is the animation's own.
+- **On the world** a discharge is a light beside the sun: a channel lights from its own side, with the shadows of
+  what stands within 80 m of the camera, and the clouds it lights add a share from their half of the sky. The sun
+  keeps its direction, its shadows and its shafts. The strength is `sun_color` of `[environment]` in
+  `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`.
+- **In the sky** it is local: the deck shines along a bent line a few kilometres long, falling off over some
+  1.5 km of cloud, the dome in a glow sixteen degrees wide about the discharge and by a sixth of its share
+  elsewhere. Whatever shows the sky shows the glow with it: the haze, the water, glossy surfaces and glass.
+- **The thunder** follows at 343 m/s, the crack of the near end first and then the deeper rumble of what is higher
+  up; a discharge in the cloud is one muffled roll. A strike within 150 m blows the grass about it down.
+
+For shaders `fog_color`, `L_sun_color`, `L_sun_dir_w` and `L_sun_dir_e` are the frame's one light, with the flash in
+it while it lasts - what a shader without a light pass of its own needs. `da_flash.h` has both apart: `da_fog_color`,
+`da_sun_color` and `da_sun_dir` without a flash, `da_flash_dir` (its `w` is 1 while one lasts), `da_flash_color` and
+`da_flash_sky` for the flash, and `da_flash_glow(dir)` for its glow in the sky.
+
+The deck's sun light follows the weather's authored sun strength: under a thunder cycle's near-black sun the clouds
+are lit by the sky alone.
 
 The volumetric tiers march real volumes: a Perlin-Worley base shape carved by Worley
 octaves, a height profile from stratus to cumulus chosen per cell, a Worley detail volume
@@ -2580,7 +2803,9 @@ metres wide at the end). A `strength` of 1 lays the grass down and blows at 6 m/
 the script's own that tells its sources apart: a source that is not said for 0.15 s dies down. The game's
 own: every explosion; an anomaly of a section with `blowout_wind`, which draws the air in while it winds up
 (the mincer turns it) and throws it out as it bursts; every flying helicopter within 200 m of the camera
-(`rotor_radius` of its section, 8.6 m by itself, 0 for none).
+(`rotor_radius` of its section, 8.6 m by itself, 0 for none). The same radius is the room a helicopter keeps to walls and
+to others in the air when it goes round what stands between it and the place it was sent to; with 0 it is half the width
+of its model.
 
 There may be hundreds: a frame carries the 512 nearest to the camera. On the processor whoever asks for the
 air of a place (`EnvironmentFrame::AirAt`: bodies, bullets, flames and their smoke) gets the weather's wind as
@@ -2675,8 +2900,7 @@ depth buffer is copied once after the g-buffer, a first-person pixel is told apa
 depth slice and its position is rebuilt with the HUD field of view (the deferred
 decompression put it about twice as far off-axis). The self-shadow of the hands is the sun's
 alone; a screen-space march toward each local light was tried and removed - along a
-silhouette it read as a dotted contact band. Off under MSAA, where the depth copy does not
-exist.
+silhouette it read as a dotted contact band.
 
 ## Actor movement tuning
 
@@ -2751,10 +2975,15 @@ This prevents a missing/fast blend from outliving a short animation without chan
 deliberately slow authored transition. Later dynamic speed changes do not retime a blend
 that is already running.
 
+On every other rig the outgoing cycle does not play on while the next one comes in: the joints
+go on from the pose shown at that moment with the speed they had and come to rest, and that
+pose gives way in the falloff time. The times and the curve are those of this section.
+
 First-person rigs - the hands, the attached weapon and the scene items of the animation
-module - are exempt from `min_time`: their cycles are authored with their own timing (a shot
-cycle snaps in at once, as in the original), and the floor turned every shot into a crossfade
-shorter than itself, with the bolt barely moving. The curve still applies to them.
+module - are exempt from this and from `min_time`: their cycles go on together, authored with
+their own timing (a shot cycle snaps in at once, as in the original), and the floor turned
+every shot into a crossfade shorter than itself, with the bolt barely moving. The curve still
+applies to them.
 
 `animation_blend_min_time` and `animation_blend_curve` are persistent console commands.
 The minimum applies when the next cycle starts or begins fading; the curve changes current
@@ -2845,6 +3074,19 @@ described in [`ANIMATIONS.md`](ANIMATIONS.md). What a mod can plug into:
   scene that lasts as long as a window, not a fixed length - and `game.scene_active()` says
   whether one is standing, which is the only way a fresh session can tell that a held scene
   outlived the script state that put it there.
+- **Climbing over a ledge**: `ledge_search()` makes a search, `search:find(db.actor)` says whether there is a ledge before
+  the actor. What is looked for is set beforehand: `lowest` (1.4) and `highest` (2.53) above the feet, `depth` (1.3) along
+  the view in `steps` (15) rays, `headroom` (1.7) above the top, `by_gaze` (true: no higher than the actor looks), `wide`
+  (true: a thin rim before a step is no ledge). The answer: `top`, `normal`, `wall` (the last free point before the wall),
+  `pass` (the point over the edge the way up goes through), `height` (of the top above the feet); without one `miss` says
+  why: `no point`, `no room` (a ceiling, or a top that holds nobody, such as leaves or water), `path blocked`, `busy` (the
+  actor rolls, sits, flies through walls or is dead). Copy the vectors: the next search writes over them.
+  `db.actor:begin_climb()` takes the body from the physics, `climb_to(pos)` places its feet and has to be called every
+  update, `end_climb(pos)` puts it onto the top and gives it back, `end_climb()` lets go of it where it is, and
+  `is_climbing()` says whether it is being carried. Each of the first three answers false when the actor cannot climb or
+  does not climb any more (he died, took a seat, or was not placed for half a second): the scene then gives back the camera,
+  the hands and the input without a landing. `set_actor_position(pos, true)` in a loop still works as it did, but the body
+  falls and lands between two calls.
 - **Intent hooks**: `_G.da_register_before_item_use(function(npc, item, flags) ... end)` sees
   every use before it happens (`flags.ret_value = false` cancels it); `_G.da_before_inventory`
   and `_G.da_before_wear` are single functions - wrap the existing one if you replace it. The
@@ -3423,10 +3665,9 @@ than the drops. Dumping the field costs a few hundred microseconds, so `visor_mo
 five a second across a wipe and the strip can be stepped through and measured. Every wrong version
 of the transport above was found that way and none of them was visible in a still.
 
-**The one trap.** The old block lived in `combine_2_naa.ps` alone, so it died the moment MSAA was
-on - the same asymmetry that had already cost this project once, noted in `combine_2_aa.ps` and
-then repeated one effect later. The new call is in both, and the blender binds the field into all
-four elements. Whoever adds the next post effect puts it in BOTH.
+**The one trap.** `combine_2_naa.ps` and `combine_2_aa.ps` each draw the last image, one without
+and one with the edge smoothing. The call is in both, and the blender binds the field into all their
+elements. Whoever adds the next post effect puts it in BOTH.
 
 ### Quality
 
@@ -3487,8 +3728,7 @@ distance, a screen-door sky on a birch seen from below, a bush "covered by the p
 The ground shader (`deffer_impl_flat.ps`) now raises a flag in the G-buffer for the pixels its
 puddle mask covers, and the reflection pass exits on every pixel without it. The flag rides in the
 packed hemi/material word (`gbuf_pack_hemi_mtl`): hemi keeps seven bits (steps of 1/127, an
-occlusion term never showed the eighth) and bit 13, the low FP16 mantissa bit, is the flag; in
-the unpacked G-buffer layout (`r3_gbuffer_opt off`) the sign of the material float carries it.
+occlusion term never showed the eighth) and bit 13, the low FP16 mantissa bit, is the flag.
 `gbuffer_data.ground` exposes it to any pass; `common_iostructs.h` is now shipped by the mod for
 that one field.
 
@@ -3508,7 +3748,7 @@ mirrors of the fog, the brightest things on the ground.
 
 Ground wetness starts over with a level load. The accumulator (the `rain_params` binder in
 `r2.cpp`, buildup and drying in minutes) carried a storm's puddles and dark ground into a save
-made in clear weather. `CRender::level_Load` now asks the binder to resolve itself on the first
+made in clear weather. A level load asks the binder to resolve itself on the first
 frame after the load, when the restored weather is current: raining - the ground has been under
 it for a while (wetness 1), dry - dry (0). Nothing is saved; `.scop`/`.scoc`/`.scov` are unchanged.
 
@@ -3565,7 +3805,7 @@ movement (the path `Calculate`) is unchanged.
 Landing with the jump key held turns a survivable fall into a forward roll that takes part of the
 impact - the Mirror's Edge landing, without animations. The engine decides at touchdown
 (`CActor::g_Physics`): the stock fall damage must be non-zero, and the ROLL's damage
-(`FallRollHealthLost`), through the outfit and the immunities, must be less than the current
+(`LandingRoll::HealthLost`), through the outfit and the immunities, must be less than the current
 health (`CActorCondition::PredictHealthLoss`). The first build tested the stock damage instead, so
 at low health a fall the roll would have survived killed the player anyway. The roll's loss then
 replaces the stock one before the landing's single hit is sent, so there is no stock hit and no
@@ -4075,6 +4315,8 @@ their own order. A step that is looked at is looked at whole: fail infos, fail f
 functions, and the first of them that answers ends it. So several steps that end in one frame say so in the order of the
 list. A function is asked again and again until it answers `true`: keep it a question, and put what must happen once
 into `add_on_complete_func` / `add_on_fail_func`. Nothing is asked while the game is paused.
+
+A save keeps a task with the names of its functions, its steps and its infos are not in it.
 
 `get_task(id, true)` is the task in progress; `get_task(id, false)` answers it as well and, when none is, the one that
 was given last under that id.
@@ -4617,8 +4859,8 @@ the thread draws those pictures and everything that moves itself:
 What a `.s` does beyond that - a render target, a script of its own - is not available to the thread; such a
 static is drawn as the game's picture of it. As the precache ends, the thread hands the screen back to the game's
 own frames (and to the key the game may wait for). In exclusive fullscreen, where no window can lie over the
-game's, and with `loading_screen_async 0`, the game draws the screen itself after each step and between the parts
-of the longest ones. The log tells how it went: `[loading] its own thread drew N frame(s), the first F ms after it was
+game's, and with `loading_screen_async 0`, the game draws the screen itself between the steps of the loading and
+while it waits for the ones that run beside them (ENGINE_ARCHITECTURE.md, "Loading a level"). The log tells how it went: `[loading] its own thread drew N frame(s), the first F ms after it was
 asked for; the longest wait between two M ms`. When the options apply as the menu closes, the screen comes up
 first and the renderer is reset under it. `loading_screen_capture <frames>` makes the thread save its own frames, four a second, into
 `screenshots\loading_<time>\` - the game's `r__capture` sees only the game's window.
@@ -4872,13 +5114,14 @@ on the loading screen, anywhere.
 - **Scripts:** `xms.streamer_mode()` -> boolean; `xms.sound_copyrighted(name)` -> boolean;
   `xms.sound_replacement(name)` -> the replacement's sound name, or nil (also when the replacement is copyrighted
   itself). They exist where the `xms` table does - with at least one module enabled; feature-test with
-  `xms.sound_api`.
+  `xms.sound_api`. `xms.sound_event` (*A sound event*) is there from `xms.sound_api` 2 on.
 - With the mode off a sound costs one flag test more than before; with it on, a sound's name is matched once and
   the answer is kept.
 
 ## NPC AI: what scripts and configs see now
 
-Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before. Every public name and call
+Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before, by rows that a config may
+change ("The brain of a mutant" below). Every public name and call
 form stays, but several existing calls now answer from the NPC's own knowledge instead of the truth. A script that
 relied on the old answers keeps running and gets honest ones.
 
@@ -4968,6 +5211,92 @@ without a profile gets `ai_profile_default`, scaled by rank band, and one log li
 
 **Testing.** `ai_feature <name> 0/1` switches one part of the AI at run time (`all` for everything; stock behaviour
 when off), `ai_stats` prints the counters, `ai_log_period <ms>` prints them periodically. None of them is saved.
+
+## The brain of a mutant
+
+What a mutant does is chosen by rows of data: its **skills**. At every update the rows are asked from the highest
+priority down, and the first one whose conditions hold is what the mutant does. The engine has the rows of every
+species built in; a config changes, adds or takes out single rows by name, for a species or for one monster section.
+
+```ini
+[brain_boar]                              ; every boar; [brain_<species>]
+panic   = 800, Panic, enemy, health_below:0.3      ; a boar fears nobody until it is hurt
+eat     = off                             ; and never stops to eat
+
+[boar_strong]:boar_weak
+brain   = brain_of_my_boar                ; this section alone, over the rows of its species
+
+[brain_of_my_boar]
+attack.flee = off                         ; a row of a choice below: "<choice>.<row>"
+```
+
+A row is `<name> = <priority>, <state>[, <condition>]...[, until_done[, <condition to begin>]...]`:
+
+- the **priority** is a whole number, the greater one is asked first; of two equal ones the row that came first;
+- the **state** is what the mutant does, by the names below; `none` lets whatever plays go on. A species that lacks one
+  of the common states gets it with the row that names it;
+- a **condition** is a word, with `!` before it when it must not hold and with `:` before its value if it takes one.
+  All conditions of a row must hold;
+- **`until_done`** makes the row last: it begins once its state is able to begin (there is a corpse to go to, a place
+  to steal to) and goes on until the state is complete. The conditions after it are asked at the beginning only, and
+  `rested:<ms>` among them is a pause since the row was last done. The conditions before it are asked all the time.
+
+A row that cannot be read, a state that is not to be chosen from there and a choice the species does not make are named
+in the log (`! [section] row = ...`) and left out; the rest of the rows works.
+
+| Condition | Holds when |
+|---|---|
+| `enemy`, `enemy_is_actor` | it knows an enemy; the enemy is the player |
+| `enemy_unseen:<ms>`, `enemy_nearer:<m>` | the enemy was last seen longer ago; is nearer |
+| `engaged` | the enemy is worth a fight to the species: a dog minds its home and its pack, a poltergeist what it has detected; for the others the same as `enemy` |
+| `afraid` | the enemy is too strong for it |
+| `hit`, `hit_within:<ms>` | it remembers a hit; one that recent |
+| `hears_dangerous`, `hears_interesting` | a sound of that kind |
+| `corpse` | it knows a corpse to eat |
+| `despondent`, `health_below:<0..1>` | its morale is gone; its health is under that share |
+| `at_home` | it stands within its home |
+| `controlled` | a controller leads it |
+| `attacks_on_move`, `runs_attack` | it is able to bite as it runs; to leap with its blow |
+| `rest_ordered`, `follow_ordered` | the leader of its squad says so |
+| `role:<name>` | the leader gave it that role in the attack (below) |
+| `busy` | an animation of a scene or of its own plays (a bloodsucker, a dog, a zombie) |
+| `drags`, `hides`, `scans`, `strolls` | a bloodsucker leaps to drag its prey away; a psy dog is out of its copies; a burer looks round; a resting mutant has lain long enough (in the choice `rest` alone) |
+| `chance:<0..1>` | so often, drawn at every update |
+| `opening`, `after:<state>` | nothing of this choice has run yet; that state ran last |
+
+The states a mutant may choose between, by the choice. The first one is of the mutant itself and has no name:
+
+| Choice | States | Rows of the engine, the most important first |
+|---|---|---|
+| (the mutant) | `Rest`, `Panic`, `Attack`, `Eat`, `HearInterestingSound`, `HearDangerousSound`, `Hitted` for all; `Controlled` where a controller may lead it; `Custom`, `Vampire_Execute` (bloodsucker), `BurerScanning` (burer), `Attack_Psy` (psy dog), `Attack_AttackHidden` (poltergeist) | `drag`, `busy`, `controlled`, `vampire`, `hide`, `panic`, `attack`, `hit`, `interest`, `alarm`, `scan`, `eat`, `rest`, as far as the species has them |
+| `attack` | `Attack_MoveToHomePoint`, `Attack_Steal`, `AttackCamp`, `Attack_FindEnemy`, `Attack_RunAway`, `Attack_RunAttack`, `Attack_OnTheRun`, `Attack_Melee`, `Attack_Run` | `home`, `steal`, `camp`, `search`, `flee`, `lunge`, `on_the_run`, `melee`, `run` |
+| `rest` | `SmartTerrainTask`, `CustomMoveToRestrictor`, `Rest_MoveToHomePoint`, `Squad_Rest`, `Squad_RestFollow`, `Rest_WalkGraphPoint`, `Rest_Idle`, `Rest_Fun`, `Rest_Sleep` | `task`, `restrictor`, `home`, `squad_rest`, `squad_follow`, `stroll`, `idle` |
+
+The species are `bloodsucker`, `boar`, `burer`, `cat`, `chimera`, `controller`, `dog`, `flesh`, `fracture`,
+`poltergeist`, `pseudodog`, `pseudogigant`, `psy_dog`, `snork`, `tushkano` and `zombie`; a species is the class of a
+section, not its name. The rows of the engine with their priorities are `src/xrGame/ai/monsters/brain_rows.cpp`. The
+attack of a dog, a burer, a controller, a chimera and a poltergeist is one state with rules of its own: they make no
+choice `attack`. A dog rests by rules of its own too.
+
+Mutants of one team, squad and group are a **pack**. Its leader is the one that spoke up to lead (a dog that wakes the
+pack) while it lives, else the living one with the lowest object id, and the pack is ordered by the brain of its leader.
+Those that attack one enemy share the ways to it out by roles, rows of the choice `squad`:
+
+```ini
+[brain_pseudodog]
+squad.rear   = off                        ; nobody runs round to the back
+squad.biter  = 850, front, nearest, 2     ; two more go straight on
+attack.search = 600, Attack_FindEnemy, enemy_unseen:12000, !role:lead
+```
+
+A role is `<name> = <priority>, <way>, <nearest|farthest>[, <how many>]`: from the highest priority down each takes so
+many of those that have none yet, the nearest to the enemy or the farthest from it; without a number it takes all that
+are left, and who is left without a role comes as it likes. The ways are `front` (as the nearest one comes), `behind`
+(from the far side), `side` (across, from the side it stands on) and `ring` (the next free step round the enemy on its
+side). The engine has `lead = 900, front, nearest, 1`, `rear = 800, behind, farthest, 1` and `flank = 0, ring, nearest`.
+
+What scripts do to a mutant stands above its brain: a scripted action, a captured body and a global action (rest, eat,
+attack, panic) work as they did, and the skills are asked again when the script lets go.
 
 ## Night vision
 

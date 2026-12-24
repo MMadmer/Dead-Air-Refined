@@ -11,6 +11,7 @@
 #include "PhysicsShellHolder.h"
 #include "da_shells.h"
 #include "debris.h"
+#include "level_air.h"
 #include "save_extension_chunk_ids.h"
 #include "xrEngine/VoxelTerrainEdits.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -104,6 +105,7 @@ void OnChanged(const Fbox& box)
 {
     const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
     Nav::Queue(box, s_loading);
+    LevelAir::changed(box);
     if (s_loading)
         return;
     GEnv.Render->remove_static_wallmarks(box);

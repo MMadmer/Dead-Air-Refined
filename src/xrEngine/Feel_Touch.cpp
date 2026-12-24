@@ -4,16 +4,19 @@
 #include "xr_object.h"
 using namespace Feel;
 
-void Touched::add(IGameObject* object, const ObjectWatch::Reaction& gone)
+void Touched::add(IGameObject* object, const ObjectHandle handle, const ObjectWatch::Reaction& gone)
 {
     m_objects.push_back(object);
-    m_watches.emplace_back(object, gone);
+    m_watches.emplace_back().set(handle, gone);
 }
 
-void Touched::erase(const size_t place)
+bool Touched::remove(const IGameObject* object)
 {
-    m_objects.erase(m_objects.begin() + place);
-    m_watches.erase(m_watches.begin() + place);
+    const auto place = std::find(m_objects.begin(), m_objects.end(), object);
+    if (place == m_objects.end())
+        return false;
+    erase(place - m_objects.begin());
+    return true;
 }
 
 void Touched::clear()
@@ -48,30 +51,21 @@ void Touch::feel_touch_update(Fvector& C, float R)
                 [O](const DenyTouch& deny) { return deny.O == O; }))
             continue;
 
-        feel_touch.add(O, MakeDelegate<&Touch::feel_touch_gone>(this));
+        feel_touch.add(O, handle_of(O), MakeDelegate<&Touch::feel_touch_gone>(this));
         feel_touch_new(O);
     }
 
     // Process results (DELETE)
-    for (size_t place = 0; place < feel_touch.size();)
-    {
-        IGameObject* O = feel_touch[place];
-        if (O->getDestroy() || !feel_touch_contact(O) || // Don't touch candidates for destroy
-            std::find(q_nearest.begin(), q_nearest.end(), O) == q_nearest.end())
-        {
-            feel_touch.erase(place);
-            feel_touch_delete(O);
-        }
-        else
-            ++place;
-    }
+    feel_touch.sweep(
+        [this](IGameObject* O) {
+            return !O->getDestroy() && feel_touch_contact(O) && // Don't touch candidates for destroy
+                std::find(q_nearest.begin(), q_nearest.end(), O) != q_nearest.end();
+        },
+        [this](IGameObject* O) { feel_touch_delete(O); });
 }
 
 void Touch::feel_touch_gone(IGameObject* O)
 {
-    const auto touched = std::find(feel_touch.begin(), feel_touch.end(), O);
-    if (touched == feel_touch.end())
-        return;
-    feel_touch.erase(touched - feel_touch.begin());
-    feel_touch_delete(O);
+    if (feel_touch.remove(O))
+        feel_touch_delete(O);
 }

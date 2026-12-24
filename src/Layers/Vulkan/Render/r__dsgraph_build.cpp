@@ -368,7 +368,12 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
         {
             pV->CalculateBones(TRUE);
             if (o.phase == CRender::PHASE_NORMAL && !(part.flags & ScenePart::Hands))
-                pV->shown_frame = Device.dwFrame;
+            {
+                Fvector centre;
+                part.xform.transform_tiny(centre, pV->vis.sphere.P);
+                const float distance = Device.vCameraPosition.distance_to(centre) - pV->vis.sphere.R;
+                pV->show(part.xform, 0.5f * float(Device.dwHeight) * Device.mProject._22 / std::max(distance, VIEWPORT_NEAR));
+            }
             for (auto& i : pV->children)
             {
                                                              // [use shader data from parent model, rather than it childrens]
@@ -583,7 +588,6 @@ void R_dsgraph_structure::build_subspace_dynamic()
             lstRenderablesOrdered.resize(lstRenderables.size());
             const auto calculateDistances = [&](const TaskRange<size_t>& range)
             {
-                const Prof::Zone zone("objects: distances");
                 for (size_t index = range.begin(); index != range.end(); ++index)
                 {
                     ISpatial* spatial = lstRenderables[index];
@@ -597,13 +601,9 @@ void R_dsgraph_structure::build_subspace_dynamic()
             };
 
             constexpr size_t minimumParallelRenderables = 512;
-            if (TaskScheduler && TaskScheduler->GetWorkersCount() > 1 &&
-                lstRenderables.size() >= minimumParallelRenderables)
-            {
-                xr_parallel_for(TaskRange<size_t>(0, lstRenderables.size(), 64), calculateDistances);
-            }
-            else
-                calculateDistances(TaskRange<size_t>(0, lstRenderables.size()));
+            const size_t count = lstRenderables.size();
+            const size_t grain = count >= minimumParallelRenderables ? 64 : minimumParallelRenderables;
+            xr_parallel_for("objects: distances", TaskRange<size_t>(0, count, grain), calculateDistances);
 
             std::sort(lstRenderablesOrdered.begin(), lstRenderablesOrdered.end(), [](const auto& left, const auto& right)
             {

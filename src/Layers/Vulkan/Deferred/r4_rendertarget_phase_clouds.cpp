@@ -5,8 +5,6 @@
 
 #include "xrEngine/IGame_Persistent.h"
 
-#include "da_async.h"
-
 namespace xray::render
 {
 // Previous frame's camera basis (the same model the march builds its rays from - not the
@@ -76,18 +74,6 @@ static void da_cloud_march_constants(CBackend& cmd_list, int tier, const ref_rt&
     cmd_list.set_c("da_cloud_target", tw, th, 1.f / tw, 1.f / th);
 }
 
-// da_cloud_early (da_clouds_hist.h): x = this march skips hidden texels, y = the march targets may
-// hold its sentinels. Without the depth alias (MSAA) both are 0 and every read is the
-// plain bilinear one of Gate 0. An odd render size marches every texel: the half-size target is its
-// floor, and the composite's taps then reach a pixel past the 4x4 the hidden test covers.
-static void da_cloud_set_early(CBackend& cmd_list, const DaAsyncTargets* state, bool skip_hidden)
-{
-    const bool alias = state && state->cloud_depth;
-    const bool even = !((Device.dwRenderWidth | Device.dwRenderHeight) & 1u);
-    cmd_list.set_c("da_cloud_early", skip_hidden && alias && even ? 1.f : 0.f, alias ? 1.f : 0.f, 0.f, 0.f);
-}
-
-// This frame becomes the history of the next.
 static void da_cloud_history_advance(CBackend& cmd_list, const ref_rt& current, const ref_rt& history)
 {
     HW.get_context(cmd_list.context_id)->CopyResource(history->pSurface, current->pSurface);
@@ -102,8 +88,8 @@ static STextureList g_da_cloud_no_textures;
 
 // The volumetric march (da_clouds_march.ps) at half resolution, every direction, blended
 // with the previous frame's result. Runs after the G-buffer and before the sun so the composite
-// finds it ready; on the async path too (the pixel pass with its early-out beat the
-// compute job, async.md "Final test phase results").
+// finds it ready: a texel whose whole footprint geometry covers is not marched, it holds a sentinel the
+// history and the composite leave out (da_clouds_hist.h).
 void CRenderTarget::phase_clouds_march()
 {
     if (!s_clouds_march || !rt_clouds[0] || !rt_clouds[1] || !g_pGamePersistent)
@@ -129,10 +115,6 @@ void CRenderTarget::phase_clouds_march()
 
     cmd_list.set_Element(s_clouds_march->E[0]);
     da_cloud_march_constants(cmd_list, tier, rt_clouds[0]);
-    // Texels whose whole footprint the G-buffer covered are not marched (they hold a sentinel the
-    // history and the composite leave out): only with this frame's depth under its alias
-    // (da_async_targets_create).
-    da_cloud_set_early(cmd_list, m_da_async, true);
     da_cloud_draw_quad(cmd_list, g_combine);
     cmd_list.set_Textures(&g_da_cloud_no_textures);
 
@@ -156,7 +138,6 @@ void CRenderTarget::phase_clouds_composite()
     RCache.set_ColorWriteEnable();
     RCache.set_Element(s_clouds_composite->E[0]);
     da_cloud_set_camera(RCache);
-    da_cloud_set_early(RCache, m_da_async, false);
     da_cloud_draw_quad(RCache, g_combine);
     RCache.set_Stencil(FALSE);
 }

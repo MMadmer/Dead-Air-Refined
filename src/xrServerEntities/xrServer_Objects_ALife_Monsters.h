@@ -41,13 +41,14 @@ public:
     shared_str character_profile();
     void set_character_profile(shared_str);
     shared_str specific_character();
-    void set_specific_character(shared_str);
+    void set_specific_character(shared_str id);
+    const shared_str& icon();
 
     CHARACTER_COMMUNITY_INDEX m_community_index;
     CHARACTER_REPUTATION_VALUE m_reputation;
     CHARACTER_RANK_VALUE m_rank;
     xr_string m_character_name;
-    shared_str m_icon_name;
+    shared_str m_icon_name; // none until it is asked for
 
     bool m_deadbody_can_take;
     bool m_deadbody_closed;
@@ -62,10 +63,6 @@ public:
 
     shared_str m_sCharacterProfile;
     shared_str m_SpecificCharacter;
-
-    //буферный вектор проверенных персонажей
-    xr_vector<shared_str> m_CheckedCharacters;
-    xr_vector<shared_str> m_DefaultCharacters;
 
 public:
     CSE_ALifeTraderAbstract(LPCSTR caSection);
@@ -682,6 +679,7 @@ public:
     virtual bool synchronize_location();
     virtual void try_switch_online();
     virtual void try_switch_offline();
+    Fvector switch_position(const Fvector& actor) const override;
     virtual void switch_online();
     virtual void switch_offline();
     virtual bool redundant() const;

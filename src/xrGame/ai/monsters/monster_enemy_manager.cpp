@@ -145,7 +145,6 @@ void CMonsterEnemyManager::update()
     if (enemy && see_enemy_now())
     {
         my_vertex_enemy_last_seen = monster->ai_location().level_vertex_id();
-        enemy_vertex_enemy_last_seen = enemy->ai_location().level_vertex_id();
 
         if (m_time_start_see_enemy == 0)
             m_time_start_see_enemy = time();
@@ -240,7 +239,6 @@ void CMonsterEnemyManager::reinit()
     danger_type = eNone;
 
     my_vertex_enemy_last_seen = monster->ai_location().level_vertex_id();
-    enemy_vertex_enemy_last_seen = u32(-1);
 
     m_time_updated = 0;
     m_time_start_see_enemy = 0;

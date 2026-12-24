@@ -12,6 +12,7 @@
 #include "xrCore/xrstring.h"
 #include "xrCommon/xr_vector.h"
 #include "xrSound/Sound.h"
+#include "xrCore/AnyButLast.h"
 
 class CInifile;
 class CLensFlareDescriptor;
@@ -71,7 +72,7 @@ public:
         void load(const CInifile& config, pcstr sect, pcstr sectionToReadFrom = nullptr);
 
         [[nodiscard]]
-        ref_sound& get_rnd_sound() { return m_sounds[Random.randI(m_sounds.size())]; }
+        ref_sound& get_rnd_sound() { return m_sounds[m_takes.next(u32(m_sounds.size()))]; }
 
         [[nodiscard]]
         u32 get_rnd_sound_time() const
@@ -96,6 +97,7 @@ public:
 
     protected:
         xr_vector<ref_sound> m_sounds;
+        AnyButLast m_takes;
     };
     using SSndChannelVec = xr_vector<SSndChannel*>;
 
@@ -113,7 +115,7 @@ public:
     const shared_str& get_ambients_config_filename() { return m_ambients_config_filename; }
     virtual void load(const CInifile& ambients_config, const CInifile& sound_channels_config,
         const CInifile& effects_config, const shared_str& section);
-    SEffect* get_rnd_effect() { return effects().empty() ? 0 : effects()[Random.randI(effects().size())]; }
+    SEffect* get_rnd_effect() { return effects().empty() ? 0 : effects()[Random.randI(s32(effects().size()))]; }
     u32 get_rnd_effect_time() { return Random.randI(m_effect_period.x, m_effect_period.y); }
     virtual SEffect* create_effect(const CInifile& config, pcstr id);
     virtual SSndChannel* create_sound_channel(const CInifile& config, pcstr id, pcstr sectionToReadFrom = nullptr);
@@ -131,6 +133,8 @@ public:
 
     float exec_time{}; // seconds of the day
     float exec_time_loaded{}; // as the file has it: an effect's keys move to the time it plays at
+    // The time of the day its sky was painted for, seconds, wherever the key is copied to; below zero for an effect's own.
+    float sky_time{-1.f};
 
     shared_str sky_texture_name;
     shared_str sky_texture_env_name;

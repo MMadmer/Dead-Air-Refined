@@ -1,14 +1,17 @@
 #include "stdafx.h"
 
 #include "SoundRender_Core.h"
+#include "SoundRender_Environment.h"
 
 u32 snd_device_id = 0;
+u32 psSoundRange = 0;
 
 ISoundScene* DefaultSoundScene{};
 
 namespace
 {
 constexpr pcstr SYSTEM_DEVICE = "system_default";
+constexpr pcstr MIX_CONFIG = "dead_air_x64_sound_mix.ltx";
 
 // A character in the code page of the game's texts (Windows-1251), 0 when it has none.
 char menu_char(u32 code)
@@ -66,6 +69,22 @@ xr_string menu_name(std::string_view utf8)
     return name.empty() ? "Audio device" : name;
 }
 } // namespace
+
+CSoundManager::CSoundManager() : mix(xr_make_unique<SoundMixTable>()) {}
+CSoundManager::~CSoundManager() = default;
+
+void CSoundManager::ReadMix()
+{
+    string_path path;
+    FS.update_path(path, "$game_config$", MIX_CONFIG);
+    if (FS.exist(path))
+        ReadMix(CInifile(path, TRUE));
+    else
+        Msg("! SOUND: there is no table of the mix (%s)", MIX_CONFIG);
+}
+
+// (The sound engine holds on to the table itself, not to what is in it.)
+void CSoundManager::ReadMix(const CInifile& ini) { *mix = SoundMixTable(ini); }
 
 void CSoundManager::AddDevice(const xr_string& menuName, const xr_string& name)
 {

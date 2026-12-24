@@ -6,7 +6,7 @@
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrServer_Objects_ALife_Items.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 #include "Level.h"
 #include "Include/xrRender/Kinematics.h"
@@ -72,7 +72,7 @@ constexpr float LANDING_DIP_HARD = deg2rad(2.5f);
 //
 // The big flat black wedge crawling over the ground at night IS the NPC's shadow - from his
 // own torch. The actor's lamp is pushed forward by an offset, but an NPC's is placed EXACTLY
-// in the guide bone (set_position(M.c) in the else branch of UpdateCL), inside the chest.
+// in the guide bone (LightPlace), inside the chest.
 // The shadow map's near plane is 10 cm and the whole torso lands in the map. The shadow is
 // also pointless there by construction - an NPC never blocks his own chest-mounted light,
 // and walls are already bounded by the stencil volume shared by all lamps. Turning it off
@@ -82,9 +82,6 @@ int ps_r__npc_torch_shadow = 0;
 CTorch::CTorch()
     : fBrightness(1.f), lanim(nullptr), guid_bone(BI_NONE),
       m_delta_h(0), m_switched_on(false),
-      light_render(GEnv.Render->light_create()),
-      light_render2(GEnv.Render->light_create()),
-      light_omni(GEnv.Render->light_create()),
       m_torch_inertion(5.f),
       m_bNightVisionEnabled(false), m_bNightVisionOn(false), m_night_vision(nullptr)
 {
@@ -92,20 +89,18 @@ CTorch::CTorch()
     m_torch_color.set(0.f, 0.f, 0.f, 0.f);
     m_torch2_color.set(0.f, 0.f, 0.f, 0.f);
 
-    light_render->set_type(IRender_Light::SPOT);
-    light_render->set_shadow(true);
-    light_render2->set_type(IRender_Light::SPOT);
-    light_render2->set_shadow(true);
-    light_omni->set_type(IRender_Light::POINT);
-    light_omni->set_shadow(false);
+    using Stand = LightFixture::Stand;
+    m_light.create(IRender_Light::SPOT).set_shadow(true);
+    m_light.follow(Stand::Of<&CTorch::LightPlace>(this));
+    m_second_light.create(IRender_Light::SPOT).set_shadow(true);
+    m_second_light.follow(Stand::Of<&CTorch::SecondLightPlace>(this));
+    m_glow.create(IRender_Light::POINT).set_shadow(false);
+    m_glow.follow(Stand::Of<&CTorch::GlowPlace>(this));
 }
 
 CTorch::~CTorch()
 {
     torchExtendedConfigs.erase(this);
-    light_render.destroy();
-    light_render2.destroy();
-    light_omni.destroy();
     xr_delete(m_night_vision);
 }
 
@@ -229,69 +224,59 @@ void CTorch::Switch()
     Switch(bActive);
 }
 
-void CTorch::Switch(bool light_on)
+void CTorch::SwitchLamp(bool light_on)
 {
     m_switched_on = light_on;
+    m_aim_is_due = true;
     da_ai_sense_on_torch(*this, light_on);
-    if (can_use_dynamic_lights())
-    {
-        light_render->set_active(light_on);
-        light_omni->set_active(smart_cast<CActor*>(H_Parent()) ? false : light_on);
-    }
-
-    if (light_trace_bone.c_str())
-    {
-        IKinematics* pVisual = smart_cast<IKinematics*>(Visual());
-        VERIFY(pVisual);
-        u16 bi = pVisual->LL_BoneID(light_trace_bone);
-
-        pVisual->LL_SetBoneVisible(bi, light_on, TRUE);
-        pVisual->CalculateBones(TRUE);
-    }
-}
-
-// The torch leaves its owner or dies, and the second beam goes out with it: UpdateCL stops placing it once the torch is
-// off, and left on it stood lit where the torch was taken off. Not in Switch: scripts call that whenever the torch reads
-// as off, which a flickering beam does every few frames, and the headlamp has to survive it.
-void CTorch::TurnOff()
-{
-    Switch(false);
-    light_render2->set_active(false);
-}
-
-void CTorch::Switch2(bool light_on)
-{
-    m_switched_on = light_on;
-    da_ai_sense_on_torch(*this, light_on);
-    if (can_use_dynamic_lights())
-    {
-        light_render2->set_active(light_on);
-        light_omni->set_active(light_on);
-    }
 
     if (light_trace_bone.c_str())
     {
         IKinematics* visual = smart_cast<IKinematics*>(Visual());
         VERIFY(visual);
-        const u16 bone = visual->LL_BoneID(light_trace_bone);
-        visual->LL_SetBoneVisible(bone, light_on, TRUE);
+        visual->LL_SetBoneVisible(visual->LL_BoneID(light_trace_bone), light_on, TRUE);
         visual->CalculateBones(TRUE);
     }
 }
 
+void CTorch::Switch(bool light_on)
+{
+    SwitchLamp(light_on);
+    const bool burns = light_on && can_use_dynamic_lights();
+    m_light.set(burns);
+    m_glow.set(burns && !smart_cast<CActor*>(H_Parent()));
+}
+
+// The torch leaves its owner or dies, and the second beam goes out with it. Not in Switch: scripts call that whenever the
+// torch reads as off, which a flickering beam does every few frames, and the headlamp has to survive it.
+void CTorch::TurnOff()
+{
+    Switch(false);
+    m_second_light.set(false);
+}
+
+void CTorch::Switch2(bool light_on)
+{
+    SwitchLamp(light_on);
+    const bool burns = light_on && can_use_dynamic_lights();
+    // The torch of a stalker has no second beam.
+    m_second_light.set(burns && (!H_Parent() || smart_cast<CActor*>(H_Parent())));
+    m_glow.set(burns);
+}
+
 void CTorch::SetTorchSpot(bool spot)
 {
-    light_render->set_type(spot ? IRender_Light::SPOT : IRender_Light::POINT);
+    m_light.main.render->set_type(spot ? IRender_Light::SPOT : IRender_Light::POINT);
 }
 
 void CTorch::SetTorchRadius(float value)
 {
-    light_render->set_cone(deg2rad(value));
+    m_light.main.render->set_cone(deg2rad(value));
 }
 
 void CTorch::SetTorchRange(float value)
 {
-    light_render->set_range(value);
+    m_light.set_range(value);
 }
 
 void CTorch::SetTorchInertion(float value)
@@ -302,25 +287,25 @@ void CTorch::SetTorchInertion(float value)
 void CTorch::SetTorchColorR(float value)
 {
     m_torch_color.r = value;
-    light_render->set_color(m_torch_color);
+    ApplyColor();
 }
 
 void CTorch::SetTorchColorG(float value)
 {
     m_torch_color.g = value;
-    light_render->set_color(m_torch_color);
+    ApplyColor();
 }
 
 void CTorch::SetTorchColorB(float value)
 {
     m_torch_color.b = value;
-    light_render->set_color(m_torch_color);
+    ApplyColor();
 }
 
 void CTorch::SetTorchColorA(float value)
 {
     m_torch_color.a = value;
-    light_render->set_color(m_torch_color);
+    ApplyColor();
 }
 
 void CTorch::SetTorchOffsetX(float value)
@@ -338,69 +323,73 @@ void CTorch::SetTorchOffsetZ(float value)
     m_torch_offset.z = value;
 }
 
-void CTorch::ApplyAnimationColor()
+// The colours a script names wait while a colour track runs the first beam and the glow.
+void CTorch::ApplyColor()
 {
-    Fcolor fclr = lanim->Calculate(Device.fTimeGlobal);
-    fclr.a = 1.f;
-    fclr.mul_rgb(fBrightness);
-    if (can_use_dynamic_lights())
-    {
-        light_render->set_color(fclr);
-        light_omni->set_color(fclr);
-    }
+    if (!lanim)
+        m_light.set_color(m_torch_color);
+}
+
+void CTorch::ApplySecondColor()
+{
+    m_second_light.set_color(m_torch2_color);
+    if (!lanim)
+        m_glow.set_color(m_torch2_color);
 }
 
 void CTorch::SetTorchAnimation(LPCSTR value)
 {
     const CLAItem* animation = LALib.FindItem(value);
-    // A script may take the animation off in the frame it went on, before UpdateCL has read a colour from it (callbacks
-    // run in hash order). The beam keeps this moment's colour: without it the hand lamp stayed as black as "no lamp" left it.
-    if (lanim && !animation)
-        ApplyAnimationColor();
+    if (animation)
+    {
+        m_light.set_color(animation, fBrightness);
+        m_glow.set_color(animation, fBrightness);
+    }
+    else if (lanim)
+    {
+        m_light.hold_color();
+        m_glow.hold_color();
+    }
     lanim = animation;
 }
 
 void CTorch::SetTorchTexture(LPCSTR value)
 {
-    light_render->set_texture(value);
+    m_light.main.render->set_texture(value);
 }
 
 void CTorch::SetTorch2Radius(float value)
 {
-    light_render2->set_cone(deg2rad(value));
+    m_second_light.main.render->set_cone(deg2rad(value));
 }
 
 void CTorch::SetTorch2Range(float value)
 {
-    light_render2->set_range(value);
+    m_second_light.set_range(value);
 }
 
 void CTorch::SetTorch2ColorR(float value)
 {
     m_torch2_color.r = value;
-    light_render2->set_color(m_torch2_color);
-    light_omni->set_color(m_torch2_color);
+    ApplySecondColor();
 }
 
 void CTorch::SetTorch2ColorG(float value)
 {
     m_torch2_color.g = value;
-    light_render2->set_color(m_torch2_color);
-    light_omni->set_color(m_torch2_color);
+    ApplySecondColor();
 }
 
 void CTorch::SetTorch2ColorB(float value)
 {
     m_torch2_color.b = value;
-    light_render2->set_color(m_torch2_color);
-    light_omni->set_color(m_torch2_color);
+    ApplySecondColor();
 }
 
 void CTorch::SetTorch2ColorA(float value)
 {
     m_torch2_color.a = value;
-    light_render2->set_color(m_torch2_color);
-    light_omni->set_color(m_torch2_color);
+    ApplySecondColor();
 }
 
 void CTorch::SetTorch2OffsetX(float value)
@@ -444,38 +433,47 @@ bool CTorch::net_Spawn(CSE_Abstract* DC)
     fBrightness = clr.intensity();
     float range = pUserData->r_float(TORCH_DEFINITION, "range_r2");
     m_torch_color = clr;
-    light_render->set_color(clr);
-    light_render->set_range(range);
-    light_render2->set_color(clr);
-    light_render2->set_range(range);
+    m_light.set_range(range);
+    m_second_light.set_color(clr);
+    m_second_light.set_range(range);
+    IRender_Light& light = *m_light.main.render;
+    IRender_Light& second_light = *m_second_light.main.render;
 
     const bool useVolumetric = pUserData->read_if_exists<bool>(TORCH_DEFINITION, "volumetric_enabled", false);
-    light_render->set_volumetric(useVolumetric);
+    light.set_volumetric(useVolumetric);
     if (useVolumetric)
     {
         float volQuality = pUserData->read_if_exists<float>(TORCH_DEFINITION, "volumetric_quality", 1.f);
         clamp(volQuality, 0.f, 1.f);
-        light_render->set_volumetric_quality(volQuality);
+        light.set_volumetric_quality(volQuality);
 
         float volIntensity = pUserData->read_if_exists<float>(TORCH_DEFINITION, "volumetric_intensity", 1.f);
         clamp(volIntensity, 0.f, 10.f);
-        light_render->set_volumetric_intensity(volIntensity);
+        light.set_volumetric_intensity(volIntensity);
 
         float volDistance = pUserData->read_if_exists<float>(TORCH_DEFINITION, "volumetric_distance", 1.f);
         clamp(volDistance, 0.f, 1.f);
-        light_render->set_volumetric_distance(volDistance);
+        light.set_volumetric_distance(volDistance);
     }
 
     Fcolor clr_o = pUserData->r_fcolor(TORCH_DEFINITION, "omni_color_r2");
     float range_o = pUserData->r_float(TORCH_DEFINITION, "omni_range_r2");
-    light_omni->set_color(clr_o);
-    light_omni->set_range(range_o);
+    m_glow.set_range(range_o);
+    if (lanim)
+    {
+        m_light.set_color(lanim, fBrightness);
+        m_glow.set_color(lanim, fBrightness);
+    }
+    else
+    {
+        m_light.set_color(clr);
+        m_glow.set_color(clr_o);
+    }
 
-    light_render->set_cone(deg2rad(pUserData->r_float(TORCH_DEFINITION, "spot_angle")));
-    light_render->set_texture(pUserData->r_string(TORCH_DEFINITION, "spot_texture"));
-    light_render2->set_cone(deg2rad(pUserData->r_float(TORCH_DEFINITION, "spot_angle")));
-    light_render2->set_texture(pUserData->r_string(TORCH_DEFINITION, "spot_texture"));
-
+    light.set_cone(deg2rad(pUserData->r_float(TORCH_DEFINITION, "spot_angle")));
+    light.set_texture(pUserData->r_string(TORCH_DEFINITION, "spot_texture"));
+    second_light.set_cone(deg2rad(pUserData->r_float(TORCH_DEFINITION, "spot_angle")));
+    second_light.set_texture(pUserData->r_string(TORCH_DEFINITION, "spot_texture"));
 
     //включить/выключить фонарик
     Switch(torch->m_active);
@@ -531,7 +529,8 @@ Fvector2 CTorch::UpdateBeam(CActor& actor, const Fvector2& look)
     const Fvector2 turn = {
         angle_difference_signed(look.x, m_beam.look.x), angle_difference_signed(look.y, m_beam.look.y) };
     m_beam.look = look;
-    const float dt = Device.fTimeDelta;
+    // A switch may ask for the beam once more in a frame it has moved in.
+    const float dt = std::exchange(m_beam.frame, Device.dwFrame) != Device.dwFrame ? Device.fTimeDelta : 0.f;
     if (dt > EPS_S)
     {
         // How fast the beam catches up, 1/s: what the speeds of the keys give at the widest lag.
@@ -594,121 +593,98 @@ void CTorch::UpdateCL()
     // through walls. NPC and dropped torches compete like any other light. Refreshed every
     // frame because ownership changes on pickup/drop.
     const bool actorOwned = !!smart_cast<CActor*>(H_Parent());
-    light_render->set_never_demote(actorOwned);
-    light_render2->set_never_demote(actorOwned);
-    light_omni->set_never_demote(actorOwned);
+    m_light.main.render->set_never_demote(actorOwned);
+    m_second_light.main.render->set_never_demote(actorOwned);
+    m_glow.main.render->set_never_demote(actorOwned);
 
     // Only the STALKER's torch loses its shadow (see ps_r__npc_torch_shadow); the actor's
     // and a dropped torch shadow as before. Refreshed every frame with ownership.
     const bool npcOwned = H_Parent() && !actorOwned;
-    light_render->set_shadow(!npcOwned || 0 != ps_r__npc_torch_shadow);
+    m_light.main.render->set_shadow(!npcOwned || 0 != ps_r__npc_torch_shadow);
 
     if (!m_switched_on)
         return;
 
-    CBoneInstance& BI = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(guid_bone);
-    Fmatrix M;
-
-    if (H_Parent())
+    if (actorOwned)
     {
-        const TorchExtendedConfig& config = torch_extended_config(this);
-        CActor* actor = smart_cast<CActor*>(H_Parent());
-        if (actor)
+        DrainCondition(Device.fTimeDelta);
+        if (GetCondition() <= 0.f)
         {
-            DrainCondition(Device.fTimeDelta);
-            if (GetCondition() <= 0.f)
-            {
-                TurnOff();
-                return;
-            }
-            smart_cast<IKinematics*>(H_Parent()->Visual())->CalculateBones_Invalidate();
+            TurnOff();
+            return;
         }
+    }
+    else if (!H_Parent() && getVisible() && m_pPhysicsShell)
+    {
+        m_switched_on = false;
+        m_light.set(false);
+        m_second_light.set(false);
+        m_glow.set(false);
+        return;
+    }
+    m_aim_is_due = true;
+}
 
-        if (H_Parent()->XFORM().c.distance_to_sqr(Device.vCameraPosition) < _sqr(OPTIMIZATION_DISTANCE))
+const CTorch::Aim& CTorch::TakeAim()
+{
+    if (!std::exchange(m_aim_is_due, false))
+        return m_aim;
+
+    IGameObject* carrier = H_Parent();
+    CActor* actor = smart_cast<CActor*>(carrier);
+    m_aim.of_actor = !!actor;
+    if (!carrier || carrier->XFORM().c.distance_to_sqr(Device.vCameraPosition) < _sqr(OPTIMIZATION_DISTANCE))
+    {
+        // The carrier's bones place the torch as they are computed, and the actor's follow his look.
+        if (IKinematics* model = carrier ? smart_cast<IKinematics*>(carrier->Visual()) : nullptr)
         {
-            // near camera
-            smart_cast<IKinematics*>(H_Parent()->Visual())->CalculateBones();
-            M.mul_43(XFORM(), BI.mTransform);
+            if (actor)
+                model->CalculateBones_Invalidate();
+            model->CalculateBones();
         }
-        else
-        {
-            // approximately the same
-            M = H_Parent()->XFORM();
-            H_Parent()->Center(M.c);
-            M.c.y += H_Parent()->Radius() * 2.f / 3.f;
-        }
-
-        if (actor)
-        {
-            const CCameraBase* camera = actor->active_cam() == eacLookAt ? actor->cam_Active() : actor->cam_FirstEye();
-            const Fvector2 beam = UpdateBeam(*actor, { -camera->yaw, -camera->pitch });
-
-            Fvector dir, right, up;
-            dir.setHP(beam.x + m_delta_h, beam.y);
-            Fvector::generate_orthonormal_basis_normalized(dir, up, right);
-
-            Fvector offset = M.c;
-            offset.mad(M.i, m_torch_offset.x);
-            offset.mad(M.j, m_torch_offset.y);
-            offset.mad(M.k, m_torch_offset.z);
-            light_render->set_position(offset);
-
-            offset = M.c;
-            offset.mad(M.i, config.torch2Offset.x);
-            offset.mad(M.j, config.torch2Offset.y);
-            offset.mad(M.k, config.torch2Offset.z);
-            light_render2->set_position(offset);
-
-            offset = M.c;
-            offset.mad(M.i, config.omniOffset.x);
-            offset.mad(M.j, config.omniOffset.y);
-            offset.mad(M.k, config.omniOffset.z);
-            light_omni->set_position(offset);
-
-            light_render->set_rotation(dir, right);
-            light_render2->set_rotation(dir, right);
-            light_omni->set_rotation(dir, right);
-
-        } // if(actor)
-        else
-        {
-            if (can_use_dynamic_lights())
-            {
-                light_render->set_position(M.c);
-                light_render->set_rotation(M.k, M.i);
-                light_render2->set_position(M.c);
-                light_render2->set_rotation(M.k, M.i);
-                light_render2->set_active(false);
-
-                Fvector offset = M.c;
-                offset.mad(M.i, config.omniOffset.x);
-                offset.mad(M.j, config.omniOffset.y);
-                offset.mad(M.k, config.omniOffset.z);
-                light_omni->set_position(offset);
-                light_omni->set_rotation(M.k, M.i);
-            } // if (can_use_dynamic_lights())
-
-        }
-    } // if(HParent())
+        m_aim.lamp.mul_43(XFORM(), smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(guid_bone).mTransform);
+    }
     else
     {
-        if (getVisible() && m_pPhysicsShell)
-        {
-            M.mul(XFORM(), BI.mTransform);
-
-            m_switched_on = false;
-            light_render->set_active(false);
-            light_render2->set_active(false);
-            light_omni->set_active(false);
-        } // if (getVisible() && m_pPhysicsShell)
+        // approximately the same
+        m_aim.lamp = carrier->XFORM();
+        carrier->Center(m_aim.lamp.c);
+        m_aim.lamp.c.y += carrier->Radius() * 2.f / 3.f;
     }
 
-    if (!m_switched_on)
-        return;
+    m_aim.beam = m_aim.lamp;
+    if (actor)
+    {
+        const CCameraBase* camera = actor->active_cam() == eacLookAt ? actor->cam_Active() : actor->cam_FirstEye();
+        const Fvector2 beam = UpdateBeam(*actor, { -camera->yaw, -camera->pitch });
+        m_aim.beam.k.setHP(beam.x + m_delta_h, beam.y);
+        Fvector::generate_orthonormal_basis_normalized(m_aim.beam.k, m_aim.beam.j, m_aim.beam.i);
+    }
+    return m_aim;
+}
 
-    // calc color animator
-    if (lanim)
-        ApplyAnimationColor();
+Fmatrix CTorch::PlaceAt(const Fvector& offset)
+{
+    const Aim& aim = TakeAim();
+    Fmatrix place = aim.beam;
+    aim.lamp.transform_tiny(place.c, offset);
+    return place;
+}
+
+// A stalker's beams begin in the lamp itself.
+Fmatrix CTorch::LightPlace()
+{
+    return PlaceAt(TakeAim().of_actor ? m_torch_offset : Fvector{});
+}
+
+Fmatrix CTorch::SecondLightPlace()
+{
+    return PlaceAt(TakeAim().of_actor ? torch_extended_config(this).torch2Offset : Fvector{});
+}
+
+Fmatrix CTorch::GlowPlace()
+{
+    return PlaceAt(torch_extended_config(this).omniOffset);
 }
 
 void CTorch::create_physic_shell() { CPhysicsShellHolder::create_physic_shell(); }

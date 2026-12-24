@@ -18,7 +18,7 @@ u32 da_dxc_shader_model();
 u32 da_dxc_native_model();
 // The highest shader model the loaded DXC targets (0 when dxcompiler.dll does not load); loads it on first use.
 u32 da_dxc_compiler_model();
-// "[dxc] shaders: ..." at the end of level_Load and at shutdown.
+// "[dxc] shaders: ..." at the end of a level's load and at shutdown.
 void da_dxc_log_stats();
 
 struct DaDxcDefine
@@ -46,7 +46,7 @@ struct DaDxcNative
 // A native pass shader: HLSL 2021, row-major matrices like every engine shader, DXC's own preprocessor
 // with #include through the file system (relative to the including file first, then the shader
 // root), always defined GRIZZLY_DXC, GRIZZLY_VULKAN, GRIZZLY_SM (of the target), GRIZZLY_WAVE_LANES (with wave
-// ops), GRIZZLY_MIN16 (with 16-bit min precision) and SMAP_ARRAY. Cached under
+// ops) and SMAP_ARRAY. Cached under
 // shaders_cache_grizzly/r6_v2/<tag>/native/<path>.<entry>.<target>/<defines hash>. Thread-safe.
 // false without the compiler, for a target above da_dxc_native_model(), for a library (no entry) or on a compile
 // error (logged with the first error). `bytecode` receives the container v2.

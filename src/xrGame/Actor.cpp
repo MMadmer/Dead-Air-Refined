@@ -34,12 +34,11 @@
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
 #include "HudItem.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "Bolt.h"
-#include "trade.h"
 #include "Inventory.h"
 
 #include "Level.h"
@@ -62,17 +61,19 @@
 #include "script_game_object.h"
 #include "game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrScriptEngine/script_function.hpp"
 #include "InventoryBox.h"
 #include "location_manager.h"
 #include "player_hud.h"
 #include "hazard_sense.h"
+#include "player/CameraClearance.h"
 #include "ui/UIDamageIndicator.h"
 #include "da_snow_deformers.h"
 #include "da_ice_game.h"
 #include "da_script_cam.h"
 #include "da_water_actor.h"
 #include "PHMovementControl.h"
-#include "xrEngine/xr_ioconsole.h"
+#include "xrEngine/XR_IOConsole.h"
 #include "ai/monsters/basemonster/base_monster.h"
 
 
@@ -102,15 +103,6 @@ u32 actor_section_checksum(pcstr section)
     return crc32(section, static_cast<u32>(xr_strlen(section)));
 }
 
-struct SprintGearFactors
-{
-    float weapon{};
-    float outfit{};
-};
-
-// Runtime-only factors preserve the actor layout used by legacy saves and native addons.
-xr_flat_hash_map<const CActor*, SprintGearFactors> actorSprintGearFactors;
-xr_flat_hash_map<const CActor*, CActor::MovementTuning> actorMovementTuning;
 xr_flat_hash_map<const CActor*, bool> actorKickModes;
 }
 
@@ -135,6 +127,7 @@ int psActorSleepTime = 1;
 CActor::CActor() : CEntityAlive()
 {
     m_hazards = std::make_unique<HazardSense>();
+    m_around_eye = std::make_unique<CameraClearance>();
 
     encyclopedia_registry = xr_new<CEncyclopediaRegistryWrapper>();
     game_news_registry = xr_new<CGameNewsRegistryWrapper>();
@@ -167,8 +160,6 @@ CActor::CActor() : CEntityAlive()
     fPrevCamPos = 0.0f;
     vPrevCamDir.set(0.f, 0.f, 1.f);
     fCurAVelocity = 0.0f;
-    // эффекторы
-    pCamBobbing = nullptr;
 
     r_torso.yaw = 0;
     r_torso.pitch = 0;
@@ -183,12 +174,8 @@ CActor::CActor() : CEntityAlive()
     b_DropActivated = 0;
     f_DropPower = 0.f;
 
-    m_fRunFactor = 2.f;
-    m_fCrouchFactor = 0.2f;
-    m_fClimbFactor = 1.f;
     m_fCamHeightFactor = 0.87f;
 
-    m_fFallTime = s_fFallTime;
     m_bAnimTorsoPlayed = false;
 
     m_pPhysicsShell = nullptr;
@@ -211,11 +198,7 @@ CActor::CActor() : CEntityAlive()
     m_pObjectWeLookingAt = nullptr;
     m_bPickupMode = false;
 
-    m_pActorEffector = nullptr;
-
     SetZoomAimingMode(false);
-
-    m_fSprintFactor = 4.f;
 
     m_pUsableObject = nullptr;
 
@@ -245,12 +228,8 @@ CActor::CActor() : CEntityAlive()
 CActor::~CActor()
 {
     drop_shadow_caster();
-    m_fall_roll.active = false;
-    m_fall_roll.restore_frames = -1;
 
     actorAdrenalineTimes.erase(this);
-    actorSprintGearFactors.erase(this);
-    actorMovementTuning.erase(this);
     actorKickModes.erase(this);
 
     xr_delete(m_location_manager);
@@ -267,8 +246,6 @@ CActor::~CActor()
     m_HeavyBreathSnd.destroy();
     m_BloodSnd.destroy();
     m_DangerSnd.destroy();
-
-    xr_delete(m_pActorEffector);
 
     xr_delete(m_pPhysics_support);
 
@@ -365,102 +342,17 @@ void CActor::Load(LPCSTR section)
     set_box(section, *character_physics_support()->movement(), 1);
     set_box(section, *character_physics_support()->movement(), 0);
 
-    m_fWalkAccel = pSettings->r_float(section, "walk_accel");
-    m_fJumpSpeed = pSettings->r_float(section, "jump_speed");
-    m_fRunFactor = pSettings->r_float(section, "run_coef");
-    m_fRunBackFactor = pSettings->r_float(section, "run_back_coef");
-    m_fWalkBackFactor = pSettings->r_float(section, "walk_back_coef");
-    m_fCrouchFactor = pSettings->r_float(section, "crouch_coef");
-
-    // Landing roll: two numbers, two effects. The damage reduction is the share of the peak
-    // landing force a parkour roll takes off a stiff landing - 0.43, the force-plate result from
-    // 0.75 m (Puddle and Maulder 2013) - applied to the loss above the threshold. The threshold
-    // raise is the share by which the no-damage landing speed grows: 0.375 of ph_crash_speed_min
-    // (Dead Air's 13 m/s becomes 17.9, a fall of some sixteen metres instead of nine). Scaling the
-    // speed itself by (1 - 0.43) did both at once and made a roof jump free: the no-damage speed
-    // went to 22.8 m/s, a 26 m drop. Duration and the forward speed profile follow the measured
-    // roll: ~0.35 s of ground contact plus the rise, 2.6 m/s forward at the end of contact, some
-    // two metres covered.
-    m_fall_roll.damage_reduction = READ_IF_EXISTS(pSettings, r_float, section, "fall_roll_damage_reduction", 0.43f);
-    clamp(m_fall_roll.damage_reduction, 0.f, 0.95f);
-    m_fall_roll.threshold_raise = READ_IF_EXISTS(pSettings, r_float, section, "fall_roll_threshold_raise", 0.375f);
-    clamp(m_fall_roll.threshold_raise, 0.f, 2.f);
-    m_fall_roll.duration = READ_IF_EXISTS(pSettings, r_float, section, "fall_roll_time", 1.2f);
-    clamp(m_fall_roll.duration, 0.3f, 3.f);
-    m_fall_roll.speed_start = READ_IF_EXISTS(pSettings, r_float, section, "fall_roll_speed_start", 2.6f);
-    m_fall_roll.speed_end = READ_IF_EXISTS(pSettings, r_float, section, "fall_roll_speed_end", 1.0f);
-    m_fall_roll.yaw_sens = READ_IF_EXISTS(pSettings, r_float, section, "fall_roll_yaw_sensitivity", 0.25f);
-    clamp(m_fall_roll.yaw_sens, 0.f, 1.f);
-    // The roll's own sound (fall_roll_snd, 2D like the heavy breath): the tumble of the body
-    // and the gear, played once as the roll begins. Created on first use, see StartFallRoll.
+    m_gait.Load(section);
+    m_landing_roll.Load(section);
+    // The tumble of the body and the gear, 2D like the heavy breath. Created on first use, see StartFallRoll.
     m_fall_roll_snd_name = READ_IF_EXISTS(pSettings, r_string, section, "fall_roll_snd", "actor\\fall_roll");
-    m_fClimbFactor = pSettings->r_float(section, "climb_coef");
-    m_fSprintFactor = pSettings->r_float(section, "sprint_koef");
     m_fBreath = READ_IF_EXISTS(pSettings, r_float, section, "breath_koef", 0.2f);
-
-    {
-        // Optional movement tuning; absent keys keep the historical hardcoded values.
-        CActor::MovementTuning tuning;
-        tuning.legacy_weight_divisor =
-            READ_IF_EXISTS(pSettings, r_float, section, "sprint_weight_divisor", tuning.legacy_weight_divisor);
-        tuning.legacy_penalty_cap =
-            READ_IF_EXISTS(pSettings, r_float, section, "sprint_weight_penalty_max", tuning.legacy_penalty_cap);
-        tuning.gear_penalty_cap =
-            READ_IF_EXISTS(pSettings, r_float, section, "sprint_gear_penalty_max", tuning.gear_penalty_cap);
-        tuning.sprint_floor = READ_IF_EXISTS(pSettings, r_float, section, "sprint_koef_min", tuning.sprint_floor);
-        tuning.overweight_rate =
-            READ_IF_EXISTS(pSettings, r_float, section, "overweight_slowdown_rate", tuning.overweight_rate);
-        tuning.overweight_cap =
-            READ_IF_EXISTS(pSettings, r_float, section, "overweight_slowdown_max", tuning.overweight_cap);
-        tuning.overweight_speed_floor =
-            READ_IF_EXISTS(pSettings, r_float, section, "overweight_speed_min", tuning.overweight_speed_floor);
-
-        // A zero divisor would divide by zero; the rest only have to stay finite and
-        // non-negative. Bad values fall back to the default instead of killing the game -
-        // this is mod data, and the section is re-read on every outfit change.
-        const auto sane = [](float value, float fallback, bool nonzero = false) {
-            if (!std::isfinite(value) || value < 0.f || (nonzero && fis_zero(value)))
-                return fallback;
-            return value;
-        };
-        tuning.legacy_weight_divisor = sane(tuning.legacy_weight_divisor, 10.f, true);
-        tuning.legacy_penalty_cap = sane(tuning.legacy_penalty_cap, 0.5f);
-        tuning.gear_penalty_cap = sane(tuning.gear_penalty_cap, 1.5f);
-        tuning.sprint_floor = sane(tuning.sprint_floor, 0.3f);
-        tuning.overweight_rate = sane(tuning.overweight_rate, 0.0015f);
-        tuning.overweight_cap = sane(tuning.overweight_cap, 1.0f);
-        tuning.overweight_speed_floor = sane(tuning.overweight_speed_floor, 0.3f);
-        actorMovementTuning.insert_or_assign(this, tuning);
-    }
-
-    const bool hasSprintWeaponFactor = pSettings->line_exist(section, "sprint_weapon_koef");
-    const bool hasSprintOutfitFactor = pSettings->line_exist(section, "sprint_outfit_koef");
-    R_ASSERT3(hasSprintWeaponFactor == hasSprintOutfitFactor,
-        "Sprint gear coefficients must be defined together", section);
-    if (hasSprintWeaponFactor)
-    {
-        SprintGearFactors sprintGearFactors;
-        sprintGearFactors.weapon = pSettings->r_float(section, "sprint_weapon_koef");
-        sprintGearFactors.outfit = pSettings->r_float(section, "sprint_outfit_koef");
-        R_ASSERT3(std::isfinite(sprintGearFactors.weapon) && sprintGearFactors.weapon >= 0.f,
-            "Invalid sprint gear coefficient", "sprint_weapon_koef");
-        R_ASSERT3(std::isfinite(sprintGearFactors.outfit) && sprintGearFactors.outfit >= 0.f,
-            "Invalid sprint gear coefficient", "sprint_outfit_koef");
-        actorSprintGearFactors.insert_or_assign(this, sprintGearFactors);
-    }
-    else
-    {
-        actorSprintGearFactors.erase(this);
-    }
-
-    m_fWalk_StrafeFactor = READ_IF_EXISTS(pSettings, r_float, section, "walk_strafe_coef", 1.0f);
-    m_fRun_StrafeFactor = READ_IF_EXISTS(pSettings, r_float, section, "run_strafe_coef", 1.0f);
 
     m_fZoomInertion = 0.f;
     m_fRecoilCoeff = 1.f;
 
     m_fCamHeightFactor = pSettings->r_float(section, "camera_height_factor");
-    character_physics_support()->movement()->SetJumpUpVelocity(m_fJumpSpeed);
+    character_physics_support()->movement()->SetJumpUpVelocity(m_gait.jump);
     float AirControlParam = pSettings->r_float(section, "air_control_param");
     character_physics_support()->movement()->SetAirControlParam(AirControlParam);
 
@@ -588,7 +480,7 @@ void CActor::Hit(SHit* pHDS)
 
     if (!sndHit[HDS.hit_type].empty() && conditions().PlayHitSound(pHDS))
     {
-        ref_sound& S = sndHit[HDS.hit_type][Random.randI(sndHit[HDS.hit_type].size())];
+        ref_sound& S = sndHit[HDS.hit_type][m_hit_takes[HDS.hit_type].next(u32(sndHit[HDS.hit_type].size()))];
         bool b_snd_hit_playing = sndHit[HDS.hit_type].end() !=
             std::find_if(sndHit[HDS.hit_type].begin(), sndHit[HDS.hit_type].end(), playing_pred());
 
@@ -676,7 +568,7 @@ void CActor::Hit(SHit* pHDS)
     }
 
     // slow actor, only when he gets hit
-    m_hit_slowmo = conditions().HitSlowmo(pHDS);
+    m_movement.SlowDown(conditions().HitSlowmo(pHDS));
 
     //---------------------------------------------------------------
     if ((Level().CurrentViewEntity() == this) && (HDS.hit_type == ALife::eHitTypeFireWound))
@@ -684,14 +576,12 @@ void CActor::Hit(SHit* pHDS)
         HitSector(HDS.who, Level().Objects.net_Find(HDS.weaponID));
     }
 
-    if ((mstate_real & mcSprint) && Level().CurrentEntity() == this && conditions().DisableSprint(pHDS))
+    if ((MovingState() & mcSprint) && Level().CurrentEntity() == this && conditions().DisableSprint(pHDS))
     {
         bool const is_special_burn_hit_2_self = (pHDS->who == this) && (pHDS->boneID == BI_NONE) &&
             ((pHDS->hit_type == ALife::eHitTypeBurn) || (pHDS->hit_type == ALife::eHitTypeLightBurn));
         if (!is_special_burn_hit_2_self)
-        {
-            mstate_wishful &= ~mcSprint;
-        }
+            m_movement.StopSprint();
     }
     // the stock hit mark is the damage indicator's when that is on
     if (!m_disabled_hitmarks && !g_dar_damage_indicator)
@@ -722,12 +612,9 @@ void CActor::Hit(SHit* pHDS)
         tLuaHit.m_tHitType = HDS.hit_type;
         tLuaHit.m_tpDraftsman = CGameObject::lua_game_object(HDS.who);
 
-        luabind::functor<bool> funct;
-        if (GEnv.ScriptEngine->functor("_G.CActor__BeforeHitCallback", funct))
-        {
-            if (!funct(smart_cast<CGameObject*>(this->lua_game_object()), &tLuaHit, HDS.boneID))
-                return;
-        }
+        static CScriptFunction<bool> before_hit("_G.CActor__BeforeHitCallback");
+        if (before_hit.find() && !before_hit(smart_cast<CGameObject*>(this->lua_game_object()), &tLuaHit, HDS.boneID))
+            return;
 
         HDS.power = tLuaHit.m_fPower;
         HDS.impulse = tLuaHit.m_fImpulse;
@@ -735,13 +622,9 @@ void CActor::Hit(SHit* pHDS)
         HDS.hit_type = (ALife::EHitType)(tLuaHit.m_tHitType);
 
         /* AVO: send script callback*/
-        callback(GameObject::eHit)(
-            this->lua_game_object(),
-            HDS.damage(),
-            HDS.direction(),
-            CGameObject::lua_game_object(HDS.who),
-            HDS.boneID
-        );
+        if (const auto& listener = callback(GameObject::eHit))
+            listener(this->lua_game_object(), HDS.damage(), HDS.direction(), CGameObject::lua_game_object(HDS.who),
+                HDS.boneID);
     }
     // the health a hit takes is the condition's to apply later: what is due, before and after
     const float due = conditions().GetHealth() + conditions().PendingHealthDelta();
@@ -915,8 +798,9 @@ void CActor::Die(IGameObject* who)
     start_tutorial("game_over");
 
     m_command = {};
-    mstate_wishful &= ~mcAnyMove;
-    mstate_real &= ~mcAnyMove;
+    MoveSense sense = SenseMovement(0);
+    sense.alive = false;
+    AnswerMovement(m_movement.Follow(sense));
 
     xr_delete(m_sndShockEffector);
 }
@@ -925,11 +809,13 @@ void CActor::SwitchOutBorder(bool new_border_state)
 {
     if (new_border_state)
     {
-        callback(GameObject::eExitLevelBorder)(lua_game_object());
+        if (const auto& listener = callback(GameObject::eExitLevelBorder))
+            listener(lua_game_object());
     }
     else
     {
-        callback(GameObject::eEnterLevelBorder)(lua_game_object());
+        if (const auto& listener = callback(GameObject::eEnterLevelBorder))
+            listener(lua_game_object());
     }
     m_bOutBorder = new_border_state;
 }
@@ -939,67 +825,57 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
     // Correct accel
     Fvector accel;
     accel.set(_accel);
-    m_hit_slowmo -= dt;
-    if (m_hit_slowmo < 0)
-        m_hit_slowmo = 0.f;
+    accel.mul(1.f - m_movement.Slowdown());
 
-    accel.mul(1.f - m_hit_slowmo);
+    // The roll drives the body itself: a fixed speed where the player looks, untouched by the hit
+    // slow-down the landing has just applied (that was the standstill and the "slow at low health"
+    // feel), by stamina, by the crouch factor or by the speed the player arrived with. Metres per
+    // second; the movement control takes a tenth of the vector's length as its velocity ceiling.
+    if (m_movement.Mode() == MoveMode::Roll)
+        accel.mul(WalkFrame().forward, m_landing_roll.Speed(m_movement.RollShare()) * 10.f);
 
-    // The roll drives the body itself: a fixed speed in the camera's yaw direction, untouched
-    // by the hit slow-down the landing has just applied (that was the standstill and the
-    // "slow at low health" feel), by stamina, by the crouch factor or by the speed the player
-    // arrived with. Metres per second; the movement control takes a tenth of the vector's
-    // length as its velocity ceiling.
-    if (m_fall_roll.active && g_Alive())
-    {
-        const float k = clampr(m_fall_roll.time / m_fall_roll.duration, 0.f, 1.f);
-        const float speed = m_fall_roll.speed_start + (m_fall_roll.speed_end - m_fall_roll.speed_start) * k;
-        Fvector dir = cameras[eacFirstEye]->vDirection;
-        dir.y = 0.f;
-        if (dir.square_magnitude() > EPS_S)
-            dir.normalize();
-        else
-            dir.set(0.f, 0.f, 1.f);
-        accel.mul(dir, _max(speed, 0.f) * 10.f);
-    }
-
+    const bool carried = m_movement.Carried();
     if (g_Alive())
     {
-        if (mstate_real & mcClimb && !cameras[eacFirstEye]->bClampYaw)
+        if (m_movement.Mode() == MoveMode::Ladder && !cameras[eacFirstEye]->bClampYaw)
             accel.set(0.f, 0.f, 0.f);
-        character_physics_support()->movement()->Calculate(accel, cameras[cam_active]->vDirection, 0, jump, dt, false);
+        if (carried)
+        {
+            // The step is taken all the same: the borders and the water are told by it.
+            accel.set(0.f, 0.f, 0.f);
+            character_physics_support()->movement()->SetPosition(Position());
+            character_physics_support()->movement()->SetVelocity(0.f, 0.f, 0.f);
+        }
+        character_physics_support()->movement()->Calculate(accel, cameras[cam_active]->pose.forward(), 0, jump, dt, false);
         bool new_border_state = character_physics_support()->movement()->isOutBorder();
         if (m_bOutBorder != new_border_state && Level().CurrentEntity() == this)
         {
             SwitchOutBorder(new_border_state);
         }
-        if (!psActorFlags.test(AF_NO_CLIP))
-        {
+        if (!carried)
             character_physics_support()->movement()->GetPosition(Position());
-        }
-        character_physics_support()->movement()->bSleep = false;
     }
 
-    if (g_Alive())
+    if (g_Alive() && !carried)
     {
         // Landing roll: jump held on touchdown and a real landing hit. Survival is judged on what
-        // the ROLL costs (FallRollHealthLost through the same armour and immunity path), not on
+        // the ROLL costs (LandingRoll::HealthLost through the same armour and immunity path), not on
         // the stiff landing: a fall only the tumble survives is rolled, and the roll's loss
         // replaces the stock one before the hit below is sent - one hit per landing. When even
         // the roll would kill, there is no roll and the stock hit stands.
         {
             CPHMovementControl* mc = character_physics_support()->movement();
-            if (!m_fall_roll.active && !fis_zero(mc->gcontact_HealthLost) && (GetWishfulBodyState() & mcJump) &&
+            if (!m_movement.Rolls() && !fis_zero(mc->gcontact_HealthLost) && (GetWishfulBodyState() & mcJump) &&
                 !m_holder && Level().CurrentEntity() == this)
             {
-                const float roll_loss = FallRollHealthLost(mc->GetContactSpeed());
+                const float roll_loss =
+                    m_landing_roll.HealthLost(mc->GetContactSpeed(), mc->GetMinCrashSpeed(), mc->GetMaxCrashSpeed());
                 const float predicted =
                     conditions().PredictHealthLoss(roll_loss, mc->CollisionDamageInfo()->HitType(), mc->ContactBone());
-                if (predicted < conditions().GetHealth())
+                if (predicted < conditions().GetHealth() && StartFallRoll())
                 {
                     mc->gcontact_HealthLost = roll_loss;
-                    mc->gcontact_Power *= 1.f - m_fall_roll.damage_reduction;
-                    StartFallRoll();
+                    mc->gcontact_Power *= 1.f - m_landing_roll.damage_reduction;
                 }
             }
         }
@@ -1035,8 +911,8 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
 
 void CActor::FollowBody()
 {
-    // Who sits, flies through walls or lies dead is placed by something else.
-    if (m_holder || !getEnabled() || !Ready() || !g_Alive() || Level().CurrentEntity() != this || psActorFlags.test(AF_NO_CLIP))
+    // Who sits, climbs over, flies through walls or lies dead is placed by something else.
+    if (m_holder || !getEnabled() || !Ready() || !g_Alive() || Level().CurrentEntity() != this || m_movement.Carried())
         return;
 
     CPHMovementControl* body = character_physics_support()->movement();
@@ -1076,31 +952,6 @@ float CActor::currentFOV()
     float baseFov = (hasZoomTexture ? 75.0f : g_fov) * fovScale;
     clamp(baseFov, 5.0f, 179.0f);
     return rad2deg(2.f * atanf(tanf(deg2rad(baseFov) * 0.5f) / zoomFactor));
-}
-
-CActor::MovementTuning CActor::GetMovementTuning() const
-{
-    const auto it = actorMovementTuning.find(this);
-    return it != actorMovementTuning.end() ? it->second : MovementTuning{};
-}
-
-float CActor::SprintMovementFactor(const float activeItemWeight, const float weaponWeight,
-    const float outfitWeight, const float runFactor) const
-{
-    const MovementTuning tuning = GetMovementTuning();
-
-    const auto it = actorSprintGearFactors.find(this);
-    if (it == actorSprintGearFactors.end())
-    {
-        // Legacy actor configs store sprint_koef as a multiplier over running speed.
-        float legacyPenalty = activeItemWeight / tuning.legacy_weight_divisor;
-        clamp(legacyPenalty, 0.f, tuning.legacy_penalty_cap);
-        return runFactor * _max(m_fSprintFactor - legacyPenalty, tuning.sprint_floor);
-    }
-
-    float gearPenalty = weaponWeight * it->second.weapon + outfitWeight * it->second.outfit;
-    clamp(gearPenalty, 0.0f, tuning.gear_penalty_cap);
-    return _max(m_fSprintFactor - gearPenalty, tuning.sprint_floor);
 }
 
 void CActor::StartKick()
@@ -1383,8 +1234,8 @@ void CActor::UpdateCL()
             SetZoomAimingMode(true);
 
             float zoom_inertion_factor = 1.0f;
-            if (mstate_real & mcCrouch)
-                zoom_inertion_factor = isActorAccelerated(mstate_real, IsZoomAimingMode()) ? 0.85f : 0.7f;
+            if (const u32 state = MovingState(); state & mcCrouch)
+                zoom_inertion_factor = isActorAccelerated(state, IsZoomAimingMode()) ? 0.85f : 0.7f;
 
             bool holding_breath = false;
             ForAllActionKeys(kSPRINT_TOGGLE, [&](size_t, int key)
@@ -1491,16 +1342,8 @@ void CActor::UpdateCL()
 
     }
 
-    Fmatrix trans;
-    if (cam_Active() == cam_FirstEye())
-    {
-        Cameras().hud_camera_Matrix(trans);
-    }
-    else
-        Cameras().camera_Matrix(trans);
-
     if (IsFocused())
-        g_player_hud->update(trans);
+        g_player_hud->update(Cameras().hands().matrix());
     else
         g_hud_mirror = 1.f; // no first-person hud while the view is elsewhere
 
@@ -1517,18 +1360,6 @@ void CActor::UpdateCL()
 }
 
 float NET_Jump = 0;
-void CActor::set_state_box(u32 mstate)
-{
-    if (mstate & mcCrouch)
-    {
-        if (isActorAccelerated(mstate_real, IsZoomAimingMode()))
-            character_physics_support()->movement()->ActivateBox(1, true);
-        else
-            character_physics_support()->movement()->ActivateBox(2, true);
-    }
-    else
-        character_physics_support()->movement()->ActivateBox(0, true);
-}
 void CActor::shedule_Update(u32 DT)
 {
     //.	UpdateInventoryOwner			(DT);
@@ -1578,26 +1409,24 @@ void CActor::shedule_Update(u32 DT)
     clamp(DT, 0u, 100u);
     float dt = float(DT) / 1000.f;
 
-    // Check controls, create accel, prelimitary setup "mstate_real"
-
     //----------- for E3 -----------------------------
     //	if (Local() && (OnClient() || Level().CurrentEntity()==this))
     if (Level().CurrentEntity() == this)
     //------------------------------------------------
     {
         if (m_command.Asked(kL_STRAFE) || m_command.Asked(kR_STRAFE))
-            mstate_wishful &= ~mcSprint;
-        mstate_wishful = GetWishfulBodyState();
+            m_movement.StopSprint();
+        const u32 wish = GetWishfulBodyState();
 
-        g_cl_CheckControls(mstate_wishful, NET_SavedAccel, NET_Jump, dt);
-        g_cl_Orientate(mstate_real, dt);
-        g_Orientate(mstate_real, dt);
+        PlanMovement(wish, NET_SavedAccel, NET_Jump, dt);
+        g_cl_Orientate(MovingState(), dt);
+        g_Orientate(MovingState(), dt);
         RenewLookTurns();
 
         g_Physics(NET_SavedAccel, NET_Jump, dt);
 
-        g_cl_ValidateMState(dt, mstate_wishful);
-        g_SetAnimation(mstate_real);
+        SettleMovement(wish, dt);
+        g_SetAnimation(MovingState());
 
         // Check for game-contacts
         Fvector C;
@@ -1619,31 +1448,24 @@ void CActor::shedule_Update(u32 DT)
             f_DropPower = 0.f;
         }
         // Only what is switched, a sprint and a crouch, stays on by itself.
-        mstate_wishful &= ~(mcAnyMove | mcAccel | mcLookout | mcJump);
-        extern bool g_bAutoClearCrouch;
-        if (g_bAutoClearCrouch)
-            mstate_wishful &= ~mcCrouch;
         m_command.Answered();
-        if (!(mstate_wishful & mcCrouch))
-            m_gamepad_low_crouch = false;
-        else if (m_gamepad_low_crouch)
-            mstate_wishful |= mcAccel;
     }
     if (this == Level().CurrentViewEntity())
     {
-        UpdateMotionIcon(mstate_real);
+        UpdateMotionIcon(MovingState());
     };
     NET_Jump = 0;
 
     inherited::shedule_Update(DT);
 
     //эффектор включаемый при ходьбе
-    if (!pCamBobbing)
+    auto* bobbing = smart_cast<CEffectorBobbing*>(Cameras().GetCamEffector(eCEBobbing));
+    if (!bobbing)
     {
-        pCamBobbing = xr_new<CEffectorBobbing>();
-        Cameras().AddCamEffector(pCamBobbing);
+        bobbing = xr_new<CEffectorBobbing>();
+        Cameras().AddCamEffector(bobbing);
     }
-    pCamBobbing->SetState(mstate_real, conditions().IsLimping(), IsZoomAimingMode());
+    bobbing->SetState(MovingState(), conditions().IsLimping(), IsZoomAimingMode());
 
     //звук тяжелого дыхания при уталости и хромании
     if (this == Level().CurrentEntity())
@@ -1820,21 +1642,6 @@ void CActor::shedule_Update(u32 DT)
 #include "debug_renderer.h"
 // ---- landing roll -------------------------------------------------------------------------
 
-float CActor::FallRollHealthLost(float contact_speed) const
-{
-    const CPHMovementControl* mc = character_physics_support()->movement();
-    // The no-damage speed moves up by the raise; above it the stock slope continues, cut by the
-    // reduction - (1 - r) of what a stiff landing costs per extra metre per second. The lethal
-    // speed itself is not moved. contact_speed is the movement control's, already reduced by
-    // any water the fall ended in, so a roll into a pond is judged on the same landing.
-    const float lo = mc->GetMinCrashSpeed();
-    const float hi = mc->GetMaxCrashSpeed();
-    const float lo_roll = lo * (1.f + m_fall_roll.threshold_raise);
-    if (contact_speed <= lo_roll || hi <= lo)
-        return 0.f;
-    return (1.f - m_fall_roll.damage_reduction) * (contact_speed - lo_roll) / (hi - lo);
-}
-
 bool CActor::FallRollAllowsCommand(int cmd) const
 {
     // Only what a tumbling player could still do: quit to the menu, the console, screenshots,
@@ -1853,30 +1660,13 @@ bool CActor::FallRollAllowsCommand(int cmd) const
     }
 }
 
-void CActor::StartFallRoll(bool debug)
+bool CActor::StartFallRoll(bool debug)
 {
-    m_fall_roll.active = true;
-    m_fall_roll.time = 0.f;
-    m_fall_roll.restore_frames = -1;
-    m_fall_roll.item_id = u16(-1);
-    m_fall_roll.item_slot = NO_ACTIVE_SLOT;
-    m_fall_roll.detector_id = u16(-1);
+    if (!m_movement.AskRoll(m_landing_roll.time))
+        return false;
 
-    // The hands empty at once, the way the climb does it: the item and the detector go to the
-    // ruck through the inventory's own events and come back when the roll ends.
-    if (PIItem item = inventory().ActiveItem())
-    {
-        m_fall_roll.item_id = item->object().ID();
-        m_fall_roll.item_slot = inventory().GetActiveSlot();
-        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_fall_roll.item_id } });
-    }
-    if (PIItem det = inventory().ItemFromSlot(DETECTOR_SLOT))
-    {
-        m_fall_roll.detector_id = det->object().ID();
-        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_fall_roll.detector_id } });
-    }
-
-    Cameras().AddCamEffector(xr_new<CEffectorFallRoll>(m_fall_roll.duration));
+    StowHands();
+    Cameras().AddCamEffector(xr_new<CEffectorFallRoll>(m_landing_roll.time));
     // The sound is created here, not in Load: an actor section loaded before the content
     // archives were mounted or without the sound system present kept a dead handle for good.
     if (!m_fall_roll_snd._handle())
@@ -1887,55 +1677,57 @@ void CActor::StartFallRoll(bool debug)
         Msg("- fall roll: sound '%s' handle %s, %.2f s, feedback %s", m_fall_roll_snd_name.c_str(),
             m_fall_roll_snd._handle() ? "ok" : "none", m_fall_roll_snd.get_length_sec(),
             m_fall_roll_snd._feedback() ? "yes" : "no");
+    return true;
 }
 
-void CActor::UpdateFallRoll(float dt)
+// ---- hands that are needed for something else ----------------------------------------------
+
+// They empty at once: the item and the detector go to the ruck through the inventory's own events.
+void CActor::StowHands()
 {
-    // The item is back in its slot; two updates later it is drawn - a slot change and an
-    // activation in one frame lose the draw, the climb waits the same two ticks.
-    if (m_fall_roll.restore_frames >= 0 && --m_fall_roll.restore_frames < 0)
+    m_stowed = {};
+    if (PIItem item = inventory().ActiveItem())
     {
-        if (m_fall_roll.item_slot != NO_ACTIVE_SLOT && g_Alive() && inventory().ItemFromSlot(m_fall_roll.item_slot))
-            inventory().Activate(m_fall_roll.item_slot);
-        m_fall_roll.item_slot = NO_ACTIVE_SLOT;
+        m_stowed.item = item->object().ID();
+        m_stowed.slot = inventory().GetActiveSlot();
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_stowed.item } });
     }
-    if (!m_fall_roll.active)
-        return;
-    m_fall_roll.time += dt;
-    if (m_fall_roll.time >= m_fall_roll.duration || !g_Alive())
-        EndFallRoll();
+    if (PIItem detector = inventory().ItemFromSlot(DETECTOR_SLOT))
+    {
+        m_stowed.detector = detector->object().ID();
+        Level().Post({ GEG_PLAYER_ITEM2RUCK, ID(), GameEvent::Object{ m_stowed.detector } });
+    }
 }
 
-void CActor::EndFallRoll()
+void CActor::ReturnHands()
 {
-    if (!m_fall_roll.active)
-        return;
-    m_fall_roll.active = false;
+    const StowedHands stowed = std::exchange(m_stowed, {});
     if (!g_Alive())
         return;
 
-    if (m_fall_roll.detector_id != u16(-1))
+    const auto put_back = [this](u16 item, u16 slot)
     {
-        if (Level().Objects.net_Find(m_fall_roll.detector_id) && !inventory().ItemFromSlot(DETECTOR_SLOT))
-        {
-            Level().Post(
-                { GEG_PLAYER_ITEM2SLOT, ID(), GameEvent::ItemToSlot{ m_fall_roll.detector_id, DETECTOR_SLOT } });
-        }
-        m_fall_roll.detector_id = u16(-1);
-    }
-    if (m_fall_roll.item_id != u16(-1))
+        if (item == u16(-1) || slot == NO_ACTIVE_SLOT || !Level().Objects.net_Find(item) || inventory().ItemFromSlot(slot))
+            return false;
+        Level().Post({ GEG_PLAYER_ITEM2SLOT, ID(), GameEvent::ItemToSlot{ item, slot } });
+        return true;
+    };
+    put_back(stowed.detector, DETECTOR_SLOT);
+    if (put_back(stowed.item, stowed.slot))
     {
-        if (Level().Objects.net_Find(m_fall_roll.item_id) && m_fall_roll.item_slot != NO_ACTIVE_SLOT &&
-            !inventory().ItemFromSlot(m_fall_roll.item_slot))
-        {
-            Level().Post(
-                { GEG_PLAYER_ITEM2SLOT, ID(), GameEvent::ItemToSlot{ m_fall_roll.item_id, m_fall_roll.item_slot } });
-            m_fall_roll.restore_frames = 2;
-        }
-        else
-            m_fall_roll.item_slot = NO_ACTIVE_SLOT;
-        m_fall_roll.item_id = u16(-1);
+        // A slot change and an activation in one update lose the draw.
+        m_stowed.slot = stowed.slot;
+        m_stowed.draw_in = 3;
     }
+}
+
+void CActor::DrawStowed()
+{
+    if (!m_stowed.draw_in || --m_stowed.draw_in)
+        return;
+    const u16 slot = std::exchange(m_stowed.slot, NO_ACTIVE_SLOT);
+    if (g_Alive() && inventory().ItemFromSlot(slot))
+        inventory().Activate(slot);
 }
 
 void CActor::renderable_Parts(SceneParts& parts)
@@ -2009,9 +1801,7 @@ void CActor::ForceTransform(const Fmatrix& m)
     if (!g_Alive())
         return;
     movement.ResetGroundContact();
-    mstate_real &= ~(mcJump | mcFall | mcLanding | mcLanding2);
-    m_fFallTime = s_fFallTime;
-    m_fLandingTime = 0.f;
+    m_movement.Placed();
 }
 
 void CActor::ForceTransformAndDirection(const Fmatrix& m)
@@ -2089,15 +1879,13 @@ void CActor::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy
         MoveArtefactBelt(artefact, false);
 
     // What the actor lets go of is thrown before his feet.
-    if (auto* object = smart_cast<CInventoryItemObject*>(inventory_item); object && !just_before_destroy)
+    if (auto* object = smart_cast<CInventoryItemObject*>(inventory_item);
+        object && !just_before_destroy && !object->HasLaunchVelocity())
     {
-        if (!(weapon ? weapon->HasActivationSpeedOverride() : object->HasActivationSpeedOverride()))
-        {
-            Fvector direction = Direction();
-            direction.y = -M_SQRT1_2;
-            direction.normalize_safe();
-            object->SetActivationSpeedOverride(direction * 7.0f);
-        }
+        Fvector direction = Direction();
+        direction.y = -M_SQRT1_2;
+        direction.normalize_safe();
+        object->LaunchWith(direction * 7.0f);
     }
 }
 
@@ -2197,7 +1985,7 @@ void CActor::ApplyWornEffects(float game_dt)
     {
         conditions().ChangeBleeding(helmet->m_fBleedingRestoreSpeed * f_update_time);
         conditions().ChangeHealth(helmet->m_fHealthRestoreSpeed * f_update_time);
-        if (mstate_real & mcSprint)
+        if (MovingState() & mcSprint)
             conditions().ChangePower(helmet->m_fPowerRestoreSpeed * f_update_time);
         conditions().ChangeSatiety(helmet->m_fSatietyRestoreSpeed * f_update_time);
         conditions().ChangeRadiation(helmet->m_fRadiationRestoreSpeed * f_update_time);
@@ -2207,7 +1995,7 @@ void CActor::ApplyWornEffects(float game_dt)
     {
         conditions().ChangeBleeding(outfit->m_fBleedingRestoreSpeed * f_update_time);
         conditions().ChangeHealth(outfit->m_fHealthRestoreSpeed * f_update_time);
-        if (mstate_real & mcSprint)
+        if (MovingState() & mcSprint)
             conditions().ChangePower(outfit->m_fPowerRestoreSpeed * f_update_time);
         conditions().ChangeSatiety(outfit->m_fSatietyRestoreSpeed * f_update_time);
         conditions().ChangeRadiation(outfit->m_fRadiationRestoreSpeed * f_update_time);
@@ -2333,7 +2121,7 @@ IFactoryObject* CActor::_construct()
     return (this);
 }
 
-bool CActor::use_center_to_aim() const { return (!!(mstate_real & mcCrouch)); }
+bool CActor::use_center_to_aim() const { return MovingState() & mcCrouch; }
 bool CActor::can_attach(const CInventoryItem* inventory_item) const
 {
     const CAttachableItem* item = smart_cast<const CAttachableItem*>(inventory_item); // XXX: CInventoryItem cannot be casted to CAttachableItem
@@ -2518,24 +2306,23 @@ void CActor::On_SetEntity()
 
 bool CActor::unlimited_ammo() { return !!psActorFlags.test(AF_UNLIMITEDAMMO); }
 
+CDaScriptCamEffector* CActor::script_cam()
+{
+    return smart_cast<CDaScriptCamEffector*>(Cameras().GetCamEffector(cefScriptOverride));
+}
+
 CDaScriptCamEffector* CActor::script_cam_init()
 {
-    if (m_script_cam)
-        return m_script_cam;
+    if (CDaScriptCamEffector* there = script_cam())
+        return there;
 
-    m_script_cam = xr_new<CDaScriptCamEffector>();
-    m_script_cam->m_on_b_remove_callback = MakeDelegate<&CActor::script_cam_forget>(this);
-    Cameras().AddCamEffector(m_script_cam);
-    return m_script_cam;
+    auto* camera = xr_new<CDaScriptCamEffector>();
+    Cameras().AddCamEffector(camera);
+    return camera;
 }
 
 void CActor::script_cam_remove()
 {
-    if (!m_script_cam)
-        return;
-    // By type: the manager has no removal by pointer, and AddCamEffector keeps one effector per
-    // type. The removal callback clears the handle.
-    Cameras().RemoveCamEffector(cefScriptOverride);
+    if (script_cam())
+        Cameras().RemoveCamEffector(cefScriptOverride);
 }
-
-void CActor::script_cam_forget() { m_script_cam = nullptr; }

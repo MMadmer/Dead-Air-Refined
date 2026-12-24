@@ -281,16 +281,12 @@ void FTreeVisual::PrepareWind(const xr_vector<FTreeVisual*>& visuals)
 {
     const auto integrate = [&visuals](const TaskRange<size_t>& range)
     {
-        const Prof::Zone zone("trees: wind");
         for (size_t i = range.begin(); i != range.end(); ++i)
             visuals[i]->UpdateWindState();
     };
     // Workers touch only tree-local state and immutable frame inputs. Join before the
     // draw code reads it; small lists stay inline to avoid scheduling overhead.
-    if (visuals.size() >= 256 && TaskScheduler && TaskScheduler->GetWorkersCount() > 1)
-        xr_parallel_for(TaskRange<size_t>(0, visuals.size(), 64), integrate);
-    else
-        integrate(TaskRange<size_t>(0, visuals.size(), 64));
+    xr_parallel_for("trees: wind", TaskRange<size_t>(0, visuals.size(), visuals.size() >= 256 ? 64 : 256), integrate);
 }
 
 void FTreeVisual::UpdateWindState() const

@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "pch.hpp"
 #include "script_method.hpp"
+#include "script_call.hpp"
 
 #include "xrCommon/xr_unordered_map.h"
 
@@ -13,6 +14,7 @@
 #include <lj_obj.h>
 extern "C"
 {
+#include <lj_state.h>
 #include <lj_tab.h>
 }
 
@@ -183,17 +185,22 @@ const GCstr* forwards_to(const GCproto* function, const GCstr* name, u32 values,
     return tail || plain ? gco2str(proto_kgc(function, ~ptrdiff_t(bc_d(code[1])))) : nullptr;
 }
 
+// The object's half in the virtual machine, null once it is gone.
+GCudata* script_half(const luabind::wrap_base& object)
+{
+    const TValue* self = lj_tab_getint(machine.objects, luabind::detail::wrap_access::ref(object).id());
+    return self && tvisudata(self) ? udataV(self) : nullptr;
+}
+
 // Reads the virtual machine's tables and changes nothing. The class the answer waits for, when nothing is known of it
 // yet, goes to `unknown`.
 bool call_ends_native(const luabind::wrap_base& object, const std::type_info& own_class, const GCstr* name, u32 arguments,
     bool returns, const class_rep*& unknown)
 {
-    const int id = luabind::detail::wrap_access::ref(object).id();
-    const TValue* self = lj_tab_getint(machine.objects, id);
-    if (!self || !tvisudata(self))
+    const GCudata* data = script_half(object);
+    if (!data)
         return true;
 
-    const GCudata* data = udataV(self);
     const class_rep* rep = static_cast<const object_rep*>(uddata(data))->crep();
     const ScriptClass* own = class_known(rep);
     if (!own)
@@ -282,4 +289,45 @@ bool ScriptMethod::known_native(const luabind::wrap_base& object, const std::typ
 {
     const class_rep* unknown = nullptr;
     return call_ends_native(object, own_class, m_key, m_arguments, m_returns, unknown);
+}
+
+void ScriptMethod::push(const luabind::wrap_base& object) const
+{
+    const luabind::weak_ref& reference = luabind::detail::wrap_access::ref(object);
+    lua_State* L = reference.state();
+    GCudata* self = script_half(object);
+    if (!self)
+        throw luabind::unresolved_name("Attempt to call a function of an object the scripts have dropped", m_name);
+
+    const TValue* value = find_member(self, m_key);
+    if (value && tvisfunc(value) && isluafunc(funcV(value)))
+    {
+        setfuncV(L, L->top, funcV(value));
+        incr_top(L);
+        setudataV(L, L->top, self);
+        incr_top(L);
+        return;
+    }
+
+    // The C++ class's own function, or something else a script has put there.
+    reference.get(L);
+    luabind::detail::do_call_member_selection(L, m_name);
+    if (lua_isnil(L, -1))
+        throw luabind::unresolved_name("Attempt to call nonexistent function", m_name);
+    reference.get(L);
+}
+
+ScriptCall::ScriptCall(lua_State* L) : m_state(L), m_top(lua_gettop(L)), m_handler(0)
+{
+    if (const luabind::pcall_callback_fun push_handler = luabind::get_pcall_callback())
+    {
+        push_handler(L);
+        m_handler = m_top + 1;
+    }
+}
+
+void ScriptCall::run(const int arguments, const int results) const
+{
+    if (lua_pcall(m_state, arguments, results, m_handler))
+        throw luabind::error(m_state);
 }

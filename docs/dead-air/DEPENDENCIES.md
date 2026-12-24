@@ -15,6 +15,18 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | xrLuaFix | `cc822d6b2f` | Its Lua marshal submodule (`5637dce753`) writes a callback of a save as source and names a function it cannot read. |
 | zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
+A change of LuaJIT, Luabind or xrLuaFix that has no commit on its branch yet is a file of `patches/`, one for each
+change, and is applied to a checked out submodule with `git -C Externals/LuaJIT apply ../../patches/<name>.patch`. When it
+is committed to the branch the revision above goes up and the file goes. The check `submodules` of `tools/check.py` asks the
+servers for every pinned revision, those inside another submodule too, and names the patches that are left: until it passes,
+nobody but this machine can build the commit. `git config push.recurseSubmodules check` makes git itself refuse a push that is
+ahead of its submodules.
+
+| Patch | Library |
+| --- | --- |
+| `luajit-bitop-flag.patch` | LuaJIT |
+| `luajit-gc-spare.patch` | LuaJIT; the engine does not link without it |
+
 ## LuaJIT
 
 The engine runs upstream LuaJIT v2.1 with a short list of changes on top, each of them a separate
@@ -34,6 +46,7 @@ could be neither run nor translated, and the saves holding them would stop loadi
 | `coroutine.cstacksize` | Scripts written for LuaJIT 1.1 call it. |
 | `lua_gc(LUA_GCTIMEOUT)` | Time-boxed collection behind `lua_gc_method 2` (the counter's ticks converted to nanoseconds; raw ticks made the box a hundred times longer). |
 | `luaJIT_gcframe()` | The collector's implicit steps take at most a set time a frame; see `LUA_RUNTIME.md`. |
+| `luaJIT_gcspare()` | A cycle under way or due takes the time a frame has to spare; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_nofinalize()`, marked userdata set aside | The atomic phase no longer walks every userdata alive in one go; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_fastindex()` | The interpreter and the JIT look luabind instances' members up themselves instead of calling luabind's `__index` and `__newindex`; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_instance()` | luabind tells its instances from other userdata in one call for every argument of a class type. |
@@ -41,6 +54,7 @@ could be neither run nor translated, and the saves holding them would stop loadi
 | String IDs derived from content | Upstream hashes a table key by an ID handed out when its string is interned, so `pairs()` order depends on the history of the session. Scripts save state with one `pairs()` walk and load it with another, in another session. The ID is the unseeded LuaJIT 2.0 hash again, which also keeps the order existing saves were written in. |
 | Casts at four sites | The LuaJIT target builds without a single warning at `/W3`. |
 | Low-address arena | See below. |
+| A bit of its own for `PROTO_BITOP` | Upstream keeps "uses the bit operators" in the bit of the counter that tells how many closures a function has made. A function with bit operators counted as made many times and was recorded as such, and one made four times was dumped as using them. The byte of a dump is unchanged. |
 
 Without `LJ_GC64` every GC object has to live below 2 GB, and stock LuaJIT asks the kernel for
 that memory piecemeal, whenever a state grows. The engine maps its archives, more than 16 GB of
@@ -79,6 +93,7 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | parallel-hashmap | 2.1.0 | Swiss-table containers used by engine lookup structures. |
 | DirectXMesh | may2026 `8c6fdb1c` | The vertex-declaration helpers of `FlexibleVertexFormat.h` (MIT), ported into `src/Layers/Vulkan/Core/gvk_vertex.h`; nothing of the library itself is vendored. |
 | Zstandard, the decoder alone | 1.5.7 | Plain files under `Externals/zstd` (BSD): unpacks the records of an update pack and of a bundle's pack. The packing side is Python's `zstandard` package on the release machine. |
+| Jolt Physics | 5.7.0 (`cf16769b`) | Plain files under `Externals/jolt` (MIT; its README: what was taken, how it is built): the solver of `src/xrPhysics/Solver`. Unmodified, compiled for the x64 baseline, one sequence of roundings under every compiler. |
 | NVAPI | `51e5aae4b` | Pinned public SDK headers and x64 import library. |
 | Khronos Vulkan-Headers | `v1.4.372` (`VK_HEADER_VERSION 372`, tag archive from https://github.com/KhronosGroup/Vulkan-Headers) | Plain files under `Externals/Vulkan-Headers` (`include/vulkan`, `include/vk_video`, `LICENSE.md`: Apache-2.0 / MIT): the C headers, unmodified, without the C++ bindings (`*.hpp`, `*.cppm`); the include directory of `xrVulkanCore`, published to every target that links it. SDL keeps its bundled copy for its own sources. |
 
@@ -205,7 +220,7 @@ The content asset system and the network add two first-party static libraries, t
 | `ncrypt` | Windows system library | The player's review identity: a key of the Windows key store that signs reviews and never leaves it (`ModCatalog.cpp`). |
 | `libcurl` 7.85+ | System library outside Windows | The transport of `xrNet` (`CurlTransport.cpp`), found by CMake. A build for Windows neither needs nor ships it. |
 | `OpenSSL` 3 (`libcrypto`) | System library outside Windows | The cryptography of `xrNet` (`CryptoOpenSsl.cpp`), found by CMake. A build for Windows neither needs nor ships it. |
-| `converter.exe` (AXRToolset) | External build-time tool | Unpacks `.xdb0`: reads back and checks every archive `GrizzlyPack.exe` writes. Used by `dead_air_x64_content_bundles.ps1` and by the compatibility archive script; `-ConverterPath` overrides the default `D:\Games\Dead Air\tools\AXRToolset\bin\converter.exe`. Not redistributed and not needed to build or run the engine, only to build archives. |
+| `converter.exe` (AXRToolset) | External build-time tool | Unpacks `.xdb0`: reads back and checks every archive `GrizzlyPack.exe` writes. Used by `dead_air_x64_content_bundles.ps1` and by the compatibility archive script; `-ConverterPath` overrides where this machine keeps it (`tools/places.py`, `converter`). Not redistributed and not needed to build or run the engine, only to build archives. |
 | `GrizzlyPack.exe` | Build-time tool from repo source | Packs a tree into an `.xdb0` archive and compresses the kinds `[compress]` of `groups.ltx` names. `src/utils/GrizzlyPack/GrizzlyPack.cpp`, linked against `xrCore` (the index record, the checksum, the index coder and the decompressor are the engine's own) and the LZO library the engine already links, produced by the normal engine build into `bin\x64\<configuration>\GrizzlyPack.exe`. `New-XdbArchive` runs it for the content bundles and the compatibility archive and refuses to start without it. It never ships. |
 | `GrizzlyDelta.exe` | Build-time tool from repo source | Cuts the chunk map (`<bundle>.chunks`) published beside every content bundle. An ordinary CMake target rather than a packaging-script helper: `src/utils/GrizzlyDelta/GrizzlyDelta.cpp`, linked against `xrContentSync` (for the one chunker the clients share) and `xrNet`, produced by the normal engine build (`tools\build\build_x64.ps1`) into `bin\x64\<configuration>\GrizzlyDelta.exe`. `dead_air_x64_content_bundles.ps1` runs it for every bundle and finds it through `-DeltaTool`, which defaults to `bin\x64\Release\GrizzlyDelta.exe` and refuses the run outright when nothing is there. It is a build-side tool only: rebuilding a bundle from its map is `xrContentSync`'s job on the client. |
 
@@ -214,13 +229,15 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 ## Build policy
 
 - CMake presets and Ninja Multi-Config are the only supported build pipeline.
+- The MSVC toolset is the one `tools/build/toolset.txt` names, here and on the runners: every script that starts the compiler
+  asks `tools/build/developer_prompt.ps1` for its environment.
 - A build folder is configured and built in a console of the UTF-8 code page (`chcp 65001`), as the build scripts do. The
   compiler names the headers it includes in the console's code page, and Ninja recognises those lines by their bytes: under
   another code page nothing is rebuilt when a header changes.
 - Debug, Dev and Release builds use the same source graph. Release is linked with whole-program optimisation; Dev is
   the same code without it, for the turnaround of an edit.
 - The engine, the renderer and the game are one program: every module of `src` is a library of objects linked into
-  `xrEngine.exe`, and so are LuaJIT, luabind, SDL3, mimalloc and ODE. What stays a DLL is what a vendor ships as one
+  `xrEngine.exe`, and so are LuaJIT, luabind, SDL3, mimalloc, ODE and Jolt. What stays a DLL is what a vendor ships as one
   (the upscalers, the shader compiler) and `xrVoxel.dll`, which the authoring tool loads as well.
 - Engine sources use warnings-as-errors.
 - Third-party libraries are rebuilt with the dynamic MSVC runtime where the engine owns their allocation boundary.

@@ -23,7 +23,7 @@ al_objects_per_update		(no arguments)
 al_process_time		(no arguments)
 al_switch_distance		(no arguments)
 al_switch_factor		(no arguments)
-al_time_factor	(asks the machine or the running level)	
+al_time_factor		there is no level
 animation_blend_curve	smooth	linear/smooth
 animation_blend_min_time	0.2	float value in range [0.000,10.000]
 auto_continue_on_load	1	integer value in range [0,1]
@@ -306,7 +306,7 @@ r2_postprocess_var_x	0.	float value in range [-1.000,1.000]
 r2_postprocess_var_y	-1.	float value in range [-1.000,1.000]
 r2_postprocess_var_z	-1.	float value in range [-1.000,1.000]
 r2_reflections	0	integer value in range [0,2]
-r2_shadow_cascede_old	off	'on/off' or '1/0'
+r2_shadow_cascede_old		has no effect
 r2_shadow_cascede_zcul	off	'on/off' or '1/0'
 r2_shadow_map_size	2048	256/512/1024/1032/1536/2048/2560/3072/3584/4096/5120/6144/7168/8192/9216/10240/11264/12288/13312/14336/15360/16384
 r2_slight_fade	0.5	float value in range [0.200,1.000]
@@ -315,13 +315,13 @@ r2_soft_particles	on	'on/off' or '1/0'
 r2_soft_water	on	'on/off' or '1/0'
 r2_ssa_lod_a	64.	float value in range [16.000,96.000]
 r2_ssa_lod_b	48.	float value in range [32.000,64.000]
-r2_ssao	st_opt_high	st_opt_off/st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra
-r2_ssao_blur	off	'on/off' or '1/0'
-r2_ssao_half_data	on	'on/off' or '1/0'
-r2_ssao_hbao	off	'on/off' or '1/0'
-r2_ssao_hdao	off	'on/off' or '1/0'
-r2_ssao_mode	default	disabled/default/hdao/hbao/gtao
-r2_ssao_opt_data	off	'on/off' or '1/0'
+r2_ssao	st_opt_high	has no effect
+r2_ssao_blur		has no effect
+r2_ssao_half_data		has no effect
+r2_ssao_hbao		has no effect
+r2_ssao_hdao		has no effect
+r2_ssao_mode	gtao	disabled/gtao
+r2_ssao_opt_data		has no effect
 r2_sss_blend	0.066	float value in range [0.010,1.000]
 r2_sss_enable	0	integer value in range [0,1]
 r2_sss_intensity	1.	float value in range [0.000,2.000]
@@ -372,10 +372,10 @@ r3_dynamic_wet_surfaces_far	20.	float value in range [20.000,100.000]
 r3_dynamic_wet_surfaces_near	5.	float value in range [5.000,70.000]
 r3_dynamic_wet_surfaces_sm_res	256	integer value in range [64,2048]
 r3_fog_reload		(no arguments)
-r3_gbuffer_opt	on	'on/off' or '1/0'
-r3_msaa	st_opt_off	st_opt_off/2x/4x/8x
-r3_msaa_alphatest	st_opt_off	st_opt_off/st_opt_atest_msaa_dx10_0/st_opt_atest_msaa_dx10_1
-r3_use_dx10_1	off	'on/off' or '1/0'
+r3_gbuffer_opt		has no effect
+r3_msaa	st_opt_off	has no effect
+r3_msaa_alphatest	st_opt_off	has no effect
+r3_use_dx10_1		has no effect
 r3_volumetric_smoke	on	'on/off' or '1/0'
 r3_water_refl	st_opt_high	st_opt_off/st_opt_low/st_opt_medium/st_opt_high/st_opt_ultra
 r3_water_refl_half_depth	on	'on/off' or '1/0'
@@ -385,7 +385,7 @@ r4_wireframe	off	'on/off' or '1/0'
 r__aa	?	st_aa_off/st_aa_fxaa/st_aa_smaa/st_aa_taa
 r__actor_shadow	0	integer value in range [0,1]
 r__aref_quality	128	integer value in range [64,255]
-r__async_verify		(no arguments)
+r__async_verify		has no effect
 r__autolod	1	integer value in range [0,1]
 r__autolod_min_tris	400	integer value in range [64,65535]
 r__autolod_px	2.	float value in range [0.250,32.000]
@@ -668,7 +668,7 @@ slot_2		string with up to 32 characters
 slot_3		string with up to 32 characters
 snd_acceleration	on	'on/off' or '1/0'
 snd_cache_size	32	integer value in range [4,64]
-snd_device	(asks the machine or the running level)	
+snd_device	(asks the machine or the running game)	
 snd_efx	on	'on/off' or '1/0'
 snd_geom_reverb	1	integer value in range [0,2]
 snd_occlusion_hf	2000.	float value in range [0.000,6000.000]
@@ -697,7 +697,7 @@ ui_icons_3d	1	integer value in range [0,1]
 ui_inv_hotkeys	0	integer value in range [0,1]
 ui_inv_sort	default	default/type/name/weight/price/condition
 ui_restart		(no arguments)
-ui_style	(asks the machine or the running level)	
+ui_style	(asks the machine or the running game)	
 ui_time_factor	1.000000	[0.001 - 1.0]
 unbind		(no arguments)
 unbind_console		(no arguments)
@@ -705,8 +705,8 @@ unbind_gpad		(no arguments)
 unbind_sec		(no arguments)
 unbindall		(no arguments)
 vid_fps_limit	st_opt_fps_unlimited	st_opt_fps_unlimited/30/60/75/90/120/144/165/240
-vid_mode	(asks the machine or the running level)	
-vid_monitor	(asks the machine or the running level)	
+vid_mode	(asks the machine or the running game)	
+vid_monitor	(asks the machine or the running game)	
 vid_restart		(no arguments)
 vid_window_mode	st_opt_fullscreen_borderless	st_opt_windowed/st_opt_fullscreen_borderless/st_opt_fullscreen
 visor_rate		(no arguments)

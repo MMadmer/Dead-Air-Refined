@@ -275,9 +275,8 @@ void CPolterTele::tele_fire_objects()
 {
     for (u32 i = 0; i < m_object->CTelekinesis::get_objects_total_count(); i++)
     {
-        CTelekineticObject tele_object = m_object->CTelekinesis::get_object_by_index(i);
-        // if (tele_object.get_state() != TS_Fire) {
-        if ((tele_object.get_state() == TS_Raise) || (tele_object.get_state() == TS_Keep))
+        CTelekineticObject* const tele_object = m_object->CTelekinesis::get_object_by_index(i);
+        if ((tele_object->get_state() == TS_Raise) || (tele_object->get_state() == TS_Keep))
         {
             if (!Actor())
                 return;
@@ -285,14 +284,14 @@ void CPolterTele::tele_fire_objects()
             Fvector enemy_pos;
             // XXX: Allow headshooting not only for actor, but another enemies
             enemy_pos = get_head_position(Actor());
-            CPhysicsShellHolder* hobj = tele_object.get_object();
+            CPhysicsShellHolder* hobj = tele_object->get_object();
 
             VERIFY(hobj);
             if (!hobj)
                 continue;
             hobj->set_collision_hit_callback(xr_new<SCollisionHitCallback>(hobj, m_pmt_object_collision_damage));
-            m_object->CTelekinesis::fire_t(tele_object.get_object(), enemy_pos,
-                tele_object.get_object()->Position().distance_to(enemy_pos) / m_pmt_fly_velocity);
+            m_object->CTelekinesis::fire_t(hobj, enemy_pos,
+                hobj->Position().distance_to(enemy_pos) / m_pmt_fly_velocity);
             return;
         }
     }

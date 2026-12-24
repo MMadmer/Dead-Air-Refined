@@ -2,6 +2,7 @@
 
 #include "hud_item_object.h"
 #include "hit_immunity.h"
+#include "light_fixture.h"
 #include "xrPhysics/PHUpdateObject.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 
@@ -67,7 +68,8 @@ public:
     void ConsumeOverrideSaveState(u16 objectId);
 
 protected:
-    virtual void UpdateCLChild(){};
+    // Its workload gives them their time: every frame near the camera, by the scheduler far from it.
+    void UpdateParts() override {}
     virtual void CreateArtefactActivation();
 
     SArtefactActivation* m_activationObj{};
@@ -76,14 +78,12 @@ protected:
     u16 m_CarringBoneID;
     shared_str m_sParticlesName;
 
-    ref_light m_pTrailLight;
+    LightFixture m_trail_light;
     Fcolor m_TrailLightColor;
     float m_fTrailLightRange;
     u8 m_af_rank;
     bool m_bLightsEnabled;
     float m_additional_weight{};
-
-    virtual void UpdateLights();
 
 public:
     IC u8 GetAfRank() const { return m_af_rank; }

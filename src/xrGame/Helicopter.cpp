@@ -1,9 +1,10 @@
 #include "pch_script.h"
 #include "helicopter.h"
+#include "carried_sounds.h"
 #include "xrServer_Objects_ALife.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Level.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrScriptEngine/script_callback_ex.h"
@@ -131,12 +132,7 @@ void CHelicopter::Load(LPCSTR section)
 }
 
 void CHelicopter::reload(LPCSTR section) { inherited::reload(section); }
-void CollisionCallbackAlife(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
-{
-    do_colide = false;
-}
-
-void ContactCallbackAlife(CDB::TRI* T, dContactGeom* c) {}
+static void CollisionCallbackAlife(bool& do_collide, SPHContact& /**contact**/) { do_collide = false; }
 bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 {
     SetfHealth(100.0f);
@@ -202,8 +198,13 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
         K->CalculateBones(TRUE);
     }
 
-    m_engineSound.create(heli->engine_sound.c_str(), st_Effect, sg_SourceType);
-    m_engineSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
+    m_engineSound.create(heli->engine_sound.c_str());
+    m_engine_speed = m_engineSound.number("speed");
+    m_engine_climb = m_engineSound.number("climb");
+    m_engine_load = m_engineSound.number("load");
+    m_engineSound.set_size(Radius() * .5f); // of the rotor
+    m_engineSound.start(nullptr, XFORM().c);
+    carry_sound(m_engineSound, *this);
 
     if (m_gun_def->flashes)
         CShootingObject::Light_Create();
@@ -213,6 +214,10 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 
     m_stepRemains = 0.0f;
     m_stepped = false;
+
+    const Fbox& box = BoundingBox();
+    m_air_body.radius = m_rotor_radius > 0.f ? m_rotor_radius : (box.vMax.x - box.vMin.x) / 2.f;
+    m_air_body.half_height = (box.vMax.y - box.vMin.y) / 2.f;
 
     if (g_Alive())
         processing_activate();
@@ -241,6 +246,7 @@ void CHelicopter::net_Destroy()
         config->second.explosionSound.stop();
     CParticlesObject::Destroy(m_pParticle);
     m_searchlight.destroy();
+    m_route.land();
     m_movement.net_Destroy();
 #ifdef DEBUG
     Device.overlays.Remove(this);
@@ -261,7 +267,7 @@ void CHelicopter::SpawnInitPhysics(CSE_Abstract* D)
     {
         PPhysicsShell()->EnabledCallbacks(FALSE);
         PPhysicsShell()->set_ObjectContactCallback(CollisionCallbackAlife);
-        PPhysicsShell()->set_ContactCallback(ContactCallbackAlife);
+        PPhysicsShell()->set_ContactCallback(nullptr);
         PPhysicsShell()->Disable();
     }
 }
@@ -274,6 +280,11 @@ void CHelicopter::net_Save(NET_Packet& P)
 
 float GetCurrAcc(float V0, float V1, float dist, float a0, float a1);
 
+CFlightRoute::Place CHelicopter::FlightPlace() const
+{
+    return {m_movement.currP, Fvector().setHP(m_movement.currPathH, m_movement.currPathP).mul(m_movement.curLinearSpeed)};
+}
+
 void CHelicopter::MoveStep()
 {
     Fvector dir, pathDir;
@@ -281,9 +292,11 @@ void CHelicopter::MoveStep()
     float desired_P;
     if (m_movement.type != eMovNone)
     {
-        float dist = m_movement.currP.distance_to(m_movement.desiredPoint);
+        const Nav::Aim aim =
+            m_route.aim(FlightPlace(), m_movement.desiredPoint, m_movement.GetTurnRadius(m_movement.curLinearSpeed));
+        float dist = aim.left;
 
-        dir.sub(m_movement.desiredPoint, m_movement.currP);
+        dir.sub(aim.place, m_movement.currP);
         dir.normalize_safe();
         pathDir = dir;
         dir.getHP(desired_H, desired_P);
@@ -367,6 +380,7 @@ void CHelicopter::UpdateCL()
     CExplosive::UpdateCL();
     if (PPhysicsShell() && (state() == CHelicopter::eDead))
     {
+        m_route.land();
         PPhysicsShell()->InterpolateGlobalTransform(&XFORM());
 
         IKinematics* K = smart_cast<IKinematics*>(Visual());
@@ -374,15 +388,14 @@ void CHelicopter::UpdateCL()
         // smoke
         UpdateHeliParticles();
 
-        if (m_brokenSound._feedback())
-            m_brokenSound.set_position(XFORM().c);
-
         return;
     }
     else
         PPhysicsShell()->SetTransform(XFORM(), mh_unspecified);
 
     m_movement.Update();
+    m_route.fly(*this, m_air_body, FlightPlace(), m_movement.type != eMovNone ? &m_movement.desiredPoint : nullptr,
+        m_movement.GetTurnRadius(GetMaxVelocity()));
 
     m_stepRemains += Device.fTimeDelta;
     while (m_stepRemains > STEP)
@@ -416,8 +429,10 @@ void CHelicopter::UpdateCL()
     }
 #endif
 
-    if (m_engineSound._feedback())
-        m_engineSound.set_position(XFORM().c);
+    m_engineSound.set(m_engine_speed, m_movement.curLinearSpeed);
+    m_engineSound.set(m_engine_climb, m_movement.curLinearSpeed * _sin(m_movement.currPathP));
+    const float forward = std::max(m_movement.LinearAcc_fw, EPS_L);
+    m_engineSound.set(m_engine_load, clampr(m_movement.curLinearAcc / forward, 0.f, 1.f));
 
     m_enemy.Update();
     // weapon
@@ -520,9 +535,4 @@ void CHelicopter::load(IReader& input_packet)
     load_data(m_max_mgun_dist, input_packet);
     load_data(m_time_between_rocket_attack, input_packet);
     load_data(m_syncronize_rocket, input_packet);
-}
-void CHelicopter::net_Relcase(IGameObject* O)
-{
-    CExplosive::net_Relcase(O);
-    inherited::net_Relcase(O);
 }

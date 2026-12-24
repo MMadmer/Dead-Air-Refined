@@ -49,8 +49,7 @@ private:
     CUI3tButton* m_cancel{};
     float m_actionTwoButtonX{};
     UpdateService::State m_lastState{UpdateService::State::Idle};
-    xr_string m_lastVersion;
-    xr_string m_lastChanges;
+    std::shared_ptr<const UpdateService::Texts> m_lastTexts;
     u64 m_lastTotal{~0ull};
     std::optional<UpdateService::Snapshot> m_preview;
 

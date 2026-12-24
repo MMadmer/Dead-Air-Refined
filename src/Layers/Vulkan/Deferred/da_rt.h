@@ -22,7 +22,7 @@ enum class RtEffect : u32
     Count
 };
 
-// RT usable this session: tier >= 1.1, DXC up, RT device init ok, no MSAA, no -vk_no_rt. Independent
+// RT usable this session: tier >= 1.1, DXC up, RT device init ok, no -vk_no_rt. Independent
 // of the effect settings, so the menu never locks a player out of turning one on.
 bool da_rt_available();
 
@@ -46,7 +46,7 @@ Fvector4 da_rt_constants();
 // shortfall of sky it takes away, z the least share it leaves, w the gain of its bounced light.
 Fvector4 da_rt_gi_constants();
 
-// Level lifetime (r2_loader.cpp): from the end of level_Load the visuals may be walked - there when an
+// Level lifetime (r2_loader.cpp): from the end of the load the visuals may be walked - there when an
 // effect is on, else on the first frame that wants one (a level played without RT is never walked);
 // freed first on unload.
 void da_rt_level_load();

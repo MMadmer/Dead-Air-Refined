@@ -12,7 +12,10 @@ import sys, struct, os
 import numpy as np
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-ASSETS = os.environ.get("DAR_ASSETS_GAMEDATA", os.path.join(REPO, "..", "..", "Dead-Air-Refined_Assets", "source", "gamedata"))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+from places import find  # noqa: E402
+
+ASSETS = str(find("assets", "source", "gamedata"))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ASSETS, "textures", "da")
 rng = np.random.default_rng(1337)
 

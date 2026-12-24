@@ -157,6 +157,7 @@ private:
 
     xr_vector<ref_texture> m_necessary;
     xr_set<shared_str> m_level_persistent_textures;
+    bool m_level_textures_tracked{};
     // misc
 public:
     CTextureDescrMngr m_textures_description;
@@ -332,4 +333,9 @@ private:
         return false;
     }
 };
+
+// The shaders ship with the content, which may be older than the program: a missing file is fatal to compile, so a pass
+// that can stay off asks first.
+IReader* open_shader(pcstr shader);
+bool shader_file_exists(pcstr shader);
 } // namespace xray::render

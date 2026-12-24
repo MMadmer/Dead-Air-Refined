@@ -412,8 +412,7 @@ target cannot be read while written). Per pixel:
   more than 3 cm under the water surface of the window). The first-person view is told apart by the hardware
   depth, as every pass after the G-buffer does (`da_first_person.h`): the HUD is rasterised into the top slice
   of the depth range (`r2_hud_depth_limit`), and the passes read a copy of the depth (`$user$depth_copy`, taken once
-  the G-buffer is finished, since the depth stays bound for the stencil test). Under MSAA there is no copy:
-  everything nearer than 1.1 m (the longest first-person item) counts as it.
+  the G-buffer is finished, since the depth stays bound for the stencil test).
 - **The ice sheet**: a grid pixel where the pond's continuous share (`da_sn_pond`, the grid's own) passes one
   half is bare ice under the season's snow on it (below), flat as the ice whatever the triangle did. The bank's
   own snow runs on over the ice and thins out by three quarters of the share, wet as the bank's (snow on
@@ -670,4 +669,4 @@ without a step) and in March (dark grey-green ice with cracks and dust, snow pat
 ice along a smooth meandering line at any distance, no notch); the snow's own texture - a gentle undulation in
 the sun, a granular surface up close, the thaw's snow greyer with a little dirt in its hollows; March and November
 (ragged, see-through patch edges with no lip, a faint wet ring, no speckle on the asphalt); TAA/DLSS on and a
-fast camera turn over the grid (no smearing); MSAA 4x and the plain G-buffer (`r3_gbuffer_opt 0`) for the layer.
+fast camera turn over the grid (no smearing).

@@ -7,14 +7,14 @@
 
 struct SAnimationPart
 {
-    CBlend* blend;
+    BlendRef blend;
     bool actual;
     u32 time_started;
 
     void init()
     {
         motion.invalidate();
-        blend = 0;
+        blend = {};
         actual = true;
         time_started = 0;
     }
@@ -65,10 +65,7 @@ class CControlAnimation : public CControl_ComPure<SControlAnimationData>
     using ANIMATION_EVENT_MAP = xr_map<MotionID, ANIMATION_EVENT_VEC>;
     ANIMATION_EVENT_MAP m_anim_events;
 
-    bool m_freeze;
     float m_saved_global_speed;
-    float m_saved_legs_speed;
-    float m_saved_torso_speed;
 
 public:
     bool m_global_animation_end;
@@ -82,11 +79,15 @@ public:
 
     void add_anim_event(MotionID, float, u32);
 
-    CBlend* current_blend() { return m_data.global.blend; }
-    void restart();
+    BlendRef current_blend() const { return m_data.global.blend; }
 
-    void freeze();
-    void unfreeze();
+    // How far the motions have come. Another model goes on from there.
+    struct Moments
+    {
+        float global, legs, torso;
+    };
+    Moments moments() const;
+    void restart(const Moments& from);
 
     // Services
     float motion_time(MotionID motion_id, IRenderVisual* visual);
@@ -97,7 +98,7 @@ private:
     void check_events(SAnimationPart& part);
     void check_callbacks();
 
-    void restart(SAnimationPart& part, PlayCallback callback);
+    void restart(SAnimationPart& part, float from, PlayCallback callback);
 
 public:
     enum EAnimationEventType

@@ -343,6 +343,11 @@ luabind::class_<CScriptGameObject>& script_register_game_object1(luabind::class_
         // vertex ids, which that engine ignored. With several overloads luabind calls only an exact
         // match and drops anything else without a word, so this form has to be bound as well.
         .def("set_actor_position", +[](CScriptGameObject* self, Fvector pos, u32, u32) { self->SetActorPosition(pos); })
+        .def("begin_climb", &CScriptGameObject::BeginClimb)
+        .def("climb_to", &CScriptGameObject::ClimbTo)
+        .def("end_climb", (bool (CScriptGameObject::*)())&CScriptGameObject::EndClimb)
+        .def("end_climb", (bool (CScriptGameObject::*)(const Fvector&))&CScriptGameObject::EndClimb)
+        .def("is_climbing", &CScriptGameObject::IsClimbing)
         .def("set_actor_direction", &CScriptGameObject::SetActorDirection)
         .def("disable_hit_marks", (void (CScriptGameObject::*)(bool)) & CScriptGameObject::DisableHitMarks)
         .def("disable_hit_marks", (bool (CScriptGameObject::*)() const) & CScriptGameObject::DisableHitMarks)

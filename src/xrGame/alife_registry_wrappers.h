@@ -48,9 +48,6 @@ class CGameNewsRegistryWrapper : public CALifeRegistryWrapperObject<CALifeRegist
 class CInfoPortionWrapper : public CALifeRegistryWrapperObject<CALifeRegistryWrapper<CInfoPortionRegistry>>
 {
 };
-class CRelationRegistryWrapper : public CALifeRegistryWrapperObject<CALifeRegistryWrapper<CRelationRegistry>>
-{
-};
 class CMapLocationWrapper : public CALifeRegistryWrapperObject<CALifeRegistryWrapper<CMapLocationRegistry>>
 {
 };

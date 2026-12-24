@@ -195,7 +195,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
 #endif
 
         dsv_per_slice.resize(n_slices);
-        for (int idx = 0; idx < n_slices; ++idx)
+        for (u32 idx = 0; idx < n_slices; ++idx)
         {
             if (SampleCount <= 1)
             {
@@ -211,7 +211,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
 #ifdef DEBUG
             {
                 char name[128];
-                xr_sprintf(name, "%s:s%d", Name, idx);
+                xr_sprintf(name, "%s:s%u", Name, idx);
                 dsv_per_slice[idx]->SetDebugName(name);
             }
 #endif
@@ -277,19 +277,26 @@ void CRT::set_slice_write(u32 context_id, int slice)
 }
 
 
+void CRT::swap_surface(CBackend& cmd_list, CRT& other)
+{
+    R_ASSERT(dwWidth == other.dwWidth && dwHeight == other.dwHeight && fmt == other.fmt && dwFlags == other.dwFlags &&
+        n_slices == 1 && other.n_slices == 1);
+    std::swap(pSurface, other.pSurface);
+    std::swap(pRT, other.pRT);
+    std::swap(pUAView, other.pUAView);
+    for (CRT* target : {this, &other})
+    {
+        for (u32 slot = 0; slot < 4; ++slot)
+        {
+            if (cmd_list.get_RT(slot) == target->pRT)
+                cmd_list.set_RT(nullptr, slot);
+        }
+        target->pTexture->surface_set(target->pSurface);
+    }
+}
+
 void CRT::reset_begin() { destroy(); }
 void CRT::reset_end() { create(cName.c_str(), dwWidth, dwHeight, fmt, sampleCount, n_slices, { dwFlags }); }
-
-void CRT::resolve_into(CRT& destination) const // TODO: this should be moved into backend
-{
-    VERIFY(fmt == destination.fmt); // only RTs with same format supported
-    auto srcSurf = pTexture->surface_get();
-    auto destSurf = destination.pTexture->surface_get();
-    HW.get_context(CHW::IMM_CTX_ID)->ResolveSubresource(destSurf, 0,
-        srcSurf, 0, TextureUtils::ConvertTextureFormat(fmt));
-    _RELEASE(srcSurf);
-    _RELEASE(destSurf);
-}
 
 void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= 0*/)
 {

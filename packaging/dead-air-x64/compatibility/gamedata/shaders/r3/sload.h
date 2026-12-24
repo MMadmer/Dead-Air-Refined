@@ -6,19 +6,6 @@
 
 #define GLOSS_MUL 2//.1f
 
-#ifdef	MSAA_ALPHATEST_DX10_1
-#if MSAA_SAMPLES == 2
-static const float2 MSAAOffsets[2] = { float2(4,4), float2(-4,-4) };
-#endif
-#if MSAA_SAMPLES == 4
-static const float2 MSAAOffsets[4] = { float2(-2,-6), float2(6,-2), float2(-6,2), float2(2,6) };
-#endif
-#if MSAA_SAMPLES == 8
-static const float2 MSAAOffsets[8] = { float2(1,-3), float2(-1,3), float2(5,1), float2(-3,-5),
-								               float2(-5,5), float2(-7,-1), float2(3,7), float2(7,-7) };
-#endif
-#endif	//	MSAA_ALPHATEST_DX10_1
-
 //////////////////////////////////////////////////////////////////////////////////////////
 // Bumped surface loader                //
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -199,7 +186,7 @@ void UpdateTC( inout p_bumped I)
 		vTexCoord = lerp( I.tcdh.xy, vTexCoord, fParallaxFade );
 
 		//	Output the result
-		I.tcdh = vTexCoord;
+		I.tcdh.xy = vTexCoord;
 
 		// Self-shadow - at the same coordinates as the colour and with the SAME fade: at the
 		// far border the relief is already flat and the shadow must vanish with it, or a
@@ -245,7 +232,7 @@ void UpdateTC( inout p_bumped I)
 	float2	new_tc  = I.tcdh + height * normalize(eye);	//
 
 	//	Output the result
-	I.tcdh	= new_tc;
+	I.tcdh.xy	= new_tc;
 }
 
 #else	//	USE_PARALLAX
@@ -299,9 +286,6 @@ surface_bumped sload_i( p_bumped I, float2 pixeloffset )
 	surface_bumped	S;
 
    // apply offset
-#ifdef	MSAA_ALPHATEST_DX10_1
-   I.tcdh.xy += pixeloffset.x * ddx(I.tcdh.xy) + pixeloffset.y * ddy(I.tcdh.xy);
-#endif
 
 	UpdateTC(I);	//	All kinds of parallax are applied here.
 
@@ -316,11 +300,6 @@ surface_bumped sload_i( p_bumped I, float2 pixeloffset )
 
 #ifdef        USE_TDETAIL
 #ifdef        USE_TDETAIL_BUMP
-#ifdef MSAA_ALPHATEST_DX10_1
-#if ( (!defined(ALLOW_STEEPPARALLAX) ) && defined(USE_STEEPPARALLAX) )
-   I.tcdbump.xy += pixeloffset.x * ddx(I.tcdbump.xy) + pixeloffset.y * ddy(I.tcdbump.xy);
-#endif
-#endif
 
 	float4 NDetail		= s_detailBump.Sample( smp_base, I.tcdbump);
 	float4 NDetailX		= s_detailBumpX.Sample( smp_base, I.tcdbump);
@@ -333,9 +312,6 @@ surface_bumped sload_i( p_bumped I, float2 pixeloffset )
 
 //	S.base.rgb			= float3(1,0,0);
 #else        //	USE_TDETAIL_BUMP
-#ifdef MSAA_ALPHATEST_DX10_1
-   I.tcdbump.xy += pixeloffset.x * ddx(I.tcdbump.xy) + pixeloffset.y * ddy(I.tcdbump.xy);
-#endif
 	float4 detail		= s_detail.Sample( smp_base, I.tcdbump);
 	S.base.rgb			= S.base.rgb * detail.rgb * 2;
 	S.gloss				= S.gloss * detail.w * GLOSS_MUL;
@@ -350,9 +326,7 @@ surface_bumped sload ( p_bumped I)
       surface_bumped      S   = sload_i	(I);
 		S.normal.z			*=	0.3;		//. make bump twice as contrast (fake, remove me if possible)
 
-#ifdef	GBUFFER_OPTIMIZATION
 	   S.height = 0;
-#endif	//	GBUFFER_OPTIMIZATION
       return              S;
 }
 
@@ -360,9 +334,7 @@ surface_bumped sload ( p_bumped I, float2 pixeloffset )
 {
       surface_bumped      S   = sload_i	(I, pixeloffset );
 		S.normal.z			*=	0.3;		//. make bump twice as contrast (fake, remove me if possible)
-#ifdef	GBUFFER_OPTIMIZATION
 	   S.height = 0;
-#endif	//	GBUFFER_OPTIMIZATION
       return              S;
 }
 

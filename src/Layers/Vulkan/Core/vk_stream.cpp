@@ -3,6 +3,7 @@
 //
 // The command stream between the writer of the immediate context and the recording thread (vk_stream.h).
 #include "vk_layer.h"
+#include "xrCore/Platform/Thread.h"
 
 #include <immintrin.h>
 #include <new>
@@ -259,14 +260,10 @@ void CommandStream::Progress()
 
 void CommandStream::Loop()
 {
-    SetThreadDescription(GetCurrentThread(), L"xrVulkan recording");
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
-    // The thread feeds the GPU: Windows must not park it on an efficiency core at a lower clock.
-    THREAD_POWER_THROTTLING_STATE throttling{};
-    throttling.Version = THREAD_POWER_THROTTLING_CURRENT_VERSION;
-    throttling.ControlMask = THREAD_POWER_THROTTLING_EXECUTION_SPEED;
-    throttling.StateMask = 0;
-    SetThreadInformation(GetCurrentThread(), ThreadPowerThrottling, &throttling, sizeof(throttling));
+    // The thread feeds the GPU.
+    Platform::set_thread_name("xrVulkan recording");
+    Platform::set_thread_priority(Platform::ThreadPriority::above_normal);
+    Platform::set_thread_pace(Platform::ThreadPace::fast);
     for (;;)
     {
         // A chunk often follows within microseconds (the writer hands them over as it goes): look before sleeping.

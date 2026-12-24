@@ -5,7 +5,7 @@
 #include "EntityCondition.h"
 #include "ai_debug.h"
 #include "ai/monsters/state_defs.h"
-#include "ai/monsters/state_manager.h"
+#include "ai/monsters/monster_brain.h"
 #include "PHMovementControl.h"
 #include "CharacterPhysicsSupport.h"
 #include "Actor.h"
@@ -21,7 +21,6 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "movement_manager_space.h"
 #include "ai/monsters/control_animation_base.h"
-#include "ai/monsters/monster_state_manager.h"
 #include "sound_player.h"
 #include "game_path_manager.h"
 #include "level_path_manager.h"
@@ -193,116 +192,14 @@ void CBaseMonster::debug_fsm()
         return;
     }
 
-    EMonsterState state = StateMan->get_state_type();
-
-    string128 st;
-
-    switch (state)
-    {
-    case eStateRest_WalkGraphPoint: xr_sprintf(st, "Rest :: Walk Graph"); break;
-    case eStateRest_Idle: xr_sprintf(st, "Rest :: Idle"); break;
-    case eStateRest_Fun: xr_sprintf(st, "Rest :: Fun"); break;
-    case eStateRest_Sleep: xr_sprintf(st, "Rest :: Sleep"); break;
-    case eStateRest_MoveToHomePoint: xr_sprintf(st, "Rest :: MoveToHomePoint"); break;
-    case eStateRest_WalkToCover: xr_sprintf(st, "Rest :: WalkToCover"); break;
-    case eStateRest_LookOpenPlace: xr_sprintf(st, "Rest :: LookOpenPlace"); break;
-
-    case eStateEat_CorpseApproachRun: xr_sprintf(st, "Eat :: Corpse Approach Run"); break;
-    case eStateEat_CorpseApproachWalk: xr_sprintf(st, "Eat :: Corpse Approach Walk"); break;
-    case eStateEat_CheckCorpse: xr_sprintf(st, "Eat :: Check Corpse"); break;
-    case eStateEat_Eat: xr_sprintf(st, "Eat :: Eating"); break;
-    case eStateEat_WalkAway: xr_sprintf(st, "Eat :: Walk Away"); break;
-    case eStateEat_Rest: xr_sprintf(st, "Eat :: Rest After Meal"); break;
-    case eStateEat_Drag: xr_sprintf(st, "Eat :: Drag"); break;
-
-    case eStateAttack_Run: xr_sprintf(st, "Attack :: Run"); break;
-    case eStateAttack_Melee: xr_sprintf(st, "Attack :: Melee"); break;
-    case eStateAttack_RunAttack: xr_sprintf(st, "Attack :: Run Attack"); break;
-    case eStateAttack_RunAway: xr_sprintf(st, "Attack :: Run Away"); break;
-    case eStateAttack_FindEnemy: xr_sprintf(st, "Attack :: Find Enemy"); break;
-    case eStateAttack_Steal: xr_sprintf(st, "Attack :: Steal"); break;
-    case eStateAttack_AttackHidden: xr_sprintf(st, "Attack :: Attack Hidden"); break;
-
-    case eStateAttackCamp_Hide: xr_sprintf(st, "Attack Camp:: Hide"); break;
-    case eStateAttackCamp_Camp: xr_sprintf(st, "Attack Camp:: Camp"); break;
-    case eStateAttackCamp_StealOut: xr_sprintf(st, "Attack Camp:: Steal Out"); break;
-
-    case eStateAttack_HideInCover: xr_sprintf(st, "Attack :: Hide In Cover"); break;
-    case eStateAttack_MoveOut: xr_sprintf(st, "Attack :: Move Out From Cover"); break;
-    case eStateAttack_CampInCover: xr_sprintf(st, "Attack :: Camp In Cover"); break;
-
-    case eStateAttack_Psy: xr_sprintf(st, "Attack :: Psy"); break;
-    case eStateAttack_MoveToHomePoint: xr_sprintf(st, "Attack :: Move To Home Point"); break;
-    case eStateAttack_HomePoint_Hide: xr_sprintf(st, "Attack :: Home Point :: Hide"); break;
-    case eStateAttack_HomePoint_Camp: xr_sprintf(st, "Attack :: Home Point :: Camp"); break;
-    case eStateAttack_HomePoint_LookOpenPlace: xr_sprintf(st, "Attack :: Home Point :: Look Open Place"); break;
-
-    case eStatePanic_Run: xr_sprintf(st, "Panic :: Run Away"); break;
-    case eStatePanic_FaceUnprotectedArea: xr_sprintf(st, "Panic :: Face Unprotected Area"); break;
-    case eStatePanic_HomePoint_Hide: xr_sprintf(st, "Panic :: Home Point :: Hide"); break;
-    case eStatePanic_HomePoint_LookOpenPlace: xr_sprintf(st, "Panic :: Home Point :: Look Open Place"); break;
-    case eStatePanic_HomePoint_Camp: xr_sprintf(st, "Panic :: Home Point :: Camp"); break;
-
-    case eStateHitted_Hide: xr_sprintf(st, "Hitted :: Hide"); break;
-    case eStateHitted_MoveOut: xr_sprintf(st, "Hitted :: MoveOut"); break;
-    case eStateHitted_Home: xr_sprintf(st, "Hitted :: Home"); break;
-
-    case eStateHearDangerousSound_Hide: xr_sprintf(st, "Dangerous Snd :: Hide"); break;
-    case eStateHearDangerousSound_FaceOpenPlace: xr_sprintf(st, "Dangerous Snd :: FaceOpenPlace"); break;
-    case eStateHearDangerousSound_StandScared: xr_sprintf(st, "Dangerous Snd :: StandScared"); break;
-    case eStateHearDangerousSound_Home: xr_sprintf(st, "Dangerous Snd :: Home"); break;
-
-    case eStateHearInterestingSound_MoveToDest: xr_sprintf(st, "Interesting Snd :: MoveToDest"); break;
-    case eStateHearInterestingSound_LookAround: xr_sprintf(st, "Interesting Snd :: LookAround"); break;
-
-
-    case eStateControlled_Follow_Wait: xr_sprintf(st, "Controlled :: Follow : Wait"); break;
-    case eStateControlled_Follow_WalkToObject: xr_sprintf(st, "Controlled :: Follow : WalkToObject"); break;
-    case eStateControlled_Attack: xr_sprintf(st, "Controlled :: Attack"); break;
-    case eStateThreaten: xr_sprintf(st, "Threaten :: "); break;
-    case eStateFindEnemy_Run: xr_sprintf(st, "Find Enemy :: Run"); break;
-    case eStateFindEnemy_LookAround_MoveToPoint: xr_sprintf(st, "Find Enemy :: Look Around : Move To Point"); break;
-    case eStateFindEnemy_LookAround_LookAround: xr_sprintf(st, "Find Enemy :: Look Around : Look Around"); break;
-    case eStateFindEnemy_LookAround_TurnToPoint: xr_sprintf(st, "Find Enemy :: Look Around : Turn To Point"); break;
-    case eStateFindEnemy_Angry: xr_sprintf(st, "Find Enemy :: Angry"); break;
-    case eStateFindEnemy_WalkAround: xr_sprintf(st, "Find Enemy :: Walk Around"); break;
-    case eStateSquad_Rest_Idle: xr_sprintf(st, "Squad :: Rest : Idle"); break;
-    case eStateSquad_Rest_WalkAroundLeader: xr_sprintf(st, "Squad :: Rest : WalkAroundLeader"); break;
-    case eStateSquad_RestFollow_Idle: xr_sprintf(st, "Squad :: Follow Leader : Idle"); break;
-    case eStateSquad_RestFollow_WalkToPoint: xr_sprintf(st, "Squad :: Follow Leader : WalkToPoint"); break;
-    case eStateCustom_Vampire: xr_sprintf(st, "Attack :: Vampire"); break;
-    case eStateVampire_ApproachEnemy: xr_sprintf(st, "Vampire :: Approach to enemy"); break;
-    case eStateVampire_Execute: xr_sprintf(st, "Vampire :: Hit"); break;
-    case eStateVampire_RunAway: xr_sprintf(st, "Vampire :: Run Away"); break;
-    case eStateVampire_Hide: xr_sprintf(st, "Vampire :: Hide"); break;
-    case eStatePredator: xr_sprintf(st, "Predator"); break;
-    case eStatePredator_MoveToCover: xr_sprintf(st, "Predator :: MoveToCover"); break;
-    case eStatePredator_LookOpenPlace: xr_sprintf(st, "Predator :: Look Open Place"); break;
-    case eStatePredator_Camp: xr_sprintf(st, "Predator :: Camp"); break;
-    case eStateBurerAttack_Tele: xr_sprintf(st, "Attack :: Telekinesis"); break;
-    case eStateBurerAttack_Gravi: xr_sprintf(st, "Attack :: Gravi Wave"); break;
-    case eStateBurerAttack_RunAround: xr_sprintf(st, "Attack :: Run Around"); break;
-    case eStateBurerAttack_FaceEnemy: xr_sprintf(st, "Attack :: Face Enemy"); break;
-    case eStateBurerAttack_Melee: xr_sprintf(st, "Attack :: Melee"); break;
-    case eStateBurerAttack_AntiAim: xr_sprintf(st, "Attack :: AntiAim"); break;
-    case eStateBurerAttack_Shield: xr_sprintf(st, "Attack :: Shield"); break;
-    case eStateBurerScanning: xr_sprintf(st, "Attack :: Scanning"); break;
-    case eStateCustomMoveToRestrictor: xr_sprintf(st, "Moving To Restrictor :: Position not accessible"); break;
-    case eStateSmartTerrainTask: xr_sprintf(st, "ALIFE"); break;
-    case eStateSmartTerrainTaskGamePathWalk: xr_sprintf(st, "ALIFE :: Game Path Walk"); break;
-    case eStateSmartTerrainTaskLevelPathWalk: xr_sprintf(st, "ALIFE :: Level Path Walk"); break;
-    case eStateSmartTerrainTaskWaitCapture: xr_sprintf(st, "ALIFE :: Wait till smart terrain will capture me"); break;
-    case eStateUnknown: xr_sprintf(st, "Unknown State :: "); break;
-    default: xr_sprintf(st, "Undefined State ::"); break;
-    }
-
     DBG().object_info(this, this).remove_item(u32(0));
     DBG().object_info(this, this).remove_item(u32(1));
     DBG().object_info(this, this).remove_item(u32(2));
 
     DBG().object_info(this, this).add_item(cName().c_str(), color_xrgb(255, 0, 0), 0);
-    DBG().object_info(this, this).add_item(st, color_xrgb(255, 0, 0), 1);
+    DBG().object_info(this, this).add_item(state_name(Brain->get_state_type()), color_xrgb(255, 0, 0), 1);
 
+    string128 st;
     xr_sprintf(st, "Team[%u]Squad[%u]Group[%u]", g_Team(), g_Squad(), g_Group());
     DBG().object_info(this, this).add_item(st, color_xrgb(255, 0, 0), 2);
 
@@ -356,9 +253,6 @@ xr_string make_xrstr(EMemberGoalType value)
     switch (value)
     {
     case MG_AttackEnemy: return "MG_Attack_Enemy";
-    case MG_PanicFromEnemy: return "MG_Panic_FromEnemy";
-    case MG_InterestingSound: return "MG_Interesting_Sound";
-    case MG_DangerousSound: return "MG_Dangerous_Sound";
     case MG_WalkGraph: return "MG_Walk_Graph";
     case MG_Rest: return "MG_Rest";
     case MG_None: return "MG_None";
@@ -370,13 +264,8 @@ xr_string make_xrstr(ESquadCommandType value)
 {
     switch (value)
     {
-    case SC_EXPLORE: return "SC_EXPLORE";
     case SC_ATTACK: return "SC_ATTACK";
-    case SC_THREATEN: return "SC_THREATEN";
-    case SC_COVER: return "SC_COVER";
     case SC_FOLLOW: return "SC_FOLLOW";
-    case SC_FEEL_DANGER: return "SC_FEEL_DANGER";
-    case SC_EXPLICIT_ACTION: return "SC_EXPLICIT_ACTION";
     case SC_REST: return "SC_REST";
     case SC_NONE: return "SC_NONE";
     default: return "Unknown";
@@ -497,7 +386,7 @@ void add_debug_info(debug::text_tree& root_s, CScriptEntityAction* p_action)
     }
 }
 
-void add_debug_info(debug::text_tree& root_s, CBlend* p_blend)
+void add_debug_info(debug::text_tree& root_s, const CBlend* p_blend)
 {
     root_s.add_line("Blend_Amount", p_blend->blendAmount);
     root_s.add_line("Time_Current", p_blend->timeCurrent);
@@ -630,19 +519,14 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
         squad_s.add_line("Im_Leader", squad->GetLeader() == this);
         ::detail::add_debug_info(squad_s.add_line("Leader"), squad->GetLeader());
 
-        int num_alive = squad->squad_alife_count();
-        if (!num_alive && g_Alive())
-        {
-            num_alive++;
-        }
-        squad_s.add_line("Alive_Count", num_alive);
+        squad_s.add_line("Alive_Count", int(squad->alive_count()));
 
         TextTree& squad_command_s = squad_s.add_line("My_Squad_Command");
         squad_command_s.add_line("Command_Type", squad->GetCommand(this).type);
 
         TextTree& squad_goal_s = squad_s.add_line("My_Squad_Goal");
         squad_goal_s.add_line("Goal_Type", squad->GetGoal(this).type);
-        ::detail::add_debug_info(squad_goal_s.add_line("Goal_Entity"), squad->GetGoal(this).entity);
+        ::detail::add_debug_info(squad_goal_s.add_line("Goal_Entity"), squad->GetGoal(this).entity.get());
     }
 
     group_s.add_line("Group", g_Group());
@@ -653,7 +537,7 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
     TextTree& brain_s = root_s.find_or_add("Brain");
 
     TextTree& fsm_s = brain_s.find_or_add("Fsm");
-    StateMan->add_debug_info(fsm_s);
+    Brain->add_debug_info(fsm_s);
 
     TextTree& script_control_s = brain_s.add_line("Script_Control_Name");
     if (!m_bScriptControl)
@@ -746,13 +630,7 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
 
     TextTree& current_animation_s = animation_s.add_line(anim().cur_anim_info().name.c_str());
 
-    CBlend* p_blend = control().animation().current_blend();
-    if (!p_blend)
-    {
-        p_blend = anim().cur_anim_info().blend;
-    }
-
-    if (p_blend)
+    if (const CBlend* const p_blend = control().animation().current_blend().get())
     {
         ::detail::add_debug_info(current_animation_s, p_blend);
         current_animation_s.add_line("Script_Animation?", p_blend->motionID == m_tpScriptAnimation);

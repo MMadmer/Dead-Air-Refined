@@ -52,14 +52,13 @@ class CAttachableItem;
 class CHolderCustom;
 class CBaseMonster;
 class CShellLauncher; //--#SM+#--
-class CBlend;
+class BlendRef;
 struct SHit;
 class CScriptGameObject;
 class CAI_ObjectLocation;
 class CScriptBinderObject;
 class ai_obstacle;
 class animation_movement_controller;
-class CCameraBase; //--#SM+#--
 
 template <typename TResult>
 class CScriptCallbackEx;
@@ -174,7 +173,6 @@ public:
     // The eyes are its own: adds the hands it sees and what they hold.
     virtual void OnHUDDraw(SceneParts& hands) = 0;
     virtual void OnRenderHUD(IGameObject* pCurViewEntity) = 0; //--#SM+#--
-    virtual void OnOwnedCameraMove(CCameraBase* pCam, float fOldYaw, float fOldPitch) = 0; //--#SM+#--
     // Active/non active
     virtual void OnH_B_Chield() = 0; // before
     virtual void OnH_B_Independent(bool justBeforeDestroy) = 0;
@@ -231,7 +229,7 @@ public:
     virtual bool NeedToDestroyObject() const = 0;
     virtual void DestroyObject() = 0;
     // animation_movement_controller
-    virtual void create_anim_mov_ctrl(CBlend* blend, Fmatrix* startPos, bool localAnimation) = 0;
+    virtual void create_anim_mov_ctrl(const BlendRef& blend, Fmatrix* startPos, bool localAnimation) = 0;
     virtual void destroy_anim_mov_ctrl() = 0;
     virtual void update_animation_movement_controller() = 0;
     virtual bool animation_movement_controlled() const = 0;

@@ -1,4 +1,4 @@
--- What flickers while the player walks (docs/dead-air/TEST_MATRIX.md): from the save's eye the camera goes forward by
+-- What flickers while the player walks: from the save's eye the camera goes forward by
 -- the same step every frame, under an open sun and no wind, once for every part of qa_motion_plan, and every frame is
 -- kept (r__capture ... cine). tools\qa\motion_flicker.py reads them: the frames where a part left the last one's line.
 --   qa_motion_plan = "base;nort|r__rt_shadows 0;notree|r__rt_shadows 1|r__dbg_trees 512"   label and console commands,

@@ -114,14 +114,14 @@ void render_rain::render()
 
     if (lay)
     {
-        T.phase_smap_rain(cmd, T.rt_smap_rain_static, RainLight.X.D[0].combine);
+        T.phase_smap_ortho(cmd, T.rt_smap_rain_static, RainLight.X.D[0].combine);
         cmd.ClearZB(T.rt_smap_rain_static, 1.0f);
         dsgraph.o.smap_draw = 1;
         dsgraph.render_graph(0);
     }
     // What stops a drop: the plants let it through.
     HW.get_context(cmd.context_id)->CopyResource(T.rt_smap_rain_cover->pSurface, T.rt_smap_rain_static->pSurface);
-    T.phase_smap_rain(cmd, T.rt_smap_rain_cover, RainLight.X.D[0].combine);
+    T.phase_smap_ortho(cmd, T.rt_smap_rain_cover, RainLight.X.D[0].combine);
     dsgraph.o.smap_draw = 2;
     dsgraph.render_graph(0);
     da_voxel_render_rain(cmd);
@@ -130,7 +130,7 @@ void render_rain::render()
         return;
     // What keeps the ground dry: the trees too, and the crowns (flush).
     HW.get_context(cmd.context_id)->CopyResource(T.rt_smap_rain->pSurface, T.rt_smap_rain_cover->pSurface);
-    T.phase_smap_rain(cmd, T.rt_smap_rain, RainLight.X.D[0].combine);
+    T.phase_smap_ortho(cmd, T.rt_smap_rain, RainLight.X.D[0].combine);
     dsgraph.render_graph(0);
 }
 
@@ -152,7 +152,7 @@ void render_rain::flush()
         if (wet && da_veg_casts_rain())
         {
             auto& cmd = RImplementation.get_imm_context().cmd_list;
-            RImplementation.Target->phase_smap_rain(cmd, RImplementation.Target->rt_smap_rain, RainLight.X.D[0].combine);
+            RImplementation.Target->phase_smap_ortho(cmd, RImplementation.Target->rt_smap_rain, RainLight.X.D[0].combine);
             da_veg_render_rain(cmd);
         }
     }
@@ -173,10 +173,10 @@ void render_rain::flush()
     PIX_EVENT_CTX(cmd_list_imm, RainApply);
 
     cmd_list_imm.set_pass_targets(
-        RImplementation.Target->rt_Color, /*rt_Normal*/
+        RImplementation.Target->rt_Color,
         nullptr,
         nullptr,
-        RImplementation.Target->rt_MSAADepth
+        RImplementation.Target->rt_Render_Depth
     );
     RImplementation.Target->draw_rain(cmd_list_imm, RainLight);
     RainLight.frame_render = Device.dwFrame;

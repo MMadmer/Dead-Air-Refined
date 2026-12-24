@@ -31,6 +31,7 @@ set(MINIZIP_INSTALL OFF CACHE BOOL "Do not install minizip" FORCE)
 add_subdirectory(zlib/contrib/minizip EXCLUDE_FROM_ALL)
 
 add_subdirectory(zstd)
+add_subdirectory(jolt)
 
 # The rest belongs to modules that are built on Windows alone (src/CMakeLists.txt).
 if (NOT WIN32)

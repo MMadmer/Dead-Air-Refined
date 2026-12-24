@@ -5,6 +5,7 @@
 #include "xrCommon/xr_vector.h"
 
 #include "xrSound/Sound.h"
+#include "xrCore/AnyButLast.h"
 #include "Include/xrRender/WallMarkArray.h"
 #include "Include/xrRender/RenderFactory.h"
 
@@ -166,6 +167,7 @@ public:
     xr_vector<ref_sound> BreakingSounds;
     xr_vector<ref_sound> StepSounds;
     xr_vector<ref_sound> CollideSounds;
+    AnyButLast CollideTakes;
     xr_vector<shared_str> CollideParticles;
     FactoryPtr<IWallMarkArray> CollideMarks;
     // The lists as the library spelled them (Load): a material made at runtime copies another's pairs from these.
@@ -179,6 +181,12 @@ public:
     }
 
     ~SGameMtlPair();
+
+    // Of the sounds of a collision, when there are any.
+    [[nodiscard]] ref_sound& next_collide_sound()
+    {
+        return CollideSounds[CollideTakes.next(u32(CollideSounds.size()))];
+    }
 
     [[nodiscard]] int GetMtl0() const { return mtl0; }
     [[nodiscard]] int GetMtl1() const { return mtl1; }
@@ -226,6 +234,8 @@ private:
 
     // Materials the game makes itself after the library (GameMtlLib_Engine.cpp): the frozen water.
     void AppendRuntimeMaterials();
+    // Finds the pair of two materials by their places in the library; a pair of a material it lacks is no pair.
+    void IndexPairs();
 
 public:
     CGameMtlLibrary();
@@ -258,6 +268,14 @@ public:
     {
         auto pred = [&](const SGameMtl* mtl) { return mtl->ID == id; };
         return std::find_if(materials.begin(), materials.end(), pred);
+    }
+
+    // Of a material made at runtime: it is the library's from here on and has a number and no pairs.
+    SGameMtl& Append(const SGameMtl& material)
+    {
+        SGameMtl* added = materials.emplace_back(xr_new<SGameMtl>(material));
+        added->ID = material_index++;
+        return *added;
     }
 
     [[nodiscard]] u32 GetMaterialID(pcstr name)
@@ -381,7 +399,10 @@ public:
     }
 
     // IO routines
+    // The game's library (gamemtl.xr) with the materials the engine adds to it.
     void Load();
+    // A library in that file's format; false for a version it does not read.
+    bool Load(IReader& fs);
     bool Save();
 };
 

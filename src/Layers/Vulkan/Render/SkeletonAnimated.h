@@ -1,138 +1,119 @@
 #pragma once
 
 #include "SkeletonCustom.h"
-#include "Animation.h"
+#include "xrCore/Animation/MotionMix.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
+#include "xrCore/FixedVector.h"
 
 #include "Include/xrRender/KinematicsAnimated.h"
 
 namespace xray::render
 {
-//*** Bone Instance *******************************************************************************
-#pragma pack(push, 8)
-class CBlendInstance // Bone Instance Blend List (per-bone data)
-{
-public:
-    using BlendSVec = svector<CBlend*, MAX_BLENDED>;
-    using BlendSVecIt = BlendSVec::iterator;
-    using BlendSVecCIt = BlendSVec::const_iterator;
-
-private:
-    BlendSVec Blend;
-
-public:
-    // methods
-    BlendSVec& blend_vector() { return Blend; }
-    void construct();
-    void blend_add(CBlend* H);
-    void blend_remove(CBlend* H);
-
-    u32 mem_usage()
-    {
-        u32 sz = sizeof(*this);
-        for (auto &it : Blend)
-            sz += it->mem_usage();
-        return sz;
-    }
-};
-#pragma pack(pop)
-
 //*** The visual itself ***************************************************************************
 class CKinematicsAnimated : public CKinematics, public IKinematicsAnimated
 {
     using inherited = CKinematics;
-    friend class CBoneData;
-    friend class CMotionDef;
-    friend class CSkeletonX;
-
-private:
-    // Motion control
-    void Bone_Motion_Start(CBoneData* bd, CBlend* handle); // with recursion
-    void Bone_Motion_Stop(CBoneData* bd, CBlend* handle); // with recursion
-
-    void Bone_Motion_Start_IM(CBoneData* bd, CBlend* handle);
-    void Bone_Motion_Stop_IM(CBoneData* bd, CBlend* handle);
 
 public:
-    // Calculation
-private:
-    void LL_BuldBoneMatrixDequatize(
-        const CBoneData* bd, u8 channel_mask, SKeyTable& keys, float ahead = 0.f) override;
-    void LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* parent, const SKeyTable& keys) override;
-    void BuildBoneMatrix(
-        const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel,
-        std::span<const poses::Layer> layers, float ahead) override;
+    ~CKinematicsAnimated() override;
 
-public:
     void OnCalculateBones() override;
     void pose_settle() override;
 
 private:
     u32 Update_LastTime{};
 
-    CBlendInstance* blend_instances{};
-
-    struct SMotionsSlot
+    // A file of motions as the model uses it.
+    struct MotionSlot
     {
         shared_motions motions;
-        BoneMotionsVec bone_motions; // of every bone of the model
+        xr_vector<u16> bones; // of every track of the file, or ClipSet::nobody
+        bool whole{}; // the file knows every bone of the model
     };
-    using MotionsSlotVec = xr_vector<SMotionsSlot>;
-    MotionsSlotVec m_Motions;
-    bool m_blend_min_time{true};
-
-    // What the model has beside the motions it shares: the parts its cycles play on, and the tracks of the bones that a
-    // file of motions does not know - they stand in their bind pose. The instances use the ones of the model they are
-    // copies of.
+    // What a model has for its motions. The instances use the one of the model they are copies of.
     struct Rig
     {
+        xr_vector<MotionSlot> slots;
         CPartition parts;
-        xr_vector<xr_unique_ptr<MotionVec>> standing;
+        BoneSet part_bones[MAX_PARTS];
+        xr_vector<BoneKey> bound; // every bone as the model is bound
 
-        MotionVec* stand(const CBoneData& bone, const xr_vector<u32>& frames);
+        void add(shared_motions&& motions, const vecBones& bones);
     };
     Rig* m_rig{};
+    bool m_authored_blends{};
+    bool m_tracks_held{};
 
     IBlendDestroyCallback* m_blend_destroy_callback{};
-    IUpdateTracksCallback* m_update_tracks_callback{};
     // Blending
-    svector<CBlend, MAX_BLENDED_POOL> blend_pool;
-    BlendSVec blend_cycles[MAX_PARTS];
-    BlendSVec blend_fx;
-    animation::channels channels;
+    xr_vector<BlendRef> m_cycles[MAX_PARTS];
+    xr_vector<BlendRef> m_effects;
+    float m_channel_shares[MAX_CHANNELS]{};
+    // What the game has yet to hear of its motions, in the order it happened. The motion of the end of a fade is no more.
+    struct Event
+    {
+        BlendRef motion;
+        bool gone{};
+    };
+    xr_vector<Event> m_events;
+    bool m_telling{};
+
+    // The bones that take part in the same motions. Every bone is in one area.
+    struct Area
+    {
+        BoneSet bones;
+        svector<BlendRef, MAX_BLENDED> motions; // the first one began first
+    };
+    xr_vector<Area> m_areas;
+
+    // What a part was shown in when the cycle that plays on it now took it over, see CarriedPose.h. The cycles from before
+    // are kept until they would have faded away, for whoever waits for that, and are read no more.
+    poses::GivingWay m_giving_way[MAX_PARTS];
+    xr_vector<BoneKey> m_carried, m_rests; // of every bone, from the first such pose on
 
 protected:
     // internal functions
-    void IBoneInstances_Create() override;
-    void IBoneInstances_Destroy() override;
+    void motion_places(const BoneSet& moved, const BoneSources& sources, Fmatrix* places) override;
 
     void IBlend_Startup();
-    void ChannelFactorsStartup();
-    CBlend* IBlend_Create();
 
 private:
+    void begin_on(const BoneSet& bones, const BlendRef& motion);
+    void leave(const BlendRef& motion);
+    void end(const BlendRef& motion);
+    void join_areas();
+    void carry(u16 part, float falloff);
+    void fade(u16 part, float falloff);
+    void close(u16 part, u8 channels);
+    void catch_up();
+    void advance(float seconds);
+    void advance(xr_vector<BlendRef>& motions, float seconds);
+    void give_back_motions();
+    // The end of every call that may end a motion. The game hears of it on its own thread: while poses are read that
+    // waits for the end of the reading.
+    void tell();
+    poses::PlayedMotion played(MotionID id, float seconds) const;
+    poses::PlayedMotion played(const BlendRef& motion, float ahead) const;
+    poses::CarriedPose carried(u16 part, float ahead) const;
+    void motion_alone(MotionID id, float seconds, const BoneSet& bones, Fmatrix* places) const;
+
     void IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing, float blendAccrue,
         float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam);
     void IFXBlendSetup(
         CBlend& B, MotionID motion_ID, float blendAccrue, float blendFalloff, float Power, float Speed, u16 bone);
     void check_described_motions(pcstr model_name) const;
-    //.	bool						LoadMotions				(LPCSTR N, IReader *data);
 public:
 #if defined(DEBUG)
     std::pair<LPCSTR, LPCSTR> LL_MotionDefName_dbg(MotionID ID) override;
     void LL_DumpBlends_dbg() override;
 #endif
     u32 LL_PartBlendsCount(u32 bone_part_id) override;
-    CBlend* LL_PartBlend(u32 bone_part_id, u32 n) override;
-    void LL_IterateBlends(IterateBlendsCallback& callback) override;
+    BlendRef LL_PartBlend(u32 bone_part_id, u32 n) override;
 
-    void SetUpdateTracksCalback(IUpdateTracksCallback* callback) override;
-    IUpdateTracksCallback* GetUpdateTracksCalback() override { return m_update_tracks_callback; }
+    u16 LL_MotionsSlotCount() override { return u16(m_rig->slots.size()); }
+    const shared_motions& LL_MotionsSlot(u16 idx) override { return m_rig->slots[idx].motions; }
 
-    u16 LL_MotionsSlotCount() override { return (u16)m_Motions.size(); }
-    const shared_motions& LL_MotionsSlot(u16 idx) override { return m_Motions[idx].motions; }
-
-    // Rejects ids that would index m_Motions or its motion defs out of bounds, with a log line
+    // Rejects ids that the model has no motions for, with a log line
     // naming the caller; every entry point taking a MotionID from the game layer goes through it.
     bool motion_id_usable(MotionID motion_ID, pcstr caller);
 
@@ -140,59 +121,50 @@ public:
     {
         if (!motion_id_usable(id, "LL_GetMotionDef"))
             return nullptr;
-        return m_Motions[id.slot].motions.motion_def(id.idx);
+        return m_rig->slots[id.slot].motions.motion_def(id.idx);
     }
-    ICF CMotion* LL_GetRootMotion(MotionID id) override { return &m_Motions[id.slot].bone_motions[iRoot]->at(id.idx); }
-    ICF CMotion* LL_GetMotion(MotionID id, u16 bone_id) override
-    {
-        return &m_Motions[id.slot].bone_motions[bone_id]->at(id.idx);
-    }
+    u32 LL_MotionFrames(MotionID id) override;
+    void LL_MotionPose(MotionID id, float seconds, std::span<Fmatrix> places, u16 partition = BI_NONE,
+        std::span<const poses::Layer> over = {}) override;
+    void LL_MotionPlace(MotionID id, float seconds, u16 bone, Fmatrix& place) override;
     IBlendDestroyCallback* GetBlendDestroyCallback() override;
     void SetBlendDestroyCallback(IBlendDestroyCallback* cb) override;
     // Low level interface
     MotionID LL_MotionID(LPCSTR B) override;
     u16 LL_PartID(LPCSTR B) override;
 
-    CBlend* LL_PlayFX(u16 bone, MotionID motion, float blendAccrue, float blendFalloff, float Speed, float Power);
-    CBlend* LL_PlayCycle(u16 partition, MotionID motion, BOOL bMixing, float blendAccrue, float blendFalloff,
+    BlendRef LL_PlayFX(u16 bone, MotionID motion, float blendAccrue, float blendFalloff, float Speed, float Power);
+    BlendRef LL_PlayCycle(u16 partition, MotionID motion, BOOL bMixing, float blendAccrue, float blendFalloff,
         float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0) override;
-    CBlend* LL_PlayCycle(
+    BlendRef LL_PlayCycle(
         u16 partition, MotionID motion, BOOL bMixIn, PlayCallback Callback, LPVOID CallbackParam, u8 channel = 0) override;
-    void LL_FadeCycle(u16 partition, float falloff, u8 mask_channel = (1 << 0));
     void LL_CloseCycle(u16 partition, u8 mask_channel = (1 << 0)) override;
     void LL_SetChannelFactor(u16 channel, float factor) override;
-    void LL_SetBlendMinTimeEnabled(bool enabled) override { m_blend_min_time = enabled; }
-    CBlendInstance& LL_GetBlendInstance(u16 bone_id)
-    {
-        VERIFY(bone_id < LL_BoneCount());
-        return blend_instances[bone_id];
-    }
-
+    void LL_KeepAuthoredBlends() override { m_authored_blends = true; }
     // Main functionality
-    void UpdateTracks() override; // Update motions
-    void LL_UpdateTracks(float dt, bool b_force, bool leave_blends) override; // Update motions
-    void LL_UpdateFxTracks(float dt);
-    void DestroyCycle(CBlend& B);
+    void UpdateTracks() override;
+    void LL_HoldTracks(bool hold) override;
+    void LL_AdvanceTracks(float seconds) override;
 
     // cycles
     MotionID ID_Cycle(LPCSTR N) override;
     MotionID ID_Cycle_Safe(LPCSTR N) override;
     MotionID ID_Cycle(shared_str N) override;
     MotionID ID_Cycle_Safe(shared_str N) override;
-    CBlend* PlayCycle(
+    BlendRef PlayCycle(
         LPCSTR N, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, LPVOID CallbackParam = nullptr, u8 channel = 0) override;
-    CBlend* PlayCycle(
+    BlendRef PlayCycle(
         MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, LPVOID CallbackParam = nullptr, u8 channel = 0) override;
-    CBlend* PlayCycle(u16 partition, MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr,
+    BlendRef PlayCycle(u16 partition, MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr,
         LPVOID CallbackParam = nullptr, u8 channel = 0) override;
     // fx'es
     MotionID ID_FX(LPCSTR N) override;
     MotionID ID_FX_Safe(LPCSTR N) override;
 
-    CBlend* PlayFX(LPCSTR N, float power_scale) override;
-    CBlend* PlayFX(MotionID M, float power_scale) override;
+    BlendRef PlayFX(LPCSTR N, float power_scale) override;
+    BlendRef PlayFX(MotionID M, float power_scale) override;
 
-    CBlend* PlayFX_Safe(cpcstr N, float power_scale) override;
+    BlendRef PlayFX_Safe(cpcstr N, float power_scale) override;
 
     const CPartition& partitions() const override { return m_rig->parts; }
     // General "Visual" stuff
@@ -200,22 +172,19 @@ public:
     void Load(const char* N, IReader* data, u32 dwFlags) override;
     void Release() override;
     void Spawn() override;
+    void Depart() override;
     IKinematicsAnimated* dcast_PKinematicsAnimated() override { return this; }
     IRenderVisual* dcast_RenderVisual() override { return this; }
     IKinematics* dcast_PKinematics() override { return this; }
-    ~CKinematicsAnimated() override;
 
     u32 mem_usage(bool bInstance) override
     {
-        u32 sz = CKinematics::mem_usage(bInstance) + sizeof(*this) +
-            (bInstance && blend_instances ? blend_instances->mem_usage() : 0);
-        return sz;
-    }
-
-    const BlendSVec& blend_cycle(const u32& bone_part_id) const
-    {
-        VERIFY(bone_part_id < MAX_PARTS);
-        return (blend_cycles[bone_part_id]);
+        size_t motions = m_effects.capacity();
+        for (const xr_vector<BlendRef>& cycles : m_cycles)
+            motions += cycles.capacity();
+        return CKinematics::mem_usage(bInstance) + sizeof(*this) +
+            u32(m_areas.capacity() * sizeof(Area) + motions * sizeof(BlendRef) +
+                (m_carried.capacity() + m_rests.capacity()) * sizeof(BoneKey));
     }
 
     float get_animation_length(MotionID motion_ID) override;

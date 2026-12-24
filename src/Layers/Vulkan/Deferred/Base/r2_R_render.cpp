@@ -14,6 +14,7 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
@@ -22,7 +23,6 @@
 #include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_air_lamps.h"
@@ -48,7 +48,7 @@ struct parallel_details
     struct batch
     {
         u32 context = R_dsgraph_structure::INVALID_CONTEXT_ID;
-        Task* task = nullptr;
+        TaskHandle task;
     };
     batch batches[CDetailManager::dump_count];
     u32 inline_dumps = 0; // batches no context was free for: the immediate context draws them
@@ -73,8 +73,7 @@ struct parallel_details
             }
             batches[i].context = id;
             const u32 dumps = 1u << i;
-            batches[i].task = &TaskScheduler->AddTask([id, velocity, dumps] {
-                const Prof::Zone zone("grass: draw");
+            batches[i].task = TaskScheduler->AddTask("grass: draw", [id, velocity, dumps] {
                 CRender& render = RImplementation;
                 CBackend& cmd_list = render.get_context(id).cmd_list;
                 render.Target->phase_scene_begin_parallel(cmd_list, velocity);
@@ -104,8 +103,7 @@ struct parallel_details
         {
             if (b.context == R_dsgraph_structure::INVALID_CONTEXT_ID)
                 continue;
-            TaskScheduler->Wait(*b.task);
-            b.task = nullptr;
+            TaskScheduler->Wait(b.task);
             r.get_context(b.context).cmd_list.submit();
             r.release_context(b.context);
             b.context = R_dsgraph_structure::INVALID_CONTEXT_ID;
@@ -128,8 +126,7 @@ struct parallel_details
     {
         for (batch& b : batches)
         {
-            if (b.task)
-                TaskScheduler->Wait(*b.task);
+            TaskScheduler->Wait(b.task);
             if (b.context == R_dsgraph_structure::INVALID_CONTEXT_ID)
                 continue;
             gvk::CommandList* dropped = nullptr;
@@ -298,10 +295,12 @@ void CRender::Render()
         Quads.Expand(RCache);
     }
 
-    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one.
+    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one, and the sky of the
+    // moment, ahead of everything that reflects it.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_wind_local_run(RCache);
+        da_sky_run(RCache);
     }
 
     // The season's ground window, snow depth and the blades' tiles and push field, in this order: the snow sits on
@@ -324,14 +323,9 @@ void CRender::Render()
 
     r_main.sync();
 
-    // Fixed order: the async path of the frame, the RT scene build (it may wait for
-    // the GPU, so no job may be open yet), then fork A. async_early: the ripple steps and the cloud
-    // march went into jobs and the frame skips its own below.
-    da_async_frame_begin();
     da_rt_frame_scene(RCache);
     // What the main view listed, in one go before its first pass opens.
     skinning_flush();
-    const bool async_early = da_async_fork_early(RCache);
 
     {
         CGpuTimerScope gpu_scene_prep(CGpuTimers::ScenePrep);
@@ -544,14 +538,6 @@ void CRender::Render()
         BasicStats.Wallmarks.End();
     }
 
-    // full screen pass to mark msaa-edge pixels in highest stencil bit
-    if (o.msaa)
-    {
-        PIX_EVENT(MARK_MSAA_EDGES);
-        CGpuTimerScope gpu_msaa(CGpuTimers::MsaaEdges);
-        Target->mark_msaa_edges();
-    }
-
     {
         CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
         Lamps.test(RCache);
@@ -565,16 +551,13 @@ void CRender::Render()
         CGpuTimerScope gpu_snow(CGpuTimers::SnowLayer);
         da_snow_apply_layer(RCache);
     }
-    // Fork B: the G-buffer is final, GTAO may run as a job.
-    da_async_fork_gtao(RCache);
 
     // The water field and the ripple sim come first: the sun accumulation reads the field for
     // its caustics and the forward water surface reads both, so both have to hold this frame's
     // state before either of those runs. The field call is a handful of compares once the
     // level's bake has landed.
-    if (!async_early)
+    da_water_field_update();
     {
-        da_water_field_update();
         CGpuTimerScope gpu_ripple(CGpuTimers::Ripple);
         Target->phase_water_ripple();
     }
@@ -587,12 +570,11 @@ void CRender::Render()
 
     // The cloud deck field for this frame: the sun passes below shade the ground with it, the
     // shafts march through it, and the deck itself is drawn from it in combine.
-    if (!async_early)
     {
-        {
-            CGpuTimerScope gpu_cloud_map(CGpuTimers::CloudMap);
-            Target->phase_cloud_map();
-        }
+        CGpuTimerScope gpu_cloud_map(CGpuTimers::CloudMap);
+        Target->phase_cloud_map();
+    }
+    {
         CGpuTimerScope gpu_march(CGpuTimers::CloudsMarch);
         Target->phase_clouds_march();
     }
@@ -606,6 +588,7 @@ void CRender::Render()
         PIX_EVENT(DEFER_SUN);
         CGpuTimerScope gpu_sun(CGpuTimers::Sun);
         Stats.l_visible++;
+        r_flash.sync();
         r_sun.sync();
         // Between the cascades and the ambient blend the accumulator holds the sun term and
         // nothing else, which is the only point where the first-person self-shadow can be
@@ -614,6 +597,7 @@ void CRender::Render()
             CGpuTimerScope gpu_hud_shadow(CGpuTimers::SunHudShadow);
             render_hud_shadow();
         }
+        Target->phase_flash(dsgraph.cmd_list);
         {
             CGpuTimerScope gpu_blend(CGpuTimers::SunBlend);
             Target->accum_direct_blend(dsgraph.cmd_list);
@@ -634,16 +618,8 @@ void CRender::Render()
         dsgraph.cmd_list.set_xform_project(da_jitter_project(Device.mProject));
         dsgraph.cmd_list.set_xform_view(Device.mView);
         // Stencil - write 0x1 at pixel pos -
-        if (!o.msaa)
-        {
-            dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0xff,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        }
-        else
-        {
-            dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0x7f,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        }
+        dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0xff,
+            gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         dsgraph.cmd_list.set_CullMode(CULL_CCW);
         dsgraph.cmd_list.set_ColorWriteEnable();
         dsgraph.render_emissive();

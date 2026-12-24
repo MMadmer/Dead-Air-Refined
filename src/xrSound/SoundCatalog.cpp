@@ -154,7 +154,7 @@ void SoundCatalog::update(double now)
     }
     if (!unsaved || now < m_save_at)
         return;
-    m_saving.start([this] { save(); });
+    m_saving.start(JobPriority::Normal, "sound: catalog", [this] { save(); });
 }
 
 void SoundCatalog::close()

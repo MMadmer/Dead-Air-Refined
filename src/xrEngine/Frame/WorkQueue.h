@@ -41,7 +41,18 @@ public:
         return holds({&invoke<Method, T>, object, nullptr});
     }
 
-    void run();
+    // Alone the queue shares nothing: all of its work is done on this thread, one after another.
+    void run(bool alone = false);
+
+    // Calls `run` for every index below `count` out of a work: beside one another, or in their order on this thread when
+    // its queue runs alone.
+    template <typename Function>
+    static void ForEachPart(const size_t count, const Function& run)
+    {
+        ForEachPart(count, &run, [](const void* context, const size_t index) {
+            (*static_cast<const Function*>(context))(index);
+        });
+    }
 
     // The key's place in the queue whose work this thread does now, of a queue that runs its keys at the same time: the
     // same on every machine, however the threads share the work.
@@ -77,6 +88,7 @@ private:
         (static_cast<T*>(object)->*Method)();
     }
 
+    static void ForEachPart(size_t count, const void* context, void (*run)(const void* context, size_t index));
     void add(const Work& work);
     void cancel(const Work& work);
     [[nodiscard]] bool holds(const Work& work) const;

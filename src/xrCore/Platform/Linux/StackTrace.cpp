@@ -11,6 +11,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
+#include <string_view>
 
 namespace
 {
@@ -47,6 +49,13 @@ xr_vector<xr_string> describe(void* const* frames, const int count, const u16 li
 }
 } // namespace
 
+size_t StackTraceHash()
+{
+    void* frames[62];
+    const int count = backtrace(frames, static_cast<int>(std::size(frames)));
+    return std::hash<std::string_view>()({reinterpret_cast<const char*>(frames), count * sizeof(void*)});
+}
+
 xr_vector<xr_string> BuildStackTrace(const u16 maxFramesCount)
 {
     void* frames[128];
@@ -61,18 +70,4 @@ xr_vector<xr_string> BuildStackTrace(const Platform::Fault& fault, const u16 max
 xr_vector<xr_string> BuildStackTrace(const Platform::ThreadState& thread, const u16 maxFramesCount)
 {
     return describe(thread.frames, thread.count, maxFramesCount);
-}
-
-xr_vector<AnonymousStackFrame> BuildAnonymousStackTrace(const Platform::ThreadState& thread, const u16 maxFramesCount)
-{
-    xr_vector<AnonymousStackFrame> result;
-    for (int i = 0; i < thread.count && result.size() < maxFramesCount; ++i)
-    {
-        Dl_info info{};
-        if (!dladdr(thread.frames[i], &info) || !info.dli_fname)
-            continue;
-        const pcstr slash = std::strrchr(info.dli_fname, '/');
-        result.push_back({slash ? slash + 1 : info.dli_fname, reinterpret_cast<uintptr_t>(thread.frames[i]) - reinterpret_cast<uintptr_t>(info.dli_fbase)});
-    }
-    return result;
 }

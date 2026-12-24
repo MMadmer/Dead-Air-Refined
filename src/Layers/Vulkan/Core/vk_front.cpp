@@ -59,22 +59,6 @@ Query* AsQuery(gvk::Asynchronous* async)
 {
     return static_cast<Query*>(static_cast<gvk::Query*>(async));
 }
-
-// A wide label for the recording thread (debug labels and -vkstats scopes only).
-struct Label
-{
-    wchar_t text[128];
-    explicit Label(const wchar_t* name)
-    {
-        size_t n = 0;
-        if (name)
-        {
-            for (; n + 1 < std::size(text) && name[n]; ++n)
-                text[n] = name[n];
-        }
-        text[n] = 0;
-    }
-};
 } // namespace
 
 // ---- annotation ---------------------------------------------------------------------------------
@@ -83,32 +67,21 @@ class FrontContext::Labels final : public gvk::UserDefinedAnnotation
 {
 public:
     explicit Labels(FrontContext* owner) : m_owner(owner) {}
-    INT BeginEvent(LPCWSTR name) override
+    void BeginEvent(const char* name) override
     {
         if (Wanted())
-            m_owner->m_stream->Run([label = Label(name)](Context& c) { c.PushLabel(label.text); });
-        return m_depth++;
+            m_owner->m_stream->Run([name](Context& c) { c.PushLabel(name); });
     }
-    INT EndEvent() override
+    void EndEvent() override
     {
-        if (!m_depth)
-            return -1;
-        --m_depth;
         if (Wanted())
             m_owner->m_stream->Run([](Context& c) { c.PopLabel(); });
-        return m_depth;
-    }
-    void SetMarker(LPCWSTR name) override
-    {
-        if (m_owner->m_device->labels)
-            m_owner->m_stream->Run([label = Label(name)](Context& c) { c.Marker(label.text); });
     }
 
 private:
-    // Labels name command buffer regions for capture tools and the scopes of -vkstats; nothing else reads them.
-    bool Wanted() const { return m_owner->m_device->labels || m_owner->m_device->stats; }
+    // Labels for capture tools, the scopes of -vkstats and the marks of a hanging card's account; nothing else reads them.
+    bool Wanted() const { return m_owner->m_device->labels || m_owner->m_device->stats || m_owner->m_device->trail.On(); }
     FrontContext* m_owner;
-    INT m_depth = 0;
 };
 
 // ---- lifetime -----------------------------------------------------------------------------------

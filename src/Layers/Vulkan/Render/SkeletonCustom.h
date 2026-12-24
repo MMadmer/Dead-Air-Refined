@@ -1,11 +1,11 @@
 #pragma once
 
 #include "FHierrarhyVisual.h"
-#include "BoneSet.h"
 #include "da_decal_marks.h"
 #include "SkinVertex.h"
 #include "Skinning.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Animation/BoneTree.h"
 #include "xrCore/Animation/PosePhase.h"
 #include "xrCore/Threading/Lock.hpp"
 #include "Include/xrRender/Kinematics.h"
@@ -22,24 +22,6 @@ namespace xray::render
 class CKinematics;
 class CSkeletonX;
 
-// sanity check
-#ifdef DEBUG
-struct dbg_marker
-{
-    BOOL* lock;
-    dbg_marker(BOOL* b)
-    {
-        lock = b;
-        VERIFY(*lock == FALSE);
-        *lock = TRUE;
-    }
-    ~dbg_marker() { *lock = FALSE; }
-};
-#define _DBG_SINGLE_USE_MARKER dbg_marker _dbg_marker(&dbg_single_use_marker)
-#else
-#define _DBG_SINGLE_USE_MARKER
-#endif
-
 //////////////////////////////////////////////////////////////////
 
 class CKinematics : public FHierrarhyVisual, public IKinematics, public poses::Posed
@@ -49,15 +31,10 @@ class CKinematics : public FHierrarhyVisual, public IKinematics, public poses::P
     friend class CSkeletonX;
 
 public:
-#ifdef DEBUG
-    BOOL dbg_single_use_marker;
-#endif
-    void Bone_Calculate(CBoneData* bd, Fmatrix* parent) override;
+    void PlaceBones(float ahead = 0.f) override;
     void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool bare, std::span<const poses::Layer> over = {},
         float ahead = 0.f) override;
 
-    virtual void BuildBoneMatrix(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel,
-        std::span<const poses::Layer> layers, float ahead);
     virtual void OnCalculateBones() {}
 
 public:
@@ -70,6 +47,7 @@ protected:
     CInifile* pUserData;
     CBoneInstance* bone_instances; // bone instances
     vecBones* bones; // all bones (shared)
+    BoneTree* m_tree{}; // the order they are placed in (shared)
     u16 iRoot; // Root bone index
 
     // Fast search
@@ -85,6 +63,17 @@ protected:
     std::atomic<u32> m_pose_reading{}; // the last reading the pose stands still in
     bool m_pose_in_progress{};
     bool m_pose_held{};
+    float m_pose_speed{FLT_MAX}; // of the fastest corner of a bone's box, in metres a second
+
+    // How the main view last showed it.
+    struct Shown
+    {
+        u32 reading, time;
+        float pixels; // a metre of it
+        float speed; // of the whole model, in metres a second
+        Fmatrix place;
+    };
+    Shown m_shown{};
     IKinematics* m_pose_source{};
     xr_vector<u16> m_source_bones; // of every bone the one it follows, or none
     poses::LayerStack m_layers;
@@ -110,7 +99,6 @@ protected:
 
     void LL_Validate();
 
-private:
     // What a bone is made of: the motions of these channels and what is declared over them, or the bare motions under a
     // list of layers. The motions are taken so many seconds ahead of where they are.
     struct BoneSources
@@ -120,11 +108,20 @@ private:
         std::span<const poses::Layer> over;
         float ahead{};
     };
+    // Where the motions have these bones about their parents.
+    virtual void motion_places(const BoneSet& moved, const BoneSources& sources, Fmatrix* places);
+
+private:
+    bool read_bones(pcstr model, IReader& data);
 
     bool pose_is_current() const;
+    bool pose_will_do(u32 reading) const;
+    bool pose_to_read(u32 reading);
     bool renew_pose();
-    void place_bone(const CBoneData& data, CBoneInstance& bone, const Fmatrix& parent, const BoneSources& sources);
-    void place_chain(const CBoneData& data, CBoneInstance& bone, const BoneSources& sources);
+    float pose_speed(const Fmatrix* before, u32 age) const;
+    bool moved_by_motions(u16 id, const BoneSources& sources) const;
+    void place_from(u16 root, float ahead = 0.f);
+    void place_bone(u16 id, CBoneInstance& bone, const Fmatrix& parent, const Fmatrix* by_motions, const BoneSources& sources);
     void build_palette();
     void build_bounds();
     void take_bounds();
@@ -142,6 +139,8 @@ public:
 public:
     // The frame the main view last listed it in, not in the hands of anybody: what its marks are drawn by (da_decals.h).
     u32 shown_frame{u32(-1)};
+    // The main view lists it at this place, a metre of it so many pixels high.
+    void show(const Fmatrix& place, float pixels);
     // It has carried marks since it was spawned (da_decals.cpp).
     bool marked{};
 
@@ -204,7 +203,7 @@ public:
         return bd;
     }
     u16 LL_BoneCount() const override { return u16(bones->size()); }
-    u16 LL_VisibleBoneCount() override { return u16(m_visible_bones.count(LL_BoneCount())); }
+    u16 LL_VisibleBoneCount() override { return u16(m_visible_bones.count()); }
     ICF Fmatrix& LL_GetTransform(u16 bone_id) override { return LL_GetBoneInstance(bone_id).mTransform; }
     ICF const Fmatrix& LL_GetTransform(u16 bone_id) const override { return LL_GetBoneInstance(bone_id).mTransform; }
     ICF const Fmatrix& LL_GetTransform_R(u16 bone_id) const override { return m_palette[bone_id]; }
@@ -230,9 +229,10 @@ public:
         return m_visible_bones.test(bone_id);
     }
     void LL_SetBoneVisible(u16 bone_id, BOOL val, BOOL bRecursive) override;
-    u64 LL_GetBonesVisible() override { return m_visible_bones.low(); }
+    const BoneSet& LL_GetBonesVisible() const override { return m_visible_bones; }
     u32 LL_GetBonesVisibleStamp() const override { return m_visible_stamp; }
-    void LL_SetBonesVisible(u64 mask) override;
+    void LL_SetBonesVisible(const BoneSet& shown) override;
+    void LL_LoadBonesVisible(u64 saved) override;
 
     // Main functionality
     void CalculateBones(BOOL bForceExact = FALSE) override; // Recalculate skeleton
@@ -241,7 +241,7 @@ public:
     void HoldPose(bool hold) override;
     poses::LayerId AddLayer(const poses::Layer& layer) override;
     void SetLayer(poses::LayerId id, const Fmatrix& value) override;
-    void WeighLayer(poses::LayerId id, poses::LayerWeight by, const CBlend* motion) override;
+    void WeighLayer(poses::LayerId id, poses::LayerWeight by, const BlendRef& motion) override;
     void RemoveLayer(poses::LayerId& id) override;
     void ClearLayers() override;
     void Callback(UpdateCallback C, void* Param) override

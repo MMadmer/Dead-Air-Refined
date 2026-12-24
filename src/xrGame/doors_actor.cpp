@@ -8,8 +8,9 @@
 #include "doors_actor.h"
 #include "doors_door.h"
 #include "Common/world/Mover.h"
-#include "ai/stalker/ai_stalker.h"
-#include "stalker_movement_manager_smart_cover.h"
+#include "CustomMonster.h"
+#include "movement_manager.h"
+#include "Level.h"
 #include "debug_renderer.h"
 #include "script_game_object.h" //Alundaio
 
@@ -27,11 +28,11 @@ constexpr float body_that_leaves = 0.3f;
 constexpr float half_way = 0.5f;
 } // namespace
 
-actor::actor(CAI_Stalker const& object) : m_object(object) {}
+actor::actor(CCustomMonster const& object) : m_object(object) {}
 actor::~actor()
 {
     // Set before the doors hear about it: they unregister us, but the script use callback must
-    // not fire for a stalker that is being destroyed - see door::change_state.
+    // not fire for a creature that is being destroyed - see door::change_state.
     m_destroying = true;
 
     revert_states(m_open_doors, door_state_closed);
@@ -104,9 +105,7 @@ void actor::process_doors(float const average_speed, doors_type& processed_doors
     for (; i != e; ++i)
         (*i)->change_state(this, start_state);
 
-    u32 const processed_count = processed_doors.size();
     processed_doors.insert(processed_doors.end(), new_doors.begin(), new_doors.end());
-    std::inplace_merge(processed_doors.begin(), processed_doors.begin() + processed_count, processed_doors.end());
 }
 
 #ifdef DEBUG

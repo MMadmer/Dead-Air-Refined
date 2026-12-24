@@ -75,7 +75,7 @@
 
 #include "CameraLook.h"
 #include "character_hit_animations_params.h"
-#include "inventory_upgrade_manager.h"
+#include "upgrade_rules.h"
 
 #include "ai_debug_variables.h"
 #include "xrPhysics/console_vars.h"
@@ -133,7 +133,6 @@ extern float g_fTimeFactor;
 extern BOOL b_toggle_weapon_aim;
 
 extern float g_smart_cover_factor;
-extern int g_upgrades_log;
 extern float g_smart_cover_animation_speed_factor;
 
 extern BOOL g_ai_use_old_vision;
@@ -334,11 +333,9 @@ public:
     {
         log_stability_memory_stats(false);
         FlushLog();
-        if (CrashReporter::WriteSession())
-            Msg("* Diagnostic session report saved to %s", CrashReporter::LatestReportPath());
-        else
-            Msg("! Failed to save diagnostic session report");
-        FlushLog();
+        // The frames tell what became of it (CGamePersistent::OnFrame).
+        if (!CrashReporter::BeginSession())
+            Msg("! No diagnostic session report can be made now");
     }
 };
 
@@ -423,15 +420,16 @@ public:
         sscanf(args, "%f", &id1);
         if (id1 < EPS_L)
             Msg("Invalid time factor! (%.4f)", id1);
-        else
-        {
+        else if (g_pGameLevel)
             Level().SetGameTimeFactor(id1);
-        }
+        else
+            Msg("! %s: there is no level", cName);
     }
 
     void Save(IWriter* F) override{};
     void GetStatus(TStatus& S) override
     {
+        S[0] = 0;
         if (!g_pGameLevel)
             return;
 
@@ -442,16 +440,19 @@ public:
     }
     void Info(TInfo& I) override
     {
-        float v = Level().GetGameTimeFactor();
-        xr_sprintf(I, sizeof(I), " value = %3.5f", v);
+        if (g_pGameLevel)
+            xr_sprintf(I, sizeof(I), " value = %3.5f", Level().GetGameTimeFactor());
+        else
+            xr_strcpy(I, "there is no level");
     }
     void fill_tips(vecTips& tips, u32 mode) override
     {
-        float v = Level().GetGameTimeFactor();
-
-        TStatus str;
-        xr_sprintf(str, sizeof(str), "%3.5f  (current)  [0.0,1000.0]", v);
-        tips.push_back(str);
+        if (g_pGameLevel)
+        {
+            TStatus str;
+            xr_sprintf(str, sizeof(str), "%3.5f  (current)  [0.0,1000.0]", Level().GetGameTimeFactor());
+            tips.push_back(str);
+        }
         IConsole_Command::fill_tips(tips, mode);
     }
 };
@@ -1182,9 +1183,9 @@ public:
         {
             const UpdateService::Snapshot snapshot = UpdateService::GetSnapshot();
             Msg("* dar_update state=%u version=%s payload=%u %llu of %llu byte(s) %s", static_cast<u32>(snapshot.state),
-                snapshot.version.c_str(), static_cast<u32>(snapshot.payload),
+                snapshot.texts->version.c_str(), static_cast<u32>(snapshot.payload),
                 static_cast<unsigned long long>(snapshot.downloadedBytes), static_cast<unsigned long long>(snapshot.totalBytes),
-                snapshot.message.c_str());
+                snapshot.texts->message.c_str());
         }
     }
     void Info(TInfo& I) override { xr_strcpy(I, "download | install | state of the offered update"); }
@@ -2146,7 +2147,7 @@ public:
     void Execute(pcstr) override
     {
         CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentEntity()) : nullptr;
-        if (actor && actor->g_Alive() && !actor->IsFallRolling())
+        if (actor && actor->g_Alive())
             actor->StartFallRoll(true);
     }
 };
@@ -2450,46 +2451,6 @@ public:
     void Execute(LPCSTR) override { show_animation_stats(); }
 };
 
-class CCC_InvUpgradesHierarchy : public IConsole_Command
-{
-public:
-    CCC_InvUpgradesHierarchy(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    void Execute(LPCSTR args) override
-    {
-        if (ai().get_alife())
-        {
-            ai().alife().inventory_upgrade_manager().log_hierarchy();
-        }
-    }
-};
-
-class CCC_InvUpgradesCurItem : public IConsole_Command
-{
-public:
-    CCC_InvUpgradesCurItem(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    void Execute(LPCSTR args) override
-    {
-        if (!g_pGameLevel)
-        {
-            return;
-        }
-        CGameUI* gameUi = CurrentGameUI();
-        if (!gameUi)
-        {
-            return;
-        }
-        PIItem item = gameUi->GetActorMenu().get_upgrade_item();
-        if (item)
-        {
-            item->log_upgrades();
-        }
-        else
-        {
-            Msg("- Current item in ActorMenu is unknown!");
-        }
-    }
-};
-
 class CCC_InvDropAllItems : public IConsole_Command
 {
 public:
@@ -2519,6 +2480,35 @@ public:
 }; // CCC_InvDropAllItems
 
 #endif // DEBUG
+
+class CCC_InvUpgradesHierarchy : public IConsole_Command
+{
+public:
+    CCC_InvUpgradesHierarchy(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(LPCSTR args) override { upgrades::log(args); }
+    void Info(TInfo& I) override { xr_strcpy(I, "the section of an item, or nothing for all items"); }
+};
+
+class CCC_InvUpgradesCheck : public IConsole_Command
+{
+public:
+    CCC_InvUpgradesCheck(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(LPCSTR) override { upgrades::check(); }
+};
+
+class CCC_InvUpgradesCurItem : public IConsole_Command
+{
+public:
+    CCC_InvUpgradesCurItem(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
+    void Execute(LPCSTR) override
+    {
+        CGameUI* gameUi = g_pGameLevel ? CurrentGameUI() : nullptr;
+        if (PIItem item = gameUi ? gameUi->GetActorMenu().get_upgrade_item() : nullptr)
+            upgrades::log(*item);
+        else
+            Msg("- No item is open in the window of upgrades");
+    }
+};
 
 class CCC_DumpObjects : public IConsole_Command
 {
@@ -3456,9 +3446,8 @@ public:
         float time = -1.f, total = 0.f, power = -1.f;
         const u32 blends = hands->LL_PartBlendsCount(0);
         for (u32 i = 0; i < blends; ++i)
-            if (const CBlend* b = hands->LL_PartBlend(0, i))
-                if (b->blendAmount > power)
-                    power = b->blendAmount, time = b->timeCurrent, total = b->timeTotal;
+            if (const BlendRef b = hands->LL_PartBlend(0, i); b && b->blendAmount > power)
+                power = b->blendAmount, time = b->timeCurrent, total = b->timeTotal;
         const Fvector& c = k->LL_GetTransform(bone).c;
         Msg("* [qa] bone %s %.6f %.6f %.6f t %.4f of %.4f frame %u dt %.4f blends %u", args, c.x, c.y, c.z, time, total,
             Device.dwFrame, Device.fTimeDelta, blends);
@@ -3484,7 +3473,7 @@ public:
         else if (args && !xr_strcmp(args, "walk"))
         {
             if (CActor* actor = Actor())
-                actor->SetWishfulBodyState(actor->GetWishfulBodyState() | mcFwd);
+                actor->IR_OnKeyboardHold(kFWD);
         }
         else
             da_shells::report();
@@ -3623,7 +3612,7 @@ public:
     {
         if (!g_pGameLevel)
             return;
-        float height = da_rain::source_offset;
+        float height = 40.f;
         if (args && xr_strlen(args))
             sscanf(args, "%f", &height);
 
@@ -4220,12 +4209,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "debug_step_info_load", &debug_step_info_load, FALSE, TRUE);
     extern BOOL debug_character_material_load;
     CMD4(CCC_Integer, "debug_character_material_load", &debug_character_material_load, FALSE, TRUE);
-    extern BOOL dbg_draw_camera_collision;
-    CMD4(CCC_Integer, "dbg_draw_camera_collision", &dbg_draw_camera_collision, FALSE, TRUE);
-    extern float camera_collision_character_skin_depth;
-    extern float camera_collision_character_shift_z;
-    CMD4(CCC_Float, "camera_collision_character_shift_z", &camera_collision_character_shift_z, 0.f, 1.f);
-    CMD4(CCC_Float, "camera_collision_character_skin_depth", &camera_collision_character_skin_depth, 0.f, 1.f);
     extern BOOL dbg_draw_animation_movement_controller;
     CMD4(CCC_Integer, "dbg_draw_animation_movement_controller", &dbg_draw_animation_movement_controller, FALSE, TRUE);
 
@@ -4292,6 +4275,11 @@ void CCC_RegisterCommands()
     CMD4(CCC_Vector3, "psp_cam_offset", &CCameraLook2::m_cam_offset, Fvector().set(-1000, -1000, -1000),
         Fvector().set(1000, 1000, 1000));
 
+    CMD1(CCC_InvUpgradesHierarchy, "inv_upgrades_hierarchy");
+    CMD1(CCC_InvUpgradesCurItem, "inv_upgrades_cur_item");
+    CMD1(CCC_InvUpgradesCheck, "inv_upgrades_check");
+    CMD4(CCC_Integer, "inv_upgrades_log", &g_upgrades_log, 0, 1);
+
 #ifdef DEBUG
     CMD1(CCC_DumpObjects, "dump_all_objects");
     CMD3(CCC_String, "stalker_death_anim", dbg_stalker_death_anim, 32);
@@ -4305,9 +4293,6 @@ void CCC_RegisterCommands()
 
     CMD4(CCC_Integer, "dbg_show_ani_info", &g_ShowAnimationInfo, 0, 1);
     CMD4(CCC_Integer, "dbg_dump_physics_step", &ph_console::g_bDebugDumpPhysicsStep, 0, 1);
-    CMD1(CCC_InvUpgradesHierarchy, "inv_upgrades_hierarchy");
-    CMD1(CCC_InvUpgradesCurItem, "inv_upgrades_cur_item");
-    CMD4(CCC_Integer, "inv_upgrades_log", &g_upgrades_log, 0, 1);
     CMD1(CCC_InvDropAllItems, "inv_drop_all_items");
 
     extern BOOL dbg_moving_bones_snd_player;

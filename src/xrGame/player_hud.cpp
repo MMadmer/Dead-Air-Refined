@@ -82,7 +82,7 @@ float CalcMotionSpeed(const shared_str& anim_name, const float anim_speed)
     return anim_speed;
 }
 
-CBlend* PlayHudCycle(IKinematicsAnimated& model, const u16 part, const MotionID motion, const BOOL mix_in,
+BlendRef PlayHudCycle(IKinematicsAnimated& model, const u16 part, const MotionID motion, const BOOL mix_in,
     const float speed_scale, const float start_time = 0.f)
 {
     CMotionDef* const motion_def = model.LL_GetMotionDef(motion);
@@ -90,7 +90,7 @@ CBlend* PlayHudCycle(IKinematicsAnimated& model, const u16 part, const MotionID 
         Msg("! PlayHudCycle: dangling motion id slot=%u idx=%u, hands sect [%s]", u32(motion.slot),
             u32(motion.idx), current_player_hud_sect.c_str());
     R_ASSERT(motion_def);
-    CBlend* B = model.LL_PlayCycle(part, motion, mix_in, motion_def->Accrue(), motion_def->Falloff(),
+    const BlendRef B = model.LL_PlayCycle(part, motion, mix_in, motion_def->Accrue(), motion_def->Falloff(),
         motion_def->Speed() * speed_scale, motion_def->StopAtEnd(), nullptr, nullptr);
     // Start part way in. A scene that was interrupted half way through picks its opposite up
     // at the matching pose instead of snapping the hands back to the first frame.
@@ -116,73 +116,6 @@ void hud_pose_trail::capture(IKinematics& model)
 
 namespace
 {
-// Forward kinematics of a motion's own keys, frame by frame, in the model's space.
-class motion_pose
-{
-public:
-    motion_pose(IKinematicsAnimated& ka, const MotionID& M)
-        : ka(ka), K(*ka.dcast_PKinematics()), M(M), n(K.LL_BoneCount()), order(n), xf(n)
-    {
-        // parents before children
-        xr_vector<u16> depth(n);
-        for (u16 b = 0; b < n; ++b)
-        {
-            order[b] = b;
-            for (u16 p = K.LL_GetData(b).GetParentID(); p < n; p = K.LL_GetData(p).GetParentID())
-                ++depth[b];
-        }
-        std::stable_sort(order.begin(), order.end(), [&](u16 a, u16 b) { return depth[a] < depth[b]; });
-    }
-
-    u32 frames() const
-    {
-        const CMotion* root = ka.LL_GetRootMotion(M);
-        return root ? root->get_count() : 0;
-    }
-
-    void at(u32 f, xr_vector<Fvector>& out)
-    {
-        out.resize(n);
-        for (const u16 b : order)
-        {
-            CMotion& m = *ka.LL_GetMotion(M, b);
-            const CKeyQR& r = m._keysR[m.test_flag(flRKeyAbsent) ? 0 : f];
-            Fquaternion q;
-            q.set(r.w * KEY_QuantI, r.x * KEY_QuantI, r.y * KEY_QuantI, r.z * KEY_QuantI).normalize();
-            Fvector t = m._initT;
-            if (m.test_flag(flTKeyPresent))
-            {
-                if (m.test_flag(flTKey16IsBit))
-                {
-                    const CKeyQT16& k = m._keysT16[f];
-                    t.set(k.x1 * m._sizeT.x + m._initT.x, k.y1 * m._sizeT.y + m._initT.y, k.z1 * m._sizeT.z + m._initT.z);
-                }
-                else
-                {
-                    const CKeyQT8& k = m._keysT8[f];
-                    t.set(k.x1 * m._sizeT.x + m._initT.x, k.y1 * m._sizeT.y + m._initT.y, k.z1 * m._sizeT.z + m._initT.z);
-                }
-            }
-            Fmatrix local;
-            local.mk_xform(q, t);
-            const u16 p = K.LL_GetData(b).GetParentID();
-            if (p < n)
-                xf[b].mul_43(xf[p], local);
-            else
-                xf[b] = local;
-            out[b] = xf[b].c;
-        }
-    }
-
-private:
-    IKinematicsAnimated& ka;
-    IKinematics& K;
-    MotionID M;
-    u16 n;
-    xr_vector<u16> order;
-    xr_vector<Fmatrix> xf;
-};
-
 struct pose_copy
 {
     IKinematics* model;
@@ -199,22 +132,21 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
     const CMotionDef* def = ka.LL_GetMotionDef(M);
     if (!g_hud_cycle_match || !def || (def->flags & esmStopAtEnd))
         return 0.f;
-    struct strongest final : IterateBlendsCallback
+    const CBlend* leading = nullptr;
+    for (u32 part = 0; part < MAX_PARTS; ++part)
     {
-        const CBlend* blend{};
-        void operator()(CBlend& B) override
+        for (u32 i = 0; i < ka.LL_PartBlendsCount(part); ++i)
         {
-            if (B.playing && B.blend_state() != CBlend::eFREE_SLOT && (!blend || B.blendAmount > blend->blendAmount))
-                blend = &B;
+            const CBlend* const blend = ka.LL_PartBlend(part, i).get();
+            if (blend && blend->playing && (!leading || blend->blendAmount > leading->blendAmount))
+                leading = blend;
         }
-    } leading;
-    ka.LL_IterateBlends(leading);
-    if (!leading.blend || leading.blend->stop_at_end || leading.blend->motionID == M)
+    }
+    if (!leading || leading->stop_at_end || leading->motionID == M)
         return 0.f;
 
     const u16 n = ka.dcast_PKinematics()->LL_BoneCount();
-    motion_pose fk(ka, M);
-    const u32 count = fk.frames();
+    const u32 count = ka.LL_MotionFrames(M);
     if (count < 4)
         return 0.f;
     // the bones a copy shows: a hidden arm's matrices are moved out of sight
@@ -240,13 +172,13 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
     // how far the pose is, and the motion over a tenth of a second
     const float rate = SAMPLE_FPS * def->Speed() * speed;
     constexpr float tau = 0.1f;
-    xr_vector<Fvector> cur, next;
-    fk.at(0, cur);
+    xr_vector<Fmatrix> cur(n), next(n);
+    ka.LL_MotionPose(M, 0.f, cur);
     float best = flt_max, first = 0.f;
     u32 best_frame = 0;
     for (u32 f = 0; f + 1 < count; ++f)
     {
-        fk.at(f + 1, next);
+        ka.LL_MotionPose(M, float(f + 1) / SAMPLE_FPS, next);
         float cost = 0.f;
         for (const counted_copy& c : counted)
         {
@@ -254,11 +186,11 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
             const bool moving = trail.before.size() == n && trail.dt > EPS_S;
             for (const u16 b : c.bones)
             {
-                cost += cur[b].distance_to_sqr(trail.now[b]);
+                cost += cur[b].c.distance_to_sqr(trail.now[b]);
                 if (moving)
                 {
                     Fvector v_new, v_now;
-                    v_new.sub(next[b], cur[b]).mul(rate);
+                    v_new.sub(next[b].c, cur[b].c).mul(rate);
                     v_now.sub(trail.now[b], trail.before[b]).div(trail.dt);
                     cost += tau * tau * v_new.distance_to_sqr(v_now);
                 }
@@ -709,7 +641,7 @@ attachable_hud_item::attachable_hud_item(player_hud* parent, const shared_str& s
 
     m_model = smart_cast<IKinematics*>(GEnv.Render->model_Create(m_visual_name.c_str()));
     if (IKinematicsAnimated* ka = m_model ? m_model->dcast_PKinematicsAnimated() : nullptr)
-        ka->LL_SetBlendMinTimeEnabled(false);
+        ka->LL_KeepAuthoredBlends();
 
     m_attach_place_idx = pSettings->read_if_exists<u16>(m_sect_name, "attach_place_idx", 0);
 
@@ -822,14 +754,14 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
             start = bMixIn ? match_cycle_start(*ka, M2, speed, {{m_model, &m_trail}}) : 0.f;
         else if (const CMotionDef* def2 = ka->LL_GetMotionDef(M2); def2 && !(def2->flags & esmStopAtEnd))
         {
-            const CMotion* root2 = ka->LL_GetRootMotion(M2);
-            const float period = root2 && root2->get_count() > 1 ? float(root2->get_count() - 1) / SAMPLE_FPS : 0.f;
+            const u32 frames = ka->LL_MotionFrames(M2);
+            const float period = frames > 1 ? float(frames - 1) / SAMPLE_FPS : 0.f;
             start = period > EPS_S ? std::fmod(m_parent->cycle_start(), period) : 0.f;
         }
         const u16 pc = ka->partitions().count();
         for (u16 pid = 0; pid < pc; ++pid)
         {
-            CBlend* B = PlayHudCycle(*ka, pid, M2, bMixIn, speed, start);
+            const BlendRef B = PlayHudCycle(*ka, pid, M2, bMixIn, speed, start);
             R_ASSERT(B);
         }
 
@@ -931,9 +863,9 @@ void player_hud::load(const shared_str& player_hud_sect)
     // First-person cycles carry their own blend timing (a shot snaps in at once by design); the
     // world's minimum blend time stretched every shot cycle into a crossfade shorter than itself.
     if (m_model)
-        m_model->LL_SetBlendMinTimeEnabled(false);
+        m_model->LL_KeepAuthoredBlends();
     if (m_model_2)
-        m_model_2->LL_SetBlendMinTimeEnabled(false);
+        m_model_2->LL_KeepAuthoredBlends();
     // A hands model change invalidates every cached motion id bound against the hands: the
     // scene cycles, and every item the pool is holding. The pool is keyed by section and lives
     // as long as the hud does, so without this an item met after the swap plays ids that index
@@ -1114,8 +1046,8 @@ u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float sp
         return 0;
     if (md->flags & esmStopAtEnd)
     {
-        CMotion* motion = model->LL_GetRootMotion(M);
-        return iFloor(0.5f + 1000.f * motion->GetLength() / (md->Dequantize(md->speed) * speed));
+        const float length = float(model->LL_MotionFrames(M)) * SAMPLE_SPF;
+        return iFloor(0.5f + 1000.f * length / (md->Dequantize(md->speed) * speed));
     }
     return 0;
 }
@@ -1532,7 +1464,7 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
         m_scene_item_visual = GEnv.Render->model_Create(visual);
         m_scene_item_model = smart_cast<IKinematicsAnimated*>(m_scene_item_visual);
         if (m_scene_item_model)
-            m_scene_item_model->LL_SetBlendMinTimeEnabled(false);
+            m_scene_item_model->LL_KeepAuthoredBlends();
         // A static model is the norm for things not drawn for a scene (a backpack that was
         // made to hang on the back): it is held still.
         if (m_scene_item_visual && !m_scene_item_model && g_hud_scene_dbg)
@@ -1917,6 +1849,17 @@ void player_hud::attach_item(CHudItem* item)
     pi->m_parent_hud_item = item;
 }
 
+// Another part of the hands goes along with a motion that plays, from the moment it is at.
+static void play_along(IKinematicsAnimated& model, const u16 part, const MotionID id, const BlendRef& motion)
+{
+    const BlendRef along = model.PlayCycle(part, id, TRUE);
+    if (!along || !motion)
+        return;
+    const u16 of = along->bone_or_part;
+    *along = *motion;
+    along->bone_or_part = of;
+}
+
 void player_hud::detach_item_idx(u16 idx)
 {
     if (nullptr == attached_item(idx))
@@ -1933,41 +1876,24 @@ void player_hud::detach_item_idx(u16 idx)
         u32 bc = m_model->LL_PartBlendsCount(part_idR);
         for (u32 bidx = 0; bidx < bc; ++bidx)
         {
-            CBlend* BR = m_model->LL_PartBlend(part_idR, bidx);
+            const BlendRef BR = m_model->LL_PartBlend(part_idR, bidx);
             if (!BR)
                 continue;
 
-            MotionID M = BR->motionID;
+            const MotionID M = BR->motionID;
 
             u16 pc = m_model->partitions().count();
             for (u16 pid = 0; pid < pc; ++pid)
-            {
                 if (pid != part_idR)
-                {
-                    CBlend* B = m_model->PlayCycle(pid, M, TRUE); // this can destroy BR calling UpdateTracks !
-                    if (BR->blend_state() != CBlend::eFREE_SLOT)
-                    {
-                        u16 bop = B->bone_or_part;
-                        *B = *BR;
-                        B->bone_or_part = bop;
-                    }
-                }
-            }
+                    play_along(*m_model, pid, M, BR);
 
             // The left copy follows the weapon too, at the same point of the cycle: otherwise
             // it keeps the detached item's last pose until the weapon's next cycle.
-            if (m_model_2 && BR->blend_state() != CBlend::eFREE_SLOT)
+            if (m_model_2 && BR)
             {
                 const u16 pc2 = m_model_2->partitions().count();
                 for (u16 pid = 0; pid < pc2; ++pid)
-                {
-                    if (CBlend* B2 = m_model_2->PlayCycle(pid, M, TRUE))
-                    {
-                        u16 bop = B2->bone_or_part;
-                        *B2 = *BR;
-                        B2->bone_or_part = bop;
-                    }
-                }
+                    play_along(*m_model_2, pid, M, BR);
             }
         }
     }

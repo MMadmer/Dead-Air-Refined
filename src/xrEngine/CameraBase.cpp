@@ -23,28 +23,15 @@ void CCameraBase::Load(pcstr section)
         yaw = (lim_yaw[0] + lim_yaw[1]) * 0.5f;
 }
 
-ICF float AClamp(const Fvector2& l, float v)
+void CCameraBase::TakeTurn(const Fmatrix& turn)
 {
-    return (2 * v - l[0] - l[1]) / (l[1] - l[0]);
-}
-
-float CCameraBase::CheckLimYaw()
-{
-    if (bClampYaw)
-        return AClamp(lim_yaw, yaw);
-    return 0;
-}
-
-float CCameraBase::CheckLimPitch()
-{
-    if (bClampYaw)
-        return AClamp(lim_pitch, pitch);
-    return 0;
-}
-
-float CCameraBase::CheckLimRoll()
-{
-    if (bClampYaw)
-        return AClamp(lim_roll, roll);
-    return 0;
+    Fmatrix frame = turn;
+    pose.vertical.set(0.f, 1.f, 0.f);
+    if (m_Flags.is(flRelativeLink))
+    {
+        frame.mul_43(parent->XFORM(), turn);
+        pose.vertical = parent->XFORM().j;
+    }
+    frame.c = pose.position;
+    pose.place(frame);
 }

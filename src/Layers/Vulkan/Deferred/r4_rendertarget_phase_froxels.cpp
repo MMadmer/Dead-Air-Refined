@@ -22,6 +22,7 @@
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Render/light.h"
 #include "xrCDB/ISpatial.h"
+#include "xrCore/Memory/Scratch.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
@@ -314,7 +315,8 @@ void capture_torch()
         return;
     // The lights whose reach takes in the camera's surroundings (the third-person camera stands metres behind the
     // actor); the actor's torch is the one never demoted from its shadow (CTorch::UpdateCL), its widest-reaching spot.
-    thread_local xr_vector<ISpatial*> around;
+    const ScratchScope scratch;
+    ScratchVector<ISpatial*> around(scratch);
     g_pGamePersistent->SpatialSpace.q_sphere(around, STYPE_LIGHTSOURCE, Device.vCameraPosition, 10.f);
     const light* best = nullptr;
     for (ISpatial* s : around)

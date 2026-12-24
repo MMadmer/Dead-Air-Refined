@@ -5,11 +5,9 @@
 
 #include "StdAfx.h"
 #include "CustomRocket.h"
+#include "carried_sounds.h"
 #include "ParticlesObject.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrPhysics/ExtendedGeom.h"
-#include "xrPhysics/CalculateTriangle.h"
-#include "xrPhysics/tri-colliderknoopc/dcTriangle.h"
 
 #include "Level.h"
 #include "xrMessages.h"
@@ -50,21 +48,19 @@ CCustomRocket::CCustomRocket()
 
     m_vPrevVel.set(0, 0, 0);
 
-    m_pTrailLight = nullptr;
     m_LaunchXForm.identity();
     m_vLaunchVelocity.set(0, 0, 0);
     m_vLaunchAngularVelocity.set(0, 0, 0);
     m_bLaunched = false;
 }
 
-CCustomRocket::~CCustomRocket() { m_pTrailLight.destroy(); }
+CCustomRocket::~CCustomRocket() = default;
 void CCustomRocket::reinit()
 {
     inherited::reinit();
 
-    m_pTrailLight.destroy();
-    m_pTrailLight = GEnv.Render->light_create();
-    m_pTrailLight->set_shadow(true);
+    m_trail_light.create(IRender_Light::POINT).set_shadow(true);
+    m_trail_light.follow(*this, false);
 
     m_pEngineParticles = nullptr;
     m_pFlyParticles = nullptr;
@@ -171,112 +167,55 @@ void CCustomRocket::create_physic_shell()
 // Rocket specific functions
 //////////////////////////////////////////////////////////////////////////
 
-#pragma warning(push)
-
-// XXX: maybe update ODE to a newer version
-// The warning happens on line 241: l_pMYU->last_pos[0] != -dInfinity
-#pragma warning(disable : 4756)
-
-void CCustomRocket::ObjectContactCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void CCustomRocket::ObjectContactCallback(bool& do_collide, SPHContact& contact)
 {
-    do_colide = false;
-
-    dxGeomUserData* l_pUD1 = nullptr;
-    dxGeomUserData* l_pUD2 = nullptr;
-    l_pUD1 = PHRetrieveGeomUserData(c.geom.g1);
-    l_pUD2 = PHRetrieveGeomUserData(c.geom.g2);
-
-    SGameMtl* material = nullptr;
-    CCustomRocket* l_this = l_pUD1 ? smart_cast<CCustomRocket*>(l_pUD1->ph_ref_object) : nullptr;
-    Fvector vUp;
-    if (!l_this)
-    {
-        l_this = l_pUD2 ? smart_cast<CCustomRocket*>(l_pUD2->ph_ref_object) : nullptr;
-        vUp.invert(*(Fvector*)&c.geom.normal);
-
-        material = material_1;
-    }
-    else
-    {
-        vUp.set(*(Fvector*)&c.geom.normal);
-
-        material = material_2;
-    }
-    VERIFY(material);
-    if (material->Flags.is(SGameMtl::flPassable))
+    do_collide = false;
+    if (contact.other.material->Flags.is(SGameMtl::flPassable))
         return;
 
-    if (!l_this || l_this->m_contact.contact)
+    CCustomRocket* rocket = smart_cast<CCustomRocket*>(contact.own.holder);
+    if (!rocket || rocket->m_contact.contact || !rocket->m_pOwner ||
+        smart_cast<CGameObject*>(contact.other.holder) == rocket->m_pOwner)
         return;
 
-    CGameObject* l_pOwner = l_pUD1 ? smart_cast<CGameObject*>(l_pUD1->ph_ref_object) : nullptr;
-    if (!l_pOwner || l_pOwner == (CGameObject*)l_this)
-        l_pOwner = l_pUD2 ? smart_cast<CGameObject*>(l_pUD2->ph_ref_object) : nullptr;
-    if (!l_pOwner || l_pOwner != l_this->m_pOwner)
+    Fvector position = rocket->Position();
+    contact.OwnLastPosition(position);
+
+    // A rocket that is behind a triangle already is brought back to it along its way.
+    Fvector velocity;
+    rocket->PHGetLinearVell(velocity);
+    Fvector plane_normal;
+    float distance;
+    bool corrected = false;
+    if (velocity.square_magnitude() > EPS && contact.PassedPlane(plane_normal, distance))
     {
-        if (l_this->m_pOwner)
+        velocity.normalize();
+        const float cosine = velocity.dotproduct(plane_normal);
+        VERIFY(_valid(distance));
+        if (!fis_zero(cosine))
         {
-            Fvector l_pos;
-            l_pos.set(l_this->Position());
-            dxGeomUserData* l_pMYU = bo1 ? l_pUD1 : l_pUD2;
-            VERIFY(l_pMYU);
-            if (l_pMYU->last_pos[0] != -dInfinity)
-                l_pos = cast_fv(l_pMYU->last_pos);
-#ifdef DEBUG
-            bool corrected_pos = false;
-#endif
-            if (!l_pUD1 || !l_pUD2)
-            {
-                dGeomID g = nullptr;
-                dxGeomUserData*& l_pUD = l_pUD1 ? l_pUD1 : l_pUD2;
-                if (l_pUD1)
-                    g = c.geom.g1;
-                else
-                    g = c.geom.g2;
-
-                if (l_pUD->pushing_neg)
-                {
-                    Fvector velocity;
-                    l_this->PHGetLinearVell(velocity);
-                    if (velocity.square_magnitude() > EPS)
-                    { //. desync?
-                        velocity.normalize();
-                        Triangle neg_tri;
-                        CalculateTriangle(l_pUD->neg_tri, g, neg_tri, Level().ObjectSpace.GetStaticVerts());
-                        float cosinus = velocity.dotproduct(*((Fvector*)neg_tri.norm));
-                        VERIFY(_valid(neg_tri.dist));
-                        float dist = neg_tri.dist / cosinus;
-                        velocity.mul(dist * 1.1f);
-                        l_pos.sub(velocity);
-#ifdef DEBUG
-                        corrected_pos = true;
-#endif
-                    }
-                }
-            }
-#ifdef DEBUG
-            if (ph_dbg_draw_mask.test(phDbgDrawExplosionPos))
-                DBG_DrawPoint(l_pos, 0.05f, color_xrgb(255, 255, (!corrected_pos) * 255));
-#endif
-
-            l_this->Contact(l_pos, vUp);
-
-            R_ASSERT(l_this->m_pPhysicsShell);
-            l_this->m_pPhysicsShell->DisableCollision();
-            l_this->m_pPhysicsShell->set_LinearVel(Fvector().set(0, 0, 0));
-            l_this->m_pPhysicsShell->set_AngularVel(Fvector().set(0, 0, 0));
-            l_this->m_pPhysicsShell->setForce(Fvector().set(0, 0, 0));
-            l_this->m_pPhysicsShell->setTorque(Fvector().set(0, 0, 0));
-            l_this->m_pPhysicsShell->set_ApplyByGravity(false);
-            l_this->setEnabled(FALSE);
+            position.mad(velocity, -distance / cosine * 1.1f);
+            corrected = true;
         }
     }
-    else
-    {
-    }
+#ifdef DEBUG
+    if (ph_dbg_draw_mask.test(phDbgDrawExplosionPos))
+        DBG_DrawPoint(position, 0.05f, color_xrgb(255, 255, (!corrected) * 255));
+#endif
+
+    rocket->Contact(position, contact.normal);
+
+    CPhysicsShell* shell = rocket->m_pPhysicsShell;
+    R_ASSERT(shell);
+    shell->DisableCollision();
+    const Fvector zero{};
+    shell->set_LinearVel(zero);
+    shell->set_AngularVel(zero);
+    shell->setForce(zero);
+    shell->setTorque(zero);
+    shell->set_ApplyByGravity(false);
+    rocket->setEnabled(FALSE);
 }
-#pragma warning(pop)
 
 void CCustomRocket::Load(LPCSTR section)
 {
@@ -313,7 +252,9 @@ void CCustomRocket::reload(LPCSTR section)
 
     if (pSettings->line_exist(section, "snd_fly_sound"))
     {
-        m_flyingSound.create(pSettings->r_string(section, "snd_fly_sound"), st_Effect, sg_SourceType);
+        m_flyingSound.create(pSettings->r_string(section, "snd_fly_sound"));
+        m_flying_speed = m_flyingSound.number("speed");
+        m_flying_load = m_flyingSound.number("load");
     }
 }
 
@@ -394,7 +335,7 @@ void CCustomRocket::UpdateCL()
         UpdateEngine();
         [[fallthrough]];
     case eFlying:
-        UpdateLights();
+        TellFlyingSound();
         UpdateParticles();
         break;
     }
@@ -491,25 +432,14 @@ void CCustomRocket::StartLights()
         return;
 
     //включить световую подсветку от двигателя
-    m_pTrailLight->set_color(m_TrailLightColor.r, m_TrailLightColor.g, m_TrailLightColor.b);
-
-    m_pTrailLight->set_range(m_fTrailLightRange);
-    m_pTrailLight->set_position(Position());
-    m_pTrailLight->set_active(true);
+    m_trail_light.set_color(Fcolor(m_TrailLightColor.r, m_TrailLightColor.g, m_TrailLightColor.b, 1.f));
+    m_trail_light.set_range(m_fTrailLightRange);
+    m_trail_light.set(true);
 }
 
 void CCustomRocket::StopLights()
 {
-    if (!m_bLightsEnabled)
-        return;
-    m_pTrailLight->set_active(false);
-}
-
-void CCustomRocket::UpdateLights()
-{
-    if (!m_bLightsEnabled || !m_pTrailLight->get_active())
-        return;
-    m_pTrailLight->set_position(Position());
+    m_trail_light.set(false);
 }
 
 #include "xrEngine/Environment.h"
@@ -561,9 +491,6 @@ void CCustomRocket::PhTune(float step)
 
 void CCustomRocket::UpdateParticles()
 {
-    if (m_flyingSound._handle() && m_flyingSound._feedback())
-        m_flyingSound.set_position(XFORM().c);
-
     if (!m_pEngineParticles && !m_pFlyParticles)
         return;
 
@@ -612,8 +539,12 @@ void CCustomRocket::StopEngineParticles()
 }
 void CCustomRocket::StartFlyParticles()
 {
-    if (m_flyingSound._handle())
-        m_flyingSound.play_at_pos(nullptr, XFORM().c, sm_Looped);
+    if (m_flyingSound)
+    {
+        TellFlyingSound();
+        m_flyingSound.start(nullptr, XFORM().c);
+        carry_sound(m_flyingSound, *this);
+    }
 
     VERIFY(!m_pFlyParticles);
 
@@ -627,10 +558,18 @@ void CCustomRocket::StartFlyParticles()
     VERIFY(m_pFlyParticles);
     VERIFY3(m_pFlyParticles->IsLooped(), "must be a looped particle system for rocket fly: %s", m_sFlyParticles.c_str());
 }
+void CCustomRocket::TellFlyingSound()
+{
+    m_flyingSound.set(m_flying_load, m_eState == eEngine ? 1.f : 0.f);
+    if (m_flying_speed == SoundEvent::NONE || !m_pPhysicsShell)
+        return;
+    Fvector velocity;
+    m_pPhysicsShell->get_LinearVel(velocity);
+    m_flyingSound.set(m_flying_speed, velocity.magnitude());
+}
 void CCustomRocket::StopFlyParticles()
 {
-    if (m_flyingSound._handle())
-        m_flyingSound.stop();
+    m_flyingSound.stop();
 
     if (!m_pFlyParticles)
         return;

@@ -28,6 +28,7 @@ target_sources_grouped(
     Frame/FrameSchedule.h
     Frame/FrameSystems.cpp
     Frame/FrameSystems.h
+    Frame/SpareTime.h
     Frame/WorkQueue.cpp
     Frame/WorkQueue.h
 )
@@ -46,6 +47,14 @@ target_sources_grouped(
     Profile/Trace.h
     Profile/TuningTool.cpp
     Profile/TuningTool.h
+)
+
+target_sources_grouped(
+    TARGET xrEngine
+    NAME "Engine\\Load"
+    FILES
+    Load/LoadGraph.cpp
+    Load/LoadGraph.h
 )
 
 target_sources_grouped(
@@ -163,8 +172,10 @@ target_sources_grouped(
     CameraBase.cpp
     CameraBase.h
     CameraDefs.h
-    CameraManager.cpp
-    CameraManager.h
+    camera/CameraPose.cpp
+    camera/CameraPose.h
+    camera/CameraRig.cpp
+    camera/CameraRig.h
     Effector.h
     EffectorPP.cpp
     EffectorPP.h
@@ -178,6 +189,8 @@ target_sources_grouped(
     FILES
     cf_dynamic_mesh.cpp
     cf_dynamic_mesh.h
+    SkeletonCollider.cpp
+    SkeletonCollider.h
     xr_collide_form.cpp
     xr_collide_form.h
 )
@@ -209,10 +222,16 @@ target_sources_grouped(
     Environment_editor.cpp
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
+    env/Lightning.cpp
+    env/Lightning.h
     env/Openness.cpp
     env/Openness.h
     env/Sky.cpp
     env/Sky.h
+    env/SunLight.cpp
+    env/SunLight.h
+    env/Timeline.cpp
+    env/Timeline.h
     env/Visor.h
     env/Water.cpp
     env/Water.h
@@ -234,8 +253,10 @@ target_sources_grouped(
     NAME "Engine\\Game API\\Environment\\Effects"
     FILES
     Rain.cpp
+    RainSound.cpp
     WindVegSound.cpp
     Rain.h
+    RainSound.h
     WindVegSound.h
     thunderbolt.cpp
     thunderbolt.h
@@ -320,7 +341,6 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "General"
     FILES
-    AccessibilityShortcuts.hpp
     defines.cpp
     defines.h
     embedded_resources_management.h

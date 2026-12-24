@@ -272,12 +272,6 @@ void CGrenade::OnAnimationEnd(u32 state)
 {
     switch (state)
     {
-    case eThrow:
-        // A long frame can step over the mark that releases the grenade.
-        if (m_motion_marks_available && !m_throw && H_Parent())
-            Throw();
-        inherited::OnAnimationEnd(state);
-        break;
     case eThrowEnd: SwitchState(eHidden); break;
     default: inherited::OnAnimationEnd(state);
     }
@@ -330,12 +324,6 @@ bool CGrenade::UsedAI_Locations()
     \
 "Dima to Yura : It crashes, because on net_Spawn object doesn't use AI locations, but on net_Destroy it does use them")
     return inherited::UsedAI_Locations(); // m_dwDestroyTime == 0xffffffff;
-}
-
-void CGrenade::net_Relcase(IGameObject* O)
-{
-    CExplosive::net_Relcase(O);
-    inherited::net_Relcase(O);
 }
 
 void CGrenade::DeactivateItem()

@@ -4,6 +4,7 @@
 #include "stdafx.h"
 #include "ModRelease.h"
 
+#include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
 
 #include <array>
@@ -161,8 +162,10 @@ bool mod_reserved_device(std::string_view component)
 
 bool mod_valid_utf8(std::string_view text)
 {
-    return text.empty() ||
-        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()), nullptr, 0) > 0;
+    for (size_t at = 0; at != text.size();)
+        if (NextUtf8(text, at) == NotUtf8)
+            return false;
+    return true;
 }
 
 // next space-separated field of an index record; empty when the line has run out
@@ -278,7 +281,7 @@ bool ModRelease::CatalogPathAllowed(std::string_view path, xr_string& why)
     xr_strlwr(extension);
     static constexpr std::string_view allowed[] = {"ltx", "ltxp", "xml", "xmlp", "script", "txt", "md", "json",
         "csv", "ini", "cfg", "seq", "gif", "mp4", "webm", "wmv", "html", "htm", "css", "png", "jpg", "jpeg", "nqasset", "behasset", "npcasset", "pdaasset",
-        "texasset", "sndasset", "meshasset", "itemasset", "tradeasset", "lootasset", "recipeasset", "xspawn", "xcform", "cut", "aiedit", "aimap", "dds", "thm", "ogg", "ogm",
+        "texasset", "sndasset", "sndevent", "meshasset", "itemasset", "tradeasset", "lootasset", "recipeasset", "xspawn", "xcform", "cut", "aiedit", "aimap", "dds", "thm", "ogg", "ogm",
         "ogf", "omf", "skl", "skls", "anm", "ppe", "pe", "pg", "xr", "ps", "vs", "gs", "hs", "ds", "cs", "h", "hlsl", "s", "spawn",
         "graph", "ai", "gct", "cform", "things", "voxels", "details", "env_mod", "fog_vol", "game", "geom", "geomx", "hom", "ps_static",
         "snd_env", "snd_static", "som", "sectors", "wallmarks", "lanims"};

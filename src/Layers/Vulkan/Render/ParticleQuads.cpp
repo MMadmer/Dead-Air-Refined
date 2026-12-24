@@ -112,8 +112,7 @@ void ParticleQuads::Write()
             m_effects.resize(m_effect_count);
         if (m_records.size() < m_count)
             m_records.resize(m_count);
-        xr_parallel_for(TaskRange<u32>(0, m_effect_count, 8), [this](const TaskRange<u32>& range) {
-            const Prof::Zone zone("particles: quads");
+        xr_parallel_for("particles: quads", TaskRange<u32>(0, m_effect_count, 8), [this](const TaskRange<u32>& range) {
             for (u32 i = range.begin(); i != range.end(); ++i)
                 m_waiting[i]->WriteQuads(i, m_effects[i], m_records);
         });

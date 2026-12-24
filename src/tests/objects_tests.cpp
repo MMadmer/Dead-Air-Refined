@@ -1,7 +1,12 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// Names of an object that outlive it (xrEngine/ObjectRef.h): handles, references, marks and watches, while objects come and go
+// and other threads read.
+
 #include "xrCore/xrCore.h"
 
+#include "xrEngine/Feel_Touch.h"
 #include "xrEngine/IdMarks.h"
 #include "xrEngine/ObjectRef.h"
 
@@ -36,6 +41,30 @@ struct Listener
     }
 
     void listen(ObjectTable& table, const u16 id) { table.watch(id, watch, MakeDelegate<&Listener::gone>(this)); }
+};
+
+// Says goodbye to what leaves its touch, by its own update or by the end of the object, as Feel::Touch does.
+struct Toucher
+{
+    Feel::Touched touched;
+    xr_vector<const IGameObject*> farewells;
+
+    void gone(IGameObject* object)
+    {
+        if (touched.remove(object))
+            farewells.push_back(object);
+    }
+
+    void touch(const u16 id)
+    {
+        touched.add(object(id), g_objects.handle(id, object(id)), MakeDelegate<&Toucher::gone>(this));
+    }
+
+    void update(const IGameObject* marked_for_destruction)
+    {
+        touched.sweep([marked_for_destruction](const IGameObject* one) { return one != marked_for_destruction; },
+            [this](const IGameObject* one) { farewells.push_back(one); });
+    }
 };
 } // namespace
 
@@ -177,6 +206,37 @@ TEST(objects, a_watch_moves_with_its_owner)
     told.clear();
     table->tell(7, object(7));
     CHECK(told == xr_vector<int>({5, 4, 3, 1}));
+}
+
+TEST(objects, what_was_touched_leaves_once_whoever_is_first)
+{
+    constexpr u16 ids[]{61'001, 61'002, 61'003};
+    Toucher toucher;
+    for (const u16 id : ids)
+    {
+        g_objects.enter(id, object(id));
+        toucher.touch(id);
+    }
+
+    // The update of the owner comes between the mark and the end of the object.
+    toucher.update(object(ids[1]));
+    CHECK(toucher.farewells == xr_vector<const IGameObject*>({object(ids[1])}));
+    g_objects.tell(ids[1], object(ids[1]));
+    CHECK(toucher.farewells.size() == 1 && toucher.touched.size() == 2);
+
+    // The object ends before the owner's update.
+    g_objects.tell(ids[0], object(ids[0]));
+    CHECK(toucher.farewells.size() == 2 && toucher.farewells.back() == object(ids[0]));
+    toucher.update(object(ids[0]));
+    CHECK(toucher.farewells.size() == 2 && toucher.touched.size() == 1 && toucher.touched[0] == object(ids[2]));
+
+    // The owner that lets go of everything says nothing, and hears nothing after.
+    toucher.touched.clear();
+    g_objects.tell(ids[2], object(ids[2]));
+    CHECK(toucher.farewells.size() == 2 && toucher.touched.empty());
+
+    for (const u16 id : ids)
+        g_objects.leave(id);
 }
 
 TEST(objects, a_reader_of_any_thread_finds_the_object_or_nothing)

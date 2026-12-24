@@ -47,19 +47,17 @@ void CStalkerAnimationPair::play_global_animation(IKinematicsAnimated* skeleton_
     const u32& bone_part, const bool& use_animation_movement_control, const bool& local_animation, bool mix_animations)
 {
 
-    m_blend = nullptr;
+    m_blend = {};
     for (u16 i = 0; i < MAX_PARTS; ++i)
     {
         if (!(bone_part & (1 << i)))
             continue;
 
-        CBlend* blend = nullptr;
         if (!m_blend)
         {
-            blend = skeleton_animated->LL_PlayCycle(i, animation(), mix_animations ? TRUE : FALSE, callback, m_object);
-
-            if (blend && !m_blend)
-                m_blend = blend;
+            const BlendRef blend =
+                skeleton_animated->LL_PlayCycle(i, animation(), mix_animations ? TRUE : FALSE, callback, m_object);
+            m_blend = blend;
 
             if (use_animation_movement_control || this->use_animation_movement_control(skeleton_animated, animation()))
             {
@@ -164,7 +162,7 @@ std::pair<LPCSTR, LPCSTR>* CStalkerAnimationPair::blend_id(
     if (part_blends_num < 2)
         return (nullptr);
     const u32 part_blend = part_blends_num - 2;
-    CBlend* b = skeleton_animated->LL_PartBlend(bone_part_id, part_blend);
+    const BlendRef b = skeleton_animated->LL_PartBlend(bone_part_id, part_blend);
     result = skeleton_animated->LL_MotionDefName_dbg(b->motionID);
     return (&result);
 }

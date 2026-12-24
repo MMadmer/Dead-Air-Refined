@@ -44,7 +44,7 @@ bool CProjector::net_Spawn(CSE_Abstract* DC)
     else
         m_light.set_color(color);
     light.set_shadow(true);
-    light.set_range(pUserData->r_float("projector_definition", "range"));
+    m_light.set_range(pUserData->r_float("projector_definition", "range"));
     light.set_cone(deg2rad(pUserData->r_float("projector_definition", "spot_angle")));
     light.set_texture(pUserData->r_string("projector_definition", "spot_texture"));
 

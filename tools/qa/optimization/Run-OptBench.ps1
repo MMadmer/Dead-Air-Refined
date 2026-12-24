@@ -10,8 +10,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Label,
-    [string]$Rig = "D:\Games\Dead Air\_qa\lightdiag",
-    [string]$Save = "admin - quicksave6",
+    [string]$Rig = (& "$PSScriptRoot\..\..\place.ps1" rig),
+    [string]$Save = "$env:USERNAME - quicksave6",
     [int]$Rays = 20000,
     [int]$Paths = 200,
     # Frame sampling needs an active window; the hidden-desktop probe throttles when
@@ -59,7 +59,7 @@ Set-Content -LiteralPath (Join-Path $Rig "gamedata\scripts\qa_optbench.script") 
 
 foreach ($pair in $parked) { Move-Item -LiteralPath $pair[0] -Destination $pair[1] -Force }
 
-$log = Join-Path $Rig "appdata\logs\grizzly_admin.log"
+$log = Join-Path $Rig 'appdata\logs' (& "$PSScriptRoot\..\..\place.ps1" log_name)
 $resultRoot = Join-Path $PSScriptRoot "results"
 New-Item -ItemType Directory -Force -Path $resultRoot | Out-Null
 $dest = Join-Path $resultRoot "$Label.txt"

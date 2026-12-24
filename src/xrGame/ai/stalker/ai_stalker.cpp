@@ -111,8 +111,8 @@ void CAI_Stalker::reinit()
     CCustomMonster::reinit();
     animation().reinit();
 
-    //загрузка спецевической звуковой схемы для сталкера согласно m_SpecificCharacter
-    sound().sound_prefix(SpecificCharacter().sound_voice_prefix());
+    //загрузка спецевической звуковой схемы для сталкера согласно его персонажу
+    sound().sound_prefix(Character().voice.c_str());
 
     LoadSounds(cNameSect().c_str());
 
@@ -173,7 +173,7 @@ void CAI_Stalker::reinit()
 
     {
         m_critical_wound_weights.clear();
-        LPCSTR weights = SpecificCharacter().critical_wound_weights();
+        LPCSTR weights = Character().critical_wound_weights.c_str();
         string16 temp;
         for (int i = 0, n = _GetItemCount(weights); i < n; ++i)
             m_critical_wound_weights.push_back((float)atof(_GetItem(weights, i, temp)));
@@ -585,8 +585,8 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
     m_fRankDisperison =
         expirienced_rank_dispersion + (novice_rank_dispersion - expirienced_rank_dispersion) * (1 - rank_k);
 
-    if (!fis_zero(SpecificCharacter().panic_threshold()))
-        m_panic_threshold = SpecificCharacter().panic_threshold();
+    if (!fis_zero(Character().panic_threshold))
+        m_panic_threshold = Character().panic_threshold;
 
     sight().setup(CSightAction(SightManager::eSightTypeCurrentDirection));
 
@@ -599,10 +599,8 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
     }
 #endif // _DEBUG
 
-    if (SpecificCharacter().terrain_sect().size())
-    {
-        movement().locations().Load(SpecificCharacter().terrain_sect().c_str());
-    }
+    if (Character().terrain.size())
+        movement().locations().Load(Character().terrain.c_str());
 
     sight().update();
     Exec_Look(.001f);
@@ -684,7 +682,7 @@ void CAI_Stalker::update_object_handler()
     }
 }
 
-void CAI_Stalker::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CAI_Stalker::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);
 }
@@ -971,7 +969,13 @@ void CAI_Stalker::UpdateCamera()
             temp = weapon_shot_effector_direction(temp);
     }
 
-    g_pGameLevel->Cameras().Update(eye_matrix.c, temp, eye_matrix.j, new_fov, .75f, new_range, 0);
+    CameraPose view;
+    view.look(temp, eye_matrix.j);
+    view.position = eye_matrix.c;
+    view.fov = new_fov;
+    view.aspect = .75f;
+    view.far_plane = new_range;
+    g_pGameLevel->Cameras().update(view, this, ViewOf::Another, Rigid::Nothing);
 }
 
 bool CAI_Stalker::can_attach(const CInventoryItem* inventory_item) const

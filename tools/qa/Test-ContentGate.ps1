@@ -5,7 +5,7 @@
 # and the play gate agree with each other on a real installation.
 [CmdletBinding()]
 param(
-    [string]$Rig = "D:\Games\Dead Air\_qa\lightdiag"
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" rig)
 )
 
 $ErrorActionPreference = "Stop"

@@ -14,7 +14,10 @@ import os
 import subprocess
 import sys
 
-BLENDER = os.environ.get('BLENDER_PATH') or r'C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe'
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from places import find  # noqa: E402
+
+BLENDER = str(find('blender'))
 V0 = 0.016
 ASPECT = 0.56  # the renders' height over their width
 

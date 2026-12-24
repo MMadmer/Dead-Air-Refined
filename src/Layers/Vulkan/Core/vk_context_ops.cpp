@@ -15,7 +15,6 @@
 #include <algorithm>
 #include <bit>
 #include <cstring>
-#include <cwchar>
 #include <new>
 #include <numeric>
 
@@ -177,79 +176,91 @@ const char kLostFormat[] = "! the device is lost: %s skipped";
 } // namespace
 
 // ================================================================================================
-// Annotations (gvk::UserDefinedAnnotation: the engine's PIX scopes become debug labels)
+// Annotations (gvk::UserDefinedAnnotation: the engine's PIX scopes become debug labels and marks of Device::trail)
 // ================================================================================================
 
 class Context::Labels final : public gvk::UserDefinedAnnotation
 {
 public:
     explicit Labels(Context* owner) : m_owner(owner) {}
-    INT BeginEvent(LPCWSTR name) override
+    void BeginEvent(const char* name) override
     {
-        char text[256];
-        const int n = name ? WideCharToMultiByte(CP_UTF8, 0, name, -1, text, sizeof(text) - 1, nullptr, nullptr) : 0;
-        text[n > 0 ? n : 0] = 0;
-        try
-        {
-            m_owner->openLabels.emplace_back(text);
-        }
-        catch (...)
-        {
-            return -1;
-        }
+        const u32 depth = m_owner->openScopeCount++;
+        if (depth >= kOpenScopes)
+            return;
+        OpenScope& scope = m_owner->openScopes[depth];
+        scope = {name, m_owner->device()->trail.Take(name, depth), false};
         if (m_owner->HasOpenCmd())
-            Begin(m_owner->Cmd(), text);
-        return INT(m_owner->openLabels.size()) - 1;
+            Begin(m_owner->Cmd(), scope);
     }
-    INT EndEvent() override
+    void EndEvent() override
     {
-        if (m_owner->openLabels.empty())
-            return -1;
-        m_owner->openLabels.pop_back();
+        if (!m_owner->openScopeCount)
+            return;
+        const u32 depth = --m_owner->openScopeCount;
+        if (depth >= kOpenScopes)
+            return;
+        const OpenScope scope = m_owner->openScopes[depth];
         if (m_owner->HasOpenCmd() && Enabled())
             g_vk.vkCmdEndDebugUtilsLabelEXT(m_owner->Cmd());
-        return INT(m_owner->openLabels.size());
-    }
-    void SetMarker(LPCWSTR name) override
-    {
-        if (!Enabled() || !m_owner->HasOpenCmd() || !g_vk.vkCmdInsertDebugUtilsLabelEXT)
-            return;
-        char text[256];
-        const int n = name ? WideCharToMultiByte(CP_UTF8, 0, name, -1, text, sizeof(text) - 1, nullptr, nullptr) : 0;
-        text[n > 0 ? n : 0] = 0;
-        VkDebugUtilsLabelEXT label{VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT};
-        label.pLabelName = text;
-        g_vk.vkCmdInsertDebugUtilsLabelEXT(m_owner->Cmd(), &label);
+        if (scope.begun)
+            MarkEnd(scope.number);
     }
 
-    bool Enabled() const { return m_owner->device()->labels && g_vk.vkCmdBeginDebugUtilsLabelEXT; }
-    void Begin(VkCommandBuffer cmd, const char* text)
-    {
-        if (!Enabled())
-            return;
-        VkDebugUtilsLabelEXT label{VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT};
-        label.pLabelName = text;
-        g_vk.vkCmdBeginDebugUtilsLabelEXT(cmd, &label);
-    }
-    // Labels stay balanced inside each command buffer.
+    // Labels stay balanced inside each command buffer; a scope's marks are written once, wherever it begins and ends.
     void Suspend(VkCommandBuffer cmd)
     {
         if (!Enabled())
             return;
-        for (size_t i = 0; i < m_owner->openLabels.size(); ++i)
+        for (u32 i = 0; i < Open(); ++i)
             g_vk.vkCmdEndDebugUtilsLabelEXT(cmd);
     }
     void Resume(VkCommandBuffer cmd)
     {
-        for (const std::string& name : m_owner->openLabels)
-            Begin(cmd, name.c_str());
+        for (u32 i = 0; i < m_endedCount; ++i)
+            Mark(cmd, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, xraccount::ScopeTrail::EndPlace(m_ended[i]), m_ended[i]);
+        m_endedCount = 0;
+        for (u32 i = 0; i < Open(); ++i)
+            Begin(cmd, m_owner->openScopes[i]);
     }
 
 private:
+    bool Enabled() const { return m_owner->device()->labels && g_vk.vkCmdBeginDebugUtilsLabelEXT; }
+    u32 Open() const { return (std::min)(m_owner->openScopeCount, kOpenScopes); }
+    void Begin(VkCommandBuffer cmd, OpenScope& scope)
+    {
+        if (Enabled())
+        {
+            VkDebugUtilsLabelEXT label{VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT};
+            label.pLabelName = scope.name;
+            g_vk.vkCmdBeginDebugUtilsLabelEXT(cmd, &label);
+        }
+        if (scope.number && !scope.begun)
+        {
+            Mark(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, xraccount::ScopeTrail::BeginPlace(scope.number), scope.number);
+            scope.begun = true;
+        }
+    }
+    // A scope that ends between two command buffers is marked in the next one. No scope begins between them, so there are
+    // never more of these than scopes that can be open.
+    void MarkEnd(u32 number)
+    {
+        if (m_owner->HasOpenCmd())
+            Mark(m_owner->Cmd(), VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, xraccount::ScopeTrail::EndPlace(number), number);
+        else
+            m_ended[m_endedCount++] = number;
+    }
+    void Mark(VkCommandBuffer cmd, VkPipelineStageFlags2 stage, size_t place, u32 number)
+    {
+        g_vk.vkCmdWriteBufferMarker2AMD(cmd, stage, m_owner->device()->trailMarks->buffer, place, number);
+    }
+
     Context* m_owner;
+    std::array<u32, kOpenScopes> m_ended{};
+    u32 m_endedCount = 0;
 };
 
-void Context::PushLabel(const wchar_t* name)
+void Context::PushLabel(const char* name)
 {
     if (annotation)
         annotation->BeginEvent(name);
@@ -264,12 +275,6 @@ void Context::PopLabel()
 gvk::UserDefinedAnnotation* Context::Annotation()
 {
     return annotation;
-}
-
-void Context::Marker(const wchar_t* name)
-{
-    if (annotation)
-        annotation->SetMarker(name);
 }
 
 // ================================================================================================
@@ -1555,7 +1560,8 @@ void Context::Stat(u32 stat, u64 amount)
     if (!m_device->stats)
         return;
     m_device->Count(Device::Stat(stat), amount);
-    m_device->CountScope(openLabels, Device::Stat(stat), amount);
+    const u32 open = (std::min)(openScopeCount, kOpenScopes);
+    m_device->CountScope(open ? openScopes[open - 1].name : "(none)", Device::Stat(stat), amount);
 }
 
 void Context::FlushBarriers()

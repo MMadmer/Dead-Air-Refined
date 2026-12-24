@@ -2,7 +2,6 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
-#include "InfoPortion.h"
 #include "UICharacterInfo.h"
 #include "UIItemInfo.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"

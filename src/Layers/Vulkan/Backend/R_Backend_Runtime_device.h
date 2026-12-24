@@ -49,18 +49,15 @@ IC void CBackend::begin_pass()
     m_pass.depth.depthLoad = m_pass.depth.stencilLoad = gvk::LoadOp::Load;
 }
 
-IC void CBackend::get_ZB_dimensions(gvk::DepthStencilView* ZB, bool msaa, u32& width, u32& height)
+IC void CBackend::get_ZB_dimensions(gvk::DepthStencilView* ZB, u32& width, u32& height)
 {
     VERIFY(ZB);
     if (depth_dimensions_zb != ZB)
     {
         gvk::DepthStencilViewDesc viewDescription;
         ZB->GetDesc(&viewDescription);
-        if (!msaa)
-        {
-            VERIFY(viewDescription.ViewDimension == gvk::DSV_DIMENSION_TEXTURE2D ||
-                viewDescription.ViewDimension == gvk::DSV_DIMENSION_TEXTURE2DARRAY);
-        }
+        VERIFY(viewDescription.ViewDimension == gvk::DSV_DIMENSION_TEXTURE2D ||
+            viewDescription.ViewDimension == gvk::DSV_DIMENSION_TEXTURE2DARRAY);
 
         gvk::Resource* resource;
         ZB->GetResource(&resource);
@@ -748,7 +745,7 @@ IC void CBackend::get_ConstantDirect(ConstantName name, size_t DataSize, void** 
     }
 }
 
-IC void CBackend::gpu_mark_begin(const wchar_t* name)
+IC void CBackend::gpu_mark_begin(pcstr name)
 {
     if (m_annotationContext != context_id)
         rebind_annotation();

@@ -57,9 +57,6 @@ LampVisibility::~LampVisibility() = default;
 
 void LampVisibility::create()
 {
-    // A multisampled depth has no pyramid.
-    if (RImplementation.o.msaa)
-        return;
     auto gpu = xr_make_unique<Gpu>();
     if (gpu->make())
         m_gpu = std::move(gpu);

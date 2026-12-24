@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "Actor.h"
 #include "Weapon.h"
-#include "MercuryBall.h"
 #include "Inventory.h"
 #include "character_info.h"
 #include "xrEngine/xr_level_controller.h"
@@ -206,8 +205,10 @@ void CActor::PickupModeUpdate_COD()
         if (A.distance_to_sqr(Position()) > 4)
             continue;
 
-        tmp.sub(A, cam_Active()->vPosition);
-        B.mad(cam_Active()->vPosition, cam_Active()->vDirection, tmp.dotproduct(cam_Active()->vDirection));
+        const CameraPose& view = cam_Active()->pose;
+        const Fvector forward = view.forward();
+        tmp.sub(A, view.position);
+        B.mad(view.position, forward, tmp.dotproduct(forward));
         float len = B.distance_to_sqr(A);
         if (len > 1)
             continue;
@@ -261,7 +262,8 @@ void CActor::PickupModeUpdate_COD()
         if (pUsableObject && (!m_pUsableObject))
             pUsableObject->use(this);
 
-        callback(GameObject::eTakeItemFromGround)(pNearestItem->object().lua_game_object());
+        if (const auto& listener = callback(GameObject::eTakeItemFromGround))
+            listener(pNearestItem->object().lua_game_object());
 
         //подбирание объекта
         PickUp(pNearestItem->object().ID());

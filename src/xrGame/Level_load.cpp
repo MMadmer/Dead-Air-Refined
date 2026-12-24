@@ -580,7 +580,7 @@ void bake_water_field(CObjectSpace& space, env::WaterMap& map)
     // pond's ray meets its own bottom, the bed the grid gave. The ray starts over the surface (a roof's puddle lies a
     // centimetre over the roof) and passes the liquid faces.
     constexpr float deep_check = 1.5f;
-    xr_parallel_for(TaskRange<size_t>(0, size_t(dim)), [&](const TaskRange<size_t>& rows) {
+    xr_parallel_for("water: beds", TaskRange<size_t>(0, size_t(dim)), [&](const TaskRange<size_t>& rows) {
         CDB::COLLIDER xrc;
         const Fvector down{ 0.f, -1.f, 0.f };
         for (size_t z = rows.begin(); z != rows.end(); ++z)
@@ -915,6 +915,8 @@ void measure_water_body(CObjectSpace& space, xr_vector<env::WaterBody>& bodies)
 }
 } // namespace
 
+// Of a loading, beside its main line: it reads the collision, the level's files, the AI map and the trees' places, and
+// nobody asks for what it makes before the player is there.
 void da_bake_world_fields(CObjectSpace& space)
 {
     // The level before is gone with its water and its snow while this one's are made.
@@ -935,10 +937,8 @@ void da_bake_world_fields(CObjectSpace& space)
     da_snow_bake_level();
 }
 
-bool CLevel::Load_GameSpecific_Before()
+void CLevel::LoadObjects()
 {
-    // AI space
-    g_pGamePersistent->LoadTitle("st_loading_ai_objects");
     string_path fn_game;
 
     if (!ai().get_alife() && ai().get_game_graph() && FS.exist(fn_game, "$level$", "level.game"))
@@ -948,12 +948,16 @@ bool CLevel::Load_GameSpecific_Before()
         FS.r_close(stream);
     }
 
-    VoxelGame::OnLevelLoaded();
-    return (TRUE);
+    Objects.Load();
+    bReady = true;
+    IR_Capture();
+    SetUpdates(true);
+    SetDrawn(true);
 }
 
-bool CLevel::Load_GameSpecific_After()
+void CLevel::LoadThings()
 {
+    game = xr_new<game_cl_GameState>();
     R_ASSERT(m_StaticParticles.empty());
     // loading static particles
     string_path fn_game;
@@ -1073,17 +1077,8 @@ bool CLevel::Load_GameSpecific_After()
 
     g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
 
-    // Here and not earlier: the collision model is loaded and Load_GameSpecific_CFORM has already
-    // remapped the game-material ids onto its triangles, so flLiquid means what it says.
-    // The water and the snow below read the collision and the level's files only: the loading screen
-    // keeps being drawn meanwhile.
-    g_pGamePersistent->LoadInBackground([this] {
-        da_bake_world_fields(ObjectSpace);
-        // The holes broken into the ice belong to the level and the load they were made in.
-        da_ice_reset();
-    });
-
-    return TRUE;
+    // The holes broken into the ice belong to the level and the load they were made in.
+    da_ice_reset();
 }
 
 namespace

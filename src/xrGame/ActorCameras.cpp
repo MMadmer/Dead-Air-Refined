@@ -15,16 +15,18 @@
 #include "SleepEffector.h"
 #include "ActorEffector.h"
 #include "Level.h"
-#include "xrCDB/Intersect.hpp"
 
 #include "CharacterPhysicsSupport.h"
 #include "EffectorShot.h"
 
 #include "PHMovementControl.h"
 #include "xrPhysics/IElevatorState.h"
-#include "xrPhysics/ActorCameraCollision.h"
 #include "IKLimbsController.h"
 #include "GamePersistent.h"
+#include "Actor_Flags.h"
+#include "player/CameraClearance.h"
+#include "Common/math/Damp.h"
+#include "xrEngine/camera/CameraPose.h"
 
 namespace
 {
@@ -62,6 +64,30 @@ void ConfigureCameraRotation(CameraYawRotationState& state, float speedDegreesPe
     state.speed = speedDegreesPerSecond;
     state.remaining = durationSeconds;
     state.active = !fis_zero(speedDegreesPerSecond) && (durationSeconds < 0.f || durationSeconds > EPS_S);
+}
+
+// The head leans along an arc round the middle of the body; `lean` is the angle on it, half of the torso's roll.
+Fvector head_at(float height, float lean)
+{
+    const float radius = height * 0.5f;
+    return { radius * std::sin(lean), radius * (1.f + std::cos(lean)), 0.f };
+}
+
+// The view tilts by half of the lean.
+float tilt_at(float lean) { return lean * 0.5f; }
+
+CameraPose eye_pose(float fov)
+{
+    CameraPose eye;
+    eye.fov = fov;
+    eye.aspect = Device.fASPECT;
+    return eye;
+}
+
+BoxSweep::Box moved(BoxSweep::Box box, const Fvector& way)
+{
+    box.centre.add(way);
+    return box;
 }
 }
 
@@ -103,6 +129,9 @@ void CActor::cam_SetLadder()
 }
 void CActor::camUpdateLadder(float dt)
 {
+    // Five sixths of the way are left after a frame at 60 frames a second.
+    const float turned = 1.f - Damp::left_of_share(5.f / 6.f, dt);
+
     if (!character_physics_support()->movement()->ElevatorState())
         return;
     if (cameras[eacFirstEye]->bClampYaw)
@@ -123,7 +152,7 @@ void CActor::camUpdateLadder(float dt)
     }
     else
     {
-        cam_yaw += delta * std::min(dt * 10.f, 1.f);
+        cam_yaw += delta * turned;
     }
 
     IElevatorState* es = character_physics_support()->movement()->ElevatorState();
@@ -133,7 +162,7 @@ void CActor::camUpdateLadder(float dt)
         const float ldown_pitch = cameras[eacFirstEye]->lim_pitch.y;
         float delta = angle_difference_signed(ldown_pitch, cam_pitch);
         if (delta > 0.f)
-            cam_pitch += delta * std::min(dt * 10.f, 1.f);
+            cam_pitch += delta * turned;
     }
 }
 
@@ -151,169 +180,74 @@ float CActor::CameraHeight()
     return m_fCamHeightFactor * R.y;
 }
 
-IC float viewport_near(float& w, float& h)
+// `body` stands at the feet and is turned the way the player looks, `late` is how much the head is behind the body on a step.
+void CActor::LookAroundEye(const Fmatrix& body, float height, float late, float fov)
 {
-    w = 2.f * VIEWPORT_NEAR * tan(deg2rad(Device.fFOV) / 2.f);
-    h = w * Device.fASPECT;
-    float c = _sqrt(w * w + h * h);
-    return _max(_max(VIEWPORT_NEAR, _max(w, h)), c);
-}
-
-ICF void calc_point(Fvector& pt, float radius, float depth, float alpha)
-{
-    pt.x = radius * _sin(alpha);
-    pt.y = radius + radius * _cos(alpha);
-    pt.z = depth;
-}
-ICF void calc_gl_point(Fvector& pt, const Fmatrix& xform, float radius, float angle)
-{
-    calc_point(pt, radius, VIEWPORT_NEAR / 2, angle);
-    xform.transform_tiny(pt);
-}
-ICF BOOL test_point(const Fvector& pt, xrXRC& xrc, const Fmatrix33& mat, const Fvector& ext)
-{
-    for (auto &it : *xrc.r_get())
+    const Fvector lean = head_at(height, r_torso_tgt_roll * 0.5f);
+    Fbox region;
+    region.invalidate();
+    for (const Fvector& local : { Fvector{ 0.f, height * 0.5f - late, 0.f }, Fvector{ 0.f, height, 0.f }, lean,
+             Fvector{ lean.x, lean.y - late, lean.z } })
     {
-        CDB::RESULT& O = it;
-        const SGameMtl* cam_mtl = GMLib.GetMaterialByIdx(O.material);
-        if (cam_mtl && cam_mtl->Flags.is(SGameMtl::flPassable))
-            continue;
-        if (CDB::TestBBoxTri(mat, pt, ext, O.verts, FALSE))
-            return TRUE;
+        Fvector point;
+        body.transform_tiny(point, local);
+        region.modify(point);
     }
-    return FALSE;
+    // The box may be turned any way, and slides aside.
+    const BoxSweep::Box box = eye_box(eye_pose(fov));
+    region.grow(box.centre.magnitude() + box.half.magnitude() + 0.25f);
+    m_around_eye->gather(region, this, true);
 }
 
-IC bool test_point(const Fvector& pt, const Fmatrix33& mat, const Fvector& ext, CActor* actor)
+// How far of the lean that is asked for the eye gets before it meets something.
+float CActor::RoomToLean(const Fmatrix& body, float height, float wanted, float fov) const
 {
-    Fmatrix fmat = Fidentity;
-    fmat.i.set(mat.i);
-    fmat.j.set(mat.j);
-    fmat.k.set(mat.k);
-    fmat.c.set(pt);
-    VERIFY(actor);
-    return test_camera_box(ext, fmat, actor);
-}
-
-#ifdef DEBUG
-template <typename T>
-void dbg_draw_viewport(const T& cam_info, float _viewport_near)
-{
-    VERIFY(_viewport_near > 0.f);
-    const Fvector near_plane_center = Fvector().mad(cam_info.Position(), cam_info.Direction(), _viewport_near);
-    float h_w, h_h;
-    viewport_size(_viewport_near, cam_info, h_w, h_h);
-    const Fvector right = Fvector().mul(cam_info.Right(), h_w);
-    const Fvector up = Fvector().mul(cam_info.Up(), h_h);
-
-    const Fvector top_left = Fvector().sub(near_plane_center, right).add(up);
-    const Fvector top_right = Fvector().add(near_plane_center, right).add(up);
-    const Fvector bottom_left = Fvector().sub(near_plane_center, right).sub(up);
-    const Fvector bottom_right = Fvector().add(near_plane_center, right).sub(up);
-
-    DBG_DrawLine(cam_info.Position(), top_left, color_xrgb(255, 0, 0));
-    DBG_DrawLine(cam_info.Position(), top_right, color_xrgb(255, 0, 0));
-    DBG_DrawLine(cam_info.Position(), bottom_left, color_xrgb(255, 0, 0));
-    DBG_DrawLine(cam_info.Position(), bottom_right, color_xrgb(255, 0, 0));
-
-    DBG_DrawLine(top_right, top_left, color_xrgb(255, 0, 0));
-    DBG_DrawLine(bottom_right, top_right, color_xrgb(255, 0, 0));
-    DBG_DrawLine(top_left, bottom_left, color_xrgb(255, 0, 0));
-    DBG_DrawLine(bottom_left, bottom_right, color_xrgb(255, 0, 0));
-}
-#endif
-IC void get_box_mat(Fmatrix33& mat, float alpha, const SRotation& r_torso)
-{
-    float dZ = ((PI_DIV_2 - ((PI + alpha) / 2)));
-    Fmatrix xformR;
-    xformR.setXYZ(-r_torso.pitch, r_torso.yaw, -dZ);
-    mat.i = xformR.i;
-    mat.j = xformR.j;
-    mat.k = xformR.k;
-}
-IC void get_q_box(Fbox& xf, float c, float alpha, float radius)
-{
-    Fvector src_pt, tgt_pt;
-    calc_point(tgt_pt, radius, 0, alpha);
-    src_pt.set(0, tgt_pt.y, 0);
-    xf.invalidate();
-    xf.modify(src_pt);
-    xf.modify(tgt_pt);
-    xf.grow(c);
-}
-
-IC void get_cam_oob(Fvector& bc, Fvector& bd, Fmatrix33& mat, const Fmatrix& xform, const SRotation& r_torso,
-    float alpha, float radius, float c)
-{
-    get_box_mat(mat, alpha, r_torso);
-    Fbox xf;
-    get_q_box(xf, c, alpha, radius);
-    xf.xform(Fbox().set(xf), xform);
-    // query
-    xf.get_CD(bc, bd);
-}
-IC void get_cam_oob(
-    Fvector& bd, Fmatrix& mat, const Fmatrix& xform, const SRotation& r_torso, float alpha, float radius, float c)
-{
-    Fmatrix33 mat3;
-    Fvector bc;
-    get_cam_oob(bc, bd, mat3, xform, r_torso, alpha, radius, c);
-    mat.set(Fidentity);
-    mat.i.set(mat3.i);
-    mat.j.set(mat3.j);
-    mat.k.set(mat3.k);
-    mat.c.set(bc);
-}
-void CActor::cam_Lookout(const Fmatrix& xform, float camera_height)
-{
-    if (!fis_zero(r_torso_tgt_roll))
+    const auto eye_at = [&](float lean) {
+        Fmatrix place;
+        place.setXYZ(-r_torso.pitch, r_torso.yaw, tilt_at(lean));
+        body.transform_tiny(place.c, head_at(height, lean));
+        CameraPose eye = eye_pose(fov);
+        eye.place(place);
+        return eye;
+    };
+    constexpr int parts = 4;
+    float lean = 0.f;
+    Fvector from = eye_box(eye_at(lean)).centre;
+    for (int i = 1; i <= parts; ++i)
     {
-        float w, h;
-        float c = viewport_near(w, h);
-        w /= 2.f;
-        h /= 2.f;
-        float alpha = r_torso_tgt_roll / 2.f;
-        float radius = camera_height * 0.5f;
-        // init valid angle
-        float valid_angle = alpha;
-        Fvector bc, bd;
-        Fmatrix33 mat;
-        get_cam_oob(bc, bd, mat, xform, r_torso, alpha, radius, c);
+        const float next = wanted * float(i) / float(parts);
+        const CameraPose eye = eye_at(next);
+        const BoxSweep::Box there = eye_box(eye);
+        const Fvector way = there.centre - from;
+        const BoxSweep::Box here = moved(there, -way);
+        const float share = std::min(m_around_eye->free_share(here, way),
+            m_around_eye->share_off_people(here, way, eye.forward(), body.j));
+        if (share < 1.f)
+            return lean + (next - lean) * share;
+        lean = next;
+        from = there.centre;
+    }
+    return wanted;
+}
 
-        // if (tri_count)
-        {
-            float da = 0.f;
-            BOOL bIntersect = FALSE;
-            Fvector ext = {w, h, VIEWPORT_NEAR / 2};
-            Fvector pt;
-            calc_gl_point(pt, xform, radius, alpha);
-            if (test_point(pt, mat, ext, this))
-            {
-                da = PI / 1000.f;
-                if (!fis_zero(r_torso.roll))
-                    da *= r_torso.roll / _abs(r_torso.roll);
-                float angle;
-                for (angle = 0.f; _abs(angle) < _abs(alpha); angle += da)
-                {
-                    Fvector pt;
-                    calc_gl_point(pt, xform, radius, angle);
-                    if (test_point(pt, mat, ext, this))
-                    {
-                        bIntersect = TRUE;
-                        break;
-                    }
-                }
-                valid_angle = bIntersect ? angle : alpha;
-            }
-        }
-        r_torso.roll = valid_angle * 2.f;
-        r_torso_tgt_roll = r_torso.roll;
-    }
-    else
-    {
-        r_torso_tgt_roll = 0.f;
-        r_torso.roll = 0.f;
-    }
+// The eye comes to its place from the middle of the body - up, then aside - and stays where it meets something.
+void CActor::PlaceEye(const Fmatrix& body, float height, float late)
+{
+    CameraPose& view = cam_FirstEye()->pose;
+    CameraPose eye = view;
+    eye.aspect = Device.fASPECT;
+
+    const BoxSweep::Box wanted = eye_box(eye);
+    Fvector middle;
+    body.transform_tiny(middle, Fvector{ 0.f, height * 0.5f - late, 0.f });
+    const Fvector up = body.j * (eye.position - middle).dotproduct(body.j);
+
+    BoxSweep::Box box = moved(wanted, middle - eye.position);
+    m_around_eye->go(box, up);
+    m_around_eye->go(box, wanted.centre - box.centre);
+    m_around_eye->keep_off_people(box, eye.forward(), body.j);
+    m_around_eye->get_out(box);
+    view.position.add(box.centre - wanted.centre);
 }
 
 float ik_cam_shift_interpolation = 4.f;
@@ -364,103 +298,80 @@ void CActor::cam_Update(float dt, float fFOV)
         psHUD_FOV = hud_fov * 100.0f / (Device.fFOV * healthFactor);
     }
 
-    if ((mstate_real & mcClimb) && (cam_active != eacFreeLook))
+    if (m_movement.Mode() == MoveMode::Ladder && (cam_active != eacFreeLook))
         camUpdateLadder(dt);
     on_weapon_shot_update();
 
-    // Alex ADD: smooth crouch fix
+    // The height keeps after the body's: at the default of 4 it loses 4 / 60 of the difference a frame at 60 frames a second.
     const float targetHeight = CameraHeight();
     if (CurrentHeight < 0.0f)
         CurrentHeight = targetHeight;
-    else if (!fsimilar(CurrentHeight, targetHeight))
-    {
-        const float dti = ik_cam_shift_interpolation * dt;
-        CurrentHeight = (CurrentHeight * (1.0f - dti)) + (targetHeight * dti);
-    }
-
-    Fvector point = { 0, CurrentHeight, 0 };
+    else
+        CurrentHeight = Damp::follow(
+            CurrentHeight, targetHeight, Damp::left_of_share(1.f - ik_cam_shift_interpolation / 60.f, dt));
 
     // The camera has turned since the player's turn; he leans aside by where it looks now.
-    if (this == Level().CurrentEntity())
+    const bool current = this == Level().CurrentEntity();
+    if (current)
         LookWithCamera();
 
-    Fvector dangle = {0, 0, 0};
     Fmatrix xform;
     xform.setXYZ(0, r_torso.yaw, 0);
     xform.translate_over(XFORM().c);
 
-    // lookout
-    if (this == Level().CurrentEntity())
+    // On a step up the eye comes after the body, and no more than 0.2 m behind it.
+    const float height = xform.c.y;
+    if (character_physics_support()->movement()->Environment() == CPHMovementControl::peOnGround && height > fPrevCamPos)
+        fPrevCamPos = clampr(fPrevCamPos + dt * 1.5f, height - 0.2f, height);
+    else
+        fPrevCamPos = height;
+    const float late = height - fPrevCamPos;
+
+    const bool meets_things = current && !psActorFlags.test(AF_NO_CLIP);
+    if (meets_things)
+        LookAroundEye(xform, CurrentHeight, late, fFOV);
+    if (current)
     {
-        cam_Lookout(xform, point.y);
+        float lean = r_torso_tgt_roll * 0.5f;
+        if (meets_things && !fis_zero(lean))
+            lean = RoomToLean(xform, CurrentHeight, lean, fFOV);
+        r_torso.roll = r_torso_tgt_roll = lean * 2.f;
         RenewLookTurns();
     }
 
-    if (!fis_zero(r_torso.roll))
-    {
-        float radius = point.y * 0.5f;
-        float valid_angle = r_torso.roll / 2.f;
-        calc_point(point, radius, 0, valid_angle);
-        dangle.z = (PI_DIV_2 - ((PI + valid_angle) / 2));
-    }
-
-    float flCurrentPlayerY = xform.c.y;
-
-    // Smooth out stair step ups
-    if ((character_physics_support()->movement()->Environment() == CPHMovementControl::peOnGround) &&
-        (flCurrentPlayerY - fPrevCamPos > 0))
-    {
-        fPrevCamPos += dt * 1.5f;
-        if (fPrevCamPos > flCurrentPlayerY)
-            fPrevCamPos = flCurrentPlayerY;
-        if (flCurrentPlayerY - fPrevCamPos > 0.2f)
-            fPrevCamPos = flCurrentPlayerY - 0.2f;
-        point.y += fPrevCamPos - flCurrentPlayerY;
-    }
-    else
-    {
-        fPrevCamPos = flCurrentPlayerY;
-    }
-
-    float _viewport_near = VIEWPORT_NEAR;
-    // calc point
+    const float lean = r_torso.roll * 0.5f;
+    Fvector point = head_at(CurrentHeight, lean);
+    point.y -= late;
     xform.transform_tiny(point);
+    Fvector dangle = { 0.f, 0.f, -tilt_at(lean) };
+
+    CCameraBase* eye = cam_FirstEye();
+    eye->Update(point, dangle);
+    eye->pose.fov = fFOV;
+    if (meets_things)
+        PlaceEye(xform, CurrentHeight, late);
 
     CCameraBase* C = cam_Active();
-
-    C->Update(point, dangle);
-    C->f_fov = fFOV;
-
-    if (eacFirstEye != cam_active)
+    if (C != eye)
     {
-        cameras[eacFirstEye]->Update(point, dangle);
-        cameras[eacFirstEye]->f_fov = fFOV;
+        C->Update(eye->pose.position, dangle);
+        C->pose.fov = fFOV;
     }
-    if (Level().CurrentEntity() == this)
-    {
-        collide_camera(*cameras[eacFirstEye], _viewport_near, this);
-    }
-    Cameras().UpdateFromCamera(C);
 
-    fCurAVelocity = vPrevCamDir.sub(cameras[eacFirstEye]->vDirection).magnitude() / Device.fTimeDelta;
-    vPrevCamDir = cameras[eacFirstEye]->vDirection;
+    const Fvector forward = eye->pose.forward();
+    fCurAVelocity = vPrevCamDir.sub(forward).magnitude() / Device.fTimeDelta;
+    vPrevCamDir = forward;
 
-#ifdef DEBUG
-    if (dbg_draw_camera_collision)
-    {
-        dbg_draw_viewport(*cameras[eacFirstEye], _viewport_near);
-        dbg_draw_viewport(Cameras(), _viewport_near);
-    }
-#endif
+    if (current)
+        see_through(*C);
+}
 
-    if (Level().CurrentEntity() == this)
-    {
-        Level().Cameras().UpdateFromCamera(C);
-        if (eacFirstEye == cam_active && !Level().Cameras().GetCamEffector(cefDemo))
-        {
-            Cameras().ApplyDevice();
-        }
-    }
+CameraRig& CActor::Cameras() { return Level().Cameras(); }
+
+void CActor::see_through(const CCameraBase& camera)
+{
+    const bool eyes = m_holder || &camera == cam_FirstEye();
+    Cameras().update(camera, eyes ? ViewOf::PlayersEyes : ViewOf::PlayerFromOutside);
 }
 
 // shot effector stuff

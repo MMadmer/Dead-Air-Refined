@@ -6,7 +6,7 @@
 #include "Render.h"
 #include "GameFont.h"
 #include "Common/LevelStructure.hpp"
-#include "CameraManager.h"
+#include "camera/CameraRig.h"
 #include "xr_object.h"
 #include "Feel_Sound.h"
 
@@ -18,7 +18,7 @@ IGame_Level::IGame_Level(bool game)
     : m_game(game), ObjectSpace(&g_pGamePersistent->SpatialSpace)
 {
     R_ASSERT2(!g_pWorld, "a world is made while another one is up");
-    m_pCameras = xr_new<CCameraManager>(true);
+    m_pCameras = xr_new<CameraRig>();
     if (game)
         g_pGameLevel = this;
     g_pWorld = this;
@@ -35,11 +35,13 @@ IGame_Level::~IGame_Level()
     if (strstr(Core.Params, "-nes_texture_storing"))
         GEnv.Render->ResourcesStoreNecessaryTextures();
     xr_delete(pLevel);
+    if (m_file)
+        FS.r_close(m_file);
 
     // Render-level unload
     GEnv.Render->level_Unload();
     xr_delete(m_pCameras);
-    CCameraManager::ResetPP();
+    CameraRig::ResetPP();
     ///////////////////////////////////////////
     DefaultSoundScene = g_pGamePersistent->m_pSound;
     if (m_game)
@@ -79,67 +81,53 @@ void remapping_materials_callback(CDB::TRI* T, u32 Tcnt, xr_map<u16, shared_str>
 }
 } // namespace
 
-void IGame_Level::LoadWorld(u32 dwNum)
+void IGame_Level::PlanWorld(xray::load::Graph& load)
 {
-    // Initialize level data
-    g_pGamePersistent->Level_Set(dwNum);
+    using xray::load::Lane;
+    load.add({.name = "the collision", .needs = {IGame_Persistent::LEVEL_KNOWN}, .lane = Lane::Beside, .work = [this] { LoadCollision(); }});
+    load.add({.name = "the level's files", .work = [this] { OpenFiles(); }, .title = "st_opening_stream"});
+    load.add({.name = "the walls between sounds", .needs = {"the collision"}, .work = [this] { HearThroughWalls(); }, .title = "st_loading_cform"});
+    GEnv.Render->level_Load(load);
+    load.add({.name = "the level's weather", .work = [this] { CloseFiles(); }});
+}
+
+void IGame_Level::OpenFiles()
+{
     string_path temp;
     if (!FS.exist(temp, "$level$", "level.ltx"))
         xrDebug::Fatal(DEBUG_INFO, "Can't find level configuration file '%s'.", temp);
     pLevel = xr_new<CInifile>(temp);
 
-    // Open
-    g_pGamePersistent->LoadTitle("st_opening_stream");
-    IReader* LL_Stream = FS.r_open("$level$", "level");
-    IReader& fs = *LL_Stream;
-
-    // Header
+    m_file = FS.r_open("$level$", "level");
     hdrLEVEL H;
-    fs.r_chunk_safe(fsL_HEADER, &H, sizeof(H));
+    m_file->r_chunk_safe(fsL_HEADER, &H, sizeof(H));
     R_ASSERT2(XRCL_PRODUCTION_VERSION == H.XRLC_version, "Incompatible level version.");
-
-    // CForms
-    g_pGamePersistent->LoadTitle("st_loading_cform");
-
-    // (the collision's build: a file and arithmetic, the loading screen keeps being drawn)
-    g_pGamePersistent->LoadInBackground([this] {
-        ObjectSpace.Load(build_callback, remapping_materials_callback);
-        Terrain.Load(name().c_str(), ObjectSpace);
-    });
-
-    // The application's scene, which a world without a game plays in, outlives the level: it never takes its walls.
-    if (m_game)
-    {
-        Sound->set_geometry_occ(ObjectSpace.GetStaticModel(), ObjectSpace.GetBoundingVolume());
-        Sound->set_handler([](const ref_sound& S, float range)
-        {
-            if (g_pGameLevel && S && S->feedback)
-                g_pGameLevel->SoundEvent_Register(S, range);
-        });
-    }
-
-    // Render-level Load
-    GEnv.Render->level_Load(LL_Stream);
-    g_pGamePersistent->Environment().weather.LoadLevel();
-    FS.r_close(LL_Stream);
 }
 
-bool IGame_Level::Load(u32 dwNum)
+// Beside the main line: files and arithmetic. The level's object may not know its name yet.
+void IGame_Level::LoadCollision()
 {
-    LoadWorld(dwNum);
+    ObjectSpace.Load(build_callback, remapping_materials_callback);
+    Terrain.Load(g_pGamePersistent->Level_Name().c_str(), ObjectSpace);
+}
 
-    // Objects
-    R_ASSERT(Load_GameSpecific_Before());
-    Objects.Load();
-    //. ANDY R_ASSERT (Load_GameSpecific_After ());
+void IGame_Level::HearThroughWalls()
+{
+    // The application's scene, which a world without a game plays in, outlives the level: it never takes its walls.
+    if (!m_game)
+        return;
+    Sound->set_geometry_occ(ObjectSpace.GetStaticModel(), ObjectSpace.GetBoundingVolume());
+    Sound->set_handler([](const ref_sound& S, float range)
+    {
+        if (g_pGameLevel && S && S->feedback)
+            g_pGameLevel->SoundEvent_Register(S, range);
+    });
+}
 
-    // Done
-    bReady = true;
-
-    IR_Capture();
-    SetUpdates(true);
-    SetDrawn(true);
-    return true;
+void IGame_Level::CloseFiles()
+{
+    g_pGamePersistent->Environment().weather.LoadLevel();
+    FS.r_close(m_file);
 }
 
 void IGame_Level::OnRender()
@@ -170,7 +158,7 @@ void IGame_Level::OnViewed()
         Sounds_Random_dwNextTime = Device.dwTimeGlobal + ::Random.randI(10000, 20000);
         Fvector pos;
         pos.random_dir().normalize().mul(::Random.randF(30, 100)).add(Device.vCameraPosition);
-        int id = ::Random.randI(Sounds_Random.size());
+        const u32 id = Sounds_Random_takes.next(u32(Sounds_Random.size()));
         if (Sounds_Random_Enabled)
         {
             Sounds_Random[id].play_at_pos(nullptr, pos, 0);
@@ -255,7 +243,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
             continue;
         VERIFY(_valid(dist));
         VERIFY2(!fis_zero(p->max_ai_distance), S->handle->file_name());
-        float Power = (1.f - dist / p->max_ai_distance) * p->volume;
+        float Power = (1.f - dist / p->max_ai_distance) * p->heard_volume();
         VERIFY(_valid(Power));
         if (Power > EPS_S)
         {

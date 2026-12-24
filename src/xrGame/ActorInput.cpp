@@ -2,7 +2,6 @@
 #include "da_gamepad_feedback.h"
 #include "Actor.h"
 #include "Torch.h"
-#include "trade.h"
 #include "xrEngine/CameraBase.h"
 
 #ifdef DEBUG
@@ -58,13 +57,11 @@ CTorch* FindNightVisionDevice(const CActor& actor)
 }
 }
 
-bool g_bAutoClearCrouch = true;
-
 bool CActor::Heeds(EGameActions action)
 {
     return g_Alive() && !IsTalking() && !GamePersistent().GetHudTuner().is_active() &&
         (!m_input_external_handler || m_input_external_handler->authorized(action)) &&
-        (!m_fall_roll.active || FallRollAllowsCommand(action));
+        (!m_movement.Rolls() || FallRollAllowsCommand(action));
 }
 
 void CActor::IR_OnKeyboardPress(int cmd) { PressAction(static_cast<EGameActions>(cmd), 1.f); }
@@ -93,7 +90,7 @@ void CActor::PressAction(EGameActions action, float depth)
     {
         const u16 slot = inventory().GetActiveSlot();
         if (slot == INV_SLOT_3 || slot == INV_SLOT_2)
-            mstate_wishful &= ~mcSprint;
+            m_movement.StopSprint();
     }
 
     if (m_holder && action != kUSE)
@@ -121,20 +118,18 @@ void CActor::PressAction(EGameActions action, float depth)
     case kSPRINT_TOGGLE:
         // Nobody sprints in a crouch: for a gamepad, which has no button to spare, it is the lower crouch. With the
         // sights up the button holds the breath.
-        if ((mstate_wishful & mcCrouch) && !IsZoomAimingMode() && pInput->IsCurrentInputTypeController())
-            m_gamepad_low_crouch = !m_gamepad_low_crouch;
+        if (m_movement.CrouchStays() && !IsZoomAimingMode() && pInput->IsCurrentInputTypeController())
+            m_movement.ToggleLowCrouch();
         else
-            mstate_wishful ^= mcSprint;
+            m_movement.ToggleSprint();
         break;
     case kCROUCH_TOGGLE:
     case kCROUCH:
-    {
-        if (psActorFlags.test(AF_CROUCH_TOGGLE) || action == kCROUCH_TOGGLE)
-            g_bAutoClearCrouch = !g_bAutoClearCrouch;
-        if (!g_bAutoClearCrouch)
-            mstate_wishful ^= mcCrouch;
-    }
-    break;
+        if (action == kCROUCH_TOGGLE || psActorFlags.test(AF_CROUCH_TOGGLE))
+            m_movement.ToggleCrouch();
+        else
+            m_movement.HoldCrouch();
+        break;
 
     case kCAM_1: cam_Set(eacFirstEye); break;
     case kCAM_2: cam_Set(eacLookAt); break;
@@ -223,7 +218,7 @@ void CActor::IR_OnMouseWheel(float x, float y)
 {
     if (fis_zero(y) || GamePersistent().GetHudTuner().is_active())
         return;
-    if (m_fall_roll.active)
+    if (m_movement.Rolls())
         return;
 
     if (inventory().Action((y > 0) ? (u16)kWPN_ZOOM_INC : (u16)kWPN_ZOOM_DEC, CMD_START))
@@ -249,17 +244,8 @@ void CActor::IR_OnKeyboardRelease(int cmd)
     if (inventory().Action(static_cast<u16>(cmd), CMD_STOP) || m_holder)
         return;
 
-    switch (cmd)
-    {
-    case kDROP:
-        if (b_DropActivated)
-            g_PerformDrop();
-        break;
-    case kCROUCH:
-        if (!psActorFlags.test(AF_CROUCH_TOGGLE))
-            g_bAutoClearCrouch = true;
-        break;
-    }
+    if (cmd == kDROP && b_DropActivated)
+        g_PerformDrop();
 }
 
 void CActor::HoldAction(EGameActions action, float depth)
@@ -343,9 +329,9 @@ void CActor::TurnView(float right, float down)
 
     // Mid-roll the view keeps its yaw at a quarter of the sensitivity - steering a tumble is
     // hard - and no pitch at all: the turn belongs to the roll effector.
-    if (m_fall_roll.active)
+    if (m_movement.Rolls())
     {
-        right *= m_fall_roll.yaw_sens;
+        right *= m_landing_roll.yaw_sensitivity;
         down = 0.f;
     }
     CCameraBase* camera = cam_Active();
@@ -358,7 +344,7 @@ void CActor::TurnView(float right, float down)
 float CActor::LookZoom()
 {
     // what is in the hands weighs on the view of whoever stands on his feet
-    return m_holder ? m_holder->Camera()->f_fov / g_fov : cam_Active()->f_fov / g_fov / GetLookFactor();
+    return m_holder ? m_holder->Camera()->pose.fov / g_fov : cam_Active()->pose.fov / g_fov / GetLookFactor();
 }
 
 void CActor::IR_OnMouseMove(float dx, float dy)
@@ -381,42 +367,21 @@ void CActor::IR_OnControllerAttitudeChange(Fvector change)
 
 u32 CActor::GetWishfulBodyState() const
 {
-    return mstate_wishful | m_command.BodyWish(mstate_wishful, !psActorFlags.test(AF_CROUCH_TOGGLE));
+    const u32 switched = m_movement.Switched();
+    return switched | m_command.BodyWish(switched, !psActorFlags.test(AF_CROUCH_TOGGLE));
 }
 
 void CActor::ForgetMovement()
 {
     m_command = {};
-    mstate_wishful = 0;
+    m_movement.SwitchOff();
 }
 
 void CActor::EndMovement()
 {
     ForgetMovement();
-    if (mstate_real & mcClimb)
-    {
-        cam_UnsetLadder();
-        SetWeaponHideState(INV_STATE_LADDER, false);
-    }
-    // A crouched body has a lower box, and stands up from the crouch once it is on its feet again.
-    mstate_real &= mcCrouch;
+    AnswerMovement(m_movement.Follow(SenseMovement(0)));
     g_player_hud->OnMovementChanged(static_cast<EMoveCommand>(0));
-}
-
-// Of the speed of the gait the player is in.
-float CActor::GamepadPace() const
-{
-    const float push = m_command.Stick().magnitude;
-    if (push <= EPS || (mstate_real & mcSprint))
-        return 1.f;
-    if (mstate_real & (mcCrouch | mcClimb))
-        return clampr(push * 1.1f, 0.3f, 1.f);
-    if (push < 0.5f)
-        return clampr(push * 2.f, 0.4f, 1.f);
-    if (!isActorAccelerated(mstate_real, IsZoomAimingMode()))
-        return 1.f;
-    const float walk = m_fRunFactor > EPS ? clampr(1.f / m_fRunFactor, 0.3f, 1.f) : 1.f;
-    return std::lerp(walk, 1.f, clampr((push - 0.5f) / 0.45f, 0.f, 1.f));
 }
 
 void CActor::UpdateGamepad(float dt)
@@ -447,7 +412,7 @@ bool CActor::use_Holder(CHolderCustom* holder)
     }
 
     if (CHudItem* item = smart_cast<CHudItem*>(inventory().ActiveItem()))
-        item->OnAnimationEnd(item->GetState());
+        item->FinishState();
 
     return used;
 }

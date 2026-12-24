@@ -236,8 +236,8 @@ class Gpu:
     def buffer(self, data, read=False):
         return Buffer(self, data, read)
 
-    def image(self, shape, kind="f2", layers=False):
-        return Image(self, shape, kind, layers)
+    def image(self, shape, kind="f2", layers=False, cube=False):
+        return Image(self, shape, kind, layers, cube)
 
     def sampler(self, linear=True, wrap=True, less=False):
         filters = vk.VK_FILTER_LINEAR if linear else vk.VK_FILTER_NEAREST
@@ -270,19 +270,20 @@ class Buffer:
 
 
 class Image:
-    """A picture or a volume of zeros: shape = ([depth or layers,] height, width, channels)."""
+    """A picture or a volume of zeros: shape = ([depth or layers,] height, width, channels); a cube is its six faces."""
 
-    def __init__(self, gpu, shape, kind="f2", layers=False):
+    def __init__(self, gpu, shape, kind="f2", layers=False, cube=False):
         self.gpu, self.shape, self.kind = gpu, shape, kind
         *deep, height, width, channels = shape
         deep = deep[0] if deep else 1
-        solid = len(shape) == 4 and not layers
+        solid = len(shape) == 4 and not layers and not cube
         self.extent = (width, height, deep if solid else 1)
         self.layers = 1 if solid else deep
         usage = vk.VK_IMAGE_USAGE_SAMPLED_BIT | vk.VK_IMAGE_USAGE_STORAGE_BIT | vk.VK_IMAGE_USAGE_TRANSFER_SRC_BIT | \
             vk.VK_IMAGE_USAGE_TRANSFER_DST_BIT
         form = vk.constants[FORMATS[kind, channels]]
         self.handle = gpu.create("vkCreateImage", ctypes.c_uint64, made("VkImageCreateInfo",
+            flags=vk.VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT if cube else 0,
             imageType=vk.VK_IMAGE_TYPE_3D if solid else vk.VK_IMAGE_TYPE_2D, format=form,
             extent=vk.VkExtent3D(*self.extent), mipLevels=1, arrayLayers=self.layers,
             samples=vk.VK_SAMPLE_COUNT_1_BIT, usage=usage))
@@ -291,7 +292,7 @@ class Image:
         gpu.call("vkBindImageMemory", gpu.device, self.handle, gpu.memory(needs), ctypes.c_uint64(0))
         self.whole = vk.VkImageSubresourceRange(vk.VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, self.layers)
         self.view = gpu.create("vkCreateImageView", ctypes.c_uint64, made("VkImageViewCreateInfo", image=self.handle.value,
-            viewType=vk.VK_IMAGE_VIEW_TYPE_3D if solid else
+            viewType=vk.VK_IMAGE_VIEW_TYPE_3D if solid else vk.VK_IMAGE_VIEW_TYPE_CUBE if cube else
             vk.VK_IMAGE_VIEW_TYPE_2D_ARRAY if layers else vk.VK_IMAGE_VIEW_TYPE_2D,
             format=form, subresourceRange=self.whole))
 
@@ -326,11 +327,11 @@ class Image:
 class Compiler:
     """The engine's shaders of a tree, by the engine's arguments; what a shader does not read is left out of it."""
 
-    def __init__(self, unpack=linkage.DEFAULT_UNPACK, loose=linkage.DEFAULT_LOOSE):
+    def __init__(self, unpack=linkage.find("unpacked"), loose=linkage.DEFAULT_LOOSE):
         linkage.LIBRARY_ARGS = [a for a in linkage.LIBRARY_ARGS if a != "-fspv-preserve-bindings"]
         tree = linkage.Tree(unpack, loose)
         self.modules = {}
-        self.builder = linkage.Builder(linkage.Dxc(tree), tree, linkage.session_model("6_6"), 0, False, self.modules.__setitem__)
+        self.builder = linkage.Builder(linkage.Dxc(tree), tree, linkage.session_model("6_6"), 0, self.modules.__setitem__)
 
     def compile(self, name, defines=()):
         built = self.builder.build("cs", name, tuple(defines))

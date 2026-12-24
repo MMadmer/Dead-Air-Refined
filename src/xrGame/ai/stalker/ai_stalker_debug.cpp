@@ -21,6 +21,7 @@
 #include "stalker_planner.h"
 #include "script_game_object.h"
 #include "stalker_animation_manager.h"
+#include "stalker_bones.h"
 #include "Weapon.h"
 #include "sound_player.h"
 #include "Inventory.h"
@@ -59,7 +60,7 @@
 #include "doors_actor.h"
 #include "xrEngine/GameFont.h"
 #include "object_handler_planner_impl.h"
-#include "ai/perception/sight.h"
+#include "ai/perception/transparency.h"
 
 CActor* g_debug_actor = nullptr;
 
@@ -92,9 +93,10 @@ void try_change_current_entity()
         Fvector A, B, tmp;
         current->Center(A);
 
-        tmp.sub(A, actor->cam_Active()->vPosition);
-        B.mad(actor->cam_Active()->vPosition, actor->cam_Active()->vDirection,
-            tmp.dotproduct(actor->cam_Active()->vDirection));
+        const CameraPose& view = actor->cam_Active()->pose;
+        const Fvector forward = view.forward();
+        tmp.sub(A, view.position);
+        B.mad(view.position, forward, tmp.dotproduct(forward));
         float len = B.distance_to_sqr(A);
         if (len > 1)
             continue;
@@ -1241,21 +1243,7 @@ static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsA
 {
     IKinematics* kinematics = smart_cast<IKinematics*>(kinematics_animated);
     u16 bone_count = kinematics->LL_BoneCount();
-    MotionID animation = kinematics_animated->LL_MotionID(animation_id);
-    VERIFY(animation.valid());
-
-    for (u16 i = 0; i < MAX_PARTS; ++i)
-    {
-        u32 const blend_count = kinematics_animated->LL_PartBlendsCount(i);
-        for (u32 j = 0; j < blend_count; ++j)
-        {
-            CBlend* const blend = kinematics_animated->LL_PartBlend(i, j);
-            CBlend* const new_blend = kinematics_animated->LL_PlayCycle(i, blend->motionID, TRUE, nullptr, nullptr, 1);
-            VERIFY(new_blend);
-            *new_blend = *blend;
-            new_blend->channel = 1;
-        }
-    }
+    kinematics_animated->UpdateTracks();
 
     animation_movement_controller const* controller = self.animation_movement();
     Fmatrix start_transform;
@@ -1270,12 +1258,9 @@ static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsA
     for (u16 i = 0; i < bone_count; ++i)
     {
         Fmatrix matrix;
-        kinematics->Bone_GetAnimPos(matrix, i, 1 << 1, true, layers);
+        kinematics->Bone_GetAnimPos(matrix, i, 1 << 0, true, layers);
         bones.push_back(local ? matrix : Fmatrix().mul_43(start_transform, matrix));
     }
-
-    for (u16 i = 0; i < MAX_PARTS; ++i)
-        kinematics_animated->LL_CloseCycle(i, 1 << 1);
 
     g_stalker_skeleton.assign(bones.begin(), bones.end());
 }
@@ -1316,10 +1301,11 @@ static void draw_animation_bones(
 {
     IKinematics* kinematics = smart_cast<IKinematics*>(kinematics_animated);
 
-    u16 spine_bone_id = (u16)kinematics->LL_BoneID(pSettings->r_string(self.cNameSect().c_str(), "bone_spin"));
-    u16 shoulder_bone_id = (u16)kinematics->LL_BoneID(pSettings->r_string(self.cNameSect().c_str(), "bone_shoulder"));
-    u16 weapon_bone_id0 = (u16)kinematics->LL_BoneID(pSettings->r_string(self.cNameSect().c_str(), "weapon_bone0"));
-    u16 weapon_bone_id1 = (u16)kinematics->LL_BoneID(pSettings->r_string(self.cNameSect().c_str(), "weapon_bone2"));
+    const StalkerBones& bones = def_of<StalkerBones>(self.cNameSect());
+    const u16 spine_bone_id = kinematics->LL_BoneID(bones.turned[0]);
+    const u16 shoulder_bone_id = kinematics->LL_BoneID(bones.turned[1]);
+    const u16 weapon_bone_id0 = kinematics->LL_BoneID(bones.weapon[0]);
+    const u16 weapon_bone_id1 = kinematics->LL_BoneID(bones.weapon[2]);
 
     Fvector target = self.sight().aiming_position();
 
@@ -1644,7 +1630,7 @@ void CAI_Stalker::OnRender()
     }
 
     if (g_Alive())
-        movement().get_doors_actor().render();
+        movement().doors_actor()->render();
 
 }
 

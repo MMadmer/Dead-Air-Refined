@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
+#include <concepts>
 #include <memory>
 #include <shared_mutex>
 
@@ -27,7 +28,25 @@ class ISpatial;
 class SpatialIndex : private Noncopyable
 {
 public:
-    using Found = xr_vector<ISpatial*>;
+    // The list a query fills: any that can be sized and then written in place. What was in it goes.
+    class Found
+    {
+        void* m_list;
+        ISpatial** (*m_sized)(void* list, u32 count);
+
+    public:
+        template <typename List>
+            requires(!std::same_as<List, Found>)
+        Found(List& list)
+            : m_list(&list), m_sized([](void* const of, const u32 count) -> ISpatial** {
+                  List& filled = *static_cast<List*>(of);
+                  filled.resize(count);
+                  return filled.data();
+              })
+        {
+        }
+        ISpatial** sized(const u32 count) const { return m_sized(m_list, count); }
+    };
     using Item = u32; // the number of a registered thing
     static constexpr Item None = ~0u;
 
@@ -48,12 +67,21 @@ public:
     bool place_of(Item item, Fsphere& sphere) const;
 
     // Things with any of the bits; ~0 stands for every thing.
-    void q_box(Found& found, u32 any_of, const Fvector& center, const Fvector& half_size) const;
+    void q_box(Found found, u32 any_of, const Fvector& center, const Fvector& half_size) const;
     // The cube around the sphere.
-    void q_sphere(Found& found, u32 any_of, const Fvector& center, float radius) const;
-    void q_frustum(Found& found, u32 any_of, const CFrustum& frustum) const;
+    void q_sphere(Found found, u32 any_of, const Fvector& center, float radius) const;
+    void q_frustum(Found found, u32 any_of, const CFrustum& frustum) const;
     // Things with all of the bits, up to `range` along the unit vector `dir`.
-    void q_ray(Found& found, u32 all_of, const Fvector& start, const Fvector& dir, float range) const;
+    void q_ray(Found found, u32 all_of, const Fvector& start, const Fvector& dir, float range) const;
+
+    struct Met
+    {
+        ISpatial* thing;
+        float at; // where the ray comes into its sphere, 0 when it begins there
+        Item item;
+    };
+    // The same things in the order the ray comes to them. Of those it comes to at once the first registered is the first.
+    void q_ray(xr_vector<Met>& met, u32 all_of, const Fvector& start, const Fvector& dir, float range) const;
 
     struct Counts
     {
@@ -92,8 +120,11 @@ private:
     void place(Item item, const Fsphere& sphere);
     void displace(Item item);
     void lay_out(Kind kind);
+    // Under the lock: `take` is given every block of things below the boxes the query touches, and what is left to test there.
+    template <typename Query, typename Take>
+    void visit(const Query& query, Take&& take) const;
     template <typename Query>
-    void walk(Found& found, const Query& query) const;
+    void walk(Found found, const Query& query) const;
 
     mutable std::shared_mutex m_lock;
     std::unique_ptr<Tree[]> m_trees;

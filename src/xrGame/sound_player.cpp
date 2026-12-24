@@ -228,7 +228,6 @@ IC Fvector CSoundPlayer::compute_sound_point(const CSoundSingle& sound)
 }
 
 CSoundPlayer::CSoundCollection::CSoundCollection(const CSoundCollectionParams& params)
-    : m_last_sound_id(u32(-1))
 {
     m_sounds.clear();
     for (int j = 0, N = _GetItemCount(params.m_sound_prefix.c_str()); j < N; ++j)
@@ -281,22 +280,9 @@ const ref_sound& CSoundPlayer::CSoundCollection::random(u32 id)
 
     if (id != u32(-1) && id < m_sounds.size())
     {
-        m_last_sound_id = id;
+        m_takes.played(id);
         return (*m_sounds[id]);
     }
 
-    if (m_sounds.size() <= 2)
-    {
-        m_last_sound_id = Random.randI(s32(m_sounds.size()));
-        return (*m_sounds[m_last_sound_id]);
-    }
-
-    u32 result;
-    do
-    {
-        result = Random.randI(s32(m_sounds.size()));
-    } while (result == m_last_sound_id);
-
-    m_last_sound_id = result;
-    return *m_sounds[result];
+    return *m_sounds[m_takes.next(u32(m_sounds.size()))];
 }

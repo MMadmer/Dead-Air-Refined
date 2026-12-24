@@ -171,11 +171,8 @@ void CWeaponMagazinedWGrenade::PerformSwitchGL()
 
 bool CWeaponMagazinedWGrenade::Action(u16 cmd, u32 flags)
 {
-    if (m_bGrenadeMode && cmd == kWPN_FIRE)
+    if (m_bGrenadeMode && cmd == kWPN_FIRE && !IsPending())
     {
-        if (IsPending())
-            return false;
-
         if (flags & CMD_START)
         {
             if (iAmmoElapsed)

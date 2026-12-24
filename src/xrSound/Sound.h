@@ -4,12 +4,15 @@
 #include "xrCore/_flags.h"
 #include "xrCore/xr_resource.h"
 #include "xrCore/_vector3d.h"
+#include "xrCore/_obb.h"
 #include "xrCore/xr_token.h"
 #include "xrCommon/xr_vector.h" // DEFINE_VECTOR
 #include "xrCommon/xr_string.h"
+#include "xrCommon/xr_smart_pointers.h"
 
 #include <array>
 #include <atomic>
+#include <span>
 
 constexpr pcstr SNDENV_FILENAME = "sEnvironment.xr";
 
@@ -26,6 +29,8 @@ class SoundEnvironment_LIB; // editor only ref
 class CSound_stats_ext;
 struct xr_token;
 class IReader;
+class CInifile;
+class SoundMixTable;
 template <class T>
 struct _vector2;
 using Fvector2 = _vector2<float>;
@@ -35,6 +40,10 @@ using Fbox = Fbox3;
 extern float psSoundVEffects;
 extern float psSoundVFactor;
 extern float psSoundVMusic;
+// Of what belongs to the effects, beside their own volume: voices, ambience, the interface and the radio.
+extern float psSoundVVoices, psSoundVAmbience, psSoundVInterface, psSoundVRadio;
+// How far apart the loudest and the quietest may be: 0 as the output is, 1 headphones, 2 speakers, 3 night.
+extern u32 psSoundRange;
 extern float psSoundRolloff;
 
 // The music of the menu and of the loading screens. It belongs to no scene: it plays on while a level loads and the
@@ -98,7 +107,9 @@ enum : u32
 {
     sm_Looped = 1ul << 0ul, //!< Looped
     sm_2D = 1ul << 1ul, //!< 2D mode
-    sm_IgnoreTimeFactor = 1ul << 2ul
+    sm_IgnoreTimeFactor = 1ul << 2ul,
+    sm_OpenAir = 1ul << 3ul, //!< Is all over the open air there (rain, wind): comes in where that side is open
+    sm_Point = 1ul << 4ul,   //!< Two channels come from the one place the sound is at
 };
 
 enum esound_type : u32
@@ -135,6 +146,9 @@ public:
     float min_distance;
     float max_distance;
     float max_ai_distance;
+    float ai_volume{ -1.f }; // how loud it is to the creatures; below zero as loud as to the player
+
+    [[nodiscard]] float heard_volume() const { return ai_volume >= 0.f ? ai_volume : volume; }
 };
 
 /// definition (Sound Interface)
@@ -151,6 +165,10 @@ public:
     virtual void set_range(float min, float max) = 0;
     virtual void set_volume(float vol) = 0;
     virtual void set_priority(float vol) = 0;
+    // The radius of what it comes from, in metres: a fire, an engine, a river are no points.
+    virtual void set_size(float radius) = 0;
+    // How far the creatures hear it and how loud, whatever its volume is. Until then its file and its volume say that.
+    virtual void set_ai_hearing(float metres, float volume) = 0;
     virtual void set_time(float t) = 0; //--#SM+#--
     virtual void stop(bool isDeffered) = 0;
     virtual void set_ignore_time_factor(bool ignore) = 0;
@@ -168,6 +186,8 @@ public:
     u32 _events;
     u32 _streams;
     u32 _dry; // streams that ran out of samples, since the start
+    u32 _looks; // for the ways of sounds round what stands between, in the last update
+    u32 _rays;  // to measure the rooms, in the last update
     u32 _cut; // voices taken before they had faded, since the start
     float _mixer; // milliseconds: the longest look of the mixer in the last second
 };
@@ -182,6 +202,19 @@ namespace CDB
     class MODEL;
 }
 
+// What stands in the way of sounds and moves: a door, a car. A sound out of it or to someone in it does not meet it.
+struct SoundObstacle
+{
+    Fobb box;
+    u16 material{}; // of GMLib
+};
+
+// A piece of a recording, in seconds; one without a length goes to its end.
+struct SoundPart
+{
+    float from{}, length{};
+};
+
 class XR_NOVTABLE ISoundScene
 {
 protected:
@@ -194,7 +227,8 @@ public:
     virtual void play_at_pos(ref_sound& S, IGameObject* O, const Fvector& pos, u32 flags = 0, float delay = 0.f) = 0;
     // `volume` is how loud the sound is, for the listener and for who hears it; `gain` is the listener's alone.
     virtual void play_no_feedback(ref_sound& S, IGameObject* O, u32 flags = 0, float delay = 0.f, Fvector* pos = nullptr,
-        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr, float gain = 1.f) = 0;
+        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr, float gain = 1.f,
+        const SoundPart& part = {}) = 0;
 
     virtual void stop_emitters() const = 0;
     virtual int pause_emitters(bool pauseState) = 0;
@@ -203,6 +237,10 @@ public:
     virtual void set_geometry_env(IReader* I) = 0;
     virtual void set_geometry_som(IReader* I) = 0;
     virtual void set_geometry_occ(CDB::MODEL* M, const Fbox& aabb) = 0;
+    // Those near the listener, all of them every time.
+    virtual void set_obstacles(std::span<const SoundObstacle> obstacles) = 0;
+    // How much of the sky there is over a place: 0 under a roof and on a level without one, 1 in a field.
+    [[nodiscard]] virtual float open_sky(const Fvector& at) const = 0;
 
     virtual void set_user_env(CSound_environment* E) = 0;
     virtual CSound_environment* get_environment(const Fvector& P) = 0;
@@ -213,6 +251,14 @@ public:
 };
 
 inline ISoundScene::~ISoundScene() = default;
+
+// What is over the listener within some 40 metres, for what falls on it: 0 is the open sky, 1 a roof from side to side.
+struct SoundRoof
+{
+    float cover{};
+    float height{};  // metres over his head
+    float through{}; // the energy of the middle tones all that is over him lets in, 0 to 1
+};
 
 /// definition (Sound Manager Interface)
 class XR_NOVTABLE ISoundManager
@@ -225,6 +271,9 @@ protected:
     virtual void destroy(CSound& S) = 0;
 
     virtual void attach_tail(CSound& S, pcstr fName) = 0;
+
+    // The place of a bus in the table of the mix.
+    [[nodiscard]] virtual u8 bus(pcstr name) const = 0;
 
 public:
     virtual ~ISoundManager() = default;
@@ -242,6 +291,9 @@ public:
 
     // Of everything but the music.
     virtual void set_master_volume(float f = 1.f) = 0;
+    // Degrees Celsius and the share of the water the air could hold: how fast sound goes in it, and what is left of it
+    // far away.
+    virtual void set_air(float temperature, float humidity) = 0;
 
     // One list plays at a time, for whoever asked last. The list that plays already goes on where it is; another one
     // takes over, and an empty one is silence.
@@ -259,6 +311,8 @@ public:
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) = 0;
 
     virtual const Fvector& listener_position() = 0;
+    // On the thread of the frame's sound or between two of them.
+    virtual const SoundRoof& roof() const = 0;
 };
 
 // The sound without a device: the mixer is asked for its samples (docs/dead-air/SOUND.md).
@@ -279,10 +333,20 @@ class CSoundManager
     xr_string awaitedDevice;
 
     SoundEnvironment_LIB* soundEnvironment{};
+    xr_unique_ptr<SoundMixTable> mix;
 
     void AddDevice(const xr_string& menuName, const xr_string& name);
 
 public:
+    CSoundManager();
+    ~CSoundManager();
+
+    // The table of the mix: the game's own (configs\dead_air_x64_sound_mix.ltx), or another. Once, before the sound
+    // starts, on the thread that reads the configs. Without one everything is on the effects or the music.
+    void ReadMix();
+    void ReadMix(const CInifile& ini);
+    [[nodiscard]] const SoundMixTable& Mix() const { return *mix; }
+
     void CreateDevicesList();
     // Waits until there is one: it is made while the game starts.
     const xr_vector<xr_token>& GetDevicesList() const;
@@ -335,6 +399,7 @@ public:
 
     esound_type s_type{ st_Effect };
     int g_type{}; //!< Sound type, usually for AI
+    u8 bus{ u8(-1) }; // that whoever plays it has put it on; without a word of his its name and type tell
 
     IGameObject* g_object{}; //!< Game object that emits ref_sound
     CSound_UserDataPtr g_userdata{};
@@ -419,6 +484,14 @@ struct resptrcode_sound : public resptr_base<CSound>
         p_->tails = from->tails;
         p_->g_type = (game_type == sg_SourceType) ? p_->handle->game_type() : game_type;
         p_->s_type = sound_type;
+        p_->bus = from->bus;
+    }
+
+    // By the bus's name in the table of the mix; from the next playing on.
+    void set_bus(pcstr name) const
+    {
+        if (p_)
+            p_->bus = GEnv.Sound->bus(name);
     }
 
     ICF void play(IGameObject* O, u32 flags = 0, float delay = 0.f)
@@ -436,11 +509,12 @@ struct resptrcode_sound : public resptr_base<CSound>
     }
 
     ICF void play_no_feedback(IGameObject* O, u32 flags = 0, float delay = 0.f, Fvector* pos = nullptr,
-        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr, float gain = 1.f)
+        float* vol = nullptr, float* freq = nullptr, Fvector2* range = nullptr, float gain = 1.f,
+        const SoundPart& part = {})
     {
         if (!p_ || !DefaultSoundScene)
             return;
-        DefaultSoundScene->play_no_feedback(static_cast<ref_sound&>(*this), O, flags, delay, pos, vol, freq, range, gain);
+        DefaultSoundScene->play_no_feedback(static_cast<ref_sound&>(*this), O, flags, delay, pos, vol, freq, range, gain, part);
     }
 
     ICF void stop()                           const { if (_feedback()) _feedback()->stop(false); }
@@ -449,6 +523,7 @@ struct resptrcode_sound : public resptr_base<CSound>
     ICF void set_position(const Fvector& pos) const { if (_feedback()) _feedback()->set_position(pos); }
     ICF void set_frequency(float freq)        const { if (_feedback()) _feedback()->set_frequency(freq); }
     ICF void set_range(float min, float max)  const { if (_feedback()) _feedback()->set_range(min, max); }
+    ICF void set_size(float radius)           const { if (_feedback()) _feedback()->set_size(radius); }
     ICF void set_volume(float vol)            const { if (_feedback()) _feedback()->set_volume(vol); }
     ICF void set_priority(float p)            const { if (_feedback()) _feedback()->set_priority(p); }
     ICF void set_time(float t)                const { if (_feedback()) _feedback()->set_time(t); }; //--#SM+#--

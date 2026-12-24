@@ -93,8 +93,10 @@ void SBoneProtections::reload(const shared_str& bone_sect, const IGameObject& bo
         }
     }
 
-    static combat::SharedTables<std::pair<shared_str, shared_str>, Table> tables;
-    m_bones = tables.get({body.cNameVisual(), bone_sect}, [&] { return make_table(bone_sect, skeleton_of(body)); });
+    // Settings that changed since make another table.
+    static combat::SharedTables<std::tuple<shared_str, shared_str, u32>, Table> tables;
+    m_bones = tables.get({body.cNameVisual(), bone_sect, pSettings->revision()},
+        [&] { return make_table(bone_sect, skeleton_of(body)); });
 }
 
 void SBoneProtections::add(const shared_str& bone_sect, const IGameObject& body)

@@ -6,7 +6,7 @@
 
 void CGameTask::AddObjective_script(SGameTaskObjective* O)
 {
-    O->CommitScriptHelperContents();
+    O->FindFunctions();
     m_Objectives.emplace_back(*O);
 }
 
@@ -26,7 +26,6 @@ SGameTaskObjective* CGameTask::GetObjective_script(TASK_OBJECTIVE_ID objective_i
 void CGameTask::script_register(lua_State* luaState)
 {
     using namespace luabind;
-    using namespace luabind::policy;
 
     class EnumTaskState {};
 
@@ -105,7 +104,7 @@ void CGameTask::script_register(lua_State* luaState)
             .def("get_priority", &CGameTask::GetPriority_script)
             .def("set_priority", &CGameTask::SetPriority_script)
 
-            .def("add_objective", &CGameTask::AddObjective_script, adopt<2>())
+            .def("add_objective", &CGameTask::AddObjective_script)
             .def("get_objective", &CGameTask::GetObjective_script)
 
             .def("get_active_objective", &CGameTask::ActiveObjectiveIdx)

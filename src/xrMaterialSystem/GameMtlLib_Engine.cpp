@@ -108,8 +108,7 @@ void CGameMtlLibrary::AppendRuntimeMaterials()
         return;
     }
 
-    SGameMtl* ice = materials.emplace_back(xr_new<SGameMtl>(*source));
-    ice->ID = material_index++;
+    SGameMtl* ice = &Append(*source);
     ice->m_Name = name;
     ice->m_Desc = "frozen water (runtime)";
     ice->Flags.set(SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flSlowDown | SGameMtl::flInjurious |
@@ -166,15 +165,7 @@ void CGameMtlLibrary::AppendRuntimeMaterials()
         ++made;
     }
 
-    const auto mtlCount = materials.size();
-    material_pairs_rt.assign(mtlCount * mtlCount, nullptr);
-    for (const auto& mtlPair : material_pairs)
-    {
-        const int idx0 = GetMaterialIdx(mtlPair->mtl0) * mtlCount + GetMaterialIdx(mtlPair->mtl1);
-        const int idx1 = GetMaterialIdx(mtlPair->mtl1) * mtlCount + GetMaterialIdx(mtlPair->mtl0);
-        material_pairs_rt[idx0] = mtlPair;
-        material_pairs_rt[idx1] = mtlPair;
-    }
+    IndexPairs();
     Msg("* [ice] runtime material '%s' (from '%s', index %u), %u pairs", name, source_name,
         u32(GetMaterialIdx(name)), made);
 }

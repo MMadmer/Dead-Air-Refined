@@ -6,7 +6,7 @@
 
 #include "StdAfx.h"
 #include "doors_manager.h"
-#include "GameObject.h"
+#include "PhysicObject.h"
 #include "doors_door.h"
 #include "doors_actor.h"
 
@@ -15,25 +15,57 @@ using doors::manager;
 using doors::door;
 
 manager::manager(Fbox const& bounding_box) : m_doors(bounding_box, 2.f) {}
-manager::~manager() { VERIFY2(m_doors.empty(), make_string("there are %d still registered doors", m_doors.size())); }
+manager::~manager()
+{
+    VERIFY2(m_doors.empty() && m_uncommon_doors.empty(),
+        make_string("there are %zu still registered doors", m_doors.size() + m_uncommon_doors.size()));
+}
+
+void manager::add(door& door)
+{
+    if (door.is_common())
+        m_doors.insert(&door);
+    else
+        m_uncommon_doors.push_back(&door);
+}
+
+void manager::remove(door& door)
+{
+    if (!std::erase(m_uncommon_doors, &door))
+        m_doors.remove(&door);
+}
+
 door* manager::register_door(CPhysicObject& object)
 {
     door* const result = xr_new<door>(object);
-    m_doors.insert(result);
-    m_reach = std::max(m_reach, result->reach());
+    // A script may register the object while it is spawned, before it has any physics.
+    if (object.PPhysicsShell())
+        result->measure();
+    add(*result);
     return result;
 }
 
 void manager::unregister_door(door*& door)
 {
-    m_doors.remove(door);
+    remove(*door);
     xr_delete(door);
+}
+
+void manager::on_door_is_built(door& door)
+{
+    remove(door);
+    door.measure();
+    add(door);
 }
 
 bool manager::actualize_doors_state(actor& actor, float const average_speed)
 {
-    float const radius = average_speed * m_open_time + m_reach;
-    m_doors.nearest(actor.get_position(), radius, m_nearest_doors);
+    Fvector const& position = actor.get_position();
+    m_doors.nearest(position, average_speed * g_door_common_open_time + g_door_common_length, m_nearest_doors);
+    m_nearest_doors.insert(m_nearest_doors.end(), m_uncommon_doors.begin(), m_uncommon_doors.end());
+    std::erase_if(m_nearest_doors, [&](door const* const door) {
+        return door->position().distance_to_xz_sqr(position) > _sqr(door->notice_distance(average_speed));
+    });
     if (m_nearest_doors.empty() && !actor.need_update())
         return true;
 
@@ -43,7 +75,8 @@ bool manager::actualize_doors_state(actor& actor, float const average_speed)
 void manager::on_door_is(door_state const state, door& door)
 {
     // It has just gone its way: how long that takes is known now.
-    m_open_time = std::max(m_open_time, door.open_time());
+    remove(door);
+    add(door);
     door.on_change_state(state);
 }
 

@@ -5,6 +5,7 @@
 !.github/**
 !.editorconfig
 !.vscode
+!.clang-tidy
 
 # exclude binaries and temporary files
 [Bb]in/
@@ -53,12 +54,13 @@ __pycache__/
 *.tmp
 
 # User-specific files
+/tools/local.json
 *.user
 *.user.props
 *.nvuser
 *.PVS-Studio.*
-src/xrGame/ui/BugReportSecrets.local.h
-src/xrGame/ui/RemoteConfigSecrets.local.h
+src/xrServices/BugReportSecrets.local.h
+src/xrServices/RemoteConfigSecrets.local.h
 # the plain sources of the documents of the branch `remote` (tools/remote/remote_config.py)
 /remote/
 

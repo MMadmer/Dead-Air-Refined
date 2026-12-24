@@ -58,8 +58,6 @@ CExplosive::CExplosive()
     m_eHitTypeBlast = ALife::eHitTypeExplosion;
     m_eHitTypeFrag = ALife::eHitTypeFireWound;
 
-    m_iCurrentParentID = 0xffff;
-
     m_explosion_flags.assign(0);
     m_vExplodeSize.set(0.001f, 0.001f, 0.001f);
 
@@ -103,8 +101,11 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
 
     m_fUpThrowFactor = ini->r_float(section, "up_throw_factor");
 
-    fWallmarkSize = ini->r_float(section, "wm_size");
-    R_ASSERT(fWallmarkSize > 0);
+    m_fragment.param_s.kAP = 1.f;
+    m_fragment.param_s.fWallmarkSize = ini->r_float(section, "wm_size");
+    R_ASSERT(m_fragment.param_s.fWallmarkSize > 0);
+    m_fragment.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
+    m_fragment.m_flags.set(CCartridge::cfTracer, FALSE);
 
     m_sExplodeParticles = ini->r_string(section, "explode_particles");
 
@@ -117,6 +118,7 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
 
 	//Alundaio: LAYERED_SND_SHOOT
 	m_layered_sounds.LoadSound(ini, section, "snd_explode", "sndExplode", false, m_eSoundExplode);
+    m_layered_sounds.LoadAround(ini, section, "snd_explode", "sndExplode", "explosion");
 
     m_fExplodeDurationMax = ini->r_float(section, "explode_duration");
 
@@ -293,19 +295,9 @@ void CExplosive::Explode()
     //////////////////////////////
     if (m_iFragsNum > 0)
     {
-        CCartridge cartridge;
-        cartridge.param_s.kDist = 1.f;
-        cartridge.param_s.kHit = 1.f;
-        cartridge.param_s.kImpulse = 1.f;
-        cartridge.param_s.kPierce = 1.f;
-        cartridge.param_s.kAP = 1.f;
-        cartridge.param_s.fWallmarkSize = fWallmarkSize;
-        cartridge.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
-        cartridge.m_flags.set(CCartridge::cfTracer, FALSE);
-
         const SVolley fragments{
             .position = pos,
-            .cartridge = cartridge,
+            .cartridge = m_fragment,
             .speed = m_fFragmentSpeed,
             .power = m_fFragHit,
             .impulse = m_fFragHitImpulse,
@@ -313,6 +305,7 @@ void CExplosive::Explode()
             .parent_id = Initiator(),
             .weapon_id = cast_game_object()->ID(),
             .hit_type = m_eHitTypeFrag,
+            .shiver = 0.f,
         };
         Level().BulletManager().AddBullets(fragments, u32(m_iFragsNum), [](u32) { return Fvector().random_dir(); });
     }
@@ -383,7 +376,7 @@ void CExplosive::UpdateCL()
             }
         }
         UpdateExplosionParticles();
-        m_wave.Take([this](const CBlastWave::Victim& victim) { StrikeByWave(victim); });
+        m_wave.Take([this](CPhysicsShellHolder& object, const CBlastWave::Victim& victim) { StrikeByWave(object, victim); });
         m_wave.LeaveMarks();
         //обновить подсветку взрыва
         if (m_pLight && m_pLight->get_active() && m_fLightTime > 0)
@@ -440,11 +433,12 @@ void CExplosive::OnEvent(const GameEvent& event)
     {
     case GE_GRENADE_EXPLODE:
     {
-        if (!m_explosion_flags.test(flExploding))
+        // Without a blast it is something fragile that breaks.
+        const auto* const blast = std::get_if<GameEvent::Blast>(&event.payload);
+        if (blast && !m_explosion_flags.test(flExploding))
         {
-            const auto& blast = event.as<GameEvent::Blast>();
-            SetInitiator(blast.initiator);
-            ExplodeParams(blast.position, blast.normal);
+            SetInitiator(blast->initiator);
+            ExplodeParams(blast->position, blast->normal);
             Explode();
             m_fExplodeDuration = m_fExplodeDurationMax;
         }
@@ -523,9 +517,8 @@ combat::BlastSource CExplosive::ExplosionSource()
     return combat::BlastSource::box(m_vExplodePos, Fvector(m_vExplodeSize).mul(0.5f));
 }
 
-void CExplosive::StrikeByWave(const CBlastWave::Victim& victim)
+void CExplosive::StrikeByWave(CPhysicsShellHolder& object, const CBlastWave::Victim& victim)
 {
-    CPhysicsShellHolder& object = *victim.object;
     if (object.getDestroy() || !object.Visual())
         return;
 #ifdef DEBUG
@@ -587,13 +580,6 @@ void CExplosive::ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos)
     if (self_shell && self_shell->isActive())
         self_shell->EnableCollision();
 }
-void CExplosive::net_Relcase(IGameObject* O)
-{
-    if (O->ID() == m_iCurrentParentID)
-        m_iCurrentParentID = u16(-1);
-    m_wave.Forget(O);
-}
-
 u16 CExplosive::Initiator()
 {
     u16 initiator = CurrentParentID();

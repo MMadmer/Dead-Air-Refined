@@ -4,13 +4,11 @@
 
 using STR_VECTOR = xr_vector<shared_str>;
 
-class MONSTER_COMMUNITY;
 class CEntityCondition;
 class CWound;
 class CCharacterPhysicsSupport;
 class CMaterialManager;
 class CVisualMemoryManager;
-class CBlend;
 class CEntityAlive : public CEntity
 {
 protected:
@@ -26,7 +24,6 @@ public:
     float m_fAccuracy;
     float m_fIntelligence;
     u32 m_use_timeout;
-    u8 m_squad_index;
 
 private:
     bool m_is_agresive;
@@ -54,7 +51,7 @@ public:
 
     virtual void shedule_Update(u32 dt);
     float shedule_Scale() const override;
-    virtual void create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation);
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation);
     virtual void destroy_anim_mov_ctrl();
 
     virtual void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir);
@@ -144,7 +141,7 @@ public:
     virtual ALife::ERelationType tfGetRelationType(const CEntityAlive* tpEntityAlive) const;
     virtual bool is_relation_enemy(const CEntityAlive* tpEntityAlive) const;
 
-    MONSTER_COMMUNITY* monster_community;
+    int m_monster_community{-1}; // the place of the species among the monsters
 
 private:
     CEntityCondition* m_entity_condition;

@@ -10,7 +10,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/Animation/PosePhase.h"
-#include "xrCore/Threading/Lock.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
 
 #ifdef DEBUG
@@ -24,82 +23,13 @@ IC float DET(const Fmatrix& a)
 
 using namespace collide;
 
-namespace
-{
-// One skeleton is ray-queried from several threads at once - the actor's own rays on the main
-// thread, the visibility and object-handler tasks of the parallel frame sequence - and the first
-// to find the frame stale rebuilt the element list while the others walked it, or rebuilt it as
-// well: two threads growing one vector. Striped by form, so unrelated skeletons never wait for
-// each other; file-scope because the class is exported with its implicit copy operations.
-Lock g_cform_locks[64];
-Lock& cform_lock(const void* form) { return g_cform_locks[(reinterpret_cast<uintptr_t>(form) >> 6) & 63]; }
-} // namespace
-
-void CCF_Skeleton::SElement::center(Fvector& center) const
-{
-    switch (type)
-    {
-    case SBoneShape::stBox:
-        center.set(-b_IM.c.dotproduct(b_IM.i), -b_IM.c.dotproduct(b_IM.j), -b_IM.c.dotproduct(b_IM.k));
-        break;
-    case SBoneShape::stSphere: center.set(s_sphere.P); break;
-    case SBoneShape::stCylinder: center.set(c_cylinder.m_center); break;
-    default: NODEFAULT;
-    }
-}
-
-void CCF_Skeleton::SElement::normal(const Fvector& point, Fvector& normal) const
-{
-    switch (type)
-    {
-    case SBoneShape::stBox:
-    {
-        // The face the point lies on is the one it is the least inside of.
-        Fvector local;
-        b_IM.transform_tiny(local, point);
-        int axis = 0;
-        for (int i = 1; i < 3; ++i)
-        {
-            if (_abs(local[i]) - b_hsize[i] > _abs(local[axis]) - b_hsize[axis])
-                axis = i;
-        }
-        const float side = local[axis] < 0.f ? -1.f : 1.f;
-        normal.set(b_IM.i[axis], b_IM.j[axis], b_IM.k[axis]).mul(side);
-        break;
-    }
-    case SBoneShape::stSphere: normal.sub(point, s_sphere.P); break;
-    case SBoneShape::stCylinder:
-    {
-        const Fvector& axis = c_cylinder.m_direction;
-        const Fvector from_center = Fvector().sub(point, c_cylinder.m_center);
-        const float height = from_center.dotproduct(axis);
-        const Fvector aside = Fvector().mad(from_center, axis, -height);
-        if (_abs(height) - c_cylinder.m_height * .5f > aside.magnitude() - c_cylinder.m_radius)
-            normal.mul(axis, height < 0.f ? -1.f : 1.f);
-        else
-            normal.set(aside);
-        break;
-    }
-    default: NODEFAULT;
-    }
-}
-
-const CCF_Skeleton::SElement* CCF_Skeleton::FindElement(u16 elem_id) const
-{
-    const auto it = std::lower_bound(elements.begin(), elements.end(), elem_id, [](const SElement& E, u16 elem)
-    {
-        return E.elem_id < elem;
-    });
-    return it != elements.end() && it->elem_id == elem_id ? &*it : nullptr;
-}
-
 bool CCF_Skeleton::_ElementNormal(u16 elem_id, const Fvector& point, Fvector& normal)
 {
-    ScopeLock lock{ &cform_lock(this) };
-    const SElement* element = FindElement(elem_id);
-    if (!element || !element->valid())
+    ScopeLock lock(&m_lock);
+    const SkeletonCollider::Shape* shape = m_shapes.find(elem_id);
+    if (!shape || !shape->valid())
         return false;
-    element->normal(point, normal);
+    normal = shape->normal(point);
     const float length = normal.magnitude();
     if (length <= EPS_S)
         return false;
@@ -114,42 +44,6 @@ Fvector shape_normal(const IGameObject& object, u16 element, const Fvector& poin
     if (!form || !form->_ElementNormal(element, point, normal))
         normal.invert(way);
     return normal;
-}
-
-IC bool RAYvsOBB(const Fmatrix& IM, const Fvector& b_hsize, const Fvector& S, const Fvector& D, float& R, bool bCull)
-{
-    Fbox E = {-b_hsize.x, -b_hsize.y, -b_hsize.z, b_hsize.x, b_hsize.y, b_hsize.z};
-    // XForm world-2-local
-    Fvector SL, DL, PL;
-    IM.transform_tiny(SL, S);
-    IM.transform_dir(DL, D);
-
-    // Actual test
-    Fbox::ERP_Result rp_res = E.Pick2(SL, DL, PL);
-    if ((rp_res == Fbox::rpOriginOutside) || (!bCull && (rp_res == Fbox::rpOriginInside)))
-    {
-        float d = PL.distance_to_sqr(SL);
-        if (d < R * R)
-        {
-            R = _sqrt(d);
-            VERIFY(R >= 0.f);
-            return true;
-        }
-    }
-    return false;
-}
-IC bool RAYvsSPHERE(const Fsphere& s_sphere, const Fvector& S, const Fvector& D, float& R, bool bCull)
-{
-    Fsphere::ERP_Result rp_res = s_sphere.intersect(S, D, R);
-    VERIFY(R >= 0.f);
-    return ((rp_res == Fsphere::rpOriginOutside) || (!bCull && (rp_res == Fsphere::rpOriginInside)));
-}
-IC bool RAYvsCYLINDER(const Fcylinder& c_cylinder, const Fvector& S, const Fvector& D, float& R, bool bCull)
-{
-    // Actual test
-    Fcylinder::ERP_Result rp_res = c_cylinder.intersect(S, D, R);
-    VERIFY(R >= 0.f);
-    return ((rp_res == Fcylinder::rpOriginOutside) || (!bCull && (rp_res == Fcylinder::rpOriginInside)));
 }
 
 namespace
@@ -192,100 +86,52 @@ CCF_Skeleton::CCF_Skeleton(IGameObject* O) : ICollisionForm(O, cftObject)
     bv_box.getsphere(bv_sphere.P, bv_sphere.R);
 }
 
-void CCF_Skeleton::BuildState()
+void CCF_Skeleton::BuildState(IKinematics& K)
 {
-    m_built = pose_moment();
-    IRenderVisual* pVisual = owner->Visual();
-    IKinematics* K = PKinematics(pVisual);
-    if (!K)
+    if (m_bones_stamp != K.LL_GetBonesVisibleStamp())
     {
-        cform_report("rebuild", owner);
-        return;
-    }
-    const Fmatrix& L2W = owner->XFORM();
-
-    if (vis_stamp != K->LL_GetBonesVisibleStamp())
-    {
-        vis_stamp = K->LL_GetBonesVisibleStamp();
-        elements.clear();
-        for (u16 i = 0; i < K->LL_BoneCount(); i++)
+        m_bones_stamp = K.LL_GetBonesVisibleStamp();
+        m_shapes.clear();
+        for (u16 i = 0; i < K.LL_BoneCount(); ++i)
         {
-            if (!K->LL_GetBoneVisible(i))
-                continue;
-            SBoneShape& shape = K->LL_GetData(i).shape;
-            if (SBoneShape::stNone == shape.type)
-                continue;
-            if (shape.flags.is(SBoneShape::sfNoPickable))
-                continue;
-            elements.push_back(SElement(i, shape.type));
+            if (K.LL_GetBoneVisible(i))
+                m_shapes.add(i, K.LL_GetData(i).shape);
         }
     }
 
-    for (auto I = elements.begin(); I != elements.end(); ++I)
+    const Fmatrix& L2W = owner->XFORM();
+    const SkeletonCollider::Shapes& shapes = m_shapes.shapes();
+    for (u32 i = 0; i < shapes.size(); ++i)
     {
-        if (I->elem_id == u16(-1) || !I->type)
-            continue;
-        SBoneShape& shape = K->LL_GetData(I->elem_id).shape;
-        Fmatrix ME, T, TW;
-        const Fmatrix& Mbone = K->LL_GetTransform(I->elem_id);
+        const SkeletonCollider::Shape& shape = shapes[i];
+        const u16 bone = shape.elem_id;
+        const Fmatrix& Mbone = K.LL_GetTransform(bone);
 
         VERIFY2(DET(Mbone) > EPS,
-            (make_string("0 scale bone matrix, %d \n", I->elem_id) + dbg_object_full_dump_string(owner)).c_str());
+            (make_string("0 scale bone matrix, %d \n", bone) + dbg_object_full_dump_string(owner)).c_str());
 
-        switch (I->type)
+        const bool was_collapsed = shape.collapsed;
+        if (!m_shapes.place(i, K.LL_GetData(bone).shape, Mbone, L2W) && !was_collapsed)
         {
-        case SBoneShape::stBox:
-        {
-            const Fobb& B = shape.box;
-            B.xform_get(ME);
-
-            // VERIFY2( DET(ME)>EPS, ( make_string("0 scale bone matrix, %d \n", I->elem_id ) +
-            // dbg_object_full_dump_string( owner ) ).c_str() );
-
-            I->b_hsize.set(B.m_halfsize);
-            // prepare matrix World to Element
-            T.mul_43(Mbone, ME); // model space
-            TW.mul_43(L2W, T); // world space
-            const bool was_collapsed = I->collapsed;
-            I->collapsed = !I->b_IM.invert_b(TW);
-            if (I->collapsed && !was_collapsed)
-            {
-                Msg("! ERROR: invalid bone xform. The bone takes no hits until it is valid again.");
-                Msg("! ERROR: bone_id=[%d], world_pos[%f,%f,%f]", I->elem_id, VPUSH(TW.c));
-                Msg("visual name %s", owner->cNameVisual().c_str());
-                Msg("object name %s", owner->cName().c_str());
+            Msg("! ERROR: invalid bone xform. The bone takes no hits until it is valid again.");
+            Msg("! ERROR: bone_id=[%d], world_pos[%f,%f,%f]", bone, VPUSH(shape.center()));
+            Msg("visual name %s", owner->cNameVisual().c_str());
+            Msg("object name %s", owner->cName().c_str());
 #ifdef DEBUG
-                Msg(dbg_object_full_dump_string(owner).c_str());
+            Msg(dbg_object_full_dump_string(owner).c_str());
 #endif //#ifdef DEBUG
-            }
-        }
-        break;
-        case SBoneShape::stSphere:
-        {
-            const Fsphere& S = shape.sphere;
-            Mbone.transform_tiny(I->s_sphere.P, S.P);
-            L2W.transform_tiny(I->s_sphere.P);
-            I->s_sphere.R = S.R;
-        }
-        break;
-        case SBoneShape::stCylinder:
-        {
-            const Fcylinder& C = shape.cylinder;
-            auto& c_cylinder = I->c_cylinder;
-            Mbone.transform_tiny(c_cylinder.m_center, C.m_center);
-            L2W.transform_tiny(c_cylinder.m_center);
-            Mbone.transform_dir(c_cylinder.m_direction, C.m_direction);
-            L2W.transform_dir(c_cylinder.m_direction);
-            c_cylinder.m_height = C.m_height;
-            c_cylinder.m_radius = C.m_radius;
-        }
-        break;
         }
     }
+    m_shapes.settle();
+
+    m_built = pose_moment();
+    m_published.store(poses::phase().reading(), std::memory_order_release);
 }
 
-void CCF_Skeleton::BuildTopLevel()
+void CCF_Skeleton::TakeBounds()
 {
+    if (m_bounds_built == pose_moment())
+        return;
     m_bounds_built = pose_moment();
     IRenderVisual* K = owner->Visual();
     if (!K)
@@ -301,15 +147,59 @@ void CCF_Skeleton::BuildTopLevel()
     VERIFY(_valid(bv_sphere));
 }
 
-#ifdef DEBUG
-void CCF_Skeleton::_dbg_refresh()
+bool CCF_Skeleton::published() const
 {
-    if (IKinematics* K = PKinematics(owner->Visual()))
-        K->CalculateBones();
-    BuildTopLevel();
-    BuildState();
+    const u32 reading = poses::phase().reading();
+    return reading && m_published.load(std::memory_order_acquire) == reading;
 }
-#endif
+
+void CCF_Skeleton::TakePose(IKinematics& K)
+{
+    // What the poses are read of stands still, a bone that is hidden meanwhile too.
+    const auto stale = [&] {
+        if (poses::phase().reading())
+            return !published();
+        return m_built != pose_moment() || K.LL_GetBonesVisibleStamp() != m_bones_stamp;
+    };
+    if (!stale())
+        return;
+    TakeBounds();
+    m_lock.Leave();
+    K.CalculateBones();
+    m_lock.Enter();
+    if (stale())
+        BuildState(K);
+}
+
+Fsphere CCF_Skeleton::take_sphere()
+{
+    ScopeLock lock(&m_lock);
+    TakeBounds();
+    return bv_sphere;
+}
+
+const SkeletonCollider::Shapes& CCF_Skeleton::shapes()
+{
+    IKinematics* K = owner->getDestroy() ? nullptr : PKinematics(owner->Visual());
+    if (!K)
+    {
+        static const SkeletonCollider::Shapes none;
+        return none;
+    }
+    ScopeLock lock(&m_lock);
+    TakePose(*K);
+    return m_shapes.shapes();
+}
+
+bool CCF_Skeleton::ray_nears_bounds(const collide::ray_defs& Q) const
+{
+    Fsphere sphere = bv_sphere;
+    owner->XFORM().transform_tiny(sphere.P);
+    float distances[2];
+    int count;
+    const Fsphere::ERP_Result result = sphere.intersect(Q.start, Q.dir, Q.range, count, distances);
+    return result == Fsphere::rpOriginInside || (result == Fsphere::rpOriginOutside && distances[0] <= Q.range);
+}
 
 bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
 {
@@ -318,6 +208,9 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
     if (!owner || owner->getDestroy())
         return false;
 
+    if (published())
+        return ray_nears_bounds(Q) && m_shapes.ray(Q, owner, R);
+
     IKinematics* K = PKinematics(owner->Visual());
     if (!K)
     {
@@ -325,67 +218,17 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
         return false;
     }
 
-    Lock& lock = cform_lock(this);
-    lock.Enter();
-    if (m_bounds_built != pose_moment())
-        BuildTopLevel();
-
-    Fsphere w_bv_sphere;
-    owner->XFORM().transform_tiny(w_bv_sphere.P, bv_sphere.P);
-    w_bv_sphere.R = bv_sphere.R;
-
-    //
-    float tgt_dist = Q.range;
-    float aft[2];
-    int quant;
-    Fsphere::ERP_Result res1 = w_bv_sphere.intersect(Q.start, Q.dir, tgt_dist, quant, aft);
-    if ((Fsphere::rpNone == res1) || ((Fsphere::rpOriginOutside == res1) && (aft[0] > tgt_dist)))
     {
-        lock.Leave();
-        return false;
+        ScopeLock lock(&m_lock);
+        TakeBounds();
+        if (!ray_nears_bounds(Q))
+            return false;
+        TakePose(*K);
+        // While the world is simulated somebody else's question may be the one to take the next pose.
+        if (!published())
+            return m_shapes.ray(Q, owner, R);
     }
-
-    // The pose of the moment is made outside the form's lock: its maker may cast rays of its own.
-    const auto stale = [&] { return m_built != pose_moment() || K->LL_GetBonesVisibleStamp() != vis_stamp; };
-    if (stale())
-    {
-        lock.Leave();
-        K->CalculateBones();
-        lock.Enter();
-        if (stale())
-            BuildState();
-    }
-
-    bool bHIT = false;
-    for (auto I = elements.begin(); I != elements.end(); ++I)
-    {
-        if (!I->valid())
-            continue;
-        bool res = false;
-        float range = Q.range;
-        switch (I->type)
-        {
-        case SBoneShape::stBox:
-            res = RAYvsOBB(I->b_IM, I->b_hsize, Q.start, Q.dir, range, Q.flags & CDB::OPT_CULL);
-            break;
-        case SBoneShape::stSphere:
-            res = RAYvsSPHERE(I->s_sphere, Q.start, Q.dir, range, Q.flags & CDB::OPT_CULL);
-
-            break;
-        case SBoneShape::stCylinder:
-            res = RAYvsCYLINDER(I->c_cylinder, Q.start, Q.dir, range, Q.flags & CDB::OPT_CULL);
-            break;
-        }
-        if (res)
-        {
-            bHIT = true;
-            R.append_result(owner, range, I->elem_id, Q.flags & CDB::OPT_ONLYNEAREST);
-            if (Q.flags & CDB::OPT_ONLYFIRST)
-                break;
-        }
-    }
-    lock.Leave();
-    return bHIT;
+    return m_shapes.ray(Q, owner, R);
 }
 
 //----------------------------------------------------------------------------------

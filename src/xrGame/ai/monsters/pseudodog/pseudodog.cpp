@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "pseudodog.h"
-#include "pseudodog_state_manager.h"
+#include "ai/monsters/brains.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "sound_player.h"
 #include "Level.h"
@@ -28,11 +28,11 @@ CAI_PseudoDog::CAI_PseudoDog()
 IFactoryObject* CAI_PseudoDog::_construct()
 {
     inherited::_construct();
-    StateMan = create_state_manager();
+    Brain = make_brain();
     return (this);
 }
 
-CAI_PseudoDog::~CAI_PseudoDog() { xr_delete(StateMan); }
+CAI_PseudoDog::~CAI_PseudoDog() = default;
 void CAI_PseudoDog::reinit()
 {
     inherited::reinit();
@@ -165,4 +165,7 @@ void CAI_PseudoDog::HitEntityInJump(const CEntity* pEntity)
 void CAI_PseudoDog::debug_on_key(int key) {}
 #endif
 
-IStateManagerBase* CAI_PseudoDog::create_state_manager() { return xr_new<CStateManagerPseudodog>(this); }
+xr_unique_ptr<CMonsterBrain> CAI_PseudoDog::make_brain()
+{
+    return xr_unique_ptr<CMonsterBrain>(xr_new<CMonsterBrain>(this, Brains::pseudodog));
+}

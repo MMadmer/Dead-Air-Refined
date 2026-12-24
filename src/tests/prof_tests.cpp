@@ -1,5 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The profiler's ring, its bars, sums and traces (xrEngine/Profile/Timeline.h): whole events alone, whatever is cut off.
+
 #include "xrCore/xrCore.h"
 #include "xrCore/Cpu.h"
 
@@ -32,6 +35,15 @@ const Lane* lane_with(const xr_vector<Lane>& lanes, const pcstr zone)
 }
 
 constexpr pcstr outer = "outer", inner = "inner", other = "other";
+
+struct Worker
+{
+    virtual ~Worker() = default;
+};
+
+struct Digger final : Worker
+{
+};
 } // namespace
 
 TEST(prof, zones_are_written_only_while_something_records)
@@ -63,6 +75,22 @@ TEST(prof, zones_are_written_only_while_something_records)
     CHECK(lane->events.size() == 4);
     CHECK(lane->events[0].zone == outer && xr_strcmp(lane->events[1].zone, "kind name") == 0);
     CHECK(!lane->events[2].zone && !lane->events[3].zone);
+}
+
+TEST(prof, the_zone_of_an_object_has_the_name_of_its_class)
+{
+    const Digger digger;
+    const Worker& worker = digger;
+
+    const u64 from = CPU::QPC();
+    {
+        const Recording recording;
+        const Prof::Zone zone(worker);
+    }
+    xr_vector<Lane> lanes;
+    Prof::read(from, CPU::QPC(), lanes);
+    CHECK(lane_with(lanes, Prof::name_of(typeid(Digger))));
+    CHECK(!lane_with(lanes, Prof::name_of(typeid(Worker))));
 }
 
 TEST(prof, a_ring_that_wraps_keeps_the_last_and_whole_events)

@@ -150,16 +150,11 @@ void CBlastWave::Cancel()
     m_measured = false;
 }
 
-void CBlastWave::Forget(const IGameObject* object)
-{
-    std::erase_if(m_victims, [object](const Victim& victim) { return victim.object == object; });
-}
-
 void CBlastWave::Measure()
 {
-    collide::rq_results on_the_way;
-    for (Victim& victim : m_victims)
-    {
+    xray::frame::WorkQueue::ForEachPart(m_victims.size(), [this](const size_t index) {
+        Victim& victim = m_victims[index];
+        collide::rq_results on_the_way;
         const auto passage = [&](const Fvector& from, const Fvector& direction, const float range)
         {
             float share = 1.f;
@@ -168,7 +163,7 @@ void CBlastWave::Measure()
             return share;
         };
         victim.share = combat::blast_share(m_source, m_radius, victim.body, passage);
-    }
+    });
     std::ranges::sort(m_victims, std::greater{}, &Victim::share);
     MeasureMarks();
     m_measured = true;

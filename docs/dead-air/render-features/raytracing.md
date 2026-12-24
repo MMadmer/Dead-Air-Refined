@@ -16,7 +16,7 @@ quality presets:
 |---|---|---|
 | RT reflections | water and rain puddle SSR (`ogse_reflections.h`); the sky's cube on glossy surfaces (3.9) | whole level |
 | RT sun shadows | the static and moving casters of the near and middle sun cascades; the shadows of the nearest lamps (3.12) | the static world, moving objects, characters, the player's shadow model - never vegetation |
-| RTAO | GTAO / HDAO / SSAO in the combine AO slot | static world, rigid props and characters, tree trunks near the ground |
+| RTAO | GTAO in the combine's AO slot | static world, rigid props and characters, tree trunks near the ground |
 | RT global illumination | adds the bounced light over the stock ambient (3.15) | the world without the crowns' cards |
 
 Plus a quality row (Low / Medium / High / Ultra, 3.14). Requirements: a Vulkan device with ray queries over
@@ -50,7 +50,7 @@ not in `_preset`/`rspec_*.ltx`; no names of other mods anywhere (material classe
   that see crowns and fences.
 
 ### 3.2 Modules (`src/Layers/Vulkan/Deferred`)
-- `da_rt.h/.cpp` - availability (`da_rt_available`: device ready, no MSAA), the frame latch (`da_rt_frame_begin`,
+- `da_rt.h/.cpp` - availability (`da_rt_available`: the device is ready), the frame latch (`da_rt_frame_begin`,
   `da_rt_live(RtEffect)`), the `da_rt` / GI constant values.
 - `da_rt_device.h/.cpp` - availability checks, the samplers, the constant buffer and the empty scene, the pass
   pipelines (`da_rt_pipeline`), `DaRtSection` (a compute section on the immediate context: the frame's render targets
@@ -87,7 +87,7 @@ noshadow, trunk candidates accepted only below 1.2 m above the tree root (`kTrun
 reflections `0xFF`. The voxel terrain's chunks (up to 2048) join the top level with the moving objects.
 **TLAS**: static instances + MU instances; while moving objects are traced it is rebuilt per frame, a frame that only
 moves or refits what it holds updates it in place, a frame that changes nothing builds nothing.
-**Build scheduling**: `da_rt_level_load()` (end of `level_Load`) walks the visuals on the CPU when an effect is on,
+**Build scheduling**: `da_rt_level_load()` (end of the level's load) walks the visuals on the CPU when an effect is on,
 else the first frame that wants one does. The first frame that needs the scene builds it on the render thread
 (`da_rt_frame_scene`, after `r_main.sync`, before any job of the frame opens): batches of at most 64 MB scratch,
 compacted sizes queried, one wait, compacting copies into exact-size structures, uncompacted storage released. The
@@ -134,7 +134,7 @@ layer's texture-write generation changed (`gvk::TextureWriteGeneration`).
 - HUD self-shadow, actor shadow map, rain map: unchanged; the moving casters and the nearest lamps: 3.10, 3.12.
 
 ### 3.6 RTAO
-- AO slot of `phase_combine`: when `da_rt_live(AO)`, `da_rt_ao_pass()` replaces GTAO/HDAO/SSAO.
+- AO slot of `phase_combine`: when `da_rt_live(AO)`, `da_rt_ao_pass()` replaces GTAO.
 - Trace (`rt/rt_ao.hlsl`): Low and Medium at half render size (per 2x2 the closest-depth pixel), then the shared
   temporal pass and a depth-aware upsample (`rt/rt_ao_upsample.hlsl`) into `rt_gtao` (x = view z, y = AO) and the
   existing guided filter `s_gtao->E[1]` -> `rt_ssao_temp`. One cosine-weighted ray around the G-buffer normal, TMax
@@ -148,8 +148,8 @@ layer's texture-write generation changed (`gvk::TextureWriteGeneration`).
   trace texels a group reads are loaded once into group memory. The guided filter then runs as one compute pass
   (`rt/rt_ao_filter.hlsl`): the same 8x8 window and sums as `gtao_filter_pixel`, every 2x2 quad's moments formed once
   for the group in the pixel shader's order.
-- `combine_1.ps`: outside `USE_GTAO`, `occ = da_rt.z > 0.5 ? s_occ.Sample(...).x : <inline AO>` (a uniform branch;
-  `s_occ` is always bound), so presets keep their `r2_ssao_mode`.
+- `combine_1.ps` reads `s_occ` whichever pass wrote it: the traced AO, GTAO's, or a lit texel when `r2_ssao_mode` is
+  `disabled` and nothing is traced. Foliage takes three tenths of the screen-space AO and its own share of the traced one.
 - Grass is an AO receiver, not an occluder (not in the TLAS); crowns neither (they sway).
 
 ### 3.7 RT reflections (water and puddles)
@@ -167,8 +167,8 @@ Order inside `phase_combine`: combine_1 -> scene grab (condition extended by `da
    request depth, offset along the reflection; TMax = min(fog end, the tier's reach: 250 / 400 / 1000 / 1500 m);
    mask `RT_RAYS_REFLECTION`; the candidate loop alpha-tests `FOLIAGE` (from Medium) and `STATIC_ALPHA` against the
    albedo alpha (mip from a ray cone). Hit resolve, shared with the glossy rays (`rt/rt_reflect.hlsli`):
-   - **On-screen reuse**: a screen-space march short of the traced hit; a hit the frame shows (8-pixel edge margin,
-     depth within max(0.05, 0.01 z)) takes its colour from `rt_SSR` (the lit, fogged, tonemapped frame).
+   - **On-screen reuse**: a screen-space march short of the traced hit (`da_march.h`, SSR.md 3; the looks of a ray by
+     tier, 3.14); a hit the frame shows (8-pixel edge margin, depth within max(0.05, 0.01 z)) takes its colour from `rt_SSR` (the lit, fogged, tonemapped frame).
    - **Off-screen shading**: albedo, vertex normal, sun = `L_sun_color * DA_LIGHT_DIFFUSE * N.L *` its own shadow ray (from Medium) and
      the clouds' shadow (3.13), the lamps of 3.15, ambient = hemi x `L_hemi_color` + `L_ambient`, emissive materials
      added; then the combine_1 fog (camera to hit) and tonemap with the current exposure, so both paths are in the
@@ -295,6 +295,7 @@ atlas packing; the mask target exists while `r__rt_shadows` is on and the tier t
 | Sun: jitter, denoise, rays a pixel | no, no, 1 hard | yes, yes, 1 | yes, yes, 1 | yes, yes, 2 in a penumbra |
 | AO: resolution, reach, history | half, 1 m, 16 | half, 1.5 m, 32 | interleaved full, 2 m, 32 | interleaved full, 2.5 m, 48 |
 | Reflections: reach, crowns, sun rays | 250 m, no, no | 400 m, yes, yes | 1000 m, yes, yes | 1500 m, yes, yes |
+| Screen-space march of a mirror ray, looks at most: water, glossy | 48, off | 56, 48 | 64, 48 | 96, 48 |
 | Glossy surfaces | off | half resolution | half resolution | half resolution, the crowns too |
 | Moving objects: rigid / characters | 40 m / 20 m, 6 | 60 m / 30 m, 12 | 80 m / 40 m, 16 | 120 m / 60 m, 24 |
 | GI: resolution, rays, reach, history, filter, canopy | half, 1, 25 m, 24, 2, no | half, 1, 35 m, 32, 2, yes | half, 1, 50 m, 32, 3, yes | half, 2, 60 m, 48, 3, yes |
@@ -385,7 +386,7 @@ traced shadows, the occlusion and the global illumination are not ready without 
 
 Every random number of the averaging passes comes from `da_sampling.h` (the screen-space reflections' too). A pixel walks
 one low-discrepancy sequence: R2 (the plastic number) for a direction or a point of a light, the golden ratio for a third
-number - a lamp picked, the steps of a march. It advances by one a ray, `visit * rays + ray`, where a visit is a frame that
+number - a lamp picked, a depth inside a slice of the air. It advances by one a ray, `visit * rays + ray`, where a visit is a frame that
 traces the pixel: `frame` where every pixel is traced, `frame >> 2` where the four pixels of a 2x2 block take turns
 (the interleaved occlusion, the global illumination and the glossy reflections at half resolution). A sequence stepped by
 the frame number in such a pass, or by the ray in a pass of two rays, repeats itself: four R2 steps move the first number
@@ -498,7 +499,6 @@ Presets: `rspec_*.ltx` and `xrRender_sync_preset_derived` never name `r__rt_*`.
 | Situation | Behaviour |
 |---|---|
 | No ray queries (`raytracingTier < 11`), no DXC or shader model below 6.5, the bindless set missing, a failed probe, `-vk_no_rt` | `rt=0`, `* [rt] unavailable: <reason>` (`!` when a chain that should have worked failed), saved values switched off, rows greyed |
-| MSAA on | effects inactive (the passes read single-sampled depth/G-buffer), `* [rt] inactive with MSAA ...` |
 | Scene over the video memory budget | foliage dropped first, else no effect until the memory allows (3.15); cascades, SSR and the preset AO take over the same frame through the latch |
 | Build failure | `! [rt] no ray traced effects on this level` |
 | A pass that does not compile | that effect off |

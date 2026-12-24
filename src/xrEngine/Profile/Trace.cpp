@@ -5,11 +5,37 @@
 #include "Trace.h"
 #include "Timeline.h"
 
+#include "xrCore/Threading/TaskManager.hpp"
+
 #include <algorithm>
 #include <ctime>
+#include <memory>
 
 namespace xray::profile
 {
+namespace
+{
+void write_trace(const Capture& capture, const pcstr path)
+{
+    const Prof::Zone zone("trace: written");
+    IWriter* file = FS.w_open(path);
+    if (!file)
+    {
+        Msg("! Trace: cannot write %s", path);
+        return;
+    }
+    const xr_string text = trace_text(capture);
+    file->w(text.data(), u32(text.size()));
+    FS.w_close(file);
+
+    size_t zones = 0;
+    for (const Track& track : capture.threads)
+        zones += track.bars.size();
+    Msg("* Trace: %zu frames, %zu threads, %zu zones, the card's passes of %zu frames: %s", capture.frames.size(),
+        capture.threads.size(), zones, capture.card.size(), path);
+}
+} // namespace
+
 void Tracer::ask(const u32 frames)
 {
     if (m_left)
@@ -33,31 +59,20 @@ void Tracer::frame(const History& history)
     save(capture(history, asked));
 }
 
-bool save(const Capture& capture)
+void save(Capture&& capture)
 {
     if (capture.frames.empty())
-        return false;
+        return;
     string64 name;
     const time_t now = time(nullptr);
     std::strftime(name, sizeof(name), "trace_%Y%m%d_%H%M%S.json", std::localtime(&now));
     string_path path;
     FS.update_path(path, "$logs$", name);
 
-    IWriter* file = FS.w_open(path);
-    if (!file)
-    {
-        Msg("! Trace: cannot write %s", path);
-        return false;
-    }
-    const xr_string text = trace_text(capture);
-    file->w(text.data(), u32(text.size()));
-    FS.w_close(file);
-
-    size_t zones = 0;
-    for (const Track& track : capture.threads)
-        zones += track.bars.size();
-    Msg("* Trace: %zu frames, %zu threads, %zu zones, the card's passes of %zu frames: %s", capture.frames.size(),
-        capture.threads.size(), zones, capture.card.size(), path);
-    return true;
+    // The text of a hundred frames is megabytes: neither it nor the disk is waited for by a frame.
+    TaskScheduler->AddJob(JobPriority::Normal, "trace",
+        [capture = std::make_shared<const Capture>(std::move(capture)), path = xr_string(path)] {
+        write_trace(*capture, path.c_str());
+    });
 }
 } // namespace xray::profile

@@ -12,7 +12,6 @@
 #include "ai/stalker/ai_stalker.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrMessages.h"
-#include "FoodItem.h"
 #include "Weapon.h"
 #include "WeaponMagazined.h"
 #include "object_handler_space.h"

@@ -7,8 +7,10 @@
 
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_space.h"
+#include "carried_sounds.h"
 #include "stalker_sound_data.h"
 #include "sound_player.h"
+#include "xrCore/AnyButLast.h"
 #include "danger_object.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
@@ -30,6 +32,7 @@ xr_vector<DeviceSound> g_devices;
 // Loaded radio squelch and PDA tone sounds, cloned for every device sound.
 xr_vector<ref_sound> g_radio_sources;
 xr_vector<ref_sound> g_pda_sources;
+AnyButLast g_radio_takes, g_pda_takes;
 
 constexpr size_t spoken_cap = 4;
 constexpr size_t decoded_cap = 8;
@@ -94,6 +97,7 @@ void start_device(CAI_Stalker& owner, const ref_sound* clone_of, pcstr file)
     data->bark(sound_radio);
     device.sound._get()->g_userdata = CSound_UserDataPtr(data);
     device.sound.play_at_pos(&owner, device_position(owner));
+    carry_sound(device.sound, owner, {0.f, config().device_height, 0.f});
 
     // Audible to the player and to the AI only within the squelch range of the carrier, at full volume within half of
     // it: the squelch files keep their loudness only to 0.1 m (about -26 dB at 2 m otherwise).
@@ -383,7 +387,7 @@ void play_device(CAI_Stalker& owner, const CAI_Stalker* speaker, u32 line, bool 
         return;
     const auto& sources = pda ? g_pda_sources : g_radio_sources;
     if (!sources.empty())
-        start_device(owner, &sources[::Random.randI(int(sources.size()))], nullptr);
+        start_device(owner, &sources[(pda ? g_pda_takes : g_radio_takes).next(u32(sources.size()))], nullptr);
 
     // The sender's own words out of the receiver's radio.
     if (pda || !speaker || line == no_line)
@@ -411,7 +415,6 @@ void update_sounds(CAI_Stalker& npc, CommsState& state)
             g_devices.erase(g_devices.begin() + index);
             continue;
         }
-        device.sound.set_position(device_position(npc));
         ++index;
     }
 

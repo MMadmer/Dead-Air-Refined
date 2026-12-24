@@ -194,7 +194,7 @@ public:
 
     IC void set_RT(gvk::RenderTargetView* RT, u32 ID = 0);
     IC void set_ZB(gvk::DepthStencilView* ZB);
-    IC void get_ZB_dimensions(gvk::DepthStencilView* ZB, bool msaa, u32& width, u32& height);
+    IC void get_ZB_dimensions(gvk::DepthStencilView* ZB, u32& width, u32& height);
     IC gvk::RenderTargetView* get_RT(u32 ID = 0);
     IC gvk::DepthStencilView* get_ZB();
 
@@ -365,7 +365,7 @@ public:
     // there is nothing to execute then.
     static void execute(gvk::CommandList* list);
 
-    void gpu_mark_begin(const wchar_t* name);
+    void gpu_mark_begin(pcstr name); // a name that lives as long as the program
     void gpu_mark_end();
 
     // Device create / destroy / frame signaling

@@ -454,10 +454,6 @@ void CHW::Present()
             presentTestState = PresentTestState::Occluded;
         break;
 
-    case gvk::ERR_DEVICE_RESET:
-        presentTestState = PresentTestState::DeviceReset;
-        break;
-
     case gvk::ERR_DEVICE_REMOVED:
         presentTestState = PresentTestState::DeviceRemoved;
         break;
@@ -469,9 +465,6 @@ void CHW::Present()
 
 DeviceState CHW::GetDeviceState()
 {
-    if (presentTestState == PresentTestState::DeviceReset)
-        return DeviceState::NeedReset;
-
     if (presentTestState == PresentTestState::DeviceRemoved)
     {
         // The frame loop keeps polling a lost device, and this state is never cleared, so the
@@ -481,9 +474,8 @@ DeviceState CHW::GetDeviceState()
             return DeviceState::Lost;
         deviceRemovedReported = true;
 
-        // Report what the device actually says: a driver update and a physical removal are only two of
-        // the reasons, and the interesting ones (a hung or faulting GPU, an internal driver error,
-        // running out of video memory) are indistinguishable without this.
+        // The passes the card stood in and what the driver says of the fault are in the log already
+        // (gvk::impl::Device::ReportLost).
         const HRESULT reason = pDevice ? pDevice->GetDeviceRemovedReason() : E_FAIL;
         FATAL_F("Rendering device lost: %s (reason 0x%08X).\n"
                 "This also happens when the graphics driver is updated or the GPU is removed.\n"
@@ -509,10 +501,6 @@ DeviceState CHW::GetDeviceState()
         case gvk::STATUS_OCCLUDED:
             // Do not render until we become visible again
             return DeviceState::Lost;
-
-        case gvk::ERR_DEVICE_RESET:
-            presentTestState = PresentTestState::DeviceReset;
-            return DeviceState::NeedReset;
 
         case gvk::ERR_DEVICE_REMOVED:
             // Reported by the latched path above on the next poll, which names the real

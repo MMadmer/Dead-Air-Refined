@@ -15,14 +15,13 @@
 #include "movers.h"
 
 #include "moving_bones_snd_player.h"
-#include "xrPhysics/ExtendedGeom.h"
 #ifdef DEBUG
 #include "PHDebug.h"
 #include "xrEngine/ObjectDump.h"
 #endif
 BOOL dbg_draw_doors = false;
 CPhysicObject::CPhysicObject()
-    : m_type(epotBox), m_mass(10.f), m_collision_hit_callback(nullptr), m_anim_blend(nullptr),
+    : m_type(epotBox), m_mass(10.f), m_collision_hit_callback(nullptr),
       bones_snd_player(nullptr) {}
 
 CPhysicObject::~CPhysicObject() = default;
@@ -34,7 +33,7 @@ bool CPhysicObject::net_Spawn(CSE_Abstract* DC)
     m_type = EPOType(po->type);
     m_mass = po->mass;
     m_collision_hit_callback = nullptr;
-    m_anim_blend = nullptr;
+    m_anim_blend = {};
     inherited::net_Spawn(DC);
 
     create_collision_model();
@@ -88,25 +87,9 @@ void CPhysicObject::stop_bones_sound()
     bones_snd_player->stop();
 }
 
-static CPhysicsShellHolder* retrive_collide_object(bool bo1, dContact& c)
+static void door_ignore(bool& do_collide, SPHContact& contact)
 {
-    CPhysicsShellHolder* collide_obj = nullptr;
-
-    dxGeomUserData* ud = nullptr;
-    if (bo1)
-        ud = PHRetrieveGeomUserData(c.geom.g2);
-    else
-        ud = PHRetrieveGeomUserData(c.geom.g1);
-
-    if (ud)
-        collide_obj = static_cast<CPhysicsShellHolder*>(ud->ph_ref_object);
-    else
-        collide_obj = nullptr;
-    return collide_obj;
-}
-static void door_ignore(bool& do_collide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
-{
-    CPhysicsShellHolder* collide_obj = retrive_collide_object(bo1, c);
+    CPhysicsShellHolder* collide_obj = static_cast<CPhysicsShellHolder*>(contact.other.holder);
     if (!collide_obj || collide_obj->cast_actor())
         return;
 
@@ -142,6 +125,8 @@ void CPhysicObject::SpawnInitPhysics(CSE_Abstract* D)
     CreatePhysicsShell(D);
     RunStartupAnim(D);
     m_mover = movers::make(*this);
+    if (m_door)
+        ai().doors().on_door_is_built(*m_door);
 }
 
 void CPhysicObject::RunStartupAnim(CSE_Abstract* D)
@@ -167,7 +152,7 @@ void CPhysicObject::RunStartupAnim(CSE_Abstract* D)
         smart_cast<IKinematics*>(Visual())->CalculateBones(TRUE);
     }
 }
-IC bool check_blend(CBlend* b, LPCSTR name, LPCSTR sect, LPCSTR visual)
+IC bool check_blend(const BlendRef& b, LPCSTR name, LPCSTR sect, LPCSTR visual)
 {
 #ifdef DEBUG
     if (!b)

@@ -16,7 +16,7 @@
 
 // x the frame (the block's pixel and the noise), y the history is valid (0/1), zw the trace size.
 uniform float4 da_ssr_frame;
-// x lowest gloss traced, y gloss of the full weight, z roughness spread, w most steps of a ray.
+// x lowest gloss traced, y gloss of the full weight, z roughness spread, w most looks of a ray into the depth and its pyramid (da_march.h).
 uniform float4 da_ssr_gloss;
 // This frame's view space -> the previous frame's clip space, unjittered.
 uniform float4x4 m_ssr_reproj;
@@ -34,13 +34,8 @@ void da_ssr_surface(uint2 pixel, out float3 P, out float3 N)
 {
 	const float4 p = s_position.Load(int3(pixel, 0));
 	const float z = da_view_z(int2(pixel), p.z);
-#ifdef GBUFFER_OPTIMIZATION
 	P = float3(z * ((float2(pixel) + 0.5f) * pos_decompression_params.zw - pos_decompression_params.xy), z);
 	N = gbuf_unpack_normal(p.xy);
-#else
-	P = p.xyz * (z / max(p.z, 1e-6f));
-	N = s_normal.Load(int3(pixel, 0)).xyz;
-#endif
 }
 
 // Where the frame shows a view point: its uv, by the G-buffer's own reconstruction (the jitter folded in).

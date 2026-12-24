@@ -4,27 +4,23 @@
 
 #pragma once
 
+#include "env/Lightning.h"
 #include "env/WeatherFrame.h"
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/LensFlareRender.h"
-#include "Include/xrRender/ThunderboltDescRender.h"
 #include "Include/xrRender/ThunderboltRender.h"
 
 // refs
-class IRender_DetailModel;
 class CLAItem;
 class CEnvDescriptorMixer;
 
-namespace xray::render
+namespace env
 {
-class dxThunderboltRender;
-} // namespace xray::render
+class Wind;
+} // namespace env
 
 struct SThunderboltDesc
 {
-    // geom
-    // IRender_DetailModel* l_model;
-    FactoryPtr<IThunderboltDescRender> m_pRender;
     // sound
     ref_sound snd;
     // gradient
@@ -72,66 +68,35 @@ struct SThunderboltCollection
     SThunderboltCollection(const shared_str& sect, CInifile const* pIni, CInifile const* thunderbolts);
     ~SThunderboltCollection();
 
-    SThunderboltDesc* GetRandomDesc()
+    // Null for a collection without a bolt.
+    SThunderboltDesc* GetRandomDesc(RandomStream& dice) const
     {
-        VERIFY(palette.size() > 0);
-        return palette[Random.randI(palette.size())];
+        return palette.empty() ? nullptr : palette[dice.randI(int(palette.size()))];
     }
 
     void ed_show_params(); // ImGui editor
     void save(CInifile* config) const;
 };
 
-#define THUNDERBOLT_CACHE_SIZE 8
-//
+// The lightning of the weather: the authored bolts, colours, sounds and periods, and the storm that rolls discharges of
+// them (env/Lightning.h).
 class CEffect_Thunderbolt
 {
-    friend class xray::render::dxThunderboltRender;
-
-protected:
     xr_vector<SThunderboltCollection*> collections;
-    SThunderboltDesc* current;
-
-private:
-    Fmatrix current_xform;
-
     FactoryPtr<IThunderboltRender> m_pRender;
-    // ref_geom hGeom_model;
-    // states
-    enum EState
-    {
-        stIdle,
-        stWorking
-    };
-    EState state;
 
-    Fvector lightning_center;
-    float lightning_size;
-    float lightning_phase;
-    // The colour of this instant, and whether the bolt is hidden inside the cloud - sheet
-    // lightning, a glow with no channel to look at.
-    Fvector lightning_color{};
-    bool bolt_hidden{};
-    // The unit direction from the camera to the discharge.
-    Fvector bolt_dir{0.f, 1.f, 0.f};
-    // The channel inside the cloud: a bent line a few kilometres long, its heading, length
-    // and bend rolled per discharge - the glow is that shape, not a ball.
-    float channel_heading{};
-    float channel_length{3000.f};
-    float channel_bend{};
-    // The storm cell: strikes cluster around a heading that wanders from bolt to bolt, so
-    // they are neither all in one spot nor scattered like dice. Sheet lightning flickers:
-    // a few pulses at rolled times inside a longer life.
-    float storm_heading{};
-    bool storm_heading_set{};
-    int pulse_count{};
-    float pulse_t[5]{};
-    float pulse_w[5]{};
+    // The discharge that lasts, and the authored bolt it is lit, drawn and heard as; none between two.
+    SThunderboltDesc* m_bolt{};
+    env::Discharge m_discharge;
+    u32 m_number{}; // of the discharge, from the start of the program
+    float m_age{};
+    Fvector m_color{}; // the light of this instant
 
-    float life_time;
-    float current_time;
-    float next_lightning_time;
-    bool bEnabled;
+    // The storm draws from dice of its own, which the weather's clock seeds as it begins: the same storm comes again.
+    RandomStream m_dice;
+    float m_heading{}; // of its cell: the bolts strike about it, and it wanders from one to the next
+    float m_next{}; // when the next one comes
+    bool m_storm{};
 
     CInifile* m_thunderbolt_collections_config{};
     CInifile* m_thunderbolts_config{};
@@ -139,7 +104,6 @@ private:
     // params
     static constexpr float MAX_DIST_FACTOR = 0.95f;
     Fvector2 p_var_alt;
-    float p_var_long;
     float p_min_dist;
     float p_tilt;
     float p_second_prop;
@@ -149,16 +113,23 @@ private:
 
 private:
     static bool RayPick(const Fvector& s, const Fvector& d, float& range);
-    void Bolt(const CEnvDescriptorMixer& currentEnv);
+    void Strike(const CEnvDescriptorMixer& weather, env::Wind& wind);
 
 public:
     CEffect_Thunderbolt();
     ~CEffect_Thunderbolt();
 
-    void OnFrame(const CEnvDescriptorMixer& currentEnv);
-    // The discharge as the frame has it; its flash goes into the weather's colours, and its direction into the sun's place.
-    env::LightningFrame Light(env::WeatherFrame& weather) const;
+    // `clock` is the weather's, seconds of the day.
+    void OnFrame(const CEnvDescriptorMixer& weather, float clock, env::Wind& wind);
+    // What the discharge gives the frame: its light, and its shares of the weather's colours.
+    env::LightningFrame Light(const env::WeatherFrame& weather) const;
     void Render();
+
+    // For whoever draws the channel: null when there is none to look at.
+    const SThunderboltDesc* Bolt() const { return m_bolt && !m_discharge.hidden ? m_bolt : nullptr; }
+    const env::Discharge& Discharge() const { return m_discharge; }
+    float Share() const { return m_age / m_discharge.life; } // of its life
+    const Fvector& Color() const { return m_color; }
 
     SThunderboltCollection* AppendDef(const shared_str& sect);
 

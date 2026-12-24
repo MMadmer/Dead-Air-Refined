@@ -8,7 +8,7 @@
 #include "ai_obstacle.h"
 
 #include "Include/xrRender/Kinematics.h"
-#include "Include/xrRender/animation_blend.h"
+#include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/device.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -111,31 +111,31 @@ bool Moving::take_joint()
 
     m_bone = bone;
     m_from_rest.invert(rest);
-    m_mover.leaves.push_back({std::move(track), in_space_of_object(rest, box)});
+    m_mover.add(std::move(track), in_space_of_object(rest, box));
     return true;
 }
 
 bool Moving::take_animation()
 {
     CPhysicsShell& shell = *m_object.PPhysicsShell();
-    CBlend* blend = shell.PPhysicsShellAnimator() ? m_object.anim_blend() : nullptr;
+    const BlendRef blend = shell.PPhysicsShellAnimator() ? m_object.anim_blend() : BlendRef{};
     if (!blend || !(blend->timeTotal > 0.f))
         return false;
 
     IKinematics& kinematics = *shell.PKinematics();
+    IKinematicsAnimated& motions = *kinematics.dcast_PKinematicsAnimated();
     const u32 count = clampr(iCeil(blend->timeTotal * 8.f), 8, 128) + 1;
-    const float now = blend->timeCurrent;
     xr_vector<u16> bones;
     for (u16 i = 0; i < shell.get_ElementsNumber(); ++i)
         bones.push_back(shell.get_ElementByStoreOrder(i)->m_SelfID);
-    xr_vector<Fmatrix> poses(bones.size() * count);
+    xr_vector<Fmatrix> poses(bones.size() * count), places(kinematics.LL_BoneCount());
     for (u32 key = 0; key < count; ++key)
     {
-        blend->timeCurrent = blend->timeTotal * float(key) / float(count - 1);
+        motions.LL_MotionPose(
+            blend->motionID, blend->timeTotal * float(key) / float(count - 1), places, blend->bone_or_part);
         for (size_t i = 0; i < bones.size(); ++i)
-            poses[i * count + key] = pose_of_animation(kinematics, bones[i]);
+            poses[i * count + key] = places[bones[i]];
     }
-    blend->timeCurrent = now;
 
     for (size_t i = 0; i < bones.size(); ++i)
     {
@@ -156,7 +156,7 @@ bool Moving::take_animation()
             added.place = place.c;
         }
         if (goes)
-            m_mover.leaves.push_back({std::move(track), in_space_of_object(rest, data.obb)});
+            m_mover.add(std::move(track), in_space_of_object(rest, data.obb));
     }
     return valid();
 }
@@ -228,19 +228,18 @@ void Moving::fall_apart()
 void Moving::observe_animation()
 {
     CPhysicsShell* shell = m_object.PPhysicsShell();
-    const CBlend* blend = m_object.anim_blend();
+    const BlendRef blend = m_object.anim_blend();
     if (!shell || !shell->PPhysicsShellAnimator() || !blend || !(blend->timeTotal > 0.f))
     {
         fall_apart();
         return;
     }
     m_mover.cycle = !blend->stop_at_end && !blend->stop_at_end_callback;
-    const float rate = blend->speed / blend->timeTotal;
-    m_mover.phase = clampr(blend->timeCurrent / blend->timeTotal, 0.f, 1.f);
-    const bool stands_at_end = !m_mover.cycle && (rate > 0.f ? m_mover.phase >= 1.f : m_mover.phase <= 0.f);
-    m_mover.rate = blend->playing && !stands_at_end ? rate : 0.f;
-    if (!fis_zero(rate))
-        m_travel = 1.f / _abs(rate);
+    // The object plays it on in its own update, and one that is far from everybody has none.
+    const bool updated = m_object.GetUpdateFrame() + 1 >= Device.dwFrame;
+    m_mover.lead(blend->timeCurrent, blend->timeTotal, blend->speed, blend->playing && updated);
+    if (!fis_zero(blend->speed))
+        m_travel = blend->timeTotal / _abs(blend->speed);
 }
 
 void Moving::observe()
@@ -290,7 +289,10 @@ std::optional<float> meets(const Fvector& from, const Fvector& to, float start, 
     return result;
 }
 
-bool any_moves() { return !moving.empty(); }
+bool any_near(const Fvector& place, float distance)
+{
+    return std::ranges::any_of(moving, [&](const Mover* mover) { return mover->is_near(place, distance); });
+}
 
 void update()
 {

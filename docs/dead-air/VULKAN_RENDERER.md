@@ -123,7 +123,7 @@ renderers are removed. The documents of its features are in `render-features/`.
   by content in `r6/pipelines.journal` (the shaders' content hashes, the descriptions of the input layout,
   blend and raster states, the formats, and per pipeline the device's dynamic-state features: another set keys
   the same draws otherwise) and, as the level's shaders were created, the precache starts and ends, builds those
-  of this device's features whose shaders all exist on 1-6 below-normal threads through `PipelineCache::Graphics`:
+  of this device's features whose shaders all exist in up to 6 jobs of the background through `PipelineCache::Graphics`:
   the states are made again through the device and must hash to what the pipeline had, the libraries compile
   early, the fast link is ready and the optimizer links the optimized one. A driver that faults in that link (seen
   on AMD 26.11.2) costs the session its optimizations, not the game: the fast-linked pipelines stay, and the
@@ -210,8 +210,7 @@ renderers are removed. The documents of its features are in `render-features/`.
   read from the SPIR-V by the project's own reflection and stored in container v2 (`vulkan-native/SHADERS.md`).
 - **Defines.** `GRIZZLY_SPIRV` (every compile), `GRIZZLY_VULKAN` and `GRIZZLY_DXC` (every engine shader,
   `Deferred/da_dxc.cpp`). Where the device has them, engine shaders take the wave path (`GRIZZLY_WAVE_LANES`, the
-  subgroup size) and the 16-bit path (`GRIZZLY_MIN16`); `-dxc_plain` compiles them without either, into a cache
-  folder of its own, and `-dxc_debug` embeds debug information.
+  subgroup size); `-dxc_plain` compiles them without it, into a cache folder of its own, and `-dxc_debug` embeds debug information.
 - **What DXC's SPIR-V path does worse, and how the shaders avoid it** (measured on the pinned scene of
   section 10):
   - A byte address buffer's `Load4` / `Store4` becomes four 32-bit accesses. `da_raw_buffer.h` gives the
@@ -263,19 +262,23 @@ The render code around the upscale slot (sections 5.1-5.6) is the same for the t
   min 64, equal to the display when no upscaler is active. The renderer owns it: `CRenderDevice::SelectResolution`
   resets it to the display size only when the display size changes.
 - Render-size targets: G-buffer (`rt_Position`, `rt_Color`, `rt_Accumulator`, `rt_Generic_2`), scene depth
-  (`rt_MSAADepth`, split from `rt_Base_Depth` when the sizes differ), `rt_Generic_0/1`, `rt_Generic`, `rt_SSR`, AO
+  (`rt_Render_Depth`, split from `rt_Base_Depth` when the sizes differ), `rt_Generic_0/1`, `rt_Generic`, `rt_SSR`, AO
   targets, clouds (half render), sun shafts, SMAA/TAA targets, velocity, reactive, `rt_depth_copy`.
 - Display-size targets: `rt_Base` (back buffer), `rt_Base_Depth`, `rt_Upscaled` (RGBA16F, storage), the combine_2
-  output `rt_PostDisplay` when upscaling, `rt_ui` (PDA canvas), screenshots.
+  output `rt_PostDisplay` for the post-process pass when upscaling, `rt_ui` (PDA canvas), screenshots.
 
 ### 5.2 The upscale slot
 
 Frame order with an upscaler active (without one, the same order without the upscale): G-buffer → lights →
-combine_1 → SSR grab → puddles → forward (water, particles, glass, rain) → volumetric combine → MSAA resolve → bloom
+combine_1 → SSR grab → puddles → forward (water, particles, glass, rain) → volumetric combine → bloom
 build (render res) → distortion mask (render res) → sun shafts (render res) → **reactive mask + upscale (generic0 →
 rt_Upscaled)** → **depth upscale** (render depth → `rt_Base_Depth` by nearest sample, for lens flares, tracers, UI) →
-combine_2 at display size (reads `rt_Upscaled`; G-buffer, distortion mask and bloom by UV) → lens flares → `phase_pp`
-(reads `rt_PostDisplay`) → UI. Screen-space overlays (visor drops and water, lens dirt, grain, chromatic aberration,
+combine_2 at display size (reads `rt_Upscaled`; G-buffer, distortion mask and bloom by UV) → lens flares → UI.
+combine_2 draws into the back buffer itself; while a post-process effector has a value that changes a pixel
+(`u_need_PP`), it draws into `rt_PostDisplay` (without an upscaler `rt_Color`) and `phase_pp` takes the picture from
+there to the back buffer before the UI. A pass that rewrites the whole frame (sun shafts, FXAA, SMAA, TAA) draws into
+`rt_Generic` and the two targets exchange their images (`CRT::swap_surface`): nothing is copied back, and
+`$user$generic0` stays the scene's name. Screen-space overlays (visor drops and water, lens dirt, grain, chromatic aberration,
 dither, gamma) therefore never reach an upscaler's history. Binders: `pos_decompression_params2` = render size
 (G-buffer addressing, `Load(int3(tc*xy))`), `screen_res` = the bound target; post shaders that address the G-buffer
 by pixel position convert through `tc * pos_decompression_params2.xy`.
@@ -405,7 +408,7 @@ with `r__gpu_log` 0 only `frame` and the passes ahead of the anatomy are timed. 
 | --- | --- |
 | `-vkdebug` | validation layer (Vulkan SDK), debug names, ffx-api debug checking |
 | `-vksync` | synchronization validation as well |
-| `-vkstats` | the layer's work counters per frame and per engine scope, target creation flags, and the GPU's working time against its idle time between submissions (timestamps at the start and the end of every submission) |
+| `-vkstats` | the layer's work counters per frame and per engine scope (`PIX_EVENT`, `CGpuTimerScope`), target creation flags, and the GPU's working time against its idle time between submissions (timestamps at the start and the end of every submission) |
 | `-vklabels` | debug labels for capture tools |
 | `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_rt`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
 | `-dxc_plain`, `-dxc_debug` | engine shaders without the wave and 16-bit paths; with debug information (section 3) |
@@ -564,9 +567,15 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
   because the card still has a frame to work on. Under 1.5 ms the wait goes back to the drawing. With `r__gpu_log N`
   the log says `* [pace] cpu= tail= gpu= frame= ms late=`: the main thread's work, the recording thread's rest
   (`gvk::FrameTail`), the card's work, and whether the wait is at the start.
-- **Async compute.** The engine's own compute passes (GTAO, the water ripple solver) run on the graphics queue at their
-  places in the frame; nothing of the engine's is submitted to the compute queue, which AMD FSR frame generation uses
-  (`render-features/async.md`). The Video options have no Async Compute row and no console command chooses a path.
+- **Async compute.** Every pass of the engine's own is recorded for the graphics queue at its place in the frame; the
+  compute queue (`gvk::Queue::Compute`) is AMD FSR frame generation's alone. The DirectX 12 renderer of 1.5.0 ran GTAO
+  and the ripple solver as jobs of a second queue: they did overlap the shadows and the G-buffer, and every variant
+  lost frame rate on a laptop card held by its power limit (`vulkan-native/PERF_DESIGN.md`, section 8). There is no
+  option row and no console command for it; `r__async_verify` is taken from old configurations and changes nothing.
+- **The cloud march's early-out.** `da_clouds_march.ps` runs after the G-buffer and reads its depth
+  (`$user$depth_copy`): a half-size texel whose whole footprint, with a border of one pixel, lies in front of the far
+  plane is not marched and holds the alpha -1, which the history and the composite leave out (`da_clouds_hist.h`).
+  Under an odd render size a texel covers no whole block of pixels and every texel is marched.
 
 ## 10. Measured (16.10.2026, RTX 3070 Laptop, 2560x1440 Extreme, DLSS Balanced)
 
@@ -627,8 +636,7 @@ stock picture did not have: what a material is fits the G-buffer as it was.
   told from every other material whatever its code (`lod.ps` and the sky store code 0 as well) - and never an
   infinity. A set's fractional
   metalness (a blend) is dithered into the bit by interleaved gradient noise over the frames and resolved by the
-  temporal antialiasing; without a temporal filter the bit is cut at one half. The other layout (`r3_gbuffer_opt off`) has no bit to spare: a set is lit there as a stock
-  material of its gloss.
+  temporal antialiasing; without a temporal filter the bit is cut at one half.
 - **A material set reflects by the metallic workflow.** Its dielectric reflects at f0 0.04, its metal at its linear
   base colour and with no diffuse - the workflow of the engines that use it (Unreal's `ComputeF0`: lerp(dielectric,
   base colour, metalness)). Its diffuse is slice 0's of the light model's table: code 3 is that slice's middle
@@ -649,7 +657,7 @@ stock picture did not have: what a material is fits the G-buffer as it was.
   coverage): the base colour is the surface's texture, its normal and surface maps are the same name with `_n`
   and `_rma` (TEXTURE_MAPS.md). The set's ambient occlusion darkens what the sky lights.
 - **What lights nothing is not filtered.** The sun's accumulation (`accum_sun_near.ps`, `accum_sun_far.ps` and the
-  `accum_sun_all*.ps` built on them) asks before the shadow filter whether the light is zero - the cloud's mask, the
+  `accum_sun_all_*.ps` built on them) asks before the shadow filter whether the light is zero - the cloud's mask, the
   traced sun shadow, the
   cascade seam's share (`da_sun_share`), a surface turned from the sun that is neither foliage nor snow - and returns
   0 there; the lamps' volumes do the same (LIGHT_VOLUMES.md). `DA_PBR_PIXEL` runs after those tests.
@@ -898,7 +906,7 @@ The main view, the sun's cascades, the rain's map and every lamp's face walk the
   function on both sides. `s_position.z` stays written for a mod's own shaders.
 - **`s_depth_copy`**, the depth buffer as the G-buffer left it, is bound by the recorder (`CBlender_Compile::SetMapping`)
   to every pass whose shader reads it: a blender or a `.s` script names nothing. `da_depth_project` inverts the scene's
-  projection for it. Under MSAA there is no copy and every function returns the stored depth.
+  projection for it.
 
 ## 20. Marks
 

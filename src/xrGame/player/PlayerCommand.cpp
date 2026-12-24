@@ -6,6 +6,8 @@
 
 #include "actor_defs.h"
 
+using namespace ACTOR_DEFS;
+
 namespace
 {
 struct BodyKey

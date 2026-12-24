@@ -7,7 +7,7 @@
 #include "xrEngine/Render.h"
 #include "xrServer_Objects_Abstract.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "specific_character.h"
+#include "character_definitions.h"
 
 namespace
 {
@@ -93,11 +93,7 @@ SpawnQueue::Asked Spawner::Ask(CSE_Abstract& entity, const float need)
     shared_str voice;
     if (const CSE_ALifeTraderAbstract* const person = smart_cast<const CSE_ALifeTraderAbstract*>(&entity);
         person && person->m_SpecificCharacter.size())
-    {
-        CSpecificCharacter character;
-        character.Load(person->m_SpecificCharacter);
-        voice = character.sound_voice_prefix();
-    }
+        voice = character_of(person->m_SpecificCharacter).voice;
     const auto [sounds, first] = m_sounds.try_emplace(u64(entity.s_name._get()) ^ (u64(voice._get()) << 1));
     if (first)
     {

@@ -17,6 +17,7 @@
 #include "SkeletonAnimated.h"
 #include "da_fire.h"
 
+#include "xrAssets/Lane.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Hitches.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -116,6 +117,12 @@ size_t instance_bytes(const ModelBase& base)
     CKinematics* const skeleton = PCKinematics(base.visual);
     return skeleton ? skeleton->mem_usage(true) + skeleton->LL_BoneCount() * (sizeof(CBoneInstance) + sizeof(Fmatrix)) : 0;
 }
+
+// The skins of the models that went, which are shared by their content.
+class SkinsGo final : public Assets::Work
+{
+    void load() override { g_pSharedMemoryContainer->clean(); }
+};
 } // namespace
 
 void ModelTraits::destroy(ModelBase* base)
@@ -404,7 +411,8 @@ void CModelPool::OnLevelLoad()
 void CModelPool::make_room(u32 keep_ms)
 {
     const u32 now = Device.dwTimeContinual;
-    m_bases.sweep(now, MODEL_ROOM, keep_ms);
+    if (m_bases.sweep(now, MODEL_ROOM, keep_ms))
+        Assets::lane().add(std::make_unique<SkinsGo>(), {Assets::Priority::Prefetch});
     motion_sets::sweep(now, MOTION_ROOM, keep_ms);
     m_room_made_ms = now;
 

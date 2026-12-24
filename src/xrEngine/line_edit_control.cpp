@@ -18,7 +18,6 @@
 
 #include <SDL3/SDL.h>
 
-
 float g_console_sensitive = 0.15f;
 
 namespace text_editor

@@ -15,6 +15,7 @@ namespace xray::frame
 namespace
 {
 thread_local std::optional<u32> current_group;
+thread_local bool runs_alone{};
 }
 
 std::optional<u32> WorkQueue::CurrentGroup() { return current_group; }
@@ -37,8 +38,21 @@ bool WorkQueue::holds(const Work& work) const
     return std::any_of(m_waiting.begin(), m_waiting.end(), [&](const Work& other) { return other.same(work); });
 }
 
-void WorkQueue::run()
+void WorkQueue::ForEachPart(
+    const size_t count, const void* const context, void (*const run)(const void* context, size_t index))
 {
+    if (count < 2 || runs_alone)
+    {
+        for (size_t index = 0; index < count; ++index)
+            run(context, index);
+    }
+    else
+        TaskScheduler->ForEachIndex("work queue", count, [=](const size_t index) { run(context, index); });
+}
+
+void WorkQueue::run(const bool alone)
+{
+    const bool outer = std::exchange(runs_alone, alone);
     {
         std::lock_guard lock(m_lock);
         m_running.swap(m_waiting);
@@ -51,6 +65,7 @@ void WorkQueue::run()
             work.run(work.object);
     }
     m_running.clear();
+    runs_alone = outer;
 }
 
 void WorkQueue::run_groups()
@@ -75,9 +90,8 @@ void WorkQueue::run_groups()
     std::sort(m_groups.begin(), m_groups.end(),
         [this](const Group& a, const Group& b) { return m_places[a.first] < m_places[b.first]; });
 
-    TaskScheduler->ForEachIndex(m_groups.size(), [this](const size_t index)
+    ForEachPart(m_groups.size(), [this](const size_t index)
     {
-        // a thread that waits inside of a group may be given another one meanwhile
         const auto outer = std::exchange(current_group, u32(index));
         for (u32 i = m_groups[index].first; i < m_groups[index].last; ++i)
         {

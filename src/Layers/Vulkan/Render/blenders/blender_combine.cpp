@@ -63,11 +63,10 @@ void CBlender_sunshafts::Compile(CBlender_Compile& C)
 namespace
 {
 // What the final pass over the frame in image reads: one set with and without the edge filter and the distortion mask
-// (elements 1-4 of both classes).
+// (elements 1-4).
 void end_display_pass(CBlender_Compile& C, pcstr image, pcstr distort)
 {
     C.r_dx11Texture("s_position", r2_RT_P);
-    C.r_dx11Texture("s_normal", r2_RT_N);
     C.r_dx11Texture("s_image", image);
     C.r_dx11Texture("s_bloom", r2_RT_bloom1);
     C.r_dx11Texture("s_da_bloom", "$user$da_bloom0");
@@ -113,7 +112,6 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_StencilRef(0x01);
 
         C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Texture("s_diffuse", r2_RT_albedo);
         C.r_dx11Texture("s_accumulator", r2_RT_accum);
         C.r_dx11Texture("s_depth", r2_RT_depth);
@@ -124,7 +122,6 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_dx11Texture("sky_s0", r2_T_sky0);
         C.r_dx11Texture("sky_s1", r2_T_sky1);
         C.r_dx11Texture("s_occ", r2_RT_ssao_temp);
-        C.r_dx11Texture("s_half_depth", r2_RT_half_depth);
         C.r_dx11Texture("s_rt_gloss", r2_RT_rt_gloss);
         C.r_dx11Texture("s_rt_gi", r2_RT_rt_gi);
         C.r_dx11Texture("s_ssr", da_ssr_rt);
@@ -152,71 +149,6 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_Pass("stub_notransform_aa_AA", "combine_2_NAA_D", FALSE, FALSE, FALSE);
         end_display_pass(C, m_image, r2_RT_generic1);
         break;
-    case 5: // post-processing
-        break;
     }
-}
-
-void CBlender_combine_msaa::Compile(CBlender_Compile& C)
-{
-    IBlender::Compile(C);
-
-    if (Name)
-        RImplementation.m_MSAASample = atoi(Definition);
-    else
-        RImplementation.m_MSAASample = -1;
-
-    switch (C.iElement)
-    {
-    case 0: // combine
-        C.r_Pass("combine_1", "combine_1_msaa", FALSE, FALSE, FALSE, TRUE, gvk::LEGACY_BLEND_INVSRCALPHA,
-            gvk::LEGACY_BLEND_SRCALPHA); //. MRT-blend?
-        C.r_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0xff, 0x00); // stencil should be >= 1
-        C.r_StencilRef(0x01);
-
-        C.r_dx11Texture("s_position", r2_RT_P);
-        C.r_dx11Texture("s_normal", r2_RT_N);
-        C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-        C.r_dx11Texture("s_accumulator", r2_RT_accum);
-        C.r_dx11Texture("s_depth", r2_RT_depth);
-        C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
-        C.r_dx11Texture("s_material", r2_material);
-        C.r_dx11Texture("s_occ", r2_RT_ssao_temp);
-        C.r_dx11Texture("s_half_depth", r2_RT_half_depth);
-        C.r_dx11Texture("s_rt_gloss", r2_RT_rt_gloss);
-        C.r_dx11Texture("s_rt_gi", r2_RT_rt_gi);
-        C.r_dx11Texture("s_ssr", da_ssr_rt);
-        C.r_dx11Texture("env_s0", r2_T_envs0);
-        C.r_dx11Texture("env_s1", r2_T_envs1);
-        C.r_dx11Texture("sky_s0", r2_T_sky0);
-        C.r_dx11Texture("sky_s1", r2_T_sky1);
-
-        jitter(C);
-
-        C.r_dx11Sampler("smp_nofilter");
-        C.r_dx11Sampler("smp_material");
-        C.r_dx11Sampler("smp_rtlinear");
-        C.r_End();
-        break;
-    case 1: // edge filter
-        C.r_Pass("stub_notransform_aa_AA", "combine_2_AA", FALSE, FALSE, FALSE);
-        end_display_pass(C, r2_RT_generic0, r2_RT_generic1_r);
-        break;
-    case 2:
-        C.r_Pass("stub_notransform_aa_AA", "combine_2_NAA", FALSE, FALSE, TRUE);
-        end_display_pass(C, r2_RT_generic0, r2_RT_generic1_r);
-        break;
-    case 3: // edge filter, distortion
-        C.r_Pass("stub_notransform_aa_AA", "combine_2_AA_D", FALSE, FALSE, FALSE);
-        end_display_pass(C, r2_RT_generic0, r2_RT_generic1_r);
-        break;
-    case 4: // distortion
-        C.r_Pass("stub_notransform_aa_AA", "combine_2_NAA_D", FALSE, FALSE, TRUE);
-        end_display_pass(C, r2_RT_generic0, r2_RT_generic1_r);
-        break;
-    case 5: // post-processing
-        break;
-    }
-    RImplementation.m_MSAASample = -1;
 }
 } // namespace xray::render

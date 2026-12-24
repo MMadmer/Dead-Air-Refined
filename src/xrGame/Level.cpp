@@ -10,6 +10,7 @@
 #include "ParticlesObject.h"
 #include "Level.h"
 #include "voxel_terrain_game.h"
+#include "level_air.h"
 #include "script_game_object.h"
 #include "da_shells.h"
 #include "debris.h"
@@ -28,7 +29,6 @@
 #include "Level_Bullet_Manager.h"
 #include "xrScriptEngine/script_process.hpp"
 #include "xrScriptEngine/script_engine.hpp"
-#include "InfoPortion.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "date_time.h"
 #include "space_restriction_manager.h"
@@ -40,10 +40,11 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "mt_config.h"
 #include "map_manager.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 #include "level_sounds.h"
 #include "Car.h"
-#include "trade_parameters.h"
+#include "trade_terms.h"
+#include "relation_registry.h"
 #include "MainMenu.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "Actor.h"
@@ -97,6 +98,7 @@ CLevel::~CLevel()
     AiTrace::on_level_unload();
     da_ai_level_unload();
     VoxelGame::OnLevelUnload();
+    LevelAir::unload();
     GamepadFeel::Rest();
     xr_delete(g_player_hud);
     xr_delete(pHUD);
@@ -146,7 +148,8 @@ CLevel::~CLevel()
     // because they should be new for each saved/loaded game
     // and I didn't find better place to put this code in
     // XXX nitrocaster: find better place for this clean()
-    CTradeParameters::clean();
+    forget_everybodys_trade();
+    RELATION_REGISTRY::ForgetLevel();
     if (g_tutorial && g_tutorial->m_pStoredInputReceiver == this)
         g_tutorial->m_pStoredInputReceiver = nullptr;
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)
@@ -251,6 +254,8 @@ void CLevel::OnViewed()
     inherited::OnViewed();
     {
         const Prof::Zone zone("level scripts");
+        if (Server && !Device.Paused())
+            Server->Update();
         GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
     }
     {
@@ -275,13 +280,6 @@ void CLevel::OnViewed()
     else
         m_level_sound_manager->Update();
 
-    // The Lua GC's pacing runs here, on the main thread, whatever mt_script_gc says. On the
-    // parallel sequence its step ran on a worker while the main thread rendered, and every
-    // finalizer it fired - ini_file, sound_object, particles_object, script UI windows -
-    // destroyed a C++ object from that worker; a report (1.3.5, "viewing the inventory")
-    // died in exactly such a finalizer, ~CInifile over already-dead items. The flag stays
-    // accepted so user.ltx parses.
-    script_gc();
     if (m_ModuleDress)
         m_ModuleDress->Update();
     CrashReporter::SamplePerformance(Device.GetStats().fFPS,
@@ -315,7 +313,7 @@ void CLevel::script_gc()
         ps_lua_gc_method = 1;
 
     case 1:
-        GEnv.ScriptEngine->pace_garbage_collector();
+        Device.spare_time.use(GEnv.ScriptEngine->pace_garbage_collector(Device.spare_time.microseconds()));
         break;
     }
 

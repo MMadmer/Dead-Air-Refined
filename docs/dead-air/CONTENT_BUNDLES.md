@@ -96,7 +96,7 @@ folder an ini file's `#include` is read from (`EFS_Utils::ExtractFilePath`), the
 folder - is split by `xr_split_folder` (`FileSystem.h`), not by `_splitpath`, which gives a folder
 over 256 characters back empty; the protected mode resolves its paths with `_fullpath`, not
 `GetFullPathNameA`, which stops at `MAX_PATH` even in a long-path aware program. Proven to the
-limit (`TEST_MATRIX.md`): a root of 330 characters with a space in its path, the config named
+limit (`TEST_RECORD.md`): a root of 330 characters with a space in its path, the config named
 quoted, every folder indexed in it over 256 characters, its longest path 519. Where a path of the
 file system becomes a wide name, the buffer is a `string_path` too: the console's cloud map and tree dumps name their files by their whole paths - a path
 that does not convert is a failed dump with its log line, never a file saved under another name.
@@ -476,8 +476,8 @@ predecessor, so a reverted update costs nothing to put back.
 
 - Anything the manifest still declares by hash, or that the current plan is about to use, is
   off limits at any age: deleting it would turn a free move into a fresh download.
-- `.part` files older than 14 days are deleted; younger ones are kept (they are resume state)
-  but their bytes still count towards the cap.
+- `.part` files, and the `.data` and `.ranges` of a pack or a chunk map, older than 14 days are
+  deleted; younger ones are kept (they are resume state) but their bytes still count towards the cap.
 - Files whose name is not 64 hex are ignored — `README.txt` and the fetch progress/result
   files are not the collector's to reclaim.
 - Over the cap, eviction is oldest-write-first. One unreadable entry is skipped rather than
@@ -556,6 +556,10 @@ prefix of the target however it was produced), the length check, the hash check,
 local file that changed under the plan, a packed chunk that does not come out, or a server that
 answers a ranged request with `200`, hands the rest of the bundle to the streaming path from where
 the rebuild stopped. A rebuilt bundle whose hash does not match is retried once, streamed whole.
+
+What is read of a pack before the rebuild - its index and the chunk table - and the chunk map lie
+in the cache as `<sha256>.pack.*` and `<sha256>.chunks.*` (`RangeStore`, as in `AUTO_UPDATE.md`)
+until the bundle is there, so an estimate, the fetch after it and a resume ask for them once.
 
 Neither the pack nor the map is trusted. They only say where to look: a wrong or hostile one costs
 a wasted download, never a file that gets installed, because what is installed is what matched the
@@ -677,7 +681,7 @@ Console commands: `dar_content_verify` (forced full re-hash, ignoring the state 
 `dar_content_repair` (fetch and install what is missing), `dar_content_state` (dump the current
 picture to the log). Read-only or repair-only; nothing that can skip content.
 
-Diagnostics: `capture_content_snapshot` (`src/xrCore/Debug/CrashReport.cpp`) adds `content_id`,
+Diagnostics: `capture_content_snapshot` (`src/xrCore/Platform/Windows/CrashReport.cpp`) adds `content_id`,
 `content_manifest`, `content_incomplete` and `skipped_bundles` to `report.json`. The id is read
 by a line scan rather than the full parser because the process is already dying, and every
 bundle name goes through the existing `Sanitizer`. See
@@ -894,7 +898,7 @@ ships to nobody.
 tools\package\dead_air_x64_content_bundles.ps1 -SourceRoot <tree> -BundleCache <cache> `
     -OutputManifest <manifest> -PortVersion 1.4.1 -ReleaseTag content-1.4.1
 tools\package\deploy_dead_air_x64_content.ps1 -Manifest <manifest> -BundleCache <cache> `
-    -GameDir "D:\Games\Dead Air"
+    -GameDir (tools\place.ps1 game)
 ```
 
 The one rule it does not relax is the one that matters: nothing enters `database\` that has not
@@ -955,8 +959,8 @@ answer to a ranged request, a tampered cache file, commit, latch, and the rebuil
 maps with their fallbacks);
 `tools/qa/Test-ContentGate.ps1` boots the real engine on
 the QA rig for the gate cases — missing, truncated, corrupt index, flipped byte, stale and
-unrecognised leftovers, no manifest, leftover latch. `docs/dead-air/TEST_MATRIX.md` carries the
-release gates.
+unrecognised leftovers, no manifest, leftover latch. `docs/dead-air/TEST_MATRIX.md` lists them
+with their last passes.
 
 ## Invariants
 

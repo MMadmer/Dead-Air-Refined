@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 
 using TTime = u32;
 
@@ -10,7 +10,6 @@ using TTime = u32;
 #define COLOR_GREEN COLOR(0, 255, 0)
 #define COLOR_BLUE COLOR(0, 0, 255)
 
-class CBlend;
 
 // специальные параметры анимаций (animation spec params)
 #define ASP_MOVE_BKWD (1 << 0)
@@ -386,7 +385,6 @@ private:
 
 public:
     shared_str name;
-    CBlend* blend;
 
     struct
     {
@@ -419,12 +417,6 @@ public:
 };
 
 //////////////////////////////////////////////////////////////////////////
-
-struct t_fx_index
-{
-    s8 front;
-    s8 back;
-};
 
 using SEQ_VECTOR = xr_vector<EMotionAnim>;
 using VELOCITY_CHAIN_VEC = xr_vector<SEQ_VECTOR>;

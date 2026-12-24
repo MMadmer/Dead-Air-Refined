@@ -67,7 +67,7 @@ void CStalkerAnimationManager::reload()
 {
     m_visual = object().Visual();
 
-    m_crouch_state_config = object().SpecificCharacter().crouch_type();
+    m_crouch_state_config = object().Character().crouch_type;
     VERIFY((m_crouch_state_config == 0) || (m_crouch_state_config == 1) || (m_crouch_state_config == -1));
     m_crouch_state = m_crouch_state_config;
 

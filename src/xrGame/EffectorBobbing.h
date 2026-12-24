@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CameraEffector.h"
-#include "xrEngine/CameraManager.h"
+#include "xrEngine/camera/CameraRig.h"
 
 class CEffectorBobbing : public CEffectorCam
 {
@@ -33,7 +33,7 @@ class CEffectorBobbing : public CEffectorCam
 public:
     CEffectorBobbing();
     ~CEffectorBobbing() override;
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
     void SetState(u32 st, bool limping, bool ZoomMode);
 
     // The step the camera is in: a stride is 2 PI, a foot lands at 0 and at PI; the amplitude is 0 at a standstill.

@@ -2,8 +2,12 @@
 
 #include "GameObject.h"
 #include "ParticlesPlayer.h"
+#include "save_components.h"
+#include "xrCore/Animation/BoneSet.h"
 #include "xrEngine/IObjectPhysicsCollision.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
+
+#include <optional>
 
 class CPHDestroyable;
 class CPHCollisionDamageReceiver;
@@ -21,6 +25,26 @@ class CPhysicsShellHolder : public CGameObject,
 
 {
     bool b_sheduled;
+
+    // Which bones past the first word of the set are shown: the base game's record of an object has no place for them, and
+    // an object whose skeleton is that long keeps them beside it.
+    class LongSkeleton final : public SaveComponents::State
+    {
+        const CPhysicsShellHolder& m_holder;
+
+    public:
+        BoneSet saved;
+        bool known{};
+
+        explicit LongSkeleton(const CPhysicsShellHolder& holder) : m_holder(holder) {}
+        void save_state(SaveComponents::Writer& record) const override;
+        void load_state(SaveComponents::Reader& record, u16 version) override;
+    };
+    xr_unique_ptr<LongSkeleton> m_long_skeleton;
+
+    void attach_long_skeleton();
+
+    std::optional<Fvector> m_launch_velocity;
 
 public:
     void SheduleRegister()
@@ -45,7 +69,9 @@ public:
     CPhysicsShellHolder();
     virtual ~CPhysicsShellHolder();
 
-    virtual bool ActivationSpeedOverriden(Fvector& dest, bool clear_override) { return false; }
+    // The velocity the body sets off with when it is made next, in place of the one along the object's front.
+    void LaunchWith(const Fvector& velocity) { m_launch_velocity = velocity; }
+    bool HasLaunchVelocity() const { return m_launch_velocity.has_value(); }
     IC CPhysicsShell*& PPhysicsShell() { return m_pPhysicsShell; }
     IC CPhysicsShellHolder* PhysicsShellHolder() { return this; }
     virtual const IObjectPhysicsCollision* physics_collision();
@@ -72,6 +98,8 @@ public:
     virtual void PHSetMaterial(u16 m);
     void PHSaveState(NET_Packet& P);
     void PHLoadState(IReader& P);
+    // The bones the object shows, from the base game's record of it and what is kept beside that.
+    void LoadBonesVisible(IKinematics& model, u64 saved);
     virtual f32 GetMass();
     virtual void PHHit(SHit& H);
     virtual void Hit(SHit* pHDS);
@@ -130,11 +158,8 @@ private: // IPhysicsShellHolder
     virtual IPHCapture* PHCapture();
     virtual bool IsInventoryItem();
     virtual bool IsActor();
-    virtual bool IsStalker();
     virtual bool IsCollideWithBullets(); //--#SM+#--
-    virtual bool IsCollideWithActorCamera(); //--#SM+#--
     virtual void HideAllWeapons(bool v); //(SetWeaponHideState(INV_STATE_BLOCK_ALL,true))
-    virtual void MovementCollisionEnable(bool enable);
     virtual CPHSoundPlayer* ObjectPhSoundPlayer() { return ph_sound_player(); }
     virtual ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver();
     virtual void BonceDamagerCallback(float& damage_factor);

@@ -34,7 +34,6 @@
 #include "xrEngine/da_season.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
 #include "Layers/Vulkan/Image/gvk_image.h"
@@ -140,7 +139,7 @@ template <size_t N>
 bool files_present(const pcstr (&files)[N])
 {
     for (pcstr f : files)
-        if (!da_async_shader_exists(f))
+        if (!shader_file_exists(f))
             return false;
     return true;
 }
@@ -382,10 +381,10 @@ bool gpu()
                 indices.push_back(u16(e * 4 + i));
         static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
         g_sh.vb.Create(256 * sizeof(float));
-        ZeroMemory(g_sh.vb.Map(), 256 * sizeof(float));
+        memset(g_sh.vb.Map(), 0, 256 * sizeof(float));
         g_sh.vb.Unmap(true);
         g_sh.ib.Create(indices.size() * sizeof(u16));
-        CopyMemory(g_sh.ib.Map(), indices.data(), indices.size() * sizeof(u16));
+        memcpy(g_sh.ib.Map(), indices.data(), indices.size() * sizeof(u16));
         g_sh.ib.Unmap(true);
         g_sh.geom.create(decl, g_sh.vb, g_sh.ib);
         ok = bool(g_sh.geom);
@@ -879,7 +878,7 @@ bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vec
     // hemisphere light's per-placement part goes through the facets' vertex light).
     u32 rec[kInstRec / 4]{};
     const float rows[12] = {1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f};
-    CopyMemory(rec, rows, sizeof(rows));
+    memcpy(rec, rows, sizeof(rows));
     const u32 flags = (tb.dead ? kInstDead : 0u) | (tb.bush ? 0u : kInstTree) | (tb.red ? kInstRed : 0u);
     // (A young tree's spring lead is 0.6 .. 1 of its youth's share, da_trees.cpp build: their mean.)
     rec[12] = (tb.species & 0xFFu) | (flags << 8) | (u8f(tb.youth * 0.8f) << 24);

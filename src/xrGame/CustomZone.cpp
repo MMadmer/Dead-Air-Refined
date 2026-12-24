@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "CustomZone.h"
+#include "carried_sounds.h"
 #include "Hit.h"
 #include "PHDestroyable.h"
 #include "Actor.h"
@@ -357,6 +358,10 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     m_fMaxPower = pSettings->read_if_exists<float>(cNameSect(), "max_start_power", Z->m_maxPower);
     m_fAttenuation = pSettings->r_float(cNameSect(), "attenuation");
     m_owner_id = Z->m_owner_id;
+    if (m_owner_id < ObjectTable::no_id)
+        g_objects.watch(u16(m_owner_id), m_owner, MakeDelegate<&CCustomZone::OwnerGone>(this));
+    else
+        m_owner.clear();
     if (m_owner_id != u32(-1))
         m_ttl = Device.dwTimeGlobal + 40000; // 40 sec
     else
@@ -376,9 +381,12 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
 
         if (m_useExtraLight)
         {
-            m_idle_light.create_ambient(.35f).set_shadow(m_zone_flags.test(eIdleLightShadow));
+            m_idle_light.create_ambient(.35f, 3.f).set_shadow(m_zone_flags.test(eIdleLightShadow));
             m_idle_light.set_bounce(.7f);
         }
+        if (m_pIdleLAnim)
+            m_idle_light.set_color(m_pIdleLAnim, 1.f);
+        m_idle_light.follow(*this, false);
 
         if (m_zone_flags.test(eIdleLightVolumetric))
         {
@@ -723,9 +731,18 @@ float CCustomZone::Power(float dist, float nearest_shape_radius)
     return m_fMaxPower * RelativePower(dist, nearest_shape_radius);
 }
 
+void CCustomZone::PlayHere(ref_sound& sound, u32 flags)
+{
+    sound.play_at_pos(nullptr, Position(), flags);
+    if (Wanders())
+        carry_sound(sound, *this);
+}
+
 void CCustomZone::PlayIdleParticles(bool bIdleLight)
 {
-    m_idle_sound.play_at_pos(nullptr, Position(), true);
+    PlayHere(m_idle_sound, sm_Looped);
+    // A small zone hums whole, a wide field in its middle.
+    m_idle_sound.set_size(std::min(Radius() * .5f, 5.f));
 
     if (m_sIdleParticles.c_str())
     {
@@ -760,46 +777,38 @@ void CCustomZone::StartIdleLight()
 {
     if (m_idle_light.burns())
         return;
-    m_idle_light.set(true);
     SetIdleLight(1.f, 0.f);
+    m_idle_light.set(true);
 }
 
 void CCustomZone::StopIdleLight() { m_idle_light.set(false); }
 
 void CCustomZone::UpdateIdleLight()
 {
-    SetIdleLight(1.f, m_fIdleLightRangeDelta);
+    if (m_idle_light.burns())
+        SetIdleLight(1.f, m_fIdleLightRangeDelta);
 }
 
 void CCustomZone::SetIdleLight(float k, float range_delta)
 {
-    if (!m_idle_light.burns())
+    if (!m_idle_light.main.render)
         return;
 
-    Fcolor fclr(1.f, 1.f, 1.f, 1.f);
-    if (m_pIdleLAnim)
-        fclr = m_pIdleLAnim->Calculate(Device.fTimeGlobal);
-    fclr.a = 1.f;
-    fclr.mul_rgb(k);
-
-    Fvector pos = Position();
-    pos.y += m_fIdleLightHeight;
+    Fcolor tint(k, k, k, 1.f);
+    Fvector offset{0.f, m_fIdleLightHeight, 0.f};
     float range;
     if (m_zone_flags.test(eIdleLightFlicker))
     {
         const FireLightState fire = FireLight(Device.fTimeGlobal, ID(), m_fIdleLightFireSize);
-        FireLightTint(fclr, fire);
+        FireLightTint(tint, fire);
         range = m_fIdleLightRange * fire.reach;
-        pos.add(fire.offset);
+        offset.add(fire.offset);
     }
     else
         range = m_fIdleLightRange + range_delta * ::Random.randF(-1.f, 1.f);
-    range *= k;
-    m_idle_light.main.render->set_range(range);
-    if (m_idle_light.ambient.render)
-        m_idle_light.ambient.render->set_range(range * 3.f);
-    m_idle_light.set_color(fclr);
-    m_idle_light.place(Fmatrix().translate(pos));
+    m_idle_light.set_range(range * k);
+    m_idle_light.set_tint(tint);
+    m_idle_light.set_offset(offset);
 }
 
 void CCustomZone::PlayBlowoutParticles()
@@ -1118,7 +1127,7 @@ void CCustomZone::UpdateBlowout()
         StartBlowoutLight();
 
     if (m_dwBlowoutSoundTime >= (u32)m_iPreviousStateTime && m_dwBlowoutSoundTime < (u32)m_iStateTime)
-        m_blowout_sound.play_at_pos(nullptr, Position());
+        PlayHere(m_blowout_sound);
 
     if (m_zone_flags.test(eBlowoutWind) && m_dwBlowoutWindTimeStart >= (u32)m_iPreviousStateTime &&
         m_dwBlowoutWindTimeStart < (u32)m_iStateTime)
@@ -1172,9 +1181,6 @@ void CCustomZone::OnMove()
 
         if (m_pLight && m_pLight->get_active())
             m_pLight->set_position(Position());
-
-        if (m_idle_light.burns())
-            m_idle_light.place(Fmatrix().translate(Position()));
     }
 }
 
@@ -1378,24 +1384,6 @@ void CCustomZone::CreateHit(u16 id_to, u16 id_from, const Fvector& hit_dir, floa
     Level().Post(GameEvent::Hit(id_to, Hit));
 }
 
-void CCustomZone::net_Relcase(IGameObject* O)
-{
-    CGameObject* GO = smart_cast<CGameObject*>(O);
-    auto it = std::find(m_ObjectInfoMap.begin(), m_ObjectInfoMap.end(), GO);
-    if (it != m_ObjectInfoMap.end())
-    {
-        exit_Zone(*it);
-        m_ObjectInfoMap.erase(it);
-    }
-    if (GO->ID() == m_owner_id)
-        m_owner_id = u32(-1);
-
-    if (m_actor_effector && m_actor_effector->m_pActor && m_actor_effector->m_pActor->ID() == GO->ID())
-        m_actor_effector->Stop();
-
-    inherited::net_Relcase(O);
-}
-
 void CCustomZone::enter_Zone(SZoneObjectInfo& io)
 {
     if (m_zone_flags.test(eAffectPickDOF) && Level().CurrentEntity())
@@ -1427,7 +1415,7 @@ void CCustomZone::PlayAccumParticles()
     }
 
     if (m_accum_sound._handle())
-        m_accum_sound.play_at_pos(nullptr, Position());
+        PlayHere(m_accum_sound);
 }
 
 void CCustomZone::PlayAwakingParticles()
@@ -1441,7 +1429,7 @@ void CCustomZone::PlayAwakingParticles()
     }
 
     if (m_awaking_sound._handle())
-        m_awaking_sound.play_at_pos(nullptr, Position());
+        PlayHere(m_awaking_sound);
 }
 
 void CCustomZone::UpdateOnOffState()

@@ -37,7 +37,7 @@ FVF::LIT* write(FVF::LIT* to, const UIVertex* from, u32 count)
 {
     static_assert(sizeof(FVF::LIT) == sizeof(UIVertex) && offsetof(FVF::LIT, color) == offsetof(UIVertex, color) &&
         offsetof(FVF::LIT, t) == offsetof(UIVertex, u));
-    CopyMemory(to, from, sizeof(UIVertex) * count);
+    memcpy(to, from, sizeof(UIVertex) * count);
     return to + count;
 }
 

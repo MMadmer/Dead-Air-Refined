@@ -7,7 +7,6 @@
 #include "XR_IOConsole.h"
 #include "xrCore/Text/CodePage.h"
 
-
 CInput* pInput = nullptr;
 
 class DummyReceiver : public IInputReceiver

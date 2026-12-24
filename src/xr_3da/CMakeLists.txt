@@ -43,7 +43,7 @@ set_target_properties(xr_3da_counted PROPERTIES
 # fought over the same lines of the cache for minutes.)
 target_link_options(xr_3da_counted PRIVATE "/FASTGENPROFILE:PGD=${_counts}")
 
-if (EXISTS "${XRAY_PROFILE}")
+if (EXISTS "${XRAY_PROFILE}" AND NOT XRAY_USE_ASAN)
     # (The linker writes into the profile it reads: it gets a copy, or every build would link again.)
     set(_used "${CMAKE_BINARY_DIR}/xrEngine.pgd")
     cmake_path(NATIVE_PATH _used _used)

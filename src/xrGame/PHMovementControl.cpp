@@ -8,8 +8,7 @@
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/IPHCapture.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
-#include "xrPhysics/ElevatorState.h"
-#include "xrPhysics/CalculateTriangle.h"
+#include "xrPhysics/IElevatorState.h"
 #include "xrPhysics/IColisiondamageInfo.h"
 #include "xrPhysics/phvalide.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -117,7 +116,7 @@ void CPHMovementControl::AddControlVel(const Fvector& vel, float force_share)
 }
 void CPHMovementControl::ApplySteadyForce(const Fvector& force)
 {
-    if (!m_character || !m_character->b_exist)
+    if (!m_character || !m_character->Exists())
         return;
     // One AddForce feeds exactly one physics step; frames and steps run at different rates,
     // so scale by their ratio to keep the per-second force integral FPS-independent.
@@ -145,7 +144,7 @@ void CPHMovementControl::SetVelocityLimit(float val)
 }
 float CPHMovementControl::VelocityLimit()
 {
-    if (!m_character || !m_character->b_exist)
+    if (!m_character || !m_character->Exists())
         return 0.f;
     return m_character->GetMaximumVelocity();
 }
@@ -286,7 +285,7 @@ void CPHMovementControl::UpdateCollisionDamage()
     // exp(-d / fall_water_stop_length). The surface itself hits back with
     // fall_water_surface_impact of the speed it was broken at, so a very high fall into deep
     // water still hurts. The result replaces the contact speed, which is what the stock damage,
-    // the landing roll (CActor::FallRollHealthLost), the camera and the hit callback all read.
+    // the landing roll (LandingRoll::HealthLost), the camera and the hit callback all read.
     if (m_fall_water_depth > 0.f && fContactSpeed > 0.f)
     {
         const SDaWaterActorCfg& wcfg = da_water_actor_cfg();
@@ -395,7 +394,7 @@ void CPHMovementControl::Calculate(
         vPosition.set(pObject->Position());
     }
 
-    if (!m_character->b_exist)
+    if (!m_character->Exists())
         return;
 
     if (bNonInteractiveMode)
@@ -962,7 +961,7 @@ void CPHMovementControl::CheckEnvironment(const Fvector& /**V**/)
 
 void CPHMovementControl::GroundNormal(Fvector& norm)
 {
-    if (m_character && m_character->b_exist)
+    if (m_character && m_character->Exists())
         m_character->GroundNormal(norm);
     else
         norm.set(0.f, 1.f, 0.f);
@@ -1014,7 +1013,7 @@ bool CPHMovementControl::TryPosition(Fvector& pos)
             vPosition.x, vPosition.y, vPosition.z);
     }
 #endif
-    if (m_character->b_exist)
+    if (m_character->Exists())
     {
         bool ret = m_character->TryPosition(pos, b_exect_position) && !bExernalImpulse;
         m_character->GetPosition(vPosition);
@@ -1212,10 +1211,12 @@ void CPHMovementControl::SetMaterial(u16 material)
         m_character->SetMaterial(material);
     }
 }
+
+static Fvector box_size(const Fbox& box) { return {box.x2 - box.x1, box.y2 - box.y1, box.z2 - box.z1}; }
+
 void CPHMovementControl::CreateCharacter()
 {
-    dVector3 size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1};
-    m_character->Create(size);
+    m_character->Create(box_size(aabb));
     m_character->SetMaterial(m_material);
     m_character->SetAirControlFactor(fAirControlParam);
 #ifdef DEBUG
@@ -1260,21 +1261,18 @@ void CPHMovementControl::ActivateBox(u32 id, BOOL Check /*false*/)
         return;
     m_dwCurBox = id;
     aabb.set(boxes[id]);
-    if (!m_character || !m_character->b_exist)
+    if (!m_character || !m_character->Exists())
         return;
-    dVector3 size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1};
-    m_character->SetBox(size);
+    m_character->SetBox(box_size(aabb));
 }
 void CPHMovementControl::InterpolateBox(u32 id, float k)
 {
     if (m_dwCurBox == id)
         return;
-    if (!m_character || !m_character->b_exist)
+    if (!m_character || !m_character->Exists())
         return;
-    dVector3 size = {aabb.x2 - aabb.x1, aabb.y2 - aabb.y1, aabb.z2 - aabb.z1};
-    dVector3 to_size = {boxes[id].x2 - boxes[id].x1, boxes[id].y2 - boxes[id].y1, boxes[id].z2 - boxes[id].z1};
-    dVectorInterpolate(size, to_size, k);
-    m_character->SetBox(size);
+    const Fvector size = box_size(aabb).mul(1.f - k);
+    m_character->SetBox(Fvector().add(size, box_size(boxes[id]).mul(k)));
 }
 void CPHMovementControl::ApplyHit(const Fvector& dir, const float P, ALife::EHitType hit_type)
 {
@@ -1315,7 +1313,7 @@ float CPHMovementControl::GetFrictionFactor() { return m_character->FrictionFact
 void CPHMovementControl::MulFrictionFactor(float f) { m_character->FrictionFactor() *= f; }
 IElevatorState* CPHMovementControl::ElevatorState()
 {
-    if (!m_character || !m_character->b_exist)
+    if (!m_character || !m_character->Exists())
         return nullptr;
     return m_character->ElevatorState();
     // m_character->SetElevator()
@@ -1348,7 +1346,8 @@ bool CPHMovementControl::BorderTraceCallback(collide::rq_result& result, LPVOID 
     if (mtl->Flags.test(SGameMtl::flInjurious))
     {
         Fvector tri_norm;
-        GetNormal(T, tri_norm, Level().ObjectSpace.GetStaticVerts());
+        const Fvector* verts = Level().ObjectSpace.GetStaticVerts();
+        tri_norm.mknormal_non_normalized(verts[T->verts[0]], verts[T->verts[1]], verts[T->verts[2]]);
         if (p.m_dir.dotproduct(tri_norm) < 0.f)
             p.m_movement->in_dead_area_count++;
         else
@@ -1379,9 +1378,9 @@ void CPHMovementControl::TraceBorder(const Fvector& prev_position)
 
 void CPHMovementControl::UpdateObjectBox(CPHCharacter* ach)
 {
-    if (!m_character || !m_character->b_exist)
+    if (!m_character || !m_character->Exists())
         return;
-    if (!ach || !ach->b_exist)
+    if (!ach || !ach->Exists())
         return;
     Fvector cbox;
     PKinematics(pObject->Visual())->CalculateBones();
@@ -1446,7 +1445,6 @@ void CPHMovementControl::VirtualMoveTo(const Fvector& in_pos, Fvector& out_pos)
             character_->get_State(sv_state);
             ///////////////////////////////////////
             character_->SetObjectContactCallback(virtual_move_collide_callback);
-            character_->SetObjectContactCallbackData(static_cast<CPHObject*>(character));
             character_->SwitchOFFInitContact();
             character_->SetApplyGravity(FALSE);
         }
@@ -1456,7 +1454,6 @@ void CPHMovementControl::VirtualMoveTo(const Fvector& in_pos, Fvector& out_pos)
             character_->SetObjectContactCallback(saved_callback_);
             character_->SwitchInInitContact();
             character_->SetApplyGravity(TRUE);
-            character_->SetObjectContactCallbackData(nullptr);
             character_->set_State(sv_state);
         }
 
@@ -1503,7 +1500,7 @@ void CPHMovementControl::VirtualMoveTo(const Fvector& in_pos, Fvector& out_pos)
 void CPHMovementControl::SetNonInteractive(bool v)
 {
     VERIFY(m_character);
-    if (!m_character->b_exist)
+    if (!m_character->Exists())
         return;
     if (bNonInteractiveMode == v)
         return;
@@ -1530,7 +1527,7 @@ void CPHMovementControl::GetCharacterVelocity(Fvector& velocity)
 void CPHMovementControl::SetJumpUpVelocity(float velocity) { m_character->SetJupmUpVelocity(velocity); }
 void CPHMovementControl::EnableCharacter()
 {
-    if (m_character && m_character->b_exist)
+    if (m_character && m_character->Exists())
         m_character->Enable();
 }
 
@@ -1564,7 +1561,7 @@ ICollisionDamageInfo* CPHMovementControl::CollisionDamageInfo()
     return m_character->CollisionDamageInfo();
 }
 void CPHMovementControl::GetDesiredPos(Fvector& dpos) { m_character->GetDesiredPosition(dpos); }
-bool CPHMovementControl::CharacterExist() const { return (m_character && m_character->b_exist); }
+bool CPHMovementControl::CharacterExist() const { return (m_character && m_character->Exists()); }
 void CPHMovementControl::update_last_material()
 {
     VERIFY(m_character);
@@ -1579,7 +1576,7 @@ u16 CPHMovementControl::injurious_material_idx()
 void CPHMovementControl::SetApplyGravity(BOOL flag)
 {
     bIsAffectedByGravity = flag;
-    if (m_character && m_character->b_exist)
+    if (m_character && m_character->Exists())
         m_character->SetApplyGravity(flag);
 }
 void CPHMovementControl::GetDeathPosition(Fvector& pos)
@@ -1605,7 +1602,7 @@ void CPHMovementControl::GetCharacterPosition(Fvector& P)
 }
 void CPHMovementControl::InterpolatePosition(Fvector& P)
 {
-    VERIFY(m_character && m_character->b_exist);
+    VERIFY(m_character && m_character->Exists());
     m_character->IPosition(P);
 }
 void CPHMovementControl::SetMass(float M)
@@ -1623,7 +1620,7 @@ float CPHMovementControl::FootRadius()
 }
 void CPHMovementControl::CollisionEnable(BOOL enable)
 {
-    if (!m_character || !m_character->b_exist)
+    if (!m_character || !m_character->Exists())
         return;
     if (enable)
         m_character->collision_enable();
@@ -1677,12 +1674,12 @@ void CPHMovementControl::dbg_Draw()
 
 bool CPHMovementControl::JumpState()
 {
-    return (m_character && m_character->b_exist && m_character->IsEnabled() && m_character->JumpState());
+    return (m_character && m_character->Exists() && m_character->IsEnabled() && m_character->JumpState());
 }
 ///
 bool CPHMovementControl::PhysicsOnlyMode()
 {
-    return m_character && m_character->b_exist && m_character->IsEnabled() &&
+    return m_character && m_character->Exists() && m_character->IsEnabled() &&
         (m_character->JumpState() || m_character->ForcedPhysicsControl());
 }
 

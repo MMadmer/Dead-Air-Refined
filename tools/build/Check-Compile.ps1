@@ -6,6 +6,8 @@
 #                                                     includes a changed header by name, batch by batch as the build
 #                                                     compiles them (names that collide in a batch are found too)
 #   tools\build\Check-Compile.ps1 -Changed -Since main
+#   tools\build\Check-Compile.ps1 -Changed -Analyze   clang-tidy reads the same files with the checks of src\.clang-tidy and
+#                                                     tells what it finds on the lines that changed; of a -File, on all
 #
 # A new file is known once its module's CMakeLists.txt lists it. -Define adds definitions, -Remove drops the ones that match.
 [CmdletBinding()]
@@ -19,6 +21,7 @@ param(
     [ValidateSet("Release", "Debug", "Dev")][string]$Configuration = "Dev",
     [int]$MaxUsers = 60,
     [int]$Jobs = 3,
+    [switch]$Analyze,
     [switch]$Final
 )
 
@@ -62,13 +65,14 @@ if (-not $File) { Write-Output "nothing to check"; exit 0 }
 # until Visual Studio changes.
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-$devCmd = "$vs\Common7\Tools\VsDevCmd.bat"
+$prompt = & "$PSScriptRoot\developer_prompt.ps1"
+$toolset = $prompt -replace '.*='
 $stamp = (Get-Item "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt").LastWriteTime.Ticks
-$kept = Join-Path ([IO.Path]::GetTempPath()) "grizzly-vs-env-$stamp.txt"
+$kept = Join-Path ([IO.Path]::GetTempPath()) "grizzly-vs-env-$toolset-$stamp.txt"
 if (-not (Test-Path -LiteralPath $kept)) {
     $before = @{}
     Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
-    $set = cmd /d /s /c "chcp 65001 >nul && call `"$devCmd`" -arch=x64 -host_arch=x64 >nul 2>nul && set" |
+    $set = cmd /d /s /c "chcp 65001 >nul && $prompt >nul 2>nul && set" |
         Where-Object { $_ -match '^([^=]+)=(.*)$' -and $before[$Matches[1]] -cne $Matches[2] } |
         ForEach-Object { if ($_ -match '^PATH=') { $_.Replace($env:PATH, '%PATH%') } else { $_ } }
     [IO.File]::WriteAllLines("$kept.$PID", [string[]]$set)
@@ -76,6 +80,39 @@ if (-not (Test-Path -LiteralPath $kept)) {
 }
 foreach ($line in [IO.File]::ReadAllLines($kept)) {
     if ($line -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2].Replace('%PATH%', $env:PATH) }
+}
+$tidy = "$vs\VC\Tools\Llvm\x64\bin\clang-tidy.exe"
+if ($Analyze -and -not (Test-Path -LiteralPath $tidy)) {
+    Write-Output "clang-tidy is not installed: the component 'C++ Clang tools for Windows' of Visual Studio"
+    exit 1
+}
+
+# File to the lines that differ from the branch point, as pairs of the first and the last.
+function Get-ChangedLines {
+    $lines = @{}
+    foreach ($row in (git -C $repo -c core.quotepath=off diff -U0 --diff-filter=d $base -- src)) {
+        if ($row -match '^\+\+\+ b/(.+?)\s*$') {
+            $ranges = [Collections.Generic.List[int[]]]::new()
+            $lines[[IO.Path]::GetFullPath((Join-Path $repo $Matches[1])).ToLowerInvariant()] = $ranges
+        } elseif ($row -match '^@@ -\S+ \+(\d+)(?:,(\d+))? @@') {
+            $count = if ($null -ne $Matches[2]) { [int]$Matches[2] } else { 1 }
+            if ($count) { $ranges.Add(@([int]$Matches[1], ([int]$Matches[1] + $count - 1))) }
+        }
+    }
+    foreach ($new in (git -C $repo -c core.quotepath=off ls-files --others --exclude-standard -- src)) {
+        $lines[[IO.Path]::GetFullPath((Join-Path $repo $new)).ToLowerInvariant()] = [Collections.Generic.List[int[]]]@(, @(1, [int]::MaxValue))
+    }
+    $lines
+}
+
+# What clang-tidy said, once each: on the lines asked for, or everywhere.
+function Select-Findings([string[]]$said, $lines) {
+    $said | Select-Object -Unique | Where-Object {
+        if ($_ -notmatch '^(.+?):(\d+):\d+: (?:warning|error): .* \[[\w.,-]+\]$') { return $false }
+        if ($null -eq $lines) { return $true }
+        $at = [int]$Matches[2]
+        [bool]($lines[[IO.Path]::GetFullPath($Matches[1]).ToLowerInvariant()] | Where-Object { $_ -and $at -ge $_[0] -and $at -le $_[1] })
+    }
 }
 
 # One ninja at a time in a tree.
@@ -151,7 +188,7 @@ try {
             try { $said = ninja -C $buildDir -f "build-$Configuration.ninja" -j $Jobs @headers 2>&1; $broken = $LASTEXITCODE } finally { $place.ReleaseMutex() }
             if ($broken) {
                 Write-Output "FAIL what the files need first"
-                $said | Where-Object { $_ -match ': (fatal )?error|ninja: error' } | Select-Object -First 30 | ForEach-Object { Write-Output "  $_" }
+                $said | Where-Object { $_ -match ': (fatal )?error|: warning |ninja: error' } | Select-Object -First 30 | ForEach-Object { Write-Output "  $_" }
                 exit 1
             }
         }
@@ -167,6 +204,12 @@ try {
         foreach ($r in $using:Remove) { $c = [regex]::Replace($c, "\s$([regex]::Escape($r))(=\S+)?(?=\s)", ' ') }
         $extra = ($using:Define | ForEach-Object { " -D$_" }) -join ''
         $c = $c -replace '(cl\.exe"?)\s', "`$1 $extra "
+        if ($using:Analyze) {
+            # The precompiled header is the compiler's own: the header it was made of is read again.
+            $c = [regex]::Replace($c, '\s("/(Yu|Fp|Fd)[^"]*"|/(Yu|Fp|Fd)("[^"]*"|\S)+)', '')
+            $c = [regex]::Replace($c, '\s/(Zs\s.*$|WX(?=\s)|FS(?=\s)|showIncludes(?=\s))', '')
+            $c = [regex]::Replace($c, '^.*?cl\.exe"?\s', "`"$using:tidy`" --quiet `"$($one.full)`" `"--config-file=$using:repo\src\.clang-tidy`" -- --driver-mode=cl ")
+        }
         $script = Join-Path $using:out ([guid]::NewGuid().ToString("N") + ".cmd")
         [IO.File]::WriteAllText($script, "@chcp 65001 >nul`r`n@cd /d `"$using:buildDir`"`r`n@$c`r`n", [Text.UTF8Encoding]::new($false))
         $place = & ([scriptblock]::Create($using:takeText)) $using:places
@@ -176,10 +219,22 @@ try {
     }
     Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
 
+    if ($Analyze) {
+        $lines = if ($Changed) { Get-ChangedLines }
+        $found = @(Select-Findings @($results.said) $lines)
+        $found | ForEach-Object { Write-Output "  $($_.Replace("$repo\", ''))" }
+        $unread = @($results | Where-Object { $_.said -match ': (fatal )?error: ' })
+        foreach ($r in $unread) { Write-Output "NOT READ $($r.name): $(@($r.said -match ': (fatal )?error: ')[0].Replace("$repo\", ''))" }
+        Write-Output "$(@($results).Count) analyzed, $($found.Count) findings, $($unread.Count) that clang does not read"
+        if ($found -or $unread) { exit 1 }
+        exit 0
+    }
+
     $failed = @($results | Where-Object code)
     foreach ($r in $failed) {
         Write-Output "FAIL $($r.name)"
-        $errors = @($r.said | Where-Object { $_ -match ': (fatal )?error' } | Select-Object -Unique -First 25)
+        # A warning is an error of its own number (C2220) and says beside it what it is.
+        $errors = @($r.said | Where-Object { $_ -match ': (fatal )?error (?!C2220)|: warning ' } | Select-Object -Unique -First 25)
         if (-not $errors) { $errors = $r.said | Select-Object -Last 15 }
         $errors | ForEach-Object { Write-Output "  $($_.Replace("$repo\", ''))" }
     }

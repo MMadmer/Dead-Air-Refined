@@ -13,10 +13,10 @@ public:
     CTorridZone();
     ~CTorridZone() override;
     void UpdateWorkload(u32 dt) override;
-    void shedule_Update(u32 dt) override;
     bool net_Spawn(CSE_Abstract* DC) override;
 
     bool IsVisibleForZones() override { return true; }
+    bool Wanders() const override { return true; }
     bool Enable() override;
     bool Disable() override;
 

@@ -210,27 +210,17 @@ CPHSimpleCharacter::CPHSimpleCharacter()
     b_non_interactive = false;
 }
 
-void CPHSimpleCharacter::TestPathCallback(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
+void CPHSimpleCharacter::TestPathCallback(bool& do_collide, SPHContact& contact)
 {
-    do_colide = false;
-    CPHSimpleCharacter* ch = nullptr;
-    if (bo1)
-    {
-        ch = static_cast<CPHSimpleCharacter*>(retrieveGeomUserData(c.geom.g1)->ph_object);
-    }
-    else
-    {
-        ch = static_cast<CPHSimpleCharacter*>(retrieveGeomUserData(c.geom.g2)->ph_object);
-    }
-    VERIFY(ch);
-    ch->b_side_contact = true;
+    do_collide = false;
+    VERIFY(contact.own.character);
+    static_cast<CPHSimpleCharacter*>(contact.own.character)->b_side_contact = true;
 }
 
-void CPHSimpleCharacter::SetBox(const dVector3& sizes)
+void CPHSimpleCharacter::SetBox(const Fvector& sizes)
 {
-    m_radius = std::min(sizes[0], sizes[2]) / 2.f;
-    m_cyl_hight = sizes[1] - 2.f * m_radius;
+    m_radius = std::min(sizes.x, sizes.z) / 2.f;
+    m_cyl_hight = sizes.y - 2.f * m_radius;
     if (m_cyl_hight < 0.f)
         m_cyl_hight = 0.01f;
     const dReal k = 1.20f;
@@ -258,7 +248,7 @@ void CPHSimpleCharacter::get_Box(Fvector& sz, Fvector& c) const
     CODEGeom::get_final_tx(m_shell_transform, pos, rot, cast_fp(c), rr);
 }
 
-void CPHSimpleCharacter::Create(dVector3 sizes)
+void CPHSimpleCharacter::Create(const Fvector& sizes)
 {
     if (b_exist)
         return;
@@ -269,9 +259,9 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     m_creation_step = ph_world->m_steps_num;
     ////////////////////////////////////////////////////////
 
-    m_radius = std::min(sizes[0], sizes[2]) / 2.f;
+    m_radius = std::min(sizes.x, sizes.z) / 2.f;
     m_current_object_radius = m_radius;
-    m_cyl_hight = sizes[1] - 2.f * m_radius;
+    m_cyl_hight = sizes.y - 2.f * m_radius;
     if (m_cyl_hight < 0.f)
         m_cyl_hight = 0.01f;
 
@@ -357,7 +347,7 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     }
     VERIFY(ph_world);
     SetStaticContactCallBack(ph_world->default_character_contact_shotmark());
-    m_elevator_state.SetCharacter(static_cast<CPHCharacter*>(this));
+    m_elevator_state.SetCharacter(this);
     CPHObject::activate();
     spatial_register();
     m_last_move.set(0, 0, 0);
@@ -672,9 +662,7 @@ void CPHSimpleCharacter::PhTune(dReal step)
         b_death_pos = false;
     }
 
-    CPHContactBodyEffector* contact_effector = (CPHContactBodyEffector*)dBodyGetData(m_body);
-    if (contact_effector)
-        contact_effector->Apply();
+    ContactEffectors.Apply(m_body);
 
     if (!dBodyIsEnabled(m_body))
     {
@@ -1364,13 +1352,6 @@ void CPHSimpleCharacter::SetObjectContactCallback(ObjectContactCallbackFun* call
     dGeomUserDataSetObjectContactCallback(m_geom_shell, callback);
     dGeomUserDataSetObjectContactCallback(m_wheel, callback);
 }
-void CPHSimpleCharacter::SetObjectContactCallbackData(void* data)
-{
-    VERIFY(b_exist);
-    dGeomUserDataSetCallbackData(m_hat, data);
-    dGeomUserDataSetCallbackData(m_geom_shell, data);
-    dGeomUserDataSetCallbackData(m_wheel, data);
-}
 
 void CPHSimpleCharacter::AddObjectContactCallback(ObjectContactCallbackFun* callback)
 {
@@ -1405,7 +1386,7 @@ void CPHSimpleCharacter::Disable()
         dGeomGetUserData(m_hat)->pushing_b_neg = false;
         dGeomGetUserData(m_cap)->pushing_neg = false;
         dGeomGetUserData(m_cap)->pushing_b_neg = false;
-        CPHCharacter::Disable();
+        CPHCharacterBase::Disable();
     }
 }
 void CPHSimpleCharacter::Enable()
@@ -1420,7 +1401,7 @@ void CPHSimpleCharacter::Enable()
     dGeomGetUserData(m_hat)->pushing_b_neg = false;
     dGeomGetUserData(m_cap)->pushing_neg = false;
     dGeomGetUserData(m_cap)->pushing_b_neg = false;
-    CPHCharacter::Enable();
+    CPHCharacterBase::Enable();
 }
 void CPHSimpleCharacter::EnableObject(CPHObject* obj)
 {
@@ -1432,7 +1413,7 @@ void CPHSimpleCharacter::EnableObject(CPHObject* obj)
     dGeomGetUserData(m_hat)->pushing_b_neg = false;
     dGeomGetUserData(m_cap)->pushing_neg = false;
     dGeomGetUserData(m_cap)->pushing_b_neg = false;
-    CPHCharacter::EnableObject(obj);
+    CPHCharacterBase::EnableObject(obj);
 }
 void CPHSimpleCharacter::SetWheelContactCallback(ObjectContactCallbackFun* callback)
 {
@@ -1520,11 +1501,6 @@ void CPHSimpleCharacter::InitContact(dContact* c, bool& do_collide, u16 material
         is_contact = true;
     }
     u16 foot_material_idx = ((dxGeomUserData*)dGeomGetData(m_wheel))->tri_material;
-    if (!tri_material)
-    {
-        do_collide = false;
-        return;
-    }
     // The season's ice over the water: what the feet stand on there reads as the ice (ph_ice.h) - the steps sound of
     // it, the water's dose stays in the water. (Only the reported materials: the contact itself keeps its own.)
     Fvector feet;
@@ -1744,11 +1720,11 @@ void CPHSimpleCharacter::SetMaterial(u16 material)
 }
 void CPHSimpleCharacter::get_State(SPHNetState& state)
 {
-    CPHCharacter::get_State(state);
+    CPHCharacterBase::get_State(state);
 
     state.previous_position.y -= m_radius;
 }
-void CPHSimpleCharacter::set_State(const SPHNetState& state) { CPHCharacter::set_State(state); }
+void CPHSimpleCharacter::set_State(const SPHNetState& state) { CPHCharacterBase::set_State(state); }
 void CPHSimpleCharacter::get_spatial_params()
 {
     spatialParsFromDGeom((dGeomID)m_space, spatial.sphere.P, AABB, spatial.sphere.R);
@@ -1874,38 +1850,14 @@ CElevatorState* CPHSimpleCharacter::ElevatorState() { return &m_elevator_state; 
 ICollisionHitCallback* CPHSimpleCharacter::HitCallback() const { return m_collision_damage_info.m_hit_callback; }
 const float resolve_depth = 0.05f;
 static float restrictor_depth = 0.f;
-void CPHSimpleCharacter::TestRestrictorContactCallbackFun(
-    bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+void CPHSimpleCharacter::TestRestrictorContactCallbackFun(bool& do_collide, SPHContact& contact)
 {
-    dGeomID g_this = nullptr;
-    dGeomID g_obj = nullptr;
-    if (bo1)
-    {
-        g_this = c.geom.g1;
-        g_obj = c.geom.g2;
-    }
-    else
-    {
-        g_this = c.geom.g2;
-        g_obj = c.geom.g1;
-    }
-    dxGeomUserData* obj_data = retrieveGeomUserData(g_obj);
-    if (!obj_data)
-        return;
-    if (!obj_data->ph_object)
-        return;
-    if (obj_data->ph_object->CastType() != tpCharacter)
-        return;
-    CPHActorCharacter* actor_character = (static_cast<CPHCharacter*>(obj_data->ph_object))->CastActorCharacter();
-    if (!actor_character)
+    if (!contact.other.character || !contact.other.character->CastActorCharacter())
         return;
 
-    [[maybe_unused]] CPHSimpleCharacter* ch_this = static_cast<CPHSimpleCharacter*>(retrieveGeomUserData(g_this)->ph_object);
-    VERIFY(ch_this);
-
-    save_max(restrictor_depth, c.geom.depth);
-    do_colide = true;
-    c.surface.mu = 0.f;
+    save_max(restrictor_depth, contact.depth);
+    do_collide = true;
+    contact.friction = 0.f;
 }
 
 bool CPHSimpleCharacter::UpdateRestrictionType(CPHCharacter* ach)

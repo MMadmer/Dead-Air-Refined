@@ -9,7 +9,7 @@ opposite directions (the DA rig runs -X along the arm where the Gunslinger rig r
 carrying raw world rotations there puts the flesh on backwards), and it needs no pinning:
 positions ride the same delta. Assumes both rest poses hold the hands in the same stance.
 
-Track encoding mirrors the engine reader (SkeletonMotions.cpp / AnimationKeyCalculate.h):
+Track encoding mirrors the engine reader (SkeletonMotions.cpp / ClipSet.cpp):
   QR: s16 quat / 32767; T16: t = k * _sizeT + _initT. SMPARAMS is byte-identical (same
   names, same partition, same defs) - only OGF_S_MOTIONS data is rebuilt.
 """
