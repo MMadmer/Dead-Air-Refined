@@ -77,6 +77,14 @@ void run_network()
         g_pGameLevel->net_Update();
 }
 
+// On the primary thread, whatever mt_script_gc says: a finalizer destroys what a script held of the engine - an ini_file,
+// a sound, a window.
+void run_script_memory()
+{
+    if (g_pGameLevel)
+        Level().script_gc();
+}
+
 constexpr u32 rules = Data::Scripts | Data::Offline | Data::Objects | Data::Carried | Data::Poses | Data::Minds | Data::Bullets |
     Data::Map | Data::Sounds | Data::Windows;
 
@@ -108,6 +116,7 @@ constexpr System game_systems[]{
     {"offline life", Phase::Beside, [] { offline_life.run(); }, Data::Clock | Data::Objects, Data::Scripts | Data::Offline},
     {"network", Phase::Beside, &run_network, Data::Clock | Data::Objects | Data::Minds, Data::Scripts | Data::Offline},
 
+    {"scripts' memory", Phase::End, &run_script_memory, Data::Clock, rules | Data::Picture},
     {"frame bench", Phase::End, &da_opt_bench_frame, Data::Clock},
 };
 

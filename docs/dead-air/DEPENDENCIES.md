@@ -22,6 +22,7 @@ is committed to the branch the revision above goes up and the file goes.
 | Patch | Library |
 | --- | --- |
 | `luajit-bitop-flag.patch` | LuaJIT |
+| `luajit-gc-spare.patch` | LuaJIT; the engine does not link without it |
 
 ## LuaJIT
 
@@ -42,6 +43,7 @@ could be neither run nor translated, and the saves holding them would stop loadi
 | `coroutine.cstacksize` | Scripts written for LuaJIT 1.1 call it. |
 | `lua_gc(LUA_GCTIMEOUT)` | Time-boxed collection behind `lua_gc_method 2` (the counter's ticks converted to nanoseconds; raw ticks made the box a hundred times longer). |
 | `luaJIT_gcframe()` | The collector's implicit steps take at most a set time a frame; see `LUA_RUNTIME.md`. |
+| `luaJIT_gcspare()` | A cycle under way or due takes the time a frame has to spare; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_nofinalize()`, marked userdata set aside | The atomic phase no longer walks every userdata alive in one go; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_fastindex()` | The interpreter and the JIT look luabind instances' members up themselves instead of calling luabind's `__index` and `__newindex`; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_instance()` | luabind tells its instances from other userdata in one call for every argument of a class type. |

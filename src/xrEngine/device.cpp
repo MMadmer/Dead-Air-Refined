@@ -332,6 +332,8 @@ void CRenderDevice::ProcessFrame()
     const Task& beside = TaskScheduler->AddTask([] { Engine.Frame.run(Phase::Beside); });
     Engine.Frame.run(Phase::Render);
     TaskScheduler->Wait(beside);
+    spare_time.waited(Hitches::waited(Hitches::For::Graphics));
+    spare_time.frame_ends();
     Engine.Frame.run(Phase::End);
 
     if (pcstr told = Hitches::frame_ends(g_pGameLevel && g_pGameLevel->bReady && !dwPrecacheFrame))
@@ -424,6 +426,8 @@ void CRenderDevice::ProcessFrame()
         // whole quantum and overshoot far worse than the reserve being burned.
         while (CTimerBase::Clock::now() < deadline)
             YieldProcessor();
+        spare_time.waited(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(CTimerBase::Clock::now() - frameEnd).count());
     }
 
     // QA diagnostic (r__fps_log N): every N seconds one parseable line with the average and

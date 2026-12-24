@@ -360,3 +360,43 @@ TEST(lua, the_storage_of_a_players_save_is_read_and_written_in_steps)
         )", {read_file(save), name});
     }
 }
+
+TEST(lua, the_collector_works_in_the_time_a_frame_spares)
+{
+    Lua lua;
+    lua_State* L = lua.state;
+    const auto spare = [L] {
+        int taken = 0;
+        for (int frame = 0; frame < 10000; ++frame)
+        {
+            const int usec = luaJIT_gcspare(L, 1000);
+            if (!usec)
+                break;
+            taken += usec;
+        }
+        return taken;
+    };
+    // The clock is calibrated over the first quarter of a second.
+    luaJIT_gcframe(L, 1000);
+    Sleep(300);
+    luaJIT_gcframe(L, 1000);
+
+    lua_gc(L, LUA_GCCOLLECT, 0);
+    const int live = lua_gc(L, LUA_GCCOUNT, 0);
+    CHECK(!luaJIT_gcspare(L, 1000), "a step between two cycles");
+
+    lua_gc(L, LUA_GCSTOP, 0);
+    lua.run("local list = {} for i = 1, 200000 do list[i] = { i } end return ''");
+    lua_settop(L, 0);
+    const int full = lua_gc(L, LUA_GCCOUNT, 0);
+    CHECK(!luaJIT_gcspare(L, 1000), "a step of a stopped collector");
+
+    lua_gc(L, LUA_GCRESTART, 0);
+    CHECK(!luaJIT_gcspare(L, 0));
+    // A cycle may take what was made during it for alive: the second one takes the rest.
+    CHECK(spare() > 0);
+    lua_gc(L, LUA_GCRESTART, 0);
+    spare();
+    const int left = lua_gc(L, LUA_GCCOUNT, 0);
+    CHECK(left < live + (full - live) / 10, "%d KB live, %d with the garbage, %d left", live, full, left);
+}

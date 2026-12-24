@@ -248,7 +248,8 @@ public:
 #ifdef DEBUG
     IC CDebugRenderer& debug_renderer();
 #endif
-    void script_gc(); // GC-cycle
+    // At the end of a frame: the memory of the scripts, as lua_gc_method says.
+    void script_gc();
     IC CPHCommander& ph_commander();
     IC CPHCommander& ph_commander_scripts();
 

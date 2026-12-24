@@ -987,19 +987,23 @@ void CScriptEngine::collect_all_garbage()
 // every frame on top (lua_gcstep 100: 100 KB of debt against the 60 KB the lamp hall's scripts allocate) kept a cycle
 // running all the time - every live object marked over and over, 1.3 ms of the game thread a frame. The headroom is the
 // heap's size, 64 MB at least and 256 MB at most, and never more than half the low arena still free (without LJ_GC64 every
-// state lives in it). A script that sets its own pause keeps it: the pacing stops for the state. The steps of a frame
-// take a millisecond at most (luaJIT_gcframe): what is left of a cycle goes on in the next frames instead of landing in
+// state lives in it). A script that sets its own pause keeps it: the pacing stops for the state.
+//
+// A cycle gets a millisecond of a frame: of the time the frame waits anyway (luaJIT_gcspare), and what that lacks from the
+// allocations of the scripts (luaJIT_gcframe). What is left of it goes on in the next frames instead of landing in
 // whichever one the scripts allocated most in.
-constexpr int gc_frame_budget_usec = 1000;
+constexpr u32 gc_frame_budget_usec = 1000;
 
-void CScriptEngine::pace_garbage_collector()
+u32 CScriptEngine::pace_garbage_collector(u32 spare)
 {
     lua_State* L = lua();
     if (!L)
-        return;
-    luaJIT_gcframe(L, gc_frame_budget_usec);
+        return 0;
+    const u32 taken = u32(luaJIT_gcspare(L, int(std::min(spare, gc_frame_budget_usec))));
+    // A budget of nothing would be no budget: one step is left to the allocations.
+    luaJIT_gcframe(L, int(gc_frame_budget_usec - std::min(taken, gc_frame_budget_usec - 1)));
     if (m_gc_pace_off)
-        return;
+        return taken;
     constexpr size_t megabyte = 1024 * 1024;
     const size_t heap = std::max<size_t>(size_t(lua_gc(L, LUA_GCCOUNT, 0)) * 1024, megabyte);
     size_t headroom = std::clamp(heap, 64 * megabyte, 256 * megabyte);
@@ -1013,9 +1017,10 @@ void CScriptEngine::pace_garbage_collector()
         lua_gc(L, LUA_GCSETPAUSE, previous);
         m_gc_pace_off = true;
         Msg("* [lua] a script set the collector's pause to %d: the engine's pacing stands aside", previous);
-        return;
+        return taken;
     }
     m_gc_pace_set = pause;
+    return taken;
 }
 
 void CScriptEngine::on_error(lua_State*)

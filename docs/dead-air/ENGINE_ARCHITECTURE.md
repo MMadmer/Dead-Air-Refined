@@ -94,7 +94,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
-| End | queues are swapped |
+| End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
 
 So a key reaches the picture of the frame that hears it: the player's turn asks his body for the motion, the steps give
 it, and the camera stands where the body came to. What the frame update of an object asks of the physics - a push, a
@@ -106,6 +106,11 @@ touchpad moved while the turns, the steps and the other objects took their time,
 phase, so sensitivity, limits, windows and scripts hold and nothing is told twice. It stops at the first press: a press
 is heard in the Input phase, with the view it was made at. The camera, the hands and the shots of a frame see one view,
 and nothing turns it afterwards.
+
+**Time to spare** (`Device.spare_time`) is a part of what the primary thread waited in the last frames for the card and for
+the frame limit. A system of the End phase that has work which may wait - the collector of the scripts - takes it from
+there and says how much it used, and the wait that follows is shorter by as much. A machine whose processor holds the
+frames back has none.
 
 The time of a frame is read once, into `Device.clock` (`src/xrCore/FrameClock.h`): microseconds of the world and of the
 computer, in 64 bits. `dwTimeGlobal`, `fTimeGlobal` and what scripts are told follow from it, and new code takes the

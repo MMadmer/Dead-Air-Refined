@@ -223,8 +223,9 @@ public:
     template <typename TResult>
     IC bool functor(LPCSTR function_to_call, luabind::functor<TResult>& lua_function);
     void collect_all_garbage();
-    // Once a frame (CLevel::script_gc): the collector's pause for its next cycle, by the heap and the low arena.
-    void pace_garbage_collector();
+    // At the end of a frame: the collector's pause for its next cycle, by the heap and the low arena, and its work in the
+    // microseconds the frame has to spare. Returns those it took.
+    u32 pace_garbage_collector(u32 spare);
 
     CScriptProcess* CreateScriptProcess(shared_str name, shared_str scripts);
     CScriptThread* CreateScriptThread(LPCSTR caNamespaceName, bool do_string = false, bool reload = false);

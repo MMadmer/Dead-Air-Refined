@@ -33,8 +33,16 @@ puts it back and stops pacing that state.
 
 ## A frame budget
 
-`luaJIT_gcframe(L, usec)` is called once a frame (1000 us). The collector's implicit steps, those an allocation
-triggers, stop for the frame once they have taken that long, and the rest of the cycle goes on in the next frames.
+A cycle under way gets a millisecond of a frame, and first of all of the time the frame waits anyway. The primary thread
+waits for the card, at the start of a frame, and for the frame limit, at its end: `Device.spare_time`
+(`src/xrEngine/Frame/SpareTime.h`) holds half of what the shorter of the last two frames waited, what was done in place of
+waiting included. In the End phase, when nothing else runs and no script does, `luaJIT_gcspare(L, usec)` makes the
+steps of a cycle that is under way or due for as long; the atomic phase, which is one piece, mostly falls there.
+
+What the spare time lacks of the millisecond is left to the collector's implicit steps, those an allocation triggers:
+`luaJIT_gcframe(L, usec)` is told of it once a frame. A frame that waits for nothing leaves them all of it, one that
+waits long enough a single step. They stop for the frame once they have taken that long, and the rest of the cycle goes
+on in the next frames.
 Without it the work landed in whichever frame allocated most: the JIT counts a full step for every allocation of a
 trace, and a loop over the NPCs could run a dozen milliseconds of sweep in one frame. Two things are never held back:
 `lua_gc()` requests (`collectgarbage("step")`, `"collect"`, the timeout mode), and a heap that has grown past half
