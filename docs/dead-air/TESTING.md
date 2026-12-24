@@ -126,6 +126,10 @@ The game runs on a desktop of its own (`tools/qa/Start-HiddenDesktopProcess.ps1`
 | Debug | every week | the suites with every assertion of the engine |
 | Release | a tag, or by hand | the game in Release without a profile, and the suites again. Nothing is published |
 
+A runner builds from a clone, and a clone takes the submodules from the servers: a pinned revision that is on no server, or a file
+left in `patches/`, stops every job that builds. The check `submodules` (DEPENDENCIES.md) names both. Until it passes and one run of
+the workflow has passed after it, the runners prove nothing.
+
 A rule of the branch `main` on GitHub that asks for the first three makes them binding. No runner has the game: what reads one is
 skipped there and proven on the author's machine. What a runner says is had here by the same line of the workflow, before anything
 is pushed.
