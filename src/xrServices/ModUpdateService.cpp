@@ -1,21 +1,20 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "StdAfx.h"
+#include "stdafx.h"
 #include "ModUpdateService.h"
 
 #include "ContentService.h"
+#include "GameClient.h"
 #include "ModCatalog.h"
-#include "ModHttp.h"
 #include "ModRelease.h"
 #include "RemoteConfig.h"
 
-#include "xrContentSync/ContentHash.h"
 #include "xrContentSync/ModuleUpdate.h"
 #include "xrCore/ProductVersion.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
-#include "xrEngine/XR_IOConsole.h"
+#include "xrNet/Hash.h"
 
 // the player's word: releases made for a newer game are taken all the same (`mods_any_game_version`)
 int g_mods_any_game_version = 0;
@@ -27,14 +26,12 @@ void ModUpdateService::SetAnyGameVersion(bool on)
     if ((g_mods_any_game_version != 0) == on)
         return;
     g_mods_any_game_version = on ? 1 : 0;
-    Console->Execute("cfg_save");
     Msg("* [mods] releases made for other game versions: %s", on ? "taken" : "refused");
     // what was blocked or available is judged again
     RecheckGameVersions();
 }
 
 #include <shellapi.h>
-#include <winhttp.h>
 
 #include <array>
 #include <atomic>
@@ -49,14 +46,12 @@ void ModUpdateService::SetAnyGameVersion(bool on)
 #include <unordered_set>
 #include <vector>
 
-#pragma comment(lib, "winhttp.lib")
-
 namespace
 {
 using ModUpdateService::ModuleStatus;
 using ModUpdateService::State;
 
-constexpr std::wstring_view ModReleaseHost = L"https://github.com";
+constexpr std::string_view ModReleaseHost = "https://github.com";
 // what is fetched of an update that never came to its end is kept this long for another try
 constexpr auto ModFetchedKept = std::chrono::days(14);
 // a module whose files were never held against a catalog in this process
@@ -104,12 +99,7 @@ struct ModAdoptVerdict
 
 struct ModService
 {
-    ~ModService()
-    {
-        stop.store(true, std::memory_order_release);
-        if (worker.joinable())
-            worker.join();
-    }
+    ~ModService() { stop.request_stop(); }
 
     std::mutex mutex;
     xr_vector<ModuleStatus> modules;
@@ -141,11 +131,11 @@ struct ModService
     xr_vector<u64> adoptSerials;
 
     bool initialized{};
-    std::atomic_bool stop{};
+    std::stop_source stop;
     std::atomic_bool restartPrompt{};
     std::atomic<u64> progressDone{};
     std::atomic<u64> progressTotal{};
-    std::thread worker;
+    std::jthread worker;
 };
 
 ModService& mod_service()
@@ -185,13 +175,7 @@ void mod_set_state(size_t index, State state, xr_string message = {})
     });
 }
 
-bool mod_stopped() { return mod_service().stop.load(std::memory_order_acquire); }
-
-std::wstring mod_widen(std::string_view text)
-{
-    // every string that reaches a URL here has already been held to an ASCII grammar
-    return std::wstring(text.begin(), text.end());
-}
+bool mod_stopped() { return mod_service().stop.stop_requested(); }
 
 std::filesystem::path mod_utf8_path(std::string_view text)
 {
@@ -201,92 +185,74 @@ std::filesystem::path mod_utf8_path(std::string_view text)
     return std::filesystem::path(std::move(wide)).make_preferred();
 }
 
-// QA only: a loopback stand-in for github.com, judged on the parsed host - the string
-// "http://127.0.0.1:@evil.example/" starts with the right characters and points elsewhere.
-std::wstring mod_qa_base()
+// QA only: a loopback stand-in for github.com.
+std::string mod_qa_base()
 {
     if (!Core.Params || !strstr(Core.Params, "-qa_update"))
         return {};
-    std::array<wchar_t, 512> value{};
-    const DWORD length = GetEnvironmentVariableW(L"DAR_QA_MOD_UPDATE_BASE", value.data(), static_cast<DWORD>(value.size()));
-    if (!length || length >= value.size())
+    std::array<char, 512> value{};
+    const DWORD length = GetEnvironmentVariableA("DAR_QA_MOD_UPDATE_BASE", value.data(), static_cast<DWORD>(value.size()));
+    std::string base = length < value.size() ? value.data() : "";
+    if (!Net::LoopbackAddress(base))
         return {};
-
-    std::array<wchar_t, 256> host{};
-    std::array<wchar_t, 8> user{};
-    URL_COMPONENTS parts{};
-    parts.dwStructSize = sizeof(parts);
-    parts.lpszHostName = host.data();
-    parts.dwHostNameLength = static_cast<DWORD>(host.size());
-    parts.lpszUserName = user.data();
-    parts.dwUserNameLength = static_cast<DWORD>(user.size());
-    if (!WinHttpCrackUrl(value.data(), length, 0, &parts) || parts.nScheme != INTERNET_SCHEME_HTTP || user[0])
-        return {};
-    if (_wcsicmp(host.data(), L"127.0.0.1") != 0 && _wcsicmp(host.data(), L"localhost") != 0)
-        return {};
-
-    std::wstring base(value.data(), length);
-    while (!base.empty() && base.back() == L'/')
+    while (!base.empty() && base.back() == '/')
         base.pop_back();
     return base;
 }
 
-// The one URL shape of the contract: the asset of whatever release GitHub calls Latest.
-std::wstring mod_asset_url(const xr_string& repository, const xr_string& asset)
+std::string mod_release_url(std::string_view repository, std::string_view path)
 {
-    std::wstring url = mod_qa_base();
+    std::string url = mod_qa_base();
     if (url.empty())
         url = ModReleaseHost;
-    return url.append(L"/").append(mod_widen(repository)).append(L"/releases/latest/download/").append(mod_widen(asset));
+    return url.append("/").append(repository).append("/releases/").append(path);
+}
+
+// The one URL shape of the contract: the asset of whatever release GitHub calls Latest.
+std::string mod_asset_url(const xr_string& repository, const xr_string& asset)
+{
+    return mod_release_url(repository, "latest/download/").append(asset);
 }
 
 // An asset of the release tagged `tag`, where the "latest" address cannot reach an older release.
-std::wstring mod_tagged_asset_url(const xr_string& repository, const xr_string& tag, const xr_string& asset)
+std::string mod_tagged_asset_url(const xr_string& repository, const xr_string& tag, const xr_string& asset)
 {
-    std::wstring url = mod_qa_base();
-    if (url.empty())
-        url = ModReleaseHost;
-    return url.append(L"/").append(mod_widen(repository)).append(L"/releases/download/").append(mod_widen(tag))
-        .append(L"/").append(mod_widen(asset));
+    return mod_release_url(repository, "download/").append(tag).append("/").append(asset);
 }
 
-// The shared client (ModHttp): one session for a worker's whole run, since WinHTTP pools connections
-// per session.
-using ModHttpSession = ModHttp::Session;
-using ModFetch = ModHttp::Fetch;
-
 // a small text asset, whole, into memory
-ModFetch mod_fetch_text(ModHttpSession& session, const std::wstring& url, size_t limit, xr_string& body, xr_string& error)
+Net::Fetch mod_fetch_text(Net::Client& client, std::string url, size_t limit, std::string& body, xr_string& error)
 {
-    const ModFetch fetched = ModHttp::FetchText(session, url, limit, body, error, &mod_service().stop);
-    if (fetched == ModFetch::Failed && error == "the answer is larger than allowed")
-        error = "asset is larger than the contract allows";
+    std::string reason;
+    const Net::Fetch fetched = Net::FetchText(client, {.url = std::move(url)}, limit, body, reason, mod_service().stop.get_token());
+    if (fetched == Net::Fetch::Failed)
+        error = reason;
     return fetched;
 }
 
-ModFetch mod_fetch_descriptor(ModHttpSession& session, const XMS::Module& module, ModRelease::Descriptor& descriptor,
-    xr_string& error, xr_string* text = nullptr)
+Net::Fetch mod_fetch_descriptor(Net::Client& client, const XMS::Module& module, ModRelease::Descriptor& descriptor,
+    xr_string& error, std::string* text = nullptr)
 {
-    xr_string body;
-    const ModFetch fetched = mod_fetch_text(session, mod_asset_url(module.update_github, module.id + ".update.ltx"),
+    std::string body;
+    const Net::Fetch fetched = mod_fetch_text(client, mod_asset_url(module.update_github, module.id + ".update.ltx"),
         ModRelease::MaximumDescriptorBytes, body, error);
-    if (fetched != ModFetch::Ok)
+    if (fetched != Net::Fetch::Ok)
         return fetched;
     if (text)
         *text = body;
     if (!ModRelease::ParseDescriptor(body, descriptor, error))
-        return ModFetch::Failed;
+        return Net::Fetch::Failed;
     if (descriptor.id != module.id)
     {
         error = "descriptor belongs to another module";
-        return ModFetch::Failed;
+        return Net::Fetch::Failed;
     }
-    return ModFetch::Ok;
+    return Net::Fetch::Ok;
 }
 
 // The index the descriptor names: the one the check already fetched when it is still the same
 // file, a fresh download otherwise.
-std::shared_ptr<const ModRelease::FileIndex> mod_fetch_index(ModHttpSession& session, size_t moduleIndex,
+std::shared_ptr<const ModRelease::FileIndex> mod_fetch_index(Net::Client& client, size_t moduleIndex,
     const XMS::Module& module, const ModRelease::Descriptor& descriptor, xr_string& error)
 {
     ModKnownIndex scratch;
@@ -294,15 +260,15 @@ std::shared_ptr<const ModRelease::FileIndex> mod_fetch_index(ModHttpSession& ses
     if (known.index && known.sha256 == descriptor.index.sha256)
         return known.index;
 
-    xr_string body;
-    if (mod_fetch_text(session, mod_asset_url(module.update_github, descriptor.index.name),
-            static_cast<size_t>(descriptor.index.size), body, error) != ModFetch::Ok)
+    std::string body;
+    if (mod_fetch_text(client, mod_asset_url(module.update_github, descriptor.index.name),
+            static_cast<size_t>(descriptor.index.size), body, error) != Net::Fetch::Ok)
     {
         if (error.empty())
             error = "release has no file index";
         return nullptr;
     }
-    if (body.size() != descriptor.index.size || ContentHash::Buffer(body.data(), body.size()) != descriptor.index.sha256.c_str())
+    if (body.size() != descriptor.index.size || Net::HashText(body.data(), body.size()) != std::string_view(descriptor.index.sha256))
     {
         error = "file index does not match the descriptor";
         return nullptr;
@@ -381,7 +347,7 @@ u64 mod_estimate_download(const XMS::Module& module, const ModRelease::Descripto
 {
     ModuleUpdate work(mod_module_release(module, descriptor, index), std::filesystem::path(module.root.c_str()), {},
         mod_fetched_of(module, descriptor));
-    return work.Estimate(mod_service().stop);
+    return work.Estimate(mod_service().stop.get_token());
 }
 
 // ---- a release of the version that is already installed -----------------------------------
@@ -511,7 +477,7 @@ ModCompare mod_compare_installed(const XMS::Module& module, const ModRelease::Fi
     service.progressTotal.store(total, std::memory_order_release);
     for (const auto& [entry, path] : sized)
     {
-        const std::string digest = ContentHash::File(path.wstring(), service.stop);
+        const std::string digest = Net::HashFile(path, service.stop.get_token());
         if (mod_stopped())
             return ModCompare::Cancelled;
         if (digest != entry->sha256.c_str() && wanted.insert(entry->sha256.c_str()).second)
@@ -523,7 +489,7 @@ ModCompare mod_compare_installed(const XMS::Module& module, const ModRelease::Fi
 
 // True when the release is the installed version with other content. A comparison that could
 // not be made answers false: nothing is offered without proof.
-bool mod_reissued(ModHttpSession& session, size_t moduleIndex, const XMS::Module& module,
+bool mod_reissued(Net::Client& client, size_t moduleIndex, const XMS::Module& module,
     const ModRelease::Descriptor& descriptor, u64& bytes)
 {
     ModService& service = mod_service();
@@ -538,7 +504,7 @@ bool mod_reissued(ModHttpSession& session, size_t moduleIndex, const XMS::Module
     }
 
     xr_string error;
-    const auto files = mod_fetch_index(session, moduleIndex, module, descriptor, error);
+    const auto files = mod_fetch_index(client, moduleIndex, module, descriptor, error);
     if (!files)
     {
         Msg("* [mods] %s: the release of the installed version could not be compared - %s", module.id.c_str(),
@@ -688,7 +654,7 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
     ModuleUpdate work(mod_module_release(module, descriptor, index), std::filesystem::path(module.root.c_str()), payload, cache);
     const UpdateFiles::Progress progress{service.progressDone, service.progressTotal};
     std::string reason;
-    if (!work.Prepare(progress, service.stop, reason))
+    if (!work.Prepare(progress, service.stop.get_token(), reason))
     {
         error = reason.c_str();
         return false;
@@ -706,7 +672,7 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
     service.progressDone.store(0, std::memory_order_release);
     service.progressTotal.store(work.DownloadBytes(), std::memory_order_release);
     mod_set_state(moduleIndex, State::Downloading);
-    if (!work.Build(progress, service.stop, reason))
+    if (!work.Build(progress, service.stop.get_token(), reason))
     {
         error = reason.c_str();
         return false;
@@ -740,7 +706,7 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
     return true;
 }
 
-void mod_run_update(ModHttpSession& session, size_t index)
+void mod_run_update(Net::Client& client, size_t index)
 {
     const XMS::Module& module = XMS::Modules()[index];
     ModService& service = mod_service();
@@ -751,19 +717,20 @@ void mod_run_update(ModHttpSession& session, size_t index)
     // Fetched again rather than kept from the check: the assets are addressed through
     // "latest", and a release published in between would answer with another version's files.
     ModRelease::Descriptor descriptor;
-    xr_string error, text;
-    const ModFetch fetched = mod_fetch_descriptor(session, module, descriptor, error, &text);
-    if (fetched != ModFetch::Ok)
+    xr_string error;
+    std::string text;
+    const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, error, &text);
+    if (fetched != Net::Fetch::Ok)
     {
         Msg("! [mods] %s: update failed - %s", module.id.c_str(), error.c_str());
-        mod_set_state(index, fetched == ModFetch::NotFound ? State::NoRelease : State::Failed, std::move(error));
+        mod_set_state(index, fetched == Net::Fetch::NotFound ? State::NoRelease : State::Failed, std::move(error));
         return;
     }
     const bool catalog = mod_is_catalog(module);
     // the check has usually compared already, and then this is a lookup
     u64 reissueBytes = 0;
     const bool reissue = ModRelease::ParseVersion(descriptor.version) == ModRelease::ParseVersion(module.version) &&
-        mod_reissued(session, index, module, descriptor, reissueBytes);
+        mod_reissued(client, index, module, descriptor, reissueBytes);
     if (mod_stopped() || !mod_evaluate(index, module.version, descriptor, descriptor.PackageBytes(), reissue))
         return;
     if (catalog)
@@ -779,7 +746,7 @@ void mod_run_update(ModHttpSession& session, size_t index)
 
     mod_set_state(index, State::Preparing);
     bool refused = false;
-    const auto files = mod_fetch_index(session, index, module, descriptor, error);
+    const auto files = mod_fetch_index(client, index, module, descriptor, error);
     if (files && mod_stage(index, module, descriptor, *files, error, catalog, false, refused))
     {
         Msg("* [mods] %s: %s staged, applied by the next start", module.id.c_str(), descriptor.version.c_str());
@@ -797,7 +764,7 @@ void mod_run_update(ModHttpSession& session, size_t index)
 
 // A module the catalog lists, installed from nothing: its live release, the catalog's rules,
 // the same staging as an update with no installed files to reuse.
-void mod_run_install(ModHttpSession& session, const xr_string& id)
+void mod_run_install(Net::Client& client, const xr_string& id)
 {
     ModService& service = mod_service();
     service.progressDone.store(0, std::memory_order_release);
@@ -821,11 +788,11 @@ void mod_run_install(ModHttpSession& session, const xr_string& id)
     module.update_github = listing->github;
 
     ModRelease::Descriptor descriptor;
-    xr_string text;
-    const ModFetch fetched = mod_fetch_descriptor(session, module, descriptor, error, &text);
-    if (fetched != ModFetch::Ok)
+    std::string text;
+    const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, error, &text);
+    if (fetched != Net::Fetch::Ok)
     {
-        if (fetched == ModFetch::NotFound)
+        if (fetched == Net::Fetch::NotFound)
             error = "the module's repository publishes no release";
         Msg("! [mods] %s: installation failed - %s", id.c_str(), error.c_str());
         mod_set_state(ModInstallSlot, State::Failed, std::move(error));
@@ -855,7 +822,7 @@ void mod_run_install(ModHttpSession& session, const xr_string& id)
     mod_set_status(ModInstallSlot, [&](ModuleStatus& status) { status.version = descriptor.version; });
 
     bool refused = false;
-    const auto files = mod_fetch_index(session, ModInstallSlot, module, descriptor, error);
+    const auto files = mod_fetch_index(client, ModInstallSlot, module, descriptor, error);
     if (files && mod_stage(ModInstallSlot, module, descriptor, *files, error, true, true, refused))
     {
         Msg("* [mods] %s: %s staged for installation by the next start", id.c_str(), descriptor.version.c_str());
@@ -1052,7 +1019,7 @@ bool mod_local_snapshot(size_t moduleIndex, const XMS::Module& module, ModLocalS
     {
         if (!file.sha256.empty())
             continue;
-        file.sha256 = ContentHash::File((std::filesystem::path(root) / mod_utf8_path(file.path)).wstring(), service.stop).c_str();
+        file.sha256 = Net::HashFile(std::filesystem::path(root) / mod_utf8_path(file.path), service.stop.get_token());
         if (mod_stopped())
             return false;
         // a file that cannot be read cannot be shown to be the release's
@@ -1078,7 +1045,7 @@ xr_string mod_content_digest(xr_vector<xr_string> lines)
     xr_string text;
     for (const xr_string& line : lines)
         text += line;
-    return ContentHash::Buffer(text.data(), text.size()).c_str();
+    return Net::HashText(text.data(), text.size()).c_str();
 }
 
 xr_string mod_digest_line(std::string_view path, u64 size, std::string_view sha256)
@@ -1111,7 +1078,7 @@ xr_string mod_index_digest(const ModRelease::FileIndex& index)
 struct ModCandidate
 {
     ModRelease::Descriptor descriptor;
-    xr_string text;
+    std::string text;
     xr_string tag;
 };
 
@@ -1119,7 +1086,7 @@ struct ModCandidate
 // went out again after a deletion, and never has two releases of one version out (MOD_UPDATES 2.5);
 // the game reads no release list, so it asks for those names until one answers. False when the
 // network failed - nothing is concluded from that.
-bool mod_tagged_candidates(ModHttpSession& session, const XMS::Module& module, xr_vector<ModCandidate>& out)
+bool mod_tagged_candidates(Net::Client& client, const XMS::Module& module, xr_vector<ModCandidate>& out)
 {
     // the tag is spelt from the manifest: only what a tag and a URL both take
     if (module.version.empty() || module.version.size() > 32 ||
@@ -1132,14 +1099,14 @@ bool mod_tagged_candidates(ModHttpSession& session, const XMS::Module& module, x
             tag += "-r" + xr_string(std::to_string(attempt).c_str());
         ModCandidate candidate;
         xr_string error;
-        switch (mod_fetch_text(session, mod_tagged_asset_url(module.update_github, tag, module.id + ".update.ltx"),
+        switch (mod_fetch_text(client, mod_tagged_asset_url(module.update_github, tag, module.id + ".update.ltx"),
             ModRelease::MaximumDescriptorBytes, candidate.text, error))
         {
-        case ModFetch::NotFound: continue;
-        case ModFetch::Failed:
+        case Net::Fetch::NotFound: continue;
+        case Net::Fetch::Failed:
             Msg("~ [mods] %s: release %s could not be read - %s", module.id.c_str(), tag.c_str(), error.c_str());
             return false;
-        case ModFetch::Ok: break;
+        case Net::Fetch::Ok: break;
         }
         if (!ModRelease::ParseDescriptor(candidate.text, candidate.descriptor, error) || candidate.descriptor.id != module.id ||
             ModRelease::ParseVersion(candidate.descriptor.version) != ModRelease::ParseVersion(module.version))
@@ -1152,21 +1119,21 @@ bool mod_tagged_candidates(ModHttpSession& session, const XMS::Module& module, x
 }
 
 // The index a candidate names, checked against the descriptor's size and SHA-256.
-std::shared_ptr<const ModRelease::FileIndex> mod_candidate_index(ModHttpSession& session, size_t moduleIndex,
+std::shared_ptr<const ModRelease::FileIndex> mod_candidate_index(Net::Client& client, size_t moduleIndex,
     const XMS::Module& module, const ModCandidate& candidate, xr_string& error)
 {
     if (candidate.tag.empty())
-        return mod_fetch_index(session, moduleIndex, module, candidate.descriptor, error);
+        return mod_fetch_index(client, moduleIndex, module, candidate.descriptor, error);
     const ModRelease::Descriptor& descriptor = candidate.descriptor;
-    xr_string body;
-    if (mod_fetch_text(session, mod_tagged_asset_url(module.update_github, candidate.tag, descriptor.index.name),
-            static_cast<size_t>(descriptor.index.size), body, error) != ModFetch::Ok)
+    std::string body;
+    if (mod_fetch_text(client, mod_tagged_asset_url(module.update_github, candidate.tag, descriptor.index.name),
+            static_cast<size_t>(descriptor.index.size), body, error) != Net::Fetch::Ok)
     {
         if (error.empty())
             error = "release has no file index";
         return nullptr;
     }
-    if (body.size() != descriptor.index.size || ContentHash::Buffer(body.data(), body.size()) != descriptor.index.sha256.c_str())
+    if (body.size() != descriptor.index.size || Net::HashText(body.data(), body.size()) != std::string_view(descriptor.index.sha256))
     {
         error = "file index does not match the descriptor";
         return nullptr;
@@ -1216,9 +1183,9 @@ xr_string mod_adoption_refusal(const XMS::Catalog::Index& catalog, const XMS::Ca
     return {};
 }
 
-ModAdopt mod_probe_adoption(ModHttpSession& session, size_t moduleIndex, const XMS::Module& module,
+ModAdopt mod_probe_adoption(Net::Client& client, size_t moduleIndex, const XMS::Module& module,
     const XMS::Catalog::Index& catalog, const XMS::Catalog::Listing& listing, const ModLocalSnapshot& local,
-    const xr_string& digest, const ModRelease::Descriptor& latest, const xr_string& latestText, xr_string& reason,
+    const xr_string& digest, const ModRelease::Descriptor& latest, const std::string& latestText, xr_string& reason,
     ModCandidate& taken)
 {
     if (!local.extra.empty())
@@ -1242,7 +1209,7 @@ ModAdopt mod_probe_adoption(ModHttpSession& session, size_t moduleIndex, const X
     xr_vector<ModCandidate> candidates;
     if (installed == released)
         candidates.push_back({latest, latestText, {}});
-    else if (!mod_tagged_candidates(session, module, candidates))
+    else if (!mod_tagged_candidates(client, module, candidates))
         return ModAdopt::Unknown;
     if (candidates.empty())
     {
@@ -1262,7 +1229,7 @@ ModAdopt mod_probe_adoption(ModHttpSession& session, size_t moduleIndex, const X
             reason = "release " + candidate.descriptor.version + " is not signed by the author's key the catalog names";
             continue;
         }
-        const auto index = mod_candidate_index(session, moduleIndex, module, candidate, error);
+        const auto index = mod_candidate_index(client, moduleIndex, module, candidate, error);
         if (!index)
         {
             Msg("~ [mods] %s: the index of release %s could not be read - %s", module.id.c_str(),
@@ -1288,8 +1255,8 @@ void mod_set_hand_modified(size_t moduleIndex, bool modified)
 // One module installed by hand against the catalog, with the latest release the check has just
 // fetched. Adopted, it is a catalog installation from here on: the rest of the check already
 // holds its updates to the catalog's rules.
-void mod_consider_adoption(ModHttpSession& session, size_t moduleIndex, const XMS::Module& module,
-    const ModRelease::Descriptor& latest, const xr_string& latestText)
+void mod_consider_adoption(Net::Client& client, size_t moduleIndex, const XMS::Module& module,
+    const ModRelease::Descriptor& latest, const std::string& latestText)
 {
     ModService& service = mod_service();
     const std::shared_ptr<const XMS::Catalog::Index> catalog = XMS::Catalog::Current();
@@ -1324,7 +1291,7 @@ void mod_consider_adoption(ModHttpSession& session, size_t moduleIndex, const XM
 
     xr_string reason;
     ModCandidate taken;
-    const ModAdopt result = mod_probe_adoption(session, moduleIndex, module, *catalog, *listing, local, digest, latest,
+    const ModAdopt result = mod_probe_adoption(client, moduleIndex, module, *catalog, *listing, local, digest, latest,
         latestText, reason, taken);
     const auto stale = std::ranges::remove_if(service.adoptVerdicts, [&](const ModAdoptVerdict& verdict) { return verdict.id == module.id; });
     service.adoptVerdicts.erase(stale.begin(), stale.end());
@@ -1362,7 +1329,7 @@ void mod_consider_adoption(ModHttpSession& session, size_t moduleIndex, const XM
     mod_save_local(service);
 }
 
-void mod_run_check(ModHttpSession& session)
+void mod_run_check(Net::Client& client)
 {
     ModService& service = mod_service();
     XMS::DiscardUnarmedStaged();
@@ -1381,16 +1348,17 @@ void mod_run_check(ModHttpSession& session)
 
         const XMS::Module& module = modules[index];
         ModRelease::Descriptor descriptor;
-        xr_string error, text;
-        const ModFetch fetched = mod_fetch_descriptor(session, module, descriptor, error, &text);
+        xr_string error;
+        std::string text;
+        const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, error, &text);
         switch (fetched)
         {
-        case ModFetch::Ok:
+        case Net::Fetch::Ok:
         {
             Msg("* [mods] %s: installed %s, released %s", module.id.c_str(), module.version.c_str(),
                 descriptor.version.c_str());
             // first whose installation it is: an adopted module is checked as the catalog's below
-            mod_consider_adoption(session, index, module, descriptor, text);
+            mod_consider_adoption(client, index, module, descriptor, text);
             if (mod_stopped())
             {
                 mod_set_state(index, State::Unchecked);
@@ -1409,7 +1377,7 @@ void mod_run_check(ModHttpSession& session)
                 !mod_release_blocked(descriptor) && !handModified)
             {
                 u64 download = 0;
-                const bool reissue = mod_reissued(session, index, module, descriptor, download);
+                const bool reissue = mod_reissued(client, index, module, descriptor, download);
                 if (mod_stopped())
                 {
                     mod_set_state(index, State::Unchecked);
@@ -1427,7 +1395,7 @@ void mod_run_check(ModHttpSession& session)
             // An update on offer comes with its size. The index is what knows it; without one
             // the offer still stands and quotes the packages whole.
             xr_string indexError;
-            if (const auto files = mod_fetch_index(session, index, module, descriptor, indexError))
+            if (const auto files = mod_fetch_index(client, index, module, descriptor, indexError))
             {
                 const u64 download = mod_estimate_download(module, descriptor, *files);
                 mod_set_status(index, [&](ModuleStatus& status) { status.totalBytes = download; });
@@ -1436,11 +1404,11 @@ void mod_run_check(ModHttpSession& session)
             }
             break;
         }
-        case ModFetch::NotFound:
+        case Net::Fetch::NotFound:
             Msg("* [mods] %s: %s publishes no release for it", module.id.c_str(), module.update_github.c_str());
             mod_set_state(index, State::NoRelease);
             break;
-        case ModFetch::Failed:
+        case Net::Fetch::Failed:
             Msg("* [mods] %s: update check failed - %s", module.id.c_str(), error.c_str());
             mod_set_state(index, State::CheckFailed, std::move(error));
             break;
@@ -1452,7 +1420,7 @@ void mod_run_check(ModHttpSession& session)
             std::lock_guard lock(service.mutex);
             offered = service.modules[index].state == State::Available;
         }
-        if (fetched == ModFetch::Ok && offered && mod_is_catalog(module))
+        if (fetched == Net::Fetch::Ok && offered && mod_is_catalog(module))
         {
             xr_string refusal = mod_catalog_refusal(module, text, descriptor);
             if (!refusal.empty())
@@ -1583,10 +1551,23 @@ void mod_check_official()
         mod_save_local(mod_service());
 }
 
+// What the check was at is told as failed, and the next check asks again.
+void mod_give_up_check(pcstr reason)
+{
+    ModService& service = mod_service();
+    std::lock_guard lock(service.mutex);
+    for (ModuleStatus& status : service.modules)
+        if (status.state == State::Checking || status.state == State::Preparing)
+        {
+            status.state = State::CheckFailed;
+            status.message = reason;
+        }
+}
+
 void mod_worker()
 {
     ModService& service = mod_service();
-    ModHttpSession session;
+    Net::Client client = GameClient(ModTimeouts);
     for (;;)
     {
         size_t update = 0;
@@ -1624,16 +1605,28 @@ void mod_worker()
                 return;
             }
         }
-        if (check)
+        // A file that cannot be reached and a failed allocation end the one task, not the process.
+        try
         {
-            mod_run_check(session);
-            mod_check_official();
-            mod_queue_requests();
+            if (check)
+            {
+                mod_run_check(client);
+                mod_check_official();
+                mod_queue_requests();
+            }
+            else if (!install.empty())
+                mod_run_install(client, install);
+            else
+                mod_run_update(client, update);
         }
-        else if (!install.empty())
-            mod_run_install(session, install);
-        else
-            mod_run_update(session, update);
+        catch (const std::exception& reason)
+        {
+            Msg("! [mods] the %s was given up: %s", check ? "check" : install.empty() ? "update" : "installation", reason.what());
+            if (check)
+                mod_give_up_check(reason.what());
+            else
+                mod_set_state(install.empty() ? update : ModInstallSlot, State::Failed, reason.what());
+        }
     }
 }
 
@@ -1664,11 +1657,9 @@ void mod_wake_worker(ModService& service)
 {
     if (service.workerRunning)
         return;
-    // a worker that cleared the flag has nothing left to do but return
-    if (service.worker.joinable())
-        service.worker.join();
     service.workerRunning = true;
-    service.worker = std::thread(mod_worker);
+    // a worker that cleared the flag has nothing left to do but return, and is waited for here
+    service.worker = std::jthread(mod_worker);
 }
 
 void mod_initialize(ModService& service)
@@ -1856,7 +1847,6 @@ bool ModUpdateService::RestartGame()
         SetEnvironmentVariableW(L"DAR_RELAUNCH_WAIT_PID", nullptr);
         return false;
     }
-    Console->Execute("quit");
     return true;
 }
 
@@ -1866,7 +1856,7 @@ bool ModUpdateService::OpenWebsite(pcstr moduleId)
     if (!module || !XMS::ValidWebsite(module->website.c_str()))
         return false;
     const auto result = reinterpret_cast<INT_PTR>(
-        ShellExecuteW(nullptr, L"open", mod_widen(module->website).c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+        ShellExecuteA(nullptr, "open", module->website.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
     return result > 32;
 }
 
@@ -1974,7 +1964,6 @@ ModUpdateService::Snapshot ModUpdateService::GetSnapshot()
 void ModUpdateService::Shutdown()
 {
     ModService& service = mod_service();
-    service.stop.store(true, std::memory_order_release);
-    if (service.worker.joinable())
-        service.worker.join();
+    service.stop.request_stop();
+    service.worker = {};
 }

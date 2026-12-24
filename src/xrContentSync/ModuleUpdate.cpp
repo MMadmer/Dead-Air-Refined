@@ -2,8 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "ModuleUpdate.h"
-
-#include "ContentHash.h"
+#include "xrNet/Hash.h"
 
 #include <windows.h>
 
@@ -35,7 +34,7 @@ void ModuleUpdate::Want(const File& file)
         .archive = m_packages[file.package].get(), .record = file.record});
 }
 
-std::uint64_t ModuleUpdate::Estimate(const std::atomic_bool& cancel)
+std::uint64_t ModuleUpdate::Estimate(const std::stop_token& cancel)
 {
     std::unordered_set<std::string> wanted;
     for (const File& file : m_release.files)
@@ -47,7 +46,7 @@ std::uint64_t ModuleUpdate::Estimate(const std::atomic_bool& cancel)
         if ((!error && size == file.size && file.path != "mod.ltx") || !wanted.insert(file.sha256).second)
             continue;
         if (!error && !m_release.pack.name.empty() && size <= UpdatePack::MaximumFile)
-            m_files.Hold(ContentHash::File(local.wstring(), cancel), local);
+            m_files.Hold(Net::HashFile(local, cancel), local);
         Want(file);
     }
     if (!m_wanted.empty())
@@ -56,7 +55,7 @@ std::uint64_t ModuleUpdate::Estimate(const std::atomic_bool& cancel)
     return m_files.DownloadBytes();
 }
 
-bool ModuleUpdate::HashInstalled(UpdateFiles::Progress progress, const std::atomic_bool& cancel)
+bool ModuleUpdate::HashInstalled(UpdateFiles::Progress progress, const std::stop_token& cancel)
 {
     // Without a pack a file of a size the release does not name is good for nothing.
     std::unordered_set<std::uint64_t> sizes;
@@ -84,8 +83,8 @@ bool ModuleUpdate::HashInstalled(UpdateFiles::Progress progress, const std::atom
     progress.total.store(total, std::memory_order_release);
     for (const auto& [path, size] : candidates)
     {
-        const std::string digest = ContentHash::File(path.wstring(), cancel);
-        if (cancel.load(std::memory_order_acquire))
+        const std::string digest = Net::HashFile(path, cancel);
+        if (cancel.stop_requested())
             return false;
         if (!digest.empty() && m_here.try_emplace(digest, path).second && size <= UpdatePack::MaximumFile)
             m_files.Hold(digest, path);
@@ -109,7 +108,7 @@ bool ModuleUpdate::Link(const std::filesystem::path& source, const std::string& 
     return CopyFileW(source.c_str(), target.c_str(), TRUE) != FALSE;
 }
 
-bool ModuleUpdate::Prepare(UpdateFiles::Progress progress, const std::atomic_bool& cancel, std::string& error)
+bool ModuleUpdate::Prepare(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error)
 {
     if (!HashInstalled(progress, cancel))
     {
@@ -142,7 +141,7 @@ bool ModuleUpdate::Prepare(UpdateFiles::Progress progress, const std::atomic_boo
         return true;
     m_files.ReadPack(m_release.pack, m_release.elsewhere, cancel);
     m_files.Choose(cancel);
-    if (cancel.load(std::memory_order_acquire))
+    if (cancel.stop_requested())
     {
         error = "cancelled";
         return false;
@@ -176,7 +175,7 @@ bool ModuleUpdate::Write(std::size_t index, std::string& error)
     return false;
 }
 
-bool ModuleUpdate::Build(UpdateFiles::Progress progress, const std::atomic_bool& cancel, std::string& error)
+bool ModuleUpdate::Build(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error)
 {
     if (!m_files.Fetch(m_files.Files(), progress, cancel, error))
         return false;
@@ -184,7 +183,7 @@ bool ModuleUpdate::Build(UpdateFiles::Progress progress, const std::atomic_bool&
     {
         for (unsigned attempt = 0; !Write(index, error); ++attempt)
         {
-            if (cancel.load(std::memory_order_acquire))
+            if (cancel.stop_requested())
             {
                 error = "cancelled";
                 return false;
@@ -193,7 +192,7 @@ bool ModuleUpdate::Build(UpdateFiles::Progress progress, const std::atomic_bool&
             if ((attempt && file.how == UpdateFiles::File::How::Record) || !m_files.FetchAgain(file, attempt != 0, progress, cancel, error))
                 return false;
         }
-        if (cancel.load(std::memory_order_acquire))
+        if (cancel.stop_requested())
         {
             error = "cancelled";
             return false;

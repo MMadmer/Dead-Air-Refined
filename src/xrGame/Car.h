@@ -623,7 +623,7 @@ public:
     CInventory* GetInventory() override { return inventory; }
     CGameObject& holder_object() override { return *this; }
     float MaxCarryWeight() const override;
-    void VisualUpdate(float fov = 90.0f);
+    void VisualUpdate();
 
 protected:
     void SpawnInitPhysics(CSE_Abstract* D) override;

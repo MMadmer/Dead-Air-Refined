@@ -452,6 +452,8 @@ public:
     void g_cl_CheckControls(u32 mstate_wf, Fvector& vControlAccel, float& Jump, float dt);
     void g_cl_ValidateMState(float dt, u32 mstate_wf);
     void g_cl_Orientate(u32 mstate_rl, float dt);
+    // The torso looks where the camera does.
+    void LookWithCamera();
     void g_sv_Orientate(u32 mstate_rl, float dt);
     void g_Orientate(u32 mstate_rl, float dt);
     bool g_LadderOrient();
@@ -717,6 +719,8 @@ protected:
     //////////////////////////////////////////////////////////////////////////
 public:
     void g_Physics(Fvector& accel, float jump, float dt);
+    // The place the step of this frame left the body at, for the camera and for whoever looks at the player after it.
+    void FollowBody();
     virtual void ForceTransform(const Fmatrix& m);
     void ForceTransformAndDirection(const Fmatrix& m) override;
     void SetPhPosition(const Fmatrix& pos);

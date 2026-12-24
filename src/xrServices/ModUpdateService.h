@@ -67,7 +67,7 @@ struct Snapshot
 // The player's word (Mods > Other game versions, `mods_any_game_version`, off by default): a
 // release that asks for a newer game than this one is installed and updated all the same - it
 // may not work, and the Mods menu says so. A descriptor schema this build cannot read stays out:
-// nothing of it can be read. Setting it saves the player's settings and checks again.
+// nothing of it can be read. Setting it checks again; the player's settings are the caller's to save.
 bool AnyGameVersion();
 void SetAnyGameVersion(bool on);
 // The modules whose release was judged by the game version it asks for are checked again.
@@ -94,7 +94,7 @@ void LogStatus();
 // due after the player had left it.
 bool RestartPromptPending();
 void AcknowledgeRestartPrompt();
-// Starts a fresh copy of the game and quits this one. False when the copy could not be started.
+// Starts a fresh copy of the game, which waits for this one to end. True when it was started: the caller quits the game.
 bool RestartGame();
 
 // Opens the module's page. The URL was validated when the manifest was read and is validated
