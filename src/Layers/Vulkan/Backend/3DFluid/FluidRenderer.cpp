@@ -391,7 +391,7 @@ void CFluidRenderer::Draw(const CFluidData& FluidData)
     // Render to the back buffer sampling from the raycast texture that we just created
     //  If and edge was detected at the current pixel we will raycast again to avoid
     //  smoke aliasing artifacts at scene edges
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0_r, nullptr, nullptr, pTarget->rt_MSAADepth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]); // LDR RT
 
     if (bRenderDaFire)
         RCache.set_Element(m_RendererTechnique[RS_QuadRaycastCopyDaFire]);

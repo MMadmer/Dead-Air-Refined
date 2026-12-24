@@ -23,12 +23,7 @@ uniform float4x4 m_da_mblur_prev;	// this frame's view space to the previous fra
 
 float da_mblur_depth(float2 uv)
 {
-#ifdef USE_MSAA
-	// A multisampled position target has no filtered read: its first sample.
-	const float z = s_position.Load(int2(uv * pos_decompression_params2.xy), 0).z;
-#else
 	const float z = s_position.SampleLevel(smp_nofilter, uv, 0).z;
-#endif
 	return z > 0.01f ? z : 1e4f;
 }
 

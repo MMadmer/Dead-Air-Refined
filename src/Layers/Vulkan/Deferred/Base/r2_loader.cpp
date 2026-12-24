@@ -40,6 +40,7 @@
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_rain_sheet.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
@@ -108,6 +109,7 @@ void CRender::level_Load(xray::load::Graph& load)
         da_voxel_level_load();
         da_rain_sheet_create();
         da_wind_local_level_load();
+        da_sky_level_load();
         // The collision mesh on the GPU, then the snow fields on it, then the blades over both.
         da_ground_level_load();
     }});
@@ -126,8 +128,8 @@ void CRender::level_Load(xray::load::Graph& load)
         // XMS: the level's pieces, after the vegetation's census (a piece may leave again, the census keeps what it
         // counted) and before everything below that walks the finished tree.
         LoadPieces();
-        // The level's static visuals by clusters: their hierarchy from the disk cache or built on worker threads while the
-        // game starts; the stock draws stand in until it is on the GPU.
+        // The level's static visuals by clusters: their hierarchy comes over the lane, out of the store of cooked data or
+        // built; the stock draws stand in until it is on the GPU.
         da_clusters_level_load();
     }});
 

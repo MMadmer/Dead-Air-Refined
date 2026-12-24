@@ -55,7 +55,6 @@ public:
     NOTHING_OF(LensFlareRender)
     NOTHING_OF(ImGuiRender)
     NOTHING_OF(ThunderboltRender)
-    NOTHING_OF(ThunderboltDescRender)
     NOTHING_OF(FlareRender)
 };
 #undef NOTHING_OF

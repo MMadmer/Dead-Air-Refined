@@ -3,6 +3,7 @@
 #define DA_CLOUDS_H
 
 #include "da_lattice.h"
+#include "da_flash.h"
 
 // The cloud deck: one coverage field, three consumers.
 //
@@ -27,9 +28,13 @@
 // da_cloud_params2 (cl_da_cloud_params2): x = quality tier 0..3, y = deck thickness (m),
 //                   z = service clock (s), w = shadow density (0 = no shadow).
 // da_cloud_map     (cl_da_cloud_map):     xy = map centre (world XZ), z = edge length, w = 1/z.
+// da_cloud_front   (cl_da_cloud_front):   a front of the weather: xy, z take a world XZ to 0..3 along its way, and
+//                   da_cloud_front_deck says how far it has closed the deck at 0, 1, 2 and 3.
 uniform float4 da_cloud_params;
 uniform float4 da_cloud_params2;
 uniform float4 da_cloud_map;
+uniform float4 da_cloud_front;
+uniform float4 da_cloud_front_deck;
 
 // ---- Noise ----------------------------------------------------------------------------------
 float da_cl_hash(float2 p)
@@ -69,13 +74,21 @@ float da_cl_fbm3(float2 p)
 }
 
 // ---- The coverage field at the deck plane -----------------------------------------------------
+// The weather's coverage over a place, with what a front has brought there.
+float da_cloud_cover(float2 xz)
+{
+    const float s = clamp(dot(xz, da_cloud_front.xy) + da_cloud_front.z, 0.0f, 3.0f);
+    const float front = dot(saturate(1.0f - abs(s - float4(0.0f, 1.0f, 2.0f, 3.0f))), da_cloud_front_deck);
+    return lerp(saturate(da_cloud_params.x), 0.97f, front);
+}
+
 // Large cells (~2 km) shaped by the weather's coverage: 0 leaves clear sky, 1 closes the deck.
 // The edge is narrow on purpose - a cloud has an edge, a haze does not.
 float da_cloud_coverage(float2 xz)
 {
     const float2 q = (xz - da_cloud_params.zw) * (1.0f / 2200.0f);
     const float n = da_cl_fbm3(q);
-    const float c = saturate(da_cloud_params.x);
+    const float c = da_cloud_cover(xz);
     // Calibrated to the fbm: the covered fraction of the sky tracks c itself.
     const float thr = 0.55f - 0.28f * c;
     return smoothstep(thr, thr + 0.14f, n);
@@ -198,7 +211,7 @@ float da_cloud_transmittance(Texture2D map, float3 Pw)
     const float density = da_cloud_params2.w;
     [branch] if (density < 0.003f)
         return 1.0f;
-    const float3 to_sun = -L_sun_dir_w;
+    const float3 to_sun = -da_sun_dir.xyz;
     [branch] if (to_sun.y < 0.05f)
         return 1.0f;
     const float t = (da_cloud_params.y - Pw.y) / to_sun.y;

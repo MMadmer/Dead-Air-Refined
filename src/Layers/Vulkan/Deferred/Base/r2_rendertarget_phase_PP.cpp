@@ -66,31 +66,13 @@ void CRenderTarget::u_calc_tc_duality_ss(Fvector2& r0, Fvector2& r1, Fvector2& l
 
 bool CRenderTarget::u_need_PP()
 {
-    bool _blur = (param_blur > 0.001f);
-    bool _gray = (param_gray > 0.001f);
-    bool _noise = (param_noise > 0.001f);
-    bool _dual = (param_duality_h > 0.001f) || (param_duality_v > 0.001f);
-
-    bool _cbase = false;
-    {
-        int _r = color_get_R(param_color_base);
-        _r = _abs(_r - int(0x7f));
-        int _g = color_get_G(param_color_base);
-        _g = _abs(_g - int(0x7f));
-        int _b = color_get_B(param_color_base);
-        _b = _abs(_b - int(0x7f));
-        if (_r > 2 || _g > 2 || _b > 2)
-            _cbase = true;
-    }
-    bool _cadd = false;
-    {
-        int _r = _abs((int)(param_color_add.x * 255));
-        int _g = _abs((int)(param_color_add.y * 255));
-        int _b = _abs((int)(param_color_add.z * 255));
-        if (_r > 2 || _g > 2 || _b > 2)
-            _cadd = true;
-    }
-    return _blur || _gray || _noise || _dual || _cbase || _cadd || u_need_CM();
+    // Below this no value moves a pixel of the display by half a step.
+    constexpr float seen = 0.001f;
+    constexpr u32 neutral_base = color_rgba(127, 127, 127, 0);
+    const Fvector& add = param_color_add;
+    return param_blur > seen || param_gray > seen || param_noise > seen || param_duality_h > seen || param_duality_v > seen ||
+        subst_alpha(param_color_base, 0) != neutral_base || _abs(add.x) > seen || _abs(add.y) > seen || _abs(add.z) > seen ||
+        ps_r1_pps_u != 0.f || ps_r1_pps_v != 0.f || u_need_CM();
 }
 
 bool CRenderTarget::u_need_CM()
@@ -123,8 +105,8 @@ void CRenderTarget::phase_pp()
     //	Element 0 for for normal post-process
     //	Element 4 for color map post-process
     bool bCMap = u_need_CM();
-    // While an upscaler runs combine_2 wrote the display-size rt_PostDisplay, not rt_Color.
-    const ref_shader& postprocess = da_upscaler_active() ? s_postprocess_display : s_postprocess_msaa;
+    // While an upscaler runs combine_2 writes the display-size rt_PostDisplay, not rt_Color.
+    const ref_shader& postprocess = da_upscaler_active() ? s_postprocess_display : s_postprocess;
     RCache.set_Element(postprocess->E[bCMap ? 4 : 0]);
 
     int gblend = clampr(iFloor((1 - param_gray) * 255.f), 0, 255);

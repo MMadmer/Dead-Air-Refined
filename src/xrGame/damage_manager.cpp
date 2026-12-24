@@ -108,9 +108,10 @@ void CDamageManager::resolve()
     const shared_str& section = by_model ? m_model_section : m_section;
     m_visual = m_object->cNameVisual();
 
-    static combat::SharedTables<std::tuple<shared_str, shared_str, bool>, DamageTable> tables;
-    m_bones = tables.get(
-        {m_visual, section, by_model}, [&] { return make_damage(kinematics, m_visual, section, ini); });
+    // Settings that changed since make another table; the data of a model never change.
+    static combat::SharedTables<std::tuple<shared_str, shared_str, u32>, DamageTable> tables;
+    m_bones = tables.get({m_visual, section, by_model ? 0 : pSettings->revision()},
+        [&] { return make_damage(kinematics, m_visual, section, ini); });
 }
 
 const BoneDamage& CDamageManager::of(u16 bone)

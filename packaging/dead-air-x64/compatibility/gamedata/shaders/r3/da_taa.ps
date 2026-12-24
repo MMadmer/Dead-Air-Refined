@@ -40,11 +40,7 @@ uniform float4 da_taa_reactive;
 // View depth for the motion vector dilation; the sky (cleared to 0) is the farthest of all.
 float taa_depth(float2 uv)
 {
-#ifdef USE_MSAA
-    const float z = s_position.Load(int2(uv * screen_res.xy), 0).z;
-#else
     const float z = s_position.SampleLevel(smp_nofilter, uv, 0).z;
-#endif
     return z > 0.0 ? z : 1e9;
 }
 

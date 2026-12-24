@@ -1035,7 +1035,7 @@ void da_precip_tick(CEnvironment& env)
 
     const float d15 = density * std::sqrt(density);
     s_precip.snow_rate = precipitating ? clampr(d15 * (1.f - s_precip.liquid), 0.f, 1.f) : 0.f;
-    const float drift = da_climate_outdoors() && !env.weather.EffectPlays() ? clampr(da_climate_state().drift, 0.f, 1.f) : 0.f;
+    const float drift = da_climate_outdoors() && !env.weather.EffectRules() ? clampr(da_climate_state().drift, 0.f, 1.f) : 0.f;
     da_precip_rate(density, clampr(s_precip.liquid, 0.f, 1.f), drift, s_precip.rain_mmh, s_precip.extinction);
     s_precip.air_temp = t_air;
     // The climate's lightning comes with its thunder sky; with the climate off a cycle's own bolts strike while it

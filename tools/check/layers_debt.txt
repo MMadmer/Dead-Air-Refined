@@ -70,15 +70,10 @@ layer src/Layers/Vulkan/Render/ResourceManager.cpp src/Layers/Vulkan/Deferred/da
 layer src/Layers/Vulkan/Render/ResourceManager.cpp src/Layers/Vulkan/Deferred/da_texload.h
 layer src/Layers/Vulkan/Render/ResourceManager_Reset.cpp src/Layers/Vulkan/Deferred/da_texload.h
 layer src/Layers/Vulkan/Render/Skinning.cpp src/Layers/Vulkan/Deferred/da_dxc.h
-layer src/Layers/Vulkan/Render/da_clusters.cpp src/Layers/Vulkan/Deferred/da_async.h
-layer src/Layers/Vulkan/Render/da_grass_blades.cpp src/Layers/Vulkan/Deferred/da_async.h
-layer src/Layers/Vulkan/Render/da_hzb.cpp src/Layers/Vulkan/Deferred/da_async.h
 layer src/Layers/Vulkan/Render/da_reeds.cpp src/Layers/Vulkan/Deferred/da_rt.h
 layer src/Layers/Vulkan/Render/da_texture_stream.cpp src/Layers/Vulkan/Deferred/da_rt.h
 layer src/Layers/Vulkan/Render/da_texture_stream.cpp src/Layers/Vulkan/Deferred/da_texload.h
-layer src/Layers/Vulkan/Render/da_trees_bake.cpp src/Layers/Vulkan/Deferred/da_async.h
 layer src/Layers/Vulkan/Render/da_trees_bake.cpp src/Layers/Vulkan/Deferred/da_texload.h
-layer src/Layers/Vulkan/Render/da_veg.cpp src/Layers/Vulkan/Deferred/da_async.h
 layer src/Layers/Vulkan/Render/da_veg.cpp src/Layers/Vulkan/Deferred/da_rt.h
 layer src/Layers/Vulkan/Render/da_veg.cpp src/Layers/Vulkan/Deferred/da_texload.h
 layer src/Layers/Vulkan/Render/da_voxel.cpp src/Layers/Vulkan/Deferred/da_rt.h
@@ -86,7 +81,6 @@ layer src/Layers/Vulkan/Render/dxImGuiRender.cpp src/Layers/Vulkan/Deferred/da_d
 layer src/Layers/Vulkan/Render/light.cpp src/Layers/Vulkan/Deferred/da_smap_cache.h
 layer src/Layers/Vulkan/Render/light.cpp src/Layers/Vulkan/Deferred/da_texload.h
 layer src/Layers/Vulkan/Render/r__dsgraph_build.cpp src/Layers/Vulkan/Deferred/da_rt.h
-layer src/Layers/Vulkan/Render/xrRender_console.cpp src/Layers/Vulkan/Deferred/da_async.h
 layer src/Layers/Vulkan/Render/xrRender_console.cpp src/Layers/Vulkan/Deferred/da_texload.h
 layer src/Layers/Vulkan/Render/xrRender_console.cpp src/Layers/Vulkan/Deferred/da_upscaler.h
 layer src/Layers/Vulkan/Render/xrRender_console.cpp src/Layers/Vulkan/Deferred/da_vrs.h
@@ -262,7 +256,6 @@ thread src/Layers/Vulkan/Core/vk_stream.cpp 1
 thread src/Layers/Vulkan/Core/vk_stream.h 1
 thread src/Layers/Vulkan/Core/vk_system.cpp 2
 thread src/Layers/Vulkan/Deferred/da_streamline.cpp 1
-thread src/Layers/Vulkan/Render/da_clusters.cpp 4
 thread src/Layers/Vulkan/Render/da_snow.cpp 2
 thread src/xrAssets/Lane.cpp 1
 thread src/xrAssets/Lane.h 1

@@ -269,10 +269,7 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     string32 c_smap;
     string32 c_gloss;
     string32 c_sun_shafts;
-    string32 c_ssao;
     string32 c_sun_quality;
-    char c_msaa_samples[2];
-    char c_msaa_current_sample[2];
 
     // options:
     const auto appendShaderOption = [&](u32 option, cpcstr macro, cpcstr value)
@@ -313,23 +310,12 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         sh_name.append(c_smap);
     }
 
-    // What every device has: the macros stay for the shaders, and the digits for the names their bytecode is kept under.
-    appendShaderOption(true, "FP16_FILTER", "1");
-    appendShaderOption(true, "FP16_BLEND", "1");
-    appendShaderOption(true, "USE_HWSMAP", "1");
-    appendShaderOption(true, "USE_HWSMAP_PCF", "1");
-    appendShaderOption(false, "USE_FETCH4", "1");
-    appendShaderOption(false, "USE_SJITTER", "1");
-    appendShaderOption(true, "USE_BRANCHING", "1");
-    appendShaderOption(true, "USE_VTF", "1");
-
-    // Tshadows
-    appendShaderOption(o.Tshadows, "USE_TSHADOWS", "1");
-
-    // Motion blur
-
-    // Sun filter
-    appendShaderOption(false, "USE_SUNFILTER", "1");
+    // What every renderer of this engine has: the macros stay for the shaders of mods that ask for them. The sun's
+    // cascades are one array view of s_smap (shadow.h), the normal and the material word lie in the position target
+    // (gbuffer_pack.h), the ambient occlusion is a pass of its own that combine_1 samples.
+    for (pcstr macro : {"FP16_FILTER", "FP16_BLEND", "USE_HWSMAP", "USE_HWSMAP_PCF", "USE_BRANCHING", "USE_VTF", "SM_5",
+             "SMAP_ARRAY", "GBUFFER_OPTIMIZATION", "USE_GTAO"})
+        options.add(macro, "1");
 
     // Static sun on R2 and higher
     appendShaderOption(o.sunstatic, "USE_R2_STATIC_SUN", "1");
@@ -339,45 +325,6 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         xr_sprintf(c_gloss, "%f", o.forcegloss_v);
         appendShaderOption(o.forcegloss, "FORCE_GLOSS", c_gloss);
     }
-
-    // SKIN_COLOR reads a member the model vertex shaders' input no longer has.
-    appendShaderOption(false, "SKIN_COLOR", "1");
-
-    // SSAO Blur
-    appendShaderOption(o.ssao_blur_on, "USE_SSAO_BLUR", "1");
-
-    // SSAO HDAO
-    if (o.ssao_hdao)
-    {
-        options.add("HDAO", "1");
-        sh_name.append(static_cast<u32>(1)); // HDAO on
-        sh_name.append(static_cast<u32>(0)); // HBAO off
-        sh_name.append(static_cast<u32>(0)); // Half data off
-    }
-    else // SSAO HBAO
-    {
-        sh_name.append(static_cast<u32>(0)); // HDAO off
-        sh_name.append(o.ssao_hbao);         // HBAO on/off
-        sh_name.append(o.ssao_half_data);    // Half data on/off
-
-        if (o.ssao_hbao)
-        {
-            if (o.ssao_half_data)
-                options.add("SSAO_OPT_DATA", "2");
-            else
-                options.add("SSAO_OPT_DATA", "1");
-
-            if (o.hbao_vectorized)
-                options.add("VECTORIZED_CODE", "1");
-
-            options.add("USE_HBAO", "1");
-        }
-    }
-
-    // GTAO: the AO term is pre-rendered and guided-filtered into $user$ssao_temp by
-    // phase_gtao; USE_GTAO switches combine_1 from the inline calc to sampling s_occ.
-    // Not under MSAA - the pre-pass reads the deferred position as a plain 2D surface.
-    appendShaderOption(!o.msaa && ps_r_ssao_mode == ssao_mode_gtao, "USE_GTAO", "1");
 
     // skinning
     // SKIN_NONE
@@ -440,15 +387,6 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     else
         sh_name.append(static_cast<u32>(0));
 
-    if (RImplementation.o.advancedpp && ps_r_ssao)
-    {
-        xr_sprintf(c_ssao, "%d", ps_r_ssao);
-        options.add("SSAO_QUALITY", c_ssao);
-        sh_name.append(ps_r_ssao);
-    }
-    else
-        sh_name.append(static_cast<u32>(0));
-
     // Sun quality
     if (RImplementation.o.advancedpp && ps_r_sun_quality)
     {
@@ -464,83 +402,6 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         const bool steepParallax = RImplementation.o.advancedpp && ps_r2_ls_flags.test(R2FLAG_STEEP_PARALLAX);
         appendShaderOption(steepParallax, "ALLOW_STEEPPARALLAX", "1");
     }
-
-    // Geometry buffer optimization
-    appendShaderOption(o.gbuffer_opt, "GBUFFER_OPTIMIZATION", "1");
-
-    // Shader Model 4.1
-    appendShaderOption(o.dx11_sm4_1, "SM_4_1", "1");
-
-    // Shader Model 5.0
-    appendShaderOption(true, "SM_5", "1");
-
-    // Double precision
-    appendShaderOption(HW.DoublePrecisionFloatShaderOps, "DOUBLE_PRECISION", "1");
-
-    // Extended doubles instructions
-    appendShaderOption(HW.ExtendedDoublesShaderInstructions, "EXTENDED_DOUBLES", "1");
-
-    // SAD4 intrinsic support
-    appendShaderOption(HW.SAD4ShaderInstructions, "SAD4_SUPPORTED", "1");
-
-    // Be carefull!!!!! this should be at the end to correctly generate
-    // compiled shader name;
-    // add a #define for MSAA support
-    if (o.msaa)
-    {
-        appendShaderOption(o.msaa, "USE_MSAA", "1");
-
-        // Number of samples
-        {
-            c_msaa_samples[0] = char(o.msaa_samples) + '0';
-            c_msaa_samples[1] = 0;
-            appendShaderOption(o.msaa_samples, "MSAA_SAMPLES", c_msaa_samples);
-        }
-        // Current sample
-        {
-            c_msaa_current_sample[0] = '0';
-            c_msaa_current_sample[1] = 0;
-
-            appendShaderOption(m_MSAASample >= 0 ? m_MSAASample : 0,
-                "ISAMPLE", c_msaa_current_sample);
-        }
-
-        appendShaderOption(true, "MSAA_OPTIMIZATION", "1");
-
-        switch (o.msaa_alphatest)
-        {
-        case MSAA_ATEST_DX10_1_ATOC:
-            options.add("MSAA_ALPHATEST_DX10_1_ATOC", "1");
-
-            sh_name.append(static_cast<u32>(0)); // DX10_0_ATOC   off
-            sh_name.append(static_cast<u32>(1)); // DX10_1_ATOC   on
-            sh_name.append(static_cast<u32>(0)); // DX10_1_NATIVE off
-            break;
-        case MSAA_ATEST_DX10_1_NATIVE:
-            options.add("MSAA_ALPHATEST_DX10_1", "1");
-
-            sh_name.append(static_cast<u32>(0)); // DX10_0_ATOC   off
-            sh_name.append(static_cast<u32>(0)); // DX10_1_ATOC   off
-            sh_name.append(static_cast<u32>(1)); // DX10_1_NATIVE on
-            break;
-        default:
-            sh_name.append(static_cast<u32>(0)); // DX10_0_ATOC   off
-            sh_name.append(static_cast<u32>(0)); // DX10_1_ATOC   off
-            sh_name.append(static_cast<u32>(0)); // DX10_1_NATIVE off
-        }
-    }
-    else
-    {
-        sh_name.append(static_cast<u32>(0)); // MSAA off
-        sh_name.append(static_cast<u32>(0)); // No MSAA samples
-        sh_name.append(static_cast<u32>(0)); // No MSAA optimization
-        sh_name.append(static_cast<u32>(0)); // DX10_0_ATOC   off
-        sh_name.append(static_cast<u32>(0)); // DX10_1_ATOC   off
-        sh_name.append(static_cast<u32>(0)); // DX10_1_NATIVE off
-    }
-
-    // The shaders read s_smap, the sun cascade array, as an array (shadow.h): one array view binds it.
-    options.add("SMAP_ARRAY", "1");
 
     // finish
     options.finish();

@@ -16,11 +16,7 @@ static const float3 kFront = float3(0.36f, 0.36f, 0.36f);
 
 float3 da_item_normal(int2 at)
 {
-#ifdef GBUFFER_OPTIMIZATION
 	return gbuf_unpack_normal(s_item_position.Load(int3(at, 0)).xy);
-#else
-	return normalize(s_item_normal.Load(int3(at, 0)).xyz);
-#endif
 }
 
 float da_item_depth(int2 at) { return s_item_depth.Load(int3(at, 0)).x; }
@@ -61,10 +57,8 @@ float3 da_item_light(int2 at, float occlusion, float gain)
 	const float nv = saturate(-N.z);
 
 	float metal = 0.0f;
-#ifdef GBUFFER_OPTIMIZATION
 	const float word = s_item_position.Load(int3(at, 0)).w;
 	metal = gbuf_unpack_set(word) * gbuf_unpack_metal(word);
-#endif
 	const float3 f0 = lerp((0.035f + 0.065f * gloss).xxx, albedo, metal);
 
 	const float key = saturate(dot(N, kKey)), rim = saturate(dot(N, kRim));

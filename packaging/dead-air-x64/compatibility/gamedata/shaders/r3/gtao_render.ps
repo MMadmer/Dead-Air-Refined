@@ -17,14 +17,12 @@
 //     slice 0 of the donor's volume - see gtao_noise.h), not from a texture file.
 //
 // Drawn with da_fullscreen.vs over g_combine (see r4_rendertarget_phase_gtao.cpp).
-// Runs at FULL resolution, like the donor. The body is gtao_render_pixel (gtao.h), shared
-// with gtao_render.cs.
+// Runs at FULL resolution, like the donor. The body is gtao_render_pixel (gtao.h).
 
 #include "gtao.h"
 
 // The full input signature stays: the pass links against da_fullscreen.vs.
 float2 main(float2 tc0 : TEXCOORD0, float4 hpos : SV_Position) : SV_Target
 {
-    DA_STAGE_EXACT float2 r = gtao_render_pixel(uint2(hpos.xy));
-    return r;
+    return gtao_render_pixel(uint2(hpos.xy));
 }

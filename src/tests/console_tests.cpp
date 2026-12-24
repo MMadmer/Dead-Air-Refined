@@ -75,6 +75,28 @@ TEST(console, commands)
     tests::golden_list("console/commands.txt", out);
 }
 
+// A retired command takes every line an old user.ltx or preset has for it and keeps answering what the renderer does.
+TEST(console, retired)
+{
+    start_console();
+    const auto status_after = [](const char* name, const char* argument) {
+        IConsole_Command* command = Console->GetCommand(name);
+        command->Execute(argument);
+        IConsole_Command::TStatus status{};
+        command->GetStatus(status);
+        return std::string(status);
+    };
+    for (const char* quality : {"st_opt_off", "st_opt_low", "st_opt_medium", "st_opt_high"})
+        CHECK(status_after("r2_ssao", quality) == "st_opt_high");
+    for (const char* samples : {"st_opt_off", "2x", "4x", "8x"})
+        CHECK(status_after("r3_msaa", samples) == "st_opt_off");
+    for (const char* mode : {"default", "hdao", "hbao", "gtao"})
+        CHECK(status_after("r2_ssao_mode", mode) == "gtao");
+    CHECK(status_after("r2_ssao_mode", "disabled") == "disabled");
+    CHECK(status_after("r2_ssao_mode", "hbao") == "gtao");
+    CHECK(status_after("r2_ssao_hdao", "on").empty());
+}
+
 TEST(console, actions)
 {
     std::string out;

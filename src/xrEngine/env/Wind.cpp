@@ -38,6 +38,9 @@ float value_noise(float x)
     return h(i) * (1.f - s) + h(i + 1.f) * s;
 }
 
+// A mean speed at 10 m as the ceiling the ticks turn into metres a second: 11 * base * (0.55 + 0.4 * base).
+float ceiling_of(float ms) { return clampr((-6.05f + std::sqrt(36.6f + 17.6f * ms)) / 8.8f, 0.f, 1.f); }
+
 struct MotorRow
 {
     const float* pos;
@@ -226,9 +229,8 @@ void Wind::Reseed(float seed)
 // The weather's strength by its cycle's name, or the climate's; negative when neither says anything.
 float Wind::Profile()
 {
-    // The climate's mean speed as the ceiling the ticks turn into m/s: 11 * base * (0.55 + 0.4 * base).
     if (m_drive.climate_ms >= 0.f)
-        return clampr((-6.05f + std::sqrt(36.6f + 17.6f * m_drive.climate_ms)) / 8.8f, 0.f, 1.f);
+        return ceiling_of(m_drive.climate_ms);
 
     const shared_str& name = m_drive.cycle;
     if (!name.size())
@@ -272,6 +274,8 @@ void Wind::Tick(float delta)
         base = std::max(m_profile_smooth * (0.70f + 0.60f * authored), rains);
     else
         base = std::max(authored, rains);
+    if (wind_settings.force < 0.f && m_drive.storm_ms > 0.f)
+        base = std::max(base, ceiling_of(m_drive.storm_ms));
     now.base = base;
 
     // Three scales of time that never fall together: a trend of minutes, waves of 14 s, and a fast layer that matters
@@ -323,12 +327,19 @@ void Wind::Tick(float delta)
 
     // The heading: a drift of tens of degrees over ten minutes, as fronts turn the wind; a wander, broad in light air and
     // tight in a storm; a fine jitter. The keys' heading h points along (-sin h, 0, cos h), as Fvector::setHP does.
-    const float drift = (value_noise(t * (1.f / 540.f) + 71.3f) * 2.f - 1.f) * deg2rad(70.f);
+    float drift = (value_noise(t * (1.f / 540.f) + 71.3f) * 2.f - 1.f) * deg2rad(70.f);
     const float wander = (value_noise(t * (1.f / 30.f) + 41.7f) * 2.f - 1.f) * deg2rad(35.f - 22.f * base) +
         (value_noise(t * (1.f / 8.f) + 53.9f) * 2.f - 1.f) * deg2rad(8.f);
-    now.dir = -m_drive.direction + drift + wander;
+    float heading = -m_drive.direction;
+    // A storm turns it into its own way.
+    if (const float share = std::min(m_drive.storm_ms * (1.f / 6.f), 1.f); share > 0.f)
+    {
+        heading += share * angle_normalize_signed(atan2f(m_drive.storm_way.x, m_drive.storm_way.y) - heading);
+        drift *= 1.f - 0.8f * share;
+    }
+    now.dir = heading + drift + wander;
     // In the northern hemisphere the wind turns clockwise with the height, by some 25 degrees at the clouds.
-    now.dir_aloft = -m_drive.direction + drift + deg2rad(25.f);
+    now.dir_aloft = heading + drift + deg2rad(25.f);
 
     // The field of gusts rides downwind, faster in stronger weather, and wraps at its period.
     const float front_speed = 5.f + 9.f * base;

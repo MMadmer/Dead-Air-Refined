@@ -5,75 +5,23 @@
 // How far a foliage receiver moves toward the sun before its shadow test (m, view space).
 #define DA_FOLIAGE_SHADOW_PUSH	0.03f
 
-#ifdef USE_MINMAX_SM
-#define SM_MINMAX
-#endif
-
-// Stock ladder: SUN_QUALITY 3 (ultra) takes the 7x7 Gather kernel, 4 (extreme) the PCSS
-// blocker search whose penumbra widens with the occluder distance (shadow.h, shadow_hw_hq).
-// The path was once retired for a per-cascade PCF kernel that shadow_hw no longer carries;
-// without it the top two tiers silently fell back to the plain 4-tap PCF of "high".
+// SUN_QUALITY 3 (ultra) takes the 7x7 filter, 4 (extreme) the contact hardening one, whose penumbra widens with the
+// distance to the occluder (shadow.h, shadow_hw_hq); below them the 9-tap tent.
 #if SUN_QUALITY>2
-#define ULTRA_SHADOWS_ON
-#endif //	SUN_QUALITY>2
-
-#ifdef ULTRA_SHADOWS_ON
 #define USE_ULTRA_SHADOWS
 #endif
 
 #include "shadow.h"
 #include "da_sss.h"	// screen-space contact shadows, r__sss (off by default)
 #include "da_rt_consumer.h"	// ray traced sun shadow (RTX)
-
 #include "da_sun_seam.h"
 
-#ifdef USE_SUNFILTER
-#ifdef MSAA_OPTIMIZATION
-float4 main ( v2p_volume I, uint iSample : SV_SAMPLEINDEX  ) : SV_Target
-#else
-float4 main ( v2p_volume I  ) : SV_Target
-#endif
-{
-	//float4 _P = tex2D( s_position, tc );
-
-	gbuffer_data gbd = gbuffer_load_data( GLD_P(I.tc, I.hpos, ISAMPLE) );
-
-	da_spec_aa( gbd.N ); DA_PBR_PIXEL( gbd );	// the lobe widened by the normal's spread over the pixel (lmodel.h)
-
-	// The receiver's offset against shadow acne. Two-sided foliage (the blade grass) moves TOWARD the sun
-	// instead: the stock push along N carries a back-lit blade behind its own caster, and the sunlight
-	// through it (lmodel.h) would be shadowed by the blade itself.
-	[branch] if (da_is_foliage(gbd.mtl))
-		gbd.P -= Ldynamic_dir.xyz * DA_FOLIAGE_SHADOW_PUSH;
-#ifdef	GBUFFER_OPTIMIZATION
-	else
-		gbd.P += gbd.N*0.015f;	//	Emulate virtual offset
-#endif	//	GBUFFER_OPTIMIZATION
-
-	float4 _P = float4( gbd.P, 1.f);
-
-	float4 PS = mul( m_shadow,  _P );
-
-	float s	= shadowtest_sun( PS, I.tcJ ) * sunmask( _P );
-	[branch] if ( da_rt.y > 0.5f )
-		s *= s_rt_sun.Load( int3( I.hpos.xy, 0 ) );
-
-	return s;
-}
-#else
-#ifdef MSAA_OPTIMIZATION
-float4 main ( v2p_volume I,  uint iSample : SV_SAMPLEINDEX ) : SV_Target
-#else
-// The light after the seam's own pass (GVK_SUN_SPLIT_LIGHT): no discard is left in it, the tests stand before it.
-#ifdef GVK_SUN_SPLIT_LIGHT
+// The light has no discard, the seam's pass (GVK_SUN_SPLIT_MASK) took it: the tests stand before the shader.
+#ifndef GVK_SUN_SPLIT_MASK
 [earlydepthstencil]
 #endif
 float4 main ( v2p_volume I ) : SV_Target
-#endif
 {
-	//float4 	_P	= tex2D( s_position, tc );
-	//float4	_N	= tex2D( s_normal, tc );
-
 	gbuffer_data gbd = gbuffer_load_data( GLD_P(I.tc.xy/I.tc.w, I.hpos, ISAMPLE) );
 
 	da_spec_aa( gbd.N );	// the lobe widened by the normal's spread over the pixel (lmodel.h)
@@ -83,10 +31,8 @@ float4 main ( v2p_volume I ) : SV_Target
 	// through it (lmodel.h) would be shadowed by the blade itself.
 	[branch] if (da_is_foliage(gbd.mtl))
 		gbd.P -= Ldynamic_dir.xyz * DA_FOLIAGE_SHADOW_PUSH;
-#ifdef	GBUFFER_OPTIMIZATION
 	else
 		gbd.P += gbd.N*0.015f;	//	Emulate virtual offset
-#endif	//	GBUFFER_OPTIMIZATION
 
 	float4 _P = float4( gbd.P, gbd.mtl );
 	float4  _N = float4( gbd.N, gbd.hemi );
@@ -107,35 +53,18 @@ float4 main ( v2p_volume I ) : SV_Target
 	float rt_sun = 1.0f;
 	[branch] if ( da_rt.y > 0.5f )
 		rt_sun = s_rt_sun.Load( int3( I.hpos.xy, 0 ) );
-#ifdef GVK_SUN_SPLIT_LIGHT
 	const float share = da_sun_share( P4, PS );
-#endif
 	// The material the light model below is given.
 #ifdef USE_R2_STATIC_SUN
 #define DA_SUN_LM_MTL xmaterial
 #else
 #define DA_SUN_LM_MTL gbd.mtl
 #endif
-	bool zero = s <= 0.0f || rt_sun <= 0.0f;
-#ifdef GVK_SUN_SPLIT_LIGHT
-	zero = zero || share <= 0.0f;
-#endif
-	zero = zero || ( !da_is_foliage( DA_SUN_LM_MTL ) && !da_is_snowy( DA_SUN_LM_MTL ) && dot( _N.xyz, -Ldynamic_dir.xyz ) <= 0.0f );
+	const bool zero = s <= 0.0f || rt_sun <= 0.0f || share <= 0.0f
+		|| ( !da_is_foliage( DA_SUN_LM_MTL ) && !da_is_snowy( DA_SUN_LM_MTL ) && dot( _N.xyz, -Ldynamic_dir.xyz ) <= 0.0f );
 	[branch] if ( zero )
 		return 0.0f;
-	#if defined	(USE_SJITTER) || SUN_QUALITY==2 // Hight quality
-			s 	*= shadow_pcf5(PS); // the 9-tap tent: as soft as the jittered 8 taps, without their noise
-	#else
-#ifdef SM_MINMAX
-		#ifdef USE_SJITTER
-			s 	*= shadow_dx10_1( PS, I.tcJ, I.hpos.xy );
-		#else
-			s *= shadow( PS );
-		#endif
-#else
-			s *= shadow( PS );
-#endif
-	#endif
+	s *= shadow( PS );
 
 	// Ray traced sun shadow of the static world (raytracing.md 3.5): while it runs, the near and middle
 	// maps no longer hold the static casters (vegetation, characters and moving objects stay in
@@ -156,9 +85,7 @@ float4 main ( v2p_volume I ) : SV_Target
 	[branch] if (s <= 0.0f)
 		return 0.0f;
 
-#ifdef GVK_SUN_SPLIT_LIGHT
 	s *= share;
-#endif
 
 	// ----- light-model
 	DA_PBR_PIXEL( gbd );	// the pixel's material for the light model (da_pbr.h)
@@ -171,4 +98,3 @@ float4 main ( v2p_volume I ) : SV_Target
 	return 		blend( Ldynamic_color * light * s/*float4( 1.f, 0.2f, 0.2f, 1.f)*/, I.tc );
 #endif
 }
-#endif

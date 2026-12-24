@@ -3,6 +3,7 @@
 #include "Environment.h"
 #include "thunderbolt.h"
 #include "xr_efflensflare.h"
+#include "env/SunLight.h"
 
 #include "IGame_Level.h"
 
@@ -112,7 +113,7 @@ void CEnvDescriptor::ed_show_params(const env::Weather& weather)
 
         if (ImGui::Button("Calculate sun direction"))
         {
-            std::tie(sun_dir, std::ignore) = CEnvDescriptorMixer::calculate_dynamic_sun_dir(exec_time, sun_azimuth);
+            sun_dir = env::held_over_horizon(env::stock_sun(exec_time, sun_azimuth)).first;
         }
         ItemHelp("Calculates realistic sun direction, uses sun azimuth");
 

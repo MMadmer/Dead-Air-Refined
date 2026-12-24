@@ -5,13 +5,11 @@
 // HUD wrote. The accumulator carries the sun term alone at that moment, so the result is
 // modulated in (ZERO / SRCCOLOR) and darkens sunlight only.
 //
-// Deliberately standalone: including common.h would drag in the deferred sampler set, whose
-// position target changes type under MSAA. The rest of what this pass needs is declared here.
+// Standalone: what this pass needs of the common headers is declared here.
 
 #include "gbuffer_pack.h"
 
 Texture2D               s_position;     // deferred position: .z is eye-space depth
-Texture2D               s_normal;       // only bound apart when the g-buffer is not packed
 Texture2D               s_smap_hud;     // first-person caster depth
 SamplerComparisonState  smp_smap;
 
@@ -23,18 +21,14 @@ float4 main(float2 tc0 : TEXCOORD0, float4 col : COLOR, float4 pos2d : SV_POSITI
 {
     float4 P = s_position.Load(int3(pos2d.xy, 0));
 
-    // Eye-space depth is written verbatim by the model shaders in both g-buffer layouts, so
-    // it is the one channel that can be trusted here. The lateral part has to be rebuilt with
-    // the HUD field of view: the deferred decompression carries the main camera FOV and would
-    // place a first-person pixel about twice as far off-axis as it really is.
+    // Eye-space depth is written verbatim by the model shaders, so it is the one channel that
+    // can be trusted here. The lateral part has to be rebuilt with the HUD field of view: the
+    // deferred decompression carries the main camera FOV and would place a first-person pixel
+    // about twice as far off-axis as it really is.
     float  Pz = P.z;
     float3 Pe = float3(Pz * (pos2d.xy * hud_pos_decompress.zw - hud_pos_decompress.xy), Pz);
 
-#ifdef GBUFFER_OPTIMIZATION
     float3 N = gbuf_unpack_normal(P.xy);
-#else
-    float3 N = s_normal.Load(int3(pos2d.xy, 0)).xyz;
-#endif
 
     // Lift the sample off its own surface before testing. Two reasons: the stored position is
     // already displaced along the normal by the parallax virtual height (up to 5 cm, and it

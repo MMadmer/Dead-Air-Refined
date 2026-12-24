@@ -245,8 +245,8 @@ crown below) and the ray traced occlusion has no copy of it. A leaf's face turne
 down sees the ground under the crown, in the crown's own shade, not the sky: its hemi falls to three tenths of an
 upward face's (`shrub_face_hemi`; the combine's sky term does not look at the normal) - lit by the whole sky, a
 white poplar's felted undersides, all a tall crown shows from below, read white over every tree of it, and the
-players took them for birches' white leaves; screen-space occlusion (GTAO, HBAO, the
-stock SSAO) takes three tenths of its share on the foliage material codes in the combine (`combine_1.ps`) - with
+players took them for birches' white leaves; screen-space occlusion (GTAO)
+takes three tenths of its share on the foliage material codes in the combine (`combine_1.ps`) - with
 all of it a crown's inside read up to a third darker without the ray traced occlusion than with it, twice occluded. The blade
 grass shares the codes and the rule.
 

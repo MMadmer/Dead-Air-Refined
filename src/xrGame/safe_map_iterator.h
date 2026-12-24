@@ -30,6 +30,9 @@ protected:
     IC _iterator& next();
     IC void start_timer();
     IC bool time_over();
+    // The rest of a pass whose timer runs already.
+    template <typename _update_predicate>
+    IC u32 go_on(const _update_predicate& predicate, bool const iterate_as_first_time_next_time);
 
 public:
     IC CSafeMapIterator();
