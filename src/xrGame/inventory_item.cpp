@@ -343,7 +343,10 @@ void CInventoryItem::reinit()
 
 bool CInventoryItem::can_kill() const { return false; }
 CInventoryItem* CInventoryItem::can_kill(CInventory* inventory) const { return (nullptr); }
-const CInventoryItem* CInventoryItem::can_kill(const xr_vector<const CGameObject*>& items) const { return (nullptr); }
+const CInventoryItem* CInventoryItem::can_kill(const xr_vector<ObjectRef<const CGameObject>>& items) const
+{
+    return (nullptr);
+}
 CInventoryItem* CInventoryItem::can_make_killing(const CInventory* inventory) const { return (nullptr); }
 bool CInventoryItem::ready_to_kill() const { return false; }
 void CInventoryItem::activate_physic_shell()

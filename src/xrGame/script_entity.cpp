@@ -132,8 +132,8 @@ bool CScriptEntity::CheckTypeVisibility(const char* section_name)
     CVisualMemoryManager::VISIBLES::const_iterator E = m_monster->memory().visual().objects().end();
     for (; I != E; ++I)
     {
-        VERIFY((*I).m_object);
-        if (!xr_strcmp(section_name, (*I).m_object->cNameSect().c_str()))
+        const CGameObject* object = (*I).m_object;
+        if (object && !xr_strcmp(section_name, object->cNameSect().c_str()))
             return (true);
     }
     return (false);

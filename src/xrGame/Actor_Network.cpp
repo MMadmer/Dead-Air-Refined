@@ -314,13 +314,6 @@ void CActor::net_Destroy()
     Engine.Sheduler.Unregister(this);
 }
 
-void CActor::net_Relcase(IGameObject* O)
-{
-    inherited::net_Relcase(O);
-
-    memory().remove_links(O);
-}
-
 void CActor::OnChangeVisual()
 {
     // The caster mirrors this skeleton bone by bone, so a new model invalidates every link.

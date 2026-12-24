@@ -143,7 +143,6 @@ public:
 
     // Network
     virtual void net_Export(NET_Packet& P); // export to server
-    virtual void net_Relcase(IGameObject* O);
 
     virtual void SelectAnimation(const Fvector& _view, const Fvector& _move, float speed) = 0;
 

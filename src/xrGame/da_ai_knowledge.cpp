@@ -544,7 +544,7 @@ u32 hit_time(const CAI_Stalker& npc, const CEntityAlive* enemy)
         return 0;
     const CHitMemoryManager& hits = npc.memory().hit();
     if (active_state(npc))
-        return hits.last_hit_object_id() == enemy->ID() ? hits.last_hit_time() : 0;
+        return hits.last_hit_object() == enemy ? hits.last_hit_time() : 0;
     const MemorySpace::CHitObject* hit = hits.hit(enemy);
     return hit ? hit->m_level_time : 0;
 }
@@ -935,7 +935,7 @@ bool hook_make_invisible(const CAI_Stalker& npc, MemorySpace::CVisibleObject& ob
         return true;
 
     // Own sight only: a mate refreshing the shared entry no longer keeps this NPC "seeing" the target.
-    const auto seen = state->own_seen.find(object_id(object.m_object));
+    const auto seen = state->own_seen.find(object.m_object.handle().id);
     const u32 still = npc.memory().visual().current_state().m_still_visible_time;
     if (seen == state->own_seen.end() || seen->second + still < now())
         object.visible(mask, false);
@@ -1090,7 +1090,7 @@ namespace
 template <typename T>
 void observe_entry(CAI_Stalker& npc, const MemorySpace::CMemoryObject<T>& entry, Source source)
 {
-    const auto* entity = smart_cast<const CEntityAlive*>(entry.m_object);
+    const auto* entity = smart_cast<const CEntityAlive*>(entry.m_object.get());
     if (!entity || !entity->g_Alive() || entity->ID() == npc.ID())
         return;
     Estimate estimate{};
@@ -1246,7 +1246,7 @@ const xr_vector<MemorySpace::CVisibleObject>* script_visible_objects(CCustomMons
     {
         if (!entry.m_object || !entry.m_squad_mask.test(mask))
             continue;
-        const auto* entity = smart_cast<const CEntityAlive*>(entry.m_object);
+        const auto* entity = smart_cast<const CEntityAlive*>(entry.m_object.get());
         if (!entity || !entity->g_Alive())
         {
             result.push_back(entry);
@@ -1283,7 +1283,7 @@ const xr_vector<MemorySpace::CSoundObject>* script_sound_objects(CCustomMonster&
     {
         if (!entry.m_squad_mask.test(mask))
             continue;
-        const auto* entity = smart_cast<const CEntityAlive*>(entry.m_object);
+        const auto* entity = smart_cast<const CEntityAlive*>(entry.m_object.get());
         if (!entity || !entity->g_Alive())
         {
             result.push_back(entry);

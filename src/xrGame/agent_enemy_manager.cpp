@@ -408,7 +408,7 @@ void CAgentEnemyManager::permutate_enemies()
                     continue;
                 }
 
-                if (hit.last_hit_object_id() != (*i).m_object->ID())
+                if (hit.last_hit_object() != (*i).m_object)
                     continue;
 
                 (*i).m_distribute_mask.assign((*i).m_distribute_mask.get() | object().member().mask(&(*I)->object()));

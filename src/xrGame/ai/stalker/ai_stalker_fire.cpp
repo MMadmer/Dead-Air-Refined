@@ -446,11 +446,9 @@ void CAI_Stalker::update_best_item_info_impl()
     // check if we remember we saw item which can kill
     // or items which can make my item killing
     {
-        xr_vector<const CGameObject*>::const_iterator I = memory().item().objects().begin();
-        xr_vector<const CGameObject*>::const_iterator E = memory().item().objects().end();
-        for (; I != E; ++I)
+        for (const CGameObject* object : memory().item().objects())
         {
-            const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(*I);
+            const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(object);
             if (!inventory_item || !memory().item().useful(&inventory_item->object()))
                 continue;
             CInventoryItem* item = inventory_item->can_kill(&inventory());
@@ -491,11 +489,9 @@ void CAI_Stalker::update_best_item_info_impl()
 
     // check if we remember we saw item to kill
     // and item which can make this item killing
-    xr_vector<const CGameObject*>::const_iterator I = memory().item().objects().begin();
-    xr_vector<const CGameObject*>::const_iterator E = memory().item().objects().end();
-    for (; I != E; ++I)
+    for (const CGameObject* object : memory().item().objects())
     {
-        const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(*I);
+        const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(object);
         if (!inventory_item || !memory().item().useful(&inventory_item->object()))
             continue;
         const CInventoryItem* item = inventory_item->can_kill(memory().item().objects());
@@ -844,15 +840,11 @@ void CAI_Stalker::notify_on_wounded_or_killed(IGameObject* object)
 
 void CAI_Stalker::notify_on_wounded_or_killed()
 {
-    ALife::_OBJECT_ID last_hit_object_id = memory().hit().last_hit_object_id();
-    if (last_hit_object_id == ALife::_OBJECT_ID(-1))
-        return;
-
-    IGameObject* object = Level().Objects.net_Find(last_hit_object_id);
+    const IGameObject* object = memory().hit().last_hit_object();
     if (!object)
         return;
 
-    notify_on_wounded_or_killed(object);
+    notify_on_wounded_or_killed(const_cast<IGameObject*>(object));
 }
 
 void CAI_Stalker::wounded(bool value)

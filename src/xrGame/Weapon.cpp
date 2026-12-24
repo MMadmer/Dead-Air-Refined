@@ -1714,16 +1714,14 @@ CInventoryItem* CWeapon::can_kill(CInventory* inventory) const
     return (nullptr);
 }
 
-const CInventoryItem* CWeapon::can_kill(const xr_vector<const CGameObject*>& items) const
+const CInventoryItem* CWeapon::can_kill(const xr_vector<ObjectRef<const CGameObject>>& items) const
 {
     if (m_ammoTypes.empty())
         return (this);
 
-    xr_vector<const CGameObject*>::const_iterator I = items.begin();
-    xr_vector<const CGameObject*>::const_iterator E = items.end();
-    for (; I != E; ++I)
+    for (const CGameObject* item : items)
     {
-        const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(*I);
+        const CInventoryItem* inventory_item = smart_cast<const CInventoryItem*>(item);
         if (!inventory_item)
             continue;
 

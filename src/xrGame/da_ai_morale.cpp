@@ -1521,7 +1521,7 @@ void update(CAI_Stalker& npc, float)
     s->allies = 0;
     for (const auto& seen : npc.memory().visual().objects())
     {
-        const auto* ally = smart_cast<const CEntityAlive*>(seen.m_object);
+        const auto* ally = smart_cast<const CEntityAlive*>(seen.m_object.get());
         if (!ally || ally == &npc || !ally->g_Alive() || find_mate(*s, ally->ID()) ||
             !smart_cast<const CInventoryOwner*>(ally) ||
             npc.Position().distance_to(ally->Position()) > g_cfg.ally_radius ||

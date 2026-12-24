@@ -127,6 +127,7 @@ const xr_vector<MemorySpace::CVisibleObject>& CScriptGameObject::memory_visible_
             LuaMessageType::Error, "CGameObject : cannot access class member memory_visible_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_visible_objects
     if (const auto* known = DaAi::Know::script_visible_objects(*monster))
         return *known;
@@ -143,6 +144,7 @@ const xr_vector<MemorySpace::CSoundObject>& CScriptGameObject::memory_sound_obje
             LuaMessageType::Error, "CGameObject : cannot access class member memory_sound_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_sound_objects
     if (const auto* known = DaAi::Know::script_sound_objects(*monster))
         return *known;
@@ -159,6 +161,7 @@ const xr_vector<MemorySpace::CHitObject>& CScriptGameObject::memory_hit_objects(
             LuaMessageType::Error, "CGameObject : cannot access class member memory_hit_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_hit_objects
     if (const auto* known = DaAi::Know::script_hit_objects(*monster))
         return *known;

@@ -194,7 +194,7 @@ public:
 public:
     virtual bool can_kill() const;
     virtual CInventoryItem* can_kill(CInventory* inventory) const;
-    virtual const CInventoryItem* can_kill(const xr_vector<const CGameObject*>& items) const;
+    virtual const CInventoryItem* can_kill(const xr_vector<ObjectRef<const CGameObject>>& items) const;
     virtual bool ready_to_kill() const;
     virtual bool NeedToDestroyObject() const;
     virtual ALife::_TIME_ID TimePassedAfterIndependant() const;

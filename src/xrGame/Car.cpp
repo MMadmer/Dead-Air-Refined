@@ -1650,13 +1650,6 @@ float CCar::RefWheelCurTorque()
         return 0.f;
     return EngineCurTorque() * ((m_current_gear_ratio < 0.f) ? -m_current_gear_ratio : m_current_gear_ratio);
 }
-void CCar::net_Relcase(IGameObject* O)
-{
-    inherited::net_Relcase(O);
-    if (m_memory)
-        m_memory->remove_links(O);
-}
-
 void CCar::ASCUpdate()
 {
     for (u16 i = 0; i < cAsCallsnum; ++i)

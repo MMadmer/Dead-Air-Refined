@@ -56,7 +56,8 @@ public:
     virtual void reinit();
     virtual void reload(LPCSTR section);
     virtual void update(float time_delta);
-    void remove_links(IGameObject* object);
+    // Takes out what was about objects that are gone.
+    void forget_lost() const;
     virtual void on_restrictions_change();
 
 public:

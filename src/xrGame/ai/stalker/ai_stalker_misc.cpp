@@ -190,7 +190,7 @@ void CAI_Stalker::process_enemies()
         if (!(*I).visible(mask))
             continue;
 
-        const CAI_Stalker* member = smart_cast<const CAI_Stalker*>((*I).m_object);
+        const CAI_Stalker* member = smart_cast<const CAI_Stalker*>((*I).m_object.get());
         if (!member)
             continue;
 
