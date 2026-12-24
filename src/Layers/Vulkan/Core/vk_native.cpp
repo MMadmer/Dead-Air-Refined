@@ -139,6 +139,12 @@ bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs)
     return result == VK_SUCCESS;
 }
 
+UINT64 FrameTail(gvk::Device* device)
+{
+    const Device* dev = IsLayerDevice(device) ? Device::From(device) : nullptr;
+    return dev && dev->stream ? UINT64(dev->stream->FrameTail().count()) : 0;
+}
+
 void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs)
 {
     Record(context, [srvs, uavs](Context* c) { c->SaveSection(srvs, uavs); });

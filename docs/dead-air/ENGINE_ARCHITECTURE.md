@@ -52,6 +52,21 @@ The renderer's own layers, bottom to top: device and memory (`Core`), the backen
 scene (proxies, instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the
 frame (`Deferred`: the table of passes).
 
+### Start and end
+
+What the program is made of for the whole of its run is a table of services (`src/xrEngine/Start/EngineServices.cpp`):
+the name, the services it needs, how it starts and how it stops. Nothing else holds the order. A service starts when all
+it needs are up - on the primary thread in the order of the table, or beside it on a worker (`Lane::Beside`: the sound,
+the input devices, files that wait for the disk) - and the services stop on the primary thread in the reverse of the order
+they came up in, so what a service needs is there until it has stopped. A need that is no service and needs that go round
+in a circle end the start with the names (`src/xrEngine/Start/Services.h`); `src/tests/start_tests.cpp` holds the engine's
+own table to it.
+
+- A new part of that lifetime is a line of the table; one that waits for a disk, a device or the network starts beside.
+- A need says what is really used, not what happened to come first: a need too many makes the start longer.
+- The log says for every service how long it took and when it was up, and the same for the parts of the long ones
+  (`src/xrEngine/Start/StartupProfile.h`).
+
 ## 3. The frame
 
 The phases of a frame, in order. A system is a line of a table: its name, its phase, the data it reads and writes and,
@@ -67,7 +82,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 
 | Phase | What happens |
 |---|---|
-| Input | the clock; devices are pumped to the last event; the player's command of the frame is made |
+| Input | the clock; devices are pumped to the last event; the player's command of the frame is made. A frame waits for the card ahead of all this, not in the middle, wherever that costs no frames (VULKAN_RENDERER.md, section 9) |
 | Time | the console, the streams' finished work, the weather snapshot |
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
 | Objects | the objects' frame update: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
@@ -211,6 +226,11 @@ How many pieces may lie about is the quality preset's (`r__debris`): past it the
 from the engine as released under `src/tests/golden`. What must not change - bytes of saves, the names Lua sees, console
 commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
 corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
+
+Where the time of a frame goes is read, not guessed: a scope names itself by a zone (`src/xrCore/Prof.h`), and the
+editor's Profiler window and `dar_trace` (`src/xrEngine/Profile`) show the zones of every thread and the passes of the card
+for a single frame. A new system, task or long function has its zone from the start (`DIAGNOSTIC_REPORTS.md`, "What a frame
+is made of").
 
 ## 8. Portability
 

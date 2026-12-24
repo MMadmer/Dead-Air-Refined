@@ -1127,6 +1127,7 @@ u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float sp
 
 void player_hud::update(const Fmatrix& cam_trans)
 {
+    const Prof::Zone zone("hands");
     Fmatrix trans = cam_trans;
     // only while the first-person hud is what is seen: in third person or a vehicle the actor's
     // shadow and everything else stay as they are

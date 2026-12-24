@@ -185,6 +185,17 @@ public:
     }
 };
 
+// dar_trace [frames]: what every thread and the card do in the next frames, written among the logs for chrome://tracing
+// or Perfetto. The window that shows the same is the editor's Profiler.
+class CCC_Trace : public IConsole_Command
+{
+public:
+    CCC_Trace(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr args) override { Engine.Tracer.ask(*args ? u32(std::max(atoi(args), 1)) : 30u); }
+    void Info(TInfo& I) override { xr_sprintf(I, "frames, 1 to %u", xray::profile::Tracer::MaxFrames); }
+};
+
 // The classes of the scheduler with what their turns took since the last call.
 class CCC_Scheduler : public IConsole_Command
 {
@@ -923,6 +934,7 @@ void CCC_Register()
     CMD4(CCC_Integer, "dar_hitch_ms", &Hitches::slower_than_ms, 0, 1000);
     CMD1(CCC_Hitches, "dar_hitches");
     CMD1(CCC_FrameSchedule, "dar_frame_schedule");
+    CMD1(CCC_Trace, "dar_trace");
     CMD1(CCC_Scheduler, "dar_scheduler");
     CMD3(CCC_Token, "animation_blend_curve", &AnimationBlend::g_curve, animation_blend_curve_token);
 
