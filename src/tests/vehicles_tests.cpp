@@ -178,6 +178,8 @@ TEST(vehicles, a_gearbox_by_hand)
 {
     DriveTrainDef def = engine();
     def.shifts_itself = false;
+    // A heavy engine never quite gets to its idle turns, and keeps them all the same.
+    def.turns_gain = def.turns_lose = 0.1f;
     for (const float pedal : {1.f, 0.4f})
     {
         DriveTrain train(def);
