@@ -1,49 +1,69 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #pragma once
-#include "Common/object_interfaces.h"
-#include "map_location_defs.h"
 
-class CMapLocationWrapper;
+#include "GameTaskDefs.h"
+#include "map_location_list.h"
+#include "map_route.h"
+#include "map_spot_style.h"
+
+#include <array>
+
 class CInventoryOwner;
-class CMapLocation;
+class CMapLocationWrapper;
 
-class CMapManager : public CUIResetNotifier
+// The marks on the player's maps. They belong to the simulation, which saves them; what they look like and which of
+// them are still due is worked out here, on the main thread. Everybody but the maps knows a location by its name.
+class CMapManager final : public CUIResetNotifier
 {
-    CMapLocationWrapper* m_locations_wrapper;
-    vLocations* m_locations;
-    xr_vector<CMapLocation*> m_deffered_destroy_queue;
-
 public:
     CMapManager();
     ~CMapManager() override;
+
     void Update();
-    /*ICF */ vLocations& Locations(); //{return *m_locations;}
-    CMapLocation* AddMapLocation(const shared_str& spot_type, u16 id);
-    CMapLocation* AddRelationLocation(CInventoryOwner* pInvOwner);
-    void RemoveMapLocation(const shared_str& spot_type, u16 id);
-    bool HasMapLocation(const shared_str& spot_type, u16 id);
-    void RemoveMapLocationByObjectID(u16 id); // call on destroy object
-    void RemoveMapLocation(CMapLocation* ml);
-    CMapLocation* GetMapLocation(const shared_str& spot_type, u16 id);
-    void GetMapLocations(const shared_str& spot_type, u16 id, xr_vector<CMapLocation*>& res);
+
+    MapLocationList& Locations();
+    CMapLocation* Find(MapLocationId id) { return Locations().Find(id); }
+    CMapLocation* GetMapLocation(const shared_str& type, u16 object_id) { return Locations().Find(type, object_id); }
+    bool HasMapLocation(const shared_str& type, u16 object_id) { return GetMapLocation(type, object_id) != nullptr; }
+
+    MapLocationId AddMapLocation(const shared_str& type, u16 object_id);
+    // Marks somebody by what he is to the player; the mark there is lives on.
+    MapLocationId AddRelationLocation(CInventoryOwner* person);
+
+    void RemoveMapLocation(MapLocationId id);
+    void RemoveMapLocation(const shared_str& type, u16 object_id);
+    void RemoveMapLocationByObjectID(u16 object_id);
+
+    // The maps point at these locations and at no others.
+    using Pointed = std::array<MapLocationId, eTaskTypeCount>;
+    void PointTo(const Pointed& locations);
+    // For a script that switches pointers itself: they hold until the player's tasks are next looked at.
     void DisableAllPointers();
-    bool GetMapLocationsForObject(u16 id, xr_vector<CMapLocation*>& res);
-    void OnObjectDestroyNotify(u16 id);
-    void ResetStorage() { m_locations = nullptr; }
-#ifdef DEBUG
-    void Dump();
-#endif
-    void Destroy(CMapLocation*);
+    void OnPointersSwitched() { m_pointers_known = false; }
+
+    // The simulation is another one.
+    void ResetStorage()
+    {
+        m_locations = nullptr;
+        m_pointers_known = false;
+    }
 
     void OnUIReset() override;
-
     // The look a module's PDA layout gives the map spots: an <xms-patch> of map_spots.xml, applied
     // now and whenever the file is read again. Empty leaves the stock spots.
     void SetSpotPatch(pcstr patch, pcstr owner_id);
 
-    inline static CUIXml m_uiSpotXml;
-    xr_string m_spotPatch;
-    xr_string m_spotPatchOwner;
+    MapSpotStyles& Styles() { return m_styles; }
+    MapRoutes& Routes() { return m_routes; }
 
 private:
-    DECLARE_SCRIPT_REGISTER_FUNCTION();
+    MapLocationId Add(CMapLocation location);
+
+    CMapLocationWrapper* m_locations_wrapper;
+    MapLocationList* m_locations{};
+    MapSpotStyles m_styles;
+    MapRoutes m_routes;
+    Pointed m_pointed;
+    bool m_pointers_known{};
 };

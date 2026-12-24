@@ -54,7 +54,7 @@ struct SThunderboltDesc
     SFlare* m_GradientTop;
     SFlare* m_GradientCenter;
     shared_str name;
-    CLAItem* color_anim;
+    const CLAItem* color_anim;
 
 public:
     SThunderboltDesc(const CInifile& pIni, shared_str const& sect);

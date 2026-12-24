@@ -212,9 +212,6 @@ CWeapon::CWeapon()
     m_Offset.identity();
     m_StrapOffset.identity();
 
-    m_iAmmoCurrentTotal = 0;
-    m_ammo_revision = 0;
-
     iAmmoElapsed = -1;
     iMagazineSize = -1;
     m_ammoType = 0;
@@ -1214,38 +1211,19 @@ void CWeapon::ParkFoulingState()
             record.foulingStage, record.stress, record.wear);
 }
 
-void CWeapon::OnEvent(NET_Packet& P, u16 type)
+void CWeapon::OnEvent(const GameEvent& event)
 {
-    switch (type)
+    switch (event.type)
     {
-    case GE_ADDON_CHANGE:
-    {
-        P.r_u8(m_flagsAddOnState);
-        InitAddons();
-        UpdateAddonsVisibility();
-    }
-    break;
-
     case GE_WPN_STATE_CHANGE:
     {
-        u8 state;
-        P.r_u8(state);
-        P.r_u8(m_sub_state);
-        //			u8 NewAmmoType =
-        P.r_u8();
-        u8 AmmoElapsed = P.r_u8();
-        u8 NextAmmo = P.r_u8();
-        if (NextAmmo == undefined_ammo_type)
-            m_set_next_ammoType_on_reload = undefined_ammo_type;
-        else
-            m_set_next_ammoType_on_reload = NextAmmo;
-
-        OnStateSwitch(u32(state), GetState());
+        const auto& change = event.as<GameEvent::ItemState>();
+        m_sub_state = change.sub_state;
+        m_set_next_ammoType_on_reload = change.next_ammo;
+        OnStateSwitch(change.state, GetState());
     }
     break;
-    default: { inherited::OnEvent(P, type);
-    }
-    break;
+    default: inherited::OnEvent(event); break;
     }
 };
 
@@ -1290,7 +1268,6 @@ void CWeapon::OnActiveItem()
 {
     //. from Activate
     UpdateAddonsVisibility();
-    m_ammo_revision = 0;
 
     //. Show
     SwitchState(eShowing);
@@ -1301,8 +1278,6 @@ void CWeapon::OnActiveItem()
 
 void CWeapon::OnHiddenItem()
 {
-    m_ammo_revision = 0;
-
     SwitchState(eHiding);
 
     OnZoomOut();
@@ -1316,14 +1291,8 @@ void CWeapon::SendHiddenItem()
     if (!CHudItem::object().getDestroy() && m_pInventory)
     {
         // !!! Just single entry for given state !!!
-        NET_Packet P;
-        CHudItem::object().u_EventGen(P, GE_WPN_STATE_CHANGE, CHudItem::object().ID());
-        P.w_u8(u8(eHiding));
-        P.w_u8(u8(m_sub_state));
-        P.w_u8(m_ammoType);
-        P.w_u8(u8(iAmmoElapsed & 0xff));
-        P.w_u8(m_set_next_ammoType_on_reload);
-        CHudItem::object().u_EventSend(P);
+        Level().Post({ GE_WPN_STATE_CHANGE, CHudItem::object().ID(),
+            GameEvent::ItemState{ u8(eHiding), m_sub_state, m_set_next_ammoType_on_reload } });
         SetPending(TRUE);
     }
 }
@@ -1400,23 +1369,10 @@ void CWeapon::EnableActorNVisnAfterZoom()
 }
 
 bool CWeapon::need_renderable() { return !(IsZoomed() && ZoomTexture() && !IsRotatingToZoom()); }
-void CWeapon::renderable_Render(u32 context_id, IRenderable* root)
+void CWeapon::renderable_Drawn()
 {
-    ScopeLock lock{ &render_lock };
-
-    UpdateXForm();
-
-    //нарисовать подсветку
-
+    inherited::renderable_Drawn();
     RenderLight();
-
-    //если мы в режиме снайперки, то сам HUD рисовать не надо
-    if (IsZoomed() && !IsRotatingToZoom() && ZoomTexture())
-        RenderHud(FALSE);
-    else
-        RenderHud(TRUE);
-
-    inherited::renderable_Render(context_id, root);
 }
 
 void CWeapon::signal_HideComplete()
@@ -1609,32 +1565,19 @@ void CWeapon::SpawnAmmo(u32 boxCurr, LPCSTR ammoSect, u32 ParentID)
 
 int CWeapon::GetSuitableAmmoTotal(bool use_item_to_spawn) const
 {
-    int ae_count = iAmmoElapsed;
+    int total = iAmmoElapsed;
     if (!m_pInventory)
-    {
-        return ae_count;
-    }
+        return total;
 
-    //чтоб не делать лишних пересчетов
-    if (m_pInventory->Revision() == m_ammo_revision)
-    {
-        return ae_count + m_iAmmoCurrentTotal;
-    }
-    m_ammo_revision = m_pInventory->Revision();
+    for (const shared_str& type : m_ammoTypes)
+        total += GetAmmoCount_forType(type);
 
-    m_iAmmoCurrentTotal = 0;
-    for (u8 i = 0; i < u8(m_ammoTypes.size()); ++i)
+    if (use_item_to_spawn)
     {
-        m_iAmmoCurrentTotal += GetAmmoCount_forType(m_ammoTypes[i]);
-
-        if (!use_item_to_spawn)
-        {
-            continue;
-        }
         if (const CInventoryOwner* owner = inventory_owner(); owner && owner->item_to_spawn())
-            m_iAmmoCurrentTotal += owner->ammo_in_box_to_spawn();
+            total += int(m_ammoTypes.size()) * owner->ammo_in_box_to_spawn();
     }
-    return ae_count + m_iAmmoCurrentTotal;
+    return total;
 }
 
 int CWeapon::GetAmmoCount(u8 ammo_type) const
@@ -1647,16 +1590,7 @@ int CWeapon::GetAmmoCount(u8 ammo_type) const
 
 int CWeapon::GetAmmoCount_forType(shared_str const& ammo_type) const
 {
-    int res = 0;
-
-    const auto count = [&res](const CInventoryItem* item) {
-        if (const auto* box = smart_cast<const CWeaponAmmo*>(item))
-            res += box->m_boxCurr;
-    };
-    m_pInventory->m_belt.for_each(ammo_type, count);
-    if (!UsesAmmoBelt())
-        m_pInventory->m_ruck.for_each(ammo_type, count);
-    return res;
+    return m_pInventory->Rounds(ammo_type, UsesAmmoBelt());
 }
 
 bool CWeapon::UsesAmmoBelt() const
@@ -2204,14 +2138,8 @@ void CWeapon::SwitchState(u32 S)
     if (!CHudItem::object().getDestroy() && m_pInventory)
     {
         // !!! Just single entry for given state !!!
-        NET_Packet P;
-        CHudItem::object().u_EventGen(P, GE_WPN_STATE_CHANGE, CHudItem::object().ID());
-        P.w_u8(u8(S));
-        P.w_u8(u8(m_sub_state));
-        P.w_u8(m_ammoType);
-        P.w_u8(u8(iAmmoElapsed & 0xff));
-        P.w_u8(m_set_next_ammoType_on_reload);
-        CHudItem::object().u_EventSend(P);
+        Level().Post({ GE_WPN_STATE_CHANGE, CHudItem::object().ID(),
+            GameEvent::ItemState{ u8(S), m_sub_state, m_set_next_ammoType_on_reload } });
     }
 }
 
@@ -2508,7 +2436,7 @@ void CWeapon::render_item_ui()
     ZoomTexture()->Draw();
 }
 
-bool CWeapon::unlimited_ammo()
+bool CWeapon::unlimited_ammo() const
 {
     CInventoryOwner* owner = inventory_owner();
     return owner && owner->unlimited_ammo() && m_DefaultCartridge.m_flags.test(CCartridge::cfCanBeUnlimited);
@@ -2586,7 +2514,6 @@ const float& CWeapon::hit_probability() const
 void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 {
     inherited::OnStateSwitch(S, oldState);
-    m_ammo_revision = 0;
 
     if (S == eReload)
     {
@@ -2615,8 +2542,6 @@ u8 CWeapon::GetCurrentHudOffsetIdx()
     else
         return 1;
 }
-
-void CWeapon::render_hud_mode() { RenderLight(); }
 
 float CWeapon::GetHudFov()
 {

@@ -19,7 +19,6 @@
 #include "CustomMonster.h"
 #include "location_manager.h"
 #include "ground_route.h"
-#include "xrEngine/profiler.h"
 #include "mt_config.h"
 
 // Lain: added
@@ -134,8 +133,6 @@ void CMovementManager::update_path()
     if (!enabled() || m_crossing || route().waits())
         return;
 
-    START_PROFILE("Build Path::update")
-
     if (!game_path().evaluator())
         game_path().set_evaluator(base_game_params());
 
@@ -216,8 +213,6 @@ void CMovementManager::update_path()
     }
 
     m_build_at_once = false;
-
-    STOP_PROFILE
 }
 
 bool CMovementManager::actual_all() const
@@ -239,15 +234,11 @@ bool CMovementManager::actual_all() const
 
 void CMovementManager::teleport(u32 game_vertex_id)
 {
-    NET_Packet net_packet;
     GameGraph::_GRAPH_ID _game_vertex_id = (GameGraph::_GRAPH_ID)game_vertex_id;
     u32 _level_vertex_id = ai().game_graph().vertex(_game_vertex_id)->level_vertex_id();
     Fvector position = ai().game_graph().vertex(_game_vertex_id)->level_point();
-    object().u_EventGen(net_packet, GE_TELEPORT_OBJECT, object().ID());
-    net_packet.w(&_game_vertex_id, sizeof(_game_vertex_id));
-    net_packet.w(&_level_vertex_id, sizeof(_level_vertex_id));
-    net_packet.w_vec3(position);
-    Level().Send(net_packet);
+    Level().Post(
+        { GE_TELEPORT_OBJECT, object().ID(), GameEvent::Teleport{ _game_vertex_id, _level_vertex_id, position } });
 }
 
 void CMovementManager::clear_path()

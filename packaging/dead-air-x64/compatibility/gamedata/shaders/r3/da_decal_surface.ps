@@ -1,0 +1,62 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The marks' share of the normal and the gloss, after DOOM Eternal's decals. No mark has a normal map of its own: its
+// coverage is a height - a hole, a dent, a smear sunk into the surface - whose slope bends the normal, so its rim catches
+// the lamp and the sun, and the gloss under it follows the mark: matte in a hole, wet in blood.
+
+#include "da_decal.h"
+#include "da_dither.h"
+
+// x: bump strength (0 = the face normal), y: the gloss of blood, z: the gloss of everything else, w: the frame's turn of
+// the dither (0..63).
+uniform float4 da_wmark;
+
+struct fo
+{
+	float4 albedo	: SV_Target0;	// a: the gloss (the target writes alpha only)
+	float4 normal	: SV_Target1;	// the G-buffer's normal channels (written alone)
+};
+
+fo surface( float gloss, float3 N )
+{
+	fo o;
+	o.albedo = float4( 1.0f, 0.0f, 0.0f, gloss );
+#ifdef GBUFFER_OPTIMIZATION
+	o.normal = float4( gbuf_pack_normal( N ), 0.0f, 0.0f );
+#else
+	o.normal = float4( N, 0.0f );
+#endif
+	return o;
+}
+
+fo main( v2p_decal I )
+{
+	DaDecal d;
+	if ( !da_decal( I, d ) )
+		discard;
+	// QA (r__wmark_gbuf 2, the bump negative): every mark whole, its normal straight up the view, mirror gloss.
+	[branch] if ( da_wmark.x < 0.0f )
+		return surface( 1.0f, float3( 0.0f, 1.0f, 0.0f ) );
+	// The coverage as a share of the pixels (da_dither.h): neither a packed normal nor the gloss, the alpha of its own
+	// target, can blend.
+	clip( d.cover - da_dither_cut( floor( I.hpos.xy ) + 5.588238f * da_wmark.w ) - 1e-3f );
+
+	// The coverage as a depression: its slope one texel either way.
+	float w, h;
+	s_base.GetDimensions( w, h );
+	const float2 texel = 1.0f / float2( w, h );
+	const float2 slope = float2(
+		da_decal_cover( da_decal_sample( d, float2( texel.x, 0.0f ) ), I ) - da_decal_cover( da_decal_sample( d, float2( -texel.x, 0.0f ) ), I ),
+		da_decal_cover( da_decal_sample( d, float2( 0.0f, texel.y ) ), I ) - da_decal_cover( da_decal_sample( d, float2( 0.0f, -texel.y ) ), I ) );
+
+	// The picture's axes laid on the surface; its v runs down.
+	const float3 T = normalize( I.x.xyz - d.N * dot( I.x.xyz, d.N ) );
+	const float3 B = normalize( d.N * dot( I.y.xyz, d.N ) - I.y.xyz );
+	const float3 n = normalize( float3( slope * da_wmark.x, 1.0f ) );
+
+	// Blood (a red mark) is wet; holes, scorch and dirt are matte.
+	const bool blood = d.mark.r > d.mark.g * 1.6f && d.mark.r > d.mark.b * 1.6f;
+	return surface( blood ? da_wmark.y : da_wmark.z, normalize( T * n.x + B * n.y + d.N * n.z ) );
+}

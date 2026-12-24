@@ -78,8 +78,7 @@ window 0. Grouped into BLASes by 256 m world grid cell x {opaque, alpha-tested}:
 Static builds prefer fast trace and allow compaction. Each visual gets `rt_static = true`.
 **MU/tree BLAS**: one per unique mesh of `FTreeVisual` (PM: window 0), instanced with `FTreeVisual::xform`. Per root:
 `rigid()` -> mask `STATIC` and `rt_static = true`; foliage tree: crown visuals (`_aref`) -> `FOLIAGE`, trunk visuals ->
-`TRUNK` (forced non-opaque), `rt_static` stays false (cascades keep them). The GPU-driven trees (gpudriven.md) are
-read through `da_gpu_trees_for_each_node`.
+`TRUNK` (forced non-opaque), `rt_static` stays false (cascades keep them).
 **Instance masks** (`rt/rt_common.hlsli`): `0x01 STATIC`, `0x02 STATIC_ALPHA`, `0x04 FOLIAGE`, `0x08 TRUNK`,
 `0x10 DYNAMIC`, `0x20 SKINNED`, `0x40 NOSHADOW` (static geometry without a shadow pass), `0x80 ACTOR` (the player's
 shadow model). Ray masks: shadow `RT_RAYS_SHADOW` = static | static alpha | dynamic | skinned | actor (the eye ray and
@@ -189,7 +188,7 @@ No denoiser; the anti-aliasing or the upscaler resolves aliasing; water is alrea
   (3.14): BLAS per model mesh, built on first use (at most `blas_per_frame` new ones a frame) and cached, instanced per
   frame with the renderable's world (bone world for rigid bone parts), mask `DYNAMIC`.
 - Skinned: the parts of the nearest `skinned_max` characters within `skinned_radius` that hang on more than one bone,
-  over the very vertices the views draw (`VULKAN_RENDERER.md`, section 16); BLAS fast build with update, refitted every
+  over the very vertices the views draw (`VULKAN_RENDERER.md`, section 17); BLAS fast build with update, refitted every
   frame, rebuilt every 30 frames; mask `SKINNED`.
 - Since 3.10 both cast the traced sun shadow too.
 
@@ -226,8 +225,8 @@ the result in place of the probes in the specular term. Here the opaque surfaces
 The characters, the player and every moving object are in every effect, the sun's rays included:
 - **Selection** (`da_rt_select_moving`, `da_rt_scene.cpp`, on the main thread before the frame's jobs): the renderables
   around the camera (`q_sphere`, the tier's rigid radius), supported visual types only; characters within the skinned
-  radius, the nearest `skinned_max`; the player's first-person shadow model (`CCustomHUD::Actor_Shadow_Casters` ->
-  `CActor::shadow_casters`, mirrored when the left-handed mode mirrors the HUD) as instances of their own with mask
+  radius, the nearest `skinned_max`; the player's first-person shadow model (`CCustomHUD::Actor_Shadow_Parts` ->
+  `CActor::shadow_parts`, mirrored when the left-handed mode mirrors the HUD) as instances of their own with mask
   `ACTOR`. A root whose casting part could not be taken (a BLAS not built yet) is left to the cascades whole for that
   frame.
 - **Handover**: `o.rt_skip_moving` (set with `rt_skip_static` for the near and middle cascades) skips a renderable only
@@ -356,7 +355,7 @@ most of the time.)
   the traced lamps' shadows leave where they are in the world, past the player's own shadow model. A first-person pixel
   is one drawn below the HUD's depth slice (`rt_is_hud`, `RtView.frame.w` = `r2_hud_depth_limit`); its histories stay on
   its pixel, its temporal and filter passes take hand samples only.
-- **NPCs whole**: what a character carries (`IRenderable::renderable_Attachments`: the active item of a
+- **NPCs whole**: what a character carries (the parts of its `SceneProxy`: the active item of a
   `CInventoryOwner` unless hidden, the attached items of a `CAttachmentOwner` after the carrier's bones) enters the scene
   with it as roots of its own; the cascades leave every visual of an object traced whole (`da_rt_traced_visual`) to the
   rays.

@@ -4,8 +4,8 @@
 
 //	The world seen from inside the water, and the light that got there.
 //
-//	The full-screen medium in combine_2: the same Beer-Lambert optics the surface uses
-//	(DESIGN.md part 1), run over the whole frame by scene distance, with an in-scatter floor so
+//	The full-screen medium in combine_2: the same Beer-Lambert optics the surface uses,
+//	run over the whole frame by scene distance, with an in-scatter floor so
 //	the far end of a pond goes to the water's own colour instead of to black. And, for the eye
 //	that is under the surface, the sun's caustic on the bed - the lens itself is
 //	da_water_caustic.h, shared with the surface pass, which also explains why neither lives in

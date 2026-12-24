@@ -1,11 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The outlines of TrueType fonts and the pictures letters are drawn from (xrEngine/Text).
-#include "xrCore/xrCore.h"
-#include "xrEngine/Text/DistanceField.h"
-
-#include "check.h"
+// The outlines of TrueType fonts, the pictures letters are drawn from and the pages these lie on (xrEngine/Text).
+#include "ui_paper.h"
 
 #include <algorithm>
 
@@ -58,34 +55,23 @@ xr_vector<u8> one_contour(std::initializer_list<FontPoint> points)
     return glyph.bytes;
 }
 
-// 1000 units an em. 'A' is a square, 'B' a ring of curves, U+0416 the square moved and halved, U+0417 is made of itself.
-xr_vector<u8> small_font()
+// 1000 units an em. The last of the advances is that of all the glyphs after it.
+xr_vector<u8> font_of(
+    const xr_vector<xr_vector<u8>>& glyphs, std::initializer_list<int> advances, const FontWriter& characters)
 {
-    xr_vector<xr_vector<u8>> glyphs{
-        {},
-        one_contour({{100, 0, true}, {100, 700, true}, {800, 700, true}, {800, 0, true}}),
-        one_contour({{0, 0, false}, {0, 600, false}, {600, 600, false}, {600, 0, false}}),
-        FontWriter{}.U16(-1).Zeros(8).U16(0x000B).U16(1).U16(200).U16(-100).U16(0x2000).bytes,
-        FontWriter{}.U16(-1).Zeros(8).U16(0x0022).U16(4).Zeros(2).U16(0x0002).U16(4).Zeros(2).bytes,
-    };
-    FontWriter head, across, most, metrics, places, outlines, characters;
+    FontWriter head, across, most, metrics, places, outlines;
     head.Zeros(18).U16(1000).Zeros(30).U16(1).U16(0);
-    across.Zeros(4).U16(800).U16(-200).Zeros(26).U16(3);
+    across.Zeros(4).U16(800).U16(-200).Zeros(26).U16(int(advances.size()));
     most.U32(0x00010000).U16(int(glyphs.size()));
-    metrics.U16(500).U16(0).U16(900).U16(0).U16(600).U16(0).Zeros(4);
+    for (const int advance : advances)
+        metrics.U16(advance).U16(0);
+    metrics.Zeros((glyphs.size() - advances.size()) * 2);
     for (const auto& glyph : glyphs)
     {
         places.U32(u32(outlines.bytes.size()));
         outlines.bytes.insert(outlines.bytes.end(), glyph.begin(), glyph.end());
     }
     places.U32(u32(outlines.bytes.size()));
-    // Format 4: two ranges and the last one.
-    characters.U16(0).U16(1).U16(3).U16(1).U32(12);
-    characters.U16(4).U16(16 + 3 * 8).U16(0).U16(6).Zeros(6);
-    characters.U16('B').U16(0x417).U16(0xFFFF).U16(0);
-    characters.U16('A').U16(0x416).U16(0xFFFF);
-    characters.U16(1 - 'A').U16(3 - 0x416).U16(1);
-    characters.Zeros(6);
 
     const std::pair<pcstr, const FontWriter*> tables[]{{"cmap", &characters}, {"glyf", &outlines}, {"head", &head},
         {"hhea", &across}, {"hmtx", &metrics}, {"loca", &places}, {"maxp", &most}};
@@ -102,6 +88,91 @@ xr_vector<u8> small_font()
     for (const auto& [name, table] : tables)
         font.bytes.insert(font.bytes.end(), table->bytes.begin(), table->bytes.end());
     return font.bytes;
+}
+
+// 'A' is a square, 'B' a ring of curves, U+0416 the square moved and halved, U+0417 is made of itself.
+xr_vector<u8> small_font()
+{
+    // Format 4: two ranges and the last one.
+    FontWriter characters;
+    characters.U16(0).U16(1).U16(3).U16(1).U32(12);
+    characters.U16(4).U16(16 + 3 * 8).U16(0).U16(6).Zeros(6);
+    characters.U16('B').U16(0x417).U16(0xFFFF).U16(0);
+    characters.U16('A').U16(0x416).U16(0xFFFF);
+    characters.U16(1 - 'A').U16(3 - 0x416).U16(1);
+    characters.Zeros(6);
+    return font_of(
+        {
+            {},
+            one_contour({{100, 0, true}, {100, 700, true}, {800, 700, true}, {800, 0, true}}),
+            one_contour({{0, 0, false}, {0, 600, false}, {600, 600, false}, {600, 0, false}}),
+            FontWriter{}.U16(-1).Zeros(8).U16(0x000B).U16(1).U16(200).U16(-100).U16(0x2000).bytes,
+            FontWriter{}.U16(-1).Zeros(8).U16(0x0022).U16(4).Zeros(2).U16(0x0002).U16(4).Zeros(2).bytes,
+        },
+        {500, 900, 600}, characters);
+}
+
+// As many squares, one a character.
+xr_vector<u8> font_of_squares(int first, int count)
+{
+    FontWriter characters;
+    characters.U16(0).U16(1).U16(3).U16(1).U32(12);
+    characters.U16(4).U16(16 + 2 * 8).U16(0).U16(4).Zeros(6);
+    characters.U16(first + count - 1).U16(0xFFFF).U16(0);
+    characters.U16(first).U16(0xFFFF);
+    characters.U16(1 - first).U16(1);
+    characters.Zeros(4);
+    xr_vector<xr_vector<u8>> glyphs(
+        size_t(count) + 1, one_contour({{100, 0, true}, {100, 700, true}, {800, 700, true}, {800, 0, true}}));
+    glyphs.front().clear();
+    return font_of(glyphs, {900}, characters);
+}
+
+// The letters of a font of squares, asked for as texts ask for them. A page has room for some eighty.
+class SquareLetters
+{
+    static constexpr int first = 0x4E00;
+
+public:
+    static constexpr u32 count = 1600;
+
+    tests::Paper paper;
+    tests::Configs configs;
+    FontFaces faces;
+    FontFace* face{};
+    u32 frame{};
+
+    SquareLetters()
+    {
+        const xr_vector<u8> font = font_of_squares(first, count);
+        tests::lay_game_file("fonts\\", "squares.ttf", {reinterpret_cast<const char*>(font.data()), font.size()});
+        face = faces.Open("squares");
+    }
+
+    void Want(u32 letter) { faces.Want(*face, char16_t(first + letter)); }
+    const LetterPicture* Picture(u32 letter) { return faces.Picture(*face, char16_t(first + letter)); }
+
+    // Draws these and letter 0 every frame until all are there; false when they do not come.
+    bool Show(u32 from, u32 to)
+    {
+        const tests::Stopwatch time;
+        while (time.ms() < 20'000.)
+        {
+            faces.Update(++frame);
+            bool all = Picture(0) != nullptr;
+            for (u32 letter = from; letter < to; ++letter)
+                all &= Picture(letter) != nullptr;
+            if (all)
+                return true;
+            Sleep(1);
+        }
+        return false;
+    }
+};
+
+bool same_place(const LetterPicture& a, const LetterPicture* b)
+{
+    return b && a.u1 == b->u1 && a.v1 == b->v1 && a.u2 == b->u2 && a.v2 == b->v2;
 }
 
 GlyphOutline outline_of(const TrueTypeFont& font, char32_t character)
@@ -213,6 +284,61 @@ TEST(text, a_picture_holds_the_shape_and_its_corners)
     CHECK(field_at(ring, 0.3f, 0.3f) > 0.f && field_at(ring, 0.02f, 0.02f) < 0.f);
 
     CHECK(!DrawGlyphField({}).width);
+}
+
+TEST(text, a_letter_a_text_misses_is_drawn_before_those_asked_ahead)
+{
+    SquareLetters letters;
+    CHECK(letters.face != nullptr);
+    if (!letters.face)
+        return;
+    for (u32 letter = 0; letter < 400; ++letter)
+        letters.Want(letter);
+    CHECK(!letters.Picture(399));
+    CHECK(letters.Show(399, 400));
+    const LetterPicture* picture = letters.Picture(399);
+    CHECK(picture && picture->u1 * FontFaces::PageSide < 1.f && picture->v1 * FontFaces::PageSide < 1.f);
+}
+
+TEST(text, pages_of_letters_grow_and_then_go_round)
+{
+    SquareLetters letters;
+    CHECK(letters.face != nullptr);
+    if (!letters.face)
+        return;
+    letters.paper.pages_at_most = FontFaces::PagesAtFirst * 2;
+    CHECK(letters.Show(0, 500) && letters.paper.pages.size() == FontFaces::PagesAtFirst);
+    if (!letters.Picture(0) || !letters.Picture(300))
+        return;
+    const LetterPicture always = *letters.Picture(0), once = *letters.Picture(300);
+
+    CHECK(letters.Show(500, 1000) && letters.paper.pages.size() == FontFaces::PagesAtFirst * 2);
+    CHECK(same_place(always, letters.Picture(0)) && same_place(once, letters.Picture(300)), "more pages move no letter");
+
+    // There is no room for all: the pages nobody drew from for longest are filled anew.
+    for (u32 letter = 1000; letter < SquareLetters::count; letter += 50)
+        CHECK(letters.Show(letter, letter + 50));
+    CHECK(letters.paper.pages.size() == FontFaces::PagesAtFirst * 2);
+    CHECK(same_place(always, letters.Picture(0)), "a letter drawn every frame stays");
+    CHECK(!letters.Picture(100), "a letter of a page filled anew is not drawn from it");
+    CHECK(letters.Show(100, 101), "and is drawn again when a text needs it");
+
+    // What is drawn in this frame waits in the renderer's list: no letter that comes takes its place.
+    xr_vector<std::pair<u32, LetterPicture>> drawn;
+    for (u32 letter = 0; letter < SquareLetters::count; ++letter)
+        if (const LetterPicture* picture = letters.Picture(letter))
+            drawn.emplace_back(letter, *picture);
+    CHECK(drawn.size() > 800 && drawn.size() < SquareLetters::count);
+    for (int i = 0; i < 100; ++i)
+    {
+        letters.faces.Update(letters.frame);
+        Sleep(1);
+    }
+    u32 lost = 0;
+    for (const auto& [letter, picture] : drawn)
+        lost += !same_place(picture, letters.Picture(letter));
+    CHECK(!lost, "%u of %zu letters", lost, drawn.size());
+    CHECK(letters.paper.neat);
 }
 
 TEST(text_bench, a_letter)

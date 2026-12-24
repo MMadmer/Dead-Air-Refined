@@ -20,7 +20,6 @@
 #include "character_rank.h"
 #include "character_reputation.h"
 
-#include "xrEngine/profiler.h"
 
 #include "sound_collection_storage.h"
 #include "relation_registry.h"
@@ -65,7 +64,7 @@ static void warmup_character_descriptions()
 void init_game_globals()
 {
     InitHudSoundSettings();
-    CInfoPortion::InitInternal(false, true);
+    CInfoPortion::Init();
     CEncyclopediaArticle::InitInternal(false, true);
     CPhraseDialog::InitInternal();;
     CCharacterInfo::InitInternal();
@@ -90,8 +89,7 @@ void clean_game_globals()
     story_ids.clear();
     spawn_story_ids.clear();
 
-    CInfoPortion::DeleteSharedData();
-    CInfoPortion::DeleteIdToIndexData();
+    CInfoPortion::Destroy();
 
     CEncyclopediaArticle::DeleteSharedData();
     CEncyclopediaArticle::DeleteIdToIndexData();
@@ -117,10 +115,6 @@ void clean_game_globals()
     InventoryUtilities::ClearCharacterInfoStrings();
 
     xr_delete(g_sound_collection_storage);
-
-#ifdef DEBUG
-    xr_delete(g_profiler);
-#endif
 
     RELATION_REGISTRY::clear_relation_registry();
 }

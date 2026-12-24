@@ -47,7 +47,6 @@ public:
     void get_Box(Fmatrix& form, Fvector& sz) const override;
     bool collide_fluids() const override;
     void set_static_ref_form(const Fmatrix& form); // for built
-    virtual void get_max_area_dir_bt(Fvector& dir) = 0;
     virtual float radius() = 0;
     virtual void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const = 0;
 
@@ -129,7 +128,6 @@ public:
     float volume() override;
     float radius() override;
     void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const override;
-    void get_max_area_dir_bt(Fvector& dir) override;
     void get_mass(dMass& m) override; // unit dencity mass;
     const Fvector& local_center() override;
     void get_local_form(Fmatrix& form) override;
@@ -155,7 +153,6 @@ public:
     float volume() override;
     float radius() override;
     void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const override;
-    void get_max_area_dir_bt(Fvector& dir) override{};
     void get_mass(dMass& m) override; // unit dencity mass;
     const Fvector& local_center() override;
     void get_local_form(Fmatrix& form) override;
@@ -178,7 +175,6 @@ public:
     float volume() override;
     float radius() override;
     void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const override;
-    void get_max_area_dir_bt(Fvector& dir) override{};
     const Fvector& local_center() override;
     void get_mass(dMass& m) override; // unit dencity mass;
     void get_local_form(Fmatrix& form) override;

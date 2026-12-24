@@ -46,11 +46,6 @@ private:
     void start_game_intro();
     void update_game_intro();
 
-#ifdef DEBUG
-    u32 m_frame_counter{};
-    u32 m_last_stats_frame{ u32(-2) };
-#endif
-
     void WeathersUpdate();
     void UpdateDof();
 

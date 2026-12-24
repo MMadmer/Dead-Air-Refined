@@ -7,6 +7,7 @@
 
 #include "xrSound/Sound.h"
 #include "xrSound/SoundCatalog.h"
+#include "xrSound/SoundSelection.h"
 
 #include <cstring>
 #include <filesystem>
@@ -96,6 +97,63 @@ TEST(sound, scenes_sound_as_they_say_and_the_same_every_time)
             CHECK(false, "%s: %s", name.c_str(), line.c_str());
     }
     CHECK(scenes > 10);
+}
+
+// Who sounds when more ask than there are voices.
+TEST(sound, voices_go_to_the_most_important_and_stay)
+{
+    using namespace SoundSelection;
+    xr_vector<Claim> claims;
+    const auto chosen = [&claims](size_t voices) {
+        std::vector<u32> numbers;
+        const size_t count = choose(claims, voices);
+        for (size_t i = 0; i < count; ++i)
+            numbers.push_back(claims[i].number);
+        std::ranges::sort(numbers);
+        return numbers;
+    };
+    const auto is = [](const std::vector<u32>& found, std::initializer_list<u32> wanted) {
+        return std::ranges::equal(found, wanted);
+    };
+
+    claims = { { .importance = .1f, .number = 1 }, { .importance = .5f, .number = 2 }, { .importance = .3f, .number = 3 } };
+    CHECK(is(chosen(2), { 2, 3 }));
+    CHECK(is(chosen(8), { 1, 2, 3 }));
+    // Of two alike the older one, and whoever has a voice keeps it against one a little louder but not against one twice
+    // as loud - unless the voice is a new one.
+    claims = { { .importance = .2f, .number = 2 }, { .importance = .2f, .number = 1 } };
+    CHECK(is(chosen(1), { 1 }));
+    claims = { { .importance = .25f, .number = 2 }, { .importance = .2f, .number = 1, .voiced = true } };
+    CHECK(is(chosen(1), { 1 }));
+    claims = { { .importance = .4f, .number = 2 }, { .importance = .2f, .number = 1, .voiced = true } };
+    CHECK(is(chosen(1), { 2 }));
+    claims = { { .importance = .4f, .number = 2 }, { .importance = .2f, .number = 1, .voiced = true, .kept = true } };
+    CHECK(is(chosen(1), { 1 }));
+
+    // A shower of casings leaves room for the rest, and the loudest of them are heard.
+    claims.clear();
+    for (u32 i = 0; i < 100; ++i)
+        claims.push_back({ .importance = 1.f + i, .number = i, .kind = Kind::Debris });
+    claims.push_back({ .importance = .1f, .number = 100 });
+    const std::vector<u32> heard = chosen(64);
+    CHECK(heard.size() == MOST[u32(Kind::Debris)] + 1 && heard.front() == 100 - MOST[u32(Kind::Debris)] &&
+        heard.back() == 100);
+}
+
+// Two sounds that change places in loudness sixty times a second do not change voices.
+TEST(sound, voices_do_not_go_to_and_fro)
+{
+    using namespace SoundSelection;
+    u32 owner = 0, changes = 0;
+    for (u32 frame = 0; frame < 600; ++frame)
+    {
+        xr_vector<Claim> claims;
+        for (u32 number = 1; number <= 2; ++number)
+            claims.push_back({ .importance = (frame + number) % 2 ? .5f : .4f, .number = number, .voiced = owner == number });
+        CHECK(choose(claims, 1) == 1, "frame %u", frame);
+        changes += std::exchange(owner, claims[0].number) != claims[0].number ? 1 : 0;
+    }
+    CHECK(changes == 1, "%u", changes);
 }
 
 // The two ways samples reach a voice, and the 16 bits a shared one is kept in, are told apart by nobody.

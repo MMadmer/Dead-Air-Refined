@@ -108,19 +108,6 @@ void CMonsterSquad::UpdateGoal(CEntity* pE, const SMemberGoal& goal)
     it->second = goal;
 }
 
-void CMonsterSquad::InformSquadAboutEnemy(CEntityAlive const* const enemy)
-{
-    for (auto it = m_goals.begin(); it != m_goals.end(); ++it)
-    {
-        CBaseMonster* monster = smart_cast<CBaseMonster*>(it->first);
-
-        if (monster)
-        {
-            monster->EnemyMan.add_enemy(enemy);
-        }
-    }
-}
-
 void CMonsterSquad::UpdateCommand(const CEntity* pE, const SSquadCommand& com)
 {
     MEMBER_COMMAND_MAP_IT it = m_commands.find(pE);

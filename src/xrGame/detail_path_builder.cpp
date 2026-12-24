@@ -10,7 +10,6 @@
 #include "detail_path_builder.h"
 #include "restricted_object.h"
 #include "ai_space.h"
-#include "xrEngine/profiler.h"
 #include "xrAICore/Navigation/level_graph.h"
 
 #ifdef DEBUG
@@ -839,7 +838,6 @@ void CDetailPathBuilder::build_smooth_path(const std::span<const u32> level_path
 {
     //	Msg									("[%6d][%s] started to build detail
     // path",Device.dwFrame,*m_restricted_object->object().cName());
-    START_PROFILE("Build Path/Detail Path");
 
     u32 straight_line_index, straight_line_index_negative;
     STrajectoryPoint start, dest;
@@ -887,7 +885,6 @@ void CDetailPathBuilder::build_smooth_path(const std::span<const u32> level_path
     if (m_restricted_object)
         m_restricted_object->remove_border();
 
-    STOP_PROFILE;
     //	Msg									("[%6d][%s] build_detail_path
     //[%d][%d][%d]",Device.dwFrame,*m_restricted_object->object().cName(),path().size(),curr_travel_point_index(),last_patrol_point());
 }

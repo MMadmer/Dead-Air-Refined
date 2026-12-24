@@ -1,4 +1,4 @@
--- R6 ai-newgame (docs\dead-air\ai\PLAN.md 7.3): a new game. Dead Air starts it on fake_start and moves the player to
+-- R6 ai-newgame: a new game. Dead Air starts it on fake_start and moves the player to
 -- the start the new-game screen picked ([character_creation] new_game_faction / new_game_faction_position of the rig's
 -- axr_options.ltx, which Invoke-AiRun.ps1 -NewGame sets). The probe polls the game itself until that level change
 -- (with a ceiling), then lets the start level spawn its stalkers and prints the AI counters and every online stalker's

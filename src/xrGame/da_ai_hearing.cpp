@@ -633,7 +633,7 @@ void da_ai_sense_on_reload(CWeapon& weapon)
     }
 }
 
-void da_ai_sense_on_step(IGameObject& walker, float power, SGameMtlPair* mtl_pair)
+void da_ai_sense_on_step(IGameObject& walker, float power, u16 surface)
 {
     using namespace DaAi::Sense;
     if (!bus_on() || power <= 0.f)
@@ -648,6 +648,6 @@ void da_ai_sense_on_step(IGameObject& walker, float power, SGameMtlPair* mtl_pai
     float loudness = gait_loudness(*entity, landing);
     if (loudness <= 0.f)
         return;
-    loudness *= surface_factor(entity->material().last_material_idx()) * load_factor(*entity);
+    loudness *= surface_factor(surface) * load_factor(*entity);
     emit_noise(entity->Position(), loudness, landing ? DaAi::Noise::landing : DaAi::Noise::step, entity);
 }

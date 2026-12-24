@@ -88,7 +88,7 @@ read the environment raw, then the environment's metatable raw, and call a prope
 cannot be compiled, so the trace ended at the first member of an instance, and the binders and evaluators ran
 interpreted.
 
-luabind now names these functions to LuaJIT (`luaJIT_udata_fastindex`, `patches/luabind-fast-index.patch`), and LuaJIT
+luabind now names these functions to LuaJIT (`luaJIT_udata_fastindex`), and LuaJIT
 does the same lookup itself:
 
 - The interpreter (`lj_meta_tget`, `lj_meta_tset`) reads and stores a member directly. The metamethod still runs for a

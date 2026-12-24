@@ -53,16 +53,10 @@ void CMonsterEnemyManager::update()
         }
         else
         {
-            enemy = monster->EnemyMemory.get_enemy();
+            const Perception::Belief* best = monster->EnemyMemory.best();
+            enemy = best ? MonsterBeliefs::creature(*best) : nullptr;
         }
-
-        if (enemy)
-        {
-            SMonsterEnemy enemy_info = monster->EnemyMemory.get_enemy_info();
-            position = enemy_info.position;
-            vertex = enemy_info.vertex;
-            time_last_seen = enemy_info.time;
-        }
+        recall();
     }
 
     if (!enemy)
@@ -76,11 +70,13 @@ void CMonsterEnemyManager::update()
         SoundElem sound_elem;
         if (monster->SoundMemory.get_sound_from_object(enemy, sound_elem))
         {
-            if (sound_elem.time > time_last_seen)
+            if (sound_elem.time > m_belief.e.t_observed)
             {
-                position = sound_elem.position;
-                vertex = u32(-1);
-                time_last_seen = sound_elem.time;
+                m_belief.e.pos = sound_elem.position;
+                m_belief.e.vertex = u32(-1);
+                m_belief.e.t_observed = sound_elem.time;
+                const bool shot = sound_elem.type == WEAPON_SHOOTING;
+                m_belief.e.source = shot ? Perception::Source::heard_shot : Perception::Source::heard_step;
             }
         }
     }
@@ -105,7 +101,7 @@ void CMonsterEnemyManager::update()
     const u16 last_movement = flags.get() & movement_flags;
     flags.zero();
 
-    if ((prev_enemy == enemy) && (time_last_seen != Device.dwTimeGlobal))
+    if ((prev_enemy == enemy) && (m_belief.e.t_observed != Device.dwTimeGlobal))
         flags._or (FLAG_ENEMY_LOST_SIGHT);
     if (prev_enemy && !prev_enemy->g_Alive())
         flags._or (FLAG_ENEMY_DIE);
@@ -120,7 +116,7 @@ void CMonsterEnemyManager::update()
         else
         {
             const Fvector monster_position = monster->Position();
-            const float dist_now = position.distance_to(monster_position);
+            const float dist_now = m_belief.e.pos.distance_to(monster_position);
             const float dist_prev = prev_enemy_position.distance_to(monster_position);
             const float speed = _abs(dist_now - dist_prev) * 1000.f / float(elapsed);
 
@@ -144,7 +140,7 @@ void CMonsterEnemyManager::update()
     if (prev_enemy != enemy && AiTrace::tracing())
         AiTrace::put(AiTrace::Event::Enemy, monster->ID(), enemy->ID(), prev_enemy ? prev_enemy->ID() : AiTrace::none);
     prev_enemy = enemy;
-    prev_enemy_position = position;
+    prev_enemy_position = m_belief.e.pos;
 
     if (enemy && see_enemy_now())
     {
@@ -158,14 +154,64 @@ void CMonsterEnemyManager::update()
         m_time_start_see_enemy = 0;
 
     m_time_updated = time();
+    foresee();
+}
+
+void CMonsterEnemyManager::recall()
+{
+    if (!enemy)
+        return;
+    if (const Perception::Belief* held = monster->EnemyMemory.belief(enemy->ID()))
+        m_belief = *held;
+    else
+    {
+        // An enemy a script names and the monster has never met.
+        m_belief = {};
+        m_belief.e = MonsterBeliefs::present(*enemy, Perception::Source::script);
+        m_belief.e.t_observed = 0;
+    }
+}
+
+void CMonsterEnemyManager::foresee()
+{
+    if (monster->omniscient())
+        return;
+    if (see_enemy_now())
+    {
+        m_place = enemy->Position();
+        m_place_vertex = enemy->ai_location().level_vertex_id();
+        return;
+    }
+    m_place = Perception::place_at(m_belief, Device.dwTimeGlobal, MonsterBeliefs::foresight_ms);
+    m_place_vertex = m_belief.e.vertex;
+    const CLevelGraph& graph = ai().level_graph();
+    if (!graph.valid_vertex_id(m_place_vertex) || !graph.inside(m_place_vertex, m_place))
+        m_place_vertex = graph.vertex(m_place_vertex, m_place);
+}
+
+Fvector CMonsterEnemyManager::known_position() const
+{
+    return monster->knows_place_of(*enemy) ? enemy->Position() : m_place;
+}
+
+u32 CMonsterEnemyManager::known_vertex() const
+{
+    return monster->knows_place_of(*enemy) ? enemy->ai_location().level_vertex_id() : m_place_vertex;
+}
+
+Perception::Estimate CMonsterEnemyManager::word() const
+{
+    Perception::Estimate word = m_belief.e;
+    word.source = Perception::Source::kin;
+    word.reporter = monster->ID();
+    return word;
 }
 
 void CMonsterEnemyManager::force_enemy(const CEntityAlive* enemy)
 {
     this->enemy = enemy;
-    position = enemy->Position();
-    vertex = enemy->ai_location().level_vertex_id();
-    time_last_seen = time();
+    m_belief = {};
+    m_belief.e = MonsterBeliefs::present(*enemy, Perception::Source::script);
 
     forced = true;
 
@@ -174,16 +220,6 @@ void CMonsterEnemyManager::force_enemy(const CEntityAlive* enemy)
 
 void CMonsterEnemyManager::unforce_enemy()
 {
-    enemy = monster->EnemyMemory.get_enemy();
-
-    if (enemy)
-    {
-        SMonsterEnemy enemy_info = monster->EnemyMemory.get_enemy_info();
-        position = enemy_info.position;
-        vertex = enemy_info.vertex;
-        time_last_seen = enemy_info.time;
-    }
-
     forced = false;
 
     update();
@@ -191,13 +227,13 @@ void CMonsterEnemyManager::unforce_enemy()
 
 size_t CMonsterEnemyManager::get_enemies_count() const
 {
-    return monster->EnemyMemory.get_enemies_count();
+    return monster->EnemyMemory.count();
 }
 
 void CMonsterEnemyManager::reinit()
 {
     enemy = nullptr;
-    time_last_seen = 0;
+    m_belief = {};
     flags.zero();
     forced = false;
     prev_enemy = nullptr;
@@ -210,11 +246,6 @@ void CMonsterEnemyManager::reinit()
     m_time_start_see_enemy = 0;
 
     script_enemy();
-}
-
-void CMonsterEnemyManager::add_enemy(const CEntityAlive* enemy)
-{
-    monster->EnemyMemory.add_enemy(enemy);
 }
 
 bool CMonsterEnemyManager::see_enemy_now() const
@@ -289,8 +320,7 @@ void CMonsterEnemyManager::transfer_enemy(CBaseMonster* friend_monster)
     if (!friend_monster->EnemyMan.get_enemy())
         return;
 
-    monster->EnemyMemory.add_enemy(friend_monster->EnemyMan.get_enemy(), friend_monster->EnemyMan.get_enemy_position(),
-        friend_monster->EnemyMan.get_enemy_vertex(), friend_monster->EnemyMan.get_enemy_time_last_seen());
+    monster->EnemyMemory.learn(*friend_monster->EnemyMan.get_enemy(), friend_monster->EnemyMan.word());
 }
 
 u32 CMonsterEnemyManager::see_enemy_duration() const
@@ -308,7 +338,7 @@ void CMonsterEnemyManager::script_enemy(const CEntityAlive& enemy)
     m_script_enemy = &enemy;
 }
 
-void CMonsterEnemyManager::remove_links(IGameObject* O)
+void CMonsterEnemyManager::remove_links(const IGameObject* O)
 {
     if (enemy == O)
         enemy = nullptr;

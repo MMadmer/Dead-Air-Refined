@@ -5,6 +5,7 @@
 #include "CustomOutfit.h"
 #include "trade.h"
 #include "Weapon.h"
+#include "WeaponAmmo.h"
 #include "Grenade.h"
 
 #include "ui/UIInventoryUtilities.h"
@@ -494,13 +495,8 @@ void CInventory::SendActionEvent(u16 cmd, u32 flags)
     if (!pActor)
         return;
 
-    NET_Packet P;
-    pActor->u_EventGen(P, GE_INV_ACTION, pActor->ID());
-    P.w_u16(cmd);
-    P.w_u32(flags);
-    P.w_s32(pActor->GetZoomRndSeed());
-    P.w_s32(pActor->GetShotRndSeed());
-    pActor->u_EventSend(P);
+    Level().Post({ GE_INV_ACTION, pActor->ID(),
+        GameEvent::Action{ cmd, flags, pActor->GetZoomRndSeed(), pActor->GetShotRndSeed() } });
 };
 
 bool CInventory::Action(u16 cmd, u32 flags)
@@ -661,10 +657,7 @@ void CInventory::UpdateDropTasks()
         item->SetDropManual(FALSE);
         item->DenyTrade();
 
-        NET_Packet P;
-        CGameObject::u_EventGen(P, GE_OWNERSHIP_REJECT, item->parent_id());
-        P.w_u16(id);
-        CGameObject::u_EventSend(P);
+        Level().Post({ GE_OWNERSHIP_REJECT, item->parent_id(), GameEvent::Release{ id } });
     }
 
     if (m_drop_last_frame)
@@ -824,11 +817,6 @@ bool CInventory::Eat(PIItem pIItem)
 
     if (!pItemToEat->UseBy(entity_alive))
         return false;
-
-#ifdef MP_LOGGING
-    Msg("--- Actor [%d] use or eat [%d][%s]", entity_alive->ID(), pItemToEat->object().ID(),
-        pItemToEat->object().cNameSect().c_str());
-#endif // MP_LOGGING
 
     luabind::functor<bool> funct;
     if (GEnv.ScriptEngine->functor("_G.CInventory__eat", funct))
@@ -994,6 +982,29 @@ void CInventory::InvalidateState() noexcept
         ++last;
     m_revision = last;
     InvalidateWeight();
+}
+
+int CInventory::Rounds(const shared_str& section, bool belt_only) const
+{
+    if (m_rounds_revision != m_revision)
+    {
+        m_rounds_revision = m_revision;
+        m_rounds.clear();
+    }
+    for (const CountedRounds& counted : m_rounds)
+        if (counted.section == section && counted.belt_only == belt_only)
+            return counted.count;
+
+    int count = 0;
+    const auto add = [&count](const CInventoryItem* item) {
+        if (const auto* box = smart_cast<const CWeaponAmmo*>(item))
+            count += box->m_boxCurr;
+    };
+    m_belt.for_each(section, add);
+    if (!belt_only)
+        m_ruck.for_each(section, add);
+    m_rounds.push_back({ section, belt_only, count });
+    return count;
 }
 
 void CInventory::Items_SetCurrentEntityHud(bool current_entity)

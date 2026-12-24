@@ -4,116 +4,33 @@
 #include "stdafx.h"
 
 #include "SoundDevice.h"
-#include "SoundRender_Source.h"
 #include "SoundStream.h"
 
-#include "xrCore/Threading/ScopeLock.hpp"
-
-namespace
-{
-double seconds_of(const CSoundRender_Source& source) { return double(source.header().frames) / source.header().rate; }
-} // namespace
-
-void SoundChain::add(CSoundRender_Source* source)
-{
-    if (source && count < MAX_PARTS)
-        parts[count++] = source;
-}
-
-double SoundChain::length() const
-{
-    double seconds = 0.;
-    for (u32 i = 0; i < count; ++i)
-        seconds += seconds_of(*parts[i]);
-    return seconds;
-}
-
-void SoundStream::create(ALuint source)
+void SoundStream::open(ALuint source, const SoundChain& chain, double from, bool looped)
 {
     m_source = source;
-    alGenBuffers(BLOCKS, m_buffers.data());
-}
-
-void SoundStream::destroy()
-{
-    stop();
-    m_job.wait();
-    alSourcei(m_source, AL_BUFFER, 0);
-    alDeleteBuffers(BLOCKS, m_buffers.data());
-}
-
-void SoundStream::start(const SoundChain& chain, double from, bool looped)
-{
-    VERIFY(!busy());
-    // What an earlier sound left in the queue.
-    alSourceRewind(m_source);
-    alSourcei(m_source, AL_BUFFER, 0);
-    m_free = m_buffers;
-    m_free_count = BLOCKS;
-
-    m_file.close();
+    A_CHK(alGenBuffers(BLOCKS, m_buffers.data()));
     m_chain = chain;
     m_looped = looped;
-    m_ended = false;
+    m_over = false;
     m_rate = chain.parts[0]->header().rate;
     m_channels = chain.parts[0]->header().channels;
-    m_cancelled = false;
-    m_resumed = -1.;
     seek(from);
-    m_job.start([this] { fill(); });
 }
 
-void SoundStream::stop()
+void SoundStream::close()
 {
-    ScopeLock lock(&m_lock);
-    m_cancelled = true;
-    alSourceRewind(m_source);
-}
-
-void SoundStream::tidy()
-{
-    if (m_cancelled && !busy())
-        m_file.close();
-}
-
-void SoundStream::settle()
-{
-    m_job.wait();
-    tidy();
-}
-
-void SoundStream::update()
-{
-    if (busy() || m_ended)
-        return;
-    ALint processed = 0;
-    alGetSourcei(m_source, AL_BUFFERS_PROCESSED, &processed);
-    if (processed)
-        m_job.start([this] { fill(); });
-}
-
-bool SoundStream::take_resumed(double& at)
-{
-    const double resumed = m_resumed.exchange(-1.);
-    if (resumed < 0.)
-        return false;
-    at = resumed;
-    return true;
-}
-
-double SoundStream::place() const
-{
-    double seconds = m_frame / m_chain.parts[m_part]->header().rate;
-    for (u32 i = 0; i < m_part; ++i)
-        seconds += seconds_of(*m_chain.parts[i]);
-    return seconds;
+    A_CHK(alDeleteBuffers(BLOCKS, m_buffers.data()));
+    m_file.close();
+    m_first = m_queued = 0;
+    m_over = true;
 }
 
 void SoundStream::seek(double to)
 {
     for (m_part = 0; m_part + 1 < m_chain.count; ++m_part)
     {
-        const double part = seconds_of(*m_chain.parts[m_part]);
+        const double part = m_chain.parts[m_part]->seconds();
         if (to < part)
             break;
         to -= part;
@@ -121,57 +38,54 @@ void SoundStream::seek(double to)
     m_frame = std::floor(to * m_chain.parts[m_part]->header().rate);
 }
 
-void SoundStream::unqueue(ALint count)
+double SoundStream::queued_seconds() const
 {
-    if (count <= 0)
-        return;
-    alSourceUnqueueBuffers(m_source, count, m_free.data() + m_free_count);
-    m_free_count += count;
+    u32 frames = 0;
+    for (u32 i = 0; i < m_queued; ++i)
+        frames += m_frames[(m_first + i) % BLOCKS];
+    return double(frames) / m_rate;
 }
 
-void SoundStream::fill()
+void SoundStream::unqueue(u32 count)
 {
-    while (!m_cancelled.load(std::memory_order_acquire) && !m_ended)
-    {
-        if (!m_free_count)
-        {
-            ALint processed = 0;
-            alGetSourcei(m_source, AL_BUFFERS_PROCESSED, &processed);
-            unqueue(processed);
-            if (!m_free_count)
-                return;
-        }
-
-        const double from = place();
-        const u32 frames = decode_block();
-        if (!frames)
-            return;
-        const ALuint buffer = m_free[--m_free_count];
-        alBufferData(buffer, m_channels == 1 ? AL_FORMAT_MONO_FLOAT32 : AL_FORMAT_STEREO_FLOAT32, m_block.data(),
-            ALsizei(frames * m_channels * sizeof(float)), ALsizei(m_rate));
-        queue(buffer, from);
-    }
+    std::array<ALuint, BLOCKS> heard;
+    A_CHK(alSourceUnqueueBuffers(m_source, ALsizei(count), heard.data()));
+    m_first = (m_first + count) % BLOCKS;
+    m_queued -= count;
 }
 
-void SoundStream::queue(ALuint buffer, double from)
+void SoundStream::update()
 {
-    ScopeLock lock(&m_lock);
-    if (m_cancelled.load(std::memory_order_relaxed))
-        return;
-    alSourceQueueBuffers(m_source, 1, &buffer);
-    ALint state = 0;
-    alGetSourcei(m_source, AL_SOURCE_STATE, &state);
-    if (state == AL_PLAYING)
-        return;
+    ALint processed = 0;
+    alGetSourcei(m_source, AL_BUFFERS_PROCESSED, &processed);
+    if (processed)
+        unqueue(u32(processed));
+}
+
+bool SoundStream::feed()
+{
+    if (!wants())
+        return false;
+    const u32 frames = decode_block();
+    if (!frames)
+        return false;
+    const u32 last = (m_first + m_queued) % BLOCKS;
+    A_CHK(alBufferData(m_buffers[last], m_channels == 1 ? AL_FORMAT_MONO_FLOAT32 : AL_FORMAT_STEREO_FLOAT32,
+        m_block.data(), ALsizei(frames * m_channels * sizeof(float)), ALsizei(m_rate)));
+    A_CHK(alSourceQueueBuffers(m_source, 1, &m_buffers[last]));
+    m_frames[last] = frames;
+    ++m_queued;
+
     // A source that stopped starts from the front of its queue: what has been heard goes first.
+    ALint state = AL_INITIAL;
+    alGetSourcei(m_source, AL_SOURCE_STATE, &state);
     if (state == AL_STOPPED)
     {
-        ALint queued = 0;
-        alGetSourcei(m_source, AL_BUFFERS_QUEUED, &queued);
-        unqueue(queued - 1);
-        m_resumed = from;
+        if (m_queued > 1)
+            unqueue(m_queued - 1);
+        alSourcePlay(m_source);
     }
-    alSourcePlay(m_source);
+    return true;
 }
 
 // The next block of the chain, across its parts and, looped, over its end.
@@ -192,7 +106,7 @@ u32 SoundStream::decode_block()
         m_part = 0;
         if (!m_looped)
         {
-            m_ended = true;
+            m_over = true;
             break;
         }
     }

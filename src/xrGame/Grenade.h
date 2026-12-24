@@ -22,7 +22,7 @@ public:
     void OnH_A_Chield() override;
     void DiscardState() override;
 
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
     virtual bool DropGrenade(); // in this case if grenade state is eReady, it should Throw
 
     void OnAnimationEnd(u32 state) override;
@@ -45,7 +45,7 @@ public:
     void PutNextToSlot();
 
     void DeactivateItem() override;
-    bool GetBriefInfo(II_BriefInfo& info) override;
+    ItemBrief Brief() const override;
 
     void SendHiddenItem() override; // same as OnHiddenItem but for client... (sends message to a server)...
 protected:

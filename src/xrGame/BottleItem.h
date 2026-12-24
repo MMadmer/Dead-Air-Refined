@@ -18,7 +18,7 @@ public:
 
     void Load(LPCSTR section) override;
 
-    void OnEvent(NET_Packet& P, u16 type) override;
+    void OnEvent(const GameEvent& event) override;
 
     void Hit(SHit* pHDS) override;
 

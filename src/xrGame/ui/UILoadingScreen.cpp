@@ -200,11 +200,11 @@ void UILoadingScreen::ChooseScreen()
     keep(loadingTipNumber, XMS::ScreenHideTip);
     keep(loadingTip, XMS::ScreenHideTip);
 
-    xr_vector<DaThreadMusicTrack> tracks;
-    tracks.reserve(choice.tracks.size());
-    for (const XmsScreens::Track& track : choice.tracks)
-        tracks.push_back({ track.name, track.weight, track.volume });
-    da_thread_music_play(tracks, choice.next_track, choice.order_key, choice.in_order);
+    // with no music of its own the screen leaves the menu's playing
+    if (choice.music.tracks.empty() && !choice.music_claimed)
+        GEnv.Sound->keep_music(this);
+    else
+        GEnv.Sound->play_music(this, choice.music);
 
     m_published.clear();
     m_dirty = true;
@@ -260,7 +260,7 @@ void UILoadingScreen::Show(bool show)
         // the game's frames are the screen again
         da_loading_presenter_hide();
         xr_release(m_published);
-        da_thread_music_stop();
+        GEnv.Sound->stop_music(this);
         m_screen->Clear();
         m_level.clear();
         m_screen_waits = false;

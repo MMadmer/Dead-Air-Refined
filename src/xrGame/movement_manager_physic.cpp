@@ -15,7 +15,6 @@
 #include "level_path_manager.h"
 
 #include "xrPhysics/IPHWorld.h"
-#include "xrEngine/profiler.h"
 
 float CMovementManager::speed(CPHMovementControl* movement_control) const
 {
@@ -106,8 +105,6 @@ Fvector CMovementManager::cross(CGroundMover& mover, const float time_delta)
 
 void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fvector& dest_position, float time_delta)
 {
-    START_PROFILE("Build Path/Move Along Path")
-
     VERIFY(movement_control);
 
     dest_position = object().Position();
@@ -162,5 +159,4 @@ void CMovementManager::move_along_path(CPHMovementControl* movement_control, Fve
         movement_control->SetVelocity({0.f, 0.f, 0.f});
         m_speed = 0.f;
     }
-    STOP_PROFILE
 }

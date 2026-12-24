@@ -1,4 +1,4 @@
--- R5 ai-levels (docs\dead-air\ai\PLAN.md 7.3): two level changes. After each load the probe prints the AI counters
+-- R5 ai-levels: two level changes. After each load the probe prints the AI counters
 -- (ai_stats) next to the number of online stalkers it counts itself: the registries must hold this level's stalkers
 -- only (nothing carried over from the level before), and the log must stay free of errors.
 --

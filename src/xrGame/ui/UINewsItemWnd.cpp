@@ -32,7 +32,7 @@ void CUINewsItemWnd::Init(CUIXml& uiXml, LPCSTR start_from)
     uiXml.SetLocalRoot(stored_root);
 }
 
-void CUINewsItemWnd::Setup(GAME_NEWS_DATA& news_data)
+void CUINewsItemWnd::Setup(const GAME_NEWS_DATA& news_data)
 {
     shared_str time_str = InventoryUtilities::GetTimeAndDateAsString(news_data.receive_time);
     u32 sz = (time_str.size() + 5) * sizeof(char);

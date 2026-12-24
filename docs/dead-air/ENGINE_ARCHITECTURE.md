@@ -111,6 +111,20 @@ all others.
 `dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
 took, since the last call.
 
+### What happens to an object
+
+An object of the level has two sides: the entity of the server, which the offline life and the save know, and the object
+itself. What happens to it is a `GameEvent` (`src/xrGame/game_event.h`): a type, whom it happens to and a payload of its
+own for each type. `Level().Post` changes the entity at once (`xrServer::Apply`: who holds what, who is dead, money) and
+leaves what the object has to hear for the next round of messages, where `CGameObject::OnEvent` gets it, in the order it
+was said. What the server refuses, no object hears.
+
+- **From the parallel run of the creatures** (`WorkQueue`, a key a creature) an event waits until all of them are done
+  and is applied then, in the order of the creatures and not of the threads: one thread changes the server's side.
+- **Packets stay where bytes are the contract**: the `STATE` and `UPDATE` of the server's entities with their Lua
+  overrides, spawns, the client data of a save, the change of a level that scripts read, and whatever a script sends.
+  An `M_EVENT` of a script is read into the same event at the door (`GameEvent::Read`).
+
 ## 4. Jobs
 
 `TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on
@@ -134,6 +148,12 @@ library's `rand` is used by nothing.
 - `MotionTarget` - what a path hands to a body: a point, an up, a speed, a `Locomotion`.
 - `ControlIntent` - what a player, an AI driver or a script wants of an object in this frame.
 - `ObjectHandle` - an object's id with the generation of that id, which is raised whenever an object leaves it.
+
+**The player's word** goes one way. `CInput` tells of the devices in the order they spoke, a turn of the mouse before the
+shot that followed it. `CLevel` finds the action of a key in the context of the moment (`ActionMap`: the whole game,
+aiming, driving) once, at the press; its holds and its release are of that action, and whoever was given the press is
+given the release. The actor keeps what is asked in a `PlayerCommand` until the next update of the body: on foot it is the
+bits of the movement, in a seat a `ControlIntent`. A seat hears of no key and no device.
 
 **One object remembers another** by `ObjectRef<T>` (`src/xrEngine/ObjectRef.h`): one read of the table of ids and one
 comparison, from any thread; empty once the object is gone, whoever has its id since, in the next level too. T is the
@@ -177,6 +197,21 @@ turret's gunner sit in it the same way, and no code of the actor names a class o
 
 **A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
 creature) that says where the muzzle is, how it moves and who answers for the shot.
+
+**A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
+light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
+and coloured in one pass of PostPhysics; an object neither reads a track nor moves a light in its own update.
+
+**A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
+level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
+PostPhysics lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
+materials, the nearest first and each kind within its budget. What a ray finds under a thing - the point, the normal,
+the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+
+**What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
+and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
+looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
+How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
 
 ## 6. Data
 

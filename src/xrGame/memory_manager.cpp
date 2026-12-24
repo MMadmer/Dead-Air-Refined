@@ -21,7 +21,6 @@
 #include "memory_space_impl.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "xrEngine/profiler.h"
 #include "agent_enemy_manager.h"
 #include "script_game_object.h"
 #include "da_ai_knowledge.h"
@@ -116,8 +115,6 @@ void CMemoryManager::update_enemies(const bool& registered_in_combat)
 
 void CMemoryManager::update(float time_delta)
 {
-    START_PROFILE("Memory Manager")
-
     visual().update(time_delta);
     sound().update();
     hit().update();
@@ -143,8 +140,6 @@ void CMemoryManager::update(float time_delta)
     update_enemies(registered_in_combat);
     item().update();
     danger().update();
-
-    STOP_PROFILE
 }
 
 void CMemoryManager::enable(const IGameObject* object, bool enable)

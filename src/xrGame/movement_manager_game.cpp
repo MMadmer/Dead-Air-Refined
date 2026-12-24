@@ -11,7 +11,6 @@
 #include "alife_simulator.h"
 #include "alife_graph_registry.h"
 #include "alife_level_registry.h"
-#include "xrEngine/profiler.h"
 #include "game_location_selector.h"
 #include "game_path_manager.h"
 #include "level_path_manager.h"
@@ -67,8 +66,6 @@ void CMovementManager::show_game_path_info()
 
 void CMovementManager::process_game_path()
 {
-    START_PROFILE("Build Path/Process Game Path");
-
     if (m_path_state != ePathStateTeleport)
     {
         if (!level_path().actual() && (m_path_state > ePathStateBuildLevelPath))
@@ -223,6 +220,4 @@ void CMovementManager::process_game_path()
     }
     default: NODEFAULT;
     }
-
-    STOP_PROFILE
 }

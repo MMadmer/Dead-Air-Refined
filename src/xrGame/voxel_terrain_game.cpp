@@ -9,6 +9,8 @@
 #include "entity_alive.h"
 #include "Level.h"
 #include "PhysicsShellHolder.h"
+#include "da_shells.h"
+#include "debris.h"
 #include "save_extension_chunk_ids.h"
 #include "xrEngine/VoxelTerrainEdits.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -104,6 +106,9 @@ void OnChanged(const Fbox& box)
     Nav::Queue(box, s_loading);
     if (s_loading)
         return;
+    GEnv.Render->remove_static_wallmarks(box);
+    debris::ground_changed(box);
+    da_shells::ground_changed(box);
     // What lay on the ground or in it finds its place again.
     constexpr float reach = 1.f;
     CObjectList& objects = g_pGameLevel->Objects;

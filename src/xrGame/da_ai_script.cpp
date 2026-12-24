@@ -21,18 +21,24 @@
 #include "xrScriptEngine/script_engine.hpp"
 
 // Lua API of the human NPC AI: game object methods (one binding per name, so a loose call never falls through an
-// ambiguous overload set) and globals. Every method answers the neutral value for an object that is not a stalker.
+// ambiguous overload set) and globals. The beliefs are those of people and mutants, the rest is the people's: whoever has
+// no answer gives the neutral value.
 namespace
 {
 using namespace DaAi;
+
+CCustomMonster* creature_of(CScriptGameObject* self)
+{
+    return self ? smart_cast<CCustomMonster*>(&self->object()) : nullptr;
+}
 
 CAI_Stalker* stalker_of(CScriptGameObject* self) { return self ? smart_cast<CAI_Stalker*>(&self->object()) : nullptr; }
 const CGameObject* object_of(CScriptGameObject* object) { return object ? &object->object() : nullptr; }
 
 const Belief* belief_of(CScriptGameObject* self, CScriptGameObject* object)
 {
-    const CAI_Stalker* npc = stalker_of(self);
-    return npc && object ? Know::belief(*npc, object->ID()) : nullptr;
+    const CCustomMonster* creature = creature_of(self);
+    return creature && object ? creature->belief(object->ID()) : nullptr;
 }
 
 float ai_awareness(CScriptGameObject* self, CScriptGameObject* object)
@@ -82,10 +88,22 @@ bool ai_enemy_sees_me(CScriptGameObject* self, CScriptGameObject* enemy)
 
 void ai_inform(CScriptGameObject* self, CScriptGameObject* object, const Fvector& position, float err, int source)
 {
-    CAI_Stalker* npc = stalker_of(self);
-    if (!npc || source <= int(Source::none) || source > int(Source::restored))
+    CCustomMonster* creature = creature_of(self);
+    const CEntityAlive* target = object ? smart_cast<const CEntityAlive*>(&object->object()) : nullptr;
+    if (!creature || !creature->g_Alive() || !target || target == creature || !_valid(position) || !_valid(err) ||
+        source <= int(Source::none) || source > int(Source::restored))
+    {
         return;
-    Know::inform(*npc, object_of(object), position, err, Source(source));
+    }
+    // A script tells, it never lends its eyes: a "seen" report is a rumour.
+    Estimate word;
+    word.pos = position;
+    word.err = _max(err, 0.f);
+    word.t_observed = Device.dwTimeGlobal;
+    word.reporter = creature->ID();
+    word.source = Source(source) == Source::seen ? Source::script : Source(source);
+    word.confidence = 1.f;
+    creature->learn(*target, word);
 }
 
 bool ai_has_radio(CScriptGameObject* self)

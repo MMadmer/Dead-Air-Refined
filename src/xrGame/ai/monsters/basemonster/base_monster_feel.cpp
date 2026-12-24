@@ -22,7 +22,6 @@
 #include "GameUI.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "xrEngine/profiler.h"
 #include "ActorEffector.h"
 #include "xrEngine/CameraBase.h"
 
@@ -102,25 +101,19 @@ void CBaseMonster::HitEntity(
         CEntity* pEntityNC = const_cast<CEntity*>(pEntity);
         VERIFY(pEntityNC);
 
-        NET_Packet l_P;
         SHit HS;
-        HS.GenHeader(GE_HIT, pEntityNC->ID()); //		u_EventGen	(l_P,GE_HIT, pEntityNC->ID());
-        HS.whoID = (ID()); //		l_P.w_u16	(ID());
-        HS.weaponID = (ID()); //		l_P.w_u16	(ID());
-        HS.dir = (hit_dir); //		l_P.w_dir	(hit_dir);
-        HS.power = (fDamage); //		l_P.w_float	(fDamage);
-        HS.boneID = (smart_cast<IKinematics*>(pEntityNC->Visual())
-                         ->LL_GetBoneRoot()); //		l_P.w_s16
-        HS.p_in_bone_space = (position_in_bone_space); //		l_P.w_vec3	(position_in_bone_space);
-        HS.impulse = (impulse); //		l_P.w_float	(impulse);
-        HS.hit_type = hit_type; //		l_P.w_u16	( u16(ALife::eHitTypeWound) );
-        HS.Write_Packet(l_P);
-        u_EventSend(l_P);
+        HS.whoID = ID();
+        HS.weaponID = ID();
+        HS.dir = hit_dir;
+        HS.power = fDamage;
+        HS.boneID = smart_cast<IKinematics*>(pEntityNC->Visual())->LL_GetBoneRoot();
+        HS.p_in_bone_space = position_in_bone_space;
+        HS.impulse = impulse;
+        HS.hit_type = hit_type;
+        Level().Post(GameEvent::Hit(pEntityNC->ID(), HS));
 
         if (pEntityNC == Actor() && draw_hit_marks)
         {
-            START_PROFILE("BaseMonster/Animation/HitEntity");
-
             const bool compat = false;
             StaticDrawableWrapper* s = CurrentGameUI()->AddCustomStatic("monster_claws", false, compat ? 3.0f : -1.0f);
 
@@ -134,8 +127,6 @@ void CBaseMonster::HitEntity(
             wnd_pos.y -= 400.0f * _cos(d);
             wnd_pos.x -= 500.0f * _sin(d);
             s->wnd()->SetWndPos(wnd_pos);
-
-            STOP_PROFILE;
 
             // SetAttackEffector			();
 
@@ -216,35 +207,18 @@ void CBaseMonster::HitEntity(
     }
 }
 
-bool CBaseMonster::feel_vision_isRelevant(IGameObject* O)
+Perception::Notice CBaseMonster::eye_notices(IGameObject& object)
 {
-    if (!g_Alive())
-        return false;
-    if (nullptr == smart_cast<CEntity*>(O))
-        return false;
+    using Perception::Notice;
 
-    if ((O->GetSpatialData().type & STYPE_VISIBLEFORAI) != STYPE_VISIBLEFORAI)
-        return false;
+    if (m_bSleep || !object.cast_entity())
+        return Notice::Nothing;
 
-    // если спит, то ничего не видит
-    if (m_bSleep)
-        return false;
-
-    // если не враг - не видит
-    CEntityAlive* entity = smart_cast<CEntityAlive*>(O);
-    if (entity && entity->g_Alive())
-    {
-        if (!EnemyMan.is_enemy(entity))
-        {
-            // если видит друга - проверить наличие у него врагов
-            CBaseMonster* monster = smart_cast<CBaseMonster*>(entity);
-            if (monster && !m_skip_transfer_enemy)
-                EnemyMan.transfer_enemy(monster);
-            return false;
-        }
-    }
-
-    return true;
+    // Of the living only the enemies are looked at; from its own kind it learns whom they fight.
+    const CEntityAlive* creature = object.cast_entity_alive();
+    if (creature && creature->g_Alive() && !EnemyMan.is_enemy(creature))
+        return object.cast_base_monster() ? Notice::Kin : Notice::Nothing;
+    return Notice::Look;
 }
 
 void CBaseMonster::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element)
@@ -280,12 +254,12 @@ void CBaseMonster::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who,
     Morale.on_hit();
 
     callback(GameObject::eHit)(
-        lua_game_object(), amount, vLocalDir, smart_cast<const CGameObject*>(who)->lua_game_object(), element);
+        lua_game_object(), amount, vLocalDir, CGameObject::lua_game_object(who), element);
 
     // если нейтрал - добавить как врага
     CEntityAlive* obj = smart_cast<CEntityAlive*>(who);
     if (obj && (tfGetRelationType(obj) == ALife::eRelationTypeNeutral))
-        EnemyMan.add_enemy(obj);
+        EnemyMemory.learn(*obj, Perception::Source::hit);
 }
 
 void CBaseMonster::SetAttackEffector()
@@ -303,39 +277,30 @@ void CBaseMonster::SetAttackEffector()
 
 void CBaseMonster::Hit_Psy(IGameObject* object, float value)
 {
-    NET_Packet P;
     SHit HS;
-    HS.GenHeader(GE_HIT, object->ID()); //					//	u_EventGen		(P,GE_HIT, object->ID()); //
-    HS.whoID = (ID()); // own		//	P.w_u16			(ID());									// own
-    HS.weaponID = (ID()); // own		//	P.w_u16			(ID());									// own
-    HS.dir = (Fvector().set(
-        0.f, 1.f, 0.f)); // direction	//	P.w_dir			(Fvector().set(0.f,1.f,0.f));			// direction
-    HS.power = (value); // hit value	//	P.w_float		(value);								// hit value
-    HS.boneID = (BI_NONE); // bone		//	P.w_s16			(BI_NONE);								// bone
-    HS.p_in_bone_space = (Fvector().set(0.f, 0.f, 0.f)); //	P.w_vec3		(Fvector().set(0.f,0.f,0.f));
-    HS.impulse = (0.f); //	P.w_float		(0.f);
-    HS.hit_type = (ALife::eHitTypeTelepatic); //	P.w_u16			(u16(ALife::eHitTypeTelepatic));
-    HS.Write_Packet(P);
-    u_EventSend(P);
+    HS.whoID = ID();
+    HS.weaponID = ID();
+    HS.dir = Fvector().set(0.f, 1.f, 0.f);
+    HS.power = value;
+    HS.boneID = BI_NONE;
+    HS.p_in_bone_space = Fvector().set(0.f, 0.f, 0.f);
+    HS.impulse = 0.f;
+    HS.hit_type = ALife::eHitTypeTelepatic;
+    Level().Post(GameEvent::Hit(object->ID(), HS));
 }
 
 void CBaseMonster::Hit_Wound(IGameObject* object, float value, const Fvector& dir, float impulse)
 {
-    NET_Packet P;
     SHit HS;
-    HS.GenHeader(GE_HIT, object->ID()); //	u_EventGen	(P,GE_HIT, object->ID());
-    HS.whoID = (ID()); //	P.w_u16		(ID());
-    HS.weaponID = (ID()); //	P.w_u16		(ID());
-    HS.dir = (dir); //	P.w_dir		(dir);
-    HS.power = (value); //	P.w_float	(value);
-    HS.boneID =
-        (smart_cast<IKinematics*>(object->Visual())
-                ->LL_GetBoneRoot()); //	P.w_s16		(smart_cast<IKinematics*>(object->Visual())->LL_GetBoneRoot());
-    HS.p_in_bone_space = (Fvector().set(0.f, 0.f, 0.f)); //	P.w_vec3	(Fvector().set(0.f,0.f,0.f));
-    HS.impulse = (impulse); //	P.w_float	(impulse);
-    HS.hit_type = (ALife::eHitTypeWound); //	P.w_u16		(u16(ALife::eHitTypeWound));
-    HS.Write_Packet(P);
-    u_EventSend(P);
+    HS.whoID = ID();
+    HS.weaponID = ID();
+    HS.dir = dir;
+    HS.power = value;
+    HS.boneID = smart_cast<IKinematics*>(object->Visual())->LL_GetBoneRoot();
+    HS.p_in_bone_space = Fvector().set(0.f, 0.f, 0.f);
+    HS.impulse = impulse;
+    HS.hit_type = ALife::eHitTypeWound;
+    Level().Post(GameEvent::Hit(object->ID(), HS));
 }
 
 bool CBaseMonster::critical_wound_external_conditions_suitable()

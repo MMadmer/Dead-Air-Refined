@@ -1,0 +1,1 @@
+return { tex = 1, bump = false, detail = false, weight = 0.5 }

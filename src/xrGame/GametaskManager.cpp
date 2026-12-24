@@ -11,23 +11,11 @@
 #include "ui/UIPdaWnd.h"
 #include "encyclopedia_article.h"
 #include "ui/UIMapWnd.h"
-#include "xrCore/buffer_vector.h"
+#include "known_infos.h"
+
+#include <limits>
 
 TASK_ID g_active_task_id[eTaskTypeCount];
-
-struct FindTaskByID
-{
-    TASK_ID id;
-    bool b_only_inprocess;
-    FindTaskByID(const TASK_ID& s, bool search_only_inprocess) : id(s), b_only_inprocess(search_only_inprocess) {}
-    bool operator()(const SGameTaskKey& key)
-    {
-        if (b_only_inprocess)
-            return (id == key.task_id && key.game_task->GetTaskState() == eTaskStateInProgress);
-        else
-            return (id == key.task_id);
-    }
-};
 
 bool task_prio_pred(const SGameTaskKey& k1, const SGameTaskKey& k2)
 {
@@ -65,7 +53,7 @@ CGameTaskManager::~CGameTaskManager()
     m_gameTaskXml.ClearInternal();
 }
 
-vGameTasks& CGameTaskManager::GetGameTasks()
+vGameTasks& CGameTaskManager::Tasks()
 {
     if (!m_gametasks)
     {
@@ -78,14 +66,38 @@ vGameTasks& CGameTaskManager::GetGameTasks()
     return *m_gametasks;
 }
 
+const xr_vector<CGameTask*>& CGameTaskManager::InProgress()
+{
+    if (!m_in_progress_known)
+    {
+        m_in_progress.clear();
+        for (const SGameTaskKey& key : Tasks())
+        {
+            if (key.game_task->GetTaskState() == eTaskStateInProgress)
+                m_in_progress.push_back(key.game_task);
+        }
+        m_in_progress_known = true;
+    }
+    return m_in_progress;
+}
+
 CGameTask* CGameTaskManager::HasGameTask(const TASK_ID& id, bool only_inprocess)
 {
-    FindTaskByID key(id, only_inprocess);
-    auto it = std::find_if(GetGameTasks().begin(), GetGameTasks().end(), key);
-    if (it != GetGameTasks().end())
-        return (*it).game_task;
+    for (CGameTask* task : InProgress())
+    {
+        if (task->m_ID == id)
+            return task;
+    }
+    if (only_inprocess)
+        return nullptr;
 
-    return nullptr;
+    CGameTask* last = nullptr;
+    for (const SGameTaskKey& key : Tasks())
+    {
+        if (key.task_id == id && (!last || key.game_task->m_ReceiveTime >= last->m_ReceiveTime))
+            last = key.game_task;
+    }
+    return last;
 }
 
 CGameTask* CGameTaskManager::GiveGameTaskToActor(const TASK_ID& id,
@@ -116,14 +128,15 @@ CGameTask* CGameTaskManager::GiveGameTaskToActor(CGameTask* t, u32 timeToComplet
 
     m_flags.set(eChanged, TRUE);
 
-    SGameTaskKey& key = GetGameTasks().emplace_back(t->m_ID);
+    SGameTaskKey& key = Tasks().emplace_back(t->m_ID);
     key.game_task = t;
     t->m_ReceiveTime = Level().GetGameTime();
     t->m_TimeToComplete = t->m_ReceiveTime + timeToComplete * 1000; // ms
     t->m_timer_finish = t->m_ReceiveTime + timer_ttl * 1000; // ms
 
-    std::stable_sort(GetGameTasks().begin(), GetGameTasks().end(), task_prio_pred);
+    std::stable_sort(Tasks().begin(), Tasks().end(), task_prio_pred);
 
+    OnTasksChanged();
     t->OnArrived();
 
     if (!m_flags.test(eMultipleTasks))
@@ -193,65 +206,130 @@ void CGameTaskManager::UpdateTasks()
     if (Device.Paused())
         return;
 
-    Level().MapManager().DisableAllPointers();
+    AskQuestions();
 
-    u32 task_count = GetGameTasks().size();
-    if (0 == task_count)
-        return;
-
-    {
-        using Tasks = buffer_vector<SGameTaskKey>;
-        Tasks tasks(
-            xr_alloca(task_count * sizeof(SGameTaskKey)), task_count, GetGameTasks().begin(), GetGameTasks().end());
-
-        for (const SGameTaskKey& taskKey : tasks)
-        {
-            CGameTask* const t = taskKey.game_task;
-            if (t->GetTaskState() != eTaskStateInProgress)
-                continue;
-
-            const auto objectives = t->GetObjectivesCount();
-            for (TASK_OBJECTIVE_ID i = 0; i < objectives; ++i)
-            {
-                SGameTaskObjective& obj = t->Objective(i);
-                if (obj.GetTaskState() != eTaskStateInProgress)
-                    continue;
-
-                ETaskState const state = obj.UpdateState();
-
-                if ((state == eTaskStateFail) || (state == eTaskStateCompleted))
-                    SetTaskState(t, state, i);
-            }
-        }
-    }
-
+    CMapManager::Pointed pointed;
     for (int i = 0; i < eTaskTypeCount; ++i)
     {
-        CGameTask* activeTask = ActiveTask(static_cast<ETaskType>(i));
-        if (activeTask)
-        {
-            CMapLocation* ml = activeTask->LinkedMapLocation();
-            if (ml && !ml->PointerEnabled())
-                ml->EnablePointer();
-        }
+        if (CGameTask* activeTask = ActiveTask(static_cast<ETaskType>(i)))
+            pointed[i] = activeTask->LinkedMapLocation();
     }
+    Level().MapManager().PointTo(pointed);
 
     if (m_flags.test(eChanged))
         UpdateActiveTask();
 }
 
+void CGameTaskManager::ListQuestions()
+{
+    xr_vector<Question> before;
+    before.swap(m_questions);
+    m_questions_of_round = 0;
+
+    for (CGameTask* task : InProgress())
+    {
+        const TASK_OBJECTIVE_ID objectives = task->GetObjectivesCount();
+        for (TASK_OBJECTIVE_ID i = 0; i < objectives; ++i)
+        {
+            const SGameTaskObjective& objective = task->Objective(i);
+            if (objective.GetTaskState() != eTaskStateInProgress)
+                continue;
+
+            const bool has_limit = i == ROOT_TASK_OBJECTIVE && objective.m_ReceiveTime != objective.m_TimeToComplete;
+            const bool by_infos = !objective.m_failInfos.empty() || !objective.m_completeInfos.empty();
+            const bool by_functions = !objective.m_fail_lua_functions.empty() || !objective.m_complete_lua_functions.empty();
+            if (!has_limit && !by_infos && !by_functions)
+                continue;
+
+            m_questions.push_back({
+                .task = task,
+                .deadline = has_limit ? objective.m_TimeToComplete : std::numeric_limits<ALife::_TIME_ID>::max(),
+                .place = by_functions ? m_questions_of_round++ : Question::NoPlace,
+                .objective = i,
+                .by_infos = by_infos,
+            });
+        }
+    }
+
+    // the round goes on with the objective whose turn it is, wherever that has moved, or with the first after it that is left
+    const size_t next = m_round.Next();
+    bool goes_on = false;
+    m_round.GoOnAt(0);
+    for (const Question& known : before)
+    {
+        const auto kept =
+            std::find_if(m_questions.begin(), m_questions.end(), [&](const Question& question) { return question.SameAs(known); });
+        if (kept == m_questions.end())
+            continue;
+        kept->is_new = known.is_new || kept->by_infos != known.by_infos ||
+            (kept->place == Question::NoPlace) != (known.place == Question::NoPlace);
+        if (!goes_on && known.place >= next && known.place != Question::NoPlace && kept->place != Question::NoPlace)
+        {
+            m_round.GoOnAt(kept->place);
+            goes_on = true;
+        }
+    }
+    m_questions_known = true;
+}
+
+void CGameTaskManager::AskQuestions()
+{
+    if (!m_questions_known)
+        ListQuestions();
+    if (m_questions.empty())
+        return;
+
+    const CActor* actor = Actor();
+    const auto infos_revision = [actor] {
+        const KnownInfos* infos = actor->GetKnownInfos();
+        return infos ? infos->Revision() : 0;
+    };
+    const u32 infos_before = infos_revision();
+    const ALife::_TIME_ID now = Level().GetGameTime();
+
+    CTimer timer;
+    timer.Start();
+    m_round.BeginFrame(m_questions_of_round, Device.dwTimeDelta);
+    for (Question& question : m_questions)
+    {
+        const bool has_turn = question.place != Question::NoPlace &&
+            m_round.Takes(question.place, [&timer] { return timer.GetElapsed_us(); });
+        const bool has_reason = question.is_new || now > question.deadline ||
+            (question.by_infos && infos_revision() != m_infos_revision);
+        if (!has_turn && !has_reason)
+            continue;
+        question.is_new = false;
+
+        // what the ones before it did may have ended it
+        CGameTask& task = *question.task;
+        if (task.GetTaskState() != eTaskStateInProgress || question.objective >= task.GetObjectivesCount() ||
+            task.ObjectiveState(question.objective) != eTaskStateInProgress)
+            continue;
+
+        ++m_times_asked;
+        const ETaskState state = task.Objective(question.objective).UpdateState();
+        // a function that ends the objective by itself has said so to everybody already
+        if (state != eTaskStateInProgress && task.ObjectiveState(question.objective) == eTaskStateInProgress)
+            SetTaskState(&task, state, question.objective);
+    }
+    m_round.EndFrame();
+    m_infos_revision = infos_before;
+}
+
 void CGameTaskManager::UpdateActiveTask()
 {
-    std::stable_sort(GetGameTasks().begin(), GetGameTasks().end(), task_prio_pred);
+    std::stable_sort(Tasks().begin(), Tasks().end(), task_prio_pred);
+    OnTasksChanged();
 
     for (u32 i = eTaskTypeStoryline; i < eTaskTypeCount; ++i)
     {
         CGameTask* activeTask = ActiveTask(static_cast<ETaskType>(i));
         if (!activeTask && (i == eTaskTypeStoryline || m_flags.test(eMultipleTasks)))
         {
-            CGameTask* frontTask = IterateGet(nullptr, eTaskStateInProgress, static_cast<ETaskType>(i), true);
-            if (frontTask)
-                SetActiveTask(frontTask);
+            const auto front = std::find_if(InProgress().begin(), InProgress().end(),
+                [i](const CGameTask* task) { return task->GetTaskType() == static_cast<ETaskType>(i); });
+            if (front != InProgress().end())
+                SetActiveTask(*front);
         }
     }
 
@@ -294,75 +372,40 @@ void CGameTaskManager::SetActiveTask(CGameTask* task)
     SetActiveTask(task, task->ActiveObjectiveIdx());
 }
 
-void MapLocationRelcaseAll(CMapLocation* ml);
-
-void CGameTaskManager::MapLocationRelcase(CMapLocation* ml)
+void CGameTaskManager::MapLocationRelcase(const MapLocationId location)
 {
-    MapLocationRelcaseAll(ml);
-
-    for (const SGameTaskKey& key : GetGameTasks())
+    for (const SGameTaskKey& key : Tasks())
     {
         CGameTask& task = *key.game_task;
         const TASK_OBJECTIVE_ID count = task.GetObjectivesCount();
         for (TASK_OBJECTIVE_ID i = 0; i < count; ++i)
         {
             SGameTaskObjective& objective = task.Objective(i);
-            if (objective.m_linked_map_location == ml)
+            if (objective.m_linked_map_location == location)
                 objective.RemoveMapLocations(true);
         }
     }
 }
 
-CGameTask* CGameTaskManager::HasGameTask(const CMapLocation* ml, bool only_inprocess)
+CGameTask* CGameTaskManager::HasGameTask(const MapLocationId location, bool only_inprocess)
 {
-    auto it = GetGameTasks().begin();
-    auto it_e = GetGameTasks().end();
+    if (!location)
+        return nullptr;
 
-    for (; it != it_e; ++it)
+    if (only_inprocess)
     {
-        CGameTask* gt = (*it).game_task;
-        if (gt->LinkedMapLocation() == ml)
+        for (CGameTask* task : InProgress())
         {
-            if (only_inprocess && gt->GetTaskState() != eTaskStateInProgress)
-                continue;
-
-            return gt;
+            if (task->LinkedMapLocation() == location)
+                return task;
         }
+        return nullptr;
     }
-    return nullptr;
-}
 
-CGameTask* CGameTaskManager::IterateGet(CGameTask* t, ETaskState state, ETaskType type, bool bForward)
-{
-    vGameTasks& v = GetGameTasks();
-    const ptrdiff_t cnt = v.size();
-    for (s32 i = 0; i < cnt; ++i)
+    for (const SGameTaskKey& key : Tasks())
     {
-        CGameTask* gt = v[i].game_task;
-        if (gt == t || !t)
-        {
-            bool allow;
-            if (bForward)
-            {
-                if (t)
-                    ++i;
-                allow = i < cnt;
-            }
-            else
-            {
-                allow = (i > 0) && (--i >= 0);
-            }
-            if (allow)
-            {
-                CGameTask* found = v[i].game_task;
-                if (found->GetTaskState() == state && found->GetTaskType() == type)
-                    return found;
-                else
-                    return IterateGet(found, state, type, bForward);
-            }
-            else
-                return nullptr;
-        }
+        if (key.game_task->LinkedMapLocation() == location)
+            return key.game_task;
     }
     return nullptr;
 }
@@ -374,7 +417,7 @@ u32 CGameTaskManager::GetTaskIndex(CGameTask* t, ETaskState state, ETaskType typ
         return 0;
     }
 
-    vGameTasks& v = GetGameTasks();
+    const vGameTasks& v = GetGameTasks();
     u32 cnt = v.size();
     u32 res = 0;
     for (u32 i = 0; i < cnt; ++i)
@@ -394,7 +437,7 @@ u32 CGameTaskManager::GetTaskIndex(CGameTask* t, ETaskState state, ETaskType typ
 
 u32 CGameTaskManager::GetTaskCount(ETaskState state, ETaskType type)
 {
-    vGameTasks& v = GetGameTasks();
+    const vGameTasks& v = GetGameTasks();
     u32 cnt = v.size();
     u32 res = 0;
     for (u32 i = 0; i < cnt; ++i)
@@ -408,11 +451,22 @@ u32 CGameTaskManager::GetTaskCount(ETaskState state, ETaskType type)
     return res;
 }
 
+void CGameTaskManager::DumpCounts()
+{
+    if (!m_questions_known)
+        ListQuestions();
+    const float seconds = Device.fTimeGlobal - m_counted_from;
+    Msg("- tasks: %zu kept, %zu in progress; %zu objectives something may end, asked %.1f times a second", Tasks().size(),
+        InProgress().size(), m_questions.size(), seconds > 0.f ? float(m_times_asked) / seconds : 0.f);
+    m_times_asked = 0;
+    m_counted_from = Device.fTimeGlobal;
+}
+
 constexpr pcstr sTaskStates[] = { "TaskStateFail", "TaskStateInProgress", "TaskStateCompleted", "TaskStateDummy" };
 constexpr pcstr sTaskTypes[] = { "TaskTypeStoryline", "TaskTypeAdditional", "TaskTypeInsignificant", };
 void CGameTaskManager::DumpTasks()
 {
-    for (auto& it : GetGameTasks())
+    for (const SGameTaskKey& it : GetGameTasks())
     {
         const CGameTask* gt = it.game_task;
         Msg("ID=[%s] type=[%s] state=[%s] prio=[%d] ",
@@ -421,4 +475,5 @@ void CGameTaskManager::DumpTasks()
             sTaskStates[gt->GetTaskState()],
             gt->m_priority);
     }
+    DumpCounts();
 }

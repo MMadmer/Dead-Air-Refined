@@ -8,9 +8,8 @@
 #ifndef DA_FIRST_PERSON_H
 #define DA_FIRST_PERSON_H
 
-#ifndef USE_MSAA
-Texture2D s_depth_copy;	// the depth of the finished G-buffer (CRenderTarget::copy_depth)
-#endif
+#include "da_depth.h"
+
 uniform float4 da_hud_light2;	// x: the depth the slice ends at; the rest is da_hud_light.h's
 
 // Nothing held reaches farther, metres: beyond it the depth is not read.

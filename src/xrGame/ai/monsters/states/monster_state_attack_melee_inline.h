@@ -10,10 +10,10 @@ template <typename _Object>
 void CStateMonsterAttackMelee<_Object>::execute()
 {
     this->object->set_action(ACT_ATTACK);
-    if (this->object->control().direction().is_face_target(this->object->EnemyMan.get_enemy(), PI_DIV_3))
-        this->object->dir().face_target(this->object->EnemyMan.get_enemy(), 800);
+    if (this->object->control().direction().is_face_target(this->object->EnemyMan.known_position(), PI_DIV_3))
+        this->object->dir().face_target(this->object->EnemyMan.known_position(), 800);
     else
-        this->object->dir().face_target(this->object->EnemyMan.get_enemy(), 0, deg(15));
+        this->object->dir().face_target(this->object->EnemyMan.known_position(), 0, deg(15));
 
     this->object->set_state_sound(MonsterSound::eMonsterSoundAggressive);
 }

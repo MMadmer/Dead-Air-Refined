@@ -1,53 +1,118 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #include "pch_script.h"
+#include "map_script.h"
 
-#include "map_location.h"
+#include "Level.h"
 #include "map_manager.h"
 
-void CMapManager::script_register(lua_State* luaState)
+namespace
+{
+CMapLocation* FindScripted(const CScriptMapLocation* self) { return Level().MapManager().Find(self->Id()); }
+
+// A method of the class that asks the location, with what it answers when there is none.
+template <auto Method, auto Absent>
+auto Asked(const CScriptMapLocation* self) -> decltype(Absent)
+{
+    CMapLocation* location = FindScripted(self);
+    return location ? (location->*Method)() : Absent;
+}
+
+template <auto Method>
+void Told(const CScriptMapLocation* self)
+{
+    if (CMapLocation* location = FindScripted(self))
+        (location->*Method)();
+}
+
+template <auto Method>
+void SwitchedPointer(const CScriptMapLocation* self)
+{
+    Told<Method>(self);
+    Level().MapManager().OnPointersSwitched();
+}
+
+Fvector LocationPosition(const CScriptMapLocation* self)
+{
+    const CMapLocation* location = FindScripted(self);
+    return location ? location->GetPosition() : Fvector().set(0.f, 0.f, 0.f);
+}
+} // namespace
+
+void CScriptMapManager::script_register(lua_State* luaState)
 {
     using namespace luabind;
 
     module(luaState)
     [
-        class_<CMapManager>("CMapManager")
+        class_<CScriptMapManager>("CMapManager")
             .def(constructor<>())
-            .def("RemoveMapLocationByObjectID", &CMapManager::RemoveMapLocationByObjectID)
-            .def("RemoveMapLocation", (void (CMapManager::*)(CMapLocation*))&CMapManager::RemoveMapLocation)
-            .def("DisableAllPointers", &CMapManager::DisableAllPointers)
+            .def("RemoveMapLocationByObjectID", +[](CScriptMapManager*, u16 id)
+            {
+                Level().MapManager().RemoveMapLocationByObjectID(id);
+            })
+            .def("RemoveMapLocation", +[](CScriptMapManager*, const CScriptMapLocation* location)
+            {
+                if (location)
+                    Level().MapManager().RemoveMapLocation(location->Id());
+            })
+            .def("DisableAllPointers", +[](CScriptMapManager*) { Level().MapManager().DisableAllPointers(); })
     ];
 }
 
-void CMapLocation::script_register(lua_State* luaState)
+void CScriptMapLocation::script_register(lua_State* luaState)
 {
     using namespace luabind;
 
     module(luaState)
     [
-        class_<CMapLocation>("CMapLocation")
-            //.def(constructor<>())
-            .def("HintEnabled", &CMapLocation::HintEnabled)
-            .def("GetHint", &CMapLocation::GetHint)
-            .def("SetHint", +[](CMapLocation* self, pcstr hint)
+        class_<CScriptMapLocation>("CMapLocation")
+            .def("HintEnabled", &Asked<&CMapLocation::HintEnabled, false>)
+            .def("GetHint", +[](const CScriptMapLocation* self) -> pcstr
             {
-                self->SetHint(hint);
+                const CMapLocation* location = FindScripted(self);
+                return location ? location->GetHint() : nullptr;
             })
-            .def("PointerEnabled", &CMapLocation::PointerEnabled)
-            .def("EnablePointer", &CMapLocation::EnablePointer)
-            .def("DisablePointer", &CMapLocation::DisablePointer)
-            .def("SpotSize", &CMapLocation::SpotSize)
-            .def("IsUserDefined", &CMapLocation::IsUserDefined)
-            .def("SetUserDefinedFlag", &CMapLocation::SetUserDefinedFlag)
-            .def("HighlightSpot", &CMapLocation::HighlightSpot)
-            .def("Collidable", &CMapLocation::Collidable)
-            .def("SpotEnabled", &CMapLocation::SpotEnabled)
-            .def("EnableSpot", &CMapLocation::EnableSpot)
-            .def("DisableSpot", &CMapLocation::DisableSpot)
-            .def("GetLevelName", +[](CMapLocation* self)
+            .def("SetHint", +[](const CScriptMapLocation* self, pcstr hint)
             {
-                return self->GetLevelName().c_str();
+                if (CMapLocation* location = FindScripted(self))
+                    location->SetHint(hint);
             })
-            .def("GetPosition", &CMapLocation::GetPosition)
-            .def("ObjectID", &CMapLocation::ObjectID)
-            .def("GetLastPosition", &CMapLocation::GetLastPosition)
+            .def("PointerEnabled", &Asked<&CMapLocation::PointerEnabled, false>)
+            .def("EnablePointer", &SwitchedPointer<&CMapLocation::EnablePointer>)
+            .def("DisablePointer", &SwitchedPointer<&CMapLocation::DisablePointer>)
+            .def("SpotSize", +[](const CScriptMapLocation* self)
+            {
+                const CMapLocation* location = FindScripted(self);
+                return location ? Level().MapManager().Styles()[location->Style()].size : Fvector2{};
+            })
+            .def("IsUserDefined", &Asked<&CMapLocation::IsUserDefined, false>)
+            .def("SetUserDefinedFlag", +[](const CScriptMapLocation* self, BOOL state)
+            {
+                if (CMapLocation* location = FindScripted(self))
+                    location->SetUserDefinedFlag(!!state);
+            })
+            .def("HighlightSpot", +[](const CScriptMapLocation* self, bool state, const Fcolor& color)
+            {
+                if (CMapLocation* location = FindScripted(self))
+                    location->SetSpotColor(
+                        state ? color_rgba((u32)color.r, (u32)color.g, (u32)color.b, (u32)color.a) : 0xffffffff);
+            })
+            .def("Collidable", &Asked<&CMapLocation::Collidable, false>)
+            .def("SpotEnabled", &Asked<&CMapLocation::SpotEnabled, false>)
+            .def("EnableSpot", &Told<&CMapLocation::EnableSpot>)
+            .def("DisableSpot", &Told<&CMapLocation::DisableSpot>)
+            .def("GetLevelName", +[](const CScriptMapLocation* self) -> pcstr
+            {
+                CMapLocation* location = FindScripted(self);
+                return location ? location->GetLevelName().c_str() : nullptr;
+            })
+            .def("GetPosition", +[](const CScriptMapLocation* self)
+            {
+                const Fvector position = LocationPosition(self);
+                return Fvector2{position.x, position.z};
+            })
+            .def("ObjectID", &Asked<&CMapLocation::ObjectID, CMapLocation::NoObject>)
+            .def("GetLastPosition", &LocationPosition)
     ];
 }

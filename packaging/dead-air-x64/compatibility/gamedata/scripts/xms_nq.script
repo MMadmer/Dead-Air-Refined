@@ -12,7 +12,7 @@
 --   refs/vars   ref_set(qs, name, rec), ref_get(qs, name), ref_clear(qs, name),
 --               set_var(uid, name, value), get_var(uid, name)
 --   kinds       register_kind(name, impl), kind_impl(name)
---   state       mark_dirty(), save_now(), get_state(), set_debug(on), debug_enabled()
+--   state       mark_dirty(), on_save(), save_now(), get_state(), set_debug(on), debug_enabled()
 --   ordering    everything that moves a token goes through the deferred queue drained each frame;
 --               polls run every 250 ms; every kind/action/cond boundary is pcall-protected.
 --
@@ -72,12 +72,11 @@ local rt = {}				-- uid -> runtime (vars proxy)
 local queue, qhead, qtail = {}, 1, 0
 local subs = {}				-- event name -> { key -> {uid, node} }
 local polled = {}			-- key -> {uid, node}
-local dirty = false
+local dirty = false			-- the state is not the one that was encoded last
 local blob_keep = nil		-- raw bytes we loaded but must not overwrite (unreadable or newer state)
 local blob_too_big_logged = false
 local save_refused_logged = false
 local last_poll_r = 0
-local last_acc_dirty_r = 0
 local draining = false
 local touched = {}			-- uid -> true: check implicit completion after the drain
 local err_at = {}			-- key -> real ms of the last begin/poll error (retry throttle, not persisted)
@@ -277,6 +276,7 @@ end
 -- is re-staged byte-for-byte instead of being replaced by what this session managed to make of it.
 function blob_is_readonly() return blob_keep ~= nil end
 
+-- Encodes the state and hands it to the engine, which writes it into the saves from here on.
 function save_now()
 	if not (state) then return false end
 	if not (xms and xms.save_data) then return false end
@@ -328,11 +328,18 @@ function save_now()
 	return r and true or false
 end
 
+-- The engine calls it in every save it takes (NQ_RUNTIME.md 11.2): nothing is encoded in between.
+function on_save()
+	if not (dirty) then return end
+	local ok, e = pcall(save_now)
+	if not (ok) then util.err("the state could not be encoded, the save keeps the last one: %s", tostring(e)) end
+end
+
 -- STATE_MIGRATE[v] lifts a decoded state from version v to v+1.
 local STATE_MIGRATE = {}
 
 -- A blob this runtime cannot own is never replaced by one it can: it is kept in blob_keep and
--- re-staged verbatim by save_now, and the session runs on an empty state (see apply_scan, which
+-- handed back verbatim by save_now, and the session runs on an empty state (see apply_scan, which
 -- also refuses to auto-activate then). That is the same rule the .scov container applies to a
 -- chunk it does not understand, one level down inside the payload.
 local function load_state()
@@ -1125,17 +1132,13 @@ local function poll_all()
 	if (last_poll_r > 0) then dt = (now_r - last_poll_r) / 1000 end
 	if (dt < 0 or dt > 60) then dt = 0 end
 	last_poll_r = now_r
-	-- real-time accumulators of active quests and their tokens; they alone restage the blob
-	-- only every few seconds (a save in between is at most that far behind on real-time waits)
+	-- real-time accumulators of active quests and their tokens
 	for uid, qs in pairs(state.quests) do
 		if (qs.status == "active" and Q[uid]) then
 			qs.r = (qs.r or 0) + dt
 			for _, tok in pairs(qs.tokens) do tok.r = (tok.r or 0) + dt end
+			dirty = true
 		end
-	end
-	if (dt > 0 and now_r - last_acc_dirty_r >= 5000) then
-		dirty = true
-		last_acc_dirty_r = now_r
 	end
 	for _, e in ipairs(sorted_entries(polled)) do
 		poll_entry(e, dt)
@@ -1362,7 +1365,6 @@ function forget_module(mod)
 	ext_call("on_module_forget", mod)
 	dirty = true
 	util.info("%s forgotten: %d record(s) and %d global variable(s) kept for it are dropped", mod, n, g)
-	save_now()
 	return n
 end
 
@@ -1617,7 +1619,6 @@ function init()
 		if (lvl) then emit({ name = "level_entered", level = lvl, from = state.pending_level }) end
 		state.pending_level = nil
 		state.first_done = true
-		dirty = true
 	end
 	if (#Q_ORDER > 0) then
 		register_callbacks()
@@ -1626,8 +1627,8 @@ function init()
 	end
 	util.info("init: %d quest(s), %d invalid, %d module(s) with assets", #Q_ORDER, #INVALID, all.modules or 0)
 	drain()
-	-- restage the blob so the next save carries it even if nothing changed
-	save_now()
+	-- what was loaded is no part of the next save by itself
+	dirty = true
 end
 
 -- Re-reads assets keeping the state (like a graph change between sessions).
@@ -1645,7 +1646,7 @@ function reload()
 	ext_call("on_init")
 	if (#Q_ORDER > 0) then register_callbacks() else unregister_callbacks() end
 	drain()
-	save_now()
+	dirty = true
 	util.info("reload: %d quest(s), %d invalid", #Q_ORDER, #INVALID)
 	return true
 end
@@ -1655,7 +1656,7 @@ function on_actor_update(binder, delta)
 	if not (ready) then return end
 	now_r = util.real_ms()
 	local poll_due = (now_r - last_poll_r >= poll_ms)
-	local pending = (qhead <= qtail) or next(touched) ~= nil or dirty
+	local pending = (qhead <= qtail) or next(touched) ~= nil
 	if not (poll_due or pending) then return end	-- the usual frame: nothing to do
 	now_g = util.game_secs()
 	if (poll_due) then
@@ -1663,7 +1664,6 @@ function on_actor_update(binder, delta)
 		if not (ok) then util.err("poll: %s", tostring(e)) end
 	end
 	drain()
-	if (dirty) then save_now() end
 end
 
 local function item_evt(name, item, sec)
@@ -1754,7 +1754,6 @@ function on_level_changing()
 	if not (state) then return end
 	state.pending_level = util.current_level() or "?"
 	dirty = true
-	save_now()
 end
 
 -- ---------------------------------------------------------------------------- entry point

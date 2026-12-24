@@ -61,7 +61,7 @@ bool CStateMonsterAttackCampAbstract::check_completion()
             return true;
     }
 
-    if (this->object->EnemyMan.get_enemy()->Position().distance_to(this->object->Position()) < 5.f)
+    if (this->object->EnemyMan.known_position().distance_to(this->object->Position()) < 5.f)
         return true;
 
     return false;

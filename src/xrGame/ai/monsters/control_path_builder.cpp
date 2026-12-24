@@ -45,8 +45,6 @@ void CControlPathBuilder::reinit()
 
 void CControlPathBuilder::update_schedule()
 {
-    START_PROFILE("Base Monster/Path Builder/Schedule Update");
-
     // the one and only reason is because of the restriction-change, so wait until
     // position and node will be in valid state
     if (m_data.path_type != MovementManager::ePathTypePatrolPath)
@@ -111,8 +109,6 @@ void CControlPathBuilder::update_schedule()
     update_path();
 
     m_man->notify(ControlCom::eventPathUpdated, nullptr);
-
-    STOP_PROFILE;
 }
 
 void CControlPathBuilder::on_travel_point_change(const u32& previous_travel_point_index)
