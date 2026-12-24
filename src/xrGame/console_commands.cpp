@@ -551,10 +551,8 @@ public:
         if (MainMenu()->IsActive())
             MainMenu()->Activate(false);
 
-        pstr fn_;
-        STRCONCAT(fn_, args, ".xrdemo");
         string_path fn;
-        FS.update_path(fn, "$game_saves$", fn_);
+        FS.update_path(fn, "$game_saves$", (xr_string(args) + ".xrdemo").c_str());
 
         g_pGameLevel->Cameras().AddCamEffector(xr_new<CDemoRecord>(fn));
     }
@@ -730,11 +728,8 @@ void get_files_list(xr_vector<shared_str>& files, LPCSTR dir, LPCSTR file_ext)
     P->m_Flags.set(FS_Path::flNeedRescan, TRUE);
     FS.rescan_pathes();
 
-    LPCSTR fext;
-    STRCONCAT(fext, "*", file_ext);
-
     FS_FileSet files_set;
-    FS.file_list(files_set, dir, FS_ListFiles, fext);
+    FS.file_list(files_set, dir, FS_ListFiles, (xr_string("*") + file_ext).c_str());
     u32 len_str_ext = xr_strlen(file_ext);
 
     auto itb = files_set.begin();
@@ -915,16 +910,9 @@ public:
             return;
         }
 
-        pstr command;
-        if (ai().get_alife())
-        {
-            STRCONCAT(command, "load ", g_last_saved_game);
-            Console->Execute(command);
-            return;
-        }
-
-        STRCONCAT(command, "start server(", g_last_saved_game, "/single/alife/load)");
-        Console->Execute(command);
+        const xr_string command = ai().get_alife() ? xr_string("load ") + g_last_saved_game :
+                                                     xr_string("start server(") + g_last_saved_game + "/single/alife/load)";
+        Console->Execute(command.c_str());
     }
 
     void Save(IWriter* F) override
@@ -2410,16 +2398,14 @@ public:
             return;
         }
 
-        LPCSTR name;
-
+        xr_string name = arguments;
         if (!strext(arguments))
-            STRCONCAT(name, arguments, ".ogf");
-        else
-            STRCONCAT(name, arguments);
+            name += ".ogf";
 
         string_path fn;
 
-        if (!FS.exist(arguments) && !FS.exist(fn, "$level$", name) && !FS.exist(fn, "$game_meshes$", name))
+        if (!FS.exist(arguments) && !FS.exist(fn, "$level$", name.c_str()) &&
+            !FS.exist(fn, "$game_meshes$", name.c_str()))
         {
             Msg("! Cannot find visual \"%s\"", arguments);
             return;

@@ -227,13 +227,13 @@ void destroy_physics_shell(CPhysicsShell*& p)
     xr_delete(p);
 }
 
-bool bone_has_pysics(IKinematics& K, u16 bone_id)
+bool bone_has_pysics(const IKinematics& K, u16 bone_id)
 {
 
     return K.LL_GetBoneVisible(bone_id) && shape_is_physic(K.GetBoneData(bone_id).get_shape());
 }
 
-bool has_physics_collision_shapes(IKinematics& K)
+bool has_physics_collision_shapes(const IKinematics& K)
 {
     u16 nbb = K.LL_BoneCount();
     for (u16 i = 0; i < nbb; ++i)

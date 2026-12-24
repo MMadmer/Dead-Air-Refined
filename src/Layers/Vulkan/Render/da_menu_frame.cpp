@@ -45,7 +45,7 @@ void da_menu_frame_capture()
         copy.CPUAccessFlags = 0;
         copy.MiscFlags = 0;
         gvk::Texture2D* made = nullptr;
-        if (desc.SampleDesc.Count > 1 || FAILED(HW.pDevice->CreateTexture2D(&copy, nullptr, &made)))
+        if (desc.SampleDesc.Count > 1 || gvk::Failed(HW.pDevice->CreateTexture2D(&copy, nullptr, &made)))
         {
             Msg("! [menu] no copy of the game's frame (format %u)", u32(desc.Format));
             _RELEASE(resource);

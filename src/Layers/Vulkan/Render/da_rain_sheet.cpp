@@ -288,7 +288,7 @@ bool make_sheet_buffers(RainSheet& s)
     desc.BindFlags = gvk::BIND_INDEX_BUFFER;
     gvk::SubresourceData data{};
     data.pSysMem = indices.data();
-    if (FAILED(HW.pDevice->CreateBuffer(&desc, &data, &s.indices)))
+    if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, &data, &s.indices)))
         return false;
     s.indices->SetDebugName("rain sheet indices");
     return da_veg::make_buffer(s.buckets, fallClasses * kFallBuckets * sizeof(FallBucket), nullptr, false, true, 0, "rain sheet buckets") &&

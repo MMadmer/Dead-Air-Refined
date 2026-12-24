@@ -47,6 +47,7 @@ else()
         random_tests.cpp
         readers_tests.cpp
         rules_tests.cpp
+        sampler_tests.cpp
         scratch_tests.cpp
         spatial_tests.cpp
         strings_tests.cpp

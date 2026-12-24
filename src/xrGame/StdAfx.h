@@ -86,7 +86,6 @@
 #include "xrScriptEngine/script_engine.hpp" // only ~200, VERY heavy! // XXX: See to it this goes to pch_script
 #include "xrCore/_fbox2.h" // ~155
 #include "xrCore/_vector3d_ext.h"
-#include "xrCore/buffer_vector.h"
 #include "xrServerEntities/restriction_space.h" // only ~110, so small it's worth it
 #include "xrAICore/Components/condition_state.h" // only ~100, but it includes more
 #include "xrUICore/Cursor/UICursor.h"

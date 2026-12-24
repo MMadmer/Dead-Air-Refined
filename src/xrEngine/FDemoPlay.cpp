@@ -10,6 +10,9 @@
 #include "Render.h"
 #include "camera/CameraRig.h"
 
+#include <chrono>
+#include <thread>
+
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -83,7 +86,7 @@ void CDemoPlay::stat_Start()
     // if (stat_started) return;
     VERIFY(!stat_started);
     stat_started = true;
-    Sleep(1);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
     stat_StartFrame = Device.dwFrame;
     stat_Timer_frame.Start();
     stat_Timer_total.Start();

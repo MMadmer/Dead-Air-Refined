@@ -2,12 +2,12 @@
 // Released under the MIT licence, see License.txt
 
 // The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their
-// edges.
+// edges; and the libraries it loads by name.
 
 #include "xrCore/xrCore.h"
 #include "xrCore/Containers/FixedMap.h"
 #include "xrCore/FixedVector.h"
-#include "xrCore/buffer_vector.h"
+#include "xrCore/Platform/Library.h"
 
 #include "check.h"
 
@@ -15,7 +15,6 @@
 #include <map>
 #include <ranges>
 #include <span>
-#include <vector>
 
 namespace
 {
@@ -32,43 +31,6 @@ struct Counted
     ~Counted() { --alive; }
 };
 } // namespace
-
-TEST(core, a_vector_in_a_borrowed_buffer_keeps_its_elements)
-{
-    {
-        alignas(Counted) std::byte place[32 * sizeof(Counted)];
-        buffer_vector<Counted> numbers(place, 32);
-        std::vector<s32> expected;
-        RandomStream random(3);
-        const auto same = [&] {
-            return std::ranges::equal(numbers, expected, {}, &Counted::value) && Counted::alive == s32(expected.size());
-        };
-        for (s32 step = 0; step < 5000; ++step)
-        {
-            const s32 at = random.randI(0, s32(expected.size()) + 1);
-            switch (expected.size() > 28 ? 2 : expected.empty() ? 0 : random.randI(4))
-            {
-            case 0:
-                numbers.push_back(Counted(step));
-                expected.push_back(step);
-                break;
-            case 1:
-                numbers.insert(numbers.begin() + at, 3, Counted(step));
-                expected.insert(expected.begin() + at, 3, step);
-                break;
-            case 2:
-                numbers.erase(numbers.begin() + at / 2, numbers.begin() + at);
-                expected.erase(expected.begin() + at / 2, expected.begin() + at);
-                break;
-            default:
-                numbers.pop_back();
-                expected.pop_back();
-            }
-            CHECK(same(), "after step %d", step);
-        }
-    }
-    CHECK(Counted::alive == 0, "%d are left", Counted::alive);
-}
 
 TEST(core, a_fixed_map_gives_its_values_in_order)
 {
@@ -144,4 +106,22 @@ TEST(core, a_fixed_map_gives_back_all_it_made)
         CHECK(map.size() == 100);
     }
     CHECK(Counted::alive == 0, "%d are left", Counted::alive);
+}
+
+TEST(core, a_library_that_is_not_there_answers_nothing)
+{
+    const Platform::Library by_name("no_library_has_this_name.dll");
+    const Platform::Library beside = Platform::Library::beside_program("no_library_has_this_name.dll");
+    for (const Platform::Library* library : {&by_name, &beside})
+    {
+        CHECK(!*library);
+        CHECK(!library->find<void (*)()>("main"));
+        library->stay_loaded();
+        bool asked{};
+        const u32 redirected = library->redirect_calls("another.dll", [&](pcstr) -> void* {
+            asked = true;
+            return nullptr;
+        });
+        CHECK(!redirected && !asked);
+    }
 }

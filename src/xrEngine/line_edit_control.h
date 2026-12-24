@@ -12,9 +12,6 @@
 
 namespace text_editor
 {
-void remove_spaces(pstr str); // in & out
-void split_cmd(pstr first, pstr second, pcstr str);
-
 class base;
 
 enum key_state // Flags32

@@ -159,16 +159,16 @@ void ReleaseTransientHeap(TransientHeap* heap)
         heap->Release();
 }
 
-HRESULT CreateTransientTexture(TransientHeap* heap, UINT64 offset, const gvk::Texture2DDesc& desc, gvk::Texture2D** texture)
+gvk::Result CreateTransientTexture(TransientHeap* heap, UINT64 offset, const gvk::Texture2DDesc& desc, gvk::Texture2D** texture)
 {
     if (!texture)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     *texture = nullptr;
     if (!heap || desc.Usage != gvk::USAGE_DEFAULT)
-        return E_INVALIDARG;
+        return gvk::Result::InvalidArgument;
     Texture2D* made = nullptr;
-    const HRESULT hr = Texture2D::Create(heap->Owner(), desc, nullptr, &made, heap, offset);
+    const gvk::Result result = Texture2D::Create(heap->Owner(), desc, nullptr, &made, heap, offset);
     *texture = made;
-    return hr;
+    return result;
 }
 } // namespace gvk::impl

@@ -250,7 +250,6 @@ struct SJointIKData
         break_torque = 0.f;
         friction = 0.f;
     }
-    void clamp_by_limits(Fvector& dest_xyz);
     void Export(IWriter& F);
     bool Import(IReader& F, u16 vers);
 };
@@ -283,10 +282,6 @@ using BoneVec = xr_vector<CBone*>;
 
 class CBone final : public CBoneInstance, public IBoneData
 {
-public:
-    friend class LWBoneParser;
-
-private:
     shared_str name;
     shared_str parent_name;
     shared_str wmap;
@@ -310,12 +305,6 @@ public:
     BoneVec children;
 
 public:
-    // editor part
-    Flags8 flags;
-    enum
-    {
-        flSelected = (1u << 0u),
-    };
     SJointIKData IK_data;
     shared_str game_mtl;
     SBoneShape shape;
@@ -388,22 +377,6 @@ public:
     void LoadData(IReader& F);
     void ResetData();
     void CopyData(CBone* bone);
-
-    void ShapeScale(const Fvector& amount, bool parentCS = false);
-    void ShapeRotate(const Fvector& amount, bool parentCS = false);
-    void ShapeMove(const Fvector& amount, bool parentCS = false);
-    void BindRotate(const Fvector& amount);
-    void BindMove(const Fvector& amount);
-    void BoneMove(const Fvector& amount);
-    void BoneRotate(const Fvector& axis, float angle, bool parentCS = false);
-
-    bool Pick(float& dist, const Fvector& S, const Fvector& D, const Fmatrix& parent);
-
-    void Select(BOOL flag) { flags.set(flSelected, flag); }
-    [[nodiscard]] bool Selected() const { return flags.is(flSelected); }
-    void ClampByLimits();
-
-    bool ExportOGF(IWriter& F); // XXX: implementation is missing. Probably it is in the SDK code?
 
 private:
     [[nodiscard]] IBoneData& GetChild(u16 id) override { return *children[id]; }

@@ -34,13 +34,10 @@ void CUINewsItemWnd::Init(CUIXml& uiXml, LPCSTR start_from)
 
 void CUINewsItemWnd::Setup(const GAME_NEWS_DATA& news_data)
 {
-    shared_str time_str = InventoryUtilities::GetTimeAndDateAsString(news_data.receive_time);
-    u32 sz = (time_str.size() + 5) * sizeof(char);
-    PSTR str = (PSTR)xr_alloca(sz);
-    xr_strcpy(str, sz, time_str.c_str());
+    xr_string date = InventoryUtilities::GetTimeAndDateAsString(news_data.receive_time).c_str();
     if (m_UICaption)
-        xr_strcat(str, sz, " -");
-    m_UIDate->SetText(str);
+        date += " -";
+    m_UIDate->SetText(date.c_str());
     m_UIDate->AdjustWidthToText();
 
     if (m_UICaption)

@@ -359,16 +359,16 @@ void CGpuTimers::OnDeviceCreate()
     bool ok = true;
     for (FrameQueries& f : m_ring)
     {
-        ok = ok && SUCCEEDED(HW.pDevice->CreateQuery(&disjoint, &f.disjoint));
+        ok = ok && gvk::Succeeded(HW.pDevice->CreateQuery(&disjoint, &f.disjoint));
         for (u32 i = 0; i < Count && ok; ++i)
             for (u32 k = 0; k < Pairs && ok; ++k)
             {
-                ok = ok && SUCCEEDED(HW.pDevice->CreateQuery(&stamp, &f.begin[i][k]));
-                ok = ok && SUCCEEDED(HW.pDevice->CreateQuery(&stamp, &f.end[i][k]));
+                ok = ok && gvk::Succeeded(HW.pDevice->CreateQuery(&stamp, &f.begin[i][k]));
+                ok = ok && gvk::Succeeded(HW.pDevice->CreateQuery(&stamp, &f.end[i][k]));
             }
         // Optional: a device without pipeline statistics keeps its timers.
         for (u32 i = 0; i < StatSlots; ++i)
-            if (FAILED(HW.pDevice->CreateQuery(&stats, &f.stats[i])))
+            if (gvk::Failed(HW.pDevice->CreateQuery(&stats, &f.stats[i])))
                 f.stats[i] = nullptr;
         f.pending = false;
         std::fill(std::begin(f.issued), std::end(f.issued), u8(0));
@@ -531,7 +531,7 @@ void CGpuTimers::Resolve(FrameQueries& f)
     gvk::QueryDataTimestampDisjoint dj{};
     // DONOTFLUSH: if the GPU has not reached this frame yet, keep the old numbers rather
     // than stall for new ones.
-    if (ctx->GetData(f.disjoint, &dj, sizeof(dj), gvk::ASYNC_GETDATA_DONOTFLUSH) != S_OK)
+    if (ctx->GetData(f.disjoint, &dj, sizeof(dj), gvk::ASYNC_GETDATA_DONOTFLUSH) != gvk::Result::Ok)
         return;
     f.pending = false;
     if (dj.Disjoint || dj.Frequency == 0)
@@ -548,8 +548,8 @@ void CGpuTimers::Resolve(FrameQueries& f)
         for (u32 k = 0; k < f.issued[i]; ++k)
         {
             UINT64 t0 = 0, t1 = 0;
-            if (ctx->GetData(f.begin[i][k], &t0, sizeof(t0), gvk::ASYNC_GETDATA_DONOTFLUSH) == S_OK &&
-                ctx->GetData(f.end[i][k], &t1, sizeof(t1), gvk::ASYNC_GETDATA_DONOTFLUSH) == S_OK && t1 >= t0)
+            if (ctx->GetData(f.begin[i][k], &t0, sizeof(t0), gvk::ASYNC_GETDATA_DONOTFLUSH) == gvk::Result::Ok &&
+                ctx->GetData(f.end[i][k], &t1, sizeof(t1), gvk::ASYNC_GETDATA_DONOTFLUSH) == gvk::Result::Ok && t1 >= t0)
             {
                 ms += double(t1 - t0) * to_ms;
                 spans.t0[spans.n] = t0;
@@ -570,7 +570,7 @@ void CGpuTimers::Resolve(FrameQueries& f)
     bool all = true;
     for (u32 i = 0; i < StatSlots && all; ++i)
         all = f.stats[i] && f.stats_state[i] == 2 &&
-            ctx->GetData(f.stats[i], &st[i], sizeof(st[i]), gvk::ASYNC_GETDATA_DONOTFLUSH) == S_OK;
+            ctx->GetData(f.stats[i], &st[i], sizeof(st[i]), gvk::ASYNC_GETDATA_DONOTFLUSH) == gvk::Result::Ok;
     if (all)
     {
         for (u32 i = 0; i < StatSlots; ++i)

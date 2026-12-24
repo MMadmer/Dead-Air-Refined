@@ -1,5 +1,7 @@
 #include "stdafx.h"
 #include <atomic>
+#include <chrono>
+#include <thread>
 
 #include "Render.h"
 
@@ -67,7 +69,7 @@ bool CRenderDevice::RenderBegin()
     case DeviceState::Normal: break;
     case DeviceState::Lost:
         // If the device was lost, do not render until we get it back
-        Sleep(33);
+        std::this_thread::sleep_for(std::chrono::milliseconds(33));
         return false;
 
     default: R_ASSERT(0);
@@ -191,7 +193,7 @@ bool CRenderDevice::BeforeFrame()
 {
     if (!b_is_Ready)
     {
-        Sleep(100);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
         return false;
     }
 
@@ -454,7 +456,7 @@ void CRenderDevice::ProcessFrame()
     }
 
     if (!b_is_Active)
-        Sleep(1);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
 }
 
 void CRenderDevice::ProcessEvent(const SDL_Event& event)
@@ -477,6 +479,11 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
             Reset("the window lost its display");
         break;
     }
+
+    case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:
+        if (event.display.displayID == SDL_GetDisplayForWindow(m_sdlWnd))
+            GEnv.Render->OnDisplayChanged();
+        break;
 
     case SDL_EVENT_WINDOW_HDR_STATE_CHANGED:
         if (SDL_GetWindowFromID(event.window.windowID) == m_sdlWnd)
@@ -506,7 +513,10 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
 
         case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
             if (window == m_sdlWnd)
+            {
                 psDeviceMode.Monitor = MonitorOfDisplay(event.window.data1);
+                GEnv.Render->OnDisplayChanged();
+            }
             break;
 
         case SDL_EVENT_WINDOW_RESIZED:

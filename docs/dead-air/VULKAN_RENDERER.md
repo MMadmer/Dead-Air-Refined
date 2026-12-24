@@ -240,7 +240,8 @@ renderers are removed. The documents of its features are in `render-features/`.
   IMMEDIATE (else MAILBOX) for Off; `VK_EXT_swapchain_maintenance1` switches between FIFO and IMMEDIATE
   per present without a new chain (FIFO_RELAXED switches with nothing, so a change recreates it).
 - Pacing (`Core/present_pacing.h`): with `VK_KHR_present_wait` a vsync'd present waits for the previous present to
-  reach the display while frames keep up with the refresh, for the one before it while they come slower
+  reach the display while frames keep up with the refresh (SDL's rate of the window's display, told by
+  `gvk::SetRefreshRate`), for the one before it while they come slower
   (`-vsync_strict`: always the previous one).
 
 ## 5. Upscalers

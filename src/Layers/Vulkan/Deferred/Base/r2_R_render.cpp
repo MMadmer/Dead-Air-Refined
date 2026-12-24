@@ -130,7 +130,8 @@ struct parallel_details
             if (b.context == R_dsgraph_structure::INVALID_CONTEXT_ID)
                 continue;
             gvk::CommandList* dropped = nullptr;
-            if (SUCCEEDED(HW.get_context(RImplementation.get_context(b.context).cmd_list.context_id)->FinishCommandList(FALSE, &dropped)))
+            const u32 context_id = RImplementation.get_context(b.context).cmd_list.context_id;
+            if (gvk::Succeeded(HW.get_context(context_id)->FinishCommandList(FALSE, &dropped)))
                 _RELEASE(dropped);
             RImplementation.release_context(b.context);
         }

@@ -18,15 +18,13 @@ void CRender::addShaderOption(const char* name, const char* value)
 }
 
 template <typename T>
-static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, const gvk::shader::Reflection& reflection,
+static bool create_shader(DWORD const* buffer, size_t const buffer_size, const gvk::shader::Reflection& reflection,
     LPCSTR const file_name, T*& result)
 {
-    HRESULT _hr = ShaderTypeTraits<T>::CreateHWShader(buffer, buffer_size, result->sh);
-    if (!SUCCEEDED(_hr))
+    if (const gvk::Result made = ShaderTypeTraits<T>::CreateHWShader(buffer, buffer_size, result->sh); gvk::Failed(made))
     {
-        Log("! Shader: ", file_name);
-        Msg("! CreateHWShader hr == 0x%08x", _hr);
-        return E_FAIL;
+        Msg("! the shader %s was refused: %s", file_name, gvk::Text(made));
+        return false;
     }
 
     // The Vulkan layer names refused pipelines by these.
@@ -37,11 +35,11 @@ static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, cons
 
     // Parse constant table data
     result->constants.parse(reflection, ShaderTypeTraits<T>::GetShaderDest());
-    return S_OK;
+    return true;
 }
 
 // `buffer` is a container v2 (SPIR-V with its reflection).
-static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t const buffer_size,
+static bool create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t const buffer_size,
     LPCSTR const file_name, void*& result, bool const disasm)
 {
     gvk::shader::ContainerView view;
@@ -49,23 +47,23 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
     if (!gvk::shader::ReadContainer(buffer, buffer_size, view, error))
     {
         Msg("! %s: the shader container does not read: %s", file_name, error.c_str());
-        return E_FAIL;
+        return false;
     }
     // Its constant table holds what the code reads.
     gvk::shader::MarkReadMembers(view.spirv, view.spirvWords, view.reflection);
     const gvk::shader::Reflection& reflection = view.reflection;
 
-    HRESULT _result = E_FAIL;
+    bool created{};
     switch (pTarget[0])
     {
     case 'p':
-        _result = create_shader(buffer, buffer_size, reflection, file_name, (SPS*&)result);
+        created = create_shader(buffer, buffer_size, reflection, file_name, (SPS*&)result);
         break;
     case 'v':
     {
         SVS* svs_result = (SVS*)result;
-        _result = create_shader(buffer, buffer_size, reflection, file_name, svs_result);
-        if (SUCCEEDED(_result))
+        created = create_shader(buffer, buffer_size, reflection, file_name, svs_result);
+        if (created)
         {
             // The input signature is the container itself: its reflection names the inputs the shader reads.
             svs_result->signature = RImplementation.Resources->_CreateInputSignature(buffer, buffer_size);
@@ -91,16 +89,16 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
         break;
     }
     case 'g':
-        _result = create_shader(buffer, buffer_size, reflection, file_name, (SGS*&)result);
+        created = create_shader(buffer, buffer_size, reflection, file_name, (SGS*&)result);
         break;
     case 'c':
-        _result = create_shader(buffer, buffer_size, reflection, file_name, (SCS*&)result);
+        created = create_shader(buffer, buffer_size, reflection, file_name, (SCS*&)result);
         break;
     case 'h':
-        _result = create_shader(buffer, buffer_size, reflection, file_name, (SHS*&)result);
+        created = create_shader(buffer, buffer_size, reflection, file_name, (SHS*&)result);
         break;
     case 'd':
-        _result = create_shader(buffer, buffer_size, reflection, file_name, (SDS*&)result);
+        created = create_shader(buffer, buffer_size, reflection, file_name, (SDS*&)result);
         break;
     default:
         NODEFAULT;
@@ -118,16 +116,16 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
         }
     }
 
-    return _result;
+    return created;
 }
 
 // An engine shader from the player's cache or the release's pack, else through DXC.
-static HRESULT make_shader(const gs::Permutation& permutation, bool disasm, void*& result)
+static bool make_shader(const gs::Permutation& permutation, bool disasm, void*& result)
 {
     const gs::PermutationKey key = da_dxc_key(permutation);
     // Refused by DXC, by the layer or by the release's pack: no cache probe, no compile.
     if (da_dxc_refused(permutation, key))
-        return E_FAIL;
+        return false;
 
     // The layer reports refused pipelines by this name.
     const xr_string name = da_dxc_name(permutation, key);
@@ -137,12 +135,8 @@ static HRESULT make_shader(const gs::Permutation& permutation, bool disasm, void
     };
 
     xr_vector<u8> object;
-    if (da_dxc_load(permutation, key, object))
-    {
-        const HRESULT hr = create(object);
-        if (SUCCEEDED(hr))
-            return hr;
-    }
+    if (da_dxc_load(permutation, key, object) && create(object))
+        return true;
 
     xr_string error;
     if (!da_dxc_compile_engine(permutation, object, error))
@@ -151,15 +145,15 @@ static HRESULT make_shader(const gs::Permutation& permutation, bool disasm, void
         Msg("! [dxc] %s: %s", name.c_str(), error.c_str());
         for (const gs::Definition& define : permutation.defines)
             Msg("!   with define: %s=%s", define.name.c_str(), define.value.c_str());
-        return E_FAIL;
+        return false;
     }
     // Only an object the layer accepted is cached; a rejected one is refused like a compile error.
-    const HRESULT hr = create(object);
-    if (SUCCEEDED(hr))
+    const bool created = create(object);
+    if (created)
         da_dxc_store(permutation, key, object);
     else
         da_dxc_note_refusal(key);
-    return hr;
+    return created;
 }
 
 bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
@@ -217,6 +211,6 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     choose(gs::Option::Reflections, ps_r_water_reflection);
     choose(gs::Option::ReflectionJitter, ps_r_water_reflection && ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_JITTER));
 
-    return SUCCEEDED(make_shader(permutation, o.disasm, result));
+    return make_shader(permutation, o.disasm, result);
 }
 } // namespace xray::render
