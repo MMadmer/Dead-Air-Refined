@@ -1,7 +1,6 @@
 # What broke the rules of tools/check/layers.py when the check was made. A row goes with its debt (--settle); none is added.
 compiler src/Layers/Vulkan/Core/vk_pipeline.cpp 2
 compiler src/Layers/Vulkan/Shader/gvk_shader_compile.cpp 2
-compiler src/xrGame/da_profiler.cpp 2
 directx src/xrGame/ui/CommunityHtmlCanvas.cpp 11
 directx src/xrGame/ui/CommunityHtmlCanvas.cpp <wincodec.h>
 directx src/xrGame/ui/CommunityHtmlCanvas.h 4
@@ -167,7 +166,6 @@ system-type src/xrEngine/embedded_resources_management.h 1
 system-type src/xrEngine/grizzly_splash.cpp 3
 system-type src/xrEngine/renderer_required.cpp 2
 system-type src/xrEngine/tntQAVI.cpp 4
-system-type src/xrGame/da_profiler.cpp 18
 system-type src/xrGame/ui/CommunityHtmlCanvas.cpp 3
 system-type src/xrNet/WinHttpTransport.cpp 14
 system-type src/xr_3da/entry_point.cpp 3
@@ -184,7 +182,6 @@ thread src/xrEngine/da_watchdog.cpp 2
 thread src/xrEngine/discord_presence.h 1
 thread src/xrEngine/grizzly_splash.cpp 3
 thread src/xrGame/alife_storage_manager.cpp 1
-thread src/xrGame/da_profiler.cpp 1
 thread src/xrGame/ui/UICommunityPanel.cpp 1
 thread src/xrGame/xms_net.cpp 1
 thread src/xrServices/BugReportService.cpp 4
@@ -209,8 +206,6 @@ windows src/xrContentSync/ContentDownload.cpp <windows.h>
 windows src/xrContentSync/ContentResolver.cpp <windows.h>
 windows src/xrContentSync/ContentState.cpp <windows.h>
 windows src/xrCore/Cpu.cpp <intrin.h>
-windows src/xrGame/da_profiler.cpp <dbghelp.h>
-windows src/xrGame/da_profiler.cpp <tlhelp32.h>
 windows src/xrGame/ui/UICommunityPanel.cpp <objbase.h>
 windows src/xrGame/ui/UICommunityPanel.cpp <shellapi.h>
 windows src/xrGame/ui/UIModsWnd.cpp <shellapi.h>

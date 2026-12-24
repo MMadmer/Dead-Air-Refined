@@ -217,9 +217,12 @@ target_sources_grouped(
     Platform/Library.h
     Platform/Memory.h
     Platform/Program.h
+    Platform/Sampler.cpp
+    Platform/Sampler.h
     Platform/Shortcuts.h
     Platform/System.h
     Platform/Thread.h
+    Platform/WatchedThread.h
     Platform/WideText.h
 )
 
@@ -241,8 +244,10 @@ if (WIN32)
         Platform/Windows/Report/Reporter.cpp
         Platform/Windows/Report/Text.cpp
         Platform/Windows/Report/Threads.cpp
+        Platform/Windows/Sampler.cpp
         Platform/Windows/Shortcuts.cpp
         Platform/Windows/StackTrace.cpp
+        Platform/Windows/Symbols.h
         Platform/Windows/System.cpp
         Platform/Windows/Thread.cpp
         Platform/Windows/ThreadState.h
@@ -258,6 +263,7 @@ else()
         Platform/Linux/Names.cpp
         Platform/Linux/Names.h
         Platform/Linux/Program.cpp
+        Platform/Linux/Sampler.cpp
         Platform/Linux/Shortcuts.cpp
         Platform/Linux/StackTrace.cpp
         Platform/Linux/System.cpp
