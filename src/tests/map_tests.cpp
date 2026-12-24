@@ -2,7 +2,9 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 
+#include "xrCore/XML/XMLDocument.hpp"
 #include "xrGame/map_location_list.h"
+#include "xrGame/map_spot_style.h"
 
 #include "check.h"
 
@@ -181,4 +183,58 @@ TEST(map, a_save_keeps_its_layout)
     const CMapLocation* scout = list->Find("ui_pda2_scout_location", 12);
     CHECK(scout && !scout->SpotEnabled() && !scout->HintEnabled() && scout->IsUserDefined());
     CHECK(list->Find("secondary_task_location", 517)->OwnerTask() == "find_the_case");
+}
+
+namespace
+{
+constexpr const char* map_spots = R"(<map_spots>
+    <stash hint="disable_hint" store="1" ttl="5">
+        <level_map spot="stash_spot" pointer="quest_pointer"/>
+        <mini_map spot="stash_mini" spot_a=""/>
+    </stash>
+    <turned>
+        <level_map spot="turned_spot"/>
+    </turned>
+    <stash_spot width="20" height="10"/>
+    <turned_spot width="20" height="10" heading="1"/>
+</map_spots>)";
+} // namespace
+
+// What map_spots.xml says of a type, and what a location of it takes from that. No window and no screen is asked.
+TEST(map, a_type_says_what_its_locations_are)
+{
+    XMLDocument file;
+    CHECK(file.Set(map_spots));
+    MapSpotStyles styles;
+    styles.Read(file, 0.5f);
+
+    const u16 stash = styles.Find("stash"), turned = styles.Find("turned"), nothing = styles.Find("nobody_wrote_it_down");
+    CHECK(stash != turned && turned != nothing && styles.Find("stash") == stash);
+    const auto node = [&styles](const u16 number) { return std::string(styles.Node(number).path.c_str()); };
+    {
+        const MapSpotStyle& style = styles[stash];
+        CHECK(style.ttl == 5000 && style.flags.test(CMapLocation::eTTL) && style.flags.test(CMapLocation::eSerializable));
+        CHECK(!style.flags.test(CMapLocation::eHideInOffline) && !style.flags.test(CMapLocation::ePosToActor));
+        CHECK(style.size.x == 10.f && style.size.y == 10.f, "a width follows the screen");
+        CHECK(node(style.level.spot) == "stash_spot" && node(style.level.pointer) == "quest_pointer");
+        CHECK(node(style.level.border) == "level_map_spot_border" && style.level.border_inactive == MapSpotLook::Nothing);
+        CHECK(node(style.mini.spot) == "stash_mini" && style.mini.border == MapSpotLook::Nothing);
+        CHECK(styles.Node(style.mini.spot).kind == MapSpotKind::MiniMap && style.complex.spot == MapSpotLook::Nothing);
+        CHECK(!style.IsBlank() && styles[nothing].IsBlank());
+    }
+    CHECK(styles[turned].size.x == 20.f, "one that turns does not");
+
+    CMapLocation location("stash", 7);
+    location.Wear(styles);
+    CHECK(location.Style() == stash && location.Serializable() && !location.HintEnabled() && location.SpotEnabled());
+
+    // Another file: the types keep their numbers and say what it says.
+    XMLDocument other;
+    CHECK(other.Set("<map_spots><stash hint='another'/></map_spots>"));
+    const u32 revision = styles.Revision();
+    styles.Read(other, 1.f);
+    CHECK(styles.Revision() != revision && styles.Find("stash") == stash);
+    CHECK(styles[stash].hint == "another" && styles[stash].IsBlank() && !styles[stash].ttl);
+    location.Wear(styles);
+    CHECK(!location.SpotEnabled(), "there is nothing to show");
 }

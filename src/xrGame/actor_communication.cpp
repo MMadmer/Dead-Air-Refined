@@ -282,7 +282,7 @@ void CActor::LostPdaContact(CInventoryOwner* pInvOwner)
             auto tt = static_cast<ALife::ERelationType>(t);
             Level().MapManager().RemoveMapLocation(RELATION_REGISTRY().GetSpotName(tt), GO->ID());
         }
-        Level().MapManager().RemoveMapLocation("deadbody_location", GO->ID());
+        Level().MapManager().RemoveMapLocation(RELATION_REGISTRY().GetDeadSpotName(), GO->ID());
     };
 }
 

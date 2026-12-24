@@ -32,6 +32,7 @@ extern float g_fov;
 
 class CBulletManager;
 class CMapManager;
+class MapSpotsFile;
 
 class CLevel : public IGame_Level
 {
@@ -289,10 +290,13 @@ public:
 
 protected:
     CMapManager* m_map_manager = nullptr;
+    MapSpotsFile* m_map_spots = nullptr;
     CGameTaskManager* m_game_task_manager = nullptr;
 
 public:
     CMapManager& MapManager() const { return *m_map_manager; }
+    // What the marks of the maps look like.
+    MapSpotsFile& MapSpots() const { return *m_map_spots; }
     CGameTaskManager& GameTaskManager() const { return *m_game_task_manager; }
     void OnAlifeSimulatorLoaded();
     void OnAlifeSimulatorUnLoaded();
