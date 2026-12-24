@@ -32,9 +32,10 @@ constexpr float NEAR_BY = 15.f;
 
 constexpr float EDGE = .1f; // of the distance a sound carries: it goes out over the last of it
 
-// The sizes of what nobody has told the size of, by the distance it is at its loudest within.
-constexpr float SIZE_SHARE = .05f, SIZE_MOST = .5f;
-constexpr float SIZE_LEAST = .12f; // what goes past the ear does not jump from one to the other
+constexpr float SIZE_LEAST = .12f; // metres: what goes past the ear does not jump from one to the other
+
+// How far apart two channels are heard: as far as they are, but no wider than so much to either side.
+constexpr float WIDEST = PI / 3.f;
 
 // How long a sound is on its way. Nearer than this nobody can tell, and what he does is heard as he does it.
 constexpr float AT_ONCE = 10.f;
@@ -62,7 +63,7 @@ float own_number(u32 number, u32 which)
 
 void CSoundRender_Emitter::set_position(const Fvector& pos)
 {
-    if ((source()->channels_num() == 1 || to_a_point) && _valid(pos))
+    if (m_placed && _valid(pos))
         p_source.position = pos;
     else
         p_source.position.set(0, 0, 0);
@@ -94,34 +95,38 @@ void CSoundRender_Emitter::switch_to_2D()
 {
     b2D = true;
     set_priority(100.f);
-    m_on_body = m_whose && source()->channels_num() == 1 && owner_data->s_type == st_Effect ?
-        SoundRender->mix().place(source()->file_name(), u32(owner_data->g_type)) :
-        nullptr;
+    const bool on_body = m_whose && m_rule->place != SoundMixTable::NONE && source()->channels_num() == 1 &&
+        owner_data->s_type == st_Effect;
+    m_on_body = on_body ? &SoundRender->mix().place(m_rule->place) : nullptr;
+}
+
+void CSoundRender_Emitter::settle(bool two_channels, u32 flags, const Fvector* at)
+{
+    const bool of_a_place = !(flags & sm_2D) && m_rule->spread >= 0.f && at && at->square_magnitude() > EPS_S;
+    m_placed = !two_channels || flags & sm_Point || of_a_place;
+    if (flags & sm_2D || !m_placed)
+        switch_to_2D();
 }
 
 u32 CSoundRender_Emitter::play_time() { return m_state == stPlaying ? u32(std::max(m_played, 0.) * 1000.) : 0; }
 
 bool CSoundRender_Emitter::short_one() const { return !m_looped && m_length <= SoundCache::LONGEST; }
 
-void CSoundRender_Emitter::start(const ref_sound& owner, u32 flags, float delay)
+void CSoundRender_Emitter::start(const ref_sound& owner, const CSoundRender_Source& named, u32 flags, float delay)
 {
     VERIFY(owner);
     owner_data = owner;
     m_looped = flags & sm_Looped;
     bIgnoringTimeFactor = flags & sm_IgnoreTimeFactor;
     open_air = flags & sm_OpenAir;
-    to_a_point = flags & sm_Point;
     m_whose = owner_data->g_object;
 
-    // What stands in for a copyrighted sound is on the bus of that sound.
-    const auto* named = static_cast<const CSoundRender_Source*>(
-        owner_data->own_handle ? owner_data->own_handle : owner_data->handle);
-    m_bus = SoundRender->mix().route(owner_data->bus != SoundMixTable::NONE ? owner_data->bus : named->bus(),
-        u32(owner_data->g_type), owner_data->s_type == st_Music);
+    m_rule = &SoundRender->rules().rules()[named.rule(owner_data->rule, u32(owner_data->g_type))];
+    m_bus = SoundRender->mix().route({ owner_data->bus, named.bus(), m_rule->bus }, owner_data->s_type == st_Music);
 
     const SoundHeader& header = source()->header();
-    p_source.min_distance = header.min_distance;
-    p_source.max_distance = header.max_distance;
+    p_source.min_distance = source()->min_distance(*m_rule);
+    p_source.max_distance = source()->max_distance(*m_rule);
     p_source.base_volume = header.base_volume;
     p_source.max_ai_distance = header.max_ai_distance;
     p_source.ai_volume = -1.f;
@@ -210,7 +215,7 @@ float CSoundRender_Emitter::slider() const { return SoundRender->volume(m_bus); 
 
 float CSoundRender_Emitter::size() const
 {
-    return m_size >= 0.f ? m_size : std::min(p_source.min_distance * SIZE_SHARE, SIZE_MOST);
+    return m_size >= 0.f ? m_size : std::min(p_source.min_distance * m_rule->size_share, m_rule->size_most);
 }
 
 float CSoundRender_Emitter::carried() const
@@ -218,7 +223,7 @@ float CSoundRender_Emitter::carried() const
     if (b2D)
         return 1.f;
     const float full = std::max(p_source.min_distance, EPS_L);
-    const float gain = full / (full + psSoundRolloff * (std::max(m_distance, full) - full));
+    const float gain = full / (full + m_rule->falloff * (std::max(m_distance, full) - full));
     const float farthest = std::max(p_source.max_distance, EPS_L);
     return gain * std::clamp((farthest - m_distance) / (farthest * EDGE), 0.f, 1.f);
 }
@@ -226,7 +231,7 @@ float CSoundRender_Emitter::carried() const
 SoundBands CSoundRender_Emitter::lost_on_the_way() const
 {
     if (!open_air)
-        return m_path.loss();
+        return m_path.loss() * m_rule->occlusion;
     const SoundSky& sky = SoundRender->sky();
     return b2D ? sky.loss() : sky.loss(way());
 }
@@ -256,7 +261,7 @@ bool CSoundRender_Emitter::arrives() const { return m_place > m_from - AHEAD * s
 // What the world is full of is behind no wall; what the open air is full of the listener's surroundings muffle.
 bool CSoundRender_Emitter::muffled() const
 {
-    return !b2D && !open_air && owner_data->g_type != SOUND_TYPE_WORLD_AMBIENT;
+    return !b2D && !open_air && m_rule->occlusion > 0.f && owner_data->g_type != SOUND_TYPE_WORLD_AMBIENT;
 }
 
 bool CSoundRender_Emitter::beyond() const
@@ -270,6 +275,8 @@ void CSoundRender_Emitter::update(float real_dt, float stood, const SoundAir& ai
     m_moving = false;
     if (m_state == stStopped)
         return;
+    if (!m_levelled)
+        find_level();
     if (m_paused || (m_stopping && m_state != stPlaying))
     {
         m_audible = has_voice();
@@ -309,6 +316,13 @@ void CSoundRender_Emitter::update(float real_dt, float stood, const SoundAir& ai
         break;
     }
     m_moving = m_state == stPlaying;
+}
+
+void CSoundRender_Emitter::find_level()
+{
+    m_levelled = m_chain.parts[0]->findings();
+    if (m_levelled)
+        m_level = m_chain.parts[0]->level(*m_rule);
 }
 
 // The same recording played again is not the same sound again, where its bus says so. What goes on and on has nothing to
@@ -377,7 +391,7 @@ bool CSoundRender_Emitter::advance(float dt)
 float CSoundRender_Emitter::lateness() const
 {
     if (!m_moving || m_cut || !muffled() || !arrives() || beyond() || slider() < EPS_S ||
-        carried() * p_source.base_volume * p_source.volume < psSoundCull)
+        carried() * own_volume() < psSoundCull)
         return 0.f;
     if (!m_path.looked())
         return flt_max;
@@ -425,20 +439,20 @@ bool CSoundRender_Emitter::listen(float dt)
     if (m_path.looked())
         m_path.follow(dt);
     const float least = psSoundCull * (m_unheard ? BACK_LOUDER : 1.f);
-    const bool quiet = muted || loudness() * p_source.base_volume * p_source.volume < least;
+    const bool quiet = muted || loudness() * own_volume() < least;
     const bool fades = (m_stopping && m_to_fade <= 0.f) || m_cut || quiet;
     fade_volume = std::clamp(fade_volume + dt * FADE_SPEED * (fades ? -1.f : 1.f), 0.f, 1.f);
 
     const float aim = p_source.base_volume * p_source.volume * fade_volume;
     smooth_volume += (aim - smooth_volume) * (1.f - std::exp(-dt / VOLUME_SETTLING));
-    m_unheard = muted || smooth_volume < least || (m_cut && fis_zero(fade_volume));
+    m_unheard = muted || smooth_volume * m_level < least || (m_cut && fis_zero(fade_volume));
     return !m_unheard;
 }
 
 SoundSelection::Claim CSoundRender_Emitter::claim()
 {
     // What is held is silent, and what is nearly over has said what it had to say.
-    float importance = m_paused ? 0.f : heard_volume() * loudness() * priority_scale;
+    float importance = m_paused ? 0.f : heard_volume() * loudness() * priority_scale * m_rule->priority;
     if (short_one())
         importance *= 1.f - (1.f - FADING_IMPORTANCE) * float(std::clamp(m_place / m_length, 0., 1.));
     return { .importance = importance,
@@ -453,6 +467,7 @@ void CSoundRender_Emitter::begin_voice(u32 id, double now, float fade_in)
 {
     voice.id = id;
     voice.chain = m_chain;
+    voice.rule = m_rule;
     voice.from = std::max(m_place, m_from);
     voice.begins = now + std::max(m_from - m_place, 0.) / (speed() * std::max(time_factor(), SLOWEST));
     voice.fade_in = fade_in;
@@ -492,6 +507,8 @@ void CSoundRender_Emitter::tell_voice(SoundRooms& rooms, const SoundAir& air)
     const SoundBands swallowed = air.loss() * m_distance;
     voice.position = Fvector(SoundRender->listener_position()).mad(from, m_distance);
     voice.size = std::max(size(), SIZE_LEAST);
+    if (source()->channels_num() == 2)
+        place_channels();
     voice.direct = SoundTone(lost + swallowed);
     voice.direct.gain *= left;
 
@@ -508,4 +525,21 @@ void CSoundRender_Emitter::tell_voice(SoundRooms& rooms, const SoundAir& air)
         return;
     const float gain = wet.gain * left * bus.room * there->share(m_distance);
     voice.sends[1] = { { gain, wet.highs }, rooms.hear(p_source.position, _sqr(loud * gain), from) };
+}
+
+// Two channels stand as far from one another as the thing they were recorded of is wide, across the way to it: the
+// voice is told how wide that is for the listener and to which side, and has the mixer open them by as much.
+void CSoundRender_Emitter::place_channels()
+{
+    const float half = std::max(.5f * m_rule->spread, voice.size);
+    const float open = std::min(std::atan2(half, std::max(m_distance, SIZE_LEAST)), WIDEST);
+    // Of the whole circle: the pair is spread over it by as much as its two sides stand apart from the middle.
+    const float share = std::tan(open) / (1.f + std::tan(open));
+    // The mixer's own reckoning of a radius, backwards.
+    const float distance = std::max(m_distance, EPS_L);
+    voice.size = share <= .5f ? distance * std::sin(PI * share) : distance / (2.f * (1.f - share));
+    Fvector right;
+    right.crossproduct(SoundRender->listener_up(), SoundRender->listener_ahead());
+    const Fvector to = Fvector(voice.position).sub(SoundRender->listener_position());
+    voice.turn = std::atan2(to.dotproduct(right), to.dotproduct(SoundRender->listener_ahead()));
 }

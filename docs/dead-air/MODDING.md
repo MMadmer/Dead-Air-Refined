@@ -1251,14 +1251,20 @@ piece's own texture (`<name>@piece<n>`) is described as its texture is.
 | Key | Takes | Means |
 |---|---|---|
 | `min_distance`, `max_distance` | metres | where it starts to fade and where it is gone |
-| `volume` | number, `1` | its base volume |
+| `volume` | number, `1` | how loud it is, on top of what its rule makes of the recording |
 | `ai_distance` | metres | how far the AI hears it |
 | `type` | a word or a list of words, ORed | the game's sound type: `weapon_shooting`, `item_picking_up`, `monster_step`, `world_ambient`, `anomaly_idle`, ... - the names of `src/xrSound/SoundTypes.h` without `SOUND_TYPE_`, in lower case; the parts (`weapon`, `shooting`, ...) as well; `no_sound` is none |
 | `copyrighted` | boolean, `false` | it is not played while the [streamer mode](#streamer-mode) is on |
 | `streamer` | a sound name | what plays in its place then: a sound that exists and is not copyrighted itself; left out, nothing does |
-| `bus` | a bus of the mix: `voices`, `radio`, `interface`, `weapons`, `body`, `inner`, `creatures`, `surfaces`, `ambience`, `score`, `vehicles`, `world` | which volume of the player it follows and what it steps back for (SOUND.md, *The mix*); left out, its name and type tell |
+| `rule` | a rule of `configs\dead_air_x64_sound_rules.ltx`: `voice`, `shot`, `reload`, `creature`, `step`, `machine`, `ambience`, `interface`, ... | what kind of a sound it is: how loud, from how far, how wide, on which bus (SOUND.md, *The rules*); left out, its use, name and type tell |
+| `bus` | a bus of the mix: `voices`, `radio`, `interface`, `weapons`, `body`, `inner`, `creatures`, `surfaces`, `ambience`, `score`, `vehicles`, `world` | which volume of the player it follows and what it steps back for (SOUND.md, *The mix*); left out, its rule tells |
 
-`copyrighted`, `streamer` and `bus` are keys added within version 1: a description that has them is still
+**Every sound follows the rule of its kind**, described or not: a shot is as loud as a shot and heard as far, a voice as a
+voice. A plain `.ogg` of a mod needs nothing for it - what it is used for, its name (`weapons\...`, `monsters\...`,
+`characters_voice\...`) and its type tell the kind. A sound that is meant to be another kind says `rule`; one that is meant
+to be louder or quieter than its kind says `volume`, and the distances it says are taken as they are.
+
+`copyrighted`, `streamer`, `rule` and `bus` are keys added within version 1: a description that has them is still
 `snd = 1`, and an older game passes them by.
 
 #### A sound event

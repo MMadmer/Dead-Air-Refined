@@ -327,8 +327,8 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`LUA_RUNTIME.md`](docs/dead-air/LUA_RUNTIME.md) — the collector, the JIT and the bindings.
 - [`OPTIMIZATION_PLAN.md`](docs/dead-air/OPTIMIZATION_PLAN.md) — what was made faster, how it was measured and what
   was refused.
-- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and placing, the device, the samples, the catalog and
-  the check without a device.
+- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and placing, the rules of every kind of sounds, the device,
+  the samples, the catalog and the check without a device.
 - [`DEBUG_MENU.md`](docs/dead-air/DEBUG_MENU.md) — the debug menu.
 
 **The game**

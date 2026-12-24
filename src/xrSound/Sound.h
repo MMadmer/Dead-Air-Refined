@@ -31,6 +31,7 @@ struct xr_token;
 class IReader;
 class CInifile;
 class SoundMixTable;
+class SoundRules;
 template <class T>
 struct _vector2;
 using Fvector2 = _vector2<float>;
@@ -44,7 +45,6 @@ extern float psSoundVMusic;
 extern float psSoundVVoices, psSoundVAmbience, psSoundVInterface, psSoundVRadio;
 // How far apart the loudest and the quietest may be: 0 as the output is, 1 headphones, 2 speakers, 3 night.
 extern u32 psSoundRange;
-extern float psSoundRolloff;
 
 // The music of the menu and of the loading screens. It belongs to no scene: it plays on while a level loads and the
 // game's frames stand still.
@@ -272,12 +272,16 @@ protected:
 
     virtual void attach_tail(CSound& S, pcstr fName) = 0;
 
-    // The place of a bus in the table of the mix.
+    // The place of a bus in the table of the mix, and of a rule in the table of the rules.
     [[nodiscard]] virtual u8 bus(pcstr name) const = 0;
+    [[nodiscard]] virtual u8 rule(pcstr name) const = 0;
+    [[nodiscard]] virtual pcstr layers(const CSound& S) const = 0;
 
 public:
     virtual ~ISoundManager() = default;
 
+    // From any thread: whether there is a sound of that name, or one that stands in for it.
+    [[nodiscard]] virtual bool exists(pcstr name) const = 0;
     // From any thread: the sound of that name will be created in a moment, what there is to know of it is read now.
     virtual void prepare(pcstr name) = 0;
 
@@ -334,6 +338,7 @@ class CSoundManager
 
     SoundEnvironment_LIB* soundEnvironment{};
     xr_unique_ptr<SoundMixTable> mix;
+    xr_unique_ptr<SoundRules> rules;
 
     void AddDevice(const xr_string& menuName, const xr_string& name);
 
@@ -341,11 +346,13 @@ public:
     CSoundManager();
     ~CSoundManager();
 
-    // The table of the mix: the game's own (configs\dead_air_x64_sound_mix.ltx), or another. Once, before the sound
-    // starts, on the thread that reads the configs. Without one everything is on the effects or the music.
-    void ReadMix();
-    void ReadMix(const CInifile& ini);
+    // The tables of the mix and of the rules: the game's own (configs\dead_air_x64_sound_mix.ltx and
+    // dead_air_x64_sound_rules.ltx), or others. Once, before the sound starts, on the thread that reads the configs.
+    // Without them everything is on the effects or the music and as it was recorded.
+    void ReadTables();
+    void ReadTables(const CInifile& mixing, const CInifile& kinds);
     [[nodiscard]] const SoundMixTable& Mix() const { return *mix; }
+    [[nodiscard]] const SoundRules& Rules() const { return *rules; }
 
     void CreateDevicesList();
     // Waits until there is one: it is made while the game starts.
@@ -399,7 +406,9 @@ public:
 
     esound_type s_type{ st_Effect };
     int g_type{}; //!< Sound type, usually for AI
-    u8 bus{ u8(-1) }; // that whoever plays it has put it on; without a word of his its name and type tell
+    // The rule and the bus whoever plays it has given it; without a word of his its name and type tell. What is said of
+    // the very sound is said for every use of it.
+    u8 rule{ u8(-1) }, bus{ u8(-1) };
 
     IGameObject* g_object{}; //!< Game object that emits ref_sound
     CSound_UserDataPtr g_userdata{};
@@ -484,8 +493,19 @@ struct resptrcode_sound : public resptr_base<CSound>
         p_->tails = from->tails;
         p_->g_type = (game_type == sg_SourceType) ? p_->handle->game_type() : game_type;
         p_->s_type = sound_type;
+        p_->rule = from->rule;
         p_->bus = from->bus;
     }
+
+    // By the rule's name in the table of the rules: what kind of a sound it is here. From the next playing on.
+    void set_rule(pcstr name) const
+    {
+        if (p_)
+            p_->rule = GEnv.Sound->rule(name);
+    }
+
+    // What its rule has it heard with: a section of the game's layers (configs\dead_air_x64_sounds.ltx), "" for none.
+    [[nodiscard]] pcstr layers() const { return p_ ? GEnv.Sound->layers(*p_) : ""; }
 
     // By the bus's name in the table of the mix; from the next playing on.
     void set_bus(pcstr name) const

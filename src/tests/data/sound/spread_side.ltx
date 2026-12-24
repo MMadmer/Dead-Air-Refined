@@ -1,0 +1,12 @@
+; The same two channels at the listener's left are heard there, and not in his head.
+[scene]
+seconds = 1.5
+[rule_wide]
+spread = 1
+[names]
+stereo = wide
+[sound]
+file     = stereo
+position = -4, 0, 0
+[expect]
+balance = 0.2, 0.9, all, 8, 200

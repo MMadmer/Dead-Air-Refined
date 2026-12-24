@@ -134,23 +134,20 @@ void CSoundRender_Scene::play_at(ref_sound& S, IGameObject* O, const Fvector* po
     if (!SoundRender->bPresent || !S._handle())
         return;
     ScopeLock lock(&SoundRender->update_lock());
-    const auto flat_one = [flags](const CSound_source& source) {
-        return flags & sm_2D || (source.channels_num() == 2 && !(flags & sm_Point));
-    };
-    bool flat = flat_one(*S._handle());
-    if (psSoundStreamerMode && !SoundRender->streamer_admits(S, flat))
+    const CSound_source& named = *(S->own_handle ? S->own_handle : S->handle);
+    if (psSoundStreamerMode && !SoundRender->streamer_admits(S))
         return;
     S->g_object = O;
-    if (S._feedback())
-        ((CSoundRender_Emitter*)S._feedback())->rewind();
+    auto* emitter = static_cast<CSoundRender_Emitter*>(S._feedback());
+    if (emitter)
+        emitter->rewind();
     else
-        i_play(S, flags, delay);
+        emitter = i_play(S, named, flags, delay);
 
+    emitter->settle(named.channels_num() == 2 || S->handle->channels_num() == 2, flags, pos);
     if (pos)
-        S._feedback()->set_position(*pos);
-    if (flat)
-        S._feedback()->switch_to_2D();
-    S._feedback()->set_ignore_time_factor(flags & sm_IgnoreTimeFactor);
+        emitter->set_position(*pos);
+    emitter->set_ignore_time_factor(flags & sm_IgnoreTimeFactor);
 }
 
 void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flags, float delay, Fvector* pos,
@@ -167,23 +164,20 @@ void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flag
         if (!handle)
             return;
     }
-    const bool flat = flags & sm_2D ||
-        (!(flags & sm_Point) && (orig->handle->channels_num() == 2 || handle->channels_num() == 2));
     S._set(xr_new<CSound>(handle));
     S->s_type = orig->s_type;
     S->g_type = orig->g_type;
-    S->bus = orig->bus != SoundMixTable::NONE ? orig->bus : ((CSoundRender_Source*)orig->handle)->bus();
+    S->rule = orig->rule;
+    S->bus = orig->bus;
     S->g_object = O;
     if (handle == orig->handle)
         S->tails = orig->tails;
 
-    CSoundRender_Emitter* emitter = i_play(S, flags, delay);
+    CSoundRender_Emitter* emitter = i_play(S, *orig->handle, flags, delay);
     emitter->p_source.base_volume *= gain;
     emitter->set_part(part);
 
-    if (flat)
-        S._feedback()->switch_to_2D();
-
+    emitter->settle(orig->handle->channels_num() == 2 || handle->channels_num() == 2, flags, pos);
     if (pos)
         S._feedback()->set_position(*pos);
     if (freq)
@@ -195,12 +189,12 @@ void CSoundRender_Scene::play_no_feedback(ref_sound& S, IGameObject* O, u32 flag
     S = orig;
 }
 
-CSoundRender_Emitter* CSoundRender_Scene::i_play(ref_sound& S, u32 flags, float delay)
+CSoundRender_Emitter* CSoundRender_Scene::i_play(ref_sound& S, const CSound_source& named, u32 flags, float delay)
 {
     VERIFY(!S->feedback);
     CSoundRender_Emitter* E = xr_new<CSoundRender_Emitter>(this, SoundRender->number_start());
     S->feedback = E;
-    E->start(S, flags, delay);
+    E->start(S, static_cast<const CSoundRender_Source&>(named), flags, delay);
     return s_emitters.emplace_back(E);
 }
 

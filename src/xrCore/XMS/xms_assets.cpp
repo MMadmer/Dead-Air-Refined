@@ -149,7 +149,9 @@ void parse_sound(const LuaValue& v, Sound& s)
     // the streamer mode's: a key added within version 1, false and none when left out
     s.copyrighted = v.flag("copyrighted", false);
     s.streamer = sound_name(v.text("streamer"));
-    s.bus = normal(v.text("bus")); // added within version 1 too
+    // added within version 1 too
+    s.rule = normal(v.text("rule"));
+    s.bus = normal(v.text("bus"));
 }
 
 // A finite number of a list, else `fallback`.

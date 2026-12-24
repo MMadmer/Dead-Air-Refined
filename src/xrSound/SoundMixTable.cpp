@@ -5,9 +5,7 @@
 
 #include "SoundAcoustics.h"
 #include "SoundMixTable.h"
-#include "SoundNames.h"
-
-#include <bit>
+#include "SoundTable.h"
 
 float psSoundVVoices = 1.f;
 float psSoundVAmbience = 1.f;
@@ -25,68 +23,7 @@ constexpr std::pair<pcstr, const float*> SLIDERS[] = {
     { "interface", &psSoundVInterface },
     { "radio", &psSoundVRadio },
 };
-
-template <typename Function>
-void each_listed(const CInifile& ini, pcstr section, pcstr key, Function&& function)
-{
-    if (!ini.line_exist(section, key))
-        return;
-    pcstr list = ini.r_string(section, key);
-    for (int i = 0, count = _GetItemCount(list); i < count; ++i)
-    {
-        string_path item;
-        _GetItem(list, i, item);
-        if (*item)
-            function(xr_string(item));
-    }
-}
-
-xr_string read_word(const CInifile& ini, pcstr section, pcstr key)
-{
-    pcstr word = ini.line_exist(section, key) ? ini.r_string(section, key) : nullptr;
-    return word ? word : "";
-}
-
-void read_bounded(const CInifile& ini, pcstr section, pcstr key, float& value, float least, float most)
-{
-    if (ini.line_exist(section, key))
-        value = std::clamp(ini.r_float(section, key), least, most);
-}
-
-SoundSelector read_selector(const CInifile& ini, pcstr section)
-{
-    SoundSelector sounds;
-    each_listed(ini, section, "names", [&sounds](const xr_string& mask) {
-        sounds.names.push_back(SoundNames::normal(mask.c_str()));
-    });
-    each_listed(ini, section, "types", [&](const xr_string& word) {
-        // No type at all is what every sound has.
-        if (u32 type; SoundNames::type_of(word, type) && type)
-            sounds.types.push_back(type);
-        else
-            Msg("! [sound mix] [%s]: '%s' is no sound type - left out", section, word.c_str());
-    });
-    return sounds;
-}
 } // namespace
-
-u32 SoundSelector::by_name(pcstr name) const
-{
-    u32 closest = 0;
-    for (const xr_string& mask : names)
-        if (SoundNames::matches(mask.c_str(), name))
-            closest = std::max(closest, u32(mask.size() - std::ranges::count(mask, '*')) + 1);
-    return closest;
-}
-
-u32 SoundSelector::by_type(u32 type) const
-{
-    u32 closest = 0;
-    for (const u32 one : types)
-        if ((type & one) == one)
-            closest = std::max(closest, u32(std::popcount(one)));
-    return closest;
-}
 
 float SoundRange::change(float loudness) const
 {
@@ -108,20 +45,14 @@ SoundMixTable::SoundMixTable()
 SoundMixTable::SoundMixTable(const CInifile& ini) : SoundMixTable()
 {
     const auto each = [this, &ini](pcstr key, void (SoundMixTable::*read)(const CInifile&, const xr_string&)) {
-        each_listed(ini, MIX_SECTION, key, [this, &ini, read](const xr_string& name) { (this->*read)(ini, name); });
+        SoundTable::each_listed(
+            ini, MIX_SECTION, key, [this, &ini, read](const xr_string& name) { (this->*read)(ini, name); });
     };
     // The two that are always there may have a row too.
     for (const pcstr root : { "effects", "music" })
         if (ini.section_exist((xr_string("bus_") + root).c_str()))
             read_bus(ini, root);
     each("buses", &SoundMixTable::read_bus);
-    each_listed(ini, MIX_SECTION, "rest", [this](const xr_string& name) {
-        const u8 bus = find(name);
-        if (bus != NONE && !musical(bus))
-            m_rest = bus;
-        else
-            Msg("! [sound mix] the rest cannot be on '%s'", name.c_str());
-    });
     each("ducking", &SoundMixTable::read_duck);
     each("places", &SoundMixTable::read_place);
     read_range(ini, SoundRanges::Headphones, "range_headphones");
@@ -163,7 +94,7 @@ void SoundMixTable::read_bus(const CInifile& ini, const xr_string& name)
         m_buses.emplace_back().name = name;
     }
     SoundBus& bus = m_buses[index];
-    if (const xr_string word = read_word(ini, s, "parent"); index > MUSIC && !word.empty())
+    if (const xr_string word = SoundTable::read_word(ini, s, "parent"); index > MUSIC && !word.empty())
     {
         const u8 parent = find(word);
         if (parent < index)
@@ -171,10 +102,9 @@ void SoundMixTable::read_bus(const CInifile& ini, const xr_string& name)
         else
             Msg("! [sound mix] [%s]: its parent is not listed before it - it belongs to the effects", s);
     }
-    bus.sounds = read_selector(ini, s);
     if (ini.line_exist(s, "volume"))
         bus.volume = decibels_to_gain(std::clamp(ini.r_float(s, "volume"), -60.f, 12.f));
-    if (const xr_string word = read_word(ini, s, "slider"); !word.empty())
+    if (const xr_string word = SoundTable::read_word(ini, s, "slider"); !word.empty())
     {
         const auto slider = std::ranges::find_if(SLIDERS, [&word](const auto& one) { return word == one.first; });
         if (slider != std::end(SLIDERS))
@@ -182,12 +112,12 @@ void SoundMixTable::read_bus(const CInifile& ini, const xr_string& name)
         else
             Msg("! [sound mix] [%s]: there is no snd_volume_%s", s, word.c_str());
     }
-    read_bounded(ini, s, "room", bus.room, 0.f, 1.f);
-    read_bounded(ini, s, "flat_room", bus.flat_room, 0.f, 1.f);
-    read_bounded(ini, s, "crossfade", bus.crossfade, 0.f, 10.f);
-    read_bounded(ini, s, "fade_out", bus.fade_out, 0.f, 10.f);
-    read_bounded(ini, s, "vary_pitch", bus.vary_pitch, 0.f, .2f);
-    read_bounded(ini, s, "vary_level", bus.vary_level, 0.f, 12.f);
+    SoundTable::read_bounded(ini, s, "room", bus.room, 0.f, 1.f);
+    SoundTable::read_bounded(ini, s, "flat_room", bus.flat_room, 0.f, 1.f);
+    SoundTable::read_bounded(ini, s, "crossfade", bus.crossfade, 0.f, 10.f);
+    SoundTable::read_bounded(ini, s, "fade_out", bus.fade_out, 0.f, 10.f);
+    SoundTable::read_bounded(ini, s, "vary_pitch", bus.vary_pitch, 0.f, .2f);
+    SoundTable::read_bounded(ini, s, "vary_level", bus.vary_level, 0.f, 12.f);
 }
 
 void SoundMixTable::read_duck(const CInifile& ini, const xr_string& name)
@@ -202,7 +132,7 @@ void SoundMixTable::read_duck(const CInifile& ini, const xr_string& name)
     SoundDuck duck;
     duck.name = name;
     const auto read_buses = [&](pcstr key, u32& buses) {
-        each_listed(ini, s, key, [&](const xr_string& bus) {
+        SoundTable::each_listed(ini, s, key, [&](const xr_string& bus) {
             if (const u8 index = find(bus); index != NONE)
                 buses |= 1u << index;
             else
@@ -211,11 +141,11 @@ void SoundMixTable::read_duck(const CInifile& ini, const xr_string& name)
     };
     read_buses("by", duck.by);
     read_buses("of", duck.of);
-    read_bounded(ini, s, "from", duck.from, -100.f, 0.f);
-    read_bounded(ini, s, "full", duck.full, -100.f, 0.f);
-    read_bounded(ini, s, "amount", duck.amount, 0.f, 60.f);
-    read_bounded(ini, s, "attack", duck.attack, .001f, 10.f);
-    read_bounded(ini, s, "release", duck.release, .001f, 30.f);
+    SoundTable::read_bounded(ini, s, "from", duck.from, -100.f, 0.f);
+    SoundTable::read_bounded(ini, s, "full", duck.full, -100.f, 0.f);
+    SoundTable::read_bounded(ini, s, "amount", duck.amount, 0.f, 60.f);
+    SoundTable::read_bounded(ini, s, "attack", duck.attack, .001f, 10.f);
+    SoundTable::read_bounded(ini, s, "release", duck.release, .001f, 30.f);
     duck.full = std::max(duck.full, duck.from + .1f);
     if (duck.by && duck.of)
         m_ducks.push_back(std::move(duck));
@@ -232,12 +162,10 @@ void SoundMixTable::read_place(const CInifile& ini, const xr_string& name)
     }
     SoundPlace& place = m_places.emplace_back();
     place.name = name;
-    place.sounds = read_selector(ini, s);
-    place.in_the_head = !ini.line_exist(s, "at");
-    if (!place.in_the_head)
+    if (ini.line_exist(s, "at"))
         place.at = ini.r_fvector3(s, "at");
-    read_bounded(ini, s, "size", place.size, .01f, 10.f);
-    place.with_view = read_word(ini, s, "turns_with") == "view";
+    SoundTable::read_bounded(ini, s, "size", place.size, .01f, 10.f);
+    place.with_view = SoundTable::read_word(ini, s, "turns_with") == "view";
 }
 
 void SoundMixTable::read_range(const CInifile& ini, SoundRanges which, pcstr section)
@@ -245,68 +173,27 @@ void SoundMixTable::read_range(const CInifile& ini, SoundRanges which, pcstr sec
     if (!ini.section_exist(section))
         return;
     SoundRange& range = m_ranges[u32(which)];
-    read_bounded(ini, section, "ceiling", range.ceiling, -40.f, 0.f);
-    read_bounded(ini, section, "loud", range.loud, -80.f, 0.f);
-    read_bounded(ini, section, "loud_ratio", range.loud_ratio, 1.f, 100.f);
-    read_bounded(ini, section, "quiet", range.quiet, -120.f, 0.f);
-    read_bounded(ini, section, "quiet_ratio", range.quiet_ratio, 1.f, 100.f);
-    read_bounded(ini, section, "raise", range.raise, 0.f, 24.f);
+    SoundTable::read_bounded(ini, section, "ceiling", range.ceiling, -40.f, 0.f);
+    SoundTable::read_bounded(ini, section, "loud", range.loud, -80.f, 0.f);
+    SoundTable::read_bounded(ini, section, "loud_ratio", range.loud_ratio, 1.f, 100.f);
+    SoundTable::read_bounded(ini, section, "quiet", range.quiet, -120.f, 0.f);
+    SoundTable::read_bounded(ini, section, "quiet_ratio", range.quiet_ratio, 1.f, 100.f);
+    SoundTable::read_bounded(ini, section, "raise", range.raise, 0.f, 24.f);
     range.quiet = std::min(range.quiet, range.loud);
 }
 
-u8 SoundMixTable::named(pcstr sound, pcstr described) const
+u8 SoundMixTable::route(std::initializer_list<u8> asked, bool music) const
 {
-    if (*described)
-    {
-        if (const u8 bus = find(described); bus != NONE)
+    for (const u8 bus : asked)
+        if (bus != NONE && musical(bus) == music)
             return bus;
-        Msg("! SOUND: %s is to be on the bus '%s', which there is not", sound, described);
-    }
-    u8 best = NONE;
-    u32 closest = 0;
-    for (u8 i = 0; i < m_buses.size(); ++i)
-        if (const u32 close = m_buses[i].sounds.by_name(sound); close > closest)
-        {
-            closest = close;
-            best = i;
-        }
-    return best;
+    return music ? MUSIC : EFFECTS;
 }
 
-u8 SoundMixTable::route(u8 named, u32 type, bool music) const
+u8 SoundMixTable::find_place(const xr_string& place) const
 {
-    if (named != NONE && musical(named) == music)
-        return named;
-    if (music)
-        return MUSIC;
-    u8 best = m_rest;
-    u32 closest = 0;
-    for (u8 i = 0; i < m_buses.size(); ++i)
-        if (const u32 close = m_buses[i].sounds.by_type(type); close > closest && !musical(i))
-        {
-            closest = close;
-            best = i;
-        }
-    return best;
-}
-
-const SoundPlace* SoundMixTable::place(pcstr sound, u32 type) const
-{
-    const SoundPlace* best = nullptr;
-    u32 closest = 0;
-    const auto offer = [&](const SoundPlace& place, u32 close) {
-        if (close > closest)
-        {
-            closest = close;
-            best = &place;
-        }
-    };
-    for (const SoundPlace& place : m_places)
-        offer(place, place.sounds.by_name(sound));
-    if (!best)
-        for (const SoundPlace& place : m_places)
-            offer(place, place.sounds.by_type(type));
-    return best && !best->in_the_head ? best : nullptr;
+    const auto it = std::ranges::find(m_places, place, &SoundPlace::name);
+    return it != m_places.end() ? u8(it - m_places.begin()) : NONE;
 }
 
 SoundMixTable::Gains SoundMixTable::volumes() const

@@ -48,7 +48,7 @@ public:
 
 private:
     void play_at(ref_sound& S, IGameObject* O, const Fvector* pos, u32 flags, float delay);
-    CSoundRender_Emitter* i_play(ref_sound& S, u32 flags, float delay);
+    CSoundRender_Emitter* i_play(ref_sound& S, const CSound_source& named, u32 flags, float delay);
 
     xr_vector<CSoundRender_Emitter*> s_emitters;
     // Of the update that is under way.

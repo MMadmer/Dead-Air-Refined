@@ -23,8 +23,7 @@ class SectionSounds final : public Assets::Work
 
     static bool prepare(pcstr name)
     {
-        string_path path;
-        if (!FS.exist(path, "$game_sounds$", name, ".ogg"))
+        if (!GEnv.Sound->exists(name))
             return false;
         GEnv.Sound->prepare(name);
         return true;

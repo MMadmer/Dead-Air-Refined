@@ -14,6 +14,8 @@ struct SoundVoiceState
 
     // Looked at when the voice starts.
     SoundChain chain;
+    const SoundRule* rule{};             // says how loud its first part is to be; as it was recorded without one
+    const CSoundRender_Source* beside{}; // that part is one side of a recording, and this is the other
     double from{};   // in seconds of the sound
     double begins{}; // when, by the mixer's clock
     float fade_in{}; // seconds it comes in over, when it takes over from another
@@ -25,6 +27,7 @@ struct SoundVoiceState
     bool held{}; // stands still in silence
     Fvector position{}; // where it is heard from: how loud it is there is in its ways
     float size{};       // its radius, in metres
+    float turn{};       // of two channels in the world: how far to the right of where the listener looks, in radians
     float gain{}, pitch{ 1.f };
     SoundTone direct;
     std::array<SoundEffects::Send, SoundEffects::SENDS> sends;

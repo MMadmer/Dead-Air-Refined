@@ -4,10 +4,13 @@ seconds = 5
 [mix]
 buses   = voices, ambience
 ducking = speech
-[bus_voices]
-names = tone
-[bus_ambience]
-names = tone_long
+[rule_voice]
+bus = voices
+[rule_place]
+bus = ambience
+[names]
+tone      = voice
+tone_long = place
 [duck_speech]
 by      = voices
 of      = ambience

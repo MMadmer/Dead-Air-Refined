@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "SoundEvent.h"
+#include "SoundNames.h"
 #include "SoundRender_Core.h"
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Scene.h"
@@ -20,7 +21,6 @@ int psSoundGeomReverb = 1;
 float psSoundOcclusionHF = 2000.f;
 float psSoundTimeFactor = 1.0f;
 float psSoundCull = 0.01f;
-float psSoundRolloff = 0.75f;
 float psSoundVEffects = 1.0f;
 float psSoundVFactor = 1.0f;
 float psSoundVMusic = 1.f;
@@ -40,12 +40,14 @@ constexpr size_t LOOKS_OF_A_TASK = 4;
 
 constexpr float BUS_SILENT = -70.f; // LUFS: a quieter bus is not worth a line
 
-// The name of a sound without its extension.
-void cut_extension(string_path& to, pcstr name)
+// The game's name of a sound, whatever extension it is asked for with.
+xr_string id_of(pcstr name)
 {
-    xr_strcpy(to, name);
-    if (pstr extension = strext(to))
+    string_path id;
+    xr_strcpy(id, name);
+    if (pstr extension = strext(id))
         *extension = 0;
+    return SoundNames::normal(id);
 }
 } // namespace
 
@@ -152,6 +154,39 @@ u8 CSoundRender_Core::bus(pcstr name) const
     return bus;
 }
 
+u8 CSoundRender_Core::rule(pcstr name) const
+{
+    if (!name || !*name)
+        return SoundRules::NONE;
+    const u8 rule = rules().find(name);
+    if (rule == SoundRules::NONE)
+        Msg("! SOUND: there is no rule '%s'", name);
+    return rule;
+}
+
+pcstr CSoundRender_Core::layers(const CSound& S) const
+{
+    const auto* source = static_cast<const CSoundRender_Source*>(S.own_handle ? S.own_handle : S.handle);
+    return rules().rules()[source->rule(S.rule, u32(S.g_type))].layers.c_str();
+}
+
+bool CSoundRender_Core::file_of(pcstr name, string_path& path) const
+{
+    const auto found = [&path](pcstr sound) {
+        return FS.exist(path, "$level$", sound, ".ogg") || FS.exist(path, "$game_sounds$", sound, ".ogg");
+    };
+    if (found(name))
+        return true;
+    const xr_string other = rules().instead(name);
+    return !other.empty() && found(other.c_str());
+}
+
+bool CSoundRender_Core::exists(pcstr name) const
+{
+    string_path path;
+    return file_of(id_of(name).c_str(), path);
+}
+
 CSound* CSoundRender_Core::create(pcstr fName, esound_type sound_type, u32 game_type)
 {
     CSoundRender_Source* source = bPresent ? i_create_source(fName) : nullptr;
@@ -194,9 +229,7 @@ CSoundRender_Source* CSoundRender_Core::i_create_source(pcstr name)
     if (!name || !*name)
         return nullptr;
 
-    string_path id;
-    cut_extension(id, name);
-    xr_strlwr(id);
+    const xr_string id = id_of(name);
     {
         ScopeLock lock(&m_sources_lock);
         const auto it = m_sources.find(id);
@@ -205,7 +238,7 @@ CSoundRender_Source* CSoundRender_Core::i_create_source(pcstr name)
     }
 
     auto source = xr_make_unique<CSoundRender_Source>();
-    if (!source->load(id, m_catalog))
+    if (!source->load(id.c_str(), m_catalog))
         return nullptr;
     ScopeLock lock(&m_sources_lock);
     return m_sources.try_emplace(id, std::move(source)).first->second.get();
@@ -516,14 +549,10 @@ void CSoundRender_Core::give_music()
     queue.in_order = m_music.in_order;
     for (const SoundMusicTrack& asked : m_music.tracks)
     {
-        const auto exists = [](const xr_string& name) -> bool {
-            string_path path;
-            return FS.exist(path, "$game_sounds$", name.c_str(), ".ogg");
-        };
         SoundMusicQueue::Track track{ .volume = asked.volume };
-        if (exists(asked.name))
+        if (exists(asked.name.c_str()))
             track.sounds[0] = streamer_choice(i_create_source(asked.name.c_str()));
-        else if (exists(asked.name + "_l") && exists(asked.name + "_r"))
+        else if (exists((asked.name + "_l").c_str()) && exists((asked.name + "_r").c_str()))
             track.sounds = { streamer_choice(i_create_source((asked.name + "_l").c_str())),
                 streamer_choice(i_create_source((asked.name + "_r").c_str())) };
         else

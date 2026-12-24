@@ -117,8 +117,11 @@ public:
         if (bPresent)
             i_create_source(name);
     }
+    [[nodiscard]] bool exists(pcstr name) const override;
     CSound* create(pcstr fName, esound_type sound_type, u32 game_type) override;
     [[nodiscard]] u8 bus(pcstr name) const override;
+    [[nodiscard]] u8 rule(pcstr name) const override;
+    [[nodiscard]] pcstr layers(const CSound& S) const override;
     void attach_tail(CSound& S, pcstr fName) override;
     void destroy(CSound& S) override;
 
@@ -138,9 +141,12 @@ public:
 
     [[nodiscard]] Lock& update_lock() { return m_update_lock; }
     const Fvector& listener_position() override { return m_listener.position; }
+    [[nodiscard]] const Fvector& listener_ahead() const { return m_listener.ahead; }
+    [[nodiscard]] const Fvector& listener_up() const { return m_listener.up; }
     // Where a place on the player is.
     [[nodiscard]] Fvector on_listener(const SoundPlace& place) const;
     [[nodiscard]] const SoundMixTable& mix() const { return Parent.Mix(); }
+    [[nodiscard]] const SoundRules& rules() const { return Parent.Rules(); }
     [[nodiscard]] float volume(u8 bus) const { return m_volumes[bus]; }
     [[nodiscard]] const SoundAir& air() const { return m_air; }
     [[nodiscard]] const SoundSky& sky() const { return m_sky; }
@@ -159,11 +165,13 @@ public:
     void take_voice(CSoundRender_Emitter& emitter);
 
     CSoundRender_Source* i_create_source(pcstr name);
+    // The whole path of a sound by the game's name, or of the one that stands in for it; false when there is neither.
+    [[nodiscard]] bool file_of(pcstr name, string_path& path) const;
 
     // The streamer mode (SoundRender_Rights.cpp): what plays for a source - itself while the mode lets it, the sound
     // named to play in its place, null when nothing does.
     CSoundRender_Source* streamer_choice(CSoundRender_Source* own);
-    bool streamer_admits(ref_sound& S, bool& flat);
+    bool streamer_admits(ref_sound& S);
     void streamer_stop_copyrighted();
 };
 

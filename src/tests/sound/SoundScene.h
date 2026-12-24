@@ -7,7 +7,7 @@
 
 #include "SoundMeter.h"
 
-class CInifile;
+class CSoundManager;
 class CSound_stats;
 
 namespace sound_check
@@ -22,6 +22,10 @@ struct Cost
 
 // Where the scenes find their sounds, when the game's files are not there: every .ogg of the folder by its name.
 void use_sounds_of(const char* folder);
+// Where the game's tables of the mix and of the rules are, for the scenes that ask for them; without it they are those
+// of the game whose files are mounted.
+void use_tables_of(const char* folder);
+bool read_game_tables(CSoundManager& manager);
 
 // `output` overrides the scene's own when it is not empty: headphones, stereo, quad, 5.1 or 7.1.
 bool play(const char* scene, Recording& recording, Cost& cost, const std::string& output = {});
