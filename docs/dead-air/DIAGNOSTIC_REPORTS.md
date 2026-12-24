@@ -48,6 +48,10 @@ well formed, override the build's. The document is encrypted on GitHub and in
 reach, so a server that moves keeps the reports of released builds coming. The
 log names the server each availability check asked: `[bug report] <host><path>`.
 
+Of a report that was not sent the window says what to do about it, by the kind of the
+failure (`BugReportService::Failure`); the log says in words what happened: `[bug report]
+not sent: <reason>`.
+
 ## The reporter
 
 What has failed cannot be trusted to tell of it: its heap may be broken, its locks held, its stack spent. The reports are

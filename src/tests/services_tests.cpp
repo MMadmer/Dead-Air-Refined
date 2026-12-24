@@ -5,6 +5,7 @@
 // whatever they hold, nothing of them reaches a path or a package that the author did not name.
 
 #include "xrCore/xrCore.h"
+#include "xrServices/BugReportService.h"
 #include "xrServices/ModCatalog.h"
 #include "xrServices/ModRelease.h"
 #include "xrServices/ModUpdateService.h"
@@ -118,6 +119,7 @@ TEST(services, a_path_of_a_release_is_a_plain_one)
 
 TEST(services, a_failure_tells_the_player_what_to_do)
 {
+    check_advice(BugReportService::Advice, BugReportService::Failure::Unexpected, "dead_air_x64.xml");
     check_advice(ModUpdateService::Advice, ModUpdateService::Failure::Unexpected, "dead_air_x64_mods.xml");
     check_advice(ModCatalog::Advice, ModCatalog::PostFailure::Unexpected, "dead_air_x64_mods.xml");
 }

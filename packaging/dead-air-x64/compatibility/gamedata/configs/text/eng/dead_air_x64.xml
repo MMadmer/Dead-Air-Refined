@@ -70,7 +70,22 @@
         <text>The bug report has been sent.</text>
     </string>
     <string id="st_bug_report_failed">
-        <text>The bug report could not be sent.</text>
+        <text>The bug report could not be sent. %s</text>
+    </string>
+    <string id="st_bug_report_fail_dump">
+        <text>The anonymous dump could not be prepared. Restart the game and try again.</text>
+    </string>
+    <string id="st_bug_report_fail_network">
+        <text>Check the internet connection and try again.</text>
+    </string>
+    <string id="st_bug_report_fail_server">
+        <text>The server did not accept it. Try again later.</text>
+    </string>
+    <string id="st_bug_report_fail_build">
+        <text>This build of the game cannot send reports. Install a published version.</text>
+    </string>
+    <string id="st_bug_report_fail_unexpected">
+        <text>An unexpected error occurred. Restart the game and try again.</text>
     </string>
     <string id="st_update_available_caption">
         <text>Update available</text>
