@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "da_item_pictures.h"
+#include "dxUIShader.h"
 
 #include "FHierrarhyVisual.h"
 #include "FSkinned.h"
@@ -85,7 +86,7 @@ using Pictures = xr_unordered_map<Key, Picture, KeyHash>;
 struct Slot
 {
     ref_rt target;
-    ref_shader shader;
+    dxUIShader shader;
     bool taken{};
 };
 
@@ -375,7 +376,7 @@ bool take_slot(const Key& key, Picture& p)
     string64 name;
     xr_sprintf(name, "$user$item_picture_%u", p.slot);
     slot.target.create(name, key.width, key.height, gvk::FMT_A8R8G8B8, 1);
-    if (!slot.shader)
+    if (!slot.shader.inited())
         slot.shader.create("hud" DELIMITER "default", name);
     slot.taken = true;
     g.bytes += u64(key.width) * key.height * 4;
@@ -567,7 +568,7 @@ void forget()
 }
 } // namespace
 
-const ref_shader* da_item_picture(const UIModelPicture& model, u32 w, u32 h)
+const dxUIShader* da_item_picture(const UIModelPicture& model, u32 w, u32 h)
 {
     if (!w || !h || !model.visual)
         return nullptr;

@@ -21,6 +21,8 @@ public:
 
     [[nodiscard]]
     bool IsEmpty() const { return m_subLines.empty(); }
+    // Without the colours.
+    xr_string Text() const;
 
     // Cuts the text at every written "\n"; true if there was one. With `keep_empty_end` a text that ends with one has an
     // empty line after it.

@@ -759,7 +759,7 @@ the frame back.
   bindings and the device in the player's hands. What `OutNext` and its like say is laid out as it is said and drawn by
   `OnRender` in one call of the list. A text is read by `TextSigns` alone, in the code page or in UTF-8.
 - **Letters from outlines** (`xms_ui_text`, FONTS.md) are quads like those of a bitmap font: their pictures lie on pages
-  the engine fills through `IUIRender::UpdatePage`, a page is a shader of its own, and all texts of a page share a run.
+  the engine fills through `IUIRender::UpdatePage`, the pages are layers of one texture, and all texts share a run.
 - **Windows know where they lie.** `CUIWindow::GetAbsoluteRect` answers from the window until any window moves, changes its
   size or its parent.
 

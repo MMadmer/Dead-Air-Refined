@@ -1243,8 +1243,6 @@ public:
         ps_r__capture_fps = fps;
         ps_r__capture_stop_at = video_capture_clock() + seconds;
         ps_r__capture_cine_frames = cine ? u32(seconds * fps + 0.5f) : 0;
-        if (cine)
-            g_frame_clock_dt = 1.f / fps;
         Msg("* [capture] recording %.1fs at %.0f fps%s", seconds, fps, cine ? " (cine: frame clock, every frame)" : "");
     }
     void Info(TInfo& info) override { xr_strcpy(info, "record a frame sequence: <seconds> [fps]"); }

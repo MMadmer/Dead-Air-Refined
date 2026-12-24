@@ -1064,7 +1064,7 @@ FSlideWindowItem* CRender::getSWI(int id)
 }
 
 IRender_Light* CRender::light_create() { return Lights.Create(); }
-void CRender::add_StaticWallmark(ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
+void CRender::add_StaticWallmark(const ref_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* verts)
 {
     VERIFY2(T, "Invalid static wallmark triangle");
     if (T->suppress_wm)
@@ -1086,7 +1086,7 @@ void CRender::add_StaticWallmark(IWallMarkArray* pArray, const Fvector& P, float
 void CRender::add_StaticWallmark(const wm_shader& S, const Fvector& P, float s, CDB::TRI* T, Fvector* V)
 {
     dxUIShader* pShader = (dxUIShader*)&*S;
-    add_StaticWallmark(pShader->hShader, P, s, T, V);
+    add_StaticWallmark(pShader->Get(), P, s, T, V);
 }
 
 void CRender::clear_static_wallmarks()
