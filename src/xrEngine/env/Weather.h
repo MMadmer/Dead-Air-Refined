@@ -78,7 +78,7 @@ public:
     void Load(CLensFlare& flares, CEffect_Thunderbolt& bolts);
     void Unload();
     // The level's own: its modifiers and its ambients.
-    void LoadLevel();
+    void LoadLevel(const shared_str& level);
     // Written back into the configs; `soc_config` takes the keys of the Shadow of Chernobyl style.
     void Save(CInifile& soc_config) const;
 
@@ -150,7 +150,7 @@ private:
     CEnvDescriptor* Key(const shared_str& time, const CInifile* config, pcstr section = nullptr);
     void LoadCycles();
     void LoadEffects();
-    void LoadLevelAmbients();
+    void LoadLevelAmbients(const shared_str& level);
     void SaveSet(const Set& set, CInifile& soc_config, pcstr place, pcstr folder, pcstr soc_list) const;
     void Play(const shared_str& name, Keys& keys);
     void Step();

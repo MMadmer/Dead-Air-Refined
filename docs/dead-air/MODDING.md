@@ -3562,6 +3562,9 @@ shader API has no way to hand a material its own constant.
 A level not listed there takes the `default` line, and a missing file or a missing key each falls
 back one step without failing the load.
 
+The file is read as a level opens, with its weather. `[water_impact] suppress_effects` in it names the particle effects
+that are not played: the flat rings the stock hits lay on the water, where the ripples are now drawn in the water itself.
+
 To retune a water body, edit its profile. Numbers to start from: red is half gone at 2 m and dead
 at 8 in anything, blue survives tens of metres in clear water and dies in 20 cm in a peat bog, and
 past about `a_CDOM(440) = 0.5` the blue coefficient exceeds the red and the water goes brown
