@@ -27,6 +27,7 @@ CTelekineticObject* CTelekinesis::activate(
 
     // добавить объект
     objects.push_back(tele_object);
+    tele_object->gone.set(obj, MakeDelegate<&CTelekinesis::remove_links>(this));
 
     if (!objects.empty())
         CPHUpdateObject::Activate();
@@ -188,15 +189,22 @@ void CTelekinesis::PhDataUpdate(float step)
     }
 }
 
+bool CTelekinesis::is_relevant(CPhysicsShellHolder& obj) const
+{
+    return !obj.getDestroy() && obj.PPhysicsShell() && obj.PPhysicsShell()->isActive();
+}
+
 void CTelekinesis::clear_notrelevant()
 {
     //убрать все объеты со старыми параметрами
-    const auto it = std::remove_if(objects.begin(), objects.end(), [](CTelekineticObject* tele_object)
+    std::erase_if(objects, [this](CTelekineticObject* tele_object)
     {
-        return (!tele_object->get_object() || tele_object->get_object()->getDestroy() ||
-            !tele_object->get_object()->PPhysicsShell() || !tele_object->get_object()->PPhysicsShell()->isActive());
+        CPhysicsShellHolder* held = tele_object->get_object();
+        if (held && is_relevant(*held))
+            return false;
+        xr_delete(tele_object);
+        return true;
     });
-    objects.erase(it, objects.end());
 }
 
 void CTelekinesis::PhTune(float step)
@@ -231,5 +239,4 @@ u32 CTelekinesis::get_objects_count()
     return count;
 }
 
-// объект был удален - удалить все связи на объект
 void CTelekinesis::remove_links(IGameObject* O) { remove_object(smart_cast<CPhysicsShellHolder*>(O)); }

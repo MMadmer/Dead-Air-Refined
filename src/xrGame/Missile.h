@@ -1,6 +1,7 @@
 #pragma once
 #include "hud_item_object.h"
 #include "HudSound.h"
+#include "xrEngine/ObjectRef.h"
 
 struct dContact;
 struct SGameMtl;
@@ -28,8 +29,6 @@ public:
     virtual void Load(LPCSTR section);
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Destroy();
-    virtual void net_Relcase(IGameObject* O);
-    bool hears_farewells() override { return true; }
 
     virtual void UpdateCL();
     virtual void shedule_Update(u32 dt);
@@ -95,6 +94,11 @@ public:
     virtual void setup_physic_shell();
     virtual void create_physic_shell();
     IC void set_destroy_time(u32 delta_destroy_time) { m_dwDestroyTime = delta_destroy_time + Device.dwTimeGlobal; }
+
+private:
+    // The one it flies out of without touching him.
+    ObjectWatch m_thrower;
+    void ThrowerGone(IGameObject* thrower);
 
 protected:
     u32 m_ef_weapon_type;

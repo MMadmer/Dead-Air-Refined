@@ -58,8 +58,6 @@ CExplosive::CExplosive()
     m_eHitTypeBlast = ALife::eHitTypeExplosion;
     m_eHitTypeFrag = ALife::eHitTypeFireWound;
 
-    m_iCurrentParentID = 0xffff;
-
     m_explosion_flags.assign(0);
     m_vExplodeSize.set(0.001f, 0.001f, 0.001f);
 
@@ -383,7 +381,7 @@ void CExplosive::UpdateCL()
             }
         }
         UpdateExplosionParticles();
-        m_wave.Take([this](const CBlastWave::Victim& victim) { StrikeByWave(victim); });
+        m_wave.Take([this](CPhysicsShellHolder& object, const CBlastWave::Victim& victim) { StrikeByWave(object, victim); });
         m_wave.LeaveMarks();
         //обновить подсветку взрыва
         if (m_pLight && m_pLight->get_active() && m_fLightTime > 0)
@@ -523,9 +521,8 @@ combat::BlastSource CExplosive::ExplosionSource()
     return combat::BlastSource::box(m_vExplodePos, Fvector(m_vExplodeSize).mul(0.5f));
 }
 
-void CExplosive::StrikeByWave(const CBlastWave::Victim& victim)
+void CExplosive::StrikeByWave(CPhysicsShellHolder& object, const CBlastWave::Victim& victim)
 {
-    CPhysicsShellHolder& object = *victim.object;
     if (object.getDestroy() || !object.Visual())
         return;
 #ifdef DEBUG
@@ -587,13 +584,6 @@ void CExplosive::ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos)
     if (self_shell && self_shell->isActive())
         self_shell->EnableCollision();
 }
-void CExplosive::net_Relcase(IGameObject* O)
-{
-    if (O->ID() == m_iCurrentParentID)
-        m_iCurrentParentID = u16(-1);
-    m_wave.Forget(O);
-}
-
 u16 CExplosive::Initiator()
 {
     u16 initiator = CurrentParentID();

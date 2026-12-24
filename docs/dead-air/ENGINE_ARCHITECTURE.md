@@ -218,7 +218,11 @@ object's class or a part of it. **What has to react to an end** keeps an `Object
 watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
 the object still whole. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
 it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
-keeps references and watches instead overrides neither. Handles are never saved.
+keeps references and watches instead overrides neither. Of the engine's own only the creatures are left there
+(`CEntityAlive` and what is made of it, and a car with a memory), because what they remember of others
+(`CMemoryManager`, the enemies, the corpses, the groups) is made of pointers: whoever makes it of references takes them
+off, and nothing new joins them. The binders stay: `net_Relcase` of a Lua class is a promise to mods. Handles are never
+saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for

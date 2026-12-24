@@ -573,6 +573,10 @@ void CMissile::activate_physic_shell()
     m_pPhysicsShell->SetAllGeomTraced();
     m_pPhysicsShell->add_ObjectContactCallback(ExitContactCallback);
     m_pPhysicsShell->set_CallbackData(smart_cast<CPhysicsShellHolder*>(entity_alive));
+    if (entity_alive)
+        m_thrower.set(entity_alive, MakeDelegate<&CMissile::ThrowerGone>(this));
+    else
+        m_thrower.clear();
     m_pPhysicsShell->SetAirResistance(0.f, 0.f);
     m_pPhysicsShell->set_DynamicScales(1.f, 1.f);
 
@@ -581,18 +585,16 @@ void CMissile::activate_physic_shell()
     kinematics->CalculateBones_Invalidate();
     kinematics->CalculateBones(TRUE);
 }
-void CMissile::net_Relcase(IGameObject* O)
+
+void CMissile::ThrowerGone(IGameObject* thrower)
 {
-    inherited::net_Relcase(O);
-    if (PPhysicsShell() && PPhysicsShell()->isActive())
-    {
-        if (O == smart_cast<IGameObject*>((CPhysicsShellHolder*)PPhysicsShell()->get_CallbackData()))
-        {
-            PPhysicsShell()->remove_ObjectContactCallback(ExitContactCallback);
-            PPhysicsShell()->set_CallbackData(nullptr);
-        }
-    }
+    CPhysicsShell* shell = PPhysicsShell();
+    if (!shell || !shell->isActive() || shell->get_CallbackData() != smart_cast<CPhysicsShellHolder*>(thrower))
+        return;
+    shell->remove_ObjectContactCallback(ExitContactCallback);
+    shell->set_CallbackData(nullptr);
 }
+
 void CMissile::create_physic_shell()
 {
     CInventoryItemObject::CreatePhysicsShell();

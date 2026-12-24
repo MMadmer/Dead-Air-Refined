@@ -49,6 +49,7 @@ void CZoneEffector::Activate()
     m_pp_effector->SetFactorFunc(MakeDelegate<&CZoneEffector::GetFactor>(this));
     m_pp_effector->Load(m_pp_fname.c_str());
     m_pActor->Cameras().AddPPEffector(m_pp_effector);
+    m_actor_gone.set(m_pActor, MakeDelegate<&CZoneEffector::ActorGone>(this));
 }
 
 void CZoneEffector::Stop()
@@ -59,6 +60,7 @@ void CZoneEffector::Stop()
     m_pActor->Cameras().RemovePPEffector(m_effector_type);
     m_pp_effector = nullptr;
     m_pActor = nullptr;
+    m_actor_gone.clear();
 };
 
 void CZoneEffector::Update(float dist, float r, ALife::EHitType hit_type)
