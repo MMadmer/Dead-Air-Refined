@@ -13,7 +13,6 @@
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_netmark.h"
-#include "ModHttp.h"
 
 #include <shellapi.h>
 #include "xrEngine/xr_input.h"
@@ -1355,7 +1354,7 @@ static void mods_open_link(XMS::LinkKind kind, const xr_string& url)
 {
     if (!XMS::ValidLink(kind, url.c_str()))
         return;
-    ShellExecuteW(nullptr, L"open", ModHttp::Widen(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 // What the player is told before a module whose code works with the network comes onto the disk.

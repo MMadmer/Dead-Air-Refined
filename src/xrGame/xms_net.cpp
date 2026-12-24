@@ -5,13 +5,12 @@
 
 #include "xms_net.h"
 
-#include "ui/ModHttp.h"
-#include "xrCore/ProductVersion.h"
+#include "ui/GameClient.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_netmark.h"
 #include "xrScriptEngine/script_engine.hpp"
 
-#include <atomic>
+#include <chrono>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -24,6 +23,7 @@ constexpr size_t kMaxBody = 256 * 1024;       // what a script sends
 constexpr size_t kMaxAnswer = 4 * 1024 * 1024; // what it gets back
 constexpr size_t kMaxHeaders = 16;
 constexpr size_t kMaxHeaderValue = 1024;
+constexpr size_t kMaxAnswerHeaders = 64;
 constexpr u32 kMaxFlying = 4;   // requests on the wire at once
 constexpr u32 kMaxWaiting = 32; // and queued behind them
 constexpr u32 kDefaultSeconds = 20;
@@ -32,18 +32,12 @@ constexpr u32 kMaxSeconds = 60;
 struct Job
 {
     u32 id{};
-    std::wstring url;
-    std::wstring method;
-    std::wstring headers;
-    xr_string body;
-    u32 timeoutMs{};
-    std::atomic_bool cancelled{false};
+    Net::Request request;
+    std::chrono::milliseconds patience{};
+    std::stop_source cancel;
 
-    bool ok{};
-    u32 status{};
-    xr_string answer;
-    xr_string error;
-    xr_vector<std::pair<xr_string, xr_string>> answerHeaders;
+    Net::Answer answer;
+    pcstr error{};
 };
 
 struct Service
@@ -62,141 +56,37 @@ Service& service()
     return *instance;
 }
 
-struct Handle
-{
-    HINTERNET h{};
-    ~Handle()
-    {
-        if (h)
-            WinHttpCloseHandle(h);
-    }
-};
+bool public_server(const Net::Url& url, xr_string& why);
 
-xr_string narrow(const wchar_t* text, size_t length)
+pcstr reason_of(Net::Failure failure)
 {
-    const int size = WideCharToMultiByte(CP_UTF8, 0, text, int(length), nullptr, 0, nullptr, nullptr);
-    xr_string out(size_t(std::max(size, 0)), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, text, int(length), out.data(), size, nullptr, nullptr);
-    return out;
-}
-
-// "Name: value" lines of the answer, names in lower case.
-void read_headers(HINTERNET request, xr_vector<std::pair<xr_string, xr_string>>& out)
-{
-    DWORD bytes = 0;
-    WinHttpQueryHeaders(request, WINHTTP_QUERY_RAW_HEADERS_CRLF, WINHTTP_HEADER_NAME_BY_INDEX, nullptr, &bytes,
-        WINHTTP_NO_HEADER_INDEX);
-    if (!bytes || bytes > 64 * 1024)
-        return;
-    std::wstring raw(bytes / sizeof(wchar_t), L'\0');
-    if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_RAW_HEADERS_CRLF, WINHTTP_HEADER_NAME_BY_INDEX, raw.data(), &bytes,
-            WINHTTP_NO_HEADER_INDEX))
-        return;
-    const xr_string text = narrow(raw.data(), bytes / sizeof(wchar_t));
-    size_t start = text.find("\r\n"); // past the status line
-    while (start != xr_string::npos && out.size() < 64)
+    switch (failure)
     {
-        start += 2;
-        const size_t end = text.find("\r\n", start);
-        const std::string_view line(text.data() + start, (end == xr_string::npos ? text.size() : end) - start);
-        const size_t colon = line.find(':');
-        if (colon != std::string_view::npos && colon)
-        {
-            xr_string name(line.substr(0, colon));
-            for (char& c : name)
-                c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-            size_t value = colon + 1;
-            while (value < line.size() && line[value] == ' ')
-                ++value;
-            out.emplace_back(std::move(name), xr_string(line.substr(value)));
-        }
-        start = end;
+    case Net::Failure::None: return nullptr;
+    case Net::Failure::Unavailable:
+    case Net::Failure::Address: return "the address cannot be asked";
+    case Net::Failure::Connect: return "could not connect";
+    case Net::Failure::Request: return "the request failed";
+    case Net::Failure::Transfer: return "the answer was interrupted";
+    case Net::Failure::TooLarge: return "the answer is larger than 4 MB";
+    case Net::Failure::Cancelled: return "cancelled";
     }
+    return "the request failed";
 }
 
 void run(Job& job)
 {
-    const std::wstring agent = L"Dead Air Refined/" + std::wstring(DeadAirRefined::VersionWide) + L" (module script)";
-    Handle session{WinHttpOpen(agent.c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
-        WINHTTP_NO_PROXY_BYPASS, 0)};
-    URL_COMPONENTS parts{};
-    parts.dwStructSize = sizeof(parts);
-    parts.dwHostNameLength = static_cast<DWORD>(-1);
-    parts.dwUrlPathLength = static_cast<DWORD>(-1);
-    parts.dwExtraInfoLength = static_cast<DWORD>(-1);
-    // plain http is the catalog's QA alone (-qa_catalog): its mock on this computer, like its mirrors
-    const bool cracked = session.h && WinHttpCrackUrl(job.url.c_str(), static_cast<DWORD>(job.url.size()), 0, &parts);
-    const bool secure = cracked && parts.nScheme == INTERNET_SCHEME_HTTPS;
-    if (!cracked || (!secure && !XMS::Catalog::QaMode()))
-    {
-        job.error = "the address cannot be asked";
-        return;
-    }
-    WinHttpSetTimeouts(session.h, 5000, 10000, int(job.timeoutMs), int(job.timeoutMs));
-    const std::wstring host(parts.lpszHostName, parts.dwHostNameLength);
-    std::wstring path(parts.lpszUrlPath, parts.dwUrlPathLength);
-    if (parts.dwExtraInfoLength)
-        path.append(parts.lpszExtraInfo, parts.dwExtraInfoLength);
-    if (path.empty())
-        path = L"/";
-
-    Handle connection{WinHttpConnect(session.h, host.c_str(), parts.nPort, 0)};
-    Handle request{connection.h ? WinHttpOpenRequest(connection.h, job.method.c_str(), path.c_str(), nullptr,
-                                      WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, secure ? WINHTTP_FLAG_SECURE : 0) :
-                                  nullptr};
-    if (!request.h)
-    {
-        job.error = "could not connect";
-        return;
-    }
+    using namespace std::chrono_literals;
     // The player's Windows sign-in never answers a server; a redirect is the script's to follow,
     // through the same rule as any address; nothing is remembered between requests.
-    DWORD logon = WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH;
-    WinHttpSetOption(request.h, WINHTTP_OPTION_AUTOLOGON_POLICY, &logon, sizeof(logon));
-    DWORD off = WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
-    WinHttpSetOption(request.h, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof(off));
-    if (!job.headers.empty())
-        WinHttpAddRequestHeaders(request.h, job.headers.c_str(), static_cast<DWORD>(job.headers.size()),
-            WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
-
-    LPVOID data = job.body.empty() ? WINHTTP_NO_REQUEST_DATA : job.body.data();
-    const DWORD size = static_cast<DWORD>(job.body.size());
-    DWORD status = 0;
-    DWORD statusSize = sizeof(status);
-    if (job.cancelled.load(std::memory_order_acquire) ||
-        !WinHttpSendRequest(request.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, data, size, size, 0) ||
-        !WinHttpReceiveResponse(request.h, nullptr) ||
-        !WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-            WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX))
-    {
-        job.error = "the request failed";
-        return;
-    }
-    job.status = status;
-    read_headers(request.h, job.answerHeaders);
-    xr_vector<char> buffer(64 * 1024);
-    while (!job.cancelled.load(std::memory_order_acquire))
-    {
-        DWORD received = 0;
-        if (!WinHttpReadData(request.h, buffer.data(), static_cast<DWORD>(buffer.size()), &received))
+    Net::Client client({{.agent = GameAgent() + " (module script)", .timeouts = {5s, 10s, job.patience, job.patience},
+                            .redirects = false, .credentials = false},
+        [](const Net::Url& url)
         {
-            job.error = "the answer was interrupted";
-            return;
-        }
-        if (!received)
-        {
-            job.ok = status >= 200 && status < 300;
-            return;
-        }
-        if (job.answer.size() + received > kMaxAnswer)
-        {
-            job.answer.clear();
-            job.error = "the answer is larger than 4 MB";
-            return;
-        }
-        job.answer.append(buffer.data(), received);
-    }
-    job.error = "cancelled";
+            xr_string why;
+            return public_server(url, why);
+        }});
+    job.error = reason_of(Net::Exchange(client, std::move(job.request), kMaxAnswer, job.answer, job.cancel.get_token()));
 }
 
 void start_next_locked(Service& s);
@@ -204,7 +94,14 @@ void start_next_locked(Service& s);
 void fly(std::shared_ptr<Job> job)
 {
     std::thread([job] {
-        run(*job);
+        try
+        {
+            run(*job);
+        }
+        catch (const std::exception&)
+        {
+            job->error = "the request failed";
+        }
         Service& s = service();
         std::lock_guard guard(s.lock);
         std::erase(s.flying, job);
@@ -236,8 +133,45 @@ bool iequal(std::string_view a, std::string_view b)
     });
 }
 
+// The rule of every address a script asks, for the address as the client reads it. A public server by its name: not this
+// computer, not a device of the home network by its number, not a name only the local network knows.
+bool public_server(const Net::Url& url, xr_string& why)
+{
+    // the catalog's QA asks its own mock on this computer
+    if (!url.Secure() && XMS::Catalog::QaMode() && url.Loopback() && !url.user)
+        return true;
+    if (!url.Secure())
+    {
+        why = "the address is https:// and at most 2048 characters";
+        return false;
+    }
+    if (url.user)
+    {
+        why = "an address carries no user name";
+        return false;
+    }
+    if (url.port != 443 && url.port < 1024)
+    {
+        why = "the port is 443 or from 1024 to 65535";
+        return false;
+    }
+    const std::string_view host = url.host;
+    const size_t dot = host.rfind('.');
+    const std::string_view last = dot == std::string_view::npos ? std::string_view() : host.substr(dot + 1);
+    const bool named = dot != std::string_view::npos && dot && !last.empty() && host.front() != '-' &&
+        host.find("..") == std::string_view::npos && std::ranges::all_of(host, [](char c) { return token_char(c) || c == '.'; }) &&
+        std::ranges::all_of(last, [](char c) { return c >= 'a' && c <= 'z'; });
+    const auto local = {"local", "localhost", "internal", "lan", "home", "arpa", "test", "invalid"};
+    if (!named || std::ranges::find(local, last) != local.end())
+    {
+        why = "the host is a public server's name";
+        return false;
+    }
+    return true;
+}
+
 // The lines a script gives are its own headers and nothing of the connection's.
-bool own_headers(std::string_view text, xr_string& why)
+bool own_headers(std::string_view text, Net::Headers& headers, xr_string& why)
 {
     size_t count = 0;
     while (!text.empty())
@@ -277,6 +211,7 @@ bool own_headers(std::string_view text, xr_string& why)
             why = "at most 16 headers";
             return false;
         }
+        headers.push_back({std::string(name), std::string(value)});
     }
     return true;
 }
@@ -318,18 +253,17 @@ int native_request(lua_State* L)
                 known = known || verb == method;
             if (!known)
                 return no("the method is GET, POST, PUT, PATCH, DELETE or HEAD");
-            if (!own_headers(headers, reason))
-                return no(reason);
             if (body.size() > kMaxBody)
                 return no("the body is larger than 256 KB");
 
             auto job = std::make_shared<Job>();
-            job->url = ModHttp::Widen(url);
-            job->method = ModHttp::Widen(method);
-            job->headers = ModHttp::Widen(headers);
-            job->body.assign(body.data(), body.size());
+            if (!own_headers(headers, job->request.headers, reason))
+                return no(reason);
+            job->request.url = url;
+            job->request.method = method;
+            job->request.body = body;
             const double seconds = asked > 0 ? std::min(asked, double(kMaxSeconds)) : double(kDefaultSeconds);
-            job->timeoutMs = u32(std::max(seconds, 1.0) * 1000.0);
+            job->patience = std::chrono::milliseconds(u32(std::max(seconds, 1.0) * 1000.0));
 
             Service& s = service();
             std::lock_guard guard(s.lock);
@@ -356,12 +290,10 @@ int native_cancel(lua_State* L)
     Service& s = service();
     std::lock_guard guard(s.lock);
     std::erase_if(s.waiting, [id](const std::shared_ptr<Job>& job) { return job->id == id; });
-    for (const std::shared_ptr<Job>& job : s.flying)
-        if (job->id == id)
-            job->cancelled.store(true, std::memory_order_release);
-    for (const std::shared_ptr<Job>& job : s.done)
-        if (job->id == id)
-            job->cancelled.store(true, std::memory_order_release);
+    for (const auto* list : {&s.flying, &s.done})
+        for (const std::shared_ptr<Job>& job : *list)
+            if (job->id == id)
+                job->cancel.request_stop();
     return 0;
 }
 
@@ -382,56 +314,13 @@ int native_allowed(lua_State* L)
 bool XmsNet::PublicAddress(pcstr url, xr_string& why)
 {
     const std::string_view text(url ? url : "");
-    // the catalog's QA asks its own mock on this computer
-    if (XMS::Catalog::QaMode() && text.starts_with("http://127.0.0.1:") && text.size() <= kMaxAddress &&
-        XMS::Protect::WebAddress(url))
-        return true;
-    if (!text.starts_with("https://") || text.size() > kMaxAddress || !XMS::Protect::WebAddress(url))
+    Net::Url address;
+    if (text.size() > kMaxAddress || !XMS::Protect::WebAddress(url) || !Net::ParseUrl(text, address))
     {
         why = "the address is https:// and at most 2048 characters";
         return false;
     }
-    std::string_view authority = text.substr(8);
-    authority = authority.substr(0, authority.find_first_of("/?#"));
-    if (authority.find('@') != std::string_view::npos)
-    {
-        why = "an address carries no user name";
-        return false;
-    }
-    std::string_view host = authority;
-    if (const size_t colon = authority.find(':'); colon != std::string_view::npos)
-    {
-        host = authority.substr(0, colon);
-        const std::string_view port = authority.substr(colon + 1);
-        u32 number = 0;
-        for (const char c : port)
-            number = c >= '0' && c <= '9' && number < 100000 ? number * 10 + u32(c - '0') : 100000;
-        if (port.empty() || (number != 443 && (number < 1024 || number > 65535)))
-        {
-            why = "the port is 443 or from 1024 to 65535";
-            return false;
-        }
-    }
-    // A public server by its name: not this computer, not a device of the home network by its
-    // number, not a name only the local network knows.
-    const size_t dot = host.rfind('.');
-    const std::string_view last = dot == std::string_view::npos ? std::string_view() : host.substr(dot + 1);
-    const bool named = !host.empty() && dot != std::string_view::npos && dot && !last.empty() && host.front() != '.' &&
-        host.front() != '-' && host.find("..") == std::string_view::npos &&
-        std::all_of(host.begin(), host.end(), [](char c) { return token_char(c) || c == '.'; }) &&
-        std::all_of(last.begin(), last.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); });
-    if (!named)
-    {
-        why = "the host is a public server's name";
-        return false;
-    }
-    for (const std::string_view local : {"local", "localhost", "internal", "lan", "home", "arpa", "test", "invalid"})
-        if (iequal(last, local))
-        {
-            why = "the host is a public server's name";
-            return false;
-        }
-    return true;
+    return public_server(address, why);
 }
 
 void XmsNet::Register(lua_State* L)
@@ -456,7 +345,7 @@ void XmsNet::Pump()
         return;
     for (const std::shared_ptr<Job>& job : done)
     {
-        if (job->cancelled.load(std::memory_order_acquire))
+        if (job->cancel.stop_requested())
             continue;
         const int top = lua_gettop(L);
         lua_getglobal(L, "xms");
@@ -466,18 +355,22 @@ void XmsNet::Pump()
             if (lua_isfunction(L, -1))
             {
                 lua_pushnumber(L, job->id);
-                lua_pushboolean(L, job->ok);
-                lua_pushnumber(L, job->status);
-                lua_pushlstring(L, job->answer.data(), job->answer.size());
-                if (job->error.empty())
-                    lua_pushnil(L);
-                else
-                    lua_pushstring(L, job->error.c_str());
+                const Net::Answer& answer = job->answer;
+                lua_pushboolean(L, !job->error && answer.status >= 200 && answer.status < 300);
+                lua_pushnumber(L, answer.status);
+                lua_pushlstring(L, answer.body.data(), answer.body.size());
+                lua_pushstring(L, job->error);
                 lua_newtable(L);
-                for (const auto& [name, value] : job->answerHeaders)
+                size_t told = 0;
+                for (const auto& [name, value] : answer.headers)
                 {
+                    if (++told > kMaxAnswerHeaders)
+                        break;
+                    std::string key = name;
+                    for (char& c : key)
+                        c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
                     lua_pushlstring(L, value.data(), value.size());
-                    lua_setfield(L, -2, name.c_str());
+                    lua_setfield(L, -2, key.c_str());
                 }
                 if (lua_pcall(L, 6, 0, 0) != 0)
                     Msg("! XMS: a script failed on the answer to its request: %s", lua_tostring(L, -1));

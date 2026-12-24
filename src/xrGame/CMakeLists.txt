@@ -2180,6 +2180,7 @@ target_sources(xrGame PRIVATE
     ui/UIXmsScreenLayers.h
     ui/ContentService.cpp
     ui/ContentService.h
+    ui/GameClient.h
     ui/UIBugReportWnd.cpp
     ui/UIBugReportWnd.h
     ui/UIDebugMenuWnd.cpp
@@ -2194,8 +2195,6 @@ target_sources(xrGame PRIVATE
     ui/ModOptOut.h
     ui/ModCatalog.cpp
     ui/ModCatalog.h
-    ui/ModHttp.cpp
-    ui/ModHttp.h
     ui/ModSearch.cpp
     ui/ModSearch.h
     ui/ModRelease.cpp
@@ -2229,6 +2228,7 @@ target_link_libraries(xrGame
     xrCore
     xrEngine
     xrMaterialSystem
+    xrNet
     xrImGui
     xrAICore
     xrUICore
@@ -2241,7 +2241,6 @@ target_link_libraries(xrGame
     d2d1
     dwrite
     windowscodecs
-    bcrypt
 )
 
 target_precompile_headers(xrGame

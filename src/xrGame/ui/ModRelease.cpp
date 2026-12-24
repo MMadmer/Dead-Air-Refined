@@ -6,8 +6,6 @@
 
 #include "xrCore/XMS/xms_core.h"
 
-#include "xrContentSync/ContentHash.h"
-
 #include <array>
 #include <charconv>
 #include <cstring>

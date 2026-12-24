@@ -38,7 +38,7 @@ lines, with a list of old violations that may only shrink.
 | Layer | Modules | Holds |
 |---|---|---|
 | base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log) | jobs, arenas, handles, clocks, random streams |
-| platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync` | the virtual file system, asynchronous reads, atomic writes |
+| platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone) | the virtual file system, asynchronous reads, atomic writes, the network |
 | services | `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel` | each knows its data, none knows the game |
 | scene | `xrCDB` (static collision, the spatial index, sectors), `src/Common/world` (the contracts of section 5) | where things are |
 | simulation | `xrPhysics`, `xrAnimation` (in `xrCore/Animation` until it is moved), `xrNav` / `xrAICore`, `xrParticles` | how things move |
@@ -176,7 +176,8 @@ swapchain, or of a service that has no other form (Media Foundation, the install
   `__forceinline` or `_alloca` outside the platform layer and `src/Common/Compiler.inl`, whose names stand for them.
   Code is standard C++23 that Clang compiles too.
 - **Libraries** are ones that exist on both systems: SDL3, Vulkan, OpenAL Soft, Jolt, LuaJIT, mimalloc, zstd, Ogg/Vorbis.
-  A Windows-only one stands behind an interface with the reason written beside it.
+  A Windows-only one stands behind an interface with the reason written beside it. The network is asked through `xrNet`
+  alone: WinHTTP and CNG on Windows, libcurl and OpenSSL elsewhere, behind `Transport.h` and `Crypto.h`.
 - **Shaders** are HLSL compiled by DXC to SPIR-V, which is the same on both; nothing in them or in their build depends on
   a slash, a case or a drive.
 - **What crosses to the disk** - saves, caches, archives - is little-endian with fixed sizes and no `wchar_t`.

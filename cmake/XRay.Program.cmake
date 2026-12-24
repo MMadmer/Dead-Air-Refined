@@ -14,4 +14,5 @@ set(XRAY_PROGRAM_MODULES
     xrRender
     xrGame
     xrContentSync
+    xrNet
 )

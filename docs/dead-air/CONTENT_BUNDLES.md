@@ -43,7 +43,8 @@ Code, one implementation per job:
 
 | Component | Role |
 | --- | --- |
-| `src/xrContentSync/*` | The shared core: manifest parser, hashing, state files, resolver, downloader, commit, chunk maps, packs. A static library with no xrCore dependency, compiled into xrCore, into xrGame, and straight into `DeadAirUpdater.exe` by the packaging script. |
+| `src/xrContentSync/*` | The shared core: manifest parser, state files, resolver, downloader, commit, chunk maps, packs. A static library with no xrCore dependency, compiled into xrCore, into xrGame, and straight into `DeadAirUpdater.exe` by the packaging script. |
+| `src/xrNet/*` | What the core asks the network and the system for: requests, ranges, hashes. Compiled into the same places. |
 | `src/xrCore/Content/ContentPin.{h,cpp}` | The mount gate. Lives in xrCore because it runs inside `CLocatorAPI::_initialize`, before the game DLL exists. |
 | `src/xrGame/ui/ContentService.{h,cpp}` | Verification, repair, the play gate's answer, the console commands. |
 | `src/xrGame/ui/UIContentWnd.{h,cpp}` | The download dialog. |

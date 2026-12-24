@@ -4,27 +4,32 @@
 #include "StdAfx.h"
 #include "RemoteConfig.h"
 
-#if __has_include("RemoteConfigSecrets.local.h")
-#include "RemoteConfigSecrets.local.h"
-#include "xrCore/ProductVersion.h"
+#include "GameClient.h"
 
-#include <bcrypt.h>
-#include <winhttp.h>
+#include "xrNet/Crypto.h"
 
 #include <array>
-#include <atomic>
 #include <mutex>
+#include <span>
 #include <thread>
 
-#pragma comment(lib, "winhttp.lib")
+#if __has_include("RemoteConfigSecrets.local.h")
+#include "RemoteConfigSecrets.local.h"
+constexpr bool HasKey = true;
+#else
+constexpr bool HasKey = false;
+namespace RemoteConfigSecrets
+{
+inline void Key(u8 (&)[32]) {}
+}
+#endif
 
 namespace
 {
 using RemoteConfig::Document;
 
 constexpr std::array<pcstr, size_t(Document::Count)> names = { "menu", "services", "official" };
-constexpr wchar_t Host[] = L"raw.githubusercontent.com";
-constexpr wchar_t BasePath[] = L"/MMadmer/Dead-Air-Refined/remote/";
+constexpr char Base[] = "https://raw.githubusercontent.com/MMadmer/Dead-Air-Refined/remote/";
 constexpr size_t Limit = 1024 * 1024;
 
 // "DARC", the format, the document, two zero bytes - the authenticated data -, then the nonce, the tag
@@ -36,47 +41,18 @@ constexpr u8 Format = 1;
 
 struct Slot
 {
-    xr_string file; // as on GitHub and on the disk
-    xr_string text;
+    std::string file; // as on GitHub and on the disk
+    std::string text;
     u32 revision{};
     string_path cache{}; // resolved on the main thread: the file system's paths are not the worker's to read
 };
 
 struct State
 {
-    ~State() { stop_and_join(); }
-
-    void stop_and_join()
-    {
-        stop.store(true, std::memory_order_release);
-        close_net();
-        if (worker.joinable())
-            worker.join();
-    }
-
-    // Closing a handle is WinHTTP's way to cancel the call blocked on it: the game does not wait for GitHub
-    // when it closes.
-    void close_net()
-    {
-        std::lock_guard guard(net_lock);
-        for (HINTERNET* handle : { &request, &connection, &session })
-        {
-            if (*handle)
-                WinHttpCloseHandle(*handle);
-            *handle = nullptr;
-        }
-    }
-
     std::mutex lock;
     std::array<Slot, size_t(Document::Count)> slots;
-    std::atomic_bool stop{};
-    std::thread worker;
     bool started{};
-
-    std::mutex net_lock;
-    HINTERNET session{};
-    HINTERNET connection{};
-    HINTERNET request{};
+    std::jthread worker;
 };
 
 State& state()
@@ -85,52 +61,22 @@ State& state()
     return instance;
 }
 
-bool decrypt(std::string_view file, Document document, xr_string& text)
+bool decrypt(std::string_view file, Document document, std::string& text)
 {
-    if (file.size() < HeaderSize + NonceSize + TagSize || memcmp(file.data(), "DARC", 4) || u8(file[4]) != Format ||
-        u8(file[5]) != u8(document))
+    constexpr size_t Body = HeaderSize + NonceSize + TagSize;
+    if (file.size() < Body || !file.starts_with("DARC") || u8(file[4]) != Format || u8(file[5]) != u8(document))
         return false;
 
+    const std::span bytes(reinterpret_cast<const u8*>(file.data()), file.size());
     u8 key[32];
     RemoteConfigSecrets::Key(key);
-
-    BCRYPT_ALG_HANDLE algorithm{};
-    BCRYPT_KEY_HANDLE handle{};
-    bool ok = BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_AES_ALGORITHM, nullptr, 0)) &&
-        BCRYPT_SUCCESS(BCryptSetProperty(algorithm, BCRYPT_CHAINING_MODE, (PUCHAR)BCRYPT_CHAIN_MODE_GCM,
-            sizeof(BCRYPT_CHAIN_MODE_GCM), 0)) &&
-        BCRYPT_SUCCESS(BCryptGenerateSymmetricKey(algorithm, &handle, nullptr, 0, key, sizeof(key), 0));
+    const bool opened = Net::OpenAes256Gcm(key, bytes.subspan<HeaderSize, NonceSize>(),
+        bytes.subspan<HeaderSize + NonceSize, TagSize>(), bytes.first<HeaderSize>(), bytes.subspan(Body), text);
     SecureZeroMemory(key, sizeof(key));
-
-    if (ok)
-    {
-        const auto bytes = reinterpret_cast<PUCHAR>(const_cast<char*>(file.data()));
-        BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO info;
-        BCRYPT_INIT_AUTH_MODE_INFO(info);
-        info.pbAuthData = bytes;
-        info.cbAuthData = HeaderSize;
-        info.pbNonce = bytes + HeaderSize;
-        info.cbNonce = NonceSize;
-        info.pbTag = bytes + HeaderSize + NonceSize;
-        info.cbTag = TagSize;
-
-        constexpr size_t body = HeaderSize + NonceSize + TagSize;
-        text.resize(file.size() - body);
-        ULONG written = 0;
-        ok = BCRYPT_SUCCESS(BCryptDecrypt(handle, bytes + body, ULONG(file.size() - body), &info, nullptr, 0,
-                 reinterpret_cast<PUCHAR>(text.data()), ULONG(text.size()), &written, 0)) &&
-            written == text.size();
-    }
-    if (handle)
-        BCryptDestroyKey(handle);
-    if (algorithm)
-        BCryptCloseAlgorithmProvider(algorithm, 0);
-    if (!ok)
-        text.clear();
-    return ok;
+    return opened;
 }
 
-bool read_cache(pcstr path, xr_string& file)
+bool read_cache(pcstr path, std::string& file)
 {
     const HANDLE handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (handle == INVALID_HANDLE_VALUE)
@@ -148,7 +94,7 @@ bool read_cache(pcstr path, xr_string& file)
 }
 
 // through a file of its own and a rename: a crash on the way leaves the old copy whole
-bool write_cache(pcstr path, const xr_string& file)
+bool write_cache(pcstr path, const std::string& file)
 {
     string_path part;
     xr_sprintf(part, "%s.part", path);
@@ -161,7 +107,7 @@ bool write_cache(pcstr path, const xr_string& file)
     return ok && MoveFileExA(part, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 }
 
-void take(Document document, xr_string file, xr_string text)
+void take(Document document, std::string file, std::string text)
 {
     State& s = state();
     std::lock_guard guard(s.lock);
@@ -171,109 +117,25 @@ void take(Document document, xr_string file, xr_string text)
     ++slot.revision;
 }
 
-enum class Fetch
+void fetch_all(const std::stop_token& stop)
 {
-    Ok,
-    NotFound,
-    Failed
-};
-
-// One file of the branch, whole; the handles lie in State while the calls block, for Stop to close.
-Fetch fetch(State& s, pcstr name, xr_string& body, xr_string& error)
-{
-    std::wstring path = BasePath;
-    for (pcstr c = name; *c; ++c)
-        path += wchar_t(*c);
-    path += L".dar";
-
-    HINTERNET request{};
-    {
-        std::lock_guard guard(s.net_lock);
-        if (s.stop.load(std::memory_order_acquire))
-            return Fetch::Failed;
-        if (!s.session)
-        {
-            const std::wstring agent = L"Dead Air Refined/" + std::wstring(DeadAirRefined::VersionWide);
-            s.session = WinHttpOpen(agent.c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
-                WINHTTP_NO_PROXY_BYPASS, 0);
-            // two small files: short waits
-            if (s.session)
-                WinHttpSetTimeouts(s.session, 3000, 3000, 5000, 5000);
-        }
-        if (s.session && !s.connection)
-            s.connection = WinHttpConnect(s.session, Host, INTERNET_DEFAULT_HTTPS_PORT, 0);
-        if (s.connection)
-            s.request = WinHttpOpenRequest(s.connection, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
-                WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
-        request = s.request;
-    }
-    const auto done = [&s](Fetch result)
-    {
-        std::lock_guard guard(s.net_lock);
-        if (s.request)
-            WinHttpCloseHandle(s.request);
-        s.request = nullptr;
-        return result;
-    };
-    if (!request)
-    {
-        error = "no connection";
-        return done(Fetch::Failed);
-    }
-
-    DWORD status = 0, size = sizeof(status);
-    if (!WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
-        !WinHttpReceiveResponse(request, nullptr) ||
-        !WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
-            &status, &size, WINHTTP_NO_HEADER_INDEX))
-    {
-        error = "network error " + xr_string(std::to_string(GetLastError()).c_str());
-        return done(Fetch::Failed);
-    }
-    if (status == HTTP_STATUS_NOT_FOUND)
-        return done(Fetch::NotFound);
-    if (status != HTTP_STATUS_OK)
-    {
-        error = "HTTP " + xr_string(std::to_string(status).c_str());
-        return done(Fetch::Failed);
-    }
-
-    char buffer[16 * 1024];
-    for (;;)
-    {
-        DWORD received = 0;
-        if (!WinHttpReadData(request, buffer, sizeof(buffer), &received))
-        {
-            error = "the download was interrupted";
-            return done(Fetch::Failed);
-        }
-        if (!received)
-            return done(Fetch::Ok);
-        body.append(buffer, received);
-        if (body.size() > Limit)
-        {
-            error = "the file is larger than allowed";
-            return done(Fetch::Failed);
-        }
-    }
-}
-
-void fetch_all()
-{
+    using namespace std::chrono_literals;
     State& s = state();
-    for (size_t i = 0; i < names.size() && !s.stop.load(std::memory_order_acquire); ++i)
+    // small files: short waits
+    Net::Client client = GameClient({3s, 3s, 5s, 5s});
+    for (size_t i = 0; i < names.size() && !stop.stop_requested(); ++i)
     {
         const Document document = Document(i);
         const pcstr name = names[i];
         string_path cache;
-        xr_string file, error;
+        std::string file, error;
         {
             std::lock_guard guard(s.lock);
             xr_strcpy(cache, s.slots[i].cache);
         }
-        switch (fetch(s, name, file, error))
+        switch (Net::FetchText(client, {.url = std::string(Base) + name + ".dar"}, Limit, file, error, stop))
         {
-        case Fetch::Ok:
+        case Net::Fetch::Ok:
         {
             {
                 std::lock_guard guard(s.lock);
@@ -283,7 +145,7 @@ void fetch_all()
                     continue;
                 }
             }
-            xr_string text;
+            std::string text;
             if (!decrypt(file, document, text))
             {
                 Msg("! [remote] %s: GitHub's copy does not open, the kept one serves", name);
@@ -295,7 +157,7 @@ void fetch_all()
             take(document, std::move(file), std::move(text));
             break;
         }
-        case Fetch::NotFound:
+        case Net::Fetch::NotFound:
             // The panel goes when the repository no longer offers it; an address stays as the last one known.
             if (document == Document::Menu)
             {
@@ -304,20 +166,19 @@ void fetch_all()
                 Msg("* [remote] %s: no longer offered", name);
             }
             break;
-        case Fetch::Failed:
-            if (!s.stop.load(std::memory_order_acquire))
+        case Net::Fetch::Failed:
+            if (!stop.stop_requested())
                 Msg("~ [remote] %s: GitHub out of reach (%s), the kept copy serves", name, error.c_str());
             break;
         }
     }
-    s.close_net();
 }
 } // namespace
 
 void RemoteConfig::Start()
 {
     State& s = state();
-    if (s.started)
+    if (!HasKey || s.started)
         return;
     s.started = true;
 
@@ -329,7 +190,7 @@ void RemoteConfig::Start()
         FS.update_path(slot.cache, "$app_data_root$", name);
         VerifyPath(slot.cache);
 
-        xr_string file, text;
+        std::string file, text;
         if (!read_cache(slot.cache, file))
             continue;
         if (decrypt(file, Document(i), text))
@@ -343,12 +204,12 @@ void RemoteConfig::Start()
             DeleteFileA(slot.cache);
         }
     }
-    // Anything that escaped a plain std::thread would end the process: the kept copies keep serving instead.
-    s.worker = std::thread([]
+    // Anything that escaped the thread would end the process: the kept copies keep serving instead.
+    s.worker = std::jthread([](const std::stop_token& stop)
     {
         try
         {
-            fetch_all();
+            fetch_all(stop);
         }
         catch (...)
         {
@@ -356,7 +217,7 @@ void RemoteConfig::Start()
     });
 }
 
-void RemoteConfig::Stop() { state().stop_and_join(); }
+void RemoteConfig::Stop() { state().worker = {}; }
 
 u32 RemoteConfig::Revision(Document document)
 {
@@ -372,7 +233,7 @@ xr_string RemoteConfig::Text(Document document, u32* revision)
     const Slot& slot = s.slots[size_t(document)];
     if (revision)
         *revision = slot.revision;
-    return slot.text;
+    return xr_string(slot.text);
 }
 
 xr_string RemoteConfig::Service(pcstr key)
@@ -407,15 +268,3 @@ xr_string RemoteConfig::Service(pcstr key)
     }
     return {};
 }
-#else
-void RemoteConfig::Start() {}
-void RemoteConfig::Stop() {}
-u32 RemoteConfig::Revision(Document) { return 0; }
-xr_string RemoteConfig::Text(Document, u32* revision)
-{
-    if (revision)
-        *revision = 0;
-    return {};
-}
-xr_string RemoteConfig::Service(pcstr) { return {}; }
-#endif

@@ -4,19 +4,22 @@
 #include "StdAfx.h"
 #include "ModCatalog.h"
 
-#include "ModHttp.h"
+#include "GameClient.h"
 #include "ModUpdateService.h"
 
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrEngine/XR_IOConsole.h"
+#include "xrNet/Encoding.h"
+#include "xrNet/Hash.h"
+#include "xrNet/Json.h"
 
-#include <bcrypt.h>
 #include <ncrypt.h>
 #include <shellapi.h>
 #include <wincred.h>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
@@ -159,11 +162,6 @@ xr_string environment(pcstr name)
     return length && length < sizeof(value) ? xr_string(value, length) : xr_string();
 }
 
-bool loopback_http(std::string_view url)
-{
-    return url.starts_with("http://127.0.0.1:") || url.starts_with("http://localhost:");
-}
-
 // ---- files ---------------------------------------------------------------------------------------
 
 std::filesystem::path cache_path(std::string_view name)
@@ -235,100 +233,9 @@ bool valid_thumbnail(std::string_view bytes)
     return bytes.size() == expected;
 }
 
-// ---- a SHA-256 of our own for the proofs of work: the prefix is hashed once, every attempt
-// hashes the nonce on top of it. Everything that verifies uses CNG (XMS::Catalog::Sha256).
+// ---- proofs of work ------------------------------------------------------------------------------
 
-struct Sha
-{
-    u32 h[8]{0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
-    u8 block[64]{};
-    size_t used{};
-    u64 length{};
-
-    static u32 rotr(u32 x, int n) { return (x >> n) | (x << (32 - n)); }
-
-    void compress(const u8* data)
-    {
-        static constexpr u32 k[64] = {0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
-            0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7,
-            0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85,
-            0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
-            0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c,
-            0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
-            0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
-        u32 w[64];
-        for (int i = 0; i != 16; ++i)
-            w[i] = (u32(data[i * 4]) << 24) | (u32(data[i * 4 + 1]) << 16) | (u32(data[i * 4 + 2]) << 8) | u32(data[i * 4 + 3]);
-        for (int i = 16; i != 64; ++i)
-        {
-            const u32 s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
-            const u32 s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
-            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
-        }
-        u32 a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
-        for (int i = 0; i != 64; ++i)
-        {
-            const u32 s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-            const u32 ch = (e & f) ^ (~e & g);
-            const u32 t1 = hh + s1 + ch + k[i] + w[i];
-            const u32 s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-            const u32 maj = (a & b) ^ (a & c) ^ (b & c);
-            const u32 t2 = s0 + maj;
-            hh = g;
-            g = f;
-            f = e;
-            e = d + t1;
-            d = c;
-            c = b;
-            b = a;
-            a = t1 + t2;
-        }
-        h[0] += a, h[1] += b, h[2] += c, h[3] += d, h[4] += e, h[5] += f, h[6] += g, h[7] += hh;
-    }
-
-    void update(const void* data, size_t size)
-    {
-        const u8* bytes = static_cast<const u8*>(data);
-        length += size;
-        while (size)
-        {
-            const size_t take = std::min(size, 64 - used);
-            std::memcpy(block + used, bytes, take);
-            used += take;
-            bytes += take;
-            size -= take;
-            if (used == 64)
-            {
-                compress(block);
-                used = 0;
-            }
-        }
-    }
-
-    void finish(u8 out[32])
-    {
-        const u64 bits = length * 8;
-        const u8 pad = 0x80;
-        update(&pad, 1);
-        const u8 zero = 0;
-        while (used != 56)
-            update(&zero, 1);
-        u8 size[8];
-        for (int i = 0; i != 8; ++i)
-            size[i] = static_cast<u8>(bits >> (56 - i * 8));
-        update(size, 8);
-        for (int i = 0; i != 8; ++i)
-        {
-            out[i * 4] = static_cast<u8>(h[i] >> 24);
-            out[i * 4 + 1] = static_cast<u8>(h[i] >> 16);
-            out[i * 4 + 2] = static_cast<u8>(h[i] >> 8);
-            out[i * 4 + 3] = static_cast<u8>(h[i]);
-        }
-    }
-};
-
-u32 leading_zero_bits(const u8 digest[32])
+u32 leading_zero_bits(const Net::Digest& digest)
 {
     u32 bits = 0;
     for (int i = 0; i != 32; ++i)
@@ -347,225 +254,49 @@ u32 leading_zero_bits(const u8 digest[32])
 
 // The smallest-effort nonce search there is: every thread walks its own residue class, the first
 // hit stops them all. False when stopped from outside.
-bool proof_of_work(std::string_view prefix, u32 bits, u64& nonce, const std::atomic_bool& stop)
+bool proof_of_work(std::string_view prefix, u32 bits, u64& nonce, const std::stop_token& stop)
 {
-    Sha base;
-    base.update(prefix.data(), prefix.size());
+    // hashed once: every attempt adds its nonce to a copy
+    Net::Sha256 base;
+    base.Append(prefix.data(), prefix.size());
     const u32 threads = std::clamp<u32>(std::thread::hardware_concurrency(), 1, 16);
     std::atomic_bool found{};
     std::atomic<u64> result{};
-    xr_vector<std::thread> workers;
+    xr_vector<std::jthread> workers;
     for (u32 t = 0; t != threads; ++t)
     {
         workers.emplace_back([&, t] {
             char digits[24];
-            u8 digest[32];
-            for (u64 candidate = t; !found.load(std::memory_order_relaxed) && !stop.load(std::memory_order_relaxed);
-                 candidate += threads)
+            Net::Digest digest;
+            for (u64 candidate = t; !found.load(std::memory_order_relaxed) && !stop.stop_requested(); candidate += threads)
             {
-                const int length = snprintf(digits, sizeof(digits), "%llu", static_cast<unsigned long long>(candidate));
-                Sha attempt = base;
-                attempt.update(digits, static_cast<size_t>(length));
-                attempt.finish(digest);
+                const auto end = std::to_chars(std::begin(digits), std::end(digits), candidate).ptr;
+                Net::Sha256 attempt = base;
+                attempt.Append(digits, static_cast<size_t>(end - digits));
+                if (!attempt.Finish(digest))
+                    return;
                 if (leading_zero_bits(digest) >= bits && !found.exchange(true))
                     result.store(candidate);
             }
         });
     }
-    for (std::thread& worker : workers)
-        worker.join();
-    if (!found.load())
-        return false;
+    workers.clear();
     nonce = result.load();
-    // the answer is checked the way the catalog will check it
-    const xr_string message = xr_string(prefix) + std::to_string(nonce).c_str();
-    u8 digest[32];
-    return XMS::Catalog::Sha256(message.data(), message.size(), digest) && leading_zero_bits(digest) >= bits;
+    return found.load();
 }
-
-// ---- a small JSON reader for VirusTotal's answers ----------------------------------------------------
-
-struct Json
-{
-    enum class Type : u8
-    {
-        Null,
-        Bool,
-        Number,
-        String,
-        Array,
-        Object
-    } type{Type::Null};
-    bool boolean{};
-    double number{};
-    xr_string text;
-    xr_vector<Json> items;
-    xr_vector<std::pair<xr_string, Json>> members;
-
-    const Json* Get(std::string_view key) const
-    {
-        for (const auto& [name, value] : members)
-            if (name == key)
-                return &value;
-        return nullptr;
-    }
-};
-
-class JsonReader
-{
-public:
-    explicit JsonReader(std::string_view text) : m_text(text) {}
-
-    bool Parse(Json& out)
-    {
-        if (!Value(out, 0))
-            return false;
-        Space();
-        return m_at == m_text.size();
-    }
-
-private:
-    void Space()
-    {
-        while (m_at < m_text.size() && (m_text[m_at] == ' ' || m_text[m_at] == '\t' || m_text[m_at] == '\r' || m_text[m_at] == '\n'))
-            ++m_at;
-    }
-
-    bool Literal(std::string_view word)
-    {
-        if (m_text.substr(m_at, word.size()) != word)
-            return false;
-        m_at += word.size();
-        return true;
-    }
-
-    bool String(xr_string& out)
-    {
-        if (m_at >= m_text.size() || m_text[m_at] != '"')
-            return false;
-        ++m_at;
-        while (m_at < m_text.size())
-        {
-            const char c = m_text[m_at++];
-            if (c == '"')
-                return true;
-            if (c != '\\')
-            {
-                out += c;
-                continue;
-            }
-            if (m_at >= m_text.size())
-                return false;
-            const char escape = m_text[m_at++];
-            switch (escape)
-            {
-            case '"': out += '"'; break;
-            case '\\': out += '\\'; break;
-            case '/': out += '/'; break;
-            case 'b': out += '\b'; break;
-            case 'f': out += '\f'; break;
-            case 'n': out += '\n'; break;
-            case 'r': out += '\r'; break;
-            case 't': out += '\t'; break;
-            case 'u':
-            {
-                if (m_at + 4 > m_text.size())
-                    return false;
-                const u32 code = strtoul(xr_string(m_text.substr(m_at, 4)).c_str(), nullptr, 16);
-                m_at += 4;
-                wchar_t wide[2] = {static_cast<wchar_t>(code), 0};
-                out += utf8_of(std::wstring_view(wide, 1));
-                break;
-            }
-            default: return false;
-            }
-        }
-        return false;
-    }
-
-    bool Value(Json& out, int depth)
-    {
-        if (depth > 64)
-            return false;
-        Space();
-        if (m_at >= m_text.size())
-            return false;
-        const char c = m_text[m_at];
-        if (c == '{')
-        {
-            out.type = Json::Type::Object;
-            ++m_at;
-            Space();
-            if (m_at < m_text.size() && m_text[m_at] == '}')
-                return ++m_at, true;
-            while (true)
-            {
-                Space();
-                auto& [name, value] = out.members.emplace_back();
-                if (!String(name))
-                    return false;
-                Space();
-                if (m_at >= m_text.size() || m_text[m_at++] != ':' || !Value(value, depth + 1))
-                    return false;
-                Space();
-                if (m_at < m_text.size() && m_text[m_at] == ',')
-                {
-                    ++m_at;
-                    continue;
-                }
-                return m_at < m_text.size() && m_text[m_at++] == '}';
-            }
-        }
-        if (c == '[')
-        {
-            out.type = Json::Type::Array;
-            ++m_at;
-            Space();
-            if (m_at < m_text.size() && m_text[m_at] == ']')
-                return ++m_at, true;
-            while (true)
-            {
-                if (!Value(out.items.emplace_back(), depth + 1))
-                    return false;
-                Space();
-                if (m_at < m_text.size() && m_text[m_at] == ',')
-                {
-                    ++m_at;
-                    continue;
-                }
-                return m_at < m_text.size() && m_text[m_at++] == ']';
-            }
-        }
-        if (c == '"')
-        {
-            out.type = Json::Type::String;
-            return String(out.text);
-        }
-        if (Literal("true"))
-            return out.type = Json::Type::Bool, out.boolean = true, true;
-        if (Literal("false"))
-            return out.type = Json::Type::Bool, out.boolean = false, true;
-        if (Literal("null"))
-            return out.type = Json::Type::Null, true;
-        const size_t start = m_at;
-        while (m_at < m_text.size() && std::string_view("+-0123456789.eE").find(m_text[m_at]) != std::string_view::npos)
-            ++m_at;
-        if (start == m_at)
-            return false;
-        out.type = Json::Type::Number;
-        out.number = strtod(xr_string(m_text.substr(start, m_at - start)).c_str(), nullptr);
-        return true;
-    }
-
-    std::string_view m_text;
-    size_t m_at{};
-};
 
 // ---- the service ---------------------------------------------------------------------------------------
 
 struct ReviewsSlot
 {
     std::shared_ptr<const ModCatalog::Reviews> reviews;
+};
+
+struct Job
+{
+    std::function<void(Net::Client&)> run;
+    // told why a job was given up: whoever waits for its answer stops waiting
+    std::function<void(pcstr)> failed;
 };
 
 struct CatalogService
@@ -576,18 +307,17 @@ struct CatalogService
     {
         {
             std::lock_guard lock(mutex);
-            stop.store(true, std::memory_order_release);
+            stop.request_stop();
         }
         wake.notify_all();
-        if (worker.joinable())
-            worker.join();
+        worker = {};
     }
 
     std::mutex mutex;
     std::condition_variable wake;
-    std::deque<std::function<void(ModHttp::Session&)>> jobs;
-    std::thread worker;
-    std::atomic_bool stop{};
+    std::deque<Job> jobs;
+    std::jthread worker;
+    std::stop_source stop;
     // jobs queued or running: the deferred console commands wait for none
     std::atomic<u32> pending{};
 
@@ -622,33 +352,42 @@ CatalogService& service()
 void worker_loop()
 {
     CatalogService& s = service();
-    ModHttp::Session session;
+    Net::Client client = GameClient(ModTimeouts);
     while (true)
     {
-        std::function<void(ModHttp::Session&)> job;
+        Job job;
         {
             std::unique_lock lock(s.mutex);
-            s.wake.wait(lock, [&s] { return s.stop.load() || !s.jobs.empty(); });
-            if (s.stop.load())
+            s.wake.wait(lock, [&s] { return s.stop.stop_requested() || !s.jobs.empty(); });
+            if (s.stop.stop_requested())
                 return;
             job = std::move(s.jobs.front());
             s.jobs.pop_front();
         }
-        job(session);
+        // A file that cannot be reached and a failed allocation end the one job, not the process.
+        try
+        {
+            job.run(client);
+        }
+        catch (const std::exception& reason)
+        {
+            Msg("! [catalog] a job was given up: %s", reason.what());
+            job.failed(reason.what());
+        }
         s.pending.fetch_sub(1, std::memory_order_acq_rel);
     }
 }
 
-void enqueue(std::function<void(ModHttp::Session&)> job)
+void enqueue(std::function<void(Net::Client&)> run, std::function<void(pcstr)> failed)
 {
     CatalogService& s = service();
     std::lock_guard lock(s.mutex);
-    if (s.stop.load())
+    if (s.stop.stop_requested())
         return;
     s.pending.fetch_add(1, std::memory_order_acq_rel);
-    s.jobs.push_back(std::move(job));
+    s.jobs.push_back({std::move(run), std::move(failed)});
     if (!s.worker.joinable())
-        s.worker = std::thread(worker_loop);
+        s.worker = std::jthread(worker_loop);
     s.wake.notify_one();
 }
 
@@ -673,14 +412,13 @@ xr_vector<xr_string> mirrors()
 }
 
 // One file of the catalog from the first mirror that has it.
-ModHttp::Fetch fetch_from_mirrors(ModHttp::Session& session, std::string_view name, size_t limit, xr_string& body, xr_string& error)
+Net::Fetch fetch_from_mirrors(Net::Client& client, std::string_view name, size_t limit, std::string& body, std::string& error)
 {
-    ModHttp::Fetch last = ModHttp::Fetch::Failed;
+    Net::Fetch last = Net::Fetch::Failed;
     for (const xr_string& mirror : mirrors())
     {
-        body.clear();
-        last = ModHttp::FetchText(session, ModHttp::Widen(mirror + xr_string(name)), limit, body, error, &service().stop);
-        if (last != ModHttp::Fetch::Failed)
+        last = Net::FetchText(client, {.url = std::string(mirror).append(name)}, limit, body, error, service().stop.get_token());
+        if (last != Net::Fetch::Failed)
             return last;
     }
     return last;
@@ -745,7 +483,7 @@ std::shared_ptr<Snapshot> build_snapshot(Status status, xr_string error)
         return out;
     out->serial = index->serial;
     out->reviewsWritable = !index->reviews.inboxUrl.empty() && !index->reviews.inboxField.empty() &&
-        (index->reviews.inboxUrl.starts_with("https://") || (XMS::Catalog::QaMode() && loopback_http(index->reviews.inboxUrl)));
+        (index->reviews.inboxUrl.starts_with("https://") || (XMS::Catalog::QaMode() && Net::LoopbackAddress(index->reviews.inboxUrl)));
 
     xr_string cards, vt, ratings;
     {
@@ -907,7 +645,7 @@ void load_cache()
     s.loadedCache = true;
 }
 
-void run_refresh(ModHttp::Session& session)
+void run_refresh(Net::Client& client)
 {
     CatalogService& s = service();
     bool cached = false;
@@ -925,14 +663,15 @@ void run_refresh(ModHttp::Session& session)
     xr_string mirror;
     for (const xr_string& candidate : mirrors())
     {
-        xr_string body, error;
-        const ModHttp::Fetch fetched =
-            ModHttp::FetchText(session, ModHttp::Widen(candidate + "index.ltx"), XMS::Catalog::MaximumIndexBytes, body, error, &s.stop);
-        if (fetched != ModHttp::Fetch::Ok)
+        std::string body, reason;
+        const Net::Fetch fetched = Net::FetchText(client, {.url = std::string(candidate) + "index.ltx"},
+            XMS::Catalog::MaximumIndexBytes, body, reason, s.stop.get_token());
+        if (fetched != Net::Fetch::Ok)
         {
-            lastError = candidate + "index.ltx: " + (fetched == ModHttp::Fetch::NotFound ? xr_string("not found") : error);
+            lastError = candidate + "index.ltx: " + (fetched == Net::Fetch::NotFound ? "not found" : reason.c_str());
             continue;
         }
+        xr_string error;
         XMS::Catalog::Index index;
         if (!XMS::Catalog::ReadIndex(body, index, error))
         {
@@ -967,15 +706,15 @@ void run_refresh(ModHttp::Session& session)
 
     // the rest from the same place; a file a mirror does not have is simply empty
     const auto fetch_optional = [&](std::string_view name, size_t limit, xr_string& out) {
-        xr_string body, error;
-        const ModHttp::Fetch fetched = fetch_from_mirrors(session, name, limit, body, error);
-        if (fetched == ModHttp::Fetch::Ok)
+        std::string body, error;
+        const Net::Fetch fetched = fetch_from_mirrors(client, name, limit, body, error);
+        if (fetched == Net::Fetch::Ok)
         {
-            out = std::move(body);
+            out = body;
             write_file(cache_path(name), out);
             return true;
         }
-        if (fetched == ModHttp::Fetch::NotFound)
+        if (fetched == Net::Fetch::NotFound)
         {
             out.clear();
             write_file(cache_path(name), out);
@@ -1011,20 +750,24 @@ void run_refresh(ModHttp::Session& session)
 
 // ---- thumbnails ------------------------------------------------------------------------------------------
 
-void run_thumbnail(ModHttp::Session& session, const xr_string& sha, u64 size)
+void run_thumbnail(Net::Client& client, const xr_string& sha, u64 size)
 {
     CatalogService& s = service();
     const std::filesystem::path file = cache_path("thumbs") / (xr_string(sha) + ".dds").c_str();
     xr_string bytes;
-    bool ready = read_file(file, ThumbnailLimit, bytes) && bytes.size() == size &&
-        XMS::Catalog::Sha256Hex(bytes.data(), bytes.size()) == sha && valid_thumbnail(bytes);
+    const auto sound = [&]
+    {
+        return bytes.size() == size && Net::HashText(bytes.data(), bytes.size()) == std::string_view(sha) && valid_thumbnail(bytes);
+    };
+    bool ready = read_file(file, ThumbnailLimit, bytes) && sound();
     if (!ready)
     {
-        xr_string error;
-        bytes.clear();
-        if (fetch_from_mirrors(session, "thumbs/" + sha + ".dds", ThumbnailLimit, bytes, error) == ModHttp::Fetch::Ok &&
-            bytes.size() == size && XMS::Catalog::Sha256Hex(bytes.data(), bytes.size()) == sha && valid_thumbnail(bytes))
-            ready = write_file(file, bytes);
+        std::string body, error;
+        if (fetch_from_mirrors(client, "thumbs/" + sha + ".dds", ThumbnailLimit, body, error) == Net::Fetch::Ok)
+        {
+            bytes = body;
+            ready = sound() && write_file(file, bytes);
+        }
     }
     std::lock_guard lock(s.mutex);
     if (ready)
@@ -1033,13 +776,13 @@ void run_thumbnail(ModHttp::Session& session, const xr_string& sha, u64 size)
 
 // ---- reviews --------------------------------------------------------------------------------------------------
 
-void run_reviews(ModHttp::Session& session, const xr_string& id)
+void run_reviews(Net::Client& client, const xr_string& id)
 {
     auto reviews = std::make_shared<ModCatalog::Reviews>();
     reviews->id = id;
-    xr_string body, error;
-    const ModHttp::Fetch fetched = fetch_from_mirrors(session, "reviews/" + id + ".txt", SmallFileLimit, body, error);
-    if (fetched == ModHttp::Fetch::Failed)
+    std::string body, error;
+    const Net::Fetch fetched = fetch_from_mirrors(client, "reviews/" + id + ".txt", SmallFileLimit, body, error);
+    if (fetched == Net::Fetch::Failed)
     {
         reviews->status = Status::Failed;
         reviews->error = error;
@@ -1048,7 +791,7 @@ void run_reviews(ModHttp::Session& session, const xr_string& id)
     {
         reviews->status = Status::Ready;
         std::string_view rest(body);
-        if (fetched == ModHttp::Fetch::Ok && next_line(rest) == "xms-reviews 1")
+        if (fetched == Net::Fetch::Ok && next_line(rest) == "xms-reviews 1")
         {
             while (!rest.empty())
             {
@@ -1103,7 +846,7 @@ xr_string vt_base()
     if (XMS::Catalog::QaMode())
     {
         const xr_string base = environment("DAR_QA_VT_BASE");
-        return loopback_http(base) ? base : xr_string();
+        return Net::LoopbackAddress(base) ? base : xr_string();
     }
     return "https://www.virustotal.com/";
 }
@@ -1121,7 +864,7 @@ bool vt_pace()
                 static_cast<long long>(std::chrono::ceil<std::chrono::seconds>(due - now).count()));
         while (std::chrono::steady_clock::now() < due)
         {
-            if (s.stop.load(std::memory_order_acquire))
+            if (s.stop.stop_requested())
                 return false;
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
@@ -1133,14 +876,14 @@ bool vt_pace()
 
 // The report of one package. A package VirusTotal has never seen is an answer too (unknown); false
 // when there is none to go by - a refused key, the quota, the network, an answer that is no report.
-bool vt_ask(ModHttp::Session& session, const xr_string& key, const xr_string& base, const xr_string& id,
+bool vt_ask(Net::Client& client, const xr_string& key, const xr_string& base, const xr_string& id,
     const xr_string& sha, const XMS::Catalog::VtPolicy& policy, ModCatalog::VirusTotal& result)
 {
-    xr_string body, error;
-    DWORD status = 0;
-    const std::wstring headers = L"x-apikey: " + ModHttp::Widen(key) + L"\r\nAccept: application/json\r\n";
-    const bool asked = ModHttp::Exchange(session, L"GET", ModHttp::Widen(base + "api/v3/files/" + sha), headers, {},
-        SmallFileLimit, body, status, error);
+    Net::Answer answer;
+    const Net::Failure failure = Net::Exchange(client, {.url = std::string(base + "api/v3/files/" + sha),
+        .headers = {{"x-apikey", std::string(key)}, {"Accept", "application/json"}}}, SmallFileLimit, answer, service().stop.get_token());
+    const bool asked = failure == Net::Failure::None;
+    const unsigned status = answer.status;
     if (asked && status == 404)
     {
         result.unknown = true;
@@ -1149,30 +892,25 @@ bool vt_ask(ModHttp::Session& session, const xr_string& key, const xr_string& ba
     if (!asked || status != 200)
     {
         Msg("! [catalog] VirusTotal did not answer for [%s]: %s", id.c_str(),
-            !asked                               ? error.c_str() :
+            !asked                               ? Net::Describe(failure) :
                 (status == 401 || status == 403) ? "the key was refused" :
                 status == 429                    ? "too many requests, try again in a minute" :
                                                    ("HTTP " + xr_string(std::to_string(status).c_str())).c_str());
         return false;
     }
-    Json root;
-    const Json* attributes = nullptr;
-    if (JsonReader(body).Parse(root))
-        if (const Json* data = root.Get("data"))
-            attributes = data->Get("attributes");
-    const Json* results = attributes ? attributes->Get("last_analysis_results") : nullptr;
-    if (!results || results->type != Json::Type::Object)
+    const std::optional<Net::Json> root = Net::Json::Parse(answer.body);
+    const Net::Json* const data = root ? root->Find("data") : nullptr;
+    const Net::Json* const attributes = data ? data->Find("attributes") : nullptr;
+    const Net::Json* const results = attributes ? attributes->Find("last_analysis_results") : nullptr;
+    if (!results || !results->Is(Net::Json::Type::Object))
     {
         Msg("! [catalog] VirusTotal's answer for [%s] is not a report", id.c_str());
         return false;
     }
     xr_vector<xr_string> flagged;
-    for (const auto& [engine, verdict] : results->members)
+    for (const auto& [engine, verdict] : results->Members())
     {
-        const Json* category = verdict.Get("category");
-        if (!category || category->type != Json::Type::String)
-            continue;
-        const xr_string& value = category->text;
+        const std::string_view value = verdict.Text("category");
         if (value != "malicious" && value != "suspicious" && value != "undetected" && value != "harmless")
             continue;
         ++result.engines;
@@ -1190,13 +928,13 @@ bool vt_ask(ModHttp::Session& session, const xr_string& key, const xr_string& ba
     }
     for (const xr_string& name : flagged)
         result.flaggedBy += (result.flaggedBy.empty() ? "" : ", ") + name;
-    if (const Json* date = attributes->Get("last_analysis_date"); date && date->type == Json::Type::Number)
-        result.date = date_of_unix(static_cast<u64>(date->number));
+    if (const std::optional<u64> date = attributes->Unsigned("last_analysis_date"))
+        result.date = date_of_unix(*date);
     result.verdict = judge(policy, result.trustedMalicious, result.trustedSuspicious, result.othersMalicious);
     return true;
 }
 
-void run_vt(ModHttp::Session& session, const xr_string& id)
+void run_vt(Net::Client& client, const xr_string& id)
 {
     CatalogService& s = service();
     const auto finish = [&s, &id](const ModCatalog::VirusTotal* result) {
@@ -1226,7 +964,7 @@ void run_vt(ModHttp::Session& session, const xr_string& id)
     for (size_t n = 0; n != packages.size(); ++n)
     {
         ModCatalog::VirusTotal result;
-        if (!vt_pace() || !vt_ask(session, key, base, id, packages[n].sha256, index->vt, result))
+        if (!vt_pace() || !vt_ask(client, key, base, id, packages[n].sha256, index->vt, result))
         {
             finish(nullptr);
             return;
@@ -1258,18 +996,6 @@ void run_vt(ModHttp::Session& session, const xr_string& id)
 
 // ---- reviews: identity, hardware, proofs, the post ------------------------------------------------------------------
 
-xr_string hex_of(const u8* data, size_t size)
-{
-    static constexpr char digits[] = "0123456789abcdef";
-    xr_string out(size * 2, '0');
-    for (size_t i = 0; i != size; ++i)
-    {
-        out[i * 2] = digits[data[i] >> 4];
-        out[i * 2 + 1] = digits[data[i] & 15];
-    }
-    return out;
-}
-
 // SMBIOS type 1 system UUID and Windows' MachineGuid, salted by the catalog: one computer, one
 // value, and neither value recoverable from it (MOD_CATALOG 12.1).
 xr_string hardware_hash(const xr_string& salt)
@@ -1292,7 +1018,7 @@ xr_string hardware_hash(const xr_string& salt)
                     break;
                 if (type == 1 && formatted >= 0x19)
                 {
-                    uuid = hex_of(data + 8, 16);
+                    uuid = Net::Hex({data + 8, 16});
                     break;
                 }
                 const u8* strings = data + formatted;
@@ -1315,7 +1041,7 @@ xr_string hardware_hash(const xr_string& salt)
         RegCloseKey(cryptography);
     }
     const xr_string message = "xms-hw|" + salt + "|" + uuid + "|" + utf8_of(guid);
-    return XMS::Catalog::Sha256Hex(message.data(), message.size());
+    return Net::HashText(message.data(), message.size()).c_str();
 }
 
 class Identity
@@ -1362,7 +1088,8 @@ public:
             error = "the review identity cannot be read";
             return false;
         }
-        m_public = "p256:" + XMS::Catalog::Base64UrlEncode(blob.xy, 64);
+        m_public = "p256:";
+        m_public += Net::EncodeBase64Url(blob.xy);
         XMS::Catalog::PublicKey parsed;
         XMS::Catalog::ParsePublicKey(m_public, parsed);
         m_id = parsed.id;
@@ -1371,10 +1098,10 @@ public:
 
     bool Sign(std::string_view message, u8 signature[64]) const
     {
-        u8 digest[32];
+        Net::Digest digest;
         DWORD got = 0;
-        return XMS::Catalog::Sha256(message.data(), message.size(), digest) &&
-            NCryptSignHash(m_key, nullptr, digest, 32, signature, 64, &got, 0) == ERROR_SUCCESS && got == 64;
+        return Net::Hash(message.data(), message.size(), digest) &&
+            NCryptSignHash(m_key, nullptr, digest.data(), 32, signature, 64, &got, 0) == ERROR_SUCCESS && got == 64;
     }
 
     const xr_string& Public() const { return m_public; }
@@ -1411,15 +1138,15 @@ bool identity_proof(const Identity& identity, u32 bits, xr_string& nonce)
             {
                 nonce = trim(line.substr(eq + 1));
                 const xr_string message = "xms-identity|" + identity.Public() + "|" + nonce;
-                u8 digest[32];
-                if (XMS::Catalog::Sha256(message.data(), message.size(), digest) && leading_zero_bits(digest) >= bits)
+                Net::Digest digest;
+                if (Net::Hash(message.data(), message.size(), digest) && leading_zero_bits(digest) >= bits)
                     return true;
             }
         }
     }
     set_post(PostState::Identity);
     u64 value = 0;
-    if (!proof_of_work("xms-identity|" + identity.Public() + "|", bits, value, service().stop))
+    if (!proof_of_work("xms-identity|" + identity.Public() + "|", bits, value, service().stop.get_token()))
         return false;
     nonce = std::to_string(value).c_str();
     write_file(file, "; the review identity's proof of work (MOD_CATALOG 12.1)\n" + identity.Id() + " = " + nonce + "\n");
@@ -1435,7 +1162,7 @@ struct ReviewDraft
     xr_string name;
 };
 
-void run_post(ModHttp::Session& session, const ReviewDraft& draft)
+void run_post(Net::Client& client, const ReviewDraft& draft)
 {
     const std::shared_ptr<const XMS::Catalog::Index> index = XMS::Catalog::Current();
     if (!index || index->reviews.inboxUrl.empty() || index->reviews.inboxField.empty())
@@ -1457,19 +1184,21 @@ void run_post(ModHttp::Session& session, const ReviewDraft& draft)
     }
     set_post(PostState::Working);
 
-    const xr_string text = XMS::Catalog::Base64UrlEncode(reinterpret_cast<const u8*>(draft.text.data()), draft.text.size());
+    const std::string text = Net::EncodeBase64Url({reinterpret_cast<const u8*>(draft.text.data()), draft.text.size()});
     xr_string body = "xms-review 1\n";
     body += "mod = " + draft.id + "\n";
     body += "version = " + draft.version + "\n";
     body += "stars = " + xr_string(std::to_string(draft.stars).c_str()) + "\n";
     body += "date = " + today_utc() + "\n";
     body += "name = " + draft.name + "\n";
-    body += "text = " + text + "\n";
+    body += "text = ";
+    body += text;
+    body += "\n";
     body += "hardware = " + hardware_hash(index->reviews.salt) + "\n";
     body += "identity = " + identity.Public() + "\n";
     body += "identity_pow = " + identityNonce + "\n";
     u64 nonce = 0;
-    if (!proof_of_work("xms-review|" + body, index->reviews.reviewBits, nonce, service().stop))
+    if (!proof_of_work("xms-review|" + body, index->reviews.reviewBits, nonce, service().stop.get_token()))
     {
         set_post(PostState::Failed, "cancelled");
         return;
@@ -1481,19 +1210,20 @@ void run_post(ModHttp::Session& session, const ReviewDraft& draft)
         set_post(PostState::Failed, "the review could not be signed");
         return;
     }
-    body += "[signature]\nkey = " + identity.Public() + "\nsig = " + identity.Id() + ":" +
-        XMS::Catalog::Base64UrlEncode(signature, 64) + "\n";
+    body += "[signature]\nkey = " + identity.Public() + "\nsig = " + identity.Id() + ":";
+    body += Net::EncodeBase64Url(signature);
+    body += "\n";
 
     set_post(PostState::Sending);
-    const xr_string form = index->reviews.inboxField + "=" + ModHttp::UrlEncode(body);
-    xr_string response;
-    DWORD status = 0;
-    if (!ModHttp::Exchange(session, L"POST", ModHttp::Widen(index->reviews.inboxUrl),
-            L"Content-Type: application/x-www-form-urlencoded\r\n", form, 1024 * 1024, response, status, error) ||
-        status < 200 || status >= 400)
+    Net::Answer answer;
+    const Net::Failure failure = Net::Exchange(client, {.url = std::string(index->reviews.inboxUrl), .method = "POST",
+        .headers = {{"Content-Type", "application/x-www-form-urlencoded"}},
+        .body = std::string(index->reviews.inboxField) + "=" + Net::EncodeForm(body)}, 1024 * 1024, answer, service().stop.get_token());
+    if (failure != Net::Failure::None || answer.status < 200 || answer.status >= 400)
     {
-        set_post(PostState::Failed, error.empty() ? "HTTP " + xr_string(std::to_string(status).c_str()) : error);
-        Msg("! [catalog] the review of [%s] was not sent: %s", draft.id.c_str(), service().post.error.c_str());
+        error = failure != Net::Failure::None ? Net::Describe(failure) : ("HTTP " + std::to_string(answer.status)).c_str();
+        Msg("! [catalog] the review of [%s] was not sent: %s", draft.id.c_str(), error.c_str());
+        set_post(PostState::Failed, std::move(error));
         return;
     }
     Msg("* [catalog] review of [%s] %s sent (%u star(s), identity %s)", draft.id.c_str(), draft.version.c_str(), draft.stars,
@@ -1519,7 +1249,17 @@ void ModCatalog::Refresh()
             return;
         s.refreshing = true;
     }
-    enqueue(run_refresh);
+    enqueue(run_refresh, [](pcstr reason)
+    {
+        CatalogService& s = service();
+        std::lock_guard lock(s.mutex);
+        auto failed = std::make_shared<Snapshot>(*s.snapshot);
+        failed->status = failed->entries.empty() ? Status::Failed : Status::Offline;
+        failed->error = reason;
+        ++failed->generation;
+        s.snapshot = std::move(failed);
+        s.refreshing = false;
+    });
 }
 
 std::shared_ptr<const Snapshot> ModCatalog::Current()
@@ -1544,7 +1284,8 @@ void ModCatalog::WantThumbnail(pcstr id)
             return;
         s.thumbnailsWanted.push_back(sha);
     }
-    enqueue([sha, size](ModHttp::Session& session) { run_thumbnail(session, sha, size); });
+    // (a thumbnail that did not come is a card without a picture)
+    enqueue([sha, size](Net::Client& client) { run_thumbnail(client, sha, size); }, [](pcstr) {});
 }
 
 void ModCatalog::MountThumbnails()
@@ -1584,7 +1325,7 @@ xr_string ModCatalog::InstalledThumbnail(const XMS::Module& module)
     {
         // named by content, as the catalog's are: a module id has dots, and the texture loader
         // takes what follows the last one for an extension
-        const xr_string sha = XMS::Catalog::Sha256Hex(bytes.data(), bytes.size());
+        const xr_string sha(Net::HashText(bytes.data(), bytes.size()).c_str());
         const xr_string relative = "textures\\xms_thumbs\\" + sha + ".dds";
         if (XMS::MountFile(relative.c_str(), physical.c_str()))
             texture = "xms_thumbs\\" + sha;
@@ -1612,7 +1353,15 @@ void ModCatalog::WantReviews(pcstr id)
             loading->list = found->second.reviews->list;
         s.reviews[key.c_str()].reviews = std::move(loading);
     }
-    enqueue([key](ModHttp::Session& session) { run_reviews(session, key); });
+    enqueue([key](Net::Client& client) { run_reviews(client, key); }, [key](pcstr reason)
+    {
+        CatalogService& s = service();
+        std::lock_guard lock(s.mutex);
+        auto failed = std::make_shared<Reviews>(*s.reviews[key.c_str()].reviews);
+        failed->status = Status::Failed;
+        failed->error = reason;
+        s.reviews[key.c_str()].reviews = std::move(failed);
+    });
 }
 
 std::shared_ptr<const ModCatalog::Reviews> ModCatalog::GetReviews(pcstr id)
@@ -1669,7 +1418,12 @@ void ModCatalog::CheckVirusTotal(pcstr id)
             return;
         s.vtBusy.push_back(key);
     }
-    enqueue([key](ModHttp::Session& session) { run_vt(session, key); });
+    enqueue([key](Net::Client& client) { run_vt(client, key); }, [key](pcstr)
+    {
+        CatalogService& s = service();
+        std::lock_guard lock(s.mutex);
+        std::erase(s.vtBusy, key);
+    });
 }
 
 bool ModCatalog::VirusTotalBusy(pcstr id)
@@ -1741,7 +1495,8 @@ bool ModCatalog::PostReview(pcstr id, u32 stars, const xr_string& text, const xr
         i += step;
     }
     draft.name = xr_string(trim(plain_text(shortName, false)));
-    enqueue([draft](ModHttp::Session& session) { run_post(session, draft); });
+    enqueue([draft](Net::Client& client) { run_post(client, draft); },
+        [](pcstr reason) { set_post(PostState::Failed, reason); });
     return true;
 }
 
@@ -1763,7 +1518,7 @@ bool ModCatalog::OpenVirusTotalReport(pcstr id)
     if (!is_hex64(sha))
         return false;
     // built from the hash alone: nothing a card says reaches the command line
-    const std::wstring url = L"https://www.virustotal.com/gui/file/" + ModHttp::Widen(sha);
+    const std::wstring url = L"https://www.virustotal.com/gui/file/" + std::wstring(sha.begin(), sha.end());
     return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
@@ -1774,8 +1529,8 @@ bool ModCatalog::OpenWebsite(pcstr id)
     // the allow-list of the manifest holds for a card too (MOD_CATALOG 7)
     if (!entry || !entry->hasCard || !XMS::ValidWebsite(entry->release.card.website.c_str()))
         return false;
-    return reinterpret_cast<INT_PTR>(ShellExecuteW(
-               nullptr, L"open", ModHttp::Widen(entry->release.card.website).c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+    const xr_string& website = entry->release.card.website;
+    return reinterpret_cast<INT_PTR>(ShellExecuteA(nullptr, "open", website.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
 void ModCatalog::Tick()

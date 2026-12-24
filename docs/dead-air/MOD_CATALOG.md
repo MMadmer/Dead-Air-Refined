@@ -68,8 +68,8 @@ copy on any host is as good as the original (section 13).
 ## 3. Keys and signatures
 
 - Algorithm: ECDSA over P-256 with SHA-256 (FIPS 186-4). The game and the authoring tool use
-  Windows CNG (`bcrypt.dll`, `ncrypt.dll`); the catalog tools use CNG on Windows and a
-  plain big-integer verifier elsewhere. No third-party cryptography is shipped.
+  the system's cryptography - on Windows CNG (`bcrypt.dll`, `ncrypt.dll`); the catalog tools
+  use CNG on Windows and a plain big-integer verifier elsewhere. No third-party cryptography is shipped.
 - A public key is written `p256:<X||Y>`: the 64 bytes of the uncompressed point without
   the `04` prefix, base64url without padding.
 - A key id is the first 16 hex digits (lower case) of the SHA-256 of those 64 bytes.
