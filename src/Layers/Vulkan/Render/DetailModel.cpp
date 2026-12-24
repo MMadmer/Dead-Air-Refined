@@ -2,7 +2,7 @@
 #pragma hdrstop
 #include "DetailModel.h"
 
-#include "xrstripify.h"
+#include "xrStripify.h"
 
 namespace xray::render
 {

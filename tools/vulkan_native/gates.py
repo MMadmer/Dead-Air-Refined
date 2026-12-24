@@ -1,16 +1,11 @@
-"""Gates 1-3 of docs/dead-air/vulkan-native/ARCHITECTURE.md, section 10.
+"""Gates 2 and 3 of docs/dead-air/vulkan-native/ARCHITECTURE.md, section 10.
 
-  python tools/vulkan_native/gates.py names     no DirectX identifier in src/Layers/Vulkan
   python tools/vulkan_native/gates.py headers   no translation unit of the Vulkan targets reaches a DirectX header
   python tools/vulkan_native/gates.py imports   the engine's program and library import and name no DirectX module
   python tools/vulkan_native/gates.py all
 
-Exit code 1 when a gate fails. The allow-list (gate_allow.txt beside this file) holds what a later wave
-removes: lines of "<rule> <path glob>", "#" starts a comment. The glob is a repository path: of a file for
-a rule of the names gate, of a translation unit's source for the rule header of the headers gate. It is empty when the work is done, but for the
-one translation unit that names dxcapi.h.
+Gate 1, the names in the sources, is tools/check/layers.py. Exit code 1 when a gate fails.
 """
-import fnmatch
 import os
 import re
 import struct
@@ -18,85 +13,25 @@ import subprocess
 import sys
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-TREE = os.path.join(REPO, "src", "Layers", "Vulkan")
 BUILD = os.path.join(REPO, "build", "ninja-x64")
 PROGRAM = os.path.join(REPO, "bin", "x64", "Release", "xrEngine.exe")
 # The DirectX modules of gate 4 (modules_gate.py): the engine's modules name none. NVIDIA's driver interface
 # (nvapi64.dll) is no DirectX: DLSS frame generation loads it to tell the GeForce RTX it unlocks.
 ENGINE_FORBIDDEN = ("d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "dxgi.dll", "d3dcompiler_47.dll", "dxil.dll",
                     "dxcore.dll", "amd_ags_x64.dll", "dstorage.dll")
-SOURCE_EXT = (".h", ".hpp", ".inl", ".cpp", ".c", ".cmake", ".txt")
 
-NAME_RULES = [
-    ("interface", r"\bI(?:D3D|DXGI)\w+"),
-    ("d3d", r"\bD3D(?:9|10|11|12)?_\w+|\bD3D1[012]\w*|\bD3DX\w+|\bD3DFMT_\w+|\bD3DDECL\w+|\bD3D(?:VERTEXELEMENT9|FORMAT|COLOR|MATRIX)\b"),
-    ("dxgi", r"\bDXGI_\w+|\bCreateDXGIFactory\w*"),
-    # XMS_ (the module system) and XMMWORD (an x86 operand size) are no DirectX math.
-    ("math", r"\bDirectX::|\bXM(?!S_|MWORD\b)[A-Z]\w+"),
-    ("vendor", r"\bNvAPI_\w+|\bags[A-Z]\w+"),
-    ("wic", r"\bIWIC\w+|\bCLSID_WIC\w+"),
-    ("com", r"\bComPtr\b|__uuidof\b|\bIID_\w+|\bQueryInterface\b|\bIUnknown\b"),
-    ("macro", r"\b(?:USE_DX11|USE_DX10|USE_DX9|USE_OGL|XR_VULKAN|XR_NATIVE|XR_D3D12|XR_D3D11)\b"),
-    ("namespace", r"\bxrvk\b|\bxrnative\b|\bxrd3d12\b"),
-    ("include", r"#\s*include\s*[<\"][^>\"\n]*(?:d3d|dxgi|directx|wincodec|nvapi|amd_ags|dstorage|dxcapi)[^>\"\n]*[>\"]"),
-]
 HEADER_RULE = re.compile(
     r"(?i)[\\/](?:d3d\w*\.h|d3dx\w*\.h|dxgi\w*\.h|directx\w*\.(?:h|inl)|wincodec\w*\.h|nvapi\w*\.h|amd_ags\.h|dstorage\w*\.h|"
     r"dxcapi\.h|d3dcompiler\.h|d3d12shader\.h)$")
 FORBIDDEN_IMPORTS = ("d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "dxgi.dll", "d3dcompiler_47.dll", "dxcompiler.dll",
                      "dxil.dll", "nvapi64.dll", "amd_ags_x64.dll", "dstorage.dll", "windowscodecs.dll")
-STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
 # The translation units of the renderer and of the three libraries of its own.
 UNIT_TARGETS = re.compile(r"(?i)/(?:xrRender|xrVulkanCore|xrVulkanShader|xrVulkanImage)\.dir/")
 INCLUDE_LINE = re.compile(r'\s*#\s*include\s*[<"]([^>"]+)[>"]')
-
-
-def allow_list():
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate_allow.txt")
-    rows = []
-    if os.path.exists(path):
-        for line in open(path, encoding="utf-8"):
-            line = line.split("#", 1)[0].strip()
-            if line:
-                rule, glob = line.split(None, 1)
-                rows.append((rule, glob.replace("\\", "/")))
-    return rows
-
-
-def allowed(rows, rule, rel):
-    return any(r in (rule, "*") and fnmatch.fnmatch(rel, g) for r, g in rows)
-
-
-def gate_names():
-    if not os.path.isdir(TREE):
-        print("names: %s does not exist" % TREE)
-        return False
-    rows = allow_list()
-    rules = [(n, re.compile(p)) for n, p in NAME_RULES]
-    found, waived, per_file = {}, {}, {}
-    for base, _, files in os.walk(TREE):
-        for name in files:
-            if not name.lower().endswith(SOURCE_EXT):
-                continue
-            full = os.path.join(base, name)
-            rel = os.path.relpath(full, REPO).replace("\\", "/")
-            text = open(full, encoding="utf-8", errors="replace").read()
-            # An include line is matched whole; elsewhere string literals do not count.
-            plain = "\n".join(l if l.lstrip().startswith("#") else STRING.sub('""', l) for l in text.split("\n"))
-            for rule, pattern in rules:
-                n = len(pattern.findall(plain))
-                if not n:
-                    continue
-                if allowed(rows, rule, rel):
-                    waived[rule] = waived.get(rule, 0) + n
-                else:
-                    found[rule] = found.get(rule, 0) + n
-                    per_file[rel] = per_file.get(rel, 0) + n
-    print("names: " + (", ".join("%s %d" % kv for kv in sorted(found.items())) or "clean")
-          + ("; waived: " + ", ".join("%s %d" % kv for kv in sorted(waived.items())) if waived else ""))
-    for rel, n in sorted(per_file.items(), key=lambda kv: -kv[1])[:15]:
-        print("  %5d %s" % (n, rel))
-    return not found
+# The shader compiler's interface is COM, the first picture is read by the system's own decoder, and DLSS frame generation
+# asks NVIDIA which card it has.
+MAY_REACH = {"src/Layers/Vulkan/Shader/gvk_shader_compile.cpp", "src/Layers/Vulkan/Core/gvk_loading.cpp",
+             "src/Layers/Vulkan/Deferred/da_streamline.cpp"}
 
 
 def ninja_path():
@@ -132,7 +67,6 @@ def include_lines(path, cache):
 
 
 def gate_headers():
-    rows = allow_list()
     out = subprocess.run([ninja_path(), "-C", BUILD, "-t", "deps"], capture_output=True, text=True, errors="replace").stdout
     units = {}
     unit = None
@@ -155,7 +89,7 @@ def gate_headers():
                 if HEADER_RULE.search("/" + name):
                     found.add(os.path.basename(name).lower())
         for header in found:
-            if allowed(rows, "header", unit):
+            if unit in MAY_REACH:
                 waived += 1
             else:
                 bad.setdefault(header, set()).add(unit)
@@ -239,7 +173,7 @@ def gate_imports():
 
 def main():
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
-    gates = {"names": gate_names, "headers": gate_headers, "imports": gate_imports}
+    gates = {"headers": gate_headers, "imports": gate_imports}
     run = list(gates) if which == "all" else [which]
     ok = all([gates[g]() for g in run])
     sys.exit(0 if ok else 1)

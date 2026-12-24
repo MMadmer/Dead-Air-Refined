@@ -13,7 +13,7 @@
 //     }
 //     SEEDS(luadata) { seeds.add("return { a = 1 }"); }
 //
-// A target is a line of base (readers of modules that stand alone: GrizzlyFuzz) or of game (readers that need the whole
+// A target is a line of base (readers of modules that link without the engine: GrizzlyFuzz) or of game (readers that need the whole
 // engine: GrizzlyFuzzGame). The seeds are small whole files the search starts from. An input that once broke a reader lies
 // in src/tests/corpus/<target>; the suite "corpus" of GrizzlyTests gives every target its seeds and its corpus in every
 // build. tools/qa/fuzz.py runs the search.
