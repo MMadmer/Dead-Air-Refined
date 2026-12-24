@@ -14,6 +14,12 @@
 #include "xrCommon/xr_flat_map.h"
 #include "trajectories.h"
 
+namespace Perception
+{
+struct Belief;
+struct Estimate;
+} // namespace Perception
+
 namespace MonsterSpace
 {
 struct SBoneRotation;
@@ -196,6 +202,11 @@ public:
     IC CMemoryManager& memory() const;
     void feel_sound_new(IGameObject* who, int type, const CSound_UserDataPtr& user_data,
         const Fvector& position, float power) override;
+
+    // What it takes to be so of another creature: null when it knows nothing of it.
+    virtual const Perception::Belief* belief(u16 id) const { return nullptr; }
+    // A word of where another creature is.
+    virtual void learn(const CEntityAlive& creature, const Perception::Estimate& word) {}
 
     virtual bool useful(const CItemManager* manager, const CGameObject* object) const;
     virtual float evaluate(const CItemManager* manager, const CGameObject* object) const;

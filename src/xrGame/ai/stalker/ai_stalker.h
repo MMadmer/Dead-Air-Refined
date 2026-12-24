@@ -201,6 +201,8 @@ public:
     Rays eye_rays() override;
     Perception::Notice eye_notices(IGameObject& object) override;
     const IGameObject* eye_keeps_on() override;
+    const Perception::Belief* belief(u16 id) const override;
+    void learn(const CEntityAlive& creature, const Perception::Estimate& word) override;
     virtual float Radius() const;
 #ifdef DEBUG
     void OnHUDDraw(u32 context_id, CCustomHUD* hud, IRenderable* root) override;

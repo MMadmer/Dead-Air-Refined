@@ -268,7 +268,7 @@ void CBaseMonster::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who,
     // если нейтрал - добавить как врага
     CEntityAlive* obj = smart_cast<CEntityAlive*>(who);
     if (obj && (tfGetRelationType(obj) == ALife::eRelationTypeNeutral))
-        EnemyMan.add_enemy(obj);
+        EnemyMemory.learn(*obj, Perception::Source::hit);
 }
 
 void CBaseMonster::SetAttackEffector()

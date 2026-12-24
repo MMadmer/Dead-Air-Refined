@@ -317,7 +317,7 @@ void apply_staged(const CAI_Stalker& npc, KnowState& state)
         belief.t_received = time;
         belief.t_seen_own = record.flags & flag_seen_own ? estimate.t_observed : 0;
         belief.enemy = enemy;
-        state.beliefs.push_back(belief);
+        state.beliefs.restore(belief);
         stat_add(Stat::k_restored, 1.f, community);
     }
 }

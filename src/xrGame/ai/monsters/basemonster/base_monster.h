@@ -479,6 +479,18 @@ public:
     float get_feel_enemy_who_just_hit_max_distance() { return m_feel_enemy_who_just_hit_max_distance; }
     float get_feel_enemy_who_made_sound_max_distance() { return m_feel_enemy_who_made_sound_max_distance; }
     float get_feel_enemy_max_distance() { return m_feel_enemy_max_distance; }
+
+    // A creature that is omniscient goes for its enemy wherever he is; the others by what they see and were told.
+    [[nodiscard]] bool omniscient() const { return m_omniscient; }
+    [[nodiscard]] bool knows_place_of(const CEntityAlive& creature) const;
+    // An enemy has just hit it from near by or was heard close.
+    virtual void on_enemy_at_hand() {}
+    const Perception::Belief* belief(u16 id) const override { return EnemyMemory.belief(id); }
+    void learn(const CEntityAlive& creature, const Perception::Estimate& word) override
+    {
+        EnemyMemory.learn(creature, word);
+    }
+
     virtual bool can_use_agressive_jump(const IGameObject*) { return false; }
 private:
     steering_behaviour::manager* m_steer_manager;
@@ -493,6 +505,7 @@ private:
     float m_feel_enemy_who_made_sound_max_distance;
     float m_feel_enemy_who_just_hit_max_distance;
     float m_feel_enemy_max_distance;
+    bool m_omniscient{true};
 
     //-------------------------------------------------------------------
     // CBaseMonster's  Atack on Move Parameters

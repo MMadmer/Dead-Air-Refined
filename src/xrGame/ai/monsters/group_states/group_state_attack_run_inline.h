@@ -29,7 +29,7 @@ void CStateGroupAttackRunAbstract::initialize()
 
     // prediction
     m_memorized_tick = Device.dwTimeGlobal;
-    m_memorized_pos = this->object->EnemyMan.get_enemy()->Position();
+    m_memorized_pos = this->object->EnemyMan.known_position();
     m_predicted_vel = cr_fvector3(0.f);
 
     // encirclement
@@ -76,7 +76,7 @@ void CStateGroupAttackRunAbstract::execute()
         }
     }
 
-    const Fvector enemy_pos = this->object->EnemyMan.get_enemy()->Position();
+    const Fvector enemy_pos = this->object->EnemyMan.known_position();
     const int memory_update_ms = 250;
 
     if (Device.dwTimeGlobal > m_memorized_tick + memory_update_ms)
@@ -133,7 +133,7 @@ void CStateGroupAttackRunAbstract::execute()
     if (!ai().level_graph().valid_vertex_id(vertex))
     {
         target = enemy_pos;
-        vertex = this->object->EnemyMan.get_enemy()->ai_location().level_vertex_id();
+        vertex = this->object->EnemyMan.known_vertex();
     }
 
     // установка параметров функциональных блоков

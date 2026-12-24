@@ -248,6 +248,20 @@ aimed at a bone rolled per target and held for 3 s: the head with the profile's 
 velocity lead applies only while the target is seen, off by up to `lead_error`. The finishing shot at a wounded man
 through cover needs an own sighting within 3 s.
 
+**Mutants** keep what they know in the same store (`src/xrGame/ai/perception/beliefs.h`) under rules of their own
+(`src/xrGame/ai/monsters/monster_beliefs.h`): a mutant doubts nothing, so the newest word of an enemy counts, whatever
+told it, and there is no limit to how many it knows. What tells it: its eyes (`seen`), a hit (`hit`), a shot
+of somebody near who sees it (`heard_shot`), an enemy within `feel_enemy_max_distance` or a player who looks at it from
+there (`scent`), its pack and its controller (`kin`), a script (`script`). It chooses among the enemies it knows by
+their danger, one within its home before any other, and forgets one after 20 s without a word (a bloodsucker after 40 s).
+Nothing of it is saved.
+
+Where it goes for him is the trait `knowledge` of its section. `omniscient`, the default, is how mutants have always
+hunted: an enemy it knows of is chased, circled and leapt at where he is, seen or not. With `belief` it goes where it
+takes him to be: the place itself while it sees him, then on with his last velocity for 1.5 s, then the spot of the
+last word, until another one comes. Whatever touches him - a bite, a leap that lands, an aura - asks the enemy himself
+in both.
+
 **"The enemy sees me"** (`EnemySeeMe`, Lua `ai_enemy_sees_me`): only an enemy in own sight shows where it looks. True
 when the NPC is inside his facing cone (60 degrees half angle) and a ray from his eyes reaches the NPC's head; an
 unseen enemy answers `see_me_unknown` (1: assume he sees me). It drives the sudden attack and the scripts' "is it
@@ -672,7 +686,8 @@ Awareness, suppression, morale, fatigue, roles, search plans and messages in fli
 
 ## Lua API
 
-Game object methods (stalkers; any other object returns the neutral value), one binding per name:
+Game object methods, one binding per name. The four about a belief and `ai_inform` are for stalkers and mutants, the
+rest for stalkers; any other object returns the neutral value:
 
 | Method | Returns |
 |---|---|
@@ -683,7 +698,7 @@ Game object methods (stalkers; any other object returns the neutral value), one 
 | `npc:ai_belief_position(obj)` | vector, (0,0,0) = no belief |
 | `npc:ai_known_distance(obj)` | metres, -1 = unknown |
 | `npc:ai_enemy_sees_me(enemy)` | bool estimate |
-| `npc:ai_inform(obj, pos, err, source)` | - (an honest scripted report at `pos`; `seen` or `none` becomes `script`) |
+| `npc:ai_inform(obj, pos, err, source)` | - (an honest scripted report at `pos`; `seen` becomes `script`) |
 | `npc:ai_has_radio()` | bool |
 | `npc:ai_is_leader()` | bool (the AI leader: highest band alive) |
 | `npc:ai_morale()` | 0 panicked, 1 worried, 2 steady, 3 confident, 4 heroic, 5 surrendered |
@@ -697,7 +712,7 @@ Game object methods (stalkers; any other object returns the neutral value), one 
 
 Sources (0-based): none, seen, heard_shot, heard_step, heard_reload, heard_item, heard_voice, hit, near_miss,
 muzzle_flash, flashlight, report_voice, report_hushed, report_radio, report_gesture, report_pda, report_hq, witness,
-script, restored.
+script, restored, and what only mutants have: scent (near enough without eyes or ears), kin (told by the pack).
 
 Globals: `level.ai_noise(pos, loudness, kind, who)` with `kind` one of `step`, `landing`, `reload`, `grenade_draw`,
 `item`, `torch_click`, `impact`, `voice`, `shot`, `explosion` (loudness 1.0 = a sprint on neutral ground; `who` may be

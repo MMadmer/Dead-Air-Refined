@@ -14,6 +14,7 @@
 #include "sight_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "stalker_animation_manager.h"
+#include "da_ai_knowledge.h"
 #include "da_ai_senses.h"
 
 #ifdef DEBUG
@@ -34,6 +35,13 @@ Perception::Watcher::Rays CAI_Stalker::eye_rays()
 }
 
 const IGameObject* CAI_Stalker::eye_keeps_on() { return DaAi::Sense::retraced(*this); }
+
+const Perception::Belief* CAI_Stalker::belief(u16 id) const { return DaAi::Know::belief(*this, id); }
+
+void CAI_Stalker::learn(const CEntityAlive& creature, const Perception::Estimate& word)
+{
+    DaAi::Know::observe(*this, &creature, word);
+}
 
 void CAI_Stalker::renderable_Render(u32 context_id, IRenderable* root)
 {

@@ -68,9 +68,8 @@ void CStateGroupAttackMoveToHomePointAbstract::critical_finalize()
 TEMPLATE_SPECIALIZATION
 bool CStateGroupAttackMoveToHomePointAbstract::enemy_inaccessible()
 {
-    CEntityAlive const* enemy = object->EnemyMan.get_enemy();
-    Fvector const enemy_pos = enemy->Position();
-    Fvector const enemy_vert_pos = ai().level_graph().vertex_position(enemy->ai_location().level_vertex_id());
+    Fvector const enemy_pos = object->EnemyMan.known_position();
+    Fvector const enemy_vert_pos = ai().level_graph().vertex_position(object->EnemyMan.known_vertex());
     if (enemy_vert_pos.distance_to(enemy_pos) > 1.f)
     {
         return true;
@@ -85,7 +84,7 @@ bool CStateGroupAttackMoveToHomePointAbstract::enemy_inaccessible()
         return true;
     }
 
-    if (!ai().level_graph().valid_vertex_id(enemy->ai_location().level_vertex_id()))
+    if (!ai().level_graph().valid_vertex_id(object->EnemyMan.known_vertex()))
     {
         return true;
     }
@@ -180,10 +179,9 @@ void CStateGroupAttackMoveToHomePointAbstract::setup_substates()
 
     if (current_substate == eStateAttack_HomePoint_Hide)
     {
-        const CEntityAlive* enemy = object->EnemyMan.get_enemy();
 
         Fvector enemy2home = object->Home->get_home_point();
-        enemy2home.sub(enemy->Position());
+        enemy2home.sub(object->EnemyMan.known_position());
         enemy2home.normalize_safe();
 
         m_target_node = object->Home->get_place_in_max_home_to_direction(enemy2home);

@@ -496,7 +496,7 @@ void CBurer::face_enemy()
     {
         return;
     }
-    Fvector const enemy_pos = EnemyMan.get_enemy()->Position();
+    Fvector const enemy_pos = EnemyMan.known_position();
     Fvector const self_pos = Position();
     Fvector const self2enemy = enemy_pos - self_pos;
     bool const good_aiming = angle_between_vectors(self2enemy, Direction()) < deg2rad(20.f);
