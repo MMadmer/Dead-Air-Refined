@@ -663,7 +663,7 @@ void let_go(Retired& retired, bool first)
 void scan(Retired& retired)
 {
     xr_vector<Idle> idle;
-    // What gives memory back; when it is short, before all that would take more of it.
+    // What gives memory back: when it is short, before every larger level.
     const bool short_of_memory = collect_idle(idle);
     const Assets::Priority priority = short_of_memory ? Assets::Priority::Visible : Assets::Priority::Announced;
     const float need = short_of_memory ? std::numeric_limits<float>::max() : 0.f;

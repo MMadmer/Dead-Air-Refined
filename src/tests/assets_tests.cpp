@@ -118,11 +118,12 @@ TEST(assets, what_is_needed_sooner_is_loaded_first)
     lane.add(std::make_unique<Letter>(told, 'V'), order(Priority::Visible, 20.f));
     lane.add(std::make_unique<Letter>(told, 'w'), order(Priority::Visible, 10.f));
     lane.add(std::make_unique<Letter>(told, 'a'), order(Priority::Announced));
+    lane.add(std::make_unique<Letter>(told, 'm'), order(Priority::Missing));
     lane.add(std::make_unique<Letter>(told, 'b'), order(Priority::Blocking));
     lane.start(1);
     drain(lane);
-    CHECK(told.loaded == "bVvwap", "loaded as %s", told.loaded.c_str());
-    CHECK(told.finished.size() == 6 && told.gone.size() == 6);
+    CHECK(told.loaded == "bmVvwap", "loaded as %s", told.loaded.c_str());
+    CHECK(told.finished.size() == 7 && told.gone.size() == 7);
 }
 
 TEST(assets, a_need_moves_forward_and_never_back)
