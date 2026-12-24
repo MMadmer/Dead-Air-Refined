@@ -375,8 +375,6 @@ target_sources(xrGame PRIVATE
     dynamic_obstacles_avoider.h
     eatable_item.cpp
     eatable_item.h
-    eatable_item_object.cpp
-    eatable_item_object.h
     ef_base.h
     EffectorBobbing.cpp
     EffectorBobbing.h

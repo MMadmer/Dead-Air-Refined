@@ -242,6 +242,8 @@ are two parts.
   their parts: `using CMercuryBall = ObjectKind<WithParts<CArtefact, Parts::Rolling>, "CMercuryBall">;`
   is a type of its own, as a class of Lua has to be, registered by `register_kinds` with its bases. The kinds are lines of
   `artefact_kinds.h`, `weapon_kinds.h` and `item_kinds.h`; a file for one that does nothing of its own is not written.
+- **What can be carried is one class**, `ItemObject<Item>` (`inventory_item_object.h`): it tells the item and its body what
+  happens to them, in one order for everything. What is taken in uses is `ItemObject<CEatableItem>`.
 
 ## 4. Jobs
 

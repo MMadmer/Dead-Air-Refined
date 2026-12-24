@@ -215,15 +215,7 @@ void CPhysicsShellHolder::activate_physic_shell()
     smart_cast<IKinematics*>(Visual())->CalculateBones(TRUE);
     correct_spawn_pos();
 
-    Fvector overriden_vel;
-    if (ActivationSpeedOverriden(overriden_vel, true))
-    {
-        m_pPhysicsShell->set_LinearVel(overriden_vel);
-    }
-    else
-    {
-        m_pPhysicsShell->set_LinearVel(l_fw);
-    }
+    m_pPhysicsShell->set_LinearVel(std::exchange(m_launch_velocity, std::nullopt).value_or(l_fw));
     m_pPhysicsShell->GetGlobalTransformDynamic(&XFORM());
 
     if (H_Parent() && H_Parent()->Visual())

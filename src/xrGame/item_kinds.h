@@ -5,7 +5,6 @@
 
 #include "CustomOutfit.h"
 #include "Grenade.h"
-#include "eatable_item_object.h"
 #include "inventory_item_object.h"
 #include "parts/fragile_part.h"
 #include "parts/object_kind.h"

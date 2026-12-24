@@ -8,69 +8,59 @@
 
 #pragma once
 
-#include "physic_item.h"
+#include "eatable_item.h"
 #include "inventory_item.h"
+#include "physic_item.h"
 
-class CInventoryItemObject : public CInventoryItem, public CPhysicItem
+// An item that is an object of the level: what happens to it is told to the item and to its body, each in its turn.
+template <typename Item>
+class ItemObject : public Item, public CPhysicItem
 {
 public:
-    CInventoryItemObject();
-    virtual ~CInventoryItemObject();
-    virtual IFactoryObject* _construct();
+    IFactoryObject* _construct() override;
 
-public:
-    virtual CPhysicsShellHolder* cast_physics_shell_holder() { return this; }
-    virtual CInventoryItem* cast_inventory_item() { return this; }
-    virtual CAttachableItem* cast_attachable_item() { return this; }
-    virtual CWeapon* cast_weapon() { return 0; }
-    virtual CMissile* cast_missile() { return 0; }
-    virtual CHudItem* cast_hud_item() { return 0; }
-    virtual CWeaponAmmo* cast_weapon_ammo() { return 0; }
-    virtual CGameObject* cast_game_object() { return this; };
-public:
-    virtual void Load(LPCSTR section);
-    virtual void Hit(SHit* pHDS);
+    CPhysicsShellHolder* cast_physics_shell_holder() override { return this; }
+    CInventoryItem* cast_inventory_item() override { return this; }
+    CAttachableItem* cast_attachable_item() override { return this; }
+    CWeapon* cast_weapon() override { return nullptr; }
+    CMissile* cast_missile() override { return nullptr; }
+    CHudItem* cast_hud_item() override { return nullptr; }
+    CWeaponAmmo* cast_weapon_ammo() override { return nullptr; }
+    CGameObject* cast_game_object() override { return this; }
 
-    virtual void OnH_B_Independent(bool just_before_destroy);
-    virtual void OnH_A_Independent();
-    virtual void OnH_B_Chield();
-    virtual void OnH_A_Chield();
-    virtual void UpdateCL();
-    virtual void OnEvent(const GameEvent& event);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void net_Export(NET_Packet& P); // export to server
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
-    virtual bool net_SaveRelevant() { return true; }
-    virtual void reload(LPCSTR section);
-    virtual void reinit();
-    virtual void activate_physic_shell();
-    virtual void on_activate_physic_shell();
-    virtual void modify_holder_params(float& range, float& fov) const;
-    void SetActivationSpeedOverride(const Fvector& speed);
-    bool HasActivationSpeedOverride() const;
+    void Load(LPCSTR section) override;
+    void reload(LPCSTR section) override;
+    void reinit() override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void net_Export(NET_Packet& P) override;
+    bool net_SaveRelevant() override { return true; }
+    void save(NET_Packet& output_packet) override;
+    void load(IReader& input_packet) override;
 
-protected:
-    bool ActivationSpeedOverriden(Fvector& dest, bool clear_override) override;
+    void OnH_B_Independent(bool just_before_destroy) override;
+    void OnH_A_Independent() override;
+    void OnH_B_Chield() override;
+    void OnH_A_Chield() override;
+    void OnEvent(const GameEvent& event) override;
+    void UpdateCL() override;
+    void Hit(SHit* pHDS) override;
+    void activate_physic_shell() override;
+    void on_activate_physic_shell() override;
 
-public:
-    ////////// network //////////////////////////////////////////////////
-#ifdef DEBUG
-#endif
-    virtual bool NeedToDestroyObject() const;
+    bool NeedToDestroyObject() const override;
+    bool Useful() const override;
+    u32 ef_weapon_type() const override { return 0; }
 
 protected:
 #ifdef DEBUG
-    virtual void OnRender();
+    void OnRender() override;
 #endif
-
-public:
-    virtual bool Useful() const;
-
-public:
-    virtual u32 ef_weapon_type() const;
-
-protected:
-    virtual bool use_parent_ai_locations() const { return CAttachableItem::use_parent_ai_locations(); }
+    bool use_parent_ai_locations() const override { return Item::use_parent_ai_locations(); }
 };
+
+extern template class ItemObject<CInventoryItem>;
+extern template class ItemObject<CEatableItem>;
+
+using CInventoryItemObject = ItemObject<CInventoryItem>;
+using CEatableItemObject = ItemObject<CEatableItem>;
