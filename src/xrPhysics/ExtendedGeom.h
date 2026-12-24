@@ -4,6 +4,7 @@
 
 #include <ode/common.h>
 #include <ode/collision.h>
+#include "ContactEvents.h"
 #include "PhysicsCommon.h"
 #include "MathUtils.h"
 #ifdef DEBUG
@@ -101,6 +102,7 @@ public:
 };
 
 class CGameObject;
+
 struct dxGeomUserData
 {
     dVector3 last_pos;
@@ -111,8 +113,8 @@ struct dxGeomUserData
     u16 material;
     u16 tri_material;
     ContactCallbackFun* callback;
-    void* callback_data;
     CObjectContactCallback* object_callbacks;
+    const SPHContactOwner* contacts{}; // of the body or the static shell the shape is in
     u16 element_position;
     u16 bone_id;
     xr_vector<int> cashed_tries;
@@ -135,6 +137,9 @@ IC dxGeomUserData* retrieveGeomUserData(dGeomID geom)
 {
     return dGeomGetUserData(retrieveGeom(geom));
 }
+
+// Does with a contact what the rules of its two shapes say, and keeps it for those who listen.
+void apply_contact_rules(dContact& c, u16 material_idx_1, u16 material_idx_2, bool& do_collide);
 
 // Lets the callbacks of one shape of a contact judge it: what they decide goes into the contact and do_collide.
 void call_contact_callbacks(dContact& c, bool first, u16 material_idx_1, u16 material_idx_2, bool& do_collide);
@@ -170,7 +175,6 @@ IC void dGeomCreateUserData(dxGeom* geom)
     (dGeomGetUserData(geom))->ph_ref_object = nullptr;
     (dGeomGetUserData(geom))->element_position = u16(-1);
     (dGeomGetUserData(geom))->bone_id = u16(-1);
-    (dGeomGetUserData(geom))->callback_data = nullptr;
 
     (dGeomGetUserData(geom))->last_aabb_size.set(0, 0, 0);
 }
@@ -192,7 +196,6 @@ IC void dGeomDestroyUserData(dxGeom* geom)
     dGeomSetData(geom, nullptr);
 }
 
-IC void dGeomUserDataSetCallbackData(dxGeom* geom, void* cd) { (dGeomGetUserData(geom))->callback_data = cd; }
 IC void dGeomUserDataSetPhObject(dxGeom* geom, CPHObject* phObject) { (dGeomGetUserData(geom))->ph_object = phObject; }
 IC void dGeomUserDataSetPhysicsRefObject(dxGeom* geom, IPhysicsShellHolder* phRefObject)
 {

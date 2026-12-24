@@ -248,8 +248,7 @@ void CPHShell::Deactivate()
     }
     m_flags.set(flActivating, FALSE);
     m_flags.set(flActive, FALSE);
-    m_traced_geoms.clear();
-    CPHObject::UnsetRayMotions();
+    ClearTracedGeoms();
 }
 
 void CPHShell::ActivatingBonePoses(IKinematics& K)

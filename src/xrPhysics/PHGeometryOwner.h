@@ -25,6 +25,7 @@ protected:
     u16 ul_material; // e ??				//bl
     ContactCallbackFun* contact_callback; //->to shell ??		//bt
     ObjectContactCallbackFun* object_contact_callback; //->to shell ??		//st
+    SPHContactOwner m_contacts;
 public:
     ///
     void add_Sphere(const Fsphere& V); // aux
@@ -49,11 +50,12 @@ protected:
 public:
     void set_ContactCallback(ContactCallbackFun* callback); // aux (may not be)
     void set_ObjectContactCallback(ObjectContactCallbackFun* callback); // called anywhere ph state influent
-    void add_ObjectContactCallback(ObjectContactCallbackFun* callback); // called anywhere ph state influent
-    void remove_ObjectContactCallback(ObjectContactCallbackFun* callback); // called anywhere ph state influent
-    void set_CallbackData(void* cd);
-    void* get_CallbackData();
-    ObjectContactCallbackFun* get_ObjectContactCallback();
+    const SPHContactRules& contact_rules() const { return m_contacts.rules; }
+    void set_contact_rules(const SPHContactRules& rules) { m_contacts.rules = rules; }
+    void add_ContactEvent(ContactEventFun* listener);
+    void remove_ContactEvent(ContactEventFun* listener);
+    // Meets others by the common rules again and tells nobody of it.
+    void forget_contact_rules() { m_contacts = {}; }
     void set_PhysicsRefObject(IPhysicsShellHolder* ref_object); // aux
     IPhysicsShellHolder* PhysicsRefObject() { return m_phys_ref_object; } // aux
     void SetPhObjectInGeomData(CPHObject* O);

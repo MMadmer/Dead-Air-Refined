@@ -152,6 +152,7 @@ void CPHWorld::Create(CObjectSpace* os, CObjectList* lo)
 void CPHWorld::Destroy()
 {
     r_spatial.clear();
+    m_contact_events.clear();
     xr_delete(m_commander);
     Mesh.Destroy();
 #ifdef DEBUG
@@ -366,6 +367,14 @@ void CPHWorld::StepTouch()
         obj->spatial_move();
     }
     EndContactsPass();
+}
+
+// The step is over for those who listen: they may take bodies out of the world and bring new ones into it.
+void CPHWorld::tell_contacts()
+{
+    const bool processing = std::exchange(b_processing, false);
+    m_contact_events.tell();
+    b_processing = processing;
 }
 
 u32 CPHWorld::CalcNumSteps(u32 dTime)

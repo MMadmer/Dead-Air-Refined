@@ -367,6 +367,15 @@ void CPHShell::set_PhysicsRefObject(IPhysicsShellHolder* ref_object)
 
     for (auto& it : elements)
         it->set_PhysicsRefObject(ref_object);
+    meet_doors();
+}
+
+// A door stops what is thrown, and the actor.
+void CPHShell::meet_doors()
+{
+    change_contact_rules([this](SPHContactRules& rules) {
+        rules.held_by_doors = !m_traced_geoms.empty() || (PhysicsRefObject() && PhysicsRefObject()->IsActor());
+    });
 }
 
 void CPHShell::set_ContactCallback(ContactCallbackFun* callback)
@@ -375,26 +384,24 @@ void CPHShell::set_ContactCallback(ContactCallbackFun* callback)
         it->set_ContactCallback(callback);
 }
 
-void CPHShell::set_ObjectContactCallback(ObjectContactCallbackFun* callback)
+void CPHShell::add_ContactEvent(ContactEventFun* listener)
 {
-    for (auto& it : elements)
-        it->set_ObjectContactCallback(callback);
+    for (CPHElement* element : elements)
+        element->add_ContactEvent(listener);
 }
-void CPHShell::add_ObjectContactCallback(ObjectContactCallbackFun* callback)
+
+void CPHShell::remove_ContactEvent(ContactEventFun* listener)
 {
-    for (auto& it : elements)
-        it->add_ObjectContactCallback(callback);
+    for (CPHElement* element : elements)
+        element->remove_ContactEvent(listener);
 }
-void CPHShell::remove_ObjectContactCallback(ObjectContactCallbackFun* callback)
+
+void CPHShell::forget_contact_rules()
 {
-    for (auto& it : elements)
-        it->remove_ObjectContactCallback(callback);
+    for (CPHElement* element : elements)
+        element->forget_contact_rules();
 }
-void CPHShell::set_CallbackData(void* cd)
-{
-    for (auto& it : elements)
-        it->set_CallbackData(cd);
-}
+
 void CPHShell::SetPhObjectInElements()
 {
     if (!isActive())
@@ -1173,6 +1180,7 @@ void CPHShell::AddTracedGeom(u16 element /*=0*/, u16 geom /*=0*/)
     CODEGeom* g = elements[element]->Geom(geom);
     g->set_ph_object(this);
     m_traced_geoms.add(g);
+    meet_doors();
     EnableGeomTrace();
 }
 void CPHShell::SetAllGeomTraced()
@@ -1190,6 +1198,7 @@ void CPHShell::SetAllGeomTraced()
 void CPHShell::ClearTracedGeoms()
 {
     m_traced_geoms.clear();
+    meet_doors();
     DisableGeomTrace();
 }
 
@@ -1216,14 +1225,12 @@ void CPHShell::add_Joint(CPhysicsJoint* J)
     joints.back()->SetShell(this);
 }
 
-void CPHShell::add_BoneContactCallback(u16 bone_id, ObjectContactCallbackFun* callback)
+void CPHShell::add_BoneContactEvent(u16 bone_id, ContactEventFun* listener)
 {
-    for (CPHElement* element : elements)
-        if (CODEGeom* geom = element->GeomByBoneID(bone_id))
-        {
-            geom->add_obj_contact_cb(callback);
-            return;
-        }
+    const auto of_bone = std::ranges::find_if(
+        elements, [bone_id](CPHElement* element) { return element->GeomByBoneID(bone_id) != nullptr; });
+    if (of_bone != elements.end())
+        (*of_bone)->add_ContactEvent(listener);
 }
 
 void CPHShell::CollideAll()
@@ -1285,12 +1292,6 @@ void CPHShell::get_Extensions(const Fvector& axis, float center_prg, float& lo_e
 }
 
 const CGID& CPHShell::GetCLGroup() const { return CPHCollideValidator::GetGroup(*this); }
-void* CPHShell::get_CallbackData()
-{
-    VERIFY(isActive());
-    return elements.front()->get_CallbackData();
-}
-
 void CPHShell::ToAnimBonesPositions(motion_history_state history_state)
 {
     VERIFY(PKinematics());

@@ -25,9 +25,43 @@ SPHContactSide contact_side(const dxGeomUserData* data, u16 material_idx)
     side.holder = data->ph_ref_object;
     if (data->ph_object && data->ph_object->CastType() == CPHObject::tpCharacter)
         side.character = static_cast<CPHCharacterBase*>(data->ph_object);
-    side.callback_data = data->callback_data;
     side.bone = data->bone_id;
     return side;
+}
+
+// Where the middle of a shape was when it met the other one. A traced shape has moved on since then and may be behind a
+// triangle; it is brought back to it along its way.
+Fvector middle_met(dGeomID geom, const dxGeomUserData& data, bool level)
+{
+    Fvector middle = cast_fv(dGeomGetPosition(geom));
+    if (!data.ph_object || !data.ph_object->IsRayMotion())
+        return middle;
+    if (data.last_pos[0] != -dInfinity)
+        middle = cast_fv(data.last_pos);
+    const dBodyID body = dGeomGetBody(geom);
+    if (!level || !data.pushing_neg || !body)
+        return middle;
+    Fvector way = cast_fv(dBodyGetLinearVel(body));
+    if (way.square_magnitude() <= EPS)
+        return middle;
+    Triangle triangle;
+    CalculateTriangle(data.neg_tri, geom, triangle, inl_ph_world().ObjectSpace().GetStaticVerts());
+    way.normalize();
+    const float cosine = way.dotproduct(cast_fv(triangle.norm));
+    if (!fis_zero(cosine))
+        middle.mad(way, -triangle.dist / cosine * 1.1f);
+    return middle;
+}
+
+// Connects a contact to one of its bodies alone: the other one stands for it like the level.
+void hold_alone(dContact& contact, bool first)
+{
+    const dBodyID body = dGeomGetBody(first ? contact.geom.g1 : contact.geom.g2);
+    VERIFY(body);
+    const dJointID joint = dJointCreateContact(nullptr, ContactGroup, &contact);
+    // A body belongs to the island of its object, joined with others for the step.
+    static_cast<CPHIsland*>(body->world)->DActiveIsland()->ConnectJoint(joint);
+    dJointAttach(joint, first ? body : nullptr, first ? nullptr : body);
 }
 
 // A contact of the solver as its first or its second shape sees it.
@@ -54,40 +88,6 @@ public:
         correction = c.surface.soft_erp;
     }
 
-    float Energy() const override
-    {
-        return E_NL(dGeomGetBody(m_contact.geom.g1), dGeomGetBody(m_contact.geom.g2), m_contact.geom.normal);
-    }
-
-    float OtherEnergy() const override
-    {
-        const dBodyID body = dGeomGetBody(OtherGeom());
-        return body ? E_NlS(body, m_contact.geom.normal, m_first ? -1.f : 1.f) : 0.f;
-    }
-
-    Fvector OwnPosition() const override { return cast_fv(dGeomGetPosition(OwnGeom())); }
-
-    bool OwnLastPosition(Fvector& position) const override
-    {
-        const dxGeomUserData* data = retrieveGeomUserData(OwnGeom());
-        if (!data || data->last_pos[0] == -dInfinity)
-            return false;
-        position.set(cast_fv(data->last_pos));
-        return true;
-    }
-
-    bool PassedPlane(Fvector& plane_normal, float& distance) const override
-    {
-        const dxGeomUserData* data = retrieveGeomUserData(OwnGeom());
-        if (other.shape || !data || !data->pushing_neg)
-            return false;
-        Triangle triangle;
-        CalculateTriangle(data->neg_tri, OwnGeom(), triangle, inl_ph_world().ObjectSpace().GetStaticVerts());
-        plane_normal.set(cast_fv(triangle.norm));
-        distance = triangle.dist;
-        return true;
-    }
-
     // Gives the solver what the callbacks have decided.
     void Apply(bool& do_collide)
     {
@@ -105,7 +105,7 @@ public:
         }
         if (do_collide && response != respBoth)
         {
-            PushOwn();
+            hold_alone(m_contact, m_first);
             do_collide = false;
         }
     }
@@ -123,18 +123,71 @@ private:
         if (shell)
             shell->Enable();
     }
-
-    void PushOwn()
-    {
-        const dBodyID body = dGeomGetBody(OwnGeom());
-        VERIFY(body);
-        const dJointID joint = dJointCreateContact(nullptr, ContactGroup, &m_contact);
-        // A body belongs to the island of its object, joined with others for the step.
-        static_cast<CPHIsland*>(body->world)->DActiveIsland()->ConnectJoint(joint);
-        dJointAttach(joint, m_first ? body : nullptr, m_first ? nullptr : body);
-    }
 };
+
+// Characters and the shapes of a placement have no rules but what follows from whose they are.
+SPHContactRules contact_rules(const dxGeomUserData* data)
+{
+    if (data && data->contacts)
+        return data->contacts->rules;
+    SPHContactRules rules;
+    rules.owner = data ? data->ph_ref_object : nullptr;
+    rules.held_by_doors = rules.owner && data->ph_ref_object->IsActor();
+    return rules;
+}
+
+void keep_contact_event(const dContact& c, bool first, u16 material_idx_1, u16 material_idx_2)
+{
+    const dGeomID own = first ? c.geom.g1 : c.geom.g2;
+    const dGeomID other = first ? c.geom.g2 : c.geom.g1;
+    const dxGeomUserData* data = retrieveGeomUserData(own);
+    if (!data || !data->contacts || data->contacts->listeners.empty())
+        return;
+    const dxGeomUserData* other_data = retrieveGeomUserData(other);
+    const dBodyID other_body = dGeomGetBody(other);
+    SPHContactEvent contact;
+    contact.own = contact_side(data, first ? material_idx_1 : material_idx_2);
+    contact.other = contact_side(other_data, first ? material_idx_2 : material_idx_1);
+    contact.point.set(cast_fv(c.geom.pos));
+    contact.normal.set(cast_fv(c.geom.normal));
+    if (!first)
+        contact.normal.invert();
+    contact.depth = c.geom.depth;
+    contact.energy = E_NL(dGeomGetBody(c.geom.g1), dGeomGetBody(c.geom.g2), c.geom.normal);
+    contact.other_energy = other_body ? E_NlS(other_body, c.geom.normal, first ? -1.f : 1.f) : 0.f;
+    contact.own_middle = middle_met(own, *data, !other_data);
+    for (ContactEventFun* listener : data->contacts->listeners)
+        inl_ph_world().contact_events().add(listener, contact);
+}
 } // namespace
+
+void apply_contact_rules(dContact& c, u16 material_idx_1, u16 material_idx_2, bool& do_collide)
+{
+    const SPHContactRules rules_1 = contact_rules(retrieveGeomUserData(c.geom.g1));
+    const SPHContactRules rules_2 = contact_rules(retrieveGeomUserData(c.geom.g2));
+    if (pass_by(rules_1, rules_2))
+    {
+        do_collide = false;
+        return;
+    }
+    c.surface.mu *= rules_1.grip * rules_2.grip;
+    const auto stops_actor = [](u16 material) {
+        return GMLib.GetMaterialByIdx(material)->Flags.test(SGameMtl::flActorObstacle);
+    };
+    if (rules_1.all_obstacles || rules_2.all_obstacles ||
+        ((rules_1.actor_obstacles || rules_2.actor_obstacles) &&
+            (stops_actor(material_idx_1) || stops_actor(material_idx_2))))
+        do_collide = true;
+    if (rules_1.ghost || rules_2.ghost)
+        do_collide = false;
+    keep_contact_event(c, false, material_idx_1, material_idx_2);
+    keep_contact_event(c, true, material_idx_1, material_idx_2);
+    if (do_collide && rules_1.others_stand != rules_2.others_stand)
+    {
+        hold_alone(c, rules_1.others_stand);
+        do_collide = false;
+    }
+}
 
 void call_contact_callbacks(dContact& c, bool first, u16 material_idx_1, u16 material_idx_2, bool& do_collide)
 {
@@ -166,5 +219,5 @@ void call_level_contact_callback(dGeomID shape, CDB::TRI* triangle, const dConta
     contact.normal.invert(cast_fv(c.normal));
     contact.depth = c.depth;
     contact.impact = _abs(dDOT(velocity, c.normal)) * _sqrt(mass.mass);
-    data->callback(contact);
+    inl_ph_world().contact_events().add(data->callback, contact);
 }

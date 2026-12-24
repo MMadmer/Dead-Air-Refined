@@ -4,6 +4,7 @@
 
 #include "xrEngine/pure.h"
 
+#include "ContactEvents.h"
 #include "Physics.h"
 #include "PHUpdateObject.h"
 #include "IPHWorld.h"
@@ -85,6 +86,7 @@ public:
 private:
     ContactCallbackFun* m_default_contact_shotmark;
     ContactCallbackFun* m_default_character_contact_shotmark;
+    CPHContactEvents m_contact_events;
 
 public:
     CPHWorld();
@@ -125,6 +127,8 @@ public:
     ContactCallbackFun* default_character_contact_shotmark() { return m_default_character_contact_shotmark; }
     void set_default_contact_shotmark(ContactCallbackFun* f) override { m_default_contact_shotmark = f; }
     void set_default_character_contact_shotmark(ContactCallbackFun* f) override { m_default_character_contact_shotmark = f; }
+    CPHContactEvents& contact_events() { return m_contact_events; }
+    void tell_contacts();
     void NetRelcase(CPhysicsShell* s);
     CObjectSpace& ObjectSpace()
     {

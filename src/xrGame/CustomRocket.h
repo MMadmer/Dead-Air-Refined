@@ -107,7 +107,7 @@ protected:
     //обработка столкновения
     virtual void Contact(const Fvector& pos, const Fvector& normal);
     void PlayContact();
-    static void ObjectContactCallback(bool& do_collide, SPHContact& contact);
+    static void on_contact(const SPHContactEvent& contact);
 
     //////////////////////////////////////////////////////////////////////////
     //	Lights

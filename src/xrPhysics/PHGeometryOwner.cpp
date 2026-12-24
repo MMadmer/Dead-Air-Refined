@@ -36,6 +36,7 @@ void CPHGeometryOwner::group_add(CODEGeom& g)
     VERIFY(m_group);
     {
         g.add_to_space((dSpaceID)m_group);
+        g.set_contact_owner(&m_contacts);
     }
 }
 
@@ -43,6 +44,7 @@ void CPHGeometryOwner::group_remove(CODEGeom& g)
 {
     VERIFY(m_group);
     g.remove_from_space(m_group);
+    g.set_contact_owner(nullptr);
     if (dSpaceGetNumGeoms(m_group) == 0)
         DestroyGroupSpace();
 }
@@ -276,52 +278,18 @@ void CPHGeometryOwner::set_ObjectContactCallback(ObjectContactCallbackFun* callb
         (*i)->set_obj_contact_cb(callback);
 }
 
-void CPHGeometryOwner::add_ObjectContactCallback(ObjectContactCallbackFun* callback)
+void CPHGeometryOwner::add_ContactEvent(ContactEventFun* listener)
 {
-    if (!object_contact_callback)
-    {
-        object_contact_callback = callback;
-    }
-    if (!b_builded)
-        return;
-    {
-        GEOM_I i = m_geoms.begin(), e = m_geoms.end();
-        for (; i != e; ++i)
-            (*i)->add_obj_contact_cb(callback);
-    }
+    if (std::ranges::find(m_contacts.listeners, listener) == m_contacts.listeners.end())
+        m_contacts.listeners.push_back(listener);
 }
 
-void CPHGeometryOwner::remove_ObjectContactCallback(ObjectContactCallbackFun* callback)
-{
-    if (object_contact_callback == callback)
-    {
-        object_contact_callback = nullptr;
-    }
-    if (!b_builded)
-        return;
-    {
-        GEOM_I i = m_geoms.begin(), e = m_geoms.end();
-        for (; i != e; ++i)
-            (*i)->remove_obj_contact_cb(callback);
-    }
-}
+void CPHGeometryOwner::remove_ContactEvent(ContactEventFun* listener) { std::erase(m_contacts.listeners, listener); }
 
-ObjectContactCallbackFun* CPHGeometryOwner::get_ObjectContactCallback() { return object_contact_callback; }
-void CPHGeometryOwner::set_CallbackData(void* cd)
-{
-    VERIFY(b_builded);
-    GEOM_I i = m_geoms.begin(), e = m_geoms.end();
-    for (; i != e; ++i)
-        (*i)->set_callback_data(cd);
-}
-void* CPHGeometryOwner::get_CallbackData()
-{
-    VERIFY(b_builded);
-    return (*m_geoms.begin())->get_callback_data();
-}
 void CPHGeometryOwner::set_PhysicsRefObject(IPhysicsShellHolder* ref_object)
 {
     m_phys_ref_object = ref_object;
+    m_contacts.rules.owner = ref_object;
     if (!b_builded)
         return;
     GEOM_I i = m_geoms.begin(), e = m_geoms.end();

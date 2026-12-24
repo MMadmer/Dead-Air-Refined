@@ -87,37 +87,15 @@ void CPhysicObject::stop_bones_sound()
     bones_snd_player->stop();
 }
 
-static void door_ignore(bool& do_collide, SPHContact& contact)
-{
-    CPhysicsShellHolder* collide_obj = static_cast<CPhysicsShellHolder*>(contact.other.holder);
-    if (!collide_obj || collide_obj->cast_actor())
-        return;
-
-    CPhysicsShell* ph_shell = collide_obj->PPhysicsShell();
-    if (!ph_shell)
-    {
-        do_collide = false; //? must be AI
-        return;
-    }
-    VERIFY(ph_shell);
-
-    if (ph_shell->HasTracedGeoms())
-        return;
-
-    do_collide = false;
-}
-
 void CPhysicObject::set_door_ignore_dynamics()
 {
     R_ASSERT(PPhysicsShell());
-    PPhysicsShell()->remove_ObjectContactCallback(door_ignore);
-    PPhysicsShell()->add_ObjectContactCallback(door_ignore);
-    // PPhysicsShell()->
+    PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) { rules.door = true; });
 }
 void CPhysicObject::unset_door_ignore_dynamics()
 {
     R_ASSERT(PPhysicsShell());
-    PPhysicsShell()->remove_ObjectContactCallback(door_ignore);
+    PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) { rules.door = false; });
 }
 
 void CPhysicObject::SpawnInitPhysics(CSE_Abstract* D)

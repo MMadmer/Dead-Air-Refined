@@ -478,11 +478,12 @@ both.
 - **The steps** run as jobs of the engine, all of them done when `step` returns. The same calls give the same bits on any
   number of threads (`src/tests/solver_tests.cpp`), and Jolt is built to round alike under every compiler.
 
-A contact is judged by the callbacks of its two shapes. Each sees the contact from its own side: `own` is the shape the
-callback belongs to, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
-and nothing else. A callback decides whether the two collide, how (friction, softness, correction) and who gives way
-(`SPHContact::EResponse`); it runs inside a step, so it creates and destroys nothing in the world. What a body does to the
-level - marks, sounds, splashes - hears of it by `SPHLevelContact`.
+A shell meets others by the rules of its elements (`change_contact_rules`), and whoever asked for it (`add_ContactEvent`)
+is told of what it has met when the step is over, on the thread of the game and in the order it happened: `own` is the
+shape of the shell, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
+and nothing else. A listener may do with the world what it wants, take bodies out of it included. What a body does to the
+level - marks, sounds, splashes - is told with the same list, by `SPHLevelContact`. Characters, their placement and ladders
+judge a contact by a callback inside the step instead (`ObjectContactCallbackFun`), which creates and destroys nothing.
 
 **What the player sees** is made by one `CameraRig` (`src/xrEngine/camera`), which `CLevel` owns. A camera keeps its yaw
 and pitch in the frame it is linked to - the world's, or that of the thing that carries it - and makes a `CameraPose` of

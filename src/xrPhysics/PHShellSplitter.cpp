@@ -57,7 +57,7 @@ shell_root CPHShellSplitterHolder::SplitJoint(u16 aspl)
     new_shell_desc->set_PhysicsRefObject(nullptr);
     new_shell_desc->PureActivate();
     m_pShell->DeleteJoint(start_joint);
-    new_shell->set_ObjectContactCallback(nullptr);
+    new_shell_desc->forget_contact_rules();
     new_shell->set_PhysicsRefObject(nullptr);
     return ret;
 }
@@ -362,7 +362,7 @@ shell_root CPHShellSplitterHolder::ElementSingleSplit(
     VERIFY(_valid(new_shell_last->mXFORM));
     VERIFY(dBodyStateValide(source_element->get_bodyConst()));
     VERIFY(dBodyStateValide(split_elem.first->get_body()));
-    new_shell_last->set_ObjectContactCallback(nullptr);
+    new_shell_last_desc->forget_contact_rules();
     new_shell_last->set_PhysicsRefObject(nullptr);
     return std::make_pair(new_shell_last, split_elem.second.m_bone_id);
 }

@@ -932,24 +932,6 @@ void CPHElement::set_PhysicsRefObject(IPhysicsShellHolder* ref_object)
     CPHGeometryOwner::set_PhysicsRefObject(ref_object);
 }
 
-void CPHElement::set_ObjectContactCallback(ObjectContactCallbackFun* callback)
-{
-    CPHGeometryOwner::set_ObjectContactCallback(callback);
-}
-void CPHElement::add_ObjectContactCallback(ObjectContactCallbackFun* callback)
-{
-    CPHGeometryOwner::add_ObjectContactCallback(callback);
-}
-void CPHElement::remove_ObjectContactCallback(ObjectContactCallbackFun* callback)
-{
-    CPHGeometryOwner::remove_ObjectContactCallback(callback);
-}
-ObjectContactCallbackFun* CPHElement::get_ObjectContactCallback()
-{
-    return CPHGeometryOwner::get_ObjectContactCallback();
-}
-void CPHElement::set_CallbackData(void* cd) { CPHGeometryOwner::set_CallbackData(cd); }
-void* CPHElement::get_CallbackData() { return CPHGeometryOwner::get_CallbackData(); }
 void CPHElement::set_ContactCallback(ContactCallbackFun* callback)
 {
     CPHGeometryOwner::set_ContactCallback(callback);

@@ -564,8 +564,7 @@ void CMissile::activate_physic_shell()
     create_physic_shell();
     m_pPhysicsShell->Activate(m_throw_matrix, l_vel, a_vel);
     m_pPhysicsShell->SetAllGeomTraced();
-    m_pPhysicsShell->add_ObjectContactCallback(ExitContactCallback);
-    m_pPhysicsShell->set_CallbackData(smart_cast<CPhysicsShellHolder*>(entity_alive));
+    m_pPhysicsShell->change_contact_rules([entity_alive](SPHContactRules& rules) { rules.passes = entity_alive; });
     if (entity_alive)
         m_thrower.set(entity_alive, MakeDelegate<&CMissile::ThrowerGone>(this));
     else
@@ -582,10 +581,13 @@ void CMissile::activate_physic_shell()
 void CMissile::ThrowerGone(IGameObject* thrower)
 {
     CPhysicsShell* shell = PPhysicsShell();
-    if (!shell || !shell->isActive() || shell->get_CallbackData() != smart_cast<CPhysicsShellHolder*>(thrower))
+    if (!shell)
         return;
-    shell->remove_ObjectContactCallback(ExitContactCallback);
-    shell->set_CallbackData(nullptr);
+    const IPhysicsShellHolder* gone = smart_cast<CPhysicsShellHolder*>(thrower);
+    shell->change_contact_rules([gone](SPHContactRules& rules) {
+        if (rules.passes == gone)
+            rules.passes = nullptr;
+    });
 }
 
 void CMissile::create_physic_shell()
@@ -626,10 +628,4 @@ void CMissile::render_item_ui()
     float k = (m_fThrowForce - m_fMinForce) / (m_fMaxForce - m_fMinForce);
     g_MissileForceShape->SetPos(k);
     g_MissileForceShape->Draw();
-}
-
-void CMissile::ExitContactCallback(bool& do_collide, SPHContact& contact)
-{
-    if (contact.other.shape && static_cast<CPhysicsShellHolder*>(contact.own.callback_data) == contact.other.holder)
-        do_collide = false;
 }

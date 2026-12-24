@@ -50,7 +50,7 @@ bool interactive_animation::update(const Fmatrix& xrorm)
     return true;
 }
 
-void interactive_animation::contact_callback(bool& /**do_collide**/, SPHContact& contact)
+void interactive_animation::on_contact(const SPHContactEvent& contact)
 {
     using namespace ::detail::interactive_animation;
 
@@ -61,5 +61,5 @@ void interactive_animation::contact_callback(bool& /**do_collide**/, SPHContact&
 void interactive_animation::create_shell(CPhysicsShellHolder* O)
 {
     inherited::create_shell(O);
-    physics_shell->add_ObjectContactCallback(contact_callback);
+    physics_shell->add_ContactEvent(on_contact);
 }

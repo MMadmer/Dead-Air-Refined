@@ -6,6 +6,7 @@
 
 #include "PHDefs.h"
 #include "PhysicsCommon.h"
+#include "ContactRules.h"
 #include "ICollideValidator.h"
 #include "xrServerEntities/alife_space.h"
 
@@ -100,12 +101,10 @@ public:
     virtual void set_DynamicLimits(float l_limit = default_l_limit, float w_limit = default_w_limit) = 0;
     virtual void set_DynamicScales(float l_scale = default_l_scale, float w_scale = default_w_scale) = 0;
     virtual void set_ContactCallback(ContactCallbackFun* callback) = 0;
-    virtual void set_ObjectContactCallback(ObjectContactCallbackFun* callback) = 0;
+    // Hears of what the bodies meet, once a step is over.
+    virtual void add_ContactEvent(ContactEventFun* listener) = 0;
+    virtual void remove_ContactEvent(ContactEventFun* listener) = 0;
     virtual void SetAnimated(bool v) = 0;
-    virtual void add_ObjectContactCallback(ObjectContactCallbackFun* callback) = 0;
-    virtual void remove_ObjectContactCallback(ObjectContactCallbackFun* callback) = 0;
-    virtual void set_CallbackData(void* cd) = 0;
-    virtual void* get_CallbackData() = 0;
     virtual void set_PhysicsRefObject(IPhysicsShellHolder* ref_object) = 0;
     virtual void set_LinearVel(const Fvector& velocity) = 0;
     virtual void set_AngularVel(const Fvector& velocity) = 0;
@@ -169,7 +168,8 @@ public:
     virtual const Fvector& local_mass_Center() = 0;
     virtual float getRadius() = 0;
     virtual void GetGlobalTransformDynamic(Fmatrix* m) const = 0;
-    virtual ObjectContactCallbackFun* get_ObjectContactCallback() = 0;
+    virtual const SPHContactRules& contact_rules() const = 0;
+    virtual void set_contact_rules(const SPHContactRules& rules) = 0;
     virtual void Fix() = 0;
     virtual void ReleaseFixed() = 0;
     virtual bool isFixed() = 0;
@@ -359,8 +359,20 @@ public:
     virtual CPhysicsJoint* get_Joint(LPCSTR bone_name) = 0;
     virtual CPhysicsJoint* get_JointByStoreOrder(u16 num) = 0;
     virtual u16 get_JointsNumber() = 0;
-    // Adds a callback to the shape of one bone, if there is one.
-    virtual void add_BoneContactCallback(u16 bone_id, ObjectContactCallbackFun* callback) = 0;
+    // Changes how every body of the shell meets others.
+    template <typename Change>
+    void change_contact_rules(Change change)
+    {
+        for (u16 i = 0; i < get_ElementsNumber(); ++i)
+        {
+            CPhysicsElement& element = *get_ElementByStoreOrder(i);
+            SPHContactRules rules = element.contact_rules();
+            change(rules);
+            element.set_contact_rules(rules);
+        }
+    }
+    // Hears of what the body of one bone meets, if there is one.
+    virtual void add_BoneContactEvent(u16 bone_id, ContactEventFun* listener) = 0;
     virtual void Freeze() = 0;
     virtual void UnFreeze() = 0;
     virtual void Disable() = 0;
@@ -381,7 +393,6 @@ public:
     virtual void ClearTracedGeoms() = 0;
     virtual void DisableGeomTrace() = 0;
     virtual void EnableGeomTrace() = 0;
-    virtual bool HasTracedGeoms() = 0;
 
     virtual void RunSimulation(bool place_current_forms = true) = 0;
     virtual void UpdateRoot() = 0;
@@ -400,9 +411,6 @@ public:
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
-
-// Lets a shell be pushed by what it meets and push nothing back.
-void StaticEnvironmentCB(bool& do_collide, SPHContact& contact);
 
 // Implementation creator
 CPhysicsJoint* P_create_Joint(

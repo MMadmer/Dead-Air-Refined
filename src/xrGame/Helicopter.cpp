@@ -132,7 +132,6 @@ void CHelicopter::Load(LPCSTR section)
 }
 
 void CHelicopter::reload(LPCSTR section) { inherited::reload(section); }
-static void CollisionCallbackAlife(bool& do_collide, SPHContact& /**contact**/) { do_collide = false; }
 bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 {
     SetfHealth(100.0f);
@@ -263,7 +262,7 @@ void CHelicopter::SpawnInitPhysics(CSE_Abstract* D)
     if (g_Alive())
     {
         PPhysicsShell()->EnabledCallbacks(FALSE);
-        PPhysicsShell()->set_ObjectContactCallback(CollisionCallbackAlife);
+        PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) { rules.ghost = true; });
         PPhysicsShell()->set_ContactCallback(nullptr);
         PPhysicsShell()->Disable();
     }

@@ -266,66 +266,12 @@ void CODEGeom::set_obj_contact_cb(ObjectContactCallbackFun* occb)
         dGeomUserDataSetObjectContactCallback(m_geom_transform, occb);
     }
 }
-void CODEGeom::add_obj_contact_cb(ObjectContactCallbackFun* occb)
+void CODEGeom::set_contact_owner(const SPHContactOwner* contacts)
 {
-    if (!m_geom_transform)
-        return;
-    if (geom())
-    {
-        VERIFY(dGeomGetUserData(geom()));
-        dGeomUserDataAddObjectContactCallback(geom(), occb);
-    }
-    else
-    {
-        VERIFY(dGeomGetUserData(m_geom_transform));
-        dGeomUserDataAddObjectContactCallback(m_geom_transform, occb);
-    }
+    if (dxGeomUserData* data = m_geom_transform ? dGeomGetUserData(geometry()) : nullptr)
+        data->contacts = contacts;
 }
-void CODEGeom::remove_obj_contact_cb(ObjectContactCallbackFun* occb)
-{
-    if (!m_geom_transform)
-        return;
-    if (geom())
-    {
-        VERIFY(dGeomGetUserData(geom()));
-        dGeomUserDataRemoveObjectContactCallback(geom(), occb);
-    }
-    else
-    {
-        VERIFY(dGeomGetUserData(m_geom_transform));
-        dGeomUserDataRemoveObjectContactCallback(m_geom_transform, occb);
-    }
-}
-void CODEGeom::set_callback_data(void* cd)
-{
-    if (!m_geom_transform)
-        return;
-    if (geom())
-    {
-        VERIFY(dGeomGetUserData(geom()));
-        dGeomUserDataSetCallbackData(geom(), cd);
-    }
-    else
-    {
-        VERIFY(dGeomGetUserData(m_geom_transform));
-        dGeomUserDataSetCallbackData(m_geom_transform, cd);
-    }
-}
-void* CODEGeom::get_callback_data()
-{
-    if (!m_geom_transform)
-        return nullptr;
-    if (geom())
-    {
-        VERIFY(dGeomGetUserData(geom()));
-        return dGeomGetUserData(geom())->callback_data;
-    }
-    else
-    {
-        VERIFY(dGeomGetUserData(m_geom_transform));
-        return dGeomGetUserData(m_geom_transform)->callback_data;
-    }
-}
+
 void CODEGeom::set_ref_object(IPhysicsShellHolder* ro)
 {
     if (!m_geom_transform)

@@ -35,6 +35,8 @@ target_sources_grouped(
     DamageSource.h
     ode_include.h
     ode_redefine.h
+    ContactEvents.cpp
+    ContactEvents.h
     PhysicsCommon.h
     PhysicsContact.cpp
     PhysicsContact.h

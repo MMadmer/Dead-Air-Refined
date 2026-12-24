@@ -25,7 +25,7 @@ void CPHCollisionDamageReceiver::Init()
             u16 index = K->LL_BoneID(item.first.c_str());
             R_ASSERT3(index != BI_NONE, "Wrong bone name", item.first.c_str());
             BoneInsert(index, float(atof(item.second.c_str())));
-            sh->PPhysicsShell()->add_BoneContactCallback(index, DamageReceiverCollisionCallback);
+            sh->PPhysicsShell()->add_BoneContactEvent(index, DamageReceiverCollisionCallback);
         }
     }
 }

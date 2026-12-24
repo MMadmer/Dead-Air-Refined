@@ -20,6 +20,7 @@ extern CPHWorld* ph_world;
 ///////////////////////////////////////////////////////////////////
 
 #include "ExtendedGeom.h"
+#include "PHWorld.h"
 
 const float default_w_limit = 9.8174770f; //(M_PI/16.f/(fixed_step=0.02f));
 const float default_l_limit = 150.f; //(3.f/fixed_step=0.02f);
@@ -60,6 +61,7 @@ void EndContactsPass()
     dJointGroupEmpty(ContactGroup);
     ContactFeedBacks.empty();
     ContactEffectors.EndPass();
+    inl_ph_world().tell_contacts();
 }
 
 IC static int CollideIntoGroup(
@@ -203,6 +205,7 @@ IC static int CollideIntoGroup(
             surface.bounce = std::min(material_1->fPHBouncing, material_2->fPHBouncing);
         }
         /////////////////////////////////////////////////////////////////////////////////////////////////
+        apply_contact_rules(c, material_idx_1, material_idx_2, do_collide);
         call_contact_callbacks(c, false, material_idx_1, material_idx_2, do_collide);
         call_contact_callbacks(c, true, material_idx_1, material_idx_2, do_collide);
 

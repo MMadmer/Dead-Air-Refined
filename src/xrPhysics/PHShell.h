@@ -124,12 +124,10 @@ public:
     void set_DynamicLimits(float l_limit = default_l_limit, float w_limit = default_w_limit) override;
     void set_DynamicScales(float l_scale = default_l_scale, float w_scale = default_w_scale) override;
     void set_ContactCallback(ContactCallbackFun* callback) override;
-    void set_ObjectContactCallback(ObjectContactCallbackFun* callback) override;
     void SetAnimated(bool v) override;
-    void add_ObjectContactCallback(ObjectContactCallbackFun* callback) override;
-    void remove_ObjectContactCallback(ObjectContactCallbackFun* callback) override;
-    void set_CallbackData(void* cd) override;
-    void* get_CallbackData() override;
+    void add_ContactEvent(ContactEventFun* listener) override;
+    void remove_ContactEvent(ContactEventFun* listener) override;
+    void forget_contact_rules();
     void set_PhysicsRefObject(IPhysicsShellHolder* ref_object) override;
     IPhysicsShellHolder* PhysicsRefObject() { return (*elements.begin())->PhysicsRefObject(); }
     // breakbable interface
@@ -178,7 +176,7 @@ public:
     CPhysicsJoint* get_Joint(LPCSTR bone_name) override;
     CPhysicsJoint* get_JointByStoreOrder(u16 num) override;
     u16 get_JointsNumber() override;
-    void add_BoneContactCallback(u16 bone_id, ObjectContactCallbackFun* callback) override;
+    void add_BoneContactEvent(u16 bone_id, ContactEventFun* listener) override;
 
     void Enable() override;
     void Disable() override;
@@ -231,7 +229,6 @@ public:
     void ClearTracedGeoms() override;
     void DisableGeomTrace() override;
     void EnableGeomTrace() override;
-    bool HasTracedGeoms() override { return !m_traced_geoms.empty(); }
     void SetPrefereExactIntegration() override;
     void CutVelocity(float l_limit, float a_limit) override;
     ///////////	//////////////////////////////////////////////////////////////////////////////////////////
@@ -249,6 +246,7 @@ protected:
     void ClearCashedTries();
 
 private:
+    void meet_doors();
     // breakable
     void setEndElementSplitter();
     void setElementSplitter(u16 element_number, u16 splitter_position);

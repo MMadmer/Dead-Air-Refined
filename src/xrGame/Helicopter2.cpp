@@ -199,10 +199,8 @@ void CHelicopter::PHHit(SHit& H)
 #include "team_hierarchy_holder.h"
 #include "squad_hierarchy_holder.h"
 
-static void CollisionCallbackDead(bool& do_collide, SPHContact& contact)
+static void on_wreck_contact(const SPHContactEvent& contact)
 {
-    do_collide = true;
-
     CHelicopter* helicopter = smart_cast<CHelicopter*>(contact.own.holder);
     if (helicopter && !helicopter->m_exploded)
         helicopter->m_ready_explode = true;
@@ -236,7 +234,11 @@ void CHelicopter::DieHelicopter()
 
         /// PPhysicsShell()=P_build_Shell	(this,false);
         PPhysicsShell()->EnabledCallbacks(TRUE);
-        PPhysicsShell()->set_ObjectContactCallback(CollisionCallbackDead);
+        PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) {
+            rules.ghost = false;
+            rules.all_obstacles = true;
+        });
+        PPhysicsShell()->add_ContactEvent(on_wreck_contact);
         PPhysicsShell()->set_ContactCallback(ContactShotMark);
     }
     Fvector lin_vel;

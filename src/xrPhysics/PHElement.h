@@ -93,12 +93,10 @@ public:
     void drop_geometry(xr_vector<IPhysicsGeometry*>& taken) override;
     bool has_geoms() override { return CPHGeometryOwner::has_geoms(); }
     void set_ContactCallback(ContactCallbackFun* callback) override; // aux (may not be)
-    void set_ObjectContactCallback(ObjectContactCallbackFun* callback) override; // called anywhere ph state influent
-    void add_ObjectContactCallback(ObjectContactCallbackFun* callback) override; // called anywhere ph state influent
-    void remove_ObjectContactCallback(ObjectContactCallbackFun* callback) override;
-    void set_CallbackData(void* cd) override;
-    void* get_CallbackData() override;
-    ObjectContactCallbackFun* get_ObjectContactCallback() override;
+    void add_ContactEvent(ContactEventFun* listener) override { CPHGeometryOwner::add_ContactEvent(listener); }
+    void remove_ContactEvent(ContactEventFun* listener) override { CPHGeometryOwner::remove_ContactEvent(listener); }
+    const SPHContactRules& contact_rules() const override { return CPHGeometryOwner::contact_rules(); }
+    void set_contact_rules(const SPHContactRules& rules) override { CPHGeometryOwner::set_contact_rules(rules); }
     void set_PhysicsRefObject(IPhysicsShellHolder* ref_object) override; // aux
     IPhysicsShellHolder* PhysicsRefObject() override { return m_phys_ref_object; } // aux
     void SetMaterial(u16 m) override; // aux

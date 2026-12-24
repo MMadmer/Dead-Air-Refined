@@ -49,25 +49,15 @@ void CPHStaticGeomShell::hold_pose_of(IKinematics* model)
 }
 
 CPHStaticGeomShell::CPHStaticGeomShell() { spatial.type |= STYPE_PHYSIC; }
-void P_BuildStaticGeomShell(CPHStaticGeomShell* pUnbrokenObject, IPhysicsShellHolder* obj,
-    ObjectContactCallbackFun* object_contact_callback, const Fobb& b)
+void P_BuildStaticGeomShell(CPHStaticGeomShell* pUnbrokenObject, IPhysicsShellHolder* obj, const Fobb& b)
 {
     pUnbrokenObject->add_Box(b);
     pUnbrokenObject->Activate(obj->ObjectXFORM());
 
     pUnbrokenObject->set_PhysicsRefObject(obj);
-    pUnbrokenObject->set_ObjectContactCallback(object_contact_callback);
     CPHCollideValidator::SetNonDynamicObject(*pUnbrokenObject);
 }
-CPHStaticGeomShell* P_BuildStaticGeomShell(
-    IPhysicsShellHolder* obj, ObjectContactCallbackFun* object_contact_callback, const Fobb& b)
-{
-    CPHStaticGeomShell* pUnbrokenObject = xr_new<CPHStaticGeomShell>();
-    P_BuildStaticGeomShell(pUnbrokenObject, obj, object_contact_callback, b);
-    return pUnbrokenObject;
-}
-
-IPHStaticGeomShell* P_BuildStaticGeomShell(IPhysicsShellHolder* obj, ObjectContactCallbackFun* object_contact_callback)
+IPHStaticGeomShell* P_BuildStaticGeomShell(IPhysicsShellHolder* obj, ContactEventFun* listener)
 {
     Fobb b;
     IKinematics* K = obj->ObjectKinematics();
@@ -77,7 +67,9 @@ IPHStaticGeomShell* P_BuildStaticGeomShell(IPhysicsShellHolder* obj, ObjectConta
     K->GetBox().getradius(b.m_halfsize);
 
     b.xform_set(Fidentity);
-    CPHStaticGeomShell* pUnbrokenObject = P_BuildStaticGeomShell(obj, object_contact_callback, b);
+    CPHStaticGeomShell* pUnbrokenObject = xr_new<CPHStaticGeomShell>();
+    P_BuildStaticGeomShell(pUnbrokenObject, obj, b);
+    pUnbrokenObject->add_ContactEvent(listener);
 
     K->CalculateBones(TRUE);
     pUnbrokenObject->hold_pose_of(K);
@@ -108,7 +100,7 @@ public:
 IPHStaticGeomShell* P_BuildLeaderGeomShell(IClimableObject* obj, ObjectContactCallbackFun* callback, const Fobb& b)
 {
     CPHLeaderGeomShell* pStaticShell = xr_new<CPHLeaderGeomShell>(obj);
-    P_BuildStaticGeomShell(smart_cast<CPHStaticGeomShell*>(pStaticShell), smart_cast<IPhysicsShellHolder*>(obj), nullptr, b);
+    P_BuildStaticGeomShell(smart_cast<CPHStaticGeomShell*>(pStaticShell), smart_cast<IPhysicsShellHolder*>(obj), b);
     pStaticShell->SetMaterial(obj->Material());
     pStaticShell->set_ObjectContactCallback(callback);
     return pStaticShell;

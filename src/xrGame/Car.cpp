@@ -173,13 +173,6 @@ bool CCar::net_Spawn(CSE_Abstract* DC)
     return (CScriptEntity::net_Spawn(DC) && R);
 }
 
-void CCar::ActorObstacleCallback(bool& do_collide, SPHContact& contact)
-{
-    if (contact.own.material->Flags.test(SGameMtl::flActorObstacle) ||
-        contact.other.material->Flags.test(SGameMtl::flActorObstacle))
-        do_collide = true;
-}
-
 void CCar::SpawnInitPhysics(CSE_Abstract* D)
 {
     CSE_PHSkeleton* so = smart_cast<CSE_PHSkeleton*>(D);
@@ -191,7 +184,6 @@ void CCar::SpawnInitPhysics(CSE_Abstract* D)
     K->CalculateBones(TRUE);
     Init(); // inits m_driving_wheels,m_steering_wheels,m_breaking_wheels values using recieved in ParceDefinitions &
     // from bone_map
-    // PPhysicsShell()->add_ObjectContactCallback(ActorObstacleCallback);
     SetDefaultNetState(so);
     CPHUpdateObject::Activate();
 }
@@ -494,7 +486,7 @@ void CCar::detach_Actor()
         return;
     Owner()->setVisible(true);
     CHolderCustom::detach_Actor();
-    PPhysicsShell()->remove_ObjectContactCallback(ActorObstacleCallback);
+    PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) { rules.actor_obstacles = false; });
     NeutralDrive();
     Unclutch();
     ResetKeys();
@@ -527,7 +519,7 @@ bool CCar::attach_Actor(CGameObject* actor)
     m_driver_place = instance.mTransform;
     OnCameraChange(ectFirst);
     PPhysicsShell()->Enable();
-    PPhysicsShell()->add_ObjectContactCallback(ActorObstacleCallback);
+    PPhysicsShell()->change_contact_rules([](SPHContactRules& rules) { rules.actor_obstacles = true; });
     processing_activate();
     ReleaseHandBreak();
 

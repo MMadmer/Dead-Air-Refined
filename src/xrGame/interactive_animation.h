@@ -20,5 +20,5 @@ public:
 private:
     void create_shell(CPhysicsShellHolder* O) override;
     bool collide();
-    static void contact_callback(bool& do_collide, SPHContact& contact);
+    static void on_contact(const SPHContactEvent& contact);
 };

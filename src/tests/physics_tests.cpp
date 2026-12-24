@@ -408,6 +408,65 @@ TEST(physics, passable_ground)
     stage.value("actor_height", walker.position().y, 0.02f);
 }
 
+// The rules of two shells say whether they stop each other; who listens is told of what met once the step is over.
+TEST(physics, meets_by_rules)
+{
+    Stage stage("meets_by_rules", plain());
+    // Whether a crate comes to rest on another one.
+    const auto stops = [&stage](const auto& lower_rule, const auto& upper_rule) {
+        Body lower, upper;
+        one_box(lower, vec(0.2f, 0.2f, 0.2f), 20.f);
+        one_box(upper, vec(0.2f, 0.2f, 0.2f), 20.f);
+        lower.build(vec(0.f, 0.2f, 0.f));
+        upper.build(vec(0.f, 0.8f, 0.f));
+        lower.shell->change_contact_rules([&](SPHContactRules& rules) { lower_rule(rules, upper); });
+        upper.shell->change_contact_rules([&](SPHContactRules& rules) { upper_rule(rules, lower); });
+        stage.run(1.f);
+        return upper.position().y > 0.5f;
+    };
+    const auto common = [](SPHContactRules&, const Body&) {};
+    const auto door = [](SPHContactRules& rules, const Body&) { rules.door = true; };
+    const auto held = [](SPHContactRules& rules, const Body&) { rules.held_by_doors = true; };
+    const auto thrown = [](SPHContactRules& rules, const Body& thrower) { rules.passes = &thrower; };
+    stage.holds("stops_on_a_crate", stops(common, common));
+    stage.holds("passes_its_thrower", !stops(common, thrown));
+    stage.holds("passes_a_door", !stops(door, common));
+    stage.holds("held_by_a_door", stops(door, held));
+
+    {
+        Body light, heavy;
+        one_box(light, vec(0.2f, 0.2f, 0.2f), 1.f);
+        one_box(heavy, vec(0.2f, 0.2f, 0.2f), 500.f);
+        light.build(vec(2.f, 0.2f, 0.f));
+        heavy.build(vec(0.f, 0.2f, 0.f));
+        heavy.shell->change_contact_rules([](SPHContactRules& rules) { rules.others_stand = true; });
+        heavy.throw_at(vec(8.f, 0.f, 0.f));
+        stage.run(2.f);
+        stage.holds("stopped_by_what_it_does_not_push",
+            _abs(light.position().x - 2.f) < 0.02f && heavy.position().x < 1.65f);
+    }
+
+    // It falls through the ground, hears of it and is taken out of the world by its listener.
+    static SPHContactEvent met;
+    static int times;
+    times = 0;
+    Body ball;
+    one_ball(ball, 0.1f, 5.f);
+    ball.build(vec(0.f, 1.f, 0.f));
+    ball.shell->change_contact_rules([](SPHContactRules& rules) { rules.ghost = true; });
+    ball.shell->add_ContactEvent([](const SPHContactEvent& contact) {
+        met = contact;
+        ++times;
+        static_cast<Body*>(contact.own.holder)->remove();
+    });
+    stage.run(1.f);
+    stage.holds("told_of_the_ground", times > 0 && !met.other.shape && met.other.material_idx == mConcrete);
+    stage.holds("met_from_above", met.normal.y > 0.99f && met.own_middle.y > 0.f);
+    // Its weight over the way it has fallen, less what the air took.
+    stage.holds("energy_of_the_fall", met.energy > 70.f && met.energy < 95.f);
+    stage.holds("taken_out", !ball.shell);
+}
+
 //
 // Joints
 //
@@ -878,18 +937,14 @@ TEST(physics, car_drives)
     stage.value("lean", car.lean(), 1.5f);
 }
 
-// The wheels of the game's cars damp the ground they stand on, as their configs say: a car drives over a kerb and comes to
-// rest behind it.
-TEST(physics, car_on_damped_wheels)
+// A car drives over a kerb and comes to rest behind it; it is not thrown up.
+TEST(physics, car_over_a_kerb)
 {
     Ground ground;
     ground.floor(vec(0.f, 0.f, 0.f), 60.f, mConcrete);
     ground.box(vec(-5.f, 0.f, -0.25f), vec(5.f, 0.1f, 0.25f), mConcrete);
-    Stage stage("car_damped", ground);
+    Stage stage("car_kerb", ground);
     TestCar car(vec(0.f, 0.6f, -20.f));
-    for (u16 i = 1; i <= 4; ++i)
-        car.body.shell->get_ElementByStoreOrder(i)->add_ObjectContactCallback(
-            [](bool&, SPHContact& contact) { MulSprDmp(contact.softness, contact.correction, 1.f, 10.f); });
     stage.watch(*car.body.shell);
     stage.run(2.f);
     const float stands = car.position().y;

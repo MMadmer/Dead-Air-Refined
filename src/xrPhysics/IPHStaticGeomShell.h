@@ -13,7 +13,7 @@ inline IPHStaticGeomShell::~IPHStaticGeomShell() = default;
 class IPhysicsShellHolder;
 class IClimableObject;
 IPHStaticGeomShell* P_BuildStaticGeomShell(
-    IPhysicsShellHolder* obj, ObjectContactCallbackFun* object_contact_callback);
+    IPhysicsShellHolder* obj, ContactEventFun* listener);
 IPHStaticGeomShell* P_BuildLeaderGeomShell(
     IClimableObject* obj, ObjectContactCallbackFun* callback, const Fobb& b);
 void DestroyStaticGeomShell(IPHStaticGeomShell*& p);

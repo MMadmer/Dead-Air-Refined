@@ -65,7 +65,7 @@ void imotion_position::interactive_motion_diagnostic(LPCSTR message)
 CPhysicsShellHolder* collide_obj = nullptr;
 #endif
 
-static void get_depth(bool& /**do_collide**/, SPHContact& contact)
+static void get_depth(const SPHContactEvent& contact)
 {
     using namespace ::detail::imotion_position;
 
@@ -128,7 +128,7 @@ void imotion_position::state_start()
         make_string("can not use cyclic anim in death animth motion: %s", KA->LL_MotionDefName_dbg(B.motionID).first));
     time_to_end = B.timeTotal - (SAMPLE_SPF + EPS) - B.timeCurrent;
     time_to_end /= B.speed;
-    shell->add_ObjectContactCallback(get_depth);
+    shell->add_ContactEvent(get_depth);
 
     if (!is_enabled())
         return;
@@ -197,7 +197,7 @@ void imotion_position::state_end()
 #ifdef DEBUG
     dbg_draw_state_end(shell);
 #endif
-    shell->remove_ObjectContactCallback(get_depth);
+    shell->remove_ContactEvent(get_depth);
     IKinematics* K = shell->PKinematics();
     disable_update(false);
     K->HoldPose(false);

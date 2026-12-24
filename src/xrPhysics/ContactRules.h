@@ -16,6 +16,7 @@ struct SPHContactRules
     bool ghost{}; // holds nothing and is held by nothing, and meets things all the same
     bool others_stand{}; // whatever it meets is not pushed by it and stands like the level
     bool actor_obstacles{}; // is held by an obstacle for the actor, though its material lets bodies through
+    bool all_obstacles{}; // is held by any material that lets bodies through
     bool door{}; // lets through whatever is somebody's and is not held by doors
     bool held_by_doors{};
     bool heard{}; // the game is told of its contacts

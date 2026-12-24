@@ -333,9 +333,3 @@ float NonElasticCollisionEnergy(CPhysicsElement* e1, CPhysicsElement* e2, const 
     VERIFY(b2);
     return E_NL(b1, b2, cast_fp(norm));
 }
-
-void StaticEnvironmentCB(bool& do_collide, SPHContact& contact)
-{
-    contact.response = SPHContact::respOwn;
-    do_collide = true;
-}

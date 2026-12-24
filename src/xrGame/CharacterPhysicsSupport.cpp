@@ -1074,7 +1074,7 @@ void CCharacterPhysicsSupport::FlyTo(const Fvector& disp)
     physics_world()->Freeze();
     bool g = m_pPhysicsShell->get_ApplyByGravity();
     m_pPhysicsShell->set_ApplyByGravity(false);
-    m_pPhysicsShell->add_ObjectContactCallback(StaticEnvironmentCB);
+    m_pPhysicsShell->change_contact_rules([](SPHContactRules& rules) { rules.others_stand = true; });
     m_pPhysicsShell->UnFreeze();
     Fvector vel;
     vel.set(disp);
@@ -1088,7 +1088,7 @@ void CCharacterPhysicsSupport::FlyTo(const Fvector& disp)
         physics_world()->Step();
     }
     m_pPhysicsShell->set_ApplyByGravity(g);
-    m_pPhysicsShell->remove_ObjectContactCallback(StaticEnvironmentCB);
+    m_pPhysicsShell->change_contact_rules([](SPHContactRules& rules) { rules.others_stand = false; });
     physics_world()->UnFreeze();
 }
 

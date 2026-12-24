@@ -211,7 +211,7 @@ void Contacts::meet(
         if (contact.mPenetrationDepth >= -touch_gap)
             slow_down(record, ground, contact.mWorldSpaceNormal);
         const auto stops_actor = [](const SGameMtl& material) { return material.Flags.test(SGameMtl::flActorObstacle); };
-        if (ground.Flags.test(SGameMtl::flPassable) &&
+        if (ground.Flags.test(SGameMtl::flPassable) && !record.rules.all_obstacles &&
             !(record.rules.actor_obstacles && (stops_actor(*material1) || stops_actor(*material2))))
             held = false;
     }

@@ -10,21 +10,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/PhysicsShell.h"
 
-CCar::SWheel::SWheelCollisionParams::SWheelCollisionParams()
-{
-    spring_factor = 1;
-    damping_factor = 1;
-    mu_factor = 1;
-}
-
-void CCar::SWheel::WheellCollisionCallback(bool& /**do_collide**/, SPHContact& contact)
-{
-    const SWheelCollisionParams& cp = *static_cast<SWheelCollisionParams*>(contact.own.callback_data);
-    contact.friction *= cp.mu_factor;
-    MulSprDmp(contact.softness, contact.correction, cp.spring_factor, cp.damping_factor);
-}
-/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 bool CCar::WheelHit(float P, s16 element, ALife::EHitType hit_type)
 {
     xr_map<u16, SWheel>::iterator i = m_wheels_map.find(element);
@@ -53,8 +38,9 @@ void CCar::SWheel::Init()
     R_ASSERT2(joint->IsWheelJoint(), "No wheel join was set for a wheel, only wheel-joint valid!!!");
 
     ApplyDriveAxisVelTorque(0.f, 0.f);
-    e->add_ObjectContactCallback(WheellCollisionCallback);
-    e->set_CallbackData((void*)&collision_params);
+    SPHContactRules rules = e->contact_rules();
+    rules.grip = grip;
+    e->set_contact_rules(rules);
     e->SetAirResistance(0, 0);
     inited = true;
 }
@@ -64,20 +50,9 @@ void CCar::SWheel::Load(LPCSTR section)
     CInifile* ini = K->LL_UserData();
     VERIFY(ini);
     if (ini->section_exist(section))
-    {
-        collision_params.damping_factor =
-            READ_IF_EXISTS(ini, r_float, section, "damping_factor", collision_params.damping_factor);
-        collision_params.spring_factor =
-            READ_IF_EXISTS(ini, r_float, section, "spring_factor", collision_params.spring_factor);
-        collision_params.mu_factor =
-            READ_IF_EXISTS(ini, r_float, section, "friction_factor", collision_params.mu_factor);
-    }
+        grip = READ_IF_EXISTS(ini, r_float, section, "friction_factor", grip);
     else if (ini->section_exist("wheels_params"))
-    {
-        collision_params.damping_factor = ini->r_float("wheels_params", "damping_factor");
-        collision_params.spring_factor = ini->r_float("wheels_params", "spring_factor");
-        collision_params.mu_factor = ini->r_float("wheels_params", "friction_factor");
-    }
+        grip = ini->r_float("wheels_params", "friction_factor");
 }
 void CCar::SWheel::ApplyDriveAxisTorque(float torque)
 {
