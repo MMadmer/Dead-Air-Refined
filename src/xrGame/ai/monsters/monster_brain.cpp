@@ -14,60 +14,24 @@
 #include "EntityCondition.h"
 #include "alife_simulator.h"
 
-void CMonsterBrain::load(pcstr section)
+namespace
 {
-    Skills::Overlay overlay;
-    const auto take = [&overlay](pcstr from) {
-        for (const CInifile::Item& item : pSettings->r_section(from).Data)
-            overlay.entries.push_back({from, {item.first.c_str(), item.second.empty() ? "" : item.second.c_str()}});
-    };
-
-    string128 species;
-    xr_sprintf(species, "brain_%s", m_kind.name);
-    if (pSettings->section_exist(species))
-        take(species);
-    if (pSettings->line_exist(section, "brain"))
-    {
-        const pcstr own = pSettings->r_string(section, "brain");
-        if (pSettings->section_exist(own))
-            take(own);
-        else
-            Msg("! [%s] brain = %s: there is no such section", section, own);
-    }
-
-    load_roles(overlay);
-
-    // A skill of a config brings a common state the species has none of.
-    const std::span<const StateNode> own = m_kind.tree();
-    xr_vector<StateNode> nodes(own.begin(), own.end());
-    for (const Skills::Overlay::Entry& entry : overlay.entries)
-    {
-        Skills::Skill skill;
-        xr_string mistake;
-        if (strchr(entry.row.name, '.') || !Skills::read(entry.row, skill, mistake))
-            continue;
-        const std::span<const StateNode> common = Brains::common_states();
-        const auto state = std::ranges::find(common, skill.state, &StateNode::id);
-        if (state != common.end() && std::ranges::find(nodes, skill.state, &StateNode::id) == nodes.end())
-            nodes.push_back(*state);
-    }
-
-    m_tree.make(*this, nodes);
-    inherited::load(overlay);
-
-    for (const Skills::Overlay::Entry& entry : overlay.entries)
-        if (!entry.taken)
-            Msg("! [%s] %s: a %s makes no such choice", entry.section, entry.row.name, m_kind.name);
-}
-
-// "squad.<name>": a role in the attack of the pack it leads.
-void CMonsterBrain::load_roles(Skills::Overlay& overlay)
+struct KnownPlan
 {
-    const auto add = [this](pcstr section, const Skills::Row& row) {
+    const BrainKind* kind;
+    shared_str own; // the section a monster names, null for none
+    std::shared_ptr<const BrainPlan> plan;
+};
+xr_vector<KnownPlan> known_plans;
+
+// "squad.<name>": a role in the attack of the pack a monster leads.
+void read_roles(Skills::Overlay& overlay, Pack::Roles& roles)
+{
+    const auto add = [&roles](pcstr section, const Skills::Row& row) {
         Pack::Role role;
         xr_string mistake;
         if (Pack::read(row, role, mistake))
-            m_roles.put(std::move(role));
+            roles.put(std::move(role));
         else
             Msg("! [%s] squad.%s = %s: %s", section, row.name, row.words, mistake.c_str());
     };
@@ -84,10 +48,81 @@ void CMonsterBrain::load_roles(Skills::Overlay& overlay)
 
         const pcstr own = entry.row.name + choice.size();
         if (!xr_strcmp(entry.row.words, "off"))
-            m_roles.remove(own);
+            roles.remove(own);
         else
             add(entry.section, {own, entry.row.words});
     }
+}
+} // namespace
+
+void forget_brain_plans() { known_plans.clear(); }
+
+void CMonsterBrain::load(pcstr section)
+{
+    const shared_str own = READ_IF_EXISTS(pSettings, r_string, section, "brain", nullptr);
+    const auto known = std::ranges::find_if(
+        known_plans, [this, &own](const KnownPlan& it) { return it.kind == &m_kind && it.own == own; });
+    if (known != known_plans.end())
+    {
+        m_plan = known->plan;
+        m_tree.make(*this, m_plan->states);
+    }
+    else
+    {
+        m_plan = read_plan(section, own);
+        known_plans.push_back({&m_kind, own, m_plan});
+    }
+
+    std::span<const Skills::Table> tables(m_plan->tables);
+    take_skills(tables);
+}
+
+std::shared_ptr<const BrainPlan> CMonsterBrain::read_plan(pcstr section, const shared_str& own)
+{
+    const auto plan = std::make_shared<BrainPlan>();
+    Skills::Overlay overlay;
+    const auto take = [&overlay](pcstr from) {
+        for (const CInifile::Item& item : pSettings->r_section(from).Data)
+            overlay.entries.push_back({from, {item.first.c_str(), item.second.empty() ? "" : item.second.c_str()}});
+    };
+
+    string128 species;
+    xr_sprintf(species, "brain_%s", m_kind.name);
+    if (pSettings->section_exist(species))
+        take(species);
+    if (own)
+    {
+        if (pSettings->section_exist(own))
+            take(own.c_str());
+        else
+            Msg("! [%s] brain = %s: there is no such section", section, own.c_str());
+    }
+
+    read_roles(overlay, plan->roles);
+
+    // A skill of a config brings a common state the species has none of.
+    const std::span<const StateNode> states = m_kind.tree();
+    xr_vector<StateNode>& nodes = plan->states;
+    nodes.assign(states.begin(), states.end());
+    for (const Skills::Overlay::Entry& entry : overlay.entries)
+    {
+        Skills::Skill skill;
+        xr_string mistake;
+        if (strchr(entry.row.name, '.') || !Skills::read(entry.row, skill, mistake))
+            continue;
+        const std::span<const StateNode> common = Brains::common_states();
+        const auto state = std::ranges::find(common, skill.state, &StateNode::id);
+        if (state != common.end() && std::ranges::find(nodes, skill.state, &StateNode::id) == nodes.end())
+            nodes.push_back(*state);
+    }
+
+    m_tree.make(*this, nodes);
+    read_skills(overlay, plan->tables);
+
+    for (const Skills::Overlay::Entry& entry : overlay.entries)
+        if (!entry.taken)
+            Msg("! [%s] %s: a %s makes no such choice", entry.section, entry.row.name, m_kind.name);
+    return plan;
 }
 
 void CMonsterBrain::update()

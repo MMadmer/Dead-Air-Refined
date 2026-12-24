@@ -2,6 +2,7 @@
 #include "ai_space.h"
 #include "object_factory.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/brain_plan.h"
 
 #include "entity_alive.h"
 #include "ui/UIInventoryUtilities.h"
@@ -56,6 +57,7 @@ void clean_game_globals()
     forget_tasks();
     forget_characters();
     forget_factions();
+    forget_brain_plans();
 
     // static shader for blood
     CEntityAlive::UnloadBloodyWallmarks();
