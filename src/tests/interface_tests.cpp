@@ -14,9 +14,9 @@
 
 namespace
 {
-pcstr text_of(const CUIXml& layout) { return layout.Read("line", 0, "none"); }
+pcstr layout_line(const CUIXml& layout) { return layout.Read("line", 0, "none"); }
 
-bool load(CUIXml& layout, pcstr file = "layout.xml", bool once = false)
+bool load_layout(CUIXml& layout, pcstr file = "layout.xml", bool once = false)
 {
     return once ? layout.LoadOnce(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, file, false) :
                   layout.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, file, false);
@@ -29,17 +29,17 @@ TEST(interface, windows_of_one_layout_read_one_tree)
     configs.Lay("ui\\", "layout.xml", "<w><line>first</line><box a=\"1\"/></w>");
 
     CUIXml one, other, alone;
-    CHECK(load(one) && load(other) && load(alone, "layout.xml", true));
+    CHECK(load_layout(one) && load_layout(other) && load_layout(alone, "layout.xml", true));
     CHECK(one.GetRoot() && one.GetRoot() == other.GetRoot() && alone.GetRoot() != one.GetRoot());
     CHECK(!xr_strcmp(other.m_xml_file_name, one.m_xml_file_name) && other.m_xml_file_name[0]);
-    CHECK(!load(alone, "nobody_wrote_it.xml"));
+    CHECK(!load_layout(alone, "nobody_wrote_it.xml"));
 
     // A place in the document is of its reader alone.
     one.SetLocalRoot(one.NavigateToNode("box"));
     CHECK(!other.GetLocalRoot());
     CUIXml later;
-    CHECK(load(later) && !later.GetLocalRoot());
-    CHECK(load(one) && !one.GetLocalRoot());
+    CHECK(load_layout(later) && !later.GetLocalRoot());
+    CHECK(load_layout(one) && !one.GetLocalRoot());
     CUIXml::ForgetLayouts();
 }
 
@@ -49,17 +49,17 @@ TEST(interface, a_layout_changed_by_one_window_stays_for_the_others)
     configs.Lay("ui\\", "layout.xml", "<w><!-- of a file --><line>first</line><box a=\"1\" b=\"2\"><line>inner</line></box></w>");
 
     CUIXml reader, writer;
-    CHECK(load(reader) && load(writer));
+    CHECK(load_layout(reader) && load_layout(writer));
     XMS::ApplyXmlPatchText(writer,
         "<xms-patch target=\"ui\\layout.xml\"><set-attr node=\"box\" name=\"a\" value=\"7\"/>"
         "<append into=\"box\"><extra/></append></xms-patch>", "test");
     CHECK(writer.ReadAttribInt("box", 0, "a", 0) == 7 && writer.NavigateToNode("box:extra"));
     // The rest of it is a copy.
-    CHECK(writer.ReadAttribInt("box", 0, "b", 0) == 2 && !xr_strcmp(text_of(writer), "first"));
+    CHECK(writer.ReadAttribInt("box", 0, "b", 0) == 2 && !xr_strcmp(layout_line(writer), "first"));
     CHECK(!xr_strcmp(writer.Read("box:line", 0, ""), "inner"));
 
     CUIXml later;
-    CHECK(load(later));
+    CHECK(load_layout(later));
     for (const CUIXml* layout : {&reader, &later})
         CHECK(layout->ReadAttribInt("box", 0, "a", 0) == 1 && !layout->NavigateToNode("box:extra"));
 
@@ -75,21 +75,21 @@ TEST(interface, a_layout_is_read_again_after_a_reset_and_when_the_configs_are)
     const tests::Configs configs;
     configs.Lay("ui\\", "layout.xml", "<w><line>first</line></w>");
     CUIXml before;
-    CHECK(load(before));
+    CHECK(load_layout(before));
 
     // Read again with the folder.
     configs.Lay("ui\\", "layout.xml", "<w><line>the second</line></w>");
     CUIXml after;
-    CHECK(load(after) && !xr_strcmp(text_of(after), "the second"));
-    CHECK(!xr_strcmp(text_of(before), "first"));
+    CHECK(load_layout(after) && !xr_strcmp(layout_line(after), "the second"));
+    CHECK(!xr_strcmp(layout_line(before), "first"));
 
     // Files written elsewhere are no reason.
     tests::lay_game_file("sounds\\", "note.txt", "x");
     CUIXml same;
-    CHECK(load(same) && same.GetRoot() == after.GetRoot());
+    CHECK(load_layout(same) && same.GetRoot() == after.GetRoot());
 
     CUIXml::ForgetLayouts();
-    CHECK(load(same) && same.GetRoot() != after.GetRoot() && !xr_strcmp(text_of(same), "the second"));
+    CHECK(load_layout(same) && same.GetRoot() != after.GetRoot() && !xr_strcmp(layout_line(same), "the second"));
     CUIXml::ForgetLayouts();
 }
 
