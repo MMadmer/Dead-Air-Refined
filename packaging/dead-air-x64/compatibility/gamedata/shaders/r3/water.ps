@@ -70,6 +70,10 @@ Texture2D	s_leaves;
 #include "da_water_field.h"		// the baked field: depth, bank distance, the ripple sim
 #include "da_water_caustic.h"		// the sun through this surface, onto what is behind it
 #include "da_rt_consumer.h"		// ray traced reflections (DirectX 12, RTX)
+#ifndef DA_WATER_RT_REQUEST
+#include "da_light_grid.h"		// the lamps that reach the surface
+#include "da_light_units.h"
+#endif
 
 // x = rain density 0..1.
 uniform float4 rain_params;
@@ -318,7 +322,34 @@ float4 main( vf I ) : SV_Target
 	// sky openness, sun by sun access. Using it rather than a global irradiance is what keeps
 	// water in shadow dark and water in the open bright. Both the column and the mirror the
 	// underside shows are lit by it, so it is solved before either.
+#ifdef DA_WATER_RT_REQUEST
 	const float3 irradiance = I.c0.rgb;
+#else
+	float3 irradiance = I.c0.rgb;
+	// The lamps on the surface and their glint, as the sun's below. They come without their shadows, so only the lamps
+	// the camera sees light by do.
+	float3 lamp_glint = 0.0f;
+	[branch]
+	if ( !under && da_light_grid.x > 0.5f )
+	{
+		DaLightWalk walk = da_light_walk( da_grid_cell( Pw, da_light_grid_inner, da_light_grid_outer ) );
+		uint i;
+		[loop]
+		while ( da_light_next( walk, i ) )
+		{
+			const DaGridLight L = s_da_lights[ i ];
+			const float3 to_lamp = L.pos.xyz - Pw;
+			const float k = ( L.info.x & DA_LIGHT_SEEN ) ? da_grid_light_at( L, to_lamp, da_light_falloff ) : 0.0f;
+			[branch]
+			if ( k > 0.0f )
+			{
+				const float3 dir = normalize( to_lamp );
+				irradiance += L.color.rgb * ( k * DA_LIGHT_DIFFUSE * saturate( dot( Nw, dir ) ) );
+				lamp_glint += L.color.rgb * ( k * da_w_specular( Nw, -V, dir, mss ) );
+			}
+		}
+	}
+#endif
 
 	// ---- reflection ----------------------------------------------------------------------
 	const float3 vreflect = reflect( V, Nw );
@@ -422,7 +453,7 @@ float4 main( vf I ) : SV_Target
 		// behind the interface there, and the lobe returns zero of its own accord.
 		const float3 L = -L_sun_dir_w;
 		const float spec = da_w_specular( Nw, -V, L, mss );
-		reflection += L_sun_color * ( spec * WATER_SUN_STRENGTH * saturate( I.position_w.w ) );
+		reflection += L_sun_color * ( spec * WATER_SUN_STRENGTH * saturate( I.position_w.w ) ) + lamp_glint * WATER_SUN_STRENGTH;
 	}
 
 	// ---- the water column ----------------------------------------------------------------

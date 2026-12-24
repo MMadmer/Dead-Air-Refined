@@ -81,7 +81,6 @@ private:
     u32 m_freeze_time;
     static const u32 m_freeze_delta_time;
     static const u32 random_limit;
-    CRandom m_relevent_random;
 
 public:
     // end of the virtual inheritance dependant code

@@ -219,8 +219,8 @@ void profile_level_unload();
 namespace Traits
 {
 void roll_radio(CAI_Stalker& npc);
-void save_begin(ChunkCapture& state);
-bool save_continue(ChunkCapture& state, float budget_ms);
+// Nothing to keep leaves the chunk empty; false when there is more than a chunk may hold.
+[[nodiscard]] bool save(xr_vector<u8>& payload);
 bool stage(const xr_vector<u8>& payload);
 void clear();
 void forget(u16 object_id);

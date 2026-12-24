@@ -1,340 +1,399 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The parts of a save (docs/dead-air/SAVE_COMPATIBILITY.md is the contract; the original game reads what .scop holds): each
-// is made of a known state, its bytes are the golden, and a part that is read is written the same.
-#include "xrGame/StdAfx.h"
+// The bytes of the world's records: what a save of the game holds is read into server objects and written again. The
+// installation given by --game is only read; its saves are taken from there, or skipped.
+#include "xrCore/xrCore.h"
+#include "xrEngine/stdafx.h"
+#include "xrEngine/XR_IOConsole.h"
+#include "xrScriptEngine/script_space_forward.hpp"
+#include "xrScriptEngine/script_engine.hpp"
+class CSE_Abstract;
 
-#include "GameTask.h"
-#include "ai_space.h"
-#include "alife_object_registry.h"
-#include "alife_registry_container.h"
-#include "alife_simulator_header.h"
-#include "alife_spawn_registry.h"
-#include "alife_time_manager.h"
-#include "da_ai_knowledge.h"
-#include "da_ai_profile.h"
-#include "save_extension_container.h"
-#include "save_extension_gameplay.h"
-#include "save_transaction_marker.h"
-#include "server_entity_wrapper.h"
-#include "xrServerEntities/object_factory.h"
-#include "xrServerEntities/xrServer_Objects_ALife_All.h"
+// The game's headers name their neighbours by the file alone.
+#pragma include_alias("xrServer_Objects_ALife.h", "xrServerEntities/xrServer_Objects_ALife.h")
+#pragma include_alias("ai_space.h", "xrGame/ai_space.h")
+
+#include "xrCore/Compression/rt_compressor.h"
+#include "xrServerEntities/PHNetState.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrGame/ai_space.h"
+#include "xrGame/alife_object_registry.h"
+#include "xrGame/save_components.h"
+#include "xrGame/save_extension_chunk_ids.h"
 
 #include "check.h"
 
-#include <array>
-#include <bit>
-#include <format>
-#include <span>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <set>
 
 namespace
 {
-constexpr char settings[] = R"([script]
-current_server_entity_version = 9
-[story_ids]
-[spawn_story_ids]
-[alife]
-start_time = 09:30:15
-start_date = 01.05.2012
-time_factor = 10
-normal_time_factor = 12
-[box]
-$spawn = box
-class = O_INVBOX
-visual = a_box
-cform = skeleton
-[rounds]
-$spawn = rounds
-class = AMMO
-visual = some_rounds
-cost = 10
-inv_weight = 0.5
-box_size = 30
-)";
-
-void start()
+// The scripts and the settings of the installation, with an app data of the test's own. Started once: the class
+// factory and the script engine live as long as the program.
+struct Installation
 {
-    static const bool started = [] {
-        tests::make_evaluation_functions();
-        tests::start_file_system();
-        g_object_factory = xr_new<CObjectFactory>();
-        tests::set_settings(settings);
-        ai();
-        return true;
-    }();
-    (void)started;
-}
+    bool ready{};
 
-std::string hex(std::span<const u8> bytes)
-{
-    std::string text;
-    for (const u8 byte : bytes)
-        text += std::format("{:02x}", byte);
-    return text;
-}
-
-// One line for a chunk: its id, its size and its bytes.
-std::string chunks(const CMemoryWriter& written)
-{
-    std::string text;
-    IReader file(written.pointer(), written.size());
-    while (!file.eof())
+    Installation()
     {
-        const u32 id = file.r_u32();
-        const u32 size = file.r_u32();
-        text += std::format("  chunk {:#06x}, {} bytes: {}\n", id, size, hex({static_cast<const u8*>(file.pointer()), size}));
-        file.advance(size);
+        const char* game = tests::game_folder();
+        if (!game || !std::filesystem::exists(std::filesystem::path(game) / "database"))
+            return;
+        const std::filesystem::path own = std::filesystem::temp_directory_path() / "grizzly_tests_saves";
+        std::filesystem::create_directories(own / "appdata");
+        const std::string config = (own / "fsgame.ltx").string();
+        const std::string root = std::filesystem::absolute(game).string() + "\\";
+        std::ofstream(config, std::ios::binary)
+            << "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
+            << "$arch_dir$ = false| false| " << root << "| database\\\r\n"
+            << "$arch_dir_config$ = false| false| $arch_dir$| .\\\r\n"
+            << "$arch_dir_patches$ = false| false| $arch_dir$| .\\\r\n"
+            << "$game_data$ = true| false| $fs_root$| gamedata\\\r\n"
+            << "$game_ai$ = true| false| $game_data$| ai\\\r\n"
+            << "$game_spawn$ = true| false| $game_data$| spawns\\\r\n"
+            << "$game_levels$ = true| false| $game_data$| levels\\\r\n"
+            << "$game_meshes$ = true| false| $game_data$| meshes\\\r\n"
+            << "$game_anims$ = true| false| $game_data$| anims\\\r\n"
+            << "$game_sounds$ = true| false| $game_data$| sounds\\\r\n"
+            << "$game_textures$ = true| false| $game_data$| textures\\\r\n"
+            << "$game_config$ = true| false| $game_data$| configs\\\r\n"
+            << "$level$ = false| false| $game_levels$\r\n"
+            << "$game_scripts$ = true| false| $game_data$| scripts\\| *.script\r\n"
+            << "$logs$ = false| false| $app_data_root$| logs\\\r\n"
+            << "$game_saves$ = false| false| $app_data_root$| savedgames\\\r\n";
+        FS._initialize(config.c_str());
+
+        const auto settings = [](pcstr name)
+        {
+            string_path path;
+            FS.update_path(path, "$game_config$", name);
+            return xr_new<CInifile>(path, true, true, false);
+        };
+        CInifile* system = settings("system.ltx");
+        for (pcstr overlay : {"dead_air_x64_ai.ltx", "dead_air_x64_pda3d_items.ltx", "dead_air_x64_animations.ltx"})
+        {
+            if (IReader* source = FS.exist("$game_config$", overlay) ? FS.r_open("$game_config$", overlay) : nullptr)
+            {
+                string_path folder;
+                FS.update_path(folder, "$game_config$", "");
+                system->xms_load_overlay(source, overlay, folder);
+                FS.r_close(source);
+            }
+        }
+        pSettings = system;
+        pSettingsGrizzly = settings(GRIZZLY_INI_FILE);
+        pGameIni = settings("game.ltx");
+        Console = xr_new<CConsole>();
+        // A script that misses the game around it fails, as it would in the game with this switch, and the test goes on.
+        xrDebug::Initialize("-silent_error_mode");
+        ai();
+        if (!GEnv.ScriptEngine)
+            return;
+        // There is no level and no simulation: whatever the scripts ask of them has no answer.
+        ready = !luaL_dostring(GEnv.ScriptEngine->lua(),
+            "local nothing = {__index = function() return function() end end}\n"
+            "rawset(_G, 'level', setmetatable({}, nothing))\n"
+            "rawset(_G, 'game', setmetatable({CTime = game.CTime}, nothing))\n"
+            "rawset(_G, 'alife', function() end)\n");
+    }
+
+    static bool start()
+    {
+        static Installation installation;
+        if (!installation.ready)
+            tests::skip("no game folder (--game)");
+        return installation.ready;
+    }
+};
+
+// The world part of a save as the game writes it under its compression.
+bool read_payload(pcstr name, xr_vector<u8>& payload)
+{
+    const std::filesystem::path path =
+        std::filesystem::path(tests::game_folder()) / "appdata" / "savedgames" / (std::string(name) + ".scop");
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+        return false;
+    const std::string bytes(std::istreambuf_iterator<char>(file), {});
+    const auto word = [&bytes](size_t at) { return *reinterpret_cast<const u32*>(bytes.data() + at); };
+    if (bytes.size() <= 12 || word(0) != u32(-1))
+        return false;
+    payload.resize(word(8));
+    return rtc_decompress(payload.data(), payload.size(), bytes.data() + 12, bytes.size() - 12) == payload.size();
+}
+
+struct Tally
+{
+    u32 count{};
+    size_t bytes{};
+    u32 crc{};
+
+    void add(const u8* data, size_t size)
+    {
+        ++count;
+        bytes += size;
+        crc = crc32(data, u32(size), crc);
+    }
+};
+
+std::string text_of(const std::map<std::string, Tally>& tallies)
+{
+    std::string text;
+    for (const auto& [name, tally] : tallies)
+    {
+        char line[256];
+        xr_sprintf(line, "%s: %u, %zu bytes, %08x\n", name.c_str(), tally.count, tally.bytes, tally.crc);
+        text += line;
     }
     return text;
 }
 
-template <typename Part>
-std::string saved(Part& part)
+// The world of a save read again and written again: a line per class of objects, and one for the whole chunk with the
+// order of its records.
+void rewrite(pcstr name)
 {
-    CMemoryWriter file;
-    part.save(file);
-    return chunks(file);
-}
+    if (!Installation::start())
+        return;
+    xr_vector<u8> payload;
+    if (!read_payload(name, payload))
+        return tests::skip("the installation has no such save");
 
-template <typename Part>
-void load(Part& part, const CMemoryWriter& written)
-{
-    IReader file(written.pointer(), written.size());
-    part.load(file);
-}
+    CALifeObjectRegistry registry("");
+    IReader source(payload.data(), payload.size());
+    registry.load(source);
+    for (const auto& [id, object] : registry.objects())
+    {
+        if (object->ID_Parent == 0xffff)
+            continue;
+        if (CSE_ALifeDynamicObject* parent = registry.object(object->ID_Parent, true))
+            parent->children.push_back(id);
+    }
+    // How long somebody has been dead is asked of the simulation's clock.
+    for (const auto& [id, object] : registry.objects())
+        if (CSE_ALifeCreatureAbstract* creature = object->cast_creature_abstract())
+            creature->m_game_death_time = 0;
 
-SRelation relation(int goodwill)
-{
-    SRelation made;
-    made.SetGoodwill(goodwill);
-    return made;
-}
+    std::map<std::string, Tally> tallies;
+    NET_Packet packet;
+    for (const auto& [id, object] : registry.objects())
+    {
+        Tally& tally = tallies[pSettings->r_string(object->s_name, "class")];
+        packet.r_pos = 0;
+        object->Spawn_Write(packet, TRUE);
+        tally.add(packet.B.data, packet.B.count);
+        packet.w_begin(M_UPDATE);
+        object->UPDATE_Write(packet);
+        tally.add(packet.B.data, packet.B.count);
+    }
+    CMemoryWriter written;
+    registry.save(written);
+    tallies["(the objects' chunk)"].add(written.pointer(), written.size());
 
-template <typename Registry>
-void add(CALifeRegistryContainer& container, u16 id, typename Registry::_data data)
-{
-    container.get<Registry>().add(id, data);
-}
-
-// (What it holds of the game's is let go of by the simulator alone, which is not here.)
-CALifeRegistryContainer& registries()
-{
-    CALifeRegistryContainer& made = *xr_new<CALifeRegistryContainer>();
-    add<CInfoPortionRegistry>(made, 0, {"first_info", "second_info"});
-    RELATION_DATA relations;
-    relations.personal[7] = relation(-1000);
-    relations.communities[2] = relation(500);
-    add<CRelationRegistry>(made, 0, relations);
-    GAME_NEWS_DATA news;
-    news.m_type = GAME_NEWS_DATA::eTalk;
-    news.news_caption = "a_caption";
-    news.news_text = "a_text";
-    news.texture_name = "a_texture";
-    news.receive_time = 0x1122334455667788;
-    add<CGameNewsRegistry>(made, 0, {news});
-    int character = 1;
-    made.get<CSpecificCharacterRegistry>().add("a_character", character);
-    add<CMapLocationRegistry>(made, 0, {});
-
-    SGameTaskKey task("a_task");
-    task.game_task = xr_new<CGameTask>();
-    CGameTask& t = *task.game_task;
-    t.m_ID = "a_task";
-    t.SetType_script(eTaskTypeAdditional);
-    t.m_Title = "a_title";
-    t.m_Description = "a_description";
-    t.m_icon_texture_name = "an_icon";
-    t.m_map_hint = "a_hint";
-    t.m_map_location = "a_spot";
-    t.m_map_object_id = 5;
-    t.m_priority = 6;
-    t.m_ReceiveTime = 1;
-    t.m_FinishTime = 2;
-    t.m_TimeToComplete = 3;
-    t.m_timer_finish = 4;
-    add<CGameTaskRegistry>(made, 0, {task});
-    g_active_task_id[eTaskTypeStoryline] = "an_active_task";
-
-    SStatSectionData statistics;
-    statistics.key = "a_section";
-    SStatDetailBData detail;
-    detail.key = "a_detail";
-    detail.int_count = 3;
-    detail.int_points = 30;
-    detail.str_value = "a_value";
-    statistics.data = {detail};
-    add<CActorStatisticRegistry>(made, 0, {statistics});
-    return made;
-}
-
-template <typename Entity>
-Entity& object(const char* section, u16 id)
-{
-    Entity& made = *smart_cast<Entity*>(F_entity_Create(section));
-    made.ID = id;
-    made.set_name_replace(std::format("object_{}", id).c_str());
-    made.o_Position.set(1.f, 2.f, 3.f);
-    made.m_tGraphID = 4;
-    made.m_tNodeID = 5;
-    made.m_story_id = 6;
-    return made;
-}
-
-SaveExtensionContainer::Chunk chunk(u32 type, u16 version, u16 flags, std::initializer_list<u8> payload)
-{
-    SaveExtensionContainer::Chunk made;
-    made.type = type;
-    made.version = version;
-    made.flags = flags;
-    made.payload.assign(payload.begin(), payload.end());
-    return made;
+    tests::golden((std::string("saves/") + name + ".txt").c_str(), text_of(tallies));
+    // (A group lets its members go through the simulation, which is not here: it stays.)
+    for (const auto& [id, object] : registry.objects())
+        if (CSE_Abstract* entity = object; !object->cast_online_offline_group())
+            F_entity_Destroy(entity);
+    registry.objects().clear();
 }
 } // namespace
 
-TEST(saves, what_the_world_is_written_as)
+TEST(saves, world_of_an_inventory_full_of_items) { rewrite("qa_inv"); }
+TEST(saves, world_of_escape) { rewrite("bugreport_font_0919"); }
+TEST(saves, world_of_pripyat) { rewrite("pripyat"); }
+
+// What an object keeps beside the base game's record is its own while it is there, waits for it while it is away, and
+// is taken by no other object. What this build cannot read stays as it was.
+TEST(saves, a_component_belongs_to_its_object)
 {
-    start();
-    CALifeSimulatorHeader header("alife");
-    CALifeTimeManager time("alife");
-    CALifeRegistryContainer& made = registries();
-    CMemoryWriter written;
-    made.save(written);
-
-    std::string text = "header\n" + saved(header) + "time\n" + saved(time) + "registries\n" + chunks(written) + "nothing in the registries\n";
-    CALifeRegistryContainer& empty = *xr_new<CALifeRegistryContainer>();
-    g_active_task_id[eTaskTypeStoryline] = nullptr;
-    text += saved(empty);
-
-    // A box with rounds in it, more rounds on the ground and those that are not to be saved.
-    CALifeObjectRegistry& objects = *xr_new<CALifeObjectRegistry>("alife");
-    auto& box = object<CSE_ALifeInventoryBox>("box", 300);
-    auto& inside = object<CSE_ALifeItemAmmo>("rounds", 2);
-    auto& outside = object<CSE_ALifeItemAmmo>("rounds", 9);
-    auto& unsaved = object<CSE_ALifeItemAmmo>("rounds", 4);
-    inside.ID_Parent = box.ID;
-    box.children.push_back(inside.ID);
-    unsaved.m_flags.set(CSE_ALifeObject::flCanSave, FALSE);
-    for (CSE_ALifeDynamicObject* each : {static_cast<CSE_ALifeDynamicObject*>(&box), static_cast<CSE_ALifeDynamicObject*>(&inside),
-             static_cast<CSE_ALifeDynamicObject*>(&outside), static_cast<CSE_ALifeDynamicObject*>(&unsaved)})
-        objects.add(each);
-    CMemoryWriter world;
-    objects.save(world);
-    text += "objects\n" + chunks(world);
-
-    CSE_Abstract* entity = &outside;
-    CMemoryWriter single;
-    CServerEntityWrapper& wrapper = *xr_new<CServerEntityWrapper>(entity);
-    text += "one entity\n" + saved(wrapper);
-
-    // No spawn file is read: the name and the GUID are empty, and no spawn has news.
-    static CALifeSpawnRegistry spawns("alife");
-    text += "spawns\n" + saved(spawns);
-    tests::golden("saves/world.txt", text);
-
-    CALifeObjectRegistry& read = *xr_new<CALifeObjectRegistry>("alife");
-    load(read, world);
-    CHECK(read.objects().size() == 3, "%zu objects read", read.objects().size());
-    CHECK(read.object(inside.ID, true) && read.object(inside.ID, true)->ID_Parent == box.ID, "what is in the box stays in it");
-}
-
-TEST(saves, a_part_read_is_written_the_same)
-{
-    start();
-    CALifeTimeManager time("alife"), time_read("alife");
-    time.change_game_time(3600 * 1000);
-    CMemoryWriter written;
-    time.save(written);
-    load(time_read, written);
-    CHECK(saved(time_read) == saved(time), "the time of the world");
-}
-
-TEST(saves, the_extension_file)
-{
-    using namespace SaveExtensionContainer;
-    std::string text;
-    for (const u32 id : SaveExtensionChunkIds::registered)
+    using namespace SaveComponents;
+    struct Tank final : State
     {
-        text += std::format("chunk {:#010x} ", id);
-        for (const u8 letter : std::bit_cast<std::array<u8, 4>>(id))
-            text += letter > ' ' && letter < 0x7f ? char(letter) : '.';
-        text += '\n';
-    }
-
-    Binding binding;
-    binding.saveId = 0x1122334455667788;
-    binding.sourceSize = 1000;
-    binding.compressedSize = 500;
-    const u8 scop[] = {1, 2, 3}, scoc[] = {4, 5};
-    binding.scop = make_signature(scop);
-    binding.scoc = make_signature(scoc);
-    ChunkList list;
-    list.push_back(chunk(SaveExtensionChunkIds::ActorAdrenaline, 1, 0, {1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0x80, 0x3f}));
-    list.push_back(chunk(0x584D0001, 1, 0, {'a', 'b', 'c'}));
-    list.push_back(chunk(0x12345678, 7, 0, {}));
-    xr_vector<u8> bytes;
-    CHECK(build(binding, list, bytes), "a sound list of chunks is a file");
-    text += std::format("file, {} bytes: {}\n", bytes.size(), hex(bytes));
-
-    xr_vector<u8> marker;
-    SaveTransactionMarker::build({binding.saveId, SaveTransactionMarker::customDataExpected | SaveTransactionMarker::previousMainPresent}, marker);
-    text += std::format("marker, {} bytes: {}\n", marker.size(), hex(marker));
-    tests::golden("saves/extension.txt", text);
-
-    Container read;
-    CHECK(load(bytes, binding.scop, binding.scoc, read) == LoadResult::Valid, "the file is read");
-    CHECK(read.chunks.size() == 3 && read.binding.saveId == binding.saveId && read.binding.sourceSize == 1000, "%zu chunks", read.chunks.size());
-    xr_vector<u8> again;
-    CHECK(build(read.binding, read.chunks, again) && again == bytes, "what is read is written the same, the chunks nobody knows among it");
-    CHECK(load(bytes, binding.scoc, binding.scoc, read) == LoadResult::SignatureMismatch, "the file of another save is refused");
-
-    // A file that was cut is refused; of one that was changed no chunk is taken for a sound one.
-    for (size_t size = 0; size < bytes.size(); ++size)
-        CHECK(load(std::span(bytes).first(size), binding.scop, binding.scoc, read) == LoadResult::Invalid, "cut to %zu bytes", size);
-    for (size_t at = 0; at < bytes.size(); ++at)
-    {
-        xr_vector<u8> changed = bytes;
-        changed[at] ^= 0x10;
-        CHECK(load(changed, binding.scop, binding.scoc, read) != LoadResult::Valid || read.skippedChunks, "byte %zu changed", at);
-    }
-}
-
-// What the game keeps of an object beside its original state: a chunk of records for each kind.
-TEST(saves, what_is_kept_beside_the_objects)
-{
-    using namespace SaveExtensionGameplay;
-    constexpr u32 section = 0x1a2b3c4d;
-    CaptureState state;
-    state.initialized = true;
-    state.phase = 4; // the objects were walked: what they gave is below
-    state.weapon.records = {{0x0102, 0, section, u32(eWeaponConditionExtendedSaveMask)}, {0x0203, 0, ~section, u32(eWeaponConditionChamberCycle)}};
-    state.weapon.foulingRecords = {{0x0102, 0, section, 1, 2, 3, 4}, {0x0203, 0, ~section, 0, 0, 0xffff, 0}};
-    state.actor.records = {{section, 12.5f, 0}};
-    state.helmet.records = {{0x0304, 0, section}, {0x0305, 600, ~section}};
-    SArtefactOverrideSaveState artefact{.sectionChecksum = section, .changedMask = 0b1000000000000101, .objectId = 0x0405};
-    for (u32 i = 0; i < artefactOverrideValueCount; ++i)
-        artefact.values[i] = 0.5f * float(i) - 1.f;
-    state.artefact.records = {artefact};
-    CHECK(continue_capture(state, flt_max) && !state.failed, "the records are written");
-
-    std::string text;
-    for (const ChunkMutation& change : state.mutations)
-        text += std::format("{:#010x} version {}{}: {}\n", change.chunk.type, change.chunk.version, change.erase ? ", none" : "", hex(change.chunk.payload));
-    tests::golden("saves/objects.txt", text);
-
-    SaveExtensionContainer::ChunkList list;
-    CHECK(apply_mutations(list, state.mutations) && list.size() == 5, "%zu chunks of 5", list.size());
-    xr_vector<SWeaponExtendedSaveState> weapons;
-    const auto* chunk = SaveExtensionContainer::find_chunk(list, SaveExtensionChunkIds::WeaponExtended);
-    CHECK(chunk && CWeapon::DecodeExtendedSaveState(chunk->payload, weapons) && weapons.size() == 2 && weapons[1].sectionChecksum == ~section, "the weapons are read");
-
-    // The records of the NPCs are written of living ones; what is read of them has one size.
-    const auto records = [](size_t size, u8 fill) {
-        xr_vector<u8> payload(4 + size, fill);
-        payload[0] = 1, payload[1] = payload[2] = payload[3] = 0;
-        return payload;
+        float fuel{40.f};
+        void save_state(Writer& record) const override { record.write(fuel); }
+        void load_state(Reader& record, u16) override
+        {
+            const float value = record.read<float>();
+            if (record.good())
+                fuel = value;
+        }
     };
-    CHECK(DaAi::Know::stage(records(32, 1)) && !DaAi::Know::stage(records(31, 1)) && !DaAi::Know::stage(records(33, 1)), "a belief is 32 bytes");
-    CHECK(DaAi::Traits::stage(records(7, 1)) && !DaAi::Traits::stage(records(6, 1)) && !DaAi::Traits::stage(records(8, 1)), "a trait is 7 bytes");
-    clear_state();
+    const auto save = [] {
+        SaveExtensionGameplay::ChunkMutationList mutations;
+        SaveComponents::capture(mutations);
+        SaveExtensionContainer::ChunkList chunks;
+        CHECK(SaveExtensionGameplay::apply_mutations(chunks, std::move(mutations)));
+        return chunks;
+    };
+
+    clear();
+    CHECK(save().empty());
+
+    SaveExtensionContainer::ChunkList chunks;
+    {
+        Tank first, second;
+        attach(Vehicle, 7, "vehicle_niva", first);
+        attach(Vehicle, 9, "vehicle_btr", second);
+        CHECK(first.fuel == 40.f);
+        first.fuel = 12.5f;
+        second.fuel = 3.f;
+        detach(first);
+        first.fuel = 1.f;
+        chunks = save();
+        forget(9);
+        detach(second);
+    }
+    CHECK(chunks.size() == 1 && chunks.front().type == (SaveExtensionChunkIds::ComponentFamily | 1));
+    CHECK(save().front().payload.size() < chunks.front().payload.size());
+
+    clear();
+    stage(chunks);
+    CHECK(save().front().payload == chunks.front().payload);
+    Tank same, other;
+    attach(Vehicle, 7, "vehicle_niva", same);
+    attach(Vehicle, 9, "vehicle_niva", other);
+    CHECK(same.fuel == 12.5f);
+    CHECK(other.fuel == 40.f);
+
+    // The first record's version: behind the count, the object and the section.
+    SaveExtensionContainer::ChunkList later = chunks;
+    later.front().payload[sizeof(u32) + sizeof(u16) + sizeof(u32)] = 200;
+    clear();
+    stage(later);
+    Tank older;
+    attach(Vehicle, 7, "vehicle_niva", older);
+    CHECK(older.fuel == 40.f);
+    older.fuel = 5.f;
+    CHECK(save().front().payload == later.front().payload);
+
+    for (size_t size = 0; size < chunks.front().payload.size(); ++size)
+    {
+        SaveExtensionContainer::ChunkList cut = chunks;
+        cut.front().payload.resize(size);
+        clear();
+        stage(cut);
+        CHECK(save().empty());
+    }
+    clear();
+}
+
+// The parts of a saved body stand to each other as they stood, wherever it is put, in memory and in its record.
+TEST(saves, a_body_is_moved_as_a_whole)
+{
+    const auto pose_of = [](const SPHNetState& bone) {
+        Fmatrix pose;
+        pose.mk_xform(bone.quaternion, bone.position);
+        return pose;
+    };
+    const auto same = [](const Fmatrix& a, const Fmatrix& b, float tolerance) {
+        return a.i.similar(b.i, tolerance) && a.j.similar(b.j, tolerance) && a.k.similar(b.k, tolerance) &&
+            a.c.similar(b.c, tolerance);
+    };
+
+    SPHBonesData body;
+    for (const Fvector& place : {Fvector{120.f, 3.f, -40.f}, Fvector{121.5f, 2.6f, -38.f}, Fvector{118.f, 2.5f, -41.f}})
+    {
+        SPHNetState bone{};
+        Fmatrix pose;
+        pose.setHPB(place.x, 0.2f, -0.1f * place.y);
+        bone.position = place;
+        bone.quaternion.set(pose);
+        body.bones.push_back(bone);
+    }
+    const PHNETSTATE_VECTOR before = body.bones;
+
+    Fmatrix motion;
+    motion.setHPB(2.1f, 0.f, 0.f);
+    motion.c.set(-300.f, 12.f, 75.f);
+    body.move(motion);
+
+    NET_Packet record;
+    record.w_begin(0);
+    const u32 start = record.B.count;
+    body.net_Save(record);
+    record.r_seek(start);
+    SPHBonesData loaded;
+    loaded.net_Load(record);
+    CHECK(loaded.bones.size() == before.size());
+    for (size_t i = 0; i < before.size(); ++i)
+    {
+        Fmatrix expected = pose_of(before[i]);
+        expected.mulA_43(motion);
+        CHECK(same(expected, pose_of(body.bones[i]), 0.001f));
+        CHECK(same(expected, pose_of(loaded.bones[i]), 0.03f));
+    }
+}
+
+// What an object that is not in the save held goes with all it held itself; the rest stays.
+TEST(saves, the_held_of_a_lost_object_go_with_it)
+{
+    if (!Installation::start())
+        return;
+    constexpr u16 none = 0xffff;
+    CALifeObjectRegistry registry("");
+    for (const auto& [id, parent] : {std::pair<u16, u16>{1, none}, {2, 1}, {3, 99}, {4, 5}, {5, 3}, {6, 2}, {7, 99}})
+    {
+        CSE_Abstract* entity = F_entity_Create("bread");
+        entity->ID = id;
+        entity->ID_Parent = parent;
+        registry.add(smart_cast<CSE_ALifeDynamicObject*>(entity));
+    }
+    CHECK(registry.remove_orphans() == 4);
+    CHECK(registry.remove_orphans() == 0);
+    CHECK(registry.objects().size() == 3);
+    for (const u16 id : {1, 2, 6})
+        CHECK(registry.object(id, true));
+    for (const auto& [id, object] : registry.objects())
+    {
+        CSE_Abstract* entity = object;
+        F_entity_Destroy(entity);
+    }
+    registry.objects().clear();
+}
+
+// Every class the scripts register, as it is when it is made.
+TEST(saves, fresh_objects)
+{
+    if (!Installation::start())
+        return;
+    std::map<std::string, Tally> tallies;
+    std::map<std::string, u32> made;
+    // An item without a weight is none the engine can make: a section others are derived from.
+    std::set<std::string> items;
+    for (const CInifile::Sect* section : pSettings->sections())
+    {
+        if (pSettings->line_exist(section->Name, "class") && pSettings->line_exist(section->Name, "inv_weight"))
+            items.emplace(pSettings->r_string(section->Name, "class"));
+    }
+    NET_Packet packet;
+    for (const CInifile::Sect* section : pSettings->sections())
+    {
+        if (!pSettings->line_exist(section->Name, "class") || !pSettings->line_exist(section->Name, "$spawn"))
+            continue;
+        const std::string name = pSettings->r_string(section->Name, "class");
+        if (made[name] == 8 || (items.contains(name) && !pSettings->line_exist(section->Name, "inv_weight")))
+            continue;
+        ::Random.seed(1);
+        CSE_Abstract* entity = F_entity_Create(section->Name.c_str(), true);
+        CSE_ALifeDynamicObject* object = smart_cast<CSE_ALifeDynamicObject*>(entity);
+        if (!object)
+            continue;
+        ++made[name];
+        object->ID = 77;
+        object->o_Position.set(1.f, 2.f, 3.f);
+        Tally& tally = tallies[name];
+        packet.r_pos = 0;
+        object->Spawn_Write(packet, TRUE);
+        tally.add(packet.B.data, packet.B.count);
+        packet.w_begin(M_UPDATE);
+        object->UPDATE_Write(packet);
+        tally.add(packet.B.data, packet.B.count);
+        F_entity_Destroy(entity);
+    }
+    tests::golden("saves/fresh_objects.txt", text_of(tallies));
 }

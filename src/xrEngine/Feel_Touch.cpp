@@ -4,98 +4,74 @@
 #include "xr_object.h"
 using namespace Feel;
 
-Touch::Touch() : pure_relcase(Calls<&Touch::feel_touch_relcase>{}) {}
-Touch::~Touch() {}
-bool Touch::feel_touch_contact(IGameObject* O) { return true; }
-void Touch::feel_touch_deny(IGameObject* O, u32 T)
+void Touched::add(IGameObject* object, const ObjectWatch::Reaction& gone)
 {
-    DenyTouch D;
-    D.O = O;
-    D.Expire = Device.dwTimeGlobal + T;
-    feel_touch_disable.push_back(D);
+    m_objects.push_back(object);
+    m_watches.emplace_back(object, gone);
 }
+
+void Touched::erase(const size_t place)
+{
+    m_objects.erase(m_objects.begin() + place);
+    m_watches.erase(m_watches.begin() + place);
+}
+
+void Touched::clear()
+{
+    m_objects.clear();
+    m_watches.clear();
+}
+
+bool Touch::feel_touch_contact(IGameObject* O) { return true; }
+void Touch::feel_touch_deny(IGameObject* O, u32 T) { feel_touch_disable.push_back({O, Device.dwTimeGlobal + T}); }
 
 void Touch::feel_touch_update(Fvector& C, float R)
 {
     // Check if denied objects expire in time
-    u32 dwT = Device.dwTimeGlobal;
-    for (u32 dit = 0; dit < feel_touch_disable.size(); dit++)
-    {
-        if (feel_touch_disable[dit].Expire < dwT)
-        {
-            feel_touch_disable.erase(feel_touch_disable.begin() + dit);
-            dit--;
-        }
-    }
+    std::erase_if(feel_touch_disable, [now = Device.dwTimeGlobal](const DenyTouch& deny) { return deny.Expire < now; });
 
     // Find nearest objects
     q_nearest.clear();
     q_nearest.reserve(feel_touch.size());
     g_pGameLevel->ObjectSpace.GetNearest(q_nearest, C, R, nullptr);
-    xr_vector<IGameObject*>::iterator n_begin = q_nearest.begin();
-    xr_vector<IGameObject*>::iterator n_end = q_nearest.end();
-    if (n_end != n_begin)
+
+    // Process results (NEW)
+    for (IGameObject* O : q_nearest)
     {
-        // Process results (NEW)
-        for (xr_vector<IGameObject*>::iterator it = n_begin; it != n_end; ++it)
-        {
-            IGameObject* O = *it;
-            if (O->getDestroy())
-                continue; // Don't touch candidates for destroy
-            if (!feel_touch_contact(O))
-                continue; // Actual contact
+        if (O->getDestroy())
+            continue; // Don't touch candidates for destroy
+        if (!feel_touch_contact(O))
+            continue; // Actual contact
+        if (std::find(feel_touch.begin(), feel_touch.end(), O) != feel_touch.end())
+            continue;
+        if (std::any_of(feel_touch_disable.begin(), feel_touch_disable.end(),
+                [O](const DenyTouch& deny) { return deny.O == O; }))
+            continue;
 
-            if (std::find(feel_touch.begin(), feel_touch.end(), O) == feel_touch.end())
-            {
-                // check for deny
-                bool bDeny = false;
-                for (u32 dit = 0; dit < feel_touch_disable.size(); dit++)
-                    if (O == feel_touch_disable[dit].O)
-                    {
-                        bDeny = true;
-                        break;
-                    }
-
-                // _new _
-                if (!bDeny)
-                {
-                    feel_touch.push_back(O);
-                    feel_touch_new(O);
-                }
-            }
-        }
+        feel_touch.add(O, MakeDelegate<&Touch::feel_touch_gone>(this));
+        feel_touch_new(O);
     }
 
     // Process results (DELETE)
-    for (int d = 0; d < int(feel_touch.size()); d++)
+    for (size_t place = 0; place < feel_touch.size();)
     {
-        IGameObject* O = feel_touch[d];
-        if (O->getDestroy() || !feel_touch_contact(O) ||
-            (std::find(n_begin, n_end, O) == n_end)) // Don't touch candidates for destroy
+        IGameObject* O = feel_touch[place];
+        if (O->getDestroy() || !feel_touch_contact(O) || // Don't touch candidates for destroy
+            std::find(q_nearest.begin(), q_nearest.end(), O) == q_nearest.end())
         {
-            // _delete_
-            feel_touch.erase(feel_touch.begin() + d);
+            feel_touch.erase(place);
             feel_touch_delete(O);
-            d--;
         }
+        else
+            ++place;
     }
-
-    //. Engine.Sheduler.Slice ();
 }
 
-void Touch::feel_touch_relcase(IGameObject* O)
+void Touch::feel_touch_gone(IGameObject* O)
 {
-    xr_vector<IGameObject*>::iterator I = std::find(feel_touch.begin(), feel_touch.end(), O);
-    if (I != feel_touch.end())
-    {
-        feel_touch.erase(I);
-        feel_touch_delete(O);
-    }
-    xr_vector<DenyTouch>::iterator Id = feel_touch_disable.begin(), IdE = feel_touch_disable.end();
-    for (; Id != IdE; ++Id)
-        if ((*Id).O == O)
-        {
-            feel_touch_disable.erase(Id);
-            break;
-        }
+    const auto touched = std::find(feel_touch.begin(), feel_touch.end(), O);
+    if (touched == feel_touch.end())
+        return;
+    feel_touch.erase(touched - feel_touch.begin());
+    feel_touch_delete(O);
 }

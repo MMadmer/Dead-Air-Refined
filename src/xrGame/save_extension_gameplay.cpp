@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "save_extension_gameplay.h"
+#include "save_components.h"
 #include "xms_game.h"
 
 #include "Actor.h"
@@ -28,7 +29,6 @@ constexpr u32 artefactOverrideChunkType = SaveExtensionChunkIds::ArtefactOverrid
 constexpr u32 environmentSeasonChunkType = SaveExtensionChunkIds::EnvironmentSeason;
 constexpr u16 chunkVersion = 1;
 constexpr size_t countSize = sizeof(u32);
-constexpr size_t weaponRecordSize = 2 * sizeof(u16) + 2 * sizeof(u32);
 constexpr size_t weaponFoulingRecordSize = 6 * sizeof(u16) + sizeof(u32);
 constexpr size_t actorRecordSize = 2 * sizeof(u16) + sizeof(u32) + sizeof(float);
 constexpr size_t helmetRecordSize = 2 * sizeof(u16) + sizeof(u32);
@@ -115,72 +115,23 @@ void add_mutation(ChunkMutationList& mutations, u32 type, xr_vector<u8> payload,
     mutations.push_back({{type, chunkVersion, 0, std::move(payload)}, chunkVersion, !present});
 }
 
+// The chunk of the records of objects, by the objects' ids. False when a record is none that a load would take.
 template <typename Record, typename Encoder>
-bool continue_record_payload(const xr_vector<Record>& records, size_t recordSize,
-    xr_vector<u8>& payload, size_t& index, float budgetMilliseconds, Encoder&& encoder, bool& failed)
+bool add_records(ChunkMutationList& mutations, u32 type, const xr_vector<Record>& records, size_t recordSize, Encoder&& encoder)
 {
-    if (!(budgetMilliseconds > 0.f))
+    if (records.size() > maxObjectRecords)
         return false;
 
-    if (records.size() > maxObjectRecords)
-    {
-        failed = true;
-        return true;
-    }
-
-    if (payload.empty())
-    {
-        payload.reserve(countSize + records.size() * recordSize);
-        payload.resize(countSize);
-        u8* cursor = payload.data();
-        write_value(cursor, static_cast<u32>(records.size()));
-    }
-
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    CTimer budgetTimer;
-    if (!unlimitedBudget)
-        budgetTimer.Start();
-
-    u32 batchRecords = 0;
-    while (index < records.size())
+    xr_vector<u8> payload(countSize + records.size() * recordSize);
+    u8* cursor = payload.data();
+    write_value(cursor, static_cast<u32>(records.size()));
+    for (size_t index = 0; index < records.size(); ++index)
     {
         const Record& record = records[index];
-        if (record.objectId == u16(-1) || (index && record.objectId <= records[index - 1].objectId))
-        {
-            failed = true;
-            return true;
-        }
-
-        const size_t offset = payload.size();
-        payload.resize(offset + recordSize);
-        u8* cursor = payload.data() + offset;
-        if (!encoder(record, cursor))
-        {
-            failed = true;
-            return true;
-        }
-        ++index;
-
-        if (!unlimitedBudget && ++batchRecords == 16)
-        {
-            batchRecords = 0;
-            if (budgetTimer.GetElapsed_sec() * 1000.f >= budgetMilliseconds)
-                return false;
-        }
+        if (record.objectId == u16(-1) || (index && record.objectId <= records[index - 1].objectId) || !encoder(record, cursor))
+            return false;
     }
-    return true;
-}
-
-bool encode_weapon_record(const SWeaponExtendedSaveState& record, u8*& cursor)
-{
-    if (record.reserved || !record.extendedMask ||
-        (record.extendedMask & ~u32(eWeaponConditionExtendedSaveMask)))
-        return false;
-
-    write_value(cursor, record.objectId);
-    write_value(cursor, record.reserved);
-    write_value(cursor, record.sectionChecksum);
-    write_value(cursor, record.extendedMask);
+    add_mutation(mutations, type, std::move(payload), !records.empty());
     return true;
 }
 
@@ -384,271 +335,54 @@ void report_invalid_chunk(pcstr name)
 }
 }
 
-void begin_capture(CaptureState& state)
+bool write_records(ChunkMutationList& mutations, const xr_vector<SWeaponExtendedSaveState>& weapons,
+    const xr_vector<SWeaponFoulingSaveState>& fouling, const xr_vector<SActorAdrenalineSaveState>& actors,
+    const xr_vector<SHelmetFilterSaveState>& helmets, const xr_vector<SArtefactOverrideSaveState>& artefacts)
 {
-    state = {};
-    state.mutations.reserve(6);
-    CWeapon::BeginExtendedSaveCapture(state.weapon);
-    CActor::BeginAdrenalineSaveCapture(state.actor);
-    CHelmet::BeginFilterSaveCapture(state.helmet);
-    CArtefact::BeginOverrideSaveCapture(state.artefact);
-    // [ai:know] begin capture_begin
-    DaAi::Know::save_begin(state.aiKnowledge);
-    // [ai:know] end capture_begin
-    DaAi::Traits::save_begin(state.aiTraits);
-    state.initialized = true;
+    xr_vector<u8> weaponPayload;
+    if (!CWeapon::EncodeExtendedSaveState(weapons, weaponPayload))
+        return false;
+    add_mutation(mutations, weaponExtendedSaveChunkType, std::move(weaponPayload), !weapons.empty());
+    return add_records(mutations, weaponFoulingSaveChunkType, fouling, weaponFoulingRecordSize, encode_fouling_record) &&
+        add_records(mutations, actorAdrenalineChunkType, actors, actorRecordSize, encode_actor_record) &&
+        add_records(mutations, SaveExtensionContainer::legacyHelmetFilterChunkType, helmets, helmetRecordSize,
+            encode_helmet_record) &&
+        add_records(mutations, artefactOverrideChunkType, artefacts, artefactRecordSize, encode_artefact_record);
 }
 
-bool continue_capture(CaptureState& state, float budgetMilliseconds)
+bool capture(ChunkMutationList& mutations)
 {
-    if (!state.initialized)
+    xr_vector<SWeaponExtendedSaveState> weapons;
+    xr_vector<SWeaponFoulingSaveState> fouling;
+    CWeapon::CollectExtendedSaveState(weapons, fouling);
+    if (!write_records(mutations, weapons, fouling, CActor::CollectAdrenalineSaveState(), CHelmet::CollectFilterSaveState(),
+            CArtefact::CollectOverrideSaveState()))
     {
-        state.failed = true;
-        state.completed = true;
-        return true;
+        return false;
     }
-    if (state.completed)
-        return true;
-    if (!(budgetMilliseconds > 0.f))
+
+    const float season = g_pGamePersistent ? g_pGamePersistent->Environment().season : 0.f;
+    if (!std::isfinite(season))
+        return false;
+    xr_vector<u8> seasonPayload(sizeof(season));
+    u8* cursor = seasonPayload.data();
+    write_value(cursor, season);
+    add_mutation(mutations, environmentSeasonChunkType, std::move(seasonPayload), season != 0.f);
+
+    // XMS: the modules of the save and their own data, then their objects and what the game's objects carry of them
+    XmsGame::CollectSaveMutations(mutations);
+    if (!XmsSaves::CollectMutations(mutations))
         return false;
 
-    const bool unlimitedBudget = budgetMilliseconds == flt_max;
-    CTimer budgetTimer;
-    budgetTimer.Start();
-    const auto budget_exhausted = [&]()
-    {
-        return !unlimitedBudget && budgetTimer.GetElapsed_sec() * 1000.f >= budgetMilliseconds;
-    };
+    xr_vector<u8> knowledge, traits;
+    if (!DaAi::Know::save(knowledge) || !DaAi::Traits::save(traits))
+        return false;
+    const bool knowledgePresent = !knowledge.empty(), traitsPresent = !traits.empty();
+    add_mutation(mutations, SaveExtensionChunkIds::AiKnowledge, std::move(knowledge), knowledgePresent);
+    add_mutation(mutations, SaveExtensionChunkIds::AiTraits, std::move(traits), traitsPresent);
 
-    while (!state.completed)
-    {
-        if (budget_exhausted())
-            return false;
-
-        if (state.phase == 0)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!CWeapon::ContinueExtendedSaveCapture(state.weapon, remaining))
-                return false;
-            state.phase = 1;
-            continue;
-        }
-
-        if (state.phase == 1)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!CActor::ContinueAdrenalineSaveCapture(state.actor, remaining))
-                return false;
-            state.phase = 2;
-            continue;
-        }
-
-        if (state.phase == 2)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!CHelmet::ContinueFilterSaveCapture(state.helmet, remaining))
-                return false;
-            state.phase = 3;
-            continue;
-        }
-
-        if (state.phase == 3)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!CArtefact::ContinueOverrideSaveCapture(state.artefact, remaining))
-                return false;
-            state.phase = 4;
-            continue;
-        }
-
-        if (state.phase == 4)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!continue_record_payload(state.weapon.records, weaponRecordSize,
-                state.payload, state.encodeIndex, remaining, encode_weapon_record, state.failed))
-            {
-                return false;
-            }
-            if (state.failed)
-            {
-                state.completed = true;
-                return true;
-            }
-            add_mutation(state.mutations, weaponExtendedSaveChunkType,
-                std::move(state.payload), !state.weapon.records.empty());
-            state.payload.clear();
-            state.encodeIndex = 0;
-            state.phase = 5;
-            continue;
-        }
-
-        if (state.phase == 5)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!continue_record_payload(state.weapon.foulingRecords, weaponFoulingRecordSize,
-                state.payload, state.encodeIndex, remaining, encode_fouling_record, state.failed))
-            {
-                return false;
-            }
-            if (state.failed)
-            {
-                state.completed = true;
-                return true;
-            }
-            add_mutation(state.mutations, weaponFoulingSaveChunkType,
-                std::move(state.payload), !state.weapon.foulingRecords.empty());
-            state.payload.clear();
-            state.encodeIndex = 0;
-            state.phase = 6;
-            continue;
-        }
-
-        if (state.phase == 6)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!continue_record_payload(state.actor.records, actorRecordSize,
-                state.payload, state.encodeIndex, remaining, encode_actor_record, state.failed))
-            {
-                return false;
-            }
-            if (state.failed)
-            {
-                state.completed = true;
-                return true;
-            }
-            add_mutation(state.mutations, actorAdrenalineChunkType,
-                std::move(state.payload), !state.actor.records.empty());
-            state.payload.clear();
-            state.encodeIndex = 0;
-            state.phase = 7;
-            continue;
-        }
-
-        if (state.phase == 7)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!continue_record_payload(state.helmet.records, helmetRecordSize,
-                state.payload, state.encodeIndex, remaining, encode_helmet_record, state.failed))
-            {
-                return false;
-            }
-            if (state.failed)
-            {
-                state.completed = true;
-                return true;
-            }
-            add_mutation(state.mutations, SaveExtensionContainer::legacyHelmetFilterChunkType,
-                std::move(state.payload), !state.helmet.records.empty());
-            state.payload.clear();
-            state.encodeIndex = 0;
-            state.phase = 8;
-            continue;
-        }
-
-        if (state.phase == 8)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!continue_record_payload(state.artefact.records, artefactRecordSize,
-                state.payload, state.encodeIndex, remaining, encode_artefact_record, state.failed))
-            {
-                return false;
-            }
-            if (state.failed)
-            {
-                state.completed = true;
-                return true;
-            }
-            add_mutation(state.mutations, artefactOverrideChunkType,
-                std::move(state.payload), !state.artefact.records.empty());
-            state.payload.clear();
-            state.encodeIndex = 0;
-            state.phase = 9;
-            continue;
-        }
-
-        if (state.phase == 9)
-        {
-            const float season = g_pGamePersistent ? g_pGamePersistent->Environment().season : 0.f;
-            if (!std::isfinite(season))
-            {
-                state.failed = true;
-                state.completed = true;
-                return true;
-            }
-            xr_vector<u8> seasonPayload(sizeof(season));
-            u8* cursor = seasonPayload.data();
-            write_value(cursor, season);
-            add_mutation(state.mutations, environmentSeasonChunkType,
-                std::move(seasonPayload), season != 0.f);
-            // XMS module manifest + per-module blobs ride the same capture
-            XmsGame::CollectSaveMutations(state.mutations);
-            // the modules' objects and what the game's objects carry of their data
-            if (!XmsSaves::CollectMutations(state.mutations))
-            {
-                state.failed = true;
-                state.completed = true;
-                return true;
-            }
-            state.phase = 10;
-            continue;
-        }
-
-        // [ai:know] begin capture_continue
-        if (state.phase == 10)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!DaAi::Know::save_continue(state.aiKnowledge, remaining))
-                return false;
-            if (state.aiKnowledge.failed)
-            {
-                state.failed = true;
-                state.completed = true;
-                return true;
-            }
-            add_mutation(state.mutations, SaveExtensionChunkIds::AiKnowledge, std::move(state.aiKnowledge.payload),
-                state.aiKnowledge.present);
-            state.phase = 11;
-            continue;
-        }
-        // [ai:know] end capture_continue
-
-        if (state.phase == 11)
-        {
-            const float elapsed = budgetTimer.GetElapsed_sec() * 1000.f;
-            const float remaining = unlimitedBudget ? flt_max : budgetMilliseconds - elapsed;
-            if (!DaAi::Traits::save_continue(state.aiTraits, remaining))
-                return false;
-            if (state.aiTraits.failed)
-            {
-                state.failed = true;
-                state.completed = true;
-                return true;
-            }
-            add_mutation(state.mutations, SaveExtensionChunkIds::AiTraits, std::move(state.aiTraits.payload),
-                state.aiTraits.present);
-            state.phase = 12;
-            continue;
-        }
-
-        if (state.phase == 12)
-        {
-            // The terrain's edits are written out by a worker: the capture comes back for them.
-            if (!VoxelGame::CaptureSaved(state.mutations, state.terrainSerial, unlimitedBudget))
-                return false;
-            state.phase = 13;
-            state.completed = true;
-        }
-    }
+    VoxelGame::CaptureSaved(mutations);
+    SaveComponents::capture(mutations);
     return true;
 }
 
@@ -667,6 +401,8 @@ bool apply_mutations(SaveExtensionContainer::ChunkList& chunks, ChunkMutationLis
 
     for (ChunkMutation& mutation : mutations)
     {
+        if (mutation.write && !mutation.write(mutation.chunk.payload))
+            continue;
         const SaveExtensionContainer::UpdateResult result = mutation.erase ?
             SaveExtensionContainer::erase_supported_chunk(
                 chunks, mutation.chunk.type, mutation.newestSupportedVersion) :
@@ -758,6 +494,7 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
     }
 
     VoxelGame::StageSaved(chunks);
+    SaveComponents::stage(chunks);
 }
 
 void clear_state()
@@ -773,6 +510,7 @@ void clear_state()
     // [ai:know] end clear_state
     DaAi::Traits::clear();
     VoxelGame::ClearSaved();
+    SaveComponents::clear();
 }
 
 void forget_object(const CSE_Abstract& serverObject)
@@ -786,5 +524,6 @@ void forget_object(const CSE_Abstract& serverObject)
     // [ai:know] end forget_object
     DaAi::Traits::forget(serverObject.ID);
     XmsSaves::ForgetObject(serverObject.ID);
+    SaveComponents::forget(serverObject.ID);
 }
 }

@@ -127,15 +127,6 @@ struct SWeaponFoulingSaveState
     u16 foulingStage{};
 };
 
-struct SWeaponExtendedSaveCaptureState
-{
-    xr_vector<SWeaponExtendedSaveState> records;
-    xr_vector<SWeaponFoulingSaveState> foulingRecords;
-    u32 nextObjectId{};
-    bool initialized{};
-    bool completed{};
-};
-
 class CWeapon : public CHudItemObject, public CShootingObject
 {
     using inherited = CHudItemObject;
@@ -158,10 +149,9 @@ public:
     virtual void load(IReader& input_packet);
     virtual bool net_SaveRelevant() { return inherited::net_SaveRelevant(); }
 
-    static void CollectExtendedSaveState(xr_vector<SWeaponExtendedSaveState>& result);
-    static void BeginExtendedSaveCapture(SWeaponExtendedSaveCaptureState& state);
-    [[nodiscard]] static bool ContinueExtendedSaveCapture(
-        SWeaponExtendedSaveCaptureState& state, float budgetMilliseconds);
+    // What the weapons of the simulation keep beside their records, by their ids.
+    static void CollectExtendedSaveState(
+        xr_vector<SWeaponExtendedSaveState>& records, xr_vector<SWeaponFoulingSaveState>& foulingRecords);
     static bool EncodeExtendedSaveState(
         const xr_vector<SWeaponExtendedSaveState>& state, xr_vector<u8>& payload);
     static bool DecodeExtendedSaveState(

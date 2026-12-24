@@ -44,7 +44,6 @@
 #include "xrServer_Objects.h"
 #include "ui/UIMainIngameWnd.h"
 #include "xrPhysics/IPHWorld.h"
-#include "autosave_manager.h"
 #include "ai_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "date_time.h"
@@ -232,7 +231,7 @@ void log_stability_memory_stats(bool compact)
     CrashRuntimeTelemetry telemetry;
     telemetry.textureBytes = size_t(m_base + m_lmaps);
     telemetry.modelBytes = modelBytes;
-    telemetry.soundBytes = size_t(psSoundCacheSizeMB) * 1024 * 1024;
+    telemetry.soundBytes = size_t(Engine.Sound.GetDecodedBytes());
     telemetry.luaBytes = luaBytes;
     telemetry.alifeObjects = static_cast<u32>(alifeObjects);
     telemetry.onlineObjects = static_cast<u32>(onlineObjects);
@@ -1788,7 +1787,20 @@ class CCC_DumpMap : public IConsole_Command
 {
 public:
     CCC_DumpMap(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    void Execute(LPCSTR args) override { Level().MapManager().Dump(); }
+    void Execute(LPCSTR args) override
+    {
+        if (!g_pGameLevel)
+            return;
+        CMapManager& maps = Level().MapManager();
+        Msg("begin of map_locations dump");
+        for (CMapLocation& location : maps.Locations())
+        {
+            Msg("spot_type=[%s] shown as [%s] object_id=[%u] level=[%s] flags=[%x]", location.Type().c_str(),
+                maps.Styles()[location.Style()].type.c_str(), u32(location.ObjectID()), location.GetLevelName().c_str(),
+                location.Flags());
+        }
+        Msg("end of map_locations dump");
+    }
     void Info(TInfo& I) override { xr_strcpy(I, "dumps all currentmap locations"); }
 };
 
@@ -3164,7 +3176,7 @@ public:
                     if (d < 2.0f)
                         continue; // a standing camera cannot submerge in less
                     Fvector probe{ p.x, surface + 0.5f, p.z };
-                    const bool open = !env::Sheltered(probe);
+                    const bool open = env::frame().UnderSky(probe);
                     if ((open && !best_open) || (open == best_open && d > best_depth))
                     {
                         best_depth = d;
@@ -3529,12 +3541,13 @@ public:
             return;
         const pcstr prefix = args ? args : "";
         u32 count = 0;
-        for (const SLocationKey& key : Level().MapManager().Locations())
+        for (const CMapLocation& location : Level().MapManager().Locations())
         {
-            if (!key.location || !key.spot_type.size() || 0 != strncmp(key.spot_type.c_str(), prefix, xr_strlen(prefix)))
+            const shared_str& type = location.Type();
+            if (!type.size() || 0 != strncmp(type.c_str(), prefix, xr_strlen(prefix)))
                 continue;
-            const pcstr hint = key.location->GetHint();
-            Msg("* [qa] map spot [%s] of %u: [%s]", key.spot_type.c_str(), u32(key.object_id), hint ? hint : "<disabled>");
+            const pcstr hint = location.GetHint();
+            Msg("* [qa] map spot [%s] of %u: [%s]", type.c_str(), u32(location.ObjectID()), hint ? hint : "<disabled>");
             ++count;
         }
         Msg("* [qa] map spots [%s*]: %u", prefix, count);
@@ -3795,7 +3808,7 @@ public:
                     continue;
                 p.y = top.y - ground.range + 0.1f;
 
-                if (env::Sheltered(p))
+                if (!env::frame().UnderSky(p))
                 {
                     best = p;
                     best_d = r;

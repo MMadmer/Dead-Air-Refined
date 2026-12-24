@@ -566,7 +566,7 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
         if (ini->line_exist("bone_protection", "bones_protection_sect"))
         {
             m_boneHitProtection = xr_new<SBoneProtections>();
-            m_boneHitProtection->reload(ini->r_string("bone_protection", "bones_protection_sect"), pKinematics);
+            m_boneHitProtection->reload(ini->r_string("bone_protection", "bones_protection_sect"), *this);
         }
     }
 
@@ -596,9 +596,9 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
 #ifdef _DEBUG
     if (ai().get_alife() && !Level().MapManager().HasMapLocation("debug_stalker", ID()))
     {
-        CMapLocation* map_location = Level().MapManager().AddMapLocation("debug_stalker", ID());
-
-        map_location->SetHint(cName());
+        CMapManager& maps = Level().MapManager();
+        if (CMapLocation* map_location = maps.Find(maps.AddMapLocation("debug_stalker", ID())))
+            map_location->SetHint(cName());
     }
 #endif // _DEBUG
 
@@ -1172,6 +1172,6 @@ void CAI_Stalker::ResetBoneProtections(pcstr imm_sect, pcstr bone_sect)
         const pcstr section = bone_sect ? bone_sect : ini->r_string("bone_protection", "bones_protection_sect");
         if (!m_boneHitProtection)
             m_boneHitProtection = xr_new<SBoneProtections>();
-        m_boneHitProtection->reload(section, pKinematics);
+        m_boneHitProtection->reload(section, *this);
     }
 }

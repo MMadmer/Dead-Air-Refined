@@ -8,7 +8,7 @@ Status: **P0–P4 implemented in the engine** (2026-08-11), P5–P6 are design. 
 
 | Phase | State | Where in code |
 |---|---|---|
-| P0 registry/order/mounting/ledger | implemented | `src/xrCore/XMS/xms_core.{h,cpp}`, hooks in `LocatorAPI.cpp` (`xms_register`, redirect in `r_open_impl`, remount in `rescan_path`, initialization in `_initialize`) |
+| P0 registry/order/mounting/ledger | implemented | `src/xrCore/XMS/xms_core.{h,cpp}`, hooks in `LocatorAPI.cpp` (`xms_register`, redirect in `CLocatorAPI::r_open`, remount in `rescan_path`, initialization in `_initialize`) |
 | P1 LTX merge + `.ltxp` | implemented | merge in `Xr_ini.cpp` (`insert_section`/`xms_merge_section`, layers in `Sect`), patches in `XMS/xms_ltx.cpp` (read by `XMS/xms_ltxp.cpp` into directives), invoked from `x_ray.cpp::InitSettings` after the game's own overlays. A module's change of a key reaches the sections that inherit it (`Sect::XmsParents` / `XmsOwn`, the rule in `XMS/xms_inherit.h`, the child index made at the first change); `#file <path>` patches are kept by file and applied by every read-only `CInifile` read from files under `$game_config$` that read that file (itself or an `#include`), once it is whole (`CInifile::xms_apply_file_patches`; `game.ltx` and the engine settings after the stage; a script's `ini_file` made writable is read as written). The ability `config-file-patches`. QA: `GrizzlyTests modules` (the reader and the rule), `tools/qa/items/Run-ItemsQa.ps1` (in game). Contract: MODDING.md, "Patches of any config" |
 | Items | implemented | `*.itemasset` anywhere in an enabled module, read by `XMS/xms_items.cpp` in the config stage after the module's characters and before its overlays: new sections (`[section] : base`), changes of sections that exist, their strings (published with the characters' `PublishGenerated`, swept by `FinishCharacters`), icons, hud and other sections through the `CInifile` XMS calls at the module's layer; recipes into `[xms_craft]`; loot, stock, scenes and lists as `#file` patches. The ability `item-assets`. QA: as above. Contract: MODDING.md, "A module's items" |
 | P1 XML `.xmlp` | implemented | `XMS/xms_xml.cpp`, hook in `XMLDocument::Load`; the patches change the document's tree (`xrCore/XML/XmlTree.h`) |
@@ -487,9 +487,9 @@ applying module that declares one (the others are conflicts). `CUIPdaWnd::Init` 
 `xms_pda_layout.normalize` (pure Lua, shared with the authoring tool) turns it into a flat item
 list - and `CUIPdaLayout` builds a window per item under `UIMainPdaFrame`, so the 3D
 PDA's screen UV and the stock sections keep working unchanged. The map slot is a
-second `CUIMapWnd` (`InitFromXml` from a generated description); map windows are kept
-in a list, so a map location that goes away leaves the hint of each
-(`MapLocationRelcaseAll`). Run-time vars ride the save as the engine blob `0x584DFF03`.
+second `CUIMapWnd` (`InitFromXml` from a generated description); every map window has
+windows of its own for the map locations (`MapSpotsView`) and knows a location by its name
+(`MapLocationId`), which finds nothing once the location is gone. Run-time vars ride the save as the engine blob `0x584DFF03`.
 Nothing is composed or written: without a layout the PDA is the stock one. The contract
 is MODDING.md "PDA layouts".
 
@@ -822,8 +822,8 @@ it at the next load.
    `[ns, id, version, spawn_range, content_hash]`. **`.scop` is not touched at all**: the project
    runs a frozen contract (`SAVE_COMPATIBILITY.md`) under which `.scop` fields and order are
    immutable and all new state lives exclusively in `.scov`. Technically an extra top-level chunk in
-   `.scop` would be safe (every `find_chunk` implementation jumps over foreign chunks via
-   `advance(size)` — `FS_impl.h:65,102,186,257`), but the contract outweighs the technical
+   `.scop` would be safe (`IReader::find_chunk`, `FS.cpp`, jumps over foreign chunks by their
+   size), but the contract outweighs the technical
    possibility: the single extension channel is `.scov`.
 2. **The spawn GUID check is rewritten.** Today `header().guid()` is compared with the stored one and
    any spawn change = "DELETE SAVED GAME" (`alife_spawn_registry.cpp:132`). It becomes: verify the
@@ -843,10 +843,10 @@ it at the next load.
 7. **What a module brings stays out of `.scop`, and a module that is away is kept.** A module's
    ALife objects (its sections, sections of the game whose `class` it changed, its spawn layer,
    its levels, what it declared, what is inside them, squads with their members) are written by
-   the object scheduler into the `.scov` family `0x584F0000|ns`, an inert placeholder holding
+   the objects' snapshot into the `.scov` family `0x584F0000|ns`, an inert placeholder holding
    each id in `.scop`; what the game's objects carry of its data (an ammo index past the base
    list, its upgrades) goes to `0x5845|ns`; `XMK1` names the absent modules a save keeps
-   (`XmsSaves` in `xms_game.cpp`, hooks in `alife_object_registry.cpp::continue_save` and
+   (`XmsSaves` in `xms_game.cpp`, hooks in `alife_object_snapshot.cpp` and
    `alife_storage_manager.cpp::load`). The placeholders carry the save's transaction id, the
    lineage: a `.scop` the base game saved finds the `.scov` of its lineage among the saves. A
    module that is gone or switched off at load is reported
@@ -963,8 +963,8 @@ order is the same as always in this project: **IDA on x86 → CoC ↔ DA 1.0 dif
 Three verification levels, cheapest to most expensive:
 
 1. **Static, by code.** Read the real implementation instead of remembering it. An example from this
-   very task: all four variants of `IReaderBase::find_chunk` (`FS_impl.h:65,102,186,257`) scan
-   `{u32 type, u32 size}` headers and jump over a foreign chunk via `advance(size)` — so an unknown
+   very task: `IReader::find_chunk` (`FS.cpp`) scans
+   `{u32 type, u32 size}` headers and jumps over a foreign chunk by its size — so an unknown
    top-level chunk is technically safe. Yet `SAVE_COMPATIBILITY.md` still forbids touching `.scop`,
    and that settles the question without a single game launch.
 2. **Comparison with the original binary through IDA** — when there is no source for the behavior

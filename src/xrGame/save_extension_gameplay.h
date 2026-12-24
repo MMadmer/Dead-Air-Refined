@@ -4,11 +4,15 @@
 #pragma once
 
 #include "save_extension_container.h"
-#include "Actor.h"
-#include "ActorHelmet.h"
-#include "Artefact.h"
-#include "Weapon.h"
-#include "da_ai.h"
+
+#include <functional>
+
+class CSE_Abstract;
+struct SActorAdrenalineSaveState;
+struct SArtefactOverrideSaveState;
+struct SHelmetFilterSaveState;
+struct SWeaponExtendedSaveState;
+struct SWeaponFoulingSaveState;
 
 namespace SaveExtensionGameplay
 {
@@ -17,30 +21,19 @@ struct ChunkMutation
     SaveExtensionContainer::Chunk chunk;
     u16 newestSupportedVersion{};
     bool erase{};
+    // Makes the payload where the save is written, out of what it holds as it was at the capture. False: the loaded
+    // save's chunk stays.
+    std::function<bool(xr_vector<u8>&)> write{};
 };
 
 using ChunkMutationList = xr_vector<ChunkMutation>;
 
-struct CaptureState
-{
-    SWeaponExtendedSaveCaptureState weapon;
-    SActorAdrenalineSaveCaptureState actor;
-    SHelmetFilterSaveCaptureState helmet;
-    SArtefactOverrideSaveCaptureState artefact;
-    DaAi::ChunkCapture aiKnowledge;
-    DaAi::ChunkCapture aiTraits;
-    ChunkMutationList mutations;
-    xr_vector<u8> payload;
-    size_t encodeIndex{};
-    u32 terrainSerial{};
-    u8 phase{};
-    bool initialized{};
-    bool completed{};
-    bool failed{};
-};
-
-void begin_capture(CaptureState& state);
-[[nodiscard]] bool continue_capture(CaptureState& state, float budgetMilliseconds);
+// What the game keeps beside the base game's records, as it is now. False when it cannot be saved whole.
+[[nodiscard]] bool capture(ChunkMutationList& mutations);
+// The chunks of the objects' records. False when a record cannot be written.
+[[nodiscard]] bool write_records(ChunkMutationList& mutations, const xr_vector<SWeaponExtendedSaveState>& weapons,
+    const xr_vector<SWeaponFoulingSaveState>& fouling, const xr_vector<SActorAdrenalineSaveState>& actors,
+    const xr_vector<SHelmetFilterSaveState>& helmets, const xr_vector<SArtefactOverrideSaveState>& artefacts);
 [[nodiscard]] bool apply_mutations(
     SaveExtensionContainer::ChunkList& chunks, ChunkMutationList mutations);
 void stage_chunks(const SaveExtensionContainer::ChunkList& chunks);

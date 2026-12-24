@@ -97,6 +97,12 @@ made or read, with the name of the thing, `Hitches::Wait` around a wait. A scope
 goes around a load and never into a loop over triangles. Time within a nested scope counts for the nested one alone.
 The Vulkan layer knows nothing of the engine and tells it through `gvk::HoldUps`.
 
+## Stack overflows
+
+A stack overflow is reported like any other crash. Every thread of the engine holds back a part of its stack for the
+handler (`xrDebug::OnThreadSpawn`): the report needs more than 80 KB, and a thread that has less left dies in the middle
+of it. The program reserves 2 MB of address space a thread, so what is held back is not missed by the engine's own code.
+
 ## Diagnostic coverage
 
 The manifest records:

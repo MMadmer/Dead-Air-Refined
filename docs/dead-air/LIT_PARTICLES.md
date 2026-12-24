@@ -24,15 +24,15 @@ the blend.
   the volume, or on a frame without it, the clouds' share of the sun.
 - **Sky:** the irradiance cubes `env_s0/1` looked up and to the side, tinted and squared as `hmodel.h` does.
 - **Ambient:** the weather's ambient at the scene's scale.
-- **Local lights:** the frame's eight nearest lights (by the near side of their spheres, within 80 m of the eye),
-  taken as the lights are rendered: the stock attenuation, a torch with its beam (`LIGHT_VOLUMES.md`, section 7), other
-  spots with their cone.
+- **Local lights:** every lamp that reaches the vertex and whose light the camera sees, from the world light grid
+  (`LIGHT_VOLUMES.md`, section 8): the light volumes' attenuation, a torch with its beam, other spots with their cone.
+  They come without their shadows.
 - Through the scene's exposure (`s_tonemap`) and the tone curve's shoulder at its white point, relative to a white
   surface at the exposure's white - the light the effects were authored for - and capped at 1.5.
 
 ## 3. Rain, snow and splashes
 
-The rain's streaks, the snowflakes and the splash crowns (`da_rain.vs`, `da_rain_splash.vs`) take the same light in
+The rain's streaks, the snowflakes and the splash crowns (`da_rain.vs`, `da_rain_flake.vs`, `da_rain_splash.vs`) take the same light in
 their vertex shaders. They kept a constant floor of half their authored grey whatever the light, so a night's rain,
 a downpour under a roof's edge and the crowns in a dark yard stood out at the brightness of the day's. A drop and a
 flake are lenses: on the High rung of the rain's ladder (`r__rain_quality`) the sun and the local lights add a

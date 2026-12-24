@@ -18,7 +18,7 @@
 class CServerEntityWrapper;
 class CGameGraph;
 
-class CALifeSpawnRegistry : CRandom
+class CALifeSpawnRegistry
 {
 public:
     using ARTEFACT_SPAWNS = CGameGraph::LEVEL_POINT_VECTOR;
@@ -27,10 +27,6 @@ public:
 public:
     using SPAWN_IDS = xr_vector<ALife::_SPAWN_ID>;
     using SPAWN_STORY_IDS = xr_flat_map<ALife::_SPAWN_STORY_ID, ALife::_OBJECT_ID>;
-    struct SaveState
-    {
-        size_t updateWordOffset{};
-    };
 
 private:
     CALifeSpawnHeader m_header;
@@ -89,8 +85,6 @@ public:
     }
     virtual void load(IReader& file_stream, xrGUID* save_guid = nullptr);
     virtual void save(IWriter& memory_stream);
-    void begin_save(IWriter& memory_stream, SaveState& state);
-    bool continue_save(IWriter& memory_stream, SaveState& state, float budget_milliseconds);
     void load(IReader& file_stream, LPCSTR game_name);
     void load(LPCSTR spawn_name);
     void fill_new_spawns(

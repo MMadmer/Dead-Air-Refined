@@ -4251,9 +4251,9 @@ local function make_stock()
 	end })
 	local asm = {}
 	asm.get_state = function() return s.m_data end
-	asm.CALifeStorageManager_capture_prepare_begin = function()
+	asm.CALifeStorageManager_capture_save = function()
 		SendScriptCallback("save_state", s.m_data)
-		return true
+		return "saved"
 	end
 	asm.CALifeStorageManager_load = function(fname, id, present, data)
 		s.m_data = data or { se_object = {}, game_object = {}, actor_contacts = {} }
@@ -4284,7 +4284,7 @@ local function lua_state(m_data)
 	stock.asm.CALifeStorageManager_load("save", "0", true, m_data)
 	return stock
 end
-local function save_game() stock.asm.CALifeStorageManager_capture_prepare_begin("save") end
+local function save_game() stock.asm.CALifeStorageManager_capture_save("save") end
 
 local MODS = {
 	{ id = "mod_m", root = FIXTURES .. "\\no_assets" },

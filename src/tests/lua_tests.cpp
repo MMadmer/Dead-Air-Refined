@@ -283,8 +283,8 @@ TEST(lua, marshal_leaves_nothing_of_a_run_that_did_not_end)
     )");
 }
 
-// The script that writes the storage of the scripts does it in steps while the game goes on.
-TEST(lua, the_storage_written_in_steps_is_the_storage_written_at_once)
+// The script that writes the storage of the scripts takes out what says nothing and writes the rest as marshal does.
+TEST(lua, the_storage_of_the_scripts_is_written_whole)
 {
     Lua lua;
     lua.run(R"(
@@ -295,26 +295,20 @@ TEST(lua, the_storage_written_in_steps_is_the_storage_written_at_once)
         function printf() end
         assert(loadfile((...)))()
 
-        check(CALifeStorageManager_capture_prepare_begin("qa.scop"), "a capture begins")
-        while not CALifeStorageManager_capture_prepare_step(64) do end
-        local whole = CALifeStorageManager_capture_encode()
-        check(whole, "it is written at once")
-        check(CALifeStorageManager_capture_encode_begin(), "and in steps")
-        local pieces, size, status = {}
-        repeat
-            status = CALifeStorageManager_capture_encode_step(7)
-            check(status >= 0 and status <= 2, "a step answers what it did")
-            if status > 0 then
-                size = size or CALifeStorageManager_capture_encode_size()
-                pieces[#pieces + 1] = CALifeStorageManager_capture_encode_result()
-            end
-        until status == 2
-        check(table.concat(pieces) == whole and #whole == size, "the bytes are the same")
+        local state = get_state()
+        state.game_object[1] = { name = "empty" }
+        state.game_object[2] = { name = "kept", list = {}, value = 1 }
+        state.game_object[3] = { name = "stored" }
+        state.se_object[4] = { name = "corpse", se_loot = {} }
+        db.storage[3] = { pstor = { key = true }, pstor_ctime = {} }
+        local written = CALifeStorageManager_capture_save("qa.scop")
+        check(written and written == marshal.encode(state), "the bytes are the state's")
+        check(state.game_object[1] == nil and state.game_object[2].list == nil, "what says nothing is not written")
+        check(state.game_object[3].pstor_all.key and not state.game_object[3].pstor_ctime, "what an object stores goes with it")
+        check(state.se_object[4].se_loot, "an empty body stays an empty body")
 
         USE_MARSHAL = false
-        check(CALifeStorageManager_capture_prepare_begin("qa.scop") and CALifeStorageManager_capture_encode_begin(), "without marshal")
-        check(CALifeStorageManager_capture_encode_step(7) == 2 and CALifeStorageManager_capture_encode_size() == 0 and
-            CALifeStorageManager_capture_encode_result() == nil, "nothing is written")
+        check(CALifeStorageManager_capture_save("qa.scop") == nil, "nothing is written without marshal")
     )", {tests::golden_folder() + "/../../../packaging/dead-air-x64/compatibility/gamedata/scripts/alife_storage_manager.script"});
 }
 

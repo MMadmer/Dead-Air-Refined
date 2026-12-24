@@ -2,6 +2,7 @@
 #ifndef _INCDEF_NETUTILS_H_
 #define _INCDEF_NETUTILS_H_
 #include <string.h>
+#include <string_view>
 #include "xrCore/xr_types.h"
 #include "xrCore/xrstring.h"
 #include "client_id.h"
@@ -265,7 +266,6 @@ public:
     void r_dir(Fvector& A);
 
     void r_sdir(Fvector& A);
-    void r_stringZ(pstr S);
     void r_stringZ(xr_string& dest);
     void r_stringZ(shared_str& dest);
 
@@ -281,6 +281,10 @@ public:
 
     void r_matrix(Fmatrix& M);
     void r_clientID(ClientID& C);
+
+private:
+    // The text at the reading position, which its terminator in the packet follows.
+    std::string_view r_text();
 };
 
 namespace net_packet_detail

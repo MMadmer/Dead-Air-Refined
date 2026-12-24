@@ -2,21 +2,13 @@
 
 #include "inventory_item_object.h"
 
-struct SBoneProtections;
+#include "BoneProtections.h"
 
 struct SHelmetFilterSaveState
 {
     u16 objectId{};
     u16 elapsed{};
     u32 sectionChecksum{};
-};
-
-struct SHelmetFilterSaveCaptureState
-{
-    xr_vector<SHelmetFilterSaveState> records;
-    u32 nextObjectId{};
-    bool initialized{};
-    bool completed{};
 };
 
 class CHelmet : public CInventoryItemObject
@@ -44,7 +36,7 @@ public:
     [[nodiscard]] float GetHitTypeProtection(ALife::EHitType hit_type, s16 element) const;
     [[nodiscard]] float GetBoneArmor(s16 element) const;
 
-    float HitThroughArmor(float hit_power, s16 element, float ap, bool& add_wound, ALife::EHitType hit_type);
+    [[nodiscard]] combat::Worn ArmourAgainst(ALife::EHitType hit_type, u16 bone) const;
 
     float m_fPowerLoss;
     float m_fHealthRestoreSpeed;
@@ -62,17 +54,14 @@ public:
     void SetFiltersElapsed(u16 count);
     [[nodiscard]] bool UseFilters() const;
 
-    static void CollectFilterSaveState(xr_vector<SHelmetFilterSaveState>& result);
-    static void BeginFilterSaveCapture(SHelmetFilterSaveCaptureState& state);
-    [[nodiscard]] static bool ContinueFilterSaveCapture(
-        SHelmetFilterSaveCaptureState& state, float budgetMilliseconds);
+    [[nodiscard]] static xr_vector<SHelmetFilterSaveState> CollectFilterSaveState();
     static void StageFilterSaveState(const xr_vector<SHelmetFilterSaveState>& state);
     static void ClearFilterSaveState();
     static void ForgetFilterSaveState(const CSE_Abstract& serverObject);
 
 protected:
     mutable HitImmunity::HitTypeSVec m_HitTypeProtection;
-    SBoneProtections* m_boneProtection;
+    SBoneProtections m_boneProtection;
 
 protected:
     bool install_upgrade_impl(LPCSTR section, bool test) override;

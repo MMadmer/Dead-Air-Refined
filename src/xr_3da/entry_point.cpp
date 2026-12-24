@@ -2,6 +2,7 @@
 
 #include "xrEngine/x_ray.h"
 #include "xrContentSync/ContentPaths.h"
+#include "xrContentSync/UpdateJournal.h"
 
 // Always request high performance GPU
 extern "C"
@@ -13,9 +14,25 @@ __declspec(dllexport) u32 NvOptimusEnablement = 0x00000001; // NVIDIA Optimus
 __declspec(dllexport) u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // PowerXpress or Hybrid Graphics
 }
 
+namespace
+{
+std::filesystem::path installation()
+{
+    std::wstring path(32768, L'\0');
+    path.resize(GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size())));
+    return std::filesystem::path(path).parent_path();
+}
+} // namespace
+
 int entry_point(pcstr commandLine)
 {
     StartupProfileBegin();
+
+    // An update that was cut off left files of two versions: the updater puts the old ones back and
+    // starts the game again.
+    if (const std::filesystem::path root = installation();
+        UpdateJournal::Unfinished(root) && UpdateJournal::StartRecovery(root, GetCommandLineW()))
+        return 0;
 
     // The installer and the uninstaller watch this name (AppMutex / CheckForMutexes) and refuse
     // to run while it exists, which is what stops either of them from replacing or deleting

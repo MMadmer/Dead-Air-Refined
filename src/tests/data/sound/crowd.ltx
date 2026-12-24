@@ -1,0 +1,16 @@
+; More sounds than there are voices. The limiter holds every sample under full scale; what white noise does between its
+; samples rises above them by up to 3 dB.
+[scene]
+seconds = 3
+output  = headphones
+[sound.near]
+file     = noise
+count    = 200
+radius   = 20
+[sound.far]
+file     = noise
+count    = 200
+radius   = 60
+[expect]
+peak_below = 3
+level      = 0.5, 1.5, all, -30, -3

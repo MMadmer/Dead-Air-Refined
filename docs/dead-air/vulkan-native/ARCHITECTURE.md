@@ -82,7 +82,7 @@ The shared tree (`xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`), `x
 the DirectX renderers built from the shared tree are removed (1.7.0).
 
 The classes that implement the engine's render interfaces keep the names the engine knows them by
-(`dxRenderFactory`, `dxRainRender`, `dxRender_Visual` and the like, with their files): the
+(`dxRenderFactory`, `dxEnvironmentRender`, `dxRender_Visual` and the like, with their files): the
 engine's headers befriend them by name in each renderer's namespace, and the prefix names a role, not an
 interface of DirectX. Goal G1 is about types, headers, libraries and modules; gate 1 does not count these names.
 

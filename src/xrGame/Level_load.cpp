@@ -918,8 +918,10 @@ void measure_water_body(CObjectSpace& space, xr_vector<env::WaterBody>& bodies)
 void da_bake_world_fields(CObjectSpace& space)
 {
     // The level before is gone with its water and its snow while this one's are made.
-    env::Water& water = g_pGamePersistent->Environment().water;
+    CEnvironment& environment = g_pGamePersistent->Environment();
+    env::Water& water = environment.water;
     water.Reset();
+    environment.openness.Load(*space.GetStaticModel(), space.GetBoundingVolume());
     da_snow_field_reset();
     env::WaterMap map;
     measure_water_body(space, map.bodies);

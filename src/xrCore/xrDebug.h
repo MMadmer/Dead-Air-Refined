@@ -108,6 +108,8 @@ public:
     [[noreturn]]
     static void DoExit(const std::string& message);
 
+    // Nobody sits before the program (GRIZZLY_UNATTENDED): it says what it has to say and never waits for an answer.
+    static bool Unattended();
     static AssertionResult ShowMessage(pcstr title, pcstr message, bool simpleMode = true);
 
     static void LogStackTrace(const char* header);

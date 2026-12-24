@@ -323,6 +323,8 @@ versions and compatibility pins are recorded in
 - [`LUA_RUNTIME.md`](docs/dead-air/LUA_RUNTIME.md) — the collector, the JIT and the bindings.
 - [`OPTIMIZATION_PLAN.md`](docs/dead-air/OPTIMIZATION_PLAN.md) — what was made faster, how it was measured and what
   was refused.
+- [`SOUND.md`](docs/dead-air/SOUND.md) — the sound engine: mixing and placing, the device, the samples, the catalog and
+  the check without a device.
 - [`DEBUG_MENU.md`](docs/dead-air/DEBUG_MENU.md) — the debug menu.
 
 **The game**
@@ -351,7 +353,8 @@ versions and compatibility pins are recorded in
 - [`CLUSTERS.md`](docs/dead-air/CLUSTERS.md) — clusters and automatic levels of detail.
 - [`LIGHT_VOLUMES.md`](docs/dead-air/LIGHT_VOLUMES.md) — local lamps and their shadows.
 - [`FIRE_LIGHT.md`](docs/dead-air/FIRE_LIGHT.md) — the light of an open fire.
-- [`VOLUMETRIC_LIGHT.md`](docs/dead-air/VOLUMETRIC_LIGHT.md) — the froxel volume of the sunlit air.
+- [`VOLUMETRIC_LIGHT.md`](docs/dead-air/VOLUMETRIC_LIGHT.md) — the froxel volume of the light in the air: the sun's, the torch's
+  and the lamps'.
 - [`SPECULAR.md`](docs/dead-air/SPECULAR.md) — the specular model of the stock materials.
 - [`SSR.md`](docs/dead-air/SSR.md) — screen-space reflections.
 - [`LIT_PARTICLES.md`](docs/dead-air/LIT_PARTICLES.md) — lit smoke, dust and steam.

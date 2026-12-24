@@ -438,7 +438,7 @@ static int run(int argc, char** argv)
             g_log.pop_front();
     }, nullptr));
     xrDebug::Initialize("");
-    Core.Initialize("GrizzlyTests", "", false);
+    Core.Initialize("GrizzlyTests", "-no_xms", false);
     SetUnhandledExceptionFilter(&stopped);
     std::set_terminate([] { stopped(nullptr); });
     const int code = run_here(chosen);

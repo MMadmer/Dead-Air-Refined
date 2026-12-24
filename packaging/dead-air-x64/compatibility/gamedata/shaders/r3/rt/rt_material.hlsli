@@ -9,7 +9,6 @@
 // da_fog_common.h, common_functions.h tonemap/da_grade).
 
 #include "rt_geometry.hlsli"
-#include "da_torch_beam.h"
 
 struct RtShade
 {
@@ -162,56 +161,15 @@ float3 rt_sky_diffuse( float3 dir, RtShade s, TextureCube env0, TextureCube env1
 
 // ---- the lamps (raytracing.md 3.15) -----------------------------------------------------------------------
 
-// A lamp the rays' hits take (DaRtLight, da_rt_passes.cpp): world position and 1 / range^2, colour and kind (+1 a spot,
-// +2 carried by the player, +4 a torch's narrow beam, +8 its wide one), the spot's world direction and the cosine of its
-// half cone.
-struct RtLight
-{
-	float4	pos;
-	float4	color;
-	float4	dir;
-};
-bool rt_lamp_carried( RtLight L ) { return frac( L.color.w * 0.25f ) > 0.4f; }
-// The frame's most important lamps (da_rt_lamps_select) and whether the world cache of the traced light holds anything.
+// What the rays' hits take of the frame's lamps (DaRtLightBlock, da_rt_passes.cpp) beside the world light grid's buffers
+// (da_light_grid.h).
 struct RtLights
 {
-	float4	falloff;	// da_light_falloff: the inverse-square shape's share, core, gain
-	uint4	count;		// x lamps, y the cache is live (0/1)
-	RtLight	light[ 32 ];
+	float4	falloff;	// da_light_falloff
+	float4	inner;		// the grid's levels
+	float4	outer;
+	uint4	cache;		// x the world cache of the traced light is live (0/1)
 };
-
-// The lamps' falloff (da_light_falloff.h da_light_att).
-float rt_lamp_att( float x2, float4 falloff )
-{
-	const float stock = saturate( 1.0f - x2 );
-	[branch] if ( falloff.x <= 0.0f )
-		return stock;
-	const float w = saturate( 1.0f - x2 * x2 );
-	return lerp( stock, falloff.z * w * w / ( 1.0f + falloff.y * x2 ), falloff.x );
-}
-
-// The diffuse light a lamp gives a point with no shadow, as the light volumes give it (lmodel.h plight_local: the
-// falloff, the cosine, DA_LIGHT_DIFFUSE; a torch's beam, another spot's cone with a soft rim in place of its
-// projector).
-float3 rt_lamp_light( RtLight L, float3 p, float3 n, float4 falloff )
-{
-	const float3 to_lamp = L.pos.xyz - p;
-	const float d2 = dot( to_lamp, to_lamp );
-	const float x2 = d2 * L.pos.w;
-	[branch] if ( x2 >= 1.0f )
-		return 0.0f;
-	const float3 dir = to_lamp * rsqrt( max( d2, 1e-6f ) );
-	float k = saturate( dot( n, dir ) ) * rt_lamp_att( x2, falloff ) * DA_LIGHT_DIFFUSE;
-	[branch] if ( frac( L.color.w * 0.5f ) > 0.25f )
-	{
-		const float c = dot( -dir, L.dir.xyz );
-		[branch] if ( L.color.w > 3.5f )
-			k *= c > 0.0f ? da_torch_beam( L.color.w > 7.5f, 1.0f, c, L.dir.w ) : 0.0f;
-		else
-			k *= saturate( ( c - L.dir.w ) / max( 0.15f * ( 1.0f - L.dir.w ), 1e-3f ) );
-	}
-	return L.color.rgb * k;
-}
 
 // ---- the hit ---------------------------------------------------------------------------------
 

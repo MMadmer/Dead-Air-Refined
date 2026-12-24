@@ -27,7 +27,7 @@ ELSEWHERE = {"docs/NQ_ARCHITECTURE.md", "NQ_ARCHITECTURE.md", "NQ_FORMAT.md", "P
              "tools/catalog.py", "tools/qa/test_mod_catalog.py", "tools/qa/test_mod_publish.py"}
 OTHERS = ("Externals/", "tools/catalog/template/")
 # What the architecture orders and no commit has made yet. A line leaves this list with the commit that makes the file.
-ORDERED = {"tools/check/layers.py", "src/xrCore/Platform"}
+ORDERED = {"tools/check/layers.py"}
 COMMAND = re.compile(r"(?:r|r[1-5]|rs|g|snd|al|cl|vid|dar|ai|hud|cam|ph|mt|lua|xms|qa|wpn|ui|input|pad)_\w+")
 
 

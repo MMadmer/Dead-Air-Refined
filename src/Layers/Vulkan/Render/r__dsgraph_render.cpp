@@ -765,7 +765,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     {
         PIX_EVENT_CTX(cmd_list, dsgraph_render_static);
 
-        for (u32 iPass = 0; iPass < SHADER_PASSES_MAX; ++iPass)
+        for (u32 iPass = 0; iPass < SHADER_PASSES_MAX && o.smap_draw != 2; ++iPass)
         {
             auto& map = mapNormalPasses[_priority][iPass];
 
@@ -864,7 +864,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     // The main view's second cluster pass: what the last frame's pyramid hid, against this frame's first draws.
     if (_priority == 0 && o.is_main_pass && o.phase == CRender::PHASE_NORMAL && o.smap_draw == 0)
         da_clusters_second_pass(*this);
-    if (_priority == 0)
+    if (_priority == 0 && o.smap_draw != 2)
         da_clusters_view_end(*this);
     if (timed)
         GpuTimers.End(CGpuTimers::SceneStatic);

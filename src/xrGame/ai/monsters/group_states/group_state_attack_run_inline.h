@@ -25,7 +25,7 @@ void CStateGroupAttackRunAbstract::initialize()
         m_intercept.set(0.f, 0.f, 1.f);
     }
 
-    m_intercept_length = 3000 + rand() % 4000;
+    m_intercept_length = Random.randI(3000, 7000);
 
     // prediction
     m_memorized_tick = Device.dwTimeGlobal;
@@ -35,8 +35,8 @@ void CStateGroupAttackRunAbstract::initialize()
     // encirclement
     if (Device.dwTimeGlobal > m_next_encircle_tick)
     {
-        m_encircle_time = 2000 + rand() % 4000;
-        m_next_encircle_tick = Device.dwTimeGlobal + 8000 + rand() % 8000;
+        m_encircle_time = Random.randI(2000, 6000);
+        m_next_encircle_tick = Device.dwTimeGlobal + Random.randI(8000, 16000);
     }
     else
     {
@@ -67,7 +67,7 @@ void CStateGroupAttackRunAbstract::execute()
     if (Device.dwTimeGlobal > m_intercept_tick + m_intercept_length)
     {
         m_intercept_tick = Device.dwTimeGlobal;
-        m_intercept_length = 2000 + (rand() % 4000);
+        m_intercept_length = Random.randI(2000, 6000);
         m_intercept.setHP(::Random.randF(M_PI * 2.f), 0);
         m_intercept.normalize_safe();
         if (!magnitude(m_intercept))

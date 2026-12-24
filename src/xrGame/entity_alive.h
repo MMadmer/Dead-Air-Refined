@@ -174,6 +174,7 @@ public:
 
     virtual CVisualMemoryManager* visual_memory() const { return (0); }
     virtual void net_Relcase(IGameObject* O);
+    bool hears_farewells() override { return true; }
 
     virtual Fvector predict_position(const float& time_to_check) const;
     virtual Fvector target_position() const;
@@ -192,7 +193,6 @@ private:
     using hit_bone_surface_areas_type = xr_vector<std::pair<u16, float>>;
 
     mutable hit_bone_surface_areas_type m_hit_bone_surface_areas;
-    mutable CRandom m_hit_bones_random;
     mutable bool m_hit_bone_surface_areas_actual;
 };
 

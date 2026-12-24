@@ -9,7 +9,7 @@ build/package bytes.
 
 The runtime matrix covers the ten legacy `before_save` `.scoc` cases (existing
 and absent inputs for no-op, append, delete, create, and zero-byte output), the
-incremental-prepare/synchronous-encode `capture_encode == false` abort contract,
+abort contract of a `capture_save` that answers `false`,
 and an in-session malformed `.scov` rejection that must leave the active world
 running. Each run verifies log proof, exact companion bytes, complete
 `.scop`/`.scov` output where applicable, transaction residue, and unchanged user

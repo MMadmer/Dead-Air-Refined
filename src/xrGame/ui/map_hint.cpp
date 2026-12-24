@@ -86,13 +86,11 @@ void CUIMapLocationHint::SetInfoStr(pcstr info)
 
 void CUIMapLocationHint::SetInfoMSpot(CMapSpot* spot)
 {
-    CMapLocation* ml = spot->MapLocation();
-
-    CGameTask* gt = Level().GameTaskManager().HasGameTask(ml, true);
+    CGameTask* gt = Level().GameTaskManager().HasGameTask(spot->LocationId(), true);
     if (gt)
         SetInfoTask(gt);
-    else
-        SetInfoStr(ml->GetHint());
+    else if (const CMapLocation* location = spot->MapLocation())
+        SetInfoStr(location->GetHint());
 }
 
 void CUIMapLocationHint::SetInfoTask(SGameTaskObjective* task)

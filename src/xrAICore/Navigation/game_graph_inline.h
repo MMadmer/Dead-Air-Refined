@@ -56,7 +56,11 @@ IC void CGameGraph::accessible(u32 const vertex_id, bool value) const
             u32(header().vertex_count()));
         return;
     }
-    m_enabled[vertex_id] = value;
+    if (m_enabled[vertex_id] != value)
+    {
+        m_enabled[vertex_id] = value;
+        ++m_access_revision;
+    }
 }
 
 IC bool CGameGraph::valid_vertex_id(u32 const vertex_id) const { return (vertex_id < header().vertex_count()); }

@@ -2,54 +2,58 @@
 
 #include "xrUICore/Static/UIStatic.h"
 #include "alife_space.h"
+#include "map_location.h"
 
-class CMapLocation;
 class CUIXml;
 
+enum class MapSpotRole : u8
+{
+    Spot,
+    Border, // around the spot
+    Pointer, // at the edge of the map, to a spot past it
+};
+
+// A window of a map that shows a location. The map gives it another one when it needs it for another
+// (ui/UIMapSpots.h).
 class CMapSpot : public CUIStatic
 {
 private:
     using inherited = CUIStatic;
-    CMapLocation* m_map_location;
-    int m_location_level;
+    MapLocationId m_location;
+    MapSpotRole m_role{};
+    bool m_follows_heading{};
+    int m_location_level{};
+    u32 m_own_color{};
 
-    CUIStatic* m_border_static;
-
-    bool m_mark_focused;
-
-public:
-    bool m_bScale;
-    Fvector2 m_scale_bounds;
-
-    Fvector2 m_originSize;
+    CUIStatic* m_border_static{};
 
 public:
-    CMapSpot(CMapLocation*);
+    bool m_bScale{};
+    Fvector2 m_scale_bounds{-1.0f, -1.0f};
+
+    Fvector2 m_originSize{};
+
+public:
+    CMapSpot();
     virtual void Load(CUIXml& xml, LPCSTR path);
-    CMapLocation* MapLocation() { return m_map_location; }
+
+    void Assign(const CMapLocation& location, MapSpotRole role);
+    MapLocationId LocationId() const { return m_location; }
+    // Nothing once the location is gone.
+    CMapLocation* MapLocation() const;
+    MapSpotRole Role() const { return m_role; }
+    // Turned the way the object of the location looks.
+    bool FollowsHeading() const { return m_follows_heading; }
+    u32 OwnColor() const { return m_own_color; }
+
     int get_location_level() { return m_location_level; }
-    virtual LPCSTR GetHint();
-    void SetWndPos(const Fvector2& pos) override;
     void Update() override;
     bool OnMouseDown(int mouse_btn) override;
     void OnFocusLost() override;
 
     void show_static_border(bool status);
-    void mark_focused();
 
     pcstr GetDebugType() override { return "CMapSpot"; }
-};
-
-class CMapSpotPointer final : public CMapSpot
-{
-    using inherited = CMapSpot;
-    xr_string m_pointer_hint;
-
-public:
-    CMapSpotPointer(CMapLocation*);
-    ~CMapSpotPointer() override;
-    LPCSTR GetHint() override;
-    pcstr GetDebugType() override { return "CMapSpotPointer"; }
 };
 
 class CMiniMapSpot final : public CMapSpot
@@ -58,11 +62,12 @@ class CMiniMapSpot final : public CMapSpot
     ui_shader m_icon_above, m_icon_normal, m_icon_below;
     Frect m_tex_rect_above, m_tex_rect_normal, m_tex_rect_below;
 
+    void LoadIcon(CUIXml& xml, LPCSTR path, LPCSTR name, ui_shader& icon, Frect& rect);
+
 public:
-    CMiniMapSpot(CMapLocation*);
-    ~CMiniMapSpot() override;
     void Load(CUIXml& xml, LPCSTR path) override;
-    void Draw() override;
+    // How much higher than the viewer the object of the location is: it has a picture for another storey.
+    void SetHeight(float height);
     pcstr GetDebugType() override { return "CMiniMapSpot"; }
 };
 
@@ -89,39 +94,17 @@ class CComplexMapSpot final : public CMapSpot
 {
     using inherited = CMapSpot;
 
-    CUIStaticOrig* m_left_icon;
-    CUIStaticOrig* m_right_icon;
-    CUIStaticOrig* m_top_icon;
-    CUIStaticOrig* m_timer;
-
-    bool m_infinity_time;
-    int m_last_delay;
-    ALife::_TIME_ID m_timer_finish;
+    CUIStaticOrig* m_timer{};
+    u32 m_timer_age{}; // milliseconds since the text of the timer was written
+    ALife::_TIME_ID m_timer_finish{};
 
 public:
-    CComplexMapSpot(CMapLocation*);
-    ~CComplexMapSpot() override;
     void Load(CUIXml& xml, LPCSTR path) override;
     void Update() override;
     void SetWndSize(const Fvector2& size) override;
 
-    void SetLeftTexture(LPCSTR texture_name)
-    {
-        VERIFY2(m_left_icon, texture_name);
-        m_left_icon->InitTexture(texture_name);
-    }
-    void SetRightTexture(LPCSTR texture_name)
-    {
-        VERIFY2(m_right_icon, texture_name);
-        m_right_icon->InitTexture(texture_name);
-    }
-    void SetTopTexture(LPCSTR texture_name)
-    {
-        VERIFY2(m_top_icon, texture_name);
-        m_top_icon->InitTexture(texture_name);
-    }
-    void SetTimerFinish(ALife::_TIME_ID time); // ms game_time
-    ALife::_TIME_ID GetTimerFinish() const { return m_timer_finish; }
+    // The game time the timer counts down to, 0 - it has none.
+    void SetTimerFinish(ALife::_TIME_ID time);
 
     pcstr GetDebugType() override { return "CComplexMapSpot"; }
 

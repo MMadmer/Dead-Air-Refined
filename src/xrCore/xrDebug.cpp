@@ -10,6 +10,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -33,7 +34,7 @@ constexpr SDL_MessageBoxButtonData buttons[] =
 
 // Nobody sits before a test or a script's run: a box would stand there for good. GRIZZLY_UNATTENDED says so, and the
 // programs that such a run starts inherit it.
-static bool Unattended()
+bool xrDebug::Unattended()
 {
     const pcstr value = std::getenv("GRIZZLY_UNATTENDED");
     return value && *value && *value != '0';
@@ -157,60 +158,93 @@ static pcstr source_path_for_report(pcstr path)
 }
 
 
+namespace
+{
+// A report is written while the program fails: into a place of a fixed size, where what does not fit is cut.
+class ReportText
+{
+    pstr m_end;
+    size_t m_left;
+
+public:
+    ReportText(pstr buffer, size_t size) : m_end(buffer), m_left(size) { *buffer = 0; }
+
+    void add(pcstr format, ...)
+    {
+        va_list args;
+        va_start(args, format);
+        const int length = std::vsnprintf(m_end, m_left, format, args);
+        va_end(args);
+        if (length <= 0)
+            return;
+        const size_t written = std::min<size_t>(length, m_left - 1);
+        m_end += written;
+        m_left -= written;
+    }
+};
+
+constexpr char AssertionButtonsHelp[] =
+    "\r\n"
+    "Press CANCEL to abort execution\r\n"
+    "Press TRY AGAIN to continue execution\r\n"
+    "Press CONTINUE to continue execution and ignore all the errors of this type\r\n"
+    "\r\n";
+}
+
 void xrDebug::GatherInfo(char* assertionInfo, size_t bufferSize, const ErrorLocation& loc, const char* expr,
                          const char* desc, const char* arg1, const char* arg2)
 {
-    char* buffer = assertionInfo;
     if (!expr)
         expr = "<no expression>";
-    bool extendedDesc = desc && strchr(desc, '\n');
+    const bool extendedDesc = desc && strchr(desc, '\n');
     pcstr prefix = "[error] ";
-    const char* oneAboveBuffer = assertionInfo + bufferSize;
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "\nFATAL ERROR\n\n");
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sExpression    : %s\n", prefix, expr);
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sFunction      : %s\n", prefix, loc.Function);
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sFile          : %s\n", prefix,
-        source_path_for_report(loc.File));
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sLine          : %d\n", prefix, loc.Line);
+    ReportText report(assertionInfo, bufferSize);
+    report.add("\nFATAL ERROR\n\n");
+    report.add("%sExpression    : %s\n", prefix, expr);
+    report.add("%sFunction      : %s\n", prefix, loc.Function);
+    report.add("%sFile          : %s\n", prefix, source_path_for_report(loc.File));
+    report.add("%sLine          : %d\n", prefix, loc.Line);
     if (extendedDesc)
     {
-        buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "\n%s\n", desc);
+        report.add("\n%s\n", desc);
         if (arg1)
         {
-            buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%s\n", arg1);
+            report.add("%s\n", arg1);
             if (arg2)
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%s\n", arg2);
+                report.add("%s\n", arg2);
         }
     }
     else
     {
-        buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sDescription   : %s\n", prefix, desc);
+        report.add("%sDescription   : %s\n", prefix, desc);
         if (arg1)
         {
             if (arg2)
             {
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sArgument 0    : %s\n", prefix, arg1);
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sArgument 1    : %s\n", prefix, arg2);
+                report.add("%sArgument 0    : %s\n", prefix, arg1);
+                report.add("%sArgument 1    : %s\n", prefix, arg2);
             }
             else
-                buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "%sArguments     : %s\n", prefix, arg1);
+                report.add("%sArguments     : %s\n", prefix, arg1);
         }
     }
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "\n");
+    report.add("\n");
 
     Log(assertionInfo);
     FlushLog();
 
-    buffer = assertionInfo;
-    if (DebuggerIsPresent() || !strstr(GetCommandLine(), "-no_call_stack_assert"))
+    if (DebuggerIsPresent() || strstr(GetCommandLine(), "-no_call_stack_assert"))
         return;
 
     Log("stack trace:\n");
-    buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "stack trace:\n\n");
+    report.add("stack trace:\n\n");
 
     xr_vector<xr_string> stackTrace = BuildStackTrace();
     for (size_t i = 2; i < stackTrace.size(); i++)
+    {
         Msg("%s", stackTrace[i].c_str());
+        report.add("%s\n", stackTrace[i].c_str());
+    }
 
     FlushLog();
     os_clipboard::copy_to_clipboard(assertionInfo);
@@ -243,17 +277,10 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
 
     ErrorAfterDialog = true;
     string4096 assertionInfo;
-    GatherInfo(assertionInfo, sizeof(assertionInfo), loc, expr, desc, arg1, arg2);
+    GatherInfo(assertionInfo, sizeof(assertionInfo) - sizeof(AssertionButtonsHelp), loc, expr, desc, arg1, arg2);
 
     if (ShowErrorMessage)
-    {
-        xr_strcat(assertionInfo,
-            "\r\n"
-            "Press CANCEL to abort execution\r\n"
-            "Press TRY AGAIN to continue execution\r\n"
-            "Press CONTINUE to continue execution and ignore all the errors of this type\r\n"
-            "\r\n");
-    }
+        xr_strcat(assertionInfo, AssertionButtonsHelp);
 
     FlushLog();
 
@@ -280,7 +307,8 @@ AssertionResult xrDebug::Fail(bool& ignoreAlways, const ErrorLocation& loc, cons
             break;
 
         case AssertionResult::undefined:
-            xr_strcat(assertionInfo, SDL_GetError());
+            Msg("! The error's window did not open: %s", ErrorToString(GetLastError()));
+            FlushLog();
             [[fallthrough]];
         case AssertionResult::abort:
             [[fallthrough]];
@@ -521,6 +549,10 @@ static void invalid_parameter_handler(const wchar_t* expression, const wchar_t* 
 
 void xrDebug::OnThreadSpawn()
 {
+    // What a thread that ran out of its stack has left to write its report on.
+    ULONG reportStack = 128 * 1024;
+    SetThreadStackGuarantee(&reportStack);
+
 #ifndef __SANITIZE_ADDRESS__
     std::signal(SIGINT,  nullptr);
     std::signal(SIGILL,  +[](int signal) { handler_base("illegal instruction"); });

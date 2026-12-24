@@ -7,19 +7,14 @@ namespace particles
 // Perlin's noise from Texturing and Modeling...
 Noise::Noise()
 {
-    u32 state = 1;
-    const auto random = [&state] {
-        state = state * 214013u + 2531011u;
-        return int(state >> 16 & 0x7fff);
-    };
-
+    LegacyRandom random;
     for (int i = 0; i < size; ++i)
     {
         float v[3], s;
         do
         {
             for (float& c : v)
-                c = float(random() % (size + size) - size) / size;
+                c = float(random.next() % (size + size) - size) / size;
             s = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
         } while (s > 1.f);
         s = _sqrt(s);
@@ -30,7 +25,7 @@ Noise::Noise()
     for (int i = 0; i < size; ++i)
         m_order[i] = i;
     for (int i = size; i > 0; i -= 2)
-        std::swap(m_order[i], m_order[random() % size]);
+        std::swap(m_order[i], m_order[random.next() % size]);
 
     for (int i = 0; i < size + 2; ++i)
     {
