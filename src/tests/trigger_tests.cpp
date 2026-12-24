@@ -214,6 +214,35 @@ TEST(trigger, a_volume_that_moves_takes_in_what_it_comes_to)
     CHECK(told(world) == "1+1 1-0 ");
 }
 
+TEST(trigger, a_volume_on_its_way_is_seldom_looked_around)
+{
+    Crowd crowd(3);
+    TriggerWorld world(crowd);
+    const auto zone = Listener::ball(1, {0.f, 0.f, 0.f}, 1.f);
+    crowd.put(world, 0, {5.f, 0.f, 0.f}); // on its way
+    crowd.put(world, 1, {90.f, 0.f, 0.f});
+    crowd.put(world, 2, {5.f, 0.f, 8.f}); // beside it
+    zone->look(world);
+    CHECK(told(world).empty());
+
+    const auto go_to = [&](const float x) {
+        zone->place.c.x = x;
+        zone->look(world);
+        return told(world);
+    };
+    const size_t searches = crowd.asked_around;
+    xr_string on_the_way;
+    for (int step = 1; step <= 100; ++step)
+    {
+        // It comes to rest ahead of the volume, between two searches.
+        if (step == 50)
+            crowd.put(world, 1, {7.5f, 0.f, 0.f});
+        on_the_way += go_to(float(step) * 0.1f);
+    }
+    CHECK(on_the_way == "1+0 1+1 1-0 1-1 ", "%s", on_the_way.c_str());
+    CHECK(crowd.asked_around - searches <= 5, "%zu", crowd.asked_around - searches);
+}
+
 TEST(trigger, a_thing_that_is_destroyed_leaves_once)
 {
     Crowd crowd(2);

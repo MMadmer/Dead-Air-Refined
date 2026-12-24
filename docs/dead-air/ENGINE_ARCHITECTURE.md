@@ -660,8 +660,8 @@ planes, corners or distances of a shape of his own.
 (`src/xrGame/triggers`). Such an object is a `TriggerVolume` (`CGameObject::cast_trigger_volume`): it says whom it takes
 and is told who came and who left; it searches for nobody. Every move the spatial index hears of goes to the
 `TriggerWorld` as well, which tries the thing against the boxes of all the volumes and then against the volumes
-themselves; a volume at rest costs its turn a look at the few it knows, and only one that is new or has moved asks the
-index for what is around it.
+themselves; a volume at rest costs its turn a look at the few it knows. Only one that is new asks the index for what is
+around it, and one that moves does so every two metres of its way: it is told of what is that far ahead of it.
 
 - **When.** Once a frame, after the turns of the scheduler (`LevelTriggers::update`), so a thing is met in the frame it
   comes in and not with the next turn of the zone. The zone's own turn decides what it does to those inside, and asks
