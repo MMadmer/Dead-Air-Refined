@@ -2445,7 +2445,10 @@ An emitter with a mistake is left out, and the log names it. A phase shorter tha
 - **A phase is as long as its section says at any frame rate**, and what is timed inside it happens in every cycle.
 - **Particles that last are there while they can be seen**: past `r__particle_dist` (a fifth further, as for a fire) they
   are let go of and begun again when the player comes back.
-- **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled.
+- **A disabled anomaly holds nobody**: whoever is inside is let go of, and enters it anew once it is enabled. What it was
+  told last holds: no phase that ends meanwhile brings it back.
+- **`disabled_particles` and `disabled_sound` are its going out**: played once at that moment, not over what is out already
+  and not after a load.
 
 ## Artefacts and detectors: what their sections say
 

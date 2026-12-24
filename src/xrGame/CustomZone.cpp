@@ -114,11 +114,14 @@ void CCustomZone::save(NET_Packet& output_packet)
     output_packet.w_u8(u8(m_life.phase()));
 }
 
-// Whatever it was doing, one that is not disabled begins anew.
+// Whatever it was doing, one that is not disabled begins anew. One that is was so before: nothing goes out now.
 void CCustomZone::load(IReader& input_packet)
 {
     inherited::load(input_packet);
-    m_life.enter(Phase(input_packet.r_u8()) == Phase::Disabled ? Phase::Disabled : Phase::Idle, kind().lengths);
+    if (Phase(input_packet.r_u8()) == Phase::Disabled)
+        m_life.rest_in(Phase::Disabled);
+    else
+        m_life.enter(Phase::Idle, kind().lengths);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -138,7 +141,7 @@ void CCustomZone::shedule_Update(u32 dt)
     {
         attend(dt);
         if (m_life.phase() == Phase::Idle && m_kernel->wakes(m_stirred))
-            change(Phase::Awaking);
+            go_on_to(Phase::Awaking);
         inherited::shedule_Update(dt);
     }
     m_kernel->think();
@@ -177,7 +180,7 @@ void CCustomZone::live(u32 dt)
     update_screen_effect();
 
     if (slice.last)
-        change(next_phase(slice.phase, m_stirred));
+        go_on_to(next_phase(slice.phase, m_stirred));
     // One that bursts once has no strength to gather.
     if (kind.once && slice.phase == Phase::Accumulate)
         ZoneDisable();
@@ -189,14 +192,27 @@ anomaly::Living CCustomZone::living() const
     return { now, now };
 }
 
+// The word comes with the next round of messages: until then it lives on in the phase it is in.
 void CCustomZone::change(Phase phase)
 {
+    m_asked = phase;
     Level().Post({ GE_ZONE_STATE_CHANGE, ID(), GameEvent::ZoneState{ u8(phase) } });
+}
+
+// Its own course gives way to what it was told: one that was put out does not go on with its next phase.
+void CCustomZone::go_on_to(Phase phase)
+{
+    if (!m_asked)
+        change(phase);
 }
 
 void CCustomZone::become(Phase phase)
 {
+    if (m_asked == phase)
+        m_asked.reset();
     const Phase before = m_life.phase();
+    if (phase == Phase::Disabled && before == phase)
+        return;
     m_life.enter(phase, kind().lengths);
     m_kernel->changed(before, phase);
 
