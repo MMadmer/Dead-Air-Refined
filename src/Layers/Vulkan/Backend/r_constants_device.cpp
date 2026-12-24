@@ -24,7 +24,7 @@ BOOL R_constant_table::parseConstants(const gs::ConstantBuffer& buffer, u32 dest
         LPCSTR name = member.name.c_str();
 
         // Type
-        // A bool member reads as uint in SPIR-V (no other uint lives in the engine's buffers), min16float as float.
+        // A bool member reads as uint in SPIR-V, min16float as float.
         u16 type = u16(-1);
         switch (member.type)
         {

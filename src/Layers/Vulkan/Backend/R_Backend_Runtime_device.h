@@ -88,6 +88,7 @@ IC void CBackend::ClearRT(gvk::RenderTargetView* rt, const Fcolor& color)
 {
     if (!rt)
         return;
+    draws.flush();
     bool attachment = false;
     for (gvk::PassColor& target : m_pass.color)
     {
@@ -105,6 +106,7 @@ IC void CBackend::ClearRT(gvk::RenderTargetView* rt, const Fcolor& color)
 
 IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth)
 {
+    draws.flush();
     if (zb && zb == m_pass.depth.view)
     {
         m_pass.depth.depthLoad = gvk::LoadOp::Clear;
@@ -117,6 +119,7 @@ IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth)
 
 IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth, u8 stencil)
 {
+    draws.flush();
     if (zb && zb == m_pass.depth.view)
     {
         m_pass.depth.depthLoad = m_pass.depth.stencilLoad = gvk::LoadOp::Clear;
@@ -322,6 +325,7 @@ IC void CBackend::ApplyPrimitieTopology(gvk::PrimitiveTopology Topology)
 
 IC void CBackend::Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 ThreadGroupCountZ)
 {
+    draws.flush();
     stat.compute.calls++;
     stat.compute.groups_x = ThreadGroupCountX;
     stat.compute.groups_y = ThreadGroupCountY;
@@ -336,6 +340,7 @@ IC void CBackend::Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 Thre
 
 IC void CBackend::ComputeIndirect(gvk::Buffer* args, u32 offset)
 {
+    draws.flush();
     stat.compute.calls++;
 
     SRVSManager.Apply(context_id);
@@ -494,7 +499,7 @@ IC void CBackend::set_Scissor(const Irect* R)
     }
 }
 
-IC void CBackend::SetViewport(const RenderViewport& viewport) const
+IC void CBackend::SetViewport(const RenderViewport& viewport)
 {
     if (viewport_valid &&
         viewport_cache.TopLeftX == viewport.TopLeftX && viewport_cache.TopLeftY == viewport.TopLeftY &&
@@ -504,7 +509,7 @@ IC void CBackend::SetViewport(const RenderViewport& viewport) const
         return;
     }
 
-    VERIFY(!draws.waiting());
+    draws.flush();
     HW.get_context(context_id)->RSSetViewports(1, &viewport);
     viewport_cache = viewport;
     viewport_valid = true;

@@ -144,8 +144,8 @@ private:
     u32 z_enable;
     u32 z_func;
     u32 alpha_ref;
-    mutable RenderViewport viewport_cache{};
-    mutable bool viewport_valid{};
+    RenderViewport viewport_cache{};
+    bool viewport_valid{};
     Irect scissor_cache{};
     bool scissor_enabled{};
     bool scissor_valid{};
@@ -359,7 +359,7 @@ public:
     IC void set_WindingFlip(bool flip);
     IC void set_FillMode(u32 _mode);
     IC void set_Scissor(const Irect* rect = nullptr);
-    IC void SetViewport(const RenderViewport& viewport) const;
+    IC void SetViewport(const RenderViewport& viewport);
 
     IC void SetTextureFactor(u32 factor) const;
     IC void SetAmbient(u32 ambient) const;
