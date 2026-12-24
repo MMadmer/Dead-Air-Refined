@@ -749,7 +749,6 @@ void CBaseMonster::net_Relcase(IGameObject* O)
 
     }
     CorpseMemory.remove_links(O);
-    m_pPhysics_support->in_NetRelcase(O);
 }
 
 void CBaseMonster::create_base_controls()

@@ -406,6 +406,7 @@ const u32 hit_valide_time = 1000;
 void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
 {
     m_sv_hit = H;
+    m_sv_hit_by = H.who;
     m_hit_valide_time = Device.dwTimeGlobal + hit_valide_time;
     if (esRemoved == m_eState)
         return;
@@ -1051,14 +1052,6 @@ void CCharacterPhysicsSupport::DestroyIKController()
     xr_delete(m_ik_controller);
 }
 
-void CCharacterPhysicsSupport::in_NetRelcase(IGameObject* O)
-{
-    m_PhysicMovementControl->NetRelcase(O);
-
-    if (m_sv_hit.is_valide() && m_sv_hit.initiator() == O)
-        m_sv_hit = SHit();
-}
-
 void CCharacterPhysicsSupport::set_collision_hit_callback(ICollisionHitCallback* cc)
 {
     xr_delete(m_collision_hit_callback);
@@ -1114,7 +1107,7 @@ bool CCharacterPhysicsSupport::can_drop_active_weapon()
 
 void CCharacterPhysicsSupport::in_Die()
 {
-    if (m_hit_valide_time < Device.dwTimeGlobal || !m_sv_hit.is_valide())
+    if (m_hit_valide_time < Device.dwTimeGlobal || !m_sv_hit.is_valide() || m_sv_hit_by != m_sv_hit.who)
     {
         ActivateShell(nullptr);
         m_PhysicMovementControl->DestroyCharacter();

@@ -927,8 +927,6 @@ void CAI_Stalker::net_Relcase(IGameObject* O)
         if (matches(m_best_found_ammo))
             m_best_found_ammo = nullptr;
     }
-
-    m_pPhysics_support->in_NetRelcase(O);
 }
 
 CMovementManager* CAI_Stalker::create_movement_manager()

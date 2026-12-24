@@ -319,8 +319,6 @@ void CActor::net_Relcase(IGameObject* O)
     inherited::net_Relcase(O);
 
     memory().remove_links(O);
-
-    m_pPhysics_support->in_NetRelcase(O);
 }
 
 void CActor::OnChangeVisual()
