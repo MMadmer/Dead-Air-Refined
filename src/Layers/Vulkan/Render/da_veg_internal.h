@@ -506,7 +506,7 @@ u64 fnv_shader(pcstr shader, u64 h);
 struct StockPart
 {
     const FTreeVisual* visual{};
-    u32 vb{}, vbase{}, vcount{}, ib{}, ibase{}, tris{};
+    u32 vb{}, vbase{}, vcount{}, ib{}, ibase{}, tris{}; // the buffers of level.geom and the places in them
     pcstr shader{};
     xr_vector<u16> indices;
     u64 key{};

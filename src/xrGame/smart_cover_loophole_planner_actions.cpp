@@ -439,8 +439,7 @@ void idle_2_fire_transition::initialize()
 {
     inherited::initialize();
 
-    object().animation().remove_bone_callbacks();
-    object().animation().assign_bone_blend_callbacks(true);
+    object().animation().weigh_bone_turns(poses::LayerWeight::RisesWithMotion);
     object().sight().bone_aiming(m_animation, CSightManager::animation_frame_end, CSightManager::aiming_weapon);
     setup_sight(true);
 }
@@ -448,8 +447,7 @@ void idle_2_fire_transition::initialize()
 void idle_2_fire_transition::finalize()
 {
     object().sight().bone_aiming();
-    object().animation().remove_bone_callbacks();
-    object().animation().assign_bone_callbacks();
+    object().animation().weigh_bone_turns(poses::LayerWeight::Constant);
 
     inherited::finalize();
 }
@@ -469,8 +467,7 @@ void fire_2_idle_transition::initialize()
 {
     inherited::initialize();
 
-    object().animation().remove_bone_callbacks();
-    object().animation().assign_bone_blend_callbacks(false);
+    object().animation().weigh_bone_turns(poses::LayerWeight::FallsWithMotion);
     object().sight().bone_aiming(m_animation, CSightManager::animation_frame_start, CSightManager::aiming_weapon);
     setup_sight(true);
     object().sight().enable(false);
@@ -479,8 +476,7 @@ void fire_2_idle_transition::initialize()
 void fire_2_idle_transition::finalize()
 {
     object().sight().bone_aiming();
-    object().animation().remove_bone_callbacks();
-    object().animation().assign_bone_callbacks();
+    object().animation().weigh_bone_turns(poses::LayerWeight::Constant);
     object().sight().enable(true);
 
     inherited::finalize();
@@ -501,8 +497,7 @@ void idle_2_lookout_transition::initialize()
 {
     inherited::initialize();
 
-    object().animation().remove_bone_callbacks();
-    object().animation().assign_bone_blend_callbacks(true);
+    object().animation().weigh_bone_turns(poses::LayerWeight::RisesWithMotion);
     object().sight().bone_aiming(m_animation, CSightManager::animation_frame_end, CSightManager::aiming_head);
     setup_sight(true);
 }
@@ -510,8 +505,7 @@ void idle_2_lookout_transition::initialize()
 void idle_2_lookout_transition::finalize()
 {
     object().sight().bone_aiming();
-    object().animation().remove_bone_callbacks();
-    object().animation().assign_bone_callbacks();
+    object().animation().weigh_bone_turns(poses::LayerWeight::Constant);
 
     inherited::finalize();
 }
@@ -531,8 +525,7 @@ void lookout_2_idle_transition::initialize()
 {
     inherited::initialize();
 
-    object().animation().remove_bone_callbacks();
-    object().animation().assign_bone_blend_callbacks(false);
+    object().animation().weigh_bone_turns(poses::LayerWeight::FallsWithMotion);
     object().sight().bone_aiming(m_animation, CSightManager::animation_frame_start, CSightManager::aiming_head);
     setup_sight(true);
     object().sight().enable(false);
@@ -541,8 +534,7 @@ void lookout_2_idle_transition::initialize()
 void lookout_2_idle_transition::finalize()
 {
     object().sight().bone_aiming();
-    object().animation().remove_bone_callbacks();
-    object().animation().assign_bone_callbacks();
+    object().animation().weigh_bone_turns(poses::LayerWeight::Constant);
     object().sight().enable(true);
 
     inherited::finalize();

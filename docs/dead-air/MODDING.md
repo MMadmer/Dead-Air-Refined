@@ -1816,34 +1816,27 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
   `python tools\qa\Check-ShaderLinkage.py --filter <name>` checks a shader against every pass
   that uses it before the game ever loads it.
 
-### Tree vertex shaders: the GPU-driven block
+### Model vertex shaders
 
-On GPUs that support it trees are culled, animated by the wind and drawn by the GPU (`r__gpu_driven`: by
-default while the CPU is the frame's bottleneck). A tree takes that path when every pass of its HQ, LQ
-and shadow elements has a GPU-driven variant: the engine recompiles the pass's vertex shader as
-`<name>(DA_TREE_GD,)`, and the result has to take the per-instance input `uint gd_ref : GDREF`. The
-shipped `deffer_tree_flat.vs`,
-`deffer_tree_bump.vs` and `shadow_direct_tree.vs` carry that block under `#ifdef DA_TREE_GD`: the
-per-draw values (`xform`, `xform_v`, `c_scale`, `c_bias`, `c_sun`, `c_tree`, `c_tree_prev`) come from
-`da_gd_tree_rows(gd_ref)` of `da_gd_tree.h` instead of the constants; the bend code is shared and
-untouched. A mod's own tree vertex shader without the block compiles a variant without `GDREF`, and
-its trees stay on the CPU path (counted in `* [gd] trees: ... visuals kept on the CPU (shader ...)`),
-so they look as before; a crown and its trunk never split between the two. To keep them on the GPU,
-keep the `#ifdef DA_TREE_GD` block and change only the shared bend. Elements that are not priority
-0, or are strict back-to-front, emissive, wallmark or distortion, or use tessellation, stay on the
-CPU as well.
+The shipped vertex shaders of the models in the G-buffer and in the shadow maps (`deffer_model_flat.vs`,
+`deffer_model_bump.vs`, `shadow_direct_model.vs`, `shadow_direct_model_aref.vs`) take the draw's matrices and light from
+a record by the draw's index: `da_draw_record.h` gives them the names `m_WVP`, `m_WV`, `m_W`, `L_material`,
+`hemi_cube_pos_faces` and `hemi_cube_neg_faces` over it, and draws that differ in nothing else go out as one call. A
+shader of a mod that does not include it gets the constants of those names, set for every draw, and looks as it did; it
+is drawn an object at a time. To take part, include `da_draw_record.h` after `common.h` and `skin.h`, add
+`DA_DRAW_INPUT` to the parameters of `main` and call `da_draw_begin( DA_DRAW )` first in it.
 
-### Grass vertex shaders: mesh-shader grass
+### Tree and grass vertex shaders
 
-On GPUs with mesh shaders (`VK_EXT_mesh_shader`, Shader Model 6.5, `r__caps` `ms=1`) grass is drawn by
-an amplification and a mesh shader (`deffer_detail_cull.as`, `deffer_detail_mesh.ms`) with the same
-maths as the vertex shaders, shared through `da_detail_common.h`; the pixel shader
-`deffer_base_aref_flat.ps` is common to both paths.
-Mesh grass runs only while the level's `deffer_detail_w_flat.vs` and `deffer_detail_s_flat.vs`
-include `da_detail_common.h`: a mod that replaces them with a wind of its own keeps its look on the
-vertex path for the session (one `* [grass-mesh] off: ...` line). To change how grass bends or is
-tinted on both paths, change the functions in `da_detail_common.h`; every constant there is a
-parameter, so the includer's constant layout stays put.
+Trees that are not SpeedTree plants are drawn instanced: a vertex shader reads an instance's values (`xform`,
+`xform_v`, `c_scale`, `c_bias`, `c_sun`, `c_tree`, `c_tree_prev`) through `tree_instance.h` when
+`tree_instance_control.x` is above 0.5 and from the constants of the draw otherwise, as the shipped
+`deffer_tree_flat.vs`, `deffer_tree_bump.vs` and `shadow_direct_tree.vs` do. A tree shader of a mod that
+does not include `tree_instance.h` is drawn a tree at a time and looks as it did. A block under
+`#ifdef DA_TREE_GD` in a shader made for an earlier version is never compiled.
+
+The maths of the grass cards is in `da_detail_common.h`; every constant there is a parameter, so the
+includer's constant layout stays put.
 
 ### Ray tracing sees materials through their shader flags
 
@@ -1860,9 +1853,8 @@ static geometry of a mod is traced without any change.
 
 The RTX group of Options -> Video (ray-traced reflections, sun shadows, ambient occlusion, ray
 tracing quality) is shown on every GPU and active where hardware ray tracing is; no quality preset
-touches it. Variable rate shading rides the quality presets (High and Extreme); GPU-driven trees
-and mesh grass have no row. A script reads what the session can run from
-`get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `ms`, `sm`, `gd`, `dlss`, `fsr`,
+touches it. Variable rate shading rides the quality presets (High and Extreme). A script reads what the session can run from
+`get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `sm`, `dlss`, `fsr`,
 `xess`, ...; the keys are listed in `VULKAN_RENDERER.md` section 6).
 
 ## How far things are drawn
@@ -2076,6 +2068,30 @@ A prop, a car or a helicopter whose model has a `[destroyed]` section falls into
   need gets user data in its model - any section will do.
 - What a whirlwind tears apart and what is left of a creature are objects whatever their models say.
 - A pane (`breakable_object`) leaves the level in the moment it breaks; its shards are debris for `remove_time` seconds.
+
+## Doors, gates, lifts and platforms
+
+The game knows a physics object (`O_PHYS_S` and what derives from it) as a thing that moves by the object's own model; no
+key declares it.
+
+- **A leaf on a joint**: the model has a bone `door` with a joint of the type Joint (a hinge) or Slider and limits. The
+  end the lower limit gives is the open one, as for the stock `ph_door`. The size is the bone's box, whatever it measures;
+  only a bone without one counts as a leaf of 1.1 m.
+- **A shell led by an animation**: the user data has `[animated_object]`. Every bone the animation moves is a part of its own.
+
+What follows from it:
+
+- **People open and shut a door on their way** once its script has told of it: `register_door_for_npc()`, or the first
+  `on_door_is_open()` / `on_door_is_closed()` - so a sliding door of the stock `ph_door` counts as well. They ask for it
+  1.4 seconds before they reach it, for a door that takes longer as much sooner as it takes, up to 4 seconds. Who goes
+  through the doorway asks for the door to be opened, who only passes where the open leaf would stand for it to be shut.
+  The door itself is moved by its script in `use_callback`, as before.
+- **People wait** for a leaf, a gate or a platform on its way that would meet them within a second and a half.
+- **Whoever stands on a platform goes along with it**, turns with it, walks and jumps relative to it and keeps its speed
+  when jumping off: the player, people, creatures. So does whoever stands on a thing at least four times as heavy, the
+  roof of a car included.
+- An object whose door has been torn off its hinge is a door no longer.
+- `is_door_locked_for_npc()` and `is_door_blocked_by_npc()` of an object nobody has registered answer `false`.
 
 ## Weapons and bullets: what the numbers mean
 
@@ -3781,6 +3797,36 @@ hands stay empty the one thing nobody could see was WHICH gate was holding; now 
 never starts one, and asserts that everything comes back.
 
 
+## Legs on the ground
+
+A creature whose model says `[ik]` in its user data (`userdata` of its description, above) puts its feet on what is
+under them: any number of limbs, along whatever the creature calls up. A stalker and the actor do it with their two legs
+and need no section.
+
+```ini
+[ik]
+num_limbs = 4
+step_height = 0.05
+
+[ik_limb0]
+bones = bip01_l_thigh, bip01_l_calf, bip01_l_foot, bip01_l_toe0
+foot_normal = 1, 0, 0
+foot_direction = 0, 0, 1
+align_toe = off
+```
+
+- `bones` - the hip, the knee, the ankle and the toe. A model without the toe's bone leaves the last name out, and the
+  ankle's bone stands for it. How far the knee bends is told by the limits of its joint.
+- `foot_normal` leads out of the sole, `foot_direction` to the toe, in the axes of the ankle's bone, or of the toe's
+  with `align_toe = on`. The values above are the defaults.
+- A limb whose bones the model has not is left out, and the log says so.
+
+When a foot stands is the motion's to say: a motion with step marks has one list of intervals per limb, in the order of
+the sections. While an interval runs, the foot stays where it came down and lies on the ground's slope (30 degrees at
+most); between them it goes to where the next one begins, and the body sinks or rises by up to half a metre for the
+feet to reach. In a motion without marks a foot stands while its sole is no higher than `step_height` (metres) over the
+floor of the model; without the key such a motion is played as it is.
+
 ## A motion id belongs to a rig
 
 A player's crash report from 1.4.0 (access violation in `xrGame.dll`, `l01_escape`) ends on one
@@ -4965,7 +5011,8 @@ on; all of it off with `r3_dynamic_wet_surfaces`):
   material of the texture), takes a sheen, and drops stand on it in the bind pose of the model, so they move with the
   sleeve. The code is `da_wet_model.h`, taken in by `deffer_base_*.ps` under `DA_MODEL_WET` and by `deffer_pbr.ps`; the
   models mark themselves with a stencil of 3 and `rain_patch_normal.ps` leaves them out. A mod's copy of a
-  `deffer_base_*.ps` still draws its models, dry; a model shader of a mod's own (`.s`) with the stencil reference 1 stays
+  `deffer_base_*.ps` still draws its models, dry, and so does a model's vertex shader that writes no `bind` (the bind
+  pose, `w` how wet the object is); a model shader of a mod's own (`.s`) with the stencil reference 1 stays
   with the full-screen layer.
 - **2: walls** (`da_wet_walls.h`, in `rain_patch_normal.ps`) take the rain in streaks, are damp at the foot where open
   ground meets them - under a roof's edge too - and the ground under a roof's edge is wetter and carries more rings.

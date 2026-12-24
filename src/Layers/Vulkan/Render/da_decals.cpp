@@ -127,8 +127,8 @@ bool ensure_decal_resources()
     for (u32 i = 0; i < 8; ++i)
         corners[i].set(i & 1 ? 1.f : -1.f, i & 2 ? 1.f : -1.f, i & 4 ? 1.f : -1.f);
     constexpr u16 faces[] = { 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6 };
-    decals.vb.CreateFromData(corners, sizeof(corners));
-    decals.ib.CreateFromData(faces, sizeof(faces));
+    decals.vb.CreateInPool(RImplementation.ModelGeometry, corners, u32(std::size(corners)), sizeof(corners[0]));
+    decals.ib.CreateInPool(RImplementation.ModelGeometry, faces, u32(std::size(faces)));
     decals.cube.create(gvk::FVF_XYZ, decals.vb, decals.ib);
 
     gvk::BufferDesc desc{};
@@ -410,7 +410,7 @@ void da_decals_draw(CBackend& cmd_list)
             cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, surface, k_stencil_surface, 0x00);
             cmd_list.set_Geometry(decals.cube);
             cmd_list.set_c(look.first[element], float(first(group)), 0.f, 0.f, 0.f);
-            cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, 8, 0, 12, count);
+            cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, decals.vb.First(), 0, 8, decals.ib.First(), 12, count);
         }
     }
 

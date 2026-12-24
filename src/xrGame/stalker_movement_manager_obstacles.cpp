@@ -18,11 +18,14 @@
 #include "stalker_animation_manager.h"
 #include "doors_actor.h"
 #include "doors_manager.h"
+#include "movers.h"
 #include "level_path_builder.h"
 
 #include "ai_debug.h"
 
 static const u32 fail_check_time = 1000;
+static constexpr float mover_look_ahead = 1.5f; // seconds
+static constexpr float mover_patience = 6.f; // seconds
 
 stalker_movement_manager_obstacles::stalker_movement_manager_obstacles(CAI_Stalker* object)
     : inherited(object), m_last_dest_vertex_id(u32(-1)), m_last_fail_time(0), m_failed_to_build_path(false)
@@ -148,7 +151,7 @@ void stalker_movement_manager_obstacles::move_along_path(
 {
     VERIFY(m_doors_actor);
 
-    if (!ai().doors().actualize_doors_state(*m_doors_actor, old_desirable_speed()))
+    if (!ai().doors().actualize_doors_state(*m_doors_actor, old_desirable_speed()) || waits_for_mover(time_delta))
     {
         //		Msg							( "%6d stalker %s waits for the some door to be open/closed",
         //Device.dwTimeGlobal,
@@ -195,80 +198,71 @@ void stalker_movement_manager_obstacles::remove_links(IGameObject* object)
     m_dynamic_obstacles.remove_links(object);
 }
 
-static float get_distance(Fvector const& a_first, Fvector const& a_second, Fvector const& b_first,
-    Fvector const& b_second, float const safe_distance)
+// Every straight piece of the way ahead with the distance to its beginning, until the visitor answers that it is enough.
+template <typename Visitor>
+bool stalker_movement_manager_obstacles::look_along_path(float const max_distance, Visitor const& visitor) const
 {
-    Fvector2 intersection;
-    switch (ai().level_graph().intersect(a_first.x, a_first.z, a_second.x, a_second.z, b_first.x, b_first.z, b_second.x,
-        b_second.z, &intersection.x, &intersection.y))
+    if (!actual() || path().empty())
+        return false;
+
+    auto const& points = detail().path();
+    float gone = 0.f;
+    for (size_t i = detail().curr_travel_point_index(); i + 1 < points.size() && gone <= max_distance; ++i)
     {
-    case LevelGraph::eLineIntersectionEqual: return 0.f;
-
-    case LevelGraph::eLineIntersectionCollinear:
-    {
-        Fvector2 const as_af =
-            Fvector2().sub(Fvector2().set(a_second.x, a_second.z), Fvector2().set(a_first.x, a_first.z));
-        Fvector2 const bf_af =
-            Fvector2().sub(Fvector2().set(b_first.x, b_first.z), Fvector2().set(a_first.x, a_first.z));
-        float const as_af_magnitude = as_af.magnitude();
-        float const bf_af_magnitude = bf_af.magnitude();
-        Fvector2 const as_af_dir = Fvector2(as_af).div(as_af_magnitude);
-        float const signed_distance = as_af_dir.dotproduct(bf_af);
-        float const distance = _sqrt(_sqr(bf_af_magnitude) + _sqr(signed_distance));
-        if (distance >= safe_distance)
-            return -1.f;
-
-        return 0.f;
+        Fvector from = points[i].position;
+        Fvector const& to = points[i + 1].position;
+        if (gone == 0.f)
+        {
+            // Of the piece it is on only the rest is ahead.
+            Fvector const way = Fvector().sub(to, from);
+            float const length = way.square_magnitude();
+            if (length > EPS_S)
+                from.mad(way, clampr(Fvector().sub(object().Position(), from).dotproduct(way) / length, 0.f, 1.f));
+        }
+        float const length = from.distance_to(to);
+        if (fis_zero(length))
+            continue;
+        if (visitor(from, to, gone, length))
+            return true;
+        gone += length;
     }
-
-    case LevelGraph::eLineIntersectionIntersect: return intersection.distance_to(Fvector2().set(a_first.x, a_first.z));
-
-    default: NODEFAULT;
-    }
-
-#ifdef DEBUG
-    return -1.f;
-#endif // #ifdef DEBUG
+    return false;
 }
 
-float stalker_movement_manager_obstacles::is_going_through(
-    Fmatrix const& matrix, Fvector const& vector, Fvector2 const& height_span, float const max_distance) const
+bool stalker_movement_manager_obstacles::is_going_into(
+    Mover const& mover, float const phase, float const max_distance, float const body) const
 {
-    if (!actual())
-        return -1.f;
-
-    if (path().empty())
-        return -1.f;
-
-    if (detail().curr_travel_point_index() >= detail().path().size() - 1)
-        return -1.f;
-
-    Fvector start_position = matrix.c;
-    Fvector stop_position;
-    matrix.transform_tiny(stop_position, vector);
-
-    float current_distance = 0.f;
-    float min_distance = flt_max;
-    using detail_path_type = xr_vector<STravelPathPoint>;
-    detail_path_type::const_iterator i = detail().path().begin() + detail().curr_travel_point_index() + 1;
-    detail_path_type::const_iterator e = detail().path().end();
-    for (; i != e; ++i)
+    MoverWalker const walker{.radius = body};
+    for (size_t leaf = 0; leaf < mover.leaves.size(); ++leaf)
     {
-        // The crossing is sought in the plan view, and a door of another floor lies on the same place of it. A path
-        // runs at the floor, that is at the foot of the door it goes through; half a metre is a threshold or a slope.
-        auto const [low, high] = std::minmax((*(i - 1)).position.y, (*i).position.y);
-        bool const same_floor = high > height_span.x - .5f && low < height_span.y;
-        float const distance = same_floor ?
-            get_distance((*(i - 1)).position, (*i).position, start_position, stop_position, .35f) :
-            -1.f;
-        min_distance = distance > -1.f ? std::min(min_distance, distance) : min_distance;
+        Fobb const box = mover.box(leaf, phase);
+        if (look_along_path(max_distance, [&](Fvector const& from, Fvector const& to, float const gone, float const length) {
+                std::optional<float> const met = Mover::touches(box, from, to, walker);
+                return met && gone + length * *met <= max_distance;
+            }))
+            return true;
+    }
+    return false;
+}
 
-        current_distance += (*(i - 1)).position.distance_to((*i).position);
-        if (current_distance > max_distance)
-            return min_distance == flt_max ? -1.f : min_distance;
+// A leaf, a gate or a platform on its way will cross the way ahead before the stalker is past it. Who is touched already
+// goes on, and so does who has waited long enough.
+bool stalker_movement_manager_obstacles::waits_for_mover(float const time_delta)
+{
+    float const speed = old_desirable_speed();
+    if (!movers::any_moves() || speed < EPS_L)
+    {
+        m_waited = 0.f;
+        return false;
     }
 
-    return min_distance == flt_max ? -1.f : min_distance;
+    Fvector const& here = object().Position();
+    bool const meets = !movers::meets(here, here, 0.f, 0.f) &&
+        look_along_path(speed * mover_look_ahead, [&](Fvector const& from, Fvector const& to, float const gone, float const length) {
+            return movers::meets(from, to, gone / speed, (gone + length) / speed).has_value();
+        });
+    m_waited = meets ? m_waited + time_delta : 0.f;
+    return meets && m_waited < mover_patience;
 }
 
 void stalker_movement_manager_obstacles::on_death()

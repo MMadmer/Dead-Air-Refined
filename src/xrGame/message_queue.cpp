@@ -17,6 +17,12 @@ void MessageQueue::Push(const GameEvent& event, u32 place)
     m_waiting.list.push_back({ place, event });
 }
 
+void MessageQueue::Push(const SpawnNotice& spawn)
+{
+    ScopeLock guard{ &m_lock };
+    m_waiting.list.push_back({ 0, spawn });
+}
+
 void MessageQueue::Push(const LevelRestart& restart)
 {
     ScopeLock guard{ &m_lock };
