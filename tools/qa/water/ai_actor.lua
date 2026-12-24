@@ -8,7 +8,7 @@
 -- The squads are made neutral to each other and sworn enemies of the actor; every NPC stays within 200 m (C26).
 --
 --   tools\qa\Run-WaterQa.ps1 -Name ai-actor -Scenario ai_actor -Save fogqa -Seconds 150 `
---       -ExtraArgs "-force_flushlog -always_active" -Out "D:\Games\Dead Air\_work\ai-npc\qa"
+--       -ExtraArgs "-force_flushlog -always_active" -Out (tools\place.ps1 runs 'ai-npc\qa')
 --
 -- Logged: per NPC its radio, rank and leader flag, its awareness of the actor (each 0.1 step and reaching 1), its sight
 -- of him, belief changes, every shot, morale changes, combat action changes, leader flag changes; every hit on the

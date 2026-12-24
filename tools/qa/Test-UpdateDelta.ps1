@@ -17,8 +17,8 @@ param(
     [string]$Repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
     # An installation of the same version whose database, content state, settings and shader cache
     # the rig borrows. Nothing in it is written.
-    [string]$Source = "D:\Games\Dead Air",
-    [string]$Rig = "D:\Games\Dead Air\_qa\updelta",
+    [string]$Source = (& "$PSScriptRoot\..\place.ps1" game),
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" update_rig),
     [string]$DeltaTool = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\GrizzlyDelta.exe"),
     [int]$Port = 8791,
     [int]$TimeoutSeconds = 240
@@ -195,7 +195,7 @@ Stop-RigProcesses
 if ($desktop -ne [IntPtr]::Zero) { [QaDesktop.Native]::CloseDesktop($desktop) | Out-Null }
 
 # ---- the verdict ------------------------------------------------------------------------------
-$logs = @(Get-ChildItem -LiteralPath (Join-Path $Rig "appdata\logs") -Filter "grizzly_admin*" -ErrorAction SilentlyContinue |
+$logs = @(Get-ChildItem -LiteralPath (Join-Path $Rig "appdata\logs") -Filter "$([IO.Path]::GetFileNameWithoutExtension((& "$PSScriptRoot\..\place.ps1" log_name)))*" -ErrorAction SilentlyContinue |
     ForEach-Object { Get-Content -LiteralPath $_.FullName -ErrorAction SilentlyContinue })
 $deltaLine = $logs | Where-Object { $_ -match '\* Update delta: ' } | Select-Object -First 1
 Write-Host "  log: $deltaLine"

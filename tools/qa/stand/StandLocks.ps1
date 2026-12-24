@@ -4,16 +4,13 @@
 #   . tools\qa\stand\StandLocks.ps1
 #   Invoke-Ninja 'xr_3da'
 #
-# The lock directory is the one the session's scratchpad locked.ps1 uses, so older helpers and other
-# agents stay mutually excluded. $env:STAND_LOCK_DIR overrides it. Lock order: ninja.lock before
+# Every tree of the machine takes the locks of one folder (tools\places.py, "locks"). Lock order: ninja.lock before
 # stand.lock, never the other way round.
-$script:StandLockDir = if ($env:STAND_LOCK_DIR) { $env:STAND_LOCK_DIR } else {
-    'C:\Users\admin\AppData\Local\Temp\claude\D--Games-Dead-Air-DeadAir-x64\663ffd4e-302f-4d92-9244-b15c665cf3ee\scratchpad'
-}
+$script:StandLockDir = (& "$PSScriptRoot\..\..\place.ps1" locks)
 $script:StandRepo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
 
 # A lock file carries its holder (pid, process start, tag). A holder that died leaves its lock behind;
-# such a lock is taken over. Empty files (the older locked.ps1) are never judged stale.
+# such a lock is taken over. An empty one is never judged stale: its holder is writing it.
 function Test-StandLockStale([string]$path) {
     $text = Get-Content -LiteralPath $path -Raw -ErrorAction SilentlyContinue
     if (-not $text -or $text -notmatch 'pid=(\d+) start=(\d+)') { return $false }

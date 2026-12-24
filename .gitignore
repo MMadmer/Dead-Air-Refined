@@ -54,6 +54,7 @@ __pycache__/
 *.tmp
 
 # User-specific files
+/tools/local.json
 *.user
 *.user.props
 *.nvuser

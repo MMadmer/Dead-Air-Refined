@@ -957,7 +957,7 @@ The rig and the method already exist, nothing to invent — XMS simply adds rows
 (`TEST_MATRIX.md`), which already runs "Original 0.98b pair without `.scov`" and
 "Refined save in original 0.98b".
 
-**The reference runtime:** `D:\Games\OriginDeadAir\Dead Air` — a clean original 0.98b, x86, 2018
+**The reference runtime:** a clean installation of the original 0.98b, x86, 2018
 binaries; the IDA databases `xrGame.dll.i64` / `xrEngine.exe.i64` sit next to it. The verification
 order is the same as always in this project: **IDA on x86 → CoC ↔ DA 1.0 diff → x64 change**.
 

@@ -507,8 +507,8 @@ and the compatibility archive, comes from the same build (`src/utils/GrizzlyPack
 
 `tools/package/publish_dead_air_x64_content.ps1` uploads what that manifest
 names. `-Manifest` and `-BundleCache` are mandatory; `-AssetsRepo` defaults to
-`MMadmer/Dead-Air-Refined_Assets`, `-AssetsClone` to
-`D:\Games\Dead-Air-Refined_Assets`, and `-DryRun` reports what would be uploaded
+`MMadmer/Dead-Air-Refined_Assets`, `-AssetsClone` to the clone this machine
+keeps (`tools/places.py`, `assets`), and `-DryRun` reports what would be uploaded
 and touches nothing. Every bundle goes up with its chunk map and its pack under the same tag; the
 manifest names neither, so the script checks before anything is uploaded that a
 map describes its bundle - hash and size in its header - and that a pack makes it. Every check

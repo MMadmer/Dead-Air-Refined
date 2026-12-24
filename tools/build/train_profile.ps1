@@ -9,7 +9,7 @@ param(
     # Saves of the rig, one run each.
     [string[]]$Saves = @('qa_qs4', 'qa_pedro'),
     [int]$Seconds = 600,
-    [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" rig),
     # The counted program is there already: only play and merge.
     [switch]$NoBuild
 )

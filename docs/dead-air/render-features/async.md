@@ -147,7 +147,7 @@ There is no menu row and no preset key.
 
 ## 9. Test plan
 
-### 9.3 Stand (`D:\Games\Dead Air\_qa\lightdiag`, hidden desktop, save `qa_pedro`)
+### 9.3 Stand (`tools/places.py rig`, hidden desktop, save `qa_pedro`)
 
 `tools\qa\water\async_check.lua`: after 150 frames it sets a storm weather (`qa_water_weather`, default
 `af3_bright_storm`: the march has clouds and the ripple rain drops), waits 6 s, prints the renderer, the

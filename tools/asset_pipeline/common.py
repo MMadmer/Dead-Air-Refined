@@ -2,6 +2,7 @@
 import os
 import struct
 import subprocess
+import sys
 import tempfile
 
 import cv2
@@ -9,17 +10,20 @@ import numpy as np
 from PIL import Image
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-# Scratch outputs, the external binaries and the asset source; each can be moved with an env var.
-WORK = os.environ.get('DAR_ASSET_WORK', os.path.join(REPO, '_work', 'asset_pipeline'))
-TOOLS = os.environ.get('DAR_ASSET_TOOLS', r"D:/Tools/asset-pipeline")
+sys.path.insert(0, os.path.join(REPO, 'tools'))
+from places import find  # noqa: E402
+
+WORK = str(find('asset_work'))
+TOOLS = str(find('asset_tools'))
 TEXCONV = os.path.join(TOOLS, 'dxtex-build', 'bin', 'texconv.exe')
 REALESRGAN = os.path.join(TOOLS, 'realesrgan', 'realesrgan-ncnn-vulkan.exe')
 
-TREE16 = os.environ.get('DAR_ASSETS_GAMEDATA', os.path.join(REPO, '..', '..', 'Dead-Air-Refined_Assets', 'source', 'gamedata'))
+TREE16 = str(find('assets', 'source', 'gamedata'))
 # The 1.5.x content tree (published as content-1.4.0); only a rebuild from scratch reads it.
-BORROWED = os.environ.get('DAR_ASSETS_1_5', os.path.join(os.path.dirname(TREE16), 'gamedata-1.5'))
-ORIG = [r"D:/Games/Dead Air/_work/texaudit/dar2", r"D:/Games/Dead Air/_work/texaudit/stock"]
-GSC_RAW = r"D:/Games/X-Ray CoP SDK/editors/rawdata/textures"
+BORROWED = str(find('assets', 'source', 'gamedata-1.5'))
+STOCK = str(find('textures', 'stock'))
+ORIG = [str(find('textures', 'dar2')), STOCK]
+GSC_RAW = str(find('sdk', 'editors', 'rawdata', 'textures'))
 
 
 def orig_path(rel):

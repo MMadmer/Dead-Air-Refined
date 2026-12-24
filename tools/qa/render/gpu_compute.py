@@ -326,7 +326,7 @@ class Image:
 class Compiler:
     """The engine's shaders of a tree, by the engine's arguments; what a shader does not read is left out of it."""
 
-    def __init__(self, unpack=linkage.DEFAULT_UNPACK, loose=linkage.DEFAULT_LOOSE):
+    def __init__(self, unpack=linkage.find("unpacked"), loose=linkage.DEFAULT_LOOSE):
         linkage.LIBRARY_ARGS = [a for a in linkage.LIBRARY_ARGS if a != "-fspv-preserve-bindings"]
         tree = linkage.Tree(unpack, loose)
         self.modules = {}

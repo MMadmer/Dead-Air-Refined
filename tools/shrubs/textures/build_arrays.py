@@ -45,15 +45,16 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+sys.path.insert(0, os.path.join(REPO, 'tools'))
+from places import find  # noqa: E402
+
 # Textures are content: they go to the asset source (Dead-Air-Refined_Assets), not into the repository.
-ASSETS = os.environ.get('DAR_ASSETS_GAMEDATA', os.path.join(REPO, '..', '..', 'Dead-Air-Refined_Assets', 'source', 'gamedata'))
+ASSETS = str(find('assets', 'source', 'gamedata'))
 OUT = os.path.join(ASSETS, 'textures', 'da')
 WORK = os.path.join(HERE, 'build', 'arrays')
 CACHE = os.path.join(WORK, 'cache')
 PINS = os.path.join(WORK, 'shrub_slices.json')
-TOOLS = os.path.join(os.environ.get('DAR_ASSET_TOOLS', r'D:\Tools\asset-pipeline'), 'dxtex-build', 'bin')
-
-
+TOOLS = str(find('asset_tools', 'dxtex-build', 'bin'))
 SRC = HERE
 sys.path.insert(0, os.path.join(REPO, 'tools', 'trees', 'textures'))
 import bark_table as BT  # noqa: E402

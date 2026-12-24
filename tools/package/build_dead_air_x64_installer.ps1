@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$PortVersion = "1.7.0",
-    [string]$ConverterPath = "D:\Games\Dead Air\tools\AXRToolset\bin\converter.exe",
+    [string]$ConverterPath = (& "$PSScriptRoot\..\place.ps1" converter),
     [switch]$CompatibilityArchiveOnly,
     [switch]$SkipArchive,
     # A folder with the Update.zip files of the releases before this one and the packs published

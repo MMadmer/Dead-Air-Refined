@@ -27,7 +27,7 @@
 param(
     # a built module's folder (the one that holds mod.ltx); read only
     [Parameter(Mandatory)] [string]$Module,
-    [string]$GameRoot = 'D:\Games\Dead Air',
+    [string]$GameRoot = (& "$PSScriptRoot\..\..\place.ps1" game),
     [string]$BuildRoot,
     # everything the run makes lives here; it must be under the system temp folder
     [string]$WorkRoot = (Join-Path ([IO.Path]::GetTempPath()) 'dar-module-qa'),
@@ -108,7 +108,7 @@ $qaAppData = Join-Path $qaRoot 'appdata'
 $qaGameData = Join-Path $qaRoot 'gamedata'
 $qaModules = Join-Path $qaRoot 'modules'
 $qaEngine = Join-Path $qaRoot 'xrEngine.exe'
-$qaLog = Join-Path $qaAppData 'logs\grizzly_admin.log'
+$qaLog = Join-Path $qaAppData 'logs' (& "$PSScriptRoot\..\..\place.ps1" log_name)
 $resultRoot = Join-Path $work ("results\" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $compatGameData = Join-Path $repositoryRoot 'packaging\dead-air-x64\compatibility\gamedata'
 $manifestPath = Join-Path $repositoryRoot 'packaging\dead-air-x64\installer\runtime-files.txt'

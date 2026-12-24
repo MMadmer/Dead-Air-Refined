@@ -894,7 +894,7 @@ ships to nobody.
 tools\package\dead_air_x64_content_bundles.ps1 -SourceRoot <tree> -BundleCache <cache> `
     -OutputManifest <manifest> -PortVersion 1.4.1 -ReleaseTag content-1.4.1
 tools\package\deploy_dead_air_x64_content.ps1 -Manifest <manifest> -BundleCache <cache> `
-    -GameDir "D:\Games\Dead Air"
+    -GameDir (tools\place.ps1 game)
 ```
 
 The one rule it does not relax is the one that matters: nothing enters `database\` that has not

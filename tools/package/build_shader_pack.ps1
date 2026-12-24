@@ -16,7 +16,7 @@
 [CmdletBinding()]
 param(
     [string]$Save = "qa_meadow",
-    [string]$Rig = "D:\Games\Dead Air\_qa\lightdiag",
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" rig),
     [int]$Seconds = 900
 )
 
@@ -32,7 +32,7 @@ Write-Host "== sweep"
 # the cache (and so the new pack) nearly empty.
 & (Join-Path $repo "tools\qa\Run-WaterQa.ps1") -Name "shader-pack" -Scenario shader_sweep -Save $Save `
     -Seconds $Seconds -KeepShaderCache -ExtraArgs "-no_shader_pack" | Out-Null
-$log = Join-Path $Rig "appdata\logs\grizzly_admin.log"
+$log = Join-Path $Rig 'appdata\logs' (& "$PSScriptRoot\..\place.ps1" log_name)
 if (-not (Select-String -LiteralPath $log -Pattern "\[qa\] sweep DONE" -Quiet)) {
     throw "the sweep did not finish (see $log)"
 }
