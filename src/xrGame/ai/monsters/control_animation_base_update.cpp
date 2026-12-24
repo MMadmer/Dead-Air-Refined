@@ -85,7 +85,7 @@ void CControlAnimationBase::set_override_animation(pcstr name)
         }
     }
 
-    NODEFAULT;
+    Msg("! [%s] the creature has no motion \"%s\"", m_object->cNameSect().c_str(), name);
 }
 
 //////////////////////////////////////////////////////////////////////////

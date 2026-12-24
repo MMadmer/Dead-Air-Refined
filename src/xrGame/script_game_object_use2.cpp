@@ -3,10 +3,10 @@
 #include "script_game_object_impl.h"
 #include "ai/monsters/parts/alien_view.h"
 #include "ai/monsters/parts/carry_off.h"
+#include "ai/monsters/parts/detection.h"
 #include "ai/monsters/parts/gravi_wave.h"
 #include "ai/monsters/parts/veil.h"
 #include "ai/monsters/species.h"
-#include "ai/monsters/poltergeist/poltergeist.h"
 #include "ai/monsters/parts/fake_death.h"
 #include "script_sound_info.h"
 #include "script_monster_hit_info.h"
@@ -79,28 +79,14 @@ bool CScriptGameObject::burer_get_force_gravi_attack()
 
 void CScriptGameObject::poltergeist_set_actor_ignore(bool ignore)
 {
-    CPoltergeist* monster = smart_cast<CPoltergeist*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "object is not Poltergeist to call poltergeist_set_actor_ignore");
-        return;
-    }
-
-    monster->set_actor_ignore(ignore);
+    if (Detection* const sense = part_of<Detection>(object(), "poltergeist_set_actor_ignore"))
+        sense->ignore_player(ignore);
 }
 
 bool CScriptGameObject::poltergeist_get_actor_ignore()
 {
-    CPoltergeist* monster = smart_cast<CPoltergeist*>(&object());
-    if (!monster)
-    {
-        GEnv.ScriptEngine->script_log(
-            LuaMessageType::Error, "object is not Poltergeist to call poltergeist_get_actor_ignore");
-        return false;
-    }
-
-    return monster->get_actor_ignore();
+    const Detection* const sense = part_of<Detection>(object(), "poltergeist_get_actor_ignore");
+    return sense && sense->ignores_player();
 }
 
 void CScriptGameObject::force_visibility_state(int state)

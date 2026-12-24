@@ -13,8 +13,8 @@
 #include "ai/monsters/parts/pack_scenes.h"
 #include "ai/monsters/parts/phantoms.h"
 #include "ai/monsters/parts/vampirism.h"
-#include "ai/monsters/poltergeist/poltergeist.h"
-#include "ai/monsters/poltergeist/poltergeist_brain.h"
+#include "ai/monsters/poltergeist/poltergeist_state_attack_hidden.h"
+#include "ai/monsters/poltergeist/poltergeist_state_rest.h"
 #include "ai/monsters/pseudodog/psy_dog_brain.h"
 #include "ai/monsters/states/monster_state_attack.h"
 #include "ai/monsters/states/monster_state_attack_camp.h"
@@ -100,6 +100,17 @@ std::span<const StateNode> chimera_states()
     return nodes;
 }
 
+std::span<const StateNode> poltergeist_states()
+{
+    static constexpr StateNode nodes[] = {
+        state_node<CPoltergeistStateRest>(eStateRest),
+        state_node<CStateMonsterEat>(eStateEat),
+        state_node<CStatePoltergeistAttackHidden>(eStateAttack_AttackHidden),
+        state_node<CStateMonsterPanic>(eStatePanic),
+    };
+    return nodes;
+}
+
 std::span<const StateNode> zombie_attack_states()
 {
     static constexpr StateNode nodes[] = {
@@ -136,6 +147,7 @@ const BrainKind plain_minds[] = {
     {"controller", controller_states, BrainRows::controller},
     {"flesh", controlled_states, BrainRows::flesh},
     {"fracture", common_states, BrainRows::fracture},
+    {"poltergeist", poltergeist_states, BrainRows::poltergeist},
     {"pseudodog", common_states, BrainRows::pseudodog},
     {"pseudogigant", controlled_states, BrainRows::boar},
     {"snork", common_states, BrainRows::cat},
@@ -150,13 +162,6 @@ struct OwnMind
     // Nothing for a creature that cannot have it.
     CMonsterBrain* (*make)(CBaseMonster& monster);
 };
-
-template <class Brain, class Creature>
-CMonsterBrain* own_brain(CBaseMonster& monster)
-{
-    Creature* const creature = smart_cast<Creature*>(&monster);
-    return creature ? xr_new<Brain>(creature) : nullptr;
-}
 
 CMonsterBrain* bloodsucker_brain(CBaseMonster& monster)
 {
@@ -178,7 +183,6 @@ CMonsterBrain* psy_dog_brain(CBaseMonster& monster)
 constexpr OwnMind own_minds[] = {
     {"bloodsucker", bloodsucker_brain},
     {"dog", dog_brain},
-    {"poltergeist", own_brain<CPoltergeistBrain, CPoltergeist>},
     {"psy_dog", psy_dog_brain},
 };
 } // namespace

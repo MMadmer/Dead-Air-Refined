@@ -42,15 +42,21 @@ public:
     virtual void begin_frame() {}
     virtual void update_frame() {}
 
+    // Something strikes the creature, whether it takes the hit or not.
+    virtual void begin_hit(const SHit& /*hit*/) {}
     // Whether a hit does the creature anything, and that it has taken it.
     virtual bool takes(const SHit& /*hit*/) { return true; }
     virtual void on_hit(const SHit& /*hit*/) {}
     // Whether a shot leaves its mark on the body.
     virtual bool shows_shots() const { return true; }
+    // It is about to die, and it has died.
+    virtual void begin_death() {}
     virtual void on_death() {}
 
     // Whether the creature takes the other for no enemy, whatever his team.
     virtual bool is_friend(const CEntityAlive& /*other*/) const { return false; }
+    // Whether it comes at the enemy it has.
+    virtual bool engages() const { return true; }
 
     // The creature strikes with such an impulse.
     virtual void on_blow(const CEntity* /*struck*/, float& /*impulse*/) {}

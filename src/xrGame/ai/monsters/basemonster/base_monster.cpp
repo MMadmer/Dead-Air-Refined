@@ -397,6 +397,9 @@ void CBaseMonster::shedule_Update(u32 dt)
 
 void CBaseMonster::Die(IGameObject* who)
 {
+    for (const auto& part : m_parts)
+        part->begin_death();
+
     if (Brain)
         Brain->critical_finalize();
 
@@ -428,6 +431,9 @@ void CBaseMonster::Die(IGameObject* who)
 
 void CBaseMonster::Hit(SHit* pHDS)
 {
+    for (const auto& part : m_parts)
+        part->begin_hit(*pHDS);
+
     if (!std::ranges::all_of(m_parts, [pHDS](const auto& part) { return part->takes(*pHDS); }))
         return;
 

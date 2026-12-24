@@ -20,7 +20,8 @@
 #include "inventory_item.h"
 #include "Inventory.h"
 
-#include "ai/monsters/poltergeist/poltergeist.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/parts/unseen.h"
 
 namespace detail::hud_target
 {
@@ -139,11 +140,11 @@ void CHUDTarget::Render()
 
     if (psHUD_Flags.test(HUD_INFO))
     {
-        bool const is_poltergeist = PP.RQ.O && !!smart_cast<CPoltergeist*>(PP.RQ.O);
         const CEntityAlive* pointedEntity = smart_cast<CEntityAlive*>(PP.RQ.O);
         const bool isGhost = pointedEntity && pointedEntity->IsGhost();
+        const CBaseMonster* const creature = PP.RQ.O ? PP.RQ.O->cast_base_monster() : nullptr;
 
-        if (((PP.RQ.O && PP.RQ.O->getVisible()) || is_poltergeist) && !isGhost)
+        if (PP.RQ.O && (PP.RQ.O->getVisible() || (creature && creature->part<Unseen>())) && !isGhost)
         {
             CEntityAlive* E = smart_cast<CEntityAlive*>(PP.RQ.O);
             CEntityAlive* pCurEnt = smart_cast<CEntityAlive*>(Level().CurrentEntity());

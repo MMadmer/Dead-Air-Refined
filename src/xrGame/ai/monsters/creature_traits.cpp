@@ -28,6 +28,7 @@ constexpr Habit habits[] = {
     {"walks_only", &CreatureTraits::walks_only},
     {"charges", &CreatureTraits::charges},
     {"guards_home", &CreatureTraits::guards_home},
+    {"unseen_corpse", &CreatureTraits::unseen_corpse},
 };
 
 constexpr std::string_view part_row = "part.";

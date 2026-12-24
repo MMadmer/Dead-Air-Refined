@@ -27,6 +27,8 @@ class HoverDrive final : public GroundDrive
     void change_height(float dt);
     void leave_physics();
     void rise_from_here();
+    // Low over the ground, from where it rises anew.
+    void sink();
 
 public:
     using GroundDrive::GroundDrive;
@@ -41,8 +43,6 @@ public:
     [[nodiscard]] bool held_up() const override { return false; }
     [[nodiscard]] BodyFrame frame() const override;
 
-    // Low over the ground, from where it rises anew.
-    void sink();
     // What it hangs over.
     [[nodiscard]] const Fvector& ground() const { return m_ground; }
     // The height it goes up or down to.

@@ -19,6 +19,20 @@ struct KnownKind
 
 using KnownKinds = xr_node_hash_map<shared_str, KnownKind>;
 
+// The section may tell which of the species that are like the named one is meant.
+std::string_view told_by(const shared_str& section, std::string_view species)
+{
+    for (const CreatureRows::Species& other : CreatureRows::all())
+    {
+        if (other.key && other.like == species && pSettings->line_exist(section, other.key) &&
+            other.word == pSettings->r_string(section, other.key))
+        {
+            return other.name;
+        }
+    }
+    return species;
+}
+
 KnownKinds& known_kinds()
 {
     static KnownKinds& kinds = []() -> KnownKinds& {
@@ -51,9 +65,9 @@ CreatureKind::CreatureKind(std::string_view species, const shared_str& section)
     const bool another = own &&
         (CreatureRows::find(own) || (pSettings->section_exist(own) && pSettings->line_exist(own, key_like)));
     if (!another)
-        take(species, 0);
+        take(told_by(section, species), 0);
     if (own)
-        take(own, 0);
+        take(told_by(section, own), 0);
 }
 
 void CreatureKind::take(std::string_view name, u32 depth)

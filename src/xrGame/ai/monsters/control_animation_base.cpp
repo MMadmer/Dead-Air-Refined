@@ -209,9 +209,6 @@ void CControlAnimationBase::select_animation(bool anim_end)
     else
         m_state_attack = false;
 
-    // перекрыть все определения и установть анимацию
-    m_object->ForceFinalAnimation();
-
     // получить элемент SAnimItem, соответствующий текущей анимации
     SAnimItem* anim_it = m_anim_storage[cur_anim_info().get_motion()];
     VERIFY(anim_it);

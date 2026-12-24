@@ -20,7 +20,6 @@
 #include "Actor.h"
 
 #include "ai/stalker/ai_stalker.h"
-#include "ai/monsters/poltergeist/poltergeist.h"
 #include "ai/monsters/species.h"
 #include "ai/monsters/rats/ai_rat.h"
 

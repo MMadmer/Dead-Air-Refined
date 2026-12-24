@@ -1564,8 +1564,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/creature_rows.h
     ai/monsters/creature_traits.cpp
     ai/monsters/creature_traits.h
-    ai/monsters/energy_holder.cpp
-    ai/monsters/energy_holder.h
     ai/monsters/melee_checker.cpp
     ai/monsters/melee_checker.h
     ai/monsters/melee_checker_inline.h
@@ -1603,8 +1601,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/motion_set.h
     ai/monsters/pack.cpp
     ai/monsters/pack.h
-    ai/monsters/psy_aura.cpp
-    ai/monsters/psy_aura.h
     ai/monsters/row_text.cpp
     ai/monsters/row_text.h
     ai/monsters/skills.cpp
@@ -1695,14 +1691,22 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/carry_off.cpp
     ai/monsters/parts/carry_off.h
     ai/monsters/parts/critical_blows.h
+    ai/monsters/parts/detection.cpp
+    ai/monsters/parts/detection.h
     ai/monsters/parts/disarm.cpp
     ai/monsters/parts/disarm.h
     ai/monsters/parts/exhausting_blows.cpp
     ai/monsters/parts/exhausting_blows.h
     ai/monsters/parts/fake_death.cpp
     ai/monsters/parts/fake_death.h
+    ai/monsters/parts/flames.cpp
+    ai/monsters/parts/flames.h
+    ai/monsters/parts/flying_things.cpp
+    ai/monsters/parts/flying_things.h
     ai/monsters/parts/friends.cpp
     ai/monsters/parts/friends.h
+    ai/monsters/parts/glow.cpp
+    ai/monsters/parts/glow.h
     ai/monsters/parts/gravi_wave.cpp
     ai/monsters/parts/gravi_wave.h
     ai/monsters/parts/heavy_step.cpp
@@ -1723,21 +1727,15 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/stomp.h
     ai/monsters/parts/telekinesis_part.cpp
     ai/monsters/parts/telekinesis_part.h
+    ai/monsters/parts/unseen.cpp
+    ai/monsters/parts/unseen.h
     ai/monsters/parts/vampirism.cpp
     ai/monsters/parts/vampirism.h
     ai/monsters/parts/veil.cpp
     ai/monsters/parts/veil.h
-    ai/monsters/poltergeist/poltergeist_ability.cpp
-    ai/monsters/poltergeist/poltergeist.cpp
-    ai/monsters/poltergeist/poltergeist_brain.cpp
-    ai/monsters/poltergeist/poltergeist_brain.h
-    ai/monsters/poltergeist/poltergeist_flame_thrower.cpp
-    ai/monsters/poltergeist/poltergeist.h
-    ai/monsters/poltergeist/poltergeist_script.cpp
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.cpp
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.h
     ai/monsters/poltergeist/poltergeist_state_rest.h
-    ai/monsters/poltergeist/poltergeist_telekinesis.cpp
     ai/monsters/pseudodog/psy_dog_brain.cpp
     ai/monsters/pseudodog/psy_dog_brain.h
     ai/monsters/pseudodog/psy_dog_state_psy_attack.cpp

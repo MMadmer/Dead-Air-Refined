@@ -17,6 +17,7 @@
 //   walks_only      = on: goes at a walk where others run
 //   charges         = on: may choose to run at its enemy and strike (RunAttack_PathDistance, RunAttack_StartDistance)
 //   guards_home     = on: an enemy at hand rouses its pack to defend the home
+//   unseen_corpse   = on: whom the part `unseen` hides stays hidden when he dies
 //   strength        = <number>: how strong people take it to be, instead of the strength of its class
 //   snow            = <what it leaves in the snow: da_snow_profile.h>, instead of what its class leaves
 //   remembers       = <ms>: so long it knows of an enemy it hears nothing more of
@@ -47,6 +48,7 @@ struct CreatureTraits
     bool walks_only{};
     bool charges{};
     bool guards_home{};
+    bool unseen_corpse{};
 
     std::optional<float> strength;
     std::optional<SnowProfile> snow;

@@ -183,7 +183,6 @@ public:
 
     // установка специфических анимаций
     void CheckSpecParams(u32 spec_params);
-    virtual void ForceFinalAnimation() {}
     virtual void LookPosition(Fvector to_point,
         float angular_speed =
             PI_DIV_3); // каждый монстр может по-разному реализвать эту функ (e.g. кровосос с поворотом головы и т.п.)
@@ -467,7 +466,7 @@ public:
 
     u8 m_show_debug_info; // 0 - none, 1 - first column, 2 - second column
     void set_show_debug_info(u8 show = 1) { m_show_debug_info = show; }
-    virtual SDebugInfo show_debug_info();
+    SDebugInfo show_debug_info();
     virtual void add_debug_info(debug::text_tree& root_s);
 
     void debug_fsm();
@@ -481,6 +480,8 @@ public:
 public:
     bool is_jumping();
     bool can_be_seen() const;
+    // Whether it has an enemy and comes at him.
+    bool engages_enemy() const;
 #ifdef DEBUG
     bool is_paused() const;
 #endif

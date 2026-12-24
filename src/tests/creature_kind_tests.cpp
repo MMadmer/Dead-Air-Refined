@@ -173,6 +173,39 @@ TEST(creature_kind, a_controller_is_a_preset_of_parts)
         CHECK(controller.has(name), "%s", name.data());
 }
 
+TEST(creature_kind, a_poltergeist_is_a_preset_of_parts)
+{
+    const Species poltergeist("poltergeist");
+    for (const std::string_view name : {"unseen", "detection", "glow", "flying_things"})
+        CHECK(poltergeist.has(name), "%s", name.data());
+    CHECK(!poltergeist.has("flames") && !poltergeist.traits.unseen_corpse);
+
+    const Species flamer("poltergeist_flamer");
+    for (const std::string_view name : {"unseen", "detection", "glow", "flames"})
+        CHECK(flamer.has(name), "%s", name.data());
+    CHECK(!flamer.has("flying_things") && flamer.traits.unseen_corpse);
+}
+
+TEST(creature_kind, a_section_says_which_poltergeist_it_is)
+{
+    const CreatureSettings settings(R"([test_flamer]
+type = flamer
+
+[test_thrower]
+type = tele
+
+[test_flaming_snork]
+creature = poltergeist
+type = flamer
+)");
+    const auto throws = [](const CreatureKind& kind) {
+        const auto& parts = kind.traits.parts;
+        return std::ranges::find(parts, "flying_things", &CreatureParts::Kind::name) != parts.end();
+    };
+    CHECK(!throws(CreatureKind("poltergeist", "test_flamer")) && throws(CreatureKind("poltergeist", "test_thrower")));
+    CHECK(!throws(CreatureKind("snork", "test_flaming_snork")));
+}
+
 TEST(creature_kind, a_copy_of_a_psy_dog_is_a_dog_that_leaves_no_tracks)
 {
     const Species copy("psy_dog_phantom");
@@ -248,7 +281,7 @@ TEST(creature_kind, a_creature_moves_by_the_drives_it_names)
     for (const CreatureRows::Species& species : CreatureRows::all())
     {
         const std::string own = drives(Species(species.name).traits);
-        const std::string_view expected = species.name == "poltergeist" ? "hover walk" : "walk";
+        const std::string_view expected = species.name.starts_with("poltergeist") ? "hover" : "walk";
         CHECK(own == expected, "%s: %s", species.name.data(), own.c_str());
     }
 

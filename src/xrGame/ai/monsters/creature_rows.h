@@ -13,6 +13,9 @@ struct Species
     std::string_view name;
     std::span<const RowText::Row> rows;
     std::string_view like{}; // the species it is but for its rows
+    // A creature of that species is of this one when its section says so by a key: `key = word`.
+    pcstr key{};
+    std::string_view word{};
 };
 
 std::span<const Species> all();

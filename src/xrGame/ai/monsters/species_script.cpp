@@ -47,6 +47,7 @@ void CAI_Dog::script_register(lua_State* luaState) { export_species<CAI_Dog>(lua
 void CAI_Flesh::script_register(lua_State* luaState) { export_species<CAI_Flesh>(luaState, "CAI_Flesh"); }
 void CFracture::script_register(lua_State* luaState) { export_species<CFracture>(luaState, "CFracture"); }
 void CAI_PseudoDog::script_register(lua_State* luaState) { export_species<CAI_PseudoDog>(luaState, "CAI_PseudoDog"); }
+void CPoltergeist::script_register(lua_State* luaState) { export_species<CPoltergeist>(luaState, "CPoltergeist"); }
 void CPsyDog::script_register(lua_State* luaState) { export_species<CPsyDog>(luaState, "CPsyDog"); }
 void CPsyDogPhantom::script_register(lua_State* luaState)
 {

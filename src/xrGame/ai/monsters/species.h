@@ -99,6 +99,15 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
 };
 
+class CPoltergeist final : public CBaseMonster
+{
+public:
+    CPoltergeist() : CBaseMonster("poltergeist") {}
+
+private:
+    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+};
+
 class CPsyDog final : public CAI_PseudoDog
 {
 public:

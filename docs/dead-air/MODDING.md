@@ -5054,7 +5054,7 @@ in the log (`! [section] row = ...`) and left out; the rest of the rows works.
 |---|---|
 | `enemy`, `enemy_is_actor` | it knows an enemy; the enemy is the player |
 | `enemy_unseen:<ms>`, `enemy_nearer:<m>` | the enemy was last seen longer ago; is nearer |
-| `engaged` | the enemy is worth a fight to the species: a dog minds its home and its pack, a poltergeist what it has detected; for the others the same as `enemy` |
+| `engaged` | the enemy is worth a fight to the species: a dog minds its home and its pack, a mutant with the part `detection` whom it has detected; for the others the same as `enemy` |
 | `afraid` | the enemy is too strong for it |
 | `hit`, `hit_within:<ms>` | it remembers a hit; one that recent |
 | `hears_dangerous`, `hears_interesting` | a sound of that kind |
@@ -5127,6 +5127,9 @@ jump.fly       = howler_fly_1
 part.fake_death = on
 ```
 
+A poltergeist whose section says `type = flamer` is of the species `poltergeist_flamer`: a poltergeist with the part
+`flames` instead of `flying_things`.
+
 The rows of the section go over those of the species its `class` names, unless it is `like` another; `creature` may name
 a species as well (`creature = snork`). So a creature of your own needs no class of its own: the `class` of its section
 is what the scripts and the simulation take it for (whether it is a monster at all, its loot, its squads), and any
@@ -5164,8 +5167,8 @@ left out; the rest works. A motion the model lacks is passed over where it would
 
 | Row | Says |
 |---|---|
-| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump; `poltergeist` the class of that species - gives way to `cat`, the plainest, and the log says so |
-| `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist has both: it hovers while it is hidden |
+| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump - gives way to `cat`, the plainest, and the log says so |
+| `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist hovers |
 | `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
 | `drags_corpses` | takes a corpse to a quiet place before it eats |
 | `lies_in_wait` | may wait for an enemy in cover |
@@ -5192,6 +5195,11 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `part.gravi_wave` | sends a wave that throws things about and strikes the enemy (the mind `burer`, or the script's `burer_set_force_gravi_attack`): `Gravi_...`, `Particle_Gravi_Wave`, `Particle_Gravi_Prepare`, `sound_gravi_wave`, `sound_gravi_attack` |
 | `part.telekinesis` | holds things in the air and throws them (the mind `burer`): `Tele_...`, `Particle_Tele_Object`, `sound_tele_hold`, `sound_tele_throw`, `sound_tele_attack` |
 | `part.disarm` | where the section has `anti_aim_effectors`, a player caught aiming at it pays for the weight of his weapon with his stamina, and drops it when he has little: `weight_to_stamina_hit`, `weapon_drop_stamina_k`, `weapon_drop_velocity` |
+| `part.unseen` | nobody sees it alive, and it hurries after its enemy at a speed of its own: `Velocity_Invisible_Linear`, `Velocity_Invisible_Angular`. Particles and a sound tell where it is: `Particles_Hidden`, `Particles_Idle`, `Sound_Idle`, and `Particles_Damage` at a wound, `Particles_Death` at its death. Its corpse is seen and falls to the ground, unless the row `unseen_corpse` is `on` |
+| `part.detection` | feels the player by how fast he moves, the nearer the better, and forgets him while he is still: `detection_far_range` (m), `detection_near_range_factor`, `detection_far_range_factor`, `detection_speed_factor`, `detection_loose_speed` (a second), `detection_max_level`; over `detection_fly_around_level` it comes at him, over `detection_success_level` it has found him. `detection_pp_effector_name` is the picture before his eyes. The script calls `poltergeist_set_actor_ignore` and `poltergeist_get_actor_ignore` answer for any mutant with the part |
+| `part.flying_things` | once it has found the player (without the part `detection`: while he is its enemy), things near by rise into the air and fly at his head, whatever its mind does: `Tele_Distance`, `Tele_Find_Radius`, `Tele_Object_Min_Mass`, `Tele_Object_Max_Mass`, `Tele_Object_Count`, `Tele_Object_Height`, `Tele_Wait_Time`, `Tele_Hold_Time`, `Tele_Fly_Velocity`, `Tele_Collision_Damage`, `sound_tele_hold`, `sound_tele_throw`... |
+| `part.flames` | once it has found him in the same way, flames strike at him out of the air: `flame_...`, `flames_count`, `flames_delay`, `flame_sound` |
+| `part.glow` | sheds light, from the bone `light_bone` (`bip01_head`): the keys `light_...` of a lamp |
 | `part.pack_scenes` | sits, sniffs, digs and howls as a dog does; the section may name the motions: `scene_howl = <motion>` |
 | `strength` = `<number>` | how strong people take it to be when they weigh a fight (a man in light armour with a rifle is 1), instead of the strength `[ai_morale_monsters]` gives its class |
 | `snow` = `<foot radius>, <body radius>, <belly height>[, <reach>[, <pack>]]` or `none` | what it leaves in the snow, instead of what `[snow_deformers]` gives its class: metres and kg/m3 |

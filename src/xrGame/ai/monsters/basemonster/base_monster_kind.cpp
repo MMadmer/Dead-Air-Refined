@@ -116,6 +116,11 @@ bool CBaseMonster::is_relation_enemy(const CEntityAlive* other) const
         inherited::is_relation_enemy(other);
 }
 
+bool CBaseMonster::engages_enemy() const
+{
+    return EnemyMan.get_enemy() && std::ranges::all_of(m_parts, [](const auto& part) { return part->engages(); });
+}
+
 void CBaseMonster::renderable_Parts(SceneParts& parts)
 {
     if (std::ranges::all_of(m_parts, [](const auto& part) { return part->drawn(); }))

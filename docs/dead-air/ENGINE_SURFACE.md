@@ -156,9 +156,8 @@ the roles to their rules.
 
 What a monster is made of is rows too: its motions, leaps, senses, habits, mind and
 parts (`creature_kind.h`, the species in `creature_rows.cpp`; MODDING.md, "What a
-mutant is made of"; `src/tests/creature_kind_tests.cpp`). All the species are a
-line each in `species.h` but the poltergeist, which keeps a class for what
-only it does.
+mutant is made of"; `src/tests/creature_kind_tests.cpp`). Every species is
+a line of `species.h`: a name for scripts and for the factory of objects.
 
 ### 2. Physics - `xrPhysics`, 20005 LOC stock, 66% untouched
 

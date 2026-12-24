@@ -125,8 +125,8 @@ bool CMonsterBrain::holds(const Skills::Condition& condition)
     switch (condition.word)
     {
     case Word::controlled: return object->m_controlled && object->m_controlled->is_under_control();
-    case Word::enemy:
-    case Word::engaged: return enemy;
+    case Word::enemy: return enemy;
+    case Word::engaged: return object->engages_enemy();
     case Word::enemy_is_actor: return enemy && smart_cast<const CActor*>(enemy);
     case Word::enemy_unseen: return object->EnemyMan.get_enemy_time_last_seen() + u32(value) < now;
     case Word::enemy_nearer:
