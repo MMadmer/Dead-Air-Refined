@@ -231,8 +231,20 @@ void parse_community(const CInifile::Sect& sect, Community& c, u32 max_species, 
 // ones `out` has.
 void read_models(const CInifile::Sect& sect, pcstr key, pcstr folder, pcstr species, xr_vector<shared_str>& out);
 
+// The row from `from` up to `to` that is in use under the name; -1 without one.
+template <typename Row>
+s32 row_by_name(const Row* rows, u32 from, u32 to, pcstr name)
+{
+    for (u32 i = from; i < to; ++i)
+        if (rows[i].used && !xr_stricmp(rows[i].name.c_str(), name))
+            return s32(i);
+    return -1;
+}
+
+// The base texture of a level's shader string ("shader/texture,texture2"); empty without one.
+void base_texture(pcstr shader, string_path& out);
+
 // The INI helpers of the data files.
-pcstr skip_space(pcstr s);
 void read_float(const CInifile::Sect& s, pcstr key, float& out);
 void read_floats(const CInifile::Sect& s, pcstr key, float* out, u32 n);
 

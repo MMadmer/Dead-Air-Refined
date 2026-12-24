@@ -20,6 +20,12 @@ bool can_store(Format format) noexcept;
 
 float half_to_float(uint16_t half) noexcept;
 
+// Four letters as a DDS file writes them.
+constexpr uint32_t fourcc(char a, char b, char c, char d) noexcept
+{
+    return uint32_t(uint8_t(a)) | (uint32_t(uint8_t(b)) << 8) | (uint32_t(uint8_t(c)) << 16) | (uint32_t(uint8_t(d)) << 24);
+}
+
 float srgb_to_linear(float value) noexcept;
 float linear_to_srgb(float value) noexcept;
 

@@ -271,14 +271,18 @@ u32 pos_hash(const Fvector& p)
     return hash32(u32(iFloor(p.x * 10.f)) * 73856093u ^ u32(iFloor(p.z * 10.f)) * 19349663u ^ u32(iFloor(p.y * 10.f)) * 83492791u);
 }
 
-// ---- Species ----
-pcstr skip_space(pcstr s)
+void base_texture(pcstr shader, string_path& out)
 {
-    while (*s == ' ' || *s == '\t')
-        ++s;
-    return s;
+    out[0] = 0;
+    pcstr slash = shader ? strchr(shader, '/') : nullptr;
+    if (!slash)
+        return;
+    xr_strcpy(out, slash + 1);
+    if (pstr comma = strchr(out, ','))
+        *comma = 0;
 }
 
+// ---- Species ----
 void read_float(const CInifile::Sect& s, pcstr key, float& out)
 {
     if (pcstr v = da_ini_value(s, key))

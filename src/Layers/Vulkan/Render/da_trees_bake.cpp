@@ -1257,18 +1257,6 @@ struct LodsBake
 LodsBake g_lb;
 bool g_rebake_lods{};
 
-// The base texture of a level shader string ("shader/texture,texture2").
-void base_texture(pcstr shader, string_path& out)
-{
-    out[0] = 0;
-    pcstr slash = shader ? strchr(shader, '/') : nullptr;
-    if (!slash)
-        return;
-    xr_strcpy(out, slash + 1);
-    if (pstr comma = strchr(out, ','))
-        *comma = 0;
-}
-
 // A part its shader cuts out of its card (the uber blender's "_aref" pixel shader: foliage, never a trunk).
 bool cut_out(const FTreeVisual* v)
 {

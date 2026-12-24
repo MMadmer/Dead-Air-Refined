@@ -8,6 +8,7 @@
 #pragma once
 
 #include "xrCommon/xr_vector.h"
+#include "xrCore/Cpu.h"
 #include "xrCore/FTimer.h"
 #include "xrCore/Threading/Lock.hpp"
 
@@ -27,7 +28,7 @@ public:
     static constexpr u64 shortest_allowance = 1'500'000;
     static constexpr u64 longest_allowance = 10'000'000;
 
-    explicit CSheduler(Clock clock = &SteadyClock) : m_clock(clock) {}
+    explicit CSheduler(Clock clock = &CPU::QPC) : m_clock(clock) {}
 
     // Any thread. A real-time object takes its first turn in the next update; another one is found by it, and takes its
     // first turn in the one after.
@@ -121,8 +122,6 @@ private:
     Statistics m_stats;
     std::array<u32, frame_steps> m_frames{}; // how many updates took so many steps since the last report
     u32 m_put_off{}; // turns that waited for another frame since then
-
-    static u64 SteadyClock();
 
     [[nodiscard]] Entry* Find(const Ticket& ticket);
     void Release(u32 slot);
