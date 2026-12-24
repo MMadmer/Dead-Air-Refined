@@ -93,7 +93,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
-| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
+| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
 | End | queues are swapped |
 
 So a key reaches the picture of the frame that hears it: the player's turn asks his body for the motion, the steps give
@@ -132,7 +132,8 @@ all others.
 - **Phases.** The first turn comes in the frame after the registration, the second one after a part of the period that
   the number of registration gives: what a load or a squad brings at once does not think at once for ever after.
 - **Threads.** Objects are registered and leave from any thread, in the middle of a turn too. Turns run on the primary
-  thread.
+  thread, the offline life's as well: its update runs the scripts of the game, which reach the news, the map, the
+  sounds and the windows, so there is no line it could work beside.
 
 `dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
 took, since the last call.

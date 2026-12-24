@@ -251,6 +251,8 @@ void CLevel::OnViewed()
     inherited::OnViewed();
     {
         const Prof::Zone zone("level scripts");
+        if (Server && !Device.Paused())
+            Server->Update();
         GEnv.ScriptEngine->script_process(ScriptProcessor::Level)->update();
     }
     {
