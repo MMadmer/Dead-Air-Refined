@@ -665,7 +665,7 @@ bool XmsGame::ComposedCrossTable(u32 level_id, xr_vector<u8>& table)
 
     // a cell is laid out as an edge is; nodes covers every node (stride 1) in id order
     RawEdge* cells = reinterpret_cast<RawEdge*>(table.data() + sizeof(header));
-    xr_parallel_for(TaskRange<size_t>(0, nodes.size()), [&](const TaskRange<size_t>& range)
+    xr_parallel_for("modules: cross table", TaskRange<size_t>(0, nodes.size()), [&](const TaskRange<size_t>& range)
     {
         for (size_t i = range.begin(); i != range.end(); ++i)
         {

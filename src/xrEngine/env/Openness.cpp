@@ -184,7 +184,7 @@ void OpennessMap::Bake(const OpennessSource& source)
         Height foot, wall, crown;
     };
     xr_vector<Parts> parts(size_t(block_width) * size_t(block_depth), Parts{});
-    xr_parallel_for(TaskRange<u32>(0, source.count), [&](const TaskRange<u32>& range) {
+    xr_parallel_for("wind: roofs", TaskRange<u32>(0, source.count), [&](const TaskRange<u32>& range) {
         for (u32 i = range.begin(); i != range.end(); ++i)
         {
             const CDB::TRI& triangle = source.triangles[i];
@@ -230,7 +230,7 @@ void OpennessMap::Bake(const OpennessSource& source)
     };
     const int clear = iCeil(slit / step);
     blocks.resize(parts.size());
-    xr_parallel_for(TaskRange<int>(0, block_depth), [&](const TaskRange<int>& rows) {
+    xr_parallel_for("wind: walls", TaskRange<int>(0, block_depth), [&](const TaskRange<int>& rows) {
         for (int z = rows.begin(); z != rows.end(); ++z)
             for (int x = 0; x < block_width; ++x)
             {

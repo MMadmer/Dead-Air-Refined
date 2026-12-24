@@ -47,7 +47,7 @@ void WorkQueue::ForEachPart(
             run(context, index);
     }
     else
-        TaskScheduler->ForEachIndex(count, [=](const size_t index) { run(context, index); });
+        TaskScheduler->ForEachIndex("work queue", count, [=](const size_t index) { run(context, index); });
 }
 
 void WorkQueue::run(const bool alone)
@@ -92,7 +92,6 @@ void WorkQueue::run_groups()
 
     ForEachPart(m_groups.size(), [this](const size_t index)
     {
-        // a thread that waits inside of a group may be given another one meanwhile
         const auto outer = std::exchange(current_group, u32(index));
         for (u32 i = m_groups[index].first; i < m_groups[index].last; ++i)
         {

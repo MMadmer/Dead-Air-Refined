@@ -1117,8 +1117,7 @@ bool walk_fits(const Population& P, bool cascades)
 
 void walk_parallel(Population& P, bool cascades)
 {
-    xr_parallel_for(TaskRange<u32>(0, kFrameSinks, 1), [&](const TaskRange<u32>& range) {
-        const Prof::Zone zone("vegetation: walk");
+    xr_parallel_for("vegetation: walk", TaskRange<u32>(0, kFrameSinks, 1), [&](const TaskRange<u32>& range) {
         for (u32 k = range.begin(); k != range.end(); ++k)
         {
             const u64 n = cascades ? P.cascade_order.size() : P.view_order.size();
@@ -1153,7 +1152,7 @@ void walk_parallel(Population& P, bool cascades)
     else
         for (const auto& [d, i] : P.view_order)
             take(i);
-    xr_parallel_for(TaskRange<size_t>(0, fresh.size()), [&P](const TaskRange<size_t>& range) {
+    xr_parallel_for("vegetation: records", TaskRange<size_t>(0, fresh.size()), [&P](const TaskRange<size_t>& range) {
         for (size_t q = range.begin(); q != range.end(); ++q)
             frame_record_fill(P, fresh[q], P.frame_slot[fresh[q]]);
     });
@@ -1619,7 +1618,7 @@ void da_veg_apply_switch()
 namespace
 {
 // The frame's pick on a worker (da_veg_frame_begin), joined by da_veg_frame_prepare.
-Task* g_frame_task = nullptr;
+TaskHandle g_frame_task;
 
 void frame_pick()
 {
@@ -1638,17 +1637,14 @@ void da_veg_frame_begin()
         return;
     // It reads the camera, the environment, the occlusion raster and the sun's and rain's decisions, and writes only
     // the vegetation's own frame: the main view's walk beside it touches none of that.
-    g_frame_task = &TaskScheduler->AddTask([] {
-        const Prof::Zone zone("vegetation: choose");
-        frame_pick();
-    });
+    g_frame_task = TaskScheduler->AddTask("vegetation: choose", [] { frame_pick(); });
 }
 
 void da_veg_frame_prepare(CBackend& cmd)
 {
     const u64 t0 = CPU::QPC();
-    if (Task* task = std::exchange(g_frame_task, nullptr))
-        TaskScheduler->Wait(*task);
+    if (const TaskHandle task = std::exchange(g_frame_task, {}))
+        TaskScheduler->Wait(task);
     else if (da_veg_active())
         frame_pick();
     g_wait_ticks.fetch_add(CPU::QPC() - t0, std::memory_order_relaxed);

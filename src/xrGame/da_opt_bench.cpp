@@ -134,7 +134,7 @@ void run_box(CDB::MODEL* model, const Fbox& bb, u32 count, u32 seed)
 void run_object_rays(u32 count, u32 seed)
 {
     CObjectSpace& space = Level().ObjectSpace;
-    SpatialIndex::Found things;
+    xr_vector<ISpatial*> things;
     const Fbox& bb = space.GetBoundingVolume();
     Fvector center, half;
     bb.getcenter(center);

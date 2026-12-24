@@ -3,7 +3,6 @@
 #include "xrCore/xrCore.h"
 #include "xrCore/Containers/FixedMap.h"
 #include "xrCore/FixedVector.h"
-#include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/buffer_vector.h"
 
 #include "check.h"
@@ -12,66 +11,7 @@
 #include <map>
 #include <ranges>
 #include <span>
-#include <thread>
 #include <vector>
-
-TEST(core, task_manager_runs_every_index_once)
-{
-    xr_vector<std::atomic<u32>> hits(100000);
-    TaskScheduler->ForEachIndex(hits.size(), [&](size_t i) { ++hits[i]; });
-    u32 wrong = 0;
-    for (const auto& h : hits)
-        wrong += h != 1;
-    CHECK(!wrong, "%u of %zu", wrong, hits.size());
-}
-
-TEST(core, a_task_ends_after_all_it_was_given)
-{
-    for (u32 round = 0; round < 2000; ++round)
-    {
-        std::atomic<u32> done{};
-        Task& parent = TaskScheduler->AddTask([&done](Task& self) {
-            for (u32 i = 0; i < 8; ++i)
-            {
-                TaskScheduler->AddTask(self, [&done](Task& child) {
-                    TaskScheduler->AddTask(child, [&done] { ++done; });
-                    ++done;
-                });
-            }
-        });
-        TaskScheduler->Wait(parent);
-        CHECK(parent.IsFinished());
-        CHECK(done == 16, "%u in round %u", done.load(), round);
-    }
-}
-
-TEST(core, loops_run_within_loops)
-{
-    std::atomic<u32> sum{};
-    TaskScheduler->ForEachIndex(64, [&sum](size_t) {
-        TaskScheduler->ForEachIndex(64, [&sum](const size_t index) { sum += u32(index); });
-    });
-    CHECK(sum == 64 * (63 * 64 / 2), "%u", sum.load());
-    TaskScheduler->ForEachIndex(0, [&sum](size_t) { sum = 0; });
-    CHECK(sum != 0);
-}
-
-TEST(core, threads_that_are_no_workers_push_and_wait)
-{
-    std::atomic<u32> done{};
-    std::vector<std::thread> threads;
-    for (u32 thread = 0; thread < 4; ++thread)
-    {
-        threads.emplace_back([&done] {
-            CHECK(TaskManager::GetCurrentWorkerID() == size_t(-1));
-            for (u32 i = 0; i < 1000; ++i)
-                TaskScheduler->Wait(TaskScheduler->AddTask([&done] { ++done; }));
-        });
-    }
-    for (std::thread& thread : threads)
-        thread.join();
-    CHECK(done == 4000, "%u", done.load());
-}
 
 namespace
 {

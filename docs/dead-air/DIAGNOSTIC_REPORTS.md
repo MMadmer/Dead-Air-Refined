@@ -112,8 +112,8 @@ within it (whole) and without (own).
 the logs; Save Trace in the window writes the frames around the open one. The file is Chrome's trace format, which
 `chrome://tracing`, Perfetto and Speedscope open.
 
-**A zone** is `const Prof::Zone zone("name");` in the scope it names; a task begins with one, or it is only called "task".
-While nothing records it costs a load and a branch, so it may stand in the shipped program, but not in a loop over
+**A zone** is `const Prof::Zone zone("name");` in the scope it names; a task, a job and a loop of the scheduler are
+zones by the names they are given. While nothing records it costs a load and a branch, so it may stand in the shipped program, but not in a loop over
 triangles: a thread keeps 131072 events, which is what the window can look back at. The systems of the frame, the turns of
 the scheduler and the updates of the objects by their classes, the hitches' scopes and waits, the brackets of
 `GpuTimers` and the work of the Vulkan layer's threads (`gvk::Zones`) are zones already.

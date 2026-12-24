@@ -194,6 +194,7 @@ void xrCore::_destroy()
     --init_counter;
     if (0 == init_counter)
     {
+        TaskScheduler->Stop();
         FS._destroy();
         xr_FS = nullptr;
 

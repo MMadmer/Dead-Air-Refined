@@ -23,6 +23,7 @@
 #include "Layers/Vulkan/Render/r_sun_cascades.h"
 
 #include "xrEngine/IRenderable.h"
+#include "xrCore/Prof.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/FMesh.hpp"
 
@@ -57,47 +58,29 @@ struct i_render_phase
         if (!o.active)
             return;
 
-        main_task = &TaskScheduler->CreateTask([this]
-        {
-            const Prof::Zone zone("choose", name.c_str());
-            calculate();
-
-            if (o.mt_draw_enabled)
-            {
-                draw_task = &TaskScheduler->AddTask(*main_task, [this]
-                {
-                    const Prof::Zone zone("draw", name.c_str());
-                    render();
-                });
-            }
-        });
-
         if (o.mt_calc_enabled)
         {
-            TaskScheduler->PushTask(*main_task);
+            task = TaskScheduler->AddTask("view", [this]
+            {
+                choose();
+                if (o.mt_draw_enabled)
+                    draw();
+            });
         }
         else
         {
-            TaskScheduler->RunTask(*main_task);
+            choose();
+            if (o.mt_draw_enabled)
+                task = TaskScheduler->AddTask("view", [this] { draw(); });
         }
     }
 
     ICF void sync()
     {
-        if (main_task)
-            TaskScheduler->Wait(*main_task);
-        main_task = nullptr;
-
-        if (o.mt_draw_enabled && draw_task)
-        {
-            // draw task should be finished as sub task of main
-            VERIFY(draw_task->IsFinished());
-            draw_task = nullptr;
-        }
-        else
-        {
+        const bool drawn = task && o.mt_draw_enabled;
+        TaskScheduler->Wait(std::exchange(task, {}));
+        if (!drawn)
             render();
-        }
 
         flush();
 
@@ -115,9 +98,20 @@ struct i_render_phase
         u32 mt_calc_enabled : 1;
         u32 mt_draw_enabled : 1;
     } o;
-    Task* main_task{ nullptr };
-    Task* draw_task{ nullptr };
+    TaskHandle task;
     xr_string name{ "<UNKNOWN>" };
+
+private:
+    void choose()
+    {
+        const Prof::Zone zone("choose", name.c_str());
+        calculate();
+    }
+    void draw()
+    {
+        const Prof::Zone zone("draw", name.c_str());
+        render();
+    }
 };
 
 struct render_main : public i_render_phase
@@ -323,7 +317,7 @@ public:
     CDB::MODEL* rmPortals;
     CHOM HOM;
     StaticScene Statics;
-    Task* ProcessHOMTask;
+    TaskHandle ProcessHOMTask;
 
     // Headlamp projector warmup. After a clean start the FIRST torch press lit nothing:
     // light::set_texture creates the projector shader for the texture name (light.cpp:86)

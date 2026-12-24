@@ -102,7 +102,7 @@ The parts of the layer that are already native and proven:
 - One timeline for every submission; objects die through the deferred releaser after the
   submission that used them last.
 - A state-keyed pipeline cache with a persisted `VkPipelineCache`, a recorded pipeline list
-  replayed at load on worker threads, fast-linked pipelines replaced by optimised ones.
+  replayed at load by jobs of the background, fast-linked pipelines replaced by optimised ones.
 - Dynamic and renamed buffers out of per-context heaps, uploads through a staging ring.
 
 ### 5.2 Step A: the interface under its own names (done)

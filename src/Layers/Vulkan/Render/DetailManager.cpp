@@ -13,7 +13,6 @@
 #include "da_grass_blades.h"
 #include "da_voxel.h"
 
-#include <thread>
 
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
@@ -689,19 +688,7 @@ void CDetailManager::Render(CBackend& cmd_list, const bool collectStats, const C
     m_render_ticks.fetch_add(CPU::QPC() - started, std::memory_order_relaxed);
 }
 
-void CDetailManager::WaitForCalc()
-{
-    if (Task* task = m_calc_task.exchange(nullptr, std::memory_order_acq_rel))
-    {
-        TaskScheduler->Wait(*task);
-        m_calc_running.store(false, std::memory_order_release);
-        return;
-    }
-
-    // Somebody else owns the handle: the task clears the flag as its very last step.
-    while (m_calc_running.load(std::memory_order_acquire))
-        std::this_thread::yield();
-}
+void CDetailManager::WaitForCalc() { TaskScheduler->Wait(m_calc); }
 
 namespace
 {
@@ -731,7 +718,7 @@ void CDetailManager::DispatchMTCalc()
     if (!dtFS || !psDeviceFlags.is(rsDrawDetails))
         return;
 
-    if (m_calc_scheduled_frame == Device.dwFrame || m_calc_running.exchange(true, std::memory_order_acq_rel))
+    if (m_calc_scheduled_frame == Device.dwFrame || !TaskScheduler->IsFinished(m_calc))
         return;
 
     m_calc_scheduled_frame = Device.dwFrame;
@@ -742,9 +729,8 @@ void CDetailManager::DispatchMTCalc()
     if (!da_voxel_changed(m_voxel_serial, m_dug))
         m_dug.invalidate();
 
-    m_calc_task.store(&TaskScheduler->AddTask([this, eye]
+    m_calc = TaskScheduler->AddTask("grass: cells", [this, eye]
     {
-        const Prof::Zone zone("grass: cells");
         EYE = eye;
 
         const int s_x = iFloor(EYE.x / dm_slot_size + .5f);
@@ -864,8 +850,6 @@ void CDetailManager::DispatchMTCalc()
                 env::feedback().press_grass[i].store(vegetation, std::memory_order_relaxed);
             }
         }
-
-        m_calc_running.store(false, std::memory_order_release);
-    }), std::memory_order_release);
+    });
 }
 } // namespace xray::render

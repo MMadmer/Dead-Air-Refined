@@ -4,7 +4,7 @@
 #include "Lane.h"
 
 #include "xrCore/Hitches.h"
-#include "xrCore/Threading/ThreadUtil.h"
+#include "xrCore/Threading/TaskManager.hpp"
 
 #include <algorithm>
 
@@ -23,24 +23,21 @@ Lane::~Lane() { stop(); }
 
 void Lane::start(u32 loaders)
 {
-    R_ASSERT(m_loaders.empty());
-    m_stopping = false;
-    m_started = loaders;
-    m_loaders.reserve(loaders);
-    for (u32 i = 0; i < loaders; ++i)
-        m_loaders.emplace_back(Threading::RunThread("Loader", [this] { run(); }));
+    const Guard guard(m_lock);
+    m_most = loaders;
+    send();
 }
 
 void Lane::stop()
 {
+    xr_vector<TaskHandle> last;
     {
         const Guard guard(m_lock);
-        m_stopping = true;
+        m_most = 0;
+        last.swap(m_loaders);
     }
-    m_wake.notify_all();
-    for (std::thread& loader : m_loaders)
-        loader.join();
-    m_loaders.clear();
+    for (const TaskHandle loader : last)
+        TaskScheduler->Wait(loader);
     drop_where([](const Slot&) { return true; });
     while (!pump(0))
         ;
@@ -48,14 +45,12 @@ void Lane::stop()
 
 void Lane::all_at_work(bool all)
 {
-    {
-        const Guard guard(m_lock);
-        const u32 allowed = all ? u32(-1) : IN_PLAY;
-        if (m_allowed == allowed)
-            return;
-        m_allowed = allowed;
-    }
-    m_wake.notify_all();
+    const Guard guard(m_lock);
+    const u32 allowed = all ? u32(-1) : IN_PLAY;
+    if (m_allowed == allowed)
+        return;
+    m_allowed = allowed;
+    send();
 }
 
 Lane::Pause::Pause(Lane& lane) : m_lane(lane)
@@ -67,41 +62,48 @@ Lane::Pause::Pause(Lane& lane) : m_lane(lane)
 
 Lane::Pause::~Pause()
 {
-    {
-        const Guard guard(m_lane.m_lock);
-        --m_lane.m_pauses;
-    }
-    m_lane.m_wake.notify_all();
+    const Guard guard(m_lane.m_lock);
+    --m_lane.m_pauses;
+    m_lane.send();
 }
 
 bool Lane::may_begin()
 {
-    if (m_pauses || m_loading >= m_allowed || !any(m_queued))
+    const u32 most = std::min(m_allowed, m_most);
+    if (m_pauses || m_loading >= most || !any(m_queued))
         return false;
-    return m_queued.front().order.priority != Priority::Prefetch ||
-        m_spare < std::max(1u, std::min(m_allowed, m_started) - 1);
+    return m_queued.front().order.priority != Priority::Prefetch || m_spare < std::max(1u, most - 1);
 }
 
-void Lane::run()
+void Lane::send()
+{
+    if (!may_begin())
+        return;
+    const bool spare = m_queued.front().order.priority == Priority::Prefetch;
+    if (std::exchange(m_sent[spare], true))
+        return;
+    std::erase_if(m_loaders, [](const TaskHandle loader) { return TaskScheduler->IsFinished(loader); });
+    m_loaders.push_back(TaskScheduler->AddJob(
+        spare ? JobPriority::Normal : JobPriority::High, "loader", [this, spare] { run(spare); }));
+}
+
+void Lane::run(bool spare)
 {
     Guard guard(m_lock);
-    for (;;)
+    m_sent[spare] = false;
+    // What it was sent for may be gone, or something more urgent has come, which has a loader of its own.
+    if (may_begin() && spare == (m_queued.front().order.priority == Priority::Prefetch))
     {
-        m_wake.wait(guard, [this] { return m_stopping || may_begin(); });
-        if (m_stopping)
-            return;
         const u32 place = take(m_queued);
-        const bool spare = m_slots[place].order.priority == Priority::Prefetch;
         ++m_loading;
         m_spare += spare;
-        if (spare)
-            Platform::set_thread_priority(Platform::ThreadPriority::below_normal);
+        send();
         load(place, guard);
-        if (spare)
-            Platform::set_thread_priority(Platform::ThreadPriority::normal);
         m_spare -= spare;
         --m_loading;
+        m_come.notify_all();
     }
+    send();
 }
 
 Lane::Slot* Lane::slot_of(Ticket ticket)
@@ -147,7 +149,6 @@ void Lane::load(u32 place, Guard& guard)
     work->load();
     guard.lock();
     enqueue(m_loaded, place, State::Loaded);
-    m_come.notify_all();
 }
 
 bool Lane::finish(u32 place, Guard& guard, const std::chrono::steady_clock::time_point* until)
@@ -198,25 +199,23 @@ std::unique_ptr<Work> Lane::vacate(u32 place)
 Ticket Lane::add(std::unique_ptr<Work> work, const Order& order)
 {
     Ticket ticket;
+    const Guard guard(m_lock);
+    if (m_free.empty())
     {
-        const Guard guard(m_lock);
-        if (m_free.empty())
-        {
-            ticket.place = u32(m_slots.size());
-            m_slots.emplace_back().generation = 1;
-        }
-        else
-        {
-            ticket.place = m_free.back();
-            m_free.pop_back();
-        }
-        Slot& slot = m_slots[ticket.place];
-        ticket.generation = slot.generation;
-        slot.work = std::move(work);
-        slot.order = order;
-        enqueue(m_queued, ticket.place, State::Queued);
+        ticket.place = u32(m_slots.size());
+        m_slots.emplace_back().generation = 1;
     }
-    m_wake.notify_one();
+    else
+    {
+        ticket.place = m_free.back();
+        m_free.pop_back();
+    }
+    Slot& slot = m_slots[ticket.place];
+    ticket.generation = slot.generation;
+    slot.work = std::move(work);
+    slot.order = order;
+    enqueue(m_queued, ticket.place, State::Queued);
+    send();
     return ticket;
 }
 
@@ -234,7 +233,10 @@ bool Lane::raise(Ticket ticket, const Order& order)
     now.priority = order.priority;
     now.need = order.need;
     if (slot->state == State::Queued)
+    {
         enqueue(m_queued, ticket.place, State::Queued);
+        send();
+    }
     else if (slot->state == State::Loaded)
         enqueue(m_loaded, ticket.place, State::Loaded);
     return true;

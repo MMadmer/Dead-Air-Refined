@@ -327,7 +327,7 @@ void CRenderDevice::ProcessFrame()
     stats.EngineTotal.FrameEnd();
     frame_marker(IRender::FrameMarker::SimulationEnd);
 
-    const Task& beside = TaskScheduler->AddTask([] { Engine.Frame.run(Phase::Beside); });
+    const TaskHandle beside = TaskScheduler->AddTask("beside the picture", [] { Engine.Frame.run(Phase::Beside); });
     Engine.Frame.run(Phase::Render);
     TaskScheduler->Wait(beside);
     spare_time.waited(Hitches::waited(Hitches::For::Graphics));
