@@ -132,20 +132,11 @@ u32 CDetailPathManager::location_on_path(const CGameObject* object, float distan
     if (curr_travel_point_index() >= path().size() - 1)
         return (vertex_result);
 
-    float current_distance = 0.f;
-    xr_vector<STravelPathPoint>::const_iterator I = path().begin() + curr_travel_point_index() + 1;
-    xr_vector<STravelPathPoint>::const_iterator E = path().end();
-    for (; I != E; ++I)
-    {
-        float next = (*(I - 1)).position.distance_to((*I).position);
-        if (current_distance + next > distance)
-        {
-            result = (*I).position;
-            return ((*I).vertex_id);
-        }
-        current_distance += next;
-    }
-
-    result = path().back().position;
-    return (path().back().vertex_id);
+    // Stretches are not added up. The scripts of formations take a place more than five metres from a follower for none and
+    // send him to the leader himself, and on a path of short stretches that is what keeps him from running ahead.
+    u32 ahead = curr_travel_point_index() + 1;
+    while (ahead + 1 < path().size() && path()[ahead - 1].position.distance_to(path()[ahead].position) <= distance)
+        ++ahead;
+    result = path()[ahead].position;
+    return (path()[ahead].vertex_id);
 }
