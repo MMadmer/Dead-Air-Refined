@@ -134,7 +134,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
-| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the listener |
+| Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the bodies in the world, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | who came or went among the restrictors is put into the lists of the creatures; the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
@@ -603,6 +603,32 @@ part is one pose and one cycle, however often it changes its mind. The old cycle
 would have faded away, for those who wait for it. The hands of the player are the exception (`LL_KeepAuthoredBlends`):
 their cycles are made to go on together.
 
+**The player's hands have one owner at a time** (`hands::Director`, `src/xrGame/player/HandsDirector.h`; the hands hold
+it). Whoever needs them - a script, a load, a ladder, a seat, a scene, the PDA, a creature, a roll, a death - asks with a
+request: who he is, which hands, which slots stay shut, whether the left hand's item goes away and whether there is time to
+lower anything. He gets a ticket, and a `HandsHold` as a member gives it back with him. The strongest owner has the hands;
+the others stay in the list and have them back when he has gone, in whatever order they came and went. What lies in the
+slots has the hands whenever nobody else asks, and nothing is ever moved out of a slot for it: the inventory follows the
+revision of the list (`CInventory::FollowHands`), the item of the left hand looks at it, and whoever shows something of his
+own is a `Guest`, told once a frame when the hands become his or are taken. Nobody hides the weapon in a way of his own,
+and nobody waits for somebody else by a clock. What the hands show need not be an item: they know it as an `InHands`, and
+a device of the player's own (`PdaInHands`) is put there without an object, a slot or a script.
+
+**What the player means by his look is found once a frame** (`InteractionFocus`, `src/xrGame/player/`), right after his
+camera: one ray of the crosshair, which the depth of field, the weapon in front of a wall and the scripts read as well; the
+object it lies on, if that is near enough for what it offers; and the item his hands would take - the one pointed at, else
+the nearest to the look within reach that nothing hides, and it stays the one until another is clearly nearer
+(`FocusScore.h`). An object says itself what it offers and in which words (`CGameObject::interaction`): the text of a script
+goes before its own. The tip and the icon on the screen, the Use key and the carrying of things ask the focus alone, so what
+is shown is what is done; one press takes one item.
+
+**What time does to a living body is a function of numbers** (`src/xrGame/condition/Vitals.h`). `vitals::State` is the body
+of a creature - its health, power, dose and wounds, what was done to it since the last step and the rates it changes by -
+and `vitals::Needs` what the player's body asks for besides: hunger, drink and medicines. Both are copyable values. `pass`
+steps them over a short stretch and touches nothing else; what comes of it - an effect on the screen, a sound, the weight
+he can carry, death - is done by the condition of the object, which gathers what is around the body (`vitals::Around`)
+before and looks at the state after. A sleep takes the same steps one after another, and its forecast takes them on a copy.
+
 **The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
 moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;
 the system "hands" at the start of the phase Pose places and poses them, then what hangs on them: the item of a scene, the
@@ -788,6 +814,15 @@ materials, the nearest first and each kind within its budget. A contact that wil
 handed over; the steps have a list of their own, and of more contacts than there is room for the farthest are left out
 and counted in the log. What a ray finds under a thing - the point, the normal,
 the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+
+**A body in the world** - the player on his feet, a creature, a vehicle that moves - is a `Presence`
+(`src/xrGame/presence.h`). Its object tells of it once a frame, in its update: where it stands, its mass, its breadth. One
+pass of Camera finds what everybody would otherwise work out for himself - how it moved since the last frame, where its
+feet are and how fast each goes, how deep it stands in water and how hard it broke the surface - and shows it to a table
+of services: the grass it lays, the wind that pushes it, the water it stirs, the ice that bears it, the snow it treads.
+They ask the presence and never whose it is; a service that remembers something of a body keeps it by the object's number
+and is told when the body is gone. The player, the creatures and the vehicles know none of them. A new thing that answers
+to bodies is a row of that table.
 
 **What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
 and rest, in one pass of PostPhysics. A body that moves looks about once a frame with two or three short rays, 192 bodies

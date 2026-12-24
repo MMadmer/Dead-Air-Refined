@@ -2,7 +2,6 @@
 
 #include "CameraEffector.h"
 #include "xrEngine/camera/CameraRig.h"
-#include "WeaponMagazined.h"
 
 class CEffectorZoomInertion : public CEffectorCam
 {
@@ -43,7 +42,8 @@ public:
 
     bool ProcessCam(CameraPose& view) override;
     virtual void SetRndSeed(s32 Seed) { m_Random.seed(Seed); };
-    virtual void Init(CWeaponMagazined* pWeapon);
+    // By the word of what is held to the eye, where it says anything.
+    void Init(const shared_str& section);
 
     virtual CEffectorZoomInertion* cast_effector_zoom_inertion() { return this; }
 };

@@ -55,12 +55,16 @@ struct RAY_HIT
 };
 // False: enough, the query ends.
 using ray_visitor = bool(void* context, const RAY_HIT& hit);
+// False: the ray goes through a triangle of this material.
+using ray_filter = bool(const void* context, u32 material);
 
 // Model definition
 class MODEL : Noncopyable
 {
     friend class COLLIDER;
     friend void ray_visit(u32, const MODEL&, const Fvector&, const Fvector&, float, ray_visitor*, void*);
+    friend bool ray_nearest(
+        u32, const MODEL&, const Fvector&, const Fvector&, float, ray_filter*, const void*, RAY_HIT&);
 
     Tree tree;
 
@@ -165,6 +169,10 @@ public:
 // and allocates nothing. Of the modes OPT_CULL counts.
 void ray_visit(u32 ray_mode, const MODEL& model, const Fvector& start, const Fvector& dir, float range, ray_visitor* visitor,
     void* context);
+// The nearest triangle of those the filter takes, or of all without one, and of two at one distance the one with the lower
+// number; false when there is none. Nothing behind what it has found is looked at. Otherwise like ray_visit.
+[[nodiscard]] bool ray_nearest(u32 ray_mode, const MODEL& model, const Fvector& start, const Fvector& dir, float range,
+    ray_filter* takes, const void* context, RAY_HIT& hit);
 
 //
 class Collector

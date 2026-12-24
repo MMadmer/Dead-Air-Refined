@@ -4,7 +4,7 @@
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
-#include "TextureUtils.h"
+#include "Layers/Vulkan/Backend/TextureUtils.h"
 
 namespace xray::render
 {

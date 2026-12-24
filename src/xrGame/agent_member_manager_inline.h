@@ -50,15 +50,9 @@ IC MemorySpace::squad_mask_type CAgentMemberManager::mask(const CAI_Stalker* obj
 
 IC CAgentMemberManager::iterator CAgentMemberManager::member(MemorySpace::squad_mask_type mask)
 {
-    iterator I = m_members.begin();
-    iterator E = m_members.end();
-    for (; I != E; ++I, mask >>= 1)
-        if (mask == 1)
-            return (I);
-    NODEFAULT;
-#ifdef DEBUG
-    return (E);
-#endif
+    const size_t index = std::countr_zero(mask);
+    R_ASSERT2(index < m_members.size(), "the mask is of no member of the squad");
+    return m_members.begin() + index;
 }
 
 IC bool CAgentMemberManager::group_behaviour() const { return (members().size() > 1); }

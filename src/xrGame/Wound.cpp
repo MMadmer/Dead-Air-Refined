@@ -6,27 +6,12 @@
 #include "Wound.h"
 #include "xrCore/Animation/Bone.hpp"
 
-CWound::CWound(u16 bone_num)
-{
-    m_bToBeDestroy = false;
+CWound::CWound(u16 bone_num) : m_iBoneNum(bone_num), m_iParticleBoneNum(BI_NONE) {}
 
-    m_Wounds.resize(ALife::eHitTypeMax);
-    for (u32 i = 0; i < ALife::eHitTypeMax; i++)
-    {
-        m_Wounds[i] = 0.f;
-    }
-
-    m_iBoneNum = bone_num;
-    m_iParticleBoneNum = BI_NONE;
-
-    m_fDropTime = 0.f;
-}
-
-CWound::~CWound() {}
 #define WOUND_MAX 10.f
 
 // serialization
-void CWound::save(NET_Packet& output_packet)
+void CWound::save(NET_Packet& output_packet) const
 {
     output_packet.w_u8((u8)m_iBoneNum);
     for (u32 i = 0; i < ALife::eHitTypeMax; i++)
@@ -34,7 +19,8 @@ void CWound::save(NET_Packet& output_packet)
 }
 void CWound::load(IReader& input_packet)
 {
-    m_iBoneNum = (u8)input_packet.r_u8();
+    const u8 bone = input_packet.r_u8();
+    m_iBoneNum = bone == u8(BI_NONE) ? BI_NONE : bone;
     for (u32 i = 0; i < ALife::eHitTypeMax; i++)
     {
         m_Wounds[i] = input_packet.r_float_q8(0.f, WOUND_MAX);
@@ -42,7 +28,7 @@ void CWound::load(IReader& input_packet)
     }
 }
 
-float CWound::TotalSize()
+float CWound::TotalSize() const
 {
     float total_size = 0.f;
     for (u32 i = 0; i < ALife::eHitTypeMax; i++)
@@ -54,13 +40,11 @@ float CWound::TotalSize()
     return total_size;
 }
 
-float CWound::TypeSize(ALife::EHitType hit_type) { return m_Wounds[hit_type]; }
-//кол-во кровавых ран
-float CWound::BloodSize() { return m_Wounds[ALife::eHitTypeWound] + m_Wounds[ALife::eHitTypeFireWound]; }
 void CWound::AddHit(float hit_power, ALife::EHitType hit_type)
 {
     m_Wounds[hit_type] += hit_power;
     clamp(m_Wounds[hit_type], 0.0f, WOUND_MAX);
+    m_bToBeDestroy = false;
 }
 
 void CWound::Incarnation(float percent, float min_wound_size)

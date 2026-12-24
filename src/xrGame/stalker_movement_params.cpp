@@ -114,6 +114,11 @@ void stalker_movement_params::cover_id(shared_str const& cover_id)
     }
 
     m_cover = ai().cover_manager().smart_cover(cover_id);
+    if (!m_cover)
+    {
+        Msg("! There is no smart cover [%s] on the level, selection cancelled", cover_id.c_str());
+        m_cover_id = "";
+    }
 }
 
 void stalker_movement_params::cover_fire_object(CGameObject const* object)

@@ -72,14 +72,20 @@ int somebody;
 
 struct Playing
 {
+    struct Next
+    {
+        float when{};
+        xr_string file;
+    };
     ref_sound sound;
-    float from{}, to{ flt_max }, delay{}, volume{ 1.f }, speed{ 1.f }, seek{ -1.f };
+    float from{}, again{ flt_max }, to{ flt_max }, delay{}, volume{ 1.f }, speed{ 1.f }, seek{ -1.f };
     Fvector position{}, velocity{};
     u32 flags{};
     Fvector2 range{};
     float size{ -1.f };
     SoundPart part;
-    bool deferred{}, started{}, stopped{};
+    xr_vector<Next> after; // the first of them last
+    bool deferred{}, started{}, repeated{}, stopped{};
     IGameObject* owner{};
 };
 
@@ -91,6 +97,7 @@ xr_vector<Playing> sounds(const CInifile& ini)
         pcstr s = name.c_str();
         Playing one;
         one.from = number(ini, s, "start", 0.f);
+        one.again = number(ini, s, "again", flt_max);
         one.to = number(ini, s, "stop", flt_max);
         one.delay = number(ini, s, "delay", 0.f);
         one.volume = number(ini, s, "volume", 1.f);
@@ -111,6 +118,12 @@ xr_vector<Playing> sounds(const CInifile& ini)
             (READ_IF_EXISTS(&ini, r_bool, s, "open_air", false) ? sm_OpenAir : 0) |
             (READ_IF_EXISTS(&ini, r_bool, s, "point", false) ? sm_Point : 0);
         one.deferred = READ_IF_EXISTS(&ini, r_bool, s, "fades", false);
+        pcstr after = READ_IF_EXISTS(&ini, r_string, s, "after", "");
+        for (int i = _GetItemCount(after) - 2; i >= 0; i -= 2)
+        {
+            string_path when, file;
+            one.after.push_back({ float(atof(_GetItem(after, i, when))), _GetItem(after, i + 1, file) });
+        }
         if (READ_IF_EXISTS(&ini, r_bool, s, "owned", false))
             one.owner = reinterpret_cast<IGameObject*>(&somebody);
         const esound_type type = READ_IF_EXISTS(&ini, r_bool, s, "music", false) ? st_Music : st_Effect;
@@ -160,6 +173,10 @@ void follow(Playing& one, float now)
         if (one.seek >= 0.f)
             one.sound.set_time(one.seek);
     }
+    if (now >= one.again && !std::exchange(one.repeated, true))
+        one.sound.play_at_pos(one.owner, at, one.flags, one.delay);
+    for (; !one.after.empty() && now >= one.after.back().when; one.after.pop_back())
+        one.sound.attach_tail(one.after.back().file.c_str());
     if (!one.started || !one.sound._feedback())
         return;
     one.sound.set_position(at);
@@ -405,6 +422,7 @@ xr_vector<Door> doors(const CInifile& ini)
     {
         const Fvector lo = ini.r_fvector3(name, "from"), hi = ini.r_fvector3(name, "to");
         Door& door = all.emplace_back();
+        door.obstacle.thing = u32(all.size());
         door.obstacle.box.m_rotate.identity();
         door.obstacle.box.m_translate.add(lo, hi).mul(.5f);
         door.obstacle.box.m_halfsize.sub(hi, lo).mul(.5f);
@@ -502,7 +520,7 @@ public:
             for (const Door& door : m_doors)
                 if (now >= door.from && now < door.to)
                     shut.push_back(door.obstacle);
-            DefaultSoundScene->set_obstacles(shut);
+            DefaultSoundScene->set_obstacles(shut, listener, 1000.f);
         }
         for (Playing& one : m_sounds)
             follow(one, now);

@@ -130,7 +130,7 @@ public:
 
     void ReceiveNews(const GAME_NEWS_DATA* news);
     void UpdateMainIndicators();
-    void UpdateBoosterIndicators(const CEntityCondition::BOOSTER_MAP& influences);
+    void UpdateBoosterIndicators(const vitals::Medicines& influences);
 
 protected:
     void UpdateQuickSlots();
@@ -146,6 +146,10 @@ protected:
 
     // Отображение подсказок при наведении прицела на объект
     void RenderQuickInfos();
+    // What the tip on the screen is of, says, and in which language.
+    ObjectHandle m_tip_object;
+    shared_str m_tip;
+    u32 m_tip_language{};
 
 public:
     CUIMotionIcon* MotionIcon() { return UIMotionIcon; }
@@ -153,7 +157,6 @@ public:
     void reset_ui();
 
 protected:
-    ObjectRef<CInventoryItem> m_pPickUpItem;
     CUIStatic* UIPickUpItemIcon{};
 
     float m_iPickUpItemIconX;
@@ -161,10 +164,9 @@ protected:
     float m_iPickUpItemIconWidth;
     float m_iPickUpItemIconHeight;
 
-    void UpdatePickUpItem();
+    void UpdatePickUpItem(const CInventoryItem* item);
 
 public:
-    void SetPickUpItem(CInventoryItem* PickUpItem);
 #ifdef DEBUG
     void draw_adjust_mode();
 #endif

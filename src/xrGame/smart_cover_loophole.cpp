@@ -8,113 +8,66 @@
 #include "pch_script.h"
 
 #include "smart_cover_loophole.h"
+#include "smart_cover_entry.h"
 #include "Common/object_broker.h"
 
 namespace smart_cover
 {
-using detail::parse_string;
-using detail::parse_float;
-using detail::parse_table;
-using detail::parse_fvector;
-using detail::parse_bool;
+loophole::loophole(shared_str const& id) : m_id(id) {}
 
-shared_str transform_vertex(shared_str const& vertex_id, bool const& in);
-shared_str parse_vertex(luabind::object const& table, LPCSTR identifier, bool const& in);
-
-loophole::loophole(luabind::object const& description) : m_fov(0.f), m_range(0.f)
+bool loophole::load(detail::entry const& source)
 {
-    VERIFY2(luabind::type(description) == LUA_TTABLE, "invalid loophole description passed");
+    const auto fov_position = source.vector("fov_position");
+    const auto fov_direction = source.direction("fov_direction");
+    const auto enter_direction = source.direction("enter_direction");
+    const auto actions = source.table("actions");
+    if (!fov_position || !fov_direction || !enter_direction || !actions)
+        return (false);
 
-    m_id = parse_string(description, "id");
-
-    m_usable = parse_bool(description, "usable");
-
-    m_fov_position = parse_fvector(description, "fov_position");
-
-    m_fov_direction = parse_fvector(description, "fov_direction");
-    if (m_fov_direction.square_magnitude() < EPS_L)
-    {
-        Msg("! fov direction for loophole %s is setup incorrectly", m_id.c_str());
-        m_fov_direction.set(0.f, 0.f, 1.f);
-    }
-    else
-        m_fov_direction.normalize();
+    m_fov_position = *fov_position;
+    m_fov_direction = *fov_direction;
+    m_enter_direction = *enter_direction;
 
     // XXX: check for m_wVersion from CSE_SmartCover
-    Fvector dangerFovDirection;
-    if (parse_fvector(description, "danger_fov_direction", dangerFovDirection))
-    {
-        m_danger_fov_direction = dangerFovDirection;
-        if (m_danger_fov_direction.square_magnitude() < EPS_L)
-        {
-            Msg("! danger fov direction for loophole %s is setup incorrectly", m_id.c_str());
-            m_danger_fov_direction.set(0.f, 0.f, 1.f);
-        }
-        else
-            m_danger_fov_direction.normalize();
-    }
+    m_danger_fov_direction.set(0.f, 0.f, 1.f);
+    if (source.has("danger_fov_direction"))
+        m_danger_fov_direction = source.direction("danger_fov_direction").value_or(m_danger_fov_direction);
     else
-    {
         Msg("~ missing danger fov direction for loophole %s", m_id.c_str());
-        m_danger_fov_direction.set(0.f, 0.f, 1.f);
-    }
 
-    m_enter_direction = parse_fvector(description, "enter_direction");
-
-    if (m_enter_direction.square_magnitude() < EPS_L)
+    for (detail::entry const& table : actions->tables())
     {
-        Msg("! enter direction for loophole %s is setup incorrectly", m_id.c_str());
-        m_enter_direction.set(0.f, 0.f, 1.f);
-    }
-    else
-        m_enter_direction.normalize();
-
-    luabind::object actions;
-    parse_table(description, "actions", actions);
-    for (luabind::iterator I(actions), E; I != E; ++I)
-    {
-        VERIFY(luabind::type(I.key()) == LUA_TSTRING);
-        LPCSTR action_type = luabind::object_cast<LPCSTR>(I.key());
-        luabind::object table = *I;
-        if (luabind::type(table) != LUA_TTABLE)
+        if (!table.name())
         {
-            VERIFY(luabind::type(table) != LUA_TNIL);
+            Msg("! %s is left out: an action stands under its name", table.place().c_str());
             continue;
         }
-        add_action(action_type, *I);
+
+        auto action = xr_make_unique<smart_cover::action>();
+        if (!action->load(table))
+            return (false);
+        m_actions.insert_or_assign(table.name(), action.release());
     }
 
-    m_usable = m_actions.empty() ? false : true;
-
+    // A loophole without actions is a place on the way to the others.
+    m_usable = !m_actions.empty();
     if (!m_usable)
-        return;
+        return (true);
 
-    luabind::object transitions;
-    parse_table(description, "transitions", transitions);
+    const auto fov = source.number("fov", 0.f, 360.f);
+    const auto range = source.number("range");
+    if (!fov || !range)
+        return (false);
 
-    fill_transitions(transitions);
-
-    m_fov = deg2rad(parse_float(description, "fov", 0.f, 360.f));
+    m_fov = deg2rad(*fov);
+    m_range = *range;
 
     // XXX: check for m_wVersion from CSE_SmartCover
-    float dangerFov = 0.f;
-    if (parse_float(dangerFov, description, "danger_fov", 0.f, 360.f))
-        m_danger_fov = deg2rad(dangerFov);
+    if (source.has("danger_fov"))
+        m_danger_fov = deg2rad(source.number("danger_fov", 0.f, 360.f).value_or(0.f));
 
-    m_range = parse_float(description, "range", 0.f);
-}
-
-void loophole::add_action(LPCSTR type, luabind::object const& table)
-{
-    VERIFY(luabind::type(table) == LUA_TTABLE);
-    smart_cover::action* action = xr_new<smart_cover::action>(table);
-
-    shared_str id = shared_str(type);
-    VERIFY(m_actions.end() == std::find_if(m_actions.begin(), m_actions.end(),
-       [=](std::pair<shared_str, smart_cover::action*> const& other) {
-           return id._get() == other.first._get();
-       }));
-    m_actions.insert_or_assign(type, action);
+    load_transitions(source);
+    return (true);
 }
 
 loophole::~loophole()
@@ -123,33 +76,27 @@ loophole::~loophole()
     delete_data(m_transitions);
 }
 
-void loophole::fill_transitions(luabind::object const& transitions_table)
+void loophole::load_transitions(detail::entry const& source)
 {
-    VERIFY2(luabind::type(transitions_table) == LUA_TTABLE, "invalid loophole description passed");
-    for (luabind::iterator I(transitions_table), E; I != E; ++I)
-    {
-        luabind::object table = *I;
-        VERIFY2(luabind::type(table) == LUA_TTABLE, "invalid loophole description passed");
-        shared_str action_from = parse_vertex(table, "action_from", true);
-        shared_str action_to = parse_vertex(table, "action_to", false);
-        luabind::object result;
-        parse_table(table, "animations", result);
-        TransitionData tmp;
-        for (luabind::iterator i(result), e; i != e; ++i)
-        {
-            luabind::object string = *i;
-            if (luabind::type(string) != LUA_TSTRING)
-            {
-                VERIFY(luabind::type(string) != LUA_TNIL);
-                continue;
-            }
+    const auto transitions = source.table("transitions");
+    if (!transitions)
+        return;
 
-            shared_str animation = luabind::object_cast<LPCSTR>(string);
-            VERIFY2(std::find(tmp.begin(), tmp.end(), animation) == tmp.end(),
-                make_string("duplicated_animation found: %s", animation.c_str()));
-            tmp.push_back(animation);
+    for (detail::entry const& table : transitions->tables())
+    {
+        const shared_str from = table.string("action_from");
+        const shared_str to = table.string("action_to");
+        const auto weight = table.number("weight");
+        const auto animations = table.table("animations");
+        TransitionData names = animations ? animations->strings() : TransitionData();
+        if (!from || !to || !weight || names.empty())
+        {
+            Msg("! %s is left out: a transition has two actions, a weight and animations", table.place().c_str());
+            continue;
         }
-        float weight = parse_float(table, "weight");
+
+        const shared_str action_from = transform_vertex(from, true);
+        const shared_str action_to = transform_vertex(to, false);
 
         if (!m_transitions.vertex(action_from))
             m_transitions.add_vertex(CGraphNoData(), action_from);
@@ -157,38 +104,23 @@ void loophole::fill_transitions(luabind::object const& transitions_table)
         if (!m_transitions.vertex(action_to))
             m_transitions.add_vertex(CGraphNoData(), action_to);
 
-        m_transitions.add_edge(action_from, action_to, weight);
-        TransitionGraph::CEdge* edge = m_transitions.edge(action_from, action_to);
-        VERIFY(!tmp.empty());
-        edge->data() = tmp;
+        m_transitions.add_edge(action_from, action_to, *weight);
+        m_transitions.edge(action_from, action_to)->data() = std::move(names);
     }
 }
 
-smart_cover::action::Animations const& loophole::action_animations(
+smart_cover::action::Animations const* loophole::action_animations(
     shared_str const& action_id, shared_str const& animation_id) const
 {
-    using const_iterator = loophole::ActionList::const_iterator;
-    const_iterator found = m_actions.find(action_id);
-    VERIFY2(found != m_actions.end(),
-        make_string("action [%s] not present in loophole [%s]", action_id.c_str(), m_id.c_str()));
-
-    return found->second->animations(m_id, animation_id);
+    const auto found = m_actions.find(action_id);
+    return (found != m_actions.end() ? found->second->animations(animation_id) : nullptr);
 }
 
-loophole::TransitionData const& loophole::transition_animations(
+loophole::TransitionData const* loophole::transition_animations(
     shared_str const& action_from, shared_str const& action_to) const
 {
     TransitionGraph::CEdge const* edge =
         m_transitions.edge(transform_vertex(action_from, true), transform_vertex(action_to, false));
-    VERIFY2(edge, make_string("transition [%s]->[%s] absent", action_from.c_str(), action_to.c_str()));
-    return (edge->data());
-}
-
-void loophole::exit_position(Fvector& position) const
-{
-    ActionList::const_iterator found = m_actions.find("exit");
-
-    if (found != m_actions.end())
-        position = found->second->target_position();
+    return (edge ? &edge->data() : nullptr);
 }
 } // namespace smart_cover

@@ -36,6 +36,8 @@
 #include "attachment_owner.h"
 #include "attachable_item.h"
 #include "inventory_item.h"
+#include "player/Interaction.h"
+#include "seats/Seat.h"
 #include "InventoryOwner.h"
 #include "Inventory.h"
 #include "HudItem.h"
@@ -353,6 +355,12 @@ void CGameObject::OnEvent(const GameEvent& event)
         hit.who = Level().Objects.net_Find(hit.whoID);
         if (!hit.who)
             Msg("! ERROR: hitter object [%d] is NULL on client.", hit.whoID);
+        // The type comes from a script as a number. A hit of no type pushes a thing and is no harm for a living body.
+        if (hit.hit_type > ALife::eHitTypeMax || (hit.hit_type == ALife::eHitTypeMax && cast_entity_alive()))
+        {
+            Msg("! [%s] takes no hit of type %u", cName().c_str(), u32(hit.hit_type));
+            break;
+        }
         TakeHit(hit);
     }
     break;
@@ -1442,3 +1450,27 @@ void CGameObject::set_tip_text(LPCSTR new_text) { m_sTipText = new_text; }
 void CGameObject::set_tip_text_default() { m_sTipText = nullptr; }
 bool CGameObject::nonscript_usable() { return m_bNonscriptUsable; }
 void CGameObject::set_nonscript_usable(bool usable) { m_bNonscriptUsable = usable; }
+
+Interaction CGameObject::interaction(CActor& player)
+{
+    Interaction offer = own_interaction(player);
+    if (m_sTipText)
+        offer.tip = m_sTipText;
+    return offer;
+}
+
+Interaction CGameObject::own_interaction(CActor& /*player*/)
+{
+    static const shared_str get_in = "car_character_use", take = "inventory_item_use";
+    if (Parts::Seats* const seats = part<Parts::Seats>())
+    {
+        Interaction offer{Interaction::Kind::Seat, {}, seats->host().reach()};
+        const Seat* const seat = seats->host().holds_together() ? seats->first_free() : nullptr;
+        if (seat)
+            offer.tip = seat->def().hint.empty() ? get_in : seat->def().hint;
+        return offer;
+    }
+    if (const CInventoryItem* const item = cast_inventory_item(); item && item->CanTake())
+        return {Interaction::Kind::Item, take};
+    return {};
+}

@@ -16,26 +16,31 @@ IC CSightAction::CSightAction()
 IC CSightAction::CSightAction(const ESightType& sight_type, bool torso_look, bool path)
     : m_sight_type(sight_type), m_torso_look(torso_look), m_path(path)
 {
+    aim_at_fire_position();
 }
 
 IC CSightAction::CSightAction(const ESightType& sight_type, const Fvector& vector3d, bool torso_look)
     : m_sight_type(sight_type), m_torso_look(torso_look), m_vector3d(vector3d)
 {
+    aim_at_fire_position();
 }
 
 IC CSightAction::CSightAction(const ESightType& sight_type, const Fvector* vector3d)
     : m_sight_type(sight_type)
 {
-    if (sight_type == SightManager::eSightTypeFirePosition)
-    {
-        m_sight_type = SightManager::eSightTypePosition;
-        m_torso_look = true;
-    }
-    else
-        m_torso_look = false;
+    aim_at_fire_position();
 
     if (vector3d)
         m_vector3d = *vector3d;
+}
+
+IC void CSightAction::aim_at_fire_position()
+{
+    if (m_sight_type != SightManager::eSightTypeFirePosition)
+        return;
+
+    m_sight_type = SightManager::eSightTypePosition;
+    m_torso_look = true;
 }
 
 IC bool CSightAction::operator==(const CSightAction& sight_action) const

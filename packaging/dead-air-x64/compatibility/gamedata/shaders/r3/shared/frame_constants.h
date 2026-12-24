@@ -54,9 +54,6 @@ struct da_frame_constants
 	// common_functions.h
 	float4 da_foliage;
 
-	// da_output.h
-	float4 da_output;
-
 	// da_clouds.h
 	float4 da_cloud_params;
 	float4 da_cloud_params2;

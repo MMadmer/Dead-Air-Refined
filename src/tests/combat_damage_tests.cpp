@@ -288,6 +288,13 @@ TEST(combat_damage, a_suit_and_a_helmet_take_what_they_took)
     });
 }
 
+TEST(combat_damage, a_type_is_read_by_the_name_it_has)
+{
+    for (u32 type = 0; type < eHitTypeMax; ++type)
+        CHECK(g_tfString2HitType(g_cafHitType2String(EHitType(type))) == type, "type %u", type);
+    CHECK(g_tfString2HitType("Fire_Wound") == eHitTypeFireWound);
+}
+
 TEST(combat_damage, flesh_loses_what_it_lost)
 {
     CHECK(combat::hit_kind(eHitTypeWound_2).harm == combat::HitKind::Unknown);

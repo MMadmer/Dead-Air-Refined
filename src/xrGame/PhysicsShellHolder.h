@@ -124,13 +124,19 @@ public:
     virtual void UpdateCL();
     void correct_spawn_pos();
 
+private:
+    // What was last found out of its look (CanBeCarried).
+    mutable shared_str m_judged_look;
+    mutable bool m_look_carried{};
+
 protected:
     virtual bool has_shell_collision_place(const CPhysicsShellHolder* obj) const;
     virtual void on_child_shell_activate(CPhysicsShellHolder* obj);
 
 public:
     virtual bool register_schedule() const;
-    bool ActorCanCapture() const;
+    // The player may drag it: its look is among those that are carried, and nothing of its body is fixed.
+    [[nodiscard]] bool CanBeCarried() const;
 
 public:
     virtual void on_physics_disable();
@@ -157,7 +163,7 @@ private: // IPhysicsShellHolder
     virtual bool IsInventoryItem();
     virtual bool IsActor();
     virtual bool IsCollideWithBullets(); //--#SM+#--
-    virtual void HideAllWeapons(bool v); //(SetWeaponHideState(INV_STATE_BLOCK_ALL,true))
+    virtual void HideAllWeapons(bool hide);
     virtual CPHSoundPlayer* ObjectPhSoundPlayer() { return ph_sound_player(); }
     virtual ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver();
     virtual void BonceDamagerCallback(float& damage_factor);

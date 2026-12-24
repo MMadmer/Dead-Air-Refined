@@ -97,10 +97,13 @@ MotionID animation_selector::select_animation(bool& animation_movement_controlle
             return (m_object->animation().assign_global_animation(animation_movement_controller));
 
         current_operator()->select_animation(m_animation);
-
-        VERIFY(m_object->movement().current_params().cover());
-        if (!m_object->movement().current_params().cover()->can_fire())
-            return (m_skeleton_animated->ID_Cycle(m_animation.c_str()));
+        if (!m_animation.size())
+        {
+            // An action without an animation ends as it begins.
+            m_callback_called = true;
+            animation_movement_controller = false;
+            return (MotionID());
+        }
 
         return (m_skeleton_animated->ID_Cycle(m_animation.c_str()));
     }

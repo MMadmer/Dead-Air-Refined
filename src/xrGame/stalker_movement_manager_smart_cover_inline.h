@@ -21,13 +21,6 @@ IC void stalker_movement_manager_smart_cover::property_storage(CPropertyStorage*
     m_property_storage = storage;
 }
 
-IC stalker_movement_manager_smart_cover::animation_action const&
-stalker_movement_manager_smart_cover::current_transition_animation() const
-{
-    VERIFY(m_current_transition_animation);
-    return (*m_current_transition_animation);
-}
-
 IC void stalker_movement_manager_smart_cover::non_animated_loophole_change(bool const& value)
 {
     m_non_animated_loophole_change = value;

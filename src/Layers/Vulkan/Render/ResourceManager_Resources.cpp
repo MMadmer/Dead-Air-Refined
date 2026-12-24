@@ -114,8 +114,8 @@ void CResourceManager::_DeleteConstantTable(const R_constant_table* C)
     Msg("! ERROR: Failed to find compiled constant-table");
 }
 
-CRT* CResourceManager::_CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num /*=1*/, Flags32 flags /*= {}*/,
-    const TargetPlace& place /*= {}*/)
+CRT* CResourceManager::_CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num /*=1*/,
+    Flags32 flags /*= {}*/, const TargetPlace& place /*= {}*/)
 {
     R_ASSERT(Name && Name[0] && w && h);
 

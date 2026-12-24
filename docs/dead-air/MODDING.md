@@ -2354,7 +2354,7 @@ The level's authored sound zones (`level.snd_env`, the names of `sEnvironment.xr
 Outside them, and in a zone with the room off (`identity`, `open_space`: the rookie village lies in
 one), the room is measured: rays go from the listener from wall to wall of the level's collision, and
 the materials say what each surface swallows. A cellar rings, a carpeted room does not, a yard answers
-from its walls, the open field is dry. A zone with a room of its own or a script's `set_user_env`
+from its walls, the open field is dry. A zone with a room of its own
 still wins. A sound in another room is heard with that room's reverb as well.
 
 A sound behind a wall loses what the wall is made of and how thick it is; the same sound is heard
@@ -3337,13 +3337,13 @@ the 3D PDA could not even come up. So a scene has a ticket:
   yours - for a bounded time: that is how an item used from the open inventory waits for the bag to
   be put away, and a suit's scene for the same.
 
-The hands model itself can change under a scene: an outfit put on swaps it, and so does the 3D
-PDA, whose rig carries its own motions only. The engine lays the scene's cycle on the new hands
+The hands model itself can change under a scene: an outfit put on swaps it. The engine lays the scene's cycle on the new hands
 where it left off when they carry it, and ends the scene when they do not - left standing, the new
 hands stood in their bind pose with the scene item on their grip bone right in front of the camera.
-The PDA, for its part, comes up only once a scene on the hands is over (at most 1.5 s), so the
+The PDA, for its part, comes up only once a scene on the hands is over, so the
 backpack is put away before the device takes the hands; and the backpack, asked for with the PDA
-up, sends the PDA away first and waits for the hands. `qa_hands_state` prints the ticket;
+up, sends the PDA away first and waits for the hands. The PDA is no item: `active_slot()` answers 0
+while it is up, as it does for a scene. `qa_hands_state` prints the ticket;
 `tools\qa\water\scene_owners.lua`, `pda_backpack.lua` and `wear_backpack.lua` are the acceptance
 probes.
 
@@ -3490,7 +3490,8 @@ which wavelengths the ring is made of; the solver does the rest. The front of a 
 window's edge is continued by the analytic layer at `water_ripple_speed`, the group speed of the
 waves that lead a pistol's train.
 
-A wading foot is a travelling pressure footprint, not a source of height. `CStepManager` feeds
+A wading foot is a travelling pressure footprint, not a source of height. The pass over the
+bodies of the world (`src/xrGame/presence.h`: the player, the people and the beasts alike) feeds
 each foot's own velocity through the water (finite-differenced on its bone, smoothed over a tenth
 of a second: the planted foot pushes nothing, the swinging one does) into one wake slot per foot,
 keyed by the source's id so a walker's two feet never fight over a slot, with a strength that is
@@ -4084,15 +4085,15 @@ every rate acted for all of it at its bedtime value, the night's radiation lande
 and a booster - its clock runs in real seconds - expired before its effect was applied, so the
 medicine and the vodka did nothing. Three hours with 7 % radiation on the bar is death either way
 in DA (`radiation_health_v 0.0018`, no natural decay); what the player was missing is being told. `CActorCondition::UpdateCondition`
-now takes any stretch longer than two 5-second game steps in steps (`IntegrateTimeJump`): the
+takes any stretch longer than two 5-second game steps in steps (`vitals::pass_long`): the
 radiation keeps burning and the boosters work for as long as they last, the wounds bleed and close
 as they do, hunger comes, and the belt, the helmet and the suit act inside every step
-(`CActor::ApplyWornEffects`) instead of landing the night's worth a frame later.
+(`vitals::wear`) instead of landing the night's worth a frame later.
 
-The same integration runs ahead of time for a forecast:
+The same steps run ahead of time for a forecast:
 
-- `db.actor:sleep_forecast(game_seconds, satiety_add, psy_add, radiation_add)` runs it on the live
-  state, puts every value back and returns the lowest health on the way - 0 or below is death.
+- `db.actor:sleep_forecast(game_seconds, satiety_add, psy_add, radiation_add)` takes them on a
+  copy of his condition and returns the lowest health on the way - 0 or below is death.
   The three adds are what the script layer itself hands the sleeper at bedtime, which the first
   step of the real jump takes as well: DA's `dream_callback` feeds `hours*0.05` of satiety and
   `hours*0.1` of psy before it moves the clock, and `inventory_radiation.script` lands the whole
@@ -4183,14 +4184,23 @@ bug, and it took a player's exact account to find it: *"took epinephrine, no ani
 pressed 2 for the rifle, and instead of the rifle the epinephrine animation played - and then
 nothing could be drawn."*
 
-**There are two independent gates, and the two symptoms are one each.** A slot is blocked by a
-REFCOUNT (`CInventory::m_blocked_slots`), raised through `hide_weapon()` and lowered through
-`restore_weapon()`; the 3D PDA carries `ignore_slots_blocked`, so when only this one is stuck the
-PDA still opens and nothing else does. The other is `g_da_block_all_except_movement`, the scene
-input gate: it swallows every key at or above `kCAM_1`, which includes the PDA's, so when that
-one is stuck even the PDA is gone. An extra `restore_weapon()` is silently clamped at zero; an
-extra `hide_weapon()` is permanent, and the count lives on the actor, so only a fresh actor clears
-it.
+**There are two independent gates, and the two symptoms are one each.** A slot stays shut for as
+long as anybody asks for it (`hands::Director`, below), and a script asks through `hide_weapon()`
+and lets go through `restore_weapon()`, as often as it asked; the 3D PDA is no item of a slot to
+that rule, so when only this one is stuck the PDA still opens and nothing else does. The other is
+`g_da_block_all_except_movement`, the scene input gate: it swallows every key at or above `kCAM_1`,
+which includes the PDA's, so when that one is stuck even the PDA is gone. An extra
+`restore_weapon()` changes nothing; an extra `hide_weapon()` is permanent, and goes only with the
+actor.
+
+**Whose the hands are.** Whoever needs the player's hands asks for them and gets them by rank:
+what lies in the slots has them while nobody asks, then a script's `hide_weapon`, a load that is
+dragged, a ladder, a seat, a scene that stands (`game.hold_hud_motion`), the PDA, a scene with an
+end, a creature that holds the player, a landing roll, a death. The strongest has the hands, the
+others wait with what is theirs and have it back when the stronger one has gone, in whatever order
+they came and went: nothing is moved out of a slot, so `active_slot()` and the callbacks of the
+inventory speak of what the player did and of what `hide_weapon` lowers, as they always have. A
+scene that has to wait keeps its ticket and its clock.
 
 **The root cause is that this feature is installed twice.** DAR2 ships its own item-use
 animations (`dar2_animations_enhanced`), and this project ported a second, better set. In the
@@ -4236,15 +4246,12 @@ Three more holes on the same path, each able to strand the hands on its own:
 * **A watchdog.** The release no longer depends on the scene reaching its end: once a frame, if
   the module is holding anything and no scene of its own is running, it gives it back. It can only
   release what it took, so a ladder's block and a bloodsucker's are none of its business.
-* **`unblock_all_slots()` was the wrong instrument.** It sets every counter to zero, including
-  other owners' - a ladder, a car, the death effector. The scene now uses `restore_weapon()`,
-  which takes back exactly the one it raised, through the same event queue that raised it.
+* **`unblock_all_slots()` is the wrong instrument.** It takes back the words of every script. What
+  a ladder, a seat or a creature holds shut is none of its business, but another module's scene is
+  cut short by it. A scene uses `restore_weapon()`, which takes back exactly the one it raised.
 
-And two engine bugs found along the way, both independent of the module:
+And an engine bug found along the way, independent of the module:
 
-* **`CActorDeathEffector` blocked every slot in its constructor and never unblocked.** `Stop()`
-  restored the input and the indicators and not the slots. A death that is stopped rather than
-  completed - which is what every revive is - left the player alive and unable to draw anything.
 * **The scene input gate had no reset anywhere.** It is a plain global with the lifetime of the
   PROCESS: nothing in the engine cleared it on load, on a level change or on actor spawn, so a
   scene cut short before its own release left the player able to walk and look and nothing else,
@@ -4252,7 +4259,7 @@ And two engine bugs found along the way, both independent of the module:
   spawn now.
 
 **`qa_hands_state`** prints every gate between a key press and an item in the hands, in the order
-the game consults them: the per-slot block counts, the active/next/previous slot, the hud state
+the game consults them: the active/next/previous slot, who has each hand and who asks for them, the hud state
 and pending flag of the items in them, the input globals, and the 3D PDA's own two flags. When the
 hands stay empty the one thing nobody could see was WHICH gate was holding; now it is one line.
 `tools\qa\water\hands.lua` is the acceptance probe - it claims the hands the way a scene does,

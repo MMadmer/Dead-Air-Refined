@@ -184,6 +184,8 @@ bool SeatOccupant::find_exit(const Seat& seat, const std::span<const Fvector> as
     return search.find(RoomForBody(m_body, search.radius, search.middle * 2.f), feet);
 }
 
+bool SeatOccupant::on_feet() const { return !m_seat || !m_seat->def().placed; }
+
 void SeatOccupant::follow()
 {
     if (!m_seat)

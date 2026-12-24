@@ -198,8 +198,7 @@ void ui_actor_state_wnd::UpdateActorInfo(CInventoryOwner* owner)
     float fwou_value = 0.0f;
 
     const auto& cur_booster_influences = conditions.GetCurBoosterInfluences();
-    CEntityCondition::BOOSTER_MAP::const_iterator it;
-    it = cur_booster_influences.find(eBoostRadiationProtection);
+    auto it = cur_booster_influences.find(eBoostRadiationProtection);
     if (it != cur_booster_influences.end())
         radi_value += it->second.fBoostValue;
 

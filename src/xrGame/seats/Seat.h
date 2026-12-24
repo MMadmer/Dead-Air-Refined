@@ -4,6 +4,7 @@
 #pragma once
 
 #include "parts/object_parts.h"
+#include "player/Interaction.h"
 #include "save_components.h"
 #include "seats/SeatDef.h"
 #include "Include/xrRender/animation_motion.h"
@@ -108,6 +109,8 @@ public:
     virtual void describe_seat(SeatDef& /*seat*/, u16 /*index*/) const {}
     // There is something left to sit on.
     [[nodiscard]] virtual bool holds_together() const;
+    // So far from his eyes the player gets hold of the object from the outside, in metres.
+    [[nodiscard]] virtual float reach() const { return Interaction::arm_reach; }
     // The player's hand on the object, from the outside: whether the way to a seat is open.
     virtual bool opens(const SeatLook& /*look*/) { return true; }
     // The same from the inside; the point he gets out at, if the object has one for him.

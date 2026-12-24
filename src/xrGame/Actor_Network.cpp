@@ -173,7 +173,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
     if (!inherited::net_Spawn(DC))
         return false;
 
-    ConsumeAdrenalineSaveState(DC->ID);
+    m_adrenaline.take_from_save(*this, DC->ID);
 
     CSE_ALifeTraderAbstract* pTA = smart_cast<CSE_ALifeTraderAbstract*>(e);
     set_money(pTA->m_dwMoney, false);
@@ -273,6 +273,10 @@ void CActor::net_Destroy()
 #pragma todo("Dima to MadMax : do not comment inventory owner net_Destroy!!!")
     CInventoryOwner::net_Destroy();
     cam_UnsetLadder();
+    m_pda.Forget();
+    // The words of the scripts go with him, like what he held himself.
+    if (hands::Director* const director = player_hands())
+        director->yield_all(hands::Owner::Script);
     character_physics_support()->movement()->DestroyCharacter();
     if (m_pPhysicsShell)
     {
@@ -477,15 +481,6 @@ void CActor::OnRender_Network()
     //-----------------------------------------------------------------------------------------------------
     if (g_Alive())
     {
-        if (dbg_net_Draw_Flags.test(dbg_draw_autopickupbox))
-        {
-            Fvector bc;
-            bc.add(Position(), m_AutoPickUp_AABB_Offset);
-            Fvector bd = m_AutoPickUp_AABB;
-
-            Level().debug_renderer().draw_aabb(bc, bd.x, bd.y, bd.z, color_rgba(0, 255, 0, 255));
-        };
-
         IKinematics* V = smart_cast<IKinematics*>(Visual());
         if (dbg_net_Draw_Flags.test(dbg_draw_actor_alive) && V)
         {

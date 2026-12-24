@@ -26,6 +26,8 @@ public:
 private:
     object_type* m_object;
     movement_manager_type* m_movement_manager;
+    // The group had no task at its last update.
+    bool m_idle{};
 
 public:
     CALifeOnlineOfflineGroupBrain(object_type* object);

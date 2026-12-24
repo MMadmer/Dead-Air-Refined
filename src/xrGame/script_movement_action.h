@@ -106,17 +106,17 @@ public:
         float dist_to_end, MonsterSpace::EScriptMonsterSpeedParam speed_param);
     IC CScriptMovementAction(MonsterSpace::EScriptMonsterMoveAction tAct, CScriptGameObject* tpObjectToGo,
         float dist_to_end, MonsterSpace::EScriptMonsterSpeedParam speed_param);
-    IC void SetBodyState(const MonsterSpace::EBodyState tBodyState);
-    IC void SetMovementType(const MonsterSpace::EMovementType tMovementType);
-    IC void SetPathType(const DetailPathManager::EDetailPathType tPathType);
+    void SetBodyState(const MonsterSpace::EBodyState tBodyState);
+    void SetMovementType(const MonsterSpace::EMovementType tMovementType);
+    void SetPathType(const DetailPathManager::EDetailPathType tPathType);
     void SetObjectToGo(CScriptGameObject* tpObjectToGo);
     // It was sent to an object that is gone.
     [[nodiscard]] bool nowhere_to_go() const { return m_tGoalType == eGoalTypeObject && m_tpObjectToGo.lost(); }
     IC void SetPatrolPath(const CPatrolPath* path, const shared_str& path_name);
     IC void SetPosition(const Fvector& tPosition);
     IC void SetSpeed(float fSpeed);
-    IC void SetPatrolStart(EPatrolStartType tPatrolPathStart);
-    IC void SetPatrolStop(EPatrolRouteType tPatrolPathStop);
+    void SetPatrolStart(EPatrolStartType tPatrolPathStart);
+    void SetPatrolStop(EPatrolRouteType tPatrolPathStop);
     IC void SetPatrolRandom(bool bRandom);
     IC void SetInputKeys(const EInputKeys tInputKeys);
     IC void initialize();

@@ -18,6 +18,7 @@
 #include "movers.h"
 #include "mt_config.h"
 #include "player_hud.h"
+#include "presence.h"
 #include "space_restriction_manager.h"
 #include "surface_fx.h"
 
@@ -138,6 +139,8 @@ constexpr System game_systems[]{
     {"debris", Phase::PostPhysics, &debris::update, Data::Clock | Data::Objects | Data::Bodies, Data::Poses | Data::Picture},
     {"surface contacts", Phase::Camera, &surface_fx::play, Data::Clock | Data::Objects | Data::Bodies,
         Data::Minds | Data::Sounds | Data::Picture, "player"},
+    {"bodies in the world", Phase::Camera, &presence::answer, Data::Clock | Data::Objects | Data::Poses | Data::View,
+        Data::Weather | Data::Bodies | Data::Sounds | Data::Picture, "player"},
 
     {"level", Phase::Interface, &run_level, Data::Clock | Data::Devices,
         rules | Data::Bodies | Data::View | Data::Weather | Data::Tracers | Data::Picture},

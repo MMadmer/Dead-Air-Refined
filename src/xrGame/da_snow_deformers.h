@@ -6,27 +6,27 @@
 // da_snow_stamp_add() collects them for the renderer's trail maps and the grass push map.
 #pragma once
 
-class CEntityAlive;
+struct Presence;
+class CPhysicsShellHolder;
 
-// Per frame for a living or dead creature (called from its update).
-void da_snow_deform_entity(CEntityAlive& entity);
+// A living body in the world, once a frame (presence.h): its feet and its belly.
+void da_snow_deform_body(const Presence& body, CPhysicsShellHolder& object);
 // An explosion at `pos` with blast radius `radius`.
 void da_snow_deform_crater(const Fvector& pos, float radius);
 // A bullet (a pellet) striking the static world at `point`, flying along `dir`; `wallmark` its mark's size (m);
 // false when it left no mark (not under the snow, out of the window, the frame's list full).
 bool da_snow_deform_bullet(const Fvector& point, const Fvector& dir, float wallmark);
 
-class CPhysicsShellHolder;
 // A physics object that just came to rest - a corpse, loot, an artefact, a prop: its footprint once.
 void da_snow_deform_settled(CPhysicsShellHolder& object);
-// Once per frame from the view entity's update: the physics in motion ploughs (a barrel rolling, a crate pushed,
-// a body dragged or kicked), the campfires melt the snow round them, objects lying at rest that enter the stamp
-// window (or were there when the snow came) get their footprint, and the memory of the creatures is pruned.
+// Once a frame, after the bodies: the physics in motion ploughs (a barrel rolling, a crate pushed,
+// a body dragged or kicked), the campfires melt the snow round them, and objects lying at rest that enter the stamp
+// window (or were there when the snow came) get their footprint.
 void da_snow_deform_frame();
 // QA (qa_snow_probe): what the snow's gates see at a point - the tops round it, its cover, the depths.
 void da_snow_probe(const Fvector& p);
 // What the level's dress presses into the snow alone - its fires, its trodden patches -, for a level nobody walks: a
 // level drawn under the main menu.
 void da_snow_deform_dress();
-// A new level (the bake): every remembered creature and object is forgotten.
+// A new level (the bake): every remembered object is forgotten.
 void da_snow_deform_reset();

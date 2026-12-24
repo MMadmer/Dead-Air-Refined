@@ -29,8 +29,10 @@ public:
         SoundPart part;
     };
 
-    // Null when there is no such section.
+    // Null when there is no such section. The table is read when the first is asked for, and kept with all that were.
     [[nodiscard]] static std::shared_ptr<const CSoundLayers> get(pcstr name);
+    // With the level; whoever has layers keeps his.
+    static void forget();
 
     [[nodiscard]] Own own(const Place& place) const;
     // `length` is of the sound's own recording. `echoed` is when it was last answered: a burst is one sound to the

@@ -90,6 +90,7 @@ private:
     bool CheckCompatibilityInt(CHudItem* itm, u16* slot_to_activate);
     void TurnDetectorInternal(bool b);
     void UpdateVisibility();
+    void LeaveHand(bool at_once);
 
     void SwitchLampOn();
     Fmatrix LampPlace();

@@ -60,11 +60,11 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
 {
     string_path cTexture;
 
-    pcstr _lang = StringTable().GetCurrentFontPrefix().c_str();
+    const shared_str _lang = StringTable().GetCurrentFontPrefix();
     bool is_di = strstr(cTextureName, "ui_font_hud_01") || strstr(cTextureName, "ui_font_hud_02") ||
         strstr(cTextureName, "ui_font_console_02");
     if (_lang && !is_di)
-        strconcat(cTexture, cTextureName, _lang);
+        strconcat(cTexture, cTextureName, _lang.c_str());
     else
         xr_strcpy(cTexture, sizeof(cTexture), cTextureName);
 

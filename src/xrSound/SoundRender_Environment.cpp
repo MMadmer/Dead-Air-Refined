@@ -51,13 +51,6 @@ void CSoundRender_Environment::set_default()
     AirAbsorptionHF = AIR_ABSORPTION_HF.normal;
 }
 
-void CSoundRender_Environment::set_identity()
-{
-    set_default();
-    Room = ROOM.min;
-    clamp();
-}
-
 void CSoundRender_Environment::lerp(CSoundRender_Environment& A, CSoundRender_Environment& B, float f)
 {
     float fi = 1.f - f;
