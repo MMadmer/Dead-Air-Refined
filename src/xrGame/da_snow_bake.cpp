@@ -23,11 +23,13 @@
 #include "xrEngine/da_snow_field.h"
 #include "xrEngine/Environment.h"
 #include "xrAssets/Cooked.h"
+#include "xrAssets/Lane.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 
+#include <memory>
 #include <optional>
 #include <span>
 
@@ -1651,12 +1653,29 @@ bool take_cooked_snow(const Assets::Recipe& recipe, SSnowField& field, SBakeFigu
     return true;
 }
 
-void keep_cooked_snow(const Assets::Recipe& recipe, const SSnowField& field, const SBakeFigures& figures)
+// The field of the level is written into the store beside the game, unless the level ends before.
+class KeepSnow final : public Assets::Work
 {
-    xr_vector<Platform::Bytes> parts{Platform::bytes_of(&figures, sizeof(figures))};
-    cooked_snow(field, [&](const auto& values) { parts.push_back(Platform::bytes_of(values)); });
-    Assets::cooked().keep(recipe, parts);
-}
+public:
+    KeepSnow(const Assets::Recipe& recipe, const SBakeFigures& figures)
+        : m_recipe(recipe), m_figures(figures), m_stamp(da_snow_field_stamp())
+    {
+    }
+    void load() override
+    {
+        if (!da_snow_field_read_begin(m_stamp))
+            return;
+        xr_vector<Platform::Bytes> parts{Platform::bytes_of(&m_figures, sizeof(m_figures))};
+        cooked_snow(*da_snow_field(), [&](const auto& values) { parts.push_back(Platform::bytes_of(values)); });
+        Assets::cooked().keep(m_recipe, parts);
+        da_snow_field_read_end();
+    }
+
+private:
+    Assets::Recipe m_recipe;
+    SBakeFigures m_figures;
+    u32 m_stamp;
+};
 
 void report_snow(pcstr level, const SSnowField& field, const SBakeFigures& figures, float ms, bool cooked)
 {
@@ -1729,8 +1748,6 @@ void da_snow_bake_level()
             no_snow();
             return;
         }
-        if (recipe)
-            keep_cooked_snow(*recipe, field, figures);
     }
     field.dim_x = u32(source.g.nx);
     field.dim_z = u32(source.g.nz);
@@ -1739,4 +1756,6 @@ void da_snow_bake_level()
     field.walk = std::move(source.walk);
     report_snow(world->name().c_str(), field, figures, timer.GetElapsed_sec() * 1000.f, cooked);
     da_snow_field_set(std::move(field));
+    if (recipe && !cooked && da_snow_field())
+        Assets::lane().add(std::make_unique<KeepSnow>(*recipe, figures), {.priority = Assets::Priority::Derived, .of_level = true});
 }

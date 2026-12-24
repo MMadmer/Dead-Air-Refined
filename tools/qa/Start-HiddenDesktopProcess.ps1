@@ -1,3 +1,4 @@
+# Starts a program on a hidden desktop, waits for its end and gives its exit code; past the time limit the program is ended.
 param(
     [Parameter(Mandatory)]
     [string]$FilePath,

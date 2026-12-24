@@ -162,6 +162,7 @@ struct Member
     uint32_t elements = 0; // array size, 0 for a single value
     uint32_t members = 0;  // members of a structure
     int32_t parent = -1;   // index of the enclosing structure in the list
+    bool read = true;      // the module's code reads it, once MarkReadMembers looked
 };
 
 struct ConstantBuffer
@@ -291,6 +292,10 @@ struct Reflection
 // Reads a SPIR-V module. False with `error` for a module that is not SPIR-V, is malformed, has no entry point or
 // declares a resource the binding model has no place for.
 bool Reflect(const uint32_t* words, size_t count, Reflection& out, std::string& error);
+// Finds which top-level members of its constant buffers the code of a module reads (Member::read). A shader declares the
+// constants of every header it includes and reads a few of them; the declarations alone do not tell which. The container
+// does not store the answer: it follows from the module.
+void MarkReadMembers(const uint32_t* words, size_t count, Reflection& reflection);
 // The ability a SPIR-V capability asks of the device: 0 for one every Vulkan 1.3 device has, AbilityUnknown for one
 // this list does not name.
 uint64_t AbilityOf(uint32_t capability);
@@ -355,7 +360,7 @@ bool Compile(const CompileRequest& request, CompileResult& result);
 
 // ---- the container ------------------------------------------------------------------------------
 
-// Container v2 (docs/dead-air/vulkan-native/SHADERS.md section 4): a header, the entry point, the reflection
+// Container v2 (docs/dead-air/vulkan-native/SHADERS.md section 5): a header, the entry point, the reflection
 // block and the SPIR-V. Little endian, every section aligned to 4 bytes.
 constexpr uint32_t kContainerMagic = 0x32565A47; // "GZV2"
 constexpr uint32_t kContainerVersion = 2;

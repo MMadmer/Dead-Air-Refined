@@ -186,7 +186,7 @@ void CHudTuner::on_tool_frame()
 #ifdef DEBUG
                 firedeps fd;
                 current_hud_item->setup_firedeps(fd);
-                collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+                const collide::rq_result RQ = HUD().GetCurrentRayQuery();
 
                 CDebugRenderer& render = Level().debug_renderer();
 

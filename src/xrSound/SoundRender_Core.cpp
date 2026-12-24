@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "SoundEvent.h"
 #include "SoundRender_Core.h"
 #include "SoundRender_Emitter.h"
 #include "SoundRender_Scene.h"
@@ -37,6 +38,8 @@ constexpr double ZONE_PERIOD = .2; // seconds between two looks at the zone the 
 constexpr size_t LOOKS = 40, LOOKS_KEPT = 16, THOROUGH = 24;
 constexpr size_t LOOKS_OF_A_TASK = 4;
 
+constexpr float BUS_SILENT = -70.f; // LUFS: a quieter bus is not worth a line
+
 // The name of a sound without its extension.
 void cut_extension(string_path& to, pcstr name)
 {
@@ -46,7 +49,7 @@ void cut_extension(string_path& to, pcstr name)
 }
 } // namespace
 
-CSoundRender_Core::CSoundRender_Core(CSoundManager& parent) : Parent(parent) {}
+CSoundRender_Core::CSoundRender_Core(CSoundManager& parent) : Parent(parent), m_mixer(parent.Mix()) {}
 
 CSoundRender_Core::~CSoundRender_Core()
 {
@@ -123,6 +126,32 @@ void CSoundRender_Core::_restart()
     env_apply();
 }
 
+Fvector CSoundRender_Core::on_listener(const SoundPlace& place) const
+{
+    const Listener& l = m_listener;
+    Fvector ahead = l.ahead, up = l.up;
+    if (!place.with_view)
+    {
+        // Where the body looks, however high or low the eyes do.
+        ahead = { l.ahead.x - l.ahead.y * l.up.x, 0.f, l.ahead.z - l.ahead.y * l.up.z };
+        ahead.normalize_safe();
+        up = { 0.f, 1.f, 0.f };
+    }
+    Fvector right;
+    right.crossproduct(up, ahead);
+    return Fvector(l.position).mad(right, place.at.x).mad(up, place.at.y).mad(ahead, place.at.z);
+}
+
+u8 CSoundRender_Core::bus(pcstr name) const
+{
+    if (!name || !*name)
+        return SoundMixTable::NONE;
+    const u8 bus = mix().find(name);
+    if (bus == SoundMixTable::NONE)
+        Msg("! SOUND: there is no bus '%s'", name);
+    return bus;
+}
+
 CSound* CSoundRender_Core::create(pcstr fName, esound_type sound_type, u32 game_type)
 {
     CSoundRender_Source* source = bPresent ? i_create_source(fName) : nullptr;
@@ -168,29 +197,45 @@ CSoundRender_Source* CSoundRender_Core::i_create_source(pcstr name)
     string_path id;
     cut_extension(id, name);
     xr_strlwr(id);
+
+    std::unique_lock lock(m_sources_lock);
+    for (auto known = m_sources.find(id); known != m_sources.end(); known = m_sources.find(id))
     {
-        ScopeLock lock(&m_sources_lock);
-        const auto it = m_sources.find(id);
-        if (it != m_sources.end())
-            return it->second.get();
+        if (known->second)
+            return known->second.get();
+        m_source_read.wait(lock);
     }
+    m_sources.try_emplace(id);
+    lock.unlock();
 
     auto source = xr_make_unique<CSoundRender_Source>();
-    if (!source->load(id, m_catalog))
-        return nullptr;
-    ScopeLock lock(&m_sources_lock);
-    return m_sources.try_emplace(id, std::move(source)).first->second.get();
+    CSoundRender_Source* const read = source->load(id, m_catalog) ? source.get() : nullptr;
+
+    lock.lock();
+    const auto place = m_sources.find(id);
+    if (read)
+        place->second = std::move(source);
+    else
+        m_sources.erase(place);
+    lock.unlock();
+    m_source_read.notify_all();
+    return read;
 }
 
 void CSoundRender_Core::listen(const Fvector& P, const Fvector& D, const Fvector& N)
 {
     if (!bPresent)
         return;
-    ScopeLock lock(&m_update_lock);
-    if (!m_listener.position.similar(P))
-        m_zone_stale = true;
-    m_listener = { P, D, N };
-    follow_choice();
+    float passed;
+    {
+        ScopeLock lock(&m_update_lock);
+        if (!m_listener.position.similar(P))
+            m_zone_stale = true;
+        m_listener = { P, D, N };
+        follow_choice();
+        passed = float(std::max(m_now - std::exchange(m_events_at, m_now), 0.));
+    }
+    SoundEvent::step(passed);
 }
 
 void CSoundRender_Core::update()
@@ -210,6 +255,7 @@ void CSoundRender_Core::update(double real_dt)
     ScopeLock lock(&m_update_lock);
     m_update_timer.Begin();
     m_now += real_dt;
+    m_volumes = mix().volumes();
     m_catalog.update(m_now);
 
     // the streamer mode has changed: what may no longer play stops before this update
@@ -246,8 +292,7 @@ void CSoundRender_Core::update(double real_dt)
             emitter->hear();
             if (!emitter->isPlaying())
             {
-                take_voice(*emitter, emitter->lag(m_air));
-                xr_delete(emitter);
+                part_with(emitter);
                 return true;
             }
             if (emitter->wants_voice())
@@ -303,20 +348,51 @@ void CSoundRender_Core::select_voices()
                 m_free_places.pop_back();
                 m_voices[emitter.place] = &emitter;
             }
-            emitter.begin_voice(++m_last_voice, now);
+            emitter.begin_voice(++m_last_voice, now, take_over(emitter));
         }
         emitter.tell_voice(m_rooms, m_air);
     }
 }
 
-void CSoundRender_Core::take_voice(CSoundRender_Emitter& emitter, float lag)
+void CSoundRender_Core::take_voice(CSoundRender_Emitter& emitter)
 {
     if (!emitter.has_voice())
         return;
-    if (emitter.ended() || lag > 0.f)
-        m_parting.push_back({ .id = emitter.voice.id, .ended = emitter.ended(), .lag = lag });
     m_voices[emitter.place] = nullptr;
     m_free_places.push_back(std::exchange(emitter.place, CSoundRender_Emitter::NO_PLACE));
+}
+
+// The sound is over. What has come to its end is heard to it; what was stopped is heard until the listener learns of it
+// and goes out as its bus says.
+void CSoundRender_Core::part_with(CSoundRender_Emitter* emitter)
+{
+    xr_unique_ptr<CSoundRender_Emitter> over(emitter);
+    if (!over->has_voice())
+        return;
+    const bool ended = over->ended();
+    m_parting.push_back({ .id = over->voice.id,
+        .ended = ended,
+        .lag = over->lag(m_air),
+        .fade = mix().buses()[over->bus()].fade_out });
+    take_voice(*over);
+    if (!ended && mix().buses()[over->bus()].crossfade > 0.f)
+        m_stopped.push_back({ std::move(over), m_parting.size() - 1 });
+}
+
+// Seconds a sound comes in over: when it takes over from one of the same owner that has just been stopped, that one goes
+// out over them.
+float CSoundRender_Core::take_over(const CSoundRender_Emitter& emitter)
+{
+    if (emitter.was_heard())
+        return 0.f;
+    const auto last = std::ranges::find_if(
+        m_stopped, [&emitter](const Stopped& stopped) { return emitter.goes_on_from(*stopped.emitter); });
+    if (last == m_stopped.end())
+        return 0.f;
+    const float seconds = mix().buses()[emitter.bus()].crossfade;
+    m_parting[last->parting].fade = seconds;
+    m_stopped.erase(last);
+    return seconds;
 }
 
 void CSoundRender_Core::publish()
@@ -328,7 +404,8 @@ void CSoundRender_Core::publish()
     frame.ahead = m_listener.ahead;
     frame.up = m_listener.up;
     frame.volume = m_world_volume;
-    frame.music_volume = std::clamp(psSoundVMusic, 0.f, 1.f);
+    frame.volumes = mix().volumes();
+    frame.range = SoundRanges(std::min(psSoundRange, u32(SoundRanges::Night)));
     frame.music_held = m_pauses > m_music_pauses;
     frame.effects = psSoundFlags.test(ss_EFX);
     for (u32 slot = 0; slot < SoundRooms::HEARD; ++slot)
@@ -344,6 +421,7 @@ void CSoundRender_Core::publish()
     }
     frame.parting.clear();
     frame.parting.swap(m_parting);
+    m_stopped.clear();
     m_mixer.publish();
 }
 
@@ -493,7 +571,7 @@ void CSoundRender_Core::statistic(CSound_stats* dest, CSound_stats_ext* ext)
             item._3D = !emitter->b2D;
             item._rendered = emitter->has_voice();
             item.params = emitter->p_source;
-            item.volume = emitter->smooth_volume;
+            item.volume = emitter->heard_volume();
             if (emitter->owner_data)
             {
                 item.name = emitter->source()->file_name();
@@ -520,5 +598,9 @@ void CSoundRender_Core::DumpStatistics(IGameFont& font, IPerformanceAlert* alert
     font.OutNext("Decoded:      %d, %d MB", mixer.cache.sounds, int(mixer.cache.bytes >> 20));
     font.OutNext("    HIT/MISS: %d/%d", mixer.cache.hits, mixer.cache.misses);
     font.OutNext("MIXER:        %2.2fms, up to %2.2fms", mixer.busy, mixer.longest);
+    font.OutNext("HELD BACK:    %2.1f dB", mixer.mix.held_back);
+    for (size_t i = 0; i < mix().buses().size(); ++i)
+        if (const SoundMix::Meters::Bus& bus = mixer.mix.buses[i]; bus.loudness > BUS_SILENT)
+            font.OutNext("%12s: %3.1f LUFS, %2.1f dB", mix().buses()[i].name.c_str(), bus.loudness, bus.ducked);
     m_update_timer.FrameStart();
 }

@@ -113,7 +113,7 @@ public:
 
 class CPHScriptGameObjectCondition : public CPHScriptObjectConditionN
 {
-    IGameObject* m_obj;
+    u16 m_object_id;
     bool b_obsolete;
 
 public:
@@ -121,7 +121,7 @@ public:
         const luabind::object& object, const luabind::functor<bool>& functor, IGameObject* gobj)
         : CPHScriptObjectConditionN(object, functor)
     {
-        m_obj = gobj;
+        m_object_id = gobj->ID();
         b_obsolete = false;
     }
     bool is_true() override
@@ -129,23 +129,23 @@ public:
         b_obsolete = CPHScriptObjectConditionN::is_true();
         return b_obsolete;
     }
-    virtual bool compare(const IGameObject* v) const { return m_obj->ID() == v->ID(); }
+    virtual bool compare(const u16 object_id) const { return m_object_id == object_id; }
     bool compare(const CPHReqComparerV* v) const override { return v->compare(this); }
     bool obsolete() const override { return b_obsolete; }
 };
 
 class CPHScriptGameObjectAction : public CPHScriptObjectActionN
 {
-    IGameObject* m_obj;
+    u16 m_object_id;
 
 public:
     CPHScriptGameObjectAction(const luabind::object& object, const luabind::functor<void>& functor, IGameObject* gobj)
         : CPHScriptObjectActionN(object, functor)
     {
-        m_obj = gobj;
+        m_object_id = gobj->ID();
     }
     bool compare(const CPHReqComparerV* v) const override { return v->compare(this); }
-    virtual bool compare(const IGameObject* v) const { return m_obj->ID() == v->ID(); }
+    virtual bool compare(const u16 object_id) const { return m_object_id == object_id; }
 };
 
 class CPHSriptReqObjComparer : public CPHReqComparerV
@@ -167,10 +167,10 @@ public:
 
 class CPHSriptReqGObjComparer : public CPHReqComparerV
 {
-    IGameObject* m_object;
+    u16 m_object_id;
 
 public:
-    CPHSriptReqGObjComparer(IGameObject* object) { m_object = object; }
-    bool compare(const CPHScriptGameObjectAction* v) const override { return v->compare(m_object); }
-    bool compare(const CPHScriptGameObjectCondition* v) const override { return v->compare(m_object); }
+    CPHSriptReqGObjComparer(IGameObject* object) { m_object_id = object->ID(); }
+    bool compare(const CPHScriptGameObjectAction* v) const override { return v->compare(m_object_id); }
+    bool compare(const CPHScriptGameObjectCondition* v) const override { return v->compare(m_object_id); }
 };

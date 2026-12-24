@@ -623,6 +623,8 @@ void update()
     // background and smears the display, so da_taa.ps passes this box through untouched.
     g_pda_taa_bbox.set(1.f, 1.f, 0.f, 0.f);
     if (presenter && g_player_hud)
+    {
+        g_player_hud->pose();
         if (attachable_hud_item* hi = g_player_hud->attached_item(0))
             if (hi->m_model)
                 if (IRenderVisual* v = hi->m_model->dcast_RenderVisual())
@@ -661,5 +663,6 @@ void update()
                             clampr(mx.x + m, 0.f, 1.f), clampr(mx.y + m, 0.f, 1.f));
                     }
                 }
+    }
 }
 } // namespace da_pda3d

@@ -30,6 +30,9 @@ window_mode          = list,  vid_window_mode
 fps_limit            = list,  vid_fps_limit
 vsync                = list,  rs_vsync
 low_latency          = list,  r__low_latency
+hdr                  = list,  r__hdr_output
+hdr_paper_white      = track, r__hdr_paper_white, %.0f
+hdr_peak             = track, r__hdr_peak, %.0f
 preset               = list,  _preset
 grass_distance       = list,  r__grass_distance
 aa                   = list,  r__aa
@@ -67,7 +70,7 @@ vibrance             = track, r2_vibrance_val, %.2f
 order = screen, quality, aa, rtx, image, effects, color
 
 [group_screen]
-rows = resolution, window_mode, fps_limit, vsync, low_latency
+rows = resolution, window_mode, fps_limit, vsync, low_latency, hdr, hdr_paper_white, hdr_peak
 
 [group_quality]
 rows = preset, grass_distance
@@ -90,6 +93,9 @@ rows = color_r, color_g, color_b, vibrance
 
 [captions]
 low_latency       = ui_mm_da_low_latency
+hdr               = ui_mm_da_hdr
+hdr_paper_white   = ui_mm_da_hdr_paper_white
+hdr_peak          = ui_mm_da_hdr_peak
 preset            = ui_mm_quality_presets
 grass_distance    = ui_mm_da_grass_distance
 aa                = ui_mm_da_aa

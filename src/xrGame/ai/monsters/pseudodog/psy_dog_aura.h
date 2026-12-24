@@ -3,6 +3,7 @@
 // Effector controlling class
 ////////////////////////////////////////////////////////////////////////
 #include "pp_effector_custom.h"
+#include "xrEngine/ObjectRef.h"
 
 class CPPEffectorPsyDogAura : public CPPEffectorCustom
 {
@@ -30,7 +31,7 @@ class CActor;
 class CPsyDogAura : public CPPEffectorCustomController<CPPEffectorPsyDogAura>
 {
     CPsyDog* m_object;
-    CActor* m_actor;
+    ObjectRef<CActor> m_actor;
 
     u32 m_time_actor_saw_phantom;
     u32 m_time_phantom_saw_actor;

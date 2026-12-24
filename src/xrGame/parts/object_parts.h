@@ -36,7 +36,7 @@ public:
 
     // The section is read: before the object is on a level and before its class has read keys of its own.
     virtual void load(pcstr /*section*/) {}
-    // The object is on the level, whole: its state, its body and its script are there.
+    // The object is on the level, whole: its state, its body and its script are there, and so is who holds it.
     virtual void spawned() {}
     // The object leaves the level.
     virtual void leaving() {}

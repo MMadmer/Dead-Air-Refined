@@ -60,6 +60,7 @@ class Sound;
 }
 class IRenderable;
 class IRender_Light;
+class CPHObject;
 
 // The STYPE_ bits a thing is found by. The index of a registered thing hears of every change at once.
 class SpatialType : private Noncopyable
@@ -151,6 +152,7 @@ public:
     virtual Feel::Sound* dcast_FeelSound() = 0;
     virtual IRenderable* dcast_Renderable() = 0;
     virtual IRender_Light* dcast_Light() = 0;
+    virtual CPHObject* dcast_PHObject() = 0;
 };
 
 inline ISpatial::~ISpatial() = default;
@@ -171,6 +173,7 @@ public:
     Feel::Sound* dcast_FeelSound() override { return nullptr; }
     IRenderable* dcast_Renderable() override { return nullptr; }
     IRender_Light* dcast_Light() override { return nullptr; }
+    CPHObject* dcast_PHObject() override { return nullptr; }
     explicit SpatialBase(SpatialIndex& space) : spatial(space) {}
     ~SpatialBase() override;
 

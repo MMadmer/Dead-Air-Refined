@@ -103,7 +103,7 @@ The parts of the layer that are already native and proven:
   submission that used them last.
 - A state-keyed pipeline cache with a persisted `VkPipelineCache`, a recorded pipeline list
   replayed at load by jobs of the background, fast-linked pipelines replaced by optimised ones.
-- Dynamic and renamed buffers out of per-context heaps, uploads through a staging ring.
+- Dynamic buffers out of per-context heaps, constants out of the frame's memory, uploads through a staging ring.
 
 ### 5.2 Step A: the interface under its own names (done)
 
@@ -307,8 +307,8 @@ FidelityFX and XeSS stay: each is used through its Vulkan interface.
 
 ## 10. Gates
 
-Gate 1 is run by `tools/check/layers.py` with every test run, gates 2 and 3 by `tools/vulkan_native/gates.py`; a wave is done
-when its gates pass.
+Gate 1 is the check `layers` of `tools/check.py`, gates 2 and 3 `no_directx`, gate 4 `no_directx_running`; a wave is done when
+its gates pass.
 
 1. **Names.** No DirectX identifier in the code of `src`, comments apart: `ID3D*`, `IDXGI*`, `D3D11_*`, `D3D10_*`,
    `D3D12_*`, `D3D_*`, `DXGI_*`, `D3DX*`, `D3DFMT_*`, `D3DDECL*`, `DirectX*`, `NvAPI_*`, `IWIC*`, `ComPtr`, `__uuidof`,

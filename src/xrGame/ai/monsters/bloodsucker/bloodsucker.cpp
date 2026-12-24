@@ -579,10 +579,11 @@ void CAI_Bloodsucker::predator_start()
     if (m_predator)
         return;
 
+    const auto moments = control().animation().moments();
     cNameVisual_set(m_visual_predator);
     CDamageManager::reload(cNameSect().c_str(), "damage", pSettings);
 
-    control().animation().restart();
+    control().animation().restart(moments);
 
     CParticlesPlayer::StartParticles(invisible_particle_name, Fvector().set(0.0f, 0.1f, 0.0f), ID());
     sound().play(CAI_Bloodsucker::eChangeVisibility);
@@ -607,12 +608,13 @@ void CAI_Bloodsucker::predator_stop()
         return;
     }
 
+    const auto moments = control().animation().moments();
     cNameVisual_set(m_visual_default.c_str());
     character_physics_support()->in_ChangeVisual();
 
     CDamageManager::reload(cNameSect().c_str(), "damage", pSettings);
 
-    control().animation().restart();
+    control().animation().restart(moments);
 
     CParticlesPlayer::StartParticles(invisible_particle_name, Fvector().set(0.0f, 0.1f, 0.0f), ID());
     sound().play(CAI_Bloodsucker::eChangeVisibility);

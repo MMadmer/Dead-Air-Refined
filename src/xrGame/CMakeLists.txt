@@ -140,7 +140,6 @@ target_sources(xrGame PRIVATE
     ai_obstacle_inline.h
     AI_PhraseDialogManager.cpp
     AI_PhraseDialogManager.h
-    ai_sounds.cpp
     ai_space.cpp
     ai_space.h
     ai_space_inline.h
@@ -342,7 +341,6 @@ target_sources(xrGame PRIVATE
     danger_cover_location.cpp
     danger_cover_location.h
     danger_cover_location_inline.h
-    danger_explosive.cpp
     danger_explosive.h
     danger_explosive_inline.h
     danger_location.cpp
@@ -495,6 +493,8 @@ target_sources(xrGame PRIVATE
     debris_body.h
     surface_fx.cpp
     surface_fx.h
+    surface_route.cpp
+    surface_route.h
     surface_trace.cpp
     surface_trace.h
     walkers.cpp
@@ -590,6 +590,10 @@ target_sources(xrGame PRIVATE
     Level.cpp
     level_debug.cpp
     level_debug.h
+    level_faces.cpp
+    level_faces.h
+    level_surfaces.cpp
+    level_surfaces.h
     LevelGraphDebugRender.cpp
     LevelGraphDebugRender.hpp
     Level.h
@@ -731,7 +735,6 @@ target_sources(xrGame PRIVATE
     patrol_path_manager_inline.h
     PDA.cpp
     PDA.h
-    PdaMsg.h
     pda_space.h
     PHCollisionDamageReceiver.cpp
     PHCollisionDamageReceiver.h
@@ -968,6 +971,8 @@ target_sources(xrGame PRIVATE
     xms_menu_world.h
     xms_screens.cpp
     xms_screens.h
+    xms_sound_event.cpp
+    xms_sound_event.h
     xms_world.cpp
     xms_world.h
     setup_manager.h
@@ -982,6 +987,10 @@ target_sources(xrGame PRIVATE
     da_aim_assist.h
     da_gamepad_feedback.cpp
     da_gamepad_feedback.h
+    da_hud_hands.cpp
+    da_hud_hands.h
+    da_hud_lag.cpp
+    da_hud_lag.h
     da_hud_obstacle.cpp
     da_hud_obstacle.h
     da_opt_bench.cpp
@@ -1431,6 +1440,7 @@ target_sources(xrGame PRIVATE
     ai/monsters/anomaly_detector.h
     ai/monsters/anti_aim_ability.cpp
     ai/monsters/anti_aim_ability.h
+    ai/monsters/brain_plan.h
     ai/monsters/brain_rows.cpp
     ai/monsters/brain_rows.h
     ai/monsters/brains.cpp
@@ -1701,7 +1711,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/snork/snork.h
     ai/monsters/snork/snork_brain.cpp
     ai/monsters/snork/snork_brain.h
-    ai/monsters/snork/snork_jump.h
     ai/monsters/snork/snork_script.cpp
     ai/monsters/states/monster_state_attack.cpp
     ai/monsters/states/monster_state_attack_camp.cpp
@@ -1812,6 +1821,8 @@ target_sources(xrGame PRIVATE
     ai/perception/eye.h
     ai/perception/sight.cpp
     ai/perception/sight.h
+    ai/perception/transparency.cpp
+    ai/perception/transparency.h
     ai/phantom/phantom.cpp
     ai/phantom/phantom.h
     ai/stalker/ai_stalker_cover.cpp
@@ -2001,7 +2012,6 @@ target_sources(xrGame PRIVATE
     ui/UIWpnParams.h
     ui/UIXmlInit.cpp
     ui/UIXmlInit.h
-    ../xrServerEntities/ai_sounds.h
     ../xrServerEntities/alife_human_brain.cpp
     ../xrServerEntities/alife_human_brain.h
     ../xrServerEntities/alife_human_brain_inline.h

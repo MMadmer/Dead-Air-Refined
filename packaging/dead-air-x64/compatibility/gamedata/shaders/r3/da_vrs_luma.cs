@@ -29,7 +29,7 @@ void main(uint3 group : SV_GroupID, uint3 local : SV_GroupThreadID, uint index :
 	for (uint i = index; i < 33u * 33u; i += 64u)
 	{
 		const int2 p = min(origin + int2(i % 33u, i / 33u), size - 1);
-		g_luma[i] = da_vrs_luma(s_vrs_frame.SampleLevel(smp_rtlinear, (float2(p) + 0.5) * texel, 0).rgb);
+		g_luma[i] = da_vrs_luma(saturate(da_tone_channels(s_vrs_frame.SampleLevel(smp_rtlinear, (float2(p) + 0.5) * texel, 0).rgb)));
 	}
 	GroupMemoryBarrierWithGroupSync();
 

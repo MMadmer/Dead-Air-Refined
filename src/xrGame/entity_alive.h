@@ -10,7 +10,6 @@ class CWound;
 class CCharacterPhysicsSupport;
 class CMaterialManager;
 class CVisualMemoryManager;
-class CBlend;
 class CEntityAlive : public CEntity
 {
 protected:
@@ -64,7 +63,7 @@ public:
 
     virtual void shedule_Update(u32 dt);
     float shedule_Scale() const override;
-    virtual void create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation);
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation);
     virtual void destroy_anim_mov_ctrl();
 
     virtual void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir);
@@ -183,8 +182,6 @@ public:
     virtual u32 ef_detector_type() const;
 
     virtual CVisualMemoryManager* visual_memory() const { return (0); }
-    virtual void net_Relcase(IGameObject* O);
-    bool hears_farewells() override { return true; }
 
     virtual Fvector predict_position(const float& time_to_check) const;
     virtual Fvector target_position() const;

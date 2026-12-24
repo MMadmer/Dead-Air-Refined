@@ -384,6 +384,15 @@ std::error_code replace_file(const std::filesystem::path& path, const std::span<
     return error;
 }
 
+void fetch_mapped_pages(const std::span<const Bytes> parts)
+{
+    std::vector<WIN32_MEMORY_RANGE_ENTRY> ranges;
+    ranges.reserve(parts.size());
+    for (const Bytes part : parts)
+        ranges.push_back({const_cast<u8*>(part.data()), part.size()});
+    PrefetchVirtualMemory(GetCurrentProcess(), ranges.size(), ranges.data(), 0);
+}
+
 void forget_mapped_pages(const u8* data, const size_t size)
 {
     // Unlocking what is not locked only takes the pages out of the working set. In steps: the pages' lock is the process's.

@@ -5,7 +5,7 @@
 
 // Glass and the other blended env-mapped models (model_env_lq.vs), after DOOM Eternal's glass: the weather's own sky in
 // the mirror direction through Fresnel, the sun's glint where the sun reaches, and the dirt the texture paints lit like
-// the scene, all through its exposure - this pass draws over the tone-mapped frame. The stock one blended a fixed
+// the scene, all at its exposure. The stock one blended a fixed
 // daylight cube into the texture by its alpha, lit by the R1 hemisphere: car windows shone with the day at night.
 
 struct 	v2p
@@ -32,24 +32,26 @@ float4 	main	( v2p I )	: SV_Target
 		// The stock look (r__particle_light 0).
 		const float3 t_env = s_env.Sample( smp_rtlinear, R ).rgb;
 		const float3 stock = lerp( fog_color.rgb, I.c0 * lerp( t_env, t_base.rgb, t_base.a ) * 2.0f, I.fog );
-		return float4( stock, t_base.a * I.fog * I.fog );
+		return float4( da_scene_from_display( stock ), saturate( t_base.a * I.fog * I.fog ) );
 	}
 
-	// The sky as the dome shows it (hmodel.h), as radiance through the exposure; Schlick with a glass's f0 of 4 %.
+	// The sky as the dome shows it (hmodel.h); Schlick with a glass's f0 of 4 %.
 	const float3 sky = da_sky_color( R ) * lerp( sky_s0.SampleLevel( smp_rtlinear, R, 0 ).rgb,
 		sky_s1.SampleLevel( smp_rtlinear, R, 0 ).rgb, da_particle_env.w ) * 0.66f;
 	const float nv = saturate( dot( -V, normalize( I.nrm ) ) );
 	const float F = 0.04f + 0.96f * pow( 1.0f - nv, 5.0f );
 	// The sun's glint: the mirror image of its disc, where its light reaches the glass.
 	const float glint = pow( saturate( dot( R, -L_sun_dir_w.xyz ) ), 1500.0f ) * 40.0f * da_particle_sun_vis( I.pos );
-	const float3 mirror = da_particle_exposed( sky + da_particle_sun.rgb * glint );
+	const float exposure = da_particle_exposure();
+	const float3 mirror = min( da_scene_from_display( sky * exposure ) + da_particle_sun.rgb * ( glint * exposure ), DA_SCENE_PEAK );
 
 	// What covers the glass: its dirt at the texture's alpha; through the rest the frame behind shows, less what the
 	// mirror takes of it. The blend is src-alpha over the frame: the colour is the covering's average.
 	const float a_d = t_base.a;
 	const float a = a_d + ( 1.0f - a_d ) * F;
-	float3 colour = ( t_base.rgb * I.c0 * a_d + mirror * F * ( 1.0f - a_d ) ) / max( a, 1e-4f );
+	const float3 dirt = da_scene_from_display( t_base.rgb ) * I.c0;
+	float3 colour = ( dirt * a_d + mirror * F * ( 1.0f - a_d ) ) / max( a, 1e-4f );
 
-	colour = lerp( fog_color.rgb, colour, I.fog );
-	return float4( colour, a * I.fog * I.fog );
+	colour = lerp( da_scene_from_display( fog_color.rgb ), colour, I.fog );
+	return float4( colour, saturate( a * I.fog * I.fog ) );
 }

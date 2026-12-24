@@ -11,9 +11,9 @@ param(
     # Folder name under $Inbox, or a full path to one.
     [Parameter(Mandatory)][string]$Report,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_.-]+$')][string]$Label,
-    [string]$Inbox = "D:\Games\BugReports",
-    [string]$Rig = "D:\Games\Dead Air\_qa\lightdiag",
-    [string]$Out = "D:\Games\Dead Air\DeadAir-x64\_work\report-repro",
+    [string]$Inbox = (& "$PSScriptRoot\..\place.ps1" reports),
+    [string]$Rig = (& "$PSScriptRoot\..\place.ps1" rig),
+    [string]$Out = (Join-Path $PSScriptRoot "..\..\_work\report-repro"),
     # Seconds to stand in the scene before the frame is taken.
     [int]$Settle = 12,
     # Frames around the horizon; 0 shoots only what the save was facing. Two more (up, down)
@@ -113,7 +113,7 @@ Get-ChildItem $shots -Filter "*.jpg" | Sort-Object LastWriteTime | ForEach-Objec
     Copy-Item $_.FullName (Join-Path $dest ("{0:d2}.jpg" -f $i)) -Force
     $i++
 }
-Copy-Item (Join-Path $Rig "appdata\logs\grizzly_admin.log") (Join-Path $dest "log.txt") -Force
+Copy-Item (Join-Path $Rig 'appdata\logs' (& "$PSScriptRoot\..\place.ps1" log_name)) (Join-Path $dest "log.txt") -Force
 
 Write-Host "== repro $Label : $i frame(s) -> $dest"
 $log = Join-Path $dest "log.txt"

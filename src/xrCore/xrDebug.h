@@ -128,5 +128,3 @@ std::string make_string(cpcstr format, Args... args)
     xr_sprintf(log, std::size(log), format, std::forward<Args>(args)...);
     return log;
 }
-
-#include "xrDebug_macros.h"

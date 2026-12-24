@@ -1,0 +1,18 @@
+; What the player holds is heard at his hand, wherever he turns: here at his right.
+[scene]
+seconds = 5
+[mix]
+places = hand
+[place_hand]
+names      = tone_long
+at         = 0.5, 0, 0
+size       = 0.01
+turns_with = view
+[listener]
+turn = 90
+[sound]
+file  = tone_long
+owned = on
+[expect]
+balance.first = 0.2, 0.9, all, -200, -10
+balance.later = 2.0, 4.8, all, -200, -10

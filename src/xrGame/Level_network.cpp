@@ -210,24 +210,19 @@ void CLevel::StatesToServer()
         StateToServer(*object, P);
 }
 
-// Every id has its turn once a period. Those in use lie close together: the steps between the turns are long, so that
-// every frame meets as many of them.
+// Every object has its turn once a period: a frame takes those whose share of the period it is, one after another by
+// their ids.
 void CLevel::StatesOfFrameToServer()
 {
-    constexpr u32 ids = 0x10000;
-    constexpr u16 step = 40503; // odd, so that no id is left out
-
     const u32 now = timeServer();
     const u32 passed = std::min(now - m_states_time, state_period);
     m_states_time = now;
+    m_states_due += passed * Objects.o_count();
+    const u32 turns = m_states_due / state_period;
+    m_states_due %= state_period;
 
     NET_Packet P;
-    for (u32 turns = passed * ids / state_period; turns; --turns)
-    {
-        m_states_id += step;
-        if (IGameObject* const object = Objects.net_Find(m_states_id))
-            StateToServer(*object, P);
-    }
+    m_states_last = Objects.o_follow(m_states_last, turns, [&](IGameObject& object) { StateToServer(object, P); });
 }
 
 u32 CLevel::Objects_net_Save(NET_Packet* _Packet, u32 start, u32 max_object_size)

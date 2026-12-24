@@ -5,7 +5,6 @@
 #pragma once
 
 #include "state.h"
-#include "skills.h"
 
 class CStateChoice : public CState, protected Skills::Chooser
 {
@@ -16,7 +15,8 @@ class CStateChoice : public CState, protected Skills::Chooser
 public:
     using inherited::inherited;
 
-    void load(Skills::Overlay& overlay) override;
+    void read_skills(Skills::Overlay& overlay, xr_vector<Skills::Table>& tables) const override;
+    void take_skills(std::span<const Skills::Table>& tables) override;
     void initialize() override;
     void reset() override;
     void execute() override;

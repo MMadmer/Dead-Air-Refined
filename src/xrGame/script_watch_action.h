@@ -10,6 +10,7 @@
 
 #include "script_abstract_action.h"
 #include "sight_manager_space.h"
+#include "xrEngine/ObjectRef.h"
 
 class CScriptGameObject;
 
@@ -25,7 +26,7 @@ public:
     };
 
 public:
-    IGameObject* m_tpObjectToWatch{};
+    ObjectRef<IGameObject> m_tpObjectToWatch;
     SightManager::ESightType m_tWatchType{ SightManager::eSightTypeCurrentDirection };
     EGoalType m_tGoalType{ eGoalTypeCurrent };
     Fvector m_tWatchVector{};

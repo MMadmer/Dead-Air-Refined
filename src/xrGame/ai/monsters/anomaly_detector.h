@@ -13,7 +13,7 @@ class CAnomalyDetector
 
     struct SAnomalyInfo
     {
-        IGameObject* object;
+        ObjectRef<IGameObject> object;
         u32 time_registered;
 
         bool operator==(IGameObject* obj) { return (object == obj); }

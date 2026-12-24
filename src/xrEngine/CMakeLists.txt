@@ -321,6 +321,7 @@ target_sources_grouped(
     IGame_ObjectPool.h
     IGame_Persistent.cpp
     IGame_Persistent.h
+    FrameShare.h
     IdMarks.h
     ObjectRef.cpp
     ObjectRef.h

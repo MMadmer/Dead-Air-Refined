@@ -144,7 +144,6 @@ public:
 
     // Network
     virtual void net_Export(NET_Packet& P); // export to server
-    virtual void net_Relcase(IGameObject* O);
 
     virtual void SelectAnimation(const Fvector& _view, const Fvector& _move, float speed) = 0;
 
@@ -330,7 +329,7 @@ private:
     bool m_movement_enabled_before_animation_controller;
 
 public:
-    virtual void create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation);
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation);
     virtual void destroy_anim_mov_ctrl();
     virtual void ForceTransform(Fmatrix const& m);
 

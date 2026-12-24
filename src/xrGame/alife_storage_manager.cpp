@@ -1242,8 +1242,9 @@ bool CALifeStorageManager::capture_world(AsyncSaveJob& job)
         Msg("! Script save capture failed for '%s'; the previous save set was preserved", job.saveName.c_str());
         return false;
     }
-    XmsGame::AskScriptsForState();
     const float scripts = stage();
+    XmsGame::AskScriptsForState();
+    const float quests = stage();
 
     job.head = std::make_unique<CMemoryWriter>();
     header().save(*job.head);
@@ -1266,8 +1267,9 @@ bool CALifeStorageManager::capture_world(AsyncSaveJob& job)
     const float rest = stage();
 
     job.captureMilliseconds = previous;
-    Msg("* Game %s is taken in %.1f ms: scripts %.1f ms, %u objects %.1f ms (%u by scripts and modules), the rest %.1f ms",
-        job.saveName.c_str(), previous, scripts, job.objects->count(), world, job.objects->scripted(), rest);
+    Msg("* Game %s is taken in %.1f ms: scripts %.1f ms, quests of modules %.1f ms, %u objects %.1f ms (%u by scripts and "
+        "modules), the rest %.1f ms",
+        job.saveName.c_str(), previous, scripts, quests, job.objects->count(), world, job.objects->scripted(), rest);
     return true;
 }
 

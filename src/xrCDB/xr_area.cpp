@@ -3,6 +3,7 @@
 #include "xr_area.h"
 #include "xrEngine/xr_object.h"
 #include "Common/LevelStructure.hpp"
+#include "Include/xrAPI/xrAPI.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrCore/DiskFiles.h"
 #include "xrCore/XMS/xms_core.h"

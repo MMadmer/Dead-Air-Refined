@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The definitions of weapons and rounds (xrGame/weapon_def.h, ammo_def.h): each number is what its section says, upgrades change
+// them in turn, and those of the original game are read.
+
 #include "xrCore/xrCore.h"
 
 #include "xrGame/ammo_def.h"

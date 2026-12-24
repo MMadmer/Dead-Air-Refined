@@ -11,7 +11,7 @@ public:
     void Compile(CBlender_Compile& C) override;
 };
 
-// Temporal AA: one resolve pass blending the current (jittered) LDR frame with the reprojected
+// Temporal AA: one resolve pass blending the current (jittered) frame with the reprojected
 // history under a neighbourhood clamp; the motion vectors reproject when they exist.
 class CBlender_taa final : public IBlender
 {

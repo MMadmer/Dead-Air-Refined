@@ -599,7 +599,9 @@ idled 1.63%.
 of trusting the buffer's own flag, and the comment above it says why: the flag desynced from the
 list once and every draw after that read stale GPU constants - the lamp blackout. The list is
 sixteen pointers. A generation stamp would make it O(1) and could put the bug back; the half a
-percent is not worth it.
+percent is not worth it. (1.7.0: there is no list any more. `ConstantCache` has a bit per buffer of
+the table in use, and all of them are set when a table comes into use, when a frame ends and after
+another hand had the context - a flag has nothing to fall out of step with.)
 
 ## Stage 8 - the threads (November 2026)
 

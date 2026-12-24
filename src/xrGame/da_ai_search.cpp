@@ -723,7 +723,7 @@ bool sees_spot(const CAI_Stalker& npc, const Fvector& spot, u32& rays)
     if (direction.dotproduct(npc.eye_matrix.k) < _cos(deg2rad(npc.ffGetFov()) * .5f))
         return false;
     --rays;
-    return Sense::los(eye, target, &npc);
+    return Sense::los(eye, target);
 }
 
 SearchSpot* task_spot(CAI_Stalker& npc, SearchState& state)

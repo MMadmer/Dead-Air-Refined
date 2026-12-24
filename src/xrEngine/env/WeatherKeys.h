@@ -12,6 +12,7 @@
 #include "xrCore/xrstring.h"
 #include "xrCommon/xr_vector.h"
 #include "xrSound/Sound.h"
+#include "xrCore/AnyButLast.h"
 
 class CInifile;
 class CLensFlareDescriptor;
@@ -71,7 +72,7 @@ public:
         void load(const CInifile& config, pcstr sect, pcstr sectionToReadFrom = nullptr);
 
         [[nodiscard]]
-        ref_sound& get_rnd_sound() { return m_sounds[Random.randI(s32(m_sounds.size()))]; }
+        ref_sound& get_rnd_sound() { return m_sounds[m_takes.next(u32(m_sounds.size()))]; }
 
         [[nodiscard]]
         u32 get_rnd_sound_time() const
@@ -96,6 +97,7 @@ public:
 
     protected:
         xr_vector<ref_sound> m_sounds;
+        AnyButLast m_takes;
     };
     using SSndChannelVec = xr_vector<SSndChannel*>;
 

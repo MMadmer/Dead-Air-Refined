@@ -3,7 +3,7 @@
 #include "GameObject.h"
 #include "ParticlesPlayer.h"
 #include "save_components.h"
-#include "xrCore/Animation/BoneSet.h"
+#include "xrCore/BoneSet.h"
 #include "xrEngine/IObjectPhysicsCollision.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
 

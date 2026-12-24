@@ -45,7 +45,7 @@ private:
     DELAYED_HIT_OBJECTS m_delayed_objects;
     u32 m_max_hit_count;
     CHitObject* m_selected_hit;
-    ALife::_OBJECT_ID m_last_hit_object_id;
+    ObjectRef<const IGameObject> m_last_hit_object;
     u32 m_last_hit_time;
 
 public:
@@ -56,7 +56,8 @@ public:
     virtual void reload(LPCSTR section);
     virtual void update();
     void remove(const MemorySpace::CHitObject* hit_object);
-    void remove_links(IGameObject* object);
+    // Takes out the hits of objects that are gone.
+    void forget_lost();
 
 public:
     void add(const CEntityAlive* who);
@@ -68,8 +69,9 @@ public:
     IC const CHitObject* hit() const;
     const CHitObject* hit(const CEntityAlive* object) const;
     IC void set_squad_objects(HITS* squad_objects);
-    IC const ALife::_OBJECT_ID& last_hit_object_id() const;
-    IC u32 const& last_hit_time() const;
+    // Whoever hit last and when: nobody and never once he is gone.
+    const IGameObject* last_hit_object() const { return m_last_hit_object; }
+    u32 last_hit_time() const { return m_last_hit_object ? m_last_hit_time : 0; }
 
 public:
     void enable(const IGameObject* object, bool enable);

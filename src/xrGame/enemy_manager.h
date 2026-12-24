@@ -28,10 +28,10 @@ private:
     float m_ignore_monster_threshold;
     float m_max_ignore_distance;
     u32 m_last_enemy_time;
-    const CEntityAlive* m_last_enemy;
+    ObjectRef<const CEntityAlive> m_last_enemy;
     USEFULE_CALLBACK m_useful_callback;
     bool m_enable_enemy_change;
-    CEntityAlive const* m_smart_cover_enemy;
+    ObjectRef<const CEntityAlive> m_smart_cover_enemy;
 
 private:
     u32 m_last_enemy_change;
@@ -59,7 +59,6 @@ public:
     IC u32 last_enemy_time() const;
     IC const CEntityAlive* last_enemy() const;
     IC USEFULE_CALLBACK& useful_callback();
-    void remove_links(IGameObject* object);
 
 public:
     void ignore_monster_threshold(const float& ignore_monster_threshold);

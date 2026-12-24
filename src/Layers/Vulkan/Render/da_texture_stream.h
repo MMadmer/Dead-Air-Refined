@@ -40,11 +40,17 @@ bool da_texture_streams(pcstr name);
 // The scene's gathering (any thread): an object of `radius` at squared distance `dist_sq` drawn with `sh` this frame
 // needs its textures' chains from the mip that gives it kTexelsPerPixel texels per pixel of its screen size.
 void da_texture_stream_want(const ShaderElement& sh, float radius, float dist_sq);
-// The same gathering, of every phase: whether each texture of the shader has a file. What is `seen` in the picture asks for
-// the missing ones first and at the size it needs; it is drawn from the frame they have come.
+// The same gathering, of every phase: whether each texture of the shader has its file. One that nobody asked for since its
+// level ended is asked for here. What is `seen` in the picture asks for the missing ones first and at the size it needs; it
+// is drawn from the frame they have come.
 bool da_texture_stream_there(const Shader& shader, float radius, float dist_sq, bool seen);
+// A texture lost its file: no shader is known to be whole any more.
+void da_texture_stream_unloaded();
+// How large an object of `radius` at squared distance `dist_sq` stands on the screen, in pixels: the need of whatever is
+// missing there (Assets::Priority::Missing).
+float da_screen_pixels(float radius, float dist_sq);
 // The level t asks for (CTexture::stream_ask), above the one its draws are bound to, or the level its first file comes with.
-void da_texture_stream_ask(CTexture* t);
+void da_texture_stream_ask(CTexture* t, Assets::Priority priority = Assets::Priority::Visible);
 // t's file comes over the loaders and is the texture's between frames. The season moved t to another one
 // (CResourceManager::SyncTextureSeason): its tail and the level that was bound come, and the old one is drawn meanwhile.
 // Or t has none yet (CTexture::LoadAhead).

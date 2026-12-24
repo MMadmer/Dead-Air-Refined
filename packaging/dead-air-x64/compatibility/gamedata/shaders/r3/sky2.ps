@@ -33,7 +33,8 @@ _out main(v2p I)
 	const float3	sky	= factor * tex * 0.33f;
 
 	_out	o;
-	o.low			= sky.xyzz;
-	o.high			= o.low / def_hdr;
+	// The cube is a picture of the sky as a display shows it; the scene is linear light (da_tone.h).
+	o.low			= da_scene_from_display(sky).xyzz;
+	o.high			= saturate(sky / def_hdr).xyzz;
 	return	o;
 }

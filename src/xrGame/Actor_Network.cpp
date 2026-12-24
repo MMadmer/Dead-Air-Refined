@@ -159,8 +159,7 @@ bool CActor::net_Spawn(CSE_Abstract* DC)
 
     // motions
     m_bAnimTorsoPlayed = false;
-    m_current_legs_blend = nullptr;
-    m_current_jump_blend = nullptr;
+    m_current_legs_blend = {};
     m_current_legs.invalidate();
     m_current_torso.invalidate();
     m_current_head.invalidate();
@@ -299,28 +298,6 @@ void CActor::net_Destroy()
     Engine.Sheduler.Unregister(this);
 }
 
-void CActor::net_Relcase(IGameObject* O)
-{
-    VERIFY(O);
-    CGameObject* GO = smart_cast<CGameObject*>(O);
-    // Everything the crosshair rested on is one object seen under several types, and all of them go with it: the
-    // Use key may be handled before the next frame looks again.
-    if (GO && (m_pObjectWeLookingAt == GO || m_pUsableObject == GO))
-    {
-        m_pObjectWeLookingAt = nullptr;
-        m_pUsableObject = nullptr;
-        m_pPersonWeLookingAt = nullptr;
-        m_pInvBoxWeLookingAt = nullptr;
-    }
-    inherited::net_Relcase(O);
-
-    memory().remove_links(O);
-
-    m_pPhysics_support->in_NetRelcase(O);
-
-    HUD().net_Relcase(O);
-}
-
 void CActor::OnChangeVisual()
 {
     // The caster mirrors this skeleton bone by bone, so a new model invalidates every link.
@@ -365,9 +342,8 @@ void CActor::OnChangeVisual()
         m_current_head.invalidate();
         m_current_legs.invalidate();
         m_current_torso.invalidate();
-        m_current_legs_blend = nullptr;
-        m_current_torso_blend = nullptr;
-        m_current_jump_blend = nullptr;
+        m_current_legs_blend = {};
+        m_current_torso_blend = {};
 
         if (Seat* const seat = sitting().seat())
         {

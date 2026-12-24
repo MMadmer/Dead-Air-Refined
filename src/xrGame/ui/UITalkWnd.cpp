@@ -16,12 +16,7 @@
 
 CUITalkWnd::CUITalkWnd() : CUIDialogWnd(CUITalkWnd::GetDebugType())
 {
-    m_pActor = nullptr;
-
-    m_pOurInvOwner = nullptr;
     m_pOthersInvOwner = nullptr;
-
-    m_pOurDialogManager = nullptr;
     m_pOthersDialogManager = nullptr;
 
     ToTopicMode();
@@ -44,15 +39,17 @@ void CUITalkWnd::InitTalkWnd()
 
 void CUITalkWnd::InitTalkDialog()
 {
-    m_pActor = Actor();
-    if (m_pActor && !m_pActor->IsTalking())
+    CActor* actor = Actor();
+    m_pActor = actor;
+    if (actor && !actor->IsTalking())
         return;
 
-    m_pOurInvOwner = smart_cast<CInventoryOwner*>(m_pActor);
-    m_pOthersInvOwner = m_pActor->GetTalkPartner();
+    m_pOurInvOwner = {actor, actor};
+    m_pOthersInvOwner = actor->GetTalkPartner();
 
-    m_pOurDialogManager = smart_cast<CPhraseDialogManager*>(m_pOurInvOwner);
+    m_pOurDialogManager = {actor, actor};
     m_pOthersDialogManager = smart_cast<CPhraseDialogManager*>(m_pOthersInvOwner);
+    m_partner.set(m_pOthersInvOwner->cast_game_object(), MakeDelegate<&CUITalkWnd::PartnerGone>(this));
 
     //имена собеседников
     UITalkDialogWnd->UICharacterInfoLeft.InitCharacter(m_pOurInvOwner->object_id());
@@ -190,7 +187,7 @@ void CUITalkWnd::Update()
     }
     else
     {
-        CGameObject* pOurGO = smart_cast<CGameObject*>(m_pOurInvOwner);
+        CGameObject* pOurGO = smart_cast<CGameObject*>(m_pOurInvOwner.get());
         CGameObject* pOtherGO = smart_cast<CGameObject*>(m_pOthersInvOwner);
 
         if (!pOurGO || !pOtherGO)
@@ -489,14 +486,9 @@ void CUITalkWnd::AddIconedMessage(pcstr text, pcstr texture_name, Frect texture_
     UITalkDialogWnd->AddIconedAnswer(text, texture_name, texture_rect, templ_name);
 }
 
-// The partner may be released in the middle of the talk (a script, an offline switch).
-void CUITalkWnd::net_Relcase(IGameObject* object)
+void CUITalkWnd::PartnerGone(IGameObject*)
 {
-    if (!m_pOthersInvOwner || smart_cast<CInventoryOwner*>(object) != m_pOthersInvOwner)
-        return;
-
-    if (IsShown())
-        StopTalk();
+    StopTalk();
     m_pOthersInvOwner = nullptr;
     m_pOthersDialogManager = nullptr;
 }

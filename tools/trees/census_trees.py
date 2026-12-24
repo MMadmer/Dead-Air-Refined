@@ -14,7 +14,7 @@ Inputs (read-only):
                come out of the same code)
   --log        a game log: the engine's own shrub census of the levels it loaded, recomputed here
 
-    python tools/trees/census_trees.py [--levels DIR] [--inventory DIR] [--species DIR]
+    python tools/trees/census_trees.py --inventory DIR --species DIR [--levels DIR]
 
 """
 import argparse
@@ -32,13 +32,13 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
 DATA = os.path.join(HERE, 'data')
-SCRATCH = r'C:\Users\admin\AppData\Local\Temp\claude\D--Games-Dead-Air-DeadAir-x64\f9b3463a-7c5c-40f8-a3bd-38013b895726\scratchpad\trees'
-DEF_LEVELS = os.environ.get('DA_LEVELS', os.path.join(REPO, '_work', 'asset_pipeline', 'seasons', 'da_levels', 'levels'))
-DEF_INVENTORY = os.environ.get('DA_TREES_INVENTORY', os.path.join(SCRATCH, 'inventory'))
-DEF_SPECIES = os.environ.get('DA_TREES_SPECIES', os.path.join(SCRATCH, 'species'))
+sys.path.insert(0, os.path.join(REPO, 'tools'))
+from places import find  # noqa: E402
+
+DEF_LEVELS = str(find('asset_work', 'seasons', 'da_levels', 'levels'))
 SHRUBS_LTX = os.path.join(REPO, 'packaging', 'dead-air-x64', 'compatibility', 'gamedata', 'configs',
                           'dead_air_x64_shrubs.ltx')
-DEF_LOG = os.environ.get('DA_GAME_LOG', r'D:\Games\Dead Air\appdata\logs\grizzly_admin.log')
+DEF_LOG = str(find('game', 'appdata', 'logs', find('log_name')))
 OUT_KINDS = os.path.join(DATA, 'tree_kinds.json')
 OUT_COLOURS = os.path.join(DATA, 'tree_photo_colours.json')
 
@@ -598,8 +598,8 @@ def write_json(path, obj):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--levels', default=DEF_LEVELS)
-    ap.add_argument('--inventory', default=DEF_INVENTORY)
-    ap.add_argument('--species', default=DEF_SPECIES)
+    ap.add_argument('--inventory', required=True)
+    ap.add_argument('--species', required=True)
     ap.add_argument('--shrubs', default=SHRUBS_LTX)
     ap.add_argument('--log', default=DEF_LOG, help="a game log with the shrubs' census lines (a parity check)")
     ap.add_argument('--only', nargs='*', help='survey these levels only (a quick check; the census needs all)')
@@ -616,7 +616,7 @@ def main():
     kinds, parity = census(args)
     cnt = collections.Counter(k['class'] for k in kinds.values())
     meta = {
-        'source': 'levels %s; inventory %s' % (args.levels, args.inventory),
+        'source': 'the compiled levels of the game and the inventory of its tree set',
         'key_definition': 'da_shrubs.cpp read_part_keys / kind_of, reproduced by tools/trees/census_trees.py: part key = '
                           'FNV-1a 64 of the lower-case shader string, its zero, the u32 triangle count of the full-detail '
                           'window and the wrapping sum of the triangles\' hashes (vertices as mm positions and uv mod 2048, '

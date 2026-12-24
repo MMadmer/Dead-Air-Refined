@@ -100,18 +100,6 @@ void CItemManager::update()
         m_object->cName().c_str(), selected() ? selected()->cName().c_str() : "<no selected item>");
 }
 
-void CItemManager::remove_links(IGameObject* object)
-{
-    // since we use no members in CGameObject during search,
-    // we just use the pinter itself, we can just statically cast object
-    OBJECTS::iterator I = std::find(m_objects.begin(), m_objects.end(), (CGameObject*)object);
-    if (I != m_objects.end())
-        m_objects.erase(I);
-
-    if (m_selected && (m_selected->ID() == object->ID()))
-        m_selected = nullptr;
-}
-
 void CItemManager::on_restrictions_change()
 {
     if (!m_selected)

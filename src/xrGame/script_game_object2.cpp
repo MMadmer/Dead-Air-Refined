@@ -263,6 +263,7 @@ const xr_vector<CNotYetVisibleObject>& CScriptGameObject::not_yet_visible_object
             LuaMessageType::Error, "CGameObject : cannot access class member not_yet_visible_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin not_yet_visible_objects
     if (const auto* known = DaAi::Know::script_not_yet_visible_objects(*monster))
         return *known;

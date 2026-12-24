@@ -17,8 +17,8 @@ bool CPhraseDialog::Precondition(const CGameObject* speaker, const CGameObject* 
 
 void CPhraseDialog::Init(CPhraseDialogManager* first_speaker, CPhraseDialogManager* second_speaker)
 {
-    m_first = first_speaker;
-    m_second = second_speaker;
+    m_first = {first_speaker, smart_cast<const CGameObject*>(first_speaker)};
+    m_second = {second_speaker, smart_cast<const CGameObject*>(second_speaker)};
     m_first_speaks = true;
     m_finished = false;
     m_phrases.assign(1, GetPhrase("0"));
@@ -33,8 +33,8 @@ shared_str CPhraseDialog::GetPhraseText(const shared_str& id) const
         return {};
 
     // The caption of a topic is asked for before there are speakers.
-    const CGameObject* const first = smart_cast<const CGameObject*>(m_first);
-    const CGameObject* const second = smart_cast<const CGameObject*>(m_second);
+    const CGameObject* const first = smart_cast<const CGameObject*>(m_first.get());
+    const CGameObject* const second = smart_cast<const CGameObject*>(m_second.get());
     if (!phrase->script_text.size())
         return phrase->script.GetScriptText(phrase->text, first, second, m_dialog->id.c_str(), id.c_str());
 
@@ -74,5 +74,6 @@ void CPhraseDialog::SayPhrase(DIALOG_SHARED_PTR& talk, const shared_str& phrase_
     if (dialog->m_finished && (!said || !said->next.empty()))
         Msg("! No available phrase to say, dialog[%s] ends after the phrase [%s]", id, phrase_id.c_str());
 
-    listener->ReceivePhrase(talk);
+    if (listener)
+        listener->ReceivePhrase(talk);
 }

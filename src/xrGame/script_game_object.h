@@ -55,7 +55,6 @@ enum ETaskState : u32;
 
 namespace MemorySpace
 {
-struct CMemoryInfo;
 struct CVisibleObject;
 struct CSoundObject;
 struct CHitObject;
@@ -557,7 +556,6 @@ public:
     void set_sight(CScriptGameObject* object_to_look, bool torso_look);
     void set_sight(CScriptGameObject* object_to_look, bool torso_look, bool fire_object);
     void set_sight(CScriptGameObject* object_to_look, bool torso_look, bool fire_object, bool no_pitch);
-    void set_sight(const MemorySpace::CMemoryInfo* memory_object, bool torso_look);
     CHARACTER_RANK_VALUE GetRank();
     void play_sound(u32 internal_type);
     void play_sound(u32 internal_type, u32 max_start_time);

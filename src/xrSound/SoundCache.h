@@ -4,6 +4,7 @@
 #pragma once
 
 #include "SoundJob.h"
+#include "SoundLevels.h"
 
 #include "xrCommon/xr_vector.h"
 #include "xrCore/Platform/Thread.h"
@@ -26,6 +27,9 @@ struct SoundSample
     std::atomic<u8> state{ Absent };
     SoundJob job;
     xr_vector<s16> samples; // until OpenAL has them
+    float scale{ 1.f };     // the buffer holds it so many times quieter: a wave over the full scale is not cut
+    xr_vector<SoundLevel> levels; // slice by slice
+    float loudest{};              // the energy of its loudest tenth of a second
     ALuint buffer{};
     u32 bytes{};
     u32 voices{}; // that play it or wait for it
@@ -55,7 +59,7 @@ public:
     // For a voice that is to play it: the sample stays until the voice lets it go.
     void acquire(CSoundRender_Source& source);
     void release(CSoundRender_Source& source);
-    // Of what has been acquired.
+    // Of what has been acquired; once it is `Ready` everything of the sample is known.
     [[nodiscard]] SoundSample::State state(CSoundRender_Source& source);
 
     // Once a tick.

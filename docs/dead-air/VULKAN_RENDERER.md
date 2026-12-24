@@ -48,16 +48,15 @@ renderers are removed. The documents of its features are in `render-features/`.
   through Streamline (section 7).
 - **The FOV is vertical.** `Device.fFOV` is the vertical angle (`build_projection_HAT`, `_22 = cot(fov/2)`); it goes to
   FSR's `cameraFovAngleVertical` and Streamline's `cameraFOV` unchanged.
-- **The scene between the two curves has ten bits a channel.** combine_1 exposes, tones and grades it into `generic0`
-  (`CRenderTarget::kSceneFormat`, A2B10G10R10; `generic` and the opaque grab `$user$ssr` too), and the final pass puts the
-  film curve over it (`da_display.h`: the scene's ceiling, local exposure, night vision, bloom, curve, vibrance, gamma,
-  dither). That curve is up to 1.8 steep: of 8-bit input it reached 166 of the display's 206 codes in steps of up to 1.8,
-  of 10-bit input it reaches all in steps of 0.45, which the dither covers. The format is a normalised one on purpose:
-  blending holds every source to 1, as the content's effects expect, so a float target would change them. The alpha has
-  two bits and nobody reads it. The TAA's history has 16 bits.
+- **The scene is linear light to its last filter** (`OUTPUT_TRANSFORM.md`): combine_1 exposes it into `generic0`
+  (`CRenderTarget::kSceneFormat`, RGBA16F; `generic` and the opaque grab `$user$ssr` too), and the output transform of the
+  final pass makes the picture (`da_display.h`: the tone curve, the grade, local exposure, night vision, bloom, the film
+  curve, vibrance, gamma, dither). A shader made for a display's colours is converted as it is compiled. The TAA's
+  history has 16 bits.
 - **The upscalers take it as light, not as a finished picture**: HDR mode, exposure 1, pre-exposure 1 (their other mode
   expects display codes, and DLSS works in eight bits there). DLSS also gets a tagged 1x1 exposure texture holding 1.0;
-  without one it runs its own auto-exposure. What a reconstruction overshoots the final pass cuts at the ceiling.
+  without one it runs its own auto-exposure. What a reconstruction overshoots the final pass cuts at zero and at the
+  scene's peak.
 - **Ray tracing** (the RTX section: reflections, sun shadows, occlusion, global illumination, the lamps' shadows) by
   inline ray queries in compute passes (section 8, `render-features/raytracing.md`).
 - **Low latency** without frame generation too: NVIDIA Reflex and its PC latency stats through Streamline's Vulkan path
@@ -80,9 +79,11 @@ renderers are removed. The documents of its features are in `render-features/`.
   (`DeviceCreateInfo::presentQueues`) and one for the loading screen's presenter (`DeviceCreateInfo::loadingQueue`).
   Creation-time uploads go through the transfer queue. The compute queue carries AMD FSR frame generation; the
   engine's own compute passes run on the graphics queue (section 9).
-- **Frames.** One timeline semaphore; three frames in flight (`kFramesInFlight`). Pools, upload pages,
+- **Frames.** One timeline semaphore; three frames in flight (`kFramesInFlight`). Pools, frame memory,
   dynamic buffer versions and deferred releases are tagged with the frame and recycled when its value
-  completed.
+  completed. A frame ends at a present; a long run without one (a level load, a bake) ends one for want of memory
+  (`EndFrameIfLong`), never while a command list is recorded or waits to be executed (`Device::HoldFrame`), and what it
+  wrote stays readable through the next frame, for a draw whose data was written just before.
 - **Command recording.** The immediate context records one command buffer, submitted at the engine's
   event query (its throttle point, so the GPU gets the frame's start early) and at Present. Deferred
   contexts record their own command buffers on the renderer's worker threads (sun cascades, rain, HUD
@@ -113,7 +114,9 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **State.** Dynamic rendering (a target change ends the rendering, clears fold into load operations),
   extended dynamic state 1-3 and dynamic vertex input where present (`-vk_no_eds3`,
   `-vk_no_vertex_input`), so the pipeline key is the shaders, the attachment formats and the topology
-  class. Pipelines are built through graphics pipeline libraries with fast linking (`-vk_no_gpl` for
+  class. A shader object holds its code and no shader module: a pipeline's stage takes the code itself
+  (`VK_KHR_maintenance5`; without it a module lives as long as the pipeline is being made). Pipelines are built
+  through graphics pipeline libraries with fast linking (`-vk_no_gpl` for
   whole pipelines) and persist in `appdata/shaders_cache_grizzly/r6/pipelines.bin` (written as a level's precache
   ends and at shutdown, 1.6.2). The pipeline prewarm (1.6.2, `vk_prewarm.cpp`) journals every graphics pipeline
   by content in `r6/pipelines.journal` (the shaders' content hashes, the descriptions of the input layout,
@@ -132,11 +135,37 @@ renderers are removed. The documents of its features are in `render-features/`.
   A rate image going away keeps the rendering (it stays attached, the combiner ignores it): a lamp's
   stencil mask and its light pass used to end and begin one twice per lamp.
 - **Bindings.** One descriptor set per shader stage, written through an update template; constant
-  buffers are dynamic uniform buffers, so a new version of a buffer only moves an offset. Sets with the
-  same contents are reused across frames: a context keeps them by content until a view, sampler, buffer or
-  acceleration structure is released (`Device::descriptorEpoch`) or 16384 are kept; their pools then wait for
-  the frames that bound them and are reset for the next sets. Null descriptors (`VK_EXT_robustness2`) stand
-  in for unbound slots.
+  buffers are dynamic uniform buffers over the frame's memory, so constants written again only move an offset. Sets with the
+  same contents are reused across frames: a context finds them by content (`descriptor_sets.h`), and what is released
+  meanwhile costs the other sets nothing. The handle of a dead view, sampler, buffer or acceleration structure is
+  destroyed 62 frames after the card was done with it (`Device::DestroyLate`; its memory goes back at once), and a set
+  nobody asked for in 60 frames is written anew before it is bound, so a set never names a new object that the driver
+  gave an old handle. Such idle sets also take the next contents of their layout: a context holds about as many as it
+  used in the last second. Null descriptors (`VK_EXT_robustness2`) stand in for unbound slots.
+  What a stage reads stays in its slots from work to work and nothing has to be let go of before it is written: a view
+  whose resource the same draw or dispatch writes reads as null there, and the next work reads it again. The backend
+  keeps one record of the slots of a list (`SlotBindings.h`), whoever filled them - a pass's texture list, a view set by
+  hand (`CBackend::set_Resource`), the samplers of a state object - and tells the context right before a draw or a
+  dispatch what changed since the last one. A texture list lets go of the slots of the list before it that it does not name;
+  a view set by hand stays until its slot is set again. A texture whose view changes (streaming, a slice, a season) moves
+  `CTexture::view_epoch`, by which a list bound again knows to look.
+- **Fixed states.** A blend, depth or rasterizer state is an object the device makes once for a description and keeps; its
+  key is the description packed into a few words (`state_words.h`). A pass brings its three objects, and what the renderer
+  changes over them for some draws (a cull mode, a stencil, a write mask, the depth bias of shadow casters) lasts until the
+  next pass (`CStateManager`, `EditedState.h`). A changed description becomes an object right before the draw; a context
+  remembers the objects of its last changes, so the same change made again takes no lock.
+- **Constants.** A constant buffer is no object of the device: `Context::WriteConstants` copies the values into the frame's
+  memory and `SetConstants` binds ranges of it, any number of slots and stages in one command. The renderer keeps the
+  values of a shader's buffer per context (`ConstantValues`; buffers of one name and layout are one, whatever shaders
+  name them) and a backend's `ConstantCache` knows which buffers of the pass changed and what each slot has: right before a
+  draw or a dispatch it writes what changed, or what was written in a frame that has ended (`Context::Frame`), and binds the
+  slots that differ. A value set again to what it is costs a comparison (`-cb_nocache` writes it anyway, to tell wrong values
+  from a missed change). `set_c("name", ...)` looks nothing up by text: the literal is a number (`ConstantName`) in the
+  compiled program and the table of a pass has a hash of its names, made while its shaders load (`ConstantNames`). A name
+  known only at run time is made with `ConstantName::of`, while loading and never in a frame.
+  The table of a pass holds the constants its code reads and no others: the headers a shader includes declare dozens, the
+  module says which of them any instruction names (`MarkReadMembers`), and the setups of the rest (time, weather, fog,
+  matrices) never run for it. A constant that is declared and not read is as missing as one that is not declared.
 - **Hazards.** Per-subresource layout and access tracking (synchronization2). Each barrier carries the
   last writer's stages as its source and the consumer's as its destination; buffer hazards of a batch
   merge into one memory barrier. A barrier inside a rendering ends it (LOAD keeps the contents). A deferred
@@ -155,8 +184,14 @@ renderers are removed. The documents of its features are in `render-features/`.
 - **Waits.** A wait that fails completes nothing: only a value the GPU signalled frees what it guarded, a lost device is
   reported from the wait that met it.
 - **Memory.** Own allocator with dedicated allocations for render targets; dynamic data in resizable
-  BAR memory where available (`-vk_no_rebar`). Blocks of 64 MB, a request placed in the smallest free range that
-  holds it (best fit: the large ranges stay whole for the large resources); what holds the memory is section 13.
+  BAR memory where available (`-vk_no_rebar`). Blocks of 64 MB; the blocks of one memory type and one kind of contents
+  are a pool. Its free ranges hang in bins by size (`memory_ranges.h`, whole grains of 256 bytes), and a request takes
+  the tightest range of the first bin with room, so the large ranges stay whole for the large resources and a search
+  does not grow with the blocks. The driver is asked for a block, and given it back, outside the allocator's lock: only
+  a thread that found no room in the same pool waits for it. What a context writes for one frame (constants, tables,
+  staging copies) lies in host-visible buffers of 32 MB that every context shares: it takes a piece of 512 KB or more,
+  tagged with the frame, and fills it from the start. The buffers stay from frame to frame, so a descriptor set that
+  names one does too; one nothing has used for 600 frames goes back to the driver. What holds the memory is section 13.
 - **Native API (`vk_api.h`).** Indirect draws with a GPU count, variable rate shading,
   persistent staging pointers, video memory budget, and the image/command buffer
   handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).
@@ -189,6 +224,9 @@ renderers are removed. The documents of its features are in `render-features/`.
 
 - The frame renders into a layer texture behind `GetBuffer(0)`; Present submits the frame, acquires a
   swap chain image and copies into it, so only that copy waits for the display.
+- The colours of the chain follow the buffer's format: 8 bits are sRGB, R10G10B10A2 is HDR10, RGBA16F is scRGB
+  (`gvk::CarriesOutput`; `OUTPUT_TRANSFORM.md`, section 4). With an HDR output the frame is drawn into a half float target
+  and its last pass fills the buffer.
 - Three images. Vsync (`rs_vsync`): FIFO for On, FIFO_RELAXED for Adaptive where the surface has it,
   IMMEDIATE (else MAILBOX) for Off; `VK_EXT_swapchain_maintenance1` switches between FIFO and IMMEDIATE
   per present without a new chain (FIFO_RELAXED switches with nothing, so a change recreates it).
@@ -228,8 +266,8 @@ The render code around the upscale slot (sections 5.1-5.6) is the same for the t
 - Render-size targets: G-buffer (`rt_Position`, `rt_Color`, `rt_Accumulator`, `rt_Generic_2`), scene depth
   (`rt_Render_Depth`, split from `rt_Base_Depth` when the sizes differ), `rt_Generic_0/1`, `rt_Generic`, `rt_SSR`, AO
   targets, clouds (half render), sun shafts, SMAA/TAA targets, velocity, reactive, `rt_depth_copy`.
-- Display-size targets: `rt_Base` (back buffer), `rt_Base_Depth`, `rt_Upscaled` (RGBA16F, storage), the combine_2
-  output `rt_PostDisplay` for the post-process pass when upscaling, `rt_ui` (PDA canvas), screenshots.
+- Display-size targets: `rt_Base` (back buffer; with an HDR output a target of its own, and `rt_Output` the back buffer), `rt_Base_Depth`, `rt_Upscaled` (RGBA16F, storage), the combine_2
+  output `rt_PostDisplay` for the post-process pass when upscaling or with an HDR output, `rt_ui` (PDA canvas), screenshots.
 
 ### 5.2 The upscale slot
 
@@ -239,7 +277,7 @@ build (render res) → distortion mask (render res) → sun shafts (render res) 
 rt_Upscaled)** → **depth upscale** (render depth → `rt_Base_Depth` by nearest sample, for lens flares, tracers, UI) →
 combine_2 at display size (reads `rt_Upscaled`; G-buffer, distortion mask and bloom by UV) → lens flares → UI.
 combine_2 draws into the back buffer itself; while a post-process effector has a value that changes a pixel
-(`u_need_PP`), it draws into `rt_PostDisplay` (without an upscaler `rt_Color`) and `phase_pp` takes the picture from
+(`u_need_PP`), it draws into `rt_PostDisplay` (without an upscaler and in sRGB `rt_Color`) and `phase_pp` takes the picture from
 there to the back buffer before the UI. A pass that rewrites the whole frame (sun shafts, FXAA, SMAA, TAA) draws into
 `rt_Generic` and the two targets exchange their images (`CRT::swap_surface`): nothing is copied back, and
 `$user$generic0` stays the scene's name. Screen-space overlays (visor drops and water, lens dirt, grain, chromatic aberration,
@@ -315,6 +353,9 @@ All of them are registered by `Render/xrRender_console.cpp`. Token **names** are
 | `r__xess` | token | `st_xess_off` 0, `st_xess_native` 1, `st_xess_ultra_quality_plus` 2, `st_xess_ultra_quality` 3, `st_xess_quality` 4, `st_xess_balanced` 5, `st_xess_performance` 6, `st_xess_ultra_performance` 7 | yes | switches the other two off |
 | `r__framegen` | token | `st_fg_off` 0, `st_fg_fsr` 1, `st_fg_dlss` 2, `st_fg_dlss_x3` 3 to `st_fg_dlss_x6` 6 | yes | a value the adapter cannot run falls back to off at the start (section 7) |
 | `r__low_latency` | token | `st_low_latency_off` 0, `st_low_latency_on` 1 (default), `st_low_latency_boost` 2 | yes | the low latency mode (section 9); nothing on a card without one; boost is NVIDIA's, on for AMD's |
+| `r__hdr_output` | token | `st_hdr_off` 0 (default), `st_hdr_hdr10` 1, `st_hdr_scrgb` 2 | yes | what a display in its HDR mode is given (`OUTPUT_TRANSFORM.md`, section 4) |
+| `r__hdr_paper_white` | float 0..500 | default 0 | yes | the white of the picture and the interface with an HDR output, in nits; 0 the display's own |
+| `r__hdr_peak` | float 0..4000 | default 0 | yes | the brightest light with an HDR output, in nits; 0 the display's own |
 | `r__upscale_sharpness` | float 0..1 | default 0.3 | yes | FSR RCAS; post sharpening for DLSS; the native TAA's contrast-adaptive sharpening in combine_2 (`da_rcas`, after DOOM Eternal's RCAS over its TAA; not over the motion blur or under water) |
 | `r__caps` | read-only string | section 6.2 | no | for the menu (`get_console():get_string("r__caps")`) |
 | `r__gpu_log` | runtime integer | 0..100000 | no | every N frames the `[gpu]` lines (section 6.3) |
@@ -322,17 +363,17 @@ All of them are registered by `Render/xrRender_console.cpp`. Token **names** are
 | `r__gpu_capture` | call | - | no | a RenderDoc capture of the next frame |
 | `r__vram_census` | call | - | no | the video memory by kind and by creator, the largest resources, and the textures loaded for drawing that no pass drew (section 13) |
 
-Changing `r__aa`, `r__fsr`, `r__dlss`, `r__dlss_model`, `r__xess`, `r__framegen` or `r__upscale_sharpness` applies
+Changing `r__aa`, `r__fsr`, `r__dlss`, `r__dlss_model`, `r__xess`, `r__framegen`, `r__hdr_output` or `r__upscale_sharpness` applies
 without a restart (`vid_restart` recreates the targets, the upscaler contexts and, for frame generation, the swap chain). The console
-of each feature is in its document (`render-features/`). `r__low_latency` changes with the next frame, without that
-restart. A `vid_restart` asked for while a level loads (the game's `xr_actor.script` asks at every load) makes the
+of each feature is in its document (`render-features/`). `r__low_latency`, `r__hdr_paper_white` and `r__hdr_peak` change with
+the next frame, without that restart. A `vid_restart` asked for while a level loads (the game's `xr_actor.script` asks at every load) makes the
 targets again only when a setting of the picture (`r_*`, `rs_*`, `vid_*`) has changed since they were made
 (`PictureSettings`); at any other time it always does. The log's `*** RESET` line says what a reset was for and which
 settings had changed.
 
 ### 6.2 `r__caps` keys
 
-Key order: `dlss;dlssg;dlssg_max;dlssg_next;fsr;fsrfg;xess;hags;lowlat;rt;rt_tier;vrs_tier;vrs_tile;vrs;sm;wave;fp16;acq;dxc`.
+Key order: `dlss;dlssg;dlssg_max;dlssg_next;fsr;fsrfg;xess;hags;lowlat;rt;rt_tier;vrs_tier;vrs_tile;vrs;sm;wave;fp16;acq;dxc;hdr`.
 
 | Key | Meaning |
 | --- | --- |
@@ -347,6 +388,7 @@ Key order: `dlss;dlssg;dlssg_max;dlssg_next;fsr;fsrfg;xess;hags;lowlat;rt;rt_tie
 | `fp16` | 16-bit float and integer arithmetic and `sm >= 62` |
 | `acq` | a compute-only queue family is used |
 | `dxc` | the engine shaders are compiled by DXC this session |
+| `hdr` | the display the window is on is in its HDR mode now |
 
 `-vk_no_rt`, `-vk_no_vrs` and `-vk_no_async` make the device without ray queries, shading rates or the compute
 queue, so `rt_tier`/`rt`, `vrs_tier`/`vrs` and `acq` read 0 (section 6.4).
@@ -385,7 +427,8 @@ The manager (`da_framegen.cpp`) hands a backend the depth, the motion vectors an
 before the interface is drawn on it), from which the interface is told apart: it is shown as drawn, never
 generated. Frames are generated wherever a 3D scene is drawn, whatever interface lies over it - a menu, the
 console, the PDA: the hudless frame keeps the interface out of them. A menu without a scene and the loading screens
-generate nothing. A saved value the adapter cannot run is switched off at the start with one log line, and a
+generate nothing. With an HDR output (`OUTPUT_TRANSFORM.md`, section 4) the hudless frame is in the back buffer's codes;
+AMD FSR takes HDR10 and scRGB, NVIDIA DLSS HDR10 alone. A saved value the adapter cannot run is switched off at the start with one log line, and a
 backend that fails holds off until `r__framegen` changes. `vid_fps_limit` keeps counting shown frames: the renderer
 sets `Device.dwFramesPerRender` (generated + 1 while generating) and the CPU limiter paces rendered frames at
 `limit / dwFramesPerRender`; where the renderer owns the limit (`IRender::OwnFrameLimit`) the CPU limiter stands
@@ -449,8 +492,8 @@ AMD FSR frame generation (`r__framegen st_fg_fsr`, `da_framegen_fsr_vk.cpp`, `am
   (`DeviceCreateInfo::presentQueues`). FFX submits to the layer's graphics and compute queues under the layer's
   locks (`gvk::SubmitToQueue`). The UI composition runs on the present queue.
 - **One context, several chains.** A resize or a vsync change destroys the chain and makes the next one under
-  the same swap chain context (FFX holds one chain at a time); only the chain that ends frame generation takes
-  the context with it.
+  the same swap chain context (FFX holds one chain at a time); only the chain that ends frame generation, or one of
+  other colours, takes the context with it.
 - **Streamline.** The runtime makes and presents its real chain through its own imports of `vulkan-1.dll`; where
   Streamline runs they are pointed at its interposer (`da_ffx_vk_route_swapchain`), so its per-frame bookkeeping
   sees every present and DLSS upscaling runs under the generation.
@@ -483,12 +526,11 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
   builds and compacting copies are ordered by barriers (`gvk::AccelBarrier`), the skinned vertices and the vegetation's
   tables, which the device writes, go to their read state before every pass (`da_rt_require_geometry`), the scene's
   textures go to their read layout when they changed (`gvk::RequireRead`, `TextureWriteGeneration`).
-  A section takes the frame's render targets off while it runs and puts them back: the passes read the depth the
-  frame still has bound as its depth target, and an input that is also bound for output reads as null (the
-  occlusion then took every pixel for sky and traced nothing).
+  A section leaves the frame's render targets where they are: a dispatch ends the rendering, and the depth it reads
+  goes back to being the depth target at the next draw.
 - **Objects.** Every acceleration structure in a buffer of its own (256-byte aligned, as the scratch), compacted
   sizes through a query pool, the empty scene a built top level without instances, frame data (instances,
-  per-frame tables) in the context's upload pages by address. Vertex and index buffers carry the
+  per-frame tables) in the context's frame memory by address. Vertex and index buffers carry the
   build-input and storage usages, so the level's own buffers feed the builds and the bindless slots as they are.
 - **The passes' own shapes** (raytracing.md 3.3, 3.5, 3.6, 3.9, 3.15, 3.16): the filters' guide (`rt/rt_guide.hlsl`),
   the occlusion traced on one pixel of each 2x2 block on High and Ultra and rebuilt by `rt/rt_ao_temporal.hlsl`, its
@@ -661,7 +703,8 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   load leaves the texture with the mips it has. A level no draw
   needed for 20 seconds steps one level down, a chain no pass bound for two minutes gives way to the tail at once
   (the tail stays beside every chain); while the video memory is within 1 GB of its budget those waits are 5 and 15
-  seconds, the longest idle first, until 1.5 GB is free. The precache's frames ask for what the first view needs and
+  seconds, the longest idle first, until 1.5 GB is free, and what gives memory back goes before every chain that would take
+  more of it. The precache's frames ask for what the first view needs and
   the loading screen waits for it. A texture of the traced scene's tables keeps at least its 512-texel mip
   (`CTexture::stream_floor`): a texture only the rays see asks for that much. A stock tree a SpeedTree model replaces keeps
   its tail; the trees' bake reads its whole chain for that frame alone (`CTexture::Ready`) and the stream takes it
@@ -674,8 +717,9 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
     all of it has come (`da_texture_stream_join`).
   - In play the textures of a model that is loaded, or of a piece of the level that streams in, are asked for with it
     (`TexturesAhead`). It is drawn from the first frame all of them are there, never with some of them missing
-    (`da_texture_stream_there`, as the scene is gathered); a model that is seen meanwhile raises its files before all others and
-    has them come with the level it needs.
+    (`da_texture_stream_there`, as the scene is gathered); a model that is seen meanwhile raises its files before all others, by
+    its size on the screen, and has them come with the level it needs. The same gathering asks for a texture that nobody has
+    asked for since its level ended.
   - What somebody will need in a while - the next sky and its clouds, half a minute before their hour (`env::Sky`) - is
     announced; until it is there its owner draws something else.
   - A pass that binds a texture whose file has not come loads it there and then (`CTexture::apply_load`): the hands, the

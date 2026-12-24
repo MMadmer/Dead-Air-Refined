@@ -9,8 +9,7 @@
 #pragma once
 
 #include "memory_space.h"
-
-class CEntityAlive;
+#include "entity_alive.h"
 
 class CMemberEnemy
 {
@@ -19,7 +18,7 @@ public:
     using mask_type = _flags<squad_mask_type>;
 
 public:
-    const CEntityAlive* m_object;
+    ObjectRef<const CEntityAlive> m_object;
     mask_type m_mask;
     mask_type m_distribute_mask;
     float m_probability;

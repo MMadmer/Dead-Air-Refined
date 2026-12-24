@@ -13,7 +13,7 @@ enum ETask
 struct SControlledInfo
 {
     ETask m_task;
-    const CEntity* m_object;
+    ObjectRef<const CEntity> m_object;
     Fvector m_position;
     u32 m_node;
     float m_radius;

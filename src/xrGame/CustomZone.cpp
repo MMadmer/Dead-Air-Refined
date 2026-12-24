@@ -1297,6 +1297,7 @@ void CCustomZone::ZoneDisable() { SwitchZoneState(eZoneStateDisabled); };
 
 void CCustomZone::BornArtefact()
 {
+    erase_lost(m_SpawnedArtefacts, std::identity{});
     if (!m_zone_flags.test(eSpawnBlowoutArtefacts) || m_SpawnedArtefacts.empty())
         return;
 

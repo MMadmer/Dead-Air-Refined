@@ -330,13 +330,24 @@ std::error_code replace_file(const std::filesystem::path& path, const std::span<
     return error;
 }
 
-void forget_mapped_pages(const u8* data, const size_t size)
+namespace
 {
-    const uintptr_t page = static_cast<uintptr_t>(sysconf(_SC_PAGESIZE)), at = reinterpret_cast<uintptr_t>(data);
+void advise(const Bytes part, const int advice)
+{
+    const uintptr_t page = static_cast<uintptr_t>(sysconf(_SC_PAGESIZE)), at = reinterpret_cast<uintptr_t>(part.data());
     const uintptr_t first = at / page * page;
-    // The first ones to go when memory is wanted. (Not MADV_DONTNEED: it empties what may lie at the addresses by now.)
-    madvise(reinterpret_cast<void*>(first), at + size - first, MADV_COLD);
+    madvise(reinterpret_cast<void*>(first), at + part.size() - first, advice);
 }
+} // namespace
+
+void fetch_mapped_pages(const std::span<const Bytes> parts)
+{
+    for (const Bytes part : parts)
+        advise(part, MADV_WILLNEED);
+}
+
+// The first ones to go when memory is wanted. (Not MADV_DONTNEED: it empties what may lie at the addresses by now.)
+void forget_mapped_pages(const u8* data, const size_t size) { advise({data, size}, MADV_COLD); }
 
 bool flush_to_disk(pcstr path)
 {

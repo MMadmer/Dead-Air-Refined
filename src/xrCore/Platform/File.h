@@ -146,6 +146,11 @@ using Bytes = std::span<const u8>;
     return replace_file(native_path(path), bytes, durable);
 }
 
+// Asks for these parts of mapped files, all of them at once: they are read from the disk into the system's file cache, and
+// who touches them then waits for no disk. What is there already costs next to nothing, what has no room is left out. The
+// caller may wait for the disk.
+void fetch_mapped_pages(std::span<const Bytes> parts);
+
 // Lets the pages of a mapped file go out of the process; they stay in the system's file cache. A tenth of a second for every
 // gigabyte that was read. Addresses nothing lies at any more are passed over.
 void forget_mapped_pages(const u8* data, size_t size);

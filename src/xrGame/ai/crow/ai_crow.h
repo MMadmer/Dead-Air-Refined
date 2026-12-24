@@ -8,6 +8,7 @@
 
 #include "entity_alive.h"
 #include "flight_route.h"
+#include "xrCore/AnyButLast.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 
 class CMotionDef;
@@ -49,7 +50,8 @@ class CAI_Crow : public CEntity
     {
         using SoundSVec = svector<ref_sound, MAX_SND_COUNT>;
         SoundSVec m_Sounds;
-        ref_sound& GetRandom() { return m_Sounds[Random.randI(0, m_Sounds.size())]; }
+        AnyButLast m_Takes;
+        ref_sound& GetRandom() { return m_Sounds[m_Takes.next(u32(m_Sounds.size()))]; }
         void Load(LPCSTR prefix);
         void Unload();
     };

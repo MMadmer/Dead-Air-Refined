@@ -19,8 +19,8 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$GameRoot = "D:\Games\Dead Air",
-    [string]$BuildRoot = "D:\Games\Dead Air\DeadAir-x64\bin\x64\Release",
+    [string]$GameRoot = (& "$PSScriptRoot\..\..\place.ps1" game),
+    [string]$BuildRoot = (Join-Path $PSScriptRoot "..\..\..\bin\x64\Release"),
     [string]$SaveName = "optimization_test",
     [string]$Label = "render",
     [ValidateSet("fullscreen", "borderless", "windowed")]

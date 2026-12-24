@@ -10,7 +10,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Level_Bullet_Manager.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "player_hud.h"
 #include "ActorEffector.h"
@@ -605,27 +605,27 @@ bool CWeaponKnife::SelectBestHitVictim(
     return !m_spartial_query_res.empty();
 }
 
-bool CWeaponKnife::RayQueryCallback(collide::rq_result& result, LPVOID this_ptr)
-{
-    CWeaponKnife* me = static_cast<CWeaponKnife*>(this_ptr);
-    if (result.O && (result.O->ID() != me->m_except_id))
-    {
-        me->m_last_picked_obj = result.O;
-        return FALSE; // first hit
-    }
-    return TRUE;
-}
-
 IGameObject* CWeaponKnife::TryPick(Fvector const& start_pos, Fvector const& dir, float const dist)
 {
     collide::ray_defs tmp_rdefs(start_pos, dir, dist, CDB::OPT_FULL_TEST, collide::rqtObject);
     m_ray_query_results.r_clear();
-    m_last_picked_obj = nullptr;
     VERIFY(H_Parent());
-    m_except_id = H_Parent()->ID();
-    Level().ObjectSpace.RayQuery(
-        m_ray_query_results, tmp_rdefs, &CWeaponKnife::RayQueryCallback, static_cast<LPVOID>(this), nullptr, nullptr);
-    return m_last_picked_obj;
+
+    struct FirstHit
+    {
+        const u16 except_id;
+        IGameObject* object{};
+    } hit{H_Parent()->ID()};
+    const auto take_first = [](collide::rq_result& result, LPVOID to) -> bool
+    {
+        FirstHit& first = *static_cast<FirstHit*>(to);
+        if (!result.O || result.O->ID() == first.except_id)
+            return true;
+        first.object = result.O;
+        return false;
+    };
+    Level().ObjectSpace.RayQuery(m_ray_query_results, tmp_rdefs, take_first, &hit, nullptr, nullptr);
+    return hit.object;
 }
 
 // predicates implementation

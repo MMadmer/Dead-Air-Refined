@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The reader of configs (xrCore, CInifile): sections, their parents and their keys are what the released engine read of the same
+// files.
+
 #include "xrCore/xrCore.h"
 
 #include "check.h"

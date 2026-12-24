@@ -419,7 +419,7 @@ void CActor::ActorUse()
 
     if (Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
     {
-        const collide::rq_result& rayQuery = HUD().GetCurrentRayQuery();
+        const collide::rq_result rayQuery = HUD().GetCurrentRayQuery();
         CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
         bool canCapture = object && object->ActorCanCapture() && object->m_pPhysicsShell &&
             object->m_pPhysicsShell->isActive();
@@ -466,7 +466,7 @@ void CActor::ActorUse()
     {
         if (m_pPersonWeLookingAt)
         {
-            CEntityAlive* pEntityAliveWeLookingAt = smart_cast<CEntityAlive*>(m_pPersonWeLookingAt);
+            CEntityAlive* pEntityAliveWeLookingAt = smart_cast<CEntityAlive*>(m_pPersonWeLookingAt.get());
 
             VERIFY(pEntityAliveWeLookingAt);
 
@@ -493,7 +493,7 @@ void CActor::ActorUse()
 
         if (!Level().IR_GetKeyState(SDL_SCANCODE_LSHIFT))
         {
-            const collide::rq_result& rayQuery = HUD().GetCurrentRayQuery();
+            const collide::rq_result rayQuery = HUD().GetCurrentRayQuery();
             const CGameObject* object = smart_cast<CGameObject*>(rayQuery.O);
             if (object && object->part<Parts::Seats>())
             {
@@ -530,7 +530,7 @@ void CActor::ActorCarry()
     if (m_pUsableObject && !m_pUsableObject->nonscript_usable())
         return;
 
-    const collide::rq_result& rayQuery = HUD().GetCurrentRayQuery();
+    const collide::rq_result rayQuery = HUD().GetCurrentRayQuery();
     CPhysicsShellHolder* object = smart_cast<CPhysicsShellHolder*>(rayQuery.O);
     if (!object || !object->ActorCanCapture() || !object->m_pPhysicsShell || !object->m_pPhysicsShell->isActive())
         return;

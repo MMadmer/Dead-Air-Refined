@@ -20,7 +20,10 @@ IC void CDangerManager::reset()
     m_selected = nullptr;
 }
 
-IC const CDangerObject* CDangerManager::selected() const { return (m_selected); }
+IC const CDangerObject* CDangerManager::selected() const
+{
+    return m_selected && !m_selected->lost() ? m_selected : nullptr;
+}
 IC const CDangerManager::OBJECTS& CDangerManager::objects() const { return (m_objects); }
 IC u32 CDangerManager::time_line() const { return (m_time_line); }
 IC void CDangerManager::time_line(u32 value) { m_time_line = value; }

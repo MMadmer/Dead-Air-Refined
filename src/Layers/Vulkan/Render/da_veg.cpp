@@ -1499,19 +1499,15 @@ void bend_dispatch(CBackend& cmd, u32 first, u32 count)
     cmd.set_c("da_plant_jobs0", float(first), float(count), float(gx), 0.f);
     set_bend(cmd);
     cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, 0.f);
-    cmd.SRVSManager.SetCSResource(1, plants().axes_b.srv);
-    cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
-    cmd.SRVSManager.SetCSResource(7, g.bend_jobs_b.srv);
+    cmd.set_Resource(gvk::Stage::CS, 1, plants().axes_b.srv);
+    cmd.set_Resource(gvk::Stage::CS, 2, g.inst_b.srv);
+    cmd.set_Resource(gvk::Stage::CS, 7, g.bend_jobs_b.srv);
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &g.bend_b.uav, &initial);
     cmd.Compute(gx, gy, 1);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    for (const u32 slot : {1u, 2u, 7u})
-        cmd.SRVSManager.SetCSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    cmd.clear_CS_resources();
 }
 
 // Words [first, the end) of the frame's jobs to the GPU.
@@ -1924,19 +1920,11 @@ void mesh_begin(CBackend& cmd, const ref_shader& shader, u32 pass, const Fvector
     cmd.xforms.m_v.transform_dir(up, Fvector{0.f, 1.f, 0.f});
     cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
     set_bend(cmd);
-    cmd.SRVSManager.SetVSResource(1, plants().axes_b.srv);
-    cmd.SRVSManager.SetVSResource(2, g.inst_b.srv);
-    cmd.SRVSManager.SetVSResource(4, g.tables_b.srv);
-    cmd.SRVSManager.SetVSResource(5, g.bend_b.srv);
-    cmd.SRVSManager.SetPSResource(4, g.tables_b.srv);
-}
-
-void mesh_end(CBackend& cmd)
-{
-    for (const u32 slot : {1u, 2u, 4u, 5u, 7u, 8u, 9u, 10u})
-        cmd.SRVSManager.SetVSResource(slot, nullptr);
-    cmd.SRVSManager.SetPSResource(4, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
+    cmd.set_Resource(gvk::Stage::VS, 1, plants().axes_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 2, g.inst_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 4, g.tables_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 5, g.bend_b.srv);
+    cmd.set_Resource(gvk::Stage::PS, 4, g.tables_b.srv);
 }
 
 bool create_mesh_shaders(MeshShaders& s)
@@ -1984,20 +1972,15 @@ bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const
     for (u32 k = 0; k < 6; ++k)
         cmd.set_ca("da_tree_cut_planes", k, planes[k].x, planes[k].y, planes[k].z, planes[k].w);
     da_hzb_bind(cmd, 8, hzb);
-    cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
-    cmd.SRVSManager.SetCSResource(9, items.srv);
-    cmd.SRVSManager.SetCSResource(10, table.srv);
+    cmd.set_Resource(gvk::Stage::CS, 2, g.inst_b.srv);
+    cmd.set_Resource(gvk::Stage::CS, 9, items.srv);
+    cmd.set_Resource(gvk::Stage::CS, 10, table.srv);
     const UINT initial[2] = {~0u, ~0u};
     gvk::UnorderedAccessView* uavs[2] = {out.uav, args.uav};
     gvk::UnorderedAccessView* none[2]{};
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
     cmd.Compute(rows, 1, 1);
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
-    for (const u32 slot : {2u, 9u, 10u})
-        cmd.SRVSManager.SetCSResource(slot, nullptr);
-    da_hzb_unbind(cmd, 8);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    cmd.clear_CS_resources();
     // The compute pass leaves the G-buffer's targets, viewport and stencil to the draws after it (a caller inside another
     // break restores them itself).
     if (view && restore)

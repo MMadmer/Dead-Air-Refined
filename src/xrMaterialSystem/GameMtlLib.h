@@ -5,10 +5,13 @@
 #include "xrCommon/xr_vector.h"
 
 #include "xrSound/Sound.h"
+#include "xrCore/AnyButLast.h"
 #include "Include/xrRender/WallMarkArray.h"
 #include "Include/xrRender/RenderFactory.h"
 
 #include <atomic>
+
+class CGameMtlLibrary;
 
 constexpr u32 GAMEMTLS_CHUNK_VERSION      = 0x1000;
 constexpr u32 GAMEMTLS_CHUNK_AUTOINC      = 0x1001;
@@ -166,6 +169,7 @@ public:
     xr_vector<ref_sound> BreakingSounds;
     xr_vector<ref_sound> StepSounds;
     xr_vector<ref_sound> CollideSounds;
+    AnyButLast CollideTakes;
     xr_vector<shared_str> CollideParticles;
     FactoryPtr<IWallMarkArray> CollideMarks;
     // The lists as the library spelled them (Load): a material made at runtime copies another's pairs from these.
@@ -179,6 +183,12 @@ public:
     }
 
     ~SGameMtlPair();
+
+    // Of the sounds of a collision, when there are any.
+    [[nodiscard]] ref_sound& next_collide_sound()
+    {
+        return CollideSounds[CollideTakes.next(u32(CollideSounds.size()))];
+    }
 
     [[nodiscard]] int GetMtl0() const { return mtl0; }
     [[nodiscard]] int GetMtl1() const { return mtl1; }

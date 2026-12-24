@@ -208,6 +208,12 @@ void SetSubmitThread(gvk::Device* device, bool enabled);
 using PresentMarker = void (*)(void* token, bool end);
 void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
 
+// The colours of a chain follow the format of its back buffer: R10G10B10A2_UNORM is HDR10 (BT.2020, the PQ curve),
+// R16G16B16A16_FLOAT is scRGB (linear BT.709, 1.0 = 80 nits), any other is sRGB. False once the last driver chain could
+// not be made for them, the display having left its HDR mode: it shows sRGB then, and the caller resizes the buffers to a
+// format of 8 bits.
+bool CarriesOutput(gvk::SwapChain* chain);
+
 // How many driver chains were made behind `chain`: a setting the driver keeps per chain is given again when it moved.
 UINT SwapChainGeneration(gvk::SwapChain* chain);
 
@@ -402,8 +408,8 @@ void FreeBindless(gvk::Device* device, UINT index, UINT count); // reusable afte
 void SetComputePushConstants(gvk::Context* context, const void* data, UINT size);
 
 // Keeps the compute shader, the first `srvs` shader resources, the first `uavs` unordered access views, constant
-// buffer 0, samplers 0-3 and the output merger's targets of `context`; RestoreComputeSection binds them again.
-// Sections nest. Unlike Get* calls, neither waits for the recording thread.
+// buffer 0 and samplers 0-3 of `context`; RestoreComputeSection binds them again.
+// Sections nest. Neither call waits for the recording thread.
 void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs);
 void RestoreComputeSection(gvk::Context* context);
 
@@ -570,6 +576,7 @@ using impl::SetNextPresentId;
 using impl::SetSubmitThread;
 using impl::PresentMarker;
 using impl::SetPresentMarker;
+using impl::CarriesOutput;
 using impl::SwapChainGeneration;
 using impl::AntiLagStage;
 using impl::AntiLagUpdate;

@@ -7,9 +7,6 @@
 #include "map_location.h"
 #include "Actor.h"
 #include "GameUI.h"
-#include "ui/UIPdaWnd.h"
-#include "encyclopedia_article.h"
-#include "ui/UIMapWnd.h"
 #include "known_infos.h"
 
 #include <limits>
@@ -278,10 +275,11 @@ void CGameTaskManager::AskQuestions()
 {
     if (!m_questions_known)
         ListQuestions();
-    if (m_questions.empty())
+    // the infos are the actor's and the functions ask about him: without him the questions wait
+    const CActor* actor = g_actor;
+    if (m_questions.empty() || !actor)
         return;
 
-    const CActor* actor = Actor();
     const auto infos_revision = [actor] {
         const KnownInfos* infos = actor->GetKnownInfos();
         return infos ? infos->Revision() : 0;
@@ -455,8 +453,7 @@ u32 CGameTaskManager::GetTaskCount(ETaskState state, ETaskType type)
 
 void CGameTaskManager::DumpCounts()
 {
-    if (!m_questions_known)
-        ListQuestions();
+    // the questions as they were last listed: a function that is being asked may be the one who wants to know
     const float seconds = Device.fTimeGlobal - m_counted_from;
     Msg("- tasks: %zu kept, %zu in progress; %zu objectives something may end, asked %.1f times a second", Tasks().size(),
         InProgress().size(), m_questions.size(), seconds > 0.f ? float(m_times_asked) / seconds : 0.f);

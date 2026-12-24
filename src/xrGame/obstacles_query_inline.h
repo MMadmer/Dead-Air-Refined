@@ -40,16 +40,6 @@ IC void obstacles_query::copy(const obstacles_query& object)
     m_actual = object.m_actual;
 }
 
-IC void obstacles_query::add(const CGameObject* object)
-{
-    VERIFY(object);
-    if (m_obstacles.find(object) != m_obstacles.end())
-        return;
-
-    m_actual = false;
-    m_obstacles.insert_or_assign(object, u32(-1));
-}
-
 IC bool obstacles_query::refresh_objects()
 {
     m_actual = false;

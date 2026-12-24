@@ -5,6 +5,8 @@
 
 #include "xrCore/xr_types.h"
 
+#include <atomic>
+
 struct CrashRuntimeTelemetry
 {
     size_t textureBytes{};
@@ -33,6 +35,15 @@ struct CrashGpuMemory
 // second and by a thread that has failed: it takes no lock and makes no call that may wait on the graphics driver.
 using CrashGpuMemoryProvider = bool (*)(u32 vendorId, u32 deviceId, CrashGpuMemory& figures);
 
+// The end of the log, whatever its file has of it: the bytes since the start of the program, each at its number modulo the
+// size.
+struct LogEnd
+{
+    std::atomic<u64> written;
+    std::atomic<u64> file_start; // the number of the file's first byte
+    char bytes[256 * 1024];
+};
+
 namespace Platform
 {
 struct Fault;
@@ -57,8 +68,8 @@ void OnFilesystemInitialized();
 // The player's configuration, a full path or a name in the folder of the app data.
 void SetUserConfig(pcstr name);
 void SetLogFile(pcstr path);
-// Every line the log gets, from under its lock. The file may still lack the last ones when the game ends.
-void NoteLogLine(pcstr line);
+// The log writes itself here, where the reporter sees it too.
+LogEnd& LogMemory();
 
 // The content's state as the mount gate found it. What was noted of archives before is forgotten.
 void SetContent(pcstr state_folder, bool manifest);

@@ -130,7 +130,7 @@ void CUIActorMenu::DropAllCurrentItem()
         for (u32 i = 0; i < cnt; ++i)
         {
             CUICellItem* itm = CurrentItem()->PopChild(nullptr);
-            PIItem iitm = (PIItem)itm->m_pData;
+            PIItem iitm = itm->item();
             SendEvent_Item_Drop(iitm, m_pActorInvOwner->object_id());
         }
 
@@ -151,7 +151,7 @@ bool CUIActorMenu::DropAllItemsFromRuck(bool quest_force)
     {
         CUICellItem* ci = m_pLists[eInventoryBagList]->GetItemIdx(i);
         VERIFY(ci);
-        PIItem item = (PIItem)ci->m_pData;
+        PIItem item = ci->item();
         VERIFY(item);
 
         if (!quest_force && item->IsQuestItem())
@@ -163,7 +163,7 @@ bool CUIActorMenu::DropAllItemsFromRuck(bool quest_force)
         for (u32 j = 0; j < cnt; ++j)
         {
             CUICellItem* child_ci = ci->PopChild(nullptr);
-            PIItem child_item = (PIItem)child_ci->m_pData;
+            PIItem child_item = child_ci->item();
             SendEvent_Item_Drop(child_item, m_pActorInvOwner->object_id());
         }
         SendEvent_Item_Drop(item, m_pActorInvOwner->object_id());
@@ -199,14 +199,16 @@ bool FindItemInList(CUIDragDropListEx* lst, PIItem pItem, CUICellItem*& ci_res)
     return false;
 }
 
-// The cells whose items are gone without the inventory telling the menu - a trader's stock or a box's contents released by
-// a script while they are shown: the event that drops a cell (OnInventoryAction) covers the actor's lists alone, and
-// the cell's next frame read the freed item (its condition bar: the 1.6.2 reports' "crash out of nowhere"). Every list,
-// every stacked child; the removal compares pointers, it reads no item.
-bool RemoveItemFromList(CUIDragDropListEx* lst, PIItem pItem);
-
+// The cells whose items are gone without the inventory telling the menu: a trader's stock or a box's contents released by
+// a script while they are shown. OnInventoryAction covers the actor's lists alone. Every list, every stacked child.
 void CUIActorMenu::PruneDeadCells()
 {
+    if (m_pCurrentCellItem && m_pCurrentCellItem->outlived_its_item())
+        SetCurrentItem(nullptr);
+    if (CUIDragDropListEx::m_drag_item)
+        if (CUICellItem* drag = CUIDragDropListEx::m_drag_item->ParentItem(); drag && drag->outlived_its_item())
+            drag->OwnerList()->DestroyDragItem();
+
     bool removed = false;
     for (CUIDragDropListEx* lst : m_pLists)
     {
@@ -214,28 +216,20 @@ void CUIActorMenu::PruneDeadCells()
             continue;
         for (u32 i = 0; i < lst->ItemsCount();)
         {
-            CUICellItem* ci = lst->GetItemIdx(i);
-            PIItem dead = nullptr;
-            for (u32 j = 0; j < ci->ChildsCount() && !dead; ++j)
-                if (auto* child = smart_cast<CUIInventoryCellItem*>(ci->Child(j)); child && !CInventoryItem::IsAlive(child->object()))
-                    dead = child->object();
-            if (auto* cell = smart_cast<CUIInventoryCellItem*>(ci); !dead && cell && !CInventoryItem::IsAlive(cell->object()))
-                dead = cell->object();
+            CUICellItem* cell = lst->GetItemIdx(i);
+            CUICellItem* dead = cell->outlived_its_item() ? cell : nullptr;
+            for (u32 j = 0; j < cell->ChildsCount() && !dead; ++j)
+                if (cell->Child(j)->outlived_its_item())
+                    dead = cell->Child(j);
             if (!dead)
             {
                 ++i;
                 continue;
             }
-            if (CurrentIItem() == dead)
-                SetCurrentItem(nullptr);
-            if (CUIDragDropListEx::m_drag_item)
-                if (auto* drag = smart_cast<CUIInventoryCellItem*>(CUIDragDropListEx::m_drag_item->ParentItem()); drag && drag->object() == dead)
-                    drag->OwnerList()->DestroyDragItem();
             Msg("! [actor menu] a cell outlived its item: removed from the list");
-            if (RemoveItemFromList(lst, dead))
-                removed = true;
-            else
-                ++i;
+            CUICellItem* dying_cell = lst->RemoveItem(dead, false);
+            xr_delete(dying_cell);
+            removed = true;
         }
     }
     if (removed)
@@ -485,7 +479,7 @@ void CUIActorMenu::InitInventoryContents(CUIDragDropListEx* pBagList, bool onlyB
 
 bool CUIActorMenu::TryActiveSlot(CUICellItem* itm)
 {
-    PIItem iitem = (PIItem)itm->m_pData;
+    PIItem iitem = itm->item();
     u16 slot = iitem->BaseSlot();
 
     if (slot == GRENADE_SLOT)
@@ -516,7 +510,7 @@ bool CUIActorMenu::ToSlotScript(CScriptGameObject* GO, bool force_place, u16 slo
     for (CUIWindow* it : child_list)
     {
         CUICellItem* i = static_cast<CUICellItem*>(it);
-        PIItem pitm = static_cast<PIItem>(i->m_pData);
+        PIItem pitm = i->item();
         if (pitm == iitem)
         {
             if (!ToSlot(i, force_place, slot_id))
@@ -532,7 +526,7 @@ bool CUIActorMenu::ToSlotScript(CScriptGameObject* GO, bool force_place, u16 slo
 bool CUIActorMenu::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
 {
     CUIDragDropListEx* old_owner = itm->OwnerList();
-    PIItem iitem = (PIItem)itm->m_pData;
+    PIItem iitem = itm->item();
 
     // Here and not in CInventory::Slot: Slot() also runs on load, spawn and restore, and a scene
     // there would leave the player without his armour after every load. ToSlot is the player's
@@ -652,7 +646,7 @@ bool CUIActorMenu::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
                 return false;
 
             CUICellItem* slot_cell = slot_list->GetItemIdx(0);
-            if (!(slot_cell && static_cast<PIItem>(slot_cell->m_pData) == _iitem))
+            if (!(slot_cell && slot_cell->item() == _iitem))
                 return false;
 
             if (ToBag(slot_cell, false) == false)
@@ -660,13 +654,13 @@ bool CUIActorMenu::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
         }
         else
         {
-            //Alundaio: Since the player's inventory is being used as a slot we need to search for cell with matching m_pData
+            //Alundaio: Since the player's inventory is being used as a slot we need to search for the cell with the same item
             auto container = slot_list->GetContainer();
             auto child_list = container->GetChildWndList();
             for (auto& it : child_list)
             {
                 CUICellItem* i = static_cast<CUICellItem*>(it);
-                const PIItem pitm = static_cast<PIItem>(i->m_pData);
+                const PIItem pitm = i->item();
                 if (pitm == _iitem)
                 {
                     if (ToBag(i, false))
@@ -692,7 +686,7 @@ bool CUIActorMenu::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
 
 bool CUIActorMenu::ToBag(CUICellItem* itm, bool b_use_cursor_pos)
 {
-    PIItem iitem = (PIItem)itm->m_pData;
+    PIItem iitem = itm->item();
 
     bool b_own_item = (iitem->parent_id() == m_pActorInvOwner->object_id());
 
@@ -749,7 +743,7 @@ bool CUIActorMenu::ToBeltScript(CScriptGameObject* GO, bool b_use_cursor_pos)
     for (CUIWindow* it : child_list)
     {
         CUICellItem* i = static_cast<CUICellItem*>(it);
-        PIItem pitm = static_cast<PIItem>(i->m_pData);
+        PIItem pitm = i->item();
         if (pitm == iitem)
         {
             ToBelt(i, b_use_cursor_pos);
@@ -761,7 +755,7 @@ bool CUIActorMenu::ToBeltScript(CScriptGameObject* GO, bool b_use_cursor_pos)
 
 bool CUIActorMenu::ToBelt(CUICellItem* itm, bool b_use_cursor_pos)
 {
-    PIItem iitem = (PIItem)itm->m_pData;
+    PIItem iitem = itm->item();
     bool b_own_item = (iitem->parent_id() == m_pActorInvOwner->object_id());
 
     if (m_pActorInvOwner->inventory().CanPutInBelt(iitem))
@@ -842,7 +836,7 @@ bool CUIActorMenu::TryUseItem(CUICellItem* cell_itm)
     {
         return false;
     }
-    PIItem item = (PIItem)cell_itm->m_pData;
+    PIItem item = cell_itm->item();
 
     if (!smart_cast<CEatableItem*>(item))
     {
@@ -868,7 +862,7 @@ bool CUIActorMenu::TryUseItem(CUICellItem* cell_itm)
 
 bool CUIActorMenu::ToQuickSlot(CUICellItem* itm)
 {
-    PIItem iitem = (PIItem)itm->m_pData;
+    PIItem iitem = itm->item();
     CEatableItemObject* eat_item = smart_cast<CEatableItemObject*>(iitem);
     if (!eat_item)
         return false;
@@ -894,7 +888,7 @@ bool CUIActorMenu::ToQuickSlot(CUICellItem* itm)
 bool CUIActorMenu::OnItemDropped(PIItem itm, CUIDragDropListEx* new_owner, CUIDragDropListEx* old_owner)
 {
     CUICellItem* _citem = (new_owner->ItemsCount() == 1) ? new_owner->GetItemIdx(0) : nullptr;
-    PIItem _iitem = _citem ? (PIItem)_citem->m_pData : nullptr;
+    PIItem _iitem = _citem ? _citem->item() : nullptr;
 
     if (!_iitem)
         return false;
@@ -1067,7 +1061,7 @@ void CUIActorMenu::PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, b
             for (u32 i = 0; i < cell_item->ChildsCount(); ++i)
             {
                 CWeaponMagazined* childWeapon =
-                    smart_cast<CWeaponMagazined*>(static_cast<CWeapon*>(cell_item->Child(i)->m_pData));
+                    smart_cast<CWeaponMagazined*>(cell_item->Child(i)->item());
                 if (childWeapon && childWeapon->HaveAmmoInMagazine())
                 {
                     hasUnloadableAmmo = true;
@@ -1247,7 +1241,7 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
         detach(*weapon, nullptr);
         for (u32 i = 0; i < cell_item->ChildsCount(); ++i)
         {
-            PIItem childItem = static_cast<PIItem>(cell_item->Child(i)->m_pData);
+            PIItem childItem = cell_item->Child(i)->item();
             CWeapon* childWeapon = smart_cast<CWeapon*>(childItem);
             if (childWeapon)
                 detach(*childWeapon, childItem);
@@ -1323,7 +1317,7 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
         break;
     case INVENTORY_UNLOAD_MAGAZINE:
     {
-        CWeaponMagazined* weap_mag = smart_cast<CWeaponMagazined*>((CWeapon*)cell_item->m_pData);
+        CWeaponMagazined* weap_mag = smart_cast<CWeaponMagazined*>(cell_item->item());
         if (!weap_mag)
         {
             break;
@@ -1332,7 +1326,7 @@ void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
         for (u32 i = 0; i < cell_item->ChildsCount(); ++i)
         {
             CUICellItem* child_itm = cell_item->Child(i);
-            CWeaponMagazined* child_weap_mag = smart_cast<CWeaponMagazined*>((CWeapon*)child_itm->m_pData);
+            CWeaponMagazined* child_weap_mag = smart_cast<CWeaponMagazined*>(child_itm->item());
             if (child_weap_mag)
             {
                 child_weap_mag->UnloadMagazine();
@@ -1404,7 +1398,7 @@ void CUIActorMenu::MoveArtefactsToBag()
     while (m_pLists[eInventoryBeltList]->ItemsCount())
     {
         CUICellItem* ci = m_pLists[eInventoryBeltList]->GetItemIdx(0);
-        VERIFY(ci && ci->m_pData);
+        VERIFY(ci && ci->item());
         ToBag(ci, false);
     } // for i
     m_pLists[eInventoryBeltList]->ClearAll(true);

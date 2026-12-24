@@ -704,10 +704,3 @@ void CControlManagerCustom::critical_wound(LPCSTR anim)
 
     m_man->activate(ControlCom::eComCriticalWound);
 }
-//////////////////////////////////////////////////////////////////////////
-
-void CControlManagerCustom::remove_links(IGameObject* object)
-{
-    if (m_jump)
-        m_jump->remove_links(object);
-}

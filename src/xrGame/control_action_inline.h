@@ -24,5 +24,3 @@ IC CAI_Stalker& CControlAction::object() const
     VERIFY(m_object);
     return (*m_object);
 }
-
-IC void CControlAction::remove_links(IGameObject* object) {}

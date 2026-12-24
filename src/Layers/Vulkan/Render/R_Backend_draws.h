@@ -38,7 +38,6 @@ public:
     // Whether a triangle list goes through add().
     bool takes() const { return m_held || records(); }
     void add(const gvk::DrawRange& range, u32 vertices, u32 triangles);
-    bool waiting() const { return m_count != 0; }
     // The draws that wait go out with what is set now: whoever changes what a draw reads calls it first.
     void flush()
     {

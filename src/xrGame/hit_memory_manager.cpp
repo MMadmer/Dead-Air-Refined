@@ -27,23 +27,6 @@
 #include "Actor.h"
 #include "ai_debug.h"
 
-struct CHitObjectPredicate
-{
-    const IGameObject* m_object;
-
-    CHitObjectPredicate(const IGameObject* object) : m_object(object) {}
-    bool operator()(const MemorySpace::CHitObject& hit_object) const
-    {
-        if (!m_object)
-            return (!hit_object.m_object);
-
-        if (!hit_object.m_object)
-            return (false);
-
-        return (m_object->ID() == hit_object.m_object->ID());
-    }
-};
-
 CHitMemoryManager::~CHitMemoryManager()
 {
     clear_delayed_objects();
@@ -54,7 +37,7 @@ CHitMemoryManager::~CHitMemoryManager()
 const CHitObject* CHitMemoryManager::hit(const CEntityAlive* object) const
 {
     VERIFY(m_hits);
-    HITS::const_iterator I = std::find_if(m_hits->begin(), m_hits->end(), CHitObjectPredicate(object));
+    HITS::const_iterator I = std::find(m_hits->begin(), m_hits->end(), handle_of(object));
     if (m_hits->end() != I)
         return (&*I);
 
@@ -66,7 +49,7 @@ void CHitMemoryManager::Load(LPCSTR section) {}
 void CHitMemoryManager::reinit()
 {
     m_hits = nullptr;
-    m_last_hit_object_id = ALife::_OBJECT_ID(-1);
+    m_last_hit_object = nullptr;
     m_last_hit_time = 0;
 }
 
@@ -90,7 +73,7 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
 
     if (who && !fis_zero(amount))
     {
-        m_last_hit_object_id = who->ID();
+        m_last_hit_object = who;
         m_last_hit_time = Device.dwTimeGlobal;
     }
 
@@ -104,7 +87,7 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
     if (!entity_alive || (m_object->tfGetRelationType(entity_alive) == ALife::eRelationTypeFriend))
         return;
 
-    HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), object_id(who));
+    HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), handle_of(who));
     if (m_hits->end() == J)
     {
         CHitObject hit_object;
@@ -135,7 +118,7 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
     // A stalker's entry holds where it believes the hit came from (the estimate CAI_Stalker::Hit made just before).
     if (m_stalker)
     {
-        if (const auto entry = std::find(m_hits->begin(), m_hits->end(), object_id(who)); entry != m_hits->end())
+        if (const auto entry = std::find(m_hits->begin(), m_hits->end(), handle_of(who)); entry != m_hits->end())
             DaAi::Sense::apply_hit_estimate(*m_stalker, *entry);
     }
     // [ai:sense] end hit_estimate
@@ -143,7 +126,7 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
 
 void CHitMemoryManager::add(const CHitObject& _hit_object)
 {
-    if (_hit_object.m_object && smart_cast<CActor const*>(_hit_object.m_object) && psAI_Flags.test(aiIgnoreActor))
+    if (_hit_object.m_object && smart_cast<CActor const*>(_hit_object.m_object.get()) && psAI_Flags.test(aiIgnoreActor))
         return;
 
     VERIFY(m_hits);
@@ -156,7 +139,7 @@ void CHitMemoryManager::add(const CHitObject& _hit_object)
     hit_object.m_squad_mask.set(m_stalker->agent_manager().member().mask(m_stalker), TRUE);
 
     const CEntityAlive* entity_alive = hit_object.m_object;
-    HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), object_id(entity_alive));
+    HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), handle_of(entity_alive));
     if (m_hits->end() == J)
     {
         if (m_max_hit_count <= m_hits->size())
@@ -178,8 +161,8 @@ void CHitMemoryManager::add(const CHitObject& _hit_object)
 void CHitMemoryManager::update()
 {
     clear_delayed_objects();
+    forget_lost();
 
-    VERIFY(m_hits);
     const auto it = std::remove_if(m_hits->begin(), m_hits->end(), [](const CHitObject& object)
     {
         VERIFY(object.m_object);
@@ -204,7 +187,7 @@ void CHitMemoryManager::update()
 
 void CHitMemoryManager::enable(const IGameObject* object, bool enable)
 {
-    HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), object_id(object));
+    HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), handle_of(object));
     if (J == m_hits->end())
         return;
 
@@ -221,29 +204,10 @@ void CHitMemoryManager::remove(const MemorySpace::CHitObject* hit_object)
         m_hits->erase(I);
 }
 
-void CHitMemoryManager::remove_links(IGameObject* object)
+void CHitMemoryManager::forget_lost()
 {
-    if (m_last_hit_object_id == object->ID())
-    {
-        m_last_hit_object_id = ALife::_OBJECT_ID(-1);
-        m_last_hit_time = 0;
-    }
-
     VERIFY(m_hits);
-    HITS::iterator I = std::find_if(m_hits->begin(), m_hits->end(), CHitObjectPredicate(object));
-    if (I != m_hits->end())
-        m_hits->erase(I);
-
-    if (!m_selected_hit)
-        return;
-
-    if (!m_selected_hit->m_object)
-        return;
-
-    if (m_selected_hit->m_object->ID() != object->ID())
-        return;
-
-    xr_delete(m_selected_hit);
+    erase_lost(*m_hits, &CHitObject::m_object);
 }
 
 void CHitMemoryManager::save(NET_Packet& packet) const

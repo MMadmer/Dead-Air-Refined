@@ -196,6 +196,8 @@ void CSightManager::setup(const CSightAction& sight_action)
 
 void CSightManager::update()
 {
+    forget_lost();
+
     if (!enabled())
         return;
 
@@ -238,12 +240,10 @@ void CSightManager::update()
     inherited::update();
 }
 
-void CSightManager::remove_links(IGameObject* object)
+void CSightManager::forget_lost()
 {
-    setup_actions::iterator I = actions().begin();
-    setup_actions::iterator E = actions().end();
-    for (; I != E; ++I)
-        (*I).second->remove_links(object);
+    for (const setup_pair& action : actions())
+        action.second->forget_lost();
 }
 
 Fvector CSightManager::object_position() const

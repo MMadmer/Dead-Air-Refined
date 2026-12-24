@@ -213,9 +213,9 @@ void Skeleton::limit(CBoneData& bone, int axis, float lo_degrees, float hi_degre
 void Skeleton::bind()
 {
     instances.resize(bones.size());
-    m_visible = {};
-    for (const CBoneData* bone : bones)
-        m_visible.set(bone->GetSelfID());
+    m_visible.clear();
+    for (u32 id = 0; id < bones.size(); ++id)
+        m_visible.set(id);
     m_root = 0;
     m_box.invalidate();
     for (CBoneData* bone : bones)

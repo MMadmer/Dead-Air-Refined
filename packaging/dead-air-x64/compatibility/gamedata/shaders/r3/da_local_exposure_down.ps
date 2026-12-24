@@ -2,7 +2,7 @@
 #include "common.h"
 #include "da_local_exposure.h"
 
-// The frame's log luminance and its square over one texel of the map: 8 x 8 bilinear taps spread over the texel.
+// The log luminance of the toned frame and its square over one texel of the map: 8 x 8 bilinear taps spread over it.
 
 struct v2p
 {
@@ -20,7 +20,7 @@ float2 main(v2p I) : SV_Target
 		[unroll]
 		for (int x = 0; x < 8; ++x)
 		{
-			const float l = da_lexp_log(s_image.SampleLevel(smp_rtlinear, first + tap * float2(x, y), 0).rgb);
+			const float l = da_lexp_log(da_scene_to_display(s_image.SampleLevel(smp_rtlinear, first + tap * float2(x, y), 0).rgb));
 			sum += float2(l, l * l);
 		}
 	return sum / 64.0f;

@@ -10,6 +10,8 @@
 
 #include "xrScriptEngine.hpp"
 
+class CScriptEngine;
+
 class CScriptThread
 {
     friend class CScriptEngine;

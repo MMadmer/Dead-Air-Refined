@@ -1,4 +1,4 @@
-"""Put this checkout's build and its gamedata overlay into the live install (D:\\Games\\Dead Air), or the install given.
+"""Put this checkout's build and its gamedata overlay into the installed game (tools/places.py), or the install given.
 
 Every file goes in by rename from a temp copy next to it, so a hardlink shared with the live game is
 replaced, never written through. Content bundles are deployed separately by deploy_dead_air_x64_content.ps1.
@@ -12,7 +12,10 @@ import sys
 import tempfile
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-DST = r"D:/Games/Dead Air"
+sys.path.insert(0, os.path.join(REPO, 'tools'))
+from places import find  # noqa: E402
+
+DST = str(find('game'))
 RUNTIME_LIST = 'packaging/dead-air-x64/installer/runtime-files.txt'
 
 

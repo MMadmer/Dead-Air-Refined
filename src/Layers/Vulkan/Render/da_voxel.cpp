@@ -526,13 +526,11 @@ void draw(CBackend& cmd, const ref_shader& shader, const Pass& p, u32 first, u32
     cmd.set_Element(shader->E[0]);
     cmd.set_CullMode(CULL_CCW);
     cmd.set_c("da_voxel_draw", std::bit_cast<float>(first), g.eye.x, g.eye.z, g.eye_over * g.eye_over);
-    cmd.SRVSManager.SetVSResource(1, g.vb_srv);
-    cmd.SRVSManager.SetVSResource(2, p.recs.srv);
+    cmd.set_Resource(gvk::Stage::VS, 1, g.vb_srv);
+    cmd.set_Resource(gvk::Stage::VS, 2, p.recs.srv);
     cmd.set_Geometry(g.geom);
     HW.get_context(cmd.context_id)->IASetIndexBuffer(g.ib, gvk::FORMAT_R16_UINT, 0);
     cmd.RenderIndirect(p.args.buf, first * kArgWords * 4, count);
-    for (const u32 slot : {1u, 2u})
-        cmd.SRVSManager.SetVSResource(slot, nullptr);
 }
 
 bool holds(u32 pass) { return g.active && g.passes[pass].frame == Device.dwFrame && g.passes[pass].count; }
@@ -540,7 +538,6 @@ bool holds(u32 pass) { return g.active && g.passes[pass].frame == Device.dwFrame
 void draw_shadow(CBackend& cmd, u32 pass, u32 first, u32 count)
 {
     draw(cmd, g.s_shadow, g.passes[pass], first, count);
-    cmd.SRVSManager.Apply(cmd.context_id);
 }
 
 Fvector nearest_point(const Fbox& b, const Fvector& p)
@@ -724,13 +721,10 @@ void da_voxel_render_gbuffer(CBackend& cmd)
     cmd.set_Element(g.s_draw->E[0]);
     cmd.set_c("da_voxel_field", g.desc.origin[0], g.desc.origin[1], g.desc.origin[2], g.desc.voxel / float(VOX_UNIT));
     cmd.set_c("da_voxel_map", 1.f / g.desc.voxel, 1.f / float(g.desc.size[0]), 1.f / float(g.desc.size[1]), float(kIdMips - 1));
-    cmd.SRVSManager.SetPSResource(1, g.ids.srv);
-    cmd.SRVSManager.SetPSResource(2, g.heights.srv);
-    cmd.SRVSManager.SetPSResource(3, g.mats.srv);
+    cmd.set_Resource(gvk::Stage::PS, 1, g.ids.srv);
+    cmd.set_Resource(gvk::Stage::PS, 2, g.heights.srv);
+    cmd.set_Resource(gvk::Stage::PS, 3, g.mats.srv);
     draw(cmd, g.s_draw, g.passes[kView], 0, g.passes[kView].count);
-    for (const u32 slot : {1u, 2u, 3u})
-        cmd.SRVSManager.SetPSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
 }
 
 // The rays shade the near and the middle map's reach from what stands still, the terrain among it (da_rt_scene.cpp).
@@ -841,10 +835,9 @@ bool da_voxel_changed(u32& serial, Fbox& box)
 
 void da_voxel_ground_constants(CBackend& cmd, const DaVoxelMaps& maps)
 {
-    static const shared_str c_place("da_vx_place"), c_form("da_vx_form"), c_grass("da_vx_grass");
-    cmd.set_c(c_place, maps.origin.x, maps.origin.y, maps.origin.z, maps.heights ? 1.f / maps.voxel : 0.f);
-    cmd.set_c(c_form, float(maps.size[0]), float(maps.size[1]), maps.unit * 65535.f, 0.f);
-    cmd.set_c(c_grass, float(maps.grass & 0xFFFFu), float(maps.grass >> 16), 0.f, 0.f);
+    cmd.set_c("da_vx_place", maps.origin.x, maps.origin.y, maps.origin.z, maps.heights ? 1.f / maps.voxel : 0.f);
+    cmd.set_c("da_vx_form", float(maps.size[0]), float(maps.size[1]), maps.unit * 65535.f, 0.f);
+    cmd.set_c("da_vx_grass", float(maps.grass & 0xFFFFu), float(maps.grass >> 16), 0.f, 0.f);
 }
 
 bool da_voxel_rays(DaVoxelRays& out, xr_vector<DaVoxelChunk>& chunks)

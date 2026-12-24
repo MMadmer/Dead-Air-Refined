@@ -373,6 +373,9 @@ public:
     // limiter holds them.
     virtual u32 VsyncFrameLimit() const { return 0; }
 
+    // The display under the window went into its HDR mode or out of it, or shows its white at another brightness.
+    virtual void OnDisplayChanged() {}
+
     // Builds in the background the pipelines of earlier sessions whose shaders exist now.
     virtual void PrewarmPipelines() {}
 };

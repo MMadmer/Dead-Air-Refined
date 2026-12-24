@@ -14,5 +14,6 @@ float4 main (v2p I) : SV_Target
 	const float x = abs(I.tc.x);
 	const float thread = exp(-x * x * 90.0f);
 	const float glow = 0.3f * exp(-x * 5.0f) * saturate(4.0f - 4.0f * x);
-	return float4((thread.xxx + I.c * glow) * I.tc.y, 0.0f);
+	// As bright as a display shows it, whatever the exposure makes of the night around it.
+	return float4(da_scene_from_display((thread.xxx + I.c * glow) * I.tc.y), 0.0f);
 }

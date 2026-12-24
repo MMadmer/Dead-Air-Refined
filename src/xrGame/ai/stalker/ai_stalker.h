@@ -12,6 +12,7 @@
 #include "HandsMount.h"
 #include "AI_PhraseDialogManager.h"
 #include "step_manager.h"
+#include "xrEngine/ObjectRef.h"
 
 template <typename _object_type>
 class CActionBase;
@@ -121,11 +122,11 @@ public:
     // hook each ran a full inventory walk per update; invalidated on take/drop/enemy
     // change/reinit, so the within-frame answer is genuinely identical
     u32 m_best_item_frame{ u32(-1) };
-    CInventoryItem* m_best_item_to_kill;
+    ObjectRef<CInventoryItem> m_best_item_to_kill;
     float m_best_item_value;
-    CInventoryItem* m_best_ammo;
-    const CInventoryItem* m_best_found_item_to_kill;
-    const CInventoryItem* m_best_found_ammo;
+    ObjectRef<CInventoryItem> m_best_ammo;
+    ObjectRef<const CInventoryItem> m_best_found_item_to_kill;
+    ObjectRef<const CInventoryItem> m_best_found_ammo;
 
     // covers being used
 public:
@@ -174,7 +175,6 @@ public:
     virtual void net_Destroy();
     virtual void net_Save(NET_Packet& P);
     virtual bool net_SaveRelevant();
-    virtual void net_Relcase(IGameObject* O);
 
     // save/load server serialization
     virtual void save(NET_Packet& output_packet);
@@ -324,11 +324,9 @@ private:
     };
 
 private:
-    CGameObject* m_trader_game_object;
-    CInventoryOwner* m_current_trader;
+    // Filled and read within one can_sell(), empty between.
     xr_vector<CTradeItem> m_temp_items;
     u32 m_total_money;
-    bool m_sell_info_actuality;
     bool m_can_select_weapon;
 
 public:
@@ -669,7 +667,7 @@ private:
     Fvector m_computed_object_direction;
     // target parameters
     Fvector m_throw_target_position;
-    IGameObject* m_throw_ignore_object;
+    ObjectRef<IGameObject> m_throw_ignore_object;
     // computed
     Fvector m_throw_position;
     Fvector m_throw_velocity;
@@ -755,7 +753,7 @@ public:
     virtual void on_after_change_team();
 
 public:
-    virtual void create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation);
+    virtual void create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation);
     virtual void destroy_anim_mov_ctrl();
 
 private:
@@ -820,7 +818,7 @@ public:
     bool can_fire_right_now();
 
 public:
-    using ignored_touched_objects_type = xr_vector<IGameObject*>;
+    using ignored_touched_objects_type = xr_vector<ObjectRef<IGameObject>>;
     inline ignored_touched_objects_type& ignored_touched_objects() { return m_ignored_touched_objects; }
     void generate_take_event(IGameObject const* const object) const;
 

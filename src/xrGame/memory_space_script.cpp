@@ -16,14 +16,14 @@
 
 CScriptGameObject* not_yet_visible_object(const MemorySpace::CNotYetVisibleObject& object)
 {
-    return (object.m_object->lua_game_object());
+    return object.m_object ? object.m_object->lua_game_object() : nullptr;
 }
 
 int get_sound_type(const CSoundObject& sound_object) { return ((int)sound_object.m_sound_type); }
 template <typename T>
 CScriptGameObject* get_memory_object(const MemorySpace::CMemoryObject<T>& memory_object)
 {
-    return (memory_object.m_object->lua_game_object());
+    return memory_object.m_object ? memory_object.m_object->lua_game_object() : nullptr;
 }
 
 CScriptGameObject* CDangerObject_object(const CDangerObject* self)

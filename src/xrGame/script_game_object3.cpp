@@ -126,6 +126,7 @@ const xr_vector<MemorySpace::CVisibleObject>& CScriptGameObject::memory_visible_
             LuaMessageType::Error, "CGameObject : cannot access class member memory_visible_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_visible_objects
     if (const auto* known = DaAi::Know::script_visible_objects(*monster))
         return *known;
@@ -142,6 +143,7 @@ const xr_vector<MemorySpace::CSoundObject>& CScriptGameObject::memory_sound_obje
             LuaMessageType::Error, "CGameObject : cannot access class member memory_sound_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_sound_objects
     if (const auto* known = DaAi::Know::script_sound_objects(*monster))
         return *known;
@@ -158,6 +160,7 @@ const xr_vector<MemorySpace::CHitObject>& CScriptGameObject::memory_hit_objects(
             LuaMessageType::Error, "CGameObject : cannot access class member memory_hit_objects!");
         NODEFAULT;
     }
+    monster->memory().forget_lost();
     // [ai:know] begin memory_hit_objects
     if (const auto* known = DaAi::Know::script_hit_objects(*monster))
         return *known;
@@ -901,15 +904,6 @@ void CScriptGameObject::set_sight(CScriptGameObject* object_to_look, bool torso_
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSightManager : cannot access class member set_sight!");
     else
         stalker->sight().setup(CSightAction(&object_to_look->object(), torso_look, fire_object, no_pitch));
-}
-
-void CScriptGameObject::set_sight(const CMemoryInfo* memory_object, bool torso_look)
-{
-    CAI_Stalker* stalker = smart_cast<CAI_Stalker*>(&object());
-    if (!stalker)
-        GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CSightManager : cannot access class member set_sight!");
-    else
-        stalker->sight().setup(memory_object, torso_look);
 }
 
 // CAI_Stalker

@@ -137,7 +137,7 @@ def same(a, b):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--unpack", type=pathlib.Path, default=L.DEFAULT_UNPACK)
+    ap.add_argument("--unpack", type=pathlib.Path, default=L.find("unpacked"))
     ap.add_argument("--loose", type=pathlib.Path, default=L.DEFAULT_LOOSE)
     ap.add_argument("--filter", default="", help="only files with this in the path")
     ap.add_argument("--perm", default="", help="only this permutation (Check-ShaderLinkage.PERMS names)")

@@ -10,8 +10,6 @@
 
 #include "memory_space.h"
 
-class IGameObject;
-
 class CDangerLocation : public intrusive_base
 {
 public:
@@ -27,8 +25,9 @@ public:
 public:
     virtual ~CDangerLocation() = default;
     IC bool operator==(const Fvector& position) const;
-    virtual bool operator==(const IGameObject* object) const;
     virtual bool useful() const;
+    // Whether what makes the place dangerous is gone: it is no place any more.
+    virtual bool lost() const { return false; }
     virtual const Fvector& position() const = 0;
     IC const flags& mask() const;
 };

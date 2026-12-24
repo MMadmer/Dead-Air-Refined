@@ -59,7 +59,6 @@ private:
     Fvector m_last_update_enemy_pos{};
     Fvector m_predicted_enemy_velocity{};
     Fvector m_predicted_enemy_pos{};
-    bool m_can_do_preparation{};
     bool m_is_jumping{};
     bool m_reach_old_target{};
     TTime m_reach_old_target_start_time{};

@@ -10,6 +10,7 @@
 #include "carried_sounds.h"
 #include "stalker_sound_data.h"
 #include "sound_player.h"
+#include "xrCore/AnyButLast.h"
 #include "danger_object.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
@@ -31,6 +32,7 @@ xr_vector<DeviceSound> g_devices;
 // Loaded radio squelch and PDA tone sounds, cloned for every device sound.
 xr_vector<ref_sound> g_radio_sources;
 xr_vector<ref_sound> g_pda_sources;
+AnyButLast g_radio_takes, g_pda_takes;
 
 constexpr size_t spoken_cap = 4;
 constexpr size_t decoded_cap = 8;
@@ -385,7 +387,7 @@ void play_device(CAI_Stalker& owner, const CAI_Stalker* speaker, u32 line, bool 
         return;
     const auto& sources = pda ? g_pda_sources : g_radio_sources;
     if (!sources.empty())
-        start_device(owner, &sources[::Random.randI(int(sources.size()))], nullptr);
+        start_device(owner, &sources[(pda ? g_pda_takes : g_radio_takes).next(u32(sources.size()))], nullptr);
 
     // The sender's own words out of the receiver's radio.
     if (pda || !speaker || line == no_line)

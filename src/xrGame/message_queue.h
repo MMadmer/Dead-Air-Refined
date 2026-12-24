@@ -36,6 +36,7 @@ class MessageQueue
     struct Message
     {
         u32 place;
+        u32 turn; // among all that wait
         std::variant<GameEvent, Packet, SpawnNotice, LevelRestart> said;
     };
 
@@ -46,6 +47,7 @@ class MessageQueue
     };
 
     Messages m_waiting;
+    Messages m_spare; // the memory of what was heard, for what is said next
     Lock m_lock;
 
     template <typename... Handlers>
@@ -53,6 +55,12 @@ class MessageQueue
     {
         using Handlers::operator()...;
     };
+
+    template <typename Said>
+    void Add(u32 place, const Said& said)
+    {
+        m_waiting.list.push_back({ place, u32(m_waiting.list.size()), said });
+    }
 
     Messages TakeAll();
     void Recycle(Messages&& messages);

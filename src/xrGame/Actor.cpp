@@ -35,7 +35,7 @@
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
 #include "HudItem.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
@@ -471,7 +471,7 @@ void CActor::Hit(SHit* pHDS)
 
     if (!sndHit[HDS.hit_type].empty() && conditions().PlayHitSound(pHDS))
     {
-        ref_sound& S = sndHit[HDS.hit_type][Random.randI(sndHit[HDS.hit_type].size())];
+        ref_sound& S = sndHit[HDS.hit_type][m_hit_takes[HDS.hit_type].next(u32(sndHit[HDS.hit_type].size()))];
         bool b_snd_hit_playing = sndHit[HDS.hit_type].end() !=
             std::find_if(sndHit[HDS.hit_type].begin(), sndHit[HDS.hit_type].end(), playing_pred());
 
@@ -1530,7 +1530,7 @@ void CActor::shedule_Update(u32 DT)
         setVisible(IsBodySeen());
 
     //что актер видит перед собой
-    collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+    const collide::rq_result RQ = HUD().GetCurrentRayQuery();
 
     if (!input_external_handler_installed() && !sitting() && RQ.O && RQ.O->getVisible() && RQ.range < 2.0f)
     {
@@ -1538,8 +1538,8 @@ void CActor::shedule_Update(u32 DT)
 
         CGameObject* game_object = smart_cast<CGameObject*>(RQ.O);
         m_pUsableObject = game_object;
-        m_pInvBoxWeLookingAt = smart_cast<CInventoryBox*>(game_object);
-        m_pPersonWeLookingAt = game_object->cast_inventory_owner();
+        m_pInvBoxWeLookingAt = {smart_cast<CInventoryBox*>(game_object), game_object};
+        m_pPersonWeLookingAt = {game_object->cast_inventory_owner(), game_object};
         const Parts::Seats* const seats = game_object->part<Parts::Seats>();
         const Seat* const freeSeat = seats ? seats->first_free() : nullptr;
         CEntityAlive* pEntityAlive = smart_cast<CEntityAlive*>(game_object);

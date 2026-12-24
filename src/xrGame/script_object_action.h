@@ -11,13 +11,14 @@
 #include "script_abstract_action.h"
 
 #include "ai_monster_space.h"
+#include "xrEngine/ObjectRef.h"
 
 class CScriptGameObject;
 
 class CScriptObjectAction : public CScriptAbstractAction
 {
 public:
-    IGameObject* m_tpObject{};
+    ObjectRef<IGameObject> m_tpObject;
     MonsterSpace::EObjectAction m_tGoalType{ MonsterSpace::eObjectActionIdle };
     u32 m_dwQueueSize{};
     shared_str m_caBoneName;

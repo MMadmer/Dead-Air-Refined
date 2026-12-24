@@ -326,7 +326,7 @@ objects in one save fit one chunk: 65,535 records and 16 MiB; over that the save
 the previous group stays.
 
 What stands in for the base game in the proof (`tools\qa\saves\Run-ModuleSavesQa.ps1`,
-`TEST_MATRIX.md`): the base 0.98b is not on this machine, so its reading of a `.scop` is
+the check `module_saves`): the base 0.98b is not on this machine, so its reading of a `.scop` is
 `scop_records.py` (the records as the base reader takes them) and Refined with `-no_xms`,
 and its saving of a world is that world saved by Refined with `-no_xms` and the `.scop`
 copied under another name without its `.scov`.

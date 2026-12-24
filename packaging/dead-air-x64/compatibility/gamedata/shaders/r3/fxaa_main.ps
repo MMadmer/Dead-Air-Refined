@@ -1,0 +1,84 @@
+#pragma hlsl 2021
+#include "common.h"
+
+// Fast approximate anti-aliasing (Lottes' FXAA 3.11, the quality path): the edge under a pixel is followed both ways to
+// its ends, and the pixel takes from across it as much as its place along the edge says. The frame is linear light, so
+// the luma is of the folded colour (da_tone.h) and the two rows of an edge are read apart and averaged folded: one
+// bilinear tap between them would be all sky beside a bright sky.
+
+Texture2D s_base0;
+uniform float4 screen_res;
+
+#define FXAA_SUBPIX		0.35f	// how much of a lone bright or dark texel is taken away
+#define FXAA_THRESHOLD	0.166f	// the least contrast of an edge, a share of the brightest luma round the pixel
+
+static const float fxaa_steps[11] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.5f, 2.0f, 2.0f, 2.0f, 2.0f, 4.0f, 8.0f };
+
+struct v2p
+{
+	float2 tc0 : TEXCOORD0;
+	float4 hpos : SV_Position;
+};
+
+float3 fxaa_tap(float2 uv) { return da_scene_fold(s_base0.SampleLevel(smp_rtlinear, uv, 0).rgb); }
+float fxaa_luma(float2 uv) { return fxaa_tap(uv).g; }
+float fxaa_edge_luma(float2 uv, float2 across) { return 0.5f * (fxaa_luma(uv) + fxaa_luma(uv + across)); }
+
+float4 main(v2p I) : SV_Target
+{
+	const float2 uv = I.tc0, px = screen_res.zw;
+	const float4 scene = s_base0.SampleLevel(smp_rtlinear, uv, 0);
+	const float3 colour = da_scene_fold(scene.rgb);
+	const float m = colour.g;
+	const float n = fxaa_luma(uv + float2(0.0f, -px.y)), s = fxaa_luma(uv + float2(0.0f, px.y));
+	const float w = fxaa_luma(uv + float2(-px.x, 0.0f)), e = fxaa_luma(uv + float2(px.x, 0.0f));
+	const float brightest = max(m, max(max(n, s), max(w, e)));
+	const float range = brightest - min(m, min(min(n, s), min(w, e)));
+	[branch] if (range <= brightest * FXAA_THRESHOLD)
+		return scene;
+
+	const float nw = fxaa_luma(uv - px), se = fxaa_luma(uv + px);
+	const float ne = fxaa_luma(uv + float2(px.x, -px.y)), sw = fxaa_luma(uv + float2(-px.x, px.y));
+
+	// Which way the edge runs, and which of the two neighbours across it makes the edge.
+	const float along_x = abs(nw + ne - 2.0f * n) + 2.0f * abs(w + e - 2.0f * m) + abs(sw + se - 2.0f * s);
+	const float along_y = abs(nw + sw - 2.0f * w) + 2.0f * abs(n + s - 2.0f * m) + abs(ne + se - 2.0f * e);
+	const bool level = along_y >= along_x;
+	const float before = level ? n : w, after = level ? s : e;
+	const bool towards_before = abs(before - m) >= abs(after - m);
+	const float2 across = (level ? float2(0.0f, px.y) : float2(px.x, 0.0f)) * (towards_before ? -1.0f : 1.0f);
+	const float2 along = level ? float2(px.x, 0.0f) : float2(0.0f, px.y);
+	const float edge = 0.5f * (m + (towards_before ? before : after));
+	const float gradient = 0.25f * max(abs(before - m), abs(after - m));
+
+	// Both ways along the edge until its luma changes.
+	float to_n = 1.0f, to_p = 1.0f;
+	float end_n = fxaa_edge_luma(uv - along, across) - edge, end_p = fxaa_edge_luma(uv + along, across) - edge;
+	bool done_n = abs(end_n) >= gradient, done_p = abs(end_p) >= gradient;
+	[loop]
+	for (int i = 0; i < 11 && !(done_n && done_p); ++i)
+	{
+		[branch] if (!done_n)
+		{
+			to_n += fxaa_steps[i];
+			end_n = fxaa_edge_luma(uv - along * to_n, across) - edge;
+			done_n = abs(end_n) >= gradient;
+		}
+		[branch] if (!done_p)
+		{
+			to_p += fxaa_steps[i];
+			end_p = fxaa_edge_luma(uv + along * to_p, across) - edge;
+			done_p = abs(end_p) >= gradient;
+		}
+	}
+
+	const bool below = m < edge;
+	const bool crosses = (to_n < to_p ? end_n < 0.0f : end_p < 0.0f) != below;
+	const float place = crosses ? 0.5f - min(to_n, to_p) / (to_n + to_p) : 0.0f;
+
+	// A lone texel against the mean of its neighbourhood.
+	const float mean = (2.0f * (n + s + w + e) + nw + ne + sw + se) / 12.0f;
+	const float lone = smoothstep(0.0f, 1.0f, saturate(abs(mean - m) / range));
+	const float share = max(place, lone * lone * FXAA_SUBPIX);
+	return float4(da_scene_unfold(lerp(colour, fxaa_tap(uv + across), share)), scene.a);
+}

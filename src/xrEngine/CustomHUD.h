@@ -58,5 +58,4 @@ public:
     // passes. Returns true if anything was drawn - the same frame's ordinary 2D pass is
     // then suppressed by the dialog itself.
     virtual bool RenderPdaScreenUI() = 0;
-    virtual void net_Relcase(IGameObject* object) = 0;
 };

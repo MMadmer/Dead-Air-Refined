@@ -1,7 +1,9 @@
 #pragma once
 
+#include "xrEngine/ObjectRef.h"
 #include "xrEngine/Feel_Touch.h"
 #include "xrEngine/Feel_Sound.h"
+#include "xrCore/AnyButLast.h"
 #include "xrEngine/IInputReceiver.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Actor_Flags.h"
@@ -32,7 +34,6 @@ struct InfoDefinition;
 struct GAME_NEWS_DATA;
 class CActorCondition;
 class CCustomOutfit;
-class CKnownContactsRegistryWrapper;
 class CEncyclopediaRegistryWrapper;
 class CGameTaskRegistryWrapper;
 class CGameNewsRegistryWrapper;
@@ -250,6 +251,7 @@ protected:
     // media
     SndShockEffector* m_sndShockEffector;
     xr_vector<ref_sound> sndHit[ALife::eHitTypeMax];
+    AnyButLast m_hit_takes[ALife::eHitTypeMax];
     ref_sound sndDie[SND_DIE_COUNT];
 
     float m_fCamHeightFactor;
@@ -335,9 +337,8 @@ protected:
 public:
     SActorMotions* m_anims;
 
-    CBlend* m_current_legs_blend;
-    CBlend* m_current_torso_blend;
-    CBlend* m_current_jump_blend;
+    BlendRef m_current_legs_blend;
+    BlendRef m_current_torso_blend;
     MotionID m_current_legs;
     MotionID m_current_torso;
     MotionID m_current_head;
@@ -406,11 +407,13 @@ public:
     pcstr GetDefaultActionForObject() const { return m_sDefaultObjAction.c_str(); }
 
 protected:
-    CGameObject* m_pUsableObject;
+    // One object under several types: the Use key may come before the next look, and then all of them are empty if it
+    // is gone.
+    ObjectRef<CGameObject> m_pUsableObject;
     // Person we're looking at
-    CInventoryOwner* m_pPersonWeLookingAt;
-    CGameObject* m_pObjectWeLookingAt;
-    CInventoryBox* m_pInvBoxWeLookingAt;
+    ObjectRef<CInventoryOwner> m_pPersonWeLookingAt;
+    ObjectRef<CGameObject> m_pObjectWeLookingAt;
+    ObjectRef<CInventoryBox> m_pInvBoxWeLookingAt;
 
     // Tip for action for object we're looking at
     shared_str m_sDefaultObjAction;
@@ -653,7 +656,7 @@ public:
     virtual bool net_Spawn(CSE_Abstract* DC);
     virtual void net_Export(NET_Packet& P); // export to server
     virtual void net_Destroy();
-    virtual void net_Relcase(IGameObject* O); //
+    virtual void on_requested_spawn(IGameObject* object);
     // object serialization
     virtual void save(NET_Packet& output_packet);
     virtual void load(IReader& input_packet);

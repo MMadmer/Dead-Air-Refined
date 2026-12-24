@@ -11,7 +11,7 @@
 #include "agent_manager.h"
 #include "agent_location_manager.h"
 #include "agent_member_manager.h"
-#include "Missile.h"
+#include "Grenade.h"
 #include "Explosive.h"
 #include "member_order.h"
 #include "ai/stalker/ai_stalker.h"
@@ -28,17 +28,6 @@ struct CRemoveExplosivesPredicate
     IC bool operator()(CDangerExplosive& explosive) const { return (!!explosive.m_reactor); }
 };
 
-void CAgentExplosiveManager::remove_links(IGameObject* object)
-{
-    TO_BE_DESTROYED::iterator I = std::find(m_explosives_to_remove.begin(), m_explosives_to_remove.end(), object->ID());
-    if (I != m_explosives_to_remove.end())
-        m_explosives_to_remove.erase(I);
-
-    EXPLOSIVES::iterator J = std::find(m_explosives.begin(), m_explosives.end(), object->ID());
-    if (J != m_explosives.end())
-        m_explosives.erase(J);
-}
-
 void CAgentExplosiveManager::register_explosive(const CExplosive* explosive, const CGameObject* game_object)
 {
     {
@@ -48,12 +37,12 @@ void CAgentExplosiveManager::register_explosive(const CExplosive* explosive, con
     }
     {
         TO_BE_DESTROYED::iterator I =
-            std::find(m_explosives_to_remove.begin(), m_explosives_to_remove.end(), game_object->ID());
+            std::find(m_explosives_to_remove.begin(), m_explosives_to_remove.end(), handle_of(game_object));
         if (I != m_explosives_to_remove.end())
             return;
     }
 
-    m_explosives_to_remove.push_back(game_object->ID());
+    m_explosives_to_remove.push_back(handle_of(game_object));
     m_explosives.push_back(CDangerExplosive(explosive, game_object, nullptr, Device.dwTimeGlobal));
 
     u32 interval = AFTER_GRENADE_DESTROYED_INTERVAL;
@@ -124,6 +113,8 @@ void CAgentExplosiveManager::react_on_explosives()
             CMemberOrder::CGrenadeReaction& reaction = object().member().member((*I).m_reactor).grenade_reaction();
             reaction.m_grenade = (*I).m_grenade;
             reaction.m_game_object = (*I).m_game_object;
+            const CGrenade* grenade = smart_cast<const CGrenade*>((*I).m_grenade.get());
+            reaction.m_thrower = grenade ? g_objects.find(grenade->CurrentParentID()) : nullptr;
             reaction.m_time = (*I).m_time;
             reaction.m_processing = true;
         }
@@ -133,4 +124,8 @@ void CAgentExplosiveManager::react_on_explosives()
     }
 }
 
-void CAgentExplosiveManager::update() {}
+void CAgentExplosiveManager::update()
+{
+    erase_lost(m_explosives, &CDangerExplosive::m_game_object);
+    std::erase_if(m_explosives_to_remove, [](const ObjectHandle explosive) { return !g_objects.holds(explosive); });
+}

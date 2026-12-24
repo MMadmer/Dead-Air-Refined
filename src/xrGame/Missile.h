@@ -70,7 +70,7 @@ protected:
     Fvector m_throw_direction;
     Fmatrix m_throw_matrix;
 
-    CMissile* m_fake_missile;
+    ObjectRef<CMissile> m_fake_missile;
 
     //параметры броска
 

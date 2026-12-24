@@ -11,7 +11,6 @@
 #include "action_planner.h"
 
 class CAgentManager;
-class IGameObject;
 
 class CAgentManagerPlanner : public CActionPlanner<CAgentManager>
 {
@@ -22,5 +21,4 @@ public:
     void setup(CAgentManager* object) override;
     void add_evaluators();
     void add_actions();
-    void remove_links(IGameObject* object);
 };

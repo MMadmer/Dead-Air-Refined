@@ -243,7 +243,7 @@ bool allocate_lamps(DaFroxels& f)
     return true;
 }
 
-// Nothing of the scene's may stay bound for output while the volumes are written.
+// The scene's pass ends here: the volumes are compute work.
 void detach_outputs(CBackend& cmd_list)
 {
     for (u32 i = 0; i < 4; ++i)
@@ -266,7 +266,6 @@ void dispatch(CBackend& cmd_list, ShaderElement* element, gvk::UnorderedAccessVi
     cmd_list.Compute(gx, gy, gz);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    cmd_list.clear_CS_resources();
 }
 
 void set_grid(CBackend& cmd_list, const Fvector4& grid)
@@ -537,7 +536,7 @@ void CRenderTarget::phase_froxel_lamps(CBackend& cmd_list, const DaLvAir& air)
         return;
 
     // Each batch adds to what the ones before it wrote: the layer orders the volume's writers.
-    da_lv_bind_compute(cmd_list, true);
+    da_lv_bind_compute(cmd_list);
     dispatch(cmd_list, &*f.shader->E[4], l.uav[0], groups[0], groups[1], groups[2], [&]
     {
         set_grid(cmd_list, lamp_grid(l));
@@ -545,7 +544,6 @@ void CRenderTarget::phase_froxel_lamps(CBackend& cmd_list, const DaLvAir& air)
         cmd_list.set_c("da_froxel_batch", float(air.first), float(air.count), float(Device.dwFrame & 0xFFFF), 0.f);
         cmd_list.set_c("da_froxel_box", float(first[0]), float(first[1]), float(first[2]), 0.f);
     });
-    da_lv_bind_compute(cmd_list, false);
 }
 
 void CRenderTarget::phase_froxel_apply(CBackend& cmd_list)

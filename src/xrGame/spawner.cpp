@@ -8,6 +8,7 @@
 #include "xrServer_Objects_Abstract.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "character_definitions.h"
+#include "xrCore/ReadAhead.h"
 
 namespace
 {
@@ -20,13 +21,15 @@ class SectionSounds final : public Assets::Work
 
     shared_str m_section;
     shared_str m_voice; // the folder of the owner's voice
+    xr_vector<xr_string> m_files; // the recordings that were found
 
-    static bool prepare(pcstr name)
+    bool prepare(pcstr name)
     {
         string_path path;
         if (!FS.exist(path, "$game_sounds$", name, ".ogg"))
             return false;
         GEnv.Sound->prepare(name);
+        m_files.emplace_back(path);
         return true;
     }
 
@@ -61,6 +64,12 @@ public:
                 }
             }
         }
+        // Prepared, a sound is known but not read.
+        if (!m_files.empty())
+            ReadAhead::add([files = std::move(m_files)](ReadAhead::Batch& batch) {
+                for (const xr_string& file : files)
+                    batch.file(file.c_str());
+            });
     }
 };
 } // namespace
@@ -111,7 +120,10 @@ void Spawner::Announced(const SpawnNotice& spawn)
         return;
     if (spawn.at_once || Device.dwPrecacheFrame)
     {
-        Ask(*entity, 0.f);
+        // A level begins with hundreds that are made one after another, and the asset lane reads ahead of them. There is
+        // nothing to read ahead of in one that is made in this very round.
+        if (Device.dwPrecacheFrame)
+            Ask(*entity, 0.f);
         m_arrivals.push_back(spawn);
     }
     else

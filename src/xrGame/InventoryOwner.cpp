@@ -167,7 +167,7 @@ void CInventoryOwner::UpdateInventoryOwner(u32 deltaT)
     {
         //если наш собеседник перестал говорить с нами,
         //то и нам нечего ждать.
-        if (!m_pTalkPartner->IsTalking())
+        if (!m_pTalkPartner || !m_pTalkPartner->IsTalking())
         {
             StopTalk();
         }
@@ -208,7 +208,7 @@ bool CInventoryOwner::OfferTalk(CInventoryOwner* talk_partner)
 void CInventoryOwner::StartTalk(CInventoryOwner* talk_partner, bool start_trade)
 {
     m_bTalking = true;
-    m_pTalkPartner = talk_partner;
+    m_pTalkPartner = {talk_partner, talk_partner ? talk_partner->cast_game_object() : nullptr};
 }
 #include "GameUI.h"
 #include "ui/UITalkWnd.h"

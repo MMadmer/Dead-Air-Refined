@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The turns of the objects (xrEngine/xrSheduler.h): the periods the configs ask for, who goes first, what happens when there is
+// more to do than a frame has.
+
 #include "xrCore/xrCore.h"
 
 #include "xrEngine/ISheduled.h"

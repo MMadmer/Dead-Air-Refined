@@ -77,7 +77,6 @@ public:
 
     void net_Destroy() override;
     bool net_Spawn(CSE_Abstract* DC) override;
-    void net_Relcase(IGameObject* O) override;
 
     void CheckSpecParams(u32 spec_params) override;
     void InitThink() override;

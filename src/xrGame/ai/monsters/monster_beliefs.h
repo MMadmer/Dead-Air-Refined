@@ -19,4 +19,8 @@ inline constexpr u32 foresight_ms = 1500;
 Perception::Estimate present(const CEntityAlive& creature, Perception::Source source);
 // The creature a belief is about; null when it is gone.
 const CEntityAlive* creature(const Perception::Belief& belief);
+// What is held about whoever has the id now.
+const Perception::Belief* about(const Perception::Beliefs& beliefs, u16 id);
+// Takes in a word of the creature.
+void learn(Perception::Beliefs& beliefs, const CEntityAlive& creature, Perception::Estimate word);
 } // namespace MonsterBeliefs

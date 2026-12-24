@@ -101,19 +101,20 @@ void CUIInventoryUpgradeWnd::InitInventory(CUICellItem* cellItem, bool can_upgra
     if (m_item_info)
         m_item_info->InitItem(cellItem);
 
-    m_inv_item = static_cast<PIItem>(cellItem ? cellItem->m_pData : nullptr);
+    const PIItem item = cellItem ? cellItem->item() : nullptr;
+    m_inv_item = {item, item ? &item->object() : nullptr};
     // Загружаем картинку
-    if (m_item && m_inv_item)
+    if (m_item && item)
     {
         bool is_shader = false;
-        if (smart_cast<CWeapon*>(m_inv_item))
+        if (smart_cast<CWeapon*>(item))
         {
             is_shader = true;
             m_item->SetShader(InventoryUtilities::GetWeaponUpgradeIconsShader());
-            if (smart_cast<CWeaponRPG7*>(m_inv_item))
+            if (smart_cast<CWeaponRPG7*>(item))
                 m_item->SetShader(InventoryUtilities::GetOutfitUpgradeIconsShader());
         }
-        else if (smart_cast<CCustomOutfit*>(m_inv_item) || smart_cast<CHelmet*>(m_inv_item))
+        else if (smart_cast<CCustomOutfit*>(item) || smart_cast<CHelmet*>(item))
         {
             is_shader = true;
             m_item->SetShader(InventoryUtilities::GetOutfitUpgradeIconsShader());
@@ -121,13 +122,13 @@ void CUIInventoryUpgradeWnd::InitInventory(CUICellItem* cellItem, bool can_upgra
 
         if (is_shader)
         {
-            Irect item_upgrade_grid_rect = m_inv_item->GetUpgrIconRect();
+            Irect item_upgrade_grid_rect = item->GetUpgrIconRect();
             Frect texture_rect;
             texture_rect.lt.set(item_upgrade_grid_rect.x1, item_upgrade_grid_rect.y1);
             texture_rect.rb.set(item_upgrade_grid_rect.x2, item_upgrade_grid_rect.y2);
             texture_rect.rb.add(texture_rect.lt);
             m_item->GetUIStaticItem().SetTextureRect(texture_rect);
-            m_item->SetItem(*m_inv_item);
+            m_item->SetItem(*item);
             m_item->TextureOn();
             m_item->SetStretchTexture(true);
             Fvector2 v_r = Fvector2().set(item_upgrade_grid_rect.x2, item_upgrade_grid_rect.y2);
@@ -154,9 +155,9 @@ void CUIInventoryUpgradeWnd::InitInventory(CUICellItem* cellItem, bool can_upgra
     }
     m_btn_repair->Enable(false);
 
-    if (ai().get_alife() && m_inv_item)
+    if (ai().get_alife() && item)
     {
-        if (install_item(*m_inv_item, can_upgrade))
+        if (install_item(*item, can_upgrade))
         {
             UpdateAllUpgrades();
         }
@@ -322,7 +323,7 @@ void CUIInventoryUpgradeWnd::AskUsing(LPCSTR text, LPCSTR upgrade_name)
 
 void CUIInventoryUpgradeWnd::OnMesBoxYes()
 {
-    if (upgrades::install(*m_inv_item, m_cur_upgrade_id))
+    if (m_inv_item && upgrades::install(*m_inv_item, m_cur_upgrade_id))
     {
         VERIFY(m_pParentWnd);
         CUIActorMenu* parent_wnd = smart_cast<CUIActorMenu*>(m_pParentWnd);

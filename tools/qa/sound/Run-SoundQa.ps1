@@ -23,7 +23,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$GameRoot = 'D:\Games\Dead Air',
+    [string]$GameRoot = (& "$PSScriptRoot\..\..\place.ps1" game),
     [string]$BuildRoot,
     # everything the run makes lives here; it must be under the system temp folder
     [string]$WorkRoot = (Join-Path ([IO.Path]::GetTempPath()) 'dar-sound-qa'),
@@ -65,7 +65,7 @@ $qaAppData = Join-Path $qaRoot 'appdata'
 $qaGameData = Join-Path $qaRoot 'gamedata'
 $qaModules = Join-Path $qaRoot 'modules'
 $qaEngine = Join-Path $qaRoot 'xrEngine.exe'
-$qaLog = Join-Path $qaAppData 'logs\grizzly_admin.log'
+$qaLog = Join-Path $qaAppData 'logs' (& "$PSScriptRoot\..\..\place.ps1" log_name)
 $resultRoot = Join-Path $work ("results\" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $compatGameData = Join-Path $repositoryRoot 'packaging\dead-air-x64\compatibility\gamedata'
 $manifestPath = Join-Path $repositoryRoot 'packaging\dead-air-x64\installer\runtime-files.txt'
@@ -380,7 +380,7 @@ foreach ($pair in @(@('bad_size', 'ends before data_0001: 5 of its 9 bytes'), @(
 }
 
 Assert-That 'the game''s list and the module''s #file patch of it' ($log -match '\* \[streamer\] copyrighted: 8 line\(s\) of the game''s list, 4 sound\(s\) of modules by their descriptions')
-Assert-That 'the script calls are there' ((& $s 'api') -eq '1' -and (& $s 'mode') -eq 'true')
+Assert-That 'the script calls are there' ((& $s 'api') -eq '2' -and (& $s 'mode') -eq 'true')
 foreach ($row in @(
         @('sound_qa\cr_rep', 'true', 'sound_qa\free'), @('sound_qa\cr_none', 'true', 'nil'), @('sound_qa\cr_bad', 'true', 'nil'),
         @('sound_qa\cr_missing', 'true', 'nil'), @('sound_qa\free', 'false', 'nil'), @('sound_qa\listed', 'true', 'sound_qa\free'),

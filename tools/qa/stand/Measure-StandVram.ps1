@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory)][string]$OutFile,
     [int]$MaxSeconds = 600,
-    [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag'
+    [string]$Rig = (& "$PSScriptRoot\..\..\place.ps1" rig)
 )
 $deadline = (Get-Date).AddSeconds($MaxSeconds)
 $proc = $null

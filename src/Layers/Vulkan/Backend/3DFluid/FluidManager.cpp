@@ -472,7 +472,7 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
 
     //  Restore render state
     CRenderTarget* pTarget = RImplementation.Target;
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]);
 
     RImplementation.rmNormal(RCache);
 }
@@ -533,11 +533,6 @@ void CFluidManager::DetachAndSwapFluidData(CFluidData& FluidData)
 
 void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
 {
-    static shared_str strModulate("modulate");
-    static shared_str strTimeStep("timestep");
-    static shared_str strForward("forward");
-    static shared_str strHalfVolumeDim("halfVolumeDim");
-
     PIX_EVENT(AdvectColorBFECC);
 
     // Clear to zero
@@ -547,9 +542,9 @@ void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
         RCache.set_Element(m_SimulationTechnique[SS_AdvectTemp]);
     else
         RCache.set_Element(m_SimulationTechnique[SS_Advect]);
-    RCache.set_c(strTimeStep, timestep);
-    RCache.set_c(strModulate, 1.0f);
-    RCache.set_c(strForward, 1.0f);
+    RCache.set_c("timestep", timestep);
+    RCache.set_c("modulate", 1.0f);
+    RCache.set_c("forward", 1.0f);
     m_pGrid->DrawSlices();
 
     // Advect back to get \bar{\phi}
@@ -574,9 +569,9 @@ void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
     //  Otherwise we had to reset current texture list manually.
     pRTTextures[RENDER_TARGET_TEMPVECTOR]->bind(RCache, dwTextureStage);
 
-    RCache.set_c(strTimeStep, timestep);
-    RCache.set_c(strModulate, 1.0f);
-    RCache.set_c(strForward, -1.0f);
+    RCache.set_c("timestep", timestep);
+    RCache.set_c("modulate", 1.0f);
+    RCache.set_c("forward", -1.0f);
     m_pGrid->DrawSlices();
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_COLOR]);
@@ -587,18 +582,14 @@ void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
 
     Fvector4 halfVol;
     halfVol.set((float)m_iTextureWidth / 2.0f, (float)m_iTextureHeight / 2.0f, (float)m_iTextureDepth / 2.0f, 0.0f);
-    RCache.set_c(strHalfVolumeDim, halfVol);
-    RCache.set_c(strModulate, m_fDecay);
-    RCache.set_c(strForward, 1.0f);
+    RCache.set_c("halfVolumeDim", halfVol);
+    RCache.set_c("modulate", m_fDecay);
+    RCache.set_c("forward", 1.0f);
     m_pGrid->DrawSlices();
 }
 
 void CFluidManager::AdvectColor(float timestep, bool bTeperature)
 {
-    static shared_str strModulate("modulate");
-    static shared_str strTimeStep("timestep");
-    static shared_str strForward("forward");
-
     PIX_EVENT(AdvectColor);
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_COLOR]);
@@ -608,21 +599,16 @@ void CFluidManager::AdvectColor(float timestep, bool bTeperature)
     else
         RCache.set_Element(m_SimulationTechnique[SS_Advect]);
 
-    RCache.set_c(strTimeStep, timestep);
-    RCache.set_c(strModulate, 1.0f);
-    RCache.set_c(strForward, 1.0f);
-    RCache.set_c(strModulate, m_fDecay);
+    RCache.set_c("timestep", timestep);
+    RCache.set_c("modulate", 1.0f);
+    RCache.set_c("forward", 1.0f);
+    RCache.set_c("modulate", m_fDecay);
 
     m_pGrid->DrawSlices();
 }
 
 void CFluidManager::AdvectVelocity(float timestep, float fGravity)
 {
-    static shared_str strModulate("modulate");
-    static shared_str strTimeStep("timestep");
-    static shared_str strForward("forward");
-    static shared_str strGravityBuoyancy("GravityBuoyancy");
-
     PIX_EVENT(AdvectVelocity);
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_VELOCITY1]);
@@ -632,20 +618,17 @@ void CFluidManager::AdvectVelocity(float timestep, float fGravity)
     else
     {
         RCache.set_Element(m_SimulationTechnique[SS_AdvectVelGravity]);
-        RCache.set_c(strGravityBuoyancy, fGravity);
+        RCache.set_c("GravityBuoyancy", fGravity);
     }
 
-    RCache.set_c(strTimeStep, timestep);
-    RCache.set_c(strModulate, 1.0f);
-    RCache.set_c(strForward, 1.0f);
+    RCache.set_c("timestep", timestep);
+    RCache.set_c("modulate", 1.0f);
+    RCache.set_c("forward", 1.0f);
     m_pGrid->DrawSlices();
 }
 
 void CFluidManager::ApplyVorticityConfinement(float timestep)
 {
-    static shared_str strEpsilon("epsilon");
-    static shared_str strTimeStep("timestep");
-
     PIX_EVENT(ApplyVorticityConfinement);
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR]);
@@ -656,8 +639,8 @@ void CFluidManager::ApplyVorticityConfinement(float timestep)
     // Compute and apply vorticity confinement force
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_VELOCITY1]);
     RCache.set_Element(m_SimulationTechnique[SS_Confinement]);
-    RCache.set_c(strEpsilon, m_fConfinementScale);
-    RCache.set_c(strTimeStep, timestep);
+    RCache.set_c("epsilon", m_fConfinementScale);
+    RCache.set_c("timestep", timestep);
     m_pGrid->DrawSlices();
 }
 
@@ -713,57 +696,40 @@ void CFluidManager::ComputePressure(float /*timestep*/, int iterations)
 
 void CFluidManager::ProjectVelocity(float /*timestep*/)
 {
-    static shared_str strModulate("modulate");
-
     PIX_EVENT(ProjectVelocity);
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_VELOCITY0]);
     RCache.set_Element(m_SimulationTechnique[SS_Project]);
-    RCache.set_c(strModulate, 1.0f);
+    RCache.set_c("modulate", 1.0f);
     m_pGrid->DrawSlices();
 }
 
 void CFluidManager::SetDaFireConstants(const CFluidData::DaFireParams& p) const
 {
-    static shared_str strSrc("da_ff_src");
-    static shared_str strBurn("da_ff_burn");
-    static shared_str strBurn2("da_ff_burn2");
-    static shared_str strWind("da_ff_wind");
-    static shared_str strMisc("da_ff_misc");
-    static shared_str strMisc2("da_ff_misc2");
-    static shared_str strBlast("da_ff_blast");
-    static shared_str strMisc3("da_ff_misc3");
-    static shared_str strMisc4("da_ff_misc4");
-    static shared_str strMisc5("da_ff_misc5");
-
-    RCache.set_c(strSrc, p.m_vSource.x, p.m_vSource.y, p.m_vSource.z, p.m_fRadius);
-    RCache.set_c(strBurn, p.m_fIgnition, p.m_fBurnPerT, p.m_fTPerBurn, p.m_fCooling);
-    RCache.set_c(strBurn2, p.m_fFuelPerBurn, p.m_fSmokePerBurn, p.m_fExpansion, p.m_fFuelTarget);
-    RCache.set_c(strWind, p.m_vWind.x, p.m_vWind.y, p.m_vWind.z, p.m_fWindRelax);
-    RCache.set_c(strMisc, p.m_fBuoyancy, p.m_fInject, p.m_fTime, p.m_fBedRange);
-    RCache.set_c(strMisc2, p.m_fSmokeFade, p.m_fVelDamp, p.m_fCouple, p.m_fPuff);
-    RCache.set_c(strBlast, p.m_fBlastInject, p.m_fBlastRadius, p.m_fBlastSpeed, p.m_fBlastPilot);
-    RCache.set_c(strMisc3, p.m_fSmokeLift, p.m_fGroundJet, p.m_fGroundDust, p.m_fRingEnv);
-    RCache.set_c(strMisc4, p.m_fBlastDiv, p.m_fWindFloor, p.m_fDrainBand, p.m_fDrainRate);
-    RCache.set_c(strMisc5, p.m_fSmoulder, p.m_fSpeedLimit, p.m_fBurnScale, 0.f);
+    RCache.set_c("da_ff_src", p.m_vSource.x, p.m_vSource.y, p.m_vSource.z, p.m_fRadius);
+    RCache.set_c("da_ff_burn", p.m_fIgnition, p.m_fBurnPerT, p.m_fTPerBurn, p.m_fCooling);
+    RCache.set_c("da_ff_burn2", p.m_fFuelPerBurn, p.m_fSmokePerBurn, p.m_fExpansion, p.m_fFuelTarget);
+    RCache.set_c("da_ff_wind", p.m_vWind.x, p.m_vWind.y, p.m_vWind.z, p.m_fWindRelax);
+    RCache.set_c("da_ff_misc", p.m_fBuoyancy, p.m_fInject, p.m_fTime, p.m_fBedRange);
+    RCache.set_c("da_ff_misc2", p.m_fSmokeFade, p.m_fVelDamp, p.m_fCouple, p.m_fPuff);
+    RCache.set_c("da_ff_blast", p.m_fBlastInject, p.m_fBlastRadius, p.m_fBlastSpeed, p.m_fBlastPilot);
+    RCache.set_c("da_ff_misc3", p.m_fSmokeLift, p.m_fGroundJet, p.m_fGroundDust, p.m_fRingEnv);
+    RCache.set_c("da_ff_misc4", p.m_fBlastDiv, p.m_fWindFloor, p.m_fDrainBand, p.m_fDrainRate);
+    RCache.set_c("da_ff_misc5", p.m_fSmoulder, p.m_fSpeedLimit, p.m_fBurnScale, 0.f);
 }
 
 //	The field step. The first two passes are the plain semi-Lagrangian round trip the
 //	MacCormack correction needs; the third one advects, feeds the surface's fuel in and burns.
 void CFluidManager::AdvectDaFire(float timestep, const CFluidData::DaFireParams& p)
 {
-    static shared_str strModulate("modulate");
-    static shared_str strTimeStep("timestep");
-    static shared_str strForward("forward");
-
     PIX_EVENT(AdvectDaFire);
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR]);
     RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
     RCache.set_Element(m_SimulationTechnique[SS_Advect]);
-    RCache.set_c(strTimeStep, timestep);
-    RCache.set_c(strModulate, 1.0f);
-    RCache.set_c(strForward, 1.0f);
+    RCache.set_c("timestep", timestep);
+    RCache.set_c("modulate", 1.0f);
+    RCache.set_c("forward", 1.0f);
     m_pGrid->DrawSlices();
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR]);
@@ -777,34 +743,30 @@ void CFluidManager::AdvectDaFire(float timestep, const CFluidData::DaFireParams&
         const u32 dwTextureStage = _T->find_texture_stage(strColorName);
         pRTTextures[RENDER_TARGET_TEMPVECTOR]->bind(RCache, dwTextureStage);
     }
-    RCache.set_c(strTimeStep, timestep);
-    RCache.set_c(strModulate, 1.0f);
-    RCache.set_c(strForward, -1.0f);
+    RCache.set_c("timestep", timestep);
+    RCache.set_c("modulate", 1.0f);
+    RCache.set_c("forward", -1.0f);
     m_pGrid->DrawSlices();
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_COLOR]);
     RCache.set_Element(m_SimulationTechnique[SS_DaFireAdvect]);
     SetDaFireConstants(p);
-    RCache.set_c(strTimeStep, timestep);
-    RCache.set_c(strModulate, m_fDecay);
-    RCache.set_c(strForward, 1.0f);
+    RCache.set_c("timestep", timestep);
+    RCache.set_c("modulate", m_fDecay);
+    RCache.set_c("forward", 1.0f);
     m_pGrid->DrawSlices();
 }
 
 void CFluidManager::AdvectVelocityDaFire(float timestep, const CFluidData::DaFireParams& p)
 {
-    static shared_str strModulate("modulate");
-    static shared_str strTimeStep("timestep");
-    static shared_str strForward("forward");
-
     PIX_EVENT(AdvectVelocityDaFire);
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_VELOCITY1]);
     RCache.set_Element(m_SimulationTechnique[SS_DaFireAdvectVel]);
     SetDaFireConstants(p);
-    RCache.set_c(strTimeStep, timestep);
-    RCache.set_c(strModulate, 1.0f);
-    RCache.set_c(strForward, 1.0f);
+    RCache.set_c("timestep", timestep);
+    RCache.set_c("modulate", 1.0f);
+    RCache.set_c("forward", 1.0f);
     m_pGrid->DrawSlices();
 }
 
@@ -858,7 +820,6 @@ void CFluidManager::DispatchKernel(ComputeKernel kernel, size_t target, const st
             u32(m_iTextureDepth - 2 + int(brick) - 1) / brick);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    RCache.clear_CS_resources();
 }
 
 //	The draw path's texture patch (find_texture_stage), on the kernel's own list.
@@ -873,17 +834,12 @@ void CFluidManager::BindKernelTexture(ComputeKernel kernel, const shared_str& na
 //	constants, each pixel shader run by a kernel over the same cells (PERF_DESIGN.md F2).
 void CFluidManager::SimulateDaFireCompute(float timestep, const CFluidData::DaFireParams& p)
 {
-    static shared_str strModulate("modulate");
-    static shared_str strTimeStep("timestep");
-    static shared_str strForward("forward");
-    static shared_str strEpsilon("epsilon");
     static shared_str strColorName(m_pEngineTextureNames[RENDER_TARGET_COLOR_IN]);
     static shared_str strPressureName(m_pEngineTextureNames[RENDER_TARGET_PRESSURE]);
 
     PIX_EVENT(simulate_fluid_compute);
 
-    //  No volume may stay bound for output while a kernel reads or writes it; the context's pass
-    //  ends now (a pending change would only reach it at the next draw).
+    //  The kernels draw nothing: the context's pass ends now (a pending change would only reach it at the next draw).
     for (u32 i = 0; i < 4; ++i)
         RCache.set_RT(nullptr, i);
     RCache.set_ZB(nullptr);
@@ -901,29 +857,29 @@ void CFluidManager::SimulateDaFireCompute(float timestep, const CFluidData::DaFi
         RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {});
     }
     DispatchKernel(CK_Advect, RENDER_TARGET_TEMPVECTOR, [&] {
-        RCache.set_c(strTimeStep, timestep);
-        RCache.set_c(strModulate, 1.0f);
-        RCache.set_c(strForward, 1.0f);
+        RCache.set_c("timestep", timestep);
+        RCache.set_c("modulate", 1.0f);
+        RCache.set_c("forward", 1.0f);
     });
     DispatchKernel(CK_Advect, RENDER_TARGET_TEMPSCALAR, [&] {
         BindKernelTexture(CK_Advect, strColorName, RENDER_TARGET_TEMPVECTOR);
-        RCache.set_c(strTimeStep, timestep);
-        RCache.set_c(strModulate, 1.0f);
-        RCache.set_c(strForward, -1.0f);
+        RCache.set_c("timestep", timestep);
+        RCache.set_c("modulate", 1.0f);
+        RCache.set_c("forward", -1.0f);
     });
     DispatchKernel(CK_DaFireAdvect, RENDER_TARGET_COLOR, [&] {
         SetDaFireConstants(p);
-        RCache.set_c(strTimeStep, timestep);
-        RCache.set_c(strModulate, m_fDecay);
-        RCache.set_c(strForward, 1.0f);
+        RCache.set_c("timestep", timestep);
+        RCache.set_c("modulate", m_fDecay);
+        RCache.set_c("forward", 1.0f);
     });
 
     //  AdvectVelocityDaFire
     DispatchKernel(CK_DaFireAdvectVel, RENDER_TARGET_VELOCITY1, [&] {
         SetDaFireConstants(p);
-        RCache.set_c(strTimeStep, timestep);
-        RCache.set_c(strModulate, 1.0f);
-        RCache.set_c(strForward, 1.0f);
+        RCache.set_c("timestep", timestep);
+        RCache.set_c("modulate", 1.0f);
+        RCache.set_c("forward", 1.0f);
     });
 
     //  ApplyVorticityConfinement: the confinement kernel adds its force to the velocity, as the draw's
@@ -932,8 +888,8 @@ void CFluidManager::SimulateDaFireCompute(float timestep, const CFluidData::DaFi
         RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
     DispatchKernel(CK_Vorticity, RENDER_TARGET_TEMPVECTOR, {});
     DispatchKernel(CK_Confinement, RENDER_TARGET_VELOCITY1, [&] {
-        RCache.set_c(strEpsilon, m_fConfinementScale);
-        RCache.set_c(strTimeStep, timestep);
+        RCache.set_c("epsilon", m_fConfinementScale);
+        RCache.set_c("timestep", timestep);
     });
 
     //  ComputeVelocityDivergenceDaFire and ComputePressure: the Jacobi pairs ping-pong through a second volume. With
@@ -971,7 +927,7 @@ void CFluidManager::SimulateDaFireCompute(float timestep, const CFluidData::DaFi
     }
 
     //  ProjectVelocity
-    DispatchKernel(CK_Project, RENDER_TARGET_VELOCITY0, [&] { RCache.set_c(strModulate, 1.0f); });
+    DispatchKernel(CK_Project, RENDER_TARGET_VELOCITY0, [&] { RCache.set_c("modulate", 1.0f); });
 }
 
 void CFluidManager::RenderFluid(CFluidData& FluidData)
@@ -992,7 +948,7 @@ void CFluidManager::RenderFluid(CFluidData& FluidData)
 
     //  Restore render state
     CRenderTarget* pTarget = RImplementation.Target;
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0, nullptr, nullptr, pTarget->rt_Render_Depth->pZRT[RCache.context_id]);
 
     RImplementation.rmNormal(RCache);
 }

@@ -28,7 +28,7 @@ $root = Join-Path $work 'root'
 $engine = Join-Path $root 'xrEngine.exe'
 if (-not (Test-Path -LiteralPath $engine)) { throw "No kept QA root at ${root} - run Run-ModuleInGameQa.ps1 -Keep first" }
 $helper = Join-Path $Repository 'tools\qa\Start-DetachedHiddenDesktopProcess.ps1'
-$log = Join-Path $root 'appdata\logs\grizzly_admin.log'
+$log = Join-Path $root 'appdata\logs' (& "$PSScriptRoot\..\..\place.ps1" log_name)
 $shots = Join-Path $root 'appdata\screenshots'
 $utf8 = [Text.UTF8Encoding]::new($false)
 

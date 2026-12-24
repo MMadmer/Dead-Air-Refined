@@ -129,10 +129,10 @@ void CStepManager::reload(LPCSTR section)
     reload_foot_bones();
 
     m_time_anim_started = 0;
-    m_blend = nullptr;
+    m_blend = {};
 }
 
-void CStepManager::on_animation_start(MotionID motion_id, CBlend* blend)
+void CStepManager::on_animation_start(MotionID motion_id, const BlendRef& blend)
 {
     m_blend = blend;
     if (!m_blend)

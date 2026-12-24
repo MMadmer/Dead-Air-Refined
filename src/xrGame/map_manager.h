@@ -14,11 +14,11 @@ class CMapLocationWrapper;
 
 // The marks on the player's maps. They belong to the simulation, which saves them; what they look like and which of
 // them are still due is worked out here, on the main thread. Everybody but the maps knows a location by its name.
-class CMapManager final : public CUIResetNotifier
+class CMapManager final
 {
 public:
     CMapManager();
-    ~CMapManager() override;
+    ~CMapManager();
 
     void Update();
 
@@ -49,12 +49,10 @@ public:
         m_pointers_known = false;
     }
 
-    void OnUIReset() override;
-    // The look a module's PDA layout gives the map spots: an <xms-patch> of map_spots.xml, applied
-    // now and whenever the file is read again. Empty leaves the stock spots.
-    void SetSpotPatch(pcstr patch, pcstr owner_id);
+    // map_spots.xml was read, for the first time or again (MapSpotsFile): the locations follow what it says now.
+    void OnSpotsRead(const XMLDocument& map_spots, float width_scale);
 
-    MapSpotStyles& Styles() { return m_styles; }
+    const MapSpotStyles& Styles() const { return m_styles; }
     MapRoutes& Routes() { return m_routes; }
 
 private:

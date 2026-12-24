@@ -292,7 +292,6 @@ void CRT::swap_surface(CBackend& cmd_list, CRT& other)
                 cmd_list.set_RT(nullptr, slot);
         }
         target->pTexture->surface_set(target->pSurface);
-        cmd_list.forget_texture(target->pTexture._get());
     }
 }
 

@@ -307,11 +307,6 @@ void CCustomMonster::UpdateCL()
     m_client_update_delta = (u32)std::min(Device.dwTimeGlobal - m_last_client_update_time, u32(100));
     m_last_client_update_time = Device.dwTimeGlobal;
 
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
-
     // Every live NPC - stalkers AND mutants alike (this is their common ancestor):
     //  * tramples the grass around its feet through the wind-motor system (near the camera
     //    only - the motor pool is 8 slots and the actor always keeps one);
@@ -344,11 +339,6 @@ void CCustomMonster::UpdateCL()
     }
 
     inherited::UpdateCL();
-
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
 
     CScriptEntity::process_sound_callbacks();
 
@@ -383,21 +373,11 @@ void CCustomMonster::UpdateCL()
     }
 
 #ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
-
-#ifdef DEBUG
     if (IsMyCamera())
         UpdateCamera();
 #endif // DEBUG
 
     update_animation_movement_controller();
-
-#ifdef DEBUG
-    if (animation_movement())
-        animation_movement()->DBG_verify_position_not_chaged();
-#endif
 }
 
 void CCustomMonster::UpdatePositionAnimation(Fvector& position)
@@ -742,12 +722,6 @@ IFactoryObject* CCustomMonster::_construct()
     return (this);
 }
 
-void CCustomMonster::net_Relcase(IGameObject* object)
-{
-    inherited::net_Relcase(object);
-    memory().remove_links(object);
-}
-
 void CCustomMonster::set_fov(float new_fov)
 {
     VERIFY(new_fov > 0.f);
@@ -1037,7 +1011,7 @@ Fvector CCustomMonster::predict_position(const float& time_to_check) const
 }
 
 Fvector CCustomMonster::target_position() const { return (movement().target_position()); }
-void CCustomMonster::create_anim_mov_ctrl(CBlend* b, Fmatrix* start_pose, bool local_animation)
+void CCustomMonster::create_anim_mov_ctrl(const BlendRef& b, Fmatrix* start_pose, bool local_animation)
 {
     bool already_initialized = animation_movement_controlled();
     inherited::create_anim_mov_ctrl(b, start_pose, local_animation);

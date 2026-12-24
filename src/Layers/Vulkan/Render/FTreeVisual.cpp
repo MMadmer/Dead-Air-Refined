@@ -124,15 +124,6 @@ static void tree_wind_shared_release(TreeWindShared* s)
 
 namespace xray::render
 {
-shared_str m_xform;
-shared_str m_xform_v;
-shared_str c_consts;
-shared_str c_wave;
-shared_str c_wind;
-shared_str c_c_bias;
-shared_str c_c_scale;
-shared_str c_c_sun;
-
 FTreeVisual::FTreeVisual() {}
 FTreeVisual::~FTreeVisual() { tree_wind_shared_release(m_shared); }
 void FTreeVisual::Release() { dxRender_Visual::Release(); }
@@ -203,16 +194,6 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
 
     // Geom
     rm_geom.create(vFormat, *p_rm_Vertices, *p_rm_Indices);
-
-    // Get constants
-    m_xform = "m_xform";
-    m_xform_v = "m_xform_v";
-    c_consts = "consts";
-    c_wave = "wave";
-    c_wind = "wind";
-    c_c_bias = "c_bias";
-    c_c_scale = "c_scale";
-    c_c_sun = "c_sun";
 }
 
 // What the tree shaders take from a frame's wind.

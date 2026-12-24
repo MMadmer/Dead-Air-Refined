@@ -4,9 +4,8 @@
 
 #include "sight.h"
 
-#include "Level.h"
-#include "entity_alive.h"
 #include "ai_trace.h"
+#include "transparency.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "xrCDB/Frustum.h"
@@ -14,9 +13,7 @@
 #include "xrCDB/SpatialIndex.h"
 #include "xrCore/Memory/Scratch.h"
 #include "xrCore/Threading/TaskManager.hpp"
-#include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/xr_collide_form.h"
-#include "xrMaterialSystem/GameMtlLib.h"
 
 #include <algorithm>
 #include <chrono>
@@ -66,12 +63,10 @@ public:
     }
 };
 
-float material_transparency(u32 material) { return GMLib.GetMaterialByIdx(u16(material))->fVisTransparencyFactor; }
-
 // The share of the light that gets through what stands between the owner and the target: doors and boxes by what they are
 // made of, another body that can be seen not at all.
-float through_things(const IGameObject* owner, const IGameObject* target, const Fvector& from, const Fvector& dir, float range,
-    const Watcher::Rays& rays, float share)
+float through_things(const Sight::World& world, const IGameObject* owner, const IGameObject* target, const Fvector& from,
+    const Fvector& dir, float range, const Watcher::Rays& rays, float share)
 {
     const ScratchScope scratch;
     ScratchVector<ISpatial*> met(scratch);
@@ -85,9 +80,8 @@ float through_things(const IGameObject* owner, const IGameObject* target, const 
         return form && form->Type() == cftObject ? form : nullptr;
     };
 
-    const SpatialIndex& things = g_pGamePersistent->SpatialSpace;
     const collide::ray_defs by_material(from, dir, range, rays.flags, collide::rqtObject);
-    things.q_ray(met, STYPE_COLLIDEABLE | STYPE_OBSTACLE, from, dir, range);
+    world.things.q_ray(met, STYPE_COLLIDEABLE | STYPE_OBSTACLE, from, dir, range);
     for (ISpatial* thing : met)
     {
         IGameObject* object;
@@ -96,13 +90,13 @@ float through_things(const IGameObject* owner, const IGameObject* target, const 
         if (!form || !form->_RayQuery(by_material, hits))
             continue;
         for (const collide::rq_result& hit : *hits.r_get())
-            share *= transparency(object, hit.element);
+            share *= part_transparency(*object, hit.element, world.through);
         if (share < rays.threshold)
             return 0.f;
     }
 
     const collide::ray_defs any(from, dir, range, CDB::OPT_ONLYFIRST, collide::rqtObject);
-    things.q_ray(met, STYPE_VISIBLEFORAI, from, dir, range);
+    world.things.q_ray(met, STYPE_VISIBLEFORAI, from, dir, range);
     for (ISpatial* thing : met)
     {
         IGameObject* object;
@@ -114,14 +108,6 @@ float through_things(const IGameObject* owner, const IGameObject* target, const 
     return share;
 }
 } // namespace
-
-float transparency(IGameObject* object, u32 element)
-{
-    if (!object)
-        return material_transparency(Level().ObjectSpace.GetStaticTris()[element].material);
-    IKinematics* bones = smart_cast<IKinematics*>(object->Visual());
-    return bones ? material_transparency(bones->LL_GetData(u16(element)).game_mtl_idx) : 1.f;
-}
 
 float through_level(const CDB::MODEL& level, const Fvector& from, const Fvector& dir, float range, const Watcher::Rays& rays,
     float (*through)(u32 material), Eye::Wall& wall)
@@ -172,7 +158,7 @@ void Sight::cancel(Eye& eye)
     eye.m_asked = nullptr;
 }
 
-void Sight::run(bool alone)
+void Sight::run(const World& world, bool alone)
 {
     m_running.clear();
     {
@@ -185,8 +171,6 @@ void Sight::run(bool alone)
     if (m_running.empty())
         return;
 
-    auto& stats = Level().AIStats;
-    stats.Vis.Begin();
     for (Asked& asked : m_running)
     {
         const bool whole = asked.glance == Glance::Whole;
@@ -195,9 +179,9 @@ void Sight::run(bool alone)
         asked.eye->m_rays_next = !asked.casts;
     }
 
-    stats.VisQuery.Begin();
-    for_each(m_running.size(), alone, [this](size_t i) { look(m_running[i]); });
-    stats.VisQuery.End();
+    world.looks.Begin();
+    for_each(m_running.size(), alone, [&](size_t i) { look(world, m_running[i]); });
+    world.looks.End();
 
     m_bodies.clear();
     m_parts.clear();
@@ -206,17 +190,20 @@ void Sight::run(bool alone)
     std::sort(m_bodies.begin(), m_bodies.end(), [](const Body& a, const Body& b) { return a.id < b.id; });
     m_bodies.erase(std::unique(m_bodies.begin(), m_bodies.end(), [](const Body& a, const Body& b) { return a.id == b.id; }),
         m_bodies.end());
-    // One after another: the skeletons share a lock.
     for (Body& body : m_bodies)
-        pose(body);
+        take_form(body);
+    // Whole bodies: the way to a single bone would read the motions while the picture advances them.
+    for_each(m_bodies.size(), alone, [this](size_t i) {
+        if (IKinematics* bones = m_bodies[i].bones)
+            bones->CalculateBones();
+    });
 
-    stats.VisRayTests.Begin();
-    for_each(m_running.size(), alone, [this](size_t i) { cast(m_running[i]); });
-    stats.VisRayTests.End();
-    stats.Vis.End();
+    world.rays.Begin();
+    for_each(m_running.size(), alone, [&](size_t i) { cast(world, m_running[i]); });
+    world.rays.End();
 }
 
-void Sight::look(Asked& asked) const
+void Sight::look(const World& world, Asked& asked)
 {
     Eye& eye = *asked.eye;
     asked.from = eye.m_watcher.eye_place();
@@ -229,7 +216,7 @@ void Sight::look(Asked& asked) const
     frustum.CreateFromMatrix(view, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
     const ScratchScope scratch;
     ScratchVector<ISpatial*> met(scratch);
-    g_pGamePersistent->SpatialSpace.q_frustum(met, STYPE_VISIBLEFORAI, frustum);
+    world.things.q_frustum(met, STYPE_VISIBLEFORAI, frustum);
 
     eye.m_met.clear();
     for (ISpatial* thing : met)
@@ -268,7 +255,7 @@ void Sight::choose(Asked& asked)
     }
 }
 
-void Sight::pose(Body& body)
+void Sight::take_form(Body& body)
 {
     const ICollisionForm* form = body.object->GetCForm();
     body.solid = form;
@@ -303,10 +290,8 @@ void Sight::pose(Body& body)
         m_parts.push_back({&shape, i, weight});
     }
     body.parts = u32(m_parts.size()) - body.first_part;
-    if (!body.parts)
-        return;
-    bones->CalculateBones(TRUE);
-    body.bones = bones;
+    if (body.parts)
+        body.bones = bones;
 }
 
 const Sight::Body& Sight::body_of(const Eye::Target& target) const
@@ -328,7 +313,7 @@ void Sight::aim(Eye::Target& target, const Body& body, RandomStream& random) con
     target.local = shape_point(*part.shape, random);
 }
 
-void Sight::cast(const Asked& asked) const
+void Sight::cast(const World& world, const Asked& asked) const
 {
     if (!asked.casts && !asked.keeps_on)
         return;
@@ -338,10 +323,10 @@ void Sight::cast(const Asked& asked) const
     const Watcher::Rays rays = eye.m_watcher.eye_rays();
     for (Eye::Target& target : eye.m_targets)
         if (asked.casts || target.object == asked.keeps_on)
-            cast_at(eye, target, asked.from, rays, random);
+            cast_at(world, eye, target, asked.from, rays, random);
 }
 
-void Sight::cast_at(Eye& eye, Eye::Target& target, const Fvector& from, const Watcher::Rays& rays,
+void Sight::cast_at(const World& world, Eye& eye, Eye::Target& target, const Fvector& from, const Watcher::Rays& rays,
     RandomStream& random) const
 {
     const Body& body = body_of(target);
@@ -372,10 +357,9 @@ void Sight::cast_at(Eye& eye, Eye::Target& target, const Fvector& from, const Wa
     else
     {
         dir.div(range);
-        const float share = through_level(
-            *Level().ObjectSpace.GetStaticModel(), from, dir, range, rays, &material_transparency, target.wall);
+        const float share = through_level(world.level, from, dir, range, rays, world.through, target.wall);
         if (share >= rays.threshold)
-            target.share = through_things(eye.m_owner, target.object, from, dir, range, rays, share);
+            target.share = through_things(world, eye.m_owner, target.object, from, dir, range, rays, share);
     }
     target.seen = target.share >= rays.threshold;
     // A point that is hidden is given up for another one.

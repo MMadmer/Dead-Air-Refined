@@ -6,6 +6,8 @@
 
 #include "xrCommon/xr_unordered_map.h"
 
+#include <memory>
+
 // The virtual machine is built without GC64 (docs/dead-air/DEPENDENCIES.md); its headers have to agree.
 #ifndef LUAJIT_DISABLE_GC64
 #define LUAJIT_DISABLE_GC64
@@ -46,17 +48,48 @@ struct ScriptClass
     const GCtab* native_functions{};
 };
 
+// What is known of one virtual machine. It lives in the machine's registry and ends with it.
 struct Machine
 {
-    const GCstr* index{}; // "__index"
-    GCtab* objects{};     // what luabind's weak_refs stand for, by their ids
+    xr_vector<const GCstr*> names; // of the methods, by their indices, as the machine keeps them
+    const GCstr* index{};          // "__index"
+    GCtab* objects{};              // what luabind's weak_refs stand for, by their ids
     const GCtab* class_metatables[2]{};
     xr_unordered_map<const class_rep*, ScriptClass> classes;
     // The C++ classes a script has written into.
     xr_vector<const class_rep*> changed;
-} machine;
+};
+
+// The references of luaL_ref are above zero, and its two reserved ones are -1 and -2.
+constexpr int place_of_record = -3;
 
 constinit ScriptMethod* all_methods{};
+
+// Reads the registry past the stack, so on any thread while the machine rests.
+Machine& machine_of(lua_State* L)
+{
+    return *static_cast<Machine*>(uddata(udataV(lj_tab_getint(tabV(registry(L)), place_of_record))));
+}
+
+Machine& machine_of(const luabind::wrap_base& object)
+{
+    return machine_of(luabind::detail::wrap_access::ref(object).state());
+}
+
+Machine& add_record(lua_State* L)
+{
+    static_assert(alignof(Machine) <= 8, "the machine lays its userdata out by 8 bytes");
+    Machine* const machine = std::construct_at(static_cast<Machine*>(lua_newuserdata(L, sizeof(Machine))));
+    lua_createtable(L, 0, 1);
+    lua_pushcfunction(L, [](lua_State* state) {
+        std::destroy_at(static_cast<Machine*>(lua_touserdata(state, 1)));
+        return 0;
+    });
+    lua_setfield(L, -2, "__gc");
+    lua_setmetatable(L, -2);
+    lua_rawseti(L, LUA_REGISTRYINDEX, place_of_record);
+    return *machine;
+}
 
 // A string of the virtual machine that stays where it is.
 const GCstr* pin(lua_State* L, pcstr text)
@@ -101,7 +134,7 @@ const TValue* find_member(const GCudata* object, const GCstr* key)
 }
 
 // A global as a script's function finds it: in its file's table, then along the tables behind it.
-const TValue* find_global(const GCtab* environment, const GCstr* name)
+const TValue* find_global(const Machine& machine, const GCtab* environment, const GCstr* name)
 {
     for (u32 depth = 0; environment && depth < 8; ++depth)
     {
@@ -114,7 +147,7 @@ const TValue* find_global(const GCtab* environment, const GCstr* name)
 }
 
 // Takes in a class and those it is made from: a script's function hands a call on to one of them.
-void learn(lua_State* L, const class_rep* rep)
+void learn(lua_State* L, Machine& machine, const class_rep* rep)
 {
     if (machine.classes.contains(rep))
         return;
@@ -134,16 +167,16 @@ void learn(lua_State* L, const class_rep* rep)
     }
     machine.classes.emplace(rep, own);
     for (const auto& base : rep->bases())
-        learn(L, base.base);
+        learn(L, machine, base.base);
 }
 
-const ScriptClass* class_known(const class_rep* rep)
+const ScriptClass* class_known(const Machine& machine, const class_rep* rep)
 {
     const auto found = machine.classes.find(rep);
     return found == machine.classes.end() ? nullptr : &found->second;
 }
 
-const class_rep* class_of(const TValue* value)
+const class_rep* class_of(const Machine& machine, const TValue* value)
 {
     if (!value || !tvisudata(value))
         return nullptr;
@@ -186,7 +219,7 @@ const GCstr* forwards_to(const GCproto* function, const GCstr* name, u32 values,
 }
 
 // The object's half in the virtual machine, null once it is gone.
-GCudata* script_half(const luabind::wrap_base& object)
+GCudata* script_half(const Machine& machine, const luabind::wrap_base& object)
 {
     const TValue* self = lj_tab_getint(machine.objects, luabind::detail::wrap_access::ref(object).id());
     return self && tvisudata(self) ? udataV(self) : nullptr;
@@ -194,15 +227,15 @@ GCudata* script_half(const luabind::wrap_base& object)
 
 // Reads the virtual machine's tables and changes nothing. The class the answer waits for, when nothing is known of it
 // yet, goes to `unknown`.
-bool call_ends_native(const luabind::wrap_base& object, const std::type_info& own_class, const GCstr* name, u32 arguments,
-    bool returns, const class_rep*& unknown)
+bool call_ends_native(const Machine& machine, const luabind::wrap_base& object, const std::type_info& own_class,
+    const GCstr* name, u32 arguments, bool returns, const class_rep*& unknown)
 {
-    const GCudata* data = script_half(object);
+    const GCudata* data = script_half(machine, object);
     if (!data)
         return true;
 
     const class_rep* rep = static_cast<const object_rep*>(uddata(data))->crep();
-    const ScriptClass* own = class_known(rep);
+    const ScriptClass* own = class_known(machine, rep);
     if (!own)
     {
         unknown = rep;
@@ -224,10 +257,10 @@ bool call_ends_native(const luabind::wrap_base& object, const std::type_info& ow
             return false;
         const GCfunc* function = funcV(value);
         const GCstr* base = forwards_to(funcproto(function), name, arguments + 1, returns);
-        const class_rep* next = base ? class_of(find_global(tabref(function->l.env), base)) : nullptr;
+        const class_rep* next = base ? class_of(machine, find_global(machine, tabref(function->l.env), base)) : nullptr;
         if (!next)
             return false;
-        const ScriptClass* known = class_known(next);
+        const ScriptClass* known = class_known(machine, next);
         if (!known)
         {
             unknown = next;
@@ -242,6 +275,7 @@ bool call_ends_native(const luabind::wrap_base& object, const std::type_info& ow
 int write_native_class(lua_State* L)
 {
     const auto* rep = static_cast<const class_rep*>(lua_touserdata(L, 1));
+    Machine& machine = machine_of(L);
     if (!std::ranges::contains(machine.changed, rep))
         machine.changed.push_back(rep);
     return class_rep::lua_settable_dispatcher(L);
@@ -249,17 +283,18 @@ int write_native_class(lua_State* L)
 } // namespace
 
 ScriptMethod::ScriptMethod(pcstr name, u32 arguments, bool returns)
-    : m_name(name), m_arguments(arguments), m_returns(returns), m_next(std::exchange(all_methods, this))
+    : m_name(name), m_arguments(arguments), m_returns(returns), m_index(all_methods ? all_methods->m_index + 1 : 0),
+      m_next(std::exchange(all_methods, this))
 {
 }
 
 void ScriptMethod::on_new_machine(lua_State* L)
 {
-    machine.classes.clear();
-    machine.changed.clear();
+    Machine& machine = add_record(L);
     machine.index = pin(L, "__index");
-    for (ScriptMethod* method = all_methods; method; method = method->m_next)
-        method->m_key = pin(L, method->m_name);
+    machine.names.resize(all_methods ? all_methods->m_index + 1 : 0);
+    for (const ScriptMethod* method = all_methods; method; method = method->m_next)
+        machine.names[method->m_index] = pin(L, method->m_name);
 
     luabind::get_weak_table(L);
     machine.objects = pop_table(L);
@@ -275,31 +310,35 @@ void ScriptMethod::on_new_machine(lua_State* L)
 
 bool ScriptMethod::ends_native(const luabind::wrap_base& object, const std::type_info& own_class) const
 {
+    Machine& machine = machine_of(object);
     for (;;)
     {
         const class_rep* unknown = nullptr;
-        const bool native = call_ends_native(object, own_class, m_key, m_arguments, m_returns, unknown);
+        const bool native =
+            call_ends_native(machine, object, own_class, machine.names[m_index], m_arguments, m_returns, unknown);
         if (!unknown)
             return native;
-        learn(luabind::detail::wrap_access::ref(object).state(), unknown);
+        learn(luabind::detail::wrap_access::ref(object).state(), machine, unknown);
     }
 }
 
 bool ScriptMethod::known_native(const luabind::wrap_base& object, const std::type_info& own_class) const
 {
+    const Machine& machine = machine_of(object);
     const class_rep* unknown = nullptr;
-    return call_ends_native(object, own_class, m_key, m_arguments, m_returns, unknown);
+    return call_ends_native(machine, object, own_class, machine.names[m_index], m_arguments, m_returns, unknown);
 }
 
 void ScriptMethod::push(const luabind::wrap_base& object) const
 {
     const luabind::weak_ref& reference = luabind::detail::wrap_access::ref(object);
     lua_State* L = reference.state();
-    GCudata* self = script_half(object);
+    const Machine& machine = machine_of(L);
+    GCudata* self = script_half(machine, object);
     if (!self)
         throw luabind::unresolved_name("Attempt to call a function of an object the scripts have dropped", m_name);
 
-    const TValue* value = find_member(self, m_key);
+    const TValue* value = find_member(self, machine.names[m_index]);
     if (value && tvisfunc(value) && isluafunc(funcV(value)))
     {
         setfuncV(L, L->top, funcV(value));

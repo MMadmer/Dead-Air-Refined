@@ -67,8 +67,8 @@ MapLocationId CMapManager::AddRelationLocation(CInventoryOwner* person)
 
     const u16 object_id = person->object_id();
     ALife::ERelationType relation = RELATION_REGISTRY().GetRelationType(person, viewer);
-    const shared_str type =
-        body->g_Alive() ? RELATION_REGISTRY().GetSpotName(relation) : shared_str("deadbody_location");
+    const shared_str& type =
+        body->g_Alive() ? RELATION_REGISTRY().GetSpotName(relation) : RELATION_REGISTRY().GetDeadSpotName();
 
     // One of these over a person is enough whatever he was to the player when it was added: two would hide each other.
     CMapLocation* location = Locations().FindOf(object_id, &CMapLocation::IsRelation);
@@ -123,15 +123,12 @@ void CMapManager::DisableAllPointers()
     m_pointers_known = false;
 }
 
-void CMapManager::SetSpotPatch(const pcstr patch, const pcstr owner_id)
+void CMapManager::OnSpotsRead(const XMLDocument& map_spots, const float width_scale)
 {
-    if (m_styles.SetPatch(patch, owner_id))
-        OnUIReset();
-}
-
-void CMapManager::OnUIReset()
-{
-    m_styles.Reread();
-    for (CMapLocation& location : Locations())
+    m_styles.Read(map_spots, width_scale);
+    // Those nobody has asked for yet are given their types when somebody does.
+    if (!m_locations)
+        return;
+    for (CMapLocation& location : *m_locations)
         location.Wear(m_styles);
 }

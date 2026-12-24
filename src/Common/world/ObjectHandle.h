@@ -8,6 +8,8 @@
 
 #include "xrCore/xrCore.h"
 
+#include <functional>
+
 struct ObjectHandle
 {
     static constexpr u16 no_id = u16(-1);
@@ -17,4 +19,13 @@ struct ObjectHandle
 
     explicit operator bool() const { return id != no_id; }
     friend bool operator==(const ObjectHandle&, const ObjectHandle&) = default;
+};
+
+template <>
+struct std::hash<ObjectHandle>
+{
+    size_t operator()(const ObjectHandle handle) const noexcept
+    {
+        return std::hash<u32>{}(u32(handle.generation) << 16 | handle.id);
+    }
 };

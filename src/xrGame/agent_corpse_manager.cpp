@@ -20,17 +20,17 @@ struct CRemoveMemberCorpsesPredicate
     IC bool operator()(CMemberCorpse& corpse) const { return (!!corpse.reactor()); }
 };
 
-struct CRemoveOfflineCorpsesPredicate
+CMemberCorpse::CMemberCorpse(CAI_Stalker* corpse, CAI_Stalker* reactor, u32 time)
+    : m_corpse(corpse), m_reactor(reactor), m_time(time)
 {
-    IGameObject* m_object;
-    IC CRemoveOfflineCorpsesPredicate(IGameObject* object)
-    {
-        VERIFY(object);
-        m_object = object;
-    }
+}
 
-    IC bool operator()(CMemberCorpse& corpse) const { return (corpse.corpse()->ID() == m_object->ID()); }
-};
+void CAgentCorpseManager::register_corpse(CAI_Stalker* corpse)
+{
+    VERIFY2(std::find(m_corpses.begin(), m_corpses.end(), corpse) == m_corpses.end(),
+        "Cannot register corpse more than a time!");
+    m_corpses.push_back(CMemberCorpse(corpse, nullptr, Device.dwTimeGlobal));
+}
 
 bool CAgentCorpseManager::process_corpse(CMemberOrder& member)
 {
@@ -96,10 +96,7 @@ void CAgentCorpseManager::react_on_member_death()
     }
 }
 
-void CAgentCorpseManager::remove_links(IGameObject* object)
+void CAgentCorpseManager::update()
 {
-    m_corpses.erase(
-        std::remove_if(m_corpses.begin(), m_corpses.end(), CRemoveOfflineCorpsesPredicate(object)), m_corpses.end());
+    std::erase_if(m_corpses, [](const CMemberCorpse& corpse) { return corpse.lost(); });
 }
-
-void CAgentCorpseManager::update() {}

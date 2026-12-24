@@ -6,8 +6,9 @@
 // XMS asset descriptions - what a module says about its own textures, sounds and models in plain
 // Lua data beside the game's containers: gamedata\textures\**\*.texasset beside <name>.dds,
 // gamedata\sounds\**\*.sndasset beside <name>.ogg, gamedata\meshes\**\*.meshasset beside
-// <name>.ogf. Read once when the modules are mounted; the texture descriptions, the sound
-// sources and the model pool apply them over what their own files say.
+// <name>.ogf, and what several sounds make together, gamedata\sounds\**\*.sndevent. Read once when
+// the modules are mounted; the texture descriptions, the sound sources and the model pool apply them
+// over what their own files say, and a thing of the game asks for the event of its sound's name.
 // Contract: docs/dead-air/MODDING.md, "A module's models, textures and sounds".
 
 #include "xrCore/xrCore.h"
@@ -41,6 +42,55 @@ struct Sound
     xr_vector<xr_string> type; // the game's sound type words, ORed
     bool copyrighted{false};   // not played while the streamer mode is on
     xr_string streamer;        // the sound that plays in its place then, the game's name; empty for none
+    xr_string bus;             // of the table of the mix; empty: as the table says by its name and type
+};
+
+// Recordings that follow what a thing does: loops laid over one another by its numbers - an engine's turns, its load -
+// and sounds of its moments. xrSound/SoundEvent.h plays one.
+struct SoundEvent
+{
+    // A value by one of the numbers: straight from point to point, and beyond them the outermost.
+    struct Curve
+    {
+        xr_string by;
+        xr_vector<Fvector2> points; // by the number, one at least
+    };
+    // Comes in while the number goes from in.x to in.y and goes out from out.x to out.y, as loud as whatever takes over
+    // over the same stretch of it is quiet.
+    struct Fade
+    {
+        xr_string by;
+        Fvector2 in{-flt_max, -flt_max}, out{flt_max, flt_max};
+    };
+    // Each is multiplied by the others.
+    struct Shape
+    {
+        xr_vector<Fade> fades;
+        xr_vector<Curve> gains, pitches;
+        float gain{1.f}, pitch{1.f};
+    };
+    struct Layer
+    {
+        xr_string sound; // goes round and round
+        Shape shape;
+        bool random_start{false};
+    };
+    struct Moment
+    {
+        xr_string when;
+        xr_vector<xr_string> sounds; // one of them, not the same twice running
+        Shape shape;
+        float vary_pitch{0.f}; // of its speed, up or down
+        float vary_level{0.f}; // decibels, down
+    };
+    xr_string file;
+    xr_string bus;
+    float ai_distance{-1.f}; // metres; below zero as its sounds say
+    float min_distance{-1.f}, max_distance{-1.f};
+    float settles{.05f};            // seconds to 63 % of a change of a number
+    xr_map<xr_string, float> settle; // of those that have a time of their own
+    xr_vector<Layer> layers;
+    xr_vector<Moment> moments;
 };
 
 struct Surface
@@ -80,10 +130,14 @@ struct Model
 void Build();
 
 // By the game's name: the path under textures / sounds / meshes without the extension (any
-// case, either slash). Null when no module describes it.
+// case, either slash). Null when no module describes it. An event has its name among the sounds.
 const Texture* FindTexture(pcstr name);
 const Sound* FindSound(pcstr name);
+const SoundEvent* FindSoundEvent(pcstr name);
 const Model* FindModel(pcstr name);
+
+// The event of one file, whether a module has it or not.
+bool ReadSoundEvent(pcstr path, SoundEvent& event);
 
 // Keyed by the game's name, lower case with back slashes.
 const xr_map<xr_string, Texture>& Textures();

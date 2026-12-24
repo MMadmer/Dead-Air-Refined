@@ -29,6 +29,13 @@ target_sources_grouped(
     "Service.cpp"
     "Service.h"
     "Space.h"
+    "SurfaceFloor.h"
+    "SurfaceSearch.cpp"
+    "SurfaceSearch.h"
+    "SurfaceSpace.cpp"
+    "SurfaceSpace.h"
+    "SurfaceTile.cpp"
+    "SurfaceTile.h"
 )
 
 target_include_directories(xrNav

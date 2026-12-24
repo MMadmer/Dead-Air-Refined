@@ -7,7 +7,7 @@
 //
 // Ownership of the implementation files:
 //   vk_loader.cpp          vulkan-1.dll and the function table
-//   vk_infra.cpp           log, hashing, formats, memory, upload pages, deferred releaser, descriptor layouts
+//   vk_infra.cpp           log, hashing, formats, memory, frame memory, deferred releaser, descriptor layouts
 //                          and pools, null resources, pipeline cache, query pools
 //   vk_spirv.cpp           a shader's interface from its container's reflection, stage linking, device abilities
 //   vk_device.cpp          Device (gvk::Device), instance/device creation, frames, state object caches,
@@ -24,14 +24,18 @@
 #include "vk_api.h"
 #include "vk_loader.h"
 #include "gvk_shader.h"
+#include "descriptor_sets.h"
 #include "device_account.h"
+#include "memory_ranges.h"
 #include "present_pacing.h"
 #include "submit_fifo.h"
 
 #include <array>
 #include <atomic>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -52,14 +56,6 @@ using u16 = std::uint16_t;
 using u32 = std::uint32_t;
 using u64 = std::uint64_t;
 using i32 = std::int32_t;
-
-// A table whose key is a hash of what the value was made from: nothing is left to mix.
-struct KeyIsHash
-{
-    size_t operator()(u64 key) const noexcept { return key; }
-};
-template <class Value>
-using ByHash = phmap::flat_hash_map<u64, Value, KeyIsHash>;
 
 class Device;
 class Context;
@@ -100,17 +96,7 @@ constexpr u32 kComputeBindlessSet = 1;
 constexpr UINT kMiscRtBuffer = 0x40000000u;     // device address, build input, storage, 256-byte aligned
 constexpr UINT kMiscAccelStorage = 0x80000000u; // acceleration structure storage
 
-// Descriptor sets of the graphics pipeline layout, one per stage; compute uses set 0.
-enum class Stage : u8
-{
-    VS = 0,
-    PS,
-    GS,
-    HS,
-    DS,
-    CS,
-    Count
-};
+// Descriptor sets of the graphics pipeline layout, one per stage in the order of gvk::Stage; compute uses set 0.
 constexpr u32 kStageCount = u32(Stage::Count);
 constexpr u32 kGraphicsStages = 5;
 // The device's bindless set in the layouts of pixel shaders that read it: after the stages' own.
@@ -120,7 +106,9 @@ VkShaderStageFlagBits VkStageOf(Stage stage);
 
 // Memory pages.
 constexpr u64 kEmergencyFrameBytes = 512ull << 20; // frame memory without a Present before a frame is forced
-constexpr u64 kUploadPageSize = 8ull << 20;      // per-context linear pages (constants, dynamic data, staging)
+constexpr u64 kUploadBlockSize = 32ull << 20;    // the buffers frame memory lies in
+constexpr u64 kUploadPieceSize = 512ull << 10;   // and what a context takes of them at a time, at least
+constexpr u64 kDynamicPageSize = 8ull << 20;     // versions of dynamic buffers
 constexpr u64 kInitUploadPageSize = 32ull << 20; // creation-time data
 // Device memory blocks of the suballocator. The last block of each kind is partly empty and a level's textures leave holes
 // as they come and go: at 256 MB blocks that was half a gigabyte of an 8 GB card that held nothing (the census, 1440p).
@@ -281,10 +269,13 @@ struct Allocation
     u8* cpu = nullptr;    // persistently mapped (host-visible classes)
     u32 type = ~0u;       // memory type index
     u32 block = ~0u;      // ~0u = dedicated
+    u32 range = ~0u;      // its place in the block (MemoryRanges)
     bool Valid() const { return memory != VK_NULL_HANDLE; }
 };
 
-// Suballocator over big blocks per memory type (free lists of offset/size, coalesced). Thread-safe.
+// Suballocator over big blocks. Blocks of one memory type and one kind of contents are a pool, whose ranges are found by
+// size (memory_ranges.h). The driver is asked for memory and given it back outside the lock: a thread waits for another
+// one's new block only when nothing of the pool fits it. Thread-safe.
 class MemoryAllocator
 {
 public:
@@ -316,24 +307,39 @@ private:
         VkDeviceSize size = 0;
         VkDeviceSize used = 0;
         u8* cpu = nullptr;
-        u32 type = 0;
-        u32 kind = 0; // bit 0: buffers (else images), bit 1: small allocations, bit 2: streamed chains
+        u32 pool = 0;
+        u32 first = 0;         // the first of its ranges
         bool evacuate = false; // nothing new is placed in it: its chains move out and it goes back to the driver
-        std::vector<std::pair<VkDeviceSize, VkDeviceSize>> free; // (offset, size) sorted, coalesced
     };
+    struct Pool
+    {
+        u32 type = 0;
+        u32 kind = 0;         // bit 0: buffers (else images), bit 1: small allocations, bit 2: streamed chains
+        u32 blocks = 0;
+        bool growing = false; // a thread is at the driver for a block of it
+        MemoryRanges ranges;
+    };
+    u32 HeapOf(u32 type) const { return m_props.memoryTypes[type].heapIndex; }
+    bool IsLocal(u32 type) const { return (m_props.memoryHeaps[HeapOf(type)].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0; }
+    Pool& PoolOf(u32 type, u32 kind);
+    // Memory of the driver, mapped where its type allows that, and back. Never under the lock.
+    bool FromDriver(VkDeviceSize size, u32 type, float priority, const void* next, VkDeviceMemory& memory, u8*& cpu);
+    void ToDriver(VkDeviceMemory memory, VkDeviceSize size, u32 type);
     bool AllocateDedicated(const VkMemoryRequirements& req, u32 type, VkImage image, VkBuffer buffer, Allocation& out);
+    bool PlaceIn(Pool& pool, VkDeviceSize size, VkDeviceSize alignment, Allocation& out);
     // A block of the streamed chains of large images in video memory.
     bool StreamedBlock(const Block& b) const;
-    bool AllocateInType(const VkMemoryRequirements& wanted, u32 type, bool dedicated, VkImage image, VkBuffer buffer,
+    bool AllocateInType(const VkMemoryRequirements& req, u32 type, bool dedicated, VkImage image, VkBuffer buffer,
         Allocation& out);
     // A type among `typeBits` outside video memory, for device resources once video memory is full (~0u when none).
     u32 SystemTypeFor(u32 typeBits) const;
     Device* m_device = nullptr;
     VkPhysicalDeviceMemoryProperties m_props{};
     u32 m_classType[u32(MemoryClass::Count)]{};
-    VkDeviceSize m_bufferImageGranularity = 1;
     mutable std::mutex m_lock;
+    std::condition_variable m_grown; // a pool stopped growing
     std::vector<Block> m_blocks;
+    std::vector<std::unique_ptr<Pool>> m_pools;
     // The streamed block being emptied and the scans it had so far; the blocks refused or let be lately, and the scans.
     VkDeviceMemory m_evacuating = VK_NULL_HANDLE;
     u32 m_evacuateRounds = 0;
@@ -344,15 +350,15 @@ private:
     std::atomic<bool> m_heapFull[VK_MAX_MEMORY_HEAPS]{};
 };
 
-// A host-visible VkBuffer page: constants, dynamic data and staging copies of one frame.
+// A host-visible VkBuffer of creation-time data.
 struct UploadPage
 {
     VkBuffer buffer = VK_NULL_HANDLE;
     Allocation memory;
     VkDeviceSize size = 0;
-    u64 frame = 0;           // frame of the data in it
+    u64 frame = 0;           // the timeline value it waits for
+    u32 writers = 0;         // copies being made into it outside the lock (InitUploader)
     bool dedicated = false;  // sized for one big request, destroyed instead of pooled
-    VkDeviceAddress address = 0;
 };
 
 struct UploadAlloc
@@ -363,44 +369,65 @@ struct UploadAlloc
     VkDeviceSize size = 0;
 };
 
-// Pool of upload pages. Pages of a frame come back once that frame's timeline value completed. Thread-safe.
-class UploadPagePool
+// Frame memory: constants, tables and staging copies of one frame lie in a few large host-visible buffers, and a context
+// takes a piece of them at a time. A piece comes back once its frame's timeline value completed. The buffers stay, so a
+// descriptor set that names one is right in the next frame too. Thread-safe.
+class UploadPool
 {
 public:
-    bool Init(Device* device, MemoryClass cls);
+    void Init(Device* device) { m_device = device; }
     void Shutdown();
-    UploadPage* Acquire(VkDeviceSize minSize, u64 frame);
+    // Room for `size` bytes and some more. Nothing in `out` when there is no memory.
+    bool Take(VkDeviceSize size, u64 frame, UploadAlloc& out);
     void EndFrame(u64 frame, u64 timelineValue);
     void Recycle();
     u64 BytesInUse() const { return m_bytesInUse.load(std::memory_order_relaxed); }
 
 private:
+    struct Block
+    {
+        VkBuffer buffer = VK_NULL_HANDLE; // none: the place is free
+        Allocation memory;
+        VkDeviceSize size = 0;
+        u32 first = 0;      // its first range
+        bool idle = true;   // nothing of it is taken
+        u64 idleSince = 0;  // frame
+    };
+    struct Piece
+    {
+        u64 frame = 0;
+        u32 range = 0, block = 0;
+        VkDeviceSize size = 0;
+    };
+    bool AddBlock(VkDeviceSize size);
+    void DropBlock(Block& block);
     std::atomic<u64> m_bytesInUse{0};
     Device* m_device = nullptr;
-    MemoryClass m_class = MemoryClass::Upload;
     std::mutex m_lock;
-    std::vector<UploadPage*> m_free;
-    std::vector<UploadPage*> m_used;
+    MemoryRanges m_ranges;
+    std::vector<Block> m_blocks;
+    std::vector<Piece> m_pieces;
     std::vector<std::pair<u64, u64>> m_frameValues; // frame -> timeline value
 };
 
-// Per-context linear allocator over UploadPagePool pages (not thread-safe).
+// A context's linear allocator over pieces of the pool (not thread-safe).
 class UploadAllocator
 {
 public:
-    void Init(UploadPagePool* pool) { m_pool = pool; }
+    void Init(UploadPool* pool) { m_pool = pool; }
     UploadAlloc Allocate(VkDeviceSize size, VkDeviceSize alignment, u64 frame);
 
 private:
-    UploadPagePool* m_pool = nullptr;
-    UploadPage* m_page = nullptr;
-    VkDeviceSize m_offset = 0;
+    UploadPool* m_pool = nullptr;
+    UploadAlloc m_piece;
+    VkDeviceSize m_used = 0;
     u64 m_frame = ~0ull;
 };
 
 // Creation-time data from any thread: copies recorded on a private command buffer of the transfer queue (or
 // the graphics queue) and submitted before the immediate context's next submission, which waits for them.
-// Thread-safe.
+// Thread-safe. The data may be the pages of a mapped file, so it is copied outside the lock: while one thread waits for
+// the disk, the others and the frame that submits go on.
 class InitUploader
 {
 public:
@@ -426,7 +453,14 @@ public:
     u64 LastSubmitted() const { return m_lastSubmitted.load(std::memory_order_acquire); }
 
 private:
-    UploadAlloc Staging(VkDeviceSize size, VkDeviceSize alignment);
+    // Taken under the lock and filled outside of it: its page stays for as long as it has a writer.
+    struct Room : UploadAlloc
+    {
+        UploadPage* page = nullptr;
+    };
+    Room Staging(VkDeviceSize size, VkDeviceSize alignment);
+    // The room is filled, and what reads it is recorded before the lock is let go of.
+    void Written(const Room& room);
     VkCommandBuffer Recording();
     bool TakeFinishedPages();
     Device* m_device = nullptr;
@@ -526,32 +560,49 @@ private:
 class DescriptorAllocator
 {
 public:
-    void Init(Device* device);
+    void Init(Device* device) { m_device = device; }
     void Shutdown();
-    VkDescriptorSet Allocate(const SetLayout* layout, u64 frame);
-    // Sets that outlive their frame (Context's content cache): pools of their own, which go to the releaser whole.
-    VkDescriptorSet AllocatePersistent(const SetLayout* layout);
-    void RetirePersistent();
+    // A set that lives as long as the allocator.
+    VkDescriptorSet Allocate(const SetLayout* layout);
 
 private:
     VkDescriptorPool NewPool();
     Device* m_device = nullptr;
-    struct Slot
+    std::vector<VkDescriptorPool> m_pools; // the last one has room
+};
+
+// Handles waiting for the descriptor sets that may name them (descriptor_sets.h). They go in the order they came: views
+// before their image. Thread-safe.
+class LateHandles
+{
+public:
+    void Put(VkImage handle, u64 frame) { Put(Kind::Image, u64(handle), frame); }
+    void Put(VkImageView handle, u64 frame) { Put(Kind::View, u64(handle), frame); }
+    void Put(VkBuffer handle, u64 frame) { Put(Kind::Buffer, u64(handle), frame); }
+    void Put(VkBufferView handle, u64 frame) { Put(Kind::TexelView, u64(handle), frame); }
+    void Put(VkSampler handle, u64 frame) { Put(Kind::Sampler, u64(handle), frame); }
+    void Put(VkAccelerationStructureKHR handle, u64 frame) { Put(Kind::Accel, u64(handle), frame); }
+    void Collect(VkDevice device, u64 frame, bool all);
+
+private:
+    enum class Kind : u8
     {
-        std::vector<VkDescriptorPool> pools;
-        u32 current = 0;
-        u64 frame = ~0ull;
+        Image,
+        View,
+        Buffer,
+        TexelView,
+        Sampler,
+        Accel
     };
-    Slot m_slots[kFramesInFlight + 1];
-    Slot m_persistent;
-    // Retired persistent pools: reset and reused once the frames that bound their sets completed.
-    struct RetiredPool
+    struct Entry
     {
-        VkDescriptorPool pool;
+        u64 handle;
         u64 frame;
+        Kind kind;
     };
-    std::vector<RetiredPool> m_retired;
-    VkDescriptorSet AllocateFrom(Slot& slot, const SetLayout* layout, bool reuse = false);
+    void Put(Kind kind, u64 handle, u64 frame);
+    std::mutex m_lock;
+    std::deque<Entry> m_entries;
 };
 
 // Null resources for slots a shader reads that nothing is bound to (Direct3D 11 returns zeros there), where the
@@ -767,10 +818,6 @@ public:
     // (the immediate context tracks bufferState; deferred contexts track their own).
     bool gpuWritten = false;
     ImageState bufferState;
-    // Constant buffers the engine updates with UpdateSubresource live in upload memory like dynamic ones
-    // (no copy and no split of the rendering); `shadow` keeps the contents for partial updates.
-    bool renamed = false;
-    std::vector<u8> shadow;
 
     Allocation memory;
 
@@ -804,8 +851,8 @@ public:
 
     bool IsBuffer() const { return dimension == gvk::RESOURCE_DIMENSION_BUFFER; }
     bool IsImage() const { return !IsBuffer(); }
-    // Dynamic and renamed buffers: their bytes are the current upload version.
-    bool Versioned() const { return usage == gvk::USAGE_DYNAMIC || renamed; }
+    // A dynamic buffer: its bytes are the current upload version.
+    bool Versioned() const { return usage == gvk::USAGE_DYNAMIC; }
     // The version a context binds. The recording thread takes the writer's versions in order (`current`); a
     // context that records while the writer is ahead of that thread binds what was mapped last (`csCurrent`):
     // what it draws from the engine's shared streams was written a moment ago through the writer.
@@ -1032,7 +1079,6 @@ public:
     bool depthTest = false, depthWrite = false, stencilTest = false;
     VkCompareOp depthCompare = VK_COMPARE_OP_LESS;
     VkStencilOpState front{}, back{};
-    u64 hash = 0;
     explicit DepthStencilState(Device* device) : DeviceChild(device) {}
 };
 
@@ -1098,11 +1144,8 @@ public:
     std::vector<u8> signature; // a vertex shader's container (its input signature for CreateInputLayout)
     ShaderInterface iface;
     const SetLayout* setLayout = nullptr;
-    VkShaderModule module = VK_NULL_HANDLE;
     std::string entry = "main";
     u64 hash = 0;
-    // Compute: the pipeline is per shader (created on first dispatch).
-    VkPipeline computePipeline = VK_NULL_HANDLE;
     const PipelineLayout* computeLayout = nullptr;
     std::string name;
     virtual ~Shader();
@@ -1132,17 +1175,11 @@ class ShaderObject final : public DeviceChild<Iface>, public Shader
 {
 public:
     explicit ShaderObject(Device* device) : DeviceChild<Iface>(device) { stage = S; }
-    // Once its module is made: the prewarm may build pipelines of it.
+    // Once it is whole: the prewarm may build pipelines of it.
     void Publish() { PublishShader({this, this->m_device, &this->m_refs, static_cast<Iface*>(this)}); }
 
 protected:
-    void OnDebugName(const char* debugName) override
-    {
-        SetShaderName(this, debugName);
-        // Capture tools (RenderDoc, Nsight) show the engine's shader names.
-        if (module)
-            this->Owner()->Name(VK_OBJECT_TYPE_SHADER_MODULE, u64(module), debugName);
-    }
+    void OnDebugName(const char* debugName) override { SetShaderName(this, debugName); }
     void Destroy() override;
 };
 using VertexShader = ShaderObject<gvk::VertexShader, Stage::VS>;
@@ -1354,6 +1391,7 @@ public:
     };
     std::vector<Rename> renames;
     std::vector<std::pair<DynamicHeap*, UploadAlloc>> retired;
+    bool holdsFrame = false; // Device::HoldFrame
     explicit CommandList(Device* device) : DeviceChild(device) {}
 
 protected:
@@ -1373,14 +1411,13 @@ struct StageBindings
 {
     Shader* shader = nullptr;
     gvk::DeviceChild* shaderIface = nullptr;         // AddRef'd
-    gvk::Buffer* cb[kMaxCBs]{};                      // AddRef'd
+    gvk::Constants cb[kMaxCBs]{};
     gvk::ShaderResourceView* srv[kMaxSRVs]{};        // AddRef'd
+    u32 srvOutputs = 0;                               // the slots whose resource can also be an output
     gvk::SamplerState* samplers[kMaxSamplers]{};     // AddRef'd
     bool dirty = true;                                // the set must be written again
     bool offsetsDirty = true;                         // only the dynamic offsets changed
     VkDescriptorSet set = VK_NULL_HANDLE;             // the last written set (valid while !dirty)
-    VkBuffer cbAppliedBuffer[kMaxCBs]{};              // what the set holds for each CB
-    VkDeviceSize cbAppliedRange[kMaxCBs]{};
     u32 dynamicOffsets[kMaxCBs]{};                    // in the order of the set's dynamic bindings
     u32 dynamicCount = 0;
 };
@@ -1450,6 +1487,8 @@ struct ImageUpload
 };
 // A colour clear's value as the view's format takes it.
 VkClearColorValue ColorValue(VkFormat format, const FLOAT color[4]);
+// Copies constants into `upload` (any thread with its own allocator).
+bool WriteFrameConstants(UploadAllocator& upload, u64 frame, const void* data, UINT bytes, gvk::Constants& out);
 // Copies UpdateSubresource data of a texture into `upload` (any thread with its own allocator).
 bool StageImageUpload(Resource* d, UINT dstSub, const gvk::Box* box, const void* data, UINT rowPitch, UINT depthPitch,
     UploadAllocator& upload, u64 frame, ImageUpload& out);
@@ -1461,25 +1500,21 @@ public:
     ~Context() override;
 
     // ---- gvk::Context ----
-    void VSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    UINT64 Frame() override;
+    bool WriteConstants(const void* data, UINT bytes, gvk::Constants& constants) override;
+    void SetConstants(const gvk::ConstantBinding* bindings, UINT count) override;
+    void SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex) override;
     void Draw(UINT vertexCount, UINT startVertex) override;
-    void PSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
     void IASetInputLayout(gvk::InputLayout* layout) override;
     void IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides, const UINT* offsets) override;
     void IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset) override;
     void DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex, INT baseVertex, UINT startInstance) override;
-    void GSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
     void GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void IASetPrimitiveTopology(gvk::PrimitiveTopology topology) override;
-    void VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void BeginPass(const gvk::PassDesc& desc) override;
     void EndPass() override;
     void OMSetBlendState(gvk::BlendState* state, const FLOAT blendFactor[4], UINT sampleMask) override;
@@ -1489,41 +1524,10 @@ public:
     void RSSetState(gvk::RasterizerState* state) override;
     void RSSetViewports(UINT num, const gvk::Viewport* viewports) override;
     void RSSetScissorRects(UINT num, const gvk::Rect* rects) override;
-    void HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void HSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void DSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs, const UINT* counts) override;
     void CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void VSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
-    void PSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
-    void PSGetShader(gvk::PixelShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void PSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
-    void VSGetShader(gvk::VertexShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void IAGetInputLayout(gvk::InputLayout** layout) override;
-    void IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets) override;
-    void IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset) override;
-    void GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void IAGetPrimitiveTopology(gvk::PrimitiveTopology* topology) override;
-    void OMGetBlendState(gvk::BlendState** state, FLOAT blendFactor[4], UINT* sampleMask) override;
-    void OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* stencilRef) override;
-    void RSGetState(gvk::RasterizerState** state) override;
-    void RSGetViewports(UINT* num, gvk::Viewport* viewports) override;
-    void RSGetScissorRects(UINT* num, gvk::Rect* rects) override;
-    void HSGetShader(gvk::HullShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void DSGetShader(gvk::DomainShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void CSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views);
-    void CSGetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView** uavs);
-    void CSGetShader(gvk::ComputeShader** shader, gvk::ClassInstance** inst, UINT* numInst);
-    void CSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers);
-    void CSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers);
     gvk::DeviceContextType GetType() override;
 
     HRESULT Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
@@ -1580,8 +1584,13 @@ public:
     // vk_context_state.cpp: draw preparation
     bool PrepareDraw(bool indexed);
     bool PrepareDispatch();
-    void UnbindSrvsOf(Resource* resource, const SubRange& range);
-    bool IsBoundAsOutput(Resource* resource, const SubRange& range) const;
+    // The view a stage reads at the slot. Null too where its resource is an output of the same draw or dispatch
+    // (Writes): the slot keeps the view, and the next work that does not write it reads it.
+    View* InputView(Stage stage, u32 slot) const;
+    // Whether the next draw, or for the compute stage the next dispatch, may write what the view shows.
+    bool Writes(Stage stage, const View* view) const;
+    // A target comes or goes: what the graphics stages read of its resource, and in which layout, follows.
+    void TargetChanged(const View* target);
     void IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset);
     void IndexedRanges(const DrawRange* ranges, UINT count);
     void ReleaseBindings();
@@ -1613,7 +1622,6 @@ public:
     UINT numRTVs = 0;
     gvk::DepthStencilView* dsv = nullptr;          // AddRef'd
     gvk::UnorderedAccessView* csUavs[kMaxUAVs]{};  // AddRef'd
-    gvk::UnorderedAccessView* psUavs[kMaxUAVs]{};  // AddRef'd (OM UAVs, by register)
     // The open pass's shading rate.
     UINT shadingRate = 0;                           // gvk::ShadingRate value
     bool shadingRateImage = false;
@@ -1703,13 +1711,12 @@ public:
         u32 patchPoints = 0;
         // Hazards: bindings or GPU writes changed since the last draw's requirements were met.
         bool hazardsDirty = true;
-        bool computeHazardsDirty = true;
-        bool uavWritten = false; // the last draw or dispatch wrote UAVs (Direct3D 11 orders the next after it)
     } applied;
 
     // ---- recording ----
     DescriptorAllocator descriptors;
     UploadAllocator upload;
+    bool holdsFrame = false; // Device::HoldFrame, until the list ends (FinishCommandList)
     DynamicHeap* dynamicHeap = nullptr; // orphaned (not deleted) with the context while versions remain
     StateTracker tracker;
     std::vector<VkImageMemoryBarrier2> imageBarriers;
@@ -1733,7 +1740,7 @@ public:
     void UploadBuffer(Resource* d, VkDeviceSize from, VkDeviceSize size, const UploadAlloc& staging);
     void UploadImage(Resource* d, const ImageUpload& upload);
     void UploadMappedTexture(Resource* r, u32 subresource, const UploadAlloc& alloc);
-    // A new version of a dynamic or renamed buffer that the caller allocated; the old one is retired by
+    // A new version of a dynamic buffer that the caller allocated; the old one is retired by
     // FlushRetired (batched).
     void SetVersion(Resource* r, const UploadAlloc& alloc, DynamicHeap* heap);
     void FlushRetired();
@@ -1751,15 +1758,11 @@ public:
     struct SavedSection
     {
         gvk::ComputeShader* shader = nullptr;
-        gvk::Buffer* constants = nullptr;
-        gvk::DepthStencilView* dsv = nullptr;
+        gvk::Constants constants;
         UINT srvCount = 0, uavCount = 0;
         std::array<gvk::ShaderResourceView*, kMaxSRVs> srvs{};
         std::array<gvk::UnorderedAccessView*, kMaxUAVs> uavs{};
         std::array<gvk::SamplerState*, 4> samplers{};
-        std::array<gvk::RenderTargetView*, kMaxRTVs> rtvs{};
-        UINT rtvCount = 0;
-        gvk::PassRate rate;                         // the image AddRef'd
     };
     std::vector<SavedSection> sections;
     // Draws and dispatches recorded since the last submission.
@@ -1772,18 +1775,8 @@ public:
     // The engine's scopes on the recording thread (the writer's gvk::UserDefinedAnnotation).
     void PushLabel(const char* name);
     void PopLabel();
-    // Descriptor sets by content, across frames: the same bindings reuse the set (no allocation, no write). They
-    // stay until a view, sampler or buffer they may name goes (Device::descriptorEpoch) or the cache fills.
-    struct CachedSet
-    {
-        VkDescriptorSet set;
-        const SetLayout* layout;
-        u32 first, count; // its descriptors in setContents
-    };
-    ByHash<CachedSet> setCache;
-    std::vector<DescriptorData> setContents;
-    u64 setCacheEpoch = 0;
-    void FlushSetCache(u64 epoch);
+    // Descriptor sets by content, across frames: the same bindings reuse the set (no allocation, no write).
+    SetCache<VkDescriptorSet, const SetLayout*, DescriptorData> writtenSets;
     // Pipeline layouts by the stages' set layouts, direct-mapped: no lock and no hash map per pipeline change.
     struct LayoutSlot
     {
@@ -1939,12 +1932,11 @@ public:
     void RunSubmitJob(SubmitJob& job);
     DeferredReleaser releaser;
     MemoryAllocator memory;
-    UploadPagePool uploadPages;    // Upload class: per-context frame data
-    UploadPagePool readbackPages;  // Readback class
+    UploadPool frameMemory;
     InitUploader init;             // creation-time data: the transfer queue where there is one
     InitUploader initGraphics;     // what a transfer queue cannot do (clears, depth uploads); unused without one
     InitUploader& GraphicsInit() { return transferQueue ? initGraphics : init; }
-    DynamicHeap* creationHeap = nullptr; // first versions of dynamic and renamed buffers created with data
+    DynamicHeap* creationHeap = nullptr; // first versions of dynamic buffers created with data
     LayoutCache layouts;
     NullResources nulls;
     PipelineCache pipelines;
@@ -1971,6 +1963,7 @@ public:
          eds3DepthClamp = false, eds3Samples = false, eds3DepthClip = false;
     bool vertexInputDynamic = false;
     bool nullDescriptor = false;
+    bool codeInStages = false; // VK_KHR_maintenance5: a pipeline's stage takes its code without a module
     bool pushDescriptors = false;
     bool depthClipEnable = false; // VK_EXT_depth_clip_enable (pipeline-static path)
     bool debugUtils = false;
@@ -2009,15 +2002,19 @@ public:
         StatDraws, StatDispatches, StatPipelines, StatPipelineBinds, StatSets, StatOffsetsOnly, StatBarriers,
         StatBarrierBatches, StatRenderings, StatSubmits, StatMaps, StatPools, StatLayoutChanges, StatDepthLayoutChanges,
         StatInitFlushes, StatInitKB, StatInitWaits, StatQueryNotReady, StatQuerySubmits, StatMapSubmits, StatMapWaits,
-        StatFrameWaitUs, StatSetFlushes, StatOwnClears,
+        StatFrameWaitUs, StatOwnClears,
         StatCount
     };
     static constexpr u32 kStatsFrames = 300;
     bool stats = false;
-    // Grows whenever a view, sampler, buffer or acceleration structure is released: a descriptor set written before
-    // may name it (Context's set cache starts over).
-    std::atomic<u64> descriptorEpoch{0};
-    void DescriptorTargetGone() { descriptorEpoch.fetch_add(1, std::memory_order_release); }
+    // Destroys what a descriptor set may name, once no set found by its contents can name it (descriptor_sets.h). The
+    // card must be done with it; its memory goes back at once.
+    template <class Handle>
+    void DestroyLate(Handle handle)
+    {
+        lateHandles.Put(handle, frame.load(std::memory_order_acquire));
+    }
+    LateHandles lateHandles;
     std::atomic<u64> statCounters[StatCount]{};
     void Count(Stat stat, u64 amount = 1)
     {
@@ -2057,6 +2054,16 @@ public:
     // The frame the calling thread's allocations are used in: the writer's frame (vk_stream.h) on any thread
     // but the recording one while the recording thread runs.
     u64 RecordFrame() const;
+    // A list uses memory of the frame it is recorded in: from its first use to the list's end no frame ends but at a
+    // present. A frame ends for want of memory under the lock, and only when nobody holds it.
+    std::mutex frameLock;
+    std::atomic<u32> frameHolds{0};
+    void HoldFrame()
+    {
+        std::lock_guard lock(frameLock);
+        frameHolds.fetch_add(1, std::memory_order_relaxed);
+    }
+    void LetFrameGo() { frameHolds.fetch_sub(1, std::memory_order_release); }
     // The stream when the caller writes ahead of the recording thread (null on that thread or without one).
     CommandStream* Ahead() const;
     // A DeviceChild whose last reference went: destroyed now, or after the commands written before.
@@ -2076,7 +2083,8 @@ public:
     // kFramesInFlight completed.
     std::atomic<u64> frame{1};
     u64 frameValues[kFramesInFlight]{};
-    void EndFrame(u64 lastValue);
+    // early: without a present, for want of memory. What was written for a draw still to come stays for the next frame.
+    void EndFrame(u64 lastValue, bool early = false);
     void WaitIdle();
     // The result of a call that may meet a lost device. The first to meet it writes the account of it into the log; the
     // others wait for that.
@@ -2163,6 +2171,7 @@ private:
     friend bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive);
     friend void SetNextPresentId(gvk::SwapChain* chain, UINT64 id);
     friend void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
+    friend bool CarriesOutput(gvk::SwapChain* chain);
     friend UINT SwapChainGeneration(gvk::SwapChain* chain);
     friend bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
     friend void EndSwapChain(gvk::SwapChain* chain);
@@ -2207,6 +2216,7 @@ private:
     std::vector<VkSemaphore> m_renderDone;
     bool m_acquired = false;
     std::atomic<bool> m_outOfDate{false};
+    std::atomic<bool> m_outputLost{false}; // CarriesOutput
     std::atomic<UINT> m_generation{0}; // chains made so far
     std::atomic<bool> m_presentPending{false};
     // What the last Present that ran on the recording thread answered (the writer returns it a frame late).

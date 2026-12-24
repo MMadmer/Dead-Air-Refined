@@ -84,6 +84,10 @@ unread resource variables with their names, decorations and places in the entry 
 - **Members.** HLSL `floatRxC` is `OpTypeMatrix` of R columns of `vecC`; with `-Zpr` that is `MatrixRows`, R rows and
   C columns, size `(R-1)*16 + C*4`. A `RowMajor` decoration (an HLSL `column_major` matrix) is `MatrixColumns`.
   Arrays multiply out with the outer `ArrayStride`; a struct's `columns` is the sum of its members'.
+- **Members that are read.** `MarkReadMembers(words, count, reflection)` walks the function bodies and marks the
+  top-level members an access chain goes into by a constant; a chain by a number nobody can tell, or any other use of
+  the buffer's variable, marks all of them. The engine asks it when it makes a shader, for the constant table; the
+  container does not store the answer.
 - **Stage inputs and outputs** by semantic and index, the system value (`D3D_NAME` numbers; values with no signature
   element, like `SV_DispatchThreadID`, from 1000 up), location and the number of locations, components, type,
   `patch` (hull outputs, domain inputs), `perPrimitive`. Per-vertex arrays of hull, domain and geometry inputs and of
@@ -101,7 +105,8 @@ first compile; `CompilerVersion()` names it. `Compile(request, result)` takes th
 target, the defines, the flags (`CompileDebugInfo` -Zi, `Compile16BitTypes` -enable-16bit-types,
 `CompileWarningsAsErrors` -WX, `CompileSkipOptimization` -Od, `CompileOptimizeMore` -O3, `CompilePreprocessOnly` -P),
 the HLSL version (2018 unless the request says otherwise; `gvk_shader.h`'s language rule: 2021 when the source and
-every file it can include carry `#pragma hlsl 2021`, which the game's own shaders do and a mod's need not), extra
+every file it can include carry `#pragma hlsl 2021`, which the game's own shaders do and a mod's need not; the
+same line says that a pixel shader writes the scene's light, `../OUTPUT_TRANSFORM.md`), extra
 arguments and an include callback that resolves
 names as the engine does. Instances are per thread. The fixed arguments (`CompileArguments`):
 

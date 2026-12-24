@@ -21,7 +21,6 @@
 namespace
 {
 constexpr pcstr DisableHint = "disable_hint"; // as a hint: the spot shows none
-constexpr pcstr DeadBodyType = "deadbody_location";
 
 // What somebody is to the actor and whether the actor knows where he is, looked at ten times a second.
 constexpr u32 RelationPeriod = 100;
@@ -114,7 +113,8 @@ bool CMapLocation::RefreshRelation(MapSpotStyles& styles, CSE_ALifeDynamicObject
     const CSE_ALifeCreatureAbstract* creature = smart_cast<CSE_ALifeCreatureAbstract*>(&object);
     const bool alive = !creature || creature->g_Alive();
 
-    const shared_str type = alive ? RELATION_REGISTRY().GetSpotName(relation) : shared_str(DeadBodyType);
+    const shared_str& type =
+        alive ? RELATION_REGISTRY().GetSpotName(relation) : RELATION_REGISTRY().GetDeadSpotName();
     if (m_shown_type != type)
         Wear(styles, type);
 

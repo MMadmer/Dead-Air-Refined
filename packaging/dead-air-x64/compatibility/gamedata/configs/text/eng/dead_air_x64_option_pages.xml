@@ -68,6 +68,48 @@
 	<string id="st_opt_headphones_off">
 		<text>Off</text>
 	</string>
+	<string id="ui_mm_da_volume_voices">
+		<text>Voices</text>
+	</string>
+	<string id="st_da_x64_sound_hint_voices_volume">
+		<text>Volume of what characters say. Part of the volume of sounds.</text>
+	</string>
+	<string id="ui_mm_da_volume_ambience">
+		<text>Ambience</text>
+	</string>
+	<string id="st_da_x64_sound_hint_ambience_volume">
+		<text>Volume of nature and surroundings. Part of the volume of sounds.</text>
+	</string>
+	<string id="ui_mm_da_volume_radio">
+		<text>Radio</text>
+	</string>
+	<string id="st_da_x64_sound_hint_radio_volume">
+		<text>Volume of radios. Part of the volume of sounds.</text>
+	</string>
+	<string id="ui_mm_da_volume_interface">
+		<text>Interface</text>
+	</string>
+	<string id="st_da_x64_sound_hint_interface_volume">
+		<text>Volume of the menu, the inventory and the PDA. Part of the volume of sounds.</text>
+	</string>
+	<string id="ui_mm_da_dynamic_range">
+		<text>Dynamic range</text>
+	</string>
+	<string id="st_da_x64_sound_hint_dynamic_range">
+		<text>The difference between quiet and loud sounds. The night mode softens loud sounds and raises quiet ones. In the automatic mode it follows the output device.</text>
+	</string>
+	<string id="st_opt_range_auto">
+		<text>Automatic</text>
+	</string>
+	<string id="st_opt_range_headphones">
+		<text>Headphones</text>
+	</string>
+	<string id="st_opt_range_speakers">
+		<text>Speakers</text>
+	</string>
+	<string id="st_opt_range_night">
+		<text>Night mode</text>
+	</string>
 	<string id="st_da_x64_sound_hint_eax">
 		<text>Echo and reverb by place: sound differs indoors, in tunnels and in the open.</text>
 	</string>

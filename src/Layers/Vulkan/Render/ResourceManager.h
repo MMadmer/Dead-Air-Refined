@@ -144,7 +144,7 @@ private:
     ByContent<SGeometry> v_geoms;
     xr_vector<R_constant_table*> v_constant_tables;
 
-    xr_vector<CConstantBuffer*> v_constant_buffer[R__NUM_CONTEXTS];
+    xr_vector<CConstantBuffer*> v_constant_buffer;
     xr_vector<SInputSignature*> v_input_signature;
 
     // lists
@@ -190,13 +190,16 @@ public:
     // Low level resource creation
     // `load`: a new one is loaded at once, unless the uploads are deferred.
     CTexture* _CreateTexture(LPCSTR Name, bool load = true);
+    // The level needs the textures of a shader that was made before it, as if it were made now. Whoever keeps shaders from
+    // level to level says so: what a level leaves behind is unloaded and stays so.
+    void AskForTextures(const Shader& shader);
     void _DeleteTexture(const CTexture* T);
 
     R_constant_table* _CreateConstantTable(R_constant_table& C);
     void _DeleteConstantTable(const R_constant_table* C);
 
-    CConstantBuffer* _CreateConstantBuffer(u32 context_id, const gvk::shader::ConstantBuffer& table, u32 kind);
-    void _DeleteConstantBuffer(u32 context_id, const CConstantBuffer* pBuffer);
+    CConstantBuffer* _CreateConstantBuffer(const gvk::shader::ConstantBuffer& table, u32 kind);
+    void _DeleteConstantBuffer(const CConstantBuffer* pBuffer);
 
     // container is a vertex shader's container v2.
     SInputSignature* _CreateInputSignature(const void* container, size_t size);

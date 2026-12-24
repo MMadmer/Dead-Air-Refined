@@ -1340,4 +1340,72 @@ bool Reflect(const uint32_t* words, size_t count, Reflection& out, std::string& 
     Reader reader(words, count);
     return reader.Run(out, error);
 }
+
+void MarkReadMembers(const uint32_t* words, size_t count, Reflection& reflection)
+{
+    using namespace spirv;
+    struct Buffer
+    {
+        uint32_t variable = 0;
+        std::vector<Member*> members;
+    };
+    std::vector<Buffer> buffers;
+    for (ConstantBuffer& cb : reflection.cbuffers)
+    {
+        const Resource& r = reflection.resources[cb.resource];
+        if (r.count != 1 || r.bindingWord < kHeaderWords + 2 || r.bindingWord >= count)
+            continue;
+        // The variable of a resource is the target of its Binding decoration.
+        Buffer& buffer = buffers.emplace_back();
+        buffer.variable = words[r.bindingWord - 2];
+        for (Member& m : cb.members)
+        {
+            if (m.parent >= 0)
+                continue;
+            m.read = false;
+            buffer.members.push_back(&m);
+        }
+    }
+    if (buffers.empty())
+        return;
+
+    // The value of a constant by its id. No module has more ids than words.
+    std::vector<uint32_t> values((std::min<size_t>)(words[3], count), kNone);
+    bool body = false;
+    const bool whole = Walk(words, count, [&](const Instruction& in) {
+        const uint32_t* o = words + in.word;
+        if (in.op == OpConstant && in.length == 4 && o[2] < values.size())
+            values[o[2]] = o[3];
+        body = body || in.op == OpFunction;
+        if (!body)
+            return true;
+        // A chain names the member it goes into by a constant. Whatever else names the variable - or a number that
+        // happens to be equal to its id - may read all of it.
+        const bool chain = (in.op == OpAccessChain || in.op == OpInBoundsAccessChain) && in.length > 4;
+        for (uint32_t k = 1; k < in.length; ++k)
+        {
+            for (Buffer& buffer : buffers)
+            {
+                if (o[k] != buffer.variable)
+                    continue;
+                const uint32_t member = chain && k == 3 && o[4] < values.size() ? values[o[4]] : kNone;
+                if (member < buffer.members.size())
+                {
+                    buffer.members[member]->read = true;
+                    continue;
+                }
+                for (Member* m : buffer.members)
+                    m->read = true;
+            }
+        }
+        return true;
+    });
+    if (whole)
+        return;
+    for (Buffer& buffer : buffers)
+    {
+        for (Member* m : buffer.members)
+            m->read = true;
+    }
+}
 } // namespace gvk::shader

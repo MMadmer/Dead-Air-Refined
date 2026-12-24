@@ -18,6 +18,7 @@
 #endif
 
 #include "AISpaceBase.hpp"
+#include "Include/xrAPI/xrAPI.h"
 #include "Common/object_broker.h"
 
 CPatrolPoint::CPatrolPoint(const CPatrolPath* path)

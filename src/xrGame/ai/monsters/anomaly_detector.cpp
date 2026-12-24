@@ -26,6 +26,7 @@ void CAnomalyDetector::update_schedule()
     if (m_active)
         m_object->feel_touch_update(m_object->Position(), m_radius);
 
+    erase_lost(m_storage, &SAnomalyInfo::object);
     if (m_storage.empty())
         return;
 
