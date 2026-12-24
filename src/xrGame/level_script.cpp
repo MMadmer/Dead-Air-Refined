@@ -795,10 +795,13 @@ void g_send(NET_Packet& P, bool bReliable = false, bool bSequential = true, bool
 
 void u_event_gen(NET_Packet& packet, u32 event, u32 destination)
 {
-    CGameObject::u_EventGen(packet, event, destination);
+    packet.w_begin(M_EVENT);
+    packet.w_u32(Level().timeServer());
+    packet.w_u16(u16(event));
+    packet.w_u16(u16(destination));
 }
 
-void u_event_send(NET_Packet& packet) { CGameObject::u_EventSend(packet); }
+void u_event_send(NET_Packet& packet) { Level().Send(packet); }
 
 //can spawn entities like bolts, phantoms, ammo, etc. which normally crash when using alife():create()
 void spawn_section(pcstr sSection, Fvector3 vPosition, u32 LevelVertexID, u16 ParentID, bool bReturnItem = false)
