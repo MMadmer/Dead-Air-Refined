@@ -155,10 +155,13 @@ void IGame_Level::OnFrame()
 {
     SoundEvent_Dispatch();
 
-    // Update all objects
     VERIFY(bReady);
-    Objects.Update(false);
+    Objects.Update(CurrentViewEntity());
     Terrain.OnFrame();
+}
+
+void IGame_Level::OnViewed()
+{
     pHUD->OnFrame();
 
     // Ambience

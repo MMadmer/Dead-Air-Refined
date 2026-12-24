@@ -2,10 +2,11 @@
 #include "weaponBM16.h"
 
 CWeaponBM16::~CWeaponBM16() {}
-void CWeaponBM16::Load(LPCSTR section)
+bool CWeaponBM16::TakeSounds(const shared_str& section, bool test)
 {
-    inherited::Load(section);
-    m_sounds.LoadSound(section, "snd_reload_1", "sndReload1", true, m_eSoundShot);
+    static constexpr SoundLine lines[] = {{"snd_reload_1", "sndReload1", SOUND_TYPE_WEAPON_RECHARGING}};
+    const bool common = inherited::TakeSounds(section, test);
+    return ReadSounds(lines, section, test) || common;
 }
 
 void CWeaponBM16::PlayReloadSound()

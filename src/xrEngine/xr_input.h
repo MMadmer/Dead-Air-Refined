@@ -225,6 +225,8 @@ private:
 
     // Every event of the devices that waits in the queue, in its order. Valid until the next call.
     std::span<const SDL_Event> TakeEvents();
+    // The motions that wait before the first press, release or text. Valid until the next call.
+    std::span<const SDL_Event> TakeMotions();
     void TellMotion();
     void KeyEvent(const SDL_KeyboardEvent& event);
     void MouseEvent(const SDL_Event& event);
@@ -291,6 +293,9 @@ public:
     void OnFrame();
     // One frame of input: the receiver on top hears what happened in the order it happened, then what is held.
     void Process(std::span<const SDL_Event> taken);
+    // Right before the view of the frame is made: what the mouse, the gyroscope and the touchpad moved since OnFrame. A
+    // press waits for the next frame, and so does all that moved after it: it is heard with the view it was made at.
+    void LastLook();
     void OnAppActivate() override;
     void OnAppDeactivate() override;
 

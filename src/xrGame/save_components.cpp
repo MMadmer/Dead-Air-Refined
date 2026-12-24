@@ -5,8 +5,6 @@
 #include "save_components.h"
 #include "save_extension_chunk_ids.h"
 
-#include "ai_space.h"
-#include "alife_simulator.h"
 #include "alife_object_registry.h"
 
 namespace SaveComponents
@@ -109,12 +107,11 @@ void detach(State& state)
     state.m_key = 0;
 }
 
-void capture(SaveExtensionGameplay::ChunkMutationList& mutations)
+void capture(const CALifeObjectRegistry& world, SaveExtensionGameplay::ChunkMutationList& mutations)
 {
     for (const auto& [key, state] : spawned)
         refresh(key, *state);
 
-    const CALifeSimulator* life = ai().get_alife();
     for (const Component& component : registered)
     {
         xr_vector<u8> payload;
@@ -125,7 +122,7 @@ void capture(SaveExtensionGameplay::ChunkMutationList& mutations)
         for (auto record = records.lower_bound(key_of(component, 0)); record != end; ++record)
         {
             const u16 object = u16(record->first);
-            if (life && !life->objects().object(object, true))
+            if (!world.object(object, true))
                 continue;
             writer.write(object);
             writer.write(record->second.section);

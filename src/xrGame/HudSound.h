@@ -71,7 +71,8 @@ public:
     void LoadSound(LPCSTR section, LPCSTR line, LPCSTR alias, bool exclusive = false, int type = sg_SourceType,
         const CInifile& ini = *pSettings);
 
-    void SetPosition(LPCSTR alias, const Fvector& pos);
+    // Moves what plays in the world.
+    void SetPosition(const Fvector& pos);
     void StopAllSounds();
 };
 
@@ -92,7 +93,5 @@ public:
     void LoadSound(pcstr section, pcstr line, pcstr alias, bool exclusive = false, int type = sg_SourceType);
     void LoadSound(CInifile const* ini, pcstr section, pcstr line, pcstr alias,
         bool exclusive = false, int type = sg_SourceType);
-
-    void SetPosition(pcstr alias, const Fvector& pos);
 };
 //-Alundaio

@@ -57,19 +57,10 @@ void weapon::compute_bone(u32 const bone_id)
     u32 bones_ids[] = {bone_id, weapon_bone_id0, weapon_bone_id1, parent_weapon_bone_id0};
     fill_bones(bones_ids, m_bones_ids, m_local_bones, m_bones);
 
-#pragma todo("Dima to Dima: use function from weapon to get this information")
-
     Fmatrix const& mL = m_local_bones[weapon_bone_id1];
     Fmatrix const& mR = m_local_bones[weapon_bone_id0];
 
-    Fvector pos, ypr;
-    pos = pSettings->r_fvector3(m_weapon.cNameSect(), "position");
-    ypr = pSettings->r_fvector3(m_weapon.cNameSect(), "orientation");
-    ypr.mul(PI / 180.f);
-
-    Fmatrix offset;
-    offset.setHPB(ypr.x, ypr.y, ypr.z);
-    offset.translate_over(pos);
+    const WeaponDef& def = m_weapon.Definition();
 
     Fmatrix mRes;
     Fvector R, D, N;
@@ -89,12 +80,11 @@ void weapon::compute_bone(u32 const bone_id)
     mRes.set(R, N, D, mR.c);
     mRes.mulA_43(m_start_transform);
 
-    Fvector vLoadedFirePoint = pSettings->r_fvector3(m_weapon.cNameSect(), "fire_point");
     Fmatrix transform;
-    transform.mul(mRes, offset);
+    transform.mul(mRes, def.place);
 
     Fvector position;
-    transform.transform_tiny(position, vLoadedFirePoint);
+    transform.transform_tiny(position, def.fire_point);
 
     Fvector direction = Fvector().set(0.f, 0.f, 1.f);
     transform.transform_dir(direction);
