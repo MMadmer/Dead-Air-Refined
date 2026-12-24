@@ -39,9 +39,9 @@ private:
     };
     Rig* m_rig{};
     bool m_blend_min_time{true};
+    bool m_tracks_held{};
 
     IBlendDestroyCallback* m_blend_destroy_callback{};
-    IUpdateTracksCallback* m_update_tracks_callback{};
     // Blending
     svector<CBlend, MAX_BLENDED_POOL> blend_pool;
     BlendSVec blend_cycles[MAX_PARTS];
@@ -68,6 +68,7 @@ private:
     void end_everywhere(CBlend* motion);
     void join_areas();
     poses::PlayedMotion played(MotionID id, float seconds) const;
+    void motion_alone(MotionID id, float seconds, const BoneSet& bones, Fmatrix* places) const;
 
     void IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing, float blendAccrue,
         float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, LPVOID CallbackParam);
@@ -81,10 +82,6 @@ public:
 #endif
     u32 LL_PartBlendsCount(u32 bone_part_id) override;
     CBlend* LL_PartBlend(u32 bone_part_id, u32 n) override;
-    void LL_IterateBlends(IterateBlendsCallback& callback) override;
-
-    void SetUpdateTracksCalback(IUpdateTracksCallback* callback) override;
-    IUpdateTracksCallback* GetUpdateTracksCalback() override { return m_update_tracks_callback; }
 
     u16 LL_MotionsSlotCount() override { return u16(m_rig->slots.size()); }
     const shared_motions& LL_MotionsSlot(u16 idx) override { return m_rig->slots[idx].motions; }
@@ -100,8 +97,8 @@ public:
         return m_rig->slots[id.slot].motions.motion_def(id.idx);
     }
     u32 LL_MotionFrames(MotionID id) override;
-    void LL_MotionPose(MotionID id, float seconds, xr_vector<Fmatrix>& places) override;
-    bool LL_MotionPlace(const CBlend& motion, u16 bone, Fmatrix& place) override;
+    void LL_MotionPose(MotionID id, float seconds, xr_vector<Fmatrix>& places, u16 partition = BI_NONE) override;
+    void LL_MotionPlace(MotionID id, float seconds, u16 bone, Fmatrix& place) override;
     IBlendDestroyCallback* GetBlendDestroyCallback() override;
     void SetBlendDestroyCallback(IBlendDestroyCallback* cb) override;
     // Low level interface
@@ -118,8 +115,9 @@ public:
     void LL_SetChannelFactor(u16 channel, float factor) override;
     void LL_SetBlendMinTimeEnabled(bool enabled) override { m_blend_min_time = enabled; }
     // Main functionality
-    void UpdateTracks() override; // Update motions
-    void LL_UpdateTracks(float dt, bool b_force, bool leave_blends) override; // Update motions
+    void UpdateTracks() override;
+    void LL_HoldTracks(bool hold) override;
+    void LL_AdvanceTracks(float seconds) override;
     void LL_UpdateFxTracks(float dt);
     void DestroyCycle(CBlend& B);
 

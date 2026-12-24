@@ -100,7 +100,7 @@ private:
     Fbox m_box{};
 
 public:
-    void PlaceBones() override {}
+    void PlaceBones(float) override {}
     void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8, bool, std::span<const poses::Layer>, float) override
     {
         pos = instances[id].mTransform;

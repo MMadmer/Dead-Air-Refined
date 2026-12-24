@@ -316,25 +316,26 @@ void CKinematics::place_bone(
     R_ASSERT2(_valid(bone.mTransform), make_string("the pose breaks at the bone: %s ", (*bones)[id]->name.c_str()));
 }
 
-void CKinematics::place_from(const u16 root)
+void CKinematics::place_from(const u16 root, const float ahead)
 {
+    const BoneSources sources{.ahead = ahead};
     const std::span<const BoneTree::Joint> joints = m_tree->from(root);
     BoneSet moved;
     for (const BoneTree::Joint& joint : joints)
-        moved.set(joint.bone, moved_by_motions(joint.bone, {}));
+        moved.set(joint.bone, moved_by_motions(joint.bone, sources));
     Fmatrix places[BoneSet::capacity];
-    motion_places(moved, {}, places);
+    motion_places(moved, sources, places);
     for (const auto& [id, parent] : joints)
     {
         place_bone(id, bone_instances[id], id == root ? Fidentity : bone_instances[parent].mTransform,
-            moved.test(id) ? &places[id] : nullptr, {});
+            moved.test(id) ? &places[id] : nullptr, sources);
     }
 }
 
-void CKinematics::PlaceBones()
+void CKinematics::PlaceBones(const float ahead)
 {
     ScopeLock lock(&m_pose_lock);
-    place_from(m_tree->root());
+    place_from(m_tree->root(), ahead);
 }
 
 void CKinematics::Bone_GetAnimPos(

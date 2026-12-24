@@ -132,17 +132,17 @@ float match_cycle_start(IKinematicsAnimated& ka, const MotionID& M, float speed,
     const CMotionDef* def = ka.LL_GetMotionDef(M);
     if (!g_hud_cycle_match || !def || (def->flags & esmStopAtEnd))
         return 0.f;
-    struct strongest final : IterateBlendsCallback
+    const CBlend* leading = nullptr;
+    for (u32 part = 0; part < MAX_PARTS; ++part)
     {
-        const CBlend* blend{};
-        void operator()(CBlend& B) override
+        for (u32 i = 0; i < ka.LL_PartBlendsCount(part); ++i)
         {
-            if (B.playing && B.blend_state() != CBlend::eFREE_SLOT && (!blend || B.blendAmount > blend->blendAmount))
-                blend = &B;
+            const CBlend* const blend = ka.LL_PartBlend(part, i);
+            if (blend->playing && (!leading || blend->blendAmount > leading->blendAmount))
+                leading = blend;
         }
-    } leading;
-    ka.LL_IterateBlends(leading);
-    if (!leading.blend || leading.blend->stop_at_end || leading.blend->motionID == M)
+    }
+    if (!leading || leading->stop_at_end || leading->motionID == M)
         return 0.f;
 
     const u16 n = ka.dcast_PKinematics()->LL_BoneCount();

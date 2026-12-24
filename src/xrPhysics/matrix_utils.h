@@ -54,31 +54,6 @@ IC bool clamp_change(Fmatrix& m, const Fmatrix& start, float ml, float ma, float
     return ret;
 }
 
-IC void get_diff_value(const Fmatrix& m0, const Fmatrix& m1, float& l, float& a)
-{
-    Fmatrix diff;
-    diff.mul_43(Fmatrix().invert(m1), m0);
-    l = diff.c.magnitude();
-    Fvector ax;
-    get_axis_angle(diff, ax, a);
-    a = _abs(a);
-}
-
-IC void cmp_matrix(bool& eq_linear, bool& eq_angular, const Fmatrix& m0, const Fmatrix& m1, float tl, float ta)
-{
-    float l, a;
-    get_diff_value(m0, m1, l, a);
-    eq_linear = l < tl;
-    eq_angular = a < ta;
-}
-
-IC bool cmp_matrix(const Fmatrix& m0, const Fmatrix& m1, float tl, float ta)
-{
-    bool l = false, a = false;
-    cmp_matrix(l, a, m0, m1, tl, ta);
-    return l && a;
-}
-
 IC void angular_diff(Fvector& aw, const Fmatrix& diff, float dt)
 {
     aw.set((diff._32 - diff._23) / 2.f / dt, (diff._13 - diff._31) / 2.f / dt, (diff._21 - diff._12) / 2.f / dt);

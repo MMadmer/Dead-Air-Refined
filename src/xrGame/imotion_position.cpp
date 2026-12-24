@@ -3,10 +3,8 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/MathUtils.h"
 #include "Include/xrRender/Kinematics.h"
-#include "Common/Noncopyable.hpp"
 #include "PhysicsShellHolder.h"
 #include "game_object_space.h"
-#include "xrCore/buffer_vector.h"
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif
@@ -95,34 +93,27 @@ void imotion_position::state_start()
     IKinematics* K = shell->PKinematics();
     IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(shell->PKinematics());
     VERIFY(KA);
-    KA->SetUpdateTracksCalback(&update_callback);
-    update_callback.motion = this;
-    struct get_controled_blend : public IterateBlendsCallback, private Noncopyable
+    KA->LL_HoldTracks(true);
+    m_moved_at = Device.dwTimeGlobal;
+    m_ahead = 0.f;
 
+    // The motion was just begun, on every part of the body it moves.
+    blend = nullptr;
+    for (u32 i = 0; i < KA->LL_PartBlendsCount(0); ++i)
     {
-        CBlend* blend;
-        const PlayCallback cb;
-        get_controled_blend(const PlayCallback _cb) : blend(nullptr), cb(_cb) {}
-        void operator()(CBlend& B) override
-        {
-            if (cb == B.Callback && B.bone_or_part == 0)
-                blend = &B;
-        }
-    } get_blend(anim_callback);
-
-    KA->LL_IterateBlends(get_blend);
+        if (CBlend* const played = KA->LL_PartBlend(0, i); played->Callback == anim_callback)
+            blend = played;
+    }
 #ifdef DEBUG
-    if (!get_blend.blend)
+    if (!blend)
     {
         Msg("bad animation params : %p", anim_callback);
         KA->LL_DumpBlends_dbg();
         NODEFAULT;
     }
 #endif
-    VERIFY(get_blend.blend);
-    const CBlend& B = *get_blend.blend;
-
-    blend = get_blend.blend;
+    VERIFY(blend);
+    const CBlend& B = *blend;
 
     VERIFY2(B.stop_at_end,
         make_string("can not use cyclic anim in death animth motion: %s", KA->LL_MotionDefName_dbg(B.motionID).first));
@@ -144,7 +135,6 @@ void imotion_position::state_start()
         .value = Fmatrix().rotation(turn)});
 
     shell->mXFORM.set(obj->XFORM());
-    disable_update(true);
     K->HoldPose(true);
     collide_not_move(*KA);
     if (flags.test(fl_switch_dm_toragdoll))
@@ -199,15 +189,13 @@ void imotion_position::state_end()
 #endif
     shell->remove_ObjectContactCallback(get_depth);
     IKinematics* K = shell->PKinematics();
-    disable_update(false);
     K->HoldPose(false);
     K->RemoveLayer(m_root_turn);
     shell->EnabledCallbacks(TRUE);
 
     IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(shell->PKinematics());
     VERIFY(KA);
-    update_callback.motion = nullptr;
-    KA->SetUpdateTracksCalback(nullptr);
+    KA->LL_HoldTracks(false);
 
     u16 root = K->LL_GetBoneRoot();
     if (root != 0)
@@ -227,23 +215,19 @@ void imotion_position::state_end()
 
 }
 
-void imotion_position::disable_update(bool v)
-{
-    VERIFY(shell && shell->PKinematics());
-    update_callback.update = !v;
-}
-
 void imotion_position::move_update()
 {
     VERIFY(shell);
     IKinematics* K = shell->PKinematics();
     VERIFY(K);
 
-    disable_update(false);
+    if (const u32 passed = Device.dwTimeGlobal - m_moved_at)
+    {
+        m_moved_at = Device.dwTimeGlobal;
+        move(float(passed) / 1000.f, *K->dcast_PKinematicsAnimated());
+    }
     K->CalculateBones_Invalidate();
     K->CalculateBones();
-    disable_update(true);
-    VERIFY(shell);
 }
 void imotion_position::force_calculate_bones(IKinematicsAnimated& KA)
 {
@@ -252,7 +236,7 @@ void imotion_position::force_calculate_bones(IKinematicsAnimated& KA)
     VERIFY(K == smart_cast<IKinematics*>(&KA));
     K->HoldPose(false);
 
-    K->PlaceBones();
+    K->PlaceBones(m_ahead);
 
     if (UpdateCallback told = K->GetUpdateCallback())
     {
@@ -266,7 +250,9 @@ void imotion_position::force_calculate_bones(IKinematicsAnimated& KA)
 float imotion_position::advance_animation(float dt, IKinematicsAnimated& KA)
 {
     time_to_end -= dt;
-    KA.LL_UpdateTracks(dt, true, true);
+    m_ahead += dt;
+    if (blend->timeCurrent + m_ahead * blend->speed > blend->timeTotal - (SAMPLE_SPF + EPS))
+        flags.set(fl_switch_dm_toragdoll, TRUE);
 
     force_calculate_bones(KA);
 
@@ -324,80 +310,20 @@ float imotion_position::collide_animation(float dt, IKinematicsAnimated& k)
     return dt;
 }
 
-static u32 blends_num(IKinematicsAnimated& KA)
-{
-    struct scbl : public IterateBlendsCallback
-    {
-        u32 count;
-        scbl() : count() {}
-        void operator()(CBlend& B) override { ++count; }
-    } cbl;
-
-    KA.LL_IterateBlends(cbl);
-    return cbl.count;
-}
-
-class sblend_save
-{
-    CBlend sv;
-    CBlend* b;
-
-public:
-    sblend_save() : b(nullptr){};
-    void save(CBlend* B)
-    {
-        b = B;
-        sv = *B;
-    }
-    void restore()
-    {
-        VERIFY(b);
-        *b = sv;
-        b = nullptr;
-    }
-};
-
-static void save_blends(buffer_vector<sblend_save>& buffer, IKinematicsAnimated& KA)
-{
-    buffer.clear();
-    struct scbl : public IterateBlendsCallback, private Noncopyable
-    {
-        buffer_vector<sblend_save>& _buffer;
-        scbl(buffer_vector<sblend_save>& bf) : _buffer(bf) {}
-        void operator()(CBlend& B) override
-        {
-            sblend_save s;
-            s.save(&B);
-            _buffer.push_back(s);
-        }
-    } cbl(buffer);
-    KA.LL_IterateBlends(cbl);
-}
-
-static void restore_blends(buffer_vector<sblend_save>& buffer)
-{
-    buffer_vector<sblend_save>::iterator i = buffer.begin(), e = buffer.end();
-    for (; i != e; ++i)
-        (*i).restore();
-    buffer.clear();
-}
-
 void imotion_position::collide_not_move(IKinematicsAnimated& KA)
 {
     using namespace ::detail::imotion_position;
 
-    u32 sv_blends_num = blends_num(KA);
-    buffer_vector<sblend_save> saved_blends(xr_alloca(sv_blends_num * sizeof(sblend_save)), sv_blends_num);
-    save_blends(saved_blends, KA);
     motion_collide(0.5f * max_collide_timedelta, KA);
-    restore_blends(saved_blends);
+    m_ahead = 0.f;
 }
-float imotion_position::move(float dt, IKinematicsAnimated& KA)
+
+// The body goes along its motions in small steps and looks at each what it runs into; the motions follow it at the end.
+void imotion_position::move(float dt, IKinematicsAnimated& KA)
 {
     using namespace ::detail::imotion_position;
 
     VERIFY(shell);
-    float advance_time = 0.f;
     float collide_dt = dt;
     u32 iterations = 1;
 
@@ -412,21 +338,14 @@ float imotion_position::move(float dt, IKinematicsAnimated& KA)
     for (u32 i = 0; i < iterations; ++i)
     {
         float ad = 0.f;
-        u32 sv_blends_num = blends_num(KA);
-        buffer_vector<sblend_save> saved_blends(xr_alloca(sv_blends_num * sizeof(sblend_save)), sv_blends_num);
-
+        const float stands = m_ahead;
         if (!flags.test(fl_switch_dm_toragdoll))
-        {
-            save_blends(saved_blends, KA);
             ad = motion_collide(collide_dt, KA);
-        }
-        advance_time += ad;
         if (!!flags.test(fl_switch_dm_toragdoll))
         {
-            restore_blends(saved_blends);
+            m_ahead = stands;
             time_to_end -= ad;
             force_calculate_bones(KA);
-            // advance_time += advance_animation( -( end_delta ), KA );//+ ad
             shell->ToAnimBonesPositions(shell_motion_has_history ? mh_not_clear : mh_unspecified);
             shell_motion_has_history = true;
 
@@ -441,11 +360,11 @@ float imotion_position::move(float dt, IKinematicsAnimated& KA)
                 DBG_ClosedCashedDraw(50000);
             }
 #endif
-            advance_time += advance_animation(end_delta, KA);
+            advance_animation(end_delta, KA);
             break;
         }
     }
-    return advance_time;
+    KA.LL_AdvanceTracks(std::exchange(m_ahead, 0.f));
 }
 
 float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
@@ -474,9 +393,7 @@ float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
             DBG_ClosedCashedDraw(50000);
         }
 #endif
-        u32 sv_blends_num = blends_num(KA);
-        buffer_vector<sblend_save> saved_blends(xr_alloca(sv_blends_num * sizeof(sblend_save)), sv_blends_num);
-        save_blends(saved_blends, KA); //		sv1
+        const float stands = m_ahead;
         float depth0 = depth;
         advance_time += collide_animation(collide_adwance_delta, KA);
 
@@ -517,7 +434,7 @@ float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
                 flags.set(fl_switch_dm_toragdoll, TRUE);
             }
         }
-        restore_blends(saved_blends); // rs1
+        m_ahead = stands;
         time_to_end += (dt - advance_time);
         advance_time += (dt - advance_time);
         force_calculate_bones(KA);
@@ -536,14 +453,4 @@ float imotion_position::motion_collide(float dt, IKinematicsAnimated& KA)
 #endif
     }
     return advance_time;
-}
-
-////////////////////////////////////////////////////////////////////////////////////
-bool imotion_position::tracks_update::operator()(float dt, IKinematicsAnimated& k)
-{
-    if (!update)
-        return false;
-    VERIFY(motion && &(motion->update_callback) == this);
-    motion->move(dt, k);
-    return true;
 }

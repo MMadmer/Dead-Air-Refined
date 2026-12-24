@@ -21,6 +21,7 @@
 #include <map>
 #include <memory>
 #include <sstream>
+#include <utility>
 #include <vector>
 
 using Skeleton = xray::render::CKinematicsAnimated;
@@ -901,13 +902,22 @@ TEST(animation, a_bone_lets_the_weakest_motion_go)
         blend->blendAmount = 0.1f + 0.01f * float(i);
         playing.push_back(blend);
     }
-    Fmatrix place;
+    const std::vector<Fmatrix> all = places(model);
+    const auto shown = [&](CBlend& motion) {
+        const float amount = std::exchange(motion.blendAmount, 0.f);
+        const std::vector<Fmatrix> without = places(model);
+        motion.blendAmount = amount;
+        for (size_t bone = 0; bone < all.size(); ++bone)
+            if (apart(all[bone], without[bone]) > 1e-6f)
+                return true;
+        return false;
+    };
+    const size_t let_go = 4 + model.LL_PartBlendsCount(part) - playing.size();
     for (u32 i = 0; i < playing.size(); ++i)
-        CHECK(model.LL_MotionPlace(*playing[i], root, place) == (i >= 4 + model.LL_PartBlendsCount(part) - playing.size()), "motion %u", i);
-    // The pose still stands, and once they are gone it is the one there was.
-    places(model);
+        CHECK(shown(*playing[i]) == (i >= let_go), "motion %u", i);
+    // Once they are gone the pose is the one there was.
     model.LL_CloseCycle(part, 1 << 1);
-    CHECK(!model.LL_MotionPlace(*playing.back(), root, place));
+    check_places(places(model), posed.bare, "nothing over the cycle");
 }
 
 // An effect moves its bone and what hangs on it until it is over.
@@ -928,14 +938,92 @@ TEST(animation, an_effect_moves_what_hangs_on_its_bone)
     CHECK(effect);
     if (!effect)
         return;
-    Fmatrix place;
-    CHECK(model.LL_MotionPlace(*effect, posed.spine, place) && model.LL_MotionPlace(*effect, posed.head, place));
-    CHECK(!model.LL_MotionPlace(*effect, model.LL_GetBoneRoot(), place));
     // One step brings it to its whole, the next takes it away.
     model.LL_UpdateFxTracks(1.f);
-    CHECK(model.LL_MotionPlace(*effect, posed.head, place));
+    effect->timeCurrent = effect->timeTotal * 0.5f;
+    const std::vector<Fmatrix> moved = places(model);
+    const u16 root = model.LL_GetBoneRoot();
+    CHECK(apart(moved[root], posed.bare[root]) < 1e-6f);
+    CHECK(apart(moved[posed.spine], posed.bare[posed.spine]) > 1e-4f && apart(moved[posed.head], posed.bare[posed.head]) > 1e-4f);
     model.LL_UpdateFxTracks(1.f);
-    CHECK(!model.LL_MotionPlace(*effect, posed.head, place));
+    check_places(places(model), posed.bare, "the effect is over");
+}
+
+// What a motion is at a moment of its own time is asked of the motion, and whatever plays stays as it is.
+TEST(animation, a_motion_is_read_at_any_time)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    const u16 root = model.LL_GetBoneRoot();
+    for (const auto& [name, id] : pick(posed.model.motions(false), 6))
+    {
+        const float length = float(model.LL_MotionFrames(id)) * SAMPLE_SPF;
+        for (const float at : {0.f, 0.4f, 0.97f})
+        {
+            Fmatrix place;
+            xr_vector<Fmatrix> pose, part;
+            model.LL_MotionPlace(id, length * at, root, place);
+            model.LL_MotionPose(id, length * at, pose);
+            CHECK(apart(place, pose[root]) < 1e-5f, "%s at %g", name.c_str(), at);
+            // The parts it does not play on stand as the model is bound, each about its parent.
+            model.LL_MotionPose(id, length * at, part, 0);
+            const auto& moved = model.partitions().part(0).bones;
+            for (u16 bone = 0; bone < model.LL_BoneCount(); ++bone)
+            {
+                const u16 parent = model.GetBoneData(bone).GetParentID();
+                const auto about_parent = [&](const xr_vector<Fmatrix>& all) {
+                    return parent == BI_NONE ? all[bone] : Fmatrix().mul_43(Fmatrix().invert(all[parent]), all[bone]);
+                };
+                const bool plays = std::ranges::find(moved, u32(bone)) != moved.end();
+                const Fmatrix must = plays ? about_parent(pose) : model.LL_GetData(bone).bind_transform;
+                CHECK(apart(about_parent(part), must) < 1e-3f, "%s joint %u", name.c_str(), bone);
+            }
+        }
+    }
+    check_places(places(model), posed.bare, "questions");
+}
+
+// Who holds the motions of a skeleton is their clock: it sees where they bring the body before they go there.
+TEST(animation, held_motions_go_as_they_are_told)
+{
+    if (!mount())
+        return;
+    Posed posed;
+    CHECK(posed);
+    if (!posed)
+        return;
+    Skeleton& model = *posed.model.instance;
+    model.PlayCycle(pick(posed.model.motions(false), 5)[3].second, TRUE);
+    model.LL_HoldTracks(true);
+    const std::vector<Fmatrix> now = places(model);
+    for (int frame = 0; frame < 4; ++frame)
+        step_frame();
+    check_places(places(model), now, "held motions");
+
+    constexpr float seconds = 0.21f;
+    model.PlaceBones(seconds);
+    std::vector<Fmatrix> ahead;
+    for (u16 bone = 0; bone < model.LL_BoneCount(); ++bone)
+        ahead.push_back(model.LL_GetTransform(bone));
+    check_places(places(model), now, "a look ahead");
+    model.LL_AdvanceTracks(seconds);
+    const std::vector<Fmatrix> then = places(model);
+    check_places(then, ahead, "the way that was looked at");
+
+    // Let go, they come to the moment of the frame from where they were brought.
+    model.LL_HoldTracks(false);
+    check_places(places(model), then, "the same moment");
+    step_frame();
+    float moved = 0.f;
+    const std::vector<Fmatrix> next = places(model);
+    for (size_t bone = 0; bone < next.size(); ++bone)
+        moved = _max(moved, apart(next[bone], then[bone]));
+    CHECK(moved > 1e-5f);
 }
 
 // A skeleton stands as another one does wherever a bone of theirs has the same name.

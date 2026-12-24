@@ -4,7 +4,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "game_object_space.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
-#include "xrPhysics/matrix_utils.h"
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif
@@ -19,9 +18,6 @@ animation_movement_controller::animation_movement_controller(
     Fmatrix* _pObjXForm, const Fmatrix& inital_pose, IKinematics* _pKinematicsC, CBlend* b)
     : m_pObjXForm(*_pObjXForm), m_startObjXForm(inital_pose), m_poses_blending(Fidentity, Fidentity, -1.f),
       m_pKinematicsC(_pKinematicsC),  m_pKinematicsA(smart_cast<IKinematicsAnimated*>(_pKinematicsC)),  m_control_blend(b)
-#ifdef DEBUG
-      , DBG_previous_position(*_pObjXForm)
-#endif
 {
     VERIFY(_pKinematicsC);
     VERIFY(m_pKinematicsA);
@@ -41,7 +37,6 @@ animation_movement_controller::animation_movement_controller(
     const u16 root = m_pKinematicsC->LL_GetBoneRoot();
     m_still_root = m_pKinematicsC->AddLayer({.bone = root, .kind = poses::LayerKind::ModelPlace});
     m_pKinematicsC->LL_GetBoneInstance(root).mTransform = Fidentity;
-    GetInitalPositionBlenSpeed();
     m_pKinematicsA->SetBlendDestroyCallback(this);
     m_pKinematicsC->CalculateBones_Invalidate();
     m_pKinematicsC->CalculateBones(TRUE);
@@ -91,64 +86,18 @@ void animation_movement_controller::deinitialize()
 #endif
 }
 
-void animation_movement_controller::GetInitalPositionBlenSpeed()
-{
-    float sv_blend_time = m_control_blend->timeCurrent;
+bool animation_movement_controller::IsBlending() const { return is_blending_in(*m_control_blend); }
 
-    Fmatrix m1;
-    animation_root_position(m1);
-    m_control_blend->timeCurrent += Device.fTimeDelta;
-    clamp(m_control_blend->timeCurrent, 0.f, m_control_blend->timeTotal);
-    Fmatrix m0;
-    animation_root_position(m0);
-    float l, a;
-    get_diff_value(m0, m1, l, a);
-    blend_linear_speed = l / Device.fTimeDelta;
-    blend_angular_speed = a / Device.fTimeDelta;
-    m_control_blend->timeCurrent = sv_blend_time;
-}
-
-bool animation_movement_controller::IsBlending() const
+Fmatrix animation_movement_controller::root_at(const float seconds) const
 {
-    return is_blending_in(*m_control_blend); // inital_position_blending ||
-}
-float blend_linear_accel = 1.f;
-float blend_angular_accel = 1.f;
-void animation_movement_controller::InitalPositionBlending(const Fmatrix& to)
-{
-#ifdef DEBUG
-    if (dbg_draw_animation_movement_controller)
-    {
-        DBG_DrawMatrix(m_pObjXForm, 1);
-    }
-#endif
-
-#ifdef DEBUG
-    if (dbg_draw_animation_movement_controller)
-        DBG_DrawMatrix(to, 2);
-#endif
-    if (!m_poses_blending.target_reached(m_control_blend->timeCurrent))
-        m_poses_blending.pose(m_pObjXForm, m_control_blend->timeCurrent);
-    else
-        m_pObjXForm.set(to);
-
-#ifdef DEBUG
-    DBG_previous_position = m_pObjXForm;
-#endif
-}
-// False when the blend no longer moves the root: a bone holds a few blends and lets the weakest go.
-bool animation_movement_controller::animation_root_position(Fmatrix& pos)
-{
-    if (m_pKinematicsA->LL_MotionPlace(*m_control_blend, 0, pos))
-        return true;
-    pos.identity();
-    return false;
+    Fmatrix place;
+    m_pKinematicsA->LL_MotionPlace(m_control_blend->motionID, seconds, 0, place);
+    return place;
 }
 
 void animation_movement_controller::OnFrame()
 {
     VERIFY(IsActive());
-    DBG_verify_position_not_chaged();
 
 #ifdef DEBUG
     if (dbg_draw_animation_movement_controller && dbg_frame_count < 3)
@@ -159,48 +108,38 @@ void animation_movement_controller::OnFrame()
     }
 #endif
 
-    Fmatrix root_pos;
-    if (!animation_root_position(root_pos))
-        return;
-
-    Fmatrix obj_pos = Fmatrix().mul_43(m_startObjXForm, root_pos);
-    InitalPositionBlending(obj_pos);
-
+    const float now = m_control_blend->timeCurrent;
+    const Fmatrix led = Fmatrix().mul_43(m_startObjXForm, root_at(now));
 #ifdef DEBUG
-    DBG_previous_position = m_pObjXForm;
-#endif
-
-#ifdef DEBUG
+    if (dbg_draw_animation_movement_controller)
+    {
+        DBG_DrawMatrix(m_pObjXForm, 1);
+        DBG_DrawMatrix(led, 2);
+    }
     ++dbg_frame_count;
 #endif
+    if (m_poses_blending.target_reached(now))
+        m_pObjXForm.set(led);
+    else
+        m_poses_blending.pose(m_pObjXForm, now);
 }
 
 void animation_movement_controller::NewBlend(CBlend* B, const Fmatrix& new_matrix, bool local_animation)
 {
     VERIFY(IsActive());
 
-#ifdef DEBUG
-    DBG_previous_position = m_pObjXForm;
-#endif
-
     bool set_blending = !m_poses_blending.target_reached(m_control_blend->timeCurrent);
 
     if (stopped)
     {
-        m_control_blend = B;
         m_startObjXForm.set(new_matrix);
-        GetInitalPositionBlenSpeed();
-        inital_position_blending = true;
         set_blending = true;
         stopped = false;
     }
     else if (local_animation)
     {
-        float blend_time = m_control_blend->timeCurrent;
-        m_control_blend->timeCurrent = m_control_blend->timeTotal - SAMPLE_SPF; //(SAMPLE_SPF+EPS);
-        Fmatrix root;
-        animation_root_position(root);
-        m_startObjXForm.mulB_43(root);
+        // The next motion goes on from where the last frame of this one brings the object.
+        m_startObjXForm.mulB_43(root_at(m_control_blend->timeTotal - SAMPLE_SPF));
 #ifdef DEBUG
         if (dbg_draw_animation_movement_controller)
         {
@@ -209,7 +148,6 @@ void animation_movement_controller::NewBlend(CBlend* B, const Fmatrix& new_matri
             DBG_ClosedCashedDraw(5000);
         }
 #endif
-        m_control_blend->timeCurrent = blend_time;
     }
 
     m_control_blend = B;
@@ -218,12 +156,7 @@ void animation_movement_controller::NewBlend(CBlend* B, const Fmatrix& new_matri
     else
         m_poses_blending = poses_blending(Fidentity, Fidentity, -1.f);
 }
-void animation_movement_controller::DBG_verify_position_not_chaged() const
-{
-#ifdef DEBUG
-    VERIFY(!IsActive() || inital_position_blending || cmp_matrix(DBG_previous_position, m_pObjXForm, EPS, EPS));
-#endif
-}
+
 bool animation_movement_controller::IsActive() const { return !!m_control_blend; }
 void animation_movement_controller::BlendDestroy(CBlend& blend)
 {
@@ -236,17 +169,7 @@ void animation_movement_controller::stop() { stopped = true; }
 void animation_movement_controller::SetPosesBlending()
 {
     VERIFY(IsActive());
-    float blending_time = AnimationBlend::g_movement_blend_fraction * m_control_blend->timeTotal;
-
-    float sv_time = m_control_blend->timeCurrent;
-    m_control_blend->timeCurrent = blending_time;
-
-    Fmatrix root;
-    animation_root_position(root);
-
-    poses_blending blending(m_pObjXForm, Fmatrix().mul_43(m_startObjXForm, root), blending_time);
-    m_poses_blending = blending;
-    m_control_blend->timeCurrent = sv_time;
+    const float blending_time = AnimationBlend::g_movement_blend_fraction * m_control_blend->timeTotal;
+    m_poses_blending =
+        poses_blending(m_pObjXForm, Fmatrix().mul_43(m_startObjXForm, root_at(blending_time)), blending_time);
 }
-
-float change_pos_delta = 0.02f;

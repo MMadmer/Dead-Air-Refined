@@ -12,14 +12,6 @@ class CKinematicsAnimated;
 class CInifile;
 class IKinematicsAnimated;
 class IRenderVisual;
-struct IterateBlendsCallback
-{
-    virtual void operator()(CBlend& B) = 0;
-};
-struct IUpdateTracksCallback
-{
-    virtual bool operator()(float dt, IKinematicsAnimated& k) = 0;
-};
 
 class XR_NOVTABLE IKinematicsAnimated
 {
@@ -37,7 +29,6 @@ public:
 
     virtual u32 LL_PartBlendsCount(u32 bone_part_id) = 0;
     virtual CBlend* LL_PartBlend(u32 bone_part_id, u32 n) = 0;
-    virtual void LL_IterateBlends(IterateBlendsCallback& callback) = 0;
 
     virtual u16 LL_MotionsSlotCount() = 0;
     virtual const shared_motions& LL_MotionsSlot(u16 idx) = 0;
@@ -45,16 +36,15 @@ public:
     virtual CMotionDef* LL_GetMotionDef(MotionID id) = 0;
     // How many frames the motion has, SAMPLE_FPS of them a second: none when the model has no such motion.
     virtual u32 LL_MotionFrames(MotionID id) = 0;
-    // Where a motion that plays alone has every bone of the model at a moment of its own time.
-    virtual void LL_MotionPose(MotionID id, float seconds, xr_vector<Fmatrix>& places) = 0;
-    // Where this motion alone has the bone about its parent. False when it does not move the bone any more: a bone takes
-    // MAX_BLENDED motions and lets the weakest go.
-    virtual bool LL_MotionPlace(const CBlend& motion, u16 bone, Fmatrix& place) = 0;
+    // What a motion is at a moment of its own time, whether or not it plays now.
+    // Where it has every bone of the model when it plays alone: on the whole body, or on one part of it while the others
+    // stand as the model is bound.
+    virtual void LL_MotionPose(MotionID id, float seconds, xr_vector<Fmatrix>& places, u16 partition = BI_NONE) = 0;
+    // Where it has the bone about its parent: the way of the root of the model is the way of the body.
+    virtual void LL_MotionPlace(MotionID id, float seconds, u16 bone, Fmatrix& place) = 0;
 
     virtual IBlendDestroyCallback* GetBlendDestroyCallback() = 0;
     virtual void SetBlendDestroyCallback(IBlendDestroyCallback* cb) = 0;
-    virtual void SetUpdateTracksCalback(IUpdateTracksCallback* callback) = 0;
-    virtual IUpdateTracksCallback* GetUpdateTracksCalback() = 0;
 
     // Low level interface
     virtual MotionID LL_MotionID(pcstr B) = 0;
@@ -71,8 +61,10 @@ public:
     virtual void LL_SetBlendMinTimeEnabled(bool enabled) = 0;
 
     // Main functionality
-    virtual void UpdateTracks() = 0; // Update motions
-    virtual void LL_UpdateTracks(float dt, bool b_force, bool leave_blends) = 0; // Update motions
+    virtual void UpdateTracks() = 0; // the motions come to the moment of this frame
+    // The motions stand until they are let go: who moves the body step by step tells them itself how far they go.
+    virtual void LL_HoldTracks(bool hold) = 0;
+    virtual void LL_AdvanceTracks(float seconds) = 0;
 
     // cycles
     virtual MotionID ID_Cycle(pcstr N) = 0;

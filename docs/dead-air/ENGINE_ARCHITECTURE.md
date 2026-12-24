@@ -302,6 +302,12 @@ motion is over, so a motion is read once for all the bones it moves. The skeleto
 first (`BoneTree`), and lays the places of the motions, the layers and the bodies over one another. A question about a few
 bones reads the motions of those alone. Sets of bones are `BoneSet`, 256 bones wide.
 
+**A motion is read at any moment of its own time**, whether or not it plays (`LL_MotionPlace`, `LL_MotionPose`), and a
+skeleton is asked where its motions will have it (`Bone_GetAnimPos`, `PlaceBones` with a time ahead). Nobody turns the
+clock of what plays forward and back to see something. An object led by the root of a motion stands at the start of the
+way times the root at the time of the motion. A death motion holds the clock of its skeleton (`LL_HoldTracks`), looks
+along the way of the body for what it runs into and then tells the motions how far they went (`LL_AdvanceTracks`).
+
 **A limb reaches for a place, whoever it belongs to** (`limbs`, `src/xrCore/Animation/Limbs.h`): two bones and a foot,
 solved in closed form, along whatever the body calls up. A creature stands by as many of them as its model names, on a
 floor, a slope or a wall. What lies under the feet is asked with the first pose of a frame, by whoever makes it - in a

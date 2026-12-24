@@ -52,7 +52,7 @@ public:
 #ifdef DEBUG
     BOOL dbg_single_use_marker;
 #endif
-    void PlaceBones() override;
+    void PlaceBones(float ahead = 0.f) override;
     void Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 channel_mask, bool bare, std::span<const poses::Layer> over = {},
         float ahead = 0.f) override;
 
@@ -127,7 +127,7 @@ private:
     bool pose_is_current() const;
     bool renew_pose();
     bool moved_by_motions(u16 id, const BoneSources& sources) const;
-    void place_from(u16 root);
+    void place_from(u16 root, float ahead = 0.f);
     void place_bone(u16 id, CBoneInstance& bone, const Fmatrix& parent, const Fmatrix* by_motions, const BoneSources& sources);
     void build_palette();
     void build_bounds();
