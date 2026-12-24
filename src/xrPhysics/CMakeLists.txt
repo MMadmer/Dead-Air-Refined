@@ -398,6 +398,11 @@ target_sources_grouped(
     Solver/SolverWorld.h
 )
 
+# The headers of Jolt do not meet the macros the sources of ODE bring into a batch.
+set_source_files_properties(
+    Solver/SolverContacts.cpp Solver/SolverJobs.cpp Solver/SolverLevel.cpp Solver/SolverShape.cpp Solver/SolverWorld.cpp
+    PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+
 target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Damage receiver"

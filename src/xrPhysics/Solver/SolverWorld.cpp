@@ -88,12 +88,12 @@ private:
     static inline u32 s_worlds = 0;
 };
 
-// Told by the jobs of a step too: a body another one woke begins to rest anew.
+// Told by the jobs of a step too. A body another one woke begins to rest anew, and one that sleeps lies on no ground.
 class Waking final : public JPH::BodyActivationListener
 {
 public:
     void OnBodyActivated(const JPH::BodyID&, JPH::uint64 record) override { reinterpret_cast<Record*>(record)->stirred = true; }
-    void OnBodyDeactivated(const JPH::BodyID&, JPH::uint64) override {}
+    void OnBodyDeactivated(const JPH::BodyID&, JPH::uint64 record) override { reinterpret_cast<Record*>(record)->ground = {}; }
 };
 
 JPH::PhysicsSettings solver_settings()

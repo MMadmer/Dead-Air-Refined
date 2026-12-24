@@ -322,7 +322,7 @@ after another; a kind that has not yet lives in the world of ODE (`CPHWorld`), a
 - **Rest** (`SolverRest.h`): a body rests by its own `disable` limits; a group of bodies that touch sleeps once all of them
   rest, costs nothing then, and wakes by a touch, a push, a change of the ground or of what it lies on.
 - **The steps** run as jobs of the engine, all of them done when `step` returns. The same calls give the same bits on any
-  number of threads and under every compiler: `src/tests/solver_tests.cpp` holds it to that.
+  number of threads (`src/tests/solver_tests.cpp`), and Jolt is built to round alike under every compiler.
 
 A contact is judged by the callbacks of its two shapes. Each sees the contact from its own side: `own` is the shape the
 callback belongs to, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
