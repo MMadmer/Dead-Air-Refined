@@ -310,7 +310,8 @@ void CAI_Crow::Die(IGameObject* who)
     CreateSkeleton();
 
     const CGameObject* who_object = smart_cast<const CGameObject*>(who);
-    callback(GameObject::eDeath)(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
+    if (const auto& listener = callback(GameObject::eDeath))
+        listener(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
 };
 void CAI_Crow::UpdateWorkload(float fdt)
 {
@@ -464,7 +465,8 @@ void CAI_Crow::Hit(SHit* pHDS)
     inherited::Hit(&HDS);
 
     const CGameObject* who_object = smart_cast<const CGameObject*>(pHDS->who);
-    callback(GameObject::eHit)(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
+    if (const auto& listener = callback(GameObject::eHit))
+        listener(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
 }
 
 bool CAI_Crow::UsedAI_Locations() { return (FALSE); }

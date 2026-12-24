@@ -13,7 +13,8 @@ void CActor::leave_holder()
     m_holder->detach_Actor();
 
     if (const CGameObject* go = smart_cast<CGameObject*>(m_holder))
-        callback(GameObject::eDetachVehicle)(go->lua_game_object());
+        if (const auto& listener = callback(GameObject::eDetachVehicle))
+            listener(go->lua_game_object());
 
     if (!PPhysicsShell())
         character_physics_support()->movement()->CreateCharacter();
@@ -62,7 +63,8 @@ bool CActor::use_HolderEx(CHolderCustom* object, bool bForce)
                 }
 
                 if (const CGameObject* go = smart_cast<CGameObject*>(m_holder))
-                    callback(GameObject::eAttachVehicle)(go->lua_game_object());
+                    if (const auto& listener = callback(GameObject::eAttachVehicle))
+                        listener(go->lua_game_object());
                 return true;
             }
         }

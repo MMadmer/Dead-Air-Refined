@@ -1,6 +1,7 @@
 #include "pch_script.h"
 
 #include "UIScriptWnd.h"
+#include "xrScriptEngine/script_call.hpp"
 
 #include "xrUICore/ListWnd/UIListWnd.h"
 #include "xrUICore/TabControl/UITabControl.h"
@@ -43,7 +44,9 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override
     {
-        return luabind::call_member<bool>(this, "OnKeyboard", dik, keyboard_action);
+        if (script_method<"OnKeyboard", 2, true>.ends_native(*this, typeid(inherited)))
+            return inherited::OnKeyboardAction(dik, keyboard_action);
+        return call_script_method<"OnKeyboard", bool>(*this, dik, keyboard_action);
     }
 
     static bool OnKeyboard_static(inherited* ptr, int dik, EUIMessages keyboard_action)
@@ -53,7 +56,8 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
 
     void Update() override
     {
-        luabind::call_member<void>(this, "Update");
+        LUA_WRAPPER_NATIVE_FIRST(Update, 0, false)
+        call_script_method<"Update">(*this);
     }
 
     static void Update_static(inherited* ptr)
@@ -63,7 +67,8 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
 
     bool Dispatch(int cmd, int param) override
     {
-        return luabind::call_member<bool>(this, "Dispatch", cmd, param);
+        LUA_WRAPPER_NATIVE_FIRST(Dispatch, 2, true, cmd, param)
+        return call_script_method<"Dispatch", bool>(*this, cmd, param);
     }
 
     static bool Dispatch_static(inherited* ptr, int cmd, int param)
@@ -73,7 +78,8 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
 
     bool NeedCursor() const override
     {
-        if (luabind::call_member<bool>(this, "NeedCursor"))
+        LUA_WRAPPER_NATIVE_FIRST(NeedCursor, 0, true)
+        if (call_script_method<"NeedCursor", bool>(*this))
             return true;
         return inherited::NeedCursor();
     }

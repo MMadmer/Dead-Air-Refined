@@ -248,7 +248,8 @@ void CScriptEntity::ProcessScripts()
 #endif
         if (true /*g_LuaDebug.test(1)*/)
         {
-            object().callback(GameObject::eActionTypeRemoved)(object().lua_game_object(), u32(eActionTypeRemoved));
+            if (const auto& listener = object().callback(GameObject::eActionTypeRemoved))
+                listener(object().lua_game_object(), u32(eActionTypeRemoved));
         }
 
         xr_delete(l_tpEntityAction);
@@ -271,7 +272,8 @@ void CScriptEntity::ProcessScripts()
         l_bCompleted = l_tpEntityAction->m_tWatchAction.m_bCompleted;
         bfAssignWatch(l_tpEntityAction);
         if (l_tpEntityAction->m_tWatchAction.m_bCompleted && !l_bCompleted)
-            object().callback(GameObject::eActionTypeWatch)(object().lua_game_object(), u32(eActionTypeWatch));
+            if (const auto& listener = object().callback(GameObject::eActionTypeWatch))
+                listener(object().lua_game_object(), u32(eActionTypeWatch));
 
         l_bCompleted = l_tpEntityAction->m_tAnimationAction.m_bCompleted;
         bfAssignAnimation(l_tpEntityAction);
@@ -279,23 +281,26 @@ void CScriptEntity::ProcessScripts()
         l_bCompleted = l_tpEntityAction->m_tSoundAction.m_bCompleted;
         bfAssignSound(l_tpEntityAction);
         if (l_tpEntityAction->m_tSoundAction.m_bCompleted && !l_bCompleted)
-            object().callback(GameObject::eActionTypeSound)(object().lua_game_object(), u32(eActionTypeSound));
+            if (const auto& listener = object().callback(GameObject::eActionTypeSound))
+                listener(object().lua_game_object(), u32(eActionTypeSound));
 
         l_bCompleted = l_tpEntityAction->m_tParticleAction.m_bCompleted;
         bfAssignParticles(l_tpEntityAction);
         if (l_tpEntityAction->m_tParticleAction.m_bCompleted && !l_bCompleted)
-            object().callback(GameObject::eActionTypeParticle)(object().lua_game_object(), u32(eActionTypeParticle));
+            if (const auto& listener = object().callback(GameObject::eActionTypeParticle))
+                listener(object().lua_game_object(), u32(eActionTypeParticle));
 
         l_bCompleted = l_tpEntityAction->m_tObjectAction.m_bCompleted;
         bfAssignObject(l_tpEntityAction);
         if (l_tpEntityAction->m_tObjectAction.m_bCompleted && !l_bCompleted)
-            object().callback(GameObject::eActionTypeObject)(object().lua_game_object(), u32(eActionTypeObject));
+            if (const auto& listener = object().callback(GameObject::eActionTypeObject))
+                listener(object().lua_game_object(), u32(eActionTypeObject));
 
         l_bCompleted = l_tpEntityAction->m_tMovementAction.m_bCompleted;
         bfAssignMovement(l_tpEntityAction);
         if (l_tpEntityAction->m_tMovementAction.m_bCompleted && !l_bCompleted)
-            object().callback(GameObject::eActionTypeMovement)(
-                object().lua_game_object(), u32(eActionTypeMovement), -1);
+            if (const auto& listener = object().callback(GameObject::eActionTypeMovement))
+                listener(object().lua_game_object(), u32(eActionTypeMovement), -1);
 
         // Установить выбранную анимацию
         if (!l_tpEntityAction->m_tAnimationAction.m_bCompleted)
@@ -587,8 +592,8 @@ void ScriptCallBack(CBlend* B)
     if (l_tpScriptMonster->GetCurrentAction() && !B->bone_or_part)
     {
         if (!l_tpScriptMonster->GetCurrentAction()->m_tAnimationAction.m_bCompleted)
-            l_tpScriptMonster->object().callback(GameObject::eActionTypeAnimation)(
-                l_tpScriptMonster->object().lua_game_object(), u32(eActionTypeAnimation));
+            if (const auto& listener = l_tpScriptMonster->object().callback(GameObject::eActionTypeAnimation))
+                listener(l_tpScriptMonster->object().lua_game_object(), u32(eActionTypeAnimation));
 
         l_tpScriptMonster->m_tpScriptAnimation.invalidate();
         l_tpScriptMonster->GetCurrentAction()->m_tAnimationAction.m_bCompleted = true;
@@ -671,8 +676,9 @@ void CScriptEntity::process_sound_callbacks()
     xr_vector<CSavedSound>::const_iterator E = m_saved_sounds.end();
     for (; I != E; ++I)
     {
-        object().callback(GameObject::eSound)(
-            object().lua_game_object(), (*I).m_game_object_id, (*I).m_sound_type, (*I).m_position, (*I).m_sound_power);
+        if (const auto& listener = object().callback(GameObject::eSound))
+            listener(object().lua_game_object(), (*I).m_game_object_id, (*I).m_sound_type, (*I).m_position,
+                (*I).m_sound_power);
     }
 
     m_saved_sounds.clear();

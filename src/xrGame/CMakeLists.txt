@@ -718,6 +718,8 @@ target_sources(xrGame PRIVATE
     object_actions.h
     object_actions_inline.h
     #ObjectDump.h
+    object_callbacks.cpp
+    object_callbacks.h
     object_handler.cpp
     object_handler.h
     object_handler_inline.h
@@ -1192,6 +1194,7 @@ target_sources(xrGame PRIVATE
     stalker_alife_task_actions.cpp
     stalker_alife_task_actions.h
     stalker_animation_bones.cpp
+    stalker_bones.h
     stalker_animation_data.cpp
     stalker_animation_data.h
     stalker_animation_data_storage.cpp

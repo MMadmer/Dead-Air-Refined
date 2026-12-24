@@ -253,8 +253,8 @@ void CBaseMonster::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who,
 
     Morale.on_hit();
 
-    callback(GameObject::eHit)(
-        lua_game_object(), amount, vLocalDir, CGameObject::lua_game_object(who), element);
+    if (const auto& listener = callback(GameObject::eHit))
+        listener(lua_game_object(), amount, vLocalDir, CGameObject::lua_game_object(who), element);
 
     // если нейтрал - добавить как врага
     CEntityAlive* obj = smart_cast<CEntityAlive*>(who);

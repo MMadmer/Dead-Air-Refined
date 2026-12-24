@@ -49,7 +49,8 @@ void CScriptZone::feel_touch_new(IGameObject* tpObject)
     if (!l_tpGameObject)
         return;
 
-    callback(GameObject::eZoneEnter)(lua_game_object(), l_tpGameObject->lua_game_object());
+    if (const auto& listener = callback(GameObject::eZoneEnter))
+        listener(lua_game_object(), l_tpGameObject->lua_game_object());
 }
 
 void CScriptZone::feel_touch_delete(IGameObject* tpObject)
@@ -59,7 +60,8 @@ void CScriptZone::feel_touch_delete(IGameObject* tpObject)
     if (!l_tpGameObject)
         return;
 
-    callback(GameObject::eZoneExit)(lua_game_object(), l_tpGameObject->lua_game_object());
+    if (const auto& listener = callback(GameObject::eZoneExit))
+        listener(lua_game_object(), l_tpGameObject->lua_game_object());
 }
 
 bool CScriptZone::feel_touch_contact(IGameObject* O) { return (((CCF_Shape*)GetCForm())->Contact(O)); }
