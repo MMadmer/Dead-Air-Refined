@@ -45,7 +45,7 @@ bool stalker_movement_manager_obstacles::simulate_path_navigation()
             return (false);
 
         previous_position = current_position;
-        current_position = predict_position(check_time_delta, current_position, current_travel_point, 1.f);
+        current_position = Nav::ahead(detail().path(), current_position, current_travel_point, check_time_delta);
     }
 
     return (true);

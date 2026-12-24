@@ -11,9 +11,13 @@ namespace ALife
 enum EHitType : u32;
 }
 
+namespace Nav
+{
+struct PathPoint;
+}
 namespace DetailPathManager
 {
-struct STravelPathPoint;
+using STravelPathPoint = Nav::PathPoint;
 }
 
 class CPHAICharacter;

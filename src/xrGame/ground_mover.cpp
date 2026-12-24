@@ -1,0 +1,118 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "StdAfx.h"
+
+#include "ground_mover.h"
+
+#include "CustomMonster.h"
+#include "Level.h"
+#include "PHMovementControl.h"
+
+#include "xrPhysics/IColisiondamageInfo.h"
+
+#ifdef DEBUG
+#include "PHDebug.h"
+
+#define DBG_PH_MOVE_CONDITIONS(c) c
+#else // DEBUG
+#define DBG_PH_MOVE_CONDITIONS(c)
+#endif // DEBUG
+
+void CGroundMover::take_collision_hit()
+{
+    if (m_object.g_Alive() && !fsimilar(0.f, m_control.gcontact_HealthLost))
+    {
+        const ICollisionDamageInfo* di = m_control.CollisionDamageInfo();
+        VERIFY(di);
+        Fvector dir;
+        di->HitDir(dir);
+
+        SHit HDS = SHit(m_control.gcontact_HealthLost, dir, di->DamageInitiator(), m_control.ContactBone(), di->HitPos(),
+            0.f, di->HitType(), 0.0f, false);
+        m_object.Hit(&HDS);
+    }
+}
+
+CGroundMover::CGroundMover(CCustomMonster& object, CPHMovementControl& control, const xr_vector<Nav::PathPoint>& path,
+    u32& point, xr_vector<IGameObject*>& near_objects)
+    : m_object(object), m_control(control), m_path(path), m_point(point), m_near(near_objects)
+{
+}
+
+bool CGroundMover::alone(const Fvector& place)
+{
+    // What walks by the physics goes on so a little farther out.
+    m_near.clear();
+    Level().ObjectSpace.GetNearest(m_near, place, 2.f + (m_control.IsCharacterEnabled() ? 0.5f : 0.f), &m_object);
+#ifdef DEBUG
+    if (ph_dbg_draw_mask.test(phDbgNeverUseAiPhMove))
+        return false;
+    if (ph_dbg_draw_mask.test(phDbgAlwaysUseAiPhMove))
+        return true;
+#endif
+    return m_near.empty();
+}
+
+void CGroundMover::push(float speed)
+{
+    float precision = 0.5f;
+    m_control.Calculate(m_path, speed, m_point, precision);
+}
+
+Fvector CGroundMover::move(const Nav::Step& step, const MotionTarget& target, float)
+{
+    const bool alone = this->alone(step.position);
+
+    Fvector velocity = step.direction;
+    velocity.normalize_safe();
+    if (velocity.y > 0.9f)
+        velocity.y = 0.8f;
+    if (velocity.y < -0.9f)
+        velocity.y = -0.8f;
+    velocity.normalize_safe();
+    velocity.mul(target.speed);
+    if (!m_control.PhysicsOnlyMode())
+        m_control.SetCharacterVelocity(velocity);
+
+    Fvector place = target.point;
+    if (alone)
+    {
+        m_control.SetPosition(place);
+        m_control.DisableCharacter();
+        m_control.b_exect_position = true;
+        return place;
+    }
+
+    if (DBG_PH_MOVE_CONDITIONS(!ph_dbg_draw_mask.test(phDbgNeverUseAiPhMove) &&) !m_control.TryPosition(place))
+    {
+        push(target.speed);
+        take_collision_hit();
+    }
+    else
+    {
+        DBG_PH_MOVE_CONDITIONS(if (ph_dbg_draw_mask.test(phDbgNeverUseAiPhMove)) {
+            m_control.SetPosition(place);
+            m_control.DisableCharacter();
+        })
+        m_control.b_exect_position = true;
+    }
+    m_control.GetPosition(place);
+    return place;
+}
+
+Fvector CGroundMover::stand()
+{
+    Fvector place = m_object.Position();
+    DBG_PH_MOVE_CONDITIONS(if (ph_dbg_draw_mask.test(phDbgNeverUseAiPhMove)) {
+        m_control.SetPosition(place);
+        if (m_control.CharacterExist())
+            m_control.DisableCharacter();
+    })
+    if (m_control.IsCharacterEnabled())
+    {
+        push(0.f);
+        m_control.GetPosition(place);
+    }
+    take_collision_hit();
+    return place;
+}

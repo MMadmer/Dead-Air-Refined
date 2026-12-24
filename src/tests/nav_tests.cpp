@@ -210,7 +210,11 @@ std::string detail_paths(nav::Level& level, u32 velocities, u32 desirable, bool 
                 built += !detail.failed();
                 points += detail.path().size();
                 for (const DetailPathManager::STravelPathPoint& point : detail.path())
-                    hash.add(&point, sizeof(point));
+                {
+                    hash.add(&point.position, sizeof(point.position));
+                    hash.add(point.vertex_id);
+                    hash.add(point.velocity);
+                }
             }
             text += std::format("{} #{:02} built {} points {} {}\n", nav::Distances[which].name, first / 20, built, points, hash.text());
         }

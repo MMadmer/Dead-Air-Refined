@@ -132,7 +132,7 @@ void CMovementManager::set_level_dest_vertex(u32 const& level_vertex_id)
 }
 
 u32 CMovementManager::level_dest_vertex_id() const { return (level_path().dest_vertex_id()); }
-const xr_vector<DetailPathManager::STravelPathPoint>& CMovementManager::path() const { return (detail().path()); }
+const xr_vector<Nav::PathPoint>& CMovementManager::path() const { return (detail().path()); }
 void CMovementManager::update_path()
 {
     if (!enabled() || wait_for_distributed_computation())
@@ -328,74 +328,10 @@ void CMovementManager::build_level_path()
     level_path_builder().process_impl();
 }
 
-Fvector CMovementManager::predict_position(
-    const float& time_delta, const Fvector& start_position, u32& current_travel_point, const float& velocity) const
-{
-    using PATH = xr_vector<DetailPathManager::STravelPathPoint>;
-    const PATH& path = detail().path();
-    if (path.empty())
-        return (start_position);
-
-    float distance_to_check = velocity * time_delta;
-
-    const u32& path_size = path.size();
-    if (current_travel_point == path_size - 1)
-        return (path.back().position);
-
-    {
-        const Fvector& next = path[current_travel_point + 1].position;
-        float distance = start_position.distance_to(next);
-        if (distance >= distance_to_check)
-        {
-            if (next.similar(start_position))
-                return (next);
-
-            Fvector result;
-            result.sub(next, start_position);
-            result.normalize();
-            result.mul(distance_to_check);
-            result.add(start_position);
-            return (result);
-        }
-
-        distance_to_check -= distance;
-        ++current_travel_point;
-    }
-
-    while (current_travel_point < (path_size - 1))
-    {
-        const Fvector& current = path[current_travel_point].position;
-        const Fvector& next = path[current_travel_point + 1].position;
-        float distance = current.distance_to(next);
-        if (distance > distance_to_check)
-            break;
-
-        distance_to_check -= distance;
-        ++current_travel_point;
-    }
-
-    if (current_travel_point == path_size - 1)
-        return (path.back().position);
-
-    const Fvector& current = path[current_travel_point].position;
-    const Fvector& next = path[current_travel_point + 1].position;
-
-    VERIFY(current.distance_to(next) > distance_to_check);
-
-    if (next.similar(current))
-        return (next);
-
-    Fvector direction = Fvector().sub(next, current);
-    direction.normalize();
-    direction.mul(distance_to_check);
-    direction.add(current);
-    return (direction);
-}
-
 Fvector CMovementManager::predict_position(const float& time_delta) const
 {
     u32 travel_point = detail().m_current_travel_point;
-    return (predict_position(time_delta, object().Position(), travel_point, prediction_speed()));
+    return Nav::ahead(detail().path(), object().Position(), travel_point, prediction_speed() * time_delta);
 }
 
 const float& CMovementManager::prediction_speed() const { return (old_desirable_speed()); }

@@ -469,6 +469,8 @@ target_sources(xrGame PRIVATE
     Grenade.h
     GrenadeLauncher.cpp
     GrenadeLauncher.h
+    ground_mover.cpp
+    ground_mover.h
     group_hierarchy_holder.cpp
     group_hierarchy_holder.h
     group_hierarchy_holder_inline.h

@@ -59,10 +59,10 @@ namespace steering_behaviour
 class manager;
 }
 
-namespace DetailPathManager
+namespace Nav
 {
-struct STravelPathPoint;
-};
+struct PathPoint;
+}
 
 class CLevelPathBuilder;
 class CDetailPathBuilder;
@@ -76,7 +76,7 @@ private:
 protected:
     using CBoneRotation = MonsterSpace::SBoneRotation;
     using EPathType = MovementManager::EPathType;
-    using CTravelPathPoint = DetailPathManager::STravelPathPoint;
+    using CTravelPathPoint = Nav::PathPoint;
     using CBaseParameters = GraphEngineSpace::CBaseParameters;
     using CGameVertexParams = GraphEngineSpace::CGameVertexParams;
 
@@ -151,7 +151,6 @@ private:
     void process_game_path();
     void process_level_path();
     void process_patrol_path();
-    void apply_collision_hit(CPHMovementControl* movement_control);
 
 protected:
     virtual void teleport(u32 game_vertex_id);
@@ -224,11 +223,6 @@ protected:
     bool move_along_path() const;
 
 protected:
-    Fvector path_position(const float& time_to_check);
-    Fvector path_position(const float& velocity, const Fvector& position, const float& time_delta,
-        u32& current_travel_point, float& dist, float& dist_to_target, Fvector& dir_to_target);
-
-protected:
     virtual CRestrictedObject* create_restricted_object();
     xr_vector<u32>& level_path_path();
 
@@ -240,8 +234,6 @@ private:
 
 public:
     virtual const float& prediction_speed() const;
-    Fvector predict_position(const float& time_delta, const Fvector& position, u32& current_travel_point,
-        const float& prediction_speed) const;
     Fvector predict_position(const float& time_delta) const;
     Fvector target_position() const;
 };
