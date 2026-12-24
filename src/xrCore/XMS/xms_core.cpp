@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <ranges>
 #include <string_view>
 
@@ -109,22 +110,6 @@ u32 fnv1a(pcstr text, u32 hash = 2166136261u)
     return hash;
 }
 
-bool valid_id(pcstr id)
-{
-    if (!id || !id[0])
-        return false;
-    // "xms." is reserved for the engine's own persistent blobs (xms.save_data/load_data resolve it
-    // before any module), so a module taking such an id would alias a core save chunk
-    if (0 == strncmp(id, "xms.", 4))
-        return false;
-    for (pcstr c = id; *c; ++c)
-    {
-        const bool ok = (*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') || *c == '_' || *c == '.' || *c == '-';
-        if (!ok)
-            return false;
-    }
-    return true;
-}
 
 void split_list(pcstr value, xr_vector<xr_string>& out)
 {
@@ -1071,7 +1056,7 @@ void discover(pcstr mods_root, bool legacy)
         parse_manifest(m, raw.data);
         m.root = xr_string(mods_root) + entry.name.c_str() + DELIMITER;
         m.legacy_root = legacy;
-        if (!valid_id(m.id.c_str()))
+        if (!ValidModuleId(m.id))
         {
             m.id = lower_copy(entry.name.c_str());
             m.disabled = true;
@@ -1452,12 +1437,6 @@ bool is_directory(const xr_string& path)
     return info && info->folder;
 }
 
-bool valid_folder_name(const xr_string& name)
-{
-    if (name.empty() || name == "." || name == ".." || name.back() == '.' || name.back() == ' ')
-        return false;
-    return name.find_first_of("\\/:*?\"<>|") == xr_string::npos;
-}
 
 // A module folder that is a link into an author's working copy loses the link, not the working copy.
 void remove_tree(const xr_string& path) { Platform::remove_folder(DiskName(path.c_str())); }
@@ -1488,19 +1467,28 @@ bool read_staged_info(const xr_string& ready_path, StagedInfo& info)
         else if (0 == xr_strcmp(key, "action"))
             info.action = lower_copy(value);
     });
-    return valid_id(info.id.c_str()) && (info.root == "modules" || info.root == "mods") &&
-        valid_folder_name(info.folder) && info.folder != kStagedDir &&
+    return ValidFolderName(info.id) && (info.root == "modules" || info.root == "mods") &&
+        ValidFolderName(info.folder) && info.folder != kStagedDir &&
         (info.action == "update" || info.action == "install" || info.action == "remove");
 }
 
-bool manifest_id_is(const xr_string& module_dir, const xr_string& id)
+std::optional<xr_string> manifest_id(const xr_string& module_dir)
 {
     RawFile raw;
     if (!read_raw((module_dir + DELIMITER "mod.ltx").c_str(), raw))
-        return false;
+        return std::nullopt;
     Module probe;
     parse_manifest(probe, raw.data);
-    return probe.id == id;
+    return std::move(probe.id);
+}
+
+bool manifest_id_is(const xr_string& module_dir, const xr_string& id) { return manifest_id(module_dir) == id; }
+
+// Whether discovery calls the module in this folder so: by the folder's own name when its manifest has no valid id.
+bool goes_by(const xr_string& module_dir, const xr_string& folder, const xr_string& id)
+{
+    const std::optional<xr_string> own = manifest_id(module_dir);
+    return own && (ValidModuleId(*own) ? *own : lower_copy(folder.c_str())) == id;
 }
 
 // The Mods menu relaunches the game while the old process is still shutting down, and a
@@ -1526,8 +1514,14 @@ void apply_staged(pcstr game_root, const xr_string& dir, const StagedInfo& info)
 
     if (info.action == "remove")
     {
+        if (has_target && !goes_by(target, info.folder, info.id))
+        {
+            Msg("~ XMS: module [%s] is no longer installed - staged removal discarded", info.id.c_str());
+            remove_tree(dir);
+            return;
+        }
         // parked inside the staging folder first: a folder that cannot move is still in use
-        const std::error_code error = has_target && manifest_id_is(target, info.id) ? move_folder(target, previous) : std::error_code();
+        const std::error_code error = has_target ? move_folder(target, previous) : std::error_code();
         if (error)
         {
             Msg("! XMS: module [%s] is in use (error %d) - its removal stays staged", info.id.c_str(), error.value());
@@ -1604,7 +1598,7 @@ void apply_staged_updates(pcstr game_root)
     const xr_string& root = st().staged_root;
     xr_vector<xr_string> ids;
     for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName(root.c_str())))
-        if (entry.folder && valid_folder_name(entry.name.c_str()) && valid_id(entry.name.c_str()))
+        if (entry.folder && ValidFolderName(entry.name))
             ids.emplace_back(entry.name);
     if (ids.empty() && !is_directory(root))
         return;
@@ -1646,6 +1640,22 @@ std::vector<std::vector<Names::Declaration>> mode_declarations(xr_vector<const M
 } // namespace
 
 // ---- public API ------------------------------------------------------------
+
+bool ValidModuleId(const std::string_view id)
+{
+    // "xms." is reserved for the engine's own persistent blobs (xms.save_data/load_data resolve it
+    // before any module), so a module taking such an id would alias a core save chunk
+    return id.find_first_not_of('.') != std::string_view::npos && !id.starts_with("xms.") &&
+        std::ranges::all_of(id, [](const char c) {
+            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-';
+        });
+}
+
+bool ValidFolderName(const std::string_view name)
+{
+    // "." and ".." end with a dot as well; what follows a ';' would be lost in ready.ltx
+    return !name.empty() && name.back() != '.' && name.back() != ' ' && name.find_first_of("\\/:*?\"<>|;") == std::string_view::npos;
+}
 
 void InitializeAndMount()
 {
@@ -1864,6 +1874,22 @@ bool ValidGithubRepo(pcstr repo)
 
 xr_string StagedRoot() { return st().staged_root; }
 
+namespace
+{
+// The folder an installed module lies in: with its id, all the next start knows it by. False when one of the two is no
+// name the game can move a folder by.
+bool folder_to_move(const Module& m, xr_string& folder, xr_string& err)
+{
+    // root is "<game>\<modules|mods>\<folder>\"
+    folder = m.root.substr(0, m.root.size() - 1);
+    folder.erase(0, folder.find_last_of("\\/") + 1);
+    if (ValidFolderName(folder) && ValidFolderName(m.id))
+        return true;
+    err = "unsupported module id or folder name";
+    return false;
+}
+} // namespace
+
 bool MarkStagedReady(pcstr module_id, pcstr version, xr_string& err)
 {
     const Module* m = FindModule(module_id);
@@ -1872,14 +1898,9 @@ bool MarkStagedReady(pcstr module_id, pcstr version, xr_string& err)
         err = "no such module";
         return false;
     }
-    // root is "<game>\<modules|mods>\<folder>\": the folder name is what the swap needs
-    xr_string folder = m->root.substr(0, m->root.size() - 1);
-    folder.erase(0, folder.find_last_of("\\/") + 1);
-    if (!valid_folder_name(folder))
-    {
-        err = "unsupported module folder name";
+    xr_string folder;
+    if (!folder_to_move(*m, folder, err))
         return false;
-    }
 
     const xr_string path = st().staged_root + m->id + DELIMITER + kStagedReady;
     const std::string text = std::format("; XMS staged module update. Machine-written, applied by the next start.\n[staged]\n"
@@ -1912,7 +1933,7 @@ bool write_ready(const xr_string& id, pcstr version, pcstr root, const xr_string
 
 bool MarkStagedInstall(pcstr module_id, pcstr version, xr_string& err)
 {
-    if (st().staged_root.empty() || !valid_id(module_id) || !valid_folder_name(module_id))
+    if (st().staged_root.empty() || !ValidModuleId(module_id) || !ValidFolderName(module_id))
     {
         err = "invalid module id";
         return false;
@@ -1977,13 +1998,9 @@ bool StageRemoval(pcstr module_id, xr_string& err)
         err = "no such module";
         return false;
     }
-    xr_string folder = m->root.substr(0, m->root.size() - 1);
-    folder.erase(0, folder.find_last_of("\\/") + 1);
-    if (!valid_folder_name(folder))
-    {
-        err = "unsupported module folder name";
+    xr_string folder;
+    if (!folder_to_move(*m, folder, err))
         return false;
-    }
     // a staged update of the same module is dropped: the module is going away
     remove_tree(st().staged_root + m->id + DELIMITER + kStagedPayload);
     return write_ready(m->id, m->version.c_str(), m->legacy_root ? "mods" : "modules", folder, "remove", err);
@@ -1991,7 +2008,7 @@ bool StageRemoval(pcstr module_id, xr_string& err)
 
 xr_string StagedAction(pcstr module_id)
 {
-    if (st().staged_root.empty() || !valid_id(module_id))
+    if (st().staged_root.empty() || !ValidFolderName(module_id))
         return {};
     StagedInfo info;
     if (!read_staged_info(st().staged_root + module_id + DELIMITER + kStagedReady, info) || info.id != module_id)
@@ -2001,7 +2018,7 @@ xr_string StagedAction(pcstr module_id)
 
 void DiscardStaged(pcstr module_id)
 {
-    if (!st().staged_root.empty() && valid_id(module_id) && valid_folder_name(module_id))
+    if (!st().staged_root.empty() && ValidFolderName(module_id))
         remove_tree(st().staged_root + module_id);
 }
 
@@ -2013,7 +2030,7 @@ void DiscardUnarmedStaged()
     xr_vector<xr_string> unarmed;
     for (const Platform::FolderEntry& entry : Platform::folder_entries(DiskName(root.c_str())))
     {
-        if (!entry.folder || !valid_folder_name(entry.name.c_str()))
+        if (!entry.folder || !ValidFolderName(entry.name))
             continue;
         const xr_string ready = root + entry.name.c_str() + DELIMITER + kStagedReady;
         if (!Platform::file_info(DiskName(ready.c_str())))
@@ -2027,7 +2044,7 @@ void DiscardUnarmedStaged()
 
 bool StagedVersion(pcstr module_id, xr_string& version)
 {
-    if (st().staged_root.empty() || !valid_id(module_id))
+    if (st().staged_root.empty() || !ValidFolderName(module_id))
         return false;
     StagedInfo info;
     if (!read_staged_info(st().staged_root + module_id + DELIMITER + kStagedReady, info) || info.id != module_id)

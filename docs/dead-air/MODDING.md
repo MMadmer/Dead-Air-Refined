@@ -5142,7 +5142,8 @@ its own a few frames ahead and waits while nobody draws it; a GIF keeps up to 96
 composes a larger one as it plays. An `.ogm` comes to the screen through the `hud\movie` shader that turns
 its YUV into colour, so it takes no shader of a mod's; a GIF or a video does. A video that Windows cannot
 play (no codec, an N edition without the Media Feature Pack) is said in the log, and the name falls back to
-its `.dds`.
+its `.dds`; so is a film or a GIF that is damaged or larger than 16384 texels along a side. A picture of a
+`.seq` lasts a millisecond at least and a second at most.
 
 **A shader of a mod's.** `<texture shader="my_effect">` on any static draws it with `shaders\r3\my_effect.s`
 (and its `.ps`), as everywhere in the game; the `.s` may bind more textures, render targets among them
@@ -5379,7 +5380,7 @@ Paths are inside the module, in any folder. A layer is told by its file:
 | --- | --- |
 | `.dds`, `.seq`, `.gif`, `.ogm`, `.mp4`, `.webm`, `.wmv` | a picture, a sequence, a GIF or a video (see *A texture that moves* above) |
 | `.s` (and the `.ps` of the same name beside it) | a shader, with the constants of *A shader of a mod's* above; give it a name of its own, the shaders of all modules share one list |
-| `.html`, `.htm` | a page drawn once into a picture, its transparency kept: HTML and CSS without scripts, nothing from the network; pictures and style sheets next to the page or below it. `title.eng.html` beside `title.html` is the English player's. A CSS pixel is a pixel of a 1080-line screen |
+| `.html`, `.htm` | a page drawn once into a picture, its transparency kept: HTML and CSS without scripts, nothing from the network; pictures and style sheets next to the page or below it, 64 style sheets at most with the imported ones. `title.eng.html` beside `title.html` is the English player's. A CSS pixel is a pixel of a 1080-line screen |
 
 **Who gives way.** Screens and music are decided apart, per surface: the loading screen, the main menu and the pause
 menu each have their own. A screen is taken from the first of these pools that holds one:

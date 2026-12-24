@@ -366,7 +366,8 @@ fresh one. Deleting the file costs one comparison.
 
 `Update` queues one module, `Update all` every available one; the queue runs one
 module at a time and builds the complete new module in
-`modules\.staged\<id>\payload\`:
+`modules\.staged\<id>\payload\` (an id that ends with a dot names no folder and has no
+updates):
 
 1. The descriptor is fetched again, and the index with it unless the one from the
    check still matches the descriptor's SHA-256.

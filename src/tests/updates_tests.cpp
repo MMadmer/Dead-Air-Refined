@@ -676,7 +676,9 @@ TEST(updates, the_files_of_the_game_are_beside_the_bundles)
     ContentManifest::Manifest manifest;
     std::string error;
     CHECK(ContentManifest::AddGame(game_list({{"database/levels.xdb0", "levels"}, {"fsgame.ltx", "paths"}}), manifest, error), "%s", error.c_str());
-    REQUIRE(manifest.bundles.size() == 2);
+    CHECK(manifest.bundles.size() == 2);
+    if (manifest.bundles.size() != 2)
+        return;
     CHECK(manifest.bundles[0].OfGame() && manifest.bundles[0].name == "levels.xdb0" && manifest.bundles[0].releaseTag == "game-0.98b");
     CHECK(manifest.bundles[1].place == "fsgame.ltx" && manifest.bundles[1].size == 5);
 
@@ -694,6 +696,7 @@ TEST(updates, the_files_of_the_game_are_beside_the_bundles)
     CHECK(ContentManifest::AddGameFile(tests::scratch_path() / "updates" / "no-such-list.txt", manifest, error) && manifest.bundles.size() == 2);
 }
 
+<<<<<<< HEAD
 // Nothing is fetched here: the installed module has every file of the release, one of them under another path.
 TEST(updates, a_module_says_what_stopped_it)
 {
@@ -723,6 +726,33 @@ TEST(updates, a_module_says_what_stopped_it)
     std::stop_source closed;
     closed.request_stop();
     CHECK(update("payload").Prepare({done, total}, closed.get_token(), error) == Result::Cancelled);
+=======
+// path::string() throws for a name the code page of the system lacks, and nobody would catch it.
+TEST(updates, a_file_of_the_player_ends_no_pass)
+{
+    const std::filesystem::path root = tests::scratch_path() / "updates" / "names";
+    std::filesystem::remove_all(root);
+    const ContentPaths::Layout paths{root};
+    const std::filesystem::path own(u8"\u043c\u043e\u0451 \u65e5\u672c \U0001f4e6.xdb0");
+    const std::string retired = "xtra_dead_air_x64_content_sounds_01_0123456789abcdef.xdb0", bytes = "levels";
+    CHECK(ContentManifest::PlainName(root / own).empty() && ContentManifest::PlainName(root / retired) == retired);
+
+    ContentManifest::Manifest manifest;
+    std::string error;
+    CHECK(ContentManifest::AddGame(game_list({{"database/levels.xdb0", bytes}}), manifest, error), "%s", error.c_str());
+    put(root / "database" / "levels.xdb0", bytes);
+    put(root / "database" / retired, "retired");
+    put(root / "database" / own, "own");
+    put(paths.Cache() / own, "own");
+    put(paths.Cache() / hash_of("unwanted"), "unwanted");
+
+    ContentResolver::Plan plan;
+    CHECK(ContentResolver::Resolve(manifest, paths, {}, plan, error), "%s", error.c_str());
+    CHECK(plan.Complete() && plan.obsolete.size() == 1 && plan.obsolete.front() == retired);
+    ContentResolver::CollectCache(paths, manifest, plan, 0);
+    CHECK(!std::filesystem::exists(paths.Cache() / hash_of("unwanted")));
+    CHECK(content_of(paths.Cache() / own) == "own" && content_of(root / "database" / own) == "own");
+>>>>>>> eo/updates
 }
 
 TEST(updates, a_file_of_the_game_is_put_where_there_is_none)
@@ -741,7 +771,9 @@ TEST(updates, a_file_of_the_game_is_put_where_there_is_none)
     put(paths.Cache() / hash_of(list), list);
     ContentResolver::Plan plan;
     CHECK(ContentResolver::Resolve(manifest, paths, {}, plan, error));
-    REQUIRE(plan.jobs.size() == 2);
+    CHECK(plan.jobs.size() == 2);
+    if (plan.jobs.size() != 2)
+        return;
     CHECK(plan.satisfied.size() == 1 && plan.jobs[0].bundle.name == "sounds.xdb0" && !plan.jobs[0].cached && plan.jobs[1].cached);
     CHECK(plan.bytesToFetch == sounds.size() && plan.bytesToMove == list.size());
 

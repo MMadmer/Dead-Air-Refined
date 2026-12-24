@@ -20,11 +20,13 @@ class CTheoraStream
 
     ogg_int64_t d_frame;
     u32 tm_total;
-    u32 key_rate; // theora have const key rate
+    xr_vector<u32> key_frames; // from the first to the last
     float fpms;
 
 protected:
     int ReadData();
+    bool NextPage();
+    bool NextFrame(ogg_packet& packet);
     bool ParseHeaders();
 
 public:

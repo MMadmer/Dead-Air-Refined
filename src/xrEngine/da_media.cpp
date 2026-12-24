@@ -3,6 +3,7 @@
 
 #include "stdafx.h"
 #include "da_media.h"
+#include "VideoTexels.h"
 #include "xrTheora_Surface.h"
 #include "xrCore/Platform/VideoFile.h"
 #include "xrCore/Threading/ThreadUtil.h"
@@ -378,6 +379,11 @@ public:
                 return false;
             UINT w = 0, h = 0;
             frame->GetSize(&w, &h);
+            if (w > VideoTexels::LARGEST || h > VideoTexels::LARGEST)
+            {
+                release(frame);
+                return false;
+            }
             f.width = w;
             f.height = h;
             u32 delay = 0;
@@ -400,7 +406,7 @@ public:
             }
         }
         m_loop = std::max(time, 1u);
-        if (!m_width || !m_height)
+        if (!m_width || !m_height || m_width > VideoTexels::LARGEST || m_height > VideoTexels::LARGEST)
             return false;
 
         m_canvas.assign(size_t(m_width) * m_height * 4, 0);
@@ -574,7 +580,8 @@ private:
         if (m_use != Use::Texture)
             Platform::set_thread_priority(Platform::ThreadPriority::above_normal);
         Platform::VideoPicture picture;
-        const bool opened = picture.open(file);
+        const bool opened =
+            picture.open(file) && picture.width() <= VideoTexels::LARGEST && picture.height() <= VideoTexels::LARGEST;
         {
             std::lock_guard guard(m_lock);
             m_opened = true;

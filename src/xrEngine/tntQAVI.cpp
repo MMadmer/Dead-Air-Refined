@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "tntQAVI.h"
+#include "VideoTexels.h"
 
 #pragma comment(lib, "winmm.lib")
 
@@ -15,7 +16,7 @@ CAviPlayerCustom::CAviPlayerCustom()
     m_pDecompressedBuf = nullptr;
 
     memset(&m_biOutFormat, 0, sizeof(BITMAPINFOHEADER));
-    memset(&m_biInFormat, 0, sizeof(BITMAPINFOHEADER));
+    memset(&m_inFormat, 0, sizeof(m_inFormat));
 
     m_fRate = 0.0f;
     m_fCurrentRate = 0.0f;
@@ -47,6 +48,15 @@ CAviPlayerCustom::~CAviPlayerCustom()
     xr_delete(alpha);
 }
 
+// Reads as much of a chunk as `to` holds, a file may state any size for it, and goes to the end of the chunk.
+template <typename Header>
+static bool read_header(HMMIO file, const MMCKINFO& chunk, Header& to)
+{
+    const LONG size = LONG(std::min<size_t>(chunk.cksize, sizeof(to)));
+    return mmioRead(file, reinterpret_cast<HPSTR>(&to), size) == size &&
+        mmioSeek(file, LONG(chunk.dwDataOffset + chunk.cksize), SEEK_SET) != -1;
+}
+
 //---------------------------------
 bool CAviPlayerCustom::Load(char* fname)
 {
@@ -56,7 +66,8 @@ bool CAviPlayerCustom::Load(char* fname)
     if (FS.exist(aname))
     {
         alpha = xr_new<CAviPlayerCustom>();
-        alpha->Load(aname);
+        if (!alpha->Load(aname))
+            xr_delete(alpha);
     }
 
     // Открыть через mmioOpen( ) AVI файл
@@ -65,6 +76,8 @@ bool CAviPlayerCustom::Load(char* fname)
     {
         return false;
     }
+    const u32 fileSize = std::max<LONG>(mmioSeek(hmmioFile, 0, SEEK_END), 0);
+    mmioSeek(hmmioFile, 0, SEEK_SET);
 
     // Найти чанк FOURCC('movi')
 
@@ -106,7 +119,7 @@ bool CAviPlayerCustom::Load(char* fname)
 
     AVIStreamHeaderCustom strh;
     memset(&strh, 0, sizeof(strh));
-    if (mmckinfoParent.cksize != (DWORD)mmioRead(hmmioFile, (HPSTR)&strh, mmckinfoParent.cksize))
+    if (!read_header(hmmioFile, mmckinfoParent, strh))
     {
         mmioClose(hmmioFile, 0);
         return false;
@@ -115,13 +128,17 @@ bool CAviPlayerCustom::Load(char* fname)
     AVIFileInit();
     PAVIFILE aviFile = nullptr;
     if (AVIERR_OK != AVIFileOpen(&aviFile, fname, OF_READ, nullptr))
+    {
+        mmioClose(hmmioFile, 0);
         return false;
+    }
 
     AVIFILEINFO aviInfo;
     memset(&aviInfo, 0, sizeof(aviInfo));
     if (AVIERR_OK != AVIFileInfo(aviFile, &aviInfo, sizeof(aviInfo)))
     {
         AVIFileRelease(aviFile);
+        mmioClose(hmmioFile, 0);
         return false;
     }
 
@@ -133,9 +150,16 @@ bool CAviPlayerCustom::Load(char* fname)
 
     AVIFileRelease(aviFile);
 
-    R_ASSERT(m_dwWidth && m_dwHeight);
+    if (!m_dwWidth || !m_dwHeight || m_dwWidth > VideoTexels::LARGEST || m_dwHeight > VideoTexels::LARGEST ||
+        !aviInfo.dwScale)
+    {
+        mmioClose(hmmioFile, 0);
+        return false;
+    }
 
-    m_pDecompressedBuf = (u8*)xr_malloc(m_dwWidth * m_dwHeight * 4 + 4);
+    const size_t pictureSize = size_t(m_dwWidth) * m_dwHeight * 4 + 4;
+    m_pDecompressedBuf = (u8*)xr_malloc(pictureSize);
+    memset(m_pDecompressedBuf, 0, pictureSize);
 
     //++strf
     memset(&mmckinfoParent, 0, sizeof(mmckinfoParent));
@@ -147,11 +171,12 @@ bool CAviPlayerCustom::Load(char* fname)
     }
 
     // получаем входной формат декомпрессора в BITMAPINFOHEADER
-    if (mmckinfoParent.cksize != (DWORD)mmioRead(hmmioFile, (HPSTR)&m_biInFormat, mmckinfoParent.cksize))
+    if (!read_header(hmmioFile, mmckinfoParent, m_inFormat))
     {
         mmioClose(hmmioFile, 0);
         return false;
     }
+    m_inFormat.header.biSize = std::clamp<u32>(m_inFormat.header.biSize, sizeof(m_inFormat.header), sizeof(m_inFormat));
 
     // создаем выходной формат декомпрессора (xRGB)
     m_biOutFormat.biSize = sizeof(m_biOutFormat);
@@ -163,16 +188,18 @@ bool CAviPlayerCustom::Load(char* fname)
     m_biOutFormat.biSizeImage = m_dwWidth * m_dwHeight * 4;
 
     // Найти подходящий декомпрессор
-    m_aviIC = ICLocate(ICTYPE_VIDEO, 0, &m_biInFormat, &m_biOutFormat, // ICMODE_DECOMPRESS
+    m_aviIC = ICLocate(ICTYPE_VIDEO, 0, &m_inFormat.header, &m_biOutFormat, // ICMODE_DECOMPRESS
         ICMODE_FASTDECOMPRESS);
     if (!m_aviIC)
     {
+        mmioClose(hmmioFile, 0);
         return false;
     }
 
     // Проинитить декомпрессор
-    if (ICERR_OK != ICDecompressBegin(m_aviIC, &m_biInFormat, &m_biOutFormat))
+    if (ICERR_OK != ICDecompressBegin(m_aviIC, &m_inFormat.header, &m_biOutFormat))
     {
+        mmioClose(hmmioFile, 0);
         return false;
     }
 
@@ -202,13 +229,14 @@ bool CAviPlayerCustom::Load(char* fname)
     memset(&mmckinfoSubchunk, 0, sizeof(mmckinfoSubchunk));
     mmckinfoSubchunk.fccType = mmioFOURCC('m', 'o', 'v', 'i');
     if (MMSYSERR_NOERROR != (res = mmioDescend(hmmioFile, &mmckinfoSubchunk, nullptr, MMIO_FINDLIST)) ||
-        mmckinfoSubchunk.cksize <= 4)
+        mmckinfoSubchunk.cksize <= 4 || mmckinfoSubchunk.cksize > fileSize)
     {
         mmioClose(hmmioFile, 0);
         return false;
     }
 
     mmioSeek(hmmioFile, mmckinfoSubchunk.dwDataOffset, SEEK_SET);
+    const u32 dataSize = mmckinfoSubchunk.cksize;
 
     // Выделить память под сжатые данные всего клипа
     m_pMovieData = (u8*)xr_malloc(mmckinfoSubchunk.cksize);
@@ -239,7 +267,7 @@ bool CAviPlayerCustom::Load(char* fname)
     mmckinfoSubchunk.fccType = mmioFOURCC('i', 'd', 'x', '1');
 
     if (MMSYSERR_NOERROR != (res = mmioDescend(hmmioFile, &mmckinfoSubchunk, nullptr, MMIO_FINDCHUNK)) ||
-        mmckinfoSubchunk.cksize <= 4)
+        mmckinfoSubchunk.cksize <= 4 || mmckinfoSubchunk.cksize > fileSize)
     {
         xr_free(m_pMovieData);
         m_pMovieData = nullptr;
@@ -270,34 +298,42 @@ bool CAviPlayerCustom::Load(char* fname)
     // Закрыть AVI файл через mmioClose( )
     mmioClose(hmmioFile, 0);
 
-    if (alpha)
+    // The film ends before the first frame the index does not have or whose data the file does not.
+    const u32 listed = std::min<u32>(m_dwFrameTotal, mmckinfoSubchunk.cksize / sizeof(AVIINDEXENTRY));
+    m_dwFrameTotal = 0;
+    while (m_dwFrameTotal < listed &&
+        u64(m_pMovieIndex[m_dwFrameTotal].dwChunkOffset) + 8 + m_pMovieIndex[m_dwFrameTotal].dwChunkLength <= dataSize)
+        ++m_dwFrameTotal;
+    if (!m_dwFrameTotal)
+        return false;
+
+    if (alpha && (m_dwWidth != alpha->m_dwWidth || m_dwHeight != alpha->m_dwHeight))
     {
-        R_ASSERT(m_dwWidth == alpha->m_dwWidth);
-        R_ASSERT(m_dwHeight == alpha->m_dwHeight);
+        Msg("! [media] %s: its alpha is not of its size, it is played without it", fname);
+        xr_delete(alpha);
     }
 
     //-----------------------------------------------------------------
     return true;
 }
 
+// A frame without data and one the decoder refuses leave the picture as it is.
+bool CAviPlayerCustom::Decompress(u32 frame, u32 flags)
+{
+    const AVIINDEXENTRY& entry = m_pMovieIndex[frame];
+    if (!(entry.dwFlags & AVIIF_KEYFRAME))
+        flags |= ICDECOMPRESS_NOTKEYFRAME;
+    if (!entry.dwChunkLength)
+        flags |= ICDECOMPRESS_NULLFRAME;
+    m_inFormat.header.biSizeImage = entry.dwChunkLength;
+    return ICDecompress(m_aviIC, flags, &m_inFormat.header, m_pMovieData + entry.dwChunkOffset + 8, &m_biOutFormat,
+        m_pDecompressedBuf) == ICERR_OK;
+}
+
 bool CAviPlayerCustom::DecompressFrame(u32 dwFrameNum)
 {
-    // получаем элемент индекса
-    AVIINDEXENTRY* pCurrFrameIndex = &m_pMovieIndex[dwFrameNum];
-
-    m_biInFormat.biSizeImage = pCurrFrameIndex->dwChunkLength;
-    R_ASSERT(m_biInFormat.biSizeImage != 0);
-
-    u32 dwFlags;
-    dwFlags = (pCurrFrameIndex->dwFlags & AVIIF_KEYFRAME) ? 0 : ICDECOMPRESS_NOTKEYFRAME;
-    m_biInFormat.biSizeImage = pCurrFrameIndex->dwChunkLength;
-    dwFlags |= (m_biInFormat.biSizeImage) ? 0 : ICDECOMPRESS_NULLFRAME;
-
-    if (ICERR_OK != ICDecompress(m_aviIC, dwFlags, &m_biInFormat, (m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8),
-                        &m_biOutFormat, m_pDecompressedBuf))
-    {
+    if (!Decompress(dwFrameNum, 0))
         return false;
-    }
 
     if (alpha)
     {
@@ -373,80 +409,15 @@ bool CAviPlayerCustom::GetFrame(u8** pDest)
 // минимум проверок на валидность переданного для преролла кадра - нужна скорость
 void CAviPlayerCustom::PreRoll(u32 dwFrameNum)
 {
-    int i;
+    // From the key frame before it, or from the frame after the one that is in the picture.
+    u32 first = dwFrameNum ? dwFrameNum - 1 : 0;
+    while (first > 0 && !(m_pMovieIndex[first].dwFlags & AVIIF_KEYFRAME) && m_dwFrameCurrent != first)
+        --first;
+    if (first > 0 && m_dwFrameCurrent == first && !(m_pMovieIndex[first].dwFlags & AVIIF_KEYFRAME))
+        ++first;
 
-    AVIINDEXENTRY* pCurrFrameIndex;
-    u32 res;
-
-    // находим в массиве индексов первый предшествующий ему ключевой кадр
-    // или берем кадр, корректно расжатый до этого
-    for (i = (int)dwFrameNum - 1; i > 0; i--)
-    {
-        if (m_pMovieIndex[i].dwFlags & AVIIF_KEYFRAME)
-            break;
-
-        if ((int)m_dwFrameCurrent == i)
-        {
-            // нам раньше встретился расжатый перед этим кадр:
-            // декомпрессим все последующие НЕключевые кадры с флагами PREROLL & NOTKEYFRAME
-            for (i++; i < (int)dwFrameNum; i++)
-            {
-                pCurrFrameIndex = &m_pMovieIndex[i];
-
-                u32 dwFlags;
-                dwFlags = ICDECOMPRESS_PREROLL | ICDECOMPRESS_NOTKEYFRAME | ICDECOMPRESS_HURRYUP;
-                m_biInFormat.biSizeImage = pCurrFrameIndex->dwChunkLength;
-                dwFlags |= (m_biInFormat.biSizeImage) ? 0 : ICDECOMPRESS_NULLFRAME;
-
-                res = ICDecompress(m_aviIC, dwFlags, &m_biInFormat,
-                    (m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8) /*m_pCompressedBuf*/, &m_biOutFormat,
-                    m_pDecompressedBuf);
-                if (ICERR_OK != res && ICERR_DONTDRAW != res)
-                {
-                    // проверка на ICERR_DONTDRAW введена из-за indeo 5.11
-
-                    R_ASSERT(0);
-                }
-
-            } // for(...
-
-            return;
-        } // if( (int)m_dwFrameCurrent == i )...
-    } // for( i=(int)dwFrameNum-1 ; i>0 ; i-- )...
-
-    // получаем элемент индекса
-    pCurrFrameIndex = &m_pMovieIndex[i];
-    m_biInFormat.biSizeImage = pCurrFrameIndex->dwChunkLength;
-    R_ASSERT(m_biInFormat.biSizeImage);
-
-    // декомпрессим ключевой кадр с флагом ICDECOMPRESS_PREROLL
-    res = ICDecompress(m_aviIC, ICDECOMPRESS_PREROLL | ICDECOMPRESS_HURRYUP, &m_biInFormat,
-        m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8 /*m_pCompressedBuf*/, &m_biOutFormat, m_pDecompressedBuf);
-    if (ICERR_OK != res && ICERR_DONTDRAW != res)
-    {
-        R_ASSERT(0);
-    }
-
-    // декомпрессим все последующие НЕключевые кадры с флагами PREROLL & NOTKEYFRAME
-    for (i++; i < (int)dwFrameNum; i++)
-    {
-        pCurrFrameIndex = &m_pMovieIndex[i];
-
-        u32 dwFlags;
-        dwFlags = ICDECOMPRESS_PREROLL | ICDECOMPRESS_NOTKEYFRAME | ICDECOMPRESS_HURRYUP;
-        m_biInFormat.biSizeImage = pCurrFrameIndex->dwChunkLength;
-        dwFlags |= (m_biInFormat.biSizeImage) ? 0 : ICDECOMPRESS_NULLFRAME;
-
-        res = ICDecompress(m_aviIC, dwFlags, &m_biInFormat,
-            (m_pMovieData + pCurrFrameIndex->dwChunkOffset + 8) /*m_pCompressedBuf*/, &m_biOutFormat,
-            m_pDecompressedBuf);
-        if (ICERR_OK != res && ICERR_DONTDRAW != res)
-        {
-            // проверка на ICERR_DONTDRAW введена из-за indeo 5.11
-
-            R_ASSERT(0);
-        }
-    } // for(...
+    for (u32 frame = first; frame < dwFrameNum; ++frame)
+        Decompress(frame, ICDECOMPRESS_PREROLL | ICDECOMPRESS_HURRYUP);
 }
 
 void CAviPlayerCustom::GetSize(u32* dwWidth, u32* dwHeight)

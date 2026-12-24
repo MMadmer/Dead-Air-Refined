@@ -1242,12 +1242,17 @@ bool CLocatorAPI::dir_delete(pcstr initial, pcstr nm, bool remove_files)
     else
         xr_strcpy(fpath, sizeof fpath, nm);
 
-    if (!find_file(fpath))
+    const file* const root = find_file(fpath);
+    if (!root)
         return true;
 
+    // The name of a file may begin the names of its neighbours.
+    const bool one_file = fpath[xr_strlen(fpath) - 1] != _DELIMITER;
     xr_vector<file*> folders;
     for (file* entry : m_files->beginning_with(fpath))
     {
+        if (one_file && entry != root)
+            continue;
         if (entry->name[xr_strlen(entry->name) - 1] == _DELIMITER)
         {
             folders.push_back(entry);

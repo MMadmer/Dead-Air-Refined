@@ -66,6 +66,8 @@ float r_dtex_range = 50.f;
 //////////////////////////////////////////////////////////////////////////
 ShaderElement* CRender::rimp_select_sh_dynamic(dxRender_Visual* pVisual, float cdist_sq, u32 phase)
 {
+    if (!pVisual->shader)
+        return nullptr;
     int id = SE_R2_SHADOW;
     if (CRender::PHASE_NORMAL == phase)
     {
@@ -951,62 +953,60 @@ ref_shader CRender::getShader(int id)
 {
     if (PieceTables* piece = s_piece_loading)
         return piece->shaders[id];
-    VERIFY(id < int(Shaders.size()));
+    // A visual without a shader is not drawn.
+    if (size_t(id) >= Shaders.size())
+    {
+        Msg("! A visual names the shader %d, the level has %zu", id, Shaders.size());
+        return {};
+    }
     return Shaders[id];
 }
+
+namespace
+{
+// Of a level that is broken, or of a model that names a level's tables: neither can go on without it.
+template <typename Table>
+auto& of_level(Table& table, int id, pcstr what)
+{
+    if (size_t(id) >= table.size())
+        FATAL_F("A visual names the %s %d, the level has %zu", what, id, table.size());
+    return table[id];
+}
+} // namespace
+
 IRenderVisual* CRender::getVisual(int id)
 {
     if (PieceTables* piece = s_piece_loading)
         return piece->visuals[id];
-    VERIFY(id < int(Visuals.size()));
-    return Visuals[id];
+    return of_level(Visuals, id, "visual");
 }
 
 VertexElement* CRender::getVB_Format(int id, bool alternative)
 {
     if (PieceTables* piece = s_piece_loading)
         return (alternative ? piece->xDC : piece->nDC)[id].begin();
-    if (alternative)
-    {
-        VERIFY(id < int(xDC.size()));
-        return xDC[id].begin();
-    }
-    VERIFY(id < int(nDC.size()));
-    return nDC[id].begin();
+    return of_level(alternative ? xDC : nDC, id, "vertex format").begin();
 }
 
 VertexStagingBuffer* CRender::getVB(int id, bool alternative)
 {
     if (PieceTables* piece = s_piece_loading)
         return &(alternative ? piece->xVB : piece->nVB)[id];
-    if (alternative)
-    {
-        VERIFY(id<int(xVB.size()));
-        return &xVB[id];
-    }
-    VERIFY(id < int(nVB.size()));
-    return &nVB[id];
+    return &of_level(alternative ? xVB : nVB, id, "vertex buffer");
 }
 
 IndexStagingBuffer* CRender::getIB(int id, bool alternative)
 {
     if (PieceTables* piece = s_piece_loading)
         return &(alternative ? piece->xIB : piece->nIB)[id];
-    if (alternative)
-    {
-        VERIFY(id < int(xIB.size()));
-        return &xIB[id];
-    }
-    VERIFY(id < int(nIB.size()));
-    return &nIB[id];
+    return &of_level(alternative ? xIB : nIB, id, "index buffer");
 }
 
 FSlideWindowItem* CRender::getSWI(int id)
 {
     if (PieceTables* piece = s_piece_loading)
         return &piece->swis[id];
-    VERIFY(id < int(SWIs.size()));
-    return &SWIs[id];
+    return &of_level(SWIs, id, "sliding windows");
 }
 
 IRender_Light* CRender::light_create() { return Lights.Create(); }

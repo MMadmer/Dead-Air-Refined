@@ -77,7 +77,7 @@ void CDetailManager::cache_Decompress(Slot* S)
     if (D.empty)
         return;
 
-    DetailSlot& DS = QueryDB(D.sx, D.sz);
+    const DetailSlot DS = QueryDB(D.sx, D.sz);
 
     // Select polygons
     Fvector bC, bD;

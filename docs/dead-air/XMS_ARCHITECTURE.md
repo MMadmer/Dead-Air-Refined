@@ -192,6 +192,11 @@ and the Mods menu metadata `author`, `description`, `website`),
 the update source are specified in `MOD_UPDATES.md`. Unknown keys are ignored by the engine but survive the authoring tool's
 round-trip — format extensions are added as new keys only.
 
+An `id` of dots alone, or one that begins with `xms.` (the engine's own), is no id: the
+module is listed under its folder's name and stays off. An `id` that ends with a dot
+loads, but names no folder - the file system drops the dot -, so the game neither updates
+nor removes such a module and the mod catalog does not list it.
+
 ```ini
 [module]
 id            = madmer.better_cordon     ; [a-z0-9_.-], reverse-dns
@@ -529,7 +534,10 @@ Four independent pieces:
 **Rendering** — done, `CRender::LoadOverlayVisuals/UnloadOverlayVisuals` (`r2_loader.cpp`), by the
 `Load3DFluid` precedent. The `m_overlay_visuals` registry holds {root, visual} pairs: `level_Unload`
 detaches the child before freeing, so the visual graph's destruction order does not matter. Overlays
-do **not** enter `Visuals` — there is one owner, and it is the registry.
+do **not** enter `Visuals` — there is one owner, and it is the registry. Before a visual is made it is
+checked the way a piece's is (8.3, "Its own tables"; `VisualCheck.h`), against the level's tables: it may
+bring its vertices and its parts, and every id and range it names besides has to be there. One that fails
+is left out with a `! XMS:` line.
 
 **Arbitrating the sector's `vis.box`**: child culling goes by the root's box
 (`r__dsgraph_build.cpp:608`), and the box grows only when the overlay actually sticks out of it

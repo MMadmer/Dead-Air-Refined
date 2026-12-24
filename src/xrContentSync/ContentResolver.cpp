@@ -137,7 +137,7 @@ bool Resolve(const ContentManifest::Manifest& manifest, const ContentPaths::Layo
         std::error_code entryError;
         if (entry->is_regular_file(entryError) && !entryError)
         {
-            const std::string name = entry->path().filename().string();
+            const std::string name = ContentManifest::PlainName(entry->path());
             if (ContentManifest::IsBundleName(name) && !manifest.FindByName(name))
                 plan.obsolete.push_back(name);
         }
@@ -236,7 +236,7 @@ void CollectCache(const ContentPaths::Layout& paths, const ContentManifest::Mani
         if (!regular)
             continue;
 
-        const std::string name = path.filename().string();
+        const std::string name = ContentManifest::PlainName(path);
         const std::uint64_t size = file_size_or_zero(path);
 
         const std::filesystem::path extension = path.extension();
