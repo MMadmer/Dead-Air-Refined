@@ -4,13 +4,12 @@
 
 #include "PHVehicle.h"
 
+#include "IPhysicsShellHolder.h"
 #include "PHElement.h"
 #include "PHJoint.h"
 #include "PHShell.h"
 #include "PHWorld.h"
 #include "Solver/SolverWorld.h"
-
-#include "Include/xrRender/Kinematics.h"
 
 namespace
 {
@@ -79,9 +78,9 @@ void CPHVehicle::hang(Wheel& wheel, CPHShell& shell, const Fvector& up, u16 bone
     CPHElement* const element = joint ? joint->PSecondElement() : nullptr;
     if (!joint || !joint->IsWheelJoint() || !joint->joined() || element == &m_chassis || !element->has_geoms())
     {
-        IKinematics* const kinematics = shell.PKinematics();
+        IPhysicsShellHolder* const holder = shell.PhysicsRefObject();
         Msg("! [physics] bone %u of [%s] is no wheel: it needs a form and the joint of a wheel", bone,
-            kinematics ? kinematics->getDebugName().c_str() : "a shell");
+            holder ? holder->ObjectNameVisual() : "a shell");
         return;
     }
     wheel.element = element;

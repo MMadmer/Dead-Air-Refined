@@ -40,6 +40,8 @@ u16 da_ice_material();
 EDaIce da_ice_at(const Fvector& p, float* strength = nullptr);
 // Whether a liquid triangle carries a weight at p: solid or weak ice, not broken. The physics' rule.
 bool da_ice_holds(const Fvector& p);
+// Whether the frost has made ice that carries a weight on still water at all: without it no point need be asked about.
+bool da_ice_season();
 
 // A hole broken into the ice (by a man, a blast, a bullet): kind 0 a hole of open water, 1 a bullet's star (the ice
 // stays, cracked); it refreezes after a while in frost.
