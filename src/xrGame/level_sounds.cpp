@@ -3,6 +3,7 @@
 
 #include "Level.h"
 #include "level_sounds.h"
+#include "carried_sounds.h"
 #include "xrCore/XMS/xms_level_things.h"
 
 //-----------------------------------------------------------------------------
@@ -27,6 +28,16 @@ void SStaticSound::Load(IReader& F)
     m_StopTime = 0;
 }
 
+void SStaticSound::Play(u32 flags)
+{
+    m_Source.play_at_pos(nullptr, m_Position, flags);
+    m_Source.set_volume(m_Volume);
+    m_Source.set_frequency(m_Freq);
+    // How far a level's author let its full loudness reach says how large the thing is: a stream, a turbine, a drop.
+    if (const CSound_params* params = m_Source.get_params())
+        m_Source.set_size(std::min(params->min_distance * .25f, 8.f));
+}
+
 void SStaticSound::Update(u32 game_time, u32 global_time)
 {
     if (0 == m_ActiveTime.x && 0 == m_ActiveTime.y ||
@@ -36,9 +47,7 @@ void SStaticSound::Update(u32 game_time, u32 global_time)
         {
             if ((0 == m_PauseTime.x) && (0 == m_PauseTime.y))
             {
-                m_Source.play_at_pos(nullptr, m_Position, sm_Looped);
-                m_Source.set_volume(m_Volume);
-                m_Source.set_frequency(m_Freq);
+                Play(sm_Looped);
                 m_StopTime = 0xFFFFFFFF;
             }
             else
@@ -46,9 +55,7 @@ void SStaticSound::Update(u32 game_time, u32 global_time)
                 if (global_time >= m_NextTime)
                 {
                     bool bFullPlay = (0 == m_PlayTime.x) && (0 == m_PlayTime.y);
-                    m_Source.play_at_pos(nullptr, m_Position, bFullPlay ? 0 : sm_Looped);
-                    m_Source.set_volume(m_Volume);
-                    m_Source.set_frequency(m_Freq);
+                    Play(bFullPlay ? 0 : sm_Looped);
                     if (bFullPlay)
                     {
                         m_StopTime = 0xFFFFFFFF;
@@ -236,13 +243,7 @@ void CLevelSoundManager::Load()
     }
 }
 
-void CLevelSoundManager::Unload()
-{
-    // static sounds
-    m_StaticSounds.clear();
-    // music
-    m_MusicTracks.clear();
-}
+CLevelSoundManager::~CLevelSoundManager() { carried_sounds::clear(); }
 
 void CLevelSoundManager::Update()
 {
@@ -250,6 +251,8 @@ void CLevelSoundManager::Update()
         return;
     if (Device.dwPrecacheFrame != 0)
         return;
+    m_obstacles.Update();
+    carried_sounds::update();
     // static sounds
     u32 game_time = Level().GetGameDayTimeMS();
     u32 engine_time = Device.dwTimeGlobal;

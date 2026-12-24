@@ -73,7 +73,7 @@ void remove_stale_caches()
     string_path app_data;
     FS.update_path(app_data, "$app_data_root$", "");
     Threading::SpawnThread("Stale caches", [folder = xr_string(app_data)] {
-        Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::lowest);
+        Platform::set_thread_priority(Platform::ThreadPriority::lowest);
         std::error_code error;
         for (pcstr name : {"shaders_cache_oxr", "shaders_cache_xfr", "cdb_cache"})
             std::filesystem::remove_all(std::filesystem::path(folder.c_str()) / name, error);

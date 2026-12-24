@@ -6,13 +6,12 @@
 #include "Level.h"
 #include "ai_sounds.h"
 
-CMountedGun::~CMountedGun() { HUD_SOUND_ITEM::DestroySound(m_sndShot); }
-
 void CMountedGun::LoadGun(LPCSTR section, CBoneMount& mount)
 {
     m_gun_mount = &mount;
     CShootingObject::Load(def_of<GunDef>(section));
-    HUD_SOUND_ITEM::LoadSound(section, "snd_shoot", m_sndShot, SOUND_TYPE_WEAPON_SHOOTING);
+    m_sounds.LoadSound(section, "snd_shoot", "sndShot", false, SOUND_TYPE_WEAPON_SHOOTING);
+    m_sounds.LoadAround(pSettings, section, "snd_shoot", "sndShot", "shot");
     m_cartridge.Load(pSettings->r_string(section, "ammo_class"), 0);
 }
 
@@ -53,7 +52,7 @@ void CMountedGun::Shoot(const combat::Line& line)
         OnShellDrop(muzzle, m_gun_mount->carried());
 
     const IGameObject* shooter = Level().Objects.net_Find(m_gun_mount->shooter());
-    HUD_SOUND_ITEM::PlaySound(m_sndShot, muzzle, shooter, shooter && shooter == Level().CurrentEntity());
+    m_sounds.PlaySound("sndShot", muzzle, shooter, shooter && shooter == Level().CurrentEntity());
 }
 
 void CMountedGun::FireEnd()

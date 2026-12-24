@@ -5,6 +5,7 @@
 
 #include "xms_level_edits.h"
 #include "xms_core.h"
+#include "xrCore/DiskFiles.h"
 
 #include <cmath>
 
@@ -30,27 +31,12 @@ struct Collision
 };
 Collision s_collision;
 
-// The whole file, or nothing when it is missing, empty or larger than `limit`; the size is known
-// before a byte is read.
+// The whole file, or nothing when it is missing, empty or larger than `limit`.
 bool read_file(pcstr path, long limit, xr_vector<u8>& out, bool& too_large)
 {
-    too_large = false;
-    FILE* f = fopen(path, "rb");
-    if (!f)
-        return false;
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (len <= 0 || len > limit)
-    {
-        too_large = len > limit;
-        fclose(f);
-        return false;
-    }
-    out.resize(size_t(len));
-    const size_t got = fread(out.data(), 1, out.size(), f);
-    fclose(f);
-    return got == out.size();
+    const DiskRead read = ReadDiskFile(path, out, u64(limit));
+    too_large = read == DiskRead::TooLarge;
+    return read == DiskRead::Done && !out.empty();
 }
 
 struct Cursor

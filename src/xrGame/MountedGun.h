@@ -13,8 +13,6 @@
 class CMountedGun : public CShootingObject
 {
 protected:
-    ~CMountedGun() override;
-
     // The numbers, the cartridge and the voice of the gun from its section. `mount` belongs to the owner, like the gun.
     void LoadGun(LPCSTR section, CBoneMount& mount);
 
@@ -33,7 +31,7 @@ protected:
     bool IsHudModeNow() override { return false; }
 
     CCartridge m_cartridge;
-    HUD_SOUND_ITEM m_sndShot;
+    HUD_SOUND_COLLECTION_LAYERED m_sounds;
     bool m_drops_shells{true};
 
 private:

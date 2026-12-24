@@ -23,9 +23,9 @@ bool da_veg_available();
 bool da_veg_active();
 // xrRender_sync_preset_derived: the columns of preset 0..4 (minimum..extreme), from the next frame.
 void da_veg_apply_preset(u32 preset);
-// The plants' steps of a level's loading, added after the overlays': the census of the stock models, the plants'
-// placements and templates, the replaced models out of their hierarchies; IRender::LEVEL_STANDS is one of them.
-// level_Unload before the details; renderer destruction.
+// The plants' steps of a level's loading, added after the overlays': the census of the
+// stock models, the plants' placements and templates, the replaced models out of their hierarchies; IRender::LEVEL_STANDS
+// is one of them. level_Unload before the details; renderer destruction.
 void da_veg_level_load(xray::load::Graph& load);
 void da_veg_level_unload();
 void da_veg_destroy();

@@ -16,7 +16,7 @@ constexpr size_t MAX_WINDOW_EVENTS = 32;
 
 CApplication::CApplication(pcstr commandLine)
 {
-    Threading::SetCurrentThreadName("Primary thread");
+    Platform::set_thread_name("Primary thread");
     const xr_string refusal = m_services.build(xray::start::engine_services(commandLine));
     R_ASSERT3(refusal.empty(), "The services of the engine cannot be started", refusal.c_str());
     m_services.start();

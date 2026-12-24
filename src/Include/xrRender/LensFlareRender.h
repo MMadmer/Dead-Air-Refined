@@ -8,7 +8,7 @@ public:
     virtual ~IFlareRender() { ; }
     virtual void Copy(IFlareRender& _in) = 0;
 
-    virtual void CreateShader(LPCSTR sh_name, LPCSTR tex_name) = 0;
+    virtual void CreateShader(pcstr sh_name, pcstr tex_name) = 0;
     virtual void DestroyShader() = 0;
 };
 

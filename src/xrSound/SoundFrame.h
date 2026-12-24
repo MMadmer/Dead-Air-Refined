@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "SoundRender_Environment.h"
+#include "SoundRender_Effects.h"
 #include "SoundRender_Source.h"
 
 // How one sound is to be heard. The game gives it out anew every frame for as long as the sound has a voice.
@@ -19,12 +19,12 @@ struct SoundVoiceState
     bool streamed{}; // is decoded as it plays, however short it is
 
     bool flat{}; // no place in the world: the position is only a side
-    bool room{}; // is heard in the room of the listener
     bool held{}; // stands still in silence
-    Fvector position{};
-    float min_distance{}, max_distance{};
+    Fvector position{}; // where it is heard from: how loud it is there is in its ways
+    float size{};       // its radius, in metres
     float gain{}, pitch{ 1.f };
-    float occlusion{}; // the highs the walls take, in hundredths of a decibel
+    SoundTone direct;
+    std::array<SoundEffects::Send, SoundEffects::SENDS> sends;
 };
 
 // All the mixer hears of the game: what is to sound from now on. The latest one counts, and until there is another the
@@ -34,14 +34,21 @@ struct SoundFrame
     Fvector position{};
     Fvector ahead{ 0.f, 0.f, 1.f };
     Fvector up{ 0.f, 1.f, 0.f };
-    float rolloff{ 1.f };
     float volume{ 1.f }; // of the voices; the music has its own
     float music_volume{ 1.f };
     bool music_held{};
     bool effects{};
-    CSoundRender_Environment room;
+    std::array<SoundRoom, SoundRooms::HEARD> rooms;
     u64 cache_budget{};
 
+    // What left the list by itself or by the game's word, and is heard for a while yet.
+    struct Parting
+    {
+        u32 id{};
+        bool ended{}; // is over: the last of it is still to be heard
+        float lag{};  // seconds until the listener hears that it stopped
+    };
+
     xr_vector<SoundVoiceState> voices; // a voice keeps its place in the list
-    xr_vector<u32> ended; // left the list because they are over: the last of them is still to be heard
+    xr_vector<Parting> parting;
 };

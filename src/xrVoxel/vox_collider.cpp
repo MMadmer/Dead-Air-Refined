@@ -6,12 +6,11 @@
 // 16 x 16 bins under a tree of four children a node, whose boxes are the chunk's own sixteen-bit positions.
 #include "vox_core.h"
 
+#include "xrCore/Platform/Memory.h"
+
+#include <chrono>
 #include <emmintrin.h>
 #include <mutex>
-
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
 
 namespace vox
 {
@@ -25,6 +24,11 @@ constexpr i32 kBins = 16;
 constexpr u32 kFirst[4] = {0, 1, 5, 21}; // the tree's groups of four by level, the root's first
 constexpr u32 kGroups = 85;
 
+u64 milliseconds()
+{
+    return u64(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
 // The addresses of one array, given out by blocks.
 class Arena
 {
@@ -33,16 +37,17 @@ public:
     {
         m_element = element;
         m_front = (front + kBlock - 1) / kBlock * kBlock;
-        m_data = static_cast<u8*>(VirtualAlloc(nullptr, (u64(m_front) + u64(blocks) * kBlock) * element, MEM_RESERVE, PAGE_NOACCESS));
+        m_size = (u64(m_front) + u64(blocks) * kBlock) * element;
+        m_data = static_cast<u8*>(Platform::reserve_pages(m_size));
         m_free.push_back({0, blocks});
     }
     ~Arena()
     {
         if (m_data)
-            VirtualFree(m_data, 0, MEM_RELEASE);
+            Platform::release_pages(m_data, m_size);
     }
     u8* data() const { return m_data; }
-    bool commit_front(u32 count) { return !count || VirtualAlloc(m_data, u64(count) * m_element, MEM_COMMIT, PAGE_READWRITE); }
+    bool commit_front(u32 count) { return !count || Platform::commit_pages(m_data, u64(count) * m_element); }
 
     u32 take(u32 count) // the first element, ~0 when there is no room
     {
@@ -53,7 +58,7 @@ public:
             if (s.count < blocks)
                 continue;
             const u32 at = m_front + s.first * kBlock;
-            if (!VirtualAlloc(m_data + u64(at) * m_element, u64(blocks) * kBlock * m_element, MEM_COMMIT, PAGE_READWRITE))
+            if (!Platform::commit_pages(m_data + u64(at) * m_element, u64(blocks) * kBlock * m_element))
                 return ~0u;
             s.first += blocks;
             s.count -= blocks;
@@ -66,8 +71,7 @@ public:
     void give(u32 first, u32 count)
     {
         const u32 blocks = (count + kBlock - 1) / kBlock, at = (first - m_front) / kBlock;
-#pragma warning(suppress : 6250) // the addresses stay reserved
-        VirtualFree(m_data + u64(first) * m_element, u64(blocks) * kBlock * m_element, MEM_DECOMMIT);
+        Platform::decommit_pages(m_data + u64(first) * m_element, u64(blocks) * kBlock * m_element);
         auto it = std::lower_bound(m_free.begin(), m_free.end(), at, [](const Span& s, u32 v) { return s.first < v; });
         it = m_free.insert(it, {at, blocks});
         if (it + 1 != m_free.end() && it->first + it->count == (it + 1)->first)
@@ -89,6 +93,7 @@ private:
         u32 first, count;
     };
     u8* m_data = nullptr;
+    u64 m_size = 0;
     u32 m_element = 0, m_front = 0;
     std::vector<Span> m_free; // by place
 };
@@ -198,7 +203,7 @@ struct vox_collider
     {
         if (!c)
             return;
-        gone.push_back({c, GetTickCount64()});
+        gone.push_back({c, milliseconds()});
         serial.fetch_add(1, std::memory_order_release);
     }
     void release(Chunk* c)
@@ -573,7 +578,7 @@ void vox_collider_set(vox_collider* c, const vox_field* field, const vox_box* bo
 void vox_collider_tick(vox_collider* c)
 {
     const u32 now = c->now.fetch_add(1, std::memory_order_relaxed) + 1;
-    const u64 time = GetTickCount64();
+    const u64 time = milliseconds();
     std::lock_guard guard(c->lock);
     size_t kept = 0;
     for (const vox_collider::Gone& g : c->gone)

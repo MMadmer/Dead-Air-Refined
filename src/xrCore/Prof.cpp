@@ -4,8 +4,8 @@
 #include "Prof.h"
 
 #include "Cpu.h"
+#include "Platform/Thread.h"
 #include "Threading/ScopeLock.hpp"
-#include "Threading/ThreadUtil.h"
 
 #include <algorithm>
 #include <array>
@@ -60,7 +60,7 @@ struct Writer
         }
         ring->taken = true;
         ring->first = ring->head.load(std::memory_order_relaxed);
-        ring->thread = Threading::GetCurrentThreadName();
+        ring->thread = Platform::thread_name().c_str();
     }
 
     ~Writer()

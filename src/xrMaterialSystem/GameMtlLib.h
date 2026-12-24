@@ -244,7 +244,7 @@ public:
 
     [[nodiscard]] auto GetMaterialIt(pcstr name)
     {
-        auto pred = [&](const SGameMtl* mtl) { return !xr_strcmpi(mtl->m_Name.c_str(), name); };
+        auto pred = [&](const SGameMtl* mtl) { return !xr_stricmp(mtl->m_Name.c_str(), name); };
         return std::find_if(materials.begin(), materials.end(), pred);
     }
 
@@ -258,6 +258,14 @@ public:
     {
         auto pred = [&](const SGameMtl* mtl) { return mtl->ID == id; };
         return std::find_if(materials.begin(), materials.end(), pred);
+    }
+
+    // Of a material made at runtime: it is the library's from here on and has a number and no pairs.
+    SGameMtl& Append(const SGameMtl& material)
+    {
+        SGameMtl* added = materials.emplace_back(xr_new<SGameMtl>(material));
+        added->ID = material_index++;
+        return *added;
     }
 
     [[nodiscard]] u32 GetMaterialID(pcstr name)
