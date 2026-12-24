@@ -196,9 +196,7 @@ oracle, fire and wind probes, foot IK, the character controller.
 
 1. **`CControl_Manager` dispatch** - per-tick virtual dispatch over every active
    control element, with the element list rebuilt more often than it changes.
-2. **`control_manager_custom.cpp`, `control_jump.cpp`** and the
-   `monster_state_*_inline.h` templates, instantiated per species so any
-   redundancy is multiplied by the bestiary.
+2. **`control_manager_custom.cpp`, `control_jump.cpp`**.
 
 ## Stage 6 - foot IK
 

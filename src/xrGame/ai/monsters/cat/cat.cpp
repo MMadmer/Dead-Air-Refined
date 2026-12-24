@@ -1,13 +1,13 @@
 #include "StdAfx.h"
 #include "cat.h"
-#include "cat_state_manager.h"
+#include "ai/monsters/brains.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_movement_base.h"
 
-CCat::CCat() { StateMan = xr_new<CStateManagerCat>(this); }
-CCat::~CCat() { xr_delete(StateMan); }
+CCat::CCat() { Brain.reset(xr_new<CMonsterBrain>(this, Brains::cat)); }
+CCat::~CCat() = default;
 void CCat::Load(LPCSTR section)
 {
     inherited::Load(section);

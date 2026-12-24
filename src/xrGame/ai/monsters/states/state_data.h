@@ -1,8 +1,9 @@
 #pragma once
 
-//////////////////////////////////////////////////////////////////////////
-// SStateDataAction
-//////////////////////////////////////////////////////////////////////////
+#include "ai/monsters/ai_monster_defs.h"
+
+#include <variant>
+
 struct SStateDataAction
 {
     EAction action{ ACT_STAND_IDLE };
@@ -12,9 +13,6 @@ struct SStateDataAction
     u32 sound_delay{ u32(-1) };
 };
 
-//////////////////////////////////////////////////////////////////////////
-// SStateDataMoveToPoint
-//////////////////////////////////////////////////////////////////////////
 struct SStateDataMoveToPoint
 {
     Fvector point{};
@@ -30,17 +28,11 @@ struct SStateDataMoveToPoint
     SStateDataAction action{};
 };
 
-//////////////////////////////////////////////////////////////////////////
-// SStateDataMoveToPointEx
-//////////////////////////////////////////////////////////////////////////
 struct SStateDataMoveToPointEx : public SStateDataMoveToPoint
 {
-    u32 time_to_rebuild{ u32(-1) }; // u32(-1) - не перестраивать, 0-по-умолчанию, ...
+    u32 time_to_rebuild{ u32(-1) }; // ms; u32(-1): never, 0: as usual
 };
 
-//////////////////////////////////////////////////////////////////////////
-// SStateHideFromPoint
-//////////////////////////////////////////////////////////////////////////
 struct SStateHideFromPoint
 {
     Fvector point{};
@@ -58,9 +50,6 @@ struct SStateHideFromPoint
     SStateDataAction action{};
 };
 
-//////////////////////////////////////////////////////////////////////////
-// SStateDataLookToPoint
-//////////////////////////////////////////////////////////////////////////
 struct SStateDataLookToPoint
 {
     Fvector point{};
@@ -68,27 +57,11 @@ struct SStateDataLookToPoint
     SStateDataAction action{};
 };
 
-//////////////////////////////////////////////////////////////////////////
-// SStateDataMoveAroundPoint
-//////////////////////////////////////////////////////////////////////////
-struct SStateDataMoveAroundPoint
-{
-    Fvector point{};
-    u32 vertex{ u32(-1) };
-
-    float radius{ 10.f };
-
-    bool accelerated{};
-    bool braking{};
-    u8 accel_type{};
-
-    SStateDataAction action{};
-};
-
-//////////////////////////////////////////////////////////////////////////
-// SStateDataActionLook
-//////////////////////////////////////////////////////////////////////////
 struct SStateDataActionLook : public SStateDataAction
 {
     Fvector point{};
 };
+
+// What a state is told before it begins.
+using StateParams = std::variant<SStateDataAction, SStateDataActionLook, SStateDataMoveToPoint, SStateDataMoveToPointEx,
+    SStateHideFromPoint, SStateDataLookToPoint>;

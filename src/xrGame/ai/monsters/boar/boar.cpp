@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "boar.h"
-#include "boar_state_manager.h"
+#include "ai/monsters/brains.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "game_object_space.h"
@@ -9,12 +9,12 @@
 
 CAI_Boar::CAI_Boar()
 {
-    StateMan = xr_new<CStateManagerBoar>(this);
+    Brain.reset(xr_new<CMonsterBrain>(this, Brains::boar));
 
     CControlled::init_external(this);
 }
 
-CAI_Boar::~CAI_Boar() { xr_delete(StateMan); }
+CAI_Boar::~CAI_Boar() = default;
 void CAI_Boar::Load(LPCSTR section)
 {
     inherited::Load(section);

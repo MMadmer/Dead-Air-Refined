@@ -14,7 +14,7 @@
 #include "ai/monsters/ai_monster_effector.h"
 #include "ActorEffector.h"
 #include "ai/monsters/pseudodog/psy_dog_aura.h"
-#include "ai/monsters/pseudodog/psy_dog_state_manager.h"
+#include "psy_dog_brain.h"
 #include "alife_object_registry.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
@@ -165,7 +165,11 @@ void CPsyDog::Die(IGameObject* who)
     delete_all_phantoms();
 }
 
-IStateManagerBase* CPsyDog::create_state_manager() { return xr_new<CStateManagerPsyDog>(this); }
+xr_unique_ptr<CMonsterBrain> CPsyDog::make_brain()
+{
+    return xr_unique_ptr<CMonsterBrain>(xr_new<CPsyDogBrain>(this));
+}
+
 u8 CPsyDog::get_phantoms_count() { return u8(m_storage.size()); }
 //////////////////////////////////////////////////////////////////////////
 // Phantom Psy Dog

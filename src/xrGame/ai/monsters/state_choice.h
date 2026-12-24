@@ -1,0 +1,37 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// A state that chooses between the states below it by its skills (skills.h).
+#pragma once
+
+#include "state.h"
+#include "skills.h"
+
+class CStateChoice : public CState, protected Skills::Chooser
+{
+    using inherited = CState;
+
+    Skills::Choice m_choice;
+
+public:
+    using inherited::inherited;
+
+    void load(Skills::Overlay& overlay) override;
+    void initialize() override;
+    void reset() override;
+    void execute() override;
+
+protected:
+    // What stands before the name of a skill in a config; empty for the choice of the monster itself.
+    virtual std::string_view name() const = 0;
+    virtual std::span<const Skills::Row> rows() const = 0;
+
+    // The skill of this update is known, the state before it still runs.
+    virtual void chosen(u32 /*state*/) {}
+    // Another state than the one before begins its first update.
+    virtual void entered() {}
+
+    bool holds(Skills::Word word, float value) override;
+    bool can_begin(u32 state) final;
+    bool done() final;
+};

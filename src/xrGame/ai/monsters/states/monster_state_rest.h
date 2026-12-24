@@ -1,29 +1,25 @@
 #pragma once
 
-#include "ai/monsters/state.h"
-#include "EntityCondition.h"
+#include "ai/monsters/state_choice.h"
 
-template <typename _Object>
-class CStateMonsterRest : public CState<_Object>
+class CStateMonsterRest : public CStateChoice
 {
-    static constexpr u32 TIME_IDLE = 60000;
-
 protected:
-    using inherited = CState<_Object>;
-    using state_ptr = CState<_Object>*;
-
-    u32 time_last_fun;
-    u32 time_idle_selected;
+    using inherited = CStateChoice;
 
 public:
-    CStateMonsterRest(_Object* obj);
-    ~CStateMonsterRest() override;
+    using inherited::inherited;
+    static std::span<const StateNode> tree();
 
     void initialize() override;
-    void execute() override;
     void finalize() override;
     void critical_finalize() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
-};
 
-#include "monster_state_rest_inline.h"
+protected:
+    std::string_view name() const override { return "rest"; }
+    std::span<const Skills::Row> rows() const override;
+    bool holds(Skills::Word word, float value) override;
+
+private:
+    TTime m_lay_down{};
+};

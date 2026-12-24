@@ -1,21 +1,17 @@
 #pragma once
 
-#include "ai/monsters/states/monster_state_move.h"
+#include "ai/monsters/state.h"
 
-template <typename _Object>
-class CStateMonsterSmartTerrainTaskGraphWalk : public CMonsterStateMove<_Object>
+class CStateMonsterSmartTerrainTaskGraphWalk : public CState
 {
-    using inherited = CMonsterStateMove<_Object>;
+    using inherited = CState;
 
-    CALifeSmartTerrainTask* m_task;
+    CALifeSmartTerrainTask* m_task{};
 
 public:
-    CStateMonsterSmartTerrainTaskGraphWalk(_Object* obj) : inherited(obj) {}
+    using inherited::inherited;
     void initialize() override;
     void execute() override;
     bool check_start_conditions() override;
     bool check_completion() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
-
-#include "monster_state_smart_terrain_task_graph_walk_inline.h"

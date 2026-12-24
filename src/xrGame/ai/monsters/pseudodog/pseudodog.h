@@ -37,7 +37,7 @@ public:
 
     void HitEntityInJump(const CEntity* pEntity) override;
 
-    virtual IStateManagerBase* create_state_manager();
+    virtual xr_unique_ptr<CMonsterBrain> make_brain();
     pcstr get_monster_class_name() override { return "pseudodog"; }
 
 private:

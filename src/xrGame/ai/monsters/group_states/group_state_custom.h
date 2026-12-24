@@ -1,22 +1,17 @@
 #pragma once
 
-#include "ai/monsters/state.h"
+#include "ai/monsters/dog/dog_state.h"
 
-template <typename _Object>
-class CStateCustomGroup : public CState<_Object>
+class CStateCustomGroup : public CDogState
 {
 protected:
-    using inherited = CState<_Object>;
-    using state_ptr = CState<_Object>*;
+    using inherited = CDogState;
 
 public:
-    CStateCustomGroup(_Object* obj);
-    ~CStateCustomGroup() override;
+    using inherited::inherited;
+    static std::span<const StateNode> tree();
 
     void execute() override;
     void setup_substates() override;
-    bool check_completion() override { return (this->object->b_state_end); }
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    bool check_completion() override;
 };
-
-#include "group_state_custom_inline.h"

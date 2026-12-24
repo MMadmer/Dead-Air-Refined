@@ -1460,6 +1460,10 @@ target_sources(xrGame PRIVATE
     ai/monsters/anomaly_detector.h
     ai/monsters/anti_aim_ability.cpp
     ai/monsters/anti_aim_ability.h
+    ai/monsters/brain_rows.cpp
+    ai/monsters/brain_rows.h
+    ai/monsters/brains.cpp
+    ai/monsters/brains.h
     ai/monsters/control_animation_base_accel.cpp
     ai/monsters/control_animation_base.cpp
     ai/monsters/control_animation_base.h
@@ -1520,6 +1524,8 @@ target_sources(xrGame PRIVATE
     ai/monsters/monster_aura.h
     ai/monsters/monster_beliefs.cpp
     ai/monsters/monster_beliefs.h
+    ai/monsters/monster_brain.cpp
+    ai/monsters/monster_brain.h
     ai/monsters/monster_corpse_manager.cpp
     ai/monsters/monster_corpse_manager.h
     ai/monsters/monster_corpse_memory.cpp
@@ -1543,18 +1549,21 @@ target_sources(xrGame PRIVATE
     ai/monsters/monster_sound_defs.h
     ai/monsters/monster_sound_memory.cpp
     ai/monsters/monster_sound_memory.h
-    ai/monsters/monster_state_manager.h
-    ai/monsters/monster_state_manager_inline.h
     ai/monsters/monster_velocity_space.h
     ai/monsters/psy_aura.cpp
     ai/monsters/psy_aura.h
     ai/monsters/scanning_ability.h
     ai/monsters/scanning_ability_inline.h
+    ai/monsters/skills.cpp
+    ai/monsters/skills.h
     ai/monsters/state.cpp
+    ai/monsters/state_choice.cpp
+    ai/monsters/state_choice.h
     ai/monsters/state_defs.h
     ai/monsters/state.h
-    ai/monsters/state_inline.h
-    ai/monsters/state_manager.h
+    ai/monsters/state_monster.h
+    ai/monsters/state_tree.cpp
+    ai/monsters/state_tree.h
     ai/monsters/telekinesis.cpp
     ai/monsters/telekinesis.h
     ai/monsters/telekinetic_object.cpp
@@ -1573,76 +1582,55 @@ target_sources(xrGame PRIVATE
     ai/monsters/basemonster/base_monster_think.cpp
     ai/monsters/bloodsucker/bloodsucker_alien.cpp
     ai/monsters/bloodsucker/bloodsucker_alien.h
-    ai/monsters/bloodsucker/bloodsucker_attack_state.h
-    ai/monsters/bloodsucker/bloodsucker_attack_state_inline.h
     ai/monsters/bloodsucker/bloodsucker.cpp
     ai/monsters/bloodsucker/bloodsucker.h
-    ai/monsters/bloodsucker/bloodsucker_predator.h
-    ai/monsters/bloodsucker/bloodsucker_predator_inline.h
+    ai/monsters/bloodsucker/bloodsucker_brain.cpp
+    ai/monsters/bloodsucker/bloodsucker_brain.h
     ai/monsters/bloodsucker/bloodsucker_script.cpp
+    ai/monsters/bloodsucker/bloodsucker_state_capture_jump.cpp
     ai/monsters/bloodsucker/bloodsucker_state_capture_jump.h
-    ai/monsters/bloodsucker/bloodsucker_state_capture_jump_inline.h
-    ai/monsters/bloodsucker/bloodsucker_state_manager.cpp
-    ai/monsters/bloodsucker/bloodsucker_state_manager.h
-    ai/monsters/bloodsucker/bloodsucker_vampire_approach.h
-    ai/monsters/bloodsucker/bloodsucker_vampire_approach_inline.h
     ai/monsters/bloodsucker/bloodsucker_vampire_effector.cpp
     ai/monsters/bloodsucker/bloodsucker_vampire_effector.h
+    ai/monsters/bloodsucker/bloodsucker_vampire_execute.cpp
     ai/monsters/bloodsucker/bloodsucker_vampire_execute.h
-    ai/monsters/bloodsucker/bloodsucker_vampire_execute_inline.h
-    ai/monsters/bloodsucker/bloodsucker_vampire.h
-    ai/monsters/bloodsucker/bloodsucker_vampire_hide.h
-    ai/monsters/bloodsucker/bloodsucker_vampire_hide_inline.h
-    ai/monsters/bloodsucker/bloodsucker_vampire_inline.h
     ai/monsters/boar/boar.cpp
     ai/monsters/boar/boar.h
     ai/monsters/boar/boar_script.cpp
-    ai/monsters/boar/boar_state_manager.cpp
-    ai/monsters/boar/boar_state_manager.h
     ai/monsters/burer/burer.cpp
+    ai/monsters/burer/burer_brain.cpp
+    ai/monsters/burer/burer_brain.h
     ai/monsters/burer/burer_fast_gravi.cpp
     ai/monsters/burer/burer_fast_gravi.h
     ai/monsters/burer/burer.h
     ai/monsters/burer/burer_script.cpp
+    ai/monsters/burer/burer_state.h
+    ai/monsters/burer/burer_state_attack.cpp
+    ai/monsters/burer/burer_state_attack_antiaim.cpp
     ai/monsters/burer/burer_state_attack_antiaim.h
-    ai/monsters/burer/burer_state_attack_antiaim_inline.h
+    ai/monsters/burer/burer_state_attack_gravi.cpp
     ai/monsters/burer/burer_state_attack_gravi.h
-    ai/monsters/burer/burer_state_attack_gravi_inline.h
     ai/monsters/burer/burer_state_attack.h
-    ai/monsters/burer/burer_state_attack_inline.h
+    ai/monsters/burer/burer_state_attack_melee.cpp
     ai/monsters/burer/burer_state_attack_melee.h
-    ai/monsters/burer/burer_state_attack_melee_inline.h
+    ai/monsters/burer/burer_state_attack_run_around.cpp
     ai/monsters/burer/burer_state_attack_run_around.h
-    ai/monsters/burer/burer_state_attack_run_around_inline.h
+    ai/monsters/burer/burer_state_attack_shield.cpp
     ai/monsters/burer/burer_state_attack_shield.h
-    ai/monsters/burer/burer_state_attack_shield_inline.h
+    ai/monsters/burer/burer_state_attack_tele.cpp
     ai/monsters/burer/burer_state_attack_tele.h
-    ai/monsters/burer/burer_state_attack_tele_inline.h
-    ai/monsters/burer/burer_state_manager.cpp
-    ai/monsters/burer/burer_state_manager.h
     ai/monsters/cat/cat.cpp
     ai/monsters/cat/cat.h
     ai/monsters/cat/cat_script.cpp
-    ai/monsters/cat/cat_state_manager.cpp
-    ai/monsters/cat/cat_state_manager.h
+    ai/monsters/chimera/chimera_attack_state.cpp
     ai/monsters/chimera/chimera_attack_state.h
-    ai/monsters/chimera/chimera_attack_state_inline.h
     ai/monsters/chimera/chimera.cpp
     ai/monsters/chimera/chimera.h
     ai/monsters/chimera/chimera_script.cpp
-    ai/monsters/chimera/chimera_state_manager.cpp
-    ai/monsters/chimera/chimera_state_manager.h
-    ai/monsters/chimera/chimera_state_threaten.h
-    ai/monsters/chimera/chimera_state_threaten_inline.h
-    ai/monsters/chimera/chimera_state_threaten_roar.h
-    ai/monsters/chimera/chimera_state_threaten_roar_inline.h
-    ai/monsters/chimera/chimera_state_threaten_steal.h
-    ai/monsters/chimera/chimera_state_threaten_steal_inline.h
-    ai/monsters/chimera/chimera_state_threaten_walk.h
-    ai/monsters/chimera/chimera_state_threaten_walk_inline.h
     ai/monsters/controller/controller_animation.cpp
     ai/monsters/controller/controller_animation.h
     ai/monsters/controller/controller.cpp
+    ai/monsters/controller/controller_brain.cpp
+    ai/monsters/controller/controller_brain.h
     ai/monsters/controller/controller_direction.cpp
     ai/monsters/controller/controller_direction.h
     ai/monsters/controller/controller.h
@@ -1650,96 +1638,75 @@ target_sources(xrGame PRIVATE
     ai/monsters/controller/controller_psy_hit_effector.h
     ai/monsters/controller/controller_psy_hit.h
     ai/monsters/controller/controller_script.cpp
-    ai/monsters/controller/controller_state_attack_camp.h
-    ai/monsters/controller/controller_state_attack_camp_inline.h
-    ai/monsters/controller/controller_state_attack_fire.h
-    ai/monsters/controller/controller_state_attack_fire_inline.h
+    ai/monsters/controller/controller_state_attack.cpp
     ai/monsters/controller/controller_state_attack.h
-    ai/monsters/controller/controller_state_attack_hide.h
-    ai/monsters/controller/controller_state_attack_hide_inline.h
-    ai/monsters/controller/controller_state_attack_hide_lite.h
-    ai/monsters/controller/controller_state_attack_hide_lite_inline.h
-    ai/monsters/controller/controller_state_attack_inline.h
-    ai/monsters/controller/controller_state_attack_moveout.h
-    ai/monsters/controller/controller_state_attack_moveout_inline.h
-    ai/monsters/controller/controller_state_manager.cpp
-    ai/monsters/controller/controller_state_manager.h
-    ai/monsters/controller/controller_tube.h
-    ai/monsters/controller/controller_tube_inline.h
     ai/monsters/dog/dog.cpp
     ai/monsters/dog/dog.h
+    ai/monsters/dog/dog_brain.cpp
+    ai/monsters/dog/dog_brain.h
     ai/monsters/dog/dog_script.cpp
-    ai/monsters/dog/dog_state_manager.cpp
-    ai/monsters/dog/dog_state_manager.h
+    ai/monsters/dog/dog_state.h
     ai/monsters/flesh/flesh.cpp
     ai/monsters/flesh/flesh.h
     ai/monsters/flesh/flesh_script.cpp
-    ai/monsters/flesh/flesh_state_manager.cpp
-    ai/monsters/flesh/flesh_state_manager.h
     ai/monsters/fracture/fracture.cpp
     ai/monsters/fracture/fracture.h
     ai/monsters/fracture/fracture_script.cpp
-    ai/monsters/fracture/fracture_state_manager.cpp
-    ai/monsters/fracture/fracture_state_manager.h
+    ai/monsters/group_states/group_state_attack.cpp
     ai/monsters/group_states/group_state_attack.h
-    ai/monsters/group_states/group_state_attack_inline.h
+    ai/monsters/group_states/group_state_attack_run.cpp
     ai/monsters/group_states/group_state_attack_run.h
-    ai/monsters/group_states/group_state_attack_run_inline.h
+    ai/monsters/group_states/group_state_custom.cpp
     ai/monsters/group_states/group_state_custom.h
-    ai/monsters/group_states/group_state_custom_inline.h
+    ai/monsters/group_states/group_state_eat.cpp
+    ai/monsters/group_states/group_state_eat_drag.cpp
     ai/monsters/group_states/group_state_eat_drag.h
-    ai/monsters/group_states/group_state_eat_drag_inline.h
+    ai/monsters/group_states/group_state_eat_eat.cpp
     ai/monsters/group_states/group_state_eat_eat.h
-    ai/monsters/group_states/group_state_eat_eat_inline.h
     ai/monsters/group_states/group_state_eat.h
-    ai/monsters/group_states/group_state_eat_inline.h
+    ai/monsters/group_states/group_state_hear_danger_sound.cpp
     ai/monsters/group_states/group_state_hear_danger_sound.h
-    ai/monsters/group_states/group_state_hear_danger_sound_inline.h
+    ai/monsters/group_states/group_state_home_point_attack.cpp
     ai/monsters/group_states/group_state_home_point_attack.h
-    ai/monsters/group_states/group_state_home_point_attack_inline.h
+    ai/monsters/group_states/group_state_panic.cpp
     ai/monsters/group_states/group_state_panic.h
-    ai/monsters/group_states/group_state_panic_inline.h
+    ai/monsters/group_states/group_state_panic_run.cpp
     ai/monsters/group_states/group_state_panic_run.h
-    ai/monsters/group_states/group_state_panic_run_inline.h
+    ai/monsters/group_states/group_state_rest.cpp
     ai/monsters/group_states/group_state_rest.h
+    ai/monsters/group_states/group_state_rest_idle.cpp
     ai/monsters/group_states/group_state_rest_idle.h
-    ai/monsters/group_states/group_state_rest_idle_inline.h
-    ai/monsters/group_states/group_state_rest_inline.h
+    ai/monsters/group_states/group_state_squad_move_to_radius.cpp
     ai/monsters/group_states/group_state_squad_move_to_radius.h
-    ai/monsters/group_states/group_state_squad_move_to_radius_inline.h
     ai/monsters/poltergeist/poltergeist_ability.cpp
     ai/monsters/poltergeist/poltergeist.cpp
+    ai/monsters/poltergeist/poltergeist_brain.cpp
+    ai/monsters/poltergeist/poltergeist_brain.h
     ai/monsters/poltergeist/poltergeist_flame_thrower.cpp
     ai/monsters/poltergeist/poltergeist.h
     ai/monsters/poltergeist/poltergeist_movement.cpp
     ai/monsters/poltergeist/poltergeist_movement.h
     ai/monsters/poltergeist/poltergeist_script.cpp
+    ai/monsters/poltergeist/poltergeist_state_attack_hidden.cpp
     ai/monsters/poltergeist/poltergeist_state_attack_hidden.h
-    ai/monsters/poltergeist/poltergeist_state_attack_hidden_inline.h
-    ai/monsters/poltergeist/poltergeist_state_manager.cpp
-    ai/monsters/poltergeist/poltergeist_state_manager.h
     ai/monsters/poltergeist/poltergeist_state_rest.h
     ai/monsters/poltergeist/poltergeist_telekinesis.cpp
     ai/monsters/pseudodog/pseudodog.cpp
     ai/monsters/pseudodog/pseudodog.h
     ai/monsters/pseudodog/pseudodog_script.cpp
-    ai/monsters/pseudodog/pseudodog_state_manager.cpp
-    ai/monsters/pseudodog/pseudodog_state_manager.h
     ai/monsters/pseudodog/psy_dog_aura.cpp
     ai/monsters/pseudodog/psy_dog_aura.h
     ai/monsters/pseudodog/psy_dog.cpp
     ai/monsters/pseudodog/psy_dog.h
-    ai/monsters/pseudodog/psy_dog_state_manager.cpp
-    ai/monsters/pseudodog/psy_dog_state_manager.h
+    ai/monsters/pseudodog/psy_dog_brain.cpp
+    ai/monsters/pseudodog/psy_dog_brain.h
+    ai/monsters/pseudodog/psy_dog_state_psy_attack.cpp
     ai/monsters/pseudodog/psy_dog_state_psy_attack.h
+    ai/monsters/pseudodog/psy_dog_state_psy_attack_hide.cpp
     ai/monsters/pseudodog/psy_dog_state_psy_attack_hide.h
-    ai/monsters/pseudodog/psy_dog_state_psy_attack_hide_inline.h
-    ai/monsters/pseudodog/psy_dog_state_psy_attack_inline.h
     ai/monsters/pseudogigant/pseudo_gigant.cpp
     ai/monsters/pseudogigant/pseudo_gigant.h
     ai/monsters/pseudogigant/pseudogigant_script.cpp
-    ai/monsters/pseudogigant/pseudogigant_state_manager.cpp
-    ai/monsters/pseudogigant/pseudogigant_state_manager.h
     ai/monsters/pseudogigant/pseudo_gigant_step_effector.cpp
     ai/monsters/pseudogigant/pseudo_gigant_step_effector.h
     ai/monsters/rats/ai_rat_animations.cpp
@@ -1757,118 +1724,111 @@ target_sources(xrGame PRIVATE
     ai/monsters/rats/rat_state_switch.cpp
     ai/monsters/snork/snork.cpp
     ai/monsters/snork/snork.h
+    ai/monsters/snork/snork_brain.cpp
+    ai/monsters/snork/snork_brain.h
     ai/monsters/snork/snork_jump.h
     ai/monsters/snork/snork_script.cpp
-    ai/monsters/snork/snork_state_manager.cpp
-    ai/monsters/snork/snork_state_manager.h
+    ai/monsters/states/monster_state_attack.cpp
+    ai/monsters/states/monster_state_attack_camp.cpp
     ai/monsters/states/monster_state_attack_camp.h
-    ai/monsters/states/monster_state_attack_camp_inline.h
+    ai/monsters/states/monster_state_attack_camp_stealout.cpp
     ai/monsters/states/monster_state_attack_camp_stealout.h
-    ai/monsters/states/monster_state_attack_camp_stealout_inline.h
     ai/monsters/states/monster_state_attack.h
-    ai/monsters/states/monster_state_attack_inline.h
+    ai/monsters/states/monster_state_attack_melee.cpp
     ai/monsters/states/monster_state_attack_melee.h
-    ai/monsters/states/monster_state_attack_melee_inline.h
+    ai/monsters/states/monster_state_attack_on_run.cpp
     ai/monsters/states/monster_state_attack_on_run.h
-    ai/monsters/states/monster_state_attack_on_run_inline.h
+    ai/monsters/states/monster_state_attack_run.cpp
+    ai/monsters/states/monster_state_attack_run_attack.cpp
     ai/monsters/states/monster_state_attack_run_attack.h
-    ai/monsters/states/monster_state_attack_run_attack_inline.h
     ai/monsters/states/monster_state_attack_run.h
-    ai/monsters/states/monster_state_attack_run_inline.h
+    ai/monsters/states/monster_state_controlled.cpp
+    ai/monsters/states/monster_state_controlled_attack.cpp
     ai/monsters/states/monster_state_controlled_attack.h
-    ai/monsters/states/monster_state_controlled_attack_inline.h
+    ai/monsters/states/monster_state_controlled_follow.cpp
     ai/monsters/states/monster_state_controlled_follow.h
-    ai/monsters/states/monster_state_controlled_follow_inline.h
     ai/monsters/states/monster_state_controlled.h
-    ai/monsters/states/monster_state_controlled_inline.h
+    ai/monsters/states/monster_state_eat.cpp
+    ai/monsters/states/monster_state_eat_drag.cpp
     ai/monsters/states/monster_state_eat_drag.h
-    ai/monsters/states/monster_state_eat_drag_inline.h
+    ai/monsters/states/monster_state_eat_eat.cpp
     ai/monsters/states/monster_state_eat_eat.h
-    ai/monsters/states/monster_state_eat_eat_inline.h
     ai/monsters/states/monster_state_eat.h
-    ai/monsters/states/monster_state_eat_inline.h
+    ai/monsters/states/monster_state_find_enemy.cpp
+    ai/monsters/states/monster_state_find_enemy_angry.cpp
     ai/monsters/states/monster_state_find_enemy_angry.h
-    ai/monsters/states/monster_state_find_enemy_angry_inline.h
     ai/monsters/states/monster_state_find_enemy.h
-    ai/monsters/states/monster_state_find_enemy_inline.h
+    ai/monsters/states/monster_state_find_enemy_look.cpp
     ai/monsters/states/monster_state_find_enemy_look.h
-    ai/monsters/states/monster_state_find_enemy_look_inline.h
+    ai/monsters/states/monster_state_find_enemy_run.cpp
     ai/monsters/states/monster_state_find_enemy_run.h
-    ai/monsters/states/monster_state_find_enemy_run_inline.h
+    ai/monsters/states/monster_state_find_enemy_walk.cpp
     ai/monsters/states/monster_state_find_enemy_walk.h
-    ai/monsters/states/monster_state_find_enemy_walk_inline.h
+    ai/monsters/states/monster_state_hear_danger_sound.cpp
     ai/monsters/states/monster_state_hear_danger_sound.h
-    ai/monsters/states/monster_state_hear_danger_sound_inline.h
+    ai/monsters/states/monster_state_hear_int_sound.cpp
     ai/monsters/states/monster_state_hear_int_sound.h
-    ai/monsters/states/monster_state_hear_int_sound_inline.h
+    ai/monsters/states/monster_state_hitted.cpp
     ai/monsters/states/monster_state_hitted.h
+    ai/monsters/states/monster_state_hitted_hide.cpp
     ai/monsters/states/monster_state_hitted_hide.h
-    ai/monsters/states/monster_state_hitted_hide_inline.h
-    ai/monsters/states/monster_state_hitted_inline.h
+    ai/monsters/states/monster_state_hitted_moveout.cpp
     ai/monsters/states/monster_state_hitted_moveout.h
-    ai/monsters/states/monster_state_hitted_moveout_inline.h
+    ai/monsters/states/monster_state_home_point_attack.cpp
     ai/monsters/states/monster_state_home_point_attack.h
-    ai/monsters/states/monster_state_home_point_attack_inline.h
+    ai/monsters/states/monster_state_home_point_danger.cpp
     ai/monsters/states/monster_state_home_point_danger.h
-    ai/monsters/states/monster_state_home_point_danger_inline.h
+    ai/monsters/states/monster_state_home_point_rest.cpp
     ai/monsters/states/monster_state_home_point_rest.h
-    ai/monsters/states/monster_state_home_point_rest_inline.h
-    ai/monsters/states/monster_state_move.h
+    ai/monsters/states/monster_state_panic.cpp
     ai/monsters/states/monster_state_panic.h
-    ai/monsters/states/monster_state_panic_inline.h
+    ai/monsters/states/monster_state_panic_run.cpp
     ai/monsters/states/monster_state_panic_run.h
-    ai/monsters/states/monster_state_panic_run_inline.h
+    ai/monsters/states/monster_state_rest.cpp
+    ai/monsters/states/monster_state_rest_fun.cpp
     ai/monsters/states/monster_state_rest_fun.h
-    ai/monsters/states/monster_state_rest_fun_inline.h
     ai/monsters/states/monster_state_rest.h
+    ai/monsters/states/monster_state_rest_idle.cpp
     ai/monsters/states/monster_state_rest_idle.h
-    ai/monsters/states/monster_state_rest_idle_inline.h
-    ai/monsters/states/monster_state_rest_inline.h
+    ai/monsters/states/monster_state_rest_sleep.cpp
     ai/monsters/states/monster_state_rest_sleep.h
-    ai/monsters/states/monster_state_rest_sleep_inline.h
+    ai/monsters/states/monster_state_rest_walk_graph.cpp
     ai/monsters/states/monster_state_rest_walk_graph.h
-    ai/monsters/states/monster_state_rest_walk_graph_inline.h
+    ai/monsters/states/monster_state_smart_terrain_task.cpp
+    ai/monsters/states/monster_state_smart_terrain_task_graph_walk.cpp
     ai/monsters/states/monster_state_smart_terrain_task_graph_walk.h
-    ai/monsters/states/monster_state_smart_terrain_task_graph_walk_inline.h
     ai/monsters/states/monster_state_smart_terrain_task.h
-    ai/monsters/states/monster_state_smart_terrain_task_inline.h
+    ai/monsters/states/monster_state_squad_rest.cpp
+    ai/monsters/states/monster_state_squad_rest_follow.cpp
     ai/monsters/states/monster_state_squad_rest_follow.h
-    ai/monsters/states/monster_state_squad_rest_follow_inline.h
     ai/monsters/states/monster_state_squad_rest.h
-    ai/monsters/states/monster_state_squad_rest_inline.h
+    ai/monsters/states/monster_state_steal.cpp
     ai/monsters/states/monster_state_steal.h
-    ai/monsters/states/monster_state_steal_inline.h
+    ai/monsters/states/state_custom_action.cpp
     ai/monsters/states/state_custom_action.h
-    ai/monsters/states/state_custom_action_inline.h
+    ai/monsters/states/state_custom_action_look.cpp
     ai/monsters/states/state_custom_action_look.h
-    ai/monsters/states/state_custom_action_look_inline.h
     ai/monsters/states/state_data.h
+    ai/monsters/states/state_hide_from_point.cpp
     ai/monsters/states/state_hide_from_point.h
-    ai/monsters/states/state_hide_from_point_inline.h
+    ai/monsters/states/state_look_point.cpp
     ai/monsters/states/state_look_point.h
-    ai/monsters/states/state_look_point_inline.h
+    ai/monsters/states/state_look_unprotected_area.cpp
     ai/monsters/states/state_look_unprotected_area.h
-    ai/monsters/states/state_look_unprotected_area_inline.h
+    ai/monsters/states/state_move_to_point.cpp
     ai/monsters/states/state_move_to_point.h
-    ai/monsters/states/state_move_to_point_inline.h
+    ai/monsters/states/state_move_to_restrictor.cpp
     ai/monsters/states/state_move_to_restrictor.h
-    ai/monsters/states/state_move_to_restrictor_inline.h
-    ai/monsters/states/state_test_look_actor.h
-    ai/monsters/states/state_test_look_actor_inline.h
-    ai/monsters/states/state_test_state.h
-    ai/monsters/states/state_test_state_inline.h
     ai/monsters/tushkano/tushkano.cpp
     ai/monsters/tushkano/tushkano.h
     ai/monsters/tushkano/tushkano_script.cpp
-    ai/monsters/tushkano/tushkano_state_manager.cpp
-    ai/monsters/tushkano/tushkano_state_manager.h
     ai/monsters/zombie/zombie.cpp
     ai/monsters/zombie/zombie.h
+    ai/monsters/zombie/zombie_brain.cpp
+    ai/monsters/zombie/zombie_brain.h
     ai/monsters/zombie/zombie_script.cpp
+    ai/monsters/zombie/zombie_state_attack_run.cpp
     ai/monsters/zombie/zombie_state_attack_run.h
-    ai/monsters/zombie/zombie_state_attack_run_inline.h
-    ai/monsters/zombie/zombie_state_manager.cpp
-    ai/monsters/zombie/zombie_state_manager.h
     ai/perception/beliefs.cpp
     ai/perception/beliefs.h
     ai/perception/body_points.cpp

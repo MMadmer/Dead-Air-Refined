@@ -5,23 +5,20 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 
-template <typename _Object>
-class CStateMonsterLookToUnprotectedArea : public CState<_Object>
+class CStateMonsterLookToUnprotectedArea : public CState
 {
-    using inherited = CState<_Object>;
+    using inherited = CState;
 
     SStateDataAction data;
 
-    Fvector target_point;
+    Fvector target_point{};
 
 public:
-    CStateMonsterLookToUnprotectedArea(_Object* obj);
-    ~CStateMonsterLookToUnprotectedArea() override;
+    using inherited::inherited;
+
+    void configure(const StateParams& params) override { data = std::get<SStateDataAction>(params); }
 
     void initialize() override;
     void execute() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
     bool check_completion() override;
 };
-
-#include "state_look_unprotected_area_inline.h"

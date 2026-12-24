@@ -3,15 +3,12 @@
 #include "ai/monsters/state.h"
 #include "ai/monsters/states/monster_state_attack.h"
 
-template <typename _Object>
-class CStateBurerAttackMelee : public CStateMonsterAttack<_Object>
+class CStateBurerAttackMelee : public CStateMonsterAttack
 {
-    using inherited = CStateMonsterAttack<_Object>;
+    using inherited = CStateMonsterAttack;
 
 public:
-    CStateBurerAttackMelee(_Object* obj);
+    using inherited::inherited;
     bool check_start_conditions() override;
     bool check_completion() override;
 };
-
-#include "burer_state_attack_melee_inline.h"

@@ -4,7 +4,7 @@
 #include "Actor.h"
 #include "ActorEffector.h"
 #include "Level.h"
-#include "pseudogigant_state_manager.h"
+#include "ai/monsters/brains.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_movement_base.h"
@@ -21,14 +21,14 @@ CPseudoGigant::CPseudoGigant()
 {
     CControlled::init_external(this);
 
-    StateMan = xr_new<CStateManagerGigant>(this);
+    Brain.reset(xr_new<CMonsterBrain>(this, Brains::pseudogigant));
 
     com_man().add_ability(ControlCom::eControlRunAttack);
     com_man().add_ability(ControlCom::eControlThreaten);
     com_man().add_ability(ControlCom::eControlRotationJump);
 }
 
-CPseudoGigant::~CPseudoGigant() { xr_delete(StateMan); }
+CPseudoGigant::~CPseudoGigant() = default;
 void CPseudoGigant::Load(LPCSTR section)
 {
     inherited::Load(section);

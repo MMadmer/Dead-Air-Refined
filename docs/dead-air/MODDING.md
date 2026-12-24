@@ -4768,7 +4768,8 @@ on the loading screen, anywhere.
 
 ## NPC AI: what scripts and configs see now
 
-Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before. Every public name and call
+Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before, by rows that a config may
+change ("The brain of a mutant" below). Every public name and call
 form stays, but several existing calls now answer from the NPC's own knowledge instead of the truth. A script that
 relied on the old answers keeps running and gets honest ones.
 
@@ -4858,6 +4859,74 @@ without a profile gets `ai_profile_default`, scaled by rank band, and one log li
 
 **Testing.** `ai_feature <name> 0/1` switches one part of the AI at run time (`all` for everything; stock behaviour
 when off), `ai_stats` prints the counters, `ai_log_period <ms>` prints them periodically. None of them is saved.
+
+## The brain of a mutant
+
+What a mutant does is chosen by rows of data: its **skills**. At every update the rows are asked from the highest
+priority down, and the first one whose conditions hold is what the mutant does. The engine has the rows of every
+species built in; a config changes, adds or takes out single rows by name, for a species or for one monster section.
+
+```ini
+[brain_boar]                              ; every boar; [brain_<species>]
+panic   = 800, Panic, enemy, health_below:0.3      ; a boar fears nobody until it is hurt
+eat     = off                             ; and never stops to eat
+
+[boar_strong]:boar_weak
+brain   = brain_of_my_boar                ; this section alone, over the rows of its species
+
+[brain_of_my_boar]
+attack.flee = off                         ; a row of a choice below: "<choice>.<row>"
+```
+
+A row is `<name> = <priority>, <state>[, <condition>]...[, until_done[, <condition to begin>]...]`:
+
+- the **priority** is a whole number, the greater one is asked first; of two equal ones the row that came first;
+- the **state** is what the mutant does, by the names below; `none` lets whatever plays go on. A species that lacks one
+  of the common states gets it with the row that names it;
+- a **condition** is a word, with `!` before it when it must not hold and with `:` before its value if it takes one.
+  All conditions of a row must hold;
+- **`until_done`** makes the row last: it begins once its state is able to begin (there is a corpse to go to, a place
+  to steal to) and goes on until the state is complete. The conditions after it are asked at the beginning only, and
+  `rested:<ms>` among them is a pause since the row was last done. The conditions before it are asked all the time.
+
+A row that cannot be read, a state that is not to be chosen from there and a choice the species does not make are named in the
+log (`! [section] row = ...`) and left out; the rest of the rows works.
+
+| Condition | Holds when |
+|---|---|
+| `enemy`, `enemy_is_actor` | it knows an enemy; the enemy is the player |
+| `enemy_unseen:<ms>`, `enemy_nearer:<m>` | the enemy was last seen longer ago; is nearer |
+| `engaged` | the enemy is worth a fight to the species: a dog minds its home and its pack, a poltergeist what it has detected; for the others the same as `enemy` |
+| `afraid` | the enemy is too strong for it |
+| `hit`, `hit_within:<ms>` | it remembers a hit; one that recent |
+| `hears_dangerous`, `hears_interesting` | a sound of that kind |
+| `corpse` | it knows a corpse to eat |
+| `despondent`, `health_below:<0..1>` | its morale is gone; its health is under that share |
+| `at_home` | it stands within its home |
+| `controlled` | a controller leads it |
+| `attacks_on_move`, `runs_attack` | it is able to bite as it runs; to leap with its blow |
+| `rest_ordered`, `follow_ordered` | the leader of its squad says so |
+| `busy` | an animation of a scene or of its own plays (a bloodsucker, a dog, a zombie) |
+| `drags`, `hides`, `scans`, `strolls` | a bloodsucker leaps to drag its prey away; a psy dog is out of its copies; a burer looks round; a resting mutant has lain long enough (in the choice `rest` alone) |
+| `chance:<0..1>` | so often, drawn at every update |
+| `opening`, `after:<state>` | nothing of this choice has run yet; that state ran last |
+
+The states a mutant may choose between, by the choice. The first one is of the mutant itself and has no name:
+
+| Choice | States | Rows of the engine, the most important first |
+|---|---|---|
+| (the mutant) | `Rest`, `Panic`, `Attack`, `Eat`, `HearInterestingSound`, `HearDangerousSound`, `Hitted` for all; `Controlled` where a controller may lead it; `Custom`, `Vampire_Execute` (bloodsucker), `BurerScanning` (burer), `Attack_Psy` (psy dog), `Attack_AttackHidden` (poltergeist) | `drag`, `busy`, `controlled`, `vampire`, `hide`, `panic`, `attack`, `hit`, `interest`, `alarm`, `scan`, `eat`, `rest`, as far as the species has them |
+| `attack` | `Attack_MoveToHomePoint`, `Attack_Steal`, `AttackCamp`, `Attack_FindEnemy`, `Attack_RunAway`, `Attack_RunAttack`, `Attack_OnTheRun`, `Attack_Melee`, `Attack_Run` | `home`, `steal`, `camp`, `search`, `flee`, `lunge`, `on_the_run`, `melee`, `run` |
+| `rest` | `SmartTerrainTask`, `CustomMoveToRestrictor`, `Rest_MoveToHomePoint`, `Squad_Rest`, `Squad_RestFollow`, `Rest_WalkGraphPoint`, `Rest_Idle`, `Rest_Fun`, `Rest_Sleep` | `task`, `restrictor`, `home`, `squad_rest`, `squad_follow`, `stroll`, `idle` |
+
+The species are `bloodsucker`, `boar`, `burer`, `cat`, `chimera`, `controller`, `dog`, `flesh`, `fracture`,
+`poltergeist`, `pseudodog`, `pseudogigant`, `psy_dog`, `snork`, `tushkano` and `zombie`; a species is the class of a
+section, not its name. The rows of the engine with their priorities are `src/xrGame/ai/monsters/brain_rows.cpp`. The
+attack of a dog, a burer, a controller, a chimera and a poltergeist is one state with rules of its own: they make no
+choice `attack`. A dog rests by rules of its own too.
+
+What scripts do to a mutant stands above its brain: a scripted action, a captured body and a global action (rest, eat,
+attack, panic) work as they did, and the skills are asked again when the script lets go.
 
 ## Night vision
 

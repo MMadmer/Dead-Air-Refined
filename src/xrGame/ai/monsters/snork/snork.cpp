@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "ai/monsters/snork/snork.h"
-#include "ai/monsters/snork/snork_state_manager.h"
+#include "snork_brain.h"
 #include "detail_path_manager_space.h"
 #include "detail_path_manager.h"
 #include "Level.h"
@@ -19,12 +19,12 @@
 
 CSnork::CSnork()
 {
-    StateMan = xr_new<CStateManagerSnork>(this);
+    Brain.reset(xr_new<CSnorkBrain>(this));
     com_man().add_ability(ControlCom::eControlJump);
     com_man().add_ability(ControlCom::eControlThreaten);
 }
 
-CSnork::~CSnork() { xr_delete(StateMan); }
+CSnork::~CSnork() = default;
 void CSnork::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -118,9 +118,6 @@ void CSnork::reinit()
 
     start_threaten = false;
     com_man().set_threaten_data("stand_threaten_0", 0.63f);
-
-    // TODO: remove this
-    m_target_node = 0;
 }
 
 void CSnork::UpdateCL()
@@ -304,21 +301,5 @@ void CSnork::on_activate_control(ControlCom::EControlType type)
     if (type == ControlCom::eControlThreaten)
     {
         sound().play(MonsterSound::eMonsterSoundThreaten);
-        // m_sound_start_threaten.play_at_pos(this, get_head_position(this));
     }
 }
-//////////////////////////////////////////////////////////////////////////
-
-#ifdef _DEBUG
-void CSnork::debug_on_key(int key)
-{
-    CActor* actor = smart_cast<CActor*>(Level().CurrentEntity());
-    if (!actor)
-        return;
-
-    switch (key)
-    {
-    case SDL_SCANCODE_1: m_target_node = actor->ai_location().level_vertex_id();
-    }
-}
-#endif

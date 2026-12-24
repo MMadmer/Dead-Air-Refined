@@ -5,7 +5,7 @@
 #include "EntityCondition.h"
 #include "ai_debug.h"
 #include "ai/monsters/state_defs.h"
-#include "ai/monsters/state_manager.h"
+#include "ai/monsters/monster_brain.h"
 #include "PHMovementControl.h"
 #include "CharacterPhysicsSupport.h"
 #include "Actor.h"
@@ -21,7 +21,6 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "movement_manager_space.h"
 #include "ai/monsters/control_animation_base.h"
-#include "ai/monsters/monster_state_manager.h"
 #include "sound_player.h"
 #include "game_path_manager.h"
 #include "level_path_manager.h"
@@ -193,7 +192,7 @@ void CBaseMonster::debug_fsm()
         return;
     }
 
-    EMonsterState state = StateMan->get_state_type();
+    EMonsterState state = Brain->get_state_type();
 
     string128 st;
 
@@ -254,7 +253,6 @@ void CBaseMonster::debug_fsm()
 
     case eStateHearInterestingSound_MoveToDest: xr_sprintf(st, "Interesting Snd :: MoveToDest"); break;
     case eStateHearInterestingSound_LookAround: xr_sprintf(st, "Interesting Snd :: LookAround"); break;
-
 
     case eStateControlled_Follow_Wait: xr_sprintf(st, "Controlled :: Follow : Wait"); break;
     case eStateControlled_Follow_WalkToObject: xr_sprintf(st, "Controlled :: Follow : WalkToObject"); break;
@@ -653,7 +651,7 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
     TextTree& brain_s = root_s.find_or_add("Brain");
 
     TextTree& fsm_s = brain_s.find_or_add("Fsm");
-    StateMan->add_debug_info(fsm_s);
+    Brain->add_debug_info(fsm_s);
 
     TextTree& script_control_s = brain_s.add_line("Script_Control_Name");
     if (!m_bScriptControl)

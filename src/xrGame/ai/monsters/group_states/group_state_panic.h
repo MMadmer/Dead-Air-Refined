@@ -1,22 +1,16 @@
 #pragma once
 
-#include "ai/monsters/state.h"
+#include "ai/monsters/dog/dog_state.h"
 
-template <typename _Object>
-class CStateGroupPanic : public CState<_Object>
+class CStateGroupPanic : public CDogState
 {
-    using inherited = CState<_Object>;
-    using state_ptr = CState<_Object>*;
+    using inherited = CDogState;
 
 public:
-    CStateGroupPanic(_Object* obj);
-    ~CStateGroupPanic() override;
+    using inherited::inherited;
+    static std::span<const StateNode> tree();
 
-    void initialize() override;
     void reselect_state() override;
     void check_force_state() override;
     void setup_substates() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
-
-#include "group_state_panic_inline.h"

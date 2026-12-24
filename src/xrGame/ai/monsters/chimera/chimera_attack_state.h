@@ -1,11 +1,17 @@
-#ifndef CHIMERA_ATTACK_STATE_H_INCLUDED
-#define CHIMERA_ATTACK_STATE_H_INCLUDED
+#pragma once
 
-template <typename Object>
-class ChimeraAttackState : public CState<Object>
+#include "ai/monsters/state.h"
+
+class CChimera;
+
+class ChimeraAttackState : public CState
 {
+    using inherited = CState;
+
+    CChimera* const object;
+
 public:
-    ChimeraAttackState(Object* obj);
+    explicit ChimeraAttackState(CBaseMonster* monster);
     void initialize() override;
     void execute() override;
     void finalize() override;
@@ -32,9 +38,7 @@ private:
     float get_attack_radius() const;
     float calculate_min_run_distance() const;
 
-    using inherited = CState<Object>;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
-    CControl_Com* m_capturer;
+    CControl_Com* m_capturer{};
 
     enum enum_run_side
     {
@@ -42,8 +46,8 @@ private:
         run_side_left,
         run_side_right,
     };
-    enum_run_side m_run_side;
-    TTime m_run_side_select_tick;
+    enum_run_side m_run_side{};
+    TTime m_run_side_select_tick{};
 
     enum enum_state
     {
@@ -51,30 +55,25 @@ private:
         state_rotate,
         state_prepare_jump
     };
-    enum_state m_state;
-    TTime m_state_end_tick;
+    enum_state m_state{};
+    TTime m_state_end_tick{};
 
-    u32 m_num_attack_jumps;
-    u32 m_num_prepare_jumps;
+    u32 m_num_attack_jumps{};
+    u32 m_num_prepare_jumps{};
 
-    TTime m_last_jump_time;
-    TTime m_stealth_end_tick;
+    TTime m_last_jump_time{};
+    TTime m_stealth_end_tick{};
 
-    Fvector m_target;
-    u32 m_target_vertex;
-    Fvector m_jump_target;
+    Fvector m_target{};
+    u32 m_target_vertex{};
+    Fvector m_jump_target{};
 
-    bool m_allow_jump;
+    bool m_allow_jump{};
 
-    Fvector m_predicted_target;
-    Fvector m_prepare_target;
-    u32 m_prepare_vertex;
-    bool m_attack_jump;
+    Fvector m_predicted_target{};
+    Fvector m_prepare_target{};
+    u32 m_prepare_vertex{};
+    bool m_attack_jump{};
 
-    float m_min_run_distance;
-
-}; // ChimeraAttackState
-
-#include "chimera_attack_state_inline.h"
-
-#endif // #ifdef CHIMERA_ATTACK_STATE_H_INCLUDED
+    float m_min_run_distance{};
+};

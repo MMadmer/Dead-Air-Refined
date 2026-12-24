@@ -1,29 +1,28 @@
 #pragma once
 
 #include "ai/monsters/state.h"
+#include "xrEngine/ObjectRef.h"
 
-template <typename _Object>
-class CStateMonsterEat : public CState<_Object>
+class CStateMonsterEat : public CState
 {
+protected:
+    using inherited = CState;
+
     static constexpr u32 TIME_NOT_HUNGRY = 20000;
 
 protected:
-    using inherited = CState<_Object>;
-    using state_ptr = CState<_Object>*;
+    ObjectRef<const CEntityAlive> corpse;
 
-    const CEntityAlive* corpse;
-
-    u32 m_time_last_eat;
+    u32 m_time_last_eat{};
 
 public:
-    CStateMonsterEat(_Object* obj);
-    ~CStateMonsterEat() override;
+    using inherited::inherited;
+    static std::span<const StateNode> tree();
 
     void reinit() override;
     void initialize() override;
     void finalize() override;
     void critical_finalize() override;
-    void remove_links(IGameObject* object) override;
 
     void reselect_state() override;
     void setup_substates() override;
@@ -33,5 +32,3 @@ public:
 private:
     bool hungry();
 };
-
-#include "monster_state_eat_inline.h"

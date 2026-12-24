@@ -1,27 +1,40 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #pragma once
 
 #include "state_defs.h"
+#include "state_tree.h"
+#include "states/state_data.h"
 #include "control_com_defs.h"
 #include "ai_trace.h"
 
-// Lain: added
 #ifdef DEBUG
 #include "debug_text_tree.h"
 #endif
 
+class CBaseMonster;
+namespace Skills
+{
+struct Overlay;
+}
+
 inline TTime xr_current_time() { return Device.dwTimeGlobal; }
 
-template <typename _Object>
+// One thing a monster does, or a choice between several: what a monster can do is a tree of such states.
 class CState
 {
-    using CSState = CState<_Object>;
-
 public:
-    CState(_Object* obj, void* data = nullptr);
-    virtual ~CState();
+    explicit CState(CBaseMonster* obj) : object(obj) {}
+    virtual ~CState() = default;
+    CState(const CState&) = delete;
+    CState& operator=(const CState&) = delete;
+
+    // The states below this one. A class without a list of its own takes the list of its base.
+    static std::span<const StateNode> tree() { return {}; }
 
     virtual void reinit();
-    virtual void remove_links(IGameObject* object) = 0;
+    // Takes the rows a config gives the choices of the tree (skills.h), once, before the state is first used.
+    virtual void load(Skills::Overlay& overlay);
 
     virtual void initialize();
     virtual void execute();
@@ -34,39 +47,35 @@ public:
     virtual bool check_start_conditions() { return true; }
     virtual void reselect_state() {}
     virtual void check_force_state() {}
-    CSState* get_state(u32 state_id);
-    CSState* get_state_current();
-
-    void fill_data_with(void* ptr_src, u32 size);
-
-    u32 time_started() { return time_state_started; }
     virtual bool check_control_start_conditions(ControlCom::EControlType type);
 
-// Lain: added
+    // What the state above says before this one begins.
+    virtual void configure(const StateParams&) {}
+
+    bool has_state(u32 state_id) const { return find_state(state_id); }
+    CState* get_state(u32 state_id) const;
+    CState* get_state_current() const;
+    EMonsterState get_state_type() const;
+
+    TTime time_started() const { return time_state_started; }
+
 #ifdef DEBUG
-    virtual void add_debug_info(debug::text_tree& root_s);
+    void add_debug_info(debug::text_tree& root_s) const;
 #endif
 
 protected:
     void select_state(u32 new_state_id);
-    void add_state(u32 state_id, CSState* s);
-
     virtual void setup_substates() {}
-    EMonsterState get_state_type();
 
-    u32 current_substate;
-    u32 prev_substate;
+    u32 current_substate{u32(-1)};
+    u32 prev_substate{u32(-1)};
+    TTime time_state_started{};
 
-    u32 time_state_started;
-
-    _Object* object;
-
-    void* _data;
+    CBaseMonster* const object;
 
 private:
-    void free_mem();
+    friend class StateTree;
+    std::span<const StateChild> m_children;
 
-    xr_map<u32, CSState*> substates;
+    CState* find_state(u32 state_id) const;
 };
-
-#include "state_inline.h"

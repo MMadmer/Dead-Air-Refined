@@ -1,29 +1,28 @@
 #pragma once
 
-#include "ai/monsters/state.h"
+#include "ai/monsters/dog/dog_state.h"
+#include "xrEngine/ObjectRef.h"
 
-template <typename _Object>
-class CStateGroupEat : public CState<_Object>
+class CStateGroupEat : public CDogState
 {
+protected:
+    using inherited = CDogState;
+
     static constexpr u32 TIME_NOT_HUNGRY = 20000;
 
 protected:
-    using inherited = CState<_Object>;
-    using state_ptr = CState<_Object>*;
+    ObjectRef<const CEntityAlive> corpse;
 
-    const CEntityAlive* corpse;
-
-    u32 m_time_last_eat;
+    u32 m_time_last_eat{};
 
 public:
-    CStateGroupEat(_Object* obj);
-    ~CStateGroupEat() override;
+    using inherited::inherited;
+    static std::span<const StateNode> tree();
 
     void reinit() override;
     void initialize() override;
     void finalize() override;
     void critical_finalize() override;
-    void remove_links(IGameObject* object) override;
 
     void reselect_state() override;
     void setup_substates() override;
@@ -33,5 +32,3 @@ public:
 private:
     bool hungry();
 };
-
-#include "group_state_eat_inline.h"

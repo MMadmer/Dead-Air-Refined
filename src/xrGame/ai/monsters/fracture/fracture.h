@@ -1,8 +1,6 @@
 #pragma once
 #include "ai/monsters/basemonster/base_monster.h"
 
-class CStateManagerFracture;
-
 class CFracture : public CBaseMonster
 {
     using inherited = CBaseMonster;

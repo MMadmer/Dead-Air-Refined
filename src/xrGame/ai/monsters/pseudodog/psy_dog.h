@@ -39,7 +39,7 @@ public:
     void Die(IGameObject* who) override;
 
     void Think() override;
-    IStateManagerBase* create_state_manager() override;
+    xr_unique_ptr<CMonsterBrain> make_brain() override;
 
     pcstr get_monster_class_name() override { return "psydog"; }
     u8 get_phantoms_count();

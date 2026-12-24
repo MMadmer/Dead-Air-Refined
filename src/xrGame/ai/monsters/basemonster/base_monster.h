@@ -27,7 +27,7 @@ class CMonsterEventManager;
 class CJumping;
 class CControlledEntityBase;
 class CMovementManager;
-class IStateManagerBase;
+class CMonsterBrain;
 class CAnomalyDetector;
 
 class CControlAnimationBase;
@@ -250,7 +250,7 @@ public:
     CCoverEvaluatorCloseToEnemy* m_cover_evaluator_close_point;
 
     // ---------------------------------------------------------------------------------
-    IStateManagerBase* StateMan;
+    xr_unique_ptr<CMonsterBrain> Brain;
     // ---------------------------------------------------------------------------------
 
     CMonsterEnemyMemory EnemyMemory;

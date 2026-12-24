@@ -35,3 +35,9 @@ private:
 };
 
 #pragma warning(pop)
+
+namespace detail
+{
+// False without a simulator too.
+bool object_exists_in_alife_registry(u32 id);
+} // namespace detail

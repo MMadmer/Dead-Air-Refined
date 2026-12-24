@@ -1,21 +1,21 @@
 #include "StdAfx.h"
 #include "flesh.h"
 #include "ai_space.h"
-#include "flesh_state_manager.h"
+#include "ai/monsters/brains.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_movement_base.h"
 
 CAI_Flesh::CAI_Flesh()
 {
-    StateMan = xr_new<CStateManagerFlesh>(this);
+    Brain.reset(xr_new<CMonsterBrain>(this, Brains::flesh));
 
     m_fEyeShiftYaw = PI_DIV_6;
 
     CControlled::init_external(this);
 }
 
-CAI_Flesh::~CAI_Flesh() { xr_delete(StateMan); }
+CAI_Flesh::~CAI_Flesh() = default;
 bool CAI_Flesh::net_Spawn(CSE_Abstract* DC)
 {
     if (!inherited::net_Spawn(DC))

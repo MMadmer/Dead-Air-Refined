@@ -7,7 +7,7 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "sound_player.h"
 #include "ai_monster_space.h"
-#include "ai/monsters/state_manager.h"
+#include "ai/monsters/monster_brain.h"
 #include "ai_debug.h"
 #include "Level.h"
 #include "level_debug.h"
@@ -387,36 +387,36 @@ bool CBaseMonster::bfAssignMonsterAction(CScriptEntityAction* tpEntityAction)
     switch (l_tAction.m_tAction)
     {
     case eGA_Rest:
-        StateMan->force_script_state(eStateRest);
+        Brain->force_script_state(eStateRest);
         break;
     case eGA_Eat:
         if (pE && !pE->getDestroy() && !pE->g_Alive())
         {
             CorpseMan.force_corpse(pE);
-            StateMan->force_script_state(eStateEat);
+            Brain->force_script_state(eStateEat);
         }
         else
-            StateMan->force_script_state(eStateRest);
+            Brain->force_script_state(eStateRest);
 
         break;
     case eGA_Attack:
         if (pE && !pE->getDestroy() && pE->g_Alive())
         {
             EnemyMan.force_enemy(pE);
-            StateMan->force_script_state(eStateAttack);
+            Brain->force_script_state(eStateAttack);
         }
         else
-            StateMan->force_script_state(eStateRest);
+            Brain->force_script_state(eStateRest);
 
         break;
     case eGA_Panic:
         if (pE && !pE->getDestroy() && pE->g_Alive())
         {
             EnemyMan.force_enemy(pE);
-            StateMan->force_script_state(eStatePanic);
+            Brain->force_script_state(eStatePanic);
         }
         else
-            StateMan->force_script_state(eStateRest);
+            Brain->force_script_state(eStateRest);
         break;
     }
 
@@ -447,7 +447,7 @@ void CBaseMonster::ProcessScripts()
 
     // если из скрипта выбрано действие по универсальной схеме, выполнить его
     if (m_script_state_must_execute)
-        StateMan->execute_script_state();
+        Brain->execute_script_state();
 
     TranslateActionToPathParams();
 
@@ -512,8 +512,8 @@ CEntity* CBaseMonster::GetCurrentCorpse()
 void CBaseMonster::SetEnemy(const CEntityAlive* sent) { EnemyMan.script_enemy(*sent); }
 void CBaseMonster::SetScriptControl(const bool bScriptControl, shared_str caScriptName)
 {
-    if (StateMan)
-        StateMan->critical_finalize();
+    if (Brain)
+        Brain->critical_finalize();
 
     if (!m_bScriptControl && bScriptControl)
     {

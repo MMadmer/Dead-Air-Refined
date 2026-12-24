@@ -1,28 +1,27 @@
 #pragma once
 
-#include "ai/monsters/state.h"
+#include "ai/monsters/dog/dog_state.h"
 
-template <typename _Object>
-class CStateGroupAttackRun : public CState<_Object>
+class CStateGroupAttackRun : public CDogState
 {
-    using inherited = CState<_Object>;
+    using inherited = CDogState;
 
-    TTime m_time_path_rebuild;
+    TTime m_time_path_rebuild{};
 
-    TTime m_next_encircle_tick;
-    TTime m_encircle_time;
-    Fvector m_encircle_dir;
+    TTime m_next_encircle_tick{};
+    TTime m_encircle_time{};
+    Fvector m_encircle_dir{};
 
-    TTime m_intercept_tick;
-    TTime m_intercept_length;
-    Fvector m_intercept;
+    TTime m_intercept_tick{};
+    TTime m_intercept_length{};
+    Fvector m_intercept{};
 
-    TTime m_memorized_tick;
-    Fvector m_memorized_pos;
-    Fvector m_predicted_vel;
+    TTime m_memorized_tick{};
+    Fvector m_memorized_pos{};
+    Fvector m_predicted_vel{};
 
 public:
-    IC CStateGroupAttackRun(_Object* obj);
+    using inherited::inherited;
 
     void initialize() override;
     void execute() override;
@@ -31,7 +30,4 @@ public:
 
     bool check_completion() override;
     bool check_start_conditions() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
-
-#include "group_state_attack_run_inline.h"

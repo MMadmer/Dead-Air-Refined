@@ -2,37 +2,31 @@
 #include "ai/monsters/state.h"
 #include "state_data.h"
 
-template <typename _Object>
-class CStateMonsterMoveToPoint : public CState<_Object>
+class CStateMonsterMoveToPoint : public CState
 {
-    using inherited = CState<_Object>;
+    using inherited = CState;
 
     SStateDataMoveToPoint data;
 
 public:
-    CStateMonsterMoveToPoint(_Object* obj) : inherited(obj, &data) {}
-    ~CStateMonsterMoveToPoint() override {}
+    using inherited::inherited;
+    void configure(const StateParams& params) override { data = std::get<SStateDataMoveToPoint>(params); }
     void initialize() override;
     void execute() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
     bool check_completion() override;
 };
 
-template <typename _Object>
-class CStateMonsterMoveToPointEx : public CState<_Object>
+class CStateMonsterMoveToPointEx : public CState
 {
-    using inherited = CState<_Object>;
+    using inherited = CState;
 
 protected:
     SStateDataMoveToPointEx data;
 
 public:
-    CStateMonsterMoveToPointEx(_Object* obj) : inherited(obj, &data) {}
-    ~CStateMonsterMoveToPointEx() override {}
+    using inherited::inherited;
+    void configure(const StateParams& params) override { data = std::get<SStateDataMoveToPointEx>(params); }
     void initialize() override;
     void execute() override;
     bool check_completion() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
-
-#include "state_move_to_point_inline.h"

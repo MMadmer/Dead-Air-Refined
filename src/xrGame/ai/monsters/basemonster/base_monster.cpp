@@ -25,7 +25,7 @@
 #include "EntityCondition.h"
 #include "sound_player.h"
 #include "Level.h"
-#include "ai/monsters/state_manager.h"
+#include "ai/monsters/monster_brain.h"
 #include "ai/monsters/controlled_entity.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/control_direction_base.h"
@@ -75,8 +75,6 @@ CBaseMonster::CBaseMonster()
     CorpseMan.init_external(this);
 
     // Инициализация параметров анимации
-
-    StateMan = nullptr;
 
     MeleeChecker.init_external(this);
     Morale.init_external(this);
@@ -393,8 +391,8 @@ void CBaseMonster::shedule_Update(u32 dt)
 
 void CBaseMonster::Die(IGameObject* who)
 {
-    if (StateMan)
-        StateMan->critical_finalize();
+    if (Brain)
+        Brain->critical_finalize();
 
     m_psy_aura.on_monster_death();
     m_radiation_aura.on_monster_death();
@@ -744,8 +742,6 @@ void CBaseMonster::net_Relcase(IGameObject* O)
 {
     inherited::net_Relcase(O);
 
-    StateMan->remove_links(O);
-
     com_man().remove_links(O);
 
     // TODO: do not clear, remove only object O
@@ -795,8 +791,8 @@ void CBaseMonster::on_restrictions_change()
 {
     inherited::on_restrictions_change();
 
-    if (StateMan)
-        StateMan->reinit();
+    if (Brain)
+        Brain->reinit();
 }
 
 void CBaseMonster::load_effector(LPCSTR section, LPCSTR line, SAttackEffector& effector)
@@ -830,14 +826,14 @@ void CBaseMonster::load_effector(LPCSTR section, LPCSTR line, SAttackEffector& e
 
 bool CBaseMonster::check_start_conditions(ControlCom::EControlType type)
 {
-    if (!StateMan->check_control_start_conditions(type))
+    if (!Brain->check_control_start_conditions(type))
     {
         return false;
     }
 
     if (type == ControlCom::eControlRotationJump)
     {
-        EMonsterState state = StateMan->get_state_type();
+        EMonsterState state = Brain->get_state_type();
 
         if (!is_state(state, eStateAttack_Run) && !is_state(state, eStateAttack_RunAttack))
         {
@@ -846,7 +842,7 @@ bool CBaseMonster::check_start_conditions(ControlCom::EControlType type)
     }
     if (type == ControlCom::eControlMeleeJump)
     {
-        EMonsterState state = StateMan->get_state_type();
+        EMonsterState state = Brain->get_state_type();
 
         if (!is_state(state, eStateAttack_Run) && !is_state(state, eStateAttack_Melee) &&
             !is_state(state, eStateAttack_RunAttack))

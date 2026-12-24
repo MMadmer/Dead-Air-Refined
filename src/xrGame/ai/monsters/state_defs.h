@@ -1,6 +1,8 @@
 #pragma once
 #include "xrCommon/xr_string.h"
 
+#include <string_view>
+
 enum EMonsterState
 {
     eGlobalState = u32(1) << 15,
@@ -182,5 +184,7 @@ enum EMonsterState
 
 #define is_state(state, type) (((state & type) == type) && (state != eStateUnknown))
 
-// Lain: added
+// The name of a state as configs and logs write it, and back: eStateUnknown for a word that names none.
+pcstr state_name(u32 state) noexcept;
+u32 state_by_name(std::string_view name) noexcept;
 xr_string make_xrstr(EMonsterState state) noexcept;

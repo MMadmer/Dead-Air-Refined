@@ -2,7 +2,7 @@
 #include "base_monster.h"
 #include "ai/monsters/ai_monster_squad.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
-#include "ai/monsters/state_manager.h"
+#include "ai/monsters/monster_brain.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "detail_path_manager.h"
 #include "ai/monsters/monster_velocity_space.h"
@@ -31,7 +31,7 @@ void CBaseMonster::Think()
 
 void CBaseMonster::update_fsm()
 {
-    StateMan->update();
+    Brain->update();
 
     // завершить обработку установленных в FSM параметров
     post_fsm_update();
@@ -51,7 +51,7 @@ void CBaseMonster::post_fsm_update()
     if (!EnemyMan.get_enemy())
         return;
 
-    EMonsterState state = StateMan->get_state_type();
+    EMonsterState state = Brain->get_state_type();
 
     // Look at enemy while running
     m_bRunTurnLeft = m_bRunTurnRight = false;
@@ -84,7 +84,7 @@ void CBaseMonster::squad_notify()
     CMonsterSquad* squad = monster_squad().get_squad(this);
     SMemberGoal goal;
 
-    EMonsterState state = StateMan->get_state_type();
+    EMonsterState state = Brain->get_state_type();
 
     if (is_state(state, eStateAttack))
     {

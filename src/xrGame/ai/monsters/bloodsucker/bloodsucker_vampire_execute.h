@@ -1,10 +1,13 @@
 #pragma once
 #include "ai/monsters/state.h"
 
-template <typename _Object>
-class CStateBloodsuckerVampireExecute : public CState<_Object>
+class CAI_Bloodsucker;
+
+class CStateBloodsuckerVampireExecute : public CState
 {
-    using inherited = CState<_Object>;
+    using inherited = CState;
+
+    CAI_Bloodsucker* const object;
 
     enum
     {
@@ -15,19 +18,19 @@ class CStateBloodsuckerVampireExecute : public CState<_Object>
         eActionCompleted
     } m_action;
 
-    u32 time_vampire_started;
+    u32 time_vampire_started{};
 
-    bool m_effector_activated;
+    bool m_effector_activated{};
 
 public:
-    CStateBloodsuckerVampireExecute(_Object* obj) : inherited(obj) {}
+    explicit CStateBloodsuckerVampireExecute(CBaseMonster* monster);
     void initialize() override;
     void execute() override;
     void finalize() override;
     void critical_finalize() override;
     bool check_start_conditions() override;
     bool check_completion() override;
-    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+
 private:
     void execute_vampire_prepare();
     void execute_vampire_continue();
@@ -37,5 +40,3 @@ private:
     void show_hud();
     void cleanup();
 };
-
-#include "bloodsucker_vampire_execute_inline.h"

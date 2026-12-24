@@ -26,6 +26,7 @@ public:
 
     virtual void set_data(const SControlledInfo& info) = 0;
     virtual SControlledInfo& get_data() = 0;
+    virtual CController* get_controller() = 0;
 
     virtual void set_task_follow(const CEntity* e) = 0;
     virtual void set_task_attack(const CEntity* e) = 0;
@@ -68,7 +69,7 @@ public:
     void on_destroy() override;
 
     void init_external(_Object* obj) { m_object = obj; }
-    CController* get_controller() { return m_controller; }
+    CController* get_controller() override { return m_controller; }
 };
 
 #include "controlled_entity_inline.h"

@@ -1,23 +1,21 @@
-#ifndef MONSTER_STATE_ATTACK_ON_RUN_H
-#define MONSTER_STATE_ATTACK_ON_RUN_H
+#pragma once
 
 #include "ai/monsters/state.h"
+#include "xrEngine/ObjectRef.h"
 
 #include "ai/weighted_random.h"
 
-template <typename _Object>
-class CStateMonsterAttackOnRun : public CState<_Object>
+class CStateMonsterAttackOnRun : public CState
 {
-    using inherited = CState<_Object>;
+    using inherited = CState;
 
 public:
-    CStateMonsterAttackOnRun(_Object* obj);
+    using inherited::inherited;
 
     void initialize() override;
     void execute() override;
     void finalize() override;
     void critical_finalize() override;
-    void remove_links(IGameObject* object) override;
     bool check_completion() override;
     bool check_start_conditions() override;
 
@@ -29,8 +27,8 @@ private:
         go_prepare
     };
     phaze m_phaze;
-    Fvector m_go_far_start_point;
-    TTime m_phaze_chosen_time;
+    Fvector m_go_far_start_point{};
+    TTime m_phaze_chosen_time{};
 
     enum aim_side
     {
@@ -39,33 +37,33 @@ private:
     }; // coupled
     aim_side m_attack_side;
     aim_side m_prepare_side;
-    TTime m_prepare_side_chosen_time;
-    TTime m_attack_side_chosen_time;
+    TTime m_prepare_side_chosen_time{};
+    TTime m_attack_side_chosen_time{};
 
-    bool m_can_do_rotation_jump;
-    bool m_attacking;
-    TTime m_attack_end_time;
+    bool m_can_do_rotation_jump{};
+    bool m_attacking{};
+    TTime m_attack_end_time{};
 
-    bool m_try_min_time;
-    TTime m_try_min_time_period;
-    TTime m_try_min_time_chosen_time;
+    bool m_try_min_time{};
+    TTime m_try_min_time_period{};
+    TTime m_try_min_time_chosen_time{};
 
-    Fvector m_target;
-    u32 m_target_vertex;
+    Fvector m_target{};
+    u32 m_target_vertex{};
 
-    u32 m_animation_index[3];
-    float m_animation_hit_time[3];
+    u32 m_animation_index[3]{};
+    float m_animation_hit_time[3]{};
 
-    TTime m_last_update_time;
-    TTime m_last_prediction_time;
-    Fvector m_last_update_enemy_pos;
-    Fvector m_predicted_enemy_velocity;
-    Fvector m_predicted_enemy_pos;
-    bool m_can_do_preparation;
-    bool m_is_jumping;
-    bool m_reach_old_target;
-    TTime m_reach_old_target_start_time;
-    CEntityAlive const* m_enemy_to_attack;
+    TTime m_last_update_time{};
+    TTime m_last_prediction_time{};
+    Fvector m_last_update_enemy_pos{};
+    Fvector m_predicted_enemy_velocity{};
+    Fvector m_predicted_enemy_pos{};
+    bool m_can_do_preparation{};
+    bool m_is_jumping{};
+    bool m_reach_old_target{};
+    TTime m_reach_old_target_start_time{};
+    ObjectRef<const CEntityAlive> m_enemy_to_attack;
 
 private:
     void update_try_min_time();
@@ -80,7 +78,3 @@ private:
 };
 
 inline bool is_valid_point_to_move(Fvector const& point);
-
-#include "monster_state_attack_on_run_inline.h"
-
-#endif // MONSTER_STATE_ATTACK_ON_RUN_H

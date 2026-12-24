@@ -32,13 +32,7 @@ public:
     pcstr get_monster_class_name() override { return "snork"; }
     bool run_home_point_when_enemy_inaccessible() const override { return false; }
 
-private:
-#ifdef _DEBUG
-    void debug_on_key(int key) override;
-#endif
-
 public:
-    u32 m_target_node;
     bool start_threaten;
 
 private:

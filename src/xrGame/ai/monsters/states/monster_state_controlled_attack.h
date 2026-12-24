@@ -3,13 +3,12 @@
 #include "ai/monsters/state.h"
 #include "monster_state_attack.h"
 
-template <typename _Object>
-class CStateMonsterControlledAttack : public CStateMonsterAttack<_Object>
+class CStateMonsterControlledAttack : public CStateMonsterAttack
 {
-    using inherited = CStateMonsterAttack<_Object>;
+    using inherited = CStateMonsterAttack;
 
 public:
-    CStateMonsterControlledAttack(_Object* obj);
+    using inherited::inherited;
     void initialize() override;
     void execute() override;
     void finalize() override;
@@ -18,5 +17,3 @@ public:
 private:
     const CEntityAlive* get_enemy();
 };
-
-#include "monster_state_controlled_attack_inline.h"

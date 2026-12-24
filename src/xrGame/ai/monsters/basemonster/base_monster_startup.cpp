@@ -12,7 +12,7 @@
 #include "ai/monsters/corpse_cover.h"
 #include "cover_evaluators.h"
 #include "sound_player.h"
-#include "ai/monsters/state_manager.h"
+#include "ai/monsters/monster_brain.h"
 #include "ai/monsters/controlled_entity.h"
 #include "ai/monsters/anomaly_detector.h"
 #include "ai/monsters/monster_cover_manager.h"
@@ -69,6 +69,7 @@ void CBaseMonster::Load(LPCSTR section)
     m_controlled = smart_cast<CControlledEntityBase*>(this);
 
     settings_load(section);
+    Brain->load(section);
 
     control().load(section);
 
@@ -262,7 +263,7 @@ void CBaseMonster::reinit()
     EnemyMan.reinit();
     CorpseMan.reinit();
 
-    StateMan->reinit();
+    Brain->reinit();
 
     Morale.reinit();
 
@@ -342,8 +343,8 @@ void CBaseMonster::net_Destroy()
     // функция должена быть вызвана перед inherited
     if (m_controlled)
         m_controlled->on_destroy();
-    if (StateMan)
-        StateMan->critical_finalize();
+    if (Brain)
+        Brain->critical_finalize();
 
     inherited::net_Destroy();
     CInventoryOwner::net_Destroy();

@@ -31,7 +31,6 @@ class CController : public CBaseMonster, public CControlledActor
     CControllerDirection* m_custom_dir_base;
 
     u32 m_psy_fire_start_time;
-    u32 m_psy_fire_delay;
 
     bool m_tube_at_once;
 
@@ -61,7 +60,6 @@ public:
     SVelocityParam m_velocity_move_bkwd;
 
 public:
-    CControllerAnimation& custom_anim() { return (*m_custom_anim_base); }
     CControllerDirection& custom_dir() { return (*m_custom_dir_base); }
 public:
     xr_vector<CEntity*> m_controlled_objects;
@@ -122,9 +120,6 @@ public:
     u32 m_tube_condition_see_duration;
     u32 m_tube_condition_min_delay;
     float m_tube_condition_min_distance;
-
-    void set_psy_fire_delay_zero();
-    void set_psy_fire_delay_default();
 
     float get_tube_min_distance() const { return m_tube_condition_min_distance; }
     bool tube_ready() const;

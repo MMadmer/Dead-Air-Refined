@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "poltergeist.h"
-#include "poltergeist_state_manager.h"
+#include "poltergeist_brain.h"
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
 #include "PhysicsShellHolder.h"
@@ -25,7 +25,7 @@ void SetActorVisibility(u16 who, float value);
 
 CPoltergeist::CPoltergeist()
 {
-    StateMan = xr_new<CStateManagerPoltergeist>(this);
+    Brain.reset(xr_new<CPoltergeistBrain>(this));
 
     invisible_vel.set(0.1f, 0.1f);
 
@@ -38,7 +38,6 @@ CPoltergeist::~CPoltergeist()
 {
     remove_pp_effector();
 
-    xr_delete(StateMan);
     xr_delete(m_flame);
     xr_delete(m_tele);
 }
