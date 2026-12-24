@@ -2,6 +2,8 @@
 // Released under the MIT licence, see License.txt
 #include "fuzz.h"
 
+#include "xrCore/Platform/System.h"
+
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -76,7 +78,7 @@ void Seeds::add_file(const char* name)
 const std::string& game_folder()
 {
     static const std::string folder = [] {
-        const std::filesystem::path root = std::filesystem::temp_directory_path() / std::format("grizzly_fuzz_{}", GetCurrentProcessId());
+        const std::filesystem::path root = std::filesystem::temp_directory_path() / std::format("grizzly_fuzz_{}", Platform::process_id());
         const std::filesystem::path module = root / "modules" / "foreign";
         std::filesystem::create_directories(module / "levels" / "place");
         for (const char* part : {"configs", "levels", "sounds"})

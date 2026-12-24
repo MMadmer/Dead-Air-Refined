@@ -10,7 +10,6 @@
 
 #include "Include/xrRender/DrawUtils.h" // for CStats::OnRender
 #include "xr_input.h"
-#include "xrCore/cdecl_cast.hpp"
 #include "PerformanceAlert.hpp"
 #include "xrCore/Threading/TaskManager.hpp"
 
@@ -85,7 +84,6 @@ void CStats::Show()
         {
             g_pGamePersistent->DumpStatistics(font, alertPtr);
             DumpSpatialStatistics(font, g_pGamePersistent->SpatialSpace);
-            DumpSpatialStatistics(font, g_pGamePersistent->SpatialSpacePhysic);
         }
         font.OutSet(200, 0);
         GEnv.Render->DumpStatistics(font, alertPtr);
@@ -165,7 +163,7 @@ void CStats::OnDeviceCreate()
             auto& stats = *static_cast<CStats*>(ctx);
             stats.FilteredLog(s);
         };
-        SetLogCB(LogCallback(cdecl_cast(cb), this));
+        SetLogCB(LogCallback(+cb, this));
     }
 #endif
 }

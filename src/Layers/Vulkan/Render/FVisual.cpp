@@ -38,6 +38,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         VERIFY(nullptr == p_rm_Vertices);
         p_rm_Vertices = RImplementation.getVB(ID);
         p_rm_Vertices->AddRef();
+        vBase += p_rm_Vertices->First();
 
         vFormat = RImplementation.getVB_Format(ID);
         loaded_v = true;
@@ -51,6 +52,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
         VERIFY(nullptr == p_rm_Indices);
         p_rm_Indices = RImplementation.getIB(ID);
         p_rm_Indices->AddRef();
+        iBase += p_rm_Indices->First();
         // check for fast-vertices
         if (RImplementation.IsFastGeomSupported() && data->find_chunk(OGF_FASTPATH))
         {
@@ -69,6 +71,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == m_fast->p_rm_Vertices);
             m_fast->p_rm_Vertices = RImplementation.getVB(ID, true);
             m_fast->p_rm_Vertices->AddRef();
+            m_fast->vBase += m_fast->p_rm_Vertices->First();
 
             fmt = RImplementation.getVB_Format(ID, true);
 
@@ -81,6 +84,7 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == m_fast->p_rm_Indices);
             m_fast->p_rm_Indices = RImplementation.getIB(ID, true);
             m_fast->p_rm_Indices->AddRef();
+            m_fast->iBase += m_fast->p_rm_Indices->First();
 
             // geom
             ModelRest::geometry(m_fast->rm_geom, fmt, *m_fast->p_rm_Vertices, *m_fast->p_rm_Indices);
@@ -100,13 +104,13 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == p_rm_Vertices);
             p_rm_Vertices = RImplementation.getVB(ID);
             p_rm_Vertices->AddRef();
+            vBase += p_rm_Vertices->First();
 
             vFormat = RImplementation.getVB_Format(ID);
         }
         else
         {
             R_ASSERT(data->find_chunk(OGF_VERTICES));
-            vBase = 0;
             fvf = data->r_u32();
             const u32 count = data->r_u32();
 
@@ -114,10 +118,8 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             vStride = GetFVFVertexSize(fvf);
             vCount = data->whole(count, std::max(vStride, 1u));
             p_rm_Vertices = xr_new<VertexStagingBuffer>();
-            p_rm_Vertices->Create(vCount * vStride);
-            u8* bytes = static_cast<u8*>(p_rm_Vertices->Map());
-            CopyMemory(bytes, data->pointer(), vCount * vStride);
-            p_rm_Vertices->Unmap(true); // upload vertex data
+            p_rm_Vertices->CreateInPool(RImplementation.ModelGeometry, data->pointer(), vCount, vStride);
+            vBase = p_rm_Vertices->First();
         }
     }
 
@@ -135,31 +137,31 @@ void Fvisual::Load(const char* N, IReader* data, u32 dwFlags)
             VERIFY(nullptr == p_rm_Indices);
             p_rm_Indices = RImplementation.getIB(ID);
             p_rm_Indices->AddRef();
+            iBase += p_rm_Indices->First();
         }
         else
         {
             R_ASSERT(data->find_chunk(OGF_INDICES));
-            iBase = 0;
             const u32 count = data->r_u32();
             iCount = data->whole(count, sizeof(u16));
             dwPrimitives = iCount / 3;
 
             VERIFY(nullptr == p_rm_Indices);
             p_rm_Indices = xr_new<IndexStagingBuffer>();
-            p_rm_Indices->Create(iCount * 2, true); // indices are read in model-wallmarks code
             // An index of a vertex the mesh lacks is its first one: the processor reads the vertices by them too.
-            const u16* source = static_cast<const u16*>(data->pointer());
-            u16* indices = static_cast<u16*>(p_rm_Indices->Map());
-            u32 astray = 0;
-            for (u32 i = 0; i < iCount; ++i)
+            const u16* indices = static_cast<const u16*>(data->pointer());
+            const auto astray = [this](u16 index) { return index >= vCount; };
+            xr_vector<u16> mended;
+            if (const auto lost = std::count_if(indices, indices + iCount, astray))
             {
-                const bool there = source[i] < vCount;
-                indices[i] = there ? source[i] : 0;
-                astray += !there;
+                Msg("! %s: %u of %u indices name vertices the mesh lacks", N, u32(lost), iCount);
+                mended.assign(indices, indices + iCount);
+                std::replace_if(mended.begin(), mended.end(), astray, u16(0));
+                indices = mended.data();
             }
-            if (astray)
-                Msg("! %s: %u of %u indices name vertices the mesh lacks", N, astray, iCount);
-            p_rm_Indices->Unmap(true); // upload index data
+            // The model-wallmarks code reads the indices back.
+            p_rm_Indices->CreateInPool(RImplementation.ModelGeometry, indices, iCount, true);
+            iBase = p_rm_Indices->First();
         }
     }
 
@@ -176,19 +178,12 @@ void Fvisual::Render(CBackend& cmd_list, float, bool use_fast_geo)
     // The fast (position-only) geometry can stand in only for a vertex shader that reads
     // nothing but the position: an alpha-tested shadow caster samples its texture in the
     // shadow pass too, and the stripped format cannot even build an input layout for it.
-    if (m_fast &&
-        (ps_r1_force_geomx || use_fast_geo && !cmd_list.is_TessEnabled() && cmd_list.vs_position_only()))
-    {
-        cmd_list.set_Geometry(m_fast->rm_geom);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, m_fast->vBase, 0, m_fast->vCount, m_fast->iBase, m_fast->dwPrimitives);
-        cmd_list.stat.r.s_static.add(m_fast->vCount);
-    }
-    else
-    {
-        cmd_list.set_Geometry(rm_geom);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, vBase, 0, vCount, iBase, dwPrimitives);
-        cmd_list.stat.r.s_static.add(vCount);
-    }
+    const bool fast = m_fast &&
+        (ps_r1_force_geomx || use_fast_geo && !cmd_list.is_TessEnabled() && cmd_list.vs_position_only());
+    const IRender_Mesh& mesh = fast ? *m_fast : *this;
+    cmd_list.set_Geometry(&*mesh.rm_geom);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, mesh.vBase, 0, mesh.vCount, mesh.iBase, mesh.dwPrimitives);
+    cmd_list.stat.r.s_static.add(mesh.vCount);
 }
 
 #define PCOPY(a) a = pFrom->a

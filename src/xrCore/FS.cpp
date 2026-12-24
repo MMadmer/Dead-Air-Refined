@@ -2,11 +2,10 @@
 #pragma hdrstop
 
 #include "FS_internal.h"
+#include "Platform/System.h"
 
-#include <io.h>
-#include <direct.h>
-#include <sys/stat.h>
-#include <fcntl.h>
+#include <chrono>
+#include <thread>
 
 //////////////////////////////////////////////////////////////////////
 // Tools
@@ -19,33 +18,35 @@ void VerifyPath(pcstr path)
     {
         if (path[i] != _DELIMITER || i == 0)
             continue;
-        CopyMemory(tmp, path, i);
+        std::memcpy(tmp, path, i);
         tmp[i] = 0;
-        convert_path_separators(tmp);
-        _mkdir(tmp);
+        Platform::make_folder(DiskName(tmp));
     }
 }
 
 void* FileDownload(pcstr name, size_t& size)
 {
-    const auto open = [name](int& handle) { return _sopen_s(&handle, name, _O_RDONLY | _O_BINARY, _SH_DENYNO, _S_IREAD) == 0; };
-    int handle;
-    if (!open(handle))
+    const DiskName there(name);
+    std::FILE* file = Platform::open_file(there, "rb");
+    if (!file)
     {
-        Sleep(1);
-        if (!open(handle))
-            return nullptr;
+        // (Another program may hold the file for a moment.)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        file = Platform::open_file(there, "rb");
+    }
+    const auto known = file ? Platform::file_size(file) : std::nullopt;
+    if (!known)
+    {
+        if (file)
+            std::fclose(file);
+        return nullptr;
     }
 
-    size = static_cast<size_t>(_filelengthi64(handle));
+    size = static_cast<size_t>(*known);
     u8* const buffer = xr_alloc<u8>(size);
-    for (size_t at = 0; at < size;)
-    {
-        const int read = _read(handle, buffer + at, static_cast<u32>(std::min<size_t>(size - at, 1u << 30)));
-        R_ASSERT3(read > 0, "Can't read from file : ", name);
-        at += static_cast<size_t>(read);
-    }
-    _close(handle);
+    const size_t read = std::fread(buffer, 1, size, file);
+    std::fclose(file);
+    R_ASSERT3(read == size, "Can't read from file : ", name);
     return buffer;
 }
 
@@ -78,7 +79,7 @@ void CMemoryWriter::w(const void* ptr, size_t count)
         else
             data = (u8*)xr_realloc(data, mem_size);
     }
-    CopyMemory(data + position, ptr, count);
+    std::memcpy(data + position, ptr, count);
     position += count;
     if (position > file_size)
         file_size = position;
@@ -378,9 +379,9 @@ CFileReader::CFileReader(pcstr name)
 CFileReader::~CFileReader() { xr_free(data); }
 //---------------------------------------------------
 // mapped file
-CVirtualFileReader::CVirtualFileReader(pcstr name) : m_file(name)
+CVirtualFileReader::CVirtualFileReader(pcstr name) : m_file(DiskName(name))
 {
-    R_ASSERT3(m_file, name, xrDebug::ErrorToString(GetLastError()));
+    R_ASSERT3(m_file, name, Platform::error_text(Platform::last_error()).c_str());
     data = const_cast<char*>(reinterpret_cast<const char*>(m_file.data()));
     Size = m_file.size();
 }

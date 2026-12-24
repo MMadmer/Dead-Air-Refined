@@ -524,6 +524,8 @@ target_sources(xrGame PRIVATE
     HUDManager.h
     HudSound.cpp
     HudSound.h
+    SoundLayers.cpp
+    SoundLayers.h
     HUDTarget.cpp
     HUDTarget.h
     ik_anim_state.cpp
@@ -619,6 +621,10 @@ target_sources(xrGame PRIVATE
     level_script.cpp
     level_sounds.cpp
     level_sounds.h
+    sound_obstacles.cpp
+    carried_sounds.cpp
+    sound_obstacles.h
+    carried_sounds.h
     Level_start.cpp
     limb_ground.cpp
     limb_ground.h
@@ -2227,7 +2233,6 @@ target_include_directories(xrGame
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/src/xrServerEntities"
-    "${CMAKE_SOURCE_DIR}/Externals/ode/include"
     "${CMAKE_SOURCE_DIR}/sdk/include"
 )
 

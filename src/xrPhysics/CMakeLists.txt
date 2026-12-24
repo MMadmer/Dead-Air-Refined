@@ -36,7 +36,8 @@ target_sources_grouped(
     ode_include.h
     ode_redefine.h
     PhysicsCommon.h
-    PhysicsExternalCommon.cpp
+    PhysicsContact.cpp
+    PhysicsContact.h
     PhysicsExternalCommon.h
 )
 
@@ -85,7 +86,6 @@ target_sources_grouped(
     TARGET xrPhysics
     NAME "Physics\\Base\\Objects\\BodyEffectors"
     FILES
-    PHBaseBodyEffector.h
     PHContactBodyEffector.cpp
     PHContactBodyEffector.h
 )
@@ -221,8 +221,9 @@ target_sources_grouped(
     IColisiondamageInfo.h
     MovementBoxDynamicActivate.cpp
     MovementBoxDynamicActivate.h
-    PHCharacter.cpp
     PHCharacter.h
+    PHCharacterBase.cpp
+    PHCharacterBase.h
 )
 
 target_sources_grouped(
@@ -381,11 +382,10 @@ target_sources_grouped(
     icollisiondamagereceiver.h
 )
 
+# The solver is this module's own: nobody else sees its headers.
 target_include_directories(xrPhysics
-    PUBLIC
-    "${CMAKE_SOURCE_DIR}/Externals"
-
     PRIVATE
+    "${CMAKE_SOURCE_DIR}/Externals"
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/Externals/imgui"
@@ -393,9 +393,8 @@ target_include_directories(xrPhysics
 )
 
 target_link_libraries(xrPhysics
-    PUBLIC
-    xrODE
     PRIVATE
+    xrODE
     xrCore
     xrEngine
     xrMaterialSystem

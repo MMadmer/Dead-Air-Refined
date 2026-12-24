@@ -1,7 +1,5 @@
 #include "StdAfx.h"
 
-#include "xrEngine/IGame_Persistent.h"
-
 #include "Physics.h"
 #include "PHObject.h"
 #include "PHWorld.h"
@@ -15,7 +13,7 @@
 
 extern CPHWorld* ph_world;
 
-CPHObject::CPHObject() : SpatialBase(g_pGamePersistent->SpatialSpacePhysic)
+CPHObject::CPHObject() : SpatialBase(physics_bodies())
 {
     m_flags.flags = 0;
     spatial.type |= STYPE_PHYSIC;
@@ -94,24 +92,22 @@ void CPHObject::Collide()
         CPHMoveStorage::iterator I = tracers->begin(), E = tracers->end();
         for (; E != I; ++I)
         {
-            const Fvector *from = nullptr, *to = nullptr;
-            Fvector dir;
+            Fvector from, to, dir;
             I.Positions(from, to);
-            if (from->x == -dInfinity)
+            if (from.x == -dInfinity)
                 continue;
-            dir.sub(*to, *from);
+            dir.sub(to, from);
             float magnitude = dir.magnitude();
             if (magnitude < EPS)
                 continue;
             dir.mul(1.f / magnitude);
-            g_pGamePersistent->SpatialSpacePhysic.q_ray(
-                ph_world->r_spatial, STYPE_PHYSIC, *from, dir, magnitude);
+            physics_bodies().q_ray(ph_world->r_spatial, STYPE_PHYSIC, from, dir, magnitude);
 #ifdef DEBUG
             if (debug_output().ph_dbg_draw_mask().test(phDbgDrawRayMotions))
             {
                 debug_output().DBG_OpenCashedDraw();
                 debug_output().DBG_DrawLine(
-                    *from, Fvector().add(*from, Fvector().mul(dir, magnitude)), color_xrgb(0, 255, 0));
+                    from, Fvector().add(from, Fvector().mul(dir, magnitude)), color_xrgb(0, 255, 0));
                 debug_output().DBG_ClosedCashedDraw(30000);
             }
 
@@ -126,7 +122,7 @@ void CPHObject::Collide()
                     continue;
                 dGeomID motion_ray = ph_world->GetMotionRayGeom();
                 dGeomRayMotionSetGeom(motion_ray, I.dGeom());
-                dGeomRayMotionsSet(motion_ray, (const dReal*)from, (const dReal*)&dir, magnitude);
+                dGeomRayMotionsSet(motion_ray, cast_fp(from), cast_fp(dir), magnitude);
                 NearCallback(this, obj2, motion_ray, obj2->dSpacedGeom());
             }
         }
@@ -139,7 +135,7 @@ void CPHObject::Collide()
 }
 void CPHObject::CollideDynamics()
 {
-    g_pGamePersistent->SpatialSpacePhysic.q_box(ph_world->r_spatial, STYPE_PHYSIC, spatial.sphere.P, AABB);
+    physics_bodies().q_box(ph_world->r_spatial, STYPE_PHYSIC, spatial.sphere.P, AABB);
     qResultVec& result = ph_world->r_spatial;
     auto i = result.begin(), e = result.end();
     for (; i != e; ++i)
@@ -164,9 +160,7 @@ void CPHObject::reinit_single()
         obj->IslandReinit();
     }
     result.clear();
-    dJointGroupEmpty(ContactGroup);
-    ContactFeedBacks.empty();
-    ContactEffectors.empty();
+    EndContactsPass();
 }
 
 void CPHObject::step_prediction(float time)
@@ -229,7 +223,7 @@ void CPHObject::UnFreezeContent()
 void CPHObject::spatial_register()
 {
     get_spatial_params();
-    SpatialBase::spatial_register();
+    collision_enable();
     m_flags.set(st_dirty, TRUE);
 }
 
@@ -269,3 +263,10 @@ void CPHUpdateObject::Deactivate()
     ph_world->RemoveUpdateObject(this);
     b_activated = false;
 }
+
+#ifdef DEBUG
+void CPHObject::dbg_draw_aabb() const
+{
+    debug_output().DBG_DrawAABB(spatial.sphere.P, AABB, color_xrgb(255, 0, 0));
+}
+#endif

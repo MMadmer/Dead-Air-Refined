@@ -5,6 +5,8 @@
 #include <ode/common.h>
 
 class CPHShell;
+class CPHElement;
+class CODEGeom;
 class CPHJointDestroyInfo;
 
 class CPHJoint : public CPhysicsJoint
@@ -20,6 +22,9 @@ class CPHJoint : public CPhysicsJoint
     dJointID m_joint1;
     CPhysicsJoint** m_back_ref;
     CPHJointDestroyInfo* m_destroy_info;
+    // What the joint and its motor did to their bodies in the last step, once ReportLoad() has asked the solver for it.
+    dJointFeedback m_load{};
+    dJointFeedback m_motor_load{};
     float m_erp; // joint erp
     float m_cfm; // joint cfm
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -128,7 +133,7 @@ public:
     void SetForceAndVelocity(const float force, const float velocity = 0.f, const int axis_num = -1) override;
     void SetForce(const float force, const int axis_num = -1) override;
     void SetVelocity(const float velocity = 0.f, const int axis_num = -1) override;
-    void SetBreakable(float force, float torque) override;
+    void SetBreakable(float force) override;
     bool isBreakable() override { return !!m_destroy_info; }
     virtual dJointID GetDJoint() { return m_joint; }
     virtual dJointID GetDJoint1() { return m_joint1; }
@@ -147,6 +152,9 @@ public:
     void ReattachFirstElement(CPHElement* new_element);
     CODEGeom*& RootGeom() { return pFirstGeom; }
     CPHJointDestroyInfo* JointDestroyInfo() override { return m_destroy_info; }
+    void ReportLoad();
+    // Whether a breakable joint has given way in the last step.
+    bool UpdateBreaking();
     CPHJoint(CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second);
     ~CPHJoint() override;
     void SetShell(CPHShell* p);

@@ -90,7 +90,7 @@ void CGameMtlLibrary::AppendRuntimeMaterials()
     string_path path;
     if (!FS.exist(path, "$game_config$", "dead_air_x64_water.ltx"))
         return;
-    const CInifile ini(path, TRUE);
+    const CInifile ini(path, true);
     constexpr pcstr sect = "ice";
     if (!ini.section_exist(sect))
         return;
@@ -108,13 +108,12 @@ void CGameMtlLibrary::AppendRuntimeMaterials()
         return;
     }
 
-    SGameMtl* ice = materials.emplace_back(xr_new<SGameMtl>(*source));
-    ice->ID = material_index++;
+    SGameMtl* ice = &Append(*source);
     ice->m_Name = name;
     ice->m_Desc = "frozen water (runtime)";
     ice->Flags.set(SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flSlowDown | SGameMtl::flInjurious |
-        SGameMtl::flDynamic | SGameMtl::flClimable, FALSE);
-    ice->Flags.set(SGameMtl::flBounceable | SGameMtl::flSuppressWallmarks, TRUE);
+        SGameMtl::flDynamic | SGameMtl::flClimable, false);
+    ice->Flags.set(SGameMtl::flBounceable | SGameMtl::flSuppressWallmarks, true);
     ice->fPHFriction = rf("friction", source->fPHFriction * 0.6f);
     ice->fShootFactor = rf("shoot_factor", 0.f);
     ice->fFlotationFactor = 1.f;

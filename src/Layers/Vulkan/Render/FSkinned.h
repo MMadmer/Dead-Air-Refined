@@ -22,7 +22,7 @@ public:
     void Copy(dxRender_Visual* pFrom) override;
 
 protected:
-    Faces _Faces() override { return {*this, iBase, iCount}; }
+    Faces _Faces() override { return {*this, iBase - p_rm_Indices->First(), iCount}; }
 
 private:
     // The automatic levels of detail (da_autolod.h): the chain its copies share, this instance's choice.
@@ -46,7 +46,10 @@ public:
     void Copy(dxRender_Visual* pFrom) override;
 
 protected:
-    Faces _Faces() override { return {*this, iBase + nSWI.sw[0].offset, u32(nSWI.sw[0].num_tris) * 3}; }
+    Faces _Faces() override
+    {
+        return {*this, iBase - p_rm_Indices->First() + nSWI.sw[0].offset, u32(nSWI.sw[0].num_tris) * 3};
+    }
 
 private:
     CSkeletonX_PM(const CSkeletonX_PM& other);

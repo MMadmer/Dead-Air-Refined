@@ -7,7 +7,11 @@
 //
 // --log prints the engine's log as it is written; without it, only the end of it when the engine stops on an error.
 // Ends with 0, with 1 when a test failed, 2 when none was found and 77 when every one of them was skipped.
-#include "xrEngine/stdafx.h"
+#include "xrCore/xrCore.h"
+#include "xrCore/Debug/StackTrace.h"
+#include "xrCore/Platform/Fault.h"
+#include "xrCore/Platform/File.h"
+#include "xrCore/Platform/System.h"
 
 #include "check.h"
 
@@ -26,10 +30,14 @@
 #include <thread>
 #include <vector>
 
+extern CInifile* pGameIni;
+
 namespace tests
 {
 namespace
 {
+namespace fs = std::filesystem;
+
 Test* g_first;
 std::atomic<int> g_failures{0};
 const char* g_skipped;
@@ -71,12 +79,15 @@ bool recording() { return g_record; }
 const std::string& scratch_folder()
 {
     static const std::string folder = [] {
-        const auto path = std::filesystem::temp_directory_path() / std::format("grizzly_tests_{}", GetCurrentProcessId());
-        std::filesystem::create_directories(path);
-        return path.string();
+        const std::string path = Platform::full_path((fs::temp_directory_path() / "").string().c_str()) +
+            std::format("grizzly_tests_{}", Platform::process_id());
+        fs::create_directories(Platform::native_path(path.c_str()));
+        return path;
     }();
     return folder;
 }
+
+fs::path scratch_path() { return Platform::native_path(scratch_folder().c_str()); }
 
 void start_file_system()
 {
@@ -84,7 +95,7 @@ void start_file_system()
         return;
     g_file_system = true;
     const std::string config = scratch_folder() + "\\fsgame.ltx";
-    std::ofstream(config, std::ios::binary) << "$app_data_root$ = false|false|$fs_root$|appdata\\\n"
+    std::ofstream(scratch_path() / "fsgame.ltx", std::ios::binary) << "$app_data_root$ = false|false|$fs_root$|appdata\\\n"
                                                "$logs$ = false|false|$app_data_root$|logs\\\n"
                                                "$game_saves$ = false|false|$app_data_root$|savedgames\\\n"
                                                "$game_data$ = true|false|$fs_root$|gamedata\\\n"
@@ -113,8 +124,8 @@ void make_evaluation_functions()
              "alife/AnomalyDetectProbability", "alife/AnomalyInteractProbability", "alife/AnomalyRetreatProbability",
              "alife/BirthPercentage", "alife/BirthProbability", "alife/BirthSpeed"})
     {
-        const std::filesystem::path path = std::filesystem::path(scratch_folder()) / "gamedata/ai" / (std::string(name) + ".efd");
-        std::filesystem::create_directories(path.parent_path());
+        const fs::path path = scratch_path() / "gamedata/ai" / (std::string(name) + ".efd");
+        fs::create_directories(path.parent_path());
         const struct
         {
             u32 version{1}, format{0};
@@ -143,21 +154,21 @@ bool mount_game(bool original)
         return skip("needs --game"), false;
     static const bool mounted = [original] {
         start_file_system();
-        std::filesystem::path archives = std::filesystem::path(g_game) / "database";
+        fs::path archives = fs::path(g_game) / "database";
         if (original)
         {
-            const std::filesystem::path own = std::filesystem::path(scratch_folder()) / "database";
-            std::filesystem::create_directories(own);
+            const fs::path own = scratch_path() / "database";
+            fs::create_directories(own);
             for (const char* name : {"configs.xdb0", "xtra.xdb0"})
             {
-                if (std::filesystem::exists(archives / name))
-                    std::filesystem::copy_file(archives / name, own / name);
+                if (fs::exists(archives / name))
+                    fs::copy_file(archives / name, own / name);
             }
             archives = own;
         }
-        if (!std::filesystem::is_directory(archives) || std::filesystem::is_empty(archives))
+        if (!fs::is_directory(archives) || fs::is_empty(archives))
             return false;
-        FS.append_path("$game_database$", (archives.string() + "\\").c_str(), nullptr, true);
+        FS.append_path("$game_database$", Platform::full_path((archives / "").string().c_str()).c_str(), nullptr, true);
         return true;
     }();
     if (!mounted)
@@ -167,34 +178,56 @@ bool mount_game(bool original)
 
 void at_end(void (*run)()) { g_at_end.push_back(run); }
 
+static void remove_scratch_path()
+{
+    std::error_code error;
+    fs::current_path(fs::temp_directory_path(), error);
+    fs::remove_all(scratch_path(), error);
+}
+
 static void leave_nothing_behind()
 {
     for (const auto run : g_at_end)
         run();
     if (g_file_system)
         FS._destroy();
-    std::error_code error;
-    std::filesystem::current_path(std::filesystem::temp_directory_path(), error);
-    std::filesystem::remove_all(scratch_folder(), error);
+    remove_scratch_path();
 }
 
 // The engine stopped on a fatal error: what it said last is the answer, with no report and no dialog.
-static LONG WINAPI stopped(EXCEPTION_POINTERS* exception)
+[[noreturn]] static void stopped(const std::string& reason)
 {
-    if (exception && exception->ExceptionRecord->ExceptionCode != EXCEPTION_BREAKPOINT)
-        xrDebug::LogStackTrace("the stack:", exception->ContextRecord);
     for (const std::string& line : g_log)
         printf("    %s\n", line.c_str());
-    if (exception)
-        printf("    the engine stopped with the exception %#lx\n", exception->ExceptionRecord->ExceptionCode);
-    else
-        printf("    terminated: an exception nobody caught\n");
+    printf("    the engine stopped: %s\n", reason.c_str());
     fflush(stdout);
-    std::error_code error;
-    std::filesystem::current_path(std::filesystem::temp_directory_path(), error);
-    std::filesystem::remove_all(scratch_folder(), error);
-    TerminateProcess(GetCurrentProcess(), broken);
-    return EXCEPTION_EXECUTE_HANDLER;
+    remove_scratch_path();
+    Platform::end_process(broken);
+}
+
+static constexpr Platform::FaultHandlers stops{
+    [](Platform::Fault& fault) {
+        const Platform::Cause cause = Platform::cause_of(fault);
+        if (!cause.asked)
+        {
+            g_log.emplace_back("the stack:");
+            for (const xr_string& line : BuildStackTrace(fault, 64))
+                g_log.emplace_back(line.c_str());
+        }
+        stopped(cause.asked ? "it said why" : std::format("the fault {:#x}", cause.code));
+    },
+    [](pcstr reason, pcstr expression, pcstr function, pcstr file, int line) {
+        xrDebug::LogStackTrace("the stack:");
+        stopped(std::format("{} {} in {}, {}:{}", reason, expression ? expression : "", function, file, line));
+    },
+    [](size_t bytes) { stopped(std::format("no memory for {} bytes", bytes)); },
+};
+
+// (The line ends of a golden are those of the working copy: they are nobody's result.)
+static std::string without_returns(std::string text)
+{
+    std::erase(text, '\r');
+    return text;
 }
 
 static bool read_golden(const char* name, std::string& text)
@@ -202,8 +235,7 @@ static bool read_golden(const char* name, std::string& text)
     std::ifstream file(golden_folder() + "/" + name, std::ios::binary);
     if (!file)
         return fail(name, 0, "the golden is recorded", "run with --record"), false;
-    text.assign(std::istreambuf_iterator<char>(file), {});
-    std::erase(text, '\r');
+    text = without_returns({std::istreambuf_iterator<char>(file), {}});
     return true;
 }
 
@@ -228,7 +260,7 @@ void golden_list(const char* name, const std::string& text)
     const auto key = [](const std::string& line) { return line.substr(0, line.find('\t')); };
     std::map<std::string, std::string> now;
     std::string line;
-    for (std::istringstream lines(text); std::getline(lines, line);)
+    for (std::istringstream lines(without_returns(text)); std::getline(lines, line);)
         CHECK(now.emplace(key(line), line).second, "%s: '%s' is there twice", name, key(line).c_str());
     size_t kept = 0;
     std::istringstream lines(recorded);
@@ -248,14 +280,14 @@ void golden(const char* name, const std::string& text)
     const std::string path = golden_folder() + "/" + name;
     if (g_record)
     {
-        std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+        fs::create_directories(fs::path(path).parent_path());
         std::ofstream(path, std::ios::binary) << text;
         return;
     }
     std::string recorded;
     if (!read_golden(name, recorded))
         return;
-    std::istringstream expected(recorded), actual(text);
+    std::istringstream expected(recorded), actual(without_returns(text));
     std::string a, b;
     for (int line = 1;; ++line)
     {
@@ -314,17 +346,10 @@ static int run_here(const std::vector<const Test*>& chosen)
 static std::string run_apart(const std::string& command, bool& ended)
 {
     std::string text;
-    // (The command interpreter takes the outer quotes away.)
-    if (FILE* pipe = _popen(("\"" + command + " 2>&1\"").c_str(), "rt"))
-    {
-        char block[4096];
-        while (const size_t size = fread(block, 1, sizeof(block), pipe))
-            text.append(block, size);
-        const int code = _pclose(pipe);
-        ended = code == 0 || code == 1 || code == all_skipped;
-        if (!ended)
-            text += std::format("    the suite ended with the code {:#x}\n", unsigned(code));
-    }
+    const int code = Platform::run_command(command, text);
+    ended = code == 0 || code == 1 || code == all_skipped;
+    if (!ended)
+        text += std::format("    the suite ended with the code {:#x}\n", unsigned(code));
     return text;
 }
 
@@ -365,7 +390,7 @@ static int run_suites(const std::vector<const Test*>& chosen, const std::string&
         const Result r = result.get();
         Totals of;
         const size_t last = r.ended ? r.text.rfind('\n', r.text.size() - 2) + 1 : r.text.size();
-        const bool counted = r.ended && sscanf_s(r.text.c_str() + last, "%zu tests, %d failed, %d skipped", &of.run, &of.failed, &of.skipped) == 3;
+        const bool counted = r.ended && sscanf(r.text.c_str() + last, "%zu tests, %d failed, %d skipped", &of.run, &of.failed, &of.skipped) == 3;
         fwrite(r.text.data(), 1, counted ? last : r.text.size(), stdout);
         if (!counted)
         {
@@ -393,9 +418,9 @@ static int run(int argc, char** argv)
         else if (a == "--log")
             g_print_log = true;
         else if (a == "--game" && i + 1 < argc)
-            g_game = std::filesystem::absolute(argv[++i]).string();
+            g_game = fs::absolute(argv[++i]).string();
         else if (a == "--path-log" && i + 1 < argc)
-            g_path_log = std::filesystem::absolute(argv[++i]).string();
+            g_path_log = fs::absolute(argv[++i]).string();
         else
             asked.push_back(a);
     }
@@ -421,15 +446,14 @@ static int run(int argc, char** argv)
 
     // A test must not wait for anybody: a fatal error prints and ends the program, and so does a run that hangs. What the
     // engine writes beside itself goes with the scratch folder.
-    _putenv_s("GRIZZLY_UNATTENDED", "1");
+    Platform::set_variable("GRIZZLY_UNATTENDED", "1");
     std::thread([] {
         std::this_thread::sleep_for(std::chrono::minutes(5));
         printf("    a suite ends within five minutes: this one hangs\n");
         fflush(stdout);
-        TerminateProcess(GetCurrentProcess(), broken);
+        Platform::end_process(broken);
     }).detach();
-    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
-    std::filesystem::current_path(scratch_folder());
+    fs::current_path(scratch_path());
     SetLogCB(LogCallback([](void*, const char* line) {
         if (g_print_log)
             printf("    %s\n", line), fflush(stdout);
@@ -439,14 +463,12 @@ static int run(int argc, char** argv)
     }, nullptr));
     xrDebug::Initialize("");
     Core.Initialize("GrizzlyTests", "", false);
-    SetUnhandledExceptionFilter(&stopped);
-    std::set_terminate([] { stopped(nullptr); });
+    Platform::set_fault_handlers(&stops);
     const int code = run_here(chosen);
     fflush(stdout);
     leave_nothing_behind();
     // (The modules' statics were never started as a game: their destructors are not run.)
-    TerminateProcess(GetCurrentProcess(), UINT(code));
-    return code;
+    Platform::end_process(code);
 }
 } // namespace tests
 

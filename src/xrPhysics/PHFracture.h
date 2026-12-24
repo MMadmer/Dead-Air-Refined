@@ -8,8 +8,6 @@
 class CPHFracture;
 class CPHElement;
 
-using CFEEDBACK_STORAGE = xr_vector<dJointFeedback>;
-
 IC void sub_diapasones(u16& from1, u16& to1, const u16& from0, const u16& to0);
 
 class CShellSplitInfo
@@ -45,12 +43,8 @@ class CPHFracture : public CShellSplitInfo
     bool m_breaked;
     dMass m_firstM;
     dMass m_secondM;
-    // when breaked m_pos_in_element-additional force m_break_force-additional torque -x additional torque-y
-    // add_torque_z - additional torque z
     float m_break_force;
     float m_break_torque;
-    Fvector m_pos_in_element;
-    float m_add_torque_z;
     CPHFracture();
 
 public:
@@ -83,7 +77,6 @@ class CPHFracturesHolder // stored in CPHElement
 
     FRACTURE_STORAGE m_fractures;
     PH_IMPACT_STORAGE m_impacts; // filled in anytime from CPHElement applyImpulseTrace cleared in PhDataUpdate
-    CFEEDBACK_STORAGE m_feedbacks; // this store feedbacks for non contact joints
 public:
     CPHFracturesHolder();
 

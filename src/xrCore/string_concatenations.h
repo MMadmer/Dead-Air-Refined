@@ -53,23 +53,6 @@ pstr strconcat(char (&dest)[Size], const Args... sources)
     return dest;
 }
 
-// warning: do not comment this macro, as stack overflow check is very light
-// (consumes ~1% performance of STRCONCAT macro)
-#define STRCONCAT_STACKOVERFLOW_CHECK
-#ifdef STRCONCAT_STACKOVERFLOW_CHECK
-
-#define STRCONCAT(dest, ...)                                                \
-    do                                                                      \
-    {                                                                       \
-        xray::core::detail::string_tupples tupplesUniqueId(__VA_ARGS__);    \
-        size_t bufferSize = tupplesUniqueId.size();                         \
-        xray::core::detail::check_stack_overflow(static_cast<u32>(bufferSize)); \
-        (dest) = static_cast<pstr>(xr_alloca(bufferSize));                  \
-        tupplesUniqueId.concat(dest);                                       \
-    } while (0)
-
-#else //#ifdef STRCONCAT_STACKOVERFLOW_CHECK
-
 #define STRCONCAT(dest, ...)                                                \
     do                                                                      \
     {                                                                       \
@@ -77,8 +60,6 @@ pstr strconcat(char (&dest)[Size], const Args... sources)
         (dest) = static_cast<pstr>(xr_alloca(tupplesUniqueId.size()));      \
         tupplesUniqueId.concat(dest);                                       \
     } while (0)
-
-#endif //#ifdef STRCONCAT_STACKOVERFLOW_CHECK
 
 #include "string_concatenations_inline.h"
 

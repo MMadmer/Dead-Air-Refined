@@ -1677,13 +1677,13 @@ Shader* Shader::From(gvk::DeviceChild* shader, Stage stage)
     }
 }
 
-VkShaderStageFlagBits VkStageOf(Stage stage, bool mesh)
+VkShaderStageFlagBits VkStageOf(Stage stage)
 {
     switch (stage)
     {
-    case Stage::VS: return mesh ? VK_SHADER_STAGE_MESH_BIT_EXT : VK_SHADER_STAGE_VERTEX_BIT;
+    case Stage::VS: return VK_SHADER_STAGE_VERTEX_BIT;
     case Stage::PS: return VK_SHADER_STAGE_FRAGMENT_BIT;
-    case Stage::GS: return mesh ? VK_SHADER_STAGE_TASK_BIT_EXT : VK_SHADER_STAGE_GEOMETRY_BIT;
+    case Stage::GS: return VK_SHADER_STAGE_GEOMETRY_BIT;
     case Stage::HS: return VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
     case Stage::DS: return VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
     default: return VK_SHADER_STAGE_COMPUTE_BIT;

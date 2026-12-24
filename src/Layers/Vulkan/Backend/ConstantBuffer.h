@@ -28,6 +28,7 @@ public:
     //	Plain buffer member
     void set(R_constant* C, R_constant_load& L, const Fmatrix& A);
     void set(R_constant* C, R_constant_load& L, const Fvector4& A);
+    void set(R_constant* C, R_constant_load& L, const Ivector4& A);
     void set(R_constant* C, R_constant_load& L, float A);
     void set(R_constant* C, R_constant_load& L, int A);
     //	Array buffer member

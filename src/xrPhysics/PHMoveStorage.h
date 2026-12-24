@@ -8,7 +8,8 @@ class CPHPositionsPairs
 
 public:
     CPHPositionsPairs(GEOM_I i) { geom = i; }
-    void Positions(const Fvector*& p0, const Fvector*& p1);
+    // Where the shape was at the end of the last step and where it is now.
+    void Positions(Fvector& p0, Fvector& p1);
 
     CPHPositionsPairs& operator++()
     {

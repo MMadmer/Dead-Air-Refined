@@ -6,9 +6,12 @@
 set(GRIZZLY_TESTS_GAME "" CACHE PATH "A game's folder for the tests that read one: its database is only read")
 set(GRIZZLY_TESTS_UNPACKED "" CACHE PATH "The game's archives, unpacked into configs, xtra and dar2 of one folder")
 
+# (Empty: every suite there is.)
+get_property(_suites GLOBAL PROPERTY GRIZZLY_TESTS_SUITES)
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/tests/suites-$<CONFIG>.cmake" CONTENT "set(GRIZZLY_TESTS \"$<TARGET_FILE:GrizzlyTests>\")
 set(GRIZZLY_TESTS_FOLDER \"${CMAKE_SOURCE_DIR}/src/tests\")
 set(GRIZZLY_TESTS_GAME \"${GRIZZLY_TESTS_GAME}\")
+set(GRIZZLY_TESTS_SUITES \"${_suites}\")
 include(\"${CMAKE_SOURCE_DIR}/src/tests/suites.cmake\")
 ")
 file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/tests/suites.cmake" @ONLY CONTENT [[

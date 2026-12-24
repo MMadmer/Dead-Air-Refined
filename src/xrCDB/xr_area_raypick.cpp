@@ -102,9 +102,9 @@ bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float rang
                     continue;
                 ECollisionFormType tp = cform->Type();
                 if ((tgt & (rqtObject | rqtObstacle)) && (tp == cftObject) && cform->_RayQuery(Q, r_temp))
-                    return TRUE;
+                    return true;
                 if ((tgt & rqtShape) && (tp == cftShape) && cform->_RayQuery(Q, r_temp))
-                    return TRUE;
+                    return true;
             }
         }
     }
@@ -126,27 +126,27 @@ bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float rang
             if (CDB::TestRayTri(start, dir, cache->verts, _u, _v, _range, false))
             {
                 if (_range > 0 && _range < range)
-                    return TRUE;
+                    return true;
             }
 
             // 2. Polygon doesn't pick - real database query
             xrc.ray_query(CDB::OPT_ONLYFIRST, &Static, start, dir, range);
             if (0 == xrc.r_count())
             {
-                cache->set(start, dir, range, FALSE);
-                return FALSE;
+                cache->set(start, dir, range, false);
+                return false;
             }
             else
             {
                 // cache polygon
-                cache->set(start, dir, range, TRUE);
+                cache->set(start, dir, range, true);
                 CDB::RESULT* R = xrc.r_begin();
                 CDB::TRI& T = Static.get_tris()[R->id];
                 Fvector* V = Static.get_verts();
                 cache->verts[0].set(V[T.verts[0]]);
                 cache->verts[1].set(V[T.verts[1]]);
                 cache->verts[2].set(V[T.verts[2]]);
-                return TRUE;
+                return true;
             }
         }
         else
@@ -155,7 +155,7 @@ bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float rang
             return !!xrc.r_count();
         }
     }
-    return FALSE;
+    return false;
 }
 
 //--------------------------------------------------------------------------------
@@ -233,13 +233,13 @@ bool CObjectSpace::_RayPick(
 // RayQuery
 //--------------------------------------------------------------------------------
 bool CObjectSpace::RayQuery(collide::rq_results& dest, const collide::ray_defs& R, collide::rq_callback* CB,
-    LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
+    void* user_data, collide::test_callback* tb, IGameObject* ignore_object)
 {
     const RayLists lists(r_temp, r_spatial);
     return _RayQuery(dest, R, CB, user_data, tb, ignore_object);
 }
 bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_defs& R, collide::rq_callback* CB,
-    LPVOID user_data, collide::test_callback* tb, IGameObject* ignore_object)
+    void* user_data, collide::test_callback* tb, IGameObject* ignore_object)
 {
     // initialize query
     r_dest.r_clear();
@@ -290,7 +290,7 @@ bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_def
         for(auto &i : *r_temp.r_get())
         {
             r_dest.append_result(i);
-            if (!(CB ? CB(i, user_data) : TRUE))
+            if (!(CB ? CB(i, user_data) : true))
                 return r_dest.r_count();
             if (R.flags & (CDB::OPT_ONLYNEAREST | CDB::OPT_ONLYFIRST))
                 return r_dest.r_count();

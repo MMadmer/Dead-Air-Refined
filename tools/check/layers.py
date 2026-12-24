@@ -69,7 +69,9 @@ SEARCH = {
      for name in ("renderer device", "renderer backend", "renderer scene", "renderer frame", "tests")}
 SEARCH["tests"] += ["src/xrGame", "src/xrServerEntities"]
 
-PLATFORM = ["src/xrCore/Platform/*.cpp", "src/Common/PlatformWindows.inl", "src/Common/Compiler.inl"]
+# The code of one system, and the compiler's words. The headers beside these folders are one for every system.
+SYSTEMS = ("src/xrCore/Platform/Windows/", "src/xrCore/Platform/Linux/")
+PLATFORM = [folder + "*" for folder in SYSTEMS] + ["src/xrCore/Platform/*.cpp", "src/Common/Compiler.inl"]
 OWN_PROGRAMS = ["src/tests/*", "src/utils/*"]
 
 
@@ -192,6 +194,8 @@ class Engine:
                 continue
             if not found.endswith(name.removeprefix("./").rsplit("../", 1)[-1]):
                 self.wrong.append(f"{path}:{line}: \"{name}\" lies on the disk as {found}")
+            if found.startswith(SYSTEMS) and not path.startswith(SYSTEMS) and not path.endswith("/stdafx.h"):
+                self.wrong.append(f"{path}:{line}: \"{name}\" is for the code of one system and for a module's own precompiled header")
             other = self.module(found)
             if other == module or not other:
                 continue

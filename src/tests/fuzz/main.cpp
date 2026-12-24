@@ -16,6 +16,7 @@
 #include <format>
 #include <fstream>
 
+#include <windows.h>
 #include <DbgHelp.h>
 
 namespace

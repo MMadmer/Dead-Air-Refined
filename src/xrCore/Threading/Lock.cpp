@@ -4,14 +4,12 @@
 #include "stdafx.h"
 #include "Lock.hpp"
 
-static_assert(sizeof(SRWLOCK) == sizeof(void*));
-
 void Lock::Enter() noexcept
 {
-    const u32 self = GetCurrentThreadId();
+    const u32 self = Platform::thread_id();
     if (m_owner.load(std::memory_order_relaxed) != self)
     {
-        AcquireSRWLockExclusive(reinterpret_cast<SRWLOCK*>(&m_lock));
+        m_lock.lock();
         m_owner.store(self, std::memory_order_relaxed);
     }
     ++m_depth;
@@ -19,10 +17,10 @@ void Lock::Enter() noexcept
 
 bool Lock::TryEnter() noexcept
 {
-    const u32 self = GetCurrentThreadId();
+    const u32 self = Platform::thread_id();
     if (m_owner.load(std::memory_order_relaxed) != self)
     {
-        if (!TryAcquireSRWLockExclusive(reinterpret_cast<SRWLOCK*>(&m_lock)))
+        if (!m_lock.try_lock())
             return false;
         m_owner.store(self, std::memory_order_relaxed);
     }
@@ -32,9 +30,9 @@ bool Lock::TryEnter() noexcept
 
 void Lock::Leave() noexcept
 {
-    VERIFY(m_owner.load(std::memory_order_relaxed) == GetCurrentThreadId());
+    VERIFY(m_owner.load(std::memory_order_relaxed) == Platform::thread_id());
     if (--m_depth)
         return;
     m_owner.store(0, std::memory_order_relaxed);
-    ReleaseSRWLockExclusive(reinterpret_cast<SRWLOCK*>(&m_lock));
+    m_lock.unlock();
 }

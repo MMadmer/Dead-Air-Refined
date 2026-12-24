@@ -135,10 +135,15 @@ void CLevel::Send(NET_Packet& P)
         Server->OnMessage(P);
 }
 
-void CLevel::ClientReceive()
+void CLevel::ApplyHeld()
 {
     m_held.Drain([this](const GameEvent& event) { Server->Apply(event); },
         [this](NET_Packet& P) { Server->OnMessage(P); });
+}
+
+void CLevel::ClientReceive()
+{
+    ApplyHeld();
     m_messages.Drain(
         [this](const GameEvent& event)
         {
@@ -196,6 +201,10 @@ void CLevel::StateToServer(IGameObject& object, NET_Packet& P)
 
 void CLevel::StatesToServer()
 {
+    // What creatures said in their last run comes first, as in a frame of the game: a box emptied into a magazine is
+    // gone, not saved beside it.
+    ApplyHeld();
+
     NET_Packet P;
     for (u32 i = 0; IGameObject* const object = Objects.o_get_by_iterator(i); ++i)
         StateToServer(*object, P);

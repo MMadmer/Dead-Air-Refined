@@ -50,6 +50,14 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrEngine
+    NAME "Engine\\Load"
+    FILES
+    Load/LoadGraph.cpp
+    Load/LoadGraph.h
+)
+
+target_sources_grouped(
+    TARGET xrEngine
     NAME "Engine\\Start"
     FILES
     Start/EngineServices.cpp
@@ -234,8 +242,10 @@ target_sources_grouped(
     NAME "Engine\\Game API\\Environment\\Effects"
     FILES
     Rain.cpp
+    RainSound.cpp
     WindVegSound.cpp
     Rain.h
+    RainSound.h
     WindVegSound.h
     thunderbolt.cpp
     thunderbolt.h
