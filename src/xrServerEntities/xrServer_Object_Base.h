@@ -91,8 +91,8 @@ public:
     u16 ID_Phantom; // internal PhantomID, 0xffff means no phantom
     xrClientData* owner;
 
-    // spawn data
-    shared_str s_name;
+    // spawn data. A text nobody gave is an empty one in every entity: the object made from it reads the entity itself.
+    shared_str s_name{""};
     //. u8                              s_gameid;
     GameTypeChooser m_gameType;
     u8 s_RP;
@@ -104,7 +104,7 @@ public:
     Fvector o_Angle;
     CLASS_ID m_tClassID;
     int m_script_clsid;
-    shared_str m_ini_string;
+    shared_str m_ini_string{""};
     CInifile* m_ini_file;
 
     // for ALife control

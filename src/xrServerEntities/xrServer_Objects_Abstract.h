@@ -28,8 +28,8 @@ inline IServerEntityShape::~IServerEntityShape() = default;
 class CSE_Visual
 {
 public:
-    shared_str visual_name;
-    shared_str startup_animation;
+    shared_str visual_name{""};
+    shared_str startup_animation{""};
     enum
     {
         flObstacle = (1 << 0)
@@ -55,7 +55,7 @@ private:
 class CSE_Motion
 {
 public:
-    shared_str motion_name;
+    shared_str motion_name{""};
 
 public:
     CSE_Motion(LPCSTR name = nullptr);

@@ -116,7 +116,6 @@ CSE_ALifeTraderAbstract::CSE_ALifeTraderAbstract(LPCSTR caSection)
     m_fMaxItemMass = pSettings->r_float(caSection, "max_item_mass");
 
     m_sCharacterProfile = READ_IF_EXISTS(pSettings, r_string, caSection, "character_profile", "default");
-    m_SpecificCharacter = nullptr;
 
     m_community_index = NO_COMMUNITY_INDEX;
     m_rank = NO_RANK;
@@ -130,9 +129,7 @@ CSE_ALifeTraderAbstract::CSE_ALifeTraderAbstract(LPCSTR caSection)
 
 CSE_Abstract* CSE_ALifeTraderAbstract::init()
 {
-    xr_string custom_data = base()->m_ini_string.c_str() ? base()->m_ini_string.c_str() : "";
-    custom_data += "\r\n[game_info]\r\n";
-    base()->m_ini_string = custom_data.c_str();
+    base()->m_ini_string = (xr_string(base()->m_ini_string.c_str()) + "\r\n[game_info]\r\n").c_str();
 
     return (base());
 }
@@ -1502,7 +1499,6 @@ CSE_ALifeHumanStalker::CSE_ALifeHumanStalker(LPCSTR caSection)
     : CSE_ALifeHumanAbstract(caSection), CSE_PHSkeleton(caSection)
 {
     m_trader_flags.set(eTraderFlagInfiniteAmmo, true);
-    m_start_dialog = "";
 }
 
 CSE_ALifeHumanStalker::~CSE_ALifeHumanStalker() {}

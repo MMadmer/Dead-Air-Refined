@@ -366,8 +366,8 @@ class CSE_ALifeItemPDA : public CSE_ALifeItem
 
 public:
     u16 m_original_owner{ 0xffff };
-    shared_str m_specific_character;
-    shared_str m_info_portion;
+    shared_str m_specific_character{""};
+    shared_str m_info_portion{""};
 
     CSE_ALifeItemPDA(LPCSTR caSection);
     virtual CSE_ALifeItemPDA* cast_item_pda() { return this; };
@@ -385,7 +385,7 @@ class CSE_ALifeItemDocument : public CSE_ALifeItem
     using inherited = CSE_ALifeItem;
 
 public:
-    shared_str m_wDoc;
+    shared_str m_wDoc{""};
     CSE_ALifeItemDocument(LPCSTR caSection);
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);

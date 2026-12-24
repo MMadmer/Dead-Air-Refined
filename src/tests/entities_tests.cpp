@@ -129,6 +129,23 @@ public:
     }
 };
 
+// Counts the texts that are no text at all.
+struct Missing
+{
+    int count{};
+
+    template <class... Fields>
+    void operator()(Fields&... fields)
+    {
+        const auto look = [this](const auto& field)
+        {
+            if constexpr (std::is_same_v<std::remove_cvref_t<decltype(field)>, shared_str>)
+                count += !field;
+        };
+        (look(fields), ...);
+    }
+};
+
 template <class T, class F>
 void as(CSE_Abstract& e, F&& fill)
 {
@@ -136,9 +153,9 @@ void as(CSE_Abstract& e, F&& fill)
         fill(*t);
 }
 
-void fill(CSE_Abstract& e)
+template <class V>
+void fill(CSE_Abstract& e, V& v)
 {
-    Values v;
     e.set_name_replace("a_name");
     v(e.s_RP, e.o_Position, e.o_Angle, e.RespawnTime, e.ID, e.ID_Phantom, e.m_tSpawnID, e.client_data);
     // (On the ground: an item in somebody's hands sends no movement.)
@@ -345,7 +362,8 @@ TEST(entities, packets)
         }
         // (The section's name tells the classes apart; the bytes after it are the class's.)
         e.entity->s_name = "a_section";
-        fill(*e.entity);
+        Values values;
+        fill(*e.entity, values);
         // (Writing the spawn moves an item to where the entity is.)
         const std::string update = e.update();
         lines[name] = std::format("spawn {} update {}", e.spawn(), update);
@@ -357,6 +375,23 @@ TEST(entities, packets)
         out += std::format("{}\t{}\n", name, added ? line : "as " + same->second);
     }
     tests::golden_list("entities/packets.txt", out);
+}
+
+TEST(entities, a_text_nobody_gave_is_empty)
+{
+    start();
+    for (const CObjectItemAbstract* item : Factory::items())
+    {
+        const std::string name = class_name(*item);
+        const Entity e(*item, "qa_" + name);
+        if (!e.entity)
+            continue;
+        Missing missing;
+        missing(e.entity->s_name, e.entity->m_ini_string);
+        CHECK(e.entity->name_replace(), "%s", name.c_str());
+        fill(*e.entity, missing);
+        CHECK(!missing.count, "%s: %d", name.c_str(), missing.count);
+    }
 }
 
 TEST(entities, a_class_that_is_not_registered_makes_nothing)
@@ -402,7 +437,8 @@ TEST(entities, a_packet_read_is_written_the_same)
         const Entity from(*item, "qa_" + name), to(*item, "qa_" + name);
         if (!from.entity)
             continue;
-        fill(*from.entity);
+        Values values;
+        fill(*from.entity, values);
         NET_Packet packet;
         from.entity->Spawn_Write(packet, FALSE);
         packet.r_pos = 0;

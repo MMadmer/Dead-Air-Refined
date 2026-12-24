@@ -59,8 +59,8 @@ class CSE_ALifeGraphPoint : public CSE_Abstract
     using inherited = CSE_Abstract;
 
 public:
-    shared_str m_caConnectionLevelName;
-    shared_str m_caConnectionPointName;
+    shared_str m_caConnectionLevelName{""};
+    shared_str m_caConnectionPointName{""};
     u8 m_tLocations[GameGraph::LOCATION_TYPE_COUNT];
 
     CSE_ALifeGraphPoint(LPCSTR caSection);
@@ -345,8 +345,8 @@ public:
     u32 m_dwNextNodeID;
     Fvector m_tNextPosition;
     Fvector m_tAngles;
-    shared_str m_caLevelToChange;
-    shared_str m_caLevelPointToChange;
+    shared_str m_caLevelToChange{""};
+    shared_str m_caLevelPointToChange{""};
     BOOL m_bSilentMode;
 
     CSE_ALifeLevelChanger(LPCSTR caSection);
@@ -402,7 +402,7 @@ class CSE_ALifeObjectPhysic : public CSE_ALifeDynamicObjectVisual, public CSE_PH
 public:
     u32 type;
     f32 mass;
-    shared_str fixed_bones;
+    shared_str fixed_bones{""};
     CSE_ALifeObjectPhysic(LPCSTR caSection);
     virtual ~CSE_ALifeObjectPhysic();
     virtual bool used_ai_locations() const /* noexcept */;
@@ -482,28 +482,28 @@ public:
     // light color
     u32 color;
     float brightness;
-    shared_str color_animator;
+    shared_str color_animator{""};
     // light texture
-    shared_str light_texture;
+    shared_str light_texture{""};
     // range
     float range;
     float m_virtual_size;
     // bones&motions
-    shared_str light_ambient_bone;
-    shared_str light_main_bone;
-    shared_str fixed_bones;
+    shared_str light_ambient_bone{""};
+    shared_str light_main_bone{""};
+    shared_str fixed_bones{""};
     // spot
     float spot_cone_angle;
     // ambient
     float m_ambient_radius;
     float m_ambient_power;
-    shared_str m_ambient_texture;
+    shared_str m_ambient_texture{""};
     //  volumetric
     float m_volumetric_quality;
     float m_volumetric_intensity;
     float m_volumetric_distance;
     // glow
-    shared_str glow_texture;
+    shared_str glow_texture{""};
     float glow_radius;
     // game
     float m_health;
@@ -548,7 +548,7 @@ class CSE_ALifeHelicopter : public CSE_ALifeDynamicObjectVisual, public CSE_Moti
     using inherited3 = CSE_PHSkeleton;
 
 public:
-    shared_str engine_sound;
+    shared_str engine_sound{""};
     CSE_ALifeHelicopter(LPCSTR caSection);
     virtual ~CSE_ALifeHelicopter();
     virtual void load(NET_Packet& tNetPacket);
@@ -633,7 +633,7 @@ class CSE_ALifeObjectClimable : public CSE_Shape, public CSE_ALifeDynamicObject
 
 public:
     CSE_ALifeObjectClimable(LPCSTR caSection);
-    shared_str material;
+    shared_str material{""};
     virtual ~CSE_ALifeObjectClimable();
     virtual bool used_ai_locations() const /* noexcept */;
     virtual bool can_switch_offline() const /* noexcept */;
@@ -706,7 +706,7 @@ class CSE_ALifeInventoryBox : public CSE_ALifeDynamicObjectVisual
 public:
     bool m_can_take;
     bool m_closed;
-    shared_str m_tip_text;
+    shared_str m_tip_text{""};
 
     CSE_ALifeInventoryBox(LPCSTR caSection);
     virtual ~CSE_ALifeInventoryBox();

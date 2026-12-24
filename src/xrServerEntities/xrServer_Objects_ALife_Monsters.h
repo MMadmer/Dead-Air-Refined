@@ -45,7 +45,7 @@ public:
     CHARACTER_REPUTATION_VALUE m_reputation;
     CHARACTER_RANK_VALUE m_rank;
     xr_string m_character_name;
-    shared_str m_icon_name; // none until it is asked for
+    shared_str m_icon_name{""}; // none until it is asked for
 
     bool m_deadbody_can_take;
     bool m_deadbody_closed;
@@ -58,8 +58,8 @@ public:
     CHARACTER_REPUTATION_VALUE Reputation();
     void SetRank(CHARACTER_RANK_VALUE val);
 
-    shared_str m_sCharacterProfile;
-    shared_str m_SpecificCharacter;
+    shared_str m_sCharacterProfile{""};
+    shared_str m_SpecificCharacter{""};
 
 public:
     CSE_ALifeTraderAbstract(LPCSTR caSection);
@@ -196,7 +196,7 @@ class CSE_ALifeZoneVisual : public CSE_ALifeAnomalousZone, public CSE_Visual
     using inherited2 = CSE_Visual;
 
 public:
-    shared_str attack_animation;
+    shared_str attack_animation{""};
     CSE_ALifeZoneVisual(LPCSTR caSection);
     virtual ~CSE_ALifeZoneVisual();
     virtual CSE_Visual* visual();
@@ -288,8 +288,8 @@ public:
     float m_fEyeRange;
     float m_fHitPower;
     ALife::EHitType m_tHitType;
-    shared_str m_out_space_restrictors;
-    shared_str m_in_space_restrictors;
+    shared_str m_out_space_restrictors{""};
+    shared_str m_in_space_restrictors{""};
     svector<float, ALife::eHitTypeMax> m_fpImmunityFactors;
 
     ALife::_OBJECT_ID m_smart_terrain_id;
@@ -612,7 +612,7 @@ class CSE_ALifeHumanStalker : public CSE_ALifeHumanAbstract, public CSE_PHSkelet
     using inherited2 = CSE_PHSkeleton;
 
 public:
-    shared_str m_start_dialog;
+    shared_str m_start_dialog{""};
 
     CSE_ALifeHumanStalker(LPCSTR caSection);
     virtual ~CSE_ALifeHumanStalker();

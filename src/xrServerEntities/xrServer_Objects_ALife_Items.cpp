@@ -773,8 +773,8 @@ void CSE_ALifeItemPDA::STATE_Read(NET_Packet& tNetPacket, u16 size)
         int tmp, tmp2;
         tNetPacket.r(&tmp, sizeof(int));
         tNetPacket.r(&tmp2, sizeof(int));
-        m_info_portion = nullptr;
-        m_specific_character = nullptr;
+        m_info_portion = "";
+        m_specific_character = "";
     }
 }
 
@@ -801,7 +801,7 @@ void CSE_ALifeItemDocument::STATE_Read(NET_Packet& tNetPacket, u16 size)
     {
         u16 tmp;
         tNetPacket.r_u16(tmp);
-        m_wDoc = nullptr;
+        m_wDoc = "";
     }
     else
         tNetPacket.r_stringZ(m_wDoc);

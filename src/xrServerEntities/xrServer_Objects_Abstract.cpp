@@ -26,8 +26,6 @@ CSE_Visual::CSE_Visual(LPCSTR name)
         xr_strlwr(tmp);
         visual_name = tmp;
     }
-    else
-        visual_name = nullptr;
 
     startup_animation = "$editor";
     flags.zero();
@@ -60,7 +58,11 @@ void CSE_Visual::visual_write(NET_Packet& tNetPacket)
 ////////////////////////////////////////////////////////////////////////////
 // CSE_Animated
 ////////////////////////////////////////////////////////////////////////////
-CSE_Motion::CSE_Motion(LPCSTR name) { motion_name = name; }
+CSE_Motion::CSE_Motion(LPCSTR name)
+{
+    if (name)
+        motion_name = name;
+}
 CSE_Motion::~CSE_Motion() {}
 void CSE_Motion::set_motion(LPCSTR name) { motion_name = name; }
 void CSE_Motion::motion_read(NET_Packet& tNetPacket) { tNetPacket.r_stringZ(motion_name); }

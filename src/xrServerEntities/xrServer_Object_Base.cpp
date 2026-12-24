@@ -99,8 +99,9 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
     if (pSettings->line_exist(caSection, "custom_data"))
     {
         const shared_str config = pSettings->r_string(caSection, "custom_data");
-        m_ini_string = ai().get_alife() ? ai().alife().get_config(config) : CALifeSimulator::read_config(config);
-        if (!m_ini_string)
+        if (const shared_str text = ai().get_alife() ? ai().alife().get_config(config) : CALifeSimulator::read_config(config))
+            m_ini_string = text;
+        else
             Msg("! cannot open config file %s", config.c_str());
     }
 
@@ -379,7 +380,7 @@ CSE_Abstract* CSE_Abstract::base() { return (this); }
 const CSE_Abstract* CSE_Abstract::base() const { return (this); }
 CSE_Abstract* CSE_Abstract::init() { return (this); }
 LPCSTR CSE_Abstract::name() const { return s_name.c_str(); }
-LPCSTR CSE_Abstract::name_replace() const { return (s_name_replace); }
+LPCSTR CSE_Abstract::name_replace() const { return s_name_replace ? s_name_replace : ""; }
 Fvector& CSE_Abstract::position() { return (o_Position); }
 Fvector& CSE_Abstract::angle() { return (o_Angle); }
 Flags16& CSE_Abstract::flags() { return (s_flags); }
