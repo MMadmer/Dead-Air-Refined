@@ -132,12 +132,7 @@ void CHelicopter::Load(LPCSTR section)
 }
 
 void CHelicopter::reload(LPCSTR section) { inherited::reload(section); }
-void CollisionCallbackAlife(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
-{
-    do_colide = false;
-}
-
-void ContactCallbackAlife(CDB::TRI* T, dContactGeom* c) {}
+static void CollisionCallbackAlife(bool& do_collide, SPHContact& /**contact**/) { do_collide = false; }
 bool CHelicopter::net_Spawn(CSE_Abstract* DC)
 {
     SetfHealth(100.0f);
@@ -264,7 +259,7 @@ void CHelicopter::SpawnInitPhysics(CSE_Abstract* D)
     {
         PPhysicsShell()->EnabledCallbacks(FALSE);
         PPhysicsShell()->set_ObjectContactCallback(CollisionCallbackAlife);
-        PPhysicsShell()->set_ContactCallback(ContactCallbackAlife);
+        PPhysicsShell()->set_ContactCallback(nullptr);
         PPhysicsShell()->Disable();
     }
 }
@@ -517,9 +512,4 @@ void CHelicopter::load(IReader& input_packet)
     load_data(m_max_mgun_dist, input_packet);
     load_data(m_time_between_rocket_attack, input_packet);
     load_data(m_syncronize_rocket, input_packet);
-}
-void CHelicopter::net_Relcase(IGameObject* O)
-{
-    CExplosive::net_Relcase(O);
-    inherited::net_Relcase(O);
 }

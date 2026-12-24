@@ -96,16 +96,11 @@ void CEffectorZoomInertion::CalcNextPoint()
     m_vTargetVel.sub(m_vTargetPoint, m_vLastPoint);
 };
 
-bool CEffectorZoomInertion::ProcessCam(SCamEffectorInfo& info)
+bool CEffectorZoomInertion::ProcessCam(CameraPose& view)
 {
-    bool camera_moved = false;
-
     //определяем двигал ли прицелом актер
-    if (!info.d.similar(m_vOldCameraDir, m_fCameraMoveEpsilon))
-        camera_moved = true;
-
-    Fvector dir;
-    dir.sub(m_vCurrentPoint, m_vTargetPoint);
+    const Fmatrix frame = view.matrix();
+    const bool camera_moved = !frame.k.similar(m_vOldCameraDir, m_fCameraMoveEpsilon);
 
     if (m_dwTimePassed == 0)
     {
@@ -125,10 +120,11 @@ bool CEffectorZoomInertion::ProcessCam(SCamEffectorInfo& info)
 
     m_vCurrentPoint.lerp(m_vLastPoint, m_vTargetPoint, float(m_dwTimePassed) / m_dwDeltaTime);
 
-    m_vOldCameraDir = info.d;
+    m_vOldCameraDir = frame.k;
 
+    // The aim wanders over the picture: aside and up as the eye sees them.
     if (!camera_moved)
-        info.d.add(m_vCurrentPoint);
+        view.look(Fvector().mad(frame.k, frame.i, m_vCurrentPoint.x).mad(frame.j, m_vCurrentPoint.y), frame.j);
 
     m_dwTimePassed += Device.dwTimeDelta;
 

@@ -174,19 +174,24 @@ void CGameMtlLibrary::Load()
         return;
     }
 
+    IReader* F = FS.r_open(name);
+    const bool loaded = Load(*F);
+    FS.r_close(F);
+    if (loaded)
+        AppendRuntimeMaterials();
+}
+
+bool CGameMtlLibrary::Load(IReader& fs)
+{
     R_ASSERT(material_pairs.empty());
     R_ASSERT(materials.empty());
-
-    IReader* F = FS.r_open(name);
-    IReader& fs = *F;
 
     R_ASSERT(fs.find_chunk(GAMEMTLS_CHUNK_VERSION));
     const auto file_version = static_cast<EGameMtlVersion>(fs.r_u16());
     if (file_version != GAMEMTL_VERSION_COP)
     {
         Msg("CGameMtlLibrary: unsupported version [%u]. Library can't load.", file_version);
-        FS.r_close(F);
-        return;
+        return false;
     }
 
     R_ASSERT(fs.find_chunk(GAMEMTLS_CHUNK_AUTOINC));
@@ -232,6 +237,5 @@ void CGameMtlLibrary::Load()
         material_pairs_rt[idx0] = mtlPair;
         material_pairs_rt[idx1] = mtlPair;
     }
-    FS.r_close(F);
-    AppendRuntimeMaterials();
+    return true;
 }

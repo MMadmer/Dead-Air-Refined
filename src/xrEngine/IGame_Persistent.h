@@ -163,7 +163,6 @@ private:
 public:
 
     SpatialIndex SpatialSpace{ "Spatial objects" };
-    SpatialIndex SpatialSpacePhysic{ "Spatial physics" };
 
     IGame_ObjectPool ObjectPool;
     CEnvironment* pEnvironment;

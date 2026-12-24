@@ -29,6 +29,8 @@
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
 
+#include <ode/misc.h>
+
 #ifdef DEBUG
 #endif
 //////////////////////////////////////////////////////////////
@@ -37,6 +39,12 @@
 CPHWorld* ph_world = nullptr;
 
 IPHWorld* physics_world() { return ph_world; }
+// The module's own, not a world's: an object may be made before the world of a level and freed after it.
+SpatialIndex& physics_bodies()
+{
+    static SpatialIndex s_bodies{"Physics bodies"};
+    return s_bodies;
+}
 void create_physics_world(CObjectSpace* os, CObjectList* lo)
 {
     ph_world = xr_new<CPHWorld>();
@@ -117,6 +125,8 @@ void CPHWorld::Create(CObjectSpace* os, CObjectList* lo)
     dWorldID phWorld = nullptr;
     m_object_space = os;
     m_level_objects = lo;
+    // The iterative solver takes the rows of an island in a random order: every world starts from the same one.
+    dRandSetSeed(0);
     m_commander = xr_new<CPHCommander>();
 
     dWorldSetAutoEnableDepthSF1(phWorld, 100000000);
@@ -153,7 +163,7 @@ void CPHWorld::Destroy()
     dJointGroupEmpty(ContactGroup);
     dJointGroupDestroy(ContactGroup);
     ContactFeedBacks.clear();
-    ContactEffectors.clear();
+    ContactEffectors.Release();
     dCloseODE();
     dCylinderClassUser = -1;
     dRayMotionsClassUser = -1;
@@ -190,6 +200,8 @@ void CPHWorld::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("Physics:      %2.2fms, %2.1f%%", stats.MovCollision.result, percentage);
     font.OutNext("- collider:   %2.2fms", stats.Collision.result);
     font.OutNext("- solver:     %2.2fms, %d", stats.Core.result, stats.Core.count);
+    const SpatialIndex::Counts bodies = physics_bodies().counts();
+    font.OutNext("- bodies:     %u in %u blocks, laid out %u times", bodies.things, bodies.blocks, bodies.layouts);
     if (alert && stats.MovCollision.result > 5.0f)
         alert->Print(font, "Physics   > 5ms:  %3.1f", stats.MovCollision.result);
 }
@@ -229,11 +241,11 @@ void CPHWorld::Step()
     {
         CPHObject* obj = (*i_object);
 #ifdef DEBUG
-        debug_output().DBG_ObjBeforeCollision(obj);
+        debug_output().DBG_ObjBeforeCollision(obj->ref_object());
 #endif
         obj->Collide();
 #ifdef DEBUG
-        debug_output().DBG_ObjAfterCollision(obj);
+        debug_output().DBG_ObjAfterCollision(obj->ref_object());
 #endif
         ++i_object;
     }
@@ -245,7 +257,7 @@ void CPHWorld::Step()
     {
         CPHObject* obj = (*i_object);
         if (debug_output().ph_dbg_draw_mask().test(phDbgDrawEnabledAABBS))
-            debug_output().DBG_DrawPHObject(obj);
+            obj->dbg_draw_aabb();
         ++i_object;
     }
 #endif
@@ -255,15 +267,7 @@ void CPHWorld::Step()
         CPHObject* obj = (*i_object);
         ++i_object;
 
-#ifdef DEBUG
-        debug_output().DBG_ObjBeforePhTune(obj);
-#endif
-
         obj->PhTune(fixed_step);
-
-#ifdef DEBUG
-        debug_output().DBG_ObjeAfterPhTune(obj);
-#endif
     }
 
     for (i_update_object = m_update_objects.begin(); m_update_objects.end() != i_update_object;)
@@ -300,12 +304,12 @@ void CPHWorld::Step()
 #endif
 
 #ifdef DEBUG
-        debug_output().DBG_ObjBeforeStep(obj);
+        debug_output().DBG_ObjBeforeStep(obj->ref_object());
 #endif
         obj->IslandStep(fixed_step);
 
 #ifdef DEBUG
-        debug_output().DBG_ObjAfterStep(obj);
+        debug_output().DBG_ObjAfterStep(obj->ref_object());
 #endif
     }
 
@@ -317,14 +321,10 @@ void CPHWorld::Step()
         ++i_object;
         obj->IslandReinit();
 
-#ifdef DEBUG
-        debug_output().DBG_ObjBeforePhDataUpdate(obj);
-#endif
-
         obj->PhDataUpdate(fixed_step);
 
 #ifdef DEBUG
-        debug_output().DBG_ObjAfterPhDataUpdate(obj);
+        debug_output().DBG_ObjAfterPhDataUpdate(obj->ref_object());
 #endif
 
         obj->spatial_move();
@@ -340,9 +340,7 @@ void CPHWorld::Step()
 #ifdef DEBUG
     debug_output().dbg_contacts_num() = ContactGroup->num;
 #endif
-    dJointGroupEmpty(ContactGroup); // this is to be called after PhDataUpdate!!!-the order is critical!!!
-    ContactFeedBacks.empty();
-    ContactEffectors.empty();
+    EndContactsPass(); // this is to be called after PhDataUpdate!!!-the order is critical!!!
 }
 
 void CPHWorld::StepTouch()
@@ -369,9 +367,7 @@ void CPHWorld::StepTouch()
         obj->IslandReinit();
         obj->spatial_move();
     }
-    dJointGroupEmpty(ContactGroup);
-    ContactFeedBacks.empty();
-    ContactEffectors.empty();
+    EndContactsPass();
 }
 
 u32 CPHWorld::CalcNumSteps(u32 dTime)
@@ -426,6 +422,7 @@ void CPHWorld::FrameStep(dReal step)
     debug_output().DBG_DrawStatBeforeFrameStep();
 #endif
     b_processing = true;
+    physics_bodies().update();
 
     if (ph_console::g_bDebugDumpPhysicsStep && it_number > 20)
         Msg("!!! TOO MANY PHYSICS STEPS PER FRAME = %d !!!", it_number);

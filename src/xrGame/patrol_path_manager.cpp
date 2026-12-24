@@ -198,8 +198,8 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
     }
     VERIFY3(m_path->vertex(m_curr_point_index) || show_restrictions(m_object), m_path_name.c_str(), m_game_object->cName().c_str());
 
-    m_game_object->callback(GameObject::ePatrolPathInPoint)(
-        m_game_object->lua_game_object(), u32(ScriptEntity::eActionTypeMovement), m_curr_point_index);
+    if (const auto& listener = m_game_object->callback(GameObject::ePatrolPathInPoint))
+        listener(m_game_object->lua_game_object(), u32(ScriptEntity::eActionTypeMovement), m_curr_point_index);
 
     u32 count = 0; // количество разветвлений
     float sum = 0.f; // сумма весов разветвления

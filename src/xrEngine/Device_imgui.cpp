@@ -215,10 +215,6 @@ void CRenderDevice::DestroyImGui()
     if (!m_imgui_context)
         return;
 
-    m_imgui_render->OnDeviceDestroy();
-    GEnv.RenderFactory->DestroyImGuiRender(m_imgui_render);
-    m_imgui_render = nullptr;
-
 #ifdef IMGUI_ENABLE_VIEWPORTS
     ImGui::DestroyPlatformWindows();
 #endif

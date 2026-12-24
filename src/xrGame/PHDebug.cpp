@@ -6,7 +6,6 @@
 
 #include "xrPhysics/MathUtils.h"
 
-#include "xrPhysics/ExtendedGeom.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PhysicsShell.h"
 
@@ -60,31 +59,15 @@ enum EDBGPHDrawMode
 } dbg_ph_draw_mode = dmSecondaryThread;
 u32 cash_draw_remove_time = u32(-1);
 
-struct SPHObjDBGDraw : public SPHDBGDrawAbsract
-{
-    SPHObjDBGDraw(const CPHObject* obj)
-    {
-        AABB.set(obj->AABB);
-        AABB_center.set(obj->spatial.sphere.P);
-    }
-    void render() override { Level().debug_renderer().draw_aabb(AABB_center, AABB.x, AABB.y, AABB.z, color_xrgb(255, 0, 0)); }
-    Fvector AABB;
-    Fvector AABB_center;
-};
-void DBG_DrawPHObject(const CPHObject* obj) { DBG_DrawPHAbstruct(xr_new<SPHObjDBGDraw>(obj)); }
 struct SPHContactDBGDraw : public SPHDBGDrawAbsract
 {
     bool is_cyl;
     Fvector norm;
     Fvector pos;
     float depth;
-    SPHContactDBGDraw(const dContact& c)
+    SPHContactDBGDraw(const Fvector& point, const Fvector& normal, float contact_depth, bool cylinder)
+        : is_cyl(cylinder), norm(normal), pos(point), depth(contact_depth)
     {
-
-        is_cyl = IsCyliderContact(c);
-        norm.set(cast_fv(c.geom.normal));
-        pos.set(cast_fv(c.geom.pos));
-        depth = c.geom.depth;
     }
     void render() override
     {
@@ -97,7 +80,10 @@ struct SPHContactDBGDraw : public SPHDBGDrawAbsract
     }
 };
 
-void DBG_DrawContact(const dContact& c) { DBG_DrawPHAbstruct(xr_new<SPHContactDBGDraw>(c)); }
+void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth, bool cylinder)
+{
+    DBG_DrawPHAbstruct(xr_new<SPHContactDBGDraw>(point, normal, depth, cylinder));
+}
 struct SPHDBGDrawTri : public SPHDBGDrawAbsract
 {
     Fvector v[3];
@@ -878,60 +864,57 @@ void DBG_PH_NetRelcase(IGameObject* obj)
         trace_object = nullptr;
 }
 
-bool is_trace_obj(CPHObject* obj)
+static bool is_trace_obj(IPhysicsShellHolder* obj)
 {
-    return trace_object && smart_cast<IGameObject*>(obj->ref_object()) == trace_object;
+    return trace_object && smart_cast<IGameObject*>(obj) == trace_object;
 }
 
-void DBG_ObjBeforeCollision(CPHObject* obj)
+void DBG_ObjBeforeCollision(IPhysicsShellHolder* obj)
 {
     if (is_trace_obj(obj))
         DBG_OpenCashedDraw();
 }
-void DBG_ObjAfterCollision(CPHObject* obj)
+void DBG_ObjAfterCollision(IPhysicsShellHolder* obj)
 {
     if (is_trace_obj(obj))
         DBG_ClosedCashedDraw(50000);
 }
 
-void DBG_ObjBeforePhTune(CPHObject* obj) {}
-void DBG_ObjeAfterPhTune(CPHObject* obj) {}
 Fvector dbg_trace_prev_pos = {0, 0, 0};
-void DBG_ObjBeforeStep(CPHObject* obj)
+void DBG_ObjBeforeStep(IPhysicsShellHolder* obj)
 {
     if (is_trace_obj(obj))
     {
         DBG_OpenCashedDraw();
-        if (obj->ref_object()->ObjectPPhysicsShell())
+        if (obj->ObjectPPhysicsShell())
         {
-            obj->ref_object()->ObjectPPhysicsShell()->dbg_draw_force(0.1f, color_xrgb(0, 0, 255));
+            obj->ObjectPPhysicsShell()->dbg_draw_force(0.1f, color_xrgb(0, 0, 255));
             Fmatrix form = Fidentity;
-            obj->ref_object()->ObjectPPhysicsShell()->GetGlobalTransformDynamic(&form);
+            obj->ObjectPPhysicsShell()->GetGlobalTransformDynamic(&form);
             dbg_trace_prev_pos.set(form.c);
         }
     }
 }
 
-void DBG_ObjAfterStep(CPHObject* obj)
+void DBG_ObjAfterStep(IPhysicsShellHolder* obj)
 {
     if (is_trace_obj(obj))
     {
-        if (obj->ref_object()->ObjectPPhysicsShell())
+        if (obj->ObjectPPhysicsShell())
         {
-            obj->ref_object()->ObjectPPhysicsShell()->dbg_draw_velocity(0.1f, color_xrgb(255, 0, 0));
+            obj->ObjectPPhysicsShell()->dbg_draw_velocity(0.1f, color_xrgb(255, 0, 0));
         }
     }
 }
 
-void DBG_ObjBeforePhDataUpdate(CPHObject* obj) {}
-void DBG_ObjAfterPhDataUpdate(CPHObject* obj)
+void DBG_ObjAfterPhDataUpdate(IPhysicsShellHolder* obj)
 {
     if (!is_trace_obj(obj))
         return;
-    if (obj->ref_object()->ObjectPPhysicsShell())
+    if (obj->ObjectPPhysicsShell())
     {
         Fmatrix form = Fidentity;
-        obj->ref_object()->ObjectPPhysicsShell()->GetGlobalTransformDynamic(&form);
+        obj->ObjectPPhysicsShell()->GetGlobalTransformDynamic(&form);
         DBG_DrawLine(dbg_trace_prev_pos, form.c, color_xrgb(255, 0, 0));
     }
     DBG_ClosedCashedDraw(50000);
@@ -945,8 +928,10 @@ class CPHDebugOutput : public IDebugOutput
     void DBG_DrawStatAfterFrameStep() override { ::DBG_DrawStatAfterFrameStep(); }
     void DBG_OpenCashedDraw() override { ::DBG_OpenCashedDraw(); }
     void DBG_ClosedCashedDraw(u32 remove_time) override { ::DBG_ClosedCashedDraw(remove_time); }
-    void DBG_DrawPHObject(const CPHObject* obj) override { ::DBG_DrawPHObject(obj); }
-    void DBG_DrawContact(const dContact& c) override { ::DBG_DrawContact(c); }
+    void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth, bool cylinder) override
+    {
+        ::DBG_DrawContact(point, normal, depth, cylinder);
+    }
     void DBG_DrawTri(CDB::RESULT* T, u32 c) override { ::DBG_DrawTri(T, c); }
     void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c) override { ::DBG_DrawTri(T, V_verts, c); }
     void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c) override { ::DBG_DrawLine(p0, p1, c); }
@@ -1001,14 +986,11 @@ class CPHDebugOutput : public IDebugOutput
         return ::dbg_vel_collid_damage_to_display;
     }
 
-    void DBG_ObjAfterPhDataUpdate(CPHObject* obj) override { ::DBG_ObjAfterPhDataUpdate(obj); }
-    void DBG_ObjBeforePhDataUpdate(CPHObject* obj) override { ::DBG_ObjBeforePhDataUpdate(obj); }
-    void DBG_ObjAfterStep(CPHObject* obj) override { ::DBG_ObjAfterStep(obj); }
-    void DBG_ObjBeforeStep(CPHObject* obj) override { ::DBG_ObjBeforeStep(obj); }
-    void DBG_ObjeAfterPhTune(CPHObject* obj) override { ::DBG_ObjeAfterPhTune(obj); }
-    void DBG_ObjBeforePhTune(CPHObject* obj) override { ::DBG_ObjBeforePhTune(obj); }
-    void DBG_ObjAfterCollision(CPHObject* obj) override { ::DBG_ObjAfterCollision(obj); }
-    void DBG_ObjBeforeCollision(CPHObject* obj) override { ::DBG_ObjBeforeCollision(obj); }
+    void DBG_ObjBeforeCollision(IPhysicsShellHolder* obj) override { ::DBG_ObjBeforeCollision(obj); }
+    void DBG_ObjAfterCollision(IPhysicsShellHolder* obj) override { ::DBG_ObjAfterCollision(obj); }
+    void DBG_ObjBeforeStep(IPhysicsShellHolder* obj) override { ::DBG_ObjBeforeStep(obj); }
+    void DBG_ObjAfterStep(IPhysicsShellHolder* obj) override { ::DBG_ObjAfterStep(obj); }
+    void DBG_ObjAfterPhDataUpdate(IPhysicsShellHolder* obj) override { ::DBG_ObjAfterPhDataUpdate(obj); }
 public:
     CPHDebugOutput() { ph_debug_output = this; }
 } ph_debug_output_impl;

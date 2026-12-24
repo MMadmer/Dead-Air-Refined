@@ -4,6 +4,7 @@
 #include "Level.h"
 #include "Actor.h"
 #include "ActorEffector.h"
+#include "Common/math/Damp.h"
 #include "Inventory.h"
 #include "HudItem.h"
 #include "xrEngine/CustomHUD.h"
@@ -94,7 +95,7 @@ private:
 
 public:
     CAlienEffector(ECamEffectorType type, CAI_Bloodsucker* obj);
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
 };
 
 CAlienEffector::CAlienEffector(ECamEffectorType type, CAI_Bloodsucker* obj) : inherited(type, flt_max)
@@ -112,16 +113,8 @@ CAlienEffector::CAlienEffector(ECamEffectorType type, CAI_Bloodsucker* obj) : in
     m_current_fov = MIN_FOV;
 }
 
-bool CAlienEffector::ProcessCam(SCamEffectorInfo& info)
+bool CAlienEffector::ProcessCam(CameraPose& view)
 {
-    // Инициализация
-    Fmatrix Mdef;
-    Mdef.identity();
-    Mdef.j.set(info.n);
-    Mdef.k.set(info.d);
-    Mdef.i.crossproduct(info.n, info.d);
-    Mdef.c.set(info.p);
-
     // set angle
     if (angle_lerp(dangle_current.x, dangle_target.x, ANGLE_SPEED, Device.fTimeDelta))
     {
@@ -149,12 +142,13 @@ bool CAlienEffector::ProcessCam(SCamEffectorInfo& info)
     def_lerp(m_inertion, 1 - rel_dist, rel_dist, Device.fTimeDelta);
 
     // set pos and dir with inertion
-    m_prev_eye_matrix.c.inertion(cur_matrix.c, m_inertion);
-    m_prev_eye_matrix.k.inertion(cur_matrix.k, m_inertion);
+    const float left = Damp::left_of_share(m_inertion, Device.fTimeDelta);
+    m_prev_eye_matrix.c.inertion(cur_matrix.c, left);
+    m_prev_eye_matrix.k.inertion(cur_matrix.k, left);
     Fvector::generate_orthonormal_basis_normalized(m_prev_eye_matrix.k, m_prev_eye_matrix.j, m_prev_eye_matrix.i);
 
-    // apply position and direction
-    Mdef = m_prev_eye_matrix;
+    view.look(m_prev_eye_matrix.k, m_prev_eye_matrix.j);
+    view.position = m_prev_eye_matrix.c;
 
     // set fov
     float rel_speed = monster->m_fCurSpeed / 15.f;
@@ -163,19 +157,11 @@ bool CAlienEffector::ProcessCam(SCamEffectorInfo& info)
     float m_target_fov = MIN_FOV + (MAX_FOV - MIN_FOV) * rel_speed;
     def_lerp(m_current_fov, m_target_fov, FOV_SPEED, Device.fTimeDelta);
 
-    info.fFov = m_current_fov;
+    view.fov = m_current_fov;
     //////////////////////////////////////////////////////////////////////////
 
     // Установить углы смещения
-    Fmatrix R;
-    R.setHPB(dangle_current.x, dangle_current.y, dangle_current.z);
-
-    Fmatrix mR;
-    mR.mul(Mdef, R);
-
-    info.d.set(mR.k);
-    info.n.set(mR.j);
-    info.p.set(mR.c);
+    view.turn(dangle_current.x, dangle_current.y, dangle_current.z);
 
     return TRUE;
 }

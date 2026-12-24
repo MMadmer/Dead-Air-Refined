@@ -125,8 +125,8 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
 | Pose | the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
-| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, offline life |
-| End | queues are swapped |
+| Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
+| End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
 
 So a key reaches the picture of the frame that hears it: the player's turn asks his body for the motion, the steps give
 it, and the camera stands where the body came to. What the frame update of an object asks of the physics - a push, a
@@ -138,6 +138,11 @@ touchpad moved while the turns, the steps and the other objects took their time,
 phase, so sensitivity, limits, windows and scripts hold and nothing is told twice. It stops at the first press: a press
 is heard in the Input phase, with the view it was made at. The camera, the hands and the shots of a frame see one view,
 and nothing turns it afterwards.
+
+**Time to spare** (`Device.spare_time`) is a part of what the primary thread waited in the last frames for the card and for
+the frame limit. A system of the End phase that has work which may wait - the collector of the scripts - takes it from
+there and says how much it used, and the wait that follows is shorter by as much. A machine whose processor holds the
+frames back has none.
 
 The time of a frame is read once, into `Device.clock` (`src/xrCore/FrameClock.h`): microseconds of the world and of the
 computer, in 64 bits. `dwTimeGlobal`, `fTimeGlobal` and what scripts are told follow from it, and new code takes the
@@ -164,7 +169,8 @@ all others.
 - **Phases.** The first turn comes in the frame after the registration, the second one after a part of the period that
   the number of registration gives: what a load or a squad brings at once does not think at once for ever after.
 - **Threads.** Objects are registered and leave from any thread, in the middle of a turn too. Turns run on the primary
-  thread.
+  thread, the offline life's as well: its update runs the scripts of the game, which reach the news, the map, the
+  sounds and the windows, so there is no line it could work beside.
 
 `dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
 took, since the last call.
@@ -251,7 +257,11 @@ object's class or a part of it. **What has to react to an end** keeps an `Object
 watches of the objects that went are told, once, in the order the objects were queued and the latest watch first, with
 the object still whole. `IGameObject::net_Relcase` is the old way, a call to every listener for every destroyed object:
 it reaches the classes that answer `hears_farewells` and the script binders whose class defines it, and a class that
-keeps references and watches instead overrides neither. Handles are never saved.
+keeps references and watches instead overrides neither. Of the engine's own only the creatures are left there
+(`CEntityAlive` and what is made of it, and a car with a memory), because what they remember of others
+(`CMemoryManager`, the enemies, the corpses, the groups) is made of pointers: whoever makes it of references takes them
+off, and nothing new joins them. The binders stay: `net_Relcase` of a Lua class is a promise to mods. Handles are never
+saved.
 
 **A creature** is a body (physics character, `BodyFrame`), a locomotion (`Walk`, `Surface`, `Fly`, `Wheels`...), a
 navigation space, senses, a brain and abilities. The navigation spaces - the level's graph for the ground, a volume for
@@ -274,7 +284,8 @@ What a weapon is comes from definitions, each section read once (`weapon_def.h`,
 `section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
 values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
-`combat/WeaponStats.cpp`.
+`combat/WeaponStats.cpp`. Every other value of a section that an update asks for has a definition in the same way: the bones
+a stalker aims with are `stalker_bones.h`.
 
 **A bone is moved by what is declared on it**, never by a function of its own. The motions give its place; over them
 stand the layers of the model (`poses::Layer`, `src/xrCore/Animation/PoseLayers.h`): a place in the model or in the
@@ -292,6 +303,36 @@ frame that is drawn a job of the phase Pose -, and becomes a contact, a point an
 alone. So a creature nobody poses asks for no ground, and a foot meets the ground of this very frame. Its rays leave
 every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
 creature brings bones and contacts, not a solver.
+
+**The solver of the physics is `xrPhysics`' own.** The build gives its headers to no other module, so none of its types,
+macros or functions can be named outside. The rest of the engine knows shells, elements and joints (`PhysicsShell.h`), the
+shapes they carry (`xrEngine/IPhysicsGeometry.h`), characters (`PHCharacter.h`), the world (`IPHWorld.h`) and contacts
+(`PhysicsContact.h`), all in the engine's vectors and numbers.
+
+A contact is judged by the callbacks of its two shapes. Each sees the contact from its own side: `own` is the shape the
+callback belongs to, `other` what it met, the normal points into `own`; the level's triangles are an `other` with a material
+and nothing else. A callback decides whether the two collide, how (friction, softness, correction) and who gives way
+(`SPHContact::EResponse`); it runs inside a step, so it creates and destroys nothing in the world. What a body does to the
+level - marks, sounds, splashes - hears of it by `SPHLevelContact`.
+
+**What the player sees** is made by one `CameraRig` (`src/xrEngine/camera`), which `CLevel` owns. A camera keeps its yaw
+and pitch in the frame it is linked to - the world's, or that of the thing that carries it - and makes a `CameraPose` of
+them: a position, a rotation whose up is free, the vertical of that frame, a lens. It gives the pose once a frame,
+whoever the player looks through, and the rig lays the effects over it in a fixed order: those that move the view, the
+latest first; a scene that owns the view outright; a demo. An effect is added and found at once, may leave from its own
+update or from a callback, and changes the pose by a step in the camera's own frame, never by the world's axes. When a
+step is lost with its effect, what is left of it dies out by an exact spring, so a chain of `.anm` files has no seam and
+an effect cut short does not jump; another camera near by is come to the same way, a far one is a cut. The hands hang on
+a pose of their own, which only the effects with `SetHudAffect` move. Whatever follows a target over time does so by
+`src/Common/math/Damp.h`, which gives one path at any frame rate.
+
+**Where a camera may stand** is asked of `CameraClearance` (`src/xrGame/player`), never of the physics' world. Once a frame
+it gathers what is around - the level's triangles, the shapes of things' bones, a pillar for each creature on its feet - and
+sweeps a box the size of the near plane through it by separating axes (`src/Common/math/BoxSweep.h`), so nothing is too
+thin to be met. The eye goes from the middle of the body up and aside to its place and slides along what it meets; a lean
+goes along its arc as far as there is room, and no roll is asked beyond that; a camera outside goes back from the point it
+looks past, closer at once and away again smoothly. What a body walks through does not stop a camera, and no camera
+comes so near to a person that it sees into him.
 
 **A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
 light, the bone it stands at, a colour or a track, a light round it - and switches it on and off. What burns is placed
@@ -342,6 +383,12 @@ animation leads its bodies step by step of the physics, so that they have the ve
 from the engine as released under `src/tests/golden`. What must not change - bytes of saves, the names Lua sees, console
 commands, resolved configs - is a golden; what must stay within a tolerance - speeds, jump heights, reload times - is a
 corpus with tolerances. A run of the game proves a picture, a feel or a whole; everything else is proven here.
+
+The physics has such a corpus (`physics`, `src/tests/physics_tests.cpp` over `physics_stage.h`): a scene builds its ground,
+materials, bodies and characters in code, runs the world by frames and names what it measured, each number with the
+tolerance it is held to. The last line of a record, `trace`, is a hash of every state of the scene: it stays the same as
+long as the solver and its input do, so a change that only moves code keeps it. A change of the solver records the scenes
+again and answers for every number that left its tolerance.
 
 Where the time of a frame goes is read, not guessed: a scope names itself by a zone (`src/xrCore/Prof.h`), and the
 editor's Profiler window and `dar_trace` (`src/xrEngine/Profile`) show the zones of every thread and the passes of the card

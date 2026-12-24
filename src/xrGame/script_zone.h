@@ -24,8 +24,6 @@ public:
     void reinit() override;
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
-    void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return true; }
     void shedule_Update(u32 dt) override;
     void feel_touch_new(IGameObject* O) override;
     void feel_touch_delete(IGameObject* O) override;

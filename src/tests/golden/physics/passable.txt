@@ -1,0 +1,3 @@
+box_height                           0.1990 +- 0.0200
+actor_height                        -0.0015 +- 0.0200
+trace a2c2da17dba20cf1

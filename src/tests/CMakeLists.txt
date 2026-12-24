@@ -4,7 +4,7 @@ include("${CMAKE_SOURCE_DIR}/cmake/XRay.Program.cmake")
 
 if (WIN32)
     file(GLOB _tests CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*_tests.cpp")
-    list(APPEND _tests sound/SoundMeter.cpp sound/SoundMeter.h sound/SoundScene.cpp sound/SoundScene.h)
+    list(APPEND _tests physics_stage.cpp physics_stage.h sound/SoundMeter.cpp sound/SoundMeter.h sound/SoundScene.cpp sound/SoundScene.h)
 
     # These see a module from inside: its headers, its definitions.
     set_source_files_properties(animation_tests.cpp PROPERTIES
