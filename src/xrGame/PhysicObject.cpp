@@ -251,6 +251,7 @@ void CPhysicObject::Load(LPCSTR section)
 {
     inherited::Load(section);
     CPHSkeleton::Load(section);
+    m_is_ai_obstacle = pSettings->read_if_exists<bool>(section, "is_ai_obstacle", true);
 }
 
 void CPhysicObject::shedule_Update(u32 dt)
@@ -413,12 +414,6 @@ void CPhysicObject::set_collision_hit_callback(ICollisionHitCallback* cc)
 }
 
 //////////////////////////////////////////////////////////////////////////
-
-//////////////////////////////////////////////////////////////////////////
-bool CPhysicObject::is_ai_obstacle() const
-{
-    return !!(READ_IF_EXISTS(pSettings, r_bool, cNameSect(), "is_ai_obstacle", true));
-}
 
 // network synchronization ----------------------------
 
