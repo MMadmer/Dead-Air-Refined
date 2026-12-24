@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Backend/ConstantCache.h"
+#include "Layers/Vulkan/Backend/SlotBindings.h"
 #include "Layers/Vulkan/Core/descriptor_sets.h"
 #include "Layers/Vulkan/Core/memory_ranges.h"
 #include "Layers/Vulkan/Render/BoneSet.h"
@@ -666,6 +667,85 @@ TEST(render, a_draw_reads_the_constants_set_last)
     use(second, of_second);
     cache.flush(context);
     CHECK(context.read(Stage::VS, 0) == 10 && context.read(Stage::VS, 1) == 21, "the context was cleared by another hand");
+}
+
+TEST(render, a_stage_reads_what_its_slot_was_given_last)
+{
+    using namespace xray::render;
+    using gvk::Stage;
+    constexpr u32 kStages = u32(Stage::Count), kSlots = 32;
+    int objects[8]{}, foreign = 0;
+
+    // The slots of a context, and what a shader has to find in them. A slot nobody has named yet holds what another hand
+    // left there, and has to keep it.
+    int* context[kStages][kSlots];
+    int* wanted[kStages][kSlots];
+    const auto cleared_by_another_hand = [&] {
+        for (u32 stage = 0; stage < kStages; ++stage)
+        {
+            std::fill(std::begin(context[stage]), std::end(context[stage]), &foreign);
+            std::fill(std::begin(wanted[stage]), std::end(wanted[stage]), &foreign);
+        }
+    };
+    cleared_by_another_hand();
+
+    SlotBindings<int, kSlots> slots;
+    u32 calls = 0;
+    const auto flush = [&] {
+        calls = 0;
+        slots.flush([&](Stage stage, u32 first, u32 count, int* const* run) {
+            ++calls;
+            std::copy_n(run, count, context[u32(stage)] + first);
+        });
+    };
+    const auto set = [&](Stage stage, u32 slot, int* object) {
+        slots.set(stage, slot, object);
+        wanted[u32(stage)][slot] = object;
+    };
+
+    set(Stage::PS, 0, &objects[0]);
+    set(Stage::PS, 31, &objects[1]);
+    flush();
+    CHECK(calls == 2, "the unknown slots between two are not said: %u calls", calls);
+    for (u32 slot = 1; slot < 31; ++slot)
+        set(Stage::PS, slot, &objects[2]);
+    flush();
+    CHECK(calls == 1, "a run is one call: %u", calls);
+    set(Stage::PS, 3, &objects[3]);
+    set(Stage::PS, 9, nullptr);
+    flush();
+    CHECK(calls == 1, "two changes among known slots: %u calls", calls);
+    CHECK(slots.bound(Stage::PS) == ~(1u << 9) && !slots.bound(Stage::VS), "%08x bound", slots.bound(Stage::PS));
+    set(Stage::PS, 3, &objects[3]);
+    set(Stage::PS, 9, nullptr);
+    flush();
+    CHECK(!calls, "the same again: %u calls", calls);
+
+    slots.forget();
+    cleared_by_another_hand();
+    CHECK(!slots.holds(Stage::PS, 3, &objects[3]) && !slots.holds(Stage::PS, 9, nullptr), "nothing is known");
+    set(Stage::PS, 9, nullptr);
+    flush();
+    CHECK(calls == 1 && !context[u32(Stage::PS)][9], "null is said to a context nothing is known of");
+
+    tests::Random random{0x51D7};
+    for (u32 round = 0; round < 20000; ++round)
+    {
+        for (u32 change = random.below(6); change; --change)
+        {
+            const u32 pick = random.below(9);
+            set(Stage(random.below(kStages)), random.below(kSlots), pick < 8 ? &objects[pick] : nullptr);
+        }
+        if (!random.below(500))
+        {
+            slots.forget();
+            cleared_by_another_hand();
+        }
+        if (random.below(3))
+            continue;
+        flush();
+        CHECK(!memcmp(context, wanted, sizeof(context)), "round %u", round);
+    }
 }
 
 TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)

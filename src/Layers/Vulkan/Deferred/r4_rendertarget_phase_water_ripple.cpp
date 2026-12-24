@@ -91,7 +91,7 @@ void da_water_ripple_reset()
 }
 
 // One compute pass of the solver: the element's shader and input, the given scratch as its
-// output, then everything unbound again so the next pass can swap the two.
+// output.
 static void da_ripple_compute(CBackend& cmd_list, SPass& P, gvk::UnorderedAccessView* out, u32 groups_x,
     u32 groups_y, const std::function<void()>& constants)
 {
@@ -106,7 +106,6 @@ static void da_ripple_compute(CBackend& cmd_list, SPass& P, gvk::UnorderedAccess
     cmd_list.Compute(groups_x, groups_y, 1);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    cmd_list.clear_CS_resources();
 }
 
 // The real-space half of a step as a compute pass (da_water_ripple.cs, the async path):
@@ -478,8 +477,8 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
         real_space_constants();
         cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-        // The scratch just drawn into is the compute passes' input and, two passes on, their
-        // output: a target still bound as a render target cannot be bound as either.
+        // The pass ends here: the scratch just drawn into is the compute passes' input and, two passes on, their
+        // output.
         cmd_list.set_RT(nullptr, 0);
         cmd_list.set_RT(nullptr, 1);
         cmd_list.set_RT(nullptr, 2);

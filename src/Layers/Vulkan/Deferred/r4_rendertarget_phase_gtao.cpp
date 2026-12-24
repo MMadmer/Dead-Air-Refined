@@ -139,7 +139,7 @@ bool CRenderTarget::phase_gtao_cs(CBackend& cmd_list, bool verify)
 
     PIX_EVENT_CTX(cmd_list, phase_gtao_cs);
 
-    // Neither target may stay bound for output while it is written through a UAV.
+    // The pass before ends here: the occlusion is compute work.
     cmd_list.set_RT(nullptr, 0);
     cmd_list.set_RT(nullptr, 1);
     cmd_list.set_RT(nullptr, 2);
@@ -161,7 +161,6 @@ bool CRenderTarget::phase_gtao_cs(CBackend& cmd_list, bool verify)
         cmd_list.Compute(groups_x, groups_y, 1);
         gvk::UnorderedAccessView* none = nullptr;
         ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-        cmd_list.clear_CS_resources();
     };
     {
         PIX_EVENT_CTX(cmd_list, gtao_render_cs);

@@ -11,32 +11,34 @@ namespace gvk::impl
 {
 namespace
 {
-// Engine array setters: up to Direct3D 11's slot count per call.
+// The views or the samplers of a stage: up to Direct3D 11's slot count per call.
 constexpr UINT kMaxArray = gvk::COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; // 128
 
 template <class T>
-using ArraySetter = void (Context::*)(UINT, UINT, T* const*);
+using ArraySetter = void (Context::*)(gvk::Stage, UINT, UINT, T* const*);
 
 template <class T, ArraySetter<T> M>
 struct SetArray final : StreamCommand
 {
+    gvk::Stage stage = gvk::Stage::VS;
     UINT start = 0, num = 0;
     T* items[1];
     static void Exec(Context& c, StreamCommand* self)
     {
         auto* cmd = static_cast<SetArray*>(self);
-        (c.*M)(cmd->start, cmd->num, cmd->items);
+        (c.*M)(cmd->stage, cmd->start, cmd->num, cmd->items);
     }
 };
 
 template <class T, ArraySetter<T> M>
-void PushArray(CommandStream* stream, UINT start, UINT num, T* const* items)
+void PushArray(CommandStream* stream, gvk::Stage stage, UINT start, UINT num, T* const* items)
 {
     using Cmd = SetArray<T, M>;
     num = (std::min)(num, kMaxArray);
     const size_t bytes = sizeof(Cmd) + size_t(num ? num - 1 : 0) * sizeof(T*);
     auto* cmd = new (stream->Reserve(bytes)) Cmd();
     cmd->run = &Cmd::Exec;
+    cmd->stage = stage;
     cmd->start = start;
     cmd->num = num;
     if (items)
@@ -142,24 +144,15 @@ ULONG FrontContext::Release()
 
 // ---- bindings -----------------------------------------------------------------------------------
 
-#define XRVK_FRONT_ARRAY(Name, Type)                                                                                  \
-    void FrontContext::Name(UINT start, UINT num, Type* const* items)                               \
-    {                                                                                                                \
-        PushArray<Type, &Context::Name>(m_stream, start, num, items);                                                \
-    }
-XRVK_FRONT_ARRAY(VSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(PSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(GSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(HSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(DSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(CSSetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_ARRAY(VSSetSamplers, gvk::SamplerState)
-XRVK_FRONT_ARRAY(PSSetSamplers, gvk::SamplerState)
-XRVK_FRONT_ARRAY(GSSetSamplers, gvk::SamplerState)
-XRVK_FRONT_ARRAY(HSSetSamplers, gvk::SamplerState)
-XRVK_FRONT_ARRAY(DSSetSamplers, gvk::SamplerState)
-XRVK_FRONT_ARRAY(CSSetSamplers, gvk::SamplerState)
-#undef XRVK_FRONT_ARRAY
+void FrontContext::SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views)
+{
+    PushArray<gvk::ShaderResourceView, &Context::SetShaderResources>(m_stream, stage, start, num, views);
+}
+
+void FrontContext::SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers)
+{
+    PushArray<gvk::SamplerState, &Context::SetSamplers>(m_stream, stage, start, num, samplers);
+}
 
 UINT64 FrontContext::Frame()
 {

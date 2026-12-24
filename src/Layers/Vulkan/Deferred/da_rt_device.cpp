@@ -247,13 +247,10 @@ DaRtSection::DaRtSection()
     if (!g_rt_device.empty_uav || !m_context)
         return;
     m_open = true;
-    // The layer keeps the compute bindings and the targets until the section closes: reading them back here would
-    // wait for its recording thread every frame.
+    // The layer keeps the compute bindings until the section closes: reading them back here would wait for its
+    // recording thread every frame.
     gvk::SaveComputeSection(m_context, da_rt_max_inputs + 1, da_rt_max_outputs);
-    m_context->CSSetSamplers(0, 4, g_rt_device.samplers);
-    // The passes read the depth and targets the frame still has bound for output, which the layer would read as
-    // null inputs. The pass's outputs come back when the section closes.
-    m_context->EndPass();
+    m_context->SetSamplers(gvk::Stage::CS, 0, 4, g_rt_device.samplers);
 }
 
 DaRtSection::~DaRtSection()
@@ -267,8 +264,7 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
     if (!m_open || !d.pipeline || d.input_count > da_rt_max_inputs || d.output_count > da_rt_max_outputs ||
         d.constants_size > da_rt_max_constants)
         return false;
-    // Outputs before inputs (the layer unbinds the input of a resource bound as an output); the scene
-    // follows the inputs at t16 (rt/rt_common.hlsli).
+    // The scene follows the inputs at t16 (rt/rt_common.hlsli).
     gvk::UnorderedAccessView* outputs[da_rt_max_outputs]{};
     for (u32 i = 0; i < d.output_count; ++i)
         outputs[i] = d.outputs[i];
@@ -288,7 +284,7 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
     push.raw_output = d.raw_output ? d.raw_output : da_rt_address(g_rt_device.empty_uav);
     m_context->CSSetShader(d.pipeline, nullptr, 0);
     m_context->CSSetUnorderedAccessViews(0, da_rt_max_outputs, outputs, nullptr);
-    m_context->CSSetShaderResources(0, da_rt_max_inputs + 1, inputs);
+    m_context->SetShaderResources(gvk::Stage::CS, 0, da_rt_max_inputs + 1, inputs);
     gvk::SetComputePushConstants(m_context, &push, sizeof(push));
     gvk::ConstantBinding constants{{}, 0, gvk::Stage::CS};
     if (d.constants_size && !m_context->WriteConstants(d.constants, d.constants_size, constants.constants))

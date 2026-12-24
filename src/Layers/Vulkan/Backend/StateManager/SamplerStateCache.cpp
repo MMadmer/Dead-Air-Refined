@@ -76,18 +76,12 @@ void CSamplerStateCache::SetSceneMipBias(float extraBias, u32 minAniso)
     m_uiSceneMinAniso = minAniso;
     for (StateRecord& rec : m_StateArray)
         CreateSceneState(rec);
-    InvalidateBoundArrays();
 }
 
 void CSamplerStateCache::UseSceneBias(u32 contextId, bool use)
 {
     VERIFY(contextId < R__NUM_CONTEXTS);
-    if (m_bSceneBias[contextId] == use)
-        return;
-
     m_bSceneBias[contextId] = use;
-    // Only this context's bindings: the others may be recording on their own threads.
-    ZeroMemory(m_boundSamplerArrays[contextId], sizeof(m_boundSamplerArrays[contextId]));
 }
 
 CSamplerStateCache::SHandle CSamplerStateCache::FindState(const StateDecs& desc, u32 StateCRC)
@@ -121,137 +115,16 @@ void CSamplerStateCache::ClearStateArray()
     }
 
     m_StateArray.clear();
-    ZeroMemory(m_boundSamplerCounts, sizeof(m_boundSamplerCounts));
-    InvalidateBoundArrays();
 }
 
-void CSamplerStateCache::ResetContext(u32 contextId)
+gvk::SamplerState* CSamplerStateCache::state(u32 contextId, SHandle handle) const
 {
     VERIFY(contextId < R__NUM_CONTEXTS);
-    ZeroMemory(m_boundSamplerCounts[contextId], sizeof(m_boundSamplerCounts[contextId]));
-    ZeroMemory(m_boundSamplerArrays[contextId], sizeof(m_boundSamplerArrays[contextId]));
-}
-
-bool CSamplerStateCache::IsAlreadyBound(
-    u32 contextId, ShaderStage stage, const HArray& samplers) const
-{
-    return m_boundSamplerArrays[contextId][static_cast<u32>(stage)] == &samplers;
-}
-
-void CSamplerStateCache::MarkBound(u32 contextId, ShaderStage stage, const HArray& samplers)
-{
-    m_boundSamplerArrays[contextId][static_cast<u32>(stage)] = &samplers;
-}
-
-void CSamplerStateCache::InvalidateBoundArrays()
-{
-    ZeroMemory(m_boundSamplerArrays, sizeof(m_boundSamplerArrays));
-}
-
-u32 CSamplerStateCache::PrepareSamplerStates(
-    u32 contextId, ShaderStage stage, const HArray& samplers,
-    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT])
-{
-    VERIFY(contextId < R__NUM_CONTEXTS);
-    VERIFY(samplers.size() <= gvk::COMMONSHADER_SAMPLER_SLOT_COUNT);
-    for (u32 i = 0; i < samplers.size(); ++i)
-    {
-        if (samplers[i] != hInvalidHandle)
-        {
-            VERIFY(samplers[i] < m_StateArray.size());
-            const StateRecord& rec = m_StateArray[samplers[i]];
-            pSS[i] = m_bSceneBias[contextId] && rec.m_pSceneState ? rec.m_pSceneState : rec.m_pState;
-        }
-    }
-
-    auto& previousCount = m_boundSamplerCounts[contextId][static_cast<u32>(stage)];
-    const auto applyCount = std::max<u32>(static_cast<u32>(samplers.size()), previousCount);
-    previousCount = static_cast<u8>(samplers.size());
-    return applyCount;
-}
-
-void CSamplerStateCache::VSApplySamplers(u32 context_id, HArray& samplers)
-{
-    if (IsAlreadyBound(context_id, ShaderStage::Vertex, samplers))
-        return;
-    if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Vertex)])
-        return;
-
-    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
-    const auto count = PrepareSamplerStates(context_id, ShaderStage::Vertex, samplers, pSS);
-    if (count)
-        HW.get_context(context_id)->VSSetSamplers(0, count, pSS);
-    MarkBound(context_id, ShaderStage::Vertex, samplers);
-}
-
-void CSamplerStateCache::PSApplySamplers(u32 context_id, HArray& samplers)
-{
-    if (IsAlreadyBound(context_id, ShaderStage::Pixel, samplers))
-        return;
-    if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Pixel)])
-        return;
-
-    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
-    const auto count = PrepareSamplerStates(context_id, ShaderStage::Pixel, samplers, pSS);
-    if (count)
-        HW.get_context(context_id)->PSSetSamplers(0, count, pSS);
-    MarkBound(context_id, ShaderStage::Pixel, samplers);
-}
-
-void CSamplerStateCache::GSApplySamplers(u32 context_id, HArray& samplers)
-{
-    if (IsAlreadyBound(context_id, ShaderStage::Geometry, samplers))
-        return;
-    if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Geometry)])
-        return;
-
-    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
-    const auto count = PrepareSamplerStates(context_id, ShaderStage::Geometry, samplers, pSS);
-    if (count)
-        HW.get_context(context_id)->GSSetSamplers(0, count, pSS);
-    MarkBound(context_id, ShaderStage::Geometry, samplers);
-}
-
-void CSamplerStateCache::HSApplySamplers(u32 context_id, HArray& samplers)
-{
-    if (IsAlreadyBound(context_id, ShaderStage::Hull, samplers))
-        return;
-    if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Hull)])
-        return;
-
-    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
-    const auto count = PrepareSamplerStates(context_id, ShaderStage::Hull, samplers, pSS);
-    if (count)
-        HW.get_context(context_id)->HSSetSamplers(0, count, pSS);
-    MarkBound(context_id, ShaderStage::Hull, samplers);
-}
-
-void CSamplerStateCache::DSApplySamplers(u32 context_id, HArray& samplers)
-{
-    if (IsAlreadyBound(context_id, ShaderStage::Domain, samplers))
-        return;
-    if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Domain)])
-        return;
-
-    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
-    const auto count = PrepareSamplerStates(context_id, ShaderStage::Domain, samplers, pSS);
-    if (count)
-        HW.get_context(context_id)->DSSetSamplers(0, count, pSS);
-    MarkBound(context_id, ShaderStage::Domain, samplers);
-}
-
-void CSamplerStateCache::CSApplySamplers(u32 context_id, HArray& samplers)
-{
-    if (IsAlreadyBound(context_id, ShaderStage::Compute, samplers))
-        return;
-    if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Compute)])
-        return;
-
-    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
-    const auto count = PrepareSamplerStates(context_id, ShaderStage::Compute, samplers, pSS);
-    if (count)
-        HW.get_context(context_id)->CSSetSamplers(0, count, pSS);
-    MarkBound(context_id, ShaderStage::Compute, samplers);
+    if (handle == hInvalidHandle)
+        return nullptr;
+    VERIFY(handle < m_StateArray.size());
+    const StateRecord& rec = m_StateArray[handle];
+    return m_bSceneBias[contextId] && rec.m_pSceneState ? rec.m_pSceneState : rec.m_pState;
 }
 
 void CSamplerStateCache::SetMaxAnisotropy(u32 uiMaxAniso)
@@ -281,7 +154,6 @@ void CSamplerStateCache::SetMaxAnisotropy(u32 uiMaxAniso)
         rec.m_desc = desc;
         CreateSceneState(rec);
     }
-    InvalidateBoundArrays();
 }
 
 void CSamplerStateCache::SetMipLODBias(float uiMipLODBias)
@@ -305,6 +177,5 @@ void CSamplerStateCache::SetMipLODBias(float uiMipLODBias)
         rec.m_desc = desc;
         CreateSceneState(rec);
     }
-    InvalidateBoundArrays();
 }
 } // namespace xray::render

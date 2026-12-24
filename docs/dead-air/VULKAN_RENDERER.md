@@ -143,6 +143,13 @@ renderers are removed. The documents of its features are in `render-features/`.
   nobody asked for in 60 frames is written anew before it is bound, so a set never names a new object that the driver
   gave an old handle. Such idle sets also take the next contents of their layout: a context holds about as many as it
   used in the last second. Null descriptors (`VK_EXT_robustness2`) stand in for unbound slots.
+  What a stage reads stays in its slots from work to work and nothing has to be let go of before it is written: a view
+  whose resource the same draw or dispatch writes reads as null there, and the next work reads it again. The backend
+  keeps one record of the slots of a list (`SlotBindings.h`), whoever filled them - a pass's texture list, a view set by
+  hand (`CBackend::set_Resource`), the samplers of a state object - and tells the context right before a draw or a
+  dispatch what changed since the last one. A texture list lets go of the slots of the list before it that it does not name;
+  a view set by hand stays until its slot is set again. A texture whose view changes (streaming, a slice, a season) moves
+  `CTexture::view_epoch`, by which a list bound again knows to look.
 - **Constants.** A constant buffer is no object of the device: `Context::WriteConstants` copies the values into the frame's
   memory and `SetConstants` binds ranges of it, any number of slots and stages in one command. The renderer keeps the
   values of a shader's buffer per context (`ConstantValues`; buffers of one name and layout are one, whatever shaders
@@ -499,9 +506,8 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
   builds and compacting copies are ordered by barriers (`gvk::AccelBarrier`), the skinned vertices and the vegetation's
   tables, which the device writes, go to their read state before every pass (`da_rt_require_geometry`), the scene's
   textures go to their read layout when they changed (`gvk::RequireRead`, `TextureWriteGeneration`).
-  A section takes the frame's render targets off while it runs and puts them back: the passes read the depth the
-  frame still has bound as its depth target, and an input that is also bound for output reads as null (the
-  occlusion then took every pixel for sky and traced nothing).
+  A section leaves the frame's render targets where they are: a dispatch ends the rendering, and the depth it reads
+  goes back to being the depth target at the next draw.
 - **Objects.** Every acceleration structure in a buffer of its own (256-byte aligned, as the scratch), compacted
   sizes through a query pool, the empty scene a built top level without instances, frame data (instances,
   per-frame tables) in the context's frame memory by address. Vertex and index buffers carry the

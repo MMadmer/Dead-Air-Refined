@@ -599,15 +599,6 @@ void da_async_verify_compare(CBackend& cmd_list, pcstr name, gvk::Texture2D* liv
     ctx->ClearUnorderedAccessViewUint(g_verify.counter_uav, zero);
     g_verify.kept_alias[output]->surface_set(kept->copy);
     g_verify.live_alias[output]->surface_set(live);
-    // Nothing compared may still be bound for output, and the backend must bind the aliases anew.
-    // The targets come back afterwards: the combine draws on into the targets it bound.
-    gvk::RenderTargetView* bound[4];
-    for (u32 slot = 0; slot < 4; ++slot)
-    {
-        bound[slot] = cmd_list.get_RT(slot);
-        cmd_list.set_RT(nullptr, slot);
-    }
-    cmd_list.clear_CS_resources();
 
     SPass& P = *target.s_async_compare->E[output]->passes[0];
     cmd_list.set_States(P.state);
@@ -620,9 +611,6 @@ void da_async_verify_compare(CBackend& cmd_list, pcstr name, gvk::Texture2D* liv
     cmd_list.Compute((desc.Width + 7) / 8, (desc.Height + 7) / 8, 1);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    cmd_list.clear_CS_resources();
-    for (u32 slot = 0; slot < 4; ++slot)
-        cmd_list.set_RT(bound[slot], slot);
 
     ctx->CopyResource(staging, g_verify.counter);
     g_verify.results.push_back({ output, desc.Width * desc.Height, staging });

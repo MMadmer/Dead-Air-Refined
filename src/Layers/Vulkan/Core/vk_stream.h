@@ -235,9 +235,9 @@ public:
     UINT64 Frame() override;
     bool WriteConstants(const void* data, UINT bytes, gvk::Constants& constants) override;
     void SetConstants(const gvk::ConstantBinding* bindings, UINT count) override;
-    void PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex) override;
     void Draw(UINT vertexCount, UINT startVertex) override;
@@ -249,13 +249,9 @@ public:
     void DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex, INT baseVertex, UINT startInstance) override;
     void GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void IASetPrimitiveTopology(gvk::PrimitiveTopology topology) override;
-    void VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void Begin(gvk::Asynchronous* async) override;
     void End(gvk::Asynchronous* async) override;
     HRESULT GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
-    void GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void BeginPass(const gvk::PassDesc& desc) override;
     void EndPass() override;
     void OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT sampleMask) override;
@@ -276,16 +272,10 @@ public:
     void ClearView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
     void ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format format) override;
     void ExecuteCommandList(gvk::CommandList* list, BOOL restoreState) override;
-    void HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs, const UINT* initialCounts) override;
     void CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void ClearState() override;
     void Flush() override;
     gvk::DeviceContextType GetType() override { return gvk::DEVICE_CONTEXT_IMMEDIATE; }

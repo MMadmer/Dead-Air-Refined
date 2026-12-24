@@ -4420,11 +4420,6 @@
    "gvk": "CSamplerStateCache",
    "why": "the renderer's own class, named after DirectX until task A1 stage 4"
   },
-  "dx11ShaderResourceStateCache": {
-   "kind": "class",
-   "gvk": "CShaderResourceStateCache",
-   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
-  },
   "dx11State": {
    "kind": "class",
    "gvk": "CRenderState",

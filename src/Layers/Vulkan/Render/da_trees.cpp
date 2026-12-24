@@ -3489,10 +3489,10 @@ public:
                 continue;
             CGpuTimerScope gpu(slot == CGpuTimers::Count ? CGpuTimers::VegCut : slot, view && slot != CGpuTimers::Count);
             mesh_begin(cmd, *s, pass, sun, texel);
-            cmd.SRVSManager.SetVSResource(7, kind == 1 ? mesh_lv_b.srv : mesh_v_b.srv);
-            cmd.SRVSManager.SetVSResource(8, kind == 2 ? mesh_bloom_b.srv : mesh_leaf_b.srv);
-            cmd.SRVSManager.SetVSResource(9, items.srv);
-            cmd.SRVSManager.SetVSResource(10, recs.srv);
+            cmd.set_Resource(gvk::Stage::VS, 7, kind == 1 ? mesh_lv_b.srv : mesh_v_b.srv);
+            cmd.set_Resource(gvk::Stage::VS, 8, kind == 2 ? mesh_bloom_b.srv : mesh_leaf_b.srv);
+            cmd.set_Resource(gvk::Stage::VS, 9, items.srv);
+            cmd.set_Resource(gvk::Stage::VS, 10, recs.srv);
             cmd.set_CullMode(view && kind == 0 ? (g.cw ? CULL_CW : CULL_CCW) : CULL_NONE);
             // (w: the group's first record + 1 - the vertex shaders read each draw's own: r3\da_tree_mesh_vs.h.)
             cmd.set_c("da_tree_mesh", 0.f, 0.f, 0.f, std::bit_cast<float>(plan.rec0 + g.first + 1));
@@ -3500,7 +3500,6 @@ public:
             HW.get_context(cmd.context_id)->IASetIndexBuffer(mesh_ib, gvk::FORMAT_R32_UINT, 0);
             cmd.RenderIndirect(args.buf, g.first * kArgWords * 4, g.count);
             ++calls;
-            mesh_end(cmd);
         }
         cmd.set_CullMode(CULL_CCW);
     }
@@ -4034,7 +4033,7 @@ bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, u
         const Plants::IndexRun sites = tb.dead ? Plants::IndexRun{0, 0} : M.bloom_sites();
         if (!sites.count || !P.mesh_bloom_b.srv)
             return false;
-        cmd.SRVSManager.SetVSResource(8, P.mesh_bloom_b.srv);
+        cmd.set_Resource(gvk::Stage::VS, 8, P.mesh_bloom_b.srv);
         M.bloom_constants(cmd, row);
         cmd.set_Geometry(P.mesh_geom);
         HW.get_context(cmd.context_id)->IASetIndexBuffer(P.mesh_ib, gvk::FORMAT_R32_UINT, 0);
@@ -4046,8 +4045,8 @@ bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, u
     const Plants::IndexRun ir = leaf ? M.leaf_run(0, 0, true) : Plants::IndexRun{lv.ifirst, lv.icount};
     if (!ir.count)
         return false;
-    cmd.SRVSManager.SetVSResource(7, leaf ? P.mesh_lv_b.srv : P.mesh_v_b.srv);
-    cmd.SRVSManager.SetVSResource(8, P.mesh_leaf_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 7, leaf ? P.mesh_lv_b.srv : P.mesh_v_b.srv);
+    cmd.set_Resource(gvk::Stage::VS, 8, P.mesh_leaf_b.srv);
     M.constants(cmd, level, kind, row);
     cmd.set_Geometry(P.mesh_geom);
     HW.get_context(cmd.context_id)->IASetIndexBuffer(P.mesh_ib, gvk::FORMAT_R32_UINT, 0);

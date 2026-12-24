@@ -14,7 +14,8 @@
 
 #include "Layers/Vulkan/Deferred/R_Backend_LOD.h"
 #include "Layers/Vulkan/Backend/StateManager/StateManager.h"
-#include "Layers/Vulkan/Backend/StateManager/ShaderResourceStateCache.h"
+#include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
+#include "Layers/Vulkan/Backend/SlotBindings.h"
 #include "Layers/Vulkan/Backend/StateManager/StateCache.h"
 
 #include "FVF.h"
@@ -62,7 +63,6 @@ public:
     gvk::InputLayout* m_pInputLayout;
     SDeclaration* m_pInputLayoutDecl;
     const xr_vector<u8>* m_pInputLayoutSignature;
-    u32 texture_slice_epoch{};
 private:
     // The pass of the draws that follow: four colour targets, the depth and the rate.
     gvk::PassDesc m_pass;
@@ -122,23 +122,17 @@ private:
     bool scissor_enabled{};
     bool scissor_valid{};
 
-    // Lists
+    // The texture list the slots follow and the state of the textures' views it was bound in (CTexture::view_epoch).
+    // Null once a slot was set by hand.
     STextureList* T;
+    u32 texture_view_epoch{};
 
-    // Lists-expanded
-    CTexture* textures_ps[CTexture::mtMaxPixelShaderTextures]; // stages
-    //CTexture* textures_vs[5]; // dmap + 4 vs
-    CTexture* textures_vs[CTexture::mtMaxVertexShaderTextures]; // vs
-    CTexture* textures_gs[CTexture::mtMaxGeometryShaderTextures]; // 4 vs
-    s8 last_texture_ps;
-    s8 last_texture_vs;
-    s8 last_texture_gs;
-    CTexture* textures_hs[CTexture::mtMaxHullShaderTextures]; // 4 vs
-    CTexture* textures_ds[CTexture::mtMaxDomainShaderTextures]; // 4 vs
-    CTexture* textures_cs[CTexture::mtMaxComputeShaderTextures]; // 4 vs
-    s8 last_texture_hs;
-    s8 last_texture_ds;
-    s8 last_texture_cs;
+    // What the stages read, and the texture whose list filled a slot: null when it was set by hand. A list that does not
+    // name a texture's slot lets it go.
+    SlotBindings<gvk::ShaderResourceView, 32> resources;
+    SlotBindings<gvk::SamplerState, gvk::COMMONSHADER_SAMPLER_SLOT_COUNT> samplers;
+    CTexture* textures[u32(gvk::Stage::Count)][decltype(resources)::kSlots]{};
+    u32 textures_bound[u32(gvk::Stage::Count)]{};
 
 public:
     struct _stats
@@ -180,26 +174,11 @@ public:
     bool detailRendering{};
 
 public:
-    CTexture* get_ActiveTexture(u32 stage)
+    CTexture* get_ActiveTexture(u32 id)
     {
-        if (stage < CTexture::rstVertex)
-            return textures_ps[stage];
-
-        if (stage < CTexture::rstGeometry)
-            return textures_vs[stage - CTexture::rstVertex];
-        if (stage < CTexture::rstHull)
-            return textures_gs[stage - CTexture::rstGeometry];
-
-        if (stage < CTexture::rstDomain)
-            return textures_hs[stage - CTexture::rstHull];
-
-        if (stage < CTexture::rstCompute)
-            return textures_ds[stage - CTexture::rstDomain];
-
-        if (stage < CTexture::rstInvalid)
-            return textures_cs[stage - CTexture::rstCompute];
-        VERIFY(!"Invalid texture stage");
-        return nullptr;
+        const CTexture::Slot at = CTexture::slot_of(id);
+        VERIFY(at.index < resources.kSlots);
+        return textures[u32(at.stage)][at.index];
     }
 
     float o_hemi;
@@ -248,8 +227,12 @@ public:
 
     void set_Textures(STextureList* T);
     void set_Textures(ref_texture_list& T) { set_Textures(&*T); }
-    void clear_CS_resources();
-
+    // The views and the samplers stay in their slots from draw to draw and from pass to pass. Nothing has to be let go
+    // of before it is written: what writes a resource reads it as null there, and the next work reads it again.
+    void set_Resource(gvk::Stage stage, u32 slot, gvk::ShaderResourceView* view);
+    void set_Resources(gvk::Stage stage, u32 first, u32 count, gvk::ShaderResourceView* const* views);
+    // The slots past the array, and those of an invalid handle, read the context's default sampler.
+    void set_Samplers(gvk::Stage stage, const CSamplerStateCache::HArray& handles);
 
     IC void set_Pass(SPass* P);
     void set_Pass(ref_pass& P) { set_Pass(&*P); }
@@ -509,6 +492,8 @@ private:
     void ApplyPrimitieTopology(gvk::PrimitiveTopology Topology);
     // The draws that waited (R_draws), as one call.
     friend class R_draws;
+    // What changed of the views, the samplers and the constants reaches the context right before the work that reads it.
+    ICF void commit_bindings(gvk::Context& context);
     void RenderRanges(const gvk::DrawRange* ranges, u32 count, u32 vertices, u32 triangles);
 
 private:
@@ -535,7 +520,6 @@ private:
 
 public:
     CStateManager StateManager;
-    CShaderResourceStateCache SRVSManager;
 };
 #pragma warning(pop)
 

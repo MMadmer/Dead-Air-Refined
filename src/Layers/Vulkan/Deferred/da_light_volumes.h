@@ -27,9 +27,9 @@ struct DaLvAir
 // the last batch or alone, the visible unshadowed lamps: their lighting into the accumulator (bound by
 // phase_accumulator). The spots among them have their shadow transforms (compute_xf_spot).
 DaLvAir da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_vector<light*>* unshadowed);
-// The last draw's records and projectors for a compute pass (r3\da_lv_lamp.h), bound before its dispatch and unbound after,
-// and the constants of it, set with the pass's own.
-void da_lv_bind_compute(CBackend& cmd_list, bool bound);
+// The last draw's records and projectors for a compute pass (r3\da_lv_lamp.h), bound before its dispatch, and the
+// constants of it, set with the pass's own.
+void da_lv_bind_compute(CBackend& cmd_list);
 void da_lv_set_axes(CBackend& cmd_list);
 // A level load, a new render target: the buffer and the shaders go, made again at the next draw.
 void da_lv_reset();

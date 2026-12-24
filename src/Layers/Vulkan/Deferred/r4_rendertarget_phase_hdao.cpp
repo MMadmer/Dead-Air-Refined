@@ -34,6 +34,5 @@ void CRenderTarget::phase_hdao()
 
     gvk::UnorderedAccessView* uav = nullptr;
     context->CSSetUnorderedAccessViews(0, 1, &uav, &UAVInitialCounts);
-    RCache.clear_CS_resources();
 }
 } // namespace xray::render

@@ -858,7 +858,6 @@ void CFluidManager::DispatchKernel(ComputeKernel kernel, size_t target, const st
             u32(m_iTextureDepth - 2 + int(brick) - 1) / brick);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    RCache.clear_CS_resources();
 }
 
 //	The draw path's texture patch (find_texture_stage), on the kernel's own list.
@@ -882,8 +881,7 @@ void CFluidManager::SimulateDaFireCompute(float timestep, const CFluidData::DaFi
 
     PIX_EVENT(simulate_fluid_compute);
 
-    //  No volume may stay bound for output while a kernel reads or writes it; the context's pass
-    //  ends now (a pending change would only reach it at the next draw).
+    //  The kernels draw nothing: the context's pass ends now (a pending change would only reach it at the next draw).
     for (u32 i = 0; i < 4; ++i)
         RCache.set_RT(nullptr, i);
     RCache.set_ZB(nullptr);

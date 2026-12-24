@@ -1,7 +1,5 @@
 #pragma once
 
-#include "StateManager/ShaderResourceStateCache.h"
-
 namespace xray::render
 {
 IC void CBackend::set_RT(gvk::RenderTargetView* RT, u32 ID)
@@ -318,6 +316,17 @@ IC void CBackend::ApplyPrimitieTopology(gvk::PrimitiveTopology Topology)
     }
 }
 
+ICF void CBackend::commit_bindings(gvk::Context& context)
+{
+    resources.flush([&](gvk::Stage stage, u32 first, u32 count, gvk::ShaderResourceView* const* views) {
+        context.SetShaderResources(stage, first, count, views);
+    });
+    samplers.flush([&](gvk::Stage stage, u32 first, u32 count, gvk::SamplerState* const* states) {
+        context.SetSamplers(stage, first, count, states);
+    });
+    constants.flush(context);
+}
+
 IC void CBackend::Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 ThreadGroupCountZ)
 {
     draws.flush();
@@ -326,11 +335,9 @@ IC void CBackend::Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 Thre
     stat.compute.groups_y = ThreadGroupCountY;
     stat.compute.groups_z = ThreadGroupCountZ;
 
-    SRVSManager.Apply(context_id);
     StateManager.Apply();
-    //  State manager may alter constants
     gvk::Context* context = HW.get_context(context_id);
-    constants.flush(*context);
+    commit_bindings(*context);
     context->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
 }
 
@@ -339,11 +346,9 @@ IC void CBackend::ComputeIndirect(gvk::Buffer* args, u32 offset)
     draws.flush();
     stat.compute.calls++;
 
-    SRVSManager.Apply(context_id);
     StateManager.Apply();
-    //  State manager may alter constants
     gvk::Context* context = HW.get_context(context_id);
-    constants.flush(*context);
+    commit_bindings(*context);
     context->DispatchIndirect(args, offset);
 }
 
@@ -383,14 +388,12 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV
     // UINT IndexCount,
     // UINT StartIndexLocation,
     // INT BaseVertexLocation
-    SRVSManager.Apply(context_id);
     ApplyRTandZB();
     if (!ApplyVertexLayout())
         return;
     StateManager.Apply();
-    //  State manager may alter constants
     gvk::Context* context = HW.get_context(context_id);
-    constants.flush(*context);
+    commit_bindings(*context);
     context->DrawIndexed(iIndexCount, startI, baseV);
 
     PGO(Msg("PGO:DIP:%dv/%df", countV, PC));
@@ -417,13 +420,12 @@ IC void CBackend::RenderInstanced(
     stat.render.polys += PC * instanceCount;
 
     ApplyPrimitieTopology(topology);
-    SRVSManager.Apply(context_id);
     ApplyRTandZB();
     if (!ApplyVertexLayout())
         return;
     StateManager.Apply();
     gvk::Context* context = HW.get_context(context_id);
-    constants.flush(*context);
+    commit_bindings(*context);
     context->DrawIndexedInstanced(
         indexCount, instanceCount, startI, baseV, 0);
 
@@ -445,14 +447,12 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 startV, u32 PC)
     stat.render.polys += PC;
 
     ApplyPrimitieTopology(Topology);
-    SRVSManager.Apply(context_id);
     ApplyRTandZB();
     if (!ApplyVertexLayout())
         return;
     StateManager.Apply();
-    //  State manager may alter constants
     gvk::Context* context = HW.get_context(context_id);
-    constants.flush(*context);
+    commit_bindings(*context);
     context->Draw(iVertexCount, startV);
     PGO(Msg("PGO:DIP:%dv/%df", 3 * PC, PC));
 }

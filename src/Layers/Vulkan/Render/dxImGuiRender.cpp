@@ -61,8 +61,8 @@ void imgui_release(T*& object)
 }
 
 void imgui_reset_state(const ImDrawList*, const ImDrawCmd*) {} // an identifier: Render re-applies its state
-void imgui_sampler_linear(const ImDrawList*, const ImDrawCmd*) { g_imgui.drawing->PSSetSamplers(0, 1, &g_imgui.linear); }
-void imgui_sampler_nearest(const ImDrawList*, const ImDrawCmd*) { g_imgui.drawing->PSSetSamplers(0, 1, &g_imgui.nearest); }
+void imgui_sampler_linear(const ImDrawList*, const ImDrawCmd*) { g_imgui.drawing->SetSamplers(gvk::Stage::PS, 0, 1, &g_imgui.linear); }
+void imgui_sampler_nearest(const ImDrawList*, const ImDrawCmd*) { g_imgui.drawing->SetSamplers(gvk::Stage::PS, 0, 1, &g_imgui.nearest); }
 
 bool imgui_shader(pcstr name, pcstr source, pcstr target, xr_vector<u8>& code)
 {
@@ -227,7 +227,7 @@ void imgui_setup_state(const ImDrawData* data, gvk::Context* context)
     context->VSSetShader(g_imgui.vs, nullptr, 0);
     context->SetConstants(&constants, 1);
     context->PSSetShader(g_imgui.ps, nullptr, 0);
-    context->PSSetSamplers(0, 1, &g_imgui.linear);
+    context->SetSamplers(gvk::Stage::PS, 0, 1, &g_imgui.linear);
     context->GSSetShader(nullptr, nullptr, 0);
     context->HSSetShader(nullptr, nullptr, 0);
     context->DSSetShader(nullptr, nullptr, 0);
@@ -312,7 +312,7 @@ void imgui_render(ImDrawData* data)
             const gvk::Rect scissor{LONG(lo.x), LONG(lo.y), LONG(hi.x), LONG(hi.y)};
             context->RSSetScissorRects(1, &scissor);
             auto* srv = reinterpret_cast<gvk::ShaderResourceView*>(cmd.GetTexID());
-            context->PSSetShaderResources(0, 1, &srv);
+            context->SetShaderResources(gvk::Stage::PS, 0, 1, &srv);
             context->DrawIndexed(cmd.ElemCount, cmd.IdxOffset + idx_offset, INT(cmd.VtxOffset + vtx_offset));
         }
         idx_offset += list->IdxBuffer.Size;

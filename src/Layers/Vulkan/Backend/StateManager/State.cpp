@@ -29,22 +29,15 @@ CRenderState* CRenderState::Create(SimulatorStates& state_code)
     pState->m_pBlendState        = BSManager.GetState(state_code);
 
     //	Create samplers here
-    {
-        InitSamplers(pState->m_VSSamplers, state_code, CTexture::rstVertex);
-        InitSamplers(pState->m_PSSamplers, state_code, CTexture::rstPixel);
-        InitSamplers(pState->m_GSSamplers, state_code, CTexture::rstGeometry);
-        InitSamplers(pState->m_HSSamplers, state_code, CTexture::rstHull);
-        InitSamplers(pState->m_DSSamplers, state_code, CTexture::rstDomain);
-        InitSamplers(pState->m_CSSamplers, state_code, CTexture::rstCompute);
-    }
+    for (const u32 first : {CTexture::rstPixel, CTexture::rstVertex, CTexture::rstGeometry, CTexture::rstHull,
+             CTexture::rstDomain, CTexture::rstCompute})
+        InitSamplers(pState->m_samplers[u32(CTexture::slot_of(first).stage)], state_code, first);
 
     return pState;
 }
 
 HRESULT CRenderState::Apply(CBackend& cmd_list)
 {
-    const auto context_id = cmd_list.context_id;
-
     VERIFY(m_pRasterizerState);
     cmd_list.StateManager.SetRasterizerState(m_pRasterizerState);
     VERIFY(m_pDepthStencilState);
@@ -55,12 +48,8 @@ HRESULT CRenderState::Apply(CBackend& cmd_list)
     cmd_list.StateManager.SetBlendState(m_pBlendState);
     cmd_list.StateManager.SetAlphaRef(m_uiAlphaRef);
 
-    SSManager.GSApplySamplers(context_id, m_GSSamplers);
-    SSManager.VSApplySamplers(context_id, m_VSSamplers);
-    SSManager.PSApplySamplers(context_id, m_PSSamplers);
-    SSManager.HSApplySamplers(context_id, m_HSSamplers);
-    SSManager.DSApplySamplers(context_id, m_DSSamplers);
-    SSManager.CSApplySamplers(context_id, m_CSSamplers);
+    for (u32 stage = 0; stage < u32(gvk::Stage::Count); ++stage)
+        cmd_list.set_Samplers(gvk::Stage(stage), m_samplers[stage]);
 
     return S_OK;
 }

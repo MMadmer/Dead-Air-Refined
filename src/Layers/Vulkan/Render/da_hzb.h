@@ -18,8 +18,6 @@ bool da_hzb_build_stage(CBackend& cmd_list);
 // The pyramid's constants for a compute pass (r3\da_hzb.h: da_hzb, da_hzb_lv, da_hzb_view, da_hzb_proj, da_hzb_proj2) and
 // its texture in compute slot `slot`; `on` false sets the test off. Within the pass's dispatch, after its constants.
 void da_hzb_bind(CBackend& cmd_list, u32 slot, bool on);
-// The pass's slot free again, after its dispatch.
-void da_hzb_unbind(CBackend& cmd_list, u32 slot);
 // The frame's last pyramid kept for the next frame, with the camera it was built under (the end of the G-buffer stage):
 // the cluster hierarchy's first pass tests against it (da_clusters.cpp, the two passes of the main view).
 void da_hzb_keep_previous(CBackend& cmd_list);

@@ -191,10 +191,7 @@ bool build_single(CBackend& cmd, u32 w, u32 h)
     SPass* pass = g.spd && g.spd->E[0] && !g.spd->E[0]->passes.empty() ? &*g.spd->E[0]->passes[0] : nullptr;
     if (!pass || !pass->cs || !pass->cs->sh || !g.count_uav)
         return false;
-    // The depth is read where it is, so it leaves the output merger first: an input aliasing a bound output binds as
-    // null. Every caller sets the G-buffer's targets again after its compute work.
-    cmd.set_ZB(nullptr);
-    // (The same surface again is no change: the view stands.)
+    // The depth is read where it is. (The same surface again is no change: the view stands.)
     g.depth->surface_set(T->rt_Render_Depth->pSurface);
     const u32 gx = (u32(g.lv[0].z) + 63) / 64, gy = (u32(g.lv[0].w) + 63) / 64;
     gvk::Context* ctx = HW.get_context(cmd.context_id);
@@ -212,8 +209,6 @@ bool build_single(CBackend& cmd, u32 w, u32 h)
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
     cmd.Compute(gx, gy, 1);
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
-    cmd.clear_CS_resources();
-    cmd.SRVSManager.Apply(cmd.context_id);
     return true;
 }
 } // namespace
@@ -266,8 +261,6 @@ bool da_hzb_build(CBackend& cmd)
         ctx->CSSetUnorderedAccessViews(0, 1, &g.uav, &initial);
         cmd.Compute((u32(dst.z) + 7) / 8, (u32(dst.w) + 7) / 8, 1);
         ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-        cmd.clear_CS_resources();
-        cmd.SRVSManager.Apply(cmd.context_id);
     }
     g.frame = Device.dwFrame;
     return true;
@@ -286,7 +279,7 @@ void da_hzb_bind(CBackend& cmd, u32 slot, bool on)
 {
     on = on && g.srv && g.frame == Device.dwFrame;
     bind_constants(cmd, on, Device.mView, Device.mProject);
-    cmd.SRVSManager.SetCSResource(slot, on ? g.srv : nullptr);
+    cmd.set_Resource(gvk::Stage::CS, slot, on ? g.srv : nullptr);
 }
 
 void da_hzb_keep_previous(CBackend& cmd)
@@ -325,13 +318,7 @@ void da_hzb_bind_previous(CBackend& cmd, u32 slot)
 {
     const bool on = da_hzb_bind_previous_ready();
     bind_constants(cmd, on, g.prev_view, g.prev_project);
-    cmd.SRVSManager.SetCSResource(slot, on ? g.prev_srv : nullptr);
-}
-
-void da_hzb_unbind(CBackend& cmd, u32 slot)
-{
-    cmd.SRVSManager.SetCSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
+    cmd.set_Resource(gvk::Stage::CS, slot, on ? g.prev_srv : nullptr);
 }
 
 void da_hzb_destroy()

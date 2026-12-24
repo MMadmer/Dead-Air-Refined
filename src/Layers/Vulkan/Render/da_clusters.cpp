@@ -873,17 +873,6 @@ void set_pass(CBackend& cmd, ref_shader& s)
     cmd.set_CS(S.cs);
     cmd.set_Constants(S.constants);
 }
-
-void clear_cs(CBackend& cmd, gvk::Context* ctx, u32 srvs, u32 uavs)
-{
-    gvk::UnorderedAccessView* none[4]{};
-    const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
-    ctx->CSSetUnorderedAccessViews(0, uavs, none, initial);
-    for (u32 slot = 0; slot < srvs; ++slot)
-        cmd.SRVSManager.SetCSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    cmd.clear_CS_resources();
-}
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1310,13 +1299,12 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         cmd.set_c("da_cl_band", V.band_axis.x, V.band_axis.y, V.band_axis.z, V.band_axis.w);
         if (hzb)
             da_hzb_bind_previous(cmd, 3);
-        cmd.SRVSManager.SetCSResource(0, g.clusters_b.srv);
-        cmd.SRVSManager.SetCSResource(1, g.inst_b.srv);
-        cmd.SRVSManager.SetCSResource(2, g.table_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 0, g.clusters_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 1, g.inst_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 2, g.table_b.srv);
         gvk::UnorderedAccessView* uavs[3] = {g.counts_b.uav, g.visible_b.uav, g.second_b.uav};
         ctx->CSSetUnorderedAccessViews(0, 3, uavs, initial);
         cmd.Compute(gx, gy, 1);
-        clear_cs(cmd, ctx, 4, 3);
     }
     // The draws' arguments and the dispatches.
     {
@@ -1326,25 +1314,20 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         gvk::UnorderedAccessView* uavs[2] = {g.counts_b.uav, g.args_b.uav};
         ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
         cmd.Compute(1, 1, 1);
-        clear_cs(cmd, ctx, 0, 2);
     }
     // The indices.
     {
         set_pass(cmd, g.s_expand);
         cmd.set_c("da_cl_view", float(visible_first), float(candidates), float(kArgsDraws), float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), 0.f, 0.f, 0.f);
-        cmd.SRVSManager.SetCSResource(0, g.clusters_b.srv);
-        cmd.SRVSManager.SetCSResource(1, g.tris_b.srv);
-        cmd.SRVSManager.SetCSResource(2, g.verts_b.srv);
-        cmd.SRVSManager.SetCSResource(3, g.visible_b.srv);
-        cmd.SRVSManager.SetCSResource(4, g.args_b.srv);
-        cmd.SRVSManager.SetCSResource(5, g.counts_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 0, g.clusters_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 1, g.tris_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 2, g.verts_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 3, g.visible_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 4, g.args_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 5, g.counts_b.srv);
         ctx->CSSetUnorderedAccessViews(0, 1, &g.indices_uav, initial);
         cmd.ComputeIndirect(g.args_b.buf, slot * 32);
-        clear_cs(cmd, ctx, 6, 1);
-        // The pool was a compute target just now: the runtime took it off the input assembler, so the backend's cached
-        // index buffer is forgotten and the next draw binds it again.
-        cmd.set_Indices(nullptr);
     }
 }
 
@@ -1419,11 +1402,10 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         cmd.set_c("da_cl_view4", 0.f, V.band_inv, V.band_steps, 0.f);
         cmd.set_c("da_cl_band", V.band_axis.x, V.band_axis.y, V.band_axis.z, V.band_axis.w);
         da_hzb_bind(cmd, 3, true);
-        cmd.SRVSManager.SetCSResource(0, g.clusters_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 0, g.clusters_b.srv);
         gvk::UnorderedAccessView* uavs[3] = {g.counts_b.uav, g.visible_b.uav, g.second_b.uav};
         ctx->CSSetUnorderedAccessViews(0, 3, uavs, initial);
         cmd.ComputeIndirect(g.args_b.buf, V.slot * 32 + 16);
-        clear_cs(cmd, ctx, 4, 3);
     }
     {
         set_pass(cmd, g.s_args);
@@ -1432,24 +1414,19 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         gvk::UnorderedAccessView* uavs[2] = {g.counts_b.uav, g.args_b.uav};
         ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
         cmd.Compute(1, 1, 1);
-        clear_cs(cmd, ctx, 0, 2);
     }
     {
         set_pass(cmd, g.s_expand);
         cmd.set_c("da_cl_view", float(V.visible_first), float(V.visible_room), float(kArgsDraws), float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), 0.f, 0.f, 0.f);
-        cmd.SRVSManager.SetCSResource(0, g.clusters_b.srv);
-        cmd.SRVSManager.SetCSResource(1, g.tris_b.srv);
-        cmd.SRVSManager.SetCSResource(2, g.verts_b.srv);
-        cmd.SRVSManager.SetCSResource(3, g.visible_b.srv);
-        cmd.SRVSManager.SetCSResource(4, g.args_b.srv);
-        cmd.SRVSManager.SetCSResource(5, g.counts_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 0, g.clusters_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 1, g.tris_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 2, g.verts_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 3, g.visible_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 4, g.args_b.srv);
+        cmd.set_Resource(gvk::Stage::CS, 5, g.counts_b.srv);
         ctx->CSSetUnorderedAccessViews(0, 1, &g.indices_uav, initial);
         cmd.ComputeIndirect(g.args_b.buf, slot * 32);
-        clear_cs(cmd, ctx, 6, 1);
-        // The pool was a compute target just now: the runtime took it off the input assembler, so the backend's cached
-        // index buffer is forgotten and the next draw binds it again.
-        cmd.set_Indices(nullptr);
     }
     // The G-buffer's targets back, then the second pass's draws pass by pass (they follow the first's in the pool by the
     // view's draw count).

@@ -1418,7 +1418,6 @@ void Context::FlushKeptClears()
     Stat(Device::StatOwnClears, keptCount);
     DropKeptClears();
     applied.hazardsDirty = true;
-    applied.computeHazardsDirty = true;
 }
 
 void Context::FlushPassLoads()
@@ -1494,7 +1493,6 @@ void Context::FlushPassLoads()
     if (count)
         Stat(Device::StatOwnClears, count);
     applied.hazardsDirty = true;
-    applied.computeHazardsDirty = true;
 }
 
 // ================================================================================================
@@ -1814,7 +1812,6 @@ void Context::UploadMappedTexture(Resource* r, u32 subresource, const UploadAllo
     region.imageExtent = {f.width, f.height, f.depth};
     g_vk.vkCmdCopyBufferToImage(m_cmd, alloc.buffer, r->image, TransferLayout(r, true), 1, &region);
     applied.hazardsDirty = true;
-    applied.computeHazardsDirty = true;
 }
 
 // ================================================================================================
@@ -1849,7 +1846,6 @@ bool PrepareTransfer(Context& c)
 void NoteWrite(Context& c)
 {
     c.applied.hazardsDirty = true;
-    c.applied.computeHazardsDirty = true;
 }
 
 void CopyBufferBytes(Context& c, Resource* d, VkDeviceSize dstOffset, Resource* s, VkDeviceSize srcOffset, VkDeviceSize size)
@@ -2298,7 +2294,6 @@ void ClearImage(Context& c, View* v, VkImageAspectFlags aspects, const VkClearVa
         g_vk.vkCmdClearDepthStencilImage(c.Cmd(), r->image, layout, &value.depthStencil, 1, &range);
     c.Stat(Device::StatOwnClears);
     c.applied.hazardsDirty = true;
-    c.applied.computeHazardsDirty = true;
 }
 
 // The open pass still clears an attachment of `r` at its first begin: a clear of another view of it goes after.
@@ -2794,7 +2789,6 @@ void Context::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
             pendingReadback.insert(pendingReadback.end(), cl->pendingReadback.begin(), cl->pendingReadback.end());
             cl->pendingReadback.clear();
             applied.hazardsDirty = true;
-            applied.computeHazardsDirty = true;
         }
     }
     catch (const std::bad_alloc&)

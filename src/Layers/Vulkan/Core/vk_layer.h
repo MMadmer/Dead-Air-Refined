@@ -1397,6 +1397,7 @@ struct StageBindings
     gvk::DeviceChild* shaderIface = nullptr;         // AddRef'd
     gvk::Constants cb[kMaxCBs]{};
     gvk::ShaderResourceView* srv[kMaxSRVs]{};        // AddRef'd
+    u32 srvOutputs = 0;                               // the slots whose resource can also be an output
     gvk::SamplerState* samplers[kMaxSamplers]{};     // AddRef'd
     bool dirty = true;                                // the set must be written again
     bool offsetsDirty = true;                         // only the dynamic offsets changed
@@ -1486,9 +1487,9 @@ public:
     UINT64 Frame() override;
     bool WriteConstants(const void* data, UINT bytes, gvk::Constants& constants) override;
     void SetConstants(const gvk::ConstantBinding* bindings, UINT count) override;
-    void PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void SetShaderResources(gvk::Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void SetSamplers(gvk::Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex) override;
     void Draw(UINT vertexCount, UINT startVertex) override;
@@ -1498,10 +1499,6 @@ public:
     void DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex, INT baseVertex, UINT startInstance) override;
     void GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void IASetPrimitiveTopology(gvk::PrimitiveTopology topology) override;
-    void VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void BeginPass(const gvk::PassDesc& desc) override;
     void EndPass() override;
     void OMSetBlendState(gvk::BlendState* state, const FLOAT blendFactor[4], UINT sampleMask) override;
@@ -1511,16 +1508,10 @@ public:
     void RSSetState(gvk::RasterizerState* state) override;
     void RSSetViewports(UINT num, const gvk::Viewport* viewports) override;
     void RSSetScissorRects(UINT num, const gvk::Rect* rects) override;
-    void HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs, const UINT* counts) override;
     void CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     gvk::DeviceContextType GetType() override;
 
     HRESULT Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
@@ -1577,8 +1568,13 @@ public:
     // vk_context_state.cpp: draw preparation
     bool PrepareDraw(bool indexed);
     bool PrepareDispatch();
-    void UnbindSrvsOf(Resource* resource, const SubRange& range);
-    bool IsBoundAsOutput(Resource* resource, const SubRange& range) const;
+    // The view a stage reads at the slot. Null too where its resource is an output of the same draw or dispatch
+    // (Writes): the slot keeps the view, and the next work that does not write it reads it.
+    View* InputView(Stage stage, u32 slot) const;
+    // Whether the next draw, or for the compute stage the next dispatch, may write what the view shows.
+    bool Writes(Stage stage, const View* view) const;
+    // A target comes or goes: what the graphics stages read of its resource, and in which layout, follows.
+    void TargetChanged(const View* target);
     void IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset);
     void IndexedRanges(const DrawRange* ranges, UINT count);
     void ReleaseBindings();
@@ -1610,7 +1606,6 @@ public:
     UINT numRTVs = 0;
     gvk::DepthStencilView* dsv = nullptr;          // AddRef'd
     gvk::UnorderedAccessView* csUavs[kMaxUAVs]{};  // AddRef'd
-    gvk::UnorderedAccessView* psUavs[kMaxUAVs]{};  // AddRef'd (OM UAVs, by register)
     // The open pass's shading rate.
     UINT shadingRate = 0;                           // gvk::ShadingRate value
     bool shadingRateImage = false;
@@ -1700,7 +1695,6 @@ public:
         u32 patchPoints = 0;
         // Hazards: bindings or GPU writes changed since the last draw's requirements were met.
         bool hazardsDirty = true;
-        bool computeHazardsDirty = true;
     } applied;
 
     // ---- recording ----
@@ -1749,14 +1743,10 @@ public:
     {
         gvk::ComputeShader* shader = nullptr;
         gvk::Constants constants;
-        gvk::DepthStencilView* dsv = nullptr;
         UINT srvCount = 0, uavCount = 0;
         std::array<gvk::ShaderResourceView*, kMaxSRVs> srvs{};
         std::array<gvk::UnorderedAccessView*, kMaxUAVs> uavs{};
         std::array<gvk::SamplerState*, 4> samplers{};
-        std::array<gvk::RenderTargetView*, kMaxRTVs> rtvs{};
-        UINT rtvCount = 0;
-        gvk::PassRate rate;                         // the image AddRef'd
     };
     std::vector<SavedSection> sections;
     // Draws and dispatches recorded since the last submission.

@@ -10,7 +10,6 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Backend/3DFluid/FluidVolume.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Backend/Blender_Recorder_R3.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Backend/StateManager/SamplerStateCache.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Backend/StateManager/ShaderResourceStateCache.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Backend/StateManager/State.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Backend/StateManager/StateCache.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Backend/StateManager/StateManager.cpp"

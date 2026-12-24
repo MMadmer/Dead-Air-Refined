@@ -146,7 +146,6 @@ void LampVisibility::test(CBackend& cmd)
         cmd.set_c("da_lamp_seen", float(count), 0.f, 0.f, 0.f);
         da_hzb_bind(cmd, 1, true);
     });
-    da_hzb_unbind(cmd, 1);
     HW.get_context(cmd.context_id)->CopyResource(m_gpu->answers[m_next], m_gpu->seen);
     flight.lamps.swap(m_asked);
     flight.eye = Device.vCameraPosition;
