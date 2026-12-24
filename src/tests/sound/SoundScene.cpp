@@ -422,6 +422,7 @@ xr_vector<Door> doors(const CInifile& ini)
     {
         const Fvector lo = ini.r_fvector3(name, "from"), hi = ini.r_fvector3(name, "to");
         Door& door = all.emplace_back();
+        door.obstacle.thing = u32(all.size());
         door.obstacle.box.m_rotate.identity();
         door.obstacle.box.m_translate.add(lo, hi).mul(.5f);
         door.obstacle.box.m_halfsize.sub(hi, lo).mul(.5f);
@@ -519,7 +520,7 @@ public:
             for (const Door& door : m_doors)
                 if (now >= door.from && now < door.to)
                     shut.push_back(door.obstacle);
-            DefaultSoundScene->set_obstacles(shut);
+            DefaultSoundScene->set_obstacles(shut, listener, 1000.f);
         }
         for (Playing& one : m_sounds)
             follow(one, now);

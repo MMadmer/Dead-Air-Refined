@@ -59,10 +59,10 @@ void CSoundRender_Scene::set_geometry_som(IReader* I)
     m_geometry.set_veils(I);
 }
 
-void CSoundRender_Scene::set_obstacles(std::span<const SoundObstacle> obstacles)
+void CSoundRender_Scene::set_obstacles(std::span<const SoundObstacle> obstacles, const Fvector& around, float reach)
 {
     ScopeLock lock(&SoundRender->update_lock());
-    m_geometry.set_obstacles(obstacles);
+    m_geometry.set_obstacles(obstacles, around, reach);
 }
 
 void CSoundRender_Scene::set_geometry_env(IReader* I)

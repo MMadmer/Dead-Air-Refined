@@ -38,6 +38,8 @@ constexpr u32 PLACES_ASKED = 256;
 constexpr float GROUND = .7f, OVER_GROUND = .1f, TO_THE_SKY = 500.f, UNDER_THE_SKY = .1f;
 
 constexpr float MOVED = .02f; // what a door is shut or open by
+constexpr size_t MOST_OBSTACLES = 48;
+constexpr float EDGE = .8f; // of the reach: past it a thing comes and goes with the listener's steps
 
 // The first decibels are heard as they are, and however thick the walls are, no more than the game's constants say is
 // taken: what goes on behind a wall is still to be told.
@@ -151,22 +153,56 @@ void SoundGeometry::set_veils(IReader* file)
     m_veils->build(faces.getV(), u32(faces.getVS()), faces.getT(), u32(faces.getTS()));
 }
 
-void SoundGeometry::set_obstacles(std::span<const SoundObstacle> obstacles)
+void SoundGeometry::set_obstacles(std::span<const SoundObstacle> obstacles, const Fvector& around, float reach)
 {
-    bool moved = obstacles.size() != m_obstacles.size();
-    m_obstacles.resize(obstacles.size());
-    for (size_t i = 0; i < obstacles.size(); ++i)
+    m_told.clear();
+    for (const SoundObstacle& obstacle : obstacles)
     {
-        const Fobb& box = obstacles[i].box;
-        Obstacle& to = m_obstacles[i];
-        moved = moved || !to.centre.similar(box.m_translate, MOVED) || !to.axes[0].similar(box.m_rotate.i, MOVED) ||
-            !to.axes[2].similar(box.m_rotate.k, MOVED);
-        to = { .centre = box.m_translate,
+        const Fobb& box = obstacle.box;
+        m_told.push_back({ .thing = obstacle.thing,
+            .distance = box.m_translate.distance_to(around),
+            .centre = box.m_translate,
             .axes = { box.m_rotate.i, box.m_rotate.j, box.m_rotate.k },
             .half = box.m_halfsize,
             .radius = box.m_halfsize.magnitude(),
-            .surface = &surface(obstacles[i].material) };
+            .surface = &surface(obstacle.material),
+            .counted = { box.m_translate, box.m_rotate.i, box.m_rotate.k } });
     }
+    if (m_told.size() > MOST_OBSTACLES)
+    {
+        const auto first_left_out = m_told.begin() + MOST_OBSTACLES;
+        std::ranges::nth_element(m_told, first_left_out, {}, &Obstacle::distance);
+        reach = std::min(reach, first_left_out->distance);
+        m_told.erase(first_left_out, m_told.end());
+    }
+    std::ranges::sort(m_told, {}, &Obstacle::thing);
+
+    // One that is here and was not, or the other way round, has moved unless it is where the reach ends.
+    bool moved = false;
+    const auto count_if_near = [&](const Obstacle& one) {
+        moved = moved || one.centre.distance_to(around) < EDGE * reach;
+    };
+    auto known = m_obstacles.begin();
+    for (Obstacle& told : m_told)
+    {
+        for (; known != m_obstacles.end() && known->thing < told.thing; ++known)
+            count_if_near(*known);
+        if (known == m_obstacles.end() || known->thing != told.thing)
+        {
+            count_if_near(told);
+            continue;
+        }
+        const Pose &last = known->counted, &now = told.counted;
+        if (last.centre.similar(now.centre, MOVED) && last.right.similar(now.right, MOVED) &&
+            last.ahead.similar(now.ahead, MOVED))
+            told.counted = last;
+        else
+            moved = true;
+        ++known;
+    }
+    for (; known != m_obstacles.end(); ++known)
+        count_if_near(*known);
+    m_obstacles.swap(m_told);
     if (moved)
         ++m_moved;
 }

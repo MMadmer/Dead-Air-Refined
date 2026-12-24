@@ -208,6 +208,7 @@ namespace CDB
 struct SoundObstacle
 {
     Fobb box;
+    u32 thing{};    // the same whenever this one is told of, and nobody else's
     u16 material{}; // of GMLib
 };
 
@@ -239,8 +240,9 @@ public:
     virtual void set_geometry_env(IReader* I) = 0;
     virtual void set_geometry_som(IReader* I) = 0;
     virtual void set_geometry_occ(CDB::MODEL* M, const Fbox& aabb) = 0;
-    // Those near the listener, all of them every time.
-    virtual void set_obstacles(std::span<const SoundObstacle> obstacles) = 0;
+    // Those within `reach` metres of a place near the listener, all of them every time. What comes into reach or goes out
+    // of it as he walks has not moved.
+    virtual void set_obstacles(std::span<const SoundObstacle> obstacles, const Fvector& around, float reach) = 0;
     // How much of the sky there is over a place: 0 under a roof and on a level without one, 1 in a field.
     [[nodiscard]] virtual float open_sky(const Fvector& at) const = 0;
 

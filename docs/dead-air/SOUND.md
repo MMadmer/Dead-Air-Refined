@@ -177,8 +177,10 @@ It goes along with the listener. The way from the point a sound sees is drawn ti
 sharpest whole and the others by a third, and the sound comes from the last door on it.
 
 **What moves.** The game tells the scene of the doors, cars and large things near the listener ten times a second
-(`ISoundScene::set_obstacles`, `sound_obstacles.cpp`), as boxes with a material; a door that shuts muffles, and the rooms
-are measured anew. A sound that goes with an object, or with a bone of it, is told so once where it starts
+(`ISoundScene::set_obstacles`, `sound_obstacles.cpp`): all of them within 40 m, as boxes with a material, each under a
+number of its own, by which the engine tells what has moved from what the listener has walked up to or away from. The
+nearest 48 count. A door that shuts muffles, and the ways and the rooms are looked at anew; walking past what stands
+still forgets nothing. A sound that goes with an object, or with a bone of it, is told so once where it starts
 (`carry_sound`, `carried_sounds.cpp`) and is moved every frame, however seldom its object thinks: what comes nearer in
 steps would howl. The voices of creatures go with their own frame (`CSoundPlayer`).
 

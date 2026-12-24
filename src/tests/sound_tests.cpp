@@ -14,6 +14,7 @@
 #include "xrSound/SoundCatalog.h"
 #include "xrSound/SoundEvent.h"
 #include "xrSound/SoundFindings.h"
+#include "xrSound/SoundGeometry.h"
 #include "xrSound/SoundMix.h"
 #include "xrSound/SoundRules.h"
 #include "xrSound/SoundSelection.h"
@@ -572,6 +573,55 @@ TEST(sound, catalog_keeps_what_the_files_say)
         catalog.close();
     }
     std::filesystem::remove_all(folder);
+}
+
+// Whoever walks along a street of parked cars forgets nothing he knows of it, in whatever order the game names them and
+// however many there are; one of them that moves is noticed, by whole metres or hair by hair.
+TEST(sound, only_what_moves_changes_the_level)
+{
+    constexpr float REACH = 40.f;
+    std::vector<SoundObstacle> street(200);
+    for (u32 i = 0; i < street.size(); ++i)
+    {
+        street[i].thing = i;
+        street[i].box.m_rotate.identity();
+        street[i].box.m_translate = { float(i) - 50.f, 0.f, i % 2 ? 3.f : -3.f };
+        street[i].box.m_halfsize = { .4f, .7f, 1.f };
+    }
+    SoundGeometry geometry;
+    u32 times = 0;
+    const auto state_at = [&](float x) {
+        const Fvector here{ x, 1.5f, 0.f };
+        std::vector<SoundObstacle> near_him;
+        for (const SoundObstacle& one : street)
+            if (one.box.m_translate.distance_to(here) < REACH)
+                near_him.push_back(one);
+        if (++times % 2)
+            std::ranges::reverse(near_him);
+        CHECK(near_him.size() > 48, "%zu", near_him.size());
+        geometry.set_obstacles(near_him, here, REACH);
+        return geometry.state();
+    };
+    u32 known = state_at(0.f);
+    for (float x = 0.f; x < 60.f; x += .5f)
+        CHECK(state_at(x) == known, "at %.1f", x);
+
+    // The box at 60 m, the last place he stood at.
+    Fvector& moved = street[110].box.m_translate;
+    moved.y += 1.f;
+    CHECK(state_at(60.f) != known);
+    known = geometry.state();
+    CHECK(state_at(60.f) == known);
+    u32 changes = 0;
+    for (int i = 0; i < 20; ++i)
+    {
+        moved.y += .005f;
+        changes += state_at(60.f) != known ? 1 : 0;
+        known = geometry.state();
+    }
+    CHECK(changes >= 3 && changes <= 5, "%u", changes);
+    street.erase(street.begin() + 111);
+    CHECK(state_at(60.f) != known);
 }
 
 // A check that cannot fail proves nothing: one scene held to what another expects.

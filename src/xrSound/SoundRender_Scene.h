@@ -18,7 +18,7 @@ public:
     void set_geometry_env(IReader* I) override;
     void set_geometry_som(IReader* I) override;
     void set_geometry_occ(CDB::MODEL* M, const Fbox& aabb) override;
-    void set_obstacles(std::span<const SoundObstacle> obstacles) override;
+    void set_obstacles(std::span<const SoundObstacle> obstacles, const Fvector& around, float reach) override;
     float open_sky(const Fvector& at) const override { return m_geometry.sky_over(at); }
 
     void set_user_env(CSound_environment* E) override;
