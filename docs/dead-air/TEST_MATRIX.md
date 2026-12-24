@@ -132,7 +132,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `combat_bench` | the times of `combat` | bench | 3 | - |
 | `combat_blast` | The blast against the release 1.6.8, which looked at a thing along five random rays, three things a frame. | unit | 7 | - |
 | `combat_damage` | The damage of release 1.6.8, branch by branch as its Hit functions had it, against combat::through_* and combat::harm. A number that content or a script reads may not change in its last bit. | unit | 7 | - |
-| `combat_mount` | What the stationary gun, the car and the helicopter of release 1.6.8 worked out is written here as they had it, and the one turret is held to it. | unit | 7 | - |
+| `combat_mount` | What the stationary gun, the car and the helicopter of release 1.6.8 worked out is written here as they had it, and the one turret is held to it. | unit | 9 | - |
 | `combat_state` | The timeline of a state of an item in the hands, what a hud section says of it, and the presses kept for it. | unit | 11 | - |
 | `combat_volley` | What a load of shot sounds like (xrGame/combat/Volley.h): one sound where the pellets land together on one stuff, with the power of all of them. | unit | 4 | - |
 | `configs` | The configs Dead Air itself shipped, read by our reader: every section with what it inherits. They never change, so what the reader makes of them never does either; the golden holds a hash for each family of sections (wpn_, ammo_, ...). | golden, gamedata | 1 | `configs/original.txt` |
@@ -187,7 +187,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `nav_avoidance` | How those who fly, crawl and drive pass each other (xrNav/Avoidance.h): nobody touches anybody, and everybody comes to where it goes. | unit | 6 | - |
 | `nav_bench` | the times of `nav` | bench | 3 | - |
 | `nav_flight` | The body in the air (xrNav/FlightBody.h) and the figures it flies (xrNav/FlightFigures.h). What the helicopter of release 1.6.8 did in a step is written here as it had it, and the body is held to it. | unit | 10 | - |
-| `nav_road` | The ways of vehicles (xrNav/Turns.h, RoadSpace.h, RoadSearch.h, RoadPilot.h): the arcs between two places, the room a level has for a body, the ways through it and the driver that keeps to them. The levels are made of blocks, or the game's. | unit, gamedata | 12 | - |
+| `nav_road` | The ways of vehicles (xrNav/Turns.h, RoadSpace.h, RoadSearch.h, RoadPilot.h): the arcs between two places, the room a level has for a body, the ways through it and the driver that keeps to them. The levels are made of blocks, or the game's. | unit, gamedata | 14 | - |
 | `nav_surface` | The surfaces of a level (xrNav/Surface*.h): where a body can cling, how it gets from one surface to another and the ways over them. Some of the levels are made of boxes, the others are the game's. | unit, gamedata | 16 | - |
 | `net` | The network module without a network: addresses, encodings, hashes, signatures, JSON, and what the client makes of a server that breaks off, forgets or refuses. | unit | 18 | - |
 | `object_callbacks` | What the scripts listen to on one object: who is told, in what order, and what a handler may change while it runs. | unit | 3 | - |
@@ -231,7 +231,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `scratch` | Scratch memory: lists that grow, scopes within scopes, blocks that come and go, and a thread lent out inside a scope. | unit | 8 | - |
 | `script_method` | Which calls of a script class's virtual functions end in the C++ class's own: what ScriptMethod says of a class, and that what it says is what a call through the scripts does; and which function such a call finds. | unit | 8 | - |
 | `script_method_bench` | the times of `script_method` | bench | 1 | - |
-| `seats` | Seats: how a section says one, where a person gets out, how a wheel and a pedal follow a key, and how a gunner turns a mounted weapon and fires it. | unit | 13 | - |
+| `seats` | Seats: how a section says one, where a person gets out, how a wheel and a pedal follow a key, and how a gunner turns a mounted weapon and fires it. | unit | 16 | - |
 | `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
 | `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 12 | - |
 | `smart_cover` | The description of a smart cover is a table of a script, a mod's among them: what is wrong in it is named in the log and left out, and the rest of the cover stands. | unit | 2 | - |
