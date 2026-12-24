@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
 
+#include "xrEngine/ActionMap.h"
 #include "xrEngine/device.h"
 #include "xrEngine/IInputReceiver.h"
 #include "xrEngine/xr_input.h"
@@ -175,4 +176,78 @@ TEST(input, a_window_that_opens_hears_what_comes_after)
     CHECK(devices.frame({ key(SDL_SCANCODE_I, true), motion(2, 0), key(SDL_SCANCODE_X, true) }) == "down12 up12");
     CHECK(window.heard() == "move2 down27 held12 held27");
     window.IR_Release();
+}
+
+namespace
+{
+// Every action bound at random, some of them to nothing and many to the keys of others.
+std::vector<key_binding> random_bindings(tests::Random& random)
+{
+    static std::vector<keyboard_key> keys = []
+    {
+        std::vector<keyboard_key> made;
+        for (int key = 1; key < XR_CONTROLLER_AXIS_MAX; ++key)
+            made.push_back({ "key", key, "key" });
+        return made;
+    }();
+
+    std::vector<key_binding> bindings;
+    for (int id = 0; id < kLASTACTION; ++id)
+    {
+        key_binding binding{};
+        binding.m_action = &actions[id];
+        for (keyboard_key*& key : binding.m_keyboard)
+        {
+            if (const u32 which = random.below(u32(keys.size()) * 2); which < keys.size())
+                key = &keys[which];
+        }
+        bindings.push_back(binding);
+    }
+    return bindings;
+}
+
+EGameActions first_bound(const std::vector<key_binding>& bindings, int key, EKeyContext context)
+{
+    for (const key_binding& binding : bindings)
+    {
+        if (binding.m_action->retired || binding.m_action->key_context != context)
+            continue;
+        for (const keyboard_key* bound : binding.m_keyboard)
+        {
+            if (bound && bound->dik == key)
+                return binding.m_action->id;
+        }
+    }
+    return kNOTBINDED;
+}
+} // namespace
+
+TEST(input, the_action_of_a_key_is_the_first_bound_to_it_in_the_context)
+{
+    tests::Random random;
+    ActionMap map;
+    for (int round = 0; round < 20; ++round)
+    {
+        const std::vector<key_binding> bindings = random_bindings(random);
+        map.Build({ bindings.data(), bindings.size() });
+        for (int context = 0; context < int(EKeyContext::Count); ++context)
+        {
+            for (int key = 0; key < XR_CONTROLLER_AXIS_MAX; ++key)
+                CHECK(map.Of(key, EKeyContext(context)) == first_bound(bindings, key, EKeyContext(context)));
+        }
+    }
+}
+
+TEST(input, what_is_no_key_has_no_action)
+{
+    const ActionMap map;
+    CHECK(map.Of(-1, EKeyContext::Undefined) == kNOTBINDED);
+    CHECK(map.Of(XR_CONTROLLER_AXIS_MAX, EKeyContext::Undefined) == kNOTBINDED);
+    CHECK(map.Of(0, EKeyContext::Count) == kNOTBINDED);
+}
+
+TEST(input, the_table_of_actions_is_in_the_order_of_their_ids)
+{
+    for (int id = 0; id < kLASTACTION; ++id)
+        CHECK(actions[id].id == id);
 }
