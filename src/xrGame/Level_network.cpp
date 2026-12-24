@@ -41,6 +41,7 @@ void CLevel::remove_objects()
         ++Device.dwFrame; // an object is updated once a frame
         ClientReceive();
         Objects.Update();
+        Objects.ProcessDestroyQueue();
         if (pass && !Objects.o_count())
             break;
     }

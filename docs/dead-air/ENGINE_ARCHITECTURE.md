@@ -172,6 +172,11 @@ to the entity after `alife():create` is in the object, and what the spawn repair
 - **While `net_Spawn` runs** the entity stays: one that its own spawn releases is deleted when the spawn is over
   (`xrServer::Held`). A `net_Spawn` reads the entity and writes into it only what is true of it from then on.
 
+An object that is told to go (`setDestroy`) goes in its turn too: a frame takes as many as fit into 2 ms by what the last
+ones took, one at least, and those who hold others by pointers hear of all of them in one round (`net_Relcase`). Until
+then it is on the level, is not updated and is passed by. All of them go at once when the id of one comes back to the
+level and when the level ends.
+
 **An entity hears of its object once a second**: `net_Export` writes the object's state into a packet that is no more
 than memory, and the entity's `UPDATE_Read` reads it there and has to read all of it. Every id has its own moment of the
 second (`CLevel::StatesOfFrameToServer`), so a frame has a small and even share of the objects. A save and the way to

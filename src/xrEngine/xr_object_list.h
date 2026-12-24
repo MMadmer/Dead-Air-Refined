@@ -54,6 +54,7 @@ private:
     Objects update_snapshot;
     xr_vector<u16> m_last; // by id: the destroyed ones go before their turn
     Objects m_destroying;
+    float m_destroy_cost{ 0.0001f }; // seconds: what the last ones took, each
     ObjectUpdateStatistics stats;
     u32 statsFrame;
 
@@ -81,13 +82,17 @@ public:
 private:
     void SingleUpdate(IGameObject* O);
     void tell_listeners();
+    // What a frame has time for, in the order they were told to go.
+    void DestroyDue();
+    void DestroyFirst(size_t count);
 
 public:
     // The frame update of the objects that asked for one, by their ids, a carrier before what it carries. `last` with all
-    // it carries waits for UpdateLast. Either ends with the destroyed ones gone.
+    // it carries waits for UpdateLast. Those who were told to go are not updated, and go when the others are done.
     void Update(IGameObject* last = nullptr);
     [[nodiscard]] bool LastWaits() const { return !m_last.empty(); }
     void UpdateLast();
+    // All who were told to go, at once.
     void ProcessDestroyQueue();
 
     void net_Register(IGameObject* O);
