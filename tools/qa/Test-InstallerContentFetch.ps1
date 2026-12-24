@@ -173,6 +173,10 @@ if (-not $Setup) {
     $Setup = Join-Path $artifacts "Dead-Air-Refined-$version-installer-files\Dead-Air-Refined-$version-Setup.exe"
 }
 if (-not (Test-Path -LiteralPath $Setup)) { throw "Setup was not found: $Setup" }
+# The fetcher is the updater under another name.
+if (-not (Test-Path -LiteralPath $Fetcher)) {
+    Copy-Item -LiteralPath (Join-Path (Split-Path $Fetcher) "DeadAirUpdater.exe") -Destination $Fetcher
+}
 $Fetcher = (Resolve-Path $Fetcher).Path
 
 # Setup refuses while the game holds its mutex, and every fetcher on this machine shares one

@@ -17,7 +17,10 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 
 A change of LuaJIT, Luabind or xrLuaFix that has no commit on its branch yet is a file of `patches/`, one for each
 change, and is applied to a checked out submodule with `git -C Externals/LuaJIT apply ../../patches/<name>.patch`. When it
-is committed to the branch the revision above goes up and the file goes.
+is committed to the branch the revision above goes up and the file goes. The check `submodules` of `tools/check.py` asks the
+servers for every pinned revision, those inside another submodule too, and names the patches that are left: until it passes,
+nobody but this machine can build the commit. `git config push.recurseSubmodules check` makes git itself refuse a push that is
+ahead of its submodules.
 
 | Patch | Library |
 | --- | --- |

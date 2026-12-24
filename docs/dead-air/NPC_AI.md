@@ -783,7 +783,7 @@ Final test stage, 29.09.2026 (nine rounds of runs; the four runs of K12: the fac
 fairness and night trial `r1k` and the wall and search scenario `r4a9`; last K13's two fairness and night trials
 `r1l`/`r1m` for the muzzle flash and the pre step), Cordon (`foliage` save), up to 70 online NPCs
 besides the scenario squads (since K12 the R1 and R4a probes keep the level's own creatures around them offline, R2
-those near its fights); scenarios and criteria in `TEST_MATRIX.md` ("NPC AI"). Each row gives the latest measurement.
+those near its fights); scenarios and criteria in `history/TEST_RECORD.md` ("NPC AI"). Each row gives the latest measurement.
 
 | Check | Result |
 |---|---|

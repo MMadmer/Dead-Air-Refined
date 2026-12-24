@@ -73,14 +73,11 @@ function Exit-Lock([string]$path) {
 
 # Runs a command line inside the Visual Studio x64 developer environment; returns its exit code.
 function Invoke-VsCommand([string]$command, [string]$workDir = $script:StandRepo) {
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if (-not $vs) { throw 'A Visual Studio installation with the x64 C++ toolchain is required.' }
-    $devCmd = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+    $prompt = & "$PSScriptRoot\..\..\build\developer_prompt.ps1"
     $bat = Join-Path $env:TEMP ('standvs-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.cmd')
     # UTF-8 console first: cl prints its localized /showIncludes lines in the console code page, and
     # under 866 (the Bash tool) ninja matches none of them and records no header dependencies.
-    Set-Content -LiteralPath $bat -Encoding ASCII -Value "@chcp 65001 >nul`r`n@call `"$devCmd`" -arch=x64 -host_arch=x64 >nul`r`n@cd /d `"$workDir`"`r`n$command"
+    Set-Content -LiteralPath $bat -Encoding ASCII -Value "@chcp 65001 >nul`r`n@$prompt >nul`r`n@cd /d `"$workDir`"`r`n$command"
     try {
         & cmd.exe /d /c "`"$bat`"" 2>&1 | ForEach-Object { Write-Host "$_" }
         return $LASTEXITCODE

@@ -77,9 +77,8 @@ Copy-Item -LiteralPath (Join-Path $Repo "packaging\dead-air-x64\installer\runtim
 # The maintenance stub: the updater runs whatever the payload calls the maintenance program.
 $stubSource = Join-Path $work "stub.cpp"
 [IO.File]::WriteAllText($stubSource, "int __stdcall wWinMain(void*,void*,wchar_t*,int){return 0;}`n")
-$vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-$vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-& cmd.exe /d /s /c ('call "' + (Join-Path $vs "Common7\Tools\VsDevCmd.bat") + '" -arch=x64 -host_arch=x64 >nul && cl.exe /nologo /O1 ' +
+$developerPrompt = & (Join-Path $PSScriptRoot "..\build\developer_prompt.ps1")
+& cmd.exe /d /s /c ($developerPrompt + ' >nul && cl.exe /nologo /O1 ' +
     '/Fo:"' + (Join-Path $work "stub.obj") + '" /Fe:"' + (Join-Path $Rig ".dead-air-x64\Dead-Air-Refined-Maintenance.exe") + '" "' +
     $stubSource + '" /link /SUBSYSTEM:WINDOWS >nul')
 if ($LASTEXITCODE -ne 0) { throw "the maintenance stub did not build" }

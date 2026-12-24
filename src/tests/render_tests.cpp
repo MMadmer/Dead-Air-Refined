@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw,
+// the places in a buffer and the sight of a lamp.
+
 #include "xrCore/xrCore.h"
 #include "Layers/Vulkan/Render/DrawRecord.h"
 #include "Layers/Vulkan/Render/LampSight.h"

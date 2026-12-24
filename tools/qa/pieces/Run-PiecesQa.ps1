@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    The level pieces' acceptance run (docs/dead-air/XMS_ARCHITECTURE.md 8.3, TEST_MATRIX.md).
+    The level pieces' acceptance run (docs/dead-air/XMS_ARCHITECTURE.md 8.3).
 
 .DESCRIPTION
     Cuts the visuals inside -Box out of a compiled level of the game into a piece of a test module

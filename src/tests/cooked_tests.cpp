@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The store of cooked data (xrAssets/Cooked.h): a piece is the one that was given or none at all, whatever happened to its file,
+// and the folder stays within its room.
+
 #include "xrCore/xrCore.h"
 #include "xrAssets/Cooked.h"
 

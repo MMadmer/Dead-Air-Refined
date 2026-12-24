@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their
+// edges.
+
 #include "xrCore/xrCore.h"
 #include "xrCore/Containers/FixedMap.h"
 #include "xrCore/FixedVector.h"

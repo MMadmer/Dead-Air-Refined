@@ -330,7 +330,7 @@ class Compiler:
         linkage.LIBRARY_ARGS = [a for a in linkage.LIBRARY_ARGS if a != "-fspv-preserve-bindings"]
         tree = linkage.Tree(unpack, loose)
         self.modules = {}
-        self.builder = linkage.Builder(linkage.Dxc(tree), tree, linkage.session_model("6_6"), 0, False, self.modules.__setitem__)
+        self.builder = linkage.Builder(linkage.Dxc(tree), tree, linkage.session_model("6_6"), 0, self.modules.__setitem__)
 
     def compile(self, name, defines=()):
         built = self.builder.build("cs", name, tuple(defines))

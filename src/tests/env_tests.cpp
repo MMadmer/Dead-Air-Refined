@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The weather: the mix of two cycles, sources of wind, the air under a roof and the water are held to their goldens; the sky
+// waits for its pictures.
+
 #include "xrEngine/stdafx.h"
 
 #include "Include/xrRender/EnvironmentRender.h"

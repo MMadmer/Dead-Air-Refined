@@ -24,7 +24,8 @@ if (-not $NoBuild) {
 }
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-$msvc = & $vswhere -latest -products * -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\pgomgr.exe' | Sort-Object | Select-Object -Last 1
+$toolset = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'toolset.txt') -TotalCount 1).Trim()
+$msvc = & $vswhere -latest -products * -find "VC\Tools\MSVC\$toolset*\bin\Hostx64\x64\pgomgr.exe" | Sort-Object | Select-Object -Last 1
 $tools = Split-Path $msvc
 
 $runtime = Join-Path $Rig 'pgort140.dll'

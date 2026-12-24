@@ -1,5 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+
+// The command of a player (xrGame/player/PlayerCommand.h): what held and tapped keys, a stick and the settings make of it, the
+// same for every device.
+
 #include "xrCore/xrCore.h"
 
 #include "xrGame/actor_defs.h"

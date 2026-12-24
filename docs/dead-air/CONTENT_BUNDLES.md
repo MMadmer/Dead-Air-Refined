@@ -96,7 +96,7 @@ folder an ini file's `#include` is read from (`EFS_Utils::ExtractFilePath`), the
 folder - is split by `xr_split_folder` (`FileSystem.h`), not by `_splitpath`, which gives a folder
 over 256 characters back empty; the protected mode resolves its paths with `_fullpath`, not
 `GetFullPathNameA`, which stops at `MAX_PATH` even in a long-path aware program. Proven to the
-limit (`TEST_MATRIX.md`): a root of 330 characters with a space in its path, the config named
+limit (`history/TEST_RECORD.md`): a root of 330 characters with a space in its path, the config named
 quoted, every folder indexed in it over 256 characters, its longest path 519. Where a path of the
 file system becomes a wide name, the buffer is a `string_path` too: the console's cloud map and tree dumps name their files by their whole paths - a path
 that does not convert is a failed dump with its log line, never a file saved under another name.
@@ -955,8 +955,8 @@ answer to a ranged request, a tampered cache file, commit, latch, and the rebuil
 maps with their fallbacks);
 `tools/qa/Test-ContentGate.ps1` boots the real engine on
 the QA rig for the gate cases — missing, truncated, corrupt index, flipped byte, stale and
-unrecognised leftovers, no manifest, leftover latch. `docs/dead-air/TEST_MATRIX.md` carries the
-release gates.
+unrecognised leftovers, no manifest, leftover latch. `docs/dead-air/TEST_MATRIX.md` lists them
+with their last passes.
 
 ## Invariants
 

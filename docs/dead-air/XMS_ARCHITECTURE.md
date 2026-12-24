@@ -953,9 +953,9 @@ same set and mode — and vice versa. It rests on one invariant: **XMS renumbers
 
 ### 11.1 How this is verified
 
-The rig and the method already exist, nothing to invent — XMS simply adds rows to the existing matrix
-(`TEST_MATRIX.md`), which already runs "Original 0.98b pair without `.scov`" and
-"Refined save in original 0.98b".
+The rig and the method already exist, nothing to invent — XMS simply adds checks to the existing list
+(`TEST_MATRIX.md`); "Original 0.98b pair without `.scov`" and "Refined save in original
+0.98b" are on record in `history/TEST_RECORD.md`.
 
 **The reference runtime:** a clean installation of the original 0.98b, x86, 2018
 binaries; the IDA databases `xrGame.dll.i64` / `xrEngine.exe.i64` sit next to it. The verification
