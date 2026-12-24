@@ -988,6 +988,8 @@ target_sources(xrGame PRIVATE
     seniority_hierarchy_holder.h
     seniority_hierarchy_holder_inline.h
     seniority_hierarchy_space.h
+    server_entity_loading.cpp
+    server_entity_loading.h
     server_entity_wrapper.cpp
     server_entity_wrapper.h
     server_entity_wrapper_inline.h
