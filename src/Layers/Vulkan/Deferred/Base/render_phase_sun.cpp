@@ -7,7 +7,6 @@
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
-#include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
@@ -467,11 +466,7 @@ void render_sun::render()
                 if (terrain)
                     da_voxel_render_cascade(dsgraph.cmd_list, cascade_ind);
                 if (renderDetails)
-                {
-                    da_grass_ab_cascade_begin(cascade_ind, dsgraph.cmd_list);
                     RImplementation.Details->Render(dsgraph.cmd_list, false, &dsgraph.o.view_frustum);
-                    da_grass_ab_cascade_end(cascade_ind, dsgraph.cmd_list);
-                }
                 if (grassBlades)
                     da_grass_render_cascade(dsgraph.cmd_list, cascade_ind);
                 if (shrubs)

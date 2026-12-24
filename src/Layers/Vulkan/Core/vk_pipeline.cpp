@@ -75,8 +75,7 @@ void VertexInputStates(Device* d, DynamicStates& s)
     s.Add(VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE);
 }
 
-// mesh: a mesh shader pipeline, which has no tessellation state to make dynamic.
-void PreRasterStates(Device* d, DynamicStates& s, bool mesh = false)
+void PreRasterStates(Device* d, DynamicStates& s)
 {
     s.Add(VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT);
     s.Add(VK_DYNAMIC_STATE_SCISSOR_WITH_COUNT);
@@ -91,7 +90,7 @@ void PreRasterStates(Device* d, DynamicStates& s, bool mesh = false)
         s.Add(VK_DYNAMIC_STATE_DEPTH_CLAMP_ENABLE_EXT);
     if (d->eds3DepthClip)
         s.Add(VK_DYNAMIC_STATE_DEPTH_CLIP_ENABLE_EXT);
-    if (d->patchControlPointsDynamic && !mesh)
+    if (d->patchControlPointsDynamic)
         s.Add(VK_DYNAMIC_STATE_PATCH_CONTROL_POINTS_EXT);
     if (d->caps.shadingRate)
         s.Add(VK_DYNAMIC_STATE_FRAGMENT_SHADING_RATE_KHR);
@@ -135,12 +134,11 @@ void OutputStates(Device* d, DynamicStates& s)
         s.Add(VK_DYNAMIC_STATE_RASTERIZATION_SAMPLES_EXT);
 }
 
-void AllStates(Device* d, DynamicStates& s, bool mesh)
+void AllStates(Device* d, DynamicStates& s)
 {
-    if (!mesh)
-        VertexInputStates(d, s);
+    VertexInputStates(d, s);
     DynamicStates parts[3];
-    PreRasterStates(d, parts[0], mesh);
+    PreRasterStates(d, parts[0]);
     FragmentStates(d, parts[1]);
     OutputStates(d, parts[2]);
     for (const DynamicStates& p : parts)
@@ -233,7 +231,7 @@ struct StageSet
             return true;
         VkPipelineShaderStageCreateInfo& s = stages[count++];
         s = VkPipelineShaderStageCreateInfo{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
-        s.stage = VkStageOf(shader->stage, shader->mesh);
+        s.stage = VkStageOf(shader->stage);
         s.module = shader->module;
         s.pName = shader->entry.c_str();
         std::vector<u32> relinked;
@@ -525,7 +523,7 @@ VkPipeline PipelineCache::Graphics(const GraphicsPipelineDesc& desc, u64 hash, c
     const HoldUp work(name.c_str());
     VkPipeline pipeline = VK_NULL_HANDLE;
     bool linked = false;
-    if (m_device->caps.pipelineLibrary && !desc.vs->mesh)
+    if (m_device->caps.pipelineLibrary)
     {
         pipeline = LinkGraphics(desc, hash, layout);
         linked = pipeline != VK_NULL_HANDLE;
@@ -576,28 +574,18 @@ VkPipeline PipelineCache::Graphics(const GraphicsPipelineDesc& desc, u64 hash, c
 VkPipeline PipelineCache::CreateGraphics(const GraphicsPipelineDesc& d, const PipelineLayout* layout)
 {
     Device* dev = m_device;
-    const bool mesh = d.vs && d.vs->mesh;
     StageSet stages;
     stages.device = dev;
-    if (mesh)
+    const Shader* chain[5] = {d.vs, d.hs, d.ds, d.gs, d.ps};
+    for (const Shader* s : chain)
     {
-        // Task (GS slot) then mesh (VS slot), the fragment shader reads the mesh shader's outputs.
-        if (!stages.Add(d.gs, nullptr) || !stages.Add(d.vs, nullptr) || !stages.Add(d.ps, d.vs))
+        if (s && !stages.Add(const_cast<Shader*>(s), ProducerOf(d, s)))
             return VK_NULL_HANDLE;
-    }
-    else
-    {
-        const Shader* chain[5] = {d.vs, d.hs, d.ds, d.gs, d.ps};
-        for (const Shader* s : chain)
-        {
-            if (s && !stages.Add(const_cast<Shader*>(s), ProducerOf(d, s)))
-                return VK_NULL_HANDLE;
-        }
     }
 
     VertexInput vertexInput;
     VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-    if (!dev->vertexInputDynamic && !mesh)
+    if (!dev->vertexInputDynamic)
     {
         BuildVertexInput(d.inputLayout, d.vs, vertexInput);
         vi.vertexBindingDescriptionCount = vertexInput.bindingCount;
@@ -640,7 +628,7 @@ VkPipeline PipelineCache::CreateGraphics(const GraphicsPipelineDesc& d, const Pi
     cb.attachmentCount = d.numRTVs;
     cb.pAttachments = attachments;
     DynamicStates dyn;
-    AllStates(dev, dyn, mesh);
+    AllStates(dev, dyn);
     VkPipelineDynamicStateCreateInfo dynamic{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
     dynamic.dynamicStateCount = dyn.count;
     dynamic.pDynamicStates = dyn.states;
@@ -655,8 +643,8 @@ VkPipeline PipelineCache::CreateGraphics(const GraphicsPipelineDesc& d, const Pi
         info.flags |= VK_PIPELINE_CREATE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
     info.stageCount = stages.count;
     info.pStages = stages.stages;
-    info.pVertexInputState = mesh ? nullptr : &vi;
-    info.pInputAssemblyState = mesh ? nullptr : &ia;
+    info.pVertexInputState = &vi;
+    info.pInputAssemblyState = &ia;
     info.pTessellationState = d.hs ? &tess : nullptr;
     info.pViewportState = &vp;
     info.pRasterizationState = &rs;

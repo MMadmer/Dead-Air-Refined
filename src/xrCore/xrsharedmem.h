@@ -7,7 +7,6 @@
 #include <atomic>
 #include <utility>
 
-#pragma pack(push, 4)
 //////////////////////////////////////////////////////////////////////////
 #pragma warning(push)
 #pragma warning(disable : 4200)
@@ -151,7 +150,5 @@ IC void swap(ref_smem<T>& lhs, ref_smem<T>& rhs)
 {
     lhs.swap(rhs);
 }
-
-#pragma pack(pop)
 
 #endif

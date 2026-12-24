@@ -4,6 +4,7 @@
 #include "xrEngine/xr_object.h"
 #include "Common/LevelStructure.hpp"
 #include "xrEngine/xr_collide_form.h"
+#include "xrCore/DiskFiles.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_edits.h"
 
@@ -123,17 +124,8 @@ bool xms_load_xcform_overlays(pcstr level_name, u32 base_verts, XcformMerge& out
             continue;
         string_path path;
         xr_sprintf(path, "%slevels" DELIMITER "%s" DELIMITER "overlay.xcform", m.root.c_str(), level_name);
-        FILE* f = fopen(path, "rb");
-        if (!f)
-            continue;
-        fseek(f, 0, SEEK_END);
-        const long len = ftell(f);
-        fseek(f, 0, SEEK_SET);
-        xr_vector<u8> raw(size_t(std::max(0l, len)));
-        const size_t got = len > 0 ? fread(raw.data(), 1, size_t(len), f) : 0;
-        fclose(f);
-        raw.resize(got);
-        if (raw.size() < 16)
+        xr_vector<u8> raw;
+        if (ReadDiskFile(path, raw) != DiskRead::Done || raw.size() < 16)
             continue;
 
         const u8* cursor = raw.data();

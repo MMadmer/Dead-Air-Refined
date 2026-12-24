@@ -3,9 +3,7 @@
 #pragma once
 
 #include "lzhuf.h"
-#include "Platform/File.h"
-
-#include <io.h>
+#include "DiskFiles.h"
 
 // The bytes of a file and their number; null when it cannot be opened.
 void* FileDownload(pcstr name, size_t& size);
@@ -30,14 +28,9 @@ public:
         R_ASSERT(name && name[0]);
         fName = name;
         VerifyPath(name);
-        // (Not inherited: a program the engine starts and that outlives it would keep the file.)
-        m_file = fopen(name, "wbN");
+        m_file = Platform::open_file(DiskName(name), "wb");
         if (!m_file)
-        {
-            string1024 error;
-            xr_strerror(errno, error, sizeof(error));
-            Msg("! Can't write file: '%s'. Error: '%s'.", name, error);
-        }
+            Msg("! Can't write file: '%s'. Error: '%s'.", name, std::generic_category().message(errno).c_str());
     }
     ~CFileWriter() override
     {
@@ -53,9 +46,9 @@ public:
     void seek(const size_t pos) override
     {
         if (m_file)
-            check(!_fseeki64(m_file, static_cast<s64>(pos), SEEK_SET));
+            check(Platform::seek_file(m_file, pos));
     }
-    size_t tell() override { return m_file ? static_cast<size_t>(_ftelli64(m_file)) : 0; }
+    size_t tell() override { return m_file ? static_cast<size_t>(Platform::tell_file(m_file)) : 0; }
     bool valid() override
     {
         if (m_file)
@@ -65,7 +58,7 @@ public:
     void flush() override
     {
         if (m_file)
-            check(!fflush(m_file) && !_commit(_fileno(m_file)));
+            check(Platform::flush_file(m_file));
     }
 };
 

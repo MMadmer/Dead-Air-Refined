@@ -10,7 +10,7 @@
 
 #include "xrCore/os_clipboard.h"
 #include "xrCore/buffer_vector.h"
-#include "xrCore/Text/StringConversion.hpp"
+#include "xrCore/Text/CodePage.h"
 #include "Common/object_broker.h"
 #include "xr_input.h"
 
@@ -18,7 +18,6 @@
 
 #include <SDL3/SDL.h>
 
-#include <locale>
 
 float g_console_sensitive = 0.15f;
 
@@ -368,10 +367,7 @@ void line_edit_control::on_text_input(const char *text)
     clear_inserted();
     compute_positions();
 
-    static std::locale locale("");
-    const auto str = StringFromUTF8(text, locale);
-
-    for (char c : str)
+    for (const char c : Utf8ToPage(text))
     {
         if (char_is_allowed(c))
             insert_character(c);

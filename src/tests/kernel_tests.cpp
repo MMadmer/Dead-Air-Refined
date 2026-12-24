@@ -145,6 +145,32 @@ TEST(kernel, text_without_its_zero_ends_with_the_stream)
     CHECK(reader.eof() && reader.tell() == 6);
 }
 
+TEST(kernel, a_checksum_is_one_however_the_bytes_are_cut)
+{
+    CHECK(crc32("123456789", 9) == 0xCBF43926);
+    CHECK(crc32("", 0) == 0);
+
+    std::vector<u8> bytes(1200);
+    for (size_t i = 0; i < bytes.size(); ++i)
+        bytes[i] = u8(i * 167 + (i >> 3));
+
+    // A byte at a time never reaches the wide path of long blocks.
+    for (u32 start = 0; start < 17; ++start)
+        for (u32 size = 0; size <= 1100; size += size < 300 ? 1 : 37)
+        {
+            u32 pieces = 0;
+            for (u32 i = 0; i < size; ++i)
+                pieces = crc32(&bytes[start + i], 1, pieces);
+            CHECK(crc32(&bytes[start], size) == pieces, "%u bytes from %u", size, start);
+
+            const u32 cut = size / 3;
+            CHECK(crc32(&bytes[start + cut], size - cut, crc32(&bytes[start], cut)) == pieces, "%u bytes from %u in two", size, start);
+        }
+
+    constexpr pcstr path = "gamedata\\levels/l01_escape\\level.geom", letters = "gamedatalevelsl01_escapelevel.geom";
+    CHECK(path_crc32(path, xr_strlen(path)) == crc32(letters, xr_strlen(letters)));
+}
+
 TEST(kernel, a_reader_stays_in_its_bytes)
 {
     Reader reader({1, 2, 3, 4, 5, 6});

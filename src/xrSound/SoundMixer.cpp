@@ -74,7 +74,7 @@ void SoundMixer::close()
     if (m_thread.joinable())
     {
         m_quit = true;
-        m_wake.Set();
+        m_wake.raise();
         m_thread.join();
     }
     if (!m_device.is_open())
@@ -103,7 +103,7 @@ void SoundMixer::publish()
         std::swap(m_next, m_pending);
         m_fresh = true;
     }
-    m_wake.Set();
+    m_wake.raise();
 }
 
 SoundMixer::Report SoundMixer::report() const
@@ -117,14 +117,14 @@ void SoundMixer::play_music(SoundMusicQueue&& queue)
     ScopeLock lock(&m_lock);
     m_music_queue = std::move(queue);
     m_music_order = MusicOrder::Play;
-    m_wake.Set();
+    m_wake.raise();
 }
 
 void SoundMixer::stop_music()
 {
     ScopeLock lock(&m_lock);
     m_music_order = MusicOrder::Stop;
-    m_wake.Set();
+    m_wake.raise();
 }
 
 void SoundMixer::resume_music()
@@ -133,7 +133,7 @@ void SoundMixer::resume_music()
     // A stop the mixer has not heard of yet never was.
     if (m_music_order != MusicOrder::Play)
         m_music_order = m_music_order == MusicOrder::Stop ? MusicOrder::None : MusicOrder::Resume;
-    m_wake.Set();
+    m_wake.raise();
 }
 
 void SoundMixer::choose_device(pcstr name, SoundDevice::Headphones headphones)
@@ -142,7 +142,7 @@ void SoundMixer::choose_device(pcstr name, SoundDevice::Headphones headphones)
     m_device_name = name;
     m_headphones = headphones;
     m_device_chosen = true;
-    m_wake.Set();
+    m_wake.raise();
 }
 
 bool SoundMixer::take_device_names(xr_vector<xr_string>& names)
@@ -169,10 +169,10 @@ void SoundMixer::render(float* samples, u32 frames)
 
 void SoundMixer::run()
 {
-    Threading::SetCurrentThreadPriorityLevel(Threading::priority_level::highest);
+    Platform::set_thread_priority(Platform::ThreadPriority::highest);
     while (!m_quit)
         if (const u32 rest = tick())
-            m_wake.Wait(rest);
+            m_wake.wait(rest);
 }
 
 template <typename Function>

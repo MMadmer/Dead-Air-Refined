@@ -9,6 +9,7 @@ IC void CBackend::set_RT(gvk::RenderTargetView* RT, u32 ID)
     if (RT != m_pass.color[ID].view)
     {
         PGO(Msg("PGO:setRT"));
+        draws.flush();
         stat.target_rt++;
         m_pass.color[ID] = gvk::PassColor{RT};
         //  End the pass here to allow RT to be bounded as input
@@ -23,6 +24,7 @@ IC void CBackend::set_ZB(gvk::DepthStencilView* ZB)
     if (ZB != m_pass.depth.view)
     {
         PGO(Msg("PGO:setZB"));
+        draws.flush();
         stat.target_zb++;
         m_pass.depth = gvk::PassDepth{ZB};
         //  End the pass here to allow RT to be bounded as input
@@ -136,6 +138,7 @@ ICF void CBackend::set_Format(SDeclaration* _decl)
     if (decl != _decl)
     {
         PGO(Msg("PGO:v_format:%x", _decl));
+        draws.flush();
         stat.decl++;
         decl = _decl;
     }
@@ -243,6 +246,7 @@ ICF void CBackend::set_Vertices(gvk::Buffer* _vb, u32 _vb_stride)
     if ((vb != _vb) || (vb_stride != _vb_stride))
     {
         PGO(Msg("PGO:VB:%x,%d", _vb, _vb_stride));
+        draws.flush();
         stat.vb++;
         vb = _vb;
         vb_stride = _vb_stride;
@@ -262,6 +266,7 @@ ICF void CBackend::set_Indices(gvk::Buffer* _ib)
     if (ib != _ib)
     {
         PGO(Msg("PGO:IB:%x", _ib));
+        draws.flush();
         stat.ib++;
         ib = _ib;
         HW.get_context(context_id)->IASetIndexBuffer(ib, gvk::FORMAT_R16_UINT, 0);
@@ -342,6 +347,12 @@ IC void CBackend::ComputeIndirect(gvk::Buffer* args, u32 offset)
 
 IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC)
 {
+    if (T == gvk::PT_TRIANGLELIST && draws.takes())
+    {
+        draws.add({startI, PC * 3, INT(baseV)}, countV, PC);
+        return;
+    }
+    draws.one_record();
 
     gvk::PrimitiveTopology Topology = TranslateTopology(T);
     u32 iIndexCount = GetIndexCount(T, PC);
@@ -387,6 +398,7 @@ IC void CBackend::RenderInstanced(
     u32 instanceCount)
 {
     VERIFY(instanceCount);
+    draws.one_record();
 
     gvk::PrimitiveTopology topology = TranslateTopology(T);
     const u32 indexCount = GetIndexCount(T, PC);
@@ -419,6 +431,7 @@ IC void CBackend::Render(gvk::PrimitiveType T, u32 startV, u32 PC)
     //  TODO: Remove triangle fan usage from the engine
     if (T == gvk::PT_TRIANGLEFAN)
         return;
+    draws.one_record();
 
     gvk::PrimitiveTopology Topology = TranslateTopology(T);
     u32 iVertexCount = GetIndexCount(T, PC);
@@ -449,6 +462,7 @@ IC void CBackend::set_Geometry(SGeometry* _geom)
 
 IC void CBackend::set_Scissor(const Irect* R)
 {
+    draws.flush();
     if (R)
     {
         // A pass's own rasterizer state takes the test off again (CStateManager::SetRasterizerState), so the test is
@@ -490,6 +504,7 @@ IC void CBackend::SetViewport(const RenderViewport& viewport) const
         return;
     }
 
+    VERIFY(!draws.waiting());
     HW.get_context(context_id)->RSSetViewports(1, &viewport);
     viewport_cache = viewport;
     viewport_valid = true;
@@ -498,16 +513,19 @@ IC void CBackend::SetViewport(const RenderViewport& viewport) const
 IC void CBackend::set_Stencil(
     u32 _enable, u32 _func, u32 _ref, u32 _mask, u32 _writemask, u32 _fail, u32 _pass, u32 _zfail)
 {
+    draws.flush();
     StateManager.SetStencil(_enable, _func, _ref, _mask, _writemask, _fail, _pass, _zfail);
 }
 
 IC void CBackend::set_Z(u32 _enable)
 {
+    draws.flush();
     StateManager.SetDepthEnable(_enable);
 }
 
 IC void CBackend::set_ZFunc(u32 _func)
 {
+    draws.flush();
     StateManager.SetDepthFunc(_func);
 }
 
@@ -519,26 +537,33 @@ IC void CBackend::set_AlphaRef(u32 _value)
 
 IC void CBackend::set_ColorWriteEnable(u32 _rt, u32 _mask)
 {
+    draws.flush();
     StateManager.SetColorWriteEnable(_rt, _mask);
 }
 
 IC void CBackend::set_ColorWriteEnable(u32 _mask)
 {
+    draws.flush();
     StateManager.SetColorWriteEnable(_mask);
 }
 ICF void CBackend::set_CullMode(u32 _mode)
 {
+    draws.flush();
     StateManager.SetCullMode(_mode);
     cull_mode = _mode;
 }
 
 ICF void CBackend::set_WindingFlip(bool flip)
 {
+    if (StateManager.FrontCCWOverridden() == flip)
+        return;
+    draws.flush();
     StateManager.OverrideFrontCCW(flip);
 }
 
 ICF void CBackend::set_FillMode(u32 _mode)
 {
+    draws.flush();
     StateManager.SetFillMode(_mode);
 }
 
@@ -717,12 +742,14 @@ IC void CBackend::set_Constants(R_constant_table* C)
     // caching
     if (ctable == C)
         return;
+    draws.flush();
     ctable = C;
     lmaterial_base_constant = C ? C->get_base_constant() : nullptr;
     xforms.unmap();
     hemi.unmap();
     tree.unmap();
     LOD.unmap();
+    draws.unmap();
     StateManager.UnmapConstants();
     if (!C)
         return;
@@ -842,6 +869,7 @@ IC void CBackend::get_ConstantDirect(const shared_str& n, size_t DataSize, void*
 {
     ref_constant C = get_c(n);
 
+    draws.flush();
     if (C)
         constants.access_direct(&*C, DataSize, pVData, pGData, pPData);
     else
