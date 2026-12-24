@@ -554,12 +554,10 @@ public:
     // Models
     IRenderVisual* model_CreateParticles(LPCSTR name) override;
     IRender_DetailModel* model_CreateDM(IReader* F);
-    IRenderVisual* model_Create(LPCSTR name, IReader* data = nullptr) override;
-    IRenderVisual* model_CreateChild(LPCSTR name, IReader* data) override;
-    IRenderVisual* model_Duplicate(IRenderVisual* V) override;
+    IRenderVisual* model_Create(pcstr name, ModelUse use = ModelUse::World) override;
+    Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, ModelUse use = ModelUse::World) override;
     void model_Delete(IRenderVisual*& V, bool bDiscard) override;
     void model_Delete(IRender_DetailModel*& F);
-    void model_Logging(bool bEnable) override { Models->Logging(bEnable); }
     void models_Prefetch() override;
     void models_Clear(bool b_complete) override;
     // Before the renderer is created (a session_report from user.ltx) there are no models.

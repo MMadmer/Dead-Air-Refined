@@ -721,12 +721,11 @@ float ps_r__color_base_b = 0.5f;
 float ps_r__color_add_r = 0.f;
 float ps_r__color_add_g = 0.f;
 float ps_r__color_add_b = 0.f;
-shared_str current_player_hud_sect{};
 // Extra motion files mixed into the PLAYER HANDS model on load. The 3D PDA hand set ships as
 // its own .omf, while the DA hands models enumerate their weapon omfs explicitly (no wildcard
-// ref) - so the render-side loader appends this list, but only while the flag below is raised
-// around the hands model_Create (ordinary models never pay for the lookup). The list itself is
-// data-driven: player_hud fills it from dead_air_x64_pda3d.ltx.
+// ref) - so the render-side loader appends this list, but only to a model asked for as the hands
+// (ModelUse::Hands). The list itself is data-driven: player_hud fills it from
+// dead_air_x64_pda3d.ltx before the first hands are asked for, and it stays so.
 xr_vector<shared_str> g_player_hud_extra_omf;
 // Per-rig-family overrides: when the hands model path contains `first`, the extra list is
 // replaced by the matching `second` files (exo rigs carry a different bind pose, so the
@@ -735,7 +734,6 @@ xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
 // Per hands model: `model file stem = omf path or dir\*.omf glob`, appended IN ADDITION to the
 // lists above. Data-driven from [da_hud_animations] in system.ltx (the animation module).
 xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
-int g_player_hud_model_loading = 0;
 // 3D PDA screen state, published by the game each frame and bound to the pda screen shader:
 // affects = (interference level, phase driver, brightness, boot flag) - the m_affects
 // contract of the Gunslinger original; rect = the PDA face sub-rect inside $user$ui in UV

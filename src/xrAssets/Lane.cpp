@@ -57,12 +57,28 @@ void Lane::all_at_work(bool all)
     m_wake.notify_all();
 }
 
+Lane::Pause::Pause(Lane& lane) : m_lane(lane)
+{
+    Guard guard(m_lane.m_lock);
+    ++m_lane.m_pauses;
+    m_lane.m_come.wait(guard, [this] { return !m_lane.m_loading; });
+}
+
+Lane::Pause::~Pause()
+{
+    {
+        const Guard guard(m_lane.m_lock);
+        --m_lane.m_pauses;
+    }
+    m_lane.m_wake.notify_all();
+}
+
 void Lane::run()
 {
     Guard guard(m_lock);
     for (;;)
     {
-        m_wake.wait(guard, [this] { return m_stopping || (m_loading < m_allowed && any(m_queued)); });
+        m_wake.wait(guard, [this] { return m_stopping || (!m_pauses && m_loading < m_allowed && any(m_queued)); });
         if (m_stopping)
             return;
         ++m_loading;

@@ -31,8 +31,11 @@ There are half as many loaders as the machine has threads, from two to six. All 
 The frame finishes what came in the system `assets` (`src/xrEngine/Frame/FrameSystems.cpp`): a millisecond of a frame in play,
 a tenth of a second behind the loading screen.
 
+What the loaders read beside their files - the folder of the level, `$level$` - changes under a `Lane::Pause`: it waits for
+what is being loaded and lets nothing begin.
+
 **Who cannot wait does not stand in the queue.** `finish_now` loads here and now what no loader has begun, waits for the one
-that has, and finishes it. In play it is a hitch, and the account of slow frames names it (`Hitches::Scope` around the work,
+that has, and finishes it; a store's `take` does the same for the asset itself. In play it is a hitch, and the account of slow frames names it (`Hitches::Scope` around the work,
 "loads" for the wait): the cure is to announce the thing earlier.
 
 ## What goes over it
@@ -40,6 +43,7 @@ that has, and finishes it. In play it is a hitch, and the account of slow frames
 | Work | Where | Until it is there |
 |---|---|---|
 | a texture's first file, its levels, the next season's file | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
+| a model: its file, its motions, its buffers, then its shaders and geometries one by one | `Render/ModelPool.cpp` | whoever creates it before it has come waits (below) |
 | a piece of a level: its files, their checks, its buffers | `Deferred/Base/r2_loader.cpp`, XMS_ARCHITECTURE.md 8.3 | it is loaded before it can be seen |
 
 ## The stores
@@ -52,6 +56,36 @@ that has, and finishes it. In play it is a hitch, and the account of slow frames
   of those a rule names, when a level ends.
 
 `src/tests/assets_tests.cpp` holds the rules of both.
+
+## Models
+
+`CModelPool` (`Render/ModelPool.h`) keeps the models by name. A model (`ModelBase`) is read once; the visuals of the game are
+its instances: copies that share its buffers, its bones and its motions and have a pose of their own.
+
+- **It is read on any thread, and finished on the game thread.** The tables of shaders and geometries belong to the game
+  thread, so whatever a model needs of them its loading leaves to `ModelRest` (`Render/ModelRest.h`), which makes one of them
+  a step. Its visuals call `ModelRest::surface`, `geometry` and the others and never the tables themselves; a level's
+  visuals, which are read without a `ModelRest::Open`, get theirs at once by the same calls.
+- **`IRender::model_Announce` says that a model will be created soon**, from any thread. It answers a ticket; the model is
+  there once `Assets::lane().pending(ticket)` is false. `model_Create` never needs an announcement: what has not come is read
+  or finished there and then, and the account of slow frames names it.
+- **Who announces**: an item the player gets - the model his hands would hold, an outfit's models and its hands -, the
+  casings of the weapons, the models of the item pictures, the objects of `-prefetch`.
+- **The hands of the player are a model of their own** (`ModelUse::Hands`): the same file with the motions the game adds
+  to it, under a key of its own.
+- **References** are the instances in the game, the work on its way and the models the game's settings keep
+  (`prefetch_visuals_<game type>` with `-prefetch`). An instance that is let go of is kept for the next who asks, four of a model
+  at most.
+- **What goes, and when.** A model without references stays, from level to level too. Every two seconds the pool looks
+  whether all models weigh more than their room, 1 GB in memory and on the card together, and lets go of those unused for a
+  minute, the longest first; a level's end does the same without the minute. The sets of motions have a room of 512 MB. A model that
+  lies in a level's own folder goes with the level. When a setting of the picture has changed, the next level reads its
+  models again, for a shader is made for the settings of its time.
+- A model without its file, or without a motion file it names, is a message when it is announced and the end of the game
+  when it is created. The model it names for far away is no more than a message.
+
+`dar_models` prints how many there are, what they weigh, how many references they have and how many have none;
+`stat_models` lists them, `stat_motions` lists the sets of motions.
 
 ## Motions
 

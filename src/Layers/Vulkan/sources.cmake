@@ -146,6 +146,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/Light_Package.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/Light_Render_Direct_ComputeXFS.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/ModelPool.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/ModelRest.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/MotionSets.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/NvTriStrip.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/NvTriStripObjects.cpp"

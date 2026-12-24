@@ -192,6 +192,10 @@ public:
     // dump: when the hands hold nothing playable, the first question is which rig is loaded.
     IKinematicsAnimated* hands_model() const { return m_model; }
     attachable_hud_item* create_hud_item(const shared_str& sect);
+    // The player has got an item with that hud section, or an outfit with those hands: the model is read before it is put
+    // to use.
+    static void announce_item(const shared_str& sect);
+    static void announce_hands(const shared_str& sect);
 
     void attach_item(CHudItem* item);
     bool allow_activation(CHudItem* item) const;

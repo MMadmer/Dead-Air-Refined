@@ -62,6 +62,20 @@ public:
     // The loaders at work beside the frames of a game in play; while a level loads all of them are.
     static constexpr u32 IN_PLAY = 2;
 
+    // While one lives no loader loads, and none does when it has been made: for a change of what the loaders read. The
+    // thread that has it may still load what it cannot wait for.
+    class Pause
+    {
+    public:
+        explicit Pause(Lane& lane);
+        ~Pause();
+        Pause(const Pause&) = delete;
+        Pause& operator=(const Pause&) = delete;
+
+    private:
+        Lane& m_lane;
+    };
+
     Lane() = default;
     ~Lane();
     Lane(const Lane&) = delete;
@@ -159,6 +173,7 @@ private:
     xr_vector<std::thread> m_loaders;
     u32 m_loading{};
     u32 m_allowed{IN_PLAY};
+    u32 m_pauses{};
     bool m_stopping{};
 };
 

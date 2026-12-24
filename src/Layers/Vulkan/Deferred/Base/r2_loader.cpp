@@ -69,6 +69,7 @@ void CRender::level_Load(IReader* fs)
     // on) and snaps its day; the change applies before the level's textures.
     da_season_relatch();
     Resources->SyncTextureSeason();
+    Models->OnLevelLoad();
     Resources->BeginLevelTextureTracking();
 
     // Begin
@@ -403,11 +404,7 @@ void CRender::level_Unload()
     //*** Shaders
     Shaders.clear();
     b_loaded = FALSE;
-    if (ps_r__clear_models_on_unload)
-    {
-        Models->DeleteQueue();
-        Models->ClearPool(true);
-    }
+    Models->OnLevelUnload();
 
     // The level's textures always go with it, wherever the renderer can drop them.
     for (auto& context : contexts_pool)

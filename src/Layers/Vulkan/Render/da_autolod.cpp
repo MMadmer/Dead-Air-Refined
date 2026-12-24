@@ -254,7 +254,7 @@ void start_workers()
 
 DaAutoLod* da_autolod_request(const DaAutoLodSource& s)
 {
-    if (!ps_r__autolod || !s.positions || !s.attributes || !s.bones || !s.indices || !s.geom || !s.geom->dcl ||
+    if (!ps_r__autolod || !s.positions || !s.attributes || !s.bones || !s.indices ||
         s.index_count / 3 < u32(ps_r__autolod_min_tris) || s.vertex_count == 0)
     {
         ++g.skipped;
@@ -266,16 +266,21 @@ DaAutoLod* da_autolod_request(const DaAutoLodSource& s)
     L->attr.assign(s.attributes, s.attributes + size_t(s.vertex_count) * 11);
     L->bones.assign(s.bones, s.bones + s.vertex_count);
     L->idx.assign(s.indices, s.indices + s.index_count);
-    L->decl = s.geom->dcl->dcl_code;
-    L->vb = s.geom->vb;
-    L->vb->AddRef();
     L->radius = s.radius;
     u64 h = fnv64(&kAutoLodVersion, 4);
     h = fnv64(L->pos.data(), L->pos.size() * 4, h);
     h = fnv64(L->idx.data(), L->idx.size() * 2, h);
     h = fnv64(L->bones.data(), L->bones.size() * 2, h);
     L->hash = h;
-    g.tris_in += s.index_count / 3;
+    return L;
+}
+
+void da_autolod_start(DaAutoLod* L, const SGeometry& geometry)
+{
+    L->decl = geometry.dcl->dcl_code;
+    L->vb = geometry.vb;
+    L->vb->AddRef();
+    g.tris_in += L->idx.size() / 3;
     start_workers();
     // The queue's own reference.
     L->refs.fetch_add(1);
@@ -284,7 +289,6 @@ DaAutoLod* da_autolod_request(const DaAutoLodSource& s)
         g.queue.push_back(L);
     }
     g.wake.notify_one();
-    return L;
 }
 
 void da_autolod_addref(DaAutoLod* L)

@@ -8,6 +8,7 @@
 #include "SkeletonX.h"
 #include "FVisual.h"
 #include "BufferUtils.h"
+#include "ModelRest.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCDB/Intersect.hpp"
 #include "xrEngine/EnnumerateVertices.h"
@@ -166,7 +167,7 @@ SkeletonFileVertices CSkeletonX::_Load(const char* N, IReader* data, u32& vCount
     Vertices.create(crc32(vertices.data(), u32(vertices.size() * sizeof(SkinVertex))), vCount, vertices.data());
 
     // The shaders see one kind of skeleton part: a vertex in the space of the world matrix.
-    RImplementation.shader_option_skinning(true);
+    ModelRest::skinned(true);
     return file;
 }
 
@@ -209,7 +210,7 @@ void CSkeletonX::_Load_hw(Fvisual& V)
     }
     const VertexElement* decl = rigid() ? (quantise ? rigid_quantised_decl : rigid_decl) :
                                           (quantise ? skinned_quantised_decl : skinned_decl);
-    V.rm_geom.create(decl, *V.p_rm_Vertices, *V.p_rm_Indices);
+    ModelRest::geometry(V.rm_geom, decl, *V.p_rm_Vertices, *V.p_rm_Indices);
 }
 
 void CSkeletonX::_Copy(CSkeletonX* B)

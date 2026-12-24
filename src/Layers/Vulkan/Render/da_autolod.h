@@ -19,8 +19,7 @@ class CBackend;
 struct DaAutoLod;
 
 // A model mesh's data for its chain: the bind pose (three floats a vertex), the attributes (the normal, tangent and
-// binormal, the texture coordinates: eleven floats a vertex), each vertex's strongest bone, the triangles, the drawing
-// geometry (its declaration and vertex buffer, borrowed for the levels' own geometry).
+// binormal, the texture coordinates: eleven floats a vertex), each vertex's strongest bone, the triangles.
 struct DaAutoLodSource
 {
     const float* positions{};
@@ -29,12 +28,13 @@ struct DaAutoLodSource
     u32 vertex_count{};
     const u16* indices{};
     u32 index_count{};
-    const SGeometry* geom{};
     float radius{};
 };
 
-// A new chain for the mesh (one reference, the caller's), or nullptr for a mesh too small to reduce.
+// A new chain for the mesh (one reference, the caller's), or nullptr for a mesh too small to reduce. From any thread.
 DaAutoLod* da_autolod_request(const DaAutoLodSource& source);
+// The game thread's: hands it to the workers. The mesh's drawing geometry lends the levels its declaration and vertex buffer.
+void da_autolod_start(DaAutoLod* lod, const SGeometry& geometry);
 void da_autolod_addref(DaAutoLod* lod);
 void da_autolod_release(DaAutoLod* lod);
 // The frame's start: finished chains to the GPU.

@@ -336,7 +336,11 @@ void CHudItem::Reset3dUI()
     }
 }
 
-void CHudItem::OnH_A_Chield() {}
+void CHudItem::OnH_A_Chield()
+{
+    if (hud_sect.size() && smart_cast<CActor*>(object().H_Parent()))
+        player_hud::announce_item(hud_sect);
+}
 void CHudItem::OnH_B_Chield() { StopCurrentAnimWithoutCallback(); }
 void CHudItem::OnH_B_Independent(bool just_before_destroy)
 {

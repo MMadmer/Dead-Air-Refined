@@ -10,6 +10,7 @@
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
 #include "da_script_cam.h"
+#include "xrAssets/Lane.h"
 #include "xrEngine/IRenderable.h"
 #include "xrCDB/ISpatial.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -273,6 +274,10 @@ void load()
         std::sort(cfg.eject_by_weapon.begin(), cfg.eject_by_weapon.end(),
             [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
     }
+
+    // The first shot of a weapon does not wait for its casing.
+    for (const Casing& casing : cfg.casings)
+        GEnv.Render->model_Announce(casing.visual_name.c_str(), {Assets::Priority::Prefetch});
 
     Msg("* [shells] %u casing(s), %u ammo and %u particle mapping(s), %u sound class(es)", u32(cfg.casings.size()),
         u32(cfg.by_ammo.size()), u32(cfg.by_particles.size()), u32(cfg.sounds.size()));

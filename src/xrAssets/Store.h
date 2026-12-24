@@ -144,18 +144,6 @@ public:
             each(name, *m_slots.find(name)->second.asset);
     }
 
-    // What an asset weighs changes when more of it is made.
-    void weigh(const shared_str& name)
-    {
-        const std::lock_guard guard(m_lock);
-        const auto it = m_slots.find(name);
-        if (it == m_slots.end() || !it->second.asset)
-            return;
-        const size_t bytes = Traits::bytes(*it->second.asset);
-        m_bytes += bytes - it->second.bytes;
-        it->second.bytes = bytes;
-    }
-
     [[nodiscard]] size_t bytes() const
     {
         const std::lock_guard guard(m_lock);

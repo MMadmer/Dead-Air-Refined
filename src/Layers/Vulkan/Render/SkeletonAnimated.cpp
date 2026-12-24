@@ -5,6 +5,7 @@
 #include "SkeletonAnimated.h"
 
 #include "AnimationKeyCalculate.h"
+#include "ModelRest.h"
 #include "MotionSets.h"
 #include "SkeletonX.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
@@ -16,11 +17,9 @@
 #include "xrCore/dump_string.h"
 #endif
 
-extern shared_str current_player_hud_sect;
 extern xr_vector<shared_str> g_player_hud_extra_omf;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_variants;
 extern xr_vector<std::pair<shared_str, shared_str>> g_player_hud_extra_omf_by_model;
-extern int g_player_hud_model_loading;
 
 namespace xray::render
 {
@@ -793,21 +792,19 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
     m_rig = xr_new<Rig>();
     Update_LastTime = 0;
 
+    bool found_all = true;
     const auto loadOMF = [&](LPCSTR _path)
     {
         string_path fn;
-        if (!FS.exist(fn, "$level$", _path))
+        if (!FS.exist(fn, "$level$", _path) && !FS.exist(fn, "$game_meshes$", _path))
         {
-            if (!FS.exist(fn, "$game_meshes$", _path))
-            {
-                xrDebug::Fatal(DEBUG_INFO, "Can't find motion file '%s'\nsection '%s'\nmodel '%s'", _path, current_player_hud_sect.c_str(), N);
-            }
+            found_all = false;
+            ModelRest::fail("Can't find motion file '%s'\nmodel '%s'", _path, N);
         }
-
-        if (shared_motions set = motion_sets::of_file(_path, fn, *bones))
+        else if (shared_motions set = motion_sets::of_file(_path, fn, *bones))
             m_Motions.push_back({std::move(set)});
         else
-            Msg("! error in model [%s]. Unable to load motion file '%s', section '%s'.", N, _path, current_player_hud_sect.c_str());
+            Msg("! error in model [%s]. Unable to load motion file '%s'.", N, _path);
     };
 
     // Load animation
@@ -816,7 +813,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
         string_path items_nm;
         data->r_stringZ(items_nm, sizeof(items_nm));
         u32 set_cnt = _GetItemCount(items_nm);
-        R_ASSERT2(set_cnt < MAX_ANIM_SLOT, make_string("section '%s'\nmodel '%s'", current_player_hud_sect.c_str(), N).c_str());
+        R_ASSERT2(set_cnt < MAX_ANIM_SLOT, make_string("model '%s'", N).c_str());
         m_Motions.reserve(set_cnt);
         string_path nm;
         for (u32 k = 0; k < set_cnt; ++k)
@@ -880,10 +877,9 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
     }
 
     // The player HANDS model takes EXTRA motion files on top of its authored refs (the 3D PDA
-    // hand set lives in its own .omf, and the hands models list their omfs explicitly). Gated
-    // by the load flag so ordinary models skip the loop entirely; a missing file only logs -
-    // loadOMF's own Fatal is reserved for refs authored into the model.
-    if (g_player_hud_model_loading)
+    // hand set lives in its own .omf, and the hands models list their omfs explicitly); a missing
+    // file only logs - loadOMF's own failure is reserved for refs authored into the model.
+    if (dwFlags & VLOAD_HANDS)
     {
         // Rig-family variants first: a hands model whose path matches a variant substring
         // (the exo family has its own bind pose) loads the matching retargeted file(s)
@@ -935,7 +931,9 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
         }
     }
 
-    R_ASSERT2(m_Motions.size(), make_string("section '%s'\nmodel '%s'", current_player_hud_sect.c_str(), N).c_str());
+    if (!found_all)
+        return;
+    R_ASSERT2(m_Motions.size(), make_string("model '%s'", N).c_str());
 
     m_rig->parts.load(this, N, m_Motions[0].motions.parts());
 

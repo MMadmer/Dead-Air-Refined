@@ -313,6 +313,35 @@ TEST(assets, many_threads_ask_and_drop)
     CHECK(counts.gone == THREADS * EACH + 100, "a lane that ends leaves nothing");
 }
 
+TEST(assets, a_pause_waits_for_the_loaders_and_holds_them)
+{
+    Told told;
+    Lane lane;
+    lane.start(3);
+    std::atomic<u32> at_work{};
+    const auto slow = [&at_work] {
+        ++at_work;
+        sleep_ms(5);
+        --at_work;
+    };
+    for (char name = 'a'; name < 'k'; ++name)
+        lane.add(std::make_unique<Letter>(told, name, 1, slow), order(Priority::Announced));
+    sleep_ms(2);
+    {
+        const Lane::Pause pause(lane);
+        CHECK(!at_work);
+        const u32 left = lane.figures().queued;
+        const Assets::Ticket needed = lane.add(std::make_unique<Letter>(told, 'z'), order(Priority::Blocking));
+        lane.finish_now(needed);
+        CHECK(told.finished.find('z') != std::string::npos, "the one that pauses loads what it needs");
+        sleep_ms(15);
+        CHECK(lane.figures().queued == left && !at_work, "%u of %u queued", lane.figures().queued, left);
+    }
+    drain(lane);
+    CHECK(told.finished.size() == 11, "%s", told.finished.c_str());
+    lane.stop();
+}
+
 TEST(assets, a_thing_asked_for_at_once_is_made_once)
 {
     Things things;
@@ -377,8 +406,6 @@ TEST(assets, what_nobody_uses_goes_when_its_room_is_needed)
     CHECK(names == "ad", "%s", names.c_str());
     CHECK(things.drop_unused([](const shared_str&, const Thing&) { return true; }) == 1 && gone == "bca");
     Thing* const d = things.find("d");
-    d->weight = 250;
-    things.weigh("d");
-    CHECK(things.bytes() == 250);
+    CHECK(things.bytes() == 100);
     d->users = 0;
 }
