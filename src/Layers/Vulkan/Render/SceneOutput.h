@@ -4,8 +4,6 @@
 
 #include "Layers/Vulkan/Core/gvk_types.h"
 
-#include <string_view>
-
 namespace gvk
 {
 class RenderTargetView;
@@ -17,17 +15,11 @@ class CBackend;
 class CResourceManager;
 class R_constant_setup;
 
-// The scene's targets hold linear light at the frame's exposure (docs/dead-air/OUTPUT_TRANSFORM.md). A pixel shader
-// that states "#pragma hlsl 2021" writes that light itself; one that does not - the original game's, a mod's - writes
-// the colour a display shows, and its result is taken into the scene as the light the output transform makes the same
-// colour of (da_scene_output.h).
+// The scene's targets hold linear light at the frame's exposure (docs/dead-air/OUTPUT_TRANSFORM.md). The result of a pixel
+// shader that writes a display's colour is taken into them (gvk_shader_display.h) while the scene is drawn: these are the
+// constants that say so.
 namespace scene_output
 {
-// The source of a shader that writes a display's colour, its result passed through da_scene_output - or through
-// da_scene_output_light, where the shader takes that result from the engine's tonemap(), which gives light. False, and
-// `out` is left as it is, for a shader that states the scene's light or whose entry is not a function of one colour.
-bool wrap(std::string_view source, xr_string& out);
-
 // Whether a blend multiplies what the target holds by the colour: such a colour is a share, not light.
 constexpr bool takes_share(u32 source, u32 destination)
 {

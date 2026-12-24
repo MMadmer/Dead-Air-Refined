@@ -14,6 +14,7 @@
 //
 // Exits with 1 on a failure and for a pack that is not of these shaders, with 2 without the arguments it needs.
 
+#include "gvk_shader_display.h"
 #include "gvk_shader_options.h"
 
 #include <algorithm>
@@ -110,6 +111,9 @@ std::vector<Job> Declare(const Tree& tree, Sources& sources, std::map<std::strin
         std::string& text = texts[path];
         if (!ReadFile(file, text))
             throw std::runtime_error("cannot read " + path);
+        // As the renderer compiles it: a shader that writes a display's colour with the way into the linear scene.
+        if (extension == "ps")
+            TakeIntoScene(text, text);
         // The other .hlsl files are parts of the passes.
         if (native && !ScanSource(text).names("numthreads"))
             continue;

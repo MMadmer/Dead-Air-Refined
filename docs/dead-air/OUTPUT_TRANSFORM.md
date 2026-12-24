@@ -52,7 +52,7 @@ shader, and its target held them to 1. They go on working as they are.
 
 - A pixel shader of the game's own states `#pragma hlsl 2021` in its first line and writes the scene's light (section 1).
 - A pixel shader **without that line** whose `main` returns one `float4` is converted as it is compiled
-  (`Render/SceneOutput.cpp`): its entry becomes a function, and a new entry hands the result to `da_scene_output`
+  (`TakeIntoScene`, `Shader/gvk_shader_display.cpp`): its entry becomes a function, and a new entry hands the result to `da_scene_output`
   (`da_scene_output.h`). While the scene is being drawn (`scene_output::Stage`: from the sky to the volumetric light) and
   the pass's first target is the scene's, the result is held to 1 and taken into the scene by `da_scene_from_display`.
   Everywhere else it passes unchanged: the interface, the shadows, the post process, and what a pass of the scene draws
