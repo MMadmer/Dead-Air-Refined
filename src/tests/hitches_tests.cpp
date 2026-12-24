@@ -12,11 +12,13 @@
 
 namespace
 {
-void work(double ms)
+// How long it was: a busy machine makes it longer than asked.
+float work(double ms)
 {
     const tests::Stopwatch watch;
     while (watch.ms() < ms)
         ;
+    return float(watch.ms());
 }
 
 // The number after `what` in the line.
@@ -27,15 +29,19 @@ float told(const std::string& line, const std::string& what)
     return at == std::string::npos ? -1.f : float(std::atof(line.c_str() + at + what.size()));
 }
 
-// Frames of a millisecond, so that the usual one is known.
-void quiet_frames(u32 count)
+// Frames of a millisecond, so that the usual one is known. Answers the longest: a busy machine makes some of them longer.
+float quiet_frames(u32 count)
 {
+    float longest = 0.f;
     for (u32 i = 0; i < count; ++i)
     {
+        const tests::Stopwatch watch;
         Hitches::frame_begins(i);
         work(1.);
         Hitches::frame_ends(true);
+        longest = std::max(longest, float(watch.ms()));
     }
+    return longest;
 }
 } // namespace
 
@@ -43,25 +49,26 @@ TEST(hitches, a_slow_frame_tells_what_it_did)
 {
     Hitches::reset();
     Hitches::slower_than_ms = 25;
-    quiet_frames(5);
+    const float longest = quiet_frames(5);
 
+    float spawned, modelled, waited, alone;
     Hitches::frame_begins(77);
     {
         const Hitches::Scope spawn(Hitches::Work::Spawn, "wolf");
-        work(4.);
+        spawned = work(4.);
         {
             const Hitches::Scope model(Hitches::Work::Model, "monsters\\wolf");
             const Hitches::Scope file(Hitches::Work::File, "monsters\\wolf.ogf");
-            work(12.);
+            modelled = work(12.);
         }
         const Hitches::Wait wait(Hitches::For::Graphics);
-        work(8.);
+        waited = work(8.);
     }
     {
         const Hitches::Scope file(Hitches::Work::File, "alone.ltx");
-        work(3.);
+        alone = work(3.);
     }
-    work(5.);
+    const float unnamed = work(5.);
     pcstr said = Hitches::frame_ends(true);
     CHECK(said);
     if (!said)
@@ -69,14 +76,15 @@ TEST(hitches, a_slow_frame_tells_what_it_did)
 
     const std::string line = said;
     CHECK(line.starts_with("frame 77 took "), "%s", line.c_str());
-    CHECK_NEAR(told(line, "took "), 32.f, 6.f);
-    CHECK_NEAR(told(line, "usually "), 1.f, 1.f);
-    CHECK_NEAR(told(line, "spawn wolf "), 4.f, 1.5f, "without what lay within: %s", line.c_str());
-    CHECK_NEAR(told(line, "model monsters\\wolf "), 12.f, 2.f);
-    CHECK_NEAR(told(line, "file alone.ltx "), 3.f, 1.5f);
+    CHECK_NEAR(told(line, "took "), spawned + modelled + waited + alone + unnamed, 2.f);
+    const float usual = told(line, "usually ");
+    CHECK(usual > .9f && usual < longest + .1f, "%s", line.c_str());
+    CHECK_NEAR(told(line, "spawn wolf "), spawned, 1.5f, "without what lay within: %s", line.c_str());
+    CHECK_NEAR(told(line, "model monsters\\wolf "), modelled, 1.5f);
+    CHECK_NEAR(told(line, "file alone.ltx "), alone, 1.5f);
     CHECK(line.find("wolf.ogf") == std::string::npos, "a model's file is the model's time");
-    CHECK_NEAR(told(line, "the graphics "), 8.f, 2.f);
-    CHECK_NEAR(told(line, "not named "), 5.f, 2.f);
+    CHECK_NEAR(told(line, "the graphics "), waited, 1.5f);
+    CHECK_NEAR(told(line, "not named "), unnamed, 1.5f);
     CHECK(line.find("model") < line.find("spawn"), "the longest first");
 }
 
@@ -107,19 +115,22 @@ TEST(hitches, the_tasks_waited_for_are_named)
     Hitches::reset();
     quiet_frames(3);
     Hitches::frame_begins(5);
-    std::thread other([] {
+    float worked = 0.f, waited = 0.f;
+    std::thread other([&worked] {
         const Hitches::Scope work_there(Hitches::Work::Pipeline, "a + b");
-        work(40.);
+        worked = work(40.);
     });
     {
         const Hitches::Wait wait(Hitches::For::Tasks);
+        const tests::Stopwatch watch;
         other.join();
+        waited = float(watch.ms());
     }
     const pcstr said = Hitches::frame_ends(true);
     CHECK(said);
     const std::string line = said ? said : "";
-    CHECK_NEAR(told(line, "tasks waited for "), 40.f, 8.f);
-    CHECK_NEAR(told(line, "other threads: pipeline a + b "), 40.f, 8.f);
+    CHECK_NEAR(told(line, "tasks waited for "), waited, 1.5f);
+    CHECK_NEAR(told(line, "other threads: pipeline a + b "), worked, 1.5f);
 }
 
 TEST(hitches, many_threads_write_and_the_ring_stays_readable)

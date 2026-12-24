@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 
 #include "moving_bones_snd_player.h"
+#include "carried_sounds.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
@@ -79,7 +80,6 @@ void moving_bones_snd_player::update(float time_delta, CGameObject& object)
 #endif
 
     sound.set_frequency(frequency_factor);
-    sound.set_position(new_position.c);
 
     if (smothed_velocity < play_threthhold)
         sound.stop_deferred();
@@ -91,7 +91,8 @@ void moving_bones_snd_player::play(CGameObject& O)
 {
     VERIFY(sound._handle());
     previous_position.mul_43(O.XFORM(), bone_matrix());
-    sound.play_at_pos(&O, O.XFORM().c, sm_Looped);
+    sound.play_at_pos(&O, previous_position.c, sm_Looped);
+    carry_sound(sound, O, {}, bone_id);
 }
 
 void moving_bones_snd_player::stop()

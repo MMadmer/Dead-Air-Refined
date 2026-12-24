@@ -20,7 +20,9 @@ void CControlMovement::update_frame()
     velocity_lerp(m_velocity_current, m_data.velocity_target, m_data.acc, m_object->client_update_fdelta());
 
     m_object->m_fCurSpeed = m_velocity_current;
-    m_man->path_builder().set_desirable_speed(m_velocity_current);
+    // The animation of who stands before a door or a mover has no speed, and the way ahead is judged by the one it came with.
+    if (!m_man->path_builder().waits())
+        m_man->path_builder().set_desirable_speed(m_velocity_current);
 }
 
 float CControlMovement::real_velocity()

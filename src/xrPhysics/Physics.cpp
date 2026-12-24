@@ -53,27 +53,13 @@ dWorldID phWorld;
 /////////////////////////////////////
 dJointGroupID ContactGroup;
 CBlockAllocator<dJointFeedback, 128> ContactFeedBacks;
-CBlockAllocator<CPHContactBodyEffector, 128> ContactEffectors;
+CPHContactBodyEffectors ContactEffectors;
 
-///////////////////////////////////////////////////////////
-class SApplyBodyEffectorPred
+void EndContactsPass()
 {
-public:
-    SApplyBodyEffectorPred() {}
-    void operator()(CPHContactBodyEffector* pointer) const { pointer->Apply(); }
-};
-/////////////////////////////////////////////////////////////////////////////
-IC void add_contact_body_effector(dBodyID body, const dContact& c, SGameMtl* material)
-{
-    CPHContactBodyEffector* effector = (CPHContactBodyEffector*)dBodyGetData(body);
-    if (effector)
-        effector->Merge(c, material);
-    else
-    {
-        effector = ContactEffectors.add();
-        effector->Init(body, c, material);
-        dBodySetData(body, (void*)effector);
-    }
+    dJointGroupEmpty(ContactGroup);
+    ContactFeedBacks.empty();
+    ContactEffectors.EndPass();
 }
 
 IC static int CollideIntoGroup(
@@ -172,13 +158,13 @@ IC static int CollideIntoGroup(
                 R_ASSERT2(body, "static - static collision !!!");
                 if (material_1->Flags.test(SGameMtl::flLiquid))
                 {
-                    add_contact_body_effector(body, c, material_1);
+                    ContactEffectors.Add(body, c, material_1);
                 }
                 else
                 {
                     if (!usr_data_2 || !usr_data_2->ph_object || !usr_data_2->ph_object->IsRayMotion())
                     {
-                        add_contact_body_effector(body, c, material_1);
+                        ContactEffectors.Add(body, c, material_1);
                     }
                 }
             }
@@ -196,13 +182,13 @@ IC static int CollideIntoGroup(
                 R_ASSERT2(body, "static - static collision !!!");
                 if (material_2->Flags.test(SGameMtl::flLiquid))
                 {
-                    add_contact_body_effector(body, c, material_2);
+                    ContactEffectors.Add(body, c, material_2);
                 }
                 else
                 {
                     if (!usr_data_1 || !usr_data_1->ph_object || !usr_data_1->ph_object->IsRayMotion())
                     {
-                        add_contact_body_effector(body, c, material_2);
+                        ContactEffectors.Add(body, c, material_2);
                     }
                 }
             }
@@ -217,15 +203,8 @@ IC static int CollideIntoGroup(
             surface.bounce = std::min(material_1->fPHBouncing, material_2->fPHBouncing);
         }
         /////////////////////////////////////////////////////////////////////////////////////////////////
-        if (usr_data_2 && usr_data_2->object_callbacks)
-        {
-            usr_data_2->object_callbacks->Call(do_collide, false, c, material_1, material_2);
-        }
-
-        if (usr_data_1 && usr_data_1->object_callbacks)
-        {
-            usr_data_1->object_callbacks->Call(do_collide, true, c, material_1, material_2);
-        }
+        call_contact_callbacks(c, false, material_idx_1, material_idx_2, do_collide);
+        call_contact_callbacks(c, true, material_idx_1, material_idx_2, do_collide);
 
         if (usr_data_2)
         {
@@ -261,7 +240,8 @@ IC static int CollideIntoGroup(
             ++collided_contacts;
 #ifdef DEBUG
             if (debug_output().ph_dbg_draw_mask().test(phDbgDrawContacts))
-                debug_output().DBG_DrawContact(c);
+                debug_output().DBG_DrawContact(
+                    cast_fv(c.geom.pos), cast_fv(c.geom.normal), c.geom.depth, IsCyliderContact(c));
 #endif
             dJointID contact_joint = dJointCreateContact(nullptr, jointGroup, &c);
             world->ConnectJoint(contact_joint);

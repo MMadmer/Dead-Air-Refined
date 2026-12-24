@@ -7,6 +7,7 @@ class CCarWeapon : public CMountedGun
 {
 protected:
     CPhysicsShellHolder* m_object;
+    CTurretMount m_mount;
     bool m_bActive{};
     bool m_bAutoFire{};
     bool m_allow_fire{true};

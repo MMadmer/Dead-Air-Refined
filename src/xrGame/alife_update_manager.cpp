@@ -10,7 +10,6 @@
 #include "alife_update_manager.h"
 #include "alife_simulator_header.h"
 #include "alife_time_manager.h"
-#include "frame_systems.h"
 #include "alife_graph_registry.h"
 #include "alife_schedule_registry.h"
 #include "alife_spawn_registry.h"
@@ -20,7 +19,6 @@
 #include "Level.h"
 #include "xrAICore/Navigation/graph_engine.h"
 #include "restriction_space.h"
-#include "mt_config.h"
 #include "xms_game.h"
 #include "alife_storage_manager.h"
 #include "saved_game_wrapper.h"
@@ -148,13 +146,11 @@ CALifeUpdateManager::CALifeUpdateManager(xrServer* server, LPCSTR section)
     m_update_monster_factor = pSettings->r_float(section, "update_monster_factor");
     m_objects_per_update = pSettings->r_u32(section, "objects_per_update");
     m_changing_level = false;
-    m_first_time = true;
 }
 
 CALifeUpdateManager::~CALifeUpdateManager()
 {
     shedule_unregister();
-    GameFrame::offline_life.cancel<&CALifeUpdateManager::update>(this);
 }
 
 float CALifeUpdateManager::shedule_Scale() const
@@ -189,18 +185,8 @@ void CALifeUpdateManager::shedule_Update(u32 dt)
 {
     ScheduledBase::shedule_Update(dt);
 
-    if (!initialized())
-        return;
-
-    if (!m_first_time && g_mt_config.test(mtALife))
-    {
-        GameFrame::offline_life.add<&CALifeUpdateManager::update>(this);
-        return;
-    }
-
-    m_first_time = false;
-
-    update();
+    if (initialized())
+        update();
 }
 
 void CALifeUpdateManager::set_process_time(int microseconds)
@@ -261,7 +247,7 @@ bool CALifeUpdateManager::change_level(NET_Packet& net_packet)
     // then change actor server entity
     // then call client net_Save
     // then restore actor server entity
-    Level().ClientSend();
+    Level().StatesToServer();
 
     m_changing_level = true;
 

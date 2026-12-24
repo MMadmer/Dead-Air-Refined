@@ -87,7 +87,7 @@ void CDetailManager::hw_Render(CBackend& cmd_list, const bool collectStats, cons
 
 void CDetailManager::hw_Render_dump(CBackend& cmd_list,
     const Fvector4& consts, const Fvector4& wave, const Fvector4& wind, const Fvector4& wave_prev,
-    const Fvector4& wind_prev, u32 var_id, u32 lod_id, const bool collectStats, const CFrustum* frustum, const bool hybrid)
+    const Fvector4& wind_prev, u32 var_id, u32 lod_id, const bool collectStats, const CFrustum* frustum)
 {
     static shared_str strConsts("consts");
     static shared_str strWave("wave");
@@ -154,8 +154,6 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
     // Iterate
     for (const u8 objectId : m_visibleObjectIds[var_id])
     {
-        if (hybrid && !ms_HasHybrid(var_id, objectId))
-            continue;
         CDetail& Object = *objects[objectId];
         VisiblePartVec& vis = list[objectId];
         const u32 vOffset = m_objectVertexOffsets[objectId];
@@ -234,8 +232,6 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                     continue;
 
                 if (!IsPartVisible(part, frustum, cmd_list.context_id))
-                    continue;
-                if (hybrid && ms_Resident(objectId, part))
                     continue;
 
                 // Packed in draw order by the slot refresh (RefreshSlot): copied in batch-sized pieces.

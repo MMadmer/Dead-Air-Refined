@@ -21,7 +21,7 @@ void CCarLights::Load(CCar& car)
         LightFixture& fixture = *m_lights.emplace_back(xr_make_unique<LightFixture>());
         IRender_Light& light = fixture.create(IRender_Light::SPOT);
         light.set_shadow(true);
-        light.set_range(ini->r_float(section, "range"));
+        fixture.set_range(ini->r_float(section, "range"));
         light.set_cone(deg2rad(ini->r_float(section, "cone_angle")));
         light.set_texture(ini->r_string(section, "spot_texture"));
         fixture.set_color(ini->r_fcolor(section, "color"));

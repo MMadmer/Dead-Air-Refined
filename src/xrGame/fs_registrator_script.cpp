@@ -149,7 +149,6 @@ FS_file_list_ex::FS_file_list_ex(LPCSTR path, u32 flags, LPCSTR mask)
         return;
     if (alias)
         rootPath->m_Flags.set(FS_Path::flNeedRescan, TRUE);
-    FS.m_Flags.set(CLocatorAPI::flNeedCheck, TRUE);
     FS.rescan_pathes();
 
     FS_FileSet files;
@@ -165,7 +164,6 @@ FS_file_list_ex::FS_file_list_ex(LPCSTR path, u32 flags, LPCSTR mask)
         itm.size = it->size;
     }
 
-    FS.m_Flags.set(CLocatorAPI::flNeedCheck, FALSE);
 }
 
 void FS_file_list_ex::Sort(u32 flags)

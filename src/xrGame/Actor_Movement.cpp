@@ -87,13 +87,15 @@ void CActor::g_cl_ValidateMState(float dt, u32 mstate_wf)
                 {
                     m_fLandingTime = s_fLandingTime1;
                     mstate_real |= mcLanding;
-                    callback(GameObject::eActorLand1)(lua_game_object());
+                    if (const auto& listener = callback(GameObject::eActorLand1))
+                        listener(lua_game_object());
                 }
                 else
                 {
                     m_fLandingTime = s_fLandingTime2;
                     mstate_real |= mcLanding2;
-                    callback(GameObject::eActorLand2)(lua_game_object());
+                    if (const auto& listener = callback(GameObject::eActorLand2))
+                        listener(lua_game_object());
                 }
             }
         }

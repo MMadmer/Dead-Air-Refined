@@ -17,6 +17,7 @@
 #include <cmath>
 #include <limits>
 #include <thread>
+#include <utility>
 
 #include "Layers/Vulkan/Render/FHierrarhyVisual.h"
 #include "Layers/Vulkan/Render/FProgressive.h"
@@ -43,8 +44,6 @@
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
-#include "Layers/Vulkan/Deferred/da_offload.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_dxc.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
@@ -54,17 +53,102 @@ namespace xray::render
 // r2.cpp: the rain_params binder's ground wetness starts over with the level.
 extern void da_rain_wetness_on_level_load();
 
-void CRender::level_Load(IReader* fs)
+void CRender::level_Load(xray::load::Graph& load)
 {
-    R_ASSERT(g_pWorld);
-    R_ASSERT(!b_loaded);
+    using xray::load::Lane;
+    R_ASSERT(!m_level_begun && !b_loaded);
+    m_level_begun = true;
+    const auto file = [] -> IReader& { return g_pWorld->File(); };
+
+    load.add({.name = "the geometry", .needs = {IGame_Persistent::LEVEL_KNOWN}, .lane = Lane::Beside, .work = [this] { LoadGeometry(); }});
+    load.add({.name = "the occluders", .needs = {IGame_Persistent::LEVEL_KNOWN}, .lane = Lane::Beside, .work = [this] { HOM.Load(); }});
+
+    load.add({.name = LEVEL_SHADERS, .work = [=, this]
+    {
+        ForgetLevel();
+        LoadShaders(file());
+        // The level's shaders exist: the pipelines of earlier sessions with them build while the rest loads.
+        HW.PrewarmPipelines();
+        // Texture I/O and GPU creation can run while the main thread parses the rest of the level.
+        Resources->BeginDeferredUpload();
+    }, .title = "st_loading_shaders"});
+
+    load.add({.name = "the geometry is there", .needs = {"the geometry"}, .title = "st_loading_geometry"});
+    load.add({.name = "the visuals", .work = [=, this]
+    {
+        IReader* chunk = file().open_chunk(fsL_VISUALS);
+        LoadVisuals(chunk);
+        chunk->close();
+    }, .title = "st_loading_spatial_db"});
+
+    load.add({.name = "the details", .work = [this]
+    {
+        Details = xr_new<CDetailManager>();
+        Details->Load();
+    }, .title = "st_loading_details"});
+
+    load.add({.name = "the sectors", .work = [=, this]
+    {
+        LoadSectors(&file());
+        Load3DFluid();
+        // XMS: the exact cuts take the level's own visuals before anything of a module hangs beside them, and what the
+        // modules add goes in right after the sectors exist.
+        ApplyLevelCuts();
+        LoadOverlayVisuals();
+        PublishTrees();
+    }, .title = "st_loading_sectors_portals"});
+
+    // The stock bushes and trees the procedural vegetation stands in for.
+    da_veg_level_load(load);
+
+    // After the trees, whose collision changes the level's: every triangle index moves.
+    load.add({.name = "the ground", .needs = {LEVEL_STANDS}, .work = []
+    {
+        // The voxel terrain's maps, which the ground window, the snow and the blades read beside the collision mesh.
+        da_voxel_level_load();
+        da_rain_sheet_create();
+        da_wind_local_level_load();
+        // The collision mesh on the GPU, then the snow fields on it, then the blades over both.
+        da_ground_level_load();
+    }});
+    load.add({.name = "the snow and the grass", .work = []
+    {
+        da_snow_level_load();
+        da_grass_level_load();
+        // The stock reeds the blades' reed beds stand in for (the plants' census).
+        da_reeds_level_load();
+        // The stock path's vegetation whose billboard cells the bake draws again (the same census).
+        da_trees_bake_level_load();
+    }});
+
+    load.add({.name = "the pieces and the clusters", .work = [this]
+    {
+        // XMS: the level's pieces, after the vegetation's census (a piece may leave again, the census keeps what it
+        // counted) and before everything below that walks the finished tree.
+        LoadPieces();
+        // The level's static visuals by clusters: their hierarchy from the disk cache or built on worker threads while the
+        // game starts; the stock draws stand in until it is on the GPU.
+        da_clusters_level_load();
+    }});
+
+    load.add({.name = "the lights", .needs = {"the occluders"}, .work = [=, this]
+    {
+        LoadLights(&file());
+        xms_glows_level_load();
+        b_loaded = TRUE;
+        FinishLevel();
+    }, .title = "st_loading_lights"});
+}
+
+// Nothing of the level before belongs to this one.
+void CRender::ForgetLevel()
+{
     da_rain_wetness_on_level_load();
     // The previous level's lamp slots (da_smap_cache.h).
     da_smap_cache_reset();
     r_rain.forget();
     da_lv_reset();
     da_light_grid_reset();
-    // Nothing the previous level left in TAA or the upscaler belongs to this one.
     da_history_request_reset("level load");
     // A level load is a safe point: the season latches its texture folders (the calendar may have moved
     // on) and snaps its day; the change applies before the level's textures.
@@ -72,49 +156,37 @@ void CRender::level_Load(IReader* fs)
     Resources->SyncTextureSeason();
     Models->OnLevelLoad();
     Resources->BeginLevelTextureTracking();
-
-    // Begin
-    g_pGamePersistent->LoadBegin();
     Resources->DeferredLoad(TRUE);
-    IReader* chunk;
+}
 
-    // Shaders
-    g_pGamePersistent->LoadTitle("st_loading_shaders");
+void CRender::LoadShaders(IReader& fs)
+{
+    IReader* chunk = fs.open_chunk(fsL_SHADERS);
+    R_ASSERT2(chunk, "Level doesn't builded correctly.");
+    u32 count = chunk->r_u32();
+    Shaders.resize(count);
+    // The names stay for the plants' content keys (da_veg.cpp) and the -wvdbg listing.
+    ShaderNames_dbg.clear();
+    ShaderNames_dbg.resize(count);
+    for (u32 i = 0; i < count; i++) // skip first shader as "reserved" one
     {
-        chunk = fs->open_chunk(fsL_SHADERS);
-        R_ASSERT2(chunk, "Level doesn't builded correctly.");
-        u32 count = chunk->r_u32();
-        Shaders.resize(count);
-        // The names stay for the plants' content keys (da_veg.cpp) and the -wvdbg listing.
-        ShaderNames_dbg.clear();
-        ShaderNames_dbg.resize(count);
-        for (u32 i = 0; i < count; i++) // skip first shader as "reserved" one
-        {
-            string512 n_sh, n_tlist;
-            LPCSTR n = LPCSTR(chunk->pointer());
-            chunk->skip_stringZ();
-            if (0 == n[0])
-                continue;
-            ShaderNames_dbg[i] = n;
-            xr_strcpy(n_sh, n);
-            pstr delim = strchr(n_sh, '/');
-            *delim = 0;
-            xr_strcpy(n_tlist, delim + 1);
-            Shaders[i] = Resources->Create(n_sh, n_tlist);
-        }
-        chunk->close();
+        string512 n_sh, n_tlist;
+        LPCSTR n = LPCSTR(chunk->pointer());
+        chunk->skip_stringZ();
+        if (0 == n[0])
+            continue;
+        ShaderNames_dbg[i] = n;
+        xr_strcpy(n_sh, n);
+        pstr delim = strchr(n_sh, '/');
+        *delim = 0;
+        xr_strcpy(n_tlist, delim + 1);
+        Shaders[i] = Resources->Create(n_sh, n_tlist);
     }
-    // The level's shaders exist: the pipelines of earlier sessions with them build while the rest loads.
-    HW.PrewarmPipelines();
+    chunk->close();
+}
 
-    // Texture I/O and GPU creation can run while the main thread parses the rest of the level.
-    Resources->BeginDeferredUpload();
-
-    // Components
-    Details = xr_new<CDetailManager>();
-
-    // VB,IB,SWI
-    g_pGamePersistent->LoadTitle("st_loading_geometry");
+void CRender::LoadGeometry()
+{
     {
         IReader* geom = FS.r_open("$level$", "level.geom");
         R_ASSERT2(geom, "level.geom");
@@ -130,136 +202,61 @@ void CRender::level_Load(IReader* fs)
         FS.r_close(geom);
         m_fast_geom_loaded = true;
     }
+}
 
-    // Visuals
-    g_pGamePersistent->LoadTitle("st_loading_spatial_db");
-    chunk = fs->open_chunk(fsL_VISUALS);
-    LoadVisuals(chunk);
-    chunk->close();
-    g_pGamePersistent->LoadPump();
-
-    // Details
-    g_pGamePersistent->LoadTitle("st_loading_details");
-    Details->Load();
-
-    // Sectors
-    g_pGamePersistent->LoadTitle("st_loading_sectors_portals");
-    LoadSectors(fs);
-    g_pGamePersistent->LoadPump();
-
-    // 3D Fluid
-    Load3DFluid();
-
-    // XMS: the exact cuts take the level's own visuals before anything of a module hangs beside them
-    ApplyLevelCuts();
-
-    // XMS: module-added geometry goes in right after the sectors exist
-    LoadOverlayVisuals();
-
-    // The offloads' auto choice measures the new level from scratch; its path decides whether the GPU
-    // registry (built below in auto either way) is applied from the first frame.
-    da_offload_level_load();
-    g_pGamePersistent->LoadPump();
-    // The stock bushes and trees the procedural vegetation stands in for, before the GPU registry leaves them out.
-    da_veg_level_load();
-    g_pGamePersistent->LoadPump();
-    // The voxel terrain's maps, which the ground window, the snow and the blades read beside the collision mesh.
-    da_voxel_level_load();
-    da_rain_sheet_create();
-    da_wind_local_level_load();
-    // The collision mesh on the GPU, then the snow fields on it, then the blades over both: after the trees, whose
-    // collision changes the level's (da_trees.cpp collide; every triangle index moves). (Between these long steps the
-    // loading screen gets a frame: LoadPump.)
-    da_ground_level_load();
-    g_pGamePersistent->LoadPump();
-    da_snow_level_load();
-    g_pGamePersistent->LoadPump();
-    da_grass_level_load();
-    g_pGamePersistent->LoadPump();
-    // The stock reeds the blades' reed beds stand in for (the same census), before the GPU registry leaves them out.
-    da_reeds_level_load();
-    g_pGamePersistent->LoadPump();
-    // The stock path's vegetation whose billboard cells the bake draws again (the census of da_veg_level_load).
-    da_trees_bake_level_load();
-    g_pGamePersistent->LoadPump();
-
-    // XMS: the level's pieces, after the vegetation's census (a piece may leave again, the census keeps what it
-    // counted) and before everything below that walks the finished tree.
-    LoadPieces();
-
-    // Every tree of the level is known now, module overlays included: the GPU registry.
-    da_gpu_trees_level_load();
-    // The level's static visuals by clusters: their hierarchy from the disk cache or built on worker threads while the
-    // game starts; the stock draws stand in until it is on the GPU.
-    da_clusters_level_load();
-
-    // HOM
-    g_pGamePersistent->LoadPump();
-    HOM.Load();
-
-    // Lights
-    g_pGamePersistent->LoadTitle("st_loading_lights");
-    LoadLights(fs);
-
-    // XMS: the glows the modules add
-    xms_glows_level_load();
-
-    // End
-    g_pGamePersistent->LoadEnd();
-
-    // signal loaded
-    b_loaded = TRUE;
-
-    // The level's trees by their roots, for whoever has no visuals to look at (the plants' sound, the bake of the snow).
+// The level's trees by their roots, for whoever has no visuals to look at (the plants' sound, the bake of the snow).
+void CRender::PublishTrees()
+{
+    auto& tree_out = g_pGamePersistent->Environment().level_trees;
+    tree_out.clear();
+    u32 rigid = 0, lying = 0;
+    // -wvdbg: what the tree shader is bending, per level shader entry ("blender/texture"):
+    // count, height, and whether the root carries foliage. The answer to "the stump sways"
+    // starts with the blender a stump was built with.
+    struct tree_kind { u32 count{}; u32 foliage{}; float h_min{1e9f}, h_max{}; };
+    xr_map<shared_str, tree_kind> kinds;
+    const bool dump = !!strstr(Core.Params, "-wvdbg");
+    for (dxRender_Visual* V : Visuals)
     {
-        auto& tree_out = g_pGamePersistent->Environment().level_trees;
-        tree_out.clear();
-        u32 rigid = 0, lying = 0;
-        // -wvdbg: what the tree shader is bending, per level shader entry ("blender/texture"):
-        // count, height, and whether the root carries foliage. The answer to "the stump sways"
-        // starts with the blender a stump was built with.
-        struct tree_kind { u32 count{}; u32 foliage{}; float h_min{1e9f}, h_max{}; };
-        xr_map<shared_str, tree_kind> kinds;
-        const bool dump = !!strstr(Core.Params, "-wvdbg");
-        for (dxRender_Visual* V : Visuals)
+        if (V && (V->Type == MT_TREE_ST || V->Type == MT_TREE_PM))
         {
-            if (V && (V->Type == MT_TREE_ST || V->Type == MT_TREE_PM))
+            const FTreeVisual* T = static_cast<FTreeVisual*>(V);
+            tree_out.push_back(T->root_position());
+            if (T->rigid())
+                ++rigid;
+            if (T->lying())
+                ++lying;
+            if (dump)
             {
-                const FTreeVisual* T = static_cast<FTreeVisual*>(V);
-                tree_out.push_back(T->root_position());
-                if (T->rigid())
-                    ++rigid;
-                if (T->lying())
-                    ++lying;
-                if (dump)
-                {
-                    shared_str tex("?");
-                    for (u32 i = 0; i < Shaders.size() && i < ShaderNames_dbg.size(); ++i)
-                        if (Shaders[i]._get() == V->shader._get())
-                        {
-                            tex = ShaderNames_dbg[i];
-                            break;
-                        }
-                    tree_kind& k = kinds[tex];
-                    ++k.count;
-                    if (!T->rigid())
-                        ++k.foliage;
-                    const float h = V->vis.box.vMax.y - T->root_position().y;
-                    k.h_min = std::min(k.h_min, h);
-                    k.h_max = std::max(k.h_max, h);
-                }
+                shared_str tex("?");
+                for (u32 i = 0; i < Shaders.size() && i < ShaderNames_dbg.size(); ++i)
+                    if (Shaders[i]._get() == V->shader._get())
+                    {
+                        tex = ShaderNames_dbg[i];
+                        break;
+                    }
+                tree_kind& k = kinds[tex];
+                ++k.count;
+                if (!T->rigid())
+                    ++k.foliage;
+                const float h = V->vis.box.vMax.y - T->root_position().y;
+                k.h_min = std::min(k.h_min, h);
+                k.h_max = std::max(k.h_max, h);
             }
         }
-        // rigid = tree-shader visuals whose root carries no foliage (stumps, logs, snags, the
-        // trunk_wave odds and ends) or lies (felled trees, wood piles, models laid on their side):
-        // the wind leaves them alone, which is worth a number in the log when someone says it
-        // does not. lying = the visuals on a lying root, foliage or not.
-        Msg("* [wind-veg] %u tree positions published, %u rigid, %u lying", u32(tree_out.size()), rigid, lying);
-        for (const auto& [tex, k] : kinds)
-            Msg("* [wind-veg] tree kind [%s]: %u visual(s), %u with foliage at a standing root, height %.1f..%.1f m",
-                tex.c_str(), k.count, k.foliage, k.h_min, k.h_max);
     }
+    // rigid = tree-shader visuals whose root carries no foliage (stumps, logs, snags, the
+    // trunk_wave odds and ends) or lies (felled trees, wood piles, models laid on their side):
+    // the wind leaves them alone, which is worth a number in the log when someone says it
+    // does not. lying = the visuals on a lying root, foliage or not.
+    Msg("* [wind-veg] %u tree positions published, %u rigid, %u lying", u32(tree_out.size()), rigid, lying);
+    for (const auto& [tex, k] : kinds)
+        Msg("* [wind-veg] tree kind [%s]: %u visual(s), %u with foliage at a standing root, height %.1f..%.1f m",
+            tex.c_str(), k.count, k.foliage, k.h_min, k.h_max);
+}
 
+void CRender::FinishLevel()
+{
     //  A level change unloads every texture the resource manager holds, and the fluid's own
     //  named $user$ textures go with them: the simulation keeps stepping and the grid is still
     //  voxelised - the log even says so - while the march reads and writes nowhere, and a
@@ -303,12 +300,12 @@ void CRender::level_Unload()
 
     if (!g_pWorld)
         return;
-    if (!b_loaded)
+    // (A double unload is reachable through the deferred-quit race.)
+    if (!std::exchange(m_level_begun, false))
         return;
 
     // First the GPU users of the level's geometry: ray tracing waits for its work and frees the scene.
     da_rt_level_unload();
-    da_gpu_trees_level_unload();
     da_clusters_level_unload();
     Statics.clear();
 
@@ -336,7 +333,7 @@ void CRender::level_Unload()
     da_ground_level_unload();
 
     //*** Details
-    if (Details) // a double unload is reachable through the deferred-quit race
+    if (Details)
         Details->Unload();
 
     //*** Sectors
@@ -429,6 +426,12 @@ void CRender::LoadBuffers(IReader* base_fs, bool alternative)
         const u32 count = fs->r_u32();
         decls.resize(count);
         vbuffers.resize(count);
+        struct Vertices
+        {
+            const void* data;
+            u32 count, stride;
+        };
+        xr_vector<Vertices> sources(count);
 
         constexpr size_t buffer_size = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
         for (u32 i = 0; i < count; i++)
@@ -446,14 +449,13 @@ void CRender::LoadBuffers(IReader* base_fs, bool alternative)
             const u32 vSize = GetDeclVertexSize(dcl, 0);
             Msg("* [Loading VB] %d verts, %d Kb", vCount, (vCount * vSize) / 1024);
 
-            // Create and fill
-            //  TODO: Check fragmentation.
-            //  Check if buffer is less then 2048 kb
-            const size_t dataSize = size_t(vCount) * vSize;
-            const void* data = fs->r_view(dataSize);
+            const void* data = fs->r_view(size_t(vCount) * vSize);
             R_ASSERT2(data, "Could not load geometry. File 'level.geom?' corrupted.");
-            vbuffers[i].CreateFromData(data, dataSize);
+            sources[i] = {data, vCount, vSize};
+            LevelGeometry.expect_vertices(vSize, vCount);
         }
+        for (u32 i = 0; i < count; i++)
+            vbuffers[i].CreateInPool(LevelGeometry, sources[i].data, sources[i].count, sources[i].stride);
         fs->close();
     }
 
@@ -464,19 +466,19 @@ void CRender::LoadBuffers(IReader* base_fs, bool alternative)
         IReader* fs = base_fs->open_chunk(fsL_IB);
         const u32 count = fs->r_u32();
         ibuffers.resize(count);
+        xr_vector<std::pair<const u16*, u32>> sources(count);
         for (u32 i = 0; i < count; i++)
         {
             const u32 iCount = fs->r_u32();
             Msg("* [Loading IB] %d indices, %d Kb", iCount, (iCount * 2) / 1024);
 
-            // Create and fill
-            //  TODO: Check fragmentation.
-            //  Check if buffer is less then 2048 kb
-            const size_t dataSize = size_t(iCount) * 2;
-            const void* data = fs->r_view(dataSize);
+            const void* data = fs->r_view(size_t(iCount) * 2);
             R_ASSERT2(data, "Could not load geometry. File 'level.geom?' corrupted.");
-            ibuffers[i].CreateFromData(data, dataSize);
+            sources[i] = {static_cast<const u16*>(data), iCount};
+            LevelGeometry.expect_indices(iCount);
         }
+        for (u32 i = 0; i < count; i++)
+            ibuffers[i].CreateInPool(LevelGeometry, sources[i].first, sources[i].second);
         fs->close();
     }
 }
@@ -1217,10 +1219,16 @@ void piece_create_buffers(const PieceGeom& geom, bool fast, CRender::PieceTables
     // Sized once: the buffers never move after the device holds them.
     vbs.resize(geom.vbs.size());
     ibs.resize(geom.ibs.size());
+    GeometryPool& pool = RImplementation.LevelGeometry;
+    const auto stride = [](const PieceGeom::Buffer& vb) { return u32(vb.size / vb.count); };
+    for (const PieceGeom::Buffer& vb : geom.vbs)
+        pool.expect_vertices(stride(vb), vb.count);
+    for (const PieceGeom::Buffer& ib : geom.ibs)
+        pool.expect_indices(ib.count);
     for (size_t i = 0; i < geom.vbs.size(); ++i)
-        vbs[i].CreateFromData(geom.vbs[i].data, geom.vbs[i].size);
+        vbs[i].CreateInPool(pool, geom.vbs[i].data, geom.vbs[i].count, stride(geom.vbs[i]));
     for (size_t i = 0; i < geom.ibs.size(); ++i)
-        ibs[i].CreateFromData(geom.ibs[i].data, geom.ibs[i].size);
+        ibs[i].CreateInPool(pool, reinterpret_cast<const u16*>(geom.ibs[i].data), geom.ibs[i].count);
 }
 
 bool piece_check_range(const PieceGeom& geom, IReader& chunk, xr_string& error, u32 index, bool fast,
@@ -1876,15 +1884,13 @@ void CRender::ReleasePiece(LevelPieces& pieces, u32 index)
 
 void CRender::NotifyPieces(bool before, bool visible)
 {
-    // As the vegetation's switches do (da_veg_apply_switch): the GPU-driven trees and the ray tracing scene let go of
-    // the tree before it changes and gather it again after.
+    // As the vegetation's switches do (da_veg_apply_switch): the ray tracing scene lets go of the tree before it changes
+    // and gathers it again after.
     if (before)
     {
-        da_gpu_trees_level_unload();
         da_rt_level_unload();
         return;
     }
-    da_gpu_trees_level_load();
     da_rt_level_load();
     Statics.outdate();
     // The lamps' cached static slices and the rain's map hold the casters they drew, and their lists of a piece's
@@ -2222,7 +2228,7 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
     {
         Fvisual* visual;
         u32 vb, ib;
-        u32 ibase, icount; // its full detail
+        u32 vbase, ibase, icount; // in the file's buffers; its full detail
     };
     xr_vector<Candidate> candidates;
     for (dxRender_Visual* v : Visuals)
@@ -2240,8 +2246,8 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
         if (f->p_rm_Vertices < nVB.data() || f->p_rm_Vertices >= nVB.data() + nVB.size() ||
             f->p_rm_Indices < nIB.data() || f->p_rm_Indices >= nIB.data() + nIB.size())
             continue;
-        Candidate c{f, u32(f->p_rm_Vertices - nVB.data()), u32(f->p_rm_Indices - nIB.data()), f->iBase,
-            f->dwPrimitives * 3};
+        Candidate c{f, u32(f->p_rm_Vertices - nVB.data()), u32(f->p_rm_Indices - nIB.data()),
+            f->vBase - f->p_rm_Vertices->First(), f->iBase - f->p_rm_Indices->First(), f->dwPrimitives * 3};
         if (v->Type == MT_PROGRESSIVE)
         {
             const FSlideWindowItem& w = static_cast<const FProgressive*>(v)->windows();
@@ -2316,11 +2322,11 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
         const xr_vector<u8>& source_vb = vb_bytes[c.vb];
         const xr_vector<u8>& source_ib = ib_bytes[c.ib];
         if (format.position < 0 || !stride || stride > max_stride ||
-            (size_t(v.vBase) + v.vCount) * stride > source_vb.size() || (size_t(c.ibase) + c.icount) * 2 > source_ib.size())
+            (size_t(c.vbase) + v.vCount) * stride > source_vb.size() || (size_t(c.ibase) + c.icount) * 2 > source_ib.size())
             continue;
 
-        xr_vector<u8> vertices(source_vb.begin() + size_t(v.vBase) * stride,
-            source_vb.begin() + (size_t(v.vBase) + v.vCount) * stride);
+        xr_vector<u8> vertices(source_vb.begin() + size_t(c.vbase) * stride,
+            source_vb.begin() + (size_t(c.vbase) + v.vCount) * stride);
         xr_vector<u16> indices(c.icount);
         memcpy(indices.data(), source_ib.data() + size_t(c.ibase) * 2, size_t(c.icount) * 2);
         if (std::any_of(indices.begin(), indices.end(), [&](u16 i) { return i >= v.vCount; }))
@@ -2398,8 +2404,8 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
 
         const u32 verts = u32(vertices.size() / stride);
         cut_geometry* geometry = xr_new<cut_geometry>();
-        geometry->vb.CreateFromData(vertices.data(), vertices.size());
-        geometry->ib.CreateFromData(indices.data(), indices.size() * 2);
+        geometry->vb.CreateInPool(LevelGeometry, vertices.data(), verts, stride);
+        geometry->ib.CreateInPool(LevelGeometry, indices.data(), u32(indices.size()));
         m_cut_geometry.push_back(geometry);
 
         v.rm_geom.destroy();
@@ -2409,9 +2415,9 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
         v.p_rm_Vertices->AddRef();
         v.p_rm_Indices = &geometry->ib;
         v.p_rm_Indices->AddRef();
-        v.vBase = 0;
+        v.vBase = geometry->vb.First();
         v.vCount = verts;
-        v.iBase = 0;
+        v.iBase = geometry->ib.First();
         v.iCount = tris * 3;
         v.dwPrimitives = tris;
         v.rm_geom.create(nDC[c.vb].begin(), geometry->vb, geometry->ib);

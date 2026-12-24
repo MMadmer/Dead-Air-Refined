@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 #include "xrCore/xrCore.h"
+#include "Layers/Vulkan/Render/DrawRecord.h"
 #include "Layers/Vulkan/Render/LampSight.h"
 #include "Layers/Vulkan/Render/LeafGroup.h"
+#include "Layers/Vulkan/Render/RangeList.h"
 #include "Layers/Vulkan/Render/SectorVolume.h"
 #include "Layers/Vulkan/Render/SkinVertex.h"
 
@@ -246,6 +248,99 @@ TEST(render, a_leaf_passes_its_distance_over_time)
     CHECK(!group.fading, "until it is gone");
     group.take(0b111, 12.f, 0.f);
     CHECK(group.drawn == 0b111 && !group.fading, "without a span it is there at once");
+}
+
+TEST(render, a_draw_record_is_what_its_shader_reads)
+{
+    using namespace xray::render;
+    // The rows da_draw_begin of shaders/r3/da_draw_record.h takes each value from.
+    constexpr size_t kRow = sizeof(Fvector4);
+    CHECK(offsetof(DrawRecord, place) == 0);
+    CHECK(offsetof(DrawRecord, wv) == 4 * kRow);
+    CHECK(offsetof(DrawRecord, w) == 7 * kRow);
+    CHECK(offsetof(DrawRecord, wvp_nojit) == 10 * kRow);
+    CHECK(offsetof(DrawRecord, wvp_prev) == 14 * kRow);
+    CHECK(offsetof(DrawRecord, material) == 18 * kRow);
+    CHECK(offsetof(DrawRecord, hemi_pos) == 19 * kRow);
+    CHECK(offsetof(DrawRecord, hemi_neg) == 20 * kRow);
+
+    Fmatrix world, view, project, world_view, whole;
+    world.setXYZ(0.3f, -1.1f, 0.7f);
+    world.c.set(12.f, -3.f, 40.f);
+    view.build_camera_dir({1.f, 2.f, 3.f}, Fvector{0.6f, 0.f, 0.8f}, {0.f, 1.f, 0.f});
+    project.build_projection(deg2rad(67.f), 0.5625f, 0.2f, 300.f);
+    world_view.mul_43(view, world);
+    whole.mul(project, world_view);
+    DrawRecord record;
+    write_record_rows(record.place.wvp, whole);
+    write_record_rows(record.wv, world_view);
+
+    Fvector4 point, wanted;
+    point.set(0.5f, 1.5f, -2.f, 1.f);
+    whole.transform(wanted, point);
+    for (u32 i = 0; i < 4; ++i)
+    {
+        const Fvector4& row = record.place.wvp[i];
+        const float value = row.x * point.x + row.y * point.y + row.z * point.z + row.w * point.w;
+        const float right = (&wanted.x)[i];
+        CHECK_NEAR(value, right, 1e-3f, "row %u of the clip position: %f, wanted %f", i, value, right);
+    }
+    world_view.transform(wanted, point);
+    for (u32 i = 0; i < 3; ++i)
+    {
+        const Fvector4& row = record.wv[i];
+        const float value = row.x * point.x + row.y * point.y + row.z * point.z + row.w * point.w;
+        const float right = (&wanted.x)[i];
+        CHECK_NEAR(value, right, 1e-3f, "row %u of the view position: %f, wanted %f", i, value, right);
+    }
+}
+
+TEST(render, places_of_a_buffer_never_lie_over_each_other)
+{
+    constexpr u32 kSize = 4096;
+    xray::render::RangeList free;
+    free.give(0, kSize);
+    xr_vector<bool> taken(kSize);
+    struct Place
+    {
+        u32 at, count;
+    };
+    xr_vector<Place> places;
+    u32 seed = 12345;
+    const auto next = [&seed](u32 below) { return (seed = seed * 1664525u + 1013904223u) / 65536u % below; };
+    const auto give = [&](u32 index) {
+        const Place p = places[index];
+        places[index] = places.back();
+        places.pop_back();
+        std::fill_n(taken.begin() + p.at, p.count, false);
+        free.give(p.at, p.count);
+    };
+    for (u32 step = 0; step < 4000; ++step)
+    {
+        if (!places.empty() && next(5) < 2)
+        {
+            give(next(u32(places.size())));
+            continue;
+        }
+        const u32 count = 1 + next(200);
+        // The first run of free elements that is long enough, counted one by one.
+        u32 wanted = xray::render::RangeList::none;
+        for (u32 at = 0, run = 0; at < kSize; ++at)
+            if ((run = taken[at] ? 0 : run + 1) == count)
+            {
+                wanted = at + 1 - count;
+                break;
+            }
+        const u32 at = free.take(count);
+        CHECK(at == wanted, "step %u: %u elements at %u, wanted at %u", step, count, at, wanted);
+        if (at != wanted || at == xray::render::RangeList::none)
+            continue;
+        std::fill_n(taken.begin() + at, count, true);
+        places.push_back({at, count});
+    }
+    while (!places.empty())
+        give(next(u32(places.size())));
+    CHECK(free.parts() == 1 && free.take(kSize) == 0, "what was given back whole is one part again");
 }
 
 TEST(render, a_lamps_place_on_the_screen_holds_all_it_lights)

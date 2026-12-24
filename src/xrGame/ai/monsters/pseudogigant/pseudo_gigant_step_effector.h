@@ -12,5 +12,5 @@ class CPseudogigantStepEffector : public CEffectorCam
 
 public:
     CPseudogigantStepEffector(float time, float amp, float periods, float power);
-    bool ProcessCam(SCamEffectorInfo& info) override;
+    bool ProcessCam(CameraPose& view) override;
 };

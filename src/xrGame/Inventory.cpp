@@ -828,7 +828,8 @@ bool CInventory::Eat(PIItem pIItem)
     CActor* pActor = smart_cast<CActor*>(Level().CurrentEntity());
     if (pActor && pActor->m_inventory == this)
     {
-        pActor->callback(GameObject::eUseObject)(smart_cast<CGameObject*>(pIItem)->lua_game_object());
+        if (const auto& listener = pActor->callback(GameObject::eUseObject))
+            listener(smart_cast<CGameObject*>(pIItem)->lua_game_object());
 
         if (pItemToEat->IsUsingCondition() && pItemToEat->GetRemainingUses() < 1 && pItemToEat->CanDelete())
             CurrentGameUI()->GetActorMenu().RefreshCurrentItemCell();

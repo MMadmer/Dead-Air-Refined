@@ -152,11 +152,8 @@ private: // IPhysicsShellHolder
     virtual IPHCapture* PHCapture();
     virtual bool IsInventoryItem();
     virtual bool IsActor();
-    virtual bool IsStalker();
     virtual bool IsCollideWithBullets(); //--#SM+#--
-    virtual bool IsCollideWithActorCamera(); //--#SM+#--
     virtual void HideAllWeapons(bool v); //(SetWeaponHideState(INV_STATE_BLOCK_ALL,true))
-    virtual void MovementCollisionEnable(bool enable);
     virtual CPHSoundPlayer* ObjectPhSoundPlayer() { return ph_sound_player(); }
     virtual ICollisionDamageReceiver* ObjectPhCollisionDamageReceiver();
     virtual void BonceDamagerCallback(float& damage_factor);

@@ -2298,13 +2298,10 @@ const SetLayout* LayoutCache::Set(Stage stage, const std::vector<SetBinding>& bi
     set->bindless = bindless;
     set->hash = hash;
     const VkShaderStageFlags stageFlags = stage == Stage::CS ? VK_SHADER_STAGE_COMPUTE_BIT :
-        stage == Stage::VS ? VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_MESH_BIT_EXT :
-        stage == Stage::GS ? VK_SHADER_STAGE_GEOMETRY_BIT | VK_SHADER_STAGE_TASK_BIT_EXT :
+        stage == Stage::VS ? VK_SHADER_STAGE_VERTEX_BIT :
+        stage == Stage::GS ? VK_SHADER_STAGE_GEOMETRY_BIT :
         stage == Stage::HS ? VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT :
         stage == Stage::DS ? VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT : VK_SHADER_STAGE_FRAGMENT_BIT;
-    // Mesh and task bits only where the device has mesh shaders (the layout must not name unknown stages).
-    const VkShaderStageFlags allowed = m_device->caps.meshShaders ? ~0u :
-        ~VkShaderStageFlags(VK_SHADER_STAGE_MESH_BIT_EXT | VK_SHADER_STAGE_TASK_BIT_EXT);
 
     std::vector<VkDescriptorSetLayoutBinding> vkBindings;
     std::vector<VkDescriptorUpdateTemplateEntry> entries;
@@ -2317,7 +2314,7 @@ const SetLayout* LayoutCache::Set(Stage stage, const std::vector<SetBinding>& bi
         vb.binding = b.binding;
         vb.descriptorType = VkTypeOf(b.type);
         vb.descriptorCount = 1;
-        vb.stageFlags = stageFlags & allowed;
+        vb.stageFlags = stageFlags;
         VkDescriptorUpdateTemplateEntry& e = entries.emplace_back();
         e.dstBinding = b.binding;
         e.dstArrayElement = 0;

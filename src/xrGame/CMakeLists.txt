@@ -45,6 +45,8 @@ target_sources(xrGame PRIVATE
     ActorBackpack.cpp
     ActorBackpack.h
     ActorInput.cpp
+    player/CameraClearance.cpp
+    player/CameraClearance.h
     player/PlayerCommand.cpp
     player/PlayerCommand.h
     actor_input_handler.cpp
@@ -478,6 +480,8 @@ target_sources(xrGame PRIVATE
     HangingLamp.h
     light_fixture.cpp
     light_fixture.h
+    movers.cpp
+    movers.h
     debris.cpp
     debris.h
     debris_body.cpp
@@ -488,6 +492,8 @@ target_sources(xrGame PRIVATE
     surface_trace.h
     walkers.cpp
     walkers.h
+    loose_things.cpp
+    loose_things.h
     Helicopter2.cpp
     Helicopter.cpp
     helicopter.h
@@ -522,6 +528,8 @@ target_sources(xrGame PRIVATE
     HUDManager.h
     HudSound.cpp
     HudSound.h
+    SoundLayers.cpp
+    SoundLayers.h
     HUDTarget.cpp
     HUDTarget.h
     ik_anim_state.cpp
@@ -617,6 +625,10 @@ target_sources(xrGame PRIVATE
     level_script.cpp
     level_sounds.cpp
     level_sounds.h
+    sound_obstacles.cpp
+    carried_sounds.cpp
+    sound_obstacles.h
+    carried_sounds.h
     Level_start.cpp
     limb_ground.cpp
     limb_ground.h
@@ -686,6 +698,7 @@ target_sources(xrGame PRIVATE
     movement_manager.h
     movement_manager_inline.h
     movement_manager_level.cpp
+    movement_manager_movers.cpp
     movement_manager_patrol.cpp
     movement_manager_physic.cpp
     movement_manager_space.h
@@ -710,6 +723,8 @@ target_sources(xrGame PRIVATE
     object_actions.h
     object_actions_inline.h
     #ObjectDump.h
+    object_callbacks.cpp
+    object_callbacks.h
     object_handler.cpp
     object_handler.h
     object_handler_inline.h
@@ -1172,8 +1187,6 @@ target_sources(xrGame PRIVATE
     space_restrictor.h
     space_restrictor_inline.h
     space_restrictor_script.cpp
-    spectator_camera_first_eye.cpp
-    spectator_camera_first_eye.h
     squad_hierarchy_holder.cpp
     squad_hierarchy_holder.h
     squad_hierarchy_holder_inline.h
@@ -1184,6 +1197,7 @@ target_sources(xrGame PRIVATE
     stalker_alife_task_actions.cpp
     stalker_alife_task_actions.h
     stalker_animation_bones.cpp
+    stalker_bones.h
     stalker_animation_data.cpp
     stalker_animation_data.h
     stalker_animation_data_storage.cpp
@@ -1436,6 +1450,10 @@ target_sources(xrGame PRIVATE
     xrgame_dll_detach.cpp
     message_queue.cpp
     message_queue.h
+    spawn_queue.cpp
+    spawn_queue.h
+    spawner.cpp
+    spawner.h
     script_retired.cpp
     xrServer.cpp
     xrServer_entities.cpp
@@ -2221,7 +2239,6 @@ target_include_directories(xrGame
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/src/xrServerEntities"
-    "${CMAKE_SOURCE_DIR}/Externals/ode/include"
     "${CMAKE_SOURCE_DIR}/sdk/include"
 )
 

@@ -12,12 +12,12 @@
 #include "xrCore/FTimer.h"
 #include "Stats.h"
 #include "xrCommon/xr_list.h"
-#include "xrCore/Threading/Event.hpp"
 #include "xrCore/Delegate.h"
 
 #define DEVICE_RESET_PRECACHE_FRAME_COUNT 10
 
 #include "editor_base.h"
+#include "Frame/SpareTime.h"
 #include "Include/xrRender/FactoryPtr.h"
 #include "PictureSettings.h"
 #include "Render.h"
@@ -143,6 +143,7 @@ public:
     // input repeat and UI animation must not.
     float fTimeDeltaUnscaled{};
     FrameClock clock; // the four below follow from it
+    xray::frame::SpareTime spare_time; // for the systems of the End phase
     float fTimeGlobal{};
     u32 dwTimeDelta{};
     u32 dwTimeGlobal{};
@@ -266,26 +267,6 @@ public:
         return (Timer.time_factor());
     }
 
-public:
-    // Multi-threading
-    Event PresentationFinished = nullptr;
-
-    static constexpr u32 MaximalWaitTime = 16; // ms
-
-    // Usable only when called from thread, that initialized SDL
-    // Calls SDL_PumpEvents() at least twice.
-    static void WaitEvent(Event& event)
-    {
-        // Once at the beginning:
-        SDL_PumpEvents();
-
-        while (!event.Wait(MaximalWaitTime))
-            SDL_PumpEvents();
-
-        // And once in the end:
-        SDL_PumpEvents();
-    }
-
 private:
     void CalcFrameStats();
 
@@ -342,9 +323,6 @@ extern CRenderDevice Device;
 extern bool g_bBenchmark;
 // Seconds a frame advances the device timers by (r__capture ... cine), 0 = wall clock.
 extern float g_frame_clock_dt;
-
-using LOADING_EVENT = Delegate<bool()>;
-extern xr_list<LOADING_EVENT> g_loading_events;
 
 class CLoadScreenRenderer : public pureRender
 {

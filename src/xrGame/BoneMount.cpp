@@ -61,15 +61,8 @@ void CTurretMount::attach(CGameObject& platform, const Bones& bones, const comba
 
 void CTurretMount::hold()
 {
-    IKinematics& kinematics = model();
-    // The barrel is aimed, whatever the bodies of its bones do.
-    for (const u16 id : {m_bones.pitch, m_bones.heading})
-    {
-        CBoneInstance& bone = kinematics.LL_GetBoneInstance(id);
-        bone.link_body(bone.body(), BodyLink::Carried);
-    }
-    m_turn.declare(kinematics, m_bones.pitch, m_bones.heading);
-    m_turn.turn(kinematics, m_turret.now().pitch, m_turret.now().heading);
+    m_turn.declare(model(), m_bones.pitch, m_bones.heading);
+    m_turn.turn(model(), m_turret.now().pitch, m_turret.now().heading);
     m_held = true;
 }
 

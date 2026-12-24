@@ -1,14 +1,13 @@
 #pragma once
 
 #include "CameraDefs.h"
-#include "device.h"
+#include "camera/CameraPose.h"
 
 class CEffectorCam : public SBaseEffector
 {
 protected:
     ECamEffectorType eType;
 
-    friend class CCameraManager;
     float fLifeTime;
     bool bHudAffect;
 
@@ -32,14 +31,18 @@ public:
     IC ECamEffectorType GetType() { return eType; }
     virtual bool Valid() { return fLifeTime > 0.0f; }
 
-    virtual bool ProcessCam(SCamEffectorInfo& info)
+    // Moves the view of this frame. False: the effect has ended.
+    virtual bool ProcessCam(CameraPose& view)
     {
         fLifeTime -= Device.fTimeDelta;
         return Valid();
-    };
-    ;
+    }
 
-    virtual void ProcessIfInvalid(SCamEffectorInfo& info){};
+    // The frame an effect has ended in.
+    virtual void ProcessIfInvalid(CameraPose& view) {}
     virtual bool AllowProcessingIfInvalid() { return false; }
+    // The effect owns the view: it says where the view is instead of moving it.
     virtual bool AbsolutePositioning() { return false; }
+    // The effect has set the device's matrices itself in this frame.
+    virtual bool SetsDevice() const { return false; }
 };

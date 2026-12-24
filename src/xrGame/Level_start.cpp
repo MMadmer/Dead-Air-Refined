@@ -2,16 +2,23 @@
 #include "Level.h"
 #include "HUDManager.h"
 #include "Level_Bullet_Manager.h"
+#include "ai_space.h"
+#include "alife_graph_registry.h"
+#include "alife_level_registry.h"
+#include "alife_object_registry.h"
+#include "alife_simulator.h"
 #include "GameUI.h"
 #include "physics_game.h"
+#include "da_snow_bake.h"
 #include "saved_game_wrapper.h"
+#include "voxel_terrain_game.h"
+#include "xrAssets/Lane.h"
 #include "xrServices/ContentService.h"
 #include "xrCore/Debug/CrashReport.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/device.h"
 #include "xrPhysics/IPHWorld.h"
-
 
 bool CLevel::net_Start(const char* op_server, const char* op_client)
 {
@@ -22,15 +29,35 @@ bool CLevel::net_Start(const char* op_server, const char* op_client)
     m_caClientOptions = op_client;
     m_start_failed = false;
 
-    for (const LOADING_EVENT& step : { MakeDelegate<&CLevel::StartServer>(this), MakeDelegate<&CLevel::StartWorld>(this),
-             MakeDelegate<&CLevel::LoadLevel>(this), MakeDelegate<&CLevel::LoadPhysics>(this),
-             MakeDelegate<&CLevel::LoadTextures>(this), MakeDelegate<&CLevel::JoinWorld>(this),
-             MakeDelegate<&CLevel::FinishStart>(this) })
-        g_loading_events.push_back(step);
+    using xray::load::Lane;
+    xray::load::Graph& load = g_pGamePersistent->LoadPlan();
+    load.add({.name = "the server", .work = [this] { StartServer(); }, .rest = true});
+    // The level is known as soon as the player's server object is registered, somewhere in the middle of it.
+    load.add({.name = "the world of the save", .work = [this] { StartWorld(); }, .rest = true});
+    load.add({.name = "the level is found", .work = [this] { FindLevel(); }});
+    PlanWorld(load);
+    load.add_after(IRender::LEVEL_SHADERS, {.name = "the models around the player", .work = [this] { AnnounceModels(); }});
+    // The level's collision is whole then; the renderer's ground and the fields below read what was dug.
+    load.add_after(IRender::LEVEL_STANDS, {.name = "the terrain's edits", .needs = {IRender::LEVEL_STANDS}, .work = &VoxelGame::OnLevelLoaded});
+    load.add({.name = "the world's fields", .needs = {IRender::LEVEL_STANDS, "the terrain's edits"}, .lane = Lane::Beside,
+        .work = [this] { da_bake_world_fields(ObjectSpace); }});
+    load.add({.name = "the paths", .work = [this] { LoadObjects(); }, .title = "st_loading_ai_objects", .rest = true});
+    load.add({.name = "the physics", .work = [this] { LoadPhysics(); }, .title = "st_client_spawning", .rest = true});
+    load.add({.name = "the textures", .work = [this] { LoadTextures(); }, .title = "st_loading_textures", .rest = true});
+    load.add({.name = "the level's things", .work = [this] { LoadThings(); }});
+    load.add({.name = "the player", .needs = {"the world's fields"}, .work = [this] { JoinWorld(); }, .rest = true});
+    load.add({.name = "the end", .work = [this] { FinishStart(); }});
+    g_pGamePersistent->LoadStart();
     return true;
 }
 
-bool CLevel::StartServer()
+void CLevel::FailStart()
+{
+    m_start_failed = true;
+    g_pGamePersistent->Loading().give_up();
+}
+
+void CLevel::StartServer()
 {
     // The content gate stands here and not on the menu's buttons: every way into a level leads through this step -
     // `start`, `-start`, a new game, a load, a change of level, the commands user.ltx runs - and a level without its
@@ -39,14 +66,14 @@ bool CLevel::StartServer()
     {
         Msg("! Cannot start a level: %s", ContentService::BlockReason().c_str());
         Msg("! Run `dar_content_verify` after repairing the installation.");
-        m_start_failed = true;
-        return true;
+        FailStart();
+        return;
     }
     if (!m_caServerOptions.size())
     {
         Msg("! Cannot start a level: no level is named.");
-        m_start_failed = true;
-        return true;
+        FailStart();
+        return;
     }
 
     g_pGamePersistent->LoadTitle("st_server_starting");
@@ -65,75 +92,66 @@ bool CLevel::StartServer()
         if (g_pGamePersistent->Level_ID(m_name.c_str(), "1.0", true) < 0)
         {
             Log("Can't find level: ", m_name.c_str());
-            m_start_failed = true;
+            FailStart();
         }
     }
-    return true;
 }
 
-bool CLevel::StartWorld()
+void CLevel::StartWorld()
 {
-    if (m_start_failed)
-        return true;
-
     Server->Connect(m_caServerOptions);
     Server->SLS_Default();
     m_name = Server->level_name(m_caServerOptions);
     g_pGamePersistent->LoadTitle(nullptr, true, m_name);
-    return true;
 }
 
-bool CLevel::LoadLevel()
+void CLevel::FindLevel()
 {
-    if (m_start_failed)
-        return true;
-
-    const int level_id = g_pGamePersistent->Level_ID(m_name.c_str(), "1.0", true);
-    if (level_id == -1)
+    if (g_pGamePersistent->Level_ID(m_name.c_str(), "1.0", true) == -1)
     {
         Msg("! Level (name:%s) not found", m_name.c_str());
-        m_start_failed = true;
-        return true;
+        FailStart();
     }
-    R_ASSERT2(Load(level_id), "Loading failed.");
-    return true;
 }
 
-bool CLevel::LoadPhysics()
+// Whatever stands within the distance the simulation brings objects to life at will be made in the first updates of the
+// level: the loaders read its models meanwhile.
+void CLevel::AnnounceModels()
 {
-    if (m_start_failed)
-        return true;
+    const CALifeSimulator* alife = ai().get_alife();
+    if (!alife || !alife->graph().actor())
+        return;
+    const auto announce = [&](const auto& self, CSE_Abstract& object) -> void
+    {
+        if (const CSE_Visual* visual = object.visual(); visual && visual->get_visual() && *visual->get_visual())
+            GEnv.Render->model_Announce(visual->get_visual(), {.of_level = true});
+        for (const u16 id : object.children)
+            if (CSE_Abstract* child = alife->objects().object(id, true))
+                self(self, *child);
+    };
+    const Fvector& player = alife->graph().actor()->o_Position;
+    for (const auto& [id, object] : alife->graph().level().objects())
+        if (player.distance_to(object->o_Position) <= alife->online_distance())
+            announce(announce, *object);
+}
 
-    g_pGamePersistent->LoadTitle("st_client_spawning");
-
+void CLevel::LoadPhysics()
+{
     create_physics_world(&ObjectSpace, &Objects);
     R_ASSERT(physics_world());
     physics_world()->set_default_contact_shotmark(ContactShotMark);
     physics_world()->set_default_character_contact_shotmark(CharacterContactShotMark);
-
-    return true;
 }
 
-bool CLevel::LoadTextures()
+void CLevel::LoadTextures()
 {
-    if (m_start_failed)
-        return true;
-
-    g_pGamePersistent->LoadTitle("st_loading_textures");
     GEnv.Render->DeferredLoad(FALSE);
     GEnv.Render->ResourcesDeferredUpload();
     LL_CheckTextures();
-    return true;
 }
 
-bool CLevel::JoinWorld()
+void CLevel::JoinWorld()
 {
-    if (m_start_failed)
-        return true;
-
-    game = xr_new<game_cl_GameState>();
-    R_ASSERT(Load_GameSpecific_After());
-
     Server->ConnectPlayer();
     m_configured = true;
 
@@ -142,10 +160,9 @@ bool CLevel::JoinWorld()
 
     g_pGamePersistent->LoadTitle("st_client_synchronising");
     Device.PreCache(60, true);
-    return true;
 }
 
-bool CLevel::FinishStart()
+void CLevel::FinishStart()
 {
     BulletManager().Clear();
     BulletManager().Load();
@@ -164,7 +181,7 @@ bool CLevel::FinishStart()
         }
         g_pGamePersistent->DestroyLevel(g_pGameLevel); // XXX: level destroying itself!!!
         Console->Execute("main_menu on");
-        return true;
+        return;
     }
 
     if (strstr(Core.Params, "-$"))
@@ -183,5 +200,4 @@ bool CLevel::FinishStart()
 
     if (CurrentGameUI())
         CurrentGameUI()->OnConnected();
-    return true;
 }

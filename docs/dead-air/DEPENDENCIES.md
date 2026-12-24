@@ -15,6 +15,15 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | xrLuaFix | `cc822d6b2f` | Its Lua marshal submodule (`5637dce753`) writes a callback of a save as source and names a function it cannot read. |
 | zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
+A change of LuaJIT, Luabind or xrLuaFix that has no commit on its branch yet is a file of `patches/`, one for each
+change, and is applied to a checked out submodule with `git -C Externals/LuaJIT apply ../../patches/<name>.patch`. When it
+is committed to the branch the revision above goes up and the file goes.
+
+| Patch | Library |
+| --- | --- |
+| `luajit-bitop-flag.patch` | LuaJIT |
+| `luajit-gc-spare.patch` | LuaJIT; the engine does not link without it |
+
 ## LuaJIT
 
 The engine runs upstream LuaJIT v2.1 with a short list of changes on top, each of them a separate
@@ -34,6 +43,7 @@ could be neither run nor translated, and the saves holding them would stop loadi
 | `coroutine.cstacksize` | Scripts written for LuaJIT 1.1 call it. |
 | `lua_gc(LUA_GCTIMEOUT)` | Time-boxed collection behind `lua_gc_method 2` (the counter's ticks converted to nanoseconds; raw ticks made the box a hundred times longer). |
 | `luaJIT_gcframe()` | The collector's implicit steps take at most a set time a frame; see `LUA_RUNTIME.md`. |
+| `luaJIT_gcspare()` | A cycle under way or due takes the time a frame has to spare; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_nofinalize()`, marked userdata set aside | The atomic phase no longer walks every userdata alive in one go; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_fastindex()` | The interpreter and the JIT look luabind instances' members up themselves instead of calling luabind's `__index` and `__newindex`; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_instance()` | luabind tells its instances from other userdata in one call for every argument of a class type. |
@@ -41,6 +51,7 @@ could be neither run nor translated, and the saves holding them would stop loadi
 | String IDs derived from content | Upstream hashes a table key by an ID handed out when its string is interned, so `pairs()` order depends on the history of the session. Scripts save state with one `pairs()` walk and load it with another, in another session. The ID is the unseeded LuaJIT 2.0 hash again, which also keeps the order existing saves were written in. |
 | Casts at four sites | The LuaJIT target builds without a single warning at `/W3`. |
 | Low-address arena | See below. |
+| A bit of its own for `PROTO_BITOP` | Upstream keeps "uses the bit operators" in the bit of the counter that tells how many closures a function has made. A function with bit operators counted as made many times and was recorded as such, and one made four times was dumped as using them. The byte of a dump is unchanged. |
 
 Without `LJ_GC64` every GC object has to live below 2 GB, and stock LuaJIT asks the kernel for
 that memory piecemeal, whenever a state grows. The engine maps its archives, more than 16 GB of
@@ -90,7 +101,13 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | libogg | 1.3.6 (`06a5e026`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libvorbis | 1.3.7 (`e3c9861f`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libtheora | `28fd5ec7` | Pinned upstream revision, rebuilt with the dynamic MSVC runtime. |
-| LZO | 2.10 | Packaged compatibility build using the dynamic MSVC runtime. |
+| LZO | 2.10 | Packaged compatibility build using the dynamic MSVC runtime. On Linux the system's `liblzo2`, with the headers of `sdk`. |
+
+What the `linux-x64` preset takes from the distribution: Clang 21, CMake, Ninja, `liblzo2` and the development files of
+`libcurl` and OpenSSL 3 (`xrNet` below). Everything else is built from the
+same pinned sources as on Windows (`cmake/XRay.Dependencies.cmake`; what differs by the system is in
+`XRay.Dependencies.Windows.cmake` and `XRay.Dependencies.Linux.cmake`). The preset looks for libraries in the
+distribution alone, not beside the programs of `PATH`: under WSL those are the ones of Windows.
 
 ## Compatibility-pinned components
 
@@ -110,7 +127,7 @@ OpenAL Soft.
 Added for 1.5.0 (DLSS, FSR and frame generation, see `VULKAN_RENDERER.md`, sections 5 and 7). All three are plain
 vendor drops under `Externals/`, not submodules; each folder's `README.md` records the source URL,
 the SHA-256 of every file and how to update it. The CMake targets live in
-`cmake/XRay.Dependencies.cmake`, and `xray_stage_windows_runtime` copies the runtime DLLs next to
+`cmake/XRay.Dependencies.Windows.cmake`, and `xray_stage_windows_runtime` copies the runtime DLLs next to
 `xrEngine.exe`; every one of them is listed in `packaging/dead-air-x64/installer/runtime-files.txt`,
 so the installer ships them and the uninstaller removes them.
 
@@ -131,7 +148,7 @@ CMake targets: `NVIDIA::Streamline` (headers, `sl.interposer.lib` delay-loaded),
 `libxess.dll` is loaded by its absolute path at runtime).
 
 The licence texts of these libraries travel with the game: CMake joins them into `ThirdPartyLicenses.txt`, which
-ships beside the executable. A library added here is added to that list (`cmake/XRay.Dependencies.cmake`).
+ships beside the executable. A library added here is added to that list (`cmake/XRay.Dependencies.Windows.cmake`).
 
 Obligations that come with the NVIDIA binaries (`nvngx_dlss.license.txt`, `reflex.license.txt`):
 
@@ -159,7 +176,7 @@ exactly one translation unit per module includes it.
 
 ## Shader compiler
 
-The Vulkan renderer compiles the engine's HLSL shaders, ray tracing and mesh shaders included, to
+The Vulkan renderer compiles the engine's HLSL shaders, ray tracing included, to
 SPIR-V with the DirectX Shader Compiler. It is a plain vendor drop under `Externals/dxc`, not a
 submodule; its `README.md` records the source, the SHA-256 of the archive and of every file, and what
 was left out (the release's `dxil.dll`, which only Direct3D 12 needs). The renderer loads
