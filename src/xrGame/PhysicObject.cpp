@@ -10,6 +10,9 @@
 #include "xrEngine/cf_dynamic_mesh.h"
 #include "PHSynchronize.h"
 #include "game_object_space.h"
+#include "ai_space.h"
+#include "doors_manager.h"
+#include "movers.h"
 
 #include "moving_bones_snd_player.h"
 #include "xrPhysics/ExtendedGeom.h"
@@ -46,16 +49,6 @@ bool CPhysicObject::net_Spawn(CSE_Abstract* DC)
     bones_snd_player = create_moving_bones_snd_player(*this);
     if (bones_snd_player)
         play_bones_sound();
-
-#ifdef DEBUG
-    if (dbg_draw_doors)
-    {
-        DBG_OpenCashedDraw();
-        Fvector closed, open;
-        get_door_vectors(closed, open);
-        DBG_ClosedCashedDraw(50000000);
-    }
-#endif
     return TRUE;
 }
 void CPhysicObject::create_collision_model()
@@ -148,6 +141,7 @@ void CPhysicObject::SpawnInitPhysics(CSE_Abstract* D)
 {
     CreatePhysicsShell(D);
     RunStartupAnim(D);
+    m_mover = movers::make(*this);
 }
 
 void CPhysicObject::RunStartupAnim(CSE_Abstract* D)
@@ -236,8 +230,10 @@ void CPhysicObject::anim_time_set(float time)
 
 void CPhysicObject::net_Destroy()
 {
-
     inherited::net_Destroy();
+    // Not earlier: the scripts of a door may speak of it to the last.
+    unregister_door();
+    m_mover.reset();
     CPHSkeleton::RespawnInit();
     xr_delete(bones_snd_player);
 }
@@ -276,13 +272,6 @@ void CPhysicObject::shedule_Update(u32 dt)
 {
     inherited::shedule_Update(dt);
     CPHSkeleton::Update(dt);
-#ifdef DEBUG
-    if (dbg_draw_doors)
-    {
-        Fvector c, o;
-        get_door_vectors(c, o);
-    }
-#endif
 }
 
 void CPhysicObject::UpdateCL()
@@ -300,10 +289,20 @@ void CPhysicObject::UpdateCL()
     PHObjectPositionUpdate();
 
 #ifdef DEBUG
-    if (dbg_draw_doors)
+    if (dbg_draw_doors && m_mover)
     {
-        Fvector c, o;
-        get_door_vectors(c, o);
+        const Mover& mover = m_mover->mover();
+        for (size_t leaf = 0; leaf < mover.leaves.size(); ++leaf)
+        {
+            for (const float phase : {0.f, mover.phase, 1.f})
+            {
+                const Fobb box = mover.box(leaf, phase);
+                Fmatrix form;
+                box.xform_get(form);
+                DBG_DrawOBB(form, box.m_halfsize,
+                    phase == mover.phase ? color_xrgb(255, 255, 0) : phase == 0.f ? color_xrgb(255, 0, 0) : color_xrgb(0, 255, 0));
+            }
+        }
     }
 #endif
 
@@ -489,81 +488,23 @@ void CPhysicObject::net_Export_PH_Params(NET_Packet& P, SPHNetState& State, mask
 
 //-----------
 
-bool CPhysicObject::get_door_vectors(Fvector& closed, Fvector& open) const
+doors::door* CPhysicObject::register_door()
 {
-    VERIFY(Visual());
-    IKinematics* K = Visual()->dcast_PKinematics();
-    VERIFY(K);
-    u16 door_bone = K->LL_BoneID("door");
-    if (door_bone == BI_NONE)
+    if (!m_door)
+        m_door = ai().doors().register_door(*this);
+    return m_door;
+}
+
+void CPhysicObject::unregister_door()
+{
+    if (m_door)
+        ai().doors().unregister_door(m_door);
+}
+
+bool CPhysicObject::use(IGameObject* who)
+{
+    // Somebody holds it as it is.
+    if (m_door && ai().doors().is_door_blocked(m_door))
         return false;
-    const CBoneData& bd = K->LL_GetData(door_bone);
-    const SBoneShape& shape = bd.shape;
-    if (shape.type != SBoneShape::stBox)
-        return false;
-
-    if (shape.flags.test(SBoneShape::sfNoPhysics))
-        return false;
-
-    Fmatrix start_bone_pos;
-    K->Bone_GetAnimPos(start_bone_pos, door_bone, u8(-1), true);
-
-    Fmatrix start_pos = Fmatrix().mul_43(XFORM(), start_bone_pos);
-
-    const Fobb& box = shape.box;
-
-    Fvector center_pos;
-    start_pos.transform_tiny(center_pos, box.m_translate);
-
-    Fvector door_dir;
-    start_pos.transform_dir(door_dir, box.m_rotate.i);
-    Fvector door_dir_local = box.m_rotate.i;
-
-    const Fvector det_vector = Fvector().sub(center_pos, start_pos.c);
-
-    if (door_dir.dotproduct(det_vector) < 0.f)
-    {
-        door_dir.invert();
-        door_dir_local.invert();
-    }
-
-    const SJointIKData& joint = bd.IK_data;
-
-    // Xottab_DUTY: commented this to allow sliding type doors
-    // https://github.com/OpenXRay/xray-16/issues/73
-
-    const Fvector2& limits = joint.limits[1].limit;
-
-    if (M_PI - limits.y < EPS && M_PI + limits.x < EPS)
-        return false;
-
-    Fmatrix to_hi = Fmatrix().rotateY(-limits.x);
-    to_hi.transform_dir(open, door_dir_local);
-
-    Fmatrix to_lo = Fmatrix().rotateY(-limits.y);
-    to_lo.transform_dir(closed, door_dir_local);
-
-    start_pos.transform_dir(open);
-    start_pos.transform_dir(closed);
-
-#ifdef DEBUG
-    if (dbg_draw_doors)
-    {
-        DBG_DrawMatrix(Fidentity, 10.0f);
-
-        DBG_DrawMatrix(XFORM(), .5f, 100);
-
-        DBG_DrawMatrix(start_pos, 0.2f, 100);
-
-        const Fvector pos = start_pos.c.add(Fvector().set(0, 0.2f, 0));
-        const Fvector pos1 = start_pos.c.add(Fvector().set(0, 0.3f, 0));
-
-        DBG_DrawLine(pos, Fvector().add(pos, open), color_xrgb(0, 255, 0));
-        DBG_DrawLine(pos, Fvector().add(pos, closed), color_xrgb(255, 0, 0));
-
-        DBG_DrawLine(pos1, Fvector().add(pos1, det_vector), color_xrgb(255, 255, 0));
-    }
-#endif
-
-    return true;
+    return inherited::use(who);
 }

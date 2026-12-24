@@ -14,6 +14,14 @@ class moving_bones_snd_player;
 
 class CSE_ALifeObjectPhysic;
 struct SPHNetState;
+namespace movers
+{
+class Moving;
+}
+namespace doors
+{
+class door;
+}
 using mask_num_items = CSE_ALifeObjectPhysic::mask_num_items;
 
 class CPhysicObject : public CPhysicsShellHolder, public CPHSkeleton
@@ -28,6 +36,8 @@ private:
     CBlend* m_anim_blend;
     moving_bones_snd_player* bones_snd_player;
     anim_script_callback m_anim_script_callback;
+    xr_unique_ptr<movers::Moving> m_mover;
+    doors::door* m_door{}; // the manager of the doors made it
 
 private:
     // Creating
@@ -40,13 +50,19 @@ public:
     void run_anim_forward();
     void run_anim_back();
     void stop_anim();
+    CBlend* anim_blend() const { return m_anim_blend; } // of the animation it was spawned with
+    // What it is when it moves as a door, a gate or a lift does; most objects are nothing of the kind.
+    const movers::Moving* mover() const { return m_mover.get(); }
+    // A door is a mover that creatures open and shut on their way.
+    doors::door* door() const { return m_door; }
+    doors::door* register_door();
+    void unregister_door();
     void play_bones_sound();
     void stop_bones_sound();
     float anim_time_get();
     void anim_time_set(float time);
     void set_door_ignore_dynamics();
     void unset_door_ignore_dynamics();
-    bool get_door_vectors(Fvector& closed, Fvector& open) const;
 
 public:
     CPhysicObject();
@@ -64,6 +80,7 @@ public:
     ICollisionHitCallback* get_collision_hit_callback() override;
     void set_collision_hit_callback(ICollisionHitCallback* cc) override;
     bool is_ai_obstacle() const override;
+    bool use(IGameObject* who) override;
 
     void net_Export(NET_Packet& P) override;
 

@@ -10,16 +10,18 @@
 #include "Common/Noncopyable.hpp"
 
 class CPhysicObject;
+struct Mover;
 
 namespace doors
 {
 class actor;
 enum door_state : int;
 
+// Who holds a mover open or shut. Where its leaves are is the mover's to say, what opens it is its script's.
 class door : private Noncopyable
 {
 public:
-    door(CPhysicObject* object);
+    door(CPhysicObject& object);
     ~door();
     void change_state(actor* initiator, door_state state);
     void on_change_state(door_state const state);
@@ -33,10 +35,13 @@ public:
     void unlock();
 
     Fvector const& position() const;
-    Fmatrix const& get_matrix() const;
-    Fvector const& get_vector(door_state state) const;
-    // The door's lower and upper edge in the world.
-    Fvector2 height_span() const;
+    // Nothing for an object without a leaf, or whose leaf has come off.
+    Mover const* mover() const;
+    static float phase(door_state state);
+    // How far from its position, in the plan view, a leaf gets.
+    float reach() const { return m_reach; }
+    // How many seconds before it is reached it has to be asked for.
+    float open_time() const;
     bool is_locked(door_state state) const;
     bool is_blocked(door_state state) const;
 
@@ -49,9 +54,8 @@ private:
 
 private:
     actors_type m_initiators;
-    Fvector m_open_vector;
-    Fvector m_closed_vector;
     CPhysicObject& m_object;
+    float m_reach;
     door_state m_state;
     door_state m_previous_state;
     door_state m_target_state;

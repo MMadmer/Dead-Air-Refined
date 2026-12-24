@@ -7,6 +7,8 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "detail_path_manager_space.h"
+#include "CharacterPhysicsSupport.h"
+#include "PHMovementControl.h"
 
 void CControlDirection::reinit()
 {
@@ -30,6 +32,12 @@ void CControlDirection::reinit()
 void CControlDirection::update_frame()
 {
     pitch_correction();
+
+    // A platform that turns takes who stands on it along; a yaw is a heading inverted.
+    const float turned =
+        m_object->character_physics_support()->movement()->SupportTurn() * m_object->client_update_fdelta();
+    m_heading.current_angle -= turned;
+    m_data.heading.target_angle -= turned;
 
     SRotationEventData event_data;
     event_data.angle = 0;

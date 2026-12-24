@@ -135,7 +135,10 @@ public:
     virtual ObjectContactCallbackFun* ObjectContactCallBack() { return nullptr; }
     virtual void GetVelocity(Fvector& vvel) const = 0;
     virtual void GetSavedVelocity(Fvector& vvel);
+    // Of what the character does by itself: against what bears it.
     virtual void GetSmothedVelocity(Fvector& vvel) = 0;
+    virtual const Fvector& SupportVelocity() const = 0;
+    virtual float SupportTurn() const = 0; // radians a second, as the heading grows
     virtual void SetVelocity(Fvector vel) = 0;
     virtual void SetAirControlFactor(float factor) = 0;
     virtual void GetPosition(Fvector& vpos) = 0;

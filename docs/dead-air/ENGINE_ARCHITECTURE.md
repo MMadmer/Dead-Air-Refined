@@ -87,7 +87,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
-| PostPhysics | interpolated poses are published, the player's place first of all; debris takes its steps |
+| PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the first-person hands, the weapon; what follows all of them: contacts with surfaces, light fixtures, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
@@ -243,6 +243,19 @@ the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surfac
 and rest by two or three short rays a step, in one pass of PostPhysics, and cost nothing while they lie. Whatever only
 looks and sounds - a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object.
 How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
+
+**What goes a way of its own and carries or blocks others** - a door, a gate, a lift, a platform - is a `Mover`
+(`src/Common/world/Mover.h`): its leaves, each a box on a hinge, a slide or the keys of an animation, over one phase from
+0 to 1. It answers where a leaf is and will be, and where somebody who walks a segment in a given time meets it. Whoever
+moves it - a script, a motor, an animation - goes on doing so; one pass of PostPhysics (`src/xrGame/movers.h`) reads the
+phase and its rate off the bodies, and only what moves costs anything.
+A door is a mover that creatures open and shut on their way (`src/xrGame/doors_*.h`): the doors keep who holds them, the
+shapes and the times are the mover's. A person who would be met by a moving one waits for it.
+
+**A character's movement is reckoned against what bears it.** The body under its feet - led by an animation, or four
+times its weight - is its support (`CPHCharacter::SupportVelocity`, `SupportTurn`): it goes along with it, its walk, its
+jump, its fall and its blows are measured against it, and in the air it keeps the velocity of what it has left. An
+animation leads its bodies step by step of the physics, so that they have the velocity they are seen to have.
 
 ## 6. Data
 

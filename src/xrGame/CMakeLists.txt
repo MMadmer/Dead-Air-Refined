@@ -478,6 +478,8 @@ target_sources(xrGame PRIVATE
     HangingLamp.h
     light_fixture.cpp
     light_fixture.h
+    movers.cpp
+    movers.h
     debris.cpp
     debris.h
     debris_body.cpp
