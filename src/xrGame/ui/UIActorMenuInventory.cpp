@@ -18,16 +18,10 @@
 #include "xrUICore/ListBox/UIListBoxItem.h"
 #include "UIMainIngameWnd.h"
 #include "GameUI.h"
-#include "eatable_item_object.h"
-#include "Silencer.h"
-#include "Scope.h"
-#include "GrenadeLauncher.h"
+#include "item_kinds.h"
 #include "Artefact.h"
 #include "eatable_item.h"
-#include "BottleItem.h"
 #include "WeaponMagazined.h"
-#include "medkit.h"
-#include "antirad.h"
 #include "CustomOutfit.h"
 #include "ActorHelmet.h"
 #include "xrUICore/Cursor/UICursor.h"
@@ -850,12 +844,7 @@ bool CUIActorMenu::TryUseItem(CUICellItem* cell_itm)
     }
     PIItem item = (PIItem)cell_itm->m_pData;
 
-    CBottleItem* pBottleItem = smart_cast<CBottleItem*>(item);
-    CMedkit* pMedkit = smart_cast<CMedkit*>(item);
-    CAntirad* pAntirad = smart_cast<CAntirad*>(item);
-    CEatableItem* pEatableItem = smart_cast<CEatableItem*>(item);
-
-    if (!(pMedkit || pAntirad || pEatableItem || pBottleItem))
+    if (!smart_cast<CEatableItem*>(item))
     {
         return false;
     }

@@ -182,20 +182,13 @@ void CameraClearance::add_object(CPhysicsShellHolder& object)
     IKinematics* bones = PKinematics(object.Visual());
     if (!form || !bones)
         return;
-    form->take_shapes(m_bones);
-    for (const CCF_Skeleton::SElement& bone : m_bones)
+    for (const SkeletonCollider::Shape& bone : form->shapes())
     {
         if (!bone.valid() || lets_through(bones->LL_GetData(bone.elem_id).game_mtl_idx))
             continue;
         switch (bone.type)
         {
-        case SBoneShape::stBox:
-        {
-            Fmatrix frame;
-            frame.invert(bone.b_IM);
-            add_box(frame, bone.b_hsize);
-            break;
-        }
+        case SBoneShape::stBox: add_box(bone.b_frame, bone.b_hsize); break;
         case SBoneShape::stSphere: add_ball(bone.s_sphere); break;
         case SBoneShape::stCylinder: add_cylinder(bone.c_cylinder); break;
         }

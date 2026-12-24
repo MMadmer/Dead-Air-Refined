@@ -1,107 +1,46 @@
-///////////////////////////////////////////////////////////////
-// PhraseDialogManager.cpp
-// Класс, от которого наследуются персонажи, ведущие диалог
-// между собой
-///////////////////////////////////////////////////////////////
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
 #include "PhraseDialogManager.h"
-#include "PhraseDialog.h"
 
-#include "ai_space.h"
-#include "xrScriptEngine/script_engine.hpp"
 #include "GameObject.h"
-#include "script_game_object.h"
 
-CPhraseDialogManager::CPhraseDialogManager() {}
-CPhraseDialogManager::~CPhraseDialogManager() {}
-const DIALOG_SHARED_PTR& CPhraseDialogManager::GetDialogByID(const shared_str& dialog_id) const
+CPhraseDialogManager::CPhraseDialogManager() = default;
+CPhraseDialogManager::~CPhraseDialogManager() = default;
+
+DIALOG_SHARED_PTR CPhraseDialogManager::GetDialogByID(const shared_str& dialog_id) const
 {
-    R_ASSERT2(HaveAvailableDialog(dialog_id), dialog_id.c_str());
-    DIALOG_VECTOR::const_iterator it = m_AvailableDialogs.begin();
-    DIALOG_VECTOR::const_iterator it_e = m_AvailableDialogs.end();
-
-    for (; it != it_e; ++it)
-    {
-        const DIALOG_SHARED_PTR& dialog = *it;
-        if (dialog->GetDialogID() == dialog_id)
-            return dialog;
-    }
-    return m_AvailableDialogs.front();
+    const auto it = std::ranges::find(m_AvailableDialogs, dialog_id,
+        [](const DIALOG_SHARED_PTR& dialog) -> const shared_str& { return dialog->GetDialogID(); });
+    return it == m_AvailableDialogs.end() ? DIALOG_SHARED_PTR() : *it;
 }
 
-bool CPhraseDialogManager::HaveAvailableDialog(const shared_str& dialog_id) const
+void CPhraseDialogManager::SayPhrase(DIALOG_SHARED_PTR& dialog, const shared_str& phrase_id)
 {
-    DIALOG_VECTOR::const_iterator it = m_AvailableDialogs.begin();
-    DIALOG_VECTOR::const_iterator it_e = m_AvailableDialogs.end();
-
-    for (; it != it_e; ++it)
-    {
-        const DIALOG_SHARED_PTR& dialog = *it;
-        if (dialog->GetDialogID() == dialog_id)
-            return true;
-    }
-
-    return false;
+    VERIFY(dialog->IsWeSpeaking(this));
+    CPhraseDialog::SayPhrase(dialog, phrase_id);
 }
 
-void CPhraseDialogManager::InitDialog(CPhraseDialogManager* dialog_partner, DIALOG_SHARED_PTR& phrase_dialog)
+void CPhraseDialogManager::UpdateAvailableDialogs(CPhraseDialogManager*)
 {
-    phrase_dialog->Init(this, dialog_partner);
-    AddDialog(phrase_dialog);
-    dialog_partner->AddDialog(phrase_dialog);
+    std::ranges::stable_sort(m_AvailableDialogs, std::ranges::greater(),
+        [](const DIALOG_SHARED_PTR& dialog) { return dialog->Priority(); });
 }
 
-void CPhraseDialogManager::AddDialog(DIALOG_SHARED_PTR& phrase_dialog)
+void CPhraseDialogManager::AddAvailableDialog(const shared_str& dialog_id, CPhraseDialogManager* partner)
 {
-    [[maybe_unused]] auto it = std::find(m_ActiveDialogs.begin(), m_ActiveDialogs.end(), phrase_dialog);
-    THROW(m_ActiveDialogs.end() == it);
-    m_ActiveDialogs.push_back(phrase_dialog);
-}
-
-void CPhraseDialogManager::ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog) {}
-void CPhraseDialogManager::SayPhrase(DIALOG_SHARED_PTR& phrase_dialog, const shared_str& phrase_id)
-{
-    auto it = std::find(m_ActiveDialogs.begin(), m_ActiveDialogs.end(), phrase_dialog);
-    THROW(m_ActiveDialogs.end() != it);
-
-    THROW(phrase_dialog->IsWeSpeaking(this));
-    bool coninue_talking = CPhraseDialog::SayPhrase(phrase_dialog, phrase_id);
-
-    if (!coninue_talking)
-        m_ActiveDialogs.erase(it);
-}
-
-static bool dialog_priority(DIALOG_SHARED_PTR dialog1, DIALOG_SHARED_PTR dialog2)
-{
-    if (dialog1->Priority() > dialog2->Priority())
-        return true;
-    return false;
-}
-
-void CPhraseDialogManager::UpdateAvailableDialogs(CPhraseDialogManager* partner)
-{
-    std::sort(m_AvailableDialogs.begin(), m_AvailableDialogs.end(), dialog_priority);
-}
-
-bool CPhraseDialogManager::AddAvailableDialog(shared_str dialog_id, CPhraseDialogManager* partner)
-{
-    if (std::find(m_CheckedDialogs.begin(), m_CheckedDialogs.end(), dialog_id) != m_CheckedDialogs.end())
-        return false;
+    if (std::ranges::find(m_CheckedDialogs, dialog_id) != m_CheckedDialogs.end())
+        return;
     m_CheckedDialogs.push_back(dialog_id);
 
-    DIALOG_SHARED_PTR phrase_dialog(xr_new<CPhraseDialog>());
-    phrase_dialog->Load(dialog_id);
-
-    //вызвать скриптовую присоединенную функцию
-    //активируется после сказанной фразы
-    const CGameObject* pSpeakerGO1 = smart_cast<const CGameObject*>(this);
-    VERIFY(pSpeakerGO1);
-    const CGameObject* pSpeakerGO2 = smart_cast<const CGameObject*>(partner);
-    VERIFY(pSpeakerGO2);
-
-    bool predicate_result = phrase_dialog->Precondition(pSpeakerGO1, pSpeakerGO2);
-    if (predicate_result)
-        m_AvailableDialogs.push_back(phrase_dialog);
-    return predicate_result;
+    std::shared_ptr<const DialogDefinition> definition = find_dialog(dialog_id);
+    if (!definition)
+    {
+        Msg("! There is no dialog [%s]", dialog_id.c_str());
+        return;
+    }
+    DIALOG_SHARED_PTR dialog(xr_new<CPhraseDialog>(std::move(definition)));
+    if (dialog->Precondition(smart_cast<const CGameObject*>(this), smart_cast<const CGameObject*>(partner)))
+        m_AvailableDialogs.push_back(dialog);
 }

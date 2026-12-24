@@ -255,6 +255,8 @@ public:
     virtual bool synchronize_location();
     virtual void try_switch_online();
     virtual void try_switch_offline();
+    // The place whose distance from the actor decides whether the object is online.
+    virtual Fvector switch_position(const Fvector& actor) const { return o_Position; }
     virtual void switch_online();
     virtual void switch_offline();
     virtual void add_online(const bool& update_registries);

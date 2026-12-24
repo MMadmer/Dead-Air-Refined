@@ -182,6 +182,28 @@ bool CSE_ALifeOnlineOfflineGroup::synchronize_location()
     return (true);
 }
 
+// A squad stays online while one of its members is near.
+Fvector CSE_ALifeOnlineOfflineGroup::switch_position(const Fvector& actor) const
+{
+    if (!m_bOnline)
+        return o_Position;
+
+    Fvector nearest = o_Position;
+    float nearest_distance = flt_max;
+    for (const auto& [id, member] : m_members)
+    {
+        if (!CSE_Abstract::is_live_object(member))
+            continue;
+        const float distance = member->o_Position.distance_to_sqr(actor);
+        if (distance < nearest_distance)
+        {
+            nearest_distance = distance;
+            nearest = member->o_Position;
+        }
+    }
+    return nearest;
+}
+
 void CSE_ALifeOnlineOfflineGroup::try_switch_online()
 {
     if (m_members.empty())

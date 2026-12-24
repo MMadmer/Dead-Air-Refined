@@ -32,36 +32,50 @@ void FProgressive::Release()
     }
 }
 
+// The levels of detail of a mesh, each a window in its indices. A mesh of its own keeps every window inside them.
+static void read_windows(FSlideWindowItem& windows, IReader* data, u32 indices, u32 vertices, bool own)
+{
+    if (data)
+    {
+        for (u32& reserved : windows.reserved)
+            reserved = data->r_u32();
+        const u32 count = data->r_u32();
+        windows.count = data->whole(count, sizeof(FSlideWindow));
+    }
+    VERIFY(!windows.sw);
+    if (!windows.count)
+    {
+        windows.count = 1;
+        windows.sw = xr_alloc<FSlideWindow>(1);
+        windows.sw[0] = {0, u16(std::min(indices / 3, 0xffffu)), u16(std::min(vertices, 0xffffu))};
+        return;
+    }
+    windows.sw = xr_alloc<FSlideWindow>(windows.count);
+    data->r(windows.sw, windows.count * sizeof(FSlideWindow));
+    if (!own)
+        return;
+    for (FSlideWindow& window : std::span(windows.sw, windows.count))
+    {
+        window.offset = std::min(window.offset, indices);
+        window.num_tris = u16(std::min<u32>(window.num_tris, (indices - window.offset) / 3));
+    }
+}
+
 void FProgressive::Load(const char* N, IReader* data, u32 dwFlags)
 {
     Fvisual::Load(N, data, dwFlags);
 
     // normal SWI
-    destructor<IReader> lods(data->open_chunk(OGF_SWIDATA));
-    nSWI.reserved[0] = lods().r_u32(); // reserved 16 bytes
-    nSWI.reserved[1] = lods().r_u32();
-    nSWI.reserved[2] = lods().r_u32();
-    nSWI.reserved[3] = lods().r_u32();
-    nSWI.count = lods().r_u32();
-    VERIFY(!nSWI.sw);
-    nSWI.sw = xr_alloc<FSlideWindow>(nSWI.count);
-    lods().r(nSWI.sw, nSWI.count * sizeof(FSlideWindow));
+    const auto close = [](IReader* chunk) { chunk->close(); };
+    using Chunk = std::unique_ptr<IReader, decltype(close)>;
+    read_windows(nSWI, Chunk(data->open_chunk(OGF_SWIDATA)).get(), iCount, vCount, data->find_chunk(OGF_INDICES));
 
 // fast
     if (m_fast)
     {
-        destructor<IReader> geomdef(data->open_chunk(OGF_FASTPATH));
-        destructor<IReader> def(geomdef().open_chunk(OGF_SWIDATA));
-
+        const Chunk fast(data->open_chunk(OGF_FASTPATH));
         xSWI = xr_new<FSlideWindowItem>();
-        xSWI->reserved[0] = def().r_u32(); // reserved 16 bytes
-        xSWI->reserved[1] = def().r_u32();
-        xSWI->reserved[2] = def().r_u32();
-        xSWI->reserved[3] = def().r_u32();
-        xSWI->count = def().r_u32();
-        VERIFY(!xSWI->sw);
-        xSWI->sw = xr_alloc<FSlideWindow>(xSWI->count);
-        def().r(xSWI->sw, xSWI->count * sizeof(FSlideWindow));
+        read_windows(*xSWI, Chunk(fast->open_chunk(OGF_SWIDATA)).get(), m_fast->iCount, m_fast->vCount, false);
     }
 }
 

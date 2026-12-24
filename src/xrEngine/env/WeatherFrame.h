@@ -1,17 +1,41 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The weather as one frame has it: what the sky, the air and the light are, a flash of lightning in it, and that flash by
-// itself for whoever lights its own surroundings with it.
+// The weather as one frame has it: what the sky, the air and the light are, and by itself the flash of lightning in it.
 #pragma once
 
+#include "xrCore/_vector2.h"
 #include "xrCore/_vector3d.h"
 #include "xrCore/_vector4.h"
 
+#include <array>
+#include <optional>
+
 namespace env
 {
-// The numbers of EnvironmentFrame::weather. A flash is in the colours of the sky, the fog and the sun, and the sun stands
-// where the bolt is while it lasts.
+// The sun the sky's pictures are turned to and lit by (r3\da_sky_relight.h).
+struct SkySun
+{
+    Fvector2 side{0.f, 1.f}; // where it stands about the eye, x and z of the world, one long
+    float height{}; // radians over the horizon, below zero under it, where sun_dir is held above it
+    // The heights of the sun the two pictures were painted for, radians; none for a picture that is no hour's of a day.
+    std::array<std::optional<float>, 2> painted;
+};
+
+// What a timeline of the weather (Timeline.h) brings from a side: at the eye, and ahead and behind along its way.
+struct FrontFrame
+{
+    // How far from the eye the outer places of `clouds` are, metres.
+    static constexpr float reach = 6000.f;
+
+    Fvector2 way{0.f, -1.f}; // it goes this way over the ground, x and z of the world
+    float wind_ms{}; // at 10 m
+    float strikes{}; // of its lightning, a minute
+    // How far the deck is closed, 0..1, at -reach, a third of that, the same ahead and +reach along the way.
+    std::array<float, 4> clouds{};
+};
+
+// The numbers of EnvironmentFrame::weather, without the flash of a discharge.
 struct WeatherFrame
 {
     // The clock the weather runs by, seconds of the day: the level's own, moved so that the cycles' dawn and dusk are the
@@ -19,6 +43,7 @@ struct WeatherFrame
     float clock{43200.f};
     // How far the sky is between its two pictures: 0 the first, 1 the second.
     float weight{};
+    SkySun sky_sun;
 
     float far_plane{400.f};
 
@@ -48,28 +73,26 @@ struct WeatherFrame
     float season{}; // the factor the scripts set (CEnvironment::SetSeason)
 
     float water_intensity{1.f};
+    FrontFrame front;
     // What the weather is written with, for the shaders of the mods; the wind that blows is EnvironmentFrame::wind.
     float wind_velocity{};
 };
 
-// The discharge of EnvironmentFrame::lightning.
+// The discharge of EnvironmentFrame::lightning (Lightning.h): a light of its own beside the sun.
 struct LightningFrame
 {
     bool active{};
-    bool hidden{}; // it stays in the cloud: a glow without a channel to look at
+    bool hidden{}; // it stays in the cloud: its light comes from the whole sky about it
+    u32 number{}; // one more with every discharge
     Fvector3 direction{0.f, 1.f, 0.f}; // from the eye to it
     Fvector3 color{}; // of this instant, black without one
 
-    // What the flash has put into the weather's colours, for whoever takes that out again and lights the place the bolt is
-    // at instead.
-    Fvector3 sky_add{};
-    Fvector3 fog_add{};
-    Fvector3 sun_add{};
-    Fvector3 sun_dir{0.f, -1.f, 0.f}; // the sun's own direction
+    // Its shares of the weather's colours, by the weather's own numbers.
+    Fvector3 sky{};
+    Fvector3 fog{};
+    Fvector3 sun{};
 
-    // The channel in the cloud: a bent line, by its heading, its length in metres and its bend as a share of the length.
-    float channel_heading{};
-    float channel_length{3000.f};
-    float channel_bend{};
+    // The bent line of the channel in the cloud: its start, its bend and its end.
+    std::array<Fvector3, 3> deck{};
 };
 } // namespace env

@@ -85,5 +85,4 @@ private:
     // Kept for their memory.
     CDB::COLLIDER m_level;
     SpatialIndex::Found m_found;
-    CCF_Skeleton::ElementVec m_bones;
 };

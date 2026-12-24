@@ -14,10 +14,7 @@ cbuffer rt_gi_filter_constants : register( b0 )
 
 Texture2D<float4>	gf_source	: register( t0 );
 Texture2D<float2>	gf_aux		: register( t1 );
-Texture2D<float>	gf_depth	: register( t2 );
-Texture2D<float4>	gf_position	: register( t3 );
-Texture2D<float4>	gf_normal	: register( t4 );
-Texture2D<uint2>	gf_guide	: register( t5 );	// rt_guide.hlsl, in place of the three above
+Texture2D<uint2>	gf_guide	: register( t2 );	// rt_guide.hlsl
 
 RWTexture2D<float4>	gf_out		: register( u0 );
 

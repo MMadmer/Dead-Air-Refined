@@ -15,6 +15,7 @@
 #include "xrAICore/Navigation/path_query_log.h"
 #include "xrCDB/xrCDB.h"
 #include "xrCDB/Frustum.h"
+#include "xrCDB/ISpatial.h"
 #include "xrEngine/device.h"
 #include "xrEngine/xr_level_controller.h"
 
@@ -128,6 +129,58 @@ void run_box(CDB::MODEL* model, const Fbox& bb, u32 count, u32 seed)
         seconds > 0.f ? float(count) / seconds : 0.f, totals.hits, totals.material_sum);
 }
 
+// The level's things with bodies as the game asks for them: the nearest one, and all of them on the way as a bullet does.
+// The rays go through the bounds of a thing from up to 60 metres away. The sums hold for one moment of a level.
+void run_object_rays(u32 count, u32 seed)
+{
+    CObjectSpace& space = Level().ObjectSpace;
+    SpatialIndex::Found things;
+    const Fbox& bb = space.GetBoundingVolume();
+    Fvector center, half;
+    bb.getcenter(center);
+    bb.getradius(half);
+    g_pGamePersistent->SpatialSpace.q_box(things, STYPE_COLLIDEABLE, center, half);
+    std::erase_if(things, [](ISpatial* thing) { return !thing->dcast_GameObject(); });
+    if (things.empty())
+        return;
+
+    const auto run = [&](pcstr label, auto&& ask) {
+        bench_rng rng(seed);
+        bench_totals totals;
+        CTimer timer;
+        timer.Start();
+        for (u32 i = 0; i < count; ++i)
+        {
+            const Fsphere& body = things[rng.next() % things.size()]->GetSpatialData().sphere;
+            Fvector origin, direction;
+            make_ray(rng, bb, origin, direction);
+            const Fvector aside{rng.range(-.7f, .7f), rng.range(-.7f, .7f), rng.range(-.7f, .7f)};
+            const Fvector target = Fvector().mad(body.P, aside, body.R);
+            origin.mad(target, direction, -rng.range(body.R, 60.f));
+            ++totals.queries;
+            ask(origin, direction, totals);
+        }
+        const float seconds = timer.GetElapsed_sec();
+        Msg("~ [optbench] cdb.%s rays=%u things=%zu time=%.3f ms rate=%.0f/s hits=%llu range_sum=%.6f", label, count, things.size(),
+            seconds * 1000.f, seconds > 0.f ? float(count) / seconds : 0.f, totals.hits, totals.range_sum);
+    };
+    run("objects_nearest", [&](const Fvector& origin, const Fvector& direction, bench_totals& totals) {
+        collide::rq_result hit;
+        if (!space.RayPick(origin, direction, 80.f, collide::rqtObject, hit, nullptr))
+            return;
+        ++totals.hits;
+        totals.range_sum += hit.range;
+    });
+    collide::rq_results hits;
+    run("objects_all", [&](const Fvector& origin, const Fvector& direction, bench_totals& totals) {
+        const collide::ray_defs ray(origin, direction, 80.f, CDB::OPT_FULL_TEST, collide::rqtObject);
+        space.RayQuery(hits, ray, nullptr, nullptr, nullptr, nullptr);
+        totals.hits += hits.r_count();
+        for (const collide::rq_result& hit : hits.r_results())
+            totals.range_sum += hit.range;
+    });
+}
+
 class CCC_BenchCDB : public IConsole_Command
 {
 public:
@@ -162,6 +215,7 @@ public:
         run_ray_mode("all", 0, model, bb, count, 150.f, 0x5eed0001);
         run_ray_mode("nearest_short", CDB::OPT_CULL | CDB::OPT_ONLYNEAREST, model, bb, count, 10.f, 0x5eed0002);
         run_box(model, bb, count / 10, 0x5eed0003);
+        run_object_rays(count, 0x5eed0004);
 
         Msg("~ [optbench] cdb done");
     }

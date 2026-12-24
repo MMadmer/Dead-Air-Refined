@@ -50,15 +50,12 @@ bool CInventoryOwner::OnReceiveInfo(shared_str info_id) const
     const CGameObject* pThisGameObject = smart_cast<const CGameObject*>(this);
     VERIFY(pThisGameObject);
 
-    CInfoPortion info_portion;
-    info_portion.Load(info_id);
-
-    //запустить скриптовые функции
-    info_portion.RunScriptActions(pThisGameObject);
-
-    //выкинуть те info portions которые стали неактуальными
-    for (const shared_str& name : info_portion.DisableInfos())
-        TransferInfo(name, false);
+    if (const InfoDefinition* info = info_definitions().find(info_id))
+    {
+        info->script.Action(pThisGameObject);
+        for (const shared_str& outdated : info->disables)
+            TransferInfo(outdated, false);
+    }
 
     return true;
 }

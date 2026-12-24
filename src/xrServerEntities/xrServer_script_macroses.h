@@ -46,7 +46,12 @@ class CALifeSmartTerrainTask;
             return false;                                             \
         inherited::STATE_Write(packet);                               \
         return true;                                                  \
-    }
+    }                                                                 \
+    bool state_is_read_natively() const override                      \
+    {                                                                 \
+        return script_method<"STATE_Read", 2, false>.ends_native(*this, typeid(inherited)); \
+    }                                                                 \
+    void state_read_native(NET_Packet& packet, u16 size) override { inherited::STATE_Read(packet, size); }
 
 #define INHERIT_ALIFE                                           \
     INHERIT_ABSTRACT                                            \

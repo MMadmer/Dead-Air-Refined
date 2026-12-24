@@ -1,127 +1,28 @@
-#include "pch_script.h"
-#include "xml_str_id_loader.h"
-#include "Common/object_broker.h"
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 
+#include "StdAfx.h"
 #include "InfoPortion.h"
-#include "GameObject.h"
-#include "encyclopedia_article.h"
-#include "GameTask.h"
-#include "ai_space.h"
-#include "alife_simulator.h"
-#include "alife_story_registry.h"
-#include "xrServer_Objects_ALife.h"
-#include "xrScriptEngine/script_engine.hpp"
-#include "ui/UIXmlInit.h"
 
-xr_flat_hash_map<shared_str, DIALOG_ID_VECTOR> CInfoPortion::s_DialogNames;
-
-void CInfoPortion::Init()
+namespace
 {
-    InitInternal(false, true);
-
-    // few infos open a dialog, and a talk asks for them whenever its questions change
-    for (int i = 0; i <= GetMaxIndex(); ++i)
-    {
-        const ITEM_DATA* item = GetByIndex(i);
-        const int dialogs_num = item->_xml->GetNodesNum(item->node, "dialog");
-        if (!dialogs_num)
-            continue;
-
-        DIALOG_ID_VECTOR& names = s_DialogNames[item->id];
-        for (int dialog = 0; dialog < dialogs_num; ++dialog)
-            names.push_back(item->_xml->Read(item->node, "dialog", dialog, ""));
-    }
+Definitions<InfoDefinition> g_infos;
 }
 
-void CInfoPortion::Destroy()
+const Definitions<InfoDefinition>& info_definitions() { return g_infos; }
+
+void read_infos()
 {
-    s_DialogNames = {};
-    DeleteSharedData();
-    DeleteIdToIndexData();
+    const DefinitionFiles files{.names = pSettings->r_string("info_portions", "files"), .tag = "info_portion", .unclosed = true};
+    read_definitions(g_infos, files, [](InfoDefinition& info, const XMLDocument& xml, CONST_XML_NODE node) {
+        info.script.Load(xml, node);
+        info.disables = read_texts(xml, node, "disable");
+        info.articles = read_texts(xml, node, "article");
+        info.outdated_articles = read_texts(xml, node, "article_disable");
+        info.tasks = read_texts(xml, node, "task");
+        info.dialogs = read_texts(xml, node, "dialog");
+        return true;
+    });
 }
 
-const DIALOG_ID_VECTOR* CInfoPortion::DialogNames(const shared_str& info_id)
-{
-    const auto it = s_DialogNames.find(info_id);
-    return it == s_DialogNames.end() ? nullptr : &it->second;
-}
-
-void CInfoPortion::load_shared(LPCSTR)
-{
-    const ITEM_DATA* item_data = GetById(m_InfoId, true);
-
-    if (item_data == nullptr)
-    {
-        return;
-    }
-
-    CUIXml* pXML = item_data->_xml;
-    pXML->SetLocalRoot(pXML->GetRoot());
-
-    //loading from XML
-    const XML_NODE pNode = item_data->node;
-
-    //список названий порций информации, которые деактивируются,
-    //после получения этой порции
-    const int disable_num = pXML->GetNodesNum(pNode, "disable");
-    info_data()->m_DisableInfo.clear();
-    for (int i = 0; i < disable_num; ++i)
-    {
-        shared_str info_id = pXML->Read(pNode, "disable", i, "");
-        info_data()->m_DisableInfo.push_back(info_id);
-    }
-
-    //имена скриптовых функций
-    info_data()->m_InfoScriptHelper.Load(pXML, pNode);
-
-    //индексы статей
-    info_data()->m_Articles.clear();
-    int articles_num = pXML->GetNodesNum(pNode, "article");
-    for (int i = 0; i < articles_num; ++i)
-    {
-        cpcstr article_str_id = pXML->Read(pNode, "article", i, nullptr);
-        THROW(article_str_id);
-        info_data()->m_Articles.emplace_back(article_str_id);
-    }
-
-    info_data()->m_ArticlesDisable.clear();
-    articles_num = pXML->GetNodesNum(pNode, "article_disable");
-    for (int i = 0; i < articles_num; ++i)
-    {
-        cpcstr article_str_id = pXML->Read(pNode, "article_disable", i, nullptr);
-        THROW(article_str_id);
-        info_data()->m_ArticlesDisable.emplace_back(article_str_id);
-    }
-
-    info_data()->m_GameTasks.clear();
-    const int task_num = pXML->GetNodesNum(pNode, "task");
-    for (int i = 0; i < task_num; ++i)
-    {
-        cpcstr task_str_id = pXML->Read(pNode, "task", i, nullptr);
-        THROW(task_str_id);
-        info_data()->m_GameTasks.emplace_back(task_str_id);
-    }
-}
-
-void CInfoPortion::InitXmlIdToIndex()
-{
-    if (!tag_name)
-        tag_name = "info_portion";
-    if (!file_str)
-        file_str = pSettings->r_string("info_portions", "files");
-}
-
-void _destroy_item_data_vector_cont(T_VECTOR* vec)
-{
-    auto it = vec->begin();
-    auto it_e = vec->end();
-
-    xr_vector<CUIXml*> _tmp;
-    for (; it != it_e; ++it)
-    {
-        auto it_f = std::find(_tmp.begin(), _tmp.end(), (*it)._xml);
-        if (it_f == _tmp.end())
-            _tmp.emplace_back((*it)._xml);
-    }
-    delete_data(_tmp);
-}
+void forget_infos() { g_infos.clear(); }

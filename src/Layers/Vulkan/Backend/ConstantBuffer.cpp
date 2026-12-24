@@ -43,8 +43,8 @@ CConstantBuffer::CConstantBuffer(u32 contextId, const gvk::shader::ConstantBuffe
     VERIFY(m_pBufferData);
     m_pCommittedData = xr_malloc(size);
     VERIFY(m_pCommittedData);
-    ZeroMemory(m_pBufferData, size);
-    ZeroMemory(m_pCommittedData, size);
+    memset(m_pBufferData, 0, size);
+    memset(m_pCommittedData, 0, size);
     m_dirtyEnd = size;
 
 #ifdef DEBUG

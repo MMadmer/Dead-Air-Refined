@@ -112,7 +112,11 @@ void CInventoryItem::Hit(SHit* pHDS)
     ChangeCondition(-hit_power);
 }
 
-bool CInventoryItem::Useful() const { return CanTake(); }
+bool CInventoryItem::Useful() const
+{
+    const ObjectParts* const parts = object().parts();
+    return CanTake() && (!parts || parts->can_be_taken());
+}
 bool CInventoryItem::ActivateItem() { return false; }
 void CInventoryItem::DeactivateItem() {}
 void CInventoryItem::OnH_B_Independent(bool just_before_destroy)

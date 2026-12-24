@@ -1,37 +1,23 @@
-///////////////////////////////////////////////////////////////
-// AI_PhraseDialogManager.h
-// Класс, от которого наследуются NPC персонажи, ведущие диалог
-// с актером
-//
-///////////////////////////////////////////////////////////////
-
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 #pragma once
 
 #include "PhraseDialogManager.h"
 
+// A person who answers the actor by himself.
 class CAI_PhraseDialogManager : public CPhraseDialogManager
 {
-    using inherited = CPhraseDialogManager;
-
 public:
-    CAI_PhraseDialogManager();
+    void ReceivePhrase(DIALOG_SHARED_PTR& dialog) override;
+    void UpdateAvailableDialogs(CPhraseDialogManager* partner) override;
 
-    virtual void ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog);
-    virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner);
-    virtual void AnswerPhrase(DIALOG_SHARED_PTR& phrase_dialog);
+    // What he begins with when the actor comes to talk.
+    const shared_str& GetStartDialog() const { return m_start_dialog; }
+    void SetStartDialog(const shared_str& dialog_id) { m_start_dialog = dialog_id; }
+    void SetDefaultStartDialog(const shared_str& dialog_id) { m_default_start_dialog = dialog_id; }
+    void RestoreDefaultStartDialog() { m_start_dialog = m_default_start_dialog; }
 
-    virtual void SetStartDialog(shared_str phrase_dialog);
-    virtual void SetDefaultStartDialog(shared_str phrase_dialog);
-    virtual shared_str GetStartDialog() { return m_sStartDialog; }
-    virtual void RestoreDefaultStartDialog();
-
-protected:
-    //диалог, если не NULL, то его персонаж запустит
-    //при встрече с актером
-    shared_str m_sStartDialog;
-    shared_str m_sDefaultStartDialog;
-
-    using DIALOG_SHARED_VECTOR = xr_vector<DIALOG_SHARED_PTR>;
-    //список диалогов, на которые нужно ответить
-    DIALOG_SHARED_VECTOR m_PendingDialogs;
+private:
+    shared_str m_start_dialog;
+    shared_str m_default_start_dialog;
 };

@@ -22,7 +22,7 @@ class CALifeSpawnRegistry
 {
 public:
     using ARTEFACT_SPAWNS = CGameGraph::LEVEL_POINT_VECTOR;
-    using SPAWN_GRAPH = CGraphAbstractSerialize<CServerEntityWrapper*, float, ALife::_SPAWN_ID>;
+    using SPAWN_GRAPH = CGraphAbstract<CServerEntityWrapper*, float, ALife::_SPAWN_ID>;
 
 public:
     using SPAWN_IDS = xr_vector<ALife::_SPAWN_ID>;
@@ -48,8 +48,7 @@ private:
     xr_vector<u8> read_cross_table(u32 level_id);
 
 protected:
-    void save_updates(IWriter& stream);
-    void load_updates(IReader& stream);
+    void load_spawns(IReader& stream);
     void build_story_spawns();
     void build_root_spawns();
     void fill_new_spawns_single(SPAWN_GRAPH::CVertex* vertex, xr_vector<ALife::_SPAWN_ID>& spawns,

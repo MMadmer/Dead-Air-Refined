@@ -74,11 +74,7 @@ float4 main (v2p_rain I) : SV_Target
 	a  *= 1.0 - fogd;
 
 	const float2 tcProj = I.tctexgen.xy / I.tctexgen.w;
-#ifdef GBUFFER_OPTIMIZATION
 	gbuffer_data gbd = gbuffer_load_data(tcProj, I.HPos);
-#else
-	gbuffer_data gbd = gbuffer_load_data(tcProj);
-#endif
 	float spaceDepth = gbd.P.z - I.tctexgen.z - DEPTH_EPSILON;
 	if (spaceDepth < -2.0 * DEPTH_EPSILON)
 		spaceDepth = 100000.0; // the skybox writes no position

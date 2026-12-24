@@ -8,8 +8,6 @@
 
 #include "pch_script.h"
 
-#include "specific_character.h"
-
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServer_script_macroses.h"
 
@@ -29,17 +27,7 @@ void CSE_ALifeTraderAbstract::script_register(lua_State* luaState)
             .def("rank", &CSE_ALifeTraderAbstract::Rank)
             .def("set_rank", &CSE_ALifeTraderAbstract::SetRank)
             .def("reputation", &CSE_ALifeTraderAbstract::Reputation)
-            .def("character_icon", +[](CSE_ALifeTraderAbstract* ta)
-            {
-                ta->specific_character();
-                if (ta->m_icon_name.empty())
-                {
-                    CSpecificCharacter selected_char;
-                    selected_char.Load(ta->m_SpecificCharacter);
-                    ta->m_icon_name = selected_char.IconName();
-                }
-                return ta->m_icon_name.c_str();
-            })
+            .def("character_icon", +[](CSE_ALifeTraderAbstract* ta) { return ta->icon().c_str(); })
     ];
 }
 

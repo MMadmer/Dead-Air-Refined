@@ -22,7 +22,7 @@ enum class Availability : u8
 
 bool Submit(pcstr title, pcstr description, pcstr attachmentPath);
 State GetState();
-xr_string GetMessage();
+xr_string Message();
 void Reset();
 void CheckAvailability();
 Availability GetAvailability();

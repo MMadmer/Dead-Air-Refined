@@ -45,6 +45,16 @@ public:
     Fvector shell_point{};
 };
 
+// A gun that is part of a model.
+class MountedGunDef : public GunDef
+{
+public:
+    MountedGunDef() = default;
+    MountedGunDef(const CInifile& ini, const shared_str& section);
+
+    shared_str ammo; // the section of the one round it fires
+};
+
 // What a scope shows. The section is that of its item, or the weapon's when the weapon is made with it.
 class ScopeDef
 {

@@ -20,7 +20,7 @@
 //
 //   source <tag> <asset> <size>              the records after this line lie in another release's pack
 //   file <sha256> <size>                     the file the next lines make
-//   whole <offset> <packed>                  a frame of the whole file
+//   whole <offset> <packed>                  a frame of the whole file, of a window of 128 MB at most
 //   image <offset> <packed> <sha256>         a patch between two builds of a program (ImagePatch.h)
 //   bytes <offset> <packed> <sha256>         a frame made with the other file as its dictionary
 //   chunks <offset> <packed> <count>         a table of chunks, and behind it their frames
@@ -39,11 +39,12 @@
 namespace UpdatePack
 {
 using Bytes = std::span<const std::uint8_t>;
+using Sink = std::function<bool(const std::uint8_t* data, std::size_t size)>;
 
 inline constexpr char Magic[] = "GRZPACK1";
 inline constexpr std::uint32_t HeadBytes = 16;
 inline constexpr std::uint32_t MaximumIndexBytes = 16u * 1024 * 1024;
-// What is made in memory whole. A larger file is made of chunks, or fetched as it is.
+// What a patch makes in memory. A larger file is made of chunks, or fetched as it is.
 inline constexpr std::uint64_t MaximumFile = 512ull * 1024 * 1024;
 
 // The pack beside an asset.
@@ -86,6 +87,11 @@ struct Index
 bool ParseHead(Bytes head, std::uint32_t& packed, std::uint32_t& unpacked);
 bool ParseIndex(Bytes packed, std::uint32_t unpacked, std::uint64_t packSize, Index& index, std::string& error);
 
+// Fetches and reads the index of a pack. `first` bytes are asked for at once: what holds all of it as a rule. What was
+// fetched stays in the store; a pack that is damaged is removed from it.
+Net::Outcome ReadIndex(RangeStore& pack, Net::Client& client, std::uint64_t first, Index& index,
+    const std::stop_token& cancel, std::string& error);
+
 // The records that make this file.
 std::span<const Record> RecordsOf(const Index& index, const std::string& target);
 
@@ -102,6 +108,9 @@ Route Cheapest(const Index& index, const std::string& target, const std::functio
 // Makes the target of a whole or a patch record. `base` is the other file of a patch.
 bool Make(const Record& record, Bytes data, Bytes base, std::vector<std::uint8_t>& output, std::string& error);
 
+// Hands the target of a whole record to `sink` as it is unpacked, however large it is. `read` feeds the record's bytes.
+bool UnpackWhole(const Record& record, const std::function<bool(const Sink& feed)>& read, const Sink& sink);
+
 // A chunk table: the chunks of the target and where each one's frame lies.
 struct Chunks
 {
@@ -111,9 +120,34 @@ struct Chunks
 inline constexpr std::uint32_t ChunkRecordBytes = 8 + ContentChunks::KeyBytes;
 bool ParseChunks(const Record& record, Bytes table, std::uint64_t packSize, Chunks& chunks, std::string& error);
 
+// Fetches and reads a chunk table. A damaged one is given back to be fetched anew.
+Net::Outcome ReadChunks(RangeStore& pack, Net::Client& client, const Record& record, Chunks& chunks,
+    const std::stop_token& cancel, std::string& error);
+
 // The bytes of the pack that hold the chunks a segment of the target touches.
 ByteRange FramesOf(const Chunks& chunks, const ContentChunks::Segment& segment);
 
 // One frame into exactly `output`. A frame as long as its output is stored, not packed.
 bool Unpack(Bytes frame, std::span<std::uint8_t> output);
+
+// Turns the frames of a run of chunks, fed as they come, into the chunks of the target.
+class Frames
+{
+public:
+    using Take = std::function<bool(const ContentChunks::Chunk& chunk, Bytes content)>;
+
+    // `frames` is what FramesOf says: the bytes to be fed.
+    Frames(const Chunks& chunks, ByteRange frames);
+
+    // Hands every chunk that is complete to `take`. False when it refuses one or a frame is damaged.
+    bool Feed(Bytes data, const Take& take);
+    bool Damaged() const { return m_damaged; }
+
+private:
+    const Chunks& m_chunks;
+    std::size_t m_next{};
+    std::vector<std::uint8_t> m_frame; // of the next chunk, as far as it came
+    std::vector<std::uint8_t> m_output;
+    bool m_damaged{};
+};
 } // namespace UpdatePack

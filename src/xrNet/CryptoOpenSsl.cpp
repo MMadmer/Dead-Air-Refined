@@ -8,6 +8,7 @@
 #include <memory>
 
 #include <openssl/core_names.h>
+#include <openssl/crypto.h>
 #include <openssl/ec.h>
 #include <openssl/evp.h>
 #include <openssl/params.h>
@@ -121,3 +122,5 @@ bool Net::RandomBytes(std::span<std::uint8_t> bytes)
 {
     return RAND_bytes(bytes.data(), static_cast<int>(bytes.size())) == 1;
 }
+
+void Net::Wipe(std::span<std::uint8_t> secret) { OPENSSL_cleanse(secret.data(), secret.size()); }

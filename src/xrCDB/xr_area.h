@@ -40,6 +40,8 @@ private:
         collide::ray_cache* cache, IGameObject* ignore_object);
     bool _RayPick(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt, collide::rq_result& R,
         IGameObject* ignore_object);
+    void PickObject(const collide::ray_defs& ray, collide::rq_result& nearest, collide::test_callback* tb, void* user_data,
+        IGameObject* ignore_object);
     bool _RayQuery(collide::rq_results& dest, const collide::ray_defs& rq, collide::rq_callback* cb, void* user_data,
         collide::test_callback* tb, IGameObject* ignore_object);
 

@@ -1,102 +1,44 @@
-///////////////////////////////////////////////////////////////
-// AI_PhraseDialogManager.cpp
-// Класс, от которого наследуются NPC персонажи, ведущие диалог
-// с актером
-//
-///////////////////////////////////////////////////////////////
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
 #include "AI_PhraseDialogManager.h"
-#include "PhraseDialog.h"
-#include "InventoryOwner.h"
-#include "character_info.h"
-#include "GameObject.h"
-#include "relation_registry.h"
 
-CAI_PhraseDialogManager::CAI_PhraseDialogManager() = default;
-
-void CAI_PhraseDialogManager::ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog)
-{
-    AnswerPhrase(phrase_dialog);
-    CPhraseDialogManager::ReceivePhrase(phrase_dialog);
-}
 #include "GameUI.h"
-#include "Level.h"
+#include "InventoryOwner.h"
+#include "relation_registry.h"
 #include "ui/UITalkWnd.h"
 
-void CAI_PhraseDialogManager::AnswerPhrase(DIALOG_SHARED_PTR& phrase_dialog)
+void CAI_PhraseDialogManager::ReceivePhrase(DIALOG_SHARED_PTR& dialog)
 {
-    CInventoryOwner* pInvOwner = smart_cast<CInventoryOwner*>(this);
-    THROW(pInvOwner);
-    CGameObject* pOthersGO = smart_cast<CGameObject*>(phrase_dialog->OurPartner(this));
-    THROW(pOthersGO);
-    CInventoryOwner* pOthersIO = smart_cast<CInventoryOwner*>(pOthersGO);
-    THROW(pOthersIO);
+    const PHRASE_VECTOR& phrases = dialog->PhraseList();
+    if (phrases.empty())
+        return;
 
-    if (!phrase_dialog->IsFinished())
-    {
-        // Nothing left to answer with: every successor was filtered out by its precondition.
-        // The selection below indexes the candidate list unconditionally, so an empty list used
-        // to be an access violation - any dialog, from any addon, could take the game down here.
-        if (phrase_dialog->PhraseList().empty())
-        {
-            Msg("! dialog [%s]: %s has no available phrase to answer with, the dialog is finished",
-                phrase_dialog->GetDialogID().c_str(), pInvOwner->Name());
-            phrase_dialog->SetFinished();
-            return;
-        }
+    const CInventoryOwner* const we = smart_cast<const CInventoryOwner*>(this);
+    const CInventoryOwner* const partner = smart_cast<const CInventoryOwner*>(dialog->OurPartner(this));
 
-        CHARACTER_GOODWILL attitude = RELATION_REGISTRY().GetAttitude(pOthersIO, pInvOwner);
+    // The warmest phrase his attitude allows, else the rudest there is; by chance one of those that take as much.
+    const CHARACTER_GOODWILL attitude = RELATION_REGISTRY::GetAttitude(partner, we);
+    const auto allowed = std::ranges::find_if(phrases, [attitude](const CPhrase* phrase) { return attitude >= phrase->goodwill; });
+    const int goodwill = (allowed == phrases.end() ? phrases.back() : *allowed)->goodwill;
+    PHRASE_VECTOR alike;
+    std::ranges::copy_if(
+        phrases, std::back_inserter(alike), [goodwill](const CPhrase* phrase) { return phrase->goodwill == goodwill; });
+    const CPhrase* const answer = alike[::Random.randI(0, int(alike.size()))];
 
-        xr_vector<int> phrases;
-        //если не найдем более подходяещей выводим фразу
-        //последнюю из списка (самую грубую)
-        int phrase_num = phrase_dialog->PhraseList().size() - 1;
-        CHARACTER_GOODWILL phrase_goodwill = phrase_dialog->PhraseList()[phrase_num]->GoodwillLevel();
-        // Both loops used to index [phrase_num] instead of [i], so the goodwill under test never
-        // changed: the first loop always compared the LAST phrase and the second compared the
-        // chosen phrase with itself. Every stock dialog gives all its phrases the same goodwill
-        // (-10000), which hides it - but a dialog with distinct goodwill levels left `phrases`
-        // empty and the pick below read past the end of it.
-        for (u32 i = 0; i < phrase_dialog->PhraseList().size(); ++i)
-        {
-            const CHARACTER_GOODWILL goodwill = phrase_dialog->PhraseList()[i]->GoodwillLevel();
-            if (attitude >= goodwill)
-            {
-                phrase_num = i;
-                phrase_goodwill = goodwill;
-                break;
-            }
-        }
-
-        for (u32 i = 0; i < phrase_dialog->PhraseList().size(); i++)
-        {
-            if (phrase_goodwill == phrase_dialog->PhraseList()[i]->GoodwillLevel())
-                phrases.push_back(i);
-        }
-
-        phrase_num = phrases[Random.randI(0, phrases.size())];
-
-        shared_str phrase_id = phrase_dialog->PhraseList()[phrase_num]->GetID();
-
-        CGameUI* gameUi = CurrentGameUI();
-        gameUi->TalkMenu->AddAnswer(phrase_dialog->GetPhraseText(phrase_id), pInvOwner->Name());
-
-        CPhraseDialogManager::SayPhrase(phrase_dialog, phrase_id);
-    }
+    CurrentGameUI()->TalkMenu->AddAnswer(dialog->GetPhraseText(answer->id), we->Name());
+    SayPhrase(dialog, answer->id);
 }
 
-void CAI_PhraseDialogManager::SetStartDialog(shared_str phrase_dialog) { m_sStartDialog = phrase_dialog; }
-void CAI_PhraseDialogManager::SetDefaultStartDialog(shared_str phrase_dialog) { m_sDefaultStartDialog = phrase_dialog; }
-void CAI_PhraseDialogManager::RestoreDefaultStartDialog() { m_sStartDialog = m_sDefaultStartDialog; }
 void CAI_PhraseDialogManager::UpdateAvailableDialogs(CPhraseDialogManager* partner)
 {
     m_AvailableDialogs.clear();
     m_CheckedDialogs.clear();
 
-    if (m_sStartDialog.c_str())
-        inherited::AddAvailableDialog(m_sStartDialog.c_str(), partner);
-    inherited::AddAvailableDialog("hello_dialog", partner);
+    if (m_start_dialog.size())
+        AddAvailableDialog(m_start_dialog, partner);
+    AddAvailableDialog("hello_dialog", partner);
 
-    inherited::UpdateAvailableDialogs(partner);
+    CPhraseDialogManager::UpdateAvailableDialogs(partner);
 }

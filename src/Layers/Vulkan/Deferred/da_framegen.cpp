@@ -200,12 +200,6 @@ void da_framegen_switch()
         }
         else if (token == fg.failed_token)
             wanted = nullptr;
-        else if (RImplementation.o.msaa)
-        {
-            // The scene depth is multisampled: nothing can read it.
-            Msg("! [framegen] %s does not run with MSAA", da_fg_token_name(token));
-            wanted = nullptr;
-        }
     }
     fg.token = token;
     fg.generated = generated;

@@ -227,6 +227,35 @@ TEST(spatial, answers_come_in_the_order_of_registration)
     }
 }
 
+// The things of a ray in the order it comes to them are the things it finds.
+TEST(spatial, a_ray_comes_to_the_nearest_first)
+{
+    Scene scene(3000);
+    xr_vector<SpatialIndex::Met> met;
+    size_t total = 0;
+    for (u32 i = 0; i < 2000; ++i)
+    {
+        const Query q = scene.query();
+        scene.space.q_ray(met, q.mask, q.center, q.dir, q.range);
+        CHECK(std::is_sorted(met.begin(), met.end(), [](const auto& a, const auto& b) { return a.at < b.at; }));
+        Found things;
+        for (const SpatialIndex::Met& one : met)
+        {
+            const Fsphere& sphere = one.thing->GetSpatialData().sphere;
+            const bool within = q.center.distance_to(sphere.P) <= sphere.R + 0.05f;
+            const float reached = Fvector().mad(q.center, q.dir, one.at).distance_to(sphere.P);
+            CHECK(one.at == 0.f ? within : std::fabs(reached - sphere.R) < 0.05f + 1e-3f * q.range, "%g at %g", reached, one.at);
+            things.push_back(one.thing);
+        }
+        Found found = scene.ray(q);
+        std::ranges::sort(found);
+        std::ranges::sort(things);
+        CHECK(found == things, "%zu, not %zu", things.size(), found.size());
+        total += found.size();
+    }
+    CHECK(total > 1000, "%zu found", total);
+}
+
 TEST(spatial, a_place_that_is_none_changes_nothing)
 {
     SpatialIndex space{"test"};

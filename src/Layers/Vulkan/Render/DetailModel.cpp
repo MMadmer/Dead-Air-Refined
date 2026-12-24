@@ -2,7 +2,7 @@
 #pragma hdrstop
 #include "DetailModel.h"
 
-#include "xrstripify.h"
+#include "xrStripify.h"
 
 namespace xray::render
 {
@@ -124,23 +124,24 @@ void CDetail::Load(IReader* S)
     m_fMaxScale = S->r_float();
     number_vertices = S->r_u32();
     number_indices = S->r_u32();
-    R_ASSERT(0 == (number_indices % 3));
+    number_vertices = S->whole(number_vertices, sizeof(fvfVertexIn));
 
     // Vertices
     u32 size_vertices = number_vertices * sizeof(fvfVertexIn);
     vertices = xr_alloc<CDetail::fvfVertexIn>(number_vertices);
     S->r(vertices, size_vertices);
+    R_ASSERT2(number_vertices, "A detail object without vertices");
 
     // Indices
+    number_indices = S->whole(number_indices, sizeof(u16));
+    R_ASSERT(0 == (number_indices % 3));
     u32 size_indices = number_indices * sizeof(u16);
     indices = xr_alloc<u16>(number_indices);
     S->r(indices, size_indices);
 
-// Validate indices
-#ifdef DEBUG
-    for (u32 idx = 0; idx < number_indices; idx++)
-        R_ASSERT(indices[idx] < (u16)number_vertices);
-#endif
+    for (u16& index : std::span(indices, number_indices))
+        if (index >= number_vertices)
+            index = 0;
 
     // Calc BB & SphereRadius
     bv_bb.invalidate();

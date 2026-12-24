@@ -78,7 +78,7 @@ The fields of a key, all but `families`, `type` and `group` optional:
 | `unit` | `RU` `kg` `m` `m/s` `s` `ms` `deg` `rpm` `%` `x` (a factor) |
 | `required` | the game stops without the key, after inheritance: `true` for every class that reads it, or the comma list of the classes that stop without it |
 | `default` | the code's default when the key is left out and the code states a literal one |
-| `values` | the words a `token` takes |
+| `values` | the words a `token` or the members of a `list` take |
 | `common` | the key belongs on the surface of a form, the rest under More |
 | `presence` | the game asks only whether the line is there; its value is not read |
 | `section` | a `global` key's section |

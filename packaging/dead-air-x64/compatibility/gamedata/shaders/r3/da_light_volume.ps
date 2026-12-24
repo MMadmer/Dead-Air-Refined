@@ -9,10 +9,6 @@
 // the depth test takes one side of the volume, the reach test here the other, the stencil masks are gone. A spot's cone
 // and a point lamp's cube face are tested here too, which the tessellated meshes only approximate.
 
-#if defined(USE_MSAA) && !defined(MSAA_OPTIMIZATION)
-#define MSAA_OPTIMIZATION
-#endif
-
 #include "common.h"
 #include "lmodel.h"
 #include "shadow.h"
@@ -31,13 +27,8 @@ float da_lv_rt_shadow(uint slot, float2 pos)
 	return float(((slot < 16u ? w.x : w.y) >> ((slot & 15u) * 2u)) & 3u) * da_lv_axes[0].w;
 }
 
-#ifdef USE_MSAA
-[earlydepthstencil]
-float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1, uint iSample : SV_SampleIndex) : SV_Target
-#else
 [earlydepthstencil]
 float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) : SV_Target
-#endif
 {
 	const uint a = light * DA_LV_STRIDE;
 	const uint4 info = DA_LOAD4(da_lv_lights, a + 48u);
@@ -45,12 +36,8 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 	const float4 lclr = asfloat(DA_LOAD4(da_lv_lights, a + 16u));
 
 	const float2 tc = pos2d.xy * pos_decompression_params2.zw;
-#if defined(GBUFFER_OPTIMIZATION) && !defined(USE_MSAA)
 	// The albedo is read after the reach test: a volume's pixels over a farther surface are out of its reach.
 	gbuffer_data gbd = gbuffer_load_geometry(tc, pos2d.xy);
-#else
-	gbuffer_data gbd = gbuffer_load_data(GLD_P(tc, pos2d, ISAMPLE));
-#endif
 
 	da_spec_aa(gbd.N);	// the lobe widened by the normal's spread over the pixel (lmodel.h)
 
@@ -58,24 +45,20 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 	// virtual offset below moved the test 1.5 cm off it, a strip along every face's edge that no mesh covered.
 	float3 face_P = gbd.P;
 
-#ifdef GBUFFER_OPTIMIZATION
 	// The virtual offset, off the surface on the lamp's side for a leaf or a blade lit from behind: on the other side its
 	// own shadow would take the light it lets through.
 	gbd.P += gbd.N * (da_is_foliage(gbd.mtl) && dot(gbd.N, lpos.xyz - gbd.P) < 0.0f ? -0.015f : 0.015f);
-#endif
 
 	float4 _P = float4(gbd.P, gbd.mtl);
 	float4 _N = float4(gbd.N, gbd.hemi);
 
 	bool hud = false;
-#ifndef USE_MSAA
 	hud = da_hud_pixel(pos2d.xy, gbd.P.z);
 	[branch] if (hud)
 	{
 		_P.xyz = da_hud_position(pos2d.xy, gbd.P.z) + gbd.N * 0.004f;
 		face_P = _P.xyz;
 	}
-#endif
 
 	float m = xmaterial;
 #ifndef USE_R2_STATIC_SUN
@@ -112,9 +95,7 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 		inside = inside && da_lv_face(face_P - lpos.xyz) == (info.x >> 4);
 	[branch] if (!inside)
 		return 0.0f;
-#if defined(GBUFFER_OPTIMIZATION) && !defined(USE_MSAA)
 	gbuffer_load_surface(gbd, tc);
-#endif
 	DA_PBR_PIXEL( gbd );	// the pixel's material for the light model (da_pbr.h)
 
 	float rsqr;

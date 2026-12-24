@@ -21,22 +21,15 @@ private:
     struct CUpdatePredicate
     {
         u32 m_count;
-        u32 m_always; // so many are updated whatever they take, the rest while there is time
         float m_time_limit;
+        CALifeCosts& m_costs;
         mutable u32 m_current{};
         CTimer m_timer;
 
-        CUpdatePredicate(u32 count, u32 always, float time_limit)
-            : m_count(count), m_always(always), m_time_limit(time_limit)
+        CUpdatePredicate(u32 count, float time_limit, CALifeCosts& costs)
+            : m_count(count), m_time_limit(time_limit), m_costs(costs)
         {
             m_timer.Start();
-        }
-
-        // On a fixed frame clock the wall clock decides nothing.
-        bool time_over() const
-        {
-            return m_current >= m_always && !CTimerBase::FrameClockActive() &&
-                m_timer.GetElapsed_sec() >= m_time_limit;
         }
 
         IC bool operator()(_iterator& i, u64 cycle_count, bool) const
@@ -44,8 +37,12 @@ private:
             if ((*i).second->m_schedule_counter == cycle_count)
                 return (false);
 
-            if (m_current >= m_count || time_over())
+            // The first object is updated whatever it takes.
+            if (m_current >= m_count ||
+                (m_current && !m_costs.fits((*i).second->base()->m_tClassID, m_timer.GetElapsed_sec(), m_time_limit)))
+            {
                 return (false);
+            }
 
             ++m_current;
             (*i).second->m_schedule_counter = cycle_count;
@@ -61,7 +58,10 @@ private:
                 const auto* object = smart_cast<const CSE_ALifeDynamicObject*>((*i).second);
                 AiTrace::put(AiTrace::Event::ALifeUpdate, (*i).first, object->m_tGraphID, object->m_tNodeID);
             }
+            const CLASS_ID class_id = (*i).second->base()->m_tClassID;
+            const float started = m_timer.GetElapsed_sec();
             (*i).second->update();
+            m_costs.took(class_id, m_timer.GetElapsed_sec() - started);
         }
     };
 
@@ -71,6 +71,7 @@ protected:
 protected:
     u32 m_objects_per_update; // in a sixtieth of a second
     CALifePace m_pace;
+    CALifeCosts m_costs;
 
 public:
     IC CALifeScheduleRegistry();

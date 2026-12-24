@@ -29,7 +29,7 @@ void CGroundMover::take_collision_hit()
 
         SHit HDS = SHit(m_control.gcontact_HealthLost, dir, di->DamageInitiator(), m_control.ContactBone(), di->HitPos(),
             0.f, di->HitType(), 0.0f, false);
-        m_object.Hit(&HDS);
+        m_object.TakeHit(HDS);
     }
 }
 

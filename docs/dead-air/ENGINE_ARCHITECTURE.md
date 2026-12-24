@@ -33,12 +33,14 @@ document first. What a subsystem is inside is its own document (`ENGINE_SURFACE.
 ## 2. Layers
 
 Each layer includes only what stands above it in this list. `tools/check/layers.py` holds the rule over the `#include`
-lines, with a list of old violations that may only shrink.
+lines, module by module in the order it names (`ORDER`), and with it the names and headers that have one place (section 8).
+What broke a rule when the check was made is written in `tools/check/layers_debt.txt`, which only shrinks: a new violation
+fails, and so does a row whose debt is paid, until `--settle` takes it out. `--graph` shows who includes whom.
 
 | Layer | Modules | Holds |
 |---|---|---|
-| base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log) | jobs, arenas, handles, clocks, random streams |
-| platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone) | the virtual file system, asynchronous reads, atomic writes, the network |
+| base | `xrCommon`, `Common`, `xrCore` (types, maths, containers, strings, memory, threading, log), `src/Include` (the faces the renderer shows to those below it) | jobs, arenas, handles, clocks, random streams |
+| platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
 | services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
 | scene | `xrCDB` (static collision, the spatial index, sectors), `src/Common/world` (the contracts of section 5) | where things are |
 | simulation | `xrPhysics`, `xrAnimation` (in `xrCore/Animation` until it is moved), `xrNav` / `xrAICore`, `xrParticles` | how things move |
@@ -221,6 +223,30 @@ than memory, and the entity's `UPDATE_Read` reads it there and has to read all o
 second (`CLevel::StatesOfFrameToServer`), so a frame has a small and even share of the objects. A save and the way to
 another level take the states of all of them first (`StatesToServer`), because they have to be of one moment.
 
+### Parts of an object
+
+What an object can do beside what its class is, is a part: an `ObjectPart` (`src/xrGame/parts/object_parts.h`), a small
+class that knows the object as a `CGameObject`, has keys of its own in the object's section and is asked for by its type,
+`object.part<Parts::Leaping>()`. A new ability is a part and never a class between two others; two abilities of one thing
+are two parts.
+
+- **Where parts come from.** The class gives them (`WithParts<CArtefact, Parts::Rolling>`), or the section names them
+  (`object_parts`, the table is `parts/part_kinds.cpp`), any object of the level alike. An object has one part of a kind,
+  in the order they were given, and has them before it is loaded.
+- **The moments** a part may have a word at: `load`, `spawned` and `leaving`, `frame`, `think` (the object's turn in the
+  scheduler), `hit` (on its way to the object, which gets what the parts leave of it), `event`, `body_made`,
+  `can_be_taken`. What a part does not override is known when it is compiled (`ObjectPartKind::moments`), and an object
+  none of whose parts has a word at a moment spends one test on it; an object without parts has a null pointer.
+- **A part owns what it makes** and lets go of it in `leaving`; others it remembers by `ObjectRef`. What it calls into a
+  body's contacts creates and destroys nothing. What of it a save has to keep goes into the extension save as a component
+  (`save_components.h`).
+- **A kind is a name, not a class.** The class ids and the scripts know most things by names that differ in nothing or in
+  their parts: `using CMercuryBall = ObjectKind<WithParts<CArtefact, Parts::Rolling>, "CMercuryBall">;`
+  is a type of its own, as a class of Lua has to be, registered by `register_kinds` with its bases. The kinds are lines of
+  `artefact_kinds.h`, `weapon_kinds.h` and `item_kinds.h`; a file for one that does nothing of its own is not written.
+- **What can be carried is one class**, `ItemObject<Item>` (`inventory_item_object.h`): it tells the item and its body what
+  happens to them, in one order for everything. What is taken in uses is `ItemObject<CEatableItem>`.
+
 ## 4. Jobs
 
 `TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on
@@ -317,16 +343,25 @@ what scripts are told stay the flyer's own; nothing of a route is saved.
 to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a
 turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
 
-**A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
-creature) that says where the muzzle is, how it moves and who answers for the shot. The core is `combat::WeaponCore`: the
-shots due in a frame leave each along the line of its own moment. The mount is `combat::IWeaponMount`: `CHandsMount` of who
+**A weapon** is a core on a mount (hands, a turret, a vehicle, a creature) that says where the muzzle is, how it moves and
+who answers for the shot. The core is `combat::WeaponCore`: the trigger, the clock of fire, the spread and the line of fire;
+the shots due in a frame leave each along the line of its own moment. What the weapon is fed with and what is being done to
+it are not the core's: the magazine is `CWeapon`'s and the timeline of states `CHudItem`'s, and a gun that is part of a model
+has one round that never ends and no states. The mount is `combat::IWeaponMount`: `CHandsMount` of who
 carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a bone of a model, `CTurretMount` of a bone on two hinges. A gun
 that is part of a model is a `CMountedGun` on either of the last two: a creature's needs the bone alone, the stationary gun,
 the car's and the helicopter's have a turret with one solver (`combat::Turret`), which works in the space of what the gun
 stands on. A platform may lean, and the speed of its muzzle goes with the bullet.
 
+What an item in the hands is doing is a state with a timeline (`combat::StateTimeline`). It lasts as long as its motion, and
+what the state is for - the rounds are in, the blade strikes, the grenade leaves the hand - is an act at a moment of it
+(`CHudItem::OnStateAct`), never the end of the motion as such: `OnAnimationEnd` only says what state comes next. The moments
+and the windows in which the player may end the state early are data (`hud_marks_def.h`). A press the item cannot act on yet
+waits in `combat::InputBuffer`; whether it can is `CHudItem::Listens`.
+
 What a weapon is comes from definitions, each section read once (`weapon_def.h`, `ammo_def.h`, a table per kind in
-`section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
+`section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. Settings that
+changed since (`CInifile::revision`: a script wrote to them) are read by the next who asks, in place. An object keeps two
 values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
 `combat/WeaponStats.cpp`. Every other value of a section that an update asks for has a definition in the same way: the bones
@@ -354,6 +389,14 @@ frame that is drawn a job of the phase Pose -, and becomes a contact, a point an
 alone. So a creature nobody poses asks for no ground, and a foot meets the ground of this very frame. Its rays leave
 every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
 creature brings bones and contacts, not a solver.
+
+**A ray among the things of a level** (`CObjectSpace`, `src/xrCDB/xr_area.h`) finds the bounds it passes in the spatial index
+and asks the form of each. When it wants the nearest hit it goes to them in the order it comes to them, no farther than
+what it has met already: a thing behind that is told by its bounds, and nobody poses it. The shapes of a skeleton's bones
+are a `SkeletonCollider` (`src/xrEngine/SkeletonCollider.h`): they lie in the world, so the ray is the same for all of them; it
+is tested against the box around the body, then against the balls around the shapes, four at a time, then against the
+shapes it may touch. Those last tests alone decide the bone and the distance. The poses that are only read have one set
+of shapes: the first who asks makes it and publishes it, and everybody else reads it without a lock.
 
 **The solver of the physics is `xrPhysics`' own.** The build gives its headers to no other module, so none of its types,
 macros or functions can be named outside. The rest of the engine knows shells, elements and joints (`PhysicsShell.h`), the
@@ -459,6 +502,12 @@ tolerance it is held to. The last line of a record, `trace`, is a hash of every 
 long as the solver and its input do, so a change that only moves code keeps it. A change of the solver records the scenes
 again and answers for every number that left its tolerance.
 
+A file may come from anywhere: an old mod, a module, a download that was cut. Its reader takes every count for what the
+file claims, not for what it holds: `IReader::fits(count, record)` and `IReader::whole` (`src/xrCore/FS.h`) say how many
+records are there. A reader clamps, leaves out what cannot be and says so in the log; it does not begin to refuse what was
+read before. A new reader comes with a target of the fuzzer (`src/tests/fuzz/fuzz.h`), and an input that broke one stays in
+`src/tests/corpus`, which every build of the tests reads (`TEST_MATRIX.md`, "Files from anywhere").
+
 Where the time of a frame goes is read, not guessed: a scope names itself by a zone (`src/xrCore/Prof.h`), and the
 editor's Profiler window and `dar_trace` (`src/xrEngine/Profile`) show the zones of every thread and the passes of the card
 for a single frame. A new system, task or long function has its zone from the start (`DIAGNOSTIC_REPORTS.md`, "What a frame
@@ -467,14 +516,15 @@ is made of").
 ## 8. Portability
 
 What the operating system does is asked of `src/xrCore/Platform` (threads and their priorities, the processor's
-topology, signals and waits on addresses, pages of memory, files and mapped files, atomic renames, processes, faults and
-the stacks of threads, the local time, libraries loaded by name) and of SDL (windows, input, display modes, the
+topology, signals and waits on addresses, pages of memory, files and mapped files, atomic renames, processes, the programs
+it starts and the names it shares with them, what tells one computer from another, faults and the stacks of threads, the
+local time, libraries loaded by name) and of SDL (windows, input, display modes, the
 clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
 all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
 `.cpp` of that layer, of the renderer's swapchain, or of a service that has no other form (Media Foundation, the
-installer).
+installer, and `xrServices/KeyStore.cpp`: the secrets Windows keeps for the user and the key it signs a review with).
 `Common.hpp` and `xrCore.h` bring none: a module that still speaks to Windows itself (the engine, the renderer, the
-services, the program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.
+program) includes `xrCore/Platform/Windows/Headers.h` in its own precompiled header.
 
 The preset `linux-x64` builds with Clang what is portable today - `xrCore`, `xrNet`, `xrMaterialSystem`, `xrCDB`,
 `xrVoxel` and the manifests of `xrContentSync` - and the suites of `GrizzlyTests` that need no more than those. They pass there against

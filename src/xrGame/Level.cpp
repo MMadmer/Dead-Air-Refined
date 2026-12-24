@@ -29,7 +29,6 @@
 #include "Level_Bullet_Manager.h"
 #include "xrScriptEngine/script_process.hpp"
 #include "xrScriptEngine/script_engine.hpp"
-#include "InfoPortion.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "date_time.h"
 #include "space_restriction_manager.h"
@@ -44,7 +43,8 @@
 #include "xrEngine/camera/CameraRig.h"
 #include "level_sounds.h"
 #include "Car.h"
-#include "trade_parameters.h"
+#include "trade_terms.h"
+#include "relation_registry.h"
 #include "MainMenu.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "Actor.h"
@@ -148,7 +148,8 @@ CLevel::~CLevel()
     // because they should be new for each saved/loaded game
     // and I didn't find better place to put this code in
     // XXX nitrocaster: find better place for this clean()
-    CTradeParameters::clean();
+    forget_everybodys_trade();
+    RELATION_REGISTRY::ForgetLevel();
     if (g_tutorial && g_tutorial->m_pStoredInputReceiver == this)
         g_tutorial->m_pStoredInputReceiver = nullptr;
     if (g_tutorial2 && g_tutorial2->m_pStoredInputReceiver == this)

@@ -275,6 +275,14 @@ xr_vector<AnonymousStackFrame> BuildAnonymousStackTrace(const Platform::ThreadSt
     return result;
 }
 
+size_t StackTraceHash()
+{
+    void* frames[62];
+    ULONG hash = 0;
+    RtlCaptureStackBackTrace(1, ULONG(std::size(frames)), frames, &hash);
+    return hash;
+}
+
 xr_vector<xr_string> BuildStackTrace(u16 maxFramesCount)
 {
     CONTEXT currentThreadCtx = {};

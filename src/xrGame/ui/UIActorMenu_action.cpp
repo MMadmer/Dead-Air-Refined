@@ -558,7 +558,7 @@ void CUIActorMenu::OnPressUserKey(bool take)
     case mmInventory: break;
     case mmTrade:
     {
-        if (m_pPartnerInvOwner->SpecificCharacter().barter_mode())
+        if (m_pPartnerInvOwner->Character().barter)
         {
             OnBtnPerformTrade(this, nullptr);
             break;

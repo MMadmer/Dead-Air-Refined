@@ -26,7 +26,7 @@ void CPdaAnimatorItem::attach_ui()
     da_pda3d::show_window();
     // The screen turns on at screen_on_mark of the show motion (the thumb hits the power
     // button); the timings of the just-started anm_show are in the base members.
-    da_pda3d::on_shown(m_dwMotionStartTm, m_dwMotionEndTm);
+    da_pda3d::on_shown(m_timeline.from(), m_timeline.till());
     m_ui_attached = true;
 }
 

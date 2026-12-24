@@ -1021,6 +1021,29 @@ return {
   cycle again. A cycle that takes over from another one starts at the frame whose pose and motion
   are nearest the hands as they are, for every section, nothing to add (`hud_cycle_match 0` turns
   it off, `2` logs each choice).
+- **The moments of a motion**: when, within a motion of an item in the hands, the thing it is for
+  happens, and from when on the player may cut the rest of it short. `marks_<motion>` of the HUD
+  section speaks of the motion `anm_<motion>`; the numbers are parts of its length, 0 to 1:
+
+  ```ini
+  [ak74_hud]
+  marks_reload        = act 0.62, sprint 0.65, fire 0.8
+  marks_add_cartridge = act 0.5, fire 0.55
+  ```
+
+  - `act` - the rounds are in the magazine, a shell is in, the blade strikes, the grenade leaves the
+    hand. A reload interrupted after it keeps the rounds. Named more than once, a blade strikes and a
+    shell goes in as many times; a magazine is filled and a grenade is thrown by the first.
+  - `fire`, `aim`, `reload`, `sprint` - from here on that action of the player ends the motion at once
+    and goes ahead. An act that has not come yet comes first.
+  - `length <seconds>` - how long the state lasts when the hands have no such motion; left out, 0.1 s.
+
+  A motion that names no act has it at its end, and one that names no window runs to its end, so a
+  section without these keys plays as it always did; the length of a motion never changes. The same
+  words may name marks of the motion itself in its `.omf`, for a motion the section says nothing of.
+  In the swing of a knife and the throw of a grenade a mark by any other name is an act too.
+- **A key pressed a moment early**: fire, aim or reload pressed within 150 ms before the item is free
+  is acted on as soon as it is. Nothing to add.
 - **Left-handed**: the Game tab's Left-handed option (`hud_left_handed`) mirrors the whole hud: the
   hands, the weapon in the left hand, the detector and other items in the right, shells, throws,
   lean and the actor's shadow with them. The 3D PDA's screen and every hud UI canvas (an item's
@@ -1062,6 +1085,39 @@ return {
 
 A game that does this states `item-assets` in its version resources' `EngineAbilities`; an older
 one never looks for the files.
+
+### Parts of an object
+
+What a thing does by itself on the ground is no privilege of the four artefacts that used to do it.
+A section of any object names what it does, beside what its class does:
+
+```ini
+[my_restless_stone]:af_base
+object_parts = levitation, discharge
+jump_height = 0.6
+impulse_threshold = 5
+particle = anomaly\discharge
+```
+
+| Part | What it does | Its keys |
+|---|---|---|
+| `rolling` | Rolls about: every so often, four times out of ten, a push along the ground. | `time_to_update` (ms, 1000), `impulse_min` (45), `impulse_max` (90) |
+| `levitation` | Is pushed up while something is closer under it than `jump_height`. | `jump_height` (metres, 0: does nothing) |
+| `discharge` | A hit with an impulse over the threshold does not push it: it answers with an effect. Glows where it appeared until somebody takes it. | `impulse_threshold` (10), `particle`, `spawn_particle` (`anomaly\galantine`) |
+| `leaping` | Such a hit, with somebody alive around, charges it: it leaps at one after another until the energy is spent, and nobody picks it up meanwhile. | `impulse_threshold` (10), `radius` (metres, 10), `strike_impulse` (15: the push of a leap and what it costs), `energy_max` (1500), `energy_decrease_speed` (a second, 1.1), `particle` |
+| `fragile` | Breaks to pieces of a hit of more than 0.1 and is gone. | `break_particles`, `break_sound` |
+
+- The keys stand in the object's own section, under the names they have always had there, and each may be
+  left out. Two parts that read one key read the same line.
+- The artefact classes have theirs without the key: `AF_MBALL` rolls, `AF_GRAVI` and `ARTEFACT` levitate,
+  `AF_BGRAV` and `AF_NEEDL` levitate and discharge, `AF_BAST` leaps. A name such a class has already is
+  not taken twice.
+- The body is what they push: a part does nothing for an object that is carried, or that has none.
+- A name that is no part is said in the log and left out: `! [<section>] object_parts: there is no part
+  '<name>', the object is made without it`.
+
+A game that does this states `object-parts` in its version resources' `EngineAbilities`; an older one
+passes the key by.
 
 ### A module's traders, loot and recipes
 
@@ -1803,8 +1859,9 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
   Direct3D's packing and an explicit `register()` keeps its slot. The warnings FXC never printed
   (implicit conversions, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
 - Extra macros: `GRIZZLY_DXC=1`, `GRIZZLY_VULKAN=1`, `GRIZZLY_SPIRV=1`, `GRIZZLY_SM=66`,
-  `GRIZZLY_WAVE_LANES=<n>` only where the GPU has wave operations, `GRIZZLY_MIN16=1` only where it
-  honours 16-bit minimum precision. Put Shader Model 6 code behind them.
+  `GRIZZLY_WAVE_LANES=<n>` only where the GPU has wave operations. Put Shader Model 6 code behind
+  them. `min16float` needs no macro: it is `RelaxedPrecision`, which every GPU takes; a branch of a
+  shader kept for `GRIZZLY_MIN16` is not taken, its full-precision one is.
 - DXC refuses what FXC let through:
   - a second `SV_Position` input (a `float4 pos2d : SV_Position` parameter next to an input struct
     that already has one): read the struct's;
@@ -1875,6 +1932,20 @@ tracing quality) is shown on every GPU and active where hardware ray tracing is;
 touches it. Variable rate shading rides the quality presets (High and Extreme). A script reads what the session can run from
 `get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `sm`, `dlss`, `fsr`,
 `xess`, ...; the keys are listed in `VULKAN_RENDERER.md` section 6).
+
+### The sky
+
+A weather's keys name their pictures as they always did, and a picture is drawn as it was painted at the hour it is of. Over
+that hour's sun the engine turns it to where the sun stands and tints it for the sun's height (WEATHER.md, "The sky"). A
+picture without a sun in it, and a weather effect's, stay as they are; with `dynamic_sun_dir = false` in the `[environment]`
+section, where the sun stands as the keys say, every picture does.
+
+- `$user$sky0`, `$user$sky1`, `$user$env_s0` and `$user$env_s1` are the sky of the moment: both names of a pair are one cube,
+  already mixed, and a shader that mixes the two by the weather's weight gets the same. They have mips: `SampleLevel` with a
+  higher level reads a blurred sky.
+- A dome of a mod's own (`sky2.ps`) that samples `s_sky0` and `s_sky1` gets the pictures as they were painted. To show the sky
+  the reflections and the haze have, include `da_sky_relight.h`: `da_sky_picture(i, dir, light)` gives the look into picture
+  `i` for a direction of the world and what its colour is multiplied by.
 
 ## How far things are drawn
 
@@ -2044,7 +2115,7 @@ a moving occluder leaves no trail, dropped where the stored depth is not the dep
 (3 %), blended in at 0.12; a cut or a missed frame starts it over. The filter writes
 `$user$gtao_cur`, the temporal pass `$user$ssao_temp` (what `combine_1` samples) and the history pair. The slices follow the preset - 1 on Low (the cheap
 tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now runs from Low up
-(Minimum keeps AO off, Default left the stock SSAO): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
+(Minimum keeps AO off): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
 `r__gtao_slices`, `r__gtao_temporal` (1), `r__gtao_blend` (0.12), re-applied by the preset sync.
 
 ## Sound: the room from the geometry, muffling through walls
@@ -2499,34 +2570,39 @@ volume, so the shadow the deck casts on the ground (and the break in the sun sha
 shadow of the cloud that shows, and the lens flare and the sun sprite fade by the column
 between the camera and the sun (read back from the map one frame late).
 
-Lightning lights the deck locally: the discharge is a bent channel inside the slab - a line
-a few kilometres long from where the line of sight through the bolt enters the deck (just
-inside the base for a visible bolt, so the glow sits on the channel's top; in the body of
-the slab for sheet lightning), its heading, length and bend rolled per discharge - lit like
-a capsule, falling off over a few hundred metres from the line and scattered by the cloud
-around it. The flash's share of the fog and sun colours is taken back out of the deck's own
-light, and the deck keeps the sun's real direction while the engine lends sun_dir to the
-bolt - so the clouds along the channel go white and the far deck stays as it was, instead of
-every cloud brightening with the fog. The sky dome behind the deck gets the same treatment:
-the compatibility archive carries `sky2.vs`/`sky2.ps`, which take the flash's uniform share
-of the sky colour (thunderbolt.ltx `sky_color`) back out and light the dome in a glow
-around the bolt, sixteen degrees wide, with a sixth of the stock share left everywhere else.
-The bolt's own direction is read before the effect inverts it to stand in for the sun -
-reading the inverted one had put the glow twelve kilometres away on the far side of the sky,
-a broad far brightening instead of a burst around the channel. The effect applies nothing
-on the frame it goes idle: the stock code still added the last flash colour after switching
-state, so for one frame the sun colour carried a full-strength flash that the deck had no
-record of - the whole deck lit by a noon sun, smeared over the next ten frames by the
-temporal blend. The sun shafts (`sunshaftsgeneration.ps` in the compatibility archive) take
-the sun's own direction, not the bolt's, so a discharge no longer sweeps the frame with rays
-from its screen position. The glow's falloff is a Lorentzian core with an exponential skirt
-(1.5 km), so a flash lights a few kilometres of deck around the channel and nothing beyond.
-Strikes cluster around a storm-cell heading that wanders from bolt to bolt (the stock effect
-kept every bolt in one narrow sector opposite the sun); two in five discharges stay inside
-the cloud with no channel drawn - sheet lightning, anywhere in the sky, living 0.6-1.8 s
-with two to five pulses of flicker, the flash of the scene following the same envelope. The
-deck's sun light also follows the weather's authored sun strength now: under a thunder
-cycle's near-black sun the clouds are lit by the sky alone.
+A storm that goes over the level - its phases, a front that closes the deck from one side, its wind, rain and lightning
+- is a timeline in the file of a weather effect (WEATHER.md, "Timelines"). A shader that reads the coverage takes
+`da_cloud_cover(xz)` of `da_clouds.h`, which has the front in it.
+
+Lightning is a discharge of its own beside the weather. As one begins it is rolled whole from the dice of its
+storm, which the weather's clock seeds, so the same storm comes again: where it is, the strokes of its light, its
+channel and its thunder (`src/xrEngine/env/Lightning.h`). The configs keep their meaning: `thunderbolt_period`,
+`thunderbolt_duration` and the collection of a weather's key, and in `thunderbolts.ltx` a bolt's colour animation,
+sound and gradients. Strikes stand about the heading of a storm cell that wanders from bolt to bolt; two in five
+discharges stay in the cloud, anywhere in the sky, and live 0.6-1.8 s with two to five pulses of flicker.
+
+- **The channel** is drawn from the record: a jagged trunk from the cloud to the ground with up to five branches,
+  which comes down until the first stroke and then lights whole. The bolt's gradients glow at its top and its
+  middle. `lightning_model` is not read.
+- **The light of a channel** jumps at two to four strokes that stand where the colour animation is bright and dies
+  away after each; over the whole life it is the animation's own.
+- **On the world** a discharge is a light beside the sun: a channel lights from its own side, with the shadows of
+  what stands within 80 m of the camera, and the clouds it lights add a share from their half of the sky. The sun
+  keeps its direction, its shadows and its shafts. The strength is `sun_color` of `[environment]` in
+  `environment.ltx`, the air's share its `fog_color`, the sky's its `sky_color`.
+- **In the sky** it is local: the deck shines along a bent line a few kilometres long, falling off over some
+  1.5 km of cloud, the dome in a glow sixteen degrees wide about the discharge and by a sixth of its share
+  elsewhere. Whatever shows the sky shows the glow with it: the haze, the water, glossy surfaces and glass.
+- **The thunder** follows at 343 m/s, the crack of the near end first and then the deeper rumble of what is higher
+  up; a discharge in the cloud is one muffled roll. A strike within 150 m blows the grass about it down.
+
+For shaders `fog_color`, `L_sun_color`, `L_sun_dir_w` and `L_sun_dir_e` are the frame's one light, with the flash in
+it while it lasts - what a shader without a light pass of its own needs. `da_flash.h` has both apart: `da_fog_color`,
+`da_sun_color` and `da_sun_dir` without a flash, `da_flash_dir` (its `w` is 1 while one lasts), `da_flash_color` and
+`da_flash_sky` for the flash, and `da_flash_glow(dir)` for its glow in the sky.
+
+The deck's sun light follows the weather's authored sun strength: under a thunder cycle's near-black sun the clouds
+are lit by the sky alone.
 
 The volumetric tiers march real volumes: a Perlin-Worley base shape carved by Worley
 octaves, a height profile from stratus to cumulus chosen per cell, a Worley detail volume
@@ -2725,8 +2801,7 @@ depth buffer is copied once after the g-buffer, a first-person pixel is told apa
 depth slice and its position is rebuilt with the HUD field of view (the deferred
 decompression put it about twice as far off-axis). The self-shadow of the hands is the sun's
 alone; a screen-space march toward each local light was tried and removed - along a
-silhouette it read as a dotted contact band. Off under MSAA, where the depth copy does not
-exist.
+silhouette it read as a dotted contact band.
 
 ## Actor movement tuning
 
@@ -3473,10 +3548,9 @@ than the drops. Dumping the field costs a few hundred microseconds, so `visor_mo
 five a second across a wipe and the strip can be stepped through and measured. Every wrong version
 of the transport above was found that way and none of them was visible in a still.
 
-**The one trap.** The old block lived in `combine_2_naa.ps` alone, so it died the moment MSAA was
-on - the same asymmetry that had already cost this project once, noted in `combine_2_aa.ps` and
-then repeated one effect later. The new call is in both, and the blender binds the field into all
-four elements. Whoever adds the next post effect puts it in BOTH.
+**The one trap.** `combine_2_naa.ps` and `combine_2_aa.ps` each draw the last image, one without
+and one with the edge smoothing. The call is in both, and the blender binds the field into all their
+elements. Whoever adds the next post effect puts it in BOTH.
 
 ### Quality
 
@@ -3537,8 +3611,7 @@ distance, a screen-door sky on a birch seen from below, a bush "covered by the p
 The ground shader (`deffer_impl_flat.ps`) now raises a flag in the G-buffer for the pixels its
 puddle mask covers, and the reflection pass exits on every pixel without it. The flag rides in the
 packed hemi/material word (`gbuf_pack_hemi_mtl`): hemi keeps seven bits (steps of 1/127, an
-occlusion term never showed the eighth) and bit 13, the low FP16 mantissa bit, is the flag; in
-the unpacked G-buffer layout (`r3_gbuffer_opt off`) the sign of the material float carries it.
+occlusion term never showed the eighth) and bit 13, the low FP16 mantissa bit, is the flag.
 `gbuffer_data.ground` exposes it to any pass; `common_iostructs.h` is now shipped by the mod for
 that one field.
 
@@ -4125,6 +4198,8 @@ their own order. A step that is looked at is looked at whole: fail infos, fail f
 functions, and the first of them that answers ends it. So several steps that end in one frame say so in the order of the
 list. A function is asked again and again until it answers `true`: keep it a question, and put what must happen once
 into `add_on_complete_func` / `add_on_fail_func`. Nothing is asked while the game is paused.
+
+A save keeps a task with the names of its functions, its steps and its infos are not in it.
 
 `get_task(id, true)` is the task in progress; `get_task(id, false)` answers it as well and, when none is, the one that
 was given last under that id.
