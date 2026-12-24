@@ -10,6 +10,7 @@
 #include "xrCommon/xr_string.h"
 #include "xrCore/Threading/Lock.hpp"
 
+#include <cmath>
 #include <optional>
 
 // What there is to know of a sound without its samples.
@@ -20,6 +21,8 @@ struct SoundHeader
     float min_distance{ 1.f }, max_distance{ 300.f }, base_volume{ 1.f }, max_ai_distance{ 300.f };
     u32 game_type{};
     u32 stated{};
+    // What the recording said of itself before a description was written over it. Not a number: nothing.
+    float recorded_min{ NAN }, recorded_max{ NAN }, recorded_volume{ NAN };
 };
 
 // The headers of every sound the game has met and what was found in those that have played, kept between its runs: a
@@ -51,7 +54,7 @@ private:
     };
 
     static constexpr u32 MAGIC = 0x43534247; // GBSC
-    static constexpr u32 VERSION = 2;
+    static constexpr u32 VERSION = 3;
     static constexpr double QUIET = 10.;
 
     xr_flat_hash_map<u64, Entry> m_entries;

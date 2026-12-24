@@ -307,7 +307,7 @@ nothing for it.
 | Key | |
 |---|---|
 | `loudness` | LUFS where the sound is loud, its own volume included, and how far off it may be: a recording within that is not touched, any other is brought to the nearer edge |
-| `min_distance`, `max_distance` | the bounds the recording's own distances are held between; one a module's description gives is taken as it is |
+| `min_distance`, `max_distance` | the bounds the recording's own distances are held between; one a module's description gives is taken as it is, unless it only repeats the recording |
 | `falloff` | how fast it gets quieter past the first of them; 1 is a point in the open, 0.75 without a word |
 | `size` | the radius of what it comes from: a share of the least distance, and the most in metres |
 | `spread` | metres between its two channels in the world; without it two channels are in no place there |

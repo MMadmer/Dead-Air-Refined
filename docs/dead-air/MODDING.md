@@ -158,10 +158,11 @@ states `level-cuts` and `ai-edits` in its version resources' `EngineAbilities`;
 an older game ignores both files and loads the level uncut.
 
 `levels/<level>/overlay.things` (text) puts sounds, particle effects, lights,
-environment modifiers, glows, fog volumes, sound environments and trodden snow of the
-module on a level beside the level's own - blocks of `[sound:<name>]`, `[particles:<name>]`,
+environment modifiers, glows, fog volumes, sound environments, trodden snow, ways over a gap,
+models and cameras of the module on a level beside the level's own - blocks of `[sound:<name>]`, `[particles:<name>]`,
 `[light:<name>]`, `[env:<name>]`, `[glow:<name>]`, `[fog:<name>]`,
-`[sound_env:<name>]` and `[trodden:<name>]` with `key = value` lines (`XMS_ARCHITECTURE.md`, 8.5). Nothing
+`[sound_env:<name>]`, `[trodden:<name>]`, `[link:<name>]`, `[model:<name>]` and
+`[camera:<name>]` with `key = value` lines (`XMS_ARCHITECTURE.md`, 8.5). Nothing
 of the level is replaced, and no save holds them: they are made as the level loads.
 A level of the module's own uses the same file for its glows, its sound
 environments and its spot lights. A game that does this states `level-things`; an
@@ -169,7 +170,7 @@ older game ignores the file.
 
 **Ways over a gap.** The AI map joins a node to its neighbours alone. `[link:<name>]` in
 `overlay.things` joins two places it does not - `position` and `to`, both within a metre of the
-floor; `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
+floor (but those of a `takeoff`, below); `kind`, one of `jump`, `drop`, `ladder`, `climb`, `door`, `takeoff`; `cost`, the metres of
 walking it is worth (left out: its length); `both = true` for the way back:
 
 ```
@@ -1359,7 +1360,11 @@ piece's own texture (`<name>@piece<n>`) is described as its texture is.
 **Every sound follows the rule of its kind**, described or not: a shot is as loud as a shot and heard as far, a voice as a
 voice. A plain `.ogg` of a mod needs nothing for it - what it is used for, its name (`weapons\...`, `monsters\...`,
 `characters_voice\...`) and its type tell the kind. A sound that is meant to be another kind says `rule`; one that is meant
-to be louder or quieter than its kind says `volume`, and the distances it says are taken as they are.
+to be louder or quieter than its kind says `volume`, and the distances it says are taken as they are. A `volume` or a
+distance that only repeats what the `.ogg` says of itself - an imported file described in full - is no such word: the rule
+holds it like that of a plain `.ogg`. Where whoever built the module wrote the description's values into the file, the
+Vorbis comment `RECORDED=<min_distance> <max_distance> <volume>` says what stood there before, and an empty `RECORDED=`
+that nothing did.
 
 `copyrighted`, `streamer`, `rule` and `bus` are keys added within version 1: a description that has them is still
 `snd = 1`, and an older game passes them by.
