@@ -1176,7 +1176,7 @@ exit_points = 0, 0, -4
 | `seat_hand_left`, `seat_hand_right`, `seat_foot_left`, `seat_foot_right` | Where his hand or his foot is whatever the motion says: a bone of the object and the place in its frame, `bone_steer, -0.18, 0.02, 0` - metres, and three more numbers for the heading, the pitch and the bank in degrees; without them it is turned as the motion has it. The place is that of the bone `bip01_l_hand` (`bip01_r_hand`, `bip01_l_foot`, `bip01_r_foot`) of his model. What is held goes with its bone: a hand on the bone of a steering wheel turns with it. A hand that carries something keeps to that. |
 | `seat_wheel_pace`, `seat_pedal_pace` | How fast the steering wheel turns and a pedal goes down, in shares of the whole way a second: a key is up or down, and the wheel needs time for it. A foot is off a pedal at once. Left out, or 0: both are at once where they are wanted. |
 | `seat_damage_share` | How much of a hit on him comes through to him, 0 to 1; 1 when left out. |
-| `allow_weapon` | `on`: his hands stay free for what they carry; otherwise it is put away. |
+| `allow_weapon` | `on`: his hands stay free for what they carry; otherwise, in a car as well, it is put away until he gets out. The PDA comes to his hands in the first view of a car all the same; in another seat without a weapon it is a window of the interface. |
 | `lock_enter`, `lock_exit` | `on`: he does not get in, or out, until a script says so. |
 | `use_action_hint` | A string id: what the player is told when he looks at the object. |
 | `camera_first`, `camera_chase`, `camera_free` | The sections of the views: through his eyes, from behind the object, around it. A view that is not named is not offered; the first one is `actor_firsteye_cam` when nobody names it. |

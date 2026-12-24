@@ -31,7 +31,7 @@ void CCar::describe_seat(SeatDef& seat, const u16 index) const
     CInifile& said = *model->LL_UserData();
 
     seat.placed = true;
-    seat.allow_weapon = true;
+    seat.hands_in_view = true;
     seat.view_lags = true;
     seat.cameras[SeatDef::First] = "car_firsteye_cam";
     seat.cameras[SeatDef::Chase] = "car_look_cam";
