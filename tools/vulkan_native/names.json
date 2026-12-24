@@ -317,14 +317,6 @@
    "kind": "enumerator",
    "gvk": "gvk::DSV_DIMENSION_TEXTURE2DARRAY"
   },
-  "D3D11_DSV_DIMENSION_TEXTURE2DMS": {
-   "kind": "enumerator",
-   "gvk": "gvk::DSV_DIMENSION_TEXTURE2DMS"
-  },
-  "D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY": {
-   "kind": "enumerator",
-   "gvk": "gvk::DSV_DIMENSION_TEXTURE2DMSARRAY"
-  },
   "D3D11_DSV_DIMENSION_UNKNOWN": {
    "kind": "enumerator",
    "gvk": "gvk::DSV_DIMENSION_UNKNOWN"
@@ -336,42 +328,6 @@
   "D3D11_DSV_READ_ONLY_STENCIL": {
    "kind": "enumerator",
    "gvk": "gvk::DSV_READ_ONLY_STENCIL"
-  },
-  "D3D11_FEATURE": {
-   "kind": "enum",
-   "gvk": "gvk::Feature"
-  },
-  "D3D11_FEATURE_DATA_DOUBLES": {
-   "kind": "struct",
-   "gvk": "gvk::FeatureDataDoubles"
-  },
-  "D3D11_FEATURE_DATA_FORMAT_SUPPORT": {
-   "kind": "struct",
-   "gvk": "gvk::FeatureDataFormatSupport"
-  },
-  "D3D11_FEATURE_DATA_FORMAT_SUPPORT2": {
-   "kind": "struct",
-   "gvk": "gvk::FeatureDataFormatSupport2"
-  },
-  "D3D11_FEATURE_DATA_THREADING": {
-   "kind": "struct",
-   "gvk": "gvk::FeatureDataThreading"
-  },
-  "D3D11_FEATURE_DOUBLES": {
-   "kind": "enumerator",
-   "gvk": "gvk::FEATURE_DOUBLES"
-  },
-  "D3D11_FEATURE_FORMAT_SUPPORT": {
-   "kind": "enumerator",
-   "gvk": "gvk::FEATURE_FORMAT_SUPPORT"
-  },
-  "D3D11_FEATURE_FORMAT_SUPPORT2": {
-   "kind": "enumerator",
-   "gvk": "gvk::FEATURE_FORMAT_SUPPORT2"
-  },
-  "D3D11_FEATURE_THREADING": {
-   "kind": "enumerator",
-   "gvk": "gvk::FEATURE_THREADING"
   },
   "D3D11_FILL_MODE": {
    "kind": "enum",
@@ -417,38 +373,6 @@
    "kind": "enum",
    "gvk": "gvk::FormatSupport"
   },
-  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_ADD": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_ADD"
-  },
-  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_BITWISE_OPS": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_BITWISE_OPS"
-  },
-  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_COMPARE_STORE_OR_COMPARE_EXCHANGE": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_COMPARE_STORE_OR_COMPARE_EXCHANGE"
-  },
-  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_EXCHANGE": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_EXCHANGE"
-  },
-  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_SIGNED_MIN_OR_MAX": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_SIGNED_MIN_OR_MAX"
-  },
-  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_UNSIGNED_MIN_OR_MAX": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_UNSIGNED_MIN_OR_MAX"
-  },
-  "D3D11_FORMAT_SUPPORT2_UAV_TYPED_LOAD": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT2_UAV_TYPED_LOAD"
-  },
-  "D3D11_FORMAT_SUPPORT2_UAV_TYPED_STORE": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT2_UAV_TYPED_STORE"
-  },
   "D3D11_FORMAT_SUPPORT_BLENDABLE": {
    "kind": "enumerator",
    "gvk": "gvk::FORMAT_SUPPORT_BLENDABLE"
@@ -488,18 +412,6 @@
   "D3D11_FORMAT_SUPPORT_MIP_AUTOGEN": {
    "kind": "enumerator",
    "gvk": "gvk::FORMAT_SUPPORT_MIP_AUTOGEN"
-  },
-  "D3D11_FORMAT_SUPPORT_MULTISAMPLE_LOAD": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT_MULTISAMPLE_LOAD"
-  },
-  "D3D11_FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET"
-  },
-  "D3D11_FORMAT_SUPPORT_MULTISAMPLE_RESOLVE": {
-   "kind": "enumerator",
-   "gvk": "gvk::FORMAT_SUPPORT_MULTISAMPLE_RESOLVE"
   },
   "D3D11_FORMAT_SUPPORT_RENDER_TARGET": {
    "kind": "enumerator",
@@ -853,14 +765,6 @@
    "kind": "enumerator",
    "gvk": "gvk::RTV_DIMENSION_TEXTURE2DARRAY"
   },
-  "D3D11_RTV_DIMENSION_TEXTURE2DMS": {
-   "kind": "enumerator",
-   "gvk": "gvk::RTV_DIMENSION_TEXTURE2DMS"
-  },
-  "D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY": {
-   "kind": "enumerator",
-   "gvk": "gvk::RTV_DIMENSION_TEXTURE2DMSARRAY"
-  },
   "D3D11_RTV_DIMENSION_TEXTURE3D": {
    "kind": "enumerator",
    "gvk": "gvk::RTV_DIMENSION_TEXTURE3D"
@@ -913,14 +817,6 @@
    "kind": "enumerator",
    "gvk": "gvk::SRV_DIMENSION_TEXTURE2DARRAY"
   },
-  "D3D11_SRV_DIMENSION_TEXTURE2DMS": {
-   "kind": "enumerator",
-   "gvk": "gvk::SRV_DIMENSION_TEXTURE2DMS"
-  },
-  "D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY": {
-   "kind": "enumerator",
-   "gvk": "gvk::SRV_DIMENSION_TEXTURE2DMSARRAY"
-  },
   "D3D11_SRV_DIMENSION_TEXTURE3D": {
    "kind": "enumerator",
    "gvk": "gvk::SRV_DIMENSION_TEXTURE3D"
@@ -932,10 +828,6 @@
   "D3D11_SRV_DIMENSION_TEXTURECUBEARRAY": {
    "kind": "enumerator",
    "gvk": "gvk::SRV_DIMENSION_TEXTURECUBEARRAY"
-  },
-  "D3D11_STANDARD_MULTISAMPLE_PATTERN": {
-   "kind": "enumerator",
-   "gvk": "gvk::STANDARD_MULTISAMPLE_PATTERN"
   },
   "D3D11_STENCIL_OP": {
    "kind": "enum",
@@ -2396,16 +2288,6 @@
    "gvk": "gvk::DSV_DIMENSION_TEXTURE2DARRAY",
    "alias_of": "D3D11_DSV_DIMENSION_TEXTURE2DARRAY"
   },
-  "D3D_DSV_DIMENSION_TEXTURE2DMS": {
-   "kind": "enumerator",
-   "gvk": "gvk::DSV_DIMENSION_TEXTURE2DMS",
-   "alias_of": "D3D11_DSV_DIMENSION_TEXTURE2DMS"
-  },
-  "D3D_DSV_DIMENSION_TEXTURE2DMSARRAY": {
-   "kind": "enumerator",
-   "gvk": "gvk::DSV_DIMENSION_TEXTURE2DMSARRAY",
-   "alias_of": "D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY"
-  },
   "D3D_DSV_DIMENSION_UNKNOWN": {
    "kind": "enumerator",
    "gvk": "gvk::DSV_DIMENSION_UNKNOWN",
@@ -2786,16 +2668,6 @@
    "gvk": "gvk::RTV_DIMENSION_TEXTURE2DARRAY",
    "alias_of": "D3D11_RTV_DIMENSION_TEXTURE2DARRAY"
   },
-  "D3D_RTV_DIMENSION_TEXTURE2DMS": {
-   "kind": "enumerator",
-   "gvk": "gvk::RTV_DIMENSION_TEXTURE2DMS",
-   "alias_of": "D3D11_RTV_DIMENSION_TEXTURE2DMS"
-  },
-  "D3D_RTV_DIMENSION_TEXTURE2DMSARRAY": {
-   "kind": "enumerator",
-   "gvk": "gvk::RTV_DIMENSION_TEXTURE2DMSARRAY",
-   "alias_of": "D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY"
-  },
   "D3D_RTV_DIMENSION_TEXTURE3D": {
    "kind": "enumerator",
    "gvk": "gvk::RTV_DIMENSION_TEXTURE3D",
@@ -2832,14 +2704,6 @@
    "kind": "enumerator",
    "gvk": "gvk::SRV_DIMENSION_TEXTURE2DARRAY"
   },
-  "D3D_SRV_DIMENSION_TEXTURE2DMS": {
-   "kind": "enumerator",
-   "gvk": "gvk::SRV_DIMENSION_TEXTURE2DMS"
-  },
-  "D3D_SRV_DIMENSION_TEXTURE2DMSARRAY": {
-   "kind": "enumerator",
-   "gvk": "gvk::SRV_DIMENSION_TEXTURE2DMSARRAY"
-  },
   "D3D_SRV_DIMENSION_TEXTURE3D": {
    "kind": "enumerator",
    "gvk": "gvk::SRV_DIMENSION_TEXTURE3D"
@@ -2847,11 +2711,6 @@
   "D3D_SRV_DIMENSION_TEXTURECUBE": {
    "kind": "enumerator",
    "gvk": "gvk::SRV_DIMENSION_TEXTURECUBE"
-  },
-  "D3D_STANDARD_MULTISAMPLE_PATTERN": {
-   "kind": "enumerator",
-   "gvk": "gvk::STANDARD_MULTISAMPLE_PATTERN",
-   "alias_of": "D3D11_STANDARD_MULTISAMPLE_PATTERN"
   },
   "D3D_STENCIL_OP": {
    "kind": "enum",
@@ -3844,26 +3703,6 @@
    "kind": "struct",
    "gvk": "gvk::DepthStencilOpDesc",
    "why": "Pascal case of the words"
-  },
-  "D3D11_FEATURE_D3D10_X_HARDWARE_OPTIONS": {
-   "kind": "enumerator",
-   "gvk": "gvk::FEATURE_HARDWARE_OPTIONS",
-   "why": "no API name inside"
-  },
-  "D3D11_FEATURE_D3D11_OPTIONS": {
-   "kind": "enumerator",
-   "gvk": "gvk::FEATURE_OPTIONS",
-   "why": "no API name inside"
-  },
-  "D3D11_FEATURE_DATA_D3D10_X_HARDWARE_OPTIONS": {
-   "kind": "struct",
-   "gvk": "gvk::FeatureDataHardwareOptions",
-   "why": "no API name inside"
-  },
-  "D3D11_FEATURE_DATA_D3D11_OPTIONS": {
-   "kind": "struct",
-   "gvk": "gvk::FeatureDataOptions",
-   "why": "no API name inside"
   },
   "D3D11_QUERY": {
    "kind": "enum",

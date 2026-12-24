@@ -167,7 +167,6 @@ namespace gvk::impl
     X(vkCmdClearColorImage) \
     X(vkCmdClearDepthStencilImage) \
     X(vkCmdClearAttachments) \
-    X(vkCmdResolveImage) \
     X(vkCmdPipelineBarrier2) \
     X(vkCmdBeginQuery) \
     X(vkCmdEndQuery) \
@@ -195,7 +194,6 @@ namespace gvk::impl
     X(vkCmdSetDepthClampEnableEXT) \
     X(vkCmdSetAlphaToCoverageEnableEXT) \
     X(vkCmdSetSampleMaskEXT) \
-    X(vkCmdSetRasterizationSamplesEXT) \
     X(vkCmdSetDepthClipEnableEXT) \
     X(vkCmdSetFragmentShadingRateKHR) \
     X(vkCmdDrawMultiEXT) \

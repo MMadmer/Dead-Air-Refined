@@ -167,24 +167,12 @@ enum DsvDimension
     DSV_DIMENSION_TEXTURE1DARRAY = 2,
     DSV_DIMENSION_TEXTURE2D = 3,
     DSV_DIMENSION_TEXTURE2DARRAY = 4,
-    DSV_DIMENSION_TEXTURE2DMS = 5,
-    DSV_DIMENSION_TEXTURE2DMSARRAY = 6,
 };
 
 enum DsvFlag
 {
     DSV_READ_ONLY_DEPTH = 0x1L,
     DSV_READ_ONLY_STENCIL = 0x2L,
-};
-
-enum Feature
-{
-    FEATURE_THREADING = 0,
-    FEATURE_DOUBLES = 1,
-    FEATURE_FORMAT_SUPPORT = 2,
-    FEATURE_FORMAT_SUPPORT2 = 3,
-    FEATURE_HARDWARE_OPTIONS = 4,
-    FEATURE_OPTIONS = 5,
 };
 
 enum FeatureLevel
@@ -230,26 +218,11 @@ enum FormatSupport
     FORMAT_SUPPORT_BLENDABLE = 0x8000,
     FORMAT_SUPPORT_DEPTH_STENCIL = 0x10000,
     FORMAT_SUPPORT_CPU_LOCKABLE = 0x20000,
-    FORMAT_SUPPORT_MULTISAMPLE_RESOLVE = 0x40000,
     FORMAT_SUPPORT_DISPLAY = 0x80000,
     FORMAT_SUPPORT_CAST_WITHIN_BIT_LAYOUT = 0x100000,
-    FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET = 0x200000,
-    FORMAT_SUPPORT_MULTISAMPLE_LOAD = 0x400000,
     FORMAT_SUPPORT_SHADER_GATHER = 0x800000,
     FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW = 0x2000000,
     FORMAT_SUPPORT_SHADER_GATHER_COMPARISON = 0x4000000,
-};
-
-enum FormatSupport2
-{
-    FORMAT_SUPPORT2_UAV_ATOMIC_ADD = 0x1,
-    FORMAT_SUPPORT2_UAV_ATOMIC_BITWISE_OPS = 0x2,
-    FORMAT_SUPPORT2_UAV_ATOMIC_COMPARE_STORE_OR_COMPARE_EXCHANGE = 0x4,
-    FORMAT_SUPPORT2_UAV_ATOMIC_EXCHANGE = 0x8,
-    FORMAT_SUPPORT2_UAV_ATOMIC_SIGNED_MIN_OR_MAX = 0x10,
-    FORMAT_SUPPORT2_UAV_ATOMIC_UNSIGNED_MIN_OR_MAX = 0x20,
-    FORMAT_SUPPORT2_UAV_TYPED_LOAD = 0x40,
-    FORMAT_SUPPORT2_UAV_TYPED_STORE = 0x80,
 };
 
 enum InputClassification
@@ -500,8 +473,6 @@ enum RtvDimension
     RTV_DIMENSION_TEXTURE1DARRAY = 3,
     RTV_DIMENSION_TEXTURE2D = 4,
     RTV_DIMENSION_TEXTURE2DARRAY = 5,
-    RTV_DIMENSION_TEXTURE2DMS = 6,
-    RTV_DIMENSION_TEXTURE2DMSARRAY = 7,
     RTV_DIMENSION_TEXTURE3D = 8,
 };
 
@@ -550,8 +521,6 @@ enum SrvDimension
 {
     SRV_DIMENSION_TEXTURE2D = 4,
     SRV_DIMENSION_TEXTURE2DARRAY = 5,
-    SRV_DIMENSION_TEXTURE2DMS = 6,
-    SRV_DIMENSION_TEXTURE2DMSARRAY = 7,
     SRV_DIMENSION_TEXTURE3D = 8,
     SRV_DIMENSION_TEXTURECUBE = 9,
     SRV_DIMENSION_BUFFER = 1,
@@ -559,11 +528,6 @@ enum SrvDimension
     SRV_DIMENSION_TEXTURE1DARRAY = 3,
     SRV_DIMENSION_TEXTURECUBEARRAY = 10,
     SRV_DIMENSION_BUFFEREX = 11,
-};
-
-enum StandardMultisampleQualityLevels
-{
-    STANDARD_MULTISAMPLE_PATTERN = 0xffffffff,
 };
 
 enum StencilOp
@@ -820,17 +784,6 @@ struct Tex2DArrayDsv
     UINT ArraySize;
 };
 
-struct Tex2DmsDsv
-{
-    UINT UnusedField_NothingToDefine;
-};
-
-struct Tex2DmsArrayDsv
-{
-    UINT FirstArraySlice;
-    UINT ArraySize;
-};
-
 struct DepthStencilViewDesc
 {
     gvk::Format Format;
@@ -842,55 +795,7 @@ struct DepthStencilViewDesc
         gvk::Tex1DArrayDsv Texture1DArray;
         gvk::Tex2DDsv Texture2D;
         gvk::Tex2DArrayDsv Texture2DArray;
-        gvk::Tex2DmsDsv Texture2DMS;
-        gvk::Tex2DmsArrayDsv Texture2DMSArray;
     } ;
-};
-
-struct FeatureDataHardwareOptions
-{
-    BOOL ComputeShaders_Plus_RawAndStructuredBuffers_Via_Shader_4_x;
-};
-
-struct FeatureDataOptions
-{
-    BOOL OutputMergerLogicOp;
-    BOOL UAVOnlyRenderingForcedSampleCount;
-    BOOL DiscardAPIsSeenByDriver;
-    BOOL FlagsForUpdateAndCopySeenByDriver;
-    BOOL ClearView;
-    BOOL CopyWithOverlap;
-    BOOL ConstantBufferPartialUpdate;
-    BOOL ConstantBufferOffsetting;
-    BOOL MapNoOverwriteOnDynamicConstantBuffer;
-    BOOL MapNoOverwriteOnDynamicBufferSRV;
-    BOOL MultisampleRTVWithForcedSampleCountOne;
-    BOOL SAD4ShaderInstructions;
-    BOOL ExtendedDoublesShaderInstructions;
-    BOOL ExtendedResourceSharing;
-};
-
-struct FeatureDataDoubles
-{
-    BOOL DoublePrecisionFloatShaderOps;
-};
-
-struct FeatureDataFormatSupport
-{
-    gvk::Format InFormat;
-    UINT OutFormatSupport;
-};
-
-struct FeatureDataFormatSupport2
-{
-    gvk::Format InFormat;
-    UINT OutFormatSupport2;
-};
-
-struct FeatureDataThreading
-{
-    BOOL DriverConcurrentCreates;
-    BOOL DriverCommandLists;
 };
 
 struct InputElementDesc
@@ -991,17 +896,6 @@ struct Tex2DArrayRtv
     UINT ArraySize;
 };
 
-struct Tex2DmsRtv
-{
-    UINT UnusedField_NothingToDefine;
-};
-
-struct Tex2DmsArrayRtv
-{
-    UINT FirstArraySlice;
-    UINT ArraySize;
-};
-
 struct Tex3DRtv
 {
     UINT MipSlice;
@@ -1020,8 +914,6 @@ struct RenderTargetViewDesc
         gvk::Tex1DArrayRtv Texture1DArray;
         gvk::Tex2DRtv Texture2D;
         gvk::Tex2DArrayRtv Texture2DArray;
-        gvk::Tex2DmsRtv Texture2DMS;
-        gvk::Tex2DmsArrayRtv Texture2DMSArray;
         gvk::Tex3DRtv Texture3D;
     } ;
 };
@@ -1068,17 +960,6 @@ struct Tex2DArraySrv
     UINT ArraySize;
 };
 
-struct Tex2DmsSrv
-{
-    UINT UnusedField_NothingToDefine;
-};
-
-struct Tex2DmsArraySrv
-{
-    UINT FirstArraySlice;
-    UINT ArraySize;
-};
-
 struct Tex3DSrv
 {
     UINT MostDetailedMip;
@@ -1110,8 +991,6 @@ struct ShaderResourceViewDesc
         gvk::Tex1DArraySrv Texture1DArray;
         gvk::Tex2DSrv Texture2D;
         gvk::Tex2DArraySrv Texture2DArray;
-        gvk::Tex2DmsSrv Texture2DMS;
-        gvk::Tex2DmsArraySrv Texture2DMSArray;
         gvk::Tex3DSrv Texture3D;
         gvk::TexcubeSrv TextureCube;
         gvk::TexcubeArraySrv TextureCubeArray;

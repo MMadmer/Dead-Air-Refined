@@ -857,7 +857,6 @@ public:
     u32 width = 1, height = 1, depth = 1;
     u32 mipLevels = 1;
     u32 arraySize = 1;
-    u32 samples = 1;
     u32 SubresourceCount() const { return mipLevels * arraySize; }
     u32 Subresource(u32 mip, u32 layer) const { return mip + layer * mipLevels; }
     // Tracked per subresource (owned by the immediate context's tracking). `uniform` = all in states[0].
@@ -1001,7 +1000,7 @@ private:
 // Creates the image of a texture (all three dimensions) and fills it (vk_objects.cpp). One placed in a heap holds nothing
 // before it takes its memory.
 gvk::Result InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
-    u32 mips, u32 arraySize, gvk::Format format, u32 samples, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
+    u32 mips, u32 arraySize, gvk::Format format, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
     const gvk::SubresourceData* data, TransientHeap* heap = nullptr, VkDeviceSize offset = 0);
 // What the image of such a texture asks of memory, and whether it takes none but its own (vk_objects.cpp).
 bool NeedsOf(Device* device, const gvk::Texture2DDesc& desc, VkMemoryRequirements& needs, bool& alone);
@@ -1329,7 +1328,6 @@ struct GraphicsPipelineDesc : GraphicsStages
     VkFormat rtvFormats[kMaxRTVs]{};
     VkFormat depthFormat = VK_FORMAT_UNDEFINED;
     VkFormat stencilFormat = VK_FORMAT_UNDEFINED;
-    u32 samples = 1;
     bool alphaToCoverage = false;         // unless EDS3
     bool shadingRate = false;             // attachment shading rate used
     u64 Hash() const; // of the content: objects made again alike have the pipeline there is
@@ -1631,7 +1629,6 @@ public:
     void ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4]) override;
     void ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4]) override;
     void ClearView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
-    void ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format format) override;
     void ExecuteCommandList(gvk::CommandList* list, BOOL restoreState) override;
     void ClearState() override;
     void Flush() override;
@@ -1980,7 +1977,6 @@ public:
     gvk::Result CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query) override;
     gvk::Result CreateDeferredContext(UINT flags, gvk::Context** context) override;
     gvk::Result CheckFormatSupport(gvk::Format format, UINT* support) override;
-    gvk::Result CheckFeatureSupport(gvk::Feature feature, void* data, UINT size) override;
     gvk::FeatureLevel GetFeatureLevel() { return gvk::FEATURE_LEVEL_11_1; }
     gvk::Result GetDeviceRemovedReason() override;
     void GetImmediateContext(gvk::Context** context);
@@ -2057,7 +2053,7 @@ public:
     void TextureWritten() { textureWrites.fetch_add(1, std::memory_order_relaxed); }
     // Device features enabled (decide paths).
     bool eds3Blend = false, eds3Polygon = false, eds3SampleMask = false, eds3AlphaToCoverage = false,
-         eds3DepthClamp = false, eds3Samples = false, eds3DepthClip = false;
+         eds3DepthClamp = false, eds3DepthClip = false;
     bool vertexInputDynamic = false;
     bool nullDescriptor = false;
     bool codeInStages = false; // VK_KHR_maintenance5: a pipeline's stage takes its code without a module

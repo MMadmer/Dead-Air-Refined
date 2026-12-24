@@ -162,26 +162,15 @@ void CTexture::surface_set(gvk::Resource* surf)
             else
             {
                 const bool isArray = desc.ArraySize > 1;
-                if (desc.SampleDesc.Count <= 1)
+                ViewDesc.ViewDimension = isArray ? gvk::SRV_DIMENSION_TEXTURE2DARRAY : gvk::SRV_DIMENSION_TEXTURE2D;
+                if (isArray)
                 {
-                    ViewDesc.ViewDimension = isArray ? gvk::SRV_DIMENSION_TEXTURE2DARRAY : gvk::SRV_DIMENSION_TEXTURE2D;
-                    if (isArray)
-                    {
-                        ViewDesc.Texture2DArray.MipLevels = desc.MipLevels;
-                        ViewDesc.Texture2DArray.ArraySize = desc.ArraySize;
-                    }
-                    else
-                    {
-                        ViewDesc.Texture2D.MipLevels = desc.MipLevels;
-                    }
+                    ViewDesc.Texture2DArray.MipLevels = desc.MipLevels;
+                    ViewDesc.Texture2DArray.ArraySize = desc.ArraySize;
                 }
                 else
                 {
-                    ViewDesc.ViewDimension = isArray ? gvk::SRV_DIMENSION_TEXTURE2DMSARRAY : gvk::SRV_DIMENSION_TEXTURE2DMS;
-                    if (isArray)
-                    {
-                        ViewDesc.Texture2DMSArray.ArraySize = desc.ArraySize;
-                    }
+                    ViewDesc.Texture2D.MipLevels = desc.MipLevels;
                 }
             }
 
@@ -209,16 +198,8 @@ void CTexture::surface_set(gvk::Resource* surf)
             srv_per_slice.resize(desc.ArraySize);
             for (u32 id = 0; id < desc.ArraySize; ++id)
             {
-                if (desc.SampleDesc.Count <= 1)
-                {
-                    ViewDesc.Texture2DArray.ArraySize = 1;
-                    ViewDesc.Texture2DArray.FirstArraySlice = id;
-                }
-                else
-                {
-                    ViewDesc.Texture2DMSArray.ArraySize = 1;
-                    ViewDesc.Texture2DMSArray.FirstArraySlice = id;
-                }
+                ViewDesc.Texture2DArray.ArraySize = 1;
+                ViewDesc.Texture2DArray.FirstArraySlice = id;
                 CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, &ViewDesc, &srv_per_slice[id]));
             }
             set_slice(-1);

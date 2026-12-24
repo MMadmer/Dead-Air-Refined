@@ -1265,13 +1265,11 @@ gvk::Result Device::CheckFormatSupport(gvk::Format format, UINT* support)
         format != gvk::FORMAT_R32G8X24_TYPELESS)
         s |= gvk::FORMAT_SUPPORT_TEXTURE2D; // D24S8 stand-in
     if (opt & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT)
-        s |= gvk::FORMAT_SUPPORT_RENDER_TARGET | gvk::FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET |
-            gvk::FORMAT_SUPPORT_MULTISAMPLE_LOAD | gvk::FORMAT_SUPPORT_MULTISAMPLE_RESOLVE;
+        s |= gvk::FORMAT_SUPPORT_RENDER_TARGET;
     if (opt & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT)
         s |= gvk::FORMAT_SUPPORT_BLENDABLE;
     if (opt & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)
-        s |= gvk::FORMAT_SUPPORT_DEPTH_STENCIL | gvk::FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET |
-            gvk::FORMAT_SUPPORT_MULTISAMPLE_LOAD;
+        s |= gvk::FORMAT_SUPPORT_DEPTH_STENCIL;
     if ((opt & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (opt & VK_FORMAT_FEATURE_BLIT_DST_BIT) &&
         (opt & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT))
         s |= gvk::FORMAT_SUPPORT_MIP_AUTOGEN;
@@ -1291,78 +1289,6 @@ gvk::Result Device::CheckFormatSupport(gvk::Format format, UINT* support)
         s |= gvk::FORMAT_SUPPORT_DISPLAY;
     *support = s;
     return s ? gvk::Result::Ok : gvk::Result::Failed;
-}
-
-gvk::Result Device::CheckFeatureSupport(gvk::Feature feature, void* data, UINT size)
-{
-    if (!data)
-        return gvk::Result::InvalidArgument;
-    switch (feature)
-    {
-    case gvk::FEATURE_THREADING:
-    {
-        if (size != sizeof(gvk::FeatureDataThreading))
-            return gvk::Result::InvalidArgument;
-        auto* out = static_cast<gvk::FeatureDataThreading*>(data);
-        out->DriverConcurrentCreates = TRUE;
-        out->DriverCommandLists = TRUE;
-        return gvk::Result::Ok;
-    }
-    case gvk::FEATURE_DOUBLES:
-    {
-        if (size != sizeof(gvk::FeatureDataDoubles))
-            return gvk::Result::InvalidArgument;
-        static_cast<gvk::FeatureDataDoubles*>(data)->DoublePrecisionFloatShaderOps = shaderFeatures.float64;
-        return gvk::Result::Ok;
-    }
-    case gvk::FEATURE_FORMAT_SUPPORT:
-    {
-        if (size != sizeof(gvk::FeatureDataFormatSupport))
-            return gvk::Result::InvalidArgument;
-        auto* out = static_cast<gvk::FeatureDataFormatSupport*>(data);
-        return CheckFormatSupport(out->InFormat, &out->OutFormatSupport);
-    }
-    case gvk::FEATURE_FORMAT_SUPPORT2:
-    {
-        if (size != sizeof(gvk::FeatureDataFormatSupport2))
-            return gvk::Result::InvalidArgument;
-        auto* out = static_cast<gvk::FeatureDataFormatSupport2*>(data);
-        out->OutFormatSupport2 = 0;
-        const FormatInfo& fmt = Format(out->InFormat);
-        if (fmt.format == VK_FORMAT_UNDEFINED)
-            return gvk::Result::Failed;
-        VkFormatProperties props{};
-        g_vk.vkGetPhysicalDeviceFormatProperties(physical, fmt.format, &props);
-        if (props.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_ATOMIC_BIT)
-            out->OutFormatSupport2 |= gvk::FORMAT_SUPPORT2_UAV_ATOMIC_ADD | gvk::FORMAT_SUPPORT2_UAV_ATOMIC_BITWISE_OPS |
-                gvk::FORMAT_SUPPORT2_UAV_ATOMIC_COMPARE_STORE_OR_COMPARE_EXCHANGE |
-                gvk::FORMAT_SUPPORT2_UAV_ATOMIC_EXCHANGE | gvk::FORMAT_SUPPORT2_UAV_ATOMIC_SIGNED_MIN_OR_MAX |
-                gvk::FORMAT_SUPPORT2_UAV_ATOMIC_UNSIGNED_MIN_OR_MAX;
-        if ((props.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) && shaderFeatures.readWithoutFormat)
-            out->OutFormatSupport2 |= gvk::FORMAT_SUPPORT2_UAV_TYPED_LOAD | gvk::FORMAT_SUPPORT2_UAV_TYPED_STORE;
-        return gvk::Result::Ok;
-    }
-    case gvk::FEATURE_HARDWARE_OPTIONS:
-    {
-        if (size != sizeof(gvk::FeatureDataHardwareOptions))
-            return gvk::Result::InvalidArgument;
-        static_cast<gvk::FeatureDataHardwareOptions*>(data)->ComputeShaders_Plus_RawAndStructuredBuffers_Via_Shader_4_x = TRUE;
-        return gvk::Result::Ok;
-    }
-    case gvk::FEATURE_OPTIONS:
-    {
-        if (size != sizeof(gvk::FeatureDataOptions))
-            return gvk::Result::InvalidArgument;
-        // What this layer implements: no 11.1 context API.
-        auto* out = static_cast<gvk::FeatureDataOptions*>(data);
-        std::memset(out, 0, sizeof(*out));
-        out->SAD4ShaderInstructions = TRUE;
-        out->ExtendedDoublesShaderInstructions = shaderFeatures.float64;
-        return gvk::Result::Ok;
-    }
-    default:
-        return gvk::Result::InvalidArgument;
-    }
 }
 
 // ============================================================================================
@@ -1769,7 +1695,6 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
         fEds3.extendedDynamicState3ColorBlendEnable = s.extendedDynamicState3ColorBlendEnable;
         fEds3.extendedDynamicState3ColorBlendEquation = s.extendedDynamicState3ColorBlendEquation;
         fEds3.extendedDynamicState3ColorWriteMask = s.extendedDynamicState3ColorWriteMask;
-        fEds3.extendedDynamicState3RasterizationSamples = s.extendedDynamicState3RasterizationSamples;
         fEds3.extendedDynamicState3DepthClipEnable = s.extendedDynamicState3DepthClipEnable && hasDepthClip;
         // Blend state is only dynamic as a whole: enable, equation and write mask together.
         eds3Blend = s.extendedDynamicState3ColorBlendEnable && s.extendedDynamicState3ColorBlendEquation &&
@@ -1778,7 +1703,6 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
         eds3DepthClamp = s.extendedDynamicState3DepthClampEnable;
         eds3SampleMask = s.extendedDynamicState3SampleMask;
         eds3AlphaToCoverage = s.extendedDynamicState3AlphaToCoverageEnable;
-        eds3Samples = s.extendedDynamicState3RasterizationSamples;
         eds3DepthClip = fEds3.extendedDynamicState3DepthClipEnable;
         topologyUnrestricted = pEds3.dynamicPrimitiveTopologyUnrestricted;
         dext.push_back(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);

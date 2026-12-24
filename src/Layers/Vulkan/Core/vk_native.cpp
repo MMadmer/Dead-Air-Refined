@@ -359,7 +359,7 @@ void LogMemoryCensus(gvk::Device* device)
     {
         std::string name;
         u64 size;
-        u32 width, height, depth, mips, layers, samples, format, bind;
+        u32 width, height, depth, mips, layers, format, bind;
         bool buffer, shares;
     };
     struct Shared
@@ -375,7 +375,7 @@ void LogMemoryCensus(gvk::Device* device)
         for (const Resource* r : d->census)
         {
             rows.push_back({*r->censusName ? std::string(r->censusName) : CreatorOf(r->creator), r->memory.size, r->width, r->height, r->depth, r->mipLevels, r->arraySize,
-                r->samples, u32(r->format), r->bindFlags, r->IsBuffer(), r->heap != nullptr});
+                u32(r->format), r->bindFlags, r->IsBuffer(), r->heap != nullptr});
         }
         for (TransientHeap* heap : d->transientHeaps)
         {
@@ -471,9 +471,9 @@ void LogMemoryCensus(gvk::Device* device)
     {
         if (row.buffer || !(row.bind & kTargetBinds) || listed++ >= 60)
             continue;
-        Log("* [vram] target %s: %ux%ux%u, format %u, %u mips, %u layers, %u samples, %.1f MB%s",
+        Log("* [vram] target %s: %ux%ux%u, format %u, %u mips, %u layers, %.1f MB%s",
             row.name.empty() ? "(unnamed)" : row.name.c_str(), row.width, row.height, row.depth, row.format, row.mips,
-            row.layers, row.samples, row.size / kMB, row.shares ? " of shared memory" : "");
+            row.layers, row.size / kMB, row.shares ? " of shared memory" : "");
     }
     listed = 0;
     for (const Row& row : rows)

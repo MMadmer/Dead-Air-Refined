@@ -128,6 +128,11 @@ Zero change of behaviour; the proof was frame parity.
   maps it to `VkFormat` by table. `gvk.h`: the object interfaces with exactly the methods the
   renderer calls (121 at the fork). `gvk_native.h`: what `vk_api.h` offered as escape hatches (ray
   tracing, shading rate, vendor interop, statistics), as part of the interface.
+- **One sample.** An image of the core has one sample a texel: a description that asks for more is refused, the views have no
+  multisampled kind, and neither a pipeline nor its line in the journal says a count. The mask of samples and alpha to
+  coverage are states of a draw as before.
+- **What the device can do** is asked for by its name in `vk_api.h`; a question the answer of which is the same on every device
+  has no call.
 - **Objects.** `gvk::Object` is the root: `AddRef` / `Release`, intrusive count. No `IUnknown`,
   no `QueryInterface`, no interface identifiers, no private data by GUID. A cast that
   `QueryInterface` did becomes a typed accessor of the object (`Resource::AsTexture2D()`).

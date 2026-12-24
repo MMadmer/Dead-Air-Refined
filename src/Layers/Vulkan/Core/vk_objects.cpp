@@ -380,7 +380,7 @@ namespace
 {
 // How the image of a texture is made. `families` holds the queue families the description points to.
 VkImageCreateInfo ImageInfoOf(Device* device, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth, u32 mips,
-    u32 arraySize, gvk::Format format, u32 samples, UINT bind, UINT misc, bool initialData, u32 (&families)[3])
+    u32 arraySize, gvk::Format format, UINT bind, UINT misc, bool initialData, u32 (&families)[3])
 {
     VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     info.imageType = dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? VK_IMAGE_TYPE_1D :
@@ -390,7 +390,7 @@ VkImageCreateInfo ImageInfoOf(Device* device, gvk::ResourceDimension dim, u32 wi
         dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? depth : 1u};
     info.mipLevels = mips;
     info.arrayLayers = dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 1u : arraySize;
-    info.samples = VkSampleCountFlagBits(samples);
+    info.samples = VK_SAMPLE_COUNT_1_BIT;
     info.tiling = VK_IMAGE_TILING_OPTIMAL;
     info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     const bool depthImage = (AspectOf(info.format) & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
@@ -417,10 +417,8 @@ VkImageCreateInfo ImageInfoOf(Device* device, gvk::ResourceDimension dim, u32 wi
     }
     // The engine's shading rate image (R8_UINT, one texel per tile) is used as the rate attachment.
     if (device->caps.shadingRate && format == gvk::FORMAT_R8_UINT && (bind & gvk::BIND_UNORDERED_ACCESS) &&
-        dim == gvk::RESOURCE_DIMENSION_TEXTURE2D && samples == 1)
+        dim == gvk::RESOURCE_DIMENSION_TEXTURE2D)
         info.usage |= VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
-    if (samples > 1)
-        info.usage &= ~VkImageUsageFlags(VK_IMAGE_USAGE_STORAGE_BIT);
 
     const u32 familyCount = SharingFamilies(device, (bind & gvk::BIND_UNORDERED_ACCESS) != 0, initialData && !depthImage,
         families);
@@ -441,8 +439,7 @@ bool NeedsOf(Device* device, const gvk::Texture2DDesc& desc, VkMemoryRequirement
         return false;
     u32 families[3];
     const VkImageCreateInfo info = ImageInfoOf(device, gvk::RESOURCE_DIMENSION_TEXTURE2D, desc.Width, desc.Height, 1,
-        desc.MipLevels, desc.ArraySize, desc.Format, (std::max)(1u, desc.SampleDesc.Count), desc.BindFlags, desc.MiscFlags,
-        false, families);
+        desc.MipLevels, desc.ArraySize, desc.Format, desc.BindFlags, desc.MiscFlags, false, families);
     VkDeviceImageMemoryRequirements image{VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS};
     image.pCreateInfo = &info;
     VkMemoryDedicatedRequirements dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS};
@@ -454,7 +451,7 @@ bool NeedsOf(Device* device, const gvk::Texture2DDesc& desc, VkMemoryRequirement
 }
 
 gvk::Result InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
-    u32 mips, u32 arraySize, gvk::Format format, u32 samples, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
+    u32 mips, u32 arraySize, gvk::Format format, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
     const gvk::SubresourceData* data, TransientHeap* heap, VkDeviceSize offset)
 {
     if (!width || !height || !depth || !arraySize)
@@ -474,7 +471,6 @@ gvk::Result InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim,
     r.height = height;
     r.depth = depth;
     r.arraySize = arraySize;
-    r.samples = (std::max)(1u, samples);
     r.mipLevels = mips ? mips : FullMipCount(width, dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? 1 : height,
         dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? depth : 1);
     if (usage == gvk::USAGE_STAGING)
@@ -507,7 +503,7 @@ gvk::Result InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim,
     const bool initialData = data && data->pSysMem;
     u32 families[3];
     const VkImageCreateInfo& info = r.imageInfo = ImageInfoOf(device, dim, width, height, depth, r.mipLevels, arraySize, format,
-        r.samples, bind, misc, initialData, families);
+        bind, misc, initialData, families);
     r.aspect = AspectOf(info.format);
     const bool viaTransfer = initialData && !(r.aspect & VK_IMAGE_ASPECT_DEPTH_BIT);
     VkResult result = g_vk.vkCreateImage(device->vk, &info, nullptr, &r.image);
@@ -597,7 +593,7 @@ gvk::Result Texture1D::Create(Device* device, const gvk::Texture1DDesc& desc, co
         return gvk::Result::OutOfMemory;
     t->m_desc = desc;
     const gvk::Result made = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE1D, desc.Width, 1, 1, desc.MipLevels,
-        desc.ArraySize, desc.Format, 1, desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags, data);
+        desc.ArraySize, desc.Format, desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags, data);
     if (gvk::Failed(made))
     {
         t->Release();
@@ -625,13 +621,16 @@ gvk::Result Texture2D::Create(Device* device, const gvk::Texture2DDesc& desc, co
     TransientHeap* heap, VkDeviceSize offset)
 {
     *out = nullptr;
+    // An image has one sample.
+    if (desc.SampleDesc.Count > 1)
+        return gvk::Result::InvalidArgument;
     Texture2D* t = new (std::nothrow) Texture2D(device);
     if (!t)
         return gvk::Result::OutOfMemory;
     t->m_desc = desc;
     const gvk::Result made = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE2D, desc.Width, desc.Height, 1,
-        desc.MipLevels, desc.ArraySize, desc.Format, desc.SampleDesc.Count, desc.Usage, desc.BindFlags,
-        desc.CPUAccessFlags, desc.MiscFlags, data, heap, offset);
+        desc.MipLevels, desc.ArraySize, desc.Format, desc.Usage, desc.BindFlags, desc.CPUAccessFlags,
+        desc.MiscFlags, data, heap, offset);
     if (gvk::Failed(made))
     {
         t->Release();
@@ -656,7 +655,6 @@ Texture2D* Texture2D::CreateForSwapChain(Device* device, VkImage image, const gv
     t->depth = 1;
     t->mipLevels = 1;
     t->arraySize = 1;
-    t->samples = 1;
     t->aspect = VK_IMAGE_ASPECT_COLOR_BIT;
     t->imageInfo = VkImageCreateInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     t->imageInfo.imageType = VK_IMAGE_TYPE_2D;
@@ -697,7 +695,7 @@ gvk::Result Texture3D::Create(Device* device, const gvk::Texture3DDesc& desc, co
         return gvk::Result::OutOfMemory;
     t->m_desc = desc;
     const gvk::Result made = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE3D, desc.Width, desc.Height, desc.Depth,
-        desc.MipLevels, 1, desc.Format, 1, desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags, data);
+        desc.MipLevels, 1, desc.Format, desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags, data);
     if (gvk::Failed(made))
     {
         t->Release();
@@ -1124,16 +1122,11 @@ gvk::Result ShaderResourceView::Create(Device* device, gvk::Resource* resource, 
             d.Texture1DArray.ArraySize = r->arraySize;
             break;
         case gvk::RESOURCE_DIMENSION_TEXTURE2D:
-            if ((r->miscFlags & gvk::RESOURCE_MISC_TEXTURECUBE) && r->arraySize >= 6 && r->samples == 1)
+            if ((r->miscFlags & gvk::RESOURCE_MISC_TEXTURECUBE) && r->arraySize >= 6)
             {
                 d.ViewDimension = r->arraySize > 6 ? gvk::SRV_DIMENSION_TEXTURECUBEARRAY : gvk::SRV_DIMENSION_TEXTURECUBE;
                 d.TextureCubeArray.MipLevels = UINT(-1);
                 d.TextureCubeArray.NumCubes = r->arraySize / 6;
-            }
-            else if (r->samples > 1)
-            {
-                d.ViewDimension = r->arraySize > 1 ? gvk::SRV_DIMENSION_TEXTURE2DMSARRAY : gvk::SRV_DIMENSION_TEXTURE2DMS;
-                d.Texture2DMSArray.ArraySize = r->arraySize;
             }
             else
             {
@@ -1150,8 +1143,7 @@ gvk::Result ShaderResourceView::Create(Device* device, gvk::Resource* resource, 
     }
 
     const bool is1D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D;
-    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
-    const bool is2DMS = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples > 1;
+    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D;
     const bool is3D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D;
     SubRange range;
     VkImageViewType type = VK_IMAGE_VIEW_TYPE_2D;
@@ -1174,14 +1166,6 @@ gvk::Result ShaderResourceView::Create(Device* device, gvk::Resource* resource, 
     case gvk::SRV_DIMENSION_TEXTURE2DARRAY:
         ok = is2D && MipRange(*r, d.Texture2DArray.MostDetailedMip, d.Texture2DArray.MipLevels, range) &&
             SliceRange(*r, d.Texture2DArray.FirstArraySlice, d.Texture2DArray.ArraySize, range);
-        type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-        break;
-    case gvk::SRV_DIMENSION_TEXTURE2DMS:
-        ok = is2DMS;
-        type = VK_IMAGE_VIEW_TYPE_2D;
-        break;
-    case gvk::SRV_DIMENSION_TEXTURE2DMSARRAY:
-        ok = is2DMS && SliceRange(*r, d.Texture2DMSArray.FirstArraySlice, d.Texture2DMSArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
         break;
     case gvk::SRV_DIMENSION_TEXTURE3D:
@@ -1277,11 +1261,6 @@ gvk::Result RenderTargetView::Create(Device* device, gvk::Resource* resource, co
             d.ViewDimension = r->arraySize > 1 ? gvk::RTV_DIMENSION_TEXTURE1DARRAY : gvk::RTV_DIMENSION_TEXTURE1D;
             d.Texture1DArray.ArraySize = r->arraySize;
         }
-        else if (r->samples > 1)
-        {
-            d.ViewDimension = r->arraySize > 1 ? gvk::RTV_DIMENSION_TEXTURE2DMSARRAY : gvk::RTV_DIMENSION_TEXTURE2DMS;
-            d.Texture2DMSArray.ArraySize = r->arraySize;
-        }
         else
         {
             d.ViewDimension = r->arraySize > 1 ? gvk::RTV_DIMENSION_TEXTURE2DARRAY : gvk::RTV_DIMENSION_TEXTURE2D;
@@ -1289,8 +1268,7 @@ gvk::Result RenderTargetView::Create(Device* device, gvk::Resource* resource, co
         }
     }
     const bool is1D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D;
-    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
-    const bool is2DMS = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples > 1;
+    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D;
     const bool is3D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D;
     SubRange range;
     VkImageViewType type = VK_IMAGE_VIEW_TYPE_2D;
@@ -1313,13 +1291,6 @@ gvk::Result RenderTargetView::Create(Device* device, gvk::Resource* resource, co
     case gvk::RTV_DIMENSION_TEXTURE2DARRAY:
         ok = is2D && MipRange(*r, d.Texture2DArray.MipSlice, 1, range) &&
             SliceRange(*r, d.Texture2DArray.FirstArraySlice, d.Texture2DArray.ArraySize, range);
-        type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-        break;
-    case gvk::RTV_DIMENSION_TEXTURE2DMS:
-        ok = is2DMS;
-        break;
-    case gvk::RTV_DIMENSION_TEXTURE2DMSARRAY:
-        ok = is2DMS && SliceRange(*r, d.Texture2DMSArray.FirstArraySlice, d.Texture2DMSArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
         break;
     case gvk::RTV_DIMENSION_TEXTURE3D:
@@ -1397,11 +1368,6 @@ gvk::Result DepthStencilView::Create(Device* device, gvk::Resource* resource, co
             d.ViewDimension = r->arraySize > 1 ? gvk::DSV_DIMENSION_TEXTURE1DARRAY : gvk::DSV_DIMENSION_TEXTURE1D;
             d.Texture1DArray.ArraySize = r->arraySize;
         }
-        else if (r->samples > 1)
-        {
-            d.ViewDimension = r->arraySize > 1 ? gvk::DSV_DIMENSION_TEXTURE2DMSARRAY : gvk::DSV_DIMENSION_TEXTURE2DMS;
-            d.Texture2DMSArray.ArraySize = r->arraySize;
-        }
         else
         {
             d.ViewDimension = r->arraySize > 1 ? gvk::DSV_DIMENSION_TEXTURE2DARRAY : gvk::DSV_DIMENSION_TEXTURE2D;
@@ -1414,8 +1380,7 @@ gvk::Result DepthStencilView::Create(Device* device, gvk::Resource* resource, co
         return gvk::Result::InvalidArgument;
     }
     const bool is1D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D;
-    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
-    const bool is2DMS = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples > 1;
+    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D;
     SubRange range;
     VkImageViewType type = VK_IMAGE_VIEW_TYPE_2D;
     bool ok = true;
@@ -1436,13 +1401,6 @@ gvk::Result DepthStencilView::Create(Device* device, gvk::Resource* resource, co
     case gvk::DSV_DIMENSION_TEXTURE2DARRAY:
         ok = is2D && MipRange(*r, d.Texture2DArray.MipSlice, 1, range) &&
             SliceRange(*r, d.Texture2DArray.FirstArraySlice, d.Texture2DArray.ArraySize, range);
-        type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-        break;
-    case gvk::DSV_DIMENSION_TEXTURE2DMS:
-        ok = is2DMS;
-        break;
-    case gvk::DSV_DIMENSION_TEXTURE2DMSARRAY:
-        ok = is2DMS && SliceRange(*r, d.Texture2DMSArray.FirstArraySlice, d.Texture2DMSArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
         break;
     default:
@@ -1565,7 +1523,7 @@ gvk::Result UnorderedAccessView::Create(Device* device, gvk::Resource* resource,
         }
     }
     const bool is1D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D;
-    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
+    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D;
     const bool is3D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D;
     SubRange range;
     VkImageViewType type = VK_IMAGE_VIEW_TYPE_2D;

@@ -774,14 +774,12 @@ bool Context::PrepareDraw(bool indexed)
         if (d.hs && !dev->patchControlPointsDynamic)
             d.patchPoints = patchPoints;
         d.numRTVs = numRTVs;
-        u32 samples = 1;
         for (u32 i = 0; i < numRTVs; ++i)
         {
             if (rtvs[i])
             {
                 View* v = AsView(rtvs[i]);
                 d.rtvFormats[i] = v->viewInfo.format ? v->viewInfo.format : v->resource->imageInfo.format;
-                samples = v->resource->samples;
             }
             else
                 d.rtvFormats[i] = VK_FORMAT_UNDEFINED;
@@ -794,9 +792,7 @@ bool Context::PrepareDraw(bool indexed)
                 d.depthFormat = r->imageInfo.format;
             if (r->aspect & VK_IMAGE_ASPECT_STENCIL_BIT)
                 d.stencilFormat = r->imageInfo.format;
-            samples = r->samples;
         }
-        d.samples = dev->eds3Samples ? 1 : samples;
         d.shadingRate = m_renderingKey.rate != VK_NULL_HANDLE;
         // The bound pipeline's own description (a rate image, the targets or a state object came back the same):
         // nothing to look up.
@@ -938,20 +934,10 @@ bool Context::PrepareDraw(bool indexed)
     }
     if (applied.multisampleDirty)
     {
-        u32 samples = 1;
-        for (u32 i = 0; i < numRTVs; ++i)
-        {
-            if (rtvs[i])
-                samples = AsView(rtvs[i])->resource->samples;
-        }
-        if (dsv)
-            samples = AsView(dsv)->resource->samples;
-        if (dev->eds3Samples)
-            g_vk.vkCmdSetRasterizationSamplesEXT(m_cmd, VkSampleCountFlagBits(samples));
         if (dev->eds3SampleMask)
         {
             const VkSampleMask mask = sampleMask;
-            g_vk.vkCmdSetSampleMaskEXT(m_cmd, VkSampleCountFlagBits(samples), &mask);
+            g_vk.vkCmdSetSampleMaskEXT(m_cmd, VK_SAMPLE_COUNT_1_BIT, &mask);
         }
         if (dev->eds3AlphaToCoverage)
         {

@@ -192,7 +192,6 @@ struct State
     bool pools_failed{};
     std::atomic<u32> view_alloc{0}, draw_alloc{0}, inst_alloc{0}, table_alloc{0}, visible_alloc{0}, second_alloc{0};
     u32 frame{u32(-1)};
-    bool driver_lists{true};
 
     ref_shader s_cull, s_args, s_expand;
     bool shaders_tried{};
@@ -878,12 +877,6 @@ bool make_pools()
     st.Usage = gvk::USAGE_STAGING;
     st.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     HW.pDevice->CreateBuffer(&st, nullptr, &g.staging);
-    // A deferred context's UpdateSubresource with a box needs the driver's own command lists (or the runtime offsets the
-    // source wrongly): without them the views on worker contexts keep the stock path.
-    gvk::FeatureDataThreading threading{};
-    if (gvk::Succeeded(HW.pDevice->CheckFeatureSupport(gvk::FEATURE_THREADING, &threading, sizeof(threading))))
-        g.driver_lists = threading.DriverCommandLists != FALSE;
-    g.driver_lists = true;
     g.pools = true;
     g.pools_failed = false;
     return true;
@@ -1199,9 +1192,6 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     ViewState& V = g.views[g_.context_id];
     V.frame = u32(-1);
     if (!da_clusters_ready() || !(u32(ps_r__clusters_views) & desc.kind))
-        return;
-    const bool immediate = g_.context_id == R_dsgraph_structure::IMM_CTX_ID;
-    if (!immediate && !g.driver_lists)
         return;
     const bool fade = g_.fade_view();
 

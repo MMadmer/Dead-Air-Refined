@@ -2039,7 +2039,7 @@ void Context::CopyResource(gvk::Resource* dst, gvk::Resource* src)
         CopyBufferBytes(*this, d, 0, s, 0, (std::min)(d->byteWidth, s->byteWidth));
         return;
     }
-    if (d->mipLevels != s->mipLevels || d->arraySize != s->arraySize || d->samples != s->samples)
+    if (d->mipLevels != s->mipLevels || d->arraySize != s->arraySize)
     {
         Once("~ CopyResource between textures of different shape was skipped");
         return;
@@ -2457,36 +2457,6 @@ void Context::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const
 {
     if (values)
         ClearUav(*this, uav, nullptr, values);
-}
-
-// ================================================================================================
-// Mips, resolves
-// ================================================================================================
-
-void Context::ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format)
-{
-    if (!dst || !src || !PrepareTransfer(*this))
-        return;
-    Resource* d = Resource::From(dst);
-    Resource* s = Resource::From(src);
-    if (!d || !s || !d->image || !s->image || s->samples < 2 || d->samples != 1)
-        return;
-    if (d->imageInfo.format != s->imageInfo.format)
-    {
-        Once("~ a resolve between images of different formats was skipped");
-        return;
-    }
-    const SubRange srcRange = RangeOfSub(s, srcSub);
-    const SubRange dstRange = RangeOfSub(d, dstSub);
-    RequireImage(s, srcRange, TransferLayout(s, false), VK_PIPELINE_STAGE_2_RESOLVE_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-    RequireImage(d, dstRange, TransferLayout(d, true), VK_PIPELINE_STAGE_2_RESOLVE_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    FlushBarriers();
-    VkImageResolve region{};
-    region.srcSubresource = {s->aspect, srcRange.firstMip, srcRange.firstLayer, 1};
-    region.dstSubresource = {d->aspect, dstRange.firstMip, dstRange.firstLayer, 1};
-    region.extent = MipExtent(d, dstRange.firstMip);
-    g_vk.vkCmdResolveImage(m_cmd, s->image, TransferLayout(s, false), d->image, TransferLayout(d, true), 1, &region);
-    NoteWrite(*this);
 }
 
 // ================================================================================================

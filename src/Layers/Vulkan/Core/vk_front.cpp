@@ -395,12 +395,6 @@ void FrontContext::CopyResource(gvk::Resource* dst, gvk::Resource* src)
     NoteStagingWrite(dst);
 }
 
-void FrontContext::ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub,
-    gvk::Format format)
-{
-    m_stream->Run([=](Context& c) { c.Context::ResolveSubresource(dst, dstSub, src, srcSub, format); });
-}
-
 // ---- updates and maps ---------------------------------------------------------------------------
 
 void FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
