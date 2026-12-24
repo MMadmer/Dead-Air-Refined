@@ -229,6 +229,9 @@ protected:
 public:
     virtual ~ISoundManager() = default;
 
+    // From any thread: the sound of that name will be created in a moment, what there is to know of it is read now.
+    virtual void prepare(pcstr name) = 0;
+
     virtual ISoundScene* create_scene() = 0;
     virtual void destroy_scene(ISoundScene*&) = 0;
 

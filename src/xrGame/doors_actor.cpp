@@ -7,6 +7,7 @@
 #include "StdAfx.h"
 #include "doors_actor.h"
 #include "doors_door.h"
+#include "Common/world/Mover.h"
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "debug_renderer.h"
@@ -17,8 +18,14 @@ using doors::door;
 using doors::doors_type;
 using doors::door_state;
 
-float const doors::g_door_length = 1.1f;
-float const doors::g_door_open_time = 1.4f;
+namespace
+{
+// Through a narrow doorway a person goes past the open leaf as close as it takes: only a leaf that stands across the way
+// is in it. A door is let go when the whole body is clear of it.
+constexpr float body_that_comes = 0.1f;
+constexpr float body_that_leaves = 0.3f;
+constexpr float half_way = 0.5f;
+} // namespace
 
 actor::actor(CAI_Stalker const& object) : m_object(object) {}
 actor::~actor()
@@ -68,61 +75,29 @@ CScriptGameObject* actor::lua_game_object() const
 //Alundaio: END
 
 Fvector const& actor::get_position() const { return m_object.Position(); }
-bool actor::need_update() const { return !m_open_doors.empty() && !m_closed_doors.empty(); }
-class passed_doors_predicate
+bool actor::need_update() const { return !m_open_doors.empty() || !m_closed_doors.empty(); }
+
+bool actor::goes_into(door const& door, float const phase, float const max_distance, float const body) const
 {
-public:
-    inline passed_doors_predicate(stalker_movement_manager_smart_cover const& movement, actor& actor,
-        door_state const state, float const danger_distance)
-        : m_movement(&movement), m_actor(&actor), m_state(state), m_danger_distance(danger_distance)
-    {
-    }
-
-    inline bool operator()(door* const door) const
-    {
-        if (door->is_locked(m_state))
-            return false;
-
-        Fmatrix matrix = door->get_matrix();
-        Fvector const open = door->get_vector(doors::door_state_open);
-        Fvector const closed = door->get_vector(doors::door_state_closed);
-        Fvector const diagonal = Fvector(open).sub(closed);
-
-        float distance_to_open_state = m_movement->is_going_through(matrix, open, door->height_span(), m_danger_distance);
-        if (distance_to_open_state != -1.f)
-            return false;
-
-        float distance_to_closed_state = m_movement->is_going_through(matrix, closed, door->height_span(), m_danger_distance);
-        if (distance_to_closed_state != -1.f)
-            return false;
-
-        Fvector temp;
-        matrix.transform_tiny(temp, closed);
-        matrix.c = temp;
-        float distance_to_diagonal = m_movement->is_going_through(matrix, diagonal, door->height_span(), m_danger_distance);
-        if (distance_to_diagonal != -1.f)
-            return false;
-
-        door->change_state(m_actor, m_state);
-        return true;
-    }
-
-private:
-    stalker_movement_manager_smart_cover const* m_movement;
-    actor* m_actor;
-    door_state m_state;
-    float m_danger_distance;
-}; // class passed_doors_predicate
+    Mover const* const mover = door.mover();
+    return mover && m_object.movement().is_going_into(*mover, phase, max_distance, body);
+}
 
 void actor::process_doors(float const average_speed, doors_type& processed_doors, temp_doors_type const& new_doors,
     door_state const start_state, door_state const stop_state)
 {
-    stalker_movement_manager_smart_cover const& movement = m_object.movement();
+    std::erase_if(processed_doors, [&](door* const door) {
+        if (door->is_locked(stop_state))
+            return false;
 
-    float const danger_distance = average_speed * g_door_open_time;
-    processed_doors.erase(std::remove_if(processed_doors.begin(), processed_doors.end(),
-                              passed_doors_predicate(movement, *this, stop_state, danger_distance)),
-        processed_doors.end());
+        float const danger_distance = average_speed * door->open_time();
+        for (float const phase : {door::phase(door_state_open), door::phase(door_state_closed), half_way})
+            if (goes_into(*door, phase, danger_distance, body_that_leaves))
+                return false;
+
+        door->change_state(this, stop_state);
+        return true;
+    });
 
     temp_doors_type::const_iterator i = new_doors.begin();
     temp_doors_type::const_iterator const e = new_doors.end();
@@ -180,29 +155,11 @@ bool actor::add_new_door(float const average_speed, door* const door, doors_type
     if (std::find(processed_doors.begin(), processed_doors.end(), door) != processed_doors.end())
         return true;
 
-    float const danger_distance = average_speed * g_door_open_time;
-    Fvector const open = door->get_vector(doors::door_state_open);
-    Fvector const closed = door->get_vector(doors::door_state_closed);
-    Fvector const diagonal = Fvector(open).sub(closed);
-
-    Fmatrix matrix = door->get_matrix();
-    stalker_movement_manager_smart_cover const& movement = m_object.movement();
-
-    float distance_to_open_state = movement.is_going_through(matrix, open, door->height_span(), danger_distance);
-    distance_to_open_state = distance_to_open_state == -1.f ? flt_max : distance_to_open_state;
-
-    float distance_to_closed_state = movement.is_going_through(matrix, closed, door->height_span(), danger_distance);
-    distance_to_closed_state = distance_to_closed_state == -1.f ? flt_max : distance_to_closed_state;
-
-    Fvector temp;
-    matrix.transform_tiny(temp, closed);
-    matrix.c = temp;
-    float distance_to_diagonal = movement.is_going_through(matrix, diagonal, door->height_span(), danger_distance);
-    distance_to_diagonal = distance_to_diagonal == -1.f ? flt_max : distance_to_diagonal;
-
-    float const min_distance =
-        std::min(distance_to_diagonal, std::min(distance_to_open_state, distance_to_closed_state));
-    if (min_distance > danger_distance)
+    float const danger_distance = average_speed * door->open_time();
+    bool in_the_way = false;
+    for (float const phase : {door::phase(door_state_open), door::phase(door_state_closed), half_way})
+        in_the_way = in_the_way || goes_into(*door, phase, danger_distance, body_that_comes);
+    if (!in_the_way)
         return true;
 
     new_doors.push_back(door);
@@ -216,55 +173,24 @@ bool actor::update_doors(doors_type const& detected_doors, float const average_s
     m_detected_doors = detected_doors;
 #endif // #ifdef DEBUG
 
-    stalker_movement_manager_smart_cover const& movement = m_object.movement();
-
     u32 const detected_doors_count = detected_doors.size();
     temp_doors_type new_doors_to_open(
         xr_alloca(detected_doors_count * sizeof(doors_type::value_type)), detected_doors_count);
     temp_doors_type new_doors_to_close(
         xr_alloca(detected_doors_count * sizeof(doors_type::value_type)), detected_doors_count);
 
-    float const check_distance = average_speed * g_door_open_time + g_door_length;
-
-    doors_type::const_iterator i = detected_doors.begin();
-    doors_type::const_iterator e = detected_doors.end();
-    for (; i != e; ++i)
+    for (door* const door : detected_doors)
     {
-        Fmatrix const& matrix = (*i)->get_matrix();
-        float const distance_to_open =
-            movement.is_going_through(matrix, (*i)->get_vector(door_state_open), (*i)->height_span(), check_distance);
-        float const distance_to_closed =
-            movement.is_going_through(
-                matrix, (*i)->get_vector(door_state_closed), (*i)->height_span(), check_distance);
-        if (distance_to_open >= 0.f)
-        {
-            if (distance_to_closed >= 0.f)
-                if (distance_to_open < distance_to_closed)
-                {
-                    if (!add_new_door(
-                            average_speed, *i, m_open_doors, m_closed_doors, new_doors_to_open, door_state_open))
-                        return false;
-                }
-                else
-                {
-                    if (!add_new_door(
-                            average_speed, *i, m_closed_doors, m_open_doors, new_doors_to_close, door_state_closed))
-                        return false;
-                }
-            else
-            {
-                if (!add_new_door(
-                        average_speed, *i, m_closed_doors, m_open_doors, new_doors_to_close, door_state_closed))
-                    return false;
-            }
-
-            continue;
-        }
-
-        if (distance_to_closed < 0.f)
+        float const check_distance = average_speed * door->open_time() + door->reach();
+        bool const through_doorway = goes_into(*door, door::phase(door_state_closed), check_distance, body_that_comes);
+        if (!through_doorway && !goes_into(*door, door::phase(door_state_open), check_distance, body_that_comes))
             continue;
 
-        if (!add_new_door(average_speed, *i, m_open_doors, m_closed_doors, new_doors_to_open, door_state_open))
+        // Who goes through the doorway wants the door open, who only passes where its open leaf would stand wants it shut.
+        bool const done = through_doorway ?
+            add_new_door(average_speed, door, m_open_doors, m_closed_doors, new_doors_to_open, door_state_open) :
+            add_new_door(average_speed, door, m_closed_doors, m_open_doors, new_doors_to_close, door_state_closed);
+        if (!done)
             return false;
     }
 
@@ -278,17 +204,20 @@ bool actor::update_doors(doors_type const& detected_doors, float const average_s
 void actor::render() const
 {
     CDebugRenderer& renderer = Level().debug_renderer();
-    doors_type::const_iterator i = m_detected_doors.begin();
-    doors_type::const_iterator e = m_detected_doors.end();
-    for (; i != e; ++i)
+    for (door const* const door : m_detected_doors)
     {
-        Fmatrix const& matrix = (*i)->get_matrix();
-        Fvector temp;
-        matrix.transform_tiny(temp, (*i)->get_vector(door_state_open));
-        renderer.draw_line(Fidentity, matrix.c, temp, color_xrgb(0, 255, 0));
-
-        matrix.transform_tiny(temp, (*i)->get_vector(door_state_closed));
-        renderer.draw_line(Fidentity, matrix.c, temp, color_xrgb(255, 0, 0));
+        Mover const* const mover = door->mover();
+        for (size_t leaf = 0; mover && leaf < mover->leaves.size(); ++leaf)
+        {
+            for (door_state const state : {door_state_open, door_state_closed})
+            {
+                Fobb const box = mover->box(leaf, door::phase(state));
+                Fmatrix form;
+                box.xform_get(form);
+                renderer.draw_obb(
+                    form, box.m_halfsize, state == door_state_open ? color_xrgb(0, 255, 0) : color_xrgb(255, 0, 0));
+            }
+        }
     }
 }
 #endif // #ifdef DEBUG

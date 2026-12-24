@@ -481,7 +481,8 @@ void CGpuTimers::Close()
 
 void CGpuTimers::Begin(Slot slot)
 {
-    if (Prof::recording())
+    // After ends in another scope than it begins in, so it is a bracket of the card alone.
+    if (slot != After && Prof::recording())
     {
         Prof::write(g_slots[slot].name);
         m_zones[slot] = true;

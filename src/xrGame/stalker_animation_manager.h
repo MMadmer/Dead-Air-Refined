@@ -9,6 +9,7 @@
 #pragma once
 
 #include "stalker_animation_pair.h"
+#include "xrCore/Animation/PoseLayers.h"
 #include "stalker_animation_script.h"
 #include "ai_monster_space.h"
 #include "xrAICore/Navigation/graph_engine_space.h"
@@ -92,28 +93,10 @@ private:
     AnimationCallback m_global_callback;
     AnimationModifier m_global_modifier;
 
-public:
-    struct callback_params
-    {
-        Fmatrix const* m_rotation;
-        CAI_Stalker const* m_object;
-        CBlend const* const* m_blend;
-        bool m_forward;
-
-        callback_params() { invalidate(); }
-        inline void invalidate()
-        {
-            m_rotation = 0;
-            m_object = 0;
-            m_blend = 0;
-            m_forward = false;
-        }
-    }; // struct callback_params
-
 private:
-    callback_params m_spine_params;
-    callback_params m_shoulder_params;
-    callback_params m_head_params;
+    // How the sight turns the spine, the shoulders and the head.
+    poses::LayerId m_bone_turns[3]{};
+    poses::LayerWeight m_bone_turns_weigh_by{};
 
 private:
     IC bool strapped() const;
@@ -151,7 +134,8 @@ private:
     MotionID assign_torso_animation();
     MotionID assign_legs_animation();
     const CStalkerAnimationScript& assign_script_animation();
-    void clear_unsafe_callbacks();
+    void declare_bone_turns();
+    void settle_bone_turns();
 
 public:
     MotionID assign_global_animation(bool& animation_movement_controller);
@@ -228,11 +212,10 @@ public:
     IC CStalkerAnimationData const& data_storage() const;
 
 public:
-    void remove_bone_callbacks();
-    void assign_bone_callbacks();
-    void assign_bone_blend_callbacks(bool const& forward_direction);
-    bool forward_blend_callbacks() const;
-    bool backward_blend_callbacks() const;
+    // After whatever turns the sight.
+    void renew_bone_turns();
+    void weigh_bone_turns(poses::LayerWeight weigh_by);
+    poses::LayerWeight bone_turns_weigh_by() const { return m_bone_turns_weigh_by; }
 };
 
 #include "stalker_animation_manager_inline.h"

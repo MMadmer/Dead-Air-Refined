@@ -1137,10 +1137,10 @@ bool CALifeStorageManager::take_requested_save()
     const SaveRequest request = std::move(m_save_requests.front());
     m_save_requests.pop_front();
     {
-        // What the level's objects know of themselves reaches their server objects first. (The updates go once a second
+        // What the level's objects know of themselves reaches their server objects first. (Their states go once a second
         // otherwise: a box of rounds would be saved as full as it was before the magazine was filled from it.)
         const Hitches::Scope work(Hitches::Work::Save, "the objects of the level");
-        Level().ClientSend();
+        Level().StatesToServer();
         Level().ClientSave();
     }
     return take_save(request.name.c_str(), request.update_name, request.show_status);

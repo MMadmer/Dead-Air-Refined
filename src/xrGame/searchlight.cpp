@@ -6,26 +6,13 @@
 #include "Include/xrRender/Kinematics.h"
 #include "game_object_space.h"
 
-void CProjector::BoneCallbackX(CBoneInstance* B)
+void CProjector::Aim()
 {
-    CProjector* P = static_cast<CProjector*>(B->callback_param());
-
-    Fmatrix M;
-    M.setHPB(0.0f, P->_current.pitch, 0.0f);
-    B->mTransform.mulB_43(M);
-}
-
-void CProjector::BoneCallbackY(CBoneInstance* B)
-{
-    CProjector* P = static_cast<CProjector*>(B->callback_param());
-
-    float delta_yaw = angle_difference(P->_start.yaw, P->_current.yaw);
-    if (angle_normalize_signed(P->_start.yaw - P->_current.yaw) > 0)
+    float delta_yaw = angle_difference(_start.yaw, _current.yaw);
+    if (angle_normalize_signed(_start.yaw - _current.yaw) > 0)
         delta_yaw = -delta_yaw;
 
-    Fmatrix M;
-    M.setHPB(-delta_yaw, 0.0, 0.0f);
-    B->mTransform.mulB_43(M);
+    m_turn.turn(*Visual()->dcast_PKinematics(), -_current.pitch, delta_yaw);
 }
 
 bool CProjector::net_Spawn(CSE_Abstract* DC)
@@ -67,14 +54,10 @@ bool CProjector::net_Spawn(CSE_Abstract* DC)
     m_light.set(true);
 
     //////////////////////////////////////////////////////////////////////////
-    CBoneInstance& b_x = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(bone_x.id);
-    b_x.set_callback(bctCustom, BoneCallbackX, this);
-
-    CBoneInstance& b_y = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(bone_y.id);
-    b_y.set_callback(bctCustom, BoneCallbackY, this);
-
     Direction().getHP(_current.yaw, _current.pitch);
     _start = _target = _current;
+    m_turn.declare(*K, bone_x.id, bone_y.id);
+    Aim();
 
     //////////////////////////////////////////////////////////////////////////
 
@@ -88,6 +71,7 @@ void CProjector::UpdateCL()
     // Update searchlight
     angle_lerp(_current.yaw, _target.yaw, bone_x.velocity, Device.fTimeDelta);
     angle_lerp(_current.pitch, _target.pitch, bone_y.velocity, Device.fTimeDelta);
+    Aim();
 }
 
 bool CProjector::UsedAI_Locations() { return (FALSE); }

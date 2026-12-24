@@ -198,7 +198,7 @@ void CPHActorCharacter::Jump(const Fvector& accel)
     if (CanJump())
     {
         b_jump = true;
-        const dReal* vel = dBodyGetLinearVel(m_body);
+        const Fvector vel = Fvector().sub(cast_fv(dBodyGetLinearVel(m_body)), m_support.velocity);
         dReal amag = m_acceleration.magnitude();
         if (amag < 1.f)
             amag = 1.f;
@@ -209,8 +209,8 @@ void CPHActorCharacter::Jump(const Fvector& accel)
         }
         else
         {
-            m_jump_accel.set(vel[0] * JUMP_INCREASE_VELOCITY_RATE + m_acceleration.x / amag * 0.2f, jump_up_velocity,
-                vel[2] * JUMP_INCREASE_VELOCITY_RATE + m_acceleration.z / amag * 0.2f);
+            m_jump_accel.set(vel.x * JUMP_INCREASE_VELOCITY_RATE + m_acceleration.x / amag * 0.2f, jump_up_velocity,
+                vel.z * JUMP_INCREASE_VELOCITY_RATE + m_acceleration.z / amag * 0.2f);
         }
         Enable();
     }

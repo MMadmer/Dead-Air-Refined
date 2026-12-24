@@ -39,7 +39,8 @@ std::string heard(MessageQueue& queue)
 {
     std::string slots;
     queue.Drain([&](const GameEvent& event) { slots += char('0' + event.as<GameEvent::Slot>().slot); },
-        [&](NET_Packet& packet) { slots += char('a' + packet.r_u16()); }, [&](const LevelRestart&) { slots += '!'; });
+        [&](NET_Packet& packet) { slots += char('a' + packet.r_u16()); },
+        [&](const SpawnNotice& spawn) { slots += char('A' + spawn.id); }, [&](const LevelRestart&) { slots += '!'; });
     return slots;
 }
 
@@ -136,8 +137,9 @@ TEST(events, messages_are_heard_in_their_order)
     packet.w_begin(2);
     queue.Push(packet);
     queue.Push(slot(3));
+    queue.Push(SpawnNotice{ 4, true, 1 });
     queue.Push(LevelRestart{});
-    CHECK(heard(queue) == "1c3!");
+    CHECK(heard(queue) == "1c3E!");
     CHECK(heard(queue).empty());
 }
 
@@ -162,7 +164,7 @@ TEST(events, what_is_said_in_answer_waits_for_the_next_time)
         ++calls;
         queue.Push(slot(2));
     };
-    queue.Drain(answer, [](NET_Packet&) {}, [](const LevelRestart&) {});
+    queue.Drain(answer);
     CHECK(calls == 1);
     CHECK(heard(queue) == "2");
 }

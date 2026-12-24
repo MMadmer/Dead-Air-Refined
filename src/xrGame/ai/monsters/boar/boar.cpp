@@ -110,28 +110,15 @@ void CAI_Boar::reinit()
         SControlRotationJumpData::eStopAtOnce | SControlRotationJumpData::eRotateOnce);
 }
 
-void CAI_Boar::BoneCallback(CBoneInstance* B)
-{
-    CAI_Boar* P = static_cast<CAI_Boar*>(B->callback_param());
-
-    if (!P->look_at_enemy)
-        return;
-
-    Fmatrix M;
-    M.setHPB(0.0f, -P->_cur_delta, 0.0f);
-    B->mTransform.mulB_43(M);
-}
-
 bool CAI_Boar::net_Spawn(CSE_Abstract* DC)
 {
     if (!inherited::net_Spawn(DC))
         return (FALSE);
 
-    if (!PPhysicsShell()) //нельзя ставить колбеки, если создан физ шел - у него стоят свои колбеки!!!
+    if (!PPhysicsShell())
     {
-        CBoneInstance& BI = smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(
-            smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head"));
-        BI.set_callback(bctCustom, BoneCallback, this);
+        IKinematics* model = smart_cast<IKinematics*>(Visual());
+        m_head_turn = model->AddLayer({.bone = model->LL_BoneID("bip01_head"), .kind = poses::LayerKind::BoneTurn});
     }
 
     _cur_delta = _target_delta = 0.f;
@@ -149,4 +136,6 @@ void CAI_Boar::UpdateCL()
 {
     inherited::UpdateCL();
     angle_lerp(_cur_delta, _target_delta, _velocity, client_update_fdelta());
+    smart_cast<IKinematics*>(Visual())->SetLayer(
+        m_head_turn, look_at_enemy ? Fmatrix().setHPB(0.f, -_cur_delta, 0.f) : Fidentity);
 }
