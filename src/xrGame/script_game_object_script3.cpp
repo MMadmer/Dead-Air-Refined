@@ -565,6 +565,7 @@ luabind::class_<CScriptGameObject>& script_register_game_object2(luabind::class_
         .def("open_seat", &SeatScript::open_seat)
         .def("drive_to", (bool (*)(CScriptGameObject*, const Fvector&, float)) & SeatScript::drive_to)
         .def("drive_to", (bool (*)(CScriptGameObject*, const Fvector&, float, const Fvector&)) & SeatScript::drive_to)
+        .def("drive_to_point", &SeatScript::drive_to_point)
         .def("drive_along", &SeatScript::drive_along)
         .def("drive_after", &SeatScript::drive_after)
         .def("drive_stop", &SeatScript::drive_stop)

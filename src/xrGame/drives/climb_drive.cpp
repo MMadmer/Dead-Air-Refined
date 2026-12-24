@@ -9,38 +9,19 @@
 #include "PHMovementControl.h"
 #include "detail_path_manager.h"
 #include "ground_mover.h"
-#include "level_faces.h"
-#include "level_path_manager.h"
 #include "movement_manager.h"
 
 #include "Common/world/BodyLevel.h"
-#include "xrNav/Foothold.h"
+#include "xrCDB/xrCDB.h"
 #include "xrPhysics/IPHWorld.h"
 
 #include <algorithm>
 
 namespace
 {
-constexpr u32 Nowhere = u32(-1);
 constexpr u32 GapOfWays = 300; // ms, without a way: another one may be on its way to it
-constexpr u32 LooksAgain = 5000; // ms, for a way there was none
 constexpr u32 LeapsAgain = 500; // ms
 constexpr u32 FindsOut = 600; // ms, for the physics to tell whether anything bears it
-
-using Faces = xr_vector<std::array<Fvector, 3>>;
-
-Faces level_in(const Fbox& box)
-{
-    return LevelFaces::in(*Level().ObjectSpace.GetStaticModel(), box, LevelFaces::Water::LetsThrough);
-}
-
-Faces level_around(const Fvector& place, const float reach)
-{
-    Fbox box;
-    box.set(place, place);
-    box.grow(reach);
-    return level_in(box);
-}
 } // namespace
 
 ClimbDrive::ClimbDrive(CCustomMonster& body)
@@ -49,6 +30,34 @@ ClimbDrive::ClimbDrive(CCustomMonster& body)
 }
 
 CPHMovementControl& ClimbDrive::control() const { return *body.character_physics_support()->movement(); }
+
+Nav::Foothold::Level ClimbDrive::level_in(const Fbox& box) const
+{
+    LevelFaces::in(*Level().ObjectSpace.GetStaticModel(), box, LevelFaces::Water::LetsThrough, m_faces);
+    return m_faces;
+}
+
+Nav::Foothold::Level ClimbDrive::level_around(const Fvector& place, const float reach) const
+{
+    Fbox box;
+    box.set(place, place);
+    box.grow(reach);
+    return level_in(box);
+}
+
+bool ClimbDrive::level_bears()
+{
+    const Nav::SurfacePlace& now = m_body.now();
+    const u32 level = Level().ObjectSpace.GetStaticModel()->terrain_serial();
+    if (m_borne && m_borne->level == level && m_borne->place.position.similar(now.position) &&
+        m_borne->place.up.similar(now.up))
+        return true;
+    m_borne.reset();
+    if (!Nav::Foothold::bears(level_around(now.position, 2.f * m_radius), now, m_radius))
+        return false;
+    m_borne = {now, level};
+    return true;
+}
 
 void ClimbDrive::load(const pcstr section)
 {
@@ -69,7 +78,7 @@ void ClimbDrive::reinit()
 {
     gone();
     m_body.put({body.Position()});
-    m_nowhere = Nowhere;
+    GroundDrive::reinit();
 }
 
 void ClimbDrive::spawned()
@@ -154,16 +163,12 @@ void ClimbDrive::let_go()
 
 void ClimbDrive::update()
 {
-    if (Device.dwTimeGlobal > m_nowhere_until)
-        m_nowhere = Nowhere;
+    GroundDrive::update();
 
     CPHMovementControl& control = this->control();
-    if (control.CharacterExist() && !control.IsCharacterEnabled() && !m_body.in_air() && !m_borne_by_physics)
-    {
-        const Nav::SurfacePlace& now = m_body.now();
-        if (!Nav::Foothold::bears(level_around(now.position, 2.f * m_radius), now, m_radius))
-            ask_physics();
-    }
+    const bool alone = control.CharacterExist() && !control.IsCharacterEnabled();
+    if (alone && !m_body.in_air() && !m_borne_by_physics && !level_bears())
+        ask_physics();
     if (falls())
         return;
     if (body.movement().goes_along_path())
@@ -174,15 +179,10 @@ void ClimbDrive::update()
 
 void ClimbDrive::find_way()
 {
-    CMovementManager& way = body.movement();
-    const Nav::PathPoint& end = way.detail().path().back();
+    const Nav::PathPoint& end = body.movement().detail().path().back();
     m_route.go(body, m_radius, m_body.lands(), {end.position}, m_taste);
     if (m_route.leads_nowhere())
-    {
-        m_nowhere_until = Device.dwTimeGlobal + LooksAgain;
-        m_nowhere = end.vertex_id;
-        way.level_path().make_inactual();
-    }
+        leads_nowhere_to(end.vertex_id);
     else if (m_leap > 0.f && !m_body.in_air() && Device.dwTimeGlobal > m_leaps_after)
         cut_short();
 }
@@ -358,8 +358,6 @@ BodyFrame ClimbDrive::frame() const
                                                  SupportKind::Surface;
     return headed(frame);
 }
-
-bool ClimbDrive::leads_nowhere(const u32 node) const { return node != Nowhere && node == m_nowhere; }
 
 bool ClimbDrive::goes_to(Fvector& direction) const
 {

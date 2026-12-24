@@ -44,6 +44,24 @@ void motion_and_then(std::string_view words, shared_str& motion, shared_str& the
 
 u32 CreatureMoves::asked_by(Event event) { return known_events[size_t(event)].asked_by; }
 
+void CreatureMoves::keep_playable(const std::function<bool(const shared_str&)>& has)
+{
+    const auto lacks = [&](const shared_str& motion) { return !motion.empty() && !has(motion); };
+
+    if (lacks(jump.fly))
+        jump = {};
+    for (shared_str* const motion : {&jump.prepare, &jump.prepare_running, &jump.land})
+        if (lacks(*motion))
+            *motion = nullptr;
+
+    std::erase_if(turn_jumps, [&](const TurnJump& turn) {
+        return lacks(turn.left) || lacks(turn.left_then) || lacks(turn.right) || lacks(turn.right_then);
+    });
+    if (lacks(threat.motion))
+        threat = {};
+    std::erase_if(run_attacks, lacks);
+}
+
 RowText::Reading CreatureMoves::read(const RowText::Row& row, xr_string& mistake)
 {
     const auto taken = [](bool read) { return read ? RowText::Reading::Taken : RowText::Reading::Mistaken; };
@@ -157,20 +175,22 @@ bool CreatureMoves::read_turn_jump(std::string_view name, std::string_view words
 
 bool CreatureMoves::read_run_attack(std::string_view words, xr_string& mistake)
 {
-    const std::string_view first = RowText::next(words, ' ');
-    if (first == "unless"sv && !words.empty())
+    xr_vector<shared_str> read;
+    if (words != RowText::off)
     {
-        run_attack = true;
-        run_attack_unless._set(words);
-        return true;
+        do
+        {
+            const std::string_view motion = RowText::next(words, ',');
+            if (motion.empty())
+            {
+                mistake = "a strike on the run is a motion of the model, or several of them";
+                return false;
+            }
+            read.emplace_back()._set(motion);
+        } while (!words.empty());
     }
-    if (!words.empty())
-    {
-        mistake = "either \"on\", \"off\" or \"unless\" and a key of the creature's section";
-        return false;
-    }
-    run_attack_unless = nullptr;
-    return RowText::switched(first, run_attack, mistake);
+    run_attacks = std::move(read);
+    return true;
 }
 
 bool CreatureMoves::read_threat(std::string_view words, xr_string& mistake)

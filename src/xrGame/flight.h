@@ -65,6 +65,8 @@ public:
     Nav::FlightBody::Pose pose() const;
     bool in_air() const { return m_place == Place::Air; }
     bool sits() const { return m_place == Place::Seat; }
+    // No way through the air leads to where it goes.
+    bool leads_nowhere() const { return m_route.leads_nowhere(); }
     // It does what it was told last, not an attack that is over.
     bool attacks() const { return std::holds_alternative<Nav::Stoop>(m_task); }
     // Once: it has come to its prey.

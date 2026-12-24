@@ -193,15 +193,21 @@ public:
     // Known from Load on.
     [[nodiscard]] const CreatureKind& kind() const { return *m_kind; }
 
+    // A part of any object is one of its object; every other class is looked for among what its kind gives a creature.
     template <class Part>
     [[nodiscard]] Part* part() const
     {
-        for (const xr_unique_ptr<CreaturePart>& own : m_parts)
+        if constexpr (std::is_base_of_v<ObjectPart, Part>)
+            return inherited::part<Part>();
+        else
         {
-            if (Part* const found = dynamic_cast<Part*>(own.get()))
-                return found;
+            for (const xr_unique_ptr<CreaturePart>& own : m_parts)
+            {
+                if (Part* const found = dynamic_cast<Part*>(own.get()))
+                    return found;
+            }
+            return nullptr;
         }
-        return nullptr;
     }
 
 private:

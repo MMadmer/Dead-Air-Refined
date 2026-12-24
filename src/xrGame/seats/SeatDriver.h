@@ -32,6 +32,9 @@ public:
 
     // The last word holds. No faster than so many metres a second.
     void go_to(const Fvector& place, const std::optional<Fvector>& ahead_there, float fastest);
+    // To the first point of a patrol path, wherever a script moves it; the second one is what he looks at there. False: the
+    // level has no such path.
+    bool go_to_point(pcstr path, float fastest);
     // By the points of a patrol path from the nearest one on; false: the level has no such path.
     bool go_along(pcstr path, float fastest);
     // In the tracks of another one, so many metres behind him.
@@ -49,6 +52,7 @@ private:
     {
         None,
         Place,
+        Point,
         Path,
         Follow,
     };
@@ -69,12 +73,15 @@ private:
     float m_gap{};
     Fvector m_track{}; // the last place of his tracks in the course
 
-    void begin(Errand errand, float fastest);
+    void begin(Errand errand, const Fvector& place, u32 id, float fastest);
+    // Where the point is now is in the course.
+    void look_at_point();
     // The places of the path that come next are in the course.
     void look_along_path();
     // The tracks of the leader are; nullptr: he is gone, and they end where he was.
     CPhysicsShellHolder* look_after_leader();
-    // The place he goes to is behind him, or he passes it over for having no way there.
+    // The place he goes to is behind him, or he passes it over for having no way there. The last one is where he stays.
     void turn_to_next();
+    void pass_over();
     [[nodiscard]] float pace_after(CPhysicsShellHolder& leader, const SeatDrive& drive) const;
 };

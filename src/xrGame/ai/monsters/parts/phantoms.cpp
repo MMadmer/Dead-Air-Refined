@@ -61,17 +61,13 @@ void Phantoms::reinit()
 
 void Phantoms::join(Phantom& copy) { m_copies.push_back(&copy); }
 
-// The slot that is free now is the one of its place among those that are left.
+// The slots are alike: with a copy gone, one of those that are out is free.
 void Phantoms::leave(Phantom& copy)
 {
-    const auto found = std::ranges::find(m_copies, &copy);
-    if (found == m_copies.end())
+    if (!std::erase(m_copies, &copy))
         return;
-
-    const size_t place = size_t(found - m_copies.begin());
-    m_copies.erase(found);
-    if (place < m_slots.size())
-        m_slots[place] = time();
+    if (const auto slot = std::ranges::find(m_slots, out); slot != m_slots.end())
+        *slot = time();
 }
 
 bool Phantoms::send()
@@ -100,6 +96,7 @@ void Phantoms::dismiss()
     for (Phantom* const copy : m_copies)
         copy->dismiss();
     m_copies.clear();
+    std::ranges::replace(m_slots, out, time());
 }
 
 void Phantoms::think()
@@ -173,10 +170,10 @@ void Phantoms::show_aura()
     }
 }
 
-// The camera forgets the picture by itself once it has faded.
+// The camera forgets the picture by itself once it has faded, and lets it go with the actor.
 void Phantoms::hide_aura()
 {
-    if (m_aura)
+    if (m_aura && Actor())
         m_aura->switch_off();
     m_aura = nullptr;
 }

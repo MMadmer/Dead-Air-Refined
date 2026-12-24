@@ -1315,7 +1315,8 @@ movement code in the scripts.
   within 15 m: the step PARKS (`qs.pending`) and is applied the moment the
   destination resolves.
 - **Moved** - the poll re-reads the destination; past `max(2 m, radius)` the
-  point is moved and the step re-applied, at most once every two seconds.
+  point is moved, at most once every two seconds. A walker is given the step
+  again with it; a driver sees himself where the point is now (15.6).
 - **Gone** - a destination that resolved once and no longer does ends the step:
   the node leaves by `done` and the graph moves on.
 - **Arrival** is measured against the path's own point - where the engine put
@@ -1360,12 +1361,14 @@ gets in and drives with the functions of the engine:
 
 | Kind | Section it writes | Leaves by |
 |---|---|---|
-| `npc.board` (`vehicle: object_ref`, `seat = any\|driver\|gunner\|passenger`, `move = walk\|run`) | `vehicle_id`, `seat` | `done`: everybody of the role sits; `failed`: the scheme's signal `no_vehicle` |
+| `npc.board` (`vehicle: object_ref`, `seat = any\|driver\|gunner\|passenger`, `move = walk\|run`) | `vehicle_id`, `seat` | `done`: everybody of the role sits in that vehicle, in a seat of that kind; `failed`: the scheme's signal `no_vehicle` |
 | `npc.drive` (`place: destination`, `speed` in km/h, `crew`, `arrive: bool = true`) | `path_drive` of a drawn path; for any other destination `path_goal` of a runtime path (15.4) | `done`: the way has ended, or the destination is gone; `failed`: `no_vehicle` or `no_way` |
 | `npc.convoy` (`target: role_or_actor`, `gap`, `speed`) | `follow` or `follow_id` | at once, like `npc.follow` |
 
 - `npc.drive` and `npc.convoy` name no vehicle: it is the one the role sits in, so `npc.board` comes first. A role of
   several people may ride together: who is driven arrives with who drives.
+- A destination of `npc.drive` that moves leads the driver along with it: he is told nothing again, and the vehicle does not
+  stop for it.
 - A vehicle that is not in the world yet leaves `npc.board` waiting; one whose ref resolves is found by its id from then on.
 - There is no step to get out. The next step that says something else - `npc.goto`, `npc.hold`, `npc.anim`, the end of the
   graph - stops the vehicle and gets the role out of it, because its logic is of another scheme now.

@@ -20,7 +20,9 @@ enum class Water : u8
     LetsThrough,
 };
 
-// What stops a creature's body in a part of a level, for those who make their ways out of it. On any thread. A wall that
-// stops nobody but the player is none.
-xr_vector<std::array<Fvector, 3>> in(const CDB::MODEL& level, const Fbox& box, Water water);
+using Faces = xr_vector<std::array<Fvector, 3>>;
+
+// What stops a creature's body in a part of a level, for those who make their ways out of it: the faces are that and
+// nothing else afterwards. On any thread. A wall that stops nobody but the player is none.
+void in(const CDB::MODEL& level, const Fbox& box, Water water, Faces& faces);
 } // namespace LevelFaces

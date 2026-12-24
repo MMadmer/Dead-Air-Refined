@@ -34,6 +34,7 @@ class FlyDrive final : public GroundDrive
     float m_rested{}; // s, without a way
     float m_looks_for_perch{}; // once it has rested so long
     std::optional<Fvector> m_stop; // where it comes to a stand
+    std::optional<u32> m_end; // the node it comes down over, once it is so near
 
     void begin(bool flies);
     void lead(float dt);
@@ -49,7 +50,7 @@ public:
     using GroundDrive::GroundDrive;
 
     void load(pcstr section) override;
-    void reinit() override { gone(); }
+    void reinit() override;
     void spawned() override;
     void enter() override;
     void leave() override { gone(); }
