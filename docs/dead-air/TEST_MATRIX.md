@@ -17,7 +17,7 @@ game, `game` starts the real game on the hidden desktop.
 | `documents` | Every path and document named in a document, the source or the game's data exists, README.md leads to every document, the commands and abilities the contracts name are in the source, DEPENDENCIES.md names the pinned revisions. | `python tools/check/docs.py` | - | quick | with every change |
 | `registry` | Every check of the tools has its place in this list, what the list names exists, every suite says what it holds, and TEST_MATRIX.md is what they make. | `python tools/check/registry.py` | - | quick | with every change |
 | `contracts` | What programs that make modules rely on holds (tools/check/contracts.ini): the abilities and the C interface of the voxel ground only grow, every version once written is read, the files, options and lines of the log they go by are there, a rule they implement too has one list of cases, and a copy they carry is a file this repository has had. | `python tools/check/contracts.py` | - | quick | with every change |
-| `compile` | Every changed file compiles by itself without a warning, and clang-tidy (src/.clang-tidy) finds nothing on the lines that differ from the branch point. | `pwsh tools/build/Check-Compile.ps1 -Changed -Analyze` | PowerShell 7, Visual Studio with C++ | full | - |
+| `compile` | Every changed file compiles by itself without a warning, and clang-tidy (src/.clang-tidy) finds nothing on the lines that differ from the branch point. | `pwsh tools/build/Check-Compile.ps1 -Changed -Analyze` | PowerShell 7, Visual Studio with C++, the history of the repository | full | - |
 | `submodules` | Whoever clones the repository gets every pinned revision: the server of each submodule has it, and no patch waits to be committed to one. | `python tools/check/submodules.py` | the network | full | - |
 
 ### Engine
@@ -30,7 +30,7 @@ game, `game` starts the real game on the hidden desktop.
 | `fuzz` | No reader of foreign files leaves its memory, asks for gigabytes or never ends in a minute of search under AddressSanitizer. | `python tools/qa/fuzz.py` | the tests under AddressSanitizer | full | - |
 | `fuzz_game` | The same for the readers that need the whole engine. | `python tools/qa/fuzz.py --program GrizzlyFuzzGame` | the tests under AddressSanitizer | full | - |
 | `benches` | The measured loops run to their end and say their times; the numbers are read, not judged. | `ctest --preset windows-x64-bench` | GrizzlyTests of Release | full | - |
-| `low_memory` | The game starts and loads a level when Windows hands out addresses from the bottom, where LuaJIT's own arena has to hold its place. | `pwsh tools/qa/luajit-lowmem/Run-LowMemEngineBoot.ps1 -Rig {rig}` | PowerShell 7, the game of Release, rig | game | - |
+| `low_memory` | The game starts and loads a level when Windows hands out addresses from the bottom, where LuaJIT's own arena has to hold its place. | `pwsh tools/qa/luajit-lowmem/Run-LowMemEngineBoot.ps1 -Rig {rig}` | PowerShell 7, the game of Release, Visual Studio with C++, rig | game | - |
 
 ### Scripts
 
@@ -56,7 +56,7 @@ game, `game` starts the real game on the hidden desktop.
 | `module_items` | Items, traders, loot, recipes and patches of any config that a module brings are in the game as written, and a game without modules reads the configs it always read. | `pwsh tools/qa/items/Run-ItemsQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 | `module_quests` | Quests, behaviour graphs, orders, world rules, console commands and PDA layouts of modules in the real game, scenario by scenario. | `pwsh tools/qa/nq/Run-NqQa.ps1 -Scenario All -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 | `module_screens` | Screens, music and what a module only describes: its characters, its mode, its PDA spots. | `pwsh tools/qa/screens/Run-ScreensQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
-| `module_pieces` | A piece cut out of Cordon and put back by a module gives the picture of the level itself, is let go of and read again, survives a save on either side, and a damaged one is refused. | `pwsh tools/qa/pieces/Run-PiecesQa.ps1 -Box -460,-40,-355,410,80,675 -Away -25,300,5200 -AllowTrees -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
+| `module_pieces` | A piece cut out of Cordon and put back by a module gives the picture of the level itself, is let go of and read again, survives a save on either side, and a damaged one is refused. | `pwsh tools/qa/pieces/Run-PiecesQa.ps1 -Box -460,-40,-355,410,80,675 -Away -25,300,5200 -AllowTrees -GameRoot {game}` | PowerShell 7, the game of Release, Python's numpy, Python's Pillow, game | game | - |
 | `module_updates` | Modules update inside the game from a mock of GitHub that throttles and drops every connection: only what differs is fetched, a locked folder waits, a cut swap is completed. | `pwsh tools/qa/mods/Run-ModsQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 | `mod_browser` | The mod catalog inside the game: what it installs and refuses, protected mode, the network's mark, reviews, a forged and an older index, withdrawals. | `pwsh tools/qa/mods/Run-ModsQa.ps1 -Scenario Catalog -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
 
@@ -65,7 +65,7 @@ game, `game` starts the real game on the hidden desktop.
 | Check | Holds | Command | Needs | Level | On record |
 | --- | --- | --- | --- | --- | --- |
 | `module_saves` | What a module brings stays out of the base game's save format: with the module everything comes back, without it the world loads, and the base game's reader finds nothing it does not know. | `pwsh tools/qa/saves/Run-ModuleSavesQa.ps1 -GameRoot {game}` | PowerShell 7, the game of Release, game | game | - |
-| `old_saves` | Saves of the original game and of earlier releases load, are written again and load; a damaged extension is refused before the world is touched. | `pwsh tools/qa/Run-SerializerCompatibilityQa.ps1 -FixtureRoot {old_saves} -ResultRoot {runs}/serializer` | PowerShell 7, old_saves | game | - |
+| `old_saves` | Saves of the original game and of earlier releases load, are written again and load; a damaged extension is refused before the world is touched. | `pwsh tools/qa/Run-SerializerCompatibilityQa.ps1 -FixtureRoot {old_saves} -ResultRoot {runs}/serializer` | PowerShell 7, the game of Release, old_saves, game | game | - |
 
 ### Shaders
 
@@ -92,12 +92,12 @@ game, `game` starts the real game on the hidden desktop.
 | Check | Holds | Command | Needs | Level | On record |
 | --- | --- | --- | --- | --- | --- |
 | `update_packs` | An update of the game or of a module fetches only what differs, is killed at any moment and goes on, and ends with the files of the release to the byte. | `python tools/qa/test_update_pack.py --tool {bin}/GrizzlyDelta.exe` | Windows, GrizzlyDelta, DeadAirUpdater of Release, Go, Python's zstandard | full | - |
-| `update_patch` | A patch leaves the installation the full archive would leave, and is refused over a file somebody changed. | `pwsh tools/qa/Test-UpdatePatchFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, 7-Zip | full | - |
-| `update_in_game` | The game finds an update, fetches the differing bytes, hands over to the updater and starts again as the new version. | `pwsh tools/qa/Test-UpdateDelta.ps1 -Updater bin/x64/Release/DeadAirUpdater.exe` | PowerShell 7, the game of Release, DeadAirUpdater of Release, Go, game | game | - |
-| `content_fetch` | Content is fetched through a server that ignores ranges, drops the connection or answers late, goes on where it stopped, and only whole files are committed. | `pwsh tools/qa/Test-ContentFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, Go | full | - |
+| `update_patch` | A patch leaves the installation the full archive would leave, and is refused over a file somebody changed. | `pwsh tools/qa/Test-UpdatePatchFlow.ps1` | PowerShell 7, Windows, Visual Studio with C++, DeadAirUpdater of Release, 7-Zip | full | - |
+| `update_in_game` | The game finds an update, fetches the differing bytes, hands over to the updater and starts again as the new version. | `pwsh tools/qa/Test-UpdateDelta.ps1 -Updater bin/x64/Release/DeadAirUpdater.exe` | PowerShell 7, the game of Release, DeadAirUpdater of Release, GrizzlyDelta of Release, Go, Visual Studio with C++, 7-Zip, Python's zstandard, game | game | - |
+| `content_fetch` | Content is fetched through a server that ignores ranges, drops the connection or answers late, goes on where it stopped, and only whole files are committed. | `pwsh tools/qa/Test-ContentFlow.ps1` | PowerShell 7, Windows, DeadAirUpdater of Release, GrizzlyDelta of Release, GrizzlyPack of Release, Go, Python's zstandard, converter | full | - |
 | `content_size` | The bundles of five gigabytes of content are cut the way the design says. | `pwsh tools/qa/Test-ContentScale.ps1 -ConverterPath {converter}` | PowerShell 7, converter | full | - |
-| `content_setup` | The Setup wizard fetches content through its own window's loop: a slow fetch lives, one left by an earlier attempt is stopped, and two never run side by side. | `pwsh tools/qa/Test-InstallerContentFetch.ps1` | PowerShell 7, Windows, the game of Release, DeadAirUpdater of Release, the network, converter, editor | full | - |
-| `content_gate` | The game loads no level over content that is missing, damaged or of another version, says so and repairs it. | `pwsh tools/qa/Test-ContentGate.ps1 -Rig {rig}` | PowerShell 7, the game of Release, rig | game | - |
+| `content_setup` | The Setup wizard fetches content through its own window's loop: a slow fetch lives, one left by an earlier attempt is stopped, and two never run side by side. | `pwsh tools/qa/Test-InstallerContentFetch.ps1` | PowerShell 7, Windows, the game of Release, DeadAirUpdater of Release, the uninstaller of Release, GrizzlyDelta of Release, GrizzlyPack of Release, Python's zstandard, the network, converter, editor | full | - |
+| `content_gate` | The game loads no level over content that is missing, damaged or of another version, says so and repairs it. | `pwsh tools/qa/Test-ContentGate.ps1 -Rig {rig}` | PowerShell 7, the game of Release, rig, game | game | - |
 
 ## Suites of GrizzlyTests
 

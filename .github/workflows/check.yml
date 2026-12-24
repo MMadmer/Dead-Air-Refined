@@ -146,7 +146,7 @@ jobs:
       - run: python -m pip install -r tools/check/requirements.txt
       - run: >-
           python tools/check.py --build --config Release --level full
-          --has windows,pwsh,go,7z,numpy,zstandard,luajit,tests,sound,release,delta,updater
+          --has windows,pwsh,msvc,go,7z,numpy,zstandard,luajit,tests,sound,release,delta,updater
       - if: always()
         uses: actions/upload-artifact@v7
         with:
