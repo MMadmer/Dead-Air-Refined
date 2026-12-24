@@ -10,7 +10,7 @@ foreach (_module IN LISTS _modules ITEMS xrContentSync xrNet xrVoxel)
 endforeach()
 
 if (WIN32)
-    set(_windows xrAICore xrEngine xrGame xrParticles xrPhysics xrScriptEngine xrServices xrSound xrUICore)
+    set(_windows xrAICore xrEngine xrGame xrNav xrParticles xrPhysics xrScriptEngine xrServices xrSound xrUICore)
     foreach (_module IN LISTS _windows ITEMS utils Layers xr_3da)
         add_subdirectory(${_module})
     endforeach()
