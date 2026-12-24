@@ -178,7 +178,11 @@ reused for the next ones and dropped when it refuses. Five attempts in a row tha
 bring nothing end the download and keep what is there. The whole archive resumes
 the same way; what was fetched of it is removed as soon as the archive is written
 and checked. Before the download the free space is compared with what the bytes
-still to come and the patch archive - or the whole archive twice - will take. The check that finds another version, or none, empties the folder.
+still to come and the patch archive - or the whole archive twice - will take, and
+again before a delta that failed gives way to the whole archive: without the room
+nothing is fetched, and the window says how much is needed and how much is free.
+Content of the new version that has no room beside the update is left to the start
+after it. The check that finds another version, or none, empties the folder.
 
 ### The update pack
 
@@ -263,8 +267,9 @@ content, and a mod must not be able to grant itself a content opt-out.
 
 ## Update application
 
-The game copies the external updater into the version-specific cache and exits.
-The updater then:
+The game takes the name every updater of the installation holds (`Local\DeadAirRefined.Update`),
+copies the external updater into the version-specific cache, starts it with that name in its hands
+(`UpdaterProgram`) and exits. Two programs therefore never prepare one updater. The updater then:
 
 1. waits for the game process to finish, and puts back what an update before
    this one left half done (*One step or none* below);
@@ -273,8 +278,9 @@ The updater then:
    files and more than 1 GiB of expanded size;
 4. takes a `refined-version` snapshot of the managed file set - hard links, as
    files are only ever replaced by a rename; copies on a volume without them and
-   for the service folder, whose files the maintenance program writes in place -
-   and writes the journal that names it;
+   for the service folder, whose files the maintenance program writes in place.
+   Copies and lists go through to the disk, and `complete.txt`, written last, says
+   how many names the lists hold; then it writes the journal that names the snapshot;
 5. applies the payload with atomic file replacement, then deletes the files in
    the snapshot scope that the incoming manifest does not name, and the folders
    they were the last ones in;
@@ -311,10 +317,16 @@ looks for it before it reads anything else (`UpdateJournal`, called first in
 the updater out of `update-cache\recovery` with `--recover` and leaves. The updater
 puts the snapshot back, one rename a file, removes the files the new version had
 added, deletes the journal and starts the game again; a recovery that is cut off
-as well is simply done again. While an updater works it holds the mutex
-`Local\DeadAirRefined.Update`, and a game started meanwhile leaves without a word.
-`Setup.exe` puts every managed file in place itself and deletes the journal with
-its snapshot.
+as well is simply done again. The game never starts over a journal. While somebody else holds
+the updater's name it leaves without a word; when the updater does not start, it says so and
+where Setup is.
+
+A recovery has an end. The updater holds the snapshot against its `complete.txt` first: when a
+list, a file or the mark itself is missing, no later start could put the installation back, so it
+changes nothing, keeps the journal and tells the player to install the game over its files. When a
+file only cannot be written now - another program holds it - the player is told to close such
+programs and start the game again. `Setup.exe` puts every managed file in place itself and deletes
+the journal with its snapshot.
 
 An update applied by the updater of an older version has no journal and behaves as
 that version did.

@@ -22,6 +22,8 @@ target_sources(xrServices PRIVATE
     RemoteConfig.h
     UpdateService.cpp
     UpdateService.h
+    UpdaterProgram.cpp
+    UpdaterProgram.h
 )
 
 target_include_directories(xrServices

@@ -12,24 +12,26 @@
 // (--recover) and leaves; the updater starts the game again.
 
 #include <filesystem>
-#include <string>
+#include <string_view>
 
 namespace UpdateJournal
 {
-// Held by the updater while it changes the installation.
-inline constexpr wchar_t MutexName[] = L"Local\\DeadAirRefined.Update";
+// Held while the installation is changed: by the game from the moment it prepares the updater, and by
+// the updater until it ends.
+inline constexpr char MutexName[] = "Local\\DeadAirRefined.Update";
+
+// Where the player finds Setup, which puts right an installation the snapshot cannot.
+inline constexpr char SetupPage[] = "https://github.com/MMadmer/Dead-Air-Refined/releases/latest";
 
 std::filesystem::path Backups(const std::filesystem::path& root);
 
-// Written through to the disk. `backup` is a folder of Backups().
-bool Begin(const std::filesystem::path& root, const std::filesystem::path& backup);
+// `write` puts a text into a file, through to the disk. `backup` is a folder of Backups() that is on
+// the disk already.
+using Write = bool (*)(const std::filesystem::path& path, std::string_view text);
+bool Begin(const std::filesystem::path& root, const std::filesystem::path& backup, Write write);
 void End(const std::filesystem::path& root);
 
 bool Unfinished(const std::filesystem::path& root);
 // The snapshot the journal names, empty when it names none that is there.
 std::filesystem::path Backup(const std::filesystem::path& root);
-
-// Starts the updater to put the snapshot back and `commandLine` after it. True when that is under
-// way, by this call or already: the caller has to leave.
-bool StartRecovery(const std::filesystem::path& root, const std::wstring& commandLine);
 } // namespace UpdateJournal
