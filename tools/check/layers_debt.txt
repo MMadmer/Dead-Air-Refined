@@ -95,7 +95,6 @@ layer src/xrEngine/IGame_Persistent.cpp src/xrEngine/Environment.h
 layer src/xrEngine/IGame_Persistent.cpp src/xrEngine/da_media.h
 layer src/xrEngine/IGame_Persistent.h src/xrEngine/Environment.h
 layer src/xrEngine/IGame_Persistent.h src/xrServerEntities/gametype_chooser.h
-layer src/xrEngine/RainSound.cpp src/xrServerEntities/ai_sounds.h
 layer src/xrEngine/WindVegSound.cpp src/xrEngine/Environment.h
 layer src/xrEngine/WindVegSound.h src/xrEngine/env/Wind.h
 layer src/xrEngine/camera/CameraRig.cpp src/xrEngine/Environment.h
@@ -146,9 +145,6 @@ layer src/xrPhysics/ph_ice.cpp src/xrEngine/Environment.h
 layer src/xrPhysics/ph_ice.cpp src/xrEngine/IGame_Persistent.h
 layer src/xrPhysics/ph_ice.cpp src/xrEngine/da_ice.h
 layer src/xrSound/SoundRender_Core.cpp src/xrEngine/IGameFont.hpp
-layer src/xrSound/SoundRender_Emitter.cpp src/xrServerEntities/ai_sounds.h
-layer src/xrSound/SoundRender_Source.cpp src/xrServerEntities/ai_sounds.h
-layer src/xrSound/SoundSelection.cpp src/xrServerEntities/ai_sounds.h
 layer src/xrSound/stdafx.h src/xrCDB/xrCDB.h
 machine-path tools/asset_pipeline/common.py 2
 machine-path tools/asset_pipeline/encode_seasons.py 1

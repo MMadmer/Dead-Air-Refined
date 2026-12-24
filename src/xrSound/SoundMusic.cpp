@@ -30,17 +30,17 @@ void SoundMusic::Deck::cut()
             voice.cut();
 }
 
-void SoundMusic::Deck::update(const SoundFrame& frame, const SoundVoice::Tick& tick)
+void SoundMusic::Deck::update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Gains& buses)
 {
     for (u32 i = 0; i < voices.size(); ++i)
     {
         if (!voices[i].id())
             continue;
         const CSoundRender_Source& sound = *states[i].chain.parts[0];
-        states[i].gain = volume * sound.header().base_volume * frame.music_volume;
+        states[i].gain = volume * sound.header().base_volume;
         states[i].held = frame.music_held;
         voices[i].tell(states[i]);
-        (void)voices[i].update(tick);
+        (void)voices[i].update(tick, buses);
     }
 }
 
@@ -100,9 +100,8 @@ SoundMusic::Deck* SoundMusic::free_deck()
     return deck != m_decks.end() ? &*deck : nullptr;
 }
 
-void SoundMusic::update(const SoundFrame& frame, float dt, double now)
+void SoundMusic::update(const SoundFrame& frame, const SoundVoice::Tick& tick, const SoundMix::Gains& buses, double now)
 {
-    const SoundVoice::Tick tick{ .dt = dt, .clock = m_device.clock() };
     // When the next track begins is known anew once the current one goes on.
     if (m_next && frame.music_held && tick.clock < m_next->voices[0].due())
     {
@@ -110,7 +109,7 @@ void SoundMusic::update(const SoundFrame& frame, float dt, double now)
         m_next = nullptr;
     }
     for (Deck& deck : m_decks)
-        deck.update(frame, tick);
+        deck.update(frame, tick, buses);
     // Stopped before it had begun.
     if (m_next && m_next->empty())
         m_next = nullptr;
@@ -126,7 +125,7 @@ void SoundMusic::update(const SoundFrame& frame, float dt, double now)
             return;
         m_next_try = now + RETRY;
         begin(*deck, now, 0);
-        deck->update(frame, tick);
+        deck->update(frame, tick, buses);
         m_current = deck;
         m_picked = NONE;
         return;
@@ -139,7 +138,7 @@ void SoundMusic::update(const SoundFrame& frame, float dt, double now)
     if (Deck* deck = free_deck())
     {
         begin(*deck, now, m_device.end_of(playing.source(), playing.stream()->queued_seconds()));
-        deck->update(frame, tick);
+        deck->update(frame, tick, buses);
         m_next = deck;
     }
 }
@@ -154,7 +153,12 @@ void SoundMusic::begin(Deck& deck, double now, ALint64SOFT due)
     for (u32 i = 0; i < track.sounds.size() && track.sounds[i]; ++i)
     {
         SoundVoiceState& state = deck.states[i];
-        state = { .id = ++m_last_id, .begins = now, .looped = looped, .streamed = true, .flat = true };
+        state = { .id = ++m_last_id,
+            .begins = now,
+            .looped = looped,
+            .streamed = true,
+            .bus = SoundMixTable::MUSIC,
+            .flat = true };
         state.chain.add(track.sounds[i]);
         if (track.sounds[1])
             state.position = { i ? .5f : -.5f, 0.f, .3f };

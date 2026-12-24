@@ -380,7 +380,7 @@ foreach ($pair in @(@('bad_size', 'ends before data_0001: 5 of its 9 bytes'), @(
 }
 
 Assert-That 'the game''s list and the module''s #file patch of it' ($log -match '\* \[streamer\] copyrighted: 8 line\(s\) of the game''s list, 4 sound\(s\) of modules by their descriptions')
-Assert-That 'the script calls are there' ((& $s 'api') -eq '1' -and (& $s 'mode') -eq 'true')
+Assert-That 'the script calls are there' ((& $s 'api') -eq '2' -and (& $s 'mode') -eq 'true')
 foreach ($row in @(
         @('sound_qa\cr_rep', 'true', 'sound_qa\free'), @('sound_qa\cr_none', 'true', 'nil'), @('sound_qa\cr_bad', 'true', 'nil'),
         @('sound_qa\cr_missing', 'true', 'nil'), @('sound_qa\free', 'false', 'nil'), @('sound_qa\listed', 'true', 'sound_qa\free'),

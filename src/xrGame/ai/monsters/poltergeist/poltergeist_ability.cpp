@@ -157,7 +157,7 @@ void CPoltergeist::StrangeSounds(const Fvector& position)
                 if (!mtl_pair->CollideSounds.empty())
                 {
                     VERIFY2(!mtl_pair->CollideSounds.empty(), mtl_pair->dbg_Name());
-                    ref_sound& randSound = mtl_pair->CollideSounds[Random.randI(mtl_pair->CollideSounds.size())];
+                    ref_sound& randSound = mtl_pair->next_collide_sound();
                     m_strange_sound.clone(randSound, st_Effect, sg_SourceType);
                     Fvector pos;
                     pos.mad(position, dir, ((l_rq.range - 0.1f > 0) ? l_rq.range - 0.1f : l_rq.range));

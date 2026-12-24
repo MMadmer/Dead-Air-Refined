@@ -1,15 +1,12 @@
 ////////////////////////////////////////////////////////////////////////////
-//	Module 		: ai_sounds.h
+//	Module 		: SoundTypes.h
 //	Created 	: 15.08.2002
 //  Modified 	: 15.08.2002
 //	Author		: Dmitriy Iassenev
-//	Description : Sounds for AI personalities
+//	Description : What a sound is to the creatures
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
-#ifndef ai_soundsH
-#define ai_soundsH
-#include "xrCore/xr_token.h"
 
 enum ESoundTypes : u32
 {
@@ -79,10 +76,3 @@ enum ESoundTypes : u32
     SOUND_TYPE_WEAPON_GRENADELAUNCHER = SOUND_TYPE_WEAPON,
     SOUND_TYPE_WEAPON_ROCKETLAUNCHER = SOUND_TYPE_WEAPON,
 };
-
-#define CROUCH_SOUND_FACTOR .3f
-#define ACCELERATED_SOUND_FACTOR .5f
-
-extern const xr_token anomaly_type_token[];
-
-#endif

@@ -19,7 +19,7 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "movement_manager.h"
 #include "location_manager.h"
-#include "xrServerEntities/ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 #include "sound_player.h"
 #include "ai/monsters/rats/ai_rat_impl.h"
 #include "ai_space.h"

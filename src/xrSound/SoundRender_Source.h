@@ -3,6 +3,7 @@
 #include "Sound.h"
 #include "SoundCache.h"
 #include "SoundCatalog.h"
+#include "SoundMixTable.h"
 
 #include <array>
 
@@ -27,6 +28,7 @@ class CSoundRender_Source final : public CSound_source
     shared_str m_path;
     shared_str m_name;
     SoundHeader m_header;
+    u8 m_bus{ SoundMixTable::NONE };
 
 public:
     mutable SoundStreamerWord streamer_word;
@@ -37,6 +39,8 @@ public:
 
     [[nodiscard]] const SoundHeader& header() const { return m_header; }
     [[nodiscard]] pcstr path() const { return m_path.c_str(); }
+    // By its name or its description; NONE when its type tells.
+    [[nodiscard]] u8 bus() const { return m_bus; }
     [[nodiscard]] double seconds() const { return double(m_header.frames) / m_header.rate; }
 
     [[nodiscard]] pcstr file_name() const override { return m_name.c_str(); }

@@ -1,0 +1,20 @@
+; A sound is as loud as its bus and the one that belongs to make it: by its name, or by the word of whoever plays it.
+[scene]
+seconds = 3
+[mix]
+buses = near, far
+[bus_near]
+names  = tone
+volume = -6
+[bus_far]
+parent = near
+volume = -4
+[sound.named]
+file = tone
+[sound.told]
+file  = tone
+start = 1.5
+bus   = far
+[expect]
+level.near = 0.2, 0.9, front left, -31, -30
+level.far  = 1.7, 2.4, front left, -35, -34

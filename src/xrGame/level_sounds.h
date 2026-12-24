@@ -56,6 +56,7 @@ class CLevelSoundManager
     CSoundObstacles m_obstacles;
     u32 m_NextTrackTime;
     int m_CurrentTrack;
+    u32 m_LastTrack{ u32(-1) };
     float m_CurrentVolume;
 
 public:

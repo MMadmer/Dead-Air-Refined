@@ -6,7 +6,7 @@
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrServer_Objects_ALife_Items.h"
-#include "ai_sounds.h"
+#include "xrSound/SoundTypes.h"
 
 #include "Level.h"
 #include "Include/xrRender/Kinematics.h"
