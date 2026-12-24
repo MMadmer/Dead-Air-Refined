@@ -33,7 +33,7 @@ constexpr float kMargin = 0.035f;
 // The camera looks along z at a model of radius one: far enough for the shaders' view vectors to run near parallel.
 constexpr float kMiddle = 3.f, kNear = 1.95f, kFar = 4.05f;
 
-constexpr pcstr kPosition = "$user$item_position", kNormal = "$user$item_normal", kColour = "$user$item_colour",
+constexpr pcstr kPosition = "$user$item_position", kColour = "$user$item_colour",
                 kDepth = "$user$item_depth";
 
 struct Key
@@ -100,7 +100,7 @@ struct Module
     xr_vector<Slot> slots;
     u64 bytes{};
 
-    ref_rt position, normal, colour, depth;
+    ref_rt position, colour, depth;
     u32 width{}, height{}; // the G-buffer's
     u32 drawn_ms{};
     ref_shader resolve;
@@ -122,7 +122,6 @@ public:
             return;
         C.r_Pass("da_item_picture", "da_item_picture", FALSE, FALSE, FALSE);
         C.r_dx11Texture("s_item_position", kPosition);
-        C.r_dx11Texture("s_item_normal", kNormal);
         C.r_dx11Texture("s_item_colour", kColour);
         C.r_dx11Texture("s_item_depth", kDepth);
         C.r_End();
@@ -152,7 +151,6 @@ void release_slot(Picture& p)
 void release_scratch()
 {
     g.position.destroy();
-    g.normal.destroy();
     g.colour.destroy();
     g.depth.destroy();
     g.width = g.height = 0;
@@ -352,8 +350,6 @@ bool make_scratch(u32 w, u32 h)
         h = std::max(h, g.height);
         release_scratch();
         g.position.create(kPosition, w, h, gvk::FMT_A16B16G16R16F, 1);
-        if (!RImplementation.o.gbuffer_opt)
-            g.normal.create(kNormal, w, h, gvk::FMT_A16B16G16R16F, 1);
         g.colour.create(kColour, w, h, gvk::FMT_A8R8G8B8, 1);
         g.depth.create(kDepth, w, h, gvk::FMT_D24S8, 1);
         g.width = w;
@@ -426,12 +422,8 @@ bool draw(const Key& key, Picture& p, const xr_vector<dxRender_Visual*>& parts)
 
     CBackend& cmd = RCache;
     CRenderTarget& target = *RImplementation.Target;
-    gvk::RenderTargetView* normal = g.normal ? g.normal->pRT : nullptr;
     gvk::DepthStencilView* depth = g.depth->pZRT[cmd.context_id];
-    if (normal)
-        target.u_setrt(cmd, g.width, g.height, g.position->pRT, normal, g.colour->pRT, depth);
-    else
-        target.u_setrt(cmd, g.width, g.height, g.position->pRT, g.colour->pRT, nullptr, depth);
+    target.u_setrt(cmd, g.width, g.height, g.position->pRT, g.colour->pRT, nullptr, depth);
     cmd.ClearRT(g.position, {});
     cmd.ClearRT(g.colour, {});
     cmd.ClearZB(depth, 1.f, 0);

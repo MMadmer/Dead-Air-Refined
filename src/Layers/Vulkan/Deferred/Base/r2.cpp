@@ -425,21 +425,6 @@ static class cl_da_sky_tint : public R_constant_setup
     }
 } binder_da_sky_tint;
 
-// Cloud shadows (the sunmask hook in shadow.h): z = shadow density from the weather's
-// cloudiness (clouds_color.w) - thin cirrus barely dims, a heavy deck cuts up to half the
-// sun, and overcast kills the sun itself anyway - w = noise cells per cloud-projection UV
-// tile (the sun pass supplies the m_sunmask projection; its 0.002 scale makes one UV
-// = 500 m, so w=5 puts a shadow blob at ~100 m). Density zero short-circuits the branch.
-static class cl_da_cloud_shadow : public R_constant_setup
-{
-    void setup(CBackend& cmd_list, R_constant* C) override
-    {
-        const env::WeatherFrame& weather = env::frame().weather;
-        const float cover = clampr((weather.clouds_color.w - 0.15f) * 1.3f, 0.f, 1.f);
-        cmd_list.set_c(C, 0.f, 0.f, cover * 0.55f, 5.f);
-    }
-} binder_da_cloud_shadow;
-
 // Tonemap tinting: y = white point, z = luminance-tonemap share, w = late-desaturation power.
 // Consumed by tonemap() in common_functions.h; a zero constant reproduces stock exactly.
 static class cl_da_tonemap_params : public R_constant_setup
@@ -613,23 +598,6 @@ static class cl_alpha_ref : public R_constant_setup
     }
 } binder_alpha_ref;
 
-// Defined in ResourceManager.cpp
-IReader* open_shader(pcstr shader);
-
-// Returns true if compute shaders for HDAO Ultra exist
-[[maybe_unused]] static bool ssao_hdao_cs_shaders_exist()
-{
-    IReader* hdao_cs      = open_shader("ssao_hdao.cs");
-    IReader* hdao_cs_msaa = open_shader("ssao_hdao_msaa.cs");
-
-    const bool exist      = hdao_cs && hdao_cs_msaa;
-
-    FS.r_close(hdao_cs);
-    FS.r_close(hdao_cs_msaa);
-
-    return exist;
-}
-
 // The main render target, and the upscaler it is sized for: the SDK context starts once the
 // targets exist, and when it cannot, the targets are made again at the display size.
 static void create_main_target()
@@ -661,7 +629,6 @@ void CRender::create()
     xrRender_apply_preset();
 
     m_skinning = false;
-    m_MSAASample = -1;
 
     // For ATI it's much faster to use D32F format
     o.smap_format = HW.Caps.id_vendor == 0x1002 ? gvk::FMT_D32F_LOCKABLE : gvk::FMT_D24X8;
@@ -702,36 +669,6 @@ void CRender::create()
     o.distortion_enabled = (strstr(Core.Params, "-nodistort")) ? FALSE : TRUE;
     o.distortion = o.distortion_enabled;
     o.disasm = (strstr(Core.Params, "-disasm")) ? TRUE : FALSE;
-    o.ssao_blur_on = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_BLUR) && (ps_r_ssao != 0);
-    o.ssao_opt_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_OPT_DATA) && (ps_r_ssao != 0);
-    o.ssao_half_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HALF_DATA) && o.ssao_opt_data && (ps_r_ssao != 0);
-    o.ssao_hdao = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HDAO) && (ps_r_ssao != 0);
-    o.ssao_ultra = ssao_hdao_cs_shaders_exist();
-    o.ssao_hbao = !o.ssao_hdao && ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HBAO) && (ps_r_ssao != 0);
-
-    //	TODO: fix hbao shader to allow to perform per-subsample effect!
-    if (o.ssao_hbao && HW.Caps.id_vendor == 0x1002)
-        o.hbao_vectorized = true;
-    else
-        o.hbao_vectorized = false;
-
-    o.dx11_sm4_1 = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
-
-    //	MSAA option dependencies
-    o.msaa = !!ps_r3_msaa;
-    o.msaa_samples = (1 << ps_r3_msaa);
-
-    o.msaa_alphatest = 0;
-    if (o.msaa)
-    {
-        if (ps_r3_msaa_atest == 1)
-            o.msaa_alphatest = MSAA_ATEST_DX10_1_ATOC;
-        else if (ps_r3_msaa_atest == 2)
-            o.msaa_alphatest = MSAA_ATEST_DX10_1_NATIVE;
-    }
-
-    o.gbuffer_opt = ps_r2_ls_flags.test(R3FLAG_GBUFFER_OPT);
-
     o.tessellation = ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION);
 
     // constants
@@ -743,7 +680,6 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_fog", &binder_da_fog);
     Resources->RegisterConstantSetup("da_fog2", &binder_da_fog2);
     Resources->RegisterConstantSetup("da_sky_tint", &binder_da_sky_tint);
-    Resources->RegisterConstantSetup("da_cloud_shadow", &binder_da_cloud_shadow);
     Resources->RegisterConstantSetup("da_tonemap_params", &binder_da_tonemap_params);
     Resources->RegisterConstantSetup("da_spec", &binder_da_spec);
     Resources->RegisterConstantSetup("da_pbr", &binder_da_pbr);

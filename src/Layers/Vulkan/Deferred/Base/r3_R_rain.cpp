@@ -173,10 +173,10 @@ void render_rain::flush()
     PIX_EVENT_CTX(cmd_list_imm, RainApply);
 
     cmd_list_imm.set_pass_targets(
-        RImplementation.Target->rt_Color, /*rt_Normal*/
+        RImplementation.Target->rt_Color,
         nullptr,
         nullptr,
-        RImplementation.Target->rt_MSAADepth
+        RImplementation.Target->rt_Render_Depth
     );
     RImplementation.Target->draw_rain(cmd_list_imm, RainLight);
     RainLight.frame_render = Device.dwFrame;

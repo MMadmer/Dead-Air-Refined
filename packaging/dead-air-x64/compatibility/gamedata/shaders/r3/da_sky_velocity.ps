@@ -10,11 +10,7 @@ uniform float3x4 m_v2w;
 
 float2 main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position) : SV_Target
 {
-#ifdef USE_MSAA
-	const float z = s_position.Load(int2(pos2d.xy), 0).z;
-#else
 	const float z = s_position.Load(int3(pos2d.xy, 0)).z;
-#endif
 	if (z != 0.0f)
 		discard;
 

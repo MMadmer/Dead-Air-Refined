@@ -8,15 +8,13 @@ namespace xray::render
 
 // r3xx code-path (MRT)
 #define     r2_RT_depth         "$user$depth"       // MRT
-#define     r2_RT_MSAAdepth     "$user$msaadepth"   // MRT
+#define     r2_RT_render_depth  "$user$render_depth" // the scene's depth while an upscaler runs
 #define     r2_RT_P             "$user$position"    // MRT
-#define     r2_RT_N             "$user$normal"      // MRT
 #define     r2_RT_albedo        "$user$albedo"      // MRT
 
 // other
 #define     r2_RT_SSR           "$user$ssr"         // --- scene grab for water SSLR
 #define     r2_RT_accum         "$user$accum"       // --- 16 bit fp or 16 bit fx
-#define     r2_RT_accum_temp    "$user$accum_temp"  // --- 16 bit fp - only for HW which doesn't feature fp16 blend
 
 #define     r2_T_envs0          "$user$env_s0"
 #define     r2_T_envs1          "$user$env_s1"
@@ -27,14 +25,11 @@ namespace xray::render
 // 3D PDA: the whole PDA dialog rasterized once per frame; the pda screen material samples it.
 #define     r2_RT_ui            "$user$ui"
 #define     r2_RT_generic0      "$user$generic0"
-#define     r2_RT_generic0_r    "$user$generic0_r"
 
 #define     r2_RT_generic1      "$user$generic1"
-#define     r2_RT_generic1_r    "$user$generic1_r"
 
 #define     r2_RT_generic2      "$user$generic2"    // --- // Igor: for volumetric lights
 #define     r2_RT_generic       "$user$generic"     // --- actually generic3
-#define     r2_RT_generic_r     "$user$generic_r"
 
 #define     r2_RT_SunShaftsMask "$user$SunShaftsMask"
 #define     r2_RT_SunShaftsMaskSmoothed "$user$SunShaftsMaskSmoothed"
@@ -55,8 +50,7 @@ namespace xray::render
 #define     r2_RT_da_mblur_tile "$user$da_mblur_tile" // motion blur: the longest motion of each tile, RG16F
 #define     r2_RT_da_mblur_near "$user$da_mblur_near" // motion blur: of each tile and its neighbours, RG16F
 
-#define     r2_RT_ssao_temp     "$user$ssao_temp"   // temporary rt for ssao calculation
-#define     r2_RT_half_depth    "$user$half_depth"  // temporary rt for ssao/hbao calculation
+#define     r2_RT_ssao_temp     "$user$ssao_temp"   // the ambient occlusion combine_1 reads
 
 #define     r2_RT_bloom1        "$user$bloom1"
 #define     r2_RT_bloom2        "$user$bloom2"
@@ -65,7 +59,6 @@ namespace xray::render
 #define     r2_RT_luminance_cur "$user$tonemap"     // --- result
 #define     r2_RT_luminance_pool "$user$luminance"  // --- pool
 
-#define     r2_RT_smap_surf     "$user$smap_surf"   // --- directional
 #define     r2_RT_smap_depth    "$user$smap_depth"  // --- directional
 #define     r2_RT_smap_cache    "$user$smap_cache"  // the lamps' static casters (da_smap_cache.cpp)
 #define     r2_RT_smap_rain     "$user$smap_rain"
@@ -95,11 +88,11 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 // A = metres to the nearest bank) and the ripple simulation's ping-pong pair (R = height now,
 // G = height one step back), a window of env::WaterFrame::ripple_size metres around the
 // camera. Mapped by da_water_map / da_water_map2 and da_water_rip.
-// Only the ripple pair is a render target. The field is a CPU bake uploaded once per level as
+// Only the ripple is a render target. The field is a CPU bake uploaded once per level as
 // a plain immutable texture (r4_water_field.cpp), so it lives under the same $user$ namespace
 // but never appears in the render target list.
-// The pair is named like rt_Base: the index is appended, so the ping-pong halves are
-// "$user$water_ripple0" and "$user$water_ripple1" and a pass can bind either by name.
+// "$user$water_ripple0" is the finished step every reader binds; the solver's last scratch buffer and it exchange
+// their images.
 #define r2_RT_water_field "$user$water_field"
 #define r2_RT_water_ripple "$user$water_ripple"
 #define r2_RT_water_ripple_fft "$user$water_ripple_fft"
@@ -108,7 +101,7 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 // at the screen's own aspect so a drop is round, stepped by phase_visor_drops. R = the water's
 // thickness in millimetres, G = the film left behind by a trail or a wipe, BA = the velocity of
 // the water at this texel in millimetres per second. "0" is the finished step every reader
-// binds; the scratch is what the step is written into before it is copied there.
+// binds; a step is drawn into the scratch and the two then exchange their images.
 #define r2_RT_visor_drops "$user$visor_drops"
 // The puddle fill map: how deep rain would stand at this texel, R16F, 0..1 of
 // env::WaterMap::fill_depth. Baked in the same sweep as the field above and uploaded
@@ -180,7 +173,7 @@ const u32 TEX_material_LdotN = 128; // diffuse, X, almost linear = small res
 const u32 TEX_material_LdotH = 256; // specular, Y
 const u32 TEX_material_Count = 4; // Number of materials, Z
 const u32 TEX_jitter = 64;
-const u32 TEX_jitter_count = 5; // for HBAO
+const u32 TEX_jitter_count = 4;
 
 // deffer
 #define SE_R2_NORMAL_HQ     0 // high quality/detail
@@ -193,14 +186,6 @@ const u32 TEX_jitter_count = 5; // for HBAO
 #define SE_L_NORMAL         2 // typical, scaled
 #define SE_L_FULLSIZE       3 // full texture coverage
 #define SE_L_TRANSLUENT     4 // with opacity/color mask
-
-// mask
-#define SE_MASK_SPOT        0
-#define SE_MASK_POINT       1
-#define SE_MASK_DIRECT      2
-#define SE_MASK_ACCUM_VOL   3
-#define SE_MASK_ACCUM_2D    4
-#define SE_MASK_ALBEDO      5
 
 // sun
 #define SE_SUN_NEAR         0

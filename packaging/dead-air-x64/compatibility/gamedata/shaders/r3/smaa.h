@@ -6,19 +6,14 @@
 // (gamedata\shaders\d3d11\smaa.hlsli) into the Dead Air r3 shader dialect.
 //
 // Environment prologue below replaces the donor's per-file setup: common.h brings the
-// engine samplers (smp_rtlinear / smp_nofilter) and s_image; SM_5 / SM_4_1 come from the
-// engine's shader-option list (r4_shaders.cpp); screen_res is the engine constant
+// engine samplers (smp_rtlinear / smp_nofilter) and s_image; screen_res is the engine constant
 // (W, H, 1/W, 1/H) bound by name (Blender_Recorder_StandartBinding.cpp), so
 // SMAA_RT_METRICS - which SMAA wants as (1/W, 1/H, W, H) - is its .zwxy swizzle.
 // The donor used the identical swizzle on its scaled_screen_res.
 
 #include "common.h"
 
-#if defined(SM_5) || defined(SM_4_1)
     #define SMAA_HLSL_4_1
-#else
-    #define SMAA_HLSL_4
-#endif
 
 uniform float4 screen_res; // x=W, y=H, z=1/W, w=1/H
 #define SMAA_RT_METRICS screen_res.zwxy

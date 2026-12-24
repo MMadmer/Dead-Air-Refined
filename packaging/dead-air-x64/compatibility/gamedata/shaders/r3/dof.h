@@ -47,11 +47,7 @@ float CombinedDOFFactor(float depth, float2 reciprocalRange, float2 center)
 
 float calculate_dof_factor(float2 center)
 {
-	#ifndef USE_MSAA
 	   float 	depth		= s_position.Sample( smp_nofilter, center).z;
-	#else
-	   float 	depth		= s_position.Load( int3( center * pos_decompression_params2.xy ,0),0 ).z;
-	#endif
 
 	if (depth <= EPSDEPTH)	depth = dof_params.w;
 
@@ -93,11 +89,7 @@ float3	dof(float3 image, float2 center, float centerDepth)
 	{
 		float2 	tap 		= center + o[i];
 		float3	tap_color	= s_image.Sample( smp_nofilter, tap ).rgb;
-#ifndef USE_MSAA
       float 	tap_depth 	= s_position.Sample( smp_nofilter, tap).z;
-#else
-      float 	tap_depth 	= s_position.Load( int3( tap* pos_decompression_params2.xy,0),0).z;
-#endif
 		[flatten] if (tap_depth <= EPSDEPTH)	tap_depth = dof_params.w;
 		float 	tap_contrib	= CombinedDOFFactor(tap_depth, reciprocalRange, tap);
 

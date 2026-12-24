@@ -20,14 +20,9 @@ bool da_first_person_depth(float depth) { return depth < da_hud_light2.x; }
 
 bool da_first_person(int2 pixel, float view_z)
 {
-#ifdef USE_MSAA
-	// A multisampled depth has no copy: the longest held item's reach decides.
-	return view_z < 1.1f;
-#else
 	[branch] if (view_z > DA_FIRST_PERSON_REACH)
 		return false;
 	return da_first_person_depth(s_depth_copy.Load(int3(pixel, 0)).x);
-#endif
 }
 
 #endif // DA_FIRST_PERSON_H

@@ -19,10 +19,7 @@ Texture2D<float4>	at_source	: register( t0 );
 #else
 Texture2D<float2>	at_source	: register( t0 );
 #endif
-Texture2D<float>	at_depth	: register( t1 );
-Texture2D<float4>	at_position	: register( t2 );
-Texture2D<float4>	at_normal	: register( t3 );
-Texture2D<uint2>	at_guide	: register( t4 );	// rt_guide.hlsl, in place of the three above
+Texture2D<uint2>	at_guide	: register( t1 );	// rt_guide.hlsl
 
 #ifdef RT_ATROUS_FIRST
 RWTexture2D<float2>			at_out	: register( u0 );
