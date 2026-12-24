@@ -396,7 +396,7 @@ r__bloom_knee	0.5	float value in range [0.050,8.000]
 r__bloom_threshold	0.5	float value in range [0.000,8.000]
 r__caps	dlss=0;dlssg=0;dlssg_max=0;dlssg_next=0;fsr=1;fsrfg=0;xess=0;hags=0;lowlat=0;rt=0;rt_tier=0;vrs_tier=0;vrs_tile=0;vrs=0;sm=50;wave=0;fp16=0;acq=0;dxc=0	(no arguments)
 r__capture		record a frame sequence: <seconds> [fps]
-r__clear_models_on_unload	1	integer value in range [0,1]
+r__clear_models_on_unload		has no effect
 r__cloud_map_dump		(no arguments)
 r__clouds_cover	-1.	float value in range [-1.000,1.000]
 r__clouds_debug	0	integer value in range [0,3]
