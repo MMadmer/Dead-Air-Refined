@@ -82,13 +82,14 @@ void SBinocVisibleObj::Update()
 
     m_flags.set(flVisObjNotValid, true);
 
-    if (!m_object->Visual())
+    IGameObject* const object = m_object;
+    if (!object || !object->Visual())
         return;
 
-    Fbox b = m_object->Visual()->getVisData().box;
+    Fbox b = object->Visual()->getVisData().box;
 
     Fmatrix xform;
-    xform.mul(Device.mFullTransform, m_object->XFORM());
+    xform.mul(Device.mFullTransform, object->XFORM());
     Fvector2 mn = {flt_max, flt_max}, mx = {flt_min, flt_min};
 
     for (u32 k = 0; k < 8; ++k)
@@ -149,8 +150,8 @@ void SBinocVisibleObj::Update()
                 //-----------------------------------------------------
 
                 CInventoryOwner* our_inv_owner = smart_cast<CInventoryOwner*>(pActor);
-                CInventoryOwner* others_inv_owner = smart_cast<CInventoryOwner*>(m_object);
-                CBaseMonster* monster = smart_cast<CBaseMonster*>(m_object);
+                CInventoryOwner* others_inv_owner = smart_cast<CInventoryOwner*>(object);
+                CBaseMonster* monster = smart_cast<CBaseMonster*>(object);
 
                 if (our_inv_owner && others_inv_owner && !monster)
                 {
