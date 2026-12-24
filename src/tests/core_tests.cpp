@@ -4,6 +4,7 @@
 // The tasks and the containers of xrCore: loops within loops, waiting threads, and vectors and maps of a fixed size against their
 // edges; and the libraries it loads by name.
 
+#include "xrCommon/xr_fnv.h"
 #include "xrCore/xrCore.h"
 #include "xrCore/Containers/FixedMap.h"
 #include "xrCore/FixedVector.h"
@@ -106,6 +107,21 @@ TEST(core, a_fixed_map_gives_back_all_it_made)
         CHECK(map.size() == 100);
     }
     CHECK(Counted::alive == 0, "%d are left", Counted::alive);
+}
+
+// Files hold these numbers: the keys of the grass, the plants and the cooked sounds, the sums of the compiled shaders.
+TEST(core, a_hash_that_files_hold_is_the_one_all_others_write)
+{
+    static_assert(xr_fnv32({}) == 0x811c9dc5u && xr_fnv64({}) == 0xcbf29ce484222325ull);
+    static_assert(xr_fnv32("a") == 0xe40c292cu && xr_fnv64("a") == 0xaf63dc4c8601ec8cull);
+    static_assert(xr_fnv32("\xff") == 0x7a0b824eu && xr_fnv64("\xff") == 0xaf64724c8602eb6eull);
+    static_assert(xr_fnv32("foobar") == 0xbf9cf968u && xr_fnv64("foobar") == 0x85944171f73967e8ull);
+    static_assert(xr_fnv32("bar", xr_fnv32("foo")) == xr_fnv32("foobar"));
+    static_assert(xr_fnv64("bar", xr_fnv64("foo")) == xr_fnv64("foobar"));
+
+    constexpr u8 bytes[] = {'f', 'o', 'o', 'b', 'a', 'r'};
+    CHECK(xr_fnv32_bytes(bytes, sizeof(bytes)) == xr_fnv32("foobar"));
+    CHECK(xr_fnv64_bytes(bytes + 3, 3, xr_fnv64_bytes(bytes, 3)) == xr_fnv64("foobar"));
 }
 
 TEST(core, a_library_that_is_not_there_answers_nothing)

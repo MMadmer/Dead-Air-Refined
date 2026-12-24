@@ -14,7 +14,6 @@
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
-#include "CarWeapon.h"
 
 bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)
 {
@@ -104,33 +103,16 @@ bool CCar::bfAssignObject(CScriptEntityAction* tpEntityAction)
     return false;
 }
 
-void CCar::Action(u16 id, u32 flags)
-{
-    if (m_car_weapon)
-        m_car_weapon->Action(id, flags);
-}
-void CCar::SetParam(int id, Fvector2 val)
-{
-    if (m_car_weapon)
-        m_car_weapon->SetParam(id, val);
-}
-void CCar::SetParam(int id, Fvector val)
-{
-    if (m_car_weapon)
-        m_car_weapon->SetParam(id, val);
-}
 bool CCar::WpnCanHit()
 {
-    if (m_car_weapon)
-        return m_car_weapon->AllowFire();
-    return false;
+    const TurretGun* const gun = turret();
+    return gun && gun->on_target();
 }
 
 float CCar::FireDirDiff()
 {
-    if (m_car_weapon)
-        return m_car_weapon->FireDirDiff();
-    return 0.0f;
+    const TurretGun* const gun = turret();
+    return gun ? rad2deg(gun->off_target()) : 0.f;
 }
 #include "script_game_object.h"
 #include "script_game_object_impl.h"
@@ -158,10 +140,8 @@ bool CCar::isObjectVisible(CScriptGameObject* O_)
         Fvector from_point;
         Center(from_point);
 
-        if (HasWeapon())
-        {
-            from_point.y = XFORM().c.y + m_car_weapon->_height();
-        }
+        if (const TurretGun* const gun = turret())
+            from_point.y = XFORM().c.y + gun->height();
 
         dir_to_object.sub(to_point, from_point).normalize_safe();
         float ray_length = from_point.distance_to(to_point);
@@ -171,7 +151,7 @@ bool CCar::isObjectVisible(CScriptGameObject* O_)
     }
 }
 
-bool CCar::HasWeapon() { return (m_car_weapon != nullptr); }
+bool CCar::HasWeapon() { return turret(); }
 Fvector CCar::CurrentVel()
 {
     Fvector lin_vel;

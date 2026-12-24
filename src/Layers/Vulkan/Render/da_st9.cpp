@@ -6,6 +6,8 @@
 // kept and every read after it answers zero, so the reading runs on harmlessly to the next check.
 #include "da_st9.h"
 
+#include "xrCommon/xr_fnv.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -218,6 +220,7 @@ bool read_lod(const Reader& r, uint64_t at, const std::vector<bool>& two_sided, 
         uint32_t x, y, z;
         bool operator==(const Key& o) const { return x == o.x && y == o.y && z == o.z; }
     };
+    static_assert(sizeof(Key) == 12); // the anchor's bytes as the file stores them
     struct Hash
     {
         size_t operator()(const Key& k) const { return (size_t(k.x) * 73856093u) ^ (size_t(k.y) * 19349663u) ^ (size_t(k.z) * 83492791u); }
@@ -240,10 +243,7 @@ bool read_lod(const Reader& r, uint64_t at, const std::vector<bool>& two_sided, 
         if (added)
         {
             Leaf l;
-            l.fnv = 2166136261u;
-            for (const uint32_t word : {k.x, k.y, k.z})
-                for (uint32_t b = 0; b < 4; ++b)
-                    l.fnv = (l.fnv ^ ((word >> (8 * b)) & 0xFFu)) * 16777619u;
+            l.fnv = xr_fnv32_bytes(&k, sizeof(k));
             out.leaves.push_back(l);
         }
         ++out.leaves[it->second].count;

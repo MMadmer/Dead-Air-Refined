@@ -9,6 +9,7 @@
 #include "UIHelper.h"
 #include "UIModsDialogs.h"
 #include "UIXmlInit.h"
+#include "xrCommon/xr_fnv.h"
 #include "xrCore/Platform/Program.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_catalog.h"
@@ -27,13 +28,6 @@ using ModUpdateService::State;
 
 // by value: an id the table does not know comes back as a temporary
 shared_str mods_text(pcstr id) { return StringTable().translate(id); }
-
-xr_string mods_format(pcstr id, auto... args)
-{
-    string1024 text{};
-    xr_sprintf(text, sizeof(text), mods_text(id).c_str(), args...);
-    return text;
-}
 
 // a string table text with its %s replaced by `value`: a module's own text has no limit of length, which a
 // formatting buffer would have
@@ -55,22 +49,19 @@ xr_string mods_advised(pcstr id, ModUpdateService::Failure failure)
 xr_string mods_size(u64 bytes)
 {
     if (bytes < 1024 * 1024)
-        return mods_format("st_mods_size_kb", static_cast<float>(bytes) / 1024.f);
-    return mods_format("st_mods_size_mb", static_cast<float>(bytes) / (1024.f * 1024.f));
+        return StringTable().Format("st_mods_size_kb", static_cast<float>(bytes) / 1024.f);
+    return StringTable().Format("st_mods_size_mb", static_cast<float>(bytes) / (1024.f * 1024.f));
 }
 
 // The UI draws one byte per character in Windows-1251, and a manifest is UTF-8 unless somebody
 // wrote it by hand in the game's own code page - in which case it is already what the UI wants.
 xr_string mods_to_ui(const xr_string& text) { return Utf8ToPage(text); }
 
-// A value that reads like an id is looked up first, the way every other caption in the game
-// is; prose is never interned as a key just to find out it is not one.
+// A caption of a manifest: a string id, or the text itself.
 xr_string mods_display(const xr_string& text)
 {
-    const bool idLike = !text.empty() && text.size() <= 128 && text.find_first_of(" \t\n") == xr_string::npos;
-    if (idLike && StringTable().has_translation(text.c_str()))
-        return StringTable().translate(text.c_str()).c_str();
-    return mods_to_ui(text);
+    xr_string shown;
+    return StringTable().TranslateIfId(text, shown) ? shown : mods_to_ui(text);
 }
 
 // The UI's text layout breaks a line at the two characters backslash and n - what a string
@@ -159,45 +150,6 @@ xr_string mods_tags_text(const xr_vector<xr_string>& tags)
     return out;
 }
 
-CUIShape* mods_shape(CUIXml& xml, pcstr path, CUIWindow* parent)
-{
-    auto* shape = xr_new<CUIShape>();
-    CUIXmlInit::InitWindow(xml, path, 0, shape);
-    UIShape::Read(xml, path, 0, shape->style);
-    shape->SetAutoDelete(true);
-    parent->AttachChild(shape);
-    return shape;
-}
-
-CUIShapeButton* mods_button(CUIXml& xml, pcstr path, CUIWindow* parent)
-{
-    auto* button = xr_new<CUIShapeButton>();
-    CUIXmlInit::InitButton(xml, path, 0, button);
-    button->InitLooks(xml, path, 0);
-    button->SetAutoDelete(true);
-    parent->AttachChild(button);
-    return button;
-}
-
-CUIShapeScrollView* mods_scroll(CUIXml& xml, pcstr path, CUIWindow* parent)
-{
-    auto* view = xr_new<CUIShapeScrollView>();
-    CUIXmlInit::InitScrollView(xml, path, 0, view);
-    view->InitLooks(xml, path, 0);
-    view->SetAutoDelete(true);
-    parent->AttachChild(view);
-    return view;
-}
-
-CUIWindow* mods_group(CUIXml& xml, pcstr path, CUIWindow* parent)
-{
-    auto* group = xr_new<CUIWindow>(path);
-    CUIXmlInit::InitWindow(xml, path, 0, group);
-    group->SetAutoDelete(true);
-    parent->AttachChild(group);
-    return group;
-}
-
 // the width a caption takes, in layout units
 float mods_text_width(CUIStatic* owner, pcstr text)
 {
@@ -207,11 +159,6 @@ float mods_text_width(CUIStatic* owner, pcstr text)
     float width = font->SizeOf_(text);
     UI().ClientToScreenScaledWidth(width);
     return width;
-}
-
-u32 mods_color(CUIXml& xml, pcstr path, pcstr attribute, u32 fallback)
-{
-    return UIShape::ParseColor(xml.ReadAttrib(path, 0, attribute, nullptr), fallback);
 }
 
 // A module without a picture shows the first letter of its name in its place.
@@ -237,15 +184,12 @@ xr_vector<xr_string>& mods_queue()
 
 // One module in the list: its picture, name, author and version, its rating and a badge for
 // what is going on with it. A click selects it.
-class CUIModsRow final : public CUIWindow
+class CUIModsRow final : public CUIShapeRow
 {
 public:
-    CUIModsRow() : CUIWindow("CUIModsRow") {}
+    CUIModsRow() : CUIShapeRow("CUIModsRow") {}
 
     size_t index{};
-    bool selected{};
-    SUIShapeStyle looks[UIShape::LookCount];
-    CUIShape* back{};
     CUIShape* thumbFrame{};
     CUIStatic* thumb{};
     CUIStatic* initial{};
@@ -258,14 +202,6 @@ public:
     xr_string badgeShown;
     float badgeRight{};
     float badgePadding{};
-
-    void Draw() override
-    {
-        back->style = looks[selected ? CUIShapeButton::lookChecked :
-                CursorOverWindow()   ? CUIShapeButton::lookHighlight :
-                                       CUIShapeButton::lookNormal];
-        CUIWindow::Draw();
-    }
 
     bool OnMouseDown(int button) override
     {
@@ -325,35 +261,35 @@ bool CUIModsWnd::Init()
     CUIXml& xml = *m_xml;
 
     CUIXmlInit::InitWindow(xml, "main", 0, this);
-    m_textColor = mods_color(xml, "main:colors", "text", 0xffece9e2);
-    m_mutedColor = mods_color(xml, "main:colors", "muted", 0xff9a968c);
-    m_goodColor = mods_color(xml, "main:colors", "good", 0xff7fb069);
-    m_warnColor = mods_color(xml, "main:colors", "warn", 0xffd9a441);
-    m_badColor = mods_color(xml, "main:colors", "bad", 0xffdc645a);
-    m_accentColor = mods_color(xml, "main:colors", "accent", 0xffd2be73);
+    m_textColor = UIShape::ReadColor(xml, "main:colors", "text", 0xffece9e2);
+    m_mutedColor = UIShape::ReadColor(xml, "main:colors", "muted", 0xff9a968c);
+    m_goodColor = UIShape::ReadColor(xml, "main:colors", "good", 0xff7fb069);
+    m_warnColor = UIShape::ReadColor(xml, "main:colors", "warn", 0xffd9a441);
+    m_badColor = UIShape::ReadColor(xml, "main:colors", "bad", 0xffdc645a);
+    m_accentColor = UIShape::ReadColor(xml, "main:colors", "accent", 0xffd2be73);
 
-    mods_shape(xml, "main:shade", this);
-    mods_shape(xml, "main:shadow", this);
-    mods_shape(xml, "main:frame", this);
+    UIHelper::CreateShape(xml, "main:shade", this);
+    UIHelper::CreateShape(xml, "main:shadow", this);
+    UIHelper::CreateShape(xml, "main:frame", this);
     m_caption = UIHelper::CreateStatic(xml, "main:caption", this);
-    m_tabInstalled = mods_button(xml, "main:tab_installed", this);
-    m_tabBrowser = mods_button(xml, "main:tab_browser", this);
-    m_protect = mods_button(xml, "main:protect", this);
-    m_versions = mods_button(xml, "main:versions", this);
-    mods_shape(xml, "main:separator", this);
+    m_tabInstalled = UIHelper::CreateShapeButton(xml, "main:tab_installed", this);
+    m_tabBrowser = UIHelper::CreateShapeButton(xml, "main:tab_browser", this);
+    m_protect = UIHelper::CreateShapeButton(xml, "main:protect", this);
+    m_versions = UIHelper::CreateShapeButton(xml, "main:versions", this);
+    UIHelper::CreateShape(xml, "main:separator", this);
 
     // the browser's search, sort and tags
-    m_toolbar = mods_group(xml, "main:toolbar", this);
-    mods_shape(xml, "main:toolbar:search_back", m_toolbar);
-    mods_shape(xml, "main:toolbar:search_icon", m_toolbar);
+    m_toolbar = UIHelper::CreateNormalWindow(xml, "main:toolbar", this);
+    UIHelper::CreateShape(xml, "main:toolbar:search_back", m_toolbar);
+    UIHelper::CreateShape(xml, "main:toolbar:search_icon", m_toolbar);
     m_searchHint = UIHelper::CreateStatic(xml, "main:toolbar:search_hint", m_toolbar);
     m_search = UIHelper::CreateEditBox(xml, "main:toolbar:search", m_toolbar);
-    m_sortButton = mods_button(xml, "main:toolbar:sort", m_toolbar);
+    m_sortButton = UIHelper::CreateShapeButton(xml, "main:toolbar:sort", m_toolbar);
     m_count = UIHelper::CreateStatic(xml, "main:toolbar:count", m_toolbar);
-    m_tagArea = mods_group(xml, "main:toolbar:tags", m_toolbar);
+    m_tagArea = UIHelper::CreateNormalWindow(xml, "main:toolbar:tags", m_toolbar);
     for (const xr_string& tag : ModRelease::TagVocabulary())
     {
-        CUIShapeButton* chip = mods_button(xml, "main:toolbar:tags:tag", m_tagArea);
+        CUIShapeButton* chip = UIHelper::CreateShapeButton(xml, "main:toolbar:tags:tag", m_tagArea);
         chip->SetText(mods_tag_label(tag).c_str());
         chip->SetWindowName(tag.c_str());
         Register(chip);
@@ -363,22 +299,22 @@ bool CUIModsWnd::Init()
     LayoutTags();
 
     // the installed view's summary in the toolbar's place
-    m_summary = mods_group(xml, "main:summary", this);
+    m_summary = UIHelper::CreateNormalWindow(xml, "main:summary", this);
     m_summaryText = UIHelper::CreateStatic(xml, "main:summary:text", m_summary);
     m_summaryNote = UIHelper::CreateStatic(xml, "main:summary:note", m_summary);
-    m_updateAll = mods_button(xml, "main:summary:update_all", m_summary);
+    m_updateAll = UIHelper::CreateShapeButton(xml, "main:summary:update_all", m_summary);
 
     // a list per view in the same place: each keeps its own scroll position
-    mods_shape(xml, "main:list_back", this);
+    UIHelper::CreateShape(xml, "main:list_back", this);
     for (CUIScrollView*& list : m_lists)
-        list = mods_scroll(xml, "main:list", this);
+        list = UIHelper::CreateShapeScrollView(xml, "main:list", this);
     m_listStatus = UIHelper::CreateStatic(xml, "main:list_status", this);
 
     // the card
-    m_details = mods_group(xml, "main:details", this);
-    mods_shape(xml, "main:details:back", m_details);
+    m_details = UIHelper::CreateNormalWindow(xml, "main:details", this);
+    UIHelper::CreateShape(xml, "main:details:back", m_details);
     m_detailsHint = UIHelper::CreateStatic(xml, "main:details:hint", m_details);
-    m_thumbFrame = mods_shape(xml, "main:details:thumb_frame", m_details);
+    m_thumbFrame = UIHelper::CreateShape(xml, "main:details:thumb_frame", m_details);
     m_initial = UIHelper::CreateStatic(xml, "main:details:initial", m_details);
     m_thumb = UIHelper::CreateStatic(xml, "main:details:thumb", m_details);
     m_thumb->SetStretchTexture(true);
@@ -389,20 +325,20 @@ bool CUIModsWnd::Init()
     const float starStep = xml.ReadAttribFlt("main:details:star", 0, "step", 18.f);
     for (u32 star = 0; star != 5; ++star)
     {
-        m_stars[star] = mods_shape(xml, "main:details:star", m_details);
+        m_stars[star] = UIHelper::CreateShape(xml, "main:details:star", m_details);
         Fvector2 position = m_stars[star]->GetWndPos();
         position.x += starStep * star;
         m_stars[star]->SetWndPos(position);
     }
     m_rating = UIHelper::CreateStatic(xml, "main:details:rating", m_details);
     m_status = UIHelper::CreateStatic(xml, "main:details:status", m_details);
-    m_progressTrack = mods_shape(xml, "main:details:progress_track", m_details);
-    m_progressFill = mods_shape(xml, "main:details:progress_fill", m_details);
+    m_progressTrack = UIHelper::CreateShape(xml, "main:details:progress_track", m_details);
+    m_progressFill = UIHelper::CreateShape(xml, "main:details:progress_fill", m_details);
     m_progressWidth = m_progressFill->GetWidth();
     m_vt = UIHelper::CreateStatic(xml, "main:details:vt", m_details);
-    m_vtCheck = mods_button(xml, "main:details:vt_check", m_details);
-    m_vtReport = mods_button(xml, "main:details:vt_report", m_details);
-    m_primary = mods_button(xml, "main:details:primary", m_details);
+    m_vtCheck = UIHelper::CreateShapeButton(xml, "main:details:vt_check", m_details);
+    m_vtReport = UIHelper::CreateShapeButton(xml, "main:details:vt_report", m_details);
+    m_primary = UIHelper::CreateShapeButton(xml, "main:details:primary", m_details);
     m_linkStep = xml.ReadAttribFlt("main:details:link", 0, "step", 22.f);
     for (size_t kind = 0; kind != XMS::LinkKinds; ++kind)
     {
@@ -411,19 +347,19 @@ bool CUIModsWnd::Init()
         const xr_string texture = xr_string("ui_xms_link_") + XMS::LinkKey(XMS::LinkKind(kind));
         m_linkIcons[kind]->InitTexture(texture.c_str(), false);
         m_linkIcons[kind]->TextureOn();
-        m_links[kind] = mods_button(xml, "main:details:link", m_details);
+        m_links[kind] = UIHelper::CreateShapeButton(xml, "main:details:link", m_details);
     }
     m_linkOrigin = m_links[0]->GetWndPos();
     m_linkIconOrigin = m_linkIcons[0]->GetWndPos();
     m_network = UIHelper::CreateStatic(xml, "main:details:network", m_details);
-    m_toggle = mods_button(xml, "main:details:toggle", m_details);
-    m_remove = mods_button(xml, "main:details:remove", m_details);
-    mods_shape(xml, "main:details:body_rule", m_details);
-    m_body = mods_scroll(xml, "main:details:body", m_details);
+    m_toggle = UIHelper::CreateShapeButton(xml, "main:details:toggle", m_details);
+    m_remove = UIHelper::CreateShapeButton(xml, "main:details:remove", m_details);
+    UIHelper::CreateShape(xml, "main:details:body_rule", m_details);
+    m_body = UIHelper::CreateShapeScrollView(xml, "main:details:body", m_details);
 
     // the foot
     m_disclaimer = UIHelper::CreateStatic(xml, "main:disclaimer", this);
-    m_back = mods_button(xml, "main:back", this);
+    m_back = UIHelper::CreateShapeButton(xml, "main:back", this);
 
     const std::pair<CUIShapeButton*, void_function> handlers[] = {
         {m_tabInstalled, MakeDelegate<&CUIModsWnd::OnInstalledTab>(this)},
@@ -721,11 +657,10 @@ void CUIModsWnd::BuildRows()
         row->SetWidth(list->GetDesiredChildWidth());
         row->index = index;
         row->SetMessageTarget(this);
-        u32 unusedText[UIShape::LookCount]{};
-        UIShape::ReadLooks(xml, "main:row:back", 0, row->looks, unusedText, 0);
-        row->back = mods_shape(xml, "main:row:back", row);
+        row->InitLooks(xml, "main:row:back", 0);
+        row->back = UIHelper::CreateShape(xml, "main:row:back", row);
         row->back->SetWidth(row->GetWidth());
-        row->thumbFrame = mods_shape(xml, "main:row:thumb_frame", row);
+        row->thumbFrame = UIHelper::CreateShape(xml, "main:row:thumb_frame", row);
         row->initial = UIHelper::CreateStatic(xml, "main:row:initial", row);
         row->thumb = UIHelper::CreateStatic(xml, "main:row:thumb", row);
         row->thumb->SetStretchTexture(true);
@@ -751,12 +686,12 @@ void CUIModsWnd::BuildRows()
         row->meta->SetWidth(textRight - row->meta->GetWndPos().x);
         xr_string meta = item.author.empty() ? xr_string() : item.author;
         if (!item.version.empty())
-            meta += (meta.empty() ? "" : " \xB7 ") + mods_format("st_mods_version_short", item.version.c_str());
+            meta += (meta.empty() ? "" : " \xB7 ") + StringTable().Format("st_mods_version_short", item.version.c_str());
         row->meta->SetText(meta.c_str());
         row->meta->SetEllipsis(true);
 
         // the rating stands at the right of the name; a module nobody rated shows none
-        row->star = mods_shape(xml, "main:row:star", row);
+        row->star = UIHelper::CreateShape(xml, "main:row:star", row);
         row->rating = UIHelper::CreateStatic(xml, "main:row:rating", row);
         const float right = row->GetWidth();
         for (CUIWindow* part : {static_cast<CUIWindow*>(row->star), static_cast<CUIWindow*>(row->rating)})
@@ -775,7 +710,7 @@ void CUIModsWnd::BuildRows()
             row->rating->SetText(text);
         }
 
-        row->badge = mods_shape(xml, "main:row:badge", row);
+        row->badge = UIHelper::CreateShape(xml, "main:row:badge", row);
         row->badgeText = UIHelper::CreateStatic(xml, "main:row:badge_text", row);
         row->badgeRight = right - badgeRight;
         row->badgePadding = badgePadding;
@@ -899,7 +834,7 @@ void CUIModsWnd::Update()
         }
         if (status.empty() && m_items.empty())
             status = mods_text("st_mods_empty_search").c_str();
-        xr_string count = mods_format("st_mods_count", static_cast<u32>(m_items.size()));
+        xr_string count = StringTable().Format("st_mods_count", static_cast<u32>(m_items.size()));
         if (m_catalog->status == ModCatalog::Status::Offline)
             count += mods_text("st_mods_catalog_offline").c_str();
         if (0 != xr_strcmp(m_count->GetText(), count.c_str()))
@@ -928,10 +863,10 @@ void CUIModsWnd::Update()
     m_updateAll->Enable(available != 0);
     if (m_view == View::Installed)
     {
-        const xr_string summary = mods_format("st_mods_summary", static_cast<u32>(XMS::Modules().size()));
+        const xr_string summary = StringTable().Format("st_mods_summary", static_cast<u32>(XMS::Modules().size()));
         if (0 != xr_strcmp(m_summaryText->GetText(), summary.c_str()))
             m_summaryText->SetText(summary.c_str());
-        xr_string note = available ? mods_format("st_mods_summary_updates", available) :
+        xr_string note = available ? StringTable().Format("st_mods_summary_updates", available) :
             checking               ? xr_string(mods_text("st_mods_status_checking").c_str()) :
                                      xr_string(mods_text("st_mods_summary_current").c_str());
         note += "\\n";
@@ -947,8 +882,8 @@ void CUIModsWnd::Update()
 void CUIModsWnd::RefreshRows()
 {
     // what the rows show changes with the states alone
-    u64 signature = 1469598103934665603ull;
-    const auto mix = [&signature](u64 value) { signature = (signature ^ value) * 1099511628211ull; };
+    u64 signature = xr_fnv64_start;
+    const auto mix = [&signature](u64 value) { signature = xr_fnv64_bytes(&value, sizeof(value), signature); };
     for (const ModUpdateService::ModuleStatus& module : m_snapshot.modules)
         mix(static_cast<u64>(module.state) * 2 + module.official);
     for (const ModUpdateService::ModuleStatus& install : m_snapshot.installs)
@@ -986,7 +921,7 @@ void CUIModsWnd::RefreshRows()
             badge = "st_mods_badge_installed", color = "good";
         else if (status && status->official)
             badge = "st_mods_badge_official", color = "good";
-        row->SetBadge(badge ? mods_text(badge).c_str() : "", mods_color(xml, "main:colors", color, m_mutedColor));
+        row->SetBadge(badge ? mods_text(badge).c_str() : "", UIShape::ReadColor(xml, "main:colors", color, m_mutedColor));
     }
 
     // until the player picks a row, the installed view follows the first module with news
@@ -1006,8 +941,8 @@ void CUIModsWnd::RefreshRows()
 void CUIModsWnd::FillDetails(const Item& item)
 {
     m_name->SetText(item.name.c_str());
-    m_author->SetText(item.author.empty() ? "" : mods_format("st_mods_author", item.author.c_str()).c_str());
-    xr_string meta = mods_format("st_mods_version", item.version.empty() ? "-" : item.version.c_str());
+    m_author->SetText(item.author.empty() ? "" : StringTable().Format("st_mods_author", item.author.c_str()).c_str());
+    xr_string meta = StringTable().Format("st_mods_version", item.version.empty() ? "-" : item.version.c_str());
     if (!item.mode.empty())
         meta += " \xB7 " + item.mode;
     if (const ModUpdateService::ModuleStatus* status = StatusOf(item); status && status->official)
@@ -1031,7 +966,7 @@ void CUIModsWnd::FillDetails(const Item& item)
     for (u32 star = 0; star != 5; ++star)
         m_stars[star]->style.fraction = std::clamp(average - static_cast<float>(star), 0.f, 1.f);
     m_rating->SetText(!item.entry          ? mods_text("st_mods_rating_unlisted").c_str() :
-            rating.count ? mods_format("st_mods_rating", average, rating.count).c_str() :
+            rating.count ? StringTable().Format("st_mods_rating", average, rating.count).c_str() :
                            mods_text("st_mods_rating_none").c_str());
 
     m_body->Clear();
@@ -1075,7 +1010,7 @@ void CUIModsWnd::BuildReviews(const Item& item)
     heading->SetWidth(m_body->GetDesiredChildWidth());
     CUIStatic* title = UIHelper::CreateStatic(xml, "main:details:reviews_head:title", heading);
     title->SetText(mods_text("st_mods_reviews").c_str());
-    m_writeReview = mods_button(xml, "main:details:reviews_head:write", heading);
+    m_writeReview = UIHelper::CreateShapeButton(xml, "main:details:reviews_head:write", heading);
     Fvector2 position = m_writeReview->GetWndPos();
     position.x += heading->GetWidth();
     m_writeReview->SetWndPos(position);
@@ -1106,7 +1041,7 @@ void CUIModsWnd::BuildReviews(const Item& item)
         block->SetWidth(m_body->GetDesiredChildWidth());
         for (u32 star = 0; star != 5; ++star)
         {
-            CUIShape* shape = mods_shape(xml, "main:details:review:star", block);
+            CUIShape* shape = UIHelper::CreateShape(xml, "main:details:review:star", block);
             shape->style.fraction = star < review.stars ? 1.f : 0.f;
             Fvector2 place = shape->GetWndPos();
             place.x += starStep * star;
@@ -1114,9 +1049,9 @@ void CUIModsWnd::BuildReviews(const Item& item)
         }
         CUIStatic* head = UIHelper::CreateStatic(xml, "main:details:review:head", block);
         const xr_string name = review.name.empty() ?
-            mods_format("st_mods_review_anonymous", review.keyId.substr(0, 6).c_str()) :
+            StringTable().Format("st_mods_review_anonymous", review.keyId.substr(0, 6).c_str()) :
             mods_to_ui(review.name);
-        head->SetText(mods_format("st_mods_review_head", name.c_str(), review.version.c_str(), review.date.c_str()).c_str());
+        head->SetText(StringTable().Format("st_mods_review_head", name.c_str(), review.version.c_str(), review.date.c_str()).c_str());
         CUIStatic* text = UIHelper::CreateStatic(xml, "main:details:review:text", block);
         text->SetWidth(block->GetWidth() - text->GetWndPos().x);
         text->SetText(mods_multiline(mods_to_ui(review.text)).c_str());
@@ -1182,33 +1117,33 @@ void CUIModsWnd::RefreshDetails()
         // taken although it asks for a newer game: the player's word, and the risk said
         if (!status->requiresGame.empty())
         {
-            text = mods_format("st_mods_status_available_other", status->version.c_str(),
+            text = StringTable().Format("st_mods_status_available_other", status->version.c_str(),
                 mods_size(status->totalBytes).c_str(), status->requiresGame.c_str());
             color = m_warnColor;
             break;
         }
-        text = mods_format(status->reissue ? "st_mods_status_reissue" : "st_mods_status_available", status->version.c_str(),
+        text = StringTable().Format(status->reissue ? "st_mods_status_reissue" : "st_mods_status_available", status->version.c_str(),
             mods_size(status->totalBytes).c_str());
         color = m_accentColor;
         break;
     case State::Blocked:
         text = status->requiresGame.empty() ? xr_string(mods_text("st_mods_status_blocked_schema").c_str()) :
-                                              mods_format("st_mods_status_blocked", status->version.c_str(), status->requiresGame.c_str());
+                                              StringTable().Format("st_mods_status_blocked", status->version.c_str(), status->requiresGame.c_str());
         color = m_badColor;
         break;
     case State::Refused: text = mods_advised("st_mods_status_refused", status->failure), color = m_badColor; break;
     case State::CheckFailed: text = mods_text("st_mods_status_check_failed").c_str(), color = m_badColor; break;
     case State::Queued: text = mods_text("st_mods_status_queued").c_str(), color = m_accentColor; break;
     case State::Downloading:
-        text = mods_format("st_mods_status_downloading", mods_size(status->downloadedBytes).c_str(), mods_size(status->totalBytes).c_str());
+        text = StringTable().Format("st_mods_status_downloading", mods_size(status->downloadedBytes).c_str(), mods_size(status->totalBytes).c_str());
         color = m_accentColor;
         break;
     case State::Preparing:
-        text = mods_format("st_mods_status_preparing", mods_size(status->downloadedBytes).c_str(), mods_size(status->totalBytes).c_str());
+        text = StringTable().Format("st_mods_status_preparing", mods_size(status->downloadedBytes).c_str(), mods_size(status->totalBytes).c_str());
         color = m_accentColor;
         break;
     case State::Staged:
-        text = mods_format(installed ? "st_mods_status_staged" : "st_mods_status_install_staged", status->version.c_str());
+        text = StringTable().Format(installed ? "st_mods_status_staged" : "st_mods_status_install_staged", status->version.c_str());
         color = m_accentColor;
         break;
     case State::Failed: text = mods_advised("st_mods_status_failed", status->failure), color = m_badColor; break;
@@ -1228,7 +1163,7 @@ void CUIModsWnd::RefreshDetails()
     // a revocation outranks everything the line could say, a withdrawn module's too
     const xr_string& revoked = item->entry ? item->entry->revoked : item->revoked;
     if (!revoked.empty())
-        text = mods_format("st_mods_status_withdrawn", revoked.c_str()), color = m_badColor;
+        text = StringTable().Format("st_mods_status_withdrawn", revoked.c_str()), color = m_badColor;
     if (0 != xr_strcmp(m_status->GetText(), text.c_str()))
         m_status->SetText(text.c_str());
     m_status->SetTextColor(color);
@@ -1255,11 +1190,11 @@ void CUIModsWnd::RefreshDetails()
         if (ModCatalog::VirusTotalBusy(item->id.c_str()))
             line = mods_text("st_mods_vt_checking").c_str();
         else if (vt.verdict == ModCatalog::Verdict::Clean)
-            line = mods_format(vt.live ? "st_mods_vt_clean_live" : "st_mods_vt_clean", vt.date.c_str()), vtColor = m_goodColor;
+            line = StringTable().Format(vt.live ? "st_mods_vt_clean_live" : "st_mods_vt_clean", vt.date.c_str()), vtColor = m_goodColor;
         else if (vt.verdict == ModCatalog::Verdict::Warn)
-            line = mods_format("st_mods_vt_warn", vt.flaggedBy.c_str()), vtColor = m_warnColor;
+            line = StringTable().Format("st_mods_vt_warn", vt.flaggedBy.c_str()), vtColor = m_warnColor;
         else if (vt.verdict == ModCatalog::Verdict::Block)
-            line = mods_format("st_mods_vt_block", vt.flaggedBy.c_str()), vtColor = m_badColor;
+            line = StringTable().Format("st_mods_vt_block", vt.flaggedBy.c_str()), vtColor = m_badColor;
         else
             line = mods_text(vt.unknown ? "st_mods_vt_unseen" : "st_mods_vt_unknown").c_str();
         if (0 != xr_strcmp(m_vt->GetText(), line.c_str()))
@@ -1374,16 +1309,16 @@ static xr_string mods_vt_warning(const ModCatalog::Entry* entry)
 {
     if (!entry || entry->vt.verdict != ModCatalog::Verdict::Warn)
         return {};
-    return mods_format("st_mods_vt_warn_prompt", entry->vt.flaggedBy.c_str()) + "\\n \\n";
+    return StringTable().Format("st_mods_vt_warn_prompt", entry->vt.flaggedBy.c_str()) + "\\n \\n";
 }
 
 void CUIModsWnd::AskInstall(const Item& item)
 {
     CUIModsPrompt::Question question;
-    question.caption = mods_format("st_mods_install_caption", item.name.c_str());
+    question.caption = StringTable().Format("st_mods_install_caption", item.name.c_str());
     const u64 bytes = item.entry ? item.entry->release.PackageBytes() : 0;
     question.text = mods_vt_warning(item.entry) + mods_network_warning(item.network) +
-        mods_format("st_mods_install_text", item.version.c_str(), mods_size(bytes).c_str()) +
+        StringTable().Format("st_mods_install_text", item.version.c_str(), mods_size(bytes).c_str()) +
         "\\n \\n" + mods_text("st_mods_disclaimer").c_str();
     question.accept = mods_text("st_mods_install").c_str();
     // the answer acts on what is selected then, which is this item: the prompt is modal
@@ -1396,10 +1331,10 @@ void CUIModsWnd::AskUpdate(const Item& item)
 {
     const ModUpdateService::ModuleStatus* status = StatusOf(item);
     CUIModsPrompt::Question question;
-    question.caption = mods_format("st_mods_update_caption", item.name.c_str());
+    question.caption = StringTable().Format("st_mods_update_caption", item.name.c_str());
     // the release an update brings is the card's: what it says of the network is what comes
     question.text = mods_vt_warning(item.entry) + mods_network_warning(item.entry ? item.entry->release.card.network : item.network) +
-        mods_format("st_mods_update_text", status ? status->version.c_str() : "", mods_size(status ? status->totalBytes : 0).c_str()) +
+        StringTable().Format("st_mods_update_text", status ? status->version.c_str() : "", mods_size(status ? status->totalBytes : 0).c_str()) +
         "\\n \\n" + mods_text("st_mods_disclaimer").c_str();
     question.accept = mods_text("st_mods_update").c_str();
     question.onAccept = MakeDelegate<&CUIModsWnd::OnPrimary>(this);
@@ -1415,7 +1350,7 @@ void CUIModsWnd::AskUpdateAll()
     if (!available)
         return;
     CUIModsPrompt::Question question;
-    question.caption = mods_format("st_mods_update_all_caption", available);
+    question.caption = StringTable().Format("st_mods_update_all_caption", available);
     question.text = mods_text("st_mods_disclaimer").c_str();
     question.accept = mods_text("st_mods_update_all").c_str();
     question.onAccept = MakeDelegate<&CUIModsWnd::OnUpdateAll>(this);
@@ -1426,8 +1361,8 @@ void CUIModsWnd::AskUpdateAll()
 void CUIModsWnd::AskRemove(const Item& item)
 {
     CUIModsPrompt::Question question;
-    question.caption = mods_format("st_mods_remove_caption", item.name.c_str());
-    question.text = mods_format("st_mods_remove_text", item.id.c_str());
+    question.caption = StringTable().Format("st_mods_remove_caption", item.name.c_str());
+    question.text = StringTable().Format("st_mods_remove_text", item.id.c_str());
     question.accept = mods_text("st_mods_remove").c_str();
     question.danger = true;
     question.onAccept = MakeDelegate<&CUIModsWnd::OnRemove>(this);
@@ -1576,7 +1511,7 @@ void CUIModsWnd::OnPrimary(CUIWindow* window, void*)
     if (const auto refusal = ModUpdateService::StartInstall(item->id.c_str()); refusal != ModUpdateService::Failure::None)
     {
         CUIModsPrompt::Question question;
-        question.caption = mods_format("st_mods_install_caption", item->name.c_str());
+        question.caption = StringTable().Format("st_mods_install_caption", item->name.c_str());
         question.text = mods_advised("st_mods_install_refused", refusal);
         m_prompt->Ask(std::move(question));
         m_prompt->SetWindowName("install_refused");

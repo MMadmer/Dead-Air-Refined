@@ -13,6 +13,7 @@
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/LightAnimLibrary.h"
+#include "xrEngine/da_particle_suppress.h"
 #include "xrEngine/env/Lightning.h"
 #include "xrEngine/env/SunLight.h"
 
@@ -718,6 +719,48 @@ TEST(env, air_under_a_roof)
     now->wind.motor_par[0].m[0][2] = 0.3f;
     CHECK(now->AirAt(inside).x > 1.f);
     CHECK(now->WindAt(inside).magnitude() == 0.f);
+}
+
+// What the water of a level is made of: the two names of its line, of the line of all others when it has none, and the
+// built-in material of a name nothing describes.
+TEST(env, water_of_a_level)
+{
+    std::string text =
+        "[water_levels]\n"
+        "lake = mine, clear\n"
+        "default = pond\n"
+        "[water_impact]\n"
+        "suppress_effects = hit_fx\\ring, hit_fx\\haze\n"
+        "[water_profile_mine]\n"
+        "sigma_t = 1, 2, -3\n"
+        "scum = 0.5\n"
+        "fetch_max = 9000\n";
+    IReader reader(text.data(), text.size());
+    const CInifile config(&reader);
+
+    env::Water water;
+    water.ReadProfiles(config, "lake");
+    const env::WaterProfile& mine = water.State().profile[0];
+    CHECK_NEAR(mine.sigma_t.x, 1.f, 1e-6f);
+    CHECK_NEAR(mine.sigma_t.z, 0.f, 1e-6f);
+    CHECK_NEAR(mine.scum, 0.5f, 1e-6f);
+    CHECK_NEAR(mine.fetch_max, 500.f, 1e-6f);
+    CHECK_NEAR(water.State().profile[1].sigma_t.x, 0.35f, 1e-6f);
+    CHECK(da_particle_suppressed("hit_fx\\ring"));
+    CHECK(da_particle_suppressed("hit_fx\\haze"));
+    CHECK(!da_particle_suppressed("hit_fx\\spray"));
+
+    // The level after it is of the others, and has one name.
+    water.ReadProfiles(config, "yard");
+    CHECK_NEAR(water.State().profile[0].sigma_t.x, 0.30f, 1e-6f);
+    CHECK_NEAR(water.State().profile[1].sigma_t.x, 0.37f, 1e-6f);
+
+    // Without the file there is nothing to leave out.
+    std::string nothing = "\n";
+    IReader empty(nothing.data(), nothing.size());
+    water.ReadProfiles(CInifile(&empty), "lake");
+    CHECK_NEAR(water.State().profile[0].sigma_t.x, 0.30f, 1e-6f);
+    CHECK(!da_particle_suppressed("hit_fx\\ring"));
 }
 
 TEST(env, wind_and_water)

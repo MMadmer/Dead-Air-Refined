@@ -116,8 +116,7 @@ void run_network()
         g_pGameLevel->net_Update();
 }
 
-// On the primary thread, whatever mt_script_gc says: a finalizer destroys what a script held of the engine - an ini_file,
-// a sound, a window.
+// On the primary thread: a finalizer destroys what a script held of the engine - an ini_file, a sound, a window.
 void run_script_memory()
 {
     if (g_pGameLevel)

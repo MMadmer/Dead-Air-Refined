@@ -26,6 +26,8 @@ void Read(const CUIXml& xml, pcstr path, size_t index, SUIShapeStyle& style);
 // "#rrggbb", "#rrggbbaa" or "$name", a colour of the theme (ui_theme.xml), "$name#aa" with an alpha of its own. No text is
 // `fallback`; so is any other text, and the log names it once.
 u32 ParseColor(pcstr text, u32 fallback);
+// The colour an attribute of the first `path` holds.
+u32 ReadColor(const CUIXml& xml, pcstr path, pcstr attribute, u32 fallback);
 SUIShapeStyle::Kind ParseKind(pcstr text, SUIShapeStyle::Kind fallback);
 // the same without a word in the log: false when `text` names no shape
 bool FindKind(pcstr text, SUIShapeStyle::Kind& kind);
@@ -131,4 +133,20 @@ public:
 
 private:
     ui_shader m_shader;
+};
+
+// A row of a list: `back`, a child of the row, takes the look of a button's state - checked while the row is selected,
+// highlighted under the cursor.
+class CUIShapeRow : public CUIWindow
+{
+public:
+    explicit CUIShapeRow(pcstr name) : CUIWindow(name) {}
+
+    SUIShapeStyle looks[UIShape::LookCount];
+    CUIShape* back{};
+    bool selected{};
+
+    void Draw() override;
+    void InitLooks(const CUIXml& xml, pcstr path, size_t index);
+    pcstr GetDebugType() override { return "CUIShapeRow"; }
 };

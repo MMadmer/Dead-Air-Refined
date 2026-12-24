@@ -3,10 +3,11 @@
 #include "stdafx.h"
 #include "Hitches.h"
 
+#include "Cpu.h"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 
@@ -88,10 +89,7 @@ thread_local Hitches::Span* t_span;
 thread_local u32 t_scopes;
 thread_local const u16 t_thread = s_threads.fetch_add(1, std::memory_order_relaxed);
 
-s64 now()
-{
-    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
+s64 now() { return s64(CPU::QPC()); }
 
 float ms(s64 ns) { return float(double(ns) * 1e-6); }
 

@@ -4,6 +4,7 @@
 
 #include "LoadGraph.h"
 
+#include "xrCore/Cpu.h"
 #include "xrCore/Prof.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
@@ -19,12 +20,6 @@ constexpr std::chrono::milliseconds DRAW_EVERY{33};
 // What is worth a line of the report, in microseconds.
 constexpr u64 WORTH_TELLING = 10'000;
 
-u64 microseconds_now()
-{
-    using namespace std::chrono;
-    return u64(duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count());
-}
-
 xr_string called(pcstr name) { return xr_string("'") + name + "'"; }
 } // namespace
 
@@ -35,7 +30,7 @@ void Graph::begin(Screen screen, const bool serial)
     m_screen = std::move(screen);
     m_given_up = false;
     m_serial = serial;
-    m_began = microseconds_now();
+    m_began = CPU::Microseconds();
 }
 
 void Graph::add(Step step) { m_entries.push_back({std::move(step)}); }
@@ -190,7 +185,7 @@ void Graph::perform(const u16 index)
         Entry& entry = m_entries[index];
         name = entry.step.name;
         entry.passed = m_given_up && index != m_line.back();
-        entry.from = microseconds_now();
+        entry.from = CPU::Microseconds();
         if (!entry.passed)
             work = std::move(entry.step.work);
     }
@@ -207,7 +202,7 @@ void Graph::perform(const u16 index)
     {
         std::lock_guard guard(m_lock);
         Entry& entry = m_entries[index];
-        entry.till = microseconds_now();
+        entry.till = CPU::Microseconds();
         entry.stage = Stage::Done;
         if (entry.step.lane == Lane::Beside)
             --m_under_way;
@@ -250,7 +245,7 @@ void Graph::advance()
         rest = m_entries[index].step.rest;
         if (!m_given_up || last)
         {
-            m_entries[index].come = microseconds_now();
+            m_entries[index].come = CPU::Microseconds();
             if (m_entries[index].step.title)
                 m_screen.title(m_entries[index].step.title);
             await(index);
@@ -283,7 +278,7 @@ void Graph::reach(pcstr mark)
         Entry& entry = m_entries[index];
         VERIFY(entry.step.lane == Lane::Mark);
         entry.by = m_line[m_at];
-        entry.till = microseconds_now();
+        entry.till = CPU::Microseconds();
         entry.stage = Stage::Done;
         next = take_ready();
     }

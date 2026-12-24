@@ -40,6 +40,8 @@ public:
 
     void load();
     void unload();
+    // What a level has of its own: its weather and the materials of its water.
+    void LoadLevel(const shared_str& level);
     void save() const;
 
     void OnFrame();

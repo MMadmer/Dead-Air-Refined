@@ -94,8 +94,8 @@ characters where Windows long paths are enabled (`LongPathsEnabled`), `MAX_PATH`
 are not. On the way a path takes, nothing shorter is left: `CLocatorAPI::Register` keeps it in a
 `string_path` (it was a `string256`, which stopped the game before its log opened once a root was
 deeper than about 66 characters), and the folder of a path - every folder `Register` indexes, the
-folder an ini file's `#include` is read from (`EFS_Utils::ExtractFilePath`), the application
-folder - is split by `xr_split_folder` (`FileSystem.h`), not by `_splitpath`, which gives a folder
+folder an ini file's `#include` is read from (`CInifile::Load`) - is split by `xr_split_folder`
+(`FileSystem.h`), not by `_splitpath`, which gives a folder
 over 256 characters back empty; the protected mode resolves its paths with `_fullpath`, not
 `GetFullPathNameA`, which stops at `MAX_PATH` even in a long-path aware program. Proven to the
 limit (`TEST_RECORD.md`): a root of 330 characters with a space in its path, the config named
@@ -639,17 +639,16 @@ States (`ContentService::State`): `Unknown`, `Complete`, `Verifying`, `Repairing
 `Repaired` still blocks play: the bundles are on disk but the filesystem indexed its archives
 at startup without them.
 
-The play gate is `CLevel::net_start1` (`src/xrGame/Level_start.cpp`), not a menu button. It sits
-on the loading chain rather than on the buttons because `net_start1` is the first step of the
-chain `net_Start` queues, and therefore the single chokepoint every route into a level passes
-through: `CCC_Start`, `-start`, new game, load, level transition and demo playback. It is also
-the only placement that survives `execUserScript()` running `user.ltx` as console
-commands — which is exactly what the project's own smoke recipe does. It is a crash guard, not
-a product decision: with content unmounted a level load is a missing-asset crash. It refuses
-the way every other start failure does — clearing `net_start_result_total` and letting
-`net_start6` tear down — rather than refusing from `net_Start` itself before the chain is
-queued, which would leave the process with the menu already off, a level object created and
-nothing to destroy it.
+The play gate is `CLevel::StartServer` (`src/xrGame/Level_start.cpp`), not a menu button. It is
+the first step of the plan `CLevel::net_Start` makes of a load, and therefore the single point
+every route into a level passes through: the command `start`, the key `-start`, a new game, a
+load and a change of level. It is also the only placement that holds when `user.ltx`, which is
+run as console commands, starts a level - which is exactly what the project's own smoke recipe
+does. It is a crash guard, not a product decision: with content unmounted a level load is a
+missing-asset crash. It refuses the way every other start failure does — `CLevel::FailStart`
+gives the plan up, and its last step, `CLevel::FinishStart`, takes the level down and brings the
+menu back — rather than refusing from `net_Start` itself before the plan is made, which would
+leave the process with the menu already off, a level object created and nothing to destroy it.
 
 The dialog (`CUIContentWnd`, layout `gamedata/configs/ui/ui_content.xml`, written by
 `tools/ui/system_windows_layout.py` like the other system windows, shipped inside
@@ -683,10 +682,10 @@ Console commands: `dar_content_verify` (forced full re-hash, ignoring the state 
 `dar_content_repair` (fetch and install what is missing), `dar_content_state` (dump the current
 picture to the log). Read-only or repair-only; nothing that can skip content.
 
-Diagnostics: `capture_content_snapshot` (`src/xrCore/Platform/Windows/CrashReport.cpp`) adds `content_id`,
-`content_manifest`, `content_incomplete` and `skipped_bundles` to `report.json`. The id is read
-by a line scan rather than the full parser because the process is already dying, and every
-bundle name goes through the existing `Sanitizer`. See
+Diagnostics: `tell_content` (`src/xrCore/Platform/Windows/Report/Manifest.cpp`) writes `content_id`,
+`content_manifest`, `content_incomplete` and `skipped_bundles` into `report.json`. The id is read
+by a line scan rather than the full parser, because what a crash leaves on the disk may be broken,
+and every bundle name goes through the existing `Sanitizer`. See
 [`DIAGNOSTIC_REPORTS.md`](DIAGNOSTIC_REPORTS.md).
 
 ## Install, update and uninstall
@@ -788,7 +787,7 @@ destroy the only record of what had to be removed. The function refuses outright
 is a reparse point (a junctioned `database\` shared between installations would lose both),
 deletes every `[bundles]` entry, then sweeps `xtra_dead_air_x64_content_*.xdb0` for anything a
 failed mid-update state left behind, then removes `content-cache\`. A file that will not delete
-gets `MoveFileEx(..., DELAY_UNTIL_REBOOT)`, and whether *that* succeeded decides the return
+is handed to `MoveFileExW` to be deleted at the next start of Windows, and whether *that* succeeded decides the return
 value — survivors are named to the user rather than assumed gone.
 
 `[UninstallDelete]` deliberately has **no** `database\xtra_dead_air_x64_content_*.xdb0` entry:

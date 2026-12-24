@@ -12,7 +12,6 @@
 
 #include <algorithm>
 #include <bit>
-#include <chrono>
 #include <utility>
 
 namespace
@@ -34,11 +33,6 @@ u32 take_lap(u64& time, const u64 now) { return u32(_min(now - std::exchange(tim
 
 float to_ms(const u64 ns) { return float(double(ns) / 1'000'000.); }
 } // namespace
-
-u64 CSheduler::SteadyClock()
-{
-    return u64(std::chrono::nanoseconds(std::chrono::steady_clock::now().time_since_epoch()).count());
-}
 
 //-------------------------------------------------------------------------------------
 void CSheduler::Register(ISheduled* object, const bool realtime)

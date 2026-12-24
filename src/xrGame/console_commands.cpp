@@ -116,7 +116,6 @@ extern float psHUD_FOV;
 
 extern float psHUD_FOV_def;
 extern float psSqueezeVelocity;
-extern int psLUA_GCSTEP;
 extern int psLUA_GCTIMEOUT;
 extern u32 ps_lua_gc_method;
 extern int g_auto_ammo_unload;
@@ -138,7 +137,6 @@ extern float g_smart_cover_animation_speed_factor;
 extern BOOL g_ai_use_old_vision;
 float g_aim_predict_time = 0.40f;
 int g_auto_continue_on_load = 1;
-int g_keypress_on_start_legacy = 1;
 int g_infinite_bolts = 1;
 
 extern float g_console_sensitive;
@@ -161,7 +159,7 @@ void register_ui_console_commands();
 //-----------------------------------------------------------
 
 Flags32 g_mt_config = {mtLevelPath | mtDetailPath | mtObjectHandler | mtSoundPlayer | mtAiVision | mtBullets |
-    mtLUA_GC | mtLevelSounds | mtALife | mtMap};
+    mtLevelSounds};
 #ifdef DEBUG
 Flags32 dbg_net_Draw_Flags{};
 #endif
@@ -3921,7 +3919,6 @@ void CCC_RegisterCommands()
     psHUD_Flags.set(HUD_DRAW_MAP, true);
     psHUD_Flags.set(HUD_DRAW_INFO, true);
     psHUD_Flags.set(HUD_CROSSHAIR_ITEM, false);
-    psHUD_Flags.set(HUD_CROSSHAIR_WEAPON, true);
 
     CMD3(CCC_Mask, "hud_crosshair", &psHUD_Flags, HUD_CROSSHAIR);
     CMD3(CCC_Mask, "hud_crosshair_dist", &psHUD_Flags, HUD_CROSSHAIR_DIST);
@@ -3929,7 +3926,7 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "hud_draw_info", &psHUD_Flags, HUD_DRAW_INFO);
     CMD3(CCC_Mask, "hud_left_handed", &psHUD_Flags, HUD_LEFT_HANDED);
     CMD3(CCC_Mask, "hud_crosshair_item", &psHUD_Flags, HUD_CROSSHAIR_ITEM);
-    CMD3(CCC_Mask, "hud_crosshair_weapon", &psHUD_Flags, HUD_CROSSHAIR_WEAPON);
+    CMD1(CCC_Retired, "hud_crosshair_weapon");
     CMD1(CCC_Retired, "hud_crosshair_nearest");
     CMD3(CCC_Mask, "hud_crosshair_dot", &psHUD_Flags, HUD_CROSSHAIR_DOT);
 
@@ -3975,10 +3972,12 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "mt_object_handler", &g_mt_config, mtObjectHandler);
     CMD3(CCC_Mask, "mt_sound_player", &g_mt_config, mtSoundPlayer);
     CMD3(CCC_Mask, "mt_bullets", &g_mt_config, mtBullets);
-    CMD3(CCC_Mask, "mt_script_gc", &g_mt_config, mtLUA_GC);
     CMD3(CCC_Mask, "mt_level_sounds", &g_mt_config, mtLevelSounds);
-    CMD3(CCC_Mask, "mt_alife", &g_mt_config, mtALife);
-    CMD3(CCC_Mask, "mt_map", &g_mt_config, mtMap);
+    // The offline life, the map and the collector of the scripts keep to the main thread: the one runs the scripts of the
+    // game, the locations of the other are widgets, and a finalizer destroys things of the engine.
+    CMD1(CCC_Retired, "mt_alife");
+    CMD1(CCC_Retired, "mt_map");
+    CMD1(CCC_Retired, "mt_script_gc");
 
     CMD3(CCC_Mask, "ai_obstacles_avoiding", &psAI_Flags, aiObstaclesAvoiding);
     CMD3(CCC_Mask, "ai_obstacles_avoiding_static", &psAI_Flags, aiObstaclesAvoidingStatic);
@@ -4000,12 +3999,12 @@ void CCC_RegisterCommands()
 
     CMD1(CCC_LuaGCMethod, "lua_gc_method");
     CMD1(CCC_FallRollTest, "fall_roll_test");
-    CMD4(CCC_Integer, "lua_gcstep", &psLUA_GCSTEP, 1, 1000);
+    // The collector paces itself (CScriptEngine::pace_garbage_collector).
+    CMD4(CCC_RetiredInteger, "lua_gcstep", 100, 1, 1000);
     CMD4(CCC_Integer, "lua_gc_timeout", &psLUA_GCTIMEOUT, 1000, 16000);
 
 #ifdef DEBUG
     CMD3(CCC_Mask, "ai_debug", &psAI_Flags, aiDebug);
-    CMD3(CCC_Mask, "ai_dbg_brain", &psAI_Flags, aiBrain);
     CMD3(CCC_Mask, "ai_dbg_motion", &psAI_Flags, aiMotion);
     CMD3(CCC_Mask, "ai_dbg_frustum", &psAI_Flags, aiFrustum);
     CMD3(CCC_Mask, "ai_dbg_funcs", &psAI_Flags, aiFuncs);
@@ -4018,7 +4017,6 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "ai_dbg_vision", &psAI_Flags, aiVision);
     CMD3(CCC_Mask, "ai_dbg_monster", &psAI_Flags, aiMonsterDebug);
     CMD3(CCC_Mask, "ai_dbg_stalker", &psAI_Flags, aiStalker);
-    CMD3(CCC_Mask, "ai_stats", &psAI_Flags, aiStats);
     CMD3(CCC_Mask, "ai_dbg_destroy", &psAI_Flags, aiDestroy);
     CMD3(CCC_Mask, "ai_dbg_serialize", &psAI_Flags, aiSerialize);
     CMD3(CCC_Mask, "ai_dbg_dialogs", &psAI_Flags, aiDialogs);
@@ -4318,7 +4316,7 @@ void CCC_RegisterCommands()
     CMD3(CCC_String, "slot_3", g_quick_use_slots[3], 32);
 
     CMD4(CCC_Integer, "auto_continue_on_load", &g_auto_continue_on_load, 0, 1);
-    CMD4(CCC_Integer, "keypress_on_start", &g_keypress_on_start_legacy, 0, 1);
+    CMD4(CCC_RetiredInteger, "keypress_on_start", 1, 0, 1);
     CMD1(CCC_UI_Time_Factor, "ui_time_factor");
     CMD1(CCC_QaWaterGoto, "qa_water_goto");
     da_ice_register_console();

@@ -42,8 +42,6 @@ light::~light()
     da_smap_cache_release(this);
     RImplementation.Lamps.forget(this);
     set_active(false);
-
-// remove from Lights_LastFrame
 }
 
 // The file decides, not its name alone: a cookie a mod put in the place of the stock one stays the mod's.

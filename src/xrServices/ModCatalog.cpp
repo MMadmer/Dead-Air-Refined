@@ -16,9 +16,9 @@
 #include "xrNet/Encoding.h"
 #include "xrNet/Hash.h"
 #include "xrNet/Json.h"
+#include "xrNet/Text.h"
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <cstdlib>
@@ -48,38 +48,7 @@ constexpr size_t ThumbnailLimit = 180 * 1024;
 
 // ---- text ----------------------------------------------------------------------------------------
 
-std::string_view trim(std::string_view text)
-{
-    while (!text.empty() && (text.front() == ' ' || text.front() == '\t' || text.front() == '\r' || text.front() == '\n'))
-        text.remove_prefix(1);
-    while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r' || text.back() == '\n'))
-        text.remove_suffix(1);
-    return text;
-}
-
-bool parse_u64(std::string_view text, u64& value)
-{
-    text = trim(text);
-    if (text.empty() || text.size() > 19)
-        return false;
-    u64 out = 0;
-    for (const char c : text)
-    {
-        if (c < '0' || c > '9')
-            return false;
-        out = out * 10 + u64(c - '0');
-    }
-    value = out;
-    return true;
-}
-
-xr_string lower(std::string_view text)
-{
-    xr_string out(text);
-    for (char& c : out)
-        c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    return out;
-}
+std::string_view trim(std::string_view text) { return Net::Trim(text, " \t\r\n"); }
 
 bool is_hex64(std::string_view text)
 {
@@ -479,7 +448,7 @@ std::shared_ptr<Snapshot> build_snapshot(Status status, xr_string error)
             if (next_field(header) != "card")
                 break;
             const std::string_view id = next_field(header);
-            if (!parse_u64(next_field(header), length) || length > rest.size())
+            if (!Net::ReadNumber(next_field(header), length) || length > rest.size())
                 break;
             const std::string_view bytes = rest.substr(0, static_cast<size_t>(length));
             rest.remove_prefix(static_cast<size_t>(length));
@@ -515,8 +484,8 @@ std::shared_ptr<Snapshot> build_snapshot(Status status, xr_string error)
             ModCatalog::VirusTotal result;
             result.date = next_field(line);
             u64 engines = 0, tm = 0, ts = 0, om = 0;
-            if (!is_hex64(sha) || !parse_u64(next_field(line), engines) || !parse_u64(next_field(line), tm) ||
-                !parse_u64(next_field(line), ts) || !parse_u64(next_field(line), om))
+            if (!is_hex64(sha) || !Net::ReadNumber(next_field(line), engines) || !Net::ReadNumber(next_field(line), tm) ||
+                !Net::ReadNumber(next_field(line), ts) || !Net::ReadNumber(next_field(line), om))
                 continue;
             result.engines = u32(engines);
             result.trustedMalicious = u32(tm);
@@ -541,7 +510,7 @@ std::shared_ptr<Snapshot> build_snapshot(Status status, xr_string error)
             u64 values[7]{};
             bool ok = !id.empty();
             for (u64& value : values)
-                ok = ok && parse_u64(next_field(line), value);
+                ok = ok && Net::ReadNumber(next_field(line), value);
             if (!ok)
                 continue;
             rating.count = u32(values[0]);
@@ -765,11 +734,11 @@ void run_reviews(Net::Client& client, const xr_string& id)
                 ModCatalog::Review review;
                 review.keyId = next_field(header);
                 u64 stars = 0, nameLength = 0, textLength = 0;
-                if (!parse_u64(next_field(header), stars))
+                if (!Net::ReadNumber(next_field(header), stars))
                     break;
                 review.date = next_field(header);
                 review.version = next_field(header);
-                if (!parse_u64(next_field(header), nameLength) || !parse_u64(next_field(header), textLength) ||
+                if (!Net::ReadNumber(next_field(header), nameLength) || !Net::ReadNumber(next_field(header), textLength) ||
                     nameLength + textLength > rest.size())
                     break;
                 review.name = plain_text(rest.substr(0, static_cast<size_t>(nameLength)), false);
@@ -871,7 +840,7 @@ bool vt_ask(Net::Client& client, const xr_string& key, const xr_string& base, co
         if (value != "malicious" && value != "suspicious" && value != "undetected" && value != "harmless")
             continue;
         ++result.engines;
-        const bool trusted = std::ranges::find(policy.trusted, lower(engine)) != policy.trusted.end();
+        const bool trusted = std::ranges::find(policy.trusted, xr_lowered(engine)) != policy.trusted.end();
         if (value == "malicious")
         {
             (trusted ? result.trustedMalicious : result.othersMalicious)++;
@@ -1274,7 +1243,7 @@ bool ModCatalog::HasVirusTotalKey() { return !vt_key().empty(); }
 
 ModCatalog::KeyKept ModCatalog::SetVirusTotalKey(pcstr key)
 {
-    const xr_string value = lower(trim(key ? key : ""));
+    const xr_string value = xr_lowered(trim(key ? key : ""));
     if (!is_hex64(value))
         return KeyKept::Malformed;
     if (XMS::Catalog::QaMode())

@@ -11,8 +11,6 @@
 #include "thunderbolt.h"
 #include "xr_efflensflare.h"
 
-#include "IGame_Level.h"
-
 #include "Common/LevelGameDef.h"
 #include "xrCore/XMS/xms_level_things.h"
 
@@ -291,7 +289,7 @@ CLensFlareDescriptor* Weather::Sun(const shared_str& section) { return m_flares-
 
 SThunderboltCollection* Weather::Bolts(const shared_str& section) { return m_bolts->AppendDef(section); }
 
-void Weather::LoadLevel()
+void Weather::LoadLevel(const shared_str& level)
 {
     modifiers.clear();
     string_path path;
@@ -336,15 +334,13 @@ void Weather::LoadLevel()
         }
     }
 
-    LoadLevelAmbients();
+    LoadLevelAmbients(level);
 }
 
-void Weather::LoadLevelAmbients()
+void Weather::LoadLevelAmbients(const shared_str& level)
 {
-    const shared_str level_name = g_pWorld->name();
-
     string_path path;
-    strconcat(sizeof(path), path, "environment" DELIMITER "ambients" DELIMITER, level_name.c_str(), ".ltx");
+    strconcat(sizeof(path), path, "environment" DELIMITER "ambients" DELIMITER, level.c_str(), ".ltx");
 
     string_path full_path;
     // (A level without a file of its own takes the common ambients back from the level before it.)

@@ -1,7 +1,6 @@
-# The Vulkan renderer module (docs/dead-air/vulkan-native/ARCHITECTURE.md section 4). Its sources are the
-# render sources forked by tools/vulkan_native/fork_tree.py with every branch of another interface resolved;
-# sources.cmake is that script's list. The core it renders through is xrVulkanCore (Core/); its shaders are compiled,
-# reflected and stored by xrVulkanShader (Shader/), and no Direct3D compiler or reflection is linked.
+# The Vulkan renderer module (docs/dead-air/vulkan-native/ARCHITECTURE.md section 4); sources.cmake lists its sources. The
+# core it renders through is xrVulkanCore (Core/); its shaders are compiled, reflected and stored by xrVulkanShader
+# (Shader/), and no Direct3D compiler or reflection is linked.
 add_subdirectory(Core)
 # The shader front (HLSL to SPIR-V, reflection, the shader container) and the image library.
 add_subdirectory(Shader)

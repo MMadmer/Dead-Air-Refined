@@ -3,6 +3,8 @@
 
 #include "ImageDiff.h"
 
+#include "xrCommon/xr_fnv.h"
+
 #include <algorithm>
 #include <cstring>
 #include <iterator>
@@ -160,13 +162,10 @@ std::vector<std::uint8_t> named_by_content(Bytes file, const Image& image, const
     return named(file, targets, [&](std::uint32_t address)
     {
         std::uint32_t offset = 0;
-        std::uint32_t hash = 0x811c9dc5u;
+        std::string_view content;
         if (image.ToOffset(address, offset))
-        {
-            for (std::size_t index = offset, end = std::min(bare.size(), offset + NameBytes); index != end; ++index)
-                hash = (hash ^ bare[index]) * 0x01000193u;
-        }
-        return hash;
+            content = std::string_view(reinterpret_cast<const char*>(bare.data()), bare.size()).substr(offset, NameBytes);
+        return xr_fnv32(content);
     });
 }
 

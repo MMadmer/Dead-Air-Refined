@@ -8,6 +8,8 @@
 
 #include "gvk_shader.h"
 
+#include "xrCommon/xr_fnv.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -22,9 +24,8 @@ namespace gvk::shader
 {
 // ---- the sources --------------------------------------------------------------------------------
 
-constexpr uint64_t kDigestSeed = 0xCBF29CE484222325ull;
-// FNV-1a, 64 bits; `seed` goes on from an earlier part.
-uint64_t Digest(const void* data, size_t size, uint64_t seed = kDigestSeed);
+// What the caches name a source, a module and a permutation by; `seed` goes on from an earlier part.
+inline uint64_t Digest(const void* data, size_t size, uint64_t seed = xr_fnv64_start) { return xr_fnv64_bytes(data, size, seed); }
 
 // A path under the shader folder as the caches spell it: lower case, forward slashes, no "." and no "..".
 std::string SourcePath(std::string_view path);

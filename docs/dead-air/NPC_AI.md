@@ -592,32 +592,32 @@ box around a body instead of its bones.
 IDs live in a range no script uses (`0x00DA0000 + n` properties, `0x00DA0100 + n` operators) and are exported to Lua
 as `stalker_ids.da_property_*` / `stalker_ids.da_action_*`.
 
-| Id | Name | Kind | Meaning |
+| Id | Name (`DaAi::Ids`) | Kind | Meaning |
 |---|---|---|---|
-| `0x00DA0001` | `DaOutOfBand` | property | known distance outside the weapon's band and no covered approach |
-| `0x00DA0002` | `DaSuppressRole` | property | suppressor role delivered, own last-seen point fresh, a mate known exposed, weapon allows |
-| `0x00DA0003` | `DaShouldFallBack` | property | see Fall back |
-| `0x00DA0004` | `DaReturnFire` | property | caught in the open, found out, an identified enemy within `return_fire_m` |
-| `0x00DA0005` | `DaContactLost` | property | the selected enemy unseen, unheard and unreported for `search_delay_s` |
-| `0x00DA0006` | `DaFlankRole` | property | the ordered flanker with a covered route (not while a burst of the grace ends) |
-| `0x00DA0010` | `DaSearchSpot` | property | holds an assigned, uncleared search spot |
-| `0x00DA0011` | `DaSearchCover` | property | its search partner moves and it overwatches |
-| `0x00DA0101` | `DaSuppressFire` | operator, weight 2 | bursts at the own last-seen point and the cover edges beside it |
-| `0x00DA0102` | `DaFallBack` | operator | move to the fall-back cover |
-| `0x00DA0103` | `DaHoldAmbush` | operator | hold cover, fire only inside the band |
-| `0x00DA0104` | `DaReturnFire` | operator | shoot back from where it stands (one step to `PureEnemy`, so it beats take cover -> kill) |
-| `0x00DA0105` | `DaSearchHandover` | operator | lost contact: sets what the search planner needs (out of cover, looked out, held, detoured) |
-| `0x00DA0106` | `DaFlank` | operator | run the ordered covered route (one step to `PureEnemy`: kill enemy weighs 4); in cover at its end |
-| `0x00DA0110` | `DaSearchSweep` | operator | search sub-planner: sweep a spot |
-| `0x00DA0111` | `DaSearchOverwatch` | operator | search sub-planner: cover the partner |
+| `0x00DA0001` | `prop_out_of_band` | property | known distance outside the weapon's band and no covered approach |
+| `0x00DA0002` | `prop_suppress_role` | property | suppressor role delivered, own last-seen point fresh, a mate known exposed, weapon allows |
+| `0x00DA0003` | `prop_should_fall_back` | property | see Fall back |
+| `0x00DA0004` | `prop_return_fire` | property | caught in the open, found out, an identified enemy within `return_fire_m` |
+| `0x00DA0005` | `prop_contact_lost` | property | the selected enemy unseen, unheard and unreported for `search_delay_s` |
+| `0x00DA0006` | `prop_flank_role` | property | the ordered flanker with a covered route (not while a burst of the grace ends) |
+| `0x00DA0010` | `prop_search_spot` | property | holds an assigned, uncleared search spot |
+| `0x00DA0011` | `prop_search_cover` | property | its search partner moves and it overwatches |
+| `0x00DA0101` | `op_suppress_fire` | operator, weight 2 | bursts at the own last-seen point and the cover edges beside it |
+| `0x00DA0102` | `op_fall_back` | operator | move to the fall-back cover |
+| `0x00DA0103` | `op_hold_ambush` | operator | hold cover, fire only inside the band |
+| `0x00DA0104` | `op_return_fire` | operator | shoot back from where it stands (one step to `PureEnemy`, so it beats take cover -> kill) |
+| `0x00DA0105` | `op_search_handover` | operator | lost contact: sets what the search planner needs (out of cover, looked out, held, detoured) |
+| `0x00DA0106` | `op_flank` | operator | run the ordered covered route (one step to `PureEnemy`: kill enemy weighs 4); in cover at its end |
+| `0x00DA0110` | `op_search_sweep` | operator | search sub-planner: sweep a spot |
+| `0x00DA0111` | `op_search_overwatch` | operator | search sub-planner: cover the partner |
 
 Replaced evaluators keep their ids and hold the stock one, which they call when their feature is off: `Panic`
 (morale), `EnemySeeMe` (knowledge), `TooFarToKillEnemy` (tactics; re-enables the stock get-distance sub-planner),
-`ShouldThrowGrenade` (tactics). Added conditions: `DaShouldFallBack = false` on take cover, kill enemy, look out, hold
-position, detour, the search planner and get distance; `DaOutOfBand = false` on kill enemy, look out, hold position,
-detour, the search planner and kill-if-not-visible; `DaContactLost = false` on look out, hold position and detour;
-`DaSuppressRole = false` on detour and the search planner (`DaSuppressFire` itself needs no `InCover`);
-`DaFlankRole = false` on the search planner, the search handover, kill-if-not-visible, the low-cover planner, return
+`ShouldThrowGrenade` (tactics). Added conditions: `prop_should_fall_back` false on take cover, kill enemy, look out, hold
+position, detour, the search planner and get distance; `prop_out_of_band` false on kill enemy, look out, hold position,
+detour, the search planner and kill-if-not-visible; `prop_contact_lost` false on look out, hold position and detour;
+`prop_suppress_role` false on detour and the search planner (`op_suppress_fire` itself needs no `InCover`);
+`prop_flank_role` false on the search planner, the search handover, kill-if-not-visible, the low-cover planner, return
 fire and hold ambush (the other one-step fights and the search wait while a flank order holds).
 Only plain evaluators and operators are added (no storage property, no sub-planner), so the planner save stream is
 unchanged. With every feature off, the new evaluators return false and the planner is the stock one. A mod that

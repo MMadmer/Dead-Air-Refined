@@ -12,6 +12,7 @@
 #include "xrGame/seats/ExitSearch.h"
 #include "xrGame/seats/SeatDef.h"
 #include "xrGame/seats/SeatGunner.h"
+#include "xrGame/seats/TurretDef.h"
 
 #include "check.h"
 
@@ -141,6 +142,7 @@ TEST(seats, def_reads_section)
 {
     std::string text = R"([test_seat]
 seat_role = gunner
+seat_turret = roof
 seat_offset = 0.7, 0.4, 0.1
 seat_angle = 90, 0, 0
 seat_shown = off
@@ -157,7 +159,7 @@ exit_pos = 0, 0, -4
     SeatDef def;
     def.read(ini, "test_seat");
 
-    CHECK(def.role == SeatRole::Gunner);
+    CHECK(def.role == SeatRole::Gunner && def.turret == "roof");
     CHECK(def.placed && !def.bone.size());
     CHECK_NEAR(def.offset.y, 0.4f, 0.0001f);
     CHECK_NEAR(def.angle.x, PI_DIV_2, 0.0001f);
@@ -194,6 +196,22 @@ exit_pos = 0, 0, 0
         CHECK(def.exits.size() == 1, "%s", section);
         CHECK(def.cameras[SeatDef::First] == "class_cam", "%s", section);
     }
+}
+
+TEST(seats, every_gunner_has_a_weapon_of_his_own)
+{
+    const xr_vector<shared_str> turrets{"bow", "roof", "stern"};
+    const auto shared = [&](const xr_vector<shared_str>& named, const xr_vector<u16>& wanted) {
+        return share_turrets(named, turrets) == wanted;
+    };
+    CHECK(shared({}, {}));
+    CHECK(shared({"", ""}, {0, 1}));
+    // Who names none leaves alone the one somebody after him names.
+    CHECK(shared({"", "bow"}, {1, 0}));
+    // One is for one: the second who names it, a name nobody has and the fourth of four are left without.
+    CHECK(shared({"roof", "roof", "keel"}, {1, no_turret, no_turret}));
+    CHECK(shared({"", "", "", ""}, {0, 1, 2, no_turret}));
+    CHECK(share_turrets(xr_vector<shared_str>{""}, {}) == xr_vector<u16>{no_turret});
 }
 
 TEST(seats, a_weapon_is_put_away_where_nobody_allows_it)

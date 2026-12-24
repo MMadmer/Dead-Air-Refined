@@ -624,12 +624,6 @@ void Vehicle::set_spring(u32 wheel, const JointSpring& spring)
     m_inside->world.stir(m_inside->body);
 }
 
-void Vehicle::set_grip(u32 wheel, float grip)
-{
-    m_inside->wheels[wheel].tyre->grip = grip;
-    m_inside->world.stir(m_inside->body);
-}
-
 void Vehicle::set_axle(u32 wheel, const Fvector& axle)
 {
     Inside::Shown& shown = m_inside->wheels[wheel];

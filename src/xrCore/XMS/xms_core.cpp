@@ -10,6 +10,7 @@
 #include "xrCore/DiskFiles.h"
 #include "xrCore/LocatorAPI.h"
 #include "xrCore/Platform/System.h"
+#include "xrNet/Text.h"
 
 
 #include <algorithm>
@@ -18,6 +19,7 @@
 #include <ranges>
 #include <string_view>
 
+#include "xrCommon/xr_fnv.h"
 #include "xrCommon/xr_unordered_map.h"
 #include "xrCommon/xr_string.h"
 
@@ -93,24 +95,6 @@ constexpr u32 kSpawnIdCeiling = 65000;  // headroom below the 0xFFFF invalid mar
 // mirrors the TU-local constant in LocatorAPI.cpp
 constexpr size_t kStandardVfs = std::numeric_limits<size_t>::max();
 
-xr_string lower_copy(pcstr text)
-{
-    xr_string result(text);
-    xr_strlwr(result);
-    return result;
-}
-
-u32 fnv1a(pcstr text, u32 hash = 2166136261u)
-{
-    while (*text)
-    {
-        hash ^= u8(*text++);
-        hash *= 16777619u;
-    }
-    return hash;
-}
-
-
 void split_list(pcstr value, xr_vector<xr_string>& out)
 {
     // comma separated, entries trimmed, version constraints after a space are dropped; a module's own
@@ -124,11 +108,7 @@ void split_list(pcstr value, xr_vector<xr_string>& out)
         size_t comma = all.find(',', at);
         if (comma == std::string_view::npos)
             comma = all.size();
-        std::string_view item = all.substr(at, comma - at);
-        while (!item.empty() && (item.front() == ' ' || item.front() == '\t'))
-            item.remove_prefix(1);
-        while (!item.empty() && (item.back() == ' ' || item.back() == '\t' || item.back() == '\r'))
-            item.remove_suffix(1);
+        std::string_view item = Net::Trim(all.substr(at, comma - at));
         // strip a version constraint ("mod.id >=1.0" / "mod.id = *")
         if (const size_t space = item.find(' '); space != std::string_view::npos)
             item = item.substr(0, space);
@@ -351,7 +331,7 @@ ModuleCommand& command_entry(Module& m, pcstr name)
 u32 surface_mask(pcstr value)
 {
     xr_vector<xr_string> names;
-    split_list(lower_copy(value).c_str(), names);
+    split_list(xr_lowered(value).c_str(), names);
     u32 mask = 0;
     for (const xr_string& name : names)
     {
@@ -432,9 +412,9 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "show"))
         d.show = surface_mask(value);
     else if (0 == xr_strcmp(key, "levels"))
-        split_list(lower_copy(value).c_str(), d.levels);
+        split_list(xr_lowered(value).c_str(), d.levels);
     else if (0 == xr_strcmp(key, "modes"))
-        split_list(lower_copy(value).c_str(), d.modes);
+        split_list(xr_lowered(value).c_str(), d.modes);
     else if (0 == xr_strcmp(key, "weight"))
         d.weight = number_of(value, 1.f, 0.f, 1000.f);
     else if (0 == xr_strcmp(key, "important"))
@@ -442,7 +422,7 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "dates"))
         parse_dates(value, d.dates);
     else if (0 == xr_strcmp(key, "world"))
-        d.world = lower_copy(value);
+        d.world = xr_lowered(value);
     else if (0 == xr_strcmp(key, "camera"))
         d.camera = value;
     else if (0 == xr_strcmp(key, "weather"))
@@ -502,18 +482,18 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
         else
         {
             d.music = ScreenDecl::MusicTracks;
-            split_list(lower_copy(value).c_str(), d.tracks);
+            split_list(xr_lowered(value).c_str(), d.tracks);
         }
     }
     else if (0 == xr_strcmp(key, "playlists"))
     {
         d.playlists.clear();
-        split_list(lower_copy(value).c_str(), d.playlists);
+        split_list(xr_lowered(value).c_str(), d.playlists);
     }
     else if (0 == xr_strcmp(key, "hide"))
     {
         xr_vector<xr_string> names;
-        split_list(lower_copy(value).c_str(), names);
+        split_list(xr_lowered(value).c_str(), names);
         d.hide = 0;
         for (const xr_string& name : names)
         {
@@ -553,7 +533,7 @@ void parse_track_key(TrackDecl& t, pcstr key, pcstr value)
     {
         t.play = surface_mask(value);
         xr_vector<xr_string> names;
-        split_list(lower_copy(value).c_str(), names);
+        split_list(xr_lowered(value).c_str(), names);
         t.radio = std::find(names.begin(), names.end(), "radio") != names.end();
     }
     else if (0 == xr_strcmp(key, "weight"))
@@ -573,7 +553,7 @@ void parse_playlist_key(PlaylistDecl& p, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "tracks"))
     {
         p.tracks.clear();
-        split_list(lower_copy(value).c_str(), p.tracks);
+        split_list(xr_lowered(value).c_str(), p.tracks);
     }
     else if (0 == xr_strcmp(key, "order"))
         p.shuffle = 0 != xr_stricmp(value, "list");
@@ -581,7 +561,7 @@ void parse_playlist_key(PlaylistDecl& p, pcstr key, pcstr value)
     {
         p.play = surface_mask(value);
         xr_vector<xr_string> names;
-        split_list(lower_copy(value).c_str(), names);
+        split_list(xr_lowered(value).c_str(), names);
         p.radio = std::find(names.begin(), names.end(), "radio") != names.end();
     }
 }
@@ -606,7 +586,7 @@ xr_string extension_of(const xr_string& file)
 {
     const size_t dot = file.rfind('.');
     const size_t slash = file.rfind('\\');
-    return dot == xr_string::npos || (slash != xr_string::npos && dot < slash) ? xr_string() : lower_copy(file.c_str() + dot);
+    return dot == xr_string::npos || (slash != xr_string::npos && dot < slash) ? xr_string() : xr_lowered(file.c_str() + dot);
 }
 
 bool is_screen_texture(const xr_string& ext)
@@ -623,7 +603,7 @@ void finish_screens(Module& m)
     xr_string folder = m.id;
     std::replace(folder.begin(), folder.end(), '.', '_');
 
-    const auto mount = [&](const xr_string& virt, const xr_string& file) { m.vfs_maps.push_back({ lower_copy(virt.c_str()), file }); };
+    const auto mount = [&](const xr_string& virt, const xr_string& file) { m.vfs_maps.push_back({ xr_lowered(virt.c_str()), file }); };
     const auto refused = [&](pcstr what, const xr_string& file) {
         Msg("! XMS: module [%s] %s ignored - [%s] is not a path inside the module", m.id.c_str(), what, file.c_str());
     };
@@ -686,7 +666,7 @@ void finish_screens(Module& m)
                 const xr_string stem = layer.file.substr(0, layer.file.size() - ext.size());
                 const size_t slash = stem.rfind('\\');
                 layer.kind = ScreenLayer::Shader;
-                layer.name = lower_copy(slash == xr_string::npos ? stem.c_str() : stem.c_str() + slash + 1);
+                layer.name = xr_lowered(slash == xr_string::npos ? stem.c_str() : stem.c_str() + slash + 1);
                 if (0 != xr_strnicmp(stem.c_str(), "gamedata\\shaders\\r3\\", 20))
                 {
                     mount("shaders\\r3\\" + layer.name + ".s", stem + ".s");
@@ -724,7 +704,7 @@ void finish_screens(Module& m)
                 Msg("! XMS: module [%s] track [%s] names a file and a sound - the sound plays", m.id.c_str(),
                     t.id.c_str());
             t.file.clear();
-            xr_string sound = lower_copy(t.sound.c_str());
+            xr_string sound = xr_lowered(t.sound.c_str());
             if (extension_of(sound) == ".ogg")
                 sound.resize(sound.size() - 4);
             if (!plain_id(t.id) || !normalize_rel_path(sound))
@@ -811,14 +791,14 @@ void parse_manifest(Module& m, char* text)
         if (0 == xr_strcmp(section, "module"))
         {
             if (0 == xr_strcmp(key, "id"))
-                m.id = lower_copy(value);
+                m.id = xr_lowered(value);
             else if (0 == xr_strcmp(key, "name"))
                 m.name = display_text(value);
             else if (0 == xr_strcmp(key, "version"))
                 m.version = value;
             else if (0 == xr_strcmp(key, "mode"))
             {
-                m.mode = lower_copy(value);
+                m.mode = xr_lowered(value);
                 m.modes.clear();
                 split_list(m.mode.c_str(), m.modes);
             }
@@ -831,7 +811,7 @@ void parse_manifest(Module& m, char* text)
             else if (0 == xr_strcmp(key, "thumbnail"))
                 thumbnail = value;
             else if (0 == xr_strcmp(key, "tags"))
-                m.tags = lower_copy(value);
+                m.tags = xr_lowered(value);
             else if (0 == xr_strcmp(key, "disable_game_updates"))
                 m.disable_game_updates = 0 == xr_stricmp(value, "true") || 0 == xr_stricmp(value, "1");
         }
@@ -844,14 +824,14 @@ void parse_manifest(Module& m, char* text)
         {
             // pairs of id/title lines; id starts a new entry
             if (0 == xr_strcmp(key, "id"))
-                m.provides_modes.push_back({lower_copy(value), xr_string()});
+                m.provides_modes.push_back({xr_lowered(value), xr_string()});
             else if (0 == xr_strcmp(key, "title") && !m.provides_modes.empty())
                 m.provides_modes.back().title = value;
         }
         else if (0 == xr_strcmp(section, "requires"))
-            m.requires_ids.emplace_back(lower_copy(key));
+            m.requires_ids.emplace_back(xr_lowered(key));
         else if (0 == xr_strcmp(section, "conflicts"))
-            m.conflict_ids.emplace_back(lower_copy(key));
+            m.conflict_ids.emplace_back(xr_lowered(key));
         else if (0 == xr_strcmp(section, "order"))
         {
             if (0 == xr_strcmp(key, "after"))
@@ -902,9 +882,9 @@ void parse_manifest(Module& m, char* text)
                 m.screens.only_radio = 0 == xr_stricmp(value, "only");
         }
         else if (0 == xr_strcmp(section, "vfs"))
-            m.vfs_maps.push_back({lower_copy(key), value});
+            m.vfs_maps.push_back({xr_lowered(key), value});
         else if (0 == xr_strcmp(section, "redirects"))
-            m.redirect_maps.push_back({lower_copy(key), lower_copy(value)});
+            m.redirect_maps.push_back({xr_lowered(key), xr_lowered(value)});
         else if (0 == xr_strcmp(section, "world"))
         {
             WorldRules& w = m.world;
@@ -916,17 +896,17 @@ void parse_manifest(Module& m, char* text)
                     0 == xr_stricmp(value, "no") || 0 == xr_stricmp(value, "off"));
             }
             else if (0 == xr_strcmp(key, "levels"))
-                split_list(lower_copy(value).c_str(), w.levels);
+                split_list(xr_lowered(value).c_str(), w.levels);
             else if (0 == xr_strcmp(key, "area"))
-                split_list(lower_copy(value).c_str(), w.area);
+                split_list(xr_lowered(value).c_str(), w.area);
             else if (0 == xr_strcmp(key, "locked_levels"))
-                split_list(lower_copy(value).c_str(), w.locked_levels);
+                split_list(xr_lowered(value).c_str(), w.locked_levels);
             else if (0 == xr_strcmp(key, "locked"))
                 split_list(value, w.locked);
             else if (0 == xr_strcmp(key, "player_choice"))
             {
                 xr_vector<xr_string> names;
-                split_list(lower_copy(value).c_str(), names);
+                split_list(xr_lowered(value).c_str(), names);
                 for (const xr_string& name : names)
                     if (const u32 rule = WorldRules::FromKey(name.c_str()); rule < WorldRules::Count)
                         w.player_choice[rule] = true;
@@ -1032,7 +1012,7 @@ void read_id_list(pcstr path, xr_vector<xr_string>& out)
         for (char* end = line + xr_strlen(line); end > line && (end[-1] == ' ' || end[-1] == '\t');)
             *--end = 0;
         if (*line)
-            out.emplace_back(lower_copy(line));
+            out.emplace_back(xr_lowered(line));
         line = next;
     }
 }
@@ -1058,7 +1038,7 @@ void discover(pcstr mods_root, bool legacy)
         m.legacy_root = legacy;
         if (!ValidModuleId(m.id))
         {
-            m.id = lower_copy(entry.name.c_str());
+            m.id = xr_lowered(entry.name.c_str());
             m.disabled = true;
             m.disable_reason = "invalid or missing [module] id in mod.ltx";
         }
@@ -1223,7 +1203,7 @@ void order_modules(pcstr mods_root, pcstr legacy_root)
     mods = std::move(final_order);
 
     u16 layer = 0;
-    u32 hash = 2166136261u;
+    u32 hash = xr_fnv32_start;
     for (Module& m : mods)
     {
         if (m.disabled)
@@ -1237,8 +1217,8 @@ void order_modules(pcstr mods_root, pcstr legacy_root)
         }
         m.layer = ++layer;
         m.ns = ns;
-        hash = fnv1a(m.id.c_str(), hash);
-        hash = fnv1a(m.version.c_str(), hash);
+        hash = xr_fnv32(m.id.c_str(), hash);
+        hash = xr_fnv32(m.version.c_str(), hash);
     }
     s.composition_hash = hash;
 }
@@ -1249,7 +1229,7 @@ void mount_entry(const Module& m, pcstr phys, pcstr virt, u32 size, u32 modif)
 {
     State& s = st();
     Overlay overlay;
-    overlay.vpath = lower_copy(virt);
+    overlay.vpath = xr_lowered(virt);
     overlay.phys = phys;
     overlay.size = size;
     overlay.modif = modif;
@@ -1367,7 +1347,7 @@ void mount_redirects(const Module& m, pcstr gamedata_root)
         strconcat(old_virt, gamedata_root, old_rel.c_str());
         strconcat(new_virt, gamedata_root, new_rel.c_str());
 
-        const CLocatorAPI::file* target = FS.GetFileDesc(lower_copy(new_virt).c_str());
+        const CLocatorAPI::file* target = FS.GetFileDesc(xr_lowered(new_virt).c_str());
         if (!target)
         {
             Msg("! XMS: [%s] redirect target '%s' not found, '%s' skipped", m.id.c_str(), new_rel.c_str(),
@@ -1457,15 +1437,15 @@ bool read_staged_info(const xr_string& ready_path, StagedInfo& info)
         if (0 != xr_strcmp(section, "staged"))
             return;
         if (0 == xr_strcmp(key, "id"))
-            info.id = lower_copy(value);
+            info.id = xr_lowered(value);
         else if (0 == xr_strcmp(key, "version"))
             info.version = value;
         else if (0 == xr_strcmp(key, "root"))
-            info.root = lower_copy(value);
+            info.root = xr_lowered(value);
         else if (0 == xr_strcmp(key, "folder"))
             info.folder = value;
         else if (0 == xr_strcmp(key, "action"))
-            info.action = lower_copy(value);
+            info.action = xr_lowered(value);
     });
     return ValidFolderName(info.id) && (info.root == "modules" || info.root == "mods") &&
         ValidFolderName(info.folder) && info.folder != kStagedDir &&
@@ -1488,7 +1468,7 @@ bool manifest_id_is(const xr_string& module_dir, const xr_string& id) { return m
 bool goes_by(const xr_string& module_dir, const xr_string& folder, const xr_string& id)
 {
     const std::optional<xr_string> own = manifest_id(module_dir);
-    return own && (ValidModuleId(*own) ? *own : lower_copy(folder.c_str())) == id;
+    return own && (ValidModuleId(*own) ? *own : xr_lowered(folder.c_str())) == id;
 }
 
 // The Mods menu relaunches the game while the old process is still shutting down, and a
@@ -1963,7 +1943,7 @@ bool MountFile(pcstr relative_path, pcstr physical_path, u16 layer)
         return false;
     string_path virt;
     strconcat(virt, gamedata->m_Path, relative_path);
-    const xr_string vpath = lower_copy(virt);
+    const xr_string vpath = xr_lowered(virt);
     for (auto& [name, index] : s.redirect)
     {
         Overlay& overlay = s.overlays[index];
@@ -2145,7 +2125,7 @@ bool SetModuleEnabled(pcstr id, bool enabled, xr_string& err)
         err = "no module id";
         return false;
     }
-    const xr_string wanted = lower_copy(id);
+    const xr_string wanted = xr_lowered(id);
 
     bool known = false;
     for (const Module& m : st().modules)
@@ -2222,7 +2202,7 @@ bool ModuleEnabledNextStart(pcstr id)
     strconcat(list_path, fs_root->m_Path, "modules" DELIMITER "disabled.ltx");
     xr_vector<xr_string> off;
     read_id_list(list_path, off);
-    return std::find(off.begin(), off.end(), lower_copy(id)) == off.end();
+    return std::find(off.begin(), off.end(), xr_lowered(id)) == off.end();
 }
 
 void AddConflict(ConflictKind kind, pcstr subject, pcstr loser, pcstr winner)
@@ -2243,9 +2223,7 @@ void FindOwnedFiles(pcstr needle, xr_vector<OwnedFile>& out, size_t limit)
     if (!needle || !needle[0])
         return;
 
-    xr_string lowered(needle);
-    for (char& c : lowered)
-        c = char(tolower(u8(c)));
+    const xr_string lowered = xr_lowered(needle);
 
     const State& s = st();
     for (const Overlay& overlay : s.overlays)
@@ -2465,7 +2443,7 @@ void AdoptSpawnRange(pcstr module_id, u32 base, u32 size)
 bool LevelId(pcstr level_name, u8& id)
 {
     State& s = st();
-    const xr_string key = lower_copy(level_name);
+    const xr_string key = xr_lowered(level_name);
     if (const auto it = s.level_id_by_name.find(key); it != s.level_id_by_name.end())
     {
         id = it->second;
@@ -2490,7 +2468,7 @@ bool LevelId(pcstr level_name, u8& id)
 void AdoptLevelId(pcstr level_name, u8 id)
 {
     State& s = st();
-    const xr_string key = lower_copy(level_name);
+    const xr_string key = xr_lowered(level_name);
     if (s.level_id_by_name.find(key) != s.level_id_by_name.end())
         return;
     s.level_id_by_name[key] = id;
@@ -2502,7 +2480,7 @@ void SetActiveModes(pcstr csv)
 {
     State& s = st();
     s.active_modes.clear();
-    s.active_modes_csv = csv ? lower_copy(csv) : "";
+    s.active_modes_csv = csv ? xr_lowered(csv) : "";
     split_list(s.active_modes_csv.c_str(), s.active_modes);
     Msg("* XMS: active modes: [%s]", s.active_modes_csv.empty() ? "none" : s.active_modes_csv.c_str());
 }
@@ -2513,7 +2491,7 @@ bool ModeActive(pcstr mode_id)
 {
     if (!mode_id || !mode_id[0])
         return true;
-    const xr_string needle = lower_copy(mode_id);
+    const xr_string needle = xr_lowered(mode_id);
     for (const xr_string& mode : st().active_modes)
         if (mode == needle)
             return true;
@@ -2545,7 +2523,7 @@ bool ModuleApplies(const Module& m)
 
 bool ModuleRunsIn(const Module& m, pcstr mode_id)
 {
-    const xr_string wanted = mode_id ? lower_copy(mode_id) : xr_string();
+    const xr_string wanted = mode_id ? xr_lowered(mode_id) : xr_string();
     if (m.mode == "*")
         return true;
     for (const ProvidedMode& p : m.provides_modes)
@@ -2563,7 +2541,7 @@ const Module* ModeProvider(pcstr mode_id)
 {
     if (!mode_id || !mode_id[0])
         return nullptr;
-    const xr_string wanted = lower_copy(mode_id);
+    const xr_string wanted = xr_lowered(mode_id);
     for (const Module& m : st().modules)
         if (!m.disabled)
             for (const ProvidedMode& p : m.provides_modes)

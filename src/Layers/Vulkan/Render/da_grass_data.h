@@ -199,6 +199,12 @@ bool da_parse_colour(pcstr s, Fvector3& linear);
 void da_parse_curve(pcstr list, DaSeasonCurve& curve);
 void da_parse_colour_curve(pcstr list, DaColourCurve& curve);
 pcstr da_ini_value(const CInifile::Sect& sect, pcstr key);
+inline pcstr skip_space(pcstr s)
+{
+    while (*s == ' ' || *s == '\t')
+        ++s;
+    return s;
+}
 
 // The data of the current level (reloaded by CDetailManager::Load; default-constructed without a level).
 const DaSeasonData& da_season_data();

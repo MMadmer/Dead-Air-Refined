@@ -24,6 +24,7 @@
 #include "WeaponKnife.h"
 #include "WeaponBinocularsVision.h"
 #include "item_kinds.h"
+#include "save_bytes.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "Torch.h"
 #include "xrCore/xr_token.h"
@@ -93,39 +94,6 @@ bool valid_weapon_fouling_record(const SWeaponFoulingSaveState& record)
     return record.objectId != u16(-1) && !record.reserved && !weapon_fouling_record_empty(record);
 }
 
-void write_weapon_extended_u16(u8*& cursor, const u16 value)
-{
-    cursor[0] = static_cast<u8>(value);
-    cursor[1] = static_cast<u8>(value >> 8);
-    cursor += sizeof(value);
-}
-
-void write_weapon_extended_u32(u8*& cursor, const u32 value)
-{
-    cursor[0] = static_cast<u8>(value);
-    cursor[1] = static_cast<u8>(value >> 8);
-    cursor[2] = static_cast<u8>(value >> 16);
-    cursor[3] = static_cast<u8>(value >> 24);
-    cursor += sizeof(value);
-}
-
-u16 read_weapon_extended_u16(const u8*& cursor)
-{
-    const u16 value = static_cast<u16>(cursor[0]) |
-        static_cast<u16>(static_cast<u16>(cursor[1]) << 8);
-    cursor += sizeof(value);
-    return value;
-}
-
-u32 read_weapon_extended_u32(const u8*& cursor)
-{
-    const u32 value = static_cast<u32>(cursor[0]) |
-        (static_cast<u32>(cursor[1]) << 8) |
-        (static_cast<u32>(cursor[2]) << 16) |
-        (static_cast<u32>(cursor[3]) << 24);
-    cursor += sizeof(value);
-    return value;
-}
 }
 
 BOOL b_toggle_weapon_aim = FALSE;
@@ -597,16 +565,15 @@ bool CWeapon::EncodeExtendedSaveState(
         previousId = state[i].objectId;
     }
 
-    payload.resize(weaponExtendedSaveHeaderSize + state.size() * weaponExtendedSaveRecordSize);
-    u8* cursor = payload.data();
-    const u32 count = static_cast<u32>(state.size());
-    write_weapon_extended_u32(cursor, count);
+    payload.reserve(weaponExtendedSaveHeaderSize + state.size() * weaponExtendedSaveRecordSize);
+    SaveBytes::Writer out(payload);
+    out.write(static_cast<u32>(state.size()));
     for (const SWeaponExtendedSaveState& record : state)
     {
-        write_weapon_extended_u16(cursor, record.objectId);
-        write_weapon_extended_u16(cursor, record.reserved);
-        write_weapon_extended_u32(cursor, record.sectionChecksum);
-        write_weapon_extended_u32(cursor, record.extendedMask);
+        out.write(record.objectId);
+        out.write(record.reserved);
+        out.write(record.sectionChecksum);
+        out.write(record.extendedMask);
     }
     return true;
 }
@@ -618,8 +585,8 @@ bool CWeapon::DecodeExtendedSaveState(
     if (payload.size() < weaponExtendedSaveHeaderSize)
         return false;
 
-    const u8* cursor = payload.data();
-    const u32 count = read_weapon_extended_u32(cursor);
+    SaveBytes::Reader in(payload);
+    const u32 count = in.read<u32>();
     if (count > std::numeric_limits<u16>::max() ||
         static_cast<size_t>(count) != (payload.size() - weaponExtendedSaveHeaderSize) / weaponExtendedSaveRecordSize ||
         payload.size() != weaponExtendedSaveHeaderSize + static_cast<size_t>(count) * weaponExtendedSaveRecordSize)
@@ -634,10 +601,7 @@ bool CWeapon::DecodeExtendedSaveState(
     for (u32 i = 0; i < count; ++i)
     {
         SWeaponExtendedSaveState record;
-        record.objectId = read_weapon_extended_u16(cursor);
-        record.reserved = read_weapon_extended_u16(cursor);
-        record.sectionChecksum = read_weapon_extended_u32(cursor);
-        record.extendedMask = read_weapon_extended_u32(cursor);
+        in.read(record.objectId, record.reserved, record.sectionChecksum, record.extendedMask);
         if (!valid_weapon_extended_record(record) || !decodedIds.emplace(record.objectId, true).second)
             continue;
 

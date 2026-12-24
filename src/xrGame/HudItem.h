@@ -112,8 +112,6 @@ public:
     void RestHands(bool cut_clip) override;
     CActor* HoldingActor() const override;
     IRenderable& DrawnAs(IRenderable& hands) override;
-    bool TransitionRunning() const { return m_transition_running; }
-    bool HudCycleRunsToEnd() const { return m_timeline.running(); }
 
     virtual void TransformPosFromWorldToHud(Fvector& worldPos);
     virtual void TransformDirFromWorldToHud(Fvector& worldDir);

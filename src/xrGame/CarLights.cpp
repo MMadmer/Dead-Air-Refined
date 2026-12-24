@@ -7,8 +7,8 @@ void CCarLights::Load(CCar& car)
 {
     m_lights.clear();
     auto* model = smart_cast<IKinematics*>(car.Visual());
-    const CInifile* ini = model->LL_UserData();
-    if (!ini->section_exist("lights"))
+    const CInifile* const ini = car.of_model("lights");
+    if (!ini)
         return;
 
     pcstr headlights = ini->r_string("lights", "headlights");

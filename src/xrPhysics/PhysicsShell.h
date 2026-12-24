@@ -26,11 +26,9 @@ class CGameObject;
 class NET_Packet;
 struct SBoneShape;
 struct NearestToPointCallback;
-class CPHShellSplitterHolder;
 class IKinematics;
 class shared_str;
 struct SAllDDOParams;
-struct Fcylinder;
 struct Fsphere;
 struct Fobb;
 struct Fquaternion;
@@ -127,7 +125,6 @@ public:
     virtual IPhysicsShellHolder* PhysicsRefObject() = 0;
     virtual void add_Sphere(const Fsphere& V) = 0;
     virtual void add_Box(const Fobb& V) = 0;
-    virtual void add_Cylinder(const Fcylinder& V) = 0;
     virtual void add_Shape(const SBoneShape& shape) = 0;
     virtual void add_Shape(const SBoneShape& shape, const Fmatrix& offset) = 0;
     const IPhysicsGeometry* geometry(u16 i) const override = 0;
@@ -150,7 +147,6 @@ public:
     virtual void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val, const u16 id) = 0;
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void setDensityMC(float M, const Fvector& mass_center) = 0;
-    virtual void set_local_mass_center(const Fvector& mc) = 0;
     virtual void setQuaternion(const Fquaternion& quaternion) = 0;
     virtual u16 setGeomFracturable(CPHFracture& fracture) = 0;
     virtual CPHFracture& Fracture(u16 num) = 0;
@@ -241,8 +237,6 @@ public:
 
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void SetLimits(const float low, const float high, const int axis_num) = 0;
-    virtual void SetHiLimitDynamic(int axis_num, float limit) = 0;
-    virtual void SetLoLimitDynamic(int axis_num, float limit) = 0;
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void SetBreakable(float force) = 0;
     virtual CPHJointDestroyInfo* JointDestroyInfo() = 0;
@@ -317,9 +311,6 @@ public:
     virtual void SetSmall() = 0;
     virtual void SetIgnoreSmall() = 0;
     virtual bool isFractured() = 0;
-    virtual CPHShellSplitterHolder* SplitterHolder() = 0;
-    virtual void SplitterHolderActivate() = 0;
-    virtual void SplitterHolderDeactivate() = 0;
     virtual void SplitProcess(PHSHELL_PAIR_VECTOR& out_shels) = 0;
     virtual void BlockBreaking() = 0;
     virtual void UnblockBreaking() = 0;

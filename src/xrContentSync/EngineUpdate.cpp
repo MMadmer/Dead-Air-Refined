@@ -5,6 +5,7 @@
 
 #include "Inflater.h"
 #include "xrNet/Hash.h"
+#include "xrNet/Text.h"
 
 #include <algorithm>
 #include <charconv>
@@ -75,13 +76,6 @@ bool safe_path(std::string_view path)
     return true;
 }
 
-std::string lowercase(std::string_view text)
-{
-    std::string out(text);
-    std::ranges::transform(out, out.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
-    return out;
-}
-
 std::uint32_t crc_of(const void* data, std::size_t size)
 {
     return static_cast<std::uint32_t>(crc32_z(0, static_cast<const Bytef*>(data), size));
@@ -131,7 +125,7 @@ bool parse_manifest(std::string_view text, const std::string& version, std::vect
             error = "the archive's manifest is malformed";
             return false;
         }
-        row.sha256 = lowercase(line.substr(0, 64));
+        row.sha256 = Net::Lowered(line.substr(0, 64));
         row.path = line.substr(second + 1);
         rows.push_back(std::move(row));
     }

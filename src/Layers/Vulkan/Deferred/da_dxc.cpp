@@ -12,10 +12,10 @@
 #include "r2.h"
 
 #include "Layers/Vulkan/Core/vk_api.h"
+#include "xrCore/Cpu.h"
 #include "gvk_shader_permutation.h"
 
 #include <atomic>
-#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <mutex>
@@ -74,12 +74,6 @@ struct DaDxcStats
     std::atomic<u64> compile_us{}, native_us{};
 };
 DaDxcStats g_stats;
-
-u64 da_dxc_now_us()
-{
-    using namespace std::chrono;
-    return u64(duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count());
-}
 
 // "D:\game\dir\file.ps:85:1: error: ..." -> "file.ps:85:1: error: ...": DXC names an included file by its full path.
 xr_string da_dxc_short_position(const std::string& line)
@@ -266,14 +260,14 @@ void da_dxc_selftest()
     request.entry = "main";
     request.target = "cs_6_0";
     const u32 compiled = g_stats.native_compiled;
-    const u64 start = da_dxc_now_us();
+    const u64 start = CPU::Microseconds();
     xr_vector<u8> object;
     if (!da_dxc_compile_native(request, object))
     {
         Msg("! [dxc] native self-test failed: %s %s", request.path, request.target);
         return;
     }
-    const float ms = float(da_dxc_now_us() - start) / 1000.f;
+    const float ms = float(CPU::Microseconds() - start) / 1000.f;
     gs::ContainerView view;
     std::string error;
     const bool read = gs::ReadContainer(object.data(), object.size(), view, error);
@@ -444,10 +438,10 @@ bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode)
         return true;
     }
 
-    const u64 start = da_dxc_now_us();
+    const u64 start = CPU::Microseconds();
     xr_string error;
     const bool ok = da_dxc_compile(permutation, bytecode, error);
-    g_stats.native_us += da_dxc_now_us() - start;
+    g_stats.native_us += CPU::Microseconds() - start;
     if (!ok)
     {
         ++g_stats.native_failed;
@@ -506,9 +500,9 @@ bool da_dxc_compile_engine(const gs::Permutation& permutation, xr_vector<u8>& ob
         error = "DXC is off";
         return false;
     }
-    const u64 start = da_dxc_now_us();
+    const u64 start = CPU::Microseconds();
     const bool ok = da_dxc_compile(permutation, object, error);
-    g_stats.compile_us += da_dxc_now_us() - start;
+    g_stats.compile_us += CPU::Microseconds() - start;
     ++(ok ? g_stats.compiled : g_stats.failed);
     return ok;
 }

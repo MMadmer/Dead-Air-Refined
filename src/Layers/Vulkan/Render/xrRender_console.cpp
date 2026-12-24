@@ -191,7 +191,6 @@ const xr_token q_optimize_static_token[] =
 // Common
 extern float r__dtex_range;
 
-int ps_r__LightSleepFrames = 10;
 // How many shadow-map faces may render per frame; excess faces keep lighting unshadowed.
 // The unit is a face, not a lamp: light::Export explodes a shadowed point light into six
 // OMNIPART faces, so a scene-wide value below 6 cannot shadow even one world lamp completely.
@@ -707,14 +706,10 @@ float ps_r__ssaHZBvsTEX = 96.f; // RO
 int ps_r__tf_Anisotropic = 16;
 float ps_r__tf_Mipbias = 0.0f;
 
-// The r1_ settings. r1_dlights_clip, r1_glows_per_frame and r1_dynamic_lights are written by the presets and read by
-// nothing.
-float ps_r1_dlights_clip = 40.f;
+// The r1_ settings
 float ps_r1_pps_u = 0.f;
 float ps_r1_pps_v = 0.f;
 int ps_r1_force_geomx = 0;
-int ps_r1_GlowsPerFrame = 16;
-int ps_r1_dynamic_lights = 1;
 
 // The r2_ settings
 bool ps_r2_sun_static = false;
@@ -736,17 +731,11 @@ float ps_r2_tonemap_adaptation = 1.f;
 float ps_r2_tonemap_low_lum = 0.0001f;
 float ps_r2_tonemap_amount = 0.7f;
 float ps_r2_ls_bloom_kernel_g = 3.f;
-static float ps_r2_ls_bloom_kernel_b = .7f;
-static float ps_r2_ls_bloom_speed = 100.f;
 float ps_r2_ls_bloom_kernel_scale = .7f; // gauss
-float ps_r2_ls_dsm_kernel = .7f;
-float ps_r2_ls_psm_kernel = .7f;
-float ps_r2_ls_ssm_kernel = .7f;
 float ps_r2_ls_bloom_threshold = .00001f;
 Fvector ps_r2_aa_barier = {.8f, .1f, 0};
 Fvector ps_r2_aa_weight = {.25f, .25f, 0};
 float ps_r2_aa_kernel = .5f;
-int ps_r2_GI_depth = 1; // 1..5
 int ps_r2_GI_photons = 16; // 8..64
 float ps_r2_GI_clip = EPS_L; // EPS
 float ps_r2_GI_refl = .9f; // .9f
@@ -755,15 +744,10 @@ float ps_r2_ls_depth_bias = -0.0003f; // -0.0001f
 float ps_r__smap_slope_bias = 2.0f;
 int ps_r__smap_depth_bias = 1;
 float ps_r2_ls_squality = 1.0f; // 1.00f
-float ps_r2_sun_tsm_projection = 0.3f; // 0.18f
 float ps_r2_sun_tsm_bias = -0.2f;
 float ps_r2_sun_near = 20.f; // 12.0f
-float ps_r2_sun_near_border = 0.75f; // 1.0f
-float ps_r2_sun_far = 100.f; // 180.f
 float ps_r2_sun_depth_far_scale = 1.00000f; // 1.00001f
-float ps_r2_sun_depth_far_bias = -0.00002f; // -0.0000f
 float ps_r2_sun_depth_near_scale = 1.0000f; // 1.00001f
-float ps_r2_sun_depth_near_bias = 0.00001f; // -0.00005f
 float ps_r2_sun_lumscale = 1.0f; // 1.0f
 float ps_r2_sun_lumscale_hemi = 1.0f; // 1.0f
 float ps_r2_sun_lumscale_amb = 1.0f;
@@ -795,7 +779,6 @@ int ps_r2_dof_diff_far = 70;
 int ps_r2_technicolor = 0;
 int ps_r2_vignette = 0;
 BOOL ps_r2_filmgrain = FALSE;
-int ps_r2_reflections = 0;
 // The visor's dirt glowing round bright light. Not an option: it is on whenever a mask is up
 // (phase_combine gates it on the glass), and this only turns it off for the session.
 int ps_r2_lensdirt = 1;
@@ -1912,10 +1895,8 @@ void xrRender_initconsole()
     CMD3(CCC_Preset, "_preset", &ps_Preset, qpreset_token);
     CMD3(CCC_GrassDistance, "r__grass_distance", &ps_r__grass_distance, qgrass_distance_token);
 
-    // Changes nothing: the bounds of a skeleton follow every pose. It stays so the lines of rspec_*.ltx and of a
-    // player's user.ltx still parse.
-    static int skeleton_update = 32;
-    CMD4(CCC_Integer, "rs_skeleton_update", &skeleton_update, 2, 128);
+    // The bounds of a skeleton follow every pose.
+    CMD4(CCC_RetiredInteger, "rs_skeleton_update", 32, 2, 128);
     CMD1(CCC_DumpResources, "dump_resources");
     CMD1(CCC_MotionsStat, "stat_motions");
     CMD1(CCC_TexturesStat, "stat_textures");
@@ -1927,7 +1908,6 @@ void xrRender_initconsole()
     CMD1(CCC_VideoCapture, "r__capture");
 
 #ifdef DEBUG
-    CMD4(CCC_Integer, "r__lsleep_frames", &ps_r__LightSleepFrames, 4, 30);
     CMD4(CCC_Float, "r__ssa_glod_start", &ps_r__GLOD_ssa_start, 128, 512);
     CMD4(CCC_Float, "r__ssa_glod_end", &ps_r__GLOD_ssa_end, 16, 96);
     CMD4(CCC_Float, "r__wallmark_shift_pp", &ps_r__WallmarkSHIFT, 0.0f, 1.f);
@@ -1936,8 +1916,6 @@ void xrRender_initconsole()
     CMD1(CCC_Models, "dar_models");
 #endif // DEBUG
     CMD4(CCC_Float, "r__wallmark_ttl", &ps_r__WallmarkTTL, 1.0f, 10.f * 60.f);
-
-    CMD4(CCC_Integer, "r__supersample", &ps_r__Supersample, 1, 8);
 
     CMD4(CCC_Float, "r__geometry_lod", &ps_r__LOD, 0.1f, 2.f);
     CMD4(CCC_RuntimeFloat, "r__fade_time", &ps_r__fade_time, 0.f, 2.f);
@@ -2028,16 +2006,15 @@ void xrRender_initconsole()
     }
     CMD4(CCC_RuntimeInteger, "r__sun_cache_ms", &ps_r__sun_cache_ms, 0, 1000);
 
-    // The r1_ settings. r1_dlights_clip, r1_glows_per_frame and r1_dynamic_lights change nothing any more; they keep a
-    // number and its bounds for the menus of mods that put a slider over them.
+    // The r1_ settings
     CMD1(CCC_Retired, "r1_dlights");
-    CMD4(CCC_Float, "r1_dlights_clip", &ps_r1_dlights_clip, 10.f, 150.f);
+    CMD4(CCC_RetiredFloat, "r1_dlights_clip", 40.f, 10.f, 150.f);
     CMD4(CCC_Float, "r1_pps_u", &ps_r1_pps_u, -1.f, +1.f);
     CMD4(CCC_Float, "r1_pps_v", &ps_r1_pps_v, -1.f, +1.f);
     CMD4(CCC_Integer, "r1_force_geomx", &ps_r1_force_geomx, 0, 1);
-    CMD4(CCC_Integer, "r1_glows_per_frame", &ps_r1_GlowsPerFrame, 2, 32);
+    CMD4(CCC_RetiredInteger, "r1_glows_per_frame", 16, 2, 32);
     CMD1(CCC_Retired, "r1_detail_textures");
-    CMD4(CCC_Integer, "r1_dynamic_lights", &ps_r1_dynamic_lights, 0, 1);
+    CMD4(CCC_RetiredInteger, "r1_dynamic_lights", 1, 0, 1);
     CMD1(CCC_Retired, "r1_ffp");
     CMD1(CCC_Retired, "r1_ffp_lightmaps");
 
@@ -2053,13 +2030,12 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r2_ls_bloom_kernel_scale", &ps_r2_ls_bloom_kernel_scale, 0.5f, 2.f);
     CMD4(CCC_Float, "r2_ls_bloom_kernel_g", &ps_r2_ls_bloom_kernel_g, 1.f, 20.f);
     CMD4(CCC_Float, "r2_ls_bloom_threshold", &ps_r2_ls_bloom_threshold, 0.f, 1.f);
-    // Nothing reads these three: saved settings and the presets of mods set them.
-    CMD4(CCC_Float, "r2_ls_bloom_kernel_b", &ps_r2_ls_bloom_kernel_b, 0.01f, 1.f);
-    CMD4(CCC_Float, "r2_ls_bloom_speed", &ps_r2_ls_bloom_speed, 0.f, 100.f);
+    CMD4(CCC_RetiredFloat, "r2_ls_bloom_kernel_b", .7f, 0.01f, 1.f);
+    CMD4(CCC_RetiredFloat, "r2_ls_bloom_speed", 100.f, 0.f, 100.f);
     CMD1(CCC_Retired, "r2_ls_bloom_fast");
-    CMD4(CCC_Float, "r2_ls_dsm_kernel", &ps_r2_ls_dsm_kernel, .1f, 3.f);
-    CMD4(CCC_Float, "r2_ls_psm_kernel", &ps_r2_ls_psm_kernel, .1f, 3.f);
-    CMD4(CCC_Float, "r2_ls_ssm_kernel", &ps_r2_ls_ssm_kernel, .1f, 3.f);
+    CMD4(CCC_RetiredFloat, "r2_ls_dsm_kernel", .7f, .1f, 3.f);
+    CMD4(CCC_RetiredFloat, "r2_ls_psm_kernel", .7f, .1f, 3.f);
+    CMD4(CCC_RetiredFloat, "r2_ls_ssm_kernel", .7f, .1f, 3.f);
     CMD4(CCC_Float, "r2_ls_squality", &ps_r2_ls_squality, .5f, 1.f);
 
     CMD3(CCC_Mask, "r2_allow_r1_lights", &ps_r2_ls_flags, R2FLAG_R1LIGHTS);
@@ -2075,15 +2051,15 @@ void xrRender_initconsole()
     CMD3(CCC_Mask, "r2_exp_donttest_shad", &ps_r2_ls_flags, R2FLAG_EXP_DONT_TEST_SHADOWED);
 
     CMD1(CCC_Retired, "r2_sun_tsm");
-    CMD4(CCC_Float, "r2_sun_tsm_proj", &ps_r2_sun_tsm_projection, .001f, 0.8f);
+    CMD4(CCC_RetiredFloat, "r2_sun_tsm_proj", 0.3f, .001f, 0.8f);
     CMD4(CCC_Float, "r2_sun_tsm_bias", &ps_r2_sun_tsm_bias, -0.5, +0.5);
     CMD4(CCC_Float, "r2_sun_near", &ps_r2_sun_near, 1.f, 150.f); //AVO: extended from 50.f to 150.f
-    CMD4(CCC_Float, "r2_sun_far", &ps_r2_sun_far, 51.f, 500.f);
-    CMD4(CCC_Float, "r2_sun_near_border", &ps_r2_sun_near_border, .5f, 1.0f);
+    CMD4(CCC_RetiredFloat, "r2_sun_far", 100.f, 51.f, 500.f);
+    CMD4(CCC_RetiredFloat, "r2_sun_near_border", 0.75f, .5f, 1.0f);
     CMD4(CCC_Float, "r2_sun_depth_far_scale", &ps_r2_sun_depth_far_scale, 0.5, 1.5);
-    CMD4(CCC_Float, "r2_sun_depth_far_bias", &ps_r2_sun_depth_far_bias, -0.5, +0.5);
+    CMD4(CCC_RetiredFloat, "r2_sun_depth_far_bias", -0.00002f, -0.5f, +0.5f);
     CMD4(CCC_Float, "r2_sun_depth_near_scale", &ps_r2_sun_depth_near_scale, 0.5, 1.5);
-    CMD4(CCC_Float, "r2_sun_depth_near_bias", &ps_r2_sun_depth_near_bias, -0.5, +0.5);
+    CMD4(CCC_RetiredFloat, "r2_sun_depth_near_bias", 0.00001f, -0.5f, +0.5f);
     CMD4(CCC_Float, "r2_sun_lumscale", &ps_r2_sun_lumscale, -1.0, +3.0);
     CMD4(CCC_Float, "r2_sun_lumscale_hemi", &ps_r2_sun_lumscale_hemi, 0.0, +3.0);
     CMD4(CCC_Float, "r2_sun_lumscale_amb", &ps_r2_sun_lumscale_amb, 0.0, +3.0);
@@ -2093,7 +2069,7 @@ void xrRender_initconsole()
 
     CMD3(CCC_Mask, "r2_gi", &ps_r2_ls_flags, R2FLAG_GI);
     CMD4(CCC_Float, "r2_gi_clip", &ps_r2_GI_clip, EPS, 0.1f);
-    CMD4(CCC_Integer, "r2_gi_depth", &ps_r2_GI_depth, 1, 5);
+    CMD4(CCC_RetiredInteger, "r2_gi_depth", 1, 1, 5);
     CMD4(CCC_Integer, "r2_gi_photons", &ps_r2_GI_photons, 8, 256);
     CMD4(CCC_Float, "r2_gi_refl", &ps_r2_GI_refl, EPS_L, 0.99f);
 
@@ -2148,7 +2124,7 @@ void xrRender_initconsole()
     CMD4(CCC_Integer, "r2_technicolor", &ps_r2_technicolor, 0, 1);
     CMD4(CCC_Integer, "r2_vignette", &ps_r2_vignette, 0, 1);
     CMD4(CCC_Integer, "r2_filmgrain", &ps_r2_filmgrain, 0, 1);
-    CMD4(CCC_Integer, "r2_reflections", &ps_r2_reflections, 0, 2);
+    CMD4(CCC_RetiredInteger, "r2_reflections", 0, 0, 2);
     CMD4(CCC_RuntimeInteger, "r2_lensdirt", &ps_r2_lensdirt, 0, 1);
     CMD4(CCC_Integer, "r2_lenswater", &ps_r2_lenswater, 0, 1);
     CMD4(CCC_Float, "r2_aberration_val", &ps_r2_aberration, 0.f, 1.f);

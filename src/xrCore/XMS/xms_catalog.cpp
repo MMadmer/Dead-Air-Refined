@@ -10,6 +10,7 @@
 #include "xrNet/Crypto.h"
 #include "xrNet/Encoding.h"
 #include "xrNet/Hash.h"
+#include "xrNet/Text.h"
 #include "xrNet/Url.h"
 
 #include <algorithm>
@@ -20,59 +21,18 @@ namespace XMS
 {
 namespace
 {
-// ---- small text helpers ----------------------------------------------------------------------
-
-std::string_view trim(std::string_view text)
-{
-    while (!text.empty() && (text.front() == ' ' || text.front() == '\t' || text.front() == '\r'))
-        text.remove_prefix(1);
-    while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r'))
-        text.remove_suffix(1);
-    return text;
-}
-
-xr_string lower(std::string_view text)
-{
-    xr_string out(text);
-    for (char& c : out)
-        c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    return out;
-}
-
-bool iequals(std::string_view a, std::string_view b)
-{
-    return a.size() == b.size() &&
-        std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) { return tolower(u8(x)) == tolower(u8(y)); });
-}
-
 xr_vector<std::string_view> split_commas(std::string_view text)
 {
     xr_vector<std::string_view> out;
     while (true)
     {
         const size_t comma = text.find(',');
-        out.push_back(trim(text.substr(0, comma)));
+        out.push_back(Net::Trim(text.substr(0, comma)));
         if (comma == std::string_view::npos)
             break;
         text.remove_prefix(comma + 1);
     }
     return out;
-}
-
-bool parse_u64(std::string_view text, u64& out)
-{
-    text = trim(text);
-    if (text.empty() || text.size() > 19)
-        return false;
-    u64 value = 0;
-    for (const char c : text)
-    {
-        if (c < '0' || c > '9')
-            return false;
-        value = value * 10 + u64(c - '0');
-    }
-    out = value;
-    return true;
 }
 
 // What the Mod Browser installs lies in a folder of its id.
@@ -88,7 +48,7 @@ struct Version
 Version parse_version(std::string_view text)
 {
     Version v;
-    text = trim(text);
+    text = Net::Trim(text);
     size_t part = 0;
     size_t i = 0;
     while (part < 4 && i < text.size() && text[i] >= '0' && text[i] <= '9')
@@ -121,7 +81,7 @@ void walk_ini(std::string_view text, const Callback& cb)
     while (!text.empty())
     {
         const size_t end = text.find('\n');
-        std::string_view line = trim(text.substr(0, end));
+        std::string_view line = Net::Trim(text.substr(0, end));
         text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
         if (line.empty() || line.front() == ';')
             continue;
@@ -129,15 +89,15 @@ void walk_ini(std::string_view text, const Callback& cb)
         {
             const size_t close = line.find(']');
             if (close != std::string_view::npos)
-                section = lower(line.substr(1, close - 1));
+                section = xr_lowered(line.substr(1, close - 1));
             continue;
         }
         const size_t eq = line.find('=');
         if (eq == std::string_view::npos)
             continue;
-        const std::string_view key = trim(line.substr(0, eq));
+        const std::string_view key = Net::Trim(line.substr(0, eq));
         if (!key.empty())
-            cb(section, key, trim(line.substr(eq + 1)));
+            cb(section, key, Net::Trim(line.substr(eq + 1)));
     }
 }
 
@@ -192,7 +152,7 @@ void load_state_locked(CatalogState& s)
         if (section == "catalog")
         {
             if (key == "serial")
-                parse_u64(value, s.serial);
+                Net::ReadNumber(value, s.serial);
             else if (key == "protect")
                 s.latched = value == "1";
         }
@@ -215,7 +175,7 @@ xr_string today()
 bool reserved_name(std::string_view component)
 {
     const size_t dot = component.find('.');
-    const xr_string base = lower(component.substr(0, dot));
+    const xr_string base = xr_lowered(component.substr(0, dot));
     static constexpr pcstr names[] = {"con", "prn", "aux", "nul", "clock$", "conin$", "conout$"};
     for (pcstr name : names)
         if (base == name)
@@ -291,10 +251,10 @@ bool real_path(pcstr path, xr_string& out, xr_string& why)
         why = "network path";
         return false;
     }
-    out = lower(real);
+    out = xr_lowered(real);
     if (!out.empty() && out.back() == '\\' && !tail.empty())
         out.pop_back();
-    out += lower(tail);
+    out += xr_lowered(tail);
     return true;
 }
 
@@ -318,7 +278,7 @@ namespace Catalog
 bool ParsePublicKey(std::string_view text, PublicKey& out)
 {
     out = {};
-    text = trim(text);
+    text = Net::Trim(text);
     if (!text.starts_with("p256:"))
         return false;
     std::vector<u8> bytes;
@@ -367,13 +327,13 @@ bool SplitSigned(std::string_view text, Signed& out, xr_string& error)
     while (!rest.empty())
     {
         const size_t end = rest.find('\n');
-        const std::string_view line = trim(rest.substr(0, end));
+        const std::string_view line = Net::Trim(rest.substr(0, end));
         rest.remove_prefix(end == std::string_view::npos ? rest.size() : end + 1);
         if (line.empty())
             continue;
         const size_t eq = line.find('=');
-        const std::string_view key = eq == std::string_view::npos ? line : trim(line.substr(0, eq));
-        const std::string_view value = eq == std::string_view::npos ? std::string_view{} : trim(line.substr(eq + 1));
+        const std::string_view key = eq == std::string_view::npos ? line : Net::Trim(line.substr(0, eq));
+        const std::string_view value = eq == std::string_view::npos ? std::string_view{} : Net::Trim(line.substr(eq + 1));
         if (key == "key" && out.keyText.empty())
             out.keyText = value;
         else if (key == "sig" && sigText.empty())
@@ -388,7 +348,7 @@ bool SplitSigned(std::string_view text, Signed& out, xr_string& error)
         error = bad ? "unexpected content after [signature]" : "malformed signature";
         return false;
     }
-    out.keyId = lower(std::string_view(sigText).substr(0, colon));
+    out.keyId = xr_lowered(std::string_view(sigText).substr(0, colon));
     std::copy(bytes.begin(), bytes.end(), out.signature);
     return true;
 }
@@ -521,10 +481,10 @@ bool parse_index_body(std::string_view text, Index& out, xr_string& error)
         if (section == "catalog")
         {
             u64 number = 0;
-            if (key == "format" && parse_u64(value, number))
+            if (key == "format" && Net::ReadNumber(value, number))
                 out.format = u32(number);
             else if (key == "serial")
-                parse_u64(value, out.serial);
+                Net::ReadNumber(value, out.serial);
             else if (key == "issued")
                 out.issued = value;
             else if (key == "mirrors")
@@ -539,9 +499,9 @@ bool parse_index_body(std::string_view text, Index& out, xr_string& error)
             {
                 for (std::string_view name : split_commas(value))
                     if (!name.empty())
-                        out.vt.trusted.push_back(lower(name));
+                        out.vt.trusted.push_back(xr_lowered(name));
             }
-            else if (parse_u64(value, number) && number < 1000)
+            else if (Net::ReadNumber(value, number) && number < 1000)
             {
                 if (key == "block_trusted")
                     out.vt.blockTrusted = u32(number);
@@ -564,9 +524,9 @@ bool parse_index_body(std::string_view text, Index& out, xr_string& error)
                 out.reviews.inboxField = value;
             else if (key == "salt" && value.size() <= 128)
                 out.reviews.salt = value;
-            else if (key == "identity_bits" && parse_u64(value, number) && number <= 40)
+            else if (key == "identity_bits" && Net::ReadNumber(value, number) && number <= 40)
                 out.reviews.identityBits = u32(number);
-            else if (key == "review_bits" && parse_u64(value, number) && number <= 40)
+            else if (key == "review_bits" && Net::ReadNumber(value, number) && number <= 40)
                 out.reviews.reviewBits = u32(number);
         }
         else if (section == "mods" || section == "withdrawn")
@@ -574,7 +534,7 @@ bool parse_index_body(std::string_view text, Index& out, xr_string& error)
             const bool withdrawn = section == "withdrawn";
             const auto fields = split_commas(value);
             Listing listing;
-            listing.id = lower(key);
+            listing.id = xr_lowered(key);
             if (fields.size() >= 3)
             {
                 listing.github = fields[0];
@@ -601,9 +561,9 @@ bool parse_index_body(std::string_view text, Index& out, xr_string& error)
         {
             const size_t comma = value.find(',');
             Revocation r;
-            r.subject = lower(key);
-            r.version = xr_string(trim(value.substr(0, comma)));
-            r.reason = comma == std::string_view::npos ? xr_string() : xr_string(trim(value.substr(comma + 1)));
+            r.subject = xr_lowered(key);
+            r.version = xr_string(Net::Trim(value.substr(0, comma)));
+            r.reason = comma == std::string_view::npos ? xr_string() : xr_string(Net::Trim(value.substr(comma + 1)));
             if (!r.version.empty())
                 out.revoked.push_back(std::move(r));
         }
@@ -728,14 +688,14 @@ bool Listed(const Module& m)
 {
     const std::shared_ptr<const Index> index = Current();
     const Listing* listing = index ? index->Find(m.id) : nullptr;
-    return listing && !m.update_github.empty() && iequals(listing->github, m.update_github);
+    return listing && !m.update_github.empty() && Net::SameWord(listing->github, m.update_github);
 }
 
 bool Withdrawn(const Module& m)
 {
     const std::shared_ptr<const Index> index = Current();
     const Listing* listing = index ? index->FindWithdrawn(m.id) : nullptr;
-    return listing && !m.update_github.empty() && iequals(listing->github, m.update_github);
+    return listing && !m.update_github.empty() && Net::SameWord(listing->github, m.update_github);
 }
 
 bool IsCatalogModule(const Module& m) { return InstalledFromBrowser(m.id.c_str()) || Listed(m); }
@@ -750,7 +710,7 @@ xr_string RevocationReason(const Module& m)
     const Listing* listing = index->Find(m.id);
     if (!listing)
         listing = index->FindWithdrawn(m.id);
-    if (!listing || m.update_github.empty() || !iequals(listing->github, m.update_github))
+    if (!listing || m.update_github.empty() || !Net::SameWord(listing->github, m.update_github))
         return {};
     const Revocation* r = index->Revoked(m.id, m.version, listing->key.id);
     return r ? (r->reason.empty() ? xr_string("no reason given") : r->reason) : xr_string();
@@ -955,7 +915,7 @@ bool AllowConsole(pcstr command, xr_string& why)
 {
     if (!Catalog::ProtectedMode() || !command || origin == Origin::Player)
         return true;
-    const std::string_view text = trim(command);
+    const std::string_view text = Net::Trim(command);
     // a value with a line break would become a line of its own in user.ltx, and user.ltx runs
     // as the player's at the next start
     if (text.find_first_of("\r\n") != std::string_view::npos)
@@ -965,20 +925,20 @@ bool AllowConsole(pcstr command, xr_string& why)
     }
     const size_t space = text.find_first_of(" \t");
     const std::string_view name = text.substr(0, space);
-    const std::string_view args = space == std::string_view::npos ? std::string_view() : trim(text.substr(space));
+    const std::string_view args = space == std::string_view::npos ? std::string_view() : Net::Trim(text.substr(space));
 
     // which modules are installed, enabled and updated is the player's business; xms_catalog is
     // here too, for its reviews and for "after", which would run a command later as the player's
     for (const std::string_view managing :
         {"xms_install", "xms_remove", "xms_remove_cancel", "xms_enable", "xms_disable", "xms_update", "xms_catalog"})
-        if (iequals(name, managing))
+        if (Net::SameWord(name, managing))
         {
             why = "only the player may install, remove, switch or update modules";
             return false;
         }
 
     // xms_mods <command> presses the Mods window's buttons; opening the window is anybody's
-    if (iequals(name, "xms_mods") && !args.empty())
+    if (Net::SameWord(name, "xms_mods") && !args.empty())
     {
         why = "only the player may use the Mods window";
         return false;
@@ -988,7 +948,7 @@ bool AllowConsole(pcstr command, xr_string& why)
     // cfg_load reads a file of commands, and each of them is checked in turn; the stock scripts
     // load one from the game's configs by its path, so any path the read rule allows is fine -
     // a network path never is (reading one hands the player's credentials to its server)
-    if (iequals(name, "cfg_load") && path)
+    if (Net::SameWord(name, "cfg_load") && path)
     {
         // the name cfg_load itself makes of it: cut at the last dot, then .ltx
         xr_string file(args);
@@ -1001,7 +961,7 @@ bool AllowConsole(pcstr command, xr_string& why)
     const bool dots = !args.empty() && args.find_first_not_of('.') == std::string_view::npos;
     for (const std::string_view naming :
         {"cfg_save", "save", "save_silent", "load", "demo_record", "demo_play", "screenshot"})
-        if (iequals(name, naming) && (path || dots))
+        if (Net::SameWord(name, naming) && (path || dots))
         {
             why = "only the player may give this command a path";
             return false;
@@ -1011,7 +971,7 @@ bool AllowConsole(pcstr command, xr_string& why)
     // above: the commands that take a file are not all known by name here, and a network path
     // asked for a file hands the player's credentials to its server. cfg_load goes by the read
     // rule above.
-    if (!iequals(name, "cfg_load"))
+    if (!Net::SameWord(name, "cfg_load"))
     {
         const bool network = args.find("\\\\") != std::string_view::npos || args.find("//") != std::string_view::npos;
         const bool drive = args.find(":\\") != std::string_view::npos || args.find(":/") != std::string_view::npos;
@@ -1023,9 +983,9 @@ bool AllowConsole(pcstr command, xr_string& why)
         }
     }
     // a single-player game connects to itself; another address is a server nobody vetted
-    if (iequals(name, "start"))
+    if (Net::SameWord(name, "start"))
     {
-        const xr_string lowered = lower(args);
+        const xr_string lowered = xr_lowered(args);
         for (size_t at = lowered.find("client("); at != xr_string::npos; at = lowered.find("client(", at + 1))
             if (lowered.compare(at, 17, "client(localhost)") != 0)
             {

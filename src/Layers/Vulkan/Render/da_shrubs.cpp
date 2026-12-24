@@ -91,21 +91,8 @@ struct Data
 };
 Data g_data;
 
-s32 species_by_name(pcstr name)
-{
-    for (u32 i = 0; i < kShrubSpecies; ++i)
-        if (g_data.species[i].used && !xr_stricmp(g_data.species[i].name.c_str(), name))
-            return s32(i);
-    return -1;
-}
-
-s32 community_by_name(pcstr name)
-{
-    for (u32 i = 0; i < kCommunities; ++i)
-        if (g_data.communities[i].used && !xr_stricmp(g_data.communities[i].name.c_str(), name))
-            return s32(i);
-    return -1;
-}
+s32 species_by_name(pcstr name) { return row_by_name(g_data.species, 0, kShrubSpecies, name); }
+s32 community_by_name(pcstr name) { return row_by_name(g_data.communities, 0, kCommunities, name); }
 
 } // namespace
 

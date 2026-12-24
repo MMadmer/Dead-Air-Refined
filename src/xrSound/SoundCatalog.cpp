@@ -6,6 +6,7 @@
 #include "SoundCatalog.h"
 #include "SoundFile.h"
 
+#include "xrCommon/xr_fnv.h"
 #include "xrCore/Threading/ScopeLock.hpp"
 
 #include <bit>
@@ -14,15 +15,6 @@
 
 namespace
 {
-// FNV-1a: written to the disk, so it is one that never changes.
-u64 hash_of(std::string_view text)
-{
-    u64 hash = 14695981039346656037ull;
-    for (const char c : text)
-        hash = (hash ^ u8(c)) * 1099511628211ull;
-    return hash;
-}
-
 // The comment of the game starts with its version and holds every field of that version. A shorter one is an
 // encoder's own tag.
 void read_comment(std::span<const u8> comment, SoundHeader& header)
@@ -82,7 +74,7 @@ bool SoundCatalog::describe(pcstr file, SoundHeader& header, std::optional<Sound
     if (!found)
         return false;
 
-    Entry entry{ hash_of(found->name), found->crc, found->size_real, found->modif };
+    Entry entry{ xr_fnv64(found->name), found->crc, found->size_real, found->modif };
     if (!known(entry) && !read(path, entry))
         return false;
     header = entry.header;
@@ -132,7 +124,7 @@ void SoundCatalog::learn(pcstr file, const SoundFindings& findings)
     if (!found)
         return;
     ScopeLock lock(&m_lock);
-    const auto it = m_entries.find(hash_of(found->name));
+    const auto it = m_entries.find(xr_fnv64(found->name));
     if (it == m_entries.end())
         return;
     it->second.findings = findings;
@@ -188,7 +180,7 @@ void SoundCatalog::read_ahead()
                     std::string_view(name).ends_with(".ogg") ? FS.GetFileDesc(name) : nullptr;
                 if (!file)
                     continue;
-                Entry entry{ hash_of(file->name), file->crc, file->size_real, file->modif };
+                Entry entry{ xr_fnv64(file->name), file->crc, file->size_real, file->modif };
                 if (known(entry))
                     continue;
                 read(name, entry);

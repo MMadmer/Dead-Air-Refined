@@ -53,19 +53,9 @@ int lua_int(const object& t, pcstr key, int fallback)
 // A caption may be a string id (translated) or a text already in the UI code page.
 xr_string dbg_text(const xr_string& text)
 {
-    if (text.empty())
-        return {};
-    const bool idLike = text.size() <= 128 && text.find_first_of(" \t") == xr_string::npos;
-    if (idLike && StringTable().has_translation(text.c_str()))
-        return StringTable().translate(text.c_str()).c_str();
-    return text;
-}
-
-xr_string dbg_format(pcstr id, auto... args)
-{
-    string1024 text{};
-    xr_sprintf(text, sizeof(text), StringTable().translate(id).c_str(), args...);
-    return text;
+    xr_string shown = text;
+    StringTable().TranslateIfId(text, shown);
+    return shown;
 }
 
 // ---- the search ----------------------------------------------------------------------------------------------------
@@ -185,40 +175,6 @@ float entry_score(std::string_view name, std::string_view sec, const xr_vector<x
     return total;
 }
 
-CUIShape* dbg_shape(CUIXml& xml, pcstr path, CUIWindow* parent)
-{
-    auto* shape = xr_new<CUIShape>();
-    CUIXmlInit::InitWindow(xml, path, 0, shape);
-    UIShape::Read(xml, path, 0, shape->style);
-    shape->SetAutoDelete(true);
-    parent->AttachChild(shape);
-    return shape;
-}
-
-CUIShapeButton* dbg_button(CUIXml& xml, pcstr path, CUIWindow* parent)
-{
-    auto* button = xr_new<CUIShapeButton>();
-    CUIXmlInit::InitButton(xml, path, 0, button);
-    button->InitLooks(xml, path, 0);
-    button->SetAutoDelete(true);
-    parent->AttachChild(button);
-    return button;
-}
-
-CUIWindow* dbg_group(CUIXml& xml, pcstr path, CUIWindow* parent)
-{
-    auto* group = xr_new<CUIWindow>(path);
-    CUIXmlInit::InitWindow(xml, path, 0, group);
-    group->SetAutoDelete(true);
-    parent->AttachChild(group);
-    return group;
-}
-
-u32 dbg_color(CUIXml& xml, pcstr attribute, u32 fallback)
-{
-    return UIShape::ParseColor(xml.ReadAttrib("main:colors", 0, attribute, nullptr), fallback);
-}
-
 // QA's commands for the open window (dar_debug_menu_do), run on its next frame
 xr_vector<xr_string>& dbg_queue()
 {
@@ -230,29 +186,18 @@ xr_vector<xr_string>& dbg_queue()
 // ---- the list ------------------------------------------------------------------------------------------------------
 // As many rows as the list's height holds, filled from the entries under the scroll position: thousands of items
 // cost the rows on screen and no more.
-class CUIDebugRow final : public CUIWindow
+class CUIDebugRow final : public CUIShapeRow
 {
 public:
-    CUIDebugRow() : CUIWindow("CUIDebugRow") {}
+    CUIDebugRow() : CUIShapeRow("CUIDebugRow") {}
 
     CUIDebugMenuWnd* owner{};
     size_t slot{};
     size_t shown{size_t(-1)};
-    bool selected{};
-    SUIShapeStyle looks[UIShape::LookCount];
-    CUIShape* back{};
     CUIStatic* name{};
     CUIStatic* sec{};
     CUIStatic* badge{};
     CUIStatic* note{};
-
-    void Draw() override
-    {
-        back->style = looks[selected ? CUIShapeButton::lookChecked :
-                CursorOverWindow()   ? CUIShapeButton::lookHighlight :
-                                       CUIShapeButton::lookNormal];
-        CUIWindow::Draw();
-    }
 
     bool OnMouseDown(int button) override
     {
@@ -365,36 +310,32 @@ bool CUIDebugMenuWnd::Init()
     CUIXml& xml = *m_xml;
 
     CUIXmlInit::InitWindow(xml, "main", 0, this);
-    m_textColor = dbg_color(xml, "text", 0xffece9e2);
-    m_mutedColor = dbg_color(xml, "muted", 0xff9a968c);
-    m_dimColor = dbg_color(xml, "dim", 0xff7c786f);
-    m_accentColor = dbg_color(xml, "accent", 0xffd2be73);
-    m_goodColor = dbg_color(xml, "good", 0xff7fb069);
-    m_badColor = dbg_color(xml, "bad", 0xffdc645a);
+    m_textColor = UIShape::ReadColor(xml, "main:colors", "text", 0xffece9e2);
+    m_mutedColor = UIShape::ReadColor(xml, "main:colors", "muted", 0xff9a968c);
+    m_dimColor = UIShape::ReadColor(xml, "main:colors", "dim", 0xff7c786f);
+    m_accentColor = UIShape::ReadColor(xml, "main:colors", "accent", 0xffd2be73);
+    m_goodColor = UIShape::ReadColor(xml, "main:colors", "good", 0xff7fb069);
+    m_badColor = UIShape::ReadColor(xml, "main:colors", "bad", 0xffdc645a);
 
-    dbg_shape(xml, "main:shade", this);
-    dbg_shape(xml, "main:shadow", this);
-    dbg_shape(xml, "main:frame", this);
+    UIHelper::CreateShape(xml, "main:shade", this);
+    UIHelper::CreateShape(xml, "main:shadow", this);
+    UIHelper::CreateShape(xml, "main:frame", this);
     UIHelper::CreateStatic(xml, "main:caption", this);
     m_hotkeyHint = UIHelper::CreateStatic(xml, "main:hotkey_hint", this);
-    m_close = dbg_button(xml, "main:close", this);
-    m_tabArea = dbg_group(xml, "main:tabs", this);
-    dbg_shape(xml, "main:separator", this);
+    m_close = UIHelper::CreateShapeButton(xml, "main:close", this);
+    m_tabArea = UIHelper::CreateNormalWindow(xml, "main:tabs", this);
+    UIHelper::CreateShape(xml, "main:separator", this);
 
-    dbg_shape(xml, "main:cat_back", this);
+    UIHelper::CreateShape(xml, "main:cat_back", this);
     UIHelper::CreateStatic(xml, "main:cat_caption", this);
-    m_cats = xr_new<CUIShapeScrollView>();
-    CUIXmlInit::InitScrollView(xml, "main:cats", 0, m_cats);
-    m_cats->InitLooks(xml, "main:cats", 0);
-    m_cats->SetAutoDelete(true);
-    AttachChild(m_cats);
+    m_cats = UIHelper::CreateShapeScrollView(xml, "main:cats", this);
 
-    dbg_shape(xml, "main:search_back", this);
-    dbg_shape(xml, "main:search_icon", this);
+    UIHelper::CreateShape(xml, "main:search_back", this);
+    UIHelper::CreateShape(xml, "main:search_icon", this);
     m_searchHint = UIHelper::CreateStatic(xml, "main:search_hint", this);
     m_search = UIHelper::CreateEditBox(xml, "main:search", this);
     m_count = UIHelper::CreateStatic(xml, "main:count", this);
-    dbg_shape(xml, "main:list_back", this);
+    UIHelper::CreateShape(xml, "main:list_back", this);
 
     // the list and its rows
     m_list = xr_new<CUIDebugList>();
@@ -403,8 +344,8 @@ bool CUIDebugMenuWnd::Init()
     m_list->owner = this;
     AttachChild(m_list);
     m_list->rowHeight = xml.ReadAttribFlt("main:list", 0, "row_height", 42.f);
-    m_list->track = dbg_shape(xml, "main:list:track", m_list);
-    m_list->thumb = dbg_shape(xml, "main:list:thumb", m_list);
+    m_list->track = UIHelper::CreateShape(xml, "main:list:track", m_list);
+    m_list->thumb = UIHelper::CreateShape(xml, "main:list:thumb", m_list);
     m_list->barLeft = m_list->track->GetWndPos().x - 6.f;
     const size_t rows = std::max<size_t>(size_t(m_list->GetHeight() / m_list->rowHeight), 1);
     for (size_t slot = 0; slot != rows; ++slot)
@@ -414,9 +355,8 @@ bool CUIDebugMenuWnd::Init()
         row->SetWndPos(Fvector2().set(0.f, float(slot) * m_list->rowHeight));
         row->owner = this;
         row->slot = slot;
-        u32 unusedText[UIShape::LookCount]{};
-        UIShape::ReadLooks(xml, "main:list:row:back", 0, row->looks, unusedText, 0);
-        row->back = dbg_shape(xml, "main:list:row:back", row);
+        row->InitLooks(xml, "main:list:row:back", 0);
+        row->back = UIHelper::CreateShape(xml, "main:list:row:back", row);
         row->name = UIHelper::CreateStatic(xml, "main:list:row:name", row);
         row->name->SetEllipsis(true);
         row->sec = UIHelper::CreateStatic(xml, "main:list:row:sec", row);
@@ -430,8 +370,8 @@ bool CUIDebugMenuWnd::Init()
     m_listStatus = UIHelper::CreateStatic(xml, "main:list_status", this);
 
     // the card
-    m_card = dbg_group(xml, "main:card", this);
-    dbg_shape(xml, "main:card:back", m_card);
+    m_card = UIHelper::CreateNormalWindow(xml, "main:card", this);
+    UIHelper::CreateShape(xml, "main:card:back", m_card);
     m_cardHint = UIHelper::CreateStatic(xml, "main:card:hint", m_card);
     m_icon = UIHelper::CreateStatic(xml, "main:card:icon", m_card);
     m_iconBox[0] = m_icon->GetWndPos().x;
@@ -441,22 +381,18 @@ bool CUIDebugMenuWnd::Init()
     m_title = UIHelper::CreateStatic(xml, "main:card:title", m_card);
     m_sub = UIHelper::CreateStatic(xml, "main:card:sub", m_card);
     m_sub->SetEllipsis(true);
-    m_rule = dbg_shape(xml, "main:card:rule", m_card);
-    m_body = xr_new<CUIShapeScrollView>();
-    CUIXmlInit::InitScrollView(xml, "main:card:body", 0, m_body);
-    m_body->InitLooks(xml, "main:card:body", 0);
-    m_body->SetAutoDelete(true);
-    m_card->AttachChild(m_body);
+    m_rule = UIHelper::CreateShape(xml, "main:card:rule", m_card);
+    m_body = UIHelper::CreateShapeScrollView(xml, "main:card:body", m_card);
     m_status = UIHelper::CreateStatic(xml, "main:card:status", m_card);
-    m_choice[0] = dbg_button(xml, "main:card:choice_a", m_card);
-    m_choice[1] = dbg_button(xml, "main:card:choice_b", m_card);
+    m_choice[0] = UIHelper::CreateShapeButton(xml, "main:card:choice_a", m_card);
+    m_choice[1] = UIHelper::CreateShapeButton(xml, "main:card:choice_b", m_card);
     m_countLabel = UIHelper::CreateStatic(xml, "main:card:count_label", m_card);
-    m_minus = dbg_button(xml, "main:card:count_minus", m_card);
+    m_minus = UIHelper::CreateShapeButton(xml, "main:card:count_minus", m_card);
     m_countEdit = UIHelper::CreateEditBox(xml, "main:card:count", m_card);
-    m_plus = dbg_button(xml, "main:card:count_plus", m_card);
-    m_buttons[1] = dbg_button(xml, "main:card:second", m_card);
-    m_buttons[2] = dbg_button(xml, "main:card:third", m_card);
-    m_buttons[0] = dbg_button(xml, "main:card:primary", m_card);
+    m_plus = UIHelper::CreateShapeButton(xml, "main:card:count_plus", m_card);
+    m_buttons[1] = UIHelper::CreateShapeButton(xml, "main:card:second", m_card);
+    m_buttons[2] = UIHelper::CreateShapeButton(xml, "main:card:third", m_card);
+    m_buttons[0] = UIHelper::CreateShapeButton(xml, "main:card:primary", m_card);
 
     const std::pair<CUIShapeButton*, void_function> handlers[] = {
         {m_close, MakeDelegate<&CUIDebugMenuWnd::OnClose>(this)},
@@ -516,7 +452,7 @@ void CUIDebugMenuWnd::BuildTabs()
     const float step = xml.ReadAttribFlt("main:tabs", 0, "step", 90.f);
     for (size_t i = 0; i != m_tabs.size(); ++i)
     {
-        CUIShapeButton* button = dbg_button(xml, "main:tabs:tab", m_tabArea);
+        CUIShapeButton* button = UIHelper::CreateShapeButton(xml, "main:tabs:tab", m_tabArea);
         button->SetWndPos(Fvector2().set(step * float(i), button->GetWndPos().y));
         button->SetText(m_tabs[i].caption.c_str());
         button->SetMessageTarget(this);
@@ -620,9 +556,7 @@ void CUIDebugMenuWnd::LayoutCategories()
     Tab& tab = *Current();
     CUIXml& xml = *m_xml;
     const auto add = [&](const xr_string& caption) {
-        auto* button = xr_new<CUIShapeButton>();
-        CUIXmlInit::InitButton(xml, "main:cats:cat", 0, button);
-        button->InitLooks(xml, "main:cats:cat", 0);
+        auto* button = UIHelper::CreateShapeButton(xml, "main:cats:cat", nullptr);
         button->SetText(caption.c_str());
         button->SetMessageTarget(this);
         m_cats->AddWindow(button, true);
@@ -701,7 +635,7 @@ void CUIDebugMenuWnd::Refilter(bool keepTop)
     m_list->total = tab.shown.size();
     m_list->SetTop(keepTop ? tab.top : 0);
     tab.top = m_list->top;
-    m_count->SetText(dbg_format("st_dbg_count_fmt", u32(tab.shown.size()), u32(tab.entries.size())).c_str());
+    m_count->SetText(StringTable().Format("st_dbg_count_fmt", u32(tab.shown.size()), u32(tab.entries.size())).c_str());
     m_listStatus->SetText(tab.entries.empty() ? StringTable().translate("st_dbg_empty").c_str() :
             tab.shown.empty()                 ? StringTable().translate("st_dbg_nothing_found").c_str() :
                                                 "");
@@ -1020,7 +954,7 @@ void CUIDebugMenuWnd::Show(bool status)
     const keyboard_key* key = dik ? DikToPtr(dik, true) : nullptr;
     const xr_string keyName = !key ? xr_string() : !key->key_local_name.empty() ? key->key_local_name :
         xr_string(key->key_name[0] == 'k' ? key->key_name + 1 : key->key_name);
-    m_hotkeyHint->SetText(keyName.empty() ? "" : dbg_format("st_dbg_hotkey_fmt", keyName.c_str()).c_str());
+    m_hotkeyHint->SetText(keyName.empty() ? "" : StringTable().Format("st_dbg_hotkey_fmt", keyName.c_str()).c_str());
     m_search->CaptureFocus(true);
 }
 

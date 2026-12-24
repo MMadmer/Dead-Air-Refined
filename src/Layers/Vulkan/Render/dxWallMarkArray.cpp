@@ -1,8 +1,6 @@
 #include "stdafx.h"
 #include "dxWallMarkArray.h"
 
-#include "dxUIShader.h"
-
 namespace xray::render
 {
 void dxWallMarkArray::Copy(IWallMarkArray& _in) { *this = *(dxWallMarkArray*)&_in; }
@@ -21,13 +19,6 @@ void dxWallMarkArray::AppendMark(LPCSTR s_textures)
 
 void dxWallMarkArray::clear() { return m_CollideMarks.clear(); }
 bool dxWallMarkArray::empty() { return m_CollideMarks.empty(); }
-wm_shader dxWallMarkArray::GenerateWallmark()
-{
-    wm_shader res;
-    if (!m_CollideMarks.empty())
-        ((dxUIShader*)&*res)->Set(m_CollideMarks[::Random.randI(0, m_CollideMarks.size())]);
-    return res;
-}
 
 ref_shader* dxWallMarkArray::dxGenerateWallmark()
 {

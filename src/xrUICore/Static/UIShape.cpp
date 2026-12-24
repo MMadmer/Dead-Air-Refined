@@ -408,6 +408,11 @@ u32 UIShape::ParseColor(pcstr text, u32 fallback)
     return color_rgba(rgba >> 24, (rgba >> 16) & 0xff, (rgba >> 8) & 0xff, rgba & 0xff);
 }
 
+u32 UIShape::ReadColor(const CUIXml& xml, pcstr path, pcstr attribute, u32 fallback)
+{
+    return ParseColor(xml.ReadAttrib(path, 0, attribute, nullptr), fallback);
+}
+
 void UIShape::Read(const CUIXml& xml, pcstr path, size_t index, SUIShapeStyle& style)
 {
     const SPartial p = read_partial(xml, path, index);
@@ -663,4 +668,18 @@ void CUIShapeButton::InitLooks(const CUIXml& xml, pcstr path, size_t index)
     UIShape::ReadLooks(xml, path, index, looks, textColors, TextItemControl()->GetTextColor());
     icon = UIShape::ParseKind(xml.ReadAttrib(path, index, "icon", nullptr), SUIShapeStyle::Kind::Box);
     iconSize = xml.ReadAttribFlt(path, index, "icon_size", 0.f);
+}
+
+void CUIShapeRow::Draw()
+{
+    back->style = looks[selected ? CUIShapeButton::lookChecked :
+            CursorOverWindow()   ? CUIShapeButton::lookHighlight :
+                                   CUIShapeButton::lookNormal];
+    CUIWindow::Draw();
+}
+
+void CUIShapeRow::InitLooks(const CUIXml& xml, pcstr path, size_t index)
+{
+    u32 captions[UIShape::LookCount]{};
+    UIShape::ReadLooks(xml, path, index, looks, captions, 0);
 }

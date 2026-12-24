@@ -118,7 +118,7 @@ bool read_motion(std::string_view words, MotionSet::Motion& motion, xr_string& m
             motion.effects = true;
         else if (word == "optional"sv)
             motion.optional = true;
-        else if (int number; RowText::number_of(word, number) && number >= 0 && number <= type_max<s8>)
+        else if (int number; Net::ReadNumber(word, number) && number >= 0 && number <= type_max<s8>)
             motion.number = s8(number);
         else if (!word_of(pose_names, word, motion.pose))
         {

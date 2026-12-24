@@ -97,6 +97,7 @@ void SeatDef::read(const CInifile& config, const pcstr section)
 
     if (config.line_exist(section, "seat_role"))
         role = role_of(config.r_string(section, "seat_role"), section, role);
+    word("seat_turret", turret);
 
     if (config.line_exist(section, "seat_bone"))
     {

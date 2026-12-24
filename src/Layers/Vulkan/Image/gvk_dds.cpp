@@ -18,16 +18,12 @@ namespace gvk::image
 {
 namespace
 {
+using detail::fourcc;
 using detail::SourceKind;
 
 constexpr uint32_t k_magic = 0x20534444;  // "DDS "
 constexpr size_t k_header_bytes = 4 + 124;
 constexpr size_t k_dx10_header_bytes = k_header_bytes + 20;
-
-constexpr uint32_t make_fourcc(char a, char b, char c, char d) noexcept
-{
-    return uint32_t(uint8_t(a)) | (uint32_t(uint8_t(b)) << 8) | (uint32_t(uint8_t(c)) << 16) | (uint32_t(uint8_t(d)) << 24);
-}
 
 // DDS_PIXELFORMAT flags.
 constexpr uint32_t k_alpha_pixels = 0x00000001;
@@ -97,7 +93,7 @@ struct LegacyEntry
     PixelFormat pf;
 };
 
-#define FOURCC_PF(a, b, c, d) { 32, k_fourcc, make_fourcc(a, b, c, d), 0, 0, 0, 0, 0 }
+#define FOURCC_PF(a, b, c, d) { 32, k_fourcc, fourcc(a, b, c, d), 0, 0, 0, 0, 0 }
 #define NUMBER_PF(n) { 32, k_fourcc, n, 0, 0, 0, 0, 0 }
 
 // The table of DirectXTex's g_LegacyDDSMap, in the same order (the first match wins).
@@ -214,7 +210,7 @@ struct Plan
 bool match_legacy(const Header& header, const PixelFormat& pf, Plan& plan) noexcept
 {
     uint32_t flags = pf.flags;
-    const bool nvtt = header.reserved1[9] == make_fourcc('N', 'V', 'T', 'T');
+    const bool nvtt = header.reserved1[9] == fourcc('N', 'V', 'T', 'T');
     if (nvtt)
         flags &= ~0xC0000000u;
 
@@ -385,7 +381,7 @@ Result describe_dds(const void* data, size_t size, const DdsReadOptions& options
     size_t data_offset = k_header_bytes;
     const PixelFormat& pf = header.pixel_format;
 
-    if ((pf.flags & k_fourcc) && pf.fourcc == make_fourcc('D', 'X', '1', '0'))
+    if ((pf.flags & k_fourcc) && pf.fourcc == fourcc('D', 'X', '1', '0'))
     {
         // The extension header is only valid with the modern sizes.
         if ((header.size != 124 && !(permissive && header.size == 128)) || pf.size != 32)

@@ -9,6 +9,7 @@
 #include "xrMessages.h"
 #include "Level.h"
 #include "Include/xrRender/Kinematics.h"
+#include "Include/xrRender/KinematicsAnimated.h"
 #include "relation_registry.h"
 #include "factions.h"
 #include "EntityCondition.h"
@@ -327,6 +328,13 @@ void CEntityAlive::got_up(Seat& /*seat*/, const Fvector& feet, const Fvector& ve
     CPHMovementControl& body = *character_physics_support()->movement();
     body.ActivateBox(0);
     body.SetVelocity(velocity);
+}
+
+void CEntityAlive::seat_pose_changed(Seat& seat)
+{
+    IKinematicsAnimated* const model = smart_cast<IKinematicsAnimated*>(Visual());
+    if (const MotionID pose = seat.pose(*model))
+        model->PlayCycle(pose);
 }
 
 void CEntityAlive::Die(IGameObject* who)

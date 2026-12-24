@@ -8,6 +8,7 @@
 #include "GameObject.h"
 #include "Include/xrRender/Kinematics.h"
 #include "PhysicsShellHolder.h"
+#include "presence.h"
 #include "vehicles/EngineSound.h"
 #include "vehicles/WheelMover.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -33,24 +34,19 @@ void Chassis::read()
 
     const pcstr own = object().cNameSect().c_str();
     IKinematics* const model = PKinematics(object().Visual());
-    const CInifile* config = model ? model->LL_UserData() : nullptr;
-    pcstr section = "car_definition", sound = "car_sound";
-    if (model && pSettings->line_exist(own, "chassis"))
+    m_text = VehicleText(*pSettings, own, model ? model->LL_UserData() : nullptr);
+    const auto& [config, section] = m_text.first();
+    if (!model || !config || !config->section_exist(section))
     {
-        config = pSettings;
-        section = pSettings->r_string(own, "chassis");
-        sound = READ_IF_EXISTS(pSettings, r_string, section, "engine_sound", "");
-    }
-    if (!config || !config->section_exist(section))
-    {
-        Msg("! [%s] chassis: there is no [%s] to say what it is", own, section);
+        Msg("! [%s] chassis: there is no [%s] to say what it is", own, section.c_str());
         return;
     }
 
-    m_def = ChassisDef::read(*config, section, *model);
+    m_def = ChassisDef::read(*config, section.c_str(), *model);
     if (!m_def->train)
         return;
     m_train = xr_make_unique<DriveTrain>(*m_def->train);
+    const pcstr sound = config == pSettings ? config->read_if_exists<pcstr>(section, "engine_sound", "") : "car_sound";
     m_sound = xr_make_unique<EngineSound>(object(), *config, sound, m_train->def().torque_at);
     SaveComponents::attach(SaveComponents::Vehicle, object().ID(), own, *this);
 }
@@ -59,6 +55,12 @@ const ChassisDef& Chassis::def()
 {
     read();
     return *m_def;
+}
+
+const VehicleText& Chassis::text()
+{
+    read();
+    return m_text;
 }
 
 DriveTrain* Chassis::train()
@@ -119,6 +121,7 @@ void Chassis::leaving()
     m_sound.reset();
     m_train.reset();
     m_def.reset();
+    m_text = {};
 }
 
 void Chassis::operate(const ControlIntent& intent)
@@ -193,8 +196,26 @@ void Chassis::turn_steering_wheel(const float seconds)
     PKinematics(object().Visual())->SetLayer(m_wheel_turn, Fmatrix().rotateZ(m_wheel_angle));
 }
 
+void Chassis::tell_presence() const
+{
+    CPhysicsShellHolder* const holder = object().cast_physics_shell_holder();
+    CPhysicsShell* const body = holder ? holder->PPhysicsShell() : nullptr;
+    if (!body || !body->isEnabled())
+        return;
+    const Fbox& box = holder->BoundingBox();
+    const Fvector middle = Fvector().add(box.vMin, box.vMax).mul(0.5f);
+    Presence told{.object = holder->ID(),
+        .kind = Presence::Kind::Vehicle,
+        .mass = body->getMass(),
+        .breadth = 0.5f * std::min(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z),
+        .press = 1.15f};
+    holder->XFORM().transform_tiny(told.place, {middle.x, box.vMin.y, middle.z});
+    presence::tell(told);
+}
+
 void Chassis::frame()
 {
+    tell_presence();
     if (!m_works)
         return;
     Fvector velocity{};

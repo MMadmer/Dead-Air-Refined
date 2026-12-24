@@ -32,9 +32,10 @@ over u 0.03..0.97 (every layer's square is the leaf it is drawn on: `leaf_fit` 1
 every species). A species has two to four leaves of
 its own, drawn one by each leaf's hash among its layers a..b (`shrub_leaf_layer`): a compound or palmate species'
 leaflets one by one, or its whole leaves. The far
-crown's clumps draw the spray card: a simple-leaved species' leaves composed round its spray's stretch of shoot by the
-phyllotaxis (`compose_spray`, the leaves' size and the spray's from `tree_leaf_botany.py`), a compound species' whole
-leaf (its leaflets along the rachis, or fanned from the petiole), a species whose leaves are drawn whole its first leaf.
+crown's clumps draw the branch card (`branch_card`, `compose_branch`): the species' branchlet, as long as
+`tree_leaf_botany.py` says, its leaves - whole ones of a compound species - on the shoots of its layout
+(`spray_layout`, a conifer's `whorled_layout` or `frond_layout`), a broadleaf's picked by `mosaic`, a conifer's needles
+as dense as the wanted cover of the card needs.
 `build_arrays.py` evens the layers to what draws them (`build/arrays/even`): a species' leaves to one element, their
 mean length over width, and a card to the far clumps' box (0.76 by 0.72, `da_shrub_mass.h`), each at its own
 proportions - a narrower one centred across the square, a broader one shortened toward the petiole, its relief steeper

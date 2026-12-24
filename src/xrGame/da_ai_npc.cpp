@@ -164,6 +164,18 @@ SquadState* squad_of(const CAI_Stalker& npc)
     return state ? squad(state->squad_id) : nullptr;
 }
 
+int community_of(const CAI_Stalker& npc)
+{
+    const NpcState* state = npc.da_ai();
+    return state ? state->community : -1;
+}
+
+int community_of(const IGameObject* object)
+{
+    const CAI_Stalker* stalker = smart_cast<const CAI_Stalker*>(object);
+    return stalker ? community_of(*stalker) : -1;
+}
+
 u16 leader(const SquadState& squad) { return squad.leader; }
 
 bool is_leader(const CAI_Stalker& npc)

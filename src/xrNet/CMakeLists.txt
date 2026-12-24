@@ -14,6 +14,7 @@ target_sources(xrNet PRIVATE
     Hash.h
     Json.cpp
     Json.h
+    Text.h
     Transport.h
     Url.cpp
     Url.h

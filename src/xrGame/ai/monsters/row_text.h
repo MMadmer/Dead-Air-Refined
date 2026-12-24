@@ -5,8 +5,9 @@
 // engine and in a config, and the lists such rows are kept in.
 #pragma once
 
+#include "xrNet/Text.h"
+
 #include <algorithm>
-#include <charconv>
 #include <functional>
 #include <span>
 #include <string_view>
@@ -30,24 +31,11 @@ enum class Reading : u8
 // The words of a row that is taken out.
 inline constexpr std::string_view off = "off";
 
-std::string_view trimmed(std::string_view text);
 // Cuts the part before `separator` off the text.
 std::string_view next(std::string_view& text, char separator);
 xr_string sentence(pcstr before, std::string_view word, pcstr after);
 // "on" or "off"; a mistake otherwise.
 bool switched(std::string_view words, bool& value, xr_string& mistake);
-
-template <class Number>
-bool number_of(std::string_view text, Number& number)
-{
-    Number read;
-    const char* const end = text.data() + text.size();
-    const auto [stop, error] = std::from_chars(text.data(), end, read);
-    if (error != std::errc{} || stop != end)
-        return false;
-    number = read;
-    return true;
-}
 
 // Named rows as they were read, the greatest priority first, equals in the order they came.
 template <class Item>

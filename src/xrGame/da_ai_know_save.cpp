@@ -9,6 +9,7 @@
 #include "ai/stalker/ai_stalker.h"
 #include "Level.h"
 #include "ai_space.h"
+#include "save_bytes.h"
 #include "xrAICore/Navigation/level_graph.h"
 
 // .scov chunk AIK1 (plan 2.10): the beliefs of the online stalkers. Version 1 payload: u32 count, then per record
@@ -45,38 +46,6 @@ struct Record
 xr_flat_hash_map<u16, xr_vector<Record>> g_staged;
 u32 g_staged_since{};
 
-template <typename T>
-void write_le(xr_vector<u8>& out, T value)
-{
-    for (size_t index = 0; index < sizeof(T); ++index)
-        out.push_back(u8(value >> (index * 8)));
-}
-
-template <typename T>
-T read_le(const u8*& cursor)
-{
-    T value = 0;
-    for (size_t index = 0; index < sizeof(T); ++index)
-        value |= T(cursor[index]) << (index * 8);
-    cursor += sizeof(T);
-    return value;
-}
-
-void write_float(xr_vector<u8>& out, float value)
-{
-    u32 bits;
-    std::memcpy(&bits, &value, sizeof(bits));
-    write_le<u32>(out, bits);
-}
-
-float read_float(const u8*& cursor)
-{
-    const u32 bits = read_le<u32>(cursor);
-    float value;
-    std::memcpy(&value, &bits, sizeof(value));
-    return value;
-}
-
 bool target_exists(u16 id)
 {
     const IGameObject* object = Level().Objects.net_Find(id);
@@ -84,7 +53,7 @@ bool target_exists(u16 id)
 }
 
 // What the NPC knows now about each believed target (report_of: exact while seen, else the belief as it stands).
-void encode_npc(const CAI_Stalker& npc, const KnowState& state, const SaveParams& params, xr_vector<u8>& out)
+void encode_npc(const CAI_Stalker& npc, const KnowState& state, const SaveParams& params, SaveBytes::Writer& out)
 {
     const u32 time = Device.dwTimeGlobal;
     const u32 crc = section_crc(npc);
@@ -104,17 +73,17 @@ void encode_npc(const CAI_Stalker& npc, const KnowState& state, const SaveParams
             continue;
 
         const u16 flags = u16((belief.enemy ? flag_enemy : 0) | (belief.t_seen_own ? flag_seen_own : 0));
-        write_le<u16>(out, npc.ID());
-        write_le<u16>(out, target);
-        write_le<u32>(out, crc);
-        write_float(out, estimate.pos.x);
-        write_float(out, estimate.pos.y);
-        write_float(out, estimate.pos.z);
-        write_float(out, _min(estimate.err, max_error));
-        write_le<u32>(out, age);
-        write_le<u8>(out, u8(estimate.source));
-        write_le<u8>(out, u8(iFloor(std::clamp(estimate.confidence, 0.f, 1.f) * 255.f + .5f)));
-        write_le<u16>(out, flags);
+        out.write(u16(npc.ID()));
+        out.write(target);
+        out.write(crc);
+        out.write(estimate.pos.x);
+        out.write(estimate.pos.y);
+        out.write(estimate.pos.z);
+        out.write(_min(estimate.err, max_error));
+        out.write(age);
+        out.write(u8(estimate.source));
+        out.write(u8(iFloor(std::clamp(estimate.confidence, 0.f, 1.f) * 255.f + .5f)));
+        out.write(flags);
         ++written;
     }
 }
@@ -141,17 +110,18 @@ bool save(xr_vector<u8>& payload)
 
     const SaveParams params = save_params();
     payload.reserve(count_size + people.size() * 4 * record_size);
-    write_le<u32>(payload, 0);
+    SaveBytes::Writer out(payload);
+    out.write(u32{}); // the count, known when all is written
     for (const NpcState* state : people)
-        encode_npc(*state->owner, *state->know, params, payload);
+        encode_npc(*state->owner, *state->know, params, out);
 
     const u32 count = u32((payload.size() - count_size) / record_size);
     if (count > max_records)
         return false;
-    if (!count)
+    if (count)
+        out.write_at(0, count);
+    else
         payload.clear();
-    for (size_t index = 0; index < payload.size() && index < count_size; ++index)
-        payload[index] = u8(count >> (index * 8));
     return true;
 }
 
@@ -161,8 +131,8 @@ bool stage(const xr_vector<u8>& payload)
     g_staged_since = 0;
     if (payload.size() < count_size)
         return false;
-    const u8* cursor = payload.data();
-    const u32 count = read_le<u32>(cursor);
+    SaveBytes::Reader in(payload);
+    const u32 count = in.read<u32>();
     if (count > max_records || payload.size() != count_size + size_t(count) * record_size)
         return false;
 
@@ -172,17 +142,8 @@ bool stage(const xr_vector<u8>& payload)
     for (u32 index = 0; index < count; ++index)
     {
         Record record;
-        record.npc = read_le<u16>(cursor);
-        record.target = read_le<u16>(cursor);
-        record.section_crc = read_le<u32>(cursor);
-        record.pos.x = read_float(cursor);
-        record.pos.y = read_float(cursor);
-        record.pos.z = read_float(cursor);
-        record.err = read_float(cursor);
-        record.age_ms = read_le<u32>(cursor);
-        record.source = read_le<u8>(cursor);
-        record.confidence = read_le<u8>(cursor);
-        record.flags = read_le<u16>(cursor);
+        in.read(record.npc, record.target, record.section_crc, record.pos.x, record.pos.y, record.pos.z, record.err,
+            record.age_ms, record.source, record.confidence, record.flags);
         if (valid(record))
             records.push_back(record);
         else

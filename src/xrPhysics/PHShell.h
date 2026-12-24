@@ -126,9 +126,6 @@ public:
     // breakbable interface
     bool isBreakable() override;
     bool isFractured() override;
-    CPHShellSplitterHolder* SplitterHolder() override { return m_spliter_holder; }
-    void SplitterHolderActivate() override;
-    void SplitterHolderDeactivate() override;
     void SplitProcess(PHSHELL_PAIR_VECTOR& out_shels) override;
     void BlockBreaking() override
     {

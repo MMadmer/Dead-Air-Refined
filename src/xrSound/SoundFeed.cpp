@@ -5,10 +5,10 @@
 
 #include "SoundFeed.h"
 
+#include "xrCore/Cpu.h"
 #include "xrCore/Threading/ScopeLock.hpp"
 
 #include <bit>
-#include <chrono>
 
 namespace
 {
@@ -42,10 +42,7 @@ u32 usual_speakers(u32 channels)
 constexpr double FEED_DRIFT = 2e-4;
 constexpr double FEED_STEP = .1; // seconds
 
-double system_seconds()
-{
-    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
+double system_seconds() { return double(CPU::QPC()) / double(CPU::qpc_freq); }
 } // namespace
 
 SoundFeed::SoundFeed(u32 rate, u32 channels, u32 speakers)

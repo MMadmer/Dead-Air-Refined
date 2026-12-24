@@ -314,8 +314,8 @@ Lengths in m, heights above the hole-filled ground, angles in degrees, materials
 The class of a detail object is bound by the content of its model and sprite, so it survives a mod that reorders
 `level.details`, and any change to the model or the sprite falls back to stock. The key is FNV-1a 64
 (offset `0xcbf29ce484222325`, prime `0x100000001b3`, per byte `h = (h ^ byte) * prime` mod 2^64) over two parts.
-The reference is `kspr()` / `k1()` in `tools/seasons/gen_season_data.py` (identical to the research's
-`hash_map.py`); a C++ port must reproduce it byte for byte.
+The reference is `kspr()` / `k1()` in `tools/seasons/gen_season_data.py`; the engine reproduces it byte for byte
+(`CDetail::Load`, `detail_fold_sprites` of `DetailManager.cpp`).
 
 **K1, in `CDetail::Load`, right after the indices are read and BEFORE `Optimize()`** (which permutes vertices and
 indices). The stream, all little-endian, in file order:

@@ -271,14 +271,18 @@ u32 pos_hash(const Fvector& p)
     return hash32(u32(iFloor(p.x * 10.f)) * 73856093u ^ u32(iFloor(p.z * 10.f)) * 19349663u ^ u32(iFloor(p.y * 10.f)) * 83492791u);
 }
 
-// ---- Species ----
-pcstr skip_space(pcstr s)
+void base_texture(pcstr shader, string_path& out)
 {
-    while (*s == ' ' || *s == '\t')
-        ++s;
-    return s;
+    out[0] = 0;
+    pcstr slash = shader ? strchr(shader, '/') : nullptr;
+    if (!slash)
+        return;
+    xr_strcpy(out, slash + 1);
+    if (pstr comma = strchr(out, ','))
+        *comma = 0;
 }
 
+// ---- Species ----
 void read_float(const CInifile::Sect& s, pcstr key, float& out)
 {
     if (pcstr v = da_ini_value(s, key))
@@ -609,21 +613,13 @@ void build_grid(Population& P)
 }
 
 // ---- Census ----
-u64 fnv(const void* data, size_t n, u64 h)
-{
-    const u8* p = static_cast<const u8*>(data);
-    for (size_t i = 0; i < n; ++i)
-        h = (h ^ p[i]) * kFnvPrime;
-    return h;
-}
-
 u64 fnv_shader(pcstr shader, u64 h)
 {
     string512 sh;
     xr_strcpy(sh, shader ? shader : "");
     for (char* c = sh; *c; ++c)
         *c = char(tolower(u8(*c)));
-    return fnv(sh, xr_strlen(sh) + 1, h);
+    return xr_fnv64_bytes(sh, xr_strlen(sh) + 1, h);
 }
 
 namespace
@@ -651,7 +647,7 @@ bool read_part_keys(xr_vector<StockPart>& parts)
         {
             const StockPart& P = parts[i];
             const u32 sig_data[6] = {P.vb, P.vbase, P.vcount, P.ib, P.ibase, P.tris};
-            const u64 sig = fnv_shader(P.shader, fnv(sig_data, sizeof(sig_data)));
+            const u64 sig = fnv_shader(P.shader, xr_fnv64_bytes(sig_data, sizeof(sig_data)));
             const auto [it, fresh] = by_sig.try_emplace(sig, u32(ranges.size()));
             if (fresh)
                 ranges.push_back(Range{i, {}});
@@ -739,7 +735,7 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                                   s32(std::floor(double(q.z) * 1000.0 + 0.5))},
                             {s16(((s32(tc[0]) % 2048) + 2048) % 2048), s16(((s32(tc[1]) % 2048) + 2048) % 2048)}};
                         static_assert(sizeof(key) == 16);
-                        hv[v] = fnv(&key, sizeof(key));
+                        hv[v] = xr_fnv64_bytes(&key, sizeof(key));
                         pos[v] = q;
                         P.box.modify(q);
                     }
@@ -752,16 +748,16 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                             continue;
                         u64 h3[3] = {hv[tri[0]], hv[tri[1]], hv[tri[2]]};
                         std::sort(std::begin(h3), std::end(h3));
-                        sum += fnv(h3, sizeof(h3));
+                        sum += xr_fnv64_bytes(h3, sizeof(h3));
                         Fvector e1, e2, cr;
                         e1.sub(pos[tri[1]], pos[tri[0]]);
                         e2.sub(pos[tri[2]], pos[tri[0]]);
                         cr.crossproduct(e1, e2);
                         P.area += 0.5 * double(cr.magnitude());
                     }
-                    u64 h = fnv_shader(P.shader, kFnvOffset);
-                    h = fnv(&P.tris, sizeof(u32), h);
-                    P.key = fnv(&sum, sizeof(sum), h);
+                    u64 h = fnv_shader(P.shader, xr_fnv64_start);
+                    h = xr_fnv64_bytes(&P.tris, sizeof(u32), h);
+                    P.key = xr_fnv64_bytes(&sum, sizeof(sum), h);
                 }
             }
         }
@@ -853,7 +849,7 @@ u64 kind_key(const Census& C, const Candidate& c)
     for (u32 p : c.parts)
         keys.push_back(C.parts[p].key);
     std::sort(keys.begin(), keys.end());
-    return fnv(keys.data(), keys.size() * sizeof(u64));
+    return xr_fnv64_bytes(keys.data(), keys.size() * sizeof(u64));
 }
 
 u64 family_signature(const Census& C, const Candidate& c, Fbox& box, double& area)
@@ -863,13 +859,13 @@ u64 family_signature(const Census& C, const Candidate& c, Fbox& box, double& are
         parts.push_back(&C.parts[p]);
     std::sort(parts.begin(), parts.end(),
         [](const StockPart* a, const StockPart* b) { return xr_stricmp(a->shader ? a->shader : "", b->shader ? b->shader : "") < 0; });
-    u64 sig = kFnvOffset;
+    u64 sig = xr_fnv64_start;
     box.invalidate();
     area = 0.0;
     for (const StockPart* p : parts)
     {
         sig = fnv_shader(p->shader, sig);
-        sig = fnv(&p->tris, sizeof(u32), sig);
+        sig = xr_fnv64_bytes(&p->tris, sizeof(u32), sig);
         box.merge(p->box);
         area += p->area;
     }

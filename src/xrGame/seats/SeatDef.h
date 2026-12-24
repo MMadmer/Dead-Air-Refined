@@ -14,7 +14,7 @@ class CInifile;
 enum class SeatRole : u8
 {
     Driver, // moves the object, where its host drives
-    Gunner, // aims and fires its weapon
+    Gunner, // aims and fires a weapon of it
     Passenger,
 };
 pcstr word_of(SeatRole role); // in a section and for scripts
@@ -32,6 +32,7 @@ struct SeatDef
     };
 
     SeatRole role{SeatRole::Passenger};
+    shared_str turret; // the weapon of a gunner, a section of the object's `turrets`; empty: the first nobody names
 
     // Where one sits: a bone of the model, or its origin, and the place from there. Without a place he stays where he
     // stands.

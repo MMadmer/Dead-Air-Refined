@@ -8,6 +8,7 @@
 
 #include "xrCore/Platform/File.h"
 #include "xrNet/Crypto.h"
+#include "xrNet/Text.h"
 
 #include <array>
 #include <mutex>
@@ -220,29 +221,21 @@ xr_string RemoteConfig::Service(pcstr key)
 {
     const xr_string text = Text(Document::Services);
     const size_t length = xr_strlen(key);
-    const auto trim = [](std::string_view v)
-    {
-        while (!v.empty() && (v.front() == ' ' || v.front() == '\t'))
-            v.remove_prefix(1);
-        while (!v.empty() && (v.back() == ' ' || v.back() == '\t' || v.back() == '\r'))
-            v.remove_suffix(1);
-        return v;
-    };
     size_t begin = 0;
     while (begin < text.size())
     {
         size_t end = text.find('\n', begin);
         if (end == xr_string::npos)
             end = text.size();
-        std::string_view line = trim(std::string_view(text.data() + begin, end - begin));
+        std::string_view line = Net::Trim(std::string_view(text.data() + begin, end - begin));
         begin = end + 1;
 
         const size_t equals = line.find('=');
         if (line.empty() || line.front() == ';' || line.front() == '#' || equals == std::string_view::npos)
             continue;
-        if (trim(line.substr(0, equals)) == std::string_view(key, length))
+        if (Net::Trim(line.substr(0, equals)) == std::string_view(key, length))
         {
-            const std::string_view value = trim(line.substr(equals + 1));
+            const std::string_view value = Net::Trim(line.substr(equals + 1));
             return xr_string(value.data(), value.size());
         }
     }

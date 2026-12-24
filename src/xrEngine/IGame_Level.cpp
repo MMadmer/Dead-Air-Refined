@@ -127,7 +127,7 @@ void IGame_Level::HearThroughWalls()
 
 void IGame_Level::CloseFiles()
 {
-    g_pGamePersistent->Environment().weather.LoadLevel();
+    g_pGamePersistent->Environment().LoadLevel(name());
     FS.r_close(m_file);
 }
 

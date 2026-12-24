@@ -2,7 +2,6 @@
 
 #include "alife_space.h"
 #include "Car.h"
-#include "CarWeapon.h"
 #include "script_game_object.h"
 
 void CCar::script_register(lua_State* luaState)
@@ -14,16 +13,15 @@ void CCar::script_register(lua_State* luaState)
         class_<CCar, bases<CGameObject, SeatHost>>("CCar")
             .enum_("wpn_action")
             [
-                value("eWpnDesiredDir", int(CCarWeapon::eWpnDesiredDir)),
-                value("eWpnDesiredPos", int(CCarWeapon::eWpnDesiredPos)),
-                value("eWpnActivate", int(CCarWeapon::eWpnActivate)),
-                value("eWpnFire", int(CCarWeapon::eWpnFire)),
-                value("eWpnAutoFire", int(CCarWeapon::eWpnAutoFire)),
-                value("eWpnToDefaultDir", int(CCarWeapon::eWpnToDefaultDir))
+                value("eWpnDesiredDir", int(TurretGun::Direction)),
+                value("eWpnDesiredPos", int(TurretGun::Point)),
+                value("eWpnActivate", int(TurretGun::Work)),
+                value("eWpnFire", int(TurretGun::Fire)),
+                value("eWpnAutoFire", int(TurretGun::FireItself)),
+                value("eWpnToDefaultDir", int(TurretGun::Ahead))
             ]
-            .def("Action", &CCar::Action)
-            //		.def("SetParam",		(void (CCar::*)(int,Fvector2)) &CCar::SetParam)
-            .def("SetParam", (void (CCar::*)(int, Fvector)) & CCar::SetParam)
+            .def("Action", (void (CCar::*)(u16, u32)) & SeatHost::Action)
+            .def("SetParam", (void (CCar::*)(int, Fvector)) & SeatHost::SetParam)
             .def("CanHit", &CCar::WpnCanHit)
             .def("FireDirDiff", &CCar::FireDirDiff)
             .def("IsObjectVisible", &CCar::isObjectVisible)

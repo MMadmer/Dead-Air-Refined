@@ -4,7 +4,7 @@
 
 void CWeaponStatMgun::operate(Seat& seat, const ControlIntent& intent)
 {
-    if (seat.def().role != SeatRole::Gunner)
+    if (!seat.fires_object())
     {
         SeatHost::operate(seat, intent);
         return;

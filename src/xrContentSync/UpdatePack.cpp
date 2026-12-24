@@ -5,11 +5,12 @@
 
 #include "ContentManifest.h"
 #include "ImagePatch.h"
+#include "LittleEndian.h"
+#include "xrNet/Text.h"
 
 #include <zstd.h>
 
 #include <algorithm>
-#include <charconv>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -17,12 +18,6 @@
 namespace
 {
 using namespace UpdatePack;
-
-std::uint32_t get_u32(const std::uint8_t* data)
-{
-    return static_cast<std::uint32_t>(data[0]) | static_cast<std::uint32_t>(data[1]) << 8 |
-        static_cast<std::uint32_t>(data[2]) << 16 | static_cast<std::uint32_t>(data[3]) << 24;
-}
 
 struct FreeContext
 {
@@ -52,12 +47,6 @@ std::vector<std::string_view> words_of(std::string_view line)
         line = end == std::string_view::npos ? std::string_view{} : line.substr(end + 1);
     }
     return words;
-}
-
-bool number(std::string_view text, std::uint64_t& value)
-{
-    const auto [end, failure] = std::from_chars(text.data(), text.data() + text.size(), value);
-    return failure == std::errc{} && end == text.data() + text.size();
 }
 
 // Bytes of a pack out of its store, fetched when they are not there.
@@ -91,8 +80,8 @@ bool make_image(Bytes data, Bytes base, std::vector<std::uint8_t>& output, std::
         return false;
     for (unsigned index = 0; index != ImagePatch::StreamCount; ++index)
     {
-        const std::uint32_t size = get_u32(data.data() + index * 8);
-        const std::uint32_t packed = get_u32(data.data() + index * 8 + 4);
+        const std::uint32_t size = LittleEndian::ReadU32(data.data() + index * 8);
+        const std::uint32_t packed = LittleEndian::ReadU32(data.data() + index * 8 + 4);
         if (size > ImagePatch::MaximumImage || packed > data.size() - at)
             return false;
         streams[index].resize(size);
@@ -122,8 +111,8 @@ bool ParseHead(Bytes head, std::uint32_t& packed, std::uint32_t& unpacked)
 {
     if (head.size() < HeadBytes || std::memcmp(head.data(), Magic, 8) != 0)
         return false;
-    packed = get_u32(head.data() + 8);
-    unpacked = get_u32(head.data() + 12);
+    packed = LittleEndian::ReadU32(head.data() + 8);
+    unpacked = LittleEndian::ReadU32(head.data() + 12);
     return packed && unpacked && packed <= MaximumIndexBytes && unpacked <= MaximumIndexBytes;
 }
 
@@ -152,7 +141,7 @@ bool ParseIndex(Bytes packed, std::uint32_t unpacked, std::uint64_t packSize, In
         if (word == "source")
         {
             Source source;
-            if (words.size() < 4 || !plain_name(words[1]) || !plain_name(words[2]) || !number(words[3], source.size))
+            if (words.size() < 4 || !plain_name(words[1]) || !plain_name(words[2]) || !Net::ReadNumber(words[3], source.size))
                 return false;
             source.tag = words[1];
             source.asset = words[2];
@@ -162,7 +151,7 @@ bool ParseIndex(Bytes packed, std::uint32_t unpacked, std::uint64_t packSize, In
         }
         if (word == "file")
         {
-            if (words.size() < 3 || !number(words[2], size))
+            if (words.size() < 3 || !Net::ReadNumber(words[2], size))
                 return false;
             target = words[1];
             if (!ContentManifest::IsSha256Hex(target))
@@ -181,8 +170,8 @@ bool ParseIndex(Bytes packed, std::uint32_t unpacked, std::uint64_t packSize, In
         else
             continue;
         std::uint64_t count = 0;
-        if (words.size() < (word == "whole" ? 3u : 4u) || target.empty() || !number(words[1], record.offset) ||
-            !number(words[2], record.packed) || (record.way == Way::Chunks && !number(words[3], count)))
+        if (words.size() < (word == "whole" ? 3u : 4u) || target.empty() || !Net::ReadNumber(words[1], record.offset) ||
+            !Net::ReadNumber(words[2], record.packed) || (record.way == Way::Chunks && !Net::ReadNumber(words[3], count)))
             return false;
         const std::uint64_t whole = index.sources.back().size;
         if (record.offset > whole || record.packed > whole - record.offset || !record.packed || count > UINT32_MAX)
@@ -343,8 +332,8 @@ bool ParseChunks(const Record& record, Bytes table, std::uint64_t packSize, Chun
     for (std::uint32_t index = 0; index != record.count; ++index)
     {
         const std::uint8_t* row = rows.data() + static_cast<std::size_t>(index) * ChunkRecordBytes;
-        ContentChunks::Chunk chunk{offset, get_u32(row), {}};
-        const std::uint32_t packed = get_u32(row + 4);
+        ContentChunks::Chunk chunk{offset, LittleEndian::ReadU32(row), {}};
+        const std::uint32_t packed = LittleEndian::ReadU32(row + 4);
         std::memcpy(chunk.key.data(), row + 8, chunk.key.size());
         if (!chunk.length || chunk.length > ContentChunks::MaximumChunk || chunk.length > record.size - offset || !packed ||
             packed > chunk.length || packed > packSize - place)

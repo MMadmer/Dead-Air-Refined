@@ -100,7 +100,7 @@ void CWeaponStatMgun::describe_seat(SeatDef& seat, const u16 index) const
 // The gunner looks along the bone of the sight, a little behind it.
 void CWeaponStatMgun::lead_view(Seat& seat, CCameraBase& view)
 {
-    if (seat.def().role != SeatRole::Gunner)
+    if (!seat.fires_object())
         return;
     IKinematics* K = PKinematics(Visual());
     const u16 bone = K->LL_BoneID(seat.def().camera_bone);
@@ -117,10 +117,22 @@ void CWeaponStatMgun::lead_view(Seat& seat, CCameraBase& view)
 
 bool CWeaponStatMgun::gun(const Seat& seat, SeatGun& gun) const
 {
-    if (seat.def().role != SeatRole::Gunner)
-        return false;
+    if (!seat.fires_object())
+        return SeatHost::gun(seat, gun);
     gun = seat_gun(m_destEnemyDir);
     return true;
+}
+
+bool CWeaponStatMgun::gun_reaches(const Seat& seat, const Fvector& point) const
+{
+    return seat.fires_object() ? m_mount.can_reach(point) : SeatHost::gun_reaches(seat, point);
+}
+
+CEntityAlive* CWeaponStatMgun::gunner() const
+{
+    const auto all = seats().all();
+    const auto his = std::ranges::find_if(all, [](const auto& seat) { return seat->fires_object(); });
+    return his != all.end() ? (*his)->occupant() : nullptr;
 }
 
 void CWeaponStatMgun::renderable_Drawn()
@@ -162,7 +174,7 @@ void CWeaponStatMgun::SetParam(int id, Fvector2 val)
 void CWeaponStatMgun::seat_taken(Seat& seat)
 {
     SeatHost::seat_taken(seat);
-    if (seat.def().role != SeatRole::Gunner)
+    if (!seat.fires_object())
         return;
     m_pPhysicsShell->EnabledCallbacks(FALSE);
     m_mount.answers(seat.occupant()->ID());
@@ -174,7 +186,7 @@ void CWeaponStatMgun::seat_taken(Seat& seat)
 void CWeaponStatMgun::seat_left(Seat& seat, CEntityAlive& who)
 {
     SeatHost::seat_left(seat, who);
-    if (seat.def().role != SeatRole::Gunner)
+    if (!seat.fires_object())
         return;
     FireEnd();
     RemoveShotEffector(&who);

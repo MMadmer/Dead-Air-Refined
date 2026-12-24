@@ -7,23 +7,17 @@
 #include "gvk_shader_container.h"
 #include "gvk_spirv_reflect.h"
 
+#include "xrCommon/xr_fnv.h"
+
 #include <cstring>
 
 namespace gvk::shader
 {
-uint32_t ContainerChecksum(const void* bytes, size_t size, uint32_t hash)
-{
-    const uint8_t* p = static_cast<const uint8_t*>(bytes);
-    for (size_t i = 0; i < size; ++i)
-        hash = (hash ^ p[i]) * 16777619u;
-    return hash;
-}
-
 uint32_t ContainerChecksum(const ContainerHeader& header, const uint8_t* container, size_t size)
 {
     ContainerHeader zeroed = header;
     zeroed.checksum = 0;
-    return ContainerChecksum(container + sizeof(header), size - sizeof(header), ContainerChecksum(&zeroed, sizeof(zeroed)));
+    return xr_fnv32_bytes(container + sizeof(header), size - sizeof(header), xr_fnv32_bytes(&zeroed, sizeof(zeroed)));
 }
 
 namespace

@@ -7,6 +7,7 @@
 
 #include "DetailManager.h"
 #include "VisualCheck.h"
+#include "xrCommon/xr_fnv.h"
 #include "xrCDB/Intersect.hpp"
 #include "xrEngine/da_season.h"
 #include "xrEngine/da_snow_field.h"
@@ -128,7 +129,7 @@ void detail_fold_sprites(CDetailManager::DetailVec& objects)
                 const s64 start = clamp_index(row);
                 const s64 stop = clamp_index(row + (floor4(x1) - floor4(x0) + 1) * bs);
                 if (stop > start)
-                    object->m_key = detail_key_fnv(bytes + start, size_t(stop - start), object->m_key);
+                    object->m_key = xr_fnv64_bytes(bytes + start, size_t(stop - start), object->m_key);
             }
         }
     }

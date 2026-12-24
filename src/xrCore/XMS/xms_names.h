@@ -7,6 +7,8 @@
 // keeps one, with nothing of the engine in them. The game asks them (the string table, the modes, the game
 // graph, the spawn composer) and their own cases ask them standing alone (src/tests/modules_tests.cpp).
 
+#include "xrNet/Text.h"
+
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -72,18 +74,6 @@ std::vector<std::vector<Declaration>> FirstDeclarations(const Lists& ids)
     return out;
 }
 
-inline char Lower(char c) { return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c; }
-
-inline bool SameNoCase(std::string_view a, std::string_view b)
-{
-    if (a.size() != b.size())
-        return false;
-    for (size_t i = 0; i < a.size(); ++i)
-        if (Lower(a[i]) != Lower(b[i]))
-            return false;
-    return true;
-}
-
 // Of the entries that bring one name, the one whose path `served(name)` gives goes first (a level whose files the
 // game opens); the others keep their order, and so does every name nobody else brings.
 template <class Entries, class NameOf, class PathOf, class Served>
@@ -97,7 +87,7 @@ void ServedFirst(Entries& entries, NameOf name_of, PathOf path_of, Served served
         if (first == i)
             continue;
         const std::string path = served(name_of(entries[i]));
-        if (path.empty() || !SameNoCase(path, path_of(entries[i])))
+        if (path.empty() || !Net::SameWord(path, path_of(entries[i])))
             continue;
         auto moved = std::move(entries[i]);
         for (size_t k = i; k > first; --k)
@@ -106,23 +96,14 @@ void ServedFirst(Entries& entries, NameOf name_of, PathOf path_of, Served served
     }
 }
 
-inline std::string_view Trimmed(std::string_view text)
-{
-    while (!text.empty() && (text.front() == ' ' || text.front() == '\t'))
-        text.remove_prefix(1);
-    while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r'))
-        text.remove_suffix(1);
-    return text;
-}
-
 // The section a line of an ini text opens ("[name]" or "[name]:parents"), or nothing for any other line.
 inline bool SectionLine(std::string_view line, std::string_view& name)
 {
-    line = Trimmed(line.substr(0, line.find(';')));
+    line = Net::Trim(line.substr(0, line.find(';')));
     if (line.empty() || line.front() != '[')
         return false;
     const size_t close = line.find(']');
-    name = Trimmed(line.substr(1, close == std::string_view::npos ? std::string_view::npos : close - 1));
+    name = Net::Trim(line.substr(1, close == std::string_view::npos ? std::string_view::npos : close - 1));
     return true;
 }
 
@@ -144,16 +125,16 @@ inline std::string StoryNameIn(std::string_view custom, bool& has_section)
         {
             if (inside)
                 return std::string();
-            inside = SameNoCase(section, "story_object");
+            inside = Net::SameWord(section, "story_object");
             has_section = has_section || inside;
             continue;
         }
-        const std::string_view text = Trimmed(line.substr(0, line.find(';')));
+        const std::string_view text = Net::Trim(line.substr(0, line.find(';')));
         if (!inside || text.empty())
             continue;
         const size_t eq = text.find('=');
-        const std::string_view key = Trimmed(text.substr(0, eq));
-        const std::string_view value = eq == std::string_view::npos ? std::string_view() : Trimmed(text.substr(eq + 1));
+        const std::string_view key = Net::Trim(text.substr(0, eq));
+        const std::string_view value = eq == std::string_view::npos ? std::string_view() : Net::Trim(text.substr(eq + 1));
         return std::string(key == "story_id" && !value.empty() ? value : key);
     }
     return std::string();
@@ -171,7 +152,7 @@ inline std::string WithoutStorySection(std::string_view custom)
         custom = eol == std::string_view::npos ? std::string_view() : custom.substr(eol + 1);
         std::string_view section;
         if (SectionLine(line, section))
-            inside = SameNoCase(section, "story_object");
+            inside = Net::SameWord(section, "story_object");
         if (!inside)
             out.append(line);
     }

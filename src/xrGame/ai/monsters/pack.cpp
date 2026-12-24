@@ -55,7 +55,7 @@ bool read(const RowText::Row& row, Role& role, xr_string& mistake)
     role.name = row.name;
 
     std::string_view rest = row.words ? row.words : "";
-    if (!RowText::number_of(RowText::next(rest, ','), role.priority))
+    if (!Net::ReadNumber(RowText::next(rest, ','), role.priority))
     {
         mistake = "a row begins with its priority, a whole number";
         return false;
@@ -78,7 +78,7 @@ bool read(const RowText::Row& row, Role& role, xr_string& mistake)
         return false;
     }
 
-    if (rest.empty() || (RowText::number_of(rest, role.count) && role.count))
+    if (rest.empty() || (Net::ReadNumber(rest, role.count) && role.count))
         return true;
     mistake = "a role ends with how many take it, a whole number above 0";
     return false;

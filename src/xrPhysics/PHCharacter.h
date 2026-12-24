@@ -110,7 +110,6 @@ public:
     // Holds on to what it goes over, whatever way that looks: over an edge, up a wall, along a ceiling. Its up is that of
     // the surface then, and it falls once it has had nothing to hold on to for a while.
     void SetClinging(bool v);
-    bool Clinging() const { return m_clings; }
     CElevatorState* ElevatorState() { return &m_ladder; }
     const CElevatorState* ElevatorState() const { return &m_ladder; }
 

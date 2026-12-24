@@ -7,14 +7,16 @@ person wrote one - a title, a group, a unit and a sentence of help. The game its
 of it; it is for tools and for people.
 
 Inputs, all in this folder:
-    item_keys.tsv            every key the code reads (extracted from the engine and the scripts)
+    item_keys.tsv            every key the code reads (extracted from the engine and the scripts), with the
+                             file that reads it, or the files its name is put together in
     item_classes.tsv         the item classes (`class =` values) and their family
     item_catalog_notes.ltx   what no extraction knows: families, groups, titles, help, units,
                              which keys are common, and corrections of the extraction
 
     python tools\\items\\make_item_catalog.py              write the catalog
-    python tools\\items\\make_item_catalog.py --check      check the inputs and that the catalog
-                                                         on disk is what they make
+    python tools\\items\\make_item_catalog.py --check      check the inputs, that the code still names
+                                                         every key, and that the catalog on disk is
+                                                         what the inputs make
     python tools\\items\\make_item_catalog.py --check --game <configs folder>
                                                          also: every `like` section exists there
     python tools\\items\\make_item_catalog.py --calibrate --game <configs folder>
@@ -40,7 +42,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
-OUT = os.path.join(REPO, "packaging", "dead-air-x64", "compatibility", "gamedata", "configs", "item_catalog.ltx")
+OVERLAY = os.path.join(REPO, "packaging", "dead-air-x64", "compatibility")
+OUT = os.path.join(OVERLAY, "gamedata", "configs", "item_catalog.ltx")
 
 TYPES = {"bool", "int", "float", "string", "vec2", "vec3", "vec4", "color", "list", "section", "visual", "texture",
          "sound", "particles", "motion", "string_id", "functor", "token"}
@@ -104,6 +107,51 @@ def read_ltx(path):
 
 def csv(v):
     return [x.strip() for x in v.split(",") if x.strip()]
+
+
+# ---------------------------------------------------------------------------- the code
+CPP_TOKEN = re.compile(r'"((?:[^"\\\n]|\\.)*)"|//[^\n]*|/\*.*?\*/', re.S)
+LUA_TOKEN = re.compile(r'"((?:[^"\\\n]|\\.)*)"|\'((?:[^\'\\\n]|\\.)*)\'|--[^\n]*')
+PRINTED = re.compile(r"%[-+ #0-9.*]*(?:hh|h|ll|l|z)?[a-zA-Z]")
+
+
+def words_of(path):
+    """The strings a source file names, the ones that print cut at what they print."""
+    with open(path, encoding="cp1251", errors="replace") as f:
+        text = f.read()
+    words = set()
+    for m in (LUA_TOKEN if path.endswith(".script") else CPP_TOKEN).finditer(text):
+        for string in m.groups():
+            words.update(w for w in PRINTED.split(string or "") if w)
+    return words
+
+
+def made_of(name, words, parts=3):
+    """The name is one of the words, or a few of them one after another."""
+    return name in words or parts > 1 and any(
+        name[:i] in words and made_of(name[i:], words, parts - 1) for i in range(1, len(name)))
+
+
+def unread(keys):
+    """The keys the files that are said to read them no longer name. The scripts of the game's own archives
+    (archive/...) are not in the repository and are taken at their word."""
+    problems, known = [], {}
+    for k in keys:
+        words = set()
+        for source in csv(k["source"]):
+            if source.startswith("archive/"):
+                break
+            if source not in known:
+                path = os.path.join(OVERLAY if source.startswith("gamedata/") else os.path.join(REPO, "src"), source)
+                known[source] = words_of(path) if os.path.isfile(path) else None
+            if known[source] is None:
+                problems.append("key %s.%s: %s is no file" % (k["scope"], k["key"], source))
+                break
+            words |= known[source]
+        else:
+            if not all(made_of(piece, words) for piece in re.split(r"<[^>]*>", k["key"]) if piece):
+                problems.append("key %s.%s: %s does not name it" % (k["scope"], k["key"], k["source"]))
+    return problems
 
 
 # ---------------------------------------------------------------------------- the model
@@ -497,6 +545,7 @@ def main(argv):
                 elif class_of(have, s.lower()) not in model["fam_classes"][f]:
                     problems.append("family %s: like %s is of class %s, not of this family" % (f, s, class_of(have, s.lower())))
     if a.check:
+        problems += unread(keys)
         if os.path.exists(a.out):
             with open(a.out, "rb") as f:
                 disk = f.read().replace(b"\r\n", b"\n")

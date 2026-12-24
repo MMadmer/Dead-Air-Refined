@@ -187,8 +187,6 @@ void CRenderDevice::CalcFrameStats()
     stats.RenderTotal.FrameStart();
 }
 
-int g_svDedicateServerUpdateReate = 100;
-
 bool CRenderDevice::BeforeFrame()
 {
     if (!b_is_Ready)

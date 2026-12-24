@@ -7,6 +7,7 @@
 // writes to AIK1 and the trait table writes to AIT1. Offline NPCs have no state.
 
 class CAI_Stalker;
+class IGameObject;
 
 namespace DaAi
 {
@@ -70,6 +71,9 @@ NpcState* npc(const CAI_Stalker& npc);
 NpcState* npc(u16 id);
 SquadState* squad(u16 id);
 SquadState* squad_of(const CAI_Stalker& npc);
+// The community the profile was resolved for, the column of the statistics; -1 without state and for whoever is no NPC.
+int community_of(const CAI_Stalker& npc);
+int community_of(const IGameObject* object);
 // AI leader of a squad (C22): the alive member with the highest band; ties by rank value, then engine order.
 u16 leader(const SquadState& squad);
 bool is_leader(const CAI_Stalker& npc);

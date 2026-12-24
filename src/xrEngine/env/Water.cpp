@@ -313,9 +313,16 @@ void Water::SetMap(WaterMap&& map)
     m_seed_wind = -1.f;
 }
 
+void Water::LoadProfiles(const shared_str& level)
+{
+    string_path path;
+    FS.update_path(path, "$game_config$", "dead_air_x64_water.ltx");
+    ReadProfiles(CInifile(path, true), level);
+}
+
 // The materials are data: the file maps a level to two names, and the names to their numbers. Each thing it lacks - itself,
 // the level, a section, a key - falls back one step, down to the table below.
-void Water::LoadProfiles(const shared_str& level)
+void Water::ReadProfiles(const CInifile& ini, const shared_str& level)
 {
     static const struct
     {
@@ -338,15 +345,6 @@ void Water::LoadProfiles(const shared_str& level)
     constexpr pcstr fallback[2] = {"pond", "algae"};
     for (int slot = 0; slot < 2; ++slot)
         by_name(fallback[slot], m_now.profile[slot]);
-
-    string_path path;
-    FS.update_path(path, "$game_config$", "dead_air_x64_water.ltx");
-    if (!FS.exist(path))
-    {
-        da_particle_suppress_set(nullptr);
-        return;
-    }
-    const CInifile ini(path, true);
 
     // The flat sprite rings of the stock hits on water give way to the ripples (da_particle_suppress.h).
     da_particle_suppress_set(

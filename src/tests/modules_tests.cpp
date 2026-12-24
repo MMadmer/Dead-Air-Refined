@@ -409,6 +409,15 @@ TEST(modules, what_is_no_item_is_refused)
         "a change's hud takes no base");
 }
 
+TEST(modules, what_an_author_may_call_an_item_or_a_character)
+{
+    using XMS::assetline::ValidId;
+    CHECK(ValidId("a") && ValidId("_1") && ValidId("old_wolf_2") && ValidId(xr_string(48, 'a')));
+    for (const xr_string& other : {xr_string(), xr_string("2_wolves"), xr_string("Wolf"), xr_string("old wolf"),
+             xr_string("old-wolf"), xr_string("old.wolf"), xr_string("\xE2\xEE\xEB\xEA"), xr_string(49, 'a')})
+        CHECK(!ValidId(other), "%s", other.c_str());
+}
+
 TEST(modules, a_trader)
 {
     XMS::TablePlan p;

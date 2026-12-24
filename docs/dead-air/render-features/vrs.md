@@ -29,7 +29,7 @@ part of the Video tab's RTX category.
 | G-buffer, wallmarks, occlusion, rain, snow layer | render | never (3.1) |
 | water field, ripple, visor drops, cloud map, cloud march | own | never |
 | traced sun shadow (`da_rt_sun_pass`), then **`da_vrs_rate_pass`**: the rate image | render | builds it |
-| sun: `accum_direct`, `accum_direct_cascade`, `accum_direct_f` (`r4_rendertarget_accum_direct.cpp`) | render | `SunLight` |
+| sun: `accum_direct_cascade` (`r4_rendertarget_accum_direct.cpp`) | render | `SunLight` |
 | emissive, local lights as instanced volumes (`da_lv_draw`, `da_light_volumes.cpp`), then the light in the air (`phase_froxel_apply`, `r4_rendertarget_phase_froxels.cpp`) | render | `Lights`, `Volumetric` |
 | `phase_combine` (`r4_rendertarget_phase_combine.cpp`): AO, sky and cloud composite, combine_1 | render | never |
 | puddle reflections, forward (`render_forward`), volumetric combine | render | `PuddleRefl`, `Forward`, `VolumetricCombine` |
@@ -74,7 +74,7 @@ engine shader, both at render size.
 **A. The contrast - end of frame N.** `da_vrs_luma_pass` runs after the sun shafts and before the
 upscale and reads `rt_Generic_0` (the finished render-size frame after AA). While an upscaler runs it
 does nothing there; `da_vrs_luma_upscaled_pass` runs after the upscale instead and reads `rt_Upscaled`
-at the render pixels' centres (the upscaler's input is jittered and aliased). Output: `rt_vrs_contrast`,
+at the render pixels' centres (the upscaler's input is jittered and aliased). Output: `$user$vrs_contrast`,
 one RGBA16F texel per 8x8 render pixels:
 
 - `L = dot(toned rgb, (0.299, 0.587, 0.114))`: the tone curve's result (`da_tone_channels`), roughly perceptual;
@@ -88,7 +88,7 @@ groupshared array (no atomics).
 the `DEFER_SUN` block). A group of 8x8 threads covers two by two tiles of 8 or 16 pixels (16x16 or 32x32
 pixels) or one tile of 32, a thread 2x2 or 4x4 pixels. Inputs: the render-size scene depth
 (`$user$vrs_depth`, the hardware depth of `rt_Render_Depth`, read with `GatherRed` into a groupshared
-tile with a one-pixel apron), `rt_vrs_contrast`, the velocity target when the G-buffer wrote it, and the
+tile with a one-pixel apron), `$user$vrs_contrast`, the velocity target when the G-buffer wrote it, and the
 previous frame's rates (`$user$vrs_prev`). The motion vector and the previous rate are loaded before
 the first barrier, so a group waits on memory twice (depth, contrast). Per pixel:
 
@@ -144,7 +144,7 @@ No per-primitive rates.
 
 | Pass (`VrsPass`) | Scope placed around | Conservative | Aggressive |
 |---|---|---|---|
-| `SunLight` | the lighting draws of `accum_direct`, `accum_direct_cascade` and `accum_direct_f` | image, cap 2x2 | image, cap 4x4 |
+| `SunLight` | the lighting draws of `accum_direct_cascade` | image, cap 2x2 | image, cap 4x4 |
 | `Volumetric` | the draw of `phase_froxel_apply` (the light in the air, read back at every pixel's depth) | image, cap 2x2 | image, cap 4x4 |
 | `Lights` | the instanced lamp volumes of `da_lv_draw` | image, cap 2x2 | image, cap 4x4 |
 | `PuddleRefl` | `phase_da_puddle_refl` | image, cap 2x2 | image, cap 2x2 |
@@ -225,7 +225,7 @@ histogram. `CBackend::set_ShadingRate(base, combiner, image)` caches the last st
 | `Backend/HW.cpp`, `Deferred/da_native_caps.cpp` | `-vk_no_vrs`; caps as tier, tile, additional rates |
 | `Deferred/da_vrs.h/.cpp`, `Deferred/r4_rendertarget_phase_vrs.cpp` | module, passes, targets |
 | `Deferred/Base/r2_R_render.cpp` | `da_vrs_rate_pass` before the sun; reset in `scene_stage_guard` |
-| `Deferred/r4_rendertarget_accum_direct.cpp`, `Deferred/da_light_volumes.cpp`, `Deferred/Base/r3_rendertarget_accum_spot.cpp` | the light scopes |
+| `Deferred/r4_rendertarget_accum_direct.cpp`, `Deferred/da_light_volumes.cpp`, `Deferred/r4_rendertarget_phase_froxels.cpp` | the light scopes |
 | `Deferred/r4_rendertarget_phase_combine.cpp` | the combine scopes, the luma passes, the overlay |
 | `Backend/3DFluid/FluidVolume.cpp` | `da_vrs_pause` |
 | `Backend/GpuTimers.h/.cpp` | `VrsRate`, `VrsLuma` (the `vrs=` field) |
@@ -235,9 +235,9 @@ histogram. `CBackend::set_ShadingRate(base, combiner, image)` caches the last st
 
 | Resource | Format | Size (1440p, tile 16) | Notes |
 |---|---|---|---|
-| `vrs_image[2]` | R8_UINT, SRV + UAV + rate attachment | 160x90 (`ceil(W/T) x ceil(H/T)`) | ping-pong: written in frame N, read in N+1 as `$user$vrs_prev` |
-| `rt_vrs_contrast` | RGBA16F, UAV | 320x180 (`ceil/8`) | `$user$vrs_contrast` |
-| `vrs_stats` + 3 staging copies | R32_UINT 8x1, UAV | 32 B | read only with `r__vrs_log`, three frames late |
+| `DaVrsTargets::image[2]` | R8_UINT, SRV + UAV + rate attachment | 160x90 (`ceil(W/T) x ceil(H/T)`) | ping-pong: written in frame N, read in N+1 as `$user$vrs_prev` |
+| `$user$vrs_contrast` | RGBA16F, UAV | 320x180 (`ceil/8`) | `DaVrsTargets::contrast` |
+| `DaVrsTargets::stats` + 3 staging copies | R32_UINT 8x1, UAV | 32 B | read only with `r__vrs_log`, three frames late |
 
 Below 0.5 MB in all. Recreated with the render targets (`vid_restart`, an upscaler or size change),
 which discards the history. Constants: `da_vrs_params` (tile, mode, threshold scale, `k_jump`),

@@ -217,12 +217,6 @@ KnowState* state_of(const CAI_Stalker& npc)
 
 KnowState* active_state(const CAI_Stalker& npc) { return feature(Feature::knowledge) ? state_of(npc) : nullptr; }
 
-int community_of(const CAI_Stalker& npc)
-{
-    const NpcState* state = npc.da_ai();
-    return state ? state->community : -1;
-}
-
 u8 band_of(const CAI_Stalker& npc)
 {
     const NpcState* state = npc.da_ai();

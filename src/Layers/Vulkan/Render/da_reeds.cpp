@@ -87,18 +87,6 @@ Data read_data()
     return d;
 }
 
-// The base texture of a level shader string ("shader/texture,texture2").
-void base_texture(pcstr shader, string_path& out)
-{
-    out[0] = 0;
-    pcstr slash = shader ? strchr(shader, '/') : nullptr;
-    if (!slash)
-        return;
-    xr_strcpy(out, slash + 1);
-    if (pstr comma = strchr(out, ','))
-        *comma = 0;
-}
-
 // The water over the bed at (x, z): the highest liquid triangle of the static collision between y_top and the bed (0:
 // none). The renderer loads before the game builds its water field, so the mesh is asked directly.
 float water_over(float x, float z, float y_top, float y_bed)

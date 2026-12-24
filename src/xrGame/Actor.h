@@ -284,7 +284,6 @@ public:
     void sat_down(Seat& seat) override;
     void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
     void seat_view_changed(Seat& seat) override;
-    void seat_pose_changed(Seat& seat) override;
     virtual bool can_attach(const CInventoryItem* inventory_item) const;
 
 protected:

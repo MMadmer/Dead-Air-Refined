@@ -18,7 +18,9 @@
 #include "client_spawn_manager.h"
 #include "entity_alive.h"
 #include "seats/SeatDrive.h"
+#include "seats/SeatGunner.h"
 #include "seats/SeatOccupant.h"
+#include "seats/Turrets.h"
 #include "vehicles/Chassis.h"
 #include "vehicles/WheelMover.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -305,10 +307,14 @@ void SeatHost::seat_taken(Seat& seat)
 {
     if (Parts::Chassis* const chassis = driven_from(seat))
         chassis->take();
+    if (TurretGun* const turret = seat.turret())
+        turret->take(seat.occupant()->ID());
 }
 
 void SeatHost::seat_left(Seat& seat, CEntityAlive& who)
 {
+    if (TurretGun* const turret = seat.turret())
+        turret->leave();
     Parts::Chassis* const chassis = driven_from(seat);
     if (!chassis)
         return;
@@ -326,6 +332,47 @@ void SeatHost::operate(Seat& seat, const ControlIntent& intent)
         chassis->operate(intent);
         seat.steer(intent.steer);
     }
+    if (TurretGun* const turret = seat.turret())
+        turret->operate(seat.camera().pose.forward(), intent.is_held(ControlIntent::Fire));
+}
+
+bool SeatHost::gun(const Seat& seat, SeatGun& gun) const
+{
+    const TurretGun* const turret = seat.turret();
+    if (!turret)
+        return false;
+    gun = turret->seat_gun(seat.camera().pose.forward());
+    return true;
+}
+
+bool SeatHost::gun_reaches(const Seat& seat, const Fvector& point) const
+{
+    const TurretGun* const turret = seat.turret();
+    return !turret || turret->can_reach(point);
+}
+
+TurretGun* SeatHost::commanded() const
+{
+    const Parts::Turrets* const turrets = m_seats.owner().part<Parts::Turrets>();
+    return turrets ? turrets->first() : nullptr;
+}
+
+void SeatHost::Action(const u16 id, const u32 flags)
+{
+    if (TurretGun* const turret = commanded())
+        turret->obey(id, flags == 1);
+}
+
+void SeatHost::SetParam(const int id, const Fvector2 value)
+{
+    if (TurretGun* const turret = commanded(); turret && id == TurretGun::Direction)
+        turret->look_along(Fvector().setHP(value.x, value.y));
+}
+
+void SeatHost::SetParam(const int id, const Fvector value)
+{
+    if (TurretGun* const turret = commanded(); turret && id == TurretGun::Point)
+        turret->look_at(value);
 }
 
 Fvector SeatHost::velocity_at(const Fvector& point) const
@@ -399,12 +446,57 @@ void Seats::spawned()
         }
         m_seats.push_back(xr_make_unique<Seat>(*this, index, std::move(def)));
     }
+    arm_gunners(sections);
 
     SaveComponents::attach(SaveComponents::Seats, object().ID(), own, *this);
     // Who is on the level already sits down at once and leaves the list.
     const xr_vector<Awaited> awaited = m_awaited;
     for (const Awaited& record : awaited)
         Level().client_spawn_manager().add(record.who, object().ID(), MakeDelegate<&Seats::sit_down>(this));
+}
+
+// Every gunner has a weapon of his own.
+void Seats::arm_gunners(const std::span<const shared_str> sections)
+{
+    Turrets* const turrets = object().part<Turrets>();
+    xr_vector<shared_str> there;
+    if (turrets)
+    {
+        turrets->spawned();
+        for (const auto& turret : turrets->all())
+            there.push_back(turret->section());
+    }
+
+    xr_vector<Seat*> gunners;
+    xr_vector<shared_str> named;
+    bool object_is_free = m_host->is_weapon();
+    for (const auto& seat : m_seats)
+    {
+        const SeatDef& def = seat->def();
+        if (def.role != SeatRole::Gunner)
+            continue;
+        if (object_is_free && !def.turret.size())
+        {
+            object_is_free = false;
+            continue;
+        }
+        gunners.push_back(seat.get());
+        named.push_back(def.turret);
+    }
+
+    const xr_vector<u16> given = share_turrets(named, there);
+    for (size_t i = 0; i < gunners.size(); ++i)
+    {
+        Seat& seat = *gunners[i];
+        if (given[i] != no_turret)
+        {
+            seat.arm(*turrets->all()[given[i]]);
+            continue;
+        }
+        Msg("! [%s] seat_role: [%s] has no weapon for this gunner; he is a passenger", sections[seat.index()].c_str(),
+            object().cNameSect().c_str());
+        seat.def().role = SeatRole::Passenger;
+    }
 }
 
 void Seats::leaving()

@@ -74,14 +74,6 @@ void CPHElement::add_Box(const Fobb& V)
     add_Shape(shape);
 }
 
-void CPHElement::add_Cylinder(const Fcylinder& V)
-{
-    SBoneShape shape;
-    shape.type = SBoneShape::stCylinder;
-    shape.cylinder = V;
-    add_Shape(shape);
-}
-
 void CPHElement::add_Shape(const SBoneShape& shape, const Fmatrix& offset)
 {
     if (const std::optional<Solver::Part> part = shape_part(shape, offset))
@@ -296,12 +288,6 @@ void CPHElement::setMassMC(float M, const Fvector& mass_center)
     SetMass(Solver::Mass::of(parts(), M).about(mass_center));
 }
 void CPHElement::setDensityMC(float M, const Fvector& mass_center) { setMassMC(M * getVolume(), mass_center); }
-
-void CPHElement::set_local_mass_center(const Fvector& mc)
-{
-    m_mass.center = mc;
-    form_changed();
-}
 
 void CPHElement::set_BoxMass(const Fobb& box, float mass) { SetMass(Solver::Mass::of(Solver::Part{box}, mass)); }
 

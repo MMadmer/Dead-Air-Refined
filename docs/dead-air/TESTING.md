@@ -105,7 +105,7 @@ A run passes only when the state it was made for is reached, the process answers
 error, assertion, reader overflow or Lua failure. A fault of the content that the original x86 game has as well is written down apart
 and is no regression.
 
-Every run needs the complete content: `CLevel::net_start1` refuses a load through `ContentService::PlayBlocked()`, which lets through
+Every run needs the complete content: `CLevel::StartServer` refuses a load through `ContentService::PlayBlocked()`, which lets through
 `Complete` and `Verifying` alone. A run that never reaches a level because content is missing failed for that reason, not for the
 engine's.
 

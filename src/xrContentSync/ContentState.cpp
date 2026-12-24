@@ -6,22 +6,14 @@
 #include <string_view>
 
 #include "ContentManifest.h"
+#include "xrNet/Text.h"
 
-#include <charconv>
 #include <fstream>
 
 #include <windows.h>
 
 namespace
 {
-bool parse_u64(std::string_view value, std::uint64_t& out)
-{
-    if (value.empty())
-        return false;
-    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), out);
-    return error == std::errc{} && end == value.data() + value.size();
-}
-
 void strip_eol(std::string& line)
 {
     while (!line.empty() && (line.back() == '\r' || line.back() == '\n'))
@@ -134,8 +126,8 @@ Cache LoadCache(const std::filesystem::path& path)
             continue;
 
         Entry entry;
-        if (!ContentManifest::IsSha256Hex(fields[0]) || !parse_u64(fields[1], entry.size) ||
-            !parse_u64(fields[2], entry.mtime) || fields[3].empty())
+        if (!ContentManifest::IsSha256Hex(fields[0]) || !Net::ReadNumber(fields[1], entry.size) ||
+            !Net::ReadNumber(fields[2], entry.mtime) || fields[3].empty())
             continue;
         entry.hash.assign(fields[0]);
         cache.emplace(std::string(fields[3]), entry);

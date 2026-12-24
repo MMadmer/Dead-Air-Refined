@@ -226,7 +226,7 @@ thread's saving is the Lua line.
 
 ## What a mod may notice
 
-- `lua_gcstep` takes and reports its value as before, but no longer forces a step.
+- `lua_gcstep` takes and reports its value as before, but no longer forces a step and is not saved.
 - In protected mode, `ini_file:set_readonly(false)` on a file the script may not write keeps the edits in memory and
   does not save them when the object is collected (the refusal is logged, as `save_as` and `save_at_end` are).
 - `system_ini()`, `game_ini()` and `grizzly_ini()` made writable keep the engine's config as it is instead of reading
