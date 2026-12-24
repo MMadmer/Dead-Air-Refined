@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The wind service (docs/dead-air/MODDING.md, "Wind service and cloud deck"): the one wind of the grass, the trees, the clouds, the rain, the
-// particles, the bullets, the bodies and the sound. The weather says how strong it is and where it comes from; the
-// service makes it live inside that - lulls, waves, gusts, a wandering heading -, carries the field of gusts that travels
-// over the ground and keeps the local sources: whoever walks through the grass, a blast, a shot's wake, an anomaly's surge.
+// The wind service (docs/dead-air/MODDING.md, "Wind service and cloud deck"): the one wind of the grass, the trees, the
+// clouds, the rain, the particles, the bullets, the bodies and the sound. The weather says how strong it is and where it
+// comes from; the service makes it live inside that - lulls, waves, gusts, a wandering heading -, carries the field of
+// gusts that travels over the ground and keeps the local sources: whoever walks through the grass, a blast, a shot's wake,
+// an anomaly's surge.
 // Everything that depends on time runs in steps of 1/60 s from a seed, so a pinned seed gives the same wind everywhere.
 #pragma once
 
