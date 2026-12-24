@@ -17,7 +17,7 @@ time (mirrored, tessellation included), and the few variables pinned down in DYN
 A name with no file is linked with stub_default in its place, as CreateShader
 does. Each stage is compiled the way da_dxc_compile_engine compiles it: DXC (Externals/dxc) with its own
 preprocessor and the engine's includer, the shader library's SPIR-V arguments (gvk_shader_compile.cpp), the
-GRIZZLY_* macros, in every permutation of the preset ladder (plus the console-only MSAA alpha-test modes),
+GRIZZLY_* macros, in every permutation of the preset ladder,
 bare and with the defines the game adds ("+game"), a model vertex shader in every skinning mode. The stage
 interfaces are read straight out of the SPIR-V.
 
@@ -26,7 +26,7 @@ interfaces are read straight out of the SPIR-V.
     python tools\\qa\\Check-ShaderLinkage.py --list            # just the pipelines and where they come from
     python tools\\qa\\Check-ShaderLinkage.py --dump da_taa.ps  # one shader's interface, per permutation
     python tools\\qa\\Check-ShaderLinkage.py --verbose         # also the combinations with a missing file
-    python tools\\qa\\Check-ShaderLinkage.py --plain           # the -dxc_plain session (no wave ops, no min16)
+    python tools\\qa\\Check-ShaderLinkage.py --plain           # the -dxc_plain session (no wave ops)
 
 A stage name may carry engine options, "name(OPT_A,OPT_B,)": they become defines, as when the blender adds
 them with addShaderOption. tools/qa/Check-DxcShaders.py compiles
@@ -38,7 +38,6 @@ shaders that fail to compile are reported without failing the run.
 import argparse
 import concurrent.futures
 import ctypes
-import fnmatch
 import hashlib
 import itertools
 import os
@@ -57,53 +56,35 @@ DEFAULT_LOOSE = REPO / "packaging" / "dead-air-x64" / "compatibility" / "gamedat
 ARCHIVE_LAYERS = ("configs", "xtra", "ours")
 VULKAN_SOURCES = REPO / "src" / "Layers" / "Vulkan"
 
-# r4_shaders.cpp sets these for every shader whatever the quality tier (SMAP_ARRAY: the sun cascades are one
-# texture array); the permutations are the ones the preset ladder produces.
-ALWAYS = (("SM_5", "1"), ("SMAP_size", "2048"), ("USE_HWSMAP", "1"), ("SMAP_ARRAY", "1"))
+# r4_shaders.cpp sets these for every shader whatever the quality tier; the permutations are the ones the preset
+# ladder produces.
+ALWAYS = (("SMAP_size", "2048"),) + tuple((macro, "1") for macro in (
+    "FP16_FILTER", "FP16_BLEND", "USE_HWSMAP", "USE_HWSMAP_PCF", "USE_BRANCHING", "USE_VTF", "SM_5", "SMAP_ARRAY",
+    "GBUFFER_OPTIMIZATION", "USE_GTAO"))
 PERMS = (
-    ("Extreme", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=4", "SSR_JITTER=1", "GBUFFER_OPTIMIZATION=1", "MSAA_SAMPLES=1")),
-    ("High", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=3", "GBUFFER_OPTIMIZATION=1", "MSAA_SAMPLES=1")),
-    ("Default", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=2", "GBUFFER_OPTIMIZATION=1", "MSAA_SAMPLES=1")),
-    ("Low", ("USE_REFLECTIONS=1", "SSR_QUALITY=1", "GBUFFER_OPTIMIZATION=1", "MSAA_SAMPLES=1")),
-    ("Minimum", ("MSAA_SAMPLES=1",)),
-    ("NoGbufOpt", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=3", "MSAA_SAMPLES=1")),
-    ("MSAA4", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=3", "GBUFFER_OPTIMIZATION=1", "USE_MSAA=1", "MSAA_SAMPLES=4")),
-    # The console-only MSAA alpha-test modes (r3_msaa_alphatest, r3_msaa_opt; r2.cpp picks one of three),
-    # which move SV_Position and SV_Coverage around in the pixel inputs.
-    ("MSAA4-atoc", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=3", "GBUFFER_OPTIMIZATION=1", "USE_MSAA=1", "MSAA_SAMPLES=4",
-                    "MSAA_ALPHATEST_DX10_0_ATOC=1")),
-    ("MSAA4-opt-atoc", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=3", "GBUFFER_OPTIMIZATION=1", "USE_MSAA=1", "MSAA_SAMPLES=4",
-                        "MSAA_OPTIMIZATION=1", "MSAA_ALPHATEST_DX10_1_ATOC=1")),
-    ("MSAA4-opt-native", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=3", "GBUFFER_OPTIMIZATION=1", "USE_MSAA=1", "MSAA_SAMPLES=4",
-                          "MSAA_OPTIMIZATION=1", "MSAA_ALPHATEST_DX10_1=1")),
+    ("Extreme", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=4", "SSR_JITTER=1")),
+    ("High", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=3")),
+    ("Default", ("USE_SOFT_WATER=1", "USE_REFLECTIONS=1", "SSR_QUALITY=2")),
+    ("Low", ("USE_REFLECTIONS=1", "SSR_QUALITY=1")),
+    ("Minimum", ()),
 )
 SKINS = ("SKIN_NONE", "SKIN_0")
 
-# The rest of what r4_shaders.cpp defines in the game: the constants (advanced post-process on, hardware
-# shadow maps with PCF) and what each preset of the ladder switches on (rspec_*.ltx plus the *_by_preset tables
-# in xrRender_console.cpp). Some of these change interfaces - USE_SOFT_PARTICLES adds an input to the particle
-# pixel shaders - so every permutation is also checked with them, labelled "+game".
-GAME_COMMON = ("FP16_FILTER=1", "FP16_BLEND=1", "USE_HWSMAP_PCF=1", "USE_BRANCHING=1", "USE_VTF=1",
-               "USE_LENS_DIRT=1", "USE_DOF=1")
-GAME_HIGH = ("USE_SOFT_PARTICLES=1", "ALLOW_STEEPPARALLAX=1", "SSAO_QUALITY=2", "USE_GTAO=1",
-             "SUN_SHAFTS_QUALITY=2", "SUN_QUALITY=3", "USE_SSHAFTS=1", "USE_LENS_WATER=1")
+# The rest of what r4_shaders.cpp defines in the game: the advanced post-process and what each preset of the ladder
+# switches on (rspec_*.ltx plus the *_by_preset tables in xrRender_console.cpp). Some of these change interfaces -
+# USE_SOFT_PARTICLES adds an input to the particle pixel shaders - so every permutation is also checked with them,
+# labelled "+game".
+GAME_COMMON = ("USE_LENS_DIRT=1", "USE_DOF=1")
 GAME = {
-    "Extreme": ("USE_SOFT_PARTICLES=1", "ALLOW_STEEPPARALLAX=1", "SSAO_QUALITY=3", "USE_GTAO=1",
-                "SUN_SHAFTS_QUALITY=3", "SUN_QUALITY=4", "USE_SSHAFTS=1", "USE_LENS_WATER=1"),
-    "High": GAME_HIGH,
-    "Default": ("USE_SOFT_PARTICLES=1", "ALLOW_STEEPPARALLAX=1", "SSAO_QUALITY=1", "SUN_SHAFTS_QUALITY=1",
-                "SUN_QUALITY=2", "USE_SSHAFTS=1", "USE_LENS_WATER=1"),
+    "Extreme": ("USE_SOFT_PARTICLES=1", "ALLOW_STEEPPARALLAX=1", "SUN_SHAFTS_QUALITY=3", "SUN_QUALITY=4", "USE_SSHAFTS=1",
+                "USE_LENS_WATER=1"),
+    "High": ("USE_SOFT_PARTICLES=1", "ALLOW_STEEPPARALLAX=1", "SUN_SHAFTS_QUALITY=2", "SUN_QUALITY=3", "USE_SSHAFTS=1",
+             "USE_LENS_WATER=1"),
+    "Default": ("USE_SOFT_PARTICLES=1", "ALLOW_STEEPPARALLAX=1", "SUN_SHAFTS_QUALITY=1", "SUN_QUALITY=2", "USE_SSHAFTS=1",
+                "USE_LENS_WATER=1"),
     "Low": ("SUN_QUALITY=1",),
     "Minimum": (),
-    "NoGbufOpt": GAME_HIGH,
-    # No GTAO under MSAA (r4_shaders.cpp).
-    "MSAA4": tuple(d for d in GAME_HIGH if d != "USE_GTAO=1"),
 }
-for _perm in ("MSAA4-atoc", "MSAA4-opt-atoc", "MSAA4-opt-native"):
-    GAME[_perm] = GAME["MSAA4"]
-
-# Compile failures that are not linkage problems (permutation names match as shell patterns).
-KNOWN_UNBUILDABLE = {("gather.ps", "*"), ("gtao_render.ps", "MSAA4*")}
 
 # Pipeline order.
 STAGES = ("vs", "hs", "ds", "gs", "ps")
@@ -196,13 +177,11 @@ OPTIMIZE = ("-O3",)
 ENGINE_MODEL_CAP = 0x66
 
 
-def engine_macros(model, wave_lanes, min16):
-    """The macros da_dxc_compile_engine appends to the engine's own (wave and min16 are off with -dxc_plain)."""
+def engine_macros(model, wave_lanes):
+    """The macros da_dxc_compile_engine appends to the engine's own (the wave path is off with -dxc_plain)."""
     macros = [("GRIZZLY_DXC", "1"), ("GRIZZLY_VULKAN", "1"), ("GRIZZLY_SM", f"{model:X}")]
     if wave_lanes:
         macros.append(("GRIZZLY_WAVE_LANES", str(wave_lanes)))
-    if min16:
-        macros.append(("GRIZZLY_MIN16", "1"))
     return tuple(macros)
 
 
@@ -731,8 +710,8 @@ DYNAMIC_PASSES = {
     ("blender_model_ebb_deferred.cpp", ("vsname", "psname")): [("model_env_lq", "model_env_lq")],
     ("blender_deffer_model.cpp", ("vsname", "psname")): [("model_def_lq", "model_def_lq")],
     # r2_rendertarget.cpp: the sun's pixel shader of each element.
-    ("r2_rendertarget.cpp", ('"accum_sun"', "k_pixel[C.iElement]")):
-        [("accum_sun", "accum_sun_all_light"), ("accum_sun", "accum_sun_all_seam")],
+    ("r2_rendertarget.cpp", ('"accum_sun"', "pixel")):
+        [("accum_sun", "accum_sun_all_light"), ("accum_sun", "accum_sun_all_seam"), ("accum_sun", "accum_sun_all_far")],
 }
 # uber_deffer's vertex spec when the caller passes a variable (tvs = oNotAnTree ? "tree_s" : "tree").
 DYNAMIC_VSPEC = {("blender_tree_deferred.cpp", "tvs"): ["tree", "tree_s"]}
@@ -1014,11 +993,11 @@ IDENT = re.compile(rb"[A-Za-z_]\w*")
 
 
 class Builder:
-    def __init__(self, dxc, tree, model, wave_lanes, min16, on_spirv=None):
+    def __init__(self, dxc, tree, model, wave_lanes, on_spirv=None):
         """on_spirv(digest, bytes) sees every module compiled."""
         self.dxc, self.tree, self.model, self.on_spirv = dxc, tree, model, on_spirv
-        self.macros = engine_macros(model, wave_lanes, min16)
-        self.wave_lanes, self.min16 = wave_lanes, min16
+        self.macros = engine_macros(model, wave_lanes)
+        self.wave_lanes = wave_lanes
         self._tokens = Once()
         self._built = Once()
 
@@ -1113,8 +1092,7 @@ class Builder:
         macros += [("GRIZZLY_DXC", "1"), ("GRIZZLY_VULKAN", "1"), ("GRIZZLY_SM", f"{model:X}")]
         if self.wave_lanes:
             macros.append(("GRIZZLY_WAVE_LANES", str(self.wave_lanes)))
-        # Native passes keep min16 with -dxc_plain.
-        macros += [("GRIZZLY_MIN16", "1"), ("SMAP_ARRAY", "1")]
+        macros.append(("SMAP_ARRAY", "1"))
         key = ("native", path, entry, target, tuple(macros))
         return self._built.get(key, lambda: self._finish(
             self.dxc.compile(text, path, entry, target, 2021, tuple(macros), NATIVE_ARGS, native=True)))
@@ -1178,9 +1156,6 @@ def check_pipeline(builder, pipeline, label, perm, defines):
     for s in order:
         b = built[s]
         if b.error:
-            fname = pipeline.stages[s].split("(")[0].split("\\")[-1].lower() + "." + s
-            if any(fname == k and fnmatch.fnmatchcase(perm, p) for k, p in KNOWN_UNBUILDABLE):
-                continue
             problems.append(f"{pipeline.stages[s]}.{s}: {b.error}")
     if missing or any(built[s].iface is None for s in order):
         return [], problems, missing, stubbed
@@ -1254,7 +1229,7 @@ def main():
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--sm", default="6_6", help="the device's shader model (the engine caps it at 6.6)")
     ap.add_argument("--wave-lanes", type=int, default=32, help="GRIZZLY_WAVE_LANES (0 = a device without wave ops)")
-    ap.add_argument("--plain", action="store_true", help="the -dxc_plain session: no wave and no min16 paths")
+    ap.add_argument("--plain", action="store_true", help="the -dxc_plain session: no wave path")
     ap.add_argument("--dxc-dir", type=pathlib.Path, default=DEFAULT_DXC_DIR)
     args = ap.parse_args()
     tree = Tree(args.unpack, args.loose)
@@ -1276,7 +1251,7 @@ def main():
         return 0
     dxc = Dxc(tree, args.dxc_dir)
     model = session_model(args.sm)
-    builder = Builder(dxc, tree, model, 0 if args.plain else args.wave_lanes, not args.plain)
+    builder = Builder(dxc, tree, model, 0 if args.plain else args.wave_lanes)
     perms = [p for p in PERMS if not args.perm or p[0].lower() == args.perm.lower()]
     if args.dump:
         name, _, stage = args.dump.rpartition(".")
@@ -1298,7 +1273,7 @@ def main():
         for label, perm, defines in variants(p, tree, perms):
             jobs.append((p, label, perm, defines))
     print(f"{len(selected)} pipeline(s), {len(jobs)} stage combination(s) to link; DXC {args.dxc_dir}, "
-          f"SM {model >> 4}.{model & 0xF}" + (", plain" if args.plain else f", {args.wave_lanes} wave lanes, min16"),
+          f"SM {model >> 4}.{model & 0xF}" + (", plain" if args.plain else f", {args.wave_lanes} wave lanes"),
           flush=True)
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:

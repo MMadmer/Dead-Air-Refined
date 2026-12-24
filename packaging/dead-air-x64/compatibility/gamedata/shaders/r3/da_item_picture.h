@@ -10,8 +10,7 @@
 // Samples along a side of the picture's pixel.
 #define DA_ITEM_SAMPLES 3
 
-Texture2D s_item_position;	// the packed layout: the normal, the depth, the material word (gbuffer_pack.h)
-Texture2D s_item_normal;	// the plain layout's normal
+Texture2D s_item_position;	// the normal, the depth, the material word (gbuffer_pack.h)
 Texture2D s_item_colour;
 Texture2D s_item_depth;
 

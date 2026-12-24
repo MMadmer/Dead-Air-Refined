@@ -338,8 +338,6 @@ void da_rt_device_create()
     {
         Msg("* [rt] ready: Vulkan ray queries, passes at cs_6_5 through DXC (SPIR-V), probe ok (%.1f ms)",
             timer.GetElapsed_sec() * 1000.f);
-        if (RImplementation.o.msaa)
-            Msg("* [rt] inactive with MSAA: the passes read single-sampled depth");
     }
     else
     {

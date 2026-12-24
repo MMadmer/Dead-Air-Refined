@@ -26,12 +26,10 @@ SPIR-V is compared with the index of an earlier run. A module without debug info
 or line, so equal code gives equal bytes; a job that fails in both runs is equal when the error is (its line
 and column aside).
 
-Exit code 1 when a shader does not compile (Check-ShaderLinkage.KNOWN_UNBUILDABLE aside) or when --against
-finds a difference.
+Exit code 1 when a shader does not compile or when --against finds a difference.
 """
 import argparse
 import concurrent.futures
-import fnmatch
 import importlib.util
 import os
 import pathlib
@@ -49,11 +47,8 @@ EXTS = ("vs", "ps", "gs", "hs", "ds", "cs")
 
 # Switches of the console that no preset sets (xrRender_console.cpp, r4_shaders.cpp), one set at a time.
 CONSOLE_EXTRAS = (
-    ("HDAO=1",), ("USE_HBAO=1", "SSAO_OPT_DATA=1"), ("USE_HBAO=1", "SSAO_OPT_DATA=2", "VECTORIZED_CODE=1"),
-    ("USE_MINMAX_SM=1",), ("USE_SUNFILTER=1",), ("USE_TSHADOWS=1",), ("USE_MBLUR=1",),
-    ("FORCE_GLOSS=0.500000",), ("SUN_QUALITY=1",), ("SUN_QUALITY=2",),
-    ("SUN_QUALITY=3",), ("SUN_QUALITY=3", "USE_MINMAX_SM=1"), ("SUN_SHAFTS_QUALITY=1",), ("SSAO_QUALITY=1",), ("SSAO_QUALITY=2",),
-    ("USE_SSAO_BLUR=1",), ("USE_TECHICOLOR=1", "USE_VIGNETTE=1", "USE_FILMGRAIN=1"), ("SM_4_1=1",), ("DOUBLE_PRECISION=1",),
+    ("USE_R2_STATIC_SUN=1",), ("FORCE_GLOSS=0.500000",), ("SUN_SHAFTS_QUALITY=1",),
+    ("USE_TECHICOLOR=1", "USE_VIGNETTE=1", "USE_FILMGRAIN=1"),
 )
 
 # The skinning (Render/Skinning.cpp), the ray tracing lane's passes (da_rt_passes.cpp, da_rt_device.cpp's probe) and their
@@ -140,13 +135,6 @@ def same(a, b):
     return a.startswith("error:") and b.startswith("error:") and strip(a) == strip(b)
 
 
-def known(key):
-    kind, _, rest = key.partition(" ")
-    path, _, label = rest.partition(" [")
-    leaf = path.rsplit("/", 1)[-1]
-    return kind != "native" and any(leaf == f and fnmatch.fnmatchcase(label, p + "*") for f, p in L.KNOWN_UNBUILDABLE)
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--unpack", type=pathlib.Path, default=L.find("unpacked"))
@@ -156,7 +144,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     ap.add_argument("--sm", default="6_6", help="the device's shader model (the engine caps it at 6.6)")
     ap.add_argument("--wave-lanes", type=int, default=32, help="GRIZZLY_WAVE_LANES (0 = a device without wave ops)")
-    ap.add_argument("--plain", action="store_true", help="the -dxc_plain session: no wave and no min16 paths")
+    ap.add_argument("--plain", action="store_true", help="the -dxc_plain session: no wave path")
     ap.add_argument("--dxc-dir", type=pathlib.Path, default=L.DEFAULT_DXC_DIR)
     ap.add_argument("--console-extras", action="store_true", help="also every console-only switch, one at a time")
     ap.add_argument("--no-native", action="store_true", help="leave out the ray tracing lane's passes")
@@ -181,10 +169,10 @@ def main():
 
     dxc = L.Dxc(tree, args.dxc_dir)
     model = L.session_model(args.sm)
-    builder = L.Builder(dxc, tree, model, 0 if args.plain else args.wave_lanes, not args.plain, on_spirv)
+    builder = L.Builder(dxc, tree, model, 0 if args.plain else args.wave_lanes, on_spirv)
     jobs = collect_jobs(tree, args, perms)
     print(f"{len(jobs)} job(s); DXC {args.dxc_dir}, SM {model >> 4}.{model & 0xF}" +
-          (", plain" if args.plain else f", {args.wave_lanes} wave lanes, min16"), flush=True)
+          (", plain" if args.plain else f", {args.wave_lanes} wave lanes"), flush=True)
     started = time.time()
     results = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
@@ -194,7 +182,7 @@ def main():
             if done % 5000 == 0:
                 print(f"  {done}/{len(jobs)} in {time.time() - started:.0f} s", flush=True)
     keys = sorted(results)
-    failed = [k for k in keys if results[k].startswith("error:") and not known(k)]
+    failed = [k for k in keys if results[k].startswith("error:")]
     print(f"{len(keys)} job(s), {builder.unique()} unique compile(s), {len(failed)} failed, "
           f"{time.time() - started:.0f} s")
     if failed:

@@ -471,6 +471,27 @@ void CBackend::set_Textures(STextureList* textures_list)
     texture_slice_epoch = CTexture::get_slice_epoch();
 }
 
+void CBackend::forget_texture(const CTexture* texture)
+{
+    using Bind = void (CShaderResourceStateCache::*)(u32, gvk::ShaderResourceView*);
+    const auto forget = [&](CTexture** bound, int last, Bind bind) {
+        for (int slot = 0; slot <= last; ++slot)
+        {
+            if (bound[slot] != texture)
+                continue;
+            bound[slot] = nullptr;
+            (SRVSManager.*bind)(slot, nullptr);
+        }
+    };
+    forget(textures_ps, last_texture_ps, &CShaderResourceStateCache::SetPSResource);
+    forget(textures_vs, last_texture_vs, &CShaderResourceStateCache::SetVSResource);
+    forget(textures_gs, last_texture_gs, &CShaderResourceStateCache::SetGSResource);
+    forget(textures_hs, last_texture_hs, &CShaderResourceStateCache::SetHSResource);
+    forget(textures_ds, last_texture_ds, &CShaderResourceStateCache::SetDSResource);
+    forget(textures_cs, last_texture_cs, &CShaderResourceStateCache::SetCSResource);
+    T = nullptr;
+}
+
 void CBackend::clear_CS_resources()
 {
     if (last_texture_cs < 0)

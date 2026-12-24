@@ -15,4 +15,7 @@ Unpacks the records of an update pack (`docs/dead-air/AUTO_UPDATE.md`, "The upda
 taken: the compressor, the dictionary builder, the formats before 1.0 (`ZSTD_LEGACY_SUPPORT=0`) and the assembly of
 the Huffman decoder, which the Microsoft compiler does not build (`ZSTD_DISABLE_ASM=1`).
 
+`common/xxhash.h`, which the decoder brings with it, is also the hash of the store of cooked data
+(`src/xrAssets/Cooked.cpp`).
+
 `tools/package/build_updater.ps1` compiles the same files into the updater with its static runtime.

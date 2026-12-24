@@ -162,55 +162,15 @@ float FillDepth(float2 uv0, float2 duv_x, float2 duv_z, float inv_dz)
     return max(escape, 0.0);
 }
 
-#ifndef ISAMPLE
-#define ISAMPLE 0
-#endif
-
 // A G-buffer fetch at another screen position, in whichever layout this pass was compiled for.
-#ifdef GBUFFER_OPTIMIZATION
-#ifdef MSAA_OPTIMIZATION
-#define RAIN_LOAD_AT(o) gbuffer_load_data_offset(tc, (o), pos2d.xy, iSample)
-#else
 #define RAIN_LOAD_AT(o) gbuffer_load_data_offset(tc, (o), pos2d.xy)
-#endif
-#else
-#ifdef MSAA_OPTIMIZATION
-#define RAIN_LOAD_AT(o) gbuffer_load_data((o), iSample)
-#else
-#define RAIN_LOAD_AT(o) gbuffer_load_data((o), ISAMPLE)
-#endif
-#endif
 
 // The view depth of a neighbour, the pixel's own where the neighbour is the first-person hands'.
 float rain_world_z(gbuffer_data g, float own) { return da_first_person(int2(g.pixel), g.P.z) ? own : g.P.z; }
 
-#ifdef GBUFFER_OPTIMIZATION
-#ifdef MSAA_OPTIMIZATION
-float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR, float4 pos2d : SV_Position, uint iSample : SV_SAMPLEINDEX) : SV_Target
-#else
 float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR, float4 pos2d : SV_Position) : SV_Target
-#endif
-#else
-#ifdef MSAA_OPTIMIZATION
-float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, uint iSample : SV_SAMPLEINDEX) : SV_Target
-#else
-float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1) : SV_Target
-#endif
-#endif
 {
-#ifdef GBUFFER_OPTIMIZATION
-#ifdef MSAA_OPTIMIZATION
-    gbuffer_data gbd = gbuffer_load_data(tc, pos2d.xy, iSample);
-#else
     gbuffer_data gbd = gbuffer_load_data(tc, pos2d.xy, ISAMPLE);
-#endif
-#else
-#ifdef MSAA_OPTIMIZATION
-    gbuffer_data gbd = gbuffer_load_data(tc, iSample);
-#else
-    gbuffer_data gbd = gbuffer_load_data(tc, ISAMPLE);
-#endif
-#endif
 
     const float4 position = float4(gbd.P, 1.0);
     // The face the pixel lies on, for the walls' axis below: taken here, before the flow control.

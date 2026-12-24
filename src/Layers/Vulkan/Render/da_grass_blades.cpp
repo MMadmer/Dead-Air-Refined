@@ -28,7 +28,6 @@
 #include "xrEngine/Environment.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "blenders/uber_deffer.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 
 #include <algorithm>
@@ -1057,7 +1056,7 @@ constexpr pcstr kShaderFiles[] = {"da_grass_gen.cs", "da_grass_select.cs", "da_g
 bool shaders_present()
 {
     for (pcstr file : kShaderFiles)
-        if (!da_async_shader_exists(file))
+        if (!shader_file_exists(file))
             return false;
     return true;
 }

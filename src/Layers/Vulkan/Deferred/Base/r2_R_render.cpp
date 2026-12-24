@@ -22,7 +22,6 @@
 #include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
-#include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_air_lamps.h"
@@ -324,14 +323,9 @@ void CRender::Render()
 
     r_main.sync();
 
-    // Fixed order: the async path of the frame, the RT scene build (it may wait for
-    // the GPU, so no job may be open yet), then fork A. async_early: the ripple steps and the cloud
-    // march went into jobs and the frame skips its own below.
-    da_async_frame_begin();
     da_rt_frame_scene(RCache);
     // What the main view listed, in one go before its first pass opens.
     skinning_flush();
-    const bool async_early = da_async_fork_early(RCache);
 
     {
         CGpuTimerScope gpu_scene_prep(CGpuTimers::ScenePrep);
@@ -544,14 +538,6 @@ void CRender::Render()
         BasicStats.Wallmarks.End();
     }
 
-    // full screen pass to mark msaa-edge pixels in highest stencil bit
-    if (o.msaa)
-    {
-        PIX_EVENT(MARK_MSAA_EDGES);
-        CGpuTimerScope gpu_msaa(CGpuTimers::MsaaEdges);
-        Target->mark_msaa_edges();
-    }
-
     {
         CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
         Lamps.test(RCache);
@@ -565,16 +551,13 @@ void CRender::Render()
         CGpuTimerScope gpu_snow(CGpuTimers::SnowLayer);
         da_snow_apply_layer(RCache);
     }
-    // Fork B: the G-buffer is final, GTAO may run as a job.
-    da_async_fork_gtao(RCache);
 
     // The water field and the ripple sim come first: the sun accumulation reads the field for
     // its caustics and the forward water surface reads both, so both have to hold this frame's
     // state before either of those runs. The field call is a handful of compares once the
     // level's bake has landed.
-    if (!async_early)
+    da_water_field_update();
     {
-        da_water_field_update();
         CGpuTimerScope gpu_ripple(CGpuTimers::Ripple);
         Target->phase_water_ripple();
     }
@@ -587,12 +570,11 @@ void CRender::Render()
 
     // The cloud deck field for this frame: the sun passes below shade the ground with it, the
     // shafts march through it, and the deck itself is drawn from it in combine.
-    if (!async_early)
     {
-        {
-            CGpuTimerScope gpu_cloud_map(CGpuTimers::CloudMap);
-            Target->phase_cloud_map();
-        }
+        CGpuTimerScope gpu_cloud_map(CGpuTimers::CloudMap);
+        Target->phase_cloud_map();
+    }
+    {
         CGpuTimerScope gpu_march(CGpuTimers::CloudsMarch);
         Target->phase_clouds_march();
     }
@@ -634,16 +616,8 @@ void CRender::Render()
         dsgraph.cmd_list.set_xform_project(da_jitter_project(Device.mProject));
         dsgraph.cmd_list.set_xform_view(Device.mView);
         // Stencil - write 0x1 at pixel pos -
-        if (!o.msaa)
-        {
-            dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0xff,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        }
-        else
-        {
-            dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0x7f,
-                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-        }
+        dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0xff,
+            gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         dsgraph.cmd_list.set_CullMode(CULL_CCW);
         dsgraph.cmd_list.set_ColorWriteEnable();
         dsgraph.render_emissive();

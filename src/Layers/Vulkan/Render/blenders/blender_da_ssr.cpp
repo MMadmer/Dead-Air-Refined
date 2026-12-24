@@ -5,6 +5,7 @@
 #pragma hdrstop
 
 #include "blender_da_ssr.h"
+#include "Layers/Vulkan/Render/da_hzb.h"
 
 namespace xray::render
 {
@@ -16,10 +17,12 @@ void CBlender_da_ssr::Compile(CBlender_Compile& C)
         return;
     C.r_Pass("da_fullscreen", C.iElement ? "da_ssr_temporal" : "da_ssr_trace", FALSE, FALSE, FALSE);
     C.r_dx11Texture("s_position", r2_RT_P);
-    C.r_dx11Texture("s_normal", r2_RT_N);
     C.r_dx11Texture("s_diffuse", r2_RT_albedo);
     if (!C.iElement)
+    {
         C.r_dx11Texture("s_ssr_scene", da_ssr_scene_rt);
+        C.r_dx11Texture("s_march_range", da_hzb_range_name);
+    }
     else
     {
         C.r_dx11Texture("s_ssr_raw", da_ssr_raw_rt);
