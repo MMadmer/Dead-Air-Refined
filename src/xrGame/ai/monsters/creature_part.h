@@ -9,6 +9,8 @@
 #include "control_com_defs.h"
 
 class CBaseMonster;
+class CEntity;
+class CEntityAlive;
 class CSE_Abstract;
 struct SHit;
 
@@ -30,8 +32,9 @@ public:
     virtual void on_spawn(const CSE_Abstract& /*server*/) {}
     virtual void on_destroy() {}
 
-    // Whether the creature thinks at all, and what the part does when its mind has.
+    // Whether the creature thinks at all, and what the part does before its mind and after it.
     virtual bool thinks() const { return true; }
+    virtual void begin_think() {}
     virtual void think() {}
     // At every scheduled turn of the creature, led by a script or not.
     virtual void update() {}
@@ -46,8 +49,11 @@ public:
     virtual bool shows_shots() const { return true; }
     virtual void on_death() {}
 
+    // Whether the creature takes the other for no enemy, whatever his team.
+    virtual bool is_friend(const CEntityAlive& /*other*/) const { return false; }
+
     // The creature strikes with such an impulse.
-    virtual void on_blow(float& /*impulse*/) {}
+    virtual void on_blow(const CEntity* /*struck*/, float& /*impulse*/) {}
     // It has struck its enemy as it ran.
     virtual void on_run_hit() {}
     virtual void on_step() {}

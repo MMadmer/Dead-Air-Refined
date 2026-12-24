@@ -256,7 +256,6 @@ void CBaseMonster::debug_fsm()
 
     case eStateControlled_Follow_Wait: xr_sprintf(st, "Controlled :: Follow : Wait"); break;
     case eStateControlled_Follow_WalkToObject: xr_sprintf(st, "Controlled :: Follow : WalkToObject"); break;
-    case eStateControlled_Attack: xr_sprintf(st, "Controlled :: Attack"); break;
     case eStateThreaten: xr_sprintf(st, "Threaten :: "); break;
     case eStateFindEnemy_Run: xr_sprintf(st, "Find Enemy :: Run"); break;
     case eStateFindEnemy_LookAround_MoveToPoint: xr_sprintf(st, "Find Enemy :: Look Around : Move To Point"); break;

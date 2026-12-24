@@ -79,8 +79,6 @@ constexpr StateName names_of_states[] = {
     {eStateHearInterestingSound_MoveToDest, "HearInterestingSound_MoveToDest"},
     {eStateHearInterestingSound_LookAround, "HearInterestingSound_LookAround"},
     {eStateControlled, "Controlled"},
-    {eStateControlled_Follow, "Controlled_Follow"},
-    {eStateControlled_Attack, "Controlled_Attack"},
     {eStateControlled_Follow_Wait, "Controlled_Follow_Wait"},
     {eStateControlled_Follow_WalkToObject, "Controlled_Follow_WalkToObject"},
     {eStateThreaten, "Threaten"},

@@ -166,6 +166,13 @@ TEST(creature_kind, a_burer_is_a_preset_of_parts)
         CHECK(burer.has(name), "%s", name.data());
 }
 
+TEST(creature_kind, a_controller_is_a_preset_of_parts)
+{
+    const Species controller("controller");
+    for (const std::string_view name : {"mind_control", "friends", "psy_grip", "exhausting_blows"})
+        CHECK(controller.has(name), "%s", name.data());
+}
+
 TEST(creature_kind, a_copy_of_a_psy_dog_is_a_dog_that_leaves_no_tracks)
 {
     const Species copy("psy_dog_phantom");

@@ -38,13 +38,4 @@ enum EMovementParameters
     eVelocityParameterJumpPrepare = eVelocityParameterCustom << 1,
     eVelocityParameterJumpGround = eVelocityParameterCustom << 2,
 };
-
-enum EMovementParametersController
-{
-    eControllerVelocityParameterMoveFwd = eVelocityParameterCustom << 1,
-    eControllerVelocityParameterMoveBkwd = eVelocityParameterCustom << 2,
-
-    eControllerVelocityParamsMoveFwd = eControllerVelocityParameterMoveFwd | eVelocityParameterStand,
-    eControllerVelocityParamsMoveBkwd = eControllerVelocityParameterMoveBkwd | eVelocityParameterStand,
-};
 };

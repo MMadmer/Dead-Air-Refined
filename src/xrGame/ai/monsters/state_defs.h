@@ -105,8 +105,6 @@ enum EMonsterState
 
     eStateControlled = eGlobalState << 8,
 
-    eStateControlled_Follow = eStateControlled | 1,
-    eStateControlled_Attack = eStateControlled | 2,
 
     eStateControlled_Follow_Wait = eStateControlled | 3,
     eStateControlled_Follow_WalkToObject = eStateControlled | 4,

@@ -32,6 +32,11 @@ public:
     void reinit() override;
     void update_frame() override;
     void on_run_hit() override { ++m_strikes; }
+    void on_destroy() override
+    {
+        if (m_prey.is_controlling())
+            m_prey.release();
+    }
 
     bool wants() const;
     float distance() const { return m_distance; }

@@ -82,7 +82,7 @@ void CBaseMonster::HitEntity(
     const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type, bool draw_hit_marks)
 {
     for (const auto& part : m_parts)
-        part->on_blow(impulse);
+        part->on_blow(pEntity, impulse);
 
     if (!g_Alive())
         return;

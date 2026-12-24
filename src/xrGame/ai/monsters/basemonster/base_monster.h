@@ -106,7 +106,6 @@ public:
     void UpdateCL() override;
     void shedule_Update(u32 dt) override;
 
-    virtual void InitThink() {}
     void Think() override;
     void reinit() override;
     void reload(LPCSTR section) override;
@@ -615,6 +614,7 @@ private:
 
 public:
     bool need_shotmark() const;
+    bool is_relation_enemy(const CEntityAlive* other) const override;
 };
 
 //-------------------------------------------------------------------

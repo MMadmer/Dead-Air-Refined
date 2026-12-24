@@ -5164,7 +5164,7 @@ left out; the rest works. A motion the model lacks is passed over where it would
 
 | Row | Says |
 |---|---|
-| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump; `controller` and `poltergeist` the class of that species - gives way to `cat`, the plainest, and the log says so |
+| `mind` = `<species>` | the states it has and the skills it chooses between (above). A mind that needs what the mutant lacks - `dog` the part `pack_scenes`, `bloodsucker` the part `vampirism`, `psy_dog` the part `phantoms`, `chimera` a jump; `poltergeist` the class of that species - gives way to `cat`, the plainest, and the log says so |
 | `drive` = `<drive>[, <drive>]` | how its body moves; it begins with the first one: `walk` (when not said) goes on foot; `hover` hangs over the ground it goes by, now higher, now lower, and neither doors nor movers stop it: `Height_Min`, `Height_Max` (metres), `Height_Change_Velocity`, `Height_Change_Min_Time`, `Height_Change_Max_Time` (ms) of the section. A poltergeist has both: it hovers while it is hidden |
 | `sense.sight`, `sense.hearing`, `sense.scent` | the last one tells it an enemy near by; all are `on` |
 | `drags_corpses` | takes a corpse to a quiet place before it eats |
@@ -5184,6 +5184,10 @@ left out; the rest works. A motion the model lacks is passed over where it would
 | `part.alien_view` | the script's `set_alien_control` shows the player the world by its eyes: `vampire_effector`, `Sound_Alien` |
 | `part.phantoms` | while it has an enemy, sends copies of itself at him, and they go when it loses him: `phantom_section` (`psy_dog_phantom`), `Phantoms_Count`, `Time_Phantom_Respawn` (ms), `Min_Phantoms_Count` - with fewer the mind `psy_dog` hides -, `aura_effector` - the picture before the player's eyes near it, while he and the copies know of each other |
 | `part.phantom` | is such a copy: not there until it faces the enemy, appears with a leap, and is gone with his first hit or 30 m from its master; without a master it does not stay at all: `appear_effector`, `particles_appear`, `particles_disappear`. The `class` of its section is the one of `psy_dog_phantom`, which the simulation keeps nothing of |
+| `part.mind_control` | takes over the monsters it meets as enemies, no more than `Max_Controlled_Count` at once: they join its team, follow it and tell it whom they fight. It takes those that are `controllable` |
+| `part.friends` | never fights the people of the communities `Friend_Community_Overrides` and what is of the sections `friend_sections` (`stalker_zombied` where the line is missing) |
+| `part.psy_grip` | seizes the player from afar, draws his sight to its face and strikes: `tube_damage`, `tube_condition_see_duration`, `tube_condition_min_delay` (ms), `tube_condition_min_distance` (m), `Control_Hit`, `sound_control_hit`, `sound_tube_prepare`, `sound_tube_start`, `sound_tube_pull`, `sound_tube_hit_left`, `sound_tube_hit_right`. The model has the motions `psy_attack_0` to `psy_attack_3` |
+| `part.exhausting_blows` | its blow takes `stamina_hit` of the player's stamina, and with less than that left he drops what he holds |
 | `part.shield` | raises a shield that no hit goes through (the mind `burer`): `shield_time`, `shield_cooldown` (ms), `Particle_Shield`, `shield_keep_particle`, `shield_keep_particle_period` |
 | `part.gravi_wave` | sends a wave that throws things about and strikes the enemy (the mind `burer`, or the script's `burer_set_force_gravi_attack`): `Gravi_...`, `Particle_Gravi_Wave`, `Particle_Gravi_Prepare`, `sound_gravi_wave`, `sound_gravi_attack` |
 | `part.telekinesis` | holds things in the air and throws them (the mind `burer`): `Tele_...`, `Particle_Tele_Object`, `sound_tele_hold`, `sound_tele_throw`, `sound_tele_attack` |

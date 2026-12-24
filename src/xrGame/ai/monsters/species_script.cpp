@@ -40,6 +40,7 @@ void CAI_Bloodsucker::script_register(lua_State* luaState)
 
 void CAI_Boar::script_register(lua_State* luaState) { export_species<CAI_Boar>(luaState, "CAI_Boar"); }
 void CBurer::script_register(lua_State* luaState) { export_species<CBurer>(luaState, "CBurer"); }
+void CController::script_register(lua_State* luaState) { export_species<CController>(luaState, "CController"); }
 void CCat::script_register(lua_State* luaState) { export_species<CCat>(luaState, "CCat"); }
 void CChimera::script_register(lua_State* luaState) { export_species<CChimera>(luaState, "CChimera"); }
 void CAI_Dog::script_register(lua_State* luaState) { export_species<CAI_Dog>(luaState, "CAI_Dog"); }

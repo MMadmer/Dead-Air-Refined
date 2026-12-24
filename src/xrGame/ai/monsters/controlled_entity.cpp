@@ -1,31 +1,22 @@
 #include "StdAfx.h"
 
 #include "ai/monsters/controlled_entity.h"
-#include "ai/monsters/controller/controller.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/parts/mind_control.h"
 
-void CControlledEntity::on_reinit()
+const CBaseMonster& CControlledEntity::master() const { return m_control->master(); }
+
+void CControlledEntity::take(MindControl& control)
 {
-    m_data.m_object = nullptr;
-    m_controller = nullptr;
+    m_control = &control;
+    m_own = {m_object.g_Team(), m_object.g_Squad(), m_object.g_Group()};
+    m_object.ChangeTeam(master().g_Team(), master().g_Squad(), master().g_Group());
 }
 
-void CControlledEntity::set_task_follow(const CEntity* e)
+void CControlledEntity::free()
 {
-    m_data.m_object = e;
-    m_data.m_task = eTaskFollow;
-}
-
-void CControlledEntity::set_under_control(CController* controller)
-{
-    m_controller = controller;
-    saved_id = {m_object.g_Team(), m_object.g_Squad(), m_object.g_Group()};
-    m_object.ChangeTeam(m_controller->g_Team(), m_controller->g_Squad(), m_controller->g_Group());
-}
-
-void CControlledEntity::free_from_control()
-{
-    m_object.ChangeTeam(saved_id.team_id, saved_id.squad_id, saved_id.group_id);
-    m_controller = nullptr;
+    m_object.ChangeTeam(m_own.team, m_own.squad, m_own.group);
+    m_control = nullptr;
 }
 
 void CControlledEntity::on_die()
@@ -33,8 +24,8 @@ void CControlledEntity::on_die()
     if (!is_under_control())
         return;
 
-    m_controller->OnFreedFromControl(&m_object);
-    m_controller = nullptr;
+    m_control->lose(m_object);
+    m_control = nullptr;
 }
 
 void CControlledEntity::on_destroy()
@@ -42,6 +33,6 @@ void CControlledEntity::on_destroy()
     if (!is_under_control())
         return;
 
-    m_object.ChangeTeam(saved_id.team_id, saved_id.squad_id, saved_id.group_id);
-    on_die();
+    m_control->lose(m_object);
+    free();
 }

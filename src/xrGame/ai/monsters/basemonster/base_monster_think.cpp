@@ -17,7 +17,8 @@ void CBaseMonster::Think()
         return;
 
     // Инициализировать
-    InitThink();
+    for (const auto& part : m_parts)
+        part->begin_think();
     anim().ScheduledInit();
 
     // Обновить память

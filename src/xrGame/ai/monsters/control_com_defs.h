@@ -47,8 +47,6 @@ enum EEventType : u8
 {
     eventAnimationStart,
     eventAnimationEnd,
-    eventLegsAnimationEnd,
-    eventTorsoAnimationEnd,
     eventAnimationSignal,
     eventSoundStart,
     eventSoundEnd,

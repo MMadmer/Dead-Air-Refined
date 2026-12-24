@@ -328,6 +328,10 @@ constexpr Row controller_rows[] = {
     {"aimed_at_centre", "on"},
     {"stands_ground", "on"},
     {"walks_only", "on"},
+    {"part.mind_control", "on"},
+    {"part.friends", "on"},
+    {"part.psy_grip", "on"},
+    {"part.exhausting_blows", "on"},
     {"mind", "controller"},
 };
 

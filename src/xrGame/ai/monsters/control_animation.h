@@ -35,8 +35,6 @@ struct SControlAnimationData : public ControlCom::IComData
     };
     IC float get_speed() { return _speed; };
     SAnimationPart global;
-    SAnimationPart legs;
-    SAnimationPart torso;
 };
 
 struct SAnimationSignalEventData : public ControlCom::IEventData
@@ -69,8 +67,6 @@ class CControlAnimation : public CControl_ComPure<SControlAnimationData>
 
 public:
     bool m_global_animation_end;
-    bool m_legs_animation_end;
-    bool m_torso_animation_end;
 
 public:
     virtual void reinit();

@@ -19,15 +19,11 @@ void CControlAnimation::reinit()
     m_anim_events.clear();
 
     m_global_animation_end = false;
-    m_legs_animation_end = false;
-    m_torso_animation_end = false;
 }
 
 void CControlAnimation::reset_data()
 {
     m_data.global.init();
-    m_data.legs.init();
-    m_data.torso.init();
     m_data.set_speed(-1.f);
 }
 
@@ -41,24 +37,12 @@ void CControlAnimation::update_frame()
     play();
 
     check_events(m_data.global);
-    check_events(m_data.torso);
-    check_events(m_data.legs);
 }
 
 static void global_animation_end_callback(CBlend* B)
 {
     CControlAnimation* controller = (CControlAnimation*)B->CallbackParam;
     controller->m_global_animation_end = true;
-}
-static void legs_animation_end_callback(CBlend* B)
-{
-    CControlAnimation* controller = (CControlAnimation*)B->CallbackParam;
-    controller->m_legs_animation_end = true;
-}
-static void torso_animation_end_callback(CBlend* B)
-{
-    CControlAnimation* controller = (CControlAnimation*)B->CallbackParam;
-    controller->m_torso_animation_end = true;
 }
 
 void CControlAnimation::play()
@@ -70,12 +54,6 @@ void CControlAnimation::play()
             m_saved_global_speed = m_data.global.blend->speed;
     }
 
-    if (!m_data.legs.actual)
-        play_part(m_data.legs, legs_animation_end_callback);
-    if (!m_data.torso.actual)
-        play_part(m_data.torso, torso_animation_end_callback);
-
-    // speed only for global
     if (m_data.global.blend)
     {
         if (m_data.get_speed() > 0)
@@ -119,7 +97,7 @@ void CControlAnimation::play_part(SAnimationPart& part, PlayCallback callback)
 
     m_man->notify(ControlCom::eventAnimationStart, nullptr);
 
-    if ((part.get_motion() != m_data.torso.get_motion()) && part.blend)
+    if (part.blend)
         m_object->CStepManager::on_animation_start(part.get_motion(), part.blend);
 
     auto it = m_anim_events.find(part.get_motion());
@@ -187,18 +165,6 @@ void CControlAnimation::check_callbacks()
         m_man->notify(ControlCom::eventAnimationEnd, nullptr);
         m_global_animation_end = false;
     }
-
-    if (m_legs_animation_end)
-    {
-        m_man->notify(ControlCom::eventLegsAnimationEnd, nullptr);
-        m_legs_animation_end = false;
-    }
-
-    if (m_torso_animation_end)
-    {
-        m_man->notify(ControlCom::eventTorsoAnimationEnd, nullptr);
-        m_torso_animation_end = false;
-    }
 }
 
 void CControlAnimation::restart(SAnimationPart& part, PlayCallback callback)
@@ -227,10 +193,6 @@ void CControlAnimation::restart()
 
     if (m_data.global.blend)
         restart(m_data.global, global_animation_end_callback);
-    if (m_data.legs.blend)
-        restart(m_data.legs, legs_animation_end_callback);
-    if (m_data.torso.blend)
-        restart(m_data.torso, torso_animation_end_callback);
 }
 
 // get motion time, when just MotionID available

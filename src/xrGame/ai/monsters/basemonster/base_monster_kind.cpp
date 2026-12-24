@@ -110,6 +110,12 @@ bool CBaseMonster::need_shotmark() const
     return std::ranges::all_of(m_parts, [](const auto& part) { return part->shows_shots(); });
 }
 
+bool CBaseMonster::is_relation_enemy(const CEntityAlive* other) const
+{
+    return std::ranges::none_of(m_parts, [other](const auto& part) { return part->is_friend(*other); }) &&
+        inherited::is_relation_enemy(other);
+}
+
 void CBaseMonster::renderable_Parts(SceneParts& parts)
 {
     if (std::ranges::all_of(m_parts, [](const auto& part) { return part->drawn(); }))

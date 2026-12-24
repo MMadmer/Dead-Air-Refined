@@ -1485,8 +1485,6 @@ target_sources(xrGame PRIVATE
     ai/weighted_random.h
     ai/crow/ai_crow.cpp
     ai/crow/ai_crow.h
-    ai/monsters/ai_monster_bones.cpp
-    ai/monsters/ai_monster_bones.h
     ai/monsters/ai_monster_defs.h
     ai/monsters/ai_monster_effector.cpp
     ai/monsters/ai_monster_effector.h
@@ -1661,18 +1659,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/burer/burer_state_attack_tele.h
     ai/monsters/chimera/chimera_attack_state.cpp
     ai/monsters/chimera/chimera_attack_state.h
-    ai/monsters/controller/controller_animation.cpp
-    ai/monsters/controller/controller_animation.h
-    ai/monsters/controller/controller.cpp
-    ai/monsters/controller/controller_brain.cpp
-    ai/monsters/controller/controller_brain.h
-    ai/monsters/controller/controller_direction.cpp
-    ai/monsters/controller/controller_direction.h
-    ai/monsters/controller/controller.h
-    ai/monsters/controller/controller_psy_hit.cpp
-    ai/monsters/controller/controller_psy_hit_effector.h
-    ai/monsters/controller/controller_psy_hit.h
-    ai/monsters/controller/controller_script.cpp
     ai/monsters/controller/controller_state_attack.cpp
     ai/monsters/controller/controller_state_attack.h
     ai/monsters/dog/dog_brain.cpp
@@ -1711,18 +1697,26 @@ target_sources(xrGame PRIVATE
     ai/monsters/parts/critical_blows.h
     ai/monsters/parts/disarm.cpp
     ai/monsters/parts/disarm.h
+    ai/monsters/parts/exhausting_blows.cpp
+    ai/monsters/parts/exhausting_blows.h
     ai/monsters/parts/fake_death.cpp
     ai/monsters/parts/fake_death.h
+    ai/monsters/parts/friends.cpp
+    ai/monsters/parts/friends.h
     ai/monsters/parts/gravi_wave.cpp
     ai/monsters/parts/gravi_wave.h
     ai/monsters/parts/heavy_step.cpp
     ai/monsters/parts/heavy_step.h
+    ai/monsters/parts/mind_control.cpp
+    ai/monsters/parts/mind_control.h
     ai/monsters/parts/pack_scenes.cpp
     ai/monsters/parts/pack_scenes.h
     ai/monsters/parts/phantom.cpp
     ai/monsters/parts/phantom.h
     ai/monsters/parts/phantoms.cpp
     ai/monsters/parts/phantoms.h
+    ai/monsters/parts/psy_grip.cpp
+    ai/monsters/parts/psy_grip.h
     ai/monsters/parts/shield.cpp
     ai/monsters/parts/shield.h
     ai/monsters/parts/stomp.cpp
@@ -1778,10 +1772,6 @@ target_sources(xrGame PRIVATE
     ai/monsters/states/monster_state_attack_run_attack.h
     ai/monsters/states/monster_state_attack_run.h
     ai/monsters/states/monster_state_controlled.cpp
-    ai/monsters/states/monster_state_controlled_attack.cpp
-    ai/monsters/states/monster_state_controlled_attack.h
-    ai/monsters/states/monster_state_controlled_follow.cpp
-    ai/monsters/states/monster_state_controlled_follow.h
     ai/monsters/states/monster_state_controlled.h
     ai/monsters/states/monster_state_eat.cpp
     ai/monsters/states/monster_state_eat_drag.cpp

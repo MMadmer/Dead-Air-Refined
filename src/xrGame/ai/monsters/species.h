@@ -90,6 +90,15 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
 };
 
+class CController final : public CBaseMonster
+{
+public:
+    CController() : CBaseMonster("controller") {}
+
+private:
+    DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
+};
+
 class CPsyDog final : public CAI_PseudoDog
 {
 public:

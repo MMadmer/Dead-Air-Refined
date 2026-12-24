@@ -7,8 +7,7 @@
 #include "ai/monsters/bloodsucker/bloodsucker_brain.h"
 #include "ai/monsters/burer/burer_state_attack.h"
 #include "ai/monsters/chimera/chimera_attack_state.h"
-#include "ai/monsters/controller/controller.h"
-#include "ai/monsters/controller/controller_brain.h"
+#include "ai/monsters/controller/controller_state_attack.h"
 #include "ai/monsters/creature_kind.h"
 #include "ai/monsters/dog/dog_brain.h"
 #include "ai/monsters/parts/pack_scenes.h"
@@ -74,6 +73,20 @@ std::span<const StateNode> burer_states()
     return nodes;
 }
 
+std::span<const StateNode> controller_states()
+{
+    static constexpr StateNode nodes[] = {
+        state_node<CStateMonsterRest>(eStateRest),
+        state_node<CStateMonsterPanic>(eStatePanic),
+        state_node<CStateControllerAttack>(eStateAttack),
+        state_node<CStateMonsterEat>(eStateEat),
+        state_node<CStateMonsterHearInterestingSound>(eStateHearInterestingSound),
+        state_node<CStateMonsterHearDangerousSound>(eStateHearDangerousSound),
+        state_node<CStateMonsterHitted>(eStateHitted),
+    };
+    return nodes;
+}
+
 std::span<const StateNode> chimera_states()
 {
     static constexpr StateNode nodes[] = {
@@ -120,6 +133,7 @@ const BrainKind plain_minds[] = {
     {"burer", burer_states, BrainRows::burer},
     {"cat", common_states, BrainRows::cat},
     {"chimera", chimera_states, BrainRows::chimera, true},
+    {"controller", controller_states, BrainRows::controller},
     {"flesh", controlled_states, BrainRows::flesh},
     {"fracture", common_states, BrainRows::fracture},
     {"pseudodog", common_states, BrainRows::pseudodog},
@@ -163,7 +177,6 @@ CMonsterBrain* psy_dog_brain(CBaseMonster& monster)
 
 constexpr OwnMind own_minds[] = {
     {"bloodsucker", bloodsucker_brain},
-    {"controller", own_brain<CControllerBrain, CController>},
     {"dog", dog_brain},
     {"poltergeist", own_brain<CPoltergeistBrain, CPoltergeist>},
     {"psy_dog", psy_dog_brain},
