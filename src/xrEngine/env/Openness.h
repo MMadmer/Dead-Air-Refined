@@ -104,6 +104,5 @@ public:
 private:
     OpennessMap m_map;
     OpennessFrame m_now;
-    u32 m_serial{};
 };
 } // namespace env

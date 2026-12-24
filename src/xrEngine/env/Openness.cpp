@@ -350,14 +350,13 @@ void Openness::Reset()
 {
     m_now = {};
     m_map = {};
-    m_serial = 0;
 }
 
 void Openness::Follow(const CVoxelTerrain& ground)
 {
-    if (ground.Serial() == m_serial && ground.Exists() == bool(m_now.terrain))
+    // A field is never changed, an edit makes another; the one that is held here keeps its address from any other.
+    if (ground.Field() == m_now.terrain.get())
         return;
-    m_serial = ground.Serial();
     m_now.terrain = {ground.Acquire(), [](const vox_field* field) {
                          if (field)
                              vox_release(field);

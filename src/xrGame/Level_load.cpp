@@ -920,12 +920,8 @@ void measure_water_body(CObjectSpace& space, xr_vector<env::WaterBody>& bodies)
 // nobody asks for what it makes before the player is there.
 void da_bake_world_fields(CObjectSpace& space)
 {
-    // The level before is gone with its water and its snow while this one's are made.
     CEnvironment& environment = g_pGamePersistent->Environment();
-    env::Water& water = environment.water;
-    water.Reset();
     environment.openness.Load(*space.GetStaticModel(), space.GetBoundingVolume());
-    da_snow_field_reset();
     env::WaterMap map;
     measure_water_body(space, map.bodies);
     // Unconditionally, and not only where the sweep above found water. The field's water
@@ -933,7 +929,7 @@ void da_bake_world_fields(CObjectSpace& space)
     // coverage rather than on the map existing - but the puddle fill it bakes alongside them is
     // terrain concavity, and that is worth having on the levels that are nothing but terrain.
     bake_water_field(space, map);
-    water.SetMap(std::move(map));
+    environment.water.SetMap(std::move(map));
     // The season's snow: 1 m fields of ground, top and classes and this level's LUT, after the water it reads.
     da_snow_bake_level();
 }
