@@ -4,7 +4,7 @@ add_executable(GrizzlyDelta)
 
 target_sources(GrizzlyDelta PRIVATE GrizzlyDelta.cpp ImageDiff.cpp ImageDiff.h)
 
-target_link_libraries(GrizzlyDelta PRIVATE xrContentSync bcrypt)
+target_link_libraries(GrizzlyDelta PRIVATE xrContentSync)
 
 set_target_properties(GrizzlyDelta PROPERTIES
     FOLDER "Utilities"

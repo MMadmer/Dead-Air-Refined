@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "xrEngine/Environment.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
+#include "Layers/Vulkan/Render/blenders/uber_deffer.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_marker.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_mask.h"
 #include "Layers/Vulkan/Render/blenders/blender_light_direct.h"
@@ -156,7 +157,6 @@ public:
             C.r_dx11Texture("s_position", r2_RT_P);
             C.r_dx11Texture("s_normal", r2_RT_N);
             C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-            C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
             C.r_dx11Texture("s_material", r2_material);
             C.r_dx11Texture("s_accumulator", r2_RT_accum);
             C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
@@ -226,7 +226,6 @@ public:
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_normal", r2_RT_N);
         C.r_dx11Texture("s_diffuse", r2_RT_albedo);
-        C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
         C.r_dx11Texture("s_material", r2_material);
         C.r_dx11Texture("s_accumulator", r2_RT_accum);
         C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
@@ -496,10 +495,6 @@ CRenderTarget::CRenderTarget()
         // The light volumes' buffer and shader are made again at the next draw.
         da_lv_reset();
         da_light_grid_reset();
-        // The decals' G-buffer pass ships its shader with the content as well.
-        IReader* wmark_ps = open_shader("da_wmark_gbuf.ps");
-        m_wmark_gbuf_ok = wmark_ps != nullptr;
-        FS.r_close(wmark_ps);
         FS.r_close(smap_cache_ps);
         rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
         rt_smap_rain_static.create(r2_RT_smap_rain_static, options.rain_smapsize, options.rain_smapsize, depth_format);
@@ -877,7 +872,7 @@ CRenderTarget::~CRenderTarget()
 
 void CRenderTarget::reset_light_marker(CBackend& cmd_list, bool bResetStencil)
 {
-    dwLightMarkerID = 5;
+    dwLightMarkerID = k_stencil_light;
     if (bResetStencil)
     {
         u32 Offset;

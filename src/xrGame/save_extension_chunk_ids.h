@@ -31,6 +31,8 @@ inline constexpr u32 AiTraits = 0x31544941;
 // handed to a fixed id: 0x584D|ns per-module data, 0x584C|ns spawn ledger, 0x584F|ns the module's
 // objects, 0x5845|ns the game's objects' state that names the module's data (xms_game.h).
 inline constexpr u32 XmsKeptModules = 0x314B4D58;
+// IDS1: the ids that were given back last, which are to be handed out last after a load too.
+inline constexpr u32 GivenBackIds = 0x31534449;
 // The edits of the voxel terrains the player has been to: one chunk a level, 0x56580000|n, the level's name in front of
 // what xrVoxel writes (docs/dead-air/VOXEL_TERRAIN.md, "Saves").
 inline constexpr u32 TerrainEditsFamily = 0x56580000;
@@ -38,7 +40,7 @@ inline constexpr u32 TerrainEditsFamily = 0x56580000;
 inline constexpr u32 ComponentFamily = 0x4F430000;
 
 inline constexpr std::array registered{ActorAdrenaline, HelmetFilters, ArtefactOverrides, WeaponExtended,
-    WeaponFouling, EnvironmentSeason, XmsNqState, AiKnowledge, AiTraits, XmsKeptModules};
+    WeaponFouling, EnvironmentSeason, XmsNqState, AiKnowledge, AiTraits, XmsKeptModules, GivenBackIds};
 
 // No fixed id may fall into a module family.
 consteval bool registered_ids_outside_families()

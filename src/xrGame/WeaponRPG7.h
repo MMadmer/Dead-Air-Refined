@@ -17,7 +17,7 @@ public:
     void ReloadMagazine() override;
     void Load(LPCSTR section) override;
     void switch2_Fire() override;
-    void FireTrace(const Fvector& P, const Fvector& D) override;
+    void FireTrace(const combat::Line& line) override;
     void on_a_hud_attach() override;
 
     void FireStart() override;
@@ -30,8 +30,18 @@ protected:
     bool AllowBore() override;
     void PlayAnimReload() override;
 
-    shared_str m_sRocketSection;
+    float ScopeZoom(const ScopeDef& scope) const override;
 
 private:
+    // What the section says beside a weapon.
+    struct Def
+    {
+        Def(const CInifile& ini, const shared_str& section);
+
+        shared_str rocket;
+        float zoom;
+    };
+    const Def* m_rocket_def{};
+
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);
 };

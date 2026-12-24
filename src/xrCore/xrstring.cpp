@@ -37,6 +37,11 @@ str_value* str_container::dock(const std::string_view text) const
     return impl->dock(str_container_impl::hash(text), text.data(), static_cast<u32>(text.size()), 1);
 }
 
+str_value* str_container::find(const std::string_view text) const
+{
+    return impl->find(str_container_impl::hash(text), text.data(), static_cast<u32>(text.size()));
+}
+
 void str_container::clean() const
 {
     // -str_debug: a sweep right before recycling proves whether pooled strings were written over in place.

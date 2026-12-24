@@ -26,51 +26,32 @@
 #define USABLE_BIT_15               uint(0x80000000)
 #define MUST_BE_SET                 uint(0x40000000)   // This flag *must* be stored in the floating-point representation of the bit flag to store
 
-/*
+// The view space normal, octahedral: the sphere's half that faces the camera (z < 0) fills the inner diamond of the square
+// with its pole in the middle, where a half float is the finest, and the far half folds into the corners. A cleared
+// pixel reads as facing the camera. The length of the normal does not matter; the unpack returns a unit one.
 float2 gbuf_pack_normal( float3 norm )
 {
-   float2 res;
-
-   res = 0.5 * ( norm.xy + float2( 1, 1 ) ) ;
-   res.x *= ( norm.z < 0 ? -1.0 : 1.0 );
-
-   return res;
+	norm.xy /= max( abs( norm.x ) + abs( norm.y ) + abs( norm.z ), 1e-6f );
+	const float2 side = float2( norm.x < 0.0f ? -1.0f : 1.0f, norm.y < 0.0f ? -1.0f : 1.0f );
+	return norm.z > 0.0f ? ( 1.0f - abs( norm.yx ) ) * side : norm.xy;
 }
 
 float3 gbuf_unpack_normal( float2 norm )
 {
-   float3 res;
-
-   res.xy = ( 2.0 * abs( norm ) ) - float2(1,1);
-
-   res.z = ( norm.x < 0 ? -1.0 : 1.0 ) * sqrt( abs( 1 - res.x * res.x - res.y * res.y ) );
-
-   return res;
-}
-*/
-
-// Holger Gruen AMD - I change normal packing and unpacking to make sure N.z is accessible without ALU cost
-// this help the HDAO compute shader to run more efficiently
-float2 gbuf_pack_normal( float3 norm )
-{
-   float2 res;
-
-   res.x  = norm.z;
-   res.y  = 0.5f * ( norm.x + 1.0f ) ;
-   res.y *= ( norm.y < 0.0f ? -1.0f : 1.0f );
-
-   return res;
+	float3 res = float3( norm, abs( norm.x ) + abs( norm.y ) - 1.0f );
+	const float fold = saturate( res.z );
+	res.x += res.x < 0.0f ? fold : -fold;
+	res.y += res.y < 0.0f ? fold : -fold;
+	return normalize( res );
 }
 
-float3 gbuf_unpack_normal( float2 norm )
+// The z of four packed normals at once: their first and second components as two gathers return them.
+float4 gbuf_unpack_normal_z( float4 norm_x, float4 norm_y )
 {
-   float3 res;
-
-   res.z  = norm.x;
-   res.x  = ( 2.0f * abs( norm.y ) ) - 1.0f;
-   res.y = ( norm.y < 0 ? -1.0 : 1.0 ) * sqrt( abs( 1 - res.x * res.x - res.z * res.z ) );
-
-   return res;
+	const float4 z = abs( norm_x ) + abs( norm_y ) - 1.0f;
+	const float4 fold = saturate( z );
+	const float4 x = abs( norm_x ) - fold, y = abs( norm_y ) - fold;
+	return z / sqrt( x * x + y * y + z * z );
 }
 
 // Raised by deffer_impl_flat for the pixels its puddle mask covers - rain puddles live on the

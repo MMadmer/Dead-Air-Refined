@@ -122,6 +122,9 @@ void R_dsgraph_structure::insert_dynamic(const ScenePart& part, IRenderable* roo
     // b) Should be rendered to special distort buffer in another pass
     VERIFY(pVisual->shader._get());
     const Shader* vis_sh = pVisual->shader._get();
+    // Whole from its first frame. What is held in the hands does not wait: a pass that binds its texture loads it.
+    if (vis_sh && !hud && !da_texture_stream_there(*vis_sh, pVisual->vis.sphere.R, distSQ, o.phase == CRender::PHASE_NORMAL))
+        return;
     ShaderElement* sh_d = vis_sh ? vis_sh->E[4]._get() : nullptr; // 4=L_special
     if (sh_d)
     {
@@ -216,6 +219,9 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
     // b) Should be rendered to special distort buffer in another pass
     VERIFY(pVisual->shader._get());
     const Shader* vis_sh = pVisual->shader._get();
+    // A piece of the level that streams in: whole from its first frame.
+    if (vis_sh && !da_texture_stream_there(*vis_sh, pVisual->vis.sphere.R, distSQ, o.phase == CRender::PHASE_NORMAL))
+        return;
     ShaderElement* sh_d = vis_sh ? vis_sh->E[4]._get() : nullptr; // 4=L_special
     if (sh_d)
     {
@@ -362,10 +368,8 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
         else
         {
             pV->CalculateBones(TRUE);
-            if (o.phase == CRender::PHASE_NORMAL)
-            {
-                pV->CalculateWallmarks((part.flags & ScenePart::Hands) != 0);
-            }
+            if (o.phase == CRender::PHASE_NORMAL && !(part.flags & ScenePart::Hands))
+                pV->shown_frame = Device.dwFrame;
             for (auto& i : pV->children)
             {
                                                              // [use shader data from parent model, rather than it childrens]
@@ -601,6 +605,7 @@ void R_dsgraph_structure::build_subspace_dynamic()
             lstRenderablesOrdered.resize(lstRenderables.size());
             const auto calculateDistances = [&](const TaskRange<size_t>& range)
             {
+                const Prof::Zone zone("objects: distances");
                 for (size_t index = range.begin(); index != range.end(); ++index)
                 {
                     ISpatial* spatial = lstRenderables[index];

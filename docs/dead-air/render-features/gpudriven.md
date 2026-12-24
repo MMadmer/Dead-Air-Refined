@@ -274,10 +274,11 @@ list of its trees. The main view and the sun cascades keep the GPU cull.
 time (the trees: the render thread's tree batches against the cull passes; mesh grass: its render-thread
 time against GPU time, mesh.md), so they pay only while the CPU limits the frame. `da_offload.cpp`
 decides for both, once per frame:
-- CPU time: the main thread from the engine's `SimulationStart` marker to `OwnFrameLimit` (the parallel
-  sequence joined, before the engine's limiter), minus its waits on the GPU: the CPU/GPU sync point
-  (`q_sync_point`, waited before `GpuTimers.FrameBegin()`) and `Present` (the swap chain and the
-  layer's frame fence).
+- CPU time: the main thread from the engine's `FrameStart` marker to `OwnFrameLimit` (the parallel
+  sequence joined, before the engine's limiter), minus its waits on the GPU: the low latency mode's
+  sleep, the CPU/GPU sync point (`q_sync_point`, waited at the frame's start or before
+  `GpuTimers.FrameBegin()`) and `Present` (the swap chain and the layer's frame fence). The times come
+  from `da_frame_pace.cpp`.
 - GPU time: the GPU timers' `Frame` slot, capped by that frame's main-thread span.
 - Both smoothed over `r__offload_smooth` s (1). CPU > GPU x (1 + `r__offload_margin` (0.1)): CPU-bound ->
   the GPU paths; GPU > CPU x (1 + margin): GPU-bound -> the CPU paths; else hold. The verdict must hold
@@ -313,7 +314,7 @@ decides for both, once per frame:
 | `Render/FTreeVisual.h/.cpp` | read accessors (colours, windows, wind root); `SetupInstancedGlobals` |
 | `Render/da_veg.cpp`, `Render/da_reeds.cpp` | registry rebuilt when the plants or reeds detach or return models |
 | `Deferred/Base/r2_R_calculate.cpp`, `r2_R_render.cpp`, `r2_R_lights.cpp`, `r2_loader.cpp` | the switch, the wind dispatch, `o.local_light`, the sync point's wait, the level load |
-| `Render/RenderBase.cpp` | the frame markers for the auto choice |
+| `Render/RenderBase.cpp`, `Deferred/da_frame_pace.h/.cpp` | the frame's times for the auto choice |
 | `Render/R_Backend.h`, `R_Backend_Runtime.cpp` | `RenderIndirect`, `set_SecondStream` |
 | `Core/vk_native.cpp`, `Core/vk_context_state.cpp` | indexed indirect draws, argument-buffer barriers |
 | `Deferred/da_rt_scene.cpp` | refreshes the nodes' `rt_static` flags |

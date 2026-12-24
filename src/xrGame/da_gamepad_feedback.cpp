@@ -33,7 +33,7 @@ u32 Mix(u32 a, u32 b, float share)
 // How hard the weapon kicks, 0..1: a pistol about a third, a battle rifle or a shotgun near one.
 float Kick(const CWeapon& weapon)
 {
-    const float angle = rad2deg(weapon.cam_recoil.Dispersion);
+    const float angle = rad2deg(weapon.Stats().recoil.Dispersion);
     return clampr(0.2f + angle * 0.25f, 0.25f, 1.f);
 }
 
@@ -50,7 +50,8 @@ GamepadTriggerEffect FireTrigger(const CWeapon& weapon)
     const bool automatic = magazined && const_cast<CWeaponMagazined*>(magazined)->GetCurrentFireMode() < 0;
     if (automatic && Device.fTimeGlobal < s_shot_until)
     {
-        const float shots = weapon.ShotTime() > EPS ? 1.f / weapon.ShotTime() : 10.f;
+        const float interval = weapon.Stats().interval;
+        const float shots = interval > EPS ? 1.f / interval : 10.f;
         return { Effect::Vibration, 3, 0, weight, u8(clampr(iFloor(shots), 4, 30)) };
     }
     return { Effect::Weapon, 2, 5, weight };
@@ -85,11 +86,11 @@ void Shot(const CWeapon& weapon)
     if (!pInput->IsCurrentInputTypeController())
         return;
     const float kick = Kick(weapon);
-    const float length = _max(0.07f, _min(weapon.ShotTime() * 0.7f, 0.16f)) + kick * 0.05f;
+    const float length = _max(0.07f, _min(weapon.Stats().interval * 0.7f, 0.16f)) + kick * 0.05f;
     pInput->Feedback(CInput::FeedbackController, kick * 0.8f, kick * 0.45f, length);
     pInput->Feedback(CInput::FeedbackTriggers, OnTrigger(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_LEFT) ? kick * 0.6f : 0.f,
         OnTrigger(kWPN_FIRE, XR_CONTROLLER_AXIS_TRIGGER_RIGHT) ? kick * 0.6f : 0.f, length);
-    s_shot_until = Device.fTimeGlobal + _max(weapon.ShotTime() * 1.5f, 0.12f);
+    s_shot_until = Device.fTimeGlobal + _max(weapon.Stats().interval * 1.5f, 0.12f);
 }
 
 void KnifeBlow(float strength)

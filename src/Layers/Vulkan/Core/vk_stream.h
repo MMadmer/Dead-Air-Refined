@@ -122,6 +122,11 @@ public:
     u64 Frame() const { return m_frame.load(std::memory_order_acquire); }
     // The writer handed a frame end over (after its command); keeps it at most one frame ahead.
     void FrameHandedOver();
+    // How much longer the recording thread was at a frame than the writer, up to the frame's last submission: the
+    // newest frame both are done with. The writer's thread only.
+    std::chrono::nanoseconds FrameTail() const { return m_frameTail; }
+    // The recording thread submitted the last work of a frame; what it waits for the display follows.
+    void NoteFrameSubmitted() { m_frameSubmittedAt[m_framesDone.load(std::memory_order_relaxed) % kFrameStamps] = Clock::now(); }
     // The recording thread ended a frame (Device::EndFrame).
     void NoteFrameDone() { m_framesDone.fetch_add(1, std::memory_order_release); }
     // A long run without a present (loading) ends a frame once frame memory has grown: it is recycled at frame
@@ -144,6 +149,8 @@ private:
         std::vector<std::pair<void*, void (*)(void*)>> dead; // destroyed after the chunk's commands
         alignas(64) u8 data[kChunkBytes];
     };
+    using Clock = std::chrono::steady_clock;
+    static constexpr u32 kFrameStamps = 4;        // more than the frames between the two threads
     static constexpr u32 kEagerCommands = 48;
     static constexpr u32 kIdleSubmitWork = 192;   // draws and dispatches worth a submission of an idle thread
     static constexpr u32 kFrameEndChunks = 16;    // chunks without a present before frame memory is checked
@@ -171,6 +178,8 @@ private:
     u64 m_lastPosition = 0;
     std::atomic<u64> m_frame{0};
     u64 m_framesHanded = 0;
+    std::chrono::nanoseconds m_frameTail{};
+    Clock::time_point m_frameHandedAt[kFrameStamps]{};
     u32 m_chunksSinceFrame = 0;
 
     // Shared.
@@ -188,6 +197,7 @@ private:
     std::atomic<u64> m_framesDone{0};
 
     // Recording thread.
+    Clock::time_point m_frameSubmittedAt[kFrameStamps]{}; // read by the writer once the frame is done
     u64 m_runningSeq = 0;
     u32 m_runningIndex = 0;
     bool m_inChunk = false;

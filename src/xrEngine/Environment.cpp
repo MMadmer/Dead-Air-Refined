@@ -10,6 +10,7 @@
 #include "xr_efflensflare.h"
 
 #include "IGame_Level.h"
+#include "xrCore/Prof.h"
 
 CEnvironment::CEnvironment()
 {
@@ -166,6 +167,7 @@ void CEnvironment::OnFrame()
     if (!g_pWorld)
         return;
 
+    const Prof::Zone zone("weather");
     Mix();
     if (weather.TakeCut())
         eff_LensFlare->Invalidate();
