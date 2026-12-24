@@ -22,6 +22,7 @@
 #include "xrServer.h"
 #include "Level.h"
 #include "ai_debug.h"
+#include "alife_registry_container.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "game_cl_base.h"
@@ -52,10 +53,10 @@
 #include "ui/UIActorMenu.h"
 #include "ui/UIDebugMenuWnd.h"
 #include "xrEngine/xr_level_controller.h"
-#include "ui/ContentService.h"
-#include "ui/ModUpdateService.h"
-#include "ui/UpdateService.h"
-#include "ui/ModCatalog.h"
+#include "xrServices/ContentService.h"
+#include "xrServices/ModUpdateService.h"
+#include "xrServices/UpdateService.h"
+#include "xrServices/ModCatalog.h"
 #include "ui/UIModsWnd.h"
 #include "map_manager.h"
 #include "map_location.h"
@@ -94,7 +95,7 @@
 
 string_path g_last_saved_game;
 
-// ui/UpdateService.cpp - the major-release notice switch.
+// xrServices/UpdateService.cpp - the major-release notice switch.
 extern int g_dar_major_update_notice;
 extern int g_mods_any_game_version;
 extern int g_dar_community_links;
@@ -1133,6 +1134,27 @@ public:
     void Info(TInfo& I) override { xr_strcpy(I, "download and install whatever content is missing"); }
 };
 
+class CCC_StoryState : public IConsole_Command
+{
+public:
+    CCC_StoryState(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override
+    {
+        if (!g_pGameLevel || !ai().get_alife())
+        {
+            Msg("! No game is running");
+            return;
+        }
+        ai().alife().registry().report();
+        Level().GameTaskManager().DumpCounts();
+        Msg("- ids: %u of %u are free", ai().alife().server().Ids().FreeCount(), u32(ObjectIds::Invalid));
+    }
+    void Info(TInfo& info) override
+    {
+        xr_strcpy(info, "writes to the log what the simulation remembers, its size in a save and how often the tasks are asked");
+    }
+};
+
 class CCC_ContentState : public IConsole_Command
 {
 public:
@@ -1152,7 +1174,12 @@ public:
         if (0 == xr_stricmp(args, "download"))
             Msg("* dar_update download: %s", UpdateService::StartDownload() ? "started" : "nothing to download");
         else if (0 == xr_stricmp(args, "install"))
-            Msg("* dar_update install: %s", UpdateService::RestartAndApply() ? "restarting" : "nothing ready to install");
+        {
+            const bool restarting = UpdateService::RestartAndApply();
+            Msg("* dar_update install: %s", restarting ? "restarting" : "nothing ready to install");
+            if (restarting)
+                Console->Execute("quit");
+        }
         else
         {
             const UpdateService::Snapshot snapshot = UpdateService::GetSnapshot();
@@ -3865,6 +3892,7 @@ void CCC_RegisterCommands()
     CMD1(CCC_ContentVerify, "dar_content_verify");
     CMD1(CCC_ContentRepair, "dar_content_repair");
     CMD1(CCC_ContentState, "dar_content_state");
+    CMD1(CCC_StoryState, "dar_story_state");
     CMD1(CCC_Update, "dar_update");
 
     CMD1(CCC_FlushLog, "flush"); // flush log

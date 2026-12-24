@@ -34,6 +34,11 @@ struct EnvironmentFrame
     float WindExposure(const Fvector& pos) const { return openness.Wind(pos, wind.dir); }
     // Whether the rain and the snow fall on a point: a crown of leaves is no roof.
     bool UnderSky(const Fvector& pos) const { return openness.Sky(pos) > 0.5f; }
+    // The air as it moves at a point, m/s: the weather's wind as far as it reaches there, and what the local sources, the
+    // walkers and the shots' wakes add to it.
+    Fvector AirAt(const Fvector& pos, float height_above_ground = 1.5f) const;
+    // The local sources' part of it: each moves the air on its own side of a roof.
+    Fvector StirAt(const Fvector& pos) const;
     // How much of a puddle there is at a point, 0..1: the mask of r3\da_puddles.h. ground_ny is the y of the ground's normal.
     float PuddleAt(const Fvector& pos, float ground_ny) const { return UnderSky(pos) ? water.PuddleAt(pos, ground_ny) : 0.f; }
 };

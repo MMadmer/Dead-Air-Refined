@@ -163,6 +163,17 @@ Vector Effect::wind(const Step& step)
     return m_wind * m_behaviour->wind_share;
 }
 
+bool Effect::stirred(const Step& step) const
+{
+    if (!step.world.stirred || !(m_behaviour->wind_share > 0.f) || m_particles.empty())
+        return false;
+    // (By the box of the last step: what was born since is at its source.)
+    Fvector middle;
+    float radius;
+    m_box.getsphere(middle, radius);
+    return step.world.stirred(middle, radius);
+}
+
 void Effect::animate()
 {
     const auto& flipbook = m_behaviour->flipbook;

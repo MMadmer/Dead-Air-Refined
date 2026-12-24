@@ -176,7 +176,8 @@ public:
 
     // Events
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
-    void OnFrame(void) override;
+    void OnFrame() override;
+    void OnViewed() override;
     void OnTerrainChanged(const Fbox& box) override;
     void OnRender() override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;

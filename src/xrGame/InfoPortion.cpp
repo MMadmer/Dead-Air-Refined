@@ -13,16 +13,37 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "ui/UIXmlInit.h"
 
-void INFO_DATA::load(IReader& stream)
+xr_flat_hash_map<shared_str, DIALOG_ID_VECTOR> CInfoPortion::s_DialogNames;
+
+void CInfoPortion::Init()
 {
-    load_data(info_id, stream);
-    load_data(receive_time, stream);
+    InitInternal(false, true);
+
+    // few infos open a dialog, and a talk asks for them whenever its questions change
+    for (int i = 0; i <= GetMaxIndex(); ++i)
+    {
+        const ITEM_DATA* item = GetByIndex(i);
+        const int dialogs_num = item->_xml->GetNodesNum(item->node, "dialog");
+        if (!dialogs_num)
+            continue;
+
+        DIALOG_ID_VECTOR& names = s_DialogNames[item->id];
+        for (int dialog = 0; dialog < dialogs_num; ++dialog)
+            names.push_back(item->_xml->Read(item->node, "dialog", dialog, ""));
+    }
 }
 
-void INFO_DATA::save(IWriter& stream)
+void CInfoPortion::Destroy()
 {
-    save_data(info_id, stream);
-    save_data(receive_time, stream);
+    s_DialogNames = {};
+    DeleteSharedData();
+    DeleteIdToIndexData();
+}
+
+const DIALOG_ID_VECTOR* CInfoPortion::DialogNames(const shared_str& info_id)
+{
+    const auto it = s_DialogNames.find(info_id);
+    return it == s_DialogNames.end() ? nullptr : &it->second;
 }
 
 void CInfoPortion::load_shared(LPCSTR)
@@ -39,15 +60,6 @@ void CInfoPortion::load_shared(LPCSTR)
 
     //loading from XML
     const XML_NODE pNode = item_data->node;
-
-    //список названий диалогов
-    const int dialogs_num = pXML->GetNodesNum(pNode, "dialog");
-    info_data()->m_DialogNames.clear();
-    for (int i = 0; i < dialogs_num; ++i)
-    {
-        shared_str dialog_name = pXML->Read(pNode, "dialog", i, "");
-        info_data()->m_DialogNames.push_back(dialog_name);
-    }
 
     //список названий порций информации, которые деактивируются,
     //после получения этой порции

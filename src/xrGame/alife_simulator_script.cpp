@@ -199,7 +199,7 @@ CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self, LPCSTR section
         return nullptr;
 
     item->Spawn_Write(packet, FALSE);
-    self->server().FreeID(item->ID, 0);
+    self->server().FreeID(item->ID);
     F_entity_Destroy(item);
 
     u16 dummy;
@@ -276,7 +276,7 @@ CSE_Abstract* CALifeSimulator__spawn_ammo(CALifeSimulator* self, LPCSTR section,
     ammo->a_elapsed = (u16)ammo_to_spawn;
 
     item->Spawn_Write(packet, FALSE);
-    self->server().FreeID(item->ID, 0);
+    self->server().FreeID(item->ID);
     F_entity_Destroy(item);
 
     u16 dummy;
@@ -338,7 +338,7 @@ CSE_ALifeCreatureActor* get_actor(const CALifeSimulator* self)
     return (self->graph().actor());
 }
 
-KNOWN_INFO_VECTOR* registry(const CALifeSimulator* self, const ALife::_OBJECT_ID& id)
+const KnownInfos* registry(const CALifeSimulator* self, const ALife::_OBJECT_ID& id)
 {
     THROW(self);
     return (self->registry<CInfoPortionRegistry>().object(id, true));
@@ -346,14 +346,8 @@ KNOWN_INFO_VECTOR* registry(const CALifeSimulator* self, const ALife::_OBJECT_ID
 
 bool has_info(const CALifeSimulator* self, const ALife::_OBJECT_ID& id, LPCSTR info_id)
 {
-    const KNOWN_INFO_VECTOR* known_info = registry(self, id);
-    if (!known_info)
-        return (false);
-
-    if (std::find_if(known_info->begin(), known_info->end(), CFindByIDPred(info_id)) == known_info->end())
-        return (false);
-
-    return (true);
+    const KnownInfos* known_info = registry(self, id);
+    return known_info && known_info->Has(info_id);
 }
 
 bool dont_has_info(const CALifeSimulator* self, const ALife::_OBJECT_ID& id, LPCSTR info_id)
@@ -371,11 +365,13 @@ void teleport_object(CALifeSimulator* alife, ALife::_OBJECT_ID id, GameGraph::_G
 
 void IterateInfo(const CALifeSimulator* alife, const ALife::_OBJECT_ID& id, const luabind::functor<void>& functor)
 {
-    const auto known_info = registry(alife, id);
+    const KnownInfos* known_info = registry(alife, id);
     if (!known_info)
         return;
 
-    for (const auto& it : *known_info)
+    // the function may give and take infos, and forget the object
+    const xr_vector<shared_str> ids(known_info->begin(), known_info->end());
+    for (const shared_str& it : ids)
         functor(id, it);
 }
 
@@ -386,7 +382,7 @@ CSE_Abstract* reprocess_spawn(CALifeSimulator* self, CSE_Abstract* object)
     packet.w_stringZ(object->s_name);
 
     object->Spawn_Write(packet, FALSE);
-    self->server().FreeID(object->ID, 0);
+    self->server().FreeID(object->ID);
     F_entity_Destroy(object);
 
     u16 dummy;
@@ -410,7 +406,7 @@ CSE_Abstract* try_to_clone_object(CALifeSimulator* self, CSE_Abstract* object, p
     CSE_ALifeItemWeaponMagazined * clone = smart_cast<CSE_ALifeItemWeaponMagazined*>(absClone);
     if (!clone)
     {
-        self->server().FreeID(absClone->ID, 0);
+        self->server().FreeID(absClone->ID);
         F_entity_Destroy(absClone);
         return nullptr;
     }

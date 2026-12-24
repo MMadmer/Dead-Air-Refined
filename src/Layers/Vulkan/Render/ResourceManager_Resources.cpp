@@ -64,7 +64,7 @@ void CResourceManager::_DeletePass(const SPass* P)
 {
     if (0 == (P->dwFlags & xr_resource_flagged::RF_REGISTERED))
         return;
-    if (reclaim(v_passes, P))
+    if (v_passes.remove(P))
         return;
     Msg("! ERROR: Failed to find compiled pass");
 }
@@ -143,22 +143,45 @@ SGeometry* CResourceManager::CreateGeom(const VertexElement* decl, VertexBufferH
     SDeclaration* dcl = _CreateDecl(decl);
     u32 vb_stride = GetDeclVertexSize(decl, 0);
 
-    // ***** first pass - search already loaded shader
-    for (SGeometry* geom : v_geoms)
-    {
-        SGeometry& G = *geom;
-        if (G.dcl == dcl && G.vb == vb && G.ib == ib && G.vb_stride == vb_stride)
-            return geom;
-    }
+    return CreateGeom(dcl, vb, ib, vb_stride);
+}
 
-    SGeometry* Geom = v_geoms.emplace_back(xr_new<SGeometry>());
-    Geom->dwFlags |= xr_resource_flagged::RF_REGISTERED;
+namespace
+{
+u64 content_of(const SDeclaration* dcl, VertexBufferHandle vb, IndexBufferHandle ib, u32 vb_stride)
+{
+    const u64 parts[] = {u64(dcl), u64(vb), u64(ib), vb_stride};
+    return xr_hash_bytes(parts, sizeof(parts));
+}
+} // namespace
+
+SGeometry* CResourceManager::CreateGeom(SDeclaration* dcl, VertexBufferHandle vb, IndexBufferHandle ib, u32 vb_stride)
+{
+    const u64 content = content_of(dcl, vb, ib, vb_stride);
+    if (SGeometry* geom = v_geoms.find(content,
+            [&](const SGeometry& G) { return G.dcl == dcl && G.vb == vb && G.ib == ib && G.vb_stride == vb_stride; }))
+        return geom;
+
+    SGeometry* Geom = xr_new<SGeometry>();
     Geom->dcl = dcl;
     Geom->vb = vb;
     Geom->vb_stride = vb_stride;
     Geom->ib = ib;
+    return v_geoms.add(content, Geom);
+}
 
-    return Geom;
+void CResourceManager::RemarkGeoms()
+{
+    v_geoms.change_all([](SGeometry& geom) {
+        if (geom.vb == RImplementation.Vertex.old_pVB)
+            geom.vb = RImplementation.Vertex.Buffer();
+        // (Else: with both dynamic index buffers gone their addresses may be equal.)
+        if (geom.ib == RImplementation.Index.old_pIB)
+            geom.ib = RImplementation.Index.Buffer();
+        else if (geom.ib == RImplementation.old_QuadIB)
+            geom.ib = RImplementation.QuadIB;
+        return content_of(geom.dcl._get(), geom.vb, geom.ib, geom.vb_stride);
+    });
 }
 
 SGeometry* CResourceManager::CreateGeom(u32 FVF, VertexBufferHandle vb, IndexBufferHandle ib)
@@ -179,7 +202,7 @@ void CResourceManager::DeleteGeom(const SGeometry* Geom)
 {
     if (0 == (Geom->dwFlags & xr_resource_flagged::RF_REGISTERED))
         return;
-    if (reclaim(v_geoms, Geom))
+    if (v_geoms.remove(Geom))
         return;
     Msg("! ERROR: Failed to find compiled geometry-declaration");
 }
@@ -201,10 +224,16 @@ CTexture* CResourceManager::_CreateTexture(LPCSTR _Name, bool load)
 
     // ***** first pass - search already loaded texture
     pstr N = pstr(Name);
+    const bool wanted = load && Device.b_is_Ready && !bDeferredLoad;
+    // Behind the loading screen nothing is waited for one by one: the next frame begins when all of it has come.
+    const bool ahead = TexturesAhead::on() || (g_pWorld && (!g_pWorld->bReady || Device.dwPrecacheFrame));
     auto I = m_textures.find(N);
     if (I != m_textures.end())
     {
         texture_residency::mark_requested(I->second);
+        // One of an earlier level, cold since it was left.
+        if (wanted && ahead)
+            I->second->LoadAhead(Assets::Priority::Visible);
         return I->second;
     }
 
@@ -213,8 +242,8 @@ CTexture* CResourceManager::_CreateTexture(LPCSTR _Name, bool load)
     m_textures.emplace(T->set_name(Name), T);
     texture_residency::mark_requested(T);
     T->Preload();
-    if (load && Device.b_is_Ready && !bDeferredLoad)
-        T->Load();
+    if (wanted)
+        ahead ? void(T->LoadAhead(Assets::Priority::Visible)) : T->Load();
     return T;
 }
 
@@ -257,23 +286,22 @@ bool cmp_tl(const std::pair<u32, ref_texture>& _1, const std::pair<u32, ref_text
 STextureList* CResourceManager::_CreateTextureList(STextureList& L)
 {
     std::sort(L.begin(), L.end(), cmp_tl);
-    for (STextureList* base : lst_textures)
+    u64 content = L.size();
+    for (const auto& [stage, texture] : L)
     {
-        if (L.equal(*base))
-            return base;
+        const u64 parts[] = {content, stage, u64(texture._get())};
+        content = xr_hash_bytes(parts, sizeof(parts));
     }
-
-    STextureList* lst = lst_textures.emplace_back(xr_new<STextureList>(L));
-    lst->dwFlags |= xr_resource_flagged::RF_REGISTERED;
-
-    return lst;
+    if (STextureList* base = lst_textures.find(content, [&](const STextureList& other) { return L.equal(other); }))
+        return base;
+    return lst_textures.add(content, xr_new<STextureList>(L));
 }
 
 void CResourceManager::_DeleteTextureList(const STextureList* L)
 {
     if (0 == (L->dwFlags & xr_resource_flagged::RF_REGISTERED))
         return;
-    if (reclaim(lst_textures, L))
+    if (lst_textures.remove(L))
         return;
     Msg("! ERROR: Failed to find compiled list of textures");
 }

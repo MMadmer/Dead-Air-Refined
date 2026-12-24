@@ -82,10 +82,14 @@ struct WindFrame
     float GustAt(float x, float z) const;
     float DeviationAt(float x, float z) const;
     float FieldAt(float x, float z) const;
-    // Velocity of the air at a point, m/s: the heading with the local eddy, the gust over the place, the profile over the
-    // height above the ground, the surges and the push of the local sources. touch = false leaves out the walkers and
-    // the shots' wakes, a hand's width wide: whoever samples for a wide space takes the sources alone.
-    Fvector At(const Fvector& pos, float height_above_ground = 1.5f, bool touch = true) const;
+    // Velocity of the air at a point, m/s, whatever stands about it: the weather's wind and what the local sources, the
+    // walkers and the shots' wakes add to it. What reaches a place under a roof or behind a wall is EnvironmentFrame::AirAt.
+    Fvector At(const Fvector& pos, float height_above_ground = 1.5f) const;
+    // The weather's part of it: the heading with the local eddy, the gust over the place, the profile over the height above
+    // the ground, the surges. For whoever asks once for a wide space.
+    Fvector BreezeAt(const Fvector& pos, float height_above_ground = 1.5f) const;
+    // The local sources' part; sky as WindField::PushAt takes it.
+    Fvector StirAt(const Fvector& pos, float sky = -1.f) const;
     Fvector TouchPushAt(const Fvector& pos) const;
     // How hard a point is shaken by all that is local, without the direction: what the plants' sound follows.
     float ShakeAt(const Fvector& pos) const;

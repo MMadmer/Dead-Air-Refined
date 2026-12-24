@@ -41,11 +41,11 @@ public:
 
     // About what an update will download, instead of Prepare: a file is looked into only when the
     // module has none of this size under its path, so the module is not read as a whole.
-    std::uint64_t Estimate(const std::atomic_bool& cancel);
+    std::uint64_t Estimate(const std::stop_token& cancel);
 
     // Hashes the installed module, links what the release still wants into the payload folder, which
     // is there and empty, and chooses the ways of the rest. `progress` counts the bytes hashed.
-    bool Prepare(UpdateFiles::Progress progress, const std::atomic_bool& cancel, std::string& error);
+    bool Prepare(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error);
 
     std::size_t Reused() const { return m_reused; }
     std::uint64_t DownloadBytes() const { return m_files.DownloadBytes(); }
@@ -55,12 +55,12 @@ public:
     std::uint64_t SpaceNeeded() const { return m_writeBytes + DownloadBytes(); }
 
     // Fetches and writes the rest of the payload.
-    bool Build(UpdateFiles::Progress progress, const std::atomic_bool& cancel, std::string& error);
+    bool Build(UpdateFiles::Progress progress, const std::stop_token& cancel, std::string& error);
 
 private:
     std::filesystem::path Installed(const File& file) const;
     void Want(const File& file);
-    bool HashInstalled(UpdateFiles::Progress progress, const std::atomic_bool& cancel);
+    bool HashInstalled(UpdateFiles::Progress progress, const std::stop_token& cancel);
     bool Link(const std::filesystem::path& source, const std::string& path);
     bool Write(std::size_t index, std::string& error);
 

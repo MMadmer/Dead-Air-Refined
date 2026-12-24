@@ -16,7 +16,7 @@
 //возвращает 1, если оружие в отличном состоянии и >1 если повреждено
 float CWeapon::GetConditionDispersionFactor() const
 {
-    return (1.f + fireDispersionConditionFactor * (1.f - GetCondition()));
+    return (1.f + m_stats.worn_dispersion * (1.f - GetCondition()));
 }
 
 float CWeapon::GetFireDispersion(bool with_cartridge, bool for_crosshair)
@@ -42,7 +42,7 @@ float CWeapon::GetBaseDispersion(float cartridge_k)
     if (m_condition_type & 0x1000)
         condition_penalty += 0.1f;
 
-    return fireDispersionBase * cur_silencer_koef.fire_dispersion * cartridge_k + condition_penalty;
+    return m_stats.dispersion * m_silencing.dispersion * cartridge_k + condition_penalty;
 }
 
 //текущая дисперсия (в радианах) оружия с учетом используемого патрона

@@ -2,9 +2,12 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
+#include "GameTaskDefs.h"
 #include "map_location_list.h"
 #include "map_route.h"
 #include "map_spot_style.h"
+
+#include <array>
 
 class CInventoryOwner;
 class CMapLocationWrapper;
@@ -31,10 +34,20 @@ public:
     void RemoveMapLocation(MapLocationId id);
     void RemoveMapLocation(const shared_str& type, u16 object_id);
     void RemoveMapLocationByObjectID(u16 object_id);
+
+    // The maps point at these locations and at no others.
+    using Pointed = std::array<MapLocationId, eTaskTypeCount>;
+    void PointTo(const Pointed& locations);
+    // For a script that switches pointers itself: they hold until the player's tasks are next looked at.
     void DisableAllPointers();
+    void OnPointersSwitched() { m_pointers_known = false; }
 
     // The simulation is another one.
-    void ResetStorage() { m_locations = nullptr; }
+    void ResetStorage()
+    {
+        m_locations = nullptr;
+        m_pointers_known = false;
+    }
 
     void OnUIReset() override;
     // The look a module's PDA layout gives the map spots: an <xms-patch> of map_spots.xml, applied
@@ -51,4 +64,6 @@ private:
     MapLocationList* m_locations{};
     MapSpotStyles m_styles;
     MapRoutes m_routes;
+    Pointed m_pointed;
+    bool m_pointers_known{};
 };

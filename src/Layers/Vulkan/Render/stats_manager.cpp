@@ -30,6 +30,7 @@ void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, gvk::
     new_item.type = type;
     new_item.size = size;
 
+    const std::lock_guard guard(m_buffers_lock);
     m_buffers_list.push_back(new_item);
 #endif
 }
@@ -128,6 +129,7 @@ void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, gvk::
         return;
 
 #ifdef DEBUG
+    const std::lock_guard guard(m_buffers_lock);
     xr_vector<stats_item>::iterator it = m_buffers_list.begin();
     xr_vector<stats_item>::const_iterator en = m_buffers_list.end();
     bool find = false;

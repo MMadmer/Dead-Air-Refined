@@ -1,4 +1,4 @@
-"""The documents the game takes from the repository at each start (src/xrGame/ui/RemoteConfig.cpp).
+"""The documents the game takes from the repository at each start (src/xrServices/RemoteConfig.cpp).
 
 They are plain files kept out of git - by default the folder `remote` of the main checkout:
   menu.html     the community panel of the main menu and the pause menu; pictures it names by a relative
@@ -41,7 +41,7 @@ DOCUMENTS = (('menu', 'menu.html'), ('services', 'services.txt'), ('official', '
 OFFICIAL_KEY = 'official.xkey'
 README = b"""# remote
 
-Documents the game takes from here at each start (src/xrGame/ui/RemoteConfig.cpp in `main`): the community
+Documents the game takes from here at each start (src/xrServices/RemoteConfig.cpp in `main`): the community
 panel of the menus and the addresses of the mod's services. They are encrypted; only the game and
 tools/remote/remote_config.py read them. Nothing here is part of a release.
 """

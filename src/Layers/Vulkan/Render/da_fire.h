@@ -138,7 +138,6 @@ class CDaFireEffect final : public CParticleEffect
     float m_time{};
     float m_dying{};            // 0 while burning; seconds since the deferred stop otherwise
     Fvector m_wind{};           // wind at the flame, m/s, shelter applied
-    float m_wind_exposure{1.f};
     float m_wind_stamp{1.f};
     Fvector2 m_wdir{};          // unit wind heading, world XZ (kept when the wind dies)
     float m_puff_acc{};

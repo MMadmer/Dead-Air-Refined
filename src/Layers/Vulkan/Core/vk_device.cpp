@@ -2605,6 +2605,7 @@ HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Co
     if (info.log)
         SetLogSink(info.log);
     SetHoldUps(info.holdUps);
+    SetZones(info.zones);
     Device* created = nullptr;
     try
     {

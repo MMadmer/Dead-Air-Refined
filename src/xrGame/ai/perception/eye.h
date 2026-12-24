@@ -65,7 +65,7 @@ public:
 
     struct Target
     {
-        ObjectRef<IGameObject> object;
+        ObjectRef<IGameObject> object; // empty once it is gone; the next look takes the target out
         u16 id;
         u16 bone; // the looked at one; no_bone: a point of the box around the object
         bool aimed; // the point is of this body
@@ -92,7 +92,7 @@ public:
     // Of the light the last ray to the object got through; 0 for one that is not seen.
     [[nodiscard]] float share(const IGameObject* object) const;
 
-    // The kin the last look met, one that is gone since being empty. Whoever has learnt from them takes them out.
+    // The kin the last look met. Whoever has learnt from them takes them out.
     xr_vector<ObjectRef<IGameObject>>& kin() { return m_kin; }
 
 private:
@@ -101,13 +101,12 @@ private:
     Sight* m_asked{}; // waits there
 
     xr_vector<Target> m_targets;
-    xr_vector<ObjectRef<IGameObject>> m_met; // by the last look
+    xr_vector<ObjectRef<IGameObject>> m_met; // by the last look, in the order of the numbers
     xr_vector<ObjectRef<IGameObject>> m_kin;
 
     u32 m_turn{}; // of the rays, for the random sequence
     bool m_rays_next{};
 
     void take_met();
-    void drop_gone();
 };
 } // namespace Perception

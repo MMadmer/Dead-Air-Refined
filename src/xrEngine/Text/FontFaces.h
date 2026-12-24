@@ -2,39 +2,53 @@
 // Released under the MIT licence, see License.txt
 //
 // Fonts as outlines (gamedata\fonts\<name>.ttf) and the pictures their letters are drawn from: a picture of distances is
-// made once a letter, by the scheduler's workers, and serves every size (docs/dead-air/FONTS.md). A letter whose picture
-// is not made yet is not drawn. Everything here is for the thread that draws the interface.
+// made once a letter, on a thread of its own, and serves every size (docs/dead-air/FONTS.md). A letter whose picture is
+// not made yet is not drawn. Everything here is for the thread that draws the interface.
 #pragma once
 
 #include "DistanceField.h"
-#include "xrCore/Threading/Lock.hpp"
 #include "xrCommon/xr_string.h"
 #include "xrCommon/xr_unordered_map.h"
 #include "Include/xrRender/FactoryPtr.h"
 #include "Include/xrRender/UIShader.h"
 
 #include <array>
-#include <atomic>
 #include <memory>
 
-class Task;
+class FontFace;
+class LetterBaker;
 
+struct LetterWish
+{
+    FontFace* face;
+    char16_t character;
+
+    bool operator==(const LetterWish&) const = default;
+};
+struct DrawnLetter
+{
+    LetterWish wish;
+    GlyphField field;
+};
+
+// Between the middles of the picture's outermost texels, so that a letter reads nothing of its neighbours.
 struct LetterPicture
 {
     float left, top, right, bottom; // in em from the pen: y up, zero on the line the letters stand on
-    float u1, v1, u2, v2;
-    float advance; // in em
-    u32 page;
+    float u1, v1, u2, v2;           // the whole of u is the page, as xms_ui_text.ps reads it
+    float advance;                  // in em
 };
 
 class FontFace
 {
     friend class FontFaces;
+    friend class LetterBaker;
 
     enum class State : u8
     {
         Unknown,
-        Wanted,
+        Ahead, // asked for before a text needs it
+        Missed,
         Empty, // nothing to draw: a space, a letter the font lacks
         Drawn,
     };
@@ -42,6 +56,7 @@ class FontFace
     {
         LetterPicture picture;
         State state;
+        u8 page;
     };
     using Row = std::array<Letter, 0x100>;
 
@@ -84,45 +99,37 @@ public:
     // were traced from. `texture`: under gamedata\textures, without an extension.
     SizedFace OfAtlas(pcstr texture);
 
-    // Null for a letter that has nothing to draw or is not drawn yet.
+    // Null for a letter that has nothing to draw or is not drawn yet; one that is not drawn goes before all asked ahead.
     const LetterPicture* Picture(FontFace& face, char16_t character)
     {
         const FontFace::Letter& letter = face.At(character);
         if (letter.state == FontFace::State::Drawn)
+        {
+            m_pages[letter.page].used = m_frame;
             return &letter.picture;
-        if (letter.state == FontFace::State::Unknown)
-            Want(face, character);
+        }
+        if (letter.state <= FontFace::State::Ahead)
+            Miss(face, character);
         return nullptr;
     }
+    // Asks for a letter before a text needs it.
     void Want(FontFace& face, char16_t character);
-    // Puts what the workers have drawn into the pages, and gives them what was asked for since.
-    void Update()
-    {
-        if (m_any_drawn.load(std::memory_order_acquire))
-            Collect();
-        if (!m_wanted.empty())
-            Start();
-    }
+    // Puts what is drawn into the pages, and has what was asked for since drawn. `frame`: the number of this one.
+    void Update(u32 frame);
 
-    IUIShader& Page(u32 page) { return *m_pages[page].shader; }
-    u32 Pages() const { return u32(m_pages.size()); }
+    // What letters are drawn with, whatever page they lie on.
+    IUIShader& Shader() { return *m_shader; }
+
+    static constexpr u32 PageSide = 512;    // xms_ui_text.ps knows it
+    static constexpr u32 PagesAtFirst = 8;  // a megabyte each; the letters of a language in all the game's faces take five
+    static constexpr u32 PagesAtMost = 64;  // three thousand ideographs
 
 private:
-    struct Wish
+    struct Page
     {
-        FontFace* face;
-        char16_t character;
-    };
-    struct Drawn
-    {
-        Wish wish;
-        GlyphField field;
-    };
-    struct SheetPage
-    {
-        string32 texture;
-        FactoryPtr<IUIShader> shader;
         u32 shelf_top{}, shelf_height{}, shelf_end{};
+        u32 used{}; // the last frame that drew a letter of it
+        xr_vector<LetterWish> letters;
     };
     struct Traced
     {
@@ -131,22 +138,21 @@ private:
         u32 checksum;
     };
 
-    void Start();
-    void DrawNext(Task& all);
-    void Collect();
-    void AddPage();
-    void Place(const Drawn& drawn);
+    void Miss(FontFace& face, char16_t character);
+    bool Place(const DrawnLetter& drawn);
+    // Room for the letter on the page being filled, else on the next one. False when every page holds letters of this frame.
+    bool MakeRoom(const GlyphField& field);
+    bool NextPage();
 
     xr_unordered_map<xr_string, std::unique_ptr<FontFace>> m_faces;
     xr_unordered_map<xr_string, Traced> m_traced; // by the name of the atlas
-    xr_vector<SheetPage> m_pages;
-    xr_vector<Wish> m_wanted;
+    FactoryPtr<IUIShader> m_shader;
 
-    // A few chains of tasks, a letter each, so that neither a worker nor who waits for one is held for long.
-    Lock m_lock;
-    xr_vector<Wish> m_waiting; // under the lock, the last is the next
-    xr_vector<Drawn> m_drawn;  // under the lock
-    u32 m_chains{};            // under the lock
-    Task* m_all{};             // is finished when the chains are
-    std::atomic<bool> m_any_drawn{};
+    xr_vector<Page> m_pages;
+    u32 m_layers{};  // pages the texture has room for
+    u32 m_filling{}; // the page letters go to
+    u32 m_frame{};
+    xr_vector<LetterWish> m_wanted, m_missed; // since the last Update; a missed one is among the wanted or was before
+    xr_vector<DrawnLetter> m_drawn;           // and not on a page yet
+    std::unique_ptr<LetterBaker> m_baker;     // from the first face on
 };
