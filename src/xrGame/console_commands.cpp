@@ -3623,7 +3623,7 @@ public:
     {
         if (!g_pGameLevel)
             return;
-        float height = da_rain::source_offset;
+        float height = 40.f;
         if (args && xr_strlen(args))
             sscanf(args, "%f", &height);
 
