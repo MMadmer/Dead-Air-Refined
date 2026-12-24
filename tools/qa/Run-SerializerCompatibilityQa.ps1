@@ -331,6 +331,9 @@ function Invoke-HiddenSuite {
         }
         $logDestination = Join-Path $SuiteResult 'engine.log'
         Copy-Item -LiteralPath $log.FullName -Destination $logDestination -Force
+        # How long the frame of each save stood still (docs/dead-air/SAVE_COMPATIBILITY.md, "Capture and commit").
+        Select-String -LiteralPath $logDestination -Pattern '^\* Game .+ is taken in ' |
+            ForEach-Object { Write-Host "  $($_.Line)" }
         return $logDestination
     }
     finally {
