@@ -622,8 +622,10 @@ it are not the core's: the magazine is `CWeapon`'s and the timeline of states `C
 has one round that never ends and no states. The mount is `combat::IWeaponMount`: `CHandsMount` of who
 carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a bone of a model, `CTurretMount` of a bone on two hinges. A gun
 that is part of a model is a `CMountedGun` on either of the last two: a creature's needs the bone alone, the stationary gun,
-the car's and the helicopter's have a turret with one solver (`combat::Turret`), which works in the space of what the gun
-stands on. A platform may lean, and the speed of its muzzle goes with the bullet.
+the helicopter's and those of any object with the part `Parts::Turrets` (`seats/Turrets.h`), a car's among them, have a
+turret with one solver (`combat::Turret`), which works in the space of what the gun stands on. A platform may lean, and the
+speed of its muzzle goes with the bullet. A seat of a gunner is given its weapon when the seats are made
+(`Seats::arm_gunners`): one for each, and a seat without one is a passenger's.
 
 What an item in the hands is doing is a state with a timeline (`combat::StateTimeline`). It lasts as long as its motion, and
 what the state is for - the rounds are in, the blade strikes, the grenade leaves the hand - is an act at a moment of it

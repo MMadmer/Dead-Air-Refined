@@ -5,6 +5,7 @@
 // vehicle goes over the ground by them is a matter of the physics suite.
 #include "physics_stage.h"
 
+#include "xrGame/seats/TurretDef.h"
 #include "xrGame/vehicles/ChassisDef.h"
 
 #include "check.h"
@@ -195,6 +196,35 @@ TEST(vehicles, a_gearbox_by_hand)
         CHECK(train.gear() == 3);
         CHECK(train.runs() == (pedal < 1.f), "the pedal at %.1f", pedal);
     }
+}
+
+// A turret is made of three bones and a gun; with one of them missing there is no turret, and no stop.
+TEST(vehicles, a_section_says_what_a_turret_is)
+{
+    tests::set_settings("[pkt]\nammo_class = ammo_7_62\n"
+                        "[lantern]\n"
+                        "[roof]\nwpn_section = pkt\nrotate_x_bone = barrel\nrotate_y_bone = tower\nfire_bone = muzzle\n"
+                        "max_gun_speed = 2\n"
+                        "[bare]\nwpn_section = pkt\nrotate_y_bone = tower\nfire_bone = muzzle\n"
+                        "[lit]\nwpn_section = lantern\nrotate_x_bone = barrel\nrotate_y_bone = tower\nfire_bone = muzzle\n");
+    Skeleton model;
+    model.add("body", -1, vec(0.f, 0.f, 0.f), 1000.f, mCarBody);
+    model.add("tower", 0, vec(0.f, 1.f, 0.f), 50.f, mCarBody);
+    model.add("barrel", 1, vec(0.f, 0.f, 0.f), 10.f, mCarBody);
+    model.add("muzzle", 2, vec(0.f, 0.f, 1.f), 1.f, mCarBody);
+
+    const std::optional<TurretDef> roof = TurretDef::read(*pSettings, "roof", model);
+    CHECK(bool(roof));
+    if (roof)
+    {
+        CHECK(roof->gun == "pkt");
+        CHECK(roof->bones.heading == 1 && roof->bones.pitch == 2 && roof->bones.muzzle == 3);
+        CHECK_NEAR(roof->slew.slowest, 0.5f, 1e-6f);
+        CHECK_NEAR(roof->slew.fastest, 2.f, 1e-6f);
+    }
+    CHECK(!TurretDef::read(*pSettings, "bare", model));
+    CHECK(!TurretDef::read(*pSettings, "lit", model));
+    CHECK(!TurretDef::read(*pSettings, "nowhere", model));
 }
 
 TEST(vehicles, a_section_says_what_it_stands_on)

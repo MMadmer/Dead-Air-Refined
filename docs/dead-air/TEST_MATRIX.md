@@ -147,7 +147,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `definitions` | What configs\gameplay says of infos, articles, dialogs, persons and tasks. The original game's files are told whole: their golden is the word of the released engine, against which this file compiles as well. | golden, gamedata | 5 | - |
 | `detector` | Artefacts and detectors: what a section says of an artefact, the overrides scripts leave for one, a detector's signal and lamp. | unit | 4 | - |
 | `entities` | The packets of every class of server entity: what a save, all.spawn and a module's spawn layer hold of an object. Each class is made from settings of its own, its fields get values no two of which are alike, and the bytes are the golden. | golden | 4 | `entities/packets.txt` |
-| `env` | The weather: the mix of two cycles, sources of wind, the air under a roof and the water are held to their goldens; the sky waits for its pictures. | golden | 12 | `env/weather_mix.txt`, `env/wind_and_water.txt` |
+| `env` | The weather: the mix of two cycles, sources of wind, the air under a roof and the water are held to their goldens; the sky waits for its pictures. | golden | 13 | `env/weather_mix.txt`, `env/wind_and_water.txt` |
 | `env_bench` | the times of `env` | bench | 1 | - |
 | `events` | The events of the level's objects: what a script writes into an M_EVENT packet is the event the engine posts itself, and what is said is heard in the order it was said. | unit | 7 | - |
 | `files` | The file system: archives and loose files are found as the released engine found them, a file that is written is whole or the one of before, and what is read ahead of the loaders is followed from file to file and forgotten when names change. | golden | 12 | `files/list.txt` |
@@ -231,7 +231,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `scratch` | Scratch memory: lists that grow, scopes within scopes, blocks that come and go, and a thread lent out inside a scope. | unit | 8 | - |
 | `script_method` | Which calls of a script class's virtual functions end in the C++ class's own: what ScriptMethod says of a class, and that what it says is what a call through the scripts does; and which function such a call finds. | unit | 8 | - |
 | `script_method_bench` | the times of `script_method` | bench | 1 | - |
-| `seats` | Seats: how a section says one, where a person gets out, how a wheel and a pedal follow a key, and how a gunner turns a mounted weapon and fires it. | unit | 16 | - |
+| `seats` | Seats: how a section says one, where a person gets out, how a wheel and a pedal follow a key, and how a gunner turns a mounted weapon and fires it. | unit | 17 | - |
 | `services` | What the services make of the files a release publishes. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 4 | - |
 | `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 12 | - |
 | `smart_cover` | The description of a smart cover is a table of a script, a mod's among them: what is wrong in it is named in the log and left out, and the rest of the cover stands. | unit | 2 | - |
@@ -256,7 +256,7 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `ui_bench` | the times of `ui` | bench | 1 | - |
 | `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 23 | - |
 | `upgrades` | The upgrades of items as the configs describe them: what an item can have, in which order, and what is said of a config that is wrong. The golden is what the upgrade manager of version 1.7.0 made of the configs Dead Air itself shipped. | golden, gamedata | 3 | `upgrades/original.txt` |
-| `vehicles` | Vehicles: what a section makes of one, what the pedals mean, and how the engine and the gearbox answer them. How a vehicle goes over the ground by them is a matter of the physics suite. | unit | 7 | - |
+| `vehicles` | Vehicles: what a section makes of one, what the pedals mean, and how the engine and the gearbox answer them. How a vehicle goes over the ground by them is a matter of the physics suite. | unit | 8 | - |
 | `video` | The texels of a video's frame (xrEngine/VideoTexels.h): each is made of the samples over it, and nothing past the picture is written or read. | unit | 3 | - |
 | `vitals` | What time does to a body (xrGame/condition/Vitals.h) against the update of release 1.6.8, line by line as its condition had it: a night of sleep and a day of hits give the same numbers to the last bit. Then what a forecast, a medicine and a closed wound promise. | unit | 9 | - |
 | `volume` | The volume of a trigger, an anomaly or a restrictor against slow answers: its surface sampled, a ray walked, and the six planes of a box as release 1.6.8 built them. | unit | 4 | - |

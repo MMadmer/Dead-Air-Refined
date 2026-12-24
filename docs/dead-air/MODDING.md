@@ -1129,6 +1129,7 @@ particle = anomaly\discharge
 | `fragile` | Breaks to pieces of a hit of more than 0.1 and is gone. | `break_particles`, `break_sound` |
 | `seats` | Can be sat on, by the player and by an NPC. | below, "Seats" |
 | `chassis` | Goes on wheels or on tracks, by an engine of its own when it has one. | below, "Vehicles" |
+| `turrets` | Carries weapons on turrets of its model, which a gunner in a seat or a script aims and fires. | below, "Weapons on an object" |
 
 - The keys stand in the object's own section, under the names they have always had there, and each may be
   left out. Two parts that read one key read the same line.
@@ -1169,7 +1170,8 @@ exit_points = 0, 0, -4
 
 | Key | What it says |
 |---|---|
-| `seat_role` | `driver` moves the object, `gunner` aims and fires its weapon, `passenger` (the default) does neither. A driver moves what has a chassis with an engine ("Vehicles"): a car, or any object with the part. The driver's seat of anything else - a turret, an aircraft, a creature, a cart that is pushed - is a passenger's, with a line in the log. |
+| `seat_role` | `driver` moves the object, `gunner` aims and fires a weapon of it, `passenger` (the default) does neither. A driver moves what has a chassis with an engine ("Vehicles"): a car, or any object with the part. The driver's seat of anything else - a turret, an aircraft, a creature, a cart that is pushed - is a passenger's, with a line in the log. So is a gunner's seat that no weapon is left for ("Weapons on an object"). |
+| `seat_turret` | The weapon a gunner is at, by its section in the `turrets` of the object. Left out: the first one that no seat names and no seat before his has. |
 | `seat_bone`, `seat_offset`, `seat_angle` | Where he sits: a bone of the model (left out: its origin), metres from it, and the heading, the pitch and the bank in degrees. Without any of the three he stays where he stands, as a turret's gunner does. |
 | `seat_shown` | `on`: the one who sits is seen from the outside. |
 | `seat_pose`, `seat_pose_left`, `seat_pose_right` | Motions of his body, a list each: the first one his model has is played, the other two while the controls are turned to that side. |
@@ -1365,6 +1367,70 @@ sprung (`spring_factor`, `damping_factor`), how far it goes up and down and, for
 
 A game that does this states `chassis` in its version resources' `EngineAbilities`; an older one has the cars alone,
 described in their models.
+
+### Weapons on an object
+
+`object_parts = turrets` puts weapons on any object of the level: a cart, a creature, a vehicle made of parts. A car has the
+part without the key. `turrets` lists them, each with a section of its own:
+
+```ini
+[my_technical]:physic_object
+visual = dynamics\vehicles\my_technical
+object_parts = seats, chassis, turrets
+chassis = my_technical_chassis
+seats = my_technical_driver, my_technical_gunner
+turrets = my_technical_roof
+
+[my_technical_driver]
+seat_role = driver
+seat_offset = -0.4, 1.1, 0.3
+
+[my_technical_gunner]
+seat_role = gunner
+seat_turret = my_technical_roof         ; left out: the first one free
+seat_offset = 0, 1.8, -1.1
+
+[my_technical_roof]
+wpn_section = wpn_my_technical_gun
+rotate_y_bone = bone_turret
+rotate_x_bone = bone_barrel
+fire_bone = bone_muzzle
+min_gun_speed = 0.5
+max_gun_speed = 3.5
+```
+
+| Key | What it says |
+|---|---|
+| `wpn_section` | The section of the gun, with the keys of the gun of a stationary weapon: `ammo_class`, `rpm`, the hit, the dispersion, the flash and the sounds. Its rounds do not end. |
+| `rotate_y_bone`, `rotate_x_bone` | The bone the turret turns about and the one its barrel goes up and down on. How far they go is what the limits of their joints say. |
+| `fire_bone` | The bone the shots leave at, along its Z axis. |
+| `min_gun_speed`, `max_gun_speed` | How fast it turns, in radians a second: near to where it is to point, and far from it; 0.5 and 3.5 when left out. |
+
+- An object without `turrets` has the weapon its model tells of: `[mounted_weapon_definition]` of the user data, with the
+  same keys. That is how a car is armed that is described in its model.
+- **One weapon is for one gunner.** Who names one with `seat_turret` has it, the others take the first ones left. The
+  stationary weapon (`WP_STMGN`) is itself the weapon of its first gunner and may carry more for others. A gunner's seat
+  without a weapon is a passenger's: `! [<seat>] seat_role: [<section>] has no weapon for this gunner; he is a passenger`.
+- The weapon turns and fires while somebody is at it, and he answers for its shots; without a gunner it does so while a
+  script has it work.
+- A section that names a bone the model has not, or no gun, is left out and named in the log:
+  `! [<section>] turrets: [<weapon>] is left out`.
+
+A script commands the first weapon of an object through its `holder` (`get_car()` of a car, `get_current_holder()` of who
+sits on it):
+
+| Call | What it does |
+|---|---|
+| `Action(3, 1)`, `Action(3, 0)` | The weapon works, or rests: only a working one turns and fires. |
+| `Action(4, 1)`, `Action(4, 0)` | It fires, or ceases to. |
+| `Action(5, 1)`, `Action(5, 0)` | It fires by itself while it points within five degrees of where it was told to, or no longer does. |
+| `Action(6, 0)` | It is to point straight ahead. |
+| `SetParam(2, point)` | It is to point at this place of the world, a `vector`. |
+
+A car knows the numbers by name: `CCar.eWpnActivate`, `eWpnFire`, `eWpnAutoFire`, `eWpnToDefaultDir`, `eWpnDesiredPos`.
+
+A game that does this states `turrets` in its version resources' `EngineAbilities`; in an older one a car alone has a
+weapon, the one its model tells of.
 
 ### A module's traders, loot and recipes
 

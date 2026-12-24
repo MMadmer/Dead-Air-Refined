@@ -57,19 +57,21 @@ protected:
     void RemoveShotEffector(CEntityAlive* gunner);
     void SetDesiredDir(float h, float p);
 
-    [[nodiscard]] CEntityAlive* gunner() const { return occupant(SeatRole::Gunner); }
+    // Who fires it, or null.
+    [[nodiscard]] CEntityAlive* gunner() const;
 
 public:
     void renderable_Drawn() override;
 
     // SeatHost
+    bool is_weapon() const override { return true; }
     void describe_seat(SeatDef& seat, u16 index) const override;
     void seat_taken(Seat& seat) override;
     void seat_left(Seat& seat, CEntityAlive& who) override;
     void operate(Seat& seat, const ControlIntent& intent) override;
     void lead_view(Seat& seat, CCameraBase& view) override;
     bool gun(const Seat& seat, SeatGun& gun) const override;
-    bool gun_reaches(const Seat& /*seat*/, const Fvector& point) const override { return m_mount.can_reach(point); }
+    bool gun_reaches(const Seat& seat, const Fvector& point) const override;
     void Action(u16 id, u32 flags) override;
     void SetParam(int id, Fvector2 val) override;
 };

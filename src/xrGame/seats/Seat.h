@@ -21,6 +21,7 @@ class SeatHost;
 struct ControlIntent;
 struct SeatDrive;
 struct SeatGun;
+class TurretGun;
 
 namespace Parts
 {
@@ -36,6 +37,7 @@ class Seat
 
     SeatDef m_def;
     Parts::Seats& m_seats;
+    TurretGun* m_turret{};
     CEntityAlive* m_occupant{};
     xr_unique_ptr<CCameraBase> m_views[SeatDef::Views];
     u16 m_index;
@@ -57,6 +59,11 @@ public:
     [[nodiscard]] CGameObject& object() const;
     [[nodiscard]] SeatHost& host() const;
     [[nodiscard]] CEntityAlive* occupant() const { return m_occupant; }
+
+    // The weapon of its gunner, one of the object's (seats/Turrets.h); null: he has none, or the object itself is it.
+    [[nodiscard]] TurretGun* turret() const { return m_turret; }
+    [[nodiscard]] bool fires_object() const { return m_def.role == SeatRole::Gunner && !m_turret; }
+    void arm(TurretGun& turret) { m_turret = &turret; }
 
     // The controls are turned to a side: below zero to the left.
     void steer(float side);
@@ -113,6 +120,8 @@ protected:
 private:
     // What the one in the seat drives, or null.
     [[nodiscard]] Parts::Chassis* driven_from(const Seat& seat) const;
+    // The weapon a script speaks to, or null.
+    [[nodiscard]] TurretGun* commanded() const;
 
 public:
     explicit SeatHost(Parts::Seats& seats);
@@ -120,6 +129,8 @@ public:
 
     // What the class and the model say of a seat, before the section does.
     virtual void describe_seat(SeatDef& /*seat*/, u16 /*index*/) const {}
+    // The object is a weapon and its first gunner fires it, the class doing for him what a turret does for the others.
+    [[nodiscard]] virtual bool is_weapon() const { return false; }
     // It moves by what whoever sits in the driver's seat wants: it has a chassis (vehicles/Chassis.h) with an engine.
     [[nodiscard]] virtual bool drives() const;
     // What a driver who is no player goes by; false: it does not go by roads, or not now.
@@ -137,7 +148,8 @@ public:
     // Where one stands to get in and out, after the places the section names.
     virtual void places_by(const Seat& /*seat*/, xr_vector<Fvector>& /*places*/) {}
 
-    // Here a driver gets hold of the chassis, leaves it and drives it: a class that says more says this too.
+    // Here a driver gets hold of the chassis, leaves it and drives it, and a gunner his weapon: a class that says more says
+    // this too.
     virtual void seat_taken(Seat& seat);
     // The seat is empty already.
     virtual void seat_left(Seat& seat, CEntityAlive& who);
@@ -145,9 +157,9 @@ public:
     // Before the first view is made in a frame, for one that does not turn with the look alone.
     virtual void lead_view(Seat& /*seat*/, CCameraBase& /*view*/) {}
     // The weapon of the seat; false: there is none.
-    virtual bool gun(const Seat& /*seat*/, SeatGun& /*gun*/) const { return false; }
+    virtual bool gun(const Seat& seat, SeatGun& gun) const;
     // Its mount lets it be turned to a point.
-    [[nodiscard]] virtual bool gun_reaches(const Seat& /*seat*/, const Fvector& /*point*/) const { return true; }
+    [[nodiscard]] virtual bool gun_reaches(const Seat& seat, const Fvector& point) const;
     [[nodiscard]] virtual Fvector velocity_at(const Fvector& point) const;
 
     // The object goes to another level with the player who sits on it, and the base save names it as his.
@@ -157,9 +169,10 @@ public:
     [[nodiscard]] bool engaged() const;
     void lock_enter(bool locked);
     void lock_exit(bool locked);
-    virtual void Action(u16 /*id*/, u32 /*flags*/) {}
-    virtual void SetParam(int /*id*/, Fvector2 /*value*/) {}
-    virtual void SetParam(int /*id*/, Fvector /*value*/) {}
+    // To the first weapon of the object, by the numbers of TurretGun::Order.
+    virtual void Action(u16 id, u32 flags);
+    virtual void SetParam(int id, Fvector2 value);
+    virtual void SetParam(int id, Fvector value);
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
@@ -184,6 +197,7 @@ class Seats final : public ObjectPart, public SaveComponents::State
     xr_vector<Awaited> m_awaited;
 
     void sit_down(IGameObject* who);
+    void arm_gunners(std::span<const shared_str> sections);
     template <typename Suits>
     Seat* first_of(const Suits& suits) const;
 

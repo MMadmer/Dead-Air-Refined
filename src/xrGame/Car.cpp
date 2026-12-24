@@ -20,7 +20,6 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "ui/UIMainIngameWnd.h"
-#include "CarWeapon.h"
 #include "game_object_space.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
@@ -41,7 +40,6 @@ CCar::CCar() : SeatHost(*part<Parts::Seats>())
     inventory->SetSlotsUseful(false);
     m_doors_torque_factor = 2.f;
     b_exploded = false;
-    m_car_weapon = nullptr;
 #ifdef DEBUG
     InitDebug();
 #endif
@@ -51,7 +49,6 @@ CCar::~CCar()
 {
     ClearExhausts();
     xr_delete(inventory);
-    xr_delete(m_car_weapon);
     xr_delete(m_memory);
     //	xr_delete			(l_tpEntityAction);
 }
@@ -114,8 +111,6 @@ bool CCar::net_Spawn(CSE_Abstract* DC)
     CInifile* pUserData = PKinematics(Visual())->LL_UserData();
     if (pUserData->section_exist("destroyed"))
         CPHDestroyable::Load(pUserData, "destroyed");
-    if (pUserData->section_exist("mounted_weapon_definition"))
-        m_car_weapon = xr_new<CCarWeapon>(this);
 
     if (pUserData->section_exist("visual_memory_definition"))
     {
@@ -252,7 +247,6 @@ void CCar::shedule_Update(u32 dt)
 #endif
 }
 
-bool CCar::AlwaysTheCrow() { return (m_car_weapon && m_car_weapon->IsActive()); }
 void CCar::UpdateCL()
 {
 #ifdef DEBUG
@@ -261,13 +255,8 @@ void CCar::UpdateCL()
     VisualUpdate();
     inherited::UpdateCL();
     CExplosive::UpdateCL();
-    if (m_car_weapon)
-    {
-        m_car_weapon->UpdateCL();
-        if (m_memory)
-            m_memory->set_camera(
-                m_car_weapon->ViewCameraPos(), m_car_weapon->ViewCameraDir(), m_car_weapon->ViewCameraNorm());
-    }
+    if (const TurretGun* const gun = turret(); gun && m_memory)
+        m_memory->set_camera(gun->muzzle().c, gun->muzzle().k, gun->muzzle().j);
     if (GetScriptControl() && !occupant(SeatRole::Driver))
         ProcessScripts();
 }
@@ -289,13 +278,6 @@ void CCar::VisualUpdate()
     }
 
     UpdateExhausts();
-}
-
-void CCar::renderable_Drawn()
-{
-    inherited::renderable_Drawn();
-    if (m_car_weapon)
-        m_car_weapon->Render_internal();
 }
 
 void CCar::net_Export(NET_Packet& P)
@@ -700,8 +682,8 @@ void CCar::CarExplode()
     if (b_exploded)
         return;
     CPHSkeleton::SetNotNeedSave();
-    if (m_car_weapon)
-        m_car_weapon->Action(CCarWeapon::eWpnActivate, 0);
+    for (const auto& gun : part<Parts::Turrets>()->all())
+        gun->obey(TurretGun::Work, false);
     m_lights.TurnOffHeadLights();
     b_exploded = true;
     CExplosive::GenExplodeEvent(Position(), Fvector().set(0.f, 1.f, 0.f));

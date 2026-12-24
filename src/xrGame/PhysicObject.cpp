@@ -240,8 +240,6 @@ void CPhysicObject::shedule_Update(u32 dt)
 
 void CPhysicObject::UpdateCL()
 {
-    inherited::UpdateCL();
-
     //Если наш физический объект анимированный, то
     //двигаем объект за анимацией
     if (m_pPhysicsShell->PPhysicsShellAnimator())
@@ -251,6 +249,9 @@ void CPhysicObject::UpdateCL()
 
     m_anim_script_callback.update(*this);
     PHObjectPositionUpdate();
+
+    // What the object carries goes by where it is in this frame.
+    inherited::UpdateCL();
 
 #ifdef DEBUG
     if (dbg_draw_doors && m_mover)
