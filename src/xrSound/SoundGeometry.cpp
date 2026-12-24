@@ -93,6 +93,10 @@ void SoundGeometry::set_walls(const CDB::MODEL* walls)
 
 bool SoundGeometry::find_sky() const
 {
+    // A voxel terrain is laid under the open sky, whatever is built on it or dug in it.
+    if (m_walls->get_terrain())
+        return true;
+
     const std::span faces(m_walls->get_tris(), m_walls->get_tris_count());
     const Fvector* corners = m_walls->get_verts();
     const size_t step = std::max(faces.size() / PLACES_ASKED, size_t(1));

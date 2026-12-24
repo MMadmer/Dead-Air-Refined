@@ -288,8 +288,8 @@ const SoundRoom* SoundRooms::around(const Fvector& at, float importance)
         if (m_far_cell < 0)
         {
             m_far_cell = i;
-            m_far.begin(at, u32(m_cells[i].place[0] * 73856093 ^ m_cells[i].place[1] * 19349663 ^
-                                m_cells[i].place[2] * 83492791));
+            const auto& [x, y, z] = m_cells[i].place;
+            m_far.begin(at, u32(x) * 73856093 ^ u32(y) * 19349663 ^ u32(z) * 83492791);
         }
     }
     Cell& cell = m_cells[i];
