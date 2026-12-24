@@ -10,6 +10,7 @@
 #include "relation_registry.h"
 #include "Level.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrScriptEngine/script_function.hpp"
 #include "script_game_object.h"
 #include "game_object_space.h"
 #include "trade_parameters.h"
@@ -222,8 +223,8 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
     constexpr float deficit_factor = 1.f;
 
     float extra_factor = 1.0f;
-    luabind::functor<float> extra_factor_callback;
-    if (GEnv.ScriptEngine->functor("trade_manager.get_extra_factor", extra_factor_callback))
+    static CScriptFunction<float> extra_factor_callback("trade_manager.get_extra_factor");
+    if (extra_factor_callback.find())
     {
         CGameObject* item_object = pItem->cast_game_object();
         VERIFY(item_object);
@@ -237,14 +238,11 @@ u32 CTrade::GetItemPrice(PIItem pItem, bool b_buying, bool bFree /*= false*/)
     u32 result = iFloor(base_cost * condition_factor * action_factor * deficit_factor * extra_factor);
 
     // use some script discounts
-    luabind::functor<float> func;
-    if (b_buying)
-        GEnv.ScriptEngine->functor("trade_manager.get_buy_discount", func);
-    else
-        GEnv.ScriptEngine->functor("trade_manager.get_sell_discount", func);
-
-    if (func)
-        result = iFloor(result * func(smart_cast<const CGameObject*>(pThis.inv_owner)->ID()));
+    static CScriptFunction<float> buy_discount("trade_manager.get_buy_discount");
+    static CScriptFunction<float> sell_discount("trade_manager.get_sell_discount");
+    CScriptFunction<float>& discount = b_buying ? buy_discount : sell_discount;
+    if (discount.find())
+        result = iFloor(result * discount(smart_cast<const CGameObject*>(pThis.inv_owner)->ID()));
 
     clamp<u32>(result, 1, 1000000);
     return (result);

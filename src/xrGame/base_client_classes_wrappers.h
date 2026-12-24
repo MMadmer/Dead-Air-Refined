@@ -16,6 +16,7 @@
 #include "xrEngine/xr_object.h"
 #include "Entity.h"
 #include "ai_space.h"
+#include "xrScriptEngine/script_call.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrServer_Object_Base.h"
 
@@ -28,7 +29,7 @@ public:
 
     IFactoryObject* _construct() override
     {
-        return (luabind::call_member<IFactoryObject*>(this, "_construct"));
+        return call_script_method<"_construct", IFactoryObject*>(*this);
     }
     static IFactoryObject* _construct_static(TBase* self)
     {
@@ -88,7 +89,7 @@ public:
 
     virtual bool use(CGameObject* who_use)
     {
-        return call<bool>("use", who_use);
+        return call_script_method<"use", bool>(*this, who_use);
     }
 
     static bool use_static(CGameObject* self, CGameObject* who_use)
@@ -98,7 +99,7 @@ public:
 
     void net_Export(NET_Packet& packet) override
     {
-        call<void>("net_Export", &packet);
+        call_script_method<"net_Export">(*this, &packet);
     }
 
     static void net_Export_static(CGameObject* self, NET_Packet* packet)
@@ -108,7 +109,7 @@ public:
 
     bool net_Spawn(CSE_Abstract* data) override
     {
-        return (luabind::call_member<bool>(this, "net_Spawn", data));
+        return call_script_method<"net_Spawn", bool>(*this, data);
     }
 
     static bool net_Spawn_static(CGameObject* self, CSE_Abstract* abstract)
@@ -125,7 +126,7 @@ public:
 
     void HitSignal(float P, Fvector& local_dir, IGameObject* who, s16 element) override
     {
-        luabind::call_member<void>(this, "HitSignal", P, local_dir, who, element);
+        call_script_method<"HitSignal">(*this, P, local_dir, who, element);
     }
 
     static void HitSignal_static(CEntity* self, float P, Fvector& local_dir, IGameObject* who, s16 element)
@@ -136,7 +137,7 @@ public:
 
     void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir) override
     {
-        luabind::call_member<void>(this, "HitImpulse", P, vWorldDir, vLocalDir);
+        call_script_method<"HitImpulse">(*this, P, vWorldDir, vLocalDir);
     }
 
     static void HitImpulse_static(float P, Fvector& vWorldDir, Fvector& vLocalDir)

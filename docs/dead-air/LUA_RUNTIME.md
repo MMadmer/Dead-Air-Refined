@@ -116,9 +116,6 @@ What a script pays for a call into the engine is luabind's glue around the C++ f
   its metatable, the function at [1], a pop); LuaJIT answers it in one (`luaJIT_udata_instance`).
 - A C++ object luabind hands out is found among the classes by its type. The lookup hashed the type's name every time;
   it finds the type by the address of its `type_info` first now.
-- A method a script class overrides (an evaluator's `evaluate`, a binder's `update`) is looked up on every call from
-  C++, and asking whether the value found is luabind's own read the debug information of the script's function. A Lua
-  function is never luabind's: the question is answered without it.
 - `self.object` of an evaluator, an action, a planner and a binder kept the evaluator alive from the game object it
   returned (the `dependency` policy every member of a class type gets): a table of its own for every userdata, made
   on every read. The game object does not belong to them, and the policy is off for these four.
@@ -147,6 +144,18 @@ What a script pays for a call into the engine is luabind's glue around the C++ f
   steps have none, and a question for a type nobody has set is one test of a bit. A callback keeps its place for the life
   of the object, so a handler may set and clear others, its own among them, while it runs. (The suite `object_callbacks`
   holds the cases.)
+- **A function a script class overrides** (`call_script_method<"update">(*this, delta)`, `script_call.hpp`) is found by
+  the tables themselves: the object by its number, the function by a name that is interned once for the life of the
+  machine, in the object's own table and then in its class's. luabind's `call_member` interned the name twice for a
+  call and went through the metamethod of the instance and the registry four times. The function found is the one a
+  script would find at that moment. The wrappers of the engine's classes use it; the edges of a planner's search
+  (`weight`), planners inside planners and script windows, which hardly any script overrides, end in the C++ function
+  without the virtual machine.
+- **A protected call** gets its error handler from a fixed place of the machine's registry. The renderer's shader scripts
+  run in a machine of their own, and every callback of a machine finds its engine in the place beside it.
+- **A function named by a string** (`functor("bind_stalker.actor_init", f)`) is one lookup in its script's table; it was
+  a walk over the table that compared the names, thousands of them in `_G`. What is called every frame is a
+  `CScriptFunction`, which keeps the names interned as well.
 
 ## Global misses
 
