@@ -192,6 +192,11 @@ and the Mods menu metadata `author`, `description`, `website`),
 the update source are specified in `MOD_UPDATES.md`. Unknown keys are ignored by the engine but survive the authoring tool's
 round-trip — format extensions are added as new keys only.
 
+An `id` of dots alone, or one that begins with `xms.` (the engine's own), is no id: the
+module is listed under its folder's name and stays off. An `id` that ends with a dot
+loads, but names no folder - the file system drops the dot -, so the game neither updates
+nor removes such a module and the mod catalog does not list it.
+
 ```ini
 [module]
 id            = madmer.better_cordon     ; [a-z0-9_.-], reverse-dns

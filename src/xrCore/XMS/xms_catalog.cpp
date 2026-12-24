@@ -75,14 +75,8 @@ bool parse_u64(std::string_view text, u64& out)
     return true;
 }
 
-bool module_id_ok(std::string_view id)
-{
-    if (id.empty() || id.size() > 64)
-        return false;
-    return std::ranges::all_of(id, [](char c) {
-        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-';
-    });
-}
+// What the Mod Browser installs lies in a folder of its id.
+bool module_id_ok(std::string_view id) { return id.size() <= 64 && ValidModuleId(id) && ValidFolderName(id); }
 
 // One to four numbers, the MOD_UPDATES 1.2 ordering; anything after the numbers is ignored.
 struct Version

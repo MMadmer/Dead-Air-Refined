@@ -51,6 +51,7 @@ else()
         sampler_tests.cpp
         scratch_tests.cpp
         spatial_tests.cpp
+        staging_tests.cpp
         strings_tests.cpp
         video_tests.cpp
         volume_tests.cpp

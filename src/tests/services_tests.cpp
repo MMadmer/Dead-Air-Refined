@@ -62,6 +62,19 @@ TEST(services, a_release_names_its_index_and_packages)
     CHECK(!ModRelease::ParseDescriptor(descriptor_text() + "AUTHOR.MOD-1.2.0.ZIP = 5, " + xr_string(Digest) + "\r\n", descriptor, error));
 }
 
+TEST(services, a_release_is_of_a_module_that_names_a_folder)
+{
+    for (const std::string_view id : {"..", "author.mod.", "...", "Author.mod", "a/b"})
+    {
+        xr_string text = descriptor_text();
+        text.replace(text.find("author.mod"), 10, id);
+        ModRelease::Descriptor descriptor;
+        xr_string error;
+        CHECK(!ModRelease::ValidModuleId(id) && !ModRelease::ParseDescriptor(text, descriptor, error), "%s", text.c_str());
+    }
+    CHECK(ModRelease::ValidModuleId("author.mod") && ModRelease::ValidModuleId("_x-"));
+}
+
 TEST(services, an_index_stays_inside_its_packages)
 {
     xr_string error;
