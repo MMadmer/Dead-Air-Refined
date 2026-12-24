@@ -391,6 +391,10 @@ bool StatesLight(std::string_view source, const Sources& sources)
 
 bool TakeIntoScene(std::string_view source, const Sources& sources, std::string& out)
 {
-    return take_into_scene(source, sources, out, 0);
+    std::string converted;
+    if (!take_into_scene(source, sources, converted, 0))
+        return false;
+    out = "#define DA_SCENE_DISPLAYED\n#line 1\n" + converted;
+    return true;
 }
 } // namespace gvk::shader

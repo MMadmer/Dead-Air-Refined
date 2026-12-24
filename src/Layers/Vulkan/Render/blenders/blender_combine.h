@@ -6,6 +6,8 @@ class CBlender_combine : public IBlender
 {
     // What combine_2 reads as the scene (s_image): generic0, or the upscaler's output.
     pcstr m_image{ r2_RT_generic0 };
+    // The same for one that states no light: generic0 itself is brought to a display's colours (CRenderTarget::scene_for).
+    pcstr m_displayed{ r2_RT_generic0 };
 
 public:
     LPCSTR getComment() override { return "INTERNAL: combiner"; }
@@ -14,7 +16,7 @@ public:
     void Compile(CBlender_Compile& C) override;
 
     CBlender_combine();
-    explicit CBlender_combine(pcstr image);
+    CBlender_combine(pcstr image, pcstr displayed);
     ~CBlender_combine() override;
 };
 

@@ -24,6 +24,8 @@ bool StatesLight(std::string_view source, const Sources& sources);
 // da_scene_output_light, where the shader takes that result from the engine's tonemap(), which gives light. The result is
 // the entry's own colour, or the member of the first target in a structure the text defines. False, and `out` is left as
 // it is, for a shader that states the scene's light or whose entry gives neither.
+// The text defines DA_SCENE_DISPLAYED for the headers that work on what the shader reads of the scene, which the renderer
+// gives it in a display's colours (CRenderTarget::scene_for).
 // `out` may be the text `source` looks into. The renderer and GrizzlyShaders compile, and name in the caches, the result.
 bool TakeIntoScene(std::string_view source, const Sources& sources, std::string& out);
 } // namespace gvk::shader

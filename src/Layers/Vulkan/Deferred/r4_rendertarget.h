@@ -57,6 +57,7 @@ public:
     //	Igor: for volumetric lights
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     ref_rt rt_SSR; // the scene as combine_1 left it, for what the forward passes read and what is told against them
+    ref_rt rt_SSR_display; // the same in display colours, with a shader that asks for it (CRender::scene_copy_displayed)
     // The baked, level-wide water map is deliberately NOT here. Nothing in the frame renders
     // into it, so it is not a render target: it is a CPU bake uploaded as a plain immutable
     // texture under "$user$water_field" by r4_water_field.cpp.
@@ -92,6 +93,7 @@ public:
     ref_rt rt_Render_Depth;
     ref_rt rt_Reactive; // R8, render size: how much the transparent passes changed each pixel
     ref_rt rt_Upscaled; // RGBA16F + UAV, display size: the upscaler's output
+    ref_rt rt_Upscaled_display; // the same in display colours, with a last pass that states no light
     // The display's size, RGBA8, RGBA16F with an HDR output: combine_2 and the flares, phase_pp's input.
     ref_rt rt_PostDisplay;
     ref_texture t_velocity; // "$user$velocity": the motion vectors, when the velocity pass made them
@@ -250,6 +252,7 @@ private:
     // The upscale slot: 0 the identity stretch, 1 the depth upscale, 2 the reactive mask.
     ref_shader s_upscale;
     ref_shader s_combine_display; // combine_2 reading rt_Upscaled instead of generic0
+    ref_shader s_scene_display; // SceneDisplay
     // Motion vectors the G-buffer cannot carry: the sky's and the forward water surface's.
     // Created on first use by their phases.
     ref_shader s_sky_velocity;
@@ -314,6 +317,7 @@ private:
     // this frame's history, and this frame writes rt_taa_history.
     bool m_taa_history_in_resolve{};
     bool m_scene_exchanged{}; // rt_Generic_0 has rt_Generic's image, and the other way round
+    bool m_scene_displayed{}; // rt_Generic_0 holds the colours of a display (show_scene)
 
 public:
     CRenderTarget();
@@ -475,6 +479,19 @@ public:
     void exchange_scene();
     // Each has its own image again, whose place in memory is planned for what is drawn into it first (FrameTargets.cpp).
     void restore_scene();
+    // The elements of s_scene_display (blender_da_scene_display.h).
+    enum class SceneDisplay : u8
+    {
+        Display,
+        Light,
+        UpscaledDisplay
+    };
+    void phase_scene_display(const ref_rt& target, SceneDisplay element);
+    // The scene as `reader` is made for it: light, or the colours of a display where it states no light
+    // (docs/dead-air/OUTPUT_TRANSFORM.md, section 3). Before each pass between the anti-aliasing and the last one that
+    // reads the scene.
+    void scene_for(const ShaderElement& reader);
+    void show_scene(bool displayed);
     void phase_combine_volumetric();
     void phase_pp();
     // The picture as the display takes it (r4_rendertarget_phase_output.cpp): into the swap chain's buffer at the frame's

@@ -12,6 +12,7 @@
 
 #    include "Layers/Vulkan/Render/blenders/blender_hud_shadow.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_flash.h"
+#    include "Layers/Vulkan/Render/blenders/blender_da_scene_display.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_upscale.h"
 #    include "Layers/Vulkan/Deferred/da_smap_cache.h"
 #    include "Layers/Vulkan/Deferred/da_light_grid.h"
@@ -19,6 +20,8 @@
 #    include "Layers/Vulkan/Deferred/da_upscaler.h"
 #    include "Layers/Vulkan/Deferred/da_vrs.h"
 #    include "Layers/Vulkan/Deferred/da_rt.h"
+
+#include <algorithm>
 
 // Ripple-field resolution the preset picked (0 = the analytic ring path only): the target pair
 // is created at that size, so a preset change takes effect on renderer restart like the rest of
@@ -493,6 +496,8 @@ CRenderTarget::CRenderTarget()
 
         CBlender_sunshafts b_sunshafts;
         s_sunshafts.create(&b_sunshafts, "r2" DELIMITER "sunshafts");
+        CBlender_da_scene_display b_scene_display;
+        s_scene_display.create(&b_scene_display, "r2" DELIMITER "da_scene_display");
 
         // The cloud deck field pass (phase_cloud_map): reads nothing from the frame.
         s_cloud_map.create("da_cloud_map");
@@ -523,8 +528,11 @@ CRenderTarget::CRenderTarget()
                 s_upscale.create(&b_upscale, "r2" DELIMITER "da_upscale");
                 if (da_upscaler_active())
                 {
-                    CBlender_combine b_combine_display{ r2_RT_upscaled };
+                    CBlender_combine b_combine_display{ r2_RT_upscaled, r2_RT_upscaled_display };
                     s_combine_display.create(&b_combine_display, "r2" DELIMITER "combine");
+                    if (std::ranges::any_of(s_combine_display->E,
+                            [](const ref_selement& last) { return last && !states_light(*last); }))
+                        rt_Upscaled_display.create(r2_RT_upscaled_display, Device.dwWidth, Device.dwHeight, kSceneFormat);
                 }
             }
         }

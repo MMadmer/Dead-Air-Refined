@@ -80,11 +80,13 @@ void CRenderTarget::restore_scene()
 {
     if (m_scene_exchanged)
         exchange_scene();
+    m_scene_displayed = false;
 }
 
 void CRenderTarget::phase_fxaa()
 {
     PIX_EVENT(phase_fxaa);
+    scene_for(*s_fxaa->E[0]);
 
     const float width = static_cast<float>(Device.dwRenderWidth);
     const float height = static_cast<float>(Device.dwRenderHeight);
@@ -133,6 +135,7 @@ void CRenderTarget::phase_sunshafts()
         RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     };
 
+    scene_for(*s_sunshafts->E[0]);
     {
         // The mask and its blurs; the last pass mixes the scene and keeps full rate.
         da_vrs_scope vrs(RCache, VrsPass::SunshaftsBlur);
@@ -142,6 +145,7 @@ void CRenderTarget::phase_sunshafts()
         renderPass(rt_SunShaftsPass0, s_sunshafts->E[2], "SSParams", ps_r2_sss_phase1, ps_r2_sss_radius, 1.f);
         renderPass(rt_SunShaftsMaskSmoothed, s_sunshafts->E[3], "SSParams", ps_r2_sss_phase2, ps_r2_sss_radius);
     }
+    scene_for(*s_sunshafts->E[4]);
     renderPass(rt_Generic, s_sunshafts->E[4], "SSParamsDISPLAY", ps_r2_sss_intensity, ps_r2_sss_blend);
     exchange_scene();
 }
@@ -294,6 +298,12 @@ void CRenderTarget::pass_grab()
         RCache.set_RT(nullptr, slot);
 
     HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_SSR->pSurface, rt_Generic_0->pSurface);
+    if (RImplementation.scene_copy_displayed)
+    {
+        if (!rt_SSR_display)
+            rt_SSR_display.create(r2_RT_SSR_display, rt_SSR->dwWidth, rt_SSR->dwHeight, kSceneFormat);
+        phase_scene_display(rt_SSR_display, SceneDisplay::Display);
+    }
 }
 
 void CRenderTarget::pass_reflections()
@@ -407,6 +417,7 @@ void CRenderTarget::pass_sunshafts()
 
 void CRenderTarget::pass_upscale(const FrameEnd& end)
 {
+    show_scene(false);
     // The finished render-size frame gives the next frame's shading rates their luminance; nothing
     // after this point shades at a reduced rate.
     da_vrs_luma_pass(RCache);
@@ -440,6 +451,10 @@ void CRenderTarget::pass_motion_blur(const FrameEnd& end)
 void CRenderTarget::pass_display(FrameEnd& end)
 {
     CGpuTimerScope gpu(CGpuTimers::PostFinal);
+    if (!end.upscaling)
+        scene_for(*end.final_pass);
+    else if (!states_light(*end.final_pass))
+        phase_scene_display(rt_Upscaled_display, SceneDisplay::UpscaledDisplay);
     end.post_process = u_need_PP();
     if (end.post_process)
         u_setrt(RCache, rt_PostDisplay ? rt_PostDisplay : rt_Color, nullptr, nullptr, rt_Base_Depth);

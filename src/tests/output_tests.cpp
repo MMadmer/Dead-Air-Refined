@@ -55,7 +55,8 @@ TEST(output, a_display_shader_hands_its_colour_over)
     std::string out;
     CHECK(wrapped("#include \"common.h\"\nstruct v2p { float2 tc : TEXCOORD0; };\nfloat4 main( v2p I ) : SV_Target\n{\n\treturn I.tc.xyxy;\n}\n",
               out), "one colour");
-    CHECK(has(out, "#include \"da_scene_output.h\"\n#line 1\n#include \"common.h\"\n"), "%s", out.c_str());
+    CHECK(out.starts_with("#define DA_SCENE_DISPLAYED\n#line 1\n#include \"da_scene_output.h\"\n#line 1\n#include \"common.h\"\n"),
+        "%s", out.c_str());
     CHECK(has(out, "float4 da_display_main( v2p I );"), "%s", out.c_str());
     CHECK(has(out, "float4 main( v2p I ) : SV_Target { return da_scene_output(da_display_main(I)); } float4 da_display_main( v2p I )\n{"),
         "%s", out.c_str());
@@ -116,6 +117,8 @@ TEST(output, the_file_with_the_entry_decides)
 
     CHECK(TakeIntoScene(new_setup, folder({ { "particle.ps", theirs } }), out), "it writes a display's colour");
     CHECK(!has(out, "hlsl 2021"), "the language is the mod's: %s", out.c_str());
+    // What it includes knows from its first line that the scene it reads is in a display's colours.
+    CHECK(out.starts_with("#define DA_SCENE_DISPLAYED\n#line 1\n"), "%s", out.c_str());
     CHECK(has(out, "#define PARTICLE_ADD\n#include \"da_scene_output.h\"\n#line 1\n#include \"common.h\"\n"), "%s", out.c_str());
     CHECK(has(out, "return da_scene_output(da_display_main(I)); }"), "%s", out.c_str());
     CHECK(has(out, "\n#line 4\nfloat4 more;\n") && !has(out, "particle.ps"), "%s", out.c_str());

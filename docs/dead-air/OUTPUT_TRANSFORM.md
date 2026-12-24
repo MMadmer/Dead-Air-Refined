@@ -43,7 +43,8 @@ blur, the depth of field, the sharpening and the water's medium, which all mix l
 6. the visor's drops, the dirt, the grain, the player's gamma, the dither.
 
 The rays' hits (`rt/rt_material.hlsli`) and every forward pass stop before step 1: `da_tone.h` is the one copy of the
-curve, and the only shaders that run it are this transform and those that go the way back.
+curve, and the only shaders that run it are this transform, those that go the way back, and `da_scene_display.ps`, which makes
+the picture that section 3 gives a shader of the original's kind.
 
 ## 3. Shaders that write a display's colour
 
@@ -71,6 +72,26 @@ shader, and its target held them to 1. They go on working as they are.
   `main` returns, when the shader's own file defines the structure. What it writes into the others stays as written.
 - A shader whose structure lies in a file it includes (the original's G-buffer), or whose parameter list has a preprocessor
   directive in it, is not converted. One that calls `tonemap()` gets the exposed light from it and writes that.
+
+### What such a shader reads of the scene
+
+It is made for the picture as much as it writes it: toned, graded, held to 1. So it is given that picture, under the names it
+always read (`SPS::states_light` says whether a shader states light, `StatesLight` whether its text does):
+
+- The passes that read the scene after the forward ones - FXAA (`s_base0`), SMAA (`s_image`), the TAA's resolve, the sun
+  shafts' mask and mix (`sScene`), the last pass (`combine_2_*.ps`, `s_image`): `CRenderTarget::scene_for` brings
+  `$user$generic0` into the form the next of them is made for, by `da_scene_display.ps`, and back into light by
+  `da_scene_light.ps` before one that states light. With an upscaler a last pass of the kind reads
+  `$user$upscaled_display`, a copy made for it.
+- The copy of the scene that the water and the puddles read (`$user$ssr`): a shader of the kind has `$user$ssr_display`
+  bound in its place (`CBlender_Compile::r_dx11Texture`), which `pass_grab` makes while such a shader is loaded.
+- The headers of the game follow (`DA_SCENE_DISPLAYED`, defined in the text `TakeIntoScene` makes): `da_scene_shown` and
+  `da_display_toned` leave the picture as it is, `da_scene_fold` does not fold it, the visor's drops take the curve the
+  shader names in `DA_VISOR_TONE`, and `da_uw_medium` has its form for a picture. A last pass made from the one of 1.6.8 or
+  from the original's therefore looks as it did there.
+
+What is brighter than the display's white ends at white in the first such pass, as it did in the original's eight-bit
+target: with an HDR output the picture then has no highlights. Where no such shader is loaded nothing of this runs.
 
 A mod that brings a shader for the scene in today's language writes light:
 

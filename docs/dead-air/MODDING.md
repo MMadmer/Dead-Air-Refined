@@ -2217,6 +2217,12 @@ from `shadow.h` instead of a bare `float2`.
   there: a look that is always on - a sepia, a vignette, black bars - may live in it. One that says `#pragma hlsl 2021` in its
   first line runs like the game's own, only while an effector (an injury, a psi field, a blowout, a dream) has something to
   change; a look for every frame leaves that line out.
+- **The last pass, the sun shafts and the edge filters** (`combine_2_naa.ps`, `combine_2_aa.ps` and their `_d` forms,
+  `sunshaftsmask.ps`, `sunshaftsdisplay.ps`, `fxaa_main.ps`, `smaa_*.ps`) made for the original game or for Refined up to
+  1.6.8 read the scene in `s_image`, `sScene` or `s_base0` as they did there: the picture after the tone curve and before
+  `ACESFilm`, 0 to 1. The same holds for the copy of the scene a water's or a puddle's shader reads (`$user$ssr`). One
+  that says `#pragma hlsl 2021` in its first line reads linear light at the frame's exposure, up to 64, in all of them, and
+  a last pass makes the picture of it itself: `da_display` in `da_display.h` (`OUTPUT_TRANSFORM.md`, sections 2 and 3).
 
 ### The compiler: DXC to SPIR-V
 
