@@ -130,6 +130,40 @@ TEST(assets, what_is_needed_sooner_is_loaded_first)
     CHECK(told.finished.size() == 7 && told.gone.size() == 7);
 }
 
+TEST(assets, what_a_loader_has_begun_is_not_read_ahead)
+{
+    Told told;
+    Lane lane;
+    std::atomic<int> looked_up{};
+    std::atomic<bool> held{}, go{};
+    const auto wish = [&looked_up](ReadAhead::Batch&) { ++looked_up; };
+    // The job stays at the first wish until it is let go, the others wait for it.
+    ReadAhead::add({}, [&](ReadAhead::Batch&) {
+        held = true;
+        while (!go)
+            std::this_thread::yield();
+    });
+    while (!held)
+        std::this_thread::yield();
+
+    const Ticket taken = lane.add(std::make_unique<Letter>(told, 't'), order(Priority::Missing));
+    const Ticket waits = lane.add(std::make_unique<Letter>(told, 'w'), order(Priority::Visible));
+    lane.read_ahead(taken, wish);
+    lane.read_ahead(waits, wish);
+    lane.finish_now(taken);
+    lane.read_ahead(taken, wish);
+    lane.read_ahead({}, wish);
+    std::atomic<bool> last{};
+    ReadAhead::add({u32(Priority::Derived)}, [&last](ReadAhead::Batch&) { last = true; });
+    go = true;
+    const tests::Stopwatch watch;
+    while (!last && watch.ms() < 10000.)
+        std::this_thread::yield();
+    const ReadAhead::Pause end;
+    CHECK(last && looked_up == 1, "%d", looked_up.load());
+    lane.finish_now(waits);
+}
+
 TEST(assets, a_need_moves_forward_and_never_back)
 {
     Told told;

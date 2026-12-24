@@ -20,7 +20,6 @@
 #include "xrAssets/Lane.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Hitches.h"
-#include "xrCore/ReadAhead.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
@@ -137,9 +136,9 @@ size_t instance_bytes(const ModelBase& base)
 }
 
 // The file of a model on its way, and those of the motions it names that no model has.
-void read_ahead(const xr_string& file)
+void read_ahead(Assets::Ticket coming, const xr_string& file)
 {
-    ReadAhead::add([file](ReadAhead::Batch& batch) {
+    Assets::lane().read_ahead(coming, [file](ReadAhead::Batch& batch) {
         batch.file(file.c_str(), ReadAhead::Batch::WHOLE, [](ReadAhead::Batch& more, Platform::Bytes bytes) {
             IReader model(const_cast<u8*>(bytes.data()), bytes.size());
             motion_sets::each_named(model, [&more](pcstr name) {
@@ -381,9 +380,9 @@ Assets::Ticket CModelPool::Announce(pcstr name, const Assets::Order& order, Mode
     Assets::Ticket& ticket = m_asked[model->key];
     if (!Assets::lane().raise(ticket, order))
     {
+        ticket = Assets::lane().add(std::make_unique<Coming>(*this, model), order);
         if (!model->file.empty())
-            read_ahead(model->file);
-        ticket = Assets::lane().add(std::make_unique<Coming>(*this, std::move(model)), order);
+            read_ahead(ticket, model->file);
     }
     return ticket;
 }

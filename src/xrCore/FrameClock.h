@@ -15,8 +15,9 @@ struct FrameClock
     double simSeconds{};
 
     // What waves and scrolling textures take: t, 10 t, t / 10 and sin t. A float of seconds has steps of 4 ms after nine
-    // hours, so t begins again every four: after 720 whole turns of sin(t / 10) that are 14,200 seconds to a millisecond.
-    // A sine at any multiple of 0.05 radians a second and a texture at any of 0.005 lengths a second pass it unseen.
+    // hours, so t begins again every four: after 226 whole turns of sin(t / 10) that are 14,200 seconds to a millisecond.
+    // sin(k t) passes it unseen when 2260 k is a whole number, as for every multiple of 0.05 radians a second, and a
+    // texture that moves by v lengths a second when 14200 v is, as for every multiple of 0.005.
     static constexpr double kWavePeriod = 4520.0 * std::numbers::pi;
     float waves[4]{};
 

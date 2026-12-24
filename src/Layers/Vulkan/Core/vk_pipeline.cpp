@@ -934,7 +934,7 @@ void PipelineCache::SendLink()
     if (m_optimizer->stop || m_optimizer->sent || m_optimizer->links.empty())
         return;
     m_optimizer->sent = true;
-    m_optimizer->job = TaskScheduler->AddJob(JobPriority::Normal, "pipeline link", [this] { OptimizeNext(); });
+    m_optimizer->job = TaskScheduler->AddServiceJob(JobPriority::Normal, "pipeline link", [this] { OptimizeNext(); });
 }
 
 void PipelineCache::OptimizeNext()

@@ -254,8 +254,16 @@ Assets::Ticket part(CTexture* t)
     return job->ticket;
 }
 
-// The lock is held; what is answered is to be dropped outside of it.
-Assets::Ticket place_request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float need, bool batch = false)
+// What is left to do outside of the lock.
+struct Placed
+{
+    Assets::Ticket stale; // to be dropped
+    Assets::Ticket made; // whose file is to be read ahead,
+    u32 top{}; // from this mip on
+};
+
+// The lock is held.
+Placed place_request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float need, bool batch = false)
 {
     // The level a pass needs comes with the file on its way and takes the place of a step down; a batch waits for a file
     // on its way. Another season's file takes the place of all.
@@ -268,7 +276,8 @@ Assets::Ticket place_request(CTexture* t, Ask ask, u32 level, Assets::Priority p
             Assets::lane().raise(under_way->ticket, order);
         return {};
     }
-    const Assets::Ticket stale = part(t);
+    Placed placed;
+    placed.stale = part(t);
     auto job = std::make_unique<DaTextureRequest>();
     DaTextureRequest* const made = job.get();
     made->texture = t;
@@ -281,37 +290,45 @@ Assets::Ticket place_request(CTexture* t, Ask ask, u32 level, Assets::Priority p
     // (A loader that takes it at once waits for the lock.)
     made->ticket = Assets::lane().add(std::make_unique<TextureWork>(std::move(job)), order);
 
-    u32 top = level;
+    placed.made = made->ticket;
+    placed.top = level;
     if (ask == Ask::Level)
-        top = t->m_askedTop.load(std::memory_order_relaxed);
+        placed.top = t->m_askedTop.load(std::memory_order_relaxed);
     else if (ask == Ask::File && da_texture_streams(t->cName.c_str()))
-        top = std::max({da_texture_tail_top, t->m_askedTop.load(std::memory_order_relaxed),
+        placed.top = std::max({da_texture_tail_top, t->m_askedTop.load(std::memory_order_relaxed),
             t->m_residentTop.load(std::memory_order_relaxed)});
-    texture_read_ahead(t->cName, top);
-    return stale;
+    return placed;
+}
+
+// The lock is not held.
+void follow(const CTexture& t, const Placed& placed)
+{
+    Assets::lane().drop(placed.stale);
+    if (placed.made)
+        texture_read_ahead(placed.made, t.cName, placed.top);
 }
 
 void request(CTexture* t, Ask ask, u32 level, Assets::Priority priority, float need = 0.f, bool batch = false)
 {
-    Assets::Ticket stale;
+    Placed placed;
     {
         const std::lock_guard guard(g.lock);
-        stale = place_request(t, ask, level, priority, need, batch);
+        placed = place_request(t, ask, level, priority, need, batch);
     }
-    Assets::lane().drop(stale);
+    follow(*t, placed);
 }
 
 // The first file of a texture nobody asked for: by one of the threads that miss it.
 void request_missing(CTexture* t)
 {
-    Assets::Ticket stale;
+    Placed placed;
     {
         const std::lock_guard guard(g.lock);
         if (t->flags.bLoaded || t->m_filePending.exchange(true, std::memory_order_relaxed))
             return;
-        stale = place_request(t, Ask::File, 0, Assets::Priority::Visible, 0.f);
+        placed = place_request(t, Ask::File, 0, Assets::Priority::Visible, 0.f);
     }
-    Assets::lane().drop(stale);
+    follow(*t, placed);
 }
 
 struct Retired

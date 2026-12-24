@@ -4,7 +4,7 @@
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Image/gvk_image.h"
-#include "xrCore/ReadAhead.h"
+#include "xrAssets/Lane.h"
 
 namespace xray::render
 {
@@ -419,9 +419,9 @@ static Platform::Bytes chain_bytes(Platform::Bytes file, u32 skipped, u32 top)
     return begin < end ? file.subspan(size_t(begin), size_t(end - begin)) : Platform::Bytes{};
 }
 
-void texture_read_ahead(const shared_str& name, u32 top)
+void texture_read_ahead(Assets::Ticket work, const shared_str& name, u32 top)
 {
-    ReadAhead::add([name, top](ReadAhead::Batch& batch) {
+    Assets::lane().read_ahead(work, [name, top](ReadAhead::Batch& batch) {
         // The header of either container, with the list of a KTX2 file's levels.
         constexpr size_t HEADER = 4096;
         string_path fn;

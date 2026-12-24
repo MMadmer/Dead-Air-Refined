@@ -271,11 +271,11 @@ bool real_path(pcstr path, xr_string& out, xr_string& why)
         start = end + 1;
     }
 
-    // the deepest part that exists is asked for its real location; what does not exist yet
-    // cannot be a link and is appended as it is
+    // the deepest part that exists is asked for its real location, a link that leads nowhere among them: a file made by its
+    // name would be made where it leads; what does not exist yet cannot be a link and is appended as it is
     xr_string existing = absolute;
     xr_string tail;
-    while (!Platform::file_info(DiskName(existing.c_str())))
+    while (!Platform::name_exists(DiskName(existing.c_str())))
     {
         const size_t slash = existing.find_last_of('\\');
         if (slash == xr_string::npos || slash + 1 < root || existing.size() <= root)

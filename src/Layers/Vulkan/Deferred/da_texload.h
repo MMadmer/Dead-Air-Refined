@@ -5,6 +5,11 @@
 // once it is in play; and the texture helpers texture_load shares (Texture.cpp).
 #pragma once
 
+namespace Assets
+{
+struct Ticket;
+}
+
 namespace xray::render
 {
 // r__texload_stats: the last batches and this level's synchronous loads.
@@ -75,8 +80,9 @@ private:
 // The file texture_load opens for `name` (level, saves, game textures, bump fallbacks); false = none.
 // `quiet`: false instead of a logged fallback (default bump map, the "not existing" texture).
 bool texture_resolve_name(pcstr name, string_path& fn, bool quiet = false);
-// Has the bytes a load of the texture from the mip whose larger side fits `top` copies (0: the whole chain) read ahead of it.
-void texture_read_ahead(const shared_str& name, u32 top);
+// Has the bytes read ahead that this work of the lane, a load of the texture from the mip whose larger side fits `top` (0: the
+// whole chain), will copy.
+void texture_read_ahead(Assets::Ticket work, const shared_str& name, u32 top);
 // The file of `name` in `folder` in either container, DDS or KTX2: of two, the one the file system mounted last,
 // so a module's or a loose DDS replaces an archive's KTX2 as a file of the same name would (IMAGES.md, section 6).
 FileStatus texture_file(string_path& fn, pcstr folder, pcstr name);

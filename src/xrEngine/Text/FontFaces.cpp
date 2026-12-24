@@ -78,7 +78,7 @@ public:
             if (const auto it = std::find(m_waiting.begin(), m_waiting.end(), *wish); it != m_waiting.end())
                 std::rotate(it, it + 1, m_waiting.end());
         if (!m_waiting.empty() && !std::exchange(m_drawing, true))
-            m_job = TaskScheduler->AddJob(JobPriority::High, "letters", [this] { Run(); });
+            m_job = TaskScheduler->AddServiceJob(JobPriority::High, "letters", [this] { Run(); });
     }
 
     void Take(xr_vector<DrawnLetter>& drawn)

@@ -6,6 +6,8 @@
 // spot: the game thread reserves the fence value, pushes the job and goes on with the next frame.
 #pragma once
 
+#include "xrCore/Platform/Thread.h"
+
 #include <windows.h>
 
 #include <atomic>
@@ -24,13 +26,13 @@ public:
     ~Fifo() { Stop(); }
 
     template <class Run>
-    void Start(Run run, const wchar_t* name)
+    void Start(Run run, const char* name)
     {
         if (m_thread.joinable())
             return;
         m_stop = false;
         m_thread = std::thread([this, run, name]() mutable {
-            SetThreadDescription(GetCurrentThread(), name);
+            Platform::set_thread_name(name);
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
             Loop(run);
         });

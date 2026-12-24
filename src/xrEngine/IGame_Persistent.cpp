@@ -146,12 +146,13 @@ void IGame_Persistent::Level_Set(u32 id)
         path->_set(Levels[id].folder);
     }
     Level_Current = id;
-    // The level's own files, which the steps of its loading take one after another. Its textures are asked for as they are named.
-    ReadAhead::add([](ReadAhead::Batch& batch) {
+    // The level's own files, which the steps of its loading take one after another and the game stands until they are there.
+    // Its textures are asked for as they are named.
+    ReadAhead::add({}, [](ReadAhead::Batch&) {
         FS_FileSet files;
         FS.file_list(files, "$level$", FS_ListFiles | FS_RootOnly | FS_FullName, "level,level.*");
         for (const FS_File& file : files)
-            batch.file(file.name.c_str());
+            ReadAhead::add({}, [name = file.name](ReadAhead::Batch& batch) { batch.file(name.c_str()); });
     });
     m_loading.reach(LEVEL_KNOWN);
 }

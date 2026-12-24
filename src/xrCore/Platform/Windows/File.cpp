@@ -132,17 +132,30 @@ bool holds(const std::wstring& name, std::span<const Bytes> parts)
     return true;
 }
 
-// Scanners and indexers hold a file they have just seen for some milliseconds. Tries again for a quarter of a second.
+bool nothing_there(const DWORD error) { return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND; }
+
+// Scanners and indexers hold a file they have just seen for some milliseconds. Tries again for a quarter of a second to get a
+// name. Access is also denied where nobody may write, and a wait changes nothing there: only a file of that name, which may
+// be held or about to go, is waited for then.
 template <typename Try>
-bool insist(Try&& attempt)
+bool insist(const std::wstring& name, Try&& attempt)
 {
     for (DWORD pause = 1;; pause *= 2)
     {
         if (attempt())
             return true;
         const DWORD error = GetLastError();
-        if (pause > 128 || (error != ERROR_SHARING_VIOLATION && error != ERROR_LOCK_VIOLATION && error != ERROR_ACCESS_DENIED))
+        bool held = error == ERROR_SHARING_VIOLATION || error == ERROR_LOCK_VIOLATION;
+        if (error == ERROR_ACCESS_DENIED)
+        {
+            const DWORD attributes = GetFileAttributesW(name.c_str());
+            held = attributes == INVALID_FILE_ATTRIBUTES ? !nothing_there(GetLastError()) : !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+        }
+        if (!held || pause > 128)
+        {
+            SetLastError(error);
             return false;
+        }
         Sleep(pause);
     }
 }
@@ -205,6 +218,8 @@ std::optional<FileInfo> file_info(pcstr path)
     return file && GetFileInformationByHandle(file, &target) ? std::optional(told(target)) : std::nullopt;
 }
 
+bool name_exists(pcstr path) { return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES || !nothing_there(GetLastError()); }
+
 std::filesystem::path native_path(pcstr path) { return WidenAnsi(path); }
 
 std::vector<FolderEntry> folder_entries(pcstr folder)
@@ -254,7 +269,8 @@ void remove_folder(pcstr path) { remove_tree(WidenAnsi(path)); }
 
 std::error_code rename(pcstr from, pcstr to, const bool replace)
 {
-    return MoveFileExA(from, to, MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0)) ? std::error_code{} : last_error();
+    const auto move = [&] { return MoveFileExA(from, to, replace ? MOVEFILE_REPLACE_EXISTING : 0) != FALSE; };
+    return insist(WidenAnsi(to), move) ? std::error_code{} : last_error();
 }
 
 std::error_code set_modified(pcstr path, const s64 seconds)
@@ -345,7 +361,7 @@ std::error_code replace_file(const std::filesystem::path& path, const std::span<
         opened = CreateFileW(draft.c_str(), GENERIC_WRITE | DELETE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         return opened != INVALID_HANDLE_VALUE;
     };
-    if (!insist(open))
+    if (!insist(draft, open))
     {
         if (GetLastError() != ERROR_PATH_NOT_FOUND)
             return last_error();
@@ -353,7 +369,7 @@ std::error_code replace_file(const std::filesystem::path& path, const std::span<
         std::filesystem::create_directories(std::filesystem::path(name).parent_path(), error);
         if (error)
             return error;
-        if (!insist(open))
+        if (!insist(draft, open))
             return last_error();
     }
     const FileHandle file(opened);
@@ -366,7 +382,7 @@ std::error_code replace_file(const std::filesystem::path& path, const std::span<
         const DWORD attributes = GetFileAttributesW(name.c_str());
         if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_READONLY))
             SetFileAttributesW(name.c_str(), attributes & ~FILE_ATTRIBUTE_READONLY);
-        if (insist([&] { return take_name(file, name); }))
+        if (insist(name, [&] { return take_name(file, name); }))
             return {};
         error = last_error();
         if (write_over(name, parts, durable))
@@ -392,6 +408,12 @@ void forget_mapped_pages(const u8* data, const size_t size)
     constexpr size_t step = size_t{4} << 20;
     for (size_t at = 0; at < size; at += step)
         VirtualUnlock(const_cast<u8*>(data) + at, std::min(step, size - at));
+}
+
+void forget_cached_file(pcstr path)
+{
+    // The system empties the cache of a file that is opened to be read past it.
+    const FileHandle file(CreateFileA(path, GENERIC_READ, SHARE_ALL, nullptr, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, nullptr));
 }
 
 bool flush_to_disk(pcstr path)

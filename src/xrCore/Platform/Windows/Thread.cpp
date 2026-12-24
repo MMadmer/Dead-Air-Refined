@@ -6,14 +6,21 @@
 
 #include <windows.h>
 #include <algorithm>
+#include <cstring>
 #include <memory>
 
 #pragma comment(lib, "Synchronization.lib")
 
 namespace Platform
 {
+namespace
+{
+thread_local char t_name[64]{};
+}
+
 void set_thread_name(pcstr name)
 {
+    strncpy_s(t_name, name, _TRUNCATE);
     wchar_t wide[64];
     if (MultiByteToWideChar(CP_UTF8, 0, name, -1, wide, static_cast<int>(std::size(wide))))
         SetThreadDescription(GetCurrentThread(), wide);
@@ -29,6 +36,8 @@ std::string thread_name()
     LocalFree(wide);
     return name;
 }
+
+pcstr given_thread_name() noexcept { return t_name; }
 
 void set_thread_priority(const ThreadPriority priority)
 {
