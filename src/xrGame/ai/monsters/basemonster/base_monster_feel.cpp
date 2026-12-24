@@ -211,35 +211,18 @@ void CBaseMonster::HitEntity(
     }
 }
 
-bool CBaseMonster::feel_vision_isRelevant(IGameObject* O)
+Perception::Notice CBaseMonster::eye_notices(IGameObject& object)
 {
-    if (!g_Alive())
-        return false;
-    if (nullptr == smart_cast<CEntity*>(O))
-        return false;
+    using Perception::Notice;
 
-    if ((O->GetSpatialData().type & STYPE_VISIBLEFORAI) != STYPE_VISIBLEFORAI)
-        return false;
+    if (m_bSleep || !object.cast_entity())
+        return Notice::Nothing;
 
-    // если спит, то ничего не видит
-    if (m_bSleep)
-        return false;
-
-    // если не враг - не видит
-    CEntityAlive* entity = smart_cast<CEntityAlive*>(O);
-    if (entity && entity->g_Alive())
-    {
-        if (!EnemyMan.is_enemy(entity))
-        {
-            // если видит друга - проверить наличие у него врагов
-            CBaseMonster* monster = smart_cast<CBaseMonster*>(entity);
-            if (monster && !m_skip_transfer_enemy)
-                EnemyMan.transfer_enemy(monster);
-            return false;
-        }
-    }
-
-    return true;
+    // Of the living only the enemies are looked at; from its own kind it learns whom they fight.
+    const CEntityAlive* creature = object.cast_entity_alive();
+    if (creature && creature->g_Alive() && !EnemyMan.is_enemy(creature))
+        return object.cast_base_monster() ? Notice::Kin : Notice::Nothing;
+    return Notice::Look;
 }
 
 void CBaseMonster::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element)
@@ -280,7 +263,7 @@ void CBaseMonster::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who,
     // если нейтрал - добавить как врага
     CEntityAlive* obj = smart_cast<CEntityAlive*>(who);
     if (obj && (tfGetRelationType(obj) == ALife::eRelationTypeNeutral))
-        EnemyMan.add_enemy(obj);
+        EnemyMemory.learn(*obj, Perception::Source::hit);
 }
 
 void CBaseMonster::SetAttackEffector()

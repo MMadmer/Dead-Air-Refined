@@ -222,15 +222,14 @@ bool accessible_epsilon(CBaseMonster* const object, Fvector const pos, float eps
 
 static bool enemy_inaccessible(CBaseMonster* const object)
 {
-    CEntityAlive const* enemy = object->EnemyMan.get_enemy();
-    if (!enemy)
+    if (!object->EnemyMan.get_enemy())
         return false;
 
-    u32 const enemy_vertex = enemy->ai_location().level_vertex_id();
+    u32 const enemy_vertex = object->EnemyMan.known_vertex();
     if (!ai().level_graph().valid_vertex_id(enemy_vertex))
         return true;
 
-    Fvector const enemy_pos = enemy->Position();
+    Fvector const enemy_pos = object->EnemyMan.known_position();
     Fvector const enemy_vert_pos = ai().level_graph().vertex_position(enemy_vertex);
 
     float const xz_dist_to_vertex = enemy_vert_pos.distance_to_xz(enemy_pos);
@@ -254,6 +253,11 @@ static bool enemy_inaccessible(CBaseMonster* const object)
     return false;
 }
 
+bool CBaseMonster::knows_place_of(const CEntityAlive& creature) const
+{
+    return m_omniscient || memory().visual().visible_right_now(&creature);
+}
+
 bool CBaseMonster::enemy_accessible()
 {
     if (!m_first_tick_enemy_inaccessible)
@@ -261,7 +265,7 @@ bool CBaseMonster::enemy_accessible()
 
     if (EnemyMan.get_enemy())
     {
-        u32 const enemy_vertex = EnemyMan.get_enemy()->ai_location().level_vertex_id();
+        u32 const enemy_vertex = EnemyMan.known_vertex();
         if (ai_location().level_vertex_id() == enemy_vertex)
             return false;
     }
@@ -688,7 +692,7 @@ void CBaseMonster::TranslateActionToPathParams()
 
 u32 CBaseMonster::get_attack_rebuild_time()
 {
-    float dist = EnemyMan.get_enemy()->Position().distance_to(Position());
+    float dist = EnemyMan.known_position().distance_to(Position());
     return (100 + u32(20.f * dist));
 }
 

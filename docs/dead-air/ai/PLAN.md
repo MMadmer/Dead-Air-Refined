@@ -1603,8 +1603,7 @@ Checked and left as they were:
 - Scheduler threading: the scheduler is serial. **Corrected 29.09 (review finding R1):** the object handler is not.
   With `mt_object_handler` (on by default) `CAI_Stalker::UpdateCL` queues `update_object_handler` in
   `GameFrame::creatures` with the stalker as the key, so the object handlers of different stalkers run at the
-  same time on TaskScheduler workers, next to the picture; `Exec_Visibility` waits in `GameFrame::sight` (one after
-  another, still off the main thread). Nothing the object handler reaches may run Lua, touch another NPC's state,
+  same time on TaskScheduler workers, next to the picture, after the sight of all of them (`GameFrame::sight`). Nothing the object handler reaches may run Lua, touch another NPC's state,
   advance `::Random` or fill a shared cache: the fire gate is decided on the main thread every frame
   (`da_ai_update_cl` -> `Tactics::prepare_fire`, before the object handler is queued) and `fire_continues` only reads
   it; weapon lookups for the gate and for other NPCs use `DaAi::held_weapon` (hands, else the last choice), never

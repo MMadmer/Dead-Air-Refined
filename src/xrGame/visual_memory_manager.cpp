@@ -118,6 +118,8 @@ CVisualMemoryManager::~CVisualMemoryManager()
     xr_delete(m_objects);
 }
 
+Perception::Eye& CVisualMemoryManager::eye() const { return m_object ? m_object->eye() : m_client->eye(); }
+
 void CVisualMemoryManager::reinit()
 {
     if (!m_client)
@@ -136,8 +138,7 @@ void CVisualMemoryManager::reinit()
 
     m_dead_object_check_times.clear();
 
-    if (m_object)
-        m_object->feel_vision_clear();
+    eye().clear();
 
     m_last_update_time = u32(-1);
 }
@@ -626,14 +627,8 @@ void CVisualMemoryManager::check_visibles() const
         if (!(*I).visible(mask))
             continue;
 
-        xr_vector<Feel::Vision::feel_visible_Item>::iterator i = m_object->feel_visible.begin();
-        xr_vector<Feel::Vision::feel_visible_Item>::iterator e = m_object->feel_visible.end();
-        for (; i != e; ++i)
-            if (i->O == (*I).m_object)
-            {
-                VERIFY(i->fuzzy > 0.f);
-                break;
-            }
+        [[maybe_unused]] const Perception::Eye::Target* target = m_object->eye().target((*I).m_object);
+        VERIFY(!target || target->seen);
     }
 }
 #endif
@@ -650,26 +645,6 @@ bool CVisualMemoryManager::visible(u32 _level_vertex_id, float yaw, float eye_fo
             m_object->ai_location().level_vertex_id(), m_object->Position(), _level_vertex_id));
     else
         return (false);
-}
-
-float CVisualMemoryManager::feel_vision_mtl_transp(IGameObject* O, u32 element)
-{
-    float vis = 1.f;
-    if (O)
-    {
-        IKinematics* V = smart_cast<IKinematics*>(O->Visual());
-        if (V)
-        {
-            CBoneData& B = V->LL_GetData((u16)element);
-            vis = GMLib.GetMaterialByIdx(B.game_mtl_idx)->fVisTransparencyFactor;
-        }
-    }
-    else
-    {
-        CDB::TRI* T = Level().ObjectSpace.GetStaticTris() + element;
-        vis = GMLib.GetMaterialByIdx(T->material)->fVisTransparencyFactor;
-    }
-    return vis;
 }
 
 struct CVisibleObjectPredicateEx
@@ -754,13 +729,7 @@ void CVisualMemoryManager::update(float time_delta)
     VERIFY(m_objects);
     m_visible_objects.clear();
 
-    if (m_object)
-        m_object->feel_vision_get(m_visible_objects);
-    else
-    {
-        VERIFY(m_client);
-        m_client->feel_vision_get(m_visible_objects);
-    }
+    eye().seen(m_visible_objects);
 
     {
         xr_vector<CVisibleObject>::iterator I = m_objects->begin();

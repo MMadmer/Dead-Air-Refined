@@ -109,7 +109,6 @@ public:
     // -----------------------------------------------------------------
 
     void UpdateGoal(CEntity* pE, const SMemberGoal& goal);
-    void InformSquadAboutEnemy(CEntityAlive const* const enemy);
     void UpdateCommand(const CEntity* pE, const SSquadCommand& com);
 
     void GetGoal(CEntity* pE, SMemberGoal& goal);
@@ -125,7 +124,7 @@ public:
 
     // The live members of the squad, the object aside, within the radius of it.
     u8 get_count(const CEntity* object, float radius);
-    void set_squad_index(const CEntity* m_enemy);
+    void set_squad_index(const CEntity* enemy, const Fvector& place);
     void set_rat_squad_index(const CEntity* m_enemy);
     u8 get_index(CEntity* m_object) const;
 
@@ -162,7 +161,7 @@ public:
     void Attack_AssignTargetDir(ENTITY_VEC& members, const CEntity* enemy);
 
     // Numbers the live members from the nearest to the entity and gives them back in that order.
-    const ENTITY_VEC& index_by_distance(const CEntity* entity);
+    const ENTITY_VEC& index_by_distance(const Fvector& place);
 
     ////////////////////////////////////////////////////////////////////////////////////////
 

@@ -22,7 +22,7 @@ private:
 
 public:
     CActorMemory(CActor* actor);
-    bool feel_vision_isRelevant(IGameObject* object) override;
+    Perception::Notice eye_notices(IGameObject& object) override;
     void camera(Fvector& position, Fvector& direction, Fvector& normal, float& field_of_view,
         float& aspect_ratio, float& near_plane, float& far_plane) override;
 };

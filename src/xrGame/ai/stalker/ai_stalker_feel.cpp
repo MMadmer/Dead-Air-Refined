@@ -14,21 +14,33 @@
 #include "sight_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "stalker_animation_manager.h"
+#include "da_ai_knowledge.h"
+#include "da_ai_senses.h"
 
 #ifdef DEBUG
 #include "ai_debug.h"
 extern Flags32 psAI_Flags;
 #endif // DEBUG
 
-bool CAI_Stalker::feel_vision_isRelevant(IGameObject* O)
+Perception::Notice CAI_Stalker::eye_notices(IGameObject& object)
 {
-    if (!g_Alive())
-        return false;
-    CEntityAlive* E = smart_cast<CEntityAlive*>(O);
-    CInventoryItem* I = smart_cast<CInventoryItem*>(O);
-    if (!E && !I)
-        return (false);
-    return (true);
+    return object.cast_entity_alive() || object.cast_inventory_item() ? Perception::Notice::Look : Perception::Notice::Nothing;
+}
+
+// People trace like bullets, back faces too, and what hides a body in part slows the recognition down instead of stopping
+// it.
+Perception::Watcher::Rays CAI_Stalker::eye_rays()
+{
+    return {DaAi::Sense::vision_threshold(*this, inherited::eye_rays().threshold), DaAi::Sense::ray_flags()};
+}
+
+const IGameObject* CAI_Stalker::eye_keeps_on() { return DaAi::Sense::retraced(*this); }
+
+const Perception::Belief* CAI_Stalker::belief(u16 id) const { return DaAi::Know::belief(*this, id); }
+
+void CAI_Stalker::learn(const CEntityAlive& creature, const Perception::Estimate& word)
+{
+    DaAi::Know::observe(*this, &creature, word);
 }
 
 void CAI_Stalker::renderable_Render(u32 context_id, IRenderable* root)
