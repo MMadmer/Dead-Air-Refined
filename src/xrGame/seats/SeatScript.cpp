@@ -129,6 +129,12 @@ bool drive_to(CScriptGameObject* who, const Fvector& place, const float fastest,
     return ::drive_to(who, place, ahead, fastest);
 }
 
+bool drive_to_point(CScriptGameObject* who, const pcstr path, const float fastest)
+{
+    CCustomMonster* const body = driver_of(who);
+    return body && path && body->seat_driver().go_to_point(path, fastest);
+}
+
 bool drive_along(CScriptGameObject* who, const pcstr path, const float fastest)
 {
     CCustomMonster* const body = driver_of(who);

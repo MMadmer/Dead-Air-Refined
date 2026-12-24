@@ -1236,6 +1236,7 @@ fast as the vehicle goes.
 | Function of `game_object` | Where he drives |
 |---|---|
 | `drive_to(place, speed)`, `drive_to(place, speed, ahead)` | To a place in the world, or as near to it as there is room; `ahead` is a wish for the way he looks there. |
+| `drive_to_point(path, speed)` | To the first point of a patrol path, as `drive_to` does; the second one is what he looks at there. A path of a script that moves leads him along with it. False: the level has no such path. |
 | `drive_along(path, speed)` | By the points of a patrol path from the nearest one on, without a stop, as an NPC walks one: by the weights of its links, back only where there is nowhere else. He stops at a point that leads nowhere, and passes over one he cannot get to. False: the level has no such path. |
 | `drive_after(object, gap, speed)` | In the tracks of another vehicle, a creature or the player, on foot or in a seat, so many metres behind; he stands when that one does. |
 | `drive_stop()` | He stops where he is and holds the hand brake. |
@@ -1278,7 +1279,7 @@ on_signal = arrived | walker@post
 | `vehicle` | The story id of the object with the seats, or `nearest`: the nearest one within `radius` metres (50) that has a seat for him - one that somebody drives, for a gunner any with a weapon to aim. Left out: what he sits in already. `vehicle_id` names it by its object id, for a section a script writes. |
 | `seat` | `driver`, `gunner`, `passenger`, the number of the seat, or `any` (the default): the first one free. A seat somebody is on his way to is not free for the others. |
 | `path_drive` | The driver drives along this patrol path, as `drive_along` does. |
-| `path_goal` | He drives to the first point of this path; a second point says which way he looks there. |
+| `path_goal` | He drives to the first point of this path, as `drive_to_point` does; a second point says which way he looks there. |
 | `follow`, `gap` | He drives after the object of this story id, or after the player (`actor`), so many metres behind (12). `follow_id` names it by its object id. |
 | `speed` | Kilometres an hour at most; 0, the default, is as fast as the vehicle goes. |
 | `crew` | He sets off when so many sit in the vehicle, himself among them. |

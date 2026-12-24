@@ -536,12 +536,15 @@ A narrow vehicle and a wide one ask the same space for the room they need.
 under the driver's restrictions, has the next section found before the last one ends, and answers with the `ControlIntent` of
 a frame. Nothing of it is saved, and it knows no class of vehicle.
 - Of two places in a row it goes by the first without a stop: the way to the second is found from the end of the way to the
-  first and put after it. When there is none, the vehicle stops at the first and looks for it from there.
+  first and put after it. When there is none, the vehicle stops at the first and looks for it from there. What is known of
+  the places is `Nav::DriveGoals`: a driver who is told something new, or passes a place over for having no way there, keeps
+  of it only what is true of the place he goes to next.
 - It is no faster than it can stop on the ground its driver has seen (`Nav::speed_within`): he looks along the line from his
   eyes, through what is transparent and as far as the fog and the light let him, some looks a frame, and what he has seen he
   knows. So a corner, a crest and the dark slow it down by themselves.
 - A vehicle that pushes and does not get on is stopped by something nobody told it of. It takes that for an obstacle right
-  before it and looks for another way; stuck so about one place several times, it leads nowhere.
+  before it and looks for another way; stuck so about one place several times, it leads nowhere. After the rest of who found
+  no way it looks again, as if nothing had stood there.
 
 **The air, the surfaces and the roads are kept one way.** A level nobody asks about costs nothing, and nothing of them is
 kept on the disk.
@@ -589,9 +592,9 @@ actor, an NPC and a turret's gunner sit in it the same way, and no code of the a
   the room (`ExitSearch` over an `ExitRoom`, which the native tests make up), puts the body where the seat is in every
   frame, and tells the body (`sat_down`, `got_up`) and the scripts. Whoever sits hands the seat a `ControlIntent` a turn:
   the player's comes from his keys, an NPC's from the order of a script and from `SeatGunner`, which aims a seat's weapon.
-- `SeatDriver` is whoever drives without a hand on the keys: to a place, along a patrol path, after another one. It puts the
-  places it goes by into a `DriveCourse`, which knows the way to look at each of them, hands them two at a time to its
-  `CDriveRoute`, keeps the engine and the lights, and tells what came of it. What it drives it knows by `SeatDrive` alone,
+- `SeatDriver` is whoever drives without a hand on the keys: to a place, to where a script moves a point, along a patrol
+  path, after another one. It puts the places it goes by into a `DriveCourse`, which knows the way to look at each of them,
+  hands them two at a time to its `CDriveRoute`, keeps the engine and the lights, and tells what came of it. What it drives it knows by `SeatDrive` alone,
   which the host fills from the chassis (`SeatHost::drive_of`), a car with its headlights. The errand ends with the seat,
   and nothing of it is saved: whoever gave it gives it again.
 - `SeatGunner` lays the weapon on the place its bullet meets the target at (`combat::meeting`): the target runs on, and what

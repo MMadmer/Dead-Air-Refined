@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// What a level is kept in (xrNav/TileStore.h): which tiles are made, who hears that one is another and which go. When the way
-// to a place is looked for again (xrNav/Pursuit.h).
+// What a level is kept in (xrNav/TileStore.h): which tiles are made, who hears that one is another and which go. When the
+// way to a place is looked for again (xrNav/Pursuit.h), and what is known of the places a driver goes to
+// (xrNav/DriveGoals.h).
 #include "xrCore/xrCore.h"
 
 #include "check.h"
 
-#include "xrNav/Pursuit.h"
+#include "xrNav/DriveGoals.h"
 #include "xrNav/TileStore.h"
 
 #include <vector>
@@ -42,6 +43,22 @@ private:
     Outcome solve(bool) override { return next; }
     void answer(Outcome) override {}
 };
+
+Nav::Service::Workers who_works_for_goers()
+{
+    goers_at_work.clear();
+    return {[](Nav::Agent& agent, const void*) { goers_at_work.push_back(&agent); },
+        [](Nav::Agent& agent) { std::erase(goers_at_work, &agent); }};
+}
+
+void answer_goers(Nav::Service& service, const u32 now)
+{
+    std::vector<Nav::Agent*> agents;
+    agents.swap(goers_at_work);
+    for (Nav::Agent* agent : agents)
+        agent->work();
+    service.deliver(now);
+}
 } // namespace
 
 TEST(nav, tiles_are_made_in_the_order_they_are_asked_for)
@@ -120,16 +137,7 @@ TEST(nav, tiles_are_looked_at_only_when_something_has_changed)
 
 TEST(nav, a_way_is_looked_for_again_when_it_leads_elsewhere)
 {
-    goers_at_work.clear();
-    Nav::Service service({[](Nav::Agent& agent, const void*) { goers_at_work.push_back(&agent); },
-        [](Nav::Agent& agent) { std::erase(goers_at_work, &agent); }});
-    const auto frame = [&](const u32 now) {
-        std::vector<Nav::Agent*> agents;
-        agents.swap(goers_at_work);
-        for (Nav::Agent* agent : agents)
-            agent->work();
-        service.deliver(now);
-    };
+    Nav::Service service(who_works_for_goers());
     using enum Pursuit::Look;
     Goer goer(service, {.failures = 1, .rest = 5000, .of_the_question = true});
     Pursuit pursuit(1000);
@@ -146,7 +154,7 @@ TEST(nav, a_way_is_looked_for_again_when_it_leads_elsewhere)
     CHECK(look({40.f, 0.f, 0.f}, 0) == Anew && ask({40.f, 0.f, 0.f}, 0));
     CHECK(look({45.f, 0.f, 0.f}, 0) == Waits, "a goal that goes on lets a search for it finish");
     CHECK(look({60.f, 0.f, 0.f}, 0) == Anew);
-    frame(0);
+    answer_goers(service, 0);
     CHECK(look({40.5f, 0.f, 0.f}, 1) == Holds && look({45.f, 0.f, 0.f}, 1) == Waits && look({45.f, 0.f, 0.f}, 1000) == Again);
     leads = false;
     CHECK(look({40.f, 0.f, 0.f}, 999) == Waits && look({40.f, 0.f, 0.f}, 1000) == Again);
@@ -154,9 +162,66 @@ TEST(nav, a_way_is_looked_for_again_when_it_leads_elsewhere)
     // Who found no way rests, but not from the way to another place.
     goer.next = Outcome::NoWay;
     CHECK(ask({40.f, 0.f, 0.f}, 1000));
-    frame(1000);
+    answer_goers(service, 1000);
     CHECK(look({40.f, 0.f, 0.f}, 2000) == Again && !ask({40.f, 0.f, 0.f}, 2000));
     CHECK(look({0.f, 0.f, 40.f}, 2001) == Anew && ask({0.f, 0.f, 40.f}, 2001));
     pursuit.ends();
     CHECK(look({0.f, 0.f, 40.f}, 2002) == Anew);
+}
+
+TEST(nav, what_a_driver_was_told_before_counts_no_more)
+{
+    using enum Pursuit::Look;
+    Nav::Service service(who_works_for_goers());
+    Goer goer(service, {});
+    Nav::DriveGoals goals(1000);
+    const Fvector first{20.f, 0.f, 0.f}, second{40.f, 0.f, 0.f}, aside{0.f, 0.f, 60.f};
+    const auto look = [&](const Fvector& one, const Fvector* const other, const u32 now) {
+        return goals.look(goer, {}, one, other, now, [] { return true; });
+    };
+
+    // By the first place and on to the second without a stop.
+    CHECK(look(first, &second, 0) == Anew);
+    goals.asks_first(first, 0);
+    goals.finds();
+    CHECK(look(first, &second, 1) == Holds && goals.wants_second());
+    goals.asks_second(second, 10, 1);
+    goals.finds();
+    CHECK(look(first, &second, 2) == Holds && !goals.wants_second() && !goals.take_passed(9));
+
+    // Told to go to the second one alone he has the way there, and goes by nothing on it.
+    goals.turn_to(second);
+    CHECK(look(second, nullptr, 3) == Holds && !goals.take_passed(10));
+    goals.stands_at_end(true);
+    CHECK(goals.is_there());
+
+    // Where he stands is not where he goes to next, and neither is the end of the line he has until another one is found.
+    goals.turn_to(aside);
+    CHECK(!goals.is_there() && look(aside, nullptr, 4) == Anew);
+    goals.asks_first(aside, 4);
+    goals.stands_at_end(true);
+    CHECK(!goals.is_there());
+    goals.finds();
+    goals.stands_at_end(true);
+    CHECK(goals.is_there());
+
+    // No way leads to one place: that is no word of the one after it, however near it is.
+    goals.asks_first(first, 5);
+    goals.finds_nothing();
+    goals.turn_to(first);
+    CHECK(goals.leads_nowhere());
+    const Fvector near_first{24.f, 0.f, 0.f};
+    goals.turn_to(near_first);
+    CHECK(!goals.leads_nowhere() && look(near_first, nullptr, 6) == Anew);
+
+    // None leads on from the first one to the second: he stops there.
+    goals.asks_first(first, 7);
+    goals.finds();
+    goals.asks_second(second, 3, 7);
+    CHECK(goals.stops_at_first(8) && !goals.wants_second() && look(first, &second, 8) == Holds);
+    goals.stands_at_end(true);
+    CHECK(goals.is_there());
+    goals.asks_second(second, 3, 9);
+    goals.turn_to(aside);
+    CHECK(!goals.stops_at_first(9), "he was told something else meanwhile");
 }

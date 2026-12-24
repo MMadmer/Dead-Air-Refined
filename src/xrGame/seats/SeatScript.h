@@ -35,6 +35,7 @@ bool seat_place(CScriptGameObject* who, CScriptGameObject* object, u32 index, Fv
 // none, or there is nothing to go by. Speeds in metres a second, 0: as fast as it goes.
 bool drive_to(CScriptGameObject* who, const Fvector& place, float fastest);
 bool drive_to(CScriptGameObject* who, const Fvector& place, float fastest, const Fvector& ahead);
+bool drive_to_point(CScriptGameObject* who, pcstr path, float fastest); // the first one of the path
 bool drive_along(CScriptGameObject* who, pcstr path, float fastest);
 bool drive_after(CScriptGameObject* who, CScriptGameObject* leader, float gap, float fastest);
 void drive_stop(CScriptGameObject* who); // where he is
