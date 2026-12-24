@@ -551,6 +551,8 @@ public:
     bool allowWeapon() const override { return true; };
     bool HUDView() const override;
     Fvector ExitPosition() override { return m_exit_position; }
+    // Where he gets out who did not choose a door.
+    void FindExit();
     Fvector ExitVelocity() override;
     void GetVelocity(Fvector& vel) { m_pPhysicsShell->get_LinearVel(vel); }
     void cam_Update(float dt, float fov) override;

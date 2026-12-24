@@ -611,6 +611,14 @@ bool CCar::Enter(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos
     return false;
 }
 
+void CCar::FindExit()
+{
+    if (!m_doors.empty())
+        m_doors.begin()->second.GetExitPosition(m_exit_position);
+    else
+        m_exit_position.set(Position());
+}
+
 bool CCar::Exit(const Fvector& pos, const Fvector& dir)
 {
     xr_map<u16, SDoor>::iterator i, e;
@@ -1605,10 +1613,7 @@ void CCar::CarExplode()
     CActor* A = OwnerActor();
     if (A)
     {
-        if (!m_doors.empty())
-            m_doors.begin()->second.GetExitPosition(m_exit_position);
-        else
-            m_exit_position.set(Position());
+        FindExit();
         A->detach_Vehicle();
         if (A->g_Alive() <= 0.f)
             A->character_physics_support()->movement()->DestroyCharacter();

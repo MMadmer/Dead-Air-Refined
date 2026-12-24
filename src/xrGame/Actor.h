@@ -43,6 +43,7 @@ class CWeaponList;
 class CEffectorBobbing;
 class CDaScriptCamEffector;
 class CHolderCustom;
+class CCar;
 struct SShootingEffector;
 
 struct SActorAdrenalineSaveState
@@ -289,6 +290,7 @@ public:
     void ConsumeAdrenalineSaveState(u16 objectId);
 public:
     void detach_Vehicle();
+    void lose_holder();
     void steer_Vehicle(float angle);
     void attach_Vehicle(CHolderCustom* vehicle);
     bool use_HolderEx(CHolderCustom* object, bool bForce);
@@ -300,6 +302,8 @@ protected:
     bool use_Holder(CHolderCustom* holder);
 
     bool use_Vehicle(CHolderCustom* object);
+    void leave_vehicle(CCar* car);
+    void leave_holder();
     void ActorUse();
     void ActorCarry();
 
