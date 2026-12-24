@@ -17,7 +17,7 @@ void CRenderTarget::phase_smap_direct(CBackend& cmd_list, light *L, u32 sub_phas
     cmd_list.set_Stencil(FALSE);
 }
 
-void CRenderTarget::phase_smap_rain(CBackend& cmd_list, const ref_rt& map, const Fmatrix& combine)
+void CRenderTarget::phase_smap_ortho(CBackend& cmd_list, const ref_rt& map, const Fmatrix& combine)
 {
     u_setrt(cmd_list, nullptr, nullptr, nullptr, map);
     cmd_list.SetViewport({0, 0, map->dwWidth, map->dwHeight, 0.0, 1.0});

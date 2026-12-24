@@ -229,7 +229,9 @@ thread's saving is the Lua line.
   does not save them when the object is collected (the refusal is logged, as `save_as` and `save_at_end` are).
 - `system_ini()`, `game_ini()` and `grizzly_ini()` made writable keep the engine's config as it is instead of reading
   it again unpatched under the engine; `save_as` on one of them writes the file as written, without what modules
-  patch of it.
+  patch of it. What a script writes into `system_ini()` holds for whoever asks the engine for that section next: an
+  object made afterwards, the ammunition and the attachments of a weapon in use. The numbers a weapon shoots by are taken
+  when it is loaded or upgraded.
 - `collectgarbage("count")` reports a heap that grows and falls back in a saw instead of a flat line; the live part
   (the heap right after a cycle) is what it was.
 - Userdata die in a slightly different order within a cycle once some were set aside. Finalizers of luabind objects do

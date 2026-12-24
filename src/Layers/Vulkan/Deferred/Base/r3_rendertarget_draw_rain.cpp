@@ -106,9 +106,9 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 
         //	Use for intermediate results
         //	Patch normal
-        u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
+        u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_Render_Depth);
 
-        cmd_list.set_Element(s_rain->E[1]);
+        cmd_list.set_Element(s_rain->E[0]);
         cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
         cmd_list.set_c("WorldX", W_dirX.x, W_dirX.y, W_dirX.z, 0.f);
         cmd_list.set_c("WorldZ", W_dirZ.x, W_dirZ.y, W_dirZ.z, 0.f);
@@ -116,60 +116,15 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         cmd_list.set_c("m_sunmask", m_clouds_shadow);
         cmd_list.set_c("RainDensity", fRainFactor, 0.f, 0.f, 0.f);
         cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
-        if (!RImplementation.o.msaa)
-        {
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, mask, 0);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-        }
-        else
-        {
-            // per pixel execution
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x80 | mask, 0);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-
-            // per sample
-            cmd_list.set_Element(s_rain_msaa[0]->E[0]);
-            cmd_list.set_c("Ldynamic_dir", L_dir.x, L_dir.y, L_dir.z, 0.f);
-            cmd_list.set_c("WorldX", W_dirX.x, W_dirX.y, W_dirX.z, 0.f);
-            cmd_list.set_c("WorldZ", W_dirZ.x, W_dirZ.y, W_dirZ.z, 0.f);
-            cmd_list.set_c("m_shadow", m_shadow);
-            cmd_list.set_c("m_sunmask", m_clouds_shadow);
-            cmd_list.set_c("RainDensity", fRainFactor, 0.f, 0.f, 0.f);
-            cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
-            cmd_list.set_CullMode(CULL_NONE);
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x80 | mask, 0);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-        }
+        cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, mask, 0);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
 
         //	Apply normal and gloss
-        cmd_list.set_Element(s_rain->E[2]);
+        cmd_list.set_Element(s_rain->E[1]);
 
-        if (!RImplementation.o.gbuffer_opt)
-        {
-            u_setrt(cmd_list, rt_Normal, rt_Color, nullptr, rt_MSAADepth);
-        }
-        else
-        {
-            u_setrt(cmd_list, rt_Position, rt_Color, nullptr, rt_MSAADepth);
-        }
-
-        if (!RImplementation.o.msaa)
-        {
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, mask, 0);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-        }
-        else
-        {
-            // per pixel execution
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x80 | mask, 0);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-
-            // per sample
-            cmd_list.set_Element(s_rain_msaa[0]->E[1]);
-            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x80 | mask, 0);
-            cmd_list.set_CullMode(CULL_NONE);
-            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
-        }
+        u_setrt(cmd_list, rt_Position, rt_Color, nullptr, rt_Render_Depth);
+        cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, mask, 0);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
     }
 }
 } // namespace xray::render

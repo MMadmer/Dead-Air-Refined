@@ -6,7 +6,6 @@
 #include "env/Sky.h"
 
 #include "env/Weather.h"
-#include "env/WeatherFrame.h"
 
 namespace env
 {
@@ -34,6 +33,9 @@ void Sky::Update(const Weather& weather)
     }
     else
         up = m_render->Show(first, second, nullptr);
+    const auto painted = up ? weather.now.sky_sun.painted : m_sun.painted;
+    m_sun = weather.now.sky_sun;
+    m_sun.painted = painted;
     if (up)
         m_weight = weather.now.weight;
 }
@@ -41,6 +43,7 @@ void Sky::Update(const Weather& weather)
 void Sky::Clear()
 {
     m_weight = 0.f;
+    m_sun = {};
     m_render->Clear();
 }
 

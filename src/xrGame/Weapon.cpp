@@ -22,9 +22,7 @@
 #include "clsid_game.h"
 #include "WeaponKnife.h"
 #include "WeaponBinocularsVision.h"
-#include "Scope.h"
-#include "Silencer.h"
-#include "GrenadeLauncher.h"
+#include "item_kinds.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "Torch.h"
 #include "xrCore/xr_token.h"
@@ -160,7 +158,6 @@ CWeapon::CWeapon()
     m_ef_weapon_type = u32(-1);
     m_UIScope = nullptr;
     m_set_next_ammoType_on_reload = undefined_ammo_type;
-    m_activation_speed_is_overriden = false;
     m_cur_scope = 0;
     m_bRememberActorNVisnStatus = false;
 }
@@ -977,6 +974,12 @@ void CWeapon::UpdatePosition(const Fmatrix& trans)
     VERIFY(!fis_zero(DET(renderable.xform)));
 }
 
+// A busy weapon can still be lowered from the eye.
+bool CWeapon::Listens(u16 cmd) const { return inherited::Listens(cmd) || (cmd == kWPN_ZOOM && IsZoomed()); }
+
+// Aim that lasts as long as its key is held is over with it.
+bool CWeapon::TapCounts(u16 cmd) const { return cmd != kWPN_ZOOM || !IsZoomEnabled() || b_toggle_weapon_aim; }
+
 bool CWeapon::Action(u16 cmd, u32 flags)
 {
     if (inherited::Action(cmd, flags))
@@ -1632,41 +1635,12 @@ void CWeapon::reinit()
 
 void CWeapon::reload(LPCSTR section)
 {
-    CShootingObject::reload(section);
     CHudItemObject::reload(section);
 
     m_strapped_mode = false;
 }
 
 void CWeapon::create_physic_shell() { CPhysicsShellHolder::create_physic_shell(); }
-bool CWeapon::ActivationSpeedOverriden(Fvector& dest, bool clear_override)
-{
-    if (m_activation_speed_is_overriden)
-    {
-        dest = m_overriden_activation_speed;
-        if (clear_override)
-        {
-            m_activation_speed_is_overriden = false;
-            Fvector unused;
-            inherited::ActivationSpeedOverriden(unused, true);
-        }
-
-        return true;
-    }
-
-    return inherited::ActivationSpeedOverriden(dest, clear_override);
-}
-
-void CWeapon::SetActivationSpeedOverride(Fvector const& speed)
-{
-    m_overriden_activation_speed = speed;
-    m_activation_speed_is_overriden = true;
-}
-
-bool CWeapon::HasActivationSpeedOverride() const
-{
-    return m_activation_speed_is_overriden || inherited::HasActivationSpeedOverride();
-}
 
 void CWeapon::activate_physic_shell()
 {

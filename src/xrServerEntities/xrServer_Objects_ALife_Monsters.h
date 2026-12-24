@@ -682,6 +682,7 @@ public:
     virtual bool synchronize_location();
     virtual void try_switch_online();
     virtual void try_switch_offline();
+    Fvector switch_position(const Fvector& actor) const override;
     virtual void switch_online();
     virtual void switch_offline();
     virtual bool redundant() const;

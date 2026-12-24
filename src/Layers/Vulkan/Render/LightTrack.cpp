@@ -175,7 +175,7 @@ void CROS_impl::update(IRenderable* O)
     const env::WeatherFrame& weather = env::frame().weather;
     Fvector accum = {weather.ambient.x, weather.ambient.y, weather.ambient.z};
     Fvector hemi = {weather.hemi_color.x, weather.hemi_color.y, weather.hemi_color.z};
-    Fvector sun_ = {weather.sun_color.x, weather.sun_color.y, weather.sun_color.z};
+    Fvector sun_ = env::frame().KeyLight().color;
     if (MODE & IRender_ObjectSpecific::TRACE_HEMI)
         hemi.mul(hemi_smooth);
     else

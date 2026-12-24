@@ -101,7 +101,7 @@ void hmodel_parts
 		{
 		const float3 k0 = sky_s0.SampleLevel( smp_rtlinear, R, mip );
 		const float3 k1 = sky_s1.SampleLevel( smp_rtlinear, R, mip );
-		env_s = da_sky_tint.rgb * lerp( k0, k1, env_color.w ) * 0.66f;
+		env_s = da_sky_color( R ) * lerp( k0, k1, env_color.w ) * 0.66f;
 		}
 		const float nv = saturate( dot( -v2Pnt, nw ) );
 		const float A = ( 0.095f + smooth * ( 0.6f + 4.19f * smooth ) ) * ( nv + 0.025f ) * exp2( 1.0f - 14.0f * nv );
@@ -121,7 +121,7 @@ float3 da_env_s()
 	{
 		const float3 k0 = sky_s0.SampleLevel( smp_rtlinear, da_env_dir, da_env_mip );
 		const float3 k1 = sky_s1.SampleLevel( smp_rtlinear, da_env_dir, da_env_mip );
-		return da_sky_tint.rgb * lerp( k0, k1, env_color.w ) * 0.66f;
+		return da_sky_color( da_env_dir ) * lerp( k0, k1, env_color.w ) * 0.66f;
 	}
 	const float3 e0s = env_s0.SampleLevel( smp_rtlinear, da_env_dir, 0 );
 	const float3 e1s = env_s1.SampleLevel( smp_rtlinear, da_env_dir, 0 );

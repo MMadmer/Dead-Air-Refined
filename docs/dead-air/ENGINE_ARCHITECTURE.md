@@ -223,6 +223,30 @@ than memory, and the entity's `UPDATE_Read` reads it there and has to read all o
 second (`CLevel::StatesOfFrameToServer`), so a frame has a small and even share of the objects. A save and the way to
 another level take the states of all of them first (`StatesToServer`), because they have to be of one moment.
 
+### Parts of an object
+
+What an object can do beside what its class is, is a part: an `ObjectPart` (`src/xrGame/parts/object_parts.h`), a small
+class that knows the object as a `CGameObject`, has keys of its own in the object's section and is asked for by its type,
+`object.part<Parts::Leaping>()`. A new ability is a part and never a class between two others; two abilities of one thing
+are two parts.
+
+- **Where parts come from.** The class gives them (`WithParts<CArtefact, Parts::Rolling>`), or the section names them
+  (`object_parts`, the table is `parts/part_kinds.cpp`), any object of the level alike. An object has one part of a kind,
+  in the order they were given, and has them before it is loaded.
+- **The moments** a part may have a word at: `load`, `spawned` and `leaving`, `frame`, `think` (the object's turn in the
+  scheduler), `hit` (on its way to the object, which gets what the parts leave of it), `event`, `body_made`,
+  `can_be_taken`. What a part does not override is known when it is compiled (`ObjectPartKind::moments`), and an object
+  none of whose parts has a word at a moment spends one test on it; an object without parts has a null pointer.
+- **A part owns what it makes** and lets go of it in `leaving`; others it remembers by `ObjectRef`. What it calls into a
+  body's contacts creates and destroys nothing. What of it a save has to keep goes into the extension save as a component
+  (`save_components.h`).
+- **A kind is a name, not a class.** The class ids and the scripts know most things by names that differ in nothing or in
+  their parts: `using CMercuryBall = ObjectKind<WithParts<CArtefact, Parts::Rolling>, "CMercuryBall">;`
+  is a type of its own, as a class of Lua has to be, registered by `register_kinds` with its bases. The kinds are lines of
+  `artefact_kinds.h`, `weapon_kinds.h` and `item_kinds.h`; a file for one that does nothing of its own is not written.
+- **What can be carried is one class**, `ItemObject<Item>` (`inventory_item_object.h`): it tells the item and its body what
+  happens to them, in one order for everything. What is taken in uses is `ItemObject<CEatableItem>`.
+
 ## 4. Jobs
 
 `TaskScheduler` (`src/xrCore/Threading`) has two lanes. **Frame**: short work somebody waits for within the frame, on
@@ -299,16 +323,25 @@ the work begins; what a script changes in them after that leaves the answer not 
 to any object: a place with a role, a camera, a pose of the occupant, controls, weapons and exits. The actor, an NPC and a
 turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
 
-**A weapon** is a core (the clock of fire, the magazine, the state timeline) on a mount (hands, a turret, a vehicle, a
-creature) that says where the muzzle is, how it moves and who answers for the shot. The core is `combat::WeaponCore`: the
-shots due in a frame leave each along the line of its own moment. The mount is `combat::IWeaponMount`: `CHandsMount` of who
+**A weapon** is a core on a mount (hands, a turret, a vehicle, a creature) that says where the muzzle is, how it moves and
+who answers for the shot. The core is `combat::WeaponCore`: the trigger, the clock of fire, the spread and the line of fire;
+the shots due in a frame leave each along the line of its own moment. What the weapon is fed with and what is being done to
+it are not the core's: the magazine is `CWeapon`'s and the timeline of states `CHudItem`'s, and a gun that is part of a model
+has one round that never ends and no states. The mount is `combat::IWeaponMount`: `CHandsMount` of who
 carries the weapon (`CEntity::weapon_mount`), `CBoneMount` of a bone of a model, `CTurretMount` of a bone on two hinges. A gun
 that is part of a model is a `CMountedGun` on either of the last two: a creature's needs the bone alone, the stationary gun,
 the car's and the helicopter's have a turret with one solver (`combat::Turret`), which works in the space of what the gun
 stands on. A platform may lean, and the speed of its muzzle goes with the bullet.
 
+What an item in the hands is doing is a state with a timeline (`combat::StateTimeline`). It lasts as long as its motion, and
+what the state is for - the rounds are in, the blade strikes, the grenade leaves the hand - is an act at a moment of it
+(`CHudItem::OnStateAct`), never the end of the motion as such: `OnAnimationEnd` only says what state comes next. The moments
+and the windows in which the player may end the state early are data (`hud_marks_def.h`). A press the item cannot act on yet
+waits in `combat::InputBuffer`; whether it can is `CHudItem::Listens`.
+
 What a weapon is comes from definitions, each section read once (`weapon_def.h`, `ammo_def.h`, a table per kind in
-`section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. An object keeps two
+`section_defs.h`): the weapon, its ammunition, the scopes, silencers and launchers it takes, the upgrades. Settings that
+changed since (`CInifile::revision`: a script wrote to them) are read by the next who asks, in place. An object keeps two
 values of its own, the numbers it shoots by (`combat::WeaponStats`) and what it is put together of (`WeaponFit`): those of its
 section with every upgrade put on it applied in turn (`CWeapon::Refit`). A key an upgrade may change is a row of the table in
 `combat/WeaponStats.cpp`. Every other value of a section that an update asks for has a definition in the same way: the bones

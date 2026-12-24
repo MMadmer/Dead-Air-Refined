@@ -27,7 +27,6 @@ protected:
     virtual ~CShootingObject();
 
     void reinit();
-    void reload(LPCSTR section){};
     void Load(const GunDef& def);
 
 private:

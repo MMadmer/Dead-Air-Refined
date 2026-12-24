@@ -1026,15 +1026,9 @@ void R_dsgraph_structure::render_hud_ui()
     const ref_rt rt_null;
     cmd_list.set_RT(nullptr, 1);
     cmd_list.set_RT(nullptr, 2);
-    auto zb = RImplementation.Target->rt_Base_Depth;
-
-    // The scene depth: separate from the base depth under MSAA and while an upscaler runs.
-    if (RImplementation.o.msaa || RImplementation.Target->rt_MSAADepth != RImplementation.Target->rt_Base_Depth)
-        zb = RImplementation.Target->rt_MSAADepth;
-
     RImplementation.Target->u_setrt(cmd_list,
         RImplementation.Target->rt_Color,
-        rt_null, rt_null, zb);
+        rt_null, rt_null, RImplementation.Target->rt_Render_Depth);
 
     levelHud->RenderActiveItemUI();
     UIRenderImpl.Flush();

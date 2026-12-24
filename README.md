@@ -347,7 +347,6 @@ versions and compatibility pins are recorded in
   what was refused.
 - [`DOOM_STUDY.md`](docs/dead-air/vulkan-native/DOOM_STUDY.md) — a frame of DOOM Eternal, read.
 - [`raytracing.md`](docs/dead-air/render-features/raytracing.md) — ray tracing.
-- [`async.md`](docs/dead-air/render-features/async.md) — asynchronous compute.
 - [`vrs.md`](docs/dead-air/render-features/vrs.md) — variable rate shading.
 - [`CLUSTERS.md`](docs/dead-air/CLUSTERS.md) — clusters and automatic levels of detail.
 - [`LIGHT_VOLUMES.md`](docs/dead-air/LIGHT_VOLUMES.md) — local lamps and their shadows.

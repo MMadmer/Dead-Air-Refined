@@ -120,10 +120,7 @@ void ResetDescription(gvk::RasterizerDesc& desc)
     desc.SlopeScaledDepthBias = 0.0f;
     desc.DepthClipEnable = TRUE;
     desc.ScissorEnable = FALSE;
-    if (RImplementation.o.msaa)
-        desc.MultisampleEnable = TRUE;
-    else
-        desc.MultisampleEnable = FALSE;
+    desc.MultisampleEnable = FALSE;
     desc.AntialiasedLineEnable = FALSE;
 }
 
@@ -134,16 +131,8 @@ void ResetDescription(gvk::DepthStencilDesc& desc)
     desc.DepthWriteMask = gvk::DEPTH_WRITE_MASK_ALL;
     desc.DepthFunc = gvk::COMPARISON_LESS;
     desc.StencilEnable = TRUE;
-    if (!RImplementation.o.msaa)
-    {
-        desc.StencilReadMask = 0xFF;
-        desc.StencilWriteMask = 0xFF;
-    }
-    else
-    {
-        desc.StencilReadMask = 0x7F;
-        desc.StencilWriteMask = 0x7F;
-    }
+    desc.StencilReadMask = 0xFF;
+    desc.StencilWriteMask = 0xFF;
 
     desc.FrontFace.StencilFailOp = gvk::STENCIL_OP_KEEP;
     desc.FrontFace.StencilDepthFailOp = gvk::STENCIL_OP_KEEP;

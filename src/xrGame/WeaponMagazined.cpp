@@ -5,9 +5,7 @@
 #include "da_ai.h"
 #include "Actor.h"
 #include "ParticlesObject.h"
-#include "Scope.h"
-#include "Silencer.h"
-#include "GrenadeLauncher.h"
+#include "item_kinds.h"
 #include "Inventory.h"
 #include "InventoryOwner.h"
 #include "xrServer_Objects_ALife_Items.h"
@@ -588,7 +586,7 @@ void CWeaponMagazined::state_Fire(float dt)
         if (iAmmoElapsed == 0)
             OnMagazineEmpty();
 
-        if (m_dwMotionCurrTm >= m_dwMotionEndTm)
+        if (!m_timeline.left())
             StopShooting();
     }
 }
@@ -839,6 +837,21 @@ void CWeaponMagazined::OnShot()
 }
 
 void CWeaponMagazined::OnEmptyClick() { PlaySound("sndEmptyClick", get_LastFP()); }
+void CWeaponMagazined::OnStateAct(u32 state)
+{
+    inherited::OnStateAct(state);
+    if (state == eReload && m_timeline.given(combat::Moment::Act) == 1)
+        ReloadMagazine();
+}
+
+// FireStart turns a shot down in these states, pending or not.
+bool CWeaponMagazined::Listens(u16 cmd) const
+{
+    const u32 state = GetState();
+    const bool deaf = state == eReload || state == eShowing || state == eHiding || state == eMisfire;
+    return inherited::Listens(cmd) && !(cmd == kWPN_FIRE && deaf);
+}
+
 void CWeaponMagazined::OnAnimationEnd(u32 state)
 {
     switch (state)
@@ -847,7 +860,6 @@ void CWeaponMagazined::OnAnimationEnd(u32 state)
         SwitchState(eIdle);
         break;
     case eReload:
-        ReloadMagazine();
         SwitchState(eIdle);
         break; // End of reload animation
     case eHiding:
