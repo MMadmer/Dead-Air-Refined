@@ -191,7 +191,7 @@ end
 
 -- Nobody gets out of what moves: who drives stops it first.
 local function get_out(npc, st, object)
-	if (npc:drive_state() ~= seat_driver.rests) then npc:drive_stop() end
+	npc:drive_stop()
 	utils.save_var(npc, "vehicle_leaves", true)
 	if (stands(st, object) and way_is_open(st, object, npc:seat_index()) and npc:leave_seat(false)) then
 		utils.save_var(npc, "vehicle_leaves", nil)
@@ -273,6 +273,7 @@ local function on_update(npc, storage)
 	if not (st.rides) then
 		st.rides = true
 		signal(st, "seated")
+		npc:drive_stop()
 	end
 	local wanted = vehicle_told(npc, st)
 	if (st.done and st.leave or wanted and wanted:id() ~= object:id()) then
