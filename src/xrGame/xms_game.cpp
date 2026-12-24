@@ -23,6 +23,7 @@
 #include "alife_spawn_registry.h"
 #include "alife_object_registry.h"
 #include "alife_graph_registry.h"
+#include "server_entity_loading.h"
 #include "xrServer.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
@@ -1418,22 +1419,28 @@ bool record_frames(const ObjectRecord& record)
     return true;
 }
 
-pcstr restore_refusal(const CALifeObjectRegistry& registry, const ObjectRecord& record)
+// Why a record gives no object, whatever the world is; null when it does.
+pcstr record_refusal(const ObjectRecord& record)
 {
     if (!pSettings->section_exist(record.section) || !pSettings->line_exist(record.section, "class"))
         return "its section is gone from the module";
     if (pSettings->r_clsid(record.section, "class") != record.clsid)
         return "its section's class is not the one it was written for";
-    if (record.parent != kNoObject)
-    {
-        CSE_ALifeDynamicObject* parent = registry.object(record.parent, true);
-        if (!parent)
-            return "its owner is gone";
-        if (xr_strcmp(parent->s_name.c_str(), record.parent_section))
-            return "its owner is no longer what it was";
-    }
     if (!record_frames(record))
         return "its record is malformed";
+    return nullptr;
+}
+
+// The same by who holds the object, once the records before its own are back in the world.
+pcstr owner_refusal(const CALifeObjectRegistry& registry, const ObjectRecord& record)
+{
+    if (record.parent == kNoObject)
+        return nullptr;
+    const CSE_ALifeDynamicObject* parent = registry.object(record.parent, true);
+    if (!parent)
+        return "its owner is gone";
+    if (xr_strcmp(parent->s_name.c_str(), record.parent_section))
+        return "its owner is no longer what it was";
     return nullptr;
 }
 
@@ -2149,6 +2156,7 @@ void OnObjectsLoaded(CALifeObjectRegistry& registry)
         CSE_ALifeDynamicObject* object{};
         shared_str module;
         bool anchor{};
+        bool claimed{}; // by the record that comes in its place
     };
     xr_vector<Found> found;
     xr_unordered_map<u16, size_t> by_id;
@@ -2192,25 +2200,46 @@ void OnObjectsLoaded(CALifeObjectRegistry& registry)
         if (module->ns != u16(chunk.type & 0xFFFF))
             s.stale_chunks.push_back(chunk.type);
         u32 restored = 0, dropped = 0;
+        struct Returning
+        {
+            const ObjectRecord* record;
+            Found* placeholder;
+            pcstr refusal; // null: the next object of the loading is its
+        };
+        xr_vector<Returning> returning;
+        returning.reserve(family.records.size());
+        ServerEntityLoading loading;
         for (const ObjectRecord& record : family.records)
         {
             const auto at = by_id.find(record.id);
-            if (at == by_id.end() || !found[at->second].object)
+            Found* const placeholder = at != by_id.end() ? &found[at->second] : nullptr;
+            if (!placeholder || !placeholder->object || placeholder->claimed)
             {
                 ++dropped;
                 Msg("! XMS: [%s] object %u [%s] dropped: its placeholder is not in the save any more",
                     module->id.c_str(), u32(record.id), record.section);
                 continue;
             }
-            Found& placeholder = found[at->second];
-            pcstr why = restore_refusal(registry, record);
+            placeholder->claimed = true;
+            const pcstr refusal = record_refusal(record);
+            returning.push_back({&record, placeholder, refusal});
+            if (refusal)
+                continue;
+            IReader reader(const_cast<u8*>(record.state), record.size);
+            loading.add(reader, reader);
+        }
+        loading.run();
+
+        u32 next = 0;
+        for (const auto& [of, placeholder, refusal] : returning)
+        {
+            const ObjectRecord& record = *of;
+            pcstr why = refusal ? refusal : owner_refusal(registry, record);
             string256 model_why;
-            remove_loaded(registry, placeholder.object);
-            CSE_ALifeDynamicObject* object = nullptr;
+            remove_loaded(registry, placeholder->object);
+            CSE_ALifeDynamicObject* const object = refusal ? nullptr : CALifeObjectRegistry::take_object(loading, next++);
             if (!why)
             {
-                IReader reader(const_cast<u8*>(record.state), int(record.size));
-                object = CALifeObjectRegistry::get_object(reader);
                 if (!object || object->ID != record.id)
                     why = "its record does not read back";
                 else if (model_missing(*object, model_why))

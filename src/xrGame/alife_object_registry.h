@@ -12,6 +12,8 @@
 
 #include <array>
 
+class ServerEntityLoading;
+
 enum class ESaveExtensionObjectType : u8
 {
     Weapon,
@@ -44,6 +46,8 @@ private:
 public:
     // The one object the stream stands before.
     static CSE_ALifeDynamicObject* get_object(IReader& file_stream);
+    // An object of the records of a save, each once and in their order; null when it is left out.
+    static CSE_ALifeDynamicObject* take_object(ServerEntityLoading& loading, u32 index);
 
 public:
     CALifeObjectRegistry(LPCSTR section);

@@ -96,9 +96,9 @@ xr_string why_another_class(const shared_str& section)
     return make_string("it was saved as %s, the class the game gives [%s]; module [%s] makes it %s", before.c_str(),
         section.c_str(), m ? m->id.c_str() : "?", pSettings->r_string(section, "class")).c_str();
 }
+} // namespace
 
-// Null for an object that is left out.
-CSE_ALifeDynamicObject* take_saved_object(ServerEntityLoading& loading, const u32 index)
+CSE_ALifeDynamicObject* CALifeObjectRegistry::take_object(ServerEntityLoading& loading, const u32 index)
 {
     using Fit = ServerEntityLoading::Fit;
     CSE_Abstract* entity = loading.take(index);
@@ -136,14 +136,13 @@ CSE_ALifeDynamicObject* take_saved_object(ServerEntityLoading& loading, const u3
     R_ASSERT2(object, "Non-ALife object in the saved game!");
     return object;
 }
-} // namespace
 
 CSE_ALifeDynamicObject* CALifeObjectRegistry::get_object(IReader& file_stream)
 {
     ServerEntityLoading loading;
     loading.add(file_stream, file_stream);
     loading.run();
-    return take_saved_object(loading, 0);
+    return take_object(loading, 0);
 }
 
 u32 CALifeObjectRegistry::load(IReader& file_stream)
@@ -167,7 +166,7 @@ u32 CALifeObjectRegistry::load(IReader& file_stream)
     u32 left_out = 0;
     for (u32 index = 0; index < count; ++index)
     {
-        if (CSE_ALifeDynamicObject* object = take_saved_object(loading, index))
+        if (CSE_ALifeDynamicObject* object = take_object(loading, index))
             add(object);
         else
             ++left_out;
