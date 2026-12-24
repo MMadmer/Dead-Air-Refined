@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "bloodsucker.h"
-#include "bloodsucker_state_manager.h"
+#include "bloodsucker_brain.h"
 #include "Actor.h"
 #include "ActorEffector.h"
 #include "Include/xrRender/KinematicsAnimated.h"
@@ -31,30 +31,26 @@ u32 const default_visibility_state_change_min_delay = 1000;
 
 float const default_full_visibility_radius = 5;
 float const default_partial_visibility_radius = 10;
-float const default_runaway_invisible_time = 3000;
 
 char const* const full_visibility_radius_string = "full_visibility_radius";
 char const* const partial_visibility_radius_string = "partial_visibility_radius";
 char const* const visibility_state_change_min_delay_string = "visibility_state_change_min_delay";
 } // namespace detail::bloodsucker
 
-u32 CAI_Bloodsucker::m_time_last_vampire = 0;
-
 CAI_Bloodsucker::CAI_Bloodsucker()
 {
-    StateMan = xr_new<CStateManagerBloodsucker>(this);
+    Brain.reset(xr_new<CBloodsuckerBrain>(this));
     m_alien_control.init_external(this);
     m_drag_anim_jump = false;
     m_animated = false;
     collision_off = false;
     m_force_visibility_state = unset;
-    m_runaway_invisible_time = 0;
 
     using namespace ::detail::bloodsucker;
     m_critical_hit_chance = default_critical_hit_chance;
 }
 
-CAI_Bloodsucker::~CAI_Bloodsucker() { xr_delete(StateMan); }
+CAI_Bloodsucker::~CAI_Bloodsucker() = default;
 void CAI_Bloodsucker::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -205,7 +201,6 @@ void CAI_Bloodsucker::Load(LPCSTR section)
         CDetailPathManager::STravelParams(invisible_vel.linear, invisible_vel.angular));
 
     LoadVampirePPEffector(pSettings->r_string(section, "vampire_effector"));
-    m_vampire_min_delay = pSettings->r_u32(section, "Vampire_Delay");
 
     m_visual_predator = pSettings->r_string(section, "Predator_Visual");
 
@@ -245,8 +240,6 @@ void CAI_Bloodsucker::reinit()
     inherited::reinit();
     CControlledActor::reinit();
     m_visual_default = cNameVisual();
-
-    Bones.Reset();
 
     com_man().ta_fill_data(anim_triple_vampire, "vampire_0", "vampire_1", "vampire_2", TA_EXECUTE_LOOPED,
         TA_DONT_SKIP_PREPARE, 0); // ControlCom::eCapturePath | ControlCom::eCaptureMovement);
@@ -313,49 +306,6 @@ void CAI_Bloodsucker::LoadVampirePPEffector(LPCSTR section)
         &pp_vampire_effector.color_add.g, &pp_vampire_effector.color_add.b);
 }
 
-void CAI_Bloodsucker::BoneCallback(CBoneInstance* B)
-{
-    CAI_Bloodsucker* this_class = static_cast<CAI_Bloodsucker*>(B->callback_param());
-
-    this_class->Bones.Update(B, Device.dwTimeGlobal);
-}
-
-void CAI_Bloodsucker::vfAssignBones()
-{
-    // Установка callback на кости
-
-    bone_spine = &smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(
-        smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_spine"));
-    bone_head = &smart_cast<IKinematics*>(Visual())->LL_GetBoneInstance(
-        smart_cast<IKinematics*>(Visual())->LL_BoneID("bip01_head"));
-    if (!PPhysicsShell()) //нельзя ставить колбеки, если создан физ шел - у него стоят свои колбеки!!!
-    {
-        bone_spine->set_callback(bctCustom, BoneCallback, this);
-        bone_head->set_callback(bctCustom, BoneCallback, this);
-    }
-
-    // Bones settings
-    Bones.Reset();
-    Bones.AddBone(bone_spine, AXIS_X);
-    Bones.AddBone(bone_spine, AXIS_Y);
-    Bones.AddBone(bone_head, AXIS_X);
-    Bones.AddBone(bone_head, AXIS_Y);
-}
-
-//#define MAX_BONE_ANGLE PI_DIV_4
-
-void CAI_Bloodsucker::LookDirection(Fvector to_dir, float bone_turn_speed)
-{
-    //// получаем вектор направления к источнику звука и его мировые углы
-
-    //// установить параметры вращения по yaw
-
-    // float dy = _abs(angle_normalize_signed(yaw - cur_yaw));		// дельта, на которую нужно поворачиваться
-
-    //// установить параметры вращения по pitch
-
-}
-
 void CAI_Bloodsucker::ActivateVampireEffector()
 {
     Actor()->Cameras().AddPPEffector(xr_new<CVampirePPEffector>(pp_vampire_effector, 6.0f));
@@ -397,8 +347,6 @@ bool CAI_Bloodsucker::net_Spawn(CSE_Abstract* DC)
 {
     if (!inherited::net_Spawn(DC))
         return (FALSE);
-
-    vfAssignBones();
 
     return (TRUE);
 }
@@ -479,14 +427,6 @@ void CAI_Bloodsucker::update_invisibility()
     if (!g_Alive())
     {
         set_visibility_state(full_visibility);
-    }
-    else if (Device.dwTimeGlobal < m_runaway_invisible_time + default_runaway_invisible_time / 6)
-    {
-        set_visibility_state(partial_visibility);
-    }
-    else if (Device.dwTimeGlobal < m_runaway_invisible_time + default_runaway_invisible_time)
-    {
-        set_visibility_state(no_visibility);
     }
     else if (CEntityAlive const* const enemy = EnemyMan.get_enemy())
     {
@@ -679,8 +619,6 @@ void CAI_Bloodsucker::predator_stop()
     m_predator = false;
 }
 
-void CAI_Bloodsucker::predator_freeze() { control().animation().freeze(); }
-void CAI_Bloodsucker::predator_unfreeze() { control().animation().unfreeze(); }
 void CAI_Bloodsucker::move_actor_cam(float angle)
 {
     if (Actor()->cam_Active())

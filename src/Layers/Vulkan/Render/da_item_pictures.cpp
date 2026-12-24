@@ -39,7 +39,7 @@ constexpr pcstr kPosition = "$user$item_position", kColour = "$user$item_colour"
 struct Key
 {
     shared_str visual;
-    u64 bones{};
+    BoneSet bones;
     u32 width{}, height{};
     bool gun{}, turned{};
     std::array<float, 6> pose{}; // the rotation, the scale, the offset
@@ -57,7 +57,8 @@ struct KeyHash
     {
         u64 h = u64(uintptr_t(k.visual._get())) ^ (u64(k.width) << 48 | u64(k.height) << 32);
         h = (h ^ (h >> 29)) * 0x9E3779B97F4A7C15ull;
-        h ^= k.bones * 0xC2B2AE3D27D4EB4Full;
+        for (u32 i = 0; i < BoneSet::capacity / 64; ++i)
+            h = (h ^ (h >> 31) ^ k.bones.word(i)) * 0xC2B2AE3D27D4EB4Full;
         return size_t(h ^ (h >> 32));
     }
 };
@@ -389,13 +390,10 @@ bool take_slot(const Key& key, Picture& p)
 // A dry thing in even light, whatever object the backend drew before it.
 void set_material(CBackend& cmd)
 {
-    float material = 0.f;
-    if (const R_constant* base = cmd.get_ctable()->get_base_constant())
-        if (const CTexture* texture = cmd.get_ActiveTexture(u32(base->samp.index)))
-            material = texture->m_material;
-    cmd.hemi.set_material(1.f, 1.f, 0.f, (material + 0.5f) / 4.f);
-    cmd.hemi.set_pos_faces(1.f, 1.f, 1.f);
-    cmd.hemi.set_neg_faces(1.f, 1.f, 1.f);
+    cmd.o_hemi = cmd.o_sun = 1.f;
+    cmd.o_wet = 0.f;
+    std::fill(std::begin(cmd.o_hemi_cube), std::end(cmd.o_hemi_cube), 1.f);
+    cmd.apply_lmaterial();
 }
 
 // The G-buffer out of the resource slots: the next picture binds it as targets, and the device then drops the views

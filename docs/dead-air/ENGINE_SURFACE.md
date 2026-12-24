@@ -79,7 +79,6 @@ vendored code are excluded here and accounted for in the next section.
 | `xrServerEntities` | 8539 | 9115 | 48% | 60 |
 | `xrAICore` | 7590 | 2744 | **73%** | 79 |
 | `Common` | 4793 | 349 | 93% | 25 |
-| `xrGame/ik` | 4792 | 0 | **100%** | 13 |
 | `Layers/xrRenderDX11` | 3463 | 10830 | 24% | 21 |
 | `Layers/xrRender_R2` | 3297 | 8330 | 28% | 20 |
 | `xrSound` | 3086 | 2033 | 60% | 28 |
@@ -93,7 +92,7 @@ The shape of it: **the render path and the engine core have been worked over
 hard** (renderer 24-34% stock, `xrEngine` 31%, `xrParticles` 18%,
 `ai/stalker` 24%), because that is where the visible work of this project has
 been - water, clouds, wind, shadows, particles, the HUD, the frame loop.
-**Simulation has barely been touched.** Monsters, physics, pathfinding, IK and
+**Simulation has barely been touched.** Monsters, physics, pathfinding and
 the trader are close to untouched, and that is the whole finding of this
 document.
 
@@ -137,17 +136,23 @@ profiled yet - that is the point of the list, not a claim about it.
 
 ### 1. Monster AI - `xrGame/ai/monsters`, 39609 LOC stock, 80% untouched
 
-The largest untouched block that actually runs. 410 files: the control manager
-and its twenty-odd `control_*` behaviours, the state machine templates
-(`monster_state_*_inline.h`), per-species subclasses,
-`controller.cpp` (804). Every online monster steps this each schedule tick, and
-Dead Air's A-Life keeps a lot of them online.
+The largest untouched block that actually runs: the control manager and its
+twenty-odd `control_*` behaviours, per-species subclasses, `controller.cpp`
+(804). Every online monster steps this each schedule tick, and Dead Air's A-Life
+keeps a lot of them online.
 
 Where to look first: `control_manager_custom.cpp` (713), `control_jump.cpp`
-(706), `base_monster.h` (620) and the state templates - those are header-inline
-templates instantiated per species, so anything quadratic in them is paid many
-times over. The upstream design dispatches per tick through `CControl_Manager`
-for every active control element.
+(706) and `base_monster.h` (620). The upstream design dispatches per tick through
+`CControl_Manager` for every active control element.
+
+What a monster does is Grizzly's: one state class without templates (`state.h`),
+the states of a species as a table in one block of memory (`state_tree.h`,
+`brains.cpp`) and the choice between them as rows of words, built in
+(`brain_rows.cpp`) and in configs (`skills.h`; MODDING.md, "The brain of a
+mutant"). A pack is a list of members by their ids (`ai_monster_squad.h`) that
+shares out the ways to an enemy by roles, rows of the same kind (`pack.h`).
+`src/tests/brain_tests.cpp` and `pack_tests.cpp` hold the rows of every species and
+the roles to their rules.
 
 ### 2. Physics - `xrPhysics`, 20005 LOC stock, 66% untouched
 
@@ -164,7 +169,7 @@ what goes to sleep is usually worth more than making the maths faster.
 ### 3. `xrGame` root, per-NPC managers - ~16k LOC stock across 40 files
 
 Untouched and on the NPC tick path: `sight_manager.cpp` (798),
-`detail_path_manager_smooth.cpp` (882), `agent_enemy_manager.cpp` (705),
+`detail_path_builder.cpp` (882), `agent_enemy_manager.cpp` (705),
 `ef_primary.cpp` (618 - the evaluation functions every selector calls),
 `stalker_movement_manager_smart_cover*.cpp` (1279 together),
 `sound_memory_manager.cpp` (538), `movement_manager.cpp` (451),
@@ -172,7 +177,7 @@ Untouched and on the NPC tick path: `sight_manager.cpp` (798),
 
 `ef_primary` and the evaluators are the hottest of these by call count - they
 are the leaves of goal selection, called O(NPCs x goals) per tick.
-`detail_path_manager_smooth` does the curve fitting for every moving NPC path.
+`detail_path_builder` does the curve fitting for every moving NPC path.
 
 ### 4. Pathfinding - `xrAICore`, 7590 LOC stock, 73% untouched
 
@@ -205,12 +210,12 @@ released engines.
 `Intersect.hpp` is the highest value-per-line file in this document: 917 lines
 of scalar ray/triangle and AABB tests called from everything.
 
-### 6. Foot IK - `xrGame/ik`, 4792 LOC, **100% untouched**
+### 6. Foot IK - no longer stock
 
-`IKLimb.cpp` (1262), `math3d.cpp` (1017), `Dof7control.cpp` (725). Runs per
-visible NPC per frame. The distance gate added for it (`ph_ik_dist`, parity
-default 0, see `UPSTREAM.md`) skips the work at range but does not make the
-work cheaper - the solver itself has never been opened.
+`xrGame/ik` is gone. The solver is `xrCore/Animation/Limbs.h`: two bones and a
+foot in closed form, without a game, held by the suite `limbs` of GrizzlyTests.
+`limb_ground.cpp` asks what is under a foot, `IKLimbsController.cpp` puts the
+two together; `ph_ik_dist` (see `UPSTREAM.md`) still skips the rays at range.
 
 ### 7. Skinning - no longer stock
 

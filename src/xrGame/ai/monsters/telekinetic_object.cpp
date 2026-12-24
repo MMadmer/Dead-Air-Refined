@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "PhysicsShellHolder.h"
 #include "telekinetic_object.h"
+#include "carried_sounds.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/MathUtils.h"
 #include "Level.h"
@@ -105,7 +106,7 @@ void CTelekineticObject::raise(float step)
     Fvector dir;
     dir.set(0.f, 1.0f, 0.f);
 
-    float elem_size = float(object->m_pPhysicsShell->Elements().size());
+    float elem_size = float(object->m_pPhysicsShell->get_ElementsNumber());
     dir.mul(elem_size * elem_size * strength);
 
     (object->m_pPhysicsShell->get_ElementByStoreOrder(0))->applyGravityAccel(dir);
@@ -220,7 +221,7 @@ void CTelekineticObject::fire(const Fvector& target, float power)
     // выполнить бросок
     for (u32 i = 0; i < object->m_pPhysicsShell->get_ElementsNumber(); i++)
         object->m_pPhysicsShell->get_ElementByStoreOrder(u16(i))->applyImpulse(
-            dir, power * 20.f * object->m_pPhysicsShell->getMass() / object->m_pPhysicsShell->Elements().size());;
+            dir, power * 20.f * object->m_pPhysicsShell->getMass() / object->m_pPhysicsShell->get_ElementsNumber());;
 };
 
 bool CTelekineticObject::check_height()
@@ -260,11 +261,8 @@ void CTelekineticObject::rotate()
 bool CTelekineticObject::can_activate(CPhysicsShellHolder* obj) { return (obj && obj->m_pPhysicsShell); }
 void CTelekineticObject::update_hold_sound()
 {
-    if (!sound_hold._handle())
+    if (!sound_hold._handle() || sound_hold._feedback())
         return;
-
-    if (sound_hold._feedback())
-        sound_hold.set_position(object->Position());
-    else
-        sound_hold.play_at_pos(object, object->Position());
+    sound_hold.play_at_pos(object, object->Position());
+    carry_sound(sound_hold, *object);
 }

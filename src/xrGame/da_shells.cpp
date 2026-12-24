@@ -7,6 +7,7 @@
 #include "Level.h"
 #include "Actor.h"
 #include "da_script_cam.h"
+#include "loose_things.h"
 #include "surface_trace.h"
 #include "walkers.h"
 #include "xrAssets/Lane.h"
@@ -95,9 +96,7 @@ struct Shell
     float kicked{};
     float landed{};
     IRenderVisual* visual{};
-    // A body or a prop under the case, and where it stood: when it moves or goes, the case falls.
-    Fvector support_at{};
-    u16 support{u16(-1)};
+    loose::Support support; // when it moves or goes, the case falls
     u16 casing{};
     u16 shooter{u16(-1)};
     u8 bounces{};
@@ -481,9 +480,7 @@ void land_on(Shell& s, const SurfaceHit& hit)
 {
     s.ground_n = hit.normal;
     s.ground_surface = surface_of(hit.material);
-    s.support = hit.object ? hit.object->ID() : u16(-1);
-    if (hit.object)
-        s.support_at = hit.object->Position();
+    s.support = {hit.object, hit.point};
 }
 
 void step_air(Shell& s, const Casing& c, float dt, float now)
@@ -640,7 +637,7 @@ void fall(Shell& s)
 {
     s.resting = false;
     s.ground = false;
-    s.support = u16(-1);
+    s.support = {};
 }
 
 // Feet on the move nudge the cases they walk through; a light case goes further than a heavy one,
@@ -665,42 +662,18 @@ void kick(Shell& s, const Walker& w, float now)
     Fvector spin;
     spin.random_dir();
     s.spin.mul(spin, speed * ::Random.randF(8.f, 20.f));
-    s.resting = false;
-    s.ground = false;
-    s.support = u16(-1);
+    fall(s);
     s.kicked = now;
     s.bounces = 0;
     ++kicks_total;
 }
 
-// The case to give up for a new one: the resting one farthest from the camera, else the oldest.
-u32 victim()
+u32 to_give_up()
 {
-    u32 best = u32(-1);
-    float best_d = -1.f;
-    for (u32 i = 0; i < shells.size(); ++i)
-    {
-        if (!shells[i].resting)
-            continue;
-        const float d = shells[i].pos.distance_to_sqr(Device.vCameraPosition);
-        if (d > best_d)
-        {
-            best_d = d;
-            best = i;
-        }
-    }
-    if (best != u32(-1))
-        return best;
-    float oldest = flt_max;
-    for (u32 i = 0; i < shells.size(); ++i)
-    {
-        if (shells[i].born < oldest)
-        {
-            oldest = shells[i].born;
-            best = i;
-        }
-    }
-    return best;
+    return loose::to_give_up(u32(shells.size()), [](u32 i) -> std::optional<loose::Lying> {
+        const Shell& s = shells[i];
+        return loose::Lying{s.resting, s.pos.distance_to_sqr(Device.vCameraPosition), s.born};
+    });
 }
 
 } // namespace
@@ -761,11 +734,7 @@ bool eject(const Ejection& shot)
         weights.x = -weights.x;
 
     if (shells.size() >= u32(ps_shells_max))
-    {
-        const u32 v = victim();
-        if (v != u32(-1))
-            remove_at(v);
-    }
+        remove_at(to_give_up());
 
     IRenderVisual* instance = acquire(c);
     if (!instance)
@@ -814,7 +783,7 @@ void update()
     }
     // A preset lowered under the cases that are already lying about.
     while (shells.size() > u32(_max(ps_shells_max, 0)))
-        remove_at(victim());
+        remove_at(to_give_up());
 
     const float now = Device.fTimeGlobal;
     const float dt = _min(Device.fTimeDelta, 0.05f);
@@ -827,12 +796,8 @@ void update()
     for (Shell& s : shells)
     {
         // a case lying on a body or a prop falls when that moves or goes
-        if (s.resting && s.support != u16(-1))
-        {
-            const IGameObject* under = Level().Objects.net_Find(s.support);
-            if (!under || under->Position().distance_to_sqr(s.support_at) > _sqr(0.02f))
-                fall(s);
-        }
+        if (s.resting && s.support.gone())
+            fall(s);
         if (!s.resting)
         {
             for (int i = 0; i < substeps && !s.resting && s.born >= 0.f; ++i)

@@ -40,7 +40,7 @@ public:
     void get_local_center_bt(Fvector& center); // for built
     void get_global_center_bt(Fvector& center); // for built
     void get_local_form_bt(Fmatrix& form); // for built
-    virtual void get_xform(Fmatrix& form) const;
+    void get_xform(Fmatrix& form) const override;
 #ifdef DEBUG
     virtual void dbg_draw(float scale, u32 color, Flags32 flags) const;
 #endif

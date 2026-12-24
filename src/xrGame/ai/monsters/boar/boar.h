@@ -22,8 +22,7 @@ public:
     void CheckSpecParams(u32 spec_params) override;
 
     // look at enemy
-    static void BoneCallback(CBoneInstance* B);
-
+    poses::LayerId m_head_turn{};
     float _velocity;
     float _cur_delta, _target_delta;
     bool look_at_enemy;

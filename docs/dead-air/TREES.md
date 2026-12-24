@@ -150,11 +150,13 @@ A species names its models in `st_models = <name>.st9, ...`, the trees that grew
 trees of a closed stand (files of `meshes\da\trees`, the format in `tools/trees/FORMAT.md`, read by `da_st9::read`). A name that is no `.st9` there is logged and skipped; a species none
 of whose models is there is no species (`! [trees] data: species <id> has no SpeedTree model (st_models) in
 meshes\da\trees: it is no species`), and the kinds that would take it stay stock. The models of every species a
-level's trees may draw are read side by side on the task pool before the draw (`Plants::read_level_models`), each made
-into its mesh and its collision by the task that read it (`pack`, `shape`) and let go at once: a model as the file has
-it is several times its mesh, and all of them together took five gigabytes. A file that cannot be read, or a model under
-twenty centimetres tall, is refused with its reason (`! [trees]
-st9 <name> refused: <reason>`) and is no model of its species. Up to eight levels of a file are kept (`kStLevels`).
+level's trees may draw are read side by side on the task pool before the draw (`Plants::read_models_of`). A model's mesh
+for a look, with its measures and its collision, comes out of the store of cooked data (`ASSETS.md`, "Cooked data"), and
+its file is not opened then. What the store lacks is made by the task that read the file (`pack`, `shape`), kept, and
+the model is let go at once: as the file has it it is several times its mesh, and all of them together took five
+gigabytes. A change of the reader, of `make_hull`, `shape` or `pack` raises `kPlantVersion`. A file that cannot be read,
+or a model under twenty centimetres tall, is refused with its reason (`! [trees] st9 <name> refused: <reason>`) and is
+no model of its species. Up to eight levels of a file are kept (`kStLevels`).
 
 **One mesh a model.** Every template of one model and one look (`same_look`: the species' `autumn_order` and what its
 flowers, fruits and catkins say; a species and its variants share it) wears one mesh on the GPU, made when the model is
@@ -195,6 +197,7 @@ vertex each (the flags' 2), where the vertex shader makes it for that vertex alo
 
 The log says per model `* [trees] st9 <name>: L levels (wood triangles / the leaves a tree wears where the level
 begins, their scale: ...), V vertices, N leaves of <length> m, B bones, K KB; read in r ms, its mesh built in b ms`
+(`its mesh out of the store in s ms` when it was cooked before)
 and then the meshes' sum (`* [trees] st9: M meshes, ... KB of vertices, ... KB of leaf records, ... KB of indices`).
 
 ## Drawing

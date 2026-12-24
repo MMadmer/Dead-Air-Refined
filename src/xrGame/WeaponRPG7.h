@@ -16,6 +16,7 @@ public:
     void OnEvent(const GameEvent& event) override;
     void ReloadMagazine() override;
     void Load(LPCSTR section) override;
+    pcstr shot_kind() const override { return "launch"; }
     void switch2_Fire() override;
     void FireTrace(const combat::Line& line) override;
     void on_a_hud_attach() override;

@@ -23,7 +23,7 @@ al_objects_per_update		(no arguments)
 al_process_time		(no arguments)
 al_switch_distance		(no arguments)
 al_switch_factor		(no arguments)
-al_time_factor	(asks the machine or the running level)	
+al_time_factor		there is no level
 animation_blend_curve	smooth	linear/smooth
 animation_blend_min_time	0.2	float value in range [0.000,10.000]
 auto_continue_on_load	1	integer value in range [0,1]
@@ -187,8 +187,8 @@ mt_map	on	'on/off' or '1/0'
 mt_object_handler	on	'on/off' or '1/0'
 mt_script_gc	on	'on/off' or '1/0'
 mt_sound_player	on	'on/off' or '1/0'
-net_dbg_dump_export_obj	0	integer value in range [0,1]
-net_dbg_dump_import_obj	0	integer value in range [0,1]
+net_dbg_dump_export_obj		has no effect
+net_dbg_dump_import_obj		has no effect
 nq		NQ quest-graph runtime console; `nq help` lists subcommands
 pda3d_dbg	0	integer value in range [0,2]
 ph_frequency	100.	float value in range [50.000,200.000]
@@ -394,7 +394,7 @@ r__autolod_stats		(no arguments)
 r__bloom	0.3	float value in range [0.000,4.000]
 r__bloom_knee	0.5	float value in range [0.050,8.000]
 r__bloom_threshold	0.5	float value in range [0.000,8.000]
-r__caps	dlss=0;dlssg=0;dlssg_max=0;dlssg_next=0;fsr=1;fsrfg=0;xess=0;hags=0;lowlat=0;rt=0;rt_tier=0;vrs_tier=0;vrs_tile=0;vrs=0;ms=0;sm=50;wave=0;fp16=0;acq=0;dxc=0;gd=0	(no arguments)
+r__caps	dlss=0;dlssg=0;dlssg_max=0;dlssg_next=0;fsr=1;fsrfg=0;xess=0;hags=0;lowlat=0;rt=0;rt_tier=0;vrs_tier=0;vrs_tile=0;vrs=0;sm=50;wave=0;fp16=0;acq=0;dxc=0	(no arguments)
 r__capture		record a frame sequence: <seconds> [fps]
 r__clear_models_on_unload	1	integer value in range [0,1]
 r__cloud_map_dump		(no arguments)
@@ -417,7 +417,6 @@ r__color_base_b	0.5	float value in range [0.300,0.800]
 r__color_base_g	0.5	float value in range [0.300,0.800]
 r__color_base_r	0.5	float value in range [0.300,0.800]
 r__dbg_grass	0	integer value in range [0,16383]
-r__dbg_grass_ab	0	integer value in range [0,1]
 r__dbg_grass_eye	0.	float value in range [-50.000,50.000]
 r__dbg_snow	0	integer value in range [0,19]
 r__dbg_sun_cascades	0	integer value in range [0,1]
@@ -454,7 +453,6 @@ r__froxel_torch	1.	float value in range [0.000,100.000]
 r__fsr	st_fsr_off	st_fsr_off/st_fsr_native/st_fsr_quality/st_fsr_balanced/st_fsr_performance/st_fsr_ultra_performance
 r__geometry_lod	0.75	float value in range [0.100,2.000]
 r__gpu_capture		(no arguments)
-r__gpu_driven	-1	integer value in range [-1,2]
 r__gpu_log	0	integer value in range [0,100000]
 r__gpu_stats		(no arguments)
 r__grade_contrast	1.05	float value in range [0.500,2.000]
@@ -465,12 +463,10 @@ r__grass_blades_stats		(no arguments)
 r__grass_distance	?	grass_distance_minimum/grass_distance_low/grass_distance_medium/grass_distance_high/grass_distance_maximum
 r__grass_fade_flat	0.	float value in range [0.000,1.000]
 r__grass_fade_start	0.	float value in range [0.000,0.950]
-r__grass_mesh	-1	integer value in range [-1,1]
 r__grass_occlusion	7	integer value in range [0,7]
 r__grass_shadow_dist	40	integer value in range [8,150]
 r__grass_shadow_fade	10	integer value in range [0,50]
 r__grass_species_pin		(no arguments)
-r__grass_stats		(no arguments)
 r__grass_tint	0.12	float value in range [0.000,1.000]
 r__grass_tint_base	1.	float value in range [0.000,4.000]
 r__grass_tint_scale	12.	float value in range [1.000,64.000]
@@ -505,12 +501,6 @@ r__motion_vectors	0	integer value in range [0,1]
 r__mt_dynamic	1	integer value in range [0,1]
 r__mt_static	1	integer value in range [0,1]
 r__npc_torch_shadow	0	integer value in range [0,1]
-r__offload_agree	3.	float value in range [0.000,60.000]
-r__offload_dwell	10.	float value in range [0.000,600.000]
-r__offload_margin	0.1	float value in range [0.000,1.000]
-r__offload_recall	120.	float value in range [0.000,3600.000]
-r__offload_smooth	1.	float value in range [0.050,10.000]
-r__offload_warmup	30.	float value in range [0.000,120.000]
 r__optimize_static_geom	st_optimize_med	st_optimize_off/st_optimize_low/st_optimize_med/st_optimize_high
 r__parallax_debug	0	integer value in range [0,3]
 r__parallax_depth	0.0105	float value in range [0.000,0.200]
@@ -600,7 +590,6 @@ r__tf_aniso	16	integer value in range [1,16]
 r__tonemap_desat	8.	float value in range [1.000,32.000]
 r__tonemap_hue	1.	float value in range [0.000,1.000]
 r__tonemap_white	1.7	float value in range [0.000,8.000]
-r__tree_batch	1	integer value in range [0,1]
 r__trees	1	integer value in range [0,1]
 r__trees_bb_dump		(no arguments)
 r__trees_bb_rebake		(no arguments)
@@ -679,7 +668,7 @@ slot_2		string with up to 32 characters
 slot_3		string with up to 32 characters
 snd_acceleration	on	'on/off' or '1/0'
 snd_cache_size	32	integer value in range [4,64]
-snd_device	(asks the machine or the running level)	
+snd_device	(asks the machine or the running game)	
 snd_efx	on	'on/off' or '1/0'
 snd_geom_reverb	1	integer value in range [0,2]
 snd_occlusion_hf	2000.	float value in range [0.000,6000.000]
@@ -708,7 +697,7 @@ ui_icons_3d	1	integer value in range [0,1]
 ui_inv_hotkeys	0	integer value in range [0,1]
 ui_inv_sort	default	default/type/name/weight/price/condition
 ui_restart		(no arguments)
-ui_style	(asks the machine or the running level)	
+ui_style	(asks the machine or the running game)	
 ui_time_factor	1.000000	[0.001 - 1.0]
 unbind		(no arguments)
 unbind_console		(no arguments)
@@ -716,8 +705,8 @@ unbind_gpad		(no arguments)
 unbind_sec		(no arguments)
 unbindall		(no arguments)
 vid_fps_limit	st_opt_fps_unlimited	st_opt_fps_unlimited/30/60/75/90/120/144/165/240
-vid_mode	(asks the machine or the running level)	
-vid_monitor	(asks the machine or the running level)	
+vid_mode	(asks the machine or the running game)	
+vid_monitor	(asks the machine or the running game)	
 vid_restart		(no arguments)
 vid_window_mode	st_opt_fullscreen_borderless	st_opt_windowed/st_opt_fullscreen_borderless/st_opt_fullscreen
 visor_rate		(no arguments)

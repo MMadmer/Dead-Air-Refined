@@ -157,6 +157,7 @@ private:
 
     xr_vector<ref_texture> m_necessary;
     xr_set<shared_str> m_level_persistent_textures;
+    bool m_level_textures_tracked{};
     // misc
 public:
     CTextureDescrMngr m_textures_description;
@@ -233,8 +234,6 @@ public:
 
     SDeclaration* _CreateDecl(const VertexElement* dcl);
     void _DeleteDecl(const SDeclaration* dcl);
-    // The declaration of base plus one per-instance u32 GDREF in slot 1 (GPU-driven trees), cached like the plain ones.
-    SDeclaration* _CreateDeclGD(const SDeclaration* base);
 
     STextureList* _CreateTextureList(STextureList& L);
     void _DeleteTextureList(const STextureList* L);

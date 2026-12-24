@@ -1451,9 +1451,9 @@ u32 da_snow_level_terrain(Fvector4& xf, Fvector4& lvl)
 void da_snow_level_load()
 {
     placeholders();
+    // (The level's field is taken by the first frame: it is still being baked.)
     g.field_stamp = u32(-1);
     g.publish_frame = u32(-1);
-    sync_field();
 }
 
 void da_snow_level_unload()

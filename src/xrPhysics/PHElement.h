@@ -83,11 +83,13 @@ public:
     void add_Cylinder(const Fcylinder& V) override; // aux
     void add_Shape(const SBoneShape& shape) override; // aux
     void add_Shape(const SBoneShape& shape, const Fmatrix& offset) override; // aux
-    CODEGeom* last_geom() override { return CPHGeometryOwner::last_geom(); }
-    CODEGeom* geometry(u16 i) override { return CPHGeometryOwner::Geom(i); }
+    CODEGeom* last_geom() { return CPHGeometryOwner::last_geom(); }
+    CODEGeom* geometry(u16 i) { return CPHGeometryOwner::Geom(i); }
     const IPhysicsGeometry* geometry(u16 i) const override { return CPHGeometryOwner::Geom(i); };
-    void add_geom(CODEGeom* g) override;
-    void remove_geom(CODEGeom* g) override;
+    void add_geom(CODEGeom* g);
+    void remove_geom(CODEGeom* g);
+    void take_geometry(CPhysicsElement& from, xr_vector<IPhysicsGeometry*>& taken) override;
+    void drop_geometry(xr_vector<IPhysicsGeometry*>& taken) override;
     bool has_geoms() override { return CPHGeometryOwner::has_geoms(); }
     void set_ContactCallback(ContactCallbackFun* callback) override; // aux (may not be)
     void set_ObjectContactCallback(ObjectContactCallbackFun* callback) override; // called anywhere ph state influent
@@ -121,13 +123,12 @@ public: //
     void setMassMC(float M, const Fvector& mass_center) override; // aux
     void setDensityMC(float M, const Fvector& mass_center) override; // aux
     void set_local_mass_center(const Fvector& mc) override;
-    void setInertia(const dMass& M) override; // aux
     void add_Mass(const SBoneShape& shape, const Fmatrix& offset, const Fvector& mass_center, float mass,
         CPHFracture* fracture = nullptr) override; // aux
     void set_BoxMass(const Fobb& box, float mass) override; // aux
     void setMass(float M) override; // aux
     float getMass() override { return m_mass.mass; } // aux
-    dMass* getMassTensor() override; // aux
+    dMass* getMassTensor(); // aux
     void ReAdjustMassPositions(const Fmatrix& shift_pivot, float density); // aux
     void ResetMass(float density); // aux
     void CutVelocity(float l_limit, float a_limit);
@@ -161,9 +162,7 @@ public: //
     void dbg_draw_force(float scale, u32 color) override;
     void dbg_draw_geometry(float scale, u32 color, Flags32 flags = Flags32().assign(0)) const override;
 #endif
-    void SetBoneCallbackOverwrite(bool v);
-    void BonesCallBack(CBoneInstance* B); // called from updateCL visual influent
-    void StataticRootBonesCallBack(CBoneInstance* B);
+    void pose_bone(Fmatrix& place) override; // called from updateCL visual influent
     void PhDataUpdate(dReal step); // ph update
     void PhTune(dReal step); // ph update
     virtual void Update(); // called update CL visual influence
@@ -278,7 +277,6 @@ public: //
 };
 
 IC CPHElement* cast_PHElement(CPhysicsElement* e) { return static_cast<CPHElement*>(static_cast<CPhysicsElement*>(e)); }
-IC CPHElement* cast_PHElement(void* e) { return static_cast<CPHElement*>(static_cast<CPhysicsElement*>(e)); }
 IC CPhysicsElement* cast_PhysicsElement(CPHElement* e)
 {
     return static_cast<CPhysicsElement*>(static_cast<CPHElement*>(e));

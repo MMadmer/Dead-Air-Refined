@@ -46,7 +46,7 @@ Fvector4 da_rt_constants();
 // shortfall of sky it takes away, z the least share it leaves, w the gain of its bounced light.
 Fvector4 da_rt_gi_constants();
 
-// Level lifetime (r2_loader.cpp): from the end of level_Load the visuals may be walked - there when an
+// Level lifetime (r2_loader.cpp): from the end of the load the visuals may be walked - there when an
 // effect is on, else on the first frame that wants one (a level played without RT is never walked);
 // freed first on unload.
 void da_rt_level_load();

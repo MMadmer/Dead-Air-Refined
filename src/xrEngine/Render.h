@@ -26,6 +26,10 @@ struct Fbox2;
 struct Fcolor;
 class IReader;
 class CMemoryWriter;
+namespace xray::load
+{
+class Graph;
+}
 namespace Assets
 {
 struct Order;
@@ -231,11 +235,18 @@ public:
     virtual void reset_begin() = 0;
     virtual void reset_end() = 0;
 
-    virtual void level_Load(IReader* fs) = 0;
+    // Adds the renderer's steps to a level's loading (xrEngine/Load/LoadGraph.h). After LEVEL_SHADERS the level's models may
+    // be announced. From LEVEL_STANDS on the level's static collision is the one the level keeps - the trees that stand for
+    // others are in it - and Environment().level_trees are the level's.
+    static constexpr pcstr LEVEL_SHADERS = "the shaders";
+    static constexpr pcstr LEVEL_STANDS = "the trees' collision";
+    virtual void level_Load(xray::load::Graph& load) = 0;
+    // Of a loading that was left half way it takes what there is.
     virtual void level_Unload() = 0;
 
     void shader_option_skinning(bool on) { m_skinning = on; }
-    virtual HRESULT shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags,
+    // True: `result` is the shader.
+    virtual bool shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags,
         void*& result) = 0;
 
     // Information

@@ -87,7 +87,7 @@ noshadow, trunk candidates accepted only below 1.2 m above the tree root (`kTrun
 reflections `0xFF`. The voxel terrain's chunks (up to 2048) join the top level with the moving objects.
 **TLAS**: static instances + MU instances; while moving objects are traced it is rebuilt per frame, a frame that only
 moves or refits what it holds updates it in place, a frame that changes nothing builds nothing.
-**Build scheduling**: `da_rt_level_load()` (end of `level_Load`) walks the visuals on the CPU when an effect is on,
+**Build scheduling**: `da_rt_level_load()` (end of the level's load) walks the visuals on the CPU when an effect is on,
 else the first frame that wants one does. The first frame that needs the scene builds it on the render thread
 (`da_rt_frame_scene`, after `r_main.sync`, before any job of the frame opens): batches of at most 64 MB scratch,
 compacted sizes queried, one wait, compacting copies into exact-size structures, uncompacted storage released. The

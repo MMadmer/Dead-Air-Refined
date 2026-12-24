@@ -42,10 +42,10 @@ void start_console()
     (void)started;
 }
 
-// Commands whose value or choice is a device of this machine or a thing of a running level: only their name is held.
+// Commands whose value or choice is a device of this machine or a thing of the running game: only their name is held.
 bool asks_what_is_not_here(const char* name)
 {
-    for (const char* n : {"al_time_factor", "snd_device", "ui_style", "vid_mode", "vid_monitor"})
+    for (const char* n : {"snd_device", "ui_style", "vid_mode", "vid_monitor"})
     {
         if (!strcmp(name, n))
             return true;
@@ -64,7 +64,7 @@ TEST(console, commands)
         IConsole_Command::TInfo info{};
         Log("the command", name);
         if (asks_what_is_not_here(name))
-            xr_strcpy(status, "(asks the machine or the running level)");
+            xr_strcpy(status, "(asks the machine or the running game)");
         else
         {
             command->GetStatus(status);

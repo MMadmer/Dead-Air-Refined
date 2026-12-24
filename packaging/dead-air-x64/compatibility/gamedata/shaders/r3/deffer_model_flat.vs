@@ -4,6 +4,7 @@
 #endif
 #include "common.h"
 #include "skin.h"
+#include "da_draw_record.h"
 
 // P_prev: the vertex skinned with the previous frame's bones (skin.h), for the motion vector; bind: as the model stores it.
 v2p_flat _main( v_model I, float4 P_prev, float3 bind )
@@ -17,7 +18,7 @@ v2p_flat _main( v_model I, float4 P_prev, float3 bind )
 	O.hpos 		= mul( m_WVP, I.P );
 	O.hpos_cur	= mul( m_WVP_nojit, I.P );
 	O.hpos_prev	= mul( m_WVP_prev, P_prev );
-	O.bind		= bind;
+	O.bind		= float4( bind, L_material.z );
 	O.N 		= mul( (float3x3)m_WV, (float3)I.N );
 
 	O.tcdh 		= float4( I.tc.xyyy	);
@@ -45,12 +46,17 @@ v2p_flat _main( v_model I, float4 P_prev, float3 bind )
 
 /////////////////////////////////////////////////////////////////////////
 #ifdef 	SKIN_NONE
-v2p_flat	main(v_model v) 		{ return _main(v, v.P, v.P.xyz); 	}
+v2p_flat	main(v_model v, DA_DRAW_INPUT)
+{
+	da_draw_begin( DA_DRAW );
+	return _main(v, v.P, v.P.xyz);
+}
 #endif
 
 #ifdef 	SKIN_0
-v2p_flat	main(v_model_skinned_0 v, float3 prev : POSITION1, float3 bind : POSITION2)
+v2p_flat	main(v_model_skinned_0 v, float3 prev : POSITION1, float3 bind : POSITION2, DA_DRAW_INPUT)
 {
+	da_draw_begin( DA_DRAW );
 	return _main(skinning_0(v), float4(prev, 1.f), bind);
 }
 #endif

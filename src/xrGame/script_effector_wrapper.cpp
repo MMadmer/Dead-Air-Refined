@@ -8,9 +8,10 @@
 
 #include "pch_script.h"
 #include "script_effector_wrapper.h"
+#include "xrScriptEngine/script_call.hpp"
 
 CScriptEffectorWrapper::~CScriptEffectorWrapper() {}
-bool CScriptEffectorWrapper::process(SPPInfo* pp) { return (luabind::call_member<bool>(this, "process", pp)); }
+bool CScriptEffectorWrapper::process(SPPInfo* pp) { return call_script_method<"process", bool>(*this, pp); }
 bool CScriptEffectorWrapper::process_static(CScriptEffector* tpLuaEffector, SPPInfo* pp)
 {
     return (!!tpLuaEffector->CScriptEffector::process(pp));

@@ -3,10 +3,10 @@
 // Released under the MIT licence, see License.txt
 //
 // The rain on characters, corpses, weapons and items: cloth and leather darken, their surface takes a sheen and drops
-// stand on it. How wet the object is comes from the engine (L_material.z, CROS_impl::update_wetness): it stood in the
-// rain, or it did not, and it dries over minutes. The drops lie in the bind pose of the model, so they stay on the
-// sleeve that bends and turns. Included by the G-buffer shaders of the models (DA_MODEL_WET), which the full-screen
-// wet pass (rain_patch_normal.ps) leaves out.
+// stand on it. How wet the object is comes from the engine (the draw's L_material.z, CROS_impl::update_wetness): it
+// stood in the rain, or it did not, and it dries over minutes. The drops lie in the bind pose of the model, so they stay
+// on the sleeve that bends and turns. Included by the G-buffer shaders of the models (DA_MODEL_WET), which the
+// full-screen wet pass (rain_patch_normal.ps) leaves out.
 #ifndef DA_WET_MODEL_H
 #define DA_WET_MODEL_H
 
@@ -46,23 +46,27 @@ float4 da_bead(float3 bind, float wet)
 }
 
 // C the albedo, gloss and N (view space) of the pixel at the view position P and the hardware depth depth; porosity as
-// da_porosity gives it.
-void da_wet_model(float3 bind, float3 P, float depth, float porosity, inout float3 C, inout float gloss, inout float3 N)
+// da_porosity gives it. model: what the model's vertex shader says, the bind pose and how wet the object is.
+void da_wet_model(float4 model, float3 P, float depth, float porosity, inout float3 C, inout float gloss, inout float3 N)
 {
-	[branch] if (L_material.z <= 0.004f)
+	[branch] if (model.w <= 0.004f)
 		return;
+	const float3 bind = model.xyz;
 	const float3 bx = ddx(bind), by = ddy(bind);
 	const float3 px = ddx(P), py = ddy(P);
+	// Under a vertex shader that says neither (a mod's) the bind pose stands still: the model stays dry.
+	const float foot = max(dot(bx, bx), dot(by, by));
+	[branch] if (!(foot > 0.0f))
+		return;
 
 	// Rain falls on the shoulders, runs down the sides and leaves the undersides.
-	const float wet = L_material.z * saturate(0.6f + 0.6f * dot(N, da_wet_film.yzw));
+	const float wet = model.w * saturate(0.6f + 0.6f * dot(N, da_wet_film.yzw));
 	// The first-person hands fill the screen: soaked black and shining they read as dirt and as a smeared lens.
 	const float held = da_first_person_depth(depth) ? 0.55f : 1.0f;
 
 	float cover = 0.0f;
-	// A drop under two pixels wide is noise, and a footprint of zero is a vertex shader without the bind pose (a mod's).
-	const float foot = max(dot(bx, bx), dot(by, by));
-	const float near_k = saturate(1.5f - sqrt(foot) / 0.0022f) * (foot > 0.0f ? 1.0f : 0.0f);
+	// A drop under two pixels wide is noise.
+	const float near_k = saturate(1.5f - sqrt(foot) / 0.0022f);
 	[branch] if (near_k > 0.0f)
 	{
 		const float4 bead = da_bead(bind, wet * (1.0f - 0.45f * porosity));

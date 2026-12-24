@@ -58,7 +58,6 @@ public:
     static const char* const GlobalNamespace;
 
 private:
-    static inline CScriptEngine* s_instance{}; // the one engine: what Lua's callbacks reach it by
     lua_State* m_virtual_machine;
     CScriptThread* m_current_thread;
     bool m_reload_modules;
@@ -86,6 +85,10 @@ private:
     bool no_file_exists(pcstr file_name, size_t string_length);
     void add_no_file(pcstr file_name, size_t string_length);
     void forget_functions();
+    // The engine a machine belongs to: the renderer runs its shader scripts in one of its own.
+    static CScriptEngine& engine_of(lua_State* L);
+    // Leaves a member of a namespace on the stack if there is one of that type.
+    bool push_member(pcstr namespace_name, pcstr identifier, int type);
 
 protected:
     bool parse_namespace(pcstr caNamespaceName, pstr b, size_t b_size, pstr c, size_t c_size);
@@ -140,9 +143,8 @@ public:
         lua_State* L, LPCSTR caBuffer, size_t tSize, LPCSTR caScriptName, LPCSTR caNameSpaceName = nullptr);
     bool load_file_into_namespace(LPCSTR caScriptName, LPCSTR caNamespaceName);
     bool namespace_loaded(LPCSTR caName, bool remove_from_stack = true);
-    // check if object exists
-    bool object(LPCSTR caIdentifier, int type);
-    bool object(LPCSTR caNamespaceName, LPCSTR caIdentifier, int type);
+    // Whether a namespace has a member of that type.
+    bool object(pcstr namespace_name, pcstr identifier, int type);
     luabind::object name_space(LPCSTR namespace_name);
 
     template<typename... Args>
@@ -221,8 +223,9 @@ public:
     template <typename TResult>
     IC bool functor(LPCSTR function_to_call, luabind::functor<TResult>& lua_function);
     void collect_all_garbage();
-    // Once a frame (CLevel::script_gc): the collector's pause for its next cycle, by the heap and the low arena.
-    void pace_garbage_collector();
+    // At the end of a frame: the collector's pause for its next cycle, by the heap and the low arena, and its work in the
+    // microseconds the frame has to spare. Returns those it took.
+    u32 pace_garbage_collector(u32 spare);
 
     CScriptProcess* CreateScriptProcess(shared_str name, shared_str scripts);
     CScriptThread* CreateScriptThread(LPCSTR caNamespaceName, bool do_string = false, bool reload = false);

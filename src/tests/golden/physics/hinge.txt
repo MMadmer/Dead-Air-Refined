@@ -1,0 +1,5 @@
+lowest                               2.3979 +- 0.0300
+other_side                           0.5274 +- 0.0800
+period                               1.3000 +- 0.0600
+post_moved                           0.0000 +- 0.0100
+trace fe624b9bc437c62d

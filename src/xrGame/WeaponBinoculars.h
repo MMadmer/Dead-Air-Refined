@@ -37,8 +37,6 @@ public:
     bool use_crosshair() const override { return false; }
     bool HudMeetsObstacles() const override { return false; }
     ItemBrief Brief() const override;
-    void net_Relcase(IGameObject* object) override;
-    bool hears_farewells() override { return true; }
 
 protected:
     CBinocularsVision* m_binoc_vision;

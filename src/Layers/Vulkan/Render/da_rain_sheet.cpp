@@ -186,8 +186,9 @@ CrownMesh read_crown()
     F->r_stringZ(name, sizeof(name));
     F->r_stringZ(name, sizeof(name));
     F->advance(3 * sizeof(u32)); // flags, the scales of a detail object
-    mesh.vertices.resize(F->r_u32() * 20u);
-    mesh.indices.resize(F->r_u32());
+    const u32 vertices = F->r_u32(), indices = F->r_u32();
+    mesh.vertices.resize(F->whole(vertices, 20) * 20u);
+    mesh.indices.resize(F->whole(indices, sizeof(u16)));
     F->r(mesh.vertices.data(), mesh.vertices.size());
     F->r(mesh.indices.data(), mesh.indices.size() * sizeof(u16));
     FS.r_close(F);

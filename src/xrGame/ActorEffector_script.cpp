@@ -4,16 +4,13 @@
 #include "ActorEffector.h"
 #include "xrEngine/ObjectAnimator.h"
 
-void CAnimatorCamEffectorScriptCB::ProcessIfInvalid(SCamEffectorInfo& info)
+void CAnimatorCamEffectorScriptCB::ProcessIfInvalid(CameraPose& view)
 {
     if (m_bAbsolutePositioning)
     {
-        const Fmatrix& m = m_objectAnimator->XFORM();
-        info.d = m.k;
-        info.n = m.j;
-        info.p = m.c;
+        view.place(m_objectAnimator->XFORM());
         if (m_fov > 0.0f)
-            info.fFov = m_fov;
+            view.fov = m_fov;
     }
 }
 

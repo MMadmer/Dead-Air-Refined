@@ -533,6 +533,7 @@ void CResourceManager::BeginLevelTextureTracking()
     // A level load starts: the previous level's in-game numbers end here if its unload kept the textures.
     da_texload_game_end();
     m_level_persistent_textures.clear();
+    m_level_textures_tracked = true;
 
     for (const auto& texture : m_textures)
     {
@@ -544,6 +545,9 @@ void CResourceManager::BeginLevelTextureTracking()
 void CResourceManager::UnloadLevelTextures()
 {
     da_texload_game_end();
+    // (A level that was given up before its textures: the ones there are belong to what stood before it.)
+    if (!std::exchange(m_level_textures_tracked, false))
+        return;
 
     u32 unloaded_count = 0;
     u64 unloaded_memory = 0;

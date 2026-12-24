@@ -5,13 +5,13 @@
 
 #include "xms_level_things.h"
 #include "xms_core.h"
+#include "xrCore/DiskFiles.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
-#include <sys/stat.h>
 
 namespace XMS
 {
@@ -418,12 +418,8 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         l.position = position;
         if (!read_vector(b, "to", l.to))
             return "no place it leads to";
-        constexpr pcstr kinds[] = {"jump", "drop", "ladder", "door", "takeoff", "climb"};
-        pcstr word = b.value("kind");
-        const auto kind = std::find_if(std::begin(kinds), std::end(kinds), [&](pcstr k) { return word && 0 == xr_strcmp(k, word); });
-        if (kind == std::end(kinds))
+        if (!LevelLinkKind(b.value("kind"), l.kind))
             return "no kind this game knows";
-        l.kind = ELevelLink(kind - kinds);
         l.both = truth(b, "both");
         if (b.value("cost"))
         {
@@ -475,23 +471,11 @@ xr_string things_path(const Module& m, pcstr level)
 // One module's file into `out`; what it holds is counted against the file's own cap.
 void read_file(const Module& m, pcstr level, const xr_string& path, LevelThings& out)
 {
-    FILE* f = fopen(path.c_str(), "rb");
-    if (!f)
-        return;
-    fseek(f, 0, SEEK_END);
-    const long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (len <= 0 || len > max_bytes)
-    {
-        fclose(f);
-        if (len > max_bytes)
-            Msg("! [level things] %s: larger than %u MB, refused", path.c_str(), u32(max_bytes >> 20));
-        return;
-    }
-    xr_vector<u8> raw(static_cast<size_t>(len));
-    const size_t got = fread(raw.data(), 1, raw.size(), f);
-    fclose(f);
-    if (got != raw.size())
+    xr_vector<u8> raw;
+    const DiskRead read = ReadDiskFile(path.c_str(), raw, max_bytes);
+    if (read == DiskRead::TooLarge)
+        Msg("! [level things] %s: larger than %u MB, refused", path.c_str(), u32(max_bytes >> 20));
+    if (read != DiskRead::Done || raw.empty())
         return;
     xr_vector<Block> blocks;
     parse_blocks(raw, blocks);
@@ -533,6 +517,16 @@ void read_file(const Module& m, pcstr level, const xr_string& path, LevelThings&
 }
 } // namespace
 
+bool LevelLinkKind(pcstr word, ELevelLink& kind)
+{
+    constexpr pcstr words[] = {"jump", "drop", "ladder", "door", "takeoff", "climb"};
+    const auto found = std::ranges::find_if(words, [word](pcstr known) { return word && 0 == xr_strcmp(known, word); });
+    if (found == std::end(words))
+        return false;
+    kind = ELevelLink(found - words);
+    return true;
+}
+
 void ReadLevelThings(pcstr level, LevelThings& out)
 {
     out = {};
@@ -547,12 +541,12 @@ void ReadLevelThings(pcstr level, LevelThings& out)
         if (g_owner ? &m != g_owner : !ModuleApplies(m))
             continue;
         xr_string path = things_path(m, level);
-        struct _stat64 st;
-        if (0 != _stat64(path.c_str(), &st))
+        const auto info = Platform::file_info(DiskName(path.c_str()));
+        if (!info)
             continue;
         char word[64];
-        std::snprintf(word, sizeof(word), "|%lld:%lld", static_cast<long long>(st.st_size),
-            static_cast<long long>(st.st_mtime));
+        std::snprintf(word, sizeof(word), "|%lld:%lld", static_cast<long long>(info->size),
+            static_cast<long long>(info->modified));
         stamp += path;
         stamp += word;
         files.emplace_back(&m, std::move(path));

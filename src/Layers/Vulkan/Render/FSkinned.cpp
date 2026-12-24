@@ -37,7 +37,7 @@ void CSkeletonX_PM::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
     }
     VERIFY(lod_id >= 0 && lod_id < int(nSWI.count));
     FSlideWindow& SW = nSWI.sw[lod_id];
-    _Render(cmd_list, &*rm_geom, SW.num_verts, SW.offset, SW.num_tris);
+    _Render(cmd_list, {&*rm_geom, vBase, SW.num_verts, iBase + SW.offset, SW.num_tris});
 }
 void CSkeletonX_ST::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
 {
@@ -48,21 +48,21 @@ void CSkeletonX_ST::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
         SGeometry* geom = &**draw.geom;
         if (draw.count == 1)
         {
-            _Render(cmd_list, geom, vCount, draw.first[0], draw.tris[0]);
+            _Render(cmd_list, {geom, vBase, vCount, draw.first[0], draw.tris[0]});
             return;
         }
         // (A rigid part's draw leaves its bone's world set: the second starts from the model's again.)
         const Fmatrix world = cmd_list.xforms.m_w, world_prev = cmd_list.xforms.m_w_prev;
         cmd_list.LOD.set_fade(draw.t, true);
-        _Render(cmd_list, geom, vCount, draw.first[0], draw.tris[0]);
+        _Render(cmd_list, {geom, vBase, vCount, draw.first[0], draw.tris[0]});
         cmd_list.set_xform_world(world);
         cmd_list.xforms.set_W_prev(world_prev);
         cmd_list.LOD.set_fade(1.f - draw.t);
-        _Render(cmd_list, geom, vCount, draw.first[1], draw.tris[1]);
+        _Render(cmd_list, {geom, vBase, vCount, draw.first[1], draw.tris[1]});
         cmd_list.LOD.set_fade(1.f);
         return;
     }
-    _Render(cmd_list, &*rm_geom, vCount, 0, dwPrimitives);
+    _Render(cmd_list, {&*rm_geom, vBase, vCount, iBase, dwPrimitives});
 }
 //////////////////////////////////////////////////////////////////////
 void CSkeletonX_PM::Load(const char* N, IReader* data, u32 dwFlags)
@@ -70,7 +70,6 @@ void CSkeletonX_PM::Load(const char* N, IReader* data, u32 dwFlags)
     _Load(N, data, vCount);
     inherited1::Load(N, data, dwFlags | VLOAD_NOVERTICES);
     ModelRest::skinned(false);
-    vBase = 0;
     _Load_hw(*this);
 }
 void CSkeletonX_ST::Load(const char* N, IReader* data, u32 dwFlags)
@@ -78,7 +77,6 @@ void CSkeletonX_ST::Load(const char* N, IReader* data, u32 dwFlags)
     const SkeletonFileVertices file = _Load(N, data, vCount);
     inherited1::Load(N, data, dwFlags | VLOAD_NOVERTICES);
     ModelRest::skinned(false);
-    vBase = 0;
     _Load_hw(*this);
     // A mesh without levels of its own gets the automatic chain (da_autolod.h), built on worker threads.
     request_autolod(file, data);
@@ -88,8 +86,11 @@ void CSkeletonX_ST::request_autolod(const SkeletonFileVertices& file, IReader* d
 {
     if (!data->find_chunk(OGF_INDICES))
         return;
-    const u32 count = data->r_u32();
+    const u32 stated = data->r_u32();
+    const u32 count = data->whole(stated, sizeof(u16));
     const u16* indices = static_cast<const u16*>(data->pointer());
+    if (std::any_of(indices, indices + count, [&](u16 index) { return index >= file.count; }))
+        return;
     // Each vertex's bind pose, its attributes (the normal, the tangent, the binormal, the texture coordinates) and its
     // strongest bone.
     xr_vector<float> pos, attr;

@@ -10,6 +10,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/phvalide.h"
 #include "ai_crow.h"
+#include "carried_sounds.h"
 #include "Level.h"
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/Kinematics.h"
@@ -72,13 +73,6 @@ void CAI_Crow::SSound::Load(LPCSTR prefix)
         }
     }
     R_ASSERT(m_Sounds.size());
-}
-
-void CAI_Crow::SSound::SetPosition(const Fvector& pos)
-{
-    for (auto& sound : m_Sounds)
-        if (sound._feedback())
-            sound.set_position(pos);
 }
 
 void CAI_Crow::SSound::Unload()
@@ -316,7 +310,8 @@ void CAI_Crow::Die(IGameObject* who)
     CreateSkeleton();
 
     const CGameObject* who_object = smart_cast<const CGameObject*>(who);
-    callback(GameObject::eDeath)(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
+    if (const auto& listener = callback(GameObject::eDeath))
+        listener(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
 };
 void CAI_Crow::UpdateWorkload(float fdt)
 {
@@ -399,11 +394,12 @@ void CAI_Crow::shedule_Update(u32 DT)
         {
             fIdleSoundTime = Random.randF(fIdleSoundDeltaMin, fIdleSoundDeltaMax);
             // if (st_current==eFlyIdle)
-            m_Sounds.m_idle.GetRandom().play_at_pos(H_Root(), Position());
+            ref_sound& caw = m_Sounds.m_idle.GetRandom();
+            caw.play_at_pos(H_Root(), Position());
+            carry_sound(caw, *this);
         }
         fIdleSoundTime -= fDT;
     }
-    m_Sounds.m_idle.SetPosition(Position());
 
     // work
     if (o_workload_rframe < (Device.dwFrame - 2))
@@ -469,7 +465,8 @@ void CAI_Crow::Hit(SHit* pHDS)
     inherited::Hit(&HDS);
 
     const CGameObject* who_object = smart_cast<const CGameObject*>(pHDS->who);
-    callback(GameObject::eHit)(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
+    if (const auto& listener = callback(GameObject::eHit))
+        listener(lua_game_object(), who_object ? who_object->lua_game_object() : nullptr);
 }
 
 bool CAI_Crow::UsedAI_Locations() { return (FALSE); }

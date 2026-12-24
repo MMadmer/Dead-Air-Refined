@@ -253,6 +253,7 @@ void CActor::MoveActor(Fvector NewPos, Fvector NewDir)
     unaffected_r_torso.roll = 0; // r_torso.roll;
 
     r_torso_tgt_roll = 0;
+    RenewLookTurns();
     cam_Active()->Set(-unaffected_r_torso.yaw, unaffected_r_torso.pitch, unaffected_r_torso.roll);
     ForceTransform(M);
 }

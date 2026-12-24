@@ -180,6 +180,7 @@ public:
     float m_magic_angle;
     HUD_SOUND_ITEM m_sndShotRocket;
 
+    CTurretMount m_mount;
     // Where the rockets hang: the left one and the right one.
     CBoneMount m_rocket_pods[2];
     u16 m_last_launched_rocket;
@@ -290,8 +291,6 @@ public:
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Destroy() override;
     void net_Export(NET_Packet& P) override{};
-    void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return true; }
     void save(NET_Packet& output_packet) override;
     void load(IReader& input_packet) override;
 

@@ -11,9 +11,13 @@ namespace ALife
 enum EHitType : u32;
 }
 
+namespace Nav
+{
+struct PathPoint;
+}
 namespace DetailPathManager
 {
-struct STravelPathPoint;
+using STravelPathPoint = Nav::PathPoint;
 }
 
 class CPHAICharacter;
@@ -173,7 +177,9 @@ public:
 #endif
 
     void SetPLastMaterialIDX(u16* p);
+    // Of what the character does by itself: against the lift, the platform or the vehicle that bears it.
     const Fvector& GetVelocity() { return vVelocity; }
+    float SupportTurn() const; // of the same, radians a second, as the heading grows
     const Fvector& GetPathDir() { return _vPathDir; }
     void SetPathDir(const Fvector& v);
 

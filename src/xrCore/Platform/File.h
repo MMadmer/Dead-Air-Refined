@@ -5,15 +5,30 @@
 
 #include "xrCore/xr_types.h"
 
+#include <algorithm>
+#include <compare>
+#include <cstdio>
 #include <filesystem>
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 // What the engine asks the system of files beside the standard library.
+//
+// A name of the engine is written with `\\` or `/` and in the text page of the game (Windows: the system's narrow one).
+// Where the disk tells names by their case, a name goes to it as it is: DiskFiles.h finds the one that is meant.
 namespace Platform
 {
+#ifdef _WIN32
+constexpr bool kNamesHaveCase = false;
+#else
+constexpr bool kNamesHaveCase = true;
+#endif
+
 struct FileInfo
 {
     u64 size{};
@@ -22,6 +37,55 @@ struct FileInfo
 };
 
 [[nodiscard]] std::optional<FileInfo> file_info(pcstr path);
+// The name for the standard library's own functions.
+[[nodiscard]] std::filesystem::path native_path(pcstr path);
+
+struct FolderEntry
+{
+    std::string name;
+    u64 size{};
+    s64 modified{};
+    bool folder{};
+    bool hidden{};
+    bool system{}; // of the system's own, as Windows marks it
+};
+// The order of the names in a folder: the case of Latin letters counts only between names that differ in nothing else.
+[[nodiscard]] inline bool name_before(const std::string_view a, const std::string_view b)
+{
+    const auto upper = [](const char c) { return static_cast<u8>(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c); };
+    const auto order = std::lexicographical_compare_three_way(a.begin(), a.end(), b.begin(), b.end(),
+        [&](const char x, const char y) { return upper(x) <=> upper(y); });
+    return order == 0 ? a < b : order < 0;
+}
+// What lies in a folder, in that order; nothing for a folder that cannot be read. The path may end with a delimiter. A name
+// the text page cannot say is left out: nothing could open the file by it.
+[[nodiscard]] std::vector<FolderEntry> folder_entries(pcstr folder);
+
+// True when the folder is there afterwards; the one it lies in has to exist.
+bool make_folder(pcstr path);
+bool remove_file(pcstr path);
+bool remove_empty_folder(pcstr path);
+// With everything in it, whatever is marked read only. A link in it, or `path` itself when it is one, goes as a link: what
+// it leads to stays.
+void remove_folder(pcstr path);
+// Gives a file or a folder another name on the same disk, in one step. With `replace` a file of that name gives way.
+[[nodiscard]] std::error_code rename(pcstr from, pcstr to, bool replace);
+[[nodiscard]] std::error_code set_modified(pcstr path, s64 seconds);
+
+// The whole path from the root, with `.` and `..` worked out; empty when there is none. Asks the disk nothing.
+[[nodiscard]] std::string full_path(pcstr path);
+// How much of a whole path is the root of a disk, `C:\\` or `\\`; 0 for one that lies on no disk of this computer.
+[[nodiscard]] size_t root_length(std::string_view full);
+// Where a file or a folder really lies, through every link; empty when it is not there.
+[[nodiscard]] std::string real_path(pcstr path);
+
+// std::fopen that others may read and write beside, and that a program started meanwhile does not inherit.
+[[nodiscard]] std::FILE* open_file(pcstr path, pcstr mode);
+[[nodiscard]] std::optional<u64> file_size(std::FILE* file);
+[[nodiscard]] bool seek_file(std::FILE* file, u64 position);
+[[nodiscard]] u64 tell_file(std::FILE* file);
+// Down to the disk.
+[[nodiscard]] bool flush_file(std::FILE* file);
 
 // A whole file in memory, read only. A file that could not be opened is `false`; an empty one is there and holds nothing.
 class FileMapping
@@ -66,12 +130,25 @@ using Bytes = std::span<const u8>;
 // With `durable` the bytes are on the disk before the name is theirs, so a power cut keeps the promise too.
 // (A file that another program holds and lets nobody rename over is written where it lies.)
 [[nodiscard]] std::error_code replace_file(const std::filesystem::path& path, std::span<const Bytes> parts, bool durable);
-[[nodiscard]] std::error_code replace_file(pcstr path, std::span<const Bytes> parts, bool durable);
-[[nodiscard]] inline std::error_code replace_file(const auto& path, Bytes bytes, bool durable)
+[[nodiscard]] inline std::error_code replace_file(const std::filesystem::path& path, Bytes bytes, bool durable)
 {
     return replace_file(path, std::span(&bytes, 1), durable);
 }
+[[nodiscard]] inline std::error_code replace_file(pcstr path, std::span<const Bytes> parts, bool durable)
+{
+    return replace_file(native_path(path), parts, durable);
+}
+[[nodiscard]] inline std::error_code replace_file(pcstr path, Bytes bytes, bool durable)
+{
+    return replace_file(native_path(path), bytes, durable);
+}
 
-// Asks the system to put a written file on the disk now. A thread of its own waits for the disk, the caller does not.
+// Lets the pages of a mapped file go out of the process; they stay in the system's file cache. A tenth of a second for every
+// gigabyte that was read. Addresses nothing lies at any more are passed over.
+void forget_mapped_pages(const u8* data, size_t size);
+
+// Puts a written file on the disk and waits for it.
+bool flush_to_disk(pcstr path);
+// Asks for the same. A thread of its own waits for the disk, the caller does not.
 void flush_behind(pcstr path);
 } // namespace Platform

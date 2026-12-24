@@ -23,13 +23,10 @@
 #include "DelayedActionFuse.h"
 #include "save_components.h"
 // refs
-class CBoneInstance;
 class CActor;
 class CInventory;
 class CSE_PHSkeleton;
 class CCarWeapon;
-struct dxGeomUserData;
-struct dSurfaceParameters;
 // defs
 
 #ifdef DEBUG
@@ -86,8 +83,7 @@ private:
     bool CanRemoveObject() override;
     ////////////////////////////////////////////////////////////////////////
     static BONE_P_MAP bone_map; // interface for PhysicsShell
-    static void ActorObstacleCallback(
-        bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+    static void ActorObstacleCallback(bool& do_collide, SPHContact& contact);
     void PhDataUpdate(float step) override;
     void PhTune(float step) override;
     /////////////////////////////////////////////////////////////////////////
@@ -169,10 +165,7 @@ public:
             SWheelCollisionParams();
         } collision_params;
 
-        IC static void applywheelCollisionParams(
-            const dxGeomUserData* ud, bool& do_colide, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
-        static void WheellCollisionCallback(
-            bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
+        static void WheellCollisionCallback(bool& do_collide, SPHContact& contact);
 
         void Init(); // asumptions: bone_map is 1. ini parsed 2. filled in 3. bone_id is set
         void Load(LPCSTR section);
@@ -357,7 +350,7 @@ public:
         void UpdateStalling();
         void UpdateDrive();
         void SwitchState(ESoundState new_state);
-        void SetSoundPosition(ref_sound& snd);
+        void Play(ref_sound& snd, u32 flags = 0);
         void SwitchOff();
         void SwitchOn();
         void Init();
@@ -385,6 +378,7 @@ private:
     float m_steer_angle;
     bool m_repairing;
     u16 m_bone_steer;
+    poses::LayerId m_steer_turn{};
     CCameraBase* camera[3];
     CCameraBase* active_camera;
 
@@ -403,7 +397,7 @@ private:
     xr_map<u16, SDoor> m_doors;
     xr_vector<SDoor*> m_doors_update;
     xr_vector<Fvector> m_gear_ratious;
-    Fmatrix m_driver_place;
+    Fmatrix m_driver_place{Fidentity};
     float m_current_gear_ratio;
 
     /////////////////////////////////////////////////////////////
@@ -538,7 +532,6 @@ private:
     void OnCameraChange(int type);
 
     bool HUDview() { return IsFocused(); }
-    static void cb_Steer(CBoneInstance* B);
     void Hit(SHit* pHDS) override;
     void Die(IGameObject* who) override;
     void PHHit(SHit& H) override;
@@ -583,7 +576,7 @@ public:
     void net_Export(NET_Packet& P) override; // export to server
     bool UsedAI_Locations() override;
     void net_Relcase(IGameObject* O) override;
-    bool hears_farewells() override { return true; }
+    bool hears_farewells() override { return m_memory || inherited::hears_farewells(); }
 
     // Input
     void Control(const ControlIntent& intent) override;

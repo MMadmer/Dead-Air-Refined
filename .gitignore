@@ -5,6 +5,7 @@
 !.github/**
 !.editorconfig
 !.vscode
+!.clang-tidy
 
 # exclude binaries and temporary files
 [Bb]in/

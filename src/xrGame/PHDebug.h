@@ -1,7 +1,6 @@
 #ifndef PH_DEBUG_H
 #define PH_DEBUG_H
 #ifdef DEBUG
-struct dContact;
 #include "xrEngine/StatGraph.h"
 #include "xrPhysics/debug_output.h"
 #define DRAW_CONTACTS
@@ -27,8 +26,6 @@ extern IGameObject* trace_object;
 #endif
 /// ph_dbg_draw_mask
 
-class CPHObject;
-
 struct SPHDBGDrawAbsract
 {
     virtual void render() = 0;
@@ -43,8 +40,7 @@ void DBG_RenderUpdate();
 void DBG_OpenCashedDraw();
 void DBG_ClosedCashedDraw(u32 remove_time);
 void DBG_DrawPHAbstruct(SPHDBGDrawAbsract* a);
-void DBG_DrawPHObject(const CPHObject* obj);
-void DBG_DrawContact(const dContact& c);
+void DBG_DrawContact(const Fvector& point, const Fvector& normal, float depth, bool cylinder);
 void DBG_DrawTri(CDB::RESULT* T, u32 c);
 void DBG_DrawTri(CDB::TRI* T, const Fvector* V_verts, u32 c);
 void DBG_DrawLine(const Fvector& p0, const Fvector& p1, u32 c);

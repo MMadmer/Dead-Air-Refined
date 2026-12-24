@@ -142,7 +142,9 @@ SkeletonFileVertices CSkeletonX::_Load(const char* N, IReader* data, u32& vCount
     case 4: file.links = 4; break;
     default: xrDebug::Fatal(DEBUG_INFO, "Invalid vertex type in skinned model '%s'", N);
     }
-    file.count = vCount = data->r_u32();
+    constexpr size_t strides[] = {sizeof(vertBoned1W), sizeof(vertBoned2W), sizeof(vertBoned3W), sizeof(vertBoned4W)};
+    const u32 count = data->r_u32();
+    file.count = vCount = data->whole(count, strides[file.links - 1]);
     file.data = data->pointer();
 
     xr_vector<SkinVertex> vertices(vCount);
@@ -191,7 +193,7 @@ void CSkeletonX::_Load_hw(Fvisual& V)
             vertices[i].tc16[1] = quantised(v.tc.y, 16.f);
         }
         V.vStride = sizeof(QuantisedVertex);
-        V.p_rm_Vertices->CreateFromData(vertices.data(), size_t(count) * V.vStride);
+        V.p_rm_Vertices->CreateInPool(RImplementation.ModelGeometry, vertices.data(), count, V.vStride);
     }
     else if (rigid())
     {
@@ -199,15 +201,17 @@ void CSkeletonX::_Load_hw(Fvisual& V)
         for (u32 i = 0; i < count; ++i)
             vertices[i] = rigid_vertex(Vertices[i]);
         V.vStride = sizeof(SkinnedVertex);
-        V.p_rm_Vertices->CreateFromData(vertices.data(), size_t(count) * V.vStride);
+        V.p_rm_Vertices->CreateInPool(RImplementation.ModelGeometry, vertices.data(), count, V.vStride);
     }
     else
     {
         V.vStride = sizeof(SkinVertex);
-        V.p_rm_Vertices->CreateFromData(*Vertices, size_t(count) * V.vStride);
+        V.p_rm_Vertices->CreateInPool(RImplementation.ModelGeometry, *Vertices, count, V.vStride);
         m_skin.source = *V.p_rm_Vertices;
+        m_skin.first = V.p_rm_Vertices->First();
         m_skin.vertices = count;
     }
+    V.vBase = V.p_rm_Vertices->First();
     const VertexElement* decl = rigid() ? (quantise ? rigid_quantised_decl : rigid_decl) :
                                           (quantise ? skinned_quantised_decl : skinned_decl);
     ModelRest::geometry(V.rm_geom, decl, *V.p_rm_Vertices, *V.p_rm_Indices);
@@ -221,6 +225,7 @@ void CSkeletonX::_Copy(CSkeletonX* B)
     Vertices = B->Vertices;
     BonesUsed = B->BonesUsed;
     m_skin.source = B->m_skin.source;
+    m_skin.first = B->m_skin.first;
     m_skin.vertices = B->m_skin.vertices;
 }
 
@@ -257,7 +262,7 @@ bool CSkeletonX::has_visible_bones() const
     return false;
 }
 
-void CSkeletonX::_Render(CBackend& cmd_list, SGeometry* geom, u32 vCount, u32 iOffset, u32 pCount)
+void CSkeletonX::_Render(CBackend& cmd_list, const VisualDraw& draw)
 {
     // Motion vectors (shaders/r3/da_velocity.h): a model moves and deforms on its own, so while the main scene draws them
     // it reports the world and the pose of its previous frame.
@@ -277,9 +282,10 @@ void CSkeletonX::_Render(CBackend& cmd_list, SGeometry* geom, u32 vCount, u32 iO
             W_prev.mul_43(Parent->motion_world_prev(), skinning_previous_bones(*Parent)[m_rigid_bone]);
             cmd_list.xforms.set_W_prev(W_prev);
         }
-        cmd_list.set_Geometry(geom);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, 0, 0, vCount, iOffset, pCount);
-        cmd_list.stat.r.s_dynamic_inst.add(vCount);
+        cmd_list.set_Geometry(draw.geometry);
+        cmd_list.Render(
+            gvk::PT_TRIANGLELIST, draw.base_vertex, 0, draw.vertex_count, draw.start_index, draw.primitive_count);
+        cmd_list.stat.r.s_dynamic_inst.add(draw.vertex_count);
     }
     else
     {
@@ -288,13 +294,13 @@ void CSkeletonX::_Render(CBackend& cmd_list, SGeometry* geom, u32 vCount, u32 iO
             return;
         if (cmd_list.context_id == CHW::IMM_CTX_ID)
             skinning_flush();
-        cmd_list.set_Format(&*geom->dcl);
+        cmd_list.set_Format(&*draw.geometry->dcl);
         cmd_list.set_Vertices(place.vertices, sizeof(SkinnedVertex));
         cmd_list.set_SecondStream(place.history, skinning_history_stride());
-        cmd_list.set_Indices(geom->ib);
-        cmd_list.Render(gvk::PT_TRIANGLELIST, place.base, 0, vCount, iOffset, pCount);
+        cmd_list.set_Indices(draw.geometry->ib);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, place.base, 0, draw.vertex_count, draw.start_index, draw.primitive_count);
     }
-    cmd_list.stat.r.s_dynamic.add(vCount);
+    cmd_list.stat.r.s_dynamic.add(draw.vertex_count);
 }
 
 Fvector CSkeletonX::posed(const SkinVertex& v) const

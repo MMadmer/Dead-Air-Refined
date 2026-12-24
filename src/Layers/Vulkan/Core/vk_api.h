@@ -54,11 +54,10 @@ enum NativeFeature : UINT
     NativeFeatureVertexInput = 1u << 3,    // -vk_no_vertex_input: input layouts in the pipeline key
     NativeFeatureRebar = 1u << 4,          // -vk_no_rebar: dynamic data in system memory
     NativeFeatureShadingRate = 1u << 5,    // -vk_no_vrs
-    NativeFeatureMeshShaders = 1u << 6,    // -vk_no_ms
-    NativeFeaturePipelineLibrary = 1u << 7, // -vk_no_gpl: whole pipelines only
-    NativeFeatureMultiDraw = 1u << 8,      // -vk_no_multidraw
-    NativeFeatureDepth24 = 1u << 9,        // -vk_no_d24: D32S8 for every D24S8 depth
-    NativeFeatureRayQuery = 1u << 10,      // -vk_no_rt: no ray queries, no ray traced effects
+    NativeFeaturePipelineLibrary = 1u << 6, // -vk_no_gpl: whole pipelines only
+    NativeFeatureMultiDraw = 1u << 7,      // -vk_no_multidraw
+    NativeFeatureDepth24 = 1u << 8,        // -vk_no_d24: D32S8 for every D24S8 depth
+    NativeFeatureRayQuery = 1u << 9,       // -vk_no_rt: no ray queries, no ray traced effects
 };
 
 // What an SDK sharing the device (NVIDIA Streamline) needs the instance and the device to have. Features are
@@ -313,7 +312,6 @@ struct NativeCaps
     bool shadingRate = false;         // VK_KHR_fragment_shading_rate: pipeline and attachment rates
     UINT shadingRateTexel = 0;        // attachment texel size (8 or 16)
     bool shadingRateLarge = false;    // 4x4 fragments (the additional rates)
-    bool meshShaders = false;         // VK_EXT_mesh_shader
     bool rayQuery = false;            // VK_KHR_ray_query + acceleration structures
     bool bindless = false;            // the bindless arrays below, in compute and pixel shaders
     bool presentWait = false;         // VK_KHR_present_wait
@@ -338,11 +336,10 @@ void DrawIndexedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT off
 void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
     gvk::Buffer* count, UINT countOffset);
 
-// Mesh draw with the bound mesh shader (VS slot), task shader (GS slot) and pixel shader. False when the
-// pipeline was refused, so the caller can draw its vertex path instead.
-bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z);
-// The same with the group counts read from `args` at `offset` (three words: x, y, z).
-bool DispatchMeshIndirect(gvk::Context* context, gvk::Buffer* args, UINT offset);
+// Indexed draws that share every binding, in their order, as one call where the device has VK_EXT_multi_draw. A shader
+// counts them by DrawIndex + BaseInstance.
+constexpr UINT kMaxDrawRanges = 1024; // of a call: what every device takes
+void DrawIndexedRanges(gvk::Context* context, const DrawRange* ranges, UINT count);
 
 // Blocks until the GPU passed the End of `query` (recorded on `context`), at most `timeoutMs`: the engine's CPU/GPU
 // throttle sleeps in the driver instead of polling GetData. False on a timeout or a query that has not ended.
@@ -416,6 +413,10 @@ HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const
 // Writes a part of a buffer created without data, before its first use: a large one is made and filled piece by piece,
 // so its bytes never stand in memory all at once. Any thread; offsets and sizes are multiples of four.
 void FillNewBuffer(gvk::Buffer* buffer, UINT64 offset, const void* data, UINT64 size);
+// Calls `action(object)` once no command written so far can still read or write what `object` stands for: the recording
+// thread has passed it and the device has completed it. Any thread may ask; the call comes on a thread of the layer's
+// choosing and must neither wait nor draw.
+void AfterUse(gvk::Device* device, void* object, void (*action)(void*));
 // The device address of a buffer's bytes; 0 for dynamic buffers (their bytes move).
 UINT64 BufferAddress(gvk::Buffer* buffer);
 // Upload memory of the context's frame with its device address (shader reads, build inputs), valid until the
@@ -542,7 +543,6 @@ using impl::NativeFeatureDynamicState3;
 using impl::NativeFeatureVertexInput;
 using impl::NativeFeatureRebar;
 using impl::NativeFeatureShadingRate;
-using impl::NativeFeatureMeshShaders;
 using impl::NativeFeaturePipelineLibrary;
 using impl::NativeFeatureMultiDraw;
 using impl::NativeFeatureDepth24;
@@ -581,8 +581,8 @@ using impl::NativeCaps;
 using impl::GetNativeCaps;
 using impl::DrawIndexedIndirectCount;
 using impl::DrawInstancedIndirectCount;
-using impl::DispatchMesh;
-using impl::DispatchMeshIndirect;
+using impl::kMaxDrawRanges;
+using impl::DrawIndexedRanges;
 using impl::WaitQuery;
 using impl::FrameTail;
 using impl::QueryVideoMemory;
@@ -609,6 +609,7 @@ using impl::SaveComputeSection;
 using impl::RestoreComputeSection;
 using impl::CreateRtBuffer;
 using impl::FillNewBuffer;
+using impl::AfterUse;
 using impl::BufferAddress;
 using impl::UploadSpan;
 using impl::AllocateUpload;

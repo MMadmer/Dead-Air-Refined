@@ -35,6 +35,7 @@
 #include "xrCDB/xr_area.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "xrAssets/Cooked.h"
 #include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Core/vk_api.h"
@@ -580,17 +581,21 @@ Hull bush_rim(const xr_vector<Fvector>& feet)
     return out;
 }
 
-// Whether two species make one mesh of a model: what of a species goes into its vertices, its leaves' season order and
-// the sites of its flowers, fruits and catkins (Trees::pack).
-bool same_look(u32 a, u32 b)
+// All of a species that goes into its mesh of a model: its vertices, its leaves' season order and the sites of its flowers,
+// fruits and catkins (Trees::pack).
+auto look_of(u32 species)
 {
-    const auto look = [](u32 species) {
-        const Species& s = g_data.species[species];
-        return std::make_tuple(species < kShrubSpecies, s.autumn_order[0], s.autumn_order[1], s.bloom_tip, s.bloom_share, s.bloom_m2,
-            s.bloom_size, s.bloom_from, s.bloom_droop, s.fruit_size, s.catkin_share, s.catkin_m2, s.catkin_len, s.catkin_droop);
-    };
-    return a == b || look(a) == look(b);
+    const Species& s = g_data.species[species];
+    return std::make_tuple(species < kShrubSpecies, s.autumn_order[0], s.autumn_order[1], s.bloom_tip, s.bloom_share, s.bloom_m2,
+        s.bloom_size, s.bloom_from, s.bloom_droop, s.fruit_size, s.catkin_share, s.catkin_m2, s.catkin_len, s.catkin_droop);
 }
+// Whether two species make one mesh of a model.
+bool same_look(u32 a, u32 b) { return a == b || look_of(a) == look_of(b); }
+
+// The version of a plant's mesh and measures in the store of cooked data (docs/dead-air/ASSETS.md): it rises with every
+// change of what they are made by - da_st9.cpp, make_hull, Trees::shape and Trees::pack with their constants - and of
+// their layout.
+constexpr u32 kPlantVersion = 1;
 
 // A view of a template's billboard, one of eight round the tree: its rect in the module's atlas (u0 v0 u1 v1, its cell
 // inset by the gutter), its quad in the template's space over the model's outline (round from the top left as it is
@@ -692,7 +697,6 @@ public:
     PresetColumns cols{};
     float R{};      // the billboards from here this frame (m)
     float lod{1.f}; // r__trees_lod_scale (QA)
-    bool prepared{};
     u64 kind_pin{}; // QA: only this kind is upgraded
     // QA: the species every tree grows and every bush, by name (resolved at the level load). Plain characters: the
     // population is a static that outlives the string pool.
@@ -701,7 +705,6 @@ public:
     xr_vector<Hull> hulls; // a template's collision
     xr_flat_hash_set<const dxRender_Visual*> replaced;
     xr_flat_hash_map<const dxRender_Visual*, u32> stand; // a stand-in -> its instance
-    u64 t0{};
     // The billboards: the atlas pair, each template's cells, the facets' shader, this frame's billboards.
     ref_rt bb_d, bb_nm;
     u32 bb_w{}, bb_h{}, bb_cell{};
@@ -856,26 +859,35 @@ public:
     xr_vector<Mesh> meshes;
     // A SpeedTree model as its GPU mesh holds it, for a species' look: the vertices, the leaves' records and the indices
     // from the mesh's own first ones.
-    struct Packed
+    struct PackedNumbers
     {
-        u32 species{};
-        xr_vector<u32> verts, lverts, leaves, indices, leaf_idx, sites[2], axes;
         u32 axes_upto[Template::kAxisLevels]{};
         MeshLevel lv[kStLevels];
         u32 levels{}, tris[kStLevels]{}, leaf_n{}, max_v{}, quad_first{}, tri_first{};
-        float ms{}, leaf_len{}, card_quad{1.f}, card_tri{1.f};
+        float leaf_len{}, card_quad{1.f}, card_tri{1.f};
     };
-    // A species' SpeedTree model (meshes\da\<name>), read at its first use: its measures, its collision, the rim of its
-    // wood's base and its billboards' outline, which stay, and its meshes, which go once they are on the GPU.
-    struct StModel
+    struct Packed : PackedNumbers
     {
-        bool tried{}, ok{};
+        u32 species{};
+        xr_vector<u32> verts, lverts, leaves, indices, leaf_idx, sites[2], axes;
+        float ms{}; // it was built in; 0 for one out of the store of cooked data
+
+        std::array<xr_vector<u32>*, 8> streams() { return {&verts, &lverts, &leaves, &indices, &leaf_idx, &sites[0], &sites[1], &axes}; }
+    };
+    struct StMeasures
+    {
         Fvector lo{}, hi{};
         float height{}, crown_base{}, crown_r{};
         u32 bones{};
-        float read_ms{};
-        Hull hull;
         Fvector2 outline[8]{};
+    };
+    // A species' SpeedTree model (meshes\da\<name>), read at its first use: its measures, its collision, the rim of its
+    // wood's base and its billboards' outline, which stay, and its meshes, which go once they are on the GPU.
+    struct StModel : StMeasures
+    {
+        bool tried{}, ok{};
+        float read_ms{}; // its file, or its pieces of the store
+        Hull hull;
         xr_vector<Packed> packed;
 
         Packed* as(u32 species)
@@ -902,7 +914,6 @@ public:
     xr_vector<u32> tmpl_mesh; // a template's mesh
     xr_vector<std::array<Fvector2, 8>> outlines; // a template's breadth across each of its billboard's views (view_right)
     MeshShaders s_mesh;
-    bool mesh_shaders_tried{}, mesh_shaders_ok{};
     // The wood's vertices (36 bytes each), the foliage's (32 bytes each), the leaves', flowers', items' and lights' records.
     GpuBuffer mesh_v_b, mesh_lv_b, mesh_leaf_b, mesh_bloom_b, mesh_item_b, mesh_light_b;
     u32 bloom_first{}; // the sites' quads in the index buffer, six indices each, from a model's first site
@@ -1037,45 +1048,31 @@ public:
     StModel* st_model(const shared_str& name, u32 species)
     {
         StModel& e = st_models[name];
-        if (!e.tried ? mesh_shaders_there(name) : e.ok && !e.as(species))
+        if (!e.tried || (e.ok && !e.as(species)))
             read_model(name, {&species, 1}, e);
         e.tried = true;
         return e.ok ? &e : nullptr;
     }
-    bool mesh_shaders_there(const shared_str& name)
+    struct Wanted
     {
-        if (!mesh_shaders_tried)
+        bool species[kSpecies]{};
+        // `dead`: what stands dead of them too.
+        void community(s32 comm, bool dead)
         {
-            mesh_shaders_tried = true;
-            mesh_shaders_ok = create_mesh_shaders(s_mesh);
-        }
-        if (!mesh_shaders_ok)
-            Msg("! [trees] st9 %s refused: the shaders of the SpeedTree models are missing", name.c_str());
-        return mesh_shaders_ok;
-    }
-    // The models of the species the level's plants draw from, read side by side on the task pool.
-    void read_level_models()
-    {
-        bool wanted[kSpecies]{};
-        const auto community = [&wanted](s32 comm) {
-            if (comm >= 0)
-                for (u32 i = 0; i < g_data.communities[comm].count; ++i)
-                    wanted[g_data.communities[comm].species[i]] = true;
-        };
-        community(level_community());
-        for (const Placement& P : placements)
-        {
-            if (P.bush)
+            if (comm < 0)
+                return;
+            for (u32 i = 0; i < g_data.communities[comm].count; ++i)
             {
-                wanted[P.species] = true;
-                continue;
+                const u8 s = g_data.communities[comm].species[i];
+                species[s] = true;
+                if (dead && g_data.dead_of[s] >= 0)
+                    species[g_data.dead_of[s]] = true;
             }
-            if (P.k->species >= 0)
-                wanted[P.k->species] = true;
-            community(P.k->community);
-            if (P.k->red)
-                community(g_data.red_comm);
         }
+    };
+    // What was not read yet of the species' models, side by side on the task pool.
+    void read_models_of(const Wanted& wanted)
+    {
         struct File
         {
             shared_str name;
@@ -1084,37 +1081,89 @@ public:
         };
         xr_vector<File> files;
         for (u32 species = 0; species < kSpecies; ++species)
-            if (wanted[species])
+            if (wanted.species[species])
                 for (const shared_str& name : g_data.st_models[species])
                 {
                     StModel& e = st_models[name];
-                    if (!e.tried)
+                    const auto file = std::find_if(files.begin(), files.end(), [&e](const File& f) { return f.model == &e; });
+                    if (file == files.end())
                     {
-                        e.tried = true;
-                        if (mesh_shaders_there(name))
+                        // (One that was read already is read again for a look it has no mesh of.)
+                        if (!e.tried || (e.ok && !e.as(species)))
                             files.push_back({name, &e, {species}});
+                        e.tried = true;
                     }
-                    else if (const auto file = std::find_if(files.begin(), files.end(), [&e](const File& f) { return f.model == &e; });
-                             file != files.end() &&
-                             std::none_of(file->species.begin(), file->species.end(), [species](u32 s) { return same_look(s, species); }))
+                    else if (std::none_of(file->species.begin(), file->species.end(), [species](u32 s) { return same_look(s, species); }))
                         file->species.push_back(species);
                 }
         if (files.empty())
             return;
-        g_pGamePersistent->LoadInBackground([this, &files] {
-            xr_parallel_for(TaskRange<size_t>(0, files.size(), 1), [this, &files](const TaskRange<size_t>& range) {
-                for (size_t i = range.begin(); i != range.end(); ++i)
-                    read_model(files[i].name, files[i].species, *files[i].model);
-            });
+        xr_parallel_for(TaskRange<size_t>(0, files.size(), 1), [this, &files](const TaskRange<size_t>& range) {
+            for (size_t i = range.begin(); i != range.end(); ++i)
+                read_model(files[i].name, files[i].species, *files[i].model);
         });
     }
-    // Reads a model and makes its mesh for each of the species, one at a time in a thread: a model as the file has it is
-    // several times its meshes in memory.
+    // A model's piece of the store for a species' look: its measures, the mesh's numbers, the hull's three lists and the
+    // mesh's streams.
+    static Assets::Recipe recipe_of(const Assets::Recipe& file, u32 species)
+    {
+        Assets::Recipe recipe = file;
+        std::apply([&recipe](auto... part) { (recipe.add(part), ...); }, look_of(species));
+        return recipe;
+    }
+    static bool take_cooked(const Assets::Recipe& recipe, u32 species, StModel& e)
+    {
+        const Assets::Cooked piece = Assets::cooked().find(recipe);
+        const StMeasures* measures = piece.one<StMeasures>(0);
+        const PackedNumbers* numbers = piece.one<PackedNumbers>(1);
+        if (!measures || !numbers)
+            return false;
+        static_cast<StMeasures&>(e) = *measures;
+        const auto take = [&piece](auto& out, size_t part) {
+            const auto from = piece.all<typename std::remove_reference_t<decltype(out)>::value_type>(part);
+            out.assign(from.begin(), from.end());
+        };
+        take(e.hull.rings, 2);
+        take(e.hull.chains, 3);
+        take(e.hull.foot, 4);
+        Packed& p = e.packed.emplace_back();
+        static_cast<PackedNumbers&>(p) = *numbers;
+        p.species = species;
+        size_t part = 5;
+        for (xr_vector<u32>* stream : p.streams())
+            take(*stream, part++);
+        return true;
+    }
+    static void keep_cooked(const Assets::Recipe& recipe, const StModel& e, Packed& p)
+    {
+        const StMeasures& measures = e;
+        const PackedNumbers& numbers = p;
+        xr_vector<Platform::Bytes> parts{Platform::bytes_of(&measures, sizeof(measures)), Platform::bytes_of(&numbers, sizeof(numbers)),
+            Platform::bytes_of(e.hull.rings), Platform::bytes_of(e.hull.chains), Platform::bytes_of(e.hull.foot)};
+        for (const xr_vector<u32>* stream : p.streams())
+            parts.push_back(Platform::bytes_of(*stream));
+        Assets::cooked().keep(recipe, parts);
+    }
+    // Makes a model's mesh for each of the species: out of the store of cooked data, or from the model's file, one look at
+    // a time in a thread - a model as the file has it is several times its meshes in memory.
     void read_model(const shared_str& name, std::span<const u32> species, StModel& e)
     {
-        string_path file;
+        string_path file, path;
         xr_sprintf(file, "da" DELIMITER "%s", name.c_str());
         const u64 t_read = CPU::QPC();
+        FS.update_path(path, "$game_meshes$", file);
+        Assets::Recipe source("plant", kPlantVersion);
+        source.add_file(path);
+        xr_vector<u32> missing;
+        for (const u32 s : species)
+            if (!take_cooked(recipe_of(source, s), s, e))
+                missing.push_back(s);
+        if (missing.empty())
+        {
+            e.ok = true;
+            e.read_ms = float(CPU::QPC() - t_read) * 1000.f / float(CPU::qpc_freq);
+            return;
+        }
         IReader* r = FS.r_open("$game_meshes$", file);
         if (!r)
         {
@@ -1142,17 +1191,19 @@ public:
         e.crown_base = M.crown_base;
         e.crown_r = 0.5f * M.crown_width;
         e.bones = u32(M.bones.size());
-        shape(M, std::any_of(species.begin(), species.end(), [](u32 s) { return s >= kShrubSpecies; }), e);
-        for (const u32 s : species)
-            pack(M, s, e.packed.emplace_back());
+        shape(M, e);
+        for (const u32 s : missing)
+        {
+            Packed& p = e.packed.emplace_back();
+            pack(M, s, p);
+            keep_cooked(recipe_of(source, s), e, p);
+        }
     }
-    // A model's collision (a tree's: a bush has none, the stock one is passable and stays), the vertices of its wood's lowest
-    // ring and its outline in the eight views.
-    static void shape(const da_st9::Model& M, bool tree, StModel& e)
+    // A model's collision (a tree's: a bush keeps the stock one, which is passable), the vertices of its wood's lowest ring
+    // and its outline in the eight views.
+    static void shape(const da_st9::Model& M, StModel& e)
     {
-        if (tree)
-            make_hull(M, e.hull);
-        e.hull.foot.clear();
+        make_hull(M, e.hull);
         const da_st9::Lod& L = M.lods[0];
         float base = flt_max;
         for (const da_st9::Vertex& v : L.wood_v)
@@ -1396,13 +1447,14 @@ public:
     // The community the level's habitat trees take ([tree_levels]; -1 none).
     s32 level_community()
     {
-        if (!g_pWorld)
-            return -1;
+        const shared_str level = g_pGamePersistent->Level_Name();
         for (const auto& [name, comm] : g_data.level_comm)
-            if (!xr_stricmp(name.c_str(), g_pWorld->name().c_str()))
+            if (!xr_stricmp(name.c_str(), level.c_str()))
                 return comm;
         return -1;
     }
+    // The species every tree grows (QA), -1 none.
+    s32 pinned_species() const { return species_pin[0] ? species_by_name(species_pin) : -1; }
 
     // The placements' species. A habitat's tree takes one of the level's own community by share, whatever its stock look
     // (the stock model gives it its place and its size); a tree whose stock look is plainly a species keeps it two times
@@ -1413,12 +1465,10 @@ public:
     // of their kind: near two in five take the draw of their spot, some thirty metres across.
     void pick_species()
     {
-        const s32 pinned = species_pin[0] ? species_by_name(species_pin) : -1;
+        const s32 pinned = pinned_species();
         if (species_pin[0] && pinned < 0)
             Msg("! [trees] species pin: no species '%s'", species_pin);
         const s32 level = level_community();
-        if (pinned < 0)
-            read_level_models();
         for (Placement& P : placements)
         {
             if (P.bush)
@@ -1470,8 +1520,10 @@ public:
     // The templates the placements need (a species and one of its SpeedTree models, the nearest the stock tree), their
     // measures and collision made on the task pool, one GPU mesh a model and species; the instances on the stock trees'
     // roots, each its own heading, mirror and size. A tree whose species has no model that reads stays stock.
-    bool build()
+    void grow() override
     {
+        if (!growing)
+            return;
         meshes.clear();
         std::map<std::pair<u32, u32>, u32> tmpl_of;
         struct Job
@@ -1521,7 +1573,7 @@ public:
             P.top = height;
         }
         if (jobs.empty())
-            return true;
+            return;
         templates.assign(jobs.size(), Template{});
         hulls.resize(jobs.size());
         tmpl_mesh.assign(jobs.size(), 0u);
@@ -1572,7 +1624,6 @@ public:
             templates[i].axis_first = M.axis_first;
             std::copy(std::begin(M.axes), std::end(M.axes), templates[i].axes);
         }
-        g_pGamePersistent->LoadPump();
         // The instances: the stock placement's transform, lowered where the ground falls away under the plant's base (a
         // tree by kSunkMax at the most, a bush by a third of its height, its root on the ground already).
         constexpr float kSunkMax = 1.5f;
@@ -1650,7 +1701,6 @@ public:
             max_height[I.bush] = std::max(max_height[I.bush], I.box.vMax.y - m.c.y);
             instances.push_back(I);
         }
-        return true;
     }
 
     // A wood vertex (36 bytes, r3\da_tree_mesh_vs.h tree_mesh_load): the position (model space), the offset to the next
@@ -2242,10 +2292,15 @@ public:
                 xr_sprintf(one, "%s%u / %u x%.2f", l ? ", " : "", p.tris[l], M.lv[l].leaves, M.lv[l].scale);
                 xr_strcat(per, one);
             }
+            string64 made;
+            if (p.ms > 0.f)
+                xr_sprintf(made, "read in %.1f ms, its mesh built in %.1f ms", S.read_ms, p.ms);
+            else
+                xr_sprintf(made, "its mesh out of the store in %.1f ms", S.read_ms);
             Msg("* [trees] st9 %s: %u levels (wood triangles / the leaves a tree wears where the level begins, their scale: %s), "
-                "%u vertices, %u leaves of %.2f m, %u flower and %u catkin sites, %u bones, %u KB; read in %.1f ms, its mesh built in %.1f ms",
+                "%u vertices, %u leaves of %.2f m, %u flower and %u catkin sites, %u bones, %u KB; %s",
                 M.name.c_str(), p.levels, per, u32(p.verts.size() / 9 + p.lverts.size() / kLeafVertexWords), p.leaf_n, M.leaf_len,
-                M.bloom_n, M.catkin_n, D.bones, bytes >> 10, S.read_ms, p.ms);
+                M.bloom_n, M.catkin_n, D.bones, bytes >> 10, made);
             verts += p.verts.size();
             lverts += p.lverts.size();
             leaves += p.leaves.size();
@@ -2552,33 +2607,83 @@ public:
     }
 
     // ---- Lifecycle ----
-    bool prepare(bool shaders) override
+    void read_kinds(bool shaders) override
     {
-        prepared = false;
         data_reload();
         if (std::none_of(std::begin(g_data.species), std::end(g_data.species), [](const Species& s) { return s.used; }))
-        {
             Msg("* [trees] no species of dead_air_x64_trees.ltx or dead_air_x64_shrubs.ltx: the stock trees and bushes stand");
-            return false;
-        }
-        if (!shaders)
+        else if (!shaders)
         {
             Msg("! [trees] the trees and the bushes are off on this level (the shaders or the textures are missing): the stock ones "
                 "stand");
             failed = true;
-            return false;
         }
+        else
+            growing = true;
+    }
+
+    void read_own_models() override
+    {
+        if (!growing || pinned_species() >= 0)
+            return;
+        Wanted wanted;
+        wanted.community(level_community(), false);
+        read_models_of(wanted);
+    }
+
+    void find_places() override
+    {
+        if (!growing)
+            return;
         CGpuTimers::RegisterField("trees_cpu", [] {
             Population& P = plants();
             const u64 ticks = P.cpu_ticks.exchange(0, std::memory_order_relaxed);
             const u32 frames = P.cpu_frames.exchange(0, std::memory_order_relaxed);
             return frames ? float(double(ticks) * 1000.0 / double(CPU::qpc_freq) / frames) : 0.f;
         });
-        t0 = CPU::QPC();
         placements.clear();
         collect_bushes();
         collect_trees();
         find_stands();
+    }
+
+    void read_other_models() override
+    {
+        if (!growing || pinned_species() >= 0)
+            return;
+        Wanted wanted;
+        const s32 level = level_community();
+        for (const Placement& P : placements)
+        {
+            if (P.bush)
+            {
+                wanted.species[P.species] = true;
+                continue;
+            }
+            const Kind& k = *P.k;
+            if (k.species >= 0)
+                wanted.species[k.species] = true;
+            wanted.community(k.community, k.dead);
+            if (k.red)
+                wanted.community(g_data.red_comm, k.dead);
+            if (k.habitat)
+                wanted.community(level, k.dead);
+        }
+        read_models_of(wanted);
+    }
+
+    bool choose() override
+    {
+        if (!growing)
+            return false;
+        growing = false;
+        if (!create_mesh_shaders(s_mesh))
+        {
+            Msg("! [trees] the trees and the bushes are off on this level (the shaders of the SpeedTree models are missing): the stock ones "
+                "stand");
+            failed = true;
+            return false;
+        }
         pick_species();
         if (std::none_of(placements.begin(), placements.end(), [](const Placement& P) { return P.species >= 0; }))
         {
@@ -2589,41 +2694,26 @@ public:
         for (const Placement& P : placements)
             if (P.species >= 0)
                 census().candidates[P.candidate].taken = true;
-        prepared = true;
+        growing = true;
         return true;
     }
 
-    bool rebuild()
+    void take_places() override
     {
-        loaded = active = false;
-        if (!build())
-            return false;
+        if (!growing)
+            return;
+        growing = false;
         if (!build_billboards())
             Msg("! [trees] the billboard atlas could not be made: the far trees keep their meshes' last level");
         build_grid(*this);
         tables_dirty();
         loaded = active = !instances.empty();
-        return true;
-    }
-
-    void finish_load() override
-    {
-        prepared = false;
-        if (!rebuild())
-        {
-            Msg("! [trees] the trees and the bushes are off on this level (the meshes could not be made): the stock ones stand");
-            release();
-            failed = true;
-            return;
-        }
-        collide();
         if (wanted())
             set_detached(true, false);
         const auto sunk = std::count_if(placements.begin(), placements.end(), [](const Placement& P) { return P.sunk > 0.f; });
         const auto bushes = std::count_if(instances.begin(), instances.end(), [](const Instance& I) { return I.bush; });
-        Msg("* [trees] %u trees and %u bushes of %u placements (%u lowered into the ground), %u templates, %u meshes, billboard atlas %ux%u (%u px cells), %.0f ms",
-            u32(instances.size() - bushes), u32(bushes), u32(placements.size()), u32(sunk), u32(templates.size()), u32(meshes.size()), bb_w, bb_h, bb_cell,
-            float(CPU::QPC() - t0) * 1000.f / float(CPU::qpc_freq));
+        Msg("* [trees] %u trees and %u bushes of %u placements (%u lowered into the ground), %u templates, %u meshes, billboard atlas %ux%u (%u px cells)",
+            u32(instances.size() - bushes), u32(bushes), u32(placements.size()), u32(sunk), u32(templates.size()), u32(meshes.size()), bb_w, bb_h, bb_cell);
     }
 
     // The level's collision of the trees that stand in for stock ones (CObjectSpace::Edit), made once a level load: every
@@ -2631,7 +2721,7 @@ public:
     // whose trunk it lies, else the nearest (a replaced tree by its trunk line, the others by their boxes, a tie theirs) -,
     // the replaced trees' leave, and each replaced tree's model's wood comes in as prisms along its hull's chains, of the
     // material and in the sector its stock trunk had. The stock models shown again (r__trees 0) keep the new collision.
-    void collide()
+    void collide() override
     {
         if (!g_pWorld || instances.empty())
             return;
@@ -3002,7 +3092,6 @@ public:
         if (mesh_ib.IsValid())
             mesh_ib.Release();
         s_mesh = MeshShaders{};
-        mesh_shaders_tried = mesh_shaders_ok = false;
         st_models.clear();
         meshes.clear();
         tmpl_mesh.clear();
@@ -3024,7 +3113,7 @@ public:
         replaced.clear();
         stand.clear();
         frame_slot.clear();
-        loaded = active = detached = failed = prepared = false;
+        loaded = active = detached = failed = growing = false;
         max_height[0] = max_height[1] = 0.f;
     }
 

@@ -1,7 +1,7 @@
 # Assets
 
-How the game's data - textures, models, motions - comes into memory and leaves it. The kernel is `src/xrAssets`: it knows
-neither files nor formats; the owners of the data bring their work to it.
+How the game's data - textures, models, motions - comes into memory and leaves it, and where what is derived from it is
+kept. The kernel is `src/xrAssets`: it knows no format of the game's data; the owners of the data bring their work to it.
 
 ## The lane
 
@@ -22,6 +22,8 @@ another piece of work. The order of the work:
 | Visible | it is in the picture, something stands in for it |
 | Announced | it will be needed in a moment: a spawn, a weapon in the inventory |
 | Prefetch | it may be needed |
+
+A level that loads announces the models of what stands round the player (ENGINE_ARCHITECTURE.md, "Loading a level").
 
 Within a priority the greater `need` goes first, then the older request. A need only moves forward: whoever asks for the same
 thing sooner raises the ticket. Work that nobody needs is dropped by its ticket, by its owner (`drop_of`) or with the
@@ -46,6 +48,7 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
 | a texture's first file, its levels, the next season's file | `Render/da_texture_stream.cpp`, VULKAN_RENDERER.md section 13 | a model is not drawn; a level or a season: the ones it has |
 | a model: its file, its motions, its buffers, then its shaders and geometries one by one | `Render/ModelPool.cpp` | whoever creates it before it has come waits (below) |
 | the automatic levels of detail of a model (CLUSTERS.md) | `Render/da_autolod.cpp` | the full mesh is drawn |
+| the clusters of a level, in shares (CLUSTERS.md) | `Render/da_clusters.cpp` | the level is drawn whole |
 | a piece of a level: its files, their checks, its buffers | `Deferred/Base/r2_loader.cpp`, XMS_ARCHITECTURE.md 8.3 | it is loaded before it can be seen |
 
 ## The stores
@@ -59,6 +62,46 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
 
 `src/tests/assets_tests.cpp` holds the rules of both.
 
+## Cooked data
+
+What the engine derives from the game's data and takes long to make lies in one store beside the user's data,
+`Assets::cooked()` (`Cooked.h`), the folder `$app_data_root$\cache\cooked`. Nothing of it is the game's or the player's: the
+folder may be deleted at any time, and what is missing is made again.
+
+- **A piece is a file, named by its kind and its `Recipe`**: a hash of 64 bits over the version of the code that makes it,
+  the settings it is made with and the bytes of its sources. So a piece that is found is the right one, whichever module,
+  update or option changed what it comes from, and nothing ever has to be declared stale. Of a file in an archive the
+  recipe takes the checksum and the sizes the archive keeps, and the file is not read for it.
+- **A file** is a head (mark, key, size, the number of parts), a table of the parts and the parts, each at a multiple of
+  64 bytes. The head with the table and every part carry a checksum, and `find` reads the whole file into memory and holds
+  it to them: a file that is cut off, spoilt or of another layout is deleted and the piece is made again.
+- **It is written whole or not at all** (`Platform::replace_file`), without waiting for the disk: after a power cut the
+  checksums tell. When the disk refuses, the run goes on without the store.
+- **It is bounded**: 3 GB, or a quarter of what the disk has free with the store on it when that is less. Past it the pieces
+  that nobody asked for the longest go, an eighth of the room at once. The time of a file is the day of its last use. What
+  the run itself has used stays, and once that fills the room nothing more is kept: a level larger than the store does not
+  write itself anew at every load.
+- `find` and `keep` go to the disk and hash all they are given: they are called by loaders, jobs and the steps of a level's
+  loading, from any thread, never by a frame.
+
+| Piece | Where it is made | Made of |
+|---|---|---|
+| `autolod`: the automatic levels of detail of a mesh | `Render/da_autolod.cpp` | its vertices and triangles |
+| `clusters`: the hierarchies of a share of a level's visuals | `Render/da_clusters.cpp` | `level.geom`, `level.geomx`, the ranges of the visuals |
+| `plant`: a tree's or a bush's mesh, its measures, its collision | `Render/da_trees.cpp` | its `.st9`, the look of its species |
+| `snow`: the snow field of a level | `xrGame/da_snow_bake.cpp` | the level's collision, `level.details`, AI nodes and trees, `[snow_bake]`, the season's keys |
+
+What is not cooked: the tree of a level's collision, which all cores build in less time than its file would take to
+read from a slow disk; compiled shaders and pipelines, the indices of the archives and of the sounds and the string tables,
+which have files of their own beside this store, because the program needs them before it or in a form that is not its own.
+
+**A new kind** is a recipe that names everything it depends on, a version that rises with every change of the code or of the
+parts, and one way of use: `find`, else make and `keep`. A setting that is left out of the recipe is an error that shows as a
+picture of yesterday.
+
+`dar_cooked` prints how much the store holds and what this run found, made and let go of. `src/tests/cooked_tests.cpp` holds
+the rules.
+
 ## Models
 
 `CModelPool` (`Render/ModelPool.h`) keeps the models by name. A model (`ModelBase`) is read once; the visuals of the game are
@@ -71,8 +114,9 @@ its instances: copies that share its buffers, its bones and its motions and have
 - **`IRender::model_Announce` says that a model will be created soon**, from any thread. It answers a ticket; the model is
   there once `Assets::lane().pending(ticket)` is false. `model_Create` never needs an announcement: what has not come is read
   or finished there and then, and the account of slow frames names it.
-- **Who announces**: an item the player gets - the model his hands would hold, an outfit's models and its hands -, the
-  casings of the weapons, the models of the item pictures, the objects of `-prefetch`.
+- **Who announces**: an entity the level is to make an object of (`Spawner`), an item the player gets - the model his
+  hands would hold, an outfit's models and its hands -, the casings of the weapons, the models of the item pictures, the
+  objects of `-prefetch`.
 - **The hands of the player are a model of their own** (`ModelUse::Hands`): the same file with the motions the game adds
   to it, under a key of its own.
 - **References** are the instances in the game, the work on its way and the models the game's settings keep
@@ -97,8 +141,14 @@ file share it (`Render/MotionSets.h`).
 - **It depends on no model.** Its tracks and its parts are kept by the names of the bones the file names, all of them,
   whichever skeleton reads it first. A module's description of the model it is the own file of sets the speed and the flags of
   its motions as they are read; a motion of a file that other models share keeps its own.
-- **What belongs to a model is the model's** (`CKinematicsAnimated::Rig`): the parts its cycles play on, from its first set or
-  from its own `<model>.ltx`, and the tracks of the bones a set does not know, which stand in their bind pose. So every bone
-  of a model has a track of every motion.
+- **Its keys are one block of memory** (`ClipSet`): of every motion the frames one after another, in a frame the turns of
+  four tracks side by side, then their places. A track that stands still through a motion is one key. The keys are the file's
+  own, bit for bit, thirty frames a second; a loop that did not close is closed before they are laid out.
+- **What belongs to a model is the model's** (`CKinematicsAnimated::Rig`): of every set which track moves which bone, the
+  parts its cycles play on, from its first set or from its own `<model>.ltx`, and the pose it is bound in. A bone that a set
+  or a motion does not tell stands as it is bound.
+- **A damaged file is told in the log, by its name and the motion's**, and what can be read of it plays: a motion without
+  keys leaves the model as it is bound, tracks of bones the model has not move nothing. A model has 256 bones at most; one
+  whose bones do not make a tree, or an animated one without a motion, is refused like any other model that does not load.
 
-`src/tests/animation_tests.cpp` holds both rules.
+`src/tests/animation_tests.cpp` and `src/tests/clips_tests.cpp` hold these rules.

@@ -124,7 +124,8 @@ void CActor::AddEncyclopediaArticle(const CInfoPortion* info_portion) const
         int _atype = article.data()->articleType;
         g = (article.data()->group).c_str();
         n = (article.data()->name).c_str();
-        callback(GameObject::eArticleInfo)(lua_game_object(), g, n, _atype);
+        if (const auto& listener = callback(GameObject::eArticleInfo))
+            listener(lua_game_object(), g, n, _atype);
 
         if (CurrentGameUI())
         {
@@ -182,7 +183,8 @@ bool CActor::OnReceiveInfo(shared_str info_id) const
     AddEncyclopediaArticle(&info_portion);
     AddGameTask(&info_portion);
 
-    callback(GameObject::eInventoryInfo)(lua_game_object(), info_id.c_str());
+    if (const auto& listener = callback(GameObject::eInventoryInfo))
+        listener(lua_game_object(), info_id.c_str());
 
     if (!CurrentGameUI())
         return false;

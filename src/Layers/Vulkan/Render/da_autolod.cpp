@@ -5,13 +5,14 @@
 #include "stdafx.h"
 #include "da_autolod.h"
 #include "da_mesh_simplify.h"
+#include "xrAssets/Cooked.h"
 #include "xrAssets/Lane.h"
 
 #include <atomic>
 
 namespace xray::render
 {
-// Raise when the reducer's output or the cache's layout changes.
+// Raise when the reducer's output or what is kept of it changes.
 constexpr u32 kAutoLodVersion = 1;
 constexpr u32 kMaxLods = 4;
 
@@ -26,14 +27,12 @@ struct DaAutoLod
     xr_vector<VertexElement> decl;
     gvk::Buffer* vb{};
     float radius{};
-    u64 hash{};
     // The chain: every level's triangles one after the other, each level's first index, triangles and screen size.
     xr_vector<u16> indices;
     u32 first[kMaxLods]{}, tris[kMaxLods]{};
     float size[kMaxLods]{};
     float deviation[kMaxLods]{};
     u32 lods{1};
-    bool from_cache{};
     gvk::Buffer* ib{};
     ref_geom geom;
 
@@ -58,82 +57,57 @@ constexpr float kFadeTime = 0.5f;
 
 struct State
 {
-    std::atomic<u32> built{0}, cached{0}, uploaded{0}, skipped{0};
+    std::atomic<u32> built{0}, found{0}, uploaded{0}, skipped{0};
     std::atomic<u64> tris_in{0}, tris_lods{0};
 };
 State g;
 
-u64 fnv64(const void* data, size_t bytes, u64 h = 0xcbf29ce484222325ull)
+// What the store keeps of a chain (docs/dead-air/ASSETS.md, "Cooked data"): this, then the coarser levels' indices.
+struct CookedChain
 {
-    const u8* p = static_cast<const u8*>(data);
-    for (size_t i = 0; i < bytes; ++i)
-        h = (h ^ p[i]) * 0x100000001b3ull;
-    return h;
-}
-
-void cache_path(string_path& out, u64 hash)
-{
-    string256 name;
-    xr_sprintf(name, "cache" DELIMITER "autolod" DELIMITER "%016llx_%u.bin", (unsigned long long)hash, kAutoLodVersion);
-    FS.update_path(out, "$app_data_root$", name);
-}
-
-struct CacheHeader
-{
-    u32 magic{0x4C414144u}; // "DAAL"
-    u32 version{kAutoLodVersion};
-    u64 hash{};
-    u32 lods{}, indices{};
-    u32 first[kMaxLods]{}, tris[kMaxLods]{};
-    float deviation[kMaxLods]{};
+    u32 lods;
+    u32 first[kMaxLods], tris[kMaxLods];
+    float deviation[kMaxLods];
 };
 
-bool cache_read(DaAutoLod& L)
+Assets::Recipe recipe_of(const DaAutoLod& L)
 {
-    string_path path;
-    cache_path(path, L.hash);
-    FILE* f = nullptr;
-    if (fopen_s(&f, path, "rb") || !f)
-        return false;
-    CacheHeader h;
-    bool ok = fread(&h, sizeof(h), 1, f) == 1 && h.magic == CacheHeader{}.magic && h.version == kAutoLodVersion &&
-        h.hash == L.hash && h.lods >= 1 && h.lods <= kMaxLods && h.indices < (1u << 26);
-    if (ok)
-    {
-        L.indices.resize(h.indices);
-        ok = fread(L.indices.data(), 2, L.indices.size(), f) == L.indices.size();
-        L.lods = h.lods;
-        for (u32 i = 0; i < kMaxLods; ++i)
-        {
-            L.first[i] = h.first[i];
-            L.tris[i] = h.tris[i];
-            L.deviation[i] = h.deviation[i];
-            ok = ok && size_t(h.first[i]) + size_t(h.tris[i]) * 3 <= L.indices.size();
-        }
-        for (u16 i : L.indices)
-            ok = ok && i < L.verts;
-    }
-    fclose(f);
-    return ok;
+    Assets::Recipe recipe("autolod", kAutoLodVersion);
+    recipe.add_bytes(L.pos.data(), L.pos.size() * sizeof(float));
+    recipe.add_bytes(L.attr.data(), L.attr.size() * sizeof(float));
+    recipe.add_bytes(L.bones.data(), L.bones.size() * sizeof(u16));
+    recipe.add_bytes(L.idx.data(), L.idx.size() * sizeof(u16));
+    return recipe;
 }
 
-void cache_write(const DaAutoLod& L)
+bool take_cooked(DaAutoLod& L, const Assets::Recipe& recipe)
 {
-    string_path path;
-    cache_path(path, L.hash);
-    CacheHeader h;
-    h.hash = L.hash;
-    h.lods = L.lods;
-    h.indices = u32(L.indices.size());
-    for (u32 i = 0; i < kMaxLods; ++i)
-    {
-        h.first[i] = L.first[i];
-        h.tris[i] = L.tris[i];
-        h.deviation[i] = L.deviation[i];
-    }
-    const Platform::Bytes parts[] = {Platform::bytes_of(&h, sizeof(h)), Platform::bytes_of(L.indices)};
-    if (const std::error_code error = Platform::replace_file(path, parts, false))
-        Msg("! '%s' is not written: %s", path, xrDebug::ErrorToString(error.value()));
+    const Assets::Cooked piece = Assets::cooked().find(recipe);
+    const CookedChain* const chain = piece.one<CookedChain>(0);
+    if (!chain || !chain->lods || chain->lods > kMaxLods)
+        return false;
+    const std::span<const u16> coarser = piece.all<u16>(1);
+    const size_t whole = L.indices.size() + coarser.size();
+    for (u32 i = 0; i < chain->lods; ++i)
+        if (size_t(chain->first[i]) + size_t(chain->tris[i]) * 3 > whole)
+            return false;
+    L.indices.insert(L.indices.end(), coarser.begin(), coarser.end());
+    L.lods = chain->lods;
+    std::ranges::copy(chain->first, L.first);
+    std::ranges::copy(chain->tris, L.tris);
+    std::ranges::copy(chain->deviation, L.deviation);
+    return true;
+}
+
+void keep_cooked(const DaAutoLod& L, const Assets::Recipe& recipe)
+{
+    CookedChain chain{.lods = L.lods};
+    std::ranges::copy(L.first, chain.first);
+    std::ranges::copy(L.tris, chain.tris);
+    std::ranges::copy(L.deviation, chain.deviation);
+    const Platform::Bytes parts[] = {Platform::bytes_of(&chain, sizeof(chain)),
+        Platform::bytes_of(std::span(L.indices).subspan(L.idx.size()))};
+    Assets::cooked().keep(recipe, parts);
 }
 
 // The chain: each level from the full one at half the last one's target, until a level stops gaining.
@@ -144,10 +118,10 @@ void build(DaAutoLod& L)
     L.first[0] = 0;
     L.tris[0] = tris0;
     L.lods = 1;
-    if (cache_read(L))
+    const Assets::Recipe recipe = recipe_of(L);
+    if (take_cooked(L, recipe))
     {
-        L.from_cache = true;
-        ++g.cached;
+        ++g.found;
         return;
     }
     // The weights: the texture set's by its range (0.5 over the larger of its extents and 1).
@@ -199,7 +173,7 @@ void build(DaAutoLod& L)
         L.lods = level + 1;
         last = r.tris;
     }
-    cache_write(L);
+    keep_cooked(L, recipe);
 }
 
 // A chain on its way over the lane.
@@ -278,11 +252,6 @@ DaAutoLod* da_autolod_request(const DaAutoLodSource& s)
     L->bones.assign(s.bones, s.bones + s.vertex_count);
     L->idx.assign(s.indices, s.indices + s.index_count);
     L->radius = s.radius;
-    u64 h = fnv64(&kAutoLodVersion, 4);
-    h = fnv64(L->pos.data(), L->pos.size() * 4, h);
-    h = fnv64(L->idx.data(), L->idx.size() * 2, h);
-    h = fnv64(L->bones.data(), L->bones.size() * 2, h);
-    L->hash = h;
     return L;
 }
 
@@ -373,9 +342,9 @@ bool da_autolod_choose(DaAutoLod* L, CBackend& cmd, const Fsphere& sphere, DaAut
 
 void da_autolod_stats()
 {
-    Msg("* [autolod] %u chains built (%u from the disk cache), %u on the GPU, %u meshes left whole; %llu triangles in, "
+    Msg("* [autolod] %u chains built (%u found in the store), %u on the GPU, %u meshes left whole; %llu triangles in, "
         "%llu in their coarser levels",
-        u32(g.built), u32(g.cached), u32(g.uploaded), u32(g.skipped), (unsigned long long)g.tris_in.load(),
+        u32(g.built), u32(g.found), u32(g.uploaded), u32(g.skipped), (unsigned long long)g.tris_in.load(),
         (unsigned long long)g.tris_lods.load());
 }
 } // namespace xray::render

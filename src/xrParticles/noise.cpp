@@ -1,4 +1,4 @@
-#include "stdafx.h"
+#include "xrCore/xrCore.h"
 
 #include "noise.h"
 
@@ -69,6 +69,9 @@ float Noise::at(const Fvector& point) const
 
 float Noise::fractal_sum(const Fvector& point, float frequency, int octaves) const
 {
+    // An octave of the thirtieth power of two is finer than a number can tell: the count is an effect's word.
+    constexpr int most_octaves = 32;
+    octaves = std::min(octaves, most_octaves);
     float sum = 0.f;
     const float boost = frequency;
     for (int i = 0; i < octaves; ++i)

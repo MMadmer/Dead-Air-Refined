@@ -283,8 +283,9 @@ bool animation_planner::hit_callback(SHit const* hit)
     if (!object().g_Alive())
         return (false);
 
-    object().callback(GameObject::eHit)(m_object->lua_game_object(), hit->damage(), hit->direction(),
-        CGameObject::lua_game_object(hit->who), hit->boneID);
+    if (const auto& listener = object().callback(GameObject::eHit))
+        listener(m_object->lua_game_object(), hit->damage(), hit->direction(), CGameObject::lua_game_object(hit->who),
+            hit->boneID);
 
     return (false);
 }

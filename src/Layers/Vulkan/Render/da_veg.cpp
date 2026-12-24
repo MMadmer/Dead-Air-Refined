@@ -33,7 +33,6 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Common/LevelStructure.hpp"
 #include "xrCommon/xr_hash_map.h"
-#include "Layers/Vulkan/Deferred/da_gpu_trees.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 
@@ -810,7 +809,7 @@ Census& census()
                     const auto [it, fresh] = part_of.try_emplace(tree, u32(C.parts.size()));
                     if (fresh)
                     {
-                        FTreeVisualInstancedDraw w;
+                        VisualDraw w;
                         if (!tree->window(0, w))
                         {
                             part_of.erase(it);
@@ -821,9 +820,9 @@ Census& census()
                         P.visual = tree;
                         P.vb = tree->vb_id();
                         P.ib = tree->ib_id();
-                        P.vbase = w.base_vertex;
+                        P.vbase = w.base_vertex - tree->p_rm_Vertices->First();
                         P.vcount = w.vertex_count;
-                        P.ibase = w.start_index;
+                        P.ibase = w.start_index - tree->p_rm_Indices->First();
                         P.tris = w.primitive_count;
                         P.shader = tree->level_shader < names.size() ? names[tree->level_shader].c_str() : nullptr;
                         C.parts.push_back(std::move(P));
@@ -1556,20 +1555,19 @@ void da_veg_destroy()
     g.failed = false;
 }
 
-void da_veg_level_load()
+namespace
 {
-    release_all();
-    g.failed = false;
+// The core's part of what the plants need on the GPU, then the plants.
+void grow_level()
+{
     CGpuTimers::RegisterField("veg_wait", [] {
         const u64 ticks = g_wait_ticks.exchange(0, std::memory_order_relaxed);
         const u32 frames = g_wait_frames.exchange(0, std::memory_order_relaxed);
         return frames ? float(double(ticks) * 1000.0 / double(CPU::qpc_freq) / frames) : 0.f;
     });
-    if (!g_pWorld)
-        return;
     Population& P = plants();
     P.apply_preset(g.preset);
-    if (!P.prepare(shaders_present()))
+    if (!P.choose())
         return;
     const auto fail = [](pcstr why) {
         Msg("! [veg] the vegetation is off on this level (%s): the stock models stand", why);
@@ -1584,9 +1582,25 @@ void da_veg_level_load()
         !make_buffer(g.bend_jobs_b, kMaxBendJobs * kBendJobRec, nullptr))
         return fail("the frame buffers could not be created");
     g.gpu = true;
-    P.finish_load();
+    P.grow();
     g.tab_day = -1000.f;
     g.latch.frame = u32(-1);
+}
+} // namespace
+
+void da_veg_level_load(xray::load::Graph& load)
+{
+    using xray::load::Lane;
+    load.add({.name = "the plants' kinds", .needs = {IGame_Persistent::LEVEL_KNOWN}, .lane = Lane::Beside,
+        .work = [] { plants().read_kinds(shaders_present()); }});
+    load.add({.name = "the models of the level's own plants", .needs = {"the plants' kinds"}, .lane = Lane::Beside,
+        .work = [] { plants().read_own_models(); }});
+    load.add({.name = "the plants' places", .needs = {"the plants' kinds"}, .work = [] { plants().find_places(); }});
+    load.add({.name = "the models of the other plants", .needs = {"the plants' places", "the models of the level's own plants"},
+        .lane = Lane::Beside, .work = [] { plants().read_other_models(); }});
+    load.add({.name = "the plants", .needs = {"the models of the other plants"}, .work = &grow_level});
+    load.add({.name = "the plants' billboards", .work = [] { plants().take_places(); }});
+    load.add({.name = IRender::LEVEL_STANDS, .needs = {"the plants"}, .lane = Lane::Beside, .work = [] { plants().collide(); }});
 }
 
 void da_veg_apply_switch()
@@ -1594,12 +1608,10 @@ void da_veg_apply_switch()
     Population& P = plants();
     if (!P.loaded || P.detached == P.wanted())
         return;
-    // The GPU-driven registry and the ray tracing scene hold the hierarchies' trees: they let go of them first and
-    // gather them again after the stock models left (or rejoined) their parents.
-    da_gpu_trees_level_unload();
+    // The ray tracing scene holds the hierarchies' trees: it lets go of them first and gathers them again after the
+    // stock models left (or rejoined) their parents.
     da_rt_level_unload();
     P.set_detached(P.wanted(), true);
-    da_gpu_trees_level_load();
     da_rt_level_load();
     da_history_request_reset("r__trees");
 }

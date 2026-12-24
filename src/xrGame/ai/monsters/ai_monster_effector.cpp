@@ -59,7 +59,7 @@ CMonsterEffectorHit::CMonsterEffectorHit(float time, float amp, float periods, f
     offset.set(Random.randF(1, 2), Random.randF(1, 6), Random.randF(1, 6));
 }
 
-bool CMonsterEffectorHit::ProcessCam(SCamEffectorInfo& info)
+bool CMonsterEffectorHit::ProcessCam(CameraPose& view)
 {
     fLifeTime -= Device.fTimeDelta;
     if (fLifeTime < 0)
@@ -67,14 +67,6 @@ bool CMonsterEffectorHit::ProcessCam(SCamEffectorInfo& info)
 
     // процент оставшегося времени
     float time_left_perc = fLifeTime / total;
-
-    // Инициализация
-    Fmatrix Mdef;
-    Mdef.identity();
-    Mdef.j.set(info.n);
-    Mdef.k.set(info.d);
-    Mdef.i.crossproduct(info.n, info.d);
-    Mdef.c.set(info.p);
 
     float period_all = period_number * PI_MUL_2; // макс. значение цикла
     float cur_amp = max_amp * (PI / 180) * time_left_perc;
@@ -85,14 +77,7 @@ bool CMonsterEffectorHit::ProcessCam(SCamEffectorInfo& info)
     dangle.z = cur_amp / offset.z * _sin(period_all / offset.z * (1.0f - time_left_perc));
 
     // Установить углы смещения
-    Fmatrix R;
-    R.setHPB(dangle.x, dangle.y, dangle.z);
-
-    Fmatrix mR;
-    mR.mul(Mdef, R);
-
-    info.d.set(mR.k);
-    info.n.set(mR.j);
+    view.turn(dangle.x, dangle.y, dangle.z);
 
     return TRUE;
 }

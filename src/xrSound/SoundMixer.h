@@ -9,7 +9,7 @@
 #include "SoundRender_Effects.h"
 
 #include "xrCommon/xr_smart_pointers.h"
-#include "xrCore/Threading/Event.hpp"
+#include "xrCore/Platform/Thread.h"
 #include "xrCore/Threading/Lock.hpp"
 
 #include <chrono>
@@ -91,7 +91,7 @@ private:
 
     SoundDevice m_device;
     SoundEffects m_effects;
-    Event m_wake;
+    Platform::Signal m_wake;
     SoundCache m_cache{ m_wake };
     SoundMusic m_music{ m_device, m_cache, m_effects };
     std::chrono::steady_clock::time_point m_opened;

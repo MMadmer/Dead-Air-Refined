@@ -1,0 +1,79 @@
+diff --git a/src/lj_bcdump.h b/src/lj_bcdump.h
+index 3d2c95a..8ebc2ba 100644
+--- a/src/lj_bcdump.h
++++ b/src/lj_bcdump.h
+@@ -49,6 +49,10 @@
+ 
+ #define BCDUMP_F_DETERMINISTIC	0x80000000
+ 
++/* Prototype flags: as in memory, but for the bit operators, whose place there belongs to the closure counter. */
++#define BCDUMP_P_KNOWN		(PROTO_CHILD|PROTO_VARARG|PROTO_FFI)
++#define BCDUMP_P_BITOP		0x80
++
+ /* Type codes for the GC constants of a prototype. Plus length for strings. */
+ enum {
+   BCDUMP_KGC_CHILD, BCDUMP_KGC_TAB, BCDUMP_KGC_I64, BCDUMP_KGC_U64,
+diff --git a/src/lj_bcread.c b/src/lj_bcread.c
+index b58435a..baaa41a 100644
+--- a/src/lj_bcread.c
++++ b/src/lj_bcread.c
+@@ -371,7 +371,8 @@ GCproto *lj_bcread_proto(LexState *ls)
+   pt->sizekn = sizekn;
+   pt->sizept = sizept;
+   pt->sizeuv = (uint8_t)sizeuv;
+-  pt->flags = (uint8_t)flags;
++  pt->flags = (uint8_t)((flags & BCDUMP_P_KNOWN) |
++			((flags & BCDUMP_P_BITOP) ? PROTO_BITOP : 0));
+   pt->trace = 0;
+   setgcref(pt->chunkname, obj2gco(ls->chunkname));
+ 
+diff --git a/src/lj_bcwrite.c b/src/lj_bcwrite.c
+index fb557e5..391f75a 100644
+--- a/src/lj_bcwrite.c
++++ b/src/lj_bcwrite.c
+@@ -340,7 +340,8 @@ static void bcwrite_proto(BCWriteCtx *ctx, GCproto *pt)
+   p += 5;  /* Leave room for final size. */
+ 
+   /* Write prototype header. */
+-  *p++ = (pt->flags & (PROTO_CHILD|PROTO_VARARG|PROTO_FFI|PROTO_BITOP));
++  *p++ = (pt->flags & BCDUMP_P_KNOWN) |
++	 ((pt->flags & PROTO_BITOP) ? BCDUMP_P_BITOP : 0);
+   *p++ = pt->numparams;
+   *p++ = pt->framesize;
+   *p++ = pt->sizeuv;
+diff --git a/src/lj_func.c b/src/lj_func.c
+index e9dd36d..81ccabd 100644
+--- a/src/lj_func.c
++++ b/src/lj_func.c
+@@ -130,7 +130,7 @@ static GCfunc *func_newL(lua_State *L, GCproto *pt, GCtab *env)
+   /* NOBARRIER: Really a setgcref. But the GCfunc is new (marked white). */
+   setmref(fn->l.pc, proto_bc(pt));
+   setgcref(fn->l.env, obj2gco(env));
+-  /* Saturating 3 bit counter (0..7) for created closures. */
++  /* Saturating 2 bit counter (0..3) for created closures. */
+   count = (uint32_t)pt->flags + PROTO_CLCOUNT;
+   pt->flags = (uint8_t)(count - ((count >> PROTO_CLC_BITS) & PROTO_CLCOUNT));
+   return fn;
+diff --git a/src/lj_obj.h b/src/lj_obj.h
+index 83ca20c..8e94457 100644
+--- a/src/lj_obj.h
++++ b/src/lj_obj.h
+@@ -401,13 +401,13 @@ typedef struct GCproto {
+ #define PROTO_FFI		0x04	/* Uses BC_KCDATA for FFI datatypes. */
+ #define PROTO_NOJIT		0x08	/* JIT disabled for this function. */
+ #define PROTO_ILOOP		0x10	/* Patched bytecode with ILOOP etc. */
+-#define PROTO_BITOP		0x80	/* Uses bit operator bytecodes. */
++#define PROTO_BITOP		0x20	/* Uses bit operator bytecodes. */
+ /* Only used during parsing. */
+-#define PROTO_HAS_RETURN	0x20	/* Already emitted a return. */
+-#define PROTO_FIXUP_RETURN	0x40	/* Need to fixup emitted returns. */
++#define PROTO_HAS_RETURN	0x40	/* Already emitted a return. */
++#define PROTO_FIXUP_RETURN	0x80	/* Need to fixup emitted returns. */
+ /* Top bits used for counting created closures. */
+-#define PROTO_CLCOUNT		0x20	/* Base of saturating 3 bit counter. */
+-#define PROTO_CLC_BITS		3
++#define PROTO_CLCOUNT		0x40	/* Base of saturating 2 bit counter. */
++#define PROTO_CLC_BITS		2
+ #define PROTO_CLC_POLY		(3*PROTO_CLCOUNT)  /* Polymorphic threshold. */
+ 
+ #define PROTO_UV_LOCAL		0x8000	/* Upvalue for local slot. */
